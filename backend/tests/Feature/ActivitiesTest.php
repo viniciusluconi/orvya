@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Core\Context\Ctx;
+use App\Core\Database\Db;
 use App\Core\Jobs\JobsService;
 use App\Core\Services\SettingsService;
 use App\Core\Services\StorageService;
@@ -335,6 +336,41 @@ class ActivitiesTest extends TestCase
         $this->assertSame($t, $recent[0]['activityId']);
         $this->assertTrue($recent[0]['mentioned']);
         $this->assertCount(1, $c->get("/activities/$t/comments")->json());
+    }
+
+    /** §10.7: registro não tem categoria de aviso; o comentário com menção respondia 500 depois de já ter gravado o comentário. */
+    public function test_comentario_em_registro_avisa_mencionado_e_responsavel_uma_vez(): void
+    {
+        ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        ['client' => $mentioned, 'user' => $mentionedUser] = $this->addMember($tenant->id, 'AUTONOMOUS_LAWYER');
+        ['client' => $responsible, 'user' => $responsibleUser] = $this->addMember($tenant->id, 'AUTONOMOUS_LAWYER');
+        $matter = $this->newMatter($tenant->id, $user->id);
+        $record = $c->post('/activities/records', ['matterId' => $matter->id, 'contentHtml' => '<p>Cliente ligou.</p>', 'date' => '2026-11-03', 'responsibleId' => $responsibleUser->id])->assertStatus(201)->json('id');
+
+        $comment = $c->post("/activities/$record/comments", ['text' => 'Veja o registro', 'mentions' => [$mentionedUser->id]]);
+        $comment->assertStatus(201);
+        $this->assertSame([$mentionedUser->id], $comment->json('mentions'));
+        $this->assertCount(1, $c->get("/activities/$record/comments")->json());
+        $toMentioned = collect($mentioned->get('/alerts')->json('items'))->filter(static fn ($a) => str_contains($a['link'], $record));
+        $toResponsible = collect($responsible->get('/alerts')->json('items'))->filter(static fn ($a) => str_contains($a['link'], $record));
+        $this->assertSame([['TASK', 'mencionou você em um comentário']], $toMentioned->map(static fn ($a) => [$a['category'], mb_substr($a['title'], -31)])->values()->all());
+        $this->assertSame(['TASK'], $toResponsible->pluck('category')->values()->all());
+        $this->assertStringStartsWith('Novo comentário em', $toResponsible->first()['title']);
+    }
+
+    /** Comentário e avisos no mesmo commit: falha ao avisar não deixa comentário órfão para ser repetido. */
+    public function test_falha_ao_avisar_nao_grava_o_comentario(): void
+    {
+        ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        ['user' => $otherUser] = $this->addMember($tenant->id, 'AUTONOMOUS_LAWYER');
+        $t = $c->post('/activities', $this->catalogTitle($c, 'TASK', 'Peticionar') + ['taskListId' => $this->defaultList($c), 'responsibleId' => $user->id])->json('id');
+        Db::app()->beforeExecuting(static function (string $query) {
+            if (str_starts_with($query, 'insert into "Alert"')) {
+                throw new \RuntimeException('falha injetada ao avisar');
+            }
+        });
+        $c->post("/activities/$t/comments", ['text' => 'Não deve ficar', 'mentions' => [$otherUser->id]])->assertStatus(500);
+        $this->assertSame(0, Comment::admin()->where('activityId', $t)->where('kind', 'MANUAL')->count());
     }
 
     public function test_delegar_e_envolver_pessoas_geram_alertas(): void
