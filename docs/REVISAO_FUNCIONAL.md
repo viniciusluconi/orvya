@@ -831,3 +831,26 @@ Aprovadas pelo responsável ("aprovo as correções da §10.7, execute todas"). 
 | Frontend (`tsc --noEmit -p tsconfig.json`) | sem erros |
 
 Conferência na interface depois das correções: integrações, faturamento, contatos, financeiro, documentos e área de trabalho como colaborador e como coordenador do Silva, sem erro de console nem resposta 4xx/5xx (o 403 de `/financial/accounts` em `/app/integrations` sumiu). A migration nova foi aplicada no demo e no banco de testes.
+
+---
+
+## 12. Defeitos dos logs do Horizon (10/11/2026, noite)
+
+Item 1 da última revisão: dois defeitos vistos nos logs do Horizon da pilha local. Método igual ao das seções 10 e 11: causa com evidência, teste que falhava sem a correção (comprovado antes de corrigir), suíte do módulo e suíte completa. Ambiente igual ao da §10.1, com o `engine` ligado. Evidências (logs, `strace`, PIDs) em `review/rodada-pendencias/horizon/evidencias.md`.
+
+| Defeito | Causa (evidência) | O que mudou | Teste (falhava antes) | Commit |
+| --- | --- | --- | --- | --- |
+| `read error on connection to redis:6379` a cada ~9 s, em `Redis->blPop()` ← `RedisQueue::retrieveNextJob` | A fila esperava `block_for` = 5 s numa conexão `default` com `read_timeout` = 5 s. Os dois prazos venciam juntos, o phpredis desistia da leitura e o `Worker` tratava a `RedisException` como conexão perdida (`causedByLostConnection`): o worker parava e o Horizon o recriava. Reproduzido por um `pop()` real numa fila vazia, que lançava a mesma exceção depois de 5,03 s. | `block_for` = 3 em `config/queue.php`. O `read_timeout` de 5 s continua valendo para os demais usos do Redis (sessão, cache, registros de jobs, SSE), e um job novo não espera mais por isso, porque o BLPOP volta assim que algo entra na fila. O custo é um BLPOP a cada 3 s por worker ocioso. | `Revisao/FilaRedisTest`: `block_for` ≤ `read_timeout` − 1 da conexão usada pela fila; três `pop()` reais numa fila vazia esperam `block_for` e voltam `null` (2 testes) | `71bd7d3` |
+| `calculations.indices.tick` com "3s FAIL", "Worker STOPPED Interrupted" e "Worker interrompido" (`CalculationIndicesService.php:144`) a cada minuto, só dentro do worker | O SIGTERM vinha do **supervisor do Horizon**. Um log temporário no handler de `whileWorkerRuns` registrou signo 15 com `code` 0 (`kill()` de usuário) no worker filho do `horizon:supervisor` (PID 14). Um `strace -e kill` nesse processo mostrou um `kill(<pid>, SIGTERM)` por minuto, ~3 s depois da rajada de crons, e cada PID era o do worker que rodava o tick (303, 339, 381, 417, 453). Com `'balance' => 'false'` e `minProcesses` = 1, o `AutoScaler` ainda dimensiona o pool pela fila (`min(max, max(min, prontos))`): cresce na rajada do minuto e, com a fila vazia (o tick reservado não conta como pronto), volta a 1 terminando os workers mais antigos. A rotina repassa o SIGTERM como cancelamento (`onWorkerStopping` do original). Como a rodada abortada não grava o `backfillRetry`, o tick seguinte refazia o backfill e era terminado de novo, daí as 29 falhas em 29 execuções. **Descartados:** o 1a (a parada por conexão perdida não envia sinal), o `ReservationHeartbeat` (o filho só sonda o pai com o sinal 0, e o `strace` mostra o SIGTERM saindo do supervisor) e a imagem local (o comportamento está no Horizon, igual em qualquer imagem). | Pool fixo em `config/horizon.php`: `minProcesses` = `maxProcesses` (`HORIZON_PROCESSES`, 4 por padrão) e `'balance' => false` (booleano). O supervisor só termina workers quando o próprio Horizon encerra (deploy, `docker stop`, `horizon:terminate`), que é quando o cancelamento da rodada deve mesmo acontecer. | `Revisao/HorizonEscalaTest`: monta as opções de cada ambiente pelo `ProvisioningPlan` do Horizon, como o `horizon:supervisor`, e roda o `AutoScaler` real. Exige mínimo = máximo e nenhuma redução do pool com a fila vazia depois da rajada. Antes da correção, o `AutoScaler` pedia 4 → 3, um SIGTERM por rodada (2 testes). | `d10967f` |
+
+**Conferência na pilha depois das correções.** Horizon reiniciado às 13:38:55, com o `backfillRetry` zerado para forçar a rodada longa que antes era morta aos 3 s. Às 13:39 o tick fez o backfill inteiro e terminou DONE em 40 s (a SELIC espera o timeout, sem rede externa). Até as 13:51:55 houve 12 ticks DONE, 0 `read error` e 0 "Worker interrompido", e os quatro workers seguiram com o mesmo PID durante toda a janela. A única falha foi às 13:44:02, `INDEX_SYNC_BUSY`: o tick das 13:43 ainda rodava (1 min 20 s), e a trava consultiva serializa as rodadas, como no original.
+
+**Documentação.** `docs/modulos/calculos.md` (item "Cancelamento") e `docs/DOCUMENTO_MESTRE.md` (pool fixo do Horizon).
+
+### Resultado das suítes
+
+| Suíte | Resultado |
+| --- | --- |
+| Backend (`php artisan test`) | **1235 passam, 0 falhas** (13.608 asserções, 335 s). São 4 testes a mais que na §11. `review/rodada-pendencias/horizon/suite_backend.clean.txt` |
+
+Só o backend mudou nesta rodada; relay e frontend não foram tocados.
