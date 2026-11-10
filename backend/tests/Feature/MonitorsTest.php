@@ -16,6 +16,7 @@ use App\Models\MatterParty;
 use App\Models\Membership;
 use App\Models\MonitoringTarget;
 use App\Models\Movement;
+use App\Models\Publication;
 use App\Models\ProcessMonitoring;
 use App\Models\Tenant;
 use App\Models\User;
@@ -182,6 +183,23 @@ class MonitorsTest extends TestCase
         $this->assertSame(409, $client->post("/lawsuit-monitors/{$mon['id']}/import", ['resultIndex' => 0])->status());
         $this->assertSame($matter->title, $client->get('/lawsuit-monitors?mode=LINKS')->json('items.0.matterTitle'));
         $this->assertGreaterThan(0, $this->jobs()->runNow('monitors.sync')['monitors']);
+    }
+
+    /** monitors.service.ts: o processo criado pela importação recebe as publicações que já tinham chegado com o mesmo número. */
+    public function test_importar_vincula_as_publicacoes_ja_recebidas_do_numero_so_no_escritorio(): void
+    {
+        ['client' => $client, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $other = $this->createTenantWithOwner();
+        $mon = $this->complete($client, ['mode' => 'CNJ', 'cnjNumbers' => self::number()])['body']['items'][0];
+        $publication = static fn (string $tenantId) => Publication::admin()->create(['tenantId' => $tenantId, 'source' => 'IMPORT', 'content' => 'Intimação recebida antes do processo', 'publishedAt' => Carbon::now(), 'status' => 'RECEIVED', 'cnjNumber' => $mon['cnjNumber']]);
+        $mine = $publication($tenant->id);
+        $foreign = $publication($other['tenant']->id);
+
+        $imp = $client->post("/lawsuit-monitors/{$mon['id']}/import", ['resultIndex' => 0]);
+        $this->assertSame(200, $imp->status(), $imp->getContent());
+        $this->assertTrue($imp->json('created'));
+        $this->assertSame($imp->json('id'), Publication::admin()->find($mine->id)->matterId);
+        $this->assertNull(Publication::admin()->find($foreign->id)->matterId);
     }
 
     public function test_lote_oab_selecao_de_tribunal_isolamento(): void
