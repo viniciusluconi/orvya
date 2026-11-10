@@ -160,6 +160,59 @@ class DatabaseAdminTest extends TestCase
         $office->get('/workspace/summary')->assertOk();
     }
 
+    /**
+     * Barreira da troca de banco abaixo do middleware (prisma.service `$use` e JobsService.checkDatabase do original):
+     * em manutenção, a conexão só deixa passar leituras e as escritas de Session e AuditLog, e os jobs aguardam;
+     * com a seleção de outra geração, nada passa. Vale para quem não passa pelo HTTP (worker, comandos).
+     */
+    public function test_barreira_na_conexao_e_nos_jobs_durante_a_troca(): void
+    {
+        ['tenant' => $tenant, 'user' => $user] = $this->createTenantWithOwner();
+        $jobs = app(\App\Core\Jobs\JobsService::class);
+        $jobs->register('test.barrier.probe', static fn () => 'executou');
+        $write = static fn () => \App\Models\Contact::admin()->create(['tenantId' => $tenant->id, 'kind' => 'PERSON', 'name' => 'Durante a troca', 'createdById' => $user->id]);
+        $code = static function (\Closure $fn): ?string {
+            try {
+                $fn();
+            } catch (\App\Core\Errors\AppError $e) {
+                return $e->errorCode ?? $e->getMessage();
+            } catch (\RuntimeException $e) {
+                return $e->getMessage();
+            }
+
+            return null;
+        };
+        $operation = static fn (string $status) => DatabaseControl::update(function (array &$s) use ($status) {
+            $s['operation'] = ['id' => 'barrier-test', 'targetId' => 'target', 'targetName' => 'Teste', 'mode' => 'SWITCH', 'status' => $status, 'maintenance' => true, 'message' => 'Teste de barreira', 'startedAt' => gmdate('c')];
+        });
+
+        $operation('COPYING');
+        $this->assertNotNull($code($write), 'escrita de model recusada em manutenção');
+        $this->assertSame(0, \App\Models\Contact::admin()->where('tenantId', $tenant->id)->where('name', 'Durante a troca')->count());
+        $this->assertNull($code(static fn () => \App\Models\Contact::admin()->where('tenantId', $tenant->id)->count()), 'leitura liberada');
+        $this->assertNull($code(static fn () => \App\Models\AuditLog::admin()->create(['tenantId' => $tenant->id, 'actorId' => $user->id, 'action' => 'test.barrier', 'entity' => 'Test'])), 'auditoria liberada');
+        $this->assertStringContainsString('manutenção', (string) $code(static fn () => $jobs->execute('barrier-'.self::uid(), 'test.barrier.probe', [], 0, 3, [])));
+        $this->assertStringContainsString('manutenção', (string) $code(static fn () => $jobs->runNow('test.barrier.probe')));
+
+        // Na drenagem, a conexão volta a aceitar escritas para concluir o que estava em andamento.
+        $operation('DRAINING');
+        $this->assertNull($code($write));
+
+        // Seleção de outra geração: o processo usa a conexão antiga e nada passa, nem leitura.
+        DatabaseControl::update(function (array &$s) {
+            unset($s['operation']);
+            $s['selection'] = ['connectionId' => 'outra', 'revision' => 'geracao-nova'];
+        });
+        $this->assertNotNull($code(static fn () => \App\Models\Contact::admin()->where('tenantId', $tenant->id)->count()));
+        $this->assertStringContainsString('manutenção', (string) $code(static fn () => $jobs->runNow('test.barrier.probe')));
+
+        DatabaseControl::update(function (array &$s) {
+            unset($s['selection'], $s['operation']);
+        });
+        $this->assertSame('executou', $jobs->runNow('test.barrier.probe'));
+        $this->assertNull($code($write));
+    }
+
     public function test_copia_nunca_aponta_para_producao_fora_de_producao(): void
     {
         Process::fake();
