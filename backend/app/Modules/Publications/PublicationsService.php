@@ -375,7 +375,8 @@ class PublicationsService
                     'title' => $a['title'],
                     ...($a['type'] === 'TASK' ? TaskTitle::registerTaskTitle($tenantId, $a['title']) : []),
                     'status' => 'OPEN',
-                    'dueDate' => Js::truthy($a['dueDate']) ? Dates::parseISODate($a['dueDate']) : null,
+                    // Com horário (audiência, evento), o dia é o de Brasília do início, como em POST /activities (§10.7).
+                    'dueDate' => Js::truthy($a['dueDate']) ? Dates::parseISODate($a['dueDate']) : ($startAt ? ActivityUtils::pureDate(ActivityUtils::spDateOf($startAt)) : null),
                     'startAt' => $startAt,
                     'endAt' => $startAt?->copy()->addHour(),
                     'responsibleId' => $a['responsibleId'],

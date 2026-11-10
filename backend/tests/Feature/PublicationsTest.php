@@ -399,6 +399,48 @@ class PublicationsTest extends TestCase
         $this->assertNull($linkedTo($late));
     }
 
+    /** §10.7: audiência e evento criados ao tratar publicação recebem o dia de Brasília do início, como em POST /activities. */
+    public function test_audiencia_e_evento_criados_pela_publicacao_tem_dia_e_entram_no_resumo(): void
+    {
+        ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $matter = $this->makeMatter($tenant->id, $user->id, null, ['visibility' => 'PUBLIC']);
+        $pub = Publication::admin()->create(['tenantId' => $tenant->id, 'source' => 'IMPORT', 'content' => 'Designada audiência', 'publishedAt' => Carbon::parse('2026-11-20T15:00:00Z'), 'status' => 'RECEIVED']);
+
+        $asg = $c->post("/publications/{$pub->id}/assign", ['matterId' => $matter->id, 'createActivities' => [
+            // 14h de Brasília; e 23h30 de Brasília, que já é o dia seguinte em UTC.
+            ['type' => 'HEARING', 'title' => 'Audiência de conciliação', 'startAt' => '2026-12-03T17:00:00.000Z', 'responsibleId' => $user->id],
+            ['type' => 'EVENT', 'title' => 'Reunião de preparo', 'startAt' => '2026-12-04T02:30:00.000Z', 'responsibleId' => $user->id],
+        ]]);
+        $asg->assertStatus(200);
+        $created = collect($asg->json('createdActivities'))->keyBy('type');
+        $this->assertSame('2026-12-03', substr((string) $created['HEARING']['dueDate'], 0, 10));
+        $this->assertSame('2026-12-03', substr((string) $created['EVENT']['dueDate'], 0, 10));
+        $this->assertSame('2026-12-03', Activity::admin()->find($created['HEARING']['id'])->dueDate->format('Y-m-d'));
+
+        app(\App\Modules\Activities\ActivityJobsService::class)->dailyDigest(Carbon::parse('2026-12-03T09:00:00Z'), $tenant->id);
+        $digest = \App\Models\OutboundMessage::admin()->where('to', $user->email)->where('template', 'alerts.dailyDigest')->first();
+        $this->assertNotNull($digest, 'a audiência do dia entra no resumo diário');
+        $this->assertStringContainsString('2 compromissos', (string) $digest->payload['html']);
+    }
+
+    /** Migration da §10.7: preenche o dia das audiências e eventos de publicação já gravados sem `dueDate`, e só deles. */
+    public function test_migration_preenche_o_dia_das_audiencias_antigas_de_publicacao(): void
+    {
+        ['user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $matter = $this->makeMatter($tenant->id, $user->id);
+        $pub = Publication::admin()->create(['tenantId' => $tenant->id, 'source' => 'IMPORT', 'content' => 'Antiga', 'publishedAt' => Carbon::now(), 'status' => 'ASSIGNED', 'matterId' => $matter->id]);
+        $base = ['tenantId' => $tenant->id, 'title' => 'Audiência', 'status' => 'OPEN', 'responsibleId' => $user->id, 'createdById' => $user->id, 'matterId' => $matter->id];
+        $old = Activity::admin()->create($base + ['type' => 'HEARING', 'startAt' => Carbon::parse('2026-12-04T02:30:00Z'), 'sourcePublicationId' => $pub->id]);
+        $manual = Activity::admin()->create($base + ['type' => 'HEARING', 'startAt' => Carbon::parse('2026-12-04T02:30:00Z')]);
+        $kept = Activity::admin()->create($base + ['type' => 'EVENT', 'startAt' => Carbon::parse('2026-12-04T02:30:00Z'), 'dueDate' => Carbon::parse('2026-12-10T00:00:00Z'), 'sourcePublicationId' => $pub->id]);
+
+        (require database_path('migrations/2026_11_11_000000_backfill_publication_timed_due_date.php'))->up();
+
+        $this->assertSame('2026-12-03', Activity::admin()->find($old->id)->dueDate->format('Y-m-d'), '23h30 de Brasília do dia 3');
+        $this->assertNull(Activity::admin()->find($manual->id)->dueDate, 'atividade sem publicação não é tocada');
+        $this->assertSame('2026-12-10', Activity::admin()->find($kept->id)->dueDate->format('Y-m-d'), 'dia já informado é mantido');
+    }
+
     public function test_atribuicao_com_workflow_cria_as_atividades_das_etapas(): void
     {
         ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
@@ -422,7 +464,8 @@ class PublicationsTest extends TestCase
         $this->assertSame($lawyer['user']->id, $created['Avisar o cliente']['responsibleId']);
         // Audiência e evento entram às 9h de Brasília, com uma hora de duração.
         $this->assertSame('2026-11-02T12:00:00.000Z', $created['Audiência']['startAt']);
-        $this->assertNull($created['Audiência']['dueDate']);
+        // Com o dia de Brasília do início (§10.7; antes ficava nulo, como no original).
+        $this->assertSame('2026-11-02T00:00:00.000Z', $created['Audiência']['dueDate']);
         $this->assertSame($user->id, $created['Audiência']['responsibleId']);
         $this->assertSame('2026-11-02T13:00:00.000Z', Activity::admin()->find($created['Audiência']['id'])->endAt->format('Y-m-d\TH:i:s.v\Z'));
         $this->assertSame('2026-10-26T00:00:00.000Z', $created['Conferir prazo']['dueDate']);
