@@ -269,8 +269,8 @@ class MattersFlowsTest extends TestCase
         $sheet = $this->sheet($export->getContent());
         $this->assertSame(['Autor', $cliente->name, 'Cliente principal', '52998224725'], [$sheet->getCell('A2')->getValue(), $sheet->getCell('B2')->getValue(), $sheet->getCell('C2')->getValue(), $sheet->getCell('D2')->getValue()]);
         $this->assertSame('11999999999', $sheet->getCell('F2')->getValue());
-        // O original busca `email` em objetos que guardam `address`: a coluna sai vazia.
-        $this->assertContains($sheet->getCell('E2')->getValue(), ['', null]);
+        // O original buscava `email` em objetos que guardam `address` e a coluna saía vazia (corrigido, §10.7).
+        $this->assertSame('cliente@teste.local', $sheet->getCell('E2')->getValue());
 
         $rows = [];
         for ($i = 0; $i < 201; $i++) {
