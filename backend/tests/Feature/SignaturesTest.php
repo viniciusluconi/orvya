@@ -33,6 +33,11 @@ class SignaturesTest extends TestCase
 
     private bool $padesUp = true;
 
+    /** Situação do certificado informada pelo /health do PAdES. */
+    private bool $certificateReady = true;
+
+    private string $certificateNotAfter = '2099-01-01T00:00:00Z';
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -49,7 +54,7 @@ class SignaturesTest extends TestCase
                 array_shift($this->analysis) ?? [],
             )),
             'pades.test/health' => fn () => $this->padesUp
-                ? Http::response(['status' => 'UP', 'certificateReady' => true, 'certificateNotAfter' => '2099-01-01T00:00:00Z', 'certificateSubject' => 'CN=Teste:12345678000199, O=Orvya', 'certificateIsTest' => true, 'tsa' => false, 'dssVersion' => '6.5'])
+                ? Http::response(['status' => 'UP', 'certificateReady' => $this->certificateReady, 'certificateNotAfter' => $this->certificateNotAfter, 'certificateSubject' => 'CN=Teste:12345678000199, O=Orvya', 'certificateIsTest' => true, 'tsa' => false, 'dssVersion' => '6.5'])
                 : Http::response(['error' => ['message' => 'fora do ar']], 503),
             'pades.test/v1/certificate' => Http::response(['error' => ['code' => 'CERT_INVALID', 'message' => 'Senha incorreta.']], 400),
             'pades.test/v1/sign' => function (Request $r) {
@@ -429,6 +434,34 @@ class SignaturesTest extends TestCase
         $this->seal($e['id']);
         $ready = $this->a['client']->get("/signatures/{$e['id']}")->json();
         $this->assertSame('READY', $ready['sealStatus'], (string) $ready['lastError']);
+    }
+
+    /** seal.service: sem certificado instalado, ou com ele vencido, o selo não é aplicado nem publicado e volta a ser tentado. */
+    public function test_selo_aguarda_certificado_pronto_e_valido(): void
+    {
+        $e = $this->sent();
+        $t = $this->token($e);
+        $this->assertSame(201, $this->act($t, 'sign', self::SIGNED)->getStatusCode());
+        $due = static fn () => SignatureEnvelope::admin()->where('id', $e['id'])->update(['nextAttemptAt' => Evidence::dbTime(Evidence::nowMs()->subSecond())]);
+
+        foreach ([[false, '2099-01-01T00:00:00Z', 'Instale o certificado do selo'], [true, '2020-01-01T00:00:00Z', 'O certificado do selo expirou.']] as [$ready, $notAfter, $message]) {
+            [$this->certificateReady, $this->certificateNotAfter] = [$ready, $notAfter];
+            $due();
+            $this->seal($e['id']);
+            $pending = $this->a['client']->get("/signatures/{$e['id']}")->json();
+            $this->assertNotSame('READY', $pending['sealStatus'], $message);
+            $this->assertStringContainsString($message, (string) $pending['lastError']);
+            $this->assertSame(404, $this->a['client']->get("/signatures/{$e['id']}/files/FINAL")->getStatusCode());
+            $this->assertSame(404, $this->pub('GET', "{$t}/final")->getStatusCode());
+        }
+        $this->assertGreaterThanOrEqual(2, SignatureEnvelope::admin()->find($e['id'])->attempts);
+
+        [$this->certificateReady, $this->certificateNotAfter] = [true, '2099-01-01T00:00:00Z'];
+        $due();
+        $this->seal($e['id']);
+        $ready = $this->a['client']->get("/signatures/{$e['id']}")->json();
+        $this->assertSame('READY', $ready['sealStatus'], (string) $ready['lastError']);
+        $this->assertSame(200, $this->a['client']->get("/signatures/{$e['id']}/files/FINAL")->getStatusCode());
     }
 
     public function test_sela_e_verifica_publicamente_com_localizacao(): void
