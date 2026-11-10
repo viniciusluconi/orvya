@@ -184,9 +184,10 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
   const editor = useEditorGuard({ link, client, responsible, hon, success, expKind, exp, existingAttachments }, save.isPending);
   const requestClose = () => editor.close(onClose);
 
-  const removeAttachment = (index: number) => {
+  const removeAttachment = (index: number, id?: string) => {
     if (!editId) return;
-    toast.promise(api.del<Expense>(`/expenses/${editId}/attachments/${index}`), { loading: 'Removendo anexo…', success: 'Anexo removido.' })
+    const query = id ? `?id=${encodeURIComponent(id)}` : '';
+    toast.promise(api.del<Expense>(`/expenses/${editId}/attachments/${index}${query}`), { loading: 'Removendo anexo…', success: 'Anexo removido.' })
       .then((r) => setExistingAttachments(r?.attachments ?? []))
       .catch(() => undefined);
   };
@@ -295,7 +296,7 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
                         <li key={a.index} className="row">
                           <Icon name="attach_file" size={14} />
                           <Button variant="link" size="sm" onClick={() => downloadAttachment(a.index, a.name)}>{a.name}</Button>
-                          <IconButton label={`Remover ${a.name}`} variant="ghost" onClick={() => removeAttachment(a.index)} size="icon-sm"><Icon name="delete" size={14} /></IconButton>
+                          <IconButton label={`Remover ${a.name}`} variant="ghost" onClick={() => removeAttachment(a.index, a.id)} size="icon-sm"><Icon name="delete" size={14} /></IconButton>
                         </li>
                       ))}
                     </ul>

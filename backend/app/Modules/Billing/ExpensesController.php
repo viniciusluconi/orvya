@@ -118,6 +118,8 @@ class ExpensesController extends Controller
 
     public function removeAttachment(string $id, string $index)
     {
-        return $this->billing->removeAttachment($id, self::intParam($index));
+        $expected = request()->query->all()['id'] ?? null;
+
+        return $this->billing->removeAttachment($id, self::intParam($index), is_string($expected) ? $expected : null);
     }
 }
