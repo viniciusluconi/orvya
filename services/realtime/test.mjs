@@ -193,3 +193,19 @@ test('sessão revogada continua encerrando sem retry', async () => {
     relay.stop();
   }
 });
+
+test('relay cheio: 200 com retry de 10 a 20 s, como o pool PHP, em vez do 503', async () => {
+  const relay = await startRelay({ MAX_STREAMS: '1' });
+  try {
+    const first = openStream(relay.port, { until: (b) => b.includes('event: ready') && b.includes('heartbeat') });
+    await waitFor(() => relay.redis.subscribed.length >= 1);
+    const busy = await openStream(relay.port);
+    assert.equal(busy.status, 200);
+    assert.match(busy.type, /^text\/event-stream/);
+    const ms = Number(/^retry: (\d+)\n\n$/.exec(busy.body)?.[1]);
+    assert.ok(ms >= 10000 && ms <= 20000, busy.body);
+    await first;
+  } finally {
+    relay.stop();
+  }
+});
