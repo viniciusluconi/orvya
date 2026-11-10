@@ -322,6 +322,7 @@ O porte é **muito fiel**. As 753 rotas existem com a mesma autorização e o me
 - **O que acontece:** com honorário de 10,10 e 5% retido, o original grava 9,59 pelo webhook e 9,60 pela baixa manual. O Laravel grava 9,60 nos dois caminhos, ou seja, corrige uma inconsistência do original.
 - **Evidência:** `WebhooksReviewTest`.
 - **Correção sugerida:** nenhuma; registrar como decisão.
+- **Situação:** decisão definitiva, registrada na [§16](#16-decisões-que-deixavam-o-porte-diferente-do-original-10112026) com o caminho para reverter.
 
 ### REV-020 — Pro-rata mensal → anual pode diferir em ±0,01 — **baixa**
 
@@ -329,6 +330,7 @@ O porte é **muito fiel**. As 753 rotas existem com a mesma autorização e o me
 - **O que acontece:** a diferença aparece em 46 de 43.904 combinações sintéticas, e em 0 com os preços reais do seed.
 - **Evidência:** `review/webhooks/prorata_*.js|php`.
 - **Correção sugerida:** manter (o Laravel aplica half-up sem ruído de float).
+- **Situação:** decisão definitiva, registrada na [§16](#16-decisões-que-deixavam-o-porte-diferente-do-original-10112026) com o caminho para reverter.
 
 ### REV-021 — Webhook em formulário é lido com chaves aninhadas — **baixa**
 
@@ -344,6 +346,7 @@ O porte é **muito fiel**. As 753 rotas existem com a mesma autorização e o me
 - **O que acontece:** um handler que leve mais de 10 min seria reaberto pelo `sweep`. O CAS final e a idempotência impedem efeito em dinheiro, e hoje os handlers levam milissegundos.
 - **Evidência:** leitura de código.
 - **Correção sugerida:** documentar a decisão, ou renovar a lease em pontos de controle.
+- **Situação:** corrigido na [§16](#16-decisões-que-deixavam-o-porte-diferente-do-original-10112026): a lease é renovada por um processo-filho, como no original.
 
 ### REV-023 — "Reprocessar falhas" com filtro de status diferente de FAILED não faz nada — **baixa**
 
@@ -506,10 +509,10 @@ Feita em 10/11/2026, com aprovação do responsável ("corrigir todas").
 | REV-016 | corrigido | `ParseRequest` guarda também o corpo com `{}` e `[]` distintos (`Core/Validation/JsonShape.php`, `JsonList.php`). Só `Controller::body()` usa essa forma; o `rawBody` (webhooks, rotas cruas) e o `Z::any()` mantêm o formato antigo. | `Revisao/ContratosHttpTest` |
 | REV-017 | corrigido (era herdado) | `ActivitiesService::assertRefs` confere `sourceMovementId` em qualquer tipo: 422 no campo. | `Revisao/ContratosHttpTest` (409 → 422) |
 | REV-018 | corrigido | `AuthGuard`: `X-Orvya-Context` vazio é ignorado. | `Revisao/ContratosHttpTest` |
-| REV-019 | decisão | Mantido o cálculo em centavos, registrado em `docs/modulos/asaas.md`. | — |
-| REV-020 | decisão | Mantido o pro-rata em inteiros, registrado em `docs/modulos/planos.md`. | — |
+| REV-019 | decisão definitiva (§16) | Mantido o cálculo em centavos, registrado em `docs/modulos/asaas.md`. | — |
+| REV-020 | decisão definitiva (§16) | Mantido o pro-rata em inteiros, registrado em `docs/modulos/planos.md`. | — |
 | REV-021 | corrigido | `Qs::parsePlain` em `/api/v1/webhooks` (`urlencoded({ extended: false })`). | `Review/WebhooksReviewTest::test_rev021_…` |
-| REV-022 | decisão | Sem renovação de lease, registrado em `docs/modulos/asaas.md`. | — |
+| REV-022 | corrigido (§16) | Na fase 7, sem renovação de lease. Na §16, `Asaas/WebhookLease` renova `lastAttemptAt` durante o handler. | `Revisao/WebhookLeaseTest` |
 | REV-023 | corrigido | `BillingAdminController::reprocessFailed` ignora o `status` do filtro. | `Revisao/ContratosHttpTest` |
 | REV-024 | corrigido | `Core/Validation/Messages.php` com mensagens padrão em português; os códigos e caminhos continuam os do zod. | `Revisao/NucleoValidacaoTest` |
 | REV-025 | corrigido | `EventsService`: `at` com milissegundos. | `Revisao/ContratosHttpTest` |
@@ -529,7 +532,7 @@ A contagem "antes" exige mensagem idêntica, e a "depois" aceita a tradução da
 
 ### Limitações conhecidas que ficaram
 
-- **`Js::date` reconhece só ISO.** Datas em formatos que o parser legado do V8 aceita (por exemplo, `"0"`, que vira o ano 2000) são tratadas como inválidas. Consequência: em vez de "O término deve ser após o início" a mais, sai só o erro de formato do campo. Não há mais 500.
+- ~~**`Js::date` reconhece só ISO.**~~ Resolvida na [§16](#16-decisões-que-deixavam-o-porte-diferente-do-original-10112026): `Js::date` reproduz o parser do V8 inteiro, inclusive o legado.
 - **REV-001 resolve o travamento, não a capacidade.** São 16 processos SSE no servidor (ajustável por `PHP_FPM_SSE_MAX_CHILDREN`), ou seja, 14 abas com tempo real ao mesmo tempo. Para muitos usuários, o caminho continua sendo um relay assíncrono assinando o Redis.
 - **REV-003 vale no PHP-FPM.** Nos testes PHPUnit, o upload pelo `ApiClient::upload` continua indo direto ao `$_FILES` simulado; o parser é exercitado pelo `ApiClient::raw` (novo).
 
@@ -570,7 +573,7 @@ Feito a pedido do responsável ("execute todas as sugestões"). Esta seção sub
 - **`tests/Feature/ParidadeContratosTest.php`** roda em PHP puro, dentro da suíte normal, em cerca de 3 s.
   - **Schemas:** 12.181 casos de schema (`tests/Fixtures/zod-parity/schemas.json`) com a resposta dos schemas zod **originais** (zod 4.6.7). A amostra é estratificada: até 4 casos por schema e campo, um de cada resultado distinto, cobrindo todas as combinações. Também inclui todos os casos que divergiam antes das correções da fase 7.
   - **URLs:** 20.166 URLs com o resultado do `new URL()` do Node 22.
-- **Divergências aceitas:** ficam em `accepted.json`, com o motivo (200 casos, em quatro categorias):
+- **Divergências aceitas:** ficam em `accepted.json`, com o motivo (200 casos, em quatro categorias; 183 depois da [§16](#16-decisões-que-deixavam-o-porte-diferente-do-original-10112026), que resolveu as datas e o `{}`):
   - campos do assistente removidos do cupom;
   - limite de 12 dígitos do REV-014;
   - datas não ISO aceitas pelo V8;
@@ -967,3 +970,41 @@ Item 4 da última revisão. Método igual ao das seções 10 a 12: cada suspeita
 | Backend (`php artisan test`) | **1272 passam, 0 falhas** (14.045 asserções, 434 s), com o `engine` ligado. Inclui os 16 testes novos desta rodada e os das outras sessões já na `main`. Depois do último rebase, os testes afetados (os três arquivos novos, `RealtimeTest`, `AlertsStreamTest`, `DatabaseAdminTest` e `MultipartTest`) foram rodados de novo: 40/40. `review/rodada-pendencias/suspeitas/suite_backend.clean.txt` |
 | Relay (`node --test services/realtime/test.mjs`) | **11/11** (eram 3) |
 | Frontend | não mudou nesta rodada (o teste de nginx planejado para o 4a ficou sem objeto com o defeito descartado) |
+
+---
+
+## 16. Decisões que deixavam o porte diferente do original (10/11/2026)
+
+Item 5 da última revisão: decisões registradas nas fases anteriores que ainda deixavam o porte diferente do original. Método igual ao das seções 10 a 12: um item por vez, um commit por item, e toda mudança de código com um teste que falhava sem ela (comprovado antes de corrigir), a suíte do módulo e, no fim, as suítes completas. Ambiente igual ao da §10.1, com o `engine` ligado (imagem local sobre a do backend, porque o Docker Hub limitou o download do Ubuntu); sem fontes externas.
+
+| Item | Decisão | O que mudou | Teste | Commit |
+| --- | --- | --- | --- | --- |
+| 5a. REV-022, lease do webhook do Asaas | Renovar, como o heartbeat de 30 s do original, com o desenho do `Core/Jobs/ReservationHeartbeat`. | Novo `Asaas/WebhookLease`: depois do claim, um processo-filho renova `lastAttemptAt` a cada 30 s por CAS no dono atual (`status` PROCESSING, `attempts` e o `lastAttemptAt` vigente), com conexão própria ao banco, e manda cada token gravado ao pai por um socket. O pai para o filho com SIGTERM, espera o fim da renovação em curso (até 10 s; depois, SIGKILL) e faz o CAS final com o último token. Pai morto: o filho é adotado, para de renovar e a lease vence. Outro worker no meio: a renovação não grava e o filho para. CAS e sweep de 10 min mantidos (`WebhooksService::LEASE_SECONDS`). Sem `pcntl` (PHP-FPM), sem renovação. | `Revisao/WebhookLeaseTest` (4, processos de verdade, renovação a cada 1 s e lease de 3 s): handler de 7 s não é retomado pelo sweep aos 5 s e conclui com o token renovado (falhava: o sweep retomava); dono morto por SIGKILL → o filho para e o sweep retoma; falha depois de renovar volta a `RECEIVED`. | `6e2a1cc` |
+| 5b. Datas fora do ISO (`Js::date`) | Portar o `DateParser` do V8 inteiro (Node 22.23.4, a versão do original) em vez de um subconjunto. | Novo `Core/Support/V8DateParser`: unidades UTF-16, ISO do ES5 e parser legado (palavras antes do número, parênteses, `n:`, mês e fuso por nome, am/pm, ano de dois dígitos, MakeDay, limites de ±8,64e15 ms). Sem fuso é UTC, o fuso do servidor do original. `Js::date` usa o parser. Diferencial: 420 mil cadeias aleatórias contra o Node 22.23.4 com `TZ=UTC`, 0 divergências. | `tests/Unit/V8DateParserTest` (3; 1.296 casos de referência gerados por `scripts/tools/v8-date/generate.mjs`): com o `Js::date` antigo, 504 divergências e os 3 falhavam. | `c0c28fd` |
+| 5c. Divergências aceitas da paridade | Datas: 5b. `{}` em número com `preprocess`: corrigir no núcleo. Assistente e REV-014: manter, com o motivo explícito. | `Schema::parseTransform`: depois de uma função de `Z::preprocess`, `JsonShape::restore` devolve a forma original onde a função não mexeu (`[]` vindo de `{}` volta a objeto, inclusive em chaves repassadas), e o `{}` chega ao número como `NaN`, como no zod. A função continua recebendo array; o `transform` comum não muda. | `Revisao/PreprocessObjetoVazioTest` (3): os dois casos de `{}` eram aceitos como 0 e passam a "esperado número, recebido NaN"; lista vazia continua 0. | `e480eca` |
+| 5d. IPC-IBGE sem valores | Nenhuma fonte com formato já tratado pôde ser confirmada sem acesso externo: tornar o estado explícito e registrar a proposta. | `GET /calculations/indices` com `available` e `unavailableReason` (aditivo); o cálculo responde 422 `SERIES_UNAVAILABLE` ("O índice IPC-IBGE (extinto) está indisponível: não há fonte com a série histórica. Escolha outro índice.") em vez de `SERIES_LOADING`; a tela mostra "IPC-IBGE (extinto) — indisponível" desabilitado, com o motivo. Proposta de fonte em `docs/modulos/calculos.md`. `CalculationIndicesService` e o tick não foram tocados. | `CalculationsTest::test_ipc_ibge_sem_fonte_aparece_indisponivel_e_nao_fica_carregando` e `calculations/CalculationPage.test.tsx` (2), que falhavam. | `32954cd` |
+| 5e. REV-019 e REV-020 (centavos) | Decisão definitiva; o código não muda. | `docs/modulos/asaas.md` e `planos.md` com os exemplos e o caminho para reverter: honorário de 10,10 com 5% retido grava 9,60 nos dois caminhos (o original, 9,59 no webhook e 9,60 na baixa manual); troca de mensal de 139,90 para anual de 249,00 com 21 de 28 dias cobra 144,08 (o original, 144,07, porque em float chega a `144.07499999999998863`). As 46 divergências em 43.904 combinações foram conferidas de novo. | — | `49899d8` |
+
+### Divergências aceitas da paridade
+
+| Categoria | Antes | Depois | Por quê |
+| --- | ---: | ---: | --- |
+| Campos do assistente no cupom | 181 | 176 | Mantidas por decisão do responsável (o assistente foi removido): o zod devolve os padrões `assistantEnabled: false` e `assistantGuidance: null` que o PHP não tem. As 5 que saíram eram `validUntil` com data legada (`"0"`, `"1"`, `"2"`, `"00000000000"`, `"Etc/GMT+3"`), classificadas por engano nesta categoria e resolvidas pelo 5b. |
+| Limite de 12 dígitos (REV-014) | 6 | 6 | Mantidas, correção de defeito: o original aceitava e o banco respondia 500. |
+| Datas não ISO aceitas pelo V8 | 6 | 0 | Resolvidas pelo 5b. |
+| `{}` em número com `preprocess` | 6 | 0 | Resolvidas pelo 5c; nenhum outro caso de `schemas.json` passou a divergir. |
+| `deathDate` ausente × `null` | 1 | 1 | Fora das quatro categorias, já registrada na §8: sem efeito, o serviço grava `null` nos dois casos. |
+| **Total** | **200** | **183** | |
+
+As fixtures de `schemas.json` não foram regeneradas (o gerador depende do código original, ausente aqui); só `accepted.json` mudou.
+
+### Resultado das suítes
+
+| Suíte | Resultado |
+| --- | --- |
+| Backend (`php artisan test`, com o `engine` ligado) | **1271 passam, 0 falhas** (14.058 asserções, 860 s), na `main` com os commits das outras sessões até `909beab`. Os 11 testes novos desta seção: `Revisao/WebhookLeaseTest` (4), `Unit/V8DateParserTest` (3), `Revisao/PreprocessObjetoVazioTest` (3) e um em `CalculationsTest`. |
+| `ParidadeContratosTest` | 2 passam; **183** divergências aceitas (eram 200). |
+| Frontend (vitest, contêiner com `--memory 3g`) | **98 arquivos, 550 testes, todos passam** (o arquivo novo é `calculations/CalculationPage.test.tsx`). |
+| Frontend (`tsc --noEmit -p tsconfig.json`) | sem erros |
+
+**Documentação.** `docs/modulos/asaas.md` (a divergência da lease deixou de existir; REV-019 definitivo), `planos.md` (REV-020 definitivo) e `calculos.md` (IPC-IBGE indisponível e proposta de fonte). A limitação "`Js::date` reconhece só ISO" da §8 foi retirada, com nota apontando para cá.
