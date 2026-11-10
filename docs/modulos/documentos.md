@@ -58,7 +58,7 @@ Todos os casos de `documents.api`, `documents-docx.api`, `publications.api` e `p
 ## Divergências
 
 - Serviço Node fora do ar: geração, validação e exportação respondem 503 `ENGINE_UNAVAILABLE`, e `capabilities` responde `pdfAvailable: false`. No original o código roda no próprio processo. A cota não é consumida (testado).
-- Multipart no PHP: partes repetidas sem colchetes chegam como uma só (testado). A interface envia `files[]`.
+- Multipart: resolvido pelo REV-003 (`Core/Http/Multipart.php`); partes repetidas sem colchetes viram lista, como no multer (`DocumentsHttpTest` confere pelo PHP-FPM real).
 - `fixFileName`: o PHP já recebe bytes UTF-8; só nomes que não são UTF-8 válido são lidos como latin1.
 - Busca textual: `%` e `_` valem literalmente (`Db::likeEscape`, regra do guia); no Prisma funcionam como curinga. Sem teste específico neste módulo.
 - `duplicate` corta o título em 190 pontos de código; o original corta em unidades UTF-16. Só difere com caracteres fora do plano básico.
@@ -70,8 +70,10 @@ Todos os casos de `documents.api`, `documents-docx.api`, `publications.api` e `p
 - Data inválida como `31/02` no texto da publicação avança para março, como o `new Date` do V8.
 - `createLink`, `createFromTemplate` e `update` de documento não geram auditoria.
 
-## Pendências (fora destes módulos)
+## Pendências
 
-- Cron `searchApi.publications` (`0 */2 * * *`): não há registro no Laravel, e `Modules/SearchApi` ainda não existe. Sem ele, não há captura automática do DJEN. A rota `POST /v1/court/jobs/searchApi.publications` já existe no serviço Node, e os `alerts` devolvidos devem ser entregues por `AlertsService::notify`.
-- `monitors.service.ts:1068` chama o vínculo ao criar processo pelo monitoramento. `Modules/Monitors` ainda não existe e precisa chamar `PublicationLink::linkPublicationsToMatters`.
-- Seed de demonstração (`seedPublications`, `publications-seed.api.test.ts`) não portado.
+Situação conferida em 10/11/2026. Resolvido e retirado desta lista: o cron `searchApi.publications` (`0 */2 * * *`) está registrado em `Modules/SearchApi/SearchApiModule.php` e coberto em `SearchApiGatewayTest` (padrão do cron e entrega dos alertas); `MonitorsService::import` chama `PublicationLink::linkPublicationsToMatters` depois de criar o processo (novo `MonitorsTest::test_importar_vincula_as_publicacoes_ja_recebidas_do_numero_so_no_escritorio`, que falha sem a chamada); o seed de publicações foi portado em `database/seeders/Demo/DemoPublications.php` (o seed `rich` do demo grava 120 publicações, buscas em diários e buscas automáticas).
+
+- **`createFiles` sem limpeza quando um arquivo do lote falha** (comportamento do original mantido). *Comportamento atual:* os arquivos anteriores ficam gravados (objeto no S3 e linha em `Document`) e a resposta é erro; se o objeto subir e o INSERT falhar, o objeto fica órfão e a cota já foi contada. *Risco:* baixo a médio (repetir o envio duplica os primeiros arquivos; armazenamento contado sem documento). *Próximo passo:* decisão na §10 da revisão funcional (transação no lote e remoção dos objetos gravados, como já faz o anexo de atividade).
+- **Teste do seed de publicações** (`publications-seed.api.test.ts`). *Comportamento atual:* sem equivalente automatizado, porque o seed de demonstração recusa os ambientes `testing` e os bancos `*_test`. *Risco:* baixo (o seed só alimenta o demo). *Próximo passo:* se for útil, um teste que rode `DemoPublications::seed` com um `DemoContext` montado sobre um escritório de teste.
+- **Busca textual com `%` e `_` literais** (regra do guia) sem teste específico neste módulo. *Risco:* baixo. *Próximo passo:* um caso em `DocumentsTest`, como o de `SearchTest`.

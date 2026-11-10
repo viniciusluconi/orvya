@@ -38,11 +38,11 @@ Mesmas rotas, flags, códigos de erro e mensagens; toda mutação via admin grav
 
 Não portados: casos de `superadmin-review` e `superadmin-access` que exercitam rotas de Plans, Subscription, Invoices, Ops e Asaas (são desses módulos); `office-authorization.api.test.ts` testa só regras de escritório (processos, workflows, quadros), sem rota deste módulo; `database-restore.test`, `isolation.database`, `*-migration.database` testam infraestrutura de migração, não este módulo.
 
-## Divergências e pendências
+## Divergências
 
 - **Assistant (removido por decisão do usuário):** sem o ramo `support` de `extendTrial` e sem rótulos `assistant.*` de auditoria (registros antigos aparecem pela própria chave). As tabelas do Assistant foram removidas do banco.
 - **Modelos com `tenantId`:** o DMMF do Prisma foi substituído por `information_schema` (tabelas com coluna `tenantId`); a exportação usa o Model gerado da tabela (casts e datas ISO). Tabela sem Model é apagada no purge mas não exportada.
-- **Barreira de escrita no banco e nos jobs** (`prisma.service` `$use` e `JobsService.checkDatabase` do original) **não portada**: exigiria alterar `PgConnection` e `JobsService` do Core. A proteção restante é o middleware 503, a fila pausada, a drenagem e o `LOCK ... IN SHARE MODE`. Pendente de decisão.
+- **Barreira de escrita no banco e nos jobs** (`prisma.service` `$use` e `JobsService.checkDatabase` do original): portada em `Core/Database/PgConnection::assertDatabaseAvailable` (em manutenção, fora da drenagem, só leituras e escritas de `Session` e `AuditLog`; com a seleção de outra geração, nada passa) e em `JobsService::checkDatabase` (o job falha e é tentado de novo). Leituras cruas continuam liberadas, porque em SQL não há como separá-las das leituras de model. Coberta em `DatabaseAdminTest::test_barreira_na_conexao_e_nos_jobs_durante_a_troca`.
 - **Processos residentes:** sem tick por processo na API (PHP-FPM). O worker marca presença e conclui a troca no evento `Looping` (inclusive com fila pausada) e sai com `exit(0)` quando a seleção muda, para o supervisor recarregar; a API conta requisições em andamento num contador Redis e é dispensada de `requiredRoles` (cada requisição carrega a seleção atual). Encerramento de streams SSE durante a manutenção não portado.
 - **Controle ilegível:** rotas de status e `/superadmin/database` seguem passando (pedido do coordenador, para `/readyz` informar o estado); demais rotas recebem 503 `DATABASE_CONTROL_UNAVAILABLE`.
 - **Boot:** sem Redis a verificação de volume perdido é ignorada (o original falharia o bootstrap). `connectionUrl` virou `connectionConfig` (array de conexão Laravel); diretório não recebe fsync.
@@ -51,3 +51,12 @@ Não portados: casos de `superadmin-review` e `superadmin-access` que exercitam 
 - **`GET /superadmin/system`:** `version.node/nest/prisma` nulos; acrescidos `php` e `laravel`.
 - **`GET /superadmin/integrations/charges/tenants`:** o inventário não traz `platform` (o `@R()` do original está separado do método por um comentário); seguido o inventário, então a rota exige sessão de escritório como qualquer rota sem atributo. Provável defeito do original, mantido.
 - Dependências de outros módulos usadas pelo nome original (`AsaasService`, `MetricsService`, `OpsCliService`, `SubscriptionService`, `TenantLifecycleService`, `PlanLimitsService`, `TenantsService`, `ChargeProviderRegistry`): presentes no momento dos testes. `OpsAlertRule` é consultado com fallback nulo.
+
+## Pendências
+
+Situação conferida em 10/11/2026. Resolvido e retirado: a barreira de escrita no banco e nos jobs (portada; ver acima) e o controle ilegível, agora coberto em `DatabaseAdminTest` (arquivo corrompido, outra chave e volume perdido).
+
+- **Troca e transferência de banco sem teste de ponta a ponta.** *Comportamento atual:* `transfer`/`runTransfer`, a cópia com `pg_dump`/`pg_restore`, a falha ou o prazo vencido mantendo a origem e `database.transfer.recover` só são exercitados com `Process::fake` ou por leitura de código. *Risco:* alto se houver regressão, porque é a operação que move os dados de produção. *Próximo passo:* teste com um segundo banco descartável no mesmo Postgres (como o `orvya_probe` usado nesta revisão) e as ferramentas reais, cobrindo troca, cópia, falha no meio e recuperação.
+- **Edição de conexão, remoção de conexão inativa e certificado de CA** sem teste. *Risco:* médio. *Próximo passo:* casos em `DatabaseAdminTest`.
+- **Encerramento dos streams SSE durante a manutenção** não portado (ver "Processos residentes"). *Comportamento atual:* com o relay `services/realtime`, as abas seguem conectadas ao Redis; a autorização no PHP passa pelo middleware de manutenção a cada heartbeat. *Risco:* baixo. *Próximo passo:* confirmar no relay que o 503 da checagem encerra o stream.
+- **Resposta 503 do cadastro ilegível sem `requestId`.** *Comportamento atual:* o middleware responde `{ error: { code, message } }` sem o `requestId` das demais respostas de erro (e com o JSON escapando acentos). *Risco:* baixo (suporte sem o identificador para rastrear). *Próximo passo:* usar o renderizador de erros padrão no middleware.

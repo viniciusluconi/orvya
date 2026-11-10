@@ -41,11 +41,11 @@ As 78 rotas do inventário (`docs/inventario/rotas.json`) dos controllers `AuthC
 
 ## Testes executados
 
-Cada arquivo foi executado sozinho, por caminho (`php artisan test tests/Feature/<Arquivo>.php`), na versão final do código. Resultado: **176 testes aprovados, nenhuma falha, 1473 asserções**.
+Cada arquivo foi executado sozinho, por caminho (`php artisan test tests/Feature/<Arquivo>.php`), na versão final do código. Resultado: **177 testes aprovados, nenhuma falha, 1485 asserções**.
 
 | Arquivo | Testes | Asserções | Foco |
 | --- | ---: | ---: | --- |
-| `tests/Feature/GlobalSeederTest.php` | 3 | 26 | Catálogos, pares de qualificação, feriados, planos, idempotência |
+| `tests/Feature/GlobalSeederTest.php` | 3 | 27 | Catálogos, pares de qualificação, feriados, planos, idempotência (em schema próprio, independente do estado do banco) |
 | `tests/Feature/TenantsTest.php` | 17 | 95 | Slug, provisionamento, avaliação, limites efetivos, uso, reserva de armazenamento, cota de monitoramento (CNJ repetido, instâncias, redução, expiração do ajuste, outro escritório) |
 | `tests/Feature/AuthTest.php` | 38 | 306 | Login, bcrypt/argon2, bloqueio, trava por par e teto, convites, reset, sessões, impersonação, portal, manutenção e mudança concorrente de credencial ou de autoridade |
 | `tests/Feature/LoginCodeTest.php` | 14 | 103 | Código e link por e-mail, expiração, reenvio, revalidações, destinos |
@@ -54,11 +54,11 @@ Cada arquivo foi executado sozinho, por caminho (`php artisan test tests/Feature
 | `tests/Feature/GoogleMapsTest.php` | 6 | 33 | Geocoding, minimapa, diagnóstico de chaves, credenciais do Google |
 | `tests/Feature/MeTest.php` | 9 | 89 | Perfil, foto (S3), preferências, dicas, onboarding, iCal (inclusive em impersonação), isolamento entre escritórios |
 | `tests/Feature/OfficeTest.php` | 29 | 276 | Dados, faturamento, membros, portal, equipes, certificados, exclusão de vínculo, limpezas (arquivos, cota, auditoria atômica), sessões |
-| `tests/Feature/InstallTest.php` | 13 | 121 | Token, cookie assinado, etapas, conclusão, SMTP, Asaas, primeiro Super Admin |
+| `tests/Feature/InstallTest.php` | 14 | 132 | Token, cookie assinado, etapas, conclusão, SMTP, Asaas (com o `AsaasClient` real: saldo, Asaas fora, chave recusada), primeiro Super Admin |
 | `tests/Feature/HealthTest.php` | 7 | 34 | Saúde, `readyz` com dependência fora e manutenção, configurações públicas, jobs |
 | `tests/Feature/AcessoRegrasTest.php` | 7 | 35 | Política de senha, gênero nos cadastros, avisos, limites de envio |
 
-Apoio: `AcessoAgent` guarda cookies por sessão (como `request.agent`), `AcessoFixtures` monta escritórios provisionados e `AcessoDoubles.php` traz substitutos de teste para Subscription, Plans e Asaas (o de Acquisition saiu com a remoção do rastreamento de aquisição), declarados somente enquanto as classes reais não existem. `tests/TestCase.php` e `tests/ApiClient.php` não foram alterados.
+Apoio: `AcessoAgent` guarda cookies por sessão (como `request.agent`) e `AcessoFixtures` monta escritórios provisionados. Os substitutos de teste de Subscription, Plans e Asaas (`AcessoDoubles.php`) foram apagados: as classes reais atendem os fluxos de acesso. `tests/TestCase.php` e `tests/ApiClient.php` não foram alterados.
 
 Origem dos casos: `apps/api/test` (`auth`, `account-hardening`, `auth-credential-races`, `auth-session-locks`, `login-code`, `signup-verification`, `signup-gender`, `google-auth`, `google-maps`, `me`, `office`, `monitoring-quota`) e os testes de unidade ao lado do código (`auth.service`, `me.service`, `install.service`, `office.service`, `members.service`, `member-removal`, `plan-limits.storage`, `health.controller`, `jobs.controller`, `user-gender`, `uploads`, a parte de senha de `shared.test.ts`).
 
@@ -70,18 +70,23 @@ O que não foi portado, e por quê:
 
 Execução em paralelo com outras suítes: `GoogleAuthTest` grava `auth.google` em `GlobalSetting` de forma visível a outras execuções no mesmo banco, e `SignupTest` depende de `signup.enabled` ligado. Uma suíte que altere essas chaves ao mesmo tempo pode derrubá-los (aconteceu uma vez com `HealthTest`, que passou a isolar as chaves em transação).
 
-## Divergências e pendências
+## Divergências
 
-- **Dependências de módulos ainda não portados.** Chamadas diretas, pelo nome que o módulo terá (as chamadas a `App\Modules\Acquisition\AcquisitionService` saíram com a remoção do rastreamento de aquisição): `App\Modules\Subscription\BillingUtil::isPermanentlyFreePlan($plan)`, `App\Modules\Plans\CommercialOffer::commercialOffer()`, `App\Modules\Asaas\AsaasClient::checkKeyEnvironment/forEnvironment/->test()`. Até esses módulos entrarem, `POST /auth/signup`, `POST /auth/signup/verify`, `GET /auth/google/start`, o cadastro com Google, `GET /public/settings` e `POST /install/asaas-test` respondem 500 em execução real; os testes usam `AcessoDoubles.php`. As assinaturas precisam ser conferidas quando os módulos chegarem (no original, `commercialOffer` e `recordRegistration` recebem o cliente do banco como primeiro parâmetro, aqui removido).
 - **Hash descartável fixo.** O original calculava o decoy uma vez por processo. No PHP-FPM não há processo persistente: o valor é a constante `AuthService::DECOY_HASH` (hash de 256 bits aleatórios descartados, com os mesmos parâmetros), para não dobrar o custo só no caminho de e-mail inexistente.
 - **Caches em memória.** `SessionService`, `AuthGuard` e `/auth/me` mantinham cache de 3 s por processo, invalidado por versão; o PHP consulta o banco a cada requisição, com efeito apenas de desempenho. As chaves JWKS do Google ficam no store de cache da aplicação.
 - **`readyz`.** O prazo de 2 s por dependência virou o prazo de conexão de cada cliente, pois as verificações não correm em paralelo.
 - **`Cache-Control`.** O framework normaliza o cabeçalho: `no-store` sai como `no-store, private` e a foto sai como `max-age=60, private`.
-- **`PUT /me/photo`.** O PHP só preenche `$_FILES` em POST; em PUT o corpo é lido com `request_parse_body` (PHP 8.4). Esse caminho sob FPM não tem teste automatizado (a suíte cobre o POST e a rota PUT com o arquivo já interpretado). O cliente web usa POST.
 - **Instalação.** `verifyToken` mantém a mensagem "Consulte o log do container `api`", embora o token saia no log do serviço `setup`. O aviso de instalação pendente indica `docker compose exec app php artisan orvya:install-token --rotate` no lugar do comando Node. `SMTP_TEST_FAILED` acrescenta o código numérico da exceção do PHP, não o código textual do nodemailer.
 - **Fuso horário.** A validação usa `DateTimeZone::listIdentifiers(ALL_WITH_BC)` sem distinguir maiúsculas, aproximando o `Intl` do original; nomes aceitos por um e não pelo outro podem existir.
 - **Nome de equipe duplicado.** A comparação sem distinção de maiúsculas usa `ILIKE` com `Db::likeEscape`, conforme o mapeamento do guia.
 - **Preferências.** No merge de `notificationPrefs` e `widgetsConfig`, objeto vazio e lista vazia são tratados como iguais (o JSON decodificado em PHP não os distingue).
-- **Defeito preservado.** `/me/help-tips/:key/dismiss` e `/me/onboarding` (GET e POST) leem `Ctx::tenantId()` em rotas `#[NoTenant]`: sem escritório ativo respondem 500, como no original (coberto em `MeTest`).
 - **Correção em `app/Core/Services/RateLimitService.php`.** O `hit` aplicava o prefixo do Redis à chave do `EVAL`, que o phpredis já prefixa; `reset` e `resetPrefix` não encontravam o contador e o login certo não zerava as tentativas.
 - **Alteração em `app/Core/Console/SetupCommand.php`.** Depois dos seeders, chama `InstallService::ensureToken(false)` para imprimir o token de instalação, como a subida da API fazia.
+
+## Pendências
+
+Situação conferida em 10/11/2026. Resolvido e retirado desta lista: as dependências de Subscription, Plans e Asaas (os módulos existem, `AcessoDoubles.php` foi apagado e `POST /auth/signup`, `/auth/signup/verify`, `GET /auth/google/start`, `GET /public/settings` e `POST /install/asaas-test` responderam sem 500 no demo e num banco descartável com a instalação pendente e o cadastro ligado; ver §10 da revisão funcional) e a falha do `HealthTest` de `readyz`.
+
+- **`PUT /me/photo` sob PHP-FPM.** *Comportamento atual:* em PUT o corpo é lido por `request_parse_body`; a suíte cobre o POST e a rota PUT com o arquivo já interpretado. *Risco:* baixo; o cliente web usa POST, e só um cliente de API que use PUT seria afetado se o parser divergir. *Próximo passo:* um teste com `ApiClient::raw` enviando multipart por PUT.
+- **`/me/help-tips/:key/dismiss` e `/me/onboarding` sem escritório ativo respondem 500** (defeito do original, mantido e coberto em `MeTest`). *Risco:* baixo; a tela só chama essas rotas com escritório. *Próximo passo:* decidir se vira 403/409 (mudança de contrato em relação ao original).
+- **Exclusão mútua real sem teste.** *Comportamento atual:* os bloqueios (`FOR UPDATE`, `pg_advisory_xact_lock`) foram portados na mesma ordem, e as corridas são simuladas com escuta de consultas (ver "O que não foi portado"). *Risco:* médio em caso de regressão silenciosa da ordem dos bloqueios (convites disputando a última vaga, falhas de login simultâneas). *Próximo passo:* teste com dois processos (`pcntl_fork`, como `Revisao/JobsReservaTest`) e conferência em `pg_locks`.

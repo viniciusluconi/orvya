@@ -56,3 +56,8 @@ Fixtures em `tests/fixtures/calc/`: `golden.json` e `series.json` (cópias idên
 - **Rede:** limite de 32 MB lido por streaming e prazo total de 30 s conferido entre blocos (uma leitura parada é limitada pelo timeout de socket de 30 s). Esperas entre tentativas usam `Sleep` (falsificado nos testes). O caminho real de streaming foi conferido contra `http://engine:3300/health`; nenhuma fonte pública foi chamada.
 - **Sem verificação real:** as fontes BCB/IBGE/IPEA/B3 só foram exercitadas com respostas simuladas, como na origem. O IPC-IBGE continua sem valores (lacuna da origem) e é recusado com `SERIES_LOADING`.
 - Nenhum defeito do original foi corrigido.
+
+## Pendências
+
+- **Fontes de índices sem verificação real.** *Comportamento atual:* BCB, IBGE, IPEA e B3 só foram exercitados com respostas simuladas; o demo não tem séries e responde `SERIES_LOADING` nos cálculos com índice. *Risco:* médio (formato real das fontes). *Próximo passo:* sincronizar as séries num ambiente com acesso a essas fontes e conferir um cálculo com IPCA contra o original.
+- **IPC-IBGE sem valores** (lacuna da origem). *Próximo passo:* decidir a fonte.

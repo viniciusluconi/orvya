@@ -52,3 +52,8 @@ Casos portados: título pelo arquivo, isolamento e permissões, trava otimista e
 - `/platform/signature-certificate` para usuário sem plataforma responde 404 (comportamento do `AuthGuard` já portado).
 - `Pades.php` declara também as duas exceções; só são carregadas junto com a classe.
 - Defeito mantido do original: `personId` é aceito na listagem e ignorado.
+
+## Pendências
+
+- **Selo PAdES com certificado real.** *Comportamento atual:* sem certificado instalado o selo fica pendente e o arquivo final não é publicado (`SignaturesTest::test_selo_aguarda_certificado_pronto_e_valido`, novo em 10/11/2026); o selo e a verificação pública só foram exercitados com o PAdES simulado. *Risco:* médio no primeiro uso real. *Próximo passo:* instalar um certificado de teste no serviço `pades` e conferir selo, verificação pública e `signature_expiry`.
+- **Fotos de documento aceitas.** *Comportamento atual:* só a recusa foi exercitada no demo; a aceitação depende de uma foto real de RG/CNH (OCR e rosto no engine). *Próximo passo:* conferir com uma foto fictícia de documento de teste.
