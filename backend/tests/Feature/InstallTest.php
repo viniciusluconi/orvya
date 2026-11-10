@@ -14,14 +14,13 @@ use App\Models\Subscription;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\UserPreference;
+use App\Modules\Asaas\AsaasClient;
 use App\Modules\Install\InstallService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Http;
 use Mockery;
 use RuntimeException;
 use Tests\TestCase;
-
-// O teste da chave do Asaas usa o substituto enquanto o módulo real não existe; sem isto o arquivo só passava acompanhado.
-require_once __DIR__.'/AcessoDoubles.php';
 
 /**
  * O assistente altera o estado global da instalação: tudo roda em uma transação da conexão administrativa,
@@ -254,6 +253,37 @@ class InstallTest extends TestCase
         $g->post('/install/asaas-test', ['environment' => 'SANDBOX'])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'asaas.apiKey');
         $g->post('/install/asaas-test', ['environment' => 'SANDBOX', 'apiKey' => '$aact_prod_x'])->assertStatus(422)->assertJsonPath('error.code', 'ASAAS_ENV_MISMATCH');
         $g->post('/install/asaas-test', ['environment' => 'XPTO', 'apiKey' => 'x'])->assertStatus(422);
+    }
+
+    /** O teste da chave chama o Asaas de verdade (AsaasClient real): resposta válida, Asaas fora do ar e chave recusada. */
+    public function test_teste_do_asaas_consulta_saldo_e_carteira_e_trata_a_falha_do_asaas(): void
+    {
+        $this->withoutSmtpEnv();
+        $delays = AsaasClient::$retryDelaysMs;
+        AsaasClient::$retryDelaysMs = [0, 0, 0];
+        try {
+            $g = $this->liberado();
+            Http::fake([
+                'api-sandbox.asaas.com/v3/finance/balance' => Http::response(['balance' => 1234.5]),
+                'api-sandbox.asaas.com/v3/wallets/' => Http::response(['data' => [['id' => 'carteira-sintetica']]]),
+            ]);
+            $ok = $g->post('/install/asaas-test', ['environment' => 'SANDBOX', 'apiKey' => '$aact_hmlg_sintetica']);
+            $ok->assertOk()->assertJsonPath('ok', true)->assertJsonPath('balance', 1234.5)->assertJsonPath('walletId', 'carteira-sintetica');
+            Http::assertSent(static fn ($r) => $r->hasHeader('access_token', '$aact_hmlg_sintetica') && str_starts_with($r->url(), 'https://api-sandbox.asaas.com/v3/'));
+
+            Http::swap(new \Illuminate\Http\Client\Factory);
+            Http::fake(['*' => Http::failedConnection()]);
+            $down = $g->post('/install/asaas-test', ['environment' => 'SANDBOX', 'apiKey' => '$aact_hmlg_sintetica']);
+            $this->assertSame(502, $down->status(), $down->getContent());
+            $this->assertNotSame('INTERNAL_ERROR', $down->json('error.code'));
+
+            Http::swap(new \Illuminate\Http\Client\Factory);
+            Http::fake(['*' => Http::response(['errors' => [['code' => 'invalid_access_token', 'description' => 'Chave inválida']]], 401)]);
+            $denied = $g->post('/install/asaas-test', ['environment' => 'SANDBOX', 'apiKey' => '$aact_hmlg_sintetica']);
+            $denied->assertStatus(422)->assertJsonPath('error.code', 'ASAAS_INVALID_KEY');
+        } finally {
+            AsaasClient::$retryDelaysMs = $delays;
+        }
     }
 
     public function test_token_de_instalacao_usa_o_do_ambiente_e_gira_sob_demanda(): void
