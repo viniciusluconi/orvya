@@ -4,6 +4,8 @@ namespace App\Core\Http\Middleware;
 
 use App\Core\Database\DatabaseControl;
 use App\Core\Database\DatabaseRuntime;
+use App\Core\Errors\AppError;
+use App\Core\Errors\ExceptionRenderer;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -31,11 +33,14 @@ class DatabaseMaintenance
                 return $next($request);
             }
 
-            return response()->json(['error' => ['code' => 'DATABASE_CONTROL_UNAVAILABLE', 'message' => 'A configuração do banco está temporariamente indisponível.']], 503);
+            return self::error($request, 'DATABASE_CONTROL_UNAVAILABLE', 'A configuração do banco está temporariamente indisponível.');
         }
         $outdated = ($state['selection']['revision'] ?? 'environment') !== DatabaseControl::revision();
         if ($tracked && (! empty($state['operation']['maintenance']) || $outdated)) {
-            return response()->json(['error' => ['code' => 'DATABASE_MAINTENANCE', 'message' => 'O banco de dados está em manutenção. Aguarde alguns instantes e tente novamente.']], 503, ['Retry-After' => '10']);
+            $response = self::error($request, 'DATABASE_MAINTENANCE', 'O banco de dados está em manutenção. Aguarde alguns instantes e tente novamente.');
+            $response->headers->set('Retry-After', '10');
+
+            return $response;
         }
 
         $requests = $this->presence(fn () => $tracked ? $this->runtime->enter() : 0);
@@ -56,6 +61,13 @@ class DatabaseMaintenance
         }
 
         return $response;
+    }
+
+    /** Envelope único dos erros da API, com o requestId (o renderizador padrão; antes saía sem ele e com acentos escapados). */
+    private static function error(Request $request, string $code, string $message): Response
+    {
+        return ExceptionRenderer::render(new AppError(503, $code, $message), $request)
+            ?? response()->json(['error' => ['code' => $code, 'message' => $message]], 503);
     }
 
     /** Sem Redis a API precisa responder mesmo assim: a presença é só uma confirmação periódica. */
