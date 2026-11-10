@@ -309,7 +309,8 @@ class MatterOverviewService
             }
             $head = $value[0];
 
-            return is_string($head) ? $head : ($head['value'] ?? $head['number'] ?? $head['email'] ?? '');
+            // Contatos guardam e-mail em `address` (o original lia só `email`, e a coluna saía vazia; corrigido, §10.7).
+            return is_string($head) ? $head : ($head['value'] ?? $head['number'] ?? $head['address'] ?? $head['email'] ?? '');
         };
         $buf = Reports::buildXlsx('Partes', [
             ['header' => 'Qualificação', 'key' => 'role', 'width' => 18],
