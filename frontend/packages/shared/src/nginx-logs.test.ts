@@ -2,8 +2,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const nginxDir = join(__dirname, '../../../infra/nginx');
-const CONFIGS = ['app.orvya.net.conf', 'orvya-development.conf', 'orvya-web-hmr.conf'];
+// Neste repositório o nginx fica em infra/ na raiz, fora de frontend/ (no contêiner de testes, montado em /infra).
+const nginxDir = join(__dirname, '../../../../infra/nginx');
+const CONFIGS = ['default.conf', 'default.hmr.conf'];
 const SECRET_PATHS = ['/assinar/', '/reset-password/', '/invite/', '/api/v1/public/signatures/', '/api/v1/ical/', '/api/v1/webhooks/efi/tenant/', '/api/v1/auth/invite/'];
 
 describe.each(CONFIGS)('logs do nginx em %s', (name) => {
@@ -11,11 +12,32 @@ describe.each(CONFIGS)('logs do nginx em %s', (name) => {
 
   it('declara o access_log em cada server, nunca no nível http', () => {
     expect(config).not.toMatch(/^access_log/m);
-    expect(config.match(/^server \{\n {2}access_log \/var\/log\/nginx\/orvya-access\.log orvya_safe;$/gm)?.length).toBe(config.match(/^server \{$/gm)?.length);
+    const servers = config.split(/^server \{$/m).slice(1);
+    expect(servers.length).toBeGreaterThan(0);
+    for (const server of servers) expect(server).toMatch(/^ {2}access_log (\S+ orvya_safe|off);$/m);
   });
 
-  it.each(SECRET_PATHS)('protege %s nos dois logs', (path) => {
+  it('registra a URI mascarada, nunca a original', () => {
+    const format = /^log_format orvya_safe (.+);$/m.exec(config)?.[1];
+    expect(format).toContain('$orvya_log_uri');
+    expect(format).not.toMatch(/\$(request|request_uri|uri|args|query_string)\b/);
+  });
+
+  // Locations de regex sem error_log: o error_log grava a linha da requisição, com o token, sem passar pela máscara.
+  const silent = [...config.matchAll(/^ {2}location ~ (\S+) \{\n {4}error_log \/dev\/null;\n([\s\S]*?)^ {2}\}$/gm)].map(([, pattern, body]) => ({ re: new RegExp(pattern), body }));
+
+  it.each(SECRET_PATHS)('mascara %s no access_log', (path) => {
     expect(config).toMatch(new RegExp(`~\\^${path}\\S* ${path}\\[REDACTED\\];`));
-    expect(config).toContain(`location ${path} { error_log /dev/null; proxy_pass `);
+  });
+
+  it.each(SECRET_PATHS)('não grava %s no error_log', (path) => {
+    const location = silent.find(({ re }) => re.test(`${path}token-secreto`));
+    expect(location, path).toBeDefined();
+    // As rotas da API seguem para o mesmo PHP-FPM de /api/.
+    if (path.startsWith('/api/')) expect(location?.body).toContain('set $php app:9000;');
+  });
+
+  it('mantém no error_log as rotas sem token', () => {
+    for (const uri of ['/api/v1/public/signatures/verify', '/api/v1/matters', '/login', '/']) expect(silent.some(({ re }) => re.test(uri)), uri).toBe(false);
   });
 });
