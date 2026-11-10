@@ -12,16 +12,50 @@ use App\Models\PlanAddon;
 use App\Models\PlanPrice;
 use App\Models\StakeholderRole;
 use Database\Seeders\GlobalSeeder;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
+/**
+ * O seed global roda num schema próprio, com cópias vazias das tabelas que ele grava, e a conexão administrativa
+ * enxerga só esse schema durante o teste. As contagens absolutas valem em qualquer estado do orvya_test (outros
+ * testes criam planos, feriados e qualificações), e nenhuma tabela compartilhada é tocada.
+ */
 class GlobalSeederTest extends TestCase
 {
+    private const TABLES = ['Court', 'StakeholderRole', 'Holiday', 'Plan', 'PlanPrice', 'PlanAddon', 'FeatureFlag', 'GlobalSetting', 'InstallationState'];
+
+    private string $schema;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->schema = 'global_seed_'.self::uid();
+        $owner = DB::connection('owner');
+        $owner->statement(sprintf('CREATE SCHEMA "%s"', $this->schema));
+        foreach (self::TABLES as $table) {
+            $owner->statement(sprintf('CREATE TABLE "%s"."%s" (LIKE public."%s" INCLUDING ALL)', $this->schema, $table, $table));
+        }
+        $admin = (string) config('database.connections.admin.username');
+        $owner->statement(sprintf('GRANT USAGE ON SCHEMA "%s" TO "%s"', $this->schema, $admin));
+        $owner->statement(sprintf('GRANT ALL ON ALL TABLES IN SCHEMA "%s" TO "%s"', $this->schema, $admin));
+        // Sem `public` no caminho: uma tabela que o seed grave e não esteja na lista falha, em vez de cair na compartilhada.
+        DB::connection('admin')->statement(sprintf('SET search_path TO "%s"', $this->schema));
+        (new GlobalSeeder)->run();
+    }
+
+    protected function tearDown(): void
+    {
+        DB::connection('admin')->statement('SET search_path TO public');
+        DB::connection('owner')->statement(sprintf('DROP SCHEMA IF EXISTS "%s" CASCADE', $this->schema));
+        parent::tearDown();
+    }
+
     public function test_catalogo_de_orgaos_tem_220_codigos_unicos(): void
     {
         $courts = GlobalSeeder::courts();
         $this->assertCount(220, $courts);
         $this->assertCount(220, array_unique(array_column($courts, 'code')));
-        $this->assertSame(220, Court::admin()->whereIn('code', array_column($courts, 'code'))->count());
+        $this->assertSame(220, Court::admin()->count());
         $this->assertSame(['name' => 'Tribunal Regional do Trabalho da 15ª Região', 'kind' => 'TRABALHO', 'uf' => 'SP'], Court::admin()->where('code', 'TRT15')->first(['name', 'kind', 'uf'])->only(['name', 'kind', 'uf']));
         $this->assertNull(Court::admin()->where('code', 'STF')->value('uf'));
     }
@@ -60,8 +94,9 @@ class GlobalSeederTest extends TestCase
 
     public function test_e_idempotente(): void
     {
-        $before = [Court::admin()->whereIn('code', array_column(GlobalSeeder::courts(), 'code'))->count(), StakeholderRole::admin()->whereNull('tenantId')->count(), Holiday::admin()->whereNull('tenantId')->count(), Plan::admin()->count(), PlanPrice::admin()->count(), PlanAddon::admin()->count(), FeatureFlag::admin()->count()];
+        $before = [Court::admin()->count(), StakeholderRole::admin()->whereNull('tenantId')->count(), Holiday::admin()->whereNull('tenantId')->count(), Plan::admin()->count(), PlanPrice::admin()->count(), PlanAddon::admin()->count(), FeatureFlag::admin()->count()];
         (new GlobalSeeder)->run();
-        $this->assertSame($before, [Court::admin()->whereIn('code', array_column(GlobalSeeder::courts(), 'code'))->count(), StakeholderRole::admin()->whereNull('tenantId')->count(), Holiday::admin()->whereNull('tenantId')->count(), Plan::admin()->count(), PlanPrice::admin()->count(), PlanAddon::admin()->count(), FeatureFlag::admin()->count()]);
+        $this->assertSame([220, 51, 91, 12, 24, 22, 7], $before);
+        $this->assertSame($before, [Court::admin()->count(), StakeholderRole::admin()->whereNull('tenantId')->count(), Holiday::admin()->whereNull('tenantId')->count(), Plan::admin()->count(), PlanPrice::admin()->count(), PlanAddon::admin()->count(), FeatureFlag::admin()->count()]);
     }
 }
