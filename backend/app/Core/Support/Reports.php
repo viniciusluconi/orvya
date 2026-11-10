@@ -5,58 +5,20 @@ namespace App\Core\Support;
 use App\Core\Services\EngineClient;
 use DateTimeInterface;
 use Illuminate\Support\Carbon;
-use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
-use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
-use PhpOffice\PhpSpreadsheet\Spreadsheet;
-use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
-/** Relatórios XLSX (PhpSpreadsheet) e PDF (mesmo gerador do original, no serviço especializado). */
+/** Relatórios XLSX (gravados em streaming) e PDF (mesmo gerador do original, no serviço especializado). */
 final class Reports
 {
     /**
+     * Planilha com cabeçalho em negrito, larguras e formatos por coluna. Gravada linha a linha (`XlsxStream`): `$rows`
+     * pode ser um gerador, para que a exportação não carregue todas as linhas de uma vez.
+     *
      * @param list<array{header: string, key: string, width?: int, type?: string}> $columns
-     * @param list<array<string, mixed>> $rows
+     * @param iterable<array<string, mixed>> $rows
      */
-    public static function buildXlsx(string $sheetName, array $columns, array $rows): string
+    public static function buildXlsx(string $sheetName, array $columns, iterable $rows): string
     {
-        $book = new Spreadsheet;
-        $book->getProperties()->setCreator('Orvya');
-        $sheet = $book->getActiveSheet();
-        $sheet->setTitle(mb_substr(str_replace(['*', ':', '/', '\\', '?', '[', ']'], ' ', $sheetName), 0, 31));
-        foreach ($columns as $i => $column) {
-            $letter = Coordinate::stringFromColumnIndex($i + 1);
-            $sheet->setCellValue($letter.'1', $column['header']);
-            $sheet->getColumnDimension($letter)->setWidth($column['width'] ?? 22);
-        }
-        $sheet->getStyle('1:1')->getFont()->setBold(true);
-        foreach ($rows as $r => $row) {
-            foreach ($columns as $i => $column) {
-                $coordinate = Coordinate::stringFromColumnIndex($i + 1).($r + 2);
-                $value = $row[$column['key']] ?? null;
-                $type = $column['type'] ?? 'text';
-                if ($value === null) {
-                    $sheet->setCellValueExplicit($coordinate, '', \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
-                } elseif ($type === 'money' || $type === 'number') {
-                    $sheet->setCellValue($coordinate, (float) Js::number($value));
-                } elseif ($type === 'date' || $type === 'datetime') {
-                    $date = $value instanceof DateTimeInterface ? $value : Carbon::parse((string) $value);
-                    $sheet->setCellValue($coordinate, ExcelDate::dateTimeToExcel($date));
-                } else {
-                    $sheet->setCellValueExplicit($coordinate, (string) $value, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
-                }
-            }
-        }
-        foreach ($columns as $i => $column) {
-            $format = ['money' => '"R$" #,##0.00', 'date' => 'dd/mm/yyyy', 'datetime' => 'dd/mm/yyyy hh:mm'][$column['type'] ?? ''] ?? null;
-            if ($format) {
-                $letter = Coordinate::stringFromColumnIndex($i + 1);
-                $sheet->getStyle($letter.'2:'.$letter.max(2, count($rows) + 1))->getNumberFormat()->setFormatCode($format);
-            }
-        }
-        ob_start();
-        (new Xlsx($book))->save('php://output');
-
-        return (string) ob_get_clean();
+        return XlsxStream::build($sheetName, $columns, $rows);
     }
 
     /** @param array{title: string, subtitle?: string, office?: string, blocks: list<array<string, mixed>>} $options */
