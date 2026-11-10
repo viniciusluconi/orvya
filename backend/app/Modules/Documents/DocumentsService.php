@@ -26,6 +26,7 @@ use App\Modules\Activities\ActivityUtils;
 use App\Modules\Tenants\PlanLimitsService;
 use Closure;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
@@ -208,36 +209,47 @@ class DocumentsService
         $this->limits->reserveStorage($total);
         $tenantId = Ctx::tenantId();
         $userId = Ctx::userId();
-        $created = [];
-        $stored = 0;
+        // Tudo ou nada (§10.7 da revisão funcional): os objetos sobem primeiro e as linhas entram numa transação; se um
+        // arquivo falhar, os objetos já gravados saem do armazenamento e a cota reservada volta inteira.
+        $rows = [];
+        $keys = [];
         try {
             foreach ($files as $file) {
                 $name = Files::fixFileName($file->originalname);
                 $key = $this->storage->key($tenantId, 'documents', $name);
                 $mimeType = Files::detectContentType($file->buffer, $file->mimetype, $name);
+                // A chave entra antes da escrita: limpa inclusive uma falha depois de o S3 aceitar o objeto.
+                $keys[] = $key;
                 $this->storage->put($key, $file->buffer, $mimeType);
-                $stored += $file->size;
-                $created[] = Document::query()->create([
+                $rows[] = ['key' => $key, 'name' => $name, 'mimeType' => $mimeType, 'size' => $file->size];
+            }
+            $created = Db::tx(function () use ($rows, $input, $tenantId, $userId) {
+                return array_map(static fn (array $r) => Document::query()->create([
                     'tenantId' => $tenantId,
                     'kind' => 'FILE',
                     'description' => $input['description'],
-                    'storageKey' => $key,
-                    'fileName' => $name,
-                    'mimeType' => $mimeType,
-                    'sizeBytes' => $file->size,
+                    'storageKey' => $r['key'],
+                    'fileName' => $r['name'],
+                    'mimeType' => $r['mimeType'],
+                    'sizeBytes' => $r['size'],
                     'matterId' => $input['matterId'] ?? null,
                     'consultationId' => $input['consultationId'] ?? null,
                     'contactId' => $input['contactId'] ?? null,
                     'responsibleId' => $input['responsibleId'] ?? $userId,
                     'createdById' => $userId,
                     'shareWithClient' => $input['shareWithClient'] ?? false,
-                ])->id;
+                ])->id, $rows);
+            });
+        } catch (Throwable $error) {
+            foreach ($keys as $key) {
+                try {
+                    $this->storage->remove($key);
+                } catch (Throwable $cleanup) {
+                    Log::error('Não foi possível limpar um documento após falha de envio.', ['error' => $cleanup->getMessage()]);
+                }
             }
-        } finally {
-            // Devolve o que foi reservado e não chegou ao armazenamento.
-            if ($stored < $total) {
-                $this->limits->addStorage($stored - $total);
-            }
+            $this->limits->addStorage(-$total);
+            throw $error;
         }
 
         return $this->decorate(Document::query()->whereIn('id', $created)->with(self::MATTER)->orderBy('createdAt')->get()->all());
