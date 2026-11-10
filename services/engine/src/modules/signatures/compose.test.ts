@@ -441,4 +441,76 @@ describe('PDF final assinado', () => {
       expect(runs.some((r) => r.text === 'Evento')).toBe(true);
     }
   });
+  it('não carimba os campos de quem recusou e registra a recusa com o motivo no relatório', async () => {
+    const images = vi.spyOn(PDFPage.prototype, 'drawImage');
+    const refusal = 'Discordo da cláusula de foro';
+    const signers = [
+      signer({}),
+      signer({ name: 'João Pereira', email: 'joao@example.com', status: 'REFUSED', signedAt: null, refusedAt: at('2026-11-02T13:20:00Z'), refusalReason: refusal, signatureImage: PNG }),
+      signer({ name: 'Ana Souza', email: 'ana@example.com', status: 'INVITED', signedAt: null, signatureImage: PNG }),
+    ];
+    const fields = signers.flatMap((_, signerIndex) => [
+      { signerIndex, type: 'SIGNATURE', page: 1, x: 72, y: 120 + signerIndex * 80, w: 160, h: 50, value: null },
+      { signerIndex, type: 'FULL_NAME', page: 1, x: 260, y: 120 + signerIndex * 80, w: 200, h: 20, value: null },
+    ]);
+    const { pdf, report } = await composeSignatureFinal(await original(), composeInput({ signers, fields }));
+    // Só a assinatura de quem assinou é estampada na página do documento.
+    const stamps = images.mock.calls.filter(([image], i) => image.width === 2 && images.mock.contexts[i] === images.mock.contexts[0]);
+    expect(stamps).toHaveLength(1);
+    const [documentPage] = await pageRuns(pdf);
+    const pageText = documentPage!.map((r) => r.text).join('\n');
+    expect(pageText).toContain('Assinado eletronicamente por Maria da Silva em 02/11/2026');
+    expect(pageText).not.toContain('João Pereira');
+    expect(pageText).not.toContain('Ana Souza');
+    // O relatório mostra a recusa com data e motivo, e quem não chegou a assinar.
+    for (const text of [(await pdfText(report)).replace(/\n/g, ' '), (await pdfText(pdf)).replace(/\n/g, ' ')]) {
+      expect(text).toContain(`Recusou em 2 nov 2026 às 10:20:00. Motivo: ${refusal}`);
+      expect(text).toContain('Não assinou');
+      expect(text).toContain('João Pereira');
+    }
+  });
+
+  it('em documento com muitas páginas, rubrica cada folha, formata os campos e põe o rodapé em todas', async () => {
+    const images = vi.spyOn(PDFPage.prototype, 'drawImage');
+    const doc = await PDFDocument.create();
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    for (let i = 1; i <= 15; i++) doc.addPage([595.28, 841.89]).drawText(`Cláusula da página ${i}`, { x: 72, y: 760, size: 12, font });
+    const prepared = await doc.save();
+    const initials = await sharp({ create: { width: 3, height: 3, channels: 3, background: '#333333' } }).png().toBuffer();
+    const pages = Array.from({ length: 15 }, (_, i) => i + 1);
+    const fields = [
+      // Quem tem rubrica cadastrada recebe a imagem; sem ela e sem assinatura desenhada, as iniciais em itálico.
+      ...pages.map((page) => ({ signerIndex: 0, type: 'INITIALS', page, x: 500, y: 40, w: 60, h: 30, value: null })),
+      ...pages.map((page) => ({ signerIndex: 1, type: 'INITIALS', page, x: 420, y: 40, w: 60, h: 30, value: null })),
+      { signerIndex: 0, type: 'CPF', page: 15, x: 72, y: 200, w: 160, h: 20, value: null },
+      { signerIndex: 0, type: 'DATE_SIGNED', page: 15, x: 72, y: 170, w: 160, h: 20, value: null },
+      { signerIndex: 1, type: 'TEXT', page: 15, x: 72, y: 140, w: 200, h: 20, value: '  Testemunha  ' },
+      // Campo numa página que o documento não tem: ignorado, sem derrubar a composição.
+      { signerIndex: 0, type: 'SIGNATURE', page: 16, x: 72, y: 120, w: 160, h: 50, value: null },
+    ];
+    const signers = [
+      signer({ initialsImage: initials, initialsImageSha256: 'b'.repeat(64) }),
+      signer({ name: 'João Pereira da Costa', email: 'joao@example.com', signatureImage: null, signatureImageSha256: null }),
+    ];
+    const { pdf, report } = await composeSignatureFinal(prepared, composeInput({ signers, fields }));
+    const final = await PDFDocument.load(pdf);
+    const reportPages = (await PDFDocument.load(report)).getPageCount();
+    expect(final.getPageCount()).toBe(15 + reportPages);
+    const stamped = images.mock.calls.filter(([image]) => image.width === 3);
+    expect(stamped).toHaveLength(15);
+    const runs = await pageRuns(pdf);
+    for (const [i, page] of runs.slice(0, 15).entries()) {
+      const texts = page.map((r) => r.text);
+      expect(texts).toContain(`Cláusula da página ${i + 1}`);
+      expect(texts).toContain('Orvya - Documento ABCD2345EFGH - verifique em https://app.orvya.net/verificar');
+      // "João Pereira da Costa" → JPC: partículas curtas em minúscula ficam fora.
+      expect(texts).toContain('JPC');
+    }
+    const last = runs[14]!.map((r) => r.text);
+    expect(last).toContain('123.456.789-09');
+    expect(last).toContain('02/11/2026');
+    expect(last).toContain('Testemunha');
+    // As folhas do relatório não levam rubricas nem o rodapé do documento.
+    for (const page of runs.slice(15)) expect(page.map((r) => r.text)).not.toContain('JPC');
+  });
 });
