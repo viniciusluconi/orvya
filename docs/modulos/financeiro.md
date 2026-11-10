@@ -49,7 +49,7 @@ Origem dos casos: `financial.api.test.ts`, `billing.api.test.ts`, `entry-attachm
 - `BillsService::markPaid` recebe `bool $inTransaction` no lugar do `client` (transação Prisma). Nenhum outro módulo do original usa esse argumento.
 - `ProviderChargeMirrorService` trata `150` e `150.0` como iguais ao comparar a cobrança com o JSONB. No JavaScript os dois já são o mesmo número.
 - `BillingService::filesByRow` aceita `files_1` e `files_1[n]`, além dos nomes do original: o PHP troca o ponto por sublinhado e a interface envia campo repetido como `nome[]`.
-- Valor numérico em JSON com três ou mais casas decimais passa por `number_format`, como manda o guia, e pode diferir de `toFixed(2)` em um centavo. A interface envia texto com duas casas.
+- Valor numérico em JSON com três ou mais casas decimais: resolvido pelo REV-006 (`Js::toFixed`, a mesma expansão binária do `toFixed(2)` do original).
 - Sem campos para gravar, `EntriesService::update` não executa o `UPDATE`. Sem efeito visível: a tabela não tem `updatedAt`.
 
 **Comportamentos do original mantidos, que parecem defeito:**
@@ -59,3 +59,11 @@ Origem dos casos: `financial.api.test.ts`, `billing.api.test.ts`, `entry-attachm
 - `deleteAccount` apaga espelho, extrato e conta em comandos separados, sem transação.
 
 **Corrigido nesta etapa:** `ProviderChargeMirrorService::sync` falhava em toda sincronização (`"$begin…$today"`: o PHP lê `…` como parte do nome da variável); despesa com mais de um arquivo na mesma linha perdia os anexos, porque `files_0[0]` não era reconhecido; três expectativas erradas nos testes (chave de anexo de outro escritório, `startDate` em ISO completo e contagem da série mensal: são 29 ocorrências).
+
+## Pendências
+
+Os três comportamentos do original listados acima esperam decisão do responsável (análise, correção proposta e teste na §10 da revisão funcional):
+
+- **`attachmentKeys` da despesa no JSON.** *Comportamento atual:* `GET /expenses/:id` e a listagem devolvem as chaves internas do armazenamento (confirmado em 10/11/2026). *Risco:* baixo (a chave não dá acesso sem credenciais do S3, mas expõe a organização interna e diverge do lançamento, que esconde). *Próximo passo:* §10.
+- **Anexo de despesa removido pela posição**, sem a proteção contra alteração concorrente do lançamento. *Risco:* baixo (duas pessoas removendo anexos da mesma despesa ao mesmo tempo podem remover o errado). *Próximo passo:* §10, junto com o anterior.
+- **`deleteAccount` sem transação.** *Comportamento atual:* apaga espelho de cobranças, extrato e conta em comandos separados, depois de conferir lançamentos e transferências sem bloqueio. *Risco:* baixo a médio (um lançamento criado entre a conferência e a exclusão faz a FK recusar a conta depois de o espelho e o extrato já terem sido apagados). *Próximo passo:* §10.

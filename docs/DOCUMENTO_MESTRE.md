@@ -62,7 +62,7 @@ A fonte das regras é o código. Regras transversais já implementadas no núcle
 
 ## 6. Modelo de dados
 
-124 tabelas em `database/prisma/schema.prisma`, nos domínios: plataforma, infraestrutura, referência global, escritório e acesso, contatos, processos e atendimentos, atividades e kanban, documentos, faturamento e financeiro, publicações e monitoramento, cálculos, cupons, assistente e aquisição. 76 tabelas têm `tenantId`; 66 têm filtro automático por escritório, e as demais são tratadas por caminhos administrativos, como no original. Identificadores cuid, nomes de tabela e coluna em PascalCase/camelCase, e todos os triggers e funções são os das migrations originais.
+117 models em `database/prisma/schema.prisma` (126 no original, menos os 9 do assistente e da aquisição, removidos), nos domínios: plataforma, infraestrutura, referência global, escritório e acesso, contatos, processos e atendimentos, atividades e kanban, documentos, faturamento e financeiro, publicações e monitoramento, cálculos e cupons. 71 tabelas têm `tenantId`: 62 têm RLS forçado com a política `tenant_isolation`, e as 9 restantes (sessões, assinaturas e faturas da plataforma, caixa de saída, webhooks e outras) ficam sem nenhum privilégio para o papel de runtime e são tratadas por caminhos administrativos, como no original. `tests/Feature/RlsCoberturaTest.php` confere essa divisão no banco aplicado. Identificadores cuid, nomes de tabela e coluna em PascalCase/camelCase, e todos os triggers e funções são os das migrations originais.
 
 ## 7. Contratos de API
 

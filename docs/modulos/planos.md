@@ -65,7 +65,7 @@ O controller de aquisição tem 8 rotas. O inventário lista 4 porque não captu
 
 - **Centavos em vez de `Number`** (confirmado na revisão funcional, REV-020: no pro-rata mensal → anual, 46 divergências de ±R$ 0,01 em 43.904 combinações sintéticas e nenhuma com os preços do seed): o original calcula com ponto flutuante (`Math.round`, `roundHalfEven` com tolerância 1e-9). Aqui o cálculo é exato em inteiros. Nos casos de ruído de ponto flutuante o resultado pode diferir em R$ 0,01 do original, a favor do valor matematicamente correto. Exemplos: um percentual de cupom cujo produto em float cai em `x,xx4999…`, ou um empate de pro-rata fora da tolerância.
 - **Conciliação assíncrona** (`POST /superadmin/billing/reconciliation/runs`): o original roda em `setImmediate` no mesmo processo. Aqui o run vai para a fila (`asaas.reconcile.run`, já registrado). Sem fila disponível, executa na própria requisição para não deixar o run travado em `RUNNING`.
-- `recordRegistration`, `recordFirstPurchase` e `acquisitionVisitorId` são funções soltas no original. Aqui são métodos estáticos de `AcquisitionService`, os nomes que o Auth já chama. Devem rodar dentro de `Db::adminTx`, que equivale ao `tx` do original.
+- `recordRegistration`, `recordFirstPurchase` e `acquisitionVisitorId` saíram com a remoção do rastreamento de aquisição (documento mestre, §3).
 - Defeito preservado: em `previewCheckout`, um preço negociado num ciclo sem linha no catálogo lê `prices.find(...)!.value` e dá erro 500 no original. O PHP lança `RuntimeException`, também 500.
 - `GET /superadmin/dashboard` (`mrrSeries`) é do módulo Superadmin e não foi testado aqui.
 - Casos do original não portados: concorrência com `Promise.all` (os testes PHP rodam em sequência; a idempotência foi verificada com chamadas repetidas), queda do processo após o commit e Redis fora (`asyncChild`), e a constraint temporária na outbox (exige DDL no banco de testes). Dos testes de recuperação de notificação ficou o caso de reprocessamento sem duplicar o e-mail.
@@ -73,5 +73,8 @@ O controller de aquisição tem 8 rotas. O inventário lista 4 porque não captu
 
 ## Pendências
 
-- `HealthTest::test_readyz_informa_manutencao_do_cadastro_de_bancos` falha: espera 200 e recebe 503. Com `connections.enc` corrompido, o middleware do núcleo `app/Core/Http/Middleware/DatabaseMaintenance.php` responde 503 `DATABASE_CONTROL_UNAVAILABLE` antes de chegar ao `readyz`. A causa provável é a alteração recente de `app/Core/Database/DatabaseControl.php` por outro agente. Não envolve este módulo e não foi alterado.
-- `tests/Feature/AcessoDoubles.php` continua no lugar. As classes reais existem e as assinaturas são compatíveis (`acquisitionVisitorId(mixed $req = null): ?string`, `recordRegistration(Tenant, ?string): array`, `isPermanentlyFreePlan(mixed, ?array)`, `commercialOffer(): array`), então os substitutos não são mais declarados. Remover o arquivo cabe ao responsável pelo módulo Auth.
+Situação conferida em 10/11/2026. Resolvido e retirado: a falha do `HealthTest` de `readyz` com cadastro de bancos corrompido (passa; e o comportamento das rotas comuns com o cadastro ilegível ficou coberto em `DatabaseAdminTest`) e o `tests/Feature/AcessoDoubles.php`, apagado.
+
+- **Concorrência com `Promise.all`, queda do processo após o commit e Redis fora (`asyncChild`)** (ver "Divergências e decisões"). *Comportamento atual:* a idempotência foi verificada com chamadas repetidas em sequência. *Risco:* médio em checkout simultâneo do mesmo escritório. *Próximo passo:* teste com dois processos sobre `RequestIntent`, como `Revisao/JobsReservaTest`.
+- **`previewCheckout` com preço negociado num ciclo sem linha no catálogo responde 500** (defeito do original preservado). *Risco:* baixo (exige preço negociado fora do catálogo). *Próximo passo:* decidir se vira 422 com mensagem.
+- **`GET /superadmin/dashboard` (`mrrSeries`)** sem teste neste módulo. *Próximo passo:* um caso em `SuperadminTest`.

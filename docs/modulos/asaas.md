@@ -72,4 +72,5 @@ Cobertura dos testes: token e IP (allowlist por faixa) dos webhooks, 3 entregas 
 
 ## Pendências
 
-- Nenhuma rota do módulo sem implementação. O teste de concorrência com dois processos simultâneos fica sem equivalente automatizado (ver Divergências).
+- **Concorrência real de baixa.** *Comportamento atual:* todas as rotas existem; os testes de pagamento simultâneo rodam em sequência e conferem a regra de ordem e a tarifa única (ver Divergências). *Risco:* médio em regressão do `FOR UPDATE` (baixa ou tarifa duplicada sob webhooks simultâneos). *Próximo passo:* teste com dois processos (`pcntl_fork`), como `Revisao/JobsReservaTest`.
+- **Asaas real.** *Comportamento atual:* modo simulado fora de produção; a chave é conferida com `Http::fake` (`InstallTest`, `AsaasTest`). *Risco:* depende de credenciais, fora do escopo deste ambiente. *Próximo passo:* homologação com chave sandbox.

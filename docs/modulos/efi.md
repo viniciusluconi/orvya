@@ -60,6 +60,8 @@ Cobertura: `efi-gateway.test.ts` inteiro; `efi-notifications.test.ts`; `efi-sync
 
 ## Pendências
 
-- **Homologação real não executada:** o handshake mTLS, os escopos e o formato real das respostas só foram exercitados com `Http::fake` (o teste confere as opções `cert`/`ssl_key` e o PEM gerado). Os pontos de §11.7.1 e §11.11.1 seguem a confirmar.
-- **`.p12` com algoritmos legados (RC2) em OpenSSL 3:** `openssl_pkcs12_read` recusa, como o Node 17+ fazia; não há teste com certificado real da Efí.
-- **Casos de `efi.api.test.ts` não portados aqui** porque testam rotas de outros módulos: cancelamento/simulação pelo lançamento, conciliação noturna, listagem e painel de carnê em `/financial/charges` e Super Admin. Devem ser cobertos nos testes de Charges, Asaas e Super Admin.
+Situação conferida em 10/11/2026: nada desta lista foi resolvido; credenciais da Efí estão fora do escopo deste ambiente.
+
+- **Homologação real não executada.** *Comportamento atual:* o handshake mTLS, os escopos e o formato real das respostas só foram exercitados com `Http::fake` (o teste confere as opções `cert`/`ssl_key` e o PEM gerado). *Risco:* alto no primeiro uso real (erro de formato só aparece com a Efí). *Próximo passo:* homologar com uma conta sandbox da Efí os pontos de §11.7.1 e §11.11.1.
+- **`.p12` com algoritmos legados (RC2) em OpenSSL 3.** *Comportamento atual:* `openssl_pkcs12_read` recusa, como o Node 17+ fazia. *Risco:* médio (escritório com certificado antigo não consegue credenciar). *Próximo passo:* testar com um certificado real exportado pela Efí e, se recusado, orientar a reexportação ou carregar o provider `legacy` do OpenSSL.
+- **Casos de `efi.api.test.ts` de rotas de outros módulos.** *Comportamento atual:* espelho, isolamento e crons da Efí estão em `ChargesTest`; cancelamento e simulação pelo lançamento, conciliação noturna e o painel de carnê no Super Admin não têm caso com a Efí. *Risco:* baixo a médio. *Próximo passo:* acrescentar esses casos em `ChargesTest` e `SuperadminTest` com o `EfiFake`.

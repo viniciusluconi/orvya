@@ -53,7 +53,7 @@ Execução em 09/11/2026, cada arquivo por caminho (`php artisan test tests/Feat
 
 Total: 82 testes, 1107 asserções, nenhuma falha. PDF e conectores são exercitados com `Http::fake()`; a saída do `MockCourtDataProvider` é comparada com valores gerados pelo algoritmo TypeScript original.
 
-**Não portados nesta entrega (dependem de módulos ainda não migrados):** os cenários de `court-linking.api.test.ts` que passam por `/lawsuit-monitors` e `runMonitoringRound` (Monitors); `matter-hearing-suggestions.api.test.ts`, salvo `linkedActivities` (rotas do módulo Alerts); asserções sobre `/documents/*`, `/honoraries`, `/portal` em `office-authorization`, `isolation` e `review` (Documents, Billing, Portal).
+**Casos que dependiam de outros módulos:** os módulos já existem, e os cenários foram para os testes deles: vínculo e coleta pelo monitoramento em `MonitorsTest` (inclusive o vínculo de publicações ao importar processo), sugestões de audiência em `AlertsHearingSuggestionsTest`, documentos, honorários e portal em `DocumentsTest`, `BillingTest` e `PortalTest`, e ID de outro escritório no corpo em `ReferenciasEntreEscritoriosTest` e `IsolamentoBancoTest`.
 
 ## Divergências e observações
 
@@ -64,8 +64,11 @@ Total: 82 testes, 1107 asserções, nenhuma falha. PDF e conectores são exercit
 
 ## Pendências
 
-- `PublicationLink::linkPublicationsToMatters($tenantId)` é chamado em `create` e `update` dentro de `try/catch`, como no original (melhor esforço). O módulo Publications ainda não existe: até ser portado, salvar processo com CNJ não vincula publicações já recebidas.
-- Telas ainda não conferidas no navegador.
+Situação conferida em 10/11/2026. Resolvido e retirado desta lista: o vínculo de publicações ao salvar processo com CNJ (`PublicationLink` existe; `PublicationsTest::test_salvar_processo_com_numero_vincula_as_publicacoes_ja_recebidas` cobre criação e edição) e as telas, conferidas no navegador com Playwright: lista, novo, histórico, detalhe, edição e valores do processo, e atendimentos, para os quatro perfis do Silva e o coordenador do Oliveira, sem erro de console nem resposta 4xx/5xx (§10 da revisão funcional).
+
+- **E-mail vazio na exportação de partes** (`GET /matters/:id/parties/export`, defeito do original mantido). *Comportamento atual:* a coluna E-mail sai vazia porque o código lê `.email` e o contato guarda `.address` (confirmado com uma parte que tem e-mail cadastrado). *Risco:* baixo; a planilha perde uma informação que a tela mostra. *Próximo passo:* decisão do responsável; análise na §10 da revisão funcional.
+- **Provisão sem percentual sai como 0 e `creditsRemaining` sempre 0** (defeitos do original mantidos). *Risco:* baixo, informativo. *Próximo passo:* tratar junto com a exportação de partes, se o responsável aprovar.
+- **FK diferida violada no commit responde 500.** *Comportamento atual:* chega como `PDOException`, e o `ExceptionRenderer` responde 500 em vez de 409. *Risco:* baixo; só acontece em corrida, porque as referências são validadas antes. *Próximo passo:* mapear SQLSTATE 23503 no `ExceptionRenderer` também para `PDOException`.
 
 ## Fora do escopo do módulo
 

@@ -72,7 +72,7 @@ Executados um arquivo por vez (`php artisan test tests/Feature/<Arquivo>.php`), 
 | `DashboardsTest.php` | 5 | 78 | `dashboards`, `performance` (onboarding) |
 | `IcalTest.php` | 3 | 151 | `ical` |
 | `KanbanTest.php` | 5 | 57 | `kanban` |
-| `ReportsTest.php` | 13 | 59 | `reports.test.ts` |
+| `ReportsTest.php` | 14 | 74 | `reports.test.ts` (com os três relatórios financeiros) |
 | `WorkflowsTest.php` | 6 | 37 | `workflows` |
 | `WorkspaceTest.php` | 8 | 63 | `workspace` |
 
@@ -82,22 +82,23 @@ Como foram portados:
 - Concorrência e SSE usam um servidor HTTP real (`php -S`) iniciado pelo teste. As requisições simultâneas ficam presas em uma trava do Postgres e só são liberadas depois de o banco confirmar o bloqueio.
 - PDF: dois testes sem `Http::fake` conferem o `%PDF-` devolvido pelo serviço Node; os demais usam `Http::fake` para conferir o conteúdo enviado.
 
-Não portados, por dependerem de código fora desta frente: `activities.seed` (seed de demonstração), `tenant-alert-atomicity` e `monitoring-flow` (webhooks Asaas e monitoramento chamam `AlertsService::notifyInTransaction`), e os casos de `reports.test.ts` que imprimem `charges`, `statement` e `cash-flow` (só a recusa 403 sem acesso financeiro foi testada).
+Não portados aqui: `activities.seed` (o seed de demonstração não roda no ambiente de teste, que recusa bancos `*_test`; a contagem do seed está em `docs/modulos/seeds.md`) e `tenant-alert-atomicity` e `monitoring-flow` (os chamadores de `AlertsService::notifyInTransaction` são testados em `AsaasTest`, `MonitorsTest` e `AlertsTest::test_notifica_em_transacao_so_publica_e_enfileira_depois_do_commit`). Os relatórios `charges`, `statement` e `cash-flow` com acesso financeiro entraram em `ReportsTest`.
 
 ## Divergências
 
 1. **`AlertsService::onModuleInit`** (separação dos avisos antigos de audiência): o original roda ao iniciar a API; aqui roda ao fim de `php artisan orvya:setup`. Mesmo efeito, testado.
 2. **SSE**: a phpredis só devolve o controle por tempo de leitura, então a assinatura é refeita a cada 5 s e o servidor envia um comentário `:` nesse intervalo para perceber a saída do cliente. Uma mensagem publicada entre duas assinaturas pode se perder; a tela recarrega os dados ao reconectar. O cabeçalho sai como `Cache-Control: no-cache, no-transform, private` (o Symfony acrescenta `private`).
-3. **Vários arquivos no mesmo envio**: o PHP guarda só o último quando o campo `files` se repete sem colchetes. O backend aceita `files[]` (testado com dois arquivos), mas o SPA envia `files` repetido. Ver pendências.
-4. **Defeitos do original reproduzidos**:
-   - Na criação de atividade, o encaixe automático na coluna "A Fazer" do quadro padrão nunca acontece: o esquema sempre entrega `kanbanColumnId` (como `null`), e a regra só vale quando a chave está ausente.
-   - Comentar em um registro (`RECORD`) mencionando ou avisando outra pessoa responde 500, porque o tipo não tem categoria de alerta. O porte mantém a categoria nula no mesmo ponto; este caso não tem teste dedicado.
+3. **Vários arquivos no mesmo envio**: resolvido pelo REV-003 (`Core/Http/Multipart.php`): o campo `files` repetido sem colchetes vira lista, como no multer. Conferido pela tela em 10/11/2026: três anexos enviados de uma vez numa atividade e dois na conclusão foram todos gravados e baixados do MinIO.
+4. **Defeitos do original reproduzidos** (análise e proposta na §10 da revisão funcional; dependem de aprovação): o encaixe automático na coluna "A Fazer" na criação por `POST /activities` nunca roda, e comentar em registro (`RECORD`) mencionando ou avisando alguém responde 500. Ver pendências.
 
 ## Pendências
 
-- **Relatórios financeiros**: `cash-flow`, `charges` e `statement` chamam `App\Modules\Financial\CashFlowService`, `App\Modules\Asaas\TenantChargesService` (+ `Schemas::chargeListQuery`) e `App\Modules\Efi\EfiAccountService` (+ `Schemas::statementQuery`), ainda não portados. Até lá, essas três opções respondem 500 a quem tem acesso financeiro. `Financial\Schemas::cashFlowQuery` já existe com o nome esperado.
-- **Envio de vários anexos pelo SPA**: trocar `form.append('files', …)` por `files[]` no frontend (`ActivityAttachments.tsx`, `ActivityCompletion.tsx`, `PendingAttachments.tsx`; o mesmo padrão aparece em documentos, faturamento, financeiro e assinaturas) ou adotar um leitor de multipart próprio no backend. Hoje, ao enviar dois arquivos pela tela, só o último é gravado.
-- Telas não conferidas no navegador.
+Situação conferida em 10/11/2026. Resolvido e retirado desta lista: os relatórios financeiros (os serviços existem; no demo `cash-flow` conta e imprime e `charges`/`statement` respondem 422 tratado sem conta credenciada; coberto em `ReportsTest`), o envio de vários anexos (REV-003) e as telas, conferidas no navegador com Playwright (área de trabalho, listas, CRM, kanban, agenda, workflows, relatórios, dashboards, alertas e busca, para os quatro perfis do Silva e o coordenador do Oliveira, sem erro de console nem resposta 4xx/5xx; §10 da revisão funcional).
+
+- **Comentário com menção ou aviso em registro (`RECORD`) responde 500.** *Comportamento atual:* `ALERT_CATEGORY_OF` não tem `RECORD`, a categoria vai nula para `Alert.category` (NOT NULL) e o INSERT falha; o comentário já foi gravado, então a pessoa vê erro e, se repetir, duplica o comentário. *Risco:* médio. *Próximo passo:* aprovar a correção proposta na §10 da revisão (categoria `TASK` para registros) e o teste que a acompanha.
+- **Encaixe automático no kanban nunca roda em `POST /activities`.** *Comportamento atual:* o esquema entrega `kanbanColumnId: null` mesmo quando o campo não vem, e a regra só vale com a chave ausente; as atividades criadas ao tratar publicação, por outro caminho, entram em "A Fazer". *Risco:* baixo (o frontend sempre envia o campo; afeta clientes de API e a coerência entre os dois caminhos). *Próximo passo:* decisão na §10.
+- **Audiência criada ao tratar publicação fica com `dueDate` nulo.** *Risco:* médio (fica fora do resumo diário e dos contadores por `dueDate`). *Próximo passo:* decisão na §10.
+- **`/app/integrations` pede `/financial/accounts` a quem não tem acesso financeiro** (código da tela igual ao original). *Comportamento atual:* 403 no console; a tela mostra "Não configurada" e segue funcionando. *Risco:* baixo (ruído no console e uma requisição inútil). *Próximo passo:* `useAccounts(canFinance)` em `IntegrationsPage.tsx`, se o responsável aprovar mexer no frontend herdado.
 
 ## Arquivos fora do escopo
 

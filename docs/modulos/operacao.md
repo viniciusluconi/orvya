@@ -81,9 +81,7 @@ resultados esperados dos casos de paridade do validador Docker foram obtidos exe
 
 ## Pendências
 
-- Fluxo completo do WebSocket com SSH (abrir shell, redimensionar, limite de conexões, revogação durante a sessão, chave do host
-  divergente) não foi testado aqui: exige servidor SSH. Os testes do engine cobrem a recusa do upgrade, a configuração ausente,
-  a allowlist de comandos, as mensagens e o IP do cliente.
-- Para ativar o terminal, montar `connection.json` e a chave privada no contêiner `engine` (`CLI_SSH_CONFIG` já aponta para
-  `/run/orvya-cli/connection.json` no `docker-compose.yml`); nada foi alterado no compose.
-- `signature_expiry` usa `App\Modules\Signatures\Pades::health()`; sem o serviço PAdES a regra fica ativa (falha de medição), como no original. Não testado com o serviço real.
+- **Terminal SSH sem teste de ponta a ponta.** *Comportamento atual:* abrir shell, redimensionar, limite de conexões, revogação durante a sessão e chave do host divergente exigem servidor SSH; os testes do engine cobrem a recusa do upgrade, a configuração ausente, a allowlist de comandos, as mensagens e o IP do cliente. *Risco:* médio (só aparece quando o terminal é ativado). *Próximo passo:* teste com um contêiner `openssh-server` descartável.
+- **Terminal desativado por padrão.** *Comportamento atual:* falta montar `connection.json` e a chave privada no `engine` (`CLI_SSH_CONFIG` já aponta para `/run/orvya-cli/connection.json`). *Risco:* nenhum enquanto desativado. *Próximo passo:* documentar a montagem no README quando o terminal for usado.
+- **Agente de operações ausente no ambiente local.** *Comportamento atual:* as telas `/superadmin/ops*` respondem 503 `AGENT_NOT_CONFIGURED` (conferido na varredura de telas de 10/11/2026), sem erro interno. *Risco:* nenhum. *Próximo passo:* nenhum, salvo ao instalar o agente.
+- **`signature_expiry` com o serviço PAdES real** não testado (sem o serviço, a regra fica ativa por falha de medição, como no original). *Próximo passo:* testar com o PAdES e um certificado de teste.
