@@ -6,7 +6,7 @@ namespace App\Core;
 final class Modules
 {
     public const ALL = [
-        'Acquisition', 'Reports', 'Calculations', 'Tenants', 'Health', 'Install', 'Auth', 'Office', 'Me', 'Contacts', 'Search',
+        'Reports', 'Calculations', 'Tenants', 'Health', 'Install', 'Auth', 'Office', 'Me', 'Contacts', 'Search',
         'Matters', 'Consultations', 'Activities', 'Kanban', 'Workflows', 'Alerts', 'Ical', 'Workspace', 'Documents', 'Billing',
         'Financial', 'Superadmin', 'Plans', 'Coupons', 'Subscription', 'Asaas', 'Efi', 'Charges', 'Ops', 'Publications', 'Monitors',
         'SearchApi', 'Dashboards', 'Portal', 'Signatures',

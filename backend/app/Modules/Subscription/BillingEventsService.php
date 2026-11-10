@@ -14,7 +14,6 @@ use App\Models\ReconciliationRun;
 use App\Models\Subscription;
 use App\Models\Tenant;
 use App\Models\WebhookEvent;
-use App\Modules\Acquisition\AcquisitionService;
 use App\Modules\Subscription\BillingUtil as B;
 use ArrayObject;
 use Illuminate\Support\Carbon;
@@ -260,7 +259,6 @@ class BillingEventsService
     /** Reutilizada por eventos novos e por reconciliações de pagamentos já registrados. */
     private function reconcilePaidAccess(PlatformInvoice $invoice, array $p): void
     {
-        AcquisitionService::recordFirstPurchase($invoice, (float) Js::number($p['value'] ?? NAN));
         $s = Subscription::admin()->findOrFail($invoice->subscriptionId);
         $tenantId = $s->tenantId;
         $statusBefore = $s->status;

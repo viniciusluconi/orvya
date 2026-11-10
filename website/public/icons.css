@@ -1,5 +1,0 @@
-/* Font Awesome 3.2.1 por Dave Gandy (fonte: SIL OFL 1.1), servido localmente; sem CDN. */
-@font-face{font-family:FontAwesome;src:url('/vendor/fontawesome/3.2.1/fontawesome-webfont.woff') format('woff');font-weight:400;font-style:normal;font-display:block}
-.fa-icon{display:inline-flex;width:var(--icon-size,24px);height:var(--icon-size,24px);flex-shrink:0;align-items:center;justify-content:center;container-type:size;vertical-align:middle;user-select:none}
-.fa-icon::before{content:attr(data-char);font-family:FontAwesome;font-size:calc(100cqh * var(--fa-scale,.86));font-style:normal;font-weight:400;line-height:1;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
-.fa-icon.icon{width:20px;height:20px}

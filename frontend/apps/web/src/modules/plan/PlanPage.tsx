@@ -17,7 +17,6 @@ import {
 } from '@orvya/shared';
 import { ErrorCard } from '@/components/ErrorCard';
 import { StatusBadge } from '@/components/StatusBadge';
-import { BlackNovemberPlanIntro, useBlackNovember } from '@/components/BlackNovember';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useMe, usePerms, useRefreshMe } from '@/lib/auth';
 import { date, money } from '@/lib/format';
@@ -48,7 +47,6 @@ const CANCEL_REASONS = [
 const CYCLE_LABEL: Record<string, string> = { MONTHLY: 'Mensal', YEARLY: 'Anual' };
 
 export default function PlanPage() {
-  useBlackNovember();
   const me = useMe();
   const canManage = usePerms().can('plan.manage');
   const [params, setParams] = useSearchParams();
@@ -131,7 +129,6 @@ export default function PlanPage() {
   const subscribed = !!current && ['ACTIVE', 'PAST_DUE', 'SUSPENDED'].includes(current.status);
   const pending = current?.status === 'PENDING_PAYMENT';
   const list = plans.data ?? [];
-  const campaign = list.some(p => priceView(p, cycle).campaign);
   const cycleLabel = (value: Cycle, label: string) => {
     const offers = list.map(p => priceView(p, value)).filter(p => p.available && p.originalTotal > 0);
     return offers.length && offers.every(p => p.promotion && p.percent === offers[0].percent)
@@ -446,7 +443,6 @@ export default function PlanPage() {
           )
         ))}
       <section aria-labelledby="available-plans" className="space-y-6">
-        {campaign && <BlackNovemberPlanIntro />}
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h2 id="available-plans" className="text-lg font-semibold">
@@ -503,13 +499,6 @@ export default function PlanPage() {
           />
         )}
       </section>
-      <div>
-        <Button variant="outline" asChild>
-          <a href="https://orvya.net/planos" target="_blank" rel="noopener noreferrer">
-            Comparar planos no site
-          </a>
-        </Button>
-      </div>
       {addonSource && addonSource.addons.length > 0 && (
         <Section title="Complementos para o seu plano">
           <AddonsSection source={addonSource} />

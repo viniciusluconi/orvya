@@ -1,6 +1,5 @@
-import { planOffer, promotionDeadline } from '../../../../../packages/ui/promotions/black-november.mjs';
+import { planOffer, promotionDeadline } from '../../../../../packages/ui/promotions/plan-offer.mjs';
 import { usePlanPriceVersion } from './usePlanPriceVersion';
-import '../../../../../packages/ui/promotions/black-november.css';
 import { Card as PlanCard, CardContent, CardFooter, CardHeader } from '@orvya/ui/shadcn/card';
 import { Badge as PlanBadge } from '@orvya/ui/shadcn/badge';
 import type { ReactNode } from 'react';
@@ -97,14 +96,10 @@ export function PlanCards({
             <PlanCard
               className={cn(
                 'h-full gap-5 transition-shadow motion-reduce:transition-none',
-                (current || p.highlightTag) && !pv.campaign && 'ring-2 ring-primary/50',
-                pv.campaign && 'bn-plan-card',
-                pv.campaign && !!p.highlightTag && 'bn-plan-card-featured',
-                pv.campaign && current && 'bn-plan-card-current',
+                (current || p.highlightTag) && 'ring-2 ring-primary/50',
               )}
             >
-              <CardHeader className={cn('gap-3', pv.campaign && 'bn-plan-top')}>
-                {pv.campaign && <span className="bn-plan-label">Black <strong>November</strong> <span>2026</span></span>}
+              <CardHeader className="gap-3">
                 {anyBadge && (
                   <div className="flex min-h-6 flex-wrap items-center gap-2">
                     {current ? (
@@ -123,18 +118,18 @@ export function PlanCards({
                   </div>
                 )}
                 <div>
-                  <h3 className="bn-plan-heading m-0 text-xl font-semibold">{p.name}</h3>
-                  <p className="bn-plan-description mt-1 min-h-10 text-sm leading-5 text-muted-foreground">
+                  <h3 className="m-0 text-xl font-semibold">{p.name}</h3>
+                  <p className="mt-1 min-h-10 text-sm leading-5 text-muted-foreground">
                     {p.audience || 'Para organizar a rotina do seu escritório.'}
                   </p>
                 </div>
-                <div className={cn('min-h-24', pv.campaign && 'bn-plan-price-block')}>
+                <div className="min-h-24">
                   {pv.promotion && (
-                    <span className="bn-plan-original text-xs text-muted-foreground">
+                    <span className="block text-xs text-muted-foreground">
                       De <s>{formatBRL(pv.originalPerMonth)}/mês</s> por
                     </span>
                   )}
-                  <div className={cn(planPrice, 'bn-plan-price')}>
+                  <div className={planPrice}>
                     {!pv.available ? (
                       <small>Indisponível neste ciclo</small>
                     ) : free ? (
@@ -147,17 +142,17 @@ export function PlanCards({
                     )}
                   </div>
                   {pv.available && !free && (
-                    <p className="bn-plan-detail mt-1 text-xs leading-5 text-muted-foreground">
+                    <p className="mt-1 text-xs leading-5 text-muted-foreground">
                       {cycle === 'YEARLY' ? `${formatBRL(pv.total)} cobrados por ano` : 'Cobrança mensal'}
                     </p>
                   )}
                   {pv.savings > 0 && (
-                    <div className="bn-plan-savings" data-plan-savings>
-                      <strong>Economize {pv.percent.toLocaleString('pt-BR')}%</strong>
-                      <span>{formatBRL(pv.savings)} de economia por {cycle === 'YEARLY' ? 'ano' : 'mês'}</span>
+                    <div className="mt-4 flex flex-col gap-1 border-t pt-4" data-plan-savings>
+                      <strong className="text-xl font-semibold leading-tight text-primary-text">Economize {pv.percent.toLocaleString('pt-BR')}%</strong>
+                      <span className="text-xs">{formatBRL(pv.savings)} de economia por {cycle === 'YEARLY' ? 'ano' : 'mês'}</span>
                     </div>
                   )}
-                  {pv.promotion && <p className="bn-plan-validity">{promotionDeadline(p.prices[cycle], p.offer?.timezone)}</p>}
+                  {pv.promotion && <p className="mt-3 text-xs text-muted-foreground">{promotionDeadline(p.prices[cycle], p.offer?.timezone)}</p>}
                 </div>
               </CardHeader>
               <CardContent className="flex flex-1 flex-col gap-5">
@@ -191,7 +186,7 @@ export function PlanCards({
                   </p>
                 )}
               </CardContent>
-              {renderAction && <CardFooter className="bn-plan-footer mt-auto block">{renderAction(p)}</CardFooter>}
+              {renderAction && <CardFooter className="mt-auto block">{renderAction(p)}</CardFooter>}
             </PlanCard>
           </article>
         );

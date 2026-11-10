@@ -1,4 +1,3 @@
-import { AcquisitionReport } from '../components/AcquisitionReport';
 import { ExpandableSearch } from '@orvya/ui';
 import { getTenantActions } from '../components/tenantActions';
 import { useEffect, useMemo, useState } from 'react';
@@ -16,7 +15,6 @@ import { TenantStatusBadge, usePlanOptions } from '../components/tenant';
 import { CYCLE_OPTIONS, cycleLabel } from '../format';
 
 interface TenantListItem {
-  acquisitionSource?: string; acquisitionCampaign?: string; activatedAt?: string; firstPurchaseAt?: string;
   id: string;
   name: string;
   slug: string;
@@ -35,7 +33,7 @@ interface TenantListItem {
   createdAt: string;
 }
 
-const DEFAULTS = { acquisitionSource: '', acquisitionCampaign: '', q: '', status: '', plan: '', cycle: '', trialExpiring: '', delinquent: '', includeDeleted: '', createdFrom: '', createdTo: '' };
+const DEFAULTS = { q: '', status: '', plan: '', cycle: '', trialExpiring: '', delinquent: '', includeDeleted: '', createdFrom: '', createdTo: '' };
 
 export default function TenantsPage() {
   const f = useQueryFilters(DEFAULTS);
@@ -67,7 +65,6 @@ export default function TenantsPage() {
         </div>
       ),
     },
-    { key: 'acquisition', header: 'Origem capturada pelo Orvya', render: t => <span>{t.acquisitionSource ?? 'Desconhecida'}{t.acquisitionCampaign && <small className="block">{t.acquisitionCampaign}</small>}<small className="block">{t.activatedAt ? 'Ativado' : 'Sem ativação'} · {t.firstPurchaseAt ? 'Primeira contratação paga' : 'Sem contratação paga'}</small></span> },
     { key: 'document', header: 'CPF/CNPJ', width: COLUMN_WIDTH.code, render: (t) => (t.document ? formatCpfCnpj(t.document) : '—') },
     {
       key: 'owner',
@@ -144,8 +141,7 @@ export default function TenantsPage() {
           </>
         }
       />
-      {perms.canBillingRead && <AcquisitionReport />}
-      <Toolbar><label>Origem capturada pelo Orvya<input className="rounded border p-2" aria-label="Filtrar origem capturada" value={f.values.acquisitionSource} onChange={e => f.set({ acquisitionSource: e.target.value })} /></label><label>Última campanha<input className="rounded border p-2" aria-label="Filtrar campanha capturada" value={f.values.acquisitionCampaign} onChange={e => f.set({ acquisitionCampaign: e.target.value })} /></label>
+      <Toolbar>
         <MultiFilter label="Status" value={f.values.status} onChange={(v) => f.set({ status: v })} options={Object.entries(TENANT_STATUS_LABEL).map(([value, label]) => ({ value, label }))} />
         <MultiFilter label="Plano" value={f.values.plan} onChange={(v) => f.set({ plan: v })} options={plans.options} />
         <MultiFilter label="Ciclo" value={f.values.cycle} onChange={(v) => f.set({ cycle: v })} options={CYCLE_OPTIONS} />

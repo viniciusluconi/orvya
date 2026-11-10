@@ -4,15 +4,9 @@
 return [
     'node_env' => env('APP_ENV', 'local') === 'production' ? 'production' : (env('APP_ENV') === 'testing' ? 'test' : 'development'),
     'app_url' => rtrim((string) env('APP_URL', 'http://localhost:8088'), '/'),
-    'website_url' => rtrim((string) env('WEBSITE_URL', 'http://localhost:8089'), '/'),
     'app_version' => env('APP_VERSION', '1.0.2'),
     'git_sha' => env('GIT_SHA', 'dev'),
     'commercial_timezone' => env('COMMERCIAL_TIMEZONE', 'America/Sao_Paulo'),
-    'acquisition_cookie_domain' => env('ACQUISITION_COOKIE_DOMAIN'),
-    'meta_pixel_id' => env('META_PIXEL_ID'),
-    'meta_capi_token' => env('META_CAPI_TOKEN'),
-    'meta_graph_version' => env('META_GRAPH_VERSION'),
-    'meta_test_event_code' => env('META_TEST_EVENT_CODE'),
 
     'database_control_dir' => env('DATABASE_CONTROL_DIR'),
     'session_secret' => env('SESSION_SECRET', ''),

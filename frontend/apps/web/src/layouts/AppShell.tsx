@@ -1,9 +1,7 @@
-import AcquisitionWelcome from '../modules/onboarding/AcquisitionWelcome';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { sessionContext } from '@/lib/sessionContext';
 import { RecoveryBoundary } from '@/components/RecoveryBoundary';
 import { useGlobalNotice } from '@/components/GlobalNoticeBanner';
-import { useBlackNovemberStrip } from '@/components/BlackNovember';
 import { lazy, Suspense, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -412,12 +410,10 @@ function TopBanners() {
 
 export function AppShell() {
   const notice = useGlobalNotice();
-  const promotion = useBlackNovemberStrip(notice.height);
   return (
-    <ShellProvider headerHeight="var(--size-header-h)" topOffset={`calc(${notice.height} + ${promotion.height})`}><CompletionPromptProvider>
+    <ShellProvider headerHeight="var(--size-header-h)" topOffset={notice.height}><CompletionPromptProvider>
       <a className="skip-link" href="#conteudo">Pular para o conteúdo</a>
       {notice.banner}
-      {promotion.banner}
       <Header />
       <div className="flex flex-1 pt-[calc(var(--shell-header-h)+var(--shell-top-offset))]">
         <MainNavigation />
@@ -425,7 +421,6 @@ export function AppShell() {
           <div className="flex min-w-0 flex-1 flex-col">
             <TopBanners />
             <NavigationBreadcrumb />
-            <AcquisitionWelcome />
             <div data-page-content className="has-[>[data-slot=loading]]:flex has-[>[data-slot=loading]]:flex-1 has-[>[data-slot=loading]]:items-center has-[>[data-slot=loading]]:justify-center">
               <RecoveryBoundary><Outlet /></RecoveryBoundary>
             </div>

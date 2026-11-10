@@ -2,13 +2,13 @@
 
 Gerada por `scripts/tools/coverage.mjs`: compara as rotas e jobs do código original com os registrados no Laravel. Estados: não iniciado, em implementação, implementado, validado ou bloqueado. "Validado" depende de testes executados e é definido em `docs/inventario/estados.json`.
 
-**Removido:** assistant (56 rotas no original); não entram nos totais.
+**Removido:** assistant (56 rotas no original) e acquisition (8 rotas, 2 crons e 2 models no original); não entram nos totais.
 
-**Rotas:** 753 de 753 presentes; 0 com divergência de autorização ou status. **Jobs:** 64 de 64 registrados. **Models:** 126 de 126 gerados.
+**Rotas:** 745 de 745 presentes; 0 com divergência de autorização ou status. **Jobs:** 62 de 62 registrados. **Models:** 124 de 124 gerados.
 
 | Módulo | Rotas originais | Presentes | Divergências | Estado |
 | --- | ---: | ---: | ---: | --- |
-| acquisition | 8 | 8 | 0 | implementado |
+| acquisition | 8 | 0 | 0 | removido (decisão do usuário) |
 | activities | 41 | 41 | 0 | implementado |
 | alerts | 14 | 14 | 0 | implementado |
 | asaas | 54 | 54 | 0 | implementado |

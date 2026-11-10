@@ -16,4 +16,4 @@ COPY infra/nginx/fastcgi.conf /etc/nginx/orvya/fastcgi.conf
 COPY infra/nginx/security-headers.conf /etc/nginx/orvya/security-headers.conf
 COPY --from=build /repo/apps/web/dist /usr/share/nginx/html
 RUN chmod -R a+rX /usr/share/nginx/html
-EXPOSE 80 81
+EXPOSE 80

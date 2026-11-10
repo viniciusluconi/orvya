@@ -1,5 +1,4 @@
 import { usePlanPriceVersion } from './usePlanPriceVersion';
-import { clearPlanIntent } from '@/lib/planIntent';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -80,7 +79,6 @@ export default function CheckoutPage() {
   const sub = useSubscription(canManage);
   const cycle: Cycle = params.get('cycle') === 'YEARLY' ? 'YEARLY' : 'MONTHLY';
   const plan = plans.data?.find((p) => p.code === params.get('plan'));
-  useEffect(() => { if (plan) clearPlanIntent(); }, [plan]);
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6">
       <PageHeader

@@ -148,7 +148,7 @@ A opção “Manter conectado” pode permitir persistência da sessão por até
 
 Armazenamento local e de sessão pode conservar preferências da interface, progresso de orientações iniciais e estado de navegação ou de operações. Esses registros não representam autorização para coletar conteúdos de outros sites.
 
-Você pode apagar cookies e armazenamento pelas configurações do navegador. Bloquear cookies necessários pode impedir o login ou funcionalidades solicitadas. Análise do percurso de cadastro e marketing começam desativados e têm escolhas independentes em Preferências de privacidade, disponíveis nesta política, compartilhadas com o website por até 90 dias. Somente com consentimento guardamos UTMs e referência externa; identificadores publicitários e envios à Meta exigem consentimento de marketing. Os eventos informam cadastro confirmado, início real de avaliação e primeira contratação paga, sem conteúdo jurídico. A revogação interrompe novos envios e remove identificadores publicitários do Orvya. Registros comerciais confirmados e atribuição do escritório seguem as regras de retenção e direitos desta política.
+Você pode apagar cookies e armazenamento pelas configurações do navegador. Bloquear cookies necessários pode impedir o login ou funcionalidades solicitadas. O Orvya não utiliza cookies de análise ou de publicidade nem pixels de terceiros, e não envia eventos de cadastro ou de contratação a plataformas de anúncios.
 
 ## 10. Segurança e acesso de suporte
 

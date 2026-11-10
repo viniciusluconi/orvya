@@ -1,5 +1,4 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { planIntentTarget } from '@/lib/planIntent';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, TriangleAlertIcon } from '@orvya/ui/icons';
@@ -19,7 +18,7 @@ import { GoogleIdentityButton } from '@/components/GoogleIdentityButton';
 /** Mesmo contrato de destino interno de google-auth.service.ts; as rotas verificam o acesso. */
 function loginTarget(next: string | null, fallback: string) {
   if (!next || next.length > 512 || !/^\/(app|portal|superadmin)(?:[/?#]|$)/.test(next)
-    || /[\\\s\x00-\x1f\x7f]/.test(next) || next.includes('//') || /%(2f|5c)/i.test(next)) return planIntentTarget(fallback);
+    || /[\\\s\x00-\x1f\x7f]/.test(next) || next.includes('//') || /%(2f|5c)/i.test(next)) return fallback;
   return next;
 }
 
@@ -145,7 +144,7 @@ export default function LoginPage() {
       </form>
       {mode === 'choice' && pub?.googleLoginEnabled && <>
         <FieldSeparator className="my-0">OU</FieldSeparator>
-        <GoogleIdentityButton next={params.get('next') || planIntentTarget('/app')} remember={remember} />
+        <GoogleIdentityButton next={params.get('next') || '/app'} remember={remember} />
       </>}
       <p className={s.legal}>Ao entrar você concorda com os <a href="/termos" target="_blank" rel="noreferrer">Termos de Uso</a> e a <a href="/privacidade" target="_blank" rel="noreferrer">Política de Privacidade</a>.</p>
     </PublicLayout>

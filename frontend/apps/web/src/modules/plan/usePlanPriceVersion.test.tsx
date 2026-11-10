@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { usePlanPriceVersion } from './usePlanPriceVersion';
 import type { PlanCardData } from './PlanCards';
 afterEach(() => { cleanup(); vi.useRealTimers(); });
-it('an open app updates at a promotion expiry after Black November', () => {
+it('an open app updates at a promotion expiry', () => {
   vi.useFakeTimers(); vi.setSystemTime(new Date('2027-01-01T00:00:00Z'));
   const plan = { prices: { MONTHLY: { value: '100', promoValue: '70', promoEndsAt: '2027-01-01T00:00:01Z' } } } as PlanCardData;
   const { result } = renderHook(() => usePlanPriceVersion([plan]));

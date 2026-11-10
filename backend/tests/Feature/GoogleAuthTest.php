@@ -370,7 +370,7 @@ class GoogleAuthTest extends TestCase
         $agent->get('/auth/google/signup')->assertOk()->assertExactJson(['email' => $email, 'name' => 'Pessoa Google']);
         $r = $agent->post('/auth/google/signup', ['officeName' => 'Escritório '.self::uid(), 'name' => 'Pessoa Google', 'gender' => 'FEMALE', 'attribution' => ['sources' => ['GOOGLE'], 'other' => '']]);
         $r->assertStatus(201)->assertJsonPath('redirectTo', '/app/workspace');
-        $this->assertContains('CompleteRegistration', array_column($r->json('conversions'), 'event_name'));
+        $this->assertArrayNotHasKey('conversions', $r->json());
         $me = $agent->get('/auth/me')->assertOk();
         $this->assertSame($email, $me->json('user.email'));
         $this->assertSame('FEMALE', $me->json('user.gender'));

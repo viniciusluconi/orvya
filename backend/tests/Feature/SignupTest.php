@@ -63,7 +63,7 @@ class SignupTest extends TestCase
         $agent->get('/auth/me')->assertStatus(401);
         $result = $agent->post('/auth/signup/verify', ['token' => $token, 'code' => $code]);
         $result->assertOk()->assertJsonPath('redirectTo', '/app/workspace');
-        $this->assertContains('CompleteRegistration', array_column($result->json('conversions'), 'event_name'));
+        $this->assertArrayNotHasKey('conversions', $result->json());
         $me = $agent->get('/auth/me')->assertOk()->json();
         $this->assertSame([$input['email'], 'FEMALE', true], [$me['user']['email'], $me['user']['gender'], $me['user']['welcomeOabPending']]);
         $this->assertSame('COORDINATOR', $me['membership']['profile']);

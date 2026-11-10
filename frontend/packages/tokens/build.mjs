@@ -25,7 +25,4 @@ writeFileSync(join(here, 'dist/tokens.ts'), ts);
 writeFileSync(join(here, 'dist/flat.json'), JSON.stringify(values, null, 2));
 const identity = `/* Identidade gerada de packages/tokens/tokens.json. */\n:root {\n${Object.entries(flat).filter(([name]) => name.startsWith('identity-')).map(([name, value]) => `  --${name}: ${value};`).join('\n')}\n}\n`;
 writeFileSync(join(here, 'dist/identity.css'), identity);
-const websiteIdentity = join(here, '../../apps/website/public/orvya-identity.css');
-mkdirSync(dirname(websiteIdentity), { recursive: true });
-writeFileSync(websiteIdentity, identity);
 console.log(`tokens: ${vars.length} variáveis geradas`);

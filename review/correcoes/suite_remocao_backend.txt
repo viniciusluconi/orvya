@@ -1,0 +1,25 @@
+Time: 10:42.203, Memory: 305.00 MB
+
+There were 2 failures:
+
+1) Tests\Feature\GlobalSeederTest::test_qualificacoes_em_pares_feriados_planos_flags_e_configuracoes
+Failed asserting that 52 is identical to 12.
+
+/var/www/html/tests/Feature/GlobalSeederTest.php:42
+
+2) Tests\Feature\Review\WebhooksReviewTest::test_dois_recebimentos_simultaneos_do_mesmo_pagamento_geram_uma_tarifa
+Failed asserting that two arrays are equal.
+--- Expected
++++ Actual
+@@ @@
+ Array (
+-    'PROCESSED'
++    'IGNORED_STALE'
+     'PROCESSED'
+     'PROCESSED'
+ )
+
+/var/www/html/tests/Feature/Review/WebhooksReviewTest.php:224
+
+[37;41mFAILURES![0m
+[37;41mTests: 1193[0m[37;41m, Assertions: 13302[0m[37;41m, Failures: 2[0m[37;41m, PHPUnit Notices: 3[0m[37;41m.[0m

@@ -30,9 +30,9 @@ process.argv.slice(2).forEach(visit);
 const tokens = JSON.parse(readFileSync(new URL('./tokens.json', import.meta.url), 'utf8'));
 // O frontend importa @orvya/tokens/layout.css e identity.css; os demais grupos não existem no navegador.
 const problems = inspectTokenUsage(files, tokens, tailwindThemeTokens(process.argv.slice(2)), { exported: name => isLayoutToken(name) || name.startsWith('identity-') });
-// A identidade usada pelo app e pelo site precisa ser a saída atual do mesmo gerador.
+// A identidade usada pelo app precisa ser a saída atual do mesmo gerador.
 const identityCss = `/* Identidade gerada de packages/tokens/tokens.json. */\n:root {\n${Object.entries(tokens.identity).map(([name, value]) => `  --identity-${name}: ${value};`).join('\n')}\n}\n`;
-for (const target of ['./dist/identity.css', '../../apps/website/public/orvya-identity.css']) {
+for (const target of ['./dist/identity.css']) {
   try { if (readFileSync(new URL(target, import.meta.url), 'utf8') !== identityCss) problems.push(`${target}: identidade desatualizada; gere packages/tokens/build.mjs`); }
   catch { problems.push(`${target}: identidade ausente; gere packages/tokens/build.mjs`); }
 }

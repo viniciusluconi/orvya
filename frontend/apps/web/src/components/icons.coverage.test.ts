@@ -152,22 +152,15 @@ describe('mapa de ícones Font Awesome', () => {
     expect(FA_ICONS.notifications).toMatchObject({ name: 'bell', style: 'regular' });
   });
 
-  it('o app usa a 5.15.4 (Regular e Solid) e o site segue com a 3.2.1', () => {
+  it('o app usa a 5.15.4 (Regular e Solid)', () => {
     const cwd = ts.sys.getCurrentDirectory();
     const ui = JSON.parse(ts.sys.readFile(`${cwd}/../../packages/ui/package.json`)!);
     expect(ui.dependencies['@fortawesome/fontawesome-free']).toBe('5.15.4');
-    // No monorepo original o site fica em apps/website; neste repositório, em website/ na raiz (fora de frontend/).
-    const siteDir = [`${cwd}/../website`, `${cwd}/../../../website`].find(dir => ts.sys.fileExists(`${dir}/package.json`));
-    if (!siteDir) return; // contêiner que monta só frontend/: o site não está visível
-    const site = JSON.parse(ts.sys.readFile(`${siteDir}/package.json`)!);
-    expect(site.dependencies['font-awesome']).toBe('3.2.1');
     const app = ts.sys.readFile(`${cwd}/../../packages/ui/fontawesome.css`)!;
     expect(app.match(/@font-face/g)).toHaveLength(2);
     expect(app).toContain("'Font Awesome 5 Free'");
     expect(app).toContain('fa-regular-400.woff2');
     expect(app).toContain('fa-solid-900.woff2');
     expect(app).not.toMatch(/fa-brands|fontawesome-webfont/);
-    const siteCss = ts.sys.readFile(`${siteDir}/public/icons.css`)!;
-    expect(siteCss).toContain('3.2.1');
   });
 });

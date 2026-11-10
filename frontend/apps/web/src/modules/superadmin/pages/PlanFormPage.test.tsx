@@ -32,18 +32,20 @@ const created = {
 };
 
 describe('cadastro de planos', () => {
-  it('aplica 20% no mensal, 50% no anual e salva o encerramento em Brasília', async () => {
-    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-04T12:00:00Z'));
+  it('salva a promoção manual de cada ciclo com o encerramento em Brasília', async () => {
     const post = vi.spyOn(api, 'post').mockResolvedValue(created);
     const client = renderPage();
     fireEvent.change(screen.getByLabelText('Preço mensal', { exact: true }), { target: { value: '199,00' } });
     fireEvent.change(screen.getByLabelText('Preço anual', { exact: true }), { target: { value: '1990,00' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Aplicar descontos da Black November' }));
+    fireEvent.change(screen.getByLabelText('Preço promocional mensal', { exact: true }), { target: { value: '159,20' } });
+    fireEvent.change(screen.getByLabelText('Preço promocional anual', { exact: true }), { target: { value: '995,00' } });
+    fireEvent.change(document.getElementById('pl-monthly-until')!, { target: { value: '2027-02-28' } });
+    fireEvent.change(document.getElementById('pl-yearly-until')!, { target: { value: '2027-02-28' } });
     fireEvent.click(screen.getByRole('button', { name: 'Criar plano' }));
     await screen.findByText('Plano cadastrado');
     expect(post).toHaveBeenCalledWith('/superadmin/plans', expect.objectContaining({ prices: [
-      { cycle: 'MONTHLY', value: '199.00', promoValue: '159.20', promoEndsAt: '2026-12-01T03:00:00.000Z' },
-      { cycle: 'YEARLY', value: '1990.00', promoValue: '995.00', promoEndsAt: '2026-12-01T03:00:00.000Z' },
+      { cycle: 'MONTHLY', value: '199.00', promoValue: '159.20', promoEndsAt: '2027-03-01T03:00:00.000Z' },
+      { cycle: 'YEARLY', value: '1990.00', promoValue: '995.00', promoEndsAt: '2027-03-01T03:00:00.000Z' },
     ] }));
     client.clear();
   });

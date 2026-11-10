@@ -126,12 +126,6 @@ class TenantsAdminService
                 }
             });
         }
-        if (Js::truthy($q['acquisitionSource'] ?? null)) {
-            $w->whereRaw('"acquisition"#>>\'{first,utm_source}\' = ?', [$q['acquisitionSource']]);
-        }
-        if (Js::truthy($q['acquisitionCampaign'] ?? null)) {
-            $w->whereRaw('"acquisition"#>>\'{last,utm_campaign}\' = ?', [$q['acquisitionCampaign']]);
-        }
         if ($trialExpiring) {
             $w->where('status', 'TRIAL')->where('trialEndsAt', '>=', Carbon::now())->where('trialEndsAt', '<=', Carbon::now()->addDays(7));
         }
@@ -210,13 +204,9 @@ class TenantsAdminService
             $s = $t->subscription;
             $custom = (array) ($t->customLimits ?? []);
             $eff = static fn (string $k, $base) => self::customActive($custom[$k] ?? null) ? Js::number($custom[$k]['value']) : $base;
-            $acq = (array) ($t->acquisition ?? []);
             $owner = $t->ownerUserId ? $owners->get($t->ownerUserId) : null;
 
             return [
-                'acquisitionSource' => $acq['first']['utm_source'] ?? $acq['first']['referrer'] ?? 'Desconhecida',
-                'acquisitionCampaign' => $acq['last']['utm_campaign'] ?? null,
-                'activatedAt' => $t->activatedAt, 'firstPurchaseAt' => $t->firstPurchaseAt,
                 'id' => $t->id,
                 'name' => $t->name,
                 'slug' => $t->slug,
@@ -252,13 +242,13 @@ class TenantsAdminService
         $rows = $this->listItems($base->with('subscription.plan.prices')->orderBy('createdAt', 'desc')->get());
 
         return SuperadminUtil::toCsv(
-            ['Escritório', 'Identificador', 'CPF/CNPJ', 'Titular', 'E-mail do titular', 'Plano', 'Ciclo', 'Cortesia', 'Status', 'Usuários', 'Limite de usuários', 'Armazenamento (GB)', 'Trial até', 'Próx. vencimento', 'MRR', 'Criado em', 'Origem capturada pelo Orvya', 'Última campanha capturada', 'Primeira ação útil', 'Primeira contratação paga'],
+            ['Escritório', 'Identificador', 'CPF/CNPJ', 'Titular', 'E-mail do titular', 'Plano', 'Ciclo', 'Cortesia', 'Status', 'Usuários', 'Limite de usuários', 'Armazenamento (GB)', 'Trial até', 'Próx. vencimento', 'MRR', 'Criado em'],
             array_map(static fn ($r) => [
                 $r['name'], $r['slug'], $r['document'] ?? '', $r['owner']['name'] ?? '', $r['owner']['email'] ?? '', $r['plan']['code'] ?? '',
                 ($r['plan']['cycle'] ?? null) === 'YEARLY' ? 'Anual' : 'Mensal', ! empty($r['plan']['isComplimentary']) ? 'Sim' : 'Não',
                 $r['deletedAt'] ? 'Excluído' : (Enums::TENANT_STATUS_LABEL[$r['status']] ?? ''), $r['usage']['users'], $r['usage']['maxUsers'],
                 SuperadminUtil::brNum(Js::number($r['usage']['storageUsedBytes']) / 1024 ** 3), SuperadminUtil::brDate($r['trialEndsAt']), SuperadminUtil::brDate($r['currentPeriodEnd']),
-                SuperadminUtil::brNum($r['mrr']), SuperadminUtil::brDate($r['createdAt']), $r['acquisitionSource'], $r['acquisitionCampaign'] ?? '', SuperadminUtil::brDate($r['activatedAt']), SuperadminUtil::brDate($r['firstPurchaseAt']),
+                SuperadminUtil::brNum($r['mrr']), SuperadminUtil::brDate($r['createdAt']),
             ], $rows),
         );
     }

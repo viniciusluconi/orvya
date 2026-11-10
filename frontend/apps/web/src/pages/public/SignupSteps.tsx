@@ -1,4 +1,3 @@
-import { acquisitionStage, trackConversions } from '../../../../../packages/ui/acquisition/browser.mjs';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { email as emailSchema } from '@orvya/shared';
@@ -42,10 +41,9 @@ export function EmailVerificationStep({ pending, onPending }: { pending: SignupC
     lock.current = true; setBusy(true); setError(''); setNotice('');
     try {
       const value = await api.post<SignupChallenge>('/auth/signup/resend', { token: pending.token, ...(correctEmail ? { email } : {}) });
-      void acquisitionStage('CODE_RESENT');
       onPending(value); setEmail(value.email); setEditing(false); setCode('');
       setNotice('Enviamos um novo código. Verifique também a caixa de spam.');
-    } catch (e) { setError(errorMessage(e)); void acquisitionStage('VERIFY_ERROR'); }
+    } catch (e) { setError(errorMessage(e)); }
     finally { lock.current = false; setBusy(false); }
   };
   return <PublicLayout below={<Link to="/login">Voltar ao login</Link>}>
@@ -59,12 +57,11 @@ export function EmailVerificationStep({ pending, onPending }: { pending: SignupC
       if (!/^\d{6}$/.test(code)) { setError('Informe o código de seis dígitos.'); return; }
       lock.current = true; setBusy(true); setError('');
       try {
-        const result = await api.post<{ redirectTo: string; conversions?: { event_name: string; event_id: string }[] }>('/auth/signup/verify', { token: pending.token, code });
-        trackConversions(result.conversions);
+        const result = await api.post<{ redirectTo: string }>('/auth/signup/verify', { token: pending.token, code });
         saveSignupChallenge(null);
         await refresh();
         navigate(result.redirectTo, { replace: true });
-      } catch (e) { setError(errorMessage(e)); void acquisitionStage('VERIFY_ERROR'); }
+      } catch (e) { setError(errorMessage(e)); }
       finally { lock.current = false; setBusy(false); }
     }}>
       {editing ? <FormField id="signup-email" label="E-mail correto" required>
