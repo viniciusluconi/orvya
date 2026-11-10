@@ -1,12 +1,12 @@
 # Termos de Uso da Orvya
 
-Versão 2026-11-03. Última atualização: 3 de novembro de 2026.
+Versão 2026-11-10. Última atualização: 10 de novembro de 2026.
 
 ## 1. Identificação e objeto
 
 Estes Termos de Uso regulam o acesso e a utilização da plataforma de gestão jurídica Orvya, disponibilizada em app.orvya.net pela Orvya Digital Ltda., inscrita no CNPJ nº 69.553.603/0001-17, com endereço na Rua Cuiabá, nº 4624, Cascavel/PR, CEP 85805-025, doravante “Orvya”.
 
-Para questões contratuais e institucionais, entre em contato por [contato@orvya.net](mailto:contato@orvya.net). Para atendimento sobre acesso, operação, cobrança ou proteção de dados, utilize [suporte@orvya.net](mailto:suporte@orvya.net).
+Para questões contratuais e institucionais, entre em contato por [contato@odsign.com.br](mailto:contato@odsign.com.br) ou pelo telefone (45) 3189-0099. Para atendimento sobre acesso, operação, cobrança ou proteção de dados, utilize [suporte@orvya.net](mailto:suporte@orvya.net).
 
 A Orvya oferece software como serviço para apoiar a rotina de profissionais e organizações da área jurídica. As funcionalidades disponíveis dependem do plano, dos limites contratados, das permissões, da configuração e da disponibilidade efetiva de cada recurso.
 
@@ -78,9 +78,13 @@ Cálculos e memórias dependem dos valores, datas, índices, regras, critérios 
 
 A Orvya deve tratar falhas demonstradas conforme suas obrigações de prestação e suporte. A necessidade de revisão profissional não afasta sua responsabilidade legal por defeitos que lhe sejam imputáveis.
 
-## 8. Assinaturas eletrônicas (recurso descontinuado)
+## 8. Recursos descontinuados
 
-A plataforma não oferece mais o envio de documentos para assinatura eletrônica, nem páginas públicas de assinatura ou de verificação. Vias assinadas já geradas continuam disponíveis como documentos do escritório. Os registros e evidências de assinaturas anteriores são conservados fora do uso da plataforma até sua eliminação definitiva, conforme a Política de Privacidade; a declaração aceita por cada signatário continua regida pelo texto e pela versão vigentes no ato.
+A plataforma não oferece mais o envio de documentos para assinatura eletrônica nem páginas públicas de assinatura ou de verificação. Também deixou de oferecer o cadastro de certificados digitais A1 do escritório e as pesquisas de intimações eletrônicas individuais. Vias assinadas já geradas continuam como documentos do escritório. As pesquisas de publicações em diários oficiais e as publicações já recebidas não são afetadas.
+
+Os registros desses recursos (envelopes, signatários, evidências, relatórios, fotos de documento, certificados A1 e pesquisas de intimações) são conservados fora do uso da plataforma. Os administradores do escritório são avisados por e-mail e na plataforma e podem, em até 90 dias contados do aviso, solicitar ao suporte a exportação desses registros. Os arquivos de certificados A1 não são exportados. Depois do prazo, os registros são eliminados definitivamente, salvo necessidade de guarda informada pelo contratante dentro do prazo ou obrigação legal, nos termos da Política de Privacidade.
+
+A declaração aceita por cada signatário continua regida pelo texto e pela versão vigentes no ato. O contratante deve conservar, pelos meios que julgar necessários, as vias e evidências de que precise para demonstrar atos já assinados.
 
 ## 9. Dados, conteúdo e propriedade intelectual
 
@@ -156,7 +160,7 @@ A data de expiração indicada na exportação deve ser respeitada para download
 
 A exclusão administrativa de um escritório inicia procedimento distinto do cancelamento, com agendamento de eliminação definitiva. O intervalo padrão é de 30 dias, sujeito à configuração e à data informada no procedimento. Após eliminação definitiva, a recuperação dos conteúdos descartados pode não ser possível.
 
-Determinados registros podem ser preservados por obrigação legal, necessidade de segurança, auditoria ou exercício de direitos. Cópias de segurança, quando existentes, seguem os ciclos efetivamente adotados, sem promessa de descarte instantâneo. A Política de Privacidade detalha esses critérios e o canal para solicitações.
+Os registros de recursos descontinuados seguem a seção 8. Determinados registros podem ser preservados por obrigação legal, necessidade de segurança, auditoria ou exercício de direitos. Cópias de segurança, quando existentes, seguem os ciclos efetivamente adotados, sem promessa de descarte instantâneo. A Política de Privacidade detalha esses critérios e o canal para solicitações.
 
 ## 15. Condutas proibidas
 
@@ -208,4 +212,4 @@ A eventual invalidade de uma disposição não prejudica as demais na medida em 
 
 Aplicam-se as leis brasileiras. As partes buscarão resolver divergências pelos canais de atendimento, sem impedir o acesso às autoridades e ao Poder Judiciário. A competência será determinada pelas regras legais aplicáveis ao caso, preservados os direitos de foro e proteção do consumidor quando cabíveis.
 
-Para exercer direitos relativos a dados pessoais, consulte a [Política de Privacidade da Orvya](/privacidade) ou escreva para [suporte@orvya.net](mailto:suporte@orvya.net). Para outras questões contratuais, utilize [contato@orvya.net](mailto:contato@orvya.net).
+Para exercer direitos relativos a dados pessoais, consulte a [Política de Privacidade da Orvya](/privacidade) ou escreva para [suporte@orvya.net](mailto:suporte@orvya.net). Para outras questões contratuais, utilize [contato@odsign.com.br](mailto:contato@odsign.com.br) ou o telefone (45) 3189-0099.

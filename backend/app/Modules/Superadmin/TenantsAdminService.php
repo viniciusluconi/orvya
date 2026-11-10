@@ -965,6 +965,11 @@ class TenantsAdminService
                 }
                 TenantExport::admin()->where('id', $exportId)->update(['progressPct' => (int) round((($i + 1) / count($models)) * ($exp->includeFiles ? 70 : 95)), 'heartbeatAt' => Carbon::now()]);
             }
+            // Registros preservados de recursos descontinuados (assinatura digital, certificados A1, intimações).
+            foreach (app(DiscontinuedArchiveService::class)->exportLines($exp->tenantId) as $table => $lines) {
+                $counts[DiscontinuedArchiveService::SCHEMA.".$table"] = count($lines);
+                $zip->add('data/'.DiscontinuedArchiveService::SCHEMA."/$table.jsonl", implode("\n", $lines)."\n");
+            }
             $files = 0;
             if ($exp->includeFiles) {
                 $token = null;
@@ -976,6 +981,10 @@ class TenantsAdminService
                     }
                     TenantExport::admin()->where('id', $exportId)->update(['heartbeatAt' => Carbon::now()]);
                     foreach ($r['items'] ?? [] as $o) {
+                        // Certificado A1 cifrado com a chave da plataforma: o escritório mantém o arquivo original.
+                        if (str_starts_with($o['key'], "tenants/{$exp->tenantId}/certificates/")) {
+                            continue;
+                        }
                         try {
                             $zip->add("files/{$o['key']}", $this->storage->getBuffer($o['key']));
                             $files++;

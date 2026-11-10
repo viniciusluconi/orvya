@@ -1,12 +1,12 @@
 # Política de Privacidade da Orvya
 
-Versão 2026-11-03. Última atualização: 3 de novembro de 2026.
+Versão 2026-11-10. Última atualização: 10 de novembro de 2026.
 
 ## 1. Quem somos e como falar conosco
 
 A Orvya Digital Ltda., inscrita no CNPJ nº 69.553.603/0001-17, com endereço na Rua Cuiabá, nº 4624, Cascavel/PR, CEP 85805-025, oferece a plataforma de gestão jurídica Orvya, acessível em app.orvya.net. Nesta política, “Orvya” e “nós” se referem a essa empresa.
 
-Para assuntos de privacidade, exercício de direitos e comunicação de incidentes, escreva para [suporte@orvya.net](mailto:suporte@orvya.net), com o assunto “Proteção de dados”. O atendimento encaminhará o pedido ao responsável por proteção de dados. Para questões institucionais e contratuais, utilize [contato@orvya.net](mailto:contato@orvya.net). Não envie senhas, chaves privadas ou documentos completos de clientes no primeiro contato.
+Para assuntos de privacidade, exercício de direitos e comunicação de incidentes, escreva para [suporte@orvya.net](mailto:suporte@orvya.net), com o assunto “Proteção de dados”. Esse é o canal de comunicação com o encarregado pelo tratamento de dados pessoais, que recebe os pedidos e responde por eles. Para questões institucionais e contratuais, utilize [contato@odsign.com.br](mailto:contato@odsign.com.br) ou o telefone (45) 3189-0099. Não envie senhas, chaves privadas ou documentos completos de clientes no primeiro contato.
 
 ## 2. Abrangência e conceitos
 
@@ -56,9 +56,15 @@ Os módulos financeiros podem tratar honorários, despesas, lançamentos, contas
 
 Operações de pagamento podem envolver Asaas ou Efí Bank, conforme o recurso, a conta e a integração utilizados. As informações enviadas e recebidas se limitam às necessárias à operação, como identificação do pagador, contato, valor e situação da cobrança. Dados inseridos diretamente em ambientes desses fornecedores seguem também suas regras. Não se deve inserir números completos de cartão, códigos de segurança ou credenciais bancárias em comentários e documentos livres.
 
-### 4.5. Assinaturas eletrônicas e evidências (recurso descontinuado)
+### 4.5. Recursos descontinuados: assinaturas eletrônicas, certificados A1 e intimações eletrônicas
 
-O envio de documentos para assinatura eletrônica foi descontinuado. Dados tratados em assinaturas anteriores (nome, e-mail, CPF, data de nascimento, imagens de documento, assinatura ou rubrica, códigos, eventos, endereço IP, navegador, localização autorizada e hashes de arquivos e evidências) deixaram de ser acessíveis pela plataforma e são conservados apenas para preservação da prova e cumprimento de obrigações, até a eliminação definitiva. As vias assinadas já geradas continuam como documentos do escritório. Pedidos de titulares sobre esses dados seguem os canais desta política.
+A assinatura eletrônica de documentos, o cadastro de certificados digitais A1 do escritório e as pesquisas de intimações eletrônicas individuais foram descontinuados. Os dados já existentes deixaram de ser acessíveis pela plataforma e foram separados para conservação temporária, sem novo uso. Das assinaturas anteriores, são conservados nome, e-mail, CPF e data de nascimento dos signatários, imagens de documento de identificação, assinatura ou rubrica, códigos de confirmação, eventos, endereço IP, navegador, localização autorizada, hashes de arquivos e evidências, relatórios e os arquivos de cada etapa. Dos certificados A1, o arquivo e a senha cifrados, a descrição e o número e a UF da OAB informados. Das intimações eletrônicas, o nome pesquisado, os tribunais, os destinatários e a referência às publicações capturadas.
+
+Esses dados são do escritório, que segue como controlador; a Orvya os conserva como operadora. Os administradores de cada escritório com esses registros recebem aviso por e-mail e na plataforma. A partir do aviso, há 90 dias para solicitar a exportação pelo canal de suporte. A exportação inclui os registros e os arquivos, menos os arquivos de certificados A1, que o escritório já possui e que não são entregues por segurança. Terminado o prazo, os dados e os arquivos correspondentes são eliminados definitivamente. A eliminação só fica suspensa se o escritório informar, dentro do prazo, uma necessidade de guarda por obrigação legal ou processo em andamento, ou se a Orvya tiver obrigação própria de conservação, sempre pelo período necessário.
+
+As vias assinadas já geradas continuam como documentos do escritório, e as publicações já recebidas continuam em Publicações. Titulares podem exercer seus direitos perante o escritório responsável ou pelo canal da seção 1.
+
+As imagens de documento de identificação e as análises automáticas feitas na época (leitura de texto e detecção de rosto, sem criação de modelo biométrico nem reconhecimento facial) são conservadas com as mesmas restrições e não são usadas para outra finalidade.
 
 ### 4.6. Integrações, certificados e credenciais
 
@@ -84,7 +90,7 @@ Tratamos os dados necessários para prevenir acessos indevidos, investigar falha
 
 ### 5.4. Escolhas opcionais e comunicações
 
-Quando uma operação depender de consentimento, a solicitação deve identificar sua finalidade, e a escolha poderá ser revogada. A autorização de localização no navegador é específica desse recurso. Comunicações essenciais sobre conta, cobrança e segurança integram a prestação do serviço; mensagens comerciais opcionais devem permitir recusa pelo próprio canal ou mediante contato com o suporte.
+Quando uma operação depender de consentimento, a solicitação deve identificar sua finalidade, e a escolha poderá ser revogada. Comunicações essenciais sobre conta, cobrança e segurança integram a prestação do serviço; mensagens comerciais opcionais devem permitir recusa pelo próprio canal ou mediante contato com o suporte.
 
 ### 5.5. Dados tratados sob instruções do escritório
 
@@ -162,13 +168,13 @@ Conservamos dados enquanto necessários às finalidades informadas, à contrata�
 
 Cancelar uma assinatura não equivale a excluir imediatamente o ambiente ou todos os seus dados. A exclusão administrativa do escritório possui etapa de agendamento para eliminação definitiva. O procedimento padrão prevê 30 dias entre a exclusão administrativa e essa eliminação, com possibilidade de alteração da configuração e informação da data aplicável no procedimento.
 
-Exportações completas preparadas pela administração podem ficar disponíveis temporariamente; o prazo padrão é de 7 dias após a conclusão, sujeito à configuração e à data indicada na exportação. O prazo para baixar o arquivo não é o prazo geral de conservação da carteira. Solicitações de exportação e eliminação devem ser encaminhadas por pessoa autorizada.
+Exportações completas preparadas pela administração incluem, enquanto conservados, os registros de recursos descontinuados da seção 4.5 e podem ficar disponíveis temporariamente; o prazo padrão é de 7 dias após a conclusão, sujeito à configuração e à data indicada na exportação. O prazo para baixar o arquivo não é o prazo geral de conservação da carteira. Solicitações de exportação e eliminação devem ser encaminhadas por pessoa autorizada.
 
 ### 11.3. Retenções específicas e cópias
 
 Registros fiscais, contratuais, financeiros, de segurança e auditoria podem ser conservados quando necessários ao cumprimento de obrigações ou à defesa de direitos. Registros de acesso a aplicações são sujeitos à guarda legal de 6 meses quando presentes os requisitos do Marco Civil da Internet, sem prejuízo de preservação por determinação válida.
 
-Documentos assinados e evidências podem exigir conservação para demonstrar a operação e atender às instruções legítimas do controlador. Pedidos de eliminação devem considerar direitos de outros signatários e obrigações de preservação. Cópias de segurança, quando existentes, seguem o ciclo efetivamente adotado; a exclusão do ambiente ativo não significa retirada instantânea de todas as cópias.
+Documentos assinados e evidências podem exigir conservação para demonstrar a operação e atender às instruções legítimas do controlador. Pedidos de eliminação devem considerar direitos de outros signatários e obrigações de preservação. Os prazos dos registros de recursos descontinuados estão na seção 4.5. Cópias de segurança, quando existentes, seguem o ciclo efetivamente adotado; a exclusão do ambiente ativo não significa retirada instantânea de todas as cópias.
 
 Encerrada a finalidade e inexistindo justificativa para conservação, os dados devem ser eliminados ou anonimizados de forma adequada. Restrições à eliminação devem ser informadas ao solicitante com seu fundamento. A restauração de cópias deve considerar exclusões já legitimamente solicitadas.
 

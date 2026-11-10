@@ -2,11 +2,18 @@
 
 namespace Tests\Feature;
 
+use App\Core\Context\Ctx;
+use App\Core\Jobs\JobsService;
+use App\Core\Services\StorageService;
+use App\Models\Alert;
+use App\Models\OutboundMessage;
 use App\Models\Tenant;
+use App\Modules\Superadmin\DiscontinuedArchiveService;
 use App\Modules\Superadmin\TenantsAdminService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
+use ZipArchive;
 
 /**
  * Assinatura digital, certificados A1 do escritório, WhatsApp e intimações eletrônicas individuais foram removidos
@@ -55,13 +62,121 @@ class RecursosDescontinuadosTest extends TestCase
         ['tenant' => $other] = $this->createTenantWithOwner();
         $admin = DB::connection('admin');
         foreach ([$tenant, $other] as $t) {
-            DB::connection('owner')->table('arquivo_descontinuado.DigitalCertificate')->insert(['id' => 'dc'.self::uid(), 'tenantId' => $t->id, 'label' => 'A1', 'storageKey' => "tenants/{$t->id}/certificates/a.enc", 'passwordEnc' => 'x']);
+            Ctx::runAsTenant($t->id, static fn () => DB::connection('owner')->table('arquivo_descontinuado.DigitalCertificate')->insert(['id' => 'dc'.self::uid(), 'tenantId' => $t->id, 'label' => 'A1', 'storageKey' => "tenants/{$t->id}/certificates/a.enc", 'passwordEnc' => 'x']));
         }
         Tenant::admin()->where('id', $tenant->id)->update(['deletedAt' => Carbon::now(), 'status' => 'CANCELED']);
         $counts = app(TenantsAdminService::class)->purge($tenant->id)['counts'];
         $this->assertSame(1, $counts['arquivo_descontinuado.DigitalCertificate']);
         $this->assertSame(0, $admin->table('arquivo_descontinuado.DigitalCertificate')->where('tenantId', $tenant->id)->count());
         $this->assertSame(1, $admin->table('arquivo_descontinuado.DigitalCertificate')->where('tenantId', $other->id)->count());
-        DB::connection('owner')->table('arquivo_descontinuado.DigitalCertificate')->where('tenantId', $other->id)->delete();
+        $this->limpar($other->id);
+    }
+
+    /** Certificado A1 e pesquisa de intimações arquivados do escritório, como a migration deixou. */
+    private function arquivar(string $tenantId): void
+    {
+        Ctx::runAsTenant($tenantId, static function () use ($tenantId) {
+            $owner = DB::connection('owner');
+            $owner->table('arquivo_descontinuado.DigitalCertificate')->insert(['id' => 'dc'.self::uid(), 'tenantId' => $tenantId, 'label' => 'Certificado A1', 'storageKey' => "tenants/$tenantId/certificates/a.enc", 'passwordEnc' => 'cifrada', 'oabUf' => 'SP', 'oabNumber' => '123456']);
+            $owner->table('arquivo_descontinuado.PublicationSearchIntimacao')->insert(['id' => 'ps'.self::uid(), 'tenantId' => $tenantId, 'kind' => 'INTIMACAO', 'personKind' => 'PJ', 'name' => 'Escritório', 'homonymRisk' => false, 'scope' => 'ALL', 'courtCodes' => '{TJSP}', 'recipientIds' => '{}', 'activeFrom' => Carbon::now(), 'publicationIds' => '{pub1,pub2}']);
+        });
+    }
+
+    private function limpar(string $tenantId): void
+    {
+        Ctx::runAsTenant($tenantId, static function () use ($tenantId) {
+            foreach (['DigitalCertificate', 'PublicationSearchIntimacao', 'AvisoEscritorio'] as $table) {
+                DB::connection('owner')->table("arquivo_descontinuado.$table")->where('tenantId', $tenantId)->delete();
+            }
+        });
+    }
+
+    public function test_aviso_unico_aos_administradores_com_prazo_de_90_dias(): void
+    {
+        ['tenant' => $tenant, 'user' => $user] = $this->createTenantWithOwner();
+        $this->arquivar($tenant->id);
+        try {
+            $service = app(DiscontinuedArchiveService::class);
+            $this->assertSame(['envelopes' => 0, 'certificates' => 1, 'searches' => 1], $service->tenantsWithData()[$tenant->id]);
+            $service->notifyPending();
+            $notice = $service->notices()[$tenant->id];
+            $prazo = Carbon::parse($notice->prazo);
+            $this->assertTrue($prazo->between(Carbon::now()->addDays(89), Carbon::now()->addDays(91)), (string) $prazo);
+            $this->assertSame(1, (int) $notice->destinatarios);
+            $mail = OutboundMessage::admin()->where('tenantId', $tenant->id)->where('template', 'discontinued.notice')->get();
+            $this->assertCount(1, $mail);
+            $this->assertSame($user->email, $mail[0]->to);
+            $html = (string) $mail[0]->payload['html'];
+            $date = $prazo->copy()->setTimezone('America/Sao_Paulo')->format('d/m/Y');
+            foreach ([$date, '1 certificado digital A1 cadastrado', '1 pesquisa de intimações eletrônicas', 'suporte@orvya.net'] as $text) {
+                $this->assertStringContainsString($text, $html);
+            }
+            $alert = Alert::admin()->where('tenantId', $tenant->id)->where('userId', $user->id)->firstOrFail();
+            $this->assertTrue((bool) $alert->important);
+            $this->assertStringContainsString($date, $alert->title);
+            // Aviso único: a próxima execução do cron não repete e-mail, notificação nem prazo.
+            $service->notifyPending();
+            $this->assertSame(1, OutboundMessage::admin()->where('tenantId', $tenant->id)->where('template', 'discontinued.notice')->count());
+            $this->assertSame(1, Alert::admin()->where('tenantId', $tenant->id)->count());
+            $this->assertSame($notice->prazo, $service->notices()[$tenant->id]->prazo);
+        } finally {
+            $this->limpar($tenant->id);
+        }
+    }
+
+    public function test_expurgo_recusado_antes_do_aviso_e_do_fim_do_prazo(): void
+    {
+        ['tenant' => $tenant] = $this->createTenantWithOwner();
+        $this->arquivar($tenant->id);
+        $service = app(DiscontinuedArchiveService::class);
+        try {
+            $this->assertNotSame([], $service->purgeBlockers());
+            $this->artisan('orvya:expurgar-arquivo-descontinuado', ['--executar' => true, '--confirmar' => 'EXPURGAR'])->assertExitCode(1);
+            $service->notifyPending();
+            $this->artisan('orvya:expurgar-arquivo-descontinuado', ['--executar' => true, '--confirmar' => 'EXPURGAR'])->assertExitCode(1);
+            $this->assertTrue($service->exists());
+            // Todos avisados: o expurgo só fica liberado depois dos 90 dias.
+            $this->assertNotSame([], $service->purgeBlockers(Carbon::now()->addDays(89)));
+            $this->assertSame([], $service->purgeBlockers(Carbon::now()->addDays(91)));
+        } finally {
+            $this->limpar($tenant->id);
+        }
+    }
+
+    public function test_exportacao_traz_o_arquivo_sem_segredos_nem_certificados(): void
+    {
+        $sa = $this->createSuperAdmin();
+        ['tenant' => $tenant] = $this->createTenantWithOwner();
+        $id = $tenant->id;
+        $this->arquivar($id);
+        $storage = app(StorageService::class);
+        $storage->ensureBucket();
+        $storage->put("tenants/$id/signatures/relatorio.pdf", '%PDF relatorio', 'application/pdf');
+        $storage->put("tenants/$id/certificates/a.enc", 'cifrado', 'application/octet-stream');
+        try {
+            $r = $sa['client']->post("/superadmin/tenants/$id/exports", ['includeFiles' => true]);
+            $this->assertSame(202, $r->status(), $r->getContent());
+            $this->assertTrue(app(JobsService::class)->runNow('tenants.export', ['exportId' => $r->json('id'), '__tenantId' => $id, '__userId' => $sa['user']->id])['ok']);
+            $file = tempnam(sys_get_temp_dir(), 'exp');
+            file_put_contents($file, $sa['client']->get('/superadmin/exports/'.$r->json('id').'/download')->baseResponse->getContent());
+            $zip = new ZipArchive;
+            $this->assertTrue($zip->open($file) === true);
+            $cert = (string) $zip->getFromName('data/arquivo_descontinuado/DigitalCertificate.jsonl');
+            $this->assertStringContainsString('"oabNumber":"123456"', $cert);
+            $this->assertStringNotContainsString('passwordEnc', $cert);
+            $search = json_decode(trim((string) $zip->getFromName('data/arquivo_descontinuado/PublicationSearchIntimacao.jsonl')), true);
+            $this->assertSame(['TJSP'], $search['courtCodes']);
+            $this->assertSame(['pub1', 'pub2'], $search['publicationIds']);
+            $manifest = json_decode((string) $zip->getFromName('manifest.json'), true);
+            $this->assertSame(1, $manifest['counts']['arquivo_descontinuado.DigitalCertificate']);
+            $this->assertSame('%PDF relatorio', $zip->getFromName("files/tenants/$id/signatures/relatorio.pdf"));
+            $this->assertFalse($zip->getFromName("files/tenants/$id/certificates/a.enc"));
+            $zip->close();
+            unlink($file);
+        } finally {
+            $this->limpar($id);
+            $storage->remove("tenants/$id/signatures/relatorio.pdf");
+            $storage->remove("tenants/$id/certificates/a.enc");
+        }
     }
 }

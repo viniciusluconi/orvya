@@ -33,6 +33,8 @@ class SuperadminModule extends ServiceProvider
         // Também encerra exportações sem sinal: precisa rodar muito mais vezes que a expiração de arquivos.
         $jobs->cron('exports.cleanup', '*/15 * * * *', [TenantsAdminService::class, 'cleanupExports']);
         $jobs->cron('retention.purge', '45 4 * * *', static fn () => app(RetentionService::class)->purge());
+        // Aviso único aos escritórios com dados de recursos descontinuados (prazo de 90 dias para a exportação).
+        $jobs->cron('discontinuedArchive.notice', '20 9 * * *', static fn () => app(DiscontinuedArchiveService::class)->notifyPending());
         $jobs->register('asaas.webhook.register', static fn () => app(PlatformConfigService::class)->registerPlatformWebhook());
         $jobs->register(PlatformConfigService::STORAGE_COPY_JOB, static function (array $d, JobHandle $job) {
             app(PlatformConfigService::class)->copyStorage($job->id);

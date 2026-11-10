@@ -257,8 +257,6 @@ model Tenant {
   practiceAreas      String[]
   status             TenantStatus           @default(TRIAL)
   trialEndsAt        DateTime?
-  supportTrialExtensions Int @default(0)
-  supportTrialDays Int @default(0)
   suspendedAt        DateTime?
   suspendedReason    String?
   timezone           String                 @default("America/Sao_Paulo")
@@ -2437,14 +2435,10 @@ model Coupon {
   planCodes         String[]           @default([])
   cycles            RecurrenceCycle[]  @default([])
   isActive          Boolean            @default(true)
-  assistantEnabled  Boolean            @default(false)
-  assistantGuidance String?
   createdById       String?
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt
   redemptions       CouponRedemption[]
-
-  @@index([isActive, assistantEnabled])
 }
 
 model CouponRedemption {
@@ -2463,180 +2457,4 @@ model CouponRedemption {
 
   @@unique([couponId, tenantId])
   @@index([tenantId])
-}
-
-// ----------------------------------------------------------------------------
-// ASSISTENTE DE IA DO SITE (plataforma; visitantes não têm escritório)
-// ----------------------------------------------------------------------------
-
-enum AssistantConversationStatus {
-  ACTIVE
-  CLOSED
-}
-
-enum AssistantMessageRole {
-  USER
-  ASSISTANT
-  EVENT
-}
-
-enum AssistantActionStatus {
-  PENDING
-  EXECUTED
-  REJECTED
-  FAILED
-  EXPIRED
-}
-
-model AssistantConversation {
-  id             String                      @id @default(cuid())
-  accessHash     String                      @unique // sha256 do token entregue ao navegador
-  status         AssistantConversationStatus @default(ACTIVE)
-  page           String?
-  ipHash         String?
-  tenantId       String?
-  ownerUserId    String?
-  verifiedEmail  String?
-  verifiedUserId String?
-  verifiedAt     DateTime?
-  messageCount   Int                         @default(0)
-  inputTokens    Int                         @default(0)
-  outputTokens   Int                         @default(0)
-  costUsd        Decimal                     @default(0) @db.Decimal(12, 6)
-  lastMessageAt  DateTime                    @default(now())
-  // Mensagens automáticas de inatividade: etapa atual e próxima verificação.
-  nudgeStage     Int                         @default(0)
-  nudgeDueAt     DateTime?
-  createdAt      DateTime                    @default(now())
-  messages       AssistantMessage[]
-  actions        AssistantActionRequest[]
-  operations     AssistantSupportOperation[]
-  cases          AssistantSupportCase[]
-
-  @@index([lastMessageAt])
-  @@index([createdAt])
-  @@index([tenantId, ownerUserId, lastMessageAt])
-  @@index([nudgeDueAt])
-  @@unique([tenantId, ownerUserId])
-}
-
-// Privados da plataforma. Toda leitura/escrita valida a sessão e o escritório no backend.
-model AssistantSupportOperation {
-  id String @id @default(cuid())
-  conversationId String
-  tenantId String
-  userId String
-  action String
-  status String @default("AWAITING_CONFIRMATION")
-  payload Json
-  preview Json
-  result Json?
-  summary String
-  fingerprint String
-  idempotencyKey String? @unique
-  authorization String @default("USER")
-  steps Json?
-  followUpStatus String @default("NONE")
-  followUpChecks Int @default(0)
-  nextCheckAt DateTime?
-  verifiedAt DateTime?
-  expiresAt DateTime
-  confirmedAt DateTime?
-  executedAt DateTime?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  conversation AssistantConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  @@index([tenantId, createdAt])
-  @@index([conversationId, status])
-  @@index([fingerprint, status])
-  @@index([followUpStatus, nextCheckAt])
-}
-
-model AssistantSupportCase {
-  id String @id @default(cuid())
-  conversationId String
-  tenantId String
-  userId String
-  kind String
-  status String @default("OPEN")
-  summary String
-  proposal String
-  evidence Json
-  resolution String?
-  fingerprint String @unique
-  occurrences Int @default(1)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  conversation AssistantConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  @@index([tenantId, status])
-  @@index([kind, status, updatedAt])
-}
-
-model AssistantReminderDelivery {
-  id String @id @default(cuid())
-  tenantId String
-  userId String
-  eventKey String
-  text String
-  prompt String
-  deliveries Int @default(1)
-  deliveredAt DateTime @default(now())
-  dismissedAt DateTime?
-  resolvedAt DateTime?
-  @@unique([tenantId, userId, eventKey])
-  @@index([tenantId, userId, deliveredAt])
-}
-
-model AssistantMessage {
-  id             String                @id @default(cuid())
-  conversationId String
-  role           AssistantMessageRole
-  content        String
-  metadata       Json?
-  model          String?
-  inputTokens    Int?
-  outputTokens   Int?
-  createdAt      DateTime              @default(now())
-  conversation   AssistantConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-
-  @@index([conversationId, createdAt])
-}
-
-model AssistantActionRequest {
-  id             String                @id @default(cuid())
-  conversationId String
-  action         String
-  status         AssistantActionStatus @default(PENDING)
-  targetEmail    String?
-  targetUserId   String?
-  payload        Json?
-  summary        String?
-  resultCode     String?
-  decisionNote   String?
-  decidedById    String?
-  decidedAt      DateTime?
-  executedAt     DateTime?
-  expiresAt      DateTime?
-  createdAt      DateTime              @default(now())
-  conversation   AssistantConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-
-  @@index([status, createdAt])
-  @@index([conversationId])
-  @@index([action, targetEmail, createdAt])
-}
-
-model AssistantKnowledgeArticle {
-  id          String   @id @default(cuid())
-  source      String   @default("MANUAL") // MANUAL | SITE
-  sourceRef   String?  @unique
-  title       String
-  category    String?
-  url         String?
-  body        String
-  isActive    Boolean  @default(true)
-  updatedById String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-
-  @@index([isActive])
 }
