@@ -250,7 +250,8 @@ class DemandsService
             'interest' => $d['interestPct'] !== null ? MattersUtil::num($d['interestPct']).'% a.m. ('.Enums::DEMAND_CHARGE_TYPE_LABEL[$d['interestType'] ?? 1].')' : '',
             'penalty' => $d['penaltyPct'] !== null ? MattersUtil::num($d['penaltyPct']).'% ('.Enums::DEMAND_CHARGE_TYPE_LABEL[$d['penaltyType'] ?? 1].')' : '',
             'risk' => $d['riskLabel'] ?? '',
-            'provisionPct' => $d['provisionPct'] !== null ? MattersUtil::num($d['provisionPct']) : '',
+            // Sem percentual, célula vazia (null); `''` numa coluna numérica virava 0, como `Number('')` no original.
+            'provisionPct' => $d['provisionPct'] !== null ? MattersUtil::num($d['provisionPct']) : null,
             'corrected' => $d['correctedValue'] ?? $d['originalValue'],
             'provision' => $d['provisionValue'],
             'correctedProvision' => $d['correctedProvisionValue'],
