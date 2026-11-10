@@ -1002,7 +1002,7 @@ As fixtures de `schemas.json` não foram regeneradas (o gerador depende do códi
 
 | Suíte | Resultado |
 | --- | --- |
-| Backend (`php artisan test`, com o `engine` ligado) | **1271 passam, 0 falhas** (14.058 asserções, 860 s), na `main` com os commits das outras sessões até `909beab`. Os 11 testes novos desta seção: `Revisao/WebhookLeaseTest` (4), `Unit/V8DateParserTest` (3), `Revisao/PreprocessObjetoVazioTest` (3) e um em `CalculationsTest`. |
+| Backend (`php artisan test`, com o `engine` ligado) | **1287 passam, 0 falhas** (14.167 asserções, 1.187 s), na `main` com as seções 14 e 15 das outras sessões. Antes desse rebase: 1271 passam, 0 falhas. Depois do rebase final, que trouxe a §13, os testes afetados (Subscription, Me, Matters, MattersFlows, FkDiferida, os quatro arquivos desta seção, Calculations e Asaas) foram rodados de novo: 167/167. Os 11 testes novos desta seção: `Revisao/WebhookLeaseTest` (4), `Unit/V8DateParserTest` (3), `Revisao/PreprocessObjetoVazioTest` (3) e um em `CalculationsTest`. O `WebhookLeaseTest` falhou uma vez em seis execuções seguidas (o sweep global pegava o evento que o teste de falha deixa em `RECEIVED`); corrigido no teste (`c9494ee`) e verde em quatro execuções seguidas e na suíte completa. |
 | `ParidadeContratosTest` | 2 passam; **183** divergências aceitas (eram 200). |
 | Frontend (vitest, contêiner com `--memory 3g`) | **98 arquivos, 550 testes, todos passam** (o arquivo novo é `calculations/CalculationPage.test.tsx`). |
 | Frontend (`tsc --noEmit -p tsconfig.json`) | sem erros |
