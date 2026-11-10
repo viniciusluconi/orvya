@@ -19,9 +19,6 @@ use App\Models\Document;
 use App\Models\DocumentTemplate;
 use App\Models\Matter;
 use App\Models\Membership;
-use App\Models\SignatureArtifact;
-use App\Models\SignatureEnvelope;
-use App\Models\SignatureEnvelopeDocument;
 use App\Modules\Activities\ActivityUtils;
 use App\Modules\Tenants\PlanLimitsService;
 use Closure;
@@ -402,7 +399,7 @@ class DocumentsService
         if (! $this->canEdit($before)) {
             throw Errors::forbidden();
         }
-        if (SignatureEnvelopeDocument::query()->where('signedDocumentId', $id)->exists()) {
+        if (self::isSignedCopy($before)) {
             throw Errors::conflict('SIGNED_DOCUMENT_IMMUTABLE', 'A via assinada não pode ser substituída. Envie o novo arquivo como outro documento.');
         }
         if ($before->kind === 'LINK') {
@@ -496,25 +493,27 @@ class DocumentsService
         return $this->decorate([$document], true)[0];
     }
 
+    /**
+     * Via assinada gerada pela assinatura digital, descontinuada: o arquivo é o mesmo do PDF final guardado no arquivo
+     * de evidências (`arquivo_descontinuado`), gravado em `tenants/<id>/signatures/`. O arquivo não é substituído nem apagado por aqui:
+     * quem o remove é o expurgo do arquivo, quando nenhum documento ativo o usa.
+     */
+    private static function isSignedCopy(Document $document): bool
+    {
+        return Js::truthy($document->storageKey) && str_starts_with((string) $document->storageKey, "tenants/{$document->tenantId}/signatures/");
+    }
+
     public function remove(string $id): void
     {
         $document = $this->find($id);
         if (! $this->canEdit($document)) {
             throw Errors::forbidden();
         }
-        // O envelope só é administrável pelo documento de origem: excluí-lo deixaria a assinatura em curso
-        // sem cancelamento/reenvio, enquanto os signatários continuariam assinando.
-        $inSignature = SignatureEnvelope::query()->whereHas('documents', static fn ($q) => $q->where('documentId', $id))->whereNull('deletedAt')->whereIn('status', ['DRAFT', 'IN_PROGRESS'])->exists();
-        if ($inSignature) {
-            throw Errors::conflict('DOCUMENT_IN_SIGNATURE', 'Este documento está em uma assinatura em andamento. Cancele ou exclua a assinatura antes de excluir o documento.');
-        }
-        $retainedArtifact = Js::truthy($document->storageKey) && SignatureArtifact::query()->where('storageKey', $document->storageKey)->exists();
         $removed = Document::query()->where('id', $id)->whereNull('deletedAt')->update(['deletedAt' => Carbon::now()]);
         if (! $removed) {
             throw Errors::notFound('Documento não encontrado.');
         }
-        // A entrada da via assinada aponta para o FINAL, contado uma vez pelo worker do selo e mantido depois de oculta.
-        if ((int) $document->sizeBytes !== 0 && ! $retainedArtifact) {
+        if ((int) $document->sizeBytes !== 0) {
             $this->limits->addStorage(-(int) $document->sizeBytes);
         }
         $this->audit->log(['action' => 'document.delete', 'entity' => 'Document', 'entityId' => $id, 'before' => ['kind' => $document->kind, 'description' => $document->description, 'fileName' => $document->fileName]]);

@@ -81,7 +81,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
   {
     label: 'Administração',
     items: [
-      { to: `${SA}/integrations`, label: 'Integrações', icon: <PlugIcon />, end: true, keywords: 'asaas efí e-mail smtp armazenamento s3 google mapas assinatura digital' },
+      { to: `${SA}/integrations`, label: 'Integrações', icon: <PlugIcon />, end: true, keywords: 'asaas efí e-mail smtp armazenamento s3 google' },
       { to: `${SA}/admins`, label: 'Administradores', icon: <ShieldCheckIcon />, keywords: 'acessos permissões equipe super admin suporte' },
       {
         to: `${SA}/settings`, label: 'Configurações', icon: <SlidersHorizontalIcon />, areasAny: ['PLATFORM', 'OPERATIONS'], keywords: 'cadastro avaliação segurança retenção manutenção versão',

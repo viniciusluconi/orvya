@@ -355,8 +355,8 @@ function RuleModal({ rule, duplicate, onClose }: { rule: Rule | null; duplicate?
           <TextInput id="ar-name" {...f.register('name')} invalid={!!e.name} />
         </Field>
         <FormRow cols={2}>
-          <Field label="Servidor" htmlFor="ar-server" hint={['mail_age', 'webhook_age', 'signature_expiry', 'index_failures'].includes(f.watch('metric')) ? 'Esta métrica abrange toda a plataforma.' : undefined}>
-            <Select id="ar-server" disabled={['mail_age', 'webhook_age', 'signature_expiry', 'index_failures'].includes(f.watch('metric'))} {...f.register('serverId')} placeholder="Todos" options={(servers.data ?? []).map((x) => ({ value: x.id, label: x.name }))} />
+          <Field label="Servidor" htmlFor="ar-server" hint={['mail_age', 'webhook_age', 'index_failures'].includes(f.watch('metric')) ? 'Esta métrica abrange toda a plataforma.' : undefined}>
+            <Select id="ar-server" disabled={['mail_age', 'webhook_age', 'index_failures'].includes(f.watch('metric'))} {...f.register('serverId')} placeholder="Todos" options={(servers.data ?? []).map((x) => ({ value: x.id, label: x.name }))} />
           </Field>
           <Field label="O que monitorar" required error={e.metric?.message} htmlFor="ar-metric">
             <Select id="ar-metric" {...f.register('metric')} options={OPS_ALERT_METRICS.map((m) => ({ value: m, label: OPS_ALERT_METRIC_INFO[m].label }))} />

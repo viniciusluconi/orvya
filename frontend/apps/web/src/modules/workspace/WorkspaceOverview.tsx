@@ -108,11 +108,6 @@ export function WorkspaceOverview({ children }: { children?: ReactNode }) {
                 value={s?.matters.withoutMovements60dActive} to={matters('ACTIVE', { kind: 'NO_MOVEMENT', from: addDaysIso(today, -60), to: today })}
               />
             </SummaryBlock>
-            <SummaryBlock title="Assinaturas digitais" help="Envios para assinatura digital por situação.">
-              <MetricCard loading={loading} label="Pendentes" description="Envios aguardando assinatura" value={s?.signatures.pending} to="/app/assinaturas?status=IN_PROGRESS" />
-              <MetricCard loading={loading} label="Assinadas hoje" description="Documentos concluídos hoje" value={s?.signatures.signedToday} to="/app/assinaturas?status=COMPLETED" />
-              <MetricCard loading={loading} dangerHover label="Canceladas" description="Envios cancelados" value={s?.signatures.canceled} to="/app/assinaturas?status=CANCELED" />
-            </SummaryBlock>
           </div>
         )}
         {charges && <ChargesOverview />}

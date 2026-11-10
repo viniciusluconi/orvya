@@ -4,7 +4,7 @@ Reconstrução tecnológica do Orvya original (NestJS, Prisma, BullMQ) em Larave
 
 ## 1. Visão geral
 
-SaaS jurídico multiescritório em pt-BR: processos e casos, contatos, atendimentos, atividades e prazos, agenda, CRM, documentos, publicações, buscas e monitoramento processual, cálculos jurídicos, relatórios, financeiro, faturamento e cobranças (Asaas e Efí Bank), assinatura digital com selo PAdES e verificação pública, portal do cliente, painel Super Admin, assinaturas da plataforma e central de ajuda (o website institucional e o assistente Otto foram removidos; ver seção 3).
+SaaS jurídico multiescritório em pt-BR: processos e casos, contatos, atendimentos, atividades e prazos, agenda, CRM, documentos, publicações, buscas e monitoramento processual, cálculos jurídicos, relatórios, financeiro, faturamento e cobranças (Asaas e Efí Bank), portal do cliente, painel Super Admin, assinaturas da plataforma e central de ajuda (o website institucional, o assistente Otto, a assinatura digital de documentos, os certificados A1 do escritório, o WhatsApp e as intimações eletrônicas individuais foram removidos; ver seção 3 e [descontinuados](modulos/descontinuados.md)).
 
 ## 2. Arquitetura
 
@@ -16,10 +16,9 @@ SaaS jurídico multiescritório em pt-BR: processos e casos, contatos, atendimen
 | Filas | BullMQ | Laravel Queue + Horizon, reserva renovada durante a execução; Scheduler com despachante que recupera crons perdidos |
 | Validação | Zod 4 compartilhado | Esquemas PHP com a mesma semântica (`App\Core\Validation`) |
 | Interface | React 19, Vite, shadcn/ui | Mesmo código |
-| Geração de documentos | pdfkit, pdf-lib, docxtemplater, LibreOffice, sharp, ONNX, Tesseract | Mesmo código em `services/engine` (Node), sem regra de negócio |
+| Geração de documentos | pdfkit, pdf-lib, docxtemplater, LibreOffice, sharp | Mesmo código em `services/engine` (Node), sem regra de negócio |
 | Conectores judiciais | `search-api/engine` (19 mil linhas) | Mesmo código em `services/engine`, agendado pelo Laravel |
 | Navegador | `court-browser` (Chromium) | Mesmo serviço |
-| PAdES | Java 21 + EU DSS | Mesmo serviço |
 | Agente de operações | `apps/ops-agent` | Mesmo serviço, no host |
 
 Decisões relevantes:
@@ -41,7 +40,7 @@ Código original: 765 rotas em 53 controllers, 126 models, 70 migrations, 67 job
 | Documentos e publicações | documents, publications, monitors, search-api | ver `docs/modulos` |
 | Financeiro | financial, billing, charges, asaas, efi | ver `docs/modulos` |
 | Planos | subscription, plans, coupons | ver `docs/modulos` |
-| Assinatura digital | signatures | ver `docs/modulos` |
+| Assinatura digital (removida) | signatures | [descontinuados](modulos/descontinuados.md) |
 | Cálculos | calculations | ver `docs/modulos` |
 | Administração | superadmin, ops | ver `docs/modulos` |
 | Portal do cliente | portal | ver `docs/modulos` |
@@ -62,7 +61,7 @@ A fonte das regras é o código. Regras transversais já implementadas no núcle
 
 ## 6. Modelo de dados
 
-117 models em `database/prisma/schema.prisma` (126 no original, menos os 9 do assistente e da aquisição, removidos), nos domínios: plataforma, infraestrutura, referência global, escritório e acesso, contatos, processos e atendimentos, atividades e kanban, documentos, faturamento e financeiro, publicações e monitoramento, cálculos e cupons. 71 tabelas têm `tenantId`: 62 têm RLS forçado com a política `tenant_isolation`, e as 9 restantes (sessões, assinaturas e faturas da plataforma, caixa de saída, webhooks e outras) ficam sem nenhum privilégio para o papel de runtime e são tratadas por caminhos administrativos, como no original. `tests/Feature/RlsCoberturaTest.php` confere essa divisão no banco aplicado. Identificadores cuid, nomes de tabela e coluna em PascalCase/camelCase, e todos os triggers e funções são os das migrations originais.
+109 models em `database/prisma/schema.prisma` (126 no original, menos os 9 do assistente e da aquisição e os 8 da assinatura digital e dos certificados A1, removidos), nos domínios: plataforma, infraestrutura, referência global, escritório e acesso, contatos, processos e atendimentos, atividades e kanban, documentos, faturamento e financeiro, publicações e monitoramento, cálculos e cupons. 63 tabelas têm `tenantId`: 54 têm RLS forçado com a política `tenant_isolation`, e as 9 restantes (sessões, assinaturas e faturas da plataforma, caixa de saída, webhooks e outras) ficam sem nenhum privilégio para o papel de runtime e são tratadas por caminhos administrativos, como no original. `tests/Feature/RlsCoberturaTest.php` confere essa divisão no banco aplicado. Identificadores cuid, nomes de tabela e coluna em PascalCase/camelCase, e todos os triggers e funções são os das migrations originais.
 
 ## 7. Contratos de API
 
@@ -74,7 +73,7 @@ Prefixo `/api/v1`, mesmos métodos e formatos: sessão por cookie opaco `orvya_s
 
 ## 9. Integrações
 
-Asaas, Efí Bank (cobranças e Pix), Google (login e Maps), OpenAI e Anthropic (assistente), SMTP, S3 compatível, PAdES e carimbo do tempo, fontes judiciais (Comunica CNJ, DataJud, JUS.BR, tribunais), provedor de CAPTCHA configurável no painel, Banco Central, IBGE, IPEA e B3 (índices econômicos), agente de operações e terminal SSH do Super Admin. No ambiente local não há credenciais: Asaas opera em modo simulado e as demais integrações ficam desconectadas.
+Asaas, Efí Bank (cobranças e Pix), Google (login), SMTP, S3 compatível, fontes judiciais (Comunica CNJ, DataJud, JUS.BR, tribunais), provedor de CAPTCHA configurável no painel, Banco Central, IBGE, IPEA e B3 (índices econômicos), agente de operações e terminal SSH do Super Admin. No ambiente local não há credenciais: Asaas opera em modo simulado e as demais integrações ficam desconectadas.
 
 ## 10. Organização
 
@@ -82,7 +81,7 @@ Asaas, Efí Bank (cobranças e Pix), Google (login e Maps), OpenAI e Anthropic (
 orvya-php/
 ├── backend/            Laravel: app/Core (fundação), app/Modules/<Modulo>, app/Models (gerados), database/sql
 ├── frontend/           apps/web e packages (ui, tokens, shared)
-├── services/           engine (Node), court-browser, pades (Java), ops-agent
+├── services/           engine (Node), court-browser, realtime, ops-agent
 ├── infra/              Dockerfiles, nginx, php, postgres
 ├── scripts/            orvya.ps1, orvya.sh, tools (geradores e matriz)
 ├── tests/e2e/          jornadas Playwright
@@ -93,7 +92,7 @@ orvya-php/
 
 ## 11. Reaproveitado e reimplementado
 
-**Copiado:** `apps/web`, `packages/*`, `services/pades`, `apps/ops-agent`, `e2e`, migrations SQL e `rls.sql`, e os geradores e conectores Node listados na seção 2.
+**Copiado:** `apps/web`, `packages/*`, `apps/ops-agent`, `e2e`, migrations SQL e `rls.sql`, e os geradores e conectores Node listados na seção 2.
 
 **Reimplementado em PHP:** núcleo (`core/`), todos os controllers, services e regras de negócio dos módulos, validações, jobs, agendamentos e seeds.
 

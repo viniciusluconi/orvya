@@ -40,7 +40,7 @@ for (const width of [390, 1366]) {
       const json = path === '/auth/me' ? me
         : path === '/activities/layout-activity' || path.endsWith('/quick') || path.endsWith('/complete') || path.endsWith('/reopen') ? record
         : path === '/activities' ? { items: [record], total: 1, nextCursor: null }
-        : path === '/workspace/summary' ? { commitments: {}, matters: {}, signatures: {} }
+        : path === '/workspace/summary' ? { commitments: {}, matters: {} }
         : path === '/dashboards/my-activities' ? { concluded: 0, overdue: 0, open: 1 }
         : path === '/lookups/members' ? [{ userId: 'ui-user', name: 'Revisão da interface', status: 'ACTIVE' }, { userId: 'colleague', name: 'Bruno Reis', status: 'ACTIVE' }]
         : path === '/alerts/counts' ? { unread: 0 }
@@ -278,7 +278,7 @@ for (const width of [390, 1366]) {
         completed = true;
       }
       const record = { ...activity, status: completed ? 'DONE' : 'OPEN', taskListId: 'test-list', attachments: files };
-      return route.fulfill({ json: path === '/auth/me' ? me : path === '/activities/layout-activity' || path.endsWith('/complete') ? record : path === '/activities' ? { items: [record], total: 1, nextCursor: null } : path === '/task-lists' ? [{ id: 'test-list', name: 'Minha lista', isDefault: true, openCount: 1 }] : path === '/workspace/summary' ? { commitments: {}, matters: {}, signatures: {} } : path === '/dashboards/my-activities' ? { concluded: 0, overdue: 0, open: 1 } : path === '/lookups/members' ? [{ userId: 'ui-user', name: me.user.name, status: 'ACTIVE' }] : path === '/alerts/counts' ? { unread: 0 } : [] });
+      return route.fulfill({ json: path === '/auth/me' ? me : path === '/activities/layout-activity' || path.endsWith('/complete') ? record : path === '/activities' ? { items: [record], total: 1, nextCursor: null } : path === '/task-lists' ? [{ id: 'test-list', name: 'Minha lista', isDefault: true, openCount: 1 }] : path === '/workspace/summary' ? { commitments: {}, matters: {} } : path === '/dashboards/my-activities' ? { concluded: 0, overdue: 0, open: 1 } : path === '/lookups/members' ? [{ userId: 'ui-user', name: me.user.name, status: 'ACTIVE' }] : path === '/alerts/counts' ? { unread: 0 } : [] });
     });
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/app/workspace?activity=layout-activity');

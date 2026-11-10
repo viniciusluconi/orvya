@@ -210,7 +210,6 @@ const toggle = (key: string, onLabel = RECEIVE.label): Pick<Pref, 'options' | 'r
   write: (v) => ({ inApp: { [key]: v === 'ON' } }),
 });
 const PREFS: Pref[] = [
-  { key: 'signatures', label: 'Envelope concluído', hint: 'PDF assinado e relatório disponíveis.', ...channel(['signatures'], true) },
   {
     key: 'movements',
     label: 'Notificações › Andamentos',

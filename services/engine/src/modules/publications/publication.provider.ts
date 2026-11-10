@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { onlyDigits } from '@orvya/shared';
 
 /**
- * Provedor de publicações (doc 04 Parte C / doc 01 §8): captura em diários oficiais e intimações eletrônicas.
+ * Provedor de publicações (doc 04 Parte C / doc 01 §8): captura em diários oficiais (DJEN).
  * O MVP não captura automaticamente — `ManualPublicationProvider` só aceita importação (CSV/JSON). Um fornecedor real
  * implementa `fetchNew` e é registrado no lugar do manual via token `PUBLICATION_PROVIDER`.
  */
@@ -23,7 +23,6 @@ export interface PublicationSearchRef {
   oabUf: string | null;
   scope: string;
   states: string[];
-  courtCodes: string[];
 }
 
 export interface PublicationProvider {

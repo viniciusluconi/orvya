@@ -12,7 +12,7 @@ const ASSETS: Record<UserGender, IllustrationAssets> = {
     publications: female('02_publicacoes_e_notificacoes'), history: female('02_publicacoes_e_notificacoes'),
     calendar: female('03_agenda'),
     contacts: female('04_crm_e_contatos'), kanban: female('04_crm_e_contatos'), consultations: female('04_crm_e_contatos'),
-    'alerts-ok': female('05_assinaturas_digitais'), signatures: female('05_assinaturas_digitais'),
+    'alerts-ok': female('05_assinaturas_digitais'),
     tasks: female('06_tarefas'), workflow: female('06_tarefas'),
     chart: female('07_dashboard_e_relatorios'), finance: female('07_dashboard_e_relatorios'), money: female('07_dashboard_e_relatorios'), values: female('07_dashboard_e_relatorios'),
     integrations: female('08_integracoes'), server: female('08_integracoes'),
@@ -22,7 +22,7 @@ const ASSETS: Record<UserGender, IllustrationAssets> = {
   MALE: {
     empty: male('01_trabalho_no_notebook'),
     search: male('02_busca_de_documentos'),
-    signatures: male('03_documento_validado'), 'alerts-ok': male('03_documento_validado'),
+    'alerts-ok': male('03_documento_validado'),
     calendar: male('04_agenda'),
     tasks: male('05_tarefas_concluidas'), workflow: male('05_tarefas_concluidas'),
     contacts: male('06_usuarios_e_contatos'), kanban: male('06_usuarios_e_contatos'), consultations: male('06_usuarios_e_contatos'), team: male('06_usuarios_e_contatos'), lock: male('06_usuarios_e_contatos'),

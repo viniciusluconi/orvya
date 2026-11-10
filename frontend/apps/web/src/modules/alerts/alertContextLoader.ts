@@ -6,16 +6,16 @@ import { alertContextLabel } from './alertPresentation';
 import type { AlertRow } from './types';
 
 type Matter = NonNullable<AlertRow['matter']>;
-type Kind = 'matter' | 'activity' | 'search' | 'contact' | 'bill' | 'signature';
+type Kind = 'matter' | 'activity' | 'search' | 'contact' | 'bill';
 export type AlertContextTarget = { kind: Kind; id: string };
 
 /** Resolve apenas registros identificados no destino, nunca um processo arbitrário pelo texto do aviso. */
 export function alertContextTarget(link: string | null): AlertContextTarget | null {
   if (!link?.startsWith('/app/')) return null;
   const url = new URL(link, 'https://orvya.invalid');
-  const detail = url.pathname.match(/^\/app\/(matters|contacts|assinaturas)\/([\w-]+)(?:\/|$)/);
+  const detail = url.pathname.match(/^\/app\/(matters|contacts)\/([\w-]+)(?:\/|$)/);
   if (detail) {
-    const kind = { matters: 'matter', contacts: 'contact', assinaturas: 'signature' } as const;
+    const kind = { matters: 'matter', contacts: 'contact' } as const;
     return { kind: kind[detail[1] as keyof typeof kind], id: detail[2] };
   }
   if (['/app/workspace', '/app/calendar'].includes(url.pathname) && url.searchParams.get('activity'))
@@ -63,11 +63,6 @@ export async function loadAlertContext(target: AlertContextTarget, signal: Abort
       const matters = [...bill.honoraries, ...bill.expenses]
         .flatMap((item) => item.matter ? [alertContextLabel({ matter: item.matter })] : []);
       return [`Fatura nº ${bill.number}`, bill.client.name, ...new Set(matters)].filter(Boolean).join(' · ');
-    }
-    case 'signature': {
-      const envelope = await api.get<{ title: string; documentId: string }>(`/signatures/${id}`, undefined, { signal });
-      const document = await api.get<{ matter: { id: string } | null }>(`/documents/${encodeURIComponent(envelope.documentId)}`, undefined, { signal });
-      return alertContextLabel({ contextLabel: envelope.title, matter: document.matter ? await matterContext(document.matter.id, signal) : null });
     }
   }
 }

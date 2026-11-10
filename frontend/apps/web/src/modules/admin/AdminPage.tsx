@@ -9,7 +9,6 @@ const TeamsTab = lazy(() => import('./TeamsTab'));
 const AccessTab = lazy(() => import('./AccessTab'));
 const TablesTab = lazy(() => import('./TablesTab'));
 
-const CertificatesTab = lazy(() => import('./CertificatesTab'));
 const SecurityTab = lazy(() => import('./SecurityTab'));
 
 /** Configurações do escritório (doc 01 §3.19). */
@@ -36,7 +35,6 @@ export default function AdminPage() {
           {tab === 'access' && <AccessTab />}
 
           {tab === 'tables' && <TablesTab />}
-          {tab === 'certificates' && <CertificatesTab />}
           {tab === 'security' && <SecurityTab />}
         </Suspense>
       </div>

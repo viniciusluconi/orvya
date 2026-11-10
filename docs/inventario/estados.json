@@ -10,6 +10,23 @@
     "AssistantActionRequest",
     "AssistantKnowledgeArticle",
     "AcquisitionVisitor",
-    "ConversionOutbox"
+    "ConversionOutbox",
+    "SignatureEnvelope",
+    "SignatureEnvelopeDocument",
+    "SignatureSigner",
+    "SignatureField",
+    "SignatureArtifact",
+    "SignatureIdPhoto",
+    "SignatureEvidence",
+    "DigitalCertificate"
+  ],
+  "signatures": "removido (decisão do usuário: assinatura digital descontinuada; dados em arquivo_descontinuado)",
+  "$rotasRemovidas": [
+    "GET /office/certificates",
+    "POST /office/certificates",
+    "DELETE /office/certificates/:id",
+    "PUT /superadmin/integrations/maps",
+    "DELETE /superadmin/integrations/maps",
+    "POST /superadmin/integrations/maps/test"
   ]
 }

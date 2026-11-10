@@ -15,8 +15,8 @@ use Tests\TestCase;
 /**
  * Recuperação de trabalho assíncrono interrompido (intenção de async-recovery.test.ts) nas partes sem teste até aqui:
  * a varredura da caixa de saída de e-mail (mail.sweep) e a limpeza de exportações (exports.cleanup). Webhooks, jobs,
- * crons perdidos, monitoramento e selo já têm os seus em AsaasTest, Revisao/JobsReservaTest, Revisao/CronRecuperacaoTest,
- * MonitorsTest e SignaturesTest.
+ * crons perdidos e monitoramento já têm os seus em AsaasTest, Revisao/JobsReservaTest, Revisao/CronRecuperacaoTest
+ * e MonitorsTest.
  */
 class AsyncRecuperacaoTest extends TestCase
 {

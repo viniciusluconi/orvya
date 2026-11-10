@@ -20,17 +20,12 @@ class Publications
 
     public const PUBLICATION_STATUS_LABEL = ['RECEIVED' => 'Recebida', 'ASSIGNED' => 'Concluída', 'REJECTED' => 'Dispensada'];
 
-    public const PUBLICATION_SEARCH_KINDS = ['DIARIO', 'INTIMACAO'];
+    /** Única modalidade de pesquisa. As intimações eletrônicas individuais (INTIMACAO) foram descontinuadas. */
+    public const PUBLICATION_SEARCH_KINDS = ['DIARIO'];
 
     public const PUBLICATION_SCOPES = ['ALL', 'ONE_STATE', 'MANY_STATES'];
 
     public const PUBLICATION_SCOPE_LABEL = ['ALL' => 'Todos os diários', 'ONE_STATE' => 'Um estado', 'MANY_STATES' => 'Diferentes estados'];
-
-    /** Tribunais disponíveis para intimações eletrônicas (lista observada no original). */
-    public const SUBPOENA_COURTS = [
-        'CNJ', 'DJE', 'JFES', 'JFPR', 'JFRJ', 'JFRS', 'JFSC', 'TJAM', 'TJAP', 'TJBA', 'TJCE', 'TJDFT', 'TJES', 'TJMA', 'TJMG', 'TJMT', 'TJPA',
-        'TJPB', 'TJPE', 'TJPI', 'TJPR', 'TJRJ', 'TJRS', 'TJSC', 'TJSP', 'TRF1', 'TRF2', 'TRF3', 'TRF4', 'TRF5', 'TST', 'STJ',
-    ];
 
     public const PUBLICATION_PERIODS = ['7d', '30d', '90d', '365d', 'all'];
 
@@ -62,11 +57,10 @@ class Publications
                 ->transform(static fn ($v) => Js::truthy($v) ? Validators::onlyDigits($v) : null),
             'scope' => Z::enum(self::PUBLICATION_SCOPES)->default('ALL'),
             'states' => Z::array(self::ufEnum())->default([]),
-            'courtCodes' => Z::array(Z::string()->trim()->min(1))->default([]),
             'recipientIds' => Z::array(Z::string()->min(1))->min(1, 'Informe quem recebe as publicações'),
             'isActive' => Z::boolean()->default(true),
         ])->superRefine(static function ($v, IssueCollector $ctx) {
-            if ($v['kind'] === 'DIARIO' && $v['personKind'] === 'PF') {
+            if ($v['personKind'] === 'PF') {
                 if (! Js::truthy($v['oabNumber'])) {
                     $ctx->addIssue(['path' => ['oabNumber'], 'message' => 'Obrigatório']);
                 }
@@ -79,9 +73,6 @@ class Publications
             }
             if ($v['scope'] === 'MANY_STATES' && count($v['states']) < 2) {
                 $ctx->addIssue(['path' => ['states'], 'message' => 'Selecione ao menos dois estados']);
-            }
-            if ($v['kind'] === 'INTIMACAO' && $v['courtCodes'] === []) {
-                $ctx->addIssue(['path' => ['courtCodes'], 'message' => 'Selecione ao menos um tribunal']);
             }
         });
     }

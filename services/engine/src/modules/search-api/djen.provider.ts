@@ -23,9 +23,8 @@ export class DjenPublicationProvider implements PublicationProvider {
     const result: RawPublication[] = [];
     const normalize = (code: string) =>
       code === 'TJDF' ? 'TJDFT' : /^TRE[A-Z]{2}$/.test(code) ? code.replace('TRE', 'TRE-') : code;
-    const selected = search.courtCodes.length
-      ? search.courtCodes
-      : search.scope !== 'ALL'
+    const selected =
+      search.scope !== 'ALL'
         ? (
             await this.prisma.admin.court.findMany({
               where: { uf: { in: search.states } },

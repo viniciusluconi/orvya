@@ -14,7 +14,6 @@ use App\Models\ActivityAttachment;
 use App\Models\AuditLog;
 use App\Models\Bill;
 use App\Models\Contact;
-use App\Models\DigitalCertificate;
 use App\Models\Document;
 use App\Models\DocumentTemplate;
 use App\Models\Expense;
@@ -25,10 +24,6 @@ use App\Models\Membership;
 use App\Models\OfficeBillingSettings;
 use App\Models\OutboundMessage;
 use App\Models\Session;
-use App\Models\SignatureArtifact;
-use App\Models\SignatureEnvelope;
-use App\Models\SignatureIdPhoto;
-use App\Models\SignatureSigner;
 use App\Models\TaskList;
 use App\Models\Team;
 use App\Models\Tenant;
@@ -381,31 +376,6 @@ class OfficeTest extends TestCase
         $this->assertNull(Activity::admin()->where('tenantId', $tenant->id)->where('title', 'Em aberto')->value('responsibleTeamId'));
     }
 
-    public function test_certificado_a1_armazenado_cifrado_e_senha_nunca_retornada(): void
-    {
-        ['agent' => $client, 'tenant' => $tenant] = $this->escritorio();
-        $pfx = 'conteudo-pfx-ficticio';
-        $r = $client->upload('/office/certificates', 'file', $pfx, 'certificado.pfx', 'application/x-pkcs12', ['label' => 'Certificado Dr. Silva', 'password' => 'segredo-123', 'oabUf' => 'sp', 'oabNumber' => '123456']);
-        $r->assertStatus(201);
-        $this->assertArrayNotHasKey('passwordEnc', $r->json());
-        $this->assertArrayNotHasKey('storageKey', $r->json());
-        $this->assertSame('SP', $r->json('oabUf'));
-        $row = DigitalCertificate::admin()->where('tenantId', $tenant->id)->firstOrFail();
-        $this->assertStringNotContainsString('segredo-123', $row->passwordEnc);
-        $this->assertSame('segredo-123', Crypto::decrypt($row->passwordEnc));
-        $stored = app(StorageService::class)->getBuffer($row->storageKey);
-        $this->assertStringNotContainsString($pfx, $stored);
-        $list = $client->get('/office/certificates')->assertOk();
-        $this->assertCount(1, $list->json());
-        $this->assertStringNotContainsString('segredo', $list->getContent());
-        $client->upload('/office/certificates', 'file', $pfx, 'certificado.txt', 'text/plain', ['label' => 'X', 'password' => 'y'])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'file');
-        $client->upload('/office/certificates', 'file', $pfx, 'c.p12', 'application/x-pkcs12', ['password' => 'y'])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'label');
-        $other = $this->escritorio();
-        $other['agent']->del("/office/certificates/{$row->id}")->assertStatus(404);
-        $client->del("/office/certificates/{$row->id}")->assertStatus(204);
-        $this->assertNull(app(StorageService::class)->size($row->storageKey));
-    }
-
     public function test_limpezas_exigem_confirmacao_e_sao_auditadas(): void
     {
         ['agent' => $client, 'tenant' => $tenant, 'user' => $user] = $this->escritorio();
@@ -446,9 +416,10 @@ class OfficeTest extends TestCase
         $base = ['tenantId' => $tenant->id];
         $autor = ['responsibleId' => $user->id, 'createdById' => $user->id];
         $k = static fn (string $nome) => "tenants/{$tenant->id}/documents/$nome";
-        $hash = str_repeat('a', 64);
         $doc = Document::admin()->create($base + $autor + ['kind' => 'FILE', 'description' => 'Peça', 'storageKey' => $k('doc'), 'sizeBytes' => 1]);
-        Document::admin()->create($base + $autor + ['kind' => 'FILE', 'description' => 'Via final', 'storageKey' => $k('final'), 'sizeBytes' => 1]);
+        // Via assinada da assinatura digital descontinuada: o arquivo é o mesmo do arquivo de evidências e fica para o expurgo.
+        $signedCopy = "tenants/{$tenant->id}/signatures/signed.pdf";
+        $viaAssinada = Document::admin()->create($base + $autor + ['kind' => 'FILE', 'description' => 'Via final', 'storageKey' => $signedCopy, 'sizeBytes' => 1]);
         $activity = Activity::admin()->create($base + $autor + ['type' => 'TASK', 'title' => 'Tarefa']);
         ActivityAttachment::admin()->create($base + ['activityId' => $activity->id, 'fileName' => 'a.pdf', 'storageKey' => $k('activity'), 'mimeType' => 'application/pdf', 'sizeBytes' => 1, 'createdById' => $user->id]);
         $contact = Contact::admin()->create($base + ['kind' => 'PERSON', 'name' => 'Cliente', 'photoKey' => $k('contact-photo'), 'createdById' => $user->id]);
@@ -456,13 +427,6 @@ class OfficeTest extends TestCase
         $account = FinancialAccount::admin()->where('tenantId', $tenant->id)->firstOrFail();
         $category = FinancialCategory::admin()->where('tenantId', $tenant->id)->where('name', 'Aluguel')->firstOrFail();
         FinancialEntry::admin()->create($base + ['direction' => 'EXPENSE', 'kind' => 'OTHER', 'dueDate' => Carbon::now(), 'description' => 'Conta', 'value' => '10.00', 'categoryId' => $category->id, 'accountId' => $account->id, 'createdById' => $user->id, 'attachmentKeys' => [$k('entry')]]);
-        $envelope = SignatureEnvelope::admin()->create($base + ['documentId' => $doc->id, 'title' => 'Envelope', 'publicCode' => self::uid()]);
-        // A via final também é um documento: o mesmo objeto só pode ser removido uma vez.
-        foreach ([['FINAL', 'final'], ['REPORT', 'report']] as [$kind, $name]) {
-            SignatureArtifact::admin()->create($base + ['envelopeId' => $envelope->id, 'kind' => $kind, 'storageKey' => $k($name), 'sizeBytes' => 1, 'mimeType' => 'application/pdf', 'sha256' => $hash]);
-        }
-        $signer = SignatureSigner::admin()->create($base + ['envelopeId' => $envelope->id, 'position' => 0, 'name' => 'Signatário']);
-        SignatureIdPhoto::admin()->create($base + ['envelopeId' => $envelope->id, 'signerId' => $signer->id, 'side' => 'FRONT', 'storageKey' => $k('id-photo'), 'sha256' => $hash, 'mimeType' => 'image/png', 'size' => 1, 'uploadedAt' => Carbon::now()]);
         DocumentTemplate::admin()->create($base + ['title' => 'Modelo', 'sizeBytes' => 700]);
         Tenant::admin()->where('id', $tenant->id)->update(['storageUsedBytes' => 5000]);
         $removed = [];
@@ -472,7 +436,9 @@ class OfficeTest extends TestCase
             });
         });
         $client->post('/office/maintenance/cleanup-account', ['confirm' => $tenant->name])->assertOk();
-        $this->assertEqualsCanonicalizing(array_map($k, ['activity', 'contact-photo', 'doc', 'entry', 'expense-1', 'expense-2', 'final', 'id-photo', 'report']), $removed);
+        $this->assertEqualsCanonicalizing(array_map($k, ['activity', 'contact-photo', 'doc', 'entry', 'expense-1', 'expense-2']), $removed);
+        $this->assertNotContains($signedCopy, $removed);
+        $this->assertNull(Document::admin()->find($viaAssinada->id));
         // Dos arquivos que contam na cota, só os modelos de documento sobrevivem.
         $this->assertSame('700', Tenant::admin()->find($tenant->id)->storageUsedBytes);
     }

@@ -53,12 +53,12 @@ final class DemoPublications
         PublicationSearch::insertRows([
             [
                 'tenantId' => $c->tenantId, 'kind' => 'DIARIO', 'personKind' => 'PF', 'name' => $ownerName ?? 'Advogada Titular', 'homonymRisk' => false,
-                'oabNumber' => $oab, 'oabUf' => 'SP', 'scope' => 'ALL', 'states' => [], 'courtCodes' => [], 'recipientIds' => $recipients, 'isActive' => true,
+                'oabNumber' => $oab, 'oabUf' => 'SP', 'scope' => 'ALL', 'states' => [], 'recipientIds' => $recipients, 'isActive' => true,
                 'activeFrom' => Carbon::createFromTimestampMsUTC($now - 30 * $day),
             ],
             [
-                'tenantId' => $c->tenantId, 'kind' => 'INTIMACAO', 'personKind' => 'PJ', 'name' => $c->tenantName, 'homonymRisk' => true, 'oabNumber' => null, 'oabUf' => null,
-                'scope' => 'MANY_STATES', 'states' => ['SP', 'RJ'], 'courtCodes' => ['TJSP', 'TJRJ'], 'recipientIds' => $recipients, 'isActive' => true,
+                'tenantId' => $c->tenantId, 'kind' => 'DIARIO', 'personKind' => 'PJ', 'name' => $c->tenantName, 'homonymRisk' => true, 'oabNumber' => null, 'oabUf' => null,
+                'scope' => 'MANY_STATES', 'states' => ['SP', 'RJ'], 'recipientIds' => $recipients, 'isActive' => true,
                 'activeFrom' => Carbon::createFromTimestampMsUTC($now - 10 * $day),
             ],
         ]);

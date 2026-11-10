@@ -208,12 +208,10 @@ model Plan {
   sortOrder         Int            @default(0)
   highlightTag      String?
   trialDays         Int            @default(10)
-  maxSignatureSends Int            @default(-1) // -1: ilimitado
   maxUsers          Int
   storageBytes      BigInt
   monitoredLawsuits Int
   publicationNames  Int
-  whatsappEnabled   Boolean        @default(false)
   features          Json
   prices            PlanPrice[]
   addons            PlanAddon[]
@@ -246,7 +244,6 @@ model PlanAddon {
 
 model Tenant {
   debtCalculations DebtCalculation[]
-  signatureEnvelopes SignatureEnvelope[]
   id                 String                 @id @default(cuid())
   slug               String                 @unique
   name               String
@@ -1348,10 +1345,6 @@ model WorkflowStep {
 // ----------------------------------------------------------------------------
 
 model Document {
-  signatureEnvelopes SignatureEnvelope[] @relation("SignatureSource")
-  signedEnvelope     SignatureEnvelope?  @relation("SignatureResult")
-  signatureSources   SignatureEnvelopeDocument[] @relation("SignatureDocumentSource")
-  signatureResult    SignatureEnvelopeDocument?  @relation("SignatureDocumentResult")
   id                 String              @id @default(cuid())
   tenantId           String
   kind               String
@@ -1397,18 +1390,6 @@ model DocumentTemplate {
   authorId    String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
-}
-
-model DigitalCertificate {
-  id          String    @id @default(cuid())
-  tenantId    String
-  label       String
-  storageKey  String
-  passwordEnc String
-  oabUf       String?
-  oabNumber   String?
-  expiresAt   DateTime?
-  createdAt   DateTime  @default(now())
 }
 
 // ----------------------------------------------------------------------------
@@ -1626,7 +1607,7 @@ model PublicationSearch {
   lastSyncAt DateTime?
   id           String   @id @default(cuid())
   tenantId     String
-  kind         String   @default("DIARIO") // DIARIO | INTIMACAO
+  kind         String   @default("DIARIO") // única modalidade; INTIMACAO foi descontinuada
   personKind   String
   name         String
   homonymRisk  Boolean
@@ -1635,7 +1616,6 @@ model PublicationSearch {
   cpf          String?
   scope        String
   states       String[]
-  courtCodes   String[]
   recipientIds String[]
   isActive     Boolean  @default(true)
   activeFrom   DateTime
@@ -1768,280 +1748,6 @@ model OutboundMessage {
   lastAttemptAt DateTime?
 
   @@index([status, createdAt])
-}
-
-enum SignatureEnvelopeStatus {
-  DRAFT // em preparação: signatários e campos editáveis
-  IN_PROGRESS // enviado; links válidos até `expiresAt`
-  COMPLETED // todos assinaram; o selo segue em `sealStatus`
-  REFUSED // um signatário recusou
-  CANCELED // cancelado pelo escritório
-  EXPIRED // prazo vencido antes de todos assinarem
-}
-
-enum SignatureSignerStatus {
-  PENDING // rascunho
-  WAITING_TURN // ordem sequencial: aguarda o grupo anterior
-  INVITED // link disponível (e convite enviado, quando por e-mail)
-  VIEWED // abriu o documento
-  SIGNED
-  REFUSED
-}
-
-enum SignatureDelivery {
-  EMAIL // o Orvya envia o convite
-  LINK // o escritório copia o link e entrega (WhatsApp, por exemplo)
-}
-
-enum SignatureFieldType {
-  SIGNATURE
-  INITIALS
-  DATE_SIGNED
-  FULL_NAME
-  CPF
-  TEXT
-}
-
-enum SignatureArtifactKind {
-  ORIGINAL // cópia do arquivo do documento no momento da preparação
-  PREPARED // PDF higienizado de cada documento, base da via final
-  COMBINED // todos os PREPARED em sequência, o que o signatário lê; só em envelopes com mais de um documento
-  FINAL // PDF de cada documento com os campos, o rodapé, o relatório e o selo PAdES
-  REPORT // relatório de assinaturas avulso do envelope, também selado
-}
-
-// Lado da foto do documento pessoal enviada pelo signatário (`SignatureIdPhoto`).
-enum SignatureIdPhotoSide {
-  FRONT
-  BACK
-}
-
-enum SignatureSealStatus {
-  PENDING // aguarda o worker (ou o certificado da plataforma)
-  READY
-  FAILED // tentativas esgotadas; o detalhe mostra `lastError`
-}
-
-model SignatureEnvelope {
-  id               String                  @id @default(cuid())
-  tenantId         String
-  tenant           Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  // Primeiro documento e sua via assinada. Todos estão em `documents`, com a ordem de leitura.
-  documentId       String
-  document         Document                @relation("SignatureSource", fields: [documentId], references: [id], onDelete: Cascade)
-  signedDocumentId String?                 @unique
-  signedDocument   Document?               @relation("SignatureResult", fields: [signedDocumentId], references: [id], onDelete: SetNull)
-  createdById      String? // remetente; sem FK para o envelope sobreviver à exclusão do usuário
-  title            String
-  message          String?
-  status           SignatureEnvelopeStatus @default(DRAFT)
-  sequential       Boolean                 @default(false) // ordem por grupos (`SignatureSigner.group`)
-  activeGroup      Int? // grupo que pode assinar agora (ordem sequencial)
-  expiresInDays    Int                     @default(30) // prazo escolhido no rascunho
-  expiresAt        DateTime?               @db.Timestamptz(3) // prazo dos links, fixado no envio
-  publicCode       String                  @unique // código de verificação do primeiro documento (rodapé, QR e /verificar)
-  pages            Json                    @default("[]") // páginas lidas pelo signatário, de todos os documentos em sequência: [{ w, h }] em pontos, como exibidas
-  fieldsVersion    Int                     @default(0) // trava otimista do editor de campos
-  sentAt           DateTime?               @db.Timestamptz(3)
-  quotaConsumedAt  DateTime?               @db.Timestamptz(3) // envio que contou na cota mensal do plano
-  completedAt      DateTime?               @db.Timestamptz(3)
-  canceledAt       DateTime?               @db.Timestamptz(3)
-  cancelReason     String?
-  refusedReason    String?
-  sealStatus       SignatureSealStatus?
-  sealInfo         Json? // { level, holder, issuer, icpBrasil, isTest, timestampAt }
-  attempts         Int                     @default(0)
-  nextAttemptAt    DateTime?               @db.Timestamptz(3) // fila do worker (selo do PDF final)
-  lastError        String?
-  finalNoticeDueAt DateTime?               @db.Timestamptz(3) // avisos do selo pendentes: gravado no commit READY, limpo quando saem
-  // Excluído da lista pelo escritório depois de enviado: a linha fica pela cota do mês, pela trilha
-  // e pela verificação pública da via assinada (o rascunho é apagado de vez).
-  deletedAt        DateTime?               @db.Timestamptz(3)
-  createdAt        DateTime                @default(now()) @db.Timestamptz(3)
-  updatedAt        DateTime                @updatedAt @db.Timestamptz(3)
-  documents        SignatureEnvelopeDocument[]
-  signers          SignatureSigner[]
-  fields           SignatureField[]
-  artifacts        SignatureArtifact[]
-  evidences        SignatureEvidence[]
-  idPhotos         SignatureIdPhoto[]
-
-  @@index([tenantId, createdAt])
-  @@index([tenantId, quotaConsumedAt])
-  @@index([documentId])
-  @@index([status, expiresAt])
-  @@index([finalNoticeDueAt])
-}
-
-// Documento de um envelope. Quem assina vê todas as páginas em sequência e assina uma vez; cada
-// documento gera a sua via selada, com o próprio código de verificação. `position` liga a linha aos
-// artefatos ORIGINAL, PREPARED e FINAL (`SignatureArtifact.position`).
-model SignatureEnvelopeDocument {
-  tenantId         String
-  id               String            @id @default(cuid())
-  envelopeId       String
-  envelope         SignatureEnvelope @relation(fields: [envelopeId], references: [id], onDelete: Cascade)
-  position         Int // ordem de leitura, a partir de 0
-  documentId       String
-  document         Document          @relation("SignatureDocumentSource", fields: [documentId], references: [id], onDelete: Cascade)
-  signedDocumentId String?           @unique
-  signedDocument   Document?         @relation("SignatureDocumentResult", fields: [signedDocumentId], references: [id], onDelete: SetNull)
-  title            String
-  publicCode       String            @unique // na posição 0, o mesmo código do envelope
-  pages            Int // páginas deste documento em `SignatureEnvelope.pages`
-  createdAt        DateTime          @default(now()) @db.Timestamptz(3)
-
-  @@unique([envelopeId, position])
-  @@unique([envelopeId, documentId])
-  @@index([tenantId])
-  @@index([documentId])
-}
-
-model SignatureSigner {
-  tenantId               String
-  id                     String                @id @default(cuid())
-  envelopeId             String
-  envelope               SignatureEnvelope     @relation(fields: [envelopeId], references: [id], onDelete: Cascade)
-  position               Int // ordem de exibição
-  group                  Int                   @default(1) // ordem sequencial: grupos assinam um após o outro
-  name                   String
-  email                  String? // obrigatório no convite por e-mail e no código por e-mail
-  cpf                    String? // só dígitos; o signatário sempre digita o CPF ao assinar e, se o escritório informou, precisa conferir
-  birthDate              DateTime?             @db.Date // digitada pelo signatário ao assinar (vazia em assinaturas anteriores à exigência)
-  delivery               SignatureDelivery     @default(LINK) // padrão: o escritório entrega o link manualmente
-  requireEmailCode       Boolean               @default(false)
-  // Exige a foto do documento pessoal (frente e verso, pela câmera) antes de assinar, no lugar da
-  // assinatura desenhada; a plataforma registra as imagens e o hash e confere automaticamente que
-  // são um documento com a foto do titular e o CPF lido, sem consultar bases oficiais (`SignatureIdPhoto`).
-  requireIdPhotos        Boolean               @default(false)
-  status                 SignatureSignerStatus @default(PENDING)
-  // O link guarda só o hash do token (`tokenHash`) para a busca e uma cópia cifrada (`tokenEnc`)
-  // para "copiar link" e reenviar o mesmo convite.
-  tokenHash              String?               @unique
-  tokenEnc               String?
-  tokenExpiresAt         DateTime?             @db.Timestamptz(3)
-  invitedAt              DateTime?             @db.Timestamptz(3)
-  lastInviteAt           DateTime?             @db.Timestamptz(3)
-  viewedAt               DateTime?             @db.Timestamptz(3)
-  signedAt               DateTime?             @db.Timestamptz(3)
-  refusedAt              DateTime?             @db.Timestamptz(3)
-  refusalReason          String?
-  signedIp               String?
-  signedUserAgent        String?
-  // Localização informada pelo navegador ao assinar, só com a autorização da pessoa: a situação
-  // (`SIGNATURE_LOCATION_STATUSES`) e, quando autorizada, as coordenadas WGS 84 e a precisão em metros.
-  signedLocationStatus   String?
-  signedLatitude         Float?
-  signedLongitude        Float?
-  signedLocationAccuracy Float?
-  consentVersion         String?
-  consentSha256          String?
-  signatureImage         Bytes? // PNG desenhado ou digitado (até 200 KB)
-  signatureImageSha256   String?
-  initialsImage          Bytes? // rubrica, quando há campos de rubrica
-  initialsImageSha256    String?
-  codeHash               String?
-  codeExpiresAt          DateTime?             @db.Timestamptz(3)
-  codeAttempts           Int                   @default(0)
-  codeSentAt             DateTime?             @db.Timestamptz(3)
-  codeVerifiedAt         DateTime?             @db.Timestamptz(3)
-  fields                 SignatureField[]
-  idPhotos               SignatureIdPhoto[]
-
-  @@index([tenantId])
-  @@index([envelopeId, position])
-  @@index([envelopeId, group])
-}
-
-// Coordenadas em pontos do PDF, origem no canto inferior esquerdo da página como exibida
-// (`/Rotate` aplicado), `page` a partir de 1: o mesmo espaço do editor do ODSign (`coordenadas.ts`).
-// `page` conta as páginas do envelope em sequência, as mesmas que o signatário lê.
-model SignatureField {
-  tenantId   String
-  id         String             @id @default(cuid())
-  envelopeId String
-  envelope   SignatureEnvelope  @relation(fields: [envelopeId], references: [id], onDelete: Cascade)
-  signerId   String
-  signer     SignatureSigner    @relation(fields: [signerId], references: [id], onDelete: Cascade)
-  type       SignatureFieldType
-  page       Int
-  x          Float
-  y          Float
-  w          Float
-  h          Float
-  required   Boolean            @default(true)
-  label      String? // texto livre: o que o signatário deve preencher
-  value      String?
-  filledAt   DateTime?          @db.Timestamptz(3)
-
-  @@index([tenantId])
-  @@index([envelopeId])
-  @@index([signerId])
-}
-
-model SignatureArtifact {
-  tenantId   String
-  id         String                @id @default(cuid())
-  envelopeId String
-  envelope   SignatureEnvelope     @relation(fields: [envelopeId], references: [id], onDelete: Cascade)
-  kind       SignatureArtifactKind
-  position   Int                   @default(0) // `SignatureEnvelopeDocument.position`; COMBINED e REPORT são do envelope (0)
-  storageKey String
-  sizeBytes  Int
-  mimeType   String
-  sha256     String
-  createdAt  DateTime              @default(now()) @db.Timestamptz(3)
-
-  @@unique([envelopeId, kind, position])
-  @@index([tenantId])
-  @@index([sha256])
-}
-
-// Foto do documento pessoal enviada pelo signatário em `/assinar/{token}` (um registro por lado).
-// O arquivo é do escritório do envelope (`FileObject` DOCUMENT, sem documento); trocar a foto antes
-// de assinar substitui o arquivo, e a trilha guarda o hash de cada envio. Gatilhos da migração
-// `signature_id_photos`: mesmo escritório e mesmo envelope; o arquivo substituído ou órfão sai.
-model SignatureIdPhoto {
-  tenantId   String
-  id         String               @id @default(cuid())
-  envelopeId String
-  envelope   SignatureEnvelope    @relation(fields: [envelopeId], references: [id], onDelete: Cascade)
-  signerId   String
-  signer     SignatureSigner      @relation(fields: [signerId], references: [id], onDelete: Cascade)
-  side       SignatureIdPhotoSide
-  storageKey String
-  sha256     String
-  mimeType   String
-  size       Int
-  uploadedAt DateTime             @db.Timestamptz(3)
-  // Conferência automática da imagem (`id-document.ts`): tipo, termos lidos, CPFs e rosto.
-  analysis   Json?
-
-  @@unique([signerId, side])
-  @@index([tenantId])
-  @@index([envelopeId])
-}
-
-// Trilha de evidências encadeada por hash (cada registro guarda o hash do anterior). Só inserção:
-// o gatilho da migração impede UPDATE; DELETE só pela cascata do envelope.
-model SignatureEvidence {
-  tenantId   String
-  id         String            @id @default(cuid())
-  envelopeId String
-  envelope   SignatureEnvelope @relation(fields: [envelopeId], references: [id], onDelete: Cascade)
-  seq        Int
-  type       String
-  actor      String? // "office:<userId>", "signer:<signerId>" ou "system"
-  payload    Json              @default("{}")
-  text       String
-  ip         String?
-  userAgent  String?
-  occurredAt DateTime          @db.Timestamptz(3)
-  prevHash   String
-  hash       String
-
-  @@unique([envelopeId, seq])
-  @@index([tenantId])
 }
 
 enum IndexRole {

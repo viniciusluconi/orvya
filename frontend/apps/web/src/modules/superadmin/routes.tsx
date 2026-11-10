@@ -1,5 +1,4 @@
 import { lazy } from 'react';
-import { Navigate } from 'react-router-dom';
 import type { RouteObject } from 'react-router-dom';
 
 // Rotas do painel Super Admin (relativas a /superadmin). As rotas ops/* são de outro módulo e montadas antes destas.
@@ -61,7 +60,6 @@ export const routes: RouteObject[] = [
   { path: 'billing/reconciliation', element: <P.Reconciliation /> },
   { path: 'billing/webhooks', element: <P.Webhooks /> },
   { path: 'billing/metrics', element: <P.Metrics /> },
-  { path: 'integrations/assinatura-digital', element: <Navigate to="/superadmin/integrations?tab=signature" replace /> },
   { path: 'integrations/indices', element: <CalculationIndices /> },
   { path: 'api-buscas', element: <SearchLayout />, children: [
     { index: true, element: <SearchOverview /> },

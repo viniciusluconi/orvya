@@ -76,8 +76,8 @@ class PublicationsTest extends TestCase
         $this->assertSame(10, $list->json('limit'));
         $this->assertSame(1, $list->json('used'));
         $this->assertSame(['name' => 'DJEN', 'automatic' => true], $list->json('provider'));
-        $this->assertCount(0, $c->get('/publication-searches?kind=INTIMACAO')->json('items'));
-        $this->assertCount(1, $c->get('/publication-searches?kind=OUTRO')->json('items'));
+        // O filtro antigo por modalidade não existe mais: a lista traz todas as pesquisas (todas DIARIO).
+        $this->assertCount(1, $c->get('/publication-searches?kind=INTIMACAO')->json('items'));
 
         $id = $r->json('id');
         $upd = $c->put("/publication-searches/$id", ['scope' => 'ONE_STATE', 'states' => ['SP']] + self::searchBody($user->id));
@@ -91,7 +91,12 @@ class PublicationsTest extends TestCase
         $this->assertSame([], $renamed->json('states'));
 
         $c->put("/publication-searches/$id", ['scope' => 'MANY_STATES', 'states' => ['SP']] + self::searchBody($user->id))->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.message', 'Selecione ao menos dois estados');
-        $c->post('/publication-searches', ['kind' => 'INTIMACAO'] + self::searchBody($user->id))->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'courtCodes');
+        // Intimações eletrônicas individuais foram descontinuadas: a modalidade é recusada, e tribunais avulsos não são gravados.
+        $c->post('/publication-searches', ['kind' => 'INTIMACAO', 'courtCodes' => ['TJSP']] + self::searchBody($user->id))->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'kind');
+        $semTribunais = $c->post('/publication-searches', ['courtCodes' => ['TJSP']] + self::searchBody($user->id))->assertStatus(201);
+        $this->assertArrayNotHasKey('courtCodes', $semTribunais->json());
+        $this->assertSame('DIARIO', $semTribunais->json('kind'));
+        $c->del('/publication-searches/'.$semTribunais->json('id'))->assertStatus(204);
         $c->post('/publication-searches', ['recipientIds' => ['inexistente']] + self::searchBody($user->id))->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.message', 'Usuário não encontrado no escritório.');
         $c->post('/publication-searches', ['cpf' => '111.111.111-11'] + self::searchBody($user->id))->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.message', 'CPF inválido.');
         $this->assertSame(3, AuditLog::admin()->where('tenantId', $tenant->id)->where('entity', 'PublicationSearch')->where('entityId', $id)->count());
@@ -562,7 +567,7 @@ class PublicationsTest extends TestCase
         $provider = app(PublicationProvider::class);
         $this->assertInstanceOf(EnginePublicationProvider::class, $provider);
         $this->assertSame(['DJEN', true], [$provider->name, $provider->automatic]);
-        $search = ['id' => 's1', 'kind' => 'DIARIO', 'name' => 'Ana Ribeiro Prado', 'oabNumber' => '123456', 'oabUf' => 'SP', 'scope' => 'ALL', 'states' => [], 'courtCodes' => [], 'personKind' => 'PF'];
+        $search = ['id' => 's1', 'kind' => 'DIARIO', 'name' => 'Ana Ribeiro Prado', 'oabNumber' => '123456', 'oabUf' => 'SP', 'scope' => 'ALL', 'states' => [], 'personKind' => 'PF'];
         $found = $provider->fetchNew($search, Carbon::parse('2026-10-19T03:00:00Z'));
         $this->assertCount(1, $found);
         $this->assertSame('2026-10-20T15:00:00.000Z', $found[0]['publishedAt']->format('Y-m-d\TH:i:s.v\Z'));

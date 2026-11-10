@@ -230,16 +230,6 @@ final class ActivityUtils
         return self::visibleActivityWhere($m);
     }
 
-    /** Envelopes visíveis: quem não pode ver um dos documentos não vê o envelope. */
-    public static function visibleEnvelopeDocumentsWhere(MemberCtx $m): Closure
-    {
-        return static function ($q) use ($m) {
-            $visible = static fn ($d) => $d->whereNull('deletedAt')->where(self::visibleDocumentWhere($m));
-            $q->whereHas('document', $visible)
-                ->whereDoesntHave('documents', static fn ($link) => $link->whereDoesntHave('document', $visible));
-        };
-    }
-
     /**
      * Honorários e despesas visíveis. Quem tem o módulo financeiro fica isento:
      * a fatura e os lançamentos reúnem todos os itens do cliente.

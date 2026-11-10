@@ -1,6 +1,6 @@
 # services/engine
 
-Serviço em Node 22 + TypeScript que concentra o que depende de bibliotecas exclusivas do Node: PDF (`pdfkit`, `pdf-lib`), DOCX (`docxtemplater`, `docx`), LibreOffice, `sharp`, OCR (`tesseract.js`), rosto (`onnxruntime-node`) e os conectores judiciais. Não tem estado de escritório: recebe dados prontos e devolve o resultado. As regras de negócio ficam no Laravel.
+Serviço em Node 22 + TypeScript que concentra o que depende de bibliotecas exclusivas do Node: PDF (`pdfkit`, `pdf-lib`), DOCX (`docxtemplater`, `docx`), LibreOffice, `sharp` e os conectores judiciais. Não tem estado de escritório: recebe dados prontos e devolve o resultado. As regras de negócio ficam no Laravel.
 
 No Laravel, use `App\Core\Services\EngineClient`:
 
@@ -75,46 +75,6 @@ Corpo: `{ sheet, user }`. `user` é o nome em "Gerado por". `sheet` é o `Sheet`
 | `POST /v1/documents/html/pdf` | `{ html, title }` (HTML já sanitizado) | `application/pdf` | |
 | `POST /v1/documents/html/docx` | `{ html, title }` | DOCX | |
 
-## Assinatura
-
-Funções puras de `modules/signatures`. Consultas, cadeia de evidências no banco, armazenamento, e-mails e selo PAdES ficam no Laravel; o selo chama `services/pades` diretamente.
-
-| Rota | Corpo | Resposta | Origem |
-| --- | --- | --- | --- |
-| `POST /v1/signatures/prepare` | `{ fileBase64, name }` (`.pdf` ou `.docx`) | `{ pdfBase64, pages: [{ w, h }] }` | `prepareSignaturePdf`. 422 `SIGNATURE_INVALID` |
-| `POST /v1/signatures/sanitize` | `{ pdfBase64 }` | `{ pdfBase64, pages }` | `sanitizePdf` |
-| `POST /v1/signatures/combine` | `{ filesBase64: string[] }` | `application/pdf` | `combinePreparedPdfs` |
-| `POST /v1/signatures/pages` | `{ pdfBase64 }` | `{ pages }` | `openPdf` + `pageSizes` |
-| `POST /v1/signatures/compose` | `{ preparedBase64, input: ComposeInput, maxBytes? }` | `application/pdf` | `composeSignatureDocument`; 422 `SIGNATURE_COMPOSE_FAILED` com a mensagem da falha |
-| `POST /v1/signatures/report` | `{ input: ComposeInput }` | `application/pdf` | `composeSignatureReport` |
-| `POST /v1/signatures/id-document/analyze` | `{ imageBase64 }` | `IdDocumentAnalysis` | `analyzeIdPhoto` (OCR + rosto). 502 `UPSTREAM_ERROR` |
-| `POST /v1/signatures/id-document/problem` | `{ analysis, side: 'FRONT'\|'BACK', expectedCpf? }` | `{ problem: string\|null }` | `idPhotoProblem` |
-| `POST /v1/signatures/id-document/classify` | `{ text }` | `{ kind, keywords, cpfs, mrz, strong, score, words }` | `classifyIdText` |
-| `POST /v1/signatures/image/decode` | `{ data: 'data:image/png;base64,...', photo? }` | `{ base64, mimeType, size }` | `decodeImage`. 422 `IMAGE_INVALID` |
-| `POST /v1/signatures/png/validate` | `{ imagesBase64: string[] }` | `{ valid: boolean }` | `embedPng` de `signing.service` (`sign` e `photo`); a mensagem de erro é do Laravel |
-| `POST /v1/signatures/auth-points` | `{ signer: { delivery, codeVerifiedAt?, birthDate?, cpf?, idPhotos?, signatureImageSha256?, signedLocationStatus? } }` | `{ points: string[] }` | `authPoints` |
-| `POST /v1/signatures/evidence/build` | `{ envelopeId, seq, type, actor?, occurredAt?, prevHash?, payload?, ip?, userAgent? }` | `{ payload, ip, userAgent, occurredAt, prevHash, hash }`: `payload` é o JSON canônico a gravar; sem `prevHash`, usa o hash de gênese | `appendEvidence`, sem o banco |
-| `POST /v1/signatures/evidence/verify` | `{ envelopeId, events: [{ seq, type, actor, payload, occurredAt, prevHash, hash }] }` | `{ intact: boolean, brokenSeq: number\|null }` | `verifyChain` |
-| `POST /v1/signatures/evidence/log` | `{ evidences: [{ type, text, actor, ip, payload, occurredAt }], publicCode, originalSha256?, signers: [{ id, name, email }], operators: { userId: email }, authPoints: { signerId: string[] } }` | `{ events: [{ at, message }] }` | `evidenceLog` |
-
-`ComposeInput` (campos do `compose.ts`; datas em ISO, imagens em base64 ou `null`):
-
-```
-{ envelopeId, title, publicCode, officeName, createdAt, sentAt, completedAt,
-  originalSha256, preparedSha256, presentedSha256?,
-  documents?: [{ title, publicCode, originalSha256, preparedSha256 }],
-  sequential, chainIntact, verifyUrl,
-  seal: { level, holder, icpBrasil, isTest, tsa },
-  events: [{ at, message }],
-  fields: [{ signerIndex, type, page, x, y, w, h, value }],
-  signers: [{ name, email, cpf, birthDate?, status, delivery, group, viewedAt, signedAt, refusedAt, refusalReason,
-              signedIp, signedUserAgent, consentSha256, consentVersion?, signedLocationStatus?, signedLatitude?,
-              signedLongitude?, signedLocationAccuracy?, codeVerifiedAt, signatureImage, signatureImageSha256,
-              initialsImage, initialsImageSha256, requireIdPhotos,
-              idPhotos: [{ side: 'FRONT'|'BACK', sha256, uploadedAt, image?, reduced? }],
-              geo?: { address?, map? } }] }
-```
-
 ## PDFs simples e imagens
 
 | Rota | Corpo | Resposta |
@@ -160,7 +120,7 @@ Erros relevantes do original: 422 `SEARCH_NOT_CONFIGURED`, `SEARCH_INVALID`, `SE
 
 | Método | Corpo | Resposta |
 | --- | --- | --- |
-| `fetchNew` | `{ context?, search: { id, kind, name, oabNumber, oabUf, scope, states, courtCodes, personKind? }, since? }` | `{ result: RawPublication[] }` |
+| `fetchNew` | `{ context?, search: { id, kind, name, oabNumber, oabUf, scope, states, personKind? }, since? }` | `{ result: RawPublication[] }` |
 | `capture` | `{ context? }` | `{ result: { searches, added }, alerts: [{ userIds, input }] }` |
 
 `alerts` são as notificações que a captura faria: o Laravel entrega com `AlertsService::notify($a['userIds'], $a['input'])`.
@@ -229,6 +189,6 @@ monte o arquivo e a chave no contêiner `engine`. Os testes (`src/modules/termin
 
 - Imagem: `infra/docker/engine.Dockerfile` (contexto na raiz de `orvya-php`). O lockfile é `package-lock.json`.
 - `npm run build` (esbuild) gera `dist/main.js`; `@orvya/shared` entra no bundle a partir de `frontend/packages/shared`. `flat.json` é gerado de `frontend/packages/tokens` no build da imagem.
-- Bibliotecas pesadas carregam na primeira chamada do seu grupo de rotas: `sharp`, Tesseract e ONNX, como no original, e o Prisma só com `/v1/court/*`.
+- Bibliotecas pesadas carregam na primeira chamada do seu grupo de rotas: `sharp`, como no original, e o Prisma só com `/v1/court/*`.
 - `npm test` (vitest) e `npm run typecheck` rodam na imagem de build: `docker build --target build -f infra/docker/engine.Dockerfile -t orvya-engine-build .`.
 - `src/` segue a organização de `apps/api/src` do original. Arquivos copiados sem alteração ficam nos mesmos caminhos; os demais estão descritos no topo de cada arquivo.

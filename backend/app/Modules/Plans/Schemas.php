@@ -32,7 +32,7 @@ final class Schemas
     public static function planAddon(): Schema
     {
         return Z::object([
-            'type' => Z::enum(['WHATSAPP_INTEGRATION', 'EXTRA_USER', 'EXTRA_STORAGE']),
+            'type' => Z::enum(['EXTRA_USER', 'EXTRA_STORAGE']),
             'included' => Z::coerceNumber()->int()->min(0),
             'maxQuantity' => Z::coerceNumber()->int()->min(0),
             'unitPrice' => Common::money(),
@@ -50,12 +50,10 @@ final class Schemas
             'isPublic' => Z::boolean()->default(true),
             'isActive' => Z::boolean()->default(true),
             'trialDays' => Z::coerceNumber()->int()->min(0)->max(365)->default(10),
-            'maxSignatureSends' => Z::coerceNumber()->int()->min(-1)->default(-1),
             'maxUsers' => Z::coerceNumber()->int()->min(1, 'Mínimo 1.'),
             'storageGb' => Z::coerceNumber()->min(0.1, 'Mínimo 0,1 GB.'),
             'monitoredLawsuits' => Z::coerceNumber()->int()->min(0),
             'publicationNames' => Z::coerceNumber()->int()->min(0),
-            'whatsappEnabled' => Z::boolean()->default(false),
             'features' => Z::record(Z::string(), Z::boolean())->default([]),
             'prices' => Z::array(self::planPrice())->min(1, 'Informe ao menos um preço.'),
             'addons' => Z::array(self::planAddon())->default([]),

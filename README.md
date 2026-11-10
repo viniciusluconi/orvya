@@ -83,10 +83,9 @@ Comandos operacionais equivalentes ao CLI original: `artisan orvya:cli monitorin
 | `scheduler` | Agendamentos (crons do original, com execução única) |
 | `setup` | Migrations, RLS e seeds a cada subida |
 | `postgres`, `redis`, `minio`, `mailpit` | Banco, filas e cache, arquivos S3 e e-mail de desenvolvimento |
-| `engine` | Node: PDFs, DOCX, imagens, OCR, conectores judiciais e terminal do Super Admin |
+| `engine` | Node: PDFs, DOCX, imagens, conectores judiciais e terminal do Super Admin |
 | `realtime` | Node: tempo real (SSE de alertas) sem um processo PHP por conexão; a autorização fica no PHP |
 | `court-browser` | Chromium para conectores judiciais |
-| `pades` | Java: selo PAdES da assinatura digital |
 
 ## Testes
 
@@ -121,4 +120,4 @@ Defina no `.env`: `APP_ENV=production`, `APP_DEBUG=false`, `COMPOSER_DEV=0`, `PH
 
 ## Integrações
 
-Nenhuma integração externa vem configurada. Asaas opera em modo simulado fora de produção; Efí, Google, Maps, provedor de CAPTCHA, conectores judiciais autenticados, PAdES com certificado e o terminal SSH ficam inativos até receberem credenciais pelo Super Admin ou pelo `.env`. O assistente de IA (Otto) foi removido: não há chat no site nem no aplicativo, e o atendimento é feito por e-mail (suporte@orvya.net).
+Nenhuma integração externa vem configurada. Asaas opera em modo simulado fora de produção; Efí, Google, provedor de CAPTCHA, conectores judiciais autenticados e o terminal SSH ficam inativos até receberem credenciais pelo Super Admin ou pelo `.env`. O assistente de IA (Otto) foi removido: não há chat no site nem no aplicativo, e o atendimento é feito por e-mail (suporte@orvya.net). A assinatura digital de documentos (com o serviço PAdES e o Google Maps das evidências), os certificados A1 do escritório, o WhatsApp e as intimações eletrônicas individuais também foram removidos; os dados já existentes ficam preservados no esquema `arquivo_descontinuado` até o expurgo manual descrito em [docs/modulos/descontinuados.md](docs/modulos/descontinuados.md).

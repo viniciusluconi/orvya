@@ -17,7 +17,6 @@ export * from './subscription';
 export * from './coupons';
 export * from './ops';
 export * from './portal';
-export * from './signatures';
 export * from './search-api';
 export * from './database';
 export * from './workspace';

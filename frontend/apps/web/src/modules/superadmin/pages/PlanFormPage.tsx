@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Controller, useFieldArray, useForm, type FieldPath } from 'react-hook-form';
-import { Icon, AddLink, Button, Card, Checkbox, Disclosure, Field, FormRow, IconButton, MoneyInput, PageHeader, Select, Skeleton, Switch, Textarea, TextInput, useToast } from '@orvya/ui';
+import { Icon, AddLink, Button, Card, Checkbox, Disclosure, Field, FormRow, IconButton, MoneyInput, PageHeader, Select, Skeleton, Textarea, TextInput, useToast } from '@orvya/ui';
 import { ADDON_LABEL, ADDON_TYPES, planInputSchema, effectivePlanPromo } from '@orvya/shared';
 import { api, ApiError } from '@/lib/api';
 import { money } from '@/lib/format';
@@ -37,12 +37,10 @@ interface FormValues {
   isPublic: boolean;
   isActive: boolean;
   trialDays: string;
-  maxSignatureSends: string;
   maxUsers: string;
   storageGb: string;
   monitoredLawsuits: string;
   publicationNames: string;
-  whatsappEnabled: boolean;
   features: Record<string, boolean>;
   monthly: string | null;
   monthlyPromo: string | null;
@@ -54,8 +52,8 @@ interface FormValues {
 }
 
 const EMPTY: FormValues = {
-  code: '', name: '', description: '', audience: '', highlightTag: '', isPublic: true, isActive: true, trialDays: '10', maxSignatureSends: '-1', maxUsers: '1', storageGb: '1',
-  monitoredLawsuits: '0', publicationNames: '0', whatsappEnabled: false, features: {}, monthly: null, monthlyPromo: null,
+  code: '', name: '', description: '', audience: '', highlightTag: '', isPublic: true, isActive: true, trialDays: '10', maxUsers: '1', storageGb: '1',
+  monitoredLawsuits: '0', publicationNames: '0', features: {}, monthly: null, monthlyPromo: null,
   yearly: null, yearlyPromo: null, monthlyPromoUntil: '', yearlyPromoUntil: '', addons: [],
 };
 
@@ -68,9 +66,9 @@ function fromPlan(p: PlanAdmin): FormValues {
   const y = p.prices.find((x) => x.cycle === 'YEARLY');
   return {
     code: p.code, name: p.name, description: p.description ?? '', audience: p.audience ?? '', highlightTag: p.highlightTag ?? '', isPublic: p.isPublic, isActive: p.isActive,
-    trialDays: String(p.trialDays), maxSignatureSends: String(p.maxSignatureSends ?? -1), maxUsers: String(p.maxUsers), storageGb: String(Number(p.storageBytes) / 1024 ** 3),
+    trialDays: String(p.trialDays), maxUsers: String(p.maxUsers), storageGb: String(Number(p.storageBytes) / 1024 ** 3),
     monitoredLawsuits: String(p.monitoredLawsuits), publicationNames: String(p.publicationNames),
-    whatsappEnabled: p.whatsappEnabled, features: { ...(p.features ?? {}) }, monthly: m?.value ?? null, monthlyPromo: m?.promoValue ?? null, yearly: y?.value ?? null,
+    features: { ...(p.features ?? {}) }, monthly: m?.value ?? null, monthlyPromo: m?.promoValue ?? null, yearly: y?.value ?? null,
     yearlyPromo: y?.promoValue ?? null, monthlyPromoUntil: promoDay(m?.promoEndsAt), yearlyPromoUntil: promoDay(y?.promoEndsAt), addons: p.addons.map((a) => ({ type: a.type, included: String(a.included), maxQuantity: String(a.maxQuantity), unitPrice: a.unitPrice })),
   };
 }
@@ -82,8 +80,8 @@ function toPayload(v: FormValues) {
   ].filter((price) => price !== null);
   return {
     code: v.code.trim().toUpperCase() || undefined, name: v.name, description: v.description || null, audience: v.audience || null, highlightTag: v.highlightTag || null,
-    isPublic: v.isPublic, isActive: v.isActive, trialDays: v.trialDays, maxSignatureSends: v.maxSignatureSends, maxUsers: v.maxUsers, storageGb: String(v.storageGb).replace(',', '.'),
-    monitoredLawsuits: v.monitoredLawsuits, publicationNames: v.publicationNames, whatsappEnabled: v.whatsappEnabled,
+    isPublic: v.isPublic, isActive: v.isActive, trialDays: v.trialDays, maxUsers: v.maxUsers, storageGb: String(v.storageGb).replace(',', '.'),
+    monitoredLawsuits: v.monitoredLawsuits, publicationNames: v.publicationNames,
     features: v.features, prices, addons: v.addons.map((a) => ({ ...a, unitPrice: a.unitPrice ?? '' })),
   };
 }
@@ -192,7 +190,7 @@ export default function PlanFormPage() {
 
   const featureKeys = useMemo(() => {
     const keys = new Map<string, string | null>([['calculations', 'Cálculos de débitos, juros e correção monetária']]);
-    for (const f of flags.data ?? []) if (['calculations', 'financial', 'documents', 'signatures'].includes(f.key)) keys.set(f.key, f.description);
+    for (const f of flags.data ?? []) if (['calculations', 'financial', 'documents'].includes(f.key)) keys.set(f.key, f.description);
     for (const k of Object.keys(watch('features') ?? {})) if (!keys.has(k)) keys.set(k, null);
     return [...keys.entries()].sort((a, b) => a[0].localeCompare(b[0]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -259,11 +257,9 @@ export default function PlanFormPage() {
 </FormRow></Disclosure>
             <div className="row gap-7">
               <Field label="Situação"><Select aria-label="Situação do plano" disabled={ro} value={!watch('isActive') ? 'ARCHIVED' : watch('isPublic') ? 'SELLING' : 'INTERNAL'} onChange={e => { form.setValue('isActive', e.target.value !== 'ARCHIVED', { shouldDirty: true }); form.setValue('isPublic', e.target.value === 'SELLING', { shouldDirty: true }); }} options={[{ value: 'SELLING', label: 'Vendendo' }, { value: 'INTERNAL', label: 'Interno' }, { value: 'ARCHIVED', label: 'Arquivado' }]} /></Field>
-              <Controller control={control} name="whatsappEnabled" render={({ field }) => <Switch checked={field.value} disabled={ro} onChange={field.onChange} label="WhatsApp incluso" />} />
             </div>
             <FormRow cols={4}>
               {num('maxUsers', 'Usuários', { min: 1 })}
-              <Field label="Envios de assinatura por mês"><Checkbox checked={Number(watch('maxSignatureSends')) === -1} disabled={ro} label="Sem limite" onCheckedChange={checked => form.setValue('maxSignatureSends', checked ? '-1' : '0', { shouldDirty: true })} />{Number(watch('maxSignatureSends')) !== -1 && <TextInput aria-label="Limite de envios" type="number" min={0} disabled={ro} {...register('maxSignatureSends')} />}</Field>
               {num('storageGb', 'Armazenamento (GB)', { min: 0.1, step: '0.1' })}
               {num('monitoredLawsuits', 'Processos monitorados')}
               {num('publicationNames', 'Nomes de publicação')}
@@ -363,7 +359,7 @@ export default function PlanFormPage() {
                       onCheckedChange={(checked) => field.onChange({ ...(field.value ?? {}), [key]: (checked === true) })}
                       label={
                         <span>
-                          <strong>{{ calculations: 'Cálculos', financial: 'Gestão financeira', documents: 'Documentos', signatures: 'Assinatura digital' }[key] ?? crmText(key.replace(/[._]/g, ' '))}</strong>
+                          <strong>{{ calculations: 'Cálculos', financial: 'Gestão financeira', documents: 'Documentos' }[key] ?? crmText(key.replace(/[._]/g, ' '))}</strong>
                           {desc ? ` — ${crmText(desc)}` : ''}
                         </span>
                       }

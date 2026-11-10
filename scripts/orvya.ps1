@@ -27,8 +27,6 @@ function Initialize-Env {
     REDIS_PASSWORD      = (New-Secret 16 -Hex)
     S3_SECRET_KEY       = (New-Secret 16 -Hex)
     ENGINE_TOKEN        = (New-Secret 32 -Hex)
-    PADES_ADMIN_TOKEN   = (New-Secret 32 -Hex)
-    PADES_SERVICE_TOKEN = (New-Secret 32 -Hex)
     REALTIME_TOKEN      = (New-Secret 32 -Hex)
   }
   $lines = Get-Content -LiteralPath '.env.example' | ForEach-Object {

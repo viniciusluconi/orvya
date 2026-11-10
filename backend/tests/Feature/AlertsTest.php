@@ -11,8 +11,6 @@ use App\Models\Bill;
 use App\Models\Contact;
 use App\Models\LawsuitMonitor;
 use App\Models\OutboundMessage;
-use App\Models\SignatureEnvelope;
-use App\Models\Document;
 use App\Models\UserPreference;
 use App\Modules\Alerts\AlertContextService;
 use App\Modules\Alerts\AlertsService;
@@ -120,7 +118,7 @@ class AlertsTest extends TestCase
     {
         ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
         $this->userPreferences($user->id);
-        $input = ['tenantId' => $tenant->id, 'category' => 'OTHER', 'title' => 'Envelope concluído', 'prefKey' => 'signatures', 'email' => true];
+        $input = ['tenantId' => $tenant->id, 'category' => 'OTHER', 'title' => 'Comentário recebido', 'prefKey' => 'comments', 'email' => true];
         $afterCommit = [];
         try {
             Db::adminTx(function () use ($user, $input, &$afterCommit) {
@@ -162,7 +160,7 @@ class AlertsTest extends TestCase
         return ['id' => $id, 'link' => $link, 'tenantId' => 'tenant', 'userId' => 'user', 'category' => 'TASK', 'title' => 'Notificação', 'body' => null, 'readAt' => null, 'important' => false];
     }
 
-    public function test_contexto_resolve_processos_atividades_contatos_faturas_e_envelopes(): void
+    public function test_contexto_resolve_processos_atividades_contatos_e_faturas(): void
     {
         ['user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
         $member = new MemberCtx($user->id, 'COORDINATOR', true, true, true, []);
@@ -170,8 +168,6 @@ class AlertsTest extends TestCase
         $activity = \App\Models\Activity::admin()->create(['tenantId' => $tenant->id, 'type' => 'TASK', 'title' => 'Preparar recurso', 'matterId' => $matter->id, 'createdById' => $user->id, 'responsibleId' => $user->id]);
         $contact = Contact::admin()->create(['tenantId' => $tenant->id, 'kind' => 'PERSON', 'name' => 'Ana Silva', 'createdById' => $user->id]);
         $bill = Bill::admin()->create(['tenantId' => $tenant->id, 'clientId' => $contact->id, 'number' => 12, 'issueDate' => '2026-01-01', 'dueDate' => '2026-02-01', 'grossValue' => '10', 'taxes' => [], 'netValue' => '10', 'status' => 'OPEN']);
-        $document = Document::admin()->create(['tenantId' => $tenant->id, 'responsibleId' => $user->id, 'createdById' => $user->id, 'kind' => 'FILE', 'description' => 'Doc', 'matterId' => $matter->id]);
-        $envelope = SignatureEnvelope::admin()->create(['tenantId' => $tenant->id, 'createdById' => $user->id, 'documentId' => $document->id, 'title' => 'Procuração', 'publicCode' => self::uid().self::uid()]);
         $monitor = LawsuitMonitor::admin()->create(['tenantId' => $tenant->id, 'mode' => 'CNJ', 'status' => 'DONE', 'cnjNumber' => $matter->cnjNumber, 'createdById' => $user->id]);
         $hearing = \App\Models\Activity::admin()->create(['tenantId' => $tenant->id, 'type' => 'HEARING', 'title' => 'Audiência', 'matterId' => $matter->id, 'createdById' => $user->id, 'responsibleId' => $user->id]);
         // Aviso de andamento já vem decorado: o vínculo existente é mantido.
@@ -184,7 +180,8 @@ class AlertsTest extends TestCase
             $decorated,
             self::row('portal', "/app/contacts/{$contact->id}"),
             self::row('financial', "/app/financial/bills?bill={$bill->id}"),
-            self::row('signature', "/app/assinaturas/{$envelope->id}"),
+            // Assinatura digital descontinuada: o link antigo fica sem contexto.
+            self::row('signature', '/app/assinaturas/envelope-antigo'),
             self::row('search', "/app/lawsuit-search/results?tab=individual&search={$monitor->id}"),
         ]);
         $byId = array_column($rows, null, 'id');
@@ -197,8 +194,8 @@ class AlertsTest extends TestCase
         $this->assertSame($decorated['hearingSuggestions'], $byId['movement']['hearingSuggestions']);
         $this->assertSame('Ana Silva', $byId['portal']['contextLabel']);
         $this->assertSame('Fatura nº 12 · Ana Silva', $byId['financial']['contextLabel']);
-        $this->assertSame('Procuração', $byId['signature']['contextLabel']);
-        $this->assertSame($matter->id, $byId['signature']['matter']['id']);
+        $this->assertArrayNotHasKey('contextLabel', $byId['signature']);
+        $this->assertArrayNotHasKey('matter', $byId['signature']);
         $this->assertSame($matter->id, $byId['search']['matter']['id']);
         $this->assertNull($byId['search']['contextLabel']);
     }

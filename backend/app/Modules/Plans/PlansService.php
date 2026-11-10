@@ -57,12 +57,10 @@ class PlansService
             'highlightTag' => $p->highlightTag,
             'sortOrder' => $p->sortOrder,
             'trialDays' => $p->trialDays,
-            'maxSignatureSends' => $p->maxSignatureSends,
             'maxUsers' => $p->maxUsers,
             'storageBytes' => (string) $p->storageBytes,
             'monitoredLawsuits' => $p->monitoredLawsuits,
             'publicationNames' => $p->publicationNames,
-            'whatsappEnabled' => $p->whatsappEnabled,
             'features' => $p->features,
             'prices' => $prices === [] ? new stdClass : $prices,
             'addons' => $p->addons->map(static fn (PlanAddon $a) => ['type' => $a->type, 'included' => $a->included, 'maxQuantity' => $a->maxQuantity, 'unitPrice' => self::m2($a->unitPrice)])->values()->all(),
@@ -175,7 +173,7 @@ class PlansService
     private function data(array $input): array
     {
         $d = [];
-        foreach (['code', 'name', 'description', 'audience', 'highlightTag', 'isPublic', 'isActive', 'trialDays', 'maxSignatureSends', 'maxUsers', 'monitoredLawsuits', 'publicationNames', 'whatsappEnabled'] as $k) {
+        foreach (['code', 'name', 'description', 'audience', 'highlightTag', 'isPublic', 'isActive', 'trialDays', 'maxUsers', 'monitoredLawsuits', 'publicationNames'] as $k) {
             if (array_key_exists($k, $input)) {
                 $d[$k] = $input[$k];
             }
@@ -219,7 +217,6 @@ class PlansService
             $p = Plan::admin()->create(array_merge($this->data($input), [
                 'code' => $input['code'],
                 'name' => $input['name'],
-                'maxSignatureSends' => $input['maxSignatureSends'],
                 'maxUsers' => $input['maxUsers'],
                 'storageBytes' => (string) (int) Money::round($input['storageGb'] * self::GB),
                 'monitoredLawsuits' => $input['monitoredLawsuits'],
@@ -343,12 +340,10 @@ class PlansService
             'isPublic' => false,
             'isActive' => $p->isActive,
             'trialDays' => $p->trialDays,
-            'maxSignatureSends' => $p->maxSignatureSends,
             'maxUsers' => $p->maxUsers,
             'storageGb' => Js::number((string) $p->storageBytes) / self::GB,
             'monitoredLawsuits' => $p->monitoredLawsuits,
             'publicationNames' => $p->publicationNames,
-            'whatsappEnabled' => $p->whatsappEnabled,
             'features' => is_array($features) ? $features : [],
             'prices' => $p->prices->map(static fn (PlanPrice $x) => [
                 'cycle' => $x->cycle, 'value' => (string) $x->value, 'promoValue' => $x->promoValue !== null ? (string) $x->promoValue : null,

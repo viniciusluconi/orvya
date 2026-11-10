@@ -27,7 +27,7 @@ export interface Publication {
 
 export interface PublicationSearch {
   id: string;
-  kind: 'DIARIO' | 'INTIMACAO';
+  kind: 'DIARIO';
   personKind: 'PF' | 'PJ';
   name: string;
   homonymRisk: boolean;
@@ -36,7 +36,6 @@ export interface PublicationSearch {
   cpf: string | null;
   scope: 'ALL' | 'ONE_STATE' | 'MANY_STATES';
   states: string[];
-  courtCodes: string[];
   recipientIds: string[];
   isActive: boolean;
   activeFrom: string;

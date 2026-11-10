@@ -53,7 +53,6 @@ x-php-env: &php-env
   ASAAS_SIMULATION_ENABLED: ${ASAAS_SIMULATION_ENABLED:-true}
   GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
   GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
-  GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
   OPS_AGENT_URL: ${OPS_AGENT_URL:-http://127.0.0.1:7070}
   OPS_AGENT_HMAC_SECRET: ${OPS_AGENT_HMAC_SECRET:-}
   OPS_AGENT_HMAC_READ_SECRET: ${OPS_AGENT_HMAC_READ_SECRET:-}
@@ -64,9 +63,6 @@ x-php-env: &php-env
   ENGINE_URL: http://engine:3300
   ENGINE_TOKEN: ${ENGINE_TOKEN}
   REALTIME_TOKEN: ${REALTIME_TOKEN}
-  PADES_URL: http://pades:8090
-  PADES_ADMIN_TOKEN: ${PADES_ADMIN_TOKEN:-}
-  PADES_SERVICE_TOKEN: ${PADES_SERVICE_TOKEN:-}
   RATE_LIMIT_EXEMPT_IPS: ${RATE_LIMIT_EXEMPT_IPS:-127.0.0.1,::1}
   TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
   DEMO_PASSWORD: ${DEMO_PASSWORD:-Orvya-Dev-2026!}
@@ -264,25 +260,6 @@ services:
       retries: 10
     networks: [internal]
 
-  # Selo PAdES (Java). Sem certificado configurado, o selo fica indisponível e o restante do fluxo segue.
-  pades:
-    build: ./services/pades
-    image: orvya-php/pades:${APP_VERSION:-1.0.2}
-    restart: unless-stopped
-    environment:
-      PADES_ADMIN_TOKEN: ${PADES_ADMIN_TOKEN:-}
-      PADES_SERVICE_TOKEN: ${PADES_SERVICE_TOKEN:-}
-      PADES_CERT_IS_TEST: 'true'
-      PADES_REQUIRE_REVOCATION: 'false'
-      PADES_ONLINE_REVOCATION: 'false'
-      TSA_URL: ${TSA_URL:-}
-    volumes:
-      - pades-certificate:/data/certificate
-    read_only: true
-    tmpfs: ['/tmp:mode=1777,size=256m']
-    mem_limit: ${PADES_MEM_LIMIT:-768m}
-    networks: [internal]
-
   # Chromium para os conectores judiciais que exigem navegador.
   court-browser:
     build:
@@ -307,4 +284,3 @@ volumes:
   redisdata:
   miniodata:
   database-control:
-  pades-certificate:

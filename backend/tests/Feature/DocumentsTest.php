@@ -9,9 +9,6 @@ use App\Models\AuditLog;
 use App\Models\Contact;
 use App\Models\Document;
 use App\Models\Matter;
-use App\Models\SignatureArtifact;
-use App\Models\SignatureEnvelope;
-use App\Models\SignatureEnvelopeDocument;
 use App\Models\Tenant;
 use App\Modules\Tenants\TemplatesSeed;
 use Illuminate\Http\UploadedFile;
@@ -488,24 +485,29 @@ class DocumentsTest extends TestCase
         $c->post("/documents/{$doc['id']}/file", ['description' => 'Sem arquivo'])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'file');
     }
 
-    public function test_assinatura_bloqueia_exclusao_e_substituicao_e_retem_o_artefato(): void
+    public function test_via_assinada_preservada_segue_imutavel_e_sai_como_documento_comum(): void
     {
         $t = $this->createTenantWithOwner();
         ['client' => $c, 'tenant' => $tenant] = $t;
         $source = $c->upload('/documents', 'files', 'original', 'o.pdf', ['description' => 'Origem'])->json('0');
-        $signed = $c->upload('/documents', 'files', 'assinado', 's.pdf', ['description' => 'Via assinada'])->json('0');
-        $envelope = SignatureEnvelope::admin()->create(['tenantId' => $tenant->id, 'documentId' => $source['id'], 'title' => 'Envelope', 'status' => 'IN_PROGRESS', 'publicCode' => 'E'.self::uid()]);
-        SignatureEnvelopeDocument::admin()->create(['tenantId' => $tenant->id, 'envelopeId' => $envelope->id, 'position' => 0, 'documentId' => $source['id'], 'signedDocumentId' => $signed['id'], 'title' => 'Origem', 'publicCode' => 'D'.self::uid(), 'pages' => 1]);
+        // A via assinada da assinatura digital descontinuada usa o mesmo objeto do PDF final do arquivo de evidências.
+        $storage = app(StorageService::class);
+        $signedKey = "tenants/{$tenant->id}/signatures/".self::uid().'.pdf';
+        $storage->put($signedKey, 'assinado', 'application/pdf');
+        $signed = Document::admin()->create(['tenantId' => $tenant->id, 'kind' => 'FILE', 'description' => 'Via assinada', 'fileName' => 's.pdf', 'mimeType' => 'application/pdf', 'storageKey' => $signedKey, 'sizeBytes' => 8, 'responsibleId' => $t['user']->id, 'createdById' => $t['user']->id]);
+        Tenant::admin()->where('id', $tenant->id)->update(['storageUsedBytes' => $this->used($tenant->id) + 8]);
 
-        $c->del("/documents/{$source['id']}")->assertStatus(409)->assertJsonPath('error.code', 'DOCUMENT_IN_SIGNATURE');
-        $c->upload("/documents/{$signed['id']}/file", 'file', 'x', 'x.txt')->assertStatus(409)->assertJsonPath('error.code', 'SIGNED_DOCUMENT_IMMUTABLE');
+        // Documento comum: sem assinatura em andamento, exclui normalmente.
+        $c->del("/documents/{$source['id']}")->assertStatus(204);
+        // A via assinada continua sem troca de arquivo, para não apagar o PDF final guardado.
+        $c->upload("/documents/{$signed->id}/file", 'file', 'x', 'x.txt')->assertStatus(409)->assertJsonPath('error.code', 'SIGNED_DOCUMENT_IMMUTABLE');
+        $this->assertSame(8, $storage->size($signedKey));
+        $c->get("/documents/{$signed->id}/download")->assertOk();
 
-        // Via assinada aponta para o artefato FINAL: oculta sem devolver a cota, já contada pelo selo.
-        $signedKey = Document::admin()->find($signed['id'])->storageKey;
-        SignatureArtifact::admin()->create(['tenantId' => $tenant->id, 'envelopeId' => $envelope->id, 'kind' => 'FINAL', 'storageKey' => $signedKey, 'sizeBytes' => 8, 'mimeType' => 'application/pdf', 'sha256' => str_repeat('a', 64)]);
         $used = $this->used($tenant->id);
-        $c->del("/documents/{$signed['id']}")->assertStatus(204);
-        $this->assertSame($used, $this->used($tenant->id));
+        $c->del("/documents/{$signed->id}")->assertStatus(204);
+        $this->assertSame($used - 8, $this->used($tenant->id));
+        $this->assertSame(8, $storage->size($signedKey));
     }
 
     public function test_filtros_ordenacao_e_paginacao_da_lista(): void

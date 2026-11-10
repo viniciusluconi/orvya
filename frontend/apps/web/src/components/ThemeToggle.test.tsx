@@ -44,7 +44,7 @@ it('mantém rotas públicas claras sem apagar a preferência interna', () => {
   initializeAppTheme();
   render(<ThemeToggle />);
   act(() => setAppTheme('dark'));
-  for (const path of ['/login', '/signup', '/privacidade', '/assinar/token', '/verificar', '/unknown']) {
+  for (const path of ['/login', '/signup', '/privacidade', '/unknown']) {
     act(() => syncAppThemeRoute(path));
     expect(document.documentElement.style.colorScheme).toBe('light');
     expect(localStorage.getItem('orvya.theme')).toBe('dark');

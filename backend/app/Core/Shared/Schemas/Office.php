@@ -145,18 +145,6 @@ class Office
         ]);
     }
 
-    public static function certificate(): Schema
-    {
-        return Z::object([
-            'label' => Z::string('Obrigatório')->trim()->min(1, 'Obrigatório')->max(100),
-            'password' => Z::string('Obrigatório')->min(1, 'Obrigatório'),
-            'oabUf' => Z::string()->optional()->nullable()
-                ->transform(static fn ($v) => Js::truthy($v) ? mb_strtoupper($v, 'UTF-8') : null)
-                ->refine(static fn ($v) => ! Js::truthy($v) || in_array($v, Enums::UFS, true), 'UF inválida'),
-            'oabNumber' => Common::optStr(),
-        ]);
-    }
-
     public static function maintenanceConfirm(): Schema
     {
         return Z::object([

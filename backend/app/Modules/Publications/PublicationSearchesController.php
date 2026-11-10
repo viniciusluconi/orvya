@@ -5,19 +5,16 @@ namespace App\Modules\Publications;
 use App\Core\Http\Attributes\HttpCode;
 use App\Core\Http\Attributes\RequireOffice;
 use App\Core\Http\Controller;
-use Illuminate\Http\Request;
 
-/** Pesquisas em diários oficiais / intimações eletrônicas (Admin › Publicações). */
+/** Pesquisas em diários oficiais (Admin › Publicações). */
 #[RequireOffice('publications.access')]
 class PublicationSearchesController extends Controller
 {
     public function __construct(private PublicationsService $svc) {}
 
-    public function list(Request $request)
+    public function list()
     {
-        $kind = $request->query('kind');
-
-        return $this->svc->listSearches($kind === 'DIARIO' || $kind === 'INTIMACAO' ? $kind : null);
+        return $this->svc->listSearches();
     }
 
     public function create()

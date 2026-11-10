@@ -26,9 +26,6 @@ use Throwable;
  */
 class IsolamentoBancoTest extends TestCase
 {
-    /** FKs de consistência entre duas colunas já conferidas uma a uma com o escritório (envelope e assinante). */
-    private const PAIR_FKS = ['SignatureField_signer_envelope_fkey', 'SignatureIdPhoto_signer_envelope_fkey'];
-
     /** @return array{tenant: Tenant, user: User} */
     private function office(): array
     {
@@ -97,7 +94,7 @@ class IsolamentoBancoTest extends TestCase
               AND NOT EXISTS (SELECT 1 FROM fk b WHERE b.conrelid = a.conrelid AND b.confrelid = a.confrelid AND 'tenantId' = ANY (b.cols) AND b.cols @> a.cols)
             ORDER BY 1
             SQL);
-        $this->assertSame(self::PAIR_FKS, array_column($missing, 'conname'), 'relação entre tabelas de escritório sem a FK composta (tenantId, coluna)');
+        $this->assertSame([], array_column($missing, 'conname'), 'relação entre tabelas de escritório sem a FK composta (tenantId, coluna)');
     }
 
     public function test_fk_composta_recusa_processo_de_outro_escritorio_mesmo_pelo_admin(): void

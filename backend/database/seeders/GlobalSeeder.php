@@ -55,7 +55,6 @@ class GlobalSeeder extends Seeder
         ['publications', 'Módulo de publicações', true],
         ['lawsuitSearch', 'Busca automática de processos (API Buscas)', true],
         ['customerPortal', 'Portal do cliente', true],
-        ['whatsapp', 'Integração WhatsApp (requer provedor)', false],
     ];
 
     private const TRT_UF = [1 => 'RJ', 2 => 'SP', 3 => 'MG', 4 => 'RS', 5 => 'BA', 6 => 'PE', 7 => 'CE', 8 => 'PA', 9 => 'PR', 10 => 'DF', 11 => 'AM', 12 => 'SC', 13 => 'PB', 14 => 'RO', 15 => 'SP', 16 => 'MA', 17 => 'ES', 18 => 'GO', 19 => 'AL', 20 => 'SE', 21 => 'RN', 22 => 'PI', 23 => 'MT', 24 => 'MS'];
@@ -169,7 +168,7 @@ class GlobalSeeder extends Seeder
         // O catálogo pertence à instalação; atualizações não recriam planos e preços removidos.
         $initialPlans = Plan::admin()->count() === 0 ? self::PLANS : [];
         foreach ($initialPlans as $i => [$code, $name, $users, $gb, $credits, $pubs, $monthly, $yearly]) {
-            $features = ['signatures' => true, 'financial' => $monthly > 0, 'kanban' => true, 'workflows' => true, 'publications' => $pubs > 0, 'customerPortal' => $monthly > 0, 'billing' => true];
+            $features = ['financial' => $monthly > 0, 'kanban' => true, 'workflows' => true, 'publications' => $pubs > 0, 'customerPortal' => $monthly > 0, 'billing' => true];
             $plan = Plan::upsertOne(['code' => $code], [
                 'name' => $name, 'sortOrder' => $i, 'maxUsers' => $users, 'storageBytes' => $gb * self::GB, 'monitoredLawsuits' => $credits, 'publicationNames' => $pubs,
                 'features' => $features, 'audience' => self::AUDIENCE[$code] ?? null,
@@ -183,7 +182,6 @@ class GlobalSeeder extends Seeder
                 if ($monthly > 0) {
                     PlanAddon::insertRows([
                         ['planId' => $plan->id, 'type' => 'EXTRA_USER', 'included' => 0, 'maxQuantity' => 20, 'unitPrice' => '59.00'],
-                        ['planId' => $plan->id, 'type' => 'WHATSAPP_INTEGRATION', 'included' => 0, 'maxQuantity' => 1, 'unitPrice' => '99.00'],
                     ], 'admin');
                 }
             }

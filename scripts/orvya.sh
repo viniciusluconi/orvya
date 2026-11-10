@@ -9,7 +9,7 @@ ensure_env() {
   for key in SESSION_SECRET ENCRYPTION_KEY; do sed -i.bak "s|^$key=\$|$key=$(openssl rand -base64 32 | tr -d '\n' | sed 's/[&|]/\\&/g')|" .env; done
   sed -i.bak "s|^APP_KEY=\$|APP_KEY=base64:$(openssl rand -base64 32 | tr -d '\n' | sed 's/[&|]/\\&/g')|" .env
   for key in POSTGRES_PASSWORD APP_DB_PASSWORD ADMIN_DB_PASSWORD REDIS_PASSWORD S3_SECRET_KEY; do sed -i.bak "s|^$key=\$|$key=$(openssl rand -hex 16)|" .env; done
-  for key in ENGINE_TOKEN PADES_ADMIN_TOKEN PADES_SERVICE_TOKEN REALTIME_TOKEN; do sed -i.bak "s|^$key=\$|$key=$(openssl rand -hex 32)|" .env; done
+  for key in ENGINE_TOKEN REALTIME_TOKEN; do sed -i.bak "s|^$key=\$|$key=$(openssl rand -hex 32)|" .env; done
   rm -f .env.bak
   echo 'Arquivo .env criado com segredos locais.'
 }

@@ -9,7 +9,6 @@ use App\Models\Document;
 use App\Models\Honorary;
 use App\Models\Matter;
 use App\Models\Movement;
-use App\Models\SignatureEnvelope;
 use App\Models\Team;
 use App\Models\TeamMember;
 use Illuminate\Support\Carbon;
@@ -161,7 +160,6 @@ class WorkspaceTest extends TestCase
         $this->assertSame([
             'commitments' => ['today' => 3, 'overdue' => 2, 'next7Days' => 3],
             'matters' => ['newMovementsToday' => 3, 'withoutMovements30dActive' => 4, 'withoutMovements60dActive' => 3],
-            'signatures' => ['pending' => 0, 'signedToday' => 0, 'canceled' => 0],
         ], $response->json());
     }
 
@@ -189,42 +187,7 @@ class WorkspaceTest extends TestCase
         $this->assertSame([
             'commitments' => ['today' => 0, 'overdue' => 0, 'next7Days' => 0],
             'matters' => ['newMovementsToday' => 0, 'withoutMovements30dActive' => 0, 'withoutMovements60dActive' => 0],
-            'signatures' => ['pending' => 0, 'signedToday' => 0, 'canceled' => 0],
         ], $summary($other, '?responsibleIds='.$user->id)->json());
-    }
-
-    public function test_conta_envelopes_respeitando_remetentes_e_documentos_visiveis(): void
-    {
-        ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
-        ['client' => $colleague, 'user' => $colleagueUser] = $this->addMember($tenant->id, 'AUTONOMOUS_LAWYER');
-        $common = ['tenantId' => $tenant->id, 'responsibleId' => $user->id, 'createdById' => $user->id];
-        $matter = Matter::admin()->create($common + ['type' => 'CASE', 'title' => 'Privado', 'visibility' => 'PRIVATE']);
-        $doc = $common + ['kind' => 'FILE', 'description' => 'Documento para assinatura'];
-        $document = Document::admin()->create($doc);
-        $privateDocument = Document::admin()->create($doc + ['matterId' => $matter->id]);
-        $deletedDocument = Document::admin()->create($doc + ['deletedAt' => Carbon::now()]);
-        $start = Carbon::parse($this->spToday().'T03:00:00Z');
-        $next = $start->copy()->addDay();
-        $mk = fn (array $extra = []) => SignatureEnvelope::admin()->create($extra + ['tenantId' => $tenant->id, 'createdById' => $user->id, 'documentId' => $document->id, 'title' => 'Envelope', 'publicCode' => self::uid().self::uid()]);
-        $mk(['status' => 'IN_PROGRESS']);
-        $mk(['status' => 'IN_PROGRESS', 'createdById' => $colleagueUser->id]);
-        $mk(['status' => 'IN_PROGRESS', 'documentId' => $privateDocument->id]);
-        $mk(['status' => 'COMPLETED', 'completedAt' => $start]);
-        $mk(['status' => 'COMPLETED', 'completedAt' => $next->copy()->subMillisecond()]);
-        $mk(['status' => 'COMPLETED', 'completedAt' => $start->copy()->subMillisecond()]);
-        $mk(['status' => 'COMPLETED', 'completedAt' => $next]);
-        $mk(['status' => 'CANCELED']);
-        $mk(['status' => 'DRAFT']);
-        $mk(['status' => 'REFUSED']);
-        $mk(['status' => 'EXPIRED']);
-        $mk(['status' => 'IN_PROGRESS', 'deletedAt' => Carbon::now()]);
-        $mk(['status' => 'IN_PROGRESS', 'documentId' => $deletedDocument->id]);
-        $this->assertSame(['pending' => 3, 'signedToday' => 2, 'canceled' => 1], $c->get('/workspace/summary')->json('signatures'));
-        $this->assertSame(['pending' => 2, 'signedToday' => 2, 'canceled' => 1], $c->get('/workspace/summary?responsibleIds='.$user->id)->json('signatures'));
-        $this->assertSame(['pending' => 1, 'signedToday' => 0, 'canceled' => 0], $c->get('/workspace/summary?responsibleIds='.$colleagueUser->id)->json('signatures'));
-        $this->assertSame(['pending' => 2, 'signedToday' => 2, 'canceled' => 1], $colleague->get('/workspace/summary')->json('signatures'));
-        ['client' => $other] = $this->createTenantWithOwner();
-        $this->assertSame(['pending' => 0, 'signedToday' => 0, 'canceled' => 0], $other->get('/workspace/summary')->json('signatures'));
     }
 
     public function test_filtra_o_resumo_por_responsaveis_mantendo_visibilidade(): void

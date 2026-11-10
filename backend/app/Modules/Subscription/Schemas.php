@@ -43,10 +43,10 @@ final class Schemas
 
     public const INVOICE_KIND_LABEL = ['SUBSCRIPTION' => 'Assinatura', 'PRORATION' => 'Pro-rata', 'MANUAL' => 'Avulsa'];
 
-    public const ADDON_TYPES = ['WHATSAPP_INTEGRATION', 'EXTRA_USER', 'EXTRA_STORAGE'];
+    public const ADDON_TYPES = ['EXTRA_USER', 'EXTRA_STORAGE'];
 
     public const ADDON_LABEL = [
-        'WHATSAPP_INTEGRATION' => 'Integração WhatsApp', 'EXTRA_USER' => 'Usuário adicional', 'EXTRA_STORAGE' => 'Armazenamento adicional (GB)',
+        'EXTRA_USER' => 'Usuário adicional', 'EXTRA_STORAGE' => 'Armazenamento adicional (GB)',
     ];
 
     /** Rótulos dos limites do plano (schemas/superadmin.ts). */

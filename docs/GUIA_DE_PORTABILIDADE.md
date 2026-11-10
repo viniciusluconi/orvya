@@ -184,7 +184,7 @@ $jobs->cron('alerts.dailyDigest', '30 6 * * *', [ActivityJobsService::class, 'da
 
 **HTTP externo:** `Illuminate\Support\Facades\Http`, com timeout explícito. Em testes, `Http::fake()`. Para provedores simulados, siga a mesma condição do original (fora de produção e com a variável de simulação).
 
-**Serviço Node (`services/engine`):** PDF com `pdfkit`/`pdf-lib`, DOCX com `docxtemplater`, LibreOffice, `sharp`, OCR e ONNX ficam lá, sem acesso a regras de negócio. Em PHP use `App\Core\Services\EngineClient`: `json('/v1/...', $payload)` ou `binary('/v1/...', $payload)`. Binários em base64 no JSON. Rotas documentadas em `services/engine/README.md`.
+**Serviço Node (`services/engine`):** PDF com `pdfkit`/`pdf-lib`, DOCX com `docxtemplater`, LibreOffice e `sharp` ficam lá, sem acesso a regras de negócio. Em PHP use `App\Core\Services\EngineClient`: `json('/v1/...', $payload)` ou `binary('/v1/...', $payload)`. Binários em base64 no JSON. Rotas documentadas em `services/engine/README.md`.
 
 ## 8. Testes
 

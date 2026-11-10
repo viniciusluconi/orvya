@@ -35,7 +35,7 @@ import { dateTime } from '@/lib/format';
 import { useMe, usePerms, useRefreshMe, useSignOut } from '@/lib/auth';
 import { useQuickAdd } from '@/app/quickAdd';
 import { ShellMenuTrigger, ShellProvider, ShellSidebar } from './ShellSidebar';
-import { SidebarCalculatorIcon, SidebarFolderIcon, SidebarHandHoldingUsdIcon, SidebarSignatureIcon } from './SidebarIcons';
+import { SidebarCalculatorIcon, SidebarFolderIcon, SidebarHandHoldingUsdIcon } from './SidebarIcons';
 import { CompletionPromptProvider } from '../modules/activities/ActivityCompletion';
 
 const loadComments = () => import('../modules/activities/CommentsPanel');
@@ -99,7 +99,6 @@ function MainNavigation() {
     { to: '/app/matters', label: 'Processos', icon: <SidebarFolderIcon /> },
     { to: perms.can('financial.access') ? '/app/financial/entries' : '/app/financial/honoraries', label: 'Financeiro', icon: <Icon name="paid" />, hidden: !perms.can('financial.access') && !perms.can('honoraries.access'), match: '/app/financial' },
     { to: '/app/charges', label: 'Cobranças', icon: <SidebarHandHoldingUsdIcon />, hidden: !perms.can('financial.access') },
-    { to: '/app/assinaturas', label: 'Assinatura digital', icon: <SidebarSignatureIcon /> },
     { to: '/app/calculos', label: 'Cálculos', icon: <SidebarCalculatorIcon /> },
     { to: '/app/documents', label: 'Documentos', icon: <DocsIcon /> },
     { to: '/app/publications', label: 'Publicações', icon: <Icon name="inbox" />, hidden: !perms.feature('publications'), count: publicationCounts.data?.RECEIVED },

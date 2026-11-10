@@ -28,7 +28,6 @@ const symbols: Record<string, AppIcon> = {
   suggestion: Sparkles,
   lock: Lock,
   server: Server,
-  signatures: FileText,
   integrations: Workflow,
   team: Contact,
 };

@@ -20,7 +20,6 @@ class Workspace
         return Z::object([
             'commitments' => Z::object(['today' => $count, 'overdue' => $count, 'next7Days' => $count]),
             'matters' => Z::object(['newMovementsToday' => $count, 'withoutMovements30dActive' => $count, 'withoutMovements60dActive' => $count]),
-            'signatures' => Z::object(['pending' => $count, 'signedToday' => $count, 'canceled' => $count]),
         ]);
     }
 

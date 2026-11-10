@@ -21,19 +21,6 @@ export interface Integrations {
   storage: StorageView;
   opsAgent: { url: string; configured: boolean };
   google: { source: 'env' | 'db' | null; enabled: boolean; active: boolean; clientId: string | null; secretMasked: string | null; redirectUri: string; javascriptOrigin: string; scopes: string[]; lastTest: { ok: boolean; at: string; error?: string } | null };
-  maps?: MapsView;
-}
-/** Google Maps das evidências de assinatura: endereço (Geocoding) e minimapa (Static Maps) no PDF. */
-export interface MapsView {
-  source: 'env' | 'db' | null;
-  enabled: boolean;
-  active: boolean;
-  keyMasked: string | null;
-  geocoding: boolean;
-  staticMaps: boolean;
-  apis: string[];
-  updatedAt: string | null;
-  lastTest: { ok: boolean; at: string; error?: string } | null;
 }
 /** Destino dos arquivos: MinIO da instalação (.env) ou a conexão Amazon S3 salva no Super Admin. */
 export interface StorageView {
