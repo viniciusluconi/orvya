@@ -19,6 +19,12 @@ final class Errors
         return new AppError(403, $code, $message);
     }
 
+    /** Sessão sem escritório ativo numa operação que depende dele (mesmo código e mensagem do `AuthGuard`). */
+    public static function noTenant(): AppError
+    {
+        return new AppError(403, 'NO_TENANT', 'Selecione um escritório para continuar.');
+    }
+
     public static function unauthenticated(string $message = 'Sua sessão expirou. Entre novamente.'): AppError
     {
         return new AppError(401, 'UNAUTHENTICATED', $message);

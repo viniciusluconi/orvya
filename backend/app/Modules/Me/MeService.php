@@ -196,11 +196,21 @@ class MeService
         });
     }
 
+    /**
+     * Dicas e onboarding são guardados por escritório, mas as rotas de `/me` dispensam escritório (`#[NoTenant]`).
+     * Sem escritório ativo, responde o mesmo 403 `NO_TENANT` do `AuthGuard`; no original, a falta virava 500.
+     */
+    private static function activeTenantId(): string
+    {
+        return Ctx::get()->tenantId ?? throw Errors::noTenant();
+    }
+
     /** @return array{helpTipsSeen: list<string>} */
     public function dismissHelpTip(string $key): array
     {
-        return $this->mutatePreferences(function (UserPreference $p) use ($key) {
-            $prefix = 'v2:'.Ctx::tenantId().':';
+        $prefix = 'v2:'.self::activeTenantId().':';
+
+        return $this->mutatePreferences(function (UserPreference $p) use ($key, $prefix) {
             $k = $prefix.mb_substr($key, 0, 80 - strlen($prefix));
             $seen = $p->helpTipsSeen;
             if (! in_array($k, $seen, true)) {
@@ -216,9 +226,9 @@ class MeService
     /** @return array{state: mixed, helpTipsSeen: list<string>} */
     public function onboarding(): array
     {
+        $tenantId = self::activeTenantId();
         $p = $this->preferences();
         $state = is_array($p->onboardingState) ? $p->onboardingState : [];
-        $tenantId = Ctx::tenantId();
         $prefix = "v2:$tenantId:";
         $own = array_values(array_filter($p->helpTipsSeen, static fn ($t) => str_starts_with($t, $prefix)));
 
@@ -228,9 +238,10 @@ class MeService
     /** @return array{state: mixed, helpTipsSeen: list<string>} */
     public function completeOnboardingStep(string $module, string $step): array
     {
-        return $this->mutatePreferences(function (UserPreference $p) use ($module, $step) {
+        $tenantId = self::activeTenantId();
+
+        return $this->mutatePreferences(function (UserPreference $p) use ($module, $step, $tenantId) {
             $root = is_array($p->onboardingState) ? $p->onboardingState : [];
-            $tenantId = Ctx::tenantId();
             $state = $root['v2'][$tenantId] ?? [];
             $state = is_array($state) ? $state : [];
             $moduleKey = mb_substr($module, 0, 40);
