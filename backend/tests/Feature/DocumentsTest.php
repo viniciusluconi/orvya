@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Core\Services\SettingsService;
 use App\Core\Services\StorageService;
 use App\Core\Shared\Validators;
 use App\Models\AuditLog;
@@ -49,7 +50,7 @@ class DocumentsTest extends TestCase
     /**
      * Vários arquivos no mesmo campo e tipo declarado, que `ApiClient::upload` não cobre.
      *
-     * @param list<array{0: string, 1: string, 2?: string}> $files conteúdo, nome e tipo declarado
+     * @param  list<array{0: string, 1: string, 2?: string}>  $files  conteúdo, nome e tipo declarado
      */
     private function multipart(ApiClient $c, string $path, array $files, array $fields = [], string $field = 'files'): TestResponse
     {
@@ -70,7 +71,7 @@ class DocumentsTest extends TestCase
         $t = $this->createTenantWithOwner();
         app(StorageService::class)->ensureBucket();
         $before = $this->used($t['tenant']->id);
-        $storage = new class(app(\App\Core\Services\SettingsService::class)) extends StorageService
+        $storage = new class(app(SettingsService::class)) extends StorageService
         {
             /** @var list<string> */
             public array $keys = [];
@@ -330,7 +331,7 @@ class DocumentsTest extends TestCase
     public function test_devolve_a_reserva_quando_o_armazenamento_falha(): void
     {
         ['client' => $c, 'tenant' => $tenant] = $this->createTenantWithOwner();
-        $this->app->instance(StorageService::class, new class(app(\App\Core\Services\SettingsService::class)) extends StorageService
+        $this->app->instance(StorageService::class, new class(app(SettingsService::class)) extends StorageService
         {
             public function put(string $key, string $body, string $contentType = 'application/octet-stream', ?array $to = null): array
             {
@@ -538,5 +539,26 @@ class DocumentsTest extends TestCase
     {
         $this->call('GET', '/api/v1/documents', [], [], [], ['HTTP_ACCEPT' => 'application/json'])->assertStatus(401);
         $this->call('GET', '/api/v1/document-templates', [], [], [], ['HTTP_ACCEPT' => 'application/json'])->assertStatus(401);
+    }
+
+    /** Regra do guia: `%` e `_` na busca são texto, não curingas do LIKE (Db::likeEscape), como em SearchTest. */
+    public function test_busca_trata_porcentagem_e_sublinhado_como_texto(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $doc = fn (string $description, ?string $fileName = null) => Document::admin()->create(['tenantId' => $t['tenant']->id, 'kind' => $fileName ? 'FILE' : 'STANDARD', 'description' => $description, 'fileName' => $fileName, 'contentHtml' => $fileName ? null : '<p>x</p>', 'responsibleId' => $t['user']->id, 'createdById' => $t['user']->id]);
+        $doc('Acordo 100% quitado');
+        $doc('Acordo 1000 parcelas');
+        $doc('Contrato social', 'contrato_social_v2.pdf');
+        $doc('Contrato social antigo', 'contratoXsocial.pdf');
+        $doc('Barra \\ invertida');
+        $search = fn (string $term) => array_column($t['client']->get('/documents?q='.rawurlencode($term))->assertOk()->json('items'), 'description');
+
+        $this->assertSame(['Acordo 100% quitado'], $search('100%'));
+        $this->assertSame([], $search('%%'));
+        $this->assertSame([], $search('1_0%'));
+        $this->assertSame(['Contrato social'], $search('o_s'));
+        $this->assertSame(['Contrato social'], $search('_social_'));
+        $this->assertSame(['Barra \\ invertida'], $search('\\'));
+        $this->assertCount(2, $search('acordo'));
     }
 }
