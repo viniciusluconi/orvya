@@ -3,6 +3,7 @@
 namespace App\Modules\Billing;
 
 use App\Core\Context\Ctx;
+use App\Core\Database\Db;
 use App\Core\Errors\Errors;
 use App\Core\Http\UploadFile;
 use App\Core\Services\AuditService;
@@ -19,6 +20,7 @@ use App\Models\Membership;
 use App\Models\OfficeBillingSettings;
 use App\Modules\Activities\ActivityUtils;
 use App\Modules\Documents\Files;
+use App\Modules\Financial\EntriesService;
 use App\Modules\Tenants\PlanLimitsService;
 use Closure;
 use Illuminate\Support\Carbon;
@@ -274,12 +276,15 @@ class BillingService
 
     private function expenseOut(Expense $e, Closure $lab): array
     {
+        // Como no lançamento: as chaves do armazenamento ficam no servidor; o anexo é identificado por um hash estável (§10.7).
+        $out = $e->toArray();
+        unset($out['attachmentKeys']);
         $attachments = [];
         foreach ($e->attachmentKeys as $index => $key) {
-            $attachments[] = ['index' => $index, 'name' => BillingUtil::attachmentName($key)];
+            $attachments[] = ['id' => EntriesService::attachmentId($key), 'index' => $index, 'name' => BillingUtil::attachmentName($key)];
         }
 
-        return array_merge($e->toArray(), ['attachments' => $attachments], $lab($e));
+        return array_merge($out, ['attachments' => $attachments], $lab($e));
     }
 
     public function getExpense(string $id): array
@@ -447,14 +452,27 @@ class BillingService
         return $this->getExpense($id);
     }
 
-    public function removeAttachment(string $id, int $index): array
+    /** `$expectedId`: o anexo que a pessoa viu na posição; se a lista mudou desde então, a remoção é recusada (§10.7). */
+    public function removeAttachment(string $id, int $index, ?string $expectedId = null): array
     {
         $e = Expense::query()->where($this->visibleOne($id))->first();
         $key = $e?->attachmentKeys[$index] ?? null;
         if (! Js::truthy($key)) {
             throw Errors::notFound('Anexo não encontrado.');
         }
-        $e->update(['attachmentKeys' => array_values(array_filter($e->attachmentKeys, static fn ($k, $i) => $i !== $index, ARRAY_FILTER_USE_BOTH))]);
+        $changed = Errors::conflict('ATTACHMENTS_CHANGED', 'Os anexos foram alterados. Atualize a lista e tente novamente.');
+        if (Js::truthy($expectedId) && ! hash_equals(EntriesService::attachmentId($key), (string) $expectedId)) {
+            throw $changed;
+        }
+        // Grava só se a lista ainda é a lida: não sobrescreve um envio ou uma exclusão concorrente.
+        $remaining = array_values(array_filter($e->attachmentKeys, static fn ($k, $i) => $i !== $index, ARRAY_FILTER_USE_BOTH));
+        $updated = Db::app()->update(
+            'UPDATE "Expense" SET "attachmentKeys" = ?::text[] WHERE id = ? AND "tenantId" = ? AND "attachmentKeys" = ?::text[]',
+            [Db::arrayParam($remaining), $e->id, Ctx::tenantId(), Db::arrayParam($e->attachmentKeys)],
+        );
+        if (! $updated) {
+            throw $changed;
+        }
         try {
             $head = $this->storage->get($key);
             $head['body']->close();

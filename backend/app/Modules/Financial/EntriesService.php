@@ -61,7 +61,7 @@ class EntriesService
     ) {}
 
     /** Identidade estável inclusive para anexos antigos, sem expor a chave do armazenamento. */
-    private static function attachmentId(string $key): string
+    public static function attachmentId(string $key): string
     {
         return hash('sha256', $key);
     }

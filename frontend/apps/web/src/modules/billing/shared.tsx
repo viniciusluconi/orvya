@@ -40,7 +40,8 @@ export interface Expense {
   value: string;
   description: string;
   status: string;
-  attachments: { index: number; name: string }[];
+  /** `id`: hash estável do anexo; a remoção o envia para recusar a lista desatualizada (409 ATTACHMENTS_CHANGED). */
+  attachments: { id?: string; index: number; name: string }[];
   matterId: string | null;
   consultationId: string | null;
   clientId: string;

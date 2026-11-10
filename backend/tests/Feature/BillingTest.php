@@ -71,7 +71,8 @@ class BillingTest extends TestCase
         $res->assertStatus(201);
         $this->assertCount(2, $res->json());
         $withFile = collect($res->json())->firstWhere('description', 'Cópias');
-        $this->assertSame([['index' => 0, 'name' => 'recibo_copias.pdf']], $withFile['attachments']);
+        $this->assertSame([['index' => 0, 'name' => 'recibo_copias.pdf']], array_map(static fn ($a) => array_diff_key($a, ['id' => true]), $withFile['attachments']));
+        $this->assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $withFile['attachments'][0]['id']);
         $this->assertSame([], collect($res->json())->firstWhere('description', 'Custas')['attachments']);
         $this->assertSame(6, (int) $tenant->fresh()->storageUsedBytes);
         $dl = $c->get("/expenses/{$withFile['id']}/attachments/0");
@@ -94,7 +95,7 @@ class BillingTest extends TestCase
         $this->assertSame(13, (int) $tenant->fresh()->storageUsedBytes);
         $removed = $c->del("/expenses/{$withFile['id']}/attachments/0");
         $removed->assertOk();
-        $this->assertSame([['index' => 0, 'name' => 'nota.txt']], $removed->json('attachments'));
+        $this->assertSame([['index' => 0, 'name' => 'nota.txt']], array_map(static fn ($a) => array_diff_key($a, ['id' => true]), $removed->json('attachments')));
         $this->assertSame(7, (int) $tenant->fresh()->storageUsedBytes);
         $c->del("/expenses/{$withFile['id']}/attachments/5")->assertStatus(404);
         $c->post("/expenses/{$withFile['id']}/attachments")->assertStatus(422);
@@ -260,5 +261,34 @@ class BillingTest extends TestCase
         $this->assertSame(['value' => '12.50', 'matterId' => null], $update);
         $this->assertFalse(Schemas::expenseUpdateSchema()->safeParse(['value' => '0'])['success']);
         $this->assertFalse(Schemas::expenseUpdateSchema()->safeParse(['value' => '1.234'])['success']);
+    }
+
+    /** §10.7: a despesa não expõe as chaves do armazenamento, e a remoção confere o anexo, como no lançamento. */
+    public function test_despesa_nao_expoe_chaves_e_remocao_confere_o_anexo(): void
+    {
+        $o = $this->office();
+        $t = $o['tenant']->id;
+        $keys = ["tenants/$t/expenses/aaa-recibo.pdf", "tenants/$t/expenses/bbb-nota.pdf"];
+        $e = Expense::admin()->create(['tenantId' => $t, 'kind' => 'CLIENT_EXPENSE', 'date' => BillingUtil::dateOf('2026-10-10'), 'value' => '10', 'description' => 'Custas', 'attachmentKeys' => $keys, 'matterId' => $o['matter']->id, 'clientId' => $o['contact']->id, 'responsibleId' => $o['user']->id]);
+        $expected = array_map(static fn (string $k, int $i) => ['id' => hash('sha256', $k), 'index' => $i, 'name' => BillingUtil::attachmentName($k)], $keys, array_keys($keys));
+
+        $one = $o['client']->get("/expenses/{$e->id}")->assertOk();
+        $this->assertArrayNotHasKey('attachmentKeys', $one->json());
+        $this->assertSame($expected, $one->json('attachments'));
+        $this->assertStringNotContainsString("tenants/$t/", $one->getContent());
+        $list = $o['client']->get("/expenses?clientId={$o['contact']->id}")->assertOk();
+        $this->assertArrayNotHasKey('attachmentKeys', $list->json('items.0'));
+        $this->assertStringNotContainsString("tenants/$t/", $list->getContent());
+
+        // Lista desatualizada: o índice 0 já não é o anexo que a pessoa viu.
+        $o['client']->del("/expenses/{$e->id}/attachments/0?id=".hash('sha256', $keys[1]))->assertStatus(409)->assertJsonPath('error.code', 'ATTACHMENTS_CHANGED');
+        $this->assertSame($keys, Expense::admin()->find($e->id)->attachmentKeys);
+        $removed = $o['client']->del("/expenses/{$e->id}/attachments/0?id=".hash('sha256', $keys[0]));
+        $removed->assertOk();
+        $this->assertSame([$keys[1]], Expense::admin()->find($e->id)->attachmentKeys);
+        $this->assertSame([['id' => hash('sha256', $keys[1]), 'index' => 0, 'name' => BillingUtil::attachmentName($keys[1])]], $removed->json('attachments'));
+        // Sem o id (cliente antigo), continua pelo índice.
+        $o['client']->del("/expenses/{$e->id}/attachments/0")->assertOk();
+        $this->assertSame([], Expense::admin()->find($e->id)->attachmentKeys);
     }
 }
