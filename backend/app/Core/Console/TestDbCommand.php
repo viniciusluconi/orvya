@@ -2,15 +2,16 @@
 
 namespace App\Core\Console;
 
+use App\Core\Services\StorageService;
 use App\Models\GlobalSetting;
 use App\Models\InstallationState;
 use App\Models\PlanPrice;
 use Illuminate\Console\Command;
 
-/** Prepara o banco de testes (orvya_test): esquema, RLS, catálogos e instalação concluída. Idempotente. */
+/** Prepara o banco de testes (orvya_test): esquema, RLS, catálogos, instalação concluída e o bucket dos testes de arquivo. Idempotente. */
 class TestDbCommand extends Command
 {
-    protected $signature = 'orvya:test-db';
+    protected $signature = 'orvya:test-db {--bucket=orvya-test-files : Bucket S3 dos testes (o S3_BUCKET do phpunit.xml)}';
 
     protected $description = 'Prepara o banco de testes';
 
@@ -30,6 +31,9 @@ class TestDbCommand extends Command
         GlobalSetting::upsertOne(['key' => 'signup.enabled'], ['value' => true], ['value' => true], 'admin');
         // Campanhas com data vigente saem da base: os testes de preço não podem depender do dia em que rodam.
         PlanPrice::admin()->update(['promoValue' => null, 'promoEndsAt' => null]);
+        // Os testes de anexo gravam no MinIO local: sem o bucket próprio, falham com NoSuchBucket.
+        config(['orvya.s3.bucket' => (string) $this->option('bucket')]);
+        app(StorageService::class)->ensureBucket();
         $this->info('orvya_test pronto');
 
         return self::SUCCESS;
