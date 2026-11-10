@@ -229,15 +229,35 @@ class CalculationsTest extends TestCase
         $this->assertSame('CALCULATION_INVALID', $invalid->json('error.code'));
         $this->assertGreaterThan(0, count($invalid->json('error.details.errors')));
         $this->assertSame('INVALID_UPDATE_DATE', $invalid->json('error.details.errors.0.code'));
-        $missing = $this->a['client']->post('/calculations/compute', self::input(['index' => 'IPC_IBGE']));
-        $this->assertSame(422, $missing->status());
-        $this->assertSame('SERIES_LOADING', $missing->json('error.details.errors.0.code'));
-        $this->assertSame(['series' => 'IPC_IBGE'], $missing->json('error.details.errors.0.details'));
         $noItems = $this->a['client']->post('/calculations', ['input' => self::input(['items' => []])]);
         $this->assertSame(422, $noItems->status());
         $this->assertSame('NO_ITEMS', $noItems->json('error.details.errors.0.code'));
         $this->assertInstanceOf(\stdClass::class, json_decode($noItems->getContent())->error->details->errors[0]->details);
         $this->assertSame('Informe a entrada e os vínculos do cálculo.', $this->a['client']->post('/calculations', ['input' => [], 'matterId' => ''])->json('error.message'));
+    }
+
+    public function test_ipc_ibge_sem_fonte_aparece_indisponivel_e_nao_fica_carregando(): void
+    {
+        // O catálogo tem o IPC-IBGE (extinto), mas nenhuma fonte o alimenta (lacuna do original).
+        $item = collect($this->a['client']->get('/calculations/indices')->json('items'))->firstWhere('code', 'IPC_IBGE');
+        $this->assertNull($item['coveredThrough']);
+        $this->assertFalse($item['available']);
+        $this->assertSame(Sync::UNAVAILABLE_MESSAGE['IPC_IBGE'], $item['unavailableReason']);
+        $ipca = collect($this->a['client']->get('/calculations/indices')->json('items'))->firstWhere('code', 'IPCA');
+        $this->assertTrue($ipca['available']);
+        $this->assertNull($ipca['unavailableReason']);
+
+        $missing = $this->a['client']->post('/calculations/compute', self::input(['index' => 'IPC_IBGE']));
+        $this->assertSame(422, $missing->status());
+        $this->assertSame('SERIES_UNAVAILABLE', $missing->json('error.details.errors.0.code'));
+        $this->assertSame(['series' => 'IPC_IBGE'], $missing->json('error.details.errors.0.details'));
+        $this->assertSame(Sync::UNAVAILABLE_MESSAGE['IPC_IBGE'], $missing->json('error.details.errors.0.message'));
+        $this->assertStringNotContainsString('carregada', (string) $missing->json('error.message'));
+        // Um cálculo salvo com o índice também responde indisponível ao rodar.
+        $id = $this->createCalc(self::input(['index' => 'IPC_IBGE']));
+        $run = $this->a['client']->post("/calculations/$id/run");
+        $this->assertSame(422, $run->status());
+        $this->assertSame('SERIES_UNAVAILABLE', $run->json('error.details.errors.0.code'));
     }
 
     public function test_respeita_feature_do_plano(): void

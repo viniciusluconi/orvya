@@ -92,12 +92,13 @@ export default function CalculationPage() {
   const indices = useQuery({
     queryKey: ['calculation-indices'],
     queryFn: ({ signal }) =>
-      api.get<{ items: { code: string; coveredThrough: string | null }[] }>(
+      api.get<{ items: { code: string; coveredThrough: string | null; available?: boolean; unavailableReason?: string | null }[] }>(
         '/calculations/indices',
         undefined,
         { signal },
       ),
   });
+  const selectedIndex = indices.data?.items.find((i) => i.code === input.index);
   const loadedId = useRef<string | undefined>(undefined);
   const editor = useEditorGuard({ input, matter, contact }, busy, !id || !!detail.data, detail.data);
   useEffect(() => {
@@ -304,13 +305,23 @@ export default function CalculationPage() {
                 id="calc-index"
                 value={input.index}
                 onChange={(e) => change({ index: e.target.value as CalculationInput['index'] })}
-                options={INDEX_CODES.map((value) => ({ value, label: INDEX_LABELS[value] }))}
+                options={INDEX_CODES.map((value) => {
+                  // Índice sem fonte (IPC-IBGE): indisponível na escolha; um cálculo que já o usa continua exibindo-o.
+                  const unavailable = indices.data?.items.find((i) => i.code === value)?.available === false;
+                  return {
+                    value,
+                    label: unavailable ? `${INDEX_LABELS[value]} — indisponível` : INDEX_LABELS[value],
+                    disabled: unavailable && value !== input.index,
+                  };
+                })}
               />
               <small>
                 {input.index !== 'NONE' &&
-                  (indices.data?.items.find((i) => i.code === input.index)?.coveredThrough
-                    ? `Série disponível até ${indices.data.items.find((i) => i.code === input.index)!.coveredThrough}`
-                    : 'Série ainda sem cobertura. Consulte a atualização no painel.')}
+                  (selectedIndex?.available === false
+                    ? selectedIndex.unavailableReason
+                    : selectedIndex?.coveredThrough
+                      ? `Série disponível até ${selectedIndex.coveredThrough}`
+                      : 'Série ainda sem cobertura. Consulte a atualização no painel.')}
               </small>
             </Field>
             <Checkbox
