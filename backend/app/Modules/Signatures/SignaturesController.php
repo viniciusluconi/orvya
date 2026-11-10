@@ -73,6 +73,7 @@ class SignaturesController extends Controller
     {
         $request = request();
         $key = $request->header('idempotency-key');
+        UploadFile::expect($request, ['files' => S::MAX_DOCUMENTS, 'file' => 1]); // FileFieldsInterceptor, antes do handler
         $this->service->assertFeature();
         $single = UploadFile::from($request, 'file', S::MAX_BYTES);
         $files = [...UploadFile::many($request, 'files', S::MAX_BYTES, S::MAX_DOCUMENTS), ...($single ? [$single] : [])];

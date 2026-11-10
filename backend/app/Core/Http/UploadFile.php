@@ -4,6 +4,7 @@ namespace App\Core\Http;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Arr;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /** Arquivo recebido em multipart, com os mesmos campos usados pelo código original. */
@@ -15,6 +16,34 @@ final class UploadFile
         public readonly string $mimetype,
         public readonly int $size,
     ) {}
+
+    /**
+     * Campos de arquivo aceitos pela rota, como o multer de `FileInterceptor`, `FilesInterceptor` e
+     * `FileFieldsInterceptor`: arquivo em outro campo, ou além do `maxCount` do campo, responde 400 "Unexpected field"
+     * antes de qualquer outra validação (o multer recusa no início da parte, antes de ler o arquivo). Com `$maxFiles`
+     * (`limits.files`), o arquivo além do total responde 400 "Too many files". `nome[]` e `nome[0]` contam como `nome`:
+     * o cliente web envia os campos repetidos como `nome[]`. Rotas com `AnyFilesInterceptor` não passam por aqui.
+     *
+     * @param  array<string, int>  $fields  campo => quantidade máxima
+     */
+    public static function expect(Request $request, array $fields, ?int $maxFiles = null): void
+    {
+        $total = 0;
+        $counts = [];
+        foreach (Arr::dot($request->allFiles()) as $path => $file) {
+            if (! $file instanceof UploadedFile) {
+                continue;
+            }
+            if ($maxFiles !== null && ++$total > $maxFiles) {
+                throw new HttpException(400, 'Too many files');
+            }
+            $name = explode('.', (string) $path)[0];
+            $counts[$name] = ($counts[$name] ?? 0) + 1;
+            if ($counts[$name] > ($fields[$name] ?? 0)) {
+                throw new HttpException(400, 'Unexpected field');
+            }
+        }
+    }
 
     /** Primeiro arquivo do campo, ou null. Excedendo o limite responde 413. */
     public static function from(Request $request, string $field, ?int $maxBytes = null): ?self

@@ -57,7 +57,7 @@ class OpsCliController extends Controller
     #[RequirePlatform('platform.ops.write')]
     public function image()
     {
-        return $this->cli->uploadImage($this->uploaded('file', 10 * 1024 * 1024));
+        return $this->cli->uploadImage($this->uploaded('file', 10 * 1024 * 1024, 1)); // limits.files: 1
     }
 
     #[RequirePlatform('platform.ops.write')]

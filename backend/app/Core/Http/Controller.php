@@ -75,8 +75,11 @@ abstract class Controller extends BaseController
         return $request->attributes->get('orvya.body', $request->request->all());
     }
 
-    protected function uploaded(string $field = 'file', ?int $maxBytes = null): ?UploadFile
+    /** `FileInterceptor($field)`: um arquivo nesse campo; arquivo em outro campo, ou um segundo, responde 400 "Unexpected field". */
+    protected function uploaded(string $field = 'file', ?int $maxBytes = null, ?int $maxFiles = null): ?UploadFile
     {
+        UploadFile::expect(request(), [$field => 1], $maxFiles);
+
         return UploadFile::from(request(), $field, $maxBytes);
     }
 }
