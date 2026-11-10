@@ -135,6 +135,31 @@ class DatabaseAdminTest extends TestCase
         $this->assertSame(200, $office['client']->get('/contacts')->status());
     }
 
+    /** database.test: controle corrompido, com outra chave ou com o volume perdido trava as rotas comuns e continua visível ao painel. */
+    public function test_controle_ilegivel_ou_volume_perdido_responde_503_e_o_painel_mostra_o_motivo(): void
+    {
+        $sa = $this->createSuperAdmin();
+        ['client' => $office] = $this->createTenantWithOwner();
+        mkdir($this->dir);
+        foreach ([
+            'corrompido' => [static fn (string $dir) => file_put_contents("$dir/connections.enc", 'corrompido'), 'DATABASE_CONTROL_INVALID'],
+            'outra chave' => [static fn (string $dir) => file_put_contents("$dir/connections.enc", 'v1:'.base64_encode(random_bytes(12)).':'.base64_encode(random_bytes(16)).':'.base64_encode('{"version":1}')), 'DATABASE_CONTROL_INVALID'],
+            'volume perdido' => [static function (string $dir) {
+                @unlink("$dir/connections.enc");
+                touch("$dir/initialized");
+            }, 'DATABASE_CONTROL_UNAVAILABLE'],
+        ] as $case => [$break, $panelCode]) {
+            $break($this->dir);
+            $office->get('/workspace/summary')->assertStatus(503)->assertJsonPath('error.code', 'DATABASE_CONTROL_UNAVAILABLE');
+            $sa['client']->get(self::PATH)->assertStatus(409)->assertJsonPath('error.code', $panelCode);
+            $this->get('/api/v1/healthz')->assertOk();
+        }
+        // Arquivo válido de volta: as rotas comuns voltam a responder.
+        @unlink($this->dir.'/initialized');
+        @unlink($this->dir.'/connections.enc');
+        $office->get('/workspace/summary')->assertOk();
+    }
+
     public function test_copia_nunca_aponta_para_producao_fora_de_producao(): void
     {
         Process::fake();
