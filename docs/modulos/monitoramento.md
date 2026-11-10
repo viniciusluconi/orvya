@@ -61,7 +61,7 @@ Resultado real, um arquivo por vez (`php artisan test tests/Feature/<Arquivo>.ph
 
 ## Casos do original não portados
 
-- Concorrência real com barreira de banco: `monitor-import-concurrency` e "serializa ativações concorrentes" (`monitoring-quota`). Só há o teste sequencial de dois resultados.
+- Concorrência real com barreira de banco: `monitor-import-concurrency` e "serializa ativações concorrentes" (`monitoring-quota`) passaram a ter equivalente em 10/11/2026, `MonitorsConcorrenciaTest` (dois processos, conferência em `pg_locks`; §14 da revisão funcional).
 - Casos de `search-api.api.test.ts` que validam o comportamento interno do engine (cifragem, DataJud pelo transporte real, lista diária, fallback do conector): pertencem ao `services/engine` e não foram exercitados aqui.
 - `monitor-cancellation` com servidor HTTP intermediário: coberto só em parte, por pausa e descarte de geração.
 - Demais casos de `monitoring-quota` (redução de capacidade, instâncias com o mesmo CNJ, reativação), que testam `PlanLimitsService`, de outro módulo.
@@ -70,8 +70,6 @@ Resultado real, um arquivo por vez (`php artisan test tests/Feature/<Arquivo>.ph
 
 ## Pendências
 
-Situação conferida em 10/11/2026. Resolvido e retirado: a cópia `AdminCourtMovements` e a falta dos comandos de CLI (divergências 1 e 5).
+Situação conferida em 10/11/2026. Resolvido e retirado: a cópia `AdminCourtMovements` e a falta dos comandos de CLI (divergências 1 e 5). Também retirados (§14 da revisão funcional): os testes dos comandos `monitoring:round` e `monitoring:recover-alerts`, com e sem `--apply` (`MonitorsCliTest`), e a concorrência real de importação e de ativação, com dois processos e conferência em `pg_locks` (`MonitorsConcorrenciaTest`).
 
-- **Comandos `monitoring:round` e `monitoring:recover-alerts` sem teste automatizado.** *Comportamento atual:* rodam no demo; o modo simulação não grava nada. *Risco:* médio, por serem ferramentas de recuperação usadas em incidente (uma regressão só apareceria na hora de usar). *Próximo passo:* testes de `Artisan::call('orvya:cli', ...)` com e sem `--apply`, sobre um escritório de teste com andamentos sem alerta.
-- **Concorrência real de importação e de ativação** (ver "Casos do original não portados"). *Risco:* médio em regressão da trava. *Próximo passo:* teste com dois processos, como `Revisao/JobsReservaTest`.
 - **Caminho real pelo engine sem teste de ponta a ponta.** *Risco:* depende de credenciais de tribunais, fora do escopo deste ambiente. *Próximo passo:* homologação com credenciais.
