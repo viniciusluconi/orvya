@@ -41,7 +41,9 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB as Database;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Throwable;
 
 /** Regras de domínio das atividades (activities.service.ts). */
 class ActivitiesService
@@ -1515,20 +1517,35 @@ class ActivitiesService
         $a = $this->findVisible($id);
         $tenantId = Ctx::tenantId();
         $mentions = Membership::admin()->where('tenantId', $tenantId)->whereIn('userId', $b['mentions'])->where('status', 'ACTIVE')->pluck('userId')->all();
-        $c = Comment::query()->create(['activityId' => $a->id, 'authorId' => Ctx::userId(), 'kind' => 'MANUAL', 'text' => $b['text'], 'mentions' => $mentions]);
         $me = Ctx::userId();
         $author = $this->actorName();
-        $category = ActivityUtils::ALERT_CATEGORY_OF[$a->type] ?? null;
+        // Registro não tem categoria própria de aviso (ALERT_CATEGORY_OF): o comentário sai como tarefa, a mesma preferência `comments`.
+        $category = ActivityUtils::ALERT_CATEGORY_OF[$a->type] ?? 'TASK';
         $link = ActivityUtils::activityLink($a->id, $a->type);
-        if ($mentions !== []) {
-            $this->alerts->notify(array_values(array_filter($mentions, static fn ($u) => $u !== $me)), ['category' => $category, 'title' => "$author mencionou você em um comentário", 'body' => $a->title.': '.mb_substr($b['text'], 0, 200), 'link' => $link, 'prefKey' => 'comments', 'activityId' => $a->id]);
-        }
-        $others = array_values(array_filter(
+        $others = array_values(array_unique(array_filter(
             [...ActivityUtils::responsibleUserIds($a->responsibleId, $a->responsibleTeamId), $a->createdById, ...$a->participants->pluck('userId')->all()],
             static fn ($u) => $u !== $me && ! in_array($u, $mentions, true),
-        ));
-        if ($others !== []) {
-            $this->alerts->notify(array_values(array_unique($others)), ['category' => $category, 'title' => 'Novo comentário em "'.mb_substr($a->title, 0, 80).'"', 'body' => "$author: ".mb_substr($b['text'], 0, 200), 'link' => $link, 'prefKey' => 'comments', 'activityId' => $a->id]);
+        )));
+        // Comentário e avisos no mesmo commit: uma falha ao avisar não deixa o comentário gravado para ser repetido.
+        // SSE e e-mail dos avisos saem só depois do commit.
+        $afterCommit = [];
+        $c = Db::tx(function () use ($a, $b, $mentions, $me, $author, $category, $link, $others, $tenantId, &$afterCommit) {
+            $c = Comment::query()->create(['activityId' => $a->id, 'authorId' => Ctx::userId(), 'kind' => 'MANUAL', 'text' => $b['text'], 'mentions' => $mentions]);
+            if ($mentions !== []) {
+                $this->alerts->notifyInTransaction(array_values(array_filter($mentions, static fn ($u) => $u !== $me)), ['tenantId' => $tenantId, 'category' => $category, 'title' => "$author mencionou você em um comentário", 'body' => $a->title.': '.mb_substr($b['text'], 0, 200), 'link' => $link, 'prefKey' => 'comments', 'activityId' => $a->id], 'pgsql', $afterCommit);
+            }
+            if ($others !== []) {
+                $this->alerts->notifyInTransaction($others, ['tenantId' => $tenantId, 'category' => $category, 'title' => 'Novo comentário em "'.mb_substr($a->title, 0, 80).'"', 'body' => "$author: ".mb_substr($b['text'], 0, 200), 'link' => $link, 'prefKey' => 'comments', 'activityId' => $a->id], 'pgsql', $afterCommit);
+            }
+
+            return $c;
+        });
+        foreach ($afterCommit as $after) {
+            try {
+                $after();
+            } catch (Throwable $error) {
+                Log::warning("Comentário {$c->id}: aviso pós-commit: ".$error->getMessage());
+            }
         }
 
         return $this->withAuthors([$c])[0];
