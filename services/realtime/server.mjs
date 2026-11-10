@@ -4,10 +4,12 @@
 // mensagens às abas. As regras de sessão ficam no PHP: na abertura, `GET /api/v1/events/authorize` (com o cookie
 // do navegador, pelo guard normal); no heartbeat de 25 s e antes de cada evento, `POST /api/v1/internal/realtime/check`
 // (só o `canStream`, sem renovar a sessão). Falha de autorização encerra o stream, como no original.
+// Durante a manutenção de banco o PHP responde 503 a essas rotas: o stream é encerrado com `retry` (nenhum evento é
+// entregue) e a abertura responde 200 só com o `retry`, para o EventSource continuar tentando até a manutenção acabar.
 // O protocolo é o do EventStream PHP: `retry: 5000`, `event: ready`, eventos `event: <tipo>` e `: heartbeat <ms>`.
 import http from 'node:http';
 import net from 'node:net';
-import { encodeCommand, frame, preamble, RespReader } from './lib.mjs';
+import { encodeCommand, frame, preamble, RespReader, retryAfterMs, retryFrame } from './lib.mjs';
 
 const PORT = Number(process.env.PORT ?? 3400);
 const APP = (process.env.APP_INTERNAL_URL ?? 'http://nginx:8090').replace(/\/$/, '');
@@ -106,6 +108,7 @@ function canStream(identity) {
   return promise;
 }
 
+/** `{ ok: true }`, `{ ok: false }` (encerra) ou `{ ok: false, retryMs }` (503 do PHP: encerra pedindo reconexão). */
 async function checkSession(identity) {
   try {
     const res = await fetch(`${APP}/api/v1/internal/realtime/check`, {
@@ -114,15 +117,26 @@ async function checkSession(identity) {
       body: JSON.stringify({ sessionId: identity.sessionId, userId: identity.userId, tenantId: identity.tenantId }),
       signal: AbortSignal.timeout(AUTH_TIMEOUT_MS),
     });
-    return res.ok && (await res.json()).ok === true;
+    if (res.status === 503) {
+      res.body?.cancel().catch(() => {});
+      return { ok: false, retryMs: retryAfterMs(res.headers.get('retry-after')) };
+    }
+    return { ok: res.ok && (await res.json()).ok === true };
   } catch {
-    return false; // falha de consulta encerra sem enviar payload, como no original
+    return { ok: false }; // falha de consulta encerra sem enviar payload, como no original
   }
 }
 
 // ---------------------------------------------------------------- HTTP
 
 let active = 0;
+
+const SSE_HEADERS = {
+  'content-type': 'text/event-stream; charset=utf-8',
+  'cache-control': 'no-cache, no-transform',
+  connection: 'keep-alive',
+  'x-accel-buffering': 'no',
+};
 
 async function stream(req, res) {
   if (active >= MAX_STREAMS) {
@@ -139,6 +153,14 @@ async function stream(req, res) {
     log(`autorização falhou: ${err.message}`);
     return;
   }
+  if (auth.status === 503) {
+    // Manutenção de banco: um 503 faria o EventSource desistir de vez; o 200 com `retry` o mantém tentando.
+    const retryMs = retryAfterMs(auth.headers.get('retry-after'));
+    await auth.arrayBuffer().catch(() => {});
+    res.writeHead(200, SSE_HEADERS);
+    res.end(retryFrame(retryMs));
+    return;
+  }
   if (!auth.ok) {
     // 401, 403, 404, 409 do guard: a mesma resposta que o stream PHP daria.
     const headers = { 'content-type': auth.headers.get('content-type') ?? 'application/json' };
@@ -150,35 +172,31 @@ async function stream(req, res) {
   }
   const identity = await auth.json();
   active++;
-  res.writeHead(200, {
-    'content-type': 'text/event-stream; charset=utf-8',
-    'cache-control': 'no-cache, no-transform',
-    connection: 'keep-alive',
-    'x-accel-buffering': 'no',
-  });
+  res.writeHead(200, SSE_HEADERS);
   res.write(preamble());
 
   let closed = false;
   let queue = Promise.resolve(); // mantém a ordem: cada evento espera a checagem do anterior
-  const close = () => {
+  const close = (retryMs) => {
     if (closed) return;
     closed = true;
     active--;
     clearInterval(timer);
     unsubscribe();
-    res.end();
+    res.end(retryMs ? retryFrame(retryMs) : undefined);
   };
   const authorized = (then) => {
     queue = queue.then(async () => {
       if (closed) return;
-      if (!(await canStream(identity))) return close();
+      const verdict = await canStream(identity);
+      if (!verdict.ok) return close(verdict.retryMs);
       if (!closed) then();
     });
   };
   const unsubscribe = subscribe(identity.channel, (message) => authorized(() => res.write(frame(message))));
   const timer = setInterval(() => authorized(() => res.write(`: heartbeat ${Date.now()}\n\n`)), HEARTBEAT_MS);
-  req.on('close', close);
-  res.on('error', close);
+  req.on('close', () => close());
+  res.on('error', () => close());
 }
 
 const server = http.createServer((req, res) => {
