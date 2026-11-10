@@ -145,14 +145,24 @@ class MeTest extends TestCase
         $this->assertSame(['coach.contacts'], $mesmo['helpTipsSeen']);
     }
 
-    /** Defeito preservado do original: as rotas dispensam escritório, mas o serviço exige o `tenantId` do contexto. */
-    public function test_dicas_e_onboarding_sem_escritorio_ativo_respondem_500(): void
+    /**
+     * Defeito do original corrigido (§13 da revisão funcional): as rotas dispensam escritório, mas o serviço exige
+     * o `tenantId` do contexto, e a falta dele respondia 500 `INTERNAL`. Agora respondem o mesmo 403 `NO_TENANT`
+     * que o `AuthGuard` dá às rotas que exigem escritório, sem gravar nada nas preferências.
+     */
+    public function test_dicas_e_onboarding_sem_escritorio_ativo_respondem_403_no_tenant(): void
     {
         ['agent' => $a, 'user' => $user] = $this->superAdmin();
         $this->assertNull(\App\Models\Session::admin()->where('userId', $user->id)->value('tenantId'));
-        $a->get('/me/onboarding')->assertStatus(500)->assertJsonPath('error.code', 'INTERNAL');
-        $a->post('/me/help-tips/matters-list/dismiss')->assertStatus(500)->assertJsonPath('error.code', 'INTERNAL');
-        $a->post('/me/onboarding/kanban/move-card')->assertStatus(500)->assertJsonPath('error.code', 'INTERNAL');
+        $antes = \App\Models\UserPreference::admin()->find($user->id)?->only(['helpTipsSeen', 'onboardingState']);
+        foreach ([['get', '/me/onboarding'], ['post', '/me/help-tips/matters-list/dismiss'], ['post', '/me/onboarding/kanban/move-card']] as [$m, $url]) {
+            $a->{$m}($url)->assertStatus(403)
+                ->assertJsonPath('error.code', 'NO_TENANT')
+                ->assertJsonPath('error.message', 'Selecione um escritório para continuar.');
+        }
+        $this->assertSame($antes, \App\Models\UserPreference::admin()->find($user->id)?->only(['helpTipsSeen', 'onboardingState']));
+        // As demais rotas de `/me` continuam sem exigir escritório.
+        $a->get('/me/preferences')->assertOk();
     }
 
     public function test_preferencias_sao_criadas_uma_unica_vez_quando_ausentes(): void

@@ -158,7 +158,7 @@ class AuthGuard
         }
 
         if (! $noTenant && ! $ctx->tenantId) {
-            throw new AppError(403, 'NO_TENANT', 'Selecione um escritório para continuar.');
+            throw Errors::noTenant();
         }
 
         $action = $meta->get(RequireOffice::class)?->action;
