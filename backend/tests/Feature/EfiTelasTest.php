@@ -197,15 +197,25 @@ class EfiTelasTest extends TestCase
     {
         $t = $this->office();
         $sa = $this->createSuperAdmin();
-        $efi = $sa['client']->get('/superadmin/integrations/charges/tenants?provider=EFI&pageSize=100');
-        $efi->assertOk();
-        $row = collect($efi->json('data'))->firstWhere('accountId', $t['account']->id);
+        // O banco de testes acumula contas de outros testes: percorre as páginas em vez de supor a primeira.
+        $row = null;
+        $efi = null;
+        for ($page = 1; $row === null; $page++) {
+            $efi = $sa['client']->get("/superadmin/integrations/charges/tenants?provider=EFI&pageSize=100&page=$page");
+            $efi->assertOk();
+            $this->assertSame(['EFI'], array_values(array_unique(array_column($efi->json('data'), 'provider'))) ?: ['EFI'], 'só contas da Efí');
+            $row = collect($efi->json('data'))->firstWhere('accountId', $t['account']->id);
+            if ($row !== null || $page * 100 >= (int) $efi->json('total')) {
+                break;
+            }
+        }
         $this->assertNotNull($row, 'A conta Efí do escritório aparece no painel.');
         $this->assertSame(['id' => $t['tenant']->id, 'name' => $t['tenant']->name], $row['tenant']);
         $this->assertSame(['EFI', 'SANDBOX'], [$row['provider'], $row['environment']]);
         $this->assertSame('••••'.substr(EfiFake::CLIENT_ID, -4), $row['keyMasked']);
         $this->assertStringNotContainsString(EfiFake::CLIENT_SECRET, $efi->getContent());
         $asaas = $sa['client']->get('/superadmin/integrations/charges/tenants?provider=ASAAS&pageSize=100')->assertOk();
+        $this->assertNotContains('EFI', array_column($asaas->json('data'), 'provider'));
         $this->assertNotContains($t['account']->id, array_column($asaas->json('data'), 'accountId'));
         // Sem a área de integrações, o painel é recusado.
         $clients = $this->createSuperAdmin('SUPER_ADMIN', ['CLIENTS']);
