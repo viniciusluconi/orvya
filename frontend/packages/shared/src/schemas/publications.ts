@@ -13,19 +13,14 @@ export const PUBLICATION_STATUS_LABEL: Record<PublicationStatus, string> = {
   REJECTED: 'Dispensada',
 };
 
-export const PUBLICATION_SEARCH_KINDS = ['DIARIO', 'INTIMACAO'] as const;
+/** Única modalidade de pesquisa: as intimações eletrônicas individuais (INTIMACAO) foram descontinuadas. */
+export const PUBLICATION_SEARCH_KINDS = ['DIARIO'] as const;
 export const PUBLICATION_SCOPES = ['ALL', 'ONE_STATE', 'MANY_STATES'] as const;
 export const PUBLICATION_SCOPE_LABEL: Record<(typeof PUBLICATION_SCOPES)[number], string> = {
   ALL: 'Todos os diários',
   ONE_STATE: 'Um estado',
   MANY_STATES: 'Diferentes estados',
 };
-
-/** Tribunais disponíveis para intimações eletrônicas (lista observada no original). */
-export const SUBPOENA_COURTS = [
-  'CNJ', 'DJE', 'JFES', 'JFPR', 'JFRJ', 'JFRS', 'JFSC', 'TJAM', 'TJAP', 'TJBA', 'TJCE', 'TJDFT', 'TJES', 'TJMA', 'TJMG', 'TJMT', 'TJPA',
-  'TJPB', 'TJPE', 'TJPI', 'TJPR', 'TJRJ', 'TJRS', 'TJSC', 'TJSP', 'TRF1', 'TRF2', 'TRF3', 'TRF4', 'TRF5', 'TST', 'STJ',
-] as const;
 
 const ufEnum = z.enum(UFS, { error: 'UF inválida' });
 const optText = (max: number) =>
@@ -60,18 +55,16 @@ export const publicationSearchSchema = z
       .transform((v) => (v ? onlyDigits(v) : null)),
     scope: z.enum(PUBLICATION_SCOPES).default('ALL'),
     states: z.array(ufEnum).default([]),
-    courtCodes: z.array(z.string().trim().min(1)).default([]),
     recipientIds: z.array(z.string().min(1)).min(1, 'Informe quem recebe as publicações'),
     isActive: z.boolean().default(true),
   })
   .superRefine((v, ctx) => {
-    if (v.kind === 'DIARIO' && v.personKind === 'PF') {
+    if (v.personKind === 'PF') {
       if (!v.oabNumber) ctx.addIssue({ code: 'custom', path: ['oabNumber'], message: 'Obrigatório' });
       if (!v.oabUf) ctx.addIssue({ code: 'custom', path: ['oabUf'], message: 'Obrigatório' });
     }
     if (v.scope === 'ONE_STATE' && v.states.length !== 1) ctx.addIssue({ code: 'custom', path: ['states'], message: 'Selecione um estado' });
     if (v.scope === 'MANY_STATES' && v.states.length < 2) ctx.addIssue({ code: 'custom', path: ['states'], message: 'Selecione ao menos dois estados' });
-    if (v.kind === 'INTIMACAO' && v.courtCodes.length === 0) ctx.addIssue({ code: 'custom', path: ['courtCodes'], message: 'Selecione ao menos um tribunal' });
   });
 export type PublicationSearchInput = z.infer<typeof publicationSearchSchema>;
 

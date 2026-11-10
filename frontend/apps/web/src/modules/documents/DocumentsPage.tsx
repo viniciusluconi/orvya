@@ -233,7 +233,6 @@ export default function DocumentsPage() {
             disabled={batch.isPending || downloading || perms.readOnly}
             actions={[
               { label: 'Baixar arquivos', icon: <Icon name="download" size={16} />, onClick: () => void downloadSelected() },
-              { label: 'Enviar para assinatura', icon: <Icon name="signature" size={16} />, onClick: () => navigate('/app/assinaturas/nova', { state: { documentIds: [...selected] } }) },
               { label: 'Alterar responsável', icon: <Icon name="person" size={16} />, onClick: () => { setBatchResponsible(''); setResponsibleModal(true); } },
 
               { label: 'Compartilhar com clientes', icon: <Icon name="share" size={16} />, onClick: () => batch.mutate('SHARE') },
@@ -251,7 +250,6 @@ export default function DocumentsPage() {
             memberName={members.name}
             onOpen={open}
             onEdit={edit}
-            onSignature={d => navigate(`/app/assinaturas/nova?documentId=${d.id}`)}
             onDelete={async d => { if (await confirm({ title: 'Deseja excluir este documento?', message: d.description, danger: true, confirmLabel: 'Excluir' })) remove.mutate(d.id); }}
             empty={<EmptyState compact illustration={null} title="Nenhum documento encontrado" description="Verifique os filtros selecionados." />}
           />

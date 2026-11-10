@@ -6,7 +6,6 @@ const count = z.number().int().nonnegative();
 export const workspaceSummarySchema = z.object({
   commitments: z.object({ today: count, overdue: count, next7Days: count }),
   matters: z.object({ newMovementsToday: count, withoutMovements30dActive: count, withoutMovements60dActive: count }),
-  signatures: z.object({ pending: count, signedToday: count, canceled: count }),
 });
 export type WorkspaceSummary = z.infer<typeof workspaceSummarySchema>;
 

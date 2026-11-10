@@ -146,7 +146,6 @@ const publicationSearch = z
     oabUf: nullableString,
     scope: z.string(),
     states: z.array(z.string()),
-    courtCodes: z.array(z.string()),
     personKind: optionalString,
   })
   .transform((search) => search as PublicationSearchRef);

@@ -23,8 +23,8 @@ const converterEnv = (dir: string): NodeJS.ProcessEnv => ({
 let converting = 0;
 /** Converte o DOCX preenchido, mantendo páginas, tabelas, imagens e cabeçalhos. */
 export async function docxToPdf(buffer: Buffer): Promise<Buffer> {
-  // Uploaded signature documents also reach this converter, without going through
-  // the template compiler. Never let active relationships reach LibreOffice.
+  // Uploaded documents can reach this converter without going through the
+  // template compiler. Never let active relationships reach LibreOffice.
   try { assertPassiveDocx(buffer); }
   catch (error) {
     if (error instanceof DocxReadError) throw Errors.rule('INVALID_DOCUMENT', error.message);

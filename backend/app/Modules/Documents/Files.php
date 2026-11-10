@@ -10,7 +10,7 @@ use Normalizer;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
-/** Nomes, tipos e entrega de arquivos enviados (files.ts); reutilizado por faturamento, financeiro, portal e assinaturas. */
+/** Nomes, tipos e entrega de arquivos enviados (files.ts); reutilizado por faturamento, financeiro e portal. */
 final class Files
 {
     private const BINARY = 'application/octet-stream';
@@ -83,7 +83,7 @@ final class Files
 
             return $types[$extension] ?? (in_array($claimed, $types, true) ? $claimed : $fallback);
         };
-        // Mesma tolerância da preparação do PDF para assinatura: `%PDF-` no primeiro kilobyte.
+        // Tolerância de leitores de PDF: `%PDF-` no primeiro kilobyte.
         if (str_contains(substr($bytes, 0, 1024), '%PDF-')) {
             return 'application/pdf';
         }

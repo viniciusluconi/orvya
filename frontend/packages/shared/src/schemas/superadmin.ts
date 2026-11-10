@@ -139,7 +139,7 @@ export const adminRoleSchema = z.object({ role: z.enum(['SUPER_ADMIN', 'SUPPORT'
 
 export const planPriceSchema = z.object({ cycle: z.enum(['MONTHLY', 'YEARLY']), value: money, promoValue: money.optional().nullable(), promoEndsAt: z.iso.datetime({ offset: true }).optional().nullable() });
 export const planAddonSchema = z.object({
-  type: z.enum(['WHATSAPP_INTEGRATION', 'EXTRA_USER', 'EXTRA_STORAGE']),
+  type: z.enum(['EXTRA_USER', 'EXTRA_STORAGE']),
   included: z.coerce.number().int().min(0),
   maxQuantity: z.coerce.number().int().min(0),
   unitPrice: money,
@@ -153,12 +153,10 @@ export const planInputSchema = z.object({
   isPublic: z.boolean().default(true),
   isActive: z.boolean().default(true),
   trialDays: z.coerce.number().int().min(0).max(365).default(10),
-  maxSignatureSends: z.coerce.number().int().min(-1).default(-1),
   maxUsers: z.coerce.number().int().min(1, 'Mínimo 1.'),
   storageGb: z.coerce.number().min(0.1, 'Mínimo 0,1 GB.'),
   monitoredLawsuits: z.coerce.number().int().min(0),
   publicationNames: z.coerce.number().int().min(0),
-  whatsappEnabled: z.boolean().default(false),
   features: z.record(z.string(), z.boolean()).default({}),
   prices: z.array(planPriceSchema).min(1, 'Informe ao menos um preço.'),
   addons: z.array(planAddonSchema).default([]),
@@ -216,15 +214,6 @@ export const googleLoginSettingsSchema = z.object({
     .regex(/^[\w.-]+\.apps\.googleusercontent\.com$/, 'O Client ID termina em .apps.googleusercontent.com.'),
   clientSecret: z.string().trim().max(300).optional().nullable(),
 });
-/** Google Maps das evidências de assinatura (Super Admin › Integrações). Chave em branco mantém a atual. */
-export const googleMapsSettingsSchema = z
-  .object({
-    enabled: z.boolean(),
-    apiKey: z.string().trim().max(200).optional().nullable(),
-    geocoding: z.boolean().default(true),
-    staticMaps: z.boolean().default(true),
-  })
-  .refine((v) => !v.enabled || v.geocoding || v.staticMaps, { path: ['geocoding'], message: 'Ligue ao menos um recurso.' });
 export const asaasPlatformSchema = z.object({
   environment: z.enum(['SANDBOX', 'PRODUCTION']),
   apiKey: z.string().trim().min(10, 'Informe a chave de API.').max(300).optional().or(z.literal('')),

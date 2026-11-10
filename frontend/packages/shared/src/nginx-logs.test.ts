@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 // Neste repositório o nginx fica em infra/ na raiz, fora de frontend/ (no contêiner de testes, montado em /infra).
 const nginxDir = join(__dirname, '../../../../infra/nginx');
 const CONFIGS = ['default.conf', 'default.hmr.conf'];
-const SECRET_PATHS = ['/assinar/', '/reset-password/', '/invite/', '/api/v1/public/signatures/', '/api/v1/ical/', '/api/v1/webhooks/efi/tenant/', '/api/v1/auth/invite/'];
+const SECRET_PATHS = ['/reset-password/', '/invite/', '/api/v1/ical/', '/api/v1/webhooks/efi/tenant/', '/api/v1/auth/invite/'];
 
 describe.each(CONFIGS)('logs do nginx em %s', (name) => {
   const config = readFileSync(join(nginxDir, name), 'utf8');
@@ -38,6 +38,6 @@ describe.each(CONFIGS)('logs do nginx em %s', (name) => {
   });
 
   it('mantém no error_log as rotas sem token', () => {
-    for (const uri of ['/api/v1/public/signatures/verify', '/api/v1/matters', '/login', '/']) expect(silent.some(({ re }) => re.test(uri)), uri).toBe(false);
+    for (const uri of ['/api/v1/matters', '/login', '/']) expect(silent.some(({ re }) => re.test(uri)), uri).toBe(false);
   });
 });

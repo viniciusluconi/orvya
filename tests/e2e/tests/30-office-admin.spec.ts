@@ -1,6 +1,4 @@
 import { expect, test } from '@playwright/test';
-import * as fs from 'node:fs';
-import * as path from 'node:path';
 import { addSuiteMember, as, BASE, createContact, createEntry, createMatter, createTenant, deleteTenant, inTenant, itemsOf, linkFrom, NEW_PW, U, uid, waitMail } from './30-helpers';
 
 // F-18 — Administração do escritório, executada num escritório NOVO criado pelo Super Admin (o titular é admin).
@@ -173,27 +171,6 @@ test('F-18 modelos de documento CRUD', async () => {
   expect((await owner.api.json('/document-templates')).find((t: any) => t.id === created.id).title).toBe(`${title} v2`);
   expect((await owner.api.del(`/document-templates/${created.id}`)).status()).toBeLessThan(300);
   expect((await owner.api.json('/document-templates')).some((t: any) => t.id === created.id)).toBe(false);
-});
-
-test('F-18 certificado A1: upload pela UI; a senha nunca é retornada pela API', async () => {
-  const p = owner.page;
-  const file = path.join(test.info().outputDir, 'cert-e2e.pfx');
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, Buffer.from('PFX-FAKE-E2E-' + uid()));
-  const secret = `Senha-Cert-${uid()}`;
-  await p.goto('/app/config/certificates');
-  await p.getByRole('button', { name: 'Adicionar certificado' }).first().click();
-  const dlg = p.getByRole('dialog');
-  await dlg.locator('input[type=file]').setInputFiles(file);
-  await dlg.locator('#ce-label').fill('Certificado E2E');
-  await dlg.locator('#ce-pass').fill(secret);
-  await dlg.getByRole('button', { name: 'Salvar' }).click();
-  await expect(p.getByText('Certificado armazenado. O arquivo e a senha ainda não foram verificados.')).toBeVisible();
-  await expect(p.getByText('Certificado E2E')).toBeVisible();
-  const raw = await (await owner.api.get('/office/certificates')).text();
-  expect(raw).toContain('Certificado E2E');
-  expect(raw).not.toContain(secret);
-  expect(raw.toLowerCase()).not.toMatch(/"password"|passwordenc/);
 });
 
 test('F-18 limpeza do financeiro exige confirmação digitada e gera auditoria', async () => {

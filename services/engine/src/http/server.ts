@@ -10,7 +10,6 @@ const groups: [string, () => Promise<{ dispatch: Dispatch }>][] = [
   ['/v1/reports/', () => import('../routes/reports')],
   ['/v1/calculations/', () => import('../routes/calculations')],
   ['/v1/documents/', () => import('../routes/documents')],
-  ['/v1/signatures/', () => import('../routes/signatures')],
   ['/v1/pdf/', () => import('../routes/pdf')],
   ['/v1/images/', () => import('../routes/images')],
   ['/v1/court/', () => import('../routes/court')],

@@ -37,7 +37,7 @@ class PlanLimitsService
         return gmdate('Y-m');
     }
 
-    /** @return array{planCode: ?string, planName: ?string, features: mixed, maxUsers: int|float, storageBytes: int|float, monitoredLawsuits: int|float, publicationNames: int|float, maxSignatureSends: int|float} */
+    /** @return array{planCode: ?string, planName: ?string, features: mixed, maxUsers: int|float, storageBytes: int|float, monitoredLawsuits: int|float, publicationNames: int|float} */
     public function limits(?string $tenantId = null): array
     {
         $tenantId ??= Ctx::tenantId();
@@ -67,7 +67,6 @@ class PlanLimitsService
             'storageBytes' => $pick('storageBytes', $plan?->storageBytes ?? 1024 ** 3),
             'monitoredLawsuits' => (int) max(0, floor($pick('monitoredLawsuits', $plan?->monitoredLawsuits ?? 0))),
             'publicationNames' => $pick('publicationNames', $plan?->publicationNames ?? 0),
-            'maxSignatureSends' => $pick('maxSignatureSends', $plan?->maxSignatureSends ?? -1),
         ];
     }
 
@@ -180,7 +179,7 @@ class PlanLimitsService
         return ['used' => $used, 'max' => $max, 'remaining' => $max - $used - $amount];
     }
 
-    /** Debita contadores mensais (mensagens de WhatsApp). */
+    /** Debita contadores mensais de uso (TenantUsageCounter). */
     public function consume(string $metric, int $amount = 1, ?string $tenantId = null): void
     {
         $tenantId ??= Ctx::tenantId();

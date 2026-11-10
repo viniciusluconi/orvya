@@ -1,5 +1,5 @@
 // Gera dist/main.js. Os módulos do serviço entram no bundle; as dependências ficam em node_modules, onde as
-// bibliotecas nativas e os dados do Tesseract são encontrados. Importações dinâmicas viram inicialização sob
+// bibliotecas nativas são encontradas. Importações dinâmicas viram inicialização sob
 // demanda (`__esm`), e cada grupo de rotas só carrega suas bibliotecas na primeira chamada.
 import { build } from 'esbuild';
 import { resolve } from 'node:path';

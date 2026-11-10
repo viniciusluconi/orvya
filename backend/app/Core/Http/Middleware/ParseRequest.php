@@ -86,8 +86,6 @@ class ParseRequest
         $path = $request->getPathInfo();
         $limit = match (true) {
             str_starts_with($path, '/api/v1/webhooks') => 256 * 1024,
-            str_starts_with($path, '/api/v1/public/signatures') => 8 * 1024 * 1024,
-            str_starts_with($path, '/api/v1/platform/signature-certificate') => 4 * 1024 * 1024,
             default => self::MAX_DEFAULT,
         };
         if ($size > $limit) {

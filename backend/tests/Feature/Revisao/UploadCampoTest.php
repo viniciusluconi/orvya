@@ -45,7 +45,7 @@ class UploadCampoTest extends TestCase
         $o = $this->createTenantWithOwner();
         $c = $o['client'];
         $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==');
-        foreach ([['POST', '/contacts/import'], ['POST', '/me/photo'], ['PUT', '/me/photo'], ['POST', '/office/certificates'], ['POST', '/financial/efi/'.Str::uuid().'/certificate']] as [$method, $path]) {
+        foreach ([['POST', '/contacts/import'], ['POST', '/me/photo'], ['PUT', '/me/photo'], ['POST', '/financial/efi/'.Str::uuid().'/certificate']] as [$method, $path]) {
             $this->assertUnexpected(self::multipart($c, $method, $path, [['arquivo', $png, 'foto.png']]), "$method $path com outro campo");
             $this->assertUnexpected(self::multipart($c, $method, $path, [['file', $png, 'a.png'], ['file', $png, 'b.png']]), "$method $path com dois arquivos");
         }
@@ -81,16 +81,6 @@ class UploadCampoTest extends TestCase
         $ok = self::multipart($o['client'], 'POST', $path, [['files[]', 'A', 'rev-a.txt'], ['files[]', 'B', 'rev-b.txt'], ['observacao', 'campo de texto não conta']]);
         $ok->assertStatus(201);
         $this->assertCount(2, $ok->json('attachments'));
-    }
-
-    public function test_assinatura_aceita_files_e_um_file_e_recusa_o_resto_antes_do_handler(): void
-    {
-        $o = $this->createTenantWithOwner();
-        $pdf = "%PDF-1.4\n%%EOF\n";
-        $this->assertUnexpected(self::multipart($o['client'], 'POST', '/signatures/upload', [['documento', $pdf, 'a.pdf']]), 'outro campo');
-        $this->assertUnexpected(self::multipart($o['client'], 'POST', '/signatures/upload', [['file', $pdf, 'a.pdf'], ['file', $pdf, 'b.pdf']]), 'dois em file');
-        // Sem campo inesperado, o handler decide (aqui recusa o envelope vazio, com outro status).
-        $this->assertNotSame(400, self::multipart($o['client'], 'POST', '/signatures/upload', [['files', $pdf, 'a.pdf'], ['file', $pdf, 'b.pdf']])->status());
     }
 
     public function test_rotas_com_any_files_seguem_aceitando_qualquer_campo(): void

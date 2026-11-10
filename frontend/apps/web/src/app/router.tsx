@@ -23,7 +23,6 @@ import { routes as publications } from '@/modules/publications/routes';
 import { routes as financial } from '@/modules/financial/routes';
 import { routes as charges } from '@/modules/charges/routes';
 import { routes as billing } from '@/modules/billing/routes';
-import { routes as signatures } from '@/modules/signatures/routes';
 import { routes as documents } from '@/modules/documents/routes';
 import { routes as dashboards } from '@/modules/dashboards/routes';
 import { routes as alerts } from '@/modules/alerts/routes';
@@ -40,8 +39,6 @@ import { routes as portal } from '@/modules/portal/routes';
 import { routes as calculations } from '@/modules/calculations/routes';
 import { routes as reports } from '@/modules/reports/routes';
 
-const SignPage = lazy(() => import('@/modules/signatures/SignPage'));
-const VerifyPage = lazy(() => import('@/modules/signatures/VerifyPage'));
 const LoginPage = lazy(() => import('@/pages/public/LoginPage'));
 const PrivacyPage = lazy(() => import('@/pages/public/legal/LegalPage').then((m) => ({ default: m.PrivacyPage })));
 const TermsPage = lazy(() => import('@/pages/public/legal/LegalPage').then((m) => ({ default: m.TermsPage })));
@@ -135,15 +132,13 @@ function Home() {
 const appRoutes: RouteObject[] = [
   { index: true, element: <Navigate to="workspace" replace /> },
   ...workspace, ...kanban, ...calendar, ...workflows, ...contacts, ...consultations, ...matters, ...lawsuitSearch, ...publications,
-  ...calculations, ...reports, ...financial, ...charges, ...billing, ...documents, ...signatures, ...dashboards, ...alerts, ...support, ...admin, ...profile, ...plan, ...search, ...integrations,
+  ...calculations, ...reports, ...financial, ...charges, ...billing, ...documents, ...dashboards, ...alerts, ...support, ...admin, ...profile, ...plan, ...search, ...integrations,
   { path: '*', element: <NotFoundPage /> },
 ];
 
 export const router = createBrowserRouter([{ element: <NavigationCoordinator />, errorElement: <RecoveryBoundary><RouteError /></RecoveryBoundary>, children: [
   { path: '/privacidade', element: <S><PrivacyPage /></S> },
   { path: '/termos', element: <S><TermsPage /></S> },
-  { path: '/assinar/:token', element: <S><SignPage /></S> },
-  { path: '/verificar', element: <S><VerifyPage /></S> },
   { path: '/login', element: <S><LoginPage /></S> },
   { path: '/forgot-password', element: <S><Pw.Forgot /></S> },
   { path: '/reset-password/:token', element: <S><Pw.Reset /></S> },

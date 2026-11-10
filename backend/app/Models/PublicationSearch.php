@@ -20,7 +20,6 @@ use App\Core\Database\Model;
  * @property string|null $cpf
  * @property string $scope
  * @property array $states
- * @property array $courtCodes
  * @property array $recipientIds
  * @property bool $isActive
  * @property \Illuminate\Support\Carbon $activeFrom
@@ -42,7 +41,6 @@ class PublicationSearch extends Model
         'lastSyncAt' => 'datetime',
         'homonymRisk' => 'boolean',
         'states' => PgArray::class,
-        'courtCodes' => PgArray::class,
         'recipientIds' => PgArray::class,
         'isActive' => 'boolean',
         'activeFrom' => 'datetime',

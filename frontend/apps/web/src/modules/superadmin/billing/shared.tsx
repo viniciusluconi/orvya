@@ -42,12 +42,10 @@ export interface PlanAdmin {
   isActive: boolean;
   sortOrder: number;
   trialDays: number;
-  maxSignatureSends: number;
   maxUsers: number;
   storageBytes: string;
   monitoredLawsuits: number;
   publicationNames: number;
-  whatsappEnabled: boolean;
   features: Record<string, boolean>;
   prices: { cycle: 'MONTHLY' | 'YEARLY'; value: string; promoValue: string | null; promoEndsAt?: string | null }[];
   addons: { id?: string; type: string; included: number; maxQuantity: number; unitPrice: string }[];

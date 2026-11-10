@@ -5,9 +5,9 @@ namespace App\Modules\Publications;
 use Illuminate\Support\Carbon;
 
 /**
- * Provedor de publicações: captura em diários oficiais e intimações eletrônicas.
+ * Provedor de publicações: captura em diários oficiais.
  *
- * `PublicationSearchRef`: array com id, kind, name, oabNumber, oabUf, scope, states, courtCodes e personKind?.
+ * `PublicationSearchRef`: array com id, kind, name, oabNumber, oabUf, scope, states e personKind?.
  * `RawPublication`: array com publishedAt (Carbon), journal, content, cnjNumber e externalId?.
  */
 interface PublicationProvider

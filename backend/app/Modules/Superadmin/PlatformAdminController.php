@@ -163,25 +163,6 @@ class PlatformAdminController extends Controller
     }
 
     #[RequirePlatform('platform.write')]
-    public function saveMaps()
-    {
-        return $this->cfg->saveMaps($this->body(Schemas::googleMapsSettings()));
-    }
-
-    #[RequirePlatform('platform.write')]
-    public function removeMaps()
-    {
-        return $this->cfg->removeMaps();
-    }
-
-    #[RequirePlatform('platform.read')]
-    #[HttpCode(200)]
-    public function testMaps()
-    {
-        return $this->cfg->testMaps();
-    }
-
-    #[RequirePlatform('platform.write')]
     #[RequirePlatformAreas('OPERATIONS')]
     public function saveStorage()
     {

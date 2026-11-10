@@ -24,7 +24,7 @@ it('baixa também os documentos selecionados manualmente em uma página anterior
   fireEvent.click(screen.getByRole('button', { name: 'Próxima página' }));
   fireEvent.click(await screen.findByRole('checkbox', { name: 'Selecionar b' }));
   fireEvent.click(screen.getByRole('button', { name: 'Ações' }));
-  for (const name of ['Baixar arquivos', 'Enviar para assinatura', 'Alterar responsável', 'Compartilhar com clientes', 'Ocultar dos clientes', 'Excluir'])
+  for (const name of ['Baixar arquivos', 'Alterar responsável', 'Compartilhar com clientes', 'Ocultar dos clientes', 'Excluir'])
     expect(screen.getByRole('menuitem', { name })).toBeTruthy();
   fireEvent.click(screen.getByRole('menuitem', { name: 'Baixar arquivos' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Baixar arquivos' }));

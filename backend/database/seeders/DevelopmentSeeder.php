@@ -37,7 +37,7 @@ use Throwable;
 
 /**
  * seed/development.ts: somente fora de produção. Os mesmos serviços, permissões e vínculos da aplicação real
- * sobre o seed demo, com portal do cliente, convidados, inativos, alertas, tarefas, PDF e cenários de assinatura.
+ * sobre o seed demo, com portal do cliente, convidados, inativos, alertas, tarefas e PDF.
  * Perfil em DEV_DATA_PROFILE (rich, standard, empty). Marcador em GlobalSetting "development.seed": rodar de novo não altera nada.
  */
 class DevelopmentSeeder extends Seeder

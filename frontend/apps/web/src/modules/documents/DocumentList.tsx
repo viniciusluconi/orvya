@@ -18,13 +18,12 @@ type DocumentListProps = Omit<Parameters<typeof BulkTable<DocumentItem>>[0], 'co
   onOpen: (document: DocumentItem) => unknown;
   onDownload?: (document: DocumentItem) => unknown;
   onEdit?: (document: DocumentItem) => unknown;
-  onSignature?: (document: DocumentItem) => unknown;
   onDelete?: (document: DocumentItem) => unknown;
   canManage?: (document: DocumentItem) => boolean;
 };
 
 /** Lista comum à página de documentos e aos documentos vinculados a um processo. */
-export function DocumentList({ memberName, onOpen, onDownload = onOpen, onEdit, onSignature, onDelete, canManage = d => d.canEdit, ...props }: DocumentListProps) {
+export function DocumentList({ memberName, onOpen, onDownload = onOpen, onEdit, onDelete, canManage = d => d.canEdit, ...props }: DocumentListProps) {
   return (
     <BulkTable<DocumentItem>
       {...props}
@@ -53,7 +52,6 @@ export function DocumentList({ memberName, onOpen, onDownload = onOpen, onEdit, 
           </IconButton>
           {canManage(d) && (
             <>
-              {onSignature && <IconButton label="Enviar para assinatura" variant="ghost" disabled={!/\.(pdf|docx)$/i.test(d.fileName ?? '')} onClick={() => { void onSignature(d); }} size="icon-sm"><Icon name="signature" size={16} /></IconButton>}
               {onEdit && <IconButton label="Editar" variant="ghost" onClick={() => { void onEdit(d); }} size="icon-sm"><Icon name="edit" size={16} /></IconButton>}
               {onDelete && <IconButton label="Excluir" variant="ghost" onClick={() => { void onDelete(d); }} size="icon-sm"><Icon name="delete" size={16} /></IconButton>}
             </>

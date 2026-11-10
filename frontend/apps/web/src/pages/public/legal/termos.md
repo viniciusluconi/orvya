@@ -42,11 +42,11 @@ O contratante responde pelas instruções e operações realizadas pelas pessoas
 
 ## 5. Escopo, limites e evolução do serviço
 
-A plataforma pode disponibilizar contatos e relacionamento com clientes, atendimentos, processos e demandas, atividades e agenda, fluxos de trabalho, publicações e monitoramento, documentos e modelos, assinaturas eletrônicas, cálculos, honorários e apontamentos de tempo, financeiro, cobranças, relatórios e portal do cliente.
+A plataforma pode disponibilizar contatos e relacionamento com clientes, atendimentos, processos e demandas, atividades e agenda, fluxos de trabalho, publicações e monitoramento, documentos e modelos, cálculos, honorários e apontamentos de tempo, financeiro, cobranças, relatórios e portal do cliente.
 
 Cada recurso está sujeito aos limites informados no plano, como usuários, armazenamento, consultas, monitoramentos e envios. Créditos e adicionais possuem as condições apresentadas na aquisição. O sistema pode bloquear novas operações ao atingir um limite ou exigir contratação adicional; a ultrapassagem não autoriza cobrança de valor não informado e não aceito.
 
-Uma tela, opção de plano ou referência comercial a uma integração não assegura que ela já esteja operacional. O envio por WhatsApp depende de conexão de um provedor e é apresentado como indisponível enquanto essa conexão não existir. Recursos experimentais ou disponibilizados para avaliação podem mudar e devem ser identificados como tais quando oferecidos.
+Uma tela, opção de plano ou referência comercial a uma integração não assegura que ela já esteja operacional. Recursos experimentais ou disponibilizados para avaliação podem mudar e devem ser identificados como tais quando oferecidos.
 
 A Orvya pode corrigir, aprimorar e reorganizar funcionalidades. Alterações que reduzam materialmente o objeto contratado devem ser comunicadas e tratadas conforme o contrato e a legislação, inclusive quanto às medidas cabíveis ao contratante. Não se presume compromisso de desenvolvimento personalizado ou de entrega de uma funcionalidade futura.
 
@@ -78,25 +78,9 @@ Cálculos e memórias dependem dos valores, datas, índices, regras, critérios 
 
 A Orvya deve tratar falhas demonstradas conforme suas obrigações de prestação e suporte. A necessidade de revisão profissional não afasta sua responsabilidade legal por defeitos que lhe sejam imputáveis.
 
-## 8. Assinaturas eletrônicas
+## 8. Assinaturas eletrônicas (recurso descontinuado)
 
-### 8.1. Preparação e envio
-
-O remetente deve possuir legitimidade para encaminhar o documento e tratar os dados dos participantes. Deve conferir arquivo, campos, identidade e contato dos signatários, ordem de assinatura e exigências de confirmação ou envio de documento. Links individuais não devem ser divulgados indiscriminadamente.
-
-### 8.2. Manifestação do signatário e evidências
-
-O signatário deve ler o documento, conferir seus dados e manifestar sua própria vontade. O fluxo pode registrar assinatura ou rubrica, CPF, data de nascimento, confirmação por e-mail, imagens de identificação quando exigidas, IP, navegador, data, hora e registros de integridade. A localização depende de autorização no navegador e constitui evidência complementar.
-
-A declaração apresentada no ato da assinatura possui conteúdo e versão próprios. A disponibilização ou alteração destes termos não reescreve uma declaração já aceita. A pessoa que não concordar com o documento deve utilizar o fluxo de recusa, quando disponível, ou contatar o remetente antes de concluir.
-
-### 8.3. Alcance e limitações
-
-A aptidão jurídica da assinatura depende do tipo de ato, da legislação, da identidade e capacidade dos participantes, das evidências e dos requisitos exigidos pelo destinatário ou pela autoridade competente. O contratante deve verificar se o ato exige assinatura qualificada, certificado ICP-Brasil, reconhecimento, testemunhas ou outra formalidade.
-
-Uma assinatura desenhada ou digitada e um selo de integridade da plataforma não equivalem, por si sós, a assinatura qualificada de cada participante com certificado ICP-Brasil. A coleta de imagens de documento no fluxo atual registra envio e integridade, sem conferir automaticamente a identidade, realizar prova de vida ou assegurar autenticação biométrica.
-
-Não há garantia de aceitação irrestrita por qualquer órgão ou terceiro, nem de impossibilidade de contestação. O contratante e os participantes devem conservar o documento final e as evidências pertinentes e observar as condições aplicáveis a sua apresentação.
+A plataforma não oferece mais o envio de documentos para assinatura eletrônica, nem páginas públicas de assinatura ou de verificação. Vias assinadas já geradas continuam disponíveis como documentos do escritório. Os registros e evidências de assinaturas anteriores são conservados fora do uso da plataforma até sua eliminação definitiva, conforme a Política de Privacidade; a declaração aceita por cada signatário continua regida pelo texto e pela versão vigentes no ato.
 
 ## 9. Dados, conteúdo e propriedade intelectual
 

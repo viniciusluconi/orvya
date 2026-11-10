@@ -145,7 +145,6 @@ export const ICONS = {
   settings: 'settings',
   share: 'share',
   shield: 'shield',
-  signature: 'draw',
   chart_area: 'chart_area',
   chart_line: 'chart_line',
   show_chart: 'show_chart',

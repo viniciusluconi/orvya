@@ -132,7 +132,7 @@ class TenantsTest extends TestCase
         $tenant = $this->criar();
         $service = app(PlanLimitsService::class);
         $l = $service->limits($tenant->id);
-        $this->assertSame(['VIP', 'VIP', 30, 53687091200, 2000, 10, -1], [$l['planCode'], $l['planName'], $l['maxUsers'], $l['storageBytes'], $l['monitoredLawsuits'], $l['publicationNames'], $l['maxSignatureSends']]);
+        $this->assertSame(['VIP', 'VIP', 30, 53687091200, 2000, 10], [$l['planCode'], $l['planName'], $l['maxUsers'], $l['storageBytes'], $l['monitoredLawsuits'], $l['publicationNames']]);
         $tenant->update(['customLimits' => [
             'maxUsers' => ['value' => 3],
             'monitoredLawsuits' => ['value' => 4.9, 'expiresAt' => Carbon::now()->addDay()->toIso8601String()],
@@ -148,7 +148,7 @@ class TenantsTest extends TestCase
     {
         ['tenant' => $tenant] = $this->createTenantWithOwner();
         $l = app(PlanLimitsService::class)->limits($tenant->id);
-        $this->assertSame([null, null, 1, 1073741824, 0, 0, -1], [$l['planCode'], $l['planName'], $l['maxUsers'], $l['storageBytes'], $l['monitoredLawsuits'], $l['publicationNames'], $l['maxSignatureSends']]);
+        $this->assertSame([null, null, 1, 1073741824, 0, 0], [$l['planCode'], $l['planName'], $l['maxUsers'], $l['storageBytes'], $l['monitoredLawsuits'], $l['publicationNames']]);
         $this->assertInstanceOf(\stdClass::class, $l['features']);
     }
 
@@ -198,9 +198,9 @@ class TenantsTest extends TestCase
     {
         ['tenant' => $tenant] = $this->createTenantWithOwner();
         $service = app(PlanLimitsService::class);
-        $service->consume('WHATSAPP_MESSAGES', 2, $tenant->id);
-        $service->consume('WHATSAPP_MESSAGES', 3, $tenant->id);
-        $this->assertSame(5, (int) Db::admin()->table('TenantUsageCounter')->where('tenantId', $tenant->id)->where('metric', 'WHATSAPP_MESSAGES')->where('period', gmdate('Y-m'))->value('value'));
+        $service->consume('TEST_METRIC', 2, $tenant->id);
+        $service->consume('TEST_METRIC', 3, $tenant->id);
+        $this->assertSame(5, (int) Db::admin()->table('TenantUsageCounter')->where('tenantId', $tenant->id)->where('metric', 'TEST_METRIC')->where('period', gmdate('Y-m'))->value('value'));
     }
 
     private function cnj(int $seq): string

@@ -121,26 +121,6 @@ class OfficeController extends Controller
         $this->teams->remove($id);
     }
 
-    // ---- Certificados digitais ----
-
-    public function certificates()
-    {
-        return $this->teams->certificates();
-    }
-
-    public function addCertificate()
-    {
-        $file = $this->uploaded('file', 2 * 1024 * 1024);
-
-        return $this->teams->addCertificate($this->body(Schemas::certificate()), $file);
-    }
-
-    #[HttpCode(204)]
-    public function removeCertificate(string $id)
-    {
-        $this->teams->removeCertificate($id);
-    }
-
     // ---- Manutenção de conta ----
 
     #[HttpCode(200)]

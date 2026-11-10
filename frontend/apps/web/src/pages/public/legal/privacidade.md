@@ -10,7 +10,7 @@ Para assuntos de privacidade, exercício de direitos e comunicação de incident
 
 ## 2. Abrangência e conceitos
 
-Esta política explica o tratamento de dados pessoais na criação e administração de contas, no uso dos módulos da plataforma, no portal do cliente, nos fluxos públicos de assinatura e verificação de documentos, no atendimento e nas integrações efetivamente habilitadas. Aplica-se a representantes dos contratantes, usuários, convidados, clientes dos escritórios, signatários e outras pessoas cujos dados sejam tratados nesses contextos.
+Esta política explica o tratamento de dados pessoais na criação e administração de contas, no uso dos módulos da plataforma, no portal do cliente, no atendimento e nas integrações efetivamente habilitadas. Aplica-se a representantes dos contratantes, usuários, convidados, clientes dos escritórios, signatários e outras pessoas cujos dados sejam tratados nesses contextos.
 
 Dados pessoais são informações relacionadas a uma pessoa natural identificada ou identificável. Tratamento compreende operações como coleta, consulta, armazenamento, organização, compartilhamento e eliminação. Titular é a pessoa a quem os dados se referem. Controlador decide as finalidades e os elementos essenciais do tratamento; operador realiza o tratamento em nome do controlador.
 
@@ -56,15 +56,9 @@ Os módulos financeiros podem tratar honorários, despesas, lançamentos, contas
 
 Operações de pagamento podem envolver Asaas ou Efí Bank, conforme o recurso, a conta e a integração utilizados. As informações enviadas e recebidas se limitam às necessárias à operação, como identificação do pagador, contato, valor e situação da cobrança. Dados inseridos diretamente em ambientes desses fornecedores seguem também suas regras. Não se deve inserir números completos de cartão, códigos de segurança ou credenciais bancárias em comentários e documentos livres.
 
-### 4.5. Assinaturas eletrônicas e evidências
+### 4.5. Assinaturas eletrônicas e evidências (recurso descontinuado)
 
-Nos fluxos de assinatura, podemos tratar nome, e-mail, CPF, data de nascimento, documento apresentado, campos preenchidos, assinatura ou rubrica desenhada ou digitada, códigos de confirmação, eventos de visualização, assinatura ou recusa e a justificativa eventualmente informada. Também registramos data e hora, endereço IP, informações do navegador, identificadores do envelope, hashes dos arquivos e das evidências e a versão da declaração aceita.
-
-Quando o escritório configurar a exigência, o signatário poderá precisar enviar imagens da frente e do verso de seu documento de identificação. O fluxo registra os arquivos e sua integridade; o envio das imagens, por si só, não representa conferência de identidade pela Orvya. O desenho de uma assinatura e a fotografia de um documento não significam, automaticamente, que haja reconhecimento facial, prova de vida ou autenticação biométrica.
-
-A localização precisa somente é obtida se a pessoa autorizar no navegador, no momento da assinatura. Podem ser registradas latitude, longitude e precisão, ou apenas a situação da tentativa, como autorização negada ou indisponibilidade. A recusa de localização não impede, por si só, a conclusão da assinatura no fluxo atual. A localização tem caráter complementar e não é monitorada continuamente por esse recurso.
-
-O escritório remetente e as pessoas autorizadas podem acessar o documento e as evidências correspondentes. A consulta pública de verificação permite conferir informações de autenticidade e integridade conforme os dados apresentados no fluxo; não deve ser usada como meio de divulgar irrestritamente a carteira do escritório. Links de assinatura são individuais e devem ser protegidos por seus destinatários.
+O envio de documentos para assinatura eletrônica foi descontinuado. Dados tratados em assinaturas anteriores (nome, e-mail, CPF, data de nascimento, imagens de documento, assinatura ou rubrica, códigos, eventos, endereço IP, navegador, localização autorizada e hashes de arquivos e evidências) deixaram de ser acessíveis pela plataforma e são conservados apenas para preservação da prova e cumprimento de obrigações, até a eliminação definitiva. As vias assinadas já geradas continuam como documentos do escritório. Pedidos de titulares sobre esses dados seguem os canais desta política.
 
 ### 4.6. Integrações, certificados e credenciais
 
@@ -108,7 +102,7 @@ O escritório deve limitar informações de processos em segredo de justiça e d
 
 ### 7.1. Pessoas autorizadas pelo escritório
 
-Usuários, equipes, administradores e clientes com acesso ao portal visualizam informações segundo vínculos e permissões. Convites, compartilhamentos, documentos enviados e links de agenda ou assinatura podem tornar dados acessíveis aos respectivos destinatários. O administrador deve revisar o alcance desses acessos, inclusive em desligamentos e mudanças de equipe.
+Usuários, equipes, administradores e clientes com acesso ao portal visualizam informações segundo vínculos e permissões. Convites, compartilhamentos, documentos enviados e links de agenda podem tornar dados acessíveis aos respectivos destinatários. O administrador deve revisar o alcance desses acessos, inclusive em desligamentos e mudanças de equipe.
 
 ### 7.2. Fornecedores necessários à operação
 
@@ -120,7 +114,7 @@ Uma consulta judicial pode transmitir à fonte os critérios necessários à pes
 
 O login com Google utiliza os dados necessários à autenticação autorizada. Essa modalidade, por si só, não concede acesso geral a e-mails, arquivos ou agendas da conta Google. Recursos adicionais, se disponibilizados, dependem de permissões específicas e informação própria.
 
-Os conectores financeiros compartilham informações necessárias à emissão, atualização e conciliação de cobranças. Links de ajuda, vídeos e páginas externas podem levar a ambientes administrados por terceiros. A integração com WhatsApp depende de provedor efetivamente conectado; sua indicação no plano não significa que o envio de mensagens já esteja disponível.
+Os conectores financeiros compartilham informações necessárias à emissão, atualização e conciliação de cobranças. Links de ajuda, vídeos e páginas externas podem levar a ambientes administrados por terceiros.
 
 ### 7.4. Exigências legais e reorganização empresarial
 

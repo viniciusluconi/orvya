@@ -5,8 +5,8 @@ import { Badge, Banner, Button, DescriptionList, Disclosure, Field, TextInput, u
 import { api, errorMessage } from '@/lib/api';
 import { bytes, dateTime } from '@/lib/format';
 import { ActionModal, StatusBadge, useSaPerms } from '../../ui';
-import { AsaasModal, GoogleModal, MapsModal, SmtpModal, StorageModal, TenantsAccountsModal } from './modals';
-import { COPY_STATUS_LABEL, copyActive, IntegrationCard, Seal, testSeal, type IntegrationTest, type Integrations, type MapsView, type StorageView } from './shared';
+import { AsaasModal, GoogleModal, SmtpModal, StorageModal, TenantsAccountsModal } from './modals';
+import { COPY_STATUS_LABEL, copyActive, IntegrationCard, Seal, testSeal, type IntegrationTest, type Integrations, type StorageView } from './shared';
 
 type Row = [ReactNode, ReactNode];
 const code = (value: string | null | undefined) => (value ? <code className="break-all">{value}</code> : '—');
@@ -265,43 +265,3 @@ export function GoogleTab({ google, test }: { google: Integrations['google']; te
   );
 }
 
-export function MapsTab({ maps, test }: { maps?: MapsView; test: IntegrationTest }) {
-  const perms = useSaPerms();
-  const [modal, setModal] = useState<'edit' | 'remove' | null>(null);
-  const remove = useRemoval('/superadmin/integrations/maps', 'Removendo a chave do Google Maps…', 'Google Maps desativado e chave removida.', () => setModal(null));
-  if (!maps) return <Banner>A API em execução ainda não oferece a integração com o Google Maps. Ela aparece aqui após a próxima atualização do sistema.</Banner>;
-  const seal = maps.active ? testSeal(test, maps.lastTest ? (maps.lastTest.ok ? 'verified' : 'error') : 'ok') : 'off';
-  return (
-    <>
-      <IntegrationCard
-        title="Google Maps"
-        seal={<Seal label={!maps.active && maps.keyMasked ? 'Desativado' : undefined} state={seal} />}
-        actions={
-          <>
-            {perms.canWrite && maps.source !== 'env' && <Button size="sm" onClick={() => setModal('edit')}>Configurar</Button>}
-            {maps.keyMasked && <Button size="sm" variant="outline" loading={test.pending} onClick={() => test.run(undefined)}>Testar chave</Button>}
-            {perms.canWrite && maps.source === 'db' && <Button size="sm" variant="link" onClick={() => setModal('remove')}>Remover</Button>}
-          </>
-        }
-      >
-        <p className="muted m-0">Endereço e minimapa da localização de quem assinou, no relatório de evidências do PDF assinado. Sem a chave, o relatório traz só as coordenadas.</p>
-        {maps.source === 'env' && <p className="muted m-0">Definida no arquivo de configuração do servidor.</p>}
-        <DescriptionList items={[
-          ['Situação', maps.active ? 'Ativo nas evidências de assinatura' : maps.keyMasked ? 'Desativado' : 'Não configurado'],
-          ['Último teste', lastTestLabel(maps.lastTest)],
-        ]} />
-        <Disclosure title="Dados técnicos da configuração no Google">
-          <DescriptionList items={[
-            ['Chave de API', maps.keyMasked ?? '—'],
-            ['Recursos', [maps.geocoding && 'Endereço (Geocoding API)', maps.staticMaps && 'Minimapa (Maps Static API)'].filter(Boolean).join(' · ') || '—'],
-            ['APIs a ativar', maps.apis.join(', ')],
-          ]} />
-        </Disclosure>
-      </IntegrationCard>
-      {modal === 'edit' && <MapsModal current={maps} onClose={() => setModal(null)} />}
-      <ActionModal open={modal === 'remove'} onClose={() => setModal(null)} title="Remover a chave do Google Maps?" risk="danger" confirmLabel="Remover" loading={remove.isPending} onConfirm={() => remove.mutate()}>
-        <p className="m-0">Os próximos PDFs assinados trazem só as coordenadas de quem assinou, sem endereço nem minimapa. Os PDFs já selados não mudam.</p>
-      </ActionModal>
-    </>
-  );
-}

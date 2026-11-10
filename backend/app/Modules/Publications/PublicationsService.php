@@ -58,9 +58,9 @@ class PublicationsService
 
     // ------------------------------------------------------------------ pesquisas
 
-    public function listSearches(?string $kind = null): array
+    public function listSearches(): array
     {
-        $rows = PublicationSearch::query()->when($kind !== null, static fn ($q) => $q->where('kind', $kind))->orderByDesc('createdAt')->get();
+        $rows = PublicationSearch::query()->orderByDesc('createdAt')->get();
         $summary = $this->limits->summary();
 
         return ['items' => $rows, 'limit' => $summary['limits']['publicationNames'], 'used' => $summary['usage']['publicationNames'], 'provider' => ['name' => $this->provider->name, 'automatic' => $this->provider->automatic]];
@@ -87,7 +87,6 @@ class PublicationsService
             'cpf' => $b['cpf'],
             'scope' => $b['scope'],
             'states' => $b['scope'] === 'ALL' ? [] : $b['states'],
-            'courtCodes' => $b['kind'] === 'INTIMACAO' ? $b['courtCodes'] : [],
             'recipientIds' => array_values(array_unique($b['recipientIds'])),
             'isActive' => $b['isActive'],
         ];

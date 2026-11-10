@@ -26,10 +26,6 @@ class RequestContext
         $response = $next($request);
 
         $response->headers->set('X-Request-Id', $requestId);
-        if (str_starts_with($request->getPathInfo(), '/api/v1/public/signatures')) {
-            $response->headers->set('Cache-Control', 'private, no-store');
-            $response->headers->set('Referrer-Policy', 'no-referrer');
-        }
         foreach ([
             'Cross-Origin-Opener-Policy' => 'same-origin',
             'Cross-Origin-Resource-Policy' => 'same-site',

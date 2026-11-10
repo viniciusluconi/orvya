@@ -2,9 +2,9 @@
 
 Gerada por `scripts/tools/coverage.mjs`: compara as rotas e jobs do código original com os registrados no Laravel. Estados: não iniciado, em implementação, implementado, validado ou bloqueado. "Validado" depende de testes executados e é definido em `docs/inventario/estados.json`.
 
-**Removido:** acquisition (8 rotas), assistant (56 rotas) e 9 models desses módulos; não entram nos totais.
+**Removido:** acquisition (8 rotas), assistant (56 rotas), signatures (26 rotas), rotas avulsas em office (3), superadmin (3) e 17 models; não entram nos totais.
 
-**Rotas:** 745 de 745 presentes; 0 com divergência de autorização ou status. **Jobs:** 62 de 62 registrados. **Models:** 117 de 117 gerados.
+**Rotas:** 713 de 713 presentes; 0 com divergência de autorização ou status. **Jobs:** 59 de 59 registrados. **Models:** 109 de 109 gerados.
 
 | Módulo | Rotas originais | Presentes | Divergências | Estado |
 | --- | ---: | ---: | ---: | --- |
@@ -30,7 +30,7 @@ Gerada por `scripts/tools/coverage.mjs`: compara as rotas e jobs do código orig
 | matters | 45 | 45 | 0 | implementado |
 | me | 14 | 14 | 0 | implementado |
 | monitors | 14 | 14 | 0 | implementado |
-| office | 26 | 26 | 0 | implementado |
+| office | 23 | 23 | 0 | implementado |
 | ops | 74 | 74 | 0 | implementado |
 | plans | 12 | 12 | 0 | implementado |
 | portal | 8 | 8 | 0 | implementado |
@@ -38,9 +38,9 @@ Gerada por `scripts/tools/coverage.mjs`: compara as rotas e jobs do código orig
 | reports | 3 | 3 | 0 | implementado |
 | search | 5 | 5 | 0 | implementado |
 | search-api | 25 | 25 | 0 | implementado |
-| signatures | 26 | 26 | 0 | implementado |
+| signatures | 26 | 0 | 0 | removido (decisão do usuário: assinatura digital descontinuada; dados em arquivo_descontinuado) |
 | subscription | 58 | 58 | 0 | implementado |
-| superadmin | 105 | 105 | 0 | implementado |
+| superadmin | 102 | 102 | 0 | implementado |
 | workflows | 7 | 7 | 0 | implementado |
 | workspace | 6 | 6 | 0 | implementado |
 

@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { PageHeader, Tabs } from '@orvya/ui';
 import { usePerms } from '@/lib/auth';
 
-export type AdminTabKey = 'office' | 'teams' | 'access' | 'publications' | 'templates' | 'integrations' | 'certificates' | 'security' | 'workflows' | 'tables' | 'plan';
+export type AdminTabKey = 'office' | 'teams' | 'access' | 'publications' | 'templates' | 'integrations' | 'security' | 'workflows' | 'tables' | 'plan';
 
 /**
  * Abas que ficam em outros módulos: a página do módulo repete o cabeçalho e as abas das configurações.
@@ -25,7 +25,6 @@ export function useAdminTabItems() {
     { key: 'plan', label: 'Plano de uso', hidden: !perms.can('plan.manage') },
     { key: 'templates', label: 'Modelos de documento' },
     { key: 'integrations', label: 'Integrações' },
-    { key: 'certificates', label: 'Certificado Digital' },
     { key: 'security', label: 'Segurança' },
     { key: 'workflows', label: 'Workflows', hidden: !perms.feature('workflows') },
 

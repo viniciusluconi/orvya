@@ -44,14 +44,12 @@ const office = [
   'admin/office',
   'admin/teams',
   'admin/tables',
-  'admin/certificates',
   'admin/security',
   'plan',
   'lawsuit-search/new',
   'lawsuit-search/results',
   'search?q=Silva',
   'integrations',
-  'integrations/whatsapp',
   'support',
 ].map((path) => `/app/${path}`);
 const admin = [

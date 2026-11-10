@@ -75,17 +75,18 @@ class GlobalSeederTest extends TestCase
 
         $this->assertSame(12, Plan::admin()->count());
         $this->assertSame(24, PlanPrice::admin()->count());
-        $this->assertSame(22, PlanAddon::admin()->count());
+        $this->assertSame(11, PlanAddon::admin()->count());
+        $this->assertSame(0, PlanAddon::admin()->where('type', 'WHATSAPP_INTEGRATION')->count());
         $up = Plan::admin()->where('code', 'UP')->firstOrFail();
         $this->assertSame([2, '10737418240', 150, 1, 10], [$up->maxUsers, $up->storageBytes, $up->monitoredLawsuits, $up->publicationNames, $up->trialDays]);
-        $this->assertEqualsCanonicalizing(['signatures' => true, 'financial' => true, 'kanban' => true, 'workflows' => true, 'publications' => true, 'customerPortal' => true, 'billing' => true], $up->features);
+        $this->assertEqualsCanonicalizing(['financial' => true, 'kanban' => true, 'workflows' => true, 'publications' => true, 'customerPortal' => true, 'billing' => true], $up->features);
         $light = Plan::admin()->where('code', 'LIGHT_1GB')->firstOrFail();
         $this->assertFalse($light->features['financial']);
         $this->assertSame('Mais escolhido pelos escritórios', Plan::admin()->where('code', 'SMART')->value('highlightTag'));
 
-        $this->assertSame(7, FeatureFlag::admin()->count());
+        $this->assertSame(6, FeatureFlag::admin()->count());
         $this->assertTrue((bool) FeatureFlag::admin()->where('key', 'kanban')->value('enabledGlobal'));
-        $this->assertFalse((bool) FeatureFlag::admin()->where('key', 'whatsapp')->value('enabledGlobal'));
+        $this->assertNull(FeatureFlag::admin()->find('whatsapp'));
 
         $this->assertEqualsCanonicalizing(['reminderDays' => [1, 5], 'suspendAfterDays' => 15, 'cancelAfterDays' => 60], GlobalSetting::admin()->findOrFail('billing.dunning')->value);
         $this->assertSame('VIP', GlobalSetting::admin()->findOrFail('signup.trialPlanCode')->value);
@@ -96,7 +97,7 @@ class GlobalSeederTest extends TestCase
     {
         $before = [Court::admin()->count(), StakeholderRole::admin()->whereNull('tenantId')->count(), Holiday::admin()->whereNull('tenantId')->count(), Plan::admin()->count(), PlanPrice::admin()->count(), PlanAddon::admin()->count(), FeatureFlag::admin()->count()];
         (new GlobalSeeder)->run();
-        $this->assertSame([220, 51, 91, 12, 24, 22, 7], $before);
+        $this->assertSame([220, 51, 91, 12, 24, 11, 6], $before);
         $this->assertSame($before, [Court::admin()->count(), StakeholderRole::admin()->whereNull('tenantId')->count(), Holiday::admin()->whereNull('tenantId')->count(), Plan::admin()->count(), PlanPrice::admin()->count(), PlanAddon::admin()->count(), FeatureFlag::admin()->count()]);
     }
 }

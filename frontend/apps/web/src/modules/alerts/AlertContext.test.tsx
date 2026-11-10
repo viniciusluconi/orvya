@@ -106,10 +106,8 @@ describe('vínculo completo das notificações', () => {
     expect(await loadAlertContext({ kind: 'bill', id: 'bill' }, new AbortController().signal)).toBe(`Fatura nº 12 · Ana Silva · ${label}`);
   });
 
-  it('inclui o processo do documento assinado e o nome do contato do portal', async () => {
-    vi.mocked(api.get).mockResolvedValueOnce({ title: 'Procuração', documentId: 'doc' }).mockResolvedValueOnce({ matter: { id: matter.id } }).mockResolvedValueOnce({ matter }).mockResolvedValueOnce({ name: 'Ana Silva' });
-    const signal = new AbortController().signal;
-    expect(await loadAlertContext({ kind: 'signature', id: 'envelope' }, signal)).toBe(`Procuração · ${label}`);
-    expect(await loadAlertContext({ kind: 'contact', id: 'contact' }, signal)).toBe('Ana Silva');
+  it('inclui o nome do contato do portal', async () => {
+    vi.mocked(api.get).mockResolvedValueOnce({ name: 'Ana Silva' });
+    expect(await loadAlertContext({ kind: 'contact', id: 'contact' }, new AbortController().signal)).toBe('Ana Silva');
   });
 });

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { PUBLICATION_SCOPE_LABEL } from '@orvya/shared';
-import { Icon, Badge, Banner, Button, EmptyState, IconButton, PageHeader, SecondarySidebar, useConfirm, useToast, COLUMN_WIDTH } from '@orvya/ui';
+import { Icon, Badge, Banner, Button, EmptyState, IconButton, PageHeader, useConfirm, useToast, COLUMN_WIDTH } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { dateTime } from '@/lib/format';
@@ -11,9 +11,7 @@ import { useMembers } from '@/lib/lookups';
 import { SearchFormModal } from './SearchFormModal';
 import type { PublicationSearch } from './types';
 
-type Tab = 'DIARIO' | 'INTIMACAO';
-
-/** Configuração de publicações (engrenagem em Publicações): Publicações Orvya | Intimações eletrônicas. */
+/** Configuração de publicações (engrenagem em Publicações): nomes pesquisados nos diários oficiais. */
 export default function PublicationSettingsPage() {
   const navigate = useNavigate();
   const perms = usePerms();
@@ -21,11 +19,10 @@ export default function PublicationSettingsPage() {
   const toast = useToast();
   const confirm = useConfirm();
   const { name } = useMembers();
-  const [tab, setTab] = useState<Tab>('DIARIO');
   const [form, setForm] = useState<{ initial: PublicationSearch | null } | null>(null);
   const q = useQuery({
-    queryKey: ['publication-searches', tab],
-    queryFn: ({ signal }: { signal: AbortSignal }) => api.get<{ items: PublicationSearch[]; limit: number; used: number; provider: { name: string; automatic: boolean } }>('/publication-searches', { kind: tab }, { signal }),
+    queryKey: ['publication-searches'],
+    queryFn: ({ signal }: { signal: AbortSignal }) => api.get<{ items: PublicationSearch[]; limit: number; used: number; provider: { name: string; automatic: boolean } }>('/publication-searches', undefined, { signal }),
     enabled: perms.can('publications.access'),
   });
   const del = useMutation({
@@ -45,12 +42,12 @@ export default function PublicationSettingsPage() {
       <PageHeader
         title="Configurar publicações"
         actions={
-          <Button onClick={() => setForm({ initial: null })} disabled={perms.readOnly || (tab === 'DIARIO' && full)}>
-            {tab === 'DIARIO' ? 'Cadastrar nome' : 'Adicionar acesso'}
+          <Button onClick={() => setForm({ initial: null })} disabled={perms.readOnly || full}>
+            Cadastrar nome
           </Button>
         }
       />
-      <SecondarySidebar<Tab> value={tab} onChange={setTab} ariaLabel="Tipos de publicação" items={[{ key: 'DIARIO', label: 'Publicações Orvya' }, { key: 'INTIMACAO', label: 'Intimações eletrônicas' }]}>
+      <div className="flex flex-col gap-5">
         {data && (
           <p className="muted" style={{ margin: 0 }}>
             Você utiliza <strong>{data.used}</strong> de <strong>{data.limit}</strong> nomes de pesquisa disponíveis no seu plano.
@@ -68,18 +65,18 @@ export default function PublicationSettingsPage() {
         {q.isLoading ? null : !data?.items.length ? (
           <EmptyState
             illustration="publications"
-            title={tab === 'DIARIO' ? 'Você ainda não cadastrou nomes para receber publicações' : 'Você ainda não cadastrou acessos para intimações eletrônicas'}
-            description={tab === 'DIARIO' ? 'Cadastre o nome e a OAB que deseja acompanhar nos diários oficiais.' : 'Informe o nome de pesquisa e os tribunais em que você recebe intimações eletrônicas.'}
+            title="Você ainda não cadastrou nomes para receber publicações"
+            description="Cadastre o nome e a OAB que deseja acompanhar nos diários oficiais."
             action={
-              <Button onClick={() => setForm({ initial: null })} disabled={perms.readOnly || (tab === 'DIARIO' && full)}>
-                {tab === 'DIARIO' ? 'Cadastrar nome' : 'Adicionar acesso'}
+              <Button onClick={() => setForm({ initial: null })} disabled={perms.readOnly || full}>
+                Cadastrar nome
               </Button>
             }
           />
         ) : (
           <>
             <Table<PublicationSearch>
-              selectionScope={tab}
+              selectionScope="publication-searches"
               onBulkComplete={() => qc.invalidateQueries({ queryKey: ['publication-searches'] })}
               bulkActions={perms.readOnly ? [] : [{ label: 'Excluir pesquisas', danger: true, run: row => api.del(`/publication-searches/${row.id}`) }]}
               rowKey={(r) => r.id}
@@ -87,7 +84,7 @@ export default function PublicationSettingsPage() {
               columns={[
                 { key: 'name', header: 'Nome', render: (r) => <><strong>{r.name}</strong><div className="muted" >{r.personKind === 'PF' ? 'Pessoa física' : 'Pessoa jurídica'}{r.homonymRisk ? ' · possui homônimos' : ''}</div></> },
                 { key: 'oab', header: 'OAB', width: COLUMN_WIDTH.code, render: (r) => (r.oabNumber ? `${r.oabNumber}/${r.oabUf}` : '—') },
-                { key: 'scope', header: tab === 'DIARIO' ? 'Abrangência' : 'Tribunais', render: (r) => (tab === 'DIARIO' ? `${PUBLICATION_SCOPE_LABEL[r.scope]}${r.states.length ? `: ${r.states.join(', ')}` : ''}` : r.courtCodes.join(', ')) },
+                { key: 'scope', header: 'Abrangência', render: (r) => `${PUBLICATION_SCOPE_LABEL[r.scope]}${r.states.length ? `: ${r.states.join(', ')}` : ''}` },
                 { key: 'rec', header: 'Quem recebe', width: COLUMN_WIDTH.person, render: (r) => r.recipientIds.map((id) => name(id)).join(', ') },
                 {
                   key: 'status',
@@ -116,10 +113,9 @@ export default function PublicationSettingsPage() {
             />
           </>
         )}
-      </SecondarySidebar>
+      </div>
       {form && (
         <SearchFormModal
-          kind={tab}
           initial={form.initial}
           onClose={() => setForm(null)}
           onSaved={() => {

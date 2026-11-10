@@ -28,9 +28,7 @@ export interface PlanCardData {
   storageBytes: string | number;
   monitoredLawsuits: number;
   publicationNames: number;
-  maxSignatureSends?: number;
   features?: Record<string, boolean>;
-  whatsappEnabled?: boolean;
   prices: {
     MONTHLY?: { value: string; promoValue?: string | null; promoEndsAt?: string | null } | null;
     YEARLY?: { value: string; promoValue?: string | null; promoEndsAt?: string | null } | null;
@@ -57,13 +55,6 @@ export function limitLines(p: PlanCardData): string[] {
       ? `${p.publicationNames} ${p.publicationNames === 1 ? 'nome' : 'nomes'} para publicações`
       : 'Sem busca de publicações',
   ];
-  if (p.whatsappEnabled) lines.push('Integração WhatsApp inclusa');
-  if (p.maxSignatureSends !== undefined && p.features?.signatures === true)
-    lines.push(
-      p.maxSignatureSends === -1
-        ? 'Envios de assinatura ilimitados'
-        : `${p.maxSignatureSends.toLocaleString('pt-BR')} envios de assinatura por mês`,
-    );
   return lines;
 }
 

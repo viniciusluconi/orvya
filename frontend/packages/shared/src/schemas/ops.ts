@@ -213,7 +213,7 @@ const RESERVED_LABEL = /^(orvya\.|com\.docker\.compose\.)/;
 
 /**
  * Fonte única dos recursos da plataforma: agente, api e web usam estas regras, inclusive com um `agent.json` antigo.
- * O Compose gera `<projeto>_<recurso>` (orvya_ops, orvya_internal, orvya_pgdata-local, orvya_pades-certificate...),
+ * O Compose gera `<projeto>_<recurso>` (orvya_ops, orvya_internal, orvya_pgdata-local, orvya_miniodata...),
  * então o prefixo cobre recursos novos sem lista por nome. A rede orvya_apps é a de aplicações do doc 06 §C.
  */
 const PROTECTED_PROJECTS = ['orvya'];

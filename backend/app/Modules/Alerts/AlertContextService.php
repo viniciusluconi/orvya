@@ -11,7 +11,6 @@ use App\Models\Bill;
 use App\Models\Contact;
 use App\Models\LawsuitMonitor;
 use App\Models\Matter;
-use App\Models\SignatureEnvelope;
 use App\Modules\Activities\ActivityUtils;
 
 /** Contexto do vínculo em todas as categorias; consultas em lote e sempre sob as permissões atuais (alert-context.service.ts). */
@@ -31,8 +30,8 @@ class AlertContextService
 
             return is_array($value) ? ($value[0] ?? null) : $value;
         };
-        if (preg_match('~^/app/(matters|contacts|assinaturas)/([\w-]+)(?:/|$)~D', $path, $detail)) {
-            return ['kind' => ['matters' => 'matter', 'contacts' => 'contact', 'assinaturas' => 'signature'][$detail[1]], 'id' => $detail[2]];
+        if (preg_match('~^/app/(matters|contacts)/([\w-]+)(?:/|$)~D', $path, $detail)) {
+            return ['kind' => ['matters' => 'matter', 'contacts' => 'contact'][$detail[1]], 'id' => $detail[2]];
         }
         if (in_array($path, ['/app/workspace', '/app/calendar'], true) && Js::truthy($param('activity'))) {
             return ['kind' => 'activity', 'id' => $param('activity')];
@@ -73,9 +72,6 @@ class AlertContextService
         $searches = $ids('search') ? LawsuitMonitor::query()->whereIn('id', $ids('search'))->get(['id', 'cnjNumber', 'oabNumber', 'oabUf', 'matterId']) : collect();
         $contacts = $ids('contact') ? Contact::query()->whereIn('id', $ids('contact'))->whereNull('deletedAt')->get(['id', 'name']) : collect();
         $bills = $ids('bill') && Permissions::can($member, 'financial.access') ? Bill::query()->whereIn('id', $ids('bill'))->with('client:id,name')->get(['id', 'number', 'clientId']) : collect();
-        $signatures = $ids('signature')
-            ? SignatureEnvelope::query()->whereIn('id', $ids('signature'))->whereNull('deletedAt')->where(ActivityUtils::visibleEnvelopeDocumentsWhere($member))->with('document:id,matterId')->get(['id', 'title', 'documentId'])
-            : collect();
 
         $contexts = [];
         foreach ($activities as $row) {
@@ -89,9 +85,6 @@ class AlertContextService
         }
         foreach ($bills as $row) {
             $contexts["bill:{$row->id}"] = ['contextLabel' => "Fatura nº {$row->number} · {$row->client->name}"];
-        }
-        foreach ($signatures as $row) {
-            $contexts["signature:{$row->id}"] = ['contextLabel' => $row->title, 'matterId' => $row->document->matterId];
         }
         $contextMatters = [];
         foreach ($contexts as $context) {

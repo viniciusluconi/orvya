@@ -185,7 +185,7 @@ export default function PublicationsPage() {
       ) : isEmpty ? (
         <EmptyState
           illustration="publications"
-          title="Receba e trate as publicações e intimações eletrônicas do seu escritório"
+          title="Receba e trate as publicações do seu escritório"
           description="Cadastre os nomes que deseja acompanhar nos diários oficiais. As publicações chegam aqui para você atribuir a processos, gerar prazos e audiências, ou descartar."
           action={
             <div className="row" style={{ justifyContent: 'center' }}>

@@ -288,16 +288,6 @@ final class Schemas
         ]);
     }
 
-    public static function googleMapsSettings(): Schema
-    {
-        return Z::object([
-            'enabled' => Z::boolean(),
-            'apiKey' => Z::string()->trim()->max(200)->optional()->nullable(),
-            'geocoding' => Z::boolean()->default(true),
-            'staticMaps' => Z::boolean()->default(true),
-        ])->refine(static fn ($v) => ! $v['enabled'] || $v['geocoding'] || $v['staticMaps'], ['path' => ['geocoding'], 'message' => 'Ligue ao menos um recurso.']);
-    }
-
     public static function asaasPlatform(): Schema
     {
         return Z::object([

@@ -5,7 +5,7 @@ import { Checkbox, DescriptionList, Disclosure, EmptyState, Field, FormRow, Moda
 import { api, errorMessage } from '@/lib/api';
 import { date, dateTime } from '@/lib/format';
 import { ActionModal, ErrorCard, TenantLink, type AdminPage } from '../../ui';
-import type { Integrations, MapsView, StorageView } from './shared';
+import type { Integrations, StorageView } from './shared';
 
 const ACCOUNT_STATUS_LABEL: Record<string, string> = { ACTIVE: 'Ativo', WEBHOOK_PENDING: 'Notificações pendentes', ERROR: 'Com erro' };
 
@@ -216,44 +216,6 @@ export function GoogleModal({ current, onClose }: { current: Integrations['googl
   );
 }
 
-export function MapsModal({ current, onClose }: { current: MapsView; onClose: () => void }) {
-  const toast = useToast();
-  const qc = useQueryClient();
-  const [enabled, setEnabled] = useState(current.keyMasked ? current.enabled : true);
-  const [apiKey, setApiKey] = useState('');
-  const [geocoding, setGeocoding] = useState(current.geocoding);
-  const [staticMaps, setStaticMaps] = useState(current.staticMaps);
-  const m = useMutation({
-    mutationFn: () => api.put('/superadmin/integrations/maps', { enabled, apiKey: apiKey.trim() || null, geocoding, staticMaps }),
-    onMutate: () => toast.loading('Validando e salvando o Google Maps…'),
-    onSuccess: (_r, _v, id) => {
-      toast.success('Google Maps salvo.', { id });
-      qc.invalidateQueries({ queryKey: ['sa', 'integrations'] });
-      onClose();
-    },
-    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
-  });
-  const keyOk = !apiKey.trim() || /^AIza[\w-]{30,}$/.test(apiKey.trim());
-  return (
-    <ActionModal open onClose={onClose} title="Configurar Google Maps" risk="warning" confirmLabel="Salvar" loading={m.isPending} onConfirm={() => m.mutate()} disabled={!keyOk || (!current.keyMasked && !apiKey.trim()) || (enabled && !geocoding && !staticMaps)} width={640}>
-      <p className="muted m-0">
-        No Google Cloud Console (APIs e serviços › Credenciais), crie uma chave de API e ative a Geocoding API e a Maps Static API. A chave é usada só pelo servidor: restrinja-a por IP do servidor e a essas duas APIs. Antes de salvar, o Orvya consulta o Google com a chave informada.
-      </p>
-      <Field label="Situação" required>
-        <RadioGroup value={enabled ? 'ON' : 'OFF'} onChange={(v) => setEnabled(v === 'ON')} options={[{ value: 'ON', label: 'Ativo nas evidências de assinatura' }, { value: 'OFF', label: 'Desativado' }]} />
-      </Field>
-      <Field label="Chave de API" required={!current.keyMasked} htmlFor="maps-key" error={keyOk ? null : 'A chave de API do Google começa com AIza.'} hint={current.keyMasked ? `Atual: ${current.keyMasked}. Deixe em branco para manter.` : 'Guardada cifrada; nunca é exibida novamente.'}>
-        <TextInput id="maps-key" type="password" autoComplete="new-password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} invalid={!keyOk} />
-      </Field>
-      <Field label="Recursos" error={enabled && !geocoding && !staticMaps ? 'Ligue ao menos um recurso.' : null}>
-        <div className="stack-sm">
-          <Checkbox checked={geocoding} onCheckedChange={(c) => setGeocoding(c === true)} label="Consultar o endereço (Geocoding API)" />
-          <Checkbox checked={staticMaps} onCheckedChange={(c) => setStaticMaps(c === true)} label="Gerar o minimapa (Maps Static API)" />
-        </div>
-      </Field>
-    </ActionModal>
-  );
-}
 
 interface AccountRow {
   tenant: { id: string; name: string };

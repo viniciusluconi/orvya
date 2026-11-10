@@ -20,7 +20,7 @@ const GUIDES: { art: Art; title: string; tip: string; to: string; action: string
   { art: 'processos', title: 'Processos', tip: 'Cadastre ou busque processos no tribunal e acompanhe andamentos, prazos e audiências em um só lugar.', to: '/app/matters', action: 'Abrir processos' },
   { art: 'agenda', title: 'Agenda', tip: 'Organize tarefas, eventos, prazos e audiências em lista, por semana ou por mês e delegue para a equipe.', to: '/app/calendar', action: 'Abrir agenda' },
   { art: 'contatos', title: 'Contatos e CRM', tip: 'Mantenha clientes e partes organizados e acompanhe cada atendimento no quadro do CRM.', to: '/app/contacts', action: 'Abrir contatos' },
-  { art: 'documentos', title: 'Documentos', tip: 'Gere documentos a partir de modelos, guarde arquivos e envie para assinatura digital.', to: '/app/documents', action: 'Abrir documentos' },
+  { art: 'documentos', title: 'Documentos', tip: 'Gere documentos a partir de modelos, e guarde arquivos.', to: '/app/documents', action: 'Abrir documentos' },
 ];
 
 /** Guias e vídeos de uso. O chat do Assistente de IA não faz parte desta versão (decisão do responsável). */

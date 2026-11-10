@@ -5,25 +5,20 @@ namespace App\Modules\Office;
 use App\Core\Context\Ctx;
 use App\Core\Database\Db;
 use App\Core\Errors\Errors;
-use App\Core\Http\UploadFile;
 use App\Core\Services\AuditService;
-use App\Core\Services\StorageService;
-use App\Core\Support\Crypto;
 use App\Core\Support\MemberIdentity;
 use App\Models\Activity;
-use App\Models\DigitalCertificate;
 use App\Models\Matter;
 use App\Models\Membership;
 use App\Models\Team;
 use App\Models\TeamMember;
 use App\Models\User;
 use Collator;
-use Throwable;
 
-/** Equipes (Admin › Equipe) e Certificados digitais A1 (Admin › Certificado Digital). */
+/** Equipes (Admin › Equipe). */
 class TeamsService
 {
-    public function __construct(private AuditService $audit, private StorageService $storage) {}
+    public function __construct(private AuditService $audit) {}
 
     /** @param list<string> $userIds @return array<string, string> */
     private function names(array $userIds): array
@@ -130,65 +125,5 @@ class TeamsService
             Team::query()->where('id', $id)->delete();
             $this->audit->log(['action' => 'team.delete', 'entity' => 'Team', 'entityId' => $id, 'before' => $before], 'pgsql');
         });
-    }
-
-    // ---------------- Certificados ----------------
-
-    public function certificates(): array
-    {
-        // Senha e arquivo nunca são retornados.
-        return DigitalCertificate::query()->orderByDesc('createdAt')->get()->map(static fn ($row) => self::certificateView($row))->all();
-    }
-
-    private static function certificateView(DigitalCertificate $row): array
-    {
-        $view = $row->toArray();
-        unset($view['passwordEnc'], $view['storageKey']);
-
-        return $view;
-    }
-
-    public function addCertificate(array $input, ?UploadFile $file): array
-    {
-        if (! $file) {
-            throw Errors::field('file', 'Selecione o arquivo do certificado (.pfx ou .p12).');
-        }
-        if (! preg_match('/\.(pfx|p12)$/iD', $file->originalname)) {
-            throw Errors::field('file', 'Formato inválido. Envie um arquivo .pfx ou .p12.');
-        }
-        if ($file->size > 1024 * 1024) {
-            throw Errors::field('file', 'O arquivo deve ter no máximo 1 MB.');
-        }
-        $tenantId = Ctx::tenantId();
-        $key = $this->storage->key($tenantId, 'certificates', $file->originalname.'.enc');
-        $this->storage->put($key, Crypto::encryptBuffer($file->buffer), 'application/octet-stream');
-        $row = Db::tx(function () use ($tenantId, $input, $key) {
-            $created = DigitalCertificate::query()->create([
-                'tenantId' => $tenantId, 'label' => $input['label'], 'storageKey' => $key, 'passwordEnc' => Crypto::encrypt($input['password']),
-                'oabUf' => $input['oabUf'] ?? null, 'oabNumber' => $input['oabNumber'] ?? null,
-            ]);
-            $this->audit->log(['action' => 'certificate.create', 'entity' => 'DigitalCertificate', 'entityId' => $created->id, 'after' => ['label' => $created->label, 'oabUf' => $created->oabUf, 'oabNumber' => $created->oabNumber]], 'pgsql');
-
-            return $created;
-        });
-
-        return self::certificateView($row);
-    }
-
-    public function removeCertificate(string $id): void
-    {
-        $row = DigitalCertificate::query()->where('id', $id)->first();
-        if (! $row) {
-            throw Errors::notFound('Certificado não encontrado.');
-        }
-        Db::tx(function () use ($id, $row) {
-            DigitalCertificate::query()->where('id', $id)->delete();
-            $this->audit->log(['action' => 'certificate.delete', 'entity' => 'DigitalCertificate', 'entityId' => $id, 'before' => ['label' => $row->label]], 'pgsql');
-        });
-        try {
-            $this->storage->remove($row->storageKey);
-        } catch (Throwable) {
-            // Objeto órfão não impede a exclusão.
-        }
     }
 }

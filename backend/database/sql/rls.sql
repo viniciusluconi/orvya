@@ -180,11 +180,6 @@ ALTER TABLE "DocumentTemplate" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "DocumentTemplate";
 CREATE POLICY tenant_isolation ON "DocumentTemplate" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
 
-ALTER TABLE "DigitalCertificate" ENABLE ROW LEVEL SECURITY;
-ALTER TABLE "DigitalCertificate" FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS tenant_isolation ON "DigitalCertificate";
-CREATE POLICY tenant_isolation ON "DigitalCertificate" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
-
 ALTER TABLE "Honorary" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "Honorary" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "Honorary";
@@ -508,10 +503,7 @@ DECLARE r record; constraint_name text; expression text;
 BEGIN
   FOR r IN SELECT * FROM (VALUES
     ('Document', 'storageKey', false, 'tenants'),
-    ('SignatureArtifact', 'storageKey', false, 'tenants'),
-    ('SignatureIdPhoto', 'storageKey', false, 'tenants'),
     ('DocumentTemplate', 'storageKey', false, 'tenants'),
-    ('DigitalCertificate', 'storageKey', false, 'tenants'),
     ('Contact', 'photoKey', false, 'tenants'),
     ('Expense', 'attachmentKeys', true, 'tenants'),
     ('TenantExport', 'fileKey', false, 'exports')
@@ -584,38 +576,6 @@ END $$;
 REVOKE ALL ON FUNCTION public.enforce_alert_movements_tenant() FROM PUBLIC, orvya_app, orvya_admin;
 DROP TRIGGER IF EXISTS "Alert_movementIds_tenant_check" ON "Alert";
 CREATE CONSTRAINT TRIGGER "Alert_movementIds_tenant_check" AFTER INSERT OR UPDATE OF "movementIds" ON "Alert" DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public.enforce_alert_movements_tenant();
-
--- Assinatura digital: todos os registros pertencem ao escritório do envelope.
-ALTER TABLE "SignatureEnvelope" ENABLE ROW LEVEL SECURITY;
-ALTER TABLE "SignatureEnvelope" FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS tenant_isolation ON "SignatureEnvelope";
-CREATE POLICY tenant_isolation ON "SignatureEnvelope" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
-ALTER TABLE "SignatureSigner" ENABLE ROW LEVEL SECURITY;
-ALTER TABLE "SignatureSigner" FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS tenant_isolation ON "SignatureSigner";
-CREATE POLICY tenant_isolation ON "SignatureSigner" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
-ALTER TABLE "SignatureField" ENABLE ROW LEVEL SECURITY;
-ALTER TABLE "SignatureField" FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS tenant_isolation ON "SignatureField";
-CREATE POLICY tenant_isolation ON "SignatureField" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
-ALTER TABLE "SignatureEnvelopeDocument" ENABLE ROW LEVEL SECURITY;
-ALTER TABLE "SignatureEnvelopeDocument" FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS tenant_isolation ON "SignatureEnvelopeDocument";
-CREATE POLICY tenant_isolation ON "SignatureEnvelopeDocument" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
-ALTER TABLE "SignatureArtifact" ENABLE ROW LEVEL SECURITY;
-ALTER TABLE "SignatureArtifact" FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS tenant_isolation ON "SignatureArtifact";
-CREATE POLICY tenant_isolation ON "SignatureArtifact" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
-ALTER TABLE "SignatureIdPhoto" ENABLE ROW LEVEL SECURITY;
-ALTER TABLE "SignatureIdPhoto" FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS tenant_isolation ON "SignatureIdPhoto";
-CREATE POLICY tenant_isolation ON "SignatureIdPhoto" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
-ALTER TABLE "SignatureEvidence" ENABLE ROW LEVEL SECURITY;
-ALTER TABLE "SignatureEvidence" FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS tenant_isolation ON "SignatureEvidence";
-CREATE POLICY tenant_isolation ON "SignatureEvidence" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
-
-REVOKE UPDATE, DELETE ON "SignatureEvidence" FROM orvya_app;
 
 -- Calculation reference data is read-only for tenant runtime.
 REVOKE INSERT, UPDATE, DELETE ON "IndexSource", "MonetaryIndex", "MonetaryIndexDependency", "MonetaryIndexValue", "CurrencyReform" FROM orvya_app;

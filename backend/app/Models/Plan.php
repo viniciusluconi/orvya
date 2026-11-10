@@ -20,12 +20,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $sortOrder
  * @property string|null $highlightTag
  * @property int $trialDays
- * @property int $maxSignatureSends
  * @property int $maxUsers
  * @property string $storageBytes
  * @property int $monitoredLawsuits
  * @property int $publicationNames
- * @property bool $whatsappEnabled
  * @property mixed $features
  * @property \Illuminate\Support\Carbon $createdAt
  * @property \Illuminate\Support\Carbon $updatedAt
@@ -45,12 +43,10 @@ class Plan extends Model
         'isActive' => 'boolean',
         'sortOrder' => 'integer',
         'trialDays' => 'integer',
-        'maxSignatureSends' => 'integer',
         'maxUsers' => 'integer',
         'storageBytes' => BigIntString::class,
         'monitoredLawsuits' => 'integer',
         'publicationNames' => 'integer',
-        'whatsappEnabled' => 'boolean',
         'features' => JsonValue::class,
         'createdAt' => 'datetime',
         'updatedAt' => 'datetime',

@@ -30,8 +30,6 @@ use App\Models\Membership;
 use App\Models\OfficeBillingSettings;
 use App\Models\Publication;
 use App\Models\Session;
-use App\Models\SignatureArtifact;
-use App\Models\SignatureIdPhoto;
 use App\Models\Tenant;
 use App\Models\Transfer;
 use App\Modules\Tenants\PlanLimitsService;
@@ -179,15 +177,14 @@ class OfficeService
         // Administrativo: o contador da cota fica em Tenant, que o papel do escritório não altera.
         $counts = Db::adminTx(function () use ($tenantId, &$storageKeys) {
             // Os vínculos abaixo somem por cascata ou junto do dono: sem coletar agora, a chave se perde.
-            $docs = Document::admin()->where('tenantId', $tenantId)->whereNotNull('storageKey')->pluck('storageKey')->all();
+            // Vias assinadas compartilham o arquivo com o arquivo de evidências da assinatura descontinuada: só o expurgo o remove.
+            $docs = Document::admin()->where('tenantId', $tenantId)->whereNotNull('storageKey')->where('storageKey', 'not like', "tenants/$tenantId/signatures/%")->pluck('storageKey')->all();
             $attachments = ActivityAttachment::admin()->where('tenantId', $tenantId)->pluck('storageKey')->all();
             $expenses = Expense::admin()->where('tenantId', $tenantId)->whereRaw('cardinality("attachmentKeys") > 0')->get(['attachmentKeys']);
             $entries = FinancialEntry::admin()->where('tenantId', $tenantId)->whereRaw('cardinality("attachmentKeys") > 0')->get(['attachmentKeys']);
-            $artifacts = SignatureArtifact::admin()->where('tenantId', $tenantId)->pluck('storageKey')->all();
-            $idPhotos = SignatureIdPhoto::admin()->where('tenantId', $tenantId)->pluck('storageKey')->all();
             $contacts = Contact::admin()->where('tenantId', $tenantId)->whereNotNull('photoKey')->pluck('photoKey')->all();
             $storageKeys = [
-                ...$docs, ...$attachments, ...$artifacts, ...$idPhotos,
+                ...$docs, ...$attachments,
                 ...$expenses->flatMap(static fn ($row) => $row->attachmentKeys)->all(),
                 ...$entries->flatMap(static fn ($row) => $row->attachmentKeys)->all(),
                 ...$contacts,

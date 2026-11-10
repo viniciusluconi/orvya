@@ -38,10 +38,10 @@ class ActivitiesContractsTest extends TestCase
 
     public function test_recusa_metricas_incompletas_ou_contadores_negativos(): void
     {
-        $base = ['commitments' => ['today' => 0, 'overdue' => 0, 'next7Days' => 0], 'matters' => ['newMovementsToday' => 0, 'withoutMovements30dActive' => 0, 'withoutMovements60dActive' => 0], 'signatures' => ['pending' => 0, 'signedToday' => 0, 'canceled' => 0]];
+        $base = ['commitments' => ['today' => 0, 'overdue' => 0, 'next7Days' => 0], 'matters' => ['newMovementsToday' => 0, 'withoutMovements30dActive' => 0, 'withoutMovements60dActive' => 0]];
         $schema = Workspace::workspaceSummary();
         $this->assertTrue($schema->safeParse($base)['success']);
-        $this->assertFalse($schema->safeParse(['signatures' => []] + $base)['success']);
+        $this->assertFalse($schema->safeParse(['matters' => []] + $base)['success']);
         $this->assertFalse($schema->safeParse(['commitments' => ['today' => -1] + $base['commitments']] + $base)['success']);
     }
 

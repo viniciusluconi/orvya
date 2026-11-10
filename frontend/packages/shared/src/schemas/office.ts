@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ACCESS_PROFILES, UFS } from '../enums';
+import { ACCESS_PROFILES } from '../enums';
 import { cpfCnpj, email, optStr } from './common';
 import { userGenderSchema } from './auth';
 
@@ -89,19 +89,6 @@ export const teamSchema = z.object({
   memberIds: z.array(z.string().min(1)).min(1, 'Adicione pelo menos uma pessoa'),
 });
 export type TeamInput = z.infer<typeof teamSchema>;
-
-export const certificateSchema = z.object({
-  label: z.string({ error: 'Obrigatório' }).trim().min(1, 'Obrigatório').max(100),
-  password: z.string({ error: 'Obrigatório' }).min(1, 'Obrigatório'),
-  oabUf: z
-    .string()
-    .optional()
-    .nullable()
-    .transform((v) => (v ? v.toUpperCase() : null))
-    .refine((v) => !v || (UFS as readonly string[]).includes(v), 'UF inválida'),
-  oabNumber: optStr,
-});
-export type CertificateInput = z.infer<typeof certificateSchema>;
 
 export const maintenanceConfirmSchema = z.object({
   confirm: z.string({ error: 'Digite o nome do escritório para confirmar' }).trim().min(1, 'Digite o nome do escritório para confirmar'),

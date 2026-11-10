@@ -15,7 +15,6 @@ use App\Models\Expense;
 use App\Models\Honorary;
 use App\Models\Matter;
 use App\Models\Movement;
-use App\Models\SignatureEnvelope;
 use App\Modules\Activities\ActivityUtils;
 use Closure;
 use Illuminate\Support\Carbon;
@@ -56,7 +55,7 @@ class WorkspaceService
         };
     }
 
-    /** Resumo de compromissos, novos andamentos e envelopes de assinatura visíveis. @param array{responsibleIds?: list<string>} $q */
+    /** Resumo de compromissos e novos andamentos. @param array{responsibleIds?: list<string>} $q */
     public function summary(array $q): array
     {
         $m = Ctx::member();
@@ -80,14 +79,6 @@ class WorkspaceService
          */
         $active = static fn () => Matter::query()->where($matters)->where('status', 'ACTIVE');
         $movedSince = static fn (int $days) => $active()->whereHas('movements', static fn ($mv) => $mv->where('occurredAt', '>=', ActivityUtils::spDayStart(ActivityUtils::addDaysIso($today, -$days)))->where('occurredAt', '<', $dayEnd))->count();
-        $signatures = static function () use ($m, $responsibleIds) {
-            $query = SignatureEnvelope::query()->whereNull('deletedAt')->where(ActivityUtils::visibleEnvelopeDocumentsWhere($m));
-            if ($responsibleIds !== []) {
-                $query->whereIn('createdById', $responsibleIds);
-            }
-
-            return $query;
-        };
         $activeMatters = $active()->count();
 
         return [
@@ -100,11 +91,6 @@ class WorkspaceService
                 'newMovementsToday' => Matter::query()->where($matters)->whereHas('movements', static fn ($mv) => $mv->where('createdAt', '>=', $dayStart)->where('createdAt', '<', $dayEnd))->count(),
                 'withoutMovements30dActive' => $activeMatters - $movedSince(30),
                 'withoutMovements60dActive' => $activeMatters - $movedSince(60),
-            ],
-            'signatures' => [
-                'pending' => $signatures()->where('status', 'IN_PROGRESS')->count(),
-                'signedToday' => $signatures()->where('status', 'COMPLETED')->where('completedAt', '>=', $dayStart)->where('completedAt', '<', $dayEnd)->count(),
-                'canceled' => $signatures()->where('status', 'CANCELED')->count(),
             ],
         ];
     }

@@ -842,6 +842,7 @@ class TenantsAdminService
         if ($pending) {
             throw new \RuntimeException('Purge incompleto: '.implode(', ', $pending));
         }
+        $counts += $this->purgeArchived($tenantId);
         $objects = 0;
         foreach (["tenants/$tenantId/", "exports/$tenantId/"] as $prefix) {
             $token = null;
@@ -859,6 +860,22 @@ class TenantsAdminService
         $this->audit->log(['action' => 'tenant.purge', 'entity' => 'Tenant', 'entityId' => $tenantId, 'tenantId' => $tenantId, 'after' => ['counts' => Js::obj($counts), 'objects' => $objects]]);
 
         return ['counts' => $counts, 'objects' => $objects, 'purgedAt' => $purgedAt];
+    }
+
+    /**
+     * Registros do escritório preservados de recursos descontinuados (`arquivo_descontinuado`: assinatura digital,
+     * certificados A1, intimações eletrônicas). Os arquivos estão em `tenants/<id>/`, removidos logo depois.
+     * O envelope vai primeiro: a evidência só sai por cascata. @return array<string, int>
+     */
+    private function purgeArchived(string $tenantId): array
+    {
+        $tables = array_map(static fn ($r) => $r->name, Db::admin()->select("SELECT c.table_name AS name FROM information_schema.columns c JOIN information_schema.tables t ON t.table_schema = c.table_schema AND t.table_name = c.table_name WHERE c.table_schema = 'arquivo_descontinuado' AND c.column_name = 'tenantId' AND t.table_type = 'BASE TABLE' ORDER BY (c.table_name = 'SignatureEnvelope') DESC, c.table_name"));
+        $counts = [];
+        foreach ($tables as $table) {
+            $counts["arquivo_descontinuado.$table"] = Db::admin()->table("arquivo_descontinuado.$table")->where('tenantId', $tenantId)->delete();
+        }
+
+        return $counts;
     }
 
     public function purgeDue(): array

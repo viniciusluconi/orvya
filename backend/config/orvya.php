@@ -40,7 +40,6 @@ return [
     'google' => [
         'client_id' => env('GOOGLE_CLIENT_ID') ?: null,
         'client_secret' => env('GOOGLE_CLIENT_SECRET') ?: null,
-        'maps_api_key' => env('GOOGLE_MAPS_API_KEY') ?: null,
     ],
 
     'ops_agent' => [
@@ -54,12 +53,6 @@ return [
         'ssh_config' => env('CLI_SSH_CONFIG', '/run/orvya-cli/connection.json'),
         'max_tabs' => (int) env('CLI_MAX_TABS', 8),
         'max_connections' => (int) env('CLI_MAX_CONNECTIONS', 16),
-    ],
-
-    'pades' => [
-        'url' => env('PADES_URL') ?: null,
-        'admin_token' => env('PADES_ADMIN_TOKEN') ?: null,
-        'service_token' => env('PADES_SERVICE_TOKEN') ?: null,
     ],
 
     'court_browser_url' => env('COURT_BROWSER_URL', 'http://court-browser:3200'),

@@ -8,7 +8,6 @@ use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
 use App\Core\Jobs\JobsService;
 use App\Core\Services\AuditService;
-use App\Core\Services\GoogleMapsService;
 use App\Core\Services\GoogleOidcService;
 use App\Core\Services\MailService;
 use App\Core\Services\MailTemplates;
@@ -53,7 +52,6 @@ class PlatformConfigService
         private MailService $mail,
         private StorageService $storage,
         private GoogleOidcService $google,
-        private GoogleMapsService $maps,
         private JobsService $jobs,
         private TenantLifecycleService $lifecycle,
         private RateLimitService $rate,
@@ -553,89 +551,8 @@ class PlatformConfigService
         return $r;
     }
 
-    // ------------------------------------------------------------------ Google Maps
-    private function mapsView(): array
-    {
-        $env = config('orvya.google.maps_api_key');
-        $s = $this->maps->stored();
-        $key = GoogleMapsService::GOOGLE_MAPS_SETTING_KEY;
-        $r = $this->row($key);
-
-        return [
-            'source' => $env ? 'env' : (! empty($s['apiKeyEnc']) ? 'db' : null),
-            'enabled' => $env || ! empty($s['enabled']),
-            'active' => (bool) $this->maps->credentials(),
-            'keyMasked' => $env ? 'Definida por variável de ambiente' : (! empty($s['apiKeyEnc']) ? '••••'.($s['keyLast4'] ?? '') : null),
-            'geocoding' => $env ? true : ($s['geocoding'] ?? null) !== false,
-            'staticMaps' => $env ? true : ($s['staticMaps'] ?? null) !== false,
-            'apis' => ['Geocoding API', 'Maps Static API'],
-            'updatedAt' => $r?->updatedAt,
-            'lastTest' => $this->row("$key.lastTest")?->value,
-        ];
-    }
-
-    public function saveMaps(array $input): array
-    {
-        if (config('orvya.google.maps_api_key')) {
-            throw Errors::conflict('SETTING_FROM_ENV', 'A chave do Google Maps está definida por variável de ambiente.');
-        }
-        $this->rate->hit('sa:sensitive:'.Ctx::get()->userId, 10, 600);
-        $cur = $this->maps->stored();
-        $trimmed = isset($input['apiKey']) ? Js::trim((string) $input['apiKey']) : '';
-        $apiKey = $trimmed !== '' ? $trimmed : null;
-        if (! $apiKey && empty($cur['apiKeyEnc'])) {
-            throw Errors::field('apiKey', 'Informe a chave de API do Google Maps.');
-        }
-        $key = GoogleMapsService::GOOGLE_MAPS_SETTING_KEY;
-        if ($apiKey && $input['enabled']) {
-            $t = $this->maps->test(['apiKey' => $apiKey, 'geocoding' => $input['geocoding'], 'staticMaps' => $input['staticMaps']]);
-            if (! $t['ok']) {
-                throw Errors::field('apiKey', $t['error']);
-            }
-            $this->settings->set("$key.lastTest", ['ok' => true, 'at' => self::nowIso()]);
-        }
-        $value = ['enabled' => $input['enabled'], 'apiKeyEnc' => $apiKey ? Crypto::encrypt($apiKey) : ($cur['apiKeyEnc'] ?? null), 'keyLast4' => $apiKey ? substr($apiKey, -4) : ($cur['keyLast4'] ?? null), 'geocoding' => $input['geocoding'], 'staticMaps' => $input['staticMaps']];
-        $this->settings->set($key, $value, Ctx::get()->userId);
-        $this->audit->log(['action' => 'integration.update', 'entity' => 'GlobalSetting', 'entityId' => $key, 'tenantId' => null, 'before' => ['enabled' => $cur['enabled'] ?? false, 'geocoding' => $cur['geocoding'] ?? null, 'staticMaps' => $cur['staticMaps'] ?? null], 'after' => ['enabled' => $value['enabled'], 'geocoding' => $value['geocoding'], 'staticMaps' => $value['staticMaps']] + ($apiKey ? ['apiKey' => '[REDACTED]'] : [])]);
-
-        return $this->mapsView();
-    }
-
-    public function removeMaps(): array
-    {
-        if (config('orvya.google.maps_api_key')) {
-            throw Errors::conflict('SETTING_FROM_ENV', 'A chave do Google Maps está definida por variável de ambiente.');
-        }
-        $cur = $this->maps->stored();
-        $key = GoogleMapsService::GOOGLE_MAPS_SETTING_KEY;
-        GlobalSetting::admin()->where('key', "$key.lastTest")->delete();
-        $this->settings->set($key, new \stdClass, Ctx::get()->userId);
-        $this->audit->log(['action' => 'integration.update', 'entity' => 'GlobalSetting', 'entityId' => $key, 'tenantId' => null, 'before' => ['enabled' => $cur['enabled'] ?? false], 'after' => ['enabled' => false]]);
-
-        return $this->mapsView();
-    }
-
-    public function testMaps(): array
-    {
-        $s = $this->maps->stored();
-        $c = $this->maps->credentials();
-        if (! $c && ! empty($s['apiKeyEnc'])) {
-            try {
-                $c = ['apiKey' => Crypto::decrypt($s['apiKeyEnc']), 'geocoding' => ($s['geocoding'] ?? null) !== false, 'staticMaps' => ($s['staticMaps'] ?? null) !== false, 'source' => 'db'];
-            } catch (Throwable) {
-                return ['ok' => false, 'error' => 'Não foi possível decifrar a chave salva. Informe-a novamente.', 'code' => 'MAPS_KEY_UNREADABLE'];
-            }
-        }
-        if (! $c) {
-            return ['ok' => false, 'error' => 'Google Maps não configurado.', 'code' => 'MAPS_NOT_CONFIGURED'];
-        }
-        $r = $this->maps->test($c);
-        $this->settings->set(GoogleMapsService::GOOGLE_MAPS_SETTING_KEY.'.lastTest', ['ok' => $r['ok'], 'at' => self::nowIso()] + ($r['ok'] ? [] : ['error' => $r['error'] ?? null]));
-
-        return $r;
-    }
-
     // ------------------------------------------------------------------ Asaas da plataforma
+
     public function integrations(): array
     {
         $asaas = $this->asaas();
@@ -661,7 +578,6 @@ class PlatformConfigService
             'storage' => array_merge($this->storageView(), ['usedBytes' => (string) (Tenant::admin()->sum('storageUsedBytes') ?: 0)]),
             'opsAgent' => ['url' => config('orvya.ops_agent.url'), 'configured' => (bool) config('orvya.ops_agent.hmac_secret')],
             'google' => $this->googleView(),
-            'maps' => $this->mapsView(),
         ];
     }
 

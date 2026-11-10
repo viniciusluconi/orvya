@@ -66,9 +66,9 @@ describe('contratos dos resumos da área de trabalho', () => {
     expect(workspaceStatisticsSchema.safeParse({ ...base, updatedAt: 'inválida' }).success).toBe(false);
   });
   it('recusa métricas incompletas ou contadores negativos', () => {
-    const base = { commitments: { today: 0, overdue: 0, next7Days: 0 }, matters: { newMovementsToday: 0, withoutMovements30dActive: 0, withoutMovements60dActive: 0 }, signatures: { pending: 0, signedToday: 0, canceled: 0 } };
+    const base = { commitments: { today: 0, overdue: 0, next7Days: 0 }, matters: { newMovementsToday: 0, withoutMovements30dActive: 0, withoutMovements60dActive: 0 } };
     expect(workspaceSummarySchema.safeParse(base).success).toBe(true);
-    expect(workspaceSummarySchema.safeParse({ ...base, signatures: {} }).success).toBe(false);
+    expect(workspaceSummarySchema.safeParse({ ...base, matters: {} }).success).toBe(false);
     expect(workspaceSummarySchema.safeParse({ ...base, commitments: { ...base.commitments, today: -1 } }).success).toBe(false);
   });
 });

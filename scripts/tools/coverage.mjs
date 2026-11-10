@@ -23,6 +23,8 @@ const moduleOf = (file) => /modules\/([^/]+)\//.exec(file)?.[1] ?? 'core';
 // Módulos removidos por decisão do responsável (estados.json) não entram nos totais nem nas listas de ausentes.
 const excluded = (name) => /^(fora do escopo|removido)/.test(manual[name] ?? '');
 const laravelByKey = new Map(current.routes.map((r) => [key(r.method, r.uri), r]));
+// Rotas removidas dentro de módulos mantidos (estados.json, `$rotasRemovidas`, "MÉTODO /caminho" do original).
+const removedRoutes = new Set((manual.$rotasRemovidas ?? []).map((r) => { const [m, ...p] = r.split(' '); return key(m, p.join(' ')); }));
 const FLAGS = ['public', 'noTenant', 'duringInstall', 'skipCsrf', 'allowReadOnly', 'allowImpersonationWrite', 'portal', 'anySession', 'office', 'platform'];
 
 const modules = new Map();
@@ -39,6 +41,11 @@ for (const r of origin) {
   m.total++;
   const found = laravelByKey.get(k);
   if (!found && excluded(name)) continue;
+  if (!found && removedRoutes.has(k)) {
+    m.total--;
+    m.removed = (m.removed ?? 0) + 1;
+    continue;
+  }
   if (!found) {
     missing.push(`${method} ${r.path} (${name})`);
     continue;
@@ -78,7 +85,8 @@ const state = (name, m) => manual[name] ?? (m.done === 0 ? 'não iniciado' : m.d
 let md = '# Matriz de cobertura\n\nGerada por `scripts/tools/coverage.mjs`: compara as rotas e jobs do código original com os registrados no Laravel. Estados: não iniciado, em implementação, implementado, validado ou bloqueado. "Validado" depende de testes executados e é definido em `docs/inventario/estados.json`.\n\n';
 const totals = [...modules.entries()].filter(([name]) => !excluded(name)).map(([, m]) => m).reduce((a, m) => ({ total: a.total + m.total, done: a.done + m.done, mismatch: a.mismatch + m.mismatch }), { total: 0, done: 0, mismatch: 0 });
 const outOfScope = [...modules.entries()].filter(([name]) => excluded(name));
-if (outOfScope.length) md += `**Removido:** ${outOfScope.map(([name, m]) => `${name} (${m.total} rotas)`).join(', ')} e ${removedModels.size} models desses módulos; não entram nos totais.\n\n`;
+const removedIn = [...modules.entries()].filter(([name, m]) => !excluded(name) && m.removed);
+if (outOfScope.length) md += `**Removido:** ${outOfScope.map(([name, m]) => `${name} (${m.total} rotas)`).join(', ')}${removedIn.length ? `, rotas avulsas em ${removedIn.map(([name, m]) => `${name} (${m.removed})`).join(', ')}` : ''} e ${removedModels.size} models; não entram nos totais.\n\n`;
 md += `**Rotas:** ${totals.done} de ${totals.total} presentes; ${totals.mismatch} com divergência de autorização ou status. **Jobs:** ${declared.length - missingJobs.length} de ${declared.length} registrados. **Models:** ${modelsInScope.length - missingModels.length} de ${modelsInScope.length} gerados.\n\n`;
 md += '| Módulo | Rotas originais | Presentes | Divergências | Estado |\n| --- | ---: | ---: | ---: | --- |\n';
 for (const [name, m] of [...modules.entries()].sort()) md += `| ${name} | ${m.total} | ${m.done} | ${m.mismatch} | ${state(name, m)} |\n`;

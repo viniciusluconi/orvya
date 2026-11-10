@@ -18,10 +18,10 @@ for (let i = 0; i < urls.length; i++) {
   if (state.completed !== (i !== 2)) throw new Error(`Estado de instalação incorreto no destino ${i + 1}.`);
 }
 const files = (await readdir(join(root, 'tests'), { recursive: true })).filter(f => f.endsWith('.spec.ts')).sort();
-const special = new Set(['00-install.spec.ts', '06-performance.spec.ts', '07-development.spec.ts', '09-ui-hmr.spec.ts', '11-signatures.spec.ts', '31-search-api.spec.ts']);
+const special = new Set(['00-install.spec.ts', '06-performance.spec.ts', '07-development.spec.ts', '09-ui-hmr.spec.ts', '31-search-api.spec.ts']);
 const phases = [
   ['application', urls[1], files.filter(f => !special.has(f))],
-  ['development', urls[0], ['07-development.spec.ts', '09-ui-hmr.spec.ts', '11-signatures.spec.ts', '31-search-api.spec.ts']],
+  ['development', urls[0], ['07-development.spec.ts', '09-ui-hmr.spec.ts', '31-search-api.spec.ts']],
   ['built', urls[1], ['06-performance.spec.ts']],
   ['installation', urls[2], ['00-install.spec.ts']],
 ];

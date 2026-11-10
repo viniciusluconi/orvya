@@ -1,14 +1,13 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import CertificatePage from '@/modules/signatures/CertificatePage';
 import { PageHeader, Skeleton, Tabs, TabPanel, useToast } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { useMe } from '@/lib/auth';
 import { ErrorCard, useOperationToast, useSaPerms, type OperationTracking } from '../ui';
 import { AvailabilitySummary } from './integrations/AvailabilitySummary';
 import { copyActive, useIntegrationTest, type Integrations } from './integrations/shared';
-import { AccountsTab, AgentTab, AsaasTab, EmailTab, GoogleTab, MapsTab, StorageTab } from './integrations/tabs';
+import { AccountsTab, AgentTab, AsaasTab, EmailTab, GoogleTab, StorageTab } from './integrations/tabs';
 
 const INTEGRATION_TABS = [
   { key: 'asaas', label: 'Asaas' },
@@ -16,8 +15,6 @@ const INTEGRATION_TABS = [
   { key: 'smtp', label: 'E-mail' },
   { key: 'storage', label: 'Armazenamento' },
   { key: 'google', label: 'Login com Google' },
-  { key: 'maps', label: 'Google Maps' },
-  { key: 'signature', label: 'Assinatura digital' },
   { key: 'courts', label: 'Consultas judiciais' },
   { key: 'agent', label: 'Operação técnica' },
 ] as const;
@@ -47,7 +44,6 @@ export default function IntegrationsPage() {
   const agentTest = useIntegrationTest('/superadmin/integrations/ops-agent/test');
   const smtpTest = useIntegrationTest('/superadmin/integrations/smtp/test', 'Enviando e-mail de teste…');
   const googleTest = useIntegrationTest('/superadmin/integrations/google/test');
-  const mapsTest = useIntegrationTest('/superadmin/integrations/maps/test');
 
   const [copyTracking, setCopyTracking] = useState<OperationTracking | null>(null);
   const storageCopy = useMutation({
@@ -88,8 +84,6 @@ export default function IntegrationsPage() {
             {tab === 'smtp' && <EmailTab smtp={d.smtp} test={smtpTest} defaultRecipient={me.user.email} />}
             {tab === 'storage' && <StorageTab storage={d.storage} test={storageTest} copying={storageCopy.isPending} onCopy={() => storageCopy.mutate()} />}
             {tab === 'google' && <GoogleTab google={d.google} test={googleTest} />}
-            {tab === 'maps' && <MapsTab maps={d.maps} test={mapsTest} />}
-            {tab === 'signature' && <CertificatePage embedded />}
             {tab === 'courts' && <AvailabilitySummary />}
             {tab === 'agent' && <AgentTab agent={d.opsAgent} test={agentTest} />}
           </div>

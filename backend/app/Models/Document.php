@@ -5,8 +5,6 @@ namespace App\Models;
 use App\Core\Database\Casts\BigIntString;
 use App\Core\Database\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * Tabela "Document". Gerado por scripts/tools/generate-models.mjs a partir de schema.prisma; não editar.
@@ -52,26 +50,6 @@ class Document extends Model
         'updatedAt' => 'datetime',
         'deletedAt' => 'datetime',
     ];
-
-    public function signatureEnvelopes(): HasMany
-    {
-        return $this->hasMany(SignatureEnvelope::class, 'documentId', 'id');
-    }
-
-    public function signedEnvelope(): HasOne
-    {
-        return $this->hasOne(SignatureEnvelope::class, 'signedDocumentId', 'id');
-    }
-
-    public function signatureSources(): HasMany
-    {
-        return $this->hasMany(SignatureEnvelopeDocument::class, 'documentId', 'id');
-    }
-
-    public function signatureResult(): HasOne
-    {
-        return $this->hasOne(SignatureEnvelopeDocument::class, 'signedDocumentId', 'id');
-    }
 
     public function matter(): BelongsTo
     {

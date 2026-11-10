@@ -27,8 +27,8 @@ function renderPage() {
 
 const created = {
   id: 'plan1', code: 'TESTE', name: 'Plano de teste', isPublic: true, isActive: true, trialDays: 10,
-  maxSignatureSends: -1, maxUsers: 1, storageBytes: '1073741824', monitoredLawsuits: 0, publicationNames: 0,
-  whatsappEnabled: false, features: {}, prices: [{ cycle: 'MONTHLY', value: '199.00', promoValue: null }], addons: [], subscribers: 0,
+  maxUsers: 1, storageBytes: '1073741824', monitoredLawsuits: 0, publicationNames: 0,
+  features: {}, prices: [{ cycle: 'MONTHLY', value: '199.00', promoValue: null }], addons: [], subscribers: 0,
 };
 
 describe('cadastro de planos', () => {
