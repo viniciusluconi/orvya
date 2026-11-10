@@ -6,6 +6,8 @@ Revisão de 09–10/11/2026 do projeto `orvya-php` contra o original em Node (`/
 
 Os artefatos de cada área estão em `review/` (relatórios detalhados em `review/findings/*.md`).
 
+> **Atualização (10/11/2026, tarde):** pendências dos módulos, testes do original sem equivalente, verificação pela interface e análise dos defeitos herdados que esperam decisão estão na [seção 10](#10-pendências-testes-do-original-e-defeitos-herdados-10112026-tarde). Backend, relay, vitest e `tsc` verdes.
+>
 > **Atualização (10/11/2026, fase 7):** todas as correções foram aplicadas e testadas. Detalhes na [seção 8](#8-fase-7--correções-aplicadas). REV-019, REV-020 e REV-022 ficaram como decisões documentadas, e a revisão das correções revelou o REV-026.
 
 ---
@@ -668,3 +670,130 @@ As 6 falhas do vitest foram resolvidas. Nenhuma era do backend.
 | Frontend (`tsc --noEmit`) | sem erros |
 
 Nenhum container de produção foi tocado. No `orvya-php`, foram reconstruídas as imagens `backend` e `realtime` e recriados `app`, `horizon`, `scheduler` e `realtime`; o `nginx` foi recarregado. O `scheduler` foi parado duas vezes, por alguns minutos, para as provas de cron.
+
+---
+
+## 10. Pendências, testes do original e defeitos herdados (10/11/2026, tarde)
+
+Feito a pedido do responsável, direto na `main`, um item por vez, com um commit por item. Toda correção de código ganhou antes um teste que falhava sem ela. Esta seção substitui o que as seções 5, 6 e 8 diziam sobre os mesmos pontos.
+
+### 10.1 Ambiente
+
+A rodada foi feita num contêiner sem o Docker Desktop original e com a rede restrita (repositórios do Debian, PECL e `cgr.dev` bloqueados). Para subir o mesmo `docker-compose.yml`, foram usadas sobreposições locais, **fora do repositório**:
+
+- imagem do backend sobre Ubuntu 25.10, com o PHP 8.4 do próprio Ubuntu e as mesmas extensões, `php.ini` e pools do `infra/php`;
+- `vendor/` instalado no host com `composer install --prefer-source` (o download de pacotes do GitHub pela API estava bloqueado) e montado no contêiner;
+- `engine` sobre Ubuntu 25.10 com Node 22 do nodejs.org, e MinIO pela imagem `bitnamilegacy/minio`;
+- `court-browser` e `pades` desligados (dependem de credenciais fora do escopo).
+
+O código, o banco (migrations e RLS) e a interface são os do repositório. Demo em `127.0.0.1:8088`, com o seed `rich`.
+
+### 10.2 O que mudou
+
+| Item | Situação | Commit |
+| --- | --- | --- |
+| 1a. `WorkspaceTest` do calendário | `WorkspaceService::calendar` ordena os dias por data (`ksort` antes de `Js::obj`). Escolhido ordenar no serviço: o contrato continua o mesmo objeto do original, e a ordem por data é um dos resultados possíveis do original, agora fixa. O teste grava o dia 30 antes do dia 1 e compara o corpo literal. | `8fde14e` |
+| 1b. `GlobalSeederTest` | Roda o seed num schema próprio, com cópias vazias das 9 tabelas que ele grava e o `search_path` da conexão admin só nele. Contagens absolutas em qualquer estado do banco; nenhuma tabela compartilhada é tocada. | `1f12c3d` |
+| 1. Bucket de teste | Os 6 testes de anexo de `ActivitiesTest` falhavam com `NoSuchBucket` num ambiente novo. `orvya:test-db` cria o `orvya-test-files`; o README mostra o comando com `DB_DATABASE=orvya_test` (pelo `orvya.ps1 artisan` ele era recusado). | `df4dce5` |
+| 2a. `AcessoDoubles.php` | Apagado, com os `require_once`. As assinaturas reais atendem Auth, Install e Signup; novo teste de `/install/asaas-test` com o `AsaasClient` real. | `86788a5` |
+| 2b. Rotas dadas como 500 | Nenhuma respondeu 500 (10.3). | — |
+| 2c. Cron e vínculo de publicações | `searchApi.publications` está agendado (`SearchApiModule`, testado em `SearchApiGatewayTest`); Matters já chamava `linkPublicationsToMatters` (testado); Monitors também chamava, sem teste, e ganhou um. | `fd8bc39` |
+| 2d. Seed de publicações | Já portado em `Demo/DemoPublications.php`; o seed `rich` grava 120 publicações. Não há teste automatizado, porque o seed recusa os bancos `*_test` (registrado em `docs/modulos/documentos.md`). | — |
+| 3. Documentação | Pendências dos módulos reescritas, cada uma com comportamento, risco e próximo passo; matriz regenerada pelo script (10.5). | `1e951c7`, `f7187f6` |
+| 4. Testes do original | Ver 10.4. | vários |
+| 6. Achado na verificação | O rodapé de todos os e-mails ainda oferecia o "chat de suporte por IA" em `/app/support`, removido com o Otto. Passa a indicar suporte@orvya.net. | `330a787` |
+
+### 10.3 Rotas que a documentação dava como 500
+
+Sem credenciais externas. Signup desligado e instalação concluída no demo; para exercitar o caminho real sem escrita de plataforma no demo, os mesmos pedidos foram repetidos contra um banco descartável `orvya_probe` (migrations, RLS e seed global, instalação pendente e depois concluída, cadastro ligado), servido pelo mesmo contêiner.
+
+| Rota | Demo | Banco descartável |
+| --- | --- | --- |
+| `POST /auth/signup` | 403 `SIGNUP_DISABLED` | 201, e-mail de código entregue no Mailpit |
+| `POST /auth/signup/verify` | 422 (validação) | 422 `SIGNUP_CODE_INVALID` com código errado; 200 `{redirectTo: "/app/workspace"}` com o código do e-mail, e `/auth/me` 200 |
+| `GET /auth/google/start` | 302 para `/login?erroGoogle=indisponivel` | 503 com a instalação pendente; 302 igual ao demo depois de concluída |
+| `GET /public/settings` | 200 | 200 |
+| `POST /install/asaas-test` | 401 `INSTALL_TOKEN_REQUIRED` (instalação concluída) | 422 `ASAAS_ENV_MISMATCH` (chave de produção no sandbox); 502 `UPSTREAM_ERROR` (Asaas inacessível) |
+| `GET /reports/cash-flow/{count,print}` | 200 (12 meses; PDF de 4 páginas) | — |
+| `GET /reports/{charges,statement}/{count,print}` | 422 `accountId` obrigatório; 422 `ACCOUNT_NOT_CREDENTIALED` / `ACCOUNT_NOT_EFI` com a conta do demo | — |
+
+Os caminhos positivos de cobranças e extrato dependem de conta credenciada (Asaas ou Efí). O caso positivo do fluxo de caixa e as recusas ficaram em `ReportsTest` (`0f7725e`).
+
+### 10.4 Testes do original sem equivalente
+
+Não há títulos de caso no `docs/inventario` (só rotas, jobs, models e telas): a intenção de cada arquivo foi lida pelo nome, pela quantidade de casos (`review/original_tests.txt`) e pelo código portado. Antes de portar, os testes existentes foram mapeados; o que já cobria a intenção ficou como estava.
+
+| Original | Já coberto por | Portado agora |
+| --- | --- | --- |
+| `rls-coverage`, `rls-pending` | só o `Contact` (`Review/AutorizacaoReviewTest`) | `RlsCoberturaTest` (`6eb0220`): as 71 tabelas com `tenantId` têm RLS forçado e `tenant_isolation` FOR ALL com USING e WITH CHECK, ou nenhum privilégio para o runtime (lista revisada de 9); políticas extras só leem o catálogo global; o runtime não é superusuário, não ignora RLS e não é dono de tabela; sondas pelo próprio runtime em todas as tabelas (leitura, UPDATE e DELETE de outro escritório alcançam zero linhas). Prova: com `NO FORCE` em `Document` e uma política vazando em `Folder`, três dos quatro testes falham. |
+| `cron-isolation` | falha de um escritório não interrompe os outros (`ActivitiesJobsTest`, `FinancialBillsTest`, `ChargesTest`) | `CronIsolamentoTest` (`31fc1a0`): pessoa em dois escritórios recebe contagens separadas de atrasadas e um resumo diário por escritório; vínculo inativo não recebe; `tenantId` do payload restringe a rodada; job com contexto de A não lê, não altera e não apaga linha de B. |
+| `isolation.database` | FKs compostas de atividades, processos e assinaturas | `IsolamentoBancoTest` (`ad40aa5`), pela conexão admin: varredura de todas as FKs entre tabelas de escritório; gatilhos de arrays (`clientIds`, `mentions`, qualificação) recusando alvo alheio ou inexistente e impedindo excluir ou trocar de escritório o alvo citado; exigência de READ COMMITTED; `storageKey`, `attachmentKeys` e `fileKey` fora do prefixo. |
+| `auth-revocation` | troca e redefinição de senha, logout, vínculo desativado, encerrar sessões, corridas simuladas | `SuperadminTest::test_desativar_usuario_revoga_as_sessoes_e_reativar_libera` (`16662d6`) |
+| `auth-session-locks` | corridas simuladas com escuta de consultas (`AuthTest`, `OfficeTest`, `LoginCodeTest`) | não portado: exige dois processos disputando o mesmo bloqueio (pendência em `docs/modulos/acesso.md`) |
+| `async-recovery` | webhooks, jobs, crons perdidos, monitoramento, selo | `AsyncRecuperacaoTest` (`e8627db`): `mail.sweep` (lease vencida, job perdido, tentativas esgotadas), reivindicação da linha presa só com a lease vencida, `exports.cleanup` |
+| `signatures/compose`, `id-document`, `pdf` | testes do engine (`services/engine/src/modules/signatures/*.test.ts`: 11, 10 e 7 casos) | — |
+| `signatures/seal.service` | falha definitiva, lease, lote e certificado inválido (`SignaturesTest`) | `SignaturesTest::test_selo_aguarda_certificado_pronto_e_valido` (`7c6d828`) |
+| `superadmin/database` (21 casos) | 8 casos em `DatabaseAdminTest` | cadastro corrompido, outra chave e volume perdido (`49e2152`); barreira na conexão e nos jobs (`93c46a8`). Troca, transferência e cópia reais continuam sem teste (pendência em `docs/modulos/superadmin.md`). |
+
+Os "Casos sem teste" do §5: REV-002, 003, 004, 005, 006, 009, 014 e 018 já tinham testes da fase 7 (`tests/Feature/Revisao`). Faltavam dois, que entraram agora: a capacidade do pool SSE (REV-001, `Revisao/SseCapacityTest`, `8f43007`) e a tabela por rota "ID de outro escritório no corpo → 422/404" (`ReferenciasEntreEscritoriosTest`, `28e2e83`, 13 casos com controle válido, mais a atribuição de publicação). A troca real entre dois escritórios já era coberta por `AuthTest::test_switch_tenant_e_sessoes_do_usuario`; o demo continua sem usuário com dois vínculos.
+
+### 10.5 Matriz de cobertura
+
+A diferença entre 745 (matriz) e 753 (§2) era a remoção das 8 rotas de aquisição, posterior a esta revisão. Mas a matriz tinha sido editada à mão: rodado de novo, o gerador listava as rotas e os crons de aquisição como ausentes e não mostrava as 2 rotas internas do relay. O script passou a ler os módulos removidos em `estados.json` e a conferir os models. Resultado: 745 de 745 rotas, 0 divergências, 62 de 62 jobs, 117 de 117 models, e `events/authorize` e `internal/realtime/check` em "sem correspondente no original".
+
+### 10.6 Verificação pela interface
+
+Playwright contra o demo, login pela tela, uma aba nova por tela, registrando erros de console, exceções e respostas 4xx/5xx da API. As telas com parâmetro usaram o primeiro registro de cada lista.
+
+| Conta | Telas | Com erro |
+| --- | ---: | --- |
+| `coordenador@silva.demo` | 51 | 0 |
+| `autonomo@silva.demo` | 51 | 0 |
+| `supervisionado@silva.demo` | 51 | 1: `/app/integrations` (403 em `/financial/accounts`) |
+| `colaborador@silva.demo` | 51 | 1: o mesmo |
+| `coordenador@oliveira.demo` | 51 | 0 |
+| `cliente@silva.demo`, `cliente@oliveira.demo` (portal) | 5 cada | 0 |
+| `superadmin@orvya.demo` | 35 | 4: `/superadmin/ops*`, 503 `AGENT_NOT_CONFIGURED` (sem agente de operações neste ambiente; resposta tratada) |
+
+Fluxos com criação de dados `REV-` no Silva:
+
+- **Três anexos de uma vez numa atividade, pela tela:** um único POST com o campo `files` repetido, 201; os três ficaram em `ActivityAttachment` e foram baixados do MinIO com o conteúdo certo.
+- **Conclusão com resultado e dois documentos:** 200, status `DONE`, dois anexos.
+- **Lançamento financeiro com dois arquivos** (multipart com `files` repetido): 201, dois anexos.
+- **Contato criado pela tela:** 201.
+- **Portal:** lista e detalhe de processo. **Super Admin:** detalhe de escritório em seis abas e detalhe de usuário, só leitura.
+
+Nenhum defeito do porte apareceu. O 403 de `/app/integrations` vem do frontend herdado: a tela chama `useAccounts()` sem o `enabled` de `financial.access`, e só gera ruído no console (a tela mostra "Não configurada"). Fica em 10.7 para decisão.
+
+### 10.7 Defeitos herdados e achados que esperam decisão
+
+Nada desta tabela foi corrigido. Cada caso foi confirmado no banco de teste com uma sonda descartável, não versionada.
+
+| Defeito | Impacto | Correção proposta | Risco da correção | Teste |
+| --- | --- | --- | --- | --- |
+| **Comentário em atividade `RECORD` que menciona ou avisa alguém responde 500** (`ActivitiesService::addComment`) | Confirmado: `Alert.category` é NOT NULL e `ALERT_CATEGORY_OF` não tem `RECORD`. O comentário é gravado antes do aviso, então a pessoa vê erro, e repetir duplica o comentário. Sem menção nem outros envolvidos, responde 201. | Categoria `TASK` para `RECORD` (registro é anotação do processo e entra na mesma preferência `comments`); alternativa: `OTHER`. Gravar o comentário e os avisos na mesma transação, ou avisar depois do commit (`notifyInTransaction`). | Baixo. Muda só a categoria exibida no sino e o filtro de avisos por categoria. | `ActivitiesTest`: comentário com menção em registro → 201; um aviso com categoria `TASK` para o mencionado e um para o responsável; um único `Comment`. Falha hoje com 500. |
+| **Encaixe automático na coluna "A Fazer" nunca roda em `POST /activities`** | `nullableId()` transforma o campo ausente em `null`, e a regra exige a chave ausente. O frontend sempre envia o campo, então só clientes de API sentem. Incoerência: atividades criadas ao tratar publicação entram em "A Fazer" (`defaultKanbanPlacements`), as da API não. | Distinguir "ausente" de "null explícito" no esquema (sem `transform` para o ausente, ou checar a chave no corpo bruto antes do parse) e manter `null` como "nenhuma coluna". | Baixo a médio: quem hoje omite o campo passa a ver a atividade no CRM; conferir se algum cliente de API depende do comportamento atual. | `ActivitiesTest`: criação sem a chave → coluna "A Fazer" do quadro padrão e `kanbanPosition` no fim; com `kanbanColumnId: null` → sem coluna. |
+| **Audiência criada ao tratar publicação fica com `dueDate` nulo** (`PublicationsService::assign`) | Confirmado: `POST /activities` calcula o dia de Brasília do `startAt`; a atribuição de publicação não. A audiência aparece no calendário e no filtro da lista (que usam `startAt`), mas fica fora do resumo diário por e-mail (`alerts.dailyDigest` filtra `dueDate = hoje`), dos contadores de "Minhas atividades" e de todo filtro só por `dueDate`. | Na atribuição, `dueDate` = dia de Brasília do `startAt` para `HEARING` e `EVENT`, como em `ActivitiesService::dataOf`. Migração opcional para preencher as já criadas (`dueDate = ("startAt" AT TIME ZONE 'America/Sao_Paulo')::date` onde `dueDate` é nulo e `sourcePublicationId` não é). | Baixo. A migração toca dados de produção: rodar com conferência prévia da contagem. | `PublicationsTest`: atribuir com audiência às 14h de Brasília → `dueDate` no mesmo dia; o resumo diário da data inclui a audiência. |
+| **Barreira de escrita no banco e nos jobs durante a troca de banco** | **Não é pendência.** Estava portada em `PgConnection::assertDatabaseAvailable` e `JobsService::checkDatabase`; o `docs/modulos/superadmin.md` estava desatualizado. | Nenhuma. Ganhou teste (`DatabaseAdminTest::test_barreira_na_conexao_e_nos_jobs_durante_a_troca`, `93c46a8`). | — | já existe |
+| **Exportações sem limite** (`contacts/export`, `matters/export`) | Os dois têm teto, como o original: 20.000 contatos (422 `EXPORT_LIMIT_EXCEEDED`) e 5.000 processos (`REPORT_LIMIT_EXCEEDED`). Medido no teto: contatos 5,3 s e pico de ~343 MB, perto do `memory_limit` de 384 MB do PHP-FPM; processos 7,6 s e ~235 MB. Contatos com mais telefones, endereços e observações passariam do limite e responderiam 500. | Gerar a planilha em streaming (writer XLSX que grava linha a linha, como `openspout`) ou em job com download posterior, como a exportação de escritório; enquanto isso, ler os contatos em blocos (`chunkById`) em vez de um único `get()`. | Médio: troca a biblioteca da planilha; conferir formatação e larguras contra o arquivo atual. | Teste com 20.000 contatos que exige pico de memória abaixo de 256 MB e a mesma primeira linha e cabeçalhos do arquivo atual. |
+| **`exportParties` com e-mail vazio** | Confirmado: a coluna E-mail sai vazia para parte com e-mail cadastrado (o código lê `.email`; o contato guarda `.address`). | Ler `address` (mantendo `email`, `value` e `number` como alternativas). | Baixo. | `MattersFlowsTest`: parte com e-mail → a coluna E-mail da planilha traz o endereço. |
+| **`attachmentKeys` expostos na despesa** | Confirmado: `GET /expenses/:id` e a listagem devolvem as chaves internas do S3. Não dão acesso sem as credenciais do armazenamento, mas expõem a organização interna; o lançamento já as esconde e devolve `attachments` com `id`, `index` e `name`. | Fazer como no lançamento: remover `attachmentKeys` da resposta e expor `attachments` com id derivado. A interface não lê o campo (nenhuma ocorrência em `apps/web/src`). | Baixo a médio: é mudança de contrato para clientes de API. | `BillingTest`: resposta de despesa sem `attachmentKeys` e com `attachments`; download pelo índice continua funcionando. |
+| **`deleteAccount` sem transação** (`FinancialSettingsService`, usado também nas contas da Efí) | Espelho de cobranças, extrato e conta são apagados em comandos separados, depois de conferir lançamentos e transferências sem bloqueio. Um lançamento criado no meio faz a FK recusar a exclusão da conta (500) depois de o espelho e o extrato já terem sido apagados. O espelho volta na próxima sincronização; o extrato só no sincronismo completo. | `Db::tx` com `SELECT ... FOR UPDATE` na conta, conferências e exclusões dentro da transação, e auditoria no mesmo commit. | Baixo. | `ChargesTest`: lançamento inserido entre a conferência e a exclusão (escuta de consulta, como em `AuthTest`) → 409 `ACCOUNT_HAS_ENTRIES` e espelho e extrato preservados. |
+| **`createFiles` sem limpeza quando um arquivo do lote falha** (`DocumentsService`) | Os arquivos anteriores ficam gravados (S3 e `Document`) e a resposta é erro; repetir duplica. Se o objeto sobe e o INSERT falha, o objeto fica órfão e a cota já foi contada. O anexo de atividade já faz o certo (`ActivitiesTest::test_reverte_armazenamento_e_quota_quando_uma_parte_do_envio_falha`). | Inserir as linhas numa transação e, em erro, remover os objetos gravados e devolver a cota, como o anexo de atividade. | Baixo. | `DocumentsFilesTest`: lote de três com falha no terceiro → nenhum `Document`, nenhum objeto no MinIO, cota igual à de antes. |
+| **`/app/integrations` pede `/financial/accounts` sem acesso financeiro** (frontend herdado; achado em 10.6) | 403 no console para supervisionado e colaborador; a tela segue funcionando. | `useAccounts(canFinance)` em `IntegrationsPage.tsx`. | Baixo. | Teste da tela (vitest) que exige nenhuma chamada a `/financial/accounts` sem `financial.access`. |
+| **503 do cadastro de bancos ilegível sem `requestId`** (`DatabaseMaintenance`; achado em 10.4) | A resposta é `{ error: { code, message } }`, sem o `requestId` das demais e com os acentos escapados. Só atrapalha o rastreio pelo suporte. | Responder pelo renderizador de erros padrão. | Baixo. | `DatabaseAdminTest`: o 503 traz `error.requestId`. |
+
+### 10.8 Resultado das suítes
+
+| Suíte | Resultado |
+| --- | --- |
+| Backend (`php artisan test`) | **1221 passam, 0 falhas** (13.502 asserções, 313 s). Antes desta rodada: 1180 passavam e 7 falhavam num ambiente novo (6 por falta do bucket de teste e o `GlobalSeederTest`), com o `WorkspaceTest` dependendo da ordem das linhas. A primeira execução completa depois dos testes novos teve 1 falha, o `DocumentsDocxTest` (ordem de `Pessoas_atendidas` sem `ORDER BY`, que só aparecia sob a carga da suíte inteira); corrigido com teste determinístico (`Mantém a ordem das pessoas do atendimento no documento gerado`). `review/rodada-pendencias/suite_backend_final.clean.txt` |
+| Relay (`node --test services/realtime/test.mjs`) | 3/3 |
+| Frontend (vitest, contêiner descartável com `--memory 3g`, comando do README) | **96 arquivos, 546 testes, todos passam**. São 1 arquivo e 5 testes a menos que na §9.7 porque os testes do website saíram com ele (`e8e898c`). |
+| Frontend (`tsc --noEmit -p tsconfig.json` em `apps/web`) | sem erros |
+
+Testes novos desta rodada: `RlsCoberturaTest` (4), `CronIsolamentoTest` (4), `IsolamentoBancoTest` (7), `AsyncRecuperacaoTest` (3), `ReferenciasEntreEscritoriosTest` (14), `Revisao/SseCapacityTest` (3), `Revisao/MailTemplatesTest` (1), e casos em `InstallTest`, `MonitorsTest`, `SignaturesTest`, `SuperadminTest`, `DatabaseAdminTest` (3), `ReportsTest` e `DocumentsDocxTest`.
+
+Dados criados no demo nesta rodada, todos com prefixo `REV-` no Silva: duas atividades (uma concluída), cinco anexos de atividade, dois anexos num lançamento existente (`REV-lanc-a.txt` e `REV-lanc-b.txt`) e um contato. O banco descartável `orvya_probe` (cadastro pelo signup de teste) fica no mesmo Postgres e pode ser apagado com `DROP DATABASE orvya_probe`. Nenhuma escrita de plataforma ou destrutiva foi feita no demo.
+
+Artefatos: `review/rodada-pendencias/` (saídas das suítes, scripts e resultados da varredura de telas, capturas dos anexos e da conclusão).
