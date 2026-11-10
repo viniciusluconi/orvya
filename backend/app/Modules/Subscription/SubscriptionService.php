@@ -27,7 +27,6 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB as Database;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Redis;
-use RuntimeException;
 use Throwable;
 
 /**
@@ -494,8 +493,9 @@ class SubscriptionService
         $mode = $this->asaas()->platformConfig()['mode'];
         $row = $plan->prices->firstWhere('cycle', $cycle);
         if (! $row) {
-            // No original, o preço negociado de um ciclo ausente do catálogo falha ao ler o preço de tabela (erro 500).
-            throw new RuntimeException("Plano {$plan->code} sem preço de tabela no ciclo $cycle.");
+            // Preço negociado num ciclo sem linha no catálogo: o subtotal de tabela não existe. No original, 500
+            // (`prices.find(...)!.value`); aqui, recusa no campo do ciclo.
+            throw Errors::field('cycle', 'Este plano não tem preço de tabela neste ciclo. Escolha outro ciclo ou fale com o suporte.');
         }
         $subtotal = max($price, (float) Js::number($row->value));
         $quote = [
