@@ -52,7 +52,8 @@ class ExpensesController extends Controller {
 | `@Param('x', zp(s))` | `$this->param(Schemas::s(), $x)` |
 | `@Body() b` sem schema | `Controller::rawBody(request())` |
 | `@Headers('x')` | `$request->header('x')` |
-| `FileInterceptor('file', {limits})` | `$this->uploaded('file', $maxBytes)`; vários: `UploadFile::many(...)` |
+| `FileInterceptor('file', {limits})` | `$this->uploaded('file', $maxBytes)` (já recusa outro campo com 400 "Unexpected field") |
+| `FilesInterceptor('files', n)` / `FileFieldsInterceptor([...])` | `UploadFile::expect($request, ['files' => n, ...])` antes de `UploadFile::many(...)`; `AnyFilesInterceptor`: `Files::anyFiles(...)`, sem `expect` |
 | `@Req() req` | `Illuminate\Http\Request $request` no método |
 | `@Res() res` + `sendFile` | `return Http::sendFile($buffer, $nome, Http::XLSX);` |
 

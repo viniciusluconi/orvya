@@ -63,6 +63,8 @@ class FinancialEntriesController extends Controller
 
     public function addAttachments(Request $request, string $id)
     {
+        UploadFile::expect($request, ['files' => 20]); // FilesInterceptor('files', 20)
+
         return $this->entries->addAttachments($id, UploadFile::many($request, 'files', self::MAX_FILE, 20));
     }
 
