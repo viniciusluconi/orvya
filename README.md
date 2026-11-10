@@ -91,11 +91,11 @@ Comandos operacionais equivalentes ao CLI original: `artisan orvya:cli monitorin
 ## Testes
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\orvya.ps1 artisan orvya:test-db
+docker compose exec -e DB_DATABASE=orvya_test app php artisan orvya:test-db
 powershell -ExecutionPolicy Bypass -File scripts\orvya.ps1 test
 ```
 
-O primeiro prepara o banco `orvya_test` (o mesmo contêiner Postgres, banco separado). Os testes nunca truncam tabelas. Para rodar cada arquivo isolado, use `scripts/tools/run-tests.sh` dentro do contêiner.
+O primeiro prepara o banco `orvya_test` (o mesmo contêiner Postgres, banco separado) e o bucket `orvya-test-files` no MinIO, usado pelos testes de anexo; o comando recusa rodar sem `DB_DATABASE=orvya_test`. Os testes nunca truncam tabelas. Para rodar cada arquivo isolado, use `scripts/tools/run-tests.sh` dentro do contêiner.
 
 - **Paridade com o original:** `tests/Feature/ParidadeContratosTest.php` compara os schemas PHP com as respostas dos schemas zod originais e a validação de URL com o parser WHATWG do Node, sem precisar de Node no CI. As fixtures ficam em `tests/Fixtures/zod-parity` e são regeneradas com `python3 scripts/tools/zod-parity/generate.py`.
 - **Relay de tempo real:** `node --test services/realtime/test.mjs`.
