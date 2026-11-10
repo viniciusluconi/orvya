@@ -171,7 +171,7 @@ final class MailTemplates
 <h1 class="email-title" style="margin:0 0 24px;font-size:28px;line-height:36px;font-weight:600;letter-spacing:-0.5px;color:{$t['text']}">{$e($title)}</h1>
 <div class="email-copy" style="font-size:16px;line-height:26px;color:{$t['text']};word-break:break-word">{$bodyHtml}</div>{$action}
 {$note}
-<p style="margin:28px 0 0;font-size:13px;line-height:21px;color:{$t['muted']}">Precisa de ajuda? <a href="{$e($appUrl)}/app/support" style="{$linkStyle}">Abra o chat de suporte por IA</a>. Para problemas de acesso, o mesmo assistente está disponível no site do Orvya. Nunca envie senhas, dados de cartão ou documentos de clientes na conversa.</p>
+<p style="margin:28px 0 0;font-size:13px;line-height:21px;color:{$t['muted']}">Precisa de ajuda? Escreva para <a href="mailto:{$support}" style="{$linkStyle}">{$support}</a>. Nunca envie senhas nem dados de cartão por e-mail.</p>
 </td></tr>
 <tr><td class="email-pad" style="padding:24px 40px;border-top:1px solid {$t['border']};font-size:12px;line-height:20px;color:{$t['muted']};font-family:{$t['font']}">
 <p style="margin:0 0 12px">{$e($info['reason'])}</p>
