@@ -79,3 +79,17 @@ export function frame(message) {
 export function preamble(now = new Date()) {
   return `retry: 5000\nevent: ready\ndata: ${JSON.stringify({ at: now.toISOString() })}\n\n`;
 }
+
+/**
+ * Reconexão pedida ao navegador quando o PHP responde 503 (manutenção de banco, controle ilegível): o `Retry-After`
+ * em segundos vira o `retry` do SSE; sem ele, 10 s, o mesmo da manutenção.
+ */
+export function retryAfterMs(header, fallbackMs = 10000) {
+  const seconds = Number(header);
+  return Number.isFinite(seconds) && seconds > 0 && String(header ?? '').trim() !== '' ? Math.round(seconds * 1000) : fallbackMs;
+}
+
+/** Quadro que só ajusta o intervalo de reconexão do EventSource. */
+export function retryFrame(ms) {
+  return `retry: ${ms}\n\n`;
+}

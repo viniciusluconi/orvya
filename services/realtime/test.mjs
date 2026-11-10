@@ -1,7 +1,12 @@
 // node --test services/realtime/test.mjs
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import http from 'node:http';
+import net from 'node:net';
+import { once } from 'node:events';
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { encodeCommand, frame, preamble, RespReader } from './lib.mjs';
+import { encodeCommand, frame, preamble, RespReader, retryAfterMs, retryFrame } from './lib.mjs';
 
 test('codifica comandos RESP com bytes UTF-8', () => {
   assert.equal(encodeCommand(['SUBSCRIBE', 'canal:é']).toString('binary'), '*2\r\n$9\r\nSUBSCRIBE\r\n$8\r\ncanal:\xc3\xa9\r\n');
@@ -25,4 +30,166 @@ test('quadros SSE iguais aos do EventStream PHP', () => {
   assert.equal(frame('texto'), 'data: texto\n\n');
   assert.equal(frame('[1,2]'), 'data: [1,2]\n\n');
   assert.equal(preamble(new Date('2026-11-10T01:02:03.456Z')), 'retry: 5000\nevent: ready\ndata: {"at":"2026-11-10T01:02:03.456Z"}\n\n');
+});
+
+test('retry do SSE a partir do Retry-After do 503', () => {
+  assert.equal(retryAfterMs('10'), 10000);
+  assert.equal(retryAfterMs('2.5'), 2500);
+  assert.equal(retryAfterMs(null), 10000);
+  assert.equal(retryAfterMs(''), 10000);
+  assert.equal(retryAfterMs('Wed, 21 Oct 2015 07:28:00 GMT'), 10000);
+  assert.equal(retryAfterMs('0'), 10000);
+  assert.equal(retryFrame(10000), 'retry: 10000\n\n');
+});
+
+// ---------------------------------------------------------------- relay de ponta a ponta (PHP e Redis falsos)
+
+
+const IDENTITY = { userId: 'u1', tenantId: 't1', sessionId: 's1', channel: 'events:t1:u1' };
+
+/** PHP falso: `authorize` e `check` respondem o que o teste mandar; o padrão é liberar. */
+async function fakePhp() {
+  const state = { authorize: { status: 200, body: IDENTITY }, check: { status: 200, body: { ok: true } }, checks: 0 };
+  const server = http.createServer((req, res) => {
+    const answer = req.url.startsWith('/api/v1/events/authorize') ? state.authorize : (state.checks++, state.check);
+    const headers = { 'content-type': 'application/json' };
+    if (answer.status === 503) headers['retry-after'] = '10';
+    req.resume();
+    res.writeHead(answer.status, headers);
+    res.end(JSON.stringify(answer.body));
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  return { state, port: server.address().port, close: () => server.close() };
+}
+
+/** Redis falso: confirma SUBSCRIBE e publica mensagens no canal assinado. */
+async function fakeRedis() {
+  const sockets = new Set();
+  const subscribed = [];
+  const server = net.createServer((socket) => {
+    sockets.add(socket);
+    const reader = new RespReader();
+    socket.on('data', (chunk) => {
+      reader.push(chunk);
+      for (let cmd = reader.next(); cmd !== undefined; cmd = reader.next()) {
+        if (Array.isArray(cmd) && cmd[0] === 'SUBSCRIBE') for (const ch of cmd.slice(1)) { subscribed.push(ch); socket.write(`*3\r\n$9\r\nsubscribe\r\n$${Buffer.byteLength(ch)}\r\n${ch}\r\n:1\r\n`); }
+      }
+    });
+    socket.on('close', () => sockets.delete(socket));
+    socket.on('error', () => {});
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const publish = (channel, message) => { for (const s of sockets) s.write(encodeCommand(['message', channel, message])); };
+  return { subscribed, publish, port: server.address().port, close: () => { for (const s of sockets) s.destroy(); server.close(); } };
+}
+
+async function startRelay(env = {}) {
+  const php = await fakePhp();
+  const redis = await fakeRedis();
+  const port = 20000 + Math.floor(Math.random() * 20000);
+  const child = spawn(process.execPath, [fileURLToPath(new URL('./server.mjs', import.meta.url))], {
+    env: { ...process.env, PORT: String(port), APP_INTERNAL_URL: `http://127.0.0.1:${php.port}`, REALTIME_TOKEN: 't', REDIS_HOST: '127.0.0.1', REDIS_PORT: String(redis.port), REDIS_PREFIX: 'p:', HEARTBEAT_MS: '200', CHECK_TTL_MS: '0', ...env },
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+  let out = '';
+  child.stdout.on('data', (c) => { out += c; });
+  const deadline = Date.now() + 5000;
+  while (!out.includes('redis conectado') || !out.includes('ouvindo')) {
+    if (Date.now() > deadline) throw new Error(`relay não subiu: ${out}`);
+    await new Promise((r) => setTimeout(r, 20));
+  }
+  const stop = () => { child.kill('SIGTERM'); php.close(); redis.close(); };
+  return { php, redis, port, child, stop };
+}
+
+/** Abre o stream e junta o corpo; `until` encerra a leitura antes do fim. */
+function openStream(port, { until, timeoutMs = 3000 } = {}) {
+  return new Promise((resolve, reject) => {
+    const req = http.get({ host: '127.0.0.1', port, path: '/api/v1/events/stream', headers: { cookie: 'orvya_sid=x' } }, (res) => {
+      let body = '';
+      const done = (ended) => { clearTimeout(timer); resolve({ status: res.statusCode, type: res.headers['content-type'], body, ended }); };
+      const timer = setTimeout(() => { req.destroy(); done(false); }, timeoutMs);
+      res.setEncoding('utf8');
+      res.on('data', (c) => { body += c; if (until?.(body)) { req.destroy(); done(false); } });
+      res.on('end', () => done(true));
+    });
+    req.on('error', (err) => (err.code === 'ECONNRESET' ? null : reject(err)));
+  });
+}
+
+const waitFor = async (fn, ms = 3000) => {
+  const deadline = Date.now() + ms;
+  while (!fn()) {
+    if (Date.now() > deadline) throw new Error('condição não atingida');
+    await new Promise((r) => setTimeout(r, 20));
+  }
+};
+
+test('manutenção durante o stream: o 503 da checagem encerra com retry, sem entregar o evento, e o relay segue de pé', async () => {
+  const relay = await startRelay({ HEARTBEAT_MS: '60000' });
+  try {
+    const pending = openStream(relay.port);
+    await waitFor(() => relay.redis.subscribed.includes('p:events:t1:u1'));
+    relay.php.state.check = { status: 503, body: { error: { code: 'DATABASE_MAINTENANCE', message: 'O banco de dados está em manutenção.' } } };
+    relay.redis.publish('p:events:t1:u1', '{"type":"alert.created","payload":{"title":"durante"}}');
+    const during = await pending;
+    assert.equal(during.ended, true, 'o stream é encerrado');
+    assert.match(during.body, /^retry: 5000\nevent: ready\n/);
+    assert.doesNotMatch(during.body, /alert\.created/);
+    assert.match(during.body, /\nretry: 10000\n\n$/, 'instrução de reconexão no Retry-After da manutenção');
+
+    // Depois da manutenção a reconexão volta a funcionar e os eventos chegam.
+    relay.php.state.check = { status: 200, body: { ok: true } };
+    const after = openStream(relay.port, { until: (b) => b.includes('alert.created') });
+    await waitFor(() => relay.redis.subscribed.filter((c) => c === 'p:events:t1:u1').length >= 2);
+    relay.redis.publish('p:events:t1:u1', '{"type":"alert.created","payload":{"title":"depois"}}');
+    const back = await after;
+    assert.match(back.body, /event: alert\.created\ndata: .*"depois"/);
+  } finally {
+    relay.stop();
+  }
+});
+
+test('manutenção no heartbeat: o 503 encerra o stream com retry', async () => {
+  const relay = await startRelay({ HEARTBEAT_MS: '150' });
+  try {
+    relay.php.state.check = { status: 503, body: { error: { code: 'DATABASE_MAINTENANCE', message: 'x' } } };
+    const r = await openStream(relay.port);
+    assert.equal(r.ended, true);
+    assert.doesNotMatch(r.body, /heartbeat/);
+    assert.match(r.body, /\nretry: 10000\n\n$/);
+  } finally {
+    relay.stop();
+  }
+});
+
+test('abertura durante a manutenção: 200 com retry em vez do 503, que faria o EventSource desistir', async () => {
+  const relay = await startRelay();
+  try {
+    relay.php.state.authorize = { status: 503, body: { error: { code: 'DATABASE_MAINTENANCE', message: 'x' } } };
+    const r = await openStream(relay.port);
+    assert.equal(r.status, 200);
+    assert.match(r.type, /^text\/event-stream/);
+    assert.equal(r.body, 'retry: 10000\n\n');
+    assert.equal(r.ended, true);
+
+    relay.php.state.authorize = { status: 401, body: { error: { code: 'UNAUTHENTICATED', message: 'x' } } };
+    assert.equal((await openStream(relay.port)).status, 401, 'os demais erros do guard seguem repassados');
+  } finally {
+    relay.stop();
+  }
+});
+
+test('sessão revogada continua encerrando sem retry', async () => {
+  const relay = await startRelay({ HEARTBEAT_MS: '150' });
+  try {
+    relay.php.state.check = { status: 200, body: { ok: false } };
+    const r = await openStream(relay.port);
+    assert.equal(r.ended, true);
+    assert.equal(r.body.match(/retry:/g).length, 1, 'só o retry da abertura');
+  } finally {
+    relay.stop();
+  }
 });
