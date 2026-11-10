@@ -3,6 +3,7 @@
 namespace App\Modules\Alerts;
 
 use App\Core\Context\Ctx;
+use App\Core\Http\Middleware\DatabaseMaintenance;
 use App\Core\Services\EventsService;
 use App\Core\Services\SessionService;
 use App\Core\Services\SseCapacity;
@@ -19,6 +20,10 @@ use Throwable;
  * O pub/sub não é a fonte de verdade: a leitura usa `read_timeout` curto para o laço conseguir observar a
  * desconexão do cliente, e cada expiração reabre a assinatura. Mensagens no breve intervalo entre duas
  * assinaturas se perdem como no original em queda do Redis; a tela consulta os dados na reconexão.
+ *
+ * Manutenção de banco (troca ou transferência): a barreira é conferida antes de cada evento e a cada volta do laço
+ * (no máximo 5 s); com ela ativa, nenhum evento é entregue e o stream fecha com `retry`, para o navegador reconectar
+ * quando a manutenção acabar (a abertura nesse período recebe só o `retry`, no `DatabaseMaintenance`).
  */
 class EventStream
 {
@@ -108,7 +113,9 @@ class EventStream
             try {
                 $client = $this->subscriber();
                 $client->subscribe([$channel], function ($redis, string $name, string $message) use (&$open, $userId, $tenantId, $sessionId) {
-                    if (! $this->authorized($sessionId, $userId, $tenantId)) {
+                    if (self::maintenance()) {
+                        $open = false;
+                    } elseif (! $this->authorized($sessionId, $userId, $tenantId)) {
                         $open = false;
                     } else {
                         self::emit($this->frame($message));
@@ -124,7 +131,7 @@ class EventStream
             } catch (RedisException) {
                 // Sem mensagens no intervalo de leitura (a phpredis fecha o socket) ou Redis indisponível: reabre a assinatura.
             }
-            if (! $open || connection_aborted()) {
+            if (! $open || connection_aborted() || self::maintenance()) {
                 break;
             }
             SseCapacity::refresh($slot);
@@ -139,6 +146,17 @@ class EventStream
                 self::emit(":\n\n");
             }
         }
+    }
+
+    /** Barreira de manutenção ativa: encerra com o pedido de reconexão (uma vez por stream). */
+    private static function maintenance(): bool
+    {
+        if (DatabaseMaintenance::blocked() === null) {
+            return false;
+        }
+        self::emit('retry: '.DatabaseMaintenance::STREAM_RETRY_MS."\n\n");
+
+        return true;
     }
 
     private function subscriber(): Redis
