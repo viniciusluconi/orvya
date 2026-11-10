@@ -552,3 +552,119 @@ A imagem `orvya-php/backend` foi reconstruída e os containers `app`, `horizon` 
 
 - As 6 falhas do vitest (§5): testes desatualizados ou defeitos herdados do frontend, que não foi alterado.
 - As suspeitas do §6 (job com worker morto preso por 1 h, cron perdido, IP atrás de proxy, posicionamento automático no kanban, `dueDate` da audiência criada por publicação): continuam como suspeitas, sem evidência.
+
+---
+
+## 9. Próximos passos executados (10/11/2026)
+
+Feito a pedido do responsável ("execute todas as sugestões"). Esta seção substitui as limitações correspondentes das seções 6 e 8.
+
+### 9.1 Paridade com o original no CI
+
+- **`tests/Feature/ParidadeContratosTest.php`** roda em PHP puro, dentro da suíte normal, em cerca de 3 s.
+  - **Schemas:** 12.181 casos de schema (`tests/Fixtures/zod-parity/schemas.json`) com a resposta dos schemas zod **originais** (zod 4.6.7). A amostra é estratificada: até 4 casos por schema e campo, um de cada resultado distinto, cobrindo todas as combinações. Também inclui todos os casos que divergiam antes das correções da fase 7.
+  - **URLs:** 20.166 URLs com o resultado do `new URL()` do Node 22.
+- **Divergências aceitas:** ficam em `accepted.json`, com o motivo (200 casos, em quatro categorias):
+  - campos do assistente removidos do cupom;
+  - limite de 12 dígitos do REV-014;
+  - datas não ISO aceitas pelo V8;
+  - `{}` enviado a número com `preprocess`.
+  Uma entrada que deixa de divergir também faz o teste falhar.
+- **Prova de que detecta regressão:** com o `D` do REV-009 desfeito, o teste falha com 65 divergências.
+- **Gerador:** `scripts/tools/zod-parity/generate.py` (precisa de Node no host; detalhes em `tests/Fixtures/zod-parity/README.md`).
+
+### 9.2 Frontend verde
+
+As 6 falhas do vitest foram resolvidas. Nenhuma era do backend.
+
+| Teste | Causa | Correção |
+| --- | --- | --- |
+| `AdminsPage.test.tsx` (2) | Esperava o item "Suporte por IA", removido com o assistente | Teste atualizado: o item não existe, e o menu tem 8 destinos e o logotipo |
+| `icons.coverage.test.ts` (2) | O `chart_simple` é desenhado pelo próprio `Icon`, fora do mapa (defeito herdado). O caminho do site é outro neste repositório. | Exceção explícita para `chart_simple`; o site é procurado em `apps/website` ou em `website/` (montado no contêiner de teste) |
+| `font-weights.test.ts` (1) | `font-medium` (500) em 8 lugares, fora da escala 400/600 do design (herdado; a fonte é variável, então o 500 aparecia de fato) | Trocado por `font-normal`. **Mudança visual pequena:** botões, itens da barra lateral, dicas e três textos ficam no peso 400 |
+| `ActivityFormModal.test.tsx` (1) | O teste digitava no campo somente leitura; a busca fica na pesquisa interna do popover (herdado) | Teste digita na pesquisa "Pesquisar opções", como o usuário |
+
+### 9.3 Job preso quando o worker morre (suspeita confirmada e corrigida)
+
+- **Prova (antes):** num worker descartável, numa fila separada (`rev-stall`), o worker foi morto com `SIGKILL` no meio de um job. A reserva só venceria em **3.587 s** (`retry_after = 3600`). No original (BullMQ), o job volta em cerca de 30 s.
+- **Correção:** `config/queue.php` com `retry_after = 90`, e novo `Core/Jobs/ReservationHeartbeat.php`, usado pelo `HandlerJob`.
+  - Enquanto o handler roda, um processo-filho leve renova a reserva a cada 20 s. Ele usa a própria conexão com o Redis e sai por `SIGKILL`, sem destrutores que fechariam sockets do pai.
+  - Se o worker morre, o filho fica órfão, para de renovar e o job volta à fila em até 90 s.
+  - Tarefas longas continuam protegidas contra reentrega enquanto o worker vive.
+- **Prova (depois):**
+  - com o worker vivo, a reserva foi renovada (vencia em 75 s depois de 35 s de execução);
+  - com o worker morto, parou de ser renovada;
+  - ao vencer, o job foi reentregue a um worker novo.
+- **Teste:** `Revisao/JobsReservaTest` (4 testes, com fork real simulando a morte do worker).
+
+### 9.4 Cron perdido com o scheduler parado (suspeita confirmada e corrigida)
+
+- **Prova (antes):** com o `scheduler` do demo parado das 22h33 às 22h35, as ocorrências de `acquisition.deliver` (todo minuto) e de `activities.alerts` (22h35) não rodaram, e nada foi recuperado ao religar.
+- **Correção:** `routes/console.php` tem um despachante único por minuto (`JobsService::dispatchDueCrons`).
+  - Para cada cron, ele calcula a última ocorrência devida (America/Sao_Paulo, incluindo o minuto corrente) e a reivindica atomicamente no Redis (`crons:last:<nome>`); se for nova, enfileira uma vez.
+  - Cobre a execução normal, a recuperação depois de parada (uma execução, como o BullMQ) e mais de um scheduler sem duplicar.
+  - Um cron visto pela primeira vez não recupera o passado, para não disparar todos na implantação.
+  - O cron de segundos (`ops.httpchecks.run`) segue com agendamento próprio.
+- **Prova (depois):** com o scheduler parado das 22h39 às 22h41, a ocorrência perdida de `activities.alerts` (22h40) foi enfileirada às 22h42, na primeira passagem depois de religar.
+- **Teste:** `Revisao/CronRecuperacaoTest` (3 testes).
+
+### 9.5 Tempo real com capacidade de produção (REV-001, solução definitiva)
+
+- **Novo serviço `realtime`** (`services/realtime`, Node 22, sem dependências npm):
+  - atende `GET /api/v1/events/stream`;
+  - usa uma única conexão com o Redis, com assinatura por canal e contagem de referências;
+  - fala o mesmo protocolo do stream PHP (`retry: 5000`, `event: ready`, `event: <tipo>`, `: heartbeat <ms>` a cada 25 s).
+- **Autorização continua no PHP**, por duas rotas internas com `REALTIME_TOKEN`, bloqueadas pelo nginx público e servidas num listener interno na porta 8090, não publicada:
+  - `GET events/authorize`: passa pelo guard com o cookie, como a abertura do stream;
+  - `POST internal/realtime/check`: só o `canStream`, no heartbeat e antes de cada evento, sem renovar a sessão. Abas da mesma sessão compartilham a checagem por 5 s.
+- **Contingência:** se o relay não responder, o nginx volta ao stream PHP (`error_page 502 503 504 = @events_php`).
+- **Arquivos:** `infra/nginx/default*.conf`, `docker-compose.yml` (serviço `realtime`), `infra/docker/realtime.Dockerfile`, `app/Modules/Alerts/RealtimeController.php`, `REALTIME_TOKEN` em `.env.example`, `scripts/orvya.sh` e `scripts/orvya.ps1`.
+- **Provas no demo:**
+
+| Cenário | Resultado |
+| --- | --- |
+| 300 conexões simultâneas | **300/300** recebem `ready`, com o relay usando 39 MiB. Antes: 14 no total, com o pool PHP. Na rajada, o primeiro byte saiu em mediana de 4,2 s, porque as 300 autorizações passam pelo pool comum do PHP. |
+| Evento publicado | Chega como `event: alert.created`, com o mesmo `data` do PHP |
+| Revogar a sessão durante o stream | Encerra em 25,2 s (no heartbeat), igual ao original |
+| Sem sessão | 401 do guard repassado sem mudança |
+| Rotas internas pelo nginx público | 404 |
+| Relay parado | O stream PHP assume; com o relay de volta, o tráfego volta para ele |
+
+- **Testes:** `Revisao/RealtimeTest` (3 testes: token obrigatório, guard na abertura, `check` sem renovar a sessão e com revogação) e `services/realtime/test.mjs` (RESP e quadros SSE byte a byte).
+- **Rotas novas:** `GET events/authorize` e `POST internal/realtime/check` não existem no original. A matriz de cobertura vai listá-las em "sem correspondente no original"; são internas e intencionais.
+
+### 9.6 Defeito do Node no original: patch aplicado no código, ainda sem deploy
+
+- **Confirmado no próprio zod 4.6.7:** com Node 20 e 22 (a produção usa `node:22-bookworm-slim`), `z.string().url()` passa a recusar `https://é.com` depois de cerca de 1.600 a 2.500 validações no mesmo processo. Com Node 24, fica estável. Reprodução: `review/correcoes/original-url-canparse.sh`.
+- **Patch:** `review/correcoes/original-url-canparse.patch`. São 9 linhas em `apps/api/src/bootstrap.ts`, que redefinem `URL.canParse` com `new URL()`. O arquivo é importado na primeira linha de `main.ts`, `worker.main.ts` e `cli.ts`.
+- **Aplicado em 2026-11-10, com autorização explícita do responsável**, só em `/root/orvya/apps/api/src/bootstrap.ts`. O backup do arquivo está em `/root/orvya-backups/bootstrap.ts.20261110-0845.bak`. Nada foi commitado, e nenhum container de produção foi parado, reconstruído ou acessado.
+- **Validação** (feita em containers descartáveis, com `/root/orvya` montado somente leitura):
+  - transpilado o `bootstrap.ts` real e usado o zod 4.6.7 do próprio projeto;
+  - Node 22.23.4 sem o patch: falha após 2.405 validações;
+  - Node 22.23.4 e Node 20.20.2 com o patch: estável em 50.000 validações;
+  - URLs válidas continuam aceitas, e as inválidas continuam recusadas;
+  - o `BigInt.toJSON` continua funcionando;
+  - `tsc --noEmit -p apps/api/tsconfig.json` passou sem erros.
+- **Imagem reconstruída em 2026-11-10 08:51 UTC:**
+  - só a imagem `orvya/api:1.0.5` foi reconstruída, com `orvya-compose build api`;
+  - a imagem anterior ficou preservada em `orvya/api:rollback-20261110T084930Z`;
+  - o único arquivo alterado depois do build anterior (02:36) era o `bootstrap.ts`;
+  - num container descartável, a imagem nova ficou estável em 50.000 validações no Node 22.23.4.
+- **Em produção desde 2026-11-10, por volta das 08:58 UTC.** Depois que o responsável liberou a permissão, recriei só os containers `api` e `worker`, na mesma ordem do `redeploy.sh`: `stop worker`, `up --wait --force-recreate api`, `monitoring:verify` e, por fim, o `worker`.
+  - Resultado: a API voltou `healthy`.
+  - O `readiness.mjs` de `https://app.orvya.net` passou, e as portas 8080 e 8081 responderam.
+  - Não apareceu erro nos logs, e o worker voltou a processar as coletas.
+  - Rollback: `docker image tag orvya/api:rollback-20261110T084930Z orvya/api:1.0.5` e repetir a recriação.
+- O texto abaixo descreve a situação antes do build:
+- **Falta o deploy:** a imagem `orvya/api` é construída a partir do código-fonte (`infra/Dockerfile.api`, `nest build`). A correção só passa a valer em produção depois de reconstruir e recriar a API e o worker. **Atenção:** o checkout tem outras alterações não commitadas, que não são desta revisão (140 entradas no `git status`, entre elas `prisma/schema.prisma`, `rls.sql` e `app.module.ts`). Um build agora levaria todas elas junto.
+
+### 9.7 Resultado das suítes
+
+| Suíte | Resultado |
+| --- | --- |
+| Backend (`php artisan test`) | **1191 passam, 1 falha** (`GlobalSeederTest`, ambiente: exige banco virgem). `review/correcoes/suite_final2.clean.txt` |
+| Relay (`node --test`) | 3/3 |
+| Frontend (vitest) | **97 arquivos, 551 testes, todos passam**. Antes: 6 falhas. `review/correcoes/vitest_final.txt` |
+| Frontend (`tsc --noEmit`) | sem erros |
+
+Nenhum container de produção foi tocado. No `orvya-php`, foram reconstruídas as imagens `backend` e `realtime` e recriados `app`, `horizon`, `scheduler` e `realtime`; o `nginx` foi recarregado. O `scheduler` foi parado duas vezes, por alguns minutos, para as provas de cron.

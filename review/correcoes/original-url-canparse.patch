@@ -1,4 +1,4 @@
-Patch PROPOSTO para o Orvya original (/root/orvya). NÃO APLICADO: o original é o checkout da produção.
+Patch para o Orvya original (/root/orvya). APLICADO em 2026-11-10 em apps/api/src/bootstrap.ts, com autorização explícita; ainda sem deploy.
 
 Defeito: no Node 20 e 22 (22.23.4 em produção), `URL.canParse` passa a devolver false para hosts com
 acento (https://é.com) depois de alguns milhares de chamadas no mesmo processo; `new URL()` não tem o

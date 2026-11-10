@@ -1105,3 +1105,1254 @@ Stack trace:
   [32;1m✓[39;22m[90m [39m[90mcatalogo de orgaos tem 220 codigos unicos[39m[90m                           [39m [90m0.15s[39m  
   [31;1m⨯[39;22m[90m [39m[90mqualificacoes em pares feriados planos flags e configuracoes[39m[90m        [39m [90m0.07s[39m  
   [32;1m✓[39;22m[90m [39m[90me idempotente[39m[90m                                                       [39m [90m0.74s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\GoogleAuthTest[39m
+  [32;1m✓[39;22m[90m [39m[90mgis autentica conta vinculada com sessao persistente e destino inte[39m[90m…[39m [90m1.33s[39m  
+  [32;1m✓[39;22m[90m [39m[90mgis recusa token invalido sem criar sessao with data set #0[39m[90m         [39m [90m0.11s[39m  
+  [32;1m✓[39;22m[90m [39m[90mgis recusa token invalido sem criar sessao with data set #1[39m[90m         [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90mgis recusa token invalido sem criar sessao with data set #2[39m[90m         [39m [90m0.07s[39m  
+  [32;1m✓[39;22m[90m [39m[90mgis recusa token invalido sem criar sessao with data set #3[39m[90m         [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90mgis recusa token invalido sem criar sessao with data set #4[39m[90m         [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90mgis recusa token invalido sem criar sessao with data set #5[39m[90m         [39m [90m0.08s[39m  
+  [32;1m✓[39;22m[90m [39m[90mgis so um callback consome o nonce mesmo com copia do cookie[39m[90m        [39m [90m0.64s[39m  
+  [32;1m✓[39;22m[90m [39m[90mgis exige csrf e estado do navegador e respeita a desativacao[39m[90m       [39m [90m0.08s[39m  
+  [32;1m✓[39;22m[90m [39m[90mgis novo usuario segue para o cadastro e next externo e descartado[39m[90m  [39m [90m0.09s[39m  
+  [32;1m✓[39;22m[90m [39m[90msem credenciais o botao volta ao login[39m[90m                              [39m [90m0.07s[39m  
+  [32;1m✓[39;22m[90m [39m[90minicio pede so openid email profile com state nonce e pkce[39m[90m          [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90mconta vinculada entra no escritorio pkce conferido e state de uso u[39m[90m…[39m [90m0.75s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrejeita state e tokens invalidos[39m[90m                                    [39m [90m0.78s[39m  
+  [32;1m✓[39;22m[90m [39m[90memail ja cadastrado sem vinculo nunca e vinculado automaticamente[39m[90m   [39m [90m0.68s[39m  
+  [32;1m✓[39;22m[90m [39m[90mconta google sem cadastro com cadastro fechado[39m[90m                      [39m [90m0.10s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcadastro com google quando aberto[39m[90m                                   [39m [90m0.80s[39m  
+  [32;1m✓[39;22m[90m [39m[90mmeu perfil conecta a conta google com a senha atual[39m[90m                 [39m [90m3.65s[39m  
+  [32;1m✓[39;22m[90m [39m[90mretorno de vinculacao revalida sessao revogada durante a troca do c[39m[90m…[39m [90m0.90s[39m  
+  [32;1m✓[39;22m[90m [39m[90mconvite aceita com o google do mesmo email e recusa email diferente[39m[90m [39m [90m0.69s[39m  
+  [32;1m✓[39;22m[90m [39m[90mconvite de outro escritorio nao permite definir senha da conta goog[39m[90m…[39m [90m1.12s[39m  
+  [32;1m✓[39;22m[90m [39m[90mvinculo desativado nao abre sessao sem escritorio ativo[39m[90m             [39m [90m0.73s[39m  
+  [32;1m✓[39;22m[90m [39m[90mnext so aceita caminhos internos[39m[90m                                    [39m [90m0.72s[39m  
+  [32;1m✓[39;22m[90m [39m[90mdesconectar exige senha conferida e limita tentativas[39m[90m               [39m [90m3.85s[39m  
+  [32;1m✓[39;22m[90m [39m[90msenha em conta sem senha definida orienta redefinicao[39m[90m               [39m [90m0.99s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\GoogleMapsTest[39m
+  [32;1m✓[39;22m[90m [39m[90menrich traz endereco e minimapa conforme os recursos ligados[39m[90m        [39m [90m0.18s[39m  
+  [32;1m✓[39;22m[90m [39m[90mdiagnostico informa qual api recusou a chave[39m[90m                        [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90mconsultas nunca lancam[39m[90m                                              [39m [90m0.07s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcompact address e url[39m[90m                                               [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90mdiagnostico das credenciais do google[39m[90m                               [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcredenciais de ambiente prevalecem e segredo invalido desliga[39m[90m       [39m [90m0.05s[39m  
+[2026-11-10 01:55:52] testing.ERROR: Fila temporariamente indisponível {"exception":"[object] (RuntimeException(code: 0): Fila temporariamente indisponível at /var/www/html/app/Core/Jobs/JobsService.php:184)
+[stacktrace]
+#0 /var/www/html/app/Modules/Health/JobsController.php(17): App\\Core\\Jobs\\JobsService->find()
+#1 /var/www/html/app/Core/Http/Controller.php(25): App\\Modules\\Health\\JobsController->status()
+#2 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/ControllerDispatcher.php(43): App\\Core\\Http\\Controller->callAction()
+#3 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Route.php(276): Illuminate\\Routing\\ControllerDispatcher->dispatch()
+#4 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Route.php(216): Illuminate\\Routing\\Route->runController()
+#5 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Router.php(835): Illuminate\\Routing\\Route->run()
+#6 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(180): Illuminate\\Routing\\Router->{closure:Illuminate\\Routing\\Router::runRouteWithinStack():834}()
+#7 /var/www/html/app/Core/Http/Middleware/AuthGuard.php(55): Illuminate\\Pipeline\\Pipeline->{closure:Illuminate\\Pipeline\\Pipeline::prepareDestination():178}()
+#8 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): App\\Core\\Http\\Middleware\\AuthGuard->handle()
+#9 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(137): Illuminate\\Pipeline\\Pipeline->{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}()
+#10 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Router.php(834): Illuminate\\Pipeline\\Pipeline->then()
+#11 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Router.php(813): Illuminate\\Routing\\Router->runRouteWithinStack()
+#12 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Router.php(777): Illuminate\\Routing\\Router->runRoute()
+#13 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Router.php(766): Illuminate\\Routing\\Router->dispatchToRoute()
+#14 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(200): Illuminate\\Routing\\Router->dispatch()
+#15 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(180): Illuminate\\Foundation\\Http\\Kernel->{closure:Illuminate\\Foundation\\Http\\Kernel::dispatchToRouter():197}()
+#16 /var/www/html/app/Core/Http/Middleware/ParseRequest.php(57): Illuminate\\Pipeline\\Pipeline->{closure:Illuminate\\Pipeline\\Pipeline::prepareDestination():178}()
+#17 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): App\\Core\\Http\\Middleware\\ParseRequest->handle()
+#18 /var/www/html/app/Core/Http/Middleware/DatabaseMaintenance.php(48): Illuminate\\Pipeline\\Pipeline->{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}()
+#19 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): App\\Core\\Http\\Middleware\\DatabaseMaintenance->handle()
+#20 /var/www/html/app/Core/Http/Middleware/RequestContext.php(26): Illuminate\\Pipeline\\Pipeline->{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}()
+#21 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): App\\Core\\Http\\Middleware\\RequestContext->handle()
+#22 /var/www/html/vendor/laravel/framework/src/Illuminate/Http/Middleware/ValidatePostSize.php(27): Illuminate\\Pipeline\\Pipeline->{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}()
+#23 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate\\Http\\Middleware\\ValidatePostSize->handle()
+#24 /var/www/html/vendor/laravel/framework/src/Illuminate/Http/Middleware/TrustProxies.php(58): Illuminate\\Pipeline\\Pipeline->{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}()
+#25 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate\\Http\\Middleware\\TrustProxies->handle()
+#26 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/InvokeDeferredCallbacks.php(22): Illuminate\\Pipeline\\Pipeline->{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}()
+#27 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate\\Foundation\\Http\\Middleware\\InvokeDeferredCallbacks->handle()
+#28 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(137): Illuminate\\Pipeline\\Pipeline->{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}()
+#29 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(175): Illuminate\\Pipeline\\Pipeline->then()
+#30 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(144): Illuminate\\Foundation\\Http\\Kernel->sendRequestThroughRouter()
+#31 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Testing/Concerns/MakesHttpRequests.php(638): Illuminate\\Foundation\\Http\\Kernel->handle()
+#32 /var/www/html/tests/Feature/AcessoAgent.php(46): Illuminate\\Foundation\\Testing\\TestCase->call()
+#33 /var/www/html/tests/Feature/AcessoAgent.php(65): Tests\\Feature\\AcessoAgent->send()
+#34 /var/www/html/tests/Feature/HealthTest.php(106): Tests\\Feature\\AcessoAgent->get()
+#35 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(1343): Tests\\Feature\\HealthTest->test_acompanhamento_com_o_redis_fora_responde_indisponivel()
+#36 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(1380): PHPUnit\\Framework\\TestCase->invokeTestMethod()
+#37 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(521): PHPUnit\\Framework\\TestCase->runTest()
+#38 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestRunner/TestRunner.php(98): PHPUnit\\Framework\\TestCase->runBare()
+#39 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(361): PHPUnit\\Framework\\TestRunner->run()
+#40 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\\Framework\\TestCase->run()
+#41 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\\Framework\\TestSuite->run()
+#42 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\\Framework\\TestSuite->run()
+#43 /var/www/html/vendor/phpunit/phpunit/src/TextUI/TestRunner.php(64): PHPUnit\\Framework\\TestSuite->run()
+#44 /var/www/html/vendor/phpunit/phpunit/src/TextUI/Application.php(228): PHPUnit\\TextUI\\TestRunner->run()
+#45 /var/www/html/vendor/phpunit/phpunit/phpunit(104): PHPUnit\\TextUI\\Application->run()
+#46 {main}
+
+[previous exception] [object] (RuntimeException(code: 0): conexão perdida at /var/www/html/tests/Feature/HealthTest.php:105)
+[stacktrace]
+#0 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(1343): Tests\\Feature\\HealthTest->test_acompanhamento_com_o_redis_fora_responde_indisponivel()
+#1 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(1380): PHPUnit\\Framework\\TestCase->invokeTestMethod()
+#2 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(521): PHPUnit\\Framework\\TestCase->runTest()
+#3 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestRunner/TestRunner.php(98): PHPUnit\\Framework\\TestCase->runBare()
+#4 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(361): PHPUnit\\Framework\\TestRunner->run()
+#5 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\\Framework\\TestCase->run()
+#6 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\\Framework\\TestSuite->run()
+#7 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\\Framework\\TestSuite->run()
+#8 /var/www/html/vendor/phpunit/phpunit/src/TextUI/TestRunner.php(64): PHPUnit\\Framework\\TestSuite->run()
+#9 /var/www/html/vendor/phpunit/phpunit/src/TextUI/Application.php(228): PHPUnit\\TextUI\\TestRunner->run()
+#10 /var/www/html/vendor/phpunit/phpunit/phpunit(104): PHPUnit\\TextUI\\Application->run()
+#11 {main}
+"} 
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\HealthTest[39m
+  [32;1m✓[39;22m[90m [39m[90mhealthz e versao[39m[90m                                                    [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90mreadyz com dependencias ativas[39m[90m                                      [39m [90m0.08s[39m  
+  [32;1m✓[39;22m[90m [39m[90mreadyz responde 503 quando uma dependencia falha[39m[90m                    [39m [90m0.11s[39m  
+  [32;1m✓[39;22m[90m [39m[90mreadyz informa manutencao do cadastro de bancos[39m[90m                     [39m [90m0.12s[39m  
+  [32;1m✓[39;22m[90m [39m[90mconfiguracoes publicas[39m[90m                                              [39m [90m0.08s[39m  
+  [32;1m✓[39;22m[90m [39m[90macompanhamento de job exige o mesmo escritorio e usuario[39m[90m            [39m [90m1.82s[39m  
+  [32;1m✓[39;22m[90m [39m[90macompanhamento com o redis fora responde indisponivel[39m[90m               [39m [90m0.64s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\IcalTest[39m
+  [32;1m✓[39;22m[90m [39m[90mpublico por token com vevent de eventos audiencias e prazos[39m[90m         [39m [90m0.50s[39m  
+  [32;1m✓[39;22m[90m [39m[90mtoken invalido responde 404[39m[90m                                         [39m [90m0.08s[39m  
+  [32;1m✓[39;22m[90m [39m[90mtitulos longos sao dobrados em 75 octetos[39m[90m                           [39m [90m0.29s[39m  
+
+====================================================================
+ORVYA — INSTALAÇÃO PENDENTE
+Acesse http://localhost:5173/install e informe o token:
+    aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+Para gerar outro token: docker compose exec app php artisan orvya:install-token --rotate
+====================================================================
+
+
+====================================================================
+ORVYA — INSTALAÇÃO PENDENTE
+Acesse http://localhost:5173/install e informe o token:
+    sFz213FW6DylRiMuiwAybiJYZZtvpaoR
+Para gerar outro token: docker compose exec app php artisan orvya:install-token --rotate
+====================================================================
+
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\InstallTest[39m
+  [32;1m✓[39;22m[90m [39m[90mstatus e guarda de instalacao pendente[39m[90m                              [39m [90m0.08s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcookie vale com o token vigente e cai quando o token gira[39m[90m           [39m [90m0.09s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrecusa cookie adulterado e prazo vencido[39m[90m                            [39m [90m0.07s[39m  
+  [32;1m✓[39;22m[90m [39m[90mverificacao do token atributos do cookie e limite[39m[90m                   [39m [90m0.08s[39m  
+  [32;1m✓[39;22m[90m [39m[90mvalidacao por etapas[39m[90m                                                [39m [90m0.17s[39m  
+  [32;1m✓[39;22m[90m [39m[90mconclusao cria super admin escritorio e sessao[39m[90m                      [39m [90m0.53s[39m  
+  [32;1m✓[39;22m[90m [39m[90mconclusao grava smtp e asaas cifrados[39m[90m                               [39m [90m0.41s[39m  
+  [32;1m✓[39;22m[90m [39m[90mconclusao recusa dados invalidos e email existente[39m[90m                  [39m [90m0.10s[39m  
+  [32;1m✓[39;22m[90m [39m[90mconclusao exige o cookie[39m[90m                                            [39m [90m0.07s[39m  
+  [32;1m✓[39;22m[90m [39m[90mteste de smtp usa a configuracao informada e converte a falha[39m[90m       [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90mfalha no teste de smtp vira erro de regra[39m[90m                           [39m [90m0.08s[39m  
+  [32;1m✓[39;22m[90m [39m[90mteste do asaas valida a chave e o ambiente[39m[90m                          [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90mtoken de instalacao usa o do ambiente e gira sob demanda[39m[90m            [39m [90m0.09s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\KanbanTest[39m
+  [32;1m✓[39;22m[90m [39m[90mquadro padrao com 3 colunas existe e e protegido[39m[90m                    [39m [90m0.29s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcria quadro padrao de 3 colunas edita e exclui[39m[90m                      [39m [90m0.38s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcartoes paginados mover para concluido conclui e voltar reabre[39m[90m      [39m [90m0.95s[39m  
+  [32;1m✓[39;22m[90m [39m[90mquadro de outro escritorio responde 404[39m[90m                             [39m [90m0.42s[39m  
+  [32;1m✓[39;22m[90m [39m[90mresumo considera filtros atrasos e permissoes de visualizacao[39m[90m       [39m [90m1.16s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\LoginCodeTest[39m
+  [32;1m✓[39;22m[90m [39m[90menvia codigo cria cookie persistente registra o metodo e impede reu[39m[90m…[39m [90m0.85s[39m  
+  [32;1m✓[39;22m[90m [39m[90mconta inexistente ou desativada recebe o mesmo formato e nao gera e[39m[90m…[39m [90m1.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90mpre registro por convite nao recebe codigo[39m[90m                          [39m [90m0.43s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcinco erros esgotam o codigo inclusive com o codigo certo[39m[90m           [39m [90m2.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrespeita expiracao e invalida o desafio anterior ao reenviar[39m[90m        [39m [90m0.86s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrevalida antes de abrir sessao with data set #0[39m[90m                     [39m [90m1.25s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrevalida antes de abrir sessao with data set #1[39m[90m                     [39m [90m0.85s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrevalida antes de abrir sessao with data set #2[39m[90m                     [39m [90m0.78s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrevalida antes de abrir sessao with data set #3[39m[90m                     [39m [90m0.75s[39m  
+  [32;1m✓[39;22m[90m [39m[90mmantem os destinos do portal e do painel[39m[90m                            [39m [90m1.40s[39m  
+  [32;1m✓[39;22m[90m [39m[90mlink e codigo concorrem pelo mesmo acesso de uso unico[39m[90m              [39m [90m0.76s[39m  
+  [32;1m✓[39;22m[90m [39m[90mlink nao funciona apos expirar ou trocar a senha[39m[90m                    [39m [90m1.43s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrejeita dados malformados e requisicoes sem csrf[39m[90m                    [39m [90m0.08s[39m  
+  [32;1m✓[39;22m[90m [39m[90mapenas uma confirmacao cria sessao[39m[90m                                  [39m [90m0.75s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\MattersFlowsTest[39m
+  [32;1m✓[39;22m[90m [39m[90mencerrar avisa honorario com alerta e lote de status[39m[90m                [39m [90m0.93s[39m  
+  [32;1m✓[39;22m[90m [39m[90mlote valida contato e qualificacao[39m[90m                                  [39m [90m0.30s[39m  
+  [32;1m✓[39;22m[90m [39m[90mpartes recusam contato e qualificacao invalidos[39m[90m                     [39m [90m0.48s[39m  
+  [32;1m✓[39;22m[90m [39m[90mpermissoes nos andamentos e lista global respeita visibilidade[39m[90m      [39m [90m0.65s[39m  
+  [32;1m✓[39;22m[90m [39m[90mvalores recalculo por quem ve e escrita por quem edita[39m[90m              [39m [90m0.57s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrelatorio e impressoes montam os blocos do original[39m[90m                 [39m [90m0.78s[39m  
+  [32;1m✓[39;22m[90m [39m[90mexportacao de partes e limite das impressoes[39m[90m                        [39m [90m0.47s[39m  
+  [32;1m✓[39;22m[90m [39m[90mordenacoes da lista[39m[90m                                                 [39m [90m0.56s[39m  
+  [32;1m✓[39;22m[90m [39m[90mimporta andamentos do provedor sem duplicar[39m[90m                         [39m [90m0.21s[39m  
+  [32;1m✓[39;22m[90m [39m[90mnao e possivel mudar tribunal de processo monitorado e lista por fa[39m[90m…[39m [90m0.60s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\MattersLookupTest[39m
+  [32;1m✓[39;22m[90m [39m[90mconsulta o provedor resolve tribunal e partes sem criar cadastros[39m[90m   [39m [90m0.28s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrecusa numero invalido e trata ausencia ou outro processo[39m[90m           [39m [90m0.25s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrespeita o bloqueio da busca automatica e o somente leitura[39m[90m         [39m [90m0.21s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\MattersRulesTest[39m
+  [32;1m✓[39;22m[90m [39m[90minterpreta numeros de ficha[39m[90m                                         [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90mtitulo identifica o polo pela qualificacao[39m[90m                          [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mtitulo usa a primeira parte e omite polo vazio[39m[90m                      [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90mjuizo remove trechos repetidos[39m[90m                                      [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mhtml do andamento em linhas e escapado[39m[90m                              [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mreconhece legacy x como a chave x e nao regrava[39m[90m                     [39m [90m0.28s[39m  
+  [32;1m✓[39;22m[90m [39m[90mconfirma legado com outra chave uma unica vez[39m[90m                       [39m [90m0.17s[39m  
+  [32;1m✓[39;22m[90m [39m[90mgrava o andamento novo e atualiza a ultima movimentacao[39m[90m             [39m [90m0.18s[39m  
+  [32;1m✓[39;22m[90m [39m[90msem legado eventos iguais com chaves diferentes sao distintos[39m[90m       [39m [90m0.15s[39m  
+  [32;1m✓[39;22m[90m [39m[90mprovisorio nao rebaixa confirmado e correcao preserva o registro[39m[90m    [39m [90m0.20s[39m  
+  [32;1m✓[39;22m[90m [39m[90mignora item sem texto recusa data invalida e instancia alheia[39m[90m       [39m [90m0.19s[39m  
+  [32;1m✓[39;22m[90m [39m[90mpartes de varias fontes e polos registraveis[39m[90m                        [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mtribunal do resultado e lista de resultados[39m[90m                         [39m [90m0.07s[39m  
+  [32;1m✓[39;22m[90m [39m[90mprovedor ficticio e deterministico e igual ao original[39m[90m              [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mprovedor real chama o engine no contrato documentado[39m[90m                [39m [90m0.07s[39m  
+  [32;1m✓[39;22m[90m [39m[90mprovedor real entrega lotes ndjson e traduz erros[39m[90m                   [39m [90m0.03s[39m  
+[2026-11-10 01:56:23] testing.ERROR: SQLSTATE[P0001]: Raise exception: 7 ERROR:  MATTER_RECORD_NUMBER_EXHAUSTED
+CONTEXT:  PL/pgSQL function assign_matter_record_number() line 8 at RAISE (Connection: pgsql, Host: postgres, Port: 5432, Database: orvya_test, SQL: insert into "Matter" ("tenantId", "type", "createdById", "fromConsultationId", "title", "instance", "cnjNumber", "courtId", "courtDivision", "courtBranch", "courtForum", "actionType", "tribunalUrl", "subject", "notes", "distributedAt", "responsibleId", "visibility", "teamId", "claimValue", "convictionValue", "id", "updatedAt", "createdAt") values (cmwa1h2ygn18x5no1cmxz7pqu, CASE, cmwa1h2xsn18w5no17yxfefre, ?, Ficha excedente, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, cmwa1h2xsn18w5no17yxfefre, PUBLIC, ?, ?, ?, cmwa1h34qn19e5no1h7p520by, 2026-11-10 01:56:23.450, 2026-11-10 01:56:23.450) returning *) {"exception":"[object] (Illuminate\\Database\\QueryException(code: P0001): SQLSTATE[P0001]: Raise exception: 7 ERROR:  MATTER_RECORD_NUMBER_EXHAUSTED
+CONTEXT:  PL/pgSQL function assign_matter_record_number() line 8 at RAISE (Connection: pgsql, Host: postgres, Port: 5432, Database: orvya_test, SQL: insert into \"Matter\" (\"tenantId\", \"type\", \"createdById\", \"fromConsultationId\", \"title\", \"instance\", \"cnjNumber\", \"courtId\", \"courtDivision\", \"courtBranch\", \"courtForum\", \"actionType\", \"tribunalUrl\", \"subject\", \"notes\", \"distributedAt\", \"responsibleId\", \"visibility\", \"teamId\", \"claimValue\", \"convictionValue\", \"id\", \"updatedAt\", \"createdAt\") values (cmwa1h2ygn18x5no1cmxz7pqu, CASE, cmwa1h2xsn18w5no17yxfefre, ?, Ficha excedente, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, cmwa1h2xsn18w5no17yxfefre, PUBLIC, ?, ?, ?, cmwa1h34qn19e5no1h7p520by, 2026-11-10 01:56:23.450, 2026-11-10 01:56:23.450) returning *) at /var/www/html/vendor/laravel/framework/src/Illuminate/Database/Connection.php:864)
+[stacktrace]
+#0 /var/www/html/vendor/laravel/framework/src/Illuminate/Database/Connection.php(820): Illuminate\\Database\\Connection->runQueryCallback()
+#1 /var/www/html/app/Core/Database/PgConnection.php(28): Illuminate\\Database\\Connection->run()
+#2 /var/www/html/vendor/laravel/framework/src/Illuminate/Database/Connection.php(433): App\\Core\\Database\\PgConnection->run()
+#3 /var/www/html/vendor/laravel/framework/src/Illuminate/Database/Connection.php(378): Illuminate\\Database\\Connection->select()
+#4 /var/www/html/app/Core/Database/Model.php(90): Illuminate\\Database\\Connection->selectOne()
+#5 /var/www/html/vendor/laravel/framework/src/Illuminate/Database/Eloquent/Model.php(1440): App\\Core\\Database\\Model->performInsert()
+#6 /var/www/html/vendor/laravel/framework/src/Illuminate/Database/Eloquent/Builder.php(1280): Illuminate\\Database\\Eloquent\\Model->save()
+#7 /var/www/html/vendor/laravel/framework/src/Illuminate/Support/helpers.php(393): Illuminate\\Database\\Eloquent\\Builder->{closure:Illuminate\\Database\\Eloquent\\Builder::create():1279}()
+#8 /var/www/html/vendor/laravel/framework/src/Illuminate/Database/Eloquent/Builder.php(1279): tap()
+#9 /var/www/html/app/Modules/Matters/MattersService.php(470): Illuminate\\Database\\Eloquent\\Builder->create()
+#10 /var/www/html/app/Core/Database/Db.php(29): App\\Modules\\Matters\\MattersService->{closure:App\\Modules\\Matters\\MattersService::create():469}()
+#11 /var/www/html/vendor/laravel/framework/src/Illuminate/Database/Concerns/ManagesTransactions.php(35): App\\Core\\Database\\Db::{closure:App\\Core\\Database\\Db::tx():29}()
+#12 /var/www/html/app/Core/Database/Db.php(29): Illuminate\\Database\\Connection->transaction()
+#13 /var/www/html/app/Modules/Matters/MattersService.php(469): App\\Core\\Database\\Db::tx()
+#14 /var/www/html/app/Modules/Matters/MattersController.php(84): App\\Modules\\Matters\\MattersService->create()
+#15 /var/www/html/app/Core/Http/Controller.php(25): App\\Modules\\Matters\\MattersController->create()
+#16 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/ControllerDispatcher.php(43): App\\Core\\Http\\Controller->callAction()
+#17 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Route.php(276): Illuminate\\Routing\\ControllerDispatcher->dispatch()
+#18 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Route.php(216): Illuminate\\Routing\\Route->runController()
+#19 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Router.php(835): Illuminate\\Routing\\Route->run()
+#20 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(180): Illuminate\\Routing\\Router->{closure:Illuminate\\Routing\\Router::runRouteWithinStack():834}()
+#21 /var/www/html/app/Core/Http/Middleware/AuthGuard.php(55): Illuminate\\Pipeline\\Pipeline->{closure:Illuminate\\Pipeline\\Pipeline::prepareDestination():178}()
+#22 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): App\\Core\\Http\\Middleware\\AuthGuard->handle()
+#23 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(137): Illuminate\\Pipeline\\Pipeline->{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}()
+#24 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Router.php(834): Illuminate\\Pipeline\\Pipeline->then()
+#25 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Router.php(813): Illuminate\\Routing\\Router->runRouteWithinStack()
+#26 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Router.php(777): Illuminate\\Routing\\Router->runRoute()
+#27 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Router.php(766): Illuminate\\Routing\\Router->dispatchToRoute()
+#28 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(200): Illuminate\\Routing\\Router->dispatch()
+#29 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(180): Illuminate\\Foundation\\Http\\Kernel->{closure:Illuminate\\Foundation\\Http\\Kernel::dispatchToRouter():197}()
+#30 /var/www/html/app/Core/Http/Middleware/ParseRequest.php(57): Illuminate\\Pipeline\\Pipeline->{closure:Illuminate\\Pipeline\\Pipeline::prepareDestination():178}()
+#31 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): App\\Core\\Http\\Middleware\\ParseRequest->handle()
+#32 /var/www/html/app/Core/Http/Middleware/DatabaseMaintenance.php(48): Illuminate\\Pipeline\\Pipeline->{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}()
+#33 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): App\\Core\\Http\\Middleware\\DatabaseMaintenance->handle()
+#34 /var/www/html/app/Core/Http/Middleware/RequestContext.php(26): Illuminate\\Pipeline\\Pipeline->{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}()
+#35 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): App\\Core\\Http\\Middleware\\RequestContext->handle()
+#36 /var/www/html/vendor/laravel/framework/src/Illuminate/Http/Middleware/ValidatePostSize.php(27): Illuminate\\Pipeline\\Pipeline->{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}()
+#37 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate\\Http\\Middleware\\ValidatePostSize->handle()
+#38 /var/www/html/vendor/laravel/framework/src/Illuminate/Http/Middleware/TrustProxies.php(58): Illuminate\\Pipeline\\Pipeline->{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}()
+#39 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate\\Http\\Middleware\\TrustProxies->handle()
+#40 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/InvokeDeferredCallbacks.php(22): Illuminate\\Pipeline\\Pipeline->{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}()
+#41 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate\\Foundation\\Http\\Middleware\\InvokeDeferredCallbacks->handle()
+#42 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(137): Illuminate\\Pipeline\\Pipeline->{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}()
+#43 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(175): Illuminate\\Pipeline\\Pipeline->then()
+#44 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(144): Illuminate\\Foundation\\Http\\Kernel->sendRequestThroughRouter()
+#45 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Testing/Concerns/MakesHttpRequests.php(638): Illuminate\\Foundation\\Http\\Kernel->handle()
+#46 /var/www/html/tests/ApiClient.php(39): Illuminate\\Foundation\\Testing\\TestCase->call()
+#47 /var/www/html/tests/ApiClient.php(49): Tests\\ApiClient->send()
+#48 /var/www/html/tests/Feature/MattersTest.php(258): Tests\\ApiClient->post()
+#49 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(1343): Tests\\Feature\\MattersTest->test_informa_quando_a_sequencia_de_fichas_chega_a_9999()
+#50 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(1380): PHPUnit\\Framework\\TestCase->invokeTestMethod()
+#51 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(521): PHPUnit\\Framework\\TestCase->runTest()
+#52 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestRunner/TestRunner.php(98): PHPUnit\\Framework\\TestCase->runBare()
+#53 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(361): PHPUnit\\Framework\\TestRunner->run()
+#54 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\\Framework\\TestCase->run()
+#55 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\\Framework\\TestSuite->run()
+#56 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\\Framework\\TestSuite->run()
+#57 /var/www/html/vendor/phpunit/phpunit/src/TextUI/TestRunner.php(64): PHPUnit\\Framework\\TestSuite->run()
+#58 /var/www/html/vendor/phpunit/phpunit/src/TextUI/Application.php(228): PHPUnit\\TextUI\\TestRunner->run()
+#59 /var/www/html/vendor/phpunit/phpunit/phpunit(104): PHPUnit\\TextUI\\Application->run()
+#60 {main}
+
+[previous exception] [object] (PDOException(code: P0001): SQLSTATE[P0001]: Raise exception: 7 ERROR:  MATTER_RECORD_NUMBER_EXHAUSTED
+CONTEXT:  PL/pgSQL function assign_matter_record_number() line 8 at RAISE at /var/www/html/vendor/laravel/framework/src/Illuminate/Database/Connection.php:447)
+[stacktrace]
+#0 /var/www/html/vendor/laravel/framework/src/Illuminate/Database/Connection.php(447): PDOStatement->execute()
+#1 /var/www/html/vendor/laravel/framework/src/Illuminate/Database/Connection.php(853): Illuminate\\Database\\Connection->{closure:Illuminate\\Database\\Connection::select():433}()
+#2 /var/www/html/vendor/laravel/framework/src/Illuminate/Database/Connection.php(820): Illuminate\\Database\\Connection->runQueryCallback()
+#3 /var/www/html/app/Core/Database/PgConnection.php(28): Illuminate\\Database\\Connection->run()
+#4 /var/www/html/vendor/laravel/framework/src/Illuminate/Database/Connection.php(433): App\\Core\\Database\\PgConnection->run()
+#5 /var/www/html/vendor/laravel/framework/src/Illuminate/Database/Connection.php(378): Illuminate\\Database\\Connection->select()
+#6 /var/www/html/app/Core/Database/Model.php(90): Illuminate\\Database\\Connection->selectOne()
+#7 /var/www/html/vendor/laravel/framework/src/Illuminate/Database/Eloquent/Model.php(1440): App\\Core\\Database\\Model->performInsert()
+#8 /var/www/html/vendor/laravel/framework/src/Illuminate/Database/Eloquent/Builder.php(1280): Illuminate\\Database\\Eloquent\\Model->save()
+#9 /var/www/html/vendor/laravel/framework/src/Illuminate/Support/helpers.php(393): Illuminate\\Database\\Eloquent\\Builder->{closure:Illuminate\\Database\\Eloquent\\Builder::create():1279}()
+#10 /var/www/html/vendor/laravel/framework/src/Illuminate/Database/Eloquent/Builder.php(1279): tap()
+#11 /var/www/html/app/Modules/Matters/MattersService.php(470): Illuminate\\Database\\Eloquent\\Builder->create()
+#12 /var/www/html/app/Core/Database/Db.php(29): App\\Modules\\Matters\\MattersService->{closure:App\\Modules\\Matters\\MattersService::create():469}()
+#13 /var/www/html/vendor/laravel/framework/src/Illuminate/Database/Concerns/ManagesTransactions.php(35): App\\Core\\Database\\Db::{closure:App\\Core\\Database\\Db::tx():29}()
+#14 /var/www/html/app/Core/Database/Db.php(29): Illuminate\\Database\\Connection->transaction()
+#15 /var/www/html/app/Modules/Matters/MattersService.php(469): App\\Core\\Database\\Db::tx()
+#16 /var/www/html/app/Modules/Matters/MattersController.php(84): App\\Modules\\Matters\\MattersService->create()
+#17 /var/www/html/app/Core/Http/Controller.php(25): App\\Modules\\Matters\\MattersController->create()
+#18 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/ControllerDispatcher.php(43): App\\Core\\Http\\Controller->callAction()
+#19 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Route.php(276): Illuminate\\Routing\\ControllerDispatcher->dispatch()
+#20 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Route.php(216): Illuminate\\Routing\\Route->runController()
+#21 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Router.php(835): Illuminate\\Routing\\Route->run()
+#22 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(180): Illuminate\\Routing\\Router->{closure:Illuminate\\Routing\\Router::runRouteWithinStack():834}()
+#23 /var/www/html/app/Core/Http/Middleware/AuthGuard.php(55): Illuminate\\Pipeline\\Pipeline->{closure:Illuminate\\Pipeline\\Pipeline::prepareDestination():178}()
+#24 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): App\\Core\\Http\\Middleware\\AuthGuard->handle()
+#25 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(137): Illuminate\\Pipeline\\Pipeline->{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}()
+#26 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Router.php(834): Illuminate\\Pipeline\\Pipeline->then()
+#27 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Router.php(813): Illuminate\\Routing\\Router->runRouteWithinStack()
+#28 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Router.php(777): Illuminate\\Routing\\Router->runRoute()
+#29 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Router.php(766): Illuminate\\Routing\\Router->dispatchToRoute()
+#30 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(200): Illuminate\\Routing\\Router->dispatch()
+#31 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(180): Illuminate\\Foundation\\Http\\Kernel->{closure:Illuminate\\Foundation\\Http\\Kernel::dispatchToRouter():197}()
+#32 /var/www/html/app/Core/Http/Middleware/ParseRequest.php(57): Illuminate\\Pipeline\\Pipeline->{closure:Illuminate\\Pipeline\\Pipeline::prepareDestination():178}()
+#33 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): App\\Core\\Http\\Middleware\\ParseRequest->handle()
+#34 /var/www/html/app/Core/Http/Middleware/DatabaseMaintenance.php(48): Illuminate\\Pipeline\\Pipeline->{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}()
+#35 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): App\\Core\\Http\\Middleware\\DatabaseMaintenance->handle()
+#36 /var/www/html/app/Core/Http/Middleware/RequestContext.php(26): Illuminate\\Pipeline\\Pipeline->{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}()
+#37 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): App\\Core\\Http\\Middleware\\RequestContext->handle()
+#38 /var/www/html/vendor/laravel/framework/src/Illuminate/Http/Middleware/ValidatePostSize.php(27): Illuminate\\Pipeline\\Pipeline->{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}()
+#39 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate\\Http\\Middleware\\ValidatePostSize->handle()
+#40 /var/www/html/vendor/laravel/framework/src/Illuminate/Http/Middleware/TrustProxies.php(58): Illuminate\\Pipeline\\Pipeline->{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}()
+#41 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate\\Http\\Middleware\\TrustProxies->handle()
+#42 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/InvokeDeferredCallbacks.php(22): Illuminate\\Pipeline\\Pipeline->{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}()
+#43 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate\\Foundation\\Http\\Middleware\\InvokeDeferredCallbacks->handle()
+#44 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(137): Illuminate\\Pipeline\\Pipeline->{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}()
+#45 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(175): Illuminate\\Pipeline\\Pipeline->then()
+#46 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(144): Illuminate\\Foundation\\Http\\Kernel->sendRequestThroughRouter()
+#47 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Testing/Concerns/MakesHttpRequests.php(638): Illuminate\\Foundation\\Http\\Kernel->handle()
+#48 /var/www/html/tests/ApiClient.php(39): Illuminate\\Foundation\\Testing\\TestCase->call()
+#49 /var/www/html/tests/ApiClient.php(49): Tests\\ApiClient->send()
+#50 /var/www/html/tests/Feature/MattersTest.php(258): Tests\\ApiClient->post()
+#51 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(1343): Tests\\Feature\\MattersTest->test_informa_quando_a_sequencia_de_fichas_chega_a_9999()
+#52 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(1380): PHPUnit\\Framework\\TestCase->invokeTestMethod()
+#53 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(521): PHPUnit\\Framework\\TestCase->runTest()
+#54 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestRunner/TestRunner.php(98): PHPUnit\\Framework\\TestCase->runBare()
+#55 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(361): PHPUnit\\Framework\\TestRunner->run()
+#56 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\\Framework\\TestCase->run()
+#57 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\\Framework\\TestSuite->run()
+#58 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\\Framework\\TestSuite->run()
+#59 /var/www/html/vendor/phpunit/phpunit/src/TextUI/TestRunner.php(64): PHPUnit\\Framework\\TestSuite->run()
+#60 /var/www/html/vendor/phpunit/phpunit/src/TextUI/Application.php(228): PHPUnit\\TextUI\\TestRunner->run()
+#61 /var/www/html/vendor/phpunit/phpunit/phpunit(104): PHPUnit\\TextUI\\Application->run()
+#62 {main}
+"} 
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\MattersTest[39m
+  [32;1m✓[39;22m[90m [39m[90mgera o titulo pelos polos e mantem buscas e vinculos consistentes[39m[90m   [39m [90m0.54s[39m  
+  [32;1m✓[39;22m[90m [39m[90matualiza o titulo ao alterar partes e renomear contato[39m[90m              [39m [90m0.86s[39m  
+  [32;1m✓[39;22m[90m [39m[90mclassificacao dos pares coerente entre sql e regra[39m[90m                  [39m [90m0.27s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcria processo com cliente envolvido creatable e ficha automatica[39m[90m    [39m [90m0.31s[39m  
+  [32;1m✓[39;22m[90m [39m[90munifica juizo e mantem a busca por dados novos e legados[39m[90m            [39m [90m0.35s[39m  
+  [32;1m✓[39;22m[90m [39m[90mnumera fichas sequencialmente sem alteracao ou reutilizacao[39m[90m         [39m [90m0.87s[39m  
+  [32;1m✓[39;22m[90m [39m[90minforma quando a sequencia de fichas chega a 9999[39m[90m                   [39m [90m0.29s[39m  
+  [32;1m✓[39;22m[90m [39m[90maltera a classificacao entre judicial e extrajudicial[39m[90m               [39m [90m0.37s[39m  
+  [32;1m✓[39;22m[90m [39m[90mvalidacao de partes cnj e cliente obrigatorio[39m[90m                       [39m [90m0.18s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcaso ignora campos de processo e if match desatualizado conflita[39m[90m    [39m [90m0.32s[39m  
+  [32;1m✓[39;22m[90m [39m[90medicao sem valores monetarios preserva o que estava gravado[39m[90m         [39m [90m0.37s[39m  
+  [32;1m✓[39;22m[90m [39m[90mlista com filtros contagem e visibilidade privada[39m[90m                   [39m [90m0.97s[39m  
+  [32;1m✓[39;22m[90m [39m[90mmarca importante segue edicao e parte nao passa a contato excluido[39m[90m  [39m [90m0.43s[39m  
+  [32;1m✓[39;22m[90m [39m[90mregras de partes cliente obrigatorio e principal[39m[90m                    [39m [90m0.60s[39m  
+  [32;1m✓[39;22m[90m [39m[90misolamento entre escritorios e permissao de colaborador[39m[90m             [39m [90m0.57s[39m  
+  [32;1m✓[39;22m[90m [39m[90macoes em lote respondem 202 e processam o job[39m[90m                       [39m [90m0.80s[39m  
+  [32;1m✓[39;22m[90m [39m[90mlote troca responsavel e cliente e isola falhas[39m[90m                     [39m [90m0.56s[39m  
+  [32;1m✓[39;22m[90m [39m[90mjob revalida vinculo e ids no consumo[39m[90m                               [39m [90m0.28s[39m  
+  [32;1m✓[39;22m[90m [39m[90mjob preserva impersonacao autorizada e rejeita sessao encerrada[39m[90m     [39m [90m0.26s[39m  
+  [32;1m✓[39;22m[90m [39m[90mexclusao bloqueada com lancamento financeiro[39m[90m                        [39m [90m0.30s[39m  
+  [32;1m✓[39;22m[90m [39m[90mexclusao em cascata preserva atendimentos e notifica participantes[39m[90m  [39m [90m0.54s[39m  
+  [32;1m✓[39;22m[90m [39m[90mexclusao de processo privado mantem itens restritos[39m[90m                 [39m [90m0.35s[39m  
+  [32;1m✓[39;22m[90m [39m[90mautorizacao de edicao por perfil[39m[90m                                    [39m [90m0.53s[39m  
+  [32;1m✓[39;22m[90m [39m[90mvisibilidade por equipe e apensos privados nao vazam[39m[90m                [39m [90m0.43s[39m  
+  [32;1m✓[39;22m[90m [39m[90mandamentos atualizam a ultima movimentacao e a lista global[39m[90m         [39m [90m0.45s[39m  
+  [32;1m✓[39;22m[90m [39m[90maudiencia criada do andamento aparece vinculada[39m[90m                     [39m [90m0.43s[39m  
+  [32;1m✓[39;22m[90m [39m[90mposicao do andamento segue ordem e filtros da lista[39m[90m                 [39m [90m0.48s[39m  
+  [32;1m✓[39;22m[90m [39m[90mvalores com correcao juros e exportacao[39m[90m                             [39m [90m0.51s[39m  
+  [32;1m✓[39;22m[90m [39m[90minstancias recurso manual desdobramento automatico e apensos[39m[90m        [39m [90m0.91s[39m  
+  [32;1m✓[39;22m[90m [39m[90mvinculo com tribunal ativa desvincula e protege identidade[39m[90m          [39m [90m0.64s[39m  
+  [32;1m✓[39;22m[90m [39m[90msem vaga de monitoramento o vinculo e recusado e a instancia automa[39m[90m…[39m [90m0.52s[39m  
+  [32;1m✓[39;22m[90m [39m[90mbanco recusa vinculos entre escritorios[39m[90m                             [39m [90m0.17s[39m  
+  [32;1m✓[39;22m[90m [39m[90mresponsavel do portal nao e aceito[39m[90m                                  [39m [90m0.24s[39m  
+  [32;1m✓[39;22m[90m [39m[90macompanhamento do resumo conta atividades e filtra por instancia[39m[90m    [39m [90m0.53s[39m  
+  [32;1m✓[39;22m[90m [39m[90mresumo banner relatorio pdf e exportacoes[39m[90m                           [39m [90m0.80s[39m  
+  [32;1m✓[39;22m[90m [39m[90msuper admin importa serie de indice[39m[90m                                 [39m [90m0.22s[39m  
+[2026-11-10 01:56:45] testing.ERROR: Contexto sem escritório (tenantId) {"exception":"[object] (RuntimeException(code: 0): Contexto sem escritório (tenantId) at /var/www/html/app/Core/Context/Ctx.php:79)
+[stacktrace]
+#0 /var/www/html/app/Modules/Me/MeService.php(221): App\\Core\\Context\\Ctx::tenantId()
+#1 /var/www/html/app/Modules/Me/MeController.php(98): App\\Modules\\Me\\MeService->onboarding()
+#2 /var/www/html/app/Core/Http/Controller.php(25): App\\Modules\\Me\\MeController->onboarding()
+#3 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/ControllerDispatcher.php(43): App\\Core\\Http\\Controller->callAction()
+#4 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Route.php(276): Illuminate\\Routing\\ControllerDispatcher->dispatch()
+#5 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Route.php(216): Illuminate\\Routing\\Route->runController()
+#6 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Router.php(835): Illuminate\\Routing\\Route->run()
+#7 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(180): Illuminate\\Routing\\Router->{closure:Illuminate\\Routing\\Router::runRouteWithinStack():834}()
+#8 /var/www/html/app/Core/Http/Middleware/AuthGuard.php(55): Illuminate\\Pipeline\\Pipeline->{closure:Illuminate\\Pipeline\\Pipeline::prepareDestination():178}()
+#9 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): App\\Core\\Http\\Middleware\\AuthGuard->handle()
+#10 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(137): Illuminate\\Pipeline\\Pipeline->{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}()
+#11 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Router.php(834): Illuminate\\Pipeline\\Pipeline->then()
+#12 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Router.php(813): Illuminate\\Routing\\Router->runRouteWithinStack()
+#13 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Router.php(777): Illuminate\\Routing\\Router->runRoute()
+#14 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Router.php(766): Illuminate\\Routing\\Router->dispatchToRoute()
+#15 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(200): Illuminate\\Routing\\Router->dispatch()
+#16 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(180): Illuminate\\Foundation\\Http\\Kernel->{closure:Illuminate\\Foundation\\Http\\Kernel::dispatchToRouter():197}()
+#17 /var/www/html/app/Core/Http/Middleware/ParseRequest.php(57): Illuminate\\Pipeline\\Pipeline->{closure:Illuminate\\Pipeline\\Pipeline::prepareDestination():178}()
+#18 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): App\\Core\\Http\\Middleware\\ParseRequest->handle()
+#19 /var/www/html/app/Core/Http/Middleware/DatabaseMaintenance.php(48): Illuminate\\Pipeline\\Pipeline->{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}()
+#20 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): App\\Core\\Http\\Middleware\\DatabaseMaintenance->handle()
+#21 /var/www/html/app/Core/Http/Middleware/RequestContext.php(26): Illuminate\\Pipeline\\Pipeline->{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}()
+#22 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): App\\Core\\Http\\Middleware\\RequestContext->handle()
+#23 /var/www/html/vendor/laravel/framework/src/Illuminate/Http/Middleware/ValidatePostSize.php(27): Illuminate\\Pipeline\\Pipeline->{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}()
+#24 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate\\Http\\Middleware\\ValidatePostSize->handle()
+#25 /var/www/html/vendor/laravel/framework/src/Illuminate/Http/Middleware/TrustProxies.php(58): Illuminate\\Pipeline\\Pipeline->{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}()
+#26 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate\\Http\\Middleware\\TrustProxies->handle()
+#27 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/InvokeDeferredCallbacks.php(22): Illuminate\\Pipeline\\Pipeline->{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}()
+#28 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate\\Foundation\\Http\\Middleware\\InvokeDeferredCallbacks->handle()
+#29 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(137): Illuminate\\Pipeline\\Pipeline->{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}()
+#30 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(175): Illuminate\\Pipeline\\Pipeline->then()
+#31 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(144): Illuminate\\Foundation\\Http\\Kernel->sendRequestThroughRouter()
+#32 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Testing/Concerns/MakesHttpRequests.php(638): Illuminate\\Foundation\\Http\\Kernel->handle()
+#33 /var/www/html/tests/Feature/AcessoAgent.php(46): Illuminate\\Foundation\\Testing\\TestCase->call()
+#34 /var/www/html/tests/Feature/AcessoAgent.php(65): Tests\\Feature\\AcessoAgent->send()
+#35 /var/www/html/tests/Feature/MeTest.php(153): Tests\\Feature\\AcessoAgent->get()
+#36 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(1343): Tests\\Feature\\MeTest->test_dicas_e_onboarding_sem_escritorio_ativo_respondem_500()
+#37 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(1380): PHPUnit\\Framework\\TestCase->invokeTestMethod()
+#38 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(521): PHPUnit\\Framework\\TestCase->runTest()
+#39 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestRunner/TestRunner.php(98): PHPUnit\\Framework\\TestCase->runBare()
+#40 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(361): PHPUnit\\Framework\\TestRunner->run()
+#41 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\\Framework\\TestCase->run()
+#42 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\\Framework\\TestSuite->run()
+#43 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\\Framework\\TestSuite->run()
+#44 /var/www/html/vendor/phpunit/phpunit/src/TextUI/TestRunner.php(64): PHPUnit\\Framework\\TestSuite->run()
+#45 /var/www/html/vendor/phpunit/phpunit/src/TextUI/Application.php(228): PHPUnit\\TextUI\\TestRunner->run()
+#46 /var/www/html/vendor/phpunit/phpunit/phpunit(104): PHPUnit\\TextUI\\Application->run()
+#47 {main}
+"} 
+[2026-11-10 01:56:45] testing.ERROR: RuntimeException: Contexto sem escritório (tenantId) in /var/www/html/app/Core/Context/Ctx.php:79
+Stack trace:
+#0 /var/www/html/app/Modules/Me/MeService.php(221): App\Core\Context\Ctx::tenantId()
+#1 /var/www/html/app/Modules/Me/MeController.php(98): App\Modules\Me\MeService->onboarding()
+#2 /var/www/html/app/Core/Http/Controller.php(25): App\Modules\Me\MeController->onboarding()
+#3 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/ControllerDispatcher.php(43): App\Core\Http\Controller->callAction()
+#4 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Route.php(276): Illuminate\Routing\ControllerDispatcher->dispatch()
+#5 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Route.php(216): Illuminate\Routing\Route->runController()
+#6 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Router.php(835): Illuminate\Routing\Route->run()
+#7 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(180): Illuminate\Routing\Router->{closure:Illuminate\Routing\Router::runRouteWithinStack():834}()
+#8 /var/www/html/app/Core/Http/Middleware/AuthGuard.php(55): Illuminate\Pipeline\Pipeline->{closure:Illuminate\Pipeline\Pipeline::prepareDestination():178}()
+#9 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): App\Core\Http\Middleware\AuthGuard->handle()
+#10 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(137): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():194}:195}()
+#11 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Router.php(834): Illuminate\Pipeline\Pipeline->then()
+#12 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Router.php(813): Illuminate\Routing\Router->runRouteWithinStack()
+#13 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Router.php(777): Illuminate\Routing\Router->runRoute()
+#14 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Router.php(766): Illuminate\Routing\Router->dispatchToRoute()
+#15 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(200): Illuminate\Routing\Router->dispatch()
+#16 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(180): Illuminate\Foundation\Http\Kernel->{closure:Illuminate\Foundation\Http\Kernel::dispatchToRouter():197}()
+#17 /var/www/html/app/Core/Http/Middleware/ParseRequest.php(57): Illuminate\Pipeline\Pipeline->{closure:Illuminate\Pipeline\Pipeline::prepareDestination():178}()
+#18 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): App\Core\Http\Middleware\ParseRequest->handle()
+#19 /var/www/html/app/Core/Http/Middleware/DatabaseMaintenance.php(48): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():194}:195}()
+#20 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): App\Core\Http\Middleware\DatabaseMaintenance->handle()
+#21 /var/www/html/app/Core/Http/Middleware/RequestContext.php(26): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():194}:195}()
+#22 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): App\Core\Http\Middleware\RequestContext->handle()
+#23 /var/www/html/vendor/laravel/framework/src/Illuminate/Http/Middleware/ValidatePostSize.php(27): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():194}:195}()
+#24 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate\Http\Middleware\ValidatePostSize->handle()
+#25 /var/www/html/vendor/laravel/framework/src/Illuminate/Http/Middleware/TrustProxies.php(58): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():194}:195}()
+#26 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate\Http\Middleware\TrustProxies->handle()
+#27 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/InvokeDeferredCallbacks.php(22): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():194}:195}()
+#28 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate\Foundation\Http\Middleware\InvokeDeferredCallbacks->handle()
+#29 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(137): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():194}:195}()
+#30 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(175): Illuminate\Pipeline\Pipeline->then()
+#31 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(144): Illuminate\Foundation\Http\Kernel->sendRequestThroughRouter()
+#32 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Testing/Concerns/MakesHttpRequests.php(638): Illuminate\Foundation\Http\Kernel->handle()
+#33 /var/www/html/tests/Feature/AcessoAgent.php(46): Illuminate\Foundation\Testing\TestCase->call()
+#34 /var/www/html/tests/Feature/AcessoAgent.php(65): Tests\Feature\AcessoAgent->send()
+#35 /var/www/html/tests/Feature/MeTest.php(153): Tests\Feature\AcessoAgent->get()
+#36 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(1343): Tests\Feature\MeTest->test_dicas_e_onboarding_sem_escritorio_ativo_respondem_500()
+#37 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(1380): PHPUnit\Framework\TestCase->invokeTestMethod()
+#38 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(521): PHPUnit\Framework\TestCase->runTest()
+#39 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestRunner/TestRunner.php(98): PHPUnit\Framework\TestCase->runBare()
+#40 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(361): PHPUnit\Framework\TestRunner->run()
+#41 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\Framework\TestCase->run()
+#42 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\Framework\TestSuite->run()
+#43 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\Framework\TestSuite->run()
+#44 /var/www/html/vendor/phpunit/phpunit/src/TextUI/TestRunner.php(64): PHPUnit\Framework\TestSuite->run()
+#45 /var/www/html/vendor/phpunit/phpunit/src/TextUI/Application.php(228): PHPUnit\TextUI\TestRunner->run()
+#46 /var/www/html/vendor/phpunit/phpunit/phpunit(104): PHPUnit\TextUI\Application->run()
+#47 {main}  
+[2026-11-10 01:56:45] testing.ERROR: Contexto sem escritório (tenantId) {"exception":"[object] (RuntimeException(code: 0): Contexto sem escritório (tenantId) at /var/www/html/app/Core/Context/Ctx.php:79)
+[stacktrace]
+#0 /var/www/html/app/Modules/Me/MeService.php(203): App\\Core\\Context\\Ctx::tenantId()
+#1 /var/www/html/app/Modules/Me/MeService.php(172): App\\Modules\\Me\\MeService->{closure:App\\Modules\\Me\\MeService::dismissHelpTip():202}()
+#2 /var/www/html/app/Core/Database/Db.php(35): App\\Modules\\Me\\MeService->{closure:App\\Modules\\Me\\MeService::mutatePreferences():169}()
+#3 /var/www/html/vendor/laravel/framework/src/Illuminate/Database/Concerns/ManagesTransactions.php(35): App\\Core\\Database\\Db::{closure:App\\Core\\Database\\Db::adminTx():35}()
+#4 /var/www/html/app/Core/Database/Db.php(35): Illuminate\\Database\\Connection->transaction()
+#5 /var/www/html/app/Modules/Me/MeService.php(169): App\\Core\\Database\\Db::adminTx()
+#6 /var/www/html/app/Modules/Me/MeService.php(202): App\\Modules\\Me\\MeService->mutatePreferences()
+#7 /var/www/html/app/Modules/Me/MeController.php(93): App\\Modules\\Me\\MeService->dismissHelpTip()
+#8 /var/www/html/app/Core/Http/Controller.php(25): App\\Modules\\Me\\MeController->dismiss()
+#9 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/ControllerDispatcher.php(43): App\\Core\\Http\\Controller->callAction()
+#10 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Route.php(276): Illuminate\\Routing\\ControllerDispatcher->dispatch()
+#11 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Route.php(216): Illuminate\\Routing\\Route->runController()
+#12 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Router.php(835): Illuminate\\Routing\\Route->run()
+#13 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(180): Illuminate\\Routing\\Router->{closure:Illuminate\\Routing\\Router::runRouteWithinStack():834}()
+#14 /var/www/html/app/Core/Http/Middleware/AuthGuard.php(55): Illuminate\\Pipeline\\Pipeline->{closure:Illuminate\\Pipeline\\Pipeline::prepareDestination():178}()
+#15 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): App\\Core\\Http\\Middleware\\AuthGuard->handle()
+#16 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(137): Illuminate\\Pipeline\\Pipeline->{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}()
+#17 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Router.php(834): Illuminate\\Pipeline\\Pipeline->then()
+#18 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Router.php(813): Illuminate\\Routing\\Router->runRouteWithinStack()
+#19 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Router.php(777): Illuminate\\Routing\\Router->runRoute()
+#20 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Router.php(766): Illuminate\\Routing\\Router->dispatchToRoute()
+#21 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(200): Illuminate\\Routing\\Router->dispatch()
+#22 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(180): Illuminate\\Foundation\\Http\\Kernel->{closure:Illuminate\\Foundation\\Http\\Kernel::dispatchToRouter():197}()
+#23 /var/www/html/app/Core/Http/Middleware/ParseRequest.php(57): Illuminate\\Pipeline\\Pipeline->{closure:Illuminate\\Pipeline\\Pipeline::prepareDestination():178}()
+#24 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): App\\Core\\Http\\Middleware\\ParseRequest->handle()
+#25 /var/www/html/app/Core/Http/Middleware/DatabaseMaintenance.php(48): Illuminate\\Pipeline\\Pipeline->{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}()
+#26 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): App\\Core\\Http\\Middleware\\DatabaseMaintenance->handle()
+#27 /var/www/html/app/Core/Http/Middleware/RequestContext.php(26): Illuminate\\Pipeline\\Pipeline->{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}()
+#28 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): App\\Core\\Http\\Middleware\\RequestContext->handle()
+#29 /var/www/html/vendor/laravel/framework/src/Illuminate/Http/Middleware/ValidatePostSize.php(27): Illuminate\\Pipeline\\Pipeline->{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}()
+#30 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate\\Http\\Middleware\\ValidatePostSize->handle()
+#31 /var/www/html/vendor/laravel/framework/src/Illuminate/Http/Middleware/TrustProxies.php(58): Illuminate\\Pipeline\\Pipeline->{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}()
+#32 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate\\Http\\Middleware\\TrustProxies->handle()
+#33 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/InvokeDeferredCallbacks.php(22): Illuminate\\Pipeline\\Pipeline->{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}()
+#34 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate\\Foundation\\Http\\Middleware\\InvokeDeferredCallbacks->handle()
+#35 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(137): Illuminate\\Pipeline\\Pipeline->{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}()
+#36 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(175): Illuminate\\Pipeline\\Pipeline->then()
+#37 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(144): Illuminate\\Foundation\\Http\\Kernel->sendRequestThroughRouter()
+#38 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Testing/Concerns/MakesHttpRequests.php(638): Illuminate\\Foundation\\Http\\Kernel->handle()
+#39 /var/www/html/tests/Feature/AcessoAgent.php(46): Illuminate\\Foundation\\Testing\\TestCase->call()
+#40 /var/www/html/tests/Feature/AcessoAgent.php(70): Tests\\Feature\\AcessoAgent->send()
+#41 /var/www/html/tests/Feature/MeTest.php(154): Tests\\Feature\\AcessoAgent->post()
+#42 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(1343): Tests\\Feature\\MeTest->test_dicas_e_onboarding_sem_escritorio_ativo_respondem_500()
+#43 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(1380): PHPUnit\\Framework\\TestCase->invokeTestMethod()
+#44 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(521): PHPUnit\\Framework\\TestCase->runTest()
+#45 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestRunner/TestRunner.php(98): PHPUnit\\Framework\\TestCase->runBare()
+#46 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(361): PHPUnit\\Framework\\TestRunner->run()
+#47 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\\Framework\\TestCase->run()
+#48 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\\Framework\\TestSuite->run()
+#49 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\\Framework\\TestSuite->run()
+#50 /var/www/html/vendor/phpunit/phpunit/src/TextUI/TestRunner.php(64): PHPUnit\\Framework\\TestSuite->run()
+#51 /var/www/html/vendor/phpunit/phpunit/src/TextUI/Application.php(228): PHPUnit\\TextUI\\TestRunner->run()
+#52 /var/www/html/vendor/phpunit/phpunit/phpunit(104): PHPUnit\\TextUI\\Application->run()
+#53 {main}
+"} 
+[2026-11-10 01:56:45] testing.ERROR: RuntimeException: Contexto sem escritório (tenantId) in /var/www/html/app/Core/Context/Ctx.php:79
+Stack trace:
+#0 /var/www/html/app/Modules/Me/MeService.php(203): App\Core\Context\Ctx::tenantId()
+#1 /var/www/html/app/Modules/Me/MeService.php(172): App\Modules\Me\MeService->{closure:App\Modules\Me\MeService::dismissHelpTip():202}()
+#2 /var/www/html/app/Core/Database/Db.php(35): App\Modules\Me\MeService->{closure:App\Modules\Me\MeService::mutatePreferences():169}()
+#3 /var/www/html/vendor/laravel/framework/src/Illuminate/Database/Concerns/ManagesTransactions.php(35): App\Core\Database\Db::{closure:App\Core\Database\Db::adminTx():35}()
+#4 /var/www/html/app/Core/Database/Db.php(35): Illuminate\Database\Connection->transaction()
+#5 /var/www/html/app/Modules/Me/MeService.php(169): App\Core\Database\Db::adminTx()
+#6 /var/www/html/app/Modules/Me/MeService.php(202): App\Modules\Me\MeService->mutatePreferences()
+#7 /var/www/html/app/Modules/Me/MeController.php(93): App\Modules\Me\MeService->dismissHelpTip()
+#8 /var/www/html/app/Core/Http/Controller.php(25): App\Modules\Me\MeController->dismiss()
+#9 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/ControllerDispatcher.php(43): App\Core\Http\Controller->callAction()
+#10 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Route.php(276): Illuminate\Routing\ControllerDispatcher->dispatch()
+#11 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Route.php(216): Illuminate\Routing\Route->runController()
+#12 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Router.php(835): Illuminate\Routing\Route->run()
+#13 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(180): Illuminate\Routing\Router->{closure:Illuminate\Routing\Router::runRouteWithinStack():834}()
+#14 /var/www/html/app/Core/Http/Middleware/AuthGuard.php(55): Illuminate\Pipeline\Pipeline->{closure:Illuminate\Pipeline\Pipeline::prepareDestination():178}()
+#15 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): App\Core\Http\Middleware\AuthGuard->handle()
+#16 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(137): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():194}:195}()
+#17 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Router.php(834): Illuminate\Pipeline\Pipeline->then()
+#18 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Router.php(813): Illuminate\Routing\Router->runRouteWithinStack()
+#19 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Router.php(777): Illuminate\Routing\Router->runRoute()
+#20 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Router.php(766): Illuminate\Routing\Router->dispatchToRoute()
+#21 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(200): Illuminate\Routing\Router->dispatch()
+#22 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(180): Illuminate\Foundation\Http\Kernel->{closure:Illuminate\Foundation\Http\Kernel::dispatchToRouter():197}()
+#23 /var/www/html/app/Core/Http/Middleware/ParseRequest.php(57): Illuminate\Pipeline\Pipeline->{closure:Illuminate\Pipeline\Pipeline::prepareDestination():178}()
+#24 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): App\Core\Http\Middleware\ParseRequest->handle()
+#25 /var/www/html/app/Core/Http/Middleware/DatabaseMaintenance.php(48): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():194}:195}()
+#26 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): App\Core\Http\Middleware\DatabaseMaintenance->handle()
+#27 /var/www/html/app/Core/Http/Middleware/RequestContext.php(26): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():194}:195}()
+#28 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): App\Core\Http\Middleware\RequestContext->handle()
+#29 /var/www/html/vendor/laravel/framework/src/Illuminate/Http/Middleware/ValidatePostSize.php(27): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():194}:195}()
+#30 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate\Http\Middleware\ValidatePostSize->handle()
+#31 /var/www/html/vendor/laravel/framework/src/Illuminate/Http/Middleware/TrustProxies.php(58): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():194}:195}()
+#32 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate\Http\Middleware\TrustProxies->handle()
+#33 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/InvokeDeferredCallbacks.php(22): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():194}:195}()
+#34 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate\Foundation\Http\Middleware\InvokeDeferredCallbacks->handle()
+#35 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(137): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():194}:195}()
+#36 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(175): Illuminate\Pipeline\Pipeline->then()
+#37 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(144): Illuminate\Foundation\Http\Kernel->sendRequestThroughRouter()
+#38 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Testing/Concerns/MakesHttpRequests.php(638): Illuminate\Foundation\Http\Kernel->handle()
+#39 /var/www/html/tests/Feature/AcessoAgent.php(46): Illuminate\Foundation\Testing\TestCase->call()
+#40 /var/www/html/tests/Feature/AcessoAgent.php(70): Tests\Feature\AcessoAgent->send()
+#41 /var/www/html/tests/Feature/MeTest.php(154): Tests\Feature\AcessoAgent->post()
+#42 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(1343): Tests\Feature\MeTest->test_dicas_e_onboarding_sem_escritorio_ativo_respondem_500()
+#43 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(1380): PHPUnit\Framework\TestCase->invokeTestMethod()
+#44 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(521): PHPUnit\Framework\TestCase->runTest()
+#45 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestRunner/TestRunner.php(98): PHPUnit\Framework\TestCase->runBare()
+#46 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(361): PHPUnit\Framework\TestRunner->run()
+#47 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\Framework\TestCase->run()
+#48 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\Framework\TestSuite->run()
+#49 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\Framework\TestSuite->run()
+#50 /var/www/html/vendor/phpunit/phpunit/src/TextUI/TestRunner.php(64): PHPUnit\Framework\TestSuite->run()
+#51 /var/www/html/vendor/phpunit/phpunit/src/TextUI/Application.php(228): PHPUnit\TextUI\TestRunner->run()
+#52 /var/www/html/vendor/phpunit/phpunit/phpunit(104): PHPUnit\TextUI\Application->run()
+#53 {main}  
+[2026-11-10 01:56:45] testing.ERROR: Contexto sem escritório (tenantId) {"exception":"[object] (RuntimeException(code: 0): Contexto sem escritório (tenantId) at /var/www/html/app/Core/Context/Ctx.php:79)
+[stacktrace]
+#0 /var/www/html/app/Modules/Me/MeService.php(233): App\\Core\\Context\\Ctx::tenantId()
+#1 /var/www/html/app/Modules/Me/MeService.php(172): App\\Modules\\Me\\MeService->{closure:App\\Modules\\Me\\MeService::completeOnboardingStep():231}()
+#2 /var/www/html/app/Core/Database/Db.php(35): App\\Modules\\Me\\MeService->{closure:App\\Modules\\Me\\MeService::mutatePreferences():169}()
+#3 /var/www/html/vendor/laravel/framework/src/Illuminate/Database/Concerns/ManagesTransactions.php(35): App\\Core\\Database\\Db::{closure:App\\Core\\Database\\Db::adminTx():35}()
+#4 /var/www/html/app/Core/Database/Db.php(35): Illuminate\\Database\\Connection->transaction()
+#5 /var/www/html/app/Modules/Me/MeService.php(169): App\\Core\\Database\\Db::adminTx()
+#6 /var/www/html/app/Modules/Me/MeService.php(231): App\\Modules\\Me\\MeService->mutatePreferences()
+#7 /var/www/html/app/Modules/Me/MeController.php(104): App\\Modules\\Me\\MeService->completeOnboardingStep()
+#8 /var/www/html/app/Core/Http/Controller.php(25): App\\Modules\\Me\\MeController->onboardingStep()
+#9 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/ControllerDispatcher.php(43): App\\Core\\Http\\Controller->callAction()
+#10 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Route.php(276): Illuminate\\Routing\\ControllerDispatcher->dispatch()
+#11 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Route.php(216): Illuminate\\Routing\\Route->runController()
+#12 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Router.php(835): Illuminate\\Routing\\Route->run()
+#13 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(180): Illuminate\\Routing\\Router->{closure:Illuminate\\Routing\\Router::runRouteWithinStack():834}()
+#14 /var/www/html/app/Core/Http/Middleware/AuthGuard.php(55): Illuminate\\Pipeline\\Pipeline->{closure:Illuminate\\Pipeline\\Pipeline::prepareDestination():178}()
+#15 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): App\\Core\\Http\\Middleware\\AuthGuard->handle()
+#16 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(137): Illuminate\\Pipeline\\Pipeline->{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}()
+#17 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Router.php(834): Illuminate\\Pipeline\\Pipeline->then()
+#18 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Router.php(813): Illuminate\\Routing\\Router->runRouteWithinStack()
+#19 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Router.php(777): Illuminate\\Routing\\Router->runRoute()
+#20 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Router.php(766): Illuminate\\Routing\\Router->dispatchToRoute()
+#21 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(200): Illuminate\\Routing\\Router->dispatch()
+#22 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(180): Illuminate\\Foundation\\Http\\Kernel->{closure:Illuminate\\Foundation\\Http\\Kernel::dispatchToRouter():197}()
+#23 /var/www/html/app/Core/Http/Middleware/ParseRequest.php(57): Illuminate\\Pipeline\\Pipeline->{closure:Illuminate\\Pipeline\\Pipeline::prepareDestination():178}()
+#24 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): App\\Core\\Http\\Middleware\\ParseRequest->handle()
+#25 /var/www/html/app/Core/Http/Middleware/DatabaseMaintenance.php(48): Illuminate\\Pipeline\\Pipeline->{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}()
+#26 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): App\\Core\\Http\\Middleware\\DatabaseMaintenance->handle()
+#27 /var/www/html/app/Core/Http/Middleware/RequestContext.php(26): Illuminate\\Pipeline\\Pipeline->{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}()
+#28 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): App\\Core\\Http\\Middleware\\RequestContext->handle()
+#29 /var/www/html/vendor/laravel/framework/src/Illuminate/Http/Middleware/ValidatePostSize.php(27): Illuminate\\Pipeline\\Pipeline->{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}()
+#30 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate\\Http\\Middleware\\ValidatePostSize->handle()
+#31 /var/www/html/vendor/laravel/framework/src/Illuminate/Http/Middleware/TrustProxies.php(58): Illuminate\\Pipeline\\Pipeline->{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}()
+#32 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate\\Http\\Middleware\\TrustProxies->handle()
+#33 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/InvokeDeferredCallbacks.php(22): Illuminate\\Pipeline\\Pipeline->{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}()
+#34 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate\\Foundation\\Http\\Middleware\\InvokeDeferredCallbacks->handle()
+#35 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(137): Illuminate\\Pipeline\\Pipeline->{closure:{closure:Illuminate\\Pipeline\\Pipeline::carry():194}:195}()
+#36 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(175): Illuminate\\Pipeline\\Pipeline->then()
+#37 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(144): Illuminate\\Foundation\\Http\\Kernel->sendRequestThroughRouter()
+#38 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Testing/Concerns/MakesHttpRequests.php(638): Illuminate\\Foundation\\Http\\Kernel->handle()
+#39 /var/www/html/tests/Feature/AcessoAgent.php(46): Illuminate\\Foundation\\Testing\\TestCase->call()
+#40 /var/www/html/tests/Feature/AcessoAgent.php(70): Tests\\Feature\\AcessoAgent->send()
+#41 /var/www/html/tests/Feature/MeTest.php(155): Tests\\Feature\\AcessoAgent->post()
+#42 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(1343): Tests\\Feature\\MeTest->test_dicas_e_onboarding_sem_escritorio_ativo_respondem_500()
+#43 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(1380): PHPUnit\\Framework\\TestCase->invokeTestMethod()
+#44 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(521): PHPUnit\\Framework\\TestCase->runTest()
+#45 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestRunner/TestRunner.php(98): PHPUnit\\Framework\\TestCase->runBare()
+#46 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(361): PHPUnit\\Framework\\TestRunner->run()
+#47 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\\Framework\\TestCase->run()
+#48 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\\Framework\\TestSuite->run()
+#49 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\\Framework\\TestSuite->run()
+#50 /var/www/html/vendor/phpunit/phpunit/src/TextUI/TestRunner.php(64): PHPUnit\\Framework\\TestSuite->run()
+#51 /var/www/html/vendor/phpunit/phpunit/src/TextUI/Application.php(228): PHPUnit\\TextUI\\TestRunner->run()
+#52 /var/www/html/vendor/phpunit/phpunit/phpunit(104): PHPUnit\\TextUI\\Application->run()
+#53 {main}
+"} 
+[2026-11-10 01:56:45] testing.ERROR: RuntimeException: Contexto sem escritório (tenantId) in /var/www/html/app/Core/Context/Ctx.php:79
+Stack trace:
+#0 /var/www/html/app/Modules/Me/MeService.php(233): App\Core\Context\Ctx::tenantId()
+#1 /var/www/html/app/Modules/Me/MeService.php(172): App\Modules\Me\MeService->{closure:App\Modules\Me\MeService::completeOnboardingStep():231}()
+#2 /var/www/html/app/Core/Database/Db.php(35): App\Modules\Me\MeService->{closure:App\Modules\Me\MeService::mutatePreferences():169}()
+#3 /var/www/html/vendor/laravel/framework/src/Illuminate/Database/Concerns/ManagesTransactions.php(35): App\Core\Database\Db::{closure:App\Core\Database\Db::adminTx():35}()
+#4 /var/www/html/app/Core/Database/Db.php(35): Illuminate\Database\Connection->transaction()
+#5 /var/www/html/app/Modules/Me/MeService.php(169): App\Core\Database\Db::adminTx()
+#6 /var/www/html/app/Modules/Me/MeService.php(231): App\Modules\Me\MeService->mutatePreferences()
+#7 /var/www/html/app/Modules/Me/MeController.php(104): App\Modules\Me\MeService->completeOnboardingStep()
+#8 /var/www/html/app/Core/Http/Controller.php(25): App\Modules\Me\MeController->onboardingStep()
+#9 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/ControllerDispatcher.php(43): App\Core\Http\Controller->callAction()
+#10 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Route.php(276): Illuminate\Routing\ControllerDispatcher->dispatch()
+#11 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Route.php(216): Illuminate\Routing\Route->runController()
+#12 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Router.php(835): Illuminate\Routing\Route->run()
+#13 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(180): Illuminate\Routing\Router->{closure:Illuminate\Routing\Router::runRouteWithinStack():834}()
+#14 /var/www/html/app/Core/Http/Middleware/AuthGuard.php(55): Illuminate\Pipeline\Pipeline->{closure:Illuminate\Pipeline\Pipeline::prepareDestination():178}()
+#15 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): App\Core\Http\Middleware\AuthGuard->handle()
+#16 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(137): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():194}:195}()
+#17 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Router.php(834): Illuminate\Pipeline\Pipeline->then()
+#18 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Router.php(813): Illuminate\Routing\Router->runRouteWithinStack()
+#19 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Router.php(777): Illuminate\Routing\Router->runRoute()
+#20 /var/www/html/vendor/laravel/framework/src/Illuminate/Routing/Router.php(766): Illuminate\Routing\Router->dispatchToRoute()
+#21 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(200): Illuminate\Routing\Router->dispatch()
+#22 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(180): Illuminate\Foundation\Http\Kernel->{closure:Illuminate\Foundation\Http\Kernel::dispatchToRouter():197}()
+#23 /var/www/html/app/Core/Http/Middleware/ParseRequest.php(57): Illuminate\Pipeline\Pipeline->{closure:Illuminate\Pipeline\Pipeline::prepareDestination():178}()
+#24 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): App\Core\Http\Middleware\ParseRequest->handle()
+#25 /var/www/html/app/Core/Http/Middleware/DatabaseMaintenance.php(48): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():194}:195}()
+#26 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): App\Core\Http\Middleware\DatabaseMaintenance->handle()
+#27 /var/www/html/app/Core/Http/Middleware/RequestContext.php(26): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():194}:195}()
+#28 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): App\Core\Http\Middleware\RequestContext->handle()
+#29 /var/www/html/vendor/laravel/framework/src/Illuminate/Http/Middleware/ValidatePostSize.php(27): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():194}:195}()
+#30 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate\Http\Middleware\ValidatePostSize->handle()
+#31 /var/www/html/vendor/laravel/framework/src/Illuminate/Http/Middleware/TrustProxies.php(58): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():194}:195}()
+#32 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate\Http\Middleware\TrustProxies->handle()
+#33 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/InvokeDeferredCallbacks.php(22): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():194}:195}()
+#34 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(219): Illuminate\Foundation\Http\Middleware\InvokeDeferredCallbacks->handle()
+#35 /var/www/html/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(137): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():194}:195}()
+#36 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(175): Illuminate\Pipeline\Pipeline->then()
+#37 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(144): Illuminate\Foundation\Http\Kernel->sendRequestThroughRouter()
+#38 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Testing/Concerns/MakesHttpRequests.php(638): Illuminate\Foundation\Http\Kernel->handle()
+#39 /var/www/html/tests/Feature/AcessoAgent.php(46): Illuminate\Foundation\Testing\TestCase->call()
+#40 /var/www/html/tests/Feature/AcessoAgent.php(70): Tests\Feature\AcessoAgent->send()
+#41 /var/www/html/tests/Feature/MeTest.php(155): Tests\Feature\AcessoAgent->post()
+#42 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(1343): Tests\Feature\MeTest->test_dicas_e_onboarding_sem_escritorio_ativo_respondem_500()
+#43 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(1380): PHPUnit\Framework\TestCase->invokeTestMethod()
+#44 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(521): PHPUnit\Framework\TestCase->runTest()
+#45 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestRunner/TestRunner.php(98): PHPUnit\Framework\TestCase->runBare()
+#46 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(361): PHPUnit\Framework\TestRunner->run()
+#47 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\Framework\TestCase->run()
+#48 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\Framework\TestSuite->run()
+#49 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\Framework\TestSuite->run()
+#50 /var/www/html/vendor/phpunit/phpunit/src/TextUI/TestRunner.php(64): PHPUnit\Framework\TestSuite->run()
+#51 /var/www/html/vendor/phpunit/phpunit/src/TextUI/Application.php(228): PHPUnit\TextUI\TestRunner->run()
+#52 /var/www/html/vendor/phpunit/phpunit/phpunit(104): PHPUnit\TextUI\Application->run()
+#53 {main}  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\MeTest[39m
+  [32;1m✓[39;22m[90m [39m[90mperfil le atualiza e valida[39m[90m                                         [39m [90m1.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mfoto upload download formato invalido e avatar de membro[39m[90m            [39m [90m2.08s[39m  
+  [32;1m✓[39;22m[90m [39m[90mfoto por put e trocada e arquivo grande recusado[39m[90m                    [39m [90m0.79s[39m  
+  [32;1m✓[39;22m[90m [39m[90mpreferencias fuso matriz de notificacoes e widgets[39m[90m                  [39m [90m0.71s[39m  
+  [32;1m✓[39;22m[90m [39m[90mimpersonacao nao entrega a url do calendario nem gira o token[39m[90m       [39m [90m0.73s[39m  
+  [32;1m✓[39;22m[90m [39m[90mdicas onboarding e url ical com rotacao[39m[90m                             [39m [90m0.79s[39m  
+  [32;1m✓[39;22m[90m [39m[90monboarding e dicas nao vazam entre escritorios do mesmo usuario[39m[90m     [39m [90m1.36s[39m  
+  [32;1m✓[39;22m[90m [39m[90mdicas e onboarding sem escritorio ativo respondem 500[39m[90m               [39m [90m0.62s[39m  
+  [32;1m✓[39;22m[90m [39m[90mpreferencias sao criadas uma unica vez quando ausentes[39m[90m              [39m [90m0.90s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\MonitorsTest[39m
+  [32;1m✓[39;22m[90m [39m[90mbusca cnj nao consome vagas[39m[90m                                         [39m [90m0.41s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcnj invalido 422 e job com ids opcoes do original[39m[90m                   [39m [90m0.23s[39m  
+  [32;1m✓[39;22m[90m [39m[90midempotencia devolve as mesmas buscas[39m[90m                               [39m [90m0.22s[39m  
+  [32;1m✓[39;22m[90m [39m[90mimporta com andamentos segunda vez 409 e sync roda[39m[90m                  [39m [90m1.41s[39m  
+  [32;1m✓[39;22m[90m [39m[90mlote oab selecao de tribunal isolamento[39m[90m                             [39m [90m0.64s[39m  
+  [32;1m✓[39;22m[90m [39m[90mpaginacao dos resultados e importacao em lote[39m[90m                       [39m [90m2.94s[39m  
+  [32;1m✓[39;22m[90m [39m[90mdois resultados importados em sequencia ficam marcados[39m[90m              [39m [90m0.32s[39m  
+  [32;1m✓[39;22m[90m [39m[90mfalha da busca gera alerta[39m[90m                                          [39m [90m0.29s[39m  
+  [32;1m✓[39;22m[90m [39m[90mfalha transitoria propaga enquanto ha tentativas[39m[90m                    [39m [90m0.18s[39m  
+  [32;1m✓[39;22m[90m [39m[90mmodalidade oab preserva inscricao[39m[90m                                   [39m [90m0.34s[39m  
+  [32;1m✓[39;22m[90m [39m[90mmodalidade inexistente invalida e desligada[39m[90m                         [39m [90m0.14s[39m  
+  [32;1m✓[39;22m[90m [39m[90mpreserva andamentos disponiveis quando a leitura falha[39m[90m              [39m [90m0.46s[39m  
+  [32;1m✓[39;22m[90m [39m[90mpausa retoma e repete[39m[90m                                               [39m [90m0.29s[39m  
+  [32;1m✓[39;22m[90m [39m[90mflag desativada[39m[90m                                                     [39m [90m0.14s[39m  
+  [32;1m✓[39;22m[90m [39m[90mboas vindas oab[39m[90m                                                     [39m [90m0.29s[39m  
+  [32;1m✓[39;22m[90m [39m[90mautoimportacao registra erro na ultima tentativa[39m[90m                    [39m [90m0.22s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrecuperacao encerra pendencia sem autor valido[39m[90m                      [39m [90m0.35s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrecuperacao marca busca interrompida[39m[90m                                [39m [90m0.32s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcoleta carrega historico sem alertar e avisa o novo sem duplicar[39m[90m    [39m [90m0.36s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcota adiada preserva watermark[39m[90m                                      [39m [90m0.42s[39m  
+  [32;1m✓[39;22m[90m [39m[90mfalha do alerta desfaz andamentos e watermark[39m[90m                       [39m [90m0.50s[39m  
+  [32;1m✓[39;22m[90m [39m[90mdescarta resultado de geracao desativada[39m[90m                            [39m [90m0.43s[39m  
+  [32;1m✓[39;22m[90m [39m[90mprovisorio nao avanca watermark[39m[90m                                     [39m [90m0.43s[39m  
+  [32;1m✓[39;22m[90m [39m[90mpreserva sinal recebido durante a consulta[39m[90m                          [39m [90m0.44s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcota zero pesquisa e importa sem monitorar[39m[90m                          [39m [90m0.43s[39m  
+  [32;1m✓[39;22m[90m [39m[90mexcluir a busca preserva o monitoramento e outro escritorio nao ten[39m[90m…[39m [90m0.69s[39m  
+  [32;1m✓[39;22m[90m [39m[90mreleitura oab respeita a configuracao[39m[90m                               [39m [90m2.07s[39m  
+[2026-11-10 01:57:37] testing.ERROR: auditoria indisponível {"exception":"[object] (RuntimeException(code: 0): auditoria indisponível at /var/www/html/tests/Feature/OfficeTest.php:60)
+[stacktrace]
+#0 /var/www/html/vendor/mockery/mockery/library/Mockery/Container.php(267): Tests\\Feature\\OfficeTest::{closure:Tests\\Feature\\OfficeTest::auditoriaIndisponivel():60}()
+#1 /var/www/html/vendor/mockery/mockery/library/Mockery.php(451): Mockery\\Container->mock()
+#2 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Testing/Concerns/InteractsWithContainer.php(77): Mockery::mock()
+#3 /var/www/html/tests/Feature/OfficeTest.php(60): Illuminate\\Foundation\\Testing\\TestCase->mock()
+#4 /var/www/html/tests/Feature/OfficeTest.php(326): Tests\\Feature\\OfficeTest->auditoriaIndisponivel()
+#5 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(1343): Tests\\Feature\\OfficeTest->test_falha_ao_auditar_desfaz_a_alteracao_do_membro()
+#6 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(1380): PHPUnit\\Framework\\TestCase->invokeTestMethod()
+#7 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(521): PHPUnit\\Framework\\TestCase->runTest()
+#8 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestRunner/TestRunner.php(98): PHPUnit\\Framework\\TestCase->runBare()
+#9 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(361): PHPUnit\\Framework\\TestRunner->run()
+#10 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\\Framework\\TestCase->run()
+#11 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\\Framework\\TestSuite->run()
+#12 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\\Framework\\TestSuite->run()
+#13 /var/www/html/vendor/phpunit/phpunit/src/TextUI/TestRunner.php(64): PHPUnit\\Framework\\TestSuite->run()
+#14 /var/www/html/vendor/phpunit/phpunit/src/TextUI/Application.php(228): PHPUnit\\TextUI\\TestRunner->run()
+#15 /var/www/html/vendor/phpunit/phpunit/phpunit(104): PHPUnit\\TextUI\\Application->run()
+#16 {main}
+"} 
+[2026-11-10 01:57:37] testing.ERROR: RuntimeException: auditoria indisponível in /var/www/html/tests/Feature/OfficeTest.php:60
+Stack trace:
+#0 /var/www/html/vendor/mockery/mockery/library/Mockery/Container.php(267): Tests\Feature\OfficeTest::{closure:Tests\Feature\OfficeTest::auditoriaIndisponivel():60}()
+#1 /var/www/html/vendor/mockery/mockery/library/Mockery.php(451): Mockery\Container->mock()
+#2 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Testing/Concerns/InteractsWithContainer.php(77): Mockery::mock()
+#3 /var/www/html/tests/Feature/OfficeTest.php(60): Illuminate\Foundation\Testing\TestCase->mock()
+#4 /var/www/html/tests/Feature/OfficeTest.php(326): Tests\Feature\OfficeTest->auditoriaIndisponivel()
+#5 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(1343): Tests\Feature\OfficeTest->test_falha_ao_auditar_desfaz_a_alteracao_do_membro()
+#6 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(1380): PHPUnit\Framework\TestCase->invokeTestMethod()
+#7 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(521): PHPUnit\Framework\TestCase->runTest()
+#8 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestRunner/TestRunner.php(98): PHPUnit\Framework\TestCase->runBare()
+#9 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(361): PHPUnit\Framework\TestRunner->run()
+#10 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\Framework\TestCase->run()
+#11 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\Framework\TestSuite->run()
+#12 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\Framework\TestSuite->run()
+#13 /var/www/html/vendor/phpunit/phpunit/src/TextUI/TestRunner.php(64): PHPUnit\Framework\TestSuite->run()
+#14 /var/www/html/vendor/phpunit/phpunit/src/TextUI/Application.php(228): PHPUnit\TextUI\TestRunner->run()
+#15 /var/www/html/vendor/phpunit/phpunit/phpunit(104): PHPUnit\TextUI\Application->run()
+#16 {main}  
+[2026-11-10 01:57:47] testing.ERROR: auditoria indisponível {"exception":"[object] (RuntimeException(code: 0): auditoria indisponível at /var/www/html/tests/Feature/OfficeTest.php:60)
+[stacktrace]
+#0 /var/www/html/vendor/mockery/mockery/library/Mockery/Container.php(267): Tests\\Feature\\OfficeTest::{closure:Tests\\Feature\\OfficeTest::auditoriaIndisponivel():60}()
+#1 /var/www/html/vendor/mockery/mockery/library/Mockery.php(451): Mockery\\Container->mock()
+#2 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Testing/Concerns/InteractsWithContainer.php(77): Mockery::mock()
+#3 /var/www/html/tests/Feature/OfficeTest.php(60): Illuminate\\Foundation\\Testing\\TestCase->mock()
+#4 /var/www/html/tests/Feature/OfficeTest.php(487): Tests\\Feature\\OfficeTest->auditoriaIndisponivel()
+#5 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(1343): Tests\\Feature\\OfficeTest->test_falha_de_auditoria_na_limpeza_nao_apaga_registros_nem_arquivos()
+#6 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(1380): PHPUnit\\Framework\\TestCase->invokeTestMethod()
+#7 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(521): PHPUnit\\Framework\\TestCase->runTest()
+#8 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestRunner/TestRunner.php(98): PHPUnit\\Framework\\TestCase->runBare()
+#9 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(361): PHPUnit\\Framework\\TestRunner->run()
+#10 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\\Framework\\TestCase->run()
+#11 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\\Framework\\TestSuite->run()
+#12 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\\Framework\\TestSuite->run()
+#13 /var/www/html/vendor/phpunit/phpunit/src/TextUI/TestRunner.php(64): PHPUnit\\Framework\\TestSuite->run()
+#14 /var/www/html/vendor/phpunit/phpunit/src/TextUI/Application.php(228): PHPUnit\\TextUI\\TestRunner->run()
+#15 /var/www/html/vendor/phpunit/phpunit/phpunit(104): PHPUnit\\TextUI\\Application->run()
+#16 {main}
+"} 
+[2026-11-10 01:57:47] testing.ERROR: RuntimeException: auditoria indisponível in /var/www/html/tests/Feature/OfficeTest.php:60
+Stack trace:
+#0 /var/www/html/vendor/mockery/mockery/library/Mockery/Container.php(267): Tests\Feature\OfficeTest::{closure:Tests\Feature\OfficeTest::auditoriaIndisponivel():60}()
+#1 /var/www/html/vendor/mockery/mockery/library/Mockery.php(451): Mockery\Container->mock()
+#2 /var/www/html/vendor/laravel/framework/src/Illuminate/Foundation/Testing/Concerns/InteractsWithContainer.php(77): Mockery::mock()
+#3 /var/www/html/tests/Feature/OfficeTest.php(60): Illuminate\Foundation\Testing\TestCase->mock()
+#4 /var/www/html/tests/Feature/OfficeTest.php(487): Tests\Feature\OfficeTest->auditoriaIndisponivel()
+#5 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(1343): Tests\Feature\OfficeTest->test_falha_de_auditoria_na_limpeza_nao_apaga_registros_nem_arquivos()
+#6 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(1380): PHPUnit\Framework\TestCase->invokeTestMethod()
+#7 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(521): PHPUnit\Framework\TestCase->runTest()
+#8 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestRunner/TestRunner.php(98): PHPUnit\Framework\TestCase->runBare()
+#9 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestCase.php(361): PHPUnit\Framework\TestRunner->run()
+#10 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\Framework\TestCase->run()
+#11 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\Framework\TestSuite->run()
+#12 /var/www/html/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\Framework\TestSuite->run()
+#13 /var/www/html/vendor/phpunit/phpunit/src/TextUI/TestRunner.php(64): PHPUnit\Framework\TestSuite->run()
+#14 /var/www/html/vendor/phpunit/phpunit/src/TextUI/Application.php(228): PHPUnit\TextUI\TestRunner->run()
+#15 /var/www/html/vendor/phpunit/phpunit/phpunit(104): PHPUnit\TextUI\Application->run()
+#16 {main}  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\OfficeTest[39m
+  [32;1m✓[39;22m[90m [39m[90mdados do escritorio validacao e permissao[39m[90m                           [39m [90m5.20s[39m  
+  [32;1m✓[39;22m[90m [39m[90mdados de faturamento com impostos e proxima fatura[39m[90m                  [39m [90m1.72s[39m  
+  [32;1m✓[39;22m[90m [39m[90muso do plano traz vagas de usuario[39m[90m                                  [39m [90m0.93s[39m  
+  [32;1m✓[39;22m[90m [39m[90mconvida reenvia aceita e entra com o perfil escolhido[39m[90m               [39m [90m2.07s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcolaborador nao pode ser admin e email duplicado[39m[90m                    [39m [90m1.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mlimite de usuarios do plano responde 402[39m[90m                            [39m [90m1.58s[39m  
+  [32;1m✓[39;22m[90m [39m[90meditar perfil flags desativar reativar e ultimo admin[39m[90m               [39m [90m3.92s[39m  
+  [32;1m✓[39;22m[90m [39m[90mnao admin recebe 403 e membro de outro escritorio 404[39m[90m               [39m [90m4.27s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcoadministrador nao desativa nem rebaixa o titular[39m[90m                  [39m [90m1.96s[39m  
+  [32;1m✓[39;22m[90m [39m[90mconvite cancelado nao vira vinculo sem aceite e reenvio volta a pen[39m[90m…[39m [90m2.23s[39m  
+  [32;1m✓[39;22m[90m [39m[90mconvite pendente segue localizavel pelo email na busca[39m[90m              [39m [90m1.12s[39m  
+  [32;1m✓[39;22m[90m [39m[90mresposta lista busca e equipe nao revelam a identidade de quem nao[39m[90m… [39m [90m2.79s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcliente do portal convite a partir de um contato[39m[90m                    [39m [90m2.14s[39m  
+  [32;1m✓[39;22m[90m [39m[90mexclusao de vinculo com sucessor e protecoes[39m[90m                        [39m [90m2.65s[39m  
+  [32;1m✓[39;22m[90m [39m[90mremocao recusa ultimo admin exige sucessor e aceita convite sem pen[39m[90m…[39m [90m1.51s[39m  
+  [32;1m✓[39;22m[90m [39m[90mfalha ao auditar desfaz a alteracao do membro[39m[90m                       [39m [90m1.32s[39m  
+  [32;1m✓[39;22m[90m [39m[90mtitular e ultimo admin protegidos na exclusao[39m[90m                       [39m [90m1.89s[39m  
+  [32;1m✓[39;22m[90m [39m[90mequipes crud com validacao e isolamento[39m[90m                             [39m [90m2.10s[39m  
+  [32;1m✓[39;22m[90m [39m[90mequipe com atividade em aberto nao e excluida[39m[90m                       [39m [90m0.89s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcertificado a1 armazenado cifrado e senha nunca retornada[39m[90m           [39m [90m1.36s[39m  
+  [32;1m✓[39;22m[90m [39m[90mlimpezas exigem confirmacao e sao auditadas[39m[90m                         [39m [90m0.92s[39m  
+  [32;1m✓[39;22m[90m [39m[90mlimpeza de conta devolve a cota e remove arquivos[39m[90m                   [39m [90m0.82s[39m  
+  [32;1m✓[39;22m[90m [39m[90mlimpeza de conta remove os arquivos de todas as origens uma vez cad[39m[90m…[39m [90m1.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mfalha de auditoria na limpeza nao apaga registros nem arquivos[39m[90m      [39m [90m1.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mlimpeza do financeiro leva os anexos e devolve a cota[39m[90m               [39m [90m0.90s[39m  
+  [32;1m✓[39;22m[90m [39m[90msessoes ativas e encerrar todas[39m[90m                                     [39m [90m1.45s[39m  
+  [32;1m✓[39;22m[90m [39m[90mencerrar todas revoga somente o snapshot e preserva a sessao exclui[39m[90m…[39m [90m3.10s[39m  
+  [32;1m✓[39;22m[90m [39m[90mescritorio somente leitura ainda permite encerrar sessoes[39m[90m           [39m [90m0.71s[39m  
+  [32;1m✓[39;22m[90m [39m[90mconvite grava auditoria antes do email[39m[90m                              [39m [90m0.84s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\OpsCliTest[39m
+  [32;1m✓[39;22m[90m [39m[90mpermissoes e csrf[39m[90m                                                   [39m [90m0.39s[39m  
+  [32;1m✓[39;22m[90m [39m[90mticket vai ao redis no formato do engine com prefixo[39m[90m                [39m [90m0.11s[39m  
+  [32;1m✓[39;22m[90m [39m[90msem configuracao o terminal fica desativado[39m[90m                         [39m [90m0.13s[39m  
+  [32;1m✓[39;22m[90m [39m[90mticket recusado para sessao revogada e usuario inativo[39m[90m              [39m [90m0.11s[39m  
+  [32;1m✓[39;22m[90m [39m[90mnome de sessao compativel com o original[39m[90m                            [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90mupload de imagem valido audita sem conteudo[39m[90m                         [39m [90m0.11s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrecusa imagens invalidas[39m[90m                                            [39m [90m0.18s[39m  
+  [32;1m✓[39;22m[90m [39m[90mprevia e validacao de caminho[39m[90m                                       [39m [90m0.17s[39m  
+  [32;1m✓[39;22m[90m [39m[90mabas persistem e isolam usuarios[39m[90m                                    [39m [90m0.45s[39m  
+  [32;1m✓[39;22m[90m [39m[90mfechamento pendente quando ssh falha[39m[90m                                [39m [90m0.23s[39m  
+  [32;1m✓[39;22m[90m [39m[90mlimite de abas e validacao[39m[90m                                          [39m [90m0.27s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\OpsHttpChecksTest[39m
+  [32;1m✓[39;22m[90m [39m[90mrecusa ip interno literal sem conectar[39m[90m                              [39m [90m0.19s[39m  
+  [32;1m✓[39;22m[90m [39m[90mnome que resolve para interno e barrado[39m[90m                             [39m [90m0.07s[39m  
+  [32;1m✓[39;22m[90m [39m[90mnome sem resolucao falha fechado[39m[90m                                    [39m [90m0.11s[39m  
+  [32;1m✓[39;22m[90m [39m[90mconexao externa fixa o endereco conferido[39m[90m                           [39m [90m0.10s[39m  
+  [32;1m✓[39;22m[90m [39m[90mhost autorizado com palavra chave e redirecionamento local[39m[90m          [39m [90m0.10s[39m  
+  [32;1m✓[39;22m[90m [39m[90mredirecionamento para interno e barrado no salto[39m[90m                    [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90mlimita a cadeia de redirecionamentos[39m[90m                                [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrecusa cadastro de destino interno e outro protocolo[39m[90m                [39m [90m0.12s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcrud execucao uptime e tls[39m[90m                                          [39m [90m0.26s[39m  
+  [32;1m✓[39;22m[90m [39m[90magendador respeita intervalo e trava[39m[90m                                [39m [90m0.08s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\OpsSseTest[39m
+  [32;1m✓[39;22m[90m [39m[90mlimite de cinco streams e liberacao[39m[90m                                 [39m [90m0.11s[39m  
+  [32;1m✓[39;22m[90m [39m[90mencerra quando a autorizacao deixa de valer[39m[90m                         [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90mencerra quando a conferencia falha[39m[90m                                  [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mencerra quando o cliente desconecta[39m[90m                                 [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrota repassa o stream com cabecalhos sse e devolve a vaga[39m[90m           [39m [90m0.30s[39m  
+  [32;1m✓[39;22m[90m [39m[90merro do agente antes do stream[39m[90m                                      [39m [90m0.07s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrevalidacao usa o banco[39m[90m                                             [39m [90m0.08s[39m  
+  [32;1m✓[39;22m[90m [39m[90mdownload de log[39m[90m                                                     [39m [90m0.12s[39m  
+[2026-11-10 01:57:59] testing.ERROR: agente recusou a assinatura: AUTH_INVALID_SIGNATURE  
+[2026-11-10 01:58:04] testing.ERROR: agente recusou a assinatura: AUTH_INVALID_SIGNATURE  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\OpsTest[39m
+  [32;1m✓[39;22m[90m [39m[90mpermissoes sem papel 404 e support 403 em mutacoes[39m[90m                  [39m [90m0.25s[39m  
+  [32;1m✓[39;22m[90m [39m[90minspect mascara env por papel[39m[90m                                       [39m [90m0.13s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrequisicoes assinadas com o ator[39m[90m                                    [39m [90m0.12s[39m  
+  [32;1m✓[39;22m[90m [39m[90msegredo cifrado segredo errado e agente fora[39m[90m                        [39m [90m0.19s[39m  
+  [32;1m✓[39;22m[90m [39m[90mspec invalida sem chamar o agente[39m[90m                                   [39m [90m0.15s[39m  
+  [32;1m✓[39;22m[90m [39m[90mvalidador docker casos de paridade[39m[90m                                  [39m [90m0.11s[39m  
+  [32;1m✓[39;22m[90m [39m[90myaml bloqueia tags chaves duplicadas e bomba de alias[39m[90m               [39m [90m0.13s[39m  
+  [32;1m✓[39;22m[90m [39m[90mparar protegido exige confirmacao e gera operacao e auditoria[39m[90m       [39m [90m0.51s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrecursos protegidos[39m[90m                                                 [39m [90m0.65s[39m  
+  [32;1m✓[39;22m[90m [39m[90mreinicio de servico[39m[90m                                                 [39m [90m0.84s[39m  
+  [32;1m✓[39;22m[90m [39m[90midempotencia e operacao longa[39m[90m                                       [39m [90m0.85s[39m  
+  [32;1m✓[39;22m[90m [39m[90mstack valida implanta e faz rollback[39m[90m                                [39m [90m0.54s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcoleta rollup retencao e resolucao[39m[90m                                  [39m [90m0.33s[39m  
+  [32;1m✓[39;22m[90m [39m[90mmaquina de estados[39m[90m                                                  [39m [90m0.15s[39m  
+  [32;1m✓[39;22m[90m [39m[90mregra de disco dispara notifica resolve e silencia[39m[90m                  [39m [90m0.36s[39m  
+  [32;1m✓[39;22m[90m [39m[90mregras validacao e webhook assinado[39m[90m                                 [39m [90m0.16s[39m  
+  [32;1m✓[39;22m[90m [39m[90magente 401 vira 502[39m[90m                                                 [39m [90m0.15s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcredenciais do primario[39m[90m                                             [39m [90m0.13s[39m  
+  [32;1m✓[39;22m[90m [39m[90mreconcile conclui e hook uma vez[39m[90m                                    [39m [90m0.17s[39m  
+  [32;1m✓[39;22m[90m [39m[90mchamada perdida vira failed e job seguido reagenda[39m[90m                  [39m [90m0.26s[39m  
+  [32;1m✓[39;22m[90m [39m[90mdefaults nao duplicam[39m[90m                                               [39m [90m0.14s[39m  
+  [32;1m✓[39;22m[90m [39m[90mmetricas de integridade e backup[39m[90m                                    [39m [90m0.16s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\ParidadeContratosTest[39m
+  [32;1m✓[39;22m[90m [39m[90mschemas php respondem como o zod original[39m[90m                           [39m [90m2.00s[39m  
+  [32;1m✓[39;22m[90m [39m[90murl segue o parser whatwg do node[39m[90m                                   [39m [90m0.18s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\PlansTest[39m
+  [32;1m✓[39;22m[90m [39m[90mpersiste validade e remove promocao expirada do catalogo publico[39m[90m    [39m [90m0.21s[39m  
+  [32;1m✓[39;22m[90m [39m[90mseed com valores de referencia[39m[90m                                      [39m [90m0.20s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcrud com codigo unico e validacao[39m[90m                                   [39m [90m0.75s[39m  
+  [32;1m✓[39;22m[90m [39m[90mplano com assinantes nao exclui e codigo e imutavel[39m[90m                 [39m [90m0.25s[39m  
+  [32;1m✓[39;22m[90m [39m[90mprevia de reajuste nao altera e status inexistente e 404[39m[90m            [39m [90m0.19s[39m  
+  [32;1m✓[39;22m[90m [39m[90mpromocao respeita o ultimo instante e preco contratado[39m[90m              [39m [90m0.03s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\PortalTest[39m
+  [32;1m✓[39;22m[90m [39m[90mcliente ve apenas o que e seu[39m[90m                                       [39m [90m0.50s[39m  
+  [32;1m✓[39;22m[90m [39m[90mdocumento padrao sem arquivo vira pdf[39m[90m                               [39m [90m0.30s[39m  
+  [32;1m✓[39;22m[90m [39m[90mperfil atualiza o proprio contato[39m[90m                                   [39m [90m0.36s[39m  
+  [32;1m✓[39;22m[90m [39m[90misolamento de sessao[39m[90m                                                [39m [90m0.26s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\PublicationsConcurrencyTest[39m
+  [32;1m✓[39;22m[90m [39m[90mso uma de duas atribuicoes simultaneas passa e grava um andamento e[39m[90m…[39m [90m1.22s[39m  
+  [32;1m✓[39;22m[90m [39m[90mdescarte ou restauracao desatualizados nao sobrescrevem a atribuica[39m[90m…[39m [90m1.12s[39m  
+  [32;1m✓[39;22m[90m [39m[90mdescarte ou restauracao desatualizados nao sobrescrevem a atribuica[39m[90m…[39m [90m0.99s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\PublicationsTest[39m
+  [32;1m✓[39;22m[90m [39m[90mcadastra pesquisa valida campos e lista com limite do plano[39m[90m         [39m [90m0.51s[39m  
+  [32;1m✓[39;22m[90m [39m[90mplano sem nomes de publicacao responde 402[39m[90m                          [39m [90m0.26s[39m  
+  [32;1m✓[39;22m[90m [39m[90mimporta csv vincula o processo pelo cnj atribui criando prazo e ger[39m[90m…[39m [90m0.36s[39m  
+  [32;1m✓[39;22m[90m [39m[90mconcluir registra no processo vinculado e excluir impede a volta pe[39m[90m…[39m [90m0.68s[39m  
+  [32;1m✓[39;22m[90m [39m[90mdescarta e restaura validacoes de atribuicao outro escritorio e col[39m[90m…[39m [90m0.47s[39m  
+  [32;1m✓[39;22m[90m [39m[90mimportacao invalida responde 422 com erros por linha[39m[90m                [39m [90m0.39s[39m  
+  [32;1m✓[39;22m[90m [39m[90malertas da importacao vao aos destinatarios da pesquisa[39m[90m             [39m [90m0.79s[39m  
+  [32;1m✓[39;22m[90m [39m[90mprocesso oculto nao aparece na publicacao nem como id[39m[90m               [39m [90m0.35s[39m  
+  [32;1m✓[39;22m[90m [39m[90mvinculo automatico so com um processo e a leitura nao escreve[39m[90m       [39m [90m0.33s[39m  
+  [32;1m✓[39;22m[90m [39m[90msalvar processo com numero vincula as publicacoes ja recebidas[39m[90m      [39m [90m0.48s[39m  
+  [32;1m✓[39;22m[90m [39m[90matribuicao com workflow cria as atividades das etapas[39m[90m               [39m [90m0.40s[39m  
+  [32;1m✓[39;22m[90m [39m[90mregras de sugestao a partir do texto[39m[90m                                [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mleitura de csv e datas da importacao[39m[90m                                [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90mprovedor de publicacoes le o djen pelo servico node[39m[90m                 [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90mfiltro de periodo e paginacao[39m[90m                                       [39m [90m0.31s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\ReportsTest[39m
+  [32;1m✓[39;22m[90m [39m[90mconta somente a quantidade filtrada[39m[90m                                 [39m [90m0.38s[39m  
+  [32;1m✓[39;22m[90m [39m[90mpreserva filtros de contatos[39m[90m                                        [39m [90m0.14s[39m  
+  [32;1m✓[39;22m[90m [39m[90mpreserva filtros de processos na contagem[39m[90m                           [39m [90m0.23s[39m  
+  [32;1m✓[39;22m[90m [39m[90maplica a visibilidade existente ao selecionar um processo especific[39m[90m…[39m [90m0.48s[39m  
+  [32;1m✓[39;22m[90m [39m[90mimprime processos partes valores e atendimentos com os modulos reai[39m[90m…[39m [90m0.44s[39m  
+  [32;1m✓[39;22m[90m [39m[90mimpede relatorios financeiros sem permissao[39m[90m                         [39m [90m0.33s[39m  
+  [32;1m✓[39;22m[90m [39m[90mtipo invalido e filtros invalidos[39m[90m                                   [39m [90m0.25s[39m  
+  [32;1m✓[39;22m[90m [39m[90mimprime fichas de atividades e contatos em pdf[39m[90m                      [39m [90m0.29s[39m  
+  [32;1m✓[39;22m[90m [39m[90mgera pdf de verdade no servico de relatorios[39m[90m                        [39m [90m0.62s[39m  
+  [32;1m✓[39;22m[90m [39m[90msem registros explica o relatorio vazio[39m[90m                             [39m [90m0.38s[39m  
+  [32;1m✓[39;22m[90m [39m[90mconverte xlsx em fichas preservando moeda data e nomes[39m[90m              [39m [90m0.17s[39m  
+  [32;1m✓[39;22m[90m [39m[90mpreserva csv com aspas ponto e virgula e quebras de linha[39m[90m           [39m [90m0.08s[39m  
+  [32;1m✓[39;22m[90m [39m[90mconverte blocos antigos em fichas preservando o conteudo[39m[90m            [39m [90m0.05s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Review\AutorizacaoReviewTest[39m
+  [32;1m✓[39;22m[90m [39m[90mescritorio somente leitura with data set "suspenso"[39m[90m                 [39m [90m0.49s[39m  
+  [32;1m✓[39;22m[90m [39m[90mescritorio somente leitura with data set "cancelado"[39m[90m                [39m [90m0.43s[39m  
+  [32;1m✓[39;22m[90m [39m[90mescritorio somente leitura with data set "trial vencido"[39m[90m            [39m [90m0.20s[39m  
+  [32;1m✓[39;22m[90m [39m[90mtrial em dia permite escrita[39m[90m                                        [39m [90m0.17s[39m  
+  [32;1m✓[39;22m[90m [39m[90mvinculo inativo ou de outro escritorio nao entra[39m[90m                    [39m [90m0.17s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcsrf obrigatorio em mutacao[39m[90m                                         [39m [90m0.08s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrls do papel app isola escritorios mesmo sem filtro[39m[90m                 [39m [90m0.14s[39m  
+consultas: 3 contatos=9, 30 contatos=9
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Review\RobustezReviewTest[39m
+  [32;1m✓[39;22m[90m [39m[90mcontexto de escritorio nao vaza entre jobs no mesmo processo[39m[90m        [39m [90m0.08s[39m  
+  [32;1m✓[39;22m[90m [39m[90mlistagem de contatos sem n mais 1[39m[90m                                   [39m [90m0.73s[39m  
+  [32;1m✓[39;22m[90m [39m[90mmoney numerico arredonda como tofixed[39m[90m                               [39m [90m0.02s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Review\WebhooksReviewTest[39m
+  [32;1m✓[39;22m[90m [39m[90mfatura paga estorno e exclusao tardia seguem o original[39m[90m             [39m [90m0.47s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrev007 confirmado depois recebido grava recebido e conciliacao conv[39m[90m…[39m [90m1.79s[39m  
+  [32;1m✓[39;22m[90m [39m[90mplataforma confirmado depois recebido um unico email e exclusao tar[39m[90m…[39m [90m2.56s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrev021 webhook form urlencoded mantem a chave literal[39m[90m               [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90mdois recebimentos simultaneos do mesmo pagamento geram uma tarifa[39m[90m   [39m [90m1.45s[39m  
+  [32;1m✓[39;22m[90m [39m[90mplataforma confirmado atrasado depois de recebido e obsoleto[39m[90m        [39m [90m0.33s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Revisao\ContratosHttpTest[39m
+  [32;1m✓[39;22m[90m [39m[90mrev016 lista vazia no lugar de objeto e recusada[39m[90m                    [39m [90m0.16s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrev004 link de documento valida url como o whatwg[39m[90m                   [39m [90m0.23s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrev012 limites do plano em portugues[39m[90m                                [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrev013 fuso com deslocamento e aceito[39m[90m                               [39m [90m0.16s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrev015 ca certificate zero e validado[39m[90m                               [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrev017 andamento de outro escritorio e recusado no campo[39m[90m            [39m [90m0.35s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrev018 cabecalho de contexto vazio e ignorado[39m[90m                       [39m [90m0.13s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrev023 reprocessar falhas ignora filtro de status[39m[90m                   [39m [90m0.12s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrev025 evento sse com milissegundos[39m[90m                                 [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrev026 cpf zero e recusado[39m[90m                                          [39m [90m0.09s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Revisao\CronRecuperacaoTest[39m
+  [32;1m✓[39;22m[90m [39m[90mexecuta no minuto devido uma vez e recupera a ocorrencia perdida[39m[90m    [39m [90m0.07s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcron novo nao recupera o passado e segundos ficam de fora[39m[90m           [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90magenda um despachante por minuto e o cron de segundos[39m[90m               [39m [90m0.02s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Revisao\DatasDinheiroTest[39m
+  [32;1m✓[39;22m[90m [39m[90mrev006 tofixed igual ao javascript[39m[90m                                  [39m [90m0.07s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrev006 dinheiro numerico arredonda como o original e 1e21 e recusad[39m[90m…[39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrev006 lancamento com valor numerico grava o mesmo valor do origina[39m[90m…[39m [90m0.25s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrev014 valor acima da coluna e recusado na validacao[39m[90m                [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrev002 date reproduz new date do v8[39m[90m                                 [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrev002 atividade com data invalida responde 422[39m[90m                     [39m [90m0.12s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrev002 cupom com data invalida nao estoura[39m[90m                          [39m [90m0.05s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Revisao\JobsReservaTest[39m
+  [32;1m✓[39;22m[90m [39m[90mconfig usa prazo curto igual ao da renovacao[39m[90m                        [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrenova a reserva enquanto o worker vive e para ao terminar[39m[90m          [39m [90m6.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90mworker morto para de renovar e o job volta a fila[39m[90m                   [39m [90m5.17s[39m  
+  [32;1m✓[39;22m[90m [39m[90mjob concluido nao e reservado de novo[39m[90m                               [39m [90m2.06s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Revisao\MultipartTest[39m
+  [32;1m✓[39;22m[90m [39m[90mparser mantem arquivos repetidos e a semantica do php[39m[90m               [39m [90m0.09s[39m  
+  [32;1m✓[39;22m[90m [39m[90mdois campos files no lancamento gravam dois anexos[39m[90m                  [39m [90m0.32s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Revisao\NucleoValidacaoTest[39m
+  [32;1m✓[39;22m[90m [39m[90mrev005 limites de texto contam code points[39m[90m                          [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrev009 datas email e datahora com quebra final sao recusados[39m[90m        [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrev010 opcional ausente nao executa o transform[39m[90m                     [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrev011 erro do construtor vale para os checks[39m[90m                       [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrev011 discriminador invalido lista as opcoes[39m[90m                       [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrev011 mensagem de regex sem modificador pcre[39m[90m                       [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrev011 reagendamento com data zero tem um erro so[39m[90m                   [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrev024 mensagens padrao em portugues[39m[90m                                [39m [90m0.03s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Revisao\RealtimeTest[39m
+  [32;1m✓[39;22m[90m [39m[90mauthorize exige o token e devolve a identidade e o canal[39m[90m            [39m [90m0.18s[39m  
+  [32;1m✓[39;22m[90m [39m[90mauthorize passa pelo guard como a abertura do stream[39m[90m                [39m [90m0.12s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcheck repete o can stream sem passar pelo guard[39m[90m                     [39m [90m0.18s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\SearchApiGatewayTest[39m
+  [32;1m✓[39;22m[90m [39m[90mrestringe a area e as mutacoes ao papel correto[39m[90m                     [39m [90m0.19s[39m  
+  [32;1m✓[39;22m[90m [39m[90mtodas as rotas delegam ao metodo e argumentos do servico[39m[90m            [39m [90m0.24s[39m  
+  [32;1m✓[39;22m[90m [39m[90mpreserva objeto vazio da resposta do servico[39m[90m                        [39m [90m0.07s[39m  
+  [32;1m✓[39;22m[90m [39m[90mvalidacoes nao chegam ao servico[39m[90m                                    [39m [90m0.16s[39m  
+  [32;1m✓[39;22m[90m [39m[90merro do servico e repassado[39m[90m                                         [39m [90m0.08s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcatalogo exige permissao de criar e nao e capturado por detalhe[39m[90m     [39m [90m0.13s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcrons registrados com os padroes do original[39m[90m                        [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcron chama o job e entrega os alertas[39m[90m                               [39m [90m0.12s[39m  
+  [32;1m✓[39;22m[90m [39m[90menrich reconcilia cotas antes de chamar o servico[39m[90m                   [39m [90m1.32s[39m  
+  [32;1m✓[39;22m[90m [39m[90menrich nao roda sem datajud configurado[39m[90m                             [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mparametros de modalidade[39m[90m                                            [39m [90m0.02s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\SearchTest[39m
+  [32;1m✓[39;22m[90m [39m[90mretorna resultados por tipo sem acento respeitando visibilidade e e[39m[90m…[39m [90m0.38s[39m  
+  [32;1m✓[39;22m[90m [39m[90mpesquisa ficha simples com zeros e prefixada[39m[90m                        [39m [90m0.51s[39m  
+  [32;1m✓[39;22m[90m [39m[90mnao retorna atividades de processo excluido[39m[90m                         [39m [90m0.23s[39m  
+  [32;1m✓[39;22m[90m [39m[90msugestoes por tipo[39m[90m                                                  [39m [90m0.45s[39m  
+  [32;1m✓[39;22m[90m [39m[90msugestoes respeitam processos privados e outro escritorio[39m[90m           [39m [90m0.34s[39m  
+  [32;1m✓[39;22m[90m [39m[90mlista de membros e equipes[39m[90m                                          [39m [90m0.15s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcria qualificacao e o par no escritorio[39m[90m                             [39m [90m0.23s[39m  
+  [32;1m✓[39;22m[90m [39m[90mtermo com curingas e escapado[39m[90m                                       [39m [90m0.24s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\SignaturesTest[39m
+  [32;1m✓[39;22m[90m [39m[90mtitulo vem do arquivo ao criar editar e enviar[39m[90m                      [39m [90m0.66s[39m  
+  [32;1m✓[39;22m[90m [39m[90misola escritorios oculta tokens e impede outro membro[39m[90m               [39m [90m0.43s[39m  
+  [32;1m✓[39;22m[90m [39m[90mlimites dos campos trava otimista e gatilho de campos[39m[90m               [39m [90m0.67s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcota de envios nao debita rascunhos[39m[90m                                 [39m [90m0.77s[39m  
+  [32;1m✓[39;22m[90m [39m[90mimpede referencias cruzadas e exclui rascunho com evidencias[39m[90m        [39m [90m0.58s[39m  
+  [32;1m✓[39;22m[90m [39m[90mbloqueia imagens e dados pessoais invalidos[39m[90m                         [39m [90m0.61s[39m  
+  [32;1m✓[39;22m[90m [39m[90mnao exclui documento de origem em andamento[39m[90m                         [39m [90m0.70s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrevela link so por post e registra na cadeia[39m[90m                        [39m [90m0.70s[39m  
+  [32;1m✓[39;22m[90m [39m[90mgrupos sequenciais e cancelamento invalida links[39m[90m                    [39m [90m0.83s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcodigo por email tentativas e fotos[39m[90m                                 [39m [90m2.33s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrecusa expiracao e evidencia imutavel[39m[90m                               [39m [90m2.28s[39m  
+  [32;1m✓[39;22m[90m [39m[90mformato do hash e identico ao original[39m[90m                              [39m [90m0.40s[39m  
+  [32;1m✓[39;22m[90m [39m[90mnao publica sem selo e recupera falha definitiva[39m[90m                    [39m [90m1.42s[39m  
+  [32;1m✓[39;22m[90m [39m[90msela e verifica publicamente com localizacao[39m[90m                        [39m [90m1.75s[39m  
+  [32;1m✓[39;22m[90m [39m[90mlease impede selo duplicado e manutencao retoma[39m[90m                     [39m [90m1.32s[39m  
+  [32;1m✓[39;22m[90m [39m[90mvarios documentos geram uma via por documento[39m[90m                       [39m [90m2.34s[39m  
+  [32;1m✓[39;22m[90m [39m[90mlimita documentos repetidos e idempotencia[39m[90m                          [39m [90m0.82s[39m  
+  [32;1m✓[39;22m[90m [39m[90msolta arquivos quando envelope falha[39m[90m                                [39m [90m0.26s[39m  
+  [32;1m✓[39;22m[90m [39m[90mquem nao ve um documento nao ve o envelope[39m[90m                          [39m [90m0.61s[39m  
+  [32;1m✓[39;22m[90m [39m[90mconvite automatico sai uma vez e foto so para quem administra[39m[90m       [39m [90m0.84s[39m  
+  [32;1m✓[39;22m[90m [39m[90mlote e certificado da plataforma[39m[90m                                    [39m [90m0.54s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\SignupTest[39m
+  [32;1m✓[39;22m[90m [39m[90mexige confirmacao antes de criar conta e escritorio[39m[90m                 [39m [90m0.78s[39m  
+  [32;1m✓[39;22m[90m [39m[90mreenvio respeita intervalo corrige email e invalida codigo anterior[39m[90m [39m [90m0.61s[39m  
+  [32;1m✓[39;22m[90m [39m[90mexpira e bloqueia depois de cinco erros[39m[90m                             [39m [90m0.55s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcadastro aceita genero complementar e persiste na sessao[39m[90m            [39m [90m1.81s[39m  
+  [32;1m✓[39;22m[90m [39m[90mvalidacoes de cadastro[39m[90m                                              [39m [90m0.21s[39m  
+  [32;1m✓[39;22m[90m [39m[90memail existente e convidado nao aceito assumindo identidade[39m[90m         [39m [90m2.26s[39m  
+  [32;1m✓[39;22m[90m [39m[90mavaliacao desativada usa oferta gratuita ou deixa aguardando plano[39m[90m  [39m [90m1.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90msessao criada e cookie na confirmacao[39m[90m                               [39m [90m0.55s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\SubscriptionAdminTest[39m
+  [32;1m✓[39;22m[90m [39m[90memissao avulsa idempotente e valida vencimento[39m[90m                      [39m [90m0.85s[39m  
+  [32;1m✓[39;22m[90m [39m[90macoes de fatura reenvio vencimento sincronia e cancelamento[39m[90m         [39m [90m0.76s[39m  
+  [32;1m✓[39;22m[90m [39m[90mestorno total em centavos e valor acima do restante[39m[90m                 [39m [90m5.96s[39m  
+  [32;1m✓[39;22m[90m [39m[90mtroca de plano pelo admin agenda e cancela agendamento[39m[90m              [39m [90m0.76s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcancelamento imediato reativacao e alias undo cancel[39m[90m                [39m [90m0.82s[39m  
+  [32;1m✓[39;22m[90m [39m[90mforma de pagamento sincronia previa e retomada[39m[90m                      [39m [90m1.17s[39m  
+  [32;1m✓[39;22m[90m [39m[90mpolitica e listas da regua e conciliacao[39m[90m                            [39m [90m0.31s[39m  
+  [32;1m✓[39;22m[90m [39m[90mwebhooks reprocessamento e flags de plataforma[39m[90m                      [39m [90m0.58s[39m  
+[2026-11-10 01:59:43] testing.ERROR: Conciliação cmwa1ldrnn6cn5no13uyjp1xz falhou: Falha temporária  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\SubscriptionIntegrityTest[39m
+  [32;1m✓[39;22m[90m [39m[90mcartao usa fatura aberta e registra forma paga[39m[90m                      [39m [90m0.36s[39m  
+  [32;1m✓[39;22m[90m [39m[90mplano aceita so pix boleto ou cartao[39m[90m                                [39m [90m0.52s[39m  
+  [32;1m✓[39;22m[90m [39m[90mtroca de plano nao contorna checkout[39m[90m                                [39m [90m0.36s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcontratacao paga so libera depois do recebimento with data set "ati[39m[90m…[39m [90m0.63s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcontratacao paga so libera depois do recebimento with data set "can[39m[90m…[39m [90m0.53s[39m  
+  [32;1m✓[39;22m[90m [39m[90mresposta de criacao perdida e recuperada sem segunda assinatura[39m[90m     [39m [90m0.26s[39m  
+  [32;1m✓[39;22m[90m [39m[90mconsulta da primeira fatura que falha pode ser retomada[39m[90m             [39m [90m0.27s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcancela contratacao pendente e permite outro plano[39m[90m                  [39m [90m0.41s[39m  
+  [32;1m✓[39;22m[90m [39m[90manual para mensal fica na renovacao[39m[90m                                 [39m [90m0.63s[39m  
+  [32;1m✓[39;22m[90m [39m[90mmensal para anual tem previa estavel e renovacao no ano seguinte[39m[90m    [39m [90m0.83s[39m  
+  [32;1m✓[39;22m[90m [39m[90mfalha remota nao muda plano e retry reaproveita cobranca[39m[90m            [39m [90m0.93s[39m  
+  [32;1m✓[39;22m[90m [39m[90mupgrade atualiza renovacao sem reescrever dividas[39m[90m                   [39m [90m0.70s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcatalogo preserva contratado e preco agendado preserva periodo[39m[90m      [39m [90m0.85s[39m  
+  [32;1m✓[39;22m[90m [39m[90mfalha ao cancelar nao confirma local e cancelamento elimina renovac[39m[90m…[39m [90m0.53s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcancelamento mantem dividas e nova contratacao exige quitar as duas[39m[90m [39m [90m0.84s[39m  
+  [32;1m✓[39;22m[90m [39m[90mreajuste mantem preco atual e prepara proxima fatura[39m[90m                [39m [90m0.65s[39m  
+  [32;1m✓[39;22m[90m [39m[90mpagamento avulso nao ativa e eventos posteriores nao regridem[39m[90m       [39m [90m0.28s[39m  
+  [32;1m✓[39;22m[90m [39m[90mindisponibilidade na conciliacao nao cancela cobrancas locais[39m[90m       [39m [90m0.54s[39m  
+  [32;1m✓[39;22m[90m [39m[90mpagamento mantem notificacao unica no reprocessamento[39m[90m               [39m [90m0.23s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\SubscriptionTest[39m
+  [32;1m✓[39;22m[90m [39m[90mmodo simulado[39m[90m                                                       [39m [90m0.14s[39m  
+  [32;1m✓[39;22m[90m [39m[90mprevia de reenvio nao envia email nem altera a fatura[39m[90m               [39m [90m0.27s[39m  
+  [32;1m✓[39;22m[90m [39m[90mprevia nao muta confirma valor e rejeita revisao desatualizada[39m[90m      [39m [90m0.70s[39m  
+  [32;1m✓[39;22m[90m [39m[90mget plans publico[39m[90m                                                   [39m [90m0.09s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcheckout cria assinatura e devolve url[39m[90m                              [39m [90m0.65s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcheckout valida documento[39m[90m                                           [39m [90m0.17s[39m  
+  [32;1m✓[39;22m[90m [39m[90mprevia do checkout sem cobranca e isolada por escritorio[39m[90m            [39m [90m0.34s[39m  
+  [32;1m✓[39;22m[90m [39m[90mreenvio retoma uma unica contratacao[39m[90m                                [39m [90m0.28s[39m  
+  [32;1m✓[39;22m[90m [39m[90mdesistir devolve trial cancela cobranca e libera outro plano[39m[90m        [39m [90m0.46s[39m  
+  [32;1m✓[39;22m[90m [39m[90mplano gratuito ativo suspende ate pagar e desistir restaura[39m[90m         [39m [90m0.28s[39m  
+  [32;1m✓[39;22m[90m [39m[90mboleto linha digitavel respeita escritorio[39m[90m                          [39m [90m0.42s[39m  
+  [32;1m✓[39;22m[90m [39m[90mdesconto aparece na previa e mudanca de preco exige nova confirmaca[39m[90m…[39m [90m0.33s[39m  
+  [32;1m✓[39;22m[90m [39m[90mpix respeita escritorio e bloqueia fatura paga ou em analise[39m[90m        [39m [90m0.50s[39m  
+  [32;1m✓[39;22m[90m [39m[90mpagamento ativa e vencida seguinte marca past due[39m[90m                   [39m [90m0.78s[39m  
+  [32;1m✓[39;22m[90m [39m[90mpro rata em centavos e limites valem na hora[39m[90m                        [39m [90m0.64s[39m  
+  [32;1m✓[39;22m[90m [39m[90mdowngrade acima do limite agenda e job aplica[39m[90m                       [39m [90m0.61s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcancelar ao fim do periodo reativar e job efetiva[39m[90m                   [39m [90m0.64s[39m  
+  [32;1m✓[39;22m[90m [39m[90mregua suspende uma vez pausa impede e pagamento reativa[39m[90m             [39m [90m0.70s[39m  
+  [32;1m✓[39;22m[90m [39m[90mpolitica da regua ignora lembretes e valida[39m[90m                         [39m [90m0.10s[39m  
+  [32;1m✓[39;22m[90m [39m[90mconciliacao corrige pagamento sem webhook[39m[90m                           [39m [90m0.74s[39m  
+  [32;1m✓[39;22m[90m [39m[90macoes de fatura dinheiro estorno parcial e boleto[39m[90m                   [39m [90m3.41s[39m  
+  [32;1m✓[39;22m[90m [39m[90mmetricas mrr mensal e anual com snapshot[39m[90m                            [39m [90m1.88s[39m  
+  [32;1m✓[39;22m[90m [39m[90mlistagens do super admin[39m[90m                                            [39m [90m0.96s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcsv neutraliza formulas[39m[90m                                             [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mevento processado como sistema nao apaga autor da requisicao[39m[90m        [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90mdatas de renovacao respeitam fevereiro e bissextos[39m[90m                  [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90mtrial expirado notifica uma vez e limites vencidos saem[39m[90m             [39m [90m0.60s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\SuperadminAccessTest[39m
+  [32;1m✓[39;22m[90m [39m[90marea permite a propria e bloqueia as demais[39m[90m                        [39m [90m17.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mconcede e altera areas sessao perde acesso[39m[90m                         [39m [90m21.96s[39m  
+  [32;1m✓[39;22m[90m [39m[90macesso limitado nao amplia permissoes[39m[90m                               [39m [90m0.29s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrejeita areas invalidas e preserva na omissao[39m[90m                       [39m [90m8.30s[39m  
+  [32;1m✓[39;22m[90m [39m[90madministrador padrao protegido[39m[90m                                      [39m [90m0.27s[39m  
+  [32;1m✓[39;22m[90m [39m[90mhistorico contextual sem liberar auditoria global[39m[90m                   [39m [90m0.28s[39m  
+  [32;1m✓[39;22m[90m [39m[90mperfil tecnico nao executa tarefa financeira[39m[90m                        [39m [90m0.13s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\SuperadminOperationsTest[39m
+  [32;1m✓[39;22m[90m [39m[90mavisos manutencao crud e dispensa[39m[90m                                   [39m [90m0.31s[39m  
+  [32;1m✓[39;22m[90m [39m[90mavisos crud dispensa e auditoria[39m[90m                                    [39m [90m0.23s[39m  
+  [32;1m✓[39;22m[90m [39m[90memail lista sem conteudo e reenvia so falha[39m[90m                         [39m [90m0.31s[39m  
+  [32;1m✓[39;22m[90m [39m[90mips autorizados lista antiga e formato[39m[90m                              [39m [90m0.28s[39m  
+  [32;1m✓[39;22m[90m [39m[90msaude do sistema e tarefa indisponivel[39m[90m                              [39m [90m0.47s[39m  
+  [32;1m✓[39;22m[90m [39m[90mtestes de integracao exigem escrita[39m[90m                                 [39m [90m0.12s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcrons com mesmos nomes e padroes[39m[90m                                    [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90mretencao preserva em processamento e audita[39m[90m                         [39m [90m0.15s[39m  
+  [32;1m✓[39;22m[90m [39m[90mzip le com zip archive[39m[90m                                              [39m [90m0.04s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\SuperadminTest[39m
+  [32;1m✓[39;22m[90m [39m[90msa01 usuario sem papel recebe 404[39m[90m                                   [39m [90m0.22s[39m  
+  [32;1m✓[39;22m[90m [39m[90msa02 support le e recebe 403 em mutacoes[39m[90m                            [39m [90m1.52s[39m  
+  [32;1m✓[39;22m[90m [39m[90msa03 ultimo super admin protegido[39m[90m                                   [39m [90m0.46s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcria escritorio com titular convidado e slug duplicado[39m[90m              [39m [90m0.42s[39m  
+  [32;1m✓[39;22m[90m [39m[90mtrial e limites customizados[39m[90m                                        [39m [90m0.68s[39m  
+  [32;1m✓[39;22m[90m [39m[90msuspender bloqueia somente leitura e reativa[39m[90m                        [39m [90m0.59s[39m  
+  [32;1m✓[39;22m[90m [39m[90mimpersonacao le bloqueia encerra e restaura[39m[90m                         [39m [90m0.42s[39m  
+  [32;1m✓[39;22m[90m [39m[90mexclusao confirmacao exportacao e purge[39m[90m                            [39m [90m11.27s[39m  
+  [32;1m✓[39;22m[90m [39m[90mexportacao zip sem segredos e purge[39m[90m                                [39m [90m10.93s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcsv bom separador e filtro[39m[90m                                          [39m [90m0.38s[39m  
+  [32;1m✓[39;22m[90m [39m[90mfeature flag override e exclusao[39m[90m                                    [39m [90m0.48s[39m  
+  [32;1m✓[39;22m[90m [39m[90musuarios link revogacao e auditoria[39m[90m                                 [39m [90m0.32s[39m  
+  [32;1m✓[39;22m[90m [39m[90mconfiguracoes allowlist e signup[39m[90m                                    [39m [90m0.20s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\TenantsTest[39m
+  [32;1m✓[39;22m[90m [39m[90mslug sem acentos e com fallback[39m[90m                                     [39m [90m0.17s[39m  
+  [32;1m✓[39;22m[90m [39m[90mslug duplicado recebe sufixo[39m[90m                                        [39m [90m0.28s[39m  
+  [32;1m✓[39;22m[90m [39m[90mprovisionamento cria escritorio completo[39m[90m                            [39m [90m0.28s[39m  
+  [32;1m✓[39;22m[90m [39m[90mavaliacao e plano invalido[39m[90m                                          [39m [90m0.20s[39m  
+  [32;1m✓[39;22m[90m [39m[90mdias de avaliacao vem da configuracao global[39m[90m                        [39m [90m0.18s[39m  
+  [32;1m✓[39;22m[90m [39m[90mensure user defaults e idempotente[39m[90m                                  [39m [90m0.17s[39m  
+  [32;1m✓[39;22m[90m [39m[90mlimites efetivos com override e validade[39m[90m                            [39m [90m0.18s[39m  
+  [32;1m✓[39;22m[90m [39m[90mlimites sem assinatura usam padroes[39m[90m                                 [39m [90m0.16s[39m  
+  [32;1m✓[39;22m[90m [39m[90muso e assert de usuarios[39m[90m                                            [39m [90m1.37s[39m  
+  [32;1m✓[39;22m[90m [39m[90mreserva de armazenamento e limite[39m[90m                                   [39m [90m0.28s[39m  
+  [32;1m✓[39;22m[90m [39m[90mconsume acumula o contador do mes[39m[90m                                   [39m [90m0.13s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcota de monitoramento ativa reconcilia e libera[39m[90m                     [39m [90m0.86s[39m  
+  [32;1m✓[39;22m[90m [39m[90mum cnj conta uma vez e libera a vaga so no ultimo cadastro[39m[90m          [39m [90m0.56s[39m  
+  [32;1m✓[39;22m[90m [39m[90minstancias com o mesmo cnj compartilham a vaga e outro cnj precisa[39m[90m… [39m [90m0.63s[39m  
+  [32;1m✓[39;22m[90m [39m[90mexpiracao do ajuste reaplica o plano e desativar retoma o suspenso[39m[90m  [39m [90m0.53s[39m  
+  [32;1m✓[39;22m[90m [39m[90moutro escritorio nao ativa nem desliga o monitoramento[39m[90m              [39m [90m0.33s[39m  
+  [32;1m✓[39;22m[90m [39m[90mmonitoramento recusa processo inelegivel e cnj invalido[39m[90m             [39m [90m0.31s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\WorkflowsTest[39m
+  [32;1m✓[39;22m[90m [39m[90mvalida limites[39m[90m                                                      [39m [90m0.20s[39m  
+  [32;1m✓[39;22m[90m [39m[90mpreview pula fins de semana e feriados moveis e feriado do escritor[39m[90m…[39m [90m0.38s[39m  
+  [32;1m✓[39;22m[90m [39m[90mprevia sem salvar calcula datas para o editor[39m[90m                       [39m [90m0.17s[39m  
+  [32;1m✓[39;22m[90m [39m[90maplicar workflow gera tarefas filhas com datas e responsaveis[39m[90m       [39m [90m0.63s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcrud e isolamento entre escritorios[39m[90m                                 [39m [90m0.45s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrestringe gestao a administradores[39m[90m                                  [39m [90m0.21s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\WorkspaceTest[39m
+  [32;1m✓[39;22m[90m [39m[90mminhas atividades concluidas atrasadas e a concluir por tipo[39m[90m        [39m [90m0.90s[39m  
+  [32;1m✓[39;22m[90m [39m[90mlembretes estatisticas e processos recentes[39m[90m                         [39m [90m1.41s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcalendario conta compromissos por dia com limites de brasilia e do[39m[90m… [39m [90m0.32s[39m  
+  [32;1m✓[39;22m[90m [39m[90mresume compromissos e processos com limites de brasilia[39m[90m             [39m [90m0.52s[39m  
+  [32;1m✓[39;22m[90m [39m[90mfiltra blocos por responsaveis e respeita privacidade e isolamento[39m[90m  [39m [90m0.77s[39m  
+  [32;1m✓[39;22m[90m [39m[90mconta envelopes respeitando remetentes e documentos visiveis[39m[90m        [39m [90m0.88s[39m  
+  [32;1m✓[39;22m[90m [39m[90mfiltra o resumo por responsaveis mantendo visibilidade[39m[90m              [39m [90m0.97s[39m  
+  [32;1m✓[39;22m[90m [39m[90mestatisticas ocultam valores de quem nao tem acesso[39m[90m                 [39m [90m0.42s[39m  
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\GlobalSeederTest[22m [90m>[39m qualificacoes em pares feriados…    
+[39;1m  Failed asserting that 41 is identical to 12.[39;22m
+
+  at [32mtests/Feature/GlobalSeederTest.php[39m:[32m42[39m
+     38▕         $this->assertSame(91, Holiday::admin()->whereNull('tenantId')->count());
+     39▕         $this->assertSame('Carnaval (terça-feira)', Holiday::admin()->whereNull('tenantId')->whereDate('date', '2026-02-17')->value('name'));
+     40▕         $this->assertSame('NACIONAL', Holiday::admin()->whereNull('tenantId')->whereDate('date', '2026-11-20')->value('scope'));
+     41▕ 
+  ➜  42▕         $this->assertSame(12, Plan::admin()->count());
+     43▕         $this->assertSame(24, PlanPrice::admin()->count());
+     44▕         $this->assertSame(22, PlanAddon::admin()->count());
+     45▕         $up = Plan::admin()->where('code', 'UP')->firstOrFail();
+     46▕         $this->assertSame([2, '10737418240', 150, 1, 10], [$up->maxUsers, $up->storageBytes, $up->monitoredLawsuits, $up->publicationNames, $up->trialDays]);
+
+  [33m1   [39m[39;1mtests/Feature/GlobalSeederTest.php[39;22m:[39;1m42[39;22m
+
+
+  [90mTests:[39m    [31;1m1 failed[39;22m[90m,[39m[39m [39m[32;1m1191 passed[39;22m[90m (13302 assertions)[39m
+  [90mDuration:[39m [39m615.60s[39m
+
+EXIT=1
