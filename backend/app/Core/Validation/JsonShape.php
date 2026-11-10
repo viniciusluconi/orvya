@@ -44,4 +44,24 @@ final class JsonShape
 
         return $v;
     }
+
+    /**
+     * Devolve a `$out` a forma de `$in` onde a função não mexeu: `[]` saído de um `{}` ou `[]` da entrada volta a
+     * `stdClass`/`JsonList`, inclusive dentro de arrays com as mesmas chaves. Valores novos ficam como a função criou.
+     */
+    public static function restore(mixed $out, mixed $in): mixed
+    {
+        if ($out === [] && ($in instanceof JsonList || $in instanceof \stdClass && get_object_vars($in) === [])) {
+            return $in;
+        }
+        if (is_array($out) && is_array($in)) {
+            foreach ($out as $key => $value) {
+                if (array_key_exists($key, $in)) {
+                    $out[$key] = self::restore($value, $in[$key]);
+                }
+            }
+        }
+
+        return $out;
+    }
 }
