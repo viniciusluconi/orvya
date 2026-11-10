@@ -103,7 +103,7 @@ final class Z
     /** O callback recebe o valor bruto (null quando ausente). */
     public static function preprocess(callable $fn, Schema $schema): Schema
     {
-        return (new Schema('transform', ['fn' => $fn]))->pipe($schema);
+        return (new Schema('transform', ['fn' => $fn, 'preprocess' => true]))->pipe($schema);
     }
 
     /** @param array{offset?: bool, local?: bool, precision?: int, message?: string, error?: string} $params */

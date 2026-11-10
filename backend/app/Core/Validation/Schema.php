@@ -595,6 +595,10 @@ final class Schema
         $ctx = new IssueCollector($v);
         // As funções portadas esperam `{}` e `[]` como array (formato anterior ao REV-016).
         $out = ($this->def['fn'])($v === Undefined::get() ? null : JsonShape::plain($v), $ctx);
+        if ($this->def['preprocess'] ?? false) {
+            // No zod, o que o preprocess devolve sem mexer segue como chegou: `{}` continua objeto (`Number({})` = NaN).
+            $out = JsonShape::restore($out, $v);
+        }
 
         return [$out, $ctx->issues, self::aborted($ctx->issues)];
     }
