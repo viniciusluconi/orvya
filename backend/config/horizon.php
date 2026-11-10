@@ -26,7 +26,12 @@ return [
         'orvya' => [
             'connection' => 'redis',
             'queue' => ['orvya'],
-            'balance' => 'false',
+            'balance' => false,
+            // Pool fixo, como os workers do original. Com `balance` desligado o AutoScaler ainda dimensiona o pool
+            // pelo tamanho da fila entre minProcesses e maxProcesses: crescia na rajada de crons do minuto e voltava
+            // a 1 mandando SIGTERM aos workers mais antigos, mesmo com job em execução (o tick de índices aborta a
+            // rodada no SIGTERM). Com mínimo = máximo, o supervisor só termina workers ao encerrar o Horizon.
+            'minProcesses' => (int) env('HORIZON_PROCESSES', 4),
             'maxProcesses' => (int) env('HORIZON_PROCESSES', 4),
             'maxTime' => 3600,
             'maxJobs' => 500,
