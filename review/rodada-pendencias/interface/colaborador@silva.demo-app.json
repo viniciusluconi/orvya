@@ -1,0 +1,209 @@
+[
+ {
+  "url": "/app/workspace",
+  "errs": []
+ },
+ {
+  "url": "/app/workspace/lists",
+  "errs": []
+ },
+ {
+  "url": "/app/crm",
+  "errs": []
+ },
+ {
+  "url": "/app/kanban",
+  "errs": []
+ },
+ {
+  "url": "/app/calendar",
+  "errs": []
+ },
+ {
+  "url": "/app/workflows",
+  "errs": []
+ },
+ {
+  "url": "/app/workflows/new",
+  "errs": []
+ },
+ {
+  "url": "/app/contacts",
+  "errs": []
+ },
+ {
+  "url": "/app/contacts/new",
+  "errs": []
+ },
+ {
+  "url": "/app/contacts/merge",
+  "errs": []
+ },
+ {
+  "url": "/app/consultations",
+  "errs": []
+ },
+ {
+  "url": "/app/matters",
+  "errs": []
+ },
+ {
+  "url": "/app/matters/new",
+  "errs": []
+ },
+ {
+  "url": "/app/matters/history",
+  "errs": []
+ },
+ {
+  "url": "/app/lawsuit-search",
+  "errs": []
+ },
+ {
+  "url": "/app/lawsuit-search/new",
+  "errs": []
+ },
+ {
+  "url": "/app/lawsuit-search/results",
+  "errs": []
+ },
+ {
+  "url": "/app/publications",
+  "errs": []
+ },
+ {
+  "url": "/app/publications/settings",
+  "errs": []
+ },
+ {
+  "url": "/app/calculos",
+  "errs": []
+ },
+ {
+  "url": "/app/calculos/novo",
+  "errs": []
+ },
+ {
+  "url": "/app/reports",
+  "errs": []
+ },
+ {
+  "url": "/app/financial",
+  "errs": []
+ },
+ {
+  "url": "/app/financial/charges",
+  "errs": []
+ },
+ {
+  "url": "/app/charges",
+  "errs": []
+ },
+ {
+  "url": "/app/billing",
+  "errs": []
+ },
+ {
+  "url": "/app/documents",
+  "errs": []
+ },
+ {
+  "url": "/app/documents/new",
+  "errs": []
+ },
+ {
+  "url": "/app/documents/generate",
+  "errs": []
+ },
+ {
+  "url": "/app/documents/templates",
+  "errs": []
+ },
+ {
+  "url": "/app/assinaturas",
+  "errs": []
+ },
+ {
+  "url": "/app/assinaturas/nova",
+  "errs": []
+ },
+ {
+  "url": "/app/dashboards",
+  "errs": []
+ },
+ {
+  "url": "/app/dashboards/activities",
+  "errs": []
+ },
+ {
+  "url": "/app/alerts",
+  "errs": []
+ },
+ {
+  "url": "/app/support",
+  "errs": []
+ },
+ {
+  "url": "/app/config",
+  "errs": []
+ },
+ {
+  "url": "/app/admin",
+  "errs": []
+ },
+ {
+  "url": "/app/profile",
+  "errs": []
+ },
+ {
+  "url": "/app/plan",
+  "errs": []
+ },
+ {
+  "url": "/app/search?q=silva",
+  "errs": []
+ },
+ {
+  "url": "/app/integrations",
+  "errs": [
+   "HTTP 403 GET /api/v1/financial/accounts",
+   "console: Failed to load resource: the server responded with a status of 403 (Forbidden)"
+  ]
+ },
+ {
+  "url": "/app/integrations/whatsapp",
+  "errs": []
+ },
+ {
+  "url": "/app/contacts/cmwajyiombmbh07pl8svpcc6q",
+  "errs": []
+ },
+ {
+  "url": "/app/contacts/cmwajyiombmbh07pl8svpcc6q/edit",
+  "errs": []
+ },
+ {
+  "url": "/app/matters/cmwajyjyvbmst07plbq8ijrhl",
+  "errs": []
+ },
+ {
+  "url": "/app/matters/cmwajyjyvbmst07plbq8ijrhl/edit",
+  "errs": []
+ },
+ {
+  "url": "/app/matters/cmwajyjyvbmst07plbq8ijrhl/values",
+  "errs": []
+ },
+ {
+  "url": "/app/consultations/cmwajykoxbn2v07pll2jvn9m3",
+  "errs": []
+ },
+ {
+  "url": "/app/workflows/cmwajykr7bn4j07pl22e3bprh",
+  "errs": []
+ },
+ {
+  "url": "/app/workspace/lists/cmwajyimcbmad07plblu67g2i",
+  "errs": []
+ }
+]

@@ -1,0 +1,158 @@
+[
+ {
+  "url": "/superadmin/tenants",
+  "errs": []
+ },
+ {
+  "url": "/superadmin/tenants/new",
+  "errs": []
+ },
+ {
+  "url": "/superadmin/users",
+  "errs": []
+ },
+ {
+  "url": "/superadmin/admins",
+  "errs": []
+ },
+ {
+  "url": "/superadmin/plans",
+  "errs": []
+ },
+ {
+  "url": "/superadmin/plans/new",
+  "errs": []
+ },
+ {
+  "url": "/superadmin/coupons",
+  "errs": []
+ },
+ {
+  "url": "/superadmin/subscriptions",
+  "errs": []
+ },
+ {
+  "url": "/superadmin/invoices",
+  "errs": []
+ },
+ {
+  "url": "/superadmin/dunning",
+  "errs": []
+ },
+ {
+  "url": "/superadmin/billing/reconciliation",
+  "errs": []
+ },
+ {
+  "url": "/superadmin/billing/webhooks",
+  "errs": []
+ },
+ {
+  "url": "/superadmin/billing/metrics",
+  "errs": []
+ },
+ {
+  "url": "/superadmin/integrations/assinatura-digital",
+  "errs": []
+ },
+ {
+  "url": "/superadmin/integrations/indices",
+  "errs": []
+ },
+ {
+  "url": "/superadmin/api-buscas",
+  "errs": []
+ },
+ {
+  "url": "/superadmin/api-buscas/tribunais",
+  "errs": []
+ },
+ {
+  "url": "/superadmin/api-buscas/2captcha",
+  "errs": []
+ },
+ {
+  "url": "/superadmin/api-buscas/credenciais",
+  "errs": []
+ },
+ {
+  "url": "/superadmin/api-buscas/cobertura",
+  "errs": []
+ },
+ {
+  "url": "/superadmin/api-buscas/referencia",
+  "errs": []
+ },
+ {
+  "url": "/superadmin/integrations",
+  "errs": []
+ },
+ {
+  "url": "/superadmin/settings",
+  "errs": []
+ },
+ {
+  "url": "/superadmin/notices",
+  "errs": []
+ },
+ {
+  "url": "/superadmin/feature-flags",
+  "errs": []
+ },
+ {
+  "url": "/superadmin/limits",
+  "errs": []
+ },
+ {
+  "url": "/superadmin/audit",
+  "errs": []
+ },
+ {
+  "url": "/superadmin/system",
+  "errs": []
+ },
+ {
+  "url": "/superadmin/database",
+  "errs": []
+ },
+ {
+  "url": "/superadmin/profile",
+  "errs": []
+ },
+ {
+  "url": "/superadmin/ops",
+  "errs": [
+   "HTTP 503 GET /api/v1/superadmin/ops/servers/primary/metrics/current",
+   "console: Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+  ]
+ },
+ {
+  "url": "/superadmin/ops/servers",
+  "errs": [
+   "HTTP 503 GET /api/v1/superadmin/ops/servers/primary/metrics/current",
+   "console: Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+  ]
+ },
+ {
+  "url": "/superadmin/ops/docker",
+  "errs": [
+   "HTTP 503 GET /api/v1/superadmin/ops/servers/primary/docker/info",
+   "console: Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+   "HTTP 503 GET /api/v1/superadmin/ops/servers/primary/docker/containers",
+   "console: Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+  ]
+ },
+ {
+  "url": "/superadmin/ops/alerts",
+  "errs": []
+ },
+ {
+  "url": "/superadmin/ops/cli",
+  "errs": [
+   "HTTP 503 POST /api/v1/superadmin/ops/cli/ticket",
+   "console: Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+   "HTTP 503 POST /api/v1/superadmin/ops/cli/ticket",
+   "console: Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+  ]
+ }
+]
