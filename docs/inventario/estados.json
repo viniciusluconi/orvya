@@ -1,4 +1,15 @@
 {
-  "assistant": "fora do escopo (decisão do usuário)",
-  "acquisition": "removido (decisão do usuário)"
+  "assistant": "removido (decisão do usuário)",
+  "acquisition": "removido (decisão do usuário)",
+  "$modelosRemovidos": [
+    "AssistantConversation",
+    "AssistantSupportOperation",
+    "AssistantSupportCase",
+    "AssistantReminderDelivery",
+    "AssistantMessage",
+    "AssistantActionRequest",
+    "AssistantKnowledgeArticle",
+    "AcquisitionVisitor",
+    "ConversionOutbox"
+  ]
 }
