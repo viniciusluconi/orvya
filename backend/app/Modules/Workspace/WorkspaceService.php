@@ -120,6 +120,8 @@ class WorkspaceService
             $day = ActivityUtils::isoOf($row->dueDate) ?? ActivityUtils::spDateOf($row->startAt);
             $days[$day] = ($days[$day] ?? 0) + 1;
         }
+        // Chaves em ordem de data: a consulta não tem ORDER BY, e a ordem das linhas não pode vazar para a resposta.
+        ksort($days, SORT_STRING);
 
         return ['days' => Js::obj($days)];
     }

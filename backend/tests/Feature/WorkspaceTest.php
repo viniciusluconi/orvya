@@ -78,10 +78,11 @@ class WorkspaceTest extends TestCase
     {
         ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
         $activity = ['tenantId' => $tenant->id, 'createdById' => $user->id, 'responsibleId' => $user->id, 'title' => 'Compromisso', 'type' => 'TASK'];
+        // O dia 30 é gravado antes do dia 1: a resposta sai em ordem de data, não na ordem das linhas.
         $rows = [
-            ['dueDate' => '2026-11-01T00:00:00Z'],
             ['dueDate' => '2026-11-30T00:00:00Z'],
             ['dueDate' => '2026-11-30T00:00:00Z', 'type' => 'DEADLINE'],
+            ['dueDate' => '2026-11-01T00:00:00Z'],
             // 02h59 UTC do dia 1 ainda é 31/10 em Brasília; 02h59 UTC do dia 2 ainda é 01/11.
             ['type' => 'EVENT', 'startAt' => '2026-11-01T02:59:00Z'],
             ['type' => 'EVENT', 'startAt' => '2026-11-02T02:59:00Z'],
@@ -102,7 +103,7 @@ class WorkspaceTest extends TestCase
         }
         $r = $c->get('/workspace/calendar?month=2026-11');
         $r->assertOk();
-        $this->assertSame(['days' => ['2026-11-01' => 2, '2026-11-30' => 2]], $r->json());
+        $this->assertSame('{"days":{"2026-11-01":2,"2026-11-30":2}}', $r->getContent());
         $this->assertTrue(Workspace::workspaceCalendar()->safeParse($r->json())['success']);
         $c->get('/workspace/calendar?month=2026-13')->assertStatus(422);
         ['client' => $empty] = $this->createTenantWithOwner();
