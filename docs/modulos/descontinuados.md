@@ -21,14 +21,16 @@ Ficam: assinaturas comerciais (`Subscription`), documentos comuns e vias assinad
 - Copia as pesquisas `INTIMACAO` para `arquivo_descontinuado."PublicationSearchIntimacao"`, com os IDs das publicações que capturaram (`publicationIds`), e só então as apaga; as publicações continuam, sem o vínculo `searchId`.
 - Tira da cota de armazenamento os artefatos e fotos arquivados. A via assinada que ainda é documento ativo continua contando como documento.
 - Remove configuração sem dado de usuário: colunas `Plan.maxSignatureSends` e `Plan.whatsappEnabled`, `features.signatures`, `customLimits.maxSignatureSends`, add-on e flags, preferência `signatures`, links de notificação para `/app/assinaturas`, regra `signature_expiry`, a chave do Google Maps (`maps.google`) e e-mails `signature.*` pendentes (ficam `CANCELED`).
-- Permissões do arquivo: `orvya_app` não acessa o esquema; `orvya_admin` só lê e apaga (para o expurgo do escritório excluído). A evidência continua imutável.
+- Permissões do arquivo: `orvya_app` não acessa o esquema; `orvya_admin` só lê e apaga (para o expurgo do escritório excluído). A evidência continua imutável. A migration `2026_11_11_110000` cria o registro dos avisos (`AvisoEscritorio`) e tira o RLS forçado das tabelas do arquivo, para que o dono do esquema sem SUPERUSER (banco gerenciado) enxergue as linhas no expurgo.
 
 Vias assinadas: o arquivo da via (em `tenants/<id>/signatures/`) é o mesmo do PDF final arquivado. Por isso a troca de arquivo segue recusada (`SIGNED_DOCUMENT_IMMUTABLE`), e a limpeza de conta do escritório remove o registro do documento, mas não esse arquivo.
 
-## Exportação e exclusão de escritório
+## Aviso aos escritórios e prazo de 90 dias
 
-- O expurgo de escritório excluído (`TenantsAdminService::purge`) apaga também as linhas dele em `arquivo_descontinuado`, e os arquivos saem com o prefixo `tenants/<id>/`, como antes.
-- A exportação do escritório lista só o esquema `public`: os dados arquivados não entram. Um pedido de titular sobre esses dados é atendido manualmente, pela plataforma.
+- O cron diário `discontinuedArchive.notice` (09:20, `DiscontinuedArchiveService::notifyPending`) avisa uma única vez cada escritório não excluído que tem dados no arquivo: e-mail (`discontinued.notice`) e notificação importante no aplicativo para os administradores ativos (sem administrador, o titular), com o que foi preservado e a data-limite. O aviso fica em `arquivo_descontinuado."AvisoEscritorio"` (data, prazo de 90 dias, destinatários).
+- Até o prazo, um administrador pede a exportação a suporte@orvya.net, e o Super Admin a gera em Escritórios › Exportações, como qualquer exportação completa. O ZIP traz `data/arquivo_descontinuado/<Tabela>.jsonl` (sem campos `*Enc`/`*Hash`, imagens em base64) e, com arquivos, os PDFs e fotos em `tenants/<id>/signatures/`. Os arquivos de certificado A1 (`tenants/<id>/certificates/`) ficam fora: estão cifrados com a chave da plataforma, e o escritório tem o original.
+- Pedido de guarda por mais tempo (obrigação legal, processo em andamento) recebido no prazo: registre no atendimento e não rode o expurgo até resolver (exporte para o escritório ou guarde o backup pelo período pedido).
+- O expurgo do escritório excluído (`TenantsAdminService::purge`) apaga também as linhas dele em `arquivo_descontinuado`, inclusive o aviso, e os arquivos saem com o prefixo `tenants/<id>/`, como antes.
 
 ## Expurgo definitivo (manual)
 
@@ -44,7 +46,7 @@ Sem opções, só lista as tabelas, os registros e quantos arquivos seriam remov
 docker compose run --rm --no-deps setup php artisan orvya:expurgar-arquivo-descontinuado --executar --confirmar=EXPURGAR
 ```
 
-Remove do armazenamento os artefatos, fotos de documento e certificados A1 que nenhum documento ativo usa, depois apaga o esquema `arquivo_descontinuado` inteiro e registra `platform.discontinuedArchive.purge` na auditoria. Se algum arquivo não puder ser removido, o esquema fica, para nova tentativa.
+O comando recusa `--executar` enquanto houver escritório com dados sem aviso ou com o prazo de 90 dias em curso, e mostra a data do último prazo. Depois disso, remove do armazenamento os artefatos, fotos de documento e certificados A1 que nenhum documento ativo usa, depois apaga o esquema `arquivo_descontinuado` inteiro e registra `platform.discontinuedArchive.purge` na auditoria. Se algum arquivo não puder ser removido, o esquema fica, para nova tentativa.
 
 Fora do banco, ficam para decisão do responsável:
 
@@ -56,4 +58,5 @@ Fora do banco, ficam para decisão do responsável:
 
 - **Instalação nova** (`orvya:setup` em banco vazio, com seeds de desenvolvimento): migrations, RLS e seeds concluídos; nenhuma tabela, tipo ou função de assinatura no esquema `public`.
 - **Atualização** (banco preparado com o código anterior, seeds de desenvolvimento e dados sintéticos de assinatura, certificado A1, WhatsApp, Maps e intimações): os 2 envelopes, 8 artefatos, 2 evidências, 2 fotos, 2 certificados e 2 pesquisas de intimação foram para o arquivo; 54 documentos e 120 publicações continuaram (60 delas sem o vínculo com a pesquisa arquivada); a cota caiu exatamente os bytes dos artefatos e fotos arquivados, menos a via assinada; o expurgo de um escritório excluído apagou as linhas dele no arquivo; o expurgo manual removeu 5 arquivos, manteve a via assinada ativa e apagou o esquema; um novo `orvya:setup` depois do expurgo não fez nada.
-- **Testes:** backend 1.258 testes, 5 falhas, todas presentes também na `main` neste ambiente (SMTP, Asaas da plataforma, ferramentas de cópia de banco e um caso de monitoramento); `RecursosDescontinuadosTest` (rotas removidas respondem 404, esquema `public` sem os recursos, CHECK de `kind`, expurgo do escritório no arquivo) 4/4; paridade de contratos com 93 divergências registradas em `accepted.json`; vitest 731/731; engine 94/94; `tsc` sem erros em web, shared, ui e engine.
+- **Testes:** backend 1.265 testes, 4 falhas, todas presentes também na `main` neste ambiente (SMTP, Asaas da plataforma, ferramentas de cópia de banco e um caso de monitoramento); `RecursosDescontinuadosTest` 7/7 (rotas removidas, esquema `public`, CHECK de `kind`, expurgo do escritório, aviso único com prazo de 90 dias, expurgo recusado no prazo, exportação do arquivo sem segredos nem certificados); paridade de contratos com 93 divergências registradas em `accepted.json`; vitest 731/731; engine 94/94; `tsc` sem erros em web, shared, ui e engine.
+- **Aviso e prazo** (banco de atualização): 2 escritórios avisados, 3 e-mails e 3 notificações, prazo de 90 dias registrado; a segunda execução do cron não repetiu nada; a exportação trouxe as 10 tabelas do arquivo e os PDFs e fotos, sem `tokenHash` nem certificados; o expurgo foi recusado com o prazo em curso e concluído depois dele.

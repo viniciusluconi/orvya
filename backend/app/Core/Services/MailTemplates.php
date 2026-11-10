@@ -73,6 +73,7 @@ final class MailTemplates
             'tenant.owner.transfer' => $office('A titularidade de um escritório foi transferida.') + ['note' => 'Se não reconhece esta transferência, contate o suporte em suporte@orvya.net para verificar a operação.'],
             'tenant.deleted' => $office('A exclusão definitiva de um escritório foi concluída.'),
             'export.done' => ['reason' => 'Você recebeu esta mensagem porque solicitou uma exportação de dados no painel de administração do Orvya.', 'note' => 'A exportação pode conter dados pessoais e informações confidenciais. Baixe em um dispositivo protegido e compartilhe somente com pessoas autorizadas.'] + $office('Sua exportação está pronta para consulta no painel autorizado.'),
+            'discontinued.notice' => ['note' => 'Peça a exportação somente pelo canal oficial (suporte@orvya.net). O Orvya não solicita senhas, códigos ou arquivos de certificado por e-mail.'] + $office('Peça a exportação dos registros de recursos descontinuados dentro do prazo.'),
             'tenant-suspended' => $office('Consulte as orientações para regularizar o acesso ao escritório.'),
             'trial-extended' => $office('Confira a nova data de encerramento da avaliação.'),
             'trial-expired' => $office('A avaliação terminou. Consulte as opções de contratação.'),

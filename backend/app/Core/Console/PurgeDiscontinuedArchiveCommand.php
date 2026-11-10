@@ -4,6 +4,7 @@ namespace App\Core\Console;
 
 use App\Core\Services\AuditService;
 use App\Core\Services\StorageService;
+use App\Modules\Superadmin\DiscontinuedArchiveService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -12,7 +13,9 @@ use Throwable;
  * Expurgo definitivo do esquema `arquivo_descontinuado` (migration 2026_11_11_100000): envelopes, evidências, fotos de
  * documento e artefatos da assinatura digital, certificados A1 do escritório e pesquisas de intimações eletrônicas.
  *
- * Não roda sozinho, nem no setup. Sem `--executar`, apenas lista o que seria removido. Com `--executar`, exige
+ * Não roda sozinho, nem no setup. Só expurga depois que todos os escritórios com dados foram avisados e o prazo de
+ * 90 dias de cada aviso terminou (DiscontinuedArchiveService::purgeBlockers). Sem `--executar`, apenas lista o que seria
+ * removido e o que ainda impede o expurgo. Com `--executar`, exige
  * `--confirmar=EXPURGAR`, remove do armazenamento os arquivos que nenhum documento ativo usa (a via assinada que
  * segue como documento fica) e apaga o esquema. Rode antes um backup do banco e do bucket.
  */
@@ -26,7 +29,7 @@ class PurgeDiscontinuedArchiveCommand extends Command
 
     protected $description = 'Expurga os dados preservados da assinatura digital, dos certificados A1 e das intimações eletrônicas';
 
-    public function handle(StorageService $storage, AuditService $audit): int
+    public function handle(StorageService $storage, AuditService $audit, DiscontinuedArchiveService $archive): int
     {
         $db = DB::connection('owner');
         if (! $db->selectOne('SELECT 1 AS ok FROM pg_namespace WHERE nspname = ?', [self::SCHEMA])) {
@@ -46,10 +49,21 @@ class PurgeDiscontinuedArchiveCommand extends Command
         $this->table(['Tabela', 'Registros'], array_map(static fn ($t) => [self::SCHEMA.".$t", $counts[$t]], $tables));
         $this->line(sprintf('Arquivos no armazenamento: %d a remover; %d mantidos por serem vias assinadas ainda ativas como documento.', count($remove), count($shared)));
 
+        $blockers = $archive->purgeBlockers();
+        foreach ($blockers as $blocker) {
+            $this->warn("Impede o expurgo: $blocker");
+        }
+        $this->line('Antes de expurgar, confira no suporte pedidos de exportação pendentes e de guarda por prazo maior.');
+
         if (! $this->option('executar')) {
             $this->warn('Simulação: nada foi removido. Para expurgar: --executar --confirmar=EXPURGAR (com backup feito).');
 
             return self::SUCCESS;
+        }
+        if ($blockers !== []) {
+            $this->error('Expurgo recusado: o aviso aos escritórios ou o prazo de '.DiscontinuedArchiveService::NOTICE_DAYS.' dias ainda não se completou.');
+
+            return self::FAILURE;
         }
         if ($this->option('confirmar') !== 'EXPURGAR') {
             $this->error('Confirme com --confirmar=EXPURGAR.');
