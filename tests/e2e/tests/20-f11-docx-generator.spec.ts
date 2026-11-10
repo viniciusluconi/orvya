@@ -1,0 +1,67 @@
+import { openPageSearch } from './search-helpers';
+import { createRequire } from 'node:module';
+import { test, expect, api, createContact, download, sessionFile, U, uid } from './20-helpers';
+const requireApi = createRequire(`${__dirname}/../../apps/api/package.json`);
+const { Document, Packer, Paragraph, TextRun } = requireApi('docx');
+const PizZip = requireApi('pizzip');
+
+test.describe('Documentos e gerador Word importados', () => {
+  test.use({ storageState: async ({}, use) => use(await sessionFile(U.coord)) });
+  test('cadastra modelo, preenche variável própria, gera Word e edita os metadados', async ({ page }) => {
+    const id = uid();
+    const a = api(page);
+    const name = `Pessoa Word ${id}`;
+    await createContact(a, name);
+    const bytes = await Packer.toBuffer(new Document({ sections: [{ children: [new Paragraph({ children: [new TextRun({ text: 'ACORDO', bold: true })] }), new Paragraph('${Nome_pessoa}: ${Valor_acordado}')] }] }));
+    await page.goto('/app/documents/templates');
+    await page.getByRole('button', { name: 'Adicionar modelo', exact: true }).click();
+    const editor = page.getByRole('dialog', { name: 'Adicionar modelo de documento' });
+    await editor.getByLabel('Título do modelo', { exact: false }).fill(`Modelo Word ${id}`);
+    await editor.getByLabel('Nome do arquivo gerado').fill('Acordo - ${Nome_pessoa}');
+    await editor.locator('input[type=file]').setInputFiles({ name: 'acordo.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: bytes });
+    await editor.getByLabel('${Valor_acordado}', { exact: false }).fill('Valor do acordo');
+    await editor.getByRole('button', { name: 'Salvar', exact: true }).click();
+    await expect(editor).not.toBeVisible();
+    await expect(page.getByRole('row').filter({ hasText: `Modelo Word ${id}` })).toBeVisible();
+    await page.goto('/app/documents');
+    // "Gerar documento" fica só no menu "Novo documento".
+    await page.getByRole('button', { name: 'Novo documento', exact: true }).first().click();
+    await page.getByRole('menuitem', { name: 'Gerar documento', exact: true }).click();
+    const form = page.getByRole('dialog', { name: 'Gerar documento', exact: true });
+    await form.getByLabel('Modelo', { exact: false }).selectOption({ label: `Modelo Word ${id}` });
+    await form.getByLabel('Pessoa', { exact: true }).fill(name);
+    await page.getByRole('listbox').getByRole('option', { name: new RegExp(name) }).first().click();
+    await expect(form.getByLabel('Título', { exact: false })).toHaveValue(`Acordo - ${name}`);
+    await form.getByRole('button', { name: 'Gerar documento', exact: true }).click();
+    const custom = page.getByRole('dialog', { name: 'Completar o documento' });
+    await custom.getByLabel('Valor do acordo').fill('R$ 2.500,00');
+    const doc = await download(page, () => custom.getByRole('button', { name: 'Gerar documento', exact: true }).click());
+    expect(doc.name).toBe(`Acordo - ${name}.docx`);
+    const xml = new PizZip(doc.body).file('word/document.xml').asText();
+    expect(xml).toContain(name); expect(xml).toContain('R$ 2.500,00'); expect(xml).toContain('<w:b');
+    await expect(form).not.toBeVisible();
+    await (await openPageSearch(page, 'Buscar documentos')).fill(`Acordo - ${name}`);
+    const row = page.getByRole('row').filter({ hasText: `Acordo - ${name}` });
+    await expect(row).toBeVisible();
+    await expect(page.getByText('1 documento(s)', { exact: true })).toBeVisible();
+    await row.hover();
+    await row.getByRole('button', { name: 'Editar', exact: true }).click();
+    const edit = page.getByRole('dialog', { name: 'Editar documento', exact: true });
+    await edit.getByLabel('Descrição', { exact: false }).fill(`Acordo editado ${id}`);
+    await edit.getByRole('button', { name: 'Salvar', exact: true }).click();
+    await expect(edit).not.toBeVisible();
+    const result = await a.get(`/documents?q=${encodeURIComponent(`Acordo editado ${id}`)}`);
+    expect(result.items).toHaveLength(1);
+    await page.setViewportSize({ width: 390, height: 844 });
+    // "Gerar documento" fica só no menu "Novo documento".
+    await page.getByRole('button', { name: 'Novo documento', exact: true }).first().click();
+    await page.getByRole('menuitem', { name: 'Gerar documento', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: 'Gerar documento', exact: true })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.getByRole('dialog', { name: 'Gerar documento', exact: true }).getByRole('button', { name: 'Cancelar', exact: true }).click();
+    await a.del(`/documents/${result.items[0].id}`);
+    const templates = await a.get('/document-templates');
+    const template = templates.find((t: { title: string }) => t.title === `Modelo Word ${id}`);
+    if (template) await a.del(`/document-templates/${template.id}`);
+  });
+});

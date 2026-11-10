@@ -1,0 +1,93 @@
+import { draftRegistry, useConfirm } from '@orvya/ui';
+import { RecoveryBoundary } from '@/components/RecoveryBoundary';
+import { Suspense } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Navigate, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { ChevronDownIcon, LockIcon, LogOutIcon, UserIcon } from '@orvya/ui/icons';
+import { HEADER_LOGO_WIDTH, Logo, useToast } from '@orvya/ui';
+import { Button } from '@orvya/ui/shadcn/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@orvya/ui/shadcn/dropdown-menu';
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@orvya/ui/shadcn/empty';
+import { Spinner } from '@orvya/ui/shadcn/spinner';
+import { api, errorMessage } from '@/lib/api';
+import { useMe, useSignOut } from '@/lib/auth';
+
+const MAIN = 'mx-auto w-full max-w-[1100px] px-4 pt-5 pb-8 md:px-6 md:pt-6 md:pb-10';
+
+/** Shell do Portal do Cliente (sessão própria, doc 01 §3.23). */
+export function PortalShell() {
+  const me = useMe();
+  const navigate = useNavigate();
+  const signOut = useSignOut();
+  const confirm = useConfirm();
+  const toast = useToast();
+  const isPortal = me.sessionKind === 'PORTAL';
+  const info = useQuery({ queryKey: ['portal', 'me'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<{ office: { name: string } | null; contact: { name: string } }>('/portal/me', undefined, { signal }), enabled: isPortal, retry: false });
+  const logout = async () => {
+    try {
+      if (!(await draftRegistry.requestExit(confirm))) return;
+      await signOut();
+      navigate('/login');
+    } catch (error) { toast.error(errorMessage(error)); }
+  };
+  if (!isPortal) {
+    if (me.tenant) return <Navigate to="/app/workspace" replace />;
+    if (me.user.platformRole !== 'NONE') return <Navigate to="/superadmin" replace />;
+    return (
+      <main className={MAIN}>
+        <Empty>
+          <EmptyHeader>
+            <EmptyMedia variant="icon"><LockIcon /></EmptyMedia>
+            <EmptyTitle><h1 data-slot="empty-heading" className="m-0 text-lg font-semibold outline-none">Acesso não disponível</h1></EmptyTitle>
+            <EmptyDescription>Sua conta não possui acesso ativo a um escritório ou ao Portal do Cliente.</EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent><Button onClick={logout}>Sair</Button></EmptyContent>
+        </Empty>
+      </main>
+    );
+  }
+  const links: [string, string][] = [
+    ['/portal', 'Meus processos'],
+    ['/portal/payments', 'Pagamentos'],
+    ['/portal/news', 'Novidades'],
+    ['/portal/profile', 'Meu perfil'],
+  ];
+  return (
+    <div className="flex min-h-svh flex-col">
+      <a className="skip-link" href="#conteudo">Pular para o conteúdo</a>
+      <header className="sticky top-0 z-40 border-b border-border bg-background">
+        <div className="mx-auto flex min-h-(--size-header-h) max-w-[1100px] flex-wrap items-center gap-3 px-4 py-2 md:gap-6 md:px-6">
+          <Logo width={HEADER_LOGO_WIDTH} />
+          {info.data?.office && <span className="text-sm text-muted-foreground md:border-l md:border-border md:pl-4">Portal do Cliente · {info.data.office.name}</span>}
+          <nav aria-label="Portal do cliente" className="flex flex-wrap gap-1 rounded-lg bg-muted p-1 max-md:order-last max-md:w-full">
+            {links.map(([to, label]) => (
+              <Button key={to} asChild variant="ghost" size="sm" className="aria-[current=page]:bg-background aria-[current=page]:font-semibold aria-[current=page]:text-foreground">
+                <NavLink to={to} end={to === '/portal'}>{label}</NavLink>
+              </Button>
+            ))}
+          </nav>
+          <span className="flex-1" />
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="sm" className="min-w-0 max-w-[50vw]">
+                <span className="min-w-0 truncate">{me.user.name}</span>
+                <ChevronDownIcon />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-44">
+              <DropdownMenuItem onSelect={() => navigate('/portal/profile')}><UserIcon />Meu perfil</DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => void logout()}><LogOutIcon />Sair</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </header>
+      <main className={MAIN} id="conteudo">
+        <Suspense fallback={<Spinner className="mx-auto size-6" />}>
+          <RecoveryBoundary><Outlet /></RecoveryBoundary>
+        </Suspense>
+      </main>
+      <footer className="mt-auto p-6 text-center text-xs text-muted-foreground">© {new Date().getFullYear()} Orvya — Portal do Cliente</footer>
+    </div>
+  );
+}

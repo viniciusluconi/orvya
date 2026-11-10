@@ -1,0 +1,585 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Core\Services\GoogleOidcService;
+use App\Core\Services\RateLimitService;
+use App\Core\Services\SettingsService;
+use App\Core\Support\Crypto;
+use App\Models\Membership;
+use App\Models\Session;
+use App\Models\User;
+use App\Modules\Auth\GoogleAuthService;
+use Closure;
+use Illuminate\Http\Client\Request as ClientRequest;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB as Database;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+class GoogleAuthTest extends TestCase
+{
+    use AcessoFixtures;
+
+    private const CLIENT_ID = 'orvya-teste.apps.googleusercontent.com';
+
+    private const KID = 'kid-teste';
+
+    private static ?\OpenSSLAsymmetricKey $google = null;
+
+    private static ?\OpenSSLAsymmetricKey $intruder = null;
+
+    /** @var array<string, array{nonce: string, challenge: string}> */
+    private array $pendingNonce = [];
+
+    /** @var list<array<string, string>> */
+    private array $tokenCalls = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $config = ['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA];
+        self::$google ??= openssl_pkey_new($config);
+        self::$intruder ??= openssl_pkey_new($config);
+        $this->configurar();
+    }
+
+    protected function tearDown(): void
+    {
+        app(SettingsService::class)->set(GoogleOidcService::GOOGLE_SETTING_KEY, new \stdClass);
+        parent::tearDown();
+    }
+
+    private function configurar(bool $enabled = true): void
+    {
+        app(SettingsService::class)->set(GoogleOidcService::GOOGLE_SETTING_KEY, $enabled ? ['enabled' => true, 'clientId' => self::CLIENT_ID, 'clientSecretEnc' => Crypto::encrypt('segredo-teste-1234'), 'secretLast4' => '1234'] : new \stdClass);
+        app(GoogleOidcService::class)->resetKeys();
+    }
+
+    private static function b64(string $value): string
+    {
+        return rtrim(strtr(base64_encode($value), '+/', '-_'), '=');
+    }
+
+    private function assinar(array $claims, ?\OpenSSLAsymmetricKey $key = null, string $kid = self::KID): string
+    {
+        $body = self::b64(json_encode(['alg' => 'RS256', 'kid' => $kid, 'typ' => 'JWT'])).'.'.self::b64(json_encode($claims));
+        openssl_sign($body, $signature, $key ?? self::$google, OPENSSL_ALGO_SHA256);
+
+        return $body.'.'.self::b64($signature);
+    }
+
+    private function baseClaims(string $sub, string $email): Closure
+    {
+        return static fn (string $nonce) => [
+            'iss' => 'https://accounts.google.com', 'aud' => self::CLIENT_ID, 'azp' => self::CLIENT_ID, 'sub' => $sub, 'email' => $email,
+            'email_verified' => true, 'name' => 'Pessoa Google', 'nonce' => $nonce, 'iat' => time(), 'exp' => time() + 3600,
+        ];
+    }
+
+    private ?Closure $claims = null;
+
+    private array $opts = [];
+
+    private bool $simulado = false;
+
+    /** Simula o Google: JWKS e endpoint de token. Cada chamada troca as respostas do cenário. */
+    private function simularGoogle(Closure $claims, array $opts = []): void
+    {
+        $this->claims = $claims;
+        $this->opts = $opts;
+        if ($this->simulado) {
+            return;
+        }
+        $this->simulado = true;
+        Http::fake(function (ClientRequest $request) {
+            $claims = $this->claims;
+            $opts = $this->opts;
+            if ($request->url() === GoogleOidcService::GOOGLE_JWKS_URL) {
+                $details = openssl_pkey_get_details(self::$google)['rsa'];
+
+                return Http::response(['keys' => [['kty' => 'RSA', 'n' => self::b64($details['n']), 'e' => self::b64($details['e']), 'kid' => self::KID, 'alg' => 'RS256', 'use' => 'sig']]], 200, ['content-type' => 'application/json', 'cache-control' => 'public, max-age=600']);
+            }
+            if ($request->url() === GoogleOidcService::GOOGLE_TOKEN_URL) {
+                parse_str($request->body(), $body);
+                $this->tokenCalls[] = $body;
+                if (isset($opts['beforeToken'])) {
+                    $opts['beforeToken']();
+                }
+                if (isset($opts['tokenError'])) {
+                    return Http::response(['error' => $opts['tokenError']], 400);
+                }
+                $pending = $this->pendingNonce[$body['code']] ?? null;
+
+                return Http::response(['access_token' => 'at', 'id_token' => $this->assinar($claims($pending['nonce'] ?? ''), $opts['key'] ?? null), 'token_type' => 'Bearer', 'expires_in' => 3600], 200);
+            }
+
+            return Http::response('', 404);
+        });
+    }
+
+    private function iniciar(AcessoAgent $agent, string $query = 'purpose=LOGIN'): string
+    {
+        $r = $agent->get("/auth/google/start?$query");
+        $r->assertStatus(302);
+
+        return (string) $r->headers->get('Location');
+    }
+
+    /** @return array{0: string, 1: array<string, string>} */
+    private function concluir(AcessoAgent $agent, string $googleUrl, string $extra = ''): array
+    {
+        parse_str((string) parse_url($googleUrl, PHP_URL_QUERY), $q);
+        $code = 'code-'.self::uid();
+        $this->pendingNonce[$code] = ['nonce' => $q['nonce'], 'challenge' => $q['code_challenge']];
+        $r = $agent->get("/auth/google/callback?code=$code&state={$q['state']}$extra");
+        $r->assertStatus(302);
+        $location = (string) $r->headers->get('Location');
+        parse_str((string) parse_url($location, PHP_URL_QUERY), $back);
+
+        return [$location, $back];
+    }
+
+    /** @return array{agent: AcessoAgent, started: \Illuminate\Testing\TestResponse, claims: Closure, finish: Closure} */
+    private function fluxoIdentidade(array $input = []): array
+    {
+        $agent = AcessoAgent::guest($this);
+        $started = $agent->post('/auth/google/identity/start', $input);
+        $started->assertOk();
+
+        return [
+            'agent' => $agent, 'started' => $started,
+            'claims' => fn (?string $sub = null, ?string $email = null) => [...($this->baseClaims($sub ?? 'gis-'.self::uid(), $email ?? 'gis-'.self::uid().'@gmail.com'))($started->json('nonce')), 'aud' => GoogleOidcService::GOOGLE_IDENTITY_CLIENT_ID, 'azp' => GoogleOidcService::GOOGLE_IDENTITY_CLIENT_ID],
+            'finish' => static fn (string $credential) => $agent->post('/auth/google/callback', ['credential' => $credential]),
+        ];
+    }
+
+    public function test_gis_autentica_conta_vinculada_com_sessao_persistente_e_destino_interno(): void
+    {
+        ['user' => $user] = $this->escritorio();
+        $sub = 'gis-'.self::uid();
+        User::admin()->where('id', $user->id)->update(['googleSub' => $sub, 'googleEmail' => $user->email]);
+        $flow = $this->fluxoIdentidade(['next' => '/app/contacts', 'remember' => true]);
+        $this->assertSame(GoogleOidcService::GOOGLE_IDENTITY_CLIENT_ID, $flow['started']->json('clientId'));
+        $this->assertGreaterThanOrEqual(32, strlen($flow['started']->json('nonce')));
+        $cookie = collect($flow['started']->headers->getCookies())->first(fn ($c) => $c->getName() === GoogleAuthService::GOOGLE_IDENTITY_COOKIE);
+        $this->assertTrue($cookie->isHttpOnly());
+        $this->assertStringNotContainsString($flow['started']->json('nonce'), $cookie->getValue());
+        $this->simularGoogle($this->baseClaims($sub, $user->email));
+        $result = ($flow['finish'])($this->assinar(($flow['claims'])($sub, $user->email)));
+        $result->assertOk()->assertJsonPath('redirectTo', '/app/contacts');
+        $sid = collect($result->headers->getCookies())->first(fn ($c) => $c->getName() === 'orvya_sid');
+        $this->assertGreaterThan(0, $sid->getMaxAge());
+        $flow['agent']->get('/auth/me')->assertJsonPath('user.id', $user->id);
+        $this->assertSame([], $this->tokenCalls);
+        $reused = ($flow['finish'])($this->assinar(($flow['claims'])($sub, $user->email)));
+        $this->assertStringContainsString('erroGoogle=sessao-expirada', $reused->json('redirectTo'));
+    }
+
+    public static function casosInvalidos(): array
+    {
+        return [['signature'], ['audience'], ['issuer'], ['nonce'], ['expiration'], ['email']];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('casosInvalidos')]
+    public function test_gis_recusa_token_invalido_sem_criar_sessao(string $kind): void
+    {
+        $flow = $this->fluxoIdentidade();
+        $claims = ($flow['claims'])();
+        match ($kind) {
+            'audience' => $claims['aud'] = 'outro-client.apps.googleusercontent.com',
+            'issuer' => $claims['iss'] = 'https://attacker.example',
+            'nonce' => $claims['nonce'] = 'nonce-de-outro-navegador',
+            'expiration' => $claims['exp'] = time() - 120,
+            'email' => $claims['email_verified'] = false,
+            default => null,
+        };
+        $this->simularGoogle($this->baseClaims('unused', 'unused@gmail.com'));
+        $result = ($flow['finish'])($this->assinar($claims, $kind === 'signature' ? self::$intruder : null));
+        $this->assertStringContainsString('erroGoogle=', $result->json('redirectTo'));
+        $this->assertArrayNotHasKey('orvya_sid', $flow['agent']->cookies);
+        $flow['agent']->get('/auth/me')->assertStatus(401);
+    }
+
+    public function test_gis_so_um_callback_consome_o_nonce_mesmo_com_copia_do_cookie(): void
+    {
+        ['user' => $user] = $this->escritorio();
+        $sub = 'gis-'.self::uid();
+        User::admin()->where('id', $user->id)->update(['googleSub' => $sub, 'googleEmail' => $user->email]);
+        $flow = $this->fluxoIdentidade();
+        $this->simularGoogle($this->baseClaims($sub, $user->email));
+        $credential = $this->assinar(($flow['claims'])($sub, $user->email));
+        $before = Session::admin()->where('userId', $user->id)->count();
+        $clone = AcessoAgent::guest($this);
+        $clone->cookies[GoogleAuthService::GOOGLE_IDENTITY_COOKIE] = $flow['agent']->cookies[GoogleAuthService::GOOGLE_IDENTITY_COOKIE];
+        $first = ($flow['finish'])($credential);
+        $second = $clone->post('/auth/google/callback', ['credential' => $credential]);
+        $this->assertSame('/app/workspace', $first->json('redirectTo'));
+        $this->assertStringContainsString('erroGoogle=limite', $second->json('redirectTo'));
+        $this->assertSame($before + 1, Session::admin()->where('userId', $user->id)->count());
+    }
+
+    public function test_gis_exige_csrf_e_estado_do_navegador_e_respeita_a_desativacao(): void
+    {
+        $this->configurar(false);
+        $agent = AcessoAgent::guest($this);
+        $agent->post('/auth/google/identity/start', [], [], false)->assertStatus(403);
+        $agent->post('/auth/google/identity/start')->assertStatus(422)->assertJsonPath('error.code', 'GOOGLE_DISABLED');
+        $this->assertStringContainsString('erroGoogle=sessao-expirada', $agent->post('/auth/google/callback', ['credential' => 'fake.jwt.value'])->json('redirectTo'));
+        $this->configurar();
+        $flow = $this->fluxoIdentidade();
+        $this->configurar(false);
+        $this->assertStringContainsString('erroGoogle=indisponivel', ($flow['finish'])('fake.jwt.value')->json('redirectTo'));
+    }
+
+    public function test_gis_novo_usuario_segue_para_o_cadastro_e_next_externo_e_descartado(): void
+    {
+        $flow = $this->fluxoIdentidade(['next' => 'https://attacker.example']);
+        $this->simularGoogle($this->baseClaims('unused', 'unused@gmail.com'));
+        $result = ($flow['finish'])($this->assinar(($flow['claims'])()));
+        $result->assertJsonPath('redirectTo', '/signup?google=1&aviso=sem-conta');
+        $this->assertArrayHasKey(GoogleAuthService::GOOGLE_SIGNUP_COOKIE, $flow['agent']->cookies);
+        $this->assertArrayNotHasKey('orvya_sid', $flow['agent']->cookies);
+    }
+
+    public function test_sem_credenciais_o_botao_volta_ao_login(): void
+    {
+        $this->configurar(false);
+        $agent = AcessoAgent::guest($this);
+        $this->assertSame('http://localhost:5173/login?erroGoogle=indisponivel', $this->iniciar($agent));
+    }
+
+    public function test_inicio_pede_so_openid_email_profile_com_state_nonce_e_pkce(): void
+    {
+        $agent = AcessoAgent::guest($this);
+        $r = $agent->get('/auth/google/start?purpose=LOGIN');
+        $r->assertStatus(302);
+        $url = (string) $r->headers->get('Location');
+        $parts = parse_url($url);
+        $this->assertSame('https://accounts.google.com/o/oauth2/v2/auth', $parts['scheme'].'://'.$parts['host'].$parts['path']);
+        parse_str($parts['query'], $q);
+        $this->assertSame('openid email profile', $q['scope']);
+        $this->assertSame(self::CLIENT_ID, $q['client_id']);
+        $this->assertSame('http://localhost:5173/api/v1/auth/google/callback', $q['redirect_uri']);
+        $this->assertSame('S256', $q['code_challenge_method']);
+        $this->assertGreaterThanOrEqual(32, strlen($q['state']));
+        $this->assertGreaterThanOrEqual(32, strlen($q['nonce']));
+        $this->assertArrayNotHasKey('access_type', $q);
+        $this->assertStringContainsString('no-store', $r->headers->get('Cache-Control'));
+        $cookie = collect($r->headers->getCookies())->first(fn ($c) => $c->getName() === GoogleAuthService::OAUTH_COOKIE);
+        $this->assertTrue($cookie->isHttpOnly());
+        $this->assertSame('/api/v1/auth/google', $cookie->getPath());
+        $this->assertStringNotContainsString($q['state'], $cookie->getValue());
+    }
+
+    public function test_conta_vinculada_entra_no_escritorio_pkce_conferido_e_state_de_uso_unico(): void
+    {
+        ['user' => $user, 'tenant' => $tenant] = $this->escritorio();
+        $sub = 'g-'.self::uid();
+        User::admin()->where('id', $user->id)->update(['googleSub' => $sub, 'googleEmail' => $user->email]);
+        $this->simularGoogle($this->baseClaims($sub, 'outro-'.self::uid().'@gmail.com'));
+        $agent = AcessoAgent::guest($this);
+        $url = $this->iniciar($agent, 'purpose=LOGIN&remember=1');
+        [$location] = $this->concluir($agent, $url);
+        $this->assertSame('/app/workspace', parse_url($location, PHP_URL_PATH));
+        $verifier = $this->tokenCalls[0]['code_verifier'];
+        $this->assertSame(array_values($this->pendingNonce)[0]['challenge'], rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '='));
+        $this->assertSame('http://localhost:5173/api/v1/auth/google/callback', $this->tokenCalls[0]['redirect_uri']);
+        $me = $agent->get('/auth/me')->assertOk();
+        $this->assertSame($tenant->id, $me->json('tenant.id'));
+        $this->assertStringEndsWith('@gmail.com', $me->json('user.google.email'));
+        $this->assertTrue(User::admin()->find($user->id)->googleEmail !== $user->email);
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $q);
+        $again = $agent->get("/auth/google/callback?code=x&state={$q['state']}");
+        $this->assertSame('http://localhost:5173/login?erroGoogle=sessao-expirada', $again->headers->get('Location'));
+    }
+
+    public function test_rejeita_state_e_tokens_invalidos(): void
+    {
+        ['user' => $user] = $this->escritorio();
+        $sub = 'g-'.self::uid();
+        User::admin()->where('id', $user->id)->update(['googleSub' => $sub]);
+        $this->simularGoogle($this->baseClaims($sub, $user->email));
+        $agent = AcessoAgent::guest($this);
+        $this->iniciar($agent);
+        $r = $agent->get('/auth/google/callback?code=abc&state=forjado');
+        $this->assertSame('http://localhost:5173/login?erroGoogle=falhou', $r->headers->get('Location'));
+        $this->assertSame([], $this->tokenCalls);
+
+        $base = $this->baseClaims($sub, $user->email);
+        $casos = [
+            ['nonce', static fn ($n) => [...$base($n), 'nonce' => 'outro'], null, 'falhou'],
+            ['aud', static fn ($n) => [...$base($n), 'aud' => 'outro.apps.googleusercontent.com', 'azp' => 'outro.apps.googleusercontent.com'], null, 'falhou'],
+            ['iss', static fn ($n) => [...$base($n), 'iss' => 'https://evil.example'], null, 'falhou'],
+            ['exp', static fn ($n) => [...$base($n), 'exp' => time() - 600], null, 'falhou'],
+            ['assinatura', $base, self::$intruder, 'falhou'],
+            ['email_verified', static fn ($n) => [...$base($n), 'email_verified' => false], null, 'email-nao-verificado'],
+        ];
+        foreach ($casos as [$label, $claims, $key, $code]) {
+            $this->simularGoogle($claims, ['key' => $key]);
+            $a = AcessoAgent::guest($this);
+            [, $back] = $this->concluir($a, $this->iniciar($a));
+            $this->assertSame($code, $back['erroGoogle'] ?? null, $label);
+            $a->get('/auth/me')->assertStatus(401);
+        }
+
+        // Usuário cancelou na tela do Google.
+        $a = AcessoAgent::guest($this);
+        parse_str((string) parse_url($this->iniciar($a), PHP_URL_QUERY), $q);
+        $r = $a->get("/auth/google/callback?error=access_denied&state={$q['state']}");
+        $this->assertSame('http://localhost:5173/login?erroGoogle=cancelado', $r->headers->get('Location'));
+    }
+
+    public function test_email_ja_cadastrado_sem_vinculo_nunca_e_vinculado_automaticamente(): void
+    {
+        ['user' => $user] = $this->escritorio();
+        $this->simularGoogle($this->baseClaims('g-'.self::uid(), $user->email));
+        $agent = AcessoAgent::guest($this);
+        [, $back] = $this->concluir($agent, $this->iniciar($agent));
+        $this->assertSame('vinculo-necessario', $back['erroGoogle']);
+        $agent->get('/auth/me')->assertStatus(401);
+        $this->assertNull(User::admin()->find($user->id)->googleSub);
+    }
+
+    public function test_conta_google_sem_cadastro_com_cadastro_fechado(): void
+    {
+        $settings = app(SettingsService::class);
+        $email = 'novo-'.self::uid().'@gmail.com';
+        $this->simularGoogle($this->baseClaims('g-'.self::uid(), $email));
+        Database::connection('admin')->beginTransaction();
+        try {
+            $settings->set('signup.enabled', false);
+            $agent = AcessoAgent::guest($this);
+            [, $back] = $this->concluir($agent, $this->iniciar($agent));
+            $this->assertSame('sem-conta', $back['erroGoogle']);
+            $this->assertSame('http://localhost:5173/signup?erroGoogle=cadastro-desativado', $this->iniciar(AcessoAgent::guest($this), 'purpose=SIGNUP'));
+        } finally {
+            Database::connection('admin')->rollBack();
+            $settings->invalidate('signup.enabled');
+        }
+    }
+
+    public function test_cadastro_com_google_quando_aberto(): void
+    {
+        $email = 'novo-'.self::uid().'@gmail.com';
+        $sub = 'g-'.self::uid();
+        $this->simularGoogle($this->baseClaims($sub, $email));
+        $agent = AcessoAgent::guest($this);
+        [$location] = $this->concluir($agent, $this->iniciar($agent));
+        $this->assertSame('/signup?google=1&aviso=sem-conta', substr($location, strlen('http://localhost:5173')));
+        $agent->get('/auth/google/signup')->assertOk()->assertExactJson(['email' => $email, 'name' => 'Pessoa Google']);
+        $r = $agent->post('/auth/google/signup', ['officeName' => 'Escritório '.self::uid(), 'name' => 'Pessoa Google', 'gender' => 'FEMALE', 'attribution' => ['sources' => ['GOOGLE'], 'other' => '']]);
+        $r->assertStatus(201)->assertJsonPath('redirectTo', '/app/workspace');
+        $this->assertContains('CompleteRegistration', array_column($r->json('conversions'), 'event_name'));
+        $me = $agent->get('/auth/me')->assertOk();
+        $this->assertSame($email, $me->json('user.email'));
+        $this->assertSame('FEMALE', $me->json('user.gender'));
+        $this->assertSame('TRIAL', $me->json('tenant.status'));
+        // O cookie da identidade pendente é de uso único.
+        $agent->post('/auth/google/signup', ['officeName' => 'Outro', 'name' => 'Pessoa', 'gender' => 'FEMALE', 'attribution' => ['sources' => ['GOOGLE'], 'other' => '']])->assertStatus(422)->assertJsonPath('error.code', 'GOOGLE_SIGNUP_EXPIRED');
+        // A senha aleatória não permite entrar por e-mail e senha.
+        AcessoAgent::guest($this)->login($email, 'qualquer-senha-123')->assertStatus(401);
+        // Novo login com Google entra direto.
+        $a2 = AcessoAgent::guest($this);
+        [$l2] = $this->concluir($a2, $this->iniciar($a2));
+        $this->assertSame('/app/workspace', parse_url($l2, PHP_URL_PATH));
+        $this->assertNull(User::admin()->where('email', $email)->value('passwordChangedAt'));
+    }
+
+    public function test_meu_perfil_conecta_a_conta_google_com_a_senha_atual(): void
+    {
+        $owner = $this->escritorio();
+        $intruder = $this->escritorio();
+        $owner['agent']->post('/auth/google/link', ['password' => 'errada'])->assertStatus(422);
+        $start = $owner['agent']->post('/auth/google/link', ['password' => self::PASSWORD]);
+        $start->assertOk();
+        parse_str((string) parse_url($start->json('url'), PHP_URL_QUERY), $g);
+        $this->assertSame($owner['email'], $g['login_hint']);
+        $oauthCookie = $owner['agent']->cookies[GoogleAuthService::OAUTH_COOKIE];
+
+        // A sessão de outro usuário com o cookie do fluxo não consegue vincular a conta.
+        $sub = 'g-'.self::uid();
+        $this->simularGoogle($this->baseClaims($sub, 'pessoal-'.self::uid().'@gmail.com'));
+        $code = 'code-'.self::uid();
+        $this->pendingNonce[$code] = ['nonce' => $g['nonce'], 'challenge' => ''];
+        $other = $intruder['agent'];
+        $other->cookies[GoogleAuthService::OAUTH_COOKIE] = $oauthCookie;
+        $stolen = $other->get("/auth/google/callback?code=$code&state={$g['state']}");
+        $this->assertSame('http://localhost:5173/app/profile/security?erroGoogle=sessao-expirada', $stolen->headers->get('Location'));
+        $this->assertNull(User::admin()->find($owner['user']->id)->googleSub);
+        $this->assertNull(User::admin()->find($intruder['user']->id)->googleSub);
+
+        // O próprio usuário conclui.
+        $again = $owner['agent']->post('/auth/google/link', ['password' => self::PASSWORD]);
+        parse_str((string) parse_url($again->json('url'), PHP_URL_QUERY), $g2);
+        $code2 = 'code-'.self::uid();
+        $this->pendingNonce[$code2] = ['nonce' => $g2['nonce'], 'challenge' => ''];
+        $done = $owner['agent']->get("/auth/google/callback?code=$code2&state={$g2['state']}");
+        $this->assertSame('http://localhost:5173/app/profile/security?google=conectada', $done->headers->get('Location'));
+        $this->assertSame($sub, User::admin()->find($owner['user']->id)->googleSub);
+        $owner['agent']->get('/auth/me')->assertOk();
+
+        // A mesma conta Google não pode ser ligada a um segundo usuário.
+        $third = $this->escritorio();
+        $s3 = $third['agent']->post('/auth/google/link', ['password' => self::PASSWORD]);
+        parse_str((string) parse_url($s3->json('url'), PHP_URL_QUERY), $g3);
+        $code3 = 'code-'.self::uid();
+        $this->pendingNonce[$code3] = ['nonce' => $g3['nonce'], 'challenge' => ''];
+        $dup = $third['agent']->get("/auth/google/callback?code=$code3&state={$g3['state']}");
+        $this->assertSame('http://localhost:5173/app/profile/security?erroGoogle=conta-ligada', $dup->headers->get('Location'));
+
+        // Login com Google e, depois de desconectar, não entra mais; e-mail e senha seguem funcionando.
+        $a = AcessoAgent::guest($this);
+        [$l] = $this->concluir($a, $this->iniciar($a));
+        $this->assertSame('/app/workspace', parse_url($l, PHP_URL_PATH));
+        $owner['agent']->del('/auth/google/link', ['password' => 'errada'])->assertStatus(422);
+        $owner['agent']->del('/auth/google/link', ['password' => self::PASSWORD])->assertStatus(204);
+        $a->get('/auth/me')->assertStatus(401);
+        // A conta deixa de estar ligada: com o cadastro aberto na base de testes, segue para o cadastro, sem sessão.
+        $b = AcessoAgent::guest($this);
+        [$destino] = $this->concluir($b, $this->iniciar($b));
+        $this->assertSame('/signup?google=1&aviso=sem-conta', substr($destino, strlen('http://localhost:5173')));
+        $b->get('/auth/me')->assertStatus(401);
+        AcessoAgent::guest($this)->login($owner['email'])->assertOk();
+    }
+
+    public function test_retorno_de_vinculacao_revalida_sessao_revogada_durante_a_troca_do_codigo(): void
+    {
+        $owner = $this->escritorio();
+        $start = $owner['agent']->post('/auth/google/link', ['password' => self::PASSWORD]);
+        parse_str((string) parse_url($start->json('url'), PHP_URL_QUERY), $g);
+        $code = 'code-'.self::uid();
+        $this->pendingNonce[$code] = ['nonce' => $g['nonce'], 'challenge' => ''];
+        $sessionId = Crypto::sha256($owner['agent']->cookies['orvya_sid']);
+        $this->simularGoogle($this->baseClaims('g-'.self::uid(), $owner['email']), ['beforeToken' => static fn () => Session::admin()->where('id', $sessionId)->update(['revokedAt' => Carbon::now()])]);
+        $done = $owner['agent']->get("/auth/google/callback?code=$code&state={$g['state']}");
+        $this->assertSame('http://localhost:5173/app/profile/security?erroGoogle=sessao-expirada', $done->headers->get('Location'));
+        $this->assertNull(User::admin()->find($owner['user']->id)->googleSub);
+        $owner['agent']->get('/auth/me')->assertStatus(401);
+    }
+
+    public function test_convite_aceita_com_o_google_do_mesmo_email_e_recusa_email_diferente(): void
+    {
+        $owner = $this->escritorio();
+        $email = 'convidado-'.self::uid().'@gmail.com';
+        $invited = User::admin()->create(['email' => $email, 'name' => 'Convidado', 'passwordHash' => 'x']);
+        ['token' => $token] = $this->conviteDe($owner['tenant']->id, $invited->id);
+
+        $this->simularGoogle($this->baseClaims('g-'.self::uid(), 'outra-'.self::uid().'@gmail.com'));
+        $agent = AcessoAgent::guest($this);
+        $url = $this->iniciar($agent, "purpose=INVITE&gender=FEMALE&invite=$token");
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $g);
+        $this->assertSame($email, $g['login_hint']);
+        [$refused, $back] = $this->concluir($agent, $url);
+        $this->assertSame("/invite/$token", parse_url($refused, PHP_URL_PATH));
+        $this->assertSame('convite-email', $back['erroGoogle']);
+        $this->assertSame('INVITED', Membership::admin()->where('userId', $invited->id)->value('status'));
+
+        $sub = 'g-'.self::uid();
+        $this->simularGoogle($this->baseClaims($sub, $email));
+        $agent = AcessoAgent::guest($this);
+        $url = $this->iniciar($agent, "purpose=INVITE&gender=FEMALE&invite=$token");
+        [$loc] = $this->concluir($agent, $url);
+        $this->assertSame('/app/workspace', parse_url($loc, PHP_URL_PATH));
+        $this->assertSame('ACTIVE', Membership::admin()->where('userId', $invited->id)->value('status'));
+        $this->assertSame($sub, User::admin()->find($invited->id)->googleSub);
+        $agent->get('/auth/me')->assertJsonPath('user.gender', 'FEMALE')->assertJsonPath('tenant.id', $owner['tenant']->id);
+
+        $a2 = AcessoAgent::guest($this);
+        $this->assertSame("http://localhost:5173/invite/$token?erroGoogle=convite-invalido", $this->iniciar($a2, "purpose=INVITE&gender=FEMALE&invite=$token"));
+    }
+
+    public function test_convite_de_outro_escritorio_nao_permite_definir_senha_da_conta_google(): void
+    {
+        $email = 'google-only-'.self::uid().'@gmail.com';
+        $sub = 'g-'.self::uid();
+        $this->simularGoogle($this->baseClaims($sub, $email));
+        $owner = AcessoAgent::guest($this);
+        [$loc] = $this->concluir($owner, $this->iniciar($owner, 'purpose=SIGNUP'));
+        $this->assertSame('/signup', parse_url($loc, PHP_URL_PATH));
+        $owner->post('/auth/google/signup', ['officeName' => 'Escritório A '.self::uid(), 'name' => 'Pessoa Google', 'gender' => 'FEMALE', 'attribution' => ['sources' => ['GOOGLE'], 'other' => '']])->assertStatus(201);
+        $meBefore = $owner->get('/auth/me')->json();
+        $userBefore = User::admin()->find($meBefore['user']['id']);
+        $this->assertNull($userBefore->passwordChangedAt);
+        $this->assertSame($sub, $userBefore->googleSub);
+
+        $b = $this->escritorio();
+        $invitation = $b['agent']->post('/office/members', ['name' => 'Pessoa Google', 'email' => $email, 'profile' => 'COLLABORATOR']);
+        $invitation->assertStatus(201);
+        $token = $this->tokenDeConvite($email);
+        $attacker = AcessoAgent::guest($this);
+        $attacker->post('/auth/accept-invite', ['token' => $token, 'name' => 'Intruso', 'password' => 'Outra-Senha-Segura-2026!', 'gender' => 'MALE'])->assertStatus(422)->assertJsonPath('error.code', 'GOOGLE_SIGNIN_REQUIRED');
+        $attacker->get('/auth/me')->assertStatus(401);
+        $this->assertSame($userBefore->passwordHash, User::admin()->find($userBefore->id)->passwordHash);
+        $this->assertSame('INVITED', Membership::admin()->find($invitation->json('id'))->status);
+        $attacker->get("/auth/invite/$token")->assertJsonPath('requiresGoogle', true);
+
+        // A identidade Google legítima aceita B; a conta mantém acesso independente a A.
+        [$accepted] = $this->concluir($owner, $this->iniciar($owner, "purpose=INVITE&gender=FEMALE&invite=$token"));
+        $this->assertSame('/app/workspace', parse_url($accepted, PHP_URL_PATH));
+        $owner->get('/auth/me')->assertJsonPath('tenant.id', $b['tenant']->id);
+        $owner->post('/auth/switch-tenant', ['tenantId' => $meBefore['tenant']['id']])->assertStatus(204);
+        $owner->get('/auth/me')->assertJsonPath('tenant.id', $meBefore['tenant']['id']);
+    }
+
+    public function test_vinculo_desativado_nao_abre_sessao_sem_escritorio_ativo(): void
+    {
+        ['user' => $user, 'tenant' => $tenant] = $this->escritorio();
+        $sub = 'g-'.self::uid();
+        User::admin()->where('id', $user->id)->update(['googleSub' => $sub]);
+        Membership::admin()->where('tenantId', $tenant->id)->where('userId', $user->id)->update(['status' => 'INACTIVE']);
+        $this->simularGoogle($this->baseClaims($sub, $user->email));
+        $agent = AcessoAgent::guest($this);
+        [, $back] = $this->concluir($agent, $this->iniciar($agent));
+        $this->assertSame('sem-acesso', $back['erroGoogle']);
+        User::admin()->where('id', $user->id)->update(['isActive' => false]);
+        $a2 = AcessoAgent::guest($this);
+        [, $back2] = $this->concluir($a2, $this->iniciar($a2));
+        $this->assertSame('desativado', $back2['erroGoogle']);
+    }
+
+    public function test_next_so_aceita_caminhos_internos(): void
+    {
+        $this->assertSame('/app/contacts?x=1', GoogleAuthService::safeNextPath('/app/contacts?x=1'));
+        $this->assertSame('/superadmin', GoogleAuthService::safeNextPath('/superadmin'));
+        foreach (['https://evil.com', '//evil.com', '/\\evil.com', '/app//evil.com', '/app/%2f%2fevil.com', '/api/v1/auth/logout', '/login', ' /app', 'javascript:alert(1)', "/app\n"] as $v) {
+            $this->assertNull(GoogleAuthService::safeNextPath($v), $v);
+        }
+        ['user' => $user] = $this->escritorio();
+        $sub = 'g-'.self::uid();
+        User::admin()->where('id', $user->id)->update(['googleSub' => $sub]);
+        $this->simularGoogle($this->baseClaims($sub, $user->email));
+        $agent = AcessoAgent::guest($this);
+        [$l1] = $this->concluir($agent, $this->iniciar($agent, 'next='.rawurlencode('https://evil.com/x')));
+        $this->assertSame('http://localhost:5173/app/workspace', $l1);
+        $agent = AcessoAgent::guest($this);
+        [$l2] = $this->concluir($agent, $this->iniciar($agent, 'next='.rawurlencode('/app/contacts')));
+        $this->assertSame('http://localhost:5173/app/contacts', $l2);
+    }
+
+    public function test_desconectar_exige_senha_conferida_e_limita_tentativas(): void
+    {
+        $owner = $this->escritorio();
+        User::admin()->where('id', $owner['user']->id)->update(['googleSub' => 'g-'.self::uid(), 'googleEmail' => $owner['email'], 'googleLinkedAt' => Carbon::now()]);
+        $extra = AcessoAgent::guest($this);
+        $extra->login($owner['email'])->assertOk();
+        for ($i = 0; $i < 10; $i++) {
+            $owner['agent']->del('/auth/google/link', ['password' => 'errada-errada'])->assertStatus(422);
+        }
+        $owner['agent']->del('/auth/google/link', ['password' => self::PASSWORD])->assertStatus(429);
+        app(RateLimitService::class)->reset('pwcheck:user:'.$owner['user']->id);
+        $owner['agent']->del('/auth/google/link', ['password' => self::PASSWORD])->assertStatus(204);
+        $this->assertNull(User::admin()->find($owner['user']->id)->googleSub);
+        $extra->get('/auth/me')->assertStatus(401);
+        $owner['agent']->get('/auth/me')->assertOk();
+    }
+
+    public function test_senha_em_conta_sem_senha_definida_orienta_redefinicao(): void
+    {
+        $owner = $this->escritorio();
+        User::admin()->where('id', $owner['user']->id)->update(['googleSub' => 'g-'.self::uid(), 'passwordChangedAt' => null]);
+        $r = $owner['agent']->del('/auth/google/link', ['password' => 'errada-errada']);
+        $r->assertStatus(422);
+        $this->assertStringContainsString('Esqueceu sua senha?', $r->json('error.details.fieldErrors.0.message'));
+    }
+}

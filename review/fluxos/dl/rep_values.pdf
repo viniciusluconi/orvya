@@ -1,0 +1,1 @@
+{"error":{"code":"VALIDATION_ERROR","message":"Revise os campos indicados","details":{"fieldErrors":[{"path":"matterId","message":"Invalid input: expected string, received undefined"}]},"requestId":"req_bc2f4677e7508d26"}}

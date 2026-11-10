@@ -1,0 +1,11 @@
+/* Preserve the selected card positions from the CRM visual edit. */
+[data-crm-board] .gap-2:nth-child(1) div:nth-child(2) [data-crm-card-body],
+[data-crm-board] .gap-2:nth-child(2) div:nth-child(2) [data-crm-card-body],
+[data-crm-board] .gap-2:nth-child(2) .min-h-\[var\(--size-table-row-h\)\] div:nth-child(3) [data-crm-card-body],
+[data-crm-board] div:nth-child(13) [data-crm-card-body] {
+  row-gap: 0 !important;
+}
+
+[data-crm-board] .gap-2:nth-child(1) div:nth-child(2) [data-card-title] {
+  margin-top: 0 !important;
+}

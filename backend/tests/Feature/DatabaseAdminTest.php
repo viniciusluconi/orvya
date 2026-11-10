@@ -1,0 +1,161 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Core\Database\DatabaseControl;
+use App\Core\Errors\AppError;
+use App\Core\Support\Crypto;
+use App\Modules\Superadmin\DatabaseService;
+use Illuminate\Support\Facades\Process;
+use Tests\TestCase;
+
+/** apps/api/test/database-admin.api.test.ts. Cada teste usa um diretório próprio: a barreira não afeta outras suítes. */
+class DatabaseAdminTest extends TestCase
+{
+    private const PATH = '/superadmin/database';
+
+    private string $dir;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->dir = sys_get_temp_dir().'/orvya-control-'.self::uid();
+        config(['orvya.database_control_dir' => $this->dir]);
+    }
+
+    protected function tearDown(): void
+    {
+        foreach (glob($this->dir.'/{,.}*', GLOB_BRACE) ?: [] as $file) {
+            if (is_file($file)) {
+                @unlink($file);
+            }
+        }
+        @rmdir($this->dir);
+        parent::tearDown();
+    }
+
+    private static function input(): array
+    {
+        $app = config('database.connections.pgsql');
+        $admin = config('database.connections.admin');
+
+        return ['name' => 'Banco '.self::uid(), 'engine' => 'POSTGRES', 'host' => strtolower($app['host']), 'port' => (int) $app['port'], 'database' => $app['database'], 'sslMode' => 'disable', 'appUser' => $app['username'], 'appPassword' => $app['password'], 'adminUser' => $admin['username'], 'adminPassword' => $admin['password']];
+    }
+
+    public function test_restringe_area_operacao_e_nao_expoe_segredo(): void
+    {
+        $ops = $this->createSuperAdmin('SUPER_ADMIN', ['OPERATIONS']);
+        $support = $this->createSuperAdmin('SUPPORT', ['OPERATIONS']);
+        $clients = $this->createSuperAdmin('SUPER_ADMIN', ['CLIENTS']);
+        $office = $this->createTenantWithOwner();
+        $this->assertSame(403, $clients['client']->get(self::PATH)->status());
+        $this->assertSame(404, $office['client']->get(self::PATH)->status());
+        $this->assertSame(200, $support['client']->get(self::PATH)->status());
+        $this->assertSame(403, $support['client']->post(self::PATH.'/connections', self::input())->status());
+        $created = $ops['client']->post(self::PATH.'/connections', self::input());
+        $this->assertSame(201, $created->status(), $created->getContent());
+        $id = $created->json('id');
+        $this->assertSame(403, $support['client']->post(self::PATH."/connections/$id/test", [])->status());
+        $this->assertSame(403, $support['client']->del(self::PATH."/connections/$id")->status());
+        $overview = $ops['client']->get(self::PATH);
+        $this->assertSame('no-store', explode(',', (string) $overview->headers->get('cache-control'))[0]);
+        $input = self::input();
+        $this->assertStringNotContainsString('"'.$input['adminPassword'].'"', $overview->getContent());
+        $file = file_get_contents($this->dir.'/connections.enc');
+        $this->assertStringNotContainsString($input['adminPassword'], $file);
+        $this->assertStringStartsWith('v1:', $file);
+    }
+
+    public function test_arquivo_compativel_com_formato_do_original(): void
+    {
+        DatabaseControl::update(function (array &$s) {
+            $s['connections'][] = ['id' => 'c1', 'name' => 'Teste'];
+        });
+        $state = json_decode(Crypto::decrypt(file_get_contents($this->dir.'/connections.enc')), true);
+        $this->assertSame(1, $state['version']);
+        $this->assertSame('Teste', $state['connections'][0]['name']);
+        $this->assertFileExists($this->dir.'/initialized');
+        $this->assertDirectoryDoesNotExist($this->dir.'/.lock');
+    }
+
+    public function test_postgres_real_sem_ativar_ou_remover_banco_em_uso(): void
+    {
+        $sa = $this->createSuperAdmin();
+        $created = $sa['client']->post(self::PATH.'/connections', self::input());
+        $id = $created->json('id');
+        $tested = $sa['client']->post(self::PATH."/connections/$id/test");
+        $this->assertSame(200, $tested->status(), $tested->getContent());
+        $this->assertTrue($tested->json('connected'), $tested->getContent());
+        $this->assertTrue($tested->json('ready'), $tested->getContent());
+        $roles = collect($tested->json('checks'))->firstWhere('key', 'roles');
+        $this->assertTrue($roles['ok']);
+        $this->assertSame('DATABASE_ACTIVE_PROTECTED', $sa['client']->del(self::PATH."/connections/$id")->json('error.code'));
+        $this->assertSame('DATABASE_ACTIVE_PROTECTED', $sa['client']->del(self::PATH."/connections/$id/credentials", ['credentials' => ['app']])->json('error.code'));
+    }
+
+    public function test_recusa_credencial_de_aplicacao_com_poder_de_administrador(): void
+    {
+        $sa = $this->createSuperAdmin();
+        $c = self::input();
+        $owner = config('database.connections.owner');
+        $c['appUser'] = $owner['username'];
+        $c['appPassword'] = $owner['password'];
+        $id = $sa['client']->post(self::PATH.'/connections', $c)->json('id');
+        $tested = $sa['client']->post(self::PATH."/connections/$id/test");
+        $this->assertTrue($tested->json('connected'));
+        $this->assertFalse($tested->json('ready'));
+        $this->assertFalse(collect($tested->json('checks'))->firstWhere('key', 'roles')['ok']);
+    }
+
+    public function test_nao_aceita_outro_motor_nem_rds_sem_tls(): void
+    {
+        $sa = $this->createSuperAdmin();
+        $this->assertSame(422, $sa['client']->post(self::PATH.'/connections', array_merge(self::input(), ['engine' => 'MYSQL']))->status());
+        $this->assertSame(422, $sa['client']->post(self::PATH.'/connections', array_merge(self::input(), ['engine' => 'RDS_POSTGRES', 'host' => 'test.rds.amazonaws.com', 'sslMode' => 'disable']))->status());
+    }
+
+    public function test_manutencao_retorna_503_antes_do_guard_com_excecoes(): void
+    {
+        $sa = $this->createSuperAdmin();
+        $office = $this->createTenantWithOwner();
+        DatabaseControl::update(function (array &$s) {
+            $s['operation'] = ['id' => 'maintenance-test', 'targetId' => 'target', 'targetName' => 'Teste', 'mode' => 'SWITCH', 'status' => 'COPYING', 'maintenance' => true, 'message' => 'Teste de barreira', 'startedAt' => gmdate('c')];
+        });
+        $this->assertSame(503, $office['client']->get('/contacts')->status());
+        $blocked = $office['client']->get('/contacts');
+        $this->assertSame('DATABASE_MAINTENANCE', $blocked->json('error.code'));
+        $this->assertSame('10', $blocked->headers->get('Retry-After'));
+        $this->assertSame(503, $sa['client']->post('/auth/login', [])->status());
+        $this->assertSame(503, $sa['client']->post('/webhooks/asaas', [])->status());
+        $this->assertSame(200, $sa['client']->get(self::PATH)->status());
+        $this->assertSame(200, $office['client']->get('/auth/me')->status());
+        DatabaseControl::update(function (array &$s) {
+            unset($s['operation']);
+        });
+        $this->assertSame(200, $office['client']->get('/contacts')->status());
+    }
+
+    public function test_copia_nunca_aponta_para_producao_fora_de_producao(): void
+    {
+        Process::fake();
+        config(['orvya.node_env' => 'test']);
+        foreach (['banco.exemplo.rds.amazonaws.com', 'db.example.com'] as $host) {
+            try {
+                DatabaseService::assertCopyAllowed(['host' => $host]);
+                $this->fail("Host externo aceito: $host");
+            } catch (AppError $e) {
+                $this->assertSame('DATABASE_COPY_BLOCKED', $e->errorCode);
+            }
+        }
+        DatabaseService::assertCopyAllowed(['host' => 'postgres']);
+        Process::assertNothingRan();
+    }
+
+    public function test_divide_sql_preservando_blocos_dollar(): void
+    {
+        $parts = DatabaseService::splitDatabaseSql("-- comentário\nSELECT 1;\nDO \$\$\nBEGIN\n  PERFORM 2;\nEND\n\$\$;\n");
+        $this->assertCount(2, $parts);
+        $this->assertSame('SELECT 1;', $parts[0]);
+        $this->assertStringContainsString('PERFORM 2;', $parts[1]);
+    }
+}

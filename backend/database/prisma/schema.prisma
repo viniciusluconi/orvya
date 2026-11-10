@@ -1,0 +1,2800 @@
+// =============================================================================
+// ORVYA — schema Prisma (PostgreSQL 16)
+// Base: docs/especificacao/evidencias/inventario/schema_proposto.prisma
+// Mesclado com "Alterações no schema" dos docs 05 (Super Admin) e 06 (Asaas/VPS/Docker).
+// Convenções: toda tabela de escritório tem `tenantId` + RLS (prisma/sql/rls.sql).
+// IDs cuid; dinheiro Decimal(14,2); datas timestamptz.
+// =============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_MIGRATE_URL")
+}
+
+// ----------------------------------------------------------------------------
+// PLATAFORMA (global)
+// ----------------------------------------------------------------------------
+
+enum PlatformRole {
+  NONE
+  SUPPORT
+  SUPER_ADMIN
+}
+
+enum PlatformArea {
+  CLIENTS
+  BILLING
+  PLATFORM
+  OPERATIONS
+}
+
+enum TenantStatus {
+  TRIAL
+  ACTIVE
+  PAST_DUE
+  SUSPENDED
+  CANCELED
+}
+
+enum RecurrenceCycle {
+  MONTHLY
+  YEARLY
+}
+
+enum UserGender {
+  MALE
+  FEMALE
+}
+
+model User {
+  debtCalculations DebtCalculation[]
+  id                      String          @id @default(cuid())
+  email                   String          @unique
+  name                    String
+  nickname                String?
+  gender                  UserGender?
+  emailVerifiedAt         DateTime?
+  signupSources           String[]        @default([])
+  signupSourceOther       String?
+  welcomeOabPending       Boolean         @default(true)
+  photoKey                String?
+  passwordHash            String
+  platformRole            PlatformRole    @default(NONE)
+  platformAreas           PlatformArea[]  @default([CLIENTS, BILLING, PLATFORM, OPERATIONS])
+  platformRoleGrantedAt   DateTime?
+  platformRoleGrantedById String?
+  isActive                Boolean         @default(true)
+  failedLoginCount        Int             @default(0)
+  lockedUntil             DateTime?
+  lastLoginAt             DateTime?
+  passwordChangedAt       DateTime?
+  lastTenantId            String?
+  /// Login com Google: `sub` do ID token (identificador estável da conta Google), nunca o e-mail.
+  googleSub               String?         @unique
+  googleEmail             String?
+  googleLinkedAt          DateTime?
+  createdAt               DateTime        @default(now())
+  updatedAt               DateTime        @updatedAt
+  memberships             Membership[]
+  sessions                Session[]
+  loginChallenges         LoginChallenge[]
+  preferences             UserPreference?
+  cliTerminals            CliTerminal[]
+  noticeDismissals        PlatformNoticeDismissal[]
+}
+
+// Avisos globais do Super Admin, compartilhados por todos os escritórios.
+model PlatformNotice {
+  id              String   @id @default(cuid())
+  text            String
+  fontSize        Int      @default(14)
+  textColor       String
+  backgroundColor String
+  icon            String?
+  expiresAt       DateTime
+  dismissible     Boolean  @default(true)
+  hasButton       Boolean  @default(false)
+  buttonText      String   @default("")
+  buttonUrl       String   @default("")
+  enabled         Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  dismissals      PlatformNoticeDismissal[]
+
+  @@index([enabled, expiresAt])
+}
+
+model PlatformNoticeDismissal {
+  noticeId  String
+  userId    String
+  createdAt DateTime @default(now())
+  notice    PlatformNotice @relation(fields: [noticeId], references: [id], onDelete: Cascade)
+  user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([noticeId, userId])
+  @@index([userId])
+}
+
+model Session {
+  id                  String    @id // sha256 do token opaco
+  kind                String    @default("APP") // APP | PORTAL
+  userId              String
+  tenantId            String?
+  remember            Boolean   @default(false)
+  ip                  String?
+  userAgent           String?
+  createdAt           DateTime  @default(now())
+  lastSeenAt          DateTime  @default(now())
+  expiresAt           DateTime
+  absoluteExpiresAt   DateTime
+  revokedAt           DateTime?
+  impersonatedBy      String?
+  impersonationMode   String? // READ_WRITE | READ_ONLY
+  impersonationReason String?
+  impersonationEndsAt DateTime?
+  parentSessionId     String?
+  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([tenantId])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+}
+
+/// Código de login de uso único; credenciais e código são armazenados apenas como HMAC.
+model LoginChallenge {
+  id             String   @id @default(cuid())
+  tokenHash      String   @unique
+  email          String
+  userId         String?
+  credentialHash String?
+  linkHash       String?
+  codeHash       String
+  attempts       Int      @default(0)
+  expiresAt      DateTime
+  createdAt      DateTime @default(now())
+  user           User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([email])
+  @@index([expiresAt])
+  @@index([userId])
+}
+
+/// Cadastro ainda sem usuário, escritório ou sessão. Dados cifrados e código de uso único.
+model PendingSignup {
+  completedTenantId String?
+  completedUserId String?
+  id          String   @id @default(cuid())
+  tokenHash   String   @unique
+  email       String
+  payloadEnc  String
+  codeHash    String
+  attempts    Int      @default(0)
+  expiresAt   DateTime
+  sentAt      DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model InstallationState {
+  id                    Int       @id @default(1)
+  completedAt           DateTime?
+  firstSuperAdminId     String?
+  firstTenantId         String?
+  installTokenHash      String?
+  installTokenCreatedAt DateTime?
+}
+
+model Plan {
+  id                String         @id @default(cuid())
+  code              String         @unique
+  name              String
+  description       String?
+  audience          String?
+  isPublic          Boolean        @default(true)
+  isActive          Boolean        @default(true)
+  sortOrder         Int            @default(0)
+  highlightTag      String?
+  trialDays         Int            @default(10)
+  maxSignatureSends Int            @default(-1) // -1: ilimitado
+  maxUsers          Int
+  storageBytes      BigInt
+  monitoredLawsuits Int
+  publicationNames  Int
+  whatsappEnabled   Boolean        @default(false)
+  features          Json
+  prices            PlanPrice[]
+  addons            PlanAddon[]
+  subscriptions     Subscription[]
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+}
+
+model PlanPrice {
+  id         String          @id @default(cuid())
+  planId     String
+  cycle      RecurrenceCycle
+  value      Decimal         @db.Decimal(14, 2)
+  promoValue Decimal?        @db.Decimal(14, 2)
+  promoEndsAt DateTime?
+  plan       Plan            @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@unique([planId, cycle])
+}
+
+model PlanAddon {
+  id          String  @id @default(cuid())
+  planId      String
+  type        String
+  included    Int     @default(0)
+  maxQuantity Int
+  unitPrice   Decimal @db.Decimal(14, 2)
+  plan        Plan    @relation(fields: [planId], references: [id], onDelete: Cascade)
+}
+
+model Tenant {
+  debtCalculations DebtCalculation[]
+  signatureEnvelopes SignatureEnvelope[]
+  id                 String                 @id @default(cuid())
+  slug               String                 @unique
+  name               String
+  document           String?
+  oabNumber          String?
+  ccm                String?
+  email              String?
+  phone              String?
+  website            String?
+  address            Json?
+  practiceAreas      String[]
+  status             TenantStatus           @default(TRIAL)
+  trialEndsAt        DateTime?
+  acquisition        Json?
+  acquisitionConversions ConversionOutbox[]
+  acquisitionVisitorId String?
+  acquisitionIntent Json?
+  activatedAt DateTime?
+  firstPurchaseAt DateTime?
+  suspendedAt        DateTime?
+  suspendedReason    String?
+  timezone           String                 @default("America/Sao_Paulo")
+  storageUsedBytes   BigInt                 @default(0)
+  ownerUserId        String?
+  internalNotes      String?
+  customLimits       Json?
+  dunningPausedUntil DateTime?
+  canceledAt         DateTime?
+  createdAt          DateTime               @default(now())
+  updatedAt          DateTime               @updatedAt
+  deletedAt          DateTime?
+  deletedById        String?
+  deletionReason     String?
+  purgeScheduledAt   DateTime?
+  purgedAt           DateTime?
+  memberships        Membership[]
+  subscription       Subscription?
+  couponRedemptions  CouponRedemption[]
+  billingSettings    OfficeBillingSettings?
+
+  @@index([status])
+  @@index([deletedAt, purgeScheduledAt])
+}
+
+model Subscription {
+  id                  String            @id @default(cuid())
+  tenantId            String            @unique
+  planId              String
+  cycle               RecurrenceCycle
+  status              String // TRIAL | PENDING_PAYMENT | ACTIVE | PAST_DUE | SUSPENDED | CANCELED
+  currentPeriodStart  DateTime?
+  currentPeriodEnd    DateTime?
+  cancelAt            DateTime?
+  asaasCustomerId     String?
+  asaasSubscriptionId String?
+  billingType         String?
+  addonsSnapshot      Json?
+  isComplimentary     Boolean           @default(false)
+  customPrice         Decimal?          @db.Decimal(14, 2)
+  contractedPrice     Decimal?          @db.Decimal(14, 2)
+  planVersion         Int               @default(0)
+  pendingPlanId       String?
+  pendingCycle        RecurrenceCycle?
+  pendingChangeAt     DateTime?
+  pendingPrice        Decimal?          @db.Decimal(14, 2)
+  pendingCustomPrice  Decimal?          @db.Decimal(14, 2)
+  canceledAt          DateTime?
+  cancelReason        String?
+  pastDueSince        DateTime?
+  dunningStage        Int               @default(0)
+  asaasStatus         String?
+  lastAsaasOpAt       DateTime?
+  lastSyncedAt        DateTime?
+  billingCustomer     Json? // {name, document, email, phone, address}
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+  tenant              Tenant            @relation(fields: [tenantId], references: [id])
+  plan                Plan              @relation(fields: [planId], references: [id])
+  invoices            PlatformInvoice[]
+
+  @@index([status])
+}
+
+model PlatformInvoice {
+  id                  String       @id @default(cuid())
+  subscriptionId      String
+  tenantId            String
+  kind                String       @default("SUBSCRIPTION")
+  cycle               RecurrenceCycle?
+  description         String?
+  externalReference   String?      @unique
+  asaasPaymentId      String?      @unique
+  value               Decimal      @db.Decimal(14, 2)
+  netValue            Decimal?     @db.Decimal(14, 2)
+  dueDate             DateTime
+  status              String
+  billingType         String?
+  invoiceUrl          String?
+  bankSlipUrl         String?
+  pixQrCode           String?
+  identificationField String?
+  pixExpiresAt        DateTime?
+  refundedValue       Decimal      @default(0) @db.Decimal(14, 2)
+  asaasRawStatus      String?
+  failureReason       String?
+  viewedAt            DateTime?
+  canceledAt          DateTime?
+  receivedInCashById  String?
+  lastEventAt         DateTime?
+  paidAt              DateTime?
+  reconciledAt        DateTime?
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+  subscription        Subscription @relation(fields: [subscriptionId], references: [id])
+
+  @@index([tenantId, dueDate])
+  @@index([status, dueDate])
+}
+
+model WebhookEvent {
+  id             String    @id @default(cuid())
+  provider       String
+  externalId     String
+  eventType      String
+  payload        Json
+  scope          String    @default("PLATFORM")
+  tenantId       String?
+  accountId      String?
+  status         String    @default("RECEIVED")
+  eventCreatedAt DateTime?
+  lastAttemptAt  DateTime?
+  paymentRef     String?
+  receivedAt     DateTime  @default(now())
+  processedAt    DateTime?
+  error          String?
+  attempts       Int       @default(0)
+
+  @@unique([provider, externalId])
+  @@index([status, receivedAt])
+  @@index([paymentRef])
+}
+
+model GlobalSetting {
+  key       String   @id
+  value     Json
+  updatedBy String?
+  updatedAt DateTime @updatedAt
+}
+
+model FeatureFlag {
+  key             String   @id
+  description     String?
+  enabledGlobal   Boolean  @default(false)
+  tenantOverrides Json?
+  updatedAt       DateTime @default(now()) @updatedAt
+}
+
+model AuditLog {
+  id             String   @id @default(cuid())
+  tenantId       String?
+  actorId        String?
+  actorRole      String?
+  impersonatorId String?
+  action         String
+  entity         String?
+  entityId       String?
+  before         Json?
+  after          Json?
+  reason         String?
+  requestId      String?
+  ip             String?
+  userAgent      String?
+  createdAt      DateTime @default(now())
+
+  @@index([tenantId, createdAt])
+  @@index([action, createdAt])
+  @@index([actorId, createdAt])
+  @@index([entity, entityId])
+}
+
+model TenantExport {
+  id            String    @id @default(cuid())
+  tenantId      String
+  requestedById String
+  includeFiles  Boolean   @default(true)
+  status        String
+  progressPct   Int       @default(0)
+  /// Último sinal do executor; `exports.cleanup` encerra a exportação sem sinal recente.
+  heartbeatAt   DateTime?
+  fileKey       String?
+  sizeBytes     BigInt?
+  error         String?
+  expiresAt     DateTime?
+  createdAt     DateTime  @default(now())
+  finishedAt    DateTime?
+
+  @@index([tenantId, createdAt])
+}
+
+model TenantUsageCounter {
+  tenantId  String
+  metric    String
+  period    String
+  value     Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@id([tenantId, metric, period])
+}
+
+/// Cliente do contato no provedor de cobrança da conta (o Asaas mantém cadastro de clientes; a Efí não).
+model ProviderCustomerLink {
+  id                 String   @id @default(cuid())
+  tenantId           String
+  accountId          String
+  provider           String   @default("ASAAS")
+  contactId          String
+  externalCustomerId String
+  createdAt          DateTime @default(now())
+
+  @@unique([accountId, provider, contactId])
+  @@index([tenantId])
+}
+
+/// Espelho local das cobranças do provedor (Efí): emitidas pelo Orvya ou fora dele (painel/app da Efí).
+model ProviderCharge {
+  id              String   @id @default(cuid())
+  tenantId        String
+  accountId       String
+  provider        String
+  externalId      String
+  /// Referência do Orvya (entry:/bill:/charge:); nula quando a cobrança foi emitida fora do Orvya.
+  ref             String?
+  contactId       String?
+  status          String
+  billingType     String
+  carnetId        String?
+  value           Decimal  @db.Decimal(14, 2)
+  dueDate         String?
+  paidAt          String?
+  providerCreatedAt String?
+  payerName       String?
+  payerDocument   String?
+  /// Cobrança no contrato neutro (GatewayPayment), como a listagem a devolve.
+  payment         Json
+  syncedAt        DateTime @default(now())
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([accountId, externalId])
+  @@index([tenantId, accountId, dueDate])
+}
+
+/// Movimentação da conta no provedor (Efí): Pix recebidos e enviados, devoluções. Boletos pagos vêm do espelho.
+model ProviderStatementLine {
+  id                   String   @id @default(cuid())
+  tenantId             String
+  accountId            String
+  provider             String
+  /// PIX_IN | PIX_OUT | REFUND_IN | REFUND_OUT | FEE | OTHER
+  source               String
+  externalId           String
+  /// IN | OUT
+  direction            String
+  amount               Decimal  @db.Decimal(14, 2)
+  occurredAt           DateTime
+  status               String?
+  counterpartName      String?
+  counterpartDocMasked String?
+  counterpartBank      String?
+  description          String?
+  txid                 String?
+  endToEndId           String?
+  raw                  Json?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  @@unique([accountId, source, externalId])
+  @@index([tenantId, accountId, occurredAt])
+}
+
+model ReconciliationRun {
+  id         String               @id @default(cuid())
+  scope      String
+  status     String
+  startedAt  DateTime             @default(now())
+  finishedAt DateTime?
+  totals     Json?
+  error      String?
+  items      ReconciliationItem[]
+}
+
+model ReconciliationItem {
+  id             String            @id @default(cuid())
+  runId          String
+  tenantId       String?
+  type           String
+  asaasPaymentId String?
+  localRef       String?
+  localSnapshot  Json?
+  remoteSnapshot Json?
+  status         String            @default("OPEN")
+  resolvedById   String?
+  resolvedAt     DateTime?
+  note           String?
+  createdAt      DateTime          @default(now())
+  run            ReconciliationRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@index([status, tenantId])
+}
+
+model PlatformMetricSnapshot {
+  date             DateTime @id @db.Date
+  mrr              Decimal  @db.Decimal(14, 2)
+  payingTenants    Int
+  trialTenants     Int
+  pastDueTenants   Int
+  suspendedTenants Int
+  canceledInDay    Int
+  newTenants       Int      @default(0)
+  newMrr           Decimal  @db.Decimal(14, 2)
+  expansionMrr     Decimal  @db.Decimal(14, 2)
+  contractionMrr   Decimal  @db.Decimal(14, 2)
+  churnedMrr       Decimal  @db.Decimal(14, 2)
+  receivedValue    Decimal  @db.Decimal(14, 2)
+  overdueValue     Decimal  @db.Decimal(14, 2)
+  byPlan           Json
+}
+
+// ----------------------------------------------------------------------------
+// INFRA (ops-agent / Docker)
+// ----------------------------------------------------------------------------
+
+model Server {
+  id             String         @id @default(cuid())
+  name           String
+  hostname       String
+  agentUrl       String
+  agentKeyId     String
+  agentSecretEnc String?
+  isPrimary      Boolean        @default(false)
+  isActive       Boolean        @default(true)
+  status         String         @default("UNKNOWN")
+  agentVersion   String?
+  os             String?
+  kernel         String?
+  cpuCount       Int?
+  lastSeenAt     DateTime?
+  createdAt      DateTime       @default(now())
+  metrics        ServerMetric[]
+}
+
+model ServerMetric {
+  id           BigInt   @id @default(autoincrement())
+  serverId     String
+  at           DateTime @default(now())
+  resolution   String   @default("RAW")
+  cpuPct       Float
+  cpuPctMax    Float?
+  memUsed      BigInt
+  memTotal     BigInt
+  memAvailable BigInt?
+  swapUsed     BigInt?
+  swapTotal    BigInt?
+  diskUsed     BigInt
+  diskTotal    BigInt
+  netRxBps     BigInt
+  netTxBps     BigInt
+  load1        Float
+  load5        Float?
+  load15       Float?
+  details      Json?
+  server       Server   @relation(fields: [serverId], references: [id], onDelete: Cascade)
+
+  @@index([serverId, at])
+  @@index([serverId, resolution, at])
+}
+
+model OpsOperation {
+  id             String    @id @default(cuid())
+  serverId       String
+  actorId        String
+  kind           String
+  target         String
+  params         Json?
+  status         String
+  output         String?
+  idempotencyKey String?   @unique
+  agentJobId     String?
+  confirmLevel   String?
+  error          String?
+  durationMs     Int?
+  startedAt      DateTime?
+  finishedAt     DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([serverId, createdAt])
+}
+
+model OpsAlertRule {
+  id              String    @id @default(cuid())
+  serverId        String?
+  name            String
+  metric          String
+  operator        String
+  threshold       Float
+  forSeconds      Int       @default(300)
+  severity        String    @default("WARNING")
+  selector        Json?
+  channel         String
+  target          String
+  cooldownSeconds Int       @default(3600)
+  silencedUntil   DateTime?
+  state           String    @default("OK")
+  stateSince      DateTime?
+  lastNotifiedAt  DateTime?
+  createdById     String?
+  isActive        Boolean   @default(true)
+}
+
+model OpsAlertEvent {
+  id        String   @id @default(cuid())
+  ruleId    String
+  serverId  String?
+  fromState String
+  toState   String
+  value     Float?
+  notified  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([ruleId, createdAt])
+}
+
+model OpsHttpCheck {
+  id              String   @id @default(cuid())
+  name            String
+  url             String
+  method          String   @default("GET")
+  expectedStatus  Int      @default(200)
+  keyword         String?
+  timeoutMs       Int      @default(5000)
+  intervalSeconds Int      @default(60)
+  checkTls        Boolean  @default(true)
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+}
+
+model OpsHttpCheckResult {
+  id          BigInt   @id @default(autoincrement())
+  checkId     String
+  at          DateTime @default(now())
+  ok          Boolean
+  status      Int?
+  latencyMs   Int?
+  tlsDaysLeft Int?
+  error       String?
+
+  @@index([checkId, at])
+}
+
+model OpsStack {
+  id           String   @id @default(cuid())
+  serverId     String
+  project      String
+  version      Int
+  yaml         String
+  deployedById String
+  deployedAt   DateTime @default(now())
+  operationId  String?
+
+  @@unique([serverId, project, version])
+}
+
+// ----------------------------------------------------------------------------
+// REFERÊNCIA GLOBAL
+// ----------------------------------------------------------------------------
+
+model Court {
+  id   String  @id @default(cuid())
+  code String  @unique
+  name String
+  kind String
+  uf   String?
+}
+
+model Holiday {
+  id       String   @id @default(cuid())
+  tenantId String?
+  date     DateTime @db.Date
+  name     String
+  scope    String
+  uf       String?
+  city     String?
+
+  @@index([date])
+}
+
+model EconomicIndexValue {
+  id        String   @id @default(cuid())
+  indexCode String
+  month     DateTime @db.Date
+  value     Decimal  @db.Decimal(18, 8)
+
+  @@unique([indexCode, month])
+}
+
+model StakeholderRole {
+  id         String  @id @default(cuid())
+  tenantId   String?
+  name       String
+  oppositeId String?
+}
+
+// ----------------------------------------------------------------------------
+// ESCRITÓRIO — acesso, equipes, preferências
+// ----------------------------------------------------------------------------
+
+enum AccessProfile {
+  COLLABORATOR
+  SUPERVISED_LAWYER
+  AUTONOMOUS_LAWYER
+  COORDINATOR
+}
+
+enum MembershipStatus {
+  INVITED
+  ACTIVE
+  INACTIVE
+}
+
+model Membership {
+  id                  String           @id @default(cuid())
+  tenantId            String
+  userId              String
+  profile             AccessProfile
+  isAdmin             Boolean          @default(false)
+  canAccessFinancial  Boolean          @default(false)
+  canAccessHonoraries Boolean          @default(false)
+  status              MembershipStatus @default(INVITED)
+  isCustomerPortal    Boolean          @default(false)
+  contactId           String?
+  invitedById         String?
+  inviteTokenHash     String?          @unique
+  inviteExpiresAt     DateTime?
+  /// Nome digitado por quem convidou: nada da identidade global aparece antes do aceite.
+  inviteName          String?
+  /// Aceite do convidado (ou vínculo nascido ativo). Sem ele, o vínculo não pode ser (re)ativado.
+  acceptedAt          DateTime?
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+  tenant              Tenant           @relation(fields: [tenantId], references: [id])
+  user                User             @relation(fields: [userId], references: [id])
+
+  @@unique([tenantId, userId])
+  @@index([tenantId])
+  @@index([userId])
+}
+
+model Team {
+  id        String       @id @default(cuid())
+  tenantId  String
+  name       String
+  members    TeamMember[]
+  activities Activity[]
+  createdAt  DateTime     @default(now())
+
+  @@index([tenantId])
+}
+
+model TeamMember {
+  teamId   String
+  userId   String
+  tenantId String
+  team     Team   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@id([teamId, userId])
+  @@index([tenantId, userId])
+}
+
+// Metadados de abas; o shell e seu histórico permanecem no tmux da VPS.
+model CliTerminal {
+  userId    String
+  id        String
+  name      String
+  createdAt DateTime @default(now())
+  closing   Boolean  @default(false)
+  closedAt  DateTime?
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, id])
+  @@index([userId, closedAt, createdAt])
+}
+
+model UserPreference {
+  userId            String   @id
+  timezone          String   @default("America/Sao_Paulo")
+  notificationPrefs Json
+  widgetsConfig     Json
+  helpTipsSeen      String[]
+  onboardingState   Json
+  icalToken         String   @unique @default(cuid())
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model OfficeBillingSettings {
+  tenantId          String  @id
+  nextInvoiceNumber Int     @default(1)
+  serviceType       String?
+  notes             String?
+  taxes             Json
+  simplesNacional   Boolean @default(false)
+  tenant            Tenant  @relation(fields: [tenantId], references: [id])
+}
+
+// ----------------------------------------------------------------------------
+// CONTATOS
+// ----------------------------------------------------------------------------
+
+enum ContactKind {
+  PERSON
+  COMPANY
+}
+
+model Contact {
+  debtCalculations DebtCalculation[]
+  id                String                @id @default(cuid())
+  tenantId          String
+  kind              ContactKind
+  isClient          Boolean               @default(false)
+  name              String
+  nickname          String?
+  code              String?
+  photoKey          String?
+  origin            String?
+  treatment         String?
+  birthDate         DateTime?             @db.Date
+  deathDate         DateTime?             @db.Date
+  isDeceased        Boolean               @default(false)
+  gender            String?
+  maritalStatus     String?
+  profession        String?
+  company           String?
+  economicActivity  String?
+  fatherName        String?
+  motherName        String?
+  birthplaceCity    String?
+  birthplaceCountry String?
+  nationality       String?
+  contactPerson     String?
+  contactRole       String?
+  simplesNacional   Boolean               @default(false)
+  comments          String?
+  phones            Json                  @default("[]")
+  emails            Json                  @default("[]")
+  websites          Json                  @default("[]")
+  addresses         Json                  @default("[]")
+  documents         Json                  @default("{}")
+  bankAccount       Json?
+  createdById       String
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+  deletedAt         DateTime?
+  parties           MatterParty[]
+  notifications     ContactNotification[]
+  honoraries        Honorary[]
+  expenses          Expense[]
+  bills             Bill[]
+  entries           FinancialEntry[]
+
+  @@index([tenantId, name])
+}
+
+model ContactNotification {
+  id         String    @id @default(cuid())
+  tenantId   String
+  contactId  String
+  type       String
+  email      String
+  lastSentAt DateTime?
+  isActive   Boolean   @default(true)
+  createdAt  DateTime  @default(now())
+  contact    Contact   @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, contactId])
+}
+
+// ----------------------------------------------------------------------------
+// PROCESSOS, CASOS, ATENDIMENTOS
+// ----------------------------------------------------------------------------
+
+enum MatterType {
+  LAWSUIT
+  CASE
+}
+
+enum MatterStatus {
+  ACTIVE
+  CLOSED
+}
+
+enum Visibility {
+  PUBLIC
+  PRIVATE
+  TEAM
+}
+
+model Folder {
+  id       String   @id @default(cuid())
+  tenantId String
+  name     String
+  number   String?
+  matters  Matter[]
+}
+
+model MatterRecordCounter {
+  tenantId String @id
+  value    Int    @default(0)
+}
+
+model Matter {
+  debtCalculations DebtCalculation[]
+  id              String           @id @default(cuid())
+  tenantId        String
+  recordNumber    Int              @default(dbgenerated())
+  type            MatterType
+  title           String
+  folderId        String?
+  status          MatterStatus     @default(ACTIVE)
+  instance        String?
+  cnjNumber       String?
+  courtId         String?
+  courtDivision   String?
+  courtBranch     String?
+  courtForum      String?
+  actionType      String?
+  tribunalUrl     String?
+  subject         String?
+  notes           String?
+  claimValue      Decimal?         @db.Decimal(14, 2)
+  convictionValue Decimal?         @db.Decimal(14, 2)
+  distributedAt   DateTime?        @db.Date
+  responsibleId   String
+  createdById     String
+  visibility      Visibility       @default(PUBLIC)
+  teamId          String?
+  isImportant     Boolean          @default(false)
+  isMonitored     Boolean          @default(false)
+  monitorStatus   String?
+  lastMovementAt  DateTime?
+  closedAt        DateTime?
+  parentMatterId  String?
+  honoraryBannerDismissed Boolean  @default(false)
+  fromConsultationId String?
+  version         Int              @default(1)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  deletedAt       DateTime?
+  folder          Folder?          @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  parentMatter    Matter?          @relation("Apensos", fields: [parentMatterId], references: [id], onDelete: SetNull)
+  attached        Matter[]         @relation("Apensos")
+  parties         MatterParty[]
+  instances       MatterInstance[]
+  movements       Movement[]
+  demands         Demand[]
+  activities      Activity[]
+  consultations   Consultation[]
+  documents       Document[]
+  honoraries      Honorary[]
+  expenses        Expense[]
+  entries         FinancialEntry[]
+  restrictedActivities    Activity[]     @relation("ActivityRestriction")
+  restrictedConsultations Consultation[] @relation("ConsultationRestriction")
+  restrictedDocuments     Document[]     @relation("DocumentRestriction")
+
+  @@index([tenantId, status])
+  @@unique([tenantId, recordNumber])
+  @@index([tenantId, lastMovementAt])
+}
+
+model MatterParty {
+  id           String  @id @default(cuid())
+  tenantId     String
+  matterId     String
+  contactId    String
+  roleId       String?
+  isClient     Boolean @default(false)
+  isMainClient Boolean @default(false)
+  matter       Matter  @relation(fields: [matterId], references: [id], onDelete: Cascade)
+  contact      Contact @relation(fields: [contactId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, contactId])
+  @@index([tenantId, matterId])
+}
+
+model MatterInstance {
+  id          String   @id @default(cuid())
+  tenantId    String
+  matterId    String
+  kind        String
+  parentId    String?
+  instance    String
+  courtId     String?
+  cnjNumber   String?
+  searchType  String?
+  status      String   @default("ACTIVE")
+  isMonitored Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  matter      Matter   @relation(fields: [matterId], references: [id], onDelete: Cascade)
+}
+
+model Movement {
+  sourceKey String?
+  provenance Json?
+  id              String   @id @default(cuid())
+  tenantId        String
+  matterId        String
+  instanceId      String?
+  source          String
+  occurredAt      DateTime
+  contentHtml     String
+  shareWithClient Boolean  @default(false)
+  responsibleId   String?
+  createdById     String?
+  createdAt       DateTime @default(now())
+  matter          Matter   @relation(fields: [matterId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, matterId, sourceKey])
+  @@index([tenantId, matterId, occurredAt])
+  @@index([tenantId, occurredAt])
+}
+
+model Demand {
+  id             String    @id @default(cuid())
+  tenantId       String
+  matterId       String
+  subject        String
+  originalValue  Decimal   @db.Decimal(14, 2)
+  baseDate       DateTime  @db.Date
+  indexCode      String?
+  interestType   Int?
+  interestPct    Decimal?  @db.Decimal(7, 4)
+  penaltyType    Int?
+  penaltyPct     Decimal?  @db.Decimal(7, 4)
+  risk           Int?
+  provisionPct   Decimal?  @db.Decimal(7, 4)
+  correctedValue Decimal?  @db.Decimal(14, 2)
+  correctedAt    DateTime?
+  matter         Matter    @relation(fields: [matterId], references: [id], onDelete: Cascade)
+}
+
+model Consultation {
+  id            String             @id @default(cuid())
+  tenantId      String
+  subject       String
+  status        String             @default("ACTIVE")
+  matterId      String?
+  /// Processo restrito excluído do qual o item foi desvinculado: só quem via o processo vê o item.
+  restrictedMatterId String?
+  clientIds     String[]
+  responsibleId String
+  createdById   String
+  closedAt      DateTime?
+  lastNoteAt    DateTime?
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+  deletedAt     DateTime?
+  matter        Matter?            @relation(fields: [matterId], references: [id], onDelete: SetNull)
+  restrictedMatter Matter?         @relation("ConsultationRestriction", fields: [restrictedMatterId], references: [id], onDelete: Restrict)
+  notes         ConsultationNote[]
+  activities    Activity[]
+  documents     Document[]
+  honoraries    Honorary[]
+  expenses      Expense[]
+
+  @@index([tenantId, lastNoteAt, createdAt])
+  @@index([tenantId, restrictedMatterId])
+}
+
+model ConsultationNote {
+  id             String       @id @default(cuid())
+  tenantId       String
+  consultationId String
+  contentHtml    String
+  authorId       String
+  occurredAt     DateTime     @default(now())
+  consultation   Consultation @relation(fields: [consultationId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, consultationId, occurredAt])
+}
+
+// ----------------------------------------------------------------------------
+// ATIVIDADES, KANBAN, WORKFLOWS
+// ----------------------------------------------------------------------------
+
+enum ActivityType {
+  TASK
+  EVENT
+  DEADLINE
+  HEARING
+  /// Registro: texto livre no processo, sem conclusão, prazo, alerta ou kanban.
+  RECORD
+}
+
+enum ActivityStatus {
+  OPEN
+  DONE
+  CANCELED
+}
+
+model TaskList {
+  id         String     @id @default(cuid())
+  tenantId   String
+  ownerId    String
+  name       String
+  isDefault  Boolean    @default(false)
+  sortOrder  Int        @default(0)
+  activities Activity[]
+
+  @@index([tenantId, ownerId])
+}
+
+model KanbanBoard {
+  id        String         @id @default(cuid())
+  tenantId  String
+  name      String
+  isDefault Boolean        @default(false)
+  createdAt DateTime       @default(now())
+  columns   KanbanColumn[]
+}
+
+model KanbanColumn {
+  id           String          @id @default(cuid())
+  tenantId     String
+  boardId      String
+  name         String
+  position     Int
+  mapsToStatus ActivityStatus?
+  board        KanbanBoard     @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  activities   Activity[]
+}
+
+model ActivityTitleItem {
+  id         String       @id @default(cuid())
+  tenantId   String
+  type       ActivityType
+  name       String
+  defaultDescription String?
+  activities Activity[]
+
+  @@unique([tenantId, type, name])
+}
+
+model Activity {
+  id                  String                @id @default(cuid())
+  tenantId            String
+  type                ActivityType
+  title               String
+  titleItemId         String?
+  description         String?
+  status              ActivityStatus        @default(OPEN)
+  priority            Int                   @default(0)
+  startAt             DateTime?
+  endAt               DateTime?
+  allDay              Boolean               @default(false)
+  dueDate             DateTime?             @db.Date
+  location            String?
+  modality            String?
+  courthouse          String?
+  courtRoom           String?
+  /// Link da sala virtual; só existe com modalidade Virtual ou Híbrida.
+  meetingUrl          String?
+  alertAmount         Int?
+  alertUnit           String?
+  /// Instante do alerta (`computeAlertAt`); índice parcial na migração, NULL quando não há o que avisar.
+  alertAt             DateTime?
+  alertSentAt         DateTime?
+  externalEmails      String[]
+  /// Responsável: um usuário OU uma equipe (exatamente um dos dois é preenchido).
+  responsibleId       String?
+  responsibleTeamId   String?
+  createdById         String
+  taskListId          String?
+  matterId            String?
+  /// Processo restrito excluído do qual o item foi desvinculado: só quem via o processo vê o item.
+  restrictedMatterId  String?
+  consultationId      String?
+  parentActivityId    String?
+  kanbanBoardId       String?
+  kanbanColumnId      String?
+  kanbanPosition      Int                   @default(0)
+  recurrenceRule      String?
+  recurrenceUntil     DateTime?
+  recurrenceParentId  String?
+  sourcePublicationId String?
+  sourceMovementId    String?
+  completedAt         DateTime?
+  completedById       String?
+  /// Resultado ao concluir ou motivo ao cancelar (opcionais); limpo ao reabrir.
+  completionResult    String?
+  version             Int                   @default(1)
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+  deletedAt           DateTime?
+  titleItem           ActivityTitleItem?    @relation(fields: [titleItemId], references: [id], onDelete: SetNull)
+  responsibleTeam     Team?                 @relation(fields: [responsibleTeamId], references: [id], onDelete: Restrict)
+  taskList            TaskList?             @relation(fields: [taskListId], references: [id], onDelete: SetNull)
+  matter              Matter?               @relation(fields: [matterId], references: [id], onDelete: SetNull)
+  restrictedMatter    Matter?               @relation("ActivityRestriction", fields: [restrictedMatterId], references: [id], onDelete: Restrict)
+  consultation        Consultation?         @relation(fields: [consultationId], references: [id], onDelete: SetNull)
+  kanbanColumn        KanbanColumn?         @relation(fields: [kanbanColumnId], references: [id], onDelete: SetNull)
+  participants        ActivityParticipant[]
+  attachments         ActivityAttachment[]
+  checklists          Checklist[]
+  comments            Comment[]
+
+  @@index([tenantId, titleItemId])
+  @@index([tenantId, type, status])
+  @@index([tenantId, responsibleId, startAt])
+  @@index([tenantId, dueDate])
+  @@index([tenantId, responsibleId, status, completedAt])
+  @@index([tenantId, responsibleTeamId, status])
+  @@index([tenantId, matterId])
+  @@index([tenantId, restrictedMatterId])
+}
+
+model ActivityAttachment {
+  id          String   @id @default(cuid())
+  tenantId    String
+  activityId  String
+  fileName    String
+  storageKey  String   @unique
+  mimeType    String
+  sizeBytes   Int
+  createdById String
+  createdAt   DateTime @default(now())
+  activity    Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, activityId, createdAt])
+}
+
+model ActivityParticipant {
+  activityId String
+  userId     String
+  tenantId   String
+  activity   Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+
+  @@id([activityId, userId])
+}
+
+model Checklist {
+  id         String   @id @default(cuid())
+  tenantId   String
+  activityId String
+  title      String
+  items      Json
+  createdAt  DateTime @default(now())
+  activity   Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, activityId])
+}
+
+model Comment {
+  id         String    @id @default(cuid())
+  tenantId   String
+  activityId String?
+  matterId   String?
+  authorId   String?
+  kind       String    @default("MANUAL")
+  text       String
+  mentions   String[]
+  createdAt  DateTime  @default(now())
+  activity   Activity? @relation(fields: [activityId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, createdAt])
+  @@index([tenantId, activityId, createdAt])
+}
+
+model Workflow {
+  id          String         @id @default(cuid())
+  tenantId    String
+  title       String
+  description String?
+  steps       WorkflowStep[]
+  createdAt   DateTime       @default(now())
+}
+
+model WorkflowStep {
+  id                String       @id @default(cuid())
+  tenantId          String
+  workflowId        String
+  position          Int
+  type              ActivityType @default(TASK)
+  title             String
+  offsetSign        Int
+  offsetDays        Int
+  businessDays      Boolean
+  baseDate          String
+  priority          Int          @default(0)
+  responsibleMode   String
+  responsibleUserId String?
+  workflow          Workflow     @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+}
+
+// ----------------------------------------------------------------------------
+// DOCUMENTOS
+// ----------------------------------------------------------------------------
+
+model Document {
+  signatureEnvelopes SignatureEnvelope[] @relation("SignatureSource")
+  signedEnvelope     SignatureEnvelope?  @relation("SignatureResult")
+  signatureSources   SignatureEnvelopeDocument[] @relation("SignatureDocumentSource")
+  signatureResult    SignatureEnvelopeDocument?  @relation("SignatureDocumentResult")
+  id                 String              @id @default(cuid())
+  tenantId           String
+  kind               String
+  description        String
+  url                String?
+  storageKey         String?
+  fileName           String?
+  mimeType           String?
+  sizeBytes          BigInt?
+  templateId         String?
+  contentHtml        String?
+  matterId           String?
+  /// Processo restrito excluído do qual o item foi desvinculado: só quem via o processo vê o item.
+  restrictedMatterId String?
+  consultationId     String?
+  contactId          String?
+  shareWithClient    Boolean             @default(false)
+  responsibleId      String
+  createdById        String
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  deletedAt          DateTime?
+  matter             Matter?             @relation(fields: [matterId], references: [id], onDelete: SetNull)
+  restrictedMatter   Matter?             @relation("DocumentRestriction", fields: [restrictedMatterId], references: [id], onDelete: Restrict)
+  consultation       Consultation?       @relation(fields: [consultationId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, createdAt, id])
+  @@index([tenantId, matterId])
+  @@index([tenantId, restrictedMatterId])
+}
+
+model DocumentTemplate {
+  id          String   @id @default(cuid())
+  tenantId    String
+  title       String
+  contentHtml String   @default("")
+  fileName    String   @default("")
+  storageKey  String?
+  sourceName  String?
+  sizeBytes   Int      @default(0)
+  customVariables Json @default("[]")
+  position    Int      @default(0)
+  authorId    String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model DigitalCertificate {
+  id          String    @id @default(cuid())
+  tenantId    String
+  label       String
+  storageKey  String
+  passwordEnc String
+  oabUf       String?
+  oabNumber   String?
+  expiresAt   DateTime?
+  createdAt   DateTime  @default(now())
+}
+
+// ----------------------------------------------------------------------------
+// FATURAMENTO E FINANCEIRO
+// ----------------------------------------------------------------------------
+
+model Honorary {
+  id               String    @id @default(cuid())
+  tenantId         String
+  kind             String
+  description      String
+  dueDate          DateTime? @db.Date
+  value            Decimal?  @db.Decimal(14, 2)
+  successPct       Decimal?  @db.Decimal(7, 4)
+  alertOnClose     Boolean   @default(false)
+  recurringMonthly Boolean   @default(false)
+  status           String    @default("TO_BILL")
+  receivedValue    Decimal?  @db.Decimal(14, 2)
+  matterId         String?
+  consultationId   String?
+  clientId         String
+  responsibleId    String
+  billId           String?
+  createdAt        DateTime  @default(now())
+  deletedAt        DateTime?
+  matter           Matter?   @relation(fields: [matterId], references: [id], onDelete: SetNull)
+  consultation     Consultation? @relation(fields: [consultationId], references: [id], onDelete: SetNull)
+  client           Contact   @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  bill             Bill?     @relation(fields: [billId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, matterId])
+}
+
+model Expense {
+  id             String    @id @default(cuid())
+  tenantId       String
+  kind           String
+  date           DateTime  @db.Date
+  value          Decimal   @db.Decimal(14, 2)
+  description    String
+  attachmentKeys String[]
+  status         String    @default("TO_REIMBURSE")
+  matterId       String?
+  consultationId String?
+  clientId       String
+  responsibleId  String
+  billId         String?
+  createdAt      DateTime  @default(now())
+  deletedAt      DateTime?
+  matter         Matter?   @relation(fields: [matterId], references: [id], onDelete: SetNull)
+  consultation   Consultation? @relation(fields: [consultationId], references: [id], onDelete: SetNull)
+  client         Contact   @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  bill           Bill?     @relation(fields: [billId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, matterId])
+}
+
+model FinancialAccount {
+  id                    String           @id @default(cuid())
+  tenantId              String
+  name                  String
+  kind                  String
+  isDefault             Boolean          @default(false)
+  isActive              Boolean          @default(true)
+  startDate             DateTime?        @db.Date
+  openingBalance        Decimal          @default(0) @db.Decimal(14, 2)
+  bankCode              String?
+  agency                String?
+  accountNumber         String?
+  managerContactId      String?
+  /// Provedor de cobrança credenciado (ASAAS | EFI); um por conta.
+  chargeProvider         String?
+  chargeEnabled          Boolean          @default(false)
+  /// Credencial cifrada (AES-GCM, AAD da conta). Asaas: a chave de API; Efí: JSON {clientId, clientSecret}.
+  chargeCredentialsEnc   String?
+  chargeWalletId         String?
+  chargeEnvironment      String?
+  chargeKeyLast4         String?
+  chargeStatus           String?
+  chargeWebhookId        String?
+  chargeWebhookTokenHash String?
+  chargeCredentialedAt   DateTime?
+  chargeLastCheckAt      DateTime?
+  chargeLastEventAt      DateTime?
+  chargeSettings         Json?
+  /// Certificado .p12 da API Pix da Efí (saldo, extrato), cifrado como a credencial (base64 do arquivo).
+  chargeCertificateEnc         String?
+  chargeCertificateExpiresAt   DateTime?
+  chargeCertificateFingerprint String?
+  /// Espelho local das cobranças (ProviderCharge): última sincronização e início do período coberto (AAAA-MM-DD).
+  chargeSyncedAt         DateTime?
+  chargeSyncFrom         String?
+  /// Extrato (ProviderStatementLine): última sincronização dos Pix da API Pix.
+  statementSyncedAt      DateTime?
+  entries               FinancialEntry[]
+}
+
+model FinancialCategory {
+  id            String           @id @default(cuid())
+  tenantId      String
+  name          String
+  color         String
+  parentId      String?
+  allowsEntries Boolean          @default(true)
+  isSystem      Boolean          @default(false)
+  defaultFor    String?
+  status        String           @default("ACTIVE")
+  entries       FinancialEntry[]
+}
+
+model CostCenter {
+  id       String           @id @default(cuid())
+  tenantId String
+  name     String
+  status   String           @default("ACTIVE")
+  entries  FinancialEntry[]
+}
+
+model FinancialEntry {
+  id                  String            @id @default(cuid())
+  tenantId            String
+  direction           String
+  kind                String
+  settled             Boolean           @default(false)
+  dueDate             DateTime          @db.Date
+  settledAt           DateTime?         @db.Date
+  counterpartId       String?
+  description         String
+  value               Decimal           @db.Decimal(14, 2)
+  documentNumber      String?
+  attachmentKeys      String[]          @default([])
+  categoryId          String
+  costCenterId        String?
+  accountId           String
+  matterId            String?
+  recurringMonthly    Boolean           @default(false)
+  recurrenceGroupId   String?
+  transferId          String?
+  billId              String?
+  /// Cobrança no provedor da conta (chargeProvider): identificador remoto e situação no vocabulário canônico.
+  chargeProvider      String?
+  chargeExternalId    String?
+  boletoUrl           String?
+  pixPayload          String?
+  chargeStatus        String?
+  chargeBillingType   String?
+  chargeUrl           String?
+  identificationField String?
+  pixExpiresAt        DateTime?
+  chargePaidValue     Decimal?          @db.Decimal(14, 2)
+  chargeNetValue      Decimal?          @db.Decimal(14, 2)
+  /// Data do último evento do provedor que alterou o estado da cobrança (guarda de ordem dos webhooks).
+  chargeLastEventAt   DateTime?
+  createdById         String
+  createdAt           DateTime          @default(now())
+  deletedAt           DateTime?
+  counterpart         Contact?          @relation(fields: [counterpartId], references: [id], onDelete: SetNull)
+  category            FinancialCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  costCenter          CostCenter?       @relation(fields: [costCenterId], references: [id], onDelete: SetNull)
+  account             FinancialAccount  @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  matter              Matter?           @relation(fields: [matterId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, dueDate])
+  @@index([tenantId, chargeExternalId])
+}
+
+model Transfer {
+  id             String   @id @default(cuid())
+  tenantId       String
+  fromAccountId  String
+  toAccountId    String
+  date           DateTime @db.Date
+  value          Decimal  @db.Decimal(14, 2)
+  documentNumber String?
+  description    String
+  responsibleId  String
+  createdAt      DateTime @default(now())
+}
+
+model Bill {
+  id                  String      @id @default(cuid())
+  tenantId            String
+  number              Int
+  clientId            String
+  issueDate           DateTime    @db.Date
+  dueDate             DateTime    @db.Date
+  grossValue          Decimal     @db.Decimal(14, 2)
+  taxes               Json
+  netValue            Decimal     @db.Decimal(14, 2)
+  status              String
+  paidAt              DateTime?
+  entryId             String?
+  chargeProvider      String?
+  chargeExternalId    String?
+  chargeStatus        String?
+  chargeLastEventAt   DateTime?
+  chargeUrl           String?
+  boletoUrl           String?
+  identificationField String?
+  pixPayload          String?
+  notes               String?
+  createdAt           DateTime    @default(now())
+  client              Contact     @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  honoraries          Honorary[]
+  expenses            Expense[]
+
+  @@unique([tenantId, number])
+}
+
+// ----------------------------------------------------------------------------
+// PUBLICAÇÕES, MONITORAMENTO, ALERTAS, COMUNICAÇÃO
+// ----------------------------------------------------------------------------
+
+model PublicationSearch {
+  lastSyncAt DateTime?
+  id           String   @id @default(cuid())
+  tenantId     String
+  kind         String   @default("DIARIO") // DIARIO | INTIMACAO
+  personKind   String
+  name         String
+  homonymRisk  Boolean
+  oabNumber    String?
+  oabUf        String?
+  cpf          String?
+  scope        String
+  states       String[]
+  courtCodes   String[]
+  recipientIds String[]
+  isActive     Boolean  @default(true)
+  activeFrom   DateTime
+  createdAt    DateTime @default(now())
+
+  @@index([tenantId, isActive])
+}
+
+model Publication {
+  id           String    @id @default(cuid())
+  tenantId     String
+  searchId     String?
+  source       String
+  publishedAt  DateTime
+  journal      String?
+  content      String
+  cnjNumber    String?
+  status       String    @default("RECEIVED")
+  matterId     String?
+  treatedById  String?
+  treatedAt    DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([tenantId, status, publishedAt])
+}
+
+model LawsuitMonitor {
+  pausedAt DateTime?
+  autoImport Boolean @default(false)
+  autoImportPending Boolean @default(false)
+  modalityId String?
+  parameters Json?
+  searchGroupId String?
+  providerSearchId String?
+  searchAttempt Int @default(0)
+  startedAt DateTime?
+  finishedAt DateTime?
+  errorCode String?
+  errorMessage String?
+  updatedAt DateTime @default(now()) @updatedAt
+  id          String    @id @default(cuid())
+  tenantId    String
+  matterId    String?
+  mode        String
+  courtId     String?
+  cnjNumber   String?
+  oabNumber   String?
+  oabUf       String?
+  status      String
+  result      Json?
+  lastSyncAt  DateTime?
+  creditsUsed Int       @default(0)
+  createdById String?
+  createdAt   DateTime  @default(now())
+
+  @@index([tenantId])
+  @@index([status, updatedAt])
+}
+
+model Alert {
+  id        String    @id @default(cuid())
+  tenantId  String
+  userId    String
+  category  String
+  important Boolean   @default(false)
+  title     String
+  body      String?
+  link      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+  /// Processo usado para revalidar acesso, inclusive nos avisos individuais de audiência.
+  movementMatterId String?
+  /// matter:<id> reúne os andamentos comuns; movement:<id> isola cada andamento de audiência.
+  movementGroupKey String?
+  movementIds      String[] @default([])
+  handledMovementIds String[] @default([])
+
+  @@index([tenantId, userId, readAt])
+  @@index([tenantId, userId, createdAt, id], map: "Alert_tenant_user_created_idx")
+  @@index([tenantId, userId, movementMatterId])
+  @@unique([tenantId, userId, movementGroupKey])
+}
+
+/// Feedback sobre as sugestões de audiência extraídas dos andamentos (docs/SUGESTOES_AUDIENCIA.md).
+/// Um voto por usuário e andamento; o texto e os dados extraídos ficam guardados mesmo se o andamento sair.
+model HearingSuggestionFeedback {
+  id           String   @id @default(cuid())
+  tenantId     String
+  userId       String?
+  movementId   String?
+  alertId      String?
+  /// UP (sugestão certa) ou DOWN (sugestão errada).
+  vote         String
+  /// USER (polegar na badge), APPLIED (atividade criada/alterada pela badge) ou APPLIED_CORRECTED
+  /// (aplicada, mas o usuário trocou a data ou o horário extraídos).
+  source       String
+  /// Regra do extrator que escolheu a data (ex.: SCHEDULED/AGENDADA_PARA).
+  rule         String
+  action       String
+  /// Data/horário/ação da sugestão votada: um voto negativo só oculta a mesma sugestão.
+  signature    String
+  movementText String
+  /// Dados extraídos no momento do voto (detecção completa e confiança).
+  suggestion   Json
+  /// Data/horário confirmados na atividade, quando a sugestão foi aplicada.
+  appliedDate  String?
+  appliedTime  String?
+  activityId   String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([tenantId, userId, movementId])
+  @@index([tenantId, rule])
+  @@index([tenantId, movementId])
+}
+
+model OutboundMessage {
+  id        String    @id @default(cuid())
+  tenantId  String?
+  channel   String
+  to        String
+  template  String
+  subject   String?
+  payload   Json
+  status    String
+  error     String?
+  sentAt    DateTime?
+  createdAt DateTime  @default(now())
+  attempts  Int       @default(0)
+  lastAttemptAt DateTime?
+
+  @@index([status, createdAt])
+}
+
+enum SignatureEnvelopeStatus {
+  DRAFT // em preparação: signatários e campos editáveis
+  IN_PROGRESS // enviado; links válidos até `expiresAt`
+  COMPLETED // todos assinaram; o selo segue em `sealStatus`
+  REFUSED // um signatário recusou
+  CANCELED // cancelado pelo escritório
+  EXPIRED // prazo vencido antes de todos assinarem
+}
+
+enum SignatureSignerStatus {
+  PENDING // rascunho
+  WAITING_TURN // ordem sequencial: aguarda o grupo anterior
+  INVITED // link disponível (e convite enviado, quando por e-mail)
+  VIEWED // abriu o documento
+  SIGNED
+  REFUSED
+}
+
+enum SignatureDelivery {
+  EMAIL // o Orvya envia o convite
+  LINK // o escritório copia o link e entrega (WhatsApp, por exemplo)
+}
+
+enum SignatureFieldType {
+  SIGNATURE
+  INITIALS
+  DATE_SIGNED
+  FULL_NAME
+  CPF
+  TEXT
+}
+
+enum SignatureArtifactKind {
+  ORIGINAL // cópia do arquivo do documento no momento da preparação
+  PREPARED // PDF higienizado de cada documento, base da via final
+  COMBINED // todos os PREPARED em sequência, o que o signatário lê; só em envelopes com mais de um documento
+  FINAL // PDF de cada documento com os campos, o rodapé, o relatório e o selo PAdES
+  REPORT // relatório de assinaturas avulso do envelope, também selado
+}
+
+// Lado da foto do documento pessoal enviada pelo signatário (`SignatureIdPhoto`).
+enum SignatureIdPhotoSide {
+  FRONT
+  BACK
+}
+
+enum SignatureSealStatus {
+  PENDING // aguarda o worker (ou o certificado da plataforma)
+  READY
+  FAILED // tentativas esgotadas; o detalhe mostra `lastError`
+}
+
+model SignatureEnvelope {
+  id               String                  @id @default(cuid())
+  tenantId         String
+  tenant           Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  // Primeiro documento e sua via assinada. Todos estão em `documents`, com a ordem de leitura.
+  documentId       String
+  document         Document                @relation("SignatureSource", fields: [documentId], references: [id], onDelete: Cascade)
+  signedDocumentId String?                 @unique
+  signedDocument   Document?               @relation("SignatureResult", fields: [signedDocumentId], references: [id], onDelete: SetNull)
+  createdById      String? // remetente; sem FK para o envelope sobreviver à exclusão do usuário
+  title            String
+  message          String?
+  status           SignatureEnvelopeStatus @default(DRAFT)
+  sequential       Boolean                 @default(false) // ordem por grupos (`SignatureSigner.group`)
+  activeGroup      Int? // grupo que pode assinar agora (ordem sequencial)
+  expiresInDays    Int                     @default(30) // prazo escolhido no rascunho
+  expiresAt        DateTime?               @db.Timestamptz(3) // prazo dos links, fixado no envio
+  publicCode       String                  @unique // código de verificação do primeiro documento (rodapé, QR e /verificar)
+  pages            Json                    @default("[]") // páginas lidas pelo signatário, de todos os documentos em sequência: [{ w, h }] em pontos, como exibidas
+  fieldsVersion    Int                     @default(0) // trava otimista do editor de campos
+  sentAt           DateTime?               @db.Timestamptz(3)
+  quotaConsumedAt  DateTime?               @db.Timestamptz(3) // envio que contou na cota mensal do plano
+  completedAt      DateTime?               @db.Timestamptz(3)
+  canceledAt       DateTime?               @db.Timestamptz(3)
+  cancelReason     String?
+  refusedReason    String?
+  sealStatus       SignatureSealStatus?
+  sealInfo         Json? // { level, holder, issuer, icpBrasil, isTest, timestampAt }
+  attempts         Int                     @default(0)
+  nextAttemptAt    DateTime?               @db.Timestamptz(3) // fila do worker (selo do PDF final)
+  lastError        String?
+  finalNoticeDueAt DateTime?               @db.Timestamptz(3) // avisos do selo pendentes: gravado no commit READY, limpo quando saem
+  // Excluído da lista pelo escritório depois de enviado: a linha fica pela cota do mês, pela trilha
+  // e pela verificação pública da via assinada (o rascunho é apagado de vez).
+  deletedAt        DateTime?               @db.Timestamptz(3)
+  createdAt        DateTime                @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime                @updatedAt @db.Timestamptz(3)
+  documents        SignatureEnvelopeDocument[]
+  signers          SignatureSigner[]
+  fields           SignatureField[]
+  artifacts        SignatureArtifact[]
+  evidences        SignatureEvidence[]
+  idPhotos         SignatureIdPhoto[]
+
+  @@index([tenantId, createdAt])
+  @@index([tenantId, quotaConsumedAt])
+  @@index([documentId])
+  @@index([status, expiresAt])
+  @@index([finalNoticeDueAt])
+}
+
+// Documento de um envelope. Quem assina vê todas as páginas em sequência e assina uma vez; cada
+// documento gera a sua via selada, com o próprio código de verificação. `position` liga a linha aos
+// artefatos ORIGINAL, PREPARED e FINAL (`SignatureArtifact.position`).
+model SignatureEnvelopeDocument {
+  tenantId         String
+  id               String            @id @default(cuid())
+  envelopeId       String
+  envelope         SignatureEnvelope @relation(fields: [envelopeId], references: [id], onDelete: Cascade)
+  position         Int // ordem de leitura, a partir de 0
+  documentId       String
+  document         Document          @relation("SignatureDocumentSource", fields: [documentId], references: [id], onDelete: Cascade)
+  signedDocumentId String?           @unique
+  signedDocument   Document?         @relation("SignatureDocumentResult", fields: [signedDocumentId], references: [id], onDelete: SetNull)
+  title            String
+  publicCode       String            @unique // na posição 0, o mesmo código do envelope
+  pages            Int // páginas deste documento em `SignatureEnvelope.pages`
+  createdAt        DateTime          @default(now()) @db.Timestamptz(3)
+
+  @@unique([envelopeId, position])
+  @@unique([envelopeId, documentId])
+  @@index([tenantId])
+  @@index([documentId])
+}
+
+model SignatureSigner {
+  tenantId               String
+  id                     String                @id @default(cuid())
+  envelopeId             String
+  envelope               SignatureEnvelope     @relation(fields: [envelopeId], references: [id], onDelete: Cascade)
+  position               Int // ordem de exibição
+  group                  Int                   @default(1) // ordem sequencial: grupos assinam um após o outro
+  name                   String
+  email                  String? // obrigatório no convite por e-mail e no código por e-mail
+  cpf                    String? // só dígitos; o signatário sempre digita o CPF ao assinar e, se o escritório informou, precisa conferir
+  birthDate              DateTime?             @db.Date // digitada pelo signatário ao assinar (vazia em assinaturas anteriores à exigência)
+  delivery               SignatureDelivery     @default(LINK) // padrão: o escritório entrega o link manualmente
+  requireEmailCode       Boolean               @default(false)
+  // Exige a foto do documento pessoal (frente e verso, pela câmera) antes de assinar, no lugar da
+  // assinatura desenhada; a plataforma registra as imagens e o hash e confere automaticamente que
+  // são um documento com a foto do titular e o CPF lido, sem consultar bases oficiais (`SignatureIdPhoto`).
+  requireIdPhotos        Boolean               @default(false)
+  status                 SignatureSignerStatus @default(PENDING)
+  // O link guarda só o hash do token (`tokenHash`) para a busca e uma cópia cifrada (`tokenEnc`)
+  // para "copiar link" e reenviar o mesmo convite.
+  tokenHash              String?               @unique
+  tokenEnc               String?
+  tokenExpiresAt         DateTime?             @db.Timestamptz(3)
+  invitedAt              DateTime?             @db.Timestamptz(3)
+  lastInviteAt           DateTime?             @db.Timestamptz(3)
+  viewedAt               DateTime?             @db.Timestamptz(3)
+  signedAt               DateTime?             @db.Timestamptz(3)
+  refusedAt              DateTime?             @db.Timestamptz(3)
+  refusalReason          String?
+  signedIp               String?
+  signedUserAgent        String?
+  // Localização informada pelo navegador ao assinar, só com a autorização da pessoa: a situação
+  // (`SIGNATURE_LOCATION_STATUSES`) e, quando autorizada, as coordenadas WGS 84 e a precisão em metros.
+  signedLocationStatus   String?
+  signedLatitude         Float?
+  signedLongitude        Float?
+  signedLocationAccuracy Float?
+  consentVersion         String?
+  consentSha256          String?
+  signatureImage         Bytes? // PNG desenhado ou digitado (até 200 KB)
+  signatureImageSha256   String?
+  initialsImage          Bytes? // rubrica, quando há campos de rubrica
+  initialsImageSha256    String?
+  codeHash               String?
+  codeExpiresAt          DateTime?             @db.Timestamptz(3)
+  codeAttempts           Int                   @default(0)
+  codeSentAt             DateTime?             @db.Timestamptz(3)
+  codeVerifiedAt         DateTime?             @db.Timestamptz(3)
+  fields                 SignatureField[]
+  idPhotos               SignatureIdPhoto[]
+
+  @@index([tenantId])
+  @@index([envelopeId, position])
+  @@index([envelopeId, group])
+}
+
+// Coordenadas em pontos do PDF, origem no canto inferior esquerdo da página como exibida
+// (`/Rotate` aplicado), `page` a partir de 1: o mesmo espaço do editor do ODSign (`coordenadas.ts`).
+// `page` conta as páginas do envelope em sequência, as mesmas que o signatário lê.
+model SignatureField {
+  tenantId   String
+  id         String             @id @default(cuid())
+  envelopeId String
+  envelope   SignatureEnvelope  @relation(fields: [envelopeId], references: [id], onDelete: Cascade)
+  signerId   String
+  signer     SignatureSigner    @relation(fields: [signerId], references: [id], onDelete: Cascade)
+  type       SignatureFieldType
+  page       Int
+  x          Float
+  y          Float
+  w          Float
+  h          Float
+  required   Boolean            @default(true)
+  label      String? // texto livre: o que o signatário deve preencher
+  value      String?
+  filledAt   DateTime?          @db.Timestamptz(3)
+
+  @@index([tenantId])
+  @@index([envelopeId])
+  @@index([signerId])
+}
+
+model SignatureArtifact {
+  tenantId   String
+  id         String                @id @default(cuid())
+  envelopeId String
+  envelope   SignatureEnvelope     @relation(fields: [envelopeId], references: [id], onDelete: Cascade)
+  kind       SignatureArtifactKind
+  position   Int                   @default(0) // `SignatureEnvelopeDocument.position`; COMBINED e REPORT são do envelope (0)
+  storageKey String
+  sizeBytes  Int
+  mimeType   String
+  sha256     String
+  createdAt  DateTime              @default(now()) @db.Timestamptz(3)
+
+  @@unique([envelopeId, kind, position])
+  @@index([tenantId])
+  @@index([sha256])
+}
+
+// Foto do documento pessoal enviada pelo signatário em `/assinar/{token}` (um registro por lado).
+// O arquivo é do escritório do envelope (`FileObject` DOCUMENT, sem documento); trocar a foto antes
+// de assinar substitui o arquivo, e a trilha guarda o hash de cada envio. Gatilhos da migração
+// `signature_id_photos`: mesmo escritório e mesmo envelope; o arquivo substituído ou órfão sai.
+model SignatureIdPhoto {
+  tenantId   String
+  id         String               @id @default(cuid())
+  envelopeId String
+  envelope   SignatureEnvelope    @relation(fields: [envelopeId], references: [id], onDelete: Cascade)
+  signerId   String
+  signer     SignatureSigner      @relation(fields: [signerId], references: [id], onDelete: Cascade)
+  side       SignatureIdPhotoSide
+  storageKey String
+  sha256     String
+  mimeType   String
+  size       Int
+  uploadedAt DateTime             @db.Timestamptz(3)
+  // Conferência automática da imagem (`id-document.ts`): tipo, termos lidos, CPFs e rosto.
+  analysis   Json?
+
+  @@unique([signerId, side])
+  @@index([tenantId])
+  @@index([envelopeId])
+}
+
+// Trilha de evidências encadeada por hash (cada registro guarda o hash do anterior). Só inserção:
+// o gatilho da migração impede UPDATE; DELETE só pela cascata do envelope.
+model SignatureEvidence {
+  tenantId   String
+  id         String            @id @default(cuid())
+  envelopeId String
+  envelope   SignatureEnvelope @relation(fields: [envelopeId], references: [id], onDelete: Cascade)
+  seq        Int
+  type       String
+  actor      String? // "office:<userId>", "signer:<signerId>" ou "system"
+  payload    Json              @default("{}")
+  text       String
+  ip         String?
+  userAgent  String?
+  occurredAt DateTime          @db.Timestamptz(3)
+  prevHash   String
+  hash       String
+
+  @@unique([envelopeId, seq])
+  @@index([tenantId])
+}
+
+enum IndexRole {
+  CORRECTION
+  INTEREST_RATE
+  AUXILIARY
+}
+
+enum IndexPeriodicity {
+  MONTHLY
+  DAILY
+  EVENT
+}
+
+enum IndexUnit {
+  PCT_MONTH
+  PCT_DAY
+  PCT_YEAR
+}
+
+enum IndexSyncTrigger {
+  SCHEDULE
+  MANUAL
+  BACKFILL
+}
+
+enum IndexSyncStatus {
+  RUNNING
+  NO_CHANGE
+  UPDATED
+  REVISED
+  FAILED
+}
+
+model IndexSource {
+  code     String          @id // IBGE, FGV, FIPE, BCB, RULE, SEED
+  name     String
+  homepage String?
+  indices  MonetaryIndex[]
+}
+
+model MonetaryIndex {
+  code               String                    @id // IndexCode ou série de juros (ex.: IPCA, TAXA_LEGAL)
+  label              String // rótulo da série (ex.: "IPCA (IBGE)")
+  role               IndexRole
+  periodicity        IndexPeriodicity
+  unit               IndexUnit
+  sourceCode         String
+  source             IndexSource               @relation(fields: [sourceCode], references: [code], onDelete: NoAction)
+  sourceRef          String // SIDRA:1737/v63, SGS:433, DERIVED:IPCA_15, SEED
+  fallbackRef        String? // SGS:433
+  firstDate          DateTime                  @db.Date // início da série (competência = dia 01)
+  coveredThrough     DateTime?                 @db.Date // último dia coberto; null = sem dados
+  autoSync           Boolean                   @default(true)
+  revisionWindowDays Int                       @default(400)
+  seriesVersion      Int                       @default(0) // incrementa a cada alteração de valores
+  updatedAt          DateTime                  @updatedAt @db.Timestamptz(3)
+  values             MonetaryIndexValue[]
+  derivedFrom        MonetaryIndexDependency[] @relation("DerivedIndex")
+  dependents         MonetaryIndexDependency[] @relation("SourceIndex")
+  syncJobs           IndexSyncJob[]
+  calculations       DebtCalculation[]
+}
+
+// séries derivadas: recalculadas quando uma série de origem muda
+model MonetaryIndexDependency {
+  indexCode String // série derivada
+  dependsOn String // série de origem
+  index     MonetaryIndex @relation("DerivedIndex", fields: [indexCode], references: [code], onDelete: NoAction)
+  source    MonetaryIndex @relation("SourceIndex", fields: [dependsOn], references: [code], onDelete: NoAction)
+
+  @@id([indexCode, dependsOn])
+}
+
+model MonetaryIndexValue {
+  indexCode String
+  index     MonetaryIndex @relation(fields: [indexCode], references: [code], onDelete: NoAction)
+  refDate   DateTime      @db.Date // competência (dia 01), dia útil ou data de vigência (meta SELIC)
+  value     String // percentual EXATO em texto decimal com ponto (ex.: "0.56" = 0,56%)
+  sourceRef String // SGS:433, SIDRA:1737/v63, DERIVED, MANUAL, SEED
+  fetchedAt DateTime      @default(now()) @db.Timestamptz(3)
+
+  @@id([indexCode, refDate])
+}
+
+model MonetaryIndexValueHistory {
+  id            String   @id @default(cuid())
+  indexCode     String
+  refDate       DateTime @db.Date
+  oldValue      String? // null = inserção
+  newValue      String
+  seriesVersion Int
+  syncJobId     String?
+  changedAt     DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([indexCode, refDate])
+}
+
+model CurrencyReform {
+  startDate    DateTime @id @db.Date
+  fromCurrency String
+  toCurrency   String
+  divisor      String // texto decimal exato (ex.: "2750")
+}
+
+model IndexSyncJob {
+  id            String           @id @default(cuid())
+  indexCode     String
+  index         MonetaryIndex    @relation(fields: [indexCode], references: [code], onDelete: NoAction)
+  trigger       IndexSyncTrigger
+  startedAt     DateTime         @default(now()) @db.Timestamptz(3)
+  finishedAt    DateTime?        @db.Timestamptz(3)
+  status        IndexSyncStatus
+  requestUrl    String?
+  payloadSha256 String?
+  rowsInserted  Int              @default(0)
+  rowsRevised   Int              @default(0)
+  error         String? // frase curta em português (mostrada no painel)
+
+  @@index([indexCode, startedAt(sort: Desc)])
+  @@index([startedAt(sort: Desc)])
+}
+
+// ---------- Cálculos: cálculos salvos (por escritório) ----------
+enum DebtCalculationStatus {
+  DRAFT
+  COMPUTED
+  STALE
+}
+
+enum CalcArticle523Mode {
+  NONE
+  FINE
+  FINE_AND_FEES
+}
+
+enum CalcItemKind {
+  DEBIT
+  COST
+}
+
+model DebtCalculation {
+  id                   String                  @id @default(cuid())
+  tenantId             String
+  tenant               Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  createdById          String?
+  createdBy            User?                   @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  matterId             String?
+  matter               Matter?                 @relation(fields: [matterId], references: [id], onDelete: SetNull)
+  contactId             String?
+  contact              Contact?                 @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  description          String                  @default("") @db.VarChar(400)
+  updateDate           DateTime                @db.Date
+  indexCode            String
+  index                MonetaryIndex           @relation(fields: [indexCode], references: [code], onDelete: NoAction)
+  deflate              Boolean                 @default(false)
+  interestRule         Json // InterestRule
+  penalty              Json // Penalty
+  attorneyFee          Json // AttorneyFee
+  article523           CalcArticle523Mode      @default(NONE)
+  freeFieldDescription String?                 @db.VarChar(100)
+  freeFieldValue       Decimal?                @db.Decimal(17, 2) // null = sem campo livre
+  status               DebtCalculationStatus   @default(DRAFT)
+  createdAt            DateTime                @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime                @updatedAt @db.Timestamptz(3)
+  items                DebtCalculationItem[]
+  results              DebtCalculationResult[]
+
+  @@unique([id, tenantId])
+  @@index([tenantId, updatedAt(sort: Desc)])
+  @@index([tenantId, matterId])
+  @@index([tenantId, contactId])
+  @@index([matterId])
+  @@index([contactId])
+}
+
+model DebtCalculationItem {
+  tenantId String
+  id            String          @id @default(cuid())
+  calculationId String
+  calculation   DebtCalculation @relation(fields: [calculationId, tenantId], references: [id, tenantId], onDelete: Cascade)
+  seq           Int // 1 a 480
+  date          DateTime?       @db.Date
+  value         Decimal?        @db.Decimal(17, 2)
+  interestFrom  DateTime?       @db.Date
+  description   String          @default("") @db.VarChar(50)
+  kind          CalcItemKind    @default(DEBIT)
+
+  @@unique([calculationId, seq])
+}
+
+model DebtCalculationResult {
+  tenantId String
+  id                String          @id @default(cuid())
+  calculationId     String
+  calculation       DebtCalculation @relation(fields: [calculationId, tenantId], references: [id, tenantId], onDelete: Cascade)
+  computedAt        DateTime        @default(now()) @db.Timestamptz(3)
+  engineVersion     String
+  inputSnapshot     Json // CalculationInput normalizado
+  resultJson        Json // CalculationResult
+  indexVersions     Json // {"IPCA": 412, "TAXA_LEGAL": 88}
+  grandTotal        String // TOTAL exato (texto decimal)
+  grandTotalDisplay String // TOTAL com 2 casas (roundDisplay), usado na lista
+
+  @@index([calculationId, computedAt(sort: Desc)])
+}
+
+model CalculationSyncState {
+  key String @id
+  value Json
+  updatedAt DateTime @updatedAt
+}
+
+// API Buscas nativa — restauração dos modelos operacionais e cota por CNJ.
+
+enum PublicCourt {
+  TJPR
+  TJSC
+  TJRS
+  TJSP
+  TJPR_PROJUDI
+  TJAC
+  TJAL
+  TJAP
+  TJAM
+  TJBA
+  TJCE
+  TJES
+  TJGO
+  TJMA
+  TJMT
+  TJMS
+  TJMG
+  TJPA
+  TJPB
+  TJPE
+  TJPI
+  TJRJ
+  TJRN
+  TJRO
+  TJRR
+  TJSE
+  TJTO
+  TJDFT // Tribunal de Justiça do Distrito Federal e Territórios (PJe): J.TR 8.07
+  JFPR // Justiça Federal do Paraná (TRF4, eproc): número J.TR 4.04, origem 70xx
+  JFSC // Justiça Federal de Santa Catarina (TRF4, eproc): origem 72xx
+  JFRS // Justiça Federal do Rio Grande do Sul (TRF4, eproc): origem 71xx
+  TRF1 // Justiça Federal da 1ª Região, 1º grau (PJe da região): J.TR 4.01, sem as origens 38xx
+  JFRJ // Justiça Federal do Rio de Janeiro (TRF2, eproc): origem 51xx
+  JFES // Justiça Federal do Espírito Santo (TRF2, eproc): origem 50xx
+  TRF3 // Justiça Federal da 3ª Região, 1º grau (PJe da região, SP e MS): J.TR 4.03
+  TRF5 // Justiça Federal da 5ª Região, 1º grau (PJe 2.x da região): J.TR 4.05
+  JFMG // Justiça Federal de Minas Gerais (TRF6, eproc e PJe legado): 4.06.38xx e 4.01.38xx
+  TRT1 // TRT da 1ª Região (RJ), PJe-JT: J.TR 5.01
+  TRT2 // TRT da 2ª Região (SP: capital, Grande SP e Baixada Santista), PJe-JT: J.TR 5.02
+  TRT3 // TRT da 3ª Região (MG), PJe-JT: J.TR 5.03
+  TRT4 // TRT da 4ª Região (RS), PJe-JT: J.TR 5.04
+  TRT5 // TRT da 5ª Região (BA), PJe-JT: J.TR 5.05
+  TRT6 // TRT da 6ª Região (PE), PJe-JT: J.TR 5.06
+  TRT7 // TRT da 7ª Região (CE), PJe-JT: J.TR 5.07
+  TRT8 // TRT da 8ª Região (PA e AP), PJe-JT: J.TR 5.08
+  TRT9 // TRT da 9ª Região (PR), PJe-JT: J.TR 5.09
+  TRT10 // TRT da 10ª Região (DF e TO), PJe-JT: J.TR 5.10
+  TRT11 // TRT da 11ª Região (AM e RR), PJe-JT: J.TR 5.11
+  TRT12 // TRT da 12ª Região (SC), PJe-JT: J.TR 5.12
+  TRT13 // TRT da 13ª Região (PB), PJe-JT: J.TR 5.13
+  TRT14 // TRT da 14ª Região (RO e AC), PJe-JT: J.TR 5.14
+  TRT15 // TRT da 15ª Região (SP: interior, sede em Campinas), PJe-JT: J.TR 5.15
+  TRT16 // TRT da 16ª Região (MA), PJe-JT: J.TR 5.16
+  TRT17 // TRT da 17ª Região (ES), PJe-JT: J.TR 5.17
+  TRT18 // TRT da 18ª Região (GO), PJe-JT: J.TR 5.18
+  TRT19 // TRT da 19ª Região (AL), PJe-JT: J.TR 5.19
+  TRT20 // TRT da 20ª Região (SE), PJe-JT: J.TR 5.20
+  TRT21 // TRT da 21ª Região (RN), PJe-JT: J.TR 5.21
+  TRT22 // TRT da 22ª Região (PI), PJe-JT: J.TR 5.22
+  TRT23 // TRT da 23ª Região (MT), PJe-JT: J.TR 5.23
+  TRT24 // TRT da 24ª Região (MS), PJe-JT: J.TR 5.24
+  TRF2 // Tribunal Regional Federal da 2ª Região, 2º grau (eproc): 4.02.0000
+  TRF4 // Tribunal Regional Federal da 4ª Região, 2º grau (Consulta Unificada e eproc): 4.04.0000
+  TRF6 // Tribunal Regional Federal da 6ª Região, 2º grau (eproc): 4.06.0000
+  STJ // Superior Tribunal de Justiça (Consulta processual): ações originárias 3.00 e recursos com o número da origem
+  TST // Tribunal Superior do Trabalho (PJe, API do PJe-JT com o grau 3): 5.00 e recursos dos TRTs
+  CNJ // Conselho Nacional de Justiça (PJe da Corregedoria Nacional): 2.00
+}
+
+enum PublicLookupKind {
+  LOOKUP // busca pelo número na Consultar processos
+  MONITORING // coleta automática de andamentos
+  TEST // "Testar conexão" do painel (fora das estatísticas de uso)
+  ENRICHMENT // enriquecimento depois do cadastro (item 1.3 do plano de buscas)
+}
+
+enum PublicLookupOutcome {
+  SUCCESS
+  NOT_FOUND
+  ERROR
+}
+
+enum PublicCaptchaOutcome {
+  NONE // a consulta não pediu CAPTCHA
+  SOLVED
+  FAILED // o provedor não resolveu ou o tribunal recusou o código
+  SKIPPED // pedido, mas a resolução automática está desligada (ou o 2Captcha indisponível)
+  REUSED // PJe-JT: token de um CAPTCHA anterior aceito pela API, sem nova resolução (src/server/publicCourts/captchaTokens.ts)
+}
+
+enum PublicFallbackOutcome {
+  SUCCESS
+  NOT_FOUND
+  ERROR
+  UNAVAILABLE // JUS.BR desligado, sem conta ou suspenso: nada foi consultado
+}
+
+enum CaptchaSolveStatus {
+  PENDING // intenção persistida antes de criar a tarefa; taskId assim que conhecido
+  UNKNOWN // criação de resultado incerto: não repetir automaticamente
+  SOLVED
+  FAILED // erro do provedor (sem saldo, sem solução, tempo esgotado)
+  REJECTED // resolvido, mas o tribunal recusou o código (informado ao provedor)
+}
+
+enum ServiceName {
+  APP
+  WORKER
+  DATABASE
+  AGENT
+  STORAGE
+  EMAIL
+  GOOGLE // Google (login)
+  GOOGLE_CALENDAR // Google Agenda
+  CEP
+  CNPJ
+  SGT
+  DJEN
+  JUSBR // consulta de processos do JUS.BR (PDPJ): sinal, limitador e métricas
+  DATAJUD // API pública do DataJud (CNJ): sinal, limitador e métricas (item 1.5 do plano de buscas)
+  CNJ_DAILY_LIST // lista diária de processos modificados do CNJ (item 3.1 do plano de buscas)
+  ASAAS
+  CONVERTER
+  INDICES
+  BACKUP // backup do PostgreSQL local (pgBackRest), gravado pelo bin/orvya backup
+  TERMINAL // gateway SSH do painel (serviço terminal-gateway)
+  PUBLIC_TJPR // consulta pública do TJPR (eproc, 1º grau): sinal e limitador próprio (ApiRateState)
+  PUBLIC_TJSC // consulta pública do TJSC (eproc, 1º grau)
+  PUBLIC_TJRS // consulta pública do TJRS (eproc, 1º grau)
+  PUBLIC_TJSP // consulta pública do TJSP (e-SAJ, 1º grau)
+  PUBLIC_TJPR_PROJUDI // consulta pública do TJPR no Projudi (1º grau, números que não começam com 6)
+  TWOCAPTCHA // resolução de CAPTCHA (2Captcha) usada pelas consultas públicas
+  PUBLIC_TJAC
+  PUBLIC_TJAL
+  PUBLIC_TJAP
+  PUBLIC_TJAM
+  PUBLIC_TJBA
+  PUBLIC_TJCE
+  PUBLIC_TJES
+  PUBLIC_TJGO
+  PUBLIC_TJMA
+  PUBLIC_TJMT
+  PUBLIC_TJMS
+  PUBLIC_TJMG
+  PUBLIC_TJPA
+  PUBLIC_TJPB
+  PUBLIC_TJPE
+  PUBLIC_TJPI
+  PUBLIC_TJRJ
+  PUBLIC_TJRN
+  PUBLIC_TJRO
+  PUBLIC_TJRR
+  PUBLIC_TJSE
+  PUBLIC_TJTO
+  PUBLIC_TJDFT // consulta do TJDFT (PJe, API sem CAPTCHA, 16/10/2026), desligada por padrão
+  PUBLIC_JFPR // consulta da JFPR (TRF4, 1º grau): sinal e limitador próprio
+  PUBLIC_JFSC
+  PUBLIC_JFRS
+  PUBLIC_TRF1 // consultas de 1º grau das demais regiões da Justiça Federal (16/10/2026), desligadas por padrão
+  PUBLIC_JFRJ
+  PUBLIC_JFES
+  PUBLIC_TRF3
+  PUBLIC_TRF5
+  PUBLIC_JFMG
+  PUBLIC_TRT1 // consultas de 1º grau dos TRTs (PJe-JT), uma por regional, desligadas por padrão
+  PUBLIC_TRT2
+  PUBLIC_TRT3
+  PUBLIC_TRT4
+  PUBLIC_TRT5
+  PUBLIC_TRT6
+  PUBLIC_TRT7
+  PUBLIC_TRT8
+  PUBLIC_TRT9
+  PUBLIC_TRT10
+  PUBLIC_TRT11
+  PUBLIC_TRT12
+  PUBLIC_TRT13
+  PUBLIC_TRT14
+  PUBLIC_TRT15
+  PUBLIC_TRT16
+  PUBLIC_TRT17
+  PUBLIC_TRT18
+  PUBLIC_TRT19
+  PUBLIC_TRT20
+  PUBLIC_TRT21
+  PUBLIC_TRT22
+  PUBLIC_TRT23
+  PUBLIC_TRT24
+  PUBLIC_TRF2 // conectores do próprio tribunal (2º grau) das regiões com seções (17/10/2026), desligados por padrão
+  PUBLIC_TRF4
+  PUBLIC_TRF6
+  PUBLIC_STJ // tribunais superiores e conselho (21/10/2026), desligados por padrão
+  PUBLIC_TST
+  PUBLIC_CNJ
+  PUBLIC_TJPR_G2 // ritmo e circuito do perfil de 2º grau do conector (17/10/2026)
+  PUBLIC_TJSC_G2
+  PUBLIC_TJRS_G2
+  PUBLIC_TJSP_G2
+  PUBLIC_TJAC_G2
+  PUBLIC_TJAL_G2
+  PUBLIC_TJAP_G2
+  PUBLIC_TJAM_G2
+  PUBLIC_TJBA_G2
+  PUBLIC_TJCE_G2
+  PUBLIC_TJMA_G2
+  PUBLIC_TJMS_G2
+  PUBLIC_TJMG_G2
+  PUBLIC_TJPB_G2
+  PUBLIC_TJPE_G2
+  PUBLIC_TJRJ_G2
+  PUBLIC_TJRN_G2
+  PUBLIC_TJRO_G2
+  PUBLIC_TJDFT_G2
+  PUBLIC_TRF1_G2
+  PUBLIC_TRF3_G2
+  PUBLIC_TRF5_G2
+}
+
+model ApiRateState {
+  service             ServiceName @id
+  nextAllowedAt       DateTime    @default(now()) @db.Timestamptz(3) // próxima vaga (ritmo)
+  pausedUntil         DateTime?   @db.Timestamptz(3) // 429 ou janela esgotada: pausa global pelo prazo mais restritivo
+  intervalMs          Int         @default(3000) // ritmo global da conta (Comunica: cabeçalhos; JUS.BR: fixo ou adaptativo)
+  reducedUntil        DateTime?   @db.Timestamptz(3) // até 10 min depois da pausa de um 429: intervalo dobrado
+  lastLimit           Int? // último x-ratelimit-limit (vale por 24 h sem nova resposta com ele)
+  lastRemaining       Int? // último x-ratelimit-remaining (vale só na janela em que chegou)
+  windowStartedAt     DateTime?   @db.Timestamptz(3) // legado, sem uso (sai numa migração futura, depois que nenhum processo antigo a lê)
+  windowRequests      Int         @default(0) // legado, sem uso
+  calmStreak          Int         @default(0) // JUS.BR com ritmo adaptativo: respostas 2xx seguidas desde o último ajuste (10 encurtam o intervalo)
+  floorMs             Int? // JUS.BR: piso aprendido do intervalo global (intervalo da recusa × 1,25), até `floorUntil`
+  floorUntil          DateTime?   @db.Timestamptz(3)
+  recentRefusals      Json        @default("[]") // JUS.BR: instantes das recusas de consulta (403 com a conta ativa) nos últimos 10 min
+  rateLimitStreak     Int         @default(0) // 429 seguidos (em 10 min): a pausa dobra a cada um, até 15 min
+  consecutiveFailures Int         @default(0) // timeouts, 5xx e respostas inválidas seguidas
+  circuitOpenUntil    DateTime?   @db.Timestamptz(3) // 5 falhas seguidas: circuito aberto por 5 min
+  inFlight            Json        @default("[]") // vagas em uso: [{ id, until, generation, probe, diagnostic, recover }] (expiram sozinhas)
+  highWaitUntil       DateTime?   @db.Timestamptz(3) // ação do usuário esperando: a rotina cede a vaga
+  accessBlockedStatus Int? // 401/403: suspensão global até diagnóstico e teste administrativo
+  accessBlockedAt     DateTime?   @db.Timestamptz(3)
+  circuitGeneration   Int         @default(0) // respostas antigas não fecham um circuito novo
+  lastResetAt         DateTime?   @db.Timestamptz(3) // reset informado em header padronizado
+  rateHeaders         Json        @default("{}") // headers de controle de taxa da última resposta que os trouxe: { values, unknown, at }
+  recentRequests      Json        @default("[]") // reservas nos últimos 60 s, pelo relógio do banco
+  updatedAt           DateTime    @updatedAt @db.Timestamptz(3)
+}
+
+model ApiRateMetric {
+  service       ServiceName
+  minute        DateTime    @db.Timestamptz(0)
+  requests      Int         @default(0)
+  rateLimited   Int         @default(0) // respostas 429
+  failures      Int         @default(0) // timeouts, 5xx e respostas inválidas
+  totalMs       Int         @default(0) // soma dos tempos de resposta
+  responses     Int         @default(0)
+  statusCounts  Json        @default("{}")
+  retries       Int         @default(0)
+  timeouts      Int         @default(0)
+  circuitOpened Int         @default(0)
+  circuitClosed Int         @default(0)
+  cacheHits     Int         @default(0)
+  cacheMisses   Int         @default(0)
+  coalesced     Int         @default(0)
+
+  @@id([service, minute])
+}
+
+model PublicLookupEvent {
+  id           String                 @id @default(cuid())
+  court        PublicCourt
+  kind         PublicLookupKind
+  outcome      PublicLookupOutcome
+  errorCode    String?                @db.VarChar(40)
+  message      String?                @db.VarChar(300)
+  durationMs   Int                    @default(0)
+  captcha      PublicCaptchaOutcome   @default(NONE)
+  fallback     PublicFallbackOutcome?
+  fallbackMs   Int?
+  movements    Int?
+  tenantId     String? // sem FK: o registro sobrevive à exclusão do escritório
+  numberDigits String?                @db.VarChar(20)
+  httpRequests Int                    @default(0)
+  grade        String?                @db.VarChar(4) // instância consultada: G1, G2, TR ou SUP (tribunal superior e conselho; nulo nos registros anteriores = G1)
+  createdAt    DateTime               @default(now()) @db.Timestamptz(3)
+
+  @@index([court, createdAt])
+  @@index([createdAt])
+}
+
+model CaptchaSolve {
+  id           String             @id @default(cuid())
+  collectionId String?            @db.VarChar(64)
+  court        PublicCourt?
+  kind         String             @db.VarChar(30) // IMAGE | TURNSTILE | RECAPTCHA_V2 | RECAPTCHA_V3
+  /// Finalidade (item 2.3 do plano de buscas): LOOKUP (busca manual), MONITORING (só com sinal de
+  /// mudança), ENRICHMENT (fatia do orçamento) ou TEST; vazio nos registros anteriores.
+  purpose      String?            @db.VarChar(20)
+  status       CaptchaSolveStatus
+  errorCode    String?            @db.VarChar(60)
+  costUsd      Decimal?           @db.Decimal(10, 5)
+  durationMs   Int                @default(0)
+  taskId       String?            @db.VarChar(40)
+  createdAt    DateTime           @default(now()) @db.Timestamptz(3)
+
+  @@index([createdAt])
+  @@index([court, createdAt])
+  @@index([collectionId, createdAt])
+}
+
+model PublicCollection {
+  id           String   @id @db.VarChar(64)
+  source       String   @db.VarChar(80)
+  numberDigits String   @db.VarChar(20)
+  payload      Json
+  collectedAt  DateTime @db.Timestamptz(3)
+  expiresAt    DateTime @db.Timestamptz(3)
+
+  @@index([expiresAt])
+  @@index([source, numberDigits])
+}
+
+model PublicCollectionUse {
+  id             String           @id @default(cuid())
+  collectionId   String           @db.VarChar(64)
+  source         String           @db.VarChar(80)
+  numberDigits   String           @db.VarChar(20)
+  tenantId       String?
+  kind           PublicLookupKind
+  reused         Boolean          @default(false)
+  captchaAvoided Boolean          @default(false)
+  collectedAt    DateTime         @db.Timestamptz(3)
+  createdAt      DateTime         @default(now()) @db.Timestamptz(3)
+
+  @@index([source, createdAt])
+  @@index([collectionId, collectedAt])
+}
+
+model WorkerLease {
+  name       String   @id
+  holder     String // instância que detém o lease
+  token      String // identificador do processo (muda a cada início)
+  acquiredAt DateTime @db.Timestamptz(3)
+  expiresAt  DateTime @db.Timestamptz(3)
+}
+
+model ServiceHeartbeat {
+  service    ServiceName @id
+  lastSeenAt DateTime    @db.Timestamptz(3)
+  ok         Boolean     @default(true)
+  message    String?
+  /// Medidas do serviço para o painel (sem dados pessoais): DATABASE = conexões, latência,
+  /// tamanho e arquivamento do WAL; WORKER = filas persistidas; BACKUP = último backup e teste.
+  details    Json?
+}
+
+model DailyListRun {
+  day        DateTime  @id @db.Date
+  status     String    @db.VarChar(20) // RUNNING | DONE | FAILED
+  bytes      BigInt    @default(0)
+  records    Int       @default(0)
+  matched    Int       @default(0)
+  rssMb      Int?
+  error      String?   @db.VarChar(500)
+  startedAt  DateTime  @default(now()) @db.Timestamptz(3)
+  finishedAt DateTime? @db.Timestamptz(3)
+}
+
+model QualityMetricDaily {
+  id        String   @id @default(cuid())
+  day       DateTime @db.Date
+  scope     String   @db.VarChar(20)
+  scopeKey  String   @default("") @db.VarChar(64)
+  metric    String   @db.VarChar(60)
+  value     Float
+  sample    Int      @default(0)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([day, scope, scopeKey, metric])
+  @@index([metric, day])
+}
+
+model ApiRequestLease {
+  key        String      @id
+  service    ServiceName
+  token      String
+  leaseUntil DateTime    @db.Timestamptz(3)
+  result     Json?
+  expiresAt  DateTime    @db.Timestamptz(3)
+
+  @@index([expiresAt])
+}
+
+model ProcessChangeSignal {
+  id           String    @id @default(cuid())
+  numberDigits String    @db.VarChar(20)
+  day          DateTime  @db.Date // dia das alterações (o da lista)
+  operations   String[] // ALTERACAO_MOVIM, ALTERACAO_DOCS, ALTERACAO_PARTES, ALTERACAO_META, INSERCAO…
+  court        String?   @db.VarChar(20)
+  instance     String?   @db.VarChar(30) // PRIMEIRO_GRAU, SEGUNDO_GRAU, TERCEIRO_GRAU
+  status       String?   @db.VarChar(200)
+  statusAt     DateTime? @db.Timestamptz(3)
+  phase        String?   @db.VarChar(100)
+  organ        String?   @db.VarChar(300)
+  organCode    Int?
+  classCode    Int?
+  subjectCode  Int?
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@unique([numberDigits, day])
+  @@index([day])
+}
+
+model ProcessMonitoring {
+ id String @id @default(cuid())
+ tenantId String
+ cnjNumber String
+ requested Boolean @default(true)
+ suspended Boolean @default(false)
+ enabledAt DateTime @default(now())
+ generation Int @default(0)
+ nextAttemptAt DateTime @default(now())
+ lastCompleteAt DateTime?
+ lastAttemptAt DateTime?
+ lastError String?
+ lastSource String?
+ initialized Boolean @default(false)
+ signalAt DateTime?
+ auditedAt DateTime?
+ targets MonitoringTarget[]
+ @@unique([tenantId, cnjNumber])
+ @@unique([id,tenantId])
+ @@index([tenantId, requested, enabledAt])
+ @@index([requested, suspended, nextAttemptAt])
+ @@index([tenantId, requested, suspended, nextAttemptAt], map: "ProcessMonitoring_tenant_due_idx")
+}
+
+model MonitoringTarget {
+ initialized Boolean @default(false)
+ id String @id @default(cuid())
+ tenantId String
+ monitoringId String
+ matterId String
+ instanceId String?
+ targetKey String
+ monitoring ProcessMonitoring @relation(fields: [monitoringId,tenantId], references: [id,tenantId], onDelete: Cascade)
+ @@unique([tenantId, targetKey])
+ @@index([tenantId, matterId])
+ @@index([tenantId, monitoringId, matterId], map: "MonitoringTarget_tenant_monitor_idx")
+}
+
+// ----------------------------------------------------------------------------
+// CUPONS DE ASSINATURA (plataforma)
+// ----------------------------------------------------------------------------
+
+enum CouponDiscountType {
+  PERCENT
+  FIXED
+}
+
+model Coupon {
+  id                String             @id @default(cuid())
+  code              String             @unique
+  description       String?
+  discountType      CouponDiscountType
+  discountValue     Decimal            @db.Decimal(14, 2)
+  validFrom         DateTime?
+  validUntil        DateTime?
+  maxRedemptions    Int?
+  redeemedCount     Int                @default(0)
+  planCodes         String[]           @default([])
+  cycles            RecurrenceCycle[]  @default([])
+  isActive          Boolean            @default(true)
+  createdById       String?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  redemptions       CouponRedemption[]
+}
+
+model CouponRedemption {
+  id            String          @id @default(cuid())
+  couponId      String
+  tenantId      String
+  planCode      String
+  cycle         RecurrenceCycle
+  originalValue Decimal         @db.Decimal(14, 2)
+  discountValue Decimal         @db.Decimal(14, 2)
+  finalValue    Decimal         @db.Decimal(14, 2)
+  createdAt     DateTime        @default(now())
+  releasedAt    DateTime?
+  coupon        Coupon          @relation(fields: [couponId], references: [id], onDelete: Restrict)
+  tenant        Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([couponId, tenantId])
+  @@index([tenantId])
+}
+
+// ----------------------------------------------------------------------------
+// ASSISTENTE DE IA DO SITE (plataforma; visitantes não têm escritório)
+// ----------------------------------------------------------------------------
+
+// Privados da plataforma. Toda leitura/escrita valida a sessão e o escritório no backend.
+
+// Platform-only consent ledger. No form values or legal content.
+model AcquisitionVisitor {
+  id String @id
+  consentDecided Boolean @default(false)
+  analytics Boolean @default(false)
+  marketing Boolean @default(false)
+  context Json?
+  intent Json?
+  expiresAt DateTime
+  updatedAt DateTime @updatedAt
+  signupStartedAt DateTime?
+  signupCompletedAt DateTime?
+  stages String[] @default([])
+}
+
+model ConversionOutbox {
+  id String @id
+  tenantId String
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  eventName String
+  occurredAt DateTime @default(now())
+  value Decimal? @db.Decimal(14, 2)
+  currency String?
+  transactionId String? @unique
+  status String @default("PENDING")
+  attempts Int @default(0)
+  attemptedAt DateTime?
+  acceptedAt DateTime?
+  metaConfirmedAt DateTime?
+  lastError String?
+  @@unique([tenantId, eventName])
+  @@index([status, occurredAt])
+}

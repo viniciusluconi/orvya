@@ -1,0 +1,2 @@
+{"error":{"code":"VALIDATION_ERROR","message":"Revise os campos indicados","details":{"fieldErrors":[{"path":"accountId","message":"Invalid input: expected string, received undefined"}]},"requestId":"req_b6d1201e702de795"}}
+HTTP 422

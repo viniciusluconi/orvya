@@ -1,0 +1,98 @@
+import { Fragment, useEffect, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@orvya/ui/shadcn/breadcrumb';
+
+const SECTIONS: Record<string, string> = {
+  workspace: 'Área de trabalho', crm: 'CRM', calendar: 'Agenda', contacts: 'Contatos', consultations: 'Atendimentos',
+  matters: 'Processos', publications: 'Publicações', financial: 'Financeiro', charges: 'Cobranças', billing: 'Honorários',
+  assinaturas: 'Assinatura digital', calculos: 'Cálculos', documents: 'Documentos', dashboards: 'Business intelligence',
+  alerts: 'Notificações', search: 'Pesquisa', support: 'Suporte', config: 'Configurações', profile: 'Meu perfil', plan: 'Plano e uso',
+  workflows: 'Workflows', integrations: 'Integrações',
+};
+const PAGES: Record<string, string> = {
+  'workspace/lists': 'Gerenciar listas', 'contacts/new': 'Adicionar contato', 'contacts/merge': 'Unificar contatos',
+  'matters/new': 'Adicionar processo', 'matters/history': 'Andamentos', 'calculos/novo': 'Adicionar cálculo',
+  'assinaturas/nova': 'Nova assinatura', 'documents/new': 'Adicionar documento', 'documents/generate': 'Gerar documento',
+  'documents/templates': 'Modelos de documento', 'publications/settings': 'Configurar publicações',
+  'financial/entries': 'Lançamentos', 'financial/bills': 'Faturas', 'financial/honoraries': 'Honorários',
+  'financial/cash-flow': 'Fluxo de caixa', 'financial/settings': 'Configurações',
+  'config/access': 'Acesso', 'config/office': 'Escritório', 'config/teams': 'Equipe',
+  'config/certificates': 'Certificado digital', 'config/security': 'Segurança', 'config/tables': 'Tabelas',
+  'config/integrations': 'Integrações', 'config/plan': 'Plano e uso',
+  'config/templates': 'Modelos de documento', 'config/workflows': 'Workflows',
+  'profile/identification': 'Identificação', 'profile/security': 'Segurança', 'profile/preferences': 'Preferências',
+  'profile/notifications': 'Notificações', 'dashboards/strategic': 'Gestão estratégica', 'dashboards/personal': 'Estatísticas pessoais',
+  'dashboards/overview': 'Visão geral', 'dashboards/activities': 'Atividades',
+  'dashboards/financial': 'Financeiro', 'lawsuit-search/results': 'Resultados de buscas',
+};
+const TABS: Record<string, string> = {
+  data: 'Dados', contacts: 'Contatos', activities: 'Atividades', documents: 'Documentos', financial: 'Financeiro',
+  consultations: 'Atendimentos', history: 'Histórico', notes: 'Registros', values: 'Valores', edit: 'Editar',
+  editar: 'Editar', memoria: 'Memória de cálculo', enviado: 'Enviado', tasks: 'Tarefas', events: 'Eventos',
+  deadlines: 'Prazos', hearings: 'Audiências', honoraries: 'Honorários', expenses: 'Despesas',
+  'charge-provider': 'Provedor de cobranças', asaas: 'Provedor de cobranças',
+};
+type Crumb = { path: string; title: string };
+const normalize = (title: string) => /^gest[aã]o\s+crm$/i.test(title.trim()) ? 'CRM' : title.trim();
+
+/** Trilha da estrutura da página: filtros, abas em querystring e visitas anteriores não criam repetições. */
+export function NavigationBreadcrumb() {
+  const { pathname } = useLocation();
+  const [heading, setHeading] = useState<{ path: string; title: string } | null>(null);
+  useEffect(() => {
+    const root = document.querySelector('[data-page-content]');
+    if (!root) return;
+    let frame = 0;
+    const read = () => {
+      frame = 0;
+      const title = [...root.querySelectorAll('h1')].find(node => !node.closest('[role="dialog"], [role="alertdialog"]'))?.textContent?.replace(/\s+/g, ' ').trim();
+      setHeading(previous => {
+        const next = title ? normalize(title) : '';
+        return previous?.path === pathname && previous.title === next ? previous : { path: pathname, title: next };
+      });
+    };
+    const observer = new MutationObserver(() => { frame ||= requestAnimationFrame(read); });
+    observer.observe(root, { childList: true, subtree: true, characterData: true });
+    read();
+    return () => { observer.disconnect(); cancelAnimationFrame(frame); };
+  }, [pathname]);
+
+  const parts = pathname.replace(/^\/app\/?/, '').split('/').filter(Boolean);
+  const section = parts[0];
+  if (!section || pathname === '/app/workspace') return null;
+  const currentTitle = heading?.path === pathname ? heading.title : '';
+  const sectionTitle = SECTIONS[section] ?? (section === 'lawsuit-search' ? 'Consultas judiciais' : currentTitle || 'Página');
+  const items: Crumb[] = [{ path: '/app/workspace', title: 'Área de trabalho' }];
+  const add = (path: string, title: string) => {
+    if (!items.some(item => item.path === path)) items.push({ path, title: normalize(title) });
+  };
+  // Abas de Configurações que moram em outros módulos ficam sob Configurações na trilha.
+  const standaloneAdminPage = section === 'workflows' || section === 'integrations' || pathname === '/app/documents/templates';
+  if (standaloneAdminPage) add('/app/config', 'Configurações');
+  if (section !== 'workspace' && pathname !== '/app/documents/templates') add(`/app/${section}`, sectionTitle);
+  const entitySections = ['contacts', 'matters', 'consultations', 'calculos', 'assinaturas', 'workflows'];
+  const second = parts.slice(0, 2).join('/');
+  if (parts.length > 1) {
+    if (PAGES[second]) add(`/app/${second}`, PAGES[second]);
+    else if (entitySections.includes(section)) {
+      // Na aba do contato o h1 é o nome dele; na edição o h1 é "Editar contato" e o elo do contato fica genérico.
+      const title = parts.length === 2 || (section === 'contacts' && parts[2] !== 'edit') ? currentTitle : '';
+      add(`/app/${second}`, title || ({ contacts: 'Contato', matters: 'Processo', consultations: 'Atendimento', calculos: 'Cálculo', assinaturas: 'Assinatura', workflows: 'Workflow' }[section] ?? 'Detalhes'));
+    } else add(`/app/${second}`, currentTitle || TABS[parts[1]] || sectionTitle);
+    if (parts.length > 2 && second !== 'workspace/lists') add(pathname, TABS[parts.at(-1)!] || currentTitle || 'Detalhes');
+  }
+  // A página raiz é nomeada pelo módulo, evitando duplicar o mesmo h1 (ex.: Gestão CRM).
+  return <div className="mb-4">
+    <Breadcrumb>
+    <BreadcrumbList>
+      {items.map((item, index) => <Fragment key={item.path}>
+        {index > 0 && <BreadcrumbSeparator />}
+        <BreadcrumbItem className="min-w-0">
+          {index === items.length - 1
+            ? <BreadcrumbPage className="max-w-80 truncate">{item.title}</BreadcrumbPage>
+            : <BreadcrumbLink asChild><Link to={item.path} className="max-w-64 truncate">{item.title}</Link></BreadcrumbLink>}
+        </BreadcrumbItem>
+      </Fragment>)}
+    </BreadcrumbList>
+  </Breadcrumb></div>;
+}

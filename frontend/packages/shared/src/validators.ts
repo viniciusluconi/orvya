@@ -1,0 +1,91 @@
+// Validação de documentos brasileiros e do número CNJ (doc 01 §5.3).
+
+export const onlyDigits = (v: string) => (v ?? '').replace(/\D/g, '');
+
+export function isValidCpf(value: string): boolean {
+  const cpf = onlyDigits(value);
+  if (cpf.length !== 11 || /^(\d)\1{10}$/.test(cpf)) return false;
+  const calc = (len: number) => {
+    let sum = 0;
+    for (let i = 0; i < len; i++) sum += Number(cpf[i]) * (len + 1 - i);
+    const r = (sum * 10) % 11;
+    return r === 10 ? 0 : r;
+  };
+  return calc(9) === Number(cpf[9]) && calc(10) === Number(cpf[10]);
+}
+
+export function isValidCnpj(value: string): boolean {
+  const cnpj = onlyDigits(value);
+  if (cnpj.length !== 14 || /^(\d)\1{13}$/.test(cnpj)) return false;
+  const calc = (len: number) => {
+    const weights = len === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+    const sum = weights.reduce((acc, w, i) => acc + Number(cnpj[i]) * w, 0);
+    const r = sum % 11;
+    return r < 2 ? 0 : 11 - r;
+  };
+  return calc(12) === Number(cnpj[12]) && calc(13) === Number(cnpj[13]);
+}
+
+export const isValidCpfCnpj = (v: string) => {
+  const d = onlyDigits(v);
+  return d.length === 11 ? isValidCpf(d) : d.length === 14 ? isValidCnpj(d) : false;
+};
+
+export function formatCpfCnpj(value: string): string {
+  const d = onlyDigits(value);
+  if (d.length === 11) return d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
+  if (d.length === 14) return d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5');
+  return value;
+}
+
+/** Gera dígitos verificadores de CPF a partir de 9 dígitos base (usado no seed de dados fictícios). */
+export function cpfFromBase(base9: string): string {
+  const d = onlyDigits(base9).padStart(9, '0').slice(0, 9);
+  const dv = (s: string) => {
+    const len = s.length;
+    let sum = 0;
+    for (let i = 0; i < len; i++) sum += Number(s[i]) * (len + 1 - i);
+    const r = (sum * 10) % 11;
+    return r === 10 ? 0 : r;
+  };
+  const d1 = dv(d);
+  return d + d1 + dv(d + d1);
+}
+
+export function cnpjFromBase(base12: string): string {
+  const d = onlyDigits(base12).padStart(12, '0').slice(0, 12);
+  const dv = (s: string) => {
+    const weights = s.length === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+    const r = weights.reduce((acc, w, i) => acc + Number(s[i]) * w, 0) % 11;
+    return r < 2 ? 0 : 11 - r;
+  };
+  const d1 = dv(d);
+  return d + d1 + dv(d + d1);
+}
+
+// CNJ: NNNNNNN-DD.AAAA.J.TR.OOOO — DV por módulo 97 (ISO 7064 MOD 97-10)
+const mod97 = (digits: string) => {
+  let rest = 0;
+  for (const ch of digits) rest = (rest * 10 + Number(ch)) % 97;
+  return rest;
+};
+
+export function cnjCheckDigits(n7: string, year: string, j: string, tr: string, origin: string): string {
+  const base = `${n7}${year}${j}${tr}${origin}00`;
+  return String(98 - mod97(base)).padStart(2, '0');
+}
+
+export function isValidCnj(value: string): boolean {
+  const d = onlyDigits(value);
+  if (d.length !== 20) return false;
+  const n = d.slice(0, 7), dd = d.slice(7, 9), year = d.slice(9, 13), j = d.slice(13, 14), tr = d.slice(14, 16), o = d.slice(16, 20);
+  return cnjCheckDigits(n, year, j, tr, o) === dd;
+}
+
+export function formatCnj(value: string): string {
+  const d = onlyDigits(value);
+  if (d.length !== 20) return value;
+  return `${d.slice(0, 7)}-${d.slice(7, 9)}.${d.slice(9, 13)}.${d.slice(13, 14)}.${d.slice(14, 16)}.${d.slice(16, 20)}`;
+}
+
+export const isValidEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v ?? '');

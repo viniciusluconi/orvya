@@ -1,0 +1,286 @@
+<?php
+
+namespace App\Modules\Office;
+
+use App\Core\Context\Ctx;
+use App\Core\Database\Db;
+use App\Core\Errors\Errors;
+use App\Core\Services\AuditService;
+use App\Core\Services\SessionService;
+use App\Core\Services\StorageService;
+use App\Core\Shared\Money;
+use App\Core\Support\Js;
+use App\Models\Activity;
+use App\Models\ActivityAttachment;
+use App\Models\Alert;
+use App\Models\Bill;
+use App\Models\Comment;
+use App\Models\Consultation;
+use App\Models\Contact;
+use App\Models\Document;
+use App\Models\DocumentTemplate;
+use App\Models\Expense;
+use App\Models\FinancialAccount;
+use App\Models\FinancialEntry;
+use App\Models\Folder;
+use App\Models\Honorary;
+use App\Models\LawsuitMonitor;
+use App\Models\Matter;
+use App\Models\Membership;
+use App\Models\OfficeBillingSettings;
+use App\Models\Publication;
+use App\Models\Session;
+use App\Models\SignatureArtifact;
+use App\Models\SignatureIdPhoto;
+use App\Models\Tenant;
+use App\Models\Transfer;
+use App\Modules\Tenants\PlanLimitsService;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
+use Throwable;
+
+/** Administração do escritório: dados, faturamento, uso do plano, manutenção e segurança. */
+class OfficeService
+{
+    private const OFFICE_FIELDS = ['id', 'name', 'document', 'oabNumber', 'ccm', 'email', 'phone', 'website', 'address', 'practiceAreas', 'timezone', 'status', 'createdAt'];
+
+    public function __construct(
+        private AuditService $audit,
+        private PlanLimitsService $limits,
+        private StorageService $storage,
+        private SessionService $sessions,
+    ) {}
+
+    public function get(): Tenant
+    {
+        $t = Tenant::admin()->where('id', Ctx::tenantId())->first(self::OFFICE_FIELDS);
+        if (! $t) {
+            throw Errors::notFound();
+        }
+
+        return $t;
+    }
+
+    public function update(array $input): Tenant
+    {
+        $before = $this->get();
+
+        return Db::adminTx(function () use ($input, $before) {
+            $tenantId = Ctx::tenantId();
+            Tenant::admin()->findOrFail($tenantId)->update([
+                'name' => $input['name'],
+                'document' => $input['document'] ?? null,
+                'oabNumber' => $input['oabNumber'] ?? null,
+                'ccm' => $input['ccm'] ?? null,
+                'email' => $input['email'] ?? null,
+                'phone' => $input['phone'] ?? null,
+                'website' => $input['website'] ?? null,
+                'address' => Js::truthy($input['address'] ?? null) ? $input['address'] : null,
+                'practiceAreas' => $input['practiceAreas'],
+            ]);
+            $after = Tenant::admin()->where('id', $tenantId)->firstOrFail(self::OFFICE_FIELDS);
+            $this->audit->log(['action' => 'office.update', 'entity' => 'Tenant', 'entityId' => $after->id, 'before' => $before, 'after' => $after]);
+
+            return $after;
+        });
+    }
+
+    public function billingSettings(): OfficeBillingSettings|array
+    {
+        $s = OfficeBillingSettings::query()->first();
+
+        return $s ?? ['tenantId' => Ctx::tenantId(), 'nextInvoiceNumber' => 1, 'serviceType' => null, 'notes' => null, 'taxes' => Money::DEFAULT_TAX_RULES, 'simplesNacional' => false];
+    }
+
+    public function updateBillingSettings(array $input): OfficeBillingSettings
+    {
+        $before = $this->billingSettings();
+        $last = Bill::query()->orderByDesc('number')->first(['number']);
+        if ($last && $input['nextInvoiceNumber'] <= $last->number) {
+            throw Errors::field('nextInvoiceNumber', "Já existe a fatura nº {$last->number}. Informe um número maior.");
+        }
+        $data = [
+            'nextInvoiceNumber' => $input['nextInvoiceNumber'],
+            'serviceType' => $input['serviceType'] ?? null,
+            'notes' => $input['notes'] ?? null,
+            'taxes' => $input['taxes'],
+            'simplesNacional' => $input['simplesNacional'],
+        ];
+        $tenantId = Ctx::tenantId();
+
+        return Db::tx(function () use ($tenantId, $data, $before) {
+            $after = OfficeBillingSettings::upsertOne(['tenantId' => $tenantId], $data, $data, 'pgsql');
+            $this->audit->log(['action' => 'office.billing.update', 'entity' => 'OfficeBillingSettings', 'entityId' => $tenantId, 'before' => $before, 'after' => $after], 'pgsql');
+
+            return $after;
+        });
+    }
+
+    public function usage(): array
+    {
+        ['limits' => $limits, 'usage' => $usage] = $this->limits->summary();
+
+        return ['limits' => $limits, 'usage' => $usage, 'seats' => ['max' => $limits['maxUsers'], 'used' => $usage['users'], 'available' => max(0, $limits['maxUsers'] - $usage['users'])]];
+    }
+
+    private function assertConfirm(string $confirm): void
+    {
+        $t = $this->get();
+        if (mb_strtolower(Js::trim($confirm), 'UTF-8') !== mb_strtolower(Js::trim($t->name), 'UTF-8')) {
+            throw Errors::field('confirm', 'O texto digitado não confere com o nome do escritório.');
+        }
+    }
+
+    /** "LIMPAR DADOS DO FINANCEIRO": lançamentos, transferências e faturas; itens faturados voltam a "a faturar". */
+    public function cleanupFinancial(string $confirm): array
+    {
+        if (mb_strtoupper(Js::trim($confirm), 'UTF-8') !== 'LIMPAR') {
+            throw Errors::field('confirm', 'Digite LIMPAR para confirmar.');
+        }
+        $tenantId = Ctx::tenantId();
+        $storageKeys = [];
+        $counts = Db::tx(function () use ($tenantId, &$storageKeys) {
+            $attached = FinancialEntry::query()->where('tenantId', $tenantId)->whereRaw('cardinality("attachmentKeys") > 0')->get(['attachmentKeys']);
+            $storageKeys = $attached->flatMap(static fn ($e) => $e->attachmentKeys)->all();
+            $entries = FinancialEntry::query()->where('tenantId', $tenantId)->delete();
+            $transfers = Transfer::query()->where('tenantId', $tenantId)->delete();
+            Honorary::query()->where('tenantId', $tenantId)->whereNotNull('billId')->update(['billId' => null, 'status' => 'TO_BILL', 'receivedValue' => null]);
+            Expense::query()->where('tenantId', $tenantId)->whereNotNull('billId')->update(['billId' => null, 'status' => 'TO_REIMBURSE']);
+            $bills = Bill::query()->where('tenantId', $tenantId)->delete();
+            OfficeBillingSettings::query()->where('tenantId', $tenantId)->update(['nextInvoiceNumber' => 1]);
+            $counts = ['entries' => $entries, 'transfers' => $transfers, 'bills' => $bills];
+            $this->audit->log(['action' => 'office.maintenance.cleanupFinancial', 'entity' => 'Tenant', 'entityId' => $tenantId, 'after' => $counts], 'pgsql');
+
+            return $counts;
+        });
+        // Anexos financeiros não guardam tamanho: a cota é devolvida pelo que o bucket informa.
+        $freed = 0;
+        foreach ($storageKeys as $key) {
+            try {
+                $freed += $this->storage->size($key) ?? 0;
+            } catch (Throwable) {
+                // Tamanho indisponível: a cota deste objeto não é devolvida.
+            }
+        }
+        $this->removeObjects($storageKeys);
+        if ($freed) {
+            $this->limits->addStorage(-$freed);
+        }
+
+        return $counts;
+    }
+
+    /** "LIMPEZA DE CONTA": remove todos os registros operacionais; mantém usuários, equipes, modelos e configurações. */
+    public function cleanupAccount(string $confirm): array
+    {
+        $this->assertConfirm($confirm);
+        $tenantId = Ctx::tenantId();
+        $storageKeys = [];
+        // Administrativo: o contador da cota fica em Tenant, que o papel do escritório não altera.
+        $counts = Db::adminTx(function () use ($tenantId, &$storageKeys) {
+            // Os vínculos abaixo somem por cascata ou junto do dono: sem coletar agora, a chave se perde.
+            $docs = Document::admin()->where('tenantId', $tenantId)->whereNotNull('storageKey')->pluck('storageKey')->all();
+            $attachments = ActivityAttachment::admin()->where('tenantId', $tenantId)->pluck('storageKey')->all();
+            $expenses = Expense::admin()->where('tenantId', $tenantId)->whereRaw('cardinality("attachmentKeys") > 0')->get(['attachmentKeys']);
+            $entries = FinancialEntry::admin()->where('tenantId', $tenantId)->whereRaw('cardinality("attachmentKeys") > 0')->get(['attachmentKeys']);
+            $artifacts = SignatureArtifact::admin()->where('tenantId', $tenantId)->pluck('storageKey')->all();
+            $idPhotos = SignatureIdPhoto::admin()->where('tenantId', $tenantId)->pluck('storageKey')->all();
+            $contacts = Contact::admin()->where('tenantId', $tenantId)->whereNotNull('photoKey')->pluck('photoKey')->all();
+            $storageKeys = [
+                ...$docs, ...$attachments, ...$artifacts, ...$idPhotos,
+                ...$expenses->flatMap(static fn ($row) => $row->attachmentKeys)->all(),
+                ...$entries->flatMap(static fn ($row) => $row->attachmentKeys)->all(),
+                ...$contacts,
+            ];
+            $r = [];
+            $where = static fn (string $model) => $model::admin()->where('tenantId', $tenantId);
+            $r['financialEntries'] = $where(FinancialEntry::class)->delete();
+            $r['transfers'] = $where(Transfer::class)->delete();
+            $r['honoraries'] = $where(Honorary::class)->delete();
+            $r['expenses'] = $where(Expense::class)->delete();
+            $r['bills'] = $where(Bill::class)->delete();
+            $where(Comment::class)->delete();
+            $r['activities'] = $where(Activity::class)->delete();
+            $r['documents'] = $where(Document::class)->delete();
+            $r['consultations'] = $where(Consultation::class)->delete();
+            $where(Publication::class)->delete();
+            $where(LawsuitMonitor::class)->delete();
+            $r['matters'] = $where(Matter::class)->delete();
+            $where(Folder::class)->delete();
+            Membership::admin()->where('tenantId', $tenantId)->where('isCustomerPortal', true)->update(['status' => 'INACTIVE', 'inviteTokenHash' => null, 'inviteExpiresAt' => null]);
+            Membership::admin()->where('tenantId', $tenantId)->update(['contactId' => null]);
+            FinancialAccount::admin()->where('tenantId', $tenantId)->update(['managerContactId' => null]);
+            $r['contacts'] = $where(Contact::class)->delete();
+            $where(Alert::class)->delete();
+            OfficeBillingSettings::admin()->where('tenantId', $tenantId)->update(['nextInvoiceNumber' => 1]);
+            // Dos arquivos que contam na cota, só os modelos de documento sobrevivem à limpeza.
+            $kept = (int) DocumentTemplate::admin()->where('tenantId', $tenantId)->sum('sizeBytes');
+            Tenant::admin()->where('id', $tenantId)->update(['storageUsedBytes' => $kept]);
+            $this->audit->log(['action' => 'office.maintenance.cleanupAccount', 'entity' => 'Tenant', 'entityId' => $tenantId, 'after' => $r]);
+
+            return $r;
+        });
+        $this->removeObjects($storageKeys);
+
+        return $counts;
+    }
+
+    /** Depois do commit. Falha aqui deixa objeto órfão, sem desfazer a limpeza: fica registrada para a varredura. @param list<string> $keys */
+    private function removeObjects(array $keys): void
+    {
+        $failed = 0;
+        foreach (array_unique($keys) as $key) {
+            try {
+                $this->storage->remove($key);
+            } catch (Throwable) {
+                $failed++;
+            }
+        }
+        if ($failed) {
+            Log::error('Limpeza do escritório '.Ctx::tenantId().": $failed de ".count($keys).' objetos não foram removidos.');
+        }
+    }
+
+    /** Sessões ativas dos membros no escritório (Admin › Segurança). */
+    public function sessionsList(): array
+    {
+        $c = Ctx::get();
+        $rows = Session::admin()->where('tenantId', $c->tenantId)->whereNull('revokedAt')->where('expiresAt', '>', Carbon::now())->whereNull('impersonatedBy')->where('kind', 'APP')
+            ->with('user:id,name,email')->orderByDesc('lastSeenAt')->limit(500)->get();
+
+        return $rows->map(static fn ($s) => [
+            'id' => substr($s->id, 0, 16),
+            'userId' => $s->userId,
+            'userName' => $s->user->name,
+            'email' => $s->user->email,
+            'ip' => $s->ip,
+            'userAgent' => $s->userAgent,
+            'createdAt' => $s->createdAt,
+            'lastSeenAt' => $s->lastSeenAt,
+            'current' => $s->id === $c->sessionId,
+        ])->all();
+    }
+
+    public function logoutAll(): array
+    {
+        $c = Ctx::get();
+
+        return Db::adminTx(function () use ($c) {
+            $query = Session::admin()->where('tenantId', $c->tenantId)->whereNull('revokedAt')->whereNull('impersonatedBy');
+            if ($c->sessionId) {
+                $query->where('id', '!=', $c->sessionId);
+            }
+            $count = SessionService::revokeSessions($query);
+            $this->audit->log(['action' => 'office.security.logoutAll', 'entity' => 'Tenant', 'entityId' => $c->tenantId, 'after' => ['revoked' => $count]]);
+
+            return ['revoked' => $count];
+        });
+    }
+
+    /** Encerra as sessões de um usuário no escritório (usado ao desativar). */
+    public function revokeUserSessions(string $userId): void
+    {
+        $tenantId = Ctx::tenantId();
+        Db::adminTx(static fn () => SessionService::revokeSessions(Session::admin()->where('userId', $userId)->where('tenantId', $tenantId)->whereNull('revokedAt')));
+    }
+}

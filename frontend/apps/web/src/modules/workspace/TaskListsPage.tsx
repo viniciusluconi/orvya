@@ -1,0 +1,146 @@
+import { useRecordSelection } from '@/components/BulkTable';
+import { useState } from 'react';
+import { useParams } from 'react-router-dom';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { ErrorCard } from '@/components/ErrorCard';
+import { Checkbox, Icon, Badge, Button, Card, Field, IconButton, PageHeader, Skeleton, TextInput, useConfirm, useToast } from '@orvya/ui';
+import { api, errorMessage } from '@/lib/api';
+import { useTaskLists, type TaskList } from '@/modules/activities/api';
+import { cn } from '@orvya/ui/lib/utils';
+import { listClass, rowActionsClass, rowClass, rowFocusClass, rowMainClass, rowMetaClass, titlePlainClass } from './classes';
+
+/** Gerenciar listas de tarefas (renomear, ordenar, excluir; lista padrão protegida). */
+export default function TaskListsPage() {
+  const { id: focusId } = useParams();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const confirm = useConfirm();
+  const lists = useTaskLists();
+  const [name, setName] = useState('');
+  const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
+  const [editError, setEditError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const refresh = () => qc.invalidateQueries({ queryKey: ['task-lists'] });
+  // Com `loading`, o mesmo aviso vai do "processando" ao resultado; a reordenação é instantânea e só avisa o desfecho.
+  const action = useMutation({
+    mutationFn: ({ fn }: { fn: () => Promise<unknown>; message: string; loading?: string }) => fn(),
+    onMutate: ({ loading }) => (loading ? toast.loading(loading) : undefined),
+    onSuccess: (_result, { message }, id) => { toast.success(message, { id }); refresh(); },
+    onError: (error, _v, id) => toast.error(errorMessage(error), { id }),
+  });
+  const run = (fn: () => Promise<unknown>, message = 'Lista atualizada.', loading?: string) => {
+    if (!action.isPending) action.mutate({ fn, message, loading });
+  };
+  const data = lists.data ?? [];
+  const selection = useRecordSelection({ rows: data, rowKey: row => row.id, onComplete: refresh, actions: [
+    { label: 'Excluir listas', danger: true, when: row => !row.isDefault, confirmation: 'As tarefas das listas selecionadas serão movidas para a lista padrão.', run: row => api.del(`/task-lists/${row.id}`) },
+  ] });
+  const custom = data.filter((l) => !l.isDefault);
+  const move = (l: TaskList, dir: -1 | 1) => {
+    const idx = custom.findIndex((x) => x.id === l.id);
+    const next = [...custom];
+    const [it] = next.splice(idx, 1);
+    next.splice(Math.max(0, Math.min(next.length, idx + dir)), 0, it);
+    run(() => api.patch('/task-lists/reorder', { ids: next.map((x) => x.id) }), 'Ordem das listas atualizada.');
+  };
+  return (
+    <div className="page-form">
+      <PageHeader
+        title="Gerenciar listas"
+      />
+      <Card>
+        <div className="row" style={{ alignItems: 'flex-end', marginBottom: 'var(--space-5)' }}>
+          <Field label="Nova lista" error={error} className="flex-1">
+            <TextInput
+              placeholder="Nome da lista"
+              maxLength={60}
+              value={name}
+              invalid={!!error}
+              onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && document.getElementById('tl-add')?.click()}
+            />
+          </Field>
+          <Button
+            id="tl-add"
+            loading={action.isPending}
+            onClick={() => {
+              if (!name.trim()) return setError('Obrigatório');
+              setError(null);
+              run(async () => {
+                await api.post('/task-lists', { name: name.trim() });
+                setName('');
+              }, 'Lista adicionada.', 'Adicionando lista…');
+            }}
+          >
+            Adicionar lista
+          </Button>
+        </div>
+        {lists.isError ? <ErrorCard error={lists.error} onRetry={() => lists.refetch()} /> : lists.isLoading ? (
+          <Skeleton height={44} count={3} />
+        ) : (
+          <>
+          {selection.bar}
+          <div className="mb-3">{selection.pageCheckbox}</div>
+          <ul className={listClass}>
+            {data.map((l) => (
+              <li key={l.id} className={cn(rowClass, focusId === l.id && rowFocusClass)}>
+                <Checkbox size="lg" aria-label={`Selecionar ${l.name}`} checked={selection.selected.includes(l.id)} disabled={selection.busy || l.isDefault} onCheckedChange={checked => selection.toggle(l, checked === true)} />
+                <div className={rowMainClass}>
+                  {editing?.id === l.id ? (
+                    <div className="row">
+                      <Field label="Nome da lista" error={editError}><TextInput aria-label="Nome da lista" maxLength={60} value={editing.name} invalid={!!editError} onChange={(e) => { setEditError(null); setEditing({ ...editing, name: e.target.value }); }} onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); setEditing(null); } if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.closest('li')?.querySelector<HTMLButtonElement>('[aria-label="Salvar"]')?.click(); } }} /></Field>
+                      <div className="list-actions">
+                        <IconButton label="Salvar" disabled={action.isPending} variant="ghost" onClick={() => editing.name.trim() && run(async () => { await api.put(`/task-lists/${l.id}`, { name: editing.name.trim() }); setEditing(null); }, 'Lista renomeada.', 'Renomeando lista…')} size="icon-sm">
+                          <Icon name="done_outline" size={16} />
+                        </IconButton>
+                        <IconButton label="Cancelar" variant="ghost" onClick={() => setEditing(null)} size="icon-sm">
+                          <Icon name="close" size={16} />
+                        </IconButton>
+                      </div>
+                    </div>
+                  ) : (
+                    <span className={titlePlainClass}>
+                      {l.name} {l.isDefault && <Badge>Padrão</Badge>}
+                    </span>
+                  )}
+                  <div className={rowMetaClass}>
+                    <span>{l.openCount === 1 ? '1 tarefa a concluir' : `${l.openCount} tarefas a concluir`}</span>
+                  </div>
+                </div>
+                <div className={rowActionsClass}>
+                  {!l.isDefault && (
+                    <>
+                      <IconButton label="Mover para cima" variant="ghost" disabled={action.isPending || custom[0]?.id === l.id} onClick={() => move(l, -1)} size="icon-sm">
+                        <Icon name="arrow_upward" size={16} />
+                      </IconButton>
+                      <IconButton label="Mover para baixo" variant="ghost" disabled={action.isPending || custom[custom.length - 1]?.id === l.id} onClick={() => move(l, 1)} size="icon-sm">
+                        <Icon name="arrow_downward" size={16} />
+                      </IconButton>
+                    </>
+                  )}
+                  <IconButton disabled={action.isPending} label="Renomear" variant="ghost" onClick={() => setEditing({ id: l.id, name: l.name })} size="icon-sm">
+                    <Icon name="edit" size={16} />
+                  </IconButton>
+                  {!l.isDefault && (
+                    <IconButton
+                      label="Excluir lista"
+                      disabled={action.isPending}
+                      variant="ghost"
+                      onClick={async () => {
+                        const ok = await confirm({ title: `Excluir a lista "${l.name}"?`, message: 'As tarefas desta lista serão movidas para a lista padrão.', confirmLabel: 'Excluir mesmo assim', danger: true });
+                        if (ok) run(() => api.del(`/task-lists/${l.id}`), 'Lista excluída.', 'Excluindo lista…');
+                      }} size="icon-sm"
+                    >
+                      <Icon name="delete" size={16} />
+                    </IconButton>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+          </>
+        )}
+      </Card>
+    </div>
+  );
+}

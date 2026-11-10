@@ -1,0 +1,818 @@
+import { collectCursorResults, runIdBatches } from '@/lib/bulkSelection';
+import { useAllResultsSelection } from '@/lib/useAllResultsSelection';
+import { ErrorCard } from '@/components/ErrorCard';
+import { useSingleFlight } from '@/lib/useSingleFlight';
+import { SearchField, COLUMN_WIDTH } from '@orvya/ui';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { usePagedQuery } from '@/lib/usePagedQuery';
+import {
+  Icon,
+  Autocomplete,
+  Badge,
+  BulkBar,
+  Button,
+  Checkbox,
+  Chip,
+  DateInput,
+  Dropdown,
+  EmptyState,
+  FilterPanel,
+  FilterSection,
+  Pagination,
+  Modal,
+  PageHeader,
+  Popover,
+  RadioGroup,
+  Select,
+  Table,
+  useConfirm,
+  useToast,
+  type AcOption,
+  type Column,
+} from '@orvya/ui';
+import {
+  matterFiltersSchema,
+  formatCnj,
+  INSTANCE_LABEL,
+  INSTANCES,
+  LAST_MOVEMENT_KIND_LABEL,
+  dedupeCourtParts,
+  LAST_MOVEMENT_KINDS,
+  MATTER_BULK_PROGRESS,
+  MATTER_TYPE_LABEL,
+  MATTER_TYPES,
+  MONITOR_STATUS_LABEL,
+  MONITOR_STATUSES,
+  type MatterBulkAction,
+  type MatterFilters,
+} from '@orvya/shared';
+import { api, errorMessage } from '@/lib/api';
+import { date, todayIso } from '@/lib/format';
+import { suggest, useMembers } from '@/lib/lookups';
+import { usePerms } from '@/lib/auth';
+import { MatterSides, MonitorIcon, useJobPolling } from './components';
+import { jobSummary, jobToastId, type JobMessages } from '@/lib/backgroundJobs';
+import { DEFAULT_FILTERS, type MatterListItem, type MattersPage } from './types';
+import { Toggle } from '@orvya/ui/shadcn/toggle';
+import { filterChips, titleCell } from './styles';
+
+import { AddActionButton } from '@/components/AddButton';
+/** Atalhos de período no filtro: pílulas que ficam destacadas quando selecionadas. */
+const presetToggle =
+  'h-auto min-h-(--control-h-sm) rounded-md border-border bg-border px-3 py-0.5 font-normal text-foreground shadow-none hover:bg-border ' +
+  'data-[state=on]:border-primary data-[state=on]:bg-primary-action data-[state=on]:text-primary-foreground data-[state=on]:hover:bg-primary-action';
+const filterGrid = 'grid grid-cols-[minmax(0,200px)_minmax(0,1fr)] items-start gap-3 max-md:grid-cols-1';
+
+const STATUS_OPTS = [
+  { value: 'ACTIVE', label: 'Ativos' },
+  { value: 'CLOSED', label: 'Encerrados' },
+  { value: 'ALL', label: 'Todos' },
+] as const;
+
+const PRESETS: { key: string; label: string; days: number }[] = [
+  { key: 'today', label: 'Hoje', days: 0 },
+  { key: '7', label: 'Últimos 7 dias', days: 7 },
+  { key: '30', label: 'Últimos 30 dias', days: 30 },
+  { key: '60', label: 'Últimos 60 dias', days: 60 },
+  { key: '90', label: 'Últimos 90 dias', days: 90 },
+];
+const minusDays = (iso: string, n: number) =>
+  new Date(new Date(`${iso}T12:00:00Z`).getTime() - n * 86400000).toISOString().slice(0, 10);
+
+type PersonKind = 'RESPONSIBLE' | 'CLIENT' | 'TEAM';
+
+/** Painel de filtros avançados (doc 01 §3.8 / crawl parte 9). Trabalha sobre uma cópia e aplica ao clicar em APLICAR. */
+function AdvancedFilters({
+  value,
+  labels,
+  onApply,
+  onCancel,
+}: {
+  value: MatterFilters;
+  labels: Record<string, string>;
+  onApply: (f: MatterFilters, labels: Record<string, string>) => void;
+  onCancel: () => void;
+}) {
+  const [f, setF] = useState<MatterFilters>(value);
+  const [types, setTypes] = useState<(typeof MATTER_TYPES)[number][]>(
+    value.type === 'ALL' ? [] : [value.type],
+  );
+  const [lbl, setLbl] = useState(labels);
+  const [kind, setKind] = useState<PersonKind>(
+    value.clientIds.length ? 'CLIENT' : value.teamId ? 'TEAM' : 'RESPONSIBLE',
+  );
+  const { members } = useMembers();
+  const [preset, setPreset] = useState<string>(
+    value.lastMovement?.from || value.lastMovement?.to ? 'custom' : '',
+  );
+  const lm = f.lastMovement ?? { kind: 'LAST_MOVEMENT' as const, from: null, to: null };
+  const setLm = (patch: Partial<typeof lm>) => setF({ ...f, lastMovement: { ...lm, ...patch } });
+  const today = todayIso();
+  return (
+    <div className="w-[560px] max-w-[calc(100vw-32px)]">
+      <FilterPanel
+        onCancel={onCancel}
+        onApply={() =>
+          onApply(
+            f.lastMovement &&
+              !f.lastMovement.from &&
+              !f.lastMovement.to &&
+              f.lastMovement.kind !== 'NO_MOVEMENT'
+              ? { ...f, lastMovement: null }
+              : f,
+            lbl,
+          )
+        }
+      >
+        <FilterSection title="Período">
+          <div className={filterGrid}>
+            <Select
+              aria-label="Tipo de data"
+              value={lm.kind}
+              options={LAST_MOVEMENT_KINDS.map((k) => ({ value: k, label: LAST_MOVEMENT_KIND_LABEL[k] }))}
+              onChange={(e) => setLm({ kind: e.target.value as typeof lm.kind })}
+            />
+            <div className="stack-sm">
+              <div className="flex flex-wrap gap-1" role="group" aria-label="Defina o período">
+                {PRESETS.map((p) => (
+                  <Toggle
+                    key={p.key}
+                    variant="outline"
+                    size="sm"
+                    className={presetToggle}
+                    pressed={preset === p.key}
+                    onPressedChange={() => {
+                      setPreset(p.key);
+                      setLm({ from: minusDays(today, p.days), to: today });
+                    }}
+                  >
+                    {p.label}
+                  </Toggle>
+                ))}
+                <Toggle
+                  variant="outline"
+                  size="sm"
+                  className={presetToggle}
+                  pressed={preset === 'custom'}
+                  onPressedChange={() => setPreset('custom')}
+                >
+                  Definir
+                </Toggle>
+                {(lm.from || lm.to) && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className=""
+                    onClick={() => {
+                      setPreset('');
+                      setF({
+                        ...f,
+                        lastMovement: lm.kind === 'NO_MOVEMENT' ? { ...lm, from: null, to: null } : null,
+                      });
+                    }}
+                  >
+                    Limpar
+                  </Button>
+                )}
+              </div>
+              {preset === 'custom' && (
+                <div className="row">
+                  <DateInput
+                    aria-label="Do dia"
+                    placeholder="Do dia"
+                    value={lm.from}
+                    onChange={(v) => setLm({ from: v })}
+                  />
+                  <DateInput
+                    aria-label="Até o dia"
+                    placeholder="Até o dia"
+                    value={lm.to}
+                    onChange={(v) => setLm({ to: v })}
+                  />
+                </div>
+              )}
+            </div>
+          </div>
+        </FilterSection>
+        <FilterSection title="Pessoas">
+          <div className={filterGrid}>
+            <Select
+              aria-label="Filtrar por"
+              value={kind}
+              options={[
+                { value: 'RESPONSIBLE', label: 'Responsável' },
+                { value: 'CLIENT', label: 'Cliente' },
+                { value: 'TEAM', label: 'Equipe' },
+              ]}
+              onChange={(e) => setKind(e.target.value as PersonKind)}
+            />
+            {kind === 'RESPONSIBLE' && (
+              <Select
+                aria-label="Responsável"
+                value={f.responsibleIds[0] ?? ''}
+                placeholder="Todos"
+                options={members
+                  .filter((m) => m.status === 'ACTIVE')
+                  .map((m) => ({ value: m.userId, label: m.name }))}
+                onChange={(e) => setF({ ...f, responsibleIds: e.target.value ? [e.target.value] : [] })}
+              />
+            )}
+            {kind === 'CLIENT' && (
+              <Autocomplete
+                aria-label="Cliente"
+                placeholder="Digite o nome do cliente"
+                value={
+                  f.clientIds[0]
+                    ? { id: f.clientIds[0], label: lbl[`client:${f.clientIds[0]}`] ?? 'Cliente' }
+                    : null
+                }
+                load={suggest('contact')}
+                onChange={(o) => {
+                  setF({ ...f, clientIds: o ? [o.id] : [] });
+                  if (o) setLbl({ ...lbl, [`client:${o.id}`]: o.label });
+                }}
+              />
+            )}
+            {kind === 'TEAM' && (
+              <Autocomplete
+                aria-label="Equipe"
+                placeholder="Digite o nome da equipe"
+                value={f.teamId ? { id: f.teamId, label: lbl[`team:${f.teamId}`] ?? 'Equipe' } : null}
+                load={suggest('team')}
+                onChange={(o) => {
+                  setF({ ...f, teamId: o?.id ?? null });
+                  if (o) setLbl({ ...lbl, [`team:${o.id}`]: o.label });
+                }}
+              />
+            )}
+          </div>
+        </FilterSection>
+        <FilterSection title="Tipo">
+          <div className="row" role="group" aria-label="Tipo de processo">
+            {MATTER_TYPES.map((type) => (
+              <Checkbox
+                key={type}
+                label={MATTER_TYPE_LABEL[type]}
+                checked={types.includes(type)}
+                onCheckedChange={(checked) => {
+                  const next = (checked === true) ? [...types, type] : types.filter((value) => value !== type);
+                  setTypes(next);
+                  setF({ ...f, type: next.length === 1 ? next[0] : 'ALL' });
+                }}
+              />
+            ))}
+          </div>
+          <div style={{ marginTop: 'var(--space-3)' }}>
+            <Checkbox
+              label="Processos importantes"
+              checked={!!f.important}
+              onCheckedChange={(checked) => setF({ ...f, important: (checked === true) || null })}
+            />
+          </div>
+        </FilterSection>
+        <FilterSection title="Vínculo com site do tribunal">
+          <div className="row">
+            {MONITOR_STATUSES.map((m) => (
+              <Checkbox
+                key={m}
+                label={MONITOR_STATUS_LABEL[m]}
+                checked={f.monitorStatus.includes(m)}
+                onCheckedChange={(checked) =>
+                  setF({
+                    ...f,
+                    monitorStatus: (checked === true)
+                      ? [...f.monitorStatus, m]
+                      : f.monitorStatus.filter((x) => x !== m),
+                  })}
+              />
+            ))}
+          </div>
+        </FilterSection>
+        <FilterSection title="Grau do processo">
+          <RadioGroup
+            value={f.instances[0] ?? 'ALL'}
+            onChange={(v) => setF({ ...f, instances: v === 'ALL' ? [] : [v as (typeof INSTANCES)[number]] })}
+            options={[
+              ...INSTANCES.filter((i) => i !== 'OTHER').map((i) => ({ value: i, label: INSTANCE_LABEL[i] })),
+              { value: 'ALL', label: 'Todos' },
+            ]}
+          />
+        </FilterSection>
+      </FilterPanel>
+    </div>
+  );
+}
+
+type BulkModal = null | 'CHANGE_CLIENT' | 'CHANGE_RESPONSIBLE';
+
+const BULK_JOB_KEY = 'matters.bulk';
+/** Ação em lote no aviso: "Encerrando 50 processos…" → "50 processos encerrados com sucesso." */
+const BULK_RUNNING: Record<MatterBulkAction, [running: (n: string) => string, singular: string]> = {
+  CHANGE_CLIENT: [(n) => `Alterando o cliente de ${n}`, 'alterado'],
+
+  CHANGE_RESPONSIBLE: [(n) => `Alterando o responsável de ${n}`, 'alterado'],
+  CLOSE: [(n) => `Encerrando ${n}`, 'encerrado'],
+  ACTIVATE: [(n) => `Ativando ${n}`, 'ativado'],
+  DELETE: [(n) => `Excluindo ${n}`, 'excluído'],
+  CREATE_MONITORS: [(n) => `Vinculando ${n} ao tribunal`, 'vinculado ao tribunal'],
+  UNLINK: [(n) => `Desvinculando ${n} do tribunal`, 'desvinculado do tribunal'],
+  MARK_IMPORTANT: [(n) => `Marcando ${n} como ${n.startsWith('1 ') ? 'importante' : 'importantes'}`, 'marcado como importante'],
+  UNMARK_IMPORTANT: [(n) => `Desmarcando ${n} como ${n.startsWith('1 ') ? 'importante' : 'importantes'}`, 'desmarcado como importante'],
+};
+const bulkJobMessages = (action: MatterBulkAction, count: number): JobMessages => {
+  const [running, singular] = BULK_RUNNING[action];
+  return { running: running(`${count} ${count === 1 ? 'processo' : 'processos'}`), done: [`processo ${singular}`, `processos ${MATTER_BULK_PROGRESS[action]}`] };
+};
+
+/** Lista de processos (doc 01 §3.8). */
+export default function MattersListPage() {
+  const navigate = useNavigate();
+  const toast = useToast();
+  const confirm = useConfirm();
+  const perms = usePerms();
+  const [sp, setSp] = useSearchParams();
+  const { members, name: memberName } = useMembers();
+  const filters = useMemo<MatterFilters>(() => {
+    try { const parsed = matterFiltersSchema.safeParse({ ...DEFAULT_FILTERS, ...JSON.parse(sp.get('filters') ?? '{}') }); if (parsed.success) return { ...parsed.data, clientIds: sp.get('clientId') ? [sp.get('clientId')!] : parsed.data.clientIds }; } catch { /* URL inválida usa os padrões */ }
+    return DEFAULT_FILTERS;
+  }, [sp]);
+  const setFilters = (next: MatterFilters) => setSp(previous => { const copy = new URLSearchParams(previous); copy.delete('matters.page'); copy.set('filters', JSON.stringify(next)); copy.delete('clientId'); return copy; });
+  const [labels, setLabels] = useState<Record<string, string>>({});
+  const [q, setQ] = useState(sp.get('q') ?? '');
+  const queryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const appliedQ = sp.get('q') ?? '';
+  useEffect(() => { clearTimeout(queryTimer.current); setQ(appliedQ); }, [appliedQ]);
+  useEffect(() => () => clearTimeout(queryTimer.current), []);
+  const updateQ = (text: string) => { setQ(text); clearTimeout(queryTimer.current); queryTimer.current = setTimeout(() => setSp(previous => { const copy = new URLSearchParams(previous); copy.delete('matters.page'); if (text.trim()) copy.set('q', text.trim()); else copy.delete('q'); return copy; }, { replace: true }), 350); };
+  const dq = appliedQ;
+  const [sortKey, sortDir] = (sp.get('sort') ?? 'lastMovementAt:desc').split(':');
+  const sort = { key: ['title', 'createdAt', 'distributedAt', 'lastMovementAt', 'updatedAt'].includes(sortKey) ? sortKey : 'lastMovementAt', dir: sortDir === 'asc' ? 'asc' as const : 'desc' as const };
+  const setSort = (next: { key: string; dir: 'asc' | 'desc' }) => setSp(previous => { const copy = new URLSearchParams(previous); copy.delete('matters.page'); copy.set('sort', `${next.key}:${next.dir}`); return copy; });
+  const [selected, setSelected] = useState<string[]>([]);
+  useEffect(() => setSelected([]), [JSON.stringify(filters), dq, sort.key, sort.dir]);
+  const [advOpen, setAdvOpen] = useState(false);
+  const advRef = useRef<HTMLButtonElement>(null);
+  const [bulkModal, setBulkModal] = useState<BulkModal>(null);
+  const [bulkClient, setBulkClient] = useState<AcOption | null>(null);
+
+  const [bulkResp, setBulkResp] = useState('');
+
+  const effective = useMemo(() => ({ ...filters, q: dq.trim() || null }), [filters, dq]);
+  const { query, rows: items, total, data, pagination } = usePagedQuery({
+    queryKey: ['matters', 'search', effective, sort],
+    queryFn: (page, signal) =>
+      api.post<MattersPage>('/matters/search', {
+        ...effective,
+        sort: `${sort.key}:${sort.dir}`,
+        ...page,
+      }, undefined, { signal }),
+  });
+  const allResults = useAllResultsSelection({
+    scope: [effective, sort], selected, onChange: setSelected,
+    loadAll: (signal) => collectCursorResults((cursor) => api.post<MattersPage>('/matters/search', { ...effective, sort: `${sort.key}:${sort.dir}`, cursor, limit: 25 }, undefined, { signal }), signal),
+  });
+  const grandTotal = data?.grandTotal ?? 0;
+
+  // Lotes que nem chegaram ao servidor: entram no desfecho da ação e continuam selecionados.
+  const pendingBulkFailures = useRef<string[]>([]);
+  const bulkMessages = useRef<JobMessages | null>(null);
+  const jobs = useJobPolling((st) => {
+    const unsent = pendingBulkFailures.current;
+    pendingBulkFailures.current = [];
+    const failedIds = [...unsent, ...(st.result?.errors.map(e => e.id) ?? [])];
+    if (st.state !== 'failed') setSelected(failedIds);
+    const messages = bulkMessages.current;
+    if (!messages || !failedIds.length || st.state === 'failed') return;
+    const result = st.result && { ...st.result, total: st.result.total + unsent.length, failed: st.result.failed + unsent.length };
+    const summary = jobSummary(messages, { ...st, result });
+    return { ...summary, description: [summary.description, 'Os que falharam permanecem selecionados para tentar novamente.'].filter(Boolean).join(' ') };
+  }, { key: BULK_JOB_KEY, invalidate: [['matters']] });
+
+  const bulkFlight = useSingleFlight();
+  const runBulk = (action: MatterBulkAction, params: Record<string, unknown> = {}) => bulkFlight(async () => {
+    if (perms.readOnly || jobs.running) return;
+    const ids = [...selected];
+    if (action === 'CLOSE' && !(await confirm({ title: `Encerrar ${ids.length} processos selecionados?`, message: 'Somente os processos selecionados serão encerrados. Prazos, audiências e demais atividades abertas continuarão pendentes.', confirmLabel: 'Encerrar processos' }))) return;
+    const messages = bulkJobMessages(action, ids.length);
+    const toastId = jobToastId(BULK_JOB_KEY);
+    toast.loading(`${messages.running}…`, { id: toastId });
+    try {
+      const result = await runIdBatches(ids, 500, (batch) => api.post<{ jobId: string }>('/matters/bulk', { action, ids: batch, params }),
+        (sent, total) => { if (sent < total) toast.loading(`${messages.running}… enviando ${sent} de ${total}`, { id: toastId }); });
+      if (!result.results.length) {
+        toast.error(`Não foi possível enviar ${ids.length === 1 ? 'o processo' : `os ${ids.length} processos`}. Tente novamente.`, { id: toastId, retry: () => runBulk(action, params) });
+        return;
+      }
+      pendingBulkFailures.current = result.failed;
+      bulkMessages.current = messages;
+      jobs.start(result.results.map(r => r.jobId), messages, result.sizes);
+      setBulkModal(null);
+    } catch (e) {
+      toast.error(errorMessage(e), { id: toastId });
+    }
+  });
+
+  const chips: { key: string; label: string; clear: () => void }[] = [];
+  if (filters.lastMovement) {
+    const lm = filters.lastMovement;
+    chips.push({
+      key: 'lm',
+      label: `${LAST_MOVEMENT_KIND_LABEL[lm.kind]}${lm.from || lm.to ? ` ${lm.from ? date(lm.from) : '…'} a ${lm.to ? date(lm.to) : '…'}` : ''}`,
+      clear: () => setFilters({ ...filters, lastMovement: null }),
+    });
+  }
+  filters.responsibleIds.forEach((id) =>
+    chips.push({
+      key: `r${id}`,
+      label: `Responsável ${memberName(id)}`,
+      clear: () => setFilters({ ...filters, responsibleIds: filters.responsibleIds.filter((x) => x !== id) }),
+    }),
+  );
+  filters.clientIds.forEach((id) =>
+    chips.push({
+      key: `c${id}`,
+      label: `Contato ${labels[`client:${id}`] ?? ''}`.trim(),
+      clear: () => setFilters({ ...filters, clientIds: filters.clientIds.filter((x) => x !== id) }),
+    }),
+  );
+  if (filters.teamId)
+    chips.push({
+      key: 'team',
+      label: `Equipe ${labels[`team:${filters.teamId}`] ?? ''}`,
+      clear: () => setFilters({ ...filters, teamId: null }),
+    });
+  if (filters.type !== 'ALL')
+    chips.push({
+      key: 'type',
+      label: MATTER_TYPE_LABEL[filters.type],
+      clear: () => setFilters({ ...filters, type: 'ALL' }),
+    });
+  if (filters.important)
+    chips.push({
+      key: 'imp',
+      label: 'Importantes',
+      clear: () => setFilters({ ...filters, important: null }),
+    });
+  filters.monitorStatus.forEach((m) =>
+    chips.push({
+      key: `m${m}`,
+      label: MONITOR_STATUS_LABEL[m],
+      clear: () => setFilters({ ...filters, monitorStatus: filters.monitorStatus.filter((x) => x !== m) }),
+    }),
+  );
+  filters.instances.forEach((i) =>
+    chips.push({
+      key: `i${i}`,
+      label: `Grau ${INSTANCE_LABEL[i]}`,
+      clear: () => setFilters({ ...filters, instances: [] }),
+    }),
+  );
+
+  // Número e partes na primeira coluna; juízo separado, ação e objeto em duas linhas e última movimentação.
+  const columns: Column<MatterListItem>[] = [
+    {
+      key: 'monitor',
+      header: <span className="sr-only">Monitoramento</span>,
+      label: 'Monitoramento',
+      width: 32,
+      render: (m) => (
+        <span className="inline-flex size-8 cursor-default items-center justify-center" onClick={(event) => event.stopPropagation()}>
+          <MonitorIcon monitored={m.isMonitored} status={m.monitorStatus} size={16} />
+        </span>
+      ),
+    },
+    {
+      key: 'title',
+      header: 'PROCESSO',
+      sortable: true,
+      width: COLUMN_WIDTH.primary,
+      render: (m) => {
+        return (
+          <span className={`${titleCell} leading-snug`}>
+            <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+              {m.isImportant && (
+                <span className="inline-flex text-destructive" title="Importante">
+                  <Icon name="priority_high" size={16} />
+                  <span className="sr-only">Importante</span>
+                </span>
+              )}
+              {/* Link de verdade: abre em outra aba com o botão do meio ou Ctrl+clique. */}
+              <Link
+                to={`/app/matters/${m.id}`}
+                className="font-semibold whitespace-nowrap text-foreground tabular-nums no-underline hover:text-primary-text"
+              >
+                {m.cnjNumber ? formatCnj(m.cnjNumber) : `Ficha ${m.recordNumber}`}
+              </Link>
+              {m.status === 'CLOSED' && <Badge>Encerrado</Badge>}
+            </span>
+            <span className="text-sm text-muted-foreground"><MatterSides title={m.title} /></span>
+          </span>
+        );
+      },
+    },
+    {
+      key: 'forum',
+      header: 'JUÍZO',
+      width: COLUMN_WIDTH.secondary,
+      // Registros antigos podem trazer a vara repetida no juízo (formulário + captura).
+      render: (m) => m.forum ? dedupeCourtParts(m.forum.split(' / ')).join(' / ') || '—' : '—',
+    },
+    {
+      key: 'action',
+      header: 'AÇÃO / OBJETO',
+      render: (m) => (
+        <span className={`${titleCell} leading-snug`}>
+          <span>{m.actionType ?? (m.type === 'CASE' ? MATTER_TYPE_LABEL.CASE : '—')}</span>
+          {m.subject && (
+            <span className="line-clamp-2 text-sm text-muted-foreground">{m.subject}</span>
+          )}
+        </span>
+      ),
+    },
+    {
+      key: 'lastMovementAt',
+      header: 'ÚLT. MOV.',
+      sortable: true,
+      width: COLUMN_WIDTH.date,
+      render: (m) => <span className="tabular-nums">{m.lastMovementAt ? date(m.lastMovementAt) : '—'}</span>,
+    },
+  ];
+
+  const addMenu = [
+    {
+      label: 'Busca de processos automática',
+      onClick: () => navigate('/app/lawsuit-search/new'),
+      hidden: !perms.feature('lawsuitSearch'),
+    },
+    { label: 'Processo', onClick: () => navigate('/app/matters/new') },
+  ];
+
+  const filtering = chips.length > 0 || !!dq.trim() || filters.status !== 'ACTIVE';
+  const moduleEmpty = !query.isLoading && !query.isError && grandTotal === 0;
+
+  return (
+    <>
+      <PageHeader
+        title="Processos"
+        actions={
+          <Dropdown
+            align="end"
+            trigger={(p) => (
+              <AddActionButton text="Adicionar" label="Adicionar processo" data-coach="add-matter" {...p} />
+            )}
+            items={addMenu}
+          />
+        }
+      />
+
+      {moduleEmpty && !filtering ? (
+        <EmptyState
+          illustration="matters"
+          title="Gerencie e organize seus processos no Orvya"
+          description="Tenha todos os processos do seu escritório em um só lugar, buscando de forma automática ou adicionando manualmente."
+          action={
+            <Dropdown
+              trigger={(p) => (
+                <Button
+                  icon={<Icon name="add" size={16} />}
+                  iconRight={<Icon name="keyboard_arrow_down" size={14} />}
+                  {...p}
+                >
+                  Adicionar processo
+                </Button>
+              )}
+              items={addMenu}
+            />
+          }
+          learnMore={
+            <a href="/app/support">
+              Saiba mais sobre o módulo de processos
+            </a>
+          }
+        />
+      ) : (
+        <>
+          <SearchField
+            inputLabel="Pesquisar processos"
+            onClear={() => updateQ('')}
+            value={q}
+            onChange={(value) => updateQ(value)}
+            filters={
+              <>
+                <Dropdown
+                  align="end"
+                  trigger={(p) => (
+                    <Button variant="filter" type="button" {...p}>
+                      {STATUS_OPTS.find((o) => o.value === filters.status)?.label}
+                      <Icon name="keyboard_arrow_down" size={14} />
+                    </Button>
+                  )}
+                  items={STATUS_OPTS.map((o) => ({
+                    label: o.label,
+                    onClick: () => setFilters({ ...filters, status: o.value }),
+                  }))}
+                />
+                <Button
+                  variant="filter"
+                  ref={advRef}
+                  type="button"
+                  aria-label="Filtrar"
+                  aria-expanded={advOpen}
+                  onClick={() => setAdvOpen((v) => !v)}
+                >
+                  Filtrar
+                  <Icon name="keyboard_arrow_down" size={14} />
+                </Button>
+              </>
+            }
+
+          />
+          <Popover variant="filter" anchor={advRef} open={advOpen} onClose={() => setAdvOpen(false)} className="max-h-[min(760px,88vh)]">
+            <AdvancedFilters
+              value={filters}
+              labels={labels}
+              onCancel={() => setAdvOpen(false)}
+              onApply={(f, l) => {
+                setFilters(f);
+                setLabels(l);
+                setAdvOpen(false);
+                setSelected([]);
+              }}
+            />
+          </Popover>
+          {chips.length > 0 && (
+            <div className={filterChips}>
+              {chips.map((c) => (
+                <Chip key={c.key} filter onRemove={c.clear}>
+                  {c.label}
+                </Chip>
+              ))}
+            </div>
+          )}
+
+          {/* Contador só com busca/filtro ativo; o espaçamento acima da tabela se mantém. */}
+          <div className={filtering ? 'mt-5 mb-3 flex flex-wrap items-center gap-2 text-sm text-muted-foreground' : 'mt-5'}>
+            {filtering && (
+              <>
+                <Icon name="format_list_bulleted" size={16} aria-hidden />
+                <span>
+                  {total} de {grandTotal} processos
+                </span>
+              </>
+            )}
+          </div>
+
+          <BulkBar
+            count={selected.length}
+            onClear={() => setSelected([])}
+            total={total}
+            onSelectAll={allResults.selectAll}
+            selectingAll={allResults.loading}
+            disabled={!!jobs.running || perms.readOnly || query.isLoading || q.trim() !== appliedQ}
+            actions={[
+              {
+                label: 'Alterar clientes',
+                onClick: () => {
+                  setBulkClient(null);
+                  setBulkModal('CHANGE_CLIENT');
+                },
+              },
+
+              {
+                label: 'Alterar responsáveis',
+                onClick: () => {
+                  setBulkResp('');
+                  setBulkModal('CHANGE_RESPONSIBLE');
+                },
+              },
+              { separator: true },
+              { label: 'Marcar como importante', icon: <Icon name="priority_high" size={16} />, onClick: () => runBulk('MARK_IMPORTANT') },
+              {
+                label: 'Remover marca de importante',
+                icon: <span className="relative inline-flex size-4 shrink-0 items-center justify-center" aria-hidden="true">
+                  <Icon name="priority_high" size={16} />
+                  <svg className="pointer-events-none absolute inset-0 size-full" viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false">
+                    <path d="M2 2 14 14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                  </svg>
+                </span>,
+                onClick: () => runBulk('UNMARK_IMPORTANT'),
+              },
+              { label: 'Encerrar', onClick: () => runBulk('CLOSE') },
+              { label: 'Ativar', onClick: () => runBulk('ACTIVATE') },
+              {
+                label: 'Vincular ao tribunal',
+                onClick: async () =>
+                  (await confirm({
+                    title: 'Vincular ao tribunal?',
+                    message: `Cada número CNJ distinto ocupará uma vaga de monitoramento (${selected.length} selecionado(s)).`,
+                    confirmLabel: 'Confirmar',
+                  })) && runBulk('CREATE_MONITORS'),
+              },
+              { label: 'Desvincular do tribunal', onClick: () => runBulk('UNLINK') },
+              { separator: true },
+              {
+                label: 'Excluir',
+                danger: true,
+                onClick: async () =>
+                  (await confirm({
+                    title: `Deseja excluir ${selected.length} processo(s)?`,
+                    message:
+                      'Esta operação irá excluir os processos, prazos e audiências vinculados e todas as informações relacionadas. Contatos e atendimentos serão mantidos; documentos e apensos serão desvinculados. Ela não poderá ser desfeita.',
+                    warning: 'Processos com lançamentos financeiros vinculados não serão excluídos.',
+                    confirmLabel: 'Excluir mesmo assim',
+                    danger: true,
+                  })) && runBulk('DELETE'),
+              },
+            ]}
+          />
+
+          <div className="[&_[data-slot=table-cell]]:py-1.5 [&_th:has([role=checkbox])]:w-7 [&_th:has([role=checkbox])]:px-1 [&_td:has([role=checkbox])]:w-7 [&_td:has([role=checkbox])]:px-1 [&_td[data-label=Monitoramento]]:px-0">
+          <Table
+            caption="Processos"
+            columns={columns}
+            rows={items}
+            rowKey={(m) => m.id}
+            loading={query.isLoading || q.trim() !== appliedQ}
+            error={
+              query.isError ? <ErrorCard error={query.error} onRetry={() => query.refetch()} /> : undefined
+            }
+            selectable={!perms.readOnly && q.trim() === appliedQ && !query.isLoading}
+            selected={selected}
+            onSelectedChange={setSelected}
+            selectingAllResults={allResults.loading}
+            onRowClick={(m) => navigate(`/app/matters/${m.id}`)}
+            sort={sort}
+            onSort={setSort}
+            getRowLabel={(m) => m.title}
+            empty={
+              <EmptyState
+                compact
+                illustration="search"
+                title="Nenhum processo encontrado"
+                description="Verifique os filtros selecionados."
+              />
+            }
+          />
+          </div>
+          <Pagination {...pagination} />
+        </>
+      )}
+
+      <Modal
+        open={!!bulkModal}
+        onClose={() => setBulkModal(null)}
+        title={
+          bulkModal === 'CHANGE_CLIENT'
+            ? 'Alterar clientes'
+            : 'Alterar responsáveis'
+        }
+        smallTitle
+        width={560}
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setBulkModal(null)}>
+              Cancelar
+            </Button>
+            <Button
+              onClick={() => {
+                if (bulkModal === 'CHANGE_CLIENT')
+                  return bulkClient
+                    ? runBulk('CHANGE_CLIENT', { clientId: bulkClient.id })
+                    : toast.error('Selecione o cliente');
+                if (bulkModal === 'CHANGE_RESPONSIBLE')
+                  return bulkResp
+                    ? runBulk('CHANGE_RESPONSIBLE', { responsibleId: bulkResp })
+                    : toast.error('Selecione o responsável');
+              }}
+            >
+              Aplicar
+            </Button>
+          </>
+        }
+      >
+        <p className="muted">{selected.length} processo(s) selecionado(s).</p>
+        {bulkModal === 'CHANGE_CLIENT' && (
+          <Autocomplete
+            aria-label="Novo cliente"
+            placeholder="Digite o nome do cliente"
+            value={bulkClient}
+            onChange={setBulkClient}
+            load={suggest('contact')}
+          />
+        )}
+        {bulkModal === 'CHANGE_RESPONSIBLE' && (
+          <Select
+            aria-label="Responsável"
+            value={bulkResp}
+            placeholder="Selecione"
+            options={members
+              .filter((m) => m.status === 'ACTIVE')
+              .map((m) => ({ value: m.userId, label: m.name }))}
+            onChange={(e) => setBulkResp(e.target.value)}
+          />
+        )}
+      </Modal>
+    </>
+  );
+}

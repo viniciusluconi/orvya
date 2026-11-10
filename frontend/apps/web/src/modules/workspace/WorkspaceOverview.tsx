@@ -1,0 +1,131 @@
+import { useState, type ReactNode } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import type { WorkspaceCalendar, WorkspaceSummary } from '@orvya/shared';
+import { Icon, IconButton, MiniCalendar, Panel } from '@orvya/ui';
+import { ErrorCard } from '@/components/ErrorCard';
+import { api } from '@/lib/api';
+import { addDaysIso, todayIso } from '@/lib/format';
+import { cn } from '@orvya/ui/lib/utils';
+import { useMe, usePerms } from '@/lib/auth';
+import { ChargesOverview } from './ChargesOverview';
+
+const placeholder = 'inline-block h-4 w-6 animate-pulse rounded-sm bg-border align-middle';
+
+interface Metric {
+  label: string;
+  /** Explicação da métrica, mostrada como dica ao passar o mouse. */
+  description: string;
+  value?: number;
+  to?: string;
+  /** Número em vermelho quando há algo a resolver (valor > 0). */
+  alert?: boolean;
+  dangerHover?: boolean;
+}
+
+/** Linha de uma métrica: número com o rótulo e chevron; a descrição fica na dica. */
+function MetricCard({ label, description, value, to, alert, dangerHover, loading }: Metric & { loading?: boolean }) {
+  const hoverColor = dangerHover ? 'group-hover/metric:text-destructive' : 'group-hover/metric:text-black dark:group-hover/metric:text-white';
+  const body = (
+    <>
+      <span className="flex min-w-0 flex-1 items-baseline gap-2">
+        {loading ? <strong className={placeholder} aria-hidden /> : <strong className={cn('text-lg leading-7 font-normal tabular-nums', alert && value ? 'text-destructive' : 'text-foreground', hoverColor)}>{value?.toLocaleString('pt-BR') ?? '—'}</strong>}
+        <span className={cn('min-w-0 text-sm text-foreground', hoverColor)}>{label}</span>
+      </span>
+      {to && <Icon name="chevron_right" size={16} className={cn('shrink-0 self-center text-muted-foreground', hoverColor)} aria-hidden />}
+    </>
+  );
+  // Linhas sem divisórias; o hover destaca apenas o número, o texto e o ícone.
+  const className = 'group/metric flex h-8 min-h-9 min-w-0 items-center gap-3 rounded-[4px] py-2 pr-1 text-left no-underline';
+  return to && !loading ? <Link to={to} title={description} className={cn(className, rowLink, dangerHover ? 'hover:text-destructive' : 'hover:text-black dark:hover:text-white')}>{body}</Link> : <div className={className} title={description}>{body}</div>;
+}
+
+const rowLink = 'outline-none focus-visible:ring-2 focus-visible:ring-ring';
+
+/** Card com borda: título, ajuda no canto e as métricas logo abaixo. */
+function SummaryBlock({ title, help, children }: { title: string; help: string; children: ReactNode }) {
+  return (
+    <Panel as="section" className="relative flex min-w-0 flex-col p-3" aria-label={title}>
+      <h2 className="m-0 truncate pr-7 text-sm font-semibold text-black dark:text-foreground">{title}</h2>
+      <IconButton label={help} variant="ghost" size="icon-xs" className="absolute top-2.5 right-2.5 text-muted-foreground hover:bg-transparent dark:hover:bg-transparent"><Icon name="info" size={16} /></IconButton>
+      <div className="flex flex-col">{children}</div>
+    </Panel>
+  );
+}
+
+/** Saudação pelo horário local: dia até 12h, tarde até 18h, noite no restante. */
+function greeting(hour = new Date().getHours()) {
+  return hour >= 5 && hour < 12 ? 'Bom dia' : hour >= 12 && hour < 18 ? 'Boa tarde' : 'Boa noite';
+}
+
+/** Cards e mini calendário; `children` (a lista de atividades) ocupa a linha inteira abaixo deles. */
+export function WorkspaceOverview({ children }: { children?: ReactNode }) {
+  const navigate = useNavigate();
+  const perms = usePerms();
+  const me = useMe();
+  const firstName = (me.user.nickname || me.user.name).split(/\s+/)[0];
+  const charges = perms.can('financial.access');
+  const today = todayIso();
+  const summary = useQuery({
+    queryKey: ['workspace', 'summary'],
+    queryFn: ({ signal }: { signal: AbortSignal }) => api.get<WorkspaceSummary>('/workspace/summary', undefined, { signal }),
+  });
+  const [month, setMonth] = useState(today.slice(0, 7));
+  const calendar = useQuery({
+    queryKey: ['workspace', 'calendar', month],
+    queryFn: ({ signal }: { signal: AbortSignal }) => api.get<WorkspaceCalendar>('/workspace/calendar', { month }, { signal }),
+  });
+  const s = summary.data;
+  const loading = summary.isLoading;
+  // Links para as listas de processos já filtradas.
+  const matters = (status: 'ALL' | 'ACTIVE' | 'CLOSED', lastMovement: { kind: 'LAST_MOVEMENT' | 'NO_MOVEMENT'; from: string; to: string }) =>
+    `/app/matters?${new URLSearchParams({ filters: JSON.stringify({ status, lastMovement }) })}`;
+  return (
+    // A saudação e a lista de atividades ocupam linhas inteiras; os cards e o calendário ficam lado a lado.
+    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-6 gap-y-4 min-[901px]:grid-cols-[minmax(0,1fr)_280px] min-[901px]:grid-rows-[auto_auto_1fr]">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 min-[901px]:col-span-2">
+        <h1 className="m-0 text-xl font-normal text-muted-foreground">{greeting()}, <span className="font-normal text-primary-text">{firstName}</span></h1>
+      </div>
+      <section className="@container flex min-w-0 flex-col gap-3 min-[901px]:col-start-1 min-[901px]:row-start-2" aria-label="Resumo da área de trabalho">
+        {summary.isError ? <ErrorCard error={summary.error} onRetry={() => summary.refetch()} /> : (
+          <div className="grid grid-cols-1 items-stretch gap-4 @2xl:grid-cols-3" aria-busy={loading}>
+            <SummaryBlock title="Compromissos" help="Prazos, tarefas, audiências e eventos em aberto.">
+              <MetricCard loading={loading} label="Hoje" description="Compromissos marcados para hoje" value={s?.commitments.today} to={`/app/calendar?view=list&date=${today}&from=${today}&to=${today}`} />
+              <MetricCard loading={loading} alert dangerHover label="Atrasados" description="Prazos e atividades que já venceram" value={s?.commitments.overdue} to="/app/calendar?view=list&status=OVERDUE" />
+              <MetricCard loading={loading} label="Próximos 7 dias" description="Agenda da próxima semana" value={s?.commitments.next7Days} to={`/app/calendar?view=list&date=${addDaysIso(today, 1)}&from=${addDaysIso(today, 1)}&to=${addDaysIso(today, 7)}`} />
+            </SummaryBlock>
+            <SummaryBlock title="Processos" help="Novos andamentos de hoje e processos ativos sem movimentação.">
+              <MetricCard
+                loading={loading} label="Andamentos hoje" description="Processos com novos andamentos hoje"
+                value={s?.matters.newMovementsToday} to={matters('ALL', { kind: 'LAST_MOVEMENT', from: today, to: today })}
+              />
+              <MetricCard
+                loading={loading} label="Parados há 30 dias" description="Ativos sem novos andamentos em 30 dias"
+                value={s?.matters.withoutMovements30dActive} to={matters('ACTIVE', { kind: 'NO_MOVEMENT', from: addDaysIso(today, -30), to: today })}
+              />
+              <MetricCard
+                loading={loading} label="Parados há 60 dias" description="Ativos sem novos andamentos em 60 dias"
+                value={s?.matters.withoutMovements60dActive} to={matters('ACTIVE', { kind: 'NO_MOVEMENT', from: addDaysIso(today, -60), to: today })}
+              />
+            </SummaryBlock>
+            <SummaryBlock title="Assinaturas digitais" help="Envios para assinatura digital por situação.">
+              <MetricCard loading={loading} label="Pendentes" description="Envios aguardando assinatura" value={s?.signatures.pending} to="/app/assinaturas?status=IN_PROGRESS" />
+              <MetricCard loading={loading} label="Assinadas hoje" description="Documentos concluídos hoje" value={s?.signatures.signedToday} to="/app/assinaturas?status=COMPLETED" />
+              <MetricCard loading={loading} dangerHover label="Canceladas" description="Envios cancelados" value={s?.signatures.canceled} to="/app/assinaturas?status=CANCELED" />
+            </SummaryBlock>
+          </div>
+        )}
+        {charges && <ChargesOverview />}
+      </section>
+      <aside className="flex min-w-0 flex-col items-center gap-1 justify-self-center min-[901px]:col-start-2 min-[901px]:row-start-2 min-[901px]:justify-self-auto" aria-label="Mini calendário">
+        <Panel className="flex h-87 w-full max-w-[280px] flex-col items-center justify-start border-none pt-0 pb-2 [&_.rdp-root]:pt-0 [&_[role=status]]:text-base [&_[role=status]]:font-normal [&_.rdp-button_previous:hover]:bg-transparent! [&_.rdp-button_next:hover]:bg-transparent! [&_.rdp-chevron]:size-6.5 [&_.rdp-today_button]:size-8 [&_.rdp-today_button]:min-w-8">
+          <MiniCalendar size="lg" value={today} counts={calendar.data?.days} showMonthCount={false} onMonthChange={setMonth} onSelect={(date) => navigate(`/app/calendar?view=week&date=${date}`)} />
+          <Link to="/app/calendar" className="flex items-center gap-1 self-end px-3 py-1 text-xs text-muted-foreground hover:text-foreground">
+            Mostrar agenda completa <Icon name="chevron_right" size={16} />
+          </Link>
+        </Panel>
+      </aside>
+      <div className="min-w-0 min-[901px]:col-span-2 min-[901px]:col-start-1 min-[901px]:row-start-3">{children}</div>
+    </div>
+  );
+}

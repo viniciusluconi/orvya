@@ -1,0 +1,29 @@
+Patch PROPOSTO para o Orvya original (/root/orvya). NÃO APLICADO: o original é o checkout da produção.
+
+Defeito: no Node 20 e 22 (22.23.4 em produção), `URL.canParse` passa a devolver false para hosts com
+acento (https://é.com) depois de alguns milhares de chamadas no mesmo processo; `new URL()` não tem o
+problema e o Node 24 já corrige. O `z.string().url()` do zod 4.6.7 usa `URL.canParse`, então a API em
+produção pode começar a recusar links com domínio acentuado depois de algum tempo no ar
+(`/documents/link`, URLs de checagem e de servidor do Ops, links do assistente).
+Evidência: review/correcoes/original-url-canparse.sh (Node 20, 22 e 24; zod com e sem o patch).
+
+Alternativa: atualizar a imagem para node:24 (exige validar o restante da API nessa versão).
+
+--- a/apps/api/src/bootstrap.ts
++++ b/apps/api/src/bootstrap.ts
+@@ -1,4 +1,13 @@
+ // Ajustes globais de serialização: BigInt → string (Decimal do Prisma já serializa como string).
+ (BigInt.prototype as unknown as { toJSON: () => string }).toJSON = function (this: bigint) {
+   return this.toString();
+ };
++
++// Node 20/22: `URL.canParse` passa a recusar hosts com acento após milhares de chamadas no mesmo processo
++// (o zod 4 o usa em `z.string().url()`). `new URL()` não tem o defeito; o Node 24 já corrige.
++URL.canParse = (input: string | URL, base?: string | URL): boolean => {
++  try {
++    new URL(input, base);
++    return true;
++  } catch {
++    return false;
++  }
++};

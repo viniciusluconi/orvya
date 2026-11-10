@@ -1,0 +1,118 @@
+# Orvya (Laravel/PHP)
+
+Reconstrução do Orvya em Laravel 13 e PHP 8.4, com a mesma interface React, o mesmo banco PostgreSQL (migrations e RLS originais) e os mesmos contratos da API `/api/v1`. Arquitetura, decisões e critérios de equivalência estão no [documento mestre](docs/DOCUMENTO_MESTRE.md); a situação de cada módulo, na [matriz de cobertura](docs/MATRIZ_DE_COBERTURA.md) e em [docs/modulos](docs/modulos/).
+
+## Requisitos
+
+- Docker Desktop com Docker Compose v2.
+- Memória do Docker: 4 GB recomendados para todos os serviços (Chromium e Java incluídos). Com 2,35 GB a pilha sobe, mas evite rodar builds e testes ao mesmo tempo.
+- Portas livres em `127.0.0.1`: 8088 (aplicativo), 8089 (website), 18025 (Mailpit) e 19001 (console do MinIO). Todas podem ser alteradas no `.env`.
+
+Não é preciso ter PHP, Composer ou Node instalados: tudo roda em contêineres.
+
+## Início
+
+No PowerShell, na pasta `orvya-php`:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\orvya.ps1 up
+```
+
+Em Linux, macOS ou WSL:
+
+```bash
+sh scripts/orvya.sh up
+```
+
+O primeiro início cria `.env` com segredos locais aleatórios, constrói as imagens, aplica migrations e RLS, gera os dados fictícios e sobe os serviços. A primeira construção leva vários minutos.
+
+| Endereço | Conteúdo |
+| --- | --- |
+| http://localhost:8088 | Aplicativo (escritório em `/app`, Super Admin em `/superadmin`, portal em `/portal`) |
+| http://localhost:8089 | Website institucional e central de ajuda |
+| http://localhost:8088/horizon | Painel das filas (sessão de Super Admin com área Operação) |
+| http://localhost:18025 | Mailpit: todos os e-mails enviados (convites, códigos, redefinições) |
+| http://localhost:19001 | Console do MinIO (usuário `orvya`, senha `S3_SECRET_KEY` do `.env`) |
+
+### Interface com recarga instantânea (HMR)
+
+Em desenvolvimento, `docker-compose.dev.yml` (incluído pelo `COMPOSE_FILE` do `.env`) serve a interface pelo Vite com HMR e React Fast Refresh, no mesmo endereço http://localhost:8088. Ao salvar um arquivo em `frontend/`, a tela se atualiza sem recarregar a página e sem perder o estado. O serviço `web-dev` instala as dependências no primeiro início e observa os arquivos por polling, necessário em volumes do Docker Desktop no Windows. A primeira abertura de cada área é mais lenta, porque o Vite transforma os módulos sob demanda.
+
+Para servir a interface compilada (como em produção), remova `docker-compose.dev.yml` do `COMPOSE_FILE` no `.env` e rode `rebuild`.
+
+## Contas fictícias
+
+Senha de todas: `Orvya-Dev-2026!` (`DEMO_PASSWORD` no `.env`, antes do primeiro início).
+
+| Conta | Acesso |
+| --- | --- |
+| `coordenador@silva.demo` | Escritório principal, financeiro e administração |
+| `autonomo@silva.demo` | Advogado com autonomia |
+| `supervisionado@silva.demo` | Advogado supervisionado |
+| `colaborador@silva.demo` | Colaborador |
+| `coordenador@oliveira.demo` | Segundo escritório |
+| `cliente@silva.demo` | Portal do cliente |
+| `cliente@oliveira.demo` | Portal do segundo escritório |
+| `superadmin@orvya.demo` | Administração da plataforma (também coordenador do primeiro escritório, como no seed original) |
+
+Com `DEV_DATA_PROFILE=empty` no `.env`, só os catálogos globais são criados e a instalação fica pendente em `/install`; o token aparece no log do serviço `setup`.
+
+## Comandos
+
+| Comando (`scripts\orvya.ps1 <comando>` ou `sh scripts/orvya.sh <comando>`) | Efeito |
+| --- | --- |
+| `up` | Constrói e inicia todos os serviços |
+| `down` | Para os serviços, preservando os dados |
+| `rebuild` | Reconstrói as imagens sem cache e reinicia |
+| `logs [serviço]` | Acompanha os logs |
+| `status` | Mostra os serviços e a saúde de cada um |
+| `shell` | Terminal no contêiner da aplicação |
+| `artisan <comando>` | Executa um comando Artisan |
+| `test` | Testes do backend |
+| `reset` | Apaga todos os dados locais e recria o ambiente |
+
+Comandos operacionais equivalentes ao CLI original: `artisan orvya:cli monitoring:verify`, `monitoring:round [tenantId] [--apply]`, `monitoring:recover-alerts <datas> [--apply]` e `install:token [--rotate]`.
+
+## Serviços
+
+| Serviço | Papel |
+| --- | --- |
+| `nginx` | SPA React (compilada, ou o Vite do `web-dev` em desenvolvimento) e proxy para o PHP-FPM e o website |
+| `web-dev` | Somente em desenvolvimento: Vite com HMR e React Fast Refresh |
+| `app` | PHP-FPM: API Laravel (pool comum e pool de conexões longas) |
+| `horizon` | Workers das filas |
+| `scheduler` | Agendamentos (crons do original, com execução única) |
+| `setup` | Migrations, RLS e seeds a cada subida |
+| `postgres`, `redis`, `minio`, `mailpit` | Banco, filas e cache, arquivos S3 e e-mail de desenvolvimento |
+| `engine` | Node: PDFs, DOCX, imagens, OCR, conectores judiciais e terminal do Super Admin |
+| `realtime` | Node: tempo real (SSE de alertas) sem um processo PHP por conexão; a autorização fica no PHP |
+| `court-browser` | Chromium para conectores judiciais |
+| `pades` | Java: selo PAdES da assinatura digital |
+| `website` | Site institucional |
+
+## Testes
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\orvya.ps1 artisan orvya:test-db
+powershell -ExecutionPolicy Bypass -File scripts\orvya.ps1 test
+```
+
+O primeiro prepara o banco `orvya_test` (o mesmo contêiner Postgres, banco separado). Os testes nunca truncam tabelas. Para rodar cada arquivo isolado, use `scripts/tools/run-tests.sh` dentro do contêiner.
+
+- **Paridade com o original:** `tests/Feature/ParidadeContratosTest.php` compara os schemas PHP com as respostas dos schemas zod originais e a validação de URL com o parser WHATWG do Node, sem precisar de Node no CI. As fixtures ficam em `tests/Fixtures/zod-parity` e são regeneradas com `python3 scripts/tools/zod-parity/generate.py`.
+- **Relay de tempo real:** `node --test services/realtime/test.mjs`.
+- **Frontend:** o vitest não cabe no limite de memória do `web-dev`. Rode num contêiner descartável, montando também o site para o teste de ícones:
+
+```bash
+docker run --rm --memory 3g --volumes-from orvya-php-web-dev-1 -v "$PWD/website:/website:ro" -w /repo/apps/web node:22-bookworm-slim node_modules/.bin/vitest run --maxWorkers=1
+```
+
+Matriz de cobertura (Docker em execução): `node scripts/tools/coverage.mjs`.
+
+## Outro servidor
+
+Defina no `.env`: `APP_ENV=production`, `APP_DEBUG=false`, `COMPOSER_DEV=0`, `PHP_OPCACHE_VALIDATE=0`, `APP_URL` e `WEBSITE_URL` em HTTPS, credenciais próprias e `ASAAS_SIMULATION_ENABLED=false`. Em produção não há seed de demonstração. Termine o TLS em um proxy reverso à frente do `nginx`.
+
+## Integrações
+
+Nenhuma integração externa vem configurada. Asaas opera em modo simulado fora de produção; Efí, Google, Maps, provedor de CAPTCHA, conectores judiciais autenticados, PAdES com certificado e o terminal SSH ficam inativos até receberem credenciais pelo Super Admin ou pelo `.env`. O assistente de IA (Otto) foi removido: não há chat no site nem no aplicativo, e o atendimento é feito por e-mail (suporte@orvya.net).

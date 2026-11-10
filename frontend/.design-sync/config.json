@@ -1,0 +1,180 @@
+{
+  "projectId": "3d45dadb-f1a6-420a-bf54-4e59c62f1b9c",
+  "shape": "package",
+  "pkg": "@orvya/ui",
+  "globalName": "OrvyaUI",
+  "entry": "packages/ui/.ds-dist/index.mjs",
+  "buildCmd": "node .design-sync/build-dist.mjs && node .design-sync/build-css.mjs",
+  "srcDir": "src-groups",
+  "tsconfig": "../tsconfig.json",
+  "cssEntry": "css/ds.css",
+  "componentSrcMap": {
+    "Button": "src-groups/actions/Button.tsx",
+    "IconButton": "src-groups/actions/Button.tsx",
+    "Icon": "src-groups/actions/Icon.tsx",
+    "Field": "src-groups/forms/Form.tsx",
+    "TextInput": "src-groups/forms/Form.tsx",
+    "PasswordInput": "src-groups/forms/Form.tsx",
+    "ColorInput": "src-groups/forms/Form.tsx",
+    "Textarea": "src-groups/forms/Form.tsx",
+    "SearchField": "src-groups/forms/Form.tsx",
+    "Select": "src-groups/forms/Form.tsx",
+    "Checkbox": "src-groups/forms/Form.tsx",
+    "Radio": "src-groups/forms/Form.tsx",
+    "RadioGroup": "src-groups/forms/Form.tsx",
+    "Switch": "src-groups/forms/Form.tsx",
+    "Segmented": "src-groups/forms/Form.tsx",
+    "FormRow": "src-groups/forms/Form.tsx",
+    "FormStack": "src-groups/forms/Form.tsx",
+    "FormErrorSummary": "src-groups/forms/FormErrorSummary.tsx",
+    "MaskedInput": "src-groups/forms/MaskedInput.tsx",
+    "MoneyInput": "src-groups/forms/MaskedInput.tsx",
+    "DateInput": "src-groups/forms/MaskedInput.tsx",
+    "TimeInput": "src-groups/forms/MaskedInput.tsx",
+    "Autocomplete": "src-groups/forms/Autocomplete.tsx",
+    "MultiAutocomplete": "src-groups/forms/Autocomplete.tsx",
+    "SearchableSelect": "src-groups/forms/SearchableSelect.tsx",
+    "MultiSelectFilter": "src-groups/forms/MultiSelectFilter.tsx",
+    "ExpandableSearch": "src-groups/forms/ExpandableSearch.tsx",
+    "MiniCalendar": "src-groups/forms/MiniCalendar.tsx",
+    "RepeatableRows": "src-groups/forms/Engagement.tsx",
+    "Card": "src-groups/layout/Layout.tsx",
+    "Section": "src-groups/layout/Layout.tsx",
+    "PageHeader": "src-groups/layout/Layout.tsx",
+    "Toolbar": "src-groups/layout/Layout.tsx",
+    "Disclosure": "src-groups/layout/Layout.tsx",
+    "DescriptionList": "src-groups/layout/Layout.tsx",
+    "Kpi": "src-groups/layout/Layout.tsx",
+    "KpiRow": "src-groups/layout/Layout.tsx",
+    "Tabs": "src-groups/navigation/Layout.tsx",
+    "TabPanel": "src-groups/navigation/Layout.tsx",
+    "Pagination": "src-groups/navigation/Layout.tsx",
+    "SecondarySidebar": "src-groups/navigation/SecondarySidebar.tsx",
+    "Banner": "src-groups/feedback/Layout.tsx",
+    "EmptyState": "src-groups/feedback/Layout.tsx",
+    "ErrorState": "src-groups/feedback/Layout.tsx",
+    "ProgressBar": "src-groups/feedback/Layout.tsx",
+    "Spinner": "src-groups/feedback/Layout.tsx",
+    "Skeleton": "src-groups/feedback/Layout.tsx",
+    "Table": "src-groups/data-display/Table.tsx",
+    "TableSurface": "src-groups/data-display/Table.tsx",
+    "TableCount": "src-groups/data-display/Table.tsx",
+    "BulkBar": "src-groups/data-display/Table.tsx",
+    "Sub": "src-groups/data-display/Table.tsx",
+    "Chip": "src-groups/data-display/Chips.tsx",
+    "Badge": "src-groups/data-display/Chips.tsx",
+    "Counter": "src-groups/data-display/Chips.tsx",
+    "Avatar": "src-groups/data-display/Chips.tsx",
+    "Modal": "src-groups/overlays/Modal.tsx",
+    "Panel": "src-groups/overlays/Panel.tsx",
+    "Popover": "src-groups/overlays/Popover.tsx",
+    "Dropdown": "src-groups/overlays/Popover.tsx",
+    "FilterPanel": "src-groups/overlays/Popover.tsx",
+    "FilterSection": "src-groups/overlays/Popover.tsx",
+    "Tooltip": "src-groups/overlays/Tooltip.tsx",
+    "Coachmark": "src-groups/overlays/Engagement.tsx",
+    "RichTextEditor": "src-groups/rich-text/RichText.tsx",
+    "RichTextView": "src-groups/rich-text/RichText.tsx",
+    "FileDrop": "src-groups/rich-text/RichText.tsx",
+    "MentionInput": "src-groups/rich-text/MentionInput.tsx",
+    "MentionText": "src-groups/rich-text/MentionInput.tsx",
+    "ChecklistWidget": "src-groups/engagement/Engagement.tsx",
+    "AddLink": "src-groups/engagement/Engagement.tsx",
+    "Illustration": "src-groups/brand/Illustration.tsx",
+    "Logo": "src-groups/brand/Illustration.tsx",
+    "CalendarTimeZone": null,
+    "TooltipProvider": null,
+    "IllustrationProvider": null,
+    "FeedbackProvider": "src-groups/feedback/Feedback.tsx"
+  },
+  "provider": {
+    "component": "FeedbackProvider"
+  },
+  "overrides": {
+    "Table": {
+      "cardMode": "column",
+      "viewport": "1280x900"
+    },
+    "BulkBar": {
+      "cardMode": "column",
+      "viewport": "1280x700"
+    },
+    "TableCount": {
+      "cardMode": "column",
+      "viewport": "1280x600"
+    },
+    "Sub": {
+      "cardMode": "column",
+      "viewport": "1280x600"
+    },
+    "TableSurface": {
+      "cardMode": "column",
+      "viewport": "1280x700"
+    },
+    "Modal": {
+      "cardMode": "single",
+      "primaryStory": "Default",
+      "viewport": "1100x760"
+    },
+    "FeedbackProvider": {
+      "cardMode": "single",
+      "primaryStory": "Toasts",
+      "viewport": "900x600"
+    },
+    "FormRow": {
+      "cardMode": "column",
+      "viewport": "1100x600"
+    },
+    "FormStack": {
+      "cardMode": "column",
+      "viewport": "1100x700"
+    },
+    "SearchField": {
+      "cardMode": "column",
+      "viewport": "1100x500"
+    },
+    "Popover": {
+      "cardMode": "single",
+      "primaryStory": "WithCalendar",
+      "viewport": "700x480"
+    },
+    "Dropdown": {
+      "cardMode": "single",
+      "primaryStory": "Open",
+      "viewport": "600x320"
+    },
+    "Coachmark": {
+      "cardMode": "single",
+      "viewport": "700x360"
+    },
+    "Pagination": {
+      "cardMode": "column",
+      "viewport": "1100x400"
+    },
+    "Autocomplete": {
+      "cardMode": "single",
+      "primaryStory": "Open",
+      "viewport": "700x380"
+    },
+    "SearchableSelect": {
+      "cardMode": "single",
+      "primaryStory": "Open",
+      "viewport": "700x360"
+    },
+    "MultiSelectFilter": {
+      "cardMode": "single",
+      "primaryStory": "Open",
+      "viewport": "700x400"
+    },
+    "Tooltip": {
+      "cardMode": "single",
+      "primaryStory": "OnButton",
+      "viewport": "600x220"
+    },
+    "MoneyInput": {
+      "cardMode": "column",
+      "viewport": "1100x500"
+    }
+  },
+  "readmeHeader": ".design-sync/conventions.md"
+}

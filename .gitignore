@@ -1,0 +1,33 @@
+.env
+node_modules/
+dist/
+vendor/
+*.log
+.phpunit.cache/
+.phpunit.result.cache
+
+# Segredos e cópias de ambiente (nunca versionar)
+.env.*
+!.env.example
+.env.bak-original
+backend/.env
+**/.env
+!**/.env.example
+**/.jars*/
+
+# design-sync: estado de máquina e saídas geradas
+frontend/.design-sync/.cache/
+frontend/packages/ui/.ds-dist/
+frontend/.ds-sync/
+frontend/ds-bundle/
+
+# Core dumps de processos que travaram
+frontend/apps/web/core
+frontend/apps/web/core.*
+
+# review/: artefatos regeneráveis do harness (gerados por gen_cases.py / execuções)
+review/**/harness/cases*.json
+review/**/harness/out*.txt
+review/**/harness/err*.txt
+review/**/harness/esbuild
+review/correcoes/antes_*.txt

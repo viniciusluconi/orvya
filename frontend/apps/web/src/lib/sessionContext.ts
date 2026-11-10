@@ -1,0 +1,34 @@
+/** Somente identidade de contexto em memória; nunca armazena cookie, formulário ou documento. */
+export type SessionIdentity = { user: { id: string }; tenant: { id: string } | null; sessionKind: string; impersonation: { mode: string } | null };
+const listeners = new Set<() => void>();
+let accepted: string | null = null;
+let reason: 'changed' | 'expired' | null = null;
+let generation = 0;
+let transitionApproved = false;
+const key = 'orvya:session-context-change';
+export const identityOf = (me: SessionIdentity) => JSON.stringify([me.user.id, me.tenant?.id ?? null, me.sessionKind, me.impersonation?.mode ?? null]);
+export const sessionContext = {
+  identity: () => accepted,
+  approveTransition: () => { transitionApproved = true; },
+  transitionApproved: () => transitionApproved,
+  generation: () => generation,
+  snapshot: () => reason,
+  subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; },
+  block(next: 'changed' | 'expired') { reason = next; generation++; listeners.forEach(fn => fn()); },
+  accept(me: SessionIdentity | null, broadcast = false) {
+    const next = me ? identityOf(me) : null;
+    if (accepted !== next || reason) generation++;
+    accepted = next;
+    reason = null;
+    transitionApproved = false;
+    listeners.forEach(fn => fn());
+    if (broadcast) {
+      try { localStorage.setItem(key, `${Date.now()}:${Math.random()}`); } catch { /* A conferência no servidor continua ativa. */ }
+    }
+  },
+  listen(onChange: () => void) {
+    const changed = (event: StorageEvent) => { if (event.key === key) { sessionContext.block('changed'); onChange(); } };
+    window.addEventListener('storage', changed);
+    return () => window.removeEventListener('storage', changed);
+  },
+};

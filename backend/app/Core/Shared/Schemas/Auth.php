@@ -1,0 +1,202 @@
+<?php
+
+namespace App\Core\Shared\Schemas;
+
+use App\Core\Shared\Enums;
+use App\Core\Support\Js;
+use App\Core\Validation\Schema;
+use App\Core\Validation\Z;
+
+/** Validação de autenticação, cadastro e Login com Google (packages/shared/src/schemas/auth.ts). */
+class Auth
+{
+    public const SIGNUP_SOURCE_LABELS = [
+        'GOOGLE' => 'Pesquisa no Google',
+        'INSTAGRAM' => 'Instagram',
+        'FACEBOOK' => 'Facebook',
+        'YOUTUBE' => 'YouTube',
+        'LINKEDIN' => 'LinkedIn',
+        'REFERRAL' => 'Indicação de amigos ou colegas',
+        'WHATSAPP' => 'WhatsApp',
+        'ADS' => 'Anúncios na internet',
+        'EVENTS' => 'Eventos jurídicos',
+        'OTHER' => 'Outros',
+    ];
+
+    public static function userGender(): Schema
+    {
+        return Z::enum(Enums::USER_GENDERS, 'Selecione masculino ou feminino.');
+    }
+
+    /** Número da OAB (schemas/lawsuit-search.ts), usado pelas boas-vindas. */
+    public static function oabNumber(): Schema
+    {
+        return Z::string('Obrigatório')->trim()
+            ->transform(static fn ($v) => mb_strtoupper((string) preg_replace('/[.\s\/-]/u', '', (string) $v), 'UTF-8'))
+            ->pipe(Z::string()->regex('/^\d{2,8}[A-Z]?$/D', 'Informe o número da OAB (ex.: 123456 ou 123456A).'));
+    }
+
+    public static function login(): Schema
+    {
+        return Z::object([
+            'email' => Common::email(),
+            'password' => Z::string()->min(1, 'Informe a senha'),
+            'remember' => Z::boolean()->default(false),
+        ]);
+    }
+
+    public static function loginCodeRequest(): Schema
+    {
+        return Z::object(['email' => Common::email()]);
+    }
+
+    public static function loginCodeVerify(): Schema
+    {
+        return Z::object([
+            'token' => Z::string()->min(32)->max(128),
+            'code' => Z::string()->regex('/^\d{6}$/D', 'Informe o código de seis dígitos.'),
+            'remember' => Z::boolean()->default(false),
+        ]);
+    }
+
+    public static function loginLinkVerify(): Schema
+    {
+        return Z::object([
+            'token' => Z::string()->min(32)->max(128),
+            'secret' => Z::string()->regex('/^[A-Za-z0-9_-]{43}$/D'),
+            'remember' => Z::boolean()->default(false),
+        ]);
+    }
+
+    public static function forgotPassword(): Schema
+    {
+        return Z::object(['email' => Common::email()]);
+    }
+
+    public static function resetPassword(): Schema
+    {
+        return Z::object([
+            'token' => Z::string()->min(10),
+            'password' => Z::string()->min(6, 'A senha deve ter pelo menos 6 caracteres.'),
+        ]);
+    }
+
+    public static function acceptInvite(): Schema
+    {
+        return Z::object([
+            'gender' => self::userGender(),
+            'token' => Z::string()->min(10),
+            'name' => Z::string()->trim()->min(2, 'Informe seu nome.'),
+            'password' => Z::string()->min(6, 'A senha deve ter pelo menos 6 caracteres.'),
+        ]);
+    }
+
+    public static function changePassword(): Schema
+    {
+        return Z::object([
+            'currentPassword' => Z::string()->min(1, 'Informe a senha atual'),
+            'newPassword' => Z::string()->min(6, 'A senha deve ter pelo menos 6 caracteres.'),
+            'confirm' => Z::string(),
+        ])->refine(static fn ($v) => $v['newPassword'] === $v['confirm'], ['path' => ['confirm'], 'message' => 'As senhas não conferem.']);
+    }
+
+    public static function switchTenant(): Schema
+    {
+        return Z::object(['tenantId' => Z::string()->min(1)]);
+    }
+
+    public static function signupAttribution(): Schema
+    {
+        return Z::object([
+            'sources' => Z::array(Z::enum(array_keys(self::SIGNUP_SOURCE_LABELS)))
+                ->min(1, 'Selecione ao menos uma opção.')->max(10)
+                ->transform(static fn ($sources) => array_values(array_unique($sources))),
+            'other' => Z::string()->trim()->max(300, 'Use até 300 caracteres.')->default(''),
+        ])->refine(static fn ($v) => ! in_array('OTHER', $v['sources'], true) || Js::length($v['other']) >= 2, ['path' => ['other'], 'message' => 'Conte como conheceu o Orvya.']);
+    }
+
+    public static function signupDetails(): Schema
+    {
+        return Z::object([
+            'gender' => self::userGender()->optional(),
+            'officeName' => Z::string()->trim()->max(120)->optional(),
+            'name' => Z::string()->trim()->min(2, 'Informe seu nome.')->max(120),
+            'email' => Common::email(),
+            'password' => Z::string()->min(6, 'A senha deve ter pelo menos 6 caracteres.')->max(200),
+        ]);
+    }
+
+    public static function signup(): Schema
+    {
+        return self::signupDetails()->extend(['attribution' => self::signupAttribution()->optional()]);
+    }
+
+    public static function signupChallenge(): Schema
+    {
+        return Z::object(['token' => Z::string()->min(32)->max(128)]);
+    }
+
+    public static function signupVerify(): Schema
+    {
+        return self::signupChallenge()->extend(['code' => Z::string()->regex('/^\d{6}$/D', 'Informe o código de seis dígitos.')]);
+    }
+
+    public static function signupResend(): Schema
+    {
+        return self::signupChallenge()->extend(['email' => Common::email()->optional()]);
+    }
+
+    public static function welcomeOab(): Schema
+    {
+        return Z::object([
+            'oabNumber' => self::oabNumber(),
+            'oabUf' => Z::enum(Enums::UFS, 'Selecione o estado.'),
+        ]);
+    }
+
+    /** Início dos fluxos públicos (`GET /auth/google/start`). */
+    public static function googleStart(): Schema
+    {
+        return Z::object([
+            'purpose' => Z::enum(['LOGIN', 'SIGNUP', 'INVITE'])->default('LOGIN'),
+            'next' => Z::string()->max(512)->optional(),
+            'remember' => Z::string()->max(5)->optional(),
+            'invite' => Z::string()->max(200)->optional(),
+            'gender' => self::userGender()->optional(),
+        ])->refine(static fn ($v) => $v['purpose'] !== 'INVITE' || Js::truthy($v['gender'] ?? null), ['path' => ['gender'], 'message' => 'Selecione masculino ou feminino.']);
+    }
+
+    /** Conectar ou desconectar a conta Google em Meu perfil exige a senha atual. */
+    public static function googlePassword(): Schema
+    {
+        return Z::object(['password' => Z::string()->min(1, 'Informe sua senha atual.')->max(200)]);
+    }
+
+    /** Popup/One Tap do Google Identity Services: estado vinculado ao navegador e credencial assinada. */
+    public static function googleIdentityStart(): Schema
+    {
+        return Z::object([
+            'next' => Z::string()->max(512)->optional(),
+            'remember' => Z::boolean()->default(false),
+        ]);
+    }
+
+    public static function googleIdentityCredential(): Schema
+    {
+        return Z::object(['credential' => Z::string()->min(1)->max(16384)]);
+    }
+
+    public static function googleSignupDetails(): Schema
+    {
+        return Z::object([
+            'gender' => self::userGender()->optional(),
+            'officeName' => Z::string()->trim()->max(120)->optional(),
+            'name' => Z::string()->trim()->min(2, 'Informe seu nome.')->max(120),
+        ]);
+    }
+
+    public static function googleSignup(): Schema
+    {
+        return self::googleSignupDetails()->extend(['attribution' => self::signupAttribution()->optional()]);
+    }
+}

@@ -1,0 +1,25 @@
+{
+  "$schema": "https://ui.shadcn.com/schema.json",
+  "style": "radix-mira",
+  "rsc": false,
+  "tsx": true,
+  "tailwind": {
+    "config": "",
+    "css": "../../apps/web/src/styles/shadcn.css",
+    "baseColor": "neutral",
+    "cssVariables": true,
+    "prefix": ""
+  },
+  "iconLibrary": "material-icons",
+  "aliases": {
+    "components": "@orvya/ui/components",
+    "utils": "@orvya/ui/lib/utils",
+    "ui": "@orvya/ui/shadcn",
+    "lib": "@orvya/ui/lib",
+    "hooks": "@orvya/ui/hooks"
+  },
+  "registries": {},
+  "menuColor": "default",
+  "menuAccent": "subtle",
+  "rtl": false
+}

@@ -1,0 +1,344 @@
+@import '@orvya/tokens/layout.css';
+
+/* Layout, escala de leitura e acessibilidade; cores e raios pertencem ao preset shadcn. */
+@layer base {
+  html, body, #root { height: 100%; }
+  body { font-size: var(--text-sm); line-height: var(--text-sm--line-height); }
+
+  /* Metade dos 14px anteriores, em ambos os eixos e sem botões de seta. */
+  *::-webkit-scrollbar { width: 7px; height: 7px; }
+  *::-webkit-scrollbar-track { background: var(--scrollbar-track); }
+  *::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 999px; }
+  *::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+  *::-webkit-scrollbar-corner { background: var(--scrollbar-track); }
+  @supports not selector(::-webkit-scrollbar) {
+    * { scrollbar-width: thin; scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  }
+}
+
+/* Barras de filtros e ações compactas de listagem; checkboxes mantêm suas dimensões. */
+@layer utilities {
+  /* Setas de listas: 20px, para baixo fechadas e para cima abertas. */
+  :is(button, [role='button'], [role='combobox'], summary, [data-slot='dropdown-menu-sub-trigger']) .fa-icon:is([data-symbol='keyboard_arrow_down'], [data-symbol='keyboard_arrow_up']),
+  .fa-icon[data-slot='native-select-icon'] {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+  }
+
+  /* Filtros antes da pesquisa, com quebra somente quando faltar espaço. */
+  .page-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); min-width: 0; max-width: 100%; }
+  .page-toolbar.items-end { align-items: flex-end; }
+  .page-toolbar > * { min-width: 0; max-width: 100%; }
+  .page-toolbar-group { display: contents; }
+  .page-toolbar-group .size-9 { cursor: pointer; }
+  .page-toolbar > [data-slot="select"] { width: auto; flex: none; }
+  .page-toolbar :is(button[data-size]:not([data-size="icon-xs"], [data-size="xs"]), [data-slot="native-select"], [data-slot="input-group"]) { height: calc(var(--spacing) * 9); }
+  .page-toolbar [data-slot="native-select"],
+  .page-toolbar [data-slot="button"][data-variant="outline"] {
+    border-color: var(--border);
+    background-color: var(--filter-background);
+    color: var(--foreground);
+  }
+  .page-toolbar [data-slot="native-select"]:hover,
+  .page-toolbar [data-slot="button"][data-variant="outline"]:is(:hover, [aria-expanded="true"]) {
+    background-color: var(--filter-hover);
+  }
+  .page-toolbar button:is([data-size="icon"], [data-size="icon-sm"]) { width: calc(var(--spacing) * 9); }
+
+  /* Ações de linha surgem com o mesmo fade e leve deslize em todas as listas (hover ou foco na linha). */
+  .list-actions {
+    display: flex; align-items: center; gap: var(--space-0);
+    transition-property: opacity, translate;
+    transition-duration: 200ms;
+    transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+  }
+  /* Quadrados para o fundo do hover ficar redondo; sem espaço entre eles. */
+  .list-actions button:is([data-size="icon-sm"], [data-size="icon"]) {
+    height: var(--space-8);
+    width: var(--space-8);
+  }
+}
+
+/* Utilitários de layout da aplicação. */
+@layer components {
+  /* A barra ocupa espaço gradualmente e empurra a lista, inclusive quando as ações quebram linha. */
+  .bulk-bar-reveal {
+    display: grid;
+    grid-template-rows: 1fr;
+    animation: bulk-bar-reveal 300ms cubic-bezier(0.2, 0, 0, 1) both;
+  }
+  /* Hover/foco dos controles de atividade: concluir em verde e reabrir em azul primário. */
+  .completion-action[data-completion-action='complete']:not(:disabled):is(:hover, :focus-visible) [data-activity-completion] {
+    color: var(--success) !important;
+  }
+  .completion-action[data-completion-action='reopen']:not(:disabled):is(:hover, :focus-visible) [data-activity-completion] {
+    color: var(--primary-action) !important;
+  }
+  .activity-completing [data-activity-completion] {
+    color: var(--success);
+    animation: activity-check-in 400ms ease-out both;
+  }
+  .activity-completing .activity-title-text {
+    background-image: linear-gradient(currentColor, currentColor);
+    background-repeat: no-repeat;
+    background-position: left 55%;
+    background-size: 0 1px;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+    animation: activity-title-complete 700ms 250ms ease-out both;
+  }
+  .activity-leaving {
+    overflow: hidden;
+    pointer-events: none;
+    animation: activity-row-exit 450ms ease-in both;
+  }
+  .activity-priority-pulse { animation: activity-priority-pulse 320ms ease-out; }
+  .activity-reopening [data-activity-completion] {
+    color: var(--foreground);
+    animation: activity-check-out 400ms ease-in-out both;
+  }
+  .activity-reopening .activity-title-text { animation: activity-title-reopen 700ms 250ms ease-out both; }
+  .activity-returning { animation: activity-row-enter 450ms ease-out both; }
+  .muted { color: var(--muted-foreground); }
+  .small { font-size: var(--text-sm); }
+  .tabular { font-variant-numeric: tabular-nums; }
+  .money-in { color: var(--primary-text); }
+  .money-out { color: var(--destructive); }
+  .grid-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-6); }
+  .grid-main-side { display: grid; grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr); gap: var(--space-6); align-items: start; }
+  .stack { display: flex; flex-direction: column; gap: var(--space-6); }
+  .stack-sm { display: flex; flex-direction: column; gap: var(--space-4); }
+  .row { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+  /* Ações de página: botões ghost só de ícone lado a lado (ou num invólucro de um filho só) ficam a 2px, como no cabeçalho do app; os demais mantêm o gap de 8px. */
+  .icon-actions :is([data-variant='ghost'][data-size^='icon'], :has(> [data-variant='ghost'][data-size^='icon']:only-child))
+    + :is([data-variant='ghost'][data-size^='icon'], :has(> [data-variant='ghost'][data-size^='icon']:only-child)) { margin-left: -0.375rem; }
+  .spacer { flex: 1; }
+  .page-form { max-width: var(--size-form-w); margin: 0 auto; }
+  .form-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--space-4); margin-top: var(--space-7); }
+  .grid-2 > *, .grid-main-side > *, .row > *, .form-actions > * { min-width: 0; max-width: 100%; }
+  .inline-link { text-decoration: underline; text-underline-offset: var(--space-1); }
+  .skip-link { position: fixed; top: var(--space-3); left: var(--space-3); z-index: 50; padding: var(--space-4) var(--space-5); border-radius: var(--radius-sm); background: var(--background); color: var(--primary-text); transform: translateY(-200%); }
+  .skip-link:focus { transform: none; }
+  @media (max-width: 1279px) { .grid-main-side { grid-template-columns: 1fr; } }
+  @media (max-width: 767px) { .grid-2 { grid-template-columns: 1fr; } }
+}
+
+@keyframes bulk-bar-reveal {
+  from { grid-template-rows: 0fr; opacity: 0; }
+  to { grid-template-rows: 1fr; opacity: 1; }
+}
+
+@keyframes activity-check-in {
+  from { transform: scale(0.65); opacity: 0.4; }
+  65% { transform: scale(1.15); opacity: 1; }
+  to { transform: scale(1); opacity: 1; }
+}
+@keyframes activity-priority-pulse {
+  from, to { transform: scale(1); }
+  45% { transform: scale(1.16); }
+}
+@keyframes activity-check-out {
+  from { transform: scale(1); color: var(--success); }
+  50% { transform: scale(0.7); }
+  to { transform: scale(1); color: var(--foreground); }
+}
+@keyframes activity-title-reopen {
+  from { background-size: 100% 1px; }
+  to { background-size: 0 1px; }
+}
+@keyframes activity-row-enter {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes activity-title-complete {
+  from { background-size: 0 1px; }
+  to { background-size: 100% 1px; }
+}
+@keyframes activity-row-exit {
+  from { max-height: var(--completion-row-height); opacity: 1; }
+  to { max-height: 0; min-height: 0; padding-block: 0; border-bottom-width: 0; opacity: 0; transform: translateX(8px); }
+}
+
+/* Andamento aberto pela notificação: `outline` contorna a linha da tabela, onde `border` não funciona. */
+.movement-row {
+  outline: 3px solid transparent;
+  scroll-margin-block: calc(var(--shell-header-h, 0px) + var(--shell-top-offset, 0px) + 5rem) 1.5rem;
+  transition: background-color 150ms, outline-color 300ms;
+}
+.movement-row[data-focused] { outline-color: var(--primary); }
+
+/* Toasts: a cor do tipo vira o fundo, com texto e ícone brancos (tons com contraste AA para texto branco). */
+[data-sonner-toast][data-type='success'] { --toast-type-bg: var(--color-green-700); }
+[data-sonner-toast][data-type='error'] { --toast-type-bg: var(--color-red-600); }
+[data-sonner-toast][data-type='warning'] { --toast-type-bg: var(--color-orange-700); }
+[data-sonner-toast][data-type='info'] { --toast-type-bg: var(--primary-action); }
+/* Processando: tom neutro escuro com o ícone animado; o mesmo aviso muda de cor ao receber o resultado. */
+[data-sonner-toast][data-type='loading'] { --toast-type-bg: var(--color-neutral-700); }
+[data-sonner-toaster] [data-sonner-toast]:is([data-type='success'], [data-type='error'], [data-type='warning'], [data-type='info'], [data-type='loading']) {
+  --normal-bg: var(--toast-type-bg);
+  --normal-bg-hover: color-mix(in oklab, var(--toast-type-bg), black 15%);
+  --normal-border: var(--toast-type-bg);
+  --normal-border-hover: color-mix(in oklab, var(--toast-type-bg), black 15%);
+  --normal-text: white;
+  & [data-description] { color: white; }
+}
+/* Sobre modais e drawers (o Radix desliga os cliques fora da camada aberta), os avisos continuam clicáveis. */
+[data-sonner-toaster] [data-sonner-toast] { pointer-events: auto; box-shadow: none !important; }
+[data-sonner-toaster] [data-sonner-toast] [data-close-button] { box-shadow: none !important; }
+[data-sonner-toaster] [data-sonner-toast] [data-close-button]:focus-visible { outline: 2px solid currentColor; outline-offset: 0; }
+
+/* As superfícies promocionais seguem o mesmo visual sem sombras do restante do app. */
+#root .bn-button:hover,
+#root .bn-pricing-intro::after,
+#root .bn-plan-card { box-shadow: none; }
+[data-sonner-toaster] [data-sonner-toast][data-type='loading'] [data-icon] { color: white; }
+/* Botão de fechar à direita, centralizado na altura do toast; o texto reserva espaço para ele. */
+[data-sonner-toaster] [data-sonner-toast][data-styled='true']:has([data-close-button]) { padding-inline-end: 3rem; }
+[data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-close-button][data-close-button] {
+  inset: 50% 0.75rem auto auto;
+  transform: translateY(-50%);
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--normal-text);
+}
+[data-sonner-toaster] [data-sonner-toast][data-styled='true']:hover [data-close-button][data-close-button]:hover {
+  background: color-mix(in oklab, currentColor 15%, transparent);
+}
+
+/* Foco aplicado por código (título da página, modal): segue útil a leitores de tela, sem anel até o uso do teclado (focusIntent.ts). */
+[data-programmatic-focus],
+[data-slot='input-group']:has([data-programmatic-focus]) {
+  outline: none !important;
+  --tw-ring-shadow: 0 0 transparent !important;
+  --tw-ring-offset-shadow: 0 0 transparent !important;
+}
+
+/* Listes de champs : recherche fixe, lignes séparées et sélection bleue. */
+[data-field-options] { border-radius: 0; padding: 0; }
+.field-options-search { padding: 5px; background: var(--popover); }
+.field-options-search input {
+  display: block; width: 100%; height: 28px; padding: 3px 8px;
+  border: 1px solid var(--input); border-radius: 0;
+  background: var(--background); color: var(--foreground); outline: none;
+}
+.field-options-search input:focus { outline: none; box-shadow: none; }
+.field-options-list,
+[data-field-options] [data-slot='command-list'] {
+  max-height: min(192px, var(--radix-popover-content-available-height, 192px));
+  overflow-y: auto; padding: 0; scrollbar-width: auto;
+}
+[data-field-options] [data-slot='command-list']::-webkit-scrollbar,
+.field-options-list::-webkit-scrollbar { display: block; width: 7px; height: 7px; }
+@supports not selector(::-webkit-scrollbar) {
+  .field-options-list, [data-field-options] [data-slot='command-list'] { scrollbar-width: thin; }
+}
+.field-option,
+[data-field-options] [data-slot='command-item'] {
+  display: flex; align-items: center; min-height: 32px; padding: 6px var(--space-3);
+  border-bottom: 1px solid var(--border); border-radius: 0; font-size: 14px;
+  font-weight: 400; cursor: pointer;
+}
+.field-option[data-active='true'],
+[data-field-options] [data-slot='command-item'][data-selected='true']:not([data-disabled='true'], [data-field-create]) {
+  background: var(--primary-action); color: var(--primary-foreground);
+}
+
+/* O foco usa contorno encostado no controle, sem os rings baseados em box-shadow. */
+:focus,
+:focus-within {
+  box-shadow: none;
+  outline-offset: 0;
+}
+:focus-visible:not([data-slot='input-group-control']) {
+  outline: 2px solid var(--focus-outline);
+  outline-offset: 0;
+}
+
+/* Foco compartilhado sem sombra, preservando a cor da borda do controle. */
+:is([data-slot='input'], [data-slot='textarea'], [data-slot='native-select']):focus-visible:not([aria-invalid='true']),
+[data-slot='input-group']:has([data-slot='input-group-control']:focus-visible):not(:has([aria-invalid='true'])),
+[data-slot='input-group']:focus-within:not(:has([aria-invalid='true'])),
+[data-slot='input-group']:has([aria-expanded='true']):not(:has([aria-invalid='true'])),
+:is([data-slot='input'], [data-slot='textarea'], [data-slot='native-select']):focus:not([aria-invalid='true']),
+[data-slot='native-select'][aria-expanded='true']:not([aria-invalid='true']) {
+  box-shadow: var(--focus-shadow);
+}
+/* O teclado mantém foco perceptível mesmo nas pesquisas sem sombra, sem mudar a borda. */
+:is([data-slot='input'], [data-slot='textarea'], [data-slot='native-select']):focus-visible,
+[data-slot='input-group']:has([data-slot='input-group-control']:focus-visible) {
+  outline: 2px solid var(--focus-outline);
+  outline-offset: 0;
+}
+/* Botões, abas, opções e itens de menu: o foco do teclado aparece como contorno de 2px (o clique do mouse não o mostra). */
+:is([data-slot='button'], [data-slot='input-group-button'], [data-slot='toggle'],
+    [data-slot='tabs-trigger'], [data-slot='checkbox'], [data-slot='radio-group-item'],
+    [data-slot='switch'], [data-slot='badge']):focus-visible:not([aria-invalid='true']) {
+  box-shadow: var(--focus-shadow);
+  outline: 2px solid var(--focus-outline);
+  outline-offset: 0;
+}
+/* Itens de menu e da navegação secundária ficam junto à borda do painel: contorno interno, sem corte. */
+:is([data-slot='dropdown-menu-item'], [data-slot='dropdown-menu-checkbox-item'], [data-slot='dropdown-menu-radio-item'],
+    .secondary-nav-item, .segmented-option):focus-visible {
+  outline: 2px solid var(--focus-outline);
+  outline-offset: -2px;
+}
+
+/* O foco externo envolve também a lista aberta, mantendo a pesquisa interna neutra. */
+[data-search-results]:not(.header-search-results),
+[data-slot='popover-content'][data-field-options],
+[data-slot='popover-content']:has([data-slot='calendar']) {
+  outline: 1px solid var(--ring);
+  outline-offset: -1px;
+  box-shadow: var(--focus-shadow);
+}
+
+.header-search-results { border-radius: 0; }
+.header-search-results [data-slot='command-list'] { max-height: min(420px, 60vh); }
+.header-search-results [data-slot='command-item'] { padding-inline: 8px; }
+.header-search-recent-row { display: flex; align-items: center; }
+.header-search-recent-row:is(:hover, :focus-within, :has([data-selected='true'])) { background: var(--muted); }
+.header-search-recent-row [data-slot='command-item'] { background: transparent; }
+/* Em touch a remoção precisa estar visível: não há hover para revelá-la. */
+@media (hover: hover) and (pointer: fine) {
+  .header-search-recent-remove { opacity: 0; pointer-events: none; }
+  .header-search-recent-row:is(:hover, :focus-within) .header-search-recent-remove {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+
+/* Campo aberto e lista formam um único contorno, sem halo na junção. */
+[data-field-picker][data-open='true'] > :is([data-slot='input-group'], [data-slot='native-select']) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  clip-path: inset(-6px -6px 0 -6px);
+  transition: none;
+}
+:is([data-search-results]:not(.header-search-results), [data-slot='popover-content'][data-field-options])[data-side='bottom'] {
+  outline: none;
+  border: 1px solid var(--ring);
+  border-top: 0;
+  clip-path: inset(0 -6px -6px -6px);
+}
+
+/* Espaçamento lateral compacto nos botões de filtros e menus com texto. */
+[data-slot='button']:is([data-variant='filter'], [aria-haspopup='menu'])[data-size]:not([data-size^='icon']) {
+  padding-inline: calc(var(--spacing) * 1.5);
+}
+
+/* Ícone e texto mantêm o mesmo espaçamento em todos os botões do app. */
+[data-slot='button'] { column-gap: 4px; font-weight: 500; }
+/* Chevrons usam apenas o gap do botão, sem margem extra ou automática. */
+[data-slot='button'] > :is([data-symbol='keyboard_arrow_down'], [data-symbol='keyboard_arrow_up'], [data-symbol='chevron_left'], [data-symbol='chevron_right']) {
+  margin-inline: 0;
+}
+

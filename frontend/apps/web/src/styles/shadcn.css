@@ -1,0 +1,308 @@
+/* Preset shadcn b1ZzrZtU8 com Font Awesome Free 5.15.4 e DM Sans Variable (D-29). */
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/preflight.css' layer(base);
+@import 'tailwindcss/utilities.css' layer(utilities);
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@orvya/tokens/identity.css";
+@import "@fontsource-variable/dm-sans";
+@import "@fontsource-variable/dm-sans/wght-italic.css";
+
+@import "../../../../packages/ui/fontawesome.css" layer(components);
+
+/* Componentes shadcn e composições do design system ficam em packages/ui. */
+@source '../../../../packages/ui/src';
+
+@custom-variant dark (&:is(.dark *));
+
+/* Neutral 950: tom escuro compartilhado pelo tema. */
+@theme {
+  --color-neutral-950: oklch(0.32896928 0 0);
+  /* Todas as famílias neutras usam cinzas sem matiz. */
+  --color-gray-50: var(--color-neutral-50);
+  --color-gray-100: var(--color-neutral-100);
+  --color-gray-200: var(--color-neutral-200);
+  --color-gray-300: var(--color-neutral-300);
+  --color-gray-400: var(--color-neutral-400);
+  --color-gray-500: var(--color-neutral-500);
+  --color-gray-600: var(--color-neutral-600);
+  --color-gray-700: var(--color-neutral-700);
+  --color-gray-800: var(--color-neutral-800);
+  --color-gray-900: var(--color-neutral-900);
+  --color-gray-950: var(--color-neutral-950);
+  --color-slate-50: var(--color-neutral-50);
+  --color-slate-100: var(--color-neutral-100);
+  --color-slate-200: var(--color-neutral-200);
+  --color-slate-300: var(--color-neutral-300);
+  --color-slate-400: var(--color-neutral-400);
+  --color-slate-500: var(--color-neutral-500);
+  --color-slate-600: var(--color-neutral-600);
+  --color-slate-700: var(--color-neutral-700);
+  --color-slate-800: var(--color-neutral-800);
+  --color-slate-900: var(--color-neutral-900);
+  --color-slate-950: var(--color-neutral-950);
+  --color-zinc-50: var(--color-neutral-50);
+  --color-zinc-100: var(--color-neutral-100);
+  --color-zinc-200: var(--color-neutral-200);
+  --color-zinc-300: var(--color-neutral-300);
+  --color-zinc-400: var(--color-neutral-400);
+  --color-zinc-500: var(--color-neutral-500);
+  --color-zinc-600: var(--color-neutral-600);
+  --color-zinc-700: var(--color-neutral-700);
+  --color-zinc-800: var(--color-neutral-800);
+  --color-zinc-900: var(--color-neutral-900);
+  --color-zinc-950: var(--color-neutral-950);
+  --color-stone-50: var(--color-neutral-50);
+  --color-stone-100: var(--color-neutral-100);
+  --color-stone-200: var(--color-neutral-200);
+  --color-stone-300: var(--color-neutral-300);
+  --color-stone-400: var(--color-neutral-400);
+  --color-stone-500: var(--color-neutral-500);
+  --color-stone-600: var(--color-neutral-600);
+  --color-stone-700: var(--color-neutral-700);
+  --color-stone-800: var(--color-neutral-800);
+  --color-stone-900: var(--color-neutral-900);
+  --color-stone-950: var(--color-neutral-950);
+  --shadow-panel: none;
+  /* Sombras desativadas em todas as superfícies do aplicativo. */
+  --shadow-2xs: var(--shadow-panel);
+  --shadow-xs: var(--shadow-panel);
+  --shadow-sm: var(--shadow-panel);
+  --shadow-md: var(--shadow-panel);
+  --shadow-lg: var(--shadow-panel);
+  --shadow-xl: var(--shadow-panel);
+  --shadow-2xl: var(--shadow-panel);
+  --inset-shadow-2xs: none;
+  --inset-shadow-xs: none;
+  --inset-shadow-sm: none;
+  --drop-shadow-xs: none;
+  --drop-shadow-sm: none;
+  --drop-shadow-md: none;
+  --drop-shadow-lg: none;
+  --drop-shadow-xl: none;
+  --drop-shadow-2xl: none;
+}
+
+:root {
+  --radius-base: 0.45rem;
+  --radius-increment: 4px;
+  --control-radius-reduction: 4px;
+  --radius: calc(var(--radius-base) + var(--radius-increment));
+  --background: oklch(1 0 0);
+  --foreground: var(--color-neutral-950);
+  --card: oklch(1 0 0);
+  --card-foreground: var(--color-neutral-950);
+  --popover: oklch(1 0 0);
+  --popover-foreground: var(--color-neutral-950);
+  /* Base de marca; ações e textos usam papéis próprios para manter contraste. */
+  --primary: var(--identity-primary); /* lint-allow-hex: paleta do app (principal). */
+  --primary-foreground: var(--identity-primary-foreground);
+  --primary-hover: var(--identity-primary-hover); /* lint-allow-hex: paleta do app (principal escuro). */
+  --primary-text: var(--identity-primary-text);
+  --primary-text-hover: var(--identity-primary-text-hover);
+  --primary-action: var(--identity-primary-action);
+  --primary-active: var(--identity-primary-active);
+  --primary-soft: var(--identity-primary-soft);
+  --primary-soft-foreground: var(--identity-primary-soft-foreground);
+  --primary-soft-border: var(--identity-primary-soft-border);
+  --selection: var(--identity-primary-selection);
+  --selection-foreground: var(--identity-primary-selection-foreground);
+  --secondary: var(--border);
+  --secondary-foreground: oklch(0.21 0 0);
+  --muted: var(--border);
+  --filter-background: var(--muted);
+  --filter-hover: color-mix(in oklch, var(--muted), var(--foreground) 8%);
+  --list-row-hover: var(--muted);
+  --list-row-selected: var(--accent);
+  --action-hover: color-mix(in srgb, var(--muted), var(--input) 50%);
+  --muted-foreground: oklch(0.52 0 0);
+  --accent: #ececec; /* lint-allow-hex: paleta do app (superfície). */
+  --accent-foreground: oklch(0.205 0 0);
+  --success: var(--color-green-700);
+  --warning: var(--color-amber-700);
+  --destructive: oklch(0.54 0.225 27.325);
+  --border: #efefef; /* lint-allow-hex: paleta do app (borda). */
+  --input: #d3d3d3; /* lint-allow-hex: paleta do app (borda dos campos). */
+  --ring: #cfcfcf; /* lint-allow-hex: contorno neutro e suave, compartilhado pelos controles. */
+  --focus-shadow: none;
+  /* Foco pelo teclado (WCAG 1.4.11/2.4.7): contorno de 2px no azul de texto, 6,3:1 sobre o branco. */
+  --focus-outline: var(--identity-primary-text);
+  /* Borda do campo em foco: cinza de 3,9:1 sobre o branco; a borda em repouso continua em --input. */
+  --input-focus: oklch(0.6 0 0);
+  /* Trilho do switch desligado: cinza de 3:1 sobre o branco, para o controle e o estado serem percebidos. */
+  --switch-off: oklch(0.66 0 0);
+  --scrollbar-thumb: #d3d3d3; /* lint-allow-hex: barra de rolagem global em cinza claro. */
+  --scrollbar-track: transparent;
+  --chart-1: var(--identity-brand);
+  --chart-2: var(--identity-support); /* lint-allow-hex: paleta do app (principal claro). */
+  --chart-3: var(--identity-primary-600); /* lint-allow-hex: paleta do app (principal escuro). */
+  --chart-4: var(--identity-primary-800);
+  --chart-5: var(--identity-primary-300);
+  --sidebar: var(--background);
+  --sidebar-foreground: #363636; /* lint-allow-hex: paleta do app (menu). */
+  --sidebar-primary: var(--primary-action);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: #EFEFEF; /* lint-allow-hex: paleta do app (menu: item ativo e hover). */
+  --sidebar-accent-foreground: #363636; /* lint-allow-hex: paleta do app (menu). */
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+}
+
+@theme inline {
+  --font-sans: var(--identity-font-family);
+  /* Soma fixa em cada tamanho: o incremento não é multiplicado pela escala. */
+  --radius-xs: calc(0.125rem + var(--radius-increment));
+  --radius-sm: calc(var(--radius-base) * 0.6 + var(--radius-increment));
+  --radius-md: calc(var(--radius-base) * 0.8 + var(--radius-increment));
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius-base) * 1.4 + var(--radius-increment));
+  /* Botões e filtros compartilham a redução, sem alterar superfícies e controles circulares. */
+  --radius-control-sm: max(0px, calc(var(--radius-sm) - var(--control-radius-reduction)));
+  --radius-control-md: max(0px, calc(var(--radius-md) - var(--control-radius-reduction)));
+  --radius-control-lg: max(0px, calc(var(--radius-lg) - var(--control-radius-reduction)));
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-blue-50: var(--identity-primary-50);
+  --color-blue-100: var(--identity-primary-100);
+  --color-blue-200: var(--identity-primary-200);
+  --color-blue-300: var(--identity-primary-300);
+  --color-blue-400: var(--identity-primary-400);
+  --color-blue-500: var(--identity-primary-500);
+  --color-blue-600: var(--identity-primary-600);
+  --color-blue-700: var(--identity-primary-700);
+  --color-blue-800: var(--identity-primary-800);
+  --color-blue-900: var(--identity-primary-900);
+  --color-blue-950: var(--identity-primary-950);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-action: var(--primary-action);
+  --color-primary-active: var(--primary-active);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-soft-foreground: var(--primary-soft-foreground);
+  --color-primary-soft-border: var(--primary-soft-border);
+  --color-primary-text: var(--primary-text);
+  --color-primary-text-hover: var(--primary-text-hover);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-filter: var(--filter-background);
+  --color-filter-hover: var(--filter-hover);
+  --color-list-hover: var(--list-row-hover);
+  --color-list-selected: var(--list-row-selected);
+  --color-action-hover: var(--action-hover);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-switch-off: var(--switch-off);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --font-heading: var(--font-sans);
+  --radius-2xl: calc(var(--radius-base) * 1.8 + var(--radius-increment));
+  --radius-3xl: calc(var(--radius-base) * 2.2 + var(--radius-increment));
+  --radius-4xl: calc(var(--radius-base) * 2.6 + var(--radius-increment));
+}
+
+/* Base padrão do shadcn/ui: bordas e contornos no tom do tema (o preflight usa currentColor). */
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+  ::selection {
+    background: var(--selection);
+    color: var(--selection-foreground);
+  }
+  /* Campos de busca usam o botão de limpar do próprio componente; o nativo do navegador duplicaria o ×. */
+  input[type='search']::-webkit-search-cancel-button,
+  input[type='search']::-webkit-search-decoration {
+    appearance: none;
+  }
+  /* Escala de pesos do app: 400 como regra e 600 só para destaque (<strong>, <b> e <th> inclusive). */
+  b, strong, th {
+    font-weight: 600;
+  }
+  /* Tailwind v4 deixa botões com o cursor padrão; elementos clicáveis voltam a mostrar a mãozinha. Utilitários (cursor-grab, disabled:cursor-not-allowed) continuam prevalecendo. */
+  :is(button, select, summary, label[for], [role='button'], [role='tab'], [role='option'], [role='menuitem'], [role='menuitemcheckbox'], [role='menuitemradio'], [role='switch'], [role='checkbox'], [role='radio'], input:is([type='checkbox'], [type='radio'], [type='file'], [type='color'], [type='range'])):not(:disabled, [aria-disabled='true'], [data-disabled]) {
+    cursor: pointer;
+  }
+}
+.dark {
+  --background: oklch(0.16 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: var(--identity-primary); /* lint-allow-hex: mantém a mesma primária no tema escuro. */
+  --primary-foreground: var(--identity-primary-foreground);
+  /* No tema escuro, links e textos em azul mais claro (a primária fica escura demais sobre o fundo). */
+  --primary-text: var(--identity-primary-dark-text);
+  --primary-text-hover: var(--identity-primary-dark-text-hover);
+  --primary-soft: var(--identity-primary-dark-soft);
+  --primary-soft-foreground: var(--identity-primary-dark-soft-foreground);
+  --primary-soft-border: var(--identity-primary-dark-soft-border);
+  --selection: var(--identity-primary-dark-selection);
+  --selection-foreground: var(--identity-primary-dark-selection-foreground);
+  --secondary: oklch(0.274 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --filter-background: var(--muted);
+  --filter-hover: color-mix(in oklch, var(--muted), var(--foreground) 8%);
+  --list-row-hover: var(--muted);
+  --list-row-selected: var(--accent);
+  --action-hover: color-mix(in oklch, var(--muted), var(--foreground) 8%);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --success: var(--color-green-400);
+  --warning: var(--color-amber-400);
+  --scrollbar-thumb: oklch(0.6 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(0.6 0 0);
+  --ring: #858585; /* lint-allow-hex: contorno neutro no tema escuro. */
+  --focus-shadow: none;
+  --focus-outline: var(--identity-primary-dark-text);
+  --input-focus: oklch(0.7 0 0);
+  --chart-1: var(--identity-brand);
+  --chart-2: var(--identity-support);
+  --chart-3: var(--identity-primary-300);
+  --chart-4: var(--identity-primary-100);
+  --chart-5: var(--identity-primary);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: var(--primary-action);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: var(--ring);
+}

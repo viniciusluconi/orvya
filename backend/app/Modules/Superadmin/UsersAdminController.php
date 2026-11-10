@@ -1,0 +1,112 @@
+<?php
+
+namespace App\Modules\Superadmin;
+
+use App\Core\Http\Attributes\HttpCode;
+use App\Core\Http\Attributes\RequirePlatform;
+use App\Core\Http\Attributes\RequirePlatformAreas;
+use App\Core\Http\Controller;
+use App\Core\Http\Http;
+use App\Core\Shared\Schemas\Common;
+
+/** Usuários globais e Super Admins (superadmin.controller.ts). */
+#[RequirePlatformAreas('CLIENTS')]
+class UsersAdminController extends Controller
+{
+    public function __construct(private UsersAdminService $u) {}
+
+    private function q(): array
+    {
+        return (array) $this->query(Common::flatQuerySchema());
+    }
+
+    #[RequirePlatform('platform.read')]
+    public function list()
+    {
+        return $this->u->list($this->q());
+    }
+
+    #[RequirePlatform('platform.read')]
+    public function csv()
+    {
+        return Http::sendFile($this->u->csv($this->q()), 'orvya-usuarios-'.Http::stamp().'.csv', Http::CSV);
+    }
+
+    #[RequirePlatform('platform.read')]
+    public function detail(string $id)
+    {
+        return $this->u->detail($id);
+    }
+
+    #[RequirePlatform('platform.read')]
+    public function audit(string $id)
+    {
+        return $this->u->auditOf($id, $this->q());
+    }
+
+    #[RequirePlatform('platform.write')]
+    public function update(string $id)
+    {
+        return $this->u->update($id, $this->body(Schemas::userUpdate()));
+    }
+
+    #[RequirePlatform('platform.write')]
+    public function removeUser(string $id)
+    {
+        return $this->u->remove($id);
+    }
+
+    #[RequirePlatform('platform.write')]
+    #[HttpCode(200)]
+    public function reset(string $id)
+    {
+        return $this->u->passwordReset($id, $this->body(Schemas::passwordResetDelivery())['delivery']);
+    }
+
+    #[RequirePlatform('platform.write')]
+    #[HttpCode(200)]
+    public function revoke(string $id)
+    {
+        return $this->u->revokeSessions($id, $this->body(Schemas::revokeSessions())['sessionId'] ?? null);
+    }
+
+    #[RequirePlatform('platform.write')]
+    #[HttpCode(200)]
+    public function unlock(string $id)
+    {
+        return $this->u->unlock($id);
+    }
+
+    #[RequirePlatform('platform.read')]
+    public function admins()
+    {
+        return $this->u->admins();
+    }
+
+    #[RequirePlatform('platform.read')]
+    public function lookup()
+    {
+        return $this->u->lookup($this->q()['email'] ?? null);
+    }
+
+    #[RequirePlatform('platform.superadmins.manage')]
+    public function grant()
+    {
+        return $this->u->grant($this->body(Schemas::adminGrant()));
+    }
+
+    #[RequirePlatform('platform.superadmins.manage')]
+    public function setRole(string $userId)
+    {
+        $b = $this->body(Schemas::adminRole());
+
+        return $this->u->setRole($userId, $b['role'], $b['platformAreas'] ?? null);
+    }
+
+    #[RequirePlatform('platform.superadmins.manage')]
+    #[HttpCode(204)]
+    public function revokeRole(string $userId)
+    {
+        $this->u->revoke($userId);
+    }
+}

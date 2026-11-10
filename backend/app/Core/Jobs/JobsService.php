@@ -1,0 +1,365 @@
+<?php
+
+namespace App\Core\Jobs;
+
+use App\Core\Context\Ctx;
+use App\Core\Context\RequestCtx;
+use App\Core\Errors\AppError;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Redis;
+use RuntimeException;
+use Throwable;
+
+/**
+ * Registro e execução dos jobs. Os módulos registram handlers nos seus ServiceProviders;
+ * a API enfileira e o Horizon consome. O estado de cada job (id, progresso, resultado) fica no Redis
+ * com a retenção do Orvya original, atendendo `GET /jobs/:id` e a deduplicação por `jobId`.
+ */
+class JobsService
+{
+    public const QUEUE = 'orvya';
+
+    public const CRON_TZ = 'America/Sao_Paulo';
+
+    /** Retenção por idade dos jobs agendados: 1 hora concluídos, 1 dia falhos. */
+    public const CRON_RETENTION = ['removeOnComplete' => ['age' => 3600], 'removeOnFail' => ['age' => 86400]];
+
+    private const DEFAULT_OPTS = ['removeOnComplete' => ['age' => 86400], 'removeOnFail' => ['age' => 7 * 86400], 'attempts' => 3, 'backoff' => ['type' => 'exponential', 'delay' => 5000]];
+
+    /** @var array<string, callable> */
+    private array $handlers = [];
+
+    /** @var list<array{name: string, pattern: string}> */
+    private array $crons = [];
+
+    /** O handler recebe (array $data, JobHandle $job). */
+    public function register(string $name, callable|array $handler): void
+    {
+        $this->handlers[$name] = $handler;
+    }
+
+    public function cron(string $name, string $pattern, callable|array $handler): void
+    {
+        $this->handlers[$name] = $handler;
+        $this->crons[] = ['name' => $name, 'pattern' => $pattern];
+    }
+
+    /** @return list<array{name: string, pattern: string}> */
+    public function listCrons(): array
+    {
+        return $this->crons;
+    }
+
+    /** @return list<string> */
+    public function handlerNames(): array
+    {
+        return array_keys($this->handlers);
+    }
+
+    /**
+     * Enfileira um job. O escritório e o usuário do contexto vão junto em `__tenantId` e `__userId`.
+     * Opções: jobId (deduplica), attempts, backoff, delay (ms), removeOnComplete, removeOnFail, timeout (s).
+     *
+     * @param array<string, mixed> $data
+     * @param array<string, mixed> $opts
+     * @return array{id: string, name: string, data: array<string, mixed>}
+     */
+    public function enqueue(string $name, array $data = [], array $opts = []): array
+    {
+        $c = Ctx::get();
+        $data['__tenantId'] = $data['__tenantId'] ?? $c->tenantId;
+        $data['__userId'] = $c->userId;
+        $options = array_merge(self::DEFAULT_OPTS, $opts);
+
+        return $this->dispatch($name, $data, $options);
+    }
+
+    /** Enfileira uma ocorrência agendada, sem contexto de escritório nem novas tentativas. */
+    /** Reivindica a ocorrência `due` do cron: 0 = já enfileirada, 1 = nova, 2 = primeira vez que o cron é visto. */
+    private const CLAIM_CRON = <<<'LUA'
+local current = redis.call('GET', KEYS[1])
+if current and tonumber(current) >= tonumber(ARGV[1]) then return 0 end
+redis.call('SET', KEYS[1], ARGV[1], 'EX', ARGV[2])
+if current then return 1 end
+return 2
+LUA;
+
+    /**
+     * Despacha os crons devidos, inclusive a ocorrência perdida enquanto o scheduler esteve parado.
+     *
+     * O `schedule:work` do Laravel só executa o que vence no minuto corrente: uma parada às 23:55 perdia o snapshot
+     * diário e uma às 01:00 adiava `financial.recurring` para o dia seguinte. No original, os repeatable jobs do
+     * BullMQ executam uma vez a ocorrência vencida durante a parada. Aqui, a cada minuto, a última ocorrência devida
+     * de cada cron (no fuso America/Sao_Paulo, inclusive a do minuto corrente) é reivindicada no Redis e enfileirada
+     * uma única vez, com mais de um scheduler ou depois de uma parada. Um cron visto pela primeira vez não recupera
+     * o passado (evita disparar todos os crons na primeira implantação), só a ocorrência do minuto corrente.
+     *
+     * @param list<array{name: string, pattern: string}>|null $crons
+     * @return list<string> crons enfileirados
+     */
+    public function dispatchDueCrons(?\DateTimeInterface $now = null, ?array $crons = null): array
+    {
+        $now = \DateTimeImmutable::createFromInterface($now ?? new \DateTimeImmutable)->setTimezone(new \DateTimeZone(self::CRON_TZ));
+        $minute = $now->setTime((int) $now->format('H'), (int) $now->format('i'));
+        $out = [];
+        foreach ($crons ?? $this->crons as $cron) {
+            if (count(preg_split('/\s+/', trim($cron['pattern'])) ?: []) !== 5) {
+                continue; // `*/30 * * * * *` (segundos) segue no agendamento próprio
+            }
+            try {
+                $due = \DateTimeImmutable::createFromMutable((new \Cron\CronExpression($cron['pattern']))->getPreviousRunDate($minute, 0, true, self::CRON_TZ));
+                $claim = (int) Redis::connection()->client()->eval(self::CLAIM_CRON, ['crons:last:'.$cron['name'], $due->getTimestamp(), 400 * 86400], 1);
+                if ($claim === 1 || ($claim === 2 && $due->getTimestamp() === $minute->getTimestamp())) {
+                    $this->enqueueCron($cron['name']);
+                    $out[] = $cron['name'];
+                }
+            } catch (Throwable $e) {
+                // Um cron com problema não impede os demais (mesmo isolamento de antes, um Schedule::call por cron).
+                Log::warning("Cron {$cron['name']} não despachado: ".$e->getMessage());
+            }
+        }
+
+        return $out;
+    }
+
+    public function enqueueCron(string $name): void
+    {
+        $this->dispatch($name, ['__tenantId' => null, '__userId' => null], self::CRON_RETENTION + ['attempts' => 1]);
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     * @param array<string, mixed> $options
+     * @return array{id: string, name: string, data: array<string, mixed>}
+     */
+    private function dispatch(string $name, array $data, array $options): array
+    {
+        try {
+            $redis = Redis::connection();
+            $custom = isset($options['jobId']);
+            $id = $custom ? (string) $options['jobId'] : (string) $redis->incr('jobs:seq');
+            $delay = (int) ($options['delay'] ?? 0);
+            $record = json_encode(['id' => $id, 'name' => $name, 'state' => $delay > 0 ? 'delayed' : 'waiting', 'progress' => 0, 'result' => null, 'failedReason' => null, 'tenantId' => $data['__tenantId'], 'userId' => $data['__userId'], 'data' => $data, 'opts' => $this->publicOpts($options), 'createdAt' => (int) (microtime(true) * 1000)], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            $key = self::key($id);
+            // A retenção começa ao terminar; até lá vale um prazo longo para não deixar chaves órfãs.
+            if ($custom) {
+                $created = $redis->set($key, $record, 'EX', 14 * 86400, 'NX');
+                if (! $created) {
+                    return ['id' => $id, 'name' => $name, 'data' => $data];
+                }
+            } else {
+                $redis->setex($key, 14 * 86400, $record);
+            }
+            $job = new HandlerJob($id, $name, $data, $options);
+            if ($delay > 0) {
+                $job->delay((int) ceil($delay / 1000));
+            }
+            dispatch($job);
+
+            return ['id' => $id, 'name' => $name, 'data' => $data];
+        } catch (Throwable $e) {
+            Log::warning('Fila indisponível: '.$e->getMessage());
+            throw new RuntimeException('Fila temporariamente indisponível', 0, $e);
+        }
+    }
+
+    /** @param array<string, mixed> $options @return array<string, mixed> */
+    private function publicOpts(array $options): array
+    {
+        return array_intersect_key($options, array_flip(['attempts', 'jobId', 'delay']));
+    }
+
+    private static function key(string $id): string
+    {
+        return "jobs:$id";
+    }
+
+    /** @return array<string, mixed>|null */
+    public function find(string $id): ?array
+    {
+        try {
+            $raw = Redis::connection()->get(self::key($id));
+        } catch (Throwable $e) {
+            throw new RuntimeException('Fila temporariamente indisponível', 0, $e);
+        }
+
+        return $raw ? json_decode($raw, true) : null;
+    }
+
+    /** @return array{id: string, name: string, state: string, progress: mixed, result: mixed, failedReason: ?string}|null */
+    public function status(string $id): ?array
+    {
+        $job = $this->find($id);
+
+        return $job ? array_intersect_key($job, array_flip(['id', 'name', 'state', 'progress', 'result', 'failedReason'])) : null;
+    }
+
+    public function updateProgress(string $id, mixed $progress): void
+    {
+        $this->patch($id, ['progress' => $progress]);
+    }
+
+    /** @param array<string, mixed> $changes */
+    private function patch(string $id, array $changes, ?int $ttl = null): void
+    {
+        $redis = Redis::connection();
+        $raw = $redis->get(self::key($id));
+        if (! $raw) {
+            return;
+        }
+        $job = array_merge(json_decode($raw, true), $changes);
+        $encoded = json_encode($job, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if ($ttl !== null) {
+            $redis->setex(self::key($id), $ttl, $encoded);
+        } else {
+            $redis->set(self::key($id), $encoded, 'KEEPTTL');
+        }
+    }
+
+    /**
+     * Executa o handler no contexto do job. Chamado pelo HandlerJob.
+     *
+     * @param array<string, mixed> $data
+     * @param array<string, mixed> $opts
+     */
+    public function execute(string $id, string $name, array $data, int $attemptsMade, int $maxAttempts, array $opts): mixed
+    {
+        $this->checkDatabase($name);
+        $handler = $this->handlers[$name] ?? throw new RuntimeException("Handler não registrado: $name");
+        $this->patch($id, ['state' => 'active', 'attemptsMade' => $attemptsMade]);
+        $ctx = new RequestCtx("job_$id");
+        $ctx->tenantId = $data['__tenantId'] ?? null;
+        $ctx->userId = $data['__userId'] ?? null;
+        try {
+            $result = Ctx::run($ctx, fn () => $this->call($handler, $data, new JobHandle($id, $name, $data, $attemptsMade, $maxAttempts)));
+        } catch (Throwable $e) {
+            if ($attemptsMade + 1 < $maxAttempts) {
+                $this->patch($id, ['state' => 'delayed', 'failedReason' => $e->getMessage()]);
+            }
+            throw $e;
+        }
+        $retention = $opts['removeOnComplete'] ?? null;
+        if ($retention === true) {
+            Redis::connection()->del(self::key($id));
+        } else {
+            $this->patch($id, ['state' => 'completed', 'progress' => 100, 'result' => $result, 'failedReason' => null], is_array($retention) ? (int) ($retention['age'] ?? 86400) : 86400);
+        }
+
+        return $result;
+    }
+
+    /** @param array<string, mixed> $opts */
+    public function markFailed(string $id, string $reason, array $opts): void
+    {
+        $retention = $opts['removeOnFail'] ?? null;
+        try {
+            if ($retention === true) {
+                Redis::connection()->del(self::key($id));
+
+                return;
+            }
+            $this->patch($id, ['state' => 'failed', 'failedReason' => $reason], is_array($retention) ? (int) ($retention['age'] ?? 604800) : 604800);
+        } catch (Throwable $e) {
+            Log::warning('Falha ao registrar o job '.$id.': '.$e->getMessage());
+        }
+    }
+
+    /** Remove o registro de um job (e libera seu jobId). */
+    public function forget(string $id): void
+    {
+        Redis::connection()->del(self::key($id));
+    }
+
+    /** Executa um handler diretamente (testes e execução manual pelo Super Admin). @param array<string, mixed> $data */
+    public function runNow(string $name, array $data = []): mixed
+    {
+        $this->checkDatabase($name);
+        $handler = $this->handlers[$name] ?? throw new RuntimeException("Job desconhecido: $name");
+
+        return $this->call($handler, $data, new JobHandle('manual', $name, $data, 0, 1));
+    }
+
+    /** Durante a troca de banco, as tarefas aguardam a conexão atualizada (o job falha e é tentado de novo). */
+    private function checkDatabase(string $name): void
+    {
+        try {
+            $state = \App\Core\Database\DatabaseControl::read();
+        } catch (Throwable) {
+            return;
+        }
+        $outdated = (($state['selection']['revision'] ?? null) ?: 'environment') !== \App\Core\Database\DatabaseControl::revision();
+        if ($outdated || (! empty($state['operation']['maintenance']) && $name !== 'database.transfer')) {
+            throw new RuntimeException('Banco em manutenção; a tarefa aguarda a conexão atualizada.');
+        }
+    }
+
+    /** @param array<string, mixed> $data */
+    private function call(callable|array $handler, array $data, JobHandle $job): mixed
+    {
+        if (is_array($handler) && is_string($handler[0])) {
+            $handler = [app($handler[0]), $handler[1]];
+        }
+
+        return $handler($data, $job);
+    }
+
+    /** @return array{waiting: int, active: int, completed: int, failed: int, delayed: int} */
+    public function counts(): array
+    {
+        $states = ['waiting' => 0, 'active' => 0, 'completed' => 0, 'failed' => 0, 'delayed' => 0];
+        foreach ($this->records() as $job) {
+            if (isset($states[$job['state'] ?? ''])) {
+                $states[$job['state']]++;
+            }
+        }
+
+        return $states;
+    }
+
+    /** @return list<array<string, mixed>> */
+    public function records(?string $state = null): array
+    {
+        try {
+            $client = Redis::connection()->client();
+            $base = (string) $client->getOption(\Redis::OPT_PREFIX);
+            $out = [];
+            $cursor = null;
+            do {
+                $keys = $client->scan($cursor, $base.'jobs:*', 500);
+                foreach (is_array($keys) ? $keys : [] as $key) {
+                    $short = substr($key, strlen($base));
+                    if ($short === 'jobs:seq') {
+                        continue;
+                    }
+                    $raw = $client->get($short);
+                    $job = $raw ? json_decode($raw, true) : null;
+                    if (is_array($job) && ($state === null || ($job['state'] ?? '') === $state)) {
+                        $out[] = $job;
+                    }
+                }
+            } while ($cursor !== 0 && $cursor !== null);
+
+            return $out;
+        } catch (Throwable $e) {
+            throw new AppError(503, 'SERVICE_UNAVAILABLE', 'Serviço temporariamente indisponível. Tente novamente em instantes.');
+        }
+    }
+
+    public function isPaused(): bool
+    {
+        return (bool) Redis::connection()->get('jobs:paused');
+    }
+
+    public function pause(): void
+    {
+        Redis::connection()->set('jobs:paused', '1');
+        Queue::pause('redis', self::QUEUE);
+    }
+
+    public function resume(): void
+    {
+        Redis::connection()->del('jobs:paused');
+        Queue::resume('redis', self::QUEUE);
+    }
+}

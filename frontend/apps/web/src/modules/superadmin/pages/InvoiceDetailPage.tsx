@@ -1,0 +1,152 @@
+import { EmptyState } from '@orvya/ui';
+import { Tooltip } from '@orvya/ui';
+import { useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { cn } from '@orvya/ui/lib/utils';
+import { useQuery } from '@tanstack/react-query';
+import { Icon, Banner, Button, Card, DescriptionList, Kpi, KpiRow, PageHeader, Skeleton } from '@orvya/ui';
+import { INVOICE_KIND_LABEL, SUBSCRIPTION_STATUS_LABEL } from '@orvya/shared';
+import { api } from '@/lib/api';
+import { date, dateTime, money } from '@/lib/format';
+import { ErrorCard, StatusBadge, TenantLink, useSaPerms } from '../ui';
+import { canSimulate, InvoiceActionModal, type InvoiceAction } from '../billing/InvoiceActions';
+import { billingTypeLabel, CopyButton, OPEN_STATUSES, webhookEventLabel, type Invoice } from '../billing/shared';
+import { cycleLabel } from '../format';
+
+// Detalhe da fatura — doc 06 §A.9.4.
+
+interface Detail {
+  invoice: Invoice;
+  subscription: { id: string; status: string; plan: { code: string; name: string }; cycle: string } | null;
+  timeline: { at: string; kind: 'WEBHOOK' | 'AUDIT'; label: string; status?: string; eventId?: string; actorName?: string }[];
+  mode: string;
+}
+
+export default function InvoiceDetailPage() {
+  const { id = '' } = useParams();
+  const perms = useSaPerms();
+  const [act, setAct] = useState<InvoiceAction | null>(null);
+  const q = useQuery({
+    queryKey: ['sa', 'invoice', id],
+    queryFn: ({ signal }: { signal: AbortSignal }) => api.get<Detail>(`/superadmin/invoices/${id}`, undefined, { signal }),
+    refetchInterval: (query) => query.state.data && OPEN_STATUSES.includes(query.state.data.invoice.status) ? 5000 : false,
+  });
+  const back = (
+    <Link to="/superadmin/invoices" className="row mb-3">
+      <Icon name="arrow_back" size={14} /> Cobranças
+    </Link>
+  );
+  if (q.isError) return <><PageHeader title="Fatura" back={back} /><ErrorCard error={q.error} onRetry={q.refetch} /></>;
+  if (!q.data)
+    return (
+      <>
+        <PageHeader title="Fatura" back={back} />
+        <Card><Skeleton count={8} /></Card>
+      </>
+    );
+  const { invoice: inv, subscription, timeline, mode } = q.data;
+  const isOpen = OPEN_STATUSES.includes(inv.status) && !!inv.asaasPaymentId;
+  const b = perms.canBilling;
+  const sim = canSimulate(inv, mode);
+  const refundable = ['RECEIVED', 'CONFIRMED'].includes(inv.status);
+
+  return (
+    <div className="stack">
+      <PageHeader
+        title={inv.description ?? `Fatura ${INVOICE_KIND_LABEL[inv.kind]}`}
+        subtitle={
+          <span className="row">
+            <StatusBadge kind="invoice" status={inv.status} />
+            {inv.simulated && <StatusBadge kind="generic" status="QUEUED" label="Modo de testes" />}
+            {inv.tenant && <TenantLink tenant={inv.tenant} />}
+          </span>
+        }
+        back={back}
+        actions={
+          inv.invoiceUrl ? (
+            <Button variant="outline" icon={<Icon name="open_in_new" size={16} />} onClick={() => window.open(inv.invoiceUrl!, '_blank', 'noopener')}>
+              Abrir fatura
+            </Button>
+          ) : undefined
+        }
+      />
+
+      {inv.failureReason && <Banner tone={inv.issuanceStatus === 'FAILED' ? 'warning' : 'info'} title={inv.issuanceStatus === 'FAILED' ? 'Emissão não concluída' : 'Emissão em verificação'}>{inv.failureReason}</Banner>}
+      <KpiRow>
+        <Kpi label="Valor da fatura" value={money(inv.value)} />
+        <Kpi label="Vencimento" value={date(inv.dueDate)} />
+        <Kpi label="Forma de pagamento" value={billingTypeLabel(inv.billingType)} />
+      </KpiRow>
+
+      {b && (
+        <Card title="Ações">
+          <div className="row">
+            {isOpen && <Button variant="outline" size="sm" onClick={() => setAct('resend')}>Reenviar link</Button>}
+            {isOpen && <Button variant="outline" size="sm" onClick={() => setAct('dueDate')}>Alterar vencimento</Button>}
+            {isOpen && <Button variant="outline" size="sm" onClick={() => setAct('receive')}>Receber em dinheiro</Button>}
+            {inv.status === 'RECEIVED_IN_CASH' && <Button variant="outline" size="sm" onClick={() => setAct('undo')}>Desfazer recebimento</Button>}
+            {refundable && (
+              <Tooltip content={inv.billingType === 'BOLETO' ? 'Estorno de boleto deve ser feito no painel do provedor de pagamentos' : undefined}><span>
+                <Button variant="outline" size="sm" disabled={inv.billingType === 'BOLETO'} onClick={() => setAct('refund')}>
+                  Estornar
+                </Button>
+              </span></Tooltip>
+            )}
+            <Button variant="outline" size="sm" onClick={() => setAct('sync')}>{inv.asaasPaymentId ? 'Atualizar situação' : 'Verificar emissão'}</Button>
+            {sim && isOpen && <Button variant="default" size="sm" onClick={() => setAct('simulatePaid')}>Simular pagamento</Button>}
+            {sim && inv.status === 'PENDING' && <Button variant="outline" size="sm" onClick={() => setAct('simulateOverdue')}>Simular vencimento</Button>}
+            {sim && ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH'].includes(inv.status) && <Button variant="outline" size="sm" onClick={() => setAct('simulateRefund')}>Simular estorno</Button>}
+            {isOpen && <Button variant="destructive" size="sm" onClick={() => setAct('cancel')}>Cancelar cobrança</Button>}
+          </div>
+        </Card>
+      )}
+
+      <div className="grid-main-side">
+        <Card title="Dados da fatura">
+          <DescriptionList
+            items={[
+              ['Escritório', inv.tenant ? <TenantLink tenant={inv.tenant} /> : '—'],
+              ['Assinatura', subscription ? `${subscription.plan.name} (${cycleLabel(subscription.cycle).toLowerCase()}) · ${SUBSCRIPTION_STATUS_LABEL[subscription.status] ?? subscription.status}` : '—'],
+              ['Tipo', INVOICE_KIND_LABEL[inv.kind] ?? inv.kind],
+              ['Valor bruto', money(inv.value)],
+              ['Valor líquido', inv.netValue ? money(inv.netValue) : '—'],
+              ['Estornado', Number(inv.refundedValue ?? 0) > 0 ? money(inv.refundedValue) : '—'],
+              ['Vencimento', date(inv.dueDate)],
+              ['Pago em', inv.paidAt ? date(inv.paidAt) : '—'],
+              ['Cancelada em', inv.canceledAt ? dateTime(inv.canceledAt) : '—'],
+              ['Forma', billingTypeLabel(inv.billingType)],
+              ['Código no provedor', inv.asaasPaymentId ? <span className="row"><code>{inv.asaasPaymentId}</code><CopyButton text={inv.asaasPaymentId} /></span> : '—'],
+              ['Link da fatura', inv.invoiceUrl ? <span className="row"><a href={inv.invoiceUrl} target="_blank" rel="noreferrer">Abrir</a><CopyButton text={inv.invoiceUrl} /></span> : '—'],
+              ['Boleto (PDF)', inv.bankSlipUrl ? <span className="row"><a href={inv.bankSlipUrl} target="_blank" rel="noreferrer">Abrir</a><CopyButton text={inv.bankSlipUrl} /></span> : '—'],
+              ['Linha digitável', inv.identificationField ? <span className="row"><code className="break-all">{inv.identificationField}</code><CopyButton text={inv.identificationField} /></span> : '—'],
+              ['PIX copia e cola', isOpen && (!inv.billingType || ['PIX', 'UNDEFINED'].includes(inv.billingType)) ? <Button variant="link" size="sm" onClick={() => setAct('pix')}>Gerar</Button> : '—'],
+              ['Criada em', dateTime(inv.createdAt)],
+            ]}
+          />
+        </Card>
+        <Card title="Linha do tempo">
+          {timeline.length === 0 ? (
+            <EmptyState compact illustration="history" title="Nenhum evento registrado." />
+          ) : (
+            <ol className="m-0 flex list-none flex-col gap-4 p-0">
+              {timeline.map((t, i) => (
+                <li key={i} className={cn('border-l-[3px] pl-4', t.kind === 'WEBHOOK' ? 'border-l-primary' : 'border-l-border')}>
+                  <div className="text-sm text-muted-foreground">
+                    {dateTime(t.at)} · {t.kind === 'WEBHOOK' ? 'Provedor de pagamentos' : 'Alteração no painel'}
+                    {t.actorName ? ` · ${t.actorName}` : ''}
+                  </div>
+                  <div className="row">
+                    <span>{t.kind === 'WEBHOOK' ? webhookEventLabel(t.label) : t.label}</span>
+                    {t.status && <StatusBadge kind="webhook" status={t.status} />}
+                    {t.eventId && <Link to={`/superadmin/billing/webhooks?eventId=${t.eventId}`}>Ver notificação</Link>}
+                  </div>
+                </li>
+              ))}
+            </ol>
+          )}
+        </Card>
+      </div>
+      <InvoiceActionModal invoice={inv} action={act} onClose={() => setAct(null)} onDone={() => q.refetch()} />
+    </div>
+  );
+}

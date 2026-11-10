@@ -1,0 +1,126 @@
+<?php
+
+namespace App\Modules\Asaas;
+
+use App\Core\Context\Ctx;
+use App\Core\Errors\Errors;
+use App\Core\Http\Attributes\HttpCode;
+use App\Core\Http\Attributes\RequireOffice;
+use App\Core\Http\Controller;
+
+/**
+ * Credenciamento do provedor de cobrança da conta financeira e emissão de boleto/PIX (doc 06 §A.11, §A.12.2).
+ * `accounts/{id}/charge-provider` é a rota neutra; `accounts/{id}/asaas` permanece como sinônimo.
+ */
+#[RequireOffice('financial.access')]
+class TenantAsaasController extends Controller
+{
+    public function __construct(private TenantAsaasService $svc) {}
+
+    private static function requireAdmin(): void
+    {
+        if (! Ctx::member()->isAdmin) {
+            throw Errors::forbidden('Somente administradores podem credenciar contas para emitir cobranças.');
+        }
+    }
+
+    public function view(string $id)
+    {
+        return $this->svc->view($id);
+    }
+
+    #[HttpCode(200)]
+    public function test(string $id)
+    {
+        $b = $this->body(Schemas::chargeConnect());
+        self::requireAdmin();
+
+        return $this->svc->test($id, $b);
+    }
+
+    #[HttpCode(200)]
+    public function connect(string $id)
+    {
+        $b = $this->body(Schemas::connectBody());
+        self::requireAdmin();
+
+        return $this->svc->connect($id, $b);
+    }
+
+    public function connectPut(string $id)
+    {
+        $b = $this->body(Schemas::connectBody());
+        self::requireAdmin();
+
+        return $this->svc->connect($id, $b);
+    }
+
+    public function settings(string $id)
+    {
+        $b = $this->body(Schemas::chargeAccountSettings());
+        self::requireAdmin();
+
+        return $this->svc->updateSettings($id, $b);
+    }
+
+    #[HttpCode(200)]
+    public function verify(string $id)
+    {
+        self::requireAdmin();
+
+        return $this->svc->verifyWebhook($id);
+    }
+
+    #[HttpCode(204)]
+    public function disconnect(string $id)
+    {
+        self::requireAdmin();
+        $this->svc->disconnect($id);
+    }
+
+    // --- emissão (lançamento / fatura); `asaas-charge` é sinônimo de `charge` (doc 06 §A.12.2) ---
+
+    public function chargeEntry(string $id)
+    {
+        return $this->svc->charge('entry', $id, $this->body(Schemas::charge()));
+    }
+
+    public function getEntry(string $id)
+    {
+        return $this->svc->getCharge('entry', $id);
+    }
+
+    #[HttpCode(204)]
+    public function cancelEntry(string $id)
+    {
+        $this->svc->cancelCharge('entry', $id);
+    }
+
+    #[HttpCode(200)]
+    public function simulateEntry(string $id)
+    {
+        return $this->svc->simulate('entry', $id, $this->body(Schemas::simulatePayment())['event']);
+    }
+
+    public function chargeBill(string $id)
+    {
+        return $this->svc->charge('bill', $id, $this->body(Schemas::charge()));
+    }
+
+    public function getBill(string $id)
+    {
+        return $this->svc->getCharge('bill', $id);
+    }
+
+    #[HttpCode(204)]
+    public function cancelBill(string $id)
+    {
+        $this->svc->cancelCharge('bill', $id);
+    }
+
+    #[HttpCode(200)]
+    public function simulateBill(string $id)
+    {
+        return $this->svc->simulate('bill', $id, $this->body(Schemas::simulatePayment())['event']);
+    }
+}

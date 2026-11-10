@@ -1,0 +1,325 @@
+# Orvya (Laravel/PHP): ambiente completo no Docker Desktop.
+# Inicie pela pasta orvya-php/ (scripts/orvya.ps1 ou scripts/orvya.sh). Portas em .env.
+name: orvya-php
+
+x-php-env: &php-env
+  APP_NAME: Orvya
+  APP_ENV: ${APP_ENV:-local}
+  APP_KEY: ${APP_KEY}
+  APP_DEBUG: ${APP_DEBUG:-false}
+  APP_URL: ${APP_URL:-http://localhost:8088}
+  WEBSITE_URL: ${WEBSITE_URL:-http://localhost:8089}
+  APP_VERSION: ${APP_VERSION:-1.0.2}
+  GIT_SHA: ${GIT_SHA:-dev}
+  LOG_CHANNEL: stderr
+  LOG_LEVEL: ${LOG_LEVEL:-warning}
+  PHP_MEMORY_LIMIT: ${PHP_MEMORY_LIMIT:-384M}
+  PHP_OPCACHE_VALIDATE: ${PHP_OPCACHE_VALIDATE:-1}
+  PHP_FPM_MAX_CHILDREN: ${PHP_FPM_MAX_CHILDREN:-8}
+  PHP_FPM_SSE_MAX_CHILDREN: ${PHP_FPM_SSE_MAX_CHILDREN:-16}
+  DB_HOST: postgres
+  DB_PORT: 5432
+  DB_DATABASE: ${DB_NAME:-orvya}
+  DB_SSLMODE: disable
+  APP_DB_USER: orvya_app
+  APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+  ADMIN_DB_USER: orvya_admin
+  ADMIN_DB_PASSWORD: ${ADMIN_DB_PASSWORD}
+  OWNER_DB_USER: orvya
+  OWNER_DB_PASSWORD: ${POSTGRES_PASSWORD}
+  DATABASE_CONTROL_DIR: /var/lib/orvya/database
+  REDIS_HOST: redis
+  REDIS_PORT: 6379
+  REDIS_PASSWORD: ${REDIS_PASSWORD}
+  REDIS_PREFIX: 'orvya_php:'
+  QUEUE_CONNECTION: redis
+  CACHE_STORE: redis
+  SESSION_SECRET: ${SESSION_SECRET}
+  ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+  ENCRYPTION_KEY_PREVIOUS: ${ENCRYPTION_KEY_PREVIOUS:-}
+  INSTALL_TOKEN: ${INSTALL_TOKEN:-}
+  S3_ENDPOINT: http://minio:9000
+  S3_REGION: ${S3_REGION:-us-east-1}
+  S3_BUCKET: ${S3_BUCKET:-orvya-files}
+  S3_ACCESS_KEY: ${S3_ACCESS_KEY:-orvya}
+  S3_SECRET_KEY: ${S3_SECRET_KEY}
+  SMTP_HOST: mailpit
+  SMTP_PORT: 1025
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASS: ${SMTP_PASS:-}
+  SMTP_FROM: ${SMTP_FROM:-Orvya <nao-responda@orvya.local>}
+  ASAAS_API_URL: ${ASAAS_API_URL:-https://api-sandbox.asaas.com/v3}
+  ASAAS_API_KEY: ${ASAAS_API_KEY:-}
+  ASAAS_WEBHOOK_TOKEN: ${ASAAS_WEBHOOK_TOKEN:-}
+  ASAAS_SIMULATION_ENABLED: ${ASAAS_SIMULATION_ENABLED:-true}
+  GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+  GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+  GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
+  OPS_AGENT_URL: ${OPS_AGENT_URL:-http://127.0.0.1:7070}
+  OPS_AGENT_HMAC_SECRET: ${OPS_AGENT_HMAC_SECRET:-}
+  OPS_AGENT_HMAC_READ_SECRET: ${OPS_AGENT_HMAC_READ_SECRET:-}
+  OPS_HTTPCHECK_ALLOWED_HOSTS: ${OPS_HTTPCHECK_ALLOWED_HOSTS:-}
+  CLI_MAX_TABS: ${CLI_MAX_TABS:-8}
+  CLI_MAX_CONNECTIONS: ${CLI_MAX_CONNECTIONS:-16}
+  COURT_BROWSER_URL: http://court-browser:3200
+  ENGINE_URL: http://engine:3300
+  ENGINE_TOKEN: ${ENGINE_TOKEN}
+  REALTIME_TOKEN: ${REALTIME_TOKEN}
+  PADES_URL: http://pades:8090
+  PADES_ADMIN_TOKEN: ${PADES_ADMIN_TOKEN:-}
+  PADES_SERVICE_TOKEN: ${PADES_SERVICE_TOKEN:-}
+  RATE_LIMIT_EXEMPT_IPS: ${RATE_LIMIT_EXEMPT_IPS:-127.0.0.1,::1}
+  DEMO_PASSWORD: ${DEMO_PASSWORD:-Orvya-Dev-2026!}
+
+x-backend: &backend
+  build:
+    context: .
+    dockerfile: infra/docker/backend.Dockerfile
+    args:
+      COMPOSER_DEV: ${COMPOSER_DEV:-1}
+  image: orvya-php/backend:${APP_VERSION:-1.0.2}
+  environment: *php-env
+  volumes:
+    - database-control:/var/lib/orvya/database
+  networks: [internal]
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: orvya
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${DB_NAME:-orvya}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+      ADMIN_DB_PASSWORD: ${ADMIN_DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/01-roles.sh:/docker-entrypoint-initdb.d/01-roles.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U orvya -d ${DB_NAME:-orvya}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [internal]
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD}", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$REDIS_PASSWORD redis-cli ping | grep PONG"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    networks: [internal]
+
+  minio:
+    image: cgr.dev/chainguard/minio@sha256:090010a3f73f6aa2dff606c61cd0de3640b22748abe19f4e48cce6dc9de7a53f
+    restart: unless-stopped
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:-orvya}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY}
+    volumes:
+      - miniodata:/data
+    ports:
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-19001}:9001"
+    healthcheck:
+      test: ["CMD", "/bin/bash", "-c", "echo > /dev/tcp/127.0.0.1/9000"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [internal]
+
+  mailpit:
+    image: axllent/mailpit:v1.21
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-18025}:8025"
+    networks: [internal]
+
+  # Executa migrations, RLS e seeds uma vez a cada subida; os demais serviços do backend aguardam sua conclusão.
+  setup:
+    <<: *backend
+    command: ["php", "artisan", "orvya:setup"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      minio: { condition: service_healthy }
+
+  app:
+    <<: *backend
+    restart: unless-stopped
+    depends_on:
+      setup: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@fsockopen('127.0.0.1', 9000) ? 0 : 1);"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  horizon:
+    <<: *backend
+    restart: unless-stopped
+    command: ["php", "artisan", "horizon"]
+    stop_signal: SIGTERM
+    stop_grace_period: 120s
+    depends_on:
+      setup: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "php", "artisan", "horizon:status"]
+      interval: 30s
+      timeout: 15s
+      retries: 5
+      start_period: 30s
+
+  scheduler:
+    <<: *backend
+    restart: unless-stopped
+    command: ["php", "artisan", "schedule:work"]
+    depends_on:
+      setup: { condition: service_completed_successfully }
+
+  # Nginx com a SPA: aplicativo na porta APP_PORT e website na porta WEBSITE_PORT.
+  nginx:
+    build:
+      context: .
+      dockerfile: infra/docker/web.Dockerfile
+    image: orvya-php/web:${APP_VERSION:-1.0.2}
+    restart: unless-stopped
+    depends_on:
+      app: { condition: service_healthy }
+    ports:
+      - "127.0.0.1:${APP_PORT:-8088}:80"
+      - "127.0.0.1:${WEBSITE_PORT:-8089}:81"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    networks: [internal]
+
+  # Tempo real (SSE de alertas): relay em Node que assina o Redis e repassa os eventos às abas abertas,
+  # sem ocupar um processo PHP por conexão. A autorização continua no PHP (rotas internas com REALTIME_TOKEN).
+  # Se o relay cair, o nginx volta ao stream PHP (pool app:9001).
+  realtime:
+    build:
+      context: .
+      dockerfile: infra/docker/realtime.Dockerfile
+    image: orvya-php/realtime:${APP_VERSION:-1.0.2}
+    restart: unless-stopped
+    init: true
+    mem_limit: ${REALTIME_MEM_LIMIT:-256m}
+    environment:
+      PORT: 3400
+      APP_INTERNAL_URL: http://nginx:8090
+      REALTIME_TOKEN: ${REALTIME_TOKEN}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      REDIS_PREFIX: 'orvya_php:'
+      MAX_STREAMS: ${REALTIME_MAX_STREAMS:-5000}
+    depends_on:
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3400/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    networks: [internal]
+
+  website:
+    build:
+      context: .
+      dockerfile: infra/docker/website.Dockerfile
+      args:
+        SITE_ORIGIN: ${WEBSITE_URL:-http://localhost:8089}
+        APP_ORIGIN: ${APP_URL:-http://localhost:8088}
+    image: orvya-php/website:${APP_VERSION:-1.0.2}
+    restart: unless-stopped
+    init: true
+    environment:
+      PLANS_API_URL: http://nginx/api/v1/plans
+    networks: [internal]
+
+  # Serviço especializado em Node: PDFs e DOCX, imagens, OCR, conectores judiciais e terminal do Super Admin.
+  engine:
+    build:
+      context: .
+      dockerfile: infra/docker/engine.Dockerfile
+    image: orvya-php/engine:${APP_VERSION:-1.0.2}
+    restart: unless-stopped
+    init: true
+    mem_limit: ${ENGINE_MEM_LIMIT:-900m}
+    environment:
+      PORT: 3300
+      ENGINE_TOKEN: ${ENGINE_TOKEN}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+      ENCRYPTION_KEY_PREVIOUS: ${ENCRYPTION_KEY_PREVIOUS:-}
+      DATABASE_ADMIN_URL: postgresql://orvya_admin:${ADMIN_DB_PASSWORD}@postgres:5432/${DB_NAME:-orvya}?sslmode=disable&connection_limit=3
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      REDIS_KEY_PREFIX: 'orvya_php:'
+      COURT_BROWSER_URL: http://court-browser:3200
+      CLI_SSH_CONFIG: /run/orvya-cli/connection.json
+      CLI_MAX_TABS: ${CLI_MAX_TABS:-8}
+      CLI_MAX_CONNECTIONS: ${CLI_MAX_CONNECTIONS:-16}
+      APP_URL: ${APP_URL:-http://localhost:8088}
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3300/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    networks: [internal]
+
+  # Selo PAdES (Java). Sem certificado configurado, o selo fica indisponível e o restante do fluxo segue.
+  pades:
+    build: ./services/pades
+    image: orvya-php/pades:${APP_VERSION:-1.0.2}
+    restart: unless-stopped
+    environment:
+      PADES_ADMIN_TOKEN: ${PADES_ADMIN_TOKEN:-}
+      PADES_SERVICE_TOKEN: ${PADES_SERVICE_TOKEN:-}
+      PADES_CERT_IS_TEST: 'true'
+      PADES_REQUIRE_REVOCATION: 'false'
+      PADES_ONLINE_REVOCATION: 'false'
+      TSA_URL: ${TSA_URL:-}
+    volumes:
+      - pades-certificate:/data/certificate
+    read_only: true
+    tmpfs: ['/tmp:mode=1777,size=256m']
+    mem_limit: ${PADES_MEM_LIMIT:-768m}
+    networks: [internal]
+
+  # Chromium para os conectores judiciais que exigem navegador.
+  court-browser:
+    build:
+      context: .
+      dockerfile: infra/docker/court-browser.Dockerfile
+    image: orvya-php/court-browser:${APP_VERSION:-1.0.2}
+    restart: unless-stopped
+    init: true
+    environment:
+      COURT_BROWSER_SESSIONS: ${COURT_BROWSER_SESSIONS:-2}
+    read_only: true
+    tmpfs: ['/tmp:mode=1777,size=512m']
+    shm_size: 512mb
+    mem_limit: ${COURT_BROWSER_MEM_LIMIT:-1280m}
+    networks: [internal]
+
+networks:
+  internal:
+
+volumes:
+  pgdata:
+  redisdata:
+  miniodata:
+  database-control:
+  pades-certificate:

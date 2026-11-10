@@ -1,0 +1,502 @@
+<?php
+
+namespace App\Modules\Publications;
+
+use App\Core\Context\Ctx;
+use App\Core\Database\Db;
+use App\Core\Errors\Errors;
+use App\Core\Services\AuditService;
+use App\Core\Shared\Dates;
+use App\Core\Shared\Matters;
+use App\Core\Shared\Permissions;
+use App\Core\Shared\Validators;
+use App\Core\Support\Js;
+use App\Core\Support\Pagination;
+use App\Models\Activity;
+use App\Models\Matter;
+use App\Models\Membership;
+use App\Models\Movement;
+use App\Models\Publication;
+use App\Models\PublicationSearch;
+use App\Models\TaskList;
+use App\Models\User;
+use App\Models\Workflow;
+use App\Modules\Activities\ActivityUtils;
+use App\Modules\Activities\TaskTitle;
+use App\Modules\Alerts\AlertsService;
+use App\Modules\Tenants\PlanLimitsService;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB as Database;
+
+/** Pesquisas em diários e tratamento das publicações: Recebidas → Atribuídas | Descartadas (publications.service.ts). */
+class PublicationsService
+{
+    private const PERIOD_DAYS = ['7d' => 7, '30d' => 30, '90d' => 90, '365d' => 365];
+
+    public function __construct(
+        private AuditService $audit,
+        private PlanLimitsService $limits,
+        private AlertsService $alerts,
+        private PublicationProvider $provider,
+    ) {}
+
+    private static function escapeHtml(string $s): string
+    {
+        return str_replace(['&', '<', '>'], ['&amp;', '&lt;', '&gt;'], $s);
+    }
+
+    private static function spDate(Carbon $date): string
+    {
+        return Dates::toISODate($date->copy()->utc()->subHours(3));
+    }
+
+    private static function at9(string $iso): Carbon
+    {
+        return Carbon::parse("{$iso}T09:00:00-03:00")->utc();
+    }
+
+    // ------------------------------------------------------------------ pesquisas
+
+    public function listSearches(?string $kind = null): array
+    {
+        $rows = PublicationSearch::query()->when($kind !== null, static fn ($q) => $q->where('kind', $kind))->orderByDesc('createdAt')->get();
+        $summary = $this->limits->summary();
+
+        return ['items' => $rows, 'limit' => $summary['limits']['publicationNames'], 'used' => $summary['usage']['publicationNames'], 'provider' => ['name' => $this->provider->name, 'automatic' => $this->provider->automatic]];
+    }
+
+    /** @param list<string> $ids */
+    private function validRecipients(array $ids): void
+    {
+        $found = Membership::admin()->where('tenantId', Ctx::tenantId())->whereIn('userId', $ids)->where('status', 'ACTIVE')->where('isCustomerPortal', false)->count();
+        if ($found !== count(array_unique($ids))) {
+            throw Errors::field('recipientIds', 'Usuário não encontrado no escritório.');
+        }
+    }
+
+    private static function searchData(array $b): array
+    {
+        return [
+            'kind' => $b['kind'],
+            'personKind' => $b['personKind'],
+            'name' => $b['name'],
+            'homonymRisk' => $b['homonymRisk'],
+            'oabNumber' => $b['oabNumber'],
+            'oabUf' => $b['oabUf'],
+            'cpf' => $b['cpf'],
+            'scope' => $b['scope'],
+            'states' => $b['scope'] === 'ALL' ? [] : $b['states'],
+            'courtCodes' => $b['kind'] === 'INTIMACAO' ? $b['courtCodes'] : [],
+            'recipientIds' => array_values(array_unique($b['recipientIds'])),
+            'isActive' => $b['isActive'],
+        ];
+    }
+
+    public function createSearch(array $b): PublicationSearch
+    {
+        if ($b['isActive']) {
+            $this->limits->assert('publicationNames', 1);
+        }
+        $this->validRecipients($b['recipientIds']);
+        $row = PublicationSearch::query()->create(['tenantId' => Ctx::tenantId(), 'activeFrom' => Carbon::now()->addHours(48)] + self::searchData($b));
+        $this->audit->log(['action' => 'publicationSearch.create', 'entity' => 'PublicationSearch', 'entityId' => $row->id, 'after' => $row]);
+
+        return $row;
+    }
+
+    public function updateSearch(string $id, array $b): PublicationSearch
+    {
+        $row = PublicationSearch::query()->where('id', $id)->first();
+        if (! $row) {
+            throw Errors::notFound('Pesquisa não encontrada.');
+        }
+        if ($b['isActive'] && ! $row->isActive) {
+            $this->limits->assert('publicationNames', 1);
+        }
+        $this->validRecipients($b['recipientIds']);
+        $changedTerms = $row->name !== $b['name'] || $row->oabNumber !== $b['oabNumber'] || $row->oabUf !== $b['oabUf'];
+        $before = $row->toArray();
+        $row->update(self::searchData($b) + ($changedTerms ? ['activeFrom' => Carbon::now()->addHours(48)] : []));
+        $this->audit->log(['action' => 'publicationSearch.update', 'entity' => 'PublicationSearch', 'entityId' => $id, 'before' => $before, 'after' => $row]);
+
+        return $row;
+    }
+
+    public function deleteSearch(string $id): void
+    {
+        $before = PublicationSearch::query()->where('id', $id)->first();
+        if (! $before) {
+            throw Errors::notFound('Pesquisa não encontrada.');
+        }
+        if (! PublicationSearch::query()->where('id', $id)->delete()) {
+            throw (new ModelNotFoundException)->setModel(PublicationSearch::class, [$id]);
+        }
+        $this->audit->log(['action' => 'publicationSearch.delete', 'entity' => 'PublicationSearch', 'entityId' => $id, 'before' => $before]);
+    }
+
+    // ------------------------------------------------------------------ publicações
+
+    public function autoLink(?string $tenantId = null): int
+    {
+        return PublicationLink::linkPublicationsToMatters($tenantId ?? Ctx::tenantId());
+    }
+
+    public function counts(): array
+    {
+        $c = Publication::query()->select('status', Database::raw('count(*) as n'))->groupBy('status')->pluck('n', 'status')->all();
+        $searches = PublicationSearch::query()->count();
+
+        return ['RECEIVED' => (int) ($c['RECEIVED'] ?? 0), 'ASSIGNED' => (int) ($c['ASSIGNED'] ?? 0), 'REJECTED' => (int) ($c['REJECTED'] ?? 0), 'searches' => $searches];
+    }
+
+    public function list(array $q): array
+    {
+        $offset = Pagination::decodeCursor($q['cursor'] ?? null);
+        $query = Publication::query()->where('status', $q['status']);
+        if (isset(self::PERIOD_DAYS[$q['period']])) {
+            $query->where('publishedAt', '>=', Carbon::now()->subDays(self::PERIOD_DAYS[$q['period']]));
+        }
+        if (Js::truthy($q['q'] ?? null)) {
+            $like = '%'.Db::likeEscape($q['q']).'%';
+            $digits = Validators::onlyDigits($q['q']);
+            $query->where(static function ($w) use ($like, $digits) {
+                $w->where('content', 'ilike', $like)->orWhere('journal', 'ilike', $like);
+                if (strlen($digits) >= 4) {
+                    $w->orWhere('cnjNumber', 'like', "%$digits%");
+                }
+            });
+        }
+        $total = (clone $query)->count();
+        $rows = $query->orderByDesc('publishedAt')->orderByDesc('id')->offset($offset)->limit($q['limit'] + 1)->get()->all();
+        $page = Pagination::toPage($rows, $offset, $q['limit'], $total);
+
+        return ['items' => $this->decorate($page['items'])] + $page;
+    }
+
+    private function findActive(string $id): Publication
+    {
+        $publication = Publication::query()->where('id', $id)->where('status', '!=', 'EXCLUDED')->first();
+        if (! $publication) {
+            throw Errors::notFound('Publicação não encontrada.');
+        }
+
+        return $publication;
+    }
+
+    public function get(string $id): array
+    {
+        return $this->decorate([$this->findActive($id)])[0];
+    }
+
+    /** Atividades sugeridas por regras ("prazo de N dias", datas futuras) para revisão antes da atribuição. */
+    public function suggestions(string $id): array
+    {
+        $p = $this->findActive($id);
+        $year = (int) gmdate('Y');
+        $holidays = PublicationRules::holidaySet(Ctx::tenantId(), [$year - 1, $year, $year + 1]);
+
+        return ['suggestions' => PublicationRules::suggestFromText($p->content, $p->publishedAt, $holidays)];
+    }
+
+    /**
+     * Acrescenta processo atribuído / sugerido (por número CNJ), nome de quem tratou e atividades criadas.
+     *
+     * @param list<Publication> $rows
+     * @return list<array<string, mixed>>
+     */
+    private function decorate(array $rows): array
+    {
+        $unique = static fn (string $column) => array_values(array_unique(array_filter(array_map(static fn (Publication $r) => $r->{$column}, $rows), Js::truthy(...))));
+        $cnjs = $unique('cnjNumber');
+        $ids = $unique('matterId');
+        $matters = $cnjs !== [] || $ids !== []
+            ? Matter::query()->where(ActivityUtils::visibleMatterWhere(Ctx::member()))->where(static function ($w) use ($cnjs, $ids) {
+                if ($cnjs !== []) {
+                    $w->whereIn('cnjNumber', $cnjs);
+                }
+                if ($ids !== []) {
+                    $w->orWhereIn('id', $ids);
+                }
+            })->get(['id', 'recordNumber', 'title', 'cnjNumber', 'responsibleId'])
+            : collect();
+        $byId = $matters->keyBy('id');
+        $byCnj = $matters->filter(static fn (Matter $m) => Js::truthy($m->cnjNumber))->keyBy('cnjNumber');
+        $treatedIds = $unique('treatedById');
+        $userBy = $treatedIds !== [] ? User::admin()->whereIn('id', $treatedIds)->pluck('name', 'id')->all() : [];
+        $actBy = $rows !== []
+            ? Activity::query()->select('sourcePublicationId', Database::raw('count(*) as n'))->whereIn('sourcePublicationId', array_map(static fn (Publication $r) => $r->id, $rows))->whereNull('deletedAt')->groupBy('sourcePublicationId')->pluck('n', 'sourcePublicationId')->all()
+            : [];
+        $label = static fn (?Matter $m) => $m ? ['id' => $m->id, 'recordNumber' => Matters::formatMatterRecordNumber($m->recordNumber), 'label' => $m->title, 'sublabel' => Js::truthy($m->cnjNumber) ? Validators::formatCnj($m->cnjNumber) : null] : null;
+
+        return array_map(static fn (Publication $r) => array_merge($r->toArray(), [
+            // Processo oculto ao usuário não aparece nem como id.
+            'matterId' => Js::truthy($r->matterId) && $byId->has($r->matterId) ? $r->matterId : null,
+            'cnjFormatted' => Js::truthy($r->cnjNumber) ? Validators::formatCnj($r->cnjNumber) : null,
+            'matter' => $label(Js::truthy($r->matterId) ? $byId->get($r->matterId) : null),
+            'matterSuggestion' => ! Js::truthy($r->matterId) && Js::truthy($r->cnjNumber) ? $label($byCnj->get($r->cnjNumber)) : null,
+            'treatedByName' => Js::truthy($r->treatedById) ? ($userBy[$r->treatedById] ?? null) : null,
+            'activitiesCount' => (int) ($actBy[$r->id] ?? 0),
+        ]), $rows);
+    }
+
+    public function import(array $b): array
+    {
+        $tenantId = Ctx::tenantId();
+        $raw = ! empty($b['items']) ? $b['items'] : PublicationCsv::csvToItems($b['csv'] ?? '');
+        if ($raw === []) {
+            throw Errors::field('csv', 'Nenhuma publicação encontrada no arquivo.');
+        }
+        if (count($raw) > 500) {
+            throw Errors::field('csv', 'Máximo de 500 publicações por importação.');
+        }
+        $search = null;
+        if (Js::truthy($b['searchId'] ?? null)) {
+            $search = PublicationSearch::query()->where('id', $b['searchId'])->first(['id', 'recipientIds']);
+            if (! $search) {
+                throw Errors::field('searchId', 'Pesquisa não encontrada.');
+            }
+        }
+        $errors = [];
+        $data = [];
+        $schema = Schemas::publicationImportItem();
+        foreach ($raw as $i => $item) {
+            $r = $schema->safeParse($item);
+            if (! $r['success']) {
+                $errors[] = ['line' => $i + 1, 'message' => implode('; ', array_map(static function (array $x) {
+                    $path = implode('.', $x['path']);
+
+                    return ($path !== '' ? $path : 'linha').': '.$x['message'];
+                }, $r['error']->issues))];
+
+                continue;
+            }
+            $publishedAt = PublicationCsv::parsePubDate($r['data']['publishedAt']);
+            if (! $publishedAt) {
+                $errors[] = ['line' => $i + 1, 'message' => 'publishedAt: Data inválida'];
+
+                continue;
+            }
+            $data[] = ['tenantId' => $tenantId, 'searchId' => $search?->id, 'source' => 'IMPORT', 'publishedAt' => $publishedAt, 'journal' => $r['data']['journal'], 'content' => $r['data']['content'], 'cnjNumber' => $r['data']['cnjNumber'], 'status' => 'RECEIVED'];
+        }
+        if ($data === []) {
+            throw Errors::rule('IMPORT_INVALID', 'Nenhuma publicação válida para importar.', ['errors' => $errors]);
+        }
+        Publication::insertRows($data);
+        $this->autoLink($tenantId);
+        // Alertas (categoria Publicações): destinatários da pesquisa (ou de todas as pesquisas ativas); sem pesquisas → quem importou.
+        $recipients = $search?->recipientIds ?? PublicationSearch::query()->where('isActive', true)->get(['recipientIds'])->flatMap(static fn ($s) => $s->recipientIds)->all();
+        if ($recipients === []) {
+            $recipients = [Ctx::userId()];
+        }
+        $this->alerts->notify(array_values(array_unique($recipients)), [
+            'category' => 'PUBLICATION',
+            'prefKey' => 'publications',
+            'title' => count($data) === 1 ? '1 nova publicação recebida' : count($data).' novas publicações recebidas',
+            'body' => 'Acesse Publicações para tratar as publicações recebidas.',
+            'link' => '/app/publications',
+            'email' => true,
+        ]);
+        $this->audit->log(['action' => 'publication.import', 'entity' => 'Publication', 'after' => ['imported' => count($data), 'rejected' => count($errors)]]);
+        $rejected = array_column($errors, 'line');
+
+        return ['imported' => count($data), 'rejected' => count($errors), 'errors' => $errors, 'rejectedItems' => array_values(array_filter($raw, static fn (int $index) => in_array($index + 1, $rejected, true), ARRAY_FILTER_USE_KEY))];
+    }
+
+    public function assign(string $id, array $b): array
+    {
+        $tenantId = Ctx::tenantId();
+        $me = Ctx::member();
+        $pub = $this->findActive($id);
+        if ($pub->status === 'ASSIGNED') {
+            throw Errors::conflict('PUBLICATION_ALREADY_ASSIGNED', 'Esta publicação já foi atribuída a um processo.');
+        }
+        $matter = Matter::query()->where('id', $b['matterId'])->whereNull('deletedAt')->first();
+        if (! $matter || ! Permissions::canViewMatter($me, ['createdById' => $matter->createdById, 'responsibleId' => $matter->responsibleId, 'visibility' => $matter->visibility, 'teamId' => $matter->teamId])) {
+            throw Errors::field('matterId', 'Processo não encontrado.');
+        }
+        foreach ($b['createActivities'] as $a) {
+            if (! Permissions::canCreateActivity($me, $a['type'])) {
+                throw Errors::forbidden('Seu perfil não permite criar este tipo de atividade.');
+            }
+        }
+        $responsibleIds = array_values(array_unique(array_column($b['createActivities'], 'responsibleId')));
+        if ($responsibleIds !== []) {
+            $ok = Membership::admin()->where('tenantId', $tenantId)->whereIn('userId', $responsibleIds)->where('status', 'ACTIVE')->where('isCustomerPortal', false)->count();
+            if ($ok !== count($responsibleIds)) {
+                throw Errors::field('createActivities', 'Responsável não encontrado no escritório.');
+            }
+        }
+        $workflow = Js::truthy($b['workflowId']) ? Workflow::query()->where('id', $b['workflowId'])->with(['steps' => static fn ($q) => $q->orderBy('position')])->first() : null;
+        if (Js::truthy($b['workflowId']) && ! $workflow) {
+            throw Errors::field('workflowId', 'Workflow não encontrado.');
+        }
+
+        $toCreate = array_map(static fn (array $a) => ['type' => $a['type'], 'title' => $a['title'], 'dueDate' => $a['dueDate'], 'startAt' => $a['startAt'], 'responsibleId' => $a['responsibleId']], $b['createActivities']);
+        if ($workflow) {
+            $year = (int) gmdate('Y');
+            $holidays = PublicationRules::holidaySet($tenantId, [$year - 1, $year, $year + 1, $year + 2]);
+            $first = $toCreate[0] ?? null;
+            $activityDate = $first ? ($first['dueDate'] ?? (Js::truthy($first['startAt']) ? self::spDate(Carbon::parse($first['startAt'])) : null)) : null;
+            $pubDate = self::spDate($pub->publishedAt);
+            foreach ($workflow->steps as $step) {
+                if ($step->type === 'RECORD' || ! Permissions::canCreateActivity($me, $step->type)) {
+                    continue;
+                }
+                $base = Dates::parseISODate($step->baseDate === 'CREATION_DATE' ? self::spDate(Carbon::now()) : ($activityDate ?? $pubDate));
+                $n = $step->offsetDays * ($step->offsetSign < 0 ? -1 : 1);
+                $date = Dates::toISODate($step->businessDays ? Dates::addBusinessDays($base, $n, $holidays) : Dates::addDays($base, $n));
+                $responsibleId = $step->responsibleMode === 'SPECIFIC_USER' && Js::truthy($step->responsibleUserId)
+                    ? $step->responsibleUserId
+                    : ($step->responsibleMode === 'CREATOR' ? $me->userId : ($first['responsibleId'] ?? $matter->responsibleId));
+                $timed = $step->type === 'HEARING' || $step->type === 'EVENT';
+                $toCreate[] = ['type' => $step->type, 'title' => $step->title, 'dueDate' => $timed ? null : $date, 'startAt' => $timed ? self::at9($date)->format('Y-m-d\TH:i:s.v\Z') : null, 'responsibleId' => $responsibleId];
+            }
+        }
+
+        $listBy = TaskList::query()->whereIn('ownerId', array_values(array_unique(array_column($toCreate, 'responsibleId'))))->where('isDefault', true)->pluck('id', 'ownerId')->all();
+        $now = Carbon::now();
+        $created = Db::tx(static function () use ($pub, $tenantId, $matter, $me, $now, $toCreate, $listBy) {
+            // Reserva a transição antes de qualquer efeito: requisições simultâneas precisam
+            // ver o status gravado, não a leitura feita acima.
+            $assigned = Publication::query()->where('id', $pub->id)->where('tenantId', $tenantId)->whereNotIn('status', ['ASSIGNED', 'EXCLUDED'])
+                ->update(['status' => 'ASSIGNED', 'matterId' => $matter->id, 'treatedById' => $me->userId, 'treatedAt' => $now]);
+            if (! $assigned) {
+                throw Errors::conflict('PUBLICATION_ALREADY_ASSIGNED', 'Esta publicação já foi atribuída a um processo.');
+            }
+            $acts = [];
+            $placement = ActivityUtils::defaultKanbanPlacements($tenantId);
+            $publishedOn = $pub->publishedAt->copy()->setTimezone('America/Sao_Paulo')->format('d/m/Y');
+            foreach ($toCreate as $a) {
+                $startAt = Js::truthy($a['startAt']) ? Carbon::parse($a['startAt'])->utc() : null;
+                $activity = Activity::query()->create([
+                    'tenantId' => $tenantId,
+                    'type' => $a['type'],
+                    'title' => $a['title'],
+                    ...($a['type'] === 'TASK' ? TaskTitle::registerTaskTitle($tenantId, $a['title']) : []),
+                    'status' => 'OPEN',
+                    'dueDate' => Js::truthy($a['dueDate']) ? Dates::parseISODate($a['dueDate']) : null,
+                    'startAt' => $startAt,
+                    'endAt' => $startAt?->copy()->addHour(),
+                    'responsibleId' => $a['responsibleId'],
+                    'createdById' => $me->userId,
+                    'matterId' => $matter->id,
+                    'taskListId' => $a['type'] === 'TASK' ? ($listBy[$a['responsibleId']] ?? null) : null,
+                    'sourcePublicationId' => $pub->id,
+                    ...$placement(),
+                    'description' => "Criada a partir da publicação de $publishedOn".(Js::truthy($pub->journal) ? " ({$pub->journal})" : '').'.',
+                ]);
+                $acts[] = array_intersect_key($activity->toArray(), array_flip(['id', 'type', 'title', 'dueDate', 'startAt', 'responsibleId']));
+            }
+            Movement::query()->create([
+                'tenantId' => $tenantId,
+                'matterId' => $matter->id,
+                'source' => 'PUBLICATION',
+                'occurredAt' => $pub->publishedAt,
+                'contentHtml' => '<p><strong>Publicação'.(Js::truthy($pub->journal) ? ' — '.self::escapeHtml($pub->journal) : '').'</strong></p><p>'.preg_replace('/\n+/', '</p><p>', self::escapeHtml(PublicationRules::stripHtml($pub->content))).'</p>',
+                'createdById' => $me->userId,
+                'responsibleId' => $matter->responsibleId,
+            ]);
+            Matter::query()->where('id', $matter->id)->where('tenantId', $tenantId)->where(static fn ($w) => $w->whereNull('lastMovementAt')->orWhere('lastMovementAt', '<', $pub->publishedAt))
+                ->update(['lastMovementAt' => $pub->publishedAt]);
+
+            return $acts;
+        });
+
+        $search = Js::truthy($pub->searchId) ? PublicationSearch::query()->where('id', $pub->searchId)->first(['recipientIds']) : null;
+        $recipients = array_values(array_filter(
+            array_unique(array_merge($search?->recipientIds ?? [], [$matter->responsibleId], array_values(array_filter(array_column($created, 'responsibleId'), Js::truthy(...))))),
+            static fn (string $userId) => $userId !== $me->userId,
+        ));
+        if ($recipients !== []) {
+            $this->alerts->notify($recipients, [
+                'category' => 'PUBLICATION',
+                'prefKey' => 'publications',
+                'title' => "Publicação atribuída ao processo {$matter->title}",
+                'body' => $created !== [] ? count($created).' atividade(s) criada(s) a partir da publicação.' : 'A publicação foi vinculada ao processo.',
+                'link' => "/app/matters/{$matter->id}",
+            ]);
+        }
+        $this->audit->log(['action' => 'publication.assign', 'entity' => 'Publication', 'entityId' => $pub->id, 'after' => ['matterId' => $matter->id, 'activities' => array_column($created, 'id'), 'workflowId' => $b['workflowId']]]);
+
+        return $this->get($pub->id) + ['createdActivities' => $created];
+    }
+
+    /**
+     * Concluir: com processo vinculado, registra a publicação nele (andamento e avisos, como a atribuição sem atividades);
+     * sem processo, só marca como tratada.
+     */
+    public function complete(string $id): array
+    {
+        $pub = $this->findActive($id);
+        if ($pub->status === 'ASSIGNED') {
+            throw Errors::conflict('PUBLICATION_ALREADY_ASSIGNED', 'Esta publicação já foi concluída.');
+        }
+        // Processo vinculado (inclusive pelo vínculo automático) que foi excluído ou que o usuário não vê:
+        // conclui sem registrar nele, em vez de travar a publicação em "Processo não encontrado".
+        $matter = Js::truthy($pub->matterId) ? Matter::query()->where('id', $pub->matterId)->whereNull('deletedAt')->where(ActivityUtils::visibleMatterWhere(Ctx::member()))->first(['id']) : null;
+        if ($matter) {
+            return $this->assign($id, ['matterId' => $matter->id, 'createActivities' => [], 'workflowId' => null]);
+        }
+        $done = Publication::query()->where('id', $id)->whereNotIn('status', ['ASSIGNED', 'EXCLUDED'])->update(['status' => 'ASSIGNED', 'treatedById' => Ctx::userId(), 'treatedAt' => Carbon::now()]);
+        if (! $done) {
+            throw Errors::conflict('PUBLICATION_ALREADY_ASSIGNED', 'Esta publicação já foi concluída.');
+        }
+        $this->audit->log(['action' => 'publication.complete', 'entity' => 'Publication', 'entityId' => $id]);
+
+        return $this->get($id);
+    }
+
+    /**
+     * "Não é do escritório": a publicação chegou por engano. O conteúdo e os dados são apagados; fica só o registro mínimo
+     * (status `EXCLUDED`) com o mesmo id, que impede a captura de trazê-la de novo. Não aparece em nenhuma lista nem contagem.
+     */
+    public function exclude(string $id): array
+    {
+        $pub = $this->findActive($id);
+        if ($pub->status === 'ASSIGNED') {
+            throw Errors::conflict('PUBLICATION_ALREADY_ASSIGNED', 'Publicações concluídas não podem ser excluídas.');
+        }
+        $removed = Publication::query()->where('id', $id)->whereNotIn('status', ['ASSIGNED', 'EXCLUDED'])
+            ->update(['status' => 'EXCLUDED', 'content' => '', 'journal' => null, 'cnjNumber' => null, 'matterId' => null, 'treatedById' => Ctx::userId(), 'treatedAt' => Carbon::now()]);
+        if (! $removed) {
+            throw Errors::conflict('PUBLICATION_ALREADY_ASSIGNED', 'Publicações concluídas não podem ser excluídas.');
+        }
+        $this->audit->log(['action' => 'publication.exclude', 'entity' => 'Publication', 'entityId' => $id, 'after' => ['reason' => 'NOT_OURS']]);
+
+        return ['id' => $id, 'excluded' => true];
+    }
+
+    public function discard(string $id): array
+    {
+        $pub = $this->findActive($id);
+        if ($pub->status === 'ASSIGNED') {
+            throw Errors::conflict('PUBLICATION_ALREADY_ASSIGNED', 'Publicações atribuídas não podem ser descartadas.');
+        }
+        $rejected = Publication::query()->where('id', $id)->whereNotIn('status', ['ASSIGNED', 'EXCLUDED'])->update(['status' => 'REJECTED', 'treatedById' => Ctx::userId(), 'treatedAt' => Carbon::now()]);
+        if (! $rejected) {
+            throw Errors::conflict('PUBLICATION_ALREADY_ASSIGNED', 'Publicações atribuídas não podem ser descartadas.');
+        }
+        $this->audit->log(['action' => 'publication.discard', 'entity' => 'Publication', 'entityId' => $id]);
+
+        return $this->get($id);
+    }
+
+    public function restore(string $id): array
+    {
+        $pub = Publication::query()->where('id', $id)->first();
+        if (! $pub) {
+            throw Errors::notFound('Publicação não encontrada.');
+        }
+        if ($pub->status !== 'REJECTED') {
+            throw Errors::rule('PUBLICATION_NOT_REJECTED', 'Somente publicações descartadas podem ser restauradas.');
+        }
+        $restored = Publication::query()->where('id', $id)->where('status', 'REJECTED')->update(['status' => 'RECEIVED', 'matterId' => null, 'treatedById' => null, 'treatedAt' => null]);
+        if (! $restored) {
+            throw Errors::rule('PUBLICATION_NOT_REJECTED', 'Somente publicações descartadas podem ser restauradas.');
+        }
+        $this->audit->log(['action' => 'publication.restore', 'entity' => 'Publication', 'entityId' => $id]);
+
+        return $this->get($id);
+    }
+}

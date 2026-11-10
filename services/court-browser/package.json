@@ -1,0 +1,21 @@
+{
+  "name": "@orvya/court-browser",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Chromium real para os conectores judiciais cujo firewall recusa o cliente HTTP do Node.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/courtBrowser.js"
+  },
+  "dependencies": {
+    "ws": "8.22.0"
+  },
+  "devDependencies": {
+    "@types/node": "20.19.43",
+    "@types/ws": "8.18.2",
+    "typescript": "5.6.3"
+  }
+}

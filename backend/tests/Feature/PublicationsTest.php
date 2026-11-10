@@ -1,0 +1,555 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Core\Shared\Validators;
+use App\Models\Activity;
+use App\Models\Alert;
+use App\Models\AuditLog;
+use App\Models\Contact;
+use App\Models\Matter;
+use App\Models\Movement;
+use App\Models\Publication;
+use App\Models\PublicationSearch;
+use App\Models\StakeholderRole;
+use App\Models\Tenant;
+use App\Models\Workflow;
+use App\Models\WorkflowStep;
+use App\Modules\Publications\EnginePublicationProvider;
+use App\Modules\Publications\ManualPublicationProvider;
+use App\Modules\Publications\PublicationCsv;
+use App\Modules\Publications\PublicationLink;
+use App\Modules\Publications\PublicationProvider;
+use App\Modules\Publications\PublicationRules;
+use App\Modules\Publications\Schemas;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+/** Porte de apps/api/test/publications.api.test.ts e dos casos de publicações em review e office-authorization. */
+class PublicationsTest extends TestCase
+{
+    private static function cnj(?int $seed = null): string
+    {
+        $n7 = substr((string) (1000000 + ($seed ?? random_int(0, 899999))), -7);
+
+        return $n7.Validators::cnjCheckDigits($n7, '2025', '8', '26', '0100').'2025'.'8'.'26'.'0100';
+    }
+
+    private function makeMatter(string $tenantId, string $userId, ?string $cnjNumber = null, array $extra = []): Matter
+    {
+        return Matter::admin()->create($extra + ['tenantId' => $tenantId, 'type' => 'LAWSUIT', 'title' => 'Processo '.self::uid(), 'responsibleId' => $userId, 'createdById' => $userId, 'cnjNumber' => $cnjNumber]);
+    }
+
+    private static function searchBody(string $userId): array
+    {
+        return ['personKind' => 'PF', 'name' => 'Ana Ribeiro Prado', 'homonymRisk' => false, 'oabNumber' => '123456', 'oabUf' => 'SP', 'scope' => 'ALL', 'recipientIds' => [$userId]];
+    }
+
+    /** O escritório de teste nasce sem plano: o limite de nomes vem do ajuste do Super Admin, como o plano padrão da suíte original. */
+    private function allowNames(string $tenantId, int $names = 10): void
+    {
+        Tenant::admin()->where('id', $tenantId)->update(['customLimits' => json_encode(['publicationNames' => ['value' => $names]])]);
+    }
+
+    private function item(string $content, ?string $cnj = null, string $date = '2026-10-22'): array
+    {
+        return ['publishedAt' => $date, 'journal' => 'DJE', 'content' => $content, 'cnjNumber' => $cnj];
+    }
+
+    public function test_cadastra_pesquisa_valida_campos_e_lista_com_limite_do_plano(): void
+    {
+        ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $this->allowNames($tenant->id);
+        $bad = $c->post('/publication-searches', ['oabNumber' => ''] + self::searchBody($user->id));
+        $bad->assertStatus(422);
+        $this->assertContains('oabNumber', array_column($bad->json('error.details.fieldErrors'), 'path'));
+        $r = $c->post('/publication-searches', self::searchBody($user->id));
+        $r->assertStatus(201);
+        $this->assertGreaterThan(47, Carbon::now()->diffInHours(Carbon::parse($r->json('activeFrom')), true));
+        $this->assertSame('DIARIO', $r->json('kind'));
+        $this->assertSame([], $r->json('states'));
+        $this->assertSame([$user->id], $r->json('recipientIds'));
+        $this->assertNull($r->json('cpf'));
+        $list = $c->get('/publication-searches');
+        $this->assertCount(1, $list->json('items'));
+        $this->assertSame(10, $list->json('limit'));
+        $this->assertSame(1, $list->json('used'));
+        $this->assertSame(['name' => 'DJEN', 'automatic' => true], $list->json('provider'));
+        $this->assertCount(0, $c->get('/publication-searches?kind=INTIMACAO')->json('items'));
+        $this->assertCount(1, $c->get('/publication-searches?kind=OUTRO')->json('items'));
+
+        $id = $r->json('id');
+        $upd = $c->put("/publication-searches/$id", ['scope' => 'ONE_STATE', 'states' => ['SP']] + self::searchBody($user->id));
+        $upd->assertOk();
+        $this->assertSame(['SP'], $upd->json('states'));
+        // Os termos não mudaram: a carência de 48h não recomeça.
+        $this->assertSame($r->json('activeFrom'), $upd->json('activeFrom'));
+        PublicationSearch::admin()->where('id', $id)->update(['activeFrom' => Carbon::now()->subDay()]);
+        $renamed = $c->put("/publication-searches/$id", ['name' => 'Ana Ribeiro Prado Lima'] + self::searchBody($user->id));
+        $this->assertGreaterThan(47, Carbon::now()->diffInHours(Carbon::parse($renamed->json('activeFrom')), true));
+        $this->assertSame([], $renamed->json('states'));
+
+        $c->put("/publication-searches/$id", ['scope' => 'MANY_STATES', 'states' => ['SP']] + self::searchBody($user->id))->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.message', 'Selecione ao menos dois estados');
+        $c->post('/publication-searches', ['kind' => 'INTIMACAO'] + self::searchBody($user->id))->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'courtCodes');
+        $c->post('/publication-searches', ['recipientIds' => ['inexistente']] + self::searchBody($user->id))->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.message', 'Usuário não encontrado no escritório.');
+        $c->post('/publication-searches', ['cpf' => '111.111.111-11'] + self::searchBody($user->id))->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.message', 'CPF inválido.');
+        $this->assertSame(3, AuditLog::admin()->where('tenantId', $tenant->id)->where('entity', 'PublicationSearch')->where('entityId', $id)->count());
+        $c->del("/publication-searches/$id")->assertStatus(204);
+        $c->del("/publication-searches/$id")->assertStatus(404);
+        $c->put("/publication-searches/$id", self::searchBody($user->id))->assertStatus(404);
+    }
+
+    public function test_plano_sem_nomes_de_publicacao_responde_402(): void
+    {
+        ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $c->post('/publication-searches', self::searchBody($user->id))->assertStatus(402)->assertJsonPath('error.code', 'PLAN_LIMIT_REACHED');
+        // Pesquisa inativa não ocupa vaga; ativar depois volta a conferir o limite.
+        $inactive = $c->post('/publication-searches', ['isActive' => false] + self::searchBody($user->id));
+        $inactive->assertStatus(201);
+        $c->put('/publication-searches/'.$inactive->json('id'), ['isActive' => true] + self::searchBody($user->id))->assertStatus(402);
+        $this->allowNames($tenant->id, 1);
+        $c->put('/publication-searches/'.$inactive->json('id'), ['isActive' => true] + self::searchBody($user->id))->assertOk();
+        $c->post('/publication-searches', self::searchBody($user->id))->assertStatus(402);
+    }
+
+    public function test_importa_csv_vincula_o_processo_pelo_cnj_atribui_criando_prazo_e_gera_alertas(): void
+    {
+        ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $number = self::cnj();
+        $matter = $this->makeMatter($tenant->id, $user->id, $number);
+        $csv = "data;diario;conteudo;cnj\n20/10/2026;DJE-SP;\"Intimação: fica a parte autora intimada para, no prazo de 15 (quinze) dias, apresentar réplica à contestação.\";$number\n2026-10-21;DJE-SP;Publicação sem número de processo relacionada ao escritório.;\n";
+        $imp = $c->post('/publications/import', ['csv' => $csv]);
+        $imp->assertStatus(201);
+        $this->assertSame(2, $imp->json('imported'));
+        $this->assertSame(0, $imp->json('rejected'));
+        $this->assertSame([], $imp->json('rejectedItems'));
+        $this->assertGreaterThan(0, Alert::admin()->where('tenantId', $tenant->id)->where('userId', $user->id)->where('category', 'PUBLICATION')->count());
+
+        $list = $c->get('/publications?status=RECEIVED');
+        $list->assertOk();
+        $this->assertSame(2, $list->json('total'));
+        $withCnj = collect($list->json('items'))->firstWhere('cnjNumber', $number);
+        $this->assertSame($matter->id, $withCnj['matter']['id']);
+        $this->assertSame($matter->id, $withCnj['matterId']);
+        $this->assertSame($matter->title, $withCnj['matter']['label']);
+        $this->assertSame(Validators::formatCnj($number), $withCnj['matter']['sublabel']);
+        $this->assertMatchesRegularExpression('/^\d{4}$/', $withCnj['matter']['recordNumber']);
+        $this->assertSame(Validators::formatCnj($number), $withCnj['cnjFormatted']);
+        $this->assertNull($withCnj['matterSuggestion']);
+        $this->assertSame(0, $withCnj['activitiesCount']);
+        $this->assertSame('IMPORT', $withCnj['source']);
+        // Datas puras entram às 12h de Brasília.
+        $this->assertSame('2026-10-20T15:00:00.000Z', $withCnj['publishedAt']);
+        $this->assertCount(1, $c->get('/publications?q='.rawurlencode('RéPLICA à'))->json('items'));
+        $this->assertCount(1, $c->get('/publications?q='.substr($number, 0, 9))->json('items'));
+        $this->assertCount(2, $c->get('/publications?q=dje-sp&period=all')->json('items'));
+
+        $sug = $c->get("/publications/{$withCnj['id']}/suggestions");
+        $sug->assertOk();
+        $deadline = collect($sug->json('suggestions'))->firstWhere('type', 'DEADLINE');
+        $this->assertSame('Prazo para réplica', $deadline['title']);
+        $this->assertStringStartsWith('2026-11-', $deadline['dueDate']);
+
+        $asg = $c->post("/publications/{$withCnj['id']}/assign", ['matterId' => $matter->id, 'createActivities' => [['type' => 'DEADLINE', 'title' => $deadline['title'], 'dueDate' => $deadline['dueDate'], 'responsibleId' => $user->id]]]);
+        $asg->assertStatus(200);
+        $this->assertSame('ASSIGNED', $asg->json('status'));
+        $this->assertCount(1, $asg->json('createdActivities'));
+        $this->assertSame($deadline['dueDate'].'T00:00:00.000Z', $asg->json('createdActivities.0.dueDate'));
+        $this->assertSame(1, $asg->json('activitiesCount'));
+        $this->assertSame($user->name, $asg->json('treatedByName'));
+        $act = Activity::admin()->where('sourcePublicationId', $withCnj['id'])->first();
+        $this->assertSame('DEADLINE', $act->type);
+        $this->assertSame($matter->id, $act->matterId);
+        $this->assertSame('Criada a partir da publicação de 20/10/2026 (DJE-SP).', $act->description);
+        $movements = Movement::admin()->where('matterId', $matter->id)->where('source', 'PUBLICATION')->get();
+        $this->assertCount(1, $movements);
+        $this->assertStringStartsWith('<p><strong>Publicação — DJE-SP</strong></p><p>Intimação: fica a parte autora', $movements[0]->contentHtml);
+        $this->assertSame('2026-10-20T15:00:00.000Z', Matter::admin()->find($matter->id)->lastMovementAt->format('Y-m-d\TH:i:s.v\Z'));
+        $c->post("/publications/{$withCnj['id']}/assign", ['matterId' => $matter->id])->assertStatus(409)->assertJsonPath('error.code', 'PUBLICATION_ALREADY_ASSIGNED');
+        $this->assertSame(1, AuditLog::admin()->where('entityId', $withCnj['id'])->where('action', 'publication.assign')->count());
+
+        $counts = $c->get('/publications/counts')->json();
+        $this->assertSame(['RECEIVED' => 1, 'ASSIGNED' => 1, 'REJECTED' => 0, 'searches' => 0], $counts);
+    }
+
+    public function test_concluir_registra_no_processo_vinculado_e_excluir_impede_a_volta_pela_captura(): void
+    {
+        ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $number = self::cnj();
+        // A publicação chega antes do processo; o vínculo acontece quando o processo é cadastrado.
+        $c->post('/publications/import', ['items' => [
+            $this->item('Intimação para ciência da sentença.', $number, '2026-10-22'),
+            $this->item('Publicação sem processo.', null, '2026-10-23'),
+            $this->item('Homônimo: não é deste escritório.', null, '2026-10-24'),
+        ]])->assertStatus(201);
+        $this->assertNull(collect($c->get('/publications')->json('items'))->firstWhere('cnjNumber', $number)['matter']);
+        // Cadastro pela API: é o salvamento do processo que vincula as publicações anteriores (o GET não escreve).
+        $contact = $c->post('/contacts', ['name' => 'Cliente '.self::uid()])->json('id');
+        $role = StakeholderRole::admin()->create(['tenantId' => $tenant->id, 'name' => 'Reclamante']);
+        $created = $c->post('/matters', ['type' => 'LAWSUIT', 'title' => 'Processo '.self::uid(), 'cnjNumber' => $number, 'responsibleId' => $user->id, 'parties' => [['contactId' => $contact, 'roleId' => $role->id, 'isClient' => true]]]);
+        $created->assertStatus(201);
+        $matterId = $created->json('id');
+        $items = collect($c->get('/publications')->json('items'));
+        $linked = $items->firstWhere('cnjNumber', $number);
+        $this->assertSame($matterId, $linked['matter']['id']);
+
+        $done = $c->post("/publications/{$linked['id']}/complete");
+        $done->assertStatus(200);
+        $this->assertSame('ASSIGNED', $done->json('status'));
+        $this->assertSame($matterId, $done->json('matterId'));
+        $this->assertSame([], $done->json('createdActivities'));
+        $this->assertSame(1, Movement::admin()->where('matterId', $matterId)->where('source', 'PUBLICATION')->count());
+        $c->post("/publications/{$linked['id']}/complete")->assertStatus(409);
+
+        $loose = $items->firstWhere('content', 'Publicação sem processo.');
+        $completed = $c->post("/publications/{$loose['id']}/complete");
+        $this->assertSame('ASSIGNED', $completed->json('status'));
+        $this->assertNull($completed->json('matterId'));
+        $this->assertSame(1, AuditLog::admin()->where('entityId', $loose['id'])->where('action', 'publication.complete')->count());
+
+        $wrong = $items->first(static fn (array $p) => str_starts_with($p['content'], 'Homônimo'));
+        $c->post("/publications/{$wrong['id']}/exclude")->assertStatus(200)->assertExactJson(['id' => $wrong['id'], 'excluded' => true]);
+        $row = Publication::admin()->findOrFail($wrong['id']);
+        $this->assertSame(['EXCLUDED', '', null, null, null], [$row->status, $row->content, $row->journal, $row->cnjNumber, $row->matterId]);
+        $c->get("/publications/{$wrong['id']}")->assertStatus(404);
+        $c->get("/publications/{$wrong['id']}/suggestions")->assertStatus(404);
+        $c->post("/publications/{$wrong['id']}/discard")->assertStatus(404);
+        $c->post("/publications/{$wrong['id']}/exclude")->assertStatus(404);
+        foreach (['RECEIVED', 'ASSIGNED', 'REJECTED'] as $status) {
+            $this->assertNotContains($wrong['id'], array_column($c->get("/publications?status=$status")->json('items'), 'id'));
+        }
+        $counts = $c->get('/publications/counts')->json();
+        $this->assertSame([0, 2, 0], [$counts['RECEIVED'], $counts['ASSIGNED'], $counts['REJECTED']]);
+        // A captura grava pelo mesmo id: o registro mínimo impede a volta da comunicação excluída.
+        $again = Publication::insertRows([['id' => $wrong['id'], 'tenantId' => $tenant->id, 'source' => 'DJEN', 'publishedAt' => Carbon::now(), 'content' => 'de novo']], 'admin', true);
+        $this->assertSame(0, $again);
+        $c->post("/publications/{$linked['id']}/exclude")->assertStatus(409);
+        // Publicação excluída só responde à restauração com a regra de "não descartada".
+        $c->post("/publications/{$wrong['id']}/restore")->assertStatus(422)->assertJsonPath('error.code', 'PUBLICATION_NOT_REJECTED');
+    }
+
+    public function test_descarta_e_restaura_validacoes_de_atribuicao_outro_escritorio_e_colaborador(): void
+    {
+        $a = $this->createTenantWithOwner();
+        $b = $this->createTenantWithOwner();
+        $a['client']->post('/publications/import', ['items' => [$this->item('Despacho: manifeste-se a parte em 5 dias sobre os documentos.')]])->assertStatus(201);
+        $pub = $a['client']->get('/publications')->json('items.0');
+        $a['client']->post("/publications/{$pub['id']}/assign", ['matterId' => ''])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.message', 'Selecione o processo');
+        $a['client']->post("/publications/{$pub['id']}/assign", [])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.message', 'Selecione o processo');
+        $own = $this->makeMatter($a['tenant']->id, $a['user']->id);
+        $a['client']->post("/publications/{$pub['id']}/assign", ['matterId' => $own->id, 'createActivities' => [['type' => 'DEADLINE', 'title' => 'Prazo', 'responsibleId' => $a['user']->id]]])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0', ['path' => 'createActivities.0.dueDate', 'message' => 'Informe a data do prazo']);
+        $a['client']->post("/publications/{$pub['id']}/assign", ['matterId' => $own->id, 'createActivities' => [['type' => 'HEARING', 'title' => 'Audiência', 'responsibleId' => $a['user']->id]]])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.message', 'Informe data e hora');
+        $a['client']->post("/publications/{$pub['id']}/assign", ['matterId' => $own->id, 'createActivities' => [['type' => 'TASK', 'title' => 'Tarefa', 'responsibleId' => $b['user']->id]]])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'createActivities');
+        $a['client']->post("/publications/{$pub['id']}/assign", ['matterId' => $own->id, 'workflowId' => 'inexistente'])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'workflowId');
+
+        $d = $a['client']->post("/publications/{$pub['id']}/discard");
+        $d->assertStatus(200);
+        $this->assertSame('REJECTED', $d->json('status'));
+        $this->assertSame($a['user']->id, $d->json('treatedById'));
+        $this->assertCount(1, $a['client']->get('/publications?status=REJECTED')->json('items'));
+        $r = $a['client']->post("/publications/{$pub['id']}/restore");
+        $this->assertSame('RECEIVED', $r->json('status'));
+        $this->assertNull($r->json('treatedById'));
+        $this->assertNull($r->json('treatedAt'));
+        $a['client']->post("/publications/{$pub['id']}/restore")->assertStatus(422)->assertJsonPath('error.code', 'PUBLICATION_NOT_REJECTED');
+
+        $b['client']->get("/publications/{$pub['id']}")->assertStatus(404);
+        $b['client']->post("/publications/{$pub['id']}/discard")->assertStatus(404);
+        $b['client']->post("/publications/{$pub['id']}/restore")->assertStatus(404);
+        $matterB = $this->makeMatter($b['tenant']->id, $b['user']->id);
+        $a['client']->post("/publications/{$pub['id']}/assign", ['matterId' => $matterB->id])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'matterId');
+
+        $col = $this->addMember($a['tenant']->id, 'COLLABORATOR');
+        $col['client']->get('/publications')->assertStatus(403);
+        $col['client']->get('/publications/counts')->assertStatus(403);
+        $col['client']->post('/publications/import', ['items' => [$this->item('Publicação de teste do colaborador.')]])->assertStatus(403);
+        $col['client']->post('/publication-searches', self::searchBody($col['user']->id))->assertStatus(403);
+        $col['client']->get('/publication-searches')->assertStatus(403);
+    }
+
+    public function test_importacao_invalida_responde_422_com_erros_por_linha(): void
+    {
+        ['client' => $c, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $r = $c->post('/publications/import', ['csv' => "data;diario;conteudo;cnj\nxx;DJE;curto;123\n"]);
+        $r->assertStatus(422)->assertJsonPath('error.code', 'IMPORT_INVALID');
+        $this->assertSame(1, $r->json('error.details.errors.0.line'));
+        $this->assertSame('publishedAt: Data inválida (use AAAA-MM-DD ou DD/MM/AAAA); content: Conteúdo muito curto; cnjNumber: Número CNJ inválido', $r->json('error.details.errors.0.message'));
+        $c->post('/publications/import', [])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0', ['path' => 'csv', 'message' => 'Informe o arquivo ou as publicações']);
+        $c->post('/publications/import', ['csv' => "data;diario;conteudo;cnj\n"])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.message', 'Nenhuma publicação encontrada no arquivo.');
+        $c->post('/publications/import', ['csv' => "20/10/2026;DJE;Publicação válida para importar.;\n", 'searchId' => 'inexistente'])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'searchId');
+
+        // Linhas válidas entram; as recusadas voltam para correção, com o número da linha.
+        $mixed = $c->post('/publications/import', ['csv' => "data;diario;conteudo;cnj\n20/10/2026;DJE;Publicação válida para importar.;\n31/02/2026;DJE;Publicação com data que não existe.;\n"]);
+        $mixed->assertStatus(201);
+        $this->assertSame([1, 1], [$mixed->json('imported'), $mixed->json('rejected')]);
+        $this->assertSame(2, $mixed->json('errors.0.line'));
+        $this->assertSame('31/02/2026', $mixed->json('rejectedItems.0.publishedAt'));
+        $this->assertSame(1, Publication::admin()->where('tenantId', $tenant->id)->count());
+        $this->assertSame(1, AuditLog::admin()->where('tenantId', $tenant->id)->where('action', 'publication.import')->count());
+    }
+
+    public function test_alertas_da_importacao_vao_aos_destinatarios_da_pesquisa(): void
+    {
+        ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $this->allowNames($tenant->id);
+        $lawyer = $this->addMember($tenant->id, 'AUTONOMOUS_LAWYER');
+        $search = $c->post('/publication-searches', ['recipientIds' => [$lawyer['user']->id]] + self::searchBody($user->id))->json('id');
+        $imp = $c->post('/publications/import', ['items' => [$this->item('Publicação vinculada à pesquisa cadastrada.')], 'searchId' => $search]);
+        $imp->assertStatus(201);
+        $alerts = static fn (string $userId) => Alert::admin()->where('tenantId', $tenant->id)->where('userId', $userId)->where('category', 'PUBLICATION');
+        $this->assertSame(1, $alerts($lawyer['user']->id)->count());
+        $this->assertSame('1 nova publicação recebida', $alerts($lawyer['user']->id)->value('title'));
+        $this->assertSame(0, $alerts($user->id)->count());
+        $this->assertSame($search, Publication::admin()->where('tenantId', $tenant->id)->value('searchId'));
+
+        // Atribuição: avisa os destinatários da pesquisa e o responsável pelo processo, menos quem atribuiu.
+        $matter = $this->makeMatter($tenant->id, $lawyer['user']->id, null, ['visibility' => 'PUBLIC']);
+        $pub = Publication::admin()->where('tenantId', $tenant->id)->value('id');
+        $c->post("/publications/$pub/assign", ['matterId' => $matter->id])->assertStatus(200);
+        $this->assertSame(2, $alerts($lawyer['user']->id)->count());
+        $this->assertSame(0, $alerts($user->id)->count());
+        $this->assertSame(1, $alerts($lawyer['user']->id)->where('title', "Publicação atribuída ao processo {$matter->title}")->where('body', 'A publicação foi vinculada ao processo.')->count());
+    }
+
+    public function test_processo_oculto_nao_aparece_na_publicacao_nem_como_id(): void
+    {
+        $owner = $this->createTenantWithOwner();
+        $lawyer = $this->addMember($owner['tenant']->id, 'AUTONOMOUS_LAWYER');
+        $number = self::cnj();
+        $matter = $this->makeMatter($owner['tenant']->id, $owner['user']->id, $number, ['visibility' => 'PRIVATE']);
+        $assigned = Publication::admin()->create(['tenantId' => $owner['tenant']->id, 'source' => 'IMPORT', 'content' => 'Publicação de teste', 'publishedAt' => Carbon::now(), 'status' => 'ASSIGNED', 'matterId' => $matter->id]);
+        $received = Publication::admin()->create(['tenantId' => $owner['tenant']->id, 'source' => 'IMPORT', 'content' => 'Publicação recebida', 'publishedAt' => Carbon::now(), 'status' => 'RECEIVED', 'cnjNumber' => $number]);
+        $hidden = $lawyer['client']->get("/publications/{$assigned->id}");
+        $hidden->assertOk();
+        $this->assertNull($hidden->json('matter'));
+        $this->assertNull($hidden->json('matterId'));
+        $this->assertNull($lawyer['client']->get("/publications/{$received->id}")->json('matterSuggestion'));
+        $lawyer['client']->post("/publications/{$received->id}/assign", ['matterId' => $matter->id])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'matterId');
+        $seen = $owner['client']->get("/publications/{$assigned->id}");
+        $this->assertSame($matter->id, $seen->json('matterId'));
+        $this->assertSame($matter->id, $owner['client']->get("/publications/{$received->id}")->json('matterSuggestion.id'));
+
+        // Vínculo automático com processo que o usuário não vê: conclui sem registrar nele.
+        Publication::admin()->where('id', $received->id)->update(['matterId' => $matter->id]);
+        $done = $lawyer['client']->post("/publications/{$received->id}/complete");
+        $done->assertStatus(200);
+        $this->assertSame('ASSIGNED', $done->json('status'));
+        $this->assertSame(0, Movement::admin()->where('matterId', $matter->id)->where('source', 'PUBLICATION')->count());
+    }
+
+    public function test_vinculo_automatico_so_com_um_processo_e_a_leitura_nao_escreve(): void
+    {
+        ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $one = self::cnj();
+        $two = self::cnj();
+        $pub = Publication::admin()->create(['tenantId' => $tenant->id, 'source' => 'IMPORT', 'content' => 'Intimação', 'publishedAt' => Carbon::now(), 'status' => 'RECEIVED', 'cnjNumber' => $one]);
+        $duplicated = Publication::admin()->create(['tenantId' => $tenant->id, 'source' => 'IMPORT', 'content' => 'Intimação duplicada', 'publishedAt' => Carbon::now(), 'status' => 'REJECTED', 'cnjNumber' => $two]);
+        $assigned = Publication::admin()->create(['tenantId' => $tenant->id, 'source' => 'IMPORT', 'content' => 'Já tratada', 'publishedAt' => Carbon::now(), 'status' => 'ASSIGNED', 'cnjNumber' => $one]);
+        $matter = $this->makeMatter($tenant->id, $user->id, $one);
+        $this->makeMatter($tenant->id, $user->id, $two);
+        $this->makeMatter($tenant->id, $user->id, $two);
+        $this->makeMatter($tenant->id, $user->id, $one, ['deletedAt' => Carbon::now()]);
+
+        // A lista sugere o processo pelo número, mas não grava o vínculo.
+        $listed = collect($c->get('/publications?status=RECEIVED')->json('items'))->firstWhere('id', $pub->id);
+        $this->assertNull($listed['matter']);
+        $this->assertSame($matter->id, $listed['matterSuggestion']['id']);
+        $this->assertNull(Publication::admin()->find($pub->id)->matterId);
+
+        // Outro escritório com o mesmo número não interfere.
+        $other = $this->createTenantWithOwner();
+        $this->makeMatter($other['tenant']->id, $other['user']->id, $one);
+        $this->assertSame(0, PublicationLink::linkPublicationsToMatters($other['tenant']->id));
+        $this->assertSame(1, PublicationLink::linkPublicationsToMatters($tenant->id));
+        $this->assertSame($matter->id, Publication::admin()->find($pub->id)->matterId);
+        $this->assertNull(Publication::admin()->find($duplicated->id)->matterId);
+        $this->assertNull(Publication::admin()->find($assigned->id)->matterId);
+        $this->assertSame(0, PublicationLink::linkPublicationsToMatters($tenant->id));
+    }
+
+    /** Caso AUTZ-08 de office-authorization: salvar processo com número faz o vínculo que não acontece na listagem. */
+    public function test_salvar_processo_com_numero_vincula_as_publicacoes_ja_recebidas(): void
+    {
+        ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $contact = Contact::admin()->create(['tenantId' => $tenant->id, 'kind' => 'PERSON', 'name' => 'Cliente '.self::uid(), 'isClient' => true, 'createdById' => $user->id]);
+        $role = StakeholderRole::admin()->create(['tenantId' => $tenant->id, 'name' => 'Autor '.self::uid()]);
+        $body = ['type' => 'LAWSUIT', 'parties' => [['contactId' => $contact->id, 'roleId' => $role->id, 'isClient' => true, 'isMainClient' => true]], 'responsibleId' => $user->id];
+        $publication = static fn (string $cnj) => Publication::admin()->create(['tenantId' => $tenant->id, 'source' => 'IMPORT', 'content' => 'Intimação recebida', 'publishedAt' => Carbon::now(), 'status' => 'RECEIVED', 'cnjNumber' => $cnj]);
+        $linkedTo = static fn (Publication $p) => Publication::admin()->find($p->id)->matterId;
+
+        // Criação com número.
+        $createdNumber = self::cnj();
+        $first = $publication($createdNumber);
+        $created = $c->post('/matters', $body + ['title' => 'Criado com número', 'cnjNumber' => $createdNumber]);
+        $created->assertStatus(201);
+        $this->assertSame($created->json('id'), $linkedTo($first));
+
+        // Edição que informa o número.
+        $updatedNumber = self::cnj();
+        $second = $publication($updatedNumber);
+        $matter = $c->post('/matters', $body + ['title' => 'Sem número'])->assertStatus(201)->json();
+        $this->assertNull($linkedTo($second));
+        $c->put("/matters/{$matter['id']}", $body + ['title' => 'Sem número', 'cnjNumber' => $updatedNumber], ['If-Match' => '1'])->assertStatus(200);
+        $this->assertSame($matter['id'], $linkedTo($second));
+
+        // Edição que mantém o número não refaz o vínculo.
+        $late = $publication($updatedNumber);
+        $c->put("/matters/{$matter['id']}", $body + ['title' => 'Título novo', 'cnjNumber' => $updatedNumber], ['If-Match' => '2'])->assertStatus(200);
+        $this->assertNull($linkedTo($late));
+    }
+
+    public function test_atribuicao_com_workflow_cria_as_atividades_das_etapas(): void
+    {
+        ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $lawyer = $this->addMember($tenant->id, 'AUTONOMOUS_LAWYER');
+        $matter = $this->makeMatter($tenant->id, $lawyer['user']->id, null, ['visibility' => 'PUBLIC']);
+        $workflow = Workflow::admin()->create(['tenantId' => $tenant->id, 'title' => 'Após publicação']);
+        $step = static fn (int $position, array $data) => WorkflowStep::admin()->create($data + ['tenantId' => $tenant->id, 'workflowId' => $workflow->id, 'position' => $position, 'offsetSign' => 1, 'businessDays' => false, 'baseDate' => 'ACTIVITY_DATE', 'responsibleMode' => 'ACTIVITY_RESPONSIBLE']);
+        $step(0, ['type' => 'TASK', 'title' => 'Avisar o cliente', 'offsetDays' => 2]);
+        $step(1, ['type' => 'HEARING', 'title' => 'Audiência', 'offsetDays' => 10, 'responsibleMode' => 'CREATOR']);
+        $step(2, ['type' => 'RECORD', 'title' => 'Registro ignorado', 'offsetDays' => 0]);
+        // Sexta 23/10/2026 + 1 dia útil, a partir da publicação (sem atividade de base), em nome de um usuário específico.
+        $step(3, ['type' => 'DEADLINE', 'title' => 'Conferir prazo', 'offsetDays' => 1, 'businessDays' => true, 'responsibleMode' => 'SPECIFIC_USER', 'responsibleUserId' => $lawyer['user']->id]);
+        $pub = Publication::admin()->create(['tenantId' => $tenant->id, 'source' => 'IMPORT', 'content' => 'Publicação com <b>workflow</b>', 'publishedAt' => Carbon::parse('2026-10-23T15:00:00Z'), 'status' => 'RECEIVED']);
+
+        $asg = $c->post("/publications/{$pub->id}/assign", ['matterId' => $matter->id, 'workflowId' => $workflow->id]);
+        $asg->assertStatus(200);
+        $created = collect($asg->json('createdActivities'))->keyBy('title');
+        $this->assertCount(3, $created);
+        // Sem atividade informada, a base é a data da publicação e o responsável é o do processo.
+        $this->assertSame('2026-10-25T00:00:00.000Z', $created['Avisar o cliente']['dueDate']);
+        $this->assertSame($lawyer['user']->id, $created['Avisar o cliente']['responsibleId']);
+        // Audiência e evento entram às 9h de Brasília, com uma hora de duração.
+        $this->assertSame('2026-11-02T12:00:00.000Z', $created['Audiência']['startAt']);
+        $this->assertNull($created['Audiência']['dueDate']);
+        $this->assertSame($user->id, $created['Audiência']['responsibleId']);
+        $this->assertSame('2026-11-02T13:00:00.000Z', Activity::admin()->find($created['Audiência']['id'])->endAt->format('Y-m-d\TH:i:s.v\Z'));
+        $this->assertSame('2026-10-26T00:00:00.000Z', $created['Conferir prazo']['dueDate']);
+        $task = Activity::admin()->find($created['Avisar o cliente']['id']);
+        $this->assertNotNull($task->titleItemId);
+        $this->assertNotNull($task->taskListId);
+        $this->assertSame($pub->id, $task->sourcePublicationId);
+        $this->assertSame('Criada a partir da publicação de 23/10/2026.', $task->description);
+        $this->assertSame(3, $asg->json('activitiesCount'));
+        $this->assertSame('<p><strong>Publicação</strong></p><p>Publicação com workflow</p>', Movement::admin()->where('matterId', $matter->id)->value('contentHtml'));
+
+        // Com atividade informada, a base das etapas passa a ser a data dela.
+        $second = Publication::admin()->create(['tenantId' => $tenant->id, 'source' => 'IMPORT', 'content' => 'Segunda publicação', 'publishedAt' => Carbon::parse('2026-10-23T15:00:00Z'), 'status' => 'RECEIVED']);
+        $withBase = $c->post("/publications/{$second->id}/assign", ['matterId' => $matter->id, 'workflowId' => $workflow->id, 'createActivities' => [['type' => 'DEADLINE', 'title' => 'Prazo informado', 'dueDate' => '2026-12-01', 'responsibleId' => $user->id]]]);
+        $withBase->assertStatus(200);
+        $byTitle = collect($withBase->json('createdActivities'))->keyBy('title');
+        $this->assertCount(4, $byTitle);
+        $this->assertSame('2026-12-03T00:00:00.000Z', $byTitle['Avisar o cliente']['dueDate']);
+        $this->assertSame($user->id, $byTitle['Avisar o cliente']['responsibleId']);
+    }
+
+    public function test_regras_de_sugestao_a_partir_do_texto(): void
+    {
+        $published = Carbon::parse('2026-10-20T15:00:00Z');
+        $today = Carbon::parse('2026-10-21T12:00:00Z');
+        $suggest = static fn (string $text, array $holidays = []) => PublicationRules::suggestFromText($text, $published, $holidays, $today);
+
+        $deadline = $suggest('Fica a parte autora intimada para, no prazo de 15 (quinze) dias, apresentar réplica à contestação.');
+        $this->assertSame([['type' => 'DEADLINE', 'title' => 'Prazo para réplica', 'dueDate' => '2026-11-10', 'reason' => 'Publicação menciona "prazo de 15 dias" (contados em dias úteis).']], $deadline);
+        // Feriado no caminho empurra o vencimento; dias corridos não contam feriados nem fins de semana.
+        $this->assertSame('2026-11-11', $suggest('prazo de 15 dias para réplica', ['2026-11-02' => true])[0]['dueDate']);
+        $this->assertSame(['2026-10-30', 'Publicação menciona "prazo de 10 dias" (corridos).'], array_values(array_intersect_key($suggest('Prazo comum de dez dias corridos para pagamento.')[0], ['dueDate' => 1, 'reason' => 1])));
+        $this->assertSame('Prazo para pagamento', $suggest('Prazo comum de dez dias corridos para pagamento.')[0]['title']);
+        $this->assertSame('Prazo para manifestação', $suggest('Prazo de 5 dias.')[0]['title']);
+        // O mesmo número de dias só entra uma vez; número por extenso entre parênteses vale quando o primeiro não é número.
+        $this->assertCount(1, $suggest('prazo de 5 dias para manifestação; prazo de 5 dias para recurso'));
+        $this->assertSame([], $suggest('prazo de 400 dias; prazo de zero dias'));
+        $this->assertSame('2026-10-23', $suggest('<p>Prazo&nbsp;de três dias úteis</p>')[0]['dueDate']);
+
+        $hearing = $suggest('Designada audiência de conciliação para 15/12/2027 às 14h30, na sala 2.');
+        $this->assertSame([['type' => 'HEARING', 'title' => 'Audiência de conciliação', 'startAt' => '2027-12-15T17:30:00.000Z', 'reason' => 'Data de audiência encontrada no texto (15/12/2027).']], $hearing);
+        $this->assertSame('Audiência de instrução e julgamento', $suggest('Audiência de instrução designada para 10/03/2027 às 9:00.')[0]['title']);
+        $this->assertSame('2027-03-10T12:00:00.000Z', $suggest('Audiência de instrução designada para 10/03/2027 às 9:00.')[0]['startAt']);
+        // Sem horário no texto: 9h de Brasília.
+        $this->assertSame(['type' => 'EVENT', 'title' => 'Perícia', 'startAt' => '2027-02-01T12:00:00.000Z', 'reason' => 'Data de perícia encontrada no texto (01/02/2027).'], $suggest('A perícia médica será realizada em 01/02/2027.')[0]);
+        $this->assertSame(['type' => 'TASK', 'title' => 'Verificar compromisso de 05/01/2027', 'dueDate' => '2027-01-05', 'reason' => 'Data futura mencionada na publicação.'], $suggest('Comparecer ao cartório em 05/01/2027.')[0]);
+        // Data passada, repetida ou impossível não vira sugestão; o total para em seis.
+        $this->assertSame([], $suggest('Ato praticado em 01/10/2026 e em 40/13/2027.'));
+        $this->assertCount(1, $suggest('Retorno em 05/01/2027 e novamente em 05/01/2027.'));
+        $many = $suggest(implode(' ', array_map(static fn (int $d) => sprintf('Compromisso em %02d/01/2027.', $d), range(1, 9))));
+        $this->assertCount(6, $many);
+
+        $this->assertSame("Linha um\n Linha dois <ok> & \"fim\"",PublicationRules::stripHtml('<p>Linha um</p><div>Linha   dois &lt;ok&gt; &amp; &quot;fim&quot;</div>'));
+        $this->assertSame("a\nb", PublicationRules::stripHtml('a<br/>b'));
+    }
+
+    public function test_leitura_de_csv_e_datas_da_importacao(): void
+    {
+        $rows = PublicationCsv::parseCsv("\u{FEFF}data;diario;conteudo\r\n20/10/2026;DJE;\"Texto com ; e \"\"aspas\"\"\nem duas linhas\"\r\n\r\n;;\n");
+        $this->assertSame([['data', 'diario', 'conteudo'], ['20/10/2026', 'DJE', "Texto com ; e \"aspas\"\nem duas linhas"]], $rows);
+        // O separador é o que mais aparece na primeira linha; no empate, ponto e vírgula.
+        $this->assertSame([['a', 'b', 'c;d']], PublicationCsv::parseCsv('a,b,"c;d"'));
+        $this->assertSame([['a', 'b,c']], PublicationCsv::parseCsv('a;b,c'));
+
+        // Cabeçalho reconhecido em qualquer ordem, com acentos e caixa; o número fica só com dígitos.
+        $items = PublicationCsv::csvToItems("Processo,Teor,Data de Publicação,Órgão\n0001234-56.2026.8.26.0100,Conteúdo da publicação,2026-10-20,\n");
+        $this->assertSame([['publishedAt' => '2026-10-20', 'journal' => null, 'content' => 'Conteúdo da publicação', 'cnjNumber' => '00012345620268260100']], $items);
+        // Sem cabeçalho: data;diário;conteúdo;CNJ.
+        $plain = PublicationCsv::csvToItems("20/10/2026;DJE-SP;Publicação sem cabeçalho;\n");
+        $this->assertSame([['publishedAt' => '20/10/2026', 'journal' => 'DJE-SP', 'content' => 'Publicação sem cabeçalho', 'cnjNumber' => null]], $plain);
+        $this->assertSame([], PublicationCsv::csvToItems(''));
+
+        $iso = static fn (string $v) => PublicationCsv::parsePubDate($v)?->format('Y-m-d\TH:i:s.v\Z');
+        $this->assertSame('2026-10-20T15:00:00.000Z', $iso('20/10/2026'));
+        $this->assertSame('2026-10-20T15:00:00.000Z', $iso(' 2026-10-20 '));
+        $this->assertSame('2026-10-20T13:30:00.000Z', $iso('2026-10-20T10:30:00-03:00'));
+        $this->assertNull($iso('xx'));
+
+        $item = Schemas::publicationImportItem();
+        $this->assertTrue($item->safeParse(['publishedAt' => '2026-10-20T10:30:00Z', 'content' => 'Publicação com data e hora'])['success']);
+        $valid = self::cnj(123);
+        $this->assertSame(['publishedAt' => '20/10/2026', 'journal' => null, 'content' => 'Publicação normalizada', 'cnjNumber' => $valid], $item->parse(['publishedAt' => ' 20/10/2026 ', 'journal' => ' ', 'content' => ' Publicação normalizada ', 'cnjNumber' => Validators::formatCnj($valid)]));
+        $this->assertSame('cnjNumber', $item->safeParse(['publishedAt' => '2026-10-20', 'content' => 'Número com dígito verificador errado', 'cnjNumber' => '0001234-56.2026.8.26.0100'])['error']->fieldErrors()[0]['path']);
+        $this->assertFalse($item->safeParse(['publishedAt' => '31/02/2026', 'content' => 'Publicação com data inexistente'])['success']);
+        $query = Schemas::publicationListQuery()->parse([]);
+        $this->assertSame(['status' => 'RECEIVED', 'period' => 'all', 'limit' => 20], $query);
+        $this->assertFalse(Schemas::publicationListQuery()->safeParse(['status' => 'EXCLUDED'])['success']);
+        $this->assertFalse(Schemas::publicationListQuery()->safeParse(['limit' => '101'])['success']);
+    }
+
+    public function test_provedor_de_publicacoes_le_o_djen_pelo_servico_node(): void
+    {
+        Http::fake(['*/v1/court/publications/fetchNew' => Http::response(['result' => [['publishedAt' => '2026-10-20T15:00:00.000Z', 'journal' => 'TJSP', 'content' => 'Intimação', 'cnjNumber' => null, 'externalId' => '42']]])]);
+        $provider = app(PublicationProvider::class);
+        $this->assertInstanceOf(EnginePublicationProvider::class, $provider);
+        $this->assertSame(['DJEN', true], [$provider->name, $provider->automatic]);
+        $search = ['id' => 's1', 'kind' => 'DIARIO', 'name' => 'Ana Ribeiro Prado', 'oabNumber' => '123456', 'oabUf' => 'SP', 'scope' => 'ALL', 'states' => [], 'courtCodes' => [], 'personKind' => 'PF'];
+        $found = $provider->fetchNew($search, Carbon::parse('2026-10-19T03:00:00Z'));
+        $this->assertCount(1, $found);
+        $this->assertSame('2026-10-20T15:00:00.000Z', $found[0]['publishedAt']->format('Y-m-d\TH:i:s.v\Z'));
+        $this->assertSame(['TJSP', 'Intimação', null, '42'], [$found[0]['journal'], $found[0]['content'], $found[0]['cnjNumber'], $found[0]['externalId']]);
+        Http::assertSent(static function ($request) use ($search) {
+            $body = json_decode($request->body(), true);
+
+            return str_ends_with($request->url(), '/v1/court/publications/fetchNew') && $body['search'] === $search && $body['since'] === '2026-10-19T03:00:00.000Z' && $request->hasHeader('Authorization');
+        });
+        $manual = new ManualPublicationProvider;
+        $this->assertSame(['manual', false, []], [$manual->name, $manual->automatic, $manual->fetchNew($search, null)]);
+    }
+
+    public function test_filtro_de_periodo_e_paginacao(): void
+    {
+        ['client' => $c, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $make = static fn (string $content, Carbon $at) => Publication::admin()->create(['tenantId' => $tenant->id, 'source' => 'IMPORT', 'content' => $content, 'publishedAt' => $at, 'status' => 'RECEIVED'])->id;
+        $recent = $make('Recente', Carbon::now()->subDays(2));
+        $month = $make('Do mês', Carbon::now()->subDays(20));
+        $old = $make('Antiga', Carbon::now()->subDays(200));
+        $ids = static fn (string $query) => array_column($c->get("/publications$query")->json('items'), 'id');
+        $this->assertSame([$recent, $month, $old], $ids(''));
+        $this->assertSame([$recent], $ids('?period=7d'));
+        $this->assertSame([$recent, $month], $ids('?period=30d'));
+        $this->assertSame([$recent, $month, $old], $ids('?period=365d'));
+        $c->get('/publications?period=1d')->assertStatus(422);
+        $first = $c->get('/publications?limit=2');
+        $this->assertSame(3, $first->json('total'));
+        $this->assertSame([$recent, $month], array_column($first->json('items'), 'id'));
+        $this->assertSame([$old], $ids('?limit=2&cursor='.$first->json('nextCursor')));
+        $this->call('GET', '/api/v1/publications', [], [], [], ['HTTP_ACCEPT' => 'application/json'])->assertStatus(401);
+    }
+}

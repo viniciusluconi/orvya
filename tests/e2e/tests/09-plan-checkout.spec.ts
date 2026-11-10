@@ -1,0 +1,180 @@
+import { expect, test } from '@playwright/test';
+import { as, U, type Api } from './30-helpers';
+import { auditA11y } from './a11y';
+
+test.skip(
+  process.env.ORVYA_DEV_E2E !== '1',
+  'Executar somente em uma instalação de desenvolvimento com pagamentos simulados.',
+);
+
+const brl = (value: number) => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }).replace(/\s/u, ' ');
+
+/** Preço anual vigente do Smart no catálogo: a promoção cadastrada vale até `promoEndsAt`, então o valor não é fixo. */
+async function smartYearly(api: Api) {
+  const plans: { code: string; prices: Record<string, { value: string; promoValue: string | null; promoEndsAt: string | null }> }[] = await api.json('/plans');
+  const price = plans.find((plan) => plan.code === 'SMART')!.prices.YEARLY;
+  const list = Number(price.value);
+  const promo = price.promoValue != null && (!price.promoEndsAt || Date.parse(price.promoEndsAt) > Date.now()) ? Number(price.promoValue) : list;
+  return { total: brl(promo), savings: brl(list - promo), promotion: promo < list };
+}
+
+test('planos e checkout responsivos, com valores reais do catálogo e sem overflow', async ({
+  browser,
+}, info) => {
+  const owner = await as(browser, U.oliveira);
+  try {
+    const subscription = await owner.api.json('/subscription');
+    expect(subscription.mode).toBe('SIMULATED');
+    const yearly = await smartYearly(owner.api);
+    for (const width of [1366, 768, 375]) {
+      await owner.page.setViewportSize({ width, height: 900 });
+      await owner.page.goto('/app/plan');
+      const smart = owner.page.getByRole('article', { name: 'Plano Smart', exact: true });
+      await expect(smart).toBeVisible();
+      await owner.page.getByRole('button', { name: /^Anual/ }).click();
+      await expect(smart.getByText(`${yearly.total} cobrados por ano`)).toBeVisible();
+      if (yearly.promotion) await expect(smart.getByText(`${yearly.savings} de economia por ano`)).toBeVisible();
+      expect(await owner.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await owner.page.evaluate(() => document.fonts.ready);
+      await owner.page.screenshot({ path: info.outputPath(`planos-${width}.png`) });
+      await smart.getByRole('link', { name: 'Contratar', exact: true }).click();
+      await expect(owner.page).toHaveURL(/\/app\/plan\/checkout\?plan=SMART&cycle=YEARLY/);
+      await expect(
+        owner.page.getByRole('button', { name: 'Confirmar contratação', exact: true }),
+      ).toBeEnabled();
+      await expect(
+        owner.page.getByLabel('Resumo do pedido').getByText(yearly.total, { exact: true }).first(),
+      ).toBeVisible();
+      await expect(owner.page.getByRole('dialog')).toHaveCount(0);
+      expect(await owner.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await owner.page.evaluate(() => window.scrollTo(0, 0));
+      await owner.page.screenshot({ path: info.outputPath(`checkout-${width}.png`), fullPage: true });
+      const a11y = await auditA11y(owner.page, info, `checkout-${width}`);
+      expect(a11y.unexpected).toEqual([]);
+    }
+  } finally {
+    await owner.ctx.close();
+  }
+});
+
+test('validação, escolha de cartão e proteção dos dados ao sair do checkout', async ({ browser }) => {
+  const owner = await as(browser, U.oliveira);
+  const page = owner.page;
+  let submissions = 0;
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/api/v1/subscription/checkout') submissions++;
+  });
+  try {
+    await page.goto('/app/plan/checkout?plan=SMART&cycle=MONTHLY');
+    const confirm = page.getByRole('button', { name: 'Confirmar contratação', exact: true });
+    await expect(confirm).toBeEnabled();
+    await page.locator('#co-doc').fill('11111111111');
+    await confirm.click();
+    await expect(page.locator('#co-doc')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByText('CPF/CNPJ inválido.', { exact: true })).toBeVisible();
+    expect(submissions).toBe(0);
+    await page.getByRole('radio', { name: 'Cartão de crédito', exact: true }).check();
+    await expect(
+      page.getByText('Você informará os dados do cartão diretamente no ambiente seguro do Asaas.'),
+    ).toBeVisible();
+    await expect(page.locator('input[autocomplete="cc-number"]')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Voltar aos planos', exact: true }).click();
+    const dialog = page
+      .getByRole('alertdialog')
+      .or(page.getByRole('dialog'))
+      .filter({ hasText: 'Descartar alterações?' });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Continuar editando', exact: true }).click();
+    await expect(page).toHaveURL(/\/plan\/checkout/);
+    await expect(page.getByRole('radio', { name: 'Cartão de crédito', exact: true })).toBeChecked();
+  } finally {
+    await owner.ctx.close();
+  }
+});
+
+test('falha na prévia bloqueia a contratação e permite recuperar os valores', async ({ browser }) => {
+  const owner = await as(browser, U.oliveira);
+  try {
+    await owner.page.route('**/api/v1/subscription/checkout/preview', (route) =>
+      route.fulfill({
+        status: 503,
+        json: { error: { code: 'UPSTREAM_ERROR', message: 'Provedor temporariamente indisponível.' } },
+      }),
+    );
+    await owner.page.goto('/app/plan/checkout?plan=SMART&cycle=MONTHLY');
+    await expect(owner.page.getByText('Não foi possível confirmar os valores.')).toBeVisible();
+    await expect(
+      owner.page.getByRole('button', { name: 'Confirmar contratação', exact: true }),
+    ).toBeDisabled();
+    await owner.page.unroute('**/api/v1/subscription/checkout/preview');
+    await owner.page.getByRole('button', { name: 'Tentar novamente', exact: true }).click();
+    await expect(
+      owner.page.getByRole('button', { name: 'Confirmar contratação', exact: true }),
+    ).toBeEnabled();
+  } finally {
+    await owner.ctx.close();
+  }
+});
+
+test('contratação sem fatura imediata permanece pendente e impede envio duplicado', async ({ browser }) => {
+  const owner = await as(browser, U.oliveira);
+  let submissions = 0;
+  try {
+    const view = await owner.api.json('/subscription');
+    expect(view.mode).toBe('SIMULATED');
+    await owner.page.route('**/api/v1/subscription/checkout', async (route) => {
+      submissions++;
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      await route.fulfill({
+        json: {
+          subscription: { ...view.subscription, status: 'PENDING_PAYMENT', value: '439.00' },
+          invoice: null,
+          simulated: true,
+        },
+      });
+    });
+    await owner.page.goto('/app/plan/checkout?plan=SMART&cycle=MONTHLY');
+    await owner.page.locator('#co-name').fill('Escritório de teste');
+    await owner.page.locator('#co-doc').fill('52998224725');
+    await owner.page.locator('#co-email').fill('financeiro@exemplo.test');
+    const confirm = owner.page.getByRole('button', { name: 'Confirmar contratação', exact: true });
+    await expect(confirm).toBeEnabled();
+    await confirm.evaluate((button: HTMLButtonElement) => {
+      button.click();
+      button.click();
+    });
+    await expect(
+      owner.page.getByRole('heading', { name: 'Contratação registrada', exact: true }),
+    ).toBeVisible();
+    await expect(owner.page.getByText(/A primeira fatura está sendo preparada/)).toBeVisible();
+    await expect(owner.page.getByRole('heading', { name: 'Seu plano está ativo' })).toHaveCount(0);
+    expect(submissions).toBe(1);
+    expect(owner.page.url()).not.toContain('customer.');
+  } finally {
+    await owner.ctx.close();
+  }
+});
+
+test('planos, assinaturas e faturas no painel administrativo usam os componentes compartilhados', async ({ browser }, info) => {
+  const admin = await as(browser, U.sa);
+  try {
+    await admin.page.goto('/superadmin/plans');
+    await admin.page.getByRole('button', { name: 'Ver página de planos', exact: true }).click();
+    const preview = admin.page.getByRole('dialog', { name: 'Pré-visualização — Escolha o seu plano', exact: true });
+    await expect(preview.getByRole('article', { name: 'Plano Smart', exact: true })).toBeVisible();
+    await preview.getByRole('button', { name: /^Anual/ }).click();
+    await expect(preview.getByText(`${(await smartYearly(admin.api)).total} cobrados por ano`)).toBeVisible();
+    await admin.page.screenshot({ path: info.outputPath('admin-planos.png') });
+    await preview.getByRole('button', { name: 'Fechar', exact: true }).click();
+    for (const route of ['subscriptions', 'invoices']) {
+      await admin.page.goto(`/superadmin/${route}`);
+      await expect(admin.page.getByRole('heading', { name: route === 'subscriptions' ? 'Assinaturas' : 'Cobranças', exact: true })).toBeVisible();
+      await expect(admin.page.getByRole('table').first()).toBeVisible();
+      await admin.page.screenshot({ path: info.outputPath(`admin-${route}.png`) });
+      await admin.page.setViewportSize({ width: 375, height: 900 });
+      expect(await admin.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await admin.page.screenshot({ path: info.outputPath(`admin-${route}-375.png`) });
+      await admin.page.setViewportSize({ width: 1366, height: 900 });
+    }
+  } finally { await admin.ctx.close(); }
+});

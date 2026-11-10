@@ -1,0 +1,87 @@
+# Acesso, escritórios e plano (auth, me, install, tenants, office, health)
+
+Porte dos módulos de autenticação, perfil do usuário, instalação, escritório, plano e saúde da API, além das regras compartilhadas e do seed global.
+
+## Arquivos
+
+| Original (`orvya-main`) | Novo (`orvya-php/backend`) |
+| --- | --- |
+| `apps/api/src/modules/tenants/plan-limits.service.ts` | `app/Modules/Tenants/PlanLimitsService.php` |
+| `apps/api/src/modules/tenants/tenants.service.ts` | `app/Modules/Tenants/TenantsService.php` |
+| `apps/api/src/modules/tenants/provisioning.service.ts` | `app/Modules/Tenants/TenantProvisioningService.php` |
+| `apps/api/src/modules/tenants/templates.seed.ts` | `app/Modules/Tenants/TemplatesSeed.php` |
+| `apps/api/src/modules/auth/auth.controller.ts`, `auth.service.ts` | `app/Modules/Auth/AuthController.php`, `AuthService.php`, `routes.php` |
+| `apps/api/src/modules/auth/google-auth.controller.ts`, `google-auth.service.ts` | `app/Modules/Auth/GoogleAuthController.php`, `GoogleAuthService.php` |
+| `apps/api/src/modules/me/*` | `app/Modules/Me/MeController.php`, `UserPhotoController.php`, `MeService.php`, `StreamsPhoto.php`, `routes.php` |
+| `apps/api/src/modules/install/*` | `app/Modules/Install/InstallController.php`, `InstallService.php`, `Schemas.php`, `InstallTokenCommand.php`, `InstallModule.php`, `routes.php` |
+| `apps/api/src/modules/office/*` | `app/Modules/Office/OfficeController.php`, `OfficeService.php`, `MembersService.php`, `TeamsService.php`, `Schemas.php`, `routes.php` |
+| `apps/api/src/modules/health/*` (com `jobs.controller.ts`) | `app/Modules/Health/HealthController.php`, `JobsController.php`, `routes.php` |
+| `apps/api/src/core/google-oidc.service.ts` | `app/Core/Services/GoogleOidcService.php`, `GoogleFlowError.php` |
+| `apps/api/src/core/google-maps.service.ts` | `app/Core/Services/GoogleMapsService.php` |
+| `apps/api/src/core/member-identity.ts`, `member-removal.ts` | `app/Core/Support/MemberIdentity.php`, `MemberRemoval.php` |
+| `packages/shared/src/schemas/auth.ts`, `office.ts` | `app/Core/Shared/Schemas/Auth.php`, `Office.php` (expostos também em `App\Modules\{Auth,Office}\Schemas`) |
+| `packages/shared/src/enums.ts`, `password.ts`, `notices.ts`, `uploads.ts` | `app/Core/Shared/Enums.php`, `Password.php`, `Notices.php`, `Uploads.php` |
+| `apps/api/src/seed/global.ts`, `courts.ts` | `database/seeders/GlobalSeeder.php` |
+
+`Tenants` não tem `routes.php`: o original também só expõe serviços. `seed/demo.ts`, `seed/development.ts` e `seed/demo/*` (dados de demonstração) não fazem parte desta entrega.
+
+Métodos que recebiam `tx` usam a transação ambiente, como `RequestIntent::accept`: `PlanLimitsService::reconcileMonitoring($tenantId)`, `activateMonitoring($target, $automatic)`, `deactivateMonitoring($matterId, $instanceId)` dentro de `Db::tx`; `TenantsService::create($input)`, `TenantProvisioningService::provision(...)`/`ensureUserDefaults(...)` e `MemberRemoval::removeOfficeMembership(...)` dentro de `Db::adminTx` (`TenantsService::createStandalone` abre a transação). Funções exportadas do original viram métodos estáticos: `AuthService::hashPassword`, `verifyPassword`, `defaultPreferences`, `newIcalToken`, `loginEmailRateKey`, `loginPairRatePrefix`, `GoogleAuthService::safeNextPath`, `TenantsService::slugify`, `MemberIdentity::memberName`, `isUnaccepted` e o filtro `unaccepted()`.
+
+## Rotas
+
+As 78 rotas do inventário (`docs/inventario/rotas.json`) dos controllers `AuthController`, `GoogleAuthController`, `MeController`, `UserPhotoController`, `InstallController`, `OfficeController`, `HealthController` e `JobsController` estão presentes. A comparação automática de método, caminho, atributos (`public`, `noTenant`, `duringInstall`, `skipCsrf`, `allowReadOnly`, `allowImpersonationWrite`, `portal`, `anySession`, `office`, `platform`) e status deu 78 de 78 iguais, nenhuma ausente e nenhuma extra.
+
+## Critérios de conclusão
+
+- Hashes existentes continuam válidos: bcrypt `$2a/$2b/$2y` e argon2id, com rehash para argon2id (`memory_cost` 65536, `time_cost` 3, `threads` 1) no login por senha. Verificado com vetor `$2b$` independente e hash argon2id gerado por outra implementação (libsodium).
+- Login, código e link por e-mail, cadastro com verificação (`PendingSignup`), recuperação de senha, convites, Google (Authorization Code com PKCE e Identity Services), troca de escritório, sessões, bloqueio progressivo e limites seguem o original, com as mesmas mensagens e códigos.
+- `/auth/me` entrega o contrato `Me` consumido por `apps/web/src/lib/auth.tsx`.
+- Instalação e primeiro Super Admin: token impresso no log do `orvya:setup` (também `php artisan orvya:install-token [--rotate]`), cookie assinado que cai com a rotação do token, validação por etapas e conclusão atômica.
+- Seed global idempotente: 220 órgãos, 51 qualificações, 91 feriados, 12 planos, 24 preços, 22 adicionais, 7 flags, 5 configurações e o registro da instalação.
+
+## Testes executados
+
+Cada arquivo foi executado sozinho, por caminho (`php artisan test tests/Feature/<Arquivo>.php`), na versão final do código. Resultado: **176 testes aprovados, nenhuma falha, 1473 asserções**.
+
+| Arquivo | Testes | Asserções | Foco |
+| --- | ---: | ---: | --- |
+| `tests/Feature/GlobalSeederTest.php` | 3 | 26 | Catálogos, pares de qualificação, feriados, planos, idempotência |
+| `tests/Feature/TenantsTest.php` | 17 | 95 | Slug, provisionamento, avaliação, limites efetivos, uso, reserva de armazenamento, cota de monitoramento (CNJ repetido, instâncias, redução, expiração do ajuste, outro escritório) |
+| `tests/Feature/AuthTest.php` | 38 | 306 | Login, bcrypt/argon2, bloqueio, trava por par e teto, convites, reset, sessões, impersonação, portal, manutenção e mudança concorrente de credencial ou de autoridade |
+| `tests/Feature/LoginCodeTest.php` | 14 | 103 | Código e link por e-mail, expiração, reenvio, revalidações, destinos |
+| `tests/Feature/SignupTest.php` | 8 | 104 | Confirmação, reenvio, bloqueio, convidado que assume a identidade, avaliação desativada |
+| `tests/Feature/GoogleAuthTest.php` | 25 | 251 | OAuth + PKCE, GIS, recusas de token, vínculo, convite, cadastro, desconexão |
+| `tests/Feature/GoogleMapsTest.php` | 6 | 33 | Geocoding, minimapa, diagnóstico de chaves, credenciais do Google |
+| `tests/Feature/MeTest.php` | 9 | 89 | Perfil, foto (S3), preferências, dicas, onboarding, iCal (inclusive em impersonação), isolamento entre escritórios |
+| `tests/Feature/OfficeTest.php` | 29 | 276 | Dados, faturamento, membros, portal, equipes, certificados, exclusão de vínculo, limpezas (arquivos, cota, auditoria atômica), sessões |
+| `tests/Feature/InstallTest.php` | 13 | 121 | Token, cookie assinado, etapas, conclusão, SMTP, Asaas, primeiro Super Admin |
+| `tests/Feature/HealthTest.php` | 7 | 34 | Saúde, `readyz` com dependência fora e manutenção, configurações públicas, jobs |
+| `tests/Feature/AcessoRegrasTest.php` | 7 | 35 | Política de senha, gênero nos cadastros, avisos, limites de envio |
+
+Apoio: `AcessoAgent` guarda cookies por sessão (como `request.agent`), `AcessoFixtures` monta escritórios provisionados e `AcessoDoubles.php` traz substitutos de teste para Acquisition, Subscription, Plans e Asaas, declarados somente enquanto as classes reais não existem. `tests/TestCase.php` e `tests/ApiClient.php` não foram alterados.
+
+Origem dos casos: `apps/api/test` (`auth`, `account-hardening`, `auth-credential-races`, `auth-session-locks`, `login-code`, `signup-verification`, `signup-gender`, `google-auth`, `google-maps`, `me`, `office`, `monitoring-quota`) e os testes de unidade ao lado do código (`auth.service`, `me.service`, `install.service`, `office.service`, `members.service`, `member-removal`, `plan-limits.storage`, `health.controller`, `jobs.controller`, `user-gender`, `uploads`, a parte de senha de `shared.test.ts`).
+
+O que não foi portado, e por quê:
+
+- **Corridas com duas requisições reais.** Um processo de teste PHP não intercala requisições. Onde o original pausa uma leitura e altera o banco no intervalo, o cenário foi reproduzido com escuta de `QueryExecuted` ou `TransactionBeginning` (login, convite, troca de senha, desconexão do Google, rebaixamento do operador em impersonação, sessão criada durante o `logout-all`). Não têm equivalente os casos que dependem de duas transações esperando o mesmo bloqueio: convites disputando a última vaga, dois administradores se rebaixando, falhas de login simultâneas, confirmações simultâneas de cadastro ou de código, patches simultâneos de preferências e ativações simultâneas de monitoramento. Os bloqueios (`SELECT ... FOR UPDATE`, `pg_advisory_xact_lock`) foram portados na mesma ordem, mas a exclusão mútua em si não está coberta por teste.
+- **Casos de outros módulos.** `office-authorization` (processos, documentos, honorários, workflows), `auth-revocation` e as rotas de impersonação (`/superadmin/...`), `welcome-oab` e os casos de `monitoring-quota` que passam por `/matters/:id/monitor`, `/lawsuit-monitors/quota` ou pela coleta ficam com Superadmin, Matters e Monitors. Aqui a impersonação é montada direto na tabela `Session`.
+- **`uploads.test.ts`, conferência com o nginx.** O teste em PHP confere só as folgas entre os limites; a comparação com `client_max_body_size` continua em `frontend/packages/shared/src/uploads.test.ts`.
+
+Execução em paralelo com outras suítes: `GoogleAuthTest` grava `auth.google` em `GlobalSetting` de forma visível a outras execuções no mesmo banco, e `SignupTest` depende de `signup.enabled` ligado. Uma suíte que altere essas chaves ao mesmo tempo pode derrubá-los (aconteceu uma vez com `HealthTest`, que passou a isolar as chaves em transação).
+
+## Divergências e pendências
+
+- **Dependências de módulos ainda não portados.** Chamadas diretas, pelo nome que o módulo terá: `App\Modules\Acquisition\AcquisitionService::acquisitionVisitorId($req)` e `::recordRegistration($tenant, $visitorId)`, `App\Modules\Subscription\BillingUtil::isPermanentlyFreePlan($plan)`, `App\Modules\Plans\CommercialOffer::commercialOffer()`, `App\Modules\Asaas\AsaasClient::checkKeyEnvironment/forEnvironment/->test()`. Até esses módulos entrarem, `POST /auth/signup`, `POST /auth/signup/verify`, `GET /auth/google/start`, o cadastro com Google, `GET /public/settings` e `POST /install/asaas-test` respondem 500 em execução real; os testes usam `AcessoDoubles.php`. As assinaturas precisam ser conferidas quando os módulos chegarem (no original, `commercialOffer` e `recordRegistration` recebem o cliente do banco como primeiro parâmetro, aqui removido).
+- **Hash descartável fixo.** O original calculava o decoy uma vez por processo. No PHP-FPM não há processo persistente: o valor é a constante `AuthService::DECOY_HASH` (hash de 256 bits aleatórios descartados, com os mesmos parâmetros), para não dobrar o custo só no caminho de e-mail inexistente.
+- **Caches em memória.** `SessionService`, `AuthGuard` e `/auth/me` mantinham cache de 3 s por processo, invalidado por versão; o PHP consulta o banco a cada requisição, com efeito apenas de desempenho. As chaves JWKS do Google ficam no store de cache da aplicação.
+- **`readyz`.** O prazo de 2 s por dependência virou o prazo de conexão de cada cliente, pois as verificações não correm em paralelo.
+- **`Cache-Control`.** O framework normaliza o cabeçalho: `no-store` sai como `no-store, private` e a foto sai como `max-age=60, private`.
+- **`PUT /me/photo`.** O PHP só preenche `$_FILES` em POST; em PUT o corpo é lido com `request_parse_body` (PHP 8.4). Esse caminho sob FPM não tem teste automatizado (a suíte cobre o POST e a rota PUT com o arquivo já interpretado). O cliente web usa POST.
+- **Instalação.** `verifyToken` mantém a mensagem "Consulte o log do container `api`", embora o token saia no log do serviço `setup`. O aviso de instalação pendente indica `docker compose exec app php artisan orvya:install-token --rotate` no lugar do comando Node. `SMTP_TEST_FAILED` acrescenta o código numérico da exceção do PHP, não o código textual do nodemailer.
+- **Fuso horário.** A validação usa `DateTimeZone::listIdentifiers(ALL_WITH_BC)` sem distinguir maiúsculas, aproximando o `Intl` do original; nomes aceitos por um e não pelo outro podem existir.
+- **Nome de equipe duplicado.** A comparação sem distinção de maiúsculas usa `ILIKE` com `Db::likeEscape`, conforme o mapeamento do guia.
+- **Preferências.** No merge de `notificationPrefs` e `widgetsConfig`, objeto vazio e lista vazia são tratados como iguais (o JSON decodificado em PHP não os distingue).
+- **Defeito preservado.** `/me/help-tips/:key/dismiss` e `/me/onboarding` (GET e POST) leem `Ctx::tenantId()` em rotas `#[NoTenant]`: sem escritório ativo respondem 500, como no original (coberto em `MeTest`).
+- **Correção em `app/Core/Services/RateLimitService.php`.** O `hit` aplicava o prefixo do Redis à chave do `EVAL`, que o phpredis já prefixa; `reset` e `resetPrefix` não encontravam o contador e o login certo não zerava as tentativas.
+- **Alteração em `app/Core/Console/SetupCommand.php`.** Depois dos seeders, chama `InstallService::ensureToken(false)` para imprimir o token de instalação, como a subida da API fazia.

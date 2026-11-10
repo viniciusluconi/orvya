@@ -1,0 +1,212 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { FeedbackProvider } from '@orvya/ui';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { api } from '@/lib/api';
+import ActivityFormModal from './ActivityFormModal';
+import { detectCourtHearing } from '@orvya/shared';
+
+vi.mock('@/lib/auth', () => ({ useMe: () => ({ user: { id: 'owner', name: 'Responsável' } }) }));
+const clients: QueryClient[] = [];
+
+beforeEach(() => {
+  vi.spyOn(api, 'get').mockImplementation(async (url) => {
+    if (url.startsWith('/activity-title-items/')) return [{ id: 'title-item', name: 'Título cadastrado', type: url.split('/').at(-1) }] as never;
+    if (url === '/task-lists') return [{ id: 'list', name: 'Minha lista', isDefault: true }] as never;
+    return [] as never;
+  });
+  vi.spyOn(api, 'post').mockResolvedValue({ id: 'created' });
+});
+afterEach(() => { cleanup(); clients.splice(0).forEach((client) => client.clear()); vi.restoreAllMocks(); });
+
+function open(kind: 'TASK' | 'EVENT' | 'DEADLINE' | 'HEARING', context: Record<string, unknown> = { date: '2026-12-01', matterId: 'matter', matterLabel: 'Processo' }) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  clients.push(qc);
+  const onClose = vi.fn();
+  render(<QueryClientProvider client={qc}><FeedbackProvider><ActivityFormModal kind={kind} context={context} onClose={onClose} /></FeedbackProvider></QueryClientProvider>);
+  return onClose;
+}
+
+it.each([
+  ['TASK', 'Título da tarefa'], ['EVENT', 'Título do evento'], ['DEADLINE', 'Título do prazo'], ['HEARING', 'Título da audiência'],
+] as const)('salva %s com o título escolhido no catálogo', async (type, label) => {
+  const closed = open(type);
+  const select = screen.getByRole('combobox', { name: label });
+  await waitFor(() => expect((select as HTMLSelectElement).disabled).toBe(false));
+  expect(screen.queryByRole('textbox', { name: label })).toBeNull();
+  fireEvent.click(select);
+  fireEvent.click(screen.getByRole('option', { name: 'Título cadastrado' }));
+  if (type === 'EVENT') {
+    // "Até" começa em branco num evento novo e é obrigatório.
+    expect((screen.getByRole('textbox', { name: 'Hora de término' }) as HTMLInputElement).value).toBe('');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Hora de início' }), { target: { value: '09:00' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Hora de término' }), { target: { value: '10:00' } });
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith('/activities', expect.objectContaining({ type, titleItemId: 'title-item', title: 'Título cadastrado' })));
+  expect(closed).toHaveBeenCalled();
+});
+
+it('aguarda o cadastro direto do título antes de salvar a atividade com o item confirmado', async () => {
+  const entries = [{ id: 'title-item', type: 'TASK', name: 'Título cadastrado' }];
+  const get = vi.mocked(api.get).getMockImplementation()!;
+  vi.mocked(api.get).mockImplementation(async (url, ...rest) => url === '/activity-title-items/TASK' ? [...entries] as never : get(url, ...rest));
+  let finish!: () => void;
+  vi.mocked(api.post).mockImplementation((url) => url === '/activity-title-items/TASK'
+    ? new Promise(resolve => { finish = () => { const item = { id: 'new-title', type: 'TASK', name: 'Conferir documentação' }; entries.push(item); resolve(item as never); }; })
+    : Promise.resolve({ id: 'created' }) as never);
+  const closed = open('TASK');
+  const input = screen.getByRole('combobox', { name: 'Título da tarefa' }) as HTMLInputElement;
+  await waitFor(() => expect(input.disabled).toBe(false));
+  fireEvent.click(input);
+  fireEvent.click(screen.getByRole('option', { name: 'Título cadastrado' }));
+  // O campo é somente leitura: a busca (e o "Cadastrar novo") fica na pesquisa interna do popover.
+  fireEvent.click(input);
+  fireEvent.change(screen.getByRole('combobox', { name: 'Pesquisar opções' }), { target: { value: 'Conferir documentação' } });
+  fireEvent.click(screen.getByRole('option', { name: 'Cadastrar novo “Conferir documentação”' }));
+  expect((screen.getByRole('button', { name: 'Salvar' }) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.submit(input.closest('form')!);
+  expect(api.post).not.toHaveBeenCalledWith('/activities', expect.anything());
+  finish();
+  await waitFor(() => expect(input.value).toBe('Conferir documentação'));
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith('/activities', expect.objectContaining({ titleItemId: 'new-title', title: 'Conferir documentação' })));
+  expect(closed).toHaveBeenCalled();
+});
+
+it.each([
+  ['TASK', 'Título da tarefa'], ['EVENT', 'Título do evento'], ['DEADLINE', 'Título do prazo'], ['HEARING', 'Título da audiência'],
+] as const)('preenche a observação padrão em %s e preserva o texto editado ao mudar o título', async (type, label) => {
+  const original = vi.mocked(api.get).getMockImplementation()!;
+  vi.mocked(api.get).mockImplementation(async (url, ...rest) => url.startsWith('/activity-title-items/') ? [
+    { id: 'one', type, name: 'Primeiro', defaultDescription: 'Conferir documentos\nAvisar o cliente' },
+    { id: 'two', type, name: 'Segundo', defaultDescription: 'Preparar audiência' },
+  ] as never : original(url, ...rest));
+  open(type);
+  const select = screen.getByRole('combobox', { name: label });
+  await waitFor(() => expect((select as HTMLSelectElement).disabled).toBe(false));
+  fireEvent.click(select);
+  fireEvent.click(await screen.findByRole('option', { name: 'Primeiro' }));
+  const notes = screen.getByRole('textbox', { name: 'Observações' }) as HTMLTextAreaElement;
+  expect(notes.value).toBe('Conferir documentos\nAvisar o cliente');
+  fireEvent.click(select);
+  fireEvent.click(screen.getByRole('option', { name: 'Segundo' }));
+  expect(notes.value).toBe('Preparar audiência');
+  fireEvent.change(notes, { target: { value: 'Minha orientação' } });
+  fireEvent.click(select);
+  fireEvent.click(screen.getByRole('option', { name: 'Primeiro' }));
+  expect(notes.value).toBe('Minha orientação');
+});
+
+it('valida título e data juntos quando falta selecionar um item', async () => {
+  open('DEADLINE');
+  fireEvent.change(screen.getByRole('textbox', { name: 'Data limite' }), { target: { value: '' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  await waitFor(() => expect(screen.getByRole('combobox', { name: 'Título do prazo' }).getAttribute('aria-invalid')).toBe('true'));
+  expect(screen.getByRole('textbox', { name: 'Data limite' }).getAttribute('aria-invalid')).toBe('true');
+  expect(api.post).not.toHaveBeenCalled();
+});
+
+it('tarefa nova salva as observações com as quebras de linha', async () => {
+  open('TASK');
+  const title = await screen.findByRole('combobox', { name: 'Título da tarefa' });
+  await waitFor(() => expect((title as HTMLInputElement).disabled).toBe(false));
+  fireEvent.click(title);
+  fireEvent.click(await screen.findByRole('option', { name: 'Título cadastrado' }));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Observações' }), { target: { value: 'Parcela 01\nTel. 9846-4222' } });
+  await waitFor(() => expect((screen.getByRole('combobox', { name: 'Lista de tarefas' }) as HTMLInputElement).value).toBe('Minha lista'));
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith('/activities', expect.objectContaining({ type: 'TASK', description: 'Parcela 01\nTel. 9846-4222' })));
+});
+
+it('editar tarefa carrega e grava as observações', async () => {
+  const existing = {
+    id: 'task-1', type: 'TASK', version: 7, title: 'Tarefa existente', titleItemId: null, description: 'Antes', status: 'OPEN', priority: 0,
+    dueDate: '2026-12-01', startAt: null, endAt: null, allDay: false, taskListId: 'list', responsibleId: 'owner', createdById: 'owner',
+    participantIds: [], matter: null, consultation: null, kanbanBoardId: null, kanbanColumnId: null, location: null, modality: null,
+    courthouse: null, courtRoom: null, meetingUrl: null, alertAmount: null, alertUnit: null, externalEmails: [], recurrenceRule: null,
+    recurrenceUntil: null, recurrenceParentId: null,
+  };
+  const get = vi.mocked(api.get).getMockImplementation()!;
+  vi.mocked(api.get).mockImplementation(async (url, ...rest) => (url === '/activities/task-1' ? existing as never : get(url, ...rest)));
+  const put = vi.spyOn(api, 'put').mockResolvedValue({ ...existing, description: 'Depois\nsegunda linha' });
+  open('TASK', { editId: 'task-1' });
+  const field = await screen.findByRole('textbox', { name: 'Observações' });
+  expect((field as HTMLTextAreaElement).value).toBe('Antes');
+  fireEvent.change(field, { target: { value: 'Depois\nsegunda linha' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  await waitFor(() => expect(put).toHaveBeenCalledWith('/activities/task-1?scope=this', expect.objectContaining({ description: 'Depois\nsegunda linha' }), { 'If-Match': '7' }));
+});
+
+it('editar tarefa de uma equipe mantém a equipe como responsável', async () => {
+  const existing = {
+    id: 'task-2', type: 'TASK', version: 3, title: 'Tarefa da equipe', titleItemId: null, description: null, status: 'OPEN', priority: 0,
+    dueDate: '2026-12-01', startAt: null, endAt: null, allDay: false, taskListId: 'list', responsibleId: null, responsibleTeamId: 'team-1',
+    responsibleTeam: { id: 'team-1', name: 'Contencioso' }, createdById: 'owner', participantIds: [], matter: null, consultation: null,
+    kanbanBoardId: null, kanbanColumnId: null, location: null, modality: null, courthouse: null, courtRoom: null, meetingUrl: null, alertAmount: null,
+    alertUnit: null, externalEmails: [], recurrenceRule: null, recurrenceUntil: null, recurrenceParentId: null,
+  };
+  const get = vi.mocked(api.get).getMockImplementation()!;
+  vi.mocked(api.get).mockImplementation(async (url, ...rest) => (url === '/activities/task-2' ? existing as never : get(url, ...rest)));
+  const put = vi.spyOn(api, 'put').mockResolvedValue(existing);
+  open('TASK', { editId: 'task-2' });
+  expect(await screen.findByDisplayValue('Contencioso')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  await waitFor(() => expect(put).toHaveBeenCalledWith('/activities/task-2?scope=this', expect.objectContaining({ responsibleId: null, responsibleTeamId: 'team-1' }), { 'If-Match': '3' }));
+});
+
+it('preenche data, hora, modalidade e link detectados no andamento antes de salvar a audiência', async () => {
+  const hearingSuggestion = { ...detectCourtHearing('Audiência de conciliação agendada para 18/12/2026 às 14h30. Modalidade virtual. Link: https://meet.example/sala')!, excerpt: 'Audiência de conciliação agendada' };
+  open('HEARING', { matterId: 'matter', matterLabel: 'Processo', movementId: 'movement', hearingSuggestion });
+  const select = screen.getByRole('combobox', { name: 'Título da audiência' });
+  await waitFor(() => expect((select as HTMLSelectElement).disabled).toBe(false));
+  fireEvent.click(select);
+  fireEvent.click(screen.getByRole('option', { name: 'Título cadastrado' }));
+  expect((screen.getByRole('textbox', { name: 'Hora de início' }) as HTMLInputElement).value).toBe('14:30');
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith('/activities', expect.objectContaining({
+    type: 'HEARING', matterId: 'matter', sourceMovementId: 'movement', startAt: '2026-12-18T17:30:00.000Z', modality: 'VIRTUAL', meetingUrl: 'https://meet.example/sala',
+    description: 'Andamento do tribunal:\nAudiência de conciliação agendada',
+  })));
+});
+
+it('mantém o horário ausente em branco e exige preenchimento em vez de inventar meia-noite', async () => {
+  const hearingSuggestion = detectCourtHearing('Audiência agendada para 18/12/2026.')!;
+  open('HEARING', { matterId: 'matter', matterLabel: 'Processo', movementId: 'movement', hearingSuggestion });
+  const select = screen.getByRole('combobox', { name: 'Título da audiência' });
+  await waitFor(() => expect((select as HTMLSelectElement).disabled).toBe(false));
+  fireEvent.click(select);
+  fireEvent.click(screen.getByRole('option', { name: 'Título cadastrado' }));
+  expect((screen.getByRole('textbox', { name: 'Hora de início' }) as HTMLInputElement).value).toBe('');
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  await screen.findByText('Informe o horário da audiência.');
+  expect(api.post).not.toHaveBeenCalled();
+});
+
+it('edita os anexos imediatamente sem salvar ou perder as observações da atividade', async () => {
+  const oldFile = { id: 'old-file', fileName: 'anterior.pdf', mimeType: 'application/pdf', sizeBytes: 3, createdAt: '2026-11-03T12:00:00Z' };
+  const newFile = { ...oldFile, id: 'new-file', fileName: 'novo.pdf' };
+  const existing = {
+    id: 'task-files', type: 'TASK', version: 7, title: 'Tarefa com documentos', titleItemId: null, description: 'Antes', status: 'OPEN', priority: 0,
+    dueDate: '2026-12-01', startAt: null, endAt: null, allDay: false, taskListId: 'list', responsibleId: 'owner', createdById: 'owner',
+    participantIds: [], matter: null, consultation: null, kanbanBoardId: null, kanbanColumnId: null, location: null, modality: null,
+    courthouse: null, courtRoom: null, meetingUrl: null, alertAmount: null, alertUnit: null, externalEmails: [], recurrenceRule: null,
+    recurrenceUntil: null, recurrenceParentId: null, attachments: [oldFile], permissions: { canEdit: true },
+  };
+  const get = vi.mocked(api.get).getMockImplementation()!;
+  vi.mocked(api.get).mockImplementation(async (url, ...rest) => url === '/activities/task-files' ? existing as never : get(url, ...rest));
+  const put = vi.spyOn(api, 'put').mockResolvedValue(existing);
+  const upload = vi.spyOn(api, 'upload').mockImplementation(async () => { existing.attachments = [oldFile, newFile]; return existing.attachments as never; });
+  open('TASK', { editId: 'task-files' });
+  const field = await screen.findByRole('textbox', { name: 'Observações' });
+  fireEvent.change(field, { target: { value: 'Observações ainda não salvas' } });
+  const zone = await screen.findByRole('button', { name: /Arraste os documentos aqui/ });
+  fireEvent.drop(zone, { dataTransfer: { files: [new File(['pdf'], 'novo.pdf', { type: 'application/pdf' })] } });
+  await screen.findByRole('button', { name: 'novo.pdf' });
+  expect(upload).toHaveBeenCalledWith('/activities/task-files/attachments', expect.any(FormData));
+  expect(put).not.toHaveBeenCalled();
+  expect((field as HTMLTextAreaElement).value).toBe('Observações ainda não salvas');
+  expect(screen.getByRole('button', { name: 'Excluir anterior.pdf' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  await waitFor(() => expect(put).toHaveBeenCalledWith('/activities/task-files?scope=this', expect.objectContaining({ description: 'Observações ainda não salvas' }), { 'If-Match': '7' }));
+});

@@ -1,0 +1,344 @@
+<?php
+
+namespace App\Modules\Subscription;
+
+use App\Core\Context\Ctx;
+use App\Core\Database\Db;
+use App\Core\Services\AuditService;
+use App\Core\Shared\Money;
+use App\Core\Support\Js;
+use App\Models\Plan;
+use App\Models\PlatformInvoice;
+use App\Models\ReconciliationItem;
+use App\Models\ReconciliationRun;
+use App\Models\Subscription;
+use App\Models\Tenant;
+use App\Models\WebhookEvent;
+use App\Modules\Acquisition\AcquisitionService;
+use App\Modules\Subscription\BillingUtil as B;
+use ArrayObject;
+use Illuminate\Support\Carbon;
+
+/** Processador dos eventos do escopo PLATAFORMA (doc 06 §A.6.3), registrado no pipeline único de webhooks. */
+class BillingEventsService
+{
+    public function __construct(
+        private SubscriptionService $subs,
+        private TenantLifecycleService $lifecycle,
+        private AuditService $audit,
+    ) {}
+
+    /** Evento → status alvo da PlatformInvoice (doc 06 §A.4.2, §A.6.3). `null` = sem mudança de status. */
+    private static function targetStatus(string $event, array $p, ?PlatformInvoice $inv): ?string
+    {
+        $status = $p['status'] ?? null;
+
+        return match ($event) {
+            'PAYMENT_CREATED' => $inv ? null : 'PENDING',
+            'PAYMENT_CONFIRMED', 'PAYMENT_APPROVED_BY_RISK_ANALYSIS' => 'CONFIRMED',
+            'PAYMENT_RECEIVED' => $status === 'RECEIVED_IN_CASH' ? 'RECEIVED_IN_CASH' : 'RECEIVED',
+            'PAYMENT_OVERDUE' => 'OVERDUE',
+            'PAYMENT_DELETED' => 'CANCELED',
+            'PAYMENT_RESTORED' => Js::truthy($status) && $status !== 'DELETED' ? $status : 'PENDING',
+            'PAYMENT_REFUNDED' => 'REFUNDED',
+            'PAYMENT_REFUND_IN_PROGRESS' => 'REFUND_IN_PROGRESS',
+            'PAYMENT_REFUND_DENIED' => $status,
+            'PAYMENT_RECEIVED_IN_CASH_UNDONE' => strcmp((string) ($p['dueDate'] ?? ''), B::todaySP()) < 0 ? 'OVERDUE' : 'PENDING',
+            'PAYMENT_CHARGEBACK_REQUESTED' => 'CHARGEBACK_REQUESTED',
+            'PAYMENT_CHARGEBACK_DISPUTE' => 'CHARGEBACK_DISPUTE',
+            'PAYMENT_AWAITING_CHARGEBACK_REVERSAL' => 'AWAITING_CHARGEBACK_REVERSAL',
+            'PAYMENT_AWAITING_RISK_ANALYSIS' => 'AWAITING_RISK_ANALYSIS',
+            'PAYMENT_REPROVED_BY_RISK_ANALYSIS', 'PAYMENT_CREDIT_CARD_CAPTURE_REFUSED' => 'PENDING',
+            default => null,
+        };
+    }
+
+    public function handle(WebhookEvent $evt): string
+    {
+        return Ctx::asSystem(fn () => $this->dispatch($evt));
+    }
+
+    private function dispatch(WebhookEvent $evt): string
+    {
+        $payload = is_array($evt->payload) ? $evt->payload : [];
+        if (Js::truthy($payload['payment'] ?? null)) {
+            return $this->handlePayment($evt, $payload['payment']);
+        }
+        if (Js::truthy($payload['subscription'] ?? null)) {
+            return $this->handleSubscription($evt, $payload['subscription']);
+        }
+
+        return 'IGNORED';
+    }
+
+    private function findSubscription(array $p, ?PlatformInvoice $inv): ?Subscription
+    {
+        if ($inv) {
+            return Subscription::admin()->find($inv->subscriptionId);
+        }
+        if (Js::truthy($p['subscription'] ?? null)) {
+            $s = Subscription::admin()->where('asaasSubscriptionId', $p['subscription'])->first();
+            if ($s) {
+                return $s;
+            }
+        }
+        $ref = (string) ($p['externalReference'] ?? '');
+
+        return str_starts_with($ref, 'sub:') ? Subscription::admin()->find(substr($ref, 4)) : null;
+    }
+
+    private function handlePayment(WebhookEvent $evt, array $p): string
+    {
+        $afterCommit = new ArrayObject;
+        $result = Db::adminTx(function () use ($evt, $p, $afterCommit) {
+            // Eventos distintos de um mesmo pagamento compartilham o estado; a trava cobre também a criação da fatura.
+            Db::admin()->statement('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ["asaas:platform:payment:{$p['id']}"]);
+
+            return $this->applyPayment($evt, $p, $afterCommit);
+        });
+        foreach ($afterCommit as $notify) {
+            $notify();
+        }
+
+        return $result;
+    }
+
+    private static function lastEventAt(PlatformInvoice $invoice, Carbon $evtAt): Carbon
+    {
+        return ! $invoice->lastEventAt || $evtAt->gt($invoice->lastEventAt) ? $evtAt : $invoice->lastEventAt;
+    }
+
+    private function applyPayment(WebhookEvent $evt, array $p, ArrayObject $afterCommit): string
+    {
+        $event = $evt->eventType;
+        $ref = (string) ($p['externalReference'] ?? '');
+        $inv = PlatformInvoice::admin()->where('asaasPaymentId', $p['id'])->first()
+            ?? (str_starts_with($ref, 'inv:') ? PlatformInvoice::admin()->find(substr($ref, 4)) : null);
+        if ($inv) {
+            Db::admin()->select('SELECT id FROM "PlatformInvoice" WHERE id = ? FOR UPDATE', [$inv->id]);
+            $inv = PlatformInvoice::admin()->findOrFail($inv->id);
+        }
+        $sub = $this->findSubscription($p, $inv);
+        if (! $sub) {
+            return 'IGNORED';
+        }
+        if (Js::truthy($p['customer'] ?? null) && Js::truthy($sub->asaasCustomerId) && $p['customer'] !== $sub->asaasCustomerId) {
+            return 'IGNORED';
+        }
+        Db::admin()->select('SELECT id FROM "Subscription" WHERE id = ? FOR UPDATE', [$sub->id]);
+        $tenantId = $sub->tenantId;
+        $delivery = new NotificationTransaction($afterCommit, json_encode(['PLATFORM', $tenantId, $evt->id]));
+        $isNew = ! $inv;
+        if (! $inv) {
+            $plan = Plan::admin()->find($sub->planId);
+            $inv = $this->subs->upsertInvoiceFromPayment($sub, $p, str_starts_with($ref, 'inv:') ? 'MANUAL' : 'SUBSCRIPTION', $plan ? "Orvya — Plano {$plan->name} (".($sub->cycle === 'YEARLY' ? 'anual' : 'mensal').')' : null);
+        }
+        $invoice = $inv;
+        $evtAt = $evt->eventCreatedAt ?? $evt->receivedAt;
+
+        if ($event === 'PAYMENT_BANK_SLIP_VIEWED' || $event === 'PAYMENT_CHECKOUT_VIEWED') {
+            if (! $invoice->viewedAt) {
+                $invoice->update(['viewedAt' => $evtAt]);
+            }
+
+            return 'PROCESSED';
+        }
+        if ($event === 'PAYMENT_UPDATED' || ($event === 'PAYMENT_CREATED' && ! $isNew)) {
+            if (! B::isPaid($invoice->status)) {
+                $this->subs->upsertInvoiceFromPayment($sub, $p);
+            }
+            if ($isNew || $event === 'PAYMENT_CREATED') {
+                $this->maybeInvoiceEmail($invoice, $tenantId, $isNew, $delivery);
+            }
+
+            return 'PROCESSED';
+        }
+
+        $target = self::targetStatus($event, $p, $isNew ? null : $invoice);
+        if ($event === 'PAYMENT_CREATED') {
+            $this->maybeInvoiceEmail($invoice, $tenantId, true, $delivery);
+
+            return 'PROCESSED';
+        }
+        if ($event === 'PAYMENT_PARTIALLY_REFUNDED') {
+            $refundedCents = B::cents($p['refundedValue'] ?? 0);
+            // O evento de estorno parcial traz o acumulado (A.4.2).
+            if ($refundedCents < B::cents($invoice->refundedValue ?? 0)) {
+                return 'IGNORED_STALE';
+            }
+            $invoice->update(['refundedValue' => Money::fromCents($refundedCents), 'lastEventAt' => self::lastEventAt($invoice, $evtAt)]);
+            $this->audit->log(['action' => 'billing.invoice.partially_refunded', 'entity' => 'PlatformInvoice', 'entityId' => $invoice->id, 'tenantId' => $tenantId, 'after' => ['refundedValue' => $p['refundedValue'] ?? null]]);
+            $this->lifecycle->notifySuperAdmins('invoice-refund', 'Estorno parcial registrado — Orvya', 'Estorno parcial registrado', '<p>O provedor de pagamentos informou um estorno parcial para a fatura <strong>'.$this->lifecycle->esc($invoice->id).'</strong>.</p><p>Valor acumulado do estorno: <strong>'.$this->subs->brl($p['refundedValue'] ?? 0).'</strong>. Confira a conciliação e os registros da cobrança no painel.</p>', $delivery);
+
+            return 'PROCESSED';
+        }
+        if (! Js::truthy($target)) {
+            return 'IGNORED';
+        }
+        if (! array_key_exists($target, B::PRECEDENCE) && $target !== 'CANCELED' && $target !== 'PENDING') {
+            $invoice->update(['asaasRawStatus' => $p['status'] ?? null]);
+
+            return 'IGNORED';
+        }
+
+        // Guarda de ordem (doc 06 §A.6.4).
+        $cur = $invoice->status;
+        $reset = in_array($event, ['PAYMENT_RESTORED', 'PAYMENT_REFUND_DENIED', 'PAYMENT_RECEIVED_IN_CASH_UNDONE', 'PAYMENT_REPROVED_BY_RISK_ANALYSIS', 'PAYMENT_CREDIT_CARD_CAPTURE_REFUSED'], true);
+        $precTarget = B::PRECEDENCE[$target] ?? 0;
+        $precCur = B::PRECEDENCE[$cur] ?? 0;
+        $stale = ($invoice->lastEventAt && $evtAt->lt($invoice->lastEventAt) && $target !== 'CANCELED' && $precTarget <= $precCur && $event !== 'PAYMENT_RECEIVED_IN_CASH_UNDONE')
+            || ($target === 'CANCELED' && B::isPaid($cur))
+            || (! $reset && $precTarget < $precCur)
+            || ($cur === 'CANCELED' && in_array($target, ['PENDING', 'OVERDUE', 'AWAITING_RISK_ANALYSIS'], true) && $event !== 'PAYMENT_RESTORED');
+        if ($stale) {
+            return 'IGNORED_STALE';
+        }
+        if ($cur === $target && ! $isNew && $event !== 'PAYMENT_REFUNDED') {
+            // Uma fatura já paga ainda pode ter assinatura inconsistente: reconciliar o direito de acesso não reenfileira recibos.
+            if (B::isPaid($target)) {
+                $this->reconcilePaidAccess($invoice, $p);
+            }
+            $invoice->update(['lastEventAt' => self::lastEventAt($invoice, $evtAt)]);
+
+            return 'PROCESSED';
+        }
+
+        $paidAt = $p['clientPaymentDate'] ?? $p['paymentDate'] ?? $p['confirmedDate'] ?? null;
+        $data = ['status' => $target, 'asaasRawStatus' => $p['status'] ?? null, 'lastEventAt' => self::lastEventAt($invoice, $evtAt)];
+        if (B::isPaid($target)) {
+            $data += [
+                'paidAt' => Js::truthy($paidAt) ? B::dateOf(substr((string) $paidAt, 0, 10)) : ($invoice->paidAt ?? Carbon::now()),
+                'billingType' => $p['billingType'] ?? $invoice->billingType,
+                'netValue' => isset($p['netValue']) ? B::fixed2($p['netValue']) : $invoice->netValue,
+                'failureReason' => null,
+            ];
+        }
+        if ($target === 'CANCELED') {
+            $data['canceledAt'] = Carbon::now();
+        }
+        if ($target === 'REFUNDED') {
+            $data['refundedValue'] = B::fixed2($p['refundedValue'] ?? $p['value'] ?? $invoice->value);
+        }
+        if ($event === 'PAYMENT_RECEIVED_IN_CASH_UNDONE') {
+            $data += ['paidAt' => null, 'receivedInCashById' => null];
+        }
+        if ($event === 'PAYMENT_REPROVED_BY_RISK_ANALYSIS' || $event === 'PAYMENT_CREDIT_CARD_CAPTURE_REFUSED') {
+            $data['failureReason'] = $event === 'PAYMENT_REPROVED_BY_RISK_ANALYSIS' ? 'Pagamento reprovado na análise de risco.' : 'Captura do cartão recusada.';
+        }
+
+        $updated = PlatformInvoice::admin()->findOrFail($invoice->id);
+        $updated->update($data);
+        $s = Subscription::admin()->findOrFail($sub->id);
+        $tenant = Tenant::admin()->findOrFail($tenantId);
+
+        if (B::isPaid($target)) {
+            $this->reconcilePaidAccess($updated, $p);
+            $this->audit->log(['action' => 'billing.invoice.paid', 'entity' => 'PlatformInvoice', 'entityId' => $updated->id, 'tenantId' => $tenantId, 'before' => ['status' => $cur], 'after' => ['status' => $target, 'paidAt' => $updated->paidAt, 'value' => (string) $updated->value]]);
+        } elseif ($target === 'OVERDUE') {
+            if (! $s->isComplimentary && in_array($s->status, ['ACTIVE', 'PAST_DUE'], true)) {
+                $s->update(['status' => 'PAST_DUE', 'pastDueSince' => $s->pastDueSince ?? Carbon::now()]);
+            }
+            if (! $s->isComplimentary && $tenant->status === 'ACTIVE') {
+                $this->lifecycle->transition($tenantId, 'PAST_DUE', 'PAYMENT_OVERDUE');
+            }
+            $this->audit->log(['action' => 'billing.invoice.overdue', 'entity' => 'PlatformInvoice', 'entityId' => $updated->id, 'tenantId' => $tenantId, 'before' => ['status' => $cur], 'after' => ['status' => $target]]);
+        } else {
+            $this->audit->log(['action' => 'billing.invoice.'.strtolower($target), 'entity' => 'PlatformInvoice', 'entityId' => $updated->id, 'tenantId' => $tenantId, 'before' => ['status' => $cur], 'after' => ['status' => $target]]);
+        }
+
+        if (B::isPaid($target) && ! B::isPaid($cur)) {
+            $this->lifecycle->notifyTenantAdmins($tenantId, 'invoice-paid', 'Pagamento confirmado — Orvya', 'Pagamento confirmado', '<p>O pagamento de <strong>'.$this->subs->brl((string) $invoice->value).'</strong> referente à assinatura do escritório foi confirmado pelo provedor.</p><p>Você pode conferir a situação da fatura e da assinatura na gestão do plano. Se não reconhecer este pagamento, fale com o suporte.</p>', null, $delivery);
+        } elseif ($target === 'REFUNDED' || str_starts_with($target, 'CHARGEBACK') || $target === 'AWAITING_CHARGEBACK_REVERSAL') {
+            $this->lifecycle->notifySuperAdmins('invoice-alert', 'Fatura '.($target === 'REFUNDED' ? 'estornada' : 'com contestação de pagamento').' — Orvya', 'Confira a situação de uma fatura', '<p>O provedor informou '.($target === 'REFUNDED' ? 'um estorno' : 'uma atualização de contestação de pagamento').' para a fatura <strong>'.$this->lifecycle->esc($invoice->id).'</strong>, no valor de <strong>'.$this->subs->brl((string) $invoice->value).'</strong>.</p><p>Confira a situação atual, os registros do evento e as providências disponíveis no painel administrativo.</p>', $delivery);
+        } elseif ($event === 'PAYMENT_REPROVED_BY_RISK_ANALYSIS' || $event === 'PAYMENT_CREDIT_CARD_CAPTURE_REFUSED') {
+            $this->lifecycle->notifyTenantAdmins($tenantId, 'invoice-failed', 'Pagamento não aprovado — Orvya', 'Não foi possível confirmar o pagamento', '<p>O provedor não aprovou a tentativa de pagamento da assinatura.</p><p>Confira a situação da fatura e as formas de pagamento disponíveis. Se necessário, consulte a instituição responsável pelo meio de pagamento ou fale com o suporte.</p><p>Não envie dados completos de cartão ou senhas por e-mail.</p>', Js::truthy($invoice->invoiceUrl) ? ['label' => 'Consultar fatura', 'url' => $invoice->invoiceUrl] : null, $delivery);
+        }
+
+        return 'PROCESSED';
+    }
+
+    /** Reutilizada por eventos novos e por reconciliações de pagamentos já registrados. */
+    private function reconcilePaidAccess(PlatformInvoice $invoice, array $p): void
+    {
+        AcquisitionService::recordFirstPurchase($invoice, (float) Js::number($p['value'] ?? NAN));
+        $s = Subscription::admin()->findOrFail($invoice->subscriptionId);
+        $tenantId = $s->tenantId;
+        $statusBefore = $s->status;
+        $tenant = Tenant::admin()->findOrFail($tenantId);
+        $overdueLeft = PlatformInvoice::admin()->where('subscriptionId', $s->id)->where('status', 'OVERDUE')->where('id', '!=', $invoice->id)->count();
+        $subData = [];
+        $paymentSub = $p['subscription'] ?? null;
+        $currentRecurring = $invoice->kind === 'SUBSCRIPTION' && (! Js::truthy($paymentSub) || ! Js::truthy($s->asaasSubscriptionId) || $paymentSub === $s->asaasSubscriptionId);
+        if ($currentRecurring) {
+            $start = $invoice->dueDate;
+            $cycle = $invoice->cycle ?? ($s->pendingChangeAt && $start->gte($s->pendingChangeAt) ? $s->pendingCycle : null) ?? $s->cycle;
+            $end = B::addCycle($start, $cycle);
+            if (! $s->currentPeriodEnd || $end->gt($s->currentPeriodEnd) || $s->status === 'PENDING_PAYMENT' || $s->status === 'TRIAL') {
+                $subData += ['currentPeriodStart' => $start, 'currentPeriodEnd' => $end];
+            }
+        }
+        $entitlementEnd = $subData['currentPeriodEnd'] ?? $s->currentPeriodEnd;
+        $canActivate = ($currentRecurring || ($s->currentPeriodEnd && $s->status !== 'TRIAL')) && $entitlementEnd && $entitlementEnd->gte(B::dateOf(B::todaySP()));
+        $manuallySuspended = $tenant->status === 'SUSPENDED' && ! in_array($tenant->suspendedReason ?? '', ['DELINQUENCY', 'TRIAL_EXPIRED', 'PAYMENT_REQUIRED'], true);
+        if ($canActivate && ! $tenant->deletedAt && ! $manuallySuspended && ! $overdueLeft && in_array($s->status, ['TRIAL', 'PENDING_PAYMENT', 'PAST_DUE', 'SUSPENDED', 'ACTIVE'], true)
+            && ($s->status !== 'ACTIVE' || $s->pastDueSince || $s->dunningStage !== 0)) {
+            $subData += ['status' => 'ACTIVE', 'pastDueSince' => null, 'dunningStage' => 0];
+        }
+        if ($subData !== []) {
+            $s->update($subData);
+        }
+        if ($canActivate && $statusBefore !== 'CANCELED' && ! $overdueLeft && (in_array($tenant->status, ['TRIAL', 'PAST_DUE', 'SUSPENDED'], true) || ($tenant->status === 'CANCELED' && $statusBefore === 'PENDING_PAYMENT')) && ! $tenant->deletedAt && ! $manuallySuspended) {
+            $this->lifecycle->transition($tenantId, 'ACTIVE', 'PAYMENT');
+        }
+    }
+
+    private function maybeInvoiceEmail(PlatformInvoice $inv, string $tenantId, bool $isNew, ?NotificationTransaction $delivery = null): void
+    {
+        if (! $isNew || ! B::isOpen($inv->status)) {
+            return;
+        }
+        if (! $this->subs->billingGeneral()['sendInvoiceEmails']) {
+            return;
+        }
+        $this->lifecycle->notifyTenantAdmins(
+            $tenantId, 'invoice-created', 'Nova fatura disponível — Orvya', 'Nova fatura disponível',
+            '<p>Uma nova fatura da assinatura do escritório está disponível.</p><p>Valor: <strong>'.$this->subs->brl((string) $inv->value).'</strong><br>Vencimento: <strong>'.B::brDate($inv->dueDate).'</strong></p><p>Confira o favorecido, o valor e as condições antes de confirmar o pagamento. Se já pagou, aguarde a confirmação do provedor antes de pagar novamente.</p>',
+            Js::truthy($inv->invoiceUrl) ? ['label' => 'Consultar fatura', 'url' => $inv->invoiceUrl] : null,
+            $delivery,
+        );
+    }
+
+    private function handleSubscription(WebhookEvent $evt, array $rs): string
+    {
+        $ref = (string) ($rs['externalReference'] ?? '');
+        $sub = Subscription::admin()->where('asaasSubscriptionId', $rs['id'] ?? null)->first()
+            ?? (str_starts_with($ref, 'sub:') ? Subscription::admin()->find(substr($ref, 4)) : null);
+        if (! $sub) {
+            return 'IGNORED';
+        }
+        if (Js::truthy($sub->asaasSubscriptionId) && $sub->asaasSubscriptionId !== ($rs['id'] ?? null)) {
+            return 'IGNORED';
+        }
+        $event = $evt->eventType;
+        if ($event === 'SUBSCRIPTION_CREATED' || $event === 'SUBSCRIPTION_UPDATED') {
+            $sub->update(['asaasStatus' => $rs['status'] ?? $sub->asaasStatus, 'lastSyncedAt' => Carbon::now()]);
+
+            return 'PROCESSED';
+        }
+        if ($event === 'SUBSCRIPTION_INACTIVATED' || $event === 'SUBSCRIPTION_DELETED') {
+            $ours = $sub->lastAsaasOpAt && (Js::now() - B::ms($sub->lastAsaasOpAt)) < 600000;
+            $sub->update(['asaasStatus' => 'INACTIVE', 'lastSyncedAt' => Carbon::now()]);
+            if (! $ours && $sub->status !== 'CANCELED') {
+                Db::adminTx(static function () use ($sub, $rs) {
+                    $run = ReconciliationRun::admin()->create(['scope' => 'WEBHOOK', 'status' => 'DONE', 'finishedAt' => Carbon::now(), 'totals' => ['checked' => 1, 'divergences' => 1, 'autoFixed' => 0, 'open' => 1]]);
+                    ReconciliationItem::admin()->create(['runId' => $run->id, 'tenantId' => $sub->tenantId, 'type' => 'SUBSCRIPTION_MISMATCH', 'localRef' => $sub->id, 'localSnapshot' => ['status' => $sub->status, 'asaasSubscriptionId' => $sub->asaasSubscriptionId], 'remoteSnapshot' => $rs]);
+                });
+                $this->lifecycle->notifySuperAdmins('subscription-mismatch', 'Divergência de assinatura — Orvya', 'Confira a conciliação da assinatura', '<p>A assinatura <strong>'.$this->lifecycle->esc((string) ($rs['id'] ?? '')).'</strong> foi inativada no Asaas sem uma operação correspondente no Orvya.</p><p>Confira o histórico e a situação nos dois sistemas antes de realizar ajustes na assinatura.</p>');
+            }
+
+            return 'PROCESSED';
+        }
+
+        return 'IGNORED';
+    }
+}

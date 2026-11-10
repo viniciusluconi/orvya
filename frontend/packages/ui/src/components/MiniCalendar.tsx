@@ -1,0 +1,160 @@
+import { createContext, useContext, useEffect, useState, type ComponentProps } from 'react';
+import { ptBR } from 'react-day-picker/locale';
+import { Calendar, CalendarDayButton } from '@orvya/ui/shadcn/calendar';
+import { Badge } from '@orvya/ui/shadcn/badge';
+import { cn } from '@orvya/ui/lib/utils';
+import { Counter } from './Chips';
+
+export const CalendarTimeZone = createContext('America/Sao_Paulo');
+const DOW = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+const pad = (n: number) => String(n).padStart(2, '0');
+const isoOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+/** Datas do calendário são locais ao meio-dia, para que o ISO não mude com o horário de verão. */
+const dateOf = (iso: string) => new Date(`${iso}T12:00:00`);
+const monthOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), 1);
+const capitalize = (text: string) => text.charAt(0).toLocaleUpperCase('pt-BR') + text.slice(1);
+const plural = (count: number) => (count === 1 ? '1 compromisso' : `${count} compromissos`);
+
+/** Título à esquerda e setas à direita, usados no tamanho `lg`; as demais peças seguem o Calendar do shadcn. */
+const LG_CLASS_NAMES = {
+  nav: 'absolute right-0 top-0 flex items-center gap-1 [&_button]:hover:bg-transparent dark:[&_button]:hover:bg-transparent',
+  month_caption: 'flex h-(--cell-size) w-full items-center pr-[calc(var(--cell-size)*2)]',
+  caption_label: 'flex items-start gap-0.5 text-lg font-normal whitespace-nowrap select-none',
+  weekday: 'flex-1 text-xs font-semibold capitalize text-muted-foreground select-none',
+  week: 'mt-2 flex w-full gap-1',
+  weekdays: 'flex gap-1',
+  today: 'rounded-full text-foreground',
+};
+
+/** Tamanho e contagens chegam por contexto: os componentes do DayPicker precisam manter a identidade entre renders. */
+const CalendarLook = createContext<{ large: boolean; counts?: Record<string, number>; total: number; showMonthCount: boolean }>({ large: false, total: 0, showMonthCount: true });
+
+/** Dia com os mesmos atributos do legado: `data-date` (ISO), `aria-pressed` e `aria-current`. */
+function DayButton({ children, className, ...props }: ComponentProps<typeof CalendarDayButton>) {
+  const { day, modifiers } = props;
+  const { large, counts } = useContext(CalendarLook);
+  const iso = isoOf(day.date);
+  const count = modifiers.outside ? 0 : counts?.[iso] ?? 0;
+  return (
+    <CalendarDayButton
+      {...props}
+      className={cn(
+        className,
+        large && 'mx-auto size-8 min-w-0 text-sm font-semibold data-[selected-single=true]:bg-foreground data-[selected-single=true]:text-background data-[selected-single=true]:hover:bg-foreground/85 data-[selected-single=true]:hover:text-background dark:data-[selected-single=true]:hover:bg-foreground/85 dark:data-[selected-single=true]:hover:text-background',
+        large && modifiers.outside && 'text-muted-foreground/70',
+      )}
+      data-date={iso}
+      aria-pressed={!!modifiers.selected}
+      aria-current={modifiers.today ? 'date' : undefined}
+    >
+      {children}
+      {count > 0 && <Counter value={count} red className="absolute -top-1 -right-1 z-10 h-3.5 min-w-3.5 px-0.5 text-[10px] pointer-events-none" />}
+    </CalendarDayButton>
+  );
+}
+
+/** Mês por extenso com o total de compromissos do mês. */
+function CaptionLabel({ children, ...props }: ComponentProps<'span'>) {
+  const { total, showMonthCount } = useContext(CalendarLook);
+  return (
+    <span {...props}>
+      {children}
+      {showMonthCount && total > 0 && (
+        <>
+          <Counter value={total} red className="h-3.5 min-w-3.5 px-0.5 text-[10px]" />
+          <span className="sr-only">{total === 1 ? 'compromisso' : 'compromissos'} no mês</span>
+        </>
+      )}
+    </span>
+  );
+}
+
+/** Calendário mensal (Calendar do shadcn, pt-BR, semana começando no domingo), com atalhos opcionais. */
+export function MiniCalendar({
+  value, onSelect, shortcuts, size = 'default', counts, showMonthCount = true, onMonthChange,
+}: {
+  value: string | null;
+  onSelect: (iso: string) => void;
+  shortcuts?: { label: string; iso: string | null }[];
+  size?: 'default' | 'lg';
+  /** Marcadores por dia (ISO), somados no título do mês. */
+  counts?: Record<string, number>;
+  /** Mostra o contador de compromissos ao lado do mês e ano. */
+  showMonthCount?: boolean;
+  /** Recebe o mês visível (`AAAA-MM`). */
+  onMonthChange?: (month: string) => void;
+}) {
+  const zone = useContext(CalendarTimeZone);
+  // "Hoje" segue o fuso do escritório/usuário, não o do navegador.
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const selected = value && Number.isFinite(dateOf(value).getTime()) ? dateOf(value) : undefined;
+  const [month, setMonth] = useState(() => monthOf(selected ?? dateOf(today)));
+  useEffect(() => {
+    if (!value) return;
+    const date = dateOf(value);
+    if (Number.isFinite(date.getTime())) setMonth(monthOf(date));
+  }, [value]);
+  useEffect(() => { onMonthChange?.(isoOf(month).slice(0, 7)); }, [month, onMonthChange]);
+  const large = size === 'lg';
+  const prefix = `${isoOf(month).slice(0, 7)}-`;
+  const total = Object.entries(counts ?? {}).reduce((sum, [iso, count]) => (iso.startsWith(prefix) ? sum + count : sum), 0);
+  return (
+    <div className="w-fit max-w-full select-none">
+      <CalendarLook.Provider value={{ large, counts, total, showMonthCount }}>
+      <Calendar
+        className={large ? '[--cell-size:--spacing(8)] min-[360px]:[--cell-size:--spacing(9)] p-3' : undefined}
+        classNames={large ? LG_CLASS_NAMES : undefined}
+        mode="single"
+        locale={ptBR}
+        weekStartsOn={0}
+        fixedWeeks
+        today={dateOf(today)}
+        month={month}
+        onMonthChange={setMonth}
+        selected={selected}
+        // A seleção é publicada em todo clique (inclusive no dia já escolhido), como no legado.
+        onSelect={() => undefined}
+        onDayClick={(day, modifiers) => {
+          if (!modifiers.disabled) onSelect(isoOf(day));
+        }}
+        labels={{
+          labelPrevious: () => 'Mês anterior',
+          labelNext: () => 'Próximo mês',
+          labelDayButton: (date, modifiers) => {
+            const label = date.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
+            const count = modifiers.outside ? 0 : counts?.[isoOf(date)];
+            return count ? `${label}, ${plural(count)}` : label;
+          },
+        }}
+        formatters={{
+          formatCaption: (date) => capitalize(large
+            ? `${date.toLocaleDateString('pt-BR', { month: 'long' })} ${date.getFullYear()}`
+            : date.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })),
+          formatWeekdayName: (date) => DOW[date.getDay()],
+        }}
+        components={{ DayButton, CaptionLabel }}
+      />
+      </CalendarLook.Provider>
+      {shortcuts && (
+        <div className="flex flex-wrap gap-1 border-t border-border px-2 py-2">
+          {shortcuts.filter((sc) => sc.iso).map((sc) => (
+            <Badge key={sc.label} asChild variant="secondary" className="h-5 cursor-pointer px-2 text-[11px] hover:bg-secondary/80">
+              <button type="button" onClick={() => sc.iso && onSelect(sc.iso)}>{sc.label}</button>
+            </Badge>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export const addDaysIso = (iso: string, n: number) => {
+  const d = new Date(`${iso}T12:00:00`);
+  d.setDate(d.getDate() + n);
+  return isoOf(d);
+};
+export const nextWeekdayIso = (weekday: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + ((7 + weekday - d.getDay()) % 7 || 7));
+  return isoOf(d);
+};

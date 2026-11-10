@@ -1,0 +1,61 @@
+<?php
+
+namespace App\Modules\Tenants;
+
+use App\Core\Shared\Money;
+use App\Models\CostCenter;
+use App\Models\FinancialAccount;
+use App\Models\FinancialCategory;
+use App\Models\KanbanBoard;
+use App\Models\KanbanColumn;
+use App\Models\OfficeBillingSettings;
+use App\Models\TaskList;
+
+/**
+ * Seed por escritório, executado na criação do tenant (instalação, cadastro, Super Admin).
+ * Grava pela conexão administrativa: chame dentro de `Db::adminTx`, como no original.
+ */
+class TenantProvisioningService
+{
+    private const CATEGORIES = [
+        ['name' => 'Adiantamento de despesas', 'color' => '#999A00', 'defaultFor' => 'ADVANCE_EXPENSE', 'isSystem' => true],
+        ['name' => 'Aluguel', 'color' => '#FF0000'], ['name' => 'Anuidade OAB', 'color' => '#FF6562'], ['name' => 'CSLL', 'color' => '#000000'],
+        ['name' => 'Capitalização sócios', 'color' => '#CE62CE'], ['name' => 'Condomínio', 'color' => '#FF6562'], ['name' => 'Contador', 'color' => '#9B0000'],
+        ['name' => 'Despesa do cliente', 'color' => '#999A00', 'defaultFor' => 'EXPENSE', 'isSystem' => true], ['name' => 'GPS - INSS', 'color' => '#C0C0C0'],
+        ['name' => 'Honorários', 'color' => '#5DFFFF', 'defaultFor' => 'HONORARY', 'isSystem' => true], ['name' => 'IPTU', 'color' => '#666666'],
+        ['name' => 'Impostos', 'color' => '#000000', 'children' => ['COFINS', 'IRRF', 'PIS']], ['name' => 'Limpeza', 'color' => '#6563CF'],
+        ['name' => 'Marketing', 'color' => '#FF6600'], ['name' => 'PróLabore', 'color' => '#CD9A24'], ['name' => 'Rendimentos financeiros', 'color' => '#15FFFF'],
+        ['name' => 'Saldo inicial', 'color' => '#014070', 'defaultFor' => 'STARTING_BALANCE', 'isSystem' => true], ['name' => 'Salários', 'color' => '#FF0000'],
+        ['name' => 'Suprimentos escritório', 'color' => '#FF9960'], ['name' => 'Tarifas Bancárias', 'color' => '#6563CF'], ['name' => 'Taxa assistencial', 'color' => '#2E60FF'],
+    ];
+
+    public function provision(string $tenantId, string $ownerUserId): void
+    {
+        foreach (self::CATEGORIES as $c) {
+            $parent = FinancialCategory::admin()->create([
+                'tenantId' => $tenantId, 'name' => $c['name'], 'color' => $c['color'], 'defaultFor' => $c['defaultFor'] ?? null,
+                'isSystem' => ! empty($c['isSystem']), 'allowsEntries' => ! isset($c['children']),
+            ]);
+            foreach ($c['children'] ?? [] as $child) {
+                FinancialCategory::admin()->create(['tenantId' => $tenantId, 'name' => $child, 'color' => $c['color'], 'parentId' => $parent->id, 'isSystem' => false]);
+            }
+        }
+        CostCenter::insertRows(array_map(static fn ($name) => ['tenantId' => $tenantId, 'name' => $name], ['Trabalhista', 'Família', 'Tributário', 'Civil']), 'admin');
+        FinancialAccount::admin()->create(['tenantId' => $tenantId, 'name' => 'Conta padrão', 'kind' => 'OTHER', 'isDefault' => true]);
+        $board = KanbanBoard::admin()->create(['tenantId' => $tenantId, 'name' => 'Kanban Padrão', 'isDefault' => true]);
+        KanbanColumn::admin()->create(['tenantId' => $tenantId, 'boardId' => $board->id, 'name' => 'A Fazer', 'position' => 1]);
+        KanbanColumn::admin()->create(['tenantId' => $tenantId, 'boardId' => $board->id, 'name' => 'Fazendo', 'position' => 2]);
+        KanbanColumn::admin()->create(['tenantId' => $tenantId, 'boardId' => $board->id, 'name' => 'Concluído', 'position' => 3, 'mapsToStatus' => 'DONE']);
+        $this->ensureUserDefaults($tenantId, $ownerUserId);
+        OfficeBillingSettings::admin()->create(['tenantId' => $tenantId, 'nextInvoiceNumber' => 1, 'taxes' => Money::DEFAULT_TAX_RULES]);
+    }
+
+    /** Lista de tarefas padrão do usuário no escritório (criada ao entrar/ser convidado). */
+    public function ensureUserDefaults(string $tenantId, string $userId): void
+    {
+        $exists = TaskList::admin()->where('tenantId', $tenantId)->where('ownerId', $userId)->where('isDefault', true)->first();
+        if (! $exists) {
+            TaskList::admin()->create(['tenantId' => $tenantId, 'ownerId' => $userId, 'name' => 'Lista de tarefas', 'isDefault' => true]);
+        }
+    }
+}

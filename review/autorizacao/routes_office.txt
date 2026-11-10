@@ -1,0 +1,455 @@
+GET acquisition/receipts  
+POST acquisition/complements  
+GET acquisition/intent  
+GET reports/consultations/export  
+GET reports/{type}/count  
+GET reports/{type}/print  
+GET calculations  
+GET calculations/indices  
+POST calculations/compute  
+POST calculations/pdf  
+POST calculations  
+GET calculations/{id}  
+PUT calculations/{id}  
+DELETE calculations/{id}  
+POST calculations/{id}/run  
+POST calculations/{id}/duplicate  
+GET calculations/{id}/pdf  
+POST calculations/{id}/save-pdf  
+GET healthz  
+GET readyz  
+GET version  
+GET jobs/{id}  
+GET install/status  
+POST install/verify-token  
+GET install/context  
+POST install/validate  
+POST install/smtp-test  
+POST install/asaas-test  
+POST install/complete  
+GET auth/csrf  
+POST auth/login  
+POST auth/login/code  
+POST auth/login/code/verify  
+POST auth/login/link/verify  
+POST auth/logout  
+GET auth/me  noTenant,anySession
+POST auth/switch-tenant  noTenant,allowReadOnly
+POST auth/forgot-password  
+POST auth/reset-password  
+GET auth/invite/{token}  
+POST auth/accept-invite  
+POST auth/signup  
+POST auth/signup/verify  
+POST auth/signup/resend  
+PUT auth/password  noTenant,allowReadOnly,anySession
+GET auth/sessions  noTenant
+DELETE auth/sessions/{id}  noTenant,allowReadOnly
+POST auth/google/identity/start  
+POST auth/google/callback  
+GET auth/google/start  
+GET auth/google/callback  
+GET auth/google/signup  
+POST auth/google/signup  
+POST auth/google/link  noTenant,allowReadOnly
+DELETE auth/google/link  noTenant,allowReadOnly
+GET office admin.access 
+PUT office admin.access 
+GET office/billing-settings admin.access 
+PUT office/billing-settings admin.access 
+GET office/usage admin.access 
+GET office/members admin.access 
+POST office/members admin.access 
+PATCH office/members/{id} admin.access 
+DELETE office/members/{id} admin.access 
+POST office/members/{id}/resend-invite admin.access 
+GET office/portal-clients admin.access 
+POST office/portal-clients admin.access 
+PATCH office/portal-clients/{id} admin.access 
+POST office/portal-clients/{id}/resend-invite admin.access 
+GET office/teams admin.access 
+GET office/teams/{id} admin.access 
+POST office/teams admin.access 
+PUT office/teams/{id} admin.access 
+DELETE office/teams/{id} admin.access 
+GET office/certificates admin.access 
+POST office/certificates admin.access 
+DELETE office/certificates/{id} admin.access 
+POST office/maintenance/cleanup-financial admin.access 
+POST office/maintenance/cleanup-account admin.access 
+GET office/security/sessions admin.access 
+POST office/security/logout-all admin.access allowReadOnly
+GET me/profile  noTenant,allowReadOnly
+PUT me/profile  noTenant,allowReadOnly
+PUT me/photo  noTenant,allowReadOnly
+POST me/photo  noTenant,allowReadOnly
+DELETE me/photo  noTenant,allowReadOnly
+GET me/photo  noTenant,allowReadOnly
+GET me/preferences  noTenant,allowReadOnly
+PUT me/preferences  noTenant,allowReadOnly
+POST me/help-tips/{key}/dismiss  noTenant,allowReadOnly
+GET me/onboarding  noTenant,allowReadOnly
+POST me/onboarding/{module}/{step}  noTenant,allowReadOnly
+GET me/ical-url  noTenant,allowReadOnly
+POST me/ical-url/rotate  noTenant,allowReadOnly
+GET users/{id}/photo  
+GET contacts  
+GET contacts/export  
+POST contacts/import  
+POST contacts/merge  
+POST contacts  
+POST contacts/batch  
+GET contacts/{id}  
+PUT contacts/{id}  
+DELETE contacts/{id}  
+GET contacts/{id}/summary  
+GET contacts/{id}/related/{kind}  
+GET contacts/{id}/notifications  
+POST contacts/{id}/notifications  
+DELETE contacts/{id}/notifications/{nid}  
+GET suggest  
+GET lookups/members  
+GET lookups/teams  
+POST stakeholder-roles  
+GET search  
+POST matters/search  
+GET matters/export  
+GET matters/print  
+POST matters/bulk  
+POST matters  
+POST matters/lookup records.create 
+GET matters/{id}  
+PUT matters/{id}  
+DELETE matters/{id}  
+POST matters/{id}/close  
+POST matters/{id}/reopen  
+PATCH matters/{id}/important  
+PATCH matters/{id}/honorary-banner  
+GET matters/{id}/overview  
+GET matters/{id}/report  
+GET matters/{id}/parties/export  
+GET matters/{id}/parties  
+POST matters/{id}/parties  
+PUT matters/{id}/parties/{partyId}  
+DELETE matters/{id}/parties/{partyId}  
+GET matters/{id}/instances  
+POST matters/{id}/instances  
+POST matters/{id}/instances/{instanceId}/monitor  
+DELETE matters/{id}/instances/{instanceId}/monitor  
+PATCH matters/{id}/current-instance  
+POST matters/{id}/monitor  
+DELETE matters/{id}/monitor  
+POST matters/{id}/attach  
+POST matters/{id}/attach-to  
+DELETE matters/{id}/attach  
+GET movements  
+GET matters/{id}/movements  
+GET matters/{id}/movements/{mid}/position  
+POST matters/{id}/movements  
+PUT matters/{id}/movements/{mid}  
+DELETE matters/{id}/movements/{mid}  
+GET reference/demand-types  
+GET matters/{id}/demands  
+GET matters/{id}/demands/export  
+POST matters/{id}/demands/recalculate  
+POST matters/{id}/demands  
+PUT matters/{id}/demands/{did}  
+DELETE matters/{id}/demands/{did}  
+GET consultations  
+POST consultations  
+GET consultations/{id}  
+PUT consultations/{id}  
+DELETE consultations/{id}  
+POST consultations/{id}/close  
+POST consultations/{id}/reopen  
+POST consultations/{id}/notes  
+PUT consultations/{id}/notes/{nid}  
+DELETE consultations/{id}/notes/{nid}  
+POST consultations/{id}/convert  
+GET consultations/{id}/report  
+GET activities  
+GET activities/trash  
+GET activities/export  
+GET activities/print  
+GET comments/recent  
+POST activities  
+POST activities/records  
+PUT activities/records/{id}  
+GET activities/{id}  
+PUT activities/{id}  
+DELETE activities/{id}  
+POST activities/{id}/restore  
+POST activities/{id}/complete  
+POST activities/{id}/reopen  
+POST activities/{id}/cancel  
+PATCH activities/{id}/quick  
+POST activities/{id}/reschedule  
+POST activities/{id}/attachments  
+GET activities/{id}/attachments/{attachmentId}  
+DELETE activities/{id}/attachments/{attachmentId}  
+GET activities/{id}/checklists  
+POST activities/{id}/checklists  
+PUT activities/{id}/checklists/{cid}  
+PATCH activities/{id}/checklists/{cid}/items/{itemId}  
+DELETE activities/{id}/checklists/{cid}  
+GET activities/{id}/comments  
+POST activities/{id}/comments  
+GET activities/{id}/history  
+POST activities/{id}/apply-workflow  
+GET task-lists  
+POST task-lists  
+PATCH task-lists/reorder  
+PUT task-lists/{id}  
+DELETE task-lists/{id}  
+GET holidays  
+POST holidays admin.access 
+DELETE holidays/{id} admin.access 
+GET activity-title-items/{type}  
+POST activity-title-items/{type}  
+PUT activity-title-items/{type}/{id} admin.access 
+DELETE activity-title-items/{type}/{id} admin.access 
+GET kanban/boards  
+POST kanban/boards  
+GET kanban/boards/{id}  
+PUT kanban/boards/{id}  
+DELETE kanban/boards/{id} admin.access 
+GET kanban/boards/{id}/columns/{colId}/cards  
+GET kanban/boards/{id}/summary  
+POST kanban/cards/{activityId}/move  
+GET workflows  
+GET workflows/{id}  
+POST workflows admin.access 
+PUT workflows/{id} admin.access 
+DELETE workflows/{id} admin.access 
+POST workflows/{id}/preview  
+POST workflows/preview  
+GET alerts  
+GET alerts/counts  
+POST alerts/read-all  allowReadOnly
+POST alerts/unread-all  allowReadOnly
+POST alerts/{id}/read  allowReadOnly
+POST alerts/{id}/unread  allowReadOnly
+POST alerts/{id}/hearing-suggestions/{movementId}/handled  allowReadOnly
+POST alerts/{id}/hearing-suggestions/{movementId}/feedback  allowReadOnly
+DELETE alerts/{id}/hearing-suggestions/{movementId}/feedback  allowReadOnly
+GET matters/{id}/hearing-suggestions  
+POST matters/{id}/hearing-suggestions/{movementId}/feedback  allowReadOnly
+DELETE matters/{id}/hearing-suggestions/{movementId}/feedback  allowReadOnly
+PATCH alerts/{id}/important  allowReadOnly
+GET events/stream  
+GET ical/{token}.ics  skipCsrf
+GET workspace/summary  
+GET workspace/calendar  
+GET dashboards/my-activities  
+GET workspace/statistics  
+GET workspace/reminders  
+GET workspace/matters  
+GET document-templates  
+GET document-templates/variables  
+GET document-templates/capabilities  
+GET document-templates/docx-variables  
+POST document-templates/generated-title  
+POST document-templates/validate  
+POST document-templates/docx  
+POST document-templates/order  
+POST document-templates/{id}/docx  
+POST document-templates/{id}/duplicate  
+GET document-templates/{id}/download  
+GET document-templates/{id}  
+POST document-templates/{id}/render  
+POST document-templates  
+PUT document-templates/{id}  
+DELETE document-templates/{id}  
+GET documents  
+POST documents  
+POST documents/link  
+POST documents/draft  
+POST documents/from-template  
+POST documents/generated  
+POST documents/batch  
+GET documents/{id}  
+POST documents/{id}/file  
+PUT documents/{id}  
+DELETE documents/{id}  
+GET documents/{id}/download  
+GET documents/{id}/export  
+GET honoraries honoraries.access 
+GET honoraries/{id} honoraries.access 
+POST honoraries honoraries.access 
+PUT honoraries/{id} honoraries.access 
+DELETE honoraries/{id} honoraries.access 
+GET expenses honoraries.access 
+GET expenses/{id} honoraries.access 
+POST expenses honoraries.access 
+PUT expenses/{id} honoraries.access 
+DELETE expenses/{id} honoraries.access 
+POST expenses/{id}/attachments honoraries.access 
+GET expenses/{id}/attachments/{index} honoraries.access 
+DELETE expenses/{id}/attachments/{index} honoraries.access 
+GET billing/summary honoraries.access 
+GET financial/accounts financial.access 
+GET financial/accounts/{id} financial.access 
+POST financial/accounts financial.access 
+PUT financial/accounts/{id} financial.access 
+DELETE financial/accounts/{id} financial.access 
+GET financial/categories financial.access 
+POST financial/categories financial.access 
+PUT financial/categories/{id} financial.access 
+DELETE financial/categories/{id} financial.access 
+GET financial/cost-centers financial.access 
+POST financial/cost-centers financial.access 
+PUT financial/cost-centers/{id} financial.access 
+DELETE financial/cost-centers/{id} financial.access 
+GET financial/entries financial.access 
+GET financial/entries/summary financial.access 
+GET financial/entries/{id} financial.access 
+POST financial/entries financial.access 
+PUT financial/entries/{id} financial.access 
+DELETE financial/entries/{id} financial.access 
+POST financial/entries/{id}/settle financial.access 
+POST financial/entries/{id}/unsettle financial.access 
+POST financial/entries/{id}/attachments financial.access 
+GET financial/entries/{id}/attachments/{index} financial.access 
+DELETE financial/entries/{id}/attachments/{attachmentId} financial.access 
+POST financial/transfers financial.access 
+GET financial/transfers/{id} financial.access 
+DELETE financial/transfers/{id} financial.access 
+GET financial/cash-flow financial.access 
+GET financial/cash-flow/export financial.access 
+GET financial/to-bill financial.access 
+GET financial/to-bill/{clientId} financial.access 
+POST financial/bills/preview financial.access 
+POST financial/bills financial.access 
+GET financial/bills financial.access 
+GET financial/bills/{id} financial.access 
+POST financial/bills/{id}/mark-paid financial.access 
+POST financial/bills/{id}/reopen financial.access 
+POST financial/bills/{id}/cancel financial.access 
+GET financial/bills/{id}/pdf financial.access 
+POST superadmin/impersonation/end  noTenant,allowReadOnly,allowImpersonationWrite
+GET notices  noTenant,allowReadOnly
+POST notices/{id}/dismiss  noTenant,allowReadOnly
+GET plans  
+GET subscription plan.manage 
+GET subscription/invoices plan.manage 
+GET subscription/invoices/{id}/pix plan.manage 
+GET subscription/invoices/{id}/boleto plan.manage 
+POST subscription/checkout/preview plan.manage allowReadOnly
+POST subscription/checkout plan.manage allowReadOnly
+DELETE subscription/checkout plan.manage allowReadOnly
+POST subscription/change-plan/preview plan.manage allowReadOnly
+POST subscription/change-plan plan.manage allowReadOnly
+POST subscription/cancel plan.manage allowReadOnly
+POST subscription/reactivate plan.manage allowReadOnly
+POST subscription/undo-cancel plan.manage allowReadOnly
+DELETE subscription/scheduled-change plan.manage allowReadOnly
+POST subscription/billing-type plan.manage allowReadOnly
+POST webhooks/asaas  skipCsrf
+POST webhooks/asaas/platform  skipCsrf
+POST webhooks/asaas/tenant/{tenantId}  skipCsrf
+GET financial/accounts/{id}/charge-provider financial.access 
+POST financial/accounts/{id}/charge-provider/test financial.access 
+POST financial/accounts/{id}/charge-provider/connect financial.access 
+PUT financial/accounts/{id}/charge-provider financial.access 
+PUT financial/accounts/{id}/charge-provider/settings financial.access 
+POST financial/accounts/{id}/charge-provider/webhook/verify financial.access 
+DELETE financial/accounts/{id}/charge-provider financial.access 
+GET financial/accounts/{id}/asaas financial.access 
+POST financial/accounts/{id}/asaas/test financial.access 
+POST financial/accounts/{id}/asaas/connect financial.access 
+PUT financial/accounts/{id}/asaas financial.access 
+PUT financial/accounts/{id}/asaas/settings financial.access 
+POST financial/accounts/{id}/asaas/webhook/verify financial.access 
+DELETE financial/accounts/{id}/asaas financial.access 
+POST financial/entries/{id}/charge financial.access 
+GET financial/entries/{id}/charge financial.access 
+DELETE financial/entries/{id}/charge financial.access 
+POST financial/entries/{id}/asaas-charge financial.access 
+GET financial/entries/{id}/asaas-charge financial.access 
+DELETE financial/entries/{id}/asaas-charge financial.access 
+POST financial/entries/{id}/charge/simulate-payment financial.access 
+POST financial/bills/{id}/charge financial.access 
+GET financial/bills/{id}/charge financial.access 
+DELETE financial/bills/{id}/charge financial.access 
+POST financial/bills/{id}/asaas-charge financial.access 
+GET financial/bills/{id}/asaas-charge financial.access 
+DELETE financial/bills/{id}/asaas-charge financial.access 
+POST financial/bills/{id}/charge/simulate-payment financial.access 
+GET financial/charges/summary financial.access 
+GET financial/charges financial.access 
+GET financial/charges/export financial.access 
+GET financial/charges/boletos financial.access 
+GET financial/charges/municipal-services financial.access 
+GET financial/charges/sync financial.access 
+POST financial/charges/sync financial.access 
+POST financial/charges/{id}/link-entry financial.access 
+POST financial/charges financial.access 
+POST financial/charges/bulk-delete financial.access 
+GET financial/charges/carnets/{carnetId} financial.access 
+POST financial/charges/carnets/{carnetId}/cancel financial.access 
+POST financial/charges/carnets/{carnetId}/notes financial.access 
+POST financial/charges/carnets/{carnetId}/resend financial.access 
+GET financial/charges/{id}/detail financial.access 
+POST financial/charges/{id}/settle financial.access 
+POST financial/charges/{id}/due-date financial.access 
+POST financial/charges/{id}/notes financial.access 
+POST financial/charges/{id}/resend financial.access 
+PUT financial/charges/{id} financial.access 
+DELETE financial/charges/{id} financial.access 
+GET financial/charges/{id}/invoice financial.access 
+POST financial/charges/{id}/invoice financial.access 
+GET financial/efi/{accountId}/certificate financial.access 
+POST financial/efi/{accountId}/certificate financial.access 
+POST financial/efi/{accountId}/certificate/test financial.access 
+DELETE financial/efi/{accountId}/certificate financial.access 
+GET financial/efi/{accountId}/balance financial.access 
+GET financial/efi/{accountId}/statement financial.access 
+POST financial/efi/{accountId}/statement/sync financial.access 
+GET financial/efi/{accountId}/statement/export financial.access 
+GET financial/efi/{accountId}/statement/{lineId} financial.access 
+GET financial/efi/{accountId}/statement/{lineId}/receipt financial.access 
+POST webhooks/efi/tenant/{tenantId}/{token}  skipCsrf
+GET lawsuit-monitors  
+GET lawsuit-monitors/quota  
+GET lawsuit-monitors/credits  
+POST lawsuit-monitors records.create 
+GET lawsuit-monitors/welcome-oab  
+POST lawsuit-monitors/welcome-oab records.create 
+GET lawsuit-monitors/{id}  
+POST lawsuit-monitors/{id}/pause records.create 
+POST lawsuit-monitors/{id}/resume records.create 
+POST lawsuit-monitors/{id}/retry records.create 
+POST lawsuit-monitors/{id}/retry-auto-import records.create 
+POST lawsuit-monitors/{id}/import-batch records.create 
+POST lawsuit-monitors/{id}/import records.create 
+DELETE lawsuit-monitors/{id}  
+GET lawsuit-monitors/catalog records.create 
+GET dashboards/overview  
+GET dashboards/strategic  
+GET dashboards/personal  
+GET dashboards/activities  
+GET dashboards/onboarding-status  
+GET portal/me  portal
+GET portal/matters  portal
+GET portal/matters/{id}  portal
+GET portal/invoices  portal
+GET portal/news  portal
+GET portal/profile  portal
+PUT portal/profile  portal
+GET portal/documents/{id}/download  portal
+GET signatures  
+POST signatures  
+POST signatures/upload  
+POST signatures/batch  
+GET signatures/{id}  
+PUT signatures/{id}  
+PUT signatures/{id}/fields  
+POST signatures/{id}/send  
+POST signatures/{id}/cancel  
+DELETE signatures/{id}  
+POST signatures/{id}/retry  
+POST signatures/{id}/signers/{signerId}/link  
+POST signatures/{id}/signers/{signerId}/resend  
+GET signatures/{id}/pdf  
+GET signatures/{id}/files/{kind}  
+GET signatures/{id}/signers/{signerId}/id-photos/{side}  

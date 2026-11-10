@@ -1,0 +1,31 @@
+{
+  "sourceIndex": "https://www.gov.br/iti/pt-br/assuntos/repositorio/repositorio-ac-raiz",
+  "downloadedAt": "2026-10-17",
+  "certificates": {
+    "digicert-trusted-root-g4.crt": {
+      "sha256": "ce7d6b44f5d510391be98c8d76b18709400a30cd87659bfebe1c6f97ff5181ee",
+      "source": "https://cacerts.digicert.com/DigiCertTrustedRootG4.crt.pem",
+      "purpose": "Carimbo do tempo RFC 3161 (TSA_URL=http://timestamp.digicert.com); não é raiz ICP-Brasil."
+    },
+    "icp-brasil-v12.crt": {
+      "sha256": "ce6c66c73e41b12881ea8a9b8cb7efef9a482ea012c3cd3b843667e37a7a145c",
+      "source": "https://acraiz.icpbrasil.gov.br/credenciadas/RAIZ/ICP-Brasilv12.crt"
+    },
+    "icp-brasil-v13.crt": {
+      "sha256": "da54711b5816a2487903c62de28402dca2eea21ccc4e977f1d2645486d84d30c",
+      "source": "https://acraiz.icpbrasil.gov.br/credenciadas/RAIZ/ICP-Brasilv13.crt"
+    },
+    "icp-brasil-v4.crt": {
+      "sha256": "857ff3bf31628979e479c5bc0bdf3e706bcc7bafb7ddf0c1134fc21f1cfab141",
+      "source": "https://acraiz.icpbrasil.gov.br/credenciadas/RAIZ/ICP-Brasilv4.crt"
+    },
+    "icp-brasil-v5.crt": {
+      "sha256": "5bd85f219695dabe6cf3d4bd713d9bd8e41b2323194022acf1acd658daef148a",
+      "source": "https://acraiz.icpbrasil.gov.br/credenciadas/RAIZ/ICP-Brasilv5.crt"
+    },
+    "icp-brasil-v6.crt": {
+      "sha256": "a91e45782e58755dffc6621cb05c2342db74398ffc6e930b0b3a23325a3bfdfd",
+      "source": "https://acraiz.icpbrasil.gov.br/credenciadas/RAIZ/ICP-Brasilv6.crt"
+    }
+  }
+}

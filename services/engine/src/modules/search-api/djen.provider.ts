@@ -1,0 +1,75 @@
+import { Injectable } from '@nestjs/common';
+import { formatInTimeZone } from 'date-fns-tz';
+import type {
+  PublicationProvider,
+  PublicationSearchRef,
+  RawPublication,
+} from '../publications/publication.provider';
+import { forEachCommunicationPage } from './engine/server/cnj/djen';
+import { APP_TIMEZONE } from './engine/lib/dates';
+import { SearchApiService } from './search-api.service';
+import { PrismaService } from '../../core/prisma.service';
+import { DJEN_QUERY_COURTS } from './engine/lib/publications';
+
+@Injectable()
+export class DjenPublicationProvider implements PublicationProvider {
+  readonly name = 'DJEN';
+  readonly automatic = true;
+  constructor(
+    _runtime: SearchApiService,
+    private readonly prisma: PrismaService,
+  ) {}
+  async fetchNew(search: PublicationSearchRef, since: Date | null): Promise<RawPublication[]> {
+    const result: RawPublication[] = [];
+    const normalize = (code: string) =>
+      code === 'TJDF' ? 'TJDFT' : /^TRE[A-Z]{2}$/.test(code) ? code.replace('TRE', 'TRE-') : code;
+    const selected = search.courtCodes.length
+      ? search.courtCodes
+      : search.scope !== 'ALL'
+        ? (
+            await this.prisma.admin.court.findMany({
+              where: { uf: { in: search.states } },
+              select: { code: true },
+            })
+          ).map((c) => c.code)
+        : [];
+    const courts = selected.length
+      ? [...new Set(selected.map(normalize).filter((c) => DJEN_QUERY_COURTS.includes(c)))]
+      : search.scope === 'ALL'
+        ? [undefined]
+        : [];
+    if (!courts.length) return [];
+
+    for (const court of courts)
+      await forEachCommunicationPage(
+        {
+          ...(search.oabNumber && search.oabUf
+            ? { numeroOab: search.oabNumber, ufOab: search.oabUf }
+            : search.personKind === 'PJ'
+              ? { nomeParte: search.name }
+              : { nomeAdvogado: search.name }),
+          ...(court ? { siglaTribunal: court } : {}),
+          ...(since
+            ? { dataDisponibilizacaoInicio: formatInTimeZone(since, APP_TIMEZONE, 'yyyy-MM-dd') }
+            : {}),
+          dataDisponibilizacaoFim: formatInTimeZone(new Date(), APP_TIMEZONE, 'yyyy-MM-dd'),
+        },
+        // Rotina do worker: espera as pausas do limitador. Os avisos vão para o card do DJEN; a
+        // leitura incompleta falha no fim e o período é lido de novo na próxima rodada (sem
+        // avançar `lastSyncAt`). Antes, qualquer aviso (inclusive o do teto) encerrava a captura.
+        { priority: 'LOW', waitPause: true },
+        async (items) => {
+          for (const p of items)
+            if (p.active && !p.canceled)
+              result.push({
+                publishedAt: new Date(p.availableAt + 'T12:00:00-03:00'),
+                journal: p.court,
+                content: p.text,
+                cnjNumber: p.processNumber,
+                externalId: String(p.id),
+              });
+        },
+      );
+    return result;
+  }
+}

@@ -1,0 +1,29 @@
+<?php
+
+namespace App\Modules\SearchApi;
+
+use App\Core\Jobs\JobsService;
+use Illuminate\Support\ServiceProvider;
+
+/** Agendamento dos crons da API Buscas, com os padrões do original. */
+class SearchApiModule extends ServiceProvider
+{
+    private const CRONS = [
+        'searchApi.publications' => '0 */2 * * *',
+        'searchApi.sessions' => '* * * * *',
+        'searchApi.captcha.balance' => '0 */6 * * *',
+        'searchApi.dailyList' => '35 * * * *',
+        'searchApi.probes' => '0 4 * * 1',
+        'searchApi.metrics' => '15 3 * * *',
+        'searchApi.cleanup' => '30 3 * * *',
+    ];
+
+    public function boot(): void
+    {
+        $jobs = $this->app->make(JobsService::class);
+        foreach (self::CRONS as $name => $pattern) {
+            $jobs->cron($name, $pattern, static fn () => app(SearchApiJobs::class)->run($name));
+        }
+        $jobs->cron('searchApi.datajud.enrich', '0 */8 * * *', [SearchApiJobs::class, 'enrichDatajud']);
+    }
+}

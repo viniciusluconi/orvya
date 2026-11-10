@@ -1,0 +1,162 @@
+import { randomUUID } from 'node:crypto';
+import type { PublicCourt, ServiceName } from '@prisma/client';
+import { Prisma } from '@prisma/client';
+import { db } from '../db';
+import { PUBLIC_COURT_DEFS } from './courts';
+import { CIRCUIT_FAILURES, PublicCourtError, type PublicCourtErrorCode } from './types';
+import { SEARCH_POLICY } from '../searchPolicy';
+
+/**
+ * Ritmo, concorrência e circuito de cada tribunal, compartilhados entre app e worker na linha do
+ * `ApiRateState` do serviço `PUBLIC_<TRIBUNAL>` (sempre lida com `SELECT … FOR UPDATE`):
+ * - até `concurrency` consultas ao mesmo tempo por tribunal (`inFlight`, uma vaga por consulta, com
+ *   validade própria: a vaga de um processo que caiu expira sozinha) e intervalo mínimo entre o
+ *   início de duas (`nextAllowedAt`), qualquer que seja a vaga;
+ * - 429 do tribunal: pausa (`pausedUntil`) pelo prazo informado;
+ * - falhas seguidas do tribunal (rede, bloqueio, página fora do formato): com 3, o circuito abre
+ *   por 15 min, dobrando a cada reabertura até 6 h (`circuitGeneration`); um sucesso fecha.
+ * Quem espera a vez (até `waitMs`) dorme fora da transação.
+ */
+
+const LEASE_MS = 4 * 60_000;
+const CIRCUIT_THRESHOLD = 3;
+const CIRCUIT_BASE_MS = 15 * 60_000;
+const CIRCUIT_MAX_MS = 6 * 60 * 60_000;
+
+type Slot = { id: string; until: number };
+
+function slots(value: Prisma.JsonValue, now: number): Slot[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    if (typeof item !== 'object' || item === null || Array.isArray(item)) return [];
+    const slot = item as Record<string, unknown>;
+    return typeof slot.id === 'string' && typeof slot.until === 'number' && slot.until > now
+      ? [{ id: slot.id, until: slot.until }]
+      : [];
+  });
+}
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export type CourtSlot = {
+  /** Fecha a vaga com o desfecho (circuito, pausa). */
+  release(
+    outcome: { ok: true } | { ok: false; code: PublicCourtErrorCode; retryAfterMs?: number | null },
+  ): Promise<void>;
+};
+
+/**
+ * Reserva a vez de consultar o tribunal: espera até `waitMs` pela vaga; com o circuito aberto, a
+ * pausa ou a espera maior que isso, `PublicCourtError` (`CIRCUIT_OPEN`, `RATE_LIMITED`, `BUSY`).
+ */
+export async function acquireCourtSlot(
+  court: PublicCourt,
+  options: {
+    intervalMs: number;
+    waitMs: number;
+    diagnostic?: boolean;
+    concurrency?: number;
+    service?: ServiceName;
+  },
+): Promise<CourtSlot> {
+  // O perfil de 2º grau tem ritmo e circuito próprios (`PUBLIC_<TRIBUNAL>_G2`).
+  const service = options.service ?? PUBLIC_COURT_DEFS[court].service;
+  const deadline = Date.now() + options.waitMs;
+  const id = randomUUID();
+  const concurrency = Math.max(1, Math.floor(options.concurrency ?? SEARCH_POLICY.concurrency));
+  for (;;) {
+    const wait = await db.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`INSERT INTO "ApiRateState" ("service", "updatedAt") VALUES (${service}::"ServiceName", now()) ON CONFLICT ("service") DO NOTHING`;
+        await tx.$queryRaw`SELECT "service" FROM "ApiRateState" WHERE "service" = ${service}::"ServiceName" FOR UPDATE`;
+        const state = await tx.apiRateState.findUniqueOrThrow({ where: { service } });
+        const now = Date.now();
+        // O "Testar conexão" passa pelo circuito aberto (é como ele fecha), mas não pela pausa.
+        if (!options.diagnostic && state.circuitOpenUntil && state.circuitOpenUntil.getTime() > now)
+          throw new PublicCourtError('CIRCUIT_OPEN', undefined, state.circuitOpenUntil.getTime() - now);
+        if (state.pausedUntil && state.pausedUntil.getTime() > now)
+          throw new PublicCourtError('RATE_LIMITED', undefined, state.pausedUntil.getTime() - now);
+        const active = slots(state.inFlight, now);
+        const nextAllowed = state.nextAllowedAt.getTime();
+        const full = active.length >= concurrency;
+        if (full || nextAllowed > now) {
+          // Vagas ocupadas: confere de novo em até 2 s (a consulta em andamento libera antes da validade).
+          const until = full ? Math.min(...active.map((slot) => slot.until)) : nextAllowed;
+          return Math.max(250, Math.min(until - now, 2_000));
+        }
+        await tx.apiRateState.update({
+          where: { service },
+          data: {
+            inFlight: [...active, { id, until: now + LEASE_MS }] as Prisma.InputJsonValue,
+            nextAllowedAt: new Date(now + options.intervalMs),
+          },
+        });
+        return 0;
+      },
+      { maxWait: 10_000, timeout: 15_000 },
+    );
+    if (wait === 0) break;
+    if (Date.now() + wait > deadline) throw new PublicCourtError('BUSY');
+    await sleep(wait);
+  }
+  return {
+    async release(outcome) {
+      await db
+        .$transaction(async (tx) => {
+          await tx.$queryRaw`SELECT "service" FROM "ApiRateState" WHERE "service" = ${service}::"ServiceName" FOR UPDATE`;
+          const state = await tx.apiRateState.findUnique({ where: { service } });
+          if (!state) return;
+          const now = Date.now();
+          const active = slots(state.inFlight, now);
+          if (!active.some((slot) => slot.id === id)) return;
+          const data: Prisma.ApiRateStateUpdateInput = {
+            inFlight: active.filter((slot) => slot.id !== id) as Prisma.InputJsonValue,
+          };
+          if (outcome.ok) {
+            data.consecutiveFailures = 0;
+            if (state.circuitOpenUntil) data.circuitOpenUntil = null;
+            data.circuitGeneration = 0;
+          } else if (outcome.code === 'RATE_LIMITED') {
+            // Retry-After é um mínimo do servidor; não encurtar nem uma pausa ainda vigente de outra vaga.
+            const retry = outcome.retryAfterMs;
+            const delay =
+              typeof retry === 'number' && Number.isFinite(retry) ? Math.max(60_000, retry) : CIRCUIT_BASE_MS;
+            data.pausedUntil = new Date(Math.max(state.pausedUntil?.getTime() ?? 0, now + delay));
+          } else if (CIRCUIT_FAILURES.has(outcome.code)) {
+            const failures = state.consecutiveFailures + 1;
+            data.consecutiveFailures = failures;
+            if (failures >= CIRCUIT_THRESHOLD) {
+              const opens = state.circuitGeneration;
+              data.circuitOpenUntil = new Date(
+                now + Math.min(CIRCUIT_MAX_MS, CIRCUIT_BASE_MS * 2 ** Math.min(opens, 5)),
+              );
+              data.circuitGeneration = opens + 1;
+              data.consecutiveFailures = 0;
+            }
+          }
+          await tx.apiRateState.update({ where: { service }, data });
+        })
+        .catch(() => undefined);
+    },
+  };
+}
+
+/** Situação do limitador para o painel (circuito aberto, pausa e falhas seguidas). */
+export async function courtLimiterState(
+  court: PublicCourt,
+  service: ServiceName = PUBLIC_COURT_DEFS[court].service,
+) {
+  const row = await db.apiRateState.findUnique({
+    where: { service },
+    select: { circuitOpenUntil: true, pausedUntil: true, consecutiveFailures: true },
+  });
+  const now = Date.now();
+  return {
+    circuitOpenUntil:
+      row?.circuitOpenUntil && row.circuitOpenUntil.getTime() > now
+        ? row.circuitOpenUntil.toISOString()
+        : null,
+    pausedUntil: row?.pausedUntil && row.pausedUntil.getTime() > now ? row.pausedUntil.toISOString() : null,
+    consecutiveFailures: row?.consecutiveFailures ?? 0,
+  };
+}

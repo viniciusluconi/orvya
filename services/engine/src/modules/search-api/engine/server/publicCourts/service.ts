@@ -1,0 +1,676 @@
+import type { PublicCourt, PublicLookupKind } from '@prisma/client';
+import { logServerFailure } from '../securityLog';
+import { getCaptchaConfig, twoCaptchaSolver, type CaptchaSolver } from './captcha';
+import { courtConcurrency, getPublicCourtConfig, type PublicCourtConfig } from './config';
+import { connectorFor, noReaderError, type ConnectorDeps } from './connectors';
+import {
+  appealCourtOf,
+  chosenCourtRoute,
+  courtGrade,
+  courtHasGrade,
+  gradeMovementKey,
+  gradeProfiles,
+  publicRetryAfterAccount,
+  publicRouteFromCnj,
+  PUBLIC_COURT_DEFS,
+  stripGradeMovementKey,
+  type AppealGrade,
+  type PublicGrade,
+  type PublicRoute,
+} from './courts';
+import { recordPublicEvent, todayCount } from './events';
+import { acquireCourtSlot } from './limiter';
+import {
+  CAPTCHA_REFUSAL_MESSAGES,
+  LOOKUP_RESERVE_SHARE,
+  reserveCaptchaTask,
+  type CaptchaPurpose,
+} from './captchaBudget';
+import type { FetchLike } from './session';
+import {
+  PUBLIC_ERROR_MESSAGES,
+  PublicCourtError,
+  type CaptchaTrace,
+  type PublicProcess,
+  type PublicCourtErrorCode,
+} from './types';
+import { publicCollectionKey, sharedPublicCollect, SHARED_TIMING } from './shared';
+import { readPublicProcess } from './payload';
+import { isAccountCourt } from './courtAccount';
+import { browserHostsOfProfiles, createBrowserFetch } from './browserFetch';
+import { appealFromMovements, appealHint, mergeAppeal } from './appeal';
+
+/**
+ * Ponto único das consultas públicas, usado pela Consultar processos (busca pelo número), pelo
+ * monitoramento e pelo "Testar conexão" do painel. Escolhe o conector pelo número CNJ, confere o
+ * interruptor e o teto diário, reserva a vez no limitador do tribunal, executa (com uma nova
+ * tentativa depois de falha passageira de rede ou recusa do firewall, e passando aos outros sistemas
+ * do tribunal quando um não encontra o número ou recusa o acesso) e grava o registro com o
+ * resultado do tribunal.
+ * Ordem das fontes do número: (1) a conta da plataforma no tribunal (consulta autenticada), quando
+ * configurada; (2) a consulta pública do mesmo tribunal, com o 2Captcha; (3) o JUS.BR, decidido por
+ * quem chama, que o anota no mesmo registro (`recordFallback`).
+ */
+
+export type PublicQueryContext = {
+  kind: PublicLookupKind;
+  tenantId: string | null;
+  /** Espera máxima pela vez no tribunal (ms). */
+  waitMs?: number;
+  knownKeys?: ReadonlySet<string>;
+  signal?: AbortSignal;
+  /** Testes: `fetch` e solver no lugar dos reais. */
+  fetch?: FetchLike;
+  /** Instante original da coleta externa, mantido ao reutilizar o cache. */
+  collectedAt?: Date;
+  solver?: CaptchaSolver | null;
+  preferredSystem?: PublicProcess['system'];
+  collectionId?: string;
+  /** Compatibilidade das tarefas pagas anteriores à versão atual do cache público. */
+  previousCollectionIds?: readonly string[];
+  /**
+   * Ignora a conta da plataforma: consulta pública do tribunal, com o 2Captcha. É a 2ª tentativa
+   * quando a consulta autenticada não conclui (`queryPublicCourt`).
+   */
+  publicOnly?: boolean;
+  /** Não usar uma coleta anterior ao sinal que antecipou este monitoramento. */
+  freshAfter?: Date | null;
+  /** "G1": só o 1º grau, sem a instância do recurso (teste do painel por grau). */
+  grade?: PublicGrade;
+  /**
+   * Só a instância do recurso escolhida na Consulta processual (modalidade "2º grau" ou "Turma
+   * recursal"): o conector dela (o próprio ou o TRF da seção) lê só essa instância, sem o 1º grau.
+   */
+  onlyGrade?: AppealGrade;
+  /** Instância do recurso já sabida por quem chama (monitoramento com sinal de instância superior). */
+  appealGrade?: AppealGrade;
+  /**
+   * Conector escolhido por quem chama (modalidade da Consulta processual, "Testar conexão"): no
+   * tribunal superior e no conselho (`national`), o número do recurso é o da origem e não diz o
+   * tribunal (`chosenCourtRoute`). Nos demais, vale o número.
+   */
+  court?: PublicCourt;
+  /** Recurso da coleta anterior (o sistema que respondeu vai primeiro). */
+  previousAppellate?: PublicProcess['appellate'];
+};
+
+export type PublicQueryResult = (
+  | { ok: true; court: PublicCourt; process: PublicProcess; eventId: string | null; captcha: CaptchaTrace }
+  | {
+      ok: false;
+      court: PublicCourt | null;
+      error: PublicCourtError;
+      eventId: string | null;
+      captcha: CaptchaTrace;
+    }
+) & { collectedAt?: Date; reused?: boolean; collectionId?: string; shareable?: boolean };
+
+const WAIT_MS: Record<PublicLookupKind, number> = {
+  // Quem pesquisa na tela espera pouco; o monitoramento devolve a vez e tenta noutra rodada.
+  LOOKUP: 20_000,
+  MONITORING: 3_000,
+  TEST: 30_000,
+  // Enriquecimento: rotina de fundo, como o monitoramento (devolve a vez e tenta depois).
+  ENRICHMENT: 3_000,
+};
+
+/** Teto da espera das rotinas de fundo pela vez do tribunal. */
+const BACKGROUND_WAIT_MAX_MS = 60_000;
+
+/**
+ * Espera pela vez no tribunal. Monitoramento e enriquecimento consultam um processo atrás do outro
+ * (`runMatterMonitoring`): esperam ao menos um intervalo do tribunal com a variação (até 25%) e
+ * folga, até 60 s, para a consulta seguinte não devolver a vez só porque a anterior acabou de sair.
+ */
+export function courtWaitMs(kind: PublicLookupKind, intervalMs: number, requested?: number): number {
+  const wait = requested ?? WAIT_MS[kind];
+  if (kind !== 'MONITORING' && kind !== 'ENRICHMENT') return wait;
+  return Math.max(wait, Math.min(BACKGROUND_WAIT_MAX_MS, Math.ceil(intervalMs * 1.25) + 5_000));
+}
+
+/**
+ * Teto diário do tribunal por finalidade: parte dele fica reservada à busca manual
+ * (`LOOKUP_RESERVE_SHARE`, item 2.3); monitoramento e enriquecimento param antes.
+ */
+export function dailyLimitFor(limit: number, kind: PublicLookupKind): number {
+  return kind === 'LOOKUP' ? limit : Math.floor(limit * (1 - LOOKUP_RESERVE_SHARE));
+}
+
+/** Espera antes da nova tentativa depois de falha passageira de rede (ajustável nos testes). */
+export const PUBLIC_QUERY_TIMING = { transientRetryMs: 3_000 };
+
+/**
+ * Solver do 2Captcha quando o conector permite e o 2Captcha está ativo; `null` caso contrário. A
+ * tarefa paga passa pelas salvaguardas do item 2.3 (`reserveCaptchaTask`): aprovação, finalidade,
+ * pausa e orçamento.
+ */
+export async function solverFor(
+  config: PublicCourtConfig,
+  signal?: AbortSignal,
+  collectionId?: string,
+  purpose: CaptchaPurpose = 'LOOKUP',
+  previousCollectionIds?: readonly string[],
+): Promise<CaptchaSolver | null> {
+  if (!config.captchaAuto) return null;
+  const captcha = await getCaptchaConfig();
+  return captcha.enabled && captcha.apiKey
+    ? twoCaptchaSolver(captcha.apiKey, {
+        signal,
+        collectionId,
+        previousCollectionIds,
+        async authorize() {
+          const [court, current] = await Promise.all([
+            getPublicCourtConfig(config.court, { fresh: true }),
+            getCaptchaConfig({ fresh: true }),
+          ]);
+          return court.enabled && court.captchaAuto && current.enabled && current.apiKey === captcha.apiKey;
+        },
+        async reserve(challenge, context) {
+          const result = await reserveCaptchaTask({
+            court: context.court,
+            kind: challenge.kind,
+            purpose,
+            collectionId,
+            system: context.system,
+          });
+          return 'refused' in result ? { refused: CAPTCHA_REFUSAL_MESSAGES[result.refused] } : result;
+        },
+      })
+    : null;
+}
+
+/**
+ * Conector e instância do número com o conector ativo agora (`null`: sem conector, desativado, sem
+ * leitor ou, no 2º grau, com a leitura do recurso desligada no cartão).
+ */
+export async function activePublicRoute(digits: string): Promise<PublicRoute | null> {
+  const route = publicRouteFromCnj(digits);
+  // Portal sem leitor (`noReader`): a busca vai direto ao JUS.BR, mesmo com o conector ligado.
+  if (!route || PUBLIC_COURT_DEFS[route.court].noReader) return null;
+  const config = await getPublicCourtConfig(route.court);
+  if (!config.enabled) return null;
+  return route.grade === courtGrade(route.court) || config.appellate ? route : null;
+}
+
+/** Conector e instância da coleta: o escolhido por quem chama (`context.court`) ou o do número. */
+function queryRoute(digits: string, context: Pick<PublicQueryContext, 'court'>): PublicRoute | null {
+  return context.court ? chosenCourtRoute(context.court, digits) : publicRouteFromCnj(digits);
+}
+
+const unsupported = (court: PublicCourt | null): PublicQueryResult => ({
+  ok: false,
+  court,
+  error: new PublicCourtError('NOT_SUPPORTED'),
+  eventId: null,
+  captcha: 'NONE',
+});
+
+/**
+ * Coleta do número no tribunal. 1º grau: os perfis do conector e, com recurso em andamento
+ * (`appeal.ts`: remessa nos andamentos ou sinal já conhecido do número) e a leitura do recurso
+ * ligada, a instância do recurso no conector dele (o próprio ou o TRF da seção), juntada ao 1º grau.
+ * Origem "0000": só o 2º grau. Cada instância tem a sua vaga no limitador, o seu registro e a sua
+ * resolução paga de CAPTCHA; falha no recurso deixa o 1º grau valer, com a coleta parcial.
+ */
+/** Configuração do conector para a coleta; com `publicOnly`, sem a conta da plataforma. */
+async function courtConfigFor(court: PublicCourt, context: PublicQueryContext): Promise<PublicCourtConfig> {
+  const config = await getPublicCourtConfig(court);
+  return context.publicOnly ? { ...config, useAccount: false } : config;
+}
+
+async function externalPublicQuery(digits: string, context: PublicQueryContext): Promise<PublicQueryResult> {
+  const route = queryRoute(digits, context);
+  if (!route) return unsupported(null);
+  // Portal sem leitor (`noReader`): nada sai para o tribunal nem ocupa a vaga ou o
+  // circuito; a busca e o monitoramento passam ao JUS.BR, sem registro de sucesso do tribunal.
+  if (PUBLIC_COURT_DEFS[route.court].noReader)
+    return {
+      ok: false,
+      court: route.court,
+      error: noReaderError(PUBLIC_COURT_DEFS[route.court]),
+      eventId: null,
+      captcha: 'NONE',
+    };
+  const config = await courtConfigFor(route.court, context);
+  if (context.onlyGrade) {
+    // Número do 1º grau: o recurso fica no conector do recurso (o próprio ou o TRF da seção).
+    const target = route.grade === 'G1' ? appealCourtOf(route.court) : route.court;
+    if (!courtHasGrade(target, context.onlyGrade) || !gradeProfiles(target, context.onlyGrade, digits).length)
+      return unsupported(target);
+    const targetConfig = target === route.court ? config : await courtConfigFor(target, context);
+    if (!targetConfig.appellate && courtGrade(target) === 'G1' && context.kind !== 'TEST')
+      return unsupported(target);
+    return gradeQuery(target, context.onlyGrade, digits, context, targetConfig);
+  }
+  if (route.grade !== courtGrade(route.court)) {
+    if (!config.appellate && context.kind !== 'TEST') return unsupported(route.court);
+    return gradeQuery(route.court, route.grade, digits, context, config);
+  }
+  const first = await gradeQuery(route.court, route.grade, digits, context, config);
+  if (!first.ok || route.grade !== 'G1' || context.grade === 'G1') return first;
+  const appealCourt = appealCourtOf(route.court);
+  const grade =
+    context.appealGrade ?? appealFromMovements(first.process.movements) ?? (await appealHint(digits));
+  if (!grade) return first;
+  const appealConfig = appealCourt === route.court ? config : await courtConfigFor(appealCourt, context);
+  if (!appealConfig.enabled || (!appealConfig.appellate && courtGrade(appealCourt) === 'G1')) return first;
+  // A remessa nem sempre diz a instância ("Remetidos os Autos para o Tribunal de Justiça/Colégio
+  // Recursal", no TJSP): a indicada primeiro e, sem o número nela, a outra, quando o conector tem
+  // perfil próprio de cada uma.
+  const grades = (grade === 'TR' ? (['TR', 'G2'] as const) : (['G2', 'TR'] as const)).filter((item, index) =>
+    index === 0
+      ? gradeProfiles(appealCourt, item).length > 0
+      : courtHasGrade(appealCourt, item) && courtGrade(appealCourt) !== item,
+  );
+  const previous = context.previousAppellate;
+  let captcha: CaptchaTrace = first.captcha;
+  let second: PublicQueryResult | null = null;
+  for (const item of grades) {
+    second = await gradeQuery(
+      appealCourt,
+      item,
+      digits,
+      { ...context, preferredSystem: previous?.grade === item ? previous.system : undefined },
+      appealConfig,
+    );
+    captcha = [captcha, second.captcha].includes('SOLVED')
+      ? 'SOLVED'
+      : [captcha, second.captcha].includes('REUSED')
+        ? 'REUSED'
+        : captcha;
+    if (second.ok || second.error.code !== 'NOT_FOUND') break;
+  }
+  if (!second) return first;
+  // Uma instância lida com conta torna o resultado inteiro individual (fora do cache compartilhado).
+  const shareable = first.shareable !== false && second.shareable !== false;
+  if (second.ok) {
+    // O recurso lido noutro conector (TRF da seção) entra com o tribunal do 1º grau na capa.
+    return { ...first, process: mergeAppeal(first.process, second.process), captcha, shareable };
+  }
+  // Recurso não encontrado: os autos podem ter voltado sem andamento de volta; o 1º grau vale.
+  if (
+    second.error.code === 'NOT_FOUND' ||
+    second.error.code === 'DISABLED' ||
+    second.error.code === 'NOT_SUPPORTED'
+  )
+    return { ...first, captcha, shareable };
+  return { ...first, process: { ...first.process, movementsComplete: false }, captcha, shareable };
+}
+
+/** Uma instância do número no conector: vaga, perfis, resolução de CAPTCHA, registro e circuito. */
+async function gradeQuery(
+  court: PublicCourt,
+  grade: PublicGrade,
+  digits: string,
+  context: PublicQueryContext,
+  config: PublicCourtConfig,
+): Promise<PublicQueryResult> {
+  if (!config.enabled && context.kind !== 'TEST')
+    return { ok: false, court, error: new PublicCourtError('DISABLED'), eventId: null, captcha: 'NONE' };
+  if (
+    context.kind !== 'TEST' &&
+    config.dailyLimit > 0 &&
+    (await todayCount(court)) >= dailyLimitFor(config.dailyLimit, context.kind)
+  )
+    return { ok: false, court, error: new PublicCourtError('DAILY_LIMIT'), eventId: null, captcha: 'NONE' };
+  const definitions = gradeProfiles(court, grade, digits, {
+    useAccount: config.useAccount,
+    preferredSystem: context.preferredSystem,
+  });
+  if (!definitions.length) return unsupported(court);
+  // Ritmo e circuito da instância: o serviço do perfil (`PUBLIC_<TRIBUNAL>_G2` no 2º grau).
+  const service = definitions[0].service;
+
+  let slot;
+  try {
+    slot = await acquireCourtSlot(court, {
+      intervalMs: config.intervalSeconds * 1000,
+      waitMs: courtWaitMs(context.kind, config.intervalSeconds * 1000, context.waitMs),
+      diagnostic: context.kind === 'TEST',
+      concurrency: courtConcurrency(config, grade),
+      service,
+    });
+  } catch (error) {
+    // Vez não obtida (circuito, pausa, fila): nada saiu para o tribunal, nada é registrado.
+    if (error instanceof PublicCourtError) return { ok: false, court, error, eventId: null, captcha: 'NONE' };
+    throw error;
+  }
+
+  const trace: ConnectorDeps['trace'] = { captcha: 'NONE', httpRequests: 0 };
+  // Hosts atrás de firewall que recusa o cliente do Node (TRF3, eproc do TRF6, TJPB, TJRN) saem pelo
+  // navegador; com a conta, o host do sistema fica com o `fetch` da sessão autenticada.
+  const account = config.useAccount && isAccountCourt(court);
+  const browser = createBrowserFetch(
+    account ? new Set<string>() : browserHostsOfProfiles(definitions),
+    (url, init) => fetch(url, init),
+  );
+  const started = Date.now();
+  const cpuBefore = process.cpuUsage();
+  const rssBefore = process.memoryUsage().rss;
+  let complete: boolean | null = null;
+  let failure: PublicCourtError | null = null;
+  try {
+    const deps: ConnectorDeps = {
+      court,
+      config,
+      solver:
+        context.solver !== undefined
+          ? context.solver
+          : await solverFor(
+              config,
+              context.signal,
+              context.collectionId,
+              context.kind,
+              context.previousCollectionIds,
+            ),
+      // As chaves gravadas do 2º grau trazem o grau; o leitor compara com as que monta, sem ele.
+      knownKeys:
+        context.knownKeys && grade !== 'G1'
+          ? new Set([...context.knownKeys].map((key) => stripGradeMovementKey(key, grade)))
+          : context.knownKeys,
+      signal: context.signal,
+      fetch: Object.assign(
+        async (url: URL, init: RequestInit) => {
+          trace.httpRequests = (trace.httpRequests ?? 0) + 1;
+          return context.fetch ? context.fetch(url, init) : browser.fetch(url, init);
+        },
+        context.fetch ? {} : { timeoutMs: browser.fetch.timeoutMs },
+      ),
+      trace,
+    };
+    // Uma resolução paga de CAPTCHA por instância da coleta.
+    let solves = 0;
+    const originalSolver = deps.solver;
+    if (originalSolver)
+      deps.solver = {
+        ...originalSolver,
+        solve(challenge, solverContext) {
+          if (solves++ > 0)
+            throw new PublicCourtError('CAPTCHA_REQUIRED', 'Limite de resolução desta coleta atingido.');
+          return originalSolver.solve(challenge, solverContext);
+        },
+      };
+    const connector = connectorFor(court);
+    const run = async () => {
+      // A vaga do tribunal serializa esta conferência com a finalização da consulta anterior.
+      if (
+        context.kind !== 'TEST' &&
+        config.dailyLimit > 0 &&
+        (await todayCount(court)) >= dailyLimitFor(config.dailyLimit, context.kind)
+      )
+        throw new PublicCourtError('DAILY_LIMIT');
+      // Perfil que recusou o acesso: o "não encontrado" dos seguintes não prova que o número não existe.
+      let blocked: PublicCourtError | null = null;
+      for (const [index, definition] of definitions.entries()) {
+        const last = index === definitions.length - 1;
+        try {
+          const process = readPublicProcess(
+            withGrade(await connector(digits, { ...deps, definition }), grade),
+          );
+          if (!process || process.court !== court || process.digits !== digits)
+            throw new PublicCourtError('INVALID_RESPONSE');
+          if (/migrad/i.test(process.status ?? '') && !last) continue;
+          return process;
+        } catch (error) {
+          const code = error instanceof PublicCourtError ? error.code : null;
+          if (code === 'BLOCKED' && !last) {
+            blocked ??= error as PublicCourtError;
+            continue;
+          }
+          if (code === 'NOT_FOUND' && last && blocked) throw blocked;
+          if (code !== 'NOT_FOUND' || last) throw error;
+        }
+      }
+      throw blocked ?? new PublicCourtError('NOT_FOUND');
+    };
+    let process: PublicProcess | null = null;
+    for (let attempt = 1; ; attempt++) {
+      try {
+        process = await run();
+        break;
+      } catch (error) {
+        if (context.signal?.aborted) {
+          failure = new PublicCourtError('TIMEOUT');
+          throw error;
+        }
+        const known = error instanceof PublicCourtError ? error : null;
+        if (!known) logServerFailure(`publicCourts/${court}`, error);
+        const current = known ?? new PublicCourtError('INVALID_RESPONSE');
+        // Recusa do firewall também repete uma vez: no TJRJ, parte dos acessos ao eproc volta 403.
+        if (
+          solves === 0 &&
+          attempt < 2 &&
+          (current.code === 'UNAVAILABLE' || current.code === 'TIMEOUT' || current.code === 'BLOCKED')
+        ) {
+          await new Promise((resolve) => setTimeout(resolve, PUBLIC_QUERY_TIMING.transientRetryMs));
+          continue;
+        }
+        failure = current;
+        break;
+      }
+    }
+
+    if (failure?.code === 'DAILY_LIMIT')
+      return { ok: false, court, error: failure, eventId: null, captcha: 'NONE' };
+    const durationMs = Date.now() - started;
+    const base = {
+      court,
+      kind: context.kind,
+      durationMs,
+      captcha: trace.captcha,
+      httpRequests: trace.httpRequests,
+      tenantId: context.tenantId,
+      numberDigits: digits,
+      grade,
+      service,
+    };
+    if (process) {
+      complete = process.movementsComplete;
+      const eventId = await recordPublicEvent({
+        ...base,
+        outcome: 'SUCCESS',
+        movements: process.movements.length,
+        message: process.movementsComplete ? null : 'Coleta parcial dos andamentos públicos.',
+      });
+      return { ok: true, court, process, eventId, captcha: trace.captcha, shareable: !account };
+    }
+    const error = failure ?? new PublicCourtError('INVALID_RESPONSE');
+    const eventId = await recordPublicEvent({
+      ...base,
+      outcome: error.code === 'NOT_FOUND' ? 'NOT_FOUND' : 'ERROR',
+      errorCode: error.code === 'NOT_FOUND' ? null : error.code,
+      // "Não encontrado" só guarda a mensagem própria (ex.: segredo de justiça).
+      message:
+        error.code === 'NOT_FOUND' && error.message === PUBLIC_ERROR_MESSAGES.NOT_FOUND
+          ? null
+          : error.message,
+    });
+    return { ok: false, court, error, eventId, captcha: trace.captcha, shareable: !account };
+  } finally {
+    // Amostras do processo (incluem outras consultas concorrentes), sem CNJ, escritório ou credenciais.
+    const cpu = process.cpuUsage(cpuBefore);
+    const memory = process.memoryUsage();
+    console.error(
+      '[publicCourts]',
+      JSON.stringify({
+        court,
+        grade,
+        kind: context.kind,
+        durationMs: Date.now() - started,
+        httpRequests: trace.httpRequests,
+        complete,
+        error: failure?.code ?? null,
+        processCpuMs: Math.round((cpu.user + cpu.system) / 1000),
+        rssMb: Math.round(memory.rss / 1_048_576),
+        rssDeltaMb: Math.round((memory.rss - rssBefore) / 1_048_576),
+        heapMb: Math.round(memory.heapUsed / 1_048_576),
+      }),
+    );
+    await browser.close();
+    await slot.release(
+      failure && failure.code !== 'NOT_FOUND'
+        ? { ok: false, code: failure.code, retryAfterMs: failure.retryAfterMs }
+        : { ok: true },
+    );
+  }
+}
+
+/**
+ * Marca a instância no processo lido: no 2º grau e na turma recursal, o grau na capa e nos
+ * andamentos e o grau nas chaves (`gradeMovementKey`); o 1º grau fica como sempre foi gravado.
+ */
+function withGrade(process: PublicProcess, grade: PublicGrade): PublicProcess {
+  if (grade === 'G1') return process;
+  return {
+    ...process,
+    grade,
+    movements: process.movements.map((movement) => ({
+      ...movement,
+      key: gradeMovementKey(movement.key, grade),
+      grade,
+    })),
+  };
+}
+
+/** Coleta externa única por CNJ/sistema entre escritórios e instâncias; TEST mantém diagnóstico real. */
+export async function queryPublicCourt(
+  digits: string,
+  context: PublicQueryContext,
+): Promise<PublicQueryResult> {
+  const route = queryRoute(digits, context);
+  if (!route || context.kind === 'TEST') return externalPublicQuery(digits, context);
+  const court = route.court;
+  // Só a instância do recurso: quem responde é o conector dela (o TRF da seção, no 1º grau federal).
+  const answering = context.onlyGrade && route.grade === 'G1' ? appealCourtOf(court) : court;
+  const config = await getPublicCourtConfig(court);
+  if (!config.enabled) return externalPublicQuery(digits, context);
+  // Conta do próprio tribunal: toda leitura dele é autenticada, sem passar pelo cache. A conta do
+  // tribunal do recurso (JFPR → TRF4) só é usada quando o recurso é de fato lido: o resultado dessa
+  // leitura sai `shareable: false` (`gradeQuery`, combinado acima) e o `sharedPublicCollect` o
+  // entrega só a quem coletou, sem gravar. Assim o cache nunca recebe dado autenticado, e o 1º
+  // grau sem recurso continua compartilhado.
+  if (isAccountCourt(court) && config.useAccount && !context.publicOnly) {
+    // 1º: a conta da plataforma no tribunal.
+    const authenticated = { ...(await externalPublicQuery(digits, context)), collectedAt: new Date(), shareable: false };
+    if (authenticated.ok || !publicRetryAfterAccount(court, authenticated.error)) return authenticated;
+    // 2º: a consulta pública do mesmo tribunal, com o 2Captcha. Só se ela também falhar quem chama
+    // passa ao JUS.BR (3º). Fora dele: o tribunal que só a conta lê e o processo em segredo de justiça.
+    return queryPublicCourt(digits, { ...context, publicOnly: true });
+  }
+  const parameters = (version: string) => [
+    version,
+    config.maxMovementPages,
+    config.appellate,
+    context.grade ?? null,
+    context.appealGrade ?? null,
+    PUBLIC_COURT_DEFS[court].baseUrl,
+    PUBLIC_COURT_DEFS[court].alternatives ?? [],
+    ...(context.onlyGrade ? [{ onlyGrade: context.onlyGrade }] : []),
+  ];
+  try {
+    const result = await sharedPublicCollect<PublicQueryResult>({
+      // v4 não lê payloads antigos sem prova de publicidade de todas as instâncias consultadas.
+      source: court,
+      digits,
+      parameters: parameters('public-v4'),
+      kind: context.kind,
+      tenantId: context.tenantId,
+      waitMs: context.waitMs ?? 200_000,
+      signal: context.signal,
+      freshAfter: context.freshAfter,
+      validate(value) {
+        if (!value || typeof value !== 'object') return null;
+        const stored = value as Record<string, unknown>;
+        if (stored.shareable !== true) return null;
+        if (
+          stored.court !== answering ||
+          !['NONE', 'SOLVED', 'FAILED', 'SKIPPED', 'REUSED'].includes(String(stored.captcha))
+        )
+          return null;
+        const eventId = typeof stored.eventId === 'string' ? stored.eventId : null;
+        const captcha = stored.captcha as CaptchaTrace;
+        if (stored.ok === true) {
+          const process = readPublicProcess(stored.process);
+          return process && process.digits === digits
+            ? { ok: true, court: answering, process, eventId, captcha, shareable: true }
+            : null;
+        }
+        if (stored.ok !== false || !stored.error || typeof stored.error !== 'object') return null;
+        const error = stored.error as Record<string, unknown>;
+        if (typeof error.code !== 'string' || !(error.code in PUBLIC_ERROR_MESSAGES)) return null;
+        return {
+          ok: false,
+          court: answering,
+          eventId,
+          captcha,
+          shareable: true,
+          error: new PublicCourtError(
+            error.code as PublicCourtErrorCode,
+            undefined,
+            typeof error.retryAfterMs === 'number' ? error.retryAfterMs : null,
+          ),
+        };
+      },
+      ttl: (value) =>
+        value.ok
+          ? value.process.movementsComplete
+            ? SHARED_TIMING.monitoringAgeMs
+            : 60_000
+          : Math.max(
+              60_000,
+              Math.min(
+                86_400_000,
+                value.error.retryAfterMs ??
+                  (value.error.code === 'AUTH_REQUIRED'
+                    ? 86_400_000
+                    : ['NOT_FOUND', 'CAPTCHA_FAILED', 'INVALID_RESPONSE'].includes(value.error.code)
+                      ? 900_000
+                      : 60_000),
+              ),
+            ),
+      captcha: (value) => value.captcha === 'SOLVED' || value.captcha === 'REUSED',
+      shareable: (value) => value.shareable === true,
+      async task(signal, previous, collectionId) {
+        const full = previous?.ok && previous.process.movementsComplete ? previous.process : null;
+        const previousCollectionId = publicCollectionKey(court, digits, [
+          'public-v2',
+          config.maxMovementPages,
+          PUBLIC_COURT_DEFS[court].baseUrl,
+          PUBLIC_COURT_DEFS[court].alternatives ?? [],
+        ]);
+        const value = await externalPublicQuery(digits, {
+          ...context,
+          signal,
+          collectionId,
+          waitMs: 20_000,
+          previousCollectionIds: [
+            previousCollectionId,
+            publicCollectionKey(court, digits, parameters('public-v3')),
+          ],
+          preferredSystem: full?.system,
+          previousAppellate: full?.appellate,
+          knownKeys: full ? new Set(full.movements.map((movement) => movement.key)) : undefined,
+        });
+        if (!value.ok) return { ...value, shareable: value.shareable !== false };
+        const process = readPublicProcess(value.process);
+        if (!process) throw new PublicCourtError('INVALID_RESPONSE');
+        if (full && full.system === process.system && process.movementsComplete) {
+          const movements = new Map(full.movements.map((movement) => [movement.key, movement]));
+          for (const movement of process.movements) movements.set(movement.key, movement);
+          process.movements = [...movements.values()].sort((a, b) => b.at.localeCompare(a.at));
+        }
+        return { ...value, process };
+      },
+    });
+    return {
+      ...result.value,
+      collectedAt: result.collectedAt,
+      reused: result.reused,
+      collectionId: result.collectionId,
+    };
+  } catch (error) {
+    if (context.signal?.aborted) throw error;
+    if (!(error instanceof PublicCourtError)) throw error;
+    return { ok: false, court, error, eventId: null, captcha: 'NONE' };
+  }
+}

@@ -1,0 +1,34 @@
+outro processo Silva=cmw9u1ld74i5907pf15w3lu7x  doc compartilhado de outro cliente=  oliveira=cmw9u1vwp4jq107pft9w3mg7e/cmw9u27if4lcw07pfgfq67t3z
+GET /portal/me                                          HTTP 200
+GET /portal/matters                                     HTTP 200  ids="id":"cmw9u1kva4i3807pf76kjez1h" "id":"cmw9u1o9d4ig907pfq9je0kcv" 
+GET /portal/matters/<próprio>                          HTTP 200  movs=4 docs=cmw9u27654l8507pfza356cle 
+   movimentos compartilhados no banco: 4
+GET /portal/matters/<outro processo Silva>              HTTP 404
+GET /portal/matters/<processo Oliveira>                 HTTP 404
+GET /portal/documents/<não compartilhado>/download     HTTP 404
+GET /portal/documents/<compartilhado próprio>/download HTTP 200
+GET /portal/documents/<de outro cliente>/download       HTTP 404
+GET /portal/documents/<Oliveira>/download               HTTP 404
+GET /portal/invoices                                    HTTP 200  clientIds=1
+   faturas no banco para o contato: 1  total escritório: 3
+-- sessão de portal em rotas de escritório (esperado 404)
+   /matters                                           HTTP 404
+   /contacts                                          HTTP 404
+   /contacts/cmw9u1jvf4hxq07pfiu9d05gd                HTTP 404
+   /documents/cmw9u27654l8507pfza356cle               HTTP 404
+   /activities                                        HTTP 404
+   /workspace/summary                                 HTTP 404
+   /office                                            HTTP 404
+   /events/stream                                     HTTP 404
+   /me/profile                                        HTTP 404
+   /auth/sessions                                     HTTP 404
+   /search?q=a                                        HTTP 404
+   /lookups/members                                   HTTP 404
+   PUT /contacts/cmw9u1jvf4hxq07pfiu9d05gd            HTTP 404
+   POST /auth/switch-tenant                           HTTP 404
+-- sessão de escritório em rotas de portal (esperado 404)
+   /portal/me                                         HTTP 404
+   /portal/matters                                    HTTP 404
+   /portal/matters/cmw9u1kva4i3807pf76kjez1h          HTTP 404
+   /portal/invoices                                   HTTP 404
+   /portal/documents/cmw9u27654l8507pfza356cle/download HTTP 404

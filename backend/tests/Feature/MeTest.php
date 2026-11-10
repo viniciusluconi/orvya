@@ -1,0 +1,168 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Core\Context\Ctx;
+use App\Core\Errors\AppError;
+use App\Models\UserPreference;
+use App\Modules\Me\MeService;
+use Tests\TestCase;
+
+class MeTest extends TestCase
+{
+    use AcessoFixtures;
+
+    private const PNG_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        app(\App\Core\Services\StorageService::class)->ensureBucket();
+    }
+
+    public function test_perfil_le_atualiza_e_valida(): void
+    {
+        ['agent' => $a, 'email' => $email] = $this->escritorio();
+        $a->get('/me/profile')->assertOk()->assertJsonPath('email', $email);
+        $name = 'Dra. Ana '.self::uid();
+        $p = $a->put('/me/profile', ['name' => $name, 'nickname' => 'Aninha', 'gender' => 'FEMALE']);
+        $p->assertOk()->assertJsonPath('nickname', 'Aninha')->assertJsonPath('gender', 'FEMALE');
+        $a->get('/auth/me')->assertJsonPath('user.gender', 'FEMALE');
+        // Atualizar outros campos não apaga a escolha já salva.
+        $a->put('/me/profile', ['name' => $name, 'nickname' => 'Ana'])->assertJsonPath('gender', 'FEMALE');
+        $a->get('/auth/me')->assertJsonPath('user.name', $name);
+        $a->put('/me/profile', ['name' => ''])->assertStatus(422);
+        $a->put('/me/profile', ['name' => $name, 'gender' => null])->assertOk()->assertJsonPath('gender', null);
+    }
+
+    public function test_foto_upload_download_formato_invalido_e_avatar_de_membro(): void
+    {
+        ['agent' => $a, 'tenant' => $tenant, 'user' => $user] = $this->escritorio();
+        $png = base64_decode(self::PNG_BASE64);
+        $a->get('/me/photo')->assertStatus(404);
+        $up = $a->upload('/me/photo', 'file', $png, 'foto.png', 'image/png');
+        $up->assertOk()->assertJsonPath('hasPhoto', true);
+        $get = $a->get('/me/photo');
+        $get->assertOk();
+        $this->assertStringContainsString('image/png', $get->headers->get('Content-Type'));
+        $this->assertSame($png, $get->streamedContent());
+        $this->assertEqualsCanonicalizing(['private', 'max-age=60'], array_map('trim', explode(',', (string) $get->headers->get('Cache-Control'))));
+        $this->assertSame('nosniff', $get->headers->get('X-Content-Type-Options'));
+        $a->upload('/me/photo', 'file', 'texto', 'foto.txt', 'text/plain')->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'file');
+
+        $m = $this->membro($tenant->id, 'COLLABORATOR');
+        $m['agent']->get("/users/{$user->id}/photo")->assertOk();
+        $other = $this->escritorio();
+        $other['agent']->get("/users/{$user->id}/photo")->assertStatus(404);
+        $a->del('/me/photo')->assertStatus(204);
+        $a->get('/me/photo')->assertStatus(404);
+    }
+
+    public function test_foto_por_put_e_trocada_e_arquivo_grande_recusado(): void
+    {
+        ['agent' => $a, 'user' => $user] = $this->escritorio();
+        $tmp = tempnam(sys_get_temp_dir(), 'put');
+        file_put_contents($tmp, base64_decode(self::PNG_BASE64));
+        $file = new \Illuminate\Http\UploadedFile($tmp, 'foto.png', 'image/png', null, true);
+        $put = $this->call('PUT', '/api/v1/me/photo', [], $a->cookies, ['file' => $file], ['HTTP_ACCEPT' => 'application/json', 'HTTP_X_CSRF_TOKEN' => $a->csrf, 'CONTENT_TYPE' => 'multipart/form-data; boundary=x']);
+        $put->assertOk()->assertJsonPath('hasPhoto', true);
+        $firstKey = \App\Models\User::admin()->find($user->id)->photoKey;
+        $this->assertStringStartsWith("platform/avatars/{$user->id}/", $firstKey);
+        // Trocar a foto remove o objeto anterior.
+        $a->upload('/me/photo', 'file', base64_decode(self::PNG_BASE64), 'outra.png', 'image/png')->assertOk();
+        $this->assertNull(app(\App\Core\Services\StorageService::class)->size($firstKey));
+        $a->upload('/me/photo', 'file', str_repeat('x', 5 * 1024 * 1024 + 1), 'grande.png', 'image/png')->assertStatus(413);
+        $a->post('/me/photo', ['x' => 1])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.message', 'Selecione uma imagem.');
+    }
+
+    public function test_preferencias_fuso_matriz_de_notificacoes_e_widgets(): void
+    {
+        ['agent' => $a] = $this->escritorio();
+        $a->get('/me/preferences')->assertJsonPath('timezone', 'America/Sao_Paulo');
+        $p = $a->put('/me/preferences', ['timezone' => 'America/Manaus', 'notificationPrefs' => ['email' => ['publications' => false], 'publications' => 'ALERTS_ONLY'], 'widgetsConfig' => ['showNumbersWidget' => false]]);
+        $p->assertOk()->assertJsonPath('timezone', 'America/Manaus');
+        $this->assertFalse($p->json('notificationPrefs.email.publications'));
+        $this->assertTrue($p->json('notificationPrefs.email.tasks'));
+        $this->assertSame('ALERTS_ONLY', $p->json('notificationPrefs.publications'));
+        $this->assertFalse($p->json('widgetsConfig.showNumbersWidget'));
+        $this->assertTrue($p->json('widgetsConfig.showActivitiesWidget'));
+        $a->put('/me/preferences', ['timezone' => 'Marte/Olympus'])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.message', 'Fuso horário inválido');
+        $a->put('/me/preferences', ['timezone' => 'america/sao_paulo'])->assertOk();
+        $a->put('/me/preferences', ['widgetsConfig' => ['x' => 'nao-booleano']])->assertStatus(422);
+    }
+
+    public function test_impersonacao_nao_entrega_a_url_do_calendario_nem_gira_o_token(): void
+    {
+        ['tenant' => $tenant, 'user' => $user] = $this->escritorio();
+        $token = UserPreference::admin()->find($user->id)->icalToken;
+        $service = app(MeService::class);
+        foreach (['icalUrlGet', 'rotateIcal'] as $method) {
+            try {
+                Ctx::runAsTenant($tenant->id, static fn () => $service->{$method}(), ['userId' => $user->id, 'impersonatedBy' => 'suporte']);
+                $this->fail("$method não deveria responder em impersonação.");
+            } catch (AppError $e) {
+                $this->assertSame(404, $e->status);
+            }
+        }
+        $this->assertSame($token, UserPreference::admin()->find($user->id)->icalToken);
+    }
+
+    public function test_dicas_onboarding_e_url_ical_com_rotacao(): void
+    {
+        ['agent' => $a, 'user' => $user] = $this->escritorio();
+        $d = $a->post('/me/help-tips/matters-list/dismiss');
+        $d->assertOk();
+        $this->assertContains('matters-list', $d->json('helpTipsSeen'));
+        $a->post('/me/help-tips/matters-list/dismiss')->assertOk();
+        $o = $a->post('/me/onboarding/kanban/move-card');
+        $o->assertOk();
+        $this->assertNotEmpty($o->json('state.kanban.move-card'));
+        $this->assertNotEmpty($a->get('/me/onboarding')->json('state.kanban.move-card'));
+        $this->assertSame(['matters-list'], $a->get('/me/onboarding')->json('helpTipsSeen'));
+        $i = $a->get('/me/ical-url');
+        $i->assertOk();
+        $this->assertMatchesRegularExpression('/\/api\/v1\/ical\/.+\.ics$/', $i->json('url'));
+        $this->assertStringStartsWith('webcal:', $i->json('webcalUrl'));
+        $r = $a->post('/me/ical-url/rotate');
+        $this->assertNotSame($i->json('url'), $r->json('url'));
+        $this->assertSame($r->json('url'), $a->get('/me/ical-url')->json('url'));
+        $this->assertMatchesRegularExpression('/^[\w-]{43}$/', UserPreference::admin()->find($user->id)->icalToken);
+    }
+
+    public function test_onboarding_e_dicas_nao_vazam_entre_escritorios_do_mesmo_usuario(): void
+    {
+        ['tenant' => $tenant, 'user' => $user] = $this->escritorio();
+        $other = $this->escritorio();
+        $service = app(MeService::class);
+        $inTenant = static fn (string $id, callable $fn) => Ctx::runAsTenant($id, $fn, ['userId' => $user->id]);
+        $inTenant($tenant->id, static fn () => $service->completeOnboardingStep('contacts', 'create'));
+        $inTenant($tenant->id, static fn () => $service->dismissHelpTip('coach.contacts'));
+        $outro = $inTenant($other['tenant']->id, static fn () => $service->onboarding());
+        $this->assertInstanceOf(\stdClass::class, $outro['state']);
+        $this->assertSame([], $outro['helpTipsSeen']);
+        $mesmo = $inTenant($tenant->id, static fn () => $service->onboarding());
+        $this->assertNotEmpty($mesmo['state']['contacts']['create']);
+        $this->assertSame(['coach.contacts'], $mesmo['helpTipsSeen']);
+    }
+
+    /** Defeito preservado do original: as rotas dispensam escritório, mas o serviço exige o `tenantId` do contexto. */
+    public function test_dicas_e_onboarding_sem_escritorio_ativo_respondem_500(): void
+    {
+        ['agent' => $a, 'user' => $user] = $this->superAdmin();
+        $this->assertNull(\App\Models\Session::admin()->where('userId', $user->id)->value('tenantId'));
+        $a->get('/me/onboarding')->assertStatus(500)->assertJsonPath('error.code', 'INTERNAL');
+        $a->post('/me/help-tips/matters-list/dismiss')->assertStatus(500)->assertJsonPath('error.code', 'INTERNAL');
+        $a->post('/me/onboarding/kanban/move-card')->assertStatus(500)->assertJsonPath('error.code', 'INTERNAL');
+    }
+
+    public function test_preferencias_sao_criadas_uma_unica_vez_quando_ausentes(): void
+    {
+        ['agent' => $a, 'user' => $user] = $this->escritorio();
+        UserPreference::admin()->where('userId', $user->id)->delete();
+        $first = $a->get('/me/preferences')->assertOk();
+        $second = $a->get('/me/preferences')->assertOk();
+        $this->assertSame($first->json('icalToken'), $second->json('icalToken'));
+        $this->assertSame(1, UserPreference::admin()->where('userId', $user->id)->count());
+        $this->assertSame([], $first->json('helpTipsSeen'));
+    }
+}

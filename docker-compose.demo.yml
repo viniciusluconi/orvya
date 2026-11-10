@@ -1,0 +1,5 @@
+# Servidor demo.orvya.net: Vite em HMR atrás do nginx do host (TLS). Libera o host público e o HMR por wss.
+services:
+  web-dev:
+    environment:
+      DEV_APP_URL: https://demo.orvya.net

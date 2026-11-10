@@ -1,0 +1,618 @@
+import { useRecordSelection } from '@/components/BulkTable';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { usePagedQuery } from '@/lib/usePagedQuery';
+import {
+  Icon,
+  Checkbox,
+  IconButton,
+  Button,
+  Dropdown,
+  EmptyState,
+  Pagination,
+  RichTextView,
+  useConfirm,
+  useToast,
+  Badge,
+  Select,
+  Skeleton,
+  TableCount,
+  type MenuItem,
+} from '@orvya/ui';
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@orvya/ui/shadcn/table';
+import { cn } from '@orvya/ui/lib/utils';
+import { ACTIVITY_STATUS_LABEL, ACTIVITY_TYPE_LABEL, type MovementHearingSuggestion } from '@orvya/shared';
+import { ErrorCard } from '@/components/ErrorCard';
+import { api, errorMessage } from '@/lib/api';
+import { dateTime } from '@/lib/format';
+import { usePerms } from '@/lib/auth';
+import { HearingSuggestionBadges } from '../alerts/HearingSuggestions';
+import { instanceLabel } from './types';
+import { MovementModal } from './MatterSubFormModal';
+import type { MatterDetail, Movement } from './types';
+import { AddAction } from './MatterDataCard';
+
+interface Page {
+  items: Movement[];
+  nextCursor: string | null;
+  total: number;
+}
+
+export type MovementActivityKind = 'DEADLINE' | 'HEARING' | 'TASK';
+
+/** Tempo do realce no andamento aberto pela notificação. */
+const FOCUS_MS = 2000;
+
+/**
+ * Separa o andamento como os tribunais exibem: nome do movimento (1ª linha em negrito no texto
+ * importado), complemento e a linha final "Movimentado por", que vira coluna própria.
+ */
+export function parseMovement(html: string) {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const strong = doc.body.querySelector('strong, b')?.textContent?.trim() ?? '';
+  doc.querySelectorAll('br').forEach((br) => br.replaceWith('\n'));
+  doc.querySelectorAll('p, div, li, tr, h1, h2, h3, h4, h5, h6').forEach((el) => el.append('\n'));
+  const lines = (doc.body.textContent ?? '')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const by = /^movimentado por:\s*(.+)$/i.exec(lines.at(-1) ?? '')?.[1]?.trim() ?? null;
+  if (by) lines.pop();
+  const titled = !!strong && lines[0] === strong;
+  return { title: titled ? lines[0] : '', body: (titled ? lines.slice(1) : lines).join('\n'), by };
+}
+
+/**
+ * Destaque por tipo, com regra fixa sobre o nome do movimento (como o filtro "De decisão" do eproc e os
+ * realces do Projudi): audiências, intimações e prazos, e decisões. O complemento não entra na regra.
+ */
+const MOVEMENT_KINDS: { label: string; test: RegExp; skip?: RegExp; className: string }[] = [
+  { label: 'Audiência', test: /AUDIENCIA/, className: 'bg-violet-500/15 text-violet-700 dark:text-violet-300' },
+  { label: 'Intimação', test: /INTIMA|CITACAO|CITAD|NOTIFICA/, className: 'bg-amber-500/15 text-amber-800 dark:text-amber-300' },
+  { label: 'Prazo', test: /PRAZO/, className: 'bg-amber-500/15 text-amber-800 dark:text-amber-300' },
+  {
+    label: 'Decisão',
+    test: /SENTENCA|DECISAO|DESPACHO|ACORDAO|JULGAD|LIMINAR|TUTELA|HOMOLOG/,
+    // "Conclusos para despacho", "remetidos para sentença": os autos só foram ao juiz.
+    skip: /CONCLUS|REMETID|REMESSA|AGUARD/,
+    className: 'bg-primary/10 text-primary-text',
+  },
+];
+export function movementKind(title: string) {
+  const name = title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+  if (!name) return null;
+  return MOVEMENT_KINDS.find((kind) => kind.test.test(name) && !kind.skip?.test(name)) ?? null;
+}
+
+/** Destaca todas as ocorrências da pesquisa no texto. */
+function Highlight({ text, term }: { text: string; term: string }) {
+  const needle = term.trim().toLocaleLowerCase('pt-BR');
+  if (!needle) return <>{text}</>;
+  const lower = text.toLocaleLowerCase('pt-BR');
+  const parts: ReactNode[] = [];
+  let from = 0;
+  for (let at = lower.indexOf(needle); at >= 0; at = lower.indexOf(needle, from)) {
+    if (at > from) parts.push(text.slice(from, at));
+    parts.push(
+      <mark key={at} className="bg-accent text-accent-foreground">
+        {text.slice(at, at + needle.length)}
+      </mark>,
+    );
+    from = at + needle.length;
+  }
+  parts.push(text.slice(from));
+  return <>{parts}</>;
+}
+
+/**
+ * Os tribunais mostram o complemento inteiro; aqui textos muito longos (sentenças, despachos) param em
+ * 4 linhas com "Ler mais" para a lista continuar escaneável. Com pesquisa ativa, mostra tudo.
+ */
+function Expandable({
+  children,
+  contentKey,
+  clamp,
+  open: forced,
+  className,
+}: {
+  children: ReactNode;
+  contentKey: string;
+  clamp: string;
+  open?: boolean;
+  className?: string;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const [overflowing, setOverflowing] = useState(false);
+  const expanded = open || !!forced;
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || expanded || typeof ResizeObserver === 'undefined') return;
+    const check = () => setOverflowing(el.scrollHeight > el.clientHeight + 1);
+    check();
+    const observer = new ResizeObserver(check);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [expanded, contentKey]);
+  return (
+    <>
+      <div ref={ref} className={cn(className, !expanded && clamp)}>
+        {children}
+      </div>
+      {!forced && (open || overflowing) && (
+        <Button
+          variant="link"
+          size="sm"
+          className="mt-1 h-auto p-0"
+          aria-expanded={open}
+          onClick={() => setOpen((value) => !value)}
+        >
+          {open ? 'Ler menos' : 'Ler mais'}
+        </Button>
+      )}
+    </>
+  );
+}
+
+function MovementText({
+  movement,
+  parsed,
+  query = '',
+}: {
+  movement: Movement;
+  parsed: ReturnType<typeof parseMovement>;
+  query?: string;
+}) {
+  const term = query.trim();
+  // Registro manual sem pesquisa: mantém a formatação do editor.
+  if (movement.source === 'MANUAL' && !term)
+    return (
+      <Expandable contentKey={movement.contentHtml} clamp="max-h-[5.5rem] overflow-hidden">
+        <RichTextView html={movement.contentHtml} />
+      </Expandable>
+    );
+  const kind = movementKind(parsed.title);
+  return (
+    <>
+      {parsed.title && (
+        <p className="m-0 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm font-semibold">
+          {kind && (
+            <span className={cn('rounded px-1.5 py-px text-[11px] font-normal uppercase', kind.className)}>
+              {kind.label}
+            </span>
+          )}
+          <span className="min-w-0">
+            <Highlight text={parsed.title} term={term} />
+          </span>
+        </p>
+      )}
+      {parsed.body && (
+        <Expandable
+          contentKey={parsed.body}
+          clamp="line-clamp-4"
+          open={!!term}
+          className={cn('text-sm whitespace-pre-line', parsed.title && 'mt-0.5 text-muted-foreground')}
+        >
+          <Highlight text={parsed.body} term={term} />
+        </Expandable>
+      )}
+    </>
+  );
+}
+
+function MovementActions({
+  movement,
+  onEdit,
+  onDelete,
+  onCreateActivity,
+}: {
+  movement: Movement;
+  onEdit?: (m: Movement) => void;
+  onDelete?: (m: Movement) => void;
+  onCreateActivity?: (m: Movement, kind: MovementActivityKind) => void;
+}) {
+  const perms = usePerms();
+  const kinds =
+    onCreateActivity && !perms.readOnly
+      ? (['DEADLINE', 'HEARING', 'TASK'] as const).filter((kind) => perms.canCreateActivity(kind))
+      : [];
+  const manage: MenuItem[] = [
+    {
+      label: 'Editar andamento',
+      onClick: () => onEdit?.(movement),
+      hidden: !onEdit || perms.readOnly || !movement.permissions?.canEdit,
+    },
+    {
+      label: 'Excluir andamento',
+      danger: true,
+      onClick: () => onDelete?.(movement),
+      hidden: !onDelete || perms.readOnly || !movement.permissions?.canDelete,
+    },
+  ].filter((item) => !item.hidden);
+  return (
+    // Como na lista de atividades: surgem no hover/foco da linha; no celular e em telas de toque ficam visíveis.
+    // Com um menu aberto, continuam visíveis para o menu não perder a âncora.
+    <div
+      className={cn(
+        'list-actions flex translate-x-2 items-center justify-end gap-0.5 opacity-0 pointer-events-none',
+        'group-hover/row:pointer-events-auto group-hover/row:translate-x-0 group-hover/row:opacity-100',
+        'group-focus-within/row:pointer-events-auto group-focus-within/row:translate-x-0 group-focus-within/row:opacity-100',
+        'has-[[aria-haspopup=menu][aria-expanded=true]]:pointer-events-auto has-[[aria-haspopup=menu][aria-expanded=true]]:translate-x-0 has-[[aria-haspopup=menu][aria-expanded=true]]:opacity-100',
+        'max-md:pointer-events-auto max-md:translate-x-0 max-md:opacity-100',
+        'pointer-coarse:pointer-events-auto pointer-coarse:translate-x-0 pointer-coarse:opacity-100',
+        '[@media(hover:none)]:pointer-events-auto [@media(hover:none)]:translate-x-0 [@media(hover:none)]:opacity-100',
+      )}
+    >
+      {kinds.length > 0 && (
+        <Dropdown
+          align="end"
+          trigger={(p) => (
+            <IconButton label="Criar atividade a partir do andamento" size="icon-sm" {...p}>
+              <Icon name="add_task" size={18} />
+            </IconButton>
+          )}
+          items={kinds.map((kind) => ({
+            label: `Criar ${ACTIVITY_TYPE_LABEL[kind].toLowerCase()}`,
+            onClick: () => onCreateActivity!(movement, kind),
+          }))}
+        />
+      )}
+      {manage.length > 0 && (
+        <Dropdown
+          align="end"
+          trigger={(p) => (
+            <IconButton label="Mais ações do andamento" size="icon-sm" {...p}>
+              <Icon name="more_vert" size={18} />
+            </IconButton>
+          )}
+          items={manage}
+        />
+      )}
+    </div>
+  );
+}
+
+/**
+ * Única visualização de andamentos do app, no formato das consultas processuais dos tribunais
+ * (e-SAJ, eproc, Projudi): tabela do mais recente para o mais antigo com Data | Movimento |
+ * Movimentado por. Em espaços estreitos a data sobe para a célula do movimento.
+ */
+export function MovementList({
+  items,
+  caption,
+  query,
+  showMatter,
+  instanceOf,
+  onEdit,
+  onDelete,
+  onCreateActivity,
+  onBulkComplete,
+  selectionScope,
+  selectable = true,
+  focusedId,
+  rowExtra,
+}: {
+  items: Movement[];
+  caption: string;
+  focusedId?: string;
+  rowExtra?: (m: Movement) => ReactNode;
+  onBulkComplete?: () => unknown;
+  selectionScope?: unknown;
+  /** Mostra as caixas de seleção e a exclusão em lote. */
+  selectable?: boolean;
+  query?: string;
+  showMatter?: boolean;
+  instanceOf?: (m: Movement) => string | null;
+  onEdit?: (m: Movement) => void;
+  onDelete?: (m: Movement) => void;
+  onCreateActivity?: (m: Movement, kind: MovementActivityKind) => void;
+}) {
+  const hasActions = !!(onEdit || onDelete || onCreateActivity);
+  const perms = usePerms();
+  const canBulkDelete = selectable && !!onDelete && !perms.readOnly;
+  const selection = useRecordSelection({ rows: items, rowKey: row => row.id, scope: selectionScope, onComplete: onBulkComplete, actions: canBulkDelete ? [
+    { label: 'Excluir andamentos', danger: true, when: row => !!row.permissions?.canDelete, run: row => api.del(`/matters/${row.matterId}/movements/${row.id}`) },
+  ] : [] });
+  const focusedRow = useRef<HTMLTableRowElement>(null);
+  useEffect(() => {
+    if (!focusedId) return;
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    focusedRow.current?.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' });
+  }, [focusedId]);
+  return (
+    // Sem rolagem horizontal: as colunas se reorganizam pelo container, então o invólucro da tabela fica visível.
+    <div className="@container min-w-0 [&>[data-slot=table-container]]:overflow-visible">
+      {canBulkDelete && <>{selection.bar}<div className="mb-3">{selection.pageCheckbox}</div></>}
+      <Table>
+        <TableCaption className="sr-only">{caption}</TableCaption>
+        <TableHeader>
+          <TableRow className="hover:bg-transparent">
+            {canBulkDelete && <TableHead className="w-10"><span className="sr-only">Seleção</span></TableHead>}
+            <TableHead className="hidden w-28 pl-0 @md:table-cell">Data</TableHead>
+            <TableHead className="@max-md:pl-0">Movimento</TableHead>
+            <TableHead className="hidden w-48 @2xl:table-cell">Movimentado por</TableHead>
+            {hasActions && (
+              <TableHead className="w-0">
+                <span className="sr-only">Ações</span>
+              </TableHead>
+            )}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {items.map((mv) => {
+            const parsed = parseMovement(mv.contentHtml);
+            const by = mv.source === 'AUTOMATIC' ? parsed.by : (mv.responsibleName ?? mv.createdByName);
+            const [day, time = ''] = dateTime(mv.occurredAt).split(',').map((part) => part.trim());
+            // Data sem horário informado pelo tribunal chega à meia-noite: mostra só o dia.
+            const hour = time === '00:00' ? '' : time;
+            const instance = instanceOf?.(mv);
+            return (
+              <TableRow
+                key={mv.id}
+                ref={mv.id === focusedId ? focusedRow : undefined}
+                data-focused={mv.id === focusedId || undefined}
+                data-state={selection.selected.includes(mv.id) ? 'selected' : undefined}
+                className="movement-row group/row hover:bg-list-hover focus-within:bg-list-hover"
+              >
+                {canBulkDelete && <TableCell className="w-10 align-top"><Checkbox size="lg" aria-label={`Selecionar andamento de ${dateTime(mv.occurredAt)}`} checked={selection.selected.includes(mv.id)} disabled={selection.busy || !mv.permissions?.canDelete} onCheckedChange={checked => selection.toggle(mv, checked === true)} /></TableCell>}
+                <TableCell className="hidden py-3 pl-0 align-top tabular-nums @md:table-cell">
+                  <span className="block font-normal">{day}</span>
+                  {hour && <span className="block text-muted-foreground">{hour}</span>}
+                </TableCell>
+                <TableCell className="py-3 align-top whitespace-normal [overflow-wrap:anywhere] @max-md:pl-0">
+                  <span className="mb-1 block text-xs font-normal text-muted-foreground tabular-nums @md:hidden">
+                    {day}
+                    {hour && ` · ${hour}`}
+                  </span>
+                  {showMatter && mv.matter && (
+                    <Link className="mb-1 block text-sm font-normal" to={`/app/matters/${mv.matter.id}?tab=events`}>
+                      {mv.matter.title}
+                    </Link>
+                  )}
+                  <MovementText movement={mv} parsed={parsed} query={query} />
+                  {(mv.source === 'MANUAL' || instance || by) && (
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                      {mv.source === 'MANUAL' && <Badge>Registro manual</Badge>}
+                      {instance && <span>{instance}</span>}
+                      {by && <span className="@2xl:hidden">Movimentado por: {by}</span>}
+                    </div>
+                  )}
+                  {rowExtra?.(mv)}
+                </TableCell>
+                <TableCell className="hidden py-3 align-top whitespace-normal text-muted-foreground [overflow-wrap:anywhere] @2xl:table-cell">
+                  {by ?? '—'}
+                </TableCell>
+                {/* O respiro à direita (p-2 padrão) acomoda o deslize das ações ocultas sem estourar a largura. */}
+                {hasActions && (
+                  <TableCell className="py-2 align-top">
+                    <MovementActions
+                      movement={mv}
+                      onEdit={onEdit}
+                      onDelete={onDelete}
+                      onCreateActivity={onCreateActivity}
+                    />
+                  </TableCell>
+                )}
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
+
+export function useMovementActions(onChanged: () => void) {
+  const confirm = useConfirm();
+  const toast = useToast();
+  const [editing, setEditing] = useState<Movement | null>(null);
+  const remove = async (mv: Movement) => {
+    if (
+      !(await confirm({
+        title: 'Excluir andamento?',
+        message: 'Esta ação não poderá ser desfeita.',
+        confirmLabel: 'Excluir',
+        danger: true,
+      }))
+    )
+      return;
+    const id = toast.loading('Excluindo andamento…');
+    try {
+      await api.del(`/matters/${mv.matterId}/movements/${mv.id}`);
+      toast.success('O andamento foi excluído.', { id });
+      onChanged();
+    } catch (e) {
+      toast.error(errorMessage(e), { id });
+    }
+  };
+  const modal = editing ? (
+    <MovementModal
+      matterId={editing.matterId}
+      movement={editing}
+      onClose={() => setEditing(null)}
+      onSaved={() => {
+        setEditing(null);
+        onChanged();
+      }}
+    />
+  ) : null;
+  return { edit: setEditing, remove, modal };
+}
+
+/** Audiências criadas a partir do andamento; abrem a atividade por cima da aba, sem sair do processo. */
+function MovementActivityLinks({ movement }: { movement: Movement }) {
+  const [params] = useSearchParams();
+  return movement.linkedActivities?.map((activity) => {
+    const next = new URLSearchParams(params);
+    next.set('activity', activity.id);
+    const label = [activity.title, activity.startAt && dateTime(activity.startAt), activity.status !== 'OPEN' && ACTIVITY_STATUS_LABEL[activity.status]].filter(Boolean).join(' · ');
+    return (
+      <Link key={activity.id} to={{ search: next.toString() }} preventScrollReset className="mt-1.5 flex w-fit max-w-full items-center gap-1.5 text-xs font-normal">
+        <Icon name="event_available" size={14} className="shrink-0" aria-hidden />
+        <span>{label}</span>
+      </Link>
+    );
+  });
+}
+
+/**
+ * Abaixo de cada andamento do processo: a audiência criada a partir dele e a sugestão de audiência.
+ * As sugestões vêm de consulta à parte porque consideram todos os andamentos, não só os listados.
+ */
+export function useMovementHearings(matter: { id: string; title: string; cnjNumber: string | null }) {
+  const suggestions = useQuery({
+    queryKey: ['matters', matter.id, 'hearing-suggestions'],
+    queryFn: ({ signal }) =>
+      api.get<{ items: MovementHearingSuggestion[] }>(`/matters/${matter.id}/hearing-suggestions`, undefined, { signal }),
+  });
+  return (movement: Movement) => (
+    <>
+      <MovementActivityLinks movement={movement} />
+      <HearingSuggestionBadges
+        origin={{ matter: { id: matter.id, title: matter.title, cnjNumber: matter.cnjNumber } }}
+        suggestions={suggestions.data?.items.filter((item) => item.movementId === movement.id) ?? []}
+      />
+    </>
+  );
+}
+
+/** Andamentos do processo, com pesquisa e filtros de origem e instância (como os eventos da consulta processual dos tribunais). */
+export function MatterEvents({
+  matter,
+  onAdd,
+  onCreateActivity,
+  onChanged,
+}: {
+  matter: MatterDetail;
+  onAdd: () => void;
+  onCreateActivity?: (m: Movement, kind: MovementActivityKind) => void;
+  onChanged: () => void;
+}) {
+  const qc = useQueryClient();
+  const perms = usePerms();
+  const toast = useToast();
+  const [params, setParams] = useSearchParams();
+  const set = (key: string, value: string, preventScrollReset = false) =>
+    setParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        if (value) next.set(key, value);
+        else next.delete(key);
+        return next;
+      },
+      { replace: true, preventScrollReset },
+    );
+  const instanceId = params.get('movementInstance') ?? '';
+  // Vem do link da notificação: mostra a lista completa, na página do andamento, e o realça.
+  const movementId = params.get('movementId') ?? '';
+  const filters = { instanceId: instanceId || undefined };
+  const located = useQuery({
+    queryKey: ['matters', matter.id, 'movements', 'position', movementId, filters],
+    queryFn: ({ signal }) =>
+      api.get<{ position: number }>(`/matters/${matter.id}/movements/${movementId}/position`, filters, { signal }),
+    enabled: !!movementId,
+    gcTime: 0,
+  });
+  const { query, pagination } = usePagedQuery({
+    queryKey: ['matters', matter.id, 'movements', filters],
+    queryFn: (page, signal) =>
+      api.get<Page>(
+        `/matters/${matter.id}/movements`,
+        { ...filters, ...page },
+        { signal },
+      ),
+    enabled: !movementId || !located.isPending,
+  });
+  const movementHearings = useMovementHearings(matter);
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: ['matters', matter.id] });
+    onChanged();
+  };
+  const actions = useMovementActions(refresh);
+  const items = query.data?.items ?? [];
+  const focusPage = located.data && Math.floor(located.data.position / pagination.pageSize) + 1;
+  const locating = !!movementId && !located.isError && focusPage !== pagination.page;
+  const [focusedId, setFocusedId] = useState('');
+  useEffect(() => {
+    if (!movementId) return;
+    if (located.isError) {
+      toast.error(errorMessage(located.error));
+      set('movementId', '', true);
+    } else if (focusPage && focusPage !== pagination.page) {
+      pagination.onPage(focusPage);
+    } else if (focusPage && !query.isFetching) {
+      // O parâmetro sai da URL para recarregar sem repetir o realce e permitir novo clique na notificação.
+      // Sem o `preventScrollReset`, a troca de URL volta ao topo e interrompe a rolagem até o andamento.
+      set('movementId', '', true);
+      if (items.some((mv) => mv.id === movementId)) setFocusedId(movementId);
+    }
+  }, [movementId, located.isError, focusPage, pagination.page, query.isFetching]);
+  useEffect(() => {
+    if (!focusedId) return;
+    const timer = window.setTimeout(() => setFocusedId(''), FOCUS_MS);
+    return () => window.clearTimeout(timer);
+  }, [focusedId]);
+  const instances = new Map(
+    matter.instances.map((i) => [
+      i.id,
+      `${i.kind === 'APPEAL' ? 'Recurso' : 'Desdobramento'} · ${instanceLabel(i.instance)}`,
+    ]),
+  );
+  return (
+    <div className="min-w-0">
+      <div className="page-toolbar mb-4">
+        {matter.instances.length > 0 && (
+          <Select
+            aria-label="Instância dos andamentos"
+            value={instanceId}
+            onChange={(e) => set('movementInstance', e.target.value)}
+            options={[
+              { value: '', label: 'Todas as instâncias' },
+              { value: 'ROOT', label: 'Processo principal' },
+              ...matter.instances.map((i) => ({ value: i.id, label: instances.get(i.id)! })),
+            ]}
+          />
+        )}
+        {!perms.readOnly && (
+          <div className="ml-auto">
+            <AddAction onClick={onAdd}>Adicionar andamento</AddAction>
+          </div>
+        )}
+      </div>
+      {query.isLoading || locating ? (
+        <Skeleton count={4} height={64} />
+      ) : query.isError && !query.data ? (
+        <ErrorCard error={query.error} onRetry={() => query.refetch()} />
+      ) : (
+        <>
+          <TableCount>
+            {query.data?.total ?? 0} andamento(s)
+          </TableCount>
+          {!items.length ? (
+            <EmptyState
+              compact
+              hideIllustration
+              title="Nenhum andamento encontrado"
+              description="Adicione um andamento manual."
+            />
+          ) : (
+            <MovementList
+              items={items}
+              caption="Andamentos do processo"
+              selectable={false}
+              instanceOf={(mv) => (mv.instanceId ? instances.get(mv.instanceId) ?? null : null)}
+              onEdit={actions.edit}
+              onDelete={actions.remove}
+              onCreateActivity={onCreateActivity}
+              focusedId={focusedId}
+              rowExtra={movementHearings}
+            />
+          )}
+          <Pagination {...pagination} />
+        </>
+      )}
+      {actions.modal}
+    </div>
+  );
+}

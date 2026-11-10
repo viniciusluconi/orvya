@@ -1,0 +1,100 @@
+<?php
+
+namespace App\Models;
+
+use App\Core\Database\Casts\PgArray;
+use App\Core\Database\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+
+/**
+ * Tabela "User". Gerado por scripts/tools/generate-models.mjs a partir de schema.prisma; não editar.
+ *
+ * @property string $id
+ * @property string $email
+ * @property string $name
+ * @property string|null $nickname
+ * @property string|null $gender
+ * @property \Illuminate\Support\Carbon|null $emailVerifiedAt
+ * @property array $signupSources
+ * @property string|null $signupSourceOther
+ * @property bool $welcomeOabPending
+ * @property string|null $photoKey
+ * @property string $passwordHash
+ * @property string $platformRole
+ * @property array $platformAreas
+ * @property \Illuminate\Support\Carbon|null $platformRoleGrantedAt
+ * @property string|null $platformRoleGrantedById
+ * @property bool $isActive
+ * @property int $failedLoginCount
+ * @property \Illuminate\Support\Carbon|null $lockedUntil
+ * @property \Illuminate\Support\Carbon|null $lastLoginAt
+ * @property \Illuminate\Support\Carbon|null $passwordChangedAt
+ * @property string|null $lastTenantId
+ * @property string|null $googleSub
+ * @property string|null $googleEmail
+ * @property \Illuminate\Support\Carbon|null $googleLinkedAt
+ * @property \Illuminate\Support\Carbon $createdAt
+ * @property \Illuminate\Support\Carbon $updatedAt
+ */
+class User extends Model
+{
+    protected $table = 'User';
+
+    protected static ?string $idStrategy = 'cuid';
+
+    const CREATED_AT = 'createdAt';
+
+    const UPDATED_AT = 'updatedAt';
+
+    protected $casts = [
+        'emailVerifiedAt' => 'datetime',
+        'signupSources' => PgArray::class,
+        'welcomeOabPending' => 'boolean',
+        'platformAreas' => PgArray::class,
+        'platformRoleGrantedAt' => 'datetime',
+        'isActive' => 'boolean',
+        'failedLoginCount' => 'integer',
+        'lockedUntil' => 'datetime',
+        'lastLoginAt' => 'datetime',
+        'passwordChangedAt' => 'datetime',
+        'googleLinkedAt' => 'datetime',
+        'createdAt' => 'datetime',
+        'updatedAt' => 'datetime',
+    ];
+
+    public function debtCalculations(): HasMany
+    {
+        return $this->hasMany(DebtCalculation::class, 'createdById', 'id');
+    }
+
+    public function memberships(): HasMany
+    {
+        return $this->hasMany(Membership::class, 'userId', 'id');
+    }
+
+    public function sessions(): HasMany
+    {
+        return $this->hasMany(Session::class, 'userId', 'id');
+    }
+
+    public function loginChallenges(): HasMany
+    {
+        return $this->hasMany(LoginChallenge::class, 'userId', 'id');
+    }
+
+    public function preferences(): HasOne
+    {
+        return $this->hasOne(UserPreference::class, 'userId', 'id');
+    }
+
+    public function cliTerminals(): HasMany
+    {
+        return $this->hasMany(CliTerminal::class, 'userId', 'id');
+    }
+
+    public function noticeDismissals(): HasMany
+    {
+        return $this->hasMany(PlatformNoticeDismissal::class, 'userId', 'id');
+    }
+}

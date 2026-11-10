@@ -1,0 +1,1051 @@
+<?php
+
+namespace App\Modules\Asaas;
+
+use App\Core\Context\Ctx;
+use App\Core\Database\Db;
+use App\Core\Errors\AppError;
+use App\Core\Errors\Errors;
+use App\Core\Services\AuditService;
+use App\Core\Shared\Money;
+use App\Core\Shared\Validators;
+use App\Core\Support\Crypto;
+use App\Core\Support\Js;
+use App\Models\Bill;
+use App\Models\Contact;
+use App\Models\Expense;
+use App\Models\FinancialAccount;
+use App\Models\FinancialCategory;
+use App\Models\FinancialEntry;
+use App\Models\Honorary;
+use App\Models\Membership;
+use App\Models\ProviderCustomerLink;
+use App\Models\ProviderStatementLine;
+use App\Models\WebhookEvent;
+use App\Modules\Alerts\AlertsService;
+use App\Modules\Charges\ChargeGatewayUtils;
+use App\Modules\Charges\ChargeProviderRegistry;
+use App\Modules\Charges\ProviderChargeMirrorService;
+use App\Modules\Efi\EfiService;
+use App\Modules\Billing\BillingUtil as BillingRules;
+use App\Modules\Subscription\BillingUtil;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Redis;
+use Throwable;
+
+/** A2: cobrança dos escritórios aos seus clientes pelo provedor da conta (Asaas ou Efí; doc 06 §A.11), sempre sob RLS do escritório. */
+class TenantAsaasService
+{
+    private const DEFAULT_SETTINGS = ['finePct' => 2, 'interestPct' => 1, 'discount' => null, 'instructions' => null, 'notifyPayer' => false, 'registerFees' => true];
+
+    private const PAID = ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH'];
+
+    private const DEAD = ['CANCELED', 'DELETED', 'REFUNDED'];
+
+    /** Eventos que mudam o estado local da cobrança e por isso definem a ordem dos seguintes. */
+    private const STATE_EVENTS = ['PAYMENT_RECEIVED', 'PAYMENT_CONFIRMED', 'PAYMENT_OVERDUE', 'PAYMENT_DELETED', 'PAYMENT_REFUNDED', 'PAYMENT_RECEIVED_IN_CASH_UNDONE'];
+
+    /** Formato de timestamp(3) ao gravar por query builder, sem perder os milissegundos. */
+    private const STAMP = 'Y-m-d H:i:s.v';
+
+    public function __construct(
+        private AsaasService $asaas,
+        private ChargeProviderRegistry $charges,
+        private WebhooksService $webhooks,
+        private AuditService $audit,
+        private AlertsService $alerts,
+        private ProviderChargeMirrorService $mirror,
+    ) {}
+
+    private function efi(): EfiService
+    {
+        return app(EfiService::class);
+    }
+
+    private static function todaySP(): string
+    {
+        return substr(Js::isoFromMs(Js::now() - 3 * 3600000), 0, 10);
+    }
+
+    private static function isoOf(?Carbon $d): ?string
+    {
+        return $d?->copy()->utc()->format('Y-m-d');
+    }
+
+    private static function dateOf(string $iso): Carbon
+    {
+        return Carbon::parse("{$iso}T00:00:00Z")->utc();
+    }
+
+    /** Mensagem do erro e o `code` de AppError, quando houver. */
+    private static function codeOf(Throwable $e): ?string
+    {
+        return $e instanceof AppError ? $e->errorCode : null;
+    }
+
+    /** @return array<string, mixed> */
+    private static function settingsOf(FinancialAccount $a, ?array $extra = null): array
+    {
+        return array_merge(self::DEFAULT_SETTINGS, (array) ($a->chargeSettings ?? []), $extra ?? []);
+    }
+
+    private static function isPaid(?string $status): bool
+    {
+        return in_array($status, self::PAID, true);
+    }
+
+    private static function isDead(?string $status): bool
+    {
+        return in_array($status, self::DEAD, true);
+    }
+
+    // ------------------------------------------------------------------ credenciamento
+
+    private function account(string $id): FinancialAccount
+    {
+        $a = FinancialAccount::query()->where('id', $id)->first();
+        if (! $a) {
+            throw Errors::notFound('Conta não encontrada.');
+        }
+
+        return $a;
+    }
+
+    /** @return array<string, mixed> */
+    public function view(string $id): array
+    {
+        $a = $this->account($id);
+        $platform = $this->asaas->platformConfig();
+        $provider = $a->chargeEnabled || Js::truthy($a->chargeProvider) ? ChargeProviderRegistry::providerOf($a) : null;
+        $efi = $provider === 'EFI';
+        $prefix = match ($a->chargeEnvironment) {
+            'PRODUCTION' => '$aact_prod_',
+            'SANDBOX' => '$aact_hmlg_',
+            default => '',
+        };
+        $keyMasked = ! Js::truthy($a->chargeKeyLast4) ? null : ($efi ? "Client_Id ••••••••{$a->chargeKeyLast4}" : "{$prefix}••••••••{$a->chargeKeyLast4}");
+        $capabilities = null;
+        if ($a->chargeEnabled) {
+            try {
+                $capabilities = $this->charges->forAccount($a)->capabilities;
+            } catch (Throwable) {
+                $capabilities = null;
+            }
+        }
+
+        return [
+            'accountId' => $a->id,
+            'accountName' => $a->name,
+            'provider' => $provider,
+            'enabled' => $a->chargeEnabled,
+            'environment' => $a->chargeEnvironment,
+            'keyMasked' => $keyMasked,
+            'walletId' => $a->chargeWalletId,
+            'status' => $a->chargeStatus,
+            // Efí: a URL vai em cada cobrança e contém o token; aqui só o prefixo.
+            'webhookUrl' => $efi ? $this->efi()->notificationUrl($a->tenantId, '').'…' : $this->asaas->webhookUrlForTenant($a->tenantId),
+            'webhookId' => $a->chargeWebhookId,
+            'lastEventAt' => $a->chargeLastEventAt,
+            'credentialedAt' => $a->chargeCredentialedAt,
+            'lastCheckAt' => $a->chargeLastCheckAt,
+            'settings' => self::settingsOf($a),
+            'capabilities' => $capabilities,
+            'providers' => Schemas::CHARGE_PROVIDERS,
+            'simulatedAvailable' => $platform['mode'] === 'SIMULATED' || config('orvya.node_env') !== 'production',
+            'platformMode' => $platform['mode'],
+        ];
+    }
+
+    private function gatewayForInput(array $input): object
+    {
+        if ($input['environment'] === 'SIMULATED') {
+            $platform = $this->asaas->platformConfig();
+            if ($platform['mode'] !== 'SIMULATED' && config('orvya.node_env') === 'production') {
+                throw Errors::rule('SIMULATED_NOT_ALLOWED', 'O modo simulado só está disponível quando a plataforma está em demonstração.');
+            }
+
+            return $this->charges->simulatedFor($input['provider'], 'test');
+        }
+        if ($input['provider'] === 'EFI') {
+            return $this->efi()->gatewayForCredentials(['clientId' => $input['clientId'], 'clientSecret' => $input['clientSecret']], $input['environment']);
+        }
+        AsaasClient::checkKeyEnvironment($input['apiKey'], $input['environment']);
+
+        return $this->asaas->gatewayForKey($input['apiKey'], $input['environment']);
+    }
+
+    /** @return array<string, mixed> */
+    public function test(string $id, array $input): array
+    {
+        $this->account($id);
+        $gw = $this->gatewayForInput($input);
+        try {
+            $r = $gw->test();
+
+            return ['ok' => true, 'walletId' => $r['walletId'] ?? null, 'balance' => $r['balance'] ?? null];
+        } catch (Throwable $e) {
+            return ['ok' => false, 'error' => $e->getMessage(), 'code' => self::codeOf($e) ?? "{$input['provider']}_ERROR"];
+        }
+    }
+
+    /** @return array<string, mixed> */
+    public function connect(string $id, array $input): array
+    {
+        $a = $this->account($id);
+        if ($a->chargeEnabled && ChargeProviderRegistry::providerOf($a) !== $input['provider']) {
+            $label = Schemas::CHARGE_PROVIDER_LABEL[ChargeProviderRegistry::providerOf($a)] ?? null;
+            throw Errors::conflict('CHARGE_PROVIDER_IN_USE', "Esta conta está credenciada no $label. Remova o credenciamento atual antes de trocar de provedor.");
+        }
+        $gw0 = $this->gatewayForInput($input);
+        try {
+            $walletId = $gw0->test()['walletId'] ?? null;
+        } catch (Throwable $e) {
+            throw Errors::rule(self::codeOf($e) ?? "{$input['provider']}_TEST_FAILED", 'Não foi possível conectar ao '.Schemas::CHARGE_PROVIDER_LABEL[$input['provider']].': '.$e->getMessage());
+        }
+
+        return $input['provider'] === 'EFI' ? $this->connectEfi($a, $input, $walletId) : $this->connectAsaas($a, $input, $gw0, $walletId);
+    }
+
+    /** @return array<string, mixed> */
+    private function connectAsaas(FinancialAccount $a, array $input, object $gw0, ?string $walletId): array
+    {
+        $tenantId = Ctx::tenantId();
+        $simulated = $input['environment'] === 'SIMULATED';
+        $gw = $simulated ? $this->asaas->simulatedForAccount($a->id) : $gw0;
+        if ($simulated) {
+            $walletId = $gw->test()['walletId'] ?? null;
+        }
+        $token = $this->asaas->newWebhookToken();
+        $webhookId = null;
+        $status = 'ACTIVE';
+        try {
+            $webhookId = $gw->saveWebhook([
+                'name' => 'Orvya',
+                'url' => $this->asaas->webhookUrlForTenant($tenantId),
+                'email' => null,
+                'enabled' => true,
+                'interrupted' => false,
+                'apiVersion' => 3,
+                'authToken' => $token,
+                'sendType' => 'SEQUENTIALLY',
+                'events' => AsaasService::TENANT_WEBHOOK_EVENTS,
+            ])['id'] ?? null;
+        } catch (Throwable $e) {
+            Log::warning("[TenantAsaas] Falha ao registrar webhook da conta {$a->id}: {$e->getMessage()}");
+            $status = 'WEBHOOK_PENDING';
+        }
+        $settings = self::settingsOf($a, $input['settings'] ?? null);
+        $before = ['chargeEnabled' => $a->chargeEnabled, 'chargeEnvironment' => $a->chargeEnvironment, 'chargeKeyLast4' => $a->chargeKeyLast4];
+        FinancialAccount::query()->where('id', $a->id)->update([
+            'chargeProvider' => 'ASAAS',
+            'chargeEnabled' => true,
+            'chargeEnvironment' => $input['environment'],
+            'chargeCredentialsEnc' => $simulated ? null : $this->asaas->encryptAccountKey($a->id, $tenantId, $input['apiKey']),
+            'chargeKeyLast4' => $simulated ? null : mb_substr($input['apiKey'], -4),
+            'chargeWalletId' => $walletId,
+            'chargeStatus' => $status,
+            'chargeWebhookId' => $webhookId,
+            'chargeWebhookTokenHash' => Crypto::sha256($token),
+            'chargeCredentialedAt' => Carbon::now(),
+            'chargeLastCheckAt' => Carbon::now(),
+            'chargeSettings' => $settings,
+        ]);
+        $this->audit->log([
+            'action' => 'financial.account.asaas.credential',
+            'entity' => 'FinancialAccount',
+            'entityId' => $a->id,
+            'before' => $before,
+            'after' => ['chargeEnabled' => true, 'chargeEnvironment' => $input['environment'], 'apiKey' => $simulated ? null : '[REDACTED]', 'walletId' => $walletId, 'status' => $status],
+        ]);
+        $view = $this->view($a->id);
+
+        return array_merge($view, ['webhook' => ['status' => $status] + ($status === 'WEBHOOK_PENDING' ? ['manualSetup' => ['url' => $view['webhookUrl'], 'token' => $token]] : [])]);
+    }
+
+    /**
+     * Efí: não há webhook por conta; cada cobrança leva a URL de notificação com um token da conta. Recredenciar
+     * mantém o token, para que as notificações das cobranças já emitidas continuem chegando.
+     *
+     * @return array<string, mixed>
+     */
+    private function connectEfi(FinancialAccount $a, array $input, ?string $walletId): array
+    {
+        $tenantId = Ctx::tenantId();
+        $simulated = $input['environment'] === 'SIMULATED';
+        $token = null;
+        if ($a->chargeEnabled && ChargeProviderRegistry::providerOf($a) === 'EFI' && Js::truthy($a->chargeCredentialsEnc)) {
+            try {
+                $token = data_get($this->efi()->credentialsOf($a), 'notificationToken');
+            } catch (Throwable) {
+                $token = null;
+            }
+        }
+        $token ??= $this->asaas->newWebhookToken();
+        $settings = self::settingsOf($a, $input['settings'] ?? null);
+        $before = ['chargeProvider' => $a->chargeProvider, 'chargeEnabled' => $a->chargeEnabled, 'chargeEnvironment' => $a->chargeEnvironment, 'chargeKeyLast4' => $a->chargeKeyLast4];
+        $credentials = $simulated ? ['notificationToken' => $token] : ['clientId' => $input['clientId'], 'clientSecret' => $input['clientSecret'], 'notificationToken' => $token];
+        FinancialAccount::query()->where('id', $a->id)->update([
+            'chargeProvider' => 'EFI',
+            'chargeEnabled' => true,
+            'chargeEnvironment' => $input['environment'],
+            'chargeCredentialsEnc' => $this->efi()->seal($a->id, $tenantId, $credentials),
+            'chargeKeyLast4' => $simulated ? null : mb_substr($input['clientId'], -4),
+            'chargeWalletId' => $walletId,
+            'chargeStatus' => 'ACTIVE',
+            'chargeWebhookId' => null,
+            'chargeWebhookTokenHash' => Crypto::sha256($token),
+            'chargeCredentialedAt' => Carbon::now(),
+            'chargeLastCheckAt' => Carbon::now(),
+            'chargeSettings' => $settings,
+        ]);
+        $this->audit->log([
+            'action' => 'financial.account.efi.credential',
+            'entity' => 'FinancialAccount',
+            'entityId' => $a->id,
+            'before' => $before,
+            'after' => ['chargeProvider' => 'EFI', 'chargeEnabled' => true, 'chargeEnvironment' => $input['environment'], 'clientId' => $simulated ? null : '••••'.mb_substr($input['clientId'], -4), 'clientSecret' => $simulated ? null : '[REDACTED]'],
+        ]);
+        // Espelho das cobranças: carga completa em segundo plano (inclui as emitidas no painel/app da Efí).
+        $this->mirror->enqueueFull(['id' => $a->id, 'tenantId' => $tenantId]);
+
+        return array_merge($this->view($a->id), ['webhook' => ['status' => 'ACTIVE']]);
+    }
+
+    private function auditPrefix(FinancialAccount $a): string
+    {
+        return 'financial.account.'.strtolower(ChargeProviderRegistry::providerOf($a));
+    }
+
+    /** @return array<string, mixed> */
+    public function updateSettings(string $id, array $settings): array
+    {
+        $a = $this->account($id);
+        $before = $a->chargeSettings;
+        FinancialAccount::query()->where('id', $id)->update(['chargeSettings' => $settings]);
+        $this->audit->log(['action' => $this->auditPrefix($a).'.settings', 'entity' => 'FinancialAccount', 'entityId' => $id, 'before' => $before, 'after' => $settings]);
+
+        return $this->view($id);
+    }
+
+    /** @return array<string, mixed> */
+    public function verifyWebhook(string $id): array
+    {
+        $a = $this->account($id);
+        if (! $a->chargeEnabled) {
+            throw Errors::rule('ACCOUNT_NOT_CREDENTIALED', 'Credencie esta conta para emitir boletos nas configurações de contas.');
+        }
+        $gw = $this->charges->forAccount($a);
+        // Sem webhook por conta (Efí): a notificação acompanha cada cobrança.
+        if (! Js::truthy($gw->capabilities['webhookAutoSetup'] ?? null)) {
+            return ['status' => $a->chargeStatus ?? 'ACTIVE', 'notApplicable' => true];
+        }
+        $found = null;
+        foreach ($gw->listWebhooks() as $h) {
+            if (($h['url'] ?? null) === $this->asaas->webhookUrlForTenant($a->tenantId) || ($h['name'] ?? null) === 'Orvya') {
+                $found = $h;
+                break;
+            }
+        }
+        $status = $found ? (Js::truthy($found['interrupted'] ?? null) ? 'ERROR' : 'ACTIVE') : 'WEBHOOK_PENDING';
+        FinancialAccount::query()->where('id', $id)->update(['chargeStatus' => $status, 'chargeWebhookId' => $found['id'] ?? $a->chargeWebhookId, 'chargeLastCheckAt' => Carbon::now()]);
+
+        return ['status' => $status];
+    }
+
+    public function disconnect(string $id): void
+    {
+        $a = $this->account($id);
+        if ($a->chargeEnabled && Js::truthy($a->chargeWebhookId)) {
+            try {
+                $this->charges->forAccount($a)->deleteWebhook($a->chargeWebhookId);
+            } catch (Throwable) {
+                // melhor esforço
+            }
+        }
+        FinancialAccount::query()->where('id', $id)->update([
+            'chargeProvider' => null, 'chargeEnabled' => false, 'chargeCredentialsEnc' => null, 'chargeKeyLast4' => null, 'chargeWebhookId' => null, 'chargeWebhookTokenHash' => null, 'chargeStatus' => null, 'chargeWalletId' => null, 'chargeEnvironment' => null,
+            'chargeCertificateEnc' => null, 'chargeCertificateExpiresAt' => null, 'chargeCertificateFingerprint' => null, 'statementSyncedAt' => null,
+        ]);
+        // Cópias locais do provedor (espelho e extrato) não valem para um novo credenciamento.
+        $this->mirror->clear($a);
+        ProviderStatementLine::query()->where('accountId', $id)->delete();
+        $this->audit->log(['action' => $this->auditPrefix($a).'.remove', 'entity' => 'FinancialAccount', 'entityId' => $id, 'before' => ['chargeProvider' => $a->chargeProvider, 'chargeEnabled' => $a->chargeEnabled, 'chargeEnvironment' => $a->chargeEnvironment]]);
+    }
+
+    /**
+     * Mantém as chaves ativas (o Asaas desabilita chaves sem uso por 3 meses).
+     *
+     * @return array{checked: int, ok: int}
+     */
+    public function keepalive(): array
+    {
+        $accounts = FinancialAccount::admin()->where('chargeEnabled', true)->whereNotNull('chargeCredentialsEnc')
+            ->where(static fn ($q) => $q->where('chargeProvider', 'ASAAS')->orWhereNull('chargeProvider'))->get();
+        $ok = 0;
+        foreach ($accounts as $a) {
+            try {
+                $this->asaas->forAccount($a)->test();
+                FinancialAccount::admin()->where('id', $a->id)->update(['chargeLastCheckAt' => Carbon::now()]);
+                $ok++;
+            } catch (Throwable $e) {
+                FinancialAccount::admin()->where('id', $a->id)->update(['chargeStatus' => 'ERROR', 'chargeLastCheckAt' => Carbon::now()]);
+                Log::warning("[TenantAsaas] keepalive falhou para a conta {$a->id}: {$e->getMessage()}");
+            }
+        }
+        $platform = $this->asaas->platformConfig();
+        if ($platform['mode'] !== 'SIMULATED') {
+            // Como no original, só a chamada test() é protegida: platform() sem credencial propaga BILLING_DISCONNECTED.
+            $gateway = $this->asaas->platform();
+            try {
+                $gateway->test();
+            } catch (Throwable) {
+                // melhor esforço
+            }
+        }
+
+        return ['checked' => $accounts->count(), 'ok' => $ok];
+    }
+
+    // ------------------------------------------------------------------ emissão de cobrança
+
+    /** @return array{kind: string, entry: ?FinancialEntry, bill: ?Bill, contact: ?Contact, account: ?FinancialAccount} */
+    private function target(string $kind, string $id): array
+    {
+        if ($kind === 'entry') {
+            $entry = FinancialEntry::query()->with(['counterpart', 'account'])->where('id', $id)->whereNull('deletedAt')->first();
+            if (! $entry) {
+                throw Errors::notFound('Lançamento não encontrado.');
+            }
+            if (Js::truthy($entry->billId)) {
+                return $this->target('bill', $entry->billId);
+            }
+
+            return ['kind' => $kind, 'entry' => $entry, 'bill' => null, 'contact' => $entry->counterpart, 'account' => $entry->account];
+        }
+        $bill = Bill::query()->with('client')->where('id', $id)->first();
+        if (! $bill) {
+            throw Errors::notFound('Fatura não encontrada.');
+        }
+        $entry = Js::truthy($bill->entryId) ? FinancialEntry::query()->with(['counterpart', 'account'])->where('id', $bill->entryId)->first() : null;
+        $account = $entry?->account
+            ?? FinancialAccount::query()->where('chargeEnabled', true)->where('isActive', true)->orderByDesc('isDefault')->first()
+            ?? FinancialAccount::query()->where('isDefault', true)->first();
+
+        return ['kind' => $kind, 'entry' => $entry, 'bill' => $bill, 'contact' => $bill->client, 'account' => $account];
+    }
+
+    private static function sourceOf(array $t): FinancialEntry|Bill|null
+    {
+        return $t['kind'] === 'bill' ? $t['bill'] : $t['entry'];
+    }
+
+    /** @return array<string, mixed> */
+    private function chargeView(array $t): array
+    {
+        $src = self::sourceOf($t);
+        $entry = $t['entry'];
+        $isBill = $t['kind'] === 'bill';
+
+        return [
+            'entryId' => $entry?->id,
+            'billId' => $t['bill']?->id,
+            'accountId' => $t['account']?->id,
+            'chargeExternalId' => $src?->chargeExternalId,
+            'status' => $src?->chargeStatus,
+            'billingType' => $entry?->chargeBillingType,
+            'value' => (string) ($isBill ? $t['bill']->netValue : $entry->value),
+            'dueDate' => self::isoOf($isBill ? $t['bill']->dueDate : $entry->dueDate),
+            'invoiceUrl' => $src?->chargeUrl,
+            'bankSlipUrl' => $src?->boletoUrl,
+            'identificationField' => $src?->identificationField,
+            'pix' => Js::truthy($src?->pixPayload) ? ['payload' => $src->pixPayload, 'expiresAt' => $entry?->pixExpiresAt] : null,
+            'simulated' => $t['account']?->chargeEnvironment === 'SIMULATED',
+            'environment' => $t['account']?->chargeEnvironment,
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public function getCharge(string $kind, string $id): array
+    {
+        $t = $this->target($kind, $id);
+        if (! Js::truthy(self::sourceOf($t)?->chargeExternalId)) {
+            throw Errors::notFound('Nenhuma cobrança emitida.');
+        }
+
+        return $this->chargeView($t);
+    }
+
+    /** @return array<string, mixed> */
+    public function charge(string $kind, string $id, array $input): array
+    {
+        $target = $this->target($kind, $id);
+        $targetId = $target['bill']?->id ?? $target['entry']->id;
+        $key = 'lock:charge:'.Ctx::tenantId().":$targetId";
+        $token = bin2hex(random_bytes(24));
+        if (! Redis::connection()->set($key, $token, 'EX', 300, 'NX')) {
+            throw Errors::conflict('CHARGE_IN_PROGRESS', 'A cobrança já está sendo emitida. Aguarde e atualize a página.');
+        }
+        try {
+            return $this->issueCharge($target['kind'], $targetId, $input);
+        } finally {
+            // Redis fora: o lock expira no TTL; a falha ao soltar não pode mascarar a cobrança já emitida.
+            try {
+                // O phpredis aplica OPT_PREFIX às chaves do EVAL.
+                Redis::connection()->eval("if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end", 1, $key, $token);
+            } catch (Throwable) {
+                // expira no TTL
+            }
+        }
+    }
+
+    public function requireDocument(Contact $contact): string
+    {
+        $docs = (array) ($contact->documents ?? []);
+        $doc = Validators::onlyDigits(Js::truthy($docs['cnpj'] ?? null) ? $docs['cnpj'] : (Js::truthy($docs['cpf'] ?? null) ? $docs['cpf'] : ''));
+        if (! Js::truthy($doc) || ! Validators::isValidCpfCnpj($doc)) {
+            throw Errors::rule('CONTACT_MISSING_DOCUMENT', "Informe o CPF/CNPJ de {$contact->name} para emitir a cobrança.", ['contactId' => $contact->id, 'contactName' => $contact->name]);
+        }
+
+        return $doc;
+    }
+
+    /**
+     * Pagador da cobrança a partir do contato (provedores sem cadastro de clientes recebem estes dados em cada cobrança).
+     *
+     * @return array<string, mixed>
+     */
+    public function payerOf(Contact $contact): array
+    {
+        $document = $this->requireDocument($contact);
+        $phone = $contact->phones[0]['number'] ?? null;
+        $addr = $contact->addresses[0] ?? null;
+
+        return [
+            'name' => $contact->name,
+            'document' => $document,
+            'email' => $contact->emails[0]['address'] ?? null,
+            'phone' => Js::truthy($phone) ? Validators::onlyDigits($phone) : null,
+            'address' => Js::truthy($addr) ? ['street' => $addr['street'] ?? null, 'number' => $addr['number'] ?? null, 'complement' => $addr['complement'] ?? null, 'district' => $addr['district'] ?? null, 'zipCode' => $addr['zipCode'] ?? null, 'city' => $addr['city'] ?? null, 'state' => $addr['state'] ?? null] : null,
+        ];
+    }
+
+    /**
+     * Cliente da cobrança: o vínculo no provedor (Asaas) ou, sem cadastro de clientes (Efí), o documento do pagador.
+     *
+     * @return array{customer: string, payer: array<string, mixed>}
+     */
+    public function customerFor(FinancialAccount $account, object $gw, Contact $contact): array
+    {
+        $payer = $this->payerOf($contact);
+
+        return ['customer' => Js::truthy($gw->capabilities['customers'] ?? null) ? $this->ensureCustomer($account, $contact) : $payer['document'], 'payer' => $payer];
+    }
+
+    /** Cliente do contato no provedor desta conta: reaproveita o vínculo ou cadastra (CPF/CNPJ obrigatório). */
+    public function ensureCustomer(FinancialAccount $account, Contact $contact): string
+    {
+        $doc = $this->requireDocument($contact);
+        $provider = ChargeProviderRegistry::providerOf($account);
+        $link = ProviderCustomerLink::query()->where('accountId', $account->id)->where('provider', $provider)->where('contactId', $contact->id)->first();
+        if ($link) {
+            return $link->externalCustomerId;
+        }
+        $settings = self::settingsOf($account);
+        $phone = $contact->phones[0]['number'] ?? null;
+        $addr = $contact->addresses[0] ?? null;
+        $customer = $this->charges->forAccount($account)->createCustomer([
+            'name' => $contact->name,
+            'cpfCnpj' => $doc,
+            'email' => $contact->emails[0]['address'] ?? null,
+            'mobilePhone' => Js::truthy($phone) ? Validators::onlyDigits($phone) : null,
+            'postalCode' => Js::truthy($addr['zipCode'] ?? null) ? Validators::onlyDigits($addr['zipCode']) : null,
+            'address' => $addr['street'] ?? null,
+            'addressNumber' => $addr['number'] ?? null,
+            'complement' => $addr['complement'] ?? null,
+            'province' => $addr['district'] ?? null,
+            'externalReference' => $contact->id,
+            'notificationDisabled' => ! Js::truthy($settings['notifyPayer'] ?? null),
+        ]);
+        $saved = ProviderCustomerLink::upsertOne(
+            ['accountId' => $account->id, 'provider' => $provider, 'contactId' => $contact->id],
+            ['tenantId' => Ctx::tenantId(), 'externalCustomerId' => $customer['id']],
+        );
+
+        return $saved->externalCustomerId;
+    }
+
+    /** @return array<string, mixed> */
+    private function issueCharge(string $kind, string $id, array $input): array
+    {
+        $t = $this->target($kind, $id);
+        $tenantId = Ctx::tenantId();
+        if ($t['kind'] === 'entry') {
+            if ($t['entry']->direction !== 'IN') {
+                throw Errors::rule('CHARGE_INVALID_ENTRY', 'Somente lançamentos de entrada podem gerar boleto/PIX.');
+            }
+            if ($t['entry']->settled) {
+                throw Errors::conflict('ENTRY_ALREADY_SETTLED', 'Este lançamento já foi recebido.');
+            }
+        } elseif (! in_array($t['bill']->status, ['OPEN', 'OVERDUE'], true)) {
+            throw Errors::conflict('BILL_NOT_OPEN', 'Somente faturas em aberto podem gerar cobrança.');
+        }
+        $src = $kind === 'bill' ? $t['bill'] : $t['entry'];
+        if (Js::truthy($src->chargeExternalId) && ! self::isDead($src->chargeStatus)) {
+            throw Errors::conflict('CHARGE_ALREADY_EXISTS', 'Já existe uma cobrança emitida para este registro.');
+        }
+        $account = $t['account'];
+        if (! $account || ! $account->chargeEnabled) {
+            throw Errors::rule('ACCOUNT_NOT_CREDENTIALED', 'Credencie esta conta para emitir boletos nas configurações de contas.');
+        }
+        if (! $account->isActive) {
+            throw Errors::field('accountId', 'Conta inativa');
+        }
+        $contact = $t['contact'];
+        if (! $contact) {
+            throw Errors::rule('CONTACT_MISSING', 'Informe o cliente do lançamento para emitir a cobrança.');
+        }
+        $settings = self::settingsOf($account);
+        $this->requireDocument($contact);
+        $baseDue = self::isoOf($kind === 'bill' ? $t['bill']->dueDate : $t['entry']->dueDate);
+        $today = self::todaySP();
+        $inputDue = $input['dueDate'] ?? null;
+        if (Js::truthy($inputDue) && strcmp($inputDue, $today) < 0) {
+            throw Errors::rule('DUE_DATE_PAST', 'A data de vencimento deve ser hoje ou futura.');
+        }
+        $dueDate = $inputDue ?? (strcmp($baseDue, $today) < 0 ? $today : $baseDue);
+        $gw = $this->charges->forAccount($account);
+        ['customer' => $customer, 'payer' => $payer] = $this->customerFor($account, $gw, $contact);
+        $value = Js::number($kind === 'bill' ? $t['bill']->netValue : $t['entry']->value);
+        $parts = array_values(array_filter([$kind === 'bill' ? "Fatura nº {$t['bill']->number}" : $t['entry']->description, $settings['instructions'] ?? null], Js::truthy(...)));
+        $description = mb_substr(implode(' — ', $parts), 0, 500);
+        // Uma emissão anterior pode ter sido aceita pelo Asaas sem chegar ao commit local (queda do banco ou do
+        // processo). O Asaas não deduplica externalReference: adota a cobrança viva em vez de emitir uma segunda.
+        $externalReference = "$kind:$id";
+        $orphan = null;
+        foreach ($gw->listPayments(['externalReference' => $externalReference]) as $p) {
+            if (($p['externalReference'] ?? null) === $externalReference && ! Js::truthy($p['deleted'] ?? null) && ($p['id'] ?? null) !== $src->chargeExternalId && ! self::isDead($p['status'] ?? '')) {
+                $orphan = $p;
+                break;
+            }
+        }
+        $discount = $settings['discount'] ?? null;
+        $payment = $orphan ?? $gw->createPayment([
+            'customer' => $customer,
+            'payer' => $payer,
+            'billingType' => $input['billingType'],
+            'value' => $value,
+            'dueDate' => $dueDate,
+            'description' => $description,
+            'externalReference' => $externalReference,
+            'fine' => ['value' => $settings['finePct']],
+            'interest' => ['value' => $settings['interestPct']],
+        ] + (Js::truthy($discount) ? ['discount' => ['value' => $discount['value'] ?? null, 'dueDateLimitDays' => $discount['dueDateLimitDays'] ?? null, 'type' => $discount['type'] ?? null]] : []));
+        // O pagamento já existe no provedor. Falhas nos dados auxiliares não podem permitir uma segunda emissão.
+        $idf = $input['billingType'] !== 'PIX' ? self::quiet(static fn () => $gw->identificationField($payment['id'])) : null;
+        $pix = $input['billingType'] !== 'BOLETO' || Js::truthy($gw->capabilities['pixOnBoleto'] ?? null) ? self::quiet(static fn () => $gw->pixQrCode($payment['id'])) : null;
+        $common = [
+            'chargeProvider' => ChargeProviderRegistry::providerOf($account),
+            'chargeExternalId' => $payment['id'],
+            'chargeStatus' => $payment['status'] ?? 'PENDING',
+            'chargeUrl' => $payment['invoiceUrl'] ?? null,
+            'boletoUrl' => $payment['bankSlipUrl'] ?? null,
+            'identificationField' => $idf['identificationField'] ?? null,
+            'pixPayload' => $pix['payload'] ?? null,
+            // Eventos da cobrança anterior (cancelada) não ordenam os da nova.
+            'chargeLastEventAt' => null,
+        ];
+        Db::tx(function () use ($t, $tenantId, $common, $input, $pix, $kind, $id, $payment, $value, $dueDate, $orphan) {
+            if ($t['entry']) {
+                $expires = Js::truthy($pix['expirationDate'] ?? null) ? Carbon::parse(str_replace(' ', 'T', $pix['expirationDate']).'-03:00')->utc()->format(self::STAMP) : null;
+                FinancialEntry::query()->where('id', $t['entry']->id)->where('tenantId', $tenantId)->update($common + ['chargeBillingType' => $input['billingType'], 'pixExpiresAt' => $expires]);
+            }
+            if ($t['bill']) {
+                Bill::query()->where('id', $t['bill']->id)->where('tenantId', $tenantId)->update($common);
+            }
+            $this->audit->log(['action' => 'financial.charge.create', 'entity' => $kind === 'bill' ? 'Bill' : 'FinancialEntry', 'entityId' => $id, 'after' => ['chargeExternalId' => $payment['id'], 'billingType' => $input['billingType'], 'value' => $value, 'dueDate' => $dueDate] + ($orphan ? ['adoptedOrphan' => true] : [])], 'pgsql');
+        });
+
+        return $this->chargeView($this->target($kind, $id));
+    }
+
+    /** `.catch(() => null)`. */
+    private static function quiet(callable $fn): mixed
+    {
+        try {
+            return $fn();
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    public function cancelCharge(string $kind, string $id): void
+    {
+        $t = $this->target($kind, $id);
+        $src = self::sourceOf($t);
+        if (! Js::truthy($src?->chargeExternalId) || self::isDead($src->chargeStatus)) {
+            throw Errors::notFound('Nenhuma cobrança ativa.');
+        }
+        if (self::isPaid($src->chargeStatus)) {
+            throw Errors::conflict('CHARGE_ALREADY_PAID', 'A cobrança já foi paga e não pode ser cancelada.');
+        }
+        if (! $t['account']?->chargeEnabled) {
+            throw Errors::rule('ACCOUNT_NOT_CREDENTIALED', 'Credencie esta conta para emitir boletos nas configurações de contas.');
+        }
+        $this->charges->forAccount($t['account'])->deletePayment($src->chargeExternalId);
+        $tenantId = Ctx::tenantId();
+        Db::tx(function () use ($t, $tenantId, $src, $kind, $id) {
+            if ($t['entry']) {
+                FinancialEntry::query()->where('id', $t['entry']->id)->where('tenantId', $tenantId)->where('chargeExternalId', $src->chargeExternalId)->update(['chargeStatus' => 'CANCELED']);
+            }
+            if ($t['bill']) {
+                Bill::query()->where('id', $t['bill']->id)->where('tenantId', $tenantId)->update(['chargeStatus' => 'CANCELED']);
+            }
+            $this->audit->log(['action' => 'financial.charge.cancel', 'entity' => $kind === 'bill' ? 'Bill' : 'FinancialEntry', 'entityId' => $id, 'before' => ['chargeExternalId' => $src->chargeExternalId]], 'pgsql');
+        });
+    }
+
+    /**
+     * Vincula a um lançamento de entrada uma cobrança emitida fora do Orvya (painel/app da Efí): grava a referência e a
+     * URL de notificação no provedor e os dados da cobrança no lançamento. Se a cobrança já mudou de situação (paga,
+     * vencida), o estado atual passa pelo pipeline de webhooks e dá a baixa como numa cobrança emitida aqui.
+     *
+     * @return array<string, mixed>
+     */
+    public function adoptCharge(string $entryId, FinancialAccount $account, object $gw, array $p): array
+    {
+        if (! ChargeGatewayUtils::hasMirror($gw)) {
+            throw new AppError(422, 'CHARGE_UNSUPPORTED', 'O vínculo de cobranças não está disponível neste provedor.');
+        }
+        $t = $this->target('entry', $entryId);
+        if ($t['kind'] !== 'entry' || ! $t['entry']) {
+            throw Errors::rule('CHARGE_INVALID_ENTRY', 'Lançamentos de fatura recebem a cobrança pela própria fatura.');
+        }
+        $entry = $t['entry'];
+        if ($entry->direction !== 'IN') {
+            throw Errors::rule('CHARGE_INVALID_ENTRY', 'Somente lançamentos de entrada podem receber uma cobrança.');
+        }
+        if ($entry->settled) {
+            throw Errors::conflict('ENTRY_ALREADY_SETTLED', 'Este lançamento já foi recebido.');
+        }
+        if ($entry->accountId !== $account->id) {
+            throw Errors::field('entryId', 'O lançamento precisa ser da mesma conta da cobrança.');
+        }
+        if (Js::truthy($entry->chargeExternalId) && ! self::isDead($entry->chargeStatus)) {
+            throw Errors::conflict('CHARGE_ALREADY_EXISTS', 'Já existe uma cobrança emitida para este lançamento.');
+        }
+        if (Money::toCents($entry->value) !== Money::toCents($p['value'] ?? null)) {
+            throw Errors::field('entryId', 'O valor do lançamento ('.Money::formatBRL(Js::number($entry->value)).') é diferente do valor da cobrança ('.Money::formatBRL(Js::number($p['value'] ?? null)).').');
+        }
+        $ref = "entry:{$entry->id}";
+        $gw->linkReference($p['id'], $ref);
+        $idf = self::quiet(static fn () => $gw->identificationField($p['id']));
+        $pix = self::quiet(static fn () => $gw->pixQrCode($p['id']));
+        $tenantId = Ctx::tenantId();
+        $provider = ChargeProviderRegistry::providerOf($account);
+        Db::tx(function () use ($entry, $tenantId, $provider, $p, $idf, $pix) {
+            FinancialEntry::query()->where('id', $entry->id)->where('tenantId', $tenantId)->update([
+                'chargeProvider' => $provider,
+                'chargeExternalId' => $p['id'],
+                'chargeStatus' => $p['status'] ?? 'PENDING',
+                'chargeBillingType' => $p['billingType'] ?? null,
+                'chargeUrl' => $p['invoiceUrl'] ?? null,
+                'boletoUrl' => $p['bankSlipUrl'] ?? null,
+                'identificationField' => $idf['identificationField'] ?? null,
+                'pixPayload' => $pix['payload'] ?? null,
+                'chargeLastEventAt' => null,
+            ]);
+            $this->audit->log(['action' => 'financial.charge.link', 'entity' => 'FinancialEntry', 'entityId' => $entry->id, 'after' => ['chargeExternalId' => $p['id'], 'provider' => $provider, 'status' => $p['status'] ?? null]], 'pgsql');
+        });
+        $linked = array_merge($p, ['externalReference' => $ref]);
+        $this->mirror->upsert($account, [$linked]);
+        if (($p['status'] ?? null) !== 'PENDING') {
+            $this->ingestRemoteState($account, $gw->provider, $linked, ['eventId' => 'link_'.$p['id'].'_'.($p['status'] ?? '')]);
+        }
+
+        return $this->chargeView($this->target('entry', $entry->id));
+    }
+
+    /**
+     * Simula pagamento/vencimento (somente contas SANDBOX ou SIMULATED) pelo mesmo pipeline de webhook.
+     *
+     * @return array<string, mixed>
+     */
+    public function simulate(string $kind, string $id, string $event): array
+    {
+        $t = $this->target($kind, $id);
+        $src = self::sourceOf($t);
+        if (! Js::truthy($src?->chargeExternalId)) {
+            throw Errors::notFound('Nenhuma cobrança emitida.');
+        }
+        $account = $t['account'];
+        if (! in_array($account->chargeEnvironment ?? '', ['SANDBOX', 'SIMULATED'], true)) {
+            throw Errors::conflict('NOT_SANDBOX', 'Simulação disponível somente em contas Sandbox ou simuladas.');
+        }
+        $gw = $this->charges->forAccount($account);
+        if (ChargeGatewayUtils::isSimulatable($gw)) {
+            $payment = $gw->simulate($src->chargeExternalId, $event)['payment'];
+            $this->webhooks->ingest(
+                ['scope' => 'TENANT', 'provider' => "{$gw->provider}_SIMULATED", 'tenantId' => Ctx::tenantId(), 'accountId' => $account->id, 'payload' => self::simulatedPayload($event, $payment)],
+                ['inline' => 'await'],
+            );
+        } elseif ($event === 'PAYMENT_OVERDUE') {
+            if (! Js::truthy($gw->capabilities['sandboxOverdue'] ?? null)) {
+                throw Errors::rule('CHARGE_UNSUPPORTED', 'A simulação de vencimento não está disponível neste provedor.');
+            }
+            $gw->sandboxOverdue($src->chargeExternalId);
+        } else {
+            $gw->sandboxConfirm($src->chargeExternalId);
+            // Sem webhook por conta (Efí), aplica já o estado do provedor; a notificação posterior é idempotente.
+            if (! Js::truthy($gw->capabilities['webhookAutoSetup'] ?? null)) {
+                $p = $gw->getPayment($src->chargeExternalId);
+                if ($p) {
+                    $this->ingestRemoteState($account, $gw->provider, $p, ['eventId' => "sbx_{$p['id']}_".($p['status'] ?? '')]);
+                }
+            }
+        }
+        $this->audit->log(['action' => 'financial.charge.simulate', 'entity' => $kind === 'bill' ? 'Bill' : 'FinancialEntry', 'entityId' => $id, 'after' => ['event' => $event]]);
+
+        return $this->chargeView($this->target($kind, $id));
+    }
+
+    /**
+     * Leva ao pipeline de webhooks o estado atual de uma cobrança consultado no provedor (notificação da Efí,
+     * homologação), como evento sintético no formato do Asaas. `eventId` deduplica as entregas repetidas.
+     *
+     * @param mixed $account id e tenantId (Model, array ou objeto)
+     * @param array{eventId: string, eventAt?: ?string, source?: string} $opts
+     * @return array{duplicate: bool, id: ?string}
+     */
+    public function ingestRemoteState(mixed $account, string $provider, array $p, array $opts): array
+    {
+        $event = Js::truthy($p['deleted'] ?? null) ? 'PAYMENT_DELETED' : BillingUtil::eventForStatus($p['status'] ?? null);
+        $payload = array_merge(self::simulatedPayload($event, $p), ['id' => $opts['eventId']], Js::truthy($opts['eventAt'] ?? null) ? ['dateCreated' => $opts['eventAt']] : []);
+
+        return $this->webhooks->ingest(
+            ['scope' => 'TENANT', 'provider' => ($opts['source'] ?? null) === 'RECONCILE' ? "{$provider}_RECONCILE" : $provider, 'tenantId' => data_get($account, 'tenantId'), 'accountId' => data_get($account, 'id'), 'payload' => $payload],
+            ['inline' => 'await'],
+        );
+    }
+
+    // ------------------------------------------------------------------ webhook do escritório (A.11.5)
+
+    /** @return string PROCESSED | IGNORED | IGNORED_STALE */
+    public function handleEvent(WebhookEvent $evt): string
+    {
+        $tenantId = $evt->tenantId;
+
+        return Ctx::runAsTenant($tenantId, function () use ($evt, $tenantId) {
+            $afterCommit = [];
+            $result = Db::tx(function () use ($evt, $tenantId, &$afterCommit) {
+                return $this->applyEvent($evt, $tenantId, $afterCommit);
+            });
+            foreach ($afterCommit as $notify) {
+                $notify();
+            }
+
+            return $result;
+        });
+    }
+
+    /** @param list<callable> $afterCommit */
+    private function applyEvent(WebhookEvent $evt, string $tenantId, array &$afterCommit): string
+    {
+        $payload = (array) $evt->payload;
+        $p = $payload['payment'] ?? null;
+        if (! is_array($p) || ! Js::truthy($p['id'] ?? null)) {
+            return 'IGNORED';
+        }
+        $paymentId = $p['id'];
+        Db::app()->select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ["asaas:tenant:$tenantId:payment:$paymentId"]);
+        $ref = (string) ($p['externalReference'] ?? '');
+        $entryId = str_starts_with($ref, 'entry:') ? substr($ref, 6) : null;
+        $billId = str_starts_with($ref, 'bill:') ? substr($ref, 5) : null;
+        $bill = $billId !== null ? Bill::query()->where('id', $billId)->first() : Bill::query()->where('chargeExternalId', $paymentId)->first();
+        $entry = $entryId !== null
+            ? FinancialEntry::query()->where('id', $entryId)->first()
+            : (Js::truthy($bill?->entryId) ? FinancialEntry::query()->where('id', $bill->entryId)->first() : FinancialEntry::query()->where('chargeExternalId', $paymentId)->first());
+        if (! $bill && Js::truthy($entry?->billId)) {
+            $bill = Bill::query()->where('id', $entry->billId)->first();
+        }
+        if (! $entry && ! $bill) {
+            return 'IGNORED';
+        }
+        if ($entry) {
+            Db::app()->select('SELECT id FROM "FinancialEntry" WHERE id = ? AND "tenantId" = ? FOR UPDATE', [$entry->id, $tenantId]);
+            $entry = FinancialEntry::query()->where('id', $entry->id)->where('tenantId', $tenantId)->first();
+        }
+        if ($bill) {
+            Db::app()->select('SELECT id FROM "Bill" WHERE id = ? AND "tenantId" = ? FOR UPDATE', [$bill->id, $tenantId]);
+            $bill = Bill::query()->where('id', $bill->id)->where('tenantId', $tenantId)->first();
+        }
+        if (! $entry && ! $bill) {
+            return 'IGNORED';
+        }
+        // externalReference ajuda a localizar; a identidade do pagamento e a conta autenticada são obrigatórias.
+        if (($entry && ($entry->chargeExternalId !== $paymentId || (Js::truthy($evt->accountId) && $entry->accountId !== $evt->accountId))) || ($bill && $bill->chargeExternalId !== $paymentId)) {
+            return 'IGNORED';
+        }
+        if ($entry?->deletedAt || $bill?->status === 'CANCELED') {
+            return 'IGNORED';
+        }
+        if (Js::truthy($evt->accountId)) {
+            FinancialAccount::query()->where('id', $evt->accountId)->update(['chargeLastEventAt' => Carbon::now()]);
+        }
+        $current = $bill?->chargeStatus ?? $entry?->chargeStatus;
+        // Um pagamento integralmente estornado não volta a outro estado por reentrega,
+        // inclusive eventos com o mesmo timestamp ou dados legados sem marca de evento.
+        if ($current === 'REFUNDED' && $evt->eventType !== 'PAYMENT_REFUNDED') {
+            return 'IGNORED_STALE';
+        }
+        $paidDate = substr((string) ($p['clientPaymentDate'] ?? $p['paymentDate'] ?? $p['confirmedDate'] ?? self::todaySP()), 0, 10);
+        $event = $evt->eventType;
+        // Guarda de ordem (doc 06 §A.6.4): retentativas do Asaas e da fila entregam eventos atrasados. Um evento
+        // anterior ao último que mudou o estado não o desfaz (ex.: recebimento depois do estorno). Só eventos de
+        // estado aplicados avançam a marca: visualizações e PAYMENT_UPDATED não tornam obsoleto um pagamento atrasado.
+        $evtAt = $evt->eventCreatedAt ?? $evt->receivedAt;
+        $evtMs = $evtAt->getTimestampMs();
+        $marks = array_values(array_filter([$entry?->chargeLastEventAt?->getTimestampMs(), $bill?->chargeLastEventAt?->getTimestampMs()], static fn ($m) => $m !== null));
+        $lastAt = $marks !== [] ? max($marks) : null;
+        if ((in_array($event, self::STATE_EVENTS, true) || $event === 'PAYMENT_UPDATED') && $lastAt !== null && $evtMs < $lastAt) {
+            return 'IGNORED_STALE';
+        }
+        $mark = $lastAt === null || $evtMs > $lastAt ? ['chargeLastEventAt' => $evtAt->copy()->utc()->format(self::STAMP)] : [];
+        // Chave ausente no payload não altera a coluna, como `undefined` no Prisma.
+        $statusField = array_key_exists('status', $p) ? ['chargeStatus' => $p['status']] : [];
+
+        if ($event === 'PAYMENT_CREATED' || $event === 'PAYMENT_UPDATED') {
+            if ($event === 'PAYMENT_UPDATED' && Js::truthy($current) && ! self::isPaid($current) && $entry) {
+                FinancialEntry::query()->where('id', $entry->id)->update($statusField + ['chargeUrl' => $p['invoiceUrl'] ?? $entry->chargeUrl, 'boletoUrl' => $p['bankSlipUrl'] ?? $entry->boletoUrl]);
+            }
+
+            return 'PROCESSED';
+        }
+
+        if ($event === 'PAYMENT_RECEIVED' || $event === 'PAYMENT_CONFIRMED') {
+            if (Js::truthy($current) && self::isPaid($current) && ($entry ? $entry->settled : true) && (! $bill || $bill->status === 'PAID')) {
+                // REV-007 (defeito herdado do original): já baixado, um status de precedência maior (CONFIRMED → RECEIVED,
+                // no cartão ou na Efí) só atualiza `chargeStatus`, sem repetir baixa, tarifa nem alerta. Sem isso o status
+                // ficava CONFIRMED para sempre e a conciliação diária o "corrigia" em toda execução, sem convergir.
+                $target = $p['status'] ?? null;
+                if (is_string($target) && (BillingUtil::PRECEDENCE[$target] ?? -1) > (BillingUtil::PRECEDENCE[$current] ?? -1)) {
+                    if ($entry) {
+                        FinancialEntry::query()->where('id', $entry->id)->where('tenantId', $tenantId)->update(['chargeStatus' => $target] + $mark);
+                    }
+                    if ($bill) {
+                        Bill::query()->where('id', $bill->id)->where('tenantId', $tenantId)->update(['chargeStatus' => $target] + $mark);
+                    }
+                }
+
+                return 'PROCESSED';
+            }
+            $value = Js::number($p['value'] ?? 0);
+            $net = array_key_exists('netValue', $p) && $p['netValue'] !== null ? Js::number($p['netValue']) : $value;
+            if ($entry) {
+                FinancialEntry::query()->where('id', $entry->id)->where('tenantId', $tenantId)->update(['settled' => true, 'settledAt' => self::dateOf($paidDate), 'chargePaidValue' => number_format((float) $value, 2, '.', ''), 'chargeNetValue' => number_format((float) $net, 2, '.', '')] + $statusField + $mark);
+            }
+            if ($bill) {
+                Bill::query()->where('id', $bill->id)->where('tenantId', $tenantId)->update(['status' => 'PAID', 'paidAt' => self::dateOf($paidDate)] + $statusField + $mark);
+                $ratio = BillingRules::netRatio($bill->taxes);
+                foreach (Honorary::query()->where('tenantId', $tenantId)->where('billId', $bill->id)->get(['id', 'value']) as $h) {
+                    Honorary::query()->where('id', $h->id)->where('tenantId', $tenantId)->update(['status' => 'RECEIVED', 'receivedValue' => BillingRules::receivedValue($h->value, $ratio)]);
+                }
+                Expense::query()->where('tenantId', $tenantId)->where('billId', $bill->id)->update(['status' => 'REIMBURSED']);
+            }
+            $account = $entry ? FinancialAccount::query()->where('id', $entry->accountId)->where('tenantId', $tenantId)->first() : null;
+            $settings = $account ? self::settingsOf($account) : self::DEFAULT_SETTINGS;
+            $fee = Money::round(($value - $net) * 100) / 100;
+            if ($entry && Js::truthy($settings['registerFees'] ?? null) && $fee > 0) {
+                $cat = FinancialCategory::query()->where('tenantId', $tenantId)->where('name', 'Tarifas Bancárias')->first()
+                    ?? FinancialCategory::query()->where('tenantId', $tenantId)->where('allowsEntries', true)->whereNull('defaultFor')->first();
+                $already = FinancialEntry::query()->where('tenantId', $tenantId)->where('documentNumber', "asaas-fee:$paymentId")->first();
+                if ($cat && ! $already) {
+                    $label = Schemas::CHARGE_PROVIDER_LABEL[ChargeProviderRegistry::providerOf($account)] ?? 'do provedor';
+                    FinancialEntry::query()->create([
+                        'tenantId' => $tenantId,
+                        'direction' => 'OUT',
+                        'kind' => 'STANDALONE',
+                        'settled' => true,
+                        'settledAt' => self::dateOf($paidDate),
+                        'dueDate' => self::dateOf($paidDate),
+                        'description' => mb_substr("Tarifa $label — {$entry->description}", 0, 200),
+                        'value' => number_format($fee, 2, '.', ''),
+                        'documentNumber' => "asaas-fee:$paymentId",
+                        'categoryId' => $cat->id,
+                        'accountId' => $entry->accountId,
+                        'createdById' => $entry->createdById,
+                    ]);
+                }
+            }
+            $contactId = $bill?->clientId ?? $entry?->counterpartId;
+            $contact = Js::truthy($contactId) ? Contact::query()->where('id', $contactId)->first(['id', 'name']) : null;
+            $fin = Membership::query()->where('tenantId', $tenantId)->where('status', 'ACTIVE')->where('canAccessFinancial', true)->where('isCustomerPortal', false)->pluck('userId')->all();
+            $paymentLink = $bill ? "/app/financial/bills/{$bill->id}" : '/app/financial';
+            $this->alerts->notifyInTransaction(
+                $fin,
+                ['tenantId' => $tenantId, 'category' => 'FINANCIAL', 'title' => 'Boleto pago: '.($contact?->name ?? 'cliente').' — '.Money::formatBRL($value), 'link' => $paymentLink, 'prefKey' => 'billPaid'],
+                'pgsql',
+                $afterCommit,
+            );
+
+            return 'PROCESSED';
+        }
+
+        if ($event === 'PAYMENT_OVERDUE') {
+            if (Js::truthy($current) && self::isPaid($current)) {
+                return 'IGNORED_STALE';
+            }
+            if ($entry) {
+                FinancialEntry::query()->where('id', $entry->id)->update(['chargeStatus' => 'OVERDUE'] + $mark);
+            }
+            if ($bill) {
+                Bill::query()->where('id', $bill->id)->update(['chargeStatus' => 'OVERDUE'] + ($bill->status === 'OPEN' ? ['status' => 'OVERDUE'] : []) + $mark);
+            }
+
+            return 'PROCESSED';
+        }
+
+        if ($event === 'PAYMENT_DELETED') {
+            if (Js::truthy($current) && self::isPaid($current)) {
+                return 'IGNORED_STALE';
+            }
+            if ($entry) {
+                FinancialEntry::query()->where('id', $entry->id)->update(['chargeStatus' => 'CANCELED'] + $mark);
+            }
+            if ($bill) {
+                Bill::query()->where('id', $bill->id)->update(['chargeStatus' => 'CANCELED'] + $mark);
+            }
+
+            return 'PROCESSED';
+        }
+
+        if ($event === 'PAYMENT_REFUNDED' || $event === 'PAYMENT_RECEIVED_IN_CASH_UNDONE') {
+            $reopenStatus = static fn (Carbon $d) => strcmp(self::isoOf($d), self::todaySP()) < 0 ? 'OVERDUE' : 'OPEN';
+            $refundStatus = $event === 'PAYMENT_REFUNDED' ? ['chargeStatus' => 'REFUNDED'] : $statusField;
+            if ($entry) {
+                FinancialEntry::query()->where('id', $entry->id)->where('tenantId', $tenantId)->update(['settled' => false, 'settledAt' => null] + $refundStatus + $mark);
+            }
+            if ($bill) {
+                Bill::query()->where('id', $bill->id)->where('tenantId', $tenantId)->update(['status' => $reopenStatus($bill->dueDate), 'paidAt' => null] + $refundStatus + $mark);
+                Honorary::query()->where('tenantId', $tenantId)->where('billId', $bill->id)->update(['status' => 'BILLED', 'receivedValue' => null]);
+                Expense::query()->where('tenantId', $tenantId)->where('billId', $bill->id)->update(['status' => 'BILLED']);
+            }
+
+            return 'PROCESSED';
+        }
+
+        return 'IGNORED';
+    }
+
+    /**
+     * Monta um payload no formato do webhook do Asaas a partir de uma cobrança (simulador/conciliação/outros provedores).
+     *
+     * @return array{id: string, event: string, dateCreated: string, payment: array<string, mixed>}
+     */
+    public static function simulatedPayload(string $event, array $payment, string $idPrefix = 'evt_sim'): array
+    {
+        $now = substr(str_replace('T', ' ', Js::isoFromMs(Js::now() - 3 * 3600000)), 0, 19);
+
+        return ['id' => $idPrefix.'_'.bin2hex(random_bytes(8)), 'event' => $event, 'dateCreated' => $now, 'payment' => array_merge(['object' => 'payment'], $payment)];
+    }
+}

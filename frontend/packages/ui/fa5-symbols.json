@@ -1,0 +1,917 @@
+{
+  "account_balance": {
+    "name": "building",
+    "char": "",
+    "style": "regular"
+  },
+  "account_balance_wallet": {
+    "name": "money-bill-alt",
+    "char": "",
+    "style": "regular"
+  },
+  "account_tree": {
+    "name": "sitemap",
+    "char": "",
+    "style": "solid"
+  },
+  "add": {
+    "name": "plus",
+    "char": "",
+    "style": "solid"
+  },
+  "add_task": {
+    "name": "calendar-alt",
+    "char": "",
+    "style": "regular"
+  },
+  "apartment": {
+    "name": "building",
+    "char": "",
+    "style": "regular"
+  },
+  "archive": {
+    "name": "archive",
+    "char": "",
+    "style": "solid"
+  },
+  "arrow_back": {
+    "name": "arrow-left",
+    "char": "",
+    "style": "solid"
+  },
+  "arrow_downward": {
+    "name": "arrow-down",
+    "char": "",
+    "style": "solid"
+  },
+  "arrow_forward": {
+    "name": "arrow-right",
+    "char": "",
+    "style": "solid"
+  },
+  "arrow_upward": {
+    "name": "arrow-up",
+    "char": "",
+    "style": "solid"
+  },
+  "assignment": {
+    "name": "paste",
+    "char": "",
+    "style": "solid"
+  },
+  "attach_file": {
+    "name": "paperclip",
+    "char": "",
+    "style": "solid"
+  },
+  "attach_money": {
+    "name": "dollar-sign",
+    "char": "",
+    "style": "solid"
+  },
+  "autorenew": {
+    "name": "spinner",
+    "char": "",
+    "style": "solid"
+  },
+  "balance": {
+    "name": "gavel",
+    "char": "",
+    "style": "solid"
+  },
+  "bar_chart": {
+    "name": "chart-bar",
+    "char": "",
+    "style": "regular"
+  },
+  "block": {
+    "name": "ban",
+    "char": "",
+    "style": "solid"
+  },
+  "border_color": {
+    "name": "pencil-alt",
+    "char": "",
+    "style": "solid"
+  },
+  "build": {
+    "name": "wrench",
+    "char": "",
+    "style": "solid"
+  },
+  "calculate": {
+    "name": "table",
+    "char": "",
+    "style": "solid"
+  },
+  "calendar_month": {
+    "name": "calendar-alt",
+    "char": "",
+    "style": "regular"
+  },
+  "calendar_today": {
+    "name": "calendar-alt",
+    "char": "",
+    "style": "regular"
+  },
+  "campaign": {
+    "name": "bullhorn",
+    "char": "",
+    "style": "solid"
+  },
+  "cancel": {
+    "name": "times-circle",
+    "char": "",
+    "style": "regular"
+  },
+  "chat_bubble": {
+    "name": "comment",
+    "char": "",
+    "style": "regular"
+  },
+  "check": {
+    "name": "check",
+    "char": "",
+    "style": "solid"
+  },
+  "check_box": {
+    "name": "check-square",
+    "char": "",
+    "style": "regular"
+  },
+  "check_box_outline_blank": {
+    "name": "square",
+    "char": "",
+    "style": "regular"
+  },
+  "indeterminate_check_box": {
+    "name": "minus-square",
+    "char": "",
+    "style": "regular"
+  },
+  "check_circle": {
+    "name": "check-circle",
+    "char": "",
+    "style": "regular"
+  },
+  "checklist": {
+    "name": "tasks",
+    "char": "",
+    "style": "solid"
+  },
+  "chevron_left": {
+    "name": "angle-left",
+    "char": "",
+    "style": "solid"
+  },
+  "chevron_right": {
+    "name": "angle-right",
+    "char": "",
+    "style": "solid"
+  },
+  "close": {
+    "name": "times",
+    "char": "",
+    "style": "solid"
+  },
+  "cloud_download": {
+    "name": "cloud-download-alt",
+    "char": "",
+    "style": "solid"
+  },
+  "comment": {
+    "name": "comment",
+    "char": "",
+    "style": "regular"
+  },
+  "contacts": {
+    "name": "book",
+    "char": "",
+    "style": "solid"
+  },
+  "content_copy": {
+    "name": "copy",
+    "char": "",
+    "style": "regular"
+  },
+  "content_paste": {
+    "name": "paste",
+    "char": "",
+    "style": "solid"
+  },
+  "credit_card": {
+    "name": "credit-card",
+    "char": "",
+    "style": "regular"
+  },
+  "dangerous": {
+    "name": "times-circle",
+    "char": "",
+    "style": "regular"
+  },
+  "dashboard_customize": {
+    "name": "th-large",
+    "char": "",
+    "style": "solid"
+  },
+  "data_object": {
+    "name": "code",
+    "char": "",
+    "style": "solid"
+  },
+  "delete": {
+    "name": "trash-alt",
+    "char": "",
+    "style": "regular"
+  },
+  "description": {
+    "name": "file-alt",
+    "char": "",
+    "style": "regular"
+  },
+  "desktop_windows": {
+    "name": "desktop",
+    "char": "",
+    "style": "solid"
+  },
+  "dns": {
+    "name": "hdd",
+    "char": "",
+    "style": "regular"
+  },
+  "done_outline": {
+    "name": "check",
+    "char": "",
+    "style": "solid"
+  },
+  "download": {
+    "name": "download",
+    "char": "",
+    "style": "solid"
+  },
+  "drafts": {
+    "name": "envelope",
+    "char": "",
+    "style": "regular"
+  },
+  "drag_indicator": {
+    "name": "bars",
+    "char": "",
+    "style": "solid"
+  },
+  "draw": {
+    "name": "edit",
+    "char": "",
+    "style": "regular"
+  },
+  "edit": {
+    "name": "pencil-alt",
+    "char": "",
+    "style": "solid"
+  },
+  "edit_calendar": {
+    "name": "calendar-alt",
+    "char": "",
+    "style": "regular"
+  },
+  "edit_note": {
+    "name": "edit",
+    "char": "",
+    "style": "regular"
+  },
+  "error": {
+    "name": "exclamation-circle",
+    "char": "",
+    "style": "solid"
+  },
+  "event_available": {
+    "name": "calendar-alt",
+    "char": "",
+    "style": "regular"
+  },
+  "filter_alt": {
+    "name": "filter",
+    "char": "",
+    "style": "solid"
+  },
+  "filter_alt_off": {
+    "name": "filter",
+    "char": "",
+    "style": "solid"
+  },
+  "flag": {
+    "name": "flag",
+    "char": "",
+    "style": "regular"
+  },
+  "folder": {
+    "name": "folder",
+    "char": "",
+    "style": "regular"
+  },
+  "folder_open": {
+    "name": "folder-open",
+    "char": "",
+    "style": "regular"
+  },
+  "format_align_center": {
+    "name": "align-center",
+    "char": "",
+    "style": "solid"
+  },
+  "format_align_justify": {
+    "name": "align-justify",
+    "char": "",
+    "style": "solid"
+  },
+  "format_align_left": {
+    "name": "align-left",
+    "char": "",
+    "style": "solid"
+  },
+  "format_align_right": {
+    "name": "align-right",
+    "char": "",
+    "style": "solid"
+  },
+  "format_bold": {
+    "name": "bold",
+    "char": "",
+    "style": "solid"
+  },
+  "format_clear": {
+    "name": "eraser",
+    "char": "",
+    "style": "solid"
+  },
+  "format_italic": {
+    "name": "italic",
+    "char": "",
+    "style": "solid"
+  },
+  "format_list_bulleted": {
+    "name": "list-ul",
+    "char": "",
+    "style": "solid"
+  },
+  "format_list_numbered": {
+    "name": "list-ol",
+    "char": "",
+    "style": "solid"
+  },
+  "format_underlined": {
+    "name": "underline",
+    "char": "",
+    "style": "solid"
+  },
+  "forum": {
+    "name": "comments",
+    "char": "",
+    "style": "regular"
+  },
+  "fullscreen": {
+    "name": "expand-alt",
+    "char": "",
+    "style": "solid"
+  },
+  "fullscreen_exit": {
+    "name": "compress-alt",
+    "char": "",
+    "style": "solid"
+  },
+  "gavel": {
+    "name": "gavel",
+    "char": "",
+    "style": "solid"
+  },
+  "functions": {
+    "name": "superscript",
+    "char": "",
+    "style": "solid"
+  },
+  "group": {
+    "name": "users",
+    "char": "",
+    "style": "solid"
+  },
+  "handshake": {
+    "name": "users",
+    "char": "",
+    "style": "solid"
+  },
+  "help": {
+    "name": "question-circle",
+    "char": "",
+    "style": "regular"
+  },
+  "history": {
+    "name": "clock",
+    "char": "",
+    "style": "regular"
+  },
+  "how_to_reg": {
+    "name": "check-circle",
+    "char": "",
+    "style": "regular"
+  },
+  "inbox": {
+    "name": "inbox",
+    "char": "",
+    "style": "solid"
+  },
+  "info": {
+    "name": "info-circle",
+    "char": "",
+    "style": "solid"
+  },
+  "inventory_2": {
+    "name": "archive",
+    "char": "",
+    "style": "solid"
+  },
+  "key": {
+    "name": "key",
+    "char": "",
+    "style": "solid"
+  },
+  "keyboard_arrow_down": {
+    "name": "angle-down",
+    "char": "",
+    "style": "solid"
+  },
+  "keyboard_arrow_up": {
+    "name": "angle-up",
+    "char": "",
+    "style": "solid"
+  },
+  "label": {
+    "name": "tag",
+    "char": "",
+    "style": "solid"
+  },
+  "label_off": {
+    "name": "tag",
+    "char": "",
+    "style": "solid"
+  },
+  "lan": {
+    "name": "sitemap",
+    "char": "",
+    "style": "solid"
+  },
+  "layers": {
+    "name": "copy",
+    "char": "",
+    "style": "regular"
+  },
+  "lightbulb": {
+    "name": "lightbulb",
+    "char": "",
+    "style": "regular"
+  },
+  "link": {
+    "name": "link",
+    "char": "",
+    "style": "solid"
+  },
+  "lock": {
+    "name": "lock",
+    "char": "",
+    "style": "solid"
+  },
+  "login": {
+    "name": "sign-in-alt",
+    "char": "",
+    "style": "solid"
+  },
+  "logout": {
+    "name": "sign-out-alt",
+    "char": "",
+    "style": "solid"
+  },
+  "mail": {
+    "name": "envelope",
+    "char": "",
+    "style": "regular"
+  },
+  "manage_accounts": {
+    "name": "user",
+    "char": "",
+    "style": "regular"
+  },
+  "manage_search": {
+    "name": "search-plus",
+    "char": "",
+    "style": "solid"
+  },
+  "memory": {
+    "name": "hdd",
+    "char": "",
+    "style": "regular"
+  },
+  "menu": {
+    "name": "bars",
+    "char": "",
+    "style": "solid"
+  },
+  "menu_book": {
+    "name": "book",
+    "char": "",
+    "style": "solid"
+  },
+  "menu_open": {
+    "name": "outdent",
+    "char": "",
+    "style": "solid"
+  },
+  "merge": {
+    "name": "code-branch",
+    "char": "",
+    "style": "solid"
+  },
+  "monitor_heart": {
+    "name": "heart",
+    "char": "",
+    "style": "regular"
+  },
+  "more_horiz": {
+    "name": "ellipsis-h",
+    "char": "",
+    "style": "solid"
+  },
+  "more_vert": {
+    "name": "ellipsis-v",
+    "char": "",
+    "style": "solid"
+  },
+  "newspaper": {
+    "name": "file-alt",
+    "char": "",
+    "style": "regular"
+  },
+  "notifications": {
+    "name": "bell",
+    "char": "",
+    "style": "regular"
+  },
+  "notifications_off": {
+    "name": "bell",
+    "char": "",
+    "style": "regular"
+  },
+  "open_in_new": {
+    "name": "external-link-alt",
+    "char": "",
+    "style": "solid"
+  },
+  "paid": {
+    "name": "dollar-sign",
+    "char": "",
+    "style": "solid"
+  },
+  "palette": {
+    "name": "tint",
+    "char": "",
+    "style": "solid"
+  },
+  "pause": {
+    "name": "pause",
+    "char": "",
+    "style": "solid"
+  },
+  "payments": {
+    "name": "money-bill-alt",
+    "char": "",
+    "style": "regular"
+  },
+  "person": {
+    "name": "user",
+    "char": "",
+    "style": "regular"
+  },
+  "person_add": {
+    "name": "user",
+    "char": "",
+    "style": "regular"
+  },
+  "person_off": {
+    "name": "ban",
+    "char": "",
+    "style": "solid"
+  },
+  "photo_camera": {
+    "name": "camera",
+    "char": "",
+    "style": "solid"
+  },
+  "play_arrow": {
+    "name": "play",
+    "char": "",
+    "style": "solid"
+  },
+  "play_circle": {
+    "name": "play-circle",
+    "char": "",
+    "style": "regular"
+  },
+  "power": {
+    "name": "bolt",
+    "char": "",
+    "style": "solid"
+  },
+  "power_off": {
+    "name": "power-off",
+    "char": "",
+    "style": "solid"
+  },
+  "power_settings_new": {
+    "name": "power-off",
+    "char": "",
+    "style": "solid"
+  },
+  "print": {
+    "name": "print",
+    "char": "",
+    "style": "solid"
+  },
+  "priority_high": {
+    "name": "exclamation",
+    "char": "",
+    "style": "solid"
+  },
+  "qr_code": {
+    "name": "qrcode",
+    "char": "",
+    "style": "solid"
+  },
+  "radio_button_unchecked": {
+    "name": "circle",
+    "char": "",
+    "style": "regular"
+  },
+  "receipt_long": {
+    "name": "list-alt",
+    "char": "",
+    "style": "regular"
+  },
+  "refresh": {
+    "name": "sync",
+    "char": "",
+    "style": "solid"
+  },
+  "remove": {
+    "name": "minus",
+    "char": "",
+    "style": "solid"
+  },
+  "repeat": {
+    "name": "redo",
+    "char": "",
+    "style": "solid"
+  },
+  "restart_alt": {
+    "name": "undo",
+    "char": "",
+    "style": "solid"
+  },
+  "rocket_launch": {
+    "name": "rocket",
+    "char": "",
+    "style": "solid"
+  },
+  "rss_feed": {
+    "name": "rss",
+    "char": "",
+    "style": "solid"
+  },
+  "schedule": {
+    "name": "clock",
+    "char": "",
+    "style": "regular"
+  },
+  "search": {
+    "name": "search",
+    "char": "",
+    "style": "solid"
+  },
+  "search_off": {
+    "name": "search-minus",
+    "char": "",
+    "style": "solid"
+  },
+  "send": {
+    "name": "location-arrow",
+    "char": "",
+    "style": "solid"
+  },
+  "settings": {
+    "name": "cog",
+    "char": "",
+    "style": "solid"
+  },
+  "share": {
+    "name": "share-alt",
+    "char": "",
+    "style": "solid"
+  },
+  "shield": {
+    "name": "shield-alt",
+    "char": "",
+    "style": "solid"
+  },
+  "chart_area": {
+    "name": "chart-area",
+    "char": "",
+    "style": "solid"
+  },
+  "chart_line": {
+    "name": "chart-line",
+    "char": "",
+    "style": "solid"
+  },
+  "show_chart": {
+    "name": "chart-bar",
+    "char": "",
+    "style": "regular"
+  },
+  "sort": {
+    "name": "sort",
+    "char": "",
+    "style": "solid"
+  },
+  "space_dashboard": {
+    "name": "th-large",
+    "char": "",
+    "style": "solid"
+  },
+  "speed": {
+    "name": "tachometer-alt",
+    "char": "",
+    "style": "solid"
+  },
+  "star": {
+    "name": "star",
+    "char": "",
+    "style": "regular"
+  },
+  "stars": {
+    "name": "magic",
+    "char": "",
+    "style": "solid"
+  },
+  "stop": {
+    "name": "stop",
+    "char": "",
+    "style": "solid"
+  },
+  "stop_circle": {
+    "name": "stop",
+    "char": "",
+    "style": "solid"
+  },
+  "storage": {
+    "name": "hdd",
+    "char": "",
+    "style": "regular"
+  },
+  "support": {
+    "name": "question-circle",
+    "char": "",
+    "style": "regular"
+  },
+  "swap_horiz": {
+    "name": "exchange-alt",
+    "char": "",
+    "style": "solid"
+  },
+  "swap_vert": {
+    "name": "arrows-alt-v",
+    "char": "",
+    "style": "solid"
+  },
+  "table_view": {
+    "name": "table",
+    "char": "",
+    "style": "solid"
+  },
+  "terminal": {
+    "name": "terminal",
+    "char": "",
+    "style": "solid"
+  },
+  "timer": {
+    "name": "clock",
+    "char": "",
+    "style": "regular"
+  },
+  "translate": {
+    "name": "globe",
+    "char": "",
+    "style": "solid"
+  },
+  "travel_explore": {
+    "name": "globe",
+    "char": "",
+    "style": "solid"
+  },
+  "trending_up": {
+    "name": "signal",
+    "char": "",
+    "style": "solid"
+  },
+  "tune": {
+    "name": "tasks",
+    "char": "",
+    "style": "solid"
+  },
+  "undo": {
+    "name": "undo",
+    "char": "",
+    "style": "solid"
+  },
+  "unfold_more": {
+    "name": "sort",
+    "char": "",
+    "style": "solid"
+  },
+  "upload": {
+    "name": "upload",
+    "char": "",
+    "style": "solid"
+  },
+  "upload_file": {
+    "name": "cloud-upload-alt",
+    "char": "",
+    "style": "solid"
+  },
+  "verified_user": {
+    "name": "shield-alt",
+    "char": "",
+    "style": "solid"
+  },
+  "view_kanban": {
+    "name": "columns",
+    "char": "",
+    "style": "solid"
+  },
+  "visibility": {
+    "name": "eye",
+    "char": "",
+    "style": "regular"
+  },
+  "visibility_off": {
+    "name": "eye-slash",
+    "char": "",
+    "style": "regular"
+  },
+  "warning": {
+    "name": "exclamation-triangle",
+    "char": "",
+    "style": "solid"
+  },
+  "webhook": {
+    "name": "bolt",
+    "char": "",
+    "style": "solid"
+  },
+  "work": {
+    "name": "briefcase",
+    "char": "",
+    "style": "solid"
+  },
+  "badge": {
+    "name": "user",
+    "char": "",
+    "style": "regular"
+  },
+  "call": {
+    "name": "phone",
+    "char": "",
+    "style": "solid"
+  },
+  "location_on": {
+    "name": "map-marker-alt",
+    "char": "",
+    "style": "solid"
+  },
+  "thumb_up": {
+    "name": "thumbs-up",
+    "char": "",
+    "style": "regular"
+  },
+  "thumb_down": {
+    "name": "thumbs-down",
+    "char": "",
+    "style": "regular"
+  },
+  "thumb_up_filled": {
+    "name": "thumbs-up",
+    "char": "",
+    "style": "solid"
+  },
+  "thumb_down_filled": {
+    "name": "thumbs-down",
+    "char": "",
+    "style": "solid"
+  }
+}

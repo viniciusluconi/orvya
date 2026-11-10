@@ -1,0 +1,96 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { lawsuitSearchResultsPath, UFS, welcomeOabSchema } from '@orvya/shared';
+import { Button, Field, Modal, Select, TextInput, useToast } from '@orvya/ui';
+import { Spinner } from '@orvya/ui/shadcn/spinner';
+import { api, errorMessage } from '@/lib/api';
+import { useMe, usePerms, useRefreshMe } from '@/lib/auth';
+import { useDismissal } from '@/lib/dismissals';
+
+type Progress = { id: string; status: string; pending: boolean; found: number; imported: number; failed: number; errorMessage?: string | null };
+
+export default function WelcomeOabHost() {
+  const me = useMe();
+  const perms = usePerms();
+  if (me.impersonation || !me.tenant || me.tenant.readOnly || !perms.can('records.create') || !perms.feature('lawsuitSearch')) return null;
+  return <Welcome key={`${me.user.id}:${me.tenant.id}`} />;
+}
+
+function Welcome() {
+  const me = useMe();
+  const refresh = useRefreshMe();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [closed, setClosed] = useState(false);
+  const [oabNumber, setOabNumber] = useState('');
+  const [oabUf, setOabUf] = useState('');
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const queryKey = ['onboarding', 'welcome-oab', me.tenant!.id, me.user.id];
+  const status = useQuery({
+    queryKey,
+    queryFn: async ({ signal }) => (await api.get<{ search: Progress | null }>('/lawsuit-monitors/welcome-oab', undefined, { signal })).search,
+    refetchInterval: (query) => {
+      const value = query.state.data;
+      return value && (value.pending || ['QUEUED', 'RUNNING'].includes(value.status)) ? 3000 : false;
+    },
+  });
+  const progress = status.data;
+  useEffect(() => {
+    if (!progress?.imported) return;
+    void qc.invalidateQueries({ queryKey: ['matters'] });
+    void qc.invalidateQueries({ queryKey: ['workspace'] });
+  }, [progress?.imported, qc]);
+  const start = useMutation({
+    mutationFn: (input: { oabNumber: string; oabUf: string }) => api.post<{ id: string }>('/lawsuit-monitors/welcome-oab', input),
+    onSuccess: async () => {
+      setClosed(true);
+      toast.success('Busca iniciada. Seus processos serão adicionados automaticamente.');
+      await qc.invalidateQueries({ queryKey });
+      await refresh();
+    },
+    onError: (error) => toast.error(errorMessage(error)),
+  });
+  const open = !!me.user.welcomeOabPending && !closed;
+  const searching = progress && (progress.pending || ['QUEUED', 'RUNNING'].includes(progress.status));
+  // Uma falha ou pausa posterior ainda precisa ser vista, mesmo com o andamento já ocultado.
+  const needsAttention = progress?.status === 'FAILED' || progress?.status === 'PAUSED';
+  const [progressHidden, hideProgress] = useDismissal(progress ? `orvya.welcome-oab.hidden.${progress.id}${needsAttention ? `.${progress.status}` : ''}` : null);
+  return <>
+    <Modal open={open} onClose={() => { if (!start.isPending) setClosed(true); }} title="Bem-vindo ao Orvya!" width={520}>
+      <form noValidate className="grid gap-5" onSubmit={(event) => {
+        event.preventDefault();
+        if (start.isPending) return;
+        const parsed = welcomeOabSchema.safeParse({ oabNumber, oabUf });
+        if (!parsed.success) { setErrors(Object.fromEntries(parsed.error.issues.map((issue) => [String(issue.path[0]), issue.message]))); return; }
+        setErrors({}); start.mutate(parsed.data);
+      }}>
+        <p className="text-sm text-muted-foreground">Vamos encontrar seus processos? Informe sua OAB para localizarmos e adicionarmos automaticamente os processos vinculados a você.</p>
+        <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-4">
+          <Field label="Número da OAB" htmlFor="welcome-oab-number" required error={errors.oabNumber}>
+            <TextInput id="welcome-oab-number" autoComplete="off" placeholder="Ex.: 123456" maxLength={12} value={oabNumber} disabled={start.isPending} onChange={(event) => setOabNumber(event.target.value)} />
+          </Field>
+          <Field label="Estado (UF)" htmlFor="welcome-oab-uf" required error={errors.oabUf}>
+            <Select id="welcome-oab-uf" value={oabUf} disabled={start.isPending} onChange={(event) => setOabUf(event.target.value)} options={UFS.map((uf) => ({ value: uf, label: uf }))} placeholder="UF" />
+          </Field>
+        </div>
+        <p className="text-xs text-muted-foreground">Os processos serão adicionados conforme forem encontrados, sem duplicar os já cadastrados. Você pode continuar usando o Orvya durante a busca.</p>
+        <Button type="submit" loading={start.isPending}>Buscar meus processos</Button>
+        <Button variant="ghost" disabled={start.isPending} onClick={() => setClosed(true)}>Agora não / Não possuo OAB</Button>
+      </form>
+    </Modal>
+    {!open && me.user.welcomeOabPending && <div className="fixed right-4 bottom-14 z-30 max-w-[calc(100vw-2rem)] rounded-lg border bg-background p-3 shadow-none">
+      <Button variant="link" size="sm" onClick={() => setClosed(false)}>Buscar meus processos pela OAB</Button>
+    </div>}
+    {progress && !progressHidden && <div role="status" aria-live="polite" className="fixed right-4 bottom-14 z-30 grid w-80 max-w-[calc(100vw-2rem)] gap-2 rounded-lg border bg-background p-4 shadow-none">
+      <div className="flex items-center gap-2 text-sm font-normal">{searching && <Spinner />}{searching ? 'Adicionando seus processos' : progress.status === 'PAUSED' ? 'Busca pela OAB pausada' : progress.status === 'FAILED' ? 'A busca precisa de atenção' : 'Busca pela OAB concluída'}</div>
+      <p className="text-sm text-muted-foreground">{progress.imported} adicionado(s) · {progress.found} encontrado(s){progress.failed ? ` · ${progress.failed} pendente(s)` : ''}</p>
+      {progress.status === 'FAILED' && <p className="text-sm text-muted-foreground">{progress.errorMessage || 'Não foi possível concluir a pesquisa. Tente novamente nos resultados.'}</p>}
+      {searching && <p className="text-xs text-muted-foreground">Pode continuar trabalhando. A busca segue em segundo plano.</p>}
+      <div className="flex items-center justify-between gap-2">
+        <Link className="text-sm text-primary-text underline" to={lawsuitSearchResultsPath({ id: progress.id, mode: 'OAB_BATCH' })}>Ver resultados</Link>
+        <Button size="sm" variant="ghost" onClick={hideProgress}>Ocultar</Button>
+      </div>
+    </div>}
+  </>;
+}

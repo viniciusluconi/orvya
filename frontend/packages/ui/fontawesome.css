@@ -1,0 +1,40 @@
+/* Font Awesome Free 5.15.4 (fontes: SIL OFL 1.1; ícones: CC BY 4.0), servido localmente; sem CDN. */
+@font-face {
+  font-family: 'Font Awesome 5 Free';
+  src: url('./node_modules/@fortawesome/fontawesome-free/webfonts/fa-regular-400.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+}
+@font-face {
+  font-family: 'Font Awesome 5 Free';
+  src: url('./node_modules/@fortawesome/fontawesome-free/webfonts/fa-solid-900.woff2') format('woff2');
+  font-weight: 900;
+  font-style: normal;
+  font-display: block;
+}
+/* A caixa do ícone segue --icon-size (ou utilitários size-*); o glifo fica centralizado nela. */
+.fa-icon {
+  display: inline-flex;
+  width: var(--icon-size, 24px);
+  height: var(--icon-size, 24px);
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  container-type: size;
+  vertical-align: middle;
+  user-select: none;
+}
+.fa-icon::before {
+  content: attr(data-char);
+  font-family: 'Font Awesome 5 Free';
+  /* Os glifos da 5.15.4 ocupam a altura toda da fonte; 0,75 mantém o tamanho visual dos ícones anteriores. */
+  font-size: calc(100cqh * var(--fa-scale, 0.75));
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1;
+  text-rendering: auto;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+.fa-icon[data-fa-style='solid']::before { font-weight: 900; }

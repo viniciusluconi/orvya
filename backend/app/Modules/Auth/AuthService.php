@@ -1,0 +1,1070 @@
+<?php
+
+namespace App\Modules\Auth;
+
+use App\Core\Context\Ctx;
+use App\Core\Database\Db;
+use App\Core\Errors\AppError;
+use App\Core\Errors\Errors;
+use App\Core\Http\Controller;
+use App\Core\Http\ResponseCookies;
+use App\Core\Services\AuditService;
+use App\Core\Services\MailService;
+use App\Core\Services\MailTemplates;
+use App\Core\Services\RateLimitService;
+use App\Core\Services\SessionService;
+use App\Core\Services\SettingsService;
+use App\Core\Shared\Password;
+use App\Core\Shared\Permissions;
+use App\Core\Support\Crypto;
+use App\Core\Support\Js;
+use App\Models\ConversionOutbox;
+use App\Models\FeatureFlag;
+use App\Models\InstallationState;
+use App\Models\LoginChallenge;
+use App\Models\Membership;
+use App\Models\PasswordResetToken;
+use App\Models\PendingSignup;
+use App\Models\Plan;
+use App\Models\Session;
+use App\Models\Tenant;
+use App\Models\User;
+use App\Models\UserPreference;
+use App\Modules\Acquisition\AcquisitionService;
+use App\Modules\Subscription\BillingUtil;
+use App\Modules\Tenants\PlanLimitsService;
+use App\Modules\Tenants\TenantProvisioningService;
+use App\Modules\Tenants\TenantsService;
+use Closure;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB as Database;
+use stdClass;
+use Symfony\Component\HttpFoundation\Cookie;
+use Throwable;
+
+/** Autenticação, sessões, convites e cadastro de escritório. */
+class AuthService
+{
+    private const HASH_OPTIONS = ['memory_cost' => 65536, 'time_cost' => 3, 'threads' => 1];
+
+    private const LOCK_STEPS_MIN = [1, 5, 15];
+
+    /**
+     * Tentativas por e-mail + IP: a trava nasce do par, exista a conta ou não. O teto por e-mail ainda prende
+     * o titular em qualquer IP quando há força bruta distribuída; a saída é o reset de senha, o Google ou o
+     * "Desbloquear" do painel, que limpa as duas chaves.
+     */
+    private const LOGIN_PAIR_MAX = 5;
+
+    private const LOGIN_PAIR_WINDOW_S = 15 * 60;
+
+    /** Teto por e-mail, somando todos os IPs, para que trocar de IP não libere força bruta distribuída. */
+    private const LOGIN_EMAIL_MAX = 50;
+
+    private const LOGIN_EMAIL_WINDOW_S = 3600;
+
+    private const PASSWORD_CHECK_MAX = 10;
+
+    private const PASSWORD_CHECK_WINDOW_S = 15 * 60;
+
+    private const INVALID = 'E-mail ou senha inválidos';
+
+    private const SIGNUP_EXISTS = 'Este e-mail já possui cadastro. Entre com sua senha.';
+
+    private const DEFAULT_APP_VERSION = '1.0.2';
+
+    /**
+     * Hash descartável com os mesmos parâmetros: e-mail inexistente, conta sem senha e conta com senha fazem o mesmo
+     * trabalho de verificação. No PHP-FPM não há processo persistente para memoizar o hash como o original fazia;
+     * calcular um novo a cada requisição dobraria o custo só desse caminho e criaria justamente a diferença de tempo
+     * que o decoy evita. O valor é o hash de 256 bits aleatórios descartados e não autentica ninguém (`known` é falso).
+     */
+    private const DECOY_HASH = '$argon2id$v=19$m=65536,t=3,p=1$UmlwZFVneGQvWXR4Nm5waQ$Gtrg3Gf+jq09psW0pytfVqKV6rnnZkgjWptnqB3nGac';
+
+    public function __construct(
+        private SessionService $sessions,
+        private RateLimitService $rate,
+        private AuditService $audit,
+        private MailService $mail,
+        private SettingsService $settings,
+        private PlanLimitsService $limits,
+        private TenantsService $tenants,
+        private TenantProvisioningService $provisioning,
+    ) {}
+
+    public static function hashPassword(string $password): string
+    {
+        return password_hash($password, PASSWORD_ARGON2ID, self::HASH_OPTIONS);
+    }
+
+    /** Contas migradas do Orvya antigo guardam bcrypt ($2a/$2b/$2y); o login por senha regrava o hash em argon2id. */
+    public static function isLegacyPasswordHash(string $hash): bool
+    {
+        return preg_match('/^\$2[aby]\$/', $hash) === 1;
+    }
+
+    private static function hasVerifiableHash(string $hash): bool
+    {
+        return preg_match('/^\$(argon2|2[aby]\$)/', $hash) === 1;
+    }
+
+    public static function verifyPassword(string $hash, string $password): bool
+    {
+        if (! self::hasVerifiableHash($hash)) {
+            return false;
+        }
+
+        return password_verify($password, $hash);
+    }
+
+    /** Chaves de limite do login, compartilhadas com o desbloqueio do painel (users-admin). */
+    public static function loginEmailRateKey(string $emailHash): string
+    {
+        return "login:email:$emailHash";
+    }
+
+    public static function loginPairRatePrefix(string $emailHash): string
+    {
+        return "login:pair:$emailHash:";
+    }
+
+    /** 256 bits aleatórios: o token do feed iCal dispensa senha e vale até ser girado. */
+    public static function newIcalToken(): string
+    {
+        return Crypto::token(32);
+    }
+
+    /** @return array<string, mixed> */
+    public static function defaultPreferences(string $userId): array
+    {
+        return [
+            'userId' => $userId,
+            'icalToken' => self::newIcalToken(),
+            'notificationPrefs' => [
+                'dailyDigest' => 'BUSINESS_DAYS',
+                'email' => ['tasks' => true, 'deadlines' => true, 'hearings' => true, 'events' => true, 'publications' => true, 'movements' => false, 'financial' => true, 'comments' => true, 'signatures' => true],
+                'inApp' => ['tasks' => true, 'deadlines' => true, 'hearings' => true, 'events' => true, 'publications' => true, 'movements' => true, 'financial' => true, 'comments' => true, 'signatures' => true],
+            ],
+            'widgetsConfig' => ['showActivitiesWidget' => true, 'showLawsuitsWidget' => true, 'showNumbersWidget' => true, 'showRemindersWidget' => true, 'showLawsuitDetailsAtOpen' => true],
+            'helpTipsSeen' => [],
+            'onboardingState' => new stdClass,
+        ];
+    }
+
+    /** Serializa a confirmação de identidade com mudanças de credenciais e abertura de sessão. */
+    public function lockIdentity(string $userId): User
+    {
+        Db::admin()->select('SELECT "id" FROM "User" WHERE "id" = ? FOR UPDATE', [$userId]);
+
+        return User::admin()->findOrFail($userId);
+    }
+
+    /** Chamado após lockIdentity: mantém sessão/revogação na mesma ordem das mudanças de credenciais. */
+    public function lockSession(string $userId, ?string $sessionId): ?Session
+    {
+        if (! $sessionId) {
+            return null;
+        }
+        Db::admin()->select('SELECT "id" FROM "Session" WHERE "id" = ? FOR UPDATE', [$sessionId]);
+        $session = Session::admin()->with('user')->find($sessionId);
+        $now = Carbon::now();
+        if (! $session || $session->userId !== $userId || ! $session->user->isActive || $session->revokedAt || $session->expiresAt->lte($now) || $session->absoluteExpiresAt->lte($now)) {
+            return null;
+        }
+        if ($session->impersonatedBy) {
+            if ($session->parentSessionId) {
+                Db::admin()->select('SELECT "id" FROM "Session" WHERE "id" = ? FOR UPDATE', [$session->parentSessionId]);
+            }
+            if (! $this->sessions->canImpersonate($session, $now)) {
+                return null;
+            }
+        }
+
+        return $session;
+    }
+
+    /** @return array{redirectTo: string} */
+    public function login(Request $req, string $email, string $password, bool $remember): array
+    {
+        $security = $this->settings->get('security', []);
+        $security = is_array($security) ? $security : [];
+        $ipMax = Js::number($security['loginIpMax'] ?? null);
+        $ipWindow = Js::number($security['loginIpWindowMinutes'] ?? null);
+        $this->rate->hit('login:ip:'.$req->ip(), Js::truthy($ipMax) ? (int) $ipMax : 10, (Js::truthy($ipWindow) ? (int) $ipWindow : 5) * 60);
+        $this->assertLoginAllowed($req, $email);
+        $user = User::admin()->where('email', mb_strtolower($email, 'UTF-8'))->first();
+        $known = $user && self::hasVerifiableHash($user->passwordHash);
+        $matches = self::verifyPassword($known ? $user->passwordHash : self::DECOY_HASH, $password);
+        $ok = $known && $matches && $user->isActive;
+        if (! $user || ! $ok) {
+            if ($user) {
+                Db::adminTx(function () use ($user) {
+                    $current = $this->lockIdentity($user->id);
+                    // Contador e prazo só informam o painel: quem bloqueia é assertLoginAllowed, por e-mail + IP.
+                    $fails = $current->failedLoginCount + 1;
+                    $step = $fails >= 5 ? self::LOCK_STEPS_MIN[min($fails - 5, 2)] : 0;
+                    User::admin()->where('id', $user->id)->update(['failedLoginCount' => $fails, 'lockedUntil' => $step ? Carbon::now()->addMinutes($step) : null]);
+                });
+                Ctx::get()->userId = $user->id;
+                $this->audit->log(['action' => 'auth.login.failed', 'entity' => 'User', 'entityId' => $user->id, 'tenantId' => null]);
+            }
+            throw new AppError(401, 'INVALID_CREDENTIALS', self::INVALID);
+        }
+        if (self::isLegacyPasswordHash($user->passwordHash)) {
+            $passwordHash = self::hashPassword($password);
+            $upgraded = User::admin()->where('id', $user->id)->where('passwordHash', $user->passwordHash)->update(['passwordHash' => $passwordHash]);
+            if ($upgraded) {
+                $user->passwordHash = $passwordHash;
+            } else {
+                // Outra requisição regravou o hash antes: confere a senha contra o hash vigente para não recusar o login certo.
+                $stored = (string) User::admin()->where('id', $user->id)->value('passwordHash');
+                if (! self::verifyPassword($stored, $password)) {
+                    throw new AppError(401, 'INVALID_CREDENTIALS', self::INVALID);
+                }
+                $user->passwordHash = $stored;
+            }
+        }
+        $started = $this->startSession($req, $user, $remember, 'PASSWORD');
+        $this->clearLoginAttempts($req, $email);
+
+        return $started;
+    }
+
+    private function loginPairKey(Request $req, string $email): string
+    {
+        return self::loginPairRatePrefix(Crypto::sha256(mb_strtolower($email, 'UTF-8'))).$req->ip();
+    }
+
+    private function loginEmailKey(string $email): string
+    {
+        return self::loginEmailRateKey(Crypto::sha256(mb_strtolower($email, 'UTF-8')));
+    }
+
+    /** Depois do commit: Redis fora não pode transformar um login ou reset concluído em erro; a janela expira sozinha. */
+    private function clearLoginAttempts(Request $req, string $email): void
+    {
+        foreach ([$this->loginPairKey($req, $email), $this->loginEmailKey($email)] as $key) {
+            try {
+                $this->rate->reset($key);
+            } catch (Throwable) {
+                // A janela expira sozinha.
+            }
+        }
+    }
+
+    /** Conta toda tentativa antes de consultar o usuário; o login certo zera o par. */
+    private function assertLoginAllowed(Request $req, string $email): void
+    {
+        try {
+            $this->rate->hit($this->loginPairKey($req, $email), self::LOGIN_PAIR_MAX, self::LOGIN_PAIR_WINDOW_S);
+            $this->rate->hit($this->loginEmailKey($email), self::LOGIN_EMAIL_MAX, self::LOGIN_EMAIL_WINDOW_S);
+        } catch (AppError $e) {
+            if ($e->status === 429) {
+                throw new AppError(429, 'ACCOUNT_LOCKED', 'Muitas tentativas. Aguarde alguns minutos antes de tentar novamente.');
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Regras de acesso comuns ao login por senha e pelo Google: escritório ativo (último usado),
+     * Portal do Cliente ou painel da plataforma; sem vínculo ativo responde NO_ACTIVE_MEMBERSHIP.
+     *
+     * @return array{redirectTo: string}
+     */
+    public function startSession(Request $req, User $user, bool $remember, string $method): array
+    {
+        $writeCookie = static function (): void {};
+        ['tenantId' => $tenantId, 'kind' => $kind, 'session' => $session] = Db::adminTx(function () use ($req, $user, $remember, $method, &$writeCookie) {
+            $current = $this->lockIdentity($user->id);
+            if (! $current->isActive || ($method === 'PASSWORD' ? $current->passwordHash !== $user->passwordHash : ! $user->googleSub || $current->googleSub !== $user->googleSub)) {
+                throw new AppError(401, 'INVALID_CREDENTIALS', self::INVALID);
+            }
+
+            return $this->openLoginSession($current, $req, $remember, $method, function (Closure $write) use (&$writeCookie) {
+                $writeCookie = $write;
+            });
+        });
+        $writeCookie();
+        $ctx = Ctx::get();
+        $ctx->userId = $user->id;
+        $ctx->tenantId = $tenantId ?: null;
+        $ctx->sessionId = $session->id;
+        $this->audit->log(['action' => 'auth.login', 'entity' => 'User', 'entityId' => $user->id, 'after' => ['method' => $method]]);
+
+        return ['redirectTo' => $kind === 'PORTAL' ? '/portal' : ($tenantId ? '/app/workspace' : '/superadmin')];
+    }
+
+    /** Com o bloqueio do modo manutenção, só administradores da plataforma abrem novas sessões. As abertas seguem válidas. */
+    private function assertAccessOpen(string $platformRole): void
+    {
+        if ($platformRole !== 'NONE') {
+            return;
+        }
+        $maintenance = $this->settings->get('maintenance', ['enabled' => false]);
+        if (is_array($maintenance) && ! empty($maintenance['enabled']) && ! empty($maintenance['blockNonAdminLogin'])) {
+            $message = isset($maintenance['message']) && is_string($maintenance['message']) ? Js::trim($maintenance['message']) : '';
+            throw new AppError(503, 'MAINTENANCE', $message !== '' ? $message : 'A plataforma está em manutenção. Tente novamente em instantes.');
+        }
+    }
+
+    /** Identidade já travada: todos os meios de login aplicam os mesmos vínculos e cookies. @return array{tenantId: ?string, kind: string, session: Session} */
+    private function openLoginSession(User $current, Request $req, bool $remember, string $method, Closure $deferCookie): array
+    {
+        $this->assertAccessOpen($current->platformRole);
+        $tenantId = $this->pickTenant($current->id, $current->lastTenantId);
+        $kind = 'APP';
+        if (! $tenantId && $current->platformRole === 'NONE') {
+            $portal = Membership::admin()->where('userId', $current->id)->where('isCustomerPortal', true)->where('status', 'ACTIVE')->whereHas('tenant', static fn ($q) => $q->whereNull('deletedAt'))->first();
+            if (! $portal) {
+                throw new AppError(403, 'NO_ACTIVE_MEMBERSHIP', 'Seu acesso está desativado. Procure o administrador do escritório.');
+            }
+            $tenantId = $portal->tenantId;
+            $kind = 'PORTAL';
+        }
+        User::admin()->where('id', $current->id)->update(['lastLoginAt' => Carbon::now()] + ($method !== 'GOOGLE' ? ['failedLoginCount' => 0, 'lockedUntil' => null] : []));
+        $session = $this->sessions->create($req, ['userId' => $current->id, 'tenantId' => $tenantId, 'remember' => $remember, 'kind' => $kind], $deferCookie);
+
+        return ['tenantId' => $tenantId, 'kind' => $kind, 'session' => $session];
+    }
+
+    private function loginCredentialHash(User $user): string
+    {
+        return $this->verificationHash('login-credential', json_encode([$user->id, $user->email, $user->passwordHash, $user->passwordChangedAt?->copy()->utc()->format('Y-m-d\TH:i:s.v\Z'), $user->googleSub], Controller::JSON_FLAGS));
+    }
+
+    private function appOrigin(): string
+    {
+        $parts = parse_url((string) config('orvya.app_url'));
+
+        return $parts['scheme'].'://'.$parts['host'].(isset($parts['port']) ? ':'.$parts['port'] : '');
+    }
+
+    /** Devolve os prazos do desafio; conta inexistente ou desativada recebe o mesmo formato. */
+    public function requestLoginCode(Request $req, string $email): array
+    {
+        $emailHash = Crypto::sha256($email);
+        $this->rate->hit('login-code:send:ip:'.$req->ip(), 10, 300);
+        $this->rate->hit("login-code:send:email:$emailHash", 5, 3600);
+        $this->rate->hit("login-code:cooldown:$emailHash", 1, 60);
+        $token = Crypto::token();
+        $tokenHash = Crypto::sha256($token);
+        $linkSecret = Crypto::token();
+        $accessUrl = $this->appOrigin().'/login#'.http_build_query(['access' => "$token.$linkSecret"]);
+        $code = self::randomCode();
+        $expiresAt = Carbon::now()->addMilliseconds(10 * 60000);
+        // Limpeza fora da transação de identidade para preservar a ordem User → LoginChallenge.
+        LoginChallenge::admin()->where('expiresAt', '<', Carbon::now())->delete();
+        ['challenge' => $challenge, 'out' => $out] = Db::adminTx(function () use ($email, $tokenHash, $linkSecret, $code, $expiresAt, $accessUrl) {
+            Db::admin()->statement('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ['login-code:'.$email]);
+            $candidate = User::admin()->where('email', $email)->first();
+            $current = $candidate ? $this->lockIdentity($candidate->id) : null;
+            // Pré-registros por convite ainda precisam do fluxo de aceite/cadastro.
+            $user = $current?->isActive && ! str_starts_with($current->passwordHash, '!invite:') ? $current : null;
+            LoginChallenge::admin()->where('email', $email)->delete();
+            $challenge = LoginChallenge::admin()->create([
+                'tokenHash' => $tokenHash, 'email' => $email, 'userId' => $user?->id, 'credentialHash' => $user ? $this->loginCredentialHash($user) : null,
+                'codeHash' => $this->verificationHash($tokenHash, $code), 'linkHash' => $this->verificationHash("$tokenHash:link", $linkSecret), 'expiresAt' => $expiresAt,
+            ]);
+            $out = $user ? $this->mail->persist([
+                'to' => $email, 'subject' => 'Seu link de acesso ao Orvya', 'template' => 'login-code',
+                'html' => MailTemplates::mailTemplate('login-code', 'Link de acesso', '<p>Use o botão abaixo para acessar sua conta no Orvya. Se preferir, informe este código na página de login:</p>'.MailTemplates::mailCode($code).'<p>O link e o código são válidos por <strong>10 minutos</strong> e para um único acesso. Não os compartilhe.</p><p>Se não solicitou o acesso, ignore esta mensagem.</p>', ['label' => 'Acessar Orvya', 'url' => $accessUrl]),
+            ]) : null;
+
+            return ['challenge' => $challenge, 'out' => $out];
+        });
+        if ($out) {
+            $this->mail->enqueuePersisted($out);
+        }
+
+        // Mesmo formato e prazos para contas inexistentes ou desativadas.
+        return ['token' => $token, 'email' => $email, 'expiresAt' => $expiresAt, 'resendAt' => $challenge->createdAt->copy()->addMilliseconds(60000)];
+    }
+
+    public function verifyLoginCode(Request $req, string $token, string $code, bool $remember, bool $link = false): array
+    {
+        $tokenHash = Crypto::sha256($token);
+        $this->rate->hit('login-code:verify:ip:'.$req->ip(), 40, 600);
+        $this->rate->hit("login-code:verify:$tokenHash", 10, 600);
+        $pending = LoginChallenge::admin()->where('tokenHash', $tokenHash)->first();
+        $invalid = static fn () => new AppError(422, 'LOGIN_CODE_INVALID', $link ? 'Link inválido ou expirado. Solicite um novo link de acesso.' : 'Código inválido ou expirado. Confira os seis dígitos ou solicite um novo código.');
+        if (! $pending?->userId) {
+            throw $invalid();
+        }
+        $writeCookie = static function (): void {};
+        $result = Db::adminTx(function () use ($req, $pending, $tokenHash, $code, $remember, $link, &$writeCookie) {
+            Db::admin()->select('SELECT id FROM "User" WHERE id = ? FOR UPDATE', [$pending->userId]);
+            $user = User::admin()->find($pending->userId);
+            Db::admin()->select('SELECT id FROM "LoginChallenge" WHERE "tokenHash" = ? FOR UPDATE', [$tokenHash]);
+            $challenge = LoginChallenge::admin()->where('tokenHash', $tokenHash)->first();
+            if (! $challenge || ! $user?->isActive || $challenge->userId !== $user->id || $challenge->expiresAt->getTimestampMs() <= Js::now() || $challenge->attempts >= 5
+                || ! Crypto::safeEqual($challenge->credentialHash ?? '', $this->loginCredentialHash($user))) {
+                return null;
+            }
+            if (! Crypto::safeEqual($link ? ($challenge->linkHash ?? '') : $challenge->codeHash, $this->verificationHash($link ? "$tokenHash:link" : $tokenHash, $code))) {
+                // Retorna sem lançar para que a tentativa seja confirmada no banco.
+                LoginChallenge::admin()->where('id', $challenge->id)->update(['attempts' => Database::raw('"attempts" + 1')]);
+
+                return null;
+            }
+            $opened = $this->openLoginSession($user, $req, $remember, $link ? 'EMAIL_LINK' : 'EMAIL_CODE', function (Closure $write) use (&$writeCookie) {
+                $writeCookie = $write;
+            });
+            LoginChallenge::admin()->where('id', $challenge->id)->delete();
+            User::admin()->where('id', $user->id)->update(['emailVerifiedAt' => $user->emailVerifiedAt ?? Carbon::now()]);
+
+            return $opened;
+        });
+        if (! $result) {
+            throw $invalid();
+        }
+        $writeCookie();
+        $ctx = Ctx::get();
+        $ctx->userId = $pending->userId;
+        $ctx->tenantId = $result['tenantId'] ?: null;
+        $ctx->sessionId = $result['session']->id;
+        $this->clearLoginAttempts($req, $pending->email);
+        $this->audit->log(['action' => 'auth.login', 'entity' => 'User', 'entityId' => $pending->userId, 'after' => ['method' => $link ? 'EMAIL_LINK' : 'EMAIL_CODE']]);
+
+        return ['redirectTo' => $result['kind'] === 'PORTAL' ? '/portal' : ($result['tenantId'] ? '/app/workspace' : '/superadmin')];
+    }
+
+    public function pickTenant(string $userId, ?string $preferred = null): ?string
+    {
+        $memberships = Membership::admin()->where('userId', $userId)->where('status', 'ACTIVE')->where('isCustomerPortal', false)
+            ->whereHas('tenant', static fn ($q) => $q->whereNull('deletedAt'))->orderBy('createdAt')->get();
+
+        return ($memberships->firstWhere('tenantId', $preferred) ?? $memberships->first())?->tenantId;
+    }
+
+    /** Payload de /auth/me: o contrato consumido pela SPA (`Me`, em apps/web/src/lib/auth.tsx). */
+    public function me(): array
+    {
+        $c = Ctx::get();
+        $user = User::admin()->with('preferences')->findOrFail($c->userId);
+        $memberships = Membership::admin()->where('userId', $c->userId)->where('status', 'ACTIVE')->where('isCustomerPortal', false)
+            ->whereHas('tenant', static fn ($q) => $q->whereNull('deletedAt'))->with('tenant:id,name,status')->get();
+        $office = $c->tenantId ? Tenant::admin()->with('subscription.plan')->findOrFail($c->tenantId) : null;
+        $flags = FeatureFlag::admin()->get();
+        $session = $c->sessionId ? Session::admin()->find($c->sessionId) : null;
+        $install = InstallationState::admin()->where('id', 1)->first(['firstSuperAdminId']);
+        $appVersion = $this->settings->get(SettingsService::APP_VERSION_SETTING_KEY);
+        $tenant = null;
+        $plan = null;
+        if ($office) {
+            $daysLeft = $office->trialEndsAt ? max(0, (int) ceil(($office->trialEndsAt->getTimestampMs() - Js::now()) / 86400000)) : null;
+            $tenant = [
+                'id' => $office->id,
+                'name' => $office->name,
+                'status' => $office->status,
+                'trialEndsAt' => $office->trialEndsAt,
+                'trialDaysLeft' => $office->status === 'TRIAL' ? $daysLeft : null,
+                'readOnly' => $office->status === 'SUSPENDED' || $office->status === 'CANCELED' || ($office->status === 'TRIAL' && $daysLeft === 0),
+                'subscriptionStatus' => $office->subscription?->status,
+            ];
+            $plan = $this->limits->summaries([$office])[$office->id];
+        }
+        $features = [];
+        foreach ($flags as $flag) {
+            $overrides = is_array($flag->tenantOverrides) ? $flag->tenantOverrides : [];
+            $features[$flag->key] = $c->tenantId && array_key_exists($c->tenantId, $overrides) ? $overrides[$c->tenantId] : $flag->enabledGlobal;
+        }
+        $isPrimary = $install?->firstSuperAdminId === $user->id;
+        $preferences = $user->preferences?->toArray();
+        if ($preferences !== null && $c->impersonatedBy) {
+            unset($preferences['icalToken']);
+        }
+
+        return [
+            'sessionKind' => $session?->kind ?? 'APP',
+            'user' => [
+                'id' => $user->id, 'name' => $user->name, 'nickname' => $user->nickname, 'gender' => $user->gender, 'email' => $user->email,
+                'welcomeOabPending' => $user->welcomeOabPending, 'platformRole' => $user->platformRole,
+                'platformAreas' => $isPrimary ? Permissions::PLATFORM_AREAS : $user->platformAreas,
+                'isPrimarySuperAdmin' => $isPrimary,
+                'hasPhoto' => Js::truthy($user->photoKey),
+                'google' => $user->googleSub ? ['email' => $user->googleEmail, 'linkedAt' => $user->googleLinkedAt] : null,
+            ],
+            'tenant' => $tenant,
+            'membership' => $c->member,
+            'memberships' => $memberships->map(static fn ($m) => ['tenantId' => $m->tenantId, 'tenantName' => $m->tenant->name, 'tenantStatus' => $m->tenant->status])->all(),
+            'impersonation' => $session?->impersonatedBy ? ['by' => $session->impersonatedBy, 'mode' => $session->impersonationMode, 'endsAt' => $session->impersonationEndsAt, 'reason' => $session->impersonationReason] : null,
+            'plan' => $plan,
+            'features' => $features === [] ? new stdClass : $features,
+            // O token do feed é credencial permanente do usuário: não pode sair em sessão de impersonação.
+            'preferences' => $preferences,
+            'appVersion' => is_array($appVersion) && isset($appVersion['version']) ? $appVersion['version'] : self::DEFAULT_APP_VERSION,
+        ];
+    }
+
+    public function switchTenant(string $tenantId): void
+    {
+        $c = Ctx::get();
+        if ($c->impersonatedBy) {
+            throw Errors::forbidden('Encerre a impersonação antes de trocar de escritório.');
+        }
+        $m = Membership::admin()->where('tenantId', $tenantId)->where('userId', $c->userId)->with('tenant:id,deletedAt')->first();
+        // Escritório excluído (soft delete) ou vínculo de portal não podem virar o escritório ativo da sessão do app.
+        if (! $m || $m->status !== 'ACTIVE' || $m->isCustomerPortal || $m->tenant->deletedAt) {
+            throw Errors::notFound('Escritório não encontrado.');
+        }
+        Session::admin()->where('id', $c->sessionId)->firstOrFail()->update(['tenantId' => $tenantId]);
+        User::admin()->findOrFail($c->userId)->update(['lastTenantId' => $tenantId]);
+        $this->provisioning->ensureUserDefaults($tenantId, $c->userId);
+    }
+
+    public function logout(Request $req): void
+    {
+        $id = $this->sessions->idFromRequest($req);
+        if ($id) {
+            $s = Session::admin()->find($id);
+            if ($s?->impersonatedBy) {
+                // Sair da filha não pode deixar a sessão do painel viva com o cookie restrito ao retorno.
+                if (! $s->revokedAt) {
+                    $this->sessions->endImpersonation($s, $this->audit, true);
+                }
+                ResponseCookies::queue(Cookie::create(SessionService::PARENT_COOKIE)->withValue('')->withExpires(1)->withPath(SessionService::PARENT_PATH));
+            } else {
+                $this->sessions->revoke($id);
+                if ($s) {
+                    Ctx::get()->userId = $s->userId;
+                    $this->audit->log(['action' => 'auth.logout', 'entity' => 'User', 'entityId' => $s->userId, 'tenantId' => $s->tenantId]);
+                }
+            }
+        }
+        $this->sessions->clear();
+    }
+
+    public function forgotPassword(Request $req, string $email): void
+    {
+        $this->rate->hit('forgot:ip:'.$req->ip(), 5, 900);
+        $this->sendPasswordReset($email);
+    }
+
+    /** Envia o link ao titular, sem revelar se a conta existe. Quem chama aplica os limites do seu canal. */
+    public function sendPasswordReset(string $email): void
+    {
+        $user = User::admin()->where('email', mb_strtolower($email, 'UTF-8'))->first();
+        if (! $user || ! $user->isActive) {
+            return;
+        }
+        $token = Crypto::token(32);
+        PasswordResetToken::admin()->create(['userId' => $user->id, 'tokenHash' => Crypto::sha256($token), 'expiresAt' => Carbon::now()->addMilliseconds(3600000)]);
+        $url = config('orvya.app_url').'/reset-password/'.$token;
+        $this->mail->send([
+            'to' => $user->email,
+            'template' => 'password.reset',
+            'subject' => 'Redefinição de senha — Orvya',
+            'html' => MailTemplates::mailTemplate('password.reset', 'Redefina sua senha', '<p>Olá, '.MailTemplates::escapeHtml($user->name).'.</p><p>Recebemos uma solicitação para redefinir a senha da sua conta. Use o botão abaixo para escolher uma nova senha.</p><p>O link é válido por <strong>1 hora</strong> e pode ser usado uma única vez.</p><p>Se não fez esta solicitação, ignore esta mensagem. Sua senha permanecerá a mesma.</p><p>Se o link expirar, solicite uma nova redefinição na tela de acesso.</p>', ['label' => 'Redefinir senha', 'url' => $url]),
+        ]);
+    }
+
+    public function resetPassword(Request $req, string $token, string $password): void
+    {
+        $invalid = static fn () => Errors::rule('TOKEN_INVALID', 'Link inválido ou expirado. Solicite uma nova redefinição.');
+        $row = PasswordResetToken::admin()->where('tokenHash', Crypto::sha256($token))->first();
+        if (! $row || $row->usedAt || $row->expiresAt->lt(Carbon::now())) {
+            throw $invalid();
+        }
+        $user = User::admin()->findOrFail($row->userId);
+        $problem = Password::passwordProblem($password, $user->email);
+        if ($problem) {
+            throw Errors::field('password', $problem);
+        }
+        $passwordHash = self::hashPassword($password);
+        Db::adminTx(function () use ($row, $user, $password, $passwordHash, $invalid) {
+            // Todos os resgates do usuário seguem User → token; tokens distintos não podem formar um ciclo de locks.
+            $current = $this->lockIdentity($user->id);
+            // Mesma regra de sendPasswordReset: o token emitido antes da desativação não reativa a credencial.
+            if (! $current->isActive) {
+                throw $invalid();
+            }
+            $currentProblem = Password::passwordProblem($password, $current->email);
+            if ($currentProblem) {
+                throw Errors::field('password', $currentProblem);
+            }
+            $now = Carbon::now();
+            $claimed = PasswordResetToken::admin()->where('id', $row->id)->whereNull('usedAt')->where('expiresAt', '>', $now)->update(['usedAt' => $now]);
+            if (! $claimed) {
+                throw $invalid();
+            }
+            User::admin()->where('id', $user->id)->update(['passwordHash' => $passwordHash, 'passwordChangedAt' => $now, 'failedLoginCount' => 0, 'lockedUntil' => null]);
+            PasswordResetToken::admin()->where('userId', $user->id)->whereNull('usedAt')->update(['usedAt' => $now]);
+            Session::admin()->where('userId', $user->id)->whereNull('revokedAt')->update(['revokedAt' => $now]);
+            $this->rotateIcalToken($user->id);
+        });
+        // Quem comprovou o e-mail não fica preso à trava do próprio IP.
+        $this->clearLoginAttempts($req, $user->email);
+        Ctx::get()->userId = $user->id;
+        $this->audit->log(['action' => 'auth.password.reset', 'entity' => 'User', 'entityId' => $user->id, 'tenantId' => null]);
+    }
+
+    /** Assinaturas de calendário param até o usuário copiar o novo endereço em Meu perfil. */
+    private function rotateIcalToken(string $userId): void
+    {
+        UserPreference::admin()->where('userId', $userId)->update(['icalToken' => self::newIcalToken()]);
+    }
+
+    /** Convite pendente e utilizável (mesma regra para senha e Google). */
+    public function usableInvite(string $token): Membership
+    {
+        $m = Membership::admin()->where('inviteTokenHash', Crypto::sha256($token))->with(['user', 'tenant:id,name,deletedAt'])->first();
+        if (! $m || $m->status !== 'INVITED' || ! $m->user->isActive || $m->tenant->deletedAt || ! $m->inviteExpiresAt || $m->inviteExpiresAt->lt(Carbon::now())) {
+            throw Errors::rule('TOKEN_INVALID', 'Convite inválido ou expirado. Peça um novo convite ao administrador.');
+        }
+
+        return $m;
+    }
+
+    /** @return array<string, mixed> */
+    public function inviteInfo(string $token): array
+    {
+        $m = $this->usableInvite($token);
+
+        return [
+            'email' => $m->user->email, 'name' => $m->user->name, 'gender' => $m->user->gender, 'tenantName' => $m->tenant->name,
+            'hasPassword' => (bool) $m->user->passwordChangedAt,
+            'requiresGoogle' => ! $m->user->passwordChangedAt && (bool) $m->user->googleSub,
+            'portal' => $m->isCustomerPortal,
+        ];
+    }
+
+    /** @return array{redirectTo: string} */
+    public function acceptInvite(Request $req, string $token, string $name, string $password, string $gender): array
+    {
+        $m = $this->usableInvite($token);
+        $this->rate->hit("invite:password:user:{$m->userId}", 10, 900);
+        $userHasPassword = (bool) $m->user->passwordChangedAt;
+        if (! $userHasPassword && $m->user->googleSub) {
+            throw Errors::rule('GOOGLE_SIGNIN_REQUIRED', 'Esta conta usa o Google. Aceite com Google ou defina sua senha por e-mail em "Esqueceu sua senha?".');
+        }
+        if (! $userHasPassword) {
+            $problem = Password::passwordProblem($password, $m->user->email);
+            if ($problem) {
+                throw Errors::field('password', $problem);
+            }
+        } elseif (! self::verifyPassword($m->user->passwordHash, $password)) {
+            throw Errors::field('password', 'Senha incorreta. Use a senha da sua conta Orvya existente.');
+        }
+        $userData = $userHasPassword ? ['gender' => $gender] : ['name' => $name, 'gender' => $gender, 'passwordHash' => self::hashPassword($password), 'passwordChangedAt' => Carbon::now()];
+
+        return $this->activateInvite($req, $m, $userData);
+    }
+
+    /**
+     * Ativa o vínculo do convite (uso único, atômico) e abre a sessão no escritório convidado.
+     *
+     * @param array<string, mixed>|null $userData
+     * @param (Closure(): void)|null $check executado dentro da transação
+     * @return array{redirectTo: string}
+     */
+    public function activateInvite(Request $req, Membership $m, ?array $userData, ?Closure $check = null): array
+    {
+        $writeCookie = static function (): void {};
+        $session = Db::adminTx(function () use ($req, $m, $userData, $check, &$writeCookie) {
+            $current = $this->lockIdentity($m->userId);
+            if (! $current->isActive || $current->email !== $m->user->email || $current->passwordHash !== $m->user->passwordHash || $current->googleSub !== $m->user->googleSub) {
+                throw Errors::rule('TOKEN_INVALID', 'Sua conta foi alterada. Abra novamente o convite e confirme sua identidade.');
+            }
+            $this->assertAccessOpen($current->platformRole);
+            $claimed = Membership::admin()->where('id', $m->id)->where('status', 'INVITED')->where('inviteTokenHash', $m->inviteTokenHash)->where('inviteExpiresAt', '>', Carbon::now())
+                ->whereHas('tenant', static fn ($q) => $q->whereNull('deletedAt'))
+                ->update(['status' => 'ACTIVE', 'acceptedAt' => Carbon::now(), 'inviteTokenHash' => null, 'inviteExpiresAt' => null]);
+            if (! $claimed) {
+                throw Errors::rule('TOKEN_INVALID', 'Convite inválido ou expirado. Peça um novo convite ao administrador.');
+            }
+            if ($check) {
+                $check();
+            }
+            if ($userData) {
+                User::admin()->where('id', $m->userId)->update($userData);
+            }
+            if (! $m->isCustomerPortal) {
+                $this->provisioning->ensureUserDefaults($m->tenantId, $m->userId);
+            }
+
+            return $this->sessions->create($req, ['userId' => $m->userId, 'tenantId' => $m->tenantId, 'kind' => $m->isCustomerPortal ? 'PORTAL' : 'APP'], function (Closure $write) use (&$writeCookie) {
+                $writeCookie = $write;
+            });
+        });
+        $writeCookie();
+        $ctx = Ctx::get();
+        $ctx->userId = $m->userId;
+        $ctx->tenantId = $m->tenantId;
+        $ctx->sessionId = $session->id;
+        $this->audit->log(['action' => 'membership.invite.accepted', 'entity' => 'Membership', 'entityId' => $m->id]);
+
+        return ['redirectTo' => $m->isCustomerPortal ? '/portal' : '/app/workspace'];
+    }
+
+    public function changePassword(string $currentPassword, string $newPassword): void
+    {
+        $c = Ctx::get();
+        $this->limitPasswordCheck($c->userId);
+        $user = User::admin()->findOrFail($c->userId);
+        if (! self::verifyPassword($user->passwordHash, $currentPassword)) {
+            throw Errors::field('currentPassword', 'Senha atual incorreta.');
+        }
+        $problem = Password::passwordProblem($newPassword, $user->email);
+        if ($problem) {
+            throw Errors::field('newPassword', $problem);
+        }
+        $passwordHash = self::hashPassword($newPassword);
+        Db::adminTx(function () use ($user, $c, $passwordHash) {
+            $current = $this->lockIdentity($user->id);
+            $session = $this->lockSession($user->id, $c->sessionId);
+            if (! $session || $current->passwordHash !== $user->passwordHash) {
+                throw Errors::unauthenticated();
+            }
+            $now = Carbon::now();
+            User::admin()->where('id', $user->id)->update(['passwordHash' => $passwordHash, 'passwordChangedAt' => $now]);
+            // A impersonação própria depende do pai revalidado em lockSession para continuar e retornar ao painel.
+            $keep = [$session->id];
+            if ($session->impersonatedBy === $user->id && $session->parentSessionId) {
+                $keep[] = $session->parentSessionId;
+            }
+            Session::admin()->where('userId', $user->id)->whereNull('revokedAt')->whereNotIn('id', $keep)->update(['revokedAt' => $now]);
+            PasswordResetToken::admin()->where('userId', $user->id)->whereNull('usedAt')->update(['usedAt' => $now]);
+            $this->rotateIcalToken($user->id);
+        });
+        $this->audit->log(['action' => 'auth.password.change', 'entity' => 'User', 'entityId' => $user->id]);
+    }
+
+    /** Confirmação de senha em rota autenticada: sessão roubada não vira oráculo de força bruta. */
+    public function limitPasswordCheck(string $userId): void
+    {
+        $this->rate->hit("pwcheck:user:$userId", self::PASSWORD_CHECK_MAX, self::PASSWORD_CHECK_WINDOW_S);
+    }
+
+    /** @return list<array<string, mixed>> */
+    public function listSessions(): array
+    {
+        $c = Ctx::get();
+        $rows = Session::admin()->where('userId', $c->userId)->whereNull('revokedAt')->where('expiresAt', '>', Carbon::now())->whereNull('impersonatedBy')->orderByDesc('lastSeenAt')->get();
+
+        return $rows->map(static fn ($s) => [
+            'id' => substr($s->id, 0, 16), 'ip' => $s->ip, 'userAgent' => $s->userAgent, 'createdAt' => $s->createdAt, 'lastSeenAt' => $s->lastSeenAt, 'current' => $s->id === $c->sessionId,
+        ])->all();
+    }
+
+    public function revokeSession(string $shortId): void
+    {
+        $c = Ctx::get();
+        // Mesmo formato devolvido por listSessions: prefixo curto não pode casar com uma sessão qualquer.
+        if (preg_match('/^[a-f0-9]{16}$/D', $shortId) !== 1) {
+            throw Errors::notFound('Sessão não encontrada.');
+        }
+        $s = Session::admin()->where('userId', $c->userId)->where('id', 'like', Db::likeEscape($shortId).'%')->whereNull('revokedAt')->first();
+        if (! $s) {
+            throw Errors::notFound('Sessão não encontrada.');
+        }
+        $this->sessions->revoke($s->id);
+        $this->audit->log(['action' => 'auth.session.revoke', 'entity' => 'Session', 'entityId' => $shortId]);
+    }
+
+    /** @return array<string, mixed> */
+    public function signup(Request $req, array $input): array
+    {
+        $this->assertSignupOpen($req);
+        $existing = User::admin()->where('email', $input['email'])->first();
+        if ($existing && ! $this->isUnclaimedInvitee($existing)) {
+            throw Errors::field('email', self::SIGNUP_EXISTS);
+        }
+        $problem = Password::passwordProblem($input['password'], $input['email']);
+        if ($problem) {
+            throw Errors::field('password', $problem);
+        }
+        $passwordHash = self::hashPassword($input['password']);
+        $officeName = Js::truthy($input['officeName'] ?? null) ? Js::trim($input['officeName']) : '';
+        $sources = $input['attribution']['sources'] ?? [];
+        $user = ['email' => $input['email'], 'name' => $input['name']] + (array_key_exists('gender', $input) ? ['gender' => $input['gender']] : []) + [
+            'passwordHash' => $passwordHash,
+            'passwordChangedAt' => Js::isoFromMs(Js::now()),
+            'signupSources' => $sources,
+            'signupSourceOther' => isset($input['attribution']) && in_array('OTHER', $sources, true) ? $input['attribution']['other'] : null,
+        ];
+
+        return $this->beginOfficeSignup([
+            'officeName' => $officeName !== '' ? $officeName : mb_substr('Escritório de '.$input['name'], 0, 120),
+            'acquisitionVisitorId' => AcquisitionService::acquisitionVisitorId($req),
+            'user' => $user,
+        ]);
+    }
+
+    /**
+     * Usuário pré-registrado por convite de terceiro: nunca definiu senha nem Google, não tem papel de
+     * plataforma nem vínculo ativo. Quem comprovar o e-mail no cadastro assume a identidade; os convites seguem pendentes.
+     */
+    public function isUnclaimedInvitee(User $user): bool
+    {
+        if (! str_starts_with($user->passwordHash, '!invite:') || $user->passwordChangedAt || $user->googleSub || $user->platformRole !== 'NONE' || ! $user->isActive) {
+            return false;
+        }
+
+        return ! Membership::admin()->where('userId', $user->id)->where('status', 'ACTIVE')->count();
+    }
+
+    private function verificationHash(string $tokenHash, string $code): string
+    {
+        return Crypto::hmac((string) config('orvya.encryption_key'), "$tokenHash:$code");
+    }
+
+    private static function randomCode(): string
+    {
+        return str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+    }
+
+    /** @return array{to: string, subject: string, template: string, html: string} */
+    private function verificationMail(string $email, string $code): array
+    {
+        return [
+            'to' => $email, 'subject' => 'Confirme seu e-mail no Orvya', 'template' => 'signup-verification',
+            'html' => MailTemplates::mailTemplate('signup-verification', 'Confirme seu e-mail', '<p>Para continuar seu cadastro no Orvya, informe o código abaixo na página de verificação:</p>'.MailTemplates::mailCode($code).'<p>O código é válido por <strong>15 minutos</strong>. Não compartilhe este código com outras pessoas.</p><p>Se não iniciou este cadastro, ignore esta mensagem. Você não precisa realizar nenhuma ação.</p>'),
+        ];
+    }
+
+    private static function encodePayload(array $input): string
+    {
+        return Crypto::encrypt(json_encode($input, Controller::JSON_FLAGS));
+    }
+
+    private static function decodePayload(string $payloadEnc): array
+    {
+        return json_decode(Crypto::decrypt($payloadEnc), true, 512, JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * Nenhuma identidade ou sessão é criada antes da confirmação do código.
+     *
+     * @param array{officeName: string, user: array<string, mixed>, acquisitionVisitorId?: ?string} $input
+     * @return array{token: string, email: string, expiresAt: Carbon, resendAt: Carbon}
+     */
+    public function beginOfficeSignup(array $input): array
+    {
+        $token = Crypto::token();
+        $tokenHash = Crypto::sha256($token);
+        $code = self::randomCode();
+        $expiresAt = Carbon::now()->addMilliseconds(15 * 60000);
+        ['pending' => $pending, 'out' => $out] = Db::adminTx(function () use ($input, $tokenHash, $code, $expiresAt) {
+            // Remove cadastros abandonados há mais de um dia.
+            PendingSignup::admin()->where('createdAt', '<', Carbon::now()->subMilliseconds(86400000))->delete();
+            $pending = PendingSignup::admin()->create([
+                'tokenHash' => $tokenHash, 'email' => $input['user']['email'], 'payloadEnc' => self::encodePayload($input),
+                'codeHash' => $this->verificationHash($tokenHash, $code), 'expiresAt' => $expiresAt,
+            ]);
+            $out = $this->mail->persist($this->verificationMail($pending->email, $code));
+
+            return ['pending' => $pending, 'out' => $out];
+        });
+        $this->mail->enqueuePersisted($out);
+
+        return ['token' => $token, 'email' => $pending->email, 'expiresAt' => $expiresAt, 'resendAt' => $pending->sentAt->copy()->addMilliseconds(60000)];
+    }
+
+    /** @return array{token: string, email: string, expiresAt: Carbon, resendAt: Carbon} */
+    public function resendSignup(Request $req, string $token, ?string $email = null): array
+    {
+        $tokenHash = Crypto::sha256($token);
+        $this->rate->hit('signup:resend:ip:'.$req->ip(), 20, 3600);
+        $this->rate->hit("signup:resend:$tokenHash", 10, 3600);
+        ['pending' => $pending, 'out' => $out] = Db::adminTx(function () use ($tokenHash, $email) {
+            Db::admin()->select('SELECT id FROM "PendingSignup" WHERE "tokenHash" = ? FOR UPDATE', [$tokenHash]);
+            $current = PendingSignup::admin()->where('tokenHash', $tokenHash)->first();
+            if ($current?->completedTenantId) {
+                throw Errors::rule('SIGNUP_COMPLETED', 'Cadastro confirmado. Entre na sua conta.');
+            }
+            if (! $current || $current->createdAt->getTimestampMs() < Js::now() - 86400000) {
+                throw Errors::rule('SIGNUP_EXPIRED', 'Seu cadastro expirou. Preencha seus dados novamente.');
+            }
+            if ($current->sentAt->getTimestampMs() > Js::now() - 60000) {
+                throw new AppError(429, 'SIGNUP_RESEND_WAIT', 'Aguarde um minuto entre os envios de código.');
+            }
+            $target = $email ?? $current->email;
+            $existing = User::admin()->where('email', $target)->first();
+            if ($existing && ! $this->isUnclaimedInvitee($existing)) {
+                throw Errors::field('email', self::SIGNUP_EXISTS);
+            }
+            $input = self::decodePayload($current->payloadEnc);
+            $input['user']['email'] = $target;
+            $code = self::randomCode();
+            $current->update([
+                'email' => $target, 'payloadEnc' => self::encodePayload($input), 'codeHash' => $this->verificationHash($tokenHash, $code),
+                'attempts' => 0, 'sentAt' => Carbon::now(), 'expiresAt' => Carbon::now()->addMilliseconds(15 * 60000),
+            ]);
+            $out = $this->mail->persist($this->verificationMail($target, $code));
+
+            return ['pending' => $current, 'out' => $out];
+        });
+        $this->mail->enqueuePersisted($out);
+
+        return ['token' => $token, 'email' => $pending->email, 'expiresAt' => $pending->expiresAt, 'resendAt' => $pending->sentAt->copy()->addMilliseconds(60000)];
+    }
+
+    /** @return array{redirectTo: string, conversions: list<array<string, mixed>>} */
+    public function verifySignup(Request $req, string $token, string $code): array
+    {
+        $tokenHash = Crypto::sha256($token);
+        $this->rate->hit('signup:verify:ip:'.$req->ip(), 40, 600);
+        $this->assertAccessOpen('NONE');
+        $writeCookie = static function (): void {};
+        $result = Db::adminTx(function () use ($req, $tokenHash, $code, &$writeCookie) {
+            Db::admin()->select('SELECT id FROM "PendingSignup" WHERE "tokenHash" = ? FOR UPDATE', [$tokenHash]);
+            $pending = PendingSignup::admin()->where('tokenHash', $tokenHash)->first();
+            if (! $pending || $pending->expiresAt->getTimestampMs() <= Js::now()) {
+                return ['error' => 'SIGNUP_CODE_EXPIRED'];
+            }
+            if ($pending->attempts >= 5) {
+                return ['error' => 'SIGNUP_CODE_LOCKED'];
+            }
+            if (! Crypto::safeEqual($pending->codeHash, $this->verificationHash($tokenHash, $code))) {
+                PendingSignup::admin()->where('id', $pending->id)->update(['attempts' => Database::raw('"attempts" + 1')]);
+
+                return ['error' => 'SIGNUP_CODE_INVALID'];
+            }
+            if ($pending->completedTenantId && $pending->completedUserId) {
+                $identity = $this->lockIdentity($pending->completedUserId);
+                if (! $identity->isActive) {
+                    throw Errors::forbidden('Seu acesso está desativado.');
+                }
+                $membership = Membership::admin()->where('tenantId', $pending->completedTenantId)->where('userId', $pending->completedUserId)->first();
+                if ($membership?->status !== 'ACTIVE') {
+                    throw Errors::forbidden('Seu acesso está desativado.');
+                }
+                $sessionId = $this->sessions->idFromRequest($req);
+                $session = $sessionId ? Session::admin()->find($sessionId) : null;
+                $hasSession = $session?->userId === $identity->id && $session->tenantId === $pending->completedTenantId && ! $session->revokedAt && $session->expiresAt->gt(Carbon::now());
+                $rows = ConversionOutbox::admin()->where('tenantId', $pending->completedTenantId)->whereIn('eventName', ['CompleteRegistration', 'StartTrial'])->get();
+
+                return [
+                    'userId' => $pending->completedUserId, 'tenantId' => $pending->completedTenantId, 'sessionId' => $hasSession ? $session->id : null,
+                    'redirectTo' => $hasSession ? '/app/workspace' : '/login?signup=confirmed',
+                    'conversions' => $rows->map(static fn ($row) => ['event_name' => $row->eventName, 'event_id' => $row->id, 'marketingAllowed' => $row->status !== 'SUPPRESSED'])->all(),
+                ];
+            }
+            Db::admin()->statement('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ['signup-email:'.$pending->email]);
+            // Código confirmado: só aqui o pré-registro por convite pode ser assumido, com a identidade travada.
+            $existing = User::admin()->where('email', $pending->email)->first(['id']);
+            $claimed = $existing ? $this->lockIdentity($existing->id) : null;
+            if ($claimed && ! $this->isUnclaimedInvitee($claimed)) {
+                throw Errors::field('email', self::SIGNUP_EXISTS);
+            }
+            $input = self::decodePayload($pending->payloadEnc);
+            if (! empty($input['user']['googleSub'])) {
+                Db::admin()->statement('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ['signup-google:'.$input['user']['googleSub']]);
+                if (User::admin()->where('googleSub', $input['user']['googleSub'])->exists()) {
+                    throw Errors::conflict('GOOGLE_ACCOUNT_EXISTS', 'Esta conta Google já possui cadastro no Orvya. Entre com o Google.');
+                }
+            }
+            $input['user']['emailVerifiedAt'] = Carbon::now();
+            ['user' => $user, 'tenant' => $tenant] = $this->provisionOffice($input, $claimed?->id);
+            $conversions = AcquisitionService::recordRegistration($tenant, $input['acquisitionVisitorId'] ?? null);
+            $session = $this->sessions->create($req, ['userId' => $user->id, 'tenantId' => $tenant->id], function (Closure $write) use (&$writeCookie) {
+                $writeCookie = $write;
+            });
+            User::admin()->where('id', $user->id)->update(['lastLoginAt' => Carbon::now(), 'lastTenantId' => $tenant->id]);
+            PendingSignup::admin()->where('id', $pending->id)->update(['completedTenantId' => $tenant->id, 'completedUserId' => $user->id]);
+
+            return ['userId' => $user->id, 'tenantId' => $tenant->id, 'sessionId' => $session->id, 'redirectTo' => '/app/workspace', 'conversions' => $conversions];
+        });
+        if (isset($result['error'])) {
+            $message = $result['error'] === 'SIGNUP_CODE_INVALID' ? 'Código incorreto. Confira os seis dígitos.'
+                : ($result['error'] === 'SIGNUP_CODE_LOCKED' ? 'Limite de tentativas atingido. Solicite um novo código.' : 'O código expirou. Solicite um novo código.');
+            throw new AppError(422, $result['error'], $message);
+        }
+        $writeCookie();
+        $this->applyToCtx($result);
+        $this->audit->log(['action' => 'tenant.signup', 'entity' => 'Tenant', 'entityId' => $result['tenantId'], 'after' => ['emailVerified' => true]]);
+
+        return ['redirectTo' => $result['redirectTo'], 'conversions' => $result['conversions']];
+    }
+
+    /** @param array{userId: string, tenantId: string, sessionId: ?string} $result */
+    private function applyToCtx(array $result): void
+    {
+        $ctx = Ctx::get();
+        $ctx->userId = $result['userId'];
+        $ctx->tenantId = $result['tenantId'];
+        $ctx->sessionId = $result['sessionId'];
+    }
+
+    /**
+     * O Google já verificou o e-mail; o estado OAuth protegido fornece a identidade.
+     *
+     * @param array{officeName: string, user: array<string, mixed>, acquisitionVisitorId?: ?string} $input
+     * @return array{redirectTo: string, conversions: list<array<string, mixed>>}
+     */
+    public function completeGoogleOfficeSignup(Request $req, array $input): array
+    {
+        $this->assertAccessOpen('NONE');
+        $writeCookie = static function (): void {};
+        $result = Db::adminTx(function () use ($req, $input, &$writeCookie) {
+            Db::admin()->statement('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ['signup-email:'.$input['user']['email']]);
+            Db::admin()->statement('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ['signup-google:'.$input['user']['googleSub']]);
+            $found = User::admin()->where('email', $input['user']['email'])->first(['id']);
+            $existing = $found ? $this->lockIdentity($found->id) : null;
+            if ($existing && ! $this->isUnclaimedInvitee($existing)) {
+                throw Errors::conflict('GOOGLE_ACCOUNT_EXISTS', 'Sua conta já foi criada. Entre com o Google.');
+            }
+            if (User::admin()->where('googleSub', $input['user']['googleSub'])->exists()) {
+                throw Errors::conflict('GOOGLE_ACCOUNT_EXISTS', 'Sua conta já foi criada. Entre com o Google.');
+            }
+            $input['user']['emailVerifiedAt'] = Carbon::now();
+            ['user' => $user, 'tenant' => $tenant] = $this->provisionOffice($input, $existing?->id);
+            $conversions = AcquisitionService::recordRegistration($tenant, $input['acquisitionVisitorId'] ?? null);
+            $session = $this->sessions->create($req, ['userId' => $user->id, 'tenantId' => $tenant->id], function (Closure $write) use (&$writeCookie) {
+                $writeCookie = $write;
+            });
+            User::admin()->where('id', $user->id)->update(['lastLoginAt' => Carbon::now(), 'lastTenantId' => $tenant->id]);
+
+            return ['userId' => $user->id, 'tenantId' => $tenant->id, 'sessionId' => $session->id, 'redirectTo' => '/app/workspace', 'conversions' => $conversions];
+        });
+        $writeCookie();
+        $this->applyToCtx($result);
+        $this->audit->log(['action' => 'tenant.signup', 'entity' => 'Tenant', 'entityId' => $result['tenantId'], 'after' => ['emailVerified' => true, 'provider' => 'GOOGLE']]);
+
+        return ['redirectTo' => $result['redirectTo'], 'conversions' => $result['conversions']];
+    }
+
+    /** Cadastro de escritório aberto (GlobalSetting `signup.enabled`) e limite por IP. */
+    public function assertSignupOpen(Request $req): void
+    {
+        $enabled = $this->settings->get('signup.enabled', false);
+        if (! Js::truthy($enabled)) {
+            throw Errors::forbidden('O cadastro de novos escritórios está desativado.', 'SIGNUP_DISABLED');
+        }
+        $this->rate->hit('signup:ip:'.$req->ip(), 5, 3600);
+    }
+
+    /**
+     * @param array{officeName: string, user: array<string, mixed>} $input
+     * @return array{user: User, tenant: Tenant}
+     */
+    private function provisionOffice(array $input, ?string $claimedUserId = null): array
+    {
+        $planCode = $this->settings->get('signup.trialPlanCode', 'VIP');
+        if ($claimedUserId) {
+            $user = User::admin()->findOrFail($claimedUserId);
+            $user->update($input['user']);
+        } else {
+            $user = User::admin()->create($input['user']);
+        }
+        // Pré-registros de escritório não têm preferências; os do Super Admin já têm.
+        UserPreference::upsertOne(['userId' => $user->id], self::defaultPreferences($user->id), ['userId' => $user->id], 'admin');
+        $evaluationEnabled = Js::truthy($this->settings->get('signup.trialEnabled', true));
+        if (! $evaluationEnabled) {
+            // Sem avaliação: começa direto na oferta gratuita configurada, em vez de uma avaliação já vencida
+            // (somente leitura até o `trial.expire` da madrugada aplicar o mesmo plano).
+            $general = $this->settings->get('billing.general', []);
+            $fallbackCode = is_array($general) ? ($general['trialFallbackPlanCode'] ?? null) : null;
+            $fallback = Js::truthy($fallbackCode) ? Plan::admin()->with('prices')->where('code', $fallbackCode)->first() : null;
+            if ($fallback && BillingUtil::isPermanentlyFreePlan($fallback)) {
+                return ['user' => $user, 'tenant' => $this->tenants->create(['name' => $input['officeName'], 'planCode' => $fallback->code, 'trial' => false, 'owner' => ['userId' => $user->id]])];
+            }
+        }
+        // Sem oferta gratuita, a avaliação desativada deixa o escritório aguardando a contratação de um plano.
+        $tenant = $this->tenants->create(['name' => $input['officeName'], 'planCode' => $planCode, 'trial' => true] + ($evaluationEnabled ? [] : ['trialDays' => 0]) + ['owner' => ['userId' => $user->id]]);
+
+        return ['user' => $user, 'tenant' => $tenant];
+    }
+}

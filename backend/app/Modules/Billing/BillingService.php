@@ -1,0 +1,541 @@
+<?php
+
+namespace App\Modules\Billing;
+
+use App\Core\Context\Ctx;
+use App\Core\Errors\Errors;
+use App\Core\Http\UploadFile;
+use App\Core\Services\AuditService;
+use App\Core\Services\StorageService;
+use App\Core\Shared\Money;
+use App\Core\Support\Js;
+use App\Core\Support\Pagination;
+use App\Models\Consultation;
+use App\Models\Contact;
+use App\Models\Expense;
+use App\Models\Honorary;
+use App\Models\Matter;
+use App\Models\Membership;
+use App\Models\OfficeBillingSettings;
+use App\Modules\Activities\ActivityUtils;
+use App\Modules\Documents\Files;
+use App\Modules\Tenants\PlanLimitsService;
+use Closure;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\Response;
+use Throwable;
+
+/** Honorários, despesas, anexos e KPIs de faturamento (billing.service.ts). */
+class BillingService
+{
+    public function __construct(
+        private StorageService $storage,
+        private PlanLimitsService $limits,
+        private AuditService $audit,
+    ) {}
+
+    /** Pré-condição gravada junto da alteração: a fatura marca o item como faturado na mesma linha. */
+    private static function unbilledHonorary($q): void
+    {
+        $q->whereNull('billId')->whereNotIn('status', ['BILLED', 'RECEIVED']);
+    }
+
+    private static function unbilledExpense($q): void
+    {
+        $q->whereNull('billId')->whereNotIn('status', ['BILLED', 'REIMBURSED']);
+    }
+
+    // ------------------------------------------------------------------ comuns
+
+    /** Valida vínculos (processo/caso, atendimento, cliente, responsável) no escritório. */
+    public function assertLinks(array $l): void
+    {
+        if (Js::truthy($l['matterId'] ?? null) && ! Matter::query()->where('id', $l['matterId'])->where(ActivityUtils::visibleMatterWhere(Ctx::member()))->first(['id'])) {
+            throw Errors::field('matterId', 'Processo ou caso não encontrado');
+        }
+        if (Js::truthy($l['consultationId'] ?? null) && ! Consultation::query()->where('id', $l['consultationId'])->whereNull('deletedAt')->where(ActivityUtils::visibleConsultationWhere(Ctx::member()))->first(['id'])) {
+            throw Errors::field('consultationId', 'Atendimento não encontrado');
+        }
+        if (Js::truthy($l['clientId'] ?? null) && ! Contact::query()->where('id', $l['clientId'])->whereNull('deletedAt')->first(['id'])) {
+            throw Errors::field('clientId', 'Cliente não encontrado');
+        }
+        if (Js::truthy($l['responsibleId'] ?? null)) {
+            $m = Membership::admin()->where('tenantId', Ctx::tenantId())->where('userId', $l['responsibleId'])->where('status', 'ACTIVE')->where('isCustomerPortal', false)->first();
+            if (! $m) {
+                throw Errors::field('responsibleId', 'Responsável não encontrado');
+            }
+        }
+    }
+
+    /** Nomes de cliente, processo e atendimento para as listas. @param iterable<Honorary|Expense> $rows @return Closure(Honorary|Expense): array<string, mixed> */
+    private function labels(iterable $rows): Closure
+    {
+        $rows = Collection::make($rows);
+        $ids = static fn (string $k) => $rows->pluck($k)->filter(Js::truthy(...))->unique()->values()->all();
+        $clientIds = $ids('clientId');
+        $matterIds = $ids('matterId');
+        $consultationIds = $ids('consultationId');
+        $clients = $clientIds !== [] ? Contact::query()->whereIn('id', $clientIds)->get(['id', 'name'])->keyBy('id') : Collection::make();
+        $matters = $matterIds !== [] ? Matter::query()->whereIn('id', $matterIds)->where(ActivityUtils::visibleMatterWhere(Ctx::member()))->get(['id', 'title', 'type'])->keyBy('id') : Collection::make();
+        $consultations = $consultationIds !== [] ? Consultation::query()->whereIn('id', $consultationIds)->where(ActivityUtils::visibleConsultationWhere(Ctx::member()))->get(['id', 'subject'])->keyBy('id') : Collection::make();
+
+        return static fn ($r) => [
+            'client' => $clients->get($r->clientId)?->toArray(),
+            'matter' => $r->matterId ? $matters->get($r->matterId)?->toArray() : null,
+            'consultation' => $r->consultationId ? $consultations->get($r->consultationId)?->toArray() : null,
+        ];
+    }
+
+    private function commonWhere(array $q): Closure
+    {
+        $member = Ctx::member();
+
+        return static function ($w) use ($q, $member) {
+            $w->whereNull('deletedAt')->where(ActivityUtils::visibleBillingWhere($member));
+            foreach (['clientId', 'matterId', 'consultationId', 'responsibleId'] as $field) {
+                if (Js::truthy($q[$field] ?? null)) {
+                    $w->where($field, $q[$field]);
+                }
+            }
+            if (! empty($q['status'])) {
+                $w->whereIn('status', $q['status']);
+            }
+            $term = Js::trim((string) ($q['q'] ?? ''));
+            if ($term !== '') {
+                $w->where('description', 'ilike', '%'.\App\Core\Database\Db::likeEscape($term).'%');
+            }
+        };
+    }
+
+    /** Linha acessível por id: mesma visibilidade das listas, para leitura, escrita e anexos. */
+    private function visibleOne(string $id): Closure
+    {
+        $member = Ctx::member();
+
+        return static fn ($w) => $w->where('id', $id)->whereNull('deletedAt')->where(ActivityUtils::visibleBillingWhere($member));
+    }
+
+    private function range($query, string $column, array $q): void
+    {
+        if (Js::truthy($q['from'] ?? null)) {
+            $query->where($column, '>=', BillingUtil::dateOf($q['from']));
+        }
+        if (Js::truthy($q['to'] ?? null)) {
+            $query->where($column, '<=', BillingUtil::dateOf($q['to']));
+        }
+    }
+
+    /** @return array{rules: list<array<string, mixed>>, simplesNacional: bool} */
+    public function taxSettings(): array
+    {
+        $s = OfficeBillingSettings::query()->first();
+        $rules = is_array($s?->taxes) && array_is_list($s->taxes) ? $s->taxes : Money::DEFAULT_TAX_RULES;
+
+        return ['rules' => $rules, 'simplesNacional' => (bool) $s?->simplesNacional];
+    }
+
+    // ------------------------------------------------------------------ honorários
+
+    public function listHonoraries(array $q): array
+    {
+        $query = Honorary::query()->where($this->commonWhere($q));
+        if (Js::truthy($q['kind'] ?? null)) {
+            $query->where('kind', $q['kind']);
+        }
+        $this->range($query, 'dueDate', $q);
+        $offset = Pagination::decodeCursor($q['cursor'] ?? null);
+        $rows = (clone $query)->orderByRaw('"dueDate" ASC NULLS LAST')->orderBy('createdAt')->orderBy('id')->offset($offset)->limit($q['limit'] + 1)->get();
+        $total = (clone $query)->count();
+        $lab = $this->labels($rows);
+
+        return Pagination::toPage($rows->map(static fn (Honorary $h) => array_merge($h->toArray(), $lab($h)))->all(), $offset, $q['limit'], $total);
+    }
+
+    public function getHonorary(string $id): array
+    {
+        $h = Honorary::query()->where($this->visibleOne($id))->first();
+        if (! $h) {
+            throw Errors::notFound('Honorário não encontrado.');
+        }
+        $lab = $this->labels([$h]);
+
+        return array_merge($h->toArray(), $lab($h));
+    }
+
+    /** @return list<array<string, mixed>> */
+    public function createHonoraries(array $input): array
+    {
+        $this->assertLinks($input);
+        $base = ['tenantId' => Ctx::tenantId(), 'matterId' => $input['matterId'], 'consultationId' => $input['consultationId'], 'clientId' => $input['clientId'], 'responsibleId' => $input['responsibleId']];
+        $data = [];
+        if ($input['kind'] === 'SUCCESS_PERCENTAGE') {
+            $data[] = $base + ['id' => (string) Str::uuid(), 'kind' => 'SUCCESS_PERCENTAGE', 'description' => $input['description'], 'successPct' => (string) $input['successPct'], 'alertOnClose' => $input['alertOnClose'], 'status' => 'PENDING_SUCCESS'];
+        } else {
+            foreach ($input['items'] as $row) {
+                $occurrences = $row['recurringMonthly'] ? 12 : 1;
+                for ($i = 0; $i < $occurrences; $i++) {
+                    $data[] = $base + [
+                        'id' => (string) Str::uuid(),
+                        'kind' => 'FIXED',
+                        'description' => $occurrences > 1 ? $row['description'].' ('.($i + 1).'/12)' : $row['description'],
+                        'dueDate' => BillingUtil::dateOf(BillingUtil::addMonthsIso($row['dueDate'], $i)),
+                        'value' => $row['value'],
+                        'recurringMonthly' => $row['recurringMonthly'],
+                        'status' => 'TO_BILL',
+                    ];
+                }
+            }
+        }
+        Honorary::insertRows($data);
+        $rows = Honorary::query()->whereIn('id', array_column($data, 'id'))->orderBy('dueDate')->get();
+        $lab = $this->labels($rows);
+
+        return $rows->map(static fn (Honorary $h) => array_merge($h->toArray(), $lab($h)))->all();
+    }
+
+    public function updateHonorary(string $id, array $input): array
+    {
+        $h = Honorary::query()->where($this->visibleOne($id))->first();
+        if (! $h) {
+            throw Errors::notFound('Honorário não encontrado.');
+        }
+        if (Js::truthy($h->billId) || $h->status === 'BILLED' || $h->status === 'RECEIVED') {
+            throw Errors::conflict('HONORARY_BILLED', 'Honorário já faturado não pode ser alterado. Cancele a fatura antes.');
+        }
+        $this->assertLinks(['matterId' => $input['matterId'] ?? null, 'consultationId' => $input['consultationId'] ?? null, 'clientId' => $input['clientId'] ?? null, 'responsibleId' => $input['responsibleId'] ?? null]);
+        $data = [];
+        if (array_key_exists('description', $input)) {
+            $data['description'] = $input['description'];
+        }
+        if (array_key_exists('dueDate', $input)) {
+            $data['dueDate'] = Js::truthy($input['dueDate']) ? BillingUtil::dateOf($input['dueDate']) : null;
+        }
+        if (array_key_exists('value', $input)) {
+            $data['value'] = $input['value'];
+        }
+        if (array_key_exists('successPct', $input)) {
+            $data['successPct'] = $input['successPct'] === null ? null : (string) $input['successPct'];
+        }
+        foreach (['alertOnClose', 'recurringMonthly', 'matterId', 'consultationId'] as $field) {
+            if (array_key_exists($field, $input)) {
+                $data[$field] = $input[$field];
+            }
+        }
+        foreach (['clientId', 'responsibleId'] as $field) {
+            if (Js::truthy($input[$field] ?? null)) {
+                $data[$field] = $input[$field];
+            }
+        }
+        $value = array_key_exists('value', $input) ? $input['value'] : $h->value;
+        $data['status'] = Js::truthy($value) && Js::number($value) > 0 ? 'TO_BILL' : ($h->kind === 'SUCCESS_PERCENTAGE' ? 'PENDING_SUCCESS' : 'TO_BILL');
+        // Condicional: uma fatura criada entre a leitura e a gravação não pode receber o item alterado.
+        $changed = Honorary::query()->where('id', $id)->whereNull('deletedAt')->where(self::unbilledHonorary(...))->update($data);
+        if (! $changed) {
+            throw Errors::conflict('HONORARY_BILLED', 'Honorário já faturado não pode ser alterado. Cancele a fatura antes.');
+        }
+
+        return $this->getHonorary($id);
+    }
+
+    public function deleteHonorary(string $id): void
+    {
+        $h = Honorary::query()->where($this->visibleOne($id))->first();
+        if (! $h) {
+            throw Errors::notFound('Honorário não encontrado.');
+        }
+        if (Js::truthy($h->billId) || $h->status === 'BILLED' || $h->status === 'RECEIVED') {
+            throw Errors::conflict('HONORARY_BILLED', 'Honorário faturado não pode ser excluído. Cancele a fatura antes.');
+        }
+        $removed = Honorary::query()->where('id', $id)->whereNull('deletedAt')->where(self::unbilledHonorary(...))->update(['deletedAt' => Carbon::now()]);
+        if (! $removed) {
+            throw Errors::conflict('HONORARY_BILLED', 'Honorário faturado não pode ser excluído. Cancele a fatura antes.');
+        }
+        $this->audit->log(['action' => 'honorary.delete', 'entity' => 'Honorary', 'entityId' => $id, 'before' => ['description' => $h->description, 'value' => $h->value]]);
+    }
+
+    // ------------------------------------------------------------------ despesas
+
+    public function listExpenses(array $q): array
+    {
+        $query = Expense::query()->where($this->commonWhere($q));
+        if (Js::truthy($q['kind'] ?? null)) {
+            $query->where('kind', $q['kind']);
+        }
+        $this->range($query, 'date', $q);
+        $offset = Pagination::decodeCursor($q['cursor'] ?? null);
+        $rows = (clone $query)->orderBy('date', 'desc')->orderBy('createdAt', 'desc')->orderBy('id', 'desc')->offset($offset)->limit($q['limit'] + 1)->get();
+        $total = (clone $query)->count();
+        $lab = $this->labels($rows);
+
+        return Pagination::toPage($rows->map(fn (Expense $e) => $this->expenseOut($e, $lab))->all(), $offset, $q['limit'], $total);
+    }
+
+    private function expenseOut(Expense $e, Closure $lab): array
+    {
+        $attachments = [];
+        foreach ($e->attachmentKeys as $index => $key) {
+            $attachments[] = ['index' => $index, 'name' => BillingUtil::attachmentName($key)];
+        }
+
+        return array_merge($e->toArray(), ['attachments' => $attachments], $lab($e));
+    }
+
+    public function getExpense(string $id): array
+    {
+        $e = Expense::query()->where($this->visibleOne($id))->first();
+        if (! $e) {
+            throw Errors::notFound('Despesa não encontrada.');
+        }
+
+        return $this->expenseOut($e, $this->labels([$e]));
+    }
+
+    /** Armazena anexos (mesmo limite de armazenamento dos documentos). @param list<UploadFile> $files @return list<string> */
+    private function storeAttachments(array $files): array
+    {
+        if ($files === []) {
+            return [];
+        }
+        $total = array_sum(array_map(static fn (UploadFile $f) => $f->size, $files));
+        $this->limits->reserveStorage($total);
+        $keys = [];
+        $stored = 0;
+        try {
+            foreach ($files as $f) {
+                $name = Files::fixFileName($f->originalname);
+                $key = $this->storage->key(Ctx::tenantId(), 'expenses').'/'.rawurlencode(Files::safeName($name));
+                $this->storage->put($key, $f->buffer, $f->mimetype !== '' ? $f->mimetype : 'application/octet-stream');
+                $stored += $f->size;
+                $keys[] = $key;
+            }
+        } finally {
+            // Devolve o que foi reservado e não chegou ao armazenamento.
+            if ($stored < $total) {
+                $this->limits->addStorage($stored - $total);
+            }
+        }
+
+        return $keys;
+    }
+
+    /**
+     * Anexos por linha: campo `files.<i>`/`files[<i>]` → linha i; `files`/`file` → primeira linha.
+     * O PHP troca o ponto do nome do campo por sublinhado (`files_1`), por isso o sublinhado também vale. Vários arquivos
+     * na mesma linha chegam como `files.0[]` (o cliente da interface acrescenta `[]`), ou seja, `files_0[0]`, `files_0[1]`.
+     *
+     * @param list<array{fieldname: string, file: UploadFile}> $files
+     * @return array<int, list<UploadFile>>
+     */
+    public static function filesByRow(array $files): array
+    {
+        $map = [];
+        foreach ($files as $f) {
+            if (! preg_match('/^files?(?:[._\[](\d+)\]?)?(?:\[\d+\])?$/D', $f['fieldname'], $m)) {
+                continue;
+            }
+            $i = isset($m[1]) ? (int) $m[1] : 0;
+            $map[$i][] = $f['file'];
+        }
+
+        return $map;
+    }
+
+    /** @param list<array{fieldname: string, file: UploadFile}> $files @return list<array<string, mixed>> */
+    public function createExpenses(array $input, array $files = []): array
+    {
+        $this->assertLinks($input);
+        $byRow = self::filesByRow($files);
+        $ids = [];
+        foreach ($input['items'] as $i => $row) {
+            $keys = $this->storeAttachments($byRow[$i] ?? []);
+            $e = Expense::query()->create([
+                'tenantId' => Ctx::tenantId(),
+                'kind' => $input['kind'],
+                'date' => BillingUtil::dateOf($row['date']),
+                'value' => $row['value'],
+                'description' => $row['description'],
+                'attachmentKeys' => $keys,
+                'status' => $input['kind'] === 'ADVANCE' ? 'ADVANCED' : 'TO_REIMBURSE',
+                'matterId' => $input['matterId'],
+                'consultationId' => $input['consultationId'],
+                'clientId' => $input['clientId'],
+                'responsibleId' => $input['responsibleId'],
+            ]);
+            $ids[] = $e->id;
+        }
+        $rows = Expense::query()->whereIn('id', $ids)->orderBy('date')->get();
+        $lab = $this->labels($rows);
+
+        return $rows->map(fn (Expense $e) => $this->expenseOut($e, $lab))->all();
+    }
+
+    public function updateExpense(string $id, array $input): array
+    {
+        $e = Expense::query()->where($this->visibleOne($id))->first();
+        if (! $e) {
+            throw Errors::notFound('Despesa não encontrada.');
+        }
+        if (Js::truthy($e->billId) || $e->status === 'BILLED' || $e->status === 'REIMBURSED') {
+            throw Errors::conflict('EXPENSE_BILLED', 'Despesa já faturada não pode ser alterada. Cancele a fatura antes.');
+        }
+        $this->assertLinks(['matterId' => $input['matterId'] ?? null, 'consultationId' => $input['consultationId'] ?? null, 'clientId' => $input['clientId'] ?? null, 'responsibleId' => $input['responsibleId'] ?? null]);
+        $data = [];
+        if (Js::truthy($input['kind'] ?? null)) {
+            $data['kind'] = $input['kind'];
+            $data['status'] = $input['kind'] === 'ADVANCE' ? 'ADVANCED' : 'TO_REIMBURSE';
+        }
+        if (Js::truthy($input['date'] ?? null)) {
+            $data['date'] = BillingUtil::dateOf($input['date']);
+        }
+        if (Js::truthy($input['value'] ?? null)) {
+            $data['value'] = $input['value'];
+        }
+        if (Js::truthy($input['description'] ?? null)) {
+            $data['description'] = $input['description'];
+        }
+        foreach (['matterId', 'consultationId'] as $field) {
+            if (array_key_exists($field, $input)) {
+                $data[$field] = $input[$field];
+            }
+        }
+        foreach (['clientId', 'responsibleId'] as $field) {
+            if (Js::truthy($input[$field] ?? null)) {
+                $data[$field] = $input[$field];
+            }
+        }
+        // Prisma aceita `data` vazio e conta a linha; sem campos, o UPDATE não existe em SQL.
+        $query = Expense::query()->where('id', $id)->whereNull('deletedAt')->where(self::unbilledExpense(...));
+        $changed = $data === [] ? $query->count() : $query->update($data);
+        if (! $changed) {
+            throw Errors::conflict('EXPENSE_BILLED', 'Despesa já faturada não pode ser alterada. Cancele a fatura antes.');
+        }
+
+        return $this->getExpense($id);
+    }
+
+    public function deleteExpense(string $id): void
+    {
+        $e = Expense::query()->where($this->visibleOne($id))->first();
+        if (! $e) {
+            throw Errors::notFound('Despesa não encontrada.');
+        }
+        if (Js::truthy($e->billId) || $e->status === 'BILLED' || $e->status === 'REIMBURSED') {
+            throw Errors::conflict('EXPENSE_BILLED', 'Despesa faturada não pode ser excluída. Cancele a fatura antes.');
+        }
+        $removed = Expense::query()->where('id', $id)->whereNull('deletedAt')->where(self::unbilledExpense(...))->update(['deletedAt' => Carbon::now()]);
+        if (! $removed) {
+            throw Errors::conflict('EXPENSE_BILLED', 'Despesa faturada não pode ser excluída. Cancele a fatura antes.');
+        }
+        $this->audit->log(['action' => 'expense.delete', 'entity' => 'Expense', 'entityId' => $id, 'before' => ['description' => $e->description, 'value' => $e->value]]);
+    }
+
+    /** @param list<UploadFile> $files */
+    public function addAttachments(string $id, array $files): array
+    {
+        $e = Expense::query()->where($this->visibleOne($id))->first();
+        if (! $e) {
+            throw Errors::notFound('Despesa não encontrada.');
+        }
+        if ($files === []) {
+            throw Errors::field('files', 'Selecione ao menos um arquivo');
+        }
+        $keys = $this->storeAttachments($files);
+        $e->update(['attachmentKeys' => [...$e->attachmentKeys, ...$keys]]);
+
+        return $this->getExpense($id);
+    }
+
+    public function removeAttachment(string $id, int $index): array
+    {
+        $e = Expense::query()->where($this->visibleOne($id))->first();
+        $key = $e?->attachmentKeys[$index] ?? null;
+        if (! Js::truthy($key)) {
+            throw Errors::notFound('Anexo não encontrado.');
+        }
+        $e->update(['attachmentKeys' => array_values(array_filter($e->attachmentKeys, static fn ($k, $i) => $i !== $index, ARRAY_FILTER_USE_BOTH))]);
+        try {
+            $head = $this->storage->get($key);
+            $head['body']->close();
+            if (Js::truthy($head['size'])) {
+                $this->limits->addStorage(-$head['size']);
+            }
+            $this->storage->remove($key);
+        } catch (Throwable) {
+            // objeto já ausente
+        }
+
+        return $this->getExpense($id);
+    }
+
+    public function downloadAttachment(string $id, int $index): Response
+    {
+        $e = Expense::query()->where($this->visibleOne($id))->first();
+        $key = $e?->attachmentKeys[$index] ?? null;
+        if (! Js::truthy($key)) {
+            throw Errors::notFound('Anexo não encontrado.');
+        }
+        try {
+            $file = $this->storage->get($key);
+        } catch (Throwable) {
+            throw Errors::notFound('Anexo não encontrado no armazenamento.');
+        }
+
+        return Files::streamDownload($file, BillingUtil::attachmentName($key));
+    }
+
+    // ------------------------------------------------------------------ KPIs
+
+    public function summary(array $q): array
+    {
+        $member = Ctx::member();
+        $where = static function ($w) use ($q, $member) {
+            $w->whereNull('deletedAt')->where(ActivityUtils::visibleBillingWhere($member));
+            foreach (['clientId', 'matterId', 'consultationId'] as $field) {
+                if (Js::truthy($q[$field] ?? null)) {
+                    $w->where($field, $q[$field]);
+                }
+            }
+        };
+        $hons = Honorary::query()->where($where)->get(['status', 'value', 'receivedValue']);
+        $exps = Expense::query()->where($where)->get(['kind', 'status', 'value']);
+        $tax = $this->taxSettings();
+        $gross = 0;
+        $billedReceived = 0;
+        $toBill = 0;
+        foreach ($hons as $h) {
+            $v = Money::toCents($h->value);
+            $gross += $v;
+            if ($h->status === 'TO_BILL') {
+                $toBill += $v;
+            } elseif ($h->status === 'BILLED' || $h->status === 'RECEIVED') {
+                $billedReceived += $h->receivedValue !== null ? Money::toCents($h->receivedValue) : $v;
+            }
+        }
+        $toBillNet = $toBill - Money::computeRetentions($toBill, $tax['rules'], $tax['simplesNacional'])['totalRetainedCents'];
+        $reimbursed = 0;
+        $toReimburse = 0;
+        $advanced = 0;
+        $used = 0;
+        foreach ($exps as $e) {
+            $v = Money::toCents($e->value);
+            if ($e->kind === 'ADVANCE') {
+                $advanced += $v;
+            } else {
+                $used += $v;
+                if ($e->status === 'REIMBURSED') {
+                    $reimbursed += $v;
+                } else {
+                    $toReimburse += $v;
+                }
+            }
+        }
+
+        return [
+            'honoraries' => ['count' => $hons->count(), 'gross' => Money::fromCents($gross), 'billedReceivedNet' => Money::fromCents($billedReceived), 'toBillNet' => Money::fromCents($toBillNet), 'toBillGross' => Money::fromCents($toBill)],
+            'expenses' => ['count' => $exps->filter(static fn ($e) => $e->kind !== 'ADVANCE')->count(), 'reimbursed' => Money::fromCents($reimbursed), 'toReimburse' => Money::fromCents($toReimburse)],
+            'advances' => ['count' => $exps->filter(static fn ($e) => $e->kind === 'ADVANCE')->count(), 'advanced' => Money::fromCents($advanced), 'used' => Money::fromCents($used), 'balance' => Money::fromCents($advanced - $used)],
+        ];
+    }
+}

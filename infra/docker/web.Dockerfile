@@ -1,0 +1,19 @@
+# Nginx com o build da SPA React. Contexto de build: raiz de orvya-php/.
+FROM node:22-bookworm-slim AS build
+RUN corepack enable && corepack prepare pnpm@9.15.0 --activate
+WORKDIR /repo
+COPY frontend/pnpm-workspace.yaml frontend/package.json frontend/pnpm-lock.yaml frontend/tsconfig.base.json ./
+COPY frontend/packages packages
+COPY frontend/apps/web apps/web
+RUN pnpm install --filter @orvya/web... --frozen-lockfile
+ENV NODE_OPTIONS=--max-old-space-size=1536
+RUN node packages/tokens/build.mjs && cd apps/web && npx vite build
+
+FROM nginx:1.27-alpine
+RUN mkdir -p /etc/nginx/orvya
+COPY infra/nginx/default.conf /etc/nginx/conf.d/default.conf
+COPY infra/nginx/fastcgi.conf /etc/nginx/orvya/fastcgi.conf
+COPY infra/nginx/security-headers.conf /etc/nginx/orvya/security-headers.conf
+COPY --from=build /repo/apps/web/dist /usr/share/nginx/html
+RUN chmod -R a+rX /usr/share/nginx/html
+EXPOSE 80 81

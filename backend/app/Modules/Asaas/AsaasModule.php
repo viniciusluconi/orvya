@@ -1,0 +1,27 @@
+<?php
+
+namespace App\Modules\Asaas;
+
+use App\Core\Jobs\JobsService;
+use Illuminate\Support\ServiceProvider;
+
+/** Integração Asaas (doc 06 Parte A): gateways real/simulado, recepção e processamento de webhooks, A2 do escritório. */
+class AsaasModule extends ServiceProvider
+{
+    public function register(): void
+    {
+        $this->app->singleton(WebhooksService::class);
+    }
+
+    public function boot(): void
+    {
+        $jobs = $this->app->make(JobsService::class);
+        $webhooks = fn (): WebhooksService => $this->app->make(WebhooksService::class);
+        $tenantAsaas = fn (): TenantAsaasService => $this->app->make(TenantAsaasService::class);
+
+        $webhooks()->registerHandler('TENANT', static fn ($evt) => $tenantAsaas()->handleEvent($evt));
+        $jobs->register('asaas.webhook.process', static fn (array $d) => $webhooks()->process($d['id']));
+        $jobs->cron('asaas.webhook.sweep', '*/5 * * * *', static fn () => $webhooks()->sweep());
+        $jobs->cron('asaas.keepalive', '0 6 * * 1', static fn () => $tenantAsaas()->keepalive());
+    }
+}

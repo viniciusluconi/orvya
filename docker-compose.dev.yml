@@ -1,0 +1,67 @@
+# Sobreposição de desenvolvimento:
+# - backend: código de backend/ por volume, sem reconstruir a imagem a cada edição (vendor em volume próprio);
+# - interface: Vite com HMR e React Fast Refresh (serviço web-dev), atrás do mesmo nginx e da mesma porta.
+x-backend-volumes: &backend-volumes
+  - ./backend:/var/www/html
+  - backend-vendor:/var/www/html/vendor
+  - database-control:/var/lib/orvya/database
+
+services:
+  setup:
+    volumes: *backend-volumes
+  app:
+    volumes: *backend-volumes
+  horizon:
+    volumes: *backend-volumes
+  scheduler:
+    volumes: *backend-volumes
+
+  web-dev:
+    image: node:22-bookworm-slim
+    restart: unless-stopped
+    init: true
+    working_dir: /repo
+    command:
+      - sh
+      - -c
+      - >-
+        corepack enable && corepack prepare pnpm@9.15.0 --activate &&
+        pnpm install --filter @orvya/web... --frozen-lockfile --store-dir /pnpm/store &&
+        node packages/tokens/build.mjs &&
+        cd apps/web && exec npx vite --host 0.0.0.0 --port 5173 --strictPort
+    environment:
+      ORVYA_WEB_HMR: '1'
+      DEV_CSP_NONCE: __ORVYA_DEV_NONCE__
+      VITE_USE_POLLING: '1'
+      CHOKIDAR_USEPOLLING: 'true'
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
+    volumes:
+      - ./frontend:/repo
+      - web-node-modules:/repo/node_modules
+      - web-app-node-modules:/repo/apps/web/node_modules
+      - web-ui-node-modules:/repo/packages/ui/node_modules
+      - web-shared-node-modules:/repo/packages/shared/node_modules
+      - web-tokens-node-modules:/repo/packages/tokens/node_modules
+      - pnpm-store:/pnpm/store
+    mem_limit: ${WEB_DEV_MEM_LIMIT:-900m}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5173/').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 40
+      start_period: 60s
+    networks: [internal]
+
+  nginx:
+    volumes:
+      - ./infra/nginx/default.hmr.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./infra/nginx/security-headers.hmr.conf:/etc/nginx/orvya/security-headers.conf:ro
+
+volumes:
+  backend-vendor:
+  web-node-modules:
+  web-app-node-modules:
+  web-ui-node-modules:
+  web-shared-node-modules:
+  web-tokens-node-modules:
+  pnpm-store:

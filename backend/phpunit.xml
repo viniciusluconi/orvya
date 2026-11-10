@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="vendor/autoload.php"
+         colors="true"
+         cacheDirectory="storage/framework/testing/phpunit-cache">
+    <testsuites>
+        <testsuite name="Unit">
+            <directory>tests/Unit</directory>
+        </testsuite>
+        <testsuite name="Feature">
+            <directory>tests/Feature</directory>
+        </testsuite>
+    </testsuites>
+    <php>
+        <!-- server: dentro do contêiner o ambiente já define estes nomes, e o Laravel lê $_SERVER primeiro. -->
+        <server name="APP_ENV" value="testing" force="true"/>
+        <server name="APP_DEBUG" value="true" force="true"/>
+        <server name="DB_DATABASE" value="orvya_test" force="true"/>
+        <server name="REDIS_DB" value="15" force="true"/>
+        <server name="REDIS_CACHE_DB" value="14" force="true"/>
+        <server name="REDIS_PREFIX" value="orvya_test:" force="true"/>
+        <server name="S3_BUCKET" value="orvya-test-files" force="true"/>
+        <server name="CACHE_STORE" value="array" force="true"/>
+        <server name="QUEUE_CONNECTION" value="redis" force="true"/>
+        <server name="ASAAS_API_KEY" value="" force="true"/>
+        <server name="ASAAS_SIMULATION_ENABLED" value="true" force="true"/>
+        <server name="ASAAS_WEBHOOK_TOKEN" value="orvya-synthetic-webhook-token-for-tests-only" force="true"/>
+        <server name="APP_URL" value="http://localhost:5173" force="true"/>
+        <server name="LOG_CHANNEL" value="stderr" force="true"/>
+        <server name="LOG_LEVEL" value="error" force="true"/>
+    </php>
+</phpunit>

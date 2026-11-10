@@ -1,0 +1,25 @@
+início READ_ONLY: {"redirectTo":"/app/workspace","expiresAt":"2026-11-09T23:51:18.448Z","mode":"READ_ONLY"} HTTP 200 
+auth/me: "impersonation":{"by":"cmw9u1jr24hwc07pf8ja9s6zv","mode":"READ_ONLY" 
+   GET /matters/<Oliveira>                                 HTTP 200
+   GET /matters/<Silva> (outro escritório)                HTTP 404
+   PUT /matters/cmw9u1vwp4jq107pft9w3mg7e                  HTTP 403 "code":"IMPERSONATION_READ_ONLY"
+   POST /contacts                                          HTTP 403 "code":"IMPERSONATION_READ_ONLY"
+   POST /alerts/cmw9u27894l8c07pfn6waqhqp/read             HTTP 403 "code":"IMPERSONATION_READ_ONLY"
+   POST /alerts/read-all                                   HTTP 403 "code":"IMPERSONATION_READ_ONLY"
+   PUT /me/preferences                                     HTTP 403 "code":"IMPERSONATION_READ_ONLY"
+   PUT /office                                             HTTP 403 "code":"IMPERSONATION_READ_ONLY"
+   POST /auth/switch-tenant                                HTTP 403 "code":"IMPERSONATION_READ_ONLY"
+   PUT /auth/password                                      HTTP 403 "code":"IMPERSONATION_READ_ONLY"
+   POST /office/security/logout-all                        HTTP 403 "code":"IMPERSONATION_READ_ONLY"
+   GET /superadmin/tenants (sessão impersonada)           HTTP 404
+   GET /superadmin/overview                                HTTP 404
+fim: {"error":{"code":"NOT_FOUND","message":"Recurso não encontrado.","requestId":"req_10ba00e6c3c86f5c"}} HTTP 404 
+fim (rota superadmin): {"redirectTo":"/superadmin/tenants/cmw9u1uvz4jid07pfh6rtwygy"} HTTP 200 
+   GET /superadmin/tenants após o retorno                 HTTP 200
+-- usuário comum em /superadmin (esperado 404 para platformRole NONE)
+   /superadmin/tenants                                     HTTP 404
+   /superadmin/overview                                    HTTP 404
+   /superadmin/users                                       HTTP 404
+   /superadmin/tenants/cmw9u1uvz4jid07pfh6rtwygy           HTTP 404
+   POST /superadmin/tenants/cmw9u1uvz4jid07pfh6rtwygy/impersonate HTTP 404
+   POST /superadmin/impersonation/end (sem impersonação) HTTP 409

@@ -1,0 +1,426 @@
+<?php
+
+namespace App\Modules\Office;
+
+use App\Core\Context\Ctx;
+use App\Core\Database\Db;
+use App\Core\Errors\Errors;
+use App\Core\Services\AuditService;
+use App\Core\Services\MailService;
+use App\Core\Services\MailTemplates;
+use App\Core\Support\Crypto;
+use App\Core\Support\Js;
+use App\Core\Support\MemberIdentity;
+use App\Core\Support\MemberRemoval;
+use App\Models\Contact;
+use App\Models\Membership;
+use App\Models\Tenant;
+use App\Models\User;
+use App\Modules\Tenants\PlanLimitsService;
+use Closure;
+use Collator;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Carbon;
+
+/** Usuários do escritório e clientes do portal (Admin › Acesso). Convites com token sha256 e validade de 7 dias. */
+class MembersService
+{
+    private const INVITE_DAYS = 7;
+
+    private const USER_LIMIT_MESSAGE = 'Você atingiu o limite de usuários do seu plano. Faça o upgrade do seu plano para adicionar mais usuários.';
+
+    private const USER_FIELDS = ['id', 'name', 'email', 'lastLoginAt', 'nickname'];
+
+    public function __construct(
+        private MailService $mail,
+        private AuditService $audit,
+        private PlanLimitsService $limits,
+        private OfficeService $office,
+    ) {}
+
+    /**
+     * Busca por nome só alcança quem aceitou; do convidado, valem o nome digitado aqui e o e-mail. A política de
+     * User esconde o convidado do papel do escritório, então o e-mail dele é resolvido em `$invitedByEmail`.
+     *
+     * @param list<string> $invitedByEmail
+     */
+    private static function memberSearch(string $term, array $invitedByEmail): Closure
+    {
+        $like = '%'.Db::likeEscape($term).'%';
+
+        return static fn ($q) => $q
+            ->where(static fn ($accepted) => $accepted->whereNot(MemberIdentity::unaccepted())->whereHas('user', static fn ($u) => $u->select('id')->where(static fn ($w) => $w->where('name', 'ilike', $like)->orWhere('email', 'ilike', $like))))
+            ->orWhere(static fn ($invited) => $invited->where(MemberIdentity::unaccepted())->where(static fn ($s) => $s->where('inviteName', 'ilike', $like)->orWhereIn('userId', $invitedByEmail)));
+    }
+
+    /** @return array<string, mixed> */
+    private function view(Membership $m): array
+    {
+        return [
+            'id' => $m->id,
+            'userId' => $m->userId,
+            'name' => MemberIdentity::memberName($m, $m->user),
+            'email' => $m->user->email,
+            'profile' => $m->profile,
+            'isAdmin' => $m->isAdmin,
+            'canAccessFinancial' => $m->canAccessFinancial,
+            'canAccessHonoraries' => $m->canAccessHonoraries,
+            'status' => $m->status,
+            'isCustomerPortal' => $m->isCustomerPortal,
+            'contactId' => $m->contactId,
+            'inviteExpiresAt' => $m->inviteExpiresAt,
+            'inviteCancelled' => $m->status === 'INACTIVE' && ! $m->acceptedAt,
+            'lastLoginAt' => MemberIdentity::isUnaccepted($m) ? null : $m->user->lastLoginAt,
+            'createdAt' => $m->createdAt,
+            'isMe' => $m->userId === Ctx::get()->userId,
+        ];
+    }
+
+    /** Ids dos convidados (vínculo não aceito neste escritório) cujo e-mail contém o termo; nunca de outro escritório. */
+    private function searchWhere(string $term): Closure
+    {
+        $tenantId = Ctx::tenantId();
+        $ids = User::admin()->where('email', 'ilike', '%'.Db::likeEscape($term).'%')
+            ->whereHas('memberships', static fn ($m) => $m->where('tenantId', $tenantId)->where(MemberIdentity::unaccepted()))
+            ->limit(200)->pluck('id')->all();
+
+        return self::memberSearch($term, $ids);
+    }
+
+    /**
+     * Os vínculos já vêm filtrados pelo escritório; o usuário é lido à parte porque a política de `User`
+     * oculta convidados, e um `with` em relação obrigatória falharia nessas linhas. `view` decide o que sai.
+     *
+     * @param Collection<int, Membership> $rows
+     * @return Collection<int, Membership>
+     */
+    private function withUsers(Collection $rows): Collection
+    {
+        $ids = $rows->pluck('userId')->unique()->values()->all();
+        $byId = User::admin()->whereIn('id', $ids)->get(self::USER_FIELDS)->keyBy('id');
+
+        return $rows->each(static fn (Membership $r) => $r->setRelation('user', $byId->get($r->userId)));
+    }
+
+    private static function collator(): Collator
+    {
+        return new Collator('pt_BR');
+    }
+
+    public function list(array $q): array
+    {
+        $term = isset($q['q']) ? Js::trim($q['q']) : '';
+        $query = Membership::query()->where('isCustomerPortal', false);
+        if ($q['activeOnly']) {
+            $query->where('status', 'ACTIVE');
+        }
+        if ($term !== '') {
+            $query->where($this->searchWhere($term));
+        }
+        // Ordena pelo nome exibido: ordenar no banco revelaria a posição do nome global do convidado.
+        $views = $this->withUsers($query->get())->map(fn (Membership $r) => $this->view($r))->all();
+        $collator = self::collator();
+        usort($views, static fn ($a, $b) => $collator->compare($a['name'], $b['name']));
+
+        return $views;
+    }
+
+    private function findMember(string $id): Membership
+    {
+        $m = Membership::query()->where('id', $id)->first();
+        if (! $m) {
+            throw Errors::notFound('Usuário não encontrado.');
+        }
+
+        return $this->withUsers(new Collection([$m]))->first();
+    }
+
+    /** Vaga de usuário (limite `maxUsers` do plano). */
+    private function assertSeat(): void
+    {
+        ['limits' => $limits, 'usage' => $usage] = $this->limits->summary();
+        if ($usage['users'] + 1 > $limits['maxUsers']) {
+            throw Errors::planLimit(self::USER_LIMIT_MESSAGE, ['limit' => 'maxUsers', 'used' => $usage['users'], 'max' => $limits['maxUsers'], 'remaining' => max(0, $limits['maxUsers'] - $usage['users'])]);
+        }
+    }
+
+    /**
+     * Vagas e "último administrador" são regras sobre o conjunto de vínculos: a verificação e a gravação ocorrem
+     * na mesma transação, sob um bloqueio do escritório, para que pedidos simultâneos vejam o resultado um do outro.
+     */
+    private function withMembersLock(Closure $fn): mixed
+    {
+        $tenantId = Ctx::tenantId();
+
+        return Db::tx(static function () use ($fn, $tenantId) {
+            Db::app()->statement('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ["$tenantId:memberships"]);
+
+            return $fn();
+        });
+    }
+
+    /** Usuário global pelo e-mail; cria com senha inutilizável (definida ao aceitar o convite). */
+    private function findOrCreateUser(string $email, string $name): User
+    {
+        $existing = User::admin()->where('email', $email)->first();
+        if ($existing) {
+            return $existing;
+        }
+
+        return Db::adminTx(function () use ($email, $name) {
+            $user = User::admin()->create(['email' => $email, 'name' => $name, 'passwordHash' => '!invite:'.Crypto::token(24)]);
+            $this->audit->log(['action' => 'user.create.invite', 'entity' => 'User', 'entityId' => $user->id, 'after' => ['email' => $email, 'name' => $name]]);
+
+            return $user;
+        });
+    }
+
+    /** @return array{token: string, inviteTokenHash: string, inviteExpiresAt: Carbon} */
+    private function newInvite(): array
+    {
+        $token = Crypto::token(32);
+
+        return ['token' => $token, 'inviteTokenHash' => Crypto::sha256($token), 'inviteExpiresAt' => Carbon::now()->addMilliseconds(self::INVITE_DAYS * 86400000)];
+    }
+
+    private function sendInvite(string $email, string $name, string $token, bool $portal): void
+    {
+        $tenantId = Ctx::tenantId();
+        $tenantName = Tenant::admin()->where('id', $tenantId)->value('name');
+        $inviter = Ctx::get()->userName ?? 'O administrador';
+        $url = config('orvya.app_url')."/invite/$token";
+        $e = MailTemplates::escapeHtml(...);
+        $office = $e($tenantName ?? 'escritório');
+        $days = self::INVITE_DAYS;
+        $body = $portal
+            ? "<p>Olá, {$e($name)}.</p><p>{$e($inviter)} convidou você para o <strong>Portal do Cliente</strong> do escritório <strong>$office</strong> no Orvya.</p><p>No portal, você poderá consultar as informações que o escritório disponibilizar para você, conforme suas permissões.</p><p>O convite é válido por <strong>$days dias</strong>. Se expirar, solicite um novo convite ao escritório.</p>"
+            : "<p>Olá, {$e($name)}.</p><p>{$e($inviter)} convidou você para o escritório <strong>$office</strong> no Orvya, a plataforma de gestão para escritórios de advocacia.</p><p>Aceite o convite para acessar o ambiente com as permissões definidas pelo administrador.</p><p>O convite é válido por <strong>$days dias</strong>. Se expirar, solicite um novo convite a quem enviou.</p>";
+        $this->mail->send([
+            'to' => $email,
+            'tenantId' => $tenantId,
+            'template' => $portal ? 'portal.invite' : 'membership.invite',
+            'subject' => $portal ? 'Acesso ao Portal do Cliente — '.($tenantName ?? 'Orvya') : 'Convite para o escritório '.($tenantName ?? '').' — Orvya',
+            'html' => MailTemplates::mailTemplate($portal ? 'portal.invite' : 'membership.invite', $portal ? 'Seu acesso ao Portal do Cliente' : 'Você foi convidado para o Orvya', $body, ['label' => $portal ? 'Acessar o portal' : 'Aceitar convite', 'url' => $url]),
+        ]);
+    }
+
+    public function invite(array $input): array
+    {
+        $tenantId = Ctx::tenantId();
+        $existingUser = User::admin()->where('email', $input['email'])->first();
+        if ($existingUser) {
+            $m = Membership::query()->where('userId', $existingUser->id)->first();
+            if ($m?->isCustomerPortal) {
+                throw Errors::field('email', 'Este e-mail já está cadastrado como cliente do portal.');
+            }
+            if ($m?->status === 'INACTIVE') {
+                throw Errors::field('email', $m->acceptedAt ? 'Este usuário está desativado. Reative-o na lista de usuários.' : 'Este convite foi cancelado. Reenvie-o na lista de usuários.');
+            }
+            if ($m) {
+                throw Errors::field('email', 'Este e-mail já possui acesso ao escritório.');
+            }
+        }
+        // Falha cedo, sem criar o usuário global; a verificação que vale é a repetida sob o bloqueio.
+        $this->assertSeat();
+        $user = $existingUser ?? $this->findOrCreateUser($input['email'], $input['name']);
+        $inv = $this->newInvite();
+        $m = $this->withMembersLock(function () use ($tenantId, $user, $input, $inv) {
+            $this->assertSeat();
+            $row = Membership::query()->create([
+                'tenantId' => $tenantId,
+                'userId' => $user->id,
+                'inviteName' => $input['name'],
+                'profile' => $input['profile'],
+                'isAdmin' => $input['profile'] === 'COLLABORATOR' ? false : $input['isAdmin'],
+                'canAccessFinancial' => $input['canAccessFinancial'],
+                'canAccessHonoraries' => $input['canAccessHonoraries'],
+                'status' => 'INVITED',
+                'invitedById' => Ctx::userId(),
+                'inviteTokenHash' => $inv['inviteTokenHash'],
+                'inviteExpiresAt' => $inv['inviteExpiresAt'],
+            ]);
+            $this->audit->log(['action' => 'membership.invite', 'entity' => 'Membership', 'entityId' => $row->id, 'after' => ['email' => $user->email, 'profile' => $row->profile, 'isAdmin' => $row->isAdmin, 'canAccessFinancial' => $row->canAccessFinancial, 'canAccessHonoraries' => $row->canAccessHonoraries]], 'pgsql');
+
+            return $row;
+        });
+        $this->sendInvite($user->email, $existingUser?->name ?? $input['name'], $inv['token'], false);
+        $m->setRelation('user', $user);
+
+        return $this->view($m);
+    }
+
+    public function resendInvite(string $id): array
+    {
+        $m = $this->findMember($id);
+        if (! MemberIdentity::isUnaccepted($m)) {
+            throw Errors::rule('NOT_INVITED', 'Este usuário já aceitou o convite.');
+        }
+        $inv = $this->newInvite();
+        $this->withMembersLock(function () use ($id, $m, $inv) {
+            $current = Membership::query()->where('id', $id)->where('tenantId', $m->tenantId)->first();
+            if (! $current) {
+                throw Errors::notFound('Usuário não encontrado.');
+            }
+            if (! MemberIdentity::isUnaccepted($current)) {
+                throw Errors::rule('NOT_INVITED', 'Este usuário já aceitou o convite.');
+            }
+            // Convite cancelado volta a ser pendente e passa a ocupar vaga de novo.
+            if ($current->status === 'INACTIVE' && ! $current->isCustomerPortal) {
+                $this->assertSeat();
+            }
+            $current->update(['status' => 'INVITED', 'inviteTokenHash' => $inv['inviteTokenHash'], 'inviteExpiresAt' => $inv['inviteExpiresAt']]);
+            $this->audit->log(['action' => 'membership.invite.resend', 'entity' => 'Membership', 'entityId' => $id], 'pgsql');
+        });
+        $this->sendInvite($m->user->email, $m->user->name, $inv['token'], $m->isCustomerPortal);
+
+        return ['ok' => true, 'inviteExpiresAt' => $inv['inviteExpiresAt']];
+    }
+
+    public function update(string $id, array $input): array
+    {
+        $m = $this->findMember($id);
+        $pick = static fn (Membership $x) => ['profile' => $x->profile, 'isAdmin' => $x->isAdmin, 'canAccessFinancial' => $x->canAccessFinancial, 'canAccessHonoraries' => $x->canAccessHonoraries, 'status' => $x->status];
+        ['before' => $before, 'updated' => $updated] = $this->withMembersLock(function () use ($id, $m, $input, $pick) {
+            // Relê sob o bloqueio: outro pedido pode ter alterado este vínculo ou os demais administradores.
+            $current = Membership::query()->where('id', $id)->where('tenantId', $m->tenantId)->first();
+            if (! $current) {
+                throw Errors::notFound('Usuário não encontrado.');
+            }
+            $profile = $input['profile'] ?? $current->profile;
+            $isAdmin = $input['isAdmin'] ?? $current->isAdmin;
+            if ($profile === 'COLLABORATOR') {
+                if (($input['isAdmin'] ?? null) === true) {
+                    throw Errors::field('isAdmin', 'O perfil Colaborador não pode ser administrador.');
+                }
+                $isAdmin = false;
+            }
+            if ($current->isCustomerPortal) {
+                $isAdmin = false;
+            }
+            $status = $input['status'] ?? $current->status;
+            // ACTIVE só nasce do aceite: nem convite pendente nem convite cancelado viram vínculo por aqui.
+            if ($status === 'ACTIVE' && $current->status === 'INVITED') {
+                throw Errors::rule('INVITE_PENDING', 'O usuário ficará ativo ao aceitar o convite.');
+            }
+            if ($status === 'ACTIVE' && $current->status === 'INACTIVE' && ! $current->acceptedAt) {
+                throw Errors::rule('INVITE_NOT_ACCEPTED', 'Este convite foi cancelado. Reenvie o convite para que o usuário aceite.');
+            }
+            if ($status === 'ACTIVE' && $current->status !== 'ACTIVE' && ! $current->isCustomerPortal) {
+                $this->assertSeat();
+            }
+            // Não permitir remover o último administrador ativo.
+            if ($current->isAdmin && $current->status === 'ACTIVE' && (! $isAdmin || $status !== 'ACTIVE')) {
+                $others = Membership::query()->where('tenantId', $m->tenantId)->where('isAdmin', true)->where('status', 'ACTIVE')->where('isCustomerPortal', false)->where('id', '!=', $id)->count();
+                if ($others === 0) {
+                    throw Errors::rule('LAST_ADMIN', 'O escritório precisa de pelo menos um administrador ativo.');
+                }
+            }
+            $office = Tenant::query()->where('id', $m->tenantId)->firstOrFail(['ownerUserId']);
+            if ($current->userId === $office->ownerUserId && ($status === 'INACTIVE' || ! $isAdmin)) {
+                throw Errors::rule('OWNER_PROTECTED', 'O titular não pode ser desativado nem perder o acesso de administrador. Transfira a titularidade antes.');
+            }
+            $before = $pick($current);
+            $previousStatus = $current->status;
+            $current->update([
+                'profile' => $profile,
+                'isAdmin' => $isAdmin,
+                'canAccessFinancial' => $input['canAccessFinancial'] ?? $current->canAccessFinancial,
+                'canAccessHonoraries' => $input['canAccessHonoraries'] ?? $current->canAccessHonoraries,
+                'status' => $status,
+            ] + ($status === 'INACTIVE' ? ['inviteTokenHash' => null, 'inviteExpiresAt' => null] : []));
+            $action = $status !== $previousStatus ? 'membership.'.($status === 'INACTIVE' ? 'deactivate' : 'activate') : 'membership.update';
+            $this->audit->log(['action' => $action, 'entity' => 'Membership', 'entityId' => $id, 'before' => $before, 'after' => $pick($current)], 'pgsql');
+
+            return ['before' => $before, 'updated' => $current];
+        });
+        if ($updated->status === 'INACTIVE' && $before['status'] !== 'INACTIVE') {
+            $this->office->revokeUserSessions($m->userId);
+        }
+        $updated->setRelation('user', $m->user);
+
+        return $this->view($updated);
+    }
+
+    public function remove(string $id): array
+    {
+        $member = $this->findMember($id);
+        if ($member->userId === Ctx::userId()) {
+            throw Errors::rule('SELF_DELETE', 'Peça a outro administrador para excluir seu vínculo.');
+        }
+
+        // Sessões são globais; a exclusão usa a conexão administrativa após validar o vínculo via RLS.
+        return Db::adminTx(function () use ($id, $member) {
+            $tenantId = Ctx::tenantId();
+            Db::admin()->statement('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ["$tenantId:memberships"]);
+            $result = MemberRemoval::removeOfficeMembership($tenantId, $id, Ctx::userId());
+            $this->audit->log(['action' => 'membership.delete', 'entity' => 'Membership', 'entityId' => $id, 'before' => ['userId' => $member->userId], 'after' => $result]);
+
+            return ['removed' => true] + $result;
+        });
+    }
+
+    // ---------------- Clientes do portal ----------------
+
+    public function listPortalClients(array $q): array
+    {
+        $term = isset($q['q']) ? Js::trim($q['q']) : '';
+        $query = Membership::query()->where('isCustomerPortal', true);
+        if ($q['activeOnly']) {
+            $query->where('status', 'ACTIVE');
+        }
+        if ($term !== '') {
+            $query->where($this->searchWhere($term));
+        }
+        $rows = $query->orderByDesc('createdAt')->get();
+        $contactIds = $rows->pluck('contactId')->filter()->values()->all();
+        $byId = $contactIds !== [] ? Contact::query()->whereIn('id', $contactIds)->get(['id', 'name'])->pluck('name', 'id') : collect();
+
+        return $this->withUsers($rows)->map(fn (Membership $r) => $this->view($r) + ['contactName' => $r->contactId ? ($byId[$r->contactId] ?? null) : null])->all();
+    }
+
+    public function invitePortalClient(array $input): array
+    {
+        $tenantId = Ctx::tenantId();
+        $contact = Contact::query()->where('id', $input['contactId'])->whereNull('deletedAt')->first();
+        if (! $contact) {
+            throw Errors::field('contactId', 'Contato não encontrado.');
+        }
+        $already = Membership::query()->where('contactId', $contact->id)->where('isCustomerPortal', true)->where('status', '!=', 'INACTIVE')->first();
+        if ($already) {
+            throw Errors::field('contactId', 'Este contato já possui acesso ao portal.');
+        }
+        $existingUser = User::admin()->where('email', $input['email'])->first();
+        if ($existingUser) {
+            $m = Membership::query()->where('userId', $existingUser->id)->first();
+            if ($m && ! $m->isCustomerPortal) {
+                throw Errors::field('email', 'Este e-mail pertence a um usuário do escritório.');
+            }
+            if ($m) {
+                throw Errors::field('email', 'Este e-mail já possui acesso ao portal.');
+            }
+        }
+        $user = $existingUser ?? $this->findOrCreateUser($input['email'], $contact->name);
+        $inv = $this->newInvite();
+        $m = Db::tx(function () use ($tenantId, $user, $contact, $inv) {
+            $row = Membership::query()->create([
+                'tenantId' => $tenantId,
+                'userId' => $user->id,
+                'inviteName' => $contact->name,
+                'profile' => 'COLLABORATOR',
+                'isCustomerPortal' => true,
+                'contactId' => $contact->id,
+                'status' => 'INVITED',
+                'invitedById' => Ctx::userId(),
+                'inviteTokenHash' => $inv['inviteTokenHash'],
+                'inviteExpiresAt' => $inv['inviteExpiresAt'],
+            ]);
+            $this->audit->log(['action' => 'portal.invite', 'entity' => 'Membership', 'entityId' => $row->id, 'after' => ['email' => $user->email, 'contactId' => $contact->id]], 'pgsql');
+
+            return $row;
+        });
+        $this->sendInvite($user->email, $user->name, $inv['token'], true);
+        $m->setRelation('user', $user);
+
+        return $this->view($m) + ['contactName' => $contact->name];
+    }
+}

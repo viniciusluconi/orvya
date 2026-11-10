@@ -1,0 +1,204 @@
+import { useRecordSelection } from '@/components/BulkTable';
+import { Checkbox } from '@orvya/ui';
+import { ErrorCard } from '@/components/ErrorCard';
+import { useEditorGuard } from '@/lib/useEditorGuard';
+import { useSingleFlight } from '@/lib/useSingleFlight';
+import { useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Icon, IconButton, Badge, Button, Card, Dropdown, EmptyState, Illustration, RichTextEditor, RichTextView, Spinner, useConfirm, useToast, type MenuItem } from '@orvya/ui';
+import { api, ApiError, errorMessage } from '@/lib/api';
+import { usePerms } from '@/lib/auth';
+import { dateTime } from '@/lib/format';
+import { useQuickAdd, type QuickAddKind } from '@/app/quickAdd';
+import type { ConsultationDetail, ConsultationNote } from './types';
+import { cardIcon, detailActions, detailHead, detailHeadMain, detailMeta, detailTitle, timeline, timelineActions, timelineBody, timelineDate, timelineItem, timelineMeta } from '@/modules/matters/styles';
+
+import { AddButton } from '@/components/AddButton';
+/** Detalhe do atendimento: linha do tempo de registros, encerrar, transformar em processo, imprimir. */
+export default function ConsultationDetailPage() {
+  const { id = '' } = useParams();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const confirm = useConfirm();
+  const qc = useQueryClient();
+  const quickAdd = useQuickAdd();
+  const perms = usePerms();
+  const [note, setNote] = useState('');
+  const [noteErr, setNoteErr] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState<{ id: string; html: string } | null>(null);
+  const noteGuard = useEditorGuard(note, busy);
+  const editGuard = useEditorGuard(editing, busy, !!editing);
+  const flight = useSingleFlight();
+  const q = useQuery({ queryKey: ['consultations', id], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<ConsultationDetail>(`/consultations/${id}`, undefined, { signal }), retry: (n, e) => !(e instanceof ApiError && e.status === 404) && n < 2 });
+
+  const selection = useRecordSelection({ rows: q.data?.notes ?? [], rowKey: row => row.id, scope: id, onComplete: () => qc.invalidateQueries({ queryKey: ['consultations'] }), actions: perms.readOnly ? [] : [
+    { label: 'Excluir registros', danger: true, concurrency: 1, when: row => row.permissions.canDelete && (q.data?.notes.length ?? 0) > 1, confirmation: 'Os registros selecionados serão excluídos. O atendimento precisa manter ao menos um registro; o último será preservado.', run: row => api.del(`/consultations/${id}/notes/${row.id}`) },
+  ] });
+  if (q.isLoading) return <Spinner />;
+  if (q.isError) return <ErrorCard error={q.error} onRetry={() => q.refetch()} />;
+  if (!q.data)
+    return <EmptyState illustration="search" title="Atendimento não encontrado" description="Ele pode ter sido excluído." action={<Button onClick={() => navigate('/app/consultations')}>Voltar para atendimentos</Button>} />;
+  const c = q.data;
+  const set = (d: ConsultationDetail) => {
+    qc.setQueryData(['consultations', id], d);
+    qc.invalidateQueries({ queryKey: ['consultations'], exact: false, refetchType: 'none' });
+  };
+  const act = (fn: () => Promise<ConsultationDetail | void>, ok: string, loading: string) => flight(async () => {
+    setBusy(true);
+    const toastId = toast.loading(loading);
+    try {
+      const r = await fn();
+      if (r) set(r);
+      toast.success(ok, { id: toastId });
+      return true;
+    } catch (e) {
+      toast.error(errorMessage(e), { id: toastId });
+      return false;
+    } finally { setBusy(false); }
+  });
+
+  const addNote = async () => {
+    if (!note.replace(/<[^>]+>/g, '').trim()) {
+      setNoteErr(true);
+      return toast.error('Revise os campos indicados');
+    }
+    if (await act(() => api.post<ConsultationDetail>(`/consultations/${id}/notes`, { contentHtml: note }), 'Registro adicionado.', 'Adicionando registro…')) {
+      noteGuard.commit(); noteGuard.hydrate();
+      setNote('');
+      setNoteErr(false);
+    }
+  };
+
+  const removeNote = async (n: ConsultationNote) => {
+    if (await confirm({ title: 'Excluir registro?', message: 'Esta ação não poderá ser desfeita.', confirmLabel: 'Excluir', danger: true }))
+      await act(() => api.del<ConsultationDetail>(`/consultations/${id}/notes/${n.id}`), 'Registro excluído.', 'Excluindo registro…');
+  };
+
+  const remove = async () => {
+    if (!(await confirm({ title: 'Excluir atendimento?', message: `O atendimento "${c.subject}" e seus registros serão excluídos.`, confirmLabel: 'Excluir', danger: true }))) return;
+    const toastId = toast.loading('Excluindo atendimento…');
+    try {
+      await api.del(`/consultations/${id}`);
+      qc.invalidateQueries({ queryKey: ['consultations'] });
+      toast.success('O atendimento foi excluído.', { id: toastId });
+      navigate('/app/consultations');
+    } catch (e) {
+      toast.error(errorMessage(e), { id: toastId });
+    }
+  };
+
+  const ctx = { consultationId: c.id, consultationLabel: c.subject, matterId: c.matter?.id, matterLabel: c.matter?.title, contactId: c.clients[0]?.id, contactLabel: c.clients[0]?.name, onSaved: () => qc.invalidateQueries({ queryKey: ['consultations', id] }) };
+  const add = (k: QuickAddKind) => quickAdd(k, ctx);
+  const menu: MenuItem[] = [
+    { label: 'Editar', onClick: () => quickAdd('CONSULTATION', { ...ctx, editId: c.id }), hidden: !c.permissions.canEdit },
+    { label: c.status === 'ACTIVE' ? 'Encerrar' : 'Reabrir', onClick: () => act(() => api.post<ConsultationDetail>(`/consultations/${id}/${c.status === 'ACTIVE' ? 'close' : 'reopen'}`), c.status === 'ACTIVE' ? 'O atendimento foi encerrado.' : 'O atendimento foi reaberto.', c.status === 'ACTIVE' ? 'Encerrando atendimento…' : 'Reabrindo atendimento…'), hidden: !c.permissions.canEdit },
+    { label: 'Transformar em processo', onClick: async () => { if (await confirm({ title: 'Criar processo a partir do atendimento', message: `Os clientes e o vínculo com “${c.subject}” serão aproveitados no cadastro. Os registros continuarão disponíveis neste atendimento. Revise os dados e salve o processo para concluir a conversão.`, confirmLabel: 'Revisar novo processo' })) navigate(`/app/matters/new?type=LAWSUIT&fromConsultation=${c.id}`); }, hidden: !!c.matter || perms.readOnly },
+    { separator: true, hidden: !c.permissions.canDelete },
+    { label: 'Excluir', danger: true, onClick: remove, hidden: !c.permissions.canDelete },
+  ];
+  const plus: MenuItem[] = [
+    { label: 'Tarefa', onClick: () => add('TASK') },
+    { label: 'Evento', onClick: () => add('EVENT') },
+    { label: 'Prazo', onClick: () => add('DEADLINE'), hidden: !perms.canCreateActivity('DEADLINE') },
+    { separator: true },
+    { label: 'Documento', onClick: () => add('DOCUMENT_FILE') },
+    { label: 'Link', onClick: () => add('DOCUMENT_LINK') },
+    { separator: true, hidden: !perms.can('honoraries.access') },
+    { label: 'Honorário', onClick: () => add('HONORARY'), hidden: !perms.can('honoraries.access') },
+  ];
+
+  return (
+    <>
+      <div className={detailHead}>
+        <div className={detailHeadMain}>
+          <h1 className={detailTitle}>{c.subject}</h1>
+          <div className={detailMeta}>
+            <span>Atendimento</span>
+            <span>
+              {c.clients.length > 1 ? 'Clientes' : 'Cliente'}:{' '}
+              {c.clients.map((x, i) => (
+                <span key={x.id}>
+                  {i > 0 && ', '}
+                  <Link to={`/app/contacts/${x.id}`}>{x.name}</Link>
+                </span>
+              ))}
+            </span>
+            <span className="row" style={{ gap: 'var(--space-2)' }}>
+              Status: <Badge tone={c.status === 'ACTIVE' ? 'success' : 'neutral'}>{c.status === 'ACTIVE' ? 'Ativo' : 'Encerrado'}</Badge>
+            </span>
+            {c.matter && (
+              <span>
+                Processo: <Link to={`/app/matters/${c.matter.id}`}>{c.matter.title}</Link>
+              </span>
+            )}
+            <span>Responsável: {c.responsibleName ?? '—'}</span>
+
+          </div>
+        </div>
+        <div className={detailActions}>
+          <Dropdown align="end" trigger={(p) => <IconButton label="Mais ações" {...p}><Icon name="more_vert" size={18} /></IconButton>} items={menu} />
+          <Dropdown align="end" trigger={(p) => <AddButton label="Adicionar ao atendimento" {...p} />} items={plus} />
+        </div>
+      </div>
+
+      <Card
+        title="Registros do atendimento"
+        icon={
+          <span className={cardIcon}>
+            <Illustration name="consultations" size={28} />
+          </span>
+        }
+      >
+        {!perms.readOnly && <div className="stack-sm" style={{ marginBottom: 'var(--space-5)' }}>
+          <RichTextEditor value={note} onChange={(v) => { setNote(v); if (noteErr) setNoteErr(false); }} invalid={noteErr} ariaLabel="Novo registro" placeholder="Registre a conversa ou reunião com o cliente..." />
+          <div className="row" style={{ justifyContent: 'flex-end' }}>
+            <Button loading={busy} onClick={addNote}>Adicionar registro</Button>
+          </div>
+        </div>}
+        {!perms.readOnly && <>{selection.bar}<div className="mb-3">{selection.pageCheckbox}</div></>}
+        <div className={timeline}>
+          {c.notes.map((n) => {
+            const [d, t] = dateTime(n.occurredAt).replace(',', '').split(' ');
+            return (
+              <div key={n.id} className={timelineItem}>
+                <div className={timelineDate}>
+                  {!perms.readOnly && <Checkbox size="lg" aria-label={`Selecionar registro de ${dateTime(n.occurredAt)}`} checked={selection.selected.includes(n.id)} disabled={selection.busy || !n.permissions.canDelete || c.notes.length <= 1} onCheckedChange={checked => selection.toggle(n, checked === true)} />}
+                  <strong>{d}</strong>
+                  <span>{t}</span>
+                </div>
+                <div className={timelineBody}>
+                  {editing?.id === n.id ? (
+                    <div className="stack-sm">
+                      <RichTextEditor value={editing.html} onChange={(v) => setEditing({ id: n.id, html: v })} ariaLabel="Editar registro" />
+                      <div className="row" style={{ justifyContent: 'flex-end' }}>
+                        <Button variant="link" size="sm" disabled={busy} onClick={() => void editGuard.close(() => setEditing(null))}>Cancelar</Button>
+                        <Button size="sm" loading={busy} onClick={async () => { if (await act(() => api.put<ConsultationDetail>(`/consultations/${id}/notes/${n.id}`, { contentHtml: editing.html }), 'Registro atualizado.', 'Salvando registro…')) { editGuard.commit(); setEditing(null); } }}>Salvar</Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <RichTextView html={n.contentHtml} />
+                  )}
+                  <div className={timelineMeta}>{n.authorName ? `Por ${n.authorName}` : ''}</div>
+                </div>
+                <div className={timelineActions}>
+                  {n.permissions.canEdit && editing?.id !== n.id && (
+                    <IconButton label="Editar registro" variant="ghost" disabled={busy || perms.readOnly} onClick={() => void editGuard.close(() => { editGuard.hydrate(); setEditing({ id: n.id, html: n.contentHtml }); })} size="icon-sm">
+                      <Icon name="edit" size={16} />
+                    </IconButton>
+                  )}
+                  {n.permissions.canDelete && c.notes.length > 1 && (
+                    <IconButton label="Excluir registro" variant="ghost" disabled={busy || perms.readOnly} onClick={() => removeNote(n)} size="icon-sm">
+                      <Icon name="delete" size={16} />
+                    </IconButton>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </Card>
+    </>
+  );
+}

@@ -1,0 +1,894 @@
+import { ExpandableSearch } from '@orvya/ui';
+import { useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Banner, Button, Card, EmptyState, Field, Icon, Modal, PageHeader, Section, Segmented, Select, Skeleton, Table, Textarea, useToast, COLUMN_WIDTH } from '@orvya/ui';
+import {
+  ADDON_LABEL,
+  BILLING_TYPE_LABEL,
+  formatBRL,
+  INVOICE_KIND_LABEL,
+  INVOICE_OPEN,
+  INVOICE_PAID,
+  invoiceBillingTypeLabel,
+  planBillingType,
+  type BillingType,
+  type PlanChangePreview,
+} from '@orvya/shared';
+import { ErrorCard } from '@/components/ErrorCard';
+import { StatusBadge } from '@/components/StatusBadge';
+import { BlackNovemberPlanIntro, useBlackNovember } from '@/components/BlackNovember';
+import { api, ApiError, errorMessage } from '@/lib/api';
+import { useMe, usePerms, useRefreshMe } from '@/lib/auth';
+import { date, money } from '@/lib/format';
+import { useEditorGuard } from '@/lib/useEditorGuard';
+import { useSingleFlight } from '@/lib/useSingleFlight';
+import {
+  PlanCards,
+  planCardsGrid,
+  planPrice,
+  priceView,
+  type Cycle,
+  type PlanCardData,
+} from './PlanCards';
+import { usePlans, useSubscription, type PlanInvoice, type SubscriptionView } from './shared';
+import { PlanChangeSummary } from './components/PlanChangeSummary';
+import { PaymentMethods } from './components/PaymentMethods';
+import { InvoicePayment, PixModal } from './components/InvoicePayment';
+import { AbandonCheckoutModal } from './components/AbandonCheckout';
+import { AdminTabs } from '../admin/AdminTabs';
+
+const CANCEL_REASONS = [
+  'Preço',
+  'Não estou usando',
+  'Mudança para outro sistema',
+  'Encerramento do escritório',
+  'Outro',
+].map((v) => ({ value: v, label: v }));
+const CYCLE_LABEL: Record<string, string> = { MONTHLY: 'Mensal', YEARLY: 'Anual' };
+
+export default function PlanPage() {
+  useBlackNovember();
+  const me = useMe();
+  const canManage = usePerms().can('plan.manage');
+  const [params, setParams] = useSearchParams();
+  const [review, setReview] = useState<PlanCardData | null>(null);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [paymentOpen, setPaymentOpen] = useState(false);
+  const [pixFor, setPixFor] = useState<string | null>(null);
+  const [abandon, setAbandon] = useState<{ next?: PlanCardData } | null>(null);
+  const navigate = useNavigate();
+  const [invoiceFilter, setInvoiceFilter] = useState<'ALL' | 'OPEN' | 'PAID'>('ALL');
+  const [search, setSearch] = useState('');
+  const toast = useToast();
+  const qc = useQueryClient();
+  const refreshMe = useRefreshMe();
+  const singleFlight = useSingleFlight();
+  const plans = usePlans();
+  const sub = useSubscription(canManage);
+  const invoices = useQuery({
+    queryKey: ['subscription', 'invoices'],
+    queryFn: ({ signal }) => api.get<PlanInvoice[]>('/subscription/invoices', undefined, { signal }),
+    enabled: canManage,
+    refetchInterval: sub.data?.subscription?.status === 'PENDING_PAYMENT' ? 10_000 : false,
+  });
+  const invalidate = () => {
+    void qc.invalidateQueries({ queryKey: ['subscription'] });
+    void refreshMe();
+  };
+  const changePlan = useMutation({
+    mutationFn: (p: { planCode: string; cycle: Cycle; quoteToken: string }) =>
+      api.post<{ scheduled: boolean; effectiveAt: string | null; prorationInvoice: PlanInvoice | null }>(
+        '/subscription/change-plan',
+        p,
+      ),
+    onMutate: () => toast.loading('Alterando plano…'),
+    onSuccess: (r, _v, id) => {
+      setReview(null);
+      invalidate();
+      if (r.scheduled) toast.success(`Mudança agendada para ${date(r.effectiveAt)}.`, { id });
+      else if (r.prorationInvoice?.invoiceUrl)
+        toast.success('Plano alterado. Os novos limites já estão valendo.', {
+          id,
+          description: 'A diferença do período foi gerada em uma fatura.',
+          action: {
+            label: 'Pagar diferença',
+            onClick: () => window.open(r.prorationInvoice!.invoiceUrl!, '_blank', 'noopener,noreferrer'),
+          },
+        });
+      else toast.success('Plano alterado. Os novos limites já estão valendo.', { id });
+    },
+    onError: (error, _v, id) => {
+      toast.error(errorMessage(error), { id });
+      if (error instanceof ApiError && error.code === 'PREVIEW_CHANGED')
+        void qc.invalidateQueries({ queryKey: ['subscription', 'preview'] });
+    },
+  });
+  const reactivate = useMutation({
+    mutationFn: () => api.post('/subscription/reactivate'),
+    onMutate: () => toast.loading('Reativando assinatura…'),
+    onSuccess: (_r, _v, id) => {
+      invalidate();
+      toast.success('Assinatura reativada.', { id });
+    },
+    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+  });
+  const cancelScheduled = useMutation({
+    mutationFn: () => api.del('/subscription/scheduled-change'),
+    onMutate: () => toast.loading('Cancelando mudança agendada…'),
+    onSuccess: (_r, _v, id) => {
+      invalidate();
+      toast.success('Mudança agendada cancelada.', { id });
+    },
+    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+  });
+  const view = sub.data;
+  const current = view?.subscription;
+  const cycleParam = params.get('cycle');
+  // Sem escolha explícita, a vitrine abre no ciclo da assinatura atual (valores coerentes com "Sua assinatura").
+  const cycle: Cycle =
+    cycleParam === 'YEARLY' || cycleParam === 'MONTHLY' ? cycleParam : current?.cycle === 'YEARLY' ? 'YEARLY' : 'MONTHLY';
+  const subscribed = !!current && ['ACTIVE', 'PAST_DUE', 'SUSPENDED'].includes(current.status);
+  const pending = current?.status === 'PENDING_PAYMENT';
+  const list = plans.data ?? [];
+  const campaign = list.some(p => priceView(p, cycle).campaign);
+  const cycleLabel = (value: Cycle, label: string) => {
+    const offers = list.map(p => priceView(p, value)).filter(p => p.available && p.originalTotal > 0);
+    return offers.length && offers.every(p => p.promotion && p.percent === offers[0].percent)
+      ? `${label} · Economize ${offers[0].percent.toLocaleString('pt-BR')}%` : label;
+  };
+  const currentPlan = list.find((p) => p.code === current?.plan.code);
+  const addonSource =
+    currentPlan ?? list.find((p) => p.highlightTag) ?? list.find((p) => p.addons.length) ?? list[0];
+  const currentCode = subscribed || pending ? current?.plan.code : undefined;
+  const busy = changePlan.isPending || reactivate.isPending || cancelScheduled.isPending;
+  const action = (plan: PlanCardData) => {
+    if (!canManage) return null;
+    if (!view || sub.isError)
+      return (
+        <Button block disabled>
+          Assinatura indisponível
+        </Button>
+      );
+    if (busy)
+      return (
+        <Button block disabled>
+          Alteração em andamento
+        </Button>
+      );
+    if (!priceView(plan, cycle).available)
+      return (
+        <Button block disabled>
+          Indisponível neste período
+        </Button>
+      );
+    if (currentCode === plan.code && current?.cycle === cycle)
+      return pending ? (
+        <Button block asChild>
+          <Link to={`/app/plan/checkout?plan=${encodeURIComponent(plan.code)}&cycle=${cycle}`}>Concluir pagamento</Link>
+        </Button>
+      ) : (
+        <Button block variant="outline" disabled>
+          Plano atual
+        </Button>
+      );
+    if (pending)
+      return (
+        <Button block variant="outline" onClick={() => setAbandon({ next: plan })}>
+          Trocar para este plano
+        </Button>
+      );
+    if (subscribed && (current?.isComplimentary || current?.asaasSubscriptionId || priceView(plan, cycle).total === 0)) {
+      const next = priceView(plan, cycle);
+      const limits = me.plan?.limits;
+      // Upgrade só quando o plano custa mais e não reduz nenhum limite; caso contrário é apenas uma mudança.
+      const upgrade =
+        Number(current.monthlyValue ?? 0) < next.perMonth &&
+        (!limits ||
+          (plan.maxUsers >= limits.maxUsers &&
+            plan.monitoredLawsuits >= limits.monitoredLawsuits &&
+            plan.publicationNames >= limits.publicationNames));
+      return (
+        <Button block variant={plan.highlightTag ? 'default' : 'outline'} onClick={() => setReview(plan)}>
+          {current.plan.code === plan.code
+            ? `Mudar para ${CYCLE_LABEL[cycle].toLowerCase()}`
+            : upgrade
+              ? `Fazer upgrade para ${plan.name}`
+              : `Mudar para ${plan.name}`}
+        </Button>
+      );
+    }
+    return (
+      <Button block variant={plan.highlightTag ? 'default' : 'outline'} asChild>
+        <Link to={`/app/plan/checkout?plan=${encodeURIComponent(plan.code)}&cycle=${cycle}`}>Contratar</Link>
+      </Button>
+    );
+  };
+  const rows = (invoices.data ?? []).filter(
+    (invoice) =>
+      (invoiceFilter === 'ALL' ||
+        ((invoiceFilter === 'OPEN' ? INVOICE_OPEN : INVOICE_PAID) as readonly string[]).includes(
+          invoice.status,
+        )) &&
+      `${invoice.description ?? INVOICE_KIND_LABEL[invoice.kind] ?? ''} ${invoice.value}`
+        .toLocaleLowerCase('pt-BR')
+        .includes(search.toLocaleLowerCase('pt-BR')),
+  );
+  const monitored = me.plan?.usage.monitoredLawsuits ?? 0;
+  const monitoredLimit = me.plan?.limits.monitoredLawsuits ?? 0;
+  const suspended = me.plan?.usage.suspendedMonitorings ?? 0;
+  // Uso de monitoramento só aparece (dentro de "Sua assinatura") quando passa de 80% do limite.
+  const showUsage = monitoredLimit > 0 && monitored / monitoredLimit >= 0.8;
+  return (
+    <div className="mx-auto w-full max-w-7xl space-y-7">
+      <AdminTabs active="plan" />
+      <PageHeader title="Escolha o seu plano" />
+      {(view?.mode === 'SIMULATED' || params.get('simulada') === '1') && (
+        <Banner tone="info" title="Ambiente de demonstração">
+          Esta cobrança é simulada. O pagamento pode ser simulado pelo Super Admin em Cobranças.
+        </Banner>
+      )}
+      {view?.mode === 'SANDBOX' && (
+        <Banner tone="info" title="Ambiente sandbox">
+          As contratações neste ambiente não realizam cobranças reais.
+        </Banner>
+      )}
+      {me.tenant?.status === 'TRIAL' && (
+        <Banner
+          tone={me.tenant.readOnly ? 'danger' : 'info'}
+          title={
+            me.tenant.readOnly
+              ? 'Seu período de teste terminou'
+              : `Você está testando o plano ${me.plan?.limits.planName ?? current?.plan.name ?? ''}`
+          }
+          action={
+            canManage && current?.status === 'TRIAL' && !current.isComplimentary && !current.cancelAt ? (
+              <Button variant="outline" size="sm" onClick={() => setCancelOpen(true)}>
+                Cancelar teste
+              </Button>
+            ) : undefined
+          }
+        >
+          {me.tenant.readOnly
+            ? 'O escritório está em modo somente leitura. Contrate um plano para voltar a usar todos os recursos.'
+            : `Restam ${me.tenant.trialDaysLeft ?? 0} ${me.tenant.trialDaysLeft === 1 ? 'dia' : 'dias'} de teste. Contrate um plano para continuar usando o Orvya sem interrupções.`}
+        </Banner>
+      )}
+      {view?.overdueInvoice && (
+        <Banner
+          tone="warning"
+          title={`Há uma fatura vencida desde ${date(view.overdueInvoice.dueDate)} (${money(view.overdueInvoice.value)})`}
+          action={
+            view.overdueInvoice.invoiceUrl ? (
+              <Button
+                size="sm"
+                onClick={() => window.open(view.overdueInvoice!.invoiceUrl!, '_blank', 'noopener,noreferrer')}
+              >
+                Pagar agora
+              </Button>
+            ) : undefined
+          }
+        >
+          Regularize o pagamento para manter o acesso aos recursos do escritório.
+        </Banner>
+      )}
+      {!canManage && (
+        <Banner tone="gray">
+          Fale com o administrador do escritório para contratar ou gerenciar a assinatura.
+        </Banner>
+      )}
+      {canManage &&
+        (sub.isError ? (
+          <ErrorCard error={sub.error} onRetry={sub.refetch} />
+        ) : sub.isLoading ? (
+          <Card>
+            <Skeleton count={3} />
+          </Card>
+        ) : (
+          current &&
+          (current.status !== 'TRIAL' || current.cancelAt || current.pendingPlan || current.pendingCycle) && (
+            <Card
+              title="Sua assinatura"
+              icon={<Icon name="stars_2" size={20} />}
+              action={<StatusBadge kind="subscription" status={current.status} />}
+            >
+              <div className="grid gap-5 border-b pb-5 sm:grid-cols-3">
+                <div>
+                  <p className="text-xs text-muted-foreground">
+                    Plano {CYCLE_LABEL[current.cycle].toLowerCase()}
+                  </p>
+                  <p className="mt-1 text-xl font-semibold">{current.plan.name}</p>
+                  {current.isComplimentary && (
+                    <p className="mt-1 text-xs text-muted-foreground">Assinatura de cortesia</p>
+                  )}
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">
+                    Valor por {current.cycle === 'YEARLY' ? 'ano' : 'mês'}
+                  </p>
+                  <p className="mt-1 text-xl font-semibold tabular-nums">
+                    {current.isComplimentary ? 'Sem cobrança' : money(current.value)}
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {!current.billingType
+                      ? 'Forma de pagamento não definida'
+                      : BILLING_TYPE_LABEL[planBillingType(current.billingType)]}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">
+                    {current.cancelAt
+                      ? 'Acesso até'
+                      : current.status === 'TRIAL'
+                        ? 'Fim do teste'
+                        : current.status === 'CANCELED'
+                          ? 'Cancelada em'
+                          : 'Próxima renovação'}
+                  </p>
+                  <p className="mt-1 text-xl font-semibold">
+                    {pending && !current.cancelAt
+                      ? 'Após pagamento'
+                      : date(
+                          current.cancelAt ??
+                            (current.status === 'TRIAL'
+                              ? view?.tenant.trialEndsAt
+                              : current.status === 'CANCELED'
+                                ? current.canceledAt
+                                : current.currentPeriodEnd),
+                        ) || 'A definir'}
+                  </p>
+                  {current.currentPeriodStart && !pending && (
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Período: {date(current.currentPeriodStart)} a {date(current.currentPeriodEnd)}
+                    </p>
+                  )}
+                </div>
+              </div>
+              {showUsage && (
+                <p className="mt-4 text-sm text-muted-foreground tabular-nums">
+                  {monitored.toLocaleString('pt-BR')} de {monitoredLimit.toLocaleString('pt-BR')} processos monitorados
+                  {suspended > 0 ? ` · ${suspended.toLocaleString('pt-BR')} suspensos` : ''} ·{' '}
+                  {Math.max(0, monitoredLimit - monitored).toLocaleString('pt-BR')} vagas disponíveis
+                </p>
+              )}
+              {pending && (
+                <div className="mt-5">
+                  <Banner
+                    tone="info"
+                    title="Falta concluir o pagamento"
+                    action={
+                      <Button size="sm" asChild>
+                        <Link
+                          to={`/app/plan/checkout?plan=${encodeURIComponent(current.plan.code)}&cycle=${current.cycle}`}
+                        >
+                          Pagar agora
+                        </Link>
+                      </Button>
+                    }
+                  >
+                    {view?.openInvoice
+                      ? 'A contratação foi registrada. Pague a primeira fatura com PIX, boleto ou cartão para ativar o plano.'
+                      : 'A primeira fatura está sendo preparada. O status é atualizado automaticamente.'}
+                  </Banner>
+                </div>
+              )}
+              {current.cancelAt && current.status !== 'CANCELED' && (
+                <div className="mt-5">
+                  <Banner tone="warning" title="Cancelamento agendado">
+                    O acesso continua até {date(current.cancelAt)}. Reative a assinatura antes dessa data para
+                    manter a recorrência.
+                  </Banner>
+                </div>
+              )}
+              {(current.pendingPlan || current.pendingCycle) && (
+                <div className="mt-5">
+                  <Banner
+                    tone="info"
+                    title="Mudança agendada"
+                    action={
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        loading={cancelScheduled.isPending}
+                        disabled={busy && !cancelScheduled.isPending}
+                        onClick={() => {
+                          void singleFlight(() => cancelScheduled.mutateAsync().catch(() => undefined));
+                        }}
+                      >
+                        Cancelar mudança
+                      </Button>
+                    }
+                  >
+                    {current.pendingPlan?.name ?? current.plan.name} ·{' '}
+                    {CYCLE_LABEL[current.pendingCycle ?? current.cycle]} a partir de{' '}
+                    {date(current.pendingChangeAt)}.
+                  </Banner>
+                </div>
+              )}
+              <div className="mt-5 flex flex-wrap items-center gap-3">
+                {view?.openInvoice && <InvoicePayment invoice={view.openInvoice} preferred={current?.billingType} onPix={setPixFor} />}
+                {subscribed && !current.isComplimentary && (
+                  <Button
+                    variant="outline"
+                    icon={<Icon name="credit_card" size={16} />}
+                    disabled={busy}
+                    onClick={() => setPaymentOpen(true)}
+                  >
+                    Alterar forma de pagamento
+                  </Button>
+                )}
+                <div className="ml-auto flex flex-wrap gap-2">
+                  {current.cancelAt && current.status !== 'CANCELED' ? (
+                    <Button
+                      loading={reactivate.isPending}
+                      disabled={busy && !reactivate.isPending}
+                      onClick={() => {
+                        void singleFlight(() => reactivate.mutateAsync().catch(() => undefined));
+                      }}
+                    >
+                      Reativar assinatura
+                    </Button>
+                  ) : pending ? (
+                    <Button variant="ghost" disabled={busy} onClick={() => setAbandon({})}>
+                      Desistir da contratação
+                    </Button>
+                  ) : (
+                    ['ACTIVE', 'PAST_DUE', 'TRIAL'].includes(current.status) &&
+                    !current.isComplimentary && (
+                      <Button variant="ghost" disabled={busy} onClick={() => setCancelOpen(true)}>
+                        Cancelar assinatura
+                      </Button>
+                    )
+                  )}
+                </div>
+              </div>
+            </Card>
+          )
+        ))}
+      <section aria-labelledby="available-plans" className="space-y-6">
+        {campaign && <BlackNovemberPlanIntro />}
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2 id="available-plans" className="text-lg font-semibold">
+              Um plano para cada fase do escritório
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Compare os limites e escolha o período de cobrança.
+            </p>
+          </div>
+          <Segmented<Cycle>
+            ariaLabel="Ciclo de cobrança"
+            value={cycle}
+            onChange={(value) =>
+              setParams(
+                (prev) => {
+                  prev.set('cycle', value);
+                  return prev;
+                },
+                { replace: true },
+              )
+            }
+            options={[
+              { value: 'YEARLY', label: cycleLabel('YEARLY', 'Anual') },
+              { value: 'MONTHLY', label: cycleLabel('MONTHLY', 'Mensal') },
+            ]}
+          />
+        </div>
+        {cycle === 'YEARLY' && (
+          <p className="text-sm text-muted-foreground">
+            O valor por mês é uma referência. A cobrança é feita pelo total anual indicado em cada plano.
+          </p>
+        )}
+        {plans.isLoading ? (
+          <div className={planCardsGrid}>
+            {[0, 1, 2].map((i) => (
+              <Skeleton key={i} height={420} />
+            ))}
+          </div>
+        ) : plans.isError ? (
+          <ErrorCard
+            error={plans.error}
+            onRetry={plans.refetch}
+            title="Não foi possível carregar os planos."
+          />
+        ) : list.length === 0 ? (
+          <EmptyState compact illustration={null} title="Nenhum plano disponível no momento." />
+        ) : (
+          <PlanCards
+            plans={list}
+            cycle={cycle}
+            currentCode={currentCode}
+            currentCycle={current?.cycle}
+            renderAction={action}
+          />
+        )}
+      </section>
+      <div>
+        <Button variant="outline" asChild>
+          <a href="https://orvya.net/planos" target="_blank" rel="noopener noreferrer">
+            Comparar planos no site
+          </a>
+        </Button>
+      </div>
+      {addonSource && addonSource.addons.length > 0 && (
+        <Section title="Complementos para o seu plano">
+          <AddonsSection source={addonSource} />
+        </Section>
+      )}
+      {canManage && (
+        <section id="plan-invoices" aria-labelledby="invoice-title" className="scroll-mt-6 space-y-4">
+          <div>
+            <h2 id="invoice-title" className="text-lg font-semibold">
+              Faturas e pagamentos
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Acompanhe cobranças, consulte pagamentos e acesse suas faturas.
+            </p>
+          </div>
+          <Card>
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+              <Segmented
+                ariaLabel="Filtrar faturas"
+                value={invoiceFilter}
+                onChange={setInvoiceFilter}
+                options={[
+                  { value: 'ALL', label: 'Todas' },
+                  { value: 'OPEN', label: 'Em aberto' },
+                  { value: 'PAID', label: 'Pagas' },
+                ]}
+              />
+              <ExpandableSearch inputLabel="Buscar faturas" value={search} onChange={(value) => setSearch(value)} />
+            </div>
+            {invoices.isError ? (
+              <ErrorCard error={invoices.error} onRetry={invoices.refetch} />
+            ) : invoices.isLoading ? (
+              <Skeleton count={3} />
+            ) : (
+              <Table<PlanInvoice>
+                caption="Faturas da assinatura"
+                actionsVisibility="always"
+                rowKey={(r) => r.id}
+                rows={rows}
+                empty={
+                  <EmptyState
+                    compact
+                    illustration={null}
+                    title={
+                      invoices.data?.length
+                        ? 'Nenhuma fatura corresponde aos filtros.'
+                        : 'Você ainda não tem faturas.'
+                    }
+                    description={
+                      invoices.data?.length
+                        ? 'Ajuste a busca ou escolha outro status.'
+                        : 'As cobranças da sua assinatura aparecerão aqui.'
+                    }
+                  />
+                }
+                columns={[
+                  {
+                    key: 'due',
+                    header: 'Vencimento', width: COLUMN_WIDTH.date,
+                    render: (r) => (
+                      <span className={r.status === 'OVERDUE' ? 'font-normal text-destructive' : ''}>
+                        {date(r.dueDate)}
+                      </span>
+                    ),
+                  },
+                  {
+                    key: 'desc',
+                    header: 'Descrição',
+                    render: (r) => (
+                      <div className="max-w-80">
+                        <span className="font-normal">
+                          {r.description ?? INVOICE_KIND_LABEL[r.kind] ?? r.kind}
+                        </span>
+                        {r.failureReason && (
+                          <p className="mt-1 text-xs text-destructive">{r.failureReason}</p>
+                        )}
+                        {r.simulated && (
+                          <p className="mt-1 text-xs text-muted-foreground">Cobrança simulada</p>
+                        )}
+                      </div>
+                    ),
+                  },
+                  {
+                    key: 'value',
+                    header: 'Valor', width: COLUMN_WIDTH.money,
+                    align: 'right',
+                    render: (r) => (
+                      <strong className="font-semibold tabular-nums whitespace-nowrap">
+                        {money(r.value)}
+                      </strong>
+                    ),
+                  },
+                  {
+                    key: 'status',
+                    header: 'Status', width: COLUMN_WIDTH.status,
+                    render: (r) => <StatusBadge kind="invoice" status={r.status} />,
+                  },
+                  {
+                    key: 'type',
+                    header: 'Forma', width: COLUMN_WIDTH.short,
+                    render: (r) => invoiceBillingTypeLabel(r.billingType, current?.billingType),
+                  },
+                  {
+                    key: 'paid',
+                    header: 'Pago em', width: COLUMN_WIDTH.date,
+                    render: (r) => <span className="whitespace-nowrap">{date(r.paidAt) || '—'}</span>,
+                  },
+                ]}
+                actions={(r) => <InvoicePayment compact invoice={r} preferred={current?.billingType} onPix={setPixFor} />}
+              />
+            )}
+          </Card>
+        </section>
+      )}
+      {review && (
+        <ChangeReview
+          plan={review}
+          cycle={cycle}
+          pending={changePlan.isPending}
+          onClose={() => setReview(null)}
+          onConfirm={(quoteToken) => {
+            void singleFlight(() =>
+              changePlan.mutateAsync({ planCode: review.code, cycle, quoteToken }).catch(() => undefined),
+            );
+          }}
+        />
+      )}
+      {paymentOpen && current && (
+        <PaymentMethodModal current={current} onClose={() => setPaymentOpen(false)} onDone={invalidate} />
+      )}
+      {cancelOpen && current && (
+        <CancelModal
+          periodEnd={current.currentPeriodEnd ?? view?.tenant.trialEndsAt ?? null}
+          onClose={() => setCancelOpen(false)}
+          onDone={() => {
+            setCancelOpen(false);
+            invalidate();
+          }}
+        />
+      )}
+      {pixFor && <PixModal invoiceId={pixFor} onClose={() => setPixFor(null)} />}
+      {abandon && current && (
+        <AbandonCheckoutModal
+          planName={current.plan.name}
+          switching={!!abandon.next}
+          onClose={() => setAbandon(null)}
+          onDone={() => {
+            const next = abandon.next;
+            setAbandon(null);
+            if (next) navigate(`/app/plan/checkout?plan=${encodeURIComponent(next.code)}&cycle=${cycle}`);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function AddonsSection({ source }: { source: PlanCardData }) {
+  const addons = source.addons;
+  return (
+    <div className={planCardsGrid}>
+      {addons.map((addon) => (
+        <Card
+          key={addon.type}
+          title={ADDON_LABEL[addon.type] ?? addon.type}
+          meta={`Para o plano ${source.name}`}
+        >
+          <p className={planPrice}>
+            {formatBRL(addon.unitPrice)}
+            <small>/unidade/mês</small>
+          </p>
+          <p className="mt-3 text-sm text-muted-foreground">
+            {addon.included > 0 ? `${addon.included} incluído(s). ` : ''}Até{' '}
+            {addon.maxQuantity.toLocaleString('pt-BR')} por mês.
+          </p>
+          <p className="mt-3 border-t pt-3 text-xs text-muted-foreground">
+            Para contratar complementos, fale com o suporte.
+          </p>
+        </Card>
+      ))}
+    </div>
+  );
+}
+
+function PaymentMethodModal({
+  current,
+  onClose,
+  onDone,
+}: {
+  current: NonNullable<SubscriptionView['subscription']>;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const [value, setValue] = useState<BillingType>(planBillingType(current.billingType));
+  const toast = useToast();
+  const singleFlight = useSingleFlight();
+  const mutation = useMutation({
+    mutationFn: () => api.post('/subscription/billing-type', { billingType: value }),
+    onMutate: () => toast.loading('Alterando forma de pagamento…'),
+    onSuccess: (_r, _v, id) => {
+      editor.commit();
+      onDone();
+      onClose();
+      toast.success('Forma de pagamento alterada. Válida para cobranças pendentes e próximas.', { id });
+    },
+    onError: (error, _v, id) => toast.error(errorMessage(error), { id }),
+  });
+  const editor = useEditorGuard(value, mutation.isPending);
+  return (
+    <Modal
+      open
+      title="Alterar forma de pagamento"
+      description="Confira onde a alteração será aplicada antes de salvar."
+      width={640}
+      onClose={() => editor.close(onClose)}
+      footer={
+        <>
+          <Button variant="outline" disabled={mutation.isPending} onClick={() => editor.close(onClose)}>
+            Voltar
+          </Button>
+          <Button
+            loading={mutation.isPending}
+            disabled={value === current.billingType}
+            onClick={() => {
+              void singleFlight(() => mutation.mutateAsync().catch(() => undefined));
+            }}
+          >
+            Salvar forma de pagamento
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-5">
+        <PaymentMethods value={value} onChange={setValue} disabled={mutation.isPending} />
+        <Banner tone="info">
+          A nova forma será aplicada às faturas pendentes e às próximas cobranças. Para informar ou atualizar
+          dados de cartão, abra a fatura no ambiente seguro do Asaas.
+        </Banner>
+      </div>
+    </Modal>
+  );
+}
+
+function CancelModal({
+  periodEnd,
+  onClose,
+  onDone,
+}: {
+  periodEnd: string | null;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const toast = useToast();
+  const singleFlight = useSingleFlight();
+  const [reason, setReason] = useState('');
+  const [detail, setDetail] = useState('');
+  const m = useMutation({
+    mutationFn: () =>
+      api.post<{ status: string; cancelAt: string | null }>('/subscription/cancel', {
+        reason,
+        detail: detail || null,
+      }),
+    onMutate: () => toast.loading('Cancelando assinatura…'),
+    onSuccess: (response, _v, id) => {
+      toast.success(
+        response.status === 'CANCELED'
+          ? 'Assinatura cancelada.'
+          : `Cancelamento agendado para ${date(response.cancelAt)}.`,
+        { id },
+      );
+      editor.commit();
+      onDone();
+    },
+    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+  });
+  const editor = useEditorGuard({ reason, detail }, m.isPending);
+  const requestClose = () => editor.close(onClose);
+  return (
+    <Modal
+      open
+      onClose={requestClose}
+      title="Cancelar assinatura?"
+      description="Revise o fim do acesso e informe o motivo do cancelamento."
+      accent="var(--destructive)"
+      footer={
+        <>
+          <Button variant="outline" disabled={m.isPending} onClick={requestClose}>
+            Voltar
+          </Button>
+          <Button
+            variant="destructive"
+            disabled={!reason.trim()}
+            loading={m.isPending}
+            onClick={() => {
+              void singleFlight(() => m.mutateAsync().catch(() => undefined));
+            }}
+          >
+            Cancelar assinatura
+          </Button>
+        </>
+      }
+    >
+      <div className="stack-sm">
+        <p style={{ margin: 0 }}>
+          O acesso continua normal até {periodEnd ? date(periodEnd) : 'o fim do período atual'}. Depois disso
+          o escritório fica em modo somente leitura. Você pode reativar antes dessa data.
+        </p>
+        <Field label="Motivo" required>
+          <Select
+            disabled={m.isPending}
+            aria-label="Motivo"
+            placeholder="Selecione"
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            options={CANCEL_REASONS}
+          />
+        </Field>
+        <Field label="Detalhes" counter={{ value: detail.length, max: 1000 }}>
+          <Textarea
+            disabled={m.isPending}
+            aria-label="Detalhes"
+            value={detail}
+            maxLength={1000}
+            onChange={(e) => setDetail(e.target.value)}
+          />
+        </Field>
+      </div>
+    </Modal>
+  );
+}
+
+function ChangeReview({
+  plan,
+  cycle,
+  pending,
+  onClose,
+  onConfirm,
+}: {
+  plan: PlanCardData;
+  cycle: Cycle;
+  pending: boolean;
+  onClose: () => void;
+  onConfirm: (token: string) => void;
+}) {
+  const preview = useQuery({
+    queryKey: ['subscription', 'preview', plan.code, cycle],
+    queryFn: () =>
+      api.post<PlanChangePreview>('/subscription/change-plan/preview', { planCode: plan.code, cycle }),
+    retry: false,
+    staleTime: 0,
+  });
+  const editor = useEditorGuard({}, pending);
+  return (
+    <Modal
+      open
+      title={`Mudar para o plano ${plan.name}`}
+      onClose={() => editor.close(onClose)}
+      footer={
+        <>
+          <Button variant="outline" onClick={() => editor.close(onClose)}>
+            Cancelar
+          </Button>
+          <Button
+            loading={pending}
+            disabled={!preview.data || preview.isFetching || preview.isError}
+            onClick={() => preview.data && onConfirm(preview.data.quoteToken)}
+          >
+            Confirmar mudança
+          </Button>
+        </>
+      }
+    >
+      {preview.isError ? (
+        <ErrorCard error={preview.error} onRetry={preview.refetch} />
+      ) : !preview.data || preview.isFetching ? (
+        <Skeleton count={4} />
+      ) : (
+        <PlanChangeSummary quote={preview.data} />
+      )}
+    </Modal>
+  );
+}

@@ -1,0 +1,445 @@
+<?php
+
+namespace App\Modules\Superadmin;
+
+use App\Core\Context\Ctx;
+use App\Core\Database\Db;
+use App\Core\Errors\AppError;
+use App\Core\Errors\Errors;
+use App\Core\Services\AuditService;
+use App\Core\Services\MailService;
+use App\Core\Services\MailTemplates;
+use App\Core\Services\RateLimitService;
+use App\Core\Services\SessionService;
+use App\Core\Services\StorageService;
+use App\Core\Shared\Permissions;
+use App\Core\Support\Crypto;
+use App\Core\Support\Js;
+use App\Core\Support\MemberRemoval;
+use App\Core\Support\Pagination;
+use App\Models\Alert;
+use App\Models\AuditLog;
+use App\Models\InstallationState;
+use App\Models\Membership;
+use App\Models\PasswordResetToken;
+use App\Models\Session;
+use App\Models\TeamMember;
+use App\Models\Tenant;
+use App\Models\User;
+use App\Models\UserPreference;
+use App\Modules\Auth\AuthService;
+use App\Modules\Subscription\TenantLifecycleService;
+use Illuminate\Support\Carbon;
+use Throwable;
+
+/** Usuários globais e Super Admins. */
+class UsersAdminService
+{
+    public function __construct(
+        private AuditService $audit,
+        private MailService $mail,
+        private TenantLifecycleService $lifecycle,
+        private RateLimitService $rate,
+        private StorageService $storage,
+    ) {}
+
+    private static function lastSA(): AppError
+    {
+        return Errors::conflict('LAST_SUPER_ADMIN', 'Não é possível remover o último Super Admin.');
+    }
+
+    private function where(array $q)
+    {
+        $w = User::admin();
+        $status = $q['status'] ?? null;
+        if ($status === 'ACTIVE') {
+            $w->where('isActive', true);
+        }
+        if ($status === 'INACTIVE') {
+            $w->where('isActive', false);
+        }
+        if ($status === 'LOCKED') {
+            $w->where('lockedUntil', '>', Carbon::now());
+        }
+        if (Js::truthy($q['role'] ?? null)) {
+            $w->whereIn('platformRole', explode(',', $q['role']));
+        }
+        if (Js::truthy($q['tenantId'] ?? null)) {
+            $w->whereHas('memberships', static fn ($m) => $m->where('tenantId', $q['tenantId']));
+        }
+        if (($q['neverLoggedIn'] ?? null) === '1') {
+            $w->whereNull('lastLoginAt');
+        }
+        $term = isset($q['q']) ? Js::trim($q['q']) : '';
+        if (mb_strlen($term) >= 2) {
+            $w->where(static fn ($x) => $x->where('name', 'ilike', '%'.Db::likeEscape($term).'%')->orWhere('email', 'like', '%'.Db::likeEscape(mb_strtolower($term)).'%'));
+        }
+
+        return $w;
+    }
+
+    private static function locked(User $u): ?Carbon
+    {
+        return $u->lockedUntil && $u->lockedUntil->gt(Carbon::now()) ? $u->lockedUntil : null;
+    }
+
+    private function rows($query): array
+    {
+        return $query->with(['memberships' => static fn ($m) => $m->where('isCustomerPortal', false)->with('tenant:id,name')])->get()->map(static fn ($u) => [
+            'id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'platformRole' => $u->platformRole, 'isActive' => $u->isActive, 'lockedUntil' => self::locked($u),
+            'lastLoginAt' => $u->lastLoginAt, 'createdAt' => $u->createdAt,
+            'tenants' => $u->memberships->map(static fn ($m) => ['id' => $m->tenant->id, 'name' => $m->tenant->name, 'status' => $m->status])->values()->all(),
+        ])->values()->all();
+    }
+
+    public function list(array $q): array
+    {
+        $paging = Pagination::adminPaging($q);
+        $where = $this->where($q);
+        $total = (clone $where)->count();
+        foreach (Pagination::parseSort($q['sort'] ?? null, ['name', 'email', 'lastLoginAt', 'createdAt'], ['createdAt' => 'desc']) as $column => $direction) {
+            $where->orderBy($column, $direction);
+        }
+
+        return ['data' => $this->rows($where->offset($paging['skip'])->limit($paging['take'])), 'page' => $paging['page'], 'pageSize' => $paging['pageSize'], 'total' => $total];
+    }
+
+    public function csv(array $q): string
+    {
+        $where = $this->where($q);
+        if ((clone $where)->count() > 100000) {
+            throw Errors::rule('EXPORT_TOO_LARGE', 'Refine os filtros (máx. 100.000 linhas).');
+        }
+
+        return SuperadminUtil::toCsv(
+            ['Nome', 'E-mail', 'Escritórios', 'Papel de plataforma', 'Status', 'Último login', 'Criado em'],
+            array_map(static fn ($u) => [$u['name'], $u['email'], implode(', ', array_column($u['tenants'], 'name')), Schemas::PLATFORM_ROLE_LABEL[$u['platformRole']], $u['isActive'] ? ($u['lockedUntil'] ? 'Bloqueado' : 'Ativo') : 'Inativo', SuperadminUtil::brDateTime($u['lastLoginAt']), SuperadminUtil::brDateTime($u['createdAt'])], $this->rows($where->orderBy('createdAt', 'desc'))),
+        );
+    }
+
+    private function find(string $id): User
+    {
+        $u = User::admin()->find($id);
+        if (! $u) {
+            throw Errors::notFound('Usuário não encontrado.', 'USER_NOT_FOUND');
+        }
+
+        return $u;
+    }
+
+    private static function firstAdmin(): ?string
+    {
+        return InstallationState::admin()->where('id', 1)->value('firstSuperAdminId');
+    }
+
+    private function assertNotPrimary(string $userId): void
+    {
+        if (self::firstAdmin() === $userId) {
+            throw Errors::conflict('PRIMARY_SUPER_ADMIN_PROTECTED', 'O superadministrador padrão do onboarding é protegido e sempre terá acesso total.');
+        }
+    }
+
+    private function assertCanManageUser(User $user): void
+    {
+        $c = Ctx::get();
+        if ($user->platformRole !== 'NONE' && ! Permissions::hasPlatformPermission($c->platformRole, 'platform.superadmins.manage', ['platformAreas' => $c->platformAreas ?? [], 'isPrimarySuperAdmin' => $c->isPrimarySuperAdmin])) {
+            throw Errors::forbidden('Somente superadministradores com acesso total podem gerenciar contas de plataforma.');
+        }
+    }
+
+    public function detail(string $id): array
+    {
+        $u = $this->find($id);
+        $first = self::firstAdmin();
+        $ms = Membership::admin()->with('tenant:id,name,ownerUserId')->where('userId', $id)->orderBy('createdAt', 'asc')->get();
+        $sessions = Session::admin()->where('userId', $id)->whereNull('revokedAt')->where('expiresAt', '>', Carbon::now())->orderBy('lastSeenAt', 'desc')->limit(50)->get();
+        $tenants = Tenant::admin()->whereIn('id', $sessions->pluck('tenantId')->filter()->all())->get(['id', 'name'])->keyBy('id');
+        $current = Ctx::get()->sessionId;
+
+        return [
+            'user' => ['id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'platformRole' => $u->platformRole, 'isPrimary' => $first === $u->id, 'isActive' => $u->isActive, 'lockedUntil' => self::locked($u), 'lastLoginAt' => $u->lastLoginAt, 'createdAt' => $u->createdAt, 'failedLoginCount' => $u->failedLoginCount, 'signupSources' => $u->signupSources, 'signupSourceOther' => $u->signupSourceOther, 'emailVerifiedAt' => $u->emailVerifiedAt],
+            'memberships' => $ms->map(static fn ($m) => ['id' => $m->id, 'tenantId' => $m->tenantId, 'tenantName' => $m->tenant->name, 'profile' => $m->profile, 'isAdmin' => $m->isAdmin, 'canAccessFinancial' => $m->canAccessFinancial, 'canAccessHonoraries' => $m->canAccessHonoraries, 'status' => $m->status, 'isOwner' => $m->tenant->ownerUserId === $id, 'isCustomerPortal' => $m->isCustomerPortal])->values()->all(),
+            'sessions' => $sessions->map(static fn ($s) => ['id' => substr($s->id, 0, 16), 'createdAt' => $s->createdAt, 'lastSeenAt' => $s->lastSeenAt, 'ip' => $s->ip, 'userAgent' => $s->userAgent, 'tenantName' => $tenants->get($s->tenantId)?->name, 'impersonation' => (bool) $s->impersonatedBy, 'current' => $s->id === $current])->values()->all(),
+        ];
+    }
+
+    public function auditOf(string $id, array $q): array
+    {
+        $this->find($id);
+        $paging = Pagination::adminPaging($q);
+        $where = AuditLog::admin()->where(static fn ($x) => $x->where('actorId', $id)->orWhere(static fn ($y) => $y->where('entity', 'User')->where('entityId', $id)));
+        $total = (clone $where)->count();
+
+        return ['data' => SuperadminUtil::auditItems($where->orderBy('createdAt', 'desc')->offset($paging['skip'])->limit($paging['take'])->get()), 'page' => $paging['page'], 'pageSize' => $paging['pageSize'], 'total' => $total];
+    }
+
+    /** Trava os Super Admins ativos e garante que ao menos um permaneça (regra R1). */
+    private function assertNotLastSuperAdmin(string $userId): void
+    {
+        $rows = Db::admin()->select('SELECT id FROM "User" WHERE "platformRole" = \'SUPER_ADMIN\' AND "isActive" = true ORDER BY id FOR UPDATE');
+        $ids = array_map(static fn ($r) => $r->id, $rows);
+        if (in_array($userId, $ids, true) && count($ids) <= 1) {
+            throw self::lastSA();
+        }
+    }
+
+    public function update(string $id, array $input): array
+    {
+        $u = $this->find($id);
+        $this->assertNotPrimary($id);
+        $this->assertCanManageUser($u);
+        $email = $input['email'] ?? null;
+        $previousEmail = $u->email;
+        if (Js::truthy($email) && $email !== $u->email && User::admin()->where('email', $email)->exists()) {
+            throw new AppError(409, 'EMAIL_TAKEN', 'Este e-mail já está em uso.', ['fieldErrors' => [['path' => 'email', 'message' => 'Este e-mail já está em uso.']]]);
+        }
+        Db::adminTx(function () use ($u, $id, $input) {
+            $active = $input['isActive'] ?? null;
+            $wasActive = $u->isActive;
+            if ($active === false && $wasActive && $u->platformRole === 'SUPER_ADMIN') {
+                $this->assertNotLastSuperAdmin($id);
+            }
+            $before = ['name' => $u->name, 'email' => $u->email, 'isActive' => $wasActive];
+            $u->update($input);
+            if ($active === false) {
+                Session::admin()->where('userId', $id)->whereNull('revokedAt')->update(['revokedAt' => Carbon::now()]);
+            }
+            $action = $active === false && $wasActive ? 'user.deactivate' : ($active === true && ! $wasActive ? 'user.reactivate' : 'user.update');
+            $this->audit->log(['action' => $action, 'entity' => 'User', 'entityId' => $id, 'tenantId' => null, 'before' => $before, 'after' => Js::obj($input)]);
+        });
+        if (Js::truthy($email) && $email !== $previousEmail) {
+            foreach ([$previousEmail, $email] as $to) {
+                $this->mail->send(['to' => $to, 'template' => 'user.email.changed', 'subject' => 'Seu e-mail de acesso foi alterado — Orvya', 'html' => MailTemplates::mailTemplate('user.email.changed', 'E-mail de acesso alterado', '<p>Olá, '.MailTemplates::escapeHtml($u->name).'.</p><p>Um administrador alterou o endereço de e-mail usado para acessar sua conta no Orvya.</p><p>Enviamos este aviso ao endereço anterior e ao novo endereço cadastrado para que você possa verificar a alteração.</p><p>Se reconhece esta operação, utilize o novo endereço na próxima vez que entrar.</p>', ['label' => 'Acessar minha conta', 'url' => config('orvya.app_url').'/login'])]);
+            }
+        }
+
+        return $this->detail($id);
+    }
+
+    public function remove(string $id): array
+    {
+        if ($id === Ctx::get()->userId) {
+            throw Errors::rule('SELF_DELETE', 'Use outra conta de administrador para excluir esta conta.');
+        }
+        $this->assertNotPrimary($id);
+        $photoKey = Db::adminTx(function () use ($id) {
+            Db::admin()->select('SELECT id FROM "User" WHERE "platformRole" = \'SUPER_ADMIN\' ORDER BY id FOR UPDATE');
+            Db::admin()->select('SELECT id FROM "User" WHERE id = ? FOR UPDATE', [$id]);
+            $user = User::admin()->find($id);
+            if (! $user) {
+                throw Errors::notFound('Usuário não encontrado.');
+            }
+            $this->assertCanManageUser($user);
+            if ($user->platformRole === 'SUPER_ADMIN') {
+                $this->assertNotLastSuperAdmin($id);
+            }
+            if (Tenant::admin()->where('ownerUserId', $id)->count()) {
+                throw Errors::rule('OWNER_PROTECTED', 'Transfira a titularidade dos escritórios antes de excluir este usuário.');
+            }
+            $memberships = Membership::admin()->where('userId', $id)->orderBy('tenantId', 'asc')->get();
+            foreach ($memberships as $member) {
+                Db::admin()->select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ["{$member->tenantId}:memberships"]);
+                MemberRemoval::removeOfficeMembership($member->tenantId, $member->id);
+            }
+            PasswordResetToken::admin()->where('userId', $id)->delete();
+            TeamMember::admin()->where('userId', $id)->delete();
+            Alert::admin()->where('userId', $id)->delete();
+            User::admin()->where('id', $id)->delete();
+            $this->audit->log(['action' => 'user.delete', 'entity' => 'User', 'entityId' => $id, 'tenantId' => null, 'after' => ['removed' => true, 'memberships' => $memberships->count()]]);
+
+            return $user->photoKey;
+        });
+        if ($photoKey) {
+            try {
+                $this->storage->remove($photoKey);
+            } catch (Throwable) {
+                // O arquivo órfão não impede a exclusão já confirmada.
+            }
+        }
+
+        return ['removed' => true];
+    }
+
+    public function passwordReset(string $id, string $delivery): array
+    {
+        $u = $this->find($id);
+        $this->assertNotPrimary($id);
+        $this->assertCanManageUser($u);
+        if ($delivery === 'LINK') {
+            $this->rate->hit('sa:sensitive:'.Ctx::get()->userId, 10, 600);
+        }
+        if ($delivery === 'EMAIL' && ! $this->mail->smtpSettings()) {
+            throw new AppError(503, 'SMTP_NOT_CONFIGURED', 'O SMTP não está configurado. Gere um link de redefinição.');
+        }
+        $token = Crypto::token(32);
+        $expiresAt = Carbon::now()->addHour();
+        PasswordResetToken::admin()->create(['userId' => $id, 'tokenHash' => Crypto::sha256($token), 'expiresAt' => $expiresAt]);
+        $link = config('orvya.app_url')."/reset-password/$token";
+        if ($delivery === 'EMAIL') {
+            $this->mail->send(['to' => $u->email, 'template' => 'password.reset', 'subject' => 'Redefinição de senha — Orvya', 'html' => MailTemplates::mailTemplate('password.reset', 'Redefina sua senha', '<p>Olá, '.MailTemplates::escapeHtml($u->name).'.</p><p>Um administrador do Orvya solicitou o envio deste link para você escolher uma nova senha.</p><p>O link é válido por <strong>1 hora</strong> e pode ser usado uma única vez.</p><p>Se não reconhece esta solicitação, não use o link e fale com o suporte. Sua senha só será alterada ao concluir a redefinição.</p><p>Se o link expirar, solicite um novo na tela de acesso.</p>', ['label' => 'Redefinir senha', 'url' => $link])]);
+            $this->audit->log(['action' => 'user.password_reset.send', 'entity' => 'User', 'entityId' => $id, 'tenantId' => null]);
+
+            return ['sent' => true];
+        }
+        $this->audit->log(['action' => 'user.password_reset.link', 'entity' => 'User', 'entityId' => $id, 'tenantId' => null]);
+
+        return ['link' => $link, 'expiresAt' => $expiresAt];
+    }
+
+    public function revokeSessions(string $id, ?string $sessionId = null): array
+    {
+        $this->assertCanManageUser($this->find($id));
+        $count = Db::adminTx(static function () use ($id, $sessionId) {
+            $query = Session::admin()->where('userId', $id)->whereNull('revokedAt');
+            if (Js::truthy($sessionId)) {
+                $query->where('id', 'like', Db::likeEscape($sessionId).'%');
+            }
+
+            return SessionService::revokeSessions($query);
+        });
+        $this->audit->log(['action' => 'user.sessions.revoke', 'entity' => 'User', 'entityId' => $id, 'tenantId' => null, 'after' => ['revoked' => $count, 'sessionId' => $sessionId]]);
+
+        return ['revoked' => $count];
+    }
+
+    public function unlock(string $id): array
+    {
+        $user = $this->find($id);
+        $this->assertCanManageUser($user);
+        Db::adminTx(function () use ($user, $id) {
+            $user->update(['failedLoginCount' => 0, 'lockedUntil' => null]);
+            $this->audit->log(['action' => 'user.unlock', 'entity' => 'User', 'entityId' => $id, 'tenantId' => null]);
+        });
+        $emailHash = Crypto::sha256(mb_strtolower($user->email));
+        try {
+            $this->rate->reset(AuthService::loginEmailRateKey($emailHash));
+            $this->rate->resetPrefix(AuthService::loginPairRatePrefix($emailHash));
+        } catch (Throwable) {
+            throw new AppError(503, 'RATE_LIMIT_UNAVAILABLE', 'A trava de login não pôde ser removida agora. Tente novamente em instantes.');
+        }
+
+        return $this->detail($id);
+    }
+
+    public function admins(): array
+    {
+        $first = self::firstAdmin();
+        // Prisma ordena o enum pela posição declarada (NONE, SUPPORT, SUPER_ADMIN); desc coloca SUPER_ADMIN primeiro.
+        $users = User::admin()->where('platformRole', '!=', 'NONE')->orderBy('platformRole', 'desc')->orderBy('name', 'asc')->get();
+        $grantors = User::admin()->whereIn('id', $users->pluck('platformRoleGrantedById')->filter()->all())->get(['id', 'name'])->keyBy('id');
+
+        return $users->map(static function ($u) use ($first, $grantors) {
+            $g = $u->platformRoleGrantedById ? $grantors->get($u->platformRoleGrantedById) : null;
+
+            return [
+                'id' => $u->id, 'name' => $u->name, 'email' => $u->email, 'platformRole' => $u->platformRole, 'isPrimary' => $first === $u->id,
+                'platformAreas' => $first === $u->id ? Permissions::PLATFORM_AREAS : $u->platformAreas, 'isActive' => $u->isActive, 'lastLoginAt' => $u->lastLoginAt,
+                'grantedAt' => $u->platformRoleGrantedAt, 'grantedBy' => $g ? ['id' => $g->id, 'name' => $g->name] : null,
+            ];
+        })->values()->all();
+    }
+
+    private function adminView(string $id): ?array
+    {
+        return collect($this->admins())->firstWhere('id', $id);
+    }
+
+    public function lookup(?string $email = null): array
+    {
+        if (! Js::truthy($email)) {
+            return ['user' => null];
+        }
+        $u = User::admin()->where('email', mb_strtolower(Js::trim($email)))->first(['id', 'name', 'email', 'platformRole']);
+
+        return ['user' => $u];
+    }
+
+    private function notifyAll(string $subject, string $text): void
+    {
+        $this->lifecycle->notifySuperAdmins('superadmin.change', $subject, 'Acesso de plataforma alterado', '<p>'.MailTemplates::escapeHtml($text).'</p>');
+    }
+
+    public function grant(array $input): ?array
+    {
+        $this->rate->hit('sa:sensitive:'.Ctx::get()->userId, 10, 600);
+        $u = User::admin()->where('email', $input['email'])->first();
+        if ($u) {
+            $this->assertNotPrimary($u->id);
+        }
+        if ($u && $u->platformRole !== 'NONE') {
+            throw Errors::conflict('ALREADY_HAS_ROLE', 'Este usuário já possui papel de plataforma.');
+        }
+        $inviteLink = null;
+        if (! $u) {
+            if (! Js::truthy($input['name'] ?? null)) {
+                throw Errors::field('name', 'Informe o nome.');
+            }
+            $u = User::admin()->create(['email' => $input['email'], 'name' => $input['name'], 'passwordHash' => '!invite:'.Crypto::token(24)]);
+            try {
+                UserPreference::admin()->create(AuthService::defaultPreferences($u->id));
+            } catch (Throwable) {
+                // Preferências já existentes não impedem o convite.
+            }
+            $token = Crypto::token(32);
+            PasswordResetToken::admin()->create(['userId' => $u->id, 'tokenHash' => Crypto::sha256($token), 'expiresAt' => Carbon::now()->addDays(7)]);
+            $inviteLink = config('orvya.app_url')."/reset-password/$token";
+        }
+        $me = Ctx::get();
+        $areas = $input['platformAreas'] ?? Permissions::PLATFORM_AREAS;
+        Db::adminTx(function () use ($u, $input, $areas, $me) {
+            $before = ['platformRole' => $u->platformRole, 'platformAreas' => $u->platformAreas];
+            $u->update(['platformRole' => $input['role'], 'platformAreas' => $areas, 'platformRoleGrantedAt' => Carbon::now(), 'platformRoleGrantedById' => $me->userId]);
+            $this->audit->log(['action' => 'superadmin.grant', 'entity' => 'User', 'entityId' => $u->id, 'tenantId' => null, 'before' => $before, 'after' => ['platformRole' => $input['role'], 'platformAreas' => $areas]]);
+        });
+        if ($inviteLink) {
+            $this->mail->send(['to' => $u->email, 'template' => 'superadmin.invite', 'subject' => 'Convite para administrar a plataforma — Orvya', 'html' => MailTemplates::mailTemplate('superadmin.invite', 'Seu acesso à administração', '<p>Olá, '.MailTemplates::escapeHtml($u->name).'.</p><p>Um administrador concedeu a você acesso ao painel de administração do Orvya. Defina sua senha para começar.</p><p>O link é válido por <strong>7 dias</strong> e pode ser usado uma única vez. Se expirar, solicite um novo convite ao administrador.</p><p>Esse acesso permite operações administrativas conforme as permissões concedidas. Use uma senha exclusiva e mantenha suas credenciais protegidas.</p>', ['label' => 'Definir minha senha', 'url' => $inviteLink])]);
+        }
+        $this->notifyAll('Acesso de plataforma concedido — Orvya', ($me->userName ?? 'Um Super Admin').' concedeu acesso de '.Schemas::PLATFORM_ROLE_LABEL[$input['role']]." a {$u->name} ({$u->email}).");
+
+        return $this->adminView($u->id);
+    }
+
+    public function setRole(string $userId, string $role, ?array $areas = null): ?array
+    {
+        $u = $this->find($userId);
+        $this->assertNotPrimary($userId);
+        if ($u->platformRole === 'NONE') {
+            throw Errors::notFound('Este usuário não possui papel de plataforma.');
+        }
+        $current = $u->platformAreas ?? [];
+        $platformAreas = $areas ?? $current;
+        if ($u->platformRole === $role && count($platformAreas) === count($current) && ! array_diff($platformAreas, $current)) {
+            return $this->adminView($userId);
+        }
+        Db::adminTx(function () use ($u, $userId, $role, $platformAreas, $current) {
+            $before = ['platformRole' => $u->platformRole, 'platformAreas' => $current];
+            if ($u->platformRole === 'SUPER_ADMIN' && $role !== 'SUPER_ADMIN') {
+                $this->assertNotLastSuperAdmin($userId);
+            }
+            $u->update(['platformRole' => $role, 'platformAreas' => $platformAreas]);
+            $this->audit->log(['action' => 'superadmin.update', 'entity' => 'User', 'entityId' => $userId, 'tenantId' => null, 'before' => $before, 'after' => ['platformRole' => $role, 'platformAreas' => $platformAreas]]);
+        });
+        $this->notifyAll('Papel de plataforma alterado — Orvya', (Ctx::get()->userName ?? 'Um Super Admin')." alterou o papel de {$u->name} para ".Schemas::PLATFORM_ROLE_LABEL[$role].'.');
+
+        return $this->adminView($userId);
+    }
+
+    public function revoke(string $userId): void
+    {
+        $u = $this->find($userId);
+        $this->assertNotPrimary($userId);
+        if ($u->platformRole === 'NONE') {
+            throw Errors::notFound('Este usuário não possui papel de plataforma.');
+        }
+        Db::adminTx(function () use ($u, $userId) {
+            $before = ['platformRole' => $u->platformRole, 'platformAreas' => $u->platformAreas];
+            if ($u->platformRole === 'SUPER_ADMIN') {
+                $this->assertNotLastSuperAdmin($userId);
+            }
+            $u->update(['platformRole' => 'NONE', 'platformAreas' => [], 'platformRoleGrantedAt' => null, 'platformRoleGrantedById' => null]);
+            Session::admin()->where('userId', $userId)->whereNull('revokedAt')->update(['revokedAt' => Carbon::now()]);
+            $this->audit->log(['action' => 'superadmin.revoke', 'entity' => 'User', 'entityId' => $userId, 'tenantId' => null, 'before' => $before, 'after' => ['platformRole' => 'NONE', 'platformAreas' => []]]);
+        });
+        $this->notifyAll('Acesso de plataforma removido — Orvya', (Ctx::get()->userName ?? 'Um Super Admin')." removeu o acesso de plataforma de {$u->name} ({$u->email}).");
+    }
+}
