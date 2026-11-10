@@ -164,11 +164,17 @@ class CalculationsService
         return ['items' => array_map(static function (string $code) use ($rows) {
             $r = $rows->get($code);
 
+            $coveredThrough = $r?->coveredThrough ? Dates::dbDateToKey($r->coveredThrough) : null;
+            // Índice sem fonte e sem valores: indisponível, em vez de "carregando" para sempre.
+            $unavailable = $coveredThrough === null ? (Sync::UNAVAILABLE_MESSAGE[$code] ?? null) : null;
+
             return [
                 'code' => $code,
                 'label' => Messages::INDEX_LABELS[$code],
                 'firstDate' => $r?->firstDate ? Dates::dbDateToKey($r->firstDate) : null,
-                'coveredThrough' => $r?->coveredThrough ? Dates::dbDateToKey($r->coveredThrough) : null,
+                'coveredThrough' => $coveredThrough,
+                'available' => $unavailable === null,
+                'unavailableReason' => $unavailable,
             ];
         }, Types::INDEX_CODES)];
     }

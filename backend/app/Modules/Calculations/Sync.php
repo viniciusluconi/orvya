@@ -49,6 +49,14 @@ final class Sync
     /** Séries com conector (as automáticas), na ordem do catálogo original. */
     public const SYNCABLE_CODES = ['IPCA', 'INPC', 'IPCA_15', 'IGP_M', 'IGP_DI', 'IPA_DI', 'IPC_DI', 'IPC_FIPE', 'CDI_DIARIO', 'SELIC_DIARIA', 'SELIC_META', 'TAXA_LEGAL'];
 
+    /**
+     * Índices do catálogo que nenhuma fonte alimenta (lacuna herdada do original): o IPC-IBGE foi extinto e não tem
+     * conector nem carga histórica. Ficam indisponíveis na seleção e no cálculo enquanto a série não tiver valores.
+     */
+    public const UNAVAILABLE_MESSAGE = [
+        'IPC_IBGE' => 'O índice IPC-IBGE (extinto) está indisponível: não há fonte com a série histórica. Escolha outro índice.',
+    ];
+
     /** @var array<string, list<array{fn: Closure, complementary: bool}>>|null */
     private static ?array $fetchers = null;
 

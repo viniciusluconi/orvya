@@ -43,6 +43,10 @@ final class Compute
         try {
             $loaded = LoadProvider::loadProvider($query, Calculate::requiredSeries($input));
         } catch (SeriesNotLoaded $e) {
+            if (isset(Sync::UNAVAILABLE_MESSAGE[$e->series])) {
+                // Sem fonte, a série não vai carregar: "tente mais tarde" seria falso.
+                return ['status' => 422, 'body' => ['errors' => [['code' => 'SERIES_UNAVAILABLE', 'message' => Sync::UNAVAILABLE_MESSAGE[$e->series], 'details' => ['series' => $e->series]]]]];
+            }
             $message = 'A série '.Messages::seriesLabel($e->series).' ainda está sendo carregada. Tente novamente mais tarde.';
 
             return ['status' => 422, 'body' => ['errors' => [['code' => 'SERIES_LOADING', 'message' => $message, 'details' => ['series' => $e->series]]]]];
