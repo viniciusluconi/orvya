@@ -859,6 +859,36 @@ Só o backend mudou nesta rodada; relay e frontend não foram tocados.
 
 ---
 
+## 13. Defeitos herdados fora da lista aprovada (10/11/2026, noite)
+
+Item 2 da última revisão: os defeitos do original que ficaram de fora da §10.7 e da §11, registrados nas pendências de `acesso.md`, `planos.md` e `processos.md`. Aprovados pelo responsável. O método é o mesmo das seções 10 a 12: um item por vez, um teste que falhava sem a correção (comprovado antes de corrigir), a suíte do módulo e, no fim, a suíte completa. O ambiente é o da §10.1. Esta rodada foi feita em paralelo com a da §12, sem tocar na fila Redis nem no cron de índices.
+
+| Defeito | O que mudou | Teste (falhava antes) | Commit |
+| --- | --- | --- | --- |
+| `/me/help-tips/:key/dismiss`, `GET /me/onboarding` e `POST /me/onboarding/:module/:step` sem escritório ativo → 500 | As três operações conferem o escritório ativo antes de tocar nas preferências. Sem ele, respondem 403 `NO_TENANT` "Selecione um escritório para continuar.", a mesma recusa que o `AuthGuard` dá às rotas que exigem escritório (nova fábrica `Errors::noTenant()`, que o guard também passou a usar). **Escolhido 403, não 409**, porque é o código que o núcleo já usa para "sem escritório ativo". **Conferido no serviço em vez de tirar o `#[NoTenant]`**: sem o atributo, o guard também aplicaria `TENANT_BLOCKED`/`TENANT_READ_ONLY` às dicas num escritório suspenso, o que o original não faz. | `MeTest::test_dicas_e_onboarding_sem_escritorio_ativo_respondem_403_no_tenant`, que substitui o teste que fixava o 500 | `f8e8db7` |
+| `previewCheckout` com preço negociado num ciclo sem linha no catálogo → 500 (`RuntimeException`) | 422 `VALIDATION_ERROR` no campo `cycle`: "Este plano não tem preço de tabela neste ciclo. Escolha outro ciclo ou fale com o suporte.", pelas rotas do escritório e do Super Admin. Não foi inventado um subtotal: a prévia mostra o desconto sobre o preço de tabela, e um acordo fora do catálogo precisa de revisão. O checkout com `quoteToken`, que é o que as telas enviam, passa pela mesma prévia e recebe o mesmo 422. | `SubscriptionTest::test_previa_com_preco_negociado_em_ciclo_fora_do_catalogo_responde_422` | `8d86d47` |
+| FK diferida violada no commit → 500 | **Não era defeito atual.** O `ExceptionRenderer` já mapeia o SQLSTATE 23503 também para `PDOException` (o ramo existe desde a versão inicial), e a resposta é 409 `IN_USE`; a pendência estava desatualizada. O caso ganhou teste com uma FK diferida real numa requisição. Sem o ramo de `PDOException`, o teste responde 500 e falha (conferido removendo o ramo temporariamente). | `Revisao/FkDiferidaTest` (novo; passa sem mudança de código) | `1a3ab85` |
+| Provisão sem percentual sai como 0 na exportação de valores | A célula "Provisão (%)" fica vazia: o `DemandsService` passa `null` em vez de `''`, que o `XlsxStream` convertia em 0 numa coluna numérica. Percentual informado, inclusive 0, continua saindo como número. A mudança fica no serviço para não alterar as demais planilhas. | `MattersFlowsTest::test_valores_recalculo_por_quem_ve_e_escrita_por_quem_edita`, que fixava o 0 (atualizado com comentário; lê a planilha com PhpSpreadsheet) | `b423d22` |
+| `creditsRemaining` sempre 0 (instância automática) | **Campo sem uso, documentado e sem cálculo inventado.** Nenhuma tela o lê (`MatterSubFormModal` usa só `found` e `isMonitored`, e não há outra ocorrência no frontend nem nos e2e). Ele anda junto com `creditsUsed`, que é 0 em toda a API porque consultar não consome nada. Os dois sobram do antigo modelo de créditos de consulta. As vagas de monitoramento são outra cota e já saem em `GET /lawsuit-monitors/quota`. Preencher o campo com elas daria a ele um significado que nunca teve. Continua 0 e no contrato, com um comentário no código. | `MattersTest::test_instancias_recurso_manual_desdobramento_automatico_e_apensos` passa a fixar o 0, com o motivo; não há comportamento defeituoso para fazer falhar | `6e55370` |
+
+**Mudanças de contrato** (todas em casos de erro): o 403 `NO_TENANT` em vez de 500 nas três rotas de dicas e onboarding sem escritório, e o 422 no campo `cycle` em vez de 500 na prévia do checkout (escritório e Super Admin). Mudou também o conteúdo de uma planilha: a coluna "Provisão (%)" fica vazia, e não mais 0, quando não há percentual. Nada muda na interface, que só chama dicas e onboarding com escritório e não monta preço negociado fora do catálogo.
+
+**Documentação.** Os itens saíram das "Pendências" de `docs/modulos/acesso.md`, `planos.md` e `processos.md`, e o texto de "Divergências" desses módulos foi atualizado. `processos.md` ficou sem pendências abertas.
+
+### Resultado das suítes
+
+| Suíte | Resultado |
+| --- | --- |
+| Backend (`php artisan test`) | **1289 passam, 0 falhas** (14.200 asserções, 1.202 s), com o `engine` ligado e na `main` já com os commits que outras sessões publicaram durante esta rodada (§14, §15 e outros). Desta rodada são 2 testes novos (`SubscriptionTest` e `Revisao/FkDiferidaTest`); o teste de `MeTest` que fixava o 500 foi substituído, e os de `MattersFlowsTest` e `MattersTest` foram atualizados. `review/rodada-pendencias/herdados/suite_backend.clean.txt` |
+| Suítes dos módulos, depois de cada item | `MeTest`, `AuthTest` e `OfficeTest`: 76. Assinatura, planos, cupons e faturamento: 76. `FkDiferidaTest`, `MattersTest` e `IsolamentoBancoTest`: 44. `MattersTest` e `MonitorsTest`: 64. Todos passam. |
+| Pint e PHPStan nos arquivos alterados | Pint passa no arquivo novo. Nos arquivos existentes, os fixers acusados são os mesmos da versão anterior, então não vêm desta rodada. O PHPStan acusa um único erro, em `SubscriptionService::withLock` (linha 272), que já existia. |
+
+O primeiro run completo, com o `engine` desligado como pedia a tarefa, teve 28 falhas: todas eram 503 de PDF e assinatura (`SignaturesTest`, `CalculationsTest`, `ReportsTest` e um caso de `ActivitiesTest`), e as duas de `ReportsTest` também falhavam na `main` sem estas mudanças. Ao contrário do que a tarefa supunha, esses testes chamam o `engine` de verdade. Com o `engine` ligado (imagem local sobre Ubuntu 25.10 com Node 22, como na §10.1), as 112 dessas suítes passam, e o número acima é dessa configuração.
+
+Só o backend mudou nesta rodada. Relay e frontend não foram tocados, então vitest e `tsc` não foram rodados.
+
+---
+
 ## 14. Comportamentos críticos sem teste (10/11/2026, noite)
 
 Item 3 da última revisão. Para cada grupo, o teste novo foi rodado, depois o comportamento protegido foi quebrado de propósito (trava removida, ordem invertida, limpeza desligada etc.) para mostrar que o teste falha, e a quebra foi desfeita; cada commit descreve a sua prova. Ambiente igual ao da §10.1, com o `engine` ligado. Trabalho feito direto na `main`, em paralelo com outras sessões, sem tocar nos pontos delas. Esta seção substitui o que a §10.4 dizia sobre `auth-session-locks` ("não portado") e sobre a troca, a transferência e a cópia reais do `superadmin/database` ("sem teste").

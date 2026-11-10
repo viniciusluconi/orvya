@@ -58,17 +58,17 @@ Total: 82 testes, 1107 asserções, nenhuma falha. PDF e conectores são exercit
 ## Divergências e observações
 
 - `contains` insensível (`title`, `subject`, `name`...) escapa `%` e `_`, como manda o guia (`Db::likeEscape`). No Prisma esses caracteres valem como curinga: ali um termo `%` traria tudo, aqui busca o literal. `SearchTest` fixa o comportamento atual.
-- Defeitos do original: em `exportParties`, a coluna E-mail saía vazia (corrigido, §11 da revisão funcional); em `exportXlsx` de valores, provisão sem percentual sai como 0 (`Number('')`); `creditsRemaining` é sempre 0.
+- Defeitos do original: em `exportParties`, a coluna E-mail saía vazia (corrigido, §11 da revisão funcional); em `exportXlsx` de valores, provisão sem percentual saía como 0 (`Number('')`; corrigido, a célula fica vazia, §13). `creditsRemaining` (instância automática) é sempre 0 de propósito: sobra, com `creditsUsed`, do modelo antigo de créditos de consulta, nenhuma tela o lê, e as vagas de monitoramento saem em `GET /lawsuit-monitors/quota` (§13).
 - Valor monetário ausente em `PUT /matters/:id` não altera a coluna (equivale a `undefined` no Prisma); `null` limpa.
-- Fim de transação com FK diferida violada chega como `PDOException` (não `QueryException`): pelo `ExceptionRenderer`, responde 500 em vez de 409. Não há caminho deste módulo que chegue a isso sem corrida, pois as referências são validadas antes.
+- Fim de transação com FK diferida violada chega como `PDOException` (não `QueryException`); o `ExceptionRenderer` mapeia o SQLSTATE 23503 dos dois para 409 `IN_USE` (coberto com uma FK diferida real em `Revisao/FkDiferidaTest`). Não há caminho deste módulo que chegue a isso sem corrida, pois as referências são validadas antes.
 
 ## Pendências
 
 Situação conferida em 10/11/2026. Resolvido e retirado desta lista: o vínculo de publicações ao salvar processo com CNJ (`PublicationLink` existe; `PublicationsTest::test_salvar_processo_com_numero_vincula_as_publicacoes_ja_recebidas` cobre criação e edição) e as telas, conferidas no navegador com Playwright: lista, novo, histórico, detalhe, edição e valores do processo, e atendimentos, para os quatro perfis do Silva e o coordenador do Oliveira, sem erro de console nem resposta 4xx/5xx (§10 da revisão funcional).
 
-- E-mail vazio na exportação de partes: corrigido com aprovação (lê `address`; §11 da revisão funcional).
-- **Provisão sem percentual sai como 0 e `creditsRemaining` sempre 0** (defeitos do original mantidos, fora da lista aprovada). *Risco:* baixo, informativo. *Próximo passo:* decisão do responsável.
-- **FK diferida violada no commit responde 500.** *Comportamento atual:* chega como `PDOException`, e o `ExceptionRenderer` responde 500 em vez de 409. *Risco:* baixo; só acontece em corrida, porque as referências são validadas antes. *Próximo passo:* mapear SQLSTATE 23503 no `ExceptionRenderer` também para `PDOException`.
+Em 10/11/2026 (noite), saíram também: a provisão sem percentual na exportação de valores (célula vazia), o `creditsRemaining` (campo de contrato sem uso, documentado acima) e a FK diferida violada no commit (já respondia 409; a pendência estava desatualizada e o caso ganhou teste). Ver §13 da revisão funcional. Antes, o e-mail vazio na exportação de partes foi corrigido com aprovação (lê `address`; §11).
+
+Nenhuma pendência aberta neste módulo.
 
 ## Fora do escopo do módulo
 
