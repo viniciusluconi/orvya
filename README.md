@@ -111,6 +111,14 @@ Matriz de cobertura (Docker em execução): `node scripts/tools/coverage.mjs`.
 
 Defina no `.env`: `APP_ENV=production`, `APP_DEBUG=false`, `COMPOSER_DEV=0`, `PHP_OPCACHE_VALIDATE=0`, `APP_URL` em HTTPS, credenciais próprias e `ASAAS_SIMULATION_ENABLED=false`. Em produção não há seed de demonstração. Termine o TLS em um proxy reverso à frente do `nginx`.
 
+**IP do cliente.** A aplicação usa o IP do cliente nos limites de tentativa (login, cadastro, instalação), na sessão, na auditoria e nas allowlists (Super Admin e webhooks). O `nginx` entrega ao PHP quem conectou a ele (`REMOTE_ADDR`) e o `X-Forwarded-For` recebido; o PHP só usa o cabeçalho quando quem conectou ao `nginx` está em `TRUSTED_PROXIES`, como o `trust proxy` do original:
+
+- **Padrão** (vazio): faixas privadas e locais (`127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `169.254.0.0/16`, `::1/128`, `fc00::/7`, `fe80::/10`). Cobre o proxy reverso do mesmo servidor, que chega ao `nginx` pelo gateway da rede do Docker, e os serviços internos (relay de tempo real).
+- **O proxy reverso precisa acrescentar ou sobrescrever o `X-Forwarded-For`** (no nginx, `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`; no Caddy e no Traefik é o padrão). Um proxy que repasse o cabeçalho do cliente sem mudança deixa o cliente escolher o IP, inclusive um isento dos limites (`RATE_LIMIT_EXEMPT_IPS`).
+- **Clientes em rede privada** que cheguem ao `nginx` sem passar pelo proxy também escolhem o IP com o padrão. Se isso for possível na sua rede, restrinja `TRUSTED_PROXIES` à rede do Docker (por exemplo `172.18.0.0/16`, conferida com `docker network inspect orvya-php_internal`), que inclui o gateway e o relay.
+- **Atrás de uma CDN** (Cloudflare e similares, com IP público), todos os clientes aparecem com o IP da CDN até as faixas dela entrarem em `TRUSTED_PROXIES`, junto com a rede do Docker: por exemplo `TRUSTED_PROXIES=173.245.48.0/20,103.21.244.0/22,…,172.16.0.0/12`. Use as faixas publicadas pela CDN e mantenha a lista atualizada.
+- Formato: IPs ou faixas CIDR separados por vírgula. Não use `*`: no Laravel ele confia em qualquer origem, e o cliente passa a escolher o IP.
+
 ## Integrações
 
 Nenhuma integração externa vem configurada. Asaas opera em modo simulado fora de produção; Efí, Google, Maps, provedor de CAPTCHA, conectores judiciais autenticados, PAdES com certificado e o terminal SSH ficam inativos até receberem credenciais pelo Super Admin ou pelo `.env`. O assistente de IA (Otto) foi removido: não há chat no site nem no aplicativo, e o atendimento é feito por e-mail (suporte@orvya.net).
