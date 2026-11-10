@@ -64,6 +64,45 @@ class DocumentsTest extends TestCase
         return $this->call('POST', '/api/v1'.$path, $fields, ['orvya_sid' => $token, 'orvya_csrf' => 'teste-csrf-token'], [$field => $uploads], ['HTTP_ACCEPT' => 'application/json', 'HTTP_X_CSRF_TOKEN' => 'teste-csrf-token', 'CONTENT_TYPE' => 'multipart/form-data; boundary=x']);
     }
 
+    /** §10.7: se um arquivo do lote falha, nada do lote fica: nem documento, nem objeto no armazenamento, nem cota. */
+    public function test_lote_com_falha_nao_deixa_documentos_objetos_nem_cota(): void
+    {
+        $t = $this->createTenantWithOwner();
+        app(StorageService::class)->ensureBucket();
+        $before = $this->used($t['tenant']->id);
+        $storage = new class(app(\App\Core\Services\SettingsService::class)) extends StorageService
+        {
+            /** @var list<string> */
+            public array $keys = [];
+
+            public function put(string $key, string $body, string $contentType = 'application/octet-stream', ?array $to = null): array
+            {
+                $this->keys[] = $key;
+                if (count($this->keys) === 3) {
+                    throw new \RuntimeException('Falha simulada no armazenamento');
+                }
+
+                return parent::put($key, $body, $contentType, $to);
+            }
+        };
+        $this->app->instance(StorageService::class, $storage);
+
+        $this->multipart($t['client'], '/documents', [['primeiro', 'a.txt'], ['segundo', 'b.txt'], ['terceiro', 'c.txt']], ['description' => 'Lote'])->assertStatus(500);
+
+        $this->assertSame(0, Document::admin()->where('tenantId', $t['tenant']->id)->where('description', 'Lote')->count());
+        $this->assertSame($before, $this->used($t['tenant']->id));
+        $this->assertCount(3, $storage->keys);
+        foreach (array_slice($storage->keys, 0, 2) as $key) {
+            $exists = true;
+            try {
+                app(StorageService::class)->getBuffer($key);
+            } catch (\Throwable) {
+                $exists = false;
+            }
+            $this->assertFalse($exists, "O objeto $key deveria ter sido removido.");
+        }
+    }
+
     public function test_upload_multiplo_lista_download_e_exclusao_com_armazenamento(): void
     {
         $t = $this->createTenantWithOwner();
