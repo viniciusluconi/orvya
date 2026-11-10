@@ -54,9 +54,8 @@ Não portados: casos de `superadmin-review` e `superadmin-access` que exercitam 
 
 ## Pendências
 
-Situação conferida em 10/11/2026. Resolvido e retirado: a barreira de escrita no banco e nos jobs (portada; ver acima) e o controle ilegível, agora coberto em `DatabaseAdminTest` (arquivo corrompido, outra chave e volume perdido).
+Situação conferida em 10/11/2026. Resolvido e retirado: a barreira de escrita no banco e nos jobs (portada; ver acima), o controle ilegível, agora coberto em `DatabaseAdminTest` (arquivo corrompido, outra chave e volume perdido), e os 503 da manutenção sem `requestId` (agora no envelope de erro padrão; §11 da revisão funcional).
 
 - **Troca e transferência de banco sem teste de ponta a ponta.** *Comportamento atual:* `transfer`/`runTransfer`, a cópia com `pg_dump`/`pg_restore`, a falha ou o prazo vencido mantendo a origem e `database.transfer.recover` só são exercitados com `Process::fake` ou por leitura de código. *Risco:* alto se houver regressão, porque é a operação que move os dados de produção. *Próximo passo:* teste com um segundo banco descartável no mesmo Postgres (como o `orvya_probe` usado nesta revisão) e as ferramentas reais, cobrindo troca, cópia, falha no meio e recuperação.
 - **Edição de conexão, remoção de conexão inativa e certificado de CA** sem teste. *Risco:* médio. *Próximo passo:* casos em `DatabaseAdminTest`.
 - **Encerramento dos streams SSE durante a manutenção** não portado (ver "Processos residentes"). *Comportamento atual:* com o relay `services/realtime`, as abas seguem conectadas ao Redis; a autorização no PHP passa pelo middleware de manutenção a cada heartbeat. *Risco:* baixo. *Próximo passo:* confirmar no relay que o 503 da checagem encerra o stream.
-- **Resposta 503 do cadastro ilegível sem `requestId`.** *Comportamento atual:* o middleware responde `{ error: { code, message } }` sem o `requestId` das demais respostas de erro (e com o JSON escapando acentos). *Risco:* baixo (suporte sem o identificador para rastrear). *Próximo passo:* usar o renderizador de erros padrão no middleware.

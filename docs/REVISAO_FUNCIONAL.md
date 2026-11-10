@@ -6,6 +6,8 @@ Revisão de 09–10/11/2026 do projeto `orvya-php` contra o original em Node (`/
 
 Os artefatos de cada área estão em `review/` (relatórios detalhados em `review/findings/*.md`).
 
+> **Atualização (10/11/2026, noite):** as correções da §10.7 foram aprovadas e aplicadas, uma por commit, cada uma com teste que falhava antes; resultado na [seção 11](#11-correções-aprovadas-da-107-10112026).
+>
 > **Atualização (10/11/2026, tarde):** pendências dos módulos, testes do original sem equivalente, verificação pela interface e análise dos defeitos herdados que esperam decisão estão na [seção 10](#10-pendências-testes-do-original-e-defeitos-herdados-10112026-tarde). Backend, relay, vitest e `tsc` verdes.
 >
 > **Atualização (10/11/2026, fase 7):** todas as correções foram aplicadas e testadas. Detalhes na [seção 8](#8-fase-7--correções-aplicadas). REV-019, REV-020 e REV-022 ficaram como decisões documentadas, e a revisão das correções revelou o REV-026.
@@ -767,7 +769,7 @@ Nenhum defeito do porte apareceu. O 403 de `/app/integrations` vem do frontend h
 
 ### 10.7 Defeitos herdados e achados que esperam decisão
 
-Nada desta tabela foi corrigido. Cada caso foi confirmado no banco de teste com uma sonda descartável, não versionada.
+Cada caso foi confirmado no banco de teste com uma sonda descartável, não versionada. **Todas as correções foram aprovadas pelo responsável e aplicadas; ver a [seção 11](#11-correções-aprovadas-da-107-10112026).**
 
 | Defeito | Impacto | Correção proposta | Risco da correção | Teste |
 | --- | --- | --- | --- | --- |
@@ -797,3 +799,35 @@ Testes novos desta rodada: `RlsCoberturaTest` (4), `CronIsolamentoTest` (4), `Is
 Dados criados no demo nesta rodada, todos com prefixo `REV-` no Silva: duas atividades (uma concluída), cinco anexos de atividade, dois anexos num lançamento existente (`REV-lanc-a.txt` e `REV-lanc-b.txt`) e um contato. O banco descartável `orvya_probe` (cadastro pelo signup de teste) fica no mesmo Postgres e pode ser apagado com `DROP DATABASE orvya_probe`. Nenhuma escrita de plataforma ou destrutiva foi feita no demo.
 
 Artefatos: `review/rodada-pendencias/` (saídas das suítes, scripts e resultados da varredura de telas, capturas dos anexos e da conclusão).
+
+---
+
+## 11. Correções aprovadas da §10.7 (10/11/2026)
+
+Aprovadas pelo responsável ("aprovo as correções da §10.7, execute todas"). Método igual ao das fases anteriores: um item por vez, um teste que falhava sem a correção (comprovado antes de corrigir), a suíte do módulo e, no fim, as suítes completas.
+
+| Defeito | O que mudou | Teste (falhava antes) | Commit |
+| --- | --- | --- | --- |
+| Comentário com menção em registro → 500 | Categoria `TASK` para comentário em `RECORD`; comentário e avisos no mesmo commit (`notifyInTransaction`), SSE e e-mail depois do commit. | `ActivitiesTest::test_comentario_em_registro_avisa_mencionado_e_responsavel_uma_vez` e `test_falha_ao_avisar_nao_grava_o_comentario` | `b5a6463` |
+| Encaixe automático em "A Fazer" nunca rodava | O controller confere o corpo recebido: sem `kanbanColumnId` nem `kanbanBoardId`, os campos saem da entrada e o encaixe roda; `null` explícito continua fora do kanban. O esquema não mudou: o `transform` do núcleo recebe o ausente como `null`, e o update (`partialObject`) já preservava a ausência. | `ActivitiesTest::test_criacao_sem_coluna_entra_em_a_fazer_e_null_explicito_fica_fora_do_kanban` | `3627502` |
+| Audiência criada por publicação sem `dueDate` | Dia de Brasília do `startAt` para atividades com horário, informadas ou vindas de workflow; migration `2026_11_11_000000_backfill_publication_timed_due_date` preenche as já gravadas (só `HEARING`/`EVENT` com `sourcePublicationId` e dia nulo; aplicada no demo, onde não havia linhas afetadas). | `PublicationsTest::test_audiencia_e_evento_criados_pela_publicacao_tem_dia_e_entram_no_resumo` e `test_migration_preenche_o_dia_das_audiencias_antigas_de_publicacao`; o teste do workflow, que fixava o dia nulo, passou a esperar o dia | `09ef235` |
+| Exportação de contatos perto do limite de memória | Novo `Core/Support/XlsxStream` (planilha gravada linha a linha, sem dependência nova), usado por `Reports::buildXlsx` em todas as planilhas; contatos lidos em blocos de 500 na mesma transação. Pico no teto com contatos pesados: **13 MB** (antes 315 MB). Arquivo conferido também pelo `openpyxl`. | `ContactsTest::test_exportacao_no_teto_cabe_com_folga_na_memoria` (e `test_planilha_exportada_tem_cabecalho_formatos_e_valores`, que passa com o gerador antigo e o novo) | `3e596f8` |
+| E-mail vazio na exportação de partes | Lê `address` (mantém `value`, `number` e `email`). | `MattersFlowsTest::test_exportacao_de_partes_e_limite_das_impressoes` (fixava a coluna vazia) | `de05def` |
+| `attachmentKeys` expostos na despesa | Resposta sem as chaves; `attachments` com `id` (hash estável, como no lançamento). Remoção aceita `?id=` e responde 409 `ATTACHMENTS_CHANGED` se o anexo da posição mudou; gravação condicional à lista lida. A tela de despesa envia o `id`. | `BillingTest::test_despesa_nao_expoe_chaves_e_remocao_confere_o_anexo` | `30c2781` |
+| `deleteAccount` sem transação | Conferências e exclusões numa transação com a conta travada (`FOR UPDATE`); FK violada vira 409 `ACCOUNT_HAS_ENTRIES` e desfaz tudo. | `ChargesTest::test_excluir_conta_e_atomico_e_lancamento_concorrente_vira_409` (respondia 500 e perdia espelho e extrato) | `752a224` |
+| `createFiles` sem limpeza | Objetos primeiro, linhas numa transação; em falha, remove os objetos gravados e devolve a cota reservada inteira. | `DocumentsTest::test_lote_com_falha_nao_deixa_documentos_objetos_nem_cota` | `516cb3a` |
+| `/app/integrations` pedia contas sem acesso | `useAccounts(canFinance)`. | `integrations/IntegrationsPage.test.tsx` (vitest) | `e0623ff` |
+| 503 do cadastro de bancos sem `requestId` | Os dois 503 do `DatabaseMaintenance` passam pelo `ExceptionRenderer` (envelope padrão, sem escape de acentos); o de manutenção mantém `Retry-After: 10`. | `DatabaseAdminTest` (requestId nos dois 503) | `ca5e072` |
+
+**Mudanças de contrato** (todas aditivas ou em casos de erro): `attachments[].id` na despesa e o `?id=` opcional na remoção; `POST /activities` sem os campos de kanban passa a entrar em "A Fazer"; 409 em vez de 500 na exclusão de conta com lançamento concorrente; e o `requestId` nos 503 da troca de banco. A interface já envia `kanbanColumnId` ao criar atividade, então o comportamento da tela não muda.
+
+### Resultado das suítes depois das correções
+
+| Suíte | Resultado |
+| --- | --- |
+| Backend (`php artisan test`) | **1231 passam, 0 falhas** (13.583 asserções, 360 s). São 10 testes a mais que na §10.8. `review/rodada-pendencias/correcoes/suite_backend.clean.txt` |
+| Relay (`node --test services/realtime/test.mjs`) | 3/3 |
+| Frontend (vitest, contêiner com `--memory 3g`) | **97 arquivos, 548 testes, todos passam** (o arquivo novo é `integrations/IntegrationsPage.test.tsx`) |
+| Frontend (`tsc --noEmit -p tsconfig.json`) | sem erros |
+
+Conferência na interface depois das correções: integrações, faturamento, contatos, financeiro, documentos e área de trabalho como colaborador e como coordenador do Silva, sem erro de console nem resposta 4xx/5xx (o 403 de `/financial/accounts` em `/app/integrations` sumiu). A migration nova foi aplicada no demo e no banco de testes.

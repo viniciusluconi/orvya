@@ -52,18 +52,20 @@ Origem dos casos: `financial.api.test.ts`, `billing.api.test.ts`, `entry-attachm
 - Valor numérico em JSON com três ou mais casas decimais: resolvido pelo REV-006 (`Js::toFixed`, a mesma expansão binária do `toFixed(2)` do original).
 - Sem campos para gravar, `EntriesService::update` não executa o `UPDATE`. Sem efeito visível: a tabela não tem `updatedAt`.
 
-**Comportamentos do original mantidos, que parecem defeito:**
+**Comportamentos do original que pareciam defeito (corrigidos com aprovação; ver pendências):**
 
-- A despesa devolve `attachmentKeys` no JSON (chaves internas do armazenamento), o que o lançamento financeiro evita.
-- Anexo de despesa é removido pela posição, sem a proteção contra alteração concorrente que o lançamento tem.
-- `deleteAccount` apaga espelho, extrato e conta em comandos separados, sem transação.
+- A despesa devolvia `attachmentKeys` no JSON (chaves internas do armazenamento), o que o lançamento financeiro evita.
+- Anexo de despesa era removido pela posição, sem a proteção contra alteração concorrente que o lançamento tem.
+- `deleteAccount` apagava espelho, extrato e conta em comandos separados, sem transação.
 
 **Corrigido nesta etapa:** `ProviderChargeMirrorService::sync` falhava em toda sincronização (`"$begin…$today"`: o PHP lê `…` como parte do nome da variável); despesa com mais de um arquivo na mesma linha perdia os anexos, porque `files_0[0]` não era reconhecido; três expectativas erradas nos testes (chave de anexo de outro escritório, `startDate` em ISO completo e contagem da série mensal: são 29 ocorrências).
 
 ## Pendências
 
-Os três comportamentos do original listados acima esperam decisão do responsável (análise, correção proposta e teste na §10 da revisão funcional):
+Os três comportamentos do original listados acima foram corrigidos com aprovação em 10/11/2026 (§11 da revisão funcional):
 
-- **`attachmentKeys` da despesa no JSON.** *Comportamento atual:* `GET /expenses/:id` e a listagem devolvem as chaves internas do armazenamento (confirmado em 10/11/2026). *Risco:* baixo (a chave não dá acesso sem credenciais do S3, mas expõe a organização interna e diverge do lançamento, que esconde). *Próximo passo:* §10.
-- **Anexo de despesa removido pela posição**, sem a proteção contra alteração concorrente do lançamento. *Risco:* baixo (duas pessoas removendo anexos da mesma despesa ao mesmo tempo podem remover o errado). *Próximo passo:* §10, junto com o anterior.
-- **`deleteAccount` sem transação.** *Comportamento atual:* apaga espelho de cobranças, extrato e conta em comandos separados, depois de conferir lançamentos e transferências sem bloqueio. *Risco:* baixo a médio (um lançamento criado entre a conferência e a exclusão faz a FK recusar a conta depois de o espelho e o extrato já terem sido apagados). *Próximo passo:* §10.
+- a despesa não devolve mais `attachmentKeys`; `attachments` traz `id`, `index` e `name`, como o lançamento;
+- a remoção de anexo de despesa aceita `?id=` e responde 409 `ATTACHMENTS_CHANGED` se a lista mudou, com gravação condicional à lista lida;
+- `deleteAccount` roda numa transação com a conta travada, e FK violada vira 409 `ACCOUNT_HAS_ENTRIES`.
+
+Nenhuma pendência aberta neste módulo.
