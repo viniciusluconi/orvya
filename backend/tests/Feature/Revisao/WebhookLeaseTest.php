@@ -79,17 +79,25 @@ class WebhookLeaseTest extends TestCase
         return $pid;
     }
 
-    /** Handler deste processo: só roda se o `sweep` retomar o evento. */
+    /**
+     * Handler deste processo: só roda se o `sweep` retomar um evento. Guarda o id, porque o `sweep` é global e pode
+     * pegar eventos de outras execuções.
+     */
     private function countTakeovers(): \ArrayObject
     {
         $runs = new \ArrayObject;
-        app(WebhooksService::class)->registerHandler(self::SCOPE, static function () use ($runs) {
-            $runs->append(true);
+        app(WebhooksService::class)->registerHandler(self::SCOPE, static function (WebhookEvent $evt) use ($runs) {
+            $runs->append($evt->id);
 
             return 'PROCESSED';
         });
 
         return $runs;
+    }
+
+    private static function takeoversOf(\ArrayObject $runs, string $id): int
+    {
+        return count(array_filter($runs->getArrayCopy(), static fn ($run) => $run === $id));
     }
 
     private static function fresh(string $id): WebhookEvent
@@ -112,14 +120,14 @@ class WebhookLeaseTest extends TestCase
         $this->assertSame('PROCESSING', $during->status, 'O sweep retomou um evento cujo dono continuava vivo.');
         $this->assertSame(1, $during->attempts);
         $this->assertTrue($during->lastAttemptAt->gt($claimed->lastAttemptAt), 'A lease não foi renovada.');
-        $this->assertCount(0, $takeovers);
+        $this->assertSame(0, self::takeoversOf($takeovers, $evt->id));
 
         pcntl_waitpid($worker, $status);
         $done = self::fresh($evt->id);
         $this->assertSame('PROCESSED', $done->status, 'O dono não conseguiu concluir com o token renovado.');
         $this->assertSame(1, $done->attempts);
         $this->assertNull($done->error);
-        $this->assertCount(0, $takeovers);
+        $this->assertSame(0, self::takeoversOf($takeovers, $evt->id));
     }
 
     public function test_dono_morto_para_de_renovar_e_o_sweep_retoma(): void
@@ -140,7 +148,7 @@ class WebhookLeaseTest extends TestCase
 
         app(WebhooksService::class)->sweep();
         $done = self::fresh($evt->id);
-        $this->assertCount(1, $takeovers);
+        $this->assertSame(1, self::takeoversOf($takeovers, $evt->id));
         $this->assertSame('PROCESSED', $done->status);
         $this->assertSame(2, $done->attempts);
     }
@@ -162,6 +170,8 @@ class WebhookLeaseTest extends TestCase
         $after = self::fresh($evt->id);
         $this->assertSame('RECEIVED', $after->status, 'O CAS da falha precisa usar o token renovado.');
         $this->assertSame('falha do handler', $after->error);
+        // Encerra o evento: em RECEIVED, o sweep de outra execução o pegaria depois de 2 min.
+        WebhookEvent::admin()->where('id', $evt->id)->update(['status' => 'IGNORED']);
     }
 
     public function test_sem_fork_disponivel_processa_sem_renovar(): void
