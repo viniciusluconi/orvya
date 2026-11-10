@@ -56,7 +56,8 @@ export default function IntegrationsPage() {
   const me = useMe();
   const canFinance = perms.can('financial.access');
 
-  const accounts = useAccounts();
+  // Sem acesso ao financeiro o card de cobrança não aparece e a API recusaria (403): nem consulta as contas.
+  const accounts = useAccounts(canFinance);
   const pub = useQuery({
     queryKey: ['public', 'settings'],
     queryFn: ({ signal }) => api.get<{ googleLoginEnabled?: boolean }>('/public/settings', undefined, { signal }),
