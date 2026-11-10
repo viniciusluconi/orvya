@@ -184,11 +184,22 @@ class MattersFlowsTest extends TestCase
         $this->assertSame('Base', $sheet->getCell('A2')->getValue());
         $this->assertSame('2% a.m. (Original)', $sheet->getCell('E2')->getValue());
         $this->assertSame('10% (Corrigido)', $sheet->getCell('F2')->getValue());
-        // Provisão sem valor sai como 0, como `Number('')` no original.
-        $this->assertSame(0, (int) $sheet->getCell('H2')->getValue());
+        // Defeito do original corrigido (§13 da revisão funcional): provisão sem percentual saía como 0 (`Number('')`);
+        // agora a célula fica vazia, como as demais colunas sem valor.
+        $this->assertSame('', (string) $sheet->getCell('H2')->getValue());
         $this->assertSame('Total', $sheet->getCell('A3')->getValue());
         $this->assertSame(1000, (int) $sheet->getCell('C3')->getValue());
         $this->assertStringContainsString('valores-', $export->headers->get('Content-Disposition'));
+
+        // Percentual informado (inclusive 0) continua saindo como número.
+        $t['client']->post("/matters/$id/demands", ['subject' => 'Com provisão', 'originalValue' => '500.00', 'baseDate' => '2025-02-01', 'provisionPct' => '10'])->assertStatus(201);
+        $t['client']->post("/matters/$id/demands", ['subject' => 'Provisão zero', 'originalValue' => '200.00', 'baseDate' => '2025-03-01', 'provisionPct' => '0'])->assertStatus(201);
+        $sheet = $this->sheet($t['client']->get("/matters/$id/demands/export")->getContent());
+        $this->assertSame(['Base', 'Com provisão', 'Provisão zero', 'Total'], [$sheet->getCell('A2')->getValue(), $sheet->getCell('A3')->getValue(), $sheet->getCell('A4')->getValue(), $sheet->getCell('A5')->getValue()]);
+        $this->assertSame('', (string) $sheet->getCell('H2')->getValue());
+        $this->assertSame(10, $sheet->getCell('H3')->getValue());
+        $this->assertSame(0, $sheet->getCell('H4')->getValue());
+        $this->assertSame('', (string) $sheet->getCell('H5')->getValue());
     }
 
     public function test_relatorio_e_impressoes_montam_os_blocos_do_original(): void
