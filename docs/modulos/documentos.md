@@ -66,7 +66,7 @@ Todos os casos de `documents.api`, `documents-docx.api`, `publications.api` e `p
 **Comportamentos do original mantidos, possivelmente defeitos:**
 
 - Excluir documento é exclusão lógica: a cota é devolvida e o objeto continua no armazenamento.
-- `createFiles` não remove os objetos já gravados quando um arquivo do lote falha.
+- `createFiles` não removia os objetos já gravados quando um arquivo do lote falhava (corrigido, §11 da revisão funcional).
 - Data inválida como `31/02` no texto da publicação avança para março, como o `new Date` do V8.
 - `createLink`, `createFromTemplate` e `update` de documento não geram auditoria.
 
@@ -74,6 +74,6 @@ Todos os casos de `documents.api`, `documents-docx.api`, `publications.api` e `p
 
 Situação conferida em 10/11/2026. Resolvido e retirado desta lista: o cron `searchApi.publications` (`0 */2 * * *`) está registrado em `Modules/SearchApi/SearchApiModule.php` e coberto em `SearchApiGatewayTest` (padrão do cron e entrega dos alertas); `MonitorsService::import` chama `PublicationLink::linkPublicationsToMatters` depois de criar o processo (novo `MonitorsTest::test_importar_vincula_as_publicacoes_ja_recebidas_do_numero_so_no_escritorio`, que falha sem a chamada); o seed de publicações foi portado em `database/seeders/Demo/DemoPublications.php` (o seed `rich` do demo grava 120 publicações, buscas em diários e buscas automáticas).
 
-- **`createFiles` sem limpeza quando um arquivo do lote falha** (comportamento do original mantido). *Comportamento atual:* os arquivos anteriores ficam gravados (objeto no S3 e linha em `Document`) e a resposta é erro; se o objeto subir e o INSERT falhar, o objeto fica órfão e a cota já foi contada. *Risco:* baixo a médio (repetir o envio duplica os primeiros arquivos; armazenamento contado sem documento). *Próximo passo:* decisão na §10 da revisão funcional (transação no lote e remoção dos objetos gravados, como já faz o anexo de atividade).
+- `createFiles` sem limpeza quando um arquivo do lote falha: corrigido com aprovação (linhas numa transação; objetos gravados removidos e cota devolvida em falha; §11 da revisão funcional).
 - **Teste do seed de publicações** (`publications-seed.api.test.ts`). *Comportamento atual:* sem equivalente automatizado, porque o seed de demonstração recusa os ambientes `testing` e os bancos `*_test`. *Risco:* baixo (o seed só alimenta o demo). *Próximo passo:* se for útil, um teste que rode `DemoPublications::seed` com um `DemoContext` montado sobre um escritório de teste.
 - **Busca textual com `%` e `_` literais** (regra do guia) sem teste específico neste módulo. *Risco:* baixo. *Próximo passo:* um caso em `DocumentsTest`, como o de `SearchTest`.

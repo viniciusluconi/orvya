@@ -1,0 +1,340 @@
+
+ RUN  v4.1.12 /repo/apps/web
+
+ ✓ src/modules/lawsuitSearch/ResultsPage.test.tsx (13 tests) 8090ms
+   ✓ mostra o processo já vinculado mesmo quando a coleta falha, sem oferecer importação  327ms
+   ✓ oferece pausa, retomada e remoção na seleção em lote de CNJ  595ms
+   ✓ oferece pausa, retomada e remoção na seleção em lote de OAB_BATCH  532ms
+   ✓ avisa a conclusão da busca OAB com importação automática quando a importação termina  5052ms
+ ✓ src/modules/reports/ReportsPage.test.tsx (15 tests) 4085ms
+   ✓ navega entre os nove relatórios e mostra a quantidade, sem listar registros  318ms
+   ✓ aplica os mesmos filtros à contagem e ao arquivo e bloqueia geração com filtros não aplicados  355ms
+   ✓ preserva filtros ao trocar de relatório e exporta os dados filtrados  447ms
+   ✓ restaura filtros e datas sem manter um rascunho divergente  434ms
+   ✓ não envia filtros ocultos da listagem no relatório completo de um processo  467ms
+ ✓ src/modules/activities/ActivityFormModal.test.tsx (16 tests) 4931ms
+   ✓ salva TASK com o título escolhido no catálogo  553ms
+   ✓ salva EVENT com o título escolhido no catálogo  387ms
+   ✓ salva HEARING com o título escolhido no catálogo  317ms
+   ✓ aguarda o cadastro direto do título antes de salvar a atividade com o item confirmado  449ms
+   ✓ preenche a observação padrão em EVENT e preserva o texto editado ao mudar o título  355ms
+   ✓ preenche a observação padrão em HEARING e preserva o texto editado ao mudar o título  336ms
+   ✓ edita os anexos imediatamente sem salvar ou perder as observações da atividade  367ms
+ ✓ src/modules/matters/MatterFormPage.test.tsx (11 tests) 3022ms
+   ✓ busca pelo CNJ e preenche os dados e partes no rascunho, sem salvar automaticamente  804ms
+   ✓ valida o CNJ antes da consulta e preserva o formulário quando a busca falha  402ms
+   ✓ envia a classificação extrajudicial ao editar um processo existente  349ms
+ ✓ src/modules/financial/EntryFormModal.test.tsx (6 tests) 2939ms
+   ✓ envia anexos imediatamente ao editar IN, sem salvar os demais campos  799ms
+   ✓ envia anexos imediatamente ao editar OUT, sem salvar os demais campos  414ms
+   ✓ permite reenviar após falha sem perder alterações do lançamento  480ms
+   ✓ não reenvia documentos ao tentar salvar novamente os outros campos  401ms
+   ✓ bloqueia salvar e fechar enquanto o documento está sendo enviado  301ms
+ ✓ src/modules/calendar/CalendarPage.test.tsx (15 tests) 2212ms
+ ✓ src/modules/matters/MatterHistoryTab.test.tsx (7 tests) 2808ms
+   ✓ abre a lista completa na página do andamento da notificação, rola até ele e realça por cerca de 2 segundos  2194ms
+ ✓ src/modules/documents/DocumentsPage.test.tsx (4 tests) 1929ms
+   ✓ baixa também os documentos selecionados manualmente em uma página anterior  752ms
+   ✓ confirma exclusão em lote e mantém selecionados apenas os documentos com falha (false)  407ms
+   ✓ confirma exclusão em lote e mantém selecionados apenas os documentos com falha (true)  368ms
+ ✓ src/modules/signatures/EnvelopeForm.test.tsx (8 tests) 2229ms
+   ✓ cria e envia documentos de outras páginas e repete somente os que falharam  531ms
+   ✓ adiciona signatários pela busca e por "Adicionar eu mesmo", no layout do ODSign  338ms
+ ✓ src/modules/superadmin/pages/PlanFormPage.test.tsx (5 tests) 2285ms
+     ✓ salva a promoção manual de cada ciclo com o encerramento em Brasília  594ms
+     ✓ permite cadastrar depois de corrigir a falta de preço  429ms
+     ✓ permite reenviar depois de corrigir um erro de preço mensal retornado pela API  448ms
+     ✓ permite reenviar depois de corrigir um erro de preço anual retornado pela API  326ms
+ ✓ src/components/ui.test.tsx (35 tests) 1745ms
+Error: Not implemented: window.scrollTo
+    at module.exports (/repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at /repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/Window.js:960:7
+    at file:///repo/node_modules/.pnpm/react-router@7.18.4_react-dom@19.3.1_react@19.3.1__react@19.3.1/node_modules/react-router/dist/development/chunk-OB3PAWPO.mjs:11224:14
+    at Object.react_stack_bottom_frame (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:28656:20)
+    at runWithFiberInDEV (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:1048:13)
+    at commitHookEffectListMount (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13748:29)
+    at commitHookLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13712:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15041:13)
+    at recursivelyTraverseLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:16482:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15039:11) undefined
+Error: Not implemented: window.scrollTo
+    at module.exports (/repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at /repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/Window.js:960:7
+    at file:///repo/node_modules/.pnpm/react-router@7.18.4_react-dom@19.3.1_react@19.3.1__react@19.3.1/node_modules/react-router/dist/development/chunk-OB3PAWPO.mjs:11224:14
+    at Object.react_stack_bottom_frame (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:28656:20)
+    at runWithFiberInDEV (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:1048:13)
+    at commitHookEffectListMount (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13748:29)
+    at commitHookLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13712:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15041:13)
+    at recursivelyTraverseLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:16482:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15039:11) undefined
+Error: Not implemented: window.scrollTo
+    at module.exports (/repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at /repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/Window.js:960:7
+    at file:///repo/node_modules/.pnpm/react-router@7.18.4_react-dom@19.3.1_react@19.3.1__react@19.3.1/node_modules/react-router/dist/development/chunk-OB3PAWPO.mjs:11224:14
+    at Object.react_stack_bottom_frame (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:28656:20)
+    at runWithFiberInDEV (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:1048:13)
+    at commitHookEffectListMount (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13748:29)
+    at commitHookLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13712:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15041:13)
+    at recursivelyTraverseLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:16482:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15039:11) undefined
+Error: Not implemented: window.scrollTo
+    at module.exports (/repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at /repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/Window.js:960:7
+    at file:///repo/node_modules/.pnpm/react-router@7.18.4_react-dom@19.3.1_react@19.3.1__react@19.3.1/node_modules/react-router/dist/development/chunk-OB3PAWPO.mjs:11224:14
+    at Object.react_stack_bottom_frame (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:28656:20)
+    at runWithFiberInDEV (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:1048:13)
+    at commitHookEffectListMount (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13748:29)
+    at commitHookLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13712:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15041:13)
+    at recursivelyTraverseLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:16482:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15039:11) undefined
+Error: Not implemented: window.scrollTo
+    at module.exports (/repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at /repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/Window.js:960:7
+    at file:///repo/node_modules/.pnpm/react-router@7.18.4_react-dom@19.3.1_react@19.3.1__react@19.3.1/node_modules/react-router/dist/development/chunk-OB3PAWPO.mjs:11200:16
+    at Object.react_stack_bottom_frame (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:28656:20)
+    at runWithFiberInDEV (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:1048:13)
+    at commitHookEffectListMount (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13748:29)
+    at commitHookLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13712:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15041:13)
+    at recursivelyTraverseLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:16482:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15039:11) undefined
+Error: Not implemented: window.scrollTo
+    at module.exports (/repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at /repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/Window.js:960:7
+    at file:///repo/node_modules/.pnpm/react-router@7.18.4_react-dom@19.3.1_react@19.3.1__react@19.3.1/node_modules/react-router/dist/development/chunk-OB3PAWPO.mjs:11224:14
+    at Object.react_stack_bottom_frame (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:28656:20)
+    at runWithFiberInDEV (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:1048:13)
+    at commitHookEffectListMount (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13748:29)
+    at commitHookLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13712:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15041:13)
+    at recursivelyTraverseLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:16482:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15039:11) undefined
+Error: Not implemented: window.scrollTo
+    at module.exports (/repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at /repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/Window.js:960:7
+    at file:///repo/node_modules/.pnpm/react-router@7.18.4_react-dom@19.3.1_react@19.3.1__react@19.3.1/node_modules/react-router/dist/development/chunk-OB3PAWPO.mjs:11200:16
+    at Object.react_stack_bottom_frame (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:28656:20)
+    at runWithFiberInDEV (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:1048:13)
+    at commitHookEffectListMount (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13748:29)
+    at commitHookLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13712:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15041:13)
+    at recursivelyTraverseLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:16482:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15039:11) undefined
+Error: Not implemented: window.scrollTo
+    at module.exports (/repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at /repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/Window.js:960:7
+    at file:///repo/node_modules/.pnpm/react-router@7.18.4_react-dom@19.3.1_react@19.3.1__react@19.3.1/node_modules/react-router/dist/development/chunk-OB3PAWPO.mjs:11224:14
+    at Object.react_stack_bottom_frame (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:28656:20)
+    at runWithFiberInDEV (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:1048:13)
+    at commitHookEffectListMount (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13748:29)
+    at commitHookLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13712:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15041:13)
+    at recursivelyTraverseLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:16482:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15039:11) undefined
+Error: Not implemented: window.scrollTo
+    at module.exports (/repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at /repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/Window.js:960:7
+    at file:///repo/node_modules/.pnpm/react-router@7.18.4_react-dom@19.3.1_react@19.3.1__react@19.3.1/node_modules/react-router/dist/development/chunk-OB3PAWPO.mjs:11200:16
+    at Object.react_stack_bottom_frame (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:28656:20)
+    at runWithFiberInDEV (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:1048:13)
+    at commitHookEffectListMount (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13748:29)
+    at commitHookLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13712:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15041:13)
+    at recursivelyTraverseLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:16482:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15039:11) undefined
+Error: Not implemented: window.scrollTo
+    at module.exports (/repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at /repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/Window.js:960:7
+    at file:///repo/node_modules/.pnpm/react-router@7.18.4_react-dom@19.3.1_react@19.3.1__react@19.3.1/node_modules/react-router/dist/development/chunk-OB3PAWPO.mjs:11224:14
+    at Object.react_stack_bottom_frame (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:28656:20)
+    at runWithFiberInDEV (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:1048:13)
+    at commitHookEffectListMount (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13748:29)
+    at commitHookLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13712:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15041:13)
+    at recursivelyTraverseLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:16482:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15039:11) undefined
+Error: Not implemented: window.scrollTo
+    at module.exports (/repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at /repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/Window.js:960:7
+    at file:///repo/node_modules/.pnpm/react-router@7.18.4_react-dom@19.3.1_react@19.3.1__react@19.3.1/node_modules/react-router/dist/development/chunk-OB3PAWPO.mjs:11200:16
+    at Object.react_stack_bottom_frame (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:28656:20)
+    at runWithFiberInDEV (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:1048:13)
+    at commitHookEffectListMount (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13748:29)
+    at commitHookLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13712:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15041:13)
+    at recursivelyTraverseLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:16482:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15039:11) undefined
+ ✓ src/modules/plan/CheckoutPage.test.tsx (6 tests) 1640ms
+     ✓ aplica, mostra o desconto sem aviso de condições alteradas e pode remover  442ms
+     ✓ cupom recusado no outro ciclo volta a valer ao retornar ao ciclo em que é aceito  360ms
+ ✓ src/modules/matters/MatterDocumentsTab.test.tsx (8 tests) 1655ms
+   ✓ usa as colunas, metadados e ações por ícone da lista de documentos, mantendo a prévia e a edição vinculada  367ms
+ ✓ src/modules/activities/ActivityTitleSelect.test.tsx (13 tests) 1781ms
+ ✓ src/modules/superadmin/pages/CouponsPage.test.tsx (5 tests) 1387ms
+     ✓ cria um cupom com o aviso das renovações e as restrições escolhidas  507ms
+     ✓ recusa percentual acima do teto antes de enviar e mostra erro do servidor no campo  307ms
+ ✓ src/pages/public/LoginPage.test.tsx (14 tests) 1551ms
+ ✓ src/modules/superadmin/pages/AdminsPage.test.tsx (7 tests) 1357ms
+     ✓ salva uma mudança só de áreas e exige ao menos uma seleção  396ms
+ ✓ src/lib/backgroundJobs.test.ts (7 tests) 1622ms
+   ✓ a ação continua depois de sair da página e conclui no mesmo aviso  1230ms
+ ✓ src/modules/signatures/SignPage.test.tsx (8 tests) 1172ms
+   ✓ permite digitar o nascimento com teclado normal, sem calendário, e envia a data ISO  328ms
+ ✓ src/modules/superadmin/pages/NoticesPage.test.tsx (3 tests) 1213ms
+   ✓ envia todas as opções do aviso e atualiza a prévia antes de salvar  625ms
+ ✓ src/modules/contacts/ContactFormPage.test.tsx (2 tests) 1102ms
+   ✓ não reutiliza dados do contato anterior ao abrir outro registro (rascunho: false)  527ms
+   ✓ não reutiliza dados do contato anterior ao abrir outro registro (rascunho: true)  322ms
+ ✓ src/modules/superadmin/pages/DatabasePage.test.tsx (6 tests) 901ms
+ ✓ src/modules/workspace/ChargesOverview.test.tsx (4 tests) 1115ms
+   ✓ oculta valores visuais e acessíveis por padrão, alterna a exibição e volta a ocultar ao reabrir  523ms
+ ✓ src/components/Autocomplete.test.tsx (5 tests) 1113ms
+   ✓ abre pelo chevron sem limpar a seleção e permite escolher outra opção ou limpar  461ms
+ ✓ src/modules/activities/ActivityList.test.tsx (4 tests) 1057ms
+   ✓ mostra tooltips dos controles em OPEN e mantém o menu de prioridade funcional  361ms
+ ✓ src/modules/financial/EntryOverlay.test.tsx (6 tests) 1048ms
+ ✓ src/lib/ux-integrity.test.tsx (9 tests) 914ms
+ ✓ src/modules/activities/ActivityCompletion.test.tsx (6 tests) 829ms
+Error: Not implemented: window.scrollTo
+    at module.exports (/repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at /repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/Window.js:960:7
+    at file:///repo/node_modules/.pnpm/react-router@7.18.4_react-dom@19.3.1_react@19.3.1__react@19.3.1/node_modules/react-router/dist/development/chunk-OB3PAWPO.mjs:11224:14
+    at Object.react_stack_bottom_frame (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:28656:20)
+    at runWithFiberInDEV (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:1048:13)
+    at commitHookEffectListMount (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13748:29)
+    at commitHookLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13712:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15041:13)
+    at recursivelyTraverseLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:16482:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15039:11) undefined
+Error: Not implemented: window.scrollTo
+    at module.exports (/repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at /repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/Window.js:960:7
+    at file:///repo/node_modules/.pnpm/react-router@7.18.4_react-dom@19.3.1_react@19.3.1__react@19.3.1/node_modules/react-router/dist/development/chunk-OB3PAWPO.mjs:11224:14
+    at Object.react_stack_bottom_frame (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:28656:20)
+    at runWithFiberInDEV (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:1048:13)
+    at commitHookEffectListMount (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13748:29)
+    at commitHookLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13712:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15041:13)
+    at recursivelyTraverseLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:16482:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15039:11) undefined
+Error: Not implemented: window.scrollTo
+    at module.exports (/repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at /repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/Window.js:960:7
+    at file:///repo/node_modules/.pnpm/react-router@7.18.4_react-dom@19.3.1_react@19.3.1__react@19.3.1/node_modules/react-router/dist/development/chunk-OB3PAWPO.mjs:11224:14
+    at Object.react_stack_bottom_frame (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:28656:20)
+    at runWithFiberInDEV (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:1048:13)
+    at commitHookEffectListMount (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13748:29)
+    at commitHookLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13712:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15041:13)
+    at recursivelyTraverseLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:16482:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15039:11) undefined
+Error: Not implemented: window.scrollTo
+    at module.exports (/repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at /repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/Window.js:960:7
+    at file:///repo/node_modules/.pnpm/react-router@7.18.4_react-dom@19.3.1_react@19.3.1__react@19.3.1/node_modules/react-router/dist/development/chunk-OB3PAWPO.mjs:11224:14
+    at Object.react_stack_bottom_frame (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:28656:20)
+    at runWithFiberInDEV (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:1048:13)
+    at commitHookEffectListMount (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13748:29)
+    at commitHookLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13712:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15041:13)
+    at recursivelyTraverseLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:16482:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15039:11) undefined
+Error: Not implemented: window.scrollTo
+    at module.exports (/repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at /repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/Window.js:960:7
+    at file:///repo/node_modules/.pnpm/react-router@7.18.4_react-dom@19.3.1_react@19.3.1__react@19.3.1/node_modules/react-router/dist/development/chunk-OB3PAWPO.mjs:11200:16
+    at Object.react_stack_bottom_frame (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:28656:20)
+    at runWithFiberInDEV (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:1048:13)
+    at commitHookEffectListMount (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13748:29)
+    at commitHookLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13712:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15041:13)
+    at recursivelyTraverseLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:16482:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15039:11) undefined
+ ✓ src/modules/superadmin/pages/SettingsPage.test.tsx (2 tests) 926ms
+   ✓ preserva alterações ao trocar de aba e ainda confirma a saída da página  540ms
+ ✓ src/components/feedback.test.tsx (9 tests) 954ms
+     ✓ mantém os quatro estados do aplicativo e a ação de desfazer  375ms
+ ✓ src/components/HeaderSearch.test.tsx (6 tests) 987ms
+   ✓ salva o título do resultado aberto em vez do termo digitado  312ms
+ ✓ src/modules/superadmin/billing/commercial-flows.test.tsx (4 tests) 936ms
+   ✓ F03/F09: acordo é preservado, tabela é uma escolha explícita e monitoramentos suspensos são antecipados  404ms
+ ✓ src/modules/superadmin/searchApi/SearchApi.test.tsx (7 tests) 911ms
+ ✓ src/modules/alerts/HearingSuggestions.test.tsx (16 tests) 961ms
+ ✓ src/components/Select.test.tsx (6 tests) 801ms
+ ✓ src/pages/public/registration.test.tsx (4 tests) 766ms
+ ✓ src/components/ui.audit.test.tsx (9 tests) 736ms
+ ✓ src/components/ModalNavigation.test.tsx (4 tests) 758ms
+ ✓ src/modules/signatures/SignaturesPage.test.tsx (2 tests) 803ms
+   ✓ oferece as ações do envelope em lote e mantém selecionados os que falham ao enviar  494ms
+ ✓ src/modules/contacts/ContactsListPage.test.tsx (1 test) 720ms
+   ✓ oferece as ações em lote e preserva contatos que não puderam ser excluídos  467ms
+ ✓ src/components/calendar.test.tsx (4 tests) 810ms
+ ✓ src/modules/admin/TablesTab.test.tsx (2 tests) 824ms
+ ✓ src/modules/onboarding/WelcomeOabHost.test.tsx (4 tests) 705ms
+ ✓ src/modules/financial/common.test.tsx (2 tests) 727ms
+   ✓ envia documentos imediatamente e bloqueia a baixa enquanto o envio está pendente  347ms
+ ✓ src/modules/admin/AccessTab.test.tsx (2 tests) 710ms
+   ✓ confirma e exclui somente o vínculo do usuário, sem desativar sua conta global  331ms
+ ✓ src/modules/superadmin/pages/IntegrationsPage.test.tsx (3 tests) 682ms
+ ✓ src/lib/auth.test.tsx (7 tests) 606ms
+ ✓ src/modules/superadmin/pages/UserDetailPage.test.tsx (2 tests) 651ms
+   ✓ confirma a exclusão global imediata e retorna para a lista após sucesso  334ms
+ ✓ src/modules/ops/feedback.test.tsx (4 tests) 631ms
+ ✓ src/modules/workflows/WorkflowsListPage.test.tsx (2 tests) 530ms
+ ✓ src/modules/financial/EntriesTab.test.tsx (1 test) 528ms
+ ✓ src/modules/superadmin/components/TenantActionModal.test.tsx (1 test) 549ms
+ ✓ src/modules/ops/server/OverviewTab.test.tsx (3 tests) 540ms
+ ✓ src/layouts/ShellSidebar.test.tsx (3 tests) 503ms
+ ✓ src/modules/activities/ActivityReminderButton.test.tsx (1 test) 509ms
+ ✓ src/modules/charges/BulkChargeActions.test.tsx (4 tests) 565ms
+ ✓ src/modules/activities/ActivityDescriptionEditor.test.tsx (6 tests) 525ms
+ ✓ src/modules/publications/BulkPublicationActivities.test.tsx (1 test) 491ms
+ ✓ src/lib/api.test.ts (23 tests) 522ms
+ ✓ src/modules/superadmin/components/AppVersionCard.test.tsx (4 tests) 551ms
+ ✓ src/modules/alerts/AlertContext.test.tsx (20 tests) 460ms
+ ✓ src/modules/matters/MatterOverview.test.tsx (1 test) 464ms
+ ✓ src/modules/integrations/IntegrationsPage.test.tsx (2 tests) 505ms
+ ✓ src/components/ScrollJumpButtons.test.tsx (3 tests) 463ms
+ ✓ src/components/buttonReason.test.tsx (4 tests) 431ms
+ ✓ src/modules/signatures/IdCapture.test.tsx (1 test) 475ms
+ ✓ src/lib/forms.test.tsx (3 tests) 466ms
+ ✓ src/components/GoogleIdentityButton.test.tsx (4 tests) 476ms
+ ✓ src/lib/usePagedQuery.test.tsx (2 tests) 459ms
+ ✓ src/modules/matters/components.test.tsx (3 tests) 436ms
+ ✓ src/components/GlobalNoticeBanner.test.tsx (4 tests) 435ms
+ ✓ src/components/ThemeToggle.test.tsx (4 tests) 484ms
+ ✓ src/layouts/SuperAdminCliLayout.test.tsx (2 tests) 384ms
+ ✓ src/modules/signatures/VerifyPage.test.tsx (1 test) 367ms
+ ✓ src/components/font-weights.test.ts (1 test) 388ms
+ ✓ src/components/moneyInput.test.tsx (2 tests) 376ms
+ ✓ src/modules/plan/PlanCards.test.tsx (2 tests) 339ms
+ ✓ src/components/illustrations.test.tsx (2 tests) 335ms
+ ✓ src/modules/ops/cli-terminal-links.test.ts (8 tests) 309ms
+ ✓ src/modules/billing/routes.test.tsx (3 tests) 313ms
+ ✓ src/lib/useUrlState.test.tsx (2 tests) 304ms
+ ✓ src/lib/format.test.ts (6 tests) 277ms
+ ✓ src/components/icons.coverage.test.ts (4 tests) 281ms
+ ✓ src/lib/useAllResultsSelection.test.tsx (4 tests) 283ms
+ ✓ src/modules/activities/reminder.test.ts (9 tests) 286ms
+ ✓ src/modules/plan/usePlanPriceVersion.test.tsx (2 tests) 286ms
+ ✓ src/layouts/superAdminNav.test.ts (6 tests) 266ms
+ ✓ src/modules/reports/filterUtils.test.ts (2 tests) 264ms
+ ✓ src/modules/ops/cli-terminal-interactions.test.ts (12 tests) 270ms
+ ✓ src/modules/activities/ActivityResult.test.tsx (2 tests) 270ms
+ ✓ src/lib/focusIntent.test.ts (4 tests) 263ms
+ ✓ src/modules/ops/cli-images.test.ts (4 tests) 259ms
+ ✓ src/lib/bulkSelection.test.ts (6 tests) 266ms
+ ✓ src/lib/clipboard.test.ts (4 tests) 262ms
+ ✓ src/lib/sessionContext.test.ts (3 tests) 257ms
+ ✓ src/modules/alerts/alertPresentation.test.ts (4 tests) 257ms
+ ✓ src/modules/matters/matterEditing.test.ts (5 tests) 257ms
+
+ Test Files  97 passed (97)
+      Tests  548 passed (548)
+   Start at  12:32:56
+   Duration  306.68s (transform 7.62s, setup 1.00s, import 162.76s, tests 93.12s, environment 37.09s)
+
+EXIT 0

@@ -10,7 +10,7 @@
 
 **Critérios de conclusão:** contrato de entrada e saída igual ao original (nomes, status, mensagens); isolamento por escritório; permissões por perfil; importação CSV e exportação XLSX; mesclagem com todos os vínculos.
 
-**Testes:** `tests/Feature/ContactsTest.php`, 8 testes e 49 asserções aprovados: criação e formato JSON, validação com `fieldErrors`, 404 de outro escritório, sessão e CSRF, permissões, notificações e parâmetros repetidos, mesclagem, importação e exportação.
+**Testes:** `tests/Feature/ContactsTest.php`, 10 testes e 68 asserções aprovados (os dois últimos: conteúdo e formatação da planilha, e memória no teto): criação e formato JSON, validação com `fieldErrors`, 404 de outro escritório, sessão e CSRF, permissões, notificações e parâmetros repetidos, mesclagem, importação e exportação.
 
 **Divergências:** nenhuma identificada.
 
@@ -18,4 +18,4 @@
 
 ## Pendências
 
-- **Exportação no teto de 20.000 contatos.** *Comportamento atual:* `GET /contacts/export` recusa acima de 20.000 com `EXPORT_LIMIT_EXCEEDED` (como o original) e monta a planilha inteira em memória. *Risco:* baixo a médio; medido na §10 da revisão funcional. *Próximo passo:* ver a recomendação da §10.
+Nenhuma pendência aberta. A exportação no teto de 20.000 contatos (recusa acima com `EXPORT_LIMIT_EXCEEDED`, como o original) passou a ler os contatos em blocos e gravar a planilha em streaming (`Core/Support/XlsxStream`): pico de 13 MB, antes 315 MB (§11 da revisão funcional; `ContactsTest::test_exportacao_no_teto_cabe_com_folga_na_memoria`).

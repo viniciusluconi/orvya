@@ -89,16 +89,15 @@ Não portados aqui: `activities.seed` (o seed de demonstração não roda no amb
 1. **`AlertsService::onModuleInit`** (separação dos avisos antigos de audiência): o original roda ao iniciar a API; aqui roda ao fim de `php artisan orvya:setup`. Mesmo efeito, testado.
 2. **SSE**: a phpredis só devolve o controle por tempo de leitura, então a assinatura é refeita a cada 5 s e o servidor envia um comentário `:` nesse intervalo para perceber a saída do cliente. Uma mensagem publicada entre duas assinaturas pode se perder; a tela recarrega os dados ao reconectar. O cabeçalho sai como `Cache-Control: no-cache, no-transform, private` (o Symfony acrescenta `private`).
 3. **Vários arquivos no mesmo envio**: resolvido pelo REV-003 (`Core/Http/Multipart.php`): o campo `files` repetido sem colchetes vira lista, como no multer. Conferido pela tela em 10/11/2026: três anexos enviados de uma vez numa atividade e dois na conclusão foram todos gravados e baixados do MinIO.
-4. **Defeitos do original reproduzidos** (análise e proposta na §10 da revisão funcional; dependem de aprovação): o encaixe automático na coluna "A Fazer" na criação por `POST /activities` nunca roda, e comentar em registro (`RECORD`) mencionando ou avisando alguém responde 500. Ver pendências.
+4. **Defeitos do original corrigidos com aprovação** (§11 da revisão funcional): o encaixe automático na coluna "A Fazer" na criação por `POST /activities` agora roda quando os campos de kanban não vêm (`null` explícito continua fora do kanban), e comentar em registro (`RECORD`) mencionando ou avisando alguém não responde mais 500.
 
 ## Pendências
 
 Situação conferida em 10/11/2026. Resolvido e retirado desta lista: os relatórios financeiros (os serviços existem; no demo `cash-flow` conta e imprime e `charges`/`statement` respondem 422 tratado sem conta credenciada; coberto em `ReportsTest`), o envio de vários anexos (REV-003) e as telas, conferidas no navegador com Playwright (área de trabalho, listas, CRM, kanban, agenda, workflows, relatórios, dashboards, alertas e busca, para os quatro perfis do Silva e o coordenador do Oliveira, sem erro de console nem resposta 4xx/5xx; §10 da revisão funcional).
 
-- **Comentário com menção ou aviso em registro (`RECORD`) responde 500.** *Comportamento atual:* `ALERT_CATEGORY_OF` não tem `RECORD`, a categoria vai nula para `Alert.category` (NOT NULL) e o INSERT falha; o comentário já foi gravado, então a pessoa vê erro e, se repetir, duplica o comentário. *Risco:* médio. *Próximo passo:* aprovar a correção proposta na §10 da revisão (categoria `TASK` para registros) e o teste que a acompanha.
-- **Encaixe automático no kanban nunca roda em `POST /activities`.** *Comportamento atual:* o esquema entrega `kanbanColumnId: null` mesmo quando o campo não vem, e a regra só vale com a chave ausente; as atividades criadas ao tratar publicação, por outro caminho, entram em "A Fazer". *Risco:* baixo (o frontend sempre envia o campo; afeta clientes de API e a coerência entre os dois caminhos). *Próximo passo:* decisão na §10.
-- **Audiência criada ao tratar publicação fica com `dueDate` nulo.** *Risco:* médio (fica fora do resumo diário e dos contadores por `dueDate`). *Próximo passo:* decisão na §10.
-- **`/app/integrations` pede `/financial/accounts` a quem não tem acesso financeiro** (código da tela igual ao original). *Comportamento atual:* 403 no console; a tela mostra "Não configurada" e segue funcionando. *Risco:* baixo (ruído no console e uma requisição inútil). *Próximo passo:* `useAccounts(canFinance)` em `IntegrationsPage.tsx`, se o responsável aprovar mexer no frontend herdado.
+Corrigidos com aprovação em 10/11/2026 (§11 da revisão funcional): comentário com menção em registro (categoria `TASK`, comentário e avisos no mesmo commit), encaixe automático em "A Fazer" em `POST /activities` sem os campos de kanban, `dueDate` da audiência e do evento criados ao tratar publicação (com migration para as antigas) e a tela de integrações pedindo contas a quem não tem acesso financeiro.
+
+Nenhuma pendência aberta neste módulo.
 
 ## Arquivos fora do escopo
 
