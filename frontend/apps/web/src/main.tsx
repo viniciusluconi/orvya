@@ -13,7 +13,6 @@ import { sessionContext } from './lib/sessionContext';
 import { initializeAppTheme, syncAppThemeRoute } from './lib/theme';
 import { installFocusIntent } from './lib/focusIntent';
 
-// Sem aviso de privacidade no app (decisão do responsável): as medições opcionais de aquisição não são ativadas.
 initializeAppTheme();
 installFocusIntent();
 

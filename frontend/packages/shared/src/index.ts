@@ -15,4 +15,3 @@ export * from './notices';
 export * from './court-hearings';
 export * from './planPricing';
 export * from './uploads';
-export * from './acquisition';

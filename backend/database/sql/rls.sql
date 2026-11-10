@@ -679,4 +679,3 @@ BEGIN
   END LOOP;
 END $$;
 
-REVOKE ALL ON "AcquisitionVisitor", "ConversionOutbox" FROM orvya_app;

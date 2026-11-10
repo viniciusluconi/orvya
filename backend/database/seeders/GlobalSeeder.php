@@ -15,7 +15,6 @@ use App\Models\PlanAddon;
 use App\Models\PlanPrice;
 use App\Models\StakeholderRole;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Carbon;
 
 /**
  * Seed global idempotente: órgãos, qualificações em pares, feriados nacionais 2024–2030, planos, flags e configurações.
@@ -169,7 +168,6 @@ class GlobalSeeder extends Seeder
 
         // O catálogo pertence à instalação; atualizações não recriam planos e preços removidos.
         $initialPlans = Plan::admin()->count() === 0 ? self::PLANS : [];
-        $promoEndsAt = Carbon::parse('2026-12-01T03:00:00.000Z')->utc();
         foreach ($initialPlans as $i => [$code, $name, $users, $gb, $credits, $pubs, $monthly, $yearly]) {
             $features = ['signatures' => true, 'financial' => $monthly > 0, 'kanban' => true, 'workflows' => true, 'publications' => $pubs > 0, 'customerPortal' => $monthly > 0, 'billing' => true];
             $plan = Plan::upsertOne(['code' => $code], [
@@ -178,11 +176,9 @@ class GlobalSeeder extends Seeder
                 'highlightTag' => $code === 'SMART' ? 'Mais escolhido pelos escritórios' : null, 'isPublic' => true, 'trialDays' => 10,
             ], [], 'admin');
             if (PlanPrice::admin()->where('planId', $plan->id)->count() === 0) {
-                $campaign = static fn (int $value, string $factor) => $value > 0 && Carbon::now()->lt($promoEndsAt)
-                    ? ['promoValue' => bcmul((string) $value, $factor, 2), 'promoEndsAt' => $promoEndsAt] : [];
                 PlanPrice::insertRows([
-                    ['planId' => $plan->id, 'cycle' => 'MONTHLY', 'value' => (string) $monthly] + $campaign($monthly, '0.8'),
-                    ['planId' => $plan->id, 'cycle' => 'YEARLY', 'value' => (string) $yearly] + $campaign($yearly, '0.5'),
+                    ['planId' => $plan->id, 'cycle' => 'MONTHLY', 'value' => (string) $monthly],
+                    ['planId' => $plan->id, 'cycle' => 'YEARLY', 'value' => (string) $yearly],
                 ], 'admin');
                 if ($monthly > 0) {
                     PlanAddon::insertRows([

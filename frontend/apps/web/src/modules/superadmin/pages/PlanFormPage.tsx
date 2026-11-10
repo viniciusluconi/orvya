@@ -13,7 +13,6 @@ import { money } from '@/lib/format';
 import { applyApiErrors } from '@/lib/forms';
 import { ErrorCard, useOperationToast, useSaPerms, type OperationTracking } from '../ui';
 import { annualInfo, type PlanAdmin } from '../billing/shared';
-import { BLACK_NOVEMBER_END } from '../../../../../../packages/ui/promotions/black-november.mjs';
 
 // Formulário de plano — doc 05 §4.5.
 
@@ -211,15 +210,6 @@ export default function PlanFormPage() {
   const y = watch('yearly');
   const promoOpen = promoManual ?? (!!watch('monthlyPromoUntil') || !!watch('yearlyPromoUntil'));
   const ai = annualInfo(effectivePlanPromo({ promoValue: watch('monthlyPromo'), promoEndsAt: promoEnd(watch('monthlyPromoUntil')) }) ?? m, effectivePlanPromo({ promoValue: watch('yearlyPromo'), promoEndsAt: promoEnd(watch('yearlyPromoUntil')) }) ?? y);
-  const applyBlackNovember = () => {
-    for (const [cycle, factor] of [['monthly', .8], ['yearly', .5]] as const) {
-      const base = Number(form.getValues(cycle));
-      if (base > 0) {
-        form.setValue(`${cycle}Promo`, (Math.round(Math.round(base * 100) * factor) / 100).toFixed(2), { shouldDirty: true });
-        form.setValue(`${cycle}PromoUntil`, '2026-11-30', { shouldDirty: true });
-      }
-    }
-  };
   const num = (name: keyof FormValues, label: string, opts: { min?: number; step?: string; required?: boolean } = {}) => (
     <Field label={label} required={opts.required ?? true} hint={name==='monitoredLawsuits'?'Quantidade de CNJs distintos acompanhados ao mesmo tempo. Zero desabilita; pesquisas não consomem vagas.':undefined} error={err(name)} htmlFor={`pl-${name}`}>
       <TextInput id={`pl-${name}`} type="number" min={opts.min ?? 0} step={opts.step ?? '1'} disabled={ro} invalid={!!err(name)} {...register(name)} />
@@ -283,11 +273,6 @@ export default function PlanFormPage() {
       <Card>
           <div className="stack-sm">
             {err('prices') && <span >{err('prices')}</span>}
-            <div className="rounded-lg border border-border bg-muted/40 p-4">
-              <p className="font-semibold">Black November 2026 · 50% no anual e 20% no mensal</p>
-              <p className="mt-1 text-sm text-foreground/75">Descontos sobre o preço de tabela de cada ciclo, válidos até 30/11/2026, às 23h59 (Brasília). A validade encerra automaticamente a oferta para novas contratações.</p>
-              {!ro && Date.now() < BLACK_NOVEMBER_END && <Button type="button" variant="outline" className="mt-3" onClick={applyBlackNovember}>Aplicar descontos da Black November</Button>}
-            </div>
             <FormRow>
               <Field label="Preço mensal" error={err('monthly')} hint="Deixe vazio se o ciclo não for oferecido.">
                 <Controller control={control} name="monthly" render={({ field }) => <MoneyInput aria-label="Preço mensal" invalid={!!err('monthly')} disabled={ro} value={field.value} onChange={field.onChange} />} />

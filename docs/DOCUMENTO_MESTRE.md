@@ -4,7 +4,7 @@ Reconstrução tecnológica do Orvya original (NestJS, Prisma, BullMQ) em Larave
 
 ## 1. Visão geral
 
-SaaS jurídico multiescritório em pt-BR: processos e casos, contatos, atendimentos, atividades e prazos, agenda, CRM, documentos, publicações, buscas e monitoramento processual, cálculos jurídicos, relatórios, financeiro, faturamento e cobranças (Asaas e Efí Bank), assinatura digital com selo PAdES e verificação pública, portal do cliente, painel Super Admin, assinaturas da plataforma, website institucional, central de ajuda e assistente Otto.
+SaaS jurídico multiescritório em pt-BR: processos e casos, contatos, atendimentos, atividades e prazos, agenda, CRM, documentos, publicações, buscas e monitoramento processual, cálculos jurídicos, relatórios, financeiro, faturamento e cobranças (Asaas e Efí Bank), assinatura digital com selo PAdES e verificação pública, portal do cliente, painel Super Admin, assinaturas da plataforma e central de ajuda (o website institucional e o assistente Otto foram removidos; ver seção 3).
 
 ## 2. Arquitetura
 
@@ -16,7 +16,6 @@ SaaS jurídico multiescritório em pt-BR: processos e casos, contatos, atendimen
 | Filas | BullMQ | Laravel Queue + Horizon, reserva renovada durante a execução; Scheduler com despachante que recupera crons perdidos |
 | Validação | Zod 4 compartilhado | Esquemas PHP com a mesma semântica (`App\Core\Validation`) |
 | Interface | React 19, Vite, shadcn/ui | Mesmo código |
-| Website | Gerador estático + Node | Mesmo código |
 | Geração de documentos | pdfkit, pdf-lib, docxtemplater, LibreOffice, sharp, ONNX, Tesseract | Mesmo código em `services/engine` (Node), sem regra de negócio |
 | Conectores judiciais | `search-api/engine` (19 mil linhas) | Mesmo código em `services/engine`, agendado pelo Laravel |
 | Navegador | `court-browser` (Chromium) | Mesmo serviço |
@@ -41,13 +40,17 @@ Código original: 765 rotas em 53 controllers, 126 models, 70 migrations, 67 job
 | Rotina jurídica | contacts, matters, consultations, activities, kanban, workflows, workspace, ical, alerts, dashboards, reports, search | [contatos](modulos/contatos.md), [processos](modulos/processos.md), [rotina](modulos/rotina.md) |
 | Documentos e publicações | documents, publications, monitors, search-api | ver `docs/modulos` |
 | Financeiro | financial, billing, charges, asaas, efi | ver `docs/modulos` |
-| Planos e aquisição | subscription, plans, coupons, acquisition | ver `docs/modulos` |
+| Planos | subscription, plans, coupons | ver `docs/modulos` |
 | Assinatura digital | signatures | ver `docs/modulos` |
 | Cálculos | calculations | ver `docs/modulos` |
 | Administração | superadmin, ops | ver `docs/modulos` |
 | Portal do cliente | portal | ver `docs/modulos` |
 
 **Removido:** o módulo `assistant` (assistente de IA Otto: chat do site, suporte por IA em `/app/support` e sua administração no Super Admin) não foi migrado e foi retirado por completo, por decisão do responsável pelo projeto: rotas, tabelas e tipos (migration `2026_11_10_000000_remove_ai_assistant`), campos de cupom e de escritório usados só por ele, templates de e-mail, rotas do nginx, o chat do website e os schemas compartilhados. O atendimento passa a ser por e-mail (suporte@orvya.net).
+
+**Removido:** o website institucional (`website/`, serviço `website` do compose, porta 81 do nginx, `WEBSITE_PORT`, `WEBSITE_URL` e os testes e capturas do site) foi retirado por completo, por decisão do responsável pelo projeto. Também saiu a campanha Black November 2026 por completo: faixa e contagem regressiva, painel do login, selos dos cards, botão do Super Admin e os preços promocionais que o seed criava. O preço promocional genérico dos planos (`promoValue` e `promoEndsAt`) continua, com a lógica em `packages/ui/promotions/plan-offer.mjs`.
+
+**Removido:** o rastreamento de aquisição e o painel de consentimento de cookies que o liberava foram retirados por completo, por decisão do responsável pelo projeto: módulo `acquisition` (8 rotas `public/acquisition*`, `acquisition/*` e `superadmin/acquisition`, crons `acquisition.deliver` e `acquisition.expire`), envio de conversões à Meta (`META_*`, pixel e Conversions API), tabelas `AcquisitionVisitor` e `ConversionOutbox`, gatilhos de ativação em `Contact`, `Matter` e `Activity`, colunas `acquisition`, `acquisitionVisitorId`, `acquisitionIntent`, `activatedAt` e `firstPurchaseAt` de `Tenant` (migration `2026_11_10_100000_remove_acquisition_tracking`), a linha correspondente do `rls.sql`, o campo `conversions` das respostas de cadastro, o card de primeiros passos, a intenção de plano guardada no navegador, o relatório e os filtros de origem no Super Admin, `packages/ui/acquisition` e `packages/shared/src/acquisition.ts`. A Política de Privacidade passa a dizer que o Orvya não usa cookies de análise, de publicidade nem pixels de terceiros. Continuam os campos `signupSources` e `signupSourceOther` do usuário ("Como conheceu o Orvya", aceitos pela API de cadastro e exibidos no Super Admin): são dados informados pela pessoa, não rastreamento. Eles eram preenchidos pelo card de primeiros passos, que saiu.
 
 ## 4. Regras de negócio
 
@@ -59,7 +62,7 @@ A fonte das regras é o código. Regras transversais já implementadas no núcle
 
 ## 6. Modelo de dados
 
-126 tabelas em `database/prisma/schema.prisma`, nos domínios: plataforma, infraestrutura, referência global, escritório e acesso, contatos, processos e atendimentos, atividades e kanban, documentos, faturamento e financeiro, publicações e monitoramento, cálculos, cupons, assistente e aquisição. 76 tabelas têm `tenantId`; 66 têm filtro automático por escritório, e as demais são tratadas por caminhos administrativos, como no original. Identificadores cuid, nomes de tabela e coluna em PascalCase/camelCase, e todos os triggers e funções são os das migrations originais.
+124 tabelas em `database/prisma/schema.prisma`, nos domínios: plataforma, infraestrutura, referência global, escritório e acesso, contatos, processos e atendimentos, atividades e kanban, documentos, faturamento e financeiro, publicações e monitoramento, cálculos, cupons, assistente e aquisição. 76 tabelas têm `tenantId`; 66 têm filtro automático por escritório, e as demais são tratadas por caminhos administrativos, como no original. Identificadores cuid, nomes de tabela e coluna em PascalCase/camelCase, e todos os triggers e funções são os das migrations originais.
 
 ## 7. Contratos de API
 
@@ -71,7 +74,7 @@ Prefixo `/api/v1`, mesmos métodos e formatos: sessão por cookie opaco `orvya_s
 
 ## 9. Integrações
 
-Asaas, Efí Bank (cobranças e Pix), Google (login e Maps), OpenAI e Anthropic (assistente), Meta Conversions API, SMTP, S3 compatível, PAdES e carimbo do tempo, fontes judiciais (Comunica CNJ, DataJud, JUS.BR, tribunais), provedor de CAPTCHA configurável no painel, Banco Central, IBGE, IPEA e B3 (índices econômicos), agente de operações e terminal SSH do Super Admin. No ambiente local não há credenciais: Asaas opera em modo simulado e as demais integrações ficam desconectadas.
+Asaas, Efí Bank (cobranças e Pix), Google (login e Maps), OpenAI e Anthropic (assistente), SMTP, S3 compatível, PAdES e carimbo do tempo, fontes judiciais (Comunica CNJ, DataJud, JUS.BR, tribunais), provedor de CAPTCHA configurável no painel, Banco Central, IBGE, IPEA e B3 (índices econômicos), agente de operações e terminal SSH do Super Admin. No ambiente local não há credenciais: Asaas opera em modo simulado e as demais integrações ficam desconectadas.
 
 ## 10. Organização
 
@@ -79,7 +82,6 @@ Asaas, Efí Bank (cobranças e Pix), Google (login e Maps), OpenAI e Anthropic (
 orvya-php/
 ├── backend/            Laravel: app/Core (fundação), app/Modules/<Modulo>, app/Models (gerados), database/sql
 ├── frontend/           apps/web e packages (ui, tokens, shared)
-├── website/            site institucional
 ├── services/           engine (Node), court-browser, pades (Java), ops-agent
 ├── infra/              Dockerfiles, nginx, php, postgres
 ├── scripts/            orvya.ps1, orvya.sh, tools (geradores e matriz)
@@ -91,7 +93,7 @@ orvya-php/
 
 ## 11. Reaproveitado e reimplementado
 
-**Copiado:** `apps/web`, `packages/*`, `apps/website`, `services/pades`, `apps/ops-agent`, `e2e`, migrations SQL e `rls.sql`, e os geradores e conectores Node listados na seção 2.
+**Copiado:** `apps/web`, `packages/*`, `services/pades`, `apps/ops-agent`, `e2e`, migrations SQL e `rls.sql`, e os geradores e conectores Node listados na seção 2.
 
 **Reimplementado em PHP:** núcleo (`core/`), todos os controllers, services e regras de negócio dos módulos, validações, jobs, agendamentos e seeds.
 

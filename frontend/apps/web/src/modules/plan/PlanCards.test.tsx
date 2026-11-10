@@ -8,15 +8,15 @@ import { PlanCards, type PlanCardData } from './PlanCards';
 const plan: PlanCardData = {
   id: 'essential', code: 'ESSENCIAL', name: 'Essencial', maxUsers: 2, storageBytes: '1073741824', monitoredLawsuits: 100, publicationNames: 1, addons: [],
   prices: {
-    MONTHLY: { value: '119.00', promoValue: '95.20', promoEndsAt: '2026-12-01T03:00:00.000Z' },
-    YEARLY: { value: '1428.00', promoValue: '714.00', promoEndsAt: '2026-12-01T03:00:00.000Z' },
+    MONTHLY: { value: '119.00', promoValue: '95.20', promoEndsAt: '2027-03-01T03:00:00.000Z' },
+    YEARLY: { value: '1428.00', promoValue: '714.00', promoEndsAt: '2027-03-01T03:00:00.000Z' },
   },
 };
 const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.setSystemTime(new Date('2026-11-04T12:00:00Z'));
+  vi.setSystemTime(new Date('2027-02-10T12:00:00Z'));
   vi.spyOn(api, 'get').mockResolvedValue([plan]);
 });
 afterEach(() => { cleanup(); client.clear(); vi.restoreAllMocks(); vi.useRealTimers(); });
@@ -30,11 +30,13 @@ it('exibe o percentual correto ao alternar entre os ciclos', () => {
   expect(screen.queryByText('Economize 50%')).toBeNull();
 });
 it('encerra a oferta em uma vitrine já aberta e preserva o selo do plano atual', () => {
-  vi.setSystemTime(new Date('2026-12-01T02:59:59Z'));
+  vi.setSystemTime(new Date('2027-03-01T02:59:59Z'));
   const view = render(<PlanCards plans={[plan]} cycle="YEARLY" currentCode="ESSENCIAL" currentCycle="YEARLY" />, { wrapper });
-  expect(view.container.querySelector('.bn-plan-card')).not.toBeNull();
+  expect(view.container.querySelector('[data-plan-savings]')).not.toBeNull();
+  expect(screen.getByText(/^De/)).toBeTruthy();
   act(() => { vi.advanceTimersByTime(1000); });
   expect(screen.queryByText(/Economize/)).toBeNull();
-  expect(view.container.querySelector('.bn-plan-card')).toBeNull();
+  expect(view.container.querySelector('[data-plan-savings]')).toBeNull();
+  expect(screen.queryByText(/^De/)).toBeNull();
   expect(screen.getByText('Plano atual')).toBeTruthy();
 });

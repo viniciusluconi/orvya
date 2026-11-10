@@ -1,4 +1,3 @@
-import { prepareAcquisition } from '../../../../packages/ui/acquisition/browser.mjs';
 import { useRef, useState, type MouseEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { CircleAlertIcon } from '@orvya/ui/icons';
@@ -69,7 +68,6 @@ export function GoogleButton({ purpose = 'LOGIN', label = 'Fazer login com o Goo
       lock.current = true;
       event.preventDefault();
       setBusy(true);
-      await prepareAcquisition();
       window.location.assign(`/api/v1/auth/google/start?${q}`);
     },
   };

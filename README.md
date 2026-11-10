@@ -6,7 +6,7 @@ Reconstrução do Orvya em Laravel 13 e PHP 8.4, com a mesma interface React, o 
 
 - Docker Desktop com Docker Compose v2.
 - Memória do Docker: 4 GB recomendados para todos os serviços (Chromium e Java incluídos). Com 2,35 GB a pilha sobe, mas evite rodar builds e testes ao mesmo tempo.
-- Portas livres em `127.0.0.1`: 8088 (aplicativo), 8089 (website), 18025 (Mailpit) e 19001 (console do MinIO). Todas podem ser alteradas no `.env`.
+- Portas livres em `127.0.0.1`: 8088 (aplicativo), 18025 (Mailpit) e 19001 (console do MinIO). Todas podem ser alteradas no `.env`.
 
 Não é preciso ter PHP, Composer ou Node instalados: tudo roda em contêineres.
 
@@ -29,7 +29,6 @@ O primeiro início cria `.env` com segredos locais aleatórios, constrói as ima
 | Endereço | Conteúdo |
 | --- | --- |
 | http://localhost:8088 | Aplicativo (escritório em `/app`, Super Admin em `/superadmin`, portal em `/portal`) |
-| http://localhost:8089 | Website institucional e central de ajuda |
 | http://localhost:8088/horizon | Painel das filas (sessão de Super Admin com área Operação) |
 | http://localhost:18025 | Mailpit: todos os e-mails enviados (convites, códigos, redefinições) |
 | http://localhost:19001 | Console do MinIO (usuário `orvya`, senha `S3_SECRET_KEY` do `.env`) |
@@ -77,7 +76,7 @@ Comandos operacionais equivalentes ao CLI original: `artisan orvya:cli monitorin
 
 | Serviço | Papel |
 | --- | --- |
-| `nginx` | SPA React (compilada, ou o Vite do `web-dev` em desenvolvimento) e proxy para o PHP-FPM e o website |
+| `nginx` | SPA React (compilada, ou o Vite do `web-dev` em desenvolvimento) e proxy para o PHP-FPM |
 | `web-dev` | Somente em desenvolvimento: Vite com HMR e React Fast Refresh |
 | `app` | PHP-FPM: API Laravel (pool comum e pool de conexões longas) |
 | `horizon` | Workers das filas |
@@ -88,7 +87,6 @@ Comandos operacionais equivalentes ao CLI original: `artisan orvya:cli monitorin
 | `realtime` | Node: tempo real (SSE de alertas) sem um processo PHP por conexão; a autorização fica no PHP |
 | `court-browser` | Chromium para conectores judiciais |
 | `pades` | Java: selo PAdES da assinatura digital |
-| `website` | Site institucional |
 
 ## Testes
 
@@ -101,17 +99,17 @@ O primeiro prepara o banco `orvya_test` (o mesmo contêiner Postgres, banco sepa
 
 - **Paridade com o original:** `tests/Feature/ParidadeContratosTest.php` compara os schemas PHP com as respostas dos schemas zod originais e a validação de URL com o parser WHATWG do Node, sem precisar de Node no CI. As fixtures ficam em `tests/Fixtures/zod-parity` e são regeneradas com `python3 scripts/tools/zod-parity/generate.py`.
 - **Relay de tempo real:** `node --test services/realtime/test.mjs`.
-- **Frontend:** o vitest não cabe no limite de memória do `web-dev`. Rode num contêiner descartável, montando também o site (teste de ícones) e o `infra/` (testes de nginx do `shared`):
+- **Frontend:** o vitest não cabe no limite de memória do `web-dev`. Rode num contêiner descartável, montando também o `infra/` (testes de nginx do `shared`):
 
 ```bash
-docker run --rm --memory 3g --volumes-from orvya-php-web-dev-1 -v "$PWD/website:/website:ro" -v "$PWD/infra:/infra:ro" -w /repo/apps/web node:22-bookworm-slim node_modules/.bin/vitest run --maxWorkers=1
+docker run --rm --memory 3g --volumes-from orvya-php-web-dev-1 -v "$PWD/infra:/infra:ro" -w /repo/apps/web node:22-bookworm-slim node_modules/.bin/vitest run --maxWorkers=1
 ```
 
 Matriz de cobertura (Docker em execução): `node scripts/tools/coverage.mjs`.
 
 ## Outro servidor
 
-Defina no `.env`: `APP_ENV=production`, `APP_DEBUG=false`, `COMPOSER_DEV=0`, `PHP_OPCACHE_VALIDATE=0`, `APP_URL` e `WEBSITE_URL` em HTTPS, credenciais próprias e `ASAAS_SIMULATION_ENABLED=false`. Em produção não há seed de demonstração. Termine o TLS em um proxy reverso à frente do `nginx`.
+Defina no `.env`: `APP_ENV=production`, `APP_DEBUG=false`, `COMPOSER_DEV=0`, `PHP_OPCACHE_VALIDATE=0`, `APP_URL` em HTTPS, credenciais próprias e `ASAAS_SIMULATION_ENABLED=false`. Em produção não há seed de demonstração. Termine o TLS em um proxy reverso à frente do `nginx`.
 
 ## Integrações
 

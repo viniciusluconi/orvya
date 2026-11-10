@@ -18,7 +18,6 @@ use App\Core\Shared\Password;
 use App\Core\Shared\Permissions;
 use App\Core\Support\Crypto;
 use App\Core\Support\Js;
-use App\Models\ConversionOutbox;
 use App\Models\FeatureFlag;
 use App\Models\InstallationState;
 use App\Models\LoginChallenge;
@@ -30,7 +29,6 @@ use App\Models\Session;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\UserPreference;
-use App\Modules\Acquisition\AcquisitionService;
 use App\Modules\Subscription\BillingUtil;
 use App\Modules\Tenants\PlanLimitsService;
 use App\Modules\Tenants\TenantProvisioningService;
@@ -787,7 +785,6 @@ class AuthService
 
         return $this->beginOfficeSignup([
             'officeName' => $officeName !== '' ? $officeName : mb_substr('Escritório de '.$input['name'], 0, 120),
-            'acquisitionVisitorId' => AcquisitionService::acquisitionVisitorId($req),
             'user' => $user,
         ]);
     }
@@ -837,7 +834,7 @@ class AuthService
     /**
      * Nenhuma identidade ou sessão é criada antes da confirmação do código.
      *
-     * @param array{officeName: string, user: array<string, mixed>, acquisitionVisitorId?: ?string} $input
+     * @param array{officeName: string, user: array<string, mixed>} $input
      * @return array{token: string, email: string, expiresAt: Carbon, resendAt: Carbon}
      */
     public function beginOfficeSignup(array $input): array
@@ -901,7 +898,7 @@ class AuthService
         return ['token' => $token, 'email' => $pending->email, 'expiresAt' => $pending->expiresAt, 'resendAt' => $pending->sentAt->copy()->addMilliseconds(60000)];
     }
 
-    /** @return array{redirectTo: string, conversions: list<array<string, mixed>>} */
+    /** @return array{redirectTo: string} */
     public function verifySignup(Request $req, string $token, string $code): array
     {
         $tokenHash = Crypto::sha256($token);
@@ -934,12 +931,9 @@ class AuthService
                 $sessionId = $this->sessions->idFromRequest($req);
                 $session = $sessionId ? Session::admin()->find($sessionId) : null;
                 $hasSession = $session?->userId === $identity->id && $session->tenantId === $pending->completedTenantId && ! $session->revokedAt && $session->expiresAt->gt(Carbon::now());
-                $rows = ConversionOutbox::admin()->where('tenantId', $pending->completedTenantId)->whereIn('eventName', ['CompleteRegistration', 'StartTrial'])->get();
-
                 return [
                     'userId' => $pending->completedUserId, 'tenantId' => $pending->completedTenantId, 'sessionId' => $hasSession ? $session->id : null,
                     'redirectTo' => $hasSession ? '/app/workspace' : '/login?signup=confirmed',
-                    'conversions' => $rows->map(static fn ($row) => ['event_name' => $row->eventName, 'event_id' => $row->id, 'marketingAllowed' => $row->status !== 'SUPPRESSED'])->all(),
                 ];
             }
             Db::admin()->statement('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ['signup-email:'.$pending->email]);
@@ -958,14 +952,13 @@ class AuthService
             }
             $input['user']['emailVerifiedAt'] = Carbon::now();
             ['user' => $user, 'tenant' => $tenant] = $this->provisionOffice($input, $claimed?->id);
-            $conversions = AcquisitionService::recordRegistration($tenant, $input['acquisitionVisitorId'] ?? null);
             $session = $this->sessions->create($req, ['userId' => $user->id, 'tenantId' => $tenant->id], function (Closure $write) use (&$writeCookie) {
                 $writeCookie = $write;
             });
             User::admin()->where('id', $user->id)->update(['lastLoginAt' => Carbon::now(), 'lastTenantId' => $tenant->id]);
             PendingSignup::admin()->where('id', $pending->id)->update(['completedTenantId' => $tenant->id, 'completedUserId' => $user->id]);
 
-            return ['userId' => $user->id, 'tenantId' => $tenant->id, 'sessionId' => $session->id, 'redirectTo' => '/app/workspace', 'conversions' => $conversions];
+            return ['userId' => $user->id, 'tenantId' => $tenant->id, 'sessionId' => $session->id, 'redirectTo' => '/app/workspace'];
         });
         if (isset($result['error'])) {
             $message = $result['error'] === 'SIGNUP_CODE_INVALID' ? 'Código incorreto. Confira os seis dígitos.'
@@ -976,7 +969,7 @@ class AuthService
         $this->applyToCtx($result);
         $this->audit->log(['action' => 'tenant.signup', 'entity' => 'Tenant', 'entityId' => $result['tenantId'], 'after' => ['emailVerified' => true]]);
 
-        return ['redirectTo' => $result['redirectTo'], 'conversions' => $result['conversions']];
+        return ['redirectTo' => $result['redirectTo']];
     }
 
     /** @param array{userId: string, tenantId: string, sessionId: ?string} $result */
@@ -991,8 +984,8 @@ class AuthService
     /**
      * O Google já verificou o e-mail; o estado OAuth protegido fornece a identidade.
      *
-     * @param array{officeName: string, user: array<string, mixed>, acquisitionVisitorId?: ?string} $input
-     * @return array{redirectTo: string, conversions: list<array<string, mixed>>}
+     * @param array{officeName: string, user: array<string, mixed>} $input
+     * @return array{redirectTo: string}
      */
     public function completeGoogleOfficeSignup(Request $req, array $input): array
     {
@@ -1011,19 +1004,18 @@ class AuthService
             }
             $input['user']['emailVerifiedAt'] = Carbon::now();
             ['user' => $user, 'tenant' => $tenant] = $this->provisionOffice($input, $existing?->id);
-            $conversions = AcquisitionService::recordRegistration($tenant, $input['acquisitionVisitorId'] ?? null);
             $session = $this->sessions->create($req, ['userId' => $user->id, 'tenantId' => $tenant->id], function (Closure $write) use (&$writeCookie) {
                 $writeCookie = $write;
             });
             User::admin()->where('id', $user->id)->update(['lastLoginAt' => Carbon::now(), 'lastTenantId' => $tenant->id]);
 
-            return ['userId' => $user->id, 'tenantId' => $tenant->id, 'sessionId' => $session->id, 'redirectTo' => '/app/workspace', 'conversions' => $conversions];
+            return ['userId' => $user->id, 'tenantId' => $tenant->id, 'sessionId' => $session->id, 'redirectTo' => '/app/workspace'];
         });
         $writeCookie();
         $this->applyToCtx($result);
         $this->audit->log(['action' => 'tenant.signup', 'entity' => 'Tenant', 'entityId' => $result['tenantId'], 'after' => ['emailVerified' => true, 'provider' => 'GOOGLE']]);
 
-        return ['redirectTo' => $result['redirectTo'], 'conversions' => $result['conversions']];
+        return ['redirectTo' => $result['redirectTo']];
     }
 
     /** Cadastro de escritório aberto (GlobalSetting `signup.enabled`) e limite por IP. */

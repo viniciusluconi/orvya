@@ -260,12 +260,6 @@ model Tenant {
   practiceAreas      String[]
   status             TenantStatus           @default(TRIAL)
   trialEndsAt        DateTime?
-  acquisition        Json?
-  acquisitionConversions ConversionOutbox[]
-  acquisitionVisitorId String?
-  acquisitionIntent Json?
-  activatedAt DateTime?
-  firstPurchaseAt DateTime?
   suspendedAt        DateTime?
   suspendedReason    String?
   timezone           String                 @default("America/Sao_Paulo")
@@ -2757,44 +2751,4 @@ model CouponRedemption {
 
   @@unique([couponId, tenantId])
   @@index([tenantId])
-}
-
-// ----------------------------------------------------------------------------
-// ASSISTENTE DE IA DO SITE (plataforma; visitantes não têm escritório)
-// ----------------------------------------------------------------------------
-
-// Privados da plataforma. Toda leitura/escrita valida a sessão e o escritório no backend.
-
-// Platform-only consent ledger. No form values or legal content.
-model AcquisitionVisitor {
-  id String @id
-  consentDecided Boolean @default(false)
-  analytics Boolean @default(false)
-  marketing Boolean @default(false)
-  context Json?
-  intent Json?
-  expiresAt DateTime
-  updatedAt DateTime @updatedAt
-  signupStartedAt DateTime?
-  signupCompletedAt DateTime?
-  stages String[] @default([])
-}
-
-model ConversionOutbox {
-  id String @id
-  tenantId String
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  eventName String
-  occurredAt DateTime @default(now())
-  value Decimal? @db.Decimal(14, 2)
-  currency String?
-  transactionId String? @unique
-  status String @default("PENDING")
-  attempts Int @default(0)
-  attemptedAt DateTime?
-  acceptedAt DateTime?
-  metaConfirmedAt DateTime?
-  lastError String?
-  @@unique([tenantId, eventName])
-  @@index([status, occurredAt])
 }

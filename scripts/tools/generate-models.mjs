@@ -9,7 +9,7 @@ const outDir = path.join(root, 'backend/app/Models');
 const schema = fs.readFileSync(schemaPath, 'utf8');
 
 const enums = new Set([...schema.matchAll(/^enum\s+(\w+)\s*\{/gm)].map((m) => m[1]));
-const NOT_TENANT_SCOPED = new Set(['ConversionOutbox', 'Session', 'AuditLog', 'PlatformInvoice', 'Subscription', 'WebhookEvent', 'ReconciliationItem', 'OutboundMessage', 'Holiday', 'StakeholderRole']);
+const NOT_TENANT_SCOPED = new Set(['Session', 'AuditLog', 'PlatformInvoice', 'Subscription', 'WebhookEvent', 'ReconciliationItem', 'OutboundMessage', 'Holiday', 'StakeholderRole']);
 const RESERVED = new Set(['abstract', 'and', 'array', 'as', 'break', 'callable', 'case', 'catch', 'class', 'clone', 'const', 'continue', 'declare', 'default', 'do', 'echo', 'else', 'empty', 'enum', 'eval', 'exit', 'extends', 'final', 'finally', 'fn', 'for', 'foreach', 'function', 'global', 'goto', 'if', 'implements', 'include', 'instanceof', 'insteadof', 'interface', 'isset', 'list', 'match', 'namespace', 'new', 'null', 'or', 'print', 'private', 'protected', 'public', 'readonly', 'require', 'return', 'static', 'string', 'switch', 'throw', 'trait', 'try', 'unset', 'use', 'var', 'while', 'xor', 'yield', 'int', 'float', 'bool', 'object', 'mixed', 'void', 'never', 'iterable', 'parent', 'self', 'true', 'false']);
 const ELOQUENT_METHODS = new Set(['delete', 'save', 'update', 'push', 'fresh', 'refresh', 'replicate', 'is', 'isNot', 'getKey', 'load', 'touch', 'query', 'on', 'with', 'all', 'first', 'find', 'create', 'attributes', 'connection', 'table', 'relations', 'exists']);
 

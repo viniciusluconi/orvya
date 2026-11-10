@@ -25,11 +25,6 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property array $practiceAreas
  * @property string $status
  * @property \Illuminate\Support\Carbon|null $trialEndsAt
- * @property mixed|null $acquisition
- * @property string|null $acquisitionVisitorId
- * @property mixed|null $acquisitionIntent
- * @property \Illuminate\Support\Carbon|null $activatedAt
- * @property \Illuminate\Support\Carbon|null $firstPurchaseAt
  * @property \Illuminate\Support\Carbon|null $suspendedAt
  * @property string|null $suspendedReason
  * @property string $timezone
@@ -61,10 +56,6 @@ class Tenant extends Model
         'address' => JsonValue::class,
         'practiceAreas' => PgArray::class,
         'trialEndsAt' => 'datetime',
-        'acquisition' => JsonValue::class,
-        'acquisitionIntent' => JsonValue::class,
-        'activatedAt' => 'datetime',
-        'firstPurchaseAt' => 'datetime',
         'suspendedAt' => 'datetime',
         'storageUsedBytes' => BigIntString::class,
         'customLimits' => JsonValue::class,
@@ -85,11 +76,6 @@ class Tenant extends Model
     public function signatureEnvelopes(): HasMany
     {
         return $this->hasMany(SignatureEnvelope::class, 'tenantId', 'id');
-    }
-
-    public function acquisitionConversions(): HasMany
-    {
-        return $this->hasMany(ConversionOutbox::class, 'tenantId', 'id');
     }
 
     public function memberships(): HasMany

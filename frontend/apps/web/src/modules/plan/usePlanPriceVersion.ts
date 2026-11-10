@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { PlanCardData } from './PlanCards';
-/** Refresh precisely at any offer's expiry, including promotions after Black November. */
+/** Refresh precisely at any offer's expiry. */
 export function usePlanPriceVersion(plans: PlanCardData[]) {
   const [now, setNow] = useState(Date.now);
   const ends = plans.flatMap(plan => Object.values(plan.prices).map(price => price?.promoEndsAt)).filter(Boolean).sort().join('|');

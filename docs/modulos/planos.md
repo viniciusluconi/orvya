@@ -1,4 +1,6 @@
-# Módulo: planos, cupons, assinatura da plataforma e aquisição
+# Módulo: planos, cupons e assinatura da plataforma
+
+> O submódulo de aquisição (`modules/acquisition/*`, `packages/shared/src/acquisition.ts`) foi portado e depois removido por completo, junto com o painel de consentimento de cookies, por decisão do responsável pelo projeto (migration `2026_11_10_100000_remove_acquisition_tracking`; ver `docs/DOCUMENTO_MESTRE.md`). As linhas abaixo que o citam ficam como histórico da portabilidade.
 
 ## Origem e destino
 

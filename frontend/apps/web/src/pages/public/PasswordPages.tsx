@@ -1,5 +1,3 @@
-import { acquisitionStage, prepareAcquisition, trackConversions } from '../../../../../packages/ui/acquisition/browser.mjs';
-import { rememberPlanIntent } from '@/lib/planIntent';
 import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -186,7 +184,6 @@ export function AcceptInvitePage() {
 
 export function SignupPage() {
   const [params] = useSearchParams();
-  useEffect(() => rememberPlanIntent(params), [params]);
   const pub = usePublicSettings();
   const [pending, setPending] = useState<SignupChallenge | null>(readSignupChallenge);
   const onPending = (value: SignupChallenge | null) => { saveSignupChallenge(value); setPending(value); };
@@ -221,12 +218,10 @@ function PasswordSignupPage({ googleEnabled, onPending }: { googleEnabled: boole
       lock.current = true;
       void handleSubmit(async values => {
         setFailure('');
-        await prepareAcquisition();
-        void acquisitionStage('DETAILS_VALID');
         try {
           const pending = await api.post<SignupChallenge>('/auth/signup', values);
-          void acquisitionStage('CODE_SENT'); onPending(pending);
-        } catch (error) { applyApiErrors(error, setError, { error: setFailure }); void acquisitionStage('SUBMIT_ERROR'); }
+          onPending(pending);
+        } catch (error) { applyApiErrors(error, setError, { error: setFailure }); }
       })(event).finally(() => { lock.current = false; });
     }}>
       <FieldGroup className="gap-5">
@@ -260,12 +255,11 @@ function GoogleSignupPage({ notice }: { notice: boolean; onPending: (value: Sign
       if (lock.current) { event.preventDefault(); return; }
       lock.current = true;
       void handleSubmit(async values => {
-        setFailure(''); await prepareAcquisition();
+        setFailure('');
         try {
-          const result = await api.post<{ redirectTo: string; conversions: { event_name: string; event_id: string }[] }>('/auth/google/signup', values);
-          trackConversions(result.conversions);
+          const result = await api.post<{ redirectTo: string }>('/auth/google/signup', values);
           await refresh(); navigate(result.redirectTo, { replace: true });
-        } catch (error) { applyApiErrors(error, setError, { error: setFailure }); void acquisitionStage('SUBMIT_ERROR'); }
+        } catch (error) { applyApiErrors(error, setError, { error: setFailure }); }
       })(event).finally(() => { lock.current = false; });
     }}>
       <FieldGroup className="gap-5">

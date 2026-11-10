@@ -1,5 +1,5 @@
 /**
- * Exclusive expiry boundary, shared by the API, app and static website.
+ * Exclusive expiry boundary, shared by the API and the app.
  * @template T
  * @param {{ promoValue?: T | null, promoEndsAt?: Date | string | null }} price
  * @param {number} [now]

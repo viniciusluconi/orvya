@@ -20,7 +20,6 @@ use App\Core\Support\Js;
 use App\Models\Membership;
 use App\Models\Session;
 use App\Models\User;
-use App\Modules\Acquisition\AcquisitionService;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -213,7 +212,6 @@ class GoogleAuthService
             }
 
             return $this->redirectToGoogle($creds, [
-                'acquisitionVisitorId' => AcquisitionService::acquisitionVisitorId($req),
                 'purpose' => $q['purpose'],
                 'next' => $st['next'],
                 'remember' => ($q['remember'] ?? null) === '1' || ($q['remember'] ?? null) === 'true',
@@ -335,7 +333,7 @@ class GoogleAuthService
             if (! Js::truthy($this->settings->get('signup.enabled', false))) {
                 throw new GoogleFlowError('sem-conta');
             }
-            $pending = ['v' => 1, 'iat' => Js::now()] + $identity + ['acquisitionVisitorId' => $st['acquisitionVisitorId'] ?? AcquisitionService::acquisitionVisitorId($req)];
+            $pending = ['v' => 1, 'iat' => Js::now()] + $identity;
             $this->setCookie(self::GOOGLE_SIGNUP_COOKIE, $this->seal($pending), self::SIGNUP_MAX_AGE_MS);
 
             return ($st['purpose'] ?? null) === 'LOGIN' ? '/signup?google=1&aviso=sem-conta' : '/signup?google=1';
@@ -493,7 +491,6 @@ class GoogleAuthService
         ];
         $r = $this->auth->completeGoogleOfficeSignup($req, [
             'officeName' => $officeName !== '' ? $officeName : mb_substr('Escritório de '.$name, 0, 120),
-            'acquisitionVisitorId' => $p['acquisitionVisitorId'] ?? AcquisitionService::acquisitionVisitorId($req),
             'user' => $user,
         ]);
         $this->clearCookie(self::GOOGLE_SIGNUP_COOKIE);
