@@ -20,7 +20,8 @@ const current = JSON.parse(raw.slice(raw.indexOf('{"routes"')));
 const norm = (p) => p.replace(/^\/?api\/v1/, '').replace(/^\/?/, '/').replace(/\/$/, '').replace(/:[A-Za-z0-9_]+/g, '{}').replace(/\{[^}]+\}/g, '{}') || '/';
 const key = (method, p) => `${method} ${norm(p)}`;
 const moduleOf = (file) => /modules\/([^/]+)\//.exec(file)?.[1] ?? 'core';
-const excluded = (name) => (manual[name] ?? '').startsWith('fora do escopo');
+// Módulos removidos por decisão do responsável (estados.json) não entram nos totais nem nas listas de ausentes.
+const excluded = (name) => /^(fora do escopo|removido)/.test(manual[name] ?? '');
 const laravelByKey = new Map(current.routes.map((r) => [key(r.method, r.uri), r]));
 const FLAGS = ['public', 'noTenant', 'duringInstall', 'skipCsrf', 'allowReadOnly', 'allowImpersonationWrite', 'portal', 'anySession', 'office', 'platform'];
 
@@ -68,12 +69,17 @@ for (const j of declared) {
   if (!ok) missingJobs.push(`${j.name}${j.pattern ? ` (${j.pattern})` : ''}`);
 }
 
+const originModels = read('models.json').map((m) => m.name);
+const removedModels = new Set(manual.$modelosRemovidos ?? []);
+const modelsInScope = originModels.filter((n) => !removedModels.has(n));
+const missingModels = modelsInScope.filter((n) => !fs.existsSync(path.join(root, 'backend', 'app', 'Models', `${n}.php`)));
+
 const state = (name, m) => manual[name] ?? (m.done === 0 ? 'não iniciado' : m.done < m.total || m.mismatch ? 'em implementação' : 'implementado');
 let md = '# Matriz de cobertura\n\nGerada por `scripts/tools/coverage.mjs`: compara as rotas e jobs do código original com os registrados no Laravel. Estados: não iniciado, em implementação, implementado, validado ou bloqueado. "Validado" depende de testes executados e é definido em `docs/inventario/estados.json`.\n\n';
 const totals = [...modules.entries()].filter(([name]) => !excluded(name)).map(([, m]) => m).reduce((a, m) => ({ total: a.total + m.total, done: a.done + m.done, mismatch: a.mismatch + m.mismatch }), { total: 0, done: 0, mismatch: 0 });
 const outOfScope = [...modules.entries()].filter(([name]) => excluded(name));
-if (outOfScope.length) md += `**Fora do escopo:** ${outOfScope.map(([name, m]) => `${name} (${m.total} rotas)`).join(', ')}; não entram nos totais.\n\n`;
-md += `**Rotas:** ${totals.done} de ${totals.total} presentes; ${totals.mismatch} com divergência de autorização ou status. **Jobs:** ${declared.length - missingJobs.length} de ${declared.length} registrados. **Models:** 126 de 126 gerados.\n\n`;
+if (outOfScope.length) md += `**Removido:** ${outOfScope.map(([name, m]) => `${name} (${m.total} rotas)`).join(', ')} e ${removedModels.size} models desses módulos; não entram nos totais.\n\n`;
+md += `**Rotas:** ${totals.done} de ${totals.total} presentes; ${totals.mismatch} com divergência de autorização ou status. **Jobs:** ${declared.length - missingJobs.length} de ${declared.length} registrados. **Models:** ${modelsInScope.length - missingModels.length} de ${modelsInScope.length} gerados.\n\n`;
 md += '| Módulo | Rotas originais | Presentes | Divergências | Estado |\n| --- | ---: | ---: | ---: | --- |\n';
 for (const [name, m] of [...modules.entries()].sort()) md += `| ${name} | ${m.total} | ${m.done} | ${m.mismatch} | ${state(name, m)} |\n`;
 const section = (title, list) => { md += `\n## ${title} (${list.length})\n\n`; md += list.length ? list.map((x) => `- \`${x}\``).join('\n') + '\n' : 'Nenhum.\n'; };
@@ -81,5 +87,6 @@ section('Rotas ausentes', missing);
 section('Divergências de autorização ou status', mismatched);
 section('Rotas sem correspondente no original', extras);
 section('Jobs ausentes ou com agendamento diferente', missingJobs);
+section('Models sem classe', missingModels);
 fs.writeFileSync(path.join(docs, 'MATRIZ_DE_COBERTURA.md'), md);
-console.log(JSON.stringify({ ...totals, missing: missing.length, extras: extras.length, jobsMissing: missingJobs.length }));
+console.log(JSON.stringify({ ...totals, missing: missing.length, extras: extras.length, jobsMissing: missingJobs.length, modelsMissing: missingModels.length }));
