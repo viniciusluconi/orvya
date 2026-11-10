@@ -99,6 +99,32 @@ class SubscriptionTest extends TestCase
         $t2['client']->post('/subscription/checkout', $this->corpo())->assertStatus(409);
     }
 
+    /**
+     * Defeito do original corrigido (§13 da revisão funcional): com preço negociado num ciclo que o catálogo do plano
+     * não tem, a prévia lia o preço de tabela ausente (`prices.find(...)!.value`) e respondia 500. Agora responde 422
+     * no campo `cycle`, pela rota do escritório e pela do Super Admin, sem gravar nada.
+     */
+    public function test_previa_com_preco_negociado_em_ciclo_fora_do_catalogo_responde_422(): void
+    {
+        $plan = $this->planoFixture('NEG', '100.00');
+        $plan->update(['isPublic' => true, 'isActive' => true]);
+        $t = $this->trial();
+        $this->sub($t)->update(['planId' => $plan->id, 'cycle' => 'YEARLY', 'customPrice' => '900.00']);
+        $antes = $this->sub($t)->updatedAt;
+        $sa = $this->createSuperAdmin();
+        $body = ['planCode' => $plan->code, 'cycle' => 'YEARLY'];
+        foreach ([$t['client']->post('/subscription/checkout/preview', $body), $sa['client']->post("/superadmin/subscriptions/{$this->sub($t)->id}/checkout/preview", $body)] as $r) {
+            $r->assertStatus(422)
+                ->assertJsonPath('error.code', 'VALIDATION_ERROR')
+                ->assertJsonPath('error.details.fieldErrors.0.path', 'cycle')
+                ->assertJsonPath('error.details.fieldErrors.0.message', 'Este plano não tem preço de tabela neste ciclo. Escolha outro ciclo ou fale com o suporte.');
+        }
+        $this->assertEquals($antes, $this->sub($t)->updatedAt);
+        $this->assertSame(0, PlatformInvoice::admin()->where('tenantId', $t['tenant']->id)->count());
+        // O ciclo que tem linha no catálogo segue com a prévia normal.
+        $t['client']->post('/subscription/checkout/preview', ['planCode' => $plan->code, 'cycle' => 'MONTHLY'])->assertOk()->assertJsonPath('value', '100.00');
+    }
+
     public function test_checkout_valida_documento(): void
     {
         $t = $this->trial();
