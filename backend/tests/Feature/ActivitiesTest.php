@@ -373,6 +373,26 @@ class ActivitiesTest extends TestCase
         $this->assertSame(0, Comment::admin()->where('activityId', $t)->where('kind', 'MANUAL')->count());
     }
 
+    /** §10.7: sem coluna informada, a atividade entra em "A Fazer" do quadro padrão; `null` explícito continua sem coluna. */
+    public function test_criacao_sem_coluna_entra_em_a_fazer_e_null_explicito_fica_fora_do_kanban(): void
+    {
+        ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $board = \App\Models\KanbanBoard::admin()->create(['tenantId' => $tenant->id, 'name' => 'Kanban Padrão', 'isDefault' => true]);
+        $todo = \App\Models\KanbanColumn::admin()->create(['tenantId' => $tenant->id, 'boardId' => $board->id, 'name' => 'A Fazer', 'position' => 1]);
+        \App\Models\KanbanColumn::admin()->create(['tenantId' => $tenant->id, 'boardId' => $board->id, 'name' => 'Concluído', 'position' => 2, 'mapsToStatus' => 'DONE']);
+        $body = $this->catalogTitle($c, 'TASK', 'Peticionar') + ['taskListId' => $this->defaultList($c), 'responsibleId' => $user->id];
+
+        $first = $c->post('/activities', $body)->assertStatus(201);
+        $this->assertSame([$board->id, $todo->id, 'OPEN'], [$first->json('kanbanBoardId'), $first->json('kanbanColumnId'), $first->json('status')]);
+        $second = $c->post('/activities', $body)->assertStatus(201);
+        $this->assertSame($todo->id, $second->json('kanbanColumnId'));
+        $positions = Activity::admin()->whereIn('id', [$first->json('id'), $second->json('id')])->orderBy('kanbanPosition')->pluck('id')->all();
+        $this->assertSame([$first->json('id'), $second->json('id')], $positions, 'a segunda entra depois da primeira');
+
+        $none = $c->post('/activities', $body + ['kanbanColumnId' => null])->assertStatus(201);
+        $this->assertSame([null, null], [$none->json('kanbanBoardId'), $none->json('kanbanColumnId')]);
+    }
+
     public function test_delegar_e_envolver_pessoas_geram_alertas(): void
     {
         ['client' => $c, 'tenant' => $tenant] = $this->createTenantWithOwner();
