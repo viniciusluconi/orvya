@@ -273,6 +273,31 @@ class SuperadminTest extends TestCase
         $this->assertSame(422, $sa['client']->get('/superadmin/audit-logs?from=2020-01-01&to=2026-01-01')->status());
     }
 
+    /** auth-revocation: desativar a pessoa pelo painel derruba as sessões abertas e barra sessões novas até reativar. */
+    public function test_desativar_usuario_revoga_as_sessoes_e_reativar_libera(): void
+    {
+        $sa = $this->createSuperAdmin();
+        $t = $this->createTenantWithOwner();
+        $second = $this->clientFor($t['user']->id, $t['tenant']->id);
+        $this->assertSame(200, $t['client']->get('/auth/me')->status());
+
+        $off = $sa['client']->patch("/superadmin/users/{$t['user']->id}", ['isActive' => false]);
+        $this->assertSame(200, $off->status(), $off->getContent());
+        $this->assertFalse((bool) \App\Models\User::admin()->find($t['user']->id)->isActive);
+        $this->assertSame(401, $t['client']->get('/auth/me')->status());
+        $this->assertSame(401, $second->get('/workspace/summary')->status());
+        $this->assertSame(0, \App\Models\Session::admin()->where('userId', $t['user']->id)->whereNull('revokedAt')->count());
+        // Uma sessão gravada depois (sem passar pelo login) também não vale enquanto a pessoa estiver inativa.
+        $this->assertSame(401, $this->clientFor($t['user']->id, $t['tenant']->id)->get('/auth/me')->status());
+        $this->assertSame('user.deactivate', \App\Models\AuditLog::admin()->where('entityId', $t['user']->id)->orderByDesc('createdAt')->value('action'));
+
+        $on = $sa['client']->patch("/superadmin/users/{$t['user']->id}", ['isActive' => true]);
+        $this->assertSame(200, $on->status(), $on->getContent());
+        $this->assertSame(401, $t['client']->get('/auth/me')->status(), 'a sessão revogada não volta com a reativação');
+        $this->assertSame(200, $this->clientFor($t['user']->id, $t['tenant']->id)->get('/auth/me')->status());
+        $this->assertSame('user.reactivate', \App\Models\AuditLog::admin()->where('entityId', $t['user']->id)->orderByDesc('createdAt')->value('action'));
+    }
+
     public function test_configuracoes_allowlist_e_signup(): void
     {
         $sa = $this->createSuperAdmin();
