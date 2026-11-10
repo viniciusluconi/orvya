@@ -60,8 +60,7 @@ Cobertura: `efi-gateway.test.ts` inteiro; `efi-notifications.test.ts`; `efi-sync
 
 ## Pendências
 
-Situação conferida em 10/11/2026: nada desta lista foi resolvido; credenciais da Efí estão fora do escopo deste ambiente.
+Situação conferida em 10/11/2026. Resolvido e retirado: os casos de `efi.api.test.ts` de rotas de outros módulos, agora em `EfiTelasTest` com o `EfiFake` (cancelamento e simulação pelo lançamento, conciliação noturna `asaas.reconcile.tenants`, painel do carnê e contas Efí no Super Admin; §14 da revisão funcional). O restante depende de credenciais da Efí, fora do escopo deste ambiente.
 
 - **Homologação real não executada.** *Comportamento atual:* o handshake mTLS, os escopos e o formato real das respostas só foram exercitados com `Http::fake` (o teste confere as opções `cert`/`ssl_key` e o PEM gerado). *Risco:* alto no primeiro uso real (erro de formato só aparece com a Efí). *Próximo passo:* homologar com uma conta sandbox da Efí os pontos de §11.7.1 e §11.11.1.
 - **`.p12` com algoritmos legados (RC2) em OpenSSL 3.** *Comportamento atual:* `openssl_pkcs12_read` recusa, como o Node 17+ fazia. *Risco:* médio (escritório com certificado antigo não consegue credenciar). *Próximo passo:* testar com um certificado real exportado pela Efí e, se recusado, orientar a reexportação ou carregar o provider `legacy` do OpenSSL.
-- **Casos de `efi.api.test.ts` de rotas de outros módulos.** *Comportamento atual:* espelho, isolamento e crons da Efí estão em `ChargesTest`; cancelamento e simulação pelo lançamento, conciliação noturna e o painel de carnê no Super Admin não têm caso com a Efí. *Risco:* baixo a médio. *Próximo passo:* acrescentar esses casos em `ChargesTest` e `SuperadminTest` com o `EfiFake`.

@@ -6,6 +6,8 @@ Revisão de 09–10/11/2026 do projeto `orvya-php` contra o original em Node (`/
 
 Os artefatos de cada área estão em `review/` (relatórios detalhados em `review/findings/*.md`).
 
+> **Atualização (10/11/2026, noite):** comportamentos críticos que não tinham teste (concorrência real, troca de banco de ponta a ponta e outros) estão cobertos na [seção 14](#14-comportamentos-críticos-sem-teste-10112026-noite); apareceu e foi corrigido um defeito do porte, a troca com cópia que nunca terminava.
+>
 > **Atualização (10/11/2026, noite):** as correções da §10.7 foram aprovadas e aplicadas, uma por commit, cada uma com teste que falhava antes; resultado na [seção 11](#11-correções-aprovadas-da-107-10112026).
 >
 > **Atualização (10/11/2026, tarde):** pendências dos módulos, testes do original sem equivalente, verificação pela interface e análise dos defeitos herdados que esperam decisão estão na [seção 10](#10-pendências-testes-do-original-e-defeitos-herdados-10112026-tarde). Backend, relay, vitest e `tsc` verdes.
@@ -854,3 +856,61 @@ Item 1 da última revisão: dois defeitos vistos nos logs do Horizon da pilha lo
 | Backend (`php artisan test`) | **1235 passam, 0 falhas** (13.608 asserções, 335 s). São 4 testes a mais que na §11. `review/rodada-pendencias/horizon/suite_backend.clean.txt` |
 
 Só o backend mudou nesta rodada; relay e frontend não foram tocados.
+
+---
+
+## 14. Comportamentos críticos sem teste (10/11/2026, noite)
+
+Item 3 da última revisão. Para cada grupo, o teste novo foi rodado, depois o comportamento protegido foi quebrado de propósito (trava removida, ordem invertida, limpeza desligada etc.) para mostrar que o teste falha, e a quebra foi desfeita; cada commit descreve a sua prova. Ambiente igual ao da §10.1, com o `engine` ligado. Trabalho feito direto na `main`, em paralelo com outras sessões, sem tocar nos pontos delas. Esta seção substitui o que a §10.4 dizia sobre `auth-session-locks` ("não portado") e sobre a troca, a transferência e a cópia reais do `superadmin/database` ("sem teste").
+
+### 14.1 Como a concorrência real foi testada
+
+O trait novo `tests/Feature/ConcorrenciaReal.php` sobe um servidor `php -S` com vários workers (o mesmo php.ini do PHP-FPM e o banco de testes), segura um bloqueio do Postgres numa transação do próprio teste e só libera depois de conferir quem espera por quem, por `pg_blocking_pids` e `pg_locks` (inclusive o tipo da trava não concedida: `advisory` ou `transactionid`). Sempre que o código tem duas travas em sequência, o teste segura a segunda: a primeira requisição fica parada **dentro da transação, já com a primeira trava**, e a segunda requisição espera essa trava. É o que pega a troca da ordem dos bloqueios, e não só a remoção. A troca de banco usa outro desenho: o job roda num processo PHP separado (`tests/Support/database-transfer-worker.php`), como o worker.
+
+### 14.2 Grupos cobertos
+
+| Grupo | Casos | Prova de regressão (cada quebra desfeita) | Defeitos | Commit |
+| --- | --- | --- | --- | --- |
+| 3a. Sessões e login (`AcessoConcorrenciaTest`, 5) | três falhas de login simultâneas sobre 3 anteriores (contador 6, bloqueio progressivo de 5 min); dois convites pela última vaga (201 e 402, a segunda espera a trava dos vínculos da primeira); duas confirmações do mesmo código de login (200 e 422, uma sessão); duas do mesmo código de cadastro (um usuário, um escritório, uma sessão); desativação pelo Super Admin e login simultâneos (401, nenhuma sessão aberta) | login sem `lockIdentity` na falha (contador 4); sem a trava consultiva dos vínculos; sem reconferir a vaga sob a trava (201 e 201); ordem User → LoginChallenge invertida ou sem o `FOR UPDATE` da identidade; sem o `FOR UPDATE` do pré-cadastro; `startSession` sem `lockIdentity` (login 200 depois da desativação) | nenhum | `25a8206` |
+| 3a. Baixa do Asaas (`AsaasConcorrenciaTest`, 1) | `PAYMENT_CONFIRMED` e `PAYMENT_RECEIVED` do mesmo pagamento ao mesmo tempo: o segundo espera a trava consultiva do primeiro; uma baixa, uma tarifa, um alerta | sem o `pg_advisory_xact_lock` do pagamento | nenhum | `565a69e` |
+| 3a. Checkout (`AssinaturaConcorrenciaTest`, 1) | dois checkouts simultâneos do mesmo escritório: o segundo responde 409 `SUBSCRIPTION_BUSY` enquanto o primeiro está parado no banco; uma assinatura e uma fatura; repetir depois retoma a mesma fatura | trava do Redis sempre concedida (o segundo fica preso atrás do primeiro) | nenhum (ver 14.4) | `5a7c7c2` |
+| 3a. Monitoramento (`MonitorsConcorrenciaTest`, 3) | duas importações do mesmo resultado (200 e 409, um processo); duas de resultados diferentes da mesma busca (as duas marcas gravadas); duas ativações com cota 1 (200 e 402) | sem a trava do número; sem o `FOR UPDATE` da busca (uma marca se perde); sem a trava da cota (a segunda ultrapassa) | nenhum | `8c98ee5` |
+| 3b. Troca e transferência de banco (`DatabaseTransferTest`, 5; `DatabaseAdminTest`, +1) | banco descartável `orvya_xfer_<uid>` (dono `orvya`, `pg_trgm` e `unaccent`) cadastrado pelo painel, `pg_dump`/`pg_restore` do contêiner: troca com cópia (barreira 503 durante a cópia, dados copiados, origem preservada, sessões do destino revogadas menos a do operador, seleção nova, `DONE` na volta do worker); falha no meio por restauração recusada e por trava da origem fora do `lock_timeout` (seleção intacta, fila retomada, destino vazio, origem gravando); `recover` depois de `SIGKILL` no worker (recusado com o worker presente e, à parte, com o job ativo); edição, remoção da inativa, recusa de remover ou mudar a ativa e certificado de CA (válido, ilegível, texto e `"0"`) | middleware sem a barreira; falha sem retomar a fila; sem `resetSessions`; cópia sem reaplicar o `rls.sql`; `recover` sem cada uma das duas guardas; CA sem `openssl_x509_read`; remoção sem proteger a ativa; edição levando as senhas para outro banco; a barreira ainda valendo para `probe_*` | **1, corrigido** (14.3) | `4aa0104`, `a5a026a` |
+| 3c. Comandos de recuperação (`MonitorsCliTest`, 2) | `monitoring:round <tenant>` simula sem gravar, `--apply` agenda e audita, repetir não agenda de novo; `monitoring:recover-alerts` numa janela própria simula sem avisar, `--apply` cria um aviso agrupado, repetir não duplica; argumentos inválidos mostram o uso | simulação da rodada gravando; rodada sem reconhecer o já pendente; simulação da recuperação avisando; `AlertsService` sem descartar andamentos já avisados | nenhum | `ab4f909` |
+| 3c. `PUT /me/photo` (`MeFotoPutTest`, 1) | multipart montado à mão pelo servidor `php -S` (mesmo php.ini do PHP-FPM): grava, devolve os mesmos bytes, troca removendo o objeto anterior, recusa sem arquivo, formato inválido e acima de 5 MB | limite acima de 5 MB (422 em vez de 413); troca sem remover o objeto anterior | nenhum (ver 14.4) | `650d52c` |
+| 3c. `GET /superadmin/dashboard` (`SuperadminDashboardTest`, 1) | `mrrSeries` com doze meses; mensal de 123,45, anual de 1.234,80 (102,90/mês) e PAST_DUE de 50,00 entram, cortesia, cancelada e excluída não; mês passado com dois snapshots próprios (vale o último); cache de 30 s | primeiro snapshot do mês; MRR com cortesia; anual sem dividir por 12; série de 11 meses | nenhum | `2842693` |
+| 3c. Busca de documentos (`DocumentsTest`, +1) | `100%`, `%%`, `1_0%`, `o_s`, `_social_` e a barra invertida tratados como texto | sem `Db::likeEscape` | nenhum | `8775e28` |
+| 3c. Composição do PDF (`compose.test.ts`, 11 → 13) | assinante que recusou e que não assinou: nada deles estampado, recusa com data e motivo na via e no relatório; documento de 15 páginas: rubrica (imagem ou iniciais) em todas, rodapé em todas, CPF, data e texto formatados, campo em página inexistente ignorado | carimbar quem não assinou; recusa sem motivo; rubrica com a imagem da assinatura; rodapé só na primeira folha; campo em página inexistente (TypeError) | nenhum | `d726cf1` |
+| 3c. Efí em outras telas (`EfiTelasTest`, 4) | cancelamento e simulação pelo lançamento (homologação e produção); conciliação noturna `asaas.reconcile.tenants` (correção automática, divergência aberta e `APPLY_REMOTE` pelo painel); painel do carnê com o gateway real; contas Efí no Super Admin sem segredo | cancelamento sem ir à Efí; simulação sem aplicar o estado; conciliação sem correção automática; cancelar carnê sem parcelas em aberto; painel sem filtrar o provedor | nenhum | `909beab` |
+
+Nenhum caso ficou com `markTestSkipped`: não apareceu defeito herdado nem que dependesse de decisão.
+
+### 14.3 Defeito do porte corrigido
+
+| Defeito | Causa | Correção | Teste (falhava antes) | Commit |
+| --- | --- | --- | --- | --- |
+| **A troca com cópia nunca terminava.** Toda operação `COPY_AND_SWITCH` real acabava `FAILED`. | Durante a cópia (status `COPYING`, manutenção ligada), `copyDatabase` reaplica o `rls.sql` no **destino** pela conexão `probe_owner_*` do `DatabaseProbe`. Essa conexão também é uma `PgConnection`, e a barreira de `assertDatabaseAvailable` só liberava a conexão chamada `owner`: os `ALTER`/`GRANT` no destino recebiam 503 `DATABASE_MAINTENANCE`. No original, o `database-probe.ts` usa clientes próprios, fora do `$use` do PrismaService, e a barreira só protege a origem. Os testes anteriores usavam `Process::fake` e não chegavam a essa etapa. | A barreira não vale para as conexões `probe_*` (verificação e cópia do destino), além da `owner`. A origem continua barrada (`pgsql`, `admin` e cópias como `admin_calculations_lock`). | `DatabaseAdminTest::test_barreira_nao_vale_para_as_conexoes_do_destino`; e a troca com cópia de `DatabaseTransferTest`, que terminava `FAILED` | `4aa0104` |
+
+### 14.4 Observações (sem defeito)
+
+- **Travas redundantes.** O `FOR UPDATE` do `LoginChallenge` fica atrás da trava da identidade, e o `FOR UPDATE` da busca de monitoramento, atrás da trava do número quando o resultado é o mesmo: removê-los sozinhos não muda o resultado. As provas usaram a trava que de fato serializa cada caso, e o teste de resultados diferentes cobre o `FOR UPDATE` da busca.
+- **Checkout.** A contratação não usa `RequestIntent`: é serializada pela trava `lock:subscription:<tenantId>` no Redis (`SubscriptionService::withLock`), e o segundo pedido simultâneo recebe 409 na hora.
+- **Corpo de PUT multipart.** Com `enable_post_data_reading = Off`, o PUT é lido por três caminhos redundantes: o `Request::createFromGlobals` do Symfony 7 (que chama `request_parse_body` em PUT, PATCH e DELETE), o `ParseRequest` com `Multipart` e o `request_parse_body` do `MeController`. Consequência latente: em PUT/PATCH o Symfony já preenche os arquivos, o `ParseRequest` não reinterpreta o corpo, e arquivos repetidos sem `[]` seguem a semântica do PHP (fica o último), não a do REV-003. Hoje nenhuma rota PUT/PATCH recebe vários arquivos (só `PUT /me/photo`, com um), então não há impacto.
+- **Baixa manual da Efí.** A simulação de pagamento em homologação usa a baixa manual (`settle`), e o lançamento fica `RECEIVED_IN_CASH`, como a baixa em dinheiro do Asaas.
+
+### 14.5 O que não deu para cobrir
+
+| Ponto | Motivo |
+| --- | --- |
+| Prazo total da transferência (`TRANSFER_TIMEOUT_S`, 55 min) | Constante privada; simular exigiria mudar o código só para o teste. A falha por prazo coberta é a do `lock_timeout` da trava da origem, que passa pelo mesmo caminho de falha. |
+| PHP-FPM propriamente dito no `PUT /me/photo` | O PHP-FPM do contêiner atende o banco do demo. O teste usa o servidor `php -S` com o mesmo php.ini, que lê o corpo pelo mesmo SAPI de entrada. |
+| Efí, Asaas, PAdES e tribunais reais | Credenciais fora do escopo; tudo com `Http::fake`, `EfiFake` e gateways simulados. |
+
+### 14.6 Resultado das suítes
+
+| Suíte | Resultado |
+| --- | --- |
+| Backend (`php artisan test`) | **1270 passam, 0 falhas** (14.048 asserções, 539 s), com os commits das outras sessões publicados até `909beab`. São 25 testes novos desta seção (`AcessoConcorrenciaTest` 5, `AsaasConcorrenciaTest` 1, `AssinaturaConcorrenciaTest` 1, `MonitorsConcorrenciaTest` 3, `DatabaseTransferTest` 5, `DatabaseAdminTest` +1, `MonitorsCliTest` 2, `MeFotoPutTest` 1, `SuperadminDashboardTest` 1, `DocumentsTest` +1, `EfiTelasTest` 4). `review/rodada-pendencias/comportamentos-criticos/suite_backend.clean.txt` |
+| Engine (`npm test` em `services/engine`, contêiner de build) | **21 arquivos, 124 testes, todos passam** (`compose.test.ts` com 13 casos); `tsc --noEmit` sem erros |
+
+Relay e frontend não foram tocados. As saídas das provas de regressão estão em `review/rodada-pendencias/comportamentos-criticos/provas_de_regressao.txt`.
