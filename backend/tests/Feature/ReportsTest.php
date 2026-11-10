@@ -95,6 +95,22 @@ class ReportsTest extends TestCase
         }
     }
 
+    /** Com acesso financeiro, os três relatórios respondem: fluxo de caixa conta e imprime; cobranças e extrato pedem a conta e recusam a não credenciada. */
+    public function test_relatorios_financeiros_com_permissao_respondem_sem_erro_interno(): void
+    {
+        ['client' => $c, 'tenant' => $tenant, 'user' => $user] = $this->createTenantWithOwner();
+        \App\Core\Database\Db::adminTx(fn () => app(\App\Modules\Tenants\TenantProvisioningService::class)->provision($tenant->id, $user->id));
+        Http::fake(['*/v1/pdf/report' => Http::response('%PDF-1.4 relatório', 200, ['Content-Type' => 'application/pdf'])]);
+        $c->get('/reports/cash-flow/count'.self::filters(['from' => '2026-01-01', 'to' => '2026-12-31']))->assertOk()->assertJsonPath('unit', 'meses');
+        $c->get('/reports/cash-flow/print'.self::filters([]))->assertOk();
+        $account = $c->get('/financial/accounts')->json('0.id');
+        foreach (['charges' => 'ACCOUNT_NOT_CREDENTIALED', 'statement' => 'ACCOUNT_NOT_EFI'] as $type => $code) {
+            $c->get("/reports/$type/count".self::filters([]))->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'accountId');
+            $c->get("/reports/$type/count".self::filters(['accountId' => $account]))->assertStatus(422)->assertJsonPath('error.code', $code);
+            $c->get("/reports/$type/print".self::filters(['accountId' => $account]))->assertStatus(422)->assertJsonPath('error.code', $code);
+        }
+    }
+
     public function test_tipo_invalido_e_filtros_invalidos(): void
     {
         ['client' => $c] = $this->createTenantWithOwner();
