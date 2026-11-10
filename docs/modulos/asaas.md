@@ -36,6 +36,7 @@ Os cinco arquivos deixados pelo agente anterior (`AsaasClient`, `AsaasGateway`, 
 
 - `asaas.webhook.process` (handler `WebhooksService::process`), enfileirado por `ingest` com `jobId: whk-<id>`, `delay: 15000`, `attempts: 8`, `backoff: exponential 30000`.
 - `asaas.webhook.sweep` `*/5 * * * *`; `asaas.keepalive` `0 6 * * 1`.
+- **Lease do processamento** (REV-022, igual ao original desde a §16 da revisão funcional): enquanto o handler roda, um processo-filho (`WebhookLease`, como o `Core/Jobs/ReservationHeartbeat`) renova `lastAttemptAt` a cada 30 s, por CAS no dono atual (`status` PROCESSING, `attempts` e o `lastAttemptAt` vigente), e devolve ao pai o último token para o CAS final. O sweep continua retomando eventos `PROCESSING` sem renovação há mais de 10 minutos, o que agora só acontece quando o dono morreu (o filho órfão para de renovar). Sem `pcntl` (PHP-FPM, processamento logo depois da resposta), não há renovação; esses handlers levam milissegundos.
 - `WebhooksService` é singleton; `AsaasModule` registra o processador `TENANT`. O `PLATFORM` é registrado pelo `SubscriptionModule` (outro módulo), que carrega antes na lista de `App\Core\Modules`.
 
 ## Critérios de conclusão
@@ -54,13 +55,13 @@ Os cinco arquivos deixados pelo agente anterior (`AsaasClient`, `AsaasGateway`, 
 | --- | --- |
 | `tests/Feature/AsaasTest.php` | 51 passed (325 assertions) |
 | `tests/Feature/AsaasTenantChargesTest.php` | 13 passed (149 assertions) |
+| `tests/Feature/Revisao/WebhookLeaseTest.php` | 4 passed (18 assertions), 10/11/2026: handler de 7 s com lease de 3 s não é retomado com o dono vivo e conclui com o token renovado; dono morto por SIGKILL → o filho para e o sweep retoma; falha depois de renovar volta a `RECEIVED` (processos de verdade, `pcntl_fork`) |
 | `tests/Feature/InstallTest.php` | 13 passed (121 assertions), já com a classe real `AsaasClient` (o substituto de `AcessoDoubles.php` deixa de ser declarado) |
 
 Cobertura dos testes: token e IP (allowlist por faixa) dos webhooks, 3 entregas → 1 evento, payload inválido, datas de Brasília, opções do job, falha ao enfileirar, 8 tentativas → FAILED e reprocessamento, sweep (recebido antigo e lease expirada), lease perdida (CAS), cliente HTTP (headers, 401/404/429/4xx, repetição só em GET, POST ambíguo, JSON inválido), criação ambígua resolvida por externalReference, paginação de assinatura, DELETE idempotente, `saveWebhook` mantendo o e-mail, simulação × produção, precedência env > banco, referência de outro ambiente, gateway simulado (parcelas, ciclo seguinte), fluxo A2 completo (credenciamento simulado e real com Http::fake, boleto/PIX, baixa por webhook com tarifa e alerta, fatura, cancelamento, isolamento 404, permissões, validação), keepalive, ordem de eventos do escritório e da plataforma (até o `BillingEventsService` real), adoção da cobrança órfã após falha do commit, Financeiro › Cobranças (lista, filtros, ordenação, resumo, edição, remoção em lote, CSV, NFS-e, boletos simulados e reais com restrição de host, recursos indisponíveis no Asaas) e Efí simulada pelas rotas deste módulo (troca de provedor bloqueada, carnê em uma linha, detalhe, vencimento, baixa, anotação, reenvio, sincronização e cancelamento).
 
 ## Divergências
 
-- **Renovação da lease (heartbeat de 30 s)** (decisão mantida na revisão funcional, REV-022): o PHP não tem timer concorrente no mesmo processo; o handler roda sem renovar `lastAttemptAt`. O CAS por `attempts` + `lastAttemptAt` foi mantido, e o sweep só retoma eventos `PROCESSING` parados há mais de 10 minutos. Um handler que leve mais de 10 minutos pode ser retomado por outro worker (no original, não).
 - **`inline: true`** (`setImmediate`): o processamento roda em `app()->terminating`, depois de a resposta ser enviada (FPM) e uma única vez por evento. Fora de requisição HTTP (worker/console) fica com a fila e o sweep.
 - **Boletos em lote**: a junção dos PDFs e o boleto simulado são feitos pelo serviço engine (`POST /v1/pdf/boletos`); `failed` concatena primeiro os ids que falharam no download e depois os que o engine não conseguiu ler (no original, na ordem de iteração).
 - **Concorrência real** (dois processos com `FOR UPDATE` bloqueado, `lockDatabaseRows` do original) não foi reproduzida: os testes correspondentes rodam em sequência e conferem a regra de ordem e a tarifa única.
