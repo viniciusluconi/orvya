@@ -4,8 +4,13 @@ namespace Tests\Feature;
 
 use App\Core\Database\DatabaseControl;
 use App\Core\Errors\AppError;
+use App\Core\Jobs\JobsService;
 use App\Core\Support\Crypto;
+use App\Models\AuditLog;
+use App\Models\Contact;
+use App\Modules\Superadmin\DatabaseProbe;
 use App\Modules\Superadmin\DatabaseService;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Process;
 use Tests\TestCase;
 
@@ -172,13 +177,13 @@ class DatabaseAdminTest extends TestCase
     public function test_barreira_na_conexao_e_nos_jobs_durante_a_troca(): void
     {
         ['tenant' => $tenant, 'user' => $user] = $this->createTenantWithOwner();
-        $jobs = app(\App\Core\Jobs\JobsService::class);
+        $jobs = app(JobsService::class);
         $jobs->register('test.barrier.probe', static fn () => 'executou');
-        $write = static fn () => \App\Models\Contact::admin()->create(['tenantId' => $tenant->id, 'kind' => 'PERSON', 'name' => 'Durante a troca', 'createdById' => $user->id]);
+        $write = static fn () => Contact::admin()->create(['tenantId' => $tenant->id, 'kind' => 'PERSON', 'name' => 'Durante a troca', 'createdById' => $user->id]);
         $code = static function (\Closure $fn): ?string {
             try {
                 $fn();
-            } catch (\App\Core\Errors\AppError $e) {
+            } catch (AppError $e) {
                 return $e->errorCode ?? $e->getMessage();
             } catch (\RuntimeException $e) {
                 return $e->getMessage();
@@ -192,9 +197,9 @@ class DatabaseAdminTest extends TestCase
 
         $operation('COPYING');
         $this->assertNotNull($code($write), 'escrita de model recusada em manutenção');
-        $this->assertSame(0, \App\Models\Contact::admin()->where('tenantId', $tenant->id)->where('name', 'Durante a troca')->count());
-        $this->assertNull($code(static fn () => \App\Models\Contact::admin()->where('tenantId', $tenant->id)->count()), 'leitura liberada');
-        $this->assertNull($code(static fn () => \App\Models\AuditLog::admin()->create(['tenantId' => $tenant->id, 'actorId' => $user->id, 'action' => 'test.barrier', 'entity' => 'Test'])), 'auditoria liberada');
+        $this->assertSame(0, Contact::admin()->where('tenantId', $tenant->id)->where('name', 'Durante a troca')->count());
+        $this->assertNull($code(static fn () => Contact::admin()->where('tenantId', $tenant->id)->count()), 'leitura liberada');
+        $this->assertNull($code(static fn () => AuditLog::admin()->create(['tenantId' => $tenant->id, 'actorId' => $user->id, 'action' => 'test.barrier', 'entity' => 'Test'])), 'auditoria liberada');
         $this->assertStringContainsString('manutenção', (string) $code(static fn () => $jobs->execute('barrier-'.self::uid(), 'test.barrier.probe', [], 0, 3, [])));
         $this->assertStringContainsString('manutenção', (string) $code(static fn () => $jobs->runNow('test.barrier.probe')));
 
@@ -207,7 +212,7 @@ class DatabaseAdminTest extends TestCase
             unset($s['operation']);
             $s['selection'] = ['connectionId' => 'outra', 'revision' => 'geracao-nova'];
         });
-        $this->assertNotNull($code(static fn () => \App\Models\Contact::admin()->where('tenantId', $tenant->id)->count()));
+        $this->assertNotNull($code(static fn () => Contact::admin()->where('tenantId', $tenant->id)->count()));
         $this->assertStringContainsString('manutenção', (string) $code(static fn () => $jobs->runNow('test.barrier.probe')));
 
         DatabaseControl::update(function (array &$s) {
@@ -215,6 +220,35 @@ class DatabaseAdminTest extends TestCase
         });
         $this->assertSame('executou', $jobs->runNow('test.barrier.probe'));
         $this->assertNull($code($write));
+    }
+
+    /**
+     * As conexões de verificação e cópia (`probe_*`) apontam para o destino escolhido, como os clientes próprios do
+     * `database-probe.ts` do original, fora do `$use` do Prisma: a barreira da origem não pode recusar o RLS que a
+     * cópia reaplica no destino durante a operação.
+     */
+    public function test_barreira_nao_vale_para_as_conexoes_do_destino(): void
+    {
+        DatabaseControl::update(function (array &$s) {
+            $s['operation'] = ['id' => 'barrier-probe', 'targetId' => 'target', 'targetName' => 'Teste', 'mode' => 'COPY_AND_SWITCH', 'status' => 'COPYING', 'maintenance' => true, 'message' => 'Teste de barreira', 'startedAt' => gmdate('c')];
+        });
+        $owner = config('database.connections.owner');
+        $probe = app(DatabaseProbe::class);
+        $target = self::input() + ['ownerUser' => $owner['username'], 'ownerPassword' => $owner['password']];
+        foreach (['owner', 'admin'] as $role) {
+            $db = $probe->client($target, $role);
+            try {
+                $db->transaction(static function () use ($db) {
+                    $db->statement('CREATE TEMP TABLE barreira_destino (id int) ON COMMIT DROP');
+                    $db->insert('INSERT INTO barreira_destino VALUES (1)');
+                });
+            } finally {
+                DatabaseProbe::close($db);
+            }
+        }
+        // A conexão da aplicação, que aponta para a origem, continua barrada.
+        $this->expectException(AppError::class);
+        DB::connection('admin')->statement('CREATE TEMP TABLE barreira_origem (id int)');
     }
 
     public function test_copia_nunca_aponta_para_producao_fora_de_producao(): void
