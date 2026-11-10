@@ -125,6 +125,7 @@ class DatabaseAdminTest extends TestCase
         $blocked = $office['client']->get('/contacts');
         $this->assertSame('DATABASE_MAINTENANCE', $blocked->json('error.code'));
         $this->assertSame('10', $blocked->headers->get('Retry-After'));
+        $this->assertMatchesRegularExpression('/^req_[0-9a-f]+$/', (string) $blocked->json('error.requestId'));
         $this->assertSame(503, $sa['client']->post('/auth/login', [])->status());
         $this->assertSame(503, $sa['client']->post('/webhooks/asaas', [])->status());
         $this->assertSame(200, $sa['client']->get(self::PATH)->status());
@@ -150,7 +151,10 @@ class DatabaseAdminTest extends TestCase
             }, 'DATABASE_CONTROL_UNAVAILABLE'],
         ] as $case => [$break, $panelCode]) {
             $break($this->dir);
-            $office->get('/workspace/summary')->assertStatus(503)->assertJsonPath('error.code', 'DATABASE_CONTROL_UNAVAILABLE');
+            $blocked = $office->get('/workspace/summary')->assertStatus(503)->assertJsonPath('error.code', 'DATABASE_CONTROL_UNAVAILABLE');
+            // Envelope único, como os demais erros: com o requestId para o suporte rastrear (§10.7).
+            $this->assertMatchesRegularExpression('/^req_[0-9a-f]+$/', (string) $blocked->json('error.requestId'));
+            $this->assertStringContainsString('configuração do banco', $blocked->getContent(), 'acentos sem escape');
             $sa['client']->get(self::PATH)->assertStatus(409)->assertJsonPath('error.code', $panelCode);
             $this->get('/api/v1/healthz')->assertOk();
         }
