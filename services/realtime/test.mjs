@@ -209,3 +209,37 @@ test('relay cheio: 200 com retry de 10 a 20 s, como o pool PHP, em vez do 503', 
     relay.stop();
   }
 });
+
+test('com o cache de checagem ligado, o evento logo depois de uma checagem boa ainda é conferido', async () => {
+  const relay = await startRelay({ HEARTBEAT_MS: '60000', CHECK_TTL_MS: '5000' });
+  try {
+    const pending = openStream(relay.port);
+    await waitFor(() => relay.redis.subscribed.includes('p:events:t1:u1'));
+    relay.redis.publish('p:events:t1:u1', '{"type":"alert.created","payload":{"title":"antes"}}');
+    await waitFor(() => relay.php.state.checks >= 1);
+    await new Promise((r) => setTimeout(r, 100));
+    relay.php.state.check = { status: 503, body: { error: { code: 'DATABASE_MAINTENANCE', message: 'x' } } };
+    relay.redis.publish('p:events:t1:u1', '{"type":"alert.created","payload":{"title":"durante"}}');
+    const r = await pending;
+    assert.match(r.body, /"antes"/);
+    assert.doesNotMatch(r.body, /"durante"/, 'o evento durante a manutenção não sai pela checagem guardada');
+    assert.match(r.body, /\nretry: 10000\n\n$/);
+  } finally {
+    relay.stop();
+  }
+});
+
+test('o 503 não fica guardado: terminada a manutenção, o stream novo da mesma sessão recebe os eventos', async () => {
+  const relay = await startRelay({ HEARTBEAT_MS: '100', CHECK_TTL_MS: '5000' });
+  try {
+    relay.php.state.check = { status: 503, body: { error: { code: 'DATABASE_MAINTENANCE', message: 'x' } } };
+    const during = await openStream(relay.port);
+    assert.match(during.body, /\nretry: 10000\n\n$/);
+    relay.php.state.check = { status: 200, body: { ok: true } };
+    const after = await openStream(relay.port, { until: (b) => b.includes('heartbeat'), timeoutMs: 2000 });
+    assert.equal(after.ended, false, 'o stream novo segue aberto');
+    assert.match(after.body, /: heartbeat \d+/);
+  } finally {
+    relay.stop();
+  }
+});

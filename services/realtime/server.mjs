@@ -95,17 +95,25 @@ async function authorize(req) {
   return fetch(`${APP}/api/v1/events/authorize`, { headers, signal: AbortSignal.timeout(AUTH_TIMEOUT_MS) });
 }
 
-// Várias abas da mesma sessão (e eventos seguidos) compartilham a checagem por alguns segundos.
+// Os heartbeats das várias abas da mesma sessão compartilham uma checagem boa por alguns segundos. Cada evento
+// tem checagem própria (só aproveita uma que ainda esteja em andamento), como o stream PHP: um evento publicado
+// logo depois do início da manutenção ou de uma revogação não sai por uma resposta guardada. Recusa e 503 não ficam
+// guardados, para não encerrar o stream aberto logo depois que a manutenção termina.
 const CHECK_TTL_MS = Number(process.env.CHECK_TTL_MS ?? 5000);
-const checks = new Map(); // sessionId → { at, promise }
+const checks = new Map(); // sessionId → { at, pending, promise }
 
-function canStream(identity) {
+function canStream(identity, { fresh = false } = {}) {
   const cached = checks.get(identity.sessionId);
-  if (cached && Date.now() - cached.at < CHECK_TTL_MS) return cached.promise;
-  const promise = checkSession(identity);
-  checks.set(identity.sessionId, { at: Date.now(), promise });
-  if (checks.size > 10000) for (const [key, value] of checks) if (Date.now() - value.at >= CHECK_TTL_MS) checks.delete(key);
-  return promise;
+  if (cached && (cached.pending || (!fresh && Date.now() - cached.at < CHECK_TTL_MS))) return cached.promise;
+  const entry = { at: Date.now(), pending: true, promise: null };
+  entry.promise = checkSession(identity).then((verdict) => {
+    entry.pending = false;
+    if (!verdict.ok && checks.get(identity.sessionId) === entry) checks.delete(identity.sessionId);
+    return verdict;
+  });
+  checks.set(identity.sessionId, entry);
+  if (checks.size > 10000) for (const [key, value] of checks) if (!value.pending && Date.now() - value.at >= CHECK_TTL_MS) checks.delete(key);
+  return entry.promise;
 }
 
 /** `{ ok: true }`, `{ ok: false }` (encerra) ou `{ ok: false, retryMs }` (503 do PHP: encerra pedindo reconexão). */
@@ -186,15 +194,15 @@ async function stream(req, res) {
     unsubscribe();
     res.end(retryMs ? retryFrame(retryMs) : undefined);
   };
-  const authorized = (then) => {
+  const authorized = (then, fresh) => {
     queue = queue.then(async () => {
       if (closed) return;
-      const verdict = await canStream(identity);
+      const verdict = await canStream(identity, { fresh });
       if (!verdict.ok) return close(verdict.retryMs);
       if (!closed) then();
     });
   };
-  const unsubscribe = subscribe(identity.channel, (message) => authorized(() => res.write(frame(message))));
+  const unsubscribe = subscribe(identity.channel, (message) => authorized(() => res.write(frame(message)), true));
   const timer = setInterval(() => authorized(() => res.write(`: heartbeat ${Date.now()}\n\n`)), HEARTBEAT_MS);
   req.on('close', () => close());
   res.on('error', () => close());
