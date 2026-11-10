@@ -114,4 +114,70 @@ class ContactsTest extends TestCase
         $this->assertStringContainsString('spreadsheetml', $x->headers->get('Content-Type'));
         $this->assertStringStartsWith('PK', $x->getContent());
     }
+
+    /** Conteúdo e formatação da planilha (cabeçalho em negrito, larguras, data como data), conferidos pela leitura do arquivo. */
+    public function test_planilha_exportada_tem_cabecalho_formatos_e_valores(): void
+    {
+        ['client' => $c, 'tenant' => $tenant, 'user' => $user] = $this->createTenantWithOwner();
+        \App\Models\Contact::admin()->create(['tenantId' => $tenant->id, 'kind' => 'PERSON', 'name' => 'Ana & <Cia> "teste"', 'nickname' => '=1+1', 'isClient' => true, 'documents' => ['cpf' => '52998224725'], 'phones' => [['number' => '11999990000', 'type' => 'MOBILE_PERSONAL']], 'emails' => [['address' => 'ana@exemplo.com']], 'addresses' => [['city' => 'Santos', 'state' => 'SP']], 'createdById' => $user->id, 'createdAt' => \Illuminate\Support\Carbon::parse('2026-03-04T15:00:00Z')]);
+        $x = $c->get('/contacts/export');
+        $x->assertOk();
+        $file = tempnam(sys_get_temp_dir(), 'xlsx');
+        file_put_contents($file, $x->getContent());
+        $book = \PhpOffice\PhpSpreadsheet\IOFactory::load($file);
+        unlink($file);
+        $sheet = $book->getActiveSheet();
+        $this->assertSame('Contatos', $sheet->getTitle());
+        $this->assertSame('Orvya', $book->getProperties()->getCreator());
+        $this->assertSame(['Nome', 'Apelido / Nome fantasia', 'Tipo', 'Perfil', 'CPF/CNPJ', 'Telefone', 'E-mail', 'Cidade/UF', 'Criado em'], $sheet->rangeToArray('A1:I1')[0]);
+        $this->assertTrue($sheet->getStyle('A1')->getFont()->getBold());
+        $this->assertFalse($sheet->getStyle('A2')->getFont()->getBold());
+        $this->assertEquals(36, $sheet->getColumnDimension('A')->getWidth());
+        $this->assertEquals(14, $sheet->getColumnDimension('I')->getWidth());
+        $row = $sheet->rangeToArray('A2:H2', null, false, false)[0];
+        $this->assertSame(['Ana & <Cia> "teste"', '=1+1', 'Pessoa física', 'Cliente', '529.982.247-25', '11999990000 (Celular pessoal)', 'ana@exemplo.com', 'Santos/SP'], $row);
+        $this->assertSame(\PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING, $sheet->getCell('B2')->getDataType(), 'texto iniciado por = não vira fórmula');
+        $this->assertSame('dd/mm/yyyy', $sheet->getStyle('I2')->getNumberFormat()->getFormatCode());
+        $this->assertSame('2026-03-04', \PhpOffice\PhpSpreadsheet\Shared\Date::excelToDateTimeObject($sheet->getCell('I2')->getValue())->format('Y-m-d'));
+        $this->assertSame(2, $sheet->getHighestRow());
+    }
+
+    /** §10.7: no teto de 20.000 contatos, a exportação não monta a planilha inteira em memória. */
+    public function test_exportacao_no_teto_cabe_com_folga_na_memoria(): void
+    {
+        ['client' => $c, 'tenant' => $tenant, 'user' => $user] = $this->createTenantWithOwner();
+        $admin = \Illuminate\Support\Facades\DB::connection('admin');
+        $admin->statement(<<<'SQL'
+            INSERT INTO "Contact" (id, "tenantId", kind, name, "isClient", emails, phones, documents, addresses, comments, "createdById", "createdAt", "updatedAt")
+            SELECT 'teto'||md5(random()::text||g), ?, 'PERSON', 'Contato '||lpad(g::text, 6, '0'), g % 2 = 0,
+                   jsonb_build_array(jsonb_build_object('address', 'c'||g||'@exemplo.com')),
+                   jsonb_build_array(jsonb_build_object('number', '11999990000', 'type', 'MOBILE_PERSONAL'), jsonb_build_object('number', '1133330000', 'type', 'PHONE_BUSINESS')),
+                   jsonb_build_object('cpf', '52998224725'),
+                   jsonb_build_array(jsonb_build_object('street', repeat('Rua longa ', 10), 'city', 'São Paulo', 'state', 'SP')),
+                   repeat('Observação extensa do contato. ', 20), ?, now(), now()
+            FROM generate_series(1, 20000) g
+            SQL, [$tenant->id, $user->id]);
+        try {
+            gc_collect_cycles();
+            memory_reset_peak_usage();
+            $base = memory_get_usage();
+            $x = $c->get('/contacts/export');
+            $peak = memory_get_peak_usage() - $base;
+            $x->assertOk();
+            $this->assertLessThan(96 * 1048576, $peak, sprintf('pico de %.0f MB', $peak / 1048576));
+            $file = tempnam(sys_get_temp_dir(), 'xlsx');
+            file_put_contents($file, $x->getContent());
+            $zip = new \ZipArchive;
+            $this->assertTrue($zip->open($file) === true);
+            $xml = (string) $zip->getFromName('xl/worksheets/sheet1.xml');
+            $strings = (string) $zip->getFromName('xl/sharedStrings.xml');
+            $zip->close();
+            unlink($file);
+            $this->assertSame(20001, substr_count($xml, '<row '), 'cabeçalho e 20.000 linhas');
+            $this->assertStringContainsString('Contato 000001', $strings);
+            $this->assertStringContainsString('Contato 020000', $strings);
+        } finally {
+            $admin->table('Contact')->where('tenantId', $tenant->id)->delete();
+        }
+    }
 }

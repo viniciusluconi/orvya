@@ -534,45 +534,59 @@ class ContactsService
     public function exportXlsx(array $q): string
     {
         [$where, $bindings] = $this->where($q);
-        $rows = Db::tx(function () use ($where, $bindings) {
+
+        // Uma transação para os ids e as linhas (mesmo retrato); as linhas são lidas em blocos e gravadas na planilha
+        // uma a uma, sem montar os 20.000 contatos em memória (§10.7 da revisão funcional).
+        return Db::tx(function () use ($where, $bindings) {
             $ids = array_column(Db::app()->select("SELECT id FROM \"Contact\" WHERE $where ORDER BY name ASC, id ASC LIMIT 20001", $bindings), 'id');
             if (count($ids) > 20000) {
                 throw Errors::rule('EXPORT_LIMIT_EXCEEDED', 'A exportação permite até 20.000 contatos. Refine os filtros e tente novamente.');
             }
+            $this->audit->log(['action' => 'contact.export', 'entity' => 'Contact', 'after' => ['count' => count($ids)]]);
+            $rows = (static function () use ($ids) {
+                foreach (array_chunk($ids, 500) as $chunk) {
+                    $contacts = Contact::query()->whereIn('id', $chunk)->orderBy('name')->orderBy('id')
+                        ->get(['id', 'name', 'nickname', 'kind', 'isClient', 'documents', 'phones', 'emails', 'addresses', 'createdAt']);
+                    foreach ($contacts as $c) {
+                        yield self::exportRow($c);
+                    }
+                    unset($contacts);
+                }
+            })();
 
-            return Contact::query()->whereIn('id', $ids)->orderBy('name')->orderBy('id')->get();
+            return Reports::buildXlsx('Contatos', [
+                ['header' => 'Nome', 'key' => 'name', 'width' => 36],
+                ['header' => 'Apelido / Nome fantasia', 'key' => 'nickname', 'width' => 24],
+                ['header' => 'Tipo', 'key' => 'kind', 'width' => 16],
+                ['header' => 'Perfil', 'key' => 'profile', 'width' => 12],
+                ['header' => 'CPF/CNPJ', 'key' => 'doc', 'width' => 20],
+                ['header' => 'Telefone', 'key' => 'phone', 'width' => 28],
+                ['header' => 'E-mail', 'key' => 'email', 'width' => 30],
+                ['header' => 'Cidade/UF', 'key' => 'city', 'width' => 22],
+                ['header' => 'Criado em', 'key' => 'createdAt', 'type' => 'date', 'width' => 14],
+            ], $rows);
         });
-        $data = $rows->map(static function (Contact $c) {
-            $docs = (array) ($c->documents ?? []);
-            $phone = ($c->phones ?? [])[0] ?? null;
-            $address = ($c->addresses ?? [])[0] ?? null;
-            $document = Js::truthy($docs['cpf'] ?? null) ? $docs['cpf'] : (Js::truthy($docs['cnpj'] ?? null) ? $docs['cnpj'] : null);
+    }
 
-            return [
-                'name' => $c->name,
-                'nickname' => $c->nickname,
-                'kind' => $c->kind === 'PERSON' ? 'Pessoa física' : 'Pessoa jurídica',
-                'profile' => $c->isClient ? 'Cliente' : 'Contato',
-                'doc' => $document ? Validators::formatCpfCnpj($document) : '',
-                'phone' => $phone ? $phone['number'].(! empty($phone['type']) ? ' ('.(Schemas::CONTACT_PHONE_TYPE_LABEL[$phone['type']] ?? $phone['type']).')' : '') : '',
-                'email' => ($c->emails ?? [])[0]['address'] ?? '',
-                'city' => $address ? implode('/', array_filter([$address['city'] ?? null, $address['state'] ?? null], Js::truthy(...))) : '',
-                'createdAt' => $c->createdAt,
-            ];
-        })->all();
-        $this->audit->log(['action' => 'contact.export', 'entity' => 'Contact', 'after' => ['count' => count($data)]]);
+    /** @return array<string, mixed> */
+    private static function exportRow(Contact $c): array
+    {
+        $docs = (array) ($c->documents ?? []);
+        $phone = ($c->phones ?? [])[0] ?? null;
+        $address = ($c->addresses ?? [])[0] ?? null;
+        $document = Js::truthy($docs['cpf'] ?? null) ? $docs['cpf'] : (Js::truthy($docs['cnpj'] ?? null) ? $docs['cnpj'] : null);
 
-        return Reports::buildXlsx('Contatos', [
-            ['header' => 'Nome', 'key' => 'name', 'width' => 36],
-            ['header' => 'Apelido / Nome fantasia', 'key' => 'nickname', 'width' => 24],
-            ['header' => 'Tipo', 'key' => 'kind', 'width' => 16],
-            ['header' => 'Perfil', 'key' => 'profile', 'width' => 12],
-            ['header' => 'CPF/CNPJ', 'key' => 'doc', 'width' => 20],
-            ['header' => 'Telefone', 'key' => 'phone', 'width' => 28],
-            ['header' => 'E-mail', 'key' => 'email', 'width' => 30],
-            ['header' => 'Cidade/UF', 'key' => 'city', 'width' => 22],
-            ['header' => 'Criado em', 'key' => 'createdAt', 'type' => 'date', 'width' => 14],
-        ], $data);
+        return [
+            'name' => $c->name,
+            'nickname' => $c->nickname,
+            'kind' => $c->kind === 'PERSON' ? 'Pessoa física' : 'Pessoa jurídica',
+            'profile' => $c->isClient ? 'Cliente' : 'Contato',
+            'doc' => $document ? Validators::formatCpfCnpj($document) : '',
+            'phone' => $phone ? $phone['number'].(! empty($phone['type']) ? ' ('.(Schemas::CONTACT_PHONE_TYPE_LABEL[$phone['type']] ?? $phone['type']).')' : '') : '',
+            'email' => ($c->emails ?? [])[0]['address'] ?? '',
+            'city' => $address ? implode('/', array_filter([$address['city'] ?? null, $address['state'] ?? null], Js::truthy(...))) : '',
+            'createdAt' => $c->createdAt,
+        ];
     }
 
     /** Importação CSV com cabeçalho `nome,tipo,cliente,cpf_cnpj,email,telefone` (separador , ou ;). */
