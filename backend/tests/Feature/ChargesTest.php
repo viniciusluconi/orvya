@@ -403,6 +403,30 @@ class ChargesTest extends TestCase
         $this->assertNotNull($b->fresh()->chargeSyncedAt);
     }
 
+    /** §10.7: espelho, extrato e conta saem na mesma transação; um lançamento que chega no meio vira 409 sem apagar nada. */
+    public function test_excluir_conta_e_atomico_e_lancamento_concorrente_vira_409(): void
+    {
+        ['client' => $c, 'tenant' => $tenant, 'user' => $user] = $this->office();
+        $id = $c->post('/financial/accounts', ['name' => 'Efí', 'kind' => 'OTHER'])->assertStatus(201)->json('id');
+        $base = ['tenantId' => $tenant->id, 'accountId' => $id, 'provider' => 'EFI', 'externalId' => 'x'];
+        ProviderCharge::admin()->create($base + ['status' => 'PENDING', 'billingType' => 'BOLETO', 'value' => '1', 'payment' => ['id' => 'x']]);
+        ProviderStatementLine::admin()->create($base + ['source' => 'PIX_IN', 'direction' => 'IN', 'amount' => '1', 'occurredAt' => Carbon::now()]);
+        $category = collect($c->get('/financial/categories')->json('items'))->first()['id'];
+
+        // Um lançamento na conta chega depois das conferências e antes de a conta sair (mesma conexão, sem esperar trava).
+        $armed = true;
+        \App\Core\Database\Db::app()->beforeExecuting(static function (string $query) use (&$armed, $tenant, $user, $id, $category) {
+            if ($armed && str_starts_with($query, 'delete from "FinancialAccount"')) {
+                $armed = false;
+                \App\Core\Database\Db::app()->insert('INSERT INTO "FinancialEntry" (id, "tenantId", direction, kind, "dueDate", description, value, "categoryId", "accountId", "createdById") VALUES (?, ?, \'OUT\', \'EXPENSE\', CURRENT_DATE, \'Concorrente\', 1, ?, ?, ?)', ['concorrente'.self::uid(), $tenant->id, $category, $id, $user->id]);
+            }
+        });
+        $c->del("/financial/accounts/$id")->assertStatus(409)->assertJsonPath('error.code', 'ACCOUNT_HAS_ENTRIES');
+        $this->assertSame(1, ProviderCharge::admin()->where('accountId', $id)->count(), 'o espelho não pode sair sem a conta');
+        $this->assertSame(1, ProviderStatementLine::admin()->where('accountId', $id)->count());
+        $this->assertNotNull(FinancialAccount::admin()->find($id));
+    }
+
     public function test_excluir_a_conta_leva_o_espelho_e_o_extrato(): void
     {
         ['client' => $c, 'tenant' => $tenant] = $this->office();

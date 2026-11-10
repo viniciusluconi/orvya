@@ -18,7 +18,9 @@ use App\Models\ProviderStatementLine;
 use App\Models\Transfer;
 use App\Modules\Billing\BillingUtil;
 use Collator;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB as Database;
+use PDOException;
 
 /** Contas financeiras, categorias e centros de custo (settings.service.ts). */
 class FinancialSettingsService
@@ -155,24 +157,38 @@ class FinancialSettingsService
 
     public function deleteAccount(string $id): void
     {
-        $a = FinancialAccount::query()->where('id', $id)->first(self::ACCOUNT_SELECT);
-        if (! $a) {
-            throw Errors::notFound('Conta não encontrada.');
+        $hasEntries = static fn (string $what) => Errors::conflict('ACCOUNT_HAS_ENTRIES', "Esta conta possui $what e não pode ser excluída. Você pode desativá-la.");
+        try {
+            // Tudo na mesma transação, com a conta travada: um lançamento novo não entra entre a conferência e a exclusão,
+            // e espelho e extrato não saem sem a conta (§10.7 da revisão funcional).
+            Db::tx(function () use ($id, $hasEntries) {
+                $a = FinancialAccount::query()->where('id', $id)->lockForUpdate()->first(self::ACCOUNT_SELECT);
+                if (! $a) {
+                    throw Errors::notFound('Conta não encontrada.');
+                }
+                if ($a->isDefault) {
+                    throw Errors::rule('ACCOUNT_DEFAULT', 'A conta padrão não pode ser excluída.');
+                }
+                if (FinancialEntry::query()->where('accountId', $id)->count()) {
+                    throw $hasEntries('lançamentos');
+                }
+                if (Transfer::query()->where(static fn ($w) => $w->where('fromAccountId', $id)->orWhere('toAccountId', $id))->count()) {
+                    throw $hasEntries('transferências');
+                }
+                // Espelho das cobranças e extrato do provedor são cópias locais: saem com a conta.
+                ProviderCharge::query()->where('accountId', $id)->delete();
+                ProviderStatementLine::query()->where('accountId', $id)->delete();
+                FinancialAccount::query()->where('id', $id)->delete();
+                $this->audit->log(['action' => 'financial.account.delete', 'entity' => 'FinancialAccount', 'entityId' => $id, 'before' => $a->toArray()], 'pgsql');
+            });
+        } catch (QueryException|PDOException $e) {
+            // Referência gravada por um caminho que não respeitou a trava: a FK recusa (no comando ou, se diferida, no
+            // commit) e a transação desfaz tudo.
+            if (($e->errorInfo[0] ?? null) === '23503') {
+                throw $hasEntries('lançamentos');
+            }
+            throw $e;
         }
-        if ($a->isDefault) {
-            throw Errors::rule('ACCOUNT_DEFAULT', 'A conta padrão não pode ser excluída.');
-        }
-        if (FinancialEntry::query()->where('accountId', $id)->count()) {
-            throw Errors::conflict('ACCOUNT_HAS_ENTRIES', 'Esta conta possui lançamentos e não pode ser excluída. Você pode desativá-la.');
-        }
-        if (Transfer::query()->where(static fn ($w) => $w->where('fromAccountId', $id)->orWhere('toAccountId', $id))->count()) {
-            throw Errors::conflict('ACCOUNT_HAS_ENTRIES', 'Esta conta possui transferências e não pode ser excluída. Você pode desativá-la.');
-        }
-        // Espelho das cobranças e extrato do provedor são cópias locais: saem com a conta.
-        ProviderCharge::query()->where('accountId', $id)->delete();
-        ProviderStatementLine::query()->where('accountId', $id)->delete();
-        FinancialAccount::query()->where('id', $id)->firstOrFail(['id'])->delete();
-        $this->audit->log(['action' => 'financial.account.delete', 'entity' => 'FinancialAccount', 'entityId' => $id, 'before' => $a->toArray()]);
     }
 
     public function defaultAccount(): string
