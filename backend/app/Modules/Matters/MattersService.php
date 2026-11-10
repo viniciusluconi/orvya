@@ -1087,7 +1087,6 @@ class MattersService
                 ? $found['movements']
                 : $this->court->fetchMovements($cnj, $court->code, null, ['grade' => $grade]);
         }
-        $creditsRemaining = 0;
         $result = Db::tx(function () use ($id, $b, $tenantId, $cnj, $found, $moves) {
             $inst = MatterInstance::query()->create(['tenantId' => $tenantId, 'matterId' => $id, 'kind' => $b['kind'], 'parentId' => $b['parentId'], 'instance' => $b['instance'], 'courtId' => $b['courtId'], 'cnjNumber' => Validators::onlyDigits($cnj), 'searchType' => $b['searchType'], 'status' => $found ? 'ACTIVE' : 'NOT_FOUND', 'isMonitored' => false]);
             if ($b['monitor']) {
@@ -1106,7 +1105,10 @@ class MattersService
         });
         $this->audit->log(['action' => 'matter.instance.auto', 'entity' => 'Matter', 'entityId' => $id, 'after' => ['kind' => $b['kind'], 'instance' => $b['instance'], 'court' => $court->code, 'found' => (bool) $found]]);
 
-        return $result->toArray() + ['court' => $courtView, 'creditsUsed' => 0, 'creditsRemaining' => $creditsRemaining, 'found' => (bool) $found];
+        // `creditsUsed` e `creditsRemaining` sobram do modelo antigo de créditos de consulta e ficam no contrato do
+        // original. Hoje consultar não consome nada, então os dois são 0 de propósito. Nenhuma tela os lê; as vagas
+        // de monitoramento, que são outra cota, saem em `GET /lawsuit-monitors/quota` (§13 da revisão funcional).
+        return $result->toArray() + ['court' => $courtView, 'creditsUsed' => 0, 'creditsRemaining' => 0, 'found' => (bool) $found];
     }
 
     public function setCurrentInstance(string $id, string $instance): array
