@@ -1,0 +1,1511 @@
+vitest
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90m/repo/apps/web[39m
+
+ [32m✓[39m src/components/ui.test.tsx [2m([22m[2m35 tests[22m[2m)[22m[33m 2534[2mms[22m[39m
+ [31m❯[39m src/modules/activities/ActivityFormModal.test.tsx [2m([22m[2m16 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[33m 6171[2mms[22m[39m
+   [33m[2m✓[22m[39m salva TASK com o título escolhido no catálogo [33m 739[2mms[22m[39m
+   [33m[2m✓[22m[39m salva EVENT com o título escolhido no catálogo [33m 519[2mms[22m[39m
+   [32m✓[39m salva DEADLINE com o título escolhido no catálogo[32m 255[2mms[22m[39m
+   [33m[2m✓[22m[39m salva HEARING com o título escolhido no catálogo [33m 346[2mms[22m[39m
+[31m   [31m×[31m aguarda o cadastro direto do título antes de salvar a atividade com o item confirmado[39m[33m 478[2mms[22m[39m
+   [33m[2m✓[22m[39m preenche a observação padrão em TASK e preserva o texto editado ao mudar o título [33m 460[2mms[22m[39m
+   [33m[2m✓[22m[39m preenche a observação padrão em EVENT e preserva o texto editado ao mudar o título [33m 656[2mms[22m[39m
+   [33m[2m✓[22m[39m preenche a observação padrão em DEADLINE e preserva o texto editado ao mudar o título [33m 373[2mms[22m[39m
+   [33m[2m✓[22m[39m preenche a observação padrão em HEARING e preserva o texto editado ao mudar o título [33m 428[2mms[22m[39m
+   [32m✓[39m valida título e data juntos quando falta selecionar um item[32m 159[2mms[22m[39m
+   [33m[2m✓[22m[39m tarefa nova salva as observações com as quebras de linha [33m 359[2mms[22m[39m
+   [32m✓[39m editar tarefa carrega e grava as observações[32m 167[2mms[22m[39m
+   [32m✓[39m editar tarefa de uma equipe mantém a equipe como responsável[32m 100[2mms[22m[39m
+   [32m✓[39m preenche data, hora, modalidade e link detectados no andamento antes de salvar a audiência[32m 287[2mms[22m[39m
+   [33m[2m✓[22m[39m mantém o horário ausente em branco e exige preenchimento em vez de inventar meia-noite [33m 381[2mms[22m[39m
+   [33m[2m✓[22m[39m edita os anexos imediatamente sem salvar ou perder as observações da atividade [33m 458[2mms[22m[39m
+ [32m✓[39m src/lib/api.test.ts [2m([22m[2m23 tests[22m[2m)[22m[33m 402[2mms[22m[39m
+ [32m✓[39m src/modules/matters/MatterFormPage.test.tsx [2m([22m[2m11 tests[22m[2m)[22m[33m 3834[2mms[22m[39m
+   [33m[2m✓[22m[39m busca pelo CNJ e preenche os dados e partes no rascunho, sem salvar automaticamente [33m 951[2mms[22m[39m
+   [33m[2m✓[22m[39m valida o CNJ antes da consulta e preserva o formulário quando a busca falha [33m 660[2mms[22m[39m
+   [33m[2m✓[22m[39m ignora a resposta de uma busca quando o número do processo mudou [33m 378[2mms[22m[39m
+   [33m[2m✓[22m[39m preserva campos alterados enquanto a consulta está em andamento [33m 396[2mms[22m[39m
+   [33m[2m✓[22m[39m alterna Judicial e Extrajudicial no mesmo cadastro e preserva o juízo durante a alternância [33m 354[2mms[22m[39m
+   [33m[2m✓[22m[39m envia a classificação extrajudicial ao editar um processo existente [33m 456[2mms[22m[39m
+ [32m✓[39m src/modules/reports/ReportsPage.test.tsx [2m([22m[2m15 tests[22m[2m)[22m[33m 5505[2mms[22m[39m
+   [33m[2m✓[22m[39m navega entre os nove relatórios e mostra a quantidade, sem listar registros [33m 482[2mms[22m[39m
+   [33m[2m✓[22m[39m aplica os mesmos filtros à contagem e ao arquivo e bloqueia geração com filtros não aplicados [33m 545[2mms[22m[39m
+   [33m[2m✓[22m[39m preserva filtros ao trocar de relatório e exporta os dados filtrados [33m 678[2mms[22m[39m
+   [33m[2m✓[22m[39m troca o relatório na navegação secundária e preserva alterações pendentes [33m 319[2mms[22m[39m
+   [33m[2m✓[22m[39m restaura filtros e datas sem manter um rascunho divergente [33m 565[2mms[22m[39m
+   [33m[2m✓[22m[39m seleciona e remove opções sem uma segunda confirmação no popover [33m 474[2mms[22m[39m
+   [33m[2m✓[22m[39m permite refinar filtros após uma falha na contagem [33m 396[2mms[22m[39m
+   [33m[2m✓[22m[39m não envia filtros ocultos da listagem no relatório completo de um processo [33m 626[2mms[22m[39m
+ [32m✓[39m src/modules/alerts/HearingSuggestions.test.tsx [2m([22m[2m16 tests[22m[2m)[22m[33m 975[2mms[22m[39m
+ [32m✓[39m src/modules/signatures/EnvelopeForm.test.tsx [2m([22m[2m8 tests[22m[2m)[22m[33m 2522[2mms[22m[39m
+   [33m[2m✓[22m[39m cria e envia documentos de outras páginas e repete somente os que falharam [33m 608[2mms[22m[39m
+   [33m[2m✓[22m[39m adiciona signatários pela busca e por "Adicionar eu mesmo", no layout do ODSign [33m 331[2mms[22m[39m
+   [33m[2m✓[22m[39m envia vários arquivos em um envelope só, na ordem escolhida [33m 405[2mms[22m[39m
+   [33m[2m✓[22m[39m reúne documentos selecionados em uma única assinatura, quando pedido [33m 327[2mms[22m[39m
+ [32m✓[39m src/modules/lawsuitSearch/ResultsPage.test.tsx [2m([22m[2m13 tests[22m[2m)[22m[33m 9014[2mms[22m[39m
+   [33m[2m✓[22m[39m mostra o processo já vinculado mesmo quando a coleta falha, sem oferecer importação [33m 492[2mms[22m[39m
+   [33m[2m✓[22m[39m pausa e retoma CNJ no detalhe preservando os resultados parciais [33m 302[2mms[22m[39m
+   [33m[2m✓[22m[39m oferece pausa, retomada e remoção na seleção em lote de CNJ [33m 853[2mms[22m[39m
+   [33m[2m✓[22m[39m oferece pausa, retomada e remoção na seleção em lote de OAB_BATCH [33m 805[2mms[22m[39m
+   [33m[2m✓[22m[39m avisa a conclusão da busca OAB com importação automática quando a importação termina [33m 5088[2mms[22m[39m
+ [31m❯[39m src/components/icons.coverage.test.ts [2m([22m[2m4 tests[22m[2m | [22m[31m2 failed[39m[2m)[22m[32m 55[2mms[22m[39m
+     [32m✓[39m encontra os nomes usados no repositório[32m 3[2mms[22m[39m
+[31m     [31m×[31m cobre todos os nomes passados a <Icon name>[39m[32m 13[2mms[22m[39m
+     [32m✓[39m usa somente nomes, caracteres e estilos presentes no Font Awesome Free 5.15.4[32m 34[2mms[22m[39m
+[31m     [31m×[31m o app usa a 5.15.4 (Regular e Solid) e o site segue com a 3.2.1[39m[32m 3[2mms[22m[39m
+ [32m✓[39m src/modules/activities/ActivityTitleSelect.test.tsx [2m([22m[2m13 tests[22m[2m)[22m[33m 3090[2mms[22m[39m
+   [33m[2m✓[22m[39m carrega somente o catálogo de TASK e mantém a ação de cadastro com fundo cinza por último [33m 505[2mms[22m[39m
+   [33m[2m✓[22m[39m cadastra pelo dropdown vazio e seleciona o novo título [33m 389[2mms[22m[39m
+   [33m[2m✓[22m[39m cancelar cadastro mantém a seleção e um título antigo não preenche o catálogo [33m 336[2mms[22m[39m
+ [32m✓[39m src/components/feedback.test.tsx [2m([22m[2m9 tests[22m[2m)[22m[33m 1039[2mms[22m[39m
+     [33m[2m✓[22m[39m mantém os quatro estados do aplicativo e a ação de desfazer [33m 523[2mms[22m[39m
+ [32m✓[39m src/pages/public/LoginPage.test.tsx [2m([22m[2m14 tests[22m[2m)[22m[33m 2025[2mms[22m[39m
+   [33m[2m✓[22m[39m escolha inicial exige e-mail válido e mantém versão, links e provedor configurado [33m 330[2mms[22m[39m
+Error: Not implemented: window.scrollTo
+    at module.exports (/repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at /repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/Window.js:960:7
+    at file:///repo/node_modules/.pnpm/react-router@7.18.4_react-dom@19.3.1_react@19.3.1__react@19.3.1/node_modules/react-router/dist/development/chunk-OB3PAWPO.mjs:11224:14
+    at Object.react_stack_bottom_frame (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:28656:20)
+    at runWithFiberInDEV (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:1048:13)
+    at commitHookEffectListMount (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13748:29)
+    at commitHookLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13712:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15041:13)
+    at recursivelyTraverseLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:16482:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15039:11) undefined
+Error: Not implemented: window.scrollTo
+    at module.exports (/repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at /repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/Window.js:960:7
+    at file:///repo/node_modules/.pnpm/react-router@7.18.4_react-dom@19.3.1_react@19.3.1__react@19.3.1/node_modules/react-router/dist/development/chunk-OB3PAWPO.mjs:11224:14
+    at Object.react_stack_bottom_frame (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:28656:20)
+    at runWithFiberInDEV (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:1048:13)
+    at commitHookEffectListMount (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13748:29)
+    at commitHookLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13712:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15041:13)
+    at recursivelyTraverseLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:16482:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15039:11) undefined
+Error: Not implemented: window.scrollTo
+    at module.exports (/repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at /repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/Window.js:960:7
+    at file:///repo/node_modules/.pnpm/react-router@7.18.4_react-dom@19.3.1_react@19.3.1__react@19.3.1/node_modules/react-router/dist/development/chunk-OB3PAWPO.mjs:11224:14
+    at Object.react_stack_bottom_frame (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:28656:20)
+    at runWithFiberInDEV (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:1048:13)
+    at commitHookEffectListMount (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13748:29)
+    at commitHookLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13712:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15041:13)
+    at recursivelyTraverseLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:16482:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15039:11) undefined
+Error: Not implemented: window.scrollTo
+    at module.exports (/repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at /repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/Window.js:960:7
+    at file:///repo/node_modules/.pnpm/react-router@7.18.4_react-dom@19.3.1_react@19.3.1__react@19.3.1/node_modules/react-router/dist/development/chunk-OB3PAWPO.mjs:11224:14
+    at Object.react_stack_bottom_frame (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:28656:20)
+    at runWithFiberInDEV (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:1048:13)
+    at commitHookEffectListMount (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13748:29)
+    at commitHookLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13712:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15041:13)
+    at recursivelyTraverseLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:16482:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15039:11) undefined
+Error: Not implemented: window.scrollTo
+    at module.exports (/repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at /repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/Window.js:960:7
+    at file:///repo/node_modules/.pnpm/react-router@7.18.4_react-dom@19.3.1_react@19.3.1__react@19.3.1/node_modules/react-router/dist/development/chunk-OB3PAWPO.mjs:11200:16
+    at Object.react_stack_bottom_frame (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:28656:20)
+    at runWithFiberInDEV (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:1048:13)
+    at commitHookEffectListMount (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13748:29)
+    at commitHookLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13712:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15041:13)
+    at recursivelyTraverseLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:16482:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15039:11) undefined
+Error: Not implemented: window.scrollTo
+    at module.exports (/repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at /repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/Window.js:960:7
+    at file:///repo/node_modules/.pnpm/react-router@7.18.4_react-dom@19.3.1_react@19.3.1__react@19.3.1/node_modules/react-router/dist/development/chunk-OB3PAWPO.mjs:11224:14
+    at Object.react_stack_bottom_frame (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:28656:20)
+    at runWithFiberInDEV (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:1048:13)
+    at commitHookEffectListMount (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13748:29)
+    at commitHookLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13712:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15041:13)
+    at recursivelyTraverseLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:16482:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15039:11) undefined
+Error: Not implemented: window.scrollTo
+    at module.exports (/repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at /repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/Window.js:960:7
+    at file:///repo/node_modules/.pnpm/react-router@7.18.4_react-dom@19.3.1_react@19.3.1__react@19.3.1/node_modules/react-router/dist/development/chunk-OB3PAWPO.mjs:11200:16
+    at Object.react_stack_bottom_frame (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:28656:20)
+    at runWithFiberInDEV (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:1048:13)
+    at commitHookEffectListMount (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13748:29)
+    at commitHookLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13712:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15041:13)
+    at recursivelyTraverseLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:16482:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15039:11) undefined
+Error: Not implemented: window.scrollTo
+    at module.exports (/repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at /repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/Window.js:960:7
+    at file:///repo/node_modules/.pnpm/react-router@7.18.4_react-dom@19.3.1_react@19.3.1__react@19.3.1/node_modules/react-router/dist/development/chunk-OB3PAWPO.mjs:11224:14
+    at Object.react_stack_bottom_frame (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:28656:20)
+    at runWithFiberInDEV (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:1048:13)
+    at commitHookEffectListMount (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13748:29)
+    at commitHookLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13712:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15041:13)
+    at recursivelyTraverseLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:16482:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15039:11) undefined
+Error: Not implemented: window.scrollTo
+    at module.exports (/repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at /repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/Window.js:960:7
+    at file:///repo/node_modules/.pnpm/react-router@7.18.4_react-dom@19.3.1_react@19.3.1__react@19.3.1/node_modules/react-router/dist/development/chunk-OB3PAWPO.mjs:11200:16
+    at Object.react_stack_bottom_frame (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:28656:20)
+    at runWithFiberInDEV (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:1048:13)
+    at commitHookEffectListMount (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13748:29)
+    at commitHookLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13712:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15041:13)
+    at recursivelyTraverseLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:16482:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15039:11) undefined
+Error: Not implemented: window.scrollTo
+    at module.exports (/repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at /repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/Window.js:960:7
+    at file:///repo/node_modules/.pnpm/react-router@7.18.4_react-dom@19.3.1_react@19.3.1__react@19.3.1/node_modules/react-router/dist/development/chunk-OB3PAWPO.mjs:11224:14
+    at Object.react_stack_bottom_frame (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:28656:20)
+    at runWithFiberInDEV (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:1048:13)
+    at commitHookEffectListMount (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13748:29)
+    at commitHookLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13712:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15041:13)
+    at recursivelyTraverseLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:16482:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15039:11) undefined
+Error: Not implemented: window.scrollTo
+    at module.exports (/repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at /repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/Window.js:960:7
+    at file:///repo/node_modules/.pnpm/react-router@7.18.4_react-dom@19.3.1_react@19.3.1__react@19.3.1/node_modules/react-router/dist/development/chunk-OB3PAWPO.mjs:11200:16
+    at Object.react_stack_bottom_frame (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:28656:20)
+    at runWithFiberInDEV (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:1048:13)
+    at commitHookEffectListMount (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13748:29)
+    at commitHookLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13712:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15041:13)
+    at recursivelyTraverseLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:16482:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15039:11) undefined
+ [32m✓[39m src/modules/plan/CheckoutPage.test.tsx [2m([22m[2m6 tests[22m[2m)[22m[33m 1879[2mms[22m[39m
+     [33m[2m✓[22m[39m aplica, mostra o desconto sem aviso de condições alteradas e pode remover [33m 682[2mms[22m[39m
+     [33m[2m✓[22m[39m cupom recusado no outro ciclo volta a valer ao retornar ao ciclo em que é aceito [33m 391[2mms[22m[39m
+ [32m✓[39m src/modules/matters/MatterHistoryTab.test.tsx [2m([22m[2m7 tests[22m[2m)[22m[33m 2680[2mms[22m[39m
+   [33m[2m✓[22m[39m abre a lista completa na página do andamento da notificação, rola até ele e realça por cerca de 2 segundos [33m 2225[2mms[22m[39m
+ [32m✓[39m src/components/ui.audit.test.tsx [2m([22m[2m9 tests[22m[2m)[22m[33m 801[2mms[22m[39m
+ [32m✓[39m src/modules/superadmin/searchApi/SearchApi.test.tsx [2m([22m[2m7 tests[22m[2m)[22m[33m 1017[2mms[22m[39m
+   [33m[2m✓[22m[39m mostra a integração ligada conforme gravado e envia a marcação alterada [33m 382[2mms[22m[39m
+ [32m✓[39m src/modules/workspace/ChargesOverview.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[33m 1122[2mms[22m[39m
+   [33m[2m✓[22m[39m oculta valores visuais e acessíveis por padrão, alterna a exibição e volta a ocultar ao reabrir [33m 612[2mms[22m[39m
+ [32m✓[39m src/modules/financial/EntryFormModal.test.tsx [2m([22m[2m6 tests[22m[2m)[22m[33m 3160[2mms[22m[39m
+   [33m[2m✓[22m[39m envia anexos imediatamente ao editar IN, sem salvar os demais campos [33m 904[2mms[22m[39m
+   [33m[2m✓[22m[39m envia anexos imediatamente ao editar OUT, sem salvar os demais campos [33m 532[2mms[22m[39m
+   [33m[2m✓[22m[39m permite reenviar após falha sem perder alterações do lançamento [33m 530[2mms[22m[39m
+   [33m[2m✓[22m[39m não reenvia documentos ao tentar salvar novamente os outros campos [33m 575[2mms[22m[39m
+   [33m[2m✓[22m[39m exige confirmação para excluir e mantém o download [33m 333[2mms[22m[39m
+ [31m❯[39m src/modules/superadmin/pages/AdminsPage.test.tsx [2m([22m[2m7 tests[22m[2m | [22m[31m2 failed[39m[2m)[22m[33m 1379[2mms[22m[39m
+     [32m✓[39m identifica o padrão e oferece edição somente nas outras contas[32m 201[2mms[22m[39m
+     [33m[2m✓[22m[39m salva uma mudança só de áreas e exige ao menos uma seleção [33m 513[2mms[22m[39m
+     [32m✓[39m administrador limitado pode consultar a lista, mas não gerenciar acessos[32m 31[2mms[22m[39m
+     [32m✓[39m mostra apenas as páginas da área liberada[32m 132[2mms[22m[39m
+[31m     [31m×[31m encontra Cupons para quem cuida da cobrança e mostra as pendências do assistente para quem administra a plataforma[39m[32m 281[2mms[22m[39m
+[31m     [31m×[31m padrão mantém o menu completo mesmo com uma lista de áreas inconsistente[39m[32m 80[2mms[22m[39m
+     [32m✓[39m encontra Banco de dados por RDS e preserva o grupo quando os outros itens são filtrados[32m 138[2mms[22m[39m
+ [32m✓[39m src/modules/superadmin/pages/CouponsPage.test.tsx [2m([22m[2m5 tests[22m[2m)[22m[33m 1414[2mms[22m[39m
+     [33m[2m✓[22m[39m cria um cupom com o aviso das renovações e as restrições escolhidas [33m 654[2mms[22m[39m
+     [33m[2m✓[22m[39m recusa percentual acima do teto antes de enviar e mostra erro do servidor no campo [33m 371[2mms[22m[39m
+ [32m✓[39m src/modules/signatures/SignPage.test.tsx [2m([22m[2m8 tests[22m[2m)[22m[33m 1237[2mms[22m[39m
+   [33m[2m✓[22m[39m permite digitar o nascimento com teclado normal, sem calendário, e envia a data ISO [33m 404[2mms[22m[39m
+ [32m✓[39m src/modules/alerts/AlertContext.test.tsx [2m([22m[2m20 tests[22m[2m)[22m[32m 257[2mms[22m[39m
+ [32m✓[39m src/lib/auth.test.tsx [2m([22m[2m7 tests[22m[2m)[22m[33m 392[2mms[22m[39m
+ [32m✓[39m src/modules/activities/ActivityCompletion.test.tsx [2m([22m[2m6 tests[22m[2m)[22m[33m 1052[2mms[22m[39m
+   [33m[2m✓[22m[39m pede o resultado sem exigi-lo e devolve o que foi informado [33m 530[2mms[22m[39m
+ [32m✓[39m src/lib/backgroundJobs.test.ts [2m([22m[2m7 tests[22m[2m)[22m[33m 1424[2mms[22m[39m
+   [33m[2m✓[22m[39m a ação continua depois de sair da página e conclui no mesmo aviso [33m 1257[2mms[22m[39m
+ [32m✓[39m src/components/Select.test.tsx [2m([22m[2m6 tests[22m[2m)[22m[33m 808[2mms[22m[39m
+ [32m✓[39m src/modules/superadmin/pages/DatabasePage.test.tsx [2m([22m[2m6 tests[22m[2m)[22m[33m 993[2mms[22m[39m
+     [33m[2m✓[22m[39m acompanha a transferência agendada no mesmo aviso até a conclusão [33m 317[2mms[22m[39m
+ [32m✓[39m src/modules/calendar/CalendarPage.test.tsx [2m([22m[2m15 tests[22m[2m)[22m[33m 4262[2mms[22m[39m
+   [33m[2m✓[22m[39m informa a situação da atividade concluída na grade (month), não só pelo risco [33m 408[2mms[22m[39m
+   [33m[2m✓[22m[39m limita o dia a quatro atividades e abre as restantes na lista (month, 4) [33m 400[2mms[22m[39m
+   [33m[2m✓[22m[39m limita o dia a quatro atividades e abre as restantes na lista (month, 5) [33m 388[2mms[22m[39m
+   [33m[2m✓[22m[39m limita o dia a quatro atividades e abre as restantes na lista (month, 7) [33m 402[2mms[22m[39m
+   [33m[2m✓[22m[39m limita o dia a quatro atividades e abre as restantes na lista (week, 5) [33m 320[2mms[22m[39m
+   [33m[2m✓[22m[39m limita quatro atividades por hora, preservando a próxima faixa semanal (5) [33m 315[2mms[22m[39m
+   [33m[2m✓[22m[39m limita quatro atividades por hora, preservando a próxima faixa semanal (7) [33m 384[2mms[22m[39m
+ [32m✓[39m src/components/ModalNavigation.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[33m 702[2mms[22m[39m
+     [33m[2m✓[22m[39m mostra uma camada por vez e restaura rascunho e foco ao voltar por três níveis [33m 397[2mms[22m[39m
+ [32m✓[39m src/lib/ux-integrity.test.tsx [2m([22m[2m9 tests[22m[2m)[22m[33m 996[2mms[22m[39m
+ [32m✓[39m src/modules/matters/MatterDocumentsTab.test.tsx [2m([22m[2m8 tests[22m[2m)[22m[33m 2252[2mms[22m[39m
+   [33m[2m✓[22m[39m usa as colunas, metadados e ações por ícone da lista de documentos, mantendo a prévia e a edição vinculada [33m 541[2mms[22m[39m
+   [33m[2m✓[22m[39m exclui documentos selecionados após confirmação e atualiza a lista (FILE) [33m 453[2mms[22m[39m
+   [33m[2m✓[22m[39m exclui documentos selecionados após confirmação e atualiza a lista (LINK) [33m 363[2mms[22m[39m
+ [32m✓[39m src/modules/documents/DocumentsPage.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[33m 2725[2mms[22m[39m
+   [33m[2m✓[22m[39m baixa também os documentos selecionados manualmente em uma página anterior [33m 1161[2mms[22m[39m
+   [33m[2m✓[22m[39m confirma exclusão em lote e mantém selecionados apenas os documentos com falha (false) [33m 754[2mms[22m[39m
+   [33m[2m✓[22m[39m confirma exclusão em lote e mantém selecionados apenas os documentos com falha (true) [33m 595[2mms[22m[39m
+ [32m✓[39m src/pages/public/registration.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[33m 871[2mms[22m[39m
+   [33m[2m✓[22m[39m cadastro pede apenas identidade, bloqueia submissão concorrente e confirma e-mail [33m 479[2mms[22m[39m
+ [32m✓[39m src/modules/superadmin/pages/PlanFormPage.test.tsx [2m([22m[2m5 tests[22m[2m)[22m[33m 4064[2mms[22m[39m
+     [33m[2m✓[22m[39m aplica 20% no mensal, 50% no anual e salva o encerramento em Brasília [33m 1146[2mms[22m[39m
+     [33m[2m✓[22m[39m cria o plano no formulário comercial sem inventar identificador [33m 615[2mms[22m[39m
+     [33m[2m✓[22m[39m permite cadastrar depois de corrigir a falta de preço [33m 978[2mms[22m[39m
+     [33m[2m✓[22m[39m permite reenviar depois de corrigir um erro de preço mensal retornado pela API [33m 720[2mms[22m[39m
+     [33m[2m✓[22m[39m permite reenviar depois de corrigir um erro de preço anual retornado pela API [33m 603[2mms[22m[39m
+ [32m✓[39m src/modules/superadmin/billing/commercial-flows.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[33m 1301[2mms[22m[39m
+   [33m[2m✓[22m[39m F03/F09: acordo é preservado, tabela é uma escolha explícita e monitoramentos suspensos são antecipados [33m 729[2mms[22m[39m
+ [32m✓[39m src/modules/financial/EntryOverlay.test.tsx [2m([22m[2m6 tests[22m[2m)[22m[33m 1177[2mms[22m[39m
+   [33m[2m✓[22m[39m abre em visualização e só inicia a edição pela ação Editar [33m 350[2mms[22m[39m
+ [32m✓[39m src/components/GoogleIdentityButton.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[33m 351[2mms[22m[39m
+ [32m✓[39m src/modules/activities/ActivityDescriptionEditor.test.tsx [2m([22m[2m6 tests[22m[2m)[22m[32m 289[2mms[22m[39m
+ [32m✓[39m src/modules/ops/cli-terminal-links.test.ts [2m([22m[2m8 tests[22m[2m)[22m[32m 63[2mms[22m[39m
+ [32m✓[39m src/modules/superadmin/pages/NoticesPage.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[33m 1323[2mms[22m[39m
+   [33m[2m✓[22m[39m envia todas as opções do aviso e atualiza a prévia antes de salvar [33m 835[2mms[22m[39m
+ [32m✓[39m src/modules/onboarding/WelcomeOabHost.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[33m 631[2mms[22m[39m
+   [33m[2m✓[22m[39m permite adiar sem iniciar busca e oferece retomada enquanto a etapa está pendente [33m 320[2mms[22m[39m
+ [32m✓[39m src/components/HeaderSearch.test.tsx [2m([22m[2m6 tests[22m[2m)[22m[33m 994[2mms[22m[39m
+   [33m[2m✓[22m[39m exibe recentes, exclui uma linha sem pesquisar e preserva a exclusão ao reabrir [33m 328[2mms[22m[39m
+   [33m[2m✓[22m[39m salva o título do resultado aberto em vez do termo digitado [33m 368[2mms[22m[39m
+ [32m✓[39m src/layouts/ShellSidebar.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[33m 514[2mms[22m[39m
+   [33m[2m✓[22m[39m contém teclado e rolagem na gaveta de tablet e devolve o foco ao fechar [33m 377[2mms[22m[39m
+ [32m✓[39m src/modules/charges/BulkChargeActions.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[33m 486[2mms[22m[39m
+ [32m✓[39m src/modules/activities/ActivityList.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[33m 2155[2mms[22m[39m
+   [33m[2m✓[22m[39m mostra tooltips dos controles em OPEN e mantém o menu de prioridade funcional [33m 999[2mms[22m[39m
+   [33m[2m✓[22m[39m mostra tooltips dos controles em DONE e mantém o menu de prioridade funcional [33m 586[2mms[22m[39m
+   [33m[2m✓[22m[39m mostra tooltips dos controles em CANCELED e mantém o menu de prioridade funcional [33m 389[2mms[22m[39m
+ [32m✓[39m src/components/GlobalNoticeBanner.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[32m 284[2mms[22m[39m
+ [32m✓[39m src/modules/superadmin/pages/IntegrationsPage.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[33m 575[2mms[22m[39m
+   [33m[2m✓[22m[39m abre a integração indicada na URL e mantém os outros parâmetros ao trocar de aba [33m 373[2mms[22m[39m
+ [32m✓[39m src/components/Autocomplete.test.tsx [2m([22m[2m5 tests[22m[2m)[22m[33m 1028[2mms[22m[39m
+   [33m[2m✓[22m[39m abre pelo chevron sem limpar a seleção e permite escolher outra opção ou limpar [33m 579[2mms[22m[39m
+ [32m✓[39m src/modules/ops/cli-terminal-interactions.test.ts [2m([22m[2m12 tests[22m[2m)[22m[32m 20[2mms[22m[39m
+ [32m✓[39m src/components/BlackNovember.test.tsx [2m([22m[2m5 tests[22m[2m)[22m[32m 273[2mms[22m[39m
+ [32m✓[39m src/layouts/superAdminNav.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 25[2mms[22m[39m
+ [32m✓[39m src/modules/ops/feedback.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[33m 517[2mms[22m[39m
+ [32m✓[39m src/modules/activities/reminder.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 33[2mms[22m[39m
+ [32m✓[39m src/lib/bulkSelection.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 14[2mms[22m[39m
+ [32m✓[39m src/modules/matters/matterEditing.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m src/modules/admin/TablesTab.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[33m 762[2mms[22m[39m
+   [33m[2m✓[22m[39m separa Eventos, Prazos e Audiências e mostra o catálogo vazio sem criar itens [33m 345[2mms[22m[39m
+   [33m[2m✓[22m[39m edita e exclui um item na subdivisão correta [33m 415[2mms[22m[39m
+ [32m✓[39m src/modules/financial/common.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[33m 639[2mms[22m[39m
+   [33m[2m✓[22m[39m envia documentos imediatamente e bloqueia a baixa enquanto o envio está pendente [33m 466[2mms[22m[39m
+ [32m✓[39m src/modules/superadmin/components/AppVersionCard.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[33m 333[2mms[22m[39m
+ [32m✓[39m src/components/ThemeToggle.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[32m 233[2mms[22m[39m
+Error: Not implemented: window.scrollTo
+    at module.exports (/repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at /repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/Window.js:960:7
+    at file:///repo/node_modules/.pnpm/react-router@7.18.4_react-dom@19.3.1_react@19.3.1__react@19.3.1/node_modules/react-router/dist/development/chunk-OB3PAWPO.mjs:11224:14
+    at Object.react_stack_bottom_frame (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:28656:20)
+    at runWithFiberInDEV (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:1048:13)
+    at commitHookEffectListMount (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13748:29)
+    at commitHookLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13712:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15041:13)
+    at recursivelyTraverseLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:16482:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15039:11) undefined
+Error: Not implemented: window.scrollTo
+    at module.exports (/repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at /repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/Window.js:960:7
+    at file:///repo/node_modules/.pnpm/react-router@7.18.4_react-dom@19.3.1_react@19.3.1__react@19.3.1/node_modules/react-router/dist/development/chunk-OB3PAWPO.mjs:11224:14
+    at Object.react_stack_bottom_frame (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:28656:20)
+    at runWithFiberInDEV (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:1048:13)
+    at commitHookEffectListMount (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13748:29)
+    at commitHookLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13712:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15041:13)
+    at recursivelyTraverseLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:16482:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15039:11) undefined
+Error: Not implemented: window.scrollTo
+    at module.exports (/repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at /repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/Window.js:960:7
+    at file:///repo/node_modules/.pnpm/react-router@7.18.4_react-dom@19.3.1_react@19.3.1__react@19.3.1/node_modules/react-router/dist/development/chunk-OB3PAWPO.mjs:11224:14
+    at Object.react_stack_bottom_frame (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:28656:20)
+    at runWithFiberInDEV (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:1048:13)
+    at commitHookEffectListMount (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13748:29)
+    at commitHookLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13712:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15041:13)
+    at recursivelyTraverseLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:16482:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15039:11) undefined
+Error: Not implemented: window.scrollTo
+    at module.exports (/repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at /repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/Window.js:960:7
+    at file:///repo/node_modules/.pnpm/react-router@7.18.4_react-dom@19.3.1_react@19.3.1__react@19.3.1/node_modules/react-router/dist/development/chunk-OB3PAWPO.mjs:11224:14
+    at Object.react_stack_bottom_frame (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:28656:20)
+    at runWithFiberInDEV (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:1048:13)
+    at commitHookEffectListMount (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13748:29)
+    at commitHookLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13712:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15041:13)
+    at recursivelyTraverseLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:16482:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15039:11) undefined
+Error: Not implemented: window.scrollTo
+    at module.exports (/repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/not-implemented.js:9:17)
+    at /repo/node_modules/.pnpm/jsdom@25.0.1/node_modules/jsdom/lib/jsdom/browser/Window.js:960:7
+    at file:///repo/node_modules/.pnpm/react-router@7.18.4_react-dom@19.3.1_react@19.3.1__react@19.3.1/node_modules/react-router/dist/development/chunk-OB3PAWPO.mjs:11200:16
+    at Object.react_stack_bottom_frame (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:28656:20)
+    at runWithFiberInDEV (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:1048:13)
+    at commitHookEffectListMount (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13748:29)
+    at commitHookLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:13712:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15041:13)
+    at recursivelyTraverseLayoutEffects (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:16482:11)
+    at commitLayoutEffectOnFiber (/repo/node_modules/.pnpm/react-dom@19.3.1_react@19.3.1/node_modules/react-dom/cjs/react-dom-client.development.js:15039:11) undefined
+ [32m✓[39m src/modules/superadmin/pages/SettingsPage.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[33m 915[2mms[22m[39m
+   [33m[2m✓[22m[39m preserva alterações ao trocar de aba e ainda confirma a saída da página [33m 718[2mms[22m[39m
+ [32m✓[39m src/modules/ops/server/OverviewTab.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[33m 366[2mms[22m[39m
+ [32m✓[39m src/modules/signatures/SignaturesPage.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[33m 702[2mms[22m[39m
+   [33m[2m✓[22m[39m oferece as ações do envelope em lote e mantém selecionados os que falham ao enviar [33m 629[2mms[22m[39m
+ [32m✓[39m src/modules/matters/MatterOverview.test.tsx [2m([22m[2m1 test[22m[2m)[22m[32m 257[2mms[22m[39m
+ [32m✓[39m src/lib/useAllResultsSelection.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[32m 56[2mms[22m[39m
+ [32m✓[39m src/modules/signatures/IdCapture.test.tsx [2m([22m[2m1 test[22m[2m)[22m[33m 371[2mms[22m[39m
+   [33m[2m✓[22m[39m detecta o documento continuamente e só envia cada lado depois de pressionar Tirar foto [33m 368[2mms[22m[39m
+ [32m✓[39m src/components/calendar.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[33m 933[2mms[22m[39m
+   [33m[2m✓[22m[39m marca os compromissos por dia e soma o total do mês, ignorando os dias de fora [33m 364[2mms[22m[39m
+ [32m✓[39m src/modules/contacts/ContactsListPage.test.tsx [2m([22m[2m1 test[22m[2m)[22m[33m 654[2mms[22m[39m
+   [33m[2m✓[22m[39m oferece as ações em lote e preserva contatos que não puderam ser excluídos [33m 652[2mms[22m[39m
+ [32m✓[39m src/modules/matters/components.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[32m 192[2mms[22m[39m
+ [32m✓[39m src/lib/forms.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[32m 252[2mms[22m[39m
+ [32m✓[39m src/modules/superadmin/components/TenantActionModal.test.tsx [2m([22m[2m1 test[22m[2m)[22m[33m 438[2mms[22m[39m
+   [33m[2m✓[22m[39m confirma exclusão definitiva e só volta à lista depois que a API concluir [33m 436[2mms[22m[39m
+ [32m✓[39m src/modules/superadmin/pages/UserDetailPage.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[33m 459[2mms[22m[39m
+   [33m[2m✓[22m[39m confirma a exclusão global imediata e retorna para a lista após sucesso [33m 388[2mms[22m[39m
+ [32m✓[39m src/lib/usePagedQuery.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[32m 197[2mms[22m[39m
+ [32m✓[39m src/components/ScrollJumpButtons.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[32m 230[2mms[22m[39m
+ [32m✓[39m src/modules/admin/AccessTab.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[33m 537[2mms[22m[39m
+   [33m[2m✓[22m[39m confirma e exclui somente o vínculo do usuário, sem desativar sua conta global [33m 398[2mms[22m[39m
+ [32m✓[39m src/modules/plan/PlanCards.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[32m 206[2mms[22m[39m
+ [32m✓[39m src/modules/contacts/ContactFormPage.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[33m 1543[2mms[22m[39m
+   [33m[2m✓[22m[39m não reutiliza dados do contato anterior ao abrir outro registro (rascunho: false) [33m 828[2mms[22m[39m
+   [33m[2m✓[22m[39m não reutiliza dados do contato anterior ao abrir outro registro (rascunho: true) [33m 714[2mms[22m[39m
+ [32m✓[39m src/layouts/SuperAdminCliLayout.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[32m 160[2mms[22m[39m
+ [32m✓[39m src/components/buttonReason.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[32m 226[2mms[22m[39m
+ [32m✓[39m src/modules/publications/BulkPublicationActivities.test.tsx [2m([22m[2m1 test[22m[2m)[22m[33m 345[2mms[22m[39m
+   [33m[2m✓[22m[39m carrega publicações de todas as páginas, mantém o processo próprio e permite pular as que falham [33m 343[2mms[22m[39m
+ [32m✓[39m src/lib/useUrlState.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[32m 61[2mms[22m[39m
+ [32m✓[39m src/modules/ops/cli-images.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 10[2mms[22m[39m
+ [32m✓[39m src/modules/workflows/WorkflowsListPage.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[32m 299[2mms[22m[39m
+ [32m✓[39m src/modules/financial/EntriesTab.test.tsx [2m([22m[2m1 test[22m[2m)[22m[33m 301[2mms[22m[39m
+ [32m✓[39m src/lib/format.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 35[2mms[22m[39m
+ [32m✓[39m src/components/illustrations.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[32m 72[2mms[22m[39m
+ [32m✓[39m src/modules/alerts/alertPresentation.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 5[2mms[22m[39m
+ [32m✓[39m src/lib/clipboard.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 10[2mms[22m[39m
+ [32m✓[39m src/modules/activities/ActivityReminderButton.test.tsx [2m([22m[2m1 test[22m[2m)[22m[32m 278[2mms[22m[39m
+ [32m✓[39m src/components/moneyInput.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[32m 113[2mms[22m[39m
+ [32m✓[39m src/lib/sessionContext.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [31m❯[39m src/components/font-weights.test.ts [2m([22m[2m1 test[22m[2m | [22m[31m1 failed[39m[2m)[22m[32m 124[2mms[22m[39m
+[31m     [31m×[31m usa apenas 400 e 600[39m[32m 123[2mms[22m[39m
+ [32m✓[39m src/modules/plan/usePlanPriceVersion.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[32m 28[2mms[22m[39m
+ [32m✓[39m src/modules/reports/filterUtils.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 14[2mms[22m[39m
+ [32m✓[39m src/modules/signatures/VerifyPage.test.tsx [2m([22m[2m1 test[22m[2m)[22m[32m 130[2mms[22m[39m
+ [32m✓[39m src/lib/focusIntent.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 14[2mms[22m[39m
+ [32m✓[39m src/modules/billing/routes.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[32m 66[2mms[22m[39m
+ [32m✓[39m src/modules/activities/ActivityResult.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[32m 18[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 6 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m src/components/font-weights.test.ts[2m > [22mpesos de fonte[2m > [22musa apenas 400 e 600
+[31m[1mAssertionError[22m: expected [ …(8) ] to deeply equal [][39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- [][39m
+[31m+ [[39m
+[31m+   "/src/components/PageActionLink.tsx:9 font-medium",[39m
+[31m+   "/src/modules/onboarding/AcquisitionWelcome.tsx:27 font-medium",[39m
+[31m+   "/src/modules/workspace/WorkspaceOverview.tsx:121 font-medium",[39m
+[31m+   "../../../../packages/ui/src/components/SecondarySidebar.tsx:37 font-medium",[39m
+[31m+   "../../../../packages/ui/src/shadcn/button.tsx:7 font-medium",[39m
+[31m+   "../../../../packages/ui/src/shadcn/sidebar.tsx:479 font-medium",[39m
+[31m+   "../../../../packages/ui/src/shadcn/sidebar.tsx:679 font-medium",[39m
+[31m+   "../../../../packages/ui/src/shadcn/tooltip.tsx:47 font-medium",[39m
+[31m+ ][39m
+
+[36m [2m❯[22m src/components/font-weights.test.ts:[2m27:23[22m[39m
+    [90m 25|[39m     )[33m;[39m
+    [90m 26|[39m     [34mexpect[39m([33mObject[39m[33m.[39m[34mkeys[39m(sources)[33m.[39mlength)[33m.[39m[34mtoBeGreaterThan[39m([34m100[39m)[33m;[39m
+    [90m 27|[39m     [34mexpect[39m(offenders)[33m.[39m[34mtoEqual[39m([])[33m;[39m
+    [90m   |[39m                       [31m^[39m
+    [90m 28|[39m   })[33m;[39m
+    [90m 29|[39m })[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/components/icons.coverage.test.ts[2m > [22mmapa de ícones Font Awesome[2m > [22mcobre todos os nomes passados a <Icon name>
+[31m[1mAssertionError[22m: expected [ Array(1) ] to deeply equal [][39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- [][39m
+[31m+ [[39m
+[31m+   "chart_simple (/src/components/PageActionLink.tsx:10, /src/modules/lawsuitSearch/SearchControls.tsx:34, /src/modules/lawsuitSearch/SearchControls.tsx:35, /src/modules/signatures/SignPage.tsx:143, /src/pages/StyleguidePage.tsx:68)",[39m
+[31m+ ][39m
+
+[36m [2m❯[22m src/components/icons.coverage.test.ts:[2m120:21[22m[39m
+    [90m118|[39m   [34mit[39m([32m'cobre todos os nomes passados a <Icon name>'[39m[33m,[39m () [33m=>[39m {
+    [90m119|[39m     const missing = [...used].filter(([name]) => !(name in ICONS)).map…
+    [90m120|[39m     [34mexpect[39m(missing)[33m.[39m[34mtoEqual[39m([])[33m;[39m
+    [90m   |[39m                     [31m^[39m
+    [90m121|[39m   })[33m;[39m
+    [90m122|[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/components/icons.coverage.test.ts[2m > [22mmapa de ícones Font Awesome[2m > [22mo app usa a 5.15.4 (Regular e Solid) e o site segue com a 3.2.1
+[31m[1mSyntaxError[22m: "undefined" is not valid JSON[39m
+[36m [2m❯[22m src/components/icons.coverage.test.ts:[2m157:23[22m[39m
+    [90m155|[39m     const ui = JSON.parse(ts.sys.readFile(`${cwd}/../../packages/ui/pa…
+    [90m156|[39m     expect(ui.dependencies['@fortawesome/fontawesome-free']).toBe('5.1…
+    [90m157|[39m     const site = JSON.parse(ts.sys.readFile(`${cwd}/../website/package…
+    [90m   |[39m                       [31m^[39m
+    [90m158|[39m     [34mexpect[39m(site[33m.[39mdependencies[[32m'font-awesome'[39m])[33m.[39m[34mtoBe[39m([32m'3.2.1'[39m)[33m;[39m
+    [90m159|[39m     const app = ts.sys.readFile(`${cwd}/../../packages/ui/fontawesome.…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/modules/activities/ActivityFormModal.test.tsx[2m > [22maguarda o cadastro direto do título antes de salvar a atividade com o item confirmado
+[31m[1mTestingLibraryElementError[22m[39m: Unable to find an accessible element with the role "option" and name "Cadastrar novo “Conferir documentação”"
+
+Here are the accessible roles:
+
+  region:
+
+  Name "Notificações alt+T":
+  [36m<section[39m
+    [33maria-atomic[39m=[32m"false"[39m
+    [33maria-label[39m=[32m"Notificações alt+T"[39m
+    [33maria-live[39m=[32m"polite"[39m
+    [33maria-relevant[39m=[32m"additions text"[39m
+    [33mdata-react-aria-top-layer[39m=[32m"true"[39m
+    [33mtabindex[39m=[32m"-1"[39m
+  [36m/>[39m
+
+  --------------------------------------------------dialog:
+
+  Name "Adicionar tarefa":
+  [36m<div[39m
+    [33maria-labelledby[39m=[32m"radix-_r_8l_"[39m
+    [33mclass[39m=[32m"fixed top-1/2 left-1/2 z-50 w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 bg-popover text-sm text-popover-foreground ring-1 ring-foreground/10 outline-none sm:max-w-sm flex max-h-[calc(100dvh-2rem)] min-w-0 flex-col gap-0 overflow-hidden rounded-[8px] p-0"[39m
+    [33mdata-overlay-layer[39m=[32m""[39m
+    [33mdata-slot[39m=[32m"dialog-content"[39m
+    [33mdata-state[39m=[32m"open"[39m
+    [33mid[39m=[32m"radix-_r_8k_"[39m
+    [33mrole[39m=[32m"dialog"[39m
+    [33mstyle[39m=[32m"width: var(--size-modal-w); max-width: calc(100vw - 2rem); pointer-events: auto;"[39m
+    [33mtabindex[39m=[32m"-1"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  heading:
+
+  Name "Adicionar tarefa":
+  [36m<h2[39m
+    [33mclass[39m=[32m"font-heading text-base font-semibold leading-snug [overflow-wrap:anywhere]"[39m
+    [33mdata-slot[39m=[32m"dialog-title"[39m
+    [33mid[39m=[32m"radix-_r_8l_"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  group:
+
+  Name "":
+  [36m<div[39m
+    [33mclass[39m=[32m"group/input-group relative flex h-9 w-full min-w-0 items-center rounded-control-md border border-input bg-background transition-colors outline-none in-data-[slot=combobox-content]:focus-within:ring-0 has-data-[align=block-end]:rounded-control-md has-data-[align=block-start]:rounded-control-md has-[[data-slot=input-group-control]:focus-visible]:ring-2 has-[[data-slot=input-group-control]:focus-visible]:ring-ring/30 has-[[data-slot][aria-invalid=true]]:border-destructive has-[[data-slot][aria-invalid=true]]:ring-2 has-[[data-slot][aria-invalid=true]]:ring-destructive/20 has-[textarea]:rounded-control-md has-[>[data-align=block-end]]:h-auto has-[>[data-align=block-end]]:flex-col has-[>[data-align=block-start]]:h-auto has-[>[data-align=block-start]]:flex-col has-[>textarea]:h-auto dark:bg-muted dark:has-[[data-slot][aria-invalid=true]]:ring-destructive/40 has-[>[data-align=block-end]]:[&>input]:pt-3 has-[>[data-align=block-start]]:[&>input]:pb-3 has-[>[data-align=inline-end]]:[&>input]:pr-1.5 has-[>[data-align=inline-start]]:[&>input]:pl-1.5"[39m
+    [33mdata-slot[39m=[32m"input-group"[39m
+    [33mrole[39m=[32m"group"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<div[39m
+    [33mclass[39m=[32m"flex h-auto cursor-text items-center justify-center gap-1 py-2 text-sm font-normal text-muted-foreground select-none [&_[data-slot=icon][data-symbol=search]]:size-[18px]! group-data-[disabled=true]/input-group:opacity-50 **:data-[slot=kbd]:rounded-[calc(var(--radius-sm)-2px)] **:data-[slot=kbd]:bg-muted-foreground/10 **:data-[slot=kbd]:px-1 **:data-[slot=kbd]:text-xs [&>:is(svg,[data-symbol]):not([class*='size-'])]:size-4 order-last pr-2 has-[>button]:mr-[-0.275rem] has-[>kbd]:mr-[-0.275rem]"[39m
+    [33mdata-align[39m=[32m"inline-end"[39m
+    [33mdata-slot[39m=[32m"input-group-addon"[39m
+    [33mrole[39m=[32m"group"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<div[39m
+    [33mclass[39m=[32m"group/input-group relative flex h-9 w-full min-w-0 items-center rounded-control-md border border-input bg-background transition-colors outline-none in-data-[slot=combobox-content]:focus-within:ring-0 has-data-[align=block-end]:rounded-control-md has-data-[align=block-start]:rounded-control-md has-[[data-slot=input-group-control]:focus-visible]:ring-2 has-[[data-slot=input-group-control]:focus-visible]:ring-ring/30 has-[[data-slot][aria-invalid=true]]:border-destructive has-[[data-slot][aria-invalid=true]]:ring-2 has-[[data-slot][aria-invalid=true]]:ring-destructive/20 has-[textarea]:rounded-control-md has-[>[data-align=block-end]]:h-auto has-[>[data-align=block-end]]:flex-col has-[>[data-align=block-start]]:h-auto has-[>[data-align=block-start]]:flex-col has-[>textarea]:h-auto dark:bg-muted dark:has-[[data-slot][aria-invalid=true]]:ring-destructive/40 has-[>[data-align=block-end]]:[&>input]:pt-3 has-[>[data-align=block-start]]:[&>input]:pb-3 has-[>[data-align=inline-end]]:[&>input]:pr-1.5 has-[>[data-align=inline-start]]:[&>input]:pl-1.5"[39m
+    [33mdata-slot[39m=[32m"input-group"[39m
+    [33mrole[39m=[32m"group"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<div[39m
+    [33mclass[39m=[32m"flex h-auto cursor-text items-center justify-center gap-1 py-2 text-sm font-normal text-muted-foreground select-none [&_[data-slot=icon][data-symbol=search]]:size-[18px]! group-data-[disabled=true]/input-group:opacity-50 **:data-[slot=kbd]:rounded-[calc(var(--radius-sm)-2px)] **:data-[slot=kbd]:bg-muted-foreground/10 **:data-[slot=kbd]:px-1 **:data-[slot=kbd]:text-xs [&>:is(svg,[data-symbol]):not([class*='size-'])]:size-4 order-last pr-2 has-[>button]:mr-[-0.275rem] has-[>kbd]:mr-[-0.275rem]"[39m
+    [33mdata-align[39m=[32m"inline-end"[39m
+    [33mdata-slot[39m=[32m"input-group-addon"[39m
+    [33mrole[39m=[32m"group"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<div[39m
+    [33mclass[39m=[32m"group/input-group relative flex h-9 w-full min-w-0 items-center rounded-control-md border border-input bg-background transition-colors outline-none in-data-[slot=combobox-content]:focus-within:ring-0 has-data-[align=block-end]:rounded-control-md has-data-[align=block-start]:rounded-control-md has-[[data-slot=input-group-control]:focus-visible]:ring-2 has-[[data-slot=input-group-control]:focus-visible]:ring-ring/30 has-[[data-slot][aria-invalid=true]]:border-destructive has-[[data-slot][aria-invalid=true]]:ring-2 has-[[data-slot][aria-invalid=true]]:ring-destructive/20 has-[textarea]:rounded-control-md has-[>[data-align=block-end]]:h-auto has-[>[data-align=block-end]]:flex-col has-[>[data-align=block-start]]:h-auto has-[>[data-align=block-start]]:flex-col has-[>textarea]:h-auto dark:bg-muted dark:has-[[data-slot][aria-invalid=true]]:ring-destructive/40 has-[>[data-align=block-end]]:[&>input]:pt-3 has-[>[data-align=block-start]]:[&>input]:pb-3 has-[>[data-align=inline-end]]:[&>input]:pr-1.5 has-[>[data-align=inline-start]]:[&>input]:pl-1.5"[39m
+    [33mdata-slot[39m=[32m"input-group"[39m
+    [33mrole[39m=[32m"group"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<div[39m
+    [33mclass[39m=[32m"flex h-auto cursor-text items-center justify-center gap-1 py-2 text-sm font-normal text-muted-foreground select-none [&_[data-slot=icon][data-symbol=search]]:size-[18px]! group-data-[disabled=true]/input-group:opacity-50 **:data-[slot=kbd]:rounded-[calc(var(--radius-sm)-2px)] **:data-[slot=kbd]:bg-muted-foreground/10 **:data-[slot=kbd]:px-1 **:data-[slot=kbd]:text-xs [&>:is(svg,[data-symbol]):not([class*='size-'])]:size-4 order-last pr-2 has-[>button]:mr-[-0.275rem] has-[>kbd]:mr-[-0.275rem]"[39m
+    [33mdata-align[39m=[32m"inline-end"[39m
+    [33mdata-slot[39m=[32m"input-group-addon"[39m
+    [33mrole[39m=[32m"group"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<div[39m
+    [33mclass[39m=[32m"group/input-group relative flex h-9 w-full min-w-0 items-center rounded-control-md border border-input bg-background transition-colors outline-none in-data-[slot=combobox-content]:focus-within:ring-0 has-data-[align=block-end]:rounded-control-md has-data-[align=block-start]:rounded-control-md has-[[data-slot=input-group-control]:focus-visible]:ring-2 has-[[data-slot=input-group-control]:focus-visible]:ring-ring/30 has-[[data-slot][aria-invalid=true]]:border-destructive has-[[data-slot][aria-invalid=true]]:ring-2 has-[[data-slot][aria-invalid=true]]:ring-destructive/20 has-[textarea]:rounded-control-md has-[>[data-align=block-end]]:h-auto has-[>[data-align=block-end]]:flex-col has-[>[data-align=block-start]]:h-auto has-[>[data-align=block-start]]:flex-col has-[>textarea]:h-auto dark:bg-muted dark:has-[[data-slot][aria-invalid=true]]:ring-destructive/40 has-[>[data-align=block-end]]:[&>input]:pt-3 has-[>[data-align=block-start]]:[&>input]:pb-3 has-[>[data-align=inline-end]]:[&>input]:pr-1.5 has-[>[data-align=inline-start]]:[&>input]:pl-1.5"[39m
+    [33mdata-slot[39m=[32m"input-group"[39m
+    [33mrole[39m=[32m"group"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<div[39m
+    [33mclass[39m=[32m"flex h-auto cursor-text items-center justify-center gap-1 py-2 text-sm font-normal text-muted-foreground select-none [&_[data-slot=icon][data-symbol=search]]:size-[18px]! group-data-[disabled=true]/input-group:opacity-50 **:data-[slot=kbd]:rounded-[calc(var(--radius-sm)-2px)] **:data-[slot=kbd]:bg-muted-foreground/10 **:data-[slot=kbd]:px-1 **:data-[slot=kbd]:text-xs [&>:is(svg,[data-symbol]):not([class*='size-'])]:size-4 order-last pr-2 has-[>button]:mr-[-0.275rem] has-[>kbd]:mr-[-0.275rem]"[39m
+    [33mdata-align[39m=[32m"inline-end"[39m
+    [33mdata-slot[39m=[32m"input-group-addon"[39m
+    [33mrole[39m=[32m"group"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<div[39m
+    [33mclass[39m=[32m"flex h-auto cursor-text items-center justify-center gap-1 py-2 text-sm font-normal text-muted-foreground select-none [&_[data-slot=icon][data-symbol=search]]:size-[18px]! group-data-[disabled=true]/input-group:opacity-50 **:data-[slot=kbd]:rounded-[calc(var(--radius-sm)-2px)] **:data-[slot=kbd]:bg-muted-foreground/10 **:data-[slot=kbd]:px-1 **:data-[slot=kbd]:text-xs [&>:is(svg,[data-symbol]):not([class*='size-'])]:size-4 order-last pr-2 has-[>button]:mr-[-0.275rem] has-[>kbd]:mr-[-0.275rem]"[39m
+    [33mdata-align[39m=[32m"inline-end"[39m
+    [33mdata-slot[39m=[32m"input-group-addon"[39m
+    [33mrole[39m=[32m"group"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<div[39m
+    [33mclass[39m=[32m"group/input-group relative flex h-9 w-full min-w-0 items-center rounded-control-md border border-input bg-background transition-colors outline-none in-data-[slot=combobox-content]:focus-within:ring-0 has-data-[align=block-end]:rounded-control-md has-data-[align=block-start]:rounded-control-md has-[[data-slot=input-group-control]:focus-visible]:ring-2 has-[[data-slot=input-group-control]:focus-visible]:ring-ring/30 has-[[data-slot][aria-invalid=true]]:border-destructive has-[[data-slot][aria-invalid=true]]:ring-2 has-[[data-slot][aria-invalid=true]]:ring-destructive/20 has-[textarea]:rounded-control-md has-[>[data-align=block-end]]:h-auto has-[>[data-align=block-end]]:flex-col has-[>[data-align=block-start]]:h-auto has-[>[data-align=block-start]]:flex-col has-[>textarea]:h-auto dark:bg-muted dark:has-[[data-slot][aria-invalid=true]]:ring-destructive/40 has-[>[data-align=block-end]]:[&>input]:pt-3 has-[>[data-align=block-start]]:[&>input]:pb-3 has-[>[data-align=inline-end]]:[&>input]:pr-1.5 has-[>[data-align=inline-start]]:[&>input]:pl-1.5"[39m
+    [33mdata-slot[39m=[32m"input-group"[39m
+    [33mrole[39m=[32m"group"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<div[39m
+    [33mclass[39m=[32m"flex h-auto cursor-text items-center justify-center gap-1 py-2 text-sm font-normal text-muted-foreground select-none [&_[data-slot=icon][data-symbol=search]]:size-[18px]! group-data-[disabled=true]/input-group:opacity-50 **:data-[slot=kbd]:rounded-[calc(var(--radius-sm)-2px)] **:data-[slot=kbd]:bg-muted-foreground/10 **:data-[slot=kbd]:px-1 **:data-[slot=kbd]:text-xs [&>:is(svg,[data-symbol]):not([class*='size-'])]:size-4 order-last pr-2 has-[>button]:mr-[-0.275rem] has-[>kbd]:mr-[-0.275rem]"[39m
+    [33mdata-align[39m=[32m"inline-end"[39m
+    [33mdata-slot[39m=[32m"input-group-addon"[39m
+    [33mrole[39m=[32m"group"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<div[39m
+    [33mclass[39m=[32m"flex h-auto cursor-text items-center justify-center gap-1 py-2 text-sm font-normal text-muted-foreground select-none [&_[data-slot=icon][data-symbol=search]]:size-[18px]! group-data-[disabled=true]/input-group:opacity-50 **:data-[slot=kbd]:rounded-[calc(var(--radius-sm)-2px)] **:data-[slot=kbd]:bg-muted-foreground/10 **:data-[slot=kbd]:px-1 **:data-[slot=kbd]:text-xs [&>:is(svg,[data-symbol]):not([class*='size-'])]:size-4 order-last pr-2 has-[>button]:mr-[-0.275rem] has-[>kbd]:mr-[-0.275rem]"[39m
+    [33mdata-align[39m=[32m"inline-end"[39m
+    [33mdata-slot[39m=[32m"input-group-addon"[39m
+    [33mrole[39m=[32m"group"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<div[39m
+    [33mclass[39m=[32m"group/input-group relative flex h-9 w-full min-w-0 items-center rounded-control-md border border-input bg-background transition-colors outline-none in-data-[slot=combobox-content]:focus-within:ring-0 has-data-[align=block-end]:rounded-control-md has-data-[align=block-start]:rounded-control-md has-[[data-slot=input-group-control]:focus-visible]:ring-2 has-[[data-slot=input-group-control]:focus-visible]:ring-ring/30 has-[[data-slot][aria-invalid=true]]:border-destructive has-[[data-slot][aria-invalid=true]]:ring-2 has-[[data-slot][aria-invalid=true]]:ring-destructive/20 has-[textarea]:rounded-control-md has-[>[data-align=block-end]]:h-auto has-[>[data-align=block-end]]:flex-col has-[>[data-align=block-start]]:h-auto has-[>[data-align=block-start]]:flex-col has-[>textarea]:h-auto dark:bg-muted dark:has-[[data-slot][aria-invalid=true]]:ring-destructive/40 has-[>[data-align=block-end]]:[&>input]:pt-3 has-[>[data-align=block-start]]:[&>input]:pb-3 has-[>[data-align=inline-end]]:[&>input]:pr-1.5 has-[>[data-align=inline-start]]:[&>input]:pl-1.5"[39m
+    [33mdata-slot[39m=[32m"input-group"[39m
+    [33mrole[39m=[32m"group"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<div[39m
+    [33mclass[39m=[32m"flex h-auto cursor-text items-center justify-center gap-1 py-2 text-sm font-normal text-muted-foreground select-none [&_[data-slot=icon][data-symbol=search]]:size-[18px]! group-data-[disabled=true]/input-group:opacity-50 **:data-[slot=kbd]:rounded-[calc(var(--radius-sm)-2px)] **:data-[slot=kbd]:bg-muted-foreground/10 **:data-[slot=kbd]:px-1 **:data-[slot=kbd]:text-xs [&>:is(svg,[data-symbol]):not([class*='size-'])]:size-4 order-last pr-2 has-[>button]:mr-[-0.275rem] has-[>kbd]:mr-[-0.275rem]"[39m
+    [33mdata-align[39m=[32m"inline-end"[39m
+    [33mdata-slot[39m=[32m"input-group-addon"[39m
+    [33mrole[39m=[32m"group"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<div[39m
+    [33mclass[39m=[32m"group/input-group relative flex h-9 w-full min-w-0 items-center rounded-control-md border border-input bg-background transition-colors outline-none in-data-[slot=combobox-content]:focus-within:ring-0 has-data-[align=block-end]:rounded-control-md has-data-[align=block-start]:rounded-control-md has-[[data-slot=input-group-control]:focus-visible]:ring-2 has-[[data-slot=input-group-control]:focus-visible]:ring-ring/30 has-[[data-slot][aria-invalid=true]]:border-destructive has-[[data-slot][aria-invalid=true]]:ring-2 has-[[data-slot][aria-invalid=true]]:ring-destructive/20 has-[textarea]:rounded-control-md has-[>[data-align=block-end]]:h-auto has-[>[data-align=block-end]]:flex-col has-[>[data-align=block-start]]:h-auto has-[>[data-align=block-start]]:flex-col has-[>textarea]:h-auto dark:bg-muted dark:has-[[data-slot][aria-invalid=true]]:ring-destructive/40 has-[>[data-align=block-end]]:[&>input]:pt-3 has-[>[data-align=block-start]]:[&>input]:pb-3 has-[>[data-align=inline-end]]:[&>input]:pr-1.5 has-[>[data-align=inline-start]]:[&>input]:pl-1.5"[39m
+    [33mdata-slot[39m=[32m"input-group"[39m
+    [33mrole[39m=[32m"group"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<div[39m
+    [33mclass[39m=[32m"flex h-auto cursor-text items-center justify-center gap-1 py-2 text-sm font-normal text-muted-foreground select-none [&_[data-slot=icon][data-symbol=search]]:size-[18px]! group-data-[disabled=true]/input-group:opacity-50 **:data-[slot=kbd]:rounded-[calc(var(--radius-sm)-2px)] **:data-[slot=kbd]:bg-muted-foreground/10 **:data-[slot=kbd]:px-1 **:data-[slot=kbd]:text-xs [&>:is(svg,[data-symbol]):not([class*='size-'])]:size-4 order-last pr-2 has-[>button]:mr-[-0.275rem] has-[>kbd]:mr-[-0.275rem]"[39m
+    [33mdata-align[39m=[32m"inline-end"[39m
+    [33mdata-slot[39m=[32m"input-group-addon"[39m
+    [33mrole[39m=[32m"group"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<div[39m
+    [33mclass[39m=[32m"group/input-group relative flex h-9 w-full min-w-0 items-center rounded-control-md border border-input bg-background transition-colors outline-none in-data-[slot=combobox-content]:focus-within:ring-0 has-data-[align=block-end]:rounded-control-md has-data-[align=block-start]:rounded-control-md has-[[data-slot=input-group-control]:focus-visible]:ring-2 has-[[data-slot=input-group-control]:focus-visible]:ring-ring/30 has-[[data-slot][aria-invalid=true]]:border-destructive has-[[data-slot][aria-invalid=true]]:ring-2 has-[[data-slot][aria-invalid=true]]:ring-destructive/20 has-[textarea]:rounded-control-md has-[>[data-align=block-end]]:h-auto has-[>[data-align=block-end]]:flex-col has-[>[data-align=block-start]]:h-auto has-[>[data-align=block-start]]:flex-col has-[>textarea]:h-auto dark:bg-muted dark:has-[[data-slot][aria-invalid=true]]:ring-destructive/40 has-[>[data-align=block-end]]:[&>input]:pt-3 has-[>[data-align=block-start]]:[&>input]:pb-3 has-[>[data-align=inline-end]]:[&>input]:pr-1.5 has-[>[data-align=inline-start]]:[&>input]:pl-1.5"[39m
+    [33mdata-disabled[39m=[32m"true"[39m
+    [33mdata-slot[39m=[32m"input-group"[39m
+    [33mrole[39m=[32m"group"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  combobox:
+
+  Name "Título da tarefa":
+  [36m<input[39m
+    [33maria-autocomplete[39m=[32m"list"[39m
+    [33maria-controls[39m=[32m"radix-_r_ae_"[39m
+    [33maria-expanded[39m=[32m"false"[39m
+    [33maria-labelledby[39m=[32m"_r_8n_-label"[39m
+    [33maria-required[39m=[32m"true"[39m
+    [33mautocomplete[39m=[32m"off"[39m
+    [33mclass[39m=[32m"w-full min-w-0 rounded-control-md border-input px-3 py-1 text-sm transition-colors outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-normal file:text-foreground placeholder:text-muted-foreground focus-visible:ring-ring/30 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40 h-full flex-1 rounded-[inherit] border-0 bg-transparent shadow-none ring-0 focus-visible:ring-0 aria-invalid:ring-0 group-has-[[data-align=inline-start]]/input-group:rounded-l-none group-has-[[data-align=inline-end]]/input-group:rounded-r-none dark:bg-transparent"[39m
+    [33mdata-slot[39m=[32m"input-group-control"[39m
+    [33mid[39m=[32m"af-title"[39m
+    [33mplaceholder[39m=[32m"Selecione um título"[39m
+    [33mreadonly[39m=[32m""[39m
+    [33mrole[39m=[32m"combobox"[39m
+    [33mvalue[39m=[32m"Título cadastrado"[39m
+  [36m/>[39m
+
+  Name "Lista de tarefas":
+  [36m<input[39m
+    [33maria-autocomplete[39m=[32m"list"[39m
+    [33maria-controls[39m=[32m"_r_96_"[39m
+    [33maria-expanded[39m=[32m"false"[39m
+    [33maria-labelledby[39m=[32m"_r_95_-label"[39m
+    [33maria-required[39m=[32m"true"[39m
+    [33mautocomplete[39m=[32m"off"[39m
+    [33mclass[39m=[32m"w-full min-w-0 rounded-control-md border-input px-3 py-1 text-sm transition-colors outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-normal file:text-foreground placeholder:text-muted-foreground focus-visible:ring-ring/30 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40 h-full flex-1 rounded-[inherit] border-0 bg-transparent shadow-none ring-0 focus-visible:ring-0 aria-invalid:ring-0 group-has-[[data-align=inline-start]]/input-group:rounded-l-none group-has-[[data-align=inline-end]]/input-group:rounded-r-none dark:bg-transparent"[39m
+    [33mdata-slot[39m=[32m"input-group-control"[39m
+    [33mid[39m=[32m"af-list"[39m
+    [33mplaceholder[39m=[32m"Selecione"[39m
+    [33mreadonly[39m=[32m""[39m
+    [33mrole[39m=[32m"combobox"[39m
+    [33mvalue[39m=[32m"Minha lista"[39m
+  [36m/>[39m
+
+  Name "Processo ou atendimento":
+  [36m<input[39m
+    [33maria-autocomplete[39m=[32m"list"[39m
+    [33maria-controls[39m=[32m"_r_9c_"[39m
+    [33maria-expanded[39m=[32m"false"[39m
+    [33maria-label[39m=[32m"Processo ou atendimento"[39m
+    [33mclass[39m=[32m"w-full min-w-0 rounded-control-md border-input px-3 py-1 text-sm transition-colors outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-normal file:text-foreground placeholder:text-muted-foreground focus-visible:ring-ring/30 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40 h-full flex-1 rounded-[inherit] border-0 bg-transparent shadow-none ring-0 focus-visible:ring-0 aria-invalid:ring-0 group-has-[[data-align=inline-start]]/input-group:rounded-l-none group-has-[[data-align=inline-end]]/input-group:rounded-r-none dark:bg-transparent"[39m
+    [33mdata-slot[39m=[32m"input-group-control"[39m
+    [33mplaceholder[39m=[32m"Encontre um processo ou atendimento"[39m
+    [33mreadonly[39m=[32m""[39m
+    [33mrole[39m=[32m"combobox"[39m
+    [33mvalue[39m=[32m"Processo"[39m
+  [36m/>[39m
+
+  Name "Responsável":
+  [36m<input[39m
+    [33maria-autocomplete[39m=[32m"list"[39m
+    [33maria-controls[39m=[32m"_r_9i_"[39m
+    [33maria-expanded[39m=[32m"false"[39m
+    [33maria-label[39m=[32m"Responsável"[39m
+    [33maria-required[39m=[32m"true"[39m
+    [33mclass[39m=[32m"w-full min-w-0 rounded-control-md border-input px-3 py-1 text-sm transition-colors outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-normal file:text-foreground placeholder:text-muted-foreground focus-visible:ring-ring/30 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40 h-full flex-1 rounded-[inherit] border-0 bg-transparent shadow-none ring-0 focus-visible:ring-0 aria-invalid:ring-0 group-has-[[data-align=inline-start]]/input-group:rounded-l-none group-has-[[data-align=inline-end]]/input-group:rounded-r-none dark:bg-transparent"[39m
+    [33mdata-slot[39m=[32m"input-group-control"[39m
+    [33mplaceholder[39m=[32m"Digite o nome do responsável ou da equipe"[39m
+    [33mreadonly[39m=[32m""[39m
+    [33mrole[39m=[32m"combobox"[39m
+    [33mvalue[39m=[32m"Responsável"[39m
+  [36m/>[39m
+
+  Name "Prioridade":
+  [36m<input[39m
+    [33maria-autocomplete[39m=[32m"list"[39m
+    [33maria-controls[39m=[32m"_r_9o_"[39m
+    [33maria-expanded[39m=[32m"false"[39m
+    [33maria-labelledby[39m=[32m"_r_9n_-label"[39m
+    [33maria-required[39m=[32m"true"[39m
+    [33mautocomplete[39m=[32m"off"[39m
+    [33mclass[39m=[32m"w-full min-w-0 rounded-control-md border-input px-3 py-1 text-sm transition-colors outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-normal file:text-foreground placeholder:text-muted-foreground focus-visible:ring-ring/30 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40 h-full flex-1 rounded-[inherit] border-0 bg-transparent shadow-none ring-0 focus-visible:ring-0 aria-invalid:ring-0 group-has-[[data-align=inline-start]]/input-group:rounded-l-none group-has-[[data-align=inline-end]]/input-group:rounded-r-none dark:bg-transparent"[39m
+    [33mdata-slot[39m=[32m"input-group-control"[39m
+    [33mid[39m=[32m"af-prio"[39m
+    [33mplaceholder[39m=[32m"Selecione"[39m
+    [33mreadonly[39m=[32m""[39m
+    [33mrole[39m=[32m"combobox"[39m
+    [33mvalue[39m=[32m"Sem prioridade"[39m
+  [36m/>[39m
+
+  Name "Quadro do CRM":
+  [36m<input[39m
+    [33maria-autocomplete[39m=[32m"list"[39m
+    [33maria-controls[39m=[32m"_r_a0_"[39m
+    [33maria-expanded[39m=[32m"false"[39m
+    [33maria-labelledby[39m=[32m"_r_9v_-label"[39m
+    [33mautocomplete[39m=[32m"off"[39m
+    [33mclass[39m=[32m"w-full min-w-0 rounded-control-md border-input px-3 py-1 text-sm transition-colors outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-normal file:text-foreground placeholder:text-muted-foreground focus-visible:ring-ring/30 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40 h-full flex-1 rounded-[inherit] border-0 bg-transparent shadow-none ring-0 focus-visible:ring-0 aria-invalid:ring-0 group-has-[[data-align=inline-start]]/input-group:rounded-l-none group-has-[[data-align=inline-end]]/input-group:rounded-r-none dark:bg-transparent"[39m
+    [33mdata-slot[39m=[32m"input-group-control"[39m
+    [33mid[39m=[32m"af-board"[39m
+    [33mplaceholder[39m=[32m"Nenhum"[39m
+    [33mreadonly[39m=[32m""[39m
+    [33mrole[39m=[32m"combobox"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  Name "Coluna do CRM":
+  [36m<input[39m
+    [33maria-autocomplete[39m=[32m"list"[39m
+    [33maria-controls[39m=[32m"_r_a6_"[39m
+    [33maria-expanded[39m=[32m"false"[39m
+    [33maria-labelledby[39m=[32m"_r_a5_-label"[39m
+    [33mautocomplete[39m=[32m"off"[39m
+    [33mclass[39m=[32m"w-full min-w-0 rounded-control-md border-input px-3 py-1 text-sm transition-colors outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-normal file:text-foreground placeholder:text-muted-foreground focus-visible:ring-ring/30 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40 h-full flex-1 rounded-[inherit] border-0 bg-transparent shadow-none ring-0 focus-visible:ring-0 aria-invalid:ring-0 group-has-[[data-align=inline-start]]/input-group:rounded-l-none group-has-[[data-align=inline-end]]/input-group:rounded-r-none dark:bg-transparent"[39m
+    [33mdata-slot[39m=[32m"input-group-control"[39m
+    [33mdisabled[39m=[32m""[39m
+    [33mid[39m=[32m"af-col"[39m
+    [33mplaceholder[39m=[32m"Nenhum"[39m
+    [33mreadonly[39m=[32m""[39m
+    [33mrole[39m=[32m"combobox"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  button:
+
+  Name "Mostrar opções":
+  [36m<button[39m
+    [33maria-label[39m=[32m"Mostrar opções"[39m
+    [33mclass[39m=[32m"group/button shrink-0 justify-center rounded-control-md border border-transparent bg-clip-padding font-medium whitespace-nowrap transition-none outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 hover:text-foreground aria-expanded:text-foreground has-data-[icon=inline-end]:pr-1 has-data-[icon=inline-start]:pl-1 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4 flex items-center gap-1 rounded-control-md text-sm shadow-none size-7 p-0 has-[>:is(svg,[data-symbol])]:p-0 [&>:is(svg,[data-symbol]):not([class*='size-'])]:size-4! hover:bg-transparent aria-expanded:bg-transparent dark:hover:bg-transparent"[39m
+    [33mdata-size[39m=[32m"icon-xs"[39m
+    [33mdata-slot[39m=[32m"button"[39m
+    [33mdata-variant[39m=[32m"ghost"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Abrir calendário":
+  [36m<button[39m
+    [33maria-label[39m=[32m"Abrir calendário"[39m
+    [33mclass[39m=[32m"group/button shrink-0 justify-center rounded-control-md border border-transparent bg-clip-padding font-medium whitespace-nowrap transition-none outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 hover:text-foreground aria-expanded:text-foreground has-data-[icon=inline-end]:pr-1 has-data-[icon=inline-start]:pl-1 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4 flex items-center gap-1 rounded-control-md text-sm shadow-none size-7 p-0 has-[>:is(svg,[data-symbol])]:p-0 [&>:is(svg,[data-symbol]):not([class*='size-'])]:size-4! hover:bg-transparent aria-expanded:bg-transparent dark:hover:bg-transparent"[39m
+    [33mdata-size[39m=[32m"icon-xs"[39m
+    [33mdata-slot[39m=[32m"button"[39m
+    [33mdata-variant[39m=[32m"ghost"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Mostrar opções":
+  [36m<button[39m
+    [33maria-label[39m=[32m"Mostrar opções"[39m
+    [33mclass[39m=[32m"group/button shrink-0 justify-center rounded-control-md border border-transparent bg-clip-padding font-medium whitespace-nowrap transition-none outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 hover:text-foreground aria-expanded:text-foreground has-data-[icon=inline-end]:pr-1 has-data-[icon=inline-start]:pl-1 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4 flex items-center gap-1 rounded-control-md text-sm shadow-none size-7 p-0 has-[>:is(svg,[data-symbol])]:p-0 [&>:is(svg,[data-symbol]):not([class*='size-'])]:size-4! hover:bg-transparent aria-expanded:bg-transparent dark:hover:bg-transparent"[39m
+    [33mdata-size[39m=[32m"icon-xs"[39m
+    [33mdata-slot[39m=[32m"button"[39m
+    [33mdata-variant[39m=[32m"ghost"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Criar nova lista":
+  [36m<button[39m
+    [33mclass[39m=[32m"group/button inline-flex shrink-0 items-center justify-center rounded-control-md border border-transparent bg-clip-padding transition-none outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 text-primary-text hover:text-primary-text-hover gap-1 has-data-[icon=inline-end]:pr-1 has-data-[icon=inline-start]:pl-1 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4 mt-0.5 h-auto w-fit! self-start p-0 text-left text-sm font-normal whitespace-normal"[39m
+    [33mdata-size[39m=[32m"default"[39m
+    [33mdata-slot[39m=[32m"button"[39m
+    [33mdata-variant[39m=[32m"link"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Limpar seleção":
+  [36m<button[39m
+    [33maria-label[39m=[32m"Limpar seleção"[39m
+    [33mclass[39m=[32m"group/button shrink-0 justify-center rounded-control-md border border-transparent bg-clip-padding font-medium whitespace-nowrap transition-none outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50 has-data-[icon=inline-end]:pr-1 has-data-[icon=inline-start]:pl-1 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4 flex items-center gap-1 rounded-control-md text-sm shadow-none size-7 p-0 has-[>:is(svg,[data-symbol])]:p-0 [&>:is(svg,[data-symbol]):not([class*='size-'])]:size-4!"[39m
+    [33mdata-size[39m=[32m"icon-xs"[39m
+    [33mdata-slot[39m=[32m"button"[39m
+    [33mdata-variant[39m=[32m"ghost"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Mostrar opções":
+  [36m<button[39m
+    [33maria-label[39m=[32m"Mostrar opções"[39m
+    [33mclass[39m=[32m"group/button shrink-0 justify-center rounded-control-md border border-transparent bg-clip-padding font-medium whitespace-nowrap transition-none outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 hover:text-foreground aria-expanded:text-foreground has-data-[icon=inline-end]:pr-1 has-data-[icon=inline-start]:pl-1 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4 flex items-center gap-1 rounded-control-md text-sm shadow-none size-7 p-0 has-[>:is(svg,[data-symbol])]:p-0 [&>:is(svg,[data-symbol]):not([class*='size-'])]:size-4! hover:bg-transparent aria-expanded:bg-transparent dark:hover:bg-transparent"[39m
+    [33mdata-size[39m=[32m"icon-xs"[39m
+    [33mdata-slot[39m=[32m"button"[39m
+    [33mdata-variant[39m=[32m"ghost"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Limpar seleção":
+  [36m<button[39m
+    [33maria-label[39m=[32m"Limpar seleção"[39m
+    [33mclass[39m=[32m"group/button shrink-0 justify-center rounded-control-md border border-transparent bg-clip-padding font-medium whitespace-nowrap transition-none outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50 has-data-[icon=inline-end]:pr-1 has-data-[icon=inline-start]:pl-1 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4 flex items-center gap-1 rounded-control-md text-sm shadow-none size-7 p-0 has-[>:is(svg,[data-symbol])]:p-0 [&>:is(svg,[data-symbol]):not([class*='size-'])]:size-4!"[39m
+    [33mdata-size[39m=[32m"icon-xs"[39m
+    [33mdata-slot[39m=[32m"button"[39m
+    [33mdata-variant[39m=[32m"ghost"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Mostrar opções":
+  [36m<button[39m
+    [33maria-label[39m=[32m"Mostrar opções"[39m
+    [33mclass[39m=[32m"group/button shrink-0 justify-center rounded-control-md border border-transparent bg-clip-padding font-medium whitespace-nowrap transition-none outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 hover:text-foreground aria-expanded:text-foreground has-data-[icon=inline-end]:pr-1 has-data-[icon=inline-start]:pl-1 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4 flex items-center gap-1 rounded-control-md text-sm shadow-none size-7 p-0 has-[>:is(svg,[data-symbol])]:p-0 [&>:is(svg,[data-symbol]):not([class*='size-'])]:size-4! hover:bg-transparent aria-expanded:bg-transparent dark:hover:bg-transparent"[39m
+    [33mdata-size[39m=[32m"icon-xs"[39m
+    [33mdata-slot[39m=[32m"button"[39m
+    [33mdata-variant[39m=[32m"ghost"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Envolver mais pessoas":
+  [36m<button[39m
+    [33mclass[39m=[32m"group/button inline-flex shrink-0 items-center justify-center rounded-control-md border border-transparent bg-clip-padding transition-none outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 text-primary-text hover:text-primary-text-hover gap-1 has-data-[icon=inline-end]:pr-1 has-data-[icon=inline-start]:pl-1 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4 mt-0.5 h-auto w-fit! self-start p-0 text-left text-sm font-normal whitespace-normal"[39m
+    [33mdata-size[39m=[32m"default"[39m
+    [33mdata-slot[39m=[32m"button"[39m
+    [33mdata-variant[39m=[32m"link"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Mostrar opções":
+  [36m<button[39m
+    [33maria-label[39m=[32m"Mostrar opções"[39m
+    [33mclass[39m=[32m"group/button shrink-0 justify-center rounded-control-md border border-transparent bg-clip-padding font-medium whitespace-nowrap transition-none outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 hover:text-foreground aria-expanded:text-foreground has-data-[icon=inline-end]:pr-1 has-data-[icon=inline-start]:pl-1 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4 flex items-center gap-1 rounded-control-md text-sm shadow-none size-7 p-0 has-[>:is(svg,[data-symbol])]:p-0 [&>:is(svg,[data-symbol]):not([class*='size-'])]:size-4! hover:bg-transparent aria-expanded:bg-transparent dark:hover:bg-transparent"[39m
+    [33mdata-size[39m=[32m"icon-xs"[39m
+    [33mdata-slot[39m=[32m"button"[39m
+    [33mdata-variant[39m=[32m"ghost"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Mostrar opções":
+  [36m<button[39m
+    [33maria-label[39m=[32m"Mostrar opções"[39m
+    [33mclass[39m=[32m"group/button shrink-0 justify-center rounded-control-md border border-transparent bg-clip-padding font-medium whitespace-nowrap transition-none outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 hover:text-foreground aria-expanded:text-foreground has-data-[icon=inline-end]:pr-1 has-data-[icon=inline-start]:pl-1 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4 flex items-center gap-1 rounded-control-md text-sm shadow-none size-7 p-0 has-[>:is(svg,[data-symbol])]:p-0 [&>:is(svg,[data-symbol]):not([class*='size-'])]:size-4! hover:bg-transparent aria-expanded:bg-transparent dark:hover:bg-transparent"[39m
+    [33mdata-size[39m=[32m"icon-xs"[39m
+    [33mdata-slot[39m=[32m"button"[39m
+    [33mdata-variant[39m=[32m"ghost"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Arraste os documentos aqui ou clique para escolher no computador":
+  [36m<div[39m
+    [33mclass[39m=[32m"flex w-full min-w-0 flex-1 flex-col items-center justify-center gap-4 p-6 text-center text-balance cursor-pointer rounded-lg border border-dashed border-input transition-colors outline-none hover:border-primary hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring/30 data-active:border-primary data-active:bg-primary/5"[39m
+    [33mdata-slot[39m=[32m"file-drop-zone"[39m
+    [33mrole[39m=[32m"button"[39m
+    [33mtabindex[39m=[32m"0"[39m
+  [36m/>[39m
+
+  Name "Cancelar":
+  [36m<button[39m
+    [33mclass[39m=[32m"group/button inline-flex shrink-0 items-center justify-center rounded-control-md border bg-clip-padding font-medium whitespace-nowrap transition-none outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 border-border hover:bg-input/50 hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:bg-muted h-9 gap-1 px-1.5 text-sm has-data-[icon=inline-end]:pr-1 has-data-[icon=inline-start]:pl-1 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4"[39m
+    [33mdata-size[39m=[32m"default"[39m
+    [33mdata-slot[39m=[32m"button"[39m
+    [33mdata-variant[39m=[32m"outline"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Salvar":
+  [36m<button[39m
+    [33mclass[39m=[32m"group/button inline-flex shrink-0 items-center justify-center rounded-control-md border border-transparent bg-clip-padding font-medium whitespace-nowrap transition-none outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 bg-primary-action text-primary-foreground hover:bg-primary-hover active:bg-primary-active h-9 gap-1 px-1.5 text-sm has-data-[icon=inline-end]:pr-1 has-data-[icon=inline-start]:pl-1 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4"[39m
+    [33mdata-size[39m=[32m"default"[39m
+    [33mdata-slot[39m=[32m"button"[39m
+    [33mdata-variant[39m=[32m"default"[39m
+    [33mform[39m=[32m"_r_8i_"[39m
+    [33mtype[39m=[32m"submit"[39m
+  [36m/>[39m
+
+  Name "Fechar":
+  [36m<button[39m
+    [33maria-label[39m=[32m"Fechar"[39m
+    [33mclass[39m=[32m"group/button inline-flex shrink-0 items-center justify-center rounded-control-md border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-none outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 aria-expanded:bg-muted aria-expanded:text-foreground [&_:is(svg,[data-symbol])]:size-4.5 size-8 rounded-sm p-0 hover:bg-transparent dark:hover:bg-transparent hover:text-[color-mix(in_oklch,currentColor,var(--background)_25%)] active:not-aria-[haspopup]:translate-y-0 absolute top-4 right-4 sm:right-6"[39m
+    [33mdata-size[39m=[32m"icon-sm"[39m
+    [33mdata-slot[39m=[32m"button"[39m
+    [33mdata-variant[39m=[32m"ghost"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  img:
+
+  Name "Ajuda sobre a data":
+  [36m<span[39m
+    [33maria-label[39m=[32m"Ajuda sobre a data"[39m
+    [33mclass[39m=[32m"fa-icon"[39m
+    [33mdata-char[39m=[32m""[39m
+    [33mdata-fa-style[39m=[32m"solid"[39m
+    [33mdata-fa-version[39m=[32m"5.15.4"[39m
+    [33mdata-glyph[39m=[32m"info-circle"[39m
+    [33mdata-icon[39m=[32m"info"[39m
+    [33mdata-slot[39m=[32m"icon"[39m
+    [33mdata-symbol[39m=[32m"info"[39m
+    [33mrole[39m=[32m"img"[39m
+    [33mstyle[39m=[32m"--icon-size: 14px;"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  textbox:
+
+  Name "Data":
+  [36m<input[39m
+    [33maria-label[39m=[32m"Data"[39m
+    [33mclass[39m=[32m"w-full min-w-0 rounded-control-md border-input px-3 py-1 text-sm transition-colors outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-normal file:text-foreground placeholder:text-muted-foreground focus-visible:ring-ring/30 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40 h-full flex-1 rounded-[inherit] border-0 bg-transparent shadow-none ring-0 focus-visible:ring-0 aria-invalid:ring-0 group-has-[[data-align=inline-start]]/input-group:rounded-l-none group-has-[[data-align=inline-end]]/input-group:rounded-r-none dark:bg-transparent"[39m
+    [33mdata-slot[39m=[32m"input-group-control"[39m
+    [33minputmode[39m=[32m"numeric"[39m
+    [33mplaceholder[39m=[32m"Digite a data"[39m
+    [33mvalue[39m=[32m"01/12/2026"[39m
+  [36m/>[39m
+
+  Name "Observações":
+  [36m<textarea[39m
+    [33maria-labelledby[39m=[32m"_r_9t_-label"[39m
+    [33mclass[39m=[32m"flex field-sizing-content min-h-20 w-full resize-none rounded-md border border-input bg-background px-3 py-2 text-sm transition-colors outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:bg-muted dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40"[39m
+    [33mdata-slot[39m=[32m"textarea"[39m
+    [33mid[39m=[32m"af-desc"[39m
+    [33mname[39m=[32m"description"[39m
+    [33mplaceholder[39m=[32m"Digite as observações"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+
+Ignored nodes: comments, script, style
+[36m<body[39m
+  [33mdata-scroll-locked[39m=[32m"1"[39m
+  [33mstyle[39m=[32m"pointer-events: none;"[39m
+[36m>[39m
+  [36m<span[39m
+    [33maria-hidden[39m=[32m"true"[39m
+    [33mdata-aria-hidden[39m=[32m"true"[39m
+    [33mdata-radix-focus-guard[39m=[32m""[39m
+    [33mstyle[39m=[32m"outline: none; opacity: 0; position: fixed; pointer-events: none;"[39m
+    [33mtabindex[39m=[32m"0"[39m
+  [36m/>[39m
+  [36m<div>[39m
+    [36m<section[39m
+      [33maria-atomic[39m=[32m"false"[39m
+      [33maria-label[39m=[32m"Notificações alt+T"[39m
+      [33maria-live[39m=[32m"polite"[39m
+      [33maria-relevant[39m=[32m"additions text"[39m
+      [33mdata-react-aria-top-layer[39m=[32m"true"[39m
+      [33mtabindex[39m=[32m"-1"[39m
+    [36m/>[39m
+  [36m</div>[39m
+  [36m<div[39m
+    [33mclass[39m=[32m"contents"[39m
+    [33mdata-slot[39m=[32m"dialog-portal"[39m
+  [36m>[39m
+    [36m<div[39m
+      [33maria-hidden[39m=[32m"true"[39m
+      [33mclass[39m=[32m"fixed inset-0 isolate z-50 bg-neutral-950/85"[39m
+      [33mdata-aria-hidden[39m=[32m"true"[39m
+      [33mdata-slot[39m=[32m"dialog-overlay"[39m
+      [33mdata-state[39m=[32m"open"[39m
+      [33mstyle[39m=[32m"pointer-events: auto;"[39m
+    [36m/>[39m
+    [36m<div[39m
+      [33maria-labelledby[39m=[32m"radix-_r_8l_"[39m
+      [33mclass[39m=[32m"fixed top-1/2 left-1/2 z-50 w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 bg-popover text-sm text-popover-foreground ring-1 ring-foreground/10 outline-none sm:max-w-sm flex max-h-[calc(100dvh-2rem)] min-w-0 flex-col gap-0 overflow-hidden rounded-[8px] p-0"[39m
+      [33mdata-overlay-layer[39m=[32m""[39m
+      [33mdata-slot[39m=[32m"dialog-content"[39m
+      [33mdata-state[39m=[32m"open"[39m
+      [33mid[39m=[32m"radix-_r_8k_"[39m
+      [33mrole[39m=[32m"dialog"[39m
+      [33mstyle[39m=[32m"width: var(--size-modal-w); max-width: calc(100vw - 2rem); pointer-events: auto;"[39m
+      [33mtabindex[39m=[32m"-1"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"flex min-w-0 shrink-0 flex-row items-start justify-between gap-3 p-4 text-left sm:px-6"[39m
+        [33mdata-slot[39m=[32m"dialog-header"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"min-w-0 flex-[1_1_12rem] self-center space-y-2"[39m
+        [36m>[39m
+          [36m<h2[39m
+            [33mclass[39m=[32m"font-heading text-base font-semibold leading-snug [overflow-wrap:anywhere]"[39m
+            [33mdata-slot[39m=[32m"dialog-title"[39m
+            [33mid[39m=[32m"radix-_r_8l_"[39m
+          [36m>[39m
+            [0mAdicionar tarefa[0m
+          [36m</h2>[39m
+        [36m</div>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"ml-auto flex min-h-8 max-w-full shrink-0 items-center justify-end gap-2 pr-10 [&_:is(svg,[data-symbol])]:size-5!"[39m
+          [33mdata-slot[39m=[32m"modal-header-actions"[39m
+        [36m/>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-4 outline-none sm:p-6 [overflow-wrap:anywhere] [&>*]:min-w-0 [&>*]:max-w-full"[39m
+        [33mdata-slot[39m=[32m"modal-body"[39m
+        [33mtabindex[39m=[32m"-1"[39m
+      [36m>[39m
+        [36m<form[39m
+          [33mid[39m=[32m"_r_8i_"[39m
+          [33mnovalidate[39m=[32m""[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"group/field-group @container/field-group flex w-full flex-col data-[slot=checkbox-group]:gap-3 *:data-[slot=field-group]:gap-4 gap-4"[39m
+            [33mdata-slot[39m=[32m"field-group"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"group/field flex gap-2 data-[invalid=true]:text-destructive flex-col *:w-full [&>.sr-only]:w-auto w-auto min-w-0"[39m
+              [33mdata-orientation[39m=[32m"vertical"[39m
+              [33mdata-slot[39m=[32m"field"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"flex items-center gap-2"[39m
+              [36m>[39m
+                [36m<label[39m
+                  [33mclass[39m=[32m"items-center text-sm font-normal select-none group-data-[disabled=true]:pointer-events-none group-data-[disabled=true]:opacity-50 peer-disabled:cursor-not-allowed peer-disabled:opacity-50 group/field-label peer/field-label flex w-fit leading-snug group-data-[disabled=true]/field:opacity-50 has-data-checked:bg-primary/5 has-[>[data-slot=field]]:rounded-md has-[>[data-slot=field]]:border has-[>[data-slot=field]]:not-has-[:disabled,[data-disabled]]:hover:bg-input/40 has-[>[data-slot=field]]:has-[:focus-visible]:ring-2 has-[>[data-slot=field]]:has-[:focus-visible]:ring-ring/30 *:data-[slot=field]:p-2 dark:has-data-checked:bg-primary/10 has-[>[data-slot=field]]:w-full has-[>[data-slot=field]]:flex-col gap-0.5"[39m
+                  [33mdata-slot[39m=[32m"field-label"[39m
+                  [33mfor[39m=[32m"af-title"[39m
+                  [33mid[39m=[32m"_r_8n_-label"[39m
+                [36m>[39m
+                  [0mTítulo da tarefa[0m
+                  [36m<span[39m
+                    [33maria-hidden[39m=[32m"true"[39m
+                    [33mclass[39m=[32m"text-destructive"[39m
+                  [36m>[39m
+                    [0m*[0m
+                  [36m</span>[39m
+                [36m</label>[39m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"relative w-full min-w-0"[39m
+                [33mdata-field-picker[39m=[32m""[39m
+                [33mdata-slot[39m=[32m"searchable-select"[39m
+              [36m>[39m
+                [36m<select[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mhidden[39m=[32m""[39m
+                  [33mtabindex[39m=[32m"-1"[39m
+                [36m>[39m
+                  [36m<option[39m
+                    [33mvalue[39m=[32m""[39m
+                  [36m>[39m
+                    [0mSelecione um título[0m
+                  [36m</option>[39m
+                  [36m<option[39m
+                    [33mvalue[39m=[32m"title-item"[39m
+                  [36m>[39m
+                    [0mTítulo cadastrado[0m
+                  [36m</option>[39m
+                [36m</select>[39m
+                [36m<div[39m
+                  [33mclass[39m=[32m"group/input-group relative flex h-9 w-full min-w-0 items-center rounded-control-md border border-input bg-background transition-colors outline-none in-data-[slot=combobox-content]:focus-within:ring-0 has-data-[align=block-end]:rounded-control-md has-data-[align=block-start]:rounded-control-md has-[[data-slot=input-group-control]:focus-visible]:ring-2 has-[[data-slot=input-group-control]:focus-visible]:ring-ring/30 has-[[data-slot][aria-i...
+[90m [2m❯[22m Object.getElementError ../../node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/config.js:[2m37:19[22m[39m
+[90m [2m❯[22m ../../node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/query-helpers.js:[2m76:38[22m[39m
+[90m [2m❯[22m ../../node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/query-helpers.js:[2m52:17[22m[39m
+[90m [2m❯[22m ../../node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/query-helpers.js:[2m95:19[22m[39m
+[36m [2m❯[22m src/modules/activities/ActivityFormModal.test.tsx:[2m64:26[22m[39m
+    [90m 62|[39m   fireEvent.click(screen.getByRole('option', { name: 'Título cadastrad…
+    [90m 63|[39m   fireEvent.change(input, { target: { value: 'Conferir documentação' }…
+    [90m 64|[39m   fireEvent.click(screen.getByRole('option', { name: 'Cadastrar novo “…
+    [90m   |[39m                          [31m^[39m
+    [90m 65|[39m   expect((screen.getByRole('button', { name: 'Salvar' }) as HTMLButton…
+    [90m 66|[39m   fireEvent[33m.[39m[34msubmit[39m(input[33m.[39m[34mclosest[39m([32m'form'[39m)[33m![39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/modules/superadmin/pages/AdminsPage.test.tsx[2m > [22mmenu do Super Admin[2m > [22mencontra Cupons para quem cuida da cobrança e mostra as pendências do assistente para quem administra a plataforma
+[31m[1mTestingLibraryElementError[22m[39m: Unable to find an accessible element with the role "link" and name "Suporte por IA"
+
+Here are the accessible roles:
+
+  link:
+
+  Name "Pular para o conteúdo":
+  [36m<a[39m
+    [33mclass[39m=[32m"skip-link"[39m
+    [33mhref[39m=[32m"#conteudo"[39m
+  [36m/>[39m
+
+  Name "Painel Super Admin":
+  [36m<a[39m
+    [33maria-label[39m=[32m"Painel Super Admin"[39m
+    [33mclass[39m=[32m"flex h-9 w-20 shrink-0 items-center justify-center sm:w-30 lg:hidden"[39m
+    [33mdata-discover[39m=[32m"true"[39m
+    [33mdata-slot[39m=[32m"logo-link"[39m
+    [33mhref[39m=[32m"/superadmin"[39m
+  [36m/>[39m
+
+  Name "Painel Super Admin":
+  [36m<a[39m
+    [33maria-label[39m=[32m"Painel Super Admin"[39m
+    [33mclass[39m=[32m"flex min-w-0 items-center group-data-[collapsible=icon]:hidden"[39m
+    [33mdata-discover[39m=[32m"true"[39m
+    [33mdata-slot[39m=[32m"logo-link"[39m
+    [33mhref[39m=[32m"/superadmin"[39m
+  [36m/>[39m
+
+  Name "Visão geral":
+  [36m<a[39m
+    [33mclass[39m=[32m"peer/menu-button group/menu-button flex w-full items-center gap-1.5 overflow-hidden rounded-none px-3 py-2 text-left font-normal ring-sidebar-ring outline-hidden transition-[width,height,padding] duration-[30ms] group-has-data-[sidebar=menu-action]/menu-item:pr-8 group-has-data-[sidebar=menu-badge]/menu-item:pr-10 group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:rounded-full group-data-[collapsible=icon]:p-2! focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-open:hover:bg-sidebar-accent data-open:hover:text-sidebar-accent-foreground data-active:bg-sidebar-accent data-active:text-sidebar-foreground data-active:font-medium [&_:is(svg,[data-symbol])]:size-5 [&_:is(svg,[data-symbol])]:shrink-0 [&>span:last-child]:truncate hover:bg-sidebar-accent hover:text-sidebar-accent-foreground h-9 text-sm [&>:is(svg,[data-symbol])]:size-4.5!"[39m
+    [33mdata-active[39m=[32m"false"[39m
+    [33mdata-discover[39m=[32m"true"[39m
+    [33mdata-sidebar[39m=[32m"menu-button"[39m
+    [33mdata-size[39m=[32m"default"[39m
+    [33mdata-slot[39m=[32m"sidebar-menu-button"[39m
+    [33mdata-state[39m=[32m"closed"[39m
+    [33mhref[39m=[32m"/superadmin"[39m
+  [36m/>[39m
+
+  Name "Avisos":
+  [36m<a[39m
+    [33mclass[39m=[32m"peer/menu-button group/menu-button flex w-full items-center gap-1.5 overflow-hidden rounded-none px-3 py-2 text-left font-normal ring-sidebar-ring outline-hidden transition-[width,height,padding] duration-[30ms] group-has-data-[sidebar=menu-action]/menu-item:pr-8 group-has-data-[sidebar=menu-badge]/menu-item:pr-10 group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:rounded-full group-data-[collapsible=icon]:p-2! focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-open:hover:bg-sidebar-accent data-open:hover:text-sidebar-accent-foreground data-active:bg-sidebar-accent data-active:text-sidebar-foreground data-active:font-medium [&_:is(svg,[data-symbol])]:size-5 [&_:is(svg,[data-symbol])]:shrink-0 [&>span:last-child]:truncate hover:bg-sidebar-accent hover:text-sidebar-accent-foreground h-9 text-sm [&>:is(svg,[data-symbol])]:size-4.5!"[39m
+    [33mdata-active[39m=[32m"false"[39m
+    [33mdata-discover[39m=[32m"true"[39m
+    [33mdata-sidebar[39m=[32m"menu-button"[39m
+    [33mdata-size[39m=[32m"default"[39m
+    [33mdata-slot[39m=[32m"sidebar-menu-button"[39m
+    [33mdata-state[39m=[32m"closed"[39m
+    [33mhref[39m=[32m"/superadmin/notices"[39m
+  [36m/>[39m
+
+  Name "Integrações":
+  [36m<a[39m
+    [33mclass[39m=[32m"peer/menu-button group/menu-button flex w-full items-center gap-1.5 overflow-hidden rounded-none px-3 py-2 text-left font-normal ring-sidebar-ring outline-hidden transition-[width,height,padding] duration-[30ms] group-has-data-[sidebar=menu-action]/menu-item:pr-8 group-has-data-[sidebar=menu-badge]/menu-item:pr-10 group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:rounded-full group-data-[collapsible=icon]:p-2! focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-open:hover:bg-sidebar-accent data-open:hover:text-sidebar-accent-foreground data-active:bg-sidebar-accent data-active:text-sidebar-foreground data-active:font-medium [&_:is(svg,[data-symbol])]:size-5 [&_:is(svg,[data-symbol])]:shrink-0 [&>span:last-child]:truncate hover:bg-sidebar-accent hover:text-sidebar-accent-foreground h-9 text-sm [&>:is(svg,[data-symbol])]:size-4.5!"[39m
+    [33mdata-active[39m=[32m"false"[39m
+    [33mdata-discover[39m=[32m"true"[39m
+    [33mdata-sidebar[39m=[32m"menu-button"[39m
+    [33mdata-size[39m=[32m"default"[39m
+    [33mdata-slot[39m=[32m"sidebar-menu-button"[39m
+    [33mdata-state[39m=[32m"closed"[39m
+    [33mhref[39m=[32m"/superadmin/integrations"[39m
+  [36m/>[39m
+
+  Name "Configurações":
+  [36m<a[39m
+    [33mclass[39m=[32m"peer/menu-button group/menu-button flex w-full items-center gap-1.5 overflow-hidden rounded-none px-3 py-2 text-left font-normal ring-sidebar-ring outline-hidden transition-[width,height,padding] duration-[30ms] group-has-data-[sidebar=menu-action]/menu-item:pr-8 group-has-data-[sidebar=menu-badge]/menu-item:pr-10 group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:rounded-full group-data-[collapsible=icon]:p-2! focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-open:hover:bg-sidebar-accent data-open:hover:text-sidebar-accent-foreground data-active:bg-sidebar-accent data-active:text-sidebar-foreground data-active:font-medium [&_:is(svg,[data-symbol])]:size-5 [&_:is(svg,[data-symbol])]:shrink-0 [&>span:last-child]:truncate hover:bg-sidebar-accent hover:text-sidebar-accent-foreground h-9 text-sm [&>:is(svg,[data-symbol])]:size-4.5!"[39m
+    [33mdata-active[39m=[32m"false"[39m
+    [33mdata-discover[39m=[32m"true"[39m
+    [33mdata-sidebar[39m=[32m"menu-button"[39m
+    [33mdata-size[39m=[32m"default"[39m
+    [33mdata-slot[39m=[32m"sidebar-menu-button"[39m
+    [33mdata-state[39m=[32m"closed"[39m
+    [33mhref[39m=[32m"/superadmin/settings"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  banner:
+
+  Name "":
+  [36m<header[39m
+    [33mclass[39m=[32m"fixed inset-x-0 top-0 z-40 flex h-(--shell-header-h) items-center gap-3 border-b border-border bg-background px-4 md:gap-4 md:px-6 lg:left-(--shell-sidebar-width)"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  button:
+
+  Name "Expandir menu":
+  [36m<button[39m
+    [33maria-controls[39m=[32m"admin-navigation"[39m
+    [33maria-expanded[39m=[32m"false"[39m
+    [33maria-label[39m=[32m"Expandir menu"[39m
+    [33mclass[39m=[32m"group/button inline-flex items-center justify-center rounded-control-md border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-none outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 aria-expanded:bg-muted aria-expanded:text-foreground size-8 [&_:is(svg,[data-symbol])]:size-4.5 shrink-0 bg-transparent text-neutral-500 hover:bg-transparent hover:text-neutral-600 active:bg-transparent dark:text-neutral-400 dark:hover:bg-transparent dark:hover:text-neutral-300 dark:active:bg-transparent lg:hidden"[39m
+    [33mdata-sidebar[39m=[32m"trigger"[39m
+    [33mdata-size[39m=[32m"icon-sm"[39m
+    [33mdata-slot[39m=[32m"sidebar-trigger"[39m
+    [33mdata-variant[39m=[32m"ghost"[39m
+  [36m/>[39m
+
+  Name "Pesquisar":
+  [36m<button[39m
+    [33maria-label[39m=[32m"Pesquisar"[39m
+    [33mclass[39m=[32m"group/button inline-flex shrink-0 items-center justify-center rounded-control-md border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-none outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50 size-9 [&_:is(svg,[data-symbol])]:size-5 ml-auto md:hidden"[39m
+    [33mdata-size[39m=[32m"icon"[39m
+    [33mdata-slot[39m=[32m"button"[39m
+    [33mdata-variant[39m=[32m"ghost"[39m
+  [36m/>[39m
+
+  Name "Ativar modo escuro":
+  [36m<button[39m
+    [33maria-label[39m=[32m"Ativar modo escuro"[39m
+    [33mclass[39m=[32m"group/button inline-flex items-center justify-center rounded-control-md border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-none outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 hover:text-foreground aria-expanded:text-foreground dark:hover:bg-muted/50 size-8 [&_:is(svg,[data-symbol])]:size-4.5 hover:bg-action-hover aria-expanded:bg-action-hover shrink-0 rounded-full"[39m
+    [33mdata-size[39m=[32m"icon-sm"[39m
+    [33mdata-slot[39m=[32m"button"[39m
+    [33mdata-state[39m=[32m"closed"[39m
+    [33mdata-variant[39m=[32m"ghost"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Administrador":
+  [36m<button[39m
+    [33maria-expanded[39m=[32m"false"[39m
+    [33maria-haspopup[39m=[32m"menu"[39m
+    [33mclass[39m=[32m"group/button inline-flex shrink-0 items-center justify-center rounded-control-md border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-none outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 hover:text-foreground aria-expanded:text-foreground dark:hover:bg-muted/50 size-9 h-9 w-auto gap-1 px-0.5 [&_:is(svg,[data-symbol])]:size-5 rounded-full border-0 bg-transparent hover:bg-muted aria-expanded:bg-muted"[39m
+    [33mdata-size[39m=[32m"icon"[39m
+    [33mdata-slot[39m=[32m"dropdown-menu-trigger"[39m
+    [33mdata-state[39m=[32m"closed"[39m
+    [33mdata-variant[39m=[32m"ghost"[39m
+    [33mid[39m=[32m"radix-_r_2v_"[39m
+    [33mtype[39m=[32m"button"[39m
+  [36m/>[39m
+
+  Name "Recolher menu":
+  [36m<button[39m
+    [33maria-controls[39m=[32m"admin-navigation"[39m
+    [33maria-expanded[39m=[32m"true"[39m
+    [33maria-label[39m=[32m"Recolher menu"[39m
+    [33mclass[39m=[32m"group/button inline-flex items-center justify-center rounded-control-md border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-none outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 aria-expanded:text-foreground size-8 [&_:is(svg,[data-symbol])]:size-4.5 shrink-0 bg-transparent text-neutral-500 hover:bg-transparent hover:text-neutral-600 active:bg-transparent aria-expanded:bg-transparent dark:text-neutral-400 dark:hover:bg-transparent dark:hover:text-neutral-300 dark:active:bg-transparent"[39m
+    [33mdata-sidebar[39m=[32m"trigger"[39m
+    [33mdata-size[39m=[32m"icon-sm"[39m
+    [33mdata-slot[39m=[32m"sidebar-trigger"[39m
+    [33mdata-variant[39m=[32m"ghost"[39m
+    [33mtitle[39m=[32m"Recolher menu"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  img:
+
+  Name "Orvya":
+  [36m<svg[39m
+    [33maria-label[39m=[32m"Orvya"[39m
+    [33mfill[39m=[32m"currentColor"[39m
+    [33mheight[39m=[32m"34.9"[39m
+    [33mrole[39m=[32m"img"[39m
+    [33mstyle[39m=[32m"display: block; max-width: 100%; height: auto; color: var(--identity-brand);"[39m
+    [33mviewBox[39m=[32m"0 0 10373.07 3020.24"[39m
+    [33mwidth[39m=[32m"120"[39m
+  [36m/>[39m
+
+  Name "Orvya":
+  [36m<svg[39m
+    [33maria-label[39m=[32m"Orvya"[39m
+    [33mfill[39m=[32m"currentColor"[39m
+    [33mheight[39m=[32m"34.9"[39m
+    [33mrole[39m=[32m"img"[39m
+    [33mstyle[39m=[32m"display: block; max-width: 100%; height: auto; color: var(--identity-brand);"[39m
+    [33mviewBox[39m=[32m"0 0 10373.07 3020.24"[39m
+    [33mwidth[39m=[32m"120"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  search:
+
+  Name "Pesquisa global":
+  [36m<form[39m
+    [33maria-label[39m=[32m"Pesquisa global"[39m
+    [33mclass[39m=[32m"min-w-0 max-w-full shrink transition-[width] duration-150 ease-out motion-reduce:transition-none [&>[data-slot=input-group]]:rounded-full [&_[data-slot=input-group-addon][data-align=inline-start]]:py-0 [&_[data-slot=input-group-addon][data-align=inline-start]]:pl-0.5 relative"[39m
+    [33mdata-coach[39m=[32m"global-search"[39m
+    [33mdata-state[39m=[32m"compact"[39m
+    [33mrole[39m=[32m"search"[39m
+    [33mstyle[39m=[32m"width: calc(var(--size-search-header-w) / 2 + 40px);"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  group:
+
+  Name "":
+  [36m<div[39m
+    [33mclass[39m=[32m"group/input-group relative flex h-9 w-full min-w-0 items-center rounded-control-md border border-input bg-background transition-colors outline-none in-data-[slot=combobox-content]:focus-within:ring-0 has-data-[align=block-end]:rounded-control-md has-data-[align=block-start]:rounded-control-md has-[[data-slot=input-group-control]:focus-visible]:ring-2 has-[[data-slot=input-group-control]:focus-visible]:ring-ring/30 has-[[data-slot][aria-invalid=true]]:border-destructive has-[[data-slot][aria-invalid=true]]:ring-2 has-[[data-slot][aria-invalid=true]]:ring-destructive/20 has-[textarea]:rounded-control-md has-[>[data-align=block-end]]:h-auto has-[>[data-align=block-end]]:flex-col has-[>[data-align=block-start]]:h-auto has-[>[data-align=block-start]]:flex-col has-[>textarea]:h-auto dark:bg-muted dark:has-[[data-slot][aria-invalid=true]]:ring-destructive/40 has-[>[data-align=block-end]]:[&>input]:pt-3 has-[>[data-align=block-start]]:[&>input]:pb-3 has-[>[data-align=inline-end]]:[&>input]:pr-1.5 has-[>[data-align=inline-start]]:[&>input]:pl-1.5"[39m
+    [33mdata-slot[39m=[32m"input-group"[39m
+    [33mrole[39m=[32m"group"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<div[39m
+    [33mclass[39m=[32m"group/input-group relative flex h-9 w-full min-w-0 items-center rounded-control-md border border-input bg-background transition-colors outline-none in-data-[slot=combobox-content]:focus-within:ring-0 has-data-[align=block-end]:rounded-control-md has-data-[align=block-start]:rounded-control-md has-[[data-slot=input-group-control]:focus-visible]:ring-2 has-[[data-slot=input-group-control]:focus-visible]:ring-ring/30 has-[[data-slot][aria-invalid=true]]:border-destructive has-[[data-slot][aria-invalid=true]]:ring-2 has-[[data-slot][aria-invalid=true]]:ring-destructive/20 has-[textarea]:rounded-control-md has-[>[data-align=block-end]]:h-auto has-[>[data-align=block-end]]:flex-col has-[>[data-align=block-start]]:h-auto has-[>[data-align=block-start]]:flex-col has-[>textarea]:h-auto dark:bg-muted dark:has-[[data-slot][aria-invalid=true]]:ring-destructive/40 has-[>[data-align=block-end]]:[&>input]:pt-3 has-[>[data-align=block-start]]:[&>input]:pb-3 has-[>[data-align=inline-end]]:[&>input]:pr-1.5 has-[>[data-align=inline-start]]:[&>input]:pl-1.5"[39m
+    [33mdata-slot[39m=[32m"input-group"[39m
+    [33mrole[39m=[32m"group"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  combobox:
+
+  Name "Pesquisar":
+  [36m<input[39m
+    [33maria-autocomplete[39m=[32m"list"[39m
+    [33maria-expanded[39m=[32m"false"[39m
+    [33maria-label[39m=[32m"Pesquisar"[39m
+    [33mclass[39m=[32m"w-full min-w-0 rounded-control-md border-input px-3 py-1 text-sm transition-colors outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-normal file:text-foreground placeholder:text-muted-foreground focus-visible:ring-ring/30 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40 h-full flex-1 rounded-[inherit] border-0 bg-transparent shadow-none ring-0 focus-visible:ring-0 aria-invalid:ring-0 group-has-[[data-align=inline-start]]/input-group:rounded-l-none group-has-[[data-align=inline-end]]/input-group:rounded-r-none dark:bg-transparent"[39m
+    [33mdata-slot[39m=[32m"input-group-control"[39m
+    [33mmaxlength[39m=[32m"100"[39m
+    [33mplaceholder[39m=[32m"Pesquise algo..."[39m
+    [33mrole[39m=[32m"combobox"[39m
+    [33mtype[39m=[32m"search"[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  navigation:
+
+  Name "Menu do Super Admin":
+  [36m<nav[39m
+    [33maria-label[39m=[32m"Menu do Super Admin"[39m
+    [33mclass[39m=[32m"flex min-h-0 w-full flex-1 flex-col border-sidebar-border outline-none md:border-r group-data-[collapsible=icon]:w-full"[39m
+    [33mid[39m=[32m"admin-navigation"[39m
+    [33mtabindex[39m=[32m"-1"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  textbox:
+
+  Name "Encontrar opção no painel":
+  [36m<input[39m
+    [33maria-label[39m=[32m"Encontrar opção no painel"[39m
+    [33mclass[39m=[32m"w-full min-w-0 rounded-control-md border-input px-3 py-1 text-sm transition-colors outline-none file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-normal file:text-foreground placeholder:text-muted-foreground focus-visible:ring-ring/30 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40 h-full flex-1 rounded-[inherit] border-0 bg-transparent shadow-none ring-0 focus-visible:ring-0 aria-invalid:ring-0 group-has-[[data-align=inline-start]]/input-group:rounded-l-none group-has-[[data-align=inline-end]]/input-group:rounded-r-none dark:bg-transparent"[39m
+    [33mdata-slot[39m=[32m"input-group-control"[39m
+    [33mplaceholder[39m=[32m"Pesquise algo..."[39m
+    [33mvalue[39m=[32m""[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  list:
+
+  Name "":
+  [36m<ul[39m
+    [33mclass[39m=[32m"flex w-full min-w-0 flex-col gap-0.5"[39m
+    [33mdata-sidebar[39m=[32m"menu"[39m
+    [33mdata-slot[39m=[32m"sidebar-menu"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<ul[39m
+    [33mclass[39m=[32m"flex w-full min-w-0 flex-col gap-0.5"[39m
+    [33mdata-sidebar[39m=[32m"menu"[39m
+    [33mdata-slot[39m=[32m"sidebar-menu"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<ul[39m
+    [33mclass[39m=[32m"flex w-full min-w-0 flex-col gap-0.5"[39m
+    [33mdata-sidebar[39m=[32m"menu"[39m
+    [33mdata-slot[39m=[32m"sidebar-menu"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  listitem:
+
+  Name "":
+  [36m<li[39m
+    [33mclass[39m=[32m"group/menu-item relative"[39m
+    [33mdata-sidebar[39m=[32m"menu-item"[39m
+    [33mdata-slot[39m=[32m"sidebar-menu-item"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<li[39m
+    [33mclass[39m=[32m"group/menu-item relative"[39m
+    [33mdata-sidebar[39m=[32m"menu-item"[39m
+    [33mdata-slot[39m=[32m"sidebar-menu-item"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<li[39m
+    [33mclass[39m=[32m"group/menu-item relative"[39m
+    [33mdata-sidebar[39m=[32m"menu-item"[39m
+    [33mdata-slot[39m=[32m"sidebar-menu-item"[39m
+  [36m/>[39m
+
+  Name "":
+  [36m<li[39m
+    [33mclass[39m=[32m"group/menu-item relative"[39m
+    [33mdata-sidebar[39m=[32m"menu-item"[39m
+    [33mdata-slot[39m=[32m"sidebar-menu-item"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  main:
+
+  Name "":
+  [36m<main[39m
+    [33mclass[39m=[32m"relative flex w-full flex-1 flex-col bg-background md:peer-data-[variant=inset]:m-2 md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:rounded-xl md:peer-data-[variant=inset]:shadow-none md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-2 min-w-0 p-4 text-foreground md:p-6"[39m
+    [33mdata-slot[39m=[32m"sidebar-inset"[39m
+    [33mid[39m=[32m"conteudo"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+  region:
+
+  Name "Notificações alt+T":
+  [36m<section[39m
+    [33maria-atomic[39m=[32m"false"[39m
+    [33maria-label[39m=[32m"Notificações alt+T"[39m
+    [33maria-live[39m=[32m"polite"[39m
+    [33maria-relevant[39m=[32m"additions text"[39m
+    [33mdata-react-aria-top-layer[39m=[32m"true"[39m
+    [33mtabindex[39m=[32m"-1"[39m
+  [36m/>[39m
+
+  --------------------------------------------------
+
+Ignored nodes: comments, script, style
+[36m<body[39m
+  [33mstyle[39m=[32m""[39m
+[36m>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"group/sidebar-wrapper flex min-h-svh w-full has-data-[variant=inset]:bg-sidebar flex-col max-lg:[&_[data-slot=sidebar-gap]]:w-0"[39m
+      [33mdata-slot[39m=[32m"sidebar-wrapper"[39m
+      [33mstyle[39m=[32m"--sidebar-width: 220px; --sidebar-width-icon: 3rem; --shell-header-h: var(--size-sa-header-h); --shell-top-offset: 0px; --shell-sidebar-width: var(--sidebar-width);"[39m
+    [36m>[39m
+      [36m<a[39m
+        [33mclass[39m=[32m"skip-link"[39m
+        [33mhref[39m=[32m"#conteudo"[39m
+      [36m>[39m
+        [0mPular para o conteúdo[0m
+      [36m</a>[39m
+      [36m<header[39m
+        [33mclass[39m=[32m"fixed inset-x-0 top-0 z-40 flex h-(--shell-header-h) items-center gap-3 border-b border-border bg-background px-4 md:gap-4 md:px-6 lg:left-(--shell-sidebar-width)"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"flex shrink-0 items-center gap-2 lg:hidden"[39m
+        [36m>[39m
+          [36m<button[39m
+            [33maria-controls[39m=[32m"admin-navigation"[39m
+            [33maria-expanded[39m=[32m"false"[39m
+            [33maria-label[39m=[32m"Expandir menu"[39m
+            [33mclass[39m=[32m"group/button inline-flex items-center justify-center rounded-control-md border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-none outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 aria-expanded:bg-muted aria-expanded:text-foreground size-8 [&_:is(svg,[data-symbol])]:size-4.5 shrink-0 bg-transparent text-neutral-500 hover:bg-transparent hover:text-neutral-600 active:bg-transparent dark:text-neutral-400 dark:hover:bg-transparent dark:hover:text-neutral-300 dark:active:bg-transparent lg:hidden"[39m
+            [33mdata-sidebar[39m=[32m"trigger"[39m
+            [33mdata-size[39m=[32m"icon-sm"[39m
+            [33mdata-slot[39m=[32m"sidebar-trigger"[39m
+            [33mdata-variant[39m=[32m"ghost"[39m
+          [36m>[39m
+            [36m<span[39m
+              [33maria-hidden[39m=[32m"true"[39m
+              [33mclass[39m=[32m"fa-icon"[39m
+              [33mdata-char[39m=[32m""[39m
+              [33mdata-fa-style[39m=[32m"solid"[39m
+              [33mdata-fa-version[39m=[32m"5.15.4"[39m
+              [33mdata-glyph[39m=[32m"outdent"[39m
+              [33mdata-slot[39m=[32m"icon"[39m
+              [33mdata-symbol[39m=[32m"menu_open"[39m
+              [33mstyle[39m=[32m"--icon-size: 24px;"[39m
+            [36m/>[39m
+            [36m<span[39m
+              [33mclass[39m=[32m"sr-only"[39m
+            [36m>[39m
+              [0mToggle Sidebar[0m
+            [36m</span>[39m
+          [36m</button>[39m
+          [36m<a[39m
+            [33maria-label[39m=[32m"Painel Super Admin"[39m
+            [33mclass[39m=[32m"flex h-9 w-20 shrink-0 items-center justify-center sm:w-30 lg:hidden"[39m
+            [33mdata-discover[39m=[32m"true"[39m
+            [33mdata-slot[39m=[32m"logo-link"[39m
+            [33mhref[39m=[32m"/superadmin"[39m
+          [36m>[39m
+            [36m<svg[39m
+              [33maria-label[39m=[32m"Orvya"[39m
+              [33mfill[39m=[32m"currentColor"[39m
+              [33mheight[39m=[32m"34.9"[39m
+              [33mrole[39m=[32m"img"[39m
+              [33mstyle[39m=[32m"display: block; max-width: 100%; height: auto; color: var(--identity-brand);"[39m
+              [33mviewBox[39m=[32m"0 0 10373.07 3020.24"[39m
+              [33mwidth[39m=[32m"120"[39m
+            [36m>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M2576.65 2122.75c-31.22,0 -46.83,-15.61 -46.83,-46.83l0 -1993.98c0,-28.61 15.61,-42.92 46.83,-42.92l210.72 0c31.22,0 46.83,14.31 46.83,42.92l15.61 359c75.44,-137.87 176.24,-243.88 302.41,-318.02 126.17,-74.14 262.09,-111.21 407.77,-111.21 23.41,0 44.22,0 62.43,0 18.21,0 33.82,2.6 46.83,7.81 26.01,2.6 39.02,18.21 39.02,46.83l0 238.03c0,31.22 -15.61,44.22 -46.83,39.02 -18.21,-2.6 -38.37,-5.2 -60.48,-7.8 -22.11,-2.61 -48.78,-3.91 -79.99,-3.91 -114.46,0 -221.77,29.27 -321.92,87.8 -100.15,58.53 -181.45,137.23 -243.88,236.08 -62.43,98.85 -93.65,210.71 -93.65,335.58l0 1084.79c0,31.22 -14.3,46.83 -42.92,46.83l-241.93 0zm2251.52 0c-23.42,0 -39.02,-10.4 -46.83,-31.22l-877.98 -2001.78c-18.21,-33.82 -7.8,-50.73 31.22,-50.73l288.76 0c26.01,0 44.22,11.71 54.63,35.12l639.95 1560.84 636.04 -1560.84c13.01,-23.41 31.22,-35.12 54.63,-35.12l273.15 0c36.42,0 46.83,16.91 31.22,50.73l-877.98 2001.78c-13.01,20.81 -31.22,31.22 -54.63,31.22l-152.18 0zm1830.09 897.49c-31.22,0 -42.92,-15.61 -35.12,-46.83l370.7 -920.9 -858.47 -1962.76c-15.61,-33.82 -5.2,-50.73 31.22,-50.73l288.76 0c26.01,0 44.22,11.71 54.63,35.12l655.56 1572.55 620.43 -1572.55c13.01,-23.41 29.92,-35.12 50.73,-35.12l269.25 0c36.42,0 46.83,16.91 31.22,50.73l-1170.63 2899.27c-10.41,20.81 -28.62,31.22 -54.63,31.22l-253.64 0zm2633.93 -854.56c-200.31,0 -375.25,-46.83 -524.83,-140.48 -149.58,-93.65 -265.34,-221.77 -347.29,-384.36 -81.94,-162.59 -122.92,-349.24 -122.92,-559.96 0,-210.71 40.97,-397.36 122.92,-559.96 81.94,-162.59 197.7,-290.06 347.29,-382.41 149.58,-92.35 324.52,-138.53 524.83,-138.53 166.49,0 318.02,37.07 454.6,111.21 136.58,74.14 241.28,174.94 314.12,302.42l11.71 -331.68c0,-28.61 15.61,-42.92 46.83,-42.92l210.71 0c28.62,0 42.92,14.31 42.92,42.92l0 1993.98c0,31.22 -14.31,46.83 -42.92,46.83l-210.71 0c-31.22,0 -46.83,-15.61 -46.83,-46.83l-11.71 -331.68c-72.84,127.47 -177.54,229.58 -314.12,306.32 -136.58,76.74 -288.1,115.11 -454.6,115.11zm62.43 -308.27c143.08,0 267.94,-32.52 374.6,-97.55 106.66,-65.03 190.55,-156.08 251.69,-273.15 61.13,-117.07 91.7,-252.34 91.7,-405.82 0,-156.08 -30.57,-292.01 -91.7,-407.77 -61.13,-115.76 -145.03,-206.16 -251.69,-271.2 -106.66,-65.03 -231.53,-97.55 -374.6,-97.55 -140.48,0 -264.69,32.52 -372.65,97.55 -107.95,65.03 -192.5,155.43 -253.64,271.2 -61.13,115.76 -91.7,251.69 -91.7,407.77 0,153.48 30.57,288.75 91.7,405.82 61.13,117.06 145.68,208.11 253.64,273.15 107.96,65.03 232.18,97.55 372.65,97.55z"[39m
+              [36m/>[39m
+              [36m<path[39m
+                [33md[39m=[32m"M1197.85 0c23.62,0 43.79,8.47 60.48,25.38 16.71,16.91 25.07,37.33 25.07,61.25l0 151.59c0,23.92 -8.36,44.34 -25.07,61.25 -16.7,16.92 -36.86,25.38 -60.48,25.38l-470.59 0c-106.32,0 -197.07,38.06 -272.25,114.18 -75.18,76.12 -112.77,167.99 -112.77,275.64l0 736.33c0,107.66 37.59,199.53 112.77,275.64 75.18,76.12 165.93,114.18 272.25,114.18l684.49 0c106.32,0 197.07,-38.05 272.25,-114.18 75.18,-76.11 112.77,-167.99...
+[90m [2m❯[22m Object.getElementError ../../node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/config.js:[2m37:19[22m[39m
+[90m [2m❯[22m ../../node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/query-helpers.js:[2m76:38[22m[39m
+[90m [2m❯[22m ../../node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/query-helpers.js:[2m52:17[22m[39m
+[90m [2m❯[22m ../../node_modules/.pnpm/@testing-library+dom@10.4.2/node_modules/@testing-library/dom/dist/query-helpers.js:[2m95:19[22m[39m
+[36m [2m❯[22m src/modules/superadmin/pages/AdminsPage.test.tsx:[2m104:19[22m[39m
+    [90m102|[39m     [34mrenderShell[39m([34m3[39m)[33m;[39m
+    [90m103|[39m     expect(screen.queryByRole('link', { name: 'Cobranças' })).toBeNull…
+    [90m104|[39m     expect(screen.getByRole('link', { name: 'Suporte por IA' })).toBeT…
+    [90m   |[39m                   [31m^[39m
+    [90m105|[39m     expect(await screen.findByText('solicitações pendentes', { exact: …
+    [90m106|[39m   })[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/modules/superadmin/pages/AdminsPage.test.tsx[2m > [22mmenu do Super Admin[2m > [22mpadrão mantém o menu completo mesmo com uma lista de áreas inconsistente
+[31m[1mAssertionError[22m: expected [ …(9) ] to have a length of 10 but got 9[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 10[39m
+[31m+ 9[39m
+
+[36m [2m❯[22m src/modules/superadmin/pages/AdminsPage.test.tsx:[2m114:38[22m[39m
+    [90m112|[39m     const nav = within(screen.getByRole('navigation', { name: 'Menu do…
+    [90m113|[39m     [90m// Nove destinos e o logotipo; a operação técnica começa recolhida.[39m
+    [90m114|[39m     [34mexpect[39m(nav[33m.[39m[34mgetAllByRole[39m([32m'link'[39m))[33m.[39m[34mtoHaveLength[39m([34m10[39m)[33m;[39m
+    [90m   |[39m                                      [31m^[39m
+    [90m115|[39m     expect(nav.queryByRole('link', { name: 'Banco de dados' })).toBeNu…
+    [90m116|[39m     const group = nav.getByRole('button', { name: 'Operação técnica' }…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m4 failed[39m[22m[2m | [22m[1m[32m93 passed[39m[22m[90m (97)[39m
+[2m      Tests [22m [1m[31m6 failed[39m[22m[2m | [22m[1m[32m545 passed[39m[22m[90m (551)[39m
+[2m   Start at [22m 23:32:09
+[2m   Duration [22m 460.97s[2m (transform 17.26s, setup 744ms, import 277.99s, tests 97.31s, environment 62.73s)[22m
+
+EXIT=1

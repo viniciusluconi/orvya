@@ -1,0 +1,603 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Core\Context\Ctx;
+use App\Core\Errors\Errors;
+use App\Core\Jobs\JobHandle;
+use App\Core\Jobs\JobsService;
+use App\Core\Shared\Matters;
+use App\Core\Shared\Validators;
+use App\Models\Alert;
+use App\Models\Court;
+use App\Models\LawsuitMonitor;
+use App\Models\Matter;
+use App\Models\MatterParty;
+use App\Models\Membership;
+use App\Models\MonitoringTarget;
+use App\Models\Movement;
+use App\Models\ProcessMonitoring;
+use App\Models\Tenant;
+use App\Models\User;
+use App\Modules\Alerts\AlertsService;
+use App\Modules\Matters\CourtDataProvider;
+use App\Modules\Matters\MockCourtDataProvider;
+use App\Modules\Monitors\MonitoringSchedule;
+use App\Modules\Monitors\MonitorsService;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Http;
+use RuntimeException;
+use Tests\ApiClient;
+use Tests\TestCase;
+
+class StubCourt extends MockCourtDataProvider
+{
+    public ?\Closure $cnj = null;
+
+    public ?\Closure $moves = null;
+
+    public function searchByCnj(string $cnjNumber, ?string $courtCode = null, ?array $options = null): ?array
+    {
+        return $this->cnj ? ($this->cnj)($cnjNumber, $courtCode, $options) : parent::searchByCnj($cnjNumber, $courtCode, $options);
+    }
+
+    public function fetchMovements(string $cnjNumber, ?string $courtCode = null, ?Carbon $since = null, ?array $options = null): array
+    {
+        return $this->moves ? ($this->moves)($cnjNumber, $courtCode, $since, $options) : parent::fetchMovements($cnjNumber, $courtCode, $since, $options);
+    }
+}
+
+/** Busca, importação, coleta e cota (monitors, monitoring-flow, monitoring-quota e monitor-cancellation .api.test.ts). */
+class MonitorsTest extends TestCase
+{
+    private StubCourt $court;
+
+    private const HISTORY = ['source' => 'TEST', 'sourceKey' => 'history', 'occurredAt' => '2025-01-02T12:00:00Z', 'text' => 'Distribuição'];
+
+    private const FRESH = ['source' => 'TEST', 'sourceKey' => 'fresh', 'occurredAt' => '2026-11-04T12:00:00Z', 'text' => 'Juntada de manifestação'];
+
+    protected function createTenantWithOwner(array $opts = []): array
+    {
+        $owner = parent::createTenantWithOwner($opts);
+        // Sem plano o limite é zero; as suítes originais partem do plano padrão de 2000 vagas.
+        Tenant::admin()->where('id', $owner['tenant']->id)->update(['customLimits' => json_encode(['monitoredLawsuits' => ['value' => 2000]])]);
+
+        return $owner;
+    }
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->court = new StubCourt;
+        $this->app->instance(CourtDataProvider::class, $this->court);
+        $this->fakeCatalog();
+    }
+
+    private function fakeCatalog(string $state = 'available'): void
+    {
+        Http::fake(['*/v1/court/admin/catalog' => Http::response(['result' => ['version' => '1', 'checkedAt' => '2026-11-09T00:00:00.000Z', 'items' => [[
+            'id' => 'djen.oab', 'group' => 'NACIONAL', 'label' => 'OAB no DJEN', 'source' => 'OAB',
+            'availability' => ['state' => $state, 'message' => $state === 'disabled' ? 'A consulta por OAB no DJEN está desativada.' : null],
+            'fields' => [
+                ['name' => 'numero', 'label' => 'N', 'type' => 'text', 'required' => true, 'pattern' => '^\d{2,8}[A-Z]?$', 'patternMessage' => 'Inválido.', 'maxLength' => 9, 'uppercase' => true],
+                ['name' => 'uf', 'label' => 'UF', 'type' => 'select', 'required' => true, 'options' => [['value' => 'PR', 'label' => 'PR'], ['value' => 'SP', 'label' => 'SP']]],
+            ],
+        ]]]])]);
+    }
+
+    private static function cnj(): string
+    {
+        $n = (string) random_int(1000000, 9999999);
+
+        return $n.Validators::cnjCheckDigits($n, '2024', '8', '26', '0001').'202482 60001';
+    }
+
+    private static function number(): string
+    {
+        return str_replace(' ', '', self::cnj());
+    }
+
+    private function jobs(): JobsService
+    {
+        return $this->app->make(JobsService::class);
+    }
+
+    /** `completeLawsuitSearch` de test/helpers.ts: cria a busca e executa o job na hora. */
+    private function complete(ApiClient $client, array $body): array
+    {
+        $response = $client->post('/lawsuit-monitors', $body);
+        if ($response->status() !== 202) {
+            return ['status' => $response->status(), 'body' => $response->json()];
+        }
+        $out = $response->json();
+        foreach ($out['items'] as $row) {
+            Ctx::runAsTenant($client->tenantId, fn () => $this->jobs()->runNow('monitors.search', ['id' => $row['id'], 'attempt' => $row['searchAttempt']]), ['userId' => $client->userId]);
+        }
+        $out['items'] = array_map(static fn ($row) => $client->get("/lawsuit-monitors/{$row['id']}")->json(), $out['items']);
+        $out['credits'] = $client->get('/lawsuit-monitors/credits')->json();
+
+        return ['status' => 202, 'body' => $out];
+    }
+
+    public function test_busca_cnj_nao_consome_vagas(): void
+    {
+        ['client' => $client] = $this->createTenantWithOwner();
+        $before = $client->get('/lawsuit-monitors/credits');
+        $this->assertSame(0, $before->json('used'));
+        $this->assertSame('mock', $before->json('provider'));
+        $this->assertTrue($before->json('sandbox'));
+        $r = $this->complete($client, ['mode' => 'CNJ', 'cnjNumbers' => self::number().', '.self::number()]);
+        $this->assertSame(202, $r['status']);
+        $this->assertCount(2, $r['body']['items']);
+        $this->assertSame('FOUND', $r['body']['items'][0]['status']);
+        $this->assertStringContainsString(' x ', $r['body']['items'][0]['result'][0]['title']);
+        $this->assertArrayNotHasKey('providerSearchId', $r['body']['items'][0]);
+        $this->assertArrayNotHasKey('parameters', $r['body']['items'][0]);
+        $this->assertSame(2, $client->get('/lawsuit-monitors?mode=INDIVIDUAL')->json('total'));
+        $this->assertSame(200, $client->get('/lawsuit-monitors/quota')->status());
+    }
+
+    public function test_cnj_invalido_422_e_job_com_ids_opcoes_do_original(): void
+    {
+        ['client' => $client] = $this->createTenantWithOwner();
+        $this->assertSame(422, $client->post('/lawsuit-monitors', ['mode' => 'CNJ', 'cnjNumbers' => '1234567-00.2024.8.26.0001'])->status());
+        $created = $client->post('/lawsuit-monitors', ['mode' => 'CNJ', 'cnjNumbers' => self::number()]);
+        $this->assertSame(202, $created->status(), $created->getContent());
+        $id = $created->json('items.0.id');
+        $job = $this->jobs()->find("monitor-search-$id-0");
+        $this->assertSame(5, $job['opts']['attempts']);
+        $this->assertSame("monitor-search-$id-0", $job['opts']['jobId']);
+        $this->assertSame('monitors.search', $job['name']);
+    }
+
+    public function test_idempotencia_devolve_as_mesmas_buscas(): void
+    {
+        ['client' => $client] = $this->createTenantWithOwner();
+        $body = ['mode' => 'CNJ', 'cnjNumbers' => self::number()];
+        $key = (string) \Illuminate\Support\Str::uuid();
+        $a = $client->post('/lawsuit-monitors', $body, ['Idempotency-Key' => $key]);
+        $b = $client->post('/lawsuit-monitors', $body, ['Idempotency-Key' => $key]);
+        $this->assertSame(202, $a->status(), $a->getContent());
+        $this->assertSame($a->json('items.0.id'), $b->json('items.0.id'));
+    }
+
+    public function test_importa_com_andamentos_segunda_vez_409_e_sync_roda(): void
+    {
+        ['client' => $client, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $mon = $this->complete($client, ['mode' => 'CNJ', 'cnjNumbers' => self::number()])['body']['items'][0];
+        $imp = $client->post("/lawsuit-monitors/{$mon['id']}/import", ['resultIndex' => 0]);
+        $this->assertSame(200, $imp->status(), $imp->getContent());
+        $this->assertTrue($imp->json('created'));
+        $matter = Matter::admin()->find($imp->json('id'));
+        $this->assertSame('LAWSUIT', $matter->type);
+        $this->assertTrue((bool) $matter->isMonitored);
+        $this->assertSame('PENDING', $matter->monitorStatus);
+        $this->assertSame($mon['cnjNumber'], $matter->cnjNumber);
+        $this->assertSame(Matters::formatMatterTitle($mon['result'][0]['parties']), $matter->title);
+        $names = MatterParty::admin()->where('matterId', $matter->id)->with('contact')->orderBy('id')->get()->pluck('contact.name')->sort()->values()->all();
+        $expected = array_column($mon['result'][0]['parties'], 'name');
+        sort($expected);
+        $this->assertSame($expected, $names);
+        $this->assertGreaterThan(2, Movement::admin()->where('matterId', $matter->id)->where('source', 'AUTOMATIC')->count());
+        $this->assertSame(409, $client->post("/lawsuit-monitors/{$mon['id']}/import", ['resultIndex' => 0])->status());
+        $this->assertSame($matter->title, $client->get('/lawsuit-monitors?mode=LINKS')->json('items.0.matterTitle'));
+        $this->assertGreaterThan(0, $this->jobs()->runNow('monitors.sync')['monitors']);
+    }
+
+    public function test_lote_oab_selecao_de_tribunal_isolamento(): void
+    {
+        $a = $this->createTenantWithOwner();
+        $b = $this->createTenantWithOwner();
+        $courts = Court::admin()->orderBy('code')->limit(2)->get();
+        $this->assertCount(2, $courts, 'O banco de teste precisa dos tribunais do seed.');
+        $batch = $this->complete($a['client'], ['mode' => 'OAB_BATCH', 'oabNumber' => '123456', 'oabUf' => 'SP', 'courtIds' => $courts->pluck('id')->all()]);
+        $this->assertSame(202, $batch['status'], json_encode($batch['body']));
+        $this->assertSame(0, $batch['body']['creditsUsed']);
+        $this->assertSame(202, $this->complete($a['client'], ['mode' => 'COURT_SELECTION', 'courtId' => $courts[0]->id, 'searchType' => 'CNJ', 'cnjNumber' => self::number()])['status']);
+        $this->assertSame(2, $a['client']->get('/lawsuit-monitors?mode=BATCH')->json('total'));
+        $id = $batch['body']['items'][0]['id'];
+        $this->assertSame(404, $b['client']->del("/lawsuit-monitors/$id")->getStatusCode());
+        $this->assertSame(404, $b['client']->post("/lawsuit-monitors/$id/import", ['resultIndex' => 0])->status());
+        $this->assertSame(204, $a['client']->del("/lawsuit-monitors/$id")->getStatusCode());
+    }
+
+    public function test_paginacao_dos_resultados_e_importacao_em_lote(): void
+    {
+        ['client' => $client, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $cnjs = array_map(static fn () => self::number(), range(1, 35));
+        $id = $this->seedFound($tenant->id, $client->userId, array_map(fn ($n) => $this->lawsuit($n), $cnjs));
+        $first = $client->get("/lawsuit-monitors/$id");
+        $this->assertSame(35, $first->json('resultCount'));
+        $this->assertSame(35, $first->json('importableCount'));
+        $this->assertCount(30, $first->json('result'));
+        $this->assertCount(35, $client->get("/lawsuit-monitors/$id?limit=60")->json('result'));
+        $second = $client->get("/lawsuit-monitors/$id?cursor=".$first->json('resultNextCursor'));
+        $this->assertSame([30, 31, 32, 33, 34], array_column($second->json('result'), 'resultIndex'));
+        $this->assertNull($second->json('resultNextCursor'));
+        $this->assertSame(422, $client->post("/lawsuit-monitors/$id/import-batch", ['resultIndexes' => []])->status());
+
+        $this->court->moves = function ($n) use ($cnjs) {
+            if ($n === $cnjs[29]) {
+                throw Errors::rule('SEARCH_SOURCE_UNAVAILABLE', 'O tribunal está temporariamente indisponível.');
+            }
+
+            return [self::HISTORY];
+        };
+        $queued = $client->post("/lawsuit-monitors/$id/import-batch", ['all' => true, 'exclude' => [0, 1], 'monitor' => true]);
+        $this->assertSame(202, $queued->status(), $queued->getContent());
+        $this->assertSame(33, $queued->json('total'));
+        $job = $this->jobs()->find($queued->json('jobId'));
+        $this->assertSame(1, $job['opts']['attempts']);
+        $done = $this->jobs()->runNow('monitors.import', $job['data']);
+        $this->assertSame([33, 33, 0, 1], [$done['total'], $done['done'], $done['failed'], $done['pendingMovements']]);
+        $after = $client->get("/lawsuit-monitors/$id");
+        $this->assertSame(2, $after->json('importableCount'));
+        $this->assertSame('PENDING', Matter::admin()->where('tenantId', $tenant->id)->where('cnjNumber', $cnjs[29])->first()->monitorStatus);
+        $this->assertStringContainsString('33 de 33', Alert::admin()->where('userId', $client->userId)->where('title', 'Importação em lote concluída')->first()->body);
+    }
+
+    private function lawsuit(string $cnj, array $extra = []): array
+    {
+        return ['cnjNumber' => $cnj, 'courtCode' => 'TJPR', 'instance' => 'FIRST', 'title' => "Processo $cnj", 'actionType' => 'Comum', 'courtBranch' => '1ª Vara', 'courtForum' => '', 'subject' => 'Cobrança', 'claimValue' => '', 'distributedAt' => '2025-01-10', 'parties' => [], ...$extra];
+    }
+
+    private function seedFound(string $tenantId, string $userId, array $results, array $extra = []): string
+    {
+        return LawsuitMonitor::admin()->create(['tenantId' => $tenantId, 'mode' => 'OAB_BATCH', 'oabNumber' => '12345', 'oabUf' => 'PR', 'status' => 'FOUND', 'creditsUsed' => 0, 'result' => $results, 'createdById' => $userId, ...$extra])->id;
+    }
+
+    public function test_dois_resultados_importados_em_sequencia_ficam_marcados(): void
+    {
+        ['client' => $client, 'tenant' => $tenant, 'user' => $user] = $this->createTenantWithOwner();
+        $cnjs = [self::number(), self::number()];
+        $id = $this->seedFound($tenant->id, $user->id, array_map(fn ($n) => $this->lawsuit($n, ['provenance' => ['source' => 'ODJUD', 'complete' => true], 'movements' => [self::HISTORY]]), $cnjs));
+        foreach ([0, 1] as $i) {
+            $this->assertSame(200, $client->post("/lawsuit-monitors/$id/import", ['resultIndex' => $i])->status());
+        }
+        $saved = LawsuitMonitor::admin()->find($id);
+        $this->assertSame('LINKED', $saved->status);
+        foreach ($saved->result as $item) {
+            $this->assertNotEmpty($item['importedMatterId']);
+        }
+        $this->assertSame(0, $client->get("/lawsuit-monitors/$id")->json('importableCount'));
+    }
+
+    public function test_falha_da_busca_gera_alerta(): void
+    {
+        ['client' => $client, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $this->court->cnj = static fn () => throw Errors::rule('SEARCH_NOT_RELEASED', 'A consulta judicial ainda não foi liberada pelo fornecedor.');
+        $r = $this->complete($client, ['mode' => 'CNJ', 'cnjNumbers' => self::number()]);
+        $this->assertSame('FAILED', $r['body']['items'][0]['status']);
+        $this->assertStringContainsString('ainda não foi liberada', Alert::admin()->where('tenantId', $tenant->id)->where('userId', $client->userId)->where('title', 'Busca de processos não concluída')->first()->body);
+    }
+
+    public function test_falha_transitoria_propaga_enquanto_ha_tentativas(): void
+    {
+        ['client' => $client] = $this->createTenantWithOwner();
+        $id = $client->post('/lawsuit-monitors', ['mode' => 'CNJ', 'cnjNumbers' => self::number()])->json('items.0.id');
+        $this->court->cnj = static fn () => throw Errors::upstream('Fora do ar.');
+        $job = new JobHandle('t', 'monitors.search', [], 0, 5);
+        try {
+            Ctx::runAsTenant($client->tenantId, fn () => $this->app->make(MonitorsService::class)->runSearch($id, 0, $job), ['userId' => $client->userId]);
+            $this->fail('Deveria repassar a falha para nova tentativa.');
+        } catch (\App\Core\Errors\AppError $e) {
+            $this->assertSame('UPSTREAM_ERROR', $e->errorCode);
+        }
+        $this->assertSame('RUNNING', LawsuitMonitor::admin()->find($id)->status);
+    }
+
+    public function test_modalidade_oab_preserva_inscricao(): void
+    {
+        ['client' => $client] = $this->createTenantWithOwner();
+        $search = $this->complete($client, ['mode' => 'MODALITY', 'modalityId' => 'djen.oab', 'parameters' => ['numero' => '94049a', 'uf' => 'PR']]);
+        $this->assertSame(202, $search['status'], json_encode($search['body']));
+        $item = $search['body']['items'][0];
+        $this->assertSame(['OAB_BATCH', 'djen.oab', '94049A', 'PR'], [$item['mode'], $item['modalityId'], $item['oabNumber'], $item['oabUf']]);
+        $this->assertContains($item['id'], array_column($client->get('/lawsuit-monitors?mode=BATCH')->json('items'), 'id'));
+        $this->assertSame(0, $client->get('/lawsuit-monitors/quota')->json('active'));
+    }
+
+    public function test_modalidade_inexistente_invalida_e_desligada(): void
+    {
+        ['client' => $client] = $this->createTenantWithOwner();
+        $this->assertSame(422, $client->post('/lawsuit-monitors', ['mode' => 'MODALITY', 'modalityId' => 'x.y'])->status());
+        $bad = $client->post('/lawsuit-monitors', ['mode' => 'MODALITY', 'modalityId' => 'djen.oab', 'parameters' => ['numero' => 'abc', 'uf' => 'SP']]);
+        $this->assertSame(422, $bad->status());
+        $this->assertSame('parameters.numero', $bad->json('error.details.fieldErrors.0.path'));
+        Http::swap(new \Illuminate\Http\Client\Factory);
+        \Illuminate\Support\Facades\Cache::flush();
+        $this->fakeCatalog('disabled');
+        $off = $client->post('/lawsuit-monitors', ['mode' => 'OAB_BATCH', 'oabNumber' => '123456', 'oabUf' => 'SP']);
+        $this->assertSame('SEARCH_UNAVAILABLE', $off->json('error.code'), $off->getContent());
+    }
+
+    public function test_preserva_andamentos_disponiveis_quando_a_leitura_falha(): void
+    {
+        ['client' => $client] = $this->createTenantWithOwner();
+        $parent = new MockCourtDataProvider;
+        $this->court->cnj = static function ($n, $c, $o) use ($parent) {
+            $found = $parent->searchByCnj($n, $c, $o);
+
+            return $found + ['provenance' => ['source' => 'TJSP', 'complete' => false, 'collectedAt' => Carbon::now()->toISOString()], 'movements' => [['occurredAt' => '2026-01-02T12:00:00Z', 'text' => 'Ato já disponível', 'sourceKey' => 'partial-initial-act']]];
+        };
+        $this->court->moves = static fn () => throw Errors::rule('SEARCH_SOURCE_UNAVAILABLE', 'Coleta indisponível.');
+        $search = $this->complete($client, ['mode' => 'CNJ', 'cnjNumbers' => self::number()]);
+        $imported = $client->post("/lawsuit-monitors/{$search['body']['items'][0]['id']}/import", ['resultIndex' => 0]);
+        $this->assertSame(200, $imported->status(), $imported->getContent());
+        $this->assertSame([1, true, true], [$imported->json('movements'), $imported->json('movementsPending'), $imported->json('monitoring')]);
+        $movement = Movement::admin()->where('matterId', $imported->json('id'))->first();
+        $this->assertSame('partial-initial-act', $movement->sourceKey);
+        $this->assertSame('TJSP', $movement->provenance['source']);
+    }
+
+    public function test_pausa_retoma_e_repete(): void
+    {
+        ['client' => $client, 'tenant' => $tenant, 'user' => $user] = $this->createTenantWithOwner();
+        $created = $client->post('/lawsuit-monitors', ['mode' => 'CNJ', 'cnjNumbers' => self::number()]);
+        $id = $created->json('items.0.id');
+        $paused = $client->post("/lawsuit-monitors/$id/pause");
+        $this->assertSame(200, $paused->status(), $paused->getContent());
+        $this->assertSame('PAUSED', $paused->json('status'));
+        $this->assertTrue($paused->json('canResume'));
+        $this->assertSame(1, LawsuitMonitor::admin()->find($id)->searchAttempt);
+        // Tarefa da tentativa anterior não executa depois da pausa.
+        $this->assertSame(['skipped' => true], Ctx::runAsTenant($tenant->id, fn () => $this->jobs()->runNow('monitors.search', ['id' => $id, 'attempt' => 0]), ['userId' => $user->id]));
+        $this->assertSame(409, $client->post("/lawsuit-monitors/$id/import", ['resultIndex' => 0])->json('error.code') === 'SEARCH_PAUSED' ? 409 : 0);
+        $resumed = $client->post("/lawsuit-monitors/$id/resume");
+        $this->assertSame(202, $resumed->status(), $resumed->getContent());
+        $this->assertSame('QUEUED', $resumed->json('status'));
+        LawsuitMonitor::admin()->where('id', $id)->update(['status' => 'FAILED', 'errorCode' => 'SEARCH_NOT_RELEASED']);
+        $retried = $client->post("/lawsuit-monitors/$id/retry");
+        $this->assertSame(202, $retried->status(), $retried->getContent());
+        $this->assertSame(2, LawsuitMonitor::admin()->find($id)->searchAttempt);
+        LawsuitMonitor::admin()->where('id', $id)->update(['status' => 'FOUND']);
+        $this->assertSame(409, $client->post("/lawsuit-monitors/$id/retry")->status());
+    }
+
+    public function test_flag_desativada(): void
+    {
+        ['client' => $client, 'tenant' => $tenant] = $this->createTenantWithOwner();
+                $flag = \App\Models\FeatureFlag::admin()->find('lawsuitSearch');
+        $original = $flag?->tenantOverrides;
+        if ($flag) {
+            \App\Models\FeatureFlag::admin()->where('key', 'lawsuitSearch')->update(['tenantOverrides' => json_encode(array_merge(is_array($original) ? $original : [], [$tenant->id => false]))]);
+        } else {
+            \App\Models\FeatureFlag::admin()->create(['key' => 'lawsuitSearch', 'enabledGlobal' => true, 'tenantOverrides' => [$tenant->id => false]]);
+        }
+        try {
+            $response = $client->post('/lawsuit-monitors', ['mode' => 'CNJ', 'cnjNumbers' => self::number()]);
+            $this->assertSame(403, $response->status());
+            $this->assertSame('FEATURE_DISABLED', $response->json('error.code'));
+        } finally {
+            if ($flag) {
+                \App\Models\FeatureFlag::admin()->where('key', 'lawsuitSearch')->update(['tenantOverrides' => json_encode($original ?? new \stdClass)]);
+            } else {
+                \App\Models\FeatureFlag::admin()->where('key', 'lawsuitSearch')->delete();
+            }
+        }
+    }
+
+    public function test_boas_vindas_oab(): void
+    {
+        ['client' => $client, 'user' => $user] = $this->createTenantWithOwner();
+        User::admin()->where('id', $user->id)->update(['welcomeOabPending' => true]);
+        $this->assertNull($client->get('/lawsuit-monitors/welcome-oab')->json('search'));
+        $this->assertSame(422, $client->post('/lawsuit-monitors/welcome-oab', ['oabNumber' => 'x', 'oabUf' => 'SP'])->status());
+        $first = $client->post('/lawsuit-monitors/welcome-oab', ['oabNumber' => '12.345', 'oabUf' => 'SP']);
+        $this->assertSame(202, $first->status(), $first->getContent());
+        $this->assertSame($first->json('id'), $client->post('/lawsuit-monitors/welcome-oab', ['oabNumber' => '12345', 'oabUf' => 'SP'])->json('id'));
+        $this->assertSame('QUEUED', $client->get('/lawsuit-monitors/welcome-oab')->json('search.status'));
+        $saved = LawsuitMonitor::admin()->find($first->json('id'));
+        $this->assertTrue((bool) $saved->autoImport);
+        $this->assertSame('12345', $saved->oabNumber);
+    }
+
+    public function test_autoimportacao_registra_erro_na_ultima_tentativa(): void
+    {
+        ['client' => $client, 'tenant' => $tenant, 'user' => $user] = $this->createTenantWithOwner();
+        $n = self::number();
+        $id = $this->seedFound($tenant->id, $user->id, [$this->lawsuit($n)], ['autoImport' => true, 'autoImportPending' => true]);
+        $this->court->moves = static fn () => throw new RuntimeException('falha');
+        $data = ['id' => $id, 'index' => 0, 'attempt' => 0, '__tenantId' => $tenant->id, '__userId' => $user->id];
+        $service = $this->app->make(MonitorsService::class);
+        try {
+            Ctx::runAsTenant($tenant->id, static fn () => $service->jobAutoImport($data, new JobHandle('t', 'monitors.auto-import', $data, 4, 5)), ['userId' => $user->id]);
+            $this->fail('A última tentativa ainda relança a falha.');
+        } catch (RuntimeException) {
+        }
+        $saved = LawsuitMonitor::admin()->find($id);
+        $this->assertSame('Não foi possível adicionar este processo.', $saved->result[0]['importError']);
+        $this->assertFalse((bool) $saved->autoImportPending);
+        $this->assertSame(202, $client->post("/lawsuit-monitors/$id/retry-auto-import")->status());
+        $this->assertTrue((bool) LawsuitMonitor::admin()->find($id)->autoImportPending);
+        $job = $this->jobs()->find("monitor-auto-$id-0-0");
+        $this->assertSame(5, $job['opts']['attempts']);
+    }
+
+    public function test_recuperacao_encerra_pendencia_sem_autor_valido(): void
+    {
+        ['tenant' => $tenant, 'user' => $user] = $this->createTenantWithOwner();
+        $id = $this->seedFound($tenant->id, $user->id, [$this->lawsuit(self::number())], ['autoImport' => true, 'autoImportPending' => true]);
+        Membership::admin()->where('tenantId', $tenant->id)->where('userId', $user->id)->update(['status' => 'INACTIVE']);
+        $this->jobs()->runNow('monitors.auto-import.recover');
+        $saved = LawsuitMonitor::admin()->find($id);
+        $this->assertFalse((bool) $saved->autoImportPending);
+        $this->assertSame('Quem criou esta busca não tem mais acesso ao escritório.', $saved->result[0]['importError']);
+    }
+
+    public function test_recuperacao_marca_busca_interrompida(): void
+    {
+        ['client' => $client] = $this->createTenantWithOwner();
+        $id = $client->post('/lawsuit-monitors', ['mode' => 'CNJ', 'cnjNumbers' => self::number()])->json('items.0.id');
+        LawsuitMonitor::admin()->where('id', $id)->update(['updatedAt' => Carbon::now()->subMinutes(5)]);
+        $this->jobs()->markFailed("monitor-search-$id-0", 'x', []);
+        $this->assertGreaterThan(0, $this->jobs()->runNow('monitors.search.recover')['pending']);
+        $saved = LawsuitMonitor::admin()->find($id);
+        $this->assertSame(['FAILED', 'SEARCH_INTERRUPTED'], [$saved->status, $saved->errorCode]);
+    }
+
+    private function monitored(array $owner): array
+    {
+        $n = (string) random_int(1000000, 9999999);
+        $cnj = $n.Validators::cnjCheckDigits($n, '2026', '8', '26', '0001').'20268260001';
+        $matter = Matter::admin()->create(['tenantId' => $owner['tenant']->id, 'type' => 'LAWSUIT', 'title' => 'Autor x Réu', 'cnjNumber' => $cnj, 'responsibleId' => $owner['user']->id, 'createdById' => $owner['user']->id]);
+        $this->assertSame(200, $owner['client']->post("/matters/{$matter->id}/monitor")->status());
+        $monitoring = ProcessMonitoring::admin()->where('tenantId', $owner['tenant']->id)->where('cnjNumber', $cnj)->firstOrFail();
+        $collect = function () use ($monitoring, $owner) {
+            ProcessMonitoring::admin()->where('id', $monitoring->id)->update(['nextAttemptAt' => Carbon::createFromTimestampUTC(0)]);
+
+            return Ctx::runAsTenant($owner['tenant']->id, fn () => $this->jobs()->runNow('monitors.collect', ['id' => $monitoring->id]));
+        };
+
+        return [$matter, $monitoring, $collect];
+    }
+
+    public function test_coleta_carrega_historico_sem_alertar_e_avisa_o_novo_sem_duplicar(): void
+    {
+        $owner = $this->createTenantWithOwner();
+        [$matter, $monitoring, $collect] = $this->monitored($owner);
+        $this->court->moves = static fn () => [self::HISTORY];
+        $first = $collect();
+        $this->assertSame(['COMPLETED', 1], [$first['outcome'], $first['movementsAdded']]);
+        $alerts = static fn () => Alert::admin()->where('tenantId', $owner['tenant']->id)->where('category', 'MOVEMENT');
+        $this->assertSame(0, $alerts()->count());
+        $this->court->moves = static fn () => [self::HISTORY, self::FRESH];
+        $this->assertSame(1, $collect()['movementsAdded']);
+        $alert = $alerts()->first();
+        $this->assertSame('Novo andamento recebido', $alert->title);
+        $this->assertStringContainsString('?tab=events&movementId=', $alert->link);
+        $this->assertSame(self::FRESH['text'], $alert->body);
+        $this->assertSame(0, $collect()['movementsAdded']);
+        $this->assertSame(2, Movement::admin()->where('matterId', $matter->id)->count());
+        $this->assertSame(1, $alerts()->count());
+        $saved = ProcessMonitoring::admin()->find($monitoring->id);
+        $this->assertTrue((bool) $saved->initialized);
+        $this->assertNull($saved->lastError);
+    }
+
+    public function test_cota_adiada_preserva_watermark(): void
+    {
+        $owner = $this->createTenantWithOwner();
+        [$matter, $monitoring, $collect] = $this->monitored($owner);
+        $this->court->moves = static fn () => [self::HISTORY];
+        $collect();
+        $before = ProcessMonitoring::admin()->find($monitoring->id);
+        $this->court->moves = static fn () => throw Errors::rule('JUSBR_QUOTA', MonitoringSchedule::MONITORING_DAILY_QUOTA_MESSAGE);
+        $result = $collect();
+        $this->assertSame(['DEFERRED', 0], [$result['outcome'], $result['movementsAdded']]);
+        $this->assertSame(MonitoringSchedule::nextDayStart()->format('Y-m-d\TH:i:s.v\Z'), $result['retryAt']);
+        $after = ProcessMonitoring::admin()->find($monitoring->id);
+        $this->assertEquals($before->lastCompleteAt, $after->lastCompleteAt);
+        $this->assertEquals(MonitoringSchedule::nextDayStart(), $after->nextAttemptAt);
+        $this->assertSame(1, Movement::admin()->where('matterId', $matter->id)->count());
+    }
+
+    public function test_falha_do_alerta_desfaz_andamentos_e_watermark(): void
+    {
+        $owner = $this->createTenantWithOwner();
+        [$matter, $monitoring, $collect] = $this->monitored($owner);
+        $this->court->moves = static fn () => [self::HISTORY];
+        $collect();
+        $before = ProcessMonitoring::admin()->find($monitoring->id);
+        $this->court->moves = static fn () => [self::HISTORY, self::FRESH];
+        $this->app->instance(AlertsService::class, new class($this->app->make(\App\Core\Services\EventsService::class), $this->app->make(\App\Core\Services\MailService::class)) extends AlertsService
+        {
+            public function notifyInTransaction(array|string $userIds, array $input, string $connection, array &$afterCommit): int
+            {
+                throw new RuntimeException('Teste de rollback do alerta');
+            }
+        });
+        $failed = $collect();
+        $this->assertSame(['FAILED', 0], [$failed['outcome'], $failed['movementsAdded']]);
+        $this->assertSame(1, Movement::admin()->where('matterId', $matter->id)->count());
+        $this->assertEquals($before->lastCompleteAt, ProcessMonitoring::admin()->find($monitoring->id)->lastCompleteAt);
+    }
+
+    public function test_descarta_resultado_de_geracao_desativada(): void
+    {
+        $owner = $this->createTenantWithOwner();
+        [$matter, $monitoring, $collect] = $this->monitored($owner);
+        $this->court->moves = static function () use ($monitoring) {
+            ProcessMonitoring::admin()->where('id', $monitoring->id)->update(['requested' => false, 'generation' => \Illuminate\Support\Facades\DB::raw('"generation" + 1')]);
+
+            return [self::HISTORY];
+        };
+        $result = $collect();
+        $this->assertSame(['SKIPPED', 0], [$result['outcome'], $result['movementsAdded']]);
+        $this->assertSame(0, Movement::admin()->where('matterId', $matter->id)->count());
+    }
+
+    public function test_provisorio_nao_avanca_watermark(): void
+    {
+        $owner = $this->createTenantWithOwner();
+        [, $monitoring, $collect] = $this->monitored($owner);
+        $this->court->moves = static fn () => [self::HISTORY];
+        $collect();
+        $before = ProcessMonitoring::admin()->find($monitoring->id);
+        $this->court->moves = static fn () => [[...self::FRESH, 'provisional' => true]];
+        $this->assertSame('PROVISIONAL', $collect()['outcome']);
+        $this->assertEquals($before->lastCompleteAt, ProcessMonitoring::admin()->find($monitoring->id)->lastCompleteAt);
+    }
+
+    public function test_preserva_sinal_recebido_durante_a_consulta(): void
+    {
+        $owner = $this->createTenantWithOwner();
+        [, $monitoring, $collect] = $this->monitored($owner);
+        $signalAt = null;
+        $this->court->moves = static function () use ($monitoring, &$signalAt) {
+            usleep(5000);
+            $signalAt = Carbon::now();
+            ProcessMonitoring::admin()->where('id', $monitoring->id)->update(['signalAt' => $signalAt]);
+
+            return [self::HISTORY];
+        };
+        $this->assertSame('COMPLETED', $collect()['outcome']);
+        $after = ProcessMonitoring::admin()->find($monitoring->id);
+        $this->assertSame($signalAt->format('Y-m-d H:i:s.v'), $after->signalAt->format('Y-m-d H:i:s.v'));
+        $this->assertSame($signalAt->format('Y-m-d H:i:s.v'), $after->nextAttemptAt->format('Y-m-d H:i:s.v'));
+    }
+
+    public function test_cota_zero_pesquisa_e_importa_sem_monitorar(): void
+    {
+        ['client' => $client, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        Tenant::admin()->where('id', $tenant->id)->update(['customLimits' => json_encode(['monitoredLawsuits' => ['value' => 0]])]);
+        $mon = $this->complete($client, ['mode' => 'CNJ', 'cnjNumbers' => self::number()])['body']['items'][0];
+        $imp = $client->post("/lawsuit-monitors/{$mon['id']}/import", ['resultIndex' => 0]);
+        $this->assertSame(200, $imp->status(), $imp->getContent());
+        $this->assertFalse($imp->json('monitoring'));
+        $this->assertSame(0, ProcessMonitoring::admin()->where('tenantId', $tenant->id)->count());
+    }
+
+    public function test_excluir_a_busca_preserva_o_monitoramento_e_outro_escritorio_nao_tenta_de_novo(): void
+    {
+        $a = $this->createTenantWithOwner();
+        $b = $this->createTenantWithOwner();
+        $mon = $this->complete($a['client'], ['mode' => 'CNJ', 'cnjNumbers' => self::number()])['body']['items'][0];
+        $this->assertSame(200, $a['client']->post("/lawsuit-monitors/{$mon['id']}/import", ['resultIndex' => 0])->status());
+        $this->assertSame(204, $a['client']->del("/lawsuit-monitors/{$mon['id']}")->getStatusCode());
+        $link = ProcessMonitoring::admin()->where('tenantId', $a['tenant']->id)->where('cnjNumber', $mon['cnjNumber'])->first();
+        $this->assertTrue((bool) $link->requested);
+        $this->assertSame(1, MonitoringTarget::admin()->where('monitoringId', $link->id)->count());
+        $this->assertSame(404, $b['client']->post("/lawsuit-monitors/monitoring:{$link->id}/retry")->status());
+        $this->assertSame(422, $a['client']->del("/lawsuit-monitors/monitoring:{$link->id}")->getStatusCode());
+        $retried = $a['client']->post("/lawsuit-monitors/monitoring:{$link->id}/retry");
+        $this->assertSame(202, $retried->status(), $retried->getContent());
+        $this->assertSame('QUEUED', $retried->json('monitoringStatus'));
+    }
+
+    public function test_releitura_oab_respeita_a_configuracao(): void
+    {
+        ['tenant' => $tenant, 'user' => $user] = $this->createTenantWithOwner();
+        $id = $this->seedFound($tenant->id, $user->id, [], ['status' => 'NOT_FOUND']);
+        Http::swap(new \Illuminate\Http\Client\Factory);
+        Http::fake(['*/v1/court/admin/weeklyOabRerun' => Http::response(['result' => false])]);
+        $this->assertSame(['searches' => 0, 'added' => 0], $this->jobs()->runNow('monitors.oab.weekly'));
+        Http::swap(new \Illuminate\Http\Client\Factory);
+        Http::fake(['*/v1/court/admin/weeklyOabRerun' => Http::response(['result' => true])]);
+        $result = $this->jobs()->runNow('monitors.oab.weekly');
+        $this->assertGreaterThan(0, $result['searches']);
+        $saved = LawsuitMonitor::admin()->find($id);
+        $this->assertSame('FOUND', $saved->status);
+        $this->assertNotEmpty($saved->result);
+    }
+}

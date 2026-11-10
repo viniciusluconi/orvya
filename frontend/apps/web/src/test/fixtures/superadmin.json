@@ -1,0 +1,31 @@
+{
+  "me": {
+    "sessionKind": "APP", "user": {"id":"review-admin","name":"Administrador de teste","email":"admin@example.test","gender":null,"nickname":null,"hasPhoto":false,"platformRole":"SUPER_ADMIN","platformAreas":["CLIENTS","BILLING","PLATFORM","OPERATIONS"],"isPrimarySuperAdmin":true},
+    "tenant":null,"membership":null,"memberships":[],"impersonation":null,"plan":null,"features":{},"preferences":null
+  },
+  "integrations": {
+    "asaas":{"mode":"SIMULATED","source":null,"keyMasked":null,"baseUrl":null,"webhookUrl":"https://app.example.test/api/v1/asaas/webhook","webhookId":null,"lastEventAt":null,"failed24h":0,"tokenConfigured":false},
+    "asaasTenants":{"accounts":3,"withError":0,"lastEventAt":"2026-11-02T10:00:00Z"},
+    "efiTenants":{"accounts":2,"withError":0,"lastEventAt":"2026-11-02T10:00:00Z","certificates":2,"certificatesExpiring":1},
+    "smtp":{"configured":true,"source":"db","host":"smtp.example.test","port":587,"security":"STARTTLS","user":"suporte@example.test","fromName":"Orvya","fromEmail":"suporte@example.test","passwordSet":true},
+    "storage":{"source":"db","provider":"S3","endpoint":null,"region":"sa-east-1","bucket":"orvya-documentos","accessKeyId":"CHAVE_DE_EXEMPLO","secretMasked":"••••1234","forcePathStyle":false,"updatedAt":null,"usedBytes":2147483648,"copy":{"status":"DONE_WITH_ERRORS","bucket":"orvya-documentos","queuedAt":"2026-11-02T10:00:00Z","copied":122,"skipped":8,"failed":1}},
+    "opsAgent":{"url":"http://monitoramento.example.test:7070","configured":true},
+    "google":{"source":null,"enabled":false,"active":false,"clientId":null,"secretMasked":null,"redirectUri":"https://app.example.test/api/v1/auth/google/callback","javascriptOrigin":"https://app.example.test","scopes":["openid","email","profile"],"lastTest":null}
+  },
+  "settings": {
+    "app.general":{"value":{"platformName":"Orvya","appUrl":"https://app.example.test","supportEmail":"suporte@example.test","helpCenterUrl":"https://example.test/ajuda","timezone":"America/Sao_Paulo"},"source":"db","updatedAt":null,"updatedBy":null},
+    "signup":{"value":{"enabled":true,"trialPlanCode":"ESSENCIAL"},"source":"db","updatedAt":null,"updatedBy":null},
+    "support.links":{"value":{"helpCenter":"https://example.test/ajuda","suggestions":"https://example.test/ideias","videos":[]},"source":"db","updatedAt":null,"updatedBy":null},
+    "billing.general":{"value":{"fine":2,"interest":1,"sendInvoiceEmails":true},"source":"db","updatedAt":null,"updatedBy":null},
+    "billing.dunning":{"value":{"enabled":true,"suspendAfterDays":15,"cancelAfterDays":60},"source":"db","updatedAt":null,"updatedBy":null},
+    "billing.reconcile":{"value":{"autoFix":false},"source":"db","updatedAt":null,"updatedBy":null},
+    "security":{"value":{"impersonationMaxMinutes":60,"loginIpMax":10,"loginIpWindowMinutes":15,"superadminIpAllowlist":[]},"source":"db","updatedAt":null,"updatedBy":null},
+    "retention":{"value":{"auditDays":365,"webhookDays":90,"exportDays":7},"source":"db","updatedAt":null,"updatedBy":null},
+    "maintenance":{"value":{"enabled":false,"message":"","blockNonAdminLogin":false},"source":"db","updatedAt":null,"updatedBy":null}
+  },
+  "plans":[{"code":"ESSENCIAL","name":"Essencial","isActive":true}],
+  "server":{"id":"primary","name":"Servidor principal","hostname":"srv-orvya.example.test","agentUrl":"http://monitoramento.example.test:7070","agentKeyId":"example","isPrimary":true,"isActive":true,"status":"ONLINE","lastSeenAt":"2026-11-02T10:00:00Z","agentVersion":"1.0.0","os":"Ubuntu 24.04 LTS","kernel":"6.8.0","cpuCount":4},
+  "metrics":{"at":"2026-11-02T10:00:00Z","cpuPct":32.4,"cpuPerCore":[20,40,35,34.6],"cpuCount":4,"load":{"1":1.28,"5":1.12,"15":1.05},"mem":{"total":8589934592,"used":7043746365,"available":1546188227,"buffers":0,"cached":0},"swap":{"total":2147483648,"used":104857600},"mounts":[{"mount":"/","fs":"ext4","total":107374182400,"used":94489280512,"free":12884901888,"inodesTotal":1000000,"inodesUsed":300000}],"ifaces":[{"name":"eth0","rxBps":45000000,"txBps":18000000}],"containers":{"running":7,"total":8},"uptimeSeconds":364500},
+  "history":{"resolution":"RAW","from":"2026-11-02T09:00:00Z","to":"2026-11-02T10:00:00Z","points":[]},
+  "system":{"version":{"app":"1.0.0","gitSha":"e93284f","node":"v22.23.4","postgres":"16","redis":"7.4"},"migrations":{"applied":[{"name":"20261101_catalog","finishedAt":"2026-11-02T10:00:00Z"}],"pending":0},"database":{"sizeBytes":536870912,"tables":[{"name":"Matter","sizeBytes":134217728}],"connections":{"active":6,"max":100}},"health":{"api":true,"database":true,"redis":true,"storage":true,"smtp":null,"worker":false},"maintenance":{"enabled":false,"message":""}}
+}

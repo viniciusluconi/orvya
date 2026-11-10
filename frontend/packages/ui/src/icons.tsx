@@ -1,0 +1,276 @@
+import { forwardRef, type CSSProperties, type HTMLAttributes } from 'react';
+import { cn } from './lib/utils';
+import { FA_ICONS, type SemanticIconName } from './fa-map';
+export type { SemanticIconName };
+export interface AppIconProps extends Omit<HTMLAttributes<HTMLSpanElement>, 'children'> {
+  size?: number | string;
+  /** Estado selecionado: usa o desenho Solid do mesmo ícone (ex.: estrela preenchida). */
+  filled?: boolean;
+}
+
+const missingIcons = new Set<string>();
+/** Font Awesome Free 5.15.4 (Regular e Solid), servido pela mesma origem (sem CDN). */
+export const SymbolIcon = forwardRef<HTMLSpanElement, AppIconProps & { name: SemanticIconName }>(function SymbolIcon(
+  { name, size = 24, filled = false, className, style, ...props }, ref,
+) {
+  const known = Object.hasOwn(FA_ICONS, name);
+  const glyph = known ? FA_ICONS[name] : FA_ICONS.help;
+  if (!known && !missingIcons.has(name)) { missingIcons.add(name); console.warn(`Ícone não cadastrado: ${name}`); }
+  const labelled = !!(props['aria-label'] || props['aria-labelledby']);
+  return <span
+    data-slot="icon"
+    {...props}
+    ref={ref}
+    data-symbol={name}
+    data-icon-missing={!known || undefined}
+    data-glyph={glyph.name}
+    data-fa-version="5.15.4"
+    data-fa-style={filled ? 'solid' : glyph.style}
+    data-char={glyph.char}
+    data-filled={filled || undefined}
+    role={props.role ?? (labelled ? 'img' : undefined)}
+    aria-hidden={props['aria-hidden'] ?? ((!labelled && !props.role) || undefined)}
+    className={cn('fa-icon', className)}
+    style={{ '--icon-size': typeof size === 'number' ? `${size}px` : size, ...style } as CSSProperties}
+  />;
+});
+function icon(name: SemanticIconName) {
+  return forwardRef<HTMLSpanElement, AppIconProps>(function Icon(props, ref) {
+    return <SymbolIcon ref={ref} name={name} {...props} />;
+  });
+}
+export type AppIcon = ReturnType<typeof icon>;
+
+// Adaptadores semânticos usados pelas composições e telas existentes.
+export const Archive = icon('archive');
+export const ArrowDown = icon('arrow_downward');
+export const ArrowDownIcon = icon('arrow_downward');
+export const ArrowDownUp = icon('swap_vert');
+export const ArrowLeft = icon('arrow_back');
+export const ArrowLeftRight = icon('swap_horiz');
+export const ArrowRight = icon('arrow_forward');
+export const ArrowRightIcon = icon('arrow_forward');
+export const ArrowUp = icon('arrow_upward');
+export const ArrowUpDown = icon('unfold_more');
+export const ArrowUpDownIcon = icon('unfold_more');
+export const ArrowUpIcon = icon('arrow_upward');
+export const BadgeAlert = icon('priority_high');
+export const BadgeDollarSign = icon('paid');
+export const Ban = icon('block');
+export const Banknote = icon('payments');
+export const Bell = icon('notifications');
+export const BellIcon = icon('notifications');
+export const BellOff = icon('notifications_off');
+export const Bold = icon('format_bold');
+export const BookOpen = icon('menu_book');
+export const Braces = icon('data_object');
+export const BriefcaseBusiness = icon('work');
+export const BriefcaseIcon = icon('work');
+export const Building2 = icon('apartment');
+export const Building2Icon = icon('apartment');
+export const Calculator = icon('calculate');
+export const CalculatorIcon = icon('calculate');
+export const Calendar = icon('calendar_today');
+export const CalendarCheck = icon('event_available');
+export const CalendarDays = icon('calendar_month');
+export const CalendarDaysIcon = icon('calendar_month');
+export const CalendarIcon = icon('calendar_today');
+export const Camera = icon('photo_camera');
+export const ChartColumn = icon('bar_chart');
+export const ChartColumnIcon = icon('bar_chart');
+export const ChartLine = icon('show_chart');
+export const ChartLineIcon = icon('show_chart');
+export const Check = icon('check');
+export const CheckCircle2 = icon('check_circle');
+export const CheckIcon = icon('check');
+export const ChevronDown = icon('keyboard_arrow_down');
+export const ChevronDownIcon = icon('keyboard_arrow_down');
+export const ChevronLeft = icon('chevron_left');
+export const ChevronLeftIcon = icon('chevron_left');
+export const ChevronRight = icon('chevron_right');
+export const ChevronRightIcon = icon('chevron_right');
+export const ChevronUp = icon('keyboard_arrow_up');
+export const Circle = icon('radio_button_unchecked');
+export const CircleAlert = icon('error');
+export const CircleAlertIcon = icon('error');
+export const CircleCheck = icon('check_circle');
+export const CircleCheckIcon = icon('check_circle');
+export const CircleHelp = icon('help');
+export const CircleHelpIcon = icon('help');
+export const CirclePlay = icon('play_circle');
+export const CircleStop = icon('stop_circle');
+export const CircleX = icon('cancel');
+export const ClipboardPaste = icon('content_paste');
+export const Clock = icon('schedule');
+export const CloudDownload = icon('cloud_download');
+export const CloudDownloadIcon = icon('cloud_download');
+export const Contact = icon('contacts');
+export const ContainerIcon = icon('inventory_2');
+export const Copy = icon('content_copy');
+export const Cpu = icon('memory');
+export const CreditCard = icon('credit_card');
+export const CreditCardIcon = icon('credit_card');
+export const DatabaseIcon = icon('storage');
+export const DollarSign = icon('attach_money');
+export const DollarSignIcon = icon('attach_money');
+export const Download = icon('download');
+export const Download2Icon = icon('download');
+export const Ellipsis = icon('more_horiz');
+export const EllipsisIcon = icon('more_horiz');
+export const EllipsisVertical = icon('more_vert');
+export const Eraser = icon('format_clear');
+export const ExternalLink = icon('open_in_new');
+export const ExternalLinkIcon = icon('open_in_new');
+export const Eye = icon('visibility');
+export const EyeIcon = icon('visibility');
+export const EyeOff = icon('visibility_off');
+export const EyeOffIcon = icon('visibility_off');
+export const FilePen = icon('edit_note');
+export const FileText = icon('description');
+export const FileTextIcon = icon('description');
+export const DocsIcon = icon('description');
+export const FileUp = icon('upload_file');
+export const Flag = icon('flag');
+export const FlagIcon = icon('flag');
+export const Folder = icon('folder');
+export const FolderIcon = icon('folder');
+export const FolderOpen = icon('folder_open');
+export const Funnel = icon('filter_alt');
+export const FunnelX = icon('filter_alt_off');
+export const Gauge = icon('speed');
+export const GaugeIcon = icon('speed');
+export const Gavel = icon('gavel');
+export const GavelIcon = icon('gavel');
+export const Globe = icon('travel_explore');
+export const GlobeIcon = icon('travel_explore');
+export const GripVertical = icon('drag_indicator');
+export const HardDrive = icon('storage');
+export const HeartPulse = icon('monitor_heart');
+export const HeartPulseIcon = icon('monitor_heart');
+export const Highlighter = icon('border_color');
+export const History = icon('history');
+export const HistoryIcon = icon('history');
+export const Inbox = icon('inbox');
+export const Info = icon('info');
+export const InfoIcon = icon('info');
+export const Italic = icon('format_italic');
+export const KeyRound = icon('key');
+export const KeyRoundIcon = icon('key');
+export const Landmark = icon('account_balance');
+export const Languages = icon('translate');
+export const Layers = icon('layers');
+export const LayersIcon = icon('layers');
+export const LayoutDashboard = icon('space_dashboard');
+export const LayoutDashboardIcon = icon('space_dashboard');
+export const LayoutTemplate = icon('dashboard_customize');
+export const LifeBuoy = icon('support');
+export const LifeBuoyIcon = icon('support');
+export const Lightbulb = icon('lightbulb');
+export const Link = icon('link');
+export const List = icon('format_list_bulleted');
+export const ListChecks = icon('checklist');
+export const ListOrdered = icon('format_list_numbered');
+export const ListPlus = icon('add_task');
+export const LoaderCircle = icon('autorenew');
+export const Lock = icon('lock');
+export const LockIcon = icon('lock');
+export const LogIn = icon('login');
+export const LogOut = icon('logout');
+export const LogOutIcon = icon('logout');
+export const Mail = icon('mail');
+export const MailOpen = icon('drafts');
+export const Maximize = icon('fullscreen');
+export const MemoryStick = icon('memory');
+export const Menu = icon('menu');
+export const Merge = icon('merge');
+export const MessageSquare = icon('chat_bubble');
+export const MessageSquareIcon = icon('chat_bubble');
+export const MessageSquareText = icon('comment');
+export const MessageSquareTextIcon = icon('comment');
+export const MessagesSquare = icon('forum');
+export const Minimize = icon('fullscreen_exit');
+export const Monitor = icon('desktop_windows');
+export const Network = icon('lan');
+export const Newspaper = icon('newspaper');
+export const OctagonXIcon = icon('dangerous');
+export const Package = icon('inventory_2');
+export const Palette = icon('palette');
+export const Paperclip = icon('attach_file');
+export const PaperclipIcon = icon('attach_file');
+export const Pause = icon('pause');
+export const Pencil = icon('edit');
+export const Play = icon('play_arrow');
+export const PlugIcon = icon('power');
+export const Plus = icon('add');
+export const PlusIcon = icon('add');
+export const Power = icon('power_settings_new');
+export const PowerOff = icon('power_off');
+export const Printer = icon('print');
+export const QrCode = icon('qr_code');
+export const ReceiptText = icon('receipt_long');
+export const ReceiptTextIcon = icon('receipt_long');
+export const RefreshCw = icon('refresh');
+export const RefreshCwIcon = icon('refresh');
+export const Repeat = icon('repeat');
+export const Rocket = icon('rocket_launch');
+export const RotateCcw = icon('restart_alt');
+export const Rss = icon('rss_feed');
+export const Search = icon('search');
+export const SearchIcon = icon('search');
+export const SearchXIcon = icon('search_off');
+export const Send = icon('send');
+export const Server = icon('dns');
+export const ServerIcon = icon('dns');
+export const Settings = icon('settings');
+export const SettingsIcon = icon('settings');
+export const Share2 = icon('share');
+export const Shield = icon('shield');
+export const ShieldCheck = icon('verified_user');
+export const ShieldCheckIcon = icon('verified_user');
+export const ShieldIcon = icon('shield');
+export const Signature = icon('draw');
+export const SignatureIcon = icon('draw');
+export const SlidersHorizontal = icon('tune');
+export const SlidersHorizontalIcon = icon('tune');
+export const Sparkles = icon('stars');
+export const SparklesIcon = icon('stars');
+export const Square = icon('check_box_outline_blank');
+export const SquareCheck = icon('check_box');
+export const SquareMinus = icon('indeterminate_check_box');
+export const SquareKanban = icon('view_kanban');
+export const SquareKanbanIcon = icon('view_kanban');
+export const SquareTerminal = icon('terminal');
+export const Star = icon('star');
+export const Table2 = icon('table_view');
+export const Tag = icon('label');
+export const TagIcon = icon('label');
+export const TerminalIcon = icon('terminal');
+export const TextAlignCenter = icon('format_align_center');
+export const TextAlignEnd = icon('format_align_right');
+export const TextAlignJustify = icon('format_align_justify');
+export const TextAlignStart = icon('format_align_left');
+export const Timer = icon('timer');
+export const TimerIcon = icon('timer');
+export const Trash2 = icon('delete');
+export const TrendingUp = icon('trending_up');
+export const TriangleAlert = icon('warning');
+export const TriangleAlertIcon = icon('warning');
+export const Underline = icon('format_underlined');
+export const Undo2 = icon('undo');
+export const Upload = icon('upload');
+export const User = icon('person');
+export const UserCheck = icon('how_to_reg');
+export const UserIcon = icon('person');
+export const UserPlus = icon('person_add');
+export const UserX = icon('person_off');
+export const Users = icon('group');
+export const UsersIcon = icon('group');
+export const Wallet = icon('account_balance_wallet');
+export const Webhook = icon('webhook');
+export const Workflow = icon('account_tree');
+export const WorkflowIcon = icon('account_tree');
+export const Wrench = icon('build');
+export const WrenchIcon = icon('build');
+export const X = icon('close');
+export const XIcon = icon('close');
+export const PanelLeftIcon = icon('menu_open');

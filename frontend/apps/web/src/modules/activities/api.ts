@@ -1,0 +1,196 @@
+import { crmBoardName } from '@/lib/crm';
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import type { ActivityStatus, ActivityType } from '@orvya/shared';
+import { api } from '@/lib/api';
+import { date, splitDateTime, time } from '@/lib/format';
+
+// Tipos e utilitários compartilhados pelos módulos de atividades (Área de trabalho, agenda, kanban, overlay).
+export interface Activity {
+  id: string;
+  type: ActivityType;
+  title: string;
+  titleItemId: string | null;
+  description: string | null;
+  status: ActivityStatus;
+  priority: number;
+  startAt: string | null;
+  endAt: string | null;
+  allDay: boolean;
+  dueDate: string | null;
+  location: string | null;
+  modality: string | null;
+  courthouse: string | null;
+  courtRoom: string | null;
+  meetingUrl: string | null;
+  alertAmount: number | null;
+  alertUnit: 'HOURS' | 'DAYS' | null;
+  externalEmails: string[];
+  /** Responsável: um usuário OU uma equipe. */
+  responsibleId: string | null;
+  responsibleTeamId: string | null;
+  responsibleTeam: { id: string; name: string } | null;
+  createdById: string;
+  participantIds: string[];
+  taskListId: string | null;
+  matterId: string | null;
+  consultationId: string | null;
+  parentActivityId: string | null;
+  kanbanBoardId: string | null;
+  kanbanColumnId: string | null;
+  kanbanPosition: number;
+  recurrenceRule: string | null;
+  recurrenceUntil: string | null;
+  recurrenceParentId: string | null;
+  completedAt: string | null;
+  completedById?: string | null;
+  completionResult?: string | null;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+  overdue: boolean;
+  commentCount: number;
+  checklistCount: number;
+  matter: { id: string; title: string; type: 'LAWSUIT' | 'CASE'; cnjNumber: string | null } | null;
+  consultation: { id: string; subject: string } | null;
+  kanbanColumn: { id: string; name: string; mapsToStatus: string | null; board: { id: string; name: string } } | null;
+  permissions?: Perms;
+}
+
+/** Nome do responsável: a equipe ("Equipe X") ou o usuário. */
+export const responsibleName = (a: Pick<Activity, 'responsibleId' | 'responsibleTeam'>, memberName: (id?: string | null) => string) =>
+  a.responsibleTeam ? `Equipe ${a.responsibleTeam.name}` : memberName(a.responsibleId);
+
+export interface Perms {
+  canEdit: boolean;
+  canDelete: boolean;
+  canComplete: boolean;
+}
+
+export interface ChecklistItem {
+  id: string;
+  text: string;
+  done: boolean;
+}
+export interface Checklist {
+  id: string;
+  title: string;
+  items: ChecklistItem[];
+  createdAt: string;
+}
+
+export interface ActivityAttachment {
+  id: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  createdAt: string;
+}
+
+export interface ActivityDetail extends Activity {
+  matter: (NonNullable<Activity['matter']> & { parties: { contactName: string; roleName: string | null }[] }) | null;
+  attachments: ActivityAttachment[];
+  breadcrumbs: { id: string; title: string; type: string }[];
+  permissions: Perms;
+  checklists: Checklist[];
+  children: (Activity & { permissions: Perms })[];
+  seriesId: string | null;
+}
+
+export interface CommentRow {
+  id: string;
+  activityId: string;
+  authorId: string | null;
+  authorName: string | null;
+  kind: 'MANUAL' | 'AUTOMATIC';
+  text: string;
+  mentions: string[];
+  createdAt: string;
+}
+
+export interface TaskList {
+  id: string;
+  name: string;
+  isDefault: boolean;
+  sortOrder: number;
+  openCount: number;
+}
+
+export interface KanbanColumn {
+  id: string;
+  name: string;
+  position: number;
+  mapsToStatus: string | null;
+}
+export interface KanbanBoard {
+  id: string;
+  name: string;
+  isDefault: boolean;
+  columns: KanbanColumn[];
+}
+
+export interface Page<T> {
+  items: T[];
+  nextCursor: string | null;
+  total?: number;
+}
+
+export { TYPE_COLOR } from '@/lib/activityAppearance';
+
+/** Artigo + nome em minúsculas: "a tarefa", "o evento"... (diálogos). */
+export const TYPE_NOUN: Record<ActivityType, { art: string; noun: string; addTitle: string; editTitle: string }> = {
+  TASK: { art: 'a', noun: 'tarefa', addTitle: 'Adicionar tarefa', editTitle: 'Editar tarefa' },
+  EVENT: { art: 'o', noun: 'evento', addTitle: 'Adicionar evento', editTitle: 'Editar evento' },
+  DEADLINE: { art: 'o', noun: 'prazo', addTitle: 'Adicionar prazo', editTitle: 'Editar prazo' },
+  HEARING: { art: 'a', noun: 'audiência', addTitle: 'Adicionar audiência', editTitle: 'Editar audiência' },
+  RECORD: { art: 'o', noun: 'registro', addTitle: 'Adicionar registro', editTitle: 'Editar registro' },
+};
+
+/** Diálogo simples de confirmação antes de reabrir uma atividade concluída (lista, detalhe e subtarefas). */
+export function reopenConfirm(a: Pick<Activity, 'type' | 'title'>) {
+  const noun = TYPE_NOUN[a.type];
+  return {
+    title: `Deseja reabrir ${noun.art === 'a' ? 'esta' : 'este'} ${noun.noun}?`,
+    message: `"${a.title}" voltará para as atividades em aberto.`,
+    confirmLabel: 'Reabrir',
+  };
+}
+
+/** Invalida tudo que depende de atividades (listas, agenda, kanban, widgets, detalhe). */
+export function invalidateActivities(qc: QueryClient) {
+  for (const k of [['activities'], ['activity'], ['alerts'], ['kanban-cards'], ['workspace'], ['matters'], ['dashboards', 'my-activities'], ['task-lists'], ['comments-recent']])
+    qc.invalidateQueries({ queryKey: k });
+}
+
+export function useInvalidateActivities() {
+  const qc = useQueryClient();
+  return () => invalidateActivities(qc);
+}
+
+export function useTaskLists() {
+  return useQuery({ queryKey: ['task-lists'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<TaskList[]>('/task-lists', undefined, { signal }), staleTime: 60_000 });
+}
+
+export function useBoards(enabled = true) {
+  return useQuery({ queryKey: ['kanban-boards'], queryFn: async () => (await api.get<KanbanBoard[]>('/kanban/boards')).map((board) => ({ ...board, name: crmBoardName(board) })), staleTime: 60_000, enabled });
+}
+
+/** Dia civil de uma atividade no fuso do usuário: `dueDate` ou o dia local de `startAt` (não o dia UTC). */
+export function activityDay(a: Pick<Activity, 'dueDate' | 'startAt'>): string | null {
+  return a.dueDate ?? (splitDateTime(a.startAt).date || null);
+}
+
+/** Data/hora de exibição de uma atividade (dd/mm/aaaa [HH:mm]). */
+export function whenLabel(a: Pick<Activity, 'type' | 'startAt' | 'endAt' | 'dueDate' | 'allDay'>): string {
+  // Horários no fuso efetivo do usuário (preferência do perfil), o mesmo usado ao salvar com combineDateTime.
+  const t = time;
+  // Registro: data (e hora, se informada) do fato registrado, guardada em `startAt`.
+  if (a.type === 'RECORD' && a.startAt) {
+    const day = date(splitDateTime(a.startAt).date);
+    return a.allDay ? day : `${day} ${t(a.startAt)}`;
+  }
+  const d = a.dueDate ? `${a.dueDate.slice(8, 10)}/${a.dueDate.slice(5, 7)}/${a.dueDate.slice(0, 4)}` : '';
+  if ((a.type === 'EVENT' || a.type === 'HEARING') && a.startAt && !a.allDay) {
+    return `${d} ${t(a.startAt)}${a.endAt ? ` – ${t(a.endAt)}` : ''}`;
+  }
+  return d;
+}

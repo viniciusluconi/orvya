@@ -1,0 +1,230 @@
+import { ExpandableSearch } from '@orvya/ui';
+import { useUrlState } from '@/lib/useUrlState';
+import { collectCursorResults } from '@/lib/bulkSelection';
+import { usePerms } from '@/lib/auth';
+import { BulkTable as Table } from '@/components/BulkTable';
+import { ErrorCard } from '@/components/ErrorCard';
+import { useDebounced } from '@/lib/useDebounced';
+import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { usePagedQuery } from '@/lib/usePagedQuery';
+import { Icon, Badge, EmptyState, IconButton, Pagination, Select, Sub, TableCount, useConfirm, useToast, COLUMN_WIDTH } from '@orvya/ui';
+import { formatBRL } from '@orvya/shared';
+import { useQuickAdd } from '@/app/quickAdd';
+import { api, errorMessage } from '@/lib/api';
+import { date, todayIso } from '@/lib/format';
+import { ENTRY_STATUS_LABEL, useAccounts, useCategories, useCostCenters, type ChargeResult, type Entry, type EntriesPage } from './api';
+import { ChargeResultModal, chargeFromRecord } from './ChargeResult';
+import { DeleteScopeDialog, MonthNav, monthBounds, SettleDialog, financialFilterBar } from './common';
+import { AddEntryMenu } from './FinancialPage';
+import { SummaryStatCard } from '@/components/SummaryStatCard';
+import { financialTotals } from './FinancialTotalRing';
+
+const TONE = { settled: 'success', pending: 'warning', overdue: 'danger' } as const;
+
+/** Lançamentos: filtros, tabela, baixa e totais do período (doc 01 §3.12). */
+export default function EntriesTab() {
+  const perms = usePerms();
+  const [bulkSettle, setBulkSettle] = useState<{ finish: (value: { date: string; accountId: string | null } | null) => void } | null>(null);
+  const quickAdd = useQuickAdd();
+  const [, setSearchParams] = useSearchParams();
+  const toast = useToast();
+  const confirm = useConfirm();
+  const qc = useQueryClient();
+  const accounts = useAccounts();
+  const categories = useCategories();
+  const centers = useCostCenters();
+  const [month, setMonth] = useUrlState('month', todayIso().slice(0, 7), (value): value is string => /^\d{4}-(0[1-9]|1[0-2])$/.test(value));
+  const [q, setQ] = useUrlState('q', '');
+  const [accountId, setAccountId] = useUrlState('accountId', '');
+  const balanceAccounts = (accounts.data ?? []).filter((account) => account.isActive && (!accountId || account.id === accountId));
+  const balance = balanceAccounts.reduce((sum, account) => sum + Number(account.balance), 0);
+  const forecast = balanceAccounts.reduce((sum, account) => sum + Number(account.forecastBalance), 0);
+  const [categoryId, setCategoryId] = useUrlState('categoryId', '');
+  const [costCenterId, setCostCenterId] = useUrlState('costCenterId', '');
+  const [direction, setDirection] = useUrlState('direction', '', (value): value is string => ['', 'IN', 'OUT'].includes(value));
+  const [status, setStatus] = useUrlState('status', '', (value): value is string => ['', 'pending', 'overdue', 'settled'].includes(value));
+  const [settling, setSettling] = useState<Entry | null>(null);
+  const [deleting, setDeleting] = useState<Entry | null>(null);
+  const [charge, setCharge] = useState<ChargeResult | null>(null);
+  const dq = useDebounced(q);
+  const { from, to } = monthBounds(month);
+  const filters = { from, to, q: dq || undefined, accountId: accountId || undefined, categoryId: categoryId || undefined, costCenterId: costCenterId || undefined, direction: direction || undefined, status: status || undefined };
+
+  const any = useQuery({ queryKey: ['financial', 'entries', 'any'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<EntriesPage>('/financial/entries', { limit: 1 }, { signal }) });
+  const { query: list, rows, data: first, pagination } = usePagedQuery({
+    queryKey: ['financial', 'entries', filters],
+    queryFn: (page, signal) => api.get<EntriesPage>('/financial/entries', { ...filters, ...page }, { signal }),
+  });
+  const refresh = () => qc.invalidateQueries({ queryKey: ['financial'] });
+
+  const settle = useMutation({
+    mutationFn: (v: { id: string; date: string; accountId: string | null }) => api.post(`/financial/entries/${v.id}/settle`, { date: v.date, accountId: v.accountId }),
+    onMutate: () => toast.loading('Registrando baixa…'),
+    onSuccess: (_r, _v, id) => {
+      toast.success('Baixa registrada.', { id });
+      setSettling(null);
+      refresh();
+    },
+    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+  });
+  const unsettle = useMutation({
+    mutationFn: (id: string) => api.post(`/financial/entries/${id}/unsettle`),
+    onMutate: () => toast.loading('Desfazendo baixa…'),
+    onSuccess: (_r, _v, id) => (toast.success('Baixa desfeita.', { id }), refresh()),
+    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+  });
+  const remove = useMutation({
+    mutationFn: (v: { id: string; scope: 'this' | 'following' }) => api.del(`/financial/entries/${v.id}?scope=${v.scope}`),
+    onMutate: () => toast.loading('Excluindo lançamento…'),
+    onSuccess: (_r, _v, id) => {
+      toast.success('O lançamento foi excluído.', { id });
+      setDeleting(null);
+      refresh();
+    },
+    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+  });
+
+  const askDelete = async (e: Entry) => {
+    if (e.billId) return toast.error('Este lançamento foi gerado por uma fatura. Cancele a fatura em Faturas.');
+    if (e.recurrenceGroupId && e.recurringMonthly) return setDeleting(e);
+    const ok = await confirm({ title: e.isTransfer ? 'Deseja excluir esta transferência?' : 'Deseja excluir este lançamento?', message: e.isTransfer ? 'Os dois lançamentos da transferência (saída e entrada) serão excluídos.' : e.description, danger: true, confirmLabel: 'Excluir' });
+    if (ok) remove.mutate({ id: e.id, scope: 'this' });
+  };
+
+  if (any.data && any.data.total === 0 && !list.isLoading && !list.isError && rows.length === 0)
+    return (
+      <EmptyState
+        illustration="finance"
+        title="Faça a gestão financeira do seu escritório de forma integrada e eficiente"
+        description="Registre entradas, saídas e transferências, acompanhe contas a pagar e a receber e veja o fluxo de caixa do escritório."
+        action={<AddEntryMenu />}
+        learnMore={<a href="/app/support">Saiba mais sobre o módulo financeiro</a>}
+      />
+    );
+
+  return (
+    <div className="stack-sm">
+      <div className={financialFilterBar}>
+        <MonthNav value={month} onChange={setMonth} />
+        <Select aria-label="Conta" value={accountId} onChange={(e) => setAccountId(e.target.value)} options={[{ value: '', label: 'Todas as contas' }, ...(accounts.data ?? []).map((a) => ({ value: a.id, label: a.name }))]} />
+        <Select aria-label="Categoria" value={categoryId} onChange={(e) => setCategoryId(e.target.value)} options={[{ value: '', label: 'Todas as categorias' }, ...(categories.data?.items ?? []).flatMap((c) => [{ value: c.id, label: c.name }, ...(c.children ?? []).map((k) => ({ value: k.id, label: `   ${k.name}` }))])]} />
+        <Select aria-label="Centro de custo" value={costCenterId} onChange={(e) => setCostCenterId(e.target.value)} options={[{ value: '', label: 'Todos os centros de custo' }, ...(centers.data ?? []).map((c) => ({ value: c.id, label: c.name }))]} />
+        <Select aria-label="Tipo" value={direction} onChange={(e) => setDirection(e.target.value)} options={[{ value: '', label: 'Entradas e saídas' }, { value: 'IN', label: 'Entradas' }, { value: 'OUT', label: 'Saídas' }]} />
+        <Select aria-label="Situação" value={status} onChange={(e) => setStatus(e.target.value)} options={[{ value: '', label: 'Todas as situações' }, { value: 'pending', label: 'A receber / a pagar' }, { value: 'overdue', label: 'Vencidas' }, { value: 'settled', label: 'Recebidas / pagas' }]} />
+        <ExpandableSearch inputLabel="Buscar lançamentos" value={q} onChange={(value) => setQ(value)} />
+      </div>
+      {first && (
+        <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 sm:grid-cols-2 lg:grid-cols-4" aria-label="Totais do período">
+          {accounts.isError ? (
+            <li className="min-w-0"><ErrorCard title="Não foi possível carregar o saldo." error={accounts.error} onRetry={() => void accounts.refetch()} /></li>
+          ) : <SummaryStatCard
+            title="Saldo"
+            help="Saldo atual das contas financeiras ativas selecionadas e o previsto com os lançamentos em aberto, independentemente do mês e dos demais filtros."
+            value={formatBRL(balance)}
+            detail={`${formatBRL(forecast)} previsto`}
+            label={`Saldo: ${balanceAccounts.length} ${balanceAccounts.length === 1 ? 'conta' : 'contas'}, ${formatBRL(balance)}`}
+            textClass={balance < 0 ? 'text-destructive' : 'text-primary-text'}
+            to="/app/financial/settings?section=accounts"
+            loading={accounts.isLoading}
+          />}
+          {financialTotals(first.totals).map((t) => (
+            <SummaryStatCard
+              key={t.label}
+              title={t.label}
+              help={t.help}
+              value={formatBRL(t.value)}
+              detail={`${t.count} ${t.count === 1 ? 'lançamento' : 'lançamentos'}`}
+              label={`${t.label}: ${t.count} ${t.count === 1 ? 'lançamento' : 'lançamentos'}, ${formatBRL(t.value)}`}
+              share={t.total ? t.count / t.total : 0}
+              color={t.color}
+              textClass={t.textClass}
+              loading={false}
+            />
+          ))}
+        </ul>
+      )}
+      <TableCount>{first?.total ?? 0} lançamento(s)</TableCount>
+      <Table
+        selectionScope={filters}
+        selectionTotal={first?.total}
+        loadAll={signal => collectCursorResults(cursor => api.get<EntriesPage>('/financial/entries', { ...filters, cursor, limit: 100 }, { signal }), signal)}
+        onBulkComplete={refresh}
+        bulkActions={perms.readOnly ? [] : [
+          { label: 'Registrar baixas', when: row => row.status !== 'settled' && !row.billId && !row.isTransfer,
+            run: row => api.post(`/financial/entries/${row.id}/settle`),
+            prepare: async () => {
+              const value = await new Promise<{ date: string; accountId: string | null } | null>(finish => setBulkSettle({ finish }));
+              return value ? row => api.post(`/financial/entries/${row.id}/settle`, value) : null;
+            },
+          },
+          { label: 'Desfazer baixas', when: row => row.status === 'settled' && !row.billId && !row.isTransfer, run: row => api.post(`/financial/entries/${row.id}/unsettle`) },
+          { label: 'Excluir lançamentos', danger: true, operationKey: row => row.transferId ?? row.id, when: row => !row.billId, confirmation: 'Somente as ocorrências selecionadas serão excluídas. Em transferências, os dois lançamentos serão excluídos.', run: row => api.del(`/financial/entries/${row.id}?scope=this`) },
+        ]}
+        actionsVisibility="always"
+        caption="Lançamentos"
+        rowKey={(e) => e.id}
+        rows={rows}
+        loading={list.isLoading || list.isPlaceholderData} error={list.isError ? <ErrorCard error={list.error} onRetry={() => list.refetch()} /> : undefined}
+        onRowClick={(e) => setSearchParams((current) => { const next = new URLSearchParams(current); next.set('entry', e.id); return next; })}
+        columns={[
+          { key: 'due', header: 'Vencimento', width: COLUMN_WIDTH.date, render: (e) => <>{date(e.dueDate)}{e.settled && e.settledAt && e.settledAt !== e.dueDate && <Sub>{e.direction === 'IN' ? 'Recebida' : 'Paga'} em {date(e.settledAt)}</Sub>}</> },
+          {
+            key: 'desc',
+            header: 'Descrição', 
+            render: (e) => (
+              <>
+                <span className="row" style={{ gap: 'var(--space-2)' }}>
+                  {e.isTransfer && <Icon name="swap_horiz" size={14} aria-label="Transferência" />}
+                  {e.recurrenceGroupId && <Icon name="repeat" size={14} aria-label="Lançamento mensal" />}
+                  {e.description}
+                </span>
+                <Sub>{[e.bill ? `Fatura nº ${e.bill.number}` : null, e.documentNumber ? `Doc. ${e.documentNumber}` : null, e.costCenter?.name].filter(Boolean).join(' · ')}</Sub>
+              </>
+            ),
+          },
+          { key: 'contact', header: 'Contato', render: (e) => e.counterpart?.name ?? '—' },
+          { key: 'cat', header: 'Categoria', render: (e) => (e.isTransfer ? 'Transferência' : <><span className="mr-1 inline-block size-2.5 rounded-full align-middle" style={{ background: e.category.color }} aria-hidden />{e.category.name}</>) },
+          { key: 'acc', header: 'Conta', render: (e) => e.account.name },
+          { key: 'value', header: 'Valor', width: COLUMN_WIDTH.money, align: 'right', render: (e) => <span className={`${e.direction === 'IN' ? 'money-in' : 'money-out'} whitespace-nowrap`}>{e.direction === 'OUT' ? '− ' : ''}{formatBRL(e.value)}</span> },
+          {
+            key: 'status',
+            header: 'Situação', width: COLUMN_WIDTH.status,
+            render: (e) => (
+              <span className="row" style={{ gap: 'var(--space-2)' }}>
+                <Badge tone={TONE[e.status]}>{ENTRY_STATUS_LABEL[e.status][e.direction]}</Badge>
+                {e.chargeStatus && <Badge tone="info">Boleto: {e.chargeStatus}</Badge>}
+              </span>
+            ),
+          },
+        ]}
+        actions={(e) => (
+          <>
+            {chargeFromRecord(e) && <IconButton label="Ver cobrança" variant="ghost" onClick={() => setCharge(chargeFromRecord(e))} size="icon-sm"><Icon name="receipt_long" size={16} /></IconButton>}
+            {!e.isTransfer && !e.settled && <IconButton label={e.direction === 'IN' ? 'Marcar como recebida' : 'Marcar como paga'} variant="ghost" className="completion-action" onClick={() => setSettling(e)} size="icon-sm"><Icon name="done_outline" size={16} /></IconButton>}
+            {!e.isTransfer && e.settled && <IconButton label="Desfazer baixa" variant="ghost" onClick={async () => { if (await confirm({ title: 'Desfazer baixa deste lançamento?', message: 'O lançamento voltará a ficar em aberto. O saldo da conta será recalculado; esta ação não estorna um pagamento no provedor.', confirmLabel: 'Desfazer baixa' })) unsettle.mutate(e.id); }} size="icon-sm"><Icon name="restart_alt" size={16} /></IconButton>}
+            {!e.isTransfer && <IconButton label="Editar" variant="ghost" onClick={() => quickAdd(e.direction === 'IN' ? 'FINANCIAL_IN' : 'FINANCIAL_OUT', { editId: e.id })} size="icon-sm"><Icon name="edit" size={16} /></IconButton>}
+            <IconButton label="Excluir" variant="ghost" onClick={() => askDelete(e)} size="icon-sm"><Icon name="delete" size={16} /></IconButton>
+          </>
+        )}
+        empty={<EmptyState compact illustration={null} title="Nenhum lançamento encontrado" description="Verifique os filtros selecionados." />}
+      />
+      <Pagination {...pagination} />
+      {bulkSettle && <SettleDialog title="Registrar baixas nos lançamentos selecionados" onClose={() => { bulkSettle.finish(null); setBulkSettle(null); }} onConfirm={value => { bulkSettle.finish(value); setBulkSettle(null); }} />}
+      {settling && (
+        <SettleDialog
+          title={settling.direction === 'IN' ? 'Marcar como recebida' : 'Marcar como paga'}
+          defaultAccountId={settling.accountId}
+          entryId={settling.id}
+          loading={settle.isPending}
+          onClose={() => setSettling(null)}
+          onConfirm={(v) => settle.mutateAsync({ id: settling.id, ...v })}
+        />
+      )}
+      {deleting && <DeleteScopeDialog loading={remove.isPending} onClose={() => setDeleting(null)} onConfirm={(scope) => remove.mutate({ id: deleting.id, scope })} />}
+      {charge && <ChargeResultModal result={charge} onClose={() => setCharge(null)} />}
+    </div>
+  );
+}
+

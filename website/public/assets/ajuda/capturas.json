@@ -1,0 +1,181 @@
+{
+  "viewport": {
+    "width": 1440,
+    "height": 1000
+  },
+  "note": "Interface real do Orvya. Sessão e respostas de API fictícias, interceptadas no navegador. Sem acesso a dados de clientes.",
+  "captures": [
+    {
+      "file": "area-de-trabalho.webp",
+      "path": "/app/workspace"
+    },
+    {
+      "file": "adicionar-tarefa.webp",
+      "path": "/app/workspace"
+    },
+    {
+      "file": "adicionar-contato.webp",
+      "path": "/app/contacts/new"
+    },
+    {
+      "file": "adicionar-processo.webp",
+      "path": "/app/matters/new"
+    },
+    {
+      "file": "agenda.webp",
+      "path": "/app/calendar"
+    },
+    {
+      "file": "adicionar-documento.webp",
+      "path": "/app/documents/new"
+    },
+    {
+      "file": "assinaturas.webp",
+      "path": "/app/assinaturas/nova"
+    },
+    {
+      "file": "adicionar-saida.webp",
+      "path": "/app/financial/entries"
+    },
+    {
+      "file": "publicacoes.webp",
+      "path": "/app/publications"
+    },
+    {
+      "file": "busca-processual.webp",
+      "path": "/app/lawsuit-search/new"
+    },
+    {
+      "file": "adicionar-atendimento.webp",
+      "path": "/app/consultations"
+    },
+    {
+      "file": "crm.webp",
+      "path": "/app/crm"
+    },
+    {
+      "file": "calculos.webp",
+      "path": "/app/calculos/novo"
+    },
+    {
+      "file": "contatos-lista.webp",
+      "path": "/app/contacts"
+    },
+    {
+      "file": "importar-contatos.webp",
+      "path": "/app/contacts"
+    },
+    {
+      "file": "importar-contatos-resultado.webp",
+      "path": "/app/contacts"
+    },
+    {
+      "file": "processos-lista.webp",
+      "path": "/app/matters"
+    },
+    {
+      "file": "tarefas-lista.webp",
+      "path": "/app/workspace"
+    },
+    {
+      "file": "adicionar-prazo.webp",
+      "path": "/app/workspace"
+    },
+    {
+      "file": "adicionar-audiencia.webp",
+      "path": "/app/workspace"
+    },
+    {
+      "file": "agenda-filtros.webp",
+      "path": "/app/calendar"
+    },
+    {
+      "file": "documentos-lista.webp",
+      "path": "/app/documents"
+    },
+    {
+      "file": "gerar-documento.webp",
+      "path": "/app/documents/generate"
+    },
+    {
+      "file": "completar-documento.webp",
+      "path": "/app/documents/generate"
+    },
+    {
+      "file": "assinaturas-signatarios.webp",
+      "path": "/app/assinaturas/nova"
+    },
+    {
+      "file": "assinaturas-revisao.webp",
+      "path": "/app/assinaturas/nova"
+    },
+    {
+      "file": "acompanhar-assinaturas.webp",
+      "path": "/app/assinaturas/demo-envelope"
+    },
+    {
+      "file": "assinaturas-evidencias.webp",
+      "path": "/app/assinaturas/demo-complete"
+    },
+    {
+      "file": "financeiro-lista.webp",
+      "path": "/app/financial/entries"
+    },
+    {
+      "file": "adicionar-entrada.webp",
+      "path": "/app/financial/entries"
+    },
+    {
+      "file": "configurar-conta.webp",
+      "path": "/app/financial/settings"
+    },
+    {
+      "file": "classificacoes-financeiras.webp",
+      "path": "/app/financial/settings"
+    },
+    {
+      "file": "atendimentos-lista.webp",
+      "path": "/app/consultations"
+    },
+    {
+      "file": "crm-quadro.webp",
+      "path": "/app/crm"
+    },
+    {
+      "file": "calculos-parcelas.webp",
+      "path": "/app/calculos/novo"
+    },
+    {
+      "file": "atividades-publicacao.webp",
+      "path": "/app/publications"
+    },
+    {
+      "file": "resultados-busca.webp",
+      "path": "/app/lawsuit-search/results"
+    },
+    {
+      "file": "usuarios-equipe.webp",
+      "path": "/app/config/access"
+    },
+    {
+      "file": "adicionar-usuario.webp",
+      "path": "/app/config/access"
+    },
+    {
+      "file": "perfil-notificacoes.webp",
+      "path": "/app/profile/notifications"
+    },
+    {
+      "file": "perfil-agenda.webp",
+      "path": "/app/profile/calendar"
+    },
+    {
+      "file": "perfil-identificacao.webp",
+      "path": "/app/profile/identification"
+    },
+    {
+      "file": "alterar-senha.webp",
+      "path": "/app/profile/identification"
+    }
+  ]
+}

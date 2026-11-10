@@ -1,0 +1,207 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
+import { FeedbackProvider } from '@orvya/ui';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { api, ApiError } from '@/lib/api';
+import ReportsPage from './ReportsPage';
+import { presetRange } from './filterUtils';
+
+let financial = true;
+vi.mock('@/lib/auth', () => ({ usePerms: () => ({ can: () => financial }) }));
+const clients: QueryClient[] = [];
+beforeEach(() => {
+  financial = true;
+  vi.spyOn(api, 'get').mockImplementation(async (path, query) => {
+    if (path.endsWith('/count')) return { count: JSON.parse(String(query?.filters)).q ? 2 : 47, unit: 'registros', items: [{ name: 'Registro que não deve ser listado' }] } as never;
+    if (path === '/suggest') return [{ id: 'process', label: 'Processo selecionado' }] as never;
+    if (path === '/financial/accounts') return [
+      { id: 'efi', name: 'Conta Efí', chargeEnabled: true, chargeProvider: 'EFI' },
+      { id: 'asaas', name: 'Conta Asaas', chargeEnabled: true, chargeProvider: 'ASAAS' },
+      { id: 'disabled', name: 'Conta sem cobrança', chargeEnabled: false },
+    ] as never;
+    return [] as never;
+  });
+  vi.spyOn(api, 'openPdf').mockResolvedValue({ status: 'opened' } as never);
+  vi.spyOn(api, 'download').mockResolvedValue(undefined);
+});
+afterEach(() => { cleanup(); clients.splice(0).forEach((client) => client.clear()); vi.restoreAllMocks(); });
+function open(query = '') {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } }); clients.push(client);
+  render(<MemoryRouter initialEntries={[`/app/reports${query}`]}><QueryClientProvider client={client}><FeedbackProvider><ReportsPage /></FeedbackProvider></QueryClientProvider></MemoryRouter>);
+}
+
+it('navega entre os nove relatórios e mostra a quantidade, sem listar registros', async () => {
+  open();
+  await screen.findByText('47');
+  const nav = within(screen.getByRole('navigation', { name: 'Tipos de relatório' }));
+  expect(nav.getAllByRole('link')).toHaveLength(9);
+  expect(nav.getByRole('link', { name: 'Atividades' }).getAttribute('aria-current')).toBe('page');
+  expect(screen.queryByRole('table')).toBeNull();
+  expect(screen.queryByText('Registro que não deve ser listado')).toBeNull();
+});
+
+it('aplica os mesmos filtros à contagem e ao arquivo e bloqueia geração com filtros não aplicados', async () => {
+  open(); await screen.findByText('47');
+  fireEvent.change(reportSearch(), { target: { value: 'Conciliação' } });
+  expect((screen.getByRole('button', { name: 'Gerar PDF' }) as HTMLButtonElement).disabled).toBe(true);
+  expect(screen.queryByText('47')).toBeNull();
+  expect(screen.getByText('Alterações pendentes')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Aplicar filtros' }));
+  await screen.findByText('2');
+  fireEvent.click(screen.getByRole('button', { name: 'Gerar PDF' }));
+  await waitFor(() => expect(api.openPdf).toHaveBeenCalledWith('/reports/activities/print', { filters: JSON.stringify({ status: 'OPEN', sort: 'dueDate:asc', q: 'Conciliação' }) }));
+});
+
+it('preserva filtros ao trocar de relatório e exporta os dados filtrados', async () => {
+  open(); await screen.findByText('47');
+  fireEvent.change(reportSearch(), { target: { value: 'Maria' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Aplicar filtros' })); await screen.findByText('2');
+  fireEvent.click(screen.getByRole('link', { name: 'Contatos' })); await screen.findByText('47');
+  fireEvent.click(screen.getByRole('link', { name: 'Atividades' })); await screen.findByText('2');
+  expect((reportSearch() as HTMLInputElement).value).toBe('Maria');
+  fireEvent.click(screen.getByRole('button', { name: 'Exportar planilha' }));
+  await waitFor(() => expect(api.download).toHaveBeenCalledWith('/activities/export', { status: 'OPEN', sort: 'dueDate:asc', q: 'Maria' }, 'atividades.xlsx'));
+});
+
+it('oculta os relatórios financeiros do menu e do seletor sem permissão, inclusive por URL', async () => {
+  financial = false; open('?tab=charges'); await screen.findByText('47');
+  expect(screen.queryByRole('link', { name: 'Cobranças' })).toBeNull();
+  expect(screen.queryByRole('link', { name: 'Extrato' })).toBeNull();
+  expect(screen.queryByRole('option', { name: 'Fluxo de caixa' })).toBeNull();
+  expect(screen.queryByRole('option', { name: 'Cobranças' })).toBeNull();
+  expect(vi.mocked(api.get).mock.calls.some(([path]) => path.startsWith('/financial/'))).toBe(false);
+});
+
+it('solicita o processo antes de consultar partes ou gerar o arquivo', () => {
+  open('?tab=parties');
+  expect(screen.getByText('Selecione um processo.')).toBeTruthy();
+  expect((screen.getByRole('button', { name: 'Gerar PDF' }) as HTMLButtonElement).disabled).toBe(true);
+  expect(vi.mocked(api.get).mock.calls.some(([path]) => path === '/reports/parties/count')).toBe(false);
+});
+
+it('troca o relatório na navegação secundária e preserva alterações pendentes', async () => {
+  open(); await screen.findByText('47');
+  fireEvent.change(reportSearch(), { target: { value: 'Rascunho' } });
+  fireEvent.click(screen.getByRole('link', { name: 'Contatos' }));
+  await screen.findByRole('heading', { name: 'Contatos' });
+  fireEvent.click(screen.getByRole('link', { name: 'Atividades' }));
+  expect((reportSearch() as HTMLInputElement).value).toBe('Rascunho');
+  expect(screen.getByText('Alterações pendentes')).toBeTruthy();
+  expect((screen.getByRole('button', { name: 'Gerar PDF' }) as HTMLButtonElement).disabled).toBe(true);
+});
+
+it('preenche o período com um atalho e só consulta após a confirmação geral', async () => {
+  open(); await screen.findByText('47');
+  const calls = vi.mocked(api.get).mock.calls.filter(([path]) => path.endsWith('/count')).length;
+  fireEvent.change(screen.getByRole('combobox', { name: 'Período das atividades' }), { target: { value: 'last30' } });
+  expect(vi.mocked(api.get).mock.calls.filter(([path]) => path.endsWith('/count'))).toHaveLength(calls);
+  fireEvent.click(screen.getByRole('button', { name: 'Aplicar filtros' }));
+  await waitFor(() => expect(api.get).toHaveBeenCalledWith('/reports/activities/count', {
+    filters: JSON.stringify({ status: 'OPEN', sort: 'dueDate:asc', ...presetRange('last30') }),
+  }, expect.anything()));
+});
+
+it('bloqueia datas invertidas sem enviar outra consulta', async () => {
+  open(); await screen.findByText('47');
+  fireEvent.change(screen.getByRole('combobox', { name: 'Período das atividades' }), { target: { value: 'custom' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Data inicial' }), { target: { value: '20/11/2026' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Data final' }), { target: { value: '01/11/2026' } });
+  expect(screen.getByRole('alert').textContent).toContain('A data inicial deve ser anterior');
+  expect((screen.getByRole('button', { name: 'Aplicar filtros' }) as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByRole('button', { name: 'Gerar PDF' }) as HTMLButtonElement).disabled).toBe(true);
+  expect(vi.mocked(api.get).mock.calls.filter(([path]) => path.endsWith('/count'))).toHaveLength(1);
+});
+
+it('restaura filtros e datas sem manter um rascunho divergente', async () => {
+  open(); await screen.findByText('47');
+  fireEvent.change(screen.getByRole('combobox', { name: 'Período das atividades' }), { target: { value: 'custom' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Data inicial' }), { target: { value: '01/11/2026' } });
+  fireEvent.change(reportSearch(), { target: { value: 'Maria' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Aplicar filtros' })); await screen.findByText('2');
+  fireEvent.click(screen.getByRole('button', { name: 'Restaurar padrão' }));
+  await screen.findByText('47');
+  expect(screen.queryByText('Alterações pendentes')).toBeNull();
+  expect((screen.getByRole('combobox', { name: 'Período das atividades' }) as HTMLSelectElement).value).toBe('all');
+  expect((reportSearch() as HTMLInputElement).value).toBe('');
+  await waitFor(() => expect((screen.getByRole('button', { name: 'Gerar PDF' }) as HTMLButtonElement).disabled).toBe(false));
+});
+
+it('seleciona e remove opções sem uma segunda confirmação no popover', async () => {
+  open(); await screen.findByText('47');
+  fireEvent.click(screen.getByRole('button', { name: /^Tipos de atividade:/ }));
+  const dialog = screen.getByRole('dialog', { name: 'Tipos de atividade' });
+  fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Tarefa' }));
+  expect(within(dialog).queryByRole('button', { name: 'Aplicar' })).toBeNull();
+  fireEvent.keyDown(dialog, { key: 'Escape' });
+  expect(screen.getByRole('button', { name: 'Remover Tarefa' })).toBeTruthy();
+  expect(screen.getByText('Alterações pendentes')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Remover Tarefa' }));
+  expect(screen.queryByText('Alterações pendentes')).toBeNull();
+  expect(screen.getByText('47')).toBeTruthy();
+});
+
+it('indica filtros adicionais ativos mesmo com o grupo recolhido', async () => {
+  open(); await screen.findByText('47');
+  const more = screen.getByText('Mais filtros', { selector: 'summary' });
+  fireEvent.click(more);
+  fireEvent.change(screen.getByRole('combobox', { name: 'Prioridade' }), { target: { value: '3' } });
+  fireEvent.click(more);
+  expect(more.textContent).toContain('1 ativo');
+  fireEvent.click(screen.getByRole('button', { name: 'Aplicar filtros' }));
+  await waitFor(() => expect(api.get).toHaveBeenCalledWith('/reports/activities/count', {
+    filters: JSON.stringify({ status: 'OPEN', sort: 'dueDate:asc', priority: '3' }),
+  }, expect.anything()));
+});
+
+it('permite refinar filtros após uma falha na contagem', async () => {
+  vi.mocked(api.get).mockImplementation(async path => {
+    if (path.endsWith('/count')) throw new ApiError(500, 'INTERNAL_ERROR', 'Falha na consulta');
+    return [] as never;
+  });
+  open(); await screen.findByText('Falha na consulta');
+  expect(reportSearch()).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Tentar novamente' })).toBeTruthy();
+  expect((screen.getByRole('button', { name: 'Gerar PDF' }) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.change(reportSearch(), { target: { value: 'Outro filtro' } });
+  expect((screen.getByRole('button', { name: 'Aplicar filtros' }) as HTMLButtonElement).disabled).toBe(false);
+});
+
+it('orienta a revisão dos filtros quando o resultado está vazio', async () => {
+  vi.mocked(api.get).mockImplementation(async path => path.endsWith('/count') ? { count: 0, unit: 'registros' } as never : [] as never);
+  open(); await screen.findByText('Nenhum registro encontrado');
+  expect((screen.getByRole('button', { name: 'Gerar PDF' }) as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByRole('button', { name: 'Exportar planilha' }) as HTMLButtonElement).disabled).toBe(true);
+});
+
+it('oferece somente contas Efí no extrato e exporta o período aplicado em CSV', async () => {
+  open('?tab=statement');
+  await screen.findByRole('option', { name: 'Conta Efí' });
+  expect(screen.queryByRole('option', { name: 'Conta Asaas' })).toBeNull();
+  expect(screen.queryByRole('option', { name: 'Conta sem cobrança' })).toBeNull();
+  fireEvent.change(screen.getByRole('combobox', { name: 'Conta Efí' }), { target: { value: 'efi' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Aplicar filtros' })); await screen.findByText('47');
+  fireEvent.click(screen.getByRole('button', { name: 'Exportar CSV' }));
+  await waitFor(() => expect(api.download).toHaveBeenCalledWith('/financial/efi/efi/statement/export', { ...presetRange('last30'), accountId: 'efi' }, 'extrato.csv'));
+});
+
+it('não envia filtros ocultos da listagem no relatório completo de um processo', async () => {
+  open('?tab=matters'); await screen.findByText('47');
+  fireEvent.change(screen.getByRole('combobox', { name: 'Filtrar por data de' }), { target: { value: 'CREATED' } });
+  fireEvent.change(screen.getByRole('combobox', { name: 'Período dos processos' }), { target: { value: 'custom' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Data inicial' }), { target: { value: '20/11/2026' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Data final' }), { target: { value: '01/11/2026' } });
+  fireEvent.change(screen.getByRole('combobox', { name: 'Modelo do relatório' }), { target: { value: 'DETAIL' } });
+  fireEvent.click(screen.getByRole('combobox', { name: 'Processo' }));
+  fireEvent.click(await screen.findByRole('option', { name: 'Processo selecionado' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Aplicar filtros' })); await screen.findByText('47');
+  fireEvent.click(screen.getByRole('button', { name: 'Gerar PDF' }));
+  await waitFor(() => expect(api.openPdf).toHaveBeenCalledWith('/reports/matters/print', { filters: JSON.stringify({ model: 'DETAIL', matterId: 'process' }) }));
+  expect(screen.queryByRole('button', { name: 'Exportar planilha' })).toBeNull();
+});
+
+/** A pesquisa abre pelo mesmo botão de lupa da Agenda. */
+function reportSearch() {
+  if (!screen.queryByRole('textbox', { name: 'Pesquisar' })) fireEvent.click(screen.getByRole('button', { name: 'Pesquisar' }));
+  return screen.getByRole('textbox', { name: 'Pesquisar' });
+}

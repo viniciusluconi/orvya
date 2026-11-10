@@ -1,0 +1,724 @@
+<?php
+
+namespace App\Modules\Financial;
+
+use App\Core\Context\Ctx;
+use App\Core\Database\Db;
+use App\Core\Errors\Errors;
+use App\Core\Http\UploadFile;
+use App\Core\Services\AuditService;
+use App\Core\Services\StorageService;
+use App\Core\Shared\Money;
+use App\Core\Support\Js;
+use App\Core\Support\MatterAccess;
+use App\Core\Support\Pagination;
+use App\Models\Bill;
+use App\Models\Contact;
+use App\Models\CostCenter;
+use App\Models\FinancialAccount;
+use App\Models\FinancialCategory;
+use App\Models\FinancialEntry;
+use App\Models\Matter;
+use App\Models\Membership;
+use App\Models\Transfer;
+use App\Modules\Activities\ActivityUtils;
+use App\Modules\Documents\Files;
+use App\Modules\Billing\BillingUtil;
+use App\Modules\Tenants\PlanLimitsService;
+use Closure;
+use DateTimeInterface;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB as Database;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\Response;
+use Throwable;
+
+/** Lançamentos, baixas, anexos, transferências e o job de recorrência (entries.service.ts). */
+class EntriesService
+{
+    public const ENTRY_INCLUDE = [
+        'category:id,name,color,parentId',
+        'account:id,name,chargeProvider,chargeEnabled',
+        'costCenter:id,name',
+        'counterpart:id,name',
+        'matter:id,title,visibility,createdById,responsibleId,teamId',
+    ];
+
+    private const PAID_CHARGE = ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH'];
+
+    private const INACTIVE_CHARGE = ['CANCELED', 'DELETED', 'REFUNDED'];
+
+    /** Meses à frente mantidos materializados. */
+    private const RECURRING_HORIZON = 11;
+
+    public function __construct(
+        private FinancialSettingsService $settings,
+        private BillsService $bills,
+        private AuditService $audit,
+        private StorageService $storage,
+        private PlanLimitsService $limits,
+    ) {}
+
+    /** Identidade estável inclusive para anexos antigos, sem expor a chave do armazenamento. */
+    private static function attachmentId(string $key): string
+    {
+        return hash('sha256', $key);
+    }
+
+    private static function activeCharge(FinancialEntry $e): bool
+    {
+        return Js::truthy($e->chargeExternalId) && ! in_array($e->chargeStatus ?? '', self::INACTIVE_CHARGE, true);
+    }
+
+    /** Situação exibida: settled | pending | overdue. */
+    public static function entryStatus(FinancialEntry $e, ?string $today = null): string
+    {
+        if ($e->settled) {
+            return 'settled';
+        }
+
+        return strcmp(BillingUtil::isoOf($e->dueDate), $today ?? BillingUtil::todayIsoSP()) < 0 ? 'overdue' : 'pending';
+    }
+
+    /** @return array<string, mixed> */
+    public static function entryOut(FinancialEntry $e): array
+    {
+        $out = $e->toArray();
+        unset($out['attachmentKeys']);
+        $attachments = [];
+        foreach ($e->attachmentKeys as $index => $key) {
+            $attachments[] = ['id' => self::attachmentId($key), 'index' => $index, 'name' => BillingUtil::attachmentName($key)];
+        }
+
+        return array_merge($out, ['attachments' => $attachments, 'matter' => MatterAccess::visibleMatterLabel($e->matter), 'status' => self::entryStatus($e), 'isTransfer' => Js::truthy($e->transferId)]);
+    }
+
+    private static function monthsBetween(string $a, string $b): int
+    {
+        [$ya, $ma] = array_map('intval', explode('-', $a));
+        [$yb, $mb] = array_map('intval', explode('-', $b));
+
+        return ($yb - $ya) * 12 + ($mb - $ma);
+    }
+
+    // ------------------------------------------------------------------ consulta
+
+    private function buildWhere(array $q): Closure
+    {
+        $today = BillingUtil::dateOf(BillingUtil::todayIsoSP());
+
+        return static function ($w) use ($q, $today) {
+            $w->whereNull('deletedAt');
+            if (Js::truthy($q['from'] ?? null)) {
+                $w->where('dueDate', '>=', BillingUtil::dateOf($q['from']));
+            }
+            if (Js::truthy($q['to'] ?? null)) {
+                $w->where('dueDate', '<=', BillingUtil::dateOf($q['to']));
+            }
+            if (! empty($q['accountId'])) {
+                $w->whereIn('accountId', $q['accountId']);
+            }
+            if (! empty($q['categoryId'])) {
+                $w->where(static fn ($c) => $c->whereIn('categoryId', $q['categoryId'])->orWhereHas('category', static fn ($p) => $p->whereIn('parentId', $q['categoryId'])));
+            }
+            if (! empty($q['costCenterId'])) {
+                $w->whereIn('costCenterId', $q['costCenterId']);
+            }
+            foreach (['direction', 'counterpartId', 'matterId'] as $field) {
+                if (Js::truthy($q[$field] ?? null)) {
+                    $w->where($field, $q[$field]);
+                }
+            }
+            $status = $q['status'] ?? null;
+            if ($status === 'settled') {
+                $w->where('settled', true);
+            }
+            if ($status === 'pending') {
+                $w->where('settled', false)->where('dueDate', '>=', $today);
+            }
+            if ($status === 'overdue') {
+                $w->where('settled', false)->where('dueDate', '<', $today);
+            }
+            $term = Js::trim((string) ($q['q'] ?? ''));
+            if ($term !== '') {
+                $like = '%'.Db::likeEscape($term).'%';
+                $w->where(static fn ($t) => $t->where('description', 'ilike', $like)->orWhere('documentNumber', 'ilike', $like)->orWhereHas('counterpart', static fn ($c) => $c->where('name', 'ilike', $like)));
+            }
+        };
+    }
+
+    /** Quantidade e valor por situação no período (card "Financeiro" da área de trabalho); sem transferências. */
+    public function summary(array $q): array
+    {
+        $groups = [];
+        foreach (['settled', 'pending', 'overdue'] as $status) {
+            $row = FinancialEntry::query()->where($this->buildWhere(array_merge($q, ['status' => $status])))->whereNull('transferId')
+                ->toBase()->selectRaw('count(*) as "n", sum("value") as "total"')->first();
+            $groups[$status] = ['count' => (int) $row->n, 'value' => Money::fromCents(Money::toCents($row->total))];
+        }
+
+        return ['groups' => $groups];
+    }
+
+    public function list(array $q): array
+    {
+        $where = $this->buildWhere($q);
+        $offset = Pagination::decodeCursor($q['cursor'] ?? null);
+        // Totais do período: transferências só contam quando filtrado por conta (não alteram o resultado do escritório).
+        $totals = FinancialEntry::query()->where($where);
+        if (empty($q['accountId'])) {
+            $totals->whereNull('transferId');
+        }
+        $rows = FinancialEntry::query()->with(self::ENTRY_INCLUDE)->where($where)->orderBy('dueDate')->orderBy('createdAt')->offset($offset)->limit($q['limit'] + 1)->get();
+        $total = FinancialEntry::query()->where($where)->count();
+        $sums = $totals->groupBy('direction', 'settled')->get(['direction', 'settled', Database::raw('sum("value") as "total"'), Database::raw('count(*) as "n"')]);
+        $t = ['in' => 0, 'out' => 0, 'inSettled' => 0, 'outSettled' => 0];
+        $counts = ['settledCount' => 0, 'inPendingCount' => 0, 'outPendingCount' => 0];
+        foreach ($sums as $s) {
+            $v = Money::toCents($s->total);
+            $n = (int) $s->n;
+            if ($s->settled) {
+                $counts['settledCount'] += $n;
+            } elseif ($s->direction === 'IN') {
+                $counts['inPendingCount'] += $n;
+            } else {
+                $counts['outPendingCount'] += $n;
+            }
+            if ($s->direction === 'IN') {
+                $t['in'] += $v;
+                if ($s->settled) {
+                    $t['inSettled'] += $v;
+                }
+            } else {
+                $t['out'] += $v;
+                if ($s->settled) {
+                    $t['outSettled'] += $v;
+                }
+            }
+        }
+
+        return Pagination::toPage($rows->map(self::entryOut(...))->all(), $offset, $q['limit'], $total) + [
+            'totals' => $counts + [
+                'in' => Money::fromCents($t['in']),
+                'out' => Money::fromCents($t['out']),
+                'balance' => Money::fromCents($t['in'] - $t['out']),
+                'inSettled' => Money::fromCents($t['inSettled']),
+                'outSettled' => Money::fromCents($t['outSettled']),
+                'settledBalance' => Money::fromCents($t['inSettled'] - $t['outSettled']),
+                'inPending' => Money::fromCents($t['in'] - $t['inSettled']),
+                'outPending' => Money::fromCents($t['out'] - $t['outSettled']),
+            ],
+        ];
+    }
+
+    private function find(string $id): FinancialEntry
+    {
+        $e = FinancialEntry::query()->with(self::ENTRY_INCLUDE)->where('id', $id)->whereNull('deletedAt')->first();
+        if (! $e) {
+            throw Errors::notFound('Lançamento não encontrado.');
+        }
+
+        return $e;
+    }
+
+    public function get(string $id): array
+    {
+        $e = $this->find($id);
+        $transfer = Js::truthy($e->transferId) ? Transfer::query()->where('id', $e->transferId)->first() : null;
+        $bill = Js::truthy($e->billId) ? Bill::query()->where('id', $e->billId)->first(['id', 'number', 'status']) : null;
+        $recurrenceCount = Js::truthy($e->recurrenceGroupId) ? FinancialEntry::query()->where('recurrenceGroupId', $e->recurrenceGroupId)->whereNull('deletedAt')->count() : 0;
+
+        return array_merge(self::entryOut($e), ['transfer' => $transfer?->toArray(), 'bill' => $bill?->toArray(), 'recurrenceCount' => $recurrenceCount]);
+    }
+
+    // ------------------------------------------------------------------ validações
+
+    private function assertRefs(array $r): void
+    {
+        if (Js::truthy($r['categoryId'] ?? null)) {
+            $c = FinancialCategory::query()->where('id', $r['categoryId'])->first();
+            if (! $c || $c->defaultFor === FinancialSettingsService::TRANSFER_CATEGORY) {
+                throw Errors::field('categoryId', 'Categoria não encontrada');
+            }
+            if (! $c->allowsEntries) {
+                throw Errors::field('categoryId', 'Esta categoria não permite lançamentos');
+            }
+            if ($c->status !== 'ACTIVE') {
+                throw Errors::field('categoryId', 'Categoria inativa');
+            }
+        }
+        if (Js::truthy($r['accountId'] ?? null)) {
+            $a = FinancialAccount::query()->where('id', $r['accountId'])->first(['isActive']);
+            if (! $a) {
+                throw Errors::field('accountId', 'Conta não encontrada');
+            }
+            if (! $a->isActive) {
+                throw Errors::field('accountId', 'Conta inativa');
+            }
+        }
+        if (Js::truthy($r['costCenterId'] ?? null)) {
+            $c = CostCenter::query()->where('id', $r['costCenterId'])->first();
+            if (! $c) {
+                throw Errors::field('costCenterId', 'Centro de custo não encontrado');
+            }
+            if ($c->status !== 'ACTIVE') {
+                throw Errors::field('costCenterId', 'Centro de custo inativo');
+            }
+        }
+        if (Js::truthy($r['counterpartId'] ?? null) && ! Contact::query()->where('id', $r['counterpartId'])->whereNull('deletedAt')->first(['id'])) {
+            throw Errors::field('counterpartId', 'Contato não encontrado');
+        }
+        if (Js::truthy($r['matterId'] ?? null) && ! Matter::query()->where('id', $r['matterId'])->where(ActivityUtils::visibleMatterWhere(Ctx::member()))->first(['id'])) {
+            throw Errors::field('matterId', 'Processo ou caso não encontrado');
+        }
+    }
+
+    // ------------------------------------------------------------------ escrita
+
+    public function create(array $input): array
+    {
+        $this->assertRefs($input);
+        $tenantId = Ctx::tenantId();
+        $userId = Ctx::userId();
+        $groupId = $input['recurringMonthly'] ? (string) Str::uuid() : null;
+        $n = $input['recurringMonthly'] ? 12 : 1;
+        $ids = [];
+        $data = [];
+        for ($i = 0; $i < $n; $i++) {
+            $id = (string) Str::uuid();
+            $ids[] = $id;
+            $settled = $i === 0 && $input['settled'];
+            $data[] = [
+                'id' => $id,
+                'tenantId' => $tenantId,
+                'direction' => $input['direction'],
+                'kind' => $input['kind'],
+                'settled' => $settled,
+                'dueDate' => BillingUtil::dateOf(BillingUtil::addMonthsIso($input['dueDate'], $i)),
+                'settledAt' => $settled ? BillingUtil::dateOf($input['settledAt'] ?? $input['dueDate']) : null,
+                'counterpartId' => $input['counterpartId'],
+                'description' => $input['description'],
+                'value' => $input['value'],
+                'documentNumber' => $input['documentNumber'],
+                'categoryId' => $input['categoryId'],
+                'costCenterId' => $input['costCenterId'],
+                'accountId' => $input['accountId'],
+                'matterId' => $input['matterId'],
+                'recurringMonthly' => $input['recurringMonthly'],
+                'recurrenceGroupId' => $groupId,
+                'createdById' => $userId,
+            ];
+        }
+        FinancialEntry::insertRows($data);
+        $this->audit->log(['action' => 'financial.entry.create', 'entity' => 'FinancialEntry', 'entityId' => $ids[0], 'after' => $data[0] + ['occurrences' => $n]]);
+
+        return array_merge($this->get($ids[0]), ['createdIds' => $ids]);
+    }
+
+    public function update(string $id, array $input): array
+    {
+        $e = $this->find($id);
+        if (Js::truthy($e->transferId)) {
+            throw Errors::rule('ENTRY_IS_TRANSFER', 'Lançamentos de transferência não podem ser editados. Exclua a transferência e crie outra.');
+        }
+        $has = static fn (string $k) => array_key_exists($k, $input);
+        $truthy = static fn (string $k) => Js::truthy($input[$k] ?? null);
+        $differs = static fn (string $k, mixed $current) => $truthy($k) && $input[$k] !== $current;
+        if (self::activeCharge($e) && (
+            ($has('value') && Money::toCents($input['value']) !== Money::toCents($e->value))
+            || ($truthy('dueDate') && $input['dueDate'] !== BillingUtil::isoOf($e->dueDate))
+            || $differs('accountId', $e->accountId)
+            || $differs('counterpartId', $e->counterpartId)
+            || ($has('settled') && $input['settled'] !== $e->settled)
+        )) {
+            throw Errors::conflict('ENTRY_HAS_CHARGE', 'Este lançamento possui uma cobrança ativa no provedor de cobrança. Cancele a cobrança antes de alterar valor, vencimento, conta, contato ou situação.');
+        }
+        if (Js::truthy($e->billId) && (($truthy('value') && Money::toCents($input['value']) !== Money::toCents($e->value)) || $differs('counterpartId', $e->counterpartId))) {
+            throw Errors::rule('ENTRY_FROM_BILL', 'Valor e contato de lançamento gerado por fatura não podem ser alterados.');
+        }
+        $this->assertRefs([
+            'categoryId' => $differs('categoryId', $e->categoryId) ? $input['categoryId'] : null,
+            'accountId' => $differs('accountId', $e->accountId) ? $input['accountId'] : null,
+            'costCenterId' => $differs('costCenterId', $e->costCenterId) ? $input['costCenterId'] : null,
+            'counterpartId' => $input['counterpartId'] ?? null,
+            'matterId' => $input['matterId'] ?? null,
+        ]);
+        if ($truthy('kind')) {
+            $kinds = $e->direction === 'IN' ? ['STANDALONE', 'ADVANCE', 'HONORARY'] : ['STANDALONE', 'CLIENT_EXPENSE'];
+            if (! in_array($input['kind'], $kinds, true)) {
+                throw Errors::field('kind', 'Tipo inválido');
+            }
+        }
+        $common = [];
+        foreach (['kind', 'counterpartId', 'description', 'value', 'categoryId', 'accountId'] as $field) {
+            if ($truthy($field)) {
+                $common[$field] = $input[$field];
+            }
+        }
+        foreach (['documentNumber', 'costCenterId', 'matterId'] as $field) {
+            if ($has($field)) {
+                $common[$field] = $input[$field];
+            }
+        }
+
+        $own = $common;
+        if ($truthy('dueDate')) {
+            $own['dueDate'] = BillingUtil::dateOf($input['dueDate']);
+        }
+        if ($has('settled') && ! Js::truthy($e->billId)) {
+            $own['settled'] = $input['settled'];
+            $own['settledAt'] = $input['settled'] ? BillingUtil::dateOf($input['settledAt'] ?? ($e->settledAt ? BillingUtil::isoOf($e->settledAt) : ($input['dueDate'] ?? BillingUtil::isoOf($e->dueDate)))) : null;
+        } elseif ($truthy('settledAt') && $e->settled) {
+            $own['settledAt'] = BillingUtil::dateOf($input['settledAt']);
+        }
+
+        Db::tx(function () use ($id, $input, $e, $common, $own, $truthy, $has) {
+            $tenantId = Ctx::tenantId();
+            if ($own !== []) {
+                FinancialEntry::query()->where('id', $id)->where('tenantId', $tenantId)->update($own);
+            }
+            if ($input['scope'] === 'following' && Js::truthy($e->recurrenceGroupId)) {
+                $following = FinancialEntry::query()->where('tenantId', $tenantId)->where('recurrenceGroupId', $e->recurrenceGroupId)->whereNull('deletedAt')->where('settled', false)
+                    ->where('dueDate', '>', $e->dueDate)->where('id', '<>', $id)
+                    ->get(['id', 'dueDate', 'value', 'accountId', 'counterpartId', 'billId', 'chargeExternalId', 'chargeStatus']);
+                foreach ($following as $f) {
+                    $data = $common;
+                    if ($truthy('dueDate')) {
+                        $data['dueDate'] = BillingUtil::dateOf(BillingUtil::addMonthsIso($input['dueDate'], self::monthsBetween(BillingUtil::isoOf($e->dueDate), BillingUtil::isoOf($f->dueDate))));
+                    }
+                    // Mesmas travas do lançamento atual: a ocorrência futura com cobrança ativa ou gerada por fatura
+                    // não muda de valor, vencimento, conta ou contato por arrasto da série.
+                    $moves = ($has('value') && Money::toCents($input['value']) !== Money::toCents($f->value))
+                        || (isset($data['dueDate']) && BillingUtil::isoOf($data['dueDate']) !== BillingUtil::isoOf($f->dueDate))
+                        || ($truthy('accountId') && $input['accountId'] !== $f->accountId)
+                        || ($truthy('counterpartId') && $input['counterpartId'] !== $f->counterpartId);
+                    if ($moves && (self::activeCharge($f) || Js::truthy($f->billId))) {
+                        throw Errors::conflict('ENTRY_HAS_CHARGE', 'Há lançamentos futuros com cobrança ativa ou gerados por fatura. Cancele as cobranças ou altere somente este lançamento.');
+                    }
+                    if ($data !== []) {
+                        FinancialEntry::query()->where('id', $f->id)->where('tenantId', $tenantId)->update($data);
+                    }
+                }
+            }
+        });
+        if (Js::truthy($e->billId) && $truthy('dueDate')) {
+            Bill::query()->where('id', $e->billId)->whereIn('status', ['OPEN', 'OVERDUE'])->update(['dueDate' => BillingUtil::dateOf($input['dueDate'])]);
+        }
+        $this->audit->log(['action' => 'financial.entry.update', 'entity' => 'FinancialEntry', 'entityId' => $id, 'before' => $e->toArray(), 'after' => $input]);
+
+        return $this->get($id);
+    }
+
+    public function remove(string $id, string $scope = 'this'): void
+    {
+        $e = $this->find($id);
+        if (Js::truthy($e->transferId)) {
+            $this->deleteTransfer($e->transferId);
+
+            return;
+        }
+        if (Js::truthy($e->billId)) {
+            throw Errors::rule('ENTRY_FROM_BILL', 'Este lançamento foi gerado por uma fatura. Cancele a fatura para excluí-lo.');
+        }
+        if (Js::truthy($e->chargeExternalId) && Js::truthy($e->chargeStatus) && in_array($e->chargeStatus, self::PAID_CHARGE, true)) {
+            throw Errors::conflict('ENTRY_HAS_PAID_CHARGE', 'Lançamento com cobrança paga não pode ser excluído.');
+        }
+        if (self::activeCharge($e)) {
+            throw Errors::conflict('ENTRY_HAS_CHARGE', 'Cancele a cobrança antes de excluir o lançamento.');
+        }
+        $now = Carbon::now();
+        Db::tx(function () use ($id, $e, $scope, $now) {
+            $tenantId = Ctx::tenantId();
+            $series = $scope === 'following' && Js::truthy($e->recurrenceGroupId);
+            $future = static fn () => FinancialEntry::query()->where('tenantId', $tenantId)->where('recurrenceGroupId', $e->recurrenceGroupId)->whereNull('deletedAt')->where('settled', false)->where('dueDate', '>', $e->dueDate);
+            if ($series) {
+                $charged = $future()->whereNotNull('chargeExternalId')->where(static fn ($w) => $w->whereNull('chargeStatus')->orWhereNotIn('chargeStatus', self::INACTIVE_CHARGE))->count();
+                if ($charged) {
+                    throw Errors::conflict('ENTRY_HAS_CHARGE', 'Há lançamentos futuros com cobrança ativa no provedor de cobrança. Cancele as cobranças antes de excluir a série.');
+                }
+            }
+            FinancialEntry::query()->where('id', $id)->where('tenantId', $tenantId)->update(['deletedAt' => $now]);
+            if ($series) {
+                $future()->update(['deletedAt' => $now]);
+                // Interrompe a série: o job de recorrência não gera novas ocorrências.
+                FinancialEntry::query()->where('tenantId', $tenantId)->where('recurrenceGroupId', $e->recurrenceGroupId)->update(['recurringMonthly' => false]);
+            }
+        });
+        $this->audit->log(['action' => 'financial.entry.delete', 'entity' => 'FinancialEntry', 'entityId' => $id, 'before' => $e->toArray(), 'reason' => $scope === 'following' ? 'scope=following' : null]);
+    }
+
+    public function settle(string $id, string $date, ?string $accountId = null): array
+    {
+        $e = $this->find($id);
+        // Mesmas regras de update()/unsettle(): a perna da transferência mudaria de conta sem a Transfer,
+        // e a baixa local deixaria a cobrança do provedor em aberto para o cliente pagar.
+        if (Js::truthy($e->transferId)) {
+            throw Errors::rule('ENTRY_IS_TRANSFER', 'Transferências são sempre realizadas. Exclua a transferência se necessário.');
+        }
+        if (self::activeCharge($e)) {
+            throw Errors::conflict('ENTRY_HAS_CHARGE', 'Este lançamento possui uma cobrança ativa no provedor de cobrança. Marque a cobrança como paga ou cancele-a antes de dar baixa.');
+        }
+        if (Js::truthy($accountId) && $accountId !== $e->accountId) {
+            $this->assertRefs(['accountId' => $accountId]);
+        }
+        if (Js::truthy($e->billId)) {
+            $this->bills->markPaid($e->billId, $date, $accountId);
+
+            return $this->get($id);
+        }
+        FinancialEntry::query()->where('id', $id)->update(['settled' => true, 'settledAt' => BillingUtil::dateOf($date)] + (Js::truthy($accountId) ? ['accountId' => $accountId] : []));
+        $this->audit->log(['action' => 'financial.entry.settle', 'entity' => 'FinancialEntry', 'entityId' => $id, 'before' => ['settled' => $e->settled], 'after' => ['settled' => true, 'date' => $date, 'accountId' => $accountId]]);
+
+        return $this->get($id);
+    }
+
+    public function unsettle(string $id): array
+    {
+        $e = $this->find($id);
+        if (Js::truthy($e->transferId)) {
+            throw Errors::rule('ENTRY_IS_TRANSFER', 'Transferências são sempre realizadas. Exclua a transferência se necessário.');
+        }
+        if (Js::truthy($e->billId)) {
+            $this->bills->reopen($e->billId);
+
+            return $this->get($id);
+        }
+        FinancialEntry::query()->where('id', $id)->update(['settled' => false, 'settledAt' => null]);
+        $this->audit->log(['action' => 'financial.entry.unsettle', 'entity' => 'FinancialEntry', 'entityId' => $id, 'before' => ['settled' => $e->settled, 'settledAt' => $e->settledAt]]);
+
+        return $this->get($id);
+    }
+
+    /** @param list<UploadFile> $files */
+    public function addAttachments(string $id, array $files): array
+    {
+        $this->find($id);
+        if ($files === []) {
+            throw Errors::field('files', 'Selecione ao menos um arquivo');
+        }
+        $total = array_sum(array_map(static fn (UploadFile $file) => $file->size, $files));
+        $this->limits->reserveStorage($total);
+        $keys = [];
+        try {
+            foreach ($files as $file) {
+                $key = $this->storage->key(Ctx::tenantId(), 'financial-entries').'/'.rawurlencode(Files::safeName(Files::fixFileName($file->originalname)));
+                $this->storage->put($key, $file->buffer, $file->mimetype !== '' ? $file->mimetype : 'application/octet-stream');
+                $keys[] = $key;
+            }
+            Db::tx(function () use ($id, $keys, $files) {
+                $updated = Db::app()->update(
+                    'UPDATE "FinancialEntry" SET "attachmentKeys" = array_cat("attachmentKeys", ?::text[]) WHERE id = ? AND "tenantId" = ? AND "deletedAt" IS NULL',
+                    [Db::arrayParam($keys), $id, Ctx::tenantId()],
+                );
+                if (! $updated) {
+                    throw Errors::notFound('Lançamento não encontrado.');
+                }
+                $this->audit->log(['action' => 'financial.entry.attachments', 'entity' => 'FinancialEntry', 'entityId' => $id, 'after' => ['files' => array_map(static fn (UploadFile $file) => ['name' => Files::fixFileName($file->originalname), 'size' => $file->size], $files)]], 'pgsql');
+            });
+        } catch (Throwable $error) {
+            foreach ($keys as $key) {
+                try {
+                    $this->storage->remove($key);
+                } catch (Throwable) {
+                    // Promise.allSettled do original: a limpeza não mascara o erro principal.
+                }
+            }
+            try {
+                $this->limits->addStorage(-$total);
+            } catch (Throwable $cleanup) {
+                Log::warning('Falha ao reverter uso de armazenamento: '.$cleanup->getMessage());
+            }
+            throw $error;
+        }
+
+        return $this->get($id);
+    }
+
+    public function downloadAttachment(string $id, int $index): Response
+    {
+        $entry = $this->find($id);
+        $key = $entry->attachmentKeys[$index] ?? null;
+        if (! Js::truthy($key)) {
+            throw Errors::notFound('Anexo não encontrado.');
+        }
+
+        return Files::streamDownload($this->storage->get($key), BillingUtil::attachmentName($key));
+    }
+
+    public function removeAttachment(string $id, string $fileId): array
+    {
+        $entry = $this->find($id);
+        $key = null;
+        foreach ($entry->attachmentKeys as $item) {
+            if (self::attachmentId($item) === $fileId) {
+                $key = $item;
+                break;
+            }
+        }
+        if ($key === null) {
+            throw Errors::notFound('Anexo não encontrado.');
+        }
+        $size = $this->storage->size($key);
+        Db::tx(function () use ($id, $entry, $key, $fileId, $size) {
+            // Não sobrescreve um envio/exclusão concorrente nem usa índices que podem ter mudado.
+            $remaining = array_values(array_filter($entry->attachmentKeys, static fn ($item) => $item !== $key));
+            $updated = Db::app()->update(
+                'UPDATE "FinancialEntry" SET "attachmentKeys" = ?::text[] WHERE id = ? AND "tenantId" = ? AND "deletedAt" IS NULL AND "attachmentKeys" = ?::text[]',
+                [Db::arrayParam($remaining), $id, Ctx::tenantId(), Db::arrayParam($entry->attachmentKeys)],
+            );
+            if (! $updated) {
+                throw Errors::conflict('ATTACHMENTS_CHANGED', 'Os anexos foram alterados. Atualize a lista e tente novamente.');
+            }
+            $this->audit->log(['action' => 'financial.entry.attachment.remove', 'entity' => 'FinancialEntry', 'entityId' => $id, 'before' => ['id' => $fileId, 'name' => BillingUtil::attachmentName($key), 'sizeBytes' => $size]], 'pgsql');
+        });
+        $this->limits->addStorage(-($size ?? 0));
+        try {
+            $this->storage->remove($key);
+        } catch (Throwable $error) {
+            Log::error('Não foi possível apagar o arquivo de um anexo financeiro excluído.', ['exception' => $error]);
+        }
+
+        return $this->get($id);
+    }
+
+    // ------------------------------------------------------------------ transferências
+
+    public function createTransfer(array $input): array
+    {
+        $accounts = FinancialAccount::query()->whereIn('id', [$input['fromAccountId'], $input['toAccountId']])->get(['id', 'isActive', 'name'])->keyBy('id');
+        $from = $accounts->get($input['fromAccountId']);
+        $to = $accounts->get($input['toAccountId']);
+        if (! $from) {
+            throw Errors::field('fromAccountId', 'Conta não encontrada');
+        }
+        if (! $to) {
+            throw Errors::field('toAccountId', 'Conta não encontrada');
+        }
+        if (! $from->isActive) {
+            throw Errors::field('fromAccountId', 'Conta inativa');
+        }
+        if (! $to->isActive) {
+            throw Errors::field('toAccountId', 'Conta inativa');
+        }
+        if (! Membership::admin()->where('tenantId', Ctx::tenantId())->where('userId', $input['responsibleId'])->where('isCustomerPortal', false)->first()) {
+            throw Errors::field('responsibleId', 'Responsável não encontrado');
+        }
+        $categoryId = $this->settings->categoryFor(FinancialSettingsService::TRANSFER_CATEGORY);
+        $userId = Ctx::userId();
+        $transfer = Db::tx(function () use ($input, $from, $to, $categoryId, $userId) {
+            $tenantId = Ctx::tenantId();
+            $date = BillingUtil::dateOf($input['date']);
+            $t = Transfer::query()->create(['tenantId' => $tenantId, 'fromAccountId' => $from->id, 'toAccountId' => $to->id, 'date' => $date, 'value' => $input['value'], 'documentNumber' => $input['documentNumber'], 'description' => $input['description'], 'responsibleId' => $input['responsibleId']]);
+            $base = ['tenantId' => $tenantId, 'kind' => 'TRANSFER', 'settled' => true, 'dueDate' => $date, 'settledAt' => $date, 'value' => $input['value'], 'documentNumber' => $input['documentNumber'], 'categoryId' => $categoryId, 'transferId' => $t->id, 'createdById' => $userId];
+            FinancialEntry::insertRows([
+                $base + ['direction' => 'OUT', 'accountId' => $from->id, 'description' => "{$input['description']} (para {$to->name})"],
+                $base + ['direction' => 'IN', 'accountId' => $to->id, 'description' => "{$input['description']} (de {$from->name})"],
+            ]);
+
+            return $t;
+        });
+        $this->audit->log(['action' => 'financial.transfer.create', 'entity' => 'Transfer', 'entityId' => $transfer->id, 'after' => $transfer->toArray()]);
+
+        return $this->getTransfer($transfer->id);
+    }
+
+    public function getTransfer(string $id): array
+    {
+        $t = Transfer::query()->where('id', $id)->first();
+        if (! $t) {
+            throw Errors::notFound('Transferência não encontrada.');
+        }
+        $entries = FinancialEntry::query()->with(self::ENTRY_INCLUDE)->where('transferId', $id)->whereNull('deletedAt')->get();
+
+        return array_merge($t->toArray(), ['entries' => $entries->map(self::entryOut(...))->all()]);
+    }
+
+    public function deleteTransfer(string $id): void
+    {
+        $t = Transfer::query()->where('id', $id)->first();
+        if (! $t) {
+            throw Errors::notFound('Transferência não encontrada.');
+        }
+        Db::tx(function () use ($id) {
+            $tenantId = Ctx::tenantId();
+            FinancialEntry::query()->where('tenantId', $tenantId)->where('transferId', $id)->whereNull('deletedAt')->update(['deletedAt' => Carbon::now()]);
+            Transfer::query()->where('id', $id)->where('tenantId', $tenantId)->delete();
+        });
+        $this->audit->log(['action' => 'financial.transfer.delete', 'entity' => 'Transfer', 'entityId' => $id, 'before' => $t->toArray()]);
+    }
+
+    // ------------------------------------------------------------------ job de recorrência
+
+    /**
+     * Mantém as séries "Repetir mensalmente" materializadas até RECURRING_HORIZON meses à frente.
+     *
+     * @return array{created: int, failed: int}
+     */
+    public function extendRecurring(?DateTimeInterface $now = null): array
+    {
+        $today = BillingUtil::todayIsoSP($now);
+        $horizon = BillingUtil::addMonthsIso($today, self::RECURRING_HORIZON);
+        $groups = FinancialEntry::admin()->where('recurringMonthly', true)->whereNull('deletedAt')->whereNotNull('recurrenceGroupId')
+            ->groupBy('tenantId', 'recurrenceGroupId')->toBase()->get(['tenantId', 'recurrenceGroupId', Database::raw('max("dueDate") as "maxDue"')]);
+        $created = 0;
+        $failed = 0;
+        foreach ($groups as $g) {
+            if (! Js::truthy($g->recurrenceGroupId) || ! Js::truthy($g->maxDue) || strcmp(BillingUtil::isoOf((string) $g->maxDue), $horizon) >= 0) {
+                continue;
+            }
+            // Um grupo com erro persistente não bloqueia os seguintes todos os dias (REL-06).
+            try {
+                $created += Ctx::runAsTenant($g->tenantId, fn () => $this->extendGroup($g->tenantId, $g->recurrenceGroupId, $horizon));
+            } catch (Throwable $e) {
+                $failed++;
+                Log::error("financial.recurring: falha no grupo {$g->recurrenceGroupId}: {$e->getMessage()}");
+            }
+        }
+        if ($created) {
+            Log::info("financial.recurring: $created lançamento(s) gerado(s)");
+        }
+
+        return ['created' => $created, 'failed' => $failed];
+    }
+
+    private function extendGroup(string $tenantId, string $groupId, string $horizon): int
+    {
+        $last = FinancialEntry::query()->where('recurrenceGroupId', $groupId)->whereNull('deletedAt')->orderBy('dueDate', 'desc')->first();
+        if (! $last) {
+            return 0;
+        }
+        $first = FinancialEntry::query()->where('recurrenceGroupId', $groupId)->orderBy('dueDate')->first(['dueDate']);
+        $anchor = BillingUtil::isoOf($first?->dueDate ?? $last->dueDate);
+        $data = [];
+        $k = self::monthsBetween($anchor, BillingUtil::isoOf($last->dueDate)) + 1;
+        $next = BillingUtil::addMonthsIso($anchor, $k);
+        while (strcmp($next, $horizon) <= 0 && count($data) < 120) {
+            $data[] = [
+                'tenantId' => $tenantId,
+                'direction' => $last->direction,
+                'kind' => $last->kind,
+                'settled' => false,
+                'dueDate' => BillingUtil::dateOf($next),
+                'counterpartId' => $last->counterpartId,
+                'description' => $last->description,
+                'value' => $last->value,
+                'documentNumber' => $last->documentNumber,
+                'categoryId' => $last->categoryId,
+                'costCenterId' => $last->costCenterId,
+                'accountId' => $last->accountId,
+                'matterId' => $last->matterId,
+                'recurringMonthly' => true,
+                'recurrenceGroupId' => $last->recurrenceGroupId,
+                'createdById' => $last->createdById,
+            ];
+            $k++;
+            $next = BillingUtil::addMonthsIso($anchor, $k);
+        }
+        if ($data !== []) {
+            FinancialEntry::insertRows($data);
+        }
+
+        return count($data);
+    }
+}

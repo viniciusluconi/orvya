@@ -1,0 +1,726 @@
+{
+  "account_balance": {
+    "name": "building",
+    "char": "\uf0f7"
+  },
+  "account_balance_wallet": {
+    "name": "money",
+    "char": "\uf0d6"
+  },
+  "account_tree": {
+    "name": "sitemap",
+    "char": "\uf0e8"
+  },
+  "add": {
+    "name": "plus",
+    "char": "\uf067"
+  },
+  "add_task": {
+    "name": "calendar",
+    "char": "\uf073"
+  },
+  "apartment": {
+    "name": "building",
+    "char": "\uf0f7"
+  },
+  "archive": {
+    "name": "archive",
+    "char": "\uf187"
+  },
+  "arrow_back": {
+    "name": "arrow-left",
+    "char": "\uf060"
+  },
+  "arrow_downward": {
+    "name": "arrow-down",
+    "char": "\uf063"
+  },
+  "arrow_forward": {
+    "name": "arrow-right",
+    "char": "\uf061"
+  },
+  "arrow_upward": {
+    "name": "arrow-up",
+    "char": "\uf062"
+  },
+  "assignment": {
+    "name": "paste",
+    "char": "\uf0ea"
+  },
+  "attach_file": {
+    "name": "paperclip",
+    "char": "\uf0c6"
+  },
+  "attach_money": {
+    "name": "usd",
+    "char": "\uf155"
+  },
+  "autorenew": {
+    "name": "spinner",
+    "char": "\uf110"
+  },
+  "balance": {
+    "name": "legal",
+    "char": "\uf0e3"
+  },
+  "bar_chart": {
+    "name": "bar-chart",
+    "char": "\uf080"
+  },
+  "block": {
+    "name": "ban-circle",
+    "char": "\uf05e"
+  },
+  "border_color": {
+    "name": "pencil",
+    "char": "\uf040"
+  },
+  "build": {
+    "name": "wrench",
+    "char": "\uf0ad"
+  },
+  "calculate": {
+    "name": "table",
+    "char": "\uf0ce"
+  },
+  "calendar_month": {
+    "name": "calendar",
+    "char": "\uf073"
+  },
+  "calendar_today": {
+    "name": "calendar",
+    "char": "\uf073"
+  },
+  "campaign": {
+    "name": "bullhorn",
+    "char": "\uf0a1"
+  },
+  "cancel": {
+    "name": "remove-sign",
+    "char": "\uf057"
+  },
+  "chat_bubble": {
+    "name": "comment",
+    "char": "\uf075"
+  },
+  "check": {
+    "name": "ok",
+    "char": "\uf00c"
+  },
+  "check_box": {
+    "name": "check-sign",
+    "char": "\uf14a"
+  },
+  "check_box_outline_blank": {
+    "name": "check-empty",
+    "char": "\uf096"
+  },
+  "indeterminate_check_box": {
+    "name": "check-minus",
+    "char": "\uf147"
+  },
+  "check_circle": {
+    "name": "ok-sign",
+    "char": "\uf058"
+  },
+  "checklist": {
+    "name": "tasks",
+    "char": "\uf0ae"
+  },
+  "chevron_left": {
+    "name": "angle-left",
+    "char": "\uf104"
+  },
+  "chevron_right": {
+    "name": "angle-right",
+    "char": "\uf105"
+  },
+  "close": {
+    "name": "remove",
+    "char": "\uf00d"
+  },
+  "cloud_download": {
+    "name": "cloud-download",
+    "char": "\uf0ed"
+  },
+  "comment": {
+    "name": "comment",
+    "char": "\uf075"
+  },
+  "contacts": {
+    "name": "book",
+    "char": "\uf02d"
+  },
+  "content_copy": {
+    "name": "copy",
+    "char": "\uf0c5"
+  },
+  "content_paste": {
+    "name": "paste",
+    "char": "\uf0ea"
+  },
+  "credit_card": {
+    "name": "credit-card",
+    "char": "\uf09d"
+  },
+  "dangerous": {
+    "name": "remove-sign",
+    "char": "\uf057"
+  },
+  "dashboard_customize": {
+    "name": "th-large",
+    "char": "\uf009"
+  },
+  "data_object": {
+    "name": "code",
+    "char": "\uf121"
+  },
+  "delete": {
+    "name": "trash",
+    "char": "\uf014"
+  },
+  "description": {
+    "name": "file-text",
+    "char": "\uf15c"
+  },
+  "desktop_windows": {
+    "name": "desktop",
+    "char": "\uf108"
+  },
+  "dns": {
+    "name": "hdd",
+    "char": "\uf0a0"
+  },
+  "done_outline": {
+    "name": "ok",
+    "char": "\uf00c"
+  },
+  "download": {
+    "name": "download",
+    "char": "\uf01a"
+  },
+  "drafts": {
+    "name": "envelope",
+    "char": "\uf0e0"
+  },
+  "drag_indicator": {
+    "name": "reorder",
+    "char": "\uf0c9"
+  },
+  "draw": {
+    "name": "edit",
+    "char": "\uf044"
+  },
+  "edit": {
+    "name": "pencil",
+    "char": "\uf040"
+  },
+  "edit_calendar": {
+    "name": "calendar",
+    "char": "\uf073"
+  },
+  "edit_note": {
+    "name": "edit",
+    "char": "\uf044"
+  },
+  "error": {
+    "name": "exclamation-sign",
+    "char": "\uf06a"
+  },
+  "event_available": {
+    "name": "calendar",
+    "char": "\uf073"
+  },
+  "filter_alt": {
+    "name": "filter",
+    "char": "\uf0b0"
+  },
+  "filter_alt_off": {
+    "name": "filter",
+    "char": "\uf0b0"
+  },
+  "flag": {
+    "name": "flag",
+    "char": "\uf024"
+  },
+  "folder": {
+    "name": "folder-close",
+    "char": "\uf07b"
+  },
+  "folder_open": {
+    "name": "folder-open",
+    "char": "\uf07c"
+  },
+  "format_align_center": {
+    "name": "align-center",
+    "char": "\uf037"
+  },
+  "format_align_justify": {
+    "name": "align-justify",
+    "char": "\uf039"
+  },
+  "format_align_left": {
+    "name": "align-left",
+    "char": "\uf036"
+  },
+  "format_align_right": {
+    "name": "align-right",
+    "char": "\uf038"
+  },
+  "format_bold": {
+    "name": "bold",
+    "char": "\uf032"
+  },
+  "format_clear": {
+    "name": "eraser",
+    "char": "\uf12d"
+  },
+  "format_italic": {
+    "name": "italic",
+    "char": "\uf033"
+  },
+  "format_list_bulleted": {
+    "name": "list-ul",
+    "char": "\uf0ca"
+  },
+  "format_list_numbered": {
+    "name": "list-ol",
+    "char": "\uf0cb"
+  },
+  "format_underlined": {
+    "name": "underline",
+    "char": "\uf0cd"
+  },
+  "forum": {
+    "name": "comments",
+    "char": "\uf086"
+  },
+  "fullscreen": {
+    "name": "expand",
+    "char": "\uf152"
+  },
+  "fullscreen_exit": {
+    "name": "resize-small",
+    "char": "\uf066"
+  },
+  "gavel": {
+    "name": "legal",
+    "char": "\uf0e3"
+  },
+  "functions": {
+    "name": "superscript",
+    "char": "\uf12b"
+  },
+  "group": {
+    "name": "group",
+    "char": "\uf0c0"
+  },
+  "handshake": {
+    "name": "group",
+    "char": "\uf0c0"
+  },
+  "help": {
+    "name": "question-sign",
+    "char": "\uf059"
+  },
+  "history": {
+    "name": "time",
+    "char": "\uf017"
+  },
+  "how_to_reg": {
+    "name": "ok-sign",
+    "char": "\uf058"
+  },
+  "inbox": {
+    "name": "inbox",
+    "char": "\uf01c"
+  },
+  "info": {
+    "name": "info-sign",
+    "char": "\uf05a"
+  },
+  "inventory_2": {
+    "name": "archive",
+    "char": "\uf187"
+  },
+  "key": {
+    "name": "key",
+    "char": "\uf084"
+  },
+  "keyboard_arrow_down": {
+    "name": "angle-down",
+    "char": "\uf107"
+  },
+  "keyboard_arrow_up": {
+    "name": "angle-up",
+    "char": "\uf106"
+  },
+  "label": {
+    "name": "tag",
+    "char": "\uf02b"
+  },
+  "label_off": {
+    "name": "tag",
+    "char": "\uf02b"
+  },
+  "lan": {
+    "name": "sitemap",
+    "char": "\uf0e8"
+  },
+  "layers": {
+    "name": "copy",
+    "char": "\uf0c5"
+  },
+  "lightbulb": {
+    "name": "lightbulb",
+    "char": "\uf0eb"
+  },
+  "link": {
+    "name": "link",
+    "char": "\uf0c1"
+  },
+  "lock": {
+    "name": "lock",
+    "char": "\uf023"
+  },
+  "login": {
+    "name": "signin",
+    "char": "\uf090"
+  },
+  "logout": {
+    "name": "signout",
+    "char": "\uf08b"
+  },
+  "mail": {
+    "name": "envelope",
+    "char": "\uf0e0"
+  },
+  "manage_accounts": {
+    "name": "user",
+    "char": "\uf007"
+  },
+  "manage_search": {
+    "name": "zoom-in",
+    "char": "\uf00e"
+  },
+  "memory": {
+    "name": "hdd",
+    "char": "\uf0a0"
+  },
+  "menu": {
+    "name": "reorder",
+    "char": "\uf0c9"
+  },
+  "menu_book": {
+    "name": "book",
+    "char": "\uf02d"
+  },
+  "menu_open": {
+    "name": "indent-left",
+    "char": "\uf03b"
+  },
+  "merge": {
+    "name": "code-fork",
+    "char": "\uf126"
+  },
+  "monitor_heart": {
+    "name": "heart",
+    "char": "\uf004"
+  },
+  "more_horiz": {
+    "name": "ellipsis-horizontal",
+    "char": "\uf141"
+  },
+  "more_vert": {
+    "name": "ellipsis-vertical",
+    "char": "\uf142"
+  },
+  "newspaper": {
+    "name": "file-text",
+    "char": "\uf15c"
+  },
+  "notifications": {
+    "name": "bell",
+    "char": "\uf0a2"
+  },
+  "notifications_off": {
+    "name": "bell",
+    "char": "\uf0a2"
+  },
+  "open_in_new": {
+    "name": "external-link",
+    "char": "\uf08e"
+  },
+  "paid": {
+    "name": "usd",
+    "char": "\uf155"
+  },
+  "palette": {
+    "name": "tint",
+    "char": "\uf043"
+  },
+  "pause": {
+    "name": "pause",
+    "char": "\uf04c"
+  },
+  "payments": {
+    "name": "money",
+    "char": "\uf0d6"
+  },
+  "person": {
+    "name": "user",
+    "char": "\uf007"
+  },
+  "person_add": {
+    "name": "user",
+    "char": "\uf007"
+  },
+  "person_off": {
+    "name": "ban-circle",
+    "char": "\uf05e"
+  },
+  "photo_camera": {
+    "name": "camera",
+    "char": "\uf030"
+  },
+  "play_arrow": {
+    "name": "play",
+    "char": "\uf04b"
+  },
+  "play_circle": {
+    "name": "play-sign",
+    "char": "\uf144"
+  },
+  "power": {
+    "name": "bolt",
+    "char": "\uf0e7"
+  },
+  "power_off": {
+    "name": "power-off",
+    "char": "\uf011"
+  },
+  "power_settings_new": {
+    "name": "power-off",
+    "char": "\uf011"
+  },
+  "print": {
+    "name": "print",
+    "char": "\uf02f"
+  },
+  "priority_high": {
+    "name": "exclamation",
+    "char": "\uf12a"
+  },
+  "qr_code": {
+    "name": "qrcode",
+    "char": "\uf029"
+  },
+  "radio_button_unchecked": {
+    "name": "circle",
+    "char": "\uf111"
+  },
+  "receipt_long": {
+    "name": "list-alt",
+    "char": "\uf022"
+  },
+  "refresh": {
+    "name": "refresh",
+    "char": "\uf021"
+  },
+  "remove": {
+    "name": "minus",
+    "char": "\uf068"
+  },
+  "repeat": {
+    "name": "repeat",
+    "char": "\uf01e"
+  },
+  "restart_alt": {
+    "name": "rotate-left",
+    "char": "\uf0e2"
+  },
+  "rocket_launch": {
+    "name": "rocket",
+    "char": "\uf135"
+  },
+  "rss_feed": {
+    "name": "rss",
+    "char": "\uf09e"
+  },
+  "schedule": {
+    "name": "time",
+    "char": "\uf017"
+  },
+  "search": {
+    "name": "search",
+    "char": "\uf002"
+  },
+  "search_off": {
+    "name": "zoom-out",
+    "char": "\uf010"
+  },
+  "send": {
+    "name": "location-arrow",
+    "char": "\uf124"
+  },
+  "settings": {
+    "name": "gear",
+    "char": "\uf013"
+  },
+  "share": {
+    "name": "share-alt",
+    "char": "\uf064"
+  },
+  "shield": {
+    "name": "shield",
+    "char": "\uf132"
+  },
+  "show_chart": {
+    "name": "bar-chart",
+    "char": "\uf080"
+  },
+  "sort": {
+    "name": "sort",
+    "char": "\uf0dc"
+  },
+  "space_dashboard": {
+    "name": "th-large",
+    "char": "\uf009"
+  },
+  "speed": {
+    "name": "dashboard",
+    "char": "\uf0e4"
+  },
+  "star": {
+    "name": "star",
+    "char": "\uf005"
+  },
+  "stars": {
+    "name": "magic",
+    "char": "\uf0d0"
+  },
+  "stop": {
+    "name": "stop",
+    "char": "\uf04d"
+  },
+  "stop_circle": {
+    "name": "stop",
+    "char": "\uf04d"
+  },
+  "storage": {
+    "name": "hdd",
+    "char": "\uf0a0"
+  },
+  "support": {
+    "name": "question-sign",
+    "char": "\uf059"
+  },
+  "swap_horiz": {
+    "name": "exchange",
+    "char": "\uf0ec"
+  },
+  "swap_vert": {
+    "name": "resize-vertical",
+    "char": "\uf07d"
+  },
+  "table_view": {
+    "name": "table",
+    "char": "\uf0ce"
+  },
+  "terminal": {
+    "name": "terminal",
+    "char": "\uf120"
+  },
+  "timer": {
+    "name": "time",
+    "char": "\uf017"
+  },
+  "translate": {
+    "name": "globe",
+    "char": "\uf0ac"
+  },
+  "travel_explore": {
+    "name": "globe",
+    "char": "\uf0ac"
+  },
+  "trending_up": {
+    "name": "signal",
+    "char": "\uf012"
+  },
+  "tune": {
+    "name": "tasks",
+    "char": "\uf0ae"
+  },
+  "undo": {
+    "name": "rotate-left",
+    "char": "\uf0e2"
+  },
+  "unfold_more": {
+    "name": "sort",
+    "char": "\uf0dc"
+  },
+  "upload": {
+    "name": "upload",
+    "char": "\uf01b"
+  },
+  "upload_file": {
+    "name": "cloud-upload",
+    "char": "\uf0ee"
+  },
+  "verified_user": {
+    "name": "shield",
+    "char": "\uf132"
+  },
+  "view_kanban": {
+    "name": "columns",
+    "char": "\uf0db"
+  },
+  "visibility": {
+    "name": "eye-open",
+    "char": "\uf06e"
+  },
+  "visibility_off": {
+    "name": "eye-close",
+    "char": "\uf070"
+  },
+  "warning": {
+    "name": "warning-sign",
+    "char": "\uf071"
+  },
+  "webhook": {
+    "name": "bolt",
+    "char": "\uf0e7"
+  },
+  "work": {
+    "name": "briefcase",
+    "char": "\uf0b1"
+  },
+  "badge": {
+    "name": "user",
+    "char": "\uf007"
+  },
+  "call": {
+    "name": "phone",
+    "char": "\uf095"
+  },
+  "location_on": {
+    "name": "map-marker",
+    "char": "\uf041"
+  },
+  "thumb_up": {
+    "name": "thumbs-up-alt",
+    "char": "\uf087"
+  },
+  "thumb_down": {
+    "name": "thumbs-down-alt",
+    "char": "\uf088"
+  },
+  "thumb_up_filled": {
+    "name": "thumbs-up",
+    "char": "\uf164"
+  },
+  "thumb_down_filled": {
+    "name": "thumbs-down",
+    "char": "\uf165"
+  }
+}

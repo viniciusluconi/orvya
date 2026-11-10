@@ -1,0 +1,126 @@
+import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Autocomplete, Button, DateInput, Field, FormRow, FormStack, Modal, RichTextEditor, SearchableSelect, Spinner, TimeInput, useToast, type AcOption } from '@orvya/ui';
+import type { QuickAddProps } from '@/app/quickAdd';
+import { ErrorCard } from '@/components/ErrorCard';
+import { api, ApiError, errorMessage } from '@/lib/api';
+import { PendingAttachmentsField, uploadPendingAttachments } from './PendingAttachments';
+import { useMe } from '@/lib/auth';
+import { applyApiErrors } from '@/lib/forms';
+import { isCivilDate, splitDateTime, todayIso } from '@/lib/format';
+import { suggest, useMembers } from '@/lib/lookups';
+import { useEditorGuard } from '@/lib/useEditorGuard';
+import { useSingleFlight } from '@/lib/useSingleFlight';
+import { invalidateActivities, type ActivityDetail } from './api';
+
+const VALIDATION = 'Revise os campos indicados';
+
+/** Modal "Registro": mesmo formulário do andamento manual (texto, responsável, data e hora). */
+export default function ActivityRecordModal({ context, onClose }: QuickAddProps) {
+  const editId = context.editId;
+  const detail = useQuery({ queryKey: ['activity', editId], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<ActivityDetail>(`/activities/${editId}`, undefined, { signal }), enabled: !!editId });
+  if (editId && detail.isError) return <Modal open onClose={onClose} title="Editar registro"><ErrorCard error={detail.error} onRetry={() => detail.refetch()} /></Modal>;
+  if (editId && detail.isLoading)
+    return (
+      <Modal open onClose={onClose} title="Editar registro">
+        <Spinner />
+      </Modal>
+    );
+  return <RecordForm context={context} existing={detail.data ?? null} onClose={onClose} />;
+}
+
+function RecordForm({ context, existing, onClose }: { context: QuickAddProps['context']; existing: ActivityDetail | null; onClose: () => void }) {
+  const me = useMe();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const { members } = useMembers();
+  const initial = existing?.startAt ? splitDateTime(existing.startAt) : { date: context.date ?? todayIso(), time: context.time ?? '' };
+  const matterId = existing?.matterId ?? context.matterId;
+  const [matter, setMatter] = useState<AcOption | null>(matterId ? { id: matterId, label: existing?.matter?.title ?? context.matterLabel ?? 'Processo' } : null);
+  const [html, setHtml] = useState(existing?.description ?? '');
+  const [responsibleId, setResponsibleId] = useState(existing?.responsibleId ?? me.user.id);
+  const [day, setDay] = useState<string | null>(initial.date);
+  const [time, setTime] = useState(existing?.allDay ? '' : initial.time);
+
+  const [pendingFiles, setPendingFiles] = useState<File[]>([]);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+
+  const editor = useEditorGuard({ matter, html, responsibleId, day, time, files: pendingFiles.length }, busy);
+  const requestClose = () => editor.close(onClose);
+  const flight = useSingleFlight();
+  const save = () => flight(async () => {
+    const errs: Record<string, string> = {};
+    if (!matter) errs.matterId = 'Obrigatório';
+    if (!html.replace(/<[^>]+>/g, '').trim()) errs.contentHtml = 'Obrigatório';
+    if (!day || !isCivilDate(day)) errs.date = 'Informe uma data válida';
+    if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) errs.time = 'Hora inválida';
+    setErrors(errs);
+    if (Object.keys(errs).length) return toast.error(VALIDATION);
+    setBusy(true);
+    const toastId = toast.loading(existing ? 'Salvando registro…' : 'Adicionando registro…');
+    try {
+      const body = { contentHtml: html, matterId: matter!.id, responsibleId, date: day, time: time || null };
+      const saved = existing
+        ? await api.put<ActivityDetail>(`/activities/records/${existing.id}`, body)
+        : await api.post<ActivityDetail>('/activities/records', body);
+      toast.success(existing ? 'O registro foi atualizado.' : 'O registro foi adicionado.', { id: toastId });
+      if (!existing && pendingFiles.length) {
+        const filesToastId = toast.loading(pendingFiles.length > 1 ? 'Enviando anexos…' : 'Enviando anexo…');
+        try {
+          saved.attachments = await uploadPendingAttachments(saved.id, pendingFiles);
+          toast.success(pendingFiles.length > 1 ? 'Anexos enviados.' : 'Anexo enviado.', { id: filesToastId });
+        } catch (error) {
+          toast.error(`O registro foi adicionado, mas os anexos não foram enviados: ${errorMessage(error)}`, { id: filesToastId });
+        }
+      }
+      qc.setQueryData(['activity', saved.id], saved);
+      invalidateActivities(qc);
+      context.onSaved?.(saved);
+      editor.commit();
+      onClose();
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'VALIDATION_ERROR') setErrors(e.fieldErrors);
+      applyApiErrors(e, null, toast, toastId);
+    } finally {
+      setBusy(false);
+    }
+  });
+
+  return (
+    <Modal
+      open
+      onClose={requestClose}
+      title={existing ? 'Editar registro' : 'Adicionar registro'}
+      footer={
+        <>
+          <Button variant="outline" onClick={requestClose}>Cancelar</Button>
+          <Button loading={busy} onClick={save}>Salvar</Button>
+        </>
+      }
+    >
+      <FormStack>
+        {!matterId && (
+          <Field label="Processo" required error={errors.matterId}>
+            <Autocomplete aria-label="Processo" placeholder="Digite o título ou número do processo" value={matter} onChange={setMatter} load={suggest('matter')} invalid={!!errors.matterId} />
+          </Field>
+        )}
+        <Field label="Registro" required error={errors.contentHtml}>
+          <RichTextEditor value={html} onChange={setHtml} invalid={!!errors.contentHtml} ariaLabel="Texto do registro" />
+        </Field>
+        <FormRow cols={3}>
+          <Field label="Responsável" htmlFor="rec-resp" error={errors.responsibleId}>
+            <SearchableSelect id="rec-resp" value={responsibleId} onChange={(e) => setResponsibleId(e.target.value)} options={members.filter((m) => m.status === 'ACTIVE' || m.userId === responsibleId).map((m) => ({ value: m.userId, label: m.name }))} />
+          </Field>
+          <Field label="Data" required error={errors.date}>
+            <DateInput aria-label="Data" value={day} onChange={setDay} invalid={!!errors.date} />
+          </Field>
+          <Field label="Hora" error={errors.time}>
+            <TimeInput aria-label="Hora" value={time} onChange={setTime} invalid={!!errors.time} />
+          </Field>
+        </FormRow>
+        {!existing && <PendingAttachmentsField files={pendingFiles} onChange={setPendingFiles} disabled={busy} />}
+      </FormStack>
+    </Modal>
+  );
+}

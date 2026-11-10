@@ -1,0 +1,14 @@
+.env
+.git
+**/node_modules
+**/dist
+**/.turbo
+**/.vite
+backend/vendor
+backend/storage/logs
+backend/storage/framework/cache
+backend/storage/framework/sessions
+backend/storage/framework/views
+backend/bootstrap/cache/*.php
+docs
+tests

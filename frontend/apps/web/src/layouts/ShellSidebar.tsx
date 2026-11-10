@@ -1,0 +1,107 @@
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { HEADER_LOGO_WIDTH, Logo, useOverlayFocus, useModalNavigation } from '@orvya/ui';
+import { XIcon } from '@orvya/ui/icons';
+import { Button } from '@orvya/ui/shadcn/button';
+import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarProvider, SidebarTrigger, useSidebar } from '@orvya/ui/shadcn/sidebar';
+import { cn } from '@orvya/ui/lib/utils';
+
+/**
+ * Infraestrutura comum dos shells autenticados (escritório e Super Admin) sobre o `Sidebar` do shadcn.
+ * - A partir de 1024px (`lg`) o menu é fixo e pode ser recolhido para exibir apenas ícones.
+ * - Entre 768px e 1023px ele vira gaveta sobreposta ao conteúdo (abre pelo botão "Abrir menu").
+ * - Abaixo de 768px o próprio `Sidebar` usa `Sheet`.
+ * A lateral ocupa a altura abaixo dos avisos do topo; no desktop, o cabeçalho começa à sua direita.
+ */
+const WIDE = '(min-width: 1024px)';
+const subscribeWide = (change: () => void) => {
+  const media = window.matchMedia?.(WIDE);
+  media?.addEventListener('change', change);
+  return () => media?.removeEventListener('change', change);
+};
+const readWide = () => window.matchMedia?.(WIDE).matches ?? true;
+
+function useWide() {
+  return useSyncExternalStore(subscribeWide, readWide, () => true);
+}
+
+export function ShellProvider({ headerHeight, topOffset = '0px', compact = false, children }: { headerHeight: string; topOffset?: string; compact?: boolean; children: ReactNode }) {
+  const wide = useWide();
+  const [drawer, setDrawer] = useState(false);
+  const [expanded, setExpanded] = useState(true);
+  const sidebarExpanded = expanded && !compact;
+  return (
+    <SidebarProvider
+      open={wide ? sidebarExpanded : drawer}
+      onOpenChange={(open) => { if (wide) setExpanded(open); else setDrawer(open); }}
+      style={{ '--sidebar-width': '220px', '--shell-header-h': headerHeight, '--shell-top-offset': topOffset, '--shell-sidebar-width': wide && !sidebarExpanded ? 'var(--sidebar-width-icon)' : 'var(--sidebar-width)' } as CSSProperties}
+      className="flex-col max-lg:[&_[data-slot=sidebar-gap]]:w-0"
+    >
+      {children}
+    </SidebarProvider>
+  );
+}
+
+/** Botão do menu no cabeçalho; some quando o menu é fixo. */
+export function ShellMenuTrigger({ controls }: { controls: string }) {
+  const { isMobile, open, openMobile } = useSidebar();
+  const wide = useWide();
+  return (
+    <SidebarTrigger
+      className={cn('shrink-0 bg-transparent text-neutral-500 hover:bg-transparent hover:text-neutral-600 active:bg-transparent dark:text-neutral-400 dark:hover:bg-transparent dark:hover:text-neutral-300 dark:active:bg-transparent', open && 'lg:hidden')}
+      aria-label={wide ? 'Expandir menu' : 'Abrir menu'}
+      aria-controls={controls}
+      aria-expanded={isMobile ? openMobile : !wide && open}
+    />
+  );
+}
+
+/** Navegação lateral com o landmark `nav` nomeado, fechando ao navegar. */
+export function ShellSidebar({ id, label, home = '/app/workspace', homeLabel = 'Orvya — Área de trabalho', className, footer, children }: { id: string; label: string; home?: string; homeLabel?: string; className?: string; footer?: ReactNode; children: ReactNode }) {
+  const { isMobile, open, setOpen, setOpenMobile } = useSidebar();
+  const wide = useWide();
+  const drawer = !isMobile && !wide;
+  const nav = useRef<HTMLElement>(null);
+  const { pathname, search } = useLocation();
+  const close = () => { if (isMobile) setOpenMobile(false); else if (!wide) setOpen(false); };
+  const closeRef = useRef(close);
+  closeRef.current = close;
+  useEffect(() => { closeRef.current(); }, [pathname, search]);
+  const navigation = useModalNavigation({ open: drawer && open });
+  useOverlayFocus({ open: navigation.state.active, content: nav, onClose: close, modal: true });
+  return (
+    <>
+      {navigation.state.active && <div aria-hidden className="fixed inset-0 z-40 bg-black/50" onMouseDown={close} />}
+      <Sidebar
+        collapsible={wide ? "icon" : "offcanvas"}
+        className={cn('top-(--shell-top-offset)! z-50 h-[calc(100svh-var(--shell-top-offset))]! group-data-[side=left]:border-r-0', drawer && open && 'shadow-none')}
+        inert={drawer && !navigation.state.active}
+        style={drawer && open && !navigation.state.active ? { display: 'none' } : undefined}
+      >
+        <nav id={id} ref={nav} role={drawer ? 'dialog' : undefined} aria-modal={drawer && open ? true : undefined} data-overlay-layer={navigation.state.active ? '' : undefined} aria-label={label} tabIndex={-1} className={cn('flex min-h-0 w-full flex-1 flex-col border-sidebar-border outline-none md:border-r group-data-[collapsible=icon]:w-full', className)}>
+          <SidebarHeader className="h-[calc(var(--shell-header-h)+8px)] shrink-0 flex-row items-center justify-between px-4 pt-2 pb-0 md:px-6 lg:pr-2 group-data-[collapsible=icon]:hidden">
+            <Link to={home} data-slot="logo-link" className="flex min-w-0 items-center group-data-[collapsible=icon]:hidden" aria-label={homeLabel}>
+              <Logo width={HEADER_LOGO_WIDTH} />
+            </Link>
+            {wide && open && (
+              <SidebarTrigger
+                className="shrink-0 bg-transparent text-neutral-500 hover:bg-transparent hover:text-neutral-600 active:bg-transparent aria-expanded:bg-transparent dark:text-neutral-400 dark:hover:bg-transparent dark:hover:text-neutral-300 dark:active:bg-transparent"
+                aria-label={open ? 'Recolher menu' : 'Expandir menu'}
+                aria-controls={id}
+                aria-expanded={open}
+                title={open ? 'Recolher menu' : 'Expandir menu'}
+              />
+            )}
+            {(isMobile || drawer) && (
+              <Button variant="ghost" size="icon" aria-label="Fechar menu" onClick={close}>
+                <XIcon className="size-5!" />
+              </Button>
+            )}
+          </SidebarHeader>
+          <SidebarContent className="gap-3 px-0 pt-1 pb-4 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:[&_[data-sidebar=menu-button]>span:not([data-slot=icon])]:sr-only group-data-[collapsible=icon]:[&_[data-sidebar=menu-button]]:mx-auto">{children}</SidebarContent>
+          {footer && <SidebarFooter className="p-0 group-data-[collapsible=icon]:hidden">{footer}</SidebarFooter>}
+        </nav>
+      </Sidebar>
+    </>
+  );
+}

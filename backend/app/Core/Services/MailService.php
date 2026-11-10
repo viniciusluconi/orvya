@@ -1,0 +1,300 @@
+<?php
+
+namespace App\Core\Services;
+
+use App\Core\Context\MemberCtx;
+use App\Core\Jobs\JobsService;
+use App\Core\Shared\Permissions;
+use App\Models\Matter;
+use App\Models\Membership;
+use App\Models\OutboundMessage;
+use App\Models\TeamMember;
+use App\Models\UserPreference;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
+use RuntimeException;
+use Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport;
+use Symfony\Component\Mime\Address;
+use Symfony\Component\Mime\Email;
+use Throwable;
+
+/** E-mails transacionais: registro em OutboundMessage, envio por fila e varredura de recuperação. */
+class MailService
+{
+    public const MAX_MAIL_ATTEMPTS = 5;
+
+    private const MAIL_LEASE_MS = 10 * 60_000;
+
+    private const SMTP_DEADLINE_SECONDS = 10;
+
+    public function __construct(private SettingsService $settings, private JobsService $jobs) {}
+
+    /** Registra os handlers de fila; chamado pelo provider do núcleo. */
+    public function registerJobs(): void
+    {
+        $this->jobs->register('mail.send', fn (array $data) => $this->deliver($data));
+        $this->jobs->cron('mail.sweep', '*/5 * * * *', fn () => $this->sweep());
+    }
+
+    public static function outboundMailId(string $dedupeKey): string
+    {
+        return 'mail_'.hash('sha256', $dedupeKey);
+    }
+
+    /** @return array<string, mixed>|null */
+    public function smtpSettings(): ?array
+    {
+        $smtp = (array) config('orvya.smtp');
+        if (! empty($smtp['host'])) {
+            $port = $smtp['port'];
+            $from = preg_match('/^(.*)<(.+)>$/', (string) $smtp['from'], $m) ? [trim($m[1]), trim($m[2])] : ['Orvya', (string) $smtp['from']];
+
+            return [
+                'host' => $smtp['host'], 'port' => $port ?? 587,
+                'security' => $port === 465 ? 'TLS' : ($port === 1025 ? 'NONE' : 'STARTTLS'),
+                'user' => $smtp['user'], 'password' => $smtp['pass'],
+                'fromName' => $from[0], 'fromEmail' => $from[1], 'source' => 'env',
+            ];
+        }
+        $s = $this->settings->get('mail.smtp');
+        if (! is_array($s) || empty($s['host'])) {
+            return null;
+        }
+
+        return array_merge($s, ['password' => ! empty($s['passwordEnc']) ? $this->settings->dec($s['passwordEnc']) : null, 'source' => 'settings']);
+    }
+
+    /** Enfileira um e-mail (registrado em OutboundMessage). @param array<string, mixed> $msg */
+    public function send(array $msg): void
+    {
+        $this->enqueuePersisted($this->persist($msg));
+    }
+
+    /**
+     * Só banco: pode participar do mesmo commit que o evento de domínio.
+     *
+     * @param array{to: string, subject: string, html: string, text?: string, template?: string, tenantId?: string|null, authorization?: array{userId: string, matterId: string, prefKey: string}} $msg
+     */
+    public function persist(array $msg, string $connection = 'admin', ?string $dedupeKey = null): OutboundMessage
+    {
+        $payload = ['html' => $msg['html'], 'text' => $msg['text'] ?? MailTemplates::mailText($msg['html'])];
+        if (! empty($msg['authorization'])) {
+            $payload['authorization'] = $msg['authorization'];
+        }
+        $data = [
+            'tenantId' => $msg['tenantId'] ?? null, 'channel' => 'EMAIL', 'to' => $msg['to'], 'template' => $msg['template'] ?? 'generic',
+            'subject' => $msg['subject'], 'payload' => $payload, 'status' => 'QUEUED',
+        ];
+        if ($dedupeKey) {
+            return OutboundMessage::upsertOne(['id' => self::outboundMailId($dedupeKey)], $data, [], $connection);
+        }
+
+        return OutboundMessage::on($connection)->create($data);
+    }
+
+    /** Chamar somente após o commit; a varredura também encontra registros ainda sem job. */
+    public function enqueuePersisted(OutboundMessage $out): void
+    {
+        if ($out->status === 'SENT') {
+            return;
+        }
+        try {
+            $this->enqueue($out->id, (int) $out->attempts, $out->tenantId);
+        } catch (Throwable $e) {
+            Log::warning("E-mail {$out->id} persistido; fila indisponível: ".$e->getMessage());
+        }
+    }
+
+    private function enqueue(string $id, int $attempts, ?string $tenantId): void
+    {
+        $this->jobs->enqueue('mail.send', array_filter(['outboundId' => $id, '__tenantId' => $tenantId], static fn ($v) => $v !== null), [
+            'jobId' => "mail-$id-$attempts", 'attempts' => self::MAX_MAIL_ATTEMPTS, 'backoff' => ['type' => 'exponential', 'delay' => 30000],
+            // A linha é a fonte de verdade: um job retido bloquearia o jobId e o reenvio da varredura.
+            'removeOnComplete' => true, 'removeOnFail' => true,
+        ]);
+    }
+
+    /** Reconstitui jobs perdidos sem depender de o payload ainda existir no Redis. @return array{queued: int} */
+    public function sweep(): array
+    {
+        $now = Carbon::now();
+        $cursor = null;
+        $queued = 0;
+        for (;;) {
+            $rows = OutboundMessage::admin()->where('channel', 'EMAIL')
+                ->when($cursor, fn ($q) => $q->where(fn ($w) => $w->where('createdAt', '>', $cursor['createdAt'])->orWhere(fn ($e) => $e->where('createdAt', $cursor['createdAt'])->where('id', '>', $cursor['id']))))
+                ->where(function ($q) use ($now) {
+                    $q->where(fn ($w) => $w->where('status', 'QUEUED')->where('createdAt', '<', $now->copy()->subMinutes(2))->where('attempts', '<', self::MAX_MAIL_ATTEMPTS))
+                        ->orWhere(fn ($w) => $w->where('status', 'FAILED')->where('attempts', '<', self::MAX_MAIL_ATTEMPTS)->where(fn ($t) => $t->whereNull('lastAttemptAt')->orWhere('lastAttemptAt', '<', $now->copy()->subSeconds(30))))
+                        ->orWhere(fn ($w) => $w->where('status', 'SENDING')->where('lastAttemptAt', '<', $now->copy()->subMilliseconds(self::MAIL_LEASE_MS)));
+                })
+                ->orderBy('createdAt')->orderBy('id')->limit(200)->get();
+            if ($rows->isEmpty()) {
+                break;
+            }
+            $last = $rows->last();
+            $cursor = ['createdAt' => $last->createdAt, 'id' => $last->id];
+            foreach ($rows as $row) {
+                if ($row->attempts >= self::MAX_MAIL_ATTEMPTS) {
+                    OutboundMessage::admin()->where('id', $row->id)->where('status', $row->status)->where('attempts', $row->attempts)->where('lastAttemptAt', $row->lastAttemptAt)
+                        ->update(['status' => 'FAILED', 'error' => 'Envio interrompido; limite de tentativas atingido.']);
+
+                    continue;
+                }
+                if ($row->status === 'FAILED' && $row->lastAttemptAt && $row->lastAttemptAt->copy()->addMilliseconds(30000 * 2 ** max(0, $row->attempts - 1))->gt($now)) {
+                    continue;
+                }
+                try {
+                    $this->enqueue($row->id, (int) $row->attempts, $row->tenantId);
+                    $queued++;
+                } catch (Throwable $e) {
+                    Log::warning("E-mail {$row->id} aguarda fila: ".$e->getMessage());
+                }
+            }
+            if ($rows->count() < 200) {
+                break;
+            }
+        }
+
+        return ['queued' => $queued];
+    }
+
+    private function transport(array $s): EsmtpTransport
+    {
+        $transport = new EsmtpTransport($s['host'], (int) $s['port'], $s['security'] === 'TLS');
+        if ($s['security'] === 'NONE') {
+            $transport->setAutoTls(false);
+        } elseif ($s['security'] === 'STARTTLS') {
+            $transport->setRequireTls(true);
+        }
+        if (! empty($s['user'])) {
+            $transport->setUsername($s['user']);
+            $transport->setPassword((string) ($s['password'] ?? ''));
+        }
+        $stream = $transport->getStream();
+        if (method_exists($stream, 'setTimeout')) {
+            $stream->setTimeout(self::SMTP_DEADLINE_SECONDS);
+        }
+
+        return $transport;
+    }
+
+    /**
+     * Envio síncrono (usado pelo teste de SMTP e pelo worker).
+     *
+     * @param array<string, mixed> $msg
+     * @param array<string, mixed>|null $override
+     */
+    public function deliver(array $msg, ?array $override = null): void
+    {
+        $owned = null;
+        $contentMissing = false;
+        $delivered = false;
+        $authorization = null;
+        if (! empty($msg['outboundId'])) {
+            $now = Carbon::now();
+            $claim = OutboundMessage::admin()->where('id', $msg['outboundId'])->where('channel', 'EMAIL')->where('attempts', '<', self::MAX_MAIL_ATTEMPTS)
+                ->where(fn ($q) => $q->whereIn('status', ['QUEUED', 'FAILED'])->orWhere(fn ($w) => $w->where('status', 'SENDING')->where('lastAttemptAt', '<', $now->copy()->subMilliseconds(self::MAIL_LEASE_MS))))
+                ->update(['status' => 'SENDING', 'attempts' => \Illuminate\Support\Facades\DB::raw('"attempts" + 1'), 'lastAttemptAt' => $now]);
+            if (! $claim) {
+                return;
+            }
+            $row = OutboundMessage::admin()->findOrFail($msg['outboundId']);
+            $owned = ['id' => $row->id, 'status' => 'SENDING', 'attempts' => $row->attempts, 'lastAttemptAt' => $now];
+            $payload = is_array($row->payload) ? $row->payload : [];
+            if (! empty($payload['authorization'])) {
+                $authorization = ['row' => $row, 'authorization' => $payload['authorization']];
+            }
+            // Jobs anteriores à migração ainda podem carregar o HTML omitido do registro antigo.
+            $html = ($payload['html'] ?? null) === '[html omitido]' ? ($msg['html'] ?? null) : ($payload['html'] ?? null);
+            $contentMissing = ! is_string($html);
+            $msg = ['to' => $row->to, 'subject' => $row->subject ?? '', 'html' => $html ?? '', 'text' => $payload['text'] ?? ($msg['text'] ?? null), 'outboundId' => $row->id];
+        }
+        $update = fn (array $data) => OutboundMessage::admin()->where('id', $owned['id'])->where('status', $owned['status'])->where('attempts', $owned['attempts'])->where('lastAttemptAt', $owned['lastAttemptAt'])->update($data);
+        try {
+            if ($authorization && ! $this->authorizedRecipient($authorization['row'], $authorization['authorization'])) {
+                $update(['status' => 'CANCELED', 'error' => 'Destinatário sem acesso ou com envio por e-mail desativado.']);
+
+                return;
+            }
+            if ($contentMissing) {
+                throw new RuntimeException('Conteúdo do e-mail indisponível para recuperação.');
+            }
+            $s = $override ?? $this->smtpSettings();
+            if (! $s) {
+                throw new RuntimeException('SMTP não configurado');
+            }
+            $email = (new Email)
+                ->from(new Address($s['fromEmail'], (string) ($s['fromName'] ?? '')))
+                ->replyTo(new Address(MailTemplates::MAIL_SUPPORT, 'Suporte Orvya'))
+                ->to($msg['to'])
+                ->subject($msg['subject'])
+                ->html($msg['html'])
+                ->text($msg['text'] ?? MailTemplates::mailText($msg['html']));
+            if (str_contains($msg['html'], 'cid:'.MailTemplates::MAIL_LOGO_CID)) {
+                $email->embedFromPath(resource_path('orvya/brand/orvya-logo.png'), MailTemplates::MAIL_LOGO_CID, 'image/png');
+            }
+            if ($owned) {
+                $email->getHeaders()->addIdHeader('Message-ID', "outbound-{$owned['id']}@orvya.local");
+            }
+            $this->transport($s)->send($email);
+            $delivered = true;
+            if ($owned) {
+                $this->markSent($update);
+            }
+        } catch (Throwable $e) {
+            // Depois do SMTP aceitar, FAILED com nova tentativa reenviaria a mensagem: só a baixa SENT falhou.
+            if ($delivered) {
+                Log::error("E-mail {$owned['id']} enviado, mas a baixa SENT falhou: ".$e->getMessage());
+
+                return;
+            }
+            if ($owned) {
+                $update(['status' => 'FAILED', 'error' => mb_substr($e->getMessage(), 0, 2000)]);
+            }
+            throw $e;
+        }
+    }
+
+    private function markSent(callable $update): void
+    {
+        for ($attempt = 0; ; $attempt++) {
+            try {
+                $update(['status' => 'SENT', 'sentAt' => Carbon::now(), 'error' => null]);
+
+                return;
+            } catch (Throwable $e) {
+                if ($attempt >= 2) {
+                    throw $e;
+                }
+                usleep(1000000 * 2 ** $attempt);
+            }
+        }
+    }
+
+    /** @param array{userId: string, matterId: string, prefKey: string} $authorization */
+    private function authorizedRecipient(OutboundMessage $row, array $authorization): bool
+    {
+        if (! $row->tenantId) {
+            return false;
+        }
+        $tenantId = $row->tenantId;
+        ['userId' => $userId, 'matterId' => $matterId, 'prefKey' => $prefKey] = $authorization;
+        $member = Membership::admin()->where('tenantId', $tenantId)->where('userId', $userId)->where('status', 'ACTIVE')->where('isCustomerPortal', false)
+            ->whereHas('user', fn ($q) => $q->where('isActive', true)->where('email', $row->to))
+            ->whereHas('tenant', fn ($q) => $q->whereNull('deletedAt')->whereIn('status', ['ACTIVE', 'TRIAL']))
+            ->with('tenant:id,status,trialEndsAt')->first();
+        $matter = Matter::admin()->where('id', $matterId)->where('tenantId', $tenantId)->whereNull('deletedAt')->first();
+        $preference = UserPreference::admin()->where('userId', $userId)->first(['notificationPrefs']);
+        $prefs = is_array($preference?->notificationPrefs) ? ($preference->notificationPrefs['email'] ?? null) : null;
+        if (! $member || ! $matter || ! \App\Core\Shared\NotificationPrefs::emailPrefEnabled($prefs, $prefKey)) {
+            return false;
+        }
+        if ($member->tenant->status === 'TRIAL' && $member->tenant->trialEndsAt && $member->tenant->trialEndsAt->lt(Carbon::now())) {
+            return false;
+        }
+        $team = $matter->teamId ? TeamMember::admin()->where('tenantId', $tenantId)->where('userId', $userId)->where('teamId', $matter->teamId)->first(['teamId']) : null;
+
+        return Permissions::canViewMatter(MemberCtx::from($member, $team ? [$team->teamId] : []), $matter);
+    }
+}

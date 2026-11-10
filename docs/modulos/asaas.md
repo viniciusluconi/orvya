@@ -1,0 +1,75 @@
+# Módulo Asaas
+
+Porte de `orvya-main/apps/api/src/modules/asaas` (NestJS 11 + Prisma) para `backend/app/Modules/Asaas` (Laravel 13 / PHP 8.4).
+
+## Arquivos
+
+| Original | Novo |
+| --- | --- |
+| `asaas.client.ts` | `AsaasClient.php` (+ `AsaasUpstreamError.php` para `network`/`ambiguous`) |
+| `asaas.gateway.ts` (interface, `ASAAS_CAPABILITIES`) | `AsaasGateway.php` |
+| `asaas.gateway.ts` (`RealAsaasGateway`) | `RealAsaasGateway.php` |
+| `asaas.gateway.ts` (`SimulatedAsaasGateway`, D-08) | `SimulatedAsaasGateway.php` (Redis `asaas:sim:<escopo>:*`) |
+| `asaas.service.ts` | `AsaasService.php` (`PLATFORM_WEBHOOK_EVENTS`, `TENANT_WEBHOOK_EVENTS` como constantes) |
+| `webhooks.service.ts` | `WebhooksService.php` (`parseAsaasDate` e `MAX_WEBHOOK_ATTEMPTS` estáticos) |
+| `webhooks.controller.ts` | `AsaasWebhooksController.php` |
+| `tenant-asaas.service.ts` | `TenantAsaasService.php` (`simulatedPayload` estático) |
+| `tenant-asaas.controller.ts` | `TenantAsaasController.php` |
+| `tenant-charges.service.ts` | `TenantChargesService.php` (`chargesCacheVersionKey` estático) |
+| `tenant-charges.controller.ts` | `TenantChargesController.php` |
+| `asaas.module.ts` + registros de `onModuleInit`/construtor | `AsaasModule.php` |
+| schemas de `packages/shared/src/schemas/subscription.ts` (parte A2) e rótulos `CHARGE_*`, `CARNET_STATUS_LABEL` | `Schemas.php` |
+| rotas | `routes.php` |
+| `asaas.gateway.test.ts`, `test/asaas.api.test.ts`, `test/asaas-tenant-recovery.api.test.ts`, `test/webhook-concurrency.api.test.ts` | `tests/Feature/AsaasTest.php` |
+| `test/tenant-charges.api.test.ts` | `tests/Feature/AsaasTenantChargesTest.php` |
+| (auxiliares de teste) | `tests/Feature/AsaasFixtures.php` |
+
+Os cinco arquivos deixados pelo agente anterior (`AsaasClient`, `AsaasGateway`, `AsaasUpstreamError`, `RealAsaasGateway`, `SimulatedAsaasGateway`) foram conferidos contra o original e mantidos sem alteração; os testes abaixo os exercitam.
+
+## Rotas (54, conferidas contra `docs/inventario/rotas.json`: mesmos método e caminho, nenhuma sobrando ou faltando)
+
+- `AsaasWebhooksController` (`#[PublicRoute]`, `#[SkipCsrf]`, todas 200): `POST webhooks/asaas`, `POST webhooks/asaas/platform`, `POST webhooks/asaas/tenant/{tenantId}`.
+- `TenantAsaasController` (`#[RequireOffice('financial.access')]`, 28): `accounts/{id}/charge-provider` e o sinônimo `accounts/{id}/asaas` (GET, PUT, DELETE 204, `test` 200, `connect` 200, `settings` PUT, `webhook/verify` 200); `entries/{id}/charge` e `bills/{id}/charge` com o sinônimo `asaas-charge` (POST 201, GET, DELETE 204) e `.../charge/simulate-payment` (200). Credenciamento exige administrador do escritório, depois da validação do corpo, como no original.
+- `TenantChargesController` (`#[RequireOffice('financial.access')]`, 23): `financial/charges` (`summary`, lista, `export` CSV, `boletos` PDF inline com `X-Boletos-Indisponiveis`, `municipal-services`, `sync` GET/POST, `{id}/link-entry`, POST, `bulk-delete`, `carnets/{carnetId}` + `cancel`/`notes`/`resend`, `{id}/detail`/`settle`/`due-date`/`notes`/`resend`, PUT/DELETE `{id}`, `{id}/invoice` GET/POST), na ordem do controller.
+
+## Jobs e crons (`AsaasModule`)
+
+- `asaas.webhook.process` (handler `WebhooksService::process`), enfileirado por `ingest` com `jobId: whk-<id>`, `delay: 15000`, `attempts: 8`, `backoff: exponential 30000`.
+- `asaas.webhook.sweep` `*/5 * * * *`; `asaas.keepalive` `0 6 * * 1`.
+- `WebhooksService` é singleton; `AsaasModule` registra o processador `TENANT`. O `PLATFORM` é registrado pelo `SubscriptionModule` (outro módulo), que carrega antes na lista de `App\Core\Modules`.
+
+## Critérios de conclusão
+
+- Mesma rota, mesmos decorators, mesmo JSON e mensagens; conferido por teste de registro e pelos testes de fluxo.
+- Modo simulado só com `orvya.node_env !== 'production'` e `orvya.asaas.simulation_enabled`; em produção sem chave: `DISCONNECTED`, `BILLING_DISCONNECTED`/`SIMULATION_DISABLED` (testado).
+- Nenhuma chamada real: `Http::preventStrayRequests()` em todos os testes do módulo; o Asaas e o serviço engine respondem por `Http::fake`.
+- Segredos: chave da plataforma com `Crypto` (v1); chave da conta com AES-256-GCM, formato `v1:` e AAD `FinancialAccount:{id}:{tenantId}`, rotação por `ENCRYPTION_KEY_PREVIOUS` (testado). Token do webhook só como sha256.
+- Webhooks idempotentes (`WebhookEvent` único por provider+externalId), claim atômico, CAS por `attempts` + `lastAttemptAt` em milissegundos, guarda de ordem e estorno terminal (testados).
+
+## Testes executados (resultado real, 09/11/2026)
+
+`docker compose --project-directory orvya-php run --rm --no-deps setup php artisan test tests/Feature/<arquivo>`:
+
+| Arquivo | Resultado |
+| --- | --- |
+| `tests/Feature/AsaasTest.php` | 51 passed (325 assertions) |
+| `tests/Feature/AsaasTenantChargesTest.php` | 13 passed (149 assertions) |
+| `tests/Feature/InstallTest.php` | 13 passed (121 assertions), já com a classe real `AsaasClient` (o substituto de `AcessoDoubles.php` deixa de ser declarado) |
+
+Cobertura dos testes: token e IP (allowlist por faixa) dos webhooks, 3 entregas → 1 evento, payload inválido, datas de Brasília, opções do job, falha ao enfileirar, 8 tentativas → FAILED e reprocessamento, sweep (recebido antigo e lease expirada), lease perdida (CAS), cliente HTTP (headers, 401/404/429/4xx, repetição só em GET, POST ambíguo, JSON inválido), criação ambígua resolvida por externalReference, paginação de assinatura, DELETE idempotente, `saveWebhook` mantendo o e-mail, simulação × produção, precedência env > banco, referência de outro ambiente, gateway simulado (parcelas, ciclo seguinte), fluxo A2 completo (credenciamento simulado e real com Http::fake, boleto/PIX, baixa por webhook com tarifa e alerta, fatura, cancelamento, isolamento 404, permissões, validação), keepalive, ordem de eventos do escritório e da plataforma (até o `BillingEventsService` real), adoção da cobrança órfã após falha do commit, Financeiro › Cobranças (lista, filtros, ordenação, resumo, edição, remoção em lote, CSV, NFS-e, boletos simulados e reais com restrição de host, recursos indisponíveis no Asaas) e Efí simulada pelas rotas deste módulo (troca de provedor bloqueada, carnê em uma linha, detalhe, vencimento, baixa, anotação, reenvio, sincronização e cancelamento).
+
+## Divergências
+
+- **Renovação da lease (heartbeat de 30 s)** (decisão mantida na revisão funcional, REV-022): o PHP não tem timer concorrente no mesmo processo; o handler roda sem renovar `lastAttemptAt`. O CAS por `attempts` + `lastAttemptAt` foi mantido, e o sweep só retoma eventos `PROCESSING` parados há mais de 10 minutos. Um handler que leve mais de 10 minutos pode ser retomado por outro worker (no original, não).
+- **`inline: true`** (`setImmediate`): o processamento roda em `app()->terminating`, depois de a resposta ser enviada (FPM) e uma única vez por evento. Fora de requisição HTTP (worker/console) fica com a fila e o sweep.
+- **Boletos em lote**: a junção dos PDFs e o boleto simulado são feitos pelo serviço engine (`POST /v1/pdf/boletos`); `failed` concatena primeiro os ids que falharam no download e depois os que o engine não conseguiu ler (no original, na ordem de iteração).
+- **Concorrência real** (dois processos com `FOR UPDATE` bloqueado, `lockDatabaseRows` do original) não foi reproduzida: os testes correspondentes rodam em sequência e conferem a regra de ordem e a tarifa única.
+- Defeito do original reproduzido: em `keepalive`, sem simulação e sem chave da plataforma, `platform()` lança `BILLING_DISCONNECTED` fora do `catch` e o cron falha (testado em `test_keepalive_em_producao_sem_chave_propaga_billing_disconnected_como_o_original`).
+- **Valor recebido do honorário no webhook** (REV-019, decisão): o original grava `(Number(h.value) * ratio).toFixed(2)` em ponto flutuante no webhook e `fromCents(Math.round(cents(h.value) * ratio))` na baixa manual, que divergem em R$ 0,01 (ex.: 10,10 com 5% retido: 9,59 no webhook, 9,60 na baixa). Aqui os dois caminhos usam centavos com arredondamento meio para cima (`BillingUtil::receivedValue`), o valor da baixa manual.
+- **Confirmado e depois recebido** (REV-007, defeito do original corrigido): com a cobrança já baixada, um evento de status de precedência maior (`CONFIRMED` → `RECEIVED`, no cartão ou na Efí) só atualiza `chargeStatus`, sem repetir baixa, tarifa nem alerta. No original o status ficava `CONFIRMED` e a conciliação dos escritórios o "corrigia" em toda execução.
+- **Webhook em formulário** (REV-021): em `/api/v1/webhooks` o corpo `x-www-form-urlencoded` é lido como o `urlencoded({ extended: false })` do original (`Qs::parsePlain`): `payment[id]` fica como chave literal.
+- `Schemas::checkAdjustments` usa `fdiv` para que `installmentCount: 0` produza erro de validação (como o `Infinity` do JS) em vez de `DivisionByZeroError`.
+
+## Pendências
+
+- Nenhuma rota do módulo sem implementação. O teste de concorrência com dois processos simultâneos fica sem equivalente automatizado (ver Divergências).

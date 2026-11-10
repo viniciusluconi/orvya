@@ -1,0 +1,214 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Core\Services\RateLimitService;
+use App\Core\Services\SettingsService;
+use App\Core\Support\Crypto;
+use App\Models\GlobalSetting;
+use App\Models\Membership;
+use App\Models\PendingSignup;
+use App\Models\Plan;
+use App\Models\PlanPrice;
+use App\Models\Session;
+use App\Models\Subscription;
+use App\Models\Tenant;
+use App\Models\User;
+use App\Models\UserPreference;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB as Database;
+use Tests\TestCase;
+
+class SignupTest extends TestCase
+{
+    use AcessoFixtures;
+
+    /** Limpa os contadores por chave de cadastro: os testes criam vários cadastros no mesmo IP. */
+    private function limparLimites(): void
+    {
+        foreach (['signup:ip:', 'signup:resend:', 'signup:verify:'] as $prefix) {
+            app(RateLimitService::class)->resetPrefix($prefix);
+        }
+    }
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->limparLimites();
+    }
+
+    /** @return array<string, mixed> */
+    private function iniciar(array $extra = []): array
+    {
+        $input = $extra + ['name' => 'Pessoa Nova', 'officeName' => 'Novo escritório '.self::uid(), 'email' => 'verificacao-'.self::uid().'@teste.local', 'gender' => 'FEMALE', 'password' => 'Senha-Bem-Segura-2026!', 'attribution' => ['sources' => ['INSTAGRAM', 'REFERRAL', 'OTHER'], 'other' => 'Podcast jurídico']];
+        $agent = AcessoAgent::guest($this);
+        $response = $agent->post('/auth/signup', $input);
+        $response->assertStatus(201);
+
+        return ['agent' => $agent, 'input' => $input, 'token' => (string) $response->json('token'), 'response' => $response];
+    }
+
+    public function test_exige_confirmacao_antes_de_criar_conta_e_escritorio(): void
+    {
+        ['agent' => $agent, 'input' => $input, 'token' => $token, 'response' => $response] = $this->iniciar();
+        $keys = array_keys($response->json());
+        sort($keys);
+        $this->assertSame(['email', 'expiresAt', 'resendAt', 'token'], $keys);
+        $agent->get('/auth/me')->assertStatus(401);
+        $this->assertNull(User::admin()->where('email', $input['email'])->first());
+        $this->assertNull(Tenant::admin()->where('name', $input['officeName'])->first());
+        $code = $this->codigoEnviado($input['email'], 'signup-verification');
+        $invalid = $code === '000000' ? '111111' : '000000';
+        $agent->post('/auth/signup/verify', ['token' => $token, 'code' => $invalid])->assertStatus(422)->assertJsonPath('error.code', 'SIGNUP_CODE_INVALID');
+        $agent->get('/auth/me')->assertStatus(401);
+        $result = $agent->post('/auth/signup/verify', ['token' => $token, 'code' => $code]);
+        $result->assertOk()->assertJsonPath('redirectTo', '/app/workspace');
+        $this->assertContains('CompleteRegistration', array_column($result->json('conversions'), 'event_name'));
+        $me = $agent->get('/auth/me')->assertOk()->json();
+        $this->assertSame([$input['email'], 'FEMALE', true], [$me['user']['email'], $me['user']['gender'], $me['user']['welcomeOabPending']]);
+        $this->assertSame('COORDINATOR', $me['membership']['profile']);
+        $this->assertSame('TRIAL', $me['tenant']['status']);
+        $user = User::admin()->where('email', $input['email'])->firstOrFail();
+        $this->assertNotNull($user->emailVerifiedAt);
+        $this->assertSame($input['attribution']['sources'], $user->signupSources);
+        $this->assertSame('Podcast jurídico', $user->signupSourceOther);
+        $this->assertStringStartsWith('$argon2id$', $user->passwordHash);
+        $this->assertNotNull($user->passwordChangedAt);
+        $this->assertSame($me['tenant']['id'], $user->lastTenantId);
+        $this->assertNotNull(UserPreference::admin()->find($user->id));
+        // Reconfirmação com o mesmo código é idempotente e não cria outro escritório.
+        $replay = AcessoAgent::guest($this)->post('/auth/signup/verify', ['token' => $token, 'code' => $code]);
+        $replay->assertOk()->assertJsonPath('redirectTo', '/login?signup=confirmed');
+        $this->assertSame(1, Tenant::admin()->where('name', $input['officeName'])->count());
+    }
+
+    public function test_reenvio_respeita_intervalo_corrige_email_e_invalida_codigo_anterior(): void
+    {
+        ['agent' => $agent, 'input' => $input, 'token' => $token] = $this->iniciar();
+        $old = $this->codigoEnviado($input['email'], 'signup-verification');
+        $tokenHash = Crypto::sha256($token);
+        $agent->post('/auth/signup/resend', ['token' => $token])->assertStatus(429)->assertJsonPath('error.code', 'SIGNUP_RESEND_WAIT');
+        PendingSignup::admin()->where('tokenHash', $tokenHash)->update(['sentAt' => Carbon::now()->subSeconds(61)]);
+        $corrected = 'correto-'.self::uid().'@teste.local';
+        $resent = $agent->post('/auth/signup/resend', ['token' => $token, 'email' => $corrected]);
+        $resent->assertOk()->assertJsonPath('email', $corrected);
+        $new = $this->codigoEnviado($corrected, 'signup-verification');
+        if ($old !== $new) {
+            $agent->post('/auth/signup/verify', ['token' => $token, 'code' => $old])->assertStatus(422);
+        }
+        $agent->post('/auth/signup/verify', ['token' => $token, 'code' => $new])->assertOk();
+        $agent->get('/auth/me')->assertJsonPath('user.email', $corrected);
+        $this->assertNull(User::admin()->where('email', $input['email'])->first());
+    }
+
+    public function test_expira_e_bloqueia_depois_de_cinco_erros(): void
+    {
+        ['agent' => $agent, 'input' => $input, 'token' => $token] = $this->iniciar();
+        $tokenHash = Crypto::sha256($token);
+        $code = $this->codigoEnviado($input['email'], 'signup-verification');
+        PendingSignup::admin()->where('tokenHash', $tokenHash)->update(['expiresAt' => Carbon::now()->subMillisecond()]);
+        $agent->post('/auth/signup/verify', ['token' => $token, 'code' => $code])->assertStatus(422)->assertJsonPath('error.code', 'SIGNUP_CODE_EXPIRED');
+        PendingSignup::admin()->where('tokenHash', $tokenHash)->update(['expiresAt' => Carbon::now()->addMinutes(15)]);
+        $wrong = $code === '000000' ? '111111' : '000000';
+        for ($i = 0; $i < 6; $i++) {
+            $agent->post('/auth/signup/verify', ['token' => $token, 'code' => $wrong])->assertStatus(422);
+        }
+        $this->assertSame(5, PendingSignup::admin()->where('tokenHash', $tokenHash)->value('attempts'));
+        $agent->post('/auth/signup/verify', ['token' => $token, 'code' => $code])->assertStatus(422)->assertJsonPath('error.code', 'SIGNUP_CODE_LOCKED');
+        $agent->get('/auth/me')->assertStatus(401);
+    }
+
+    public function test_cadastro_aceita_genero_complementar_e_persiste_na_sessao(): void
+    {
+        foreach (['MALE', 'FEMALE'] as $gender) {
+            $this->limparLimites();
+            $input = ['officeName' => 'Escritório '.self::uid(), 'name' => 'Pessoa', 'email' => 'cadastro-'.self::uid().'@teste.local', 'password' => 'Senha-Cadastro-Segura-2026!'];
+            $agent = AcessoAgent::guest($this);
+            $agent->post('/auth/signup', $input)->assertStatus(201);
+            $agent->get('/auth/me')->assertStatus(401);
+            $created = $agent->post('/auth/signup', $input + ['gender' => $gender, 'attribution' => ['sources' => ['GOOGLE'], 'other' => '']]);
+            $created->assertStatus(201);
+            $agent->post('/auth/signup/verify', ['token' => $created->json('token'), 'code' => $this->codigoEnviado($input['email'], 'signup-verification')])->assertOk();
+            $me = $agent->get('/auth/me')->assertOk();
+            $this->assertSame($gender, $me->json('user.gender'));
+            $this->assertSame('COORDINATOR', $me->json('membership.profile'));
+        }
+    }
+
+    public function test_validacoes_de_cadastro(): void
+    {
+        $guest = AcessoAgent::guest($this);
+        $r = $guest->post('/auth/signup', ['name' => 'P', 'email' => 'x', 'password' => '123']);
+        $r->assertStatus(422);
+        $fields = array_column($r->json('error.details.fieldErrors'), 'message', 'path');
+        $this->assertSame('Informe seu nome.', $fields['name']);
+        $this->assertSame('E-mail inválido.', $fields['email']);
+        $this->assertSame('A senha deve ter pelo menos 6 caracteres.', $fields['password']);
+        $o = $guest->post('/auth/signup', ['name' => 'Pessoa', 'email' => 'a'.self::uid().'@teste.local', 'password' => 'Senha-2026!', 'attribution' => ['sources' => ['OTHER'], 'other' => 'x']]);
+        $o->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'attribution.other');
+        $g = $guest->post('/auth/signup', ['name' => 'Pessoa', 'email' => 'a'.self::uid().'@teste.local', 'password' => 'Senha-2026!', 'gender' => 'OUTRO']);
+        $g->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.message', 'Selecione masculino ou feminino.');
+    }
+
+    public function test_email_existente_e_convidado_nao_aceito_assumindo_identidade(): void
+    {
+        ['email' => $email] = $this->escritorio();
+        AcessoAgent::guest($this)->post('/auth/signup', ['name' => 'Pessoa', 'email' => $email, 'password' => 'Senha-2026!'])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.message', 'Este e-mail já possui cadastro. Entre com sua senha.');
+
+        // Pré-registro por convite de terceiro: o e-mail comprovado no cadastro assume a identidade e os convites seguem pendentes.
+        $office = $this->escritorio();
+        $invited = 'pre-'.self::uid().'@teste.local';
+        $office['agent']->post('/office/members', ['name' => 'Pré Registrado', 'email' => $invited, 'profile' => 'COLLABORATOR'])->assertStatus(201);
+        $this->limparLimites();
+        ['agent' => $agent, 'token' => $token] = $this->iniciar(['email' => $invited]);
+        $agent->post('/auth/signup/verify', ['token' => $token, 'code' => $this->codigoEnviado($invited, 'signup-verification')])->assertOk();
+        $user = User::admin()->where('email', $invited)->firstOrFail();
+        $this->assertStringStartsWith('$argon2id$', $user->passwordHash);
+        $this->assertSame(1, Tenant::admin()->where('ownerUserId', $user->id)->count());
+        $this->assertSame('INVITED', Membership::admin()->where('userId', $user->id)->where('tenantId', $office['tenant']->id)->value('status'));
+    }
+
+    public function test_avaliacao_desativada_usa_oferta_gratuita_ou_deixa_aguardando_plano(): void
+    {
+        $settings = app(SettingsService::class);
+        $fallback = 'FREE_'.strtoupper(self::uid());
+        Database::connection('admin')->beginTransaction();
+        try {
+            $plan = Plan::admin()->create(['code' => $fallback, 'name' => 'Gratuito', 'maxUsers' => 1, 'storageBytes' => 1, 'monitoredLawsuits' => 0, 'publicationNames' => 0, 'features' => new \stdClass]);
+            PlanPrice::admin()->create(['planId' => $plan->id, 'cycle' => 'MONTHLY', 'value' => '0']);
+            $settings->set('signup.trialEnabled', false);
+            $settings->set('billing.general', ['trialFallbackPlanCode' => $fallback]);
+            $this->limparLimites();
+            ['agent' => $agent, 'input' => $input, 'token' => $token] = $this->iniciar();
+            $agent->post('/auth/signup/verify', ['token' => $token, 'code' => $this->codigoEnviado($input['email'], 'signup-verification')])->assertOk();
+            $tenant = Tenant::admin()->where('name', $input['officeName'])->firstOrFail();
+            $this->assertSame('ACTIVE', $tenant->status);
+            $this->assertNull($tenant->trialEndsAt);
+            $this->assertSame($plan->id, Subscription::admin()->where('tenantId', $tenant->id)->value('planId'));
+
+            GlobalSetting::admin()->where('key', 'billing.general')->delete();
+            $settings->invalidate('billing.general');
+            $this->limparLimites();
+            ['agent' => $agent2, 'input' => $input2, 'token' => $token2] = $this->iniciar();
+            $agent2->post('/auth/signup/verify', ['token' => $token2, 'code' => $this->codigoEnviado($input2['email'], 'signup-verification')])->assertOk();
+            $sem = Tenant::admin()->where('name', $input2['officeName'])->firstOrFail();
+            $this->assertSame('TRIAL', $sem->status);
+            $this->assertEqualsWithDelta(0, $sem->trialEndsAt->getTimestamp() - time(), 5);
+        } finally {
+            Database::connection('admin')->rollBack();
+            $settings->invalidate('signup.trialEnabled', 'billing.general');
+        }
+    }
+
+    public function test_sessao_criada_e_cookie_na_confirmacao(): void
+    {
+        ['agent' => $agent, 'input' => $input, 'token' => $token] = $this->iniciar();
+        $r = $agent->post('/auth/signup/verify', ['token' => $token, 'code' => $this->codigoEnviado($input['email'], 'signup-verification')]);
+        $r->assertOk();
+        $user = User::admin()->where('email', $input['email'])->firstOrFail();
+        $this->assertSame(1, Session::admin()->where('userId', $user->id)->count());
+        $this->assertArrayHasKey('orvya_sid', $agent->cookies);
+        $this->assertSame($user->id, Session::admin()->find(Crypto::sha256($agent->cookies['orvya_sid']))->userId);
+        $this->assertSame('tenant.signup', \App\Models\AuditLog::admin()->where('entityId', Membership::admin()->where('userId', $user->id)->value('tenantId'))->where('action', 'tenant.signup')->value('action'));
+    }
+}

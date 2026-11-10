@@ -1,0 +1,42 @@
+{
+  "name": "@orvya/shared",
+  "version": "1.0.0",
+  "private": true,
+  "sideEffects": false,
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsc -p tsconfig.json --watch",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:cov": "vitest run --coverage"
+  },
+  "dependencies": {
+    "zod": "^4.6.6",
+    "decimal.js": "^10.6.0"
+  },
+  "devDependencies": {
+    "typescript": "~5.6.3",
+    "vitest": "4.1.12",
+    "@vitest/coverage-v8": "4.1.12"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./calc/*": {
+      "types": "./dist/calc/*.d.ts",
+      "default": "./dist/calc/*.js"
+    }
+  },
+  "typesVersions": {
+    "*": {
+      "calc/*": [
+        "dist/calc/*"
+      ]
+    }
+  }
+}

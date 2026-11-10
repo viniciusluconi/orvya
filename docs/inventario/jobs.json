@@ -1,0 +1,512 @@
+[
+ {
+  "kind": "register",
+  "name": "mail.send",
+  "pattern": null,
+  "file": "apps/api/src/core/mail.service.ts"
+ },
+ {
+  "kind": "cron",
+  "name": "mail.sweep",
+  "pattern": "*/5 * * * *",
+  "file": "apps/api/src/core/mail.service.ts"
+ },
+ {
+  "kind": "enqueue",
+  "name": "mail.send",
+  "opts": ", { outboundId: id, __tenantId: tenantId ?? undefined }, { jobId: `mail-${id}-${attempts}`, attempts: MAX_MAIL_ATTEMPTS, backoff: { type: 'exponential', delay: 30000 }, // A linha é a fonte de verdade. Job terminal retido bloquearia o jobId e o sweep não reenfileiraria // um envio que falhou antes d",
+  "file": "apps/api/src/core/mail.service.ts"
+ },
+ {
+  "kind": "cron",
+  "name": "acquisition.deliver",
+  "pattern": "* * * * *",
+  "file": "apps/api/src/modules/acquisition/acquisition.service.ts"
+ },
+ {
+  "kind": "cron",
+  "name": "acquisition.expire",
+  "pattern": "15 * * * *",
+  "file": "apps/api/src/modules/acquisition/acquisition.service.ts"
+ },
+ {
+  "kind": "cron",
+  "name": "activities.recurrence",
+  "pattern": "10 0 * * *",
+  "file": "apps/api/src/modules/activities/activity-jobs.service.ts"
+ },
+ {
+  "kind": "cron",
+  "name": "activities.overdue",
+  "pattern": "0 7 * * *",
+  "file": "apps/api/src/modules/activities/activity-jobs.service.ts"
+ },
+ {
+  "kind": "cron",
+  "name": "activities.alerts",
+  "pattern": "*/5 * * * *",
+  "file": "apps/api/src/modules/activities/activity-jobs.service.ts"
+ },
+ {
+  "kind": "cron",
+  "name": "alerts.dailyDigest",
+  "pattern": "30 6 * * *",
+  "file": "apps/api/src/modules/activities/activity-jobs.service.ts"
+ },
+ {
+  "kind": "cron",
+  "name": "activities.trash.purge",
+  "pattern": "30 4 * * *",
+  "file": "apps/api/src/modules/activities/activity-jobs.service.ts"
+ },
+ {
+  "kind": "cron",
+  "name": "asaas.keepalive",
+  "pattern": "0 6 * * 1",
+  "file": "apps/api/src/modules/asaas/tenant-asaas.service.ts"
+ },
+ {
+  "kind": "register",
+  "name": "asaas.webhook.process",
+  "pattern": null,
+  "file": "apps/api/src/modules/asaas/webhooks.service.ts"
+ },
+ {
+  "kind": "cron",
+  "name": "asaas.webhook.sweep",
+  "pattern": "*/5 * * * *",
+  "file": "apps/api/src/modules/asaas/webhooks.service.ts"
+ },
+ {
+  "kind": "enqueue",
+  "name": "asaas.webhook.process",
+  "opts": ", { id: evt.id, __tenantId: evt.tenantId ?? undefined }, { jobId: `whk-${evt.id}`, delay: 15000, attempts: MAX_WEBHOOK_ATTEMPTS, backoff: { type: 'exponential', delay: 30000 } }) .catch((e) => this.log.warn(`Falha ao enfileirar webhook ${evt.id}: ${(e as Error).message}`))",
+  "file": "apps/api/src/modules/asaas/webhooks.service.ts"
+ },
+ {
+  "kind": "cron",
+  "name": "assistant.maintenance",
+  "pattern": "30 4 * * *",
+  "file": "apps/api/src/modules/assistant/assistant-admin.service.ts"
+ },
+ {
+  "kind": "cron",
+  "name": "assistant.engagement",
+  "pattern": "* * * * *",
+  "file": "apps/api/src/modules/assistant/support-engagement.service.ts"
+ },
+ {
+  "kind": "cron",
+  "name": "assistant.follow-up",
+  "pattern": "* * * * *",
+  "file": "apps/api/src/modules/assistant/support-follow-up.service.ts"
+ },
+ {
+  "kind": "register",
+  "name": "calculations.indices.sync",
+  "pattern": null,
+  "file": "apps/api/src/modules/calculations/indices.service.ts"
+ },
+ {
+  "kind": "cron",
+  "name": "calculations.indices.tick",
+  "pattern": "* * * * *",
+  "file": "apps/api/src/modules/calculations/indices.service.ts"
+ },
+ {
+  "kind": "enqueue",
+  "name": "calculations.indices.sync",
+  "opts": ", { code }, { attempts: 2880, backoff: { type: 'fixed', delay: 30000 } }, )",
+  "file": "apps/api/src/modules/calculations/indices.service.ts"
+ },
+ {
+  "kind": "register",
+  "name": "efi.charges.sync.account",
+  "pattern": null,
+  "file": "apps/api/src/modules/charges/provider-charge-mirror.service.ts"
+ },
+ {
+  "kind": "cron",
+  "name": "efi.charges.sync",
+  "pattern": "*/30 * * * *",
+  "file": "apps/api/src/modules/charges/provider-charge-mirror.service.ts"
+ },
+ {
+  "kind": "cron",
+  "name": "efi.charges.sync.full",
+  "pattern": "0 3 * * *",
+  "file": "apps/api/src/modules/charges/provider-charge-mirror.service.ts"
+ },
+ {
+  "kind": "enqueue",
+  "name": "efi.charges.sync.account",
+  "opts": ", { tenantId: account.tenantId, accountId: account.id, full: true, __tenantId: account.tenantId }, { jobId: `efi-sync-${account.id}-${Date.now()}`, attempts: 3, backoff: { type: 'exponential', delay: 60000 } }) .catch((e) => this.log.warn(`Falha ao enfileirar a sincronização da conta ${account.id}: ",
+  "file": "apps/api/src/modules/charges/provider-charge-mirror.service.ts"
+ },
+ {
+  "kind": "register",
+  "name": "efi.statement.sync.account",
+  "pattern": null,
+  "file": "apps/api/src/modules/efi/efi-account.service.ts"
+ },
+ {
+  "kind": "cron",
+  "name": "efi.statement.sync",
+  "pattern": "15,45 * * * *",
+  "file": "apps/api/src/modules/efi/efi-account.service.ts"
+ },
+ {
+  "kind": "cron",
+  "name": "efi.certificate.check",
+  "pattern": "0 7 * * 1",
+  "file": "apps/api/src/modules/efi/efi-account.service.ts"
+ },
+ {
+  "kind": "enqueue",
+  "name": "efi.statement.sync.account",
+  "opts": ", { tenantId: a.tenantId, accountId: a.id, __tenantId: a.tenantId }, { jobId: `efi-statement-${a.id}-${Date.now()}`, attempts: 3, backoff: { type: 'exponential', delay: 60000 } }) .catch((e) => this.log.warn(`Falha ao enfileirar o extrato da conta ${a.id}: ${(e as Error).message}`))",
+  "file": "apps/api/src/modules/efi/efi-account.service.ts"
+ },
+ {
+  "kind": "register",
+  "name": "efi.notification.fetch",
+  "pattern": null,
+  "file": "apps/api/src/modules/efi/efi-notifications.service.ts"
+ },
+ {
+  "kind": "enqueue",
+  "name": "efi.notification.fetch",
+  "opts": ", { tenantId, accountId, token, __tenantId: tenantId }, { jobId: `efi-${accountId}-${token}-${Date.now()}`, delay: 30000, attempts: 8, backoff: { type: 'exponential', delay: 60000 } }) .catch((err) => { // Efí e fila fora ao mesmo tempo: sem 2xx a própria Efí repete",
+  "file": "apps/api/src/modules/efi/efi-notifications.service.ts"
+ },
+ {
+  "kind": "cron",
+  "name": "bills.overdue",
+  "pattern": "0 8 * * *",
+  "file": "apps/api/src/modules/financial/bills.service.ts"
+ },
+ {
+  "kind": "cron",
+  "name": "financial.recurring",
+  "pattern": "0 1 * * *",
+  "file": "apps/api/src/modules/financial/entries.service.ts"
+ },
+ {
+  "kind": "register",
+  "name": "monitors.search",
+  "pattern": null,
+  "file": "apps/api/src/modules/monitors/monitors.service.ts"
+ },
+ {
+  "kind": "register",
+  "name": "monitors.auto-import",
+  "pattern": null,
+  "file": "apps/api/src/modules/monitors/monitors.service.ts"
+ },
+ {
+  "kind": "cron",
+  "name": "monitors.auto-import.recover",
+  "pattern": "* * * * *",
+  "file": "apps/api/src/modules/monitors/monitors.service.ts"
+ },
+ {
+  "kind": "cron",
+  "name": "monitors.search.recover",
+  "pattern": "* * * * *",
+  "file": "apps/api/src/modules/monitors/monitors.service.ts"
+ },
+ {
+  "kind": "cron",
+  "name": "monitors.sync",
+  "pattern": "* * * * *",
+  "file": "apps/api/src/modules/monitors/monitors.service.ts"
+ },
+ {
+  "kind": "register",
+  "name": "monitors.collect",
+  "pattern": null,
+  "file": "apps/api/src/modules/monitors/monitors.service.ts"
+ },
+ {
+  "kind": "cron",
+  "name": "monitors.oab.weekly",
+  "pattern": "0 5 * * 0",
+  "file": "apps/api/src/modules/monitors/monitors.service.ts"
+ },
+ {
+  "kind": "enqueue",
+  "name": "monitors.auto-import",
+  "opts": ", { id: row.id, index, attempt: row.searchAttempt }, { jobId, attempts: 5, backoff: { type: 'exponential', delay: 10000 }, })",
+  "file": "apps/api/src/modules/monitors/monitors.service.ts"
+ },
+ {
+  "kind": "enqueue",
+  "name": "monitors.search",
+  "opts": ", { id, attempt }, { jobId: `monitor-search-${id}-${attempt}`, attempts: 5, backoff: { type: 'exponential', delay: 10000 } }, )",
+  "file": "apps/api/src/modules/monitors/monitors.service.ts"
+ },
+ {
+  "kind": "enqueue",
+  "name": "monitors.collect",
+  "opts": ", { id }, { jobId: `monitor-collect-${id}`, attempts: 1, removeOnComplete: true, removeOnFail: true, })",
+  "file": "apps/api/src/modules/monitors/monitors.service.ts"
+ },
+ {
+  "kind": "cron",
+  "name": "ops.alerts.eval",
+  "pattern": "* * * * *",
+  "file": "apps/api/src/modules/ops/alerts.service.ts"
+ },
+ {
+  "kind": "cron",
+  "name": "ops.httpchecks.run",
+  "pattern": "*/30 * * * * *",
+  "file": "apps/api/src/modules/ops/httpchecks.service.ts"
+ },
+ {
+  "kind": "cron",
+  "name": "ops.metrics.pull",
+  "pattern": "* * * * *",
+  "file": "apps/api/src/modules/ops/metrics.service.ts"
+ },
+ {
+  "kind": "cron",
+  "name": "ops.metrics.rollup",
+  "pattern": "*/5 * * * *",
+  "file": "apps/api/src/modules/ops/metrics.service.ts"
+ },
+ {
+  "kind": "cron",
+  "name": "ops.metrics.prune",
+  "pattern": "45 4 * * *",
+  "file": "apps/api/src/modules/ops/metrics.service.ts"
+ },
+ {
+  "kind": "register",
+  "name": "ops.operation.execute",
+  "pattern": null,
+  "file": "apps/api/src/modules/ops/operations.service.ts"
+ },
+ {
+  "kind": "cron",
+  "name": "ops.operations.reconcile",
+  "pattern": "* * * * *",
+  "file": "apps/api/src/modules/ops/operations.service.ts"
+ },
+ {
+  "kind": "register",
+  "name": "subscriptions.repriceBatch",
+  "pattern": null,
+  "file": "apps/api/src/modules/plans/plans.service.ts"
+ },
+ {
+  "kind": "enqueue",
+  "name": "subscriptions.repriceBatch",
+  "opts": ", { planId, runId }, { jobId: runId })",
+  "file": "apps/api/src/modules/plans/plans.service.ts"
+ },
+ {
+  "kind": "enqueue",
+  "name": "subscriptions.repriceBatch",
+  "opts": ", { planId, runId }, { jobId: runId })",
+  "file": "apps/api/src/modules/plans/plans.service.ts"
+ },
+ {
+  "kind": "cron",
+  "name": "searchApi.publications",
+  "pattern": "0 */2 * * *",
+  "file": "apps/api/src/modules/search-api/publication-capture.service.ts"
+ },
+ {
+  "kind": "cron",
+  "name": "searchApi.sessions",
+  "pattern": "* * * * *",
+  "file": "apps/api/src/modules/search-api/search-api.service.ts"
+ },
+ {
+  "kind": "cron",
+  "name": "searchApi.captcha.balance",
+  "pattern": "0 */6 * * *",
+  "file": "apps/api/src/modules/search-api/search-api.service.ts"
+ },
+ {
+  "kind": "cron",
+  "name": "searchApi.dailyList",
+  "pattern": "35 * * * *",
+  "file": "apps/api/src/modules/search-api/search-api.service.ts"
+ },
+ {
+  "kind": "cron",
+  "name": "searchApi.probes",
+  "pattern": "0 4 * * 1",
+  "file": "apps/api/src/modules/search-api/search-api.service.ts"
+ },
+ {
+  "kind": "cron",
+  "name": "searchApi.datajud.enrich",
+  "pattern": "0 */8 * * *",
+  "file": "apps/api/src/modules/search-api/search-api.service.ts"
+ },
+ {
+  "kind": "cron",
+  "name": "searchApi.metrics",
+  "pattern": "15 3 * * *",
+  "file": "apps/api/src/modules/search-api/search-api.service.ts"
+ },
+ {
+  "kind": "cron",
+  "name": "searchApi.cleanup",
+  "pattern": "30 3 * * *",
+  "file": "apps/api/src/modules/search-api/search-api.service.ts"
+ },
+ {
+  "kind": "enqueue",
+  "name": "searchApi.dailyList",
+  "opts": ", {}, { attempts: 1 })",
+  "file": "apps/api/src/modules/search-api/search-api.service.ts"
+ },
+ {
+  "kind": "register",
+  "name": "signature.seal",
+  "pattern": null,
+  "file": "apps/api/src/modules/signatures/seal.service.ts"
+ },
+ {
+  "kind": "cron",
+  "name": "signature.maintenance",
+  "pattern": "* * * * *",
+  "file": "apps/api/src/modules/signatures/seal.service.ts"
+ },
+ {
+  "kind": "enqueue",
+  "name": "signature.seal",
+  "opts": null,
+  "file": "apps/api/src/modules/signatures/seal.service.ts"
+ },
+ {
+  "kind": "register",
+  "name": "signature.invite",
+  "pattern": null,
+  "file": "apps/api/src/modules/signatures/signatures.service.ts"
+ },
+ {
+  "kind": "enqueue",
+  "name": "signature.invite",
+  "opts": null,
+  "file": "apps/api/src/modules/signatures/signatures.service.ts"
+ },
+ {
+  "kind": "enqueue",
+  "name": "signature.seal",
+  "opts": null,
+  "file": "apps/api/src/modules/signatures/signing.service.ts"
+ },
+ {
+  "kind": "cron",
+  "name": "subscriptions.dunning",
+  "pattern": "0 9 * * *",
+  "file": "apps/api/src/modules/subscription/dunning.service.ts"
+ },
+ {
+  "kind": "register",
+  "name": "billing.invoice.verify",
+  "pattern": null,
+  "file": "apps/api/src/modules/subscription/invoices-admin.service.ts"
+ },
+ {
+  "kind": "enqueue",
+  "name": "billing.invoice.verify",
+  "opts": ", { id: inv.id }, { jobId: `invoice-verify-${inv.id}`, attempts: 8 }).catch(e => this.log.warn(`Verificação preservada para conciliação: ${(e as Error).message}`))",
+  "file": "apps/api/src/modules/subscription/invoices-admin.service.ts"
+ },
+ {
+  "kind": "cron",
+  "name": "platform.metrics.snapshot",
+  "pattern": "55 23 * * *",
+  "file": "apps/api/src/modules/subscription/metrics.service.ts"
+ },
+ {
+  "kind": "cron",
+  "name": "asaas.reconcile",
+  "pattern": "0 3 * * *",
+  "file": "apps/api/src/modules/subscription/reconcile.service.ts"
+ },
+ {
+  "kind": "cron",
+  "name": "asaas.reconcile.tenants",
+  "pattern": "30 3 * * *",
+  "file": "apps/api/src/modules/subscription/reconcile.service.ts"
+ },
+ {
+  "kind": "register",
+  "name": "asaas.reconcile.run",
+  "pattern": null,
+  "file": "apps/api/src/modules/subscription/reconcile.service.ts"
+ },
+ {
+  "kind": "cron",
+  "name": "subscriptions.applyScheduled",
+  "pattern": "20 0 * * *",
+  "file": "apps/api/src/modules/subscription/subscription.service.ts"
+ },
+ {
+  "kind": "cron",
+  "name": "trial.expire",
+  "pattern": "30 0 * * *",
+  "file": "apps/api/src/modules/subscription/subscription.service.ts"
+ },
+ {
+  "kind": "cron",
+  "name": "limits.expire",
+  "pattern": "40 0 * * *",
+  "file": "apps/api/src/modules/subscription/subscription.service.ts"
+ },
+ {
+  "kind": "register",
+  "name": "database.transfer",
+  "pattern": null,
+  "file": "apps/api/src/modules/superadmin/database.service.ts"
+ },
+ {
+  "kind": "enqueue",
+  "name": "database.transfer",
+  "opts": ", { operationId: op.id }, { attempts: 1, jobId: `database-${op.id}` })",
+  "file": "apps/api/src/modules/superadmin/database.service.ts"
+ },
+ {
+  "kind": "register",
+  "name": "asaas.webhook.register",
+  "pattern": null,
+  "file": "apps/api/src/modules/superadmin/platform-config.service.ts"
+ },
+ {
+  "kind": "cron",
+  "name": "retention.purge",
+  "pattern": "45 4 * * *",
+  "file": "apps/api/src/modules/superadmin/retention.service.ts"
+ },
+ {
+  "kind": "register",
+  "name": "tenants.export",
+  "pattern": null,
+  "file": "apps/api/src/modules/superadmin/tenants-admin.service.ts"
+ },
+ {
+  "kind": "cron",
+  "name": "tenants.purge",
+  "pattern": "0 5 * * *",
+  "file": "apps/api/src/modules/superadmin/tenants-admin.service.ts"
+ },
+ {
+  "kind": "cron",
+  "name": "exports.cleanup",
+  "pattern": "*/15 * * * *",
+  "file": "apps/api/src/modules/superadmin/tenants-admin.service.ts"
+ },
+ {
+  "kind": "enqueue",
+  "name": "tenants.export",
+  "opts": ", { exportId: exp.id, __tenantId: id }, { attempts: 1 }).catch(() => { setImmediate(() => void this.runExport(exp.id).catch((e) => this.log.warn(`export ${exp.id}: ${(e as Error).message}`)))",
+  "file": "apps/api/src/modules/superadmin/tenants-admin.service.ts"
+ }
+]

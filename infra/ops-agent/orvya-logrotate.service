@@ -1,0 +1,8 @@
+# Rotação de logs sob demanda. Executado como root pelo systemd; o ops-agent só pode iniciá-lo.
+[Unit]
+Description=Orvya rotação de logs
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/logrotate /etc/logrotate.conf
+TimeoutStartSec=600

@@ -1,0 +1,75 @@
+# Módulo: planos, cupons, assinatura da plataforma e aquisição
+
+## Origem e destino
+
+| Original (`orvya-main`) | Novo (`orvya-php/backend`) |
+| --- | --- |
+| `modules/plans/plans.controller.ts` | `app/Modules/Plans/PlansController.php`, `PlansAdminController.php`, `routes.php` |
+| `modules/plans/plans.service.ts` | `app/Modules/Plans/PlansService.php` |
+| `modules/plans/commercial-offer.ts` | `app/Modules/Plans/CommercialOffer.php` |
+| `modules/plans/plans.module.ts` | `app/Modules/Plans/PlansModule.php` (job `subscriptions.repriceBatch`) |
+| `schemas/superadmin.ts` (planos) | `app/Modules/Plans/Schemas.php` |
+| `modules/coupons/*` | `app/Modules/Coupons/CouponsController.php`, `CouponsService.php`, `routes.php` |
+| `packages/shared/src/schemas/coupons.ts` | `app/Modules/Coupons/Schemas.php`, `app/Core/Shared/Coupons.php` |
+| `subscription/subscription.controller.ts` | `app/Modules/Subscription/SubscriptionController.php` |
+| `subscription/billing-admin.controller.ts` | `BillingAdminController.php` + `BillingAdminQueries.php` |
+| `subscription/subscription.service.ts` | `SubscriptionService.php` (crons `subscriptions.applyScheduled`, `trial.expire`, `limits.expire`) |
+| `subscription/billing-events.service.ts` | `BillingEventsService.php` (processador `PLATFORM` do pipeline de webhooks) |
+| `subscription/dunning.service.ts` | `DunningService.php` (cron `subscriptions.dunning`) |
+| `subscription/invoices-admin.service.ts` | `InvoicesAdminService.php` (job `billing.invoice.verify`, `toCsv`/`brDate`/`brNum`) |
+| `subscription/metrics.service.ts` | `MetricsService.php` (cron `platform.metrics.snapshot`) |
+| `subscription/reconcile.service.ts` | `ReconcileService.php` (crons `asaas.reconcile`, `asaas.reconcile.tenants`, job `asaas.reconcile.run`) |
+| `subscription/lifecycle.service.ts` | `TenantLifecycleService.php`, `NotificationTransaction.php` |
+| `subscription/billing.util.ts` | `BillingUtil.php` |
+| `subscription/subscription.module.ts` | `SubscriptionModule.php` |
+| `packages/shared/src/schemas/subscription.ts` (parte A1) | `app/Modules/Subscription/Schemas.php` |
+| `modules/acquisition/*` | `app/Modules/Acquisition/AcquisitionService.php`, `AcquisitionController.php`, `AcquisitionPrivateController.php`, `AcquisitionAdminController.php`, `Schemas.php`, `routes.php`, `AcquisitionModule.php` (crons `acquisition.deliver`, `acquisition.expire`) |
+| `packages/shared/src/acquisition.ts` | `app/Core/Shared/Acquisition.php` (regras) + `Modules/Acquisition/Schemas.php` (Zod) |
+| `packages/shared/src/planPricing*` | `app/Core/Shared/PlanPricing.php` |
+
+O trabalho parcial anterior (Plans, Coupons, `SubscriptionService`, `BillingUtil`, `TenantLifecycleService`, `Schemas`) foi conferido contra o original e aproveitado. Correções feitas nele: query `flatQuerySchema` vazia chegava como `stdClass` (erro 500 em `GET /superadmin/plans`), e os cálculos de valores devidos passaram a centavos (abaixo).
+
+## Rotas
+
+79 rotas do inventário (`docs/inventario/rotas.json`): planos 12, cupons 5, assinatura 58, aquisição 4. A conferência de `php artisan orvya:routes` contra o inventário deu **79 iguais, 0 divergências** de método, caminho, `public`, `noTenant`, `allowReadOnly`, `office`, `platform`, `platformAreas` e status. Os 12 jobs e crons do inventário (padrões incluídos) estão registrados.
+
+O controller de aquisição tem 8 rotas. O inventário lista 4 porque não captura decorators na mesma linha. As outras 4 também foram portadas: `GET /public/acquisition` (`Cache-Control: no-store`), `POST /public/acquisition`, `POST /public/acquisition/stage` (públicas) e `POST /acquisition/complements`.
+
+## Critérios de conclusão
+
+- Todas as rotas e jobs do escopo registrados, com as mesmas flags do inventário.
+- Prévia e efetivação usam o mesmo cálculo: `previewCheckout`/`checkout` e `preparePlanChange` (prévia e troca) geram o mesmo `quoteToken`. O token recusado devolve 409 `PREVIEW_CHANGED`.
+- Valores devidos em centavos inteiros: pro-rata (metade-para-par, exato), crédito de mensal para anual, MRR anual/12, desconto de cupom, estorno (restante e acumulado), divergência de valor na conciliação e somas de métricas e régua.
+- Asaas chamado pelos nomes do original (`App\Modules\Asaas\AsaasService`, `WebhooksService`, `TenantAsaasService::simulatedPayload`, `SimulatedAsaasGateway`), resolvidos sob demanda. O processador `PLATFORM` é registrado no `WebhooksService` por `resolving()`.
+- Nenhuma chamada externa real nos testes: modo simulado do Asaas e `Http::fake` para a Meta.
+
+## Testes (resultado real, um arquivo por vez)
+
+| Arquivo | Origem | Resultado |
+| --- | --- | --- |
+| `tests/Feature/PlansTest.php` | `plans.api.test.ts`, `plan-promotion.test.ts` | 6 passed |
+| `tests/Feature/CouponsTest.php` | `coupons.api.test.ts` + desconto em centavos | 6 passed |
+| `tests/Feature/SubscriptionTest.php` | `subscription.api.test.ts`, `billing-events.test.ts`, `invoices-admin.csv.test.ts`, trial e limites | 27 passed |
+| `tests/Feature/SubscriptionIntegrityTest.php` | `subscription-integrity.api.test.ts`, parte de `billing-notification-recovery.api.test.ts` | 19 passed |
+| `tests/Feature/SubscriptionAdminTest.php` | rotas do Super Admin sem caso no original (emissão avulsa, reenvio, vencimento, cancelamento, estorno, agendamento, reativação, régua, conciliação, webhooks, permissões) | 8 passed |
+| `tests/Feature/AcquisitionTest.php` | `acquisition.api.test.ts`, `acquisition.test.ts` | 14 passed |
+| `tests/Feature/SignupTest.php` | (Auth, consome AcquisitionService/BillingUtil/CommercialOffer) | 8 passed |
+| `tests/Feature/GoogleAuthTest.php` | (Auth) | 25 passed |
+| `tests/Feature/HealthTest.php` | (Health, consome CommercialOffer) | 6 passed, 1 failed (ver pendências) |
+
+`tests/Feature/PlanosFixtures.php` contém as fixtures e o gateway simulado com falha programada (`FalhaSimulatedGateway`, `AsaasServiceComFalha`). Eles substituem os `vi.spyOn(SimulatedAsaasGateway.prototype, ...)` do original e só são usados nos testes.
+
+## Divergências e decisões
+
+- **Centavos em vez de `Number`** (confirmado na revisão funcional, REV-020: no pro-rata mensal → anual, 46 divergências de ±R$ 0,01 em 43.904 combinações sintéticas e nenhuma com os preços do seed): o original calcula com ponto flutuante (`Math.round`, `roundHalfEven` com tolerância 1e-9). Aqui o cálculo é exato em inteiros. Nos casos de ruído de ponto flutuante o resultado pode diferir em R$ 0,01 do original, a favor do valor matematicamente correto. Exemplos: um percentual de cupom cujo produto em float cai em `x,xx4999…`, ou um empate de pro-rata fora da tolerância.
+- **Conciliação assíncrona** (`POST /superadmin/billing/reconciliation/runs`): o original roda em `setImmediate` no mesmo processo. Aqui o run vai para a fila (`asaas.reconcile.run`, já registrado). Sem fila disponível, executa na própria requisição para não deixar o run travado em `RUNNING`.
+- `recordRegistration`, `recordFirstPurchase` e `acquisitionVisitorId` são funções soltas no original. Aqui são métodos estáticos de `AcquisitionService`, os nomes que o Auth já chama. Devem rodar dentro de `Db::adminTx`, que equivale ao `tx` do original.
+- Defeito preservado: em `previewCheckout`, um preço negociado num ciclo sem linha no catálogo lê `prices.find(...)!.value` e dá erro 500 no original. O PHP lança `RuntimeException`, também 500.
+- `GET /superadmin/dashboard` (`mrrSeries`) é do módulo Superadmin e não foi testado aqui.
+- Casos do original não portados: concorrência com `Promise.all` (os testes PHP rodam em sequência; a idempotência foi verificada com chamadas repetidas), queda do processo após o commit e Redis fora (`asyncChild`), e a constraint temporária na outbox (exige DDL no banco de testes). Dos testes de recuperação de notificação ficou o caso de reprocessamento sem duplicar o e-mail.
+- `brDateTime` (sem uso no escopo) usa `d/m/Y H:i` em America/Sao_Paulo no lugar de `toLocaleString('pt-BR')`.
+
+## Pendências
+
+- `HealthTest::test_readyz_informa_manutencao_do_cadastro_de_bancos` falha: espera 200 e recebe 503. Com `connections.enc` corrompido, o middleware do núcleo `app/Core/Http/Middleware/DatabaseMaintenance.php` responde 503 `DATABASE_CONTROL_UNAVAILABLE` antes de chegar ao `readyz`. A causa provável é a alteração recente de `app/Core/Database/DatabaseControl.php` por outro agente. Não envolve este módulo e não foi alterado.
+- `tests/Feature/AcessoDoubles.php` continua no lugar. As classes reais existem e as assinaturas são compatíveis (`acquisitionVisitorId(mixed $req = null): ?string`, `recordRegistration(Tenant, ?string): array`, `isPermanentlyFreePlan(mixed, ?array)`, `commercialOffer(): array`), então os substitutos não são mais declarados. Remover o arquivo cabe ao responsável pelo módulo Auth.

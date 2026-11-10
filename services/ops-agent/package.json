@@ -1,0 +1,14 @@
+{
+  "name": "@orvya/ops-agent",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Agente de operações do host (métricas, serviços, logs e Docker via docker-socket-proxy). Sem dependências npm: somente módulos nativos do Node 22.",
+  "main": "dist/agent.js",
+  "scripts": {
+    "build": "rm -rf dist && ../../node_modules/.bin/tsc -p tsconfig.json",
+    "typecheck": "../../node_modules/.bin/tsc --noEmit -p tsconfig.json",
+    "test": "../../node_modules/.bin/tsc -p tsconfig.test.json && node --test .test-dist/test/*.test.js",
+    "start": "node dist/agent.js --config ./agent.dev.json"
+  },
+  "engines": { "node": ">=22" }
+}

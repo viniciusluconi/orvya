@@ -1,0 +1,35 @@
+{
+  "listen": ["0.0.0.0:7070"],
+  "allowedClients": ["127.0.0.0/8", "::1/128", "172.16.0.0/12"],
+  "auth": { "keyId": "primary", "clockSkewSeconds": 60, "nonceTtlSeconds": 130 },
+  "dockerProxyUrl": "http://127.0.0.1:2375",
+  "bins": { "systemctl": "/usr/bin/systemctl", "journalctl": "/usr/bin/journalctl", "docker": "/usr/bin/docker", "tail": "/usr/bin/tail" },
+  "sampleIntervalSeconds": 10,
+  "services": [
+    { "unit": "docker.service", "label": "Docker Engine", "restart": true, "reinforced": true },
+    { "unit": "nginx.service", "label": "Nginx (proxy reverso)", "restart": true },
+    { "unit": "cron.service", "label": "Agendador (cron)", "restart": true },
+    { "unit": "ssh.service", "label": "SSH", "restart": false },
+    { "unit": "orvya-ops-agent.service", "label": "ops-agent", "restart": false }
+  ],
+  "oneshotJobs": { "backup": "orvya-backup.service", "logrotate": "orvya-logrotate.service" },
+  "logSources": {
+    "journald": ["docker.service", "nginx.service", "ssh.service", "cron.service", "orvya-ops-agent.service", "orvya-backup.service"],
+    "files": [
+      { "id": "syslog", "path": "/var/log/syslog" },
+      { "id": "auth", "path": "/var/log/auth.log" },
+      { "id": "nginx-access", "path": "/var/log/nginx/access.log" },
+      { "id": "nginx-error", "path": "/var/log/nginx/error.log" }
+    ]
+  },
+  "backupsDir": "/var/backups/orvya",
+  "stateDir": "/var/lib/orvya-ops",
+  "bindMountAllowlist": ["/srv/orvya/apps/"],
+  "protectedVolumes": [],
+  "protectedNetworks": [],
+  "protectedProjects": [],
+  "allowedRegistries": ["docker.io", "ghcr.io", "quay.io", "cgr.dev"],
+  "allowedImagePatterns": [],
+  "allowedCapAdd": ["NET_BIND_SERVICE", "CHOWN", "SETUID", "SETGID", "FOWNER", "DAC_OVERRIDE", "KILL"],
+  "limits": { "maxLogBytesPerRequest": 10485760, "maxStreamsPerActor": 5, "maxStreamMinutes": 30, "maxRequestsPerSecond": 30, "maxBodyBytes": 524288, "requestTimeoutMs": 30000 }
+}

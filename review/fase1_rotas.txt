@@ -1,0 +1,9 @@
+{
+ "shadowed": 1
+}
+
+## shadowed (1)
+- GET api/v1/lawsuit-monitors/catalog sombreada por api/v1/lawsuit-monitors/{id} (App\Modules\Monitors\MonitorsController@detail)
+
+crons registrados: 46 | handlers: 67 | rotas laravel: 753 | originais: 809
+exemplo cron: {"name": "acquisition.deliver", "pattern": "* * * * *"}

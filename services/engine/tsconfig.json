@@ -1,0 +1,30 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "lib": ["ES2022"],
+    "types": ["node"],
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
+    "experimentalDecorators": true,
+    "strictPropertyInitialization": false,
+    "useUnknownInCatchVariables": false,
+    "noEmit": true,
+    "baseUrl": ".",
+    "paths": {
+      "@nestjs/common": ["src/shims/nestjs-common.ts"],
+      "exceljs": ["src/shims/exceljs.ts"],
+      "@orvya/shared": ["../../frontend/packages/shared/src/index.ts"],
+      "@orvya/shared/*": ["../../frontend/packages/shared/src/*"],
+      "@orvya/tokens/flat.json": ["../../frontend/packages/tokens/dist/flat.json"]
+    }
+  },
+  "include": ["src"],
+  "exclude": ["node_modules", "dist", "src/**/*.test.ts"]
+}

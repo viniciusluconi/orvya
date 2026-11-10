@@ -1,0 +1,603 @@
+<?php
+
+namespace App\Modules\Efi;
+
+use App\Core\Context\Ctx;
+use App\Core\Errors\Errors;
+use App\Core\Jobs\JobsService;
+use App\Core\Services\AuditService;
+use App\Core\Services\EngineClient;
+use App\Core\Shared\Money;
+use App\Core\Support\Js;
+use App\Models\FinancialAccount;
+use App\Models\Membership;
+use App\Models\ProviderCharge;
+use App\Models\ProviderStatementLine;
+use App\Models\Tenant;
+use App\Modules\Alerts\AlertsService;
+use App\Modules\Asaas\AsaasService;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Redis;
+use Normalizer;
+use Throwable;
+
+/**
+ * Conta Efí pela API Pix: certificado (.p12) da conta financeira, saldo e extrato (Pix recebidos e enviados,
+ * devoluções e boletos pagos do espelho de cobranças). O extrato fica em ProviderStatementLine, sincronizado pelo
+ * job `efi.statement.sync` (a cada 30 min) e pelo botão "Atualizar".
+ */
+class EfiAccountService
+{
+    private const BALANCE_TTL = 60;
+
+    /** Primeira sincronização do extrato: 90 dias. As seguintes recomeçam 1 dia antes da última. */
+    private const FIRST_SYNC_DAYS = 90;
+
+    /** Intervalo de cada consulta à API Pix (a confirmar em homologação o máximo aceito pela Efí). */
+    private const WINDOW_DAYS = 5;
+
+    /** Situações Pix que não movimentaram dinheiro (não entram nos totais). */
+    private const NOT_MOVED = ['NAO_REALIZADO', 'EM_PROCESSAMENTO', 'EM_DEVOLUCAO'];
+
+    /** Boletos e links recebidos na conta Efí (a baixa manual e o cartão aprovado não creditam a conta). */
+    private const CREDITED = ['RECEIVED'];
+
+    private const SP_OFFSET = '-03:00';
+
+    private const DAY_MS = 86400000;
+
+    public function __construct(
+        private AuditService $audit,
+        private JobsService $jobs,
+        private AlertsService $alerts,
+        private EfiService $efi,
+        private EngineClient $engine,
+    ) {}
+
+    private static function daySP(Carbon $d): string
+    {
+        return substr(Js::isoFromMs((int) $d->valueOf() - 3 * 3600000), 0, 10);
+    }
+
+    private static function todaySP(): string
+    {
+        return substr(Js::isoFromMs(Js::now() - 3 * 3600000), 0, 10);
+    }
+
+    private static function addDays(string $iso, int $days): string
+    {
+        return EfiGateway::addDays($iso, $days);
+    }
+
+    private static function iso(?Carbon $d): ?string
+    {
+        return $d === null ? null : Js::isoFromMs((int) $d->valueOf());
+    }
+
+    private static function norm(string $v): string
+    {
+        return mb_strtolower((string) preg_replace('/[\x{0300}-\x{036f}]/u', '', (string) Normalizer::normalize($v, Normalizer::FORM_D)));
+    }
+
+    private static function cents(int|float $v): float
+    {
+        return Money::round($v * 100) / 100;
+    }
+
+    private static function fixed2(int|float $v): string
+    {
+        return number_format($v, 2, '.', '');
+    }
+
+    /** Toda segunda-feira: avisa os administradores das contas com certificado vencido ou vencendo em até 30 dias. */
+    public function checkCertificates(): array
+    {
+        $soon = Carbon::now()->addDays(30);
+        $accounts = FinancialAccount::admin()->where('chargeEnabled', true)->where('chargeProvider', 'EFI')->whereNotNull('chargeCertificateEnc')->where('chargeCertificateExpiresAt', '<=', $soon)->get();
+        $notified = 0;
+        foreach ($accounts as $a) {
+            $admins = Membership::admin()->where('tenantId', $a->tenantId)->where('status', 'ACTIVE')->where('isAdmin', true)->where('isCustomerPortal', false)->pluck('userId')->all();
+            $expired = (int) $a->chargeCertificateExpiresAt->valueOf() < Js::now();
+            $date = implode('/', array_reverse(explode('-', self::daySP($a->chargeCertificateExpiresAt))));
+            try {
+                $notified += $this->alerts->notify($admins, [
+                    'tenantId' => $a->tenantId,
+                    'category' => 'FINANCIAL',
+                    'title' => $expired ? "Certificado da Efí vencido: {$a->name}" : "Certificado da Efí vence em $date: {$a->name}",
+                    'body' => 'Gere um novo certificado na Efí (API › Meus certificados) e envie nas configurações da conta para manter saldo e extrato.',
+                    'link' => "/app/financial/accounts/{$a->id}/charge-provider",
+                    'important' => true,
+                ]);
+            } catch (Throwable $e) {
+                Log::warning("[EfiAccount] Aviso de certificado da conta {$a->id} não enviado: ".$e->getMessage());
+            }
+        }
+
+        return ['accounts' => $accounts->count(), 'notified' => $notified];
+    }
+
+    // ------------------------------------------------------------------ conta e gateway
+    private function account(string $id): FinancialAccount
+    {
+        $a = FinancialAccount::query()->where('id', $id)->first();
+        if (! $a) {
+            throw Errors::notFound('Conta não encontrada.');
+        }
+        if (! $a->chargeEnabled || $a->chargeProvider !== 'EFI') {
+            throw Errors::rule('ACCOUNT_NOT_EFI', 'Esta conta não está credenciada na Efí.');
+        }
+
+        return $a;
+    }
+
+    /** Saldo e extrato exigem o certificado da API Pix (contas simuladas dispensam). */
+    public function available(FinancialAccount $a): bool
+    {
+        return $a->chargeEnabled && $a->chargeProvider === 'EFI' && ($a->chargeEnvironment === 'SIMULATED' || Js::truthy($a->chargeCertificateEnc));
+    }
+
+    private function certificateOf(FinancialAccount $a): string
+    {
+        if (! Js::truthy($a->chargeCertificateEnc)) {
+            throw Errors::rule('EFI_CERTIFICATE_MISSING', 'Envie o certificado da API Pix da Efí nas configurações da conta para ver saldo e extrato.');
+        }
+
+        return (string) base64_decode(app(AsaasService::class)->decryptAccountKey($a->id, $a->tenantId, $a->chargeCertificateEnc));
+    }
+
+    private function clientFor(FinancialAccount $a, string $pfx): EfiPixClient
+    {
+        $creds = $this->efi->credentialsOf($a);
+        if (! Js::truthy($creds['clientId'] ?? null) || ! Js::truthy($creds['clientSecret'] ?? null)) {
+            throw Errors::rule('EFI_CREDENTIALS_MISSING', 'Credencial da Efí incompleta. Credencie a conta novamente.');
+        }
+
+        return EfiPixClient::forEnvironment(['clientId' => $creds['clientId'], 'clientSecret' => $creds['clientSecret']], $pfx, $a->chargeEnvironment);
+    }
+
+    public function gatewayFor(FinancialAccount $a): EfiAccountGateway
+    {
+        if ($a->chargeEnvironment === 'SIMULATED') {
+            return new SimulatedEfiAccountGateway(static function () use ($a) {
+                $total = 0;
+                foreach (ProviderCharge::admin()->where('tenantId', $a->tenantId)->where('accountId', $a->id)->whereIn('status', self::CREDITED)->get(['value']) as $r) {
+                    $total += Js::number($r->value);
+                }
+
+                return self::cents($total);
+            });
+        }
+        if (! $this->available($a)) {
+            throw Errors::rule('EFI_CERTIFICATE_MISSING', 'Envie o certificado da API Pix da Efí nas configurações da conta para ver saldo e extrato.');
+        }
+
+        return new RealEfiAccountGateway($this->clientFor($a, $this->certificateOf($a)));
+    }
+
+    // ------------------------------------------------------------------ certificado
+    public function certificate(string $accountId): array
+    {
+        return $this->certificateView($this->account($accountId));
+    }
+
+    private function certificateView(FinancialAccount $a): array
+    {
+        $expiresAt = $a->chargeCertificateExpiresAt;
+
+        return [
+            'accountId' => $a->id,
+            'environment' => $a->chargeEnvironment,
+            'required' => $a->chargeEnvironment !== 'SIMULATED',
+            'present' => Js::truthy($a->chargeCertificateEnc),
+            'fingerprint' => $a->chargeCertificateFingerprint,
+            'expiresAt' => self::iso($expiresAt),
+            'expiringSoon' => $expiresAt !== null && (int) $expiresAt->valueOf() - Js::now() < 30 * self::DAY_MS,
+            'expired' => $expiresAt !== null && (int) $expiresAt->valueOf() < Js::now(),
+            'available' => $this->available($a),
+            'statementSyncedAt' => self::iso($a->statementSyncedAt),
+        ];
+    }
+
+    /**
+     * Recebe o .p12 da Efí: confere o arquivo, autoriza na API Pix do ambiente da conta (certificado de outro ambiente
+     * é recusado no handshake) e guarda cifrado. Devolve também o resultado de cada escopo.
+     */
+    public function uploadCertificate(string $accountId, ?object $file): array
+    {
+        $a = $this->account($accountId);
+        if ($a->chargeEnvironment === 'SIMULATED') {
+            throw Errors::rule('EFI_CERTIFICATE_NOT_NEEDED', 'Contas simuladas não usam certificado.');
+        }
+        if ($file === null || ($file->buffer ?? '') === '') {
+            throw Errors::field('certificate', 'Selecione o arquivo do certificado (.p12).');
+        }
+        if ($file->size > 64 * 1024) {
+            throw Errors::field('certificate', 'O certificado deve ter no máximo 64 KB.');
+        }
+        $info = EfiPixClient::inspectCertificate($file->buffer);
+        if ($info['expiresAt'] !== null && (int) $info['expiresAt']->valueOf() < Js::now()) {
+            throw Errors::field('certificate', 'Este certificado está vencido. Gere um novo na Efí (API › Meus certificados).');
+        }
+        $client = $this->clientFor($a, $file->buffer);
+        try {
+            $client->token(true);
+        } catch (Throwable $e) {
+            throw Errors::field('certificate', $e->getMessage());
+        }
+        $probes = (new RealEfiAccountGateway($client))->probe();
+        $tenantId = Ctx::tenantId();
+        FinancialAccount::query()->where('id', $a->id)->update([
+            'chargeCertificateEnc' => app(AsaasService::class)->encryptAccountKey($a->id, $tenantId, base64_encode($file->buffer)),
+            'chargeCertificateExpiresAt' => $info['expiresAt'],
+            'chargeCertificateFingerprint' => $info['fingerprint'],
+        ]);
+        $this->audit->log([
+            'action' => 'financial.account.efi.certificate',
+            'entity' => 'FinancialAccount',
+            'entityId' => $a->id,
+            'before' => ['fingerprint' => $a->chargeCertificateFingerprint],
+            'after' => ['fingerprint' => $info['fingerprint'], 'expiresAt' => self::iso($info['expiresAt']), 'scopes' => array_values(array_map(static fn ($p) => $p['scope'], array_filter($probes, static fn ($p) => $p['ok'])))],
+        ]);
+        $this->enqueueSync(['id' => $a->id, 'tenantId' => $tenantId]);
+
+        return $this->certificateView(FinancialAccount::query()->where('id', $a->id)->first()) + ['probes' => $probes];
+    }
+
+    public function testCertificate(string $accountId): array
+    {
+        $a = $this->account($accountId);
+        $gw = $this->gatewayFor($a);
+
+        return $this->certificateView($a) + ['probes' => $gw->probe()];
+    }
+
+    public function removeCertificate(string $accountId): void
+    {
+        $a = $this->account($accountId);
+        FinancialAccount::query()->where('id', $a->id)->update(['chargeCertificateEnc' => null, 'chargeCertificateExpiresAt' => null, 'chargeCertificateFingerprint' => null, 'statementSyncedAt' => null]);
+        ProviderStatementLine::query()->where('accountId', $a->id)->delete();
+        Redis::connection()->del($this->balanceKey($a->id));
+        $this->audit->log(['action' => 'financial.account.efi.certificate.remove', 'entity' => 'FinancialAccount', 'entityId' => $a->id, 'before' => ['fingerprint' => $a->chargeCertificateFingerprint]]);
+    }
+
+    // ------------------------------------------------------------------ saldo
+    private function balanceKey(string $accountId): string
+    {
+        return "efi:balance:$accountId";
+    }
+
+    /** Saldo disponível na Efí (60 s em cache por conta; `fresh` consulta de novo). */
+    public function balance(string $accountId, bool $fresh = false): array
+    {
+        $a = $this->account($accountId);
+        $key = $this->balanceKey($a->id);
+        $redis = Redis::connection();
+        if (! $fresh) {
+            $hit = $redis->get($key);
+            if (Js::truthy($hit)) {
+                return json_decode((string) $hit, true);
+            }
+        }
+        $gw = $this->gatewayFor($a);
+        $b = $gw->balance();
+        $out = [
+            'available' => self::fixed2(self::cents($b['available'])),
+            'blocked' => $b['blocked'] === null ? null : self::fixed2(self::cents($b['blocked'])),
+            'at' => Js::isoFromMs(Js::now()),
+            'simulated' => $gw->simulated,
+        ];
+        $redis->set($key, json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 'EX', self::BALANCE_TTL);
+
+        return $out;
+    }
+
+    // ------------------------------------------------------------------ sincronização do extrato
+    /** @param list<array<string, mixed>> $lines */
+    private function upsertLines(FinancialAccount $a, array $lines): int
+    {
+        $written = 0;
+        foreach ($lines as $l) {
+            $data = [
+                'provider' => 'EFI',
+                'direction' => $l['direction'],
+                'amount' => self::fixed2(self::cents($l['amount'])),
+                'occurredAt' => $l['occurredAt'],
+                'status' => $l['status'],
+                'counterpartName' => $l['counterpartName'],
+                'counterpartDocMasked' => $l['counterpartDocMasked'],
+                'counterpartBank' => $l['counterpartBank'],
+                'description' => $l['description'],
+                'txid' => $l['txid'],
+                'endToEndId' => $l['endToEndId'],
+                'raw' => $l['raw'] ?? null,
+            ];
+            ProviderStatementLine::upsertOne(
+                ['accountId' => $a->id, 'source' => $l['source'], 'externalId' => $l['externalId']],
+                ['tenantId' => $a->tenantId, 'accountId' => $a->id, 'source' => $l['source'], 'externalId' => $l['externalId']] + $data,
+                $data,
+                'admin',
+            );
+            $written++;
+        }
+
+        return $written;
+    }
+
+    private function lockKey(string $accountId): string
+    {
+        return "efi:statement:lock:$accountId";
+    }
+
+    /** Pix recebidos e enviados desde a última sincronização (−1 dia), em janelas de 5 dias. */
+    public function sync(FinancialAccount $a): array
+    {
+        if (! $this->available($a)) {
+            return ['skipped' => true];
+        }
+        $gw = $this->gatewayFor($a);
+        if ($gw->simulated) {
+            FinancialAccount::admin()->where('id', $a->id)->where('tenantId', $a->tenantId)->update(['statementSyncedAt' => Carbon::now()]);
+
+            return ['lines' => 0, 'written' => 0];
+        }
+        $redis = Redis::connection();
+        if (! $redis->set($this->lockKey($a->id), '1', 'EX', 600, 'NX')) {
+            return ['busy' => true];
+        }
+        try {
+            $now = Carbon::now()->utc();
+            $nowMs = (int) $now->valueOf();
+            $startDay = $a->statementSyncedAt !== null ? self::addDays(self::daySP($a->statementSyncedAt), -1) : self::addDays(self::todaySP(), -self::FIRST_SYNC_DAYS);
+            $lines = 0;
+            $written = 0;
+            for ($from = (int) Carbon::parse("{$startDay}T00:00:00".self::SP_OFFSET)->valueOf(); $from < $nowMs; $from += self::WINDOW_DAYS * self::DAY_MS) {
+                $to = min($from + self::WINDOW_DAYS * self::DAY_MS - 1000, $nowMs);
+                $inicio = Carbon::createFromTimestampMsUTC($from);
+                $fim = Carbon::createFromTimestampMsUTC($to);
+                $batch = array_merge($gw->received($inicio, $fim), $gw->sent($inicio, $fim));
+                $lines += count($batch);
+                $written += $this->upsertLines($a, $batch);
+            }
+            FinancialAccount::admin()->where('id', $a->id)->where('tenantId', $a->tenantId)->update(['statementSyncedAt' => $now]);
+            $redis->del($this->balanceKey($a->id));
+
+            return ['lines' => $lines, 'written' => $written];
+        } finally {
+            try {
+                $redis->del($this->lockKey($a->id));
+            } catch (Throwable) {
+                // Redis fora: expira no TTL
+            }
+        }
+    }
+
+    public function syncNow(string $accountId): array
+    {
+        $a = $this->account($accountId);
+        $r = $this->sync($a);
+
+        return $r + $this->certificateView(FinancialAccount::query()->where('id', $a->id)->first());
+    }
+
+    public function syncById(string $tenantId, string $accountId): array
+    {
+        $a = FinancialAccount::admin()->where('id', $accountId)->where('tenantId', $tenantId)->first();
+        if (! $a || ! $this->available($a)) {
+            return ['ignored' => true];
+        }
+
+        return Ctx::runAsTenant($tenantId, fn () => $this->sync($a));
+    }
+
+    public function syncAll(): array
+    {
+        $live = Tenant::admin()->whereNull('deletedAt')->whereNull('purgedAt')->pluck('id')->all();
+        $accounts = FinancialAccount::admin()->where('chargeEnabled', true)->where('chargeProvider', 'EFI')->whereNotNull('chargeCertificateEnc')->whereIn('tenantId', $live)->get();
+        $ok = 0;
+        foreach ($accounts as $a) {
+            try {
+                Ctx::runAsTenant($a->tenantId, fn () => $this->sync($a));
+                $ok++;
+            } catch (Throwable $e) {
+                Log::warning("[EfiAccount] Extrato da conta {$a->id} não sincronizado: ".$e->getMessage());
+            }
+        }
+
+        return ['accounts' => $accounts->count(), 'ok' => $ok];
+    }
+
+    /** @param array{id: string, tenantId: string} $a */
+    public function enqueueSync(array $a): void
+    {
+        try {
+            $this->jobs->enqueue('efi.statement.sync.account', ['tenantId' => $a['tenantId'], 'accountId' => $a['id'], '__tenantId' => $a['tenantId']], ['jobId' => "efi-statement-{$a['id']}-".Js::now(), 'attempts' => 3, 'backoff' => ['type' => 'exponential', 'delay' => 60000]]);
+        } catch (Throwable $e) {
+            Log::warning("[EfiAccount] Falha ao enfileirar o extrato da conta {$a['id']}: ".$e->getMessage());
+        }
+    }
+
+    // ------------------------------------------------------------------ extrato
+    private function lineView(ProviderStatementLine $l): array
+    {
+        return [
+            'id' => "l:{$l->id}",
+            'source' => $l->source,
+            'sourceLabel' => Schemas::STATEMENT_SOURCE_LABEL[$l->source] ?? $l->source,
+            'direction' => $l->direction,
+            'amount' => self::fixed2(self::cents(Js::number($l->amount))),
+            'occurredAt' => self::iso($l->occurredAt),
+            'date' => self::daySP($l->occurredAt),
+            'dateOnly' => false,
+            'status' => $l->status,
+            'statusLabel' => Js::truthy($l->status) ? (Schemas::STATEMENT_STATUS_LABEL[$l->status] ?? $l->status) : null,
+            'counted' => ! in_array($l->status ?? '', self::NOT_MOVED, true),
+            'counterpartName' => $l->counterpartName,
+            'counterpartDoc' => $l->counterpartDocMasked,
+            'counterpartBank' => $l->counterpartBank,
+            'description' => $l->description,
+            'txid' => $l->txid,
+            'endToEndId' => $l->endToEndId,
+            'chargeId' => null,
+            'ref' => null,
+        ];
+    }
+
+    /** Boleto/link pago, a partir do espelho das cobranças (a data de pagamento vem sem horário). */
+    private function chargeLineView(ProviderCharge $c): array
+    {
+        $p = is_array($c->payment) ? $c->payment : [];
+        $date = substr((string) $c->paidAt, 0, 10);
+
+        return [
+            'id' => "c:{$c->externalId}",
+            'source' => 'BOLETO',
+            'sourceLabel' => ($p['billingType'] ?? null) === 'CREDIT_CARD' ? 'Cartão recebido' : Schemas::STATEMENT_SOURCE_LABEL['BOLETO'],
+            'direction' => 'IN',
+            'amount' => self::fixed2(self::cents(Js::number($c->value))),
+            'occurredAt' => self::iso(Carbon::parse("{$date}T12:00:00".self::SP_OFFSET)),
+            'date' => $date,
+            'dateOnly' => true,
+            'status' => 'REALIZADO',
+            'statusLabel' => Schemas::STATEMENT_STATUS_LABEL['REALIZADO'],
+            'counted' => true,
+            'counterpartName' => $c->payerName,
+            'counterpartDoc' => EfiPixGateway::maskDocument($c->payerDocument),
+            'counterpartBank' => null,
+            'description' => $p['description'] ?? null,
+            'txid' => null,
+            'endToEndId' => null,
+            'chargeId' => $c->externalId,
+            'ref' => $c->ref,
+        ];
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function lines(FinancialAccount $a, string $from, string $to): array
+    {
+        $gte = Carbon::parse("{$from}T00:00:00".self::SP_OFFSET)->utc()->format('Y-m-d H:i:s.v');
+        $lte = Carbon::parse("{$to}T23:59:59.999".self::SP_OFFSET)->utc()->format('Y-m-d H:i:s.v');
+        $lines = ProviderStatementLine::query()->where('accountId', $a->id)->where('occurredAt', '>=', $gte)->where('occurredAt', '<=', $lte)->get();
+        $charges = ProviderCharge::query()->where('accountId', $a->id)->whereIn('status', self::CREDITED)->where('paidAt', '>=', $from)->where('paidAt', '<=', $to)
+            ->get(['externalId', 'paidAt', 'value', 'payerName', 'payerDocument', 'ref', 'payment']);
+        $rows = [];
+        foreach ($lines as $l) {
+            $rows[] = $this->lineView($l);
+        }
+        foreach ($charges as $c) {
+            if (Js::truthy($c->paidAt)) {
+                $rows[] = $this->chargeLineView($c);
+            }
+        }
+        $collator = collator_create('pt_BR');
+        usort($rows, static fn (array $x, array $y) => strcmp($y['occurredAt'], $x['occurredAt']) ?: (int) collator_compare($collator, $x['id'], $y['id']));
+
+        return $rows;
+    }
+
+    /** @param array<string, mixed> $q StatementQuery */
+    public function statement(string $accountId, array $q): array
+    {
+        $a = $this->account($accountId);
+        if (! $this->available($a)) {
+            throw Errors::rule('EFI_CERTIFICATE_MISSING', 'Envie o certificado da API Pix da Efí nas configurações da conta para ver saldo e extrato.');
+        }
+        $to = $q['to'] ?? self::todaySP();
+        $from = $q['from'] ?? self::addDays($to, -29);
+        if (strcmp($from, $to) > 0) {
+            throw Errors::field('from', 'A data inicial deve ser anterior à final.');
+        }
+        $all = $this->lines($a, $from, $to);
+        $text = $q['q'] ?? null;
+        $term = Js::truthy($text) ? self::norm($text) : null;
+        $amountTerm = Js::truthy($text) ? (string) preg_replace('/,/', '.', str_replace('.', '', (string) preg_replace('/[^\d,.]/', '', $text)), 1) : '';
+        $direction = $q['direction'] ?? null;
+        $rows = array_values(array_filter($all, static function (array $r) use ($direction, $term, $amountTerm) {
+            if (Js::truthy($direction) && $r['direction'] !== $direction) {
+                return false;
+            }
+            if ($term === null) {
+                return true;
+            }
+            foreach ([$r['counterpartName'], $r['description'], $r['sourceLabel']] as $v) {
+                if (Js::truthy($v) && str_contains(self::norm((string) $v), $term)) {
+                    return true;
+                }
+            }
+
+            return $amountTerm !== '' && Js::number($amountTerm) > 0 && $r['amount'] === number_format(Js::number($amountTerm), 2, '.', '');
+        }));
+        $totalIn = 0;
+        $totalOut = 0;
+        foreach ($rows as $r) {
+            if ($r['counted'] && $r['direction'] === 'IN') {
+                $totalIn += Js::number($r['amount']);
+            } elseif ($r['counted'] && $r['direction'] === 'OUT') {
+                $totalOut += Js::number($r['amount']);
+            }
+        }
+        $page = (int) $q['page'];
+        $pageSize = (int) $q['pageSize'];
+
+        return [
+            'from' => $from,
+            'to' => $to,
+            'items' => array_slice($rows, ($page - 1) * $pageSize, $pageSize),
+            'total' => count($rows),
+            'page' => $page,
+            'pageSize' => $pageSize,
+            'totals' => ['in' => self::fixed2(self::cents($totalIn)), 'out' => self::fixed2(self::cents($totalOut)), 'net' => self::fixed2(self::cents($totalIn - $totalOut))],
+            'syncedAt' => self::iso($a->statementSyncedAt),
+        ];
+    }
+
+    public function line(string $accountId, string $lineId): array
+    {
+        $a = $this->account($accountId);
+        if (str_starts_with($lineId, 'l:')) {
+            $l = ProviderStatementLine::query()->where('id', substr($lineId, 2))->where('accountId', $a->id)->first();
+            if ($l) {
+                return $this->lineView($l);
+            }
+        } elseif (str_starts_with($lineId, 'c:')) {
+            $c = ProviderCharge::query()->where('externalId', substr($lineId, 2))->where('accountId', $a->id)->whereIn('status', self::CREDITED)->first();
+            if ($c && Js::truthy($c->paidAt)) {
+                return $this->chargeLineView($c);
+            }
+        }
+        throw Errors::notFound('Movimentação não encontrada.');
+    }
+
+    /** @param array<string, mixed> $q StatementQuery */
+    public function exportCsv(string $accountId, array $q): string
+    {
+        $items = $this->statement($accountId, array_merge($q, ['page' => 1, 'pageSize' => 1000000]))['items'];
+        $esc = static function (mixed $v): string {
+            $s = $v === null ? '' : (string) $v;
+            $safe = preg_match('/^[=+\-@\t\r]/', $s) === 1 ? "'$s" : $s;
+
+            return preg_match('/[";\n\r]/', $safe) === 1 ? '"'.str_replace('"', '""', $safe).'"' : $safe;
+        };
+        $br = static fn (string $iso) => substr($iso, 8, 2).'/'.substr($iso, 5, 2).'/'.substr($iso, 0, 4);
+        $header = ['Data', 'Hora', 'Tipo', 'Situação', 'Contraparte', 'Documento', 'Instituição', 'Descrição', 'Entrada', 'Saída', 'Identificador'];
+        $lines = [];
+        foreach ($items as $r) {
+            $time = $r['dateOnly'] ? '' : substr(Js::isoFromMs((int) Carbon::parse($r['occurredAt'])->valueOf() - 3 * 3600000), 11, 5);
+            $value = str_replace('.', ',', $r['amount']);
+            $row = [$br($r['date']), $time, $r['sourceLabel'], $r['statusLabel'], $r['counterpartName'], $r['counterpartDoc'], $r['counterpartBank'], $r['description'], $r['direction'] === 'IN' ? $value : '', $r['direction'] === 'OUT' ? $value : '', $r['endToEndId'] ?? $r['chargeId'] ?? $r['txid'] ?? ''];
+            $lines[] = implode(';', array_map($esc, $row));
+        }
+
+        return "\xEF\xBB\xBF".implode("\r\n", [implode(';', $header), ...$lines]);
+    }
+
+    /** Comprovante em PDF gerado pelo Orvya com os dados da movimentação na Efí (serviço engine). */
+    public function receipt(string $accountId, string $lineId): string
+    {
+        $a = $this->account($accountId);
+        $l = $this->line($accountId, $lineId);
+        $office = Tenant::admin()->where('id', $a->tenantId)->first(['name']);
+
+        return $this->engine->binary('/v1/pdf/efi-receipt', ['line' => $l, 'officeName' => $office?->name ?? '', 'accountName' => $a->name]);
+    }
+}

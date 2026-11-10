@@ -1,0 +1,109 @@
+import { AlertsService } from '../alerts/alerts.service';
+import { cleanHtml } from '../../core/sanitize';
+import { Injectable, Logger } from '@nestjs/common';
+import { PrismaService } from '../../core/prisma.service';
+import { JobsService } from '../../core/jobs.service';
+import { AuditService } from '../../core/audit.service';
+import { CryptoService } from '../../core/crypto.service';
+import { Ctx } from '../../core/context';
+import { DjenPublicationProvider } from './djen.provider';
+import { withOperationLease } from './engine/server/operationLease';
+import { Errors } from '../../core/errors';
+import { linkPublicationsToMatters } from '../publications/publications.service';
+
+/**
+ * Releitura dos últimos dias a cada rodada: o DJEN continua disponibilizando comunicações com data
+ * de dias já consultados (em 29/10/2026, a OAB pesquisada tinha 208 no DJEN e 107 gravadas). Antes,
+ * a consulta começava no dia da última rodada e essas comunicações nunca entravam. As repetidas
+ * são descartadas pelo id (`skipDuplicates`), sem alerta.
+ */
+const RECAPTURE_DAYS = 7;
+
+function captureSince(search: { lastSyncAt: Date | null; activeFrom: Date }): Date {
+  if (!search.lastSyncAt) return search.activeFrom;
+  const lookback = new Date(search.lastSyncAt.getTime() - RECAPTURE_DAYS * 86_400_000);
+  return lookback > search.activeFrom ? lookback : search.activeFrom;
+}
+
+@Injectable()
+export class PublicationCaptureService {
+  private readonly log = new Logger('DjenCapture');
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly provider: DjenPublicationProvider,
+    private readonly audit: AuditService,
+    private readonly crypto: CryptoService,
+    private readonly alerts: AlertsService,
+    jobs: JobsService,
+  ) {
+    jobs.cron('searchApi.publications', '0 */2 * * *', () => this.capture());
+  }
+  async capture() {
+    const searches = await this.prisma.admin.publicationSearch.findMany({ where: { isActive: true, activeFrom: { lte: new Date() } } });
+    let added = 0;
+    for (const search of searches) {
+      try {
+        added += await Ctx.runAsTenant(search.tenantId, () =>
+          withOperationLease(
+            `djen:${search.id}`,
+            { maxMs: 20 * 60000, busy: () => Errors.rule('BUSY', 'Pesquisa em andamento.') },
+            async () => {
+              const tenant = await this.prisma.admin.tenant.findUnique({
+                where: { id: search.tenantId },
+                select: { status: true, deletedAt: true },
+              });
+              if (!tenant || tenant.deletedAt || !['ACTIVE', 'TRIAL'].includes(tenant.status)) return 0;
+              const startedAt = new Date();
+              const rows = await this.provider.fetchNew(search, captureSince(search));
+              const result = await this.prisma.tx(async (tx) => {
+                await tx.$queryRaw`SELECT "id" FROM "PublicationSearch" WHERE "id" = ${search.id} AND "tenantId" = ${search.tenantId} FOR UPDATE`;
+                const current = await tx.publicationSearch.findFirst({
+                  where: { id: search.id, tenantId: search.tenantId, isActive: true },
+                });
+                if (!current) return null;
+                const count = await tx.publication.createMany({
+                  data: rows.map((p) => ({
+                    id: `djen_${this.crypto.sha256(search.tenantId + ':' + p.externalId)}`,
+                    tenantId: search.tenantId,
+                    searchId: search.id,
+                    source: 'DJEN',
+                    publishedAt: p.publishedAt,
+                    journal: p.journal,
+                    content: cleanHtml(p.content),
+                    cnjNumber: p.cnjNumber,
+                  })),
+                  skipDuplicates: true,
+                });
+                await tx.publicationSearch.updateMany({
+                  where: { id: search.id, tenantId: search.tenantId, isActive: true },
+                  data: { lastSyncAt: startedAt },
+                });
+                return { added: count.count, recipientIds: current.recipientIds, initialized: !!current.lastSyncAt };
+              });
+              if (!result) return 0;
+              if (result.added > 0) await linkPublicationsToMatters(this.prisma, search.tenantId);
+              if (result.initialized && result.added > 0 && result.recipientIds.length)
+                await this.alerts.notify(result.recipientIds, {
+                  tenantId: search.tenantId,
+                  category: 'PUBLICATION',
+                  prefKey: 'publications',
+                  title: `${result.added} nova(s) publicação(ões) recebida(s)`,
+                  link: '/app/publications',
+                });
+              await this.audit.log({
+                action: 'searchApi.publications.capture',
+                entity: 'PublicationSearch',
+                entityId: search.id,
+                after: { added: result.added },
+              });
+              return result.added;
+            },
+          ),
+        );
+      } catch (error) {
+        this.log.warn({ searchId: search.id, error: error instanceof Error ? error.name : 'UnknownError' });
+      }
+    }
+    return { searches: searches.length, added };
+  }
+}

@@ -1,0 +1,358 @@
+import { FormErrorSummary } from '@orvya/ui';
+import { useSingleFlight } from '@/lib/useSingleFlight';
+import { useEditorGuard } from '@/lib/useEditorGuard';
+import { ErrorCard } from '@/components/ErrorCard';
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  Icon, Autocomplete, Banner, Button, Checkbox, DateInput, Field, FormRow, Modal, MoneyInput, RadioGroup, Segmented, Select, Spinner, TextInput, useToast, type AcOption,
+} from '@orvya/ui';
+import { ENTRY_IN_KIND_LABEL, ENTRY_OUT_KIND_LABEL, entrySchema, entryUpdateSchema, transferSchema } from '@orvya/shared';
+import type { QuickAddProps } from '@/app/quickAdd';
+import { api, ApiError, errorMessage } from '@/lib/api';
+import { useMe } from '@/lib/auth';
+import { todayIso } from '@/lib/format';
+import { suggest, useMembers } from '@/lib/lookups';
+import { useFormErrors } from '@/lib/forms';
+import { categoryOptions, useAccounts, useCategories, useCostCenters, type ChargeResult, type Entry } from './api';
+import { ChargeResultModal } from './ChargeResult';
+import { EntryAttachments } from './EntryAttachments';
+
+const DEFAULT_FOR: Record<string, string> = { HONORARY: 'HONORARY', ADVANCE: 'ADVANCE_EXPENSE', CLIENT_EXPENSE: 'EXPENSE' };
+
+/** Lançamentos: Entrada, Saída e Transferência (doc 01 §3.12; crawl parte 10). */
+export default function EntryFormModal({ kind, context, onClose }: QuickAddProps) {
+  if (kind === 'TRANSFER') return <TransferForm context={context} onClose={onClose} />;
+  return <EntryForm direction={kind === 'FINANCIAL_OUT' ? 'OUT' : 'IN'} context={context} onClose={onClose} />;
+}
+
+function EntryForm({ direction: initialDirection, context, onClose }: { direction: 'IN' | 'OUT'; context: QuickAddProps['context']; onClose: () => void }) {
+  const run = useSingleFlight();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const editId = context.editId;
+  const accounts = useAccounts();
+  const categories = useCategories();
+  const centers = useCostCenters();
+  const [direction, setDirection] = useState(initialDirection);
+  const [settled, setSettled] = useState(false);
+  const [dueDate, setDueDate] = useState<string | null>(context.date ?? todayIso());
+  const [settledAt, setSettledAt] = useState<string | null>(todayIso());
+  const [entryKind, setEntryKind] = useState('STANDALONE');
+  const [counterpart, setCounterpart] = useState<AcOption | null>(context.contactId ? { id: context.contactId, label: context.contactLabel ?? '' } : null);
+  const [description, setDescription] = useState('');
+  const [value, setValue] = useState<string | null>(null);
+  const [documentNumber, setDocumentNumber] = useState('');
+  const [categoryId, setCategoryId] = useState('');
+  const [costCenterId, setCostCenterId] = useState('');
+  const [accountId, setAccountId] = useState('');
+  const [matter, setMatter] = useState<AcOption | null>(context.matterId ? { id: context.matterId, label: context.matterLabel ?? '' } : null);
+  const [recurring, setRecurring] = useState(false);
+  const [scope, setScope] = useState<'this' | 'following'>('this');
+  const [attachmentsPending, setAttachmentsPending] = useState(false);
+  const [persisted, setPersisted] = useState<Entry | null>(null);
+  const [chargeError, setChargeError] = useState<unknown>(null);
+  const [chargeBusy, setChargeBusy] = useState(false);
+  const [charge, setCharge] = useState<ChargeResult | null>(null);
+  const { errors, validate, apiError, clear } = useFormErrors();
+
+  const existing = useQuery({ queryKey: ['financial', 'entry', editId], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<Entry>(`/financial/entries/${editId}`, undefined, { signal }), enabled: !!editId });
+  useEffect(() => {
+    const e = existing.data;
+    if (!e || editor.dirty) return;
+    editor.hydrate();
+    setDirection(e.direction);
+    setSettled(e.settled);
+    setDueDate(e.dueDate.slice(0, 10));
+    setSettledAt(e.settledAt?.slice(0, 10) ?? todayIso());
+    setEntryKind(e.kind);
+    setCounterpart(e.counterpart ? { id: e.counterpart.id, label: e.counterpart.name } : null);
+    setDescription(e.description);
+    setValue(e.value);
+    setDocumentNumber(e.documentNumber ?? '');
+    setCategoryId(e.categoryId);
+    setCostCenterId(e.costCenterId ?? '');
+    setAccountId(e.accountId);
+    setMatter(e.matter ? { id: e.matter.id, label: e.matter.title } : null);
+  }, [existing.data]);
+
+  // Padrões: conta padrão e categoria padrão do tipo.
+  useEffect(() => {
+    if (!accountId && accounts.data?.length && !editId) setAccountId((accounts.data.find((a) => a.isDefault && a.isActive) ?? accounts.data.find((a) => a.isActive))?.id ?? '');
+  }, [accounts.data, accountId, editId]);
+  const flatCats = useMemo(() => (categories.data?.items ?? []).flatMap((c) => [c, ...(c.children ?? [])]), [categories.data]);
+  useEffect(() => {
+    if (editId) return;
+    const df = DEFAULT_FOR[entryKind];
+    const c = df ? flatCats.find((x) => x.defaultFor === df) : null;
+    if (c) setCategoryId(c.id);
+  }, [entryKind, flatCats, editId]);
+
+  const account = accounts.data?.find((a) => a.id === accountId);
+  const isIn = direction === 'IN';
+  const kinds = isIn ? ENTRY_IN_KIND_LABEL : ENTRY_OUT_KIND_LABEL;
+  const fromBill = !!existing.data?.billId;
+
+  const payload = () => ({
+    direction,
+    kind: entryKind,
+    settled,
+    dueDate: dueDate ?? '',
+    settledAt: settled ? settledAt : null,
+    counterpartId: counterpart?.id ?? '',
+    description,
+    value: value ?? '',
+    documentNumber: documentNumber || null,
+    categoryId,
+    costCenterId: costCenterId || null,
+    accountId,
+    matterId: matter?.id ?? null,
+    recurringMonthly: recurring,
+  });
+
+  const save = useMutation({
+    mutationFn: async ({ body }: { body: unknown; withCharge: boolean }) => {
+      return editId ? api.put<Entry>(`/financial/entries/${editId}`, body) : api.post<Entry>('/financial/entries', body);
+    },
+    onMutate: () => toast.loading('Salvando lançamento…'),
+    onSuccess: async (entry, { withCharge }, id) => {
+      qc.invalidateQueries({ queryKey: ['financial'] });
+      context.onSaved?.(entry);
+      if (!withCharge) {
+        toast.success(editId ? 'O lançamento foi alterado.' : recurring ? 'Os lançamentos mensais foram criados.' : 'O lançamento foi salvo.', { id });
+        editor.commit();
+        onClose();
+        return;
+      }
+      setPersisted(entry);
+      editor.commit();
+      toast.loading('Lançamento salvo. Emitindo boleto…', { id });
+      try {
+        const c = await api.post<ChargeResult>(`/financial/entries/${entry.id}/charge`, { billingType: 'UNDEFINED' });
+        qc.invalidateQueries({ queryKey: ['financial'] });
+        toast.success('Lançamento salvo e cobrança emitida.', { id });
+        setCharge(c);
+      } catch (e) {
+        toast.warning('Lançamento salvo, mas o boleto não foi emitido.', { id, description: e instanceof ApiError ? e.message : errorMessage(e) });
+        setChargeError(e);
+      }
+    },
+    onError: (e, _v, id) => apiError(e, id),
+  });
+  const validBody = () => {
+    if (!editId) return validate(entrySchema, payload());
+    const { direction: _d, recurringMonthly: _r, ...rest } = payload();
+    return validate(entryUpdateSchema, { ...rest, scope });
+  };
+  const submit = async (withCharge: boolean) => {
+    if (attachmentsPending) return;
+    const body = validBody();
+    if (body) await save.mutateAsync({ body, withCharge }).catch(() => undefined);
+  };
+  const retryCharge = async (entry: Entry) => {
+    if (chargeBusy) return;
+    setChargeBusy(true);
+    const id = toast.loading('Emitindo boleto…');
+    try {
+      const result = await api.post<ChargeResult>(`/financial/entries/${entry.id}/charge`, { billingType: 'UNDEFINED' });
+      qc.invalidateQueries({ queryKey: ['financial'] });
+      toast.success('Cobrança emitida.', { id });
+      setCharge(result);
+      setChargeError(null);
+    } catch (error) {
+      toast.error(errorMessage(error), { id });
+      setChargeError(error);
+    } finally {
+      setChargeBusy(false);
+    }
+  };
+
+  const editor = useEditorGuard({ direction, settled, dueDate, settledAt, entryKind, counterpart, description, value, documentNumber, categoryId, costCenterId, accountId, matter, recurring, scope }, save.isPending || chargeBusy || attachmentsPending);
+  const requestClose = () => editor.close(onClose);
+  if (persisted && chargeError) return <Modal open title="Lançamento salvo; cobrança pendente" onClose={onClose} footer={<>
+    <Button variant="outline" onClick={onClose}>Fechar</Button>
+    <Button loading={chargeBusy} onClick={() => void retryCharge(persisted)}>Tentar emitir cobrança</Button>
+  </>}><FormErrorSummary errors={errors} />
+    <p>O lançamento {persisted.description} foi salvo. Uma nova tentativa emitirá somente a cobrança desse lançamento.</p><ErrorCard error={chargeError} />
+    <Link to="/app/financial/entries">Abrir lançamentos financeiros</Link>
+  </Modal>;
+  if (charge) return <ChargeResultModal result={charge} onClose={onClose} />;
+
+  const title = editId ? (isIn ? 'Editar entrada' : 'Editar saída') : isIn ? 'Adicionar entrada' : 'Adicionar saída';
+  return (
+    <Modal
+      open
+      onClose={requestClose}
+      title={title}
+      width={760}
+      accent={isIn ? 'var(--primary)' : 'var(--destructive)'}
+      footer={
+        <>
+          <Button variant="outline" onClick={requestClose}>Cancelar</Button>
+          {isIn && !settled && !editId && (
+            <Button variant="outline" onClick={() => run(() => submit(true))} loading={save.isPending} disabled={!account?.chargeEnabled || (!!editId && !existing.data)} title={account?.chargeEnabled ? undefined : 'Credencie esta conta para emitir boletos'}>
+              Salvar e emitir boleto
+            </Button>
+          )}
+          <Button variant="default" onClick={() => run(() => submit(false))} disabled={attachmentsPending || (!!editId && !existing.data)} loading={save.isPending}>Salvar</Button>
+        </>
+      }
+    ><FormErrorSummary errors={errors} />
+      {editId && existing.isError ? <ErrorCard error={existing.error} onRetry={() => existing.refetch()} /> : editId && existing.isLoading ? (
+        <Spinner />
+      ) : (
+        <fieldset disabled={save.isPending} className="stack-sm m-0 min-w-0 border-0 p-0">
+          {existing.data?.isTransfer && <Banner tone="warning">Lançamentos de transferência não podem ser editados. Exclua a transferência e crie outra.</Banner>}
+          {fromBill && <Banner tone="gray">Lançamento gerado pela fatura nº {existing.data?.bill?.number}. Valor e contato seguem a fatura.</Banner>}
+          <Segmented
+            value={settled ? 'Y' : 'N'}
+            onChange={(v) => setSettled(v === 'Y')}
+            ariaLabel="Situação"
+            options={isIn ? [{ value: 'N', label: 'A receber' }, { value: 'Y', label: 'Recebida' }] : [{ value: 'N', label: 'A pagar' }, { value: 'Y', label: 'Paga' }]}
+          />
+          <FormRow cols={settled ? 2 : 1}>
+            <Field label={isIn ? 'A receber em' : 'Vencimento'} required error={errors.dueDate}>
+              <DateInput value={dueDate} onChange={(v) => (clear('dueDate'), setDueDate(v))} invalid={!!errors.dueDate} aria-label={isIn ? 'A receber em' : 'Vencimento'} />
+            </Field>
+            {settled && (
+              <Field label={isIn ? 'Recebida em' : 'Paga em'} error={errors.settledAt}>
+                <DateInput value={settledAt} onChange={setSettledAt} aria-label={isIn ? 'Recebida em' : 'Paga em'} />
+              </Field>
+            )}
+          </FormRow>
+          <Field label="Tipo" required error={errors.kind}>
+            <RadioGroup value={entryKind} onChange={setEntryKind} options={Object.entries(kinds).map(([v, label]) => ({ value: v, label }))} disabled={fromBill} />
+          </Field>
+          <Field label={isIn ? 'Recebida de' : 'Paga para'} required error={errors.counterpartId} htmlFor="en-cp">
+            <Autocomplete id="en-cp" value={counterpart} onChange={(v) => (clear('counterpartId'), setCounterpart(v))} load={suggest('contact')} placeholder="Cliente, fornecedor, parceiro, etc." invalid={!!errors.counterpartId} disabled={fromBill} />
+          </Field>
+          <Field label="Descrição" required error={errors.description} htmlFor="en-desc">
+            <TextInput id="en-desc" value={description} onChange={(e) => (clear('description'), setDescription(e.target.value))} placeholder={isIn ? 'Ex.: Honorários de outubro' : 'Ex.: Aluguel do escritório'} invalid={!!errors.description} />
+          </Field>
+          <FormRow>
+            <Field label="Valor" required error={errors.value} htmlFor="en-value">
+              <MoneyInput id="en-value" value={value} onChange={(v) => (clear('value'), setValue(v))} invalid={!!errors.value} disabled={fromBill} />
+            </Field>
+            <Field label="Número do documento" htmlFor="en-doc" hint="NF, recibo ou comprovante">
+              <TextInput id="en-doc" value={documentNumber} onChange={(e) => setDocumentNumber(e.target.value)} />
+            </Field>
+          </FormRow>
+          <FormRow>
+            <Field label="Classificação" required error={errors.categoryId} htmlFor="en-cat">
+              <Select id="en-cat" value={categoryId} onChange={(e) => (clear('categoryId'), setCategoryId(e.target.value))} placeholder="Categoria" options={categoryOptions(categories.data?.items, categoryId)} invalid={!!errors.categoryId} />
+            </Field>
+            <Field label="Centro de custo" htmlFor="en-cc">
+              <Select id="en-cc" value={costCenterId} onChange={(e) => setCostCenterId(e.target.value)} placeholder="Nenhum" options={(centers.data ?? []).filter((c) => c.status === 'ACTIVE' || c.id === costCenterId).map((c) => ({ value: c.id, label: c.name }))} />
+            </Field>
+          </FormRow>
+          <FormRow>
+            <Field label="Conta" required error={errors.accountId} htmlFor="en-acc">
+              <Select id="en-acc" value={accountId} onChange={(e) => (clear('accountId'), setAccountId(e.target.value))} placeholder="Selecione" options={(accounts.data ?? []).filter((a) => a.isActive || a.id === accountId).map((a) => ({ value: a.id, label: a.name }))} invalid={!!errors.accountId} />
+            </Field>
+            <Field label="Processo" htmlFor="en-matter">
+              <Autocomplete id="en-matter" value={matter} onChange={setMatter} load={suggest('matter')} placeholder="Opcional" />
+            </Field>
+          </FormRow>
+          {isIn && account && !account.chargeEnabled && (
+            <p className="row muted" style={{ margin: 0 }}>
+              <Icon name="warning" size={14} /> Credencie esta conta para emitir boletos nas <Link to="/app/financial/settings?section=accounts">configurações de contas</Link>.
+            </p>
+          )}
+          {!editId && <Checkbox label="Repetir lançamento mensalmente" checked={recurring} onCheckedChange={(checked) => setRecurring((checked === true))} />}
+          {recurring && <p className="muted" style={{ margin: 0 }}>Serão criadas 12 ocorrências mensais; novas ocorrências são geradas automaticamente.</p>}
+          {editId && existing.data?.recurrenceGroupId && (
+            <Field label="Aplicar alteração a">
+              <RadioGroup value={scope} onChange={setScope} options={[{ value: 'this', label: 'Somente este lançamento' }, { value: 'following', label: 'Este e os próximos em aberto' }]} />
+            </Field>
+          )}
+          {editId && (
+            <Field label="Anexos do lançamento">
+              <EntryAttachments entryId={editId} disabled={save.isPending} onPendingChange={setAttachmentsPending} />
+            </Field>
+          )}
+        </fieldset>
+      )}
+    </Modal>
+  );
+}
+
+function TransferForm({ context, onClose }: { context: QuickAddProps['context']; onClose: () => void }) {
+  const run = useSingleFlight();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const me = useMe();
+  const { members } = useMembers();
+  const accounts = useAccounts();
+  const empty = () => ({ fromAccountId: '', toAccountId: '', date: todayIso() as string | null, value: null as string | null, documentNumber: '', description: '', responsibleId: me.user.id });
+  const [f, setF] = useState(empty);
+  const { errors, validate, apiError, clear } = useFormErrors();
+  const set = (patch: Partial<ReturnType<typeof empty>>) => {
+    setF({ ...f, ...patch });
+    Object.keys(patch).forEach(clear);
+  };
+  const save = useMutation({
+    mutationFn: ({ body }: { body: unknown; another: boolean }) => api.post('/financial/transfers', body),
+    onMutate: () => toast.loading('Registrando transferência…'),
+    onSuccess: (res, { another }, id) => {
+      toast.success('A transferência foi registrada.', { id });
+      qc.invalidateQueries({ queryKey: ['financial'] });
+      context.onSaved?.(res);
+      editor.commit();
+      if (another) { editor.hydrate(); setF({ ...empty(), fromAccountId: f.fromAccountId, toAccountId: f.toAccountId }); }
+      else onClose();
+    },
+    onError: (e, _v, id) => apiError(e, id),
+  });
+  const submit = async (another: boolean) => {
+    const body = validate(transferSchema, { ...f, date: f.date ?? '', value: f.value ?? '', documentNumber: f.documentNumber || null });
+    if (body) await save.mutateAsync({ body, another }).catch(() => undefined);
+  };
+  const editor = useEditorGuard(f, save.isPending);
+  const requestClose = () => editor.close(onClose);
+  const accOpts = (accounts.data ?? []).filter((a) => a.isActive).map((a) => ({ value: a.id, label: a.name }));
+  return (
+    <Modal
+      open
+      onClose={requestClose}
+      title="Adicionar transferência"
+      width={680}
+      accent="var(--primary)"
+      footer={
+        <>
+          <Button variant="outline" onClick={requestClose}>Cancelar</Button>
+          <Button variant="outline" onClick={() => run(() => submit(true))} loading={save.isPending && save.variables?.another === true}>Salvar e adicionar outra</Button>
+          <Button variant="default" onClick={() => run(() => submit(false))} loading={save.isPending && save.variables?.another === false}>Confirmar</Button>
+        </>
+      }
+    ><FormErrorSummary errors={errors} />
+      <div className="stack-sm">
+        <FormRow>
+          <Field label="Conta de origem" required error={errors.fromAccountId} htmlFor="tr-from">
+            <Select id="tr-from" value={f.fromAccountId} onChange={(e) => set({ fromAccountId: e.target.value })} placeholder="Selecione" options={accOpts} invalid={!!errors.fromAccountId} />
+          </Field>
+          <Field label="Conta de destino" required error={errors.toAccountId} htmlFor="tr-to">
+            <Select id="tr-to" value={f.toAccountId} onChange={(e) => set({ toAccountId: e.target.value })} placeholder="Selecione" options={accOpts} invalid={!!errors.toAccountId} />
+          </Field>
+        </FormRow>
+        <FormRow>
+          <Field label="Data" required error={errors.date}>
+            <DateInput value={f.date} onChange={(v) => set({ date: v })} invalid={!!errors.date} aria-label="Data" />
+          </Field>
+          <Field label="Valor" required error={errors.value} htmlFor="tr-value">
+            <MoneyInput id="tr-value" value={f.value} onChange={(v) => set({ value: v })} invalid={!!errors.value} />
+          </Field>
+        </FormRow>
+        <Field label="Número do documento" htmlFor="tr-doc">
+          <TextInput id="tr-doc" value={f.documentNumber} onChange={(e) => set({ documentNumber: e.target.value })} />
+        </Field>
+        <Field label="Descrição" required error={errors.description} htmlFor="tr-desc">
+          <TextInput id="tr-desc" value={f.description} onChange={(e) => set({ description: e.target.value })} placeholder="Ex.: Reforço de caixa" invalid={!!errors.description} />
+        </Field>
+        <Field label="Responsável" required error={errors.responsibleId} htmlFor="tr-resp">
+          <Select id="tr-resp" value={f.responsibleId} onChange={(e) => set({ responsibleId: e.target.value })} options={members.length ? members.map((m) => ({ value: m.userId, label: m.name })) : [{ value: me.user.id, label: me.user.name }]} invalid={!!errors.responsibleId} />
+        </Field>
+      </div>
+    </Modal>
+  );
+}

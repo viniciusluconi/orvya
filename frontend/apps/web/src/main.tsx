@@ -1,0 +1,60 @@
+import React from 'react';
+import ReactDOM from 'react-dom/client';
+import { RouterProvider } from 'react-router-dom';
+import { QueryClientProvider } from '@tanstack/react-query';
+import './styles/shadcn.css';
+import './styles/global.css';
+import { FeedbackProvider, draftRegistry } from '@orvya/ui';
+import { errorMessage, setApiHandlers } from './lib/api';
+import { createAppQueryClient } from './lib/queryClient';
+import { router } from './app/router';
+import { clearSessionData, sessionExpired } from './lib/auth';
+import { sessionContext } from './lib/sessionContext';
+import { initializeAppTheme, syncAppThemeRoute } from './lib/theme';
+import { installFocusIntent } from './lib/focusIntent';
+
+// Sem aviso de privacidade no app (decisão do responsável): as medições opcionais de aquisição não são ativadas.
+initializeAppTheme();
+installFocusIntent();
+
+const queryClient = createAppQueryClient();
+
+/** Título fixo da aba: `ORVYA` no aplicativo e `ORVYA ADMIN` no Super Admin. */
+function updateDocumentTitle() {
+  const title = window.location.pathname.startsWith('/superadmin') ? 'ORVYA ADMIN' : 'ORVYA';
+  if (document.title !== title) document.title = title;
+}
+
+updateDocumentTitle();
+router.subscribe((state) => {
+  updateDocumentTitle();
+  syncAppThemeRoute(state.location.pathname);
+});
+
+setApiHandlers({
+  unauthenticated: () => {
+    if (['/login', '/install'].includes(window.location.pathname)) return;
+    if (queryClient.getQueryData(['auth', 'me'])) sessionExpired.mark();
+    if (draftRegistry.snapshot() && queryClient.getQueryData(['auth', 'me'])) {
+      sessionContext.block('expired');
+      void queryClient.cancelQueries();
+      return;
+    }
+    sessionContext.accept(null);
+    void clearSessionData(queryClient);
+    queryClient.setQueryData(['auth', 'me'], null);
+  },
+  installRequired: () => {
+    if (window.location.pathname !== '/install') window.location.assign('/install');
+  },
+});
+
+ReactDOM.createRoot(document.getElementById('root')!).render(
+  <React.StrictMode>
+    <QueryClientProvider client={queryClient}>
+      <FeedbackProvider errorMessage={errorMessage}>
+        <RouterProvider router={router} />
+      </FeedbackProvider>
+    </QueryClientProvider>
+  </React.StrictMode>,
+);

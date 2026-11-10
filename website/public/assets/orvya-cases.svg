@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="540" viewBox="0 0 900 540" fill="none" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="bg" x1="80" y1="540" x2="790" y2="0" gradientUnits="userSpaceOnUse"><stop stop-color="#003551"/><stop offset="1" stop-color="#006599"/></linearGradient>
+    <radialGradient id="halo" cx="0" cy="0" r="1" gradientTransform="translate(523 205) rotate(90) scale(350 500)" gradientUnits="userSpaceOnUse"><stop stop-color="#12B1D1" stop-opacity=".55"/><stop offset="1" stop-color="#12B1D1" stop-opacity="0"/></radialGradient>
+    <linearGradient id="top" x1="250" y1="100" x2="650" y2="400" gradientUnits="userSpaceOnUse"><stop stop-color="#E5F2F8"/><stop offset="1" stop-color="#8FCBE6"/></linearGradient>
+    <linearGradient id="face" x1="260" y1="200" x2="530" y2="460" gradientUnits="userSpaceOnUse"><stop stop-color="#8FCBE6" stop-opacity=".95"/><stop offset="1" stop-color="#006599" stop-opacity=".7"/></linearGradient>
+    <linearGradient id="side" x1="700" y1="250" x2="500" y2="460" gradientUnits="userSpaceOnUse"><stop stop-color="#12B1D1"/><stop offset="1" stop-color="#00466A"/></linearGradient>
+  </defs>
+  <path fill="url(#bg)" d="M0 0h900v540H0z"/><path fill="url(#halo)" d="M0 0h900v540H0z"/>
+  <g stroke="#8FCBE6" stroke-opacity=".09"><path d="m0 280 450 225L900 280M0 230l450 225 450-225M0 180l450 225 450-225M0 130l450 225 450-225"/><path d="M150 540 900 165M50 540 900 115M0 515 900 65M250 540l650-325"/></g>
+  <ellipse cx="471" cy="439" rx="256" ry="38" fill="#003551" fill-opacity=".45"/>
+  <g>
+    <path d="m223 303 230-114 230 114-230 115Z" fill="url(#top)" fill-opacity=".8"/>
+    <path d="m223 303 230 115v43L223 346Z" fill="url(#face)"/>
+    <path d="m453 418 230-115v43L453 461Z" fill="url(#side)"/>
+    <path d="m223 303 230 115 230-115" stroke="#E5F2F8" stroke-opacity=".6"/>
+  </g>
+  <g>
+    <path d="m247 240 230-114 230 114-230 115Z" fill="url(#top)" fill-opacity=".9"/>
+    <path d="m247 240 230 115v43L247 283Z" fill="url(#face)"/>
+    <path d="m477 355 230-115v43L477 398Z" fill="url(#side)"/>
+    <path d="m247 240 230 115 230-115" stroke="#E5F2F8" stroke-opacity=".7"/>
+  </g>
+  <g>
+    <path d="m271 177 230-114 230 114-230 115Z" fill="url(#top)"/>
+    <path d="m271 177 230 115v43L271 220Z" fill="url(#face)"/>
+    <path d="m501 292 230-115v43L501 335Z" fill="url(#side)"/>
+    <path d="m271 177 230 115 230-115m-230 115v43" stroke="#E5F2F8" stroke-opacity=".8"/>
+  </g>
+  <path d="M35 395c105-110 165 53 272-27s69-166 164-153 106 135 215 89 94-159 214-149" stroke="#003551" stroke-opacity=".22" stroke-width="11"/>
+  <path d="M35 389c105-110 165 53 272-27s69-166 164-153 106 135 215 89 94-159 214-149" stroke="#C4E3F1" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M-20 430c118-115 192 42 297-22s116-112 231-61 206 48 392-48" stroke="#12B1D1" stroke-opacity=".65" stroke-width="1.5"/>
+  <g fill="#E5F2F8"><circle cx="307" cy="362" r="5"/><circle cx="471" cy="209" r="5"/><circle cx="686" cy="298" r="5"/></g>
+  <g stroke="#E5F2F8" stroke-opacity=".5"><circle cx="307" cy="362" r="13"/><circle cx="471" cy="209" r="13"/><circle cx="686" cy="298" r="13"/></g>
+</svg>

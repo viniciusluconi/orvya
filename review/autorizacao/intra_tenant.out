@@ -1,0 +1,153 @@
+== colaborador@silva.demo
+   /matters/cmw9u1q094inp07pf58ljevoh                                     HTTP 404
+   /matters/cmw9u1m044i7807pfmvtjqvop                                     HTTP 404
+   /matters/cmw9u1mjb4i9m07pfmq53wmr2                                     HTTP 404
+   /matters/cmw9u1l9n4i4w07pffglfejy5                                     HTTP 404
+   /activities/cmw9u1rez4iup07pf8z2xfdnj                                  HTTP 404
+   /activities/cmw9u1r0b4iss07pfxkq4umxf                                  HTTP 404
+   /consultations/cmw9u1qkl4iqr07pffyuzor6r                               HTTP 404
+   /honoraries/cmw9u1ucq4j9l07pfgc6aumg1                                  HTTP 403
+   /expenses/cmw9u1ud24j9o07pfxpbnztnh                                    HTTP 403
+   /publications/cmw9u1uuu4jhc07pf0a5u7gks                                HTTP 403
+   /search?q=68655220420238260333                                         HTTP 200  ocorrências(68655220420238260333)=0
+   /search?q=80186897720238260089                                         HTTP 200  ocorrências(80186897720238260089)=0
+   /search?q=26805981420238260336                                         HTTP 200  ocorrências(26805981420238260336)=0
+   /suggest?type=matters&q=6865522                                        HTTP 422  ocorrências(cmw9u1m044i7807pfmvtjqvop)=0
+   /suggest?kind=matter&q=6865522                                         HTTP 200  ocorrências(cmw9u1m044i7807pfmvtjqvop)=0
+review/autorizacao/intra_tenant.sh: line 15: warning: command substitution: ignored null byte in input
+   /matters/export?search=68655220420238260333                            HTTP 200  ocorrências(68655220420238260333)=0
+review/autorizacao/intra_tenant.sh: line 15: warning: command substitution: ignored null byte in input
+   /matters/print?search=68655220420238260333                             HTTP 200  ocorrências(68655220420238260333)=0
+   /activities?pageSize=200                                               HTTP 200  ocorrências(cmw9u1r0b4iss07pfxkq4umxf)=0
+   /activities?pageSize=200                                               HTTP 200  ocorrências(cmw9u1rez4iup07pf8z2xfdnj)=0
+review/autorizacao/intra_tenant.sh: line 15: warning: command substitution: ignored null byte in input
+   /activities/export                                                     HTTP 200  ocorrências(Preparar relatório mensal)=0
+   /workspace/calendar?from=2020-01-01&to=2030-12-31                      HTTP 422  ocorrências(cmw9u1rez4iup07pf8z2xfdnj)=0
+   /dashboards/my-activities                                              HTTP 200  ocorrências(cmw9u1rez4iup07pf8z2xfdnj)=0
+   /movements?pageSize=200                                                HTTP 200  ocorrências(cmw9u1m044i7807pfmvtjqvop)=0
+   /publications?pageSize=200                                             HTTP 403  ocorrências(cmw9u1l9n4i4w07pffglfejy5)=0
+   /consultations?pageSize=200                                            HTTP 200  ocorrências(cmw9u1qkl4iqr07pffyuzor6r)=0
+   /documents?pageSize=200                                                HTTP 200  ocorrências(cmw9u1l9n4i4w07pffglfejy5)=0
+   /kanban/boards/cmw9u1jt54hxa07pfsfselmbs/summary                       HTTP 200  ocorrências(cmw9u1r0b4iss07pfxkq4umxf)=0
+   /reports/matters/count                                                 HTTP 200  ocorrências(count)=1
+   /workspace/matters                                                     HTTP 200  ocorrências(cmw9u1m044i7807pfmvtjqvop)=0
+== supervisionado@silva.demo
+   /matters/cmw9u1q094inp07pf58ljevoh                                     HTTP 401
+   /matters/cmw9u1m044i7807pfmvtjqvop                                     HTTP 401
+   /matters/cmw9u1mjb4i9m07pfmq53wmr2                                     HTTP 401
+   /matters/cmw9u1l9n4i4w07pffglfejy5                                     HTTP 401
+   /activities/cmw9u1rez4iup07pf8z2xfdnj                                  HTTP 401
+   /activities/cmw9u1r0b4iss07pfxkq4umxf                                  HTTP 401
+   /consultations/cmw9u1qkl4iqr07pffyuzor6r                               HTTP 401
+   /honoraries/cmw9u1ucq4j9l07pfgc6aumg1                                  HTTP 401
+   /expenses/cmw9u1ud24j9o07pfxpbnztnh                                    HTTP 401
+   /publications/cmw9u1uuu4jhc07pf0a5u7gks                                HTTP 401
+   /search?q=68655220420238260333                                         HTTP 401  ocorrências(68655220420238260333)=0
+   /search?q=80186897720238260089                                         HTTP 401  ocorrências(80186897720238260089)=0
+   /search?q=26805981420238260336                                         HTTP 401  ocorrências(26805981420238260336)=0
+   /suggest?type=matters&q=6865522                                        HTTP 401  ocorrências(cmw9u1m044i7807pfmvtjqvop)=0
+   /suggest?kind=matter&q=6865522                                         HTTP 401  ocorrências(cmw9u1m044i7807pfmvtjqvop)=0
+   /matters/export?search=68655220420238260333                            HTTP 401  ocorrências(68655220420238260333)=0
+   /matters/print?search=68655220420238260333                             HTTP 401  ocorrências(68655220420238260333)=0
+   /activities?pageSize=200                                               HTTP 401  ocorrências(cmw9u1r0b4iss07pfxkq4umxf)=0
+   /activities?pageSize=200                                               HTTP 401  ocorrências(cmw9u1rez4iup07pf8z2xfdnj)=0
+   /activities/export                                                     HTTP 401  ocorrências(Preparar relatório mensal)=0
+   /workspace/calendar?from=2020-01-01&to=2030-12-31                      HTTP 401  ocorrências(cmw9u1rez4iup07pf8z2xfdnj)=0
+   /dashboards/my-activities                                              HTTP 401  ocorrências(cmw9u1rez4iup07pf8z2xfdnj)=0
+   /movements?pageSize=200                                                HTTP 401  ocorrências(cmw9u1m044i7807pfmvtjqvop)=0
+   /publications?pageSize=200                                             HTTP 401  ocorrências(cmw9u1l9n4i4w07pffglfejy5)=0
+   /consultations?pageSize=200                                            HTTP 401  ocorrências(cmw9u1qkl4iqr07pffyuzor6r)=0
+   /documents?pageSize=200                                                HTTP 401  ocorrências(cmw9u1l9n4i4w07pffglfejy5)=0
+   /kanban/boards/cmw9u1jt54hxa07pfsfselmbs/summary                       HTTP 401  ocorrências(cmw9u1r0b4iss07pfxkq4umxf)=0
+   /reports/matters/count                                                 HTTP 401  ocorrências(count)=0
+   /workspace/matters                                                     HTTP 401  ocorrências(cmw9u1m044i7807pfmvtjqvop)=0
+== autonomo@silva.demo
+   /matters/cmw9u1q094inp07pf58ljevoh                                     HTTP 401
+   /matters/cmw9u1m044i7807pfmvtjqvop                                     HTTP 401
+   /matters/cmw9u1mjb4i9m07pfmq53wmr2                                     HTTP 401
+   /matters/cmw9u1l9n4i4w07pffglfejy5                                     HTTP 401
+   /activities/cmw9u1rez4iup07pf8z2xfdnj                                  HTTP 401
+   /activities/cmw9u1r0b4iss07pfxkq4umxf                                  HTTP 401
+   /consultations/cmw9u1qkl4iqr07pffyuzor6r                               HTTP 401
+   /honoraries/cmw9u1ucq4j9l07pfgc6aumg1                                  HTTP 401
+   /expenses/cmw9u1ud24j9o07pfxpbnztnh                                    HTTP 401
+   /publications/cmw9u1uuu4jhc07pf0a5u7gks                                HTTP 401
+   /search?q=68655220420238260333                                         HTTP 401  ocorrências(68655220420238260333)=0
+   /search?q=80186897720238260089                                         HTTP 401  ocorrências(80186897720238260089)=0
+   /search?q=26805981420238260336                                         HTTP 401  ocorrências(26805981420238260336)=0
+   /suggest?type=matters&q=6865522                                        HTTP 401  ocorrências(cmw9u1m044i7807pfmvtjqvop)=0
+   /suggest?kind=matter&q=6865522                                         HTTP 401  ocorrências(cmw9u1m044i7807pfmvtjqvop)=0
+   /matters/export?search=68655220420238260333                            HTTP 401  ocorrências(68655220420238260333)=0
+   /matters/print?search=68655220420238260333                             HTTP 401  ocorrências(68655220420238260333)=0
+   /activities?pageSize=200                                               HTTP 401  ocorrências(cmw9u1r0b4iss07pfxkq4umxf)=0
+   /activities?pageSize=200                                               HTTP 401  ocorrências(cmw9u1rez4iup07pf8z2xfdnj)=0
+   /activities/export                                                     HTTP 401  ocorrências(Preparar relatório mensal)=0
+   /workspace/calendar?from=2020-01-01&to=2030-12-31                      HTTP 401  ocorrências(cmw9u1rez4iup07pf8z2xfdnj)=0
+   /dashboards/my-activities                                              HTTP 401  ocorrências(cmw9u1rez4iup07pf8z2xfdnj)=0
+   /movements?pageSize=200                                                HTTP 401  ocorrências(cmw9u1m044i7807pfmvtjqvop)=0
+   /publications?pageSize=200                                             HTTP 401  ocorrências(cmw9u1l9n4i4w07pffglfejy5)=0
+   /consultations?pageSize=200                                            HTTP 401  ocorrências(cmw9u1qkl4iqr07pffyuzor6r)=0
+   /documents?pageSize=200                                                HTTP 401  ocorrências(cmw9u1l9n4i4w07pffglfejy5)=0
+   /kanban/boards/cmw9u1jt54hxa07pfsfselmbs/summary                       HTTP 401  ocorrências(cmw9u1r0b4iss07pfxkq4umxf)=0
+   /reports/matters/count                                                 HTTP 401  ocorrências(count)=0
+   /workspace/matters                                                     HTTP 401  ocorrências(cmw9u1m044i7807pfmvtjqvop)=0
+== supervisionado@silva.demo
+   /matters/cmw9u1q094inp07pf58ljevoh                                     HTTP 404
+   /matters/cmw9u1m044i7807pfmvtjqvop                                     HTTP 404
+   /matters/cmw9u1mjb4i9m07pfmq53wmr2                                     HTTP 404
+   /matters/cmw9u1l9n4i4w07pffglfejy5                                     HTTP 200
+   /activities/cmw9u1rez4iup07pf8z2xfdnj                                  HTTP 404
+   /activities/cmw9u1r0b4iss07pfxkq4umxf                                  HTTP 404
+   /consultations/cmw9u1qkl4iqr07pffyuzor6r                               HTTP 404
+   /honoraries/cmw9u1ucq4j9l07pfgc6aumg1                                  HTTP 403
+   /expenses/cmw9u1ud24j9o07pfxpbnztnh                                    HTTP 403
+   /publications/cmw9u1uuu4jhc07pf0a5u7gks                                HTTP 200
+   /search?q=68655220420238260333                                         HTTP 200  ocorrências(68655220420238260333)=0
+   /search?q=80186897720238260089                                         HTTP 200  ocorrências(80186897720238260089)=0
+   /search?q=26805981420238260336                                         HTTP 200  ocorrências(26805981420238260336)=0
+   /suggest?type=matters&q=6865522                                        HTTP 422  ocorrências(cmw9u1m044i7807pfmvtjqvop)=0
+   /suggest?kind=matter&q=6865522                                         HTTP 200  ocorrências(cmw9u1m044i7807pfmvtjqvop)=0
+   /matters/export?search=68655220420238260333                            HTTP 200  ocorrências(68655220420238260333)=0
+   /matters/print?search=68655220420238260333                             HTTP 200  ocorrências(68655220420238260333)=0
+   /activities?pageSize=200                                               HTTP 200  ocorrências(cmw9u1r0b4iss07pfxkq4umxf)=0
+   /activities?pageSize=200                                               HTTP 200  ocorrências(cmw9u1rez4iup07pf8z2xfdnj)=0
+   /activities/export                                                     HTTP 200  ocorrências(Preparar relatório mensal)=0
+   /workspace/calendar?from=2020-01-01&to=2030-12-31                      HTTP 422  ocorrências(cmw9u1rez4iup07pf8z2xfdnj)=0
+   /dashboards/my-activities                                              HTTP 200  ocorrências(cmw9u1rez4iup07pf8z2xfdnj)=0
+   /movements?pageSize=200                                                HTTP 200  ocorrências(cmw9u1m044i7807pfmvtjqvop)=0
+   /publications?pageSize=200                                             HTTP 200  ocorrências(cmw9u1l9n4i4w07pffglfejy5)=0
+   /consultations?pageSize=200                                            HTTP 200  ocorrências(cmw9u1qkl4iqr07pffyuzor6r)=0
+   /documents?pageSize=200                                                HTTP 200  ocorrências(cmw9u1l9n4i4w07pffglfejy5)=2
+   /kanban/boards/cmw9u1jt54hxa07pfsfselmbs/summary                       HTTP 200  ocorrências(cmw9u1r0b4iss07pfxkq4umxf)=0
+   /reports/matters/count                                                 HTTP 200  ocorrências(count)=1
+   /workspace/matters                                                     HTTP 200  ocorrências(cmw9u1m044i7807pfmvtjqvop)=0
+== autonomo@silva.demo
+   /matters/cmw9u1q094inp07pf58ljevoh                                     HTTP 404
+   /matters/cmw9u1m044i7807pfmvtjqvop                                     HTTP 200
+   /matters/cmw9u1mjb4i9m07pfmq53wmr2                                     HTTP 200
+   /matters/cmw9u1l9n4i4w07pffglfejy5                                     HTTP 200
+   /activities/cmw9u1rez4iup07pf8z2xfdnj                                  HTTP 404
+   /activities/cmw9u1r0b4iss07pfxkq4umxf                                  HTTP 200
+   /consultations/cmw9u1qkl4iqr07pffyuzor6r                               HTTP 200
+   /honoraries/cmw9u1ucq4j9l07pfgc6aumg1                                  HTTP 200
+   /expenses/cmw9u1ud24j9o07pfxpbnztnh                                    HTTP 200
+   /publications/cmw9u1uuu4jhc07pf0a5u7gks                                HTTP 200
+   /search?q=68655220420238260333                                         HTTP 200  ocorrências(68655220420238260333)=0
+   /search?q=80186897720238260089                                         HTTP 200  ocorrências(80186897720238260089)=0
+   /search?q=26805981420238260336                                         HTTP 200  ocorrências(26805981420238260336)=0
+   /suggest?type=matters&q=6865522                                        HTTP 422  ocorrências(cmw9u1m044i7807pfmvtjqvop)=0
+   /suggest?kind=matter&q=6865522                                         HTTP 200  ocorrências(cmw9u1m044i7807pfmvtjqvop)=0
+   /matters/export?search=68655220420238260333                            HTTP 200  ocorrências(68655220420238260333)=0
+   /matters/print?search=68655220420238260333                             HTTP 200  ocorrências(68655220420238260333)=0
+   /activities?pageSize=200                                               HTTP 200  ocorrências(cmw9u1r0b4iss07pfxkq4umxf)=0
+   /activities?pageSize=200                                               HTTP 200  ocorrências(cmw9u1rez4iup07pf8z2xfdnj)=0
+   /activities/export                                                     HTTP 200  ocorrências(Preparar relatório mensal)=0
+   /workspace/calendar?from=2020-01-01&to=2030-12-31                      HTTP 422  ocorrências(cmw9u1rez4iup07pf8z2xfdnj)=0
+   /dashboards/my-activities                                              HTTP 200  ocorrências(cmw9u1rez4iup07pf8z2xfdnj)=0
+   /movements?pageSize=200                                                HTTP 200  ocorrências(cmw9u1m044i7807pfmvtjqvop)=0
+   /publications?pageSize=200                                             HTTP 200  ocorrências(cmw9u1l9n4i4w07pffglfejy5)=0
+   /consultations?pageSize=200                                            HTTP 200  ocorrências(cmw9u1qkl4iqr07pffyuzor6r)=1
+   /documents?pageSize=200                                                HTTP 200  ocorrências(cmw9u1l9n4i4w07pffglfejy5)=2
+   /kanban/boards/cmw9u1jt54hxa07pfsfselmbs/summary                       HTTP 200  ocorrências(cmw9u1r0b4iss07pfxkq4umxf)=0
+   /reports/matters/count                                                 HTTP 200  ocorrências(count)=1
+   /workspace/matters                                                     HTTP 200  ocorrências(cmw9u1m044i7807pfmvtjqvop)=0

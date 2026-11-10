@@ -1,0 +1,576 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Core\Database\Db;
+use App\Core\Errors\AppError;
+use App\Core\Services\AuditService;
+use App\Core\Services\SessionService;
+use App\Core\Services\StorageService;
+use App\Core\Support\Crypto;
+use App\Core\Support\MemberRemoval;
+use App\Models\Activity;
+use App\Models\ActivityAttachment;
+use App\Models\AuditLog;
+use App\Models\Bill;
+use App\Models\Contact;
+use App\Models\DigitalCertificate;
+use App\Models\Document;
+use App\Models\DocumentTemplate;
+use App\Models\Expense;
+use App\Models\FinancialCategory;
+use App\Models\FinancialEntry;
+use App\Models\FinancialAccount;
+use App\Models\Membership;
+use App\Models\OfficeBillingSettings;
+use App\Models\OutboundMessage;
+use App\Models\Session;
+use App\Models\SignatureArtifact;
+use App\Models\SignatureEnvelope;
+use App\Models\SignatureIdPhoto;
+use App\Models\SignatureSigner;
+use App\Models\TaskList;
+use App\Models\Team;
+use App\Models\Tenant;
+use App\Models\User;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB as Database;
+use Illuminate\Support\Facades\Event;
+use Tests\TestCase;
+
+class OfficeTest extends TestCase
+{
+    use AcessoFixtures;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        app(StorageService::class)->ensureBucket();
+    }
+
+    private static function convite(string $email, string $name, array $extra = []): array
+    {
+        return $extra + ['email' => $email, 'name' => $name, 'profile' => 'AUTONOMOUS_LAWYER', 'isAdmin' => false, 'canAccessFinancial' => false, 'canAccessHonoraries' => false];
+    }
+
+    /** Instale antes da primeira requisição às rotas do escritório: o controller fica guardado na rota durante o teste. */
+    private function auditoriaIndisponivel(): void
+    {
+        $this->mock(AuditService::class, static fn ($audit) => $audit->shouldReceive('log')->andThrow(new \RuntimeException('auditoria indisponível')));
+    }
+
+    public function test_dados_do_escritorio_validacao_e_permissao(): void
+    {
+        ['agent' => $client, 'tenant' => $tenant] = $this->escritorio();
+        $client->get('/office')->assertOk()->assertJsonPath('id', $tenant->id);
+        $name = 'Silva & Associados '.self::uid();
+        $put = $client->put('/office', [
+            'name' => $name, 'document' => '11.222.333/0001-81', 'oabNumber' => 'SP 123.456', 'ccm' => '123', 'email' => 'contato@silva.adv.br', 'website' => 'silva.adv.br',
+            'address' => ['type' => 'BUSINESS', 'zipCode' => '01310-100', 'street' => 'Av. Paulista', 'number' => '1000', 'district' => 'Bela Vista', 'city' => 'São Paulo', 'state' => 'SP', 'country' => 'Brasil'],
+            'practiceAreas' => ['Cível', 'Trabalhista'],
+        ]);
+        $put->assertOk()->assertJsonPath('name', $name)->assertJsonPath('document', '11222333000181');
+        $this->assertSame(['Cível', 'Trabalhista'], $put->json('practiceAreas'));
+        $this->assertSame('Av. Paulista', $put->json('address.street'));
+        $this->assertArrayNotHasKey('storageUsedBytes', $put->json());
+        $bad = $client->put('/office', ['name' => '', 'document' => '123']);
+        $bad->assertStatus(422);
+        $this->assertEqualsCanonicalizing(['name', 'document'], array_column($bad->json('error.details.fieldErrors'), 'path'));
+        $lawyer = $this->membro($tenant->id, 'AUTONOMOUS_LAWYER');
+        $lawyer['agent']->get('/office')->assertStatus(403);
+        $lawyer['agent']->put('/office', ['name' => 'X escritório'])->assertStatus(403);
+        $this->assertNotNull(AuditLog::admin()->where('tenantId', $tenant->id)->where('action', 'office.update')->first());
+        // E-mail vazio limpa o campo; endereço ausente remove o endereço.
+        $client->put('/office', ['name' => $name, 'email' => ''])->assertOk()->assertJsonPath('email', null)->assertJsonPath('address', null);
+    }
+
+    public function test_dados_de_faturamento_com_impostos_e_proxima_fatura(): void
+    {
+        ['agent' => $client, 'tenant' => $tenant] = $this->escritorio();
+        $client->get('/office/billing-settings')->assertOk()->assertJsonCount(2, 'taxes');
+        $put = $client->put('/office/billing-settings', [
+            'nextInvoiceNumber' => 10, 'serviceType' => 'Consultoria jurídica', 'notes' => 'Pagamento via PIX', 'simplesNacional' => true,
+            'taxes' => [['name' => 'PCC', 'pct' => 4.65, 'minRetention' => 10], ['name' => 'IRRF', 'pct' => 1.5, 'minRetention' => 10], ['name' => 'ISS', 'pct' => 5, 'minRetention' => 0]],
+        ]);
+        $put->assertOk()->assertJsonPath('nextInvoiceNumber', 10)->assertJsonCount(3, 'taxes');
+        $client->put('/office/billing-settings', ['nextInvoiceNumber' => 0, 'taxes' => [['name' => '', 'pct' => 200, 'minRetention' => 1]]])->assertStatus(422);
+        Bill::admin()->create(['tenantId' => $tenant->id, 'number' => 20, 'clientId' => Contact::admin()->create(['tenantId' => $tenant->id, 'kind' => 'PERSON', 'name' => 'Cliente', 'createdById' => User::admin()->where('id', Tenant::admin()->find($tenant->id)->ownerUserId)->value('id')])->id, 'issueDate' => Carbon::now(), 'dueDate' => Carbon::now(), 'grossValue' => '0', 'taxes' => [], 'netValue' => '0', 'status' => 'OPEN']);
+        $client->put('/office/billing-settings', ['nextInvoiceNumber' => 20, 'taxes' => []])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.message', 'Já existe a fatura nº 20. Informe um número maior.');
+        $this->assertNotNull(AuditLog::admin()->where('tenantId', $tenant->id)->where('action', 'office.billing.update')->first());
+    }
+
+    public function test_uso_do_plano_traz_vagas_de_usuario(): void
+    {
+        ['agent' => $client] = $this->escritorio();
+        $r = $client->get('/office/usage')->assertOk();
+        $this->assertSame(1, $r->json('seats.used'));
+        $this->assertSame($r->json('seats.max') - 1, $r->json('seats.available'));
+        $this->assertSame('VIP', $r->json('limits.planCode'));
+    }
+
+    public function test_convida_reenvia_aceita_e_entra_com_o_perfil_escolhido(): void
+    {
+        ['agent' => $client, 'tenant' => $tenant] = $this->escritorio();
+        $email = 'convidado-'.self::uid().'@teste.local';
+        $r = $client->post('/office/members', ['name' => 'Ana Convidada', 'email' => $email, 'profile' => 'SUPERVISED_LAWYER', 'isAdmin' => false, 'canAccessFinancial' => true, 'canAccessHonoraries' => false]);
+        $r->assertStatus(201)->assertJsonPath('status', 'INVITED');
+        $token = $this->tokenDeConvite($email);
+        $this->assertContains($email, array_column($client->get('/office/members')->json(), 'email'));
+        $client->post('/office/members/'.$r->json('id').'/resend-invite')->assertOk()->assertJsonPath('ok', true);
+        $token2 = $this->tokenDeConvite($email);
+        $this->assertNotSame($token, $token2);
+        $agent = AcessoAgent::guest($this);
+        $agent->post('/auth/accept-invite', ['token' => $token2, 'name' => 'Ana Convidada', 'password' => 'Senha-Convidada-2026!'])->assertStatus(422);
+        $agent->post('/auth/accept-invite', ['token' => $token2, 'name' => 'Ana Convidada', 'password' => 'Senha-Convidada-2026!', 'gender' => 'FEMALE'])->assertOk();
+        $me = $agent->get('/auth/me')->json();
+        $this->assertSame('FEMALE', $me['user']['gender']);
+        $this->assertSame($tenant->id, $me['tenant']['id']);
+        $this->assertSame('SUPERVISED_LAWYER', $me['membership']['profile']);
+        $this->assertTrue($me['membership']['canAccessFinancial']);
+        $this->assertNotNull(AuditLog::admin()->where('entityId', $r->json('id'))->where('action', 'membership.invite')->first());
+    }
+
+    public function test_colaborador_nao_pode_ser_admin_e_email_duplicado(): void
+    {
+        ['agent' => $client, 'email' => $email] = $this->escritorio();
+        $r = $client->post('/office/members', ['name' => 'Fulano', 'email' => 'c-'.self::uid().'@teste.local', 'profile' => 'COLLABORATOR', 'isAdmin' => true]);
+        $r->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'isAdmin');
+        $client->post('/office/members', ['name' => 'Eu', 'email' => $email, 'profile' => 'COORDINATOR'])->assertStatus(422);
+        $client->post('/office/members', ['name' => '', 'email' => 'x', 'profile' => 'X'])->assertStatus(422);
+    }
+
+    public function test_limite_de_usuarios_do_plano_responde_402(): void
+    {
+        ['agent' => $client, 'tenant' => $tenant] = $this->escritorio();
+        $tenant->update(['customLimits' => ['maxUsers' => ['value' => 1]]]);
+        $r = $client->post('/office/members', ['name' => 'Sem vaga', 'email' => 'sv-'.self::uid().'@teste.local', 'profile' => 'COORDINATOR']);
+        $r->assertStatus(402)->assertJsonPath('error.code', 'PLAN_LIMIT_REACHED');
+        $this->assertStringContainsString('limite de usuários', $r->json('error.message'));
+    }
+
+    public function test_editar_perfil_flags_desativar_reativar_e_ultimo_admin(): void
+    {
+        ['agent' => $client, 'tenant' => $tenant, 'user' => $user] = $this->escritorio();
+        $lawyer = $this->membro($tenant->id, 'AUTONOMOUS_LAWYER');
+        $members = $client->get('/office/members')->json();
+        $mine = collect($members)->firstWhere('userId', $user->id);
+        $theirs = collect($members)->firstWhere('userId', $lawyer['user']->id);
+        $client->patch("/office/members/{$mine['id']}", ['isAdmin' => false])->assertStatus(422)->assertJsonPath('error.code', 'LAST_ADMIN');
+        $p = $client->patch("/office/members/{$theirs['id']}", ['profile' => 'COLLABORATOR', 'canAccessHonoraries' => true]);
+        $p->assertOk()->assertJsonPath('profile', 'COLLABORATOR')->assertJsonPath('isAdmin', false)->assertJsonPath('canAccessHonoraries', true);
+        $client->patch("/office/members/{$theirs['id']}", ['profile' => 'COLLABORATOR', 'isAdmin' => true])->assertStatus(422);
+        $lawyer['agent']->get('/contacts')->assertOk();
+        $client->patch("/office/members/{$theirs['id']}", ['status' => 'INACTIVE'])->assertOk();
+        $lawyer['agent']->get('/contacts')->assertStatus(401);
+        $this->assertNotContains($theirs['id'], array_column($client->get('/office/members?activeOnly=true')->json(), 'id'));
+        $client->patch("/office/members/{$theirs['id']}", ['status' => 'ACTIVE'])->assertOk()->assertJsonPath('status', 'ACTIVE');
+        AcessoAgent::guest($this)->login($lawyer['email'])->assertOk();
+        $this->assertSame('membership.deactivate', AuditLog::admin()->where('entityId', $theirs['id'])->where('action', 'like', 'membership.%')->orderBy('createdAt')->get()->pluck('action')->filter(static fn ($a) => $a === 'membership.deactivate')->first());
+    }
+
+    public function test_nao_admin_recebe_403_e_membro_de_outro_escritorio_404(): void
+    {
+        $a = $this->escritorio();
+        $b = $this->escritorio();
+        $coord = $this->membro($a['tenant']->id, 'COORDINATOR');
+        $coord['agent']->get('/office/members')->assertStatus(403);
+        $coord['agent']->post('/office/members', ['name' => 'X', 'email' => 'x-'.self::uid().'@teste.local', 'profile' => 'COORDINATOR'])->assertStatus(403);
+        $bMembers = $b['agent']->get('/office/members')->json();
+        $a['agent']->patch("/office/members/{$bMembers[0]['id']}", ['canAccessFinancial' => false])->assertStatus(404);
+        $a['agent']->post("/office/members/{$bMembers[0]['id']}/resend-invite")->assertStatus(404);
+    }
+
+    public function test_coadministrador_nao_desativa_nem_rebaixa_o_titular(): void
+    {
+        ['agent' => $client, 'tenant' => $tenant, 'user' => $user] = $this->escritorio();
+        $co = $this->membro($tenant->id, 'COORDINATOR', ['isAdmin' => true]);
+        $owner = collect($client->get('/office/members')->json())->firstWhere('userId', $user->id);
+        foreach ([['status' => 'INACTIVE'], ['isAdmin' => false], ['profile' => 'COLLABORATOR']] as $body) {
+            $co['agent']->patch("/office/members/{$owner['id']}", $body)->assertStatus(422)->assertJsonPath('error.code', 'OWNER_PROTECTED');
+        }
+        $co['agent']->patch("/office/members/{$owner['id']}", ['canAccessFinancial' => false])->assertOk();
+        $client->get('/auth/me')->assertOk();
+    }
+
+    public function test_convite_cancelado_nao_vira_vinculo_sem_aceite_e_reenvio_volta_a_pendente(): void
+    {
+        $a = $this->escritorio();
+        $b = $this->escritorio();
+        $invited = $a['agent']->post('/office/members', self::convite($b['email'], 'Nome Digitado'));
+        $invited->assertStatus(201);
+        $id = $invited->json('id');
+        $a['agent']->patch("/office/members/$id", ['status' => 'INACTIVE'])->assertOk();
+        $forced = $a['agent']->patch("/office/members/$id", ['status' => 'ACTIVE']);
+        $forced->assertStatus(422)->assertJsonPath('error.code', 'INVITE_NOT_ACCEPTED');
+        $a['agent']->post("/office/members/$id/resend-invite")->assertOk();
+        $this->assertSame('INVITED', Membership::admin()->find($id)->status);
+        $a['agent']->patch("/office/members/$id", ['status' => 'ACTIVE'])->assertStatus(422)->assertJsonPath('error.code', 'INVITE_PENDING');
+    }
+
+    public function test_convite_pendente_segue_localizavel_pelo_email_na_busca(): void
+    {
+        ['agent' => $client] = $this->escritorio();
+        $email = 'convidado-'.self::uid().'@teste.local';
+        $client->post('/office/members', self::convite($email, 'Pessoa Convidada'))->assertStatus(201);
+        $found = $client->get('/office/members?q='.urlencode(explode('@', $email)[0]))->json();
+        $this->assertSame([[$email, 'INVITED']], array_map(static fn ($m) => [$m['email'], $m['status']], $found));
+        $this->assertCount(1, $client->get('/office/members?q='.urlencode('Pessoa Convidada'))->json());
+    }
+
+    public function test_resposta_lista_busca_e_equipe_nao_revelam_a_identidade_de_quem_nao_aceitou(): void
+    {
+        $a = $this->escritorio();
+        $b = $this->escritorio();
+        $secret = 'Identidade '.self::uid();
+        User::admin()->where('id', $b['user']->id)->update(['name' => $secret, 'lastLoginAt' => Carbon::now()]);
+        $invited = $a['agent']->post('/office/members', self::convite($b['email'], 'Nome Digitado'));
+        $this->assertSame('Nome Digitado', $invited->json('name'));
+        $this->assertNull($invited->json('lastLoginAt'));
+        $team = $a['agent']->post('/office/teams', ['name' => 'Equipe '.self::uid(), 'memberIds' => [$b['user']->id]]);
+        $this->assertStringNotContainsString($secret, $team->getContent());
+        $a['agent']->patch('/office/members/'.$invited->json('id'), ['status' => 'INACTIVE']);
+        foreach (['/office/members', '/office/members?q='.urlencode($secret), '/office/teams'] as $path) {
+            $r = $a['agent']->get($path)->assertOk();
+            $this->assertStringNotContainsString($secret, $r->getContent());
+        }
+        // A foto existe e aparece no escritório em que a pessoa é membro; o convite sem aceite não dá acesso a ela.
+        $photo = "platform/avatars/{$b['user']->id}/foto.png";
+        app(StorageService::class)->put($photo, 'png', 'image/png');
+        User::admin()->where('id', $b['user']->id)->update(['photoKey' => $photo]);
+        $b['agent']->get("/users/{$b['user']->id}/photo")->assertOk();
+        $a['agent']->get("/users/{$b['user']->id}/photo")->assertStatus(404);
+    }
+
+    public function test_cliente_do_portal_convite_a_partir_de_um_contato(): void
+    {
+        ['agent' => $client] = $this->escritorio();
+        $contact = $client->post('/contacts', ['kind' => 'PERSON', 'name' => 'Cliente Portal '.self::uid(), 'isClient' => true]);
+        $email = 'portal-'.self::uid().'@teste.local';
+        $r = $client->post('/office/portal-clients', ['contactId' => $contact->json('id'), 'email' => $email]);
+        $r->assertStatus(201)->assertJsonPath('isCustomerPortal', true);
+        $this->assertSame($contact->json('name'), $client->get('/office/portal-clients')->json('0.contactName'));
+        $client->post('/office/portal-clients', ['contactId' => $contact->json('id'), 'email' => 'o-'.self::uid().'@teste.local'])->assertStatus(422);
+        // Vagas de usuário não consomem com clientes do portal.
+        $client->get('/office/usage')->assertJsonPath('seats.used', 1);
+        $mail = $this->ultimoEmail($email, 'portal.invite');
+        $this->assertStringContainsString('Acesso ao Portal do Cliente', $mail->subject);
+        $client->patch('/office/portal-clients/'.$r->json('id'), ['status' => 'INACTIVE'])->assertOk()->assertJsonPath('status', 'INACTIVE');
+        $client->patch('/office/portal-clients/'.$r->json('id'), ['status' => 'x'])->assertStatus(422);
+        $client->post('/office/portal-clients/'.$r->json('id').'/resend-invite')->assertOk();
+    }
+
+    public function test_exclusao_de_vinculo_com_sucessor_e_protecoes(): void
+    {
+        ['agent' => $client, 'tenant' => $tenant, 'user' => $owner] = $this->escritorio();
+        $lawyer = $this->membro($tenant->id, 'AUTONOMOUS_LAWYER');
+        $activity = Activity::admin()->create(['tenantId' => $tenant->id, 'type' => 'TASK', 'title' => 'Tarefa', 'responsibleId' => $lawyer['user']->id, 'createdById' => $lawyer['user']->id]);
+        TaskList::admin()->create(['tenantId' => $tenant->id, 'ownerId' => $lawyer['user']->id, 'name' => 'Lista', 'isDefault' => true]);
+        // O mesmo usuário em outro escritório: nada de lá pode mudar.
+        $outro = $this->escritorio();
+        Membership::admin()->create(['tenantId' => $outro['tenant']->id, 'userId' => $lawyer['user']->id, 'profile' => 'AUTONOMOUS_LAWYER', 'status' => 'ACTIVE', 'acceptedAt' => Carbon::now()]);
+        $alheia = Activity::admin()->create(['tenantId' => $outro['tenant']->id, 'type' => 'TASK', 'title' => 'Tarefa de outro escritório', 'responsibleId' => $lawyer['user']->id, 'createdById' => $lawyer['user']->id]);
+        $members = collect($client->get('/office/members')->json());
+        $theirs = $members->firstWhere('userId', $lawyer['user']->id);
+        $mine = $members->firstWhere('userId', $owner->id);
+        $client->del("/office/members/{$mine['id']}")->assertStatus(422)->assertJsonPath('error.code', 'SELF_DELETE');
+        $removed = $client->del("/office/members/{$theirs['id']}");
+        $removed->assertOk()->assertJsonPath('removed', true)->assertJsonPath('userId', $lawyer['user']->id)->assertJsonPath('reassignedTo', $owner->id);
+        $this->assertSame($owner->id, Activity::admin()->find($activity->id)->responsibleId);
+        $this->assertSame(0, Membership::admin()->where('tenantId', $tenant->id)->where('userId', $lawyer['user']->id)->count());
+        $this->assertSame(0, Session::admin()->where('userId', $lawyer['user']->id)->where('tenantId', $tenant->id)->whereNull('revokedAt')->count());
+        $this->assertFalse(TaskList::admin()->where('tenantId', $tenant->id)->where('ownerId', $owner->id)->where('name', 'Lista')->firstOrFail()->isDefault);
+        $lawyer['agent']->get('/contacts')->assertStatus(401);
+        $this->assertSame($lawyer['user']->id, Activity::admin()->find($alheia->id)->responsibleId);
+        $this->assertSame(1, Membership::admin()->where('tenantId', $outro['tenant']->id)->where('userId', $lawyer['user']->id)->count());
+        $client->del('/office/members/'.$outro['agent']->get('/office/members')->json('0.id'))->assertStatus(404);
+    }
+
+    public function test_remocao_recusa_ultimo_admin_exige_sucessor_e_aceita_convite_sem_pendencias(): void
+    {
+        ['tenant' => $tenant, 'user' => $owner] = $this->escritorio();
+        $tenantId = $tenant->id;
+        $admin = Membership::admin()->where('tenantId', $tenantId)->where('userId', $owner->id)->firstOrFail();
+        Tenant::admin()->where('id', $tenantId)->update(['ownerUserId' => null]);
+        $remover = static fn (string $id) => Db::adminTx(static fn () => MemberRemoval::removeOfficeMembership($tenantId, $id));
+        try {
+            $remover($admin->id);
+            $this->fail('O último administrador não deveria sair.');
+        } catch (AppError $e) {
+            $this->assertSame('LAST_ADMIN', $e->errorCode);
+        }
+        $this->assertSame(1, Membership::admin()->where('id', $admin->id)->count());
+
+        // Sem administrador ativo para receber: quem tem pendências fica; o convite sem pendências sai.
+        Membership::admin()->where('id', $admin->id)->update(['status' => 'INACTIVE']);
+        $busy = $this->membro($tenantId, 'COLLABORATOR');
+        Activity::admin()->create(['tenantId' => $tenantId, 'type' => 'TASK', 'title' => 'Pendência', 'responsibleId' => $busy['user']->id, 'createdById' => $busy['user']->id]);
+        $busyId = Membership::admin()->where('tenantId', $tenantId)->where('userId', $busy['user']->id)->value('id');
+        try {
+            $remover($busyId);
+            $this->fail('Quem tem pendências não deveria sair sem sucessor.');
+        } catch (AppError $e) {
+            $this->assertSame('REASSIGNMENT_REQUIRED', $e->errorCode);
+        }
+        $invited = User::admin()->create(['email' => 'inv-'.self::uid().'@teste.local', 'name' => 'Convidado', 'passwordHash' => '!invite:'.self::uid()]);
+        $invite = Membership::admin()->create(['tenantId' => $tenantId, 'userId' => $invited->id, 'profile' => 'COLLABORATOR', 'status' => 'INVITED']);
+        $this->assertSame(['userId' => $invited->id, 'reassignedTo' => null], $remover($invite->id));
+        $this->assertSame(0, Membership::admin()->where('id', $invite->id)->count());
+    }
+
+    public function test_falha_ao_auditar_desfaz_a_alteracao_do_membro(): void
+    {
+        ['agent' => $client, 'tenant' => $tenant] = $this->escritorio();
+        $m = $this->membro($tenant->id, 'COORDINATOR');
+        $id = Membership::admin()->where('tenantId', $tenant->id)->where('userId', $m['user']->id)->value('id');
+        $this->auditoriaIndisponivel();
+        $client->patch("/office/members/$id", ['status' => 'INACTIVE'])->assertStatus(500);
+        $this->assertSame('ACTIVE', Membership::admin()->find($id)->status);
+        $m['agent']->get('/auth/me')->assertOk();
+    }
+
+    public function test_titular_e_ultimo_admin_protegidos_na_exclusao(): void
+    {
+        ['agent' => $client, 'tenant' => $tenant, 'user' => $owner] = $this->escritorio();
+        $co = $this->membro($tenant->id, 'COORDINATOR', ['isAdmin' => true]);
+        $ownerMembership = collect($client->get('/office/members')->json())->firstWhere('userId', $owner->id);
+        $co['agent']->del("/office/members/{$ownerMembership['id']}")->assertStatus(422)->assertJsonPath('error.code', 'OWNER_PROTECTED');
+        Tenant::admin()->where('id', $tenant->id)->update(['ownerUserId' => null]);
+        // Último administrador ativo além do próprio: o coordenador só pode excluir enquanto houver outro admin.
+        $coMembership = collect($client->get('/office/members')->json())->firstWhere('userId', $co['user']->id);
+        Membership::admin()->where('id', $coMembership['id'])->update(['isAdmin' => false]);
+        Membership::admin()->where('tenantId', $tenant->id)->where('userId', $owner->id)->update(['isAdmin' => true]);
+        $other = $this->membro($tenant->id, 'COORDINATOR', ['isAdmin' => true]);
+        $other['agent']->del("/office/members/{$ownerMembership['id']}")->assertOk();
+        $this->assertSame(0, Membership::admin()->where('id', $ownerMembership['id'])->count());
+    }
+
+    public function test_equipes_crud_com_validacao_e_isolamento(): void
+    {
+        ['agent' => $client, 'tenant' => $tenant, 'user' => $user] = $this->escritorio();
+        $m = $this->membro($tenant->id, 'SUPERVISED_LAWYER');
+        $c = $client->post('/office/teams', ['name' => 'Equipe Trabalhista', 'memberIds' => [$user->id, $m['user']->id]]);
+        $c->assertStatus(201)->assertJsonCount(2, 'members');
+        $id = $c->json('id');
+        $client->post('/office/teams', ['name' => '', 'memberIds' => []])->assertStatus(422);
+        $client->post('/office/teams', ['name' => 'equipe trabalhista', 'memberIds' => [$user->id]])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'name');
+        $other = $this->escritorio();
+        $client->post('/office/teams', ['name' => 'Intrusa', 'memberIds' => [$other['user']->id]])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'memberIds');
+        $u = $client->put("/office/teams/$id", ['name' => 'Equipe Cível', 'memberIds' => [$m['user']->id]]);
+        $u->assertOk()->assertJsonPath('name', 'Equipe Cível');
+        $this->assertSame([$m['user']->id], array_column($u->json('members'), 'userId'));
+        $client->get("/office/teams/$id")->assertOk();
+        $other['agent']->get("/office/teams/$id")->assertStatus(404);
+        $other['agent']->del("/office/teams/$id")->assertStatus(404);
+        $m['agent']->get('/office/teams')->assertStatus(403);
+        $client->del("/office/teams/$id")->assertStatus(204);
+        $client->get('/office/teams')->assertOk()->assertExactJson([]);
+        $this->assertSame(0, Team::admin()->where('tenantId', $tenant->id)->count());
+    }
+
+    public function test_equipe_com_atividade_em_aberto_nao_e_excluida(): void
+    {
+        ['agent' => $client, 'tenant' => $tenant, 'user' => $user] = $this->escritorio();
+        $team = $client->post('/office/teams', ['name' => 'Equipe '.self::uid(), 'memberIds' => [$user->id]])->json('id');
+        Activity::admin()->create(['tenantId' => $tenant->id, 'type' => 'TASK', 'title' => 'Em aberto', 'responsibleTeamId' => $team, 'createdById' => $user->id]);
+        $r = $client->del("/office/teams/$team");
+        $r->assertStatus(422)->assertJsonPath('error.code', 'TEAM_HAS_OPEN_ACTIVITIES');
+        $this->assertStringContainsString('1 atividade em aberto', $r->json('error.message'));
+        Activity::admin()->where('responsibleTeamId', $team)->update(['status' => 'DONE']);
+        $client->del("/office/teams/$team")->assertStatus(204);
+        $this->assertNull(Activity::admin()->where('tenantId', $tenant->id)->where('title', 'Em aberto')->value('responsibleTeamId'));
+    }
+
+    public function test_certificado_a1_armazenado_cifrado_e_senha_nunca_retornada(): void
+    {
+        ['agent' => $client, 'tenant' => $tenant] = $this->escritorio();
+        $pfx = 'conteudo-pfx-ficticio';
+        $r = $client->upload('/office/certificates', 'file', $pfx, 'certificado.pfx', 'application/x-pkcs12', ['label' => 'Certificado Dr. Silva', 'password' => 'segredo-123', 'oabUf' => 'sp', 'oabNumber' => '123456']);
+        $r->assertStatus(201);
+        $this->assertArrayNotHasKey('passwordEnc', $r->json());
+        $this->assertArrayNotHasKey('storageKey', $r->json());
+        $this->assertSame('SP', $r->json('oabUf'));
+        $row = DigitalCertificate::admin()->where('tenantId', $tenant->id)->firstOrFail();
+        $this->assertStringNotContainsString('segredo-123', $row->passwordEnc);
+        $this->assertSame('segredo-123', Crypto::decrypt($row->passwordEnc));
+        $stored = app(StorageService::class)->getBuffer($row->storageKey);
+        $this->assertStringNotContainsString($pfx, $stored);
+        $list = $client->get('/office/certificates')->assertOk();
+        $this->assertCount(1, $list->json());
+        $this->assertStringNotContainsString('segredo', $list->getContent());
+        $client->upload('/office/certificates', 'file', $pfx, 'certificado.txt', 'text/plain', ['label' => 'X', 'password' => 'y'])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'file');
+        $client->upload('/office/certificates', 'file', $pfx, 'c.p12', 'application/x-pkcs12', ['password' => 'y'])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'label');
+        $other = $this->escritorio();
+        $other['agent']->del("/office/certificates/{$row->id}")->assertStatus(404);
+        $client->del("/office/certificates/{$row->id}")->assertStatus(204);
+        $this->assertNull(app(StorageService::class)->size($row->storageKey));
+    }
+
+    public function test_limpezas_exigem_confirmacao_e_sao_auditadas(): void
+    {
+        ['agent' => $client, 'tenant' => $tenant, 'user' => $user] = $this->escritorio();
+        $office = $client->get('/office')->json();
+        $contact = $client->post('/contacts', ['kind' => 'PERSON', 'name' => 'Contato a remover']);
+        $client->post('/office/maintenance/cleanup-financial', ['confirm' => $office['name']])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.message', 'Digite LIMPAR para confirmar.');
+        $account = FinancialAccount::admin()->where('tenantId', $tenant->id)->firstOrFail();
+        $category = FinancialCategory::admin()->where('tenantId', $tenant->id)->where('name', 'Aluguel')->firstOrFail();
+        FinancialEntry::admin()->create(['tenantId' => $tenant->id, 'direction' => 'EXPENSE', 'kind' => 'OTHER', 'dueDate' => Carbon::now(), 'description' => 'Conta', 'value' => '10.00', 'categoryId' => $category->id, 'accountId' => $account->id, 'createdById' => $user->id]);
+        $ok = $client->post('/office/maintenance/cleanup-financial', ['confirm' => 'limpar']);
+        $ok->assertOk()->assertJson(['entries' => 1, 'transfers' => 0, 'bills' => 0]);
+        $this->assertSame(0, FinancialEntry::admin()->where('tenantId', $tenant->id)->count());
+        $client->post('/office/maintenance/cleanup-account', ['confirm' => 'errado'])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.message', 'O texto digitado não confere com o nome do escritório.');
+        $acc = $client->post('/office/maintenance/cleanup-account', ['confirm' => ' '.mb_strtoupper($office['name']).' ']);
+        $acc->assertOk()->assertJsonPath('contacts', 1);
+        $this->assertSame(0, $client->get('/contacts')->json('total'));
+        $this->assertSame(2, AuditLog::admin()->where('tenantId', $tenant->id)->where('action', 'like', 'office.maintenance%')->count());
+        $this->assertNull(Contact::admin()->find($contact->json('id')));
+    }
+
+    public function test_limpeza_de_conta_devolve_a_cota_e_remove_arquivos(): void
+    {
+        ['agent' => $client, 'tenant' => $tenant, 'user' => $user] = $this->escritorio();
+        $storage = app(StorageService::class);
+        $key = $storage->key($tenant->id, 'documents', 'contrato.pdf');
+        $storage->put($key, 'pdf', 'application/pdf');
+        \App\Models\Document::admin()->create(['tenantId' => $tenant->id, 'kind' => 'FILE', 'description' => 'Contrato', 'storageKey' => $key, 'sizeBytes' => 3, 'responsibleId' => $user->id, 'createdById' => $user->id]);
+        Tenant::admin()->where('id', $tenant->id)->update(['storageUsedBytes' => 3]);
+        $name = $client->get('/office')->json('name');
+        $client->post('/office/maintenance/cleanup-account', ['confirm' => $name])->assertOk();
+        $this->assertSame('0', Tenant::admin()->find($tenant->id)->storageUsedBytes);
+        $this->assertNull($storage->size($key));
+    }
+
+    public function test_limpeza_de_conta_remove_os_arquivos_de_todas_as_origens_uma_vez_cada(): void
+    {
+        ['agent' => $client, 'tenant' => $tenant, 'user' => $user] = $this->escritorio();
+        $base = ['tenantId' => $tenant->id];
+        $autor = ['responsibleId' => $user->id, 'createdById' => $user->id];
+        $k = static fn (string $nome) => "tenants/{$tenant->id}/documents/$nome";
+        $hash = str_repeat('a', 64);
+        $doc = Document::admin()->create($base + $autor + ['kind' => 'FILE', 'description' => 'Peça', 'storageKey' => $k('doc'), 'sizeBytes' => 1]);
+        Document::admin()->create($base + $autor + ['kind' => 'FILE', 'description' => 'Via final', 'storageKey' => $k('final'), 'sizeBytes' => 1]);
+        $activity = Activity::admin()->create($base + $autor + ['type' => 'TASK', 'title' => 'Tarefa']);
+        ActivityAttachment::admin()->create($base + ['activityId' => $activity->id, 'fileName' => 'a.pdf', 'storageKey' => $k('activity'), 'mimeType' => 'application/pdf', 'sizeBytes' => 1, 'createdById' => $user->id]);
+        $contact = Contact::admin()->create($base + ['kind' => 'PERSON', 'name' => 'Cliente', 'photoKey' => $k('contact-photo'), 'createdById' => $user->id]);
+        Expense::admin()->create($base + ['kind' => 'CLIENT_EXPENSE', 'date' => '2026-10-10', 'value' => '10.00', 'description' => 'Custas', 'attachmentKeys' => [$k('expense-1'), $k('expense-2')], 'clientId' => $contact->id, 'responsibleId' => $user->id]);
+        $account = FinancialAccount::admin()->where('tenantId', $tenant->id)->firstOrFail();
+        $category = FinancialCategory::admin()->where('tenantId', $tenant->id)->where('name', 'Aluguel')->firstOrFail();
+        FinancialEntry::admin()->create($base + ['direction' => 'EXPENSE', 'kind' => 'OTHER', 'dueDate' => Carbon::now(), 'description' => 'Conta', 'value' => '10.00', 'categoryId' => $category->id, 'accountId' => $account->id, 'createdById' => $user->id, 'attachmentKeys' => [$k('entry')]]);
+        $envelope = SignatureEnvelope::admin()->create($base + ['documentId' => $doc->id, 'title' => 'Envelope', 'publicCode' => self::uid()]);
+        // A via final também é um documento: o mesmo objeto só pode ser removido uma vez.
+        foreach ([['FINAL', 'final'], ['REPORT', 'report']] as [$kind, $name]) {
+            SignatureArtifact::admin()->create($base + ['envelopeId' => $envelope->id, 'kind' => $kind, 'storageKey' => $k($name), 'sizeBytes' => 1, 'mimeType' => 'application/pdf', 'sha256' => $hash]);
+        }
+        $signer = SignatureSigner::admin()->create($base + ['envelopeId' => $envelope->id, 'position' => 0, 'name' => 'Signatário']);
+        SignatureIdPhoto::admin()->create($base + ['envelopeId' => $envelope->id, 'signerId' => $signer->id, 'side' => 'FRONT', 'storageKey' => $k('id-photo'), 'sha256' => $hash, 'mimeType' => 'image/png', 'size' => 1, 'uploadedAt' => Carbon::now()]);
+        DocumentTemplate::admin()->create($base + ['title' => 'Modelo', 'sizeBytes' => 700]);
+        Tenant::admin()->where('id', $tenant->id)->update(['storageUsedBytes' => 5000]);
+        $removed = [];
+        $this->mock(StorageService::class, static function ($storage) use (&$removed) {
+            $storage->shouldReceive('remove')->andReturnUsing(static function (string $key) use (&$removed) {
+                $removed[] = $key;
+            });
+        });
+        $client->post('/office/maintenance/cleanup-account', ['confirm' => $tenant->name])->assertOk();
+        $this->assertEqualsCanonicalizing(array_map($k, ['activity', 'contact-photo', 'doc', 'entry', 'expense-1', 'expense-2', 'final', 'id-photo', 'report']), $removed);
+        // Dos arquivos que contam na cota, só os modelos de documento sobrevivem.
+        $this->assertSame('700', Tenant::admin()->find($tenant->id)->storageUsedBytes);
+    }
+
+    public function test_falha_de_auditoria_na_limpeza_nao_apaga_registros_nem_arquivos(): void
+    {
+        ['agent' => $client, 'tenant' => $tenant, 'user' => $user] = $this->escritorio();
+        $storage = app(StorageService::class);
+        $key = $storage->key($tenant->id, 'documents', 'contrato.pdf');
+        $storage->put($key, 'pdf', 'application/pdf');
+        $doc = Document::admin()->create(['tenantId' => $tenant->id, 'kind' => 'FILE', 'description' => 'Contrato', 'storageKey' => $key, 'sizeBytes' => 3, 'responsibleId' => $user->id, 'createdById' => $user->id]);
+        $this->auditoriaIndisponivel();
+        $client->post('/office/maintenance/cleanup-account', ['confirm' => $tenant->name])->assertStatus(500);
+        $this->assertNotNull(Document::admin()->find($doc->id));
+        $this->assertSame(3, $storage->size($key));
+    }
+
+    public function test_limpeza_do_financeiro_leva_os_anexos_e_devolve_a_cota(): void
+    {
+        ['agent' => $client, 'tenant' => $tenant, 'user' => $user] = $this->escritorio();
+        $storage = app(StorageService::class);
+        $key = $storage->key($tenant->id, 'financial', 'recibo.pdf');
+        $storage->put($key, 'pdf', 'application/pdf');
+        $account = FinancialAccount::admin()->where('tenantId', $tenant->id)->firstOrFail();
+        $category = FinancialCategory::admin()->where('tenantId', $tenant->id)->where('name', 'Aluguel')->firstOrFail();
+        FinancialEntry::admin()->create(['tenantId' => $tenant->id, 'direction' => 'EXPENSE', 'kind' => 'OTHER', 'dueDate' => Carbon::now(), 'description' => 'Conta', 'value' => '10.00', 'categoryId' => $category->id, 'accountId' => $account->id, 'createdById' => $user->id, 'attachmentKeys' => [$key]]);
+        Tenant::admin()->where('id', $tenant->id)->update(['storageUsedBytes' => 10]);
+        $client->post('/office/maintenance/cleanup-financial', ['confirm' => 'LIMPAR'])->assertOk()->assertJson(['entries' => 1]);
+        $this->assertNull($storage->size($key));
+        $this->assertSame('7', Tenant::admin()->find($tenant->id)->storageUsedBytes);
+    }
+
+    public function test_sessoes_ativas_e_encerrar_todas(): void
+    {
+        ['agent' => $client, 'tenant' => $tenant] = $this->escritorio();
+        $m = $this->membro($tenant->id, 'COLLABORATOR');
+        $s = $client->get('/office/security/sessions')->assertOk()->json();
+        $this->assertGreaterThanOrEqual(2, count($s));
+        $this->assertTrue(collect($s)->contains('current', true));
+        $this->assertSame(16, strlen($s[0]['id']));
+        $this->assertArrayHasKey('userName', $s[0]);
+        $r = $client->post('/office/security/logout-all')->assertOk();
+        $this->assertGreaterThanOrEqual(1, $r->json('revoked'));
+        $m['agent']->get('/auth/me')->assertStatus(401);
+        $client->get('/auth/me')->assertOk();
+    }
+
+    public function test_encerrar_todas_revoga_somente_o_snapshot_e_preserva_a_sessao_excluida(): void
+    {
+        ['agent' => $subject, 'tenant' => $tenant] = $this->escritorio();
+        $outside = $this->escritorio();
+        $operator = $this->membro($tenant->id, 'COORDINATOR', ['isAdmin' => true]);
+        // Sem sessão no snapshot: quem entra durante a revogação não pertence ao conjunto de usuários travado pelo lote.
+        $late = $this->membro($tenant->id, 'AUTONOMOUS_LAWYER');
+        Session::admin()->where('userId', $late['user']->id)->delete();
+        $token = Crypto::token(32);
+        $keptId = Crypto::sha256($token);
+        $armed = true;
+        Event::listen(QueryExecuted::class, static function (QueryExecuted $e) use (&$armed, $tenant, $late, $keptId) {
+            if ($armed && $e->connectionName === 'admin' && str_contains($e->sql, 'select "id", "userId" from "Session"') && in_array($tenant->id, $e->bindings, true)) {
+                $armed = false;
+                Database::connection('owner')->table('Session')->insert([
+                    'id' => $keptId, 'kind' => 'APP', 'userId' => $late['user']->id, 'tenantId' => $tenant->id,
+                    'expiresAt' => Carbon::now()->addHour(), 'absoluteExpiresAt' => Carbon::now()->addDay(),
+                ]);
+            }
+        });
+        $operator['agent']->post('/office/security/logout-all')->assertOk()->assertJsonPath('revoked', 1);
+        $this->assertFalse($armed);
+        $late['agent']->cookies['orvya_sid'] = $token;
+        $subject->get('/auth/me')->assertStatus(401);
+        $operator['agent']->get('/auth/me')->assertOk();
+        $outside['agent']->get('/auth/me')->assertOk();
+        $late['agent']->get('/auth/me')->assertOk();
+
+        $extra = AcessoAgent::guest($this);
+        $extra->login($late['email'])->assertOk();
+        app(SessionService::class)->revokeAllForUser($late['user']->id, $keptId);
+        $late['agent']->get('/auth/me')->assertOk();
+        $extra->get('/auth/me')->assertStatus(401);
+    }
+
+    public function test_escritorio_somente_leitura_ainda_permite_encerrar_sessoes(): void
+    {
+        ['agent' => $client, 'tenant' => $tenant] = $this->escritorio();
+        Tenant::admin()->where('id', $tenant->id)->update(['status' => 'SUSPENDED']);
+        $client->post('/office/members', self::convite('x-'.self::uid().'@teste.local', 'Nome'))->assertStatus(403)->assertJsonPath('error.code', 'TENANT_READ_ONLY');
+        $client->post('/office/security/logout-all')->assertOk();
+    }
+
+    public function test_convite_grava_auditoria_antes_do_email(): void
+    {
+        ['agent' => $client] = $this->escritorio();
+        $email = 'audit-'.self::uid().'@teste.local';
+        $r = $client->post('/office/members', self::convite($email, 'Nome Digitado'))->assertStatus(201);
+        $membershipId = $r->json('id');
+        $invite = OutboundMessage::admin()->where('to', $email)->firstOrFail();
+        $log = AuditLog::admin()->where('entityId', $membershipId)->where('action', 'membership.invite')->firstOrFail();
+        $this->assertTrue($log->createdAt->lte($invite->createdAt));
+    }
+}

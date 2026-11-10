@@ -1,0 +1,95 @@
+import { useEffect, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useNavigate } from 'react-router-dom';
+import { Button } from '@orvya/ui/shadcn/button';
+import { api } from '@/lib/api';
+import { useRefreshMe } from '@/lib/auth';
+import { GOOGLE_IDENTITY_LOGIN_URI, clearGoogleSignedOut, googleAutoSelectEnabled, loadGoogleIdentityServices, type GoogleCredentialResponse } from '@/lib/googleIdentity';
+import { googleErrorMessage } from './GoogleSignIn';
+
+/** Botão renderizado pelo Google; o callback entrega o JWT à API antes de abrir uma sessão. */
+export function GoogleIdentityButton({ next, remember = false }: { next?: string | null; remember?: boolean }) {
+  const navigate = useNavigate();
+  const refresh = useRefreshMe();
+  const target = useRef<HTMLDivElement>(null);
+  const handling = useRef(false);
+  const mounted = useRef(false);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const sdk = useQuery({ queryKey: ['google', 'identity', 'sdk'], queryFn: loadGoogleIdentityServices, staleTime: Infinity, retry: false });
+  const challenge = useQuery({
+    queryKey: ['google', 'identity', 'challenge', next, remember],
+    queryFn: () => api.post<{ clientId: string; nonce: string }>('/auth/google/identity/start', { next: next || undefined, remember }),
+    staleTime: 8 * 60_000, gcTime: 0, retry: false,
+    refetchOnWindowFocus: false, refetchOnReconnect: false, refetchInterval: busy ? false : 8 * 60_000,
+  });
+  const actions = useRef({ navigate, refresh, refetch: challenge.refetch });
+  actions.current = { navigate, refresh, refetch: challenge.refetch };
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+
+  useEffect(() => {
+    const id = sdk.data;
+    const state = challenge.data;
+    const element = target.current;
+    if (!id || !state || !element) return;
+    let active = true;
+    const receive = async ({ credential }: GoogleCredentialResponse) => {
+      if (!active || handling.current) return;
+      handling.current = true;
+      setBusy(true);
+      setError('');
+      try {
+        const { redirectTo } = await api.post<{ redirectTo: string }>('/auth/google/callback', { credential });
+        if (!active) return;
+        const code = new URL(redirectTo, window.location.origin).searchParams.get('erroGoogle');
+        if (code) throw new Error(googleErrorMessage(code));
+        clearGoogleSignedOut();
+        await actions.current.refresh();
+        if (active) actions.current.navigate(redirectTo, { replace: true });
+      } catch (cause) {
+        if (!active) return;
+        setError(cause instanceof Error ? cause.message : googleErrorMessage('falhou'));
+        setFailed(true);
+        // O nonce foi consumido; uma nova tentativa recebe outro, sem repetir o One Tap automaticamente.
+        await actions.current.refetch();
+      } finally {
+        handling.current = false;
+        if (mounted.current) setBusy(false);
+      }
+    };
+    id.initialize({
+      client_id: state.clientId, nonce: state.nonce, context: 'signin', ux_mode: 'popup',
+      login_uri: GOOGLE_IDENTITY_LOGIN_URI, auto_select: !failed && googleAutoSelectEnabled(), itp_support: true,
+      callback: response => { void receive(response); },
+    });
+    let width = 0;
+    const render = () => {
+      const measured = Math.min(400, Math.floor(element.getBoundingClientRect().width));
+      if (!measured || measured === width) return;
+      width = measured;
+      element.replaceChildren();
+      id.renderButton(element, { type: 'standard', shape: 'pill', theme: 'outline', text: 'signin_with', size: 'large', locale: 'pt-BR', logo_alignment: 'left', width });
+    };
+    render();
+    const observer = new ResizeObserver(render);
+    observer.observe(element);
+    if (!failed && googleAutoSelectEnabled()) id.prompt();
+    return () => { active = false; observer.disconnect(); id.cancel(); element.replaceChildren(); };
+  }, [sdk.data, challenge.data, failed]);
+
+  const loadError = sdk.error || challenge.error;
+  const ready = !!sdk.data && !!challenge.data;
+  return (
+    <div className="flex w-full flex-col gap-2" aria-busy={busy || !ready}>
+      {ready && <>
+        {/* O SDK já carregou antes de montar estes elementos; a inicialização explícita também cobre navegação SPA. */}
+        <div id="g_id_onload" data-client_id={challenge.data!.clientId} data-context="signin" data-ux_mode="popup" data-login_uri={GOOGLE_IDENTITY_LOGIN_URI} data-auto_select={!failed && googleAutoSelectEnabled() ? 'true' : 'false'} data-itp_support="true" data-auto_prompt="false" data-nonce={challenge.data!.nonce} />
+        <div ref={target} className={`g_id_signin w-full ${busy ? 'pointer-events-none opacity-50' : ''}`} data-type="standard" data-shape="pill" data-theme="outline" data-text="signin_with" data-size="large" data-locale="pt-BR" data-logo_alignment="left" />
+      </>}
+      {!ready && !loadError && <p role="status" className="m-0 flex h-10 items-center justify-center text-sm text-muted-foreground">Carregando Google…</p>}
+      {(error || loadError) && <p role="alert" className="m-0 text-center text-sm text-destructive">{error || (loadError instanceof Error ? loadError.message : googleErrorMessage('falhou'))}</p>}
+      {loadError && <Button variant="outline" type="button" onClick={() => { void sdk.refetch(); void challenge.refetch(); }}>Tentar novamente</Button>}
+    </div>
+  );
+}

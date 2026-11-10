@@ -1,0 +1,26 @@
+-- CSRF
+   POST /contacts sem X-CSRF-Token               {"error":{"code":"CSRF_INVALID","message":"Sessão inválida. Recarregue a página.","requestId":"req_90ade5a357d49cd5"}} HTTP 403 
+   POST /contacts token errado                   {"error":{"code":"CSRF_INVALID","message":"Sessão inválida. Recarregue a página.","requestId":"req_1d89f58c763c5d44"}} HTTP 403 
+   DELETE /auth/sessions/x sem token             HTTP 403
+   POST /auth/login sem cookie/token             {"error":{"code":"CSRF_INVALID","message":"Sessão inválida. Recarregue a página.","requestId":"req_31eb29a519bf1e9b"}} HTTP 403 
+   GET /ical/x.ics (SkipCsrf, GET)               HTTP 404
+-- login: par e-mail+IP (5 em 15 min) com e-mail inexistente
+   tentativa 1 (IP variando): HTTP 401 "code":"INVALID_CREDENTIALS"
+   tentativa 2 (IP variando): HTTP 401 "code":"INVALID_CREDENTIALS"
+   tentativa 3 (IP variando): HTTP 401 "code":"INVALID_CREDENTIALS"
+   tentativa 4 (IP variando): HTTP 401 "code":"INVALID_CREDENTIALS"
+   tentativa 5 (IP variando): HTTP 401 "code":"INVALID_CREDENTIALS"
+   tentativa 6 (IP variando): HTTP 401 "code":"INVALID_CREDENTIALS"
+   tentativa 7 (IP variando): HTTP 401 "code":"INVALID_CREDENTIALS"
+   tentativa 1 (IP fixo 203.0.113.77): HTTP 401 "code":"INVALID_CREDENTIALS"
+   tentativa 2 (IP fixo 203.0.113.77): HTTP 401 "code":"INVALID_CREDENTIALS"
+   tentativa 3 (IP fixo 203.0.113.77): HTTP 401 "code":"INVALID_CREDENTIALS"
+   tentativa 4 (IP fixo 203.0.113.77): HTTP 401 "code":"INVALID_CREDENTIALS"
+   tentativa 5 (IP fixo 203.0.113.77): HTTP 401 "code":"INVALID_CREDENTIALS"
+   tentativa 6 (IP fixo 203.0.113.77): HTTP 429 "code":"ACCOUNT_LOCKED"
+   tentativa 7 (IP fixo 203.0.113.77): HTTP 429 "code":"ACCOUNT_LOCKED"
+-- código de login: cooldown de 60 s por e-mail
+   envio 1: HTTP 200 {"token":"H2IFhBqBq1OIE7XflXiUCm3HtTRE2e3XC-6t5QNfU9s","email":"rev-aut-inexistente3@example.test","expiresAt":"2026-11-
+   envio 2: HTTP 429 {"error":{"code":"RATE_LIMITED","message":"Muitas tentativas. Aguarde e tente novamente.","requestId":"req_619f9b7e2626f
+-- convite: token inválido
+   GET /auth/invite/<inválido>                  {"error":{"code":"TOKEN_INVALID","message":"Convite inválido ou expirado. Peça um novo convite ao administrador.","requestId":"req_a8b3ef97d3ef5b1f"}} HTTP 42

@@ -1,0 +1,19 @@
+/* Documento simples, com a fonte DM Sans Variable da identidade compartilhada. */
+.legal-document {
+  all: revert;
+  display: block;
+  box-sizing: border-box;
+  min-height: 100svh;
+  padding: 8px;
+  background: Canvas;
+  color: CanvasText;
+  color-scheme: light;
+  font-family: var(--identity-font-family);
+  font-size: medium;
+  line-height: normal;
+  overflow-wrap: anywhere;
+}
+
+.legal-document :where(h1, h2, h3, p, a) {
+  all: revert;
+}

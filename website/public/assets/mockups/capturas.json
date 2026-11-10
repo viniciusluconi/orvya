@@ -1,0 +1,41 @@
+{
+  "viewport": {
+    "width": 1440,
+    "height": 1000
+  },
+  "note": "Interface real do aplicativo, com dados de demonstração interceptados no navegador. Nenhuma API de produção é acessada.",
+  "captures": [
+    {
+      "file": "area-de-trabalho.webp",
+      "path": "/app/workspace"
+    },
+    {
+      "file": "agenda.webp",
+      "path": "/app/calendar?view=week&date=2026-11-03"
+    },
+    {
+      "file": "processos.webp",
+      "path": "/app/matters",
+      "heading": "Processos",
+      "ready": "tbody tr"
+    },
+    {
+      "file": "crm.webp",
+      "path": "/app/crm",
+      "heading": {},
+      "ready": "[data-crm-card-body]"
+    },
+    {
+      "file": "financeiro.webp",
+      "path": "/app/financial/entries",
+      "heading": "Financeiro",
+      "ready": "tbody tr"
+    },
+    {
+      "file": "documentos.webp",
+      "path": "/app/documents",
+      "heading": "Documentos",
+      "ready": "tbody tr"
+    }
+  ]
+}

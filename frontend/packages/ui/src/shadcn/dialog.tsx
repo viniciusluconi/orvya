@@ -1,0 +1,185 @@
+import { ModalNavigationProvider, useModalNavigation, useModalPresentation } from '../components/modal-navigation'
+import { focusPanelOnOpen } from '../components/overlays'
+import { XIcon } from "@orvya/ui/icons"
+import * as React from "react"
+import { cn } from "cn"
+import { closeButtonClass } from "@orvya/ui/lib/utils"
+import { Dialog as DialogPrimitive } from "radix-ui"
+
+import { Button } from "@orvya/ui/shadcn/button"
+
+function Dialog({
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Root>) {
+  const navigation = useModalNavigation(props)
+  return <ModalNavigationProvider value={navigation.state}><DialogPrimitive.Root data-slot="dialog" {...props} open={navigation.state.active} onOpenChange={navigation.onOpenChange} /></ModalNavigationProvider>
+}
+
+function DialogTrigger({
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Trigger>) {
+  return <DialogPrimitive.Trigger data-slot="dialog-trigger" {...props} />
+}
+
+function DialogPortal({
+  children,
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Portal>) {
+  const presentation = useModalPresentation()
+  if (!presentation.open || !presentation.registered) return null
+  // Um único portal mantém o fundo antes do painel quando o modal anterior volta.
+  // Com portais separados, o fundo remontado é anexado depois do painel no body.
+  return (
+    <DialogPrimitive.Portal forceMount {...props}>
+      <div data-slot="dialog-portal" className="contents">{children}</div>
+    </DialogPrimitive.Portal>
+  )
+}
+
+function DialogClose({
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Close>) {
+  return <DialogPrimitive.Close data-slot="dialog-close" {...props} />
+}
+
+function DialogOverlay({
+  className,
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Overlay>) {
+  const presentation = useModalPresentation()
+  if (!presentation.active) return null
+  return (
+    <DialogPrimitive.Overlay
+      data-slot="dialog-overlay"
+      className={cn(
+        "fixed inset-0 isolate z-50 bg-neutral-950/85",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+function DialogContent({
+  className,
+  children,
+  showCloseButton = true,
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Content> & {
+  showCloseButton?: boolean
+}) {
+  const presentation = useModalPresentation()
+  return (
+    <DialogPortal>
+      <DialogOverlay />
+      <DialogPrimitive.Content
+        data-slot="dialog-content"
+        className={cn(
+          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-[8px] bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 outline-none sm:max-w-sm",
+          className
+        )}
+        {...props}
+        {...presentation.contentProps}
+        onOpenAutoFocus={(event) => { if (!presentation.active) event.preventDefault(); else (props.onOpenAutoFocus ?? focusPanelOnOpen)(event) }}
+        style={{ ...props.style, ...presentation.contentProps.style }}
+        onFocusCapture={(event) => { presentation.contentProps.onFocusCapture(event); props.onFocusCapture?.(event) }}
+        onEscapeKeyDown={(event) => { if (!presentation.active) event.preventDefault(); else props.onEscapeKeyDown?.(event) }}
+        onPointerDownOutside={(event) => { if (!presentation.active) event.preventDefault(); else props.onPointerDownOutside?.(event) }}
+        onInteractOutside={(event) => { if (!presentation.active) event.preventDefault(); else props.onInteractOutside?.(event) }}
+      >
+        {children}
+        {showCloseButton && (
+          <DialogPrimitive.Close data-slot="dialog-close" asChild>
+            <Button
+              variant="ghost"
+              className={cn(closeButtonClass, "absolute top-[14px] right-[14px]")}
+              size="icon-sm"
+            >
+              <XIcon className="size-5!" />
+              <span className="sr-only">Fechar</span>
+            </Button>
+          </DialogPrimitive.Close>
+        )}
+      </DialogPrimitive.Content>
+    </DialogPortal>
+  )
+}
+
+function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="dialog-header"
+      className={cn("flex flex-col gap-1", className)}
+      {...props}
+    />
+  )
+}
+
+function DialogFooter({
+  className,
+  showCloseButton = false,
+  children,
+  ...props
+}: React.ComponentProps<"div"> & {
+  showCloseButton?: boolean
+}) {
+  return (
+    <div
+      data-slot="dialog-footer"
+      className={cn(
+        "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end",
+        className
+      )}
+      {...props}
+    >
+      {children}
+      {showCloseButton && (
+        <DialogPrimitive.Close asChild>
+          <Button variant="outline">Fechar</Button>
+        </DialogPrimitive.Close>
+      )}
+    </div>
+  )
+}
+
+function DialogTitle({
+  className,
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Title>) {
+  return (
+    <DialogPrimitive.Title
+      data-slot="dialog-title"
+      className={cn("font-heading text-base font-semibold", className)}
+      {...props}
+    />
+  )
+}
+
+function DialogDescription({
+  className,
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Description>) {
+  return (
+    <DialogPrimitive.Description
+      data-slot="dialog-description"
+      className={cn(
+        "text-sm text-muted-foreground *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-foreground",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+export {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogOverlay,
+  DialogPortal,
+  DialogTitle,
+  DialogTrigger,
+}

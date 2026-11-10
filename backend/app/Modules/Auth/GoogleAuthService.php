@@ -1,0 +1,503 @@
+<?php
+
+namespace App\Modules\Auth;
+
+use App\Core\Context\Ctx;
+use App\Core\Database\Db;
+use App\Core\Errors\AppError;
+use App\Core\Errors\Errors;
+use App\Core\Http\Controller;
+use App\Core\Http\ResponseCookies;
+use App\Core\Services\AuditService;
+use App\Core\Services\GoogleFlowError;
+use App\Core\Services\GoogleOidcService;
+use App\Core\Services\RateLimitService;
+use App\Core\Services\SessionService;
+use App\Core\Services\SettingsService;
+use App\Core\Shared\Enums;
+use App\Core\Support\Crypto;
+use App\Core\Support\Js;
+use App\Models\Membership;
+use App\Models\Session;
+use App\Models\User;
+use App\Modules\Acquisition\AcquisitionService;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
+use Symfony\Component\HttpFoundation\Cookie;
+use Throwable;
+
+/** Login com Google: fluxo OAuth, popup/One Tap, convite, vínculo e cadastro de escritório. */
+class GoogleAuthService
+{
+    public const OAUTH_COOKIE = 'orvya_oauth';
+
+    public const GOOGLE_SIGNUP_COOKIE = 'orvya_google_signup';
+
+    public const GOOGLE_IDENTITY_COOKIE = 'orvya_google_identity';
+
+    private const COOKIE_PATH = '/api/v1/auth/google';
+
+    private const OAUTH_MAX_AGE_MS = 10 * 60 * 1000;
+
+    private const SIGNUP_MAX_AGE_MS = 30 * 60 * 1000;
+
+    /** Erros da API que viram códigos do retorno do Google. */
+    private const APP_ERROR_CODES = [
+        'NO_ACTIVE_MEMBERSHIP' => 'sem-acesso',
+        'TOKEN_INVALID' => 'convite-invalido',
+        'SIGNUP_DISABLED' => 'cadastro-desativado',
+        'RATE_LIMITED' => 'limite',
+        'MAINTENANCE' => 'manutencao',
+    ];
+
+    public function __construct(
+        private GoogleOidcService $google,
+        private AuthService $auth,
+        private SettingsService $settings,
+        private RateLimitService $rate,
+        private AuditService $audit,
+    ) {}
+
+    /**
+     * Destinos internos aceitos em `next`: só caminhos do próprio app (sem esquema, host, `//`,
+     * barra invertida, espaços ou caracteres de controle), evitando redirecionamento aberto.
+     */
+    public static function safeNextPath(mixed $v): ?string
+    {
+        if (! is_string($v) || $v === '' || Js::length($v) > 512) {
+            return null;
+        }
+        if (! preg_match('/^\/(app|portal|superadmin)(?:[\/?#]|$)/D', $v)) {
+            return null;
+        }
+        if (preg_match('/[\\\\\s\x00-\x1f\x7f]/u', $v) || str_contains($v, '//') || preg_match('/%(2f|5c)/i', $v)) {
+            return null;
+        }
+
+        return $v;
+    }
+
+    private static function encodeUriComponent(string $value): string
+    {
+        return strtr(rawurlencode($value), ['%21' => '!', '%27' => "'", '%28' => '(', '%29' => ')', '%2A' => '*']);
+    }
+
+    /**
+     * Tela de origem de cada fluxo, para onde voltam os erros (`?erroGoogle=<código>`).
+     *
+     * @param array{purpose?: ?string, next?: ?string, invite?: ?string}|null $st
+     */
+    public static function originPath(?array $st): string
+    {
+        switch ($st['purpose'] ?? null) {
+            case 'SIGNUP':
+                return '/signup';
+            case 'INVITE':
+                return Js::truthy($st['invite'] ?? null) ? '/invite/'.self::encodeUriComponent($st['invite']) : '/login';
+            case 'LINK':
+                return '/app/profile/security';
+            default:
+                $next = self::safeNextPath($st['next'] ?? null);
+
+                return $next !== null ? '/login?'.http_build_query(['next' => $next]) : '/login';
+        }
+    }
+
+    /** @param array{purpose?: ?string, next?: ?string, invite?: ?string}|null $st */
+    public static function errorPath(?array $st, string $code): string
+    {
+        $origin = self::originPath($st);
+
+        return $origin.(str_contains($origin, '?') ? '&' : '?').'erroGoogle='.self::encodeUriComponent($code);
+    }
+
+    /** Destino absoluto no app: os redirecionamentos só apontam para APP_URL ou para o Google. */
+    public function appUrl(string $path): string
+    {
+        return rtrim((string) config('orvya.app_url'), '/').(str_starts_with($path, '/') ? $path : '/login');
+    }
+
+    private function seal(array $value): string
+    {
+        return Crypto::encrypt(json_encode($value, Controller::JSON_FLAGS));
+    }
+
+    /** @return array<string, mixed>|null */
+    private function open(mixed $raw, int $maxAgeMs): ?array
+    {
+        if (! is_string($raw) || Js::length($raw) > 4096) {
+            return null;
+        }
+        try {
+            $v = json_decode(Crypto::decrypt($raw), true, 512, JSON_THROW_ON_ERROR);
+            if (! is_array($v) || ($v['v'] ?? null) !== 1 || (! is_int($v['iat'] ?? null) && ! is_float($v['iat'] ?? null)) || Js::now() - $v['iat'] > $maxAgeMs || $v['iat'] > Js::now() + 60000) {
+                return null;
+            }
+
+            return $v;
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    private function setCookie(string $name, string $value, int $maxAgeMs): void
+    {
+        ResponseCookies::queue(new Cookie($name, $value, time() + (int) ($maxAgeMs / 1000), self::COOKIE_PATH, null, SessionService::secureCookies(), true, false, Cookie::SAMESITE_LAX));
+    }
+
+    private function clearCookie(string $name): void
+    {
+        ResponseCookies::queue(Cookie::create($name)->withValue('')->withExpires(1)->withPath(self::COOKIE_PATH)->withSecure(SessionService::secureCookies())->withHttpOnly(true)->withSameSite(Cookie::SAMESITE_LAX));
+    }
+
+    /** Nonce do popup/One Tap: o estado fica cifrado no navegador e nunca aceita identidade não verificada. */
+    public function startIdentity(Request $req, array $input): array
+    {
+        $this->rate->hit('google:identity:start:ip:'.$req->ip(), 20, 300);
+        if (! $this->google->enabled()) {
+            throw Errors::rule('GOOGLE_DISABLED', 'O Login com Google não está habilitado.');
+        }
+        $st = ['v' => 1, 'iat' => Js::now(), 'purpose' => 'LOGIN', 'nonce' => Crypto::token(24), 'next' => self::safeNextPath($input['next'] ?? null), 'remember' => $input['remember']];
+        $this->setCookie(self::GOOGLE_IDENTITY_COOKIE, $this->seal($st), self::OAUTH_MAX_AGE_MS);
+
+        return ['clientId' => GoogleOidcService::GOOGLE_IDENTITY_CLIENT_ID, 'nonce' => $st['nonce']];
+    }
+
+    /** Recebe o JWT do SDK, verifica assinatura/audiência/nonce e reaproveita as regras de login existentes. */
+    public function identity(Request $req, string $credential): array
+    {
+        $st = $this->open($req->cookies->get(self::GOOGLE_IDENTITY_COOKIE), self::OAUTH_MAX_AGE_MS);
+        $this->clearCookie(self::GOOGLE_IDENTITY_COOKIE);
+        if (! $st || ($st['purpose'] ?? null) !== 'LOGIN' || ! is_string($st['nonce'] ?? null)) {
+            return ['redirectTo' => self::errorPath(null, 'sessao-expirada')];
+        }
+        try {
+            $this->rate->hit('google:identity:verify:ip:'.$req->ip(), 20, 300);
+            if (! $this->google->enabled()) {
+                throw new GoogleFlowError('indisponivel');
+            }
+            $identity = $this->google->verifyIdToken($credential, GoogleOidcService::GOOGLE_IDENTITY_CLIENT_ID, $st['nonce']);
+            // Redis torna o consumo atômico mesmo se duas respostas do SDK chegarem juntas.
+            $this->rate->hit('google:identity:nonce:'.Crypto::sha256($st['nonce']), 1, (int) (self::OAUTH_MAX_AGE_MS / 1000));
+
+            return ['redirectTo' => $this->login($req, $st, $identity)];
+        } catch (Throwable $e) {
+            return ['redirectTo' => self::errorPath($st, $this->codeOf($e))];
+        }
+    }
+
+    /** Início dos fluxos públicos (LOGIN, SIGNUP, INVITE): devolve o endereço para onde redirecionar. */
+    public function start(Request $req, array $q): string
+    {
+        $st = ['purpose' => $q['purpose'], 'next' => self::safeNextPath($q['next'] ?? null), 'invite' => $q['invite'] ?? null];
+        try {
+            $this->rate->hit('google:start:ip:'.$req->ip(), 20, 300);
+            $creds = $this->google->credentials();
+            if (! $creds) {
+                throw new GoogleFlowError('indisponivel');
+            }
+            $loginHint = null;
+            if ($q['purpose'] === 'SIGNUP' && ! Js::truthy($this->settings->get('signup.enabled', false))) {
+                throw new GoogleFlowError('cadastro-desativado');
+            }
+            if ($q['purpose'] === 'INVITE') {
+                if (! Js::truthy($q['invite'] ?? null)) {
+                    throw new GoogleFlowError('convite-invalido');
+                }
+                if (! Js::truthy($q['gender'] ?? null) || ! in_array($q['gender'], Enums::USER_GENDERS, true)) {
+                    throw new GoogleFlowError('genero-obrigatorio');
+                }
+                $loginHint = $this->auth->usableInvite($q['invite'])->user->email;
+            }
+
+            return $this->redirectToGoogle($creds, [
+                'acquisitionVisitorId' => AcquisitionService::acquisitionVisitorId($req),
+                'purpose' => $q['purpose'],
+                'next' => $st['next'],
+                'remember' => ($q['remember'] ?? null) === '1' || ($q['remember'] ?? null) === 'true',
+                'invite' => $q['invite'] ?? null,
+                'gender' => $q['gender'] ?? null,
+            ], $loginHint);
+        } catch (Throwable $e) {
+            return $this->appUrl(self::errorPath($st, $this->codeOf($e)));
+        }
+    }
+
+    /** Meu perfil › Segurança: conectar a conta Google exige a senha atual (confirmação de identidade). */
+    public function startLink(Request $req, string $password): array
+    {
+        $c = Ctx::get();
+        if ($c->impersonatedBy) {
+            throw Errors::forbidden('Encerre a impersonação antes de conectar uma conta Google.');
+        }
+        $this->rate->hit("google:link:{$c->userId}", 10, 900);
+        $creds = $this->google->credentials();
+        if (! $creds) {
+            throw Errors::rule('GOOGLE_DISABLED', 'O Login com Google não está habilitado.');
+        }
+        $user = User::admin()->findOrFail($c->userId);
+        if (! AuthService::verifyPassword($user->passwordHash, $password)) {
+            throw Errors::field('password', 'Senha incorreta.');
+        }
+
+        return ['url' => $this->redirectToGoogle($creds, ['purpose' => 'LINK', 'userId' => $user->id, 'sessionId' => $c->sessionId], $user->email)];
+    }
+
+    /** @param array<string, mixed> $extra */
+    private function redirectToGoogle(array $creds, array $extra, ?string $loginHint = null): string
+    {
+        ['verifier' => $verifier, 'challenge' => $challenge] = $this->google->pkce();
+        $st = ['v' => 1] + $extra + ['state' => Crypto::token(24), 'nonce' => Crypto::token(24), 'verifier' => $verifier, 'iat' => Js::now()];
+        $this->setCookie(self::OAUTH_COOKIE, $this->seal($st), self::OAUTH_MAX_AGE_MS);
+
+        return $this->google->authorizationUrl($creds, ['state' => $st['state'], 'nonce' => $st['nonce'], 'challenge' => $challenge, 'loginHint' => $loginHint]);
+    }
+
+    /** `GET /auth/google/callback`: valida estado e tokens e executa a regra do fluxo. Devolve o destino. */
+    public function callback(Request $req, array $q): string
+    {
+        $st = $this->open($req->cookies->get(self::OAUTH_COOKIE), self::OAUTH_MAX_AGE_MS);
+        // Uso único: o estado é descartado em qualquer resultado.
+        $this->clearCookie(self::OAUTH_COOKIE);
+        if (! $st) {
+            return $this->appUrl(self::errorPath(null, 'sessao-expirada'));
+        }
+        try {
+            if (! is_string($q['state'] ?? null) || ! Crypto::safeEqual($q['state'], (string) ($st['state'] ?? ''))) {
+                throw new GoogleFlowError('falhou');
+            }
+            if (array_key_exists('error', $q)) {
+                throw new GoogleFlowError($q['error'] === 'access_denied' ? 'cancelado' : 'falhou');
+            }
+            if (! is_string($q['code'] ?? null) || $q['code'] === '' || Js::length($q['code']) > 2048) {
+                throw new GoogleFlowError('falhou');
+            }
+            $creds = $this->google->credentials();
+            if (! $creds) {
+                throw new GoogleFlowError('indisponivel');
+            }
+            $identity = $this->google->exchange($creds, $q['code'], $st['verifier'], $st['nonce']);
+
+            return $this->appUrl($this->run($req, $st, $identity));
+        } catch (Throwable $e) {
+            $code = $this->codeOf($e);
+            if ($code === 'falhou' && ! $e instanceof GoogleFlowError) {
+                Log::error('Retorno do Google falhou: '.$e->getMessage());
+            }
+
+            return $this->appUrl(self::errorPath($st, $code));
+        }
+    }
+
+    private function codeOf(Throwable $e): string
+    {
+        if ($e instanceof GoogleFlowError) {
+            return $e->flowCode;
+        }
+        if ($e instanceof AppError) {
+            return self::APP_ERROR_CODES[$e->errorCode] ?? ($e->status === 429 ? 'limite' : 'falhou');
+        }
+        if ($e instanceof UniqueConstraintViolationException) {
+            return 'conta-ligada';
+        }
+
+        return 'falhou';
+    }
+
+    /** @param array{sub: string, email: string, name: string} $identity */
+    private function run(Request $req, array $st, array $identity): string
+    {
+        return match ($st['purpose'] ?? null) {
+            'LOGIN', 'SIGNUP' => $this->login($req, $st, $identity),
+            'INVITE' => $this->acceptInvite($req, $st, $identity),
+            'LINK' => $this->link($st, $identity),
+            default => throw new GoogleFlowError('falhou'),
+        };
+    }
+
+    /**
+     * LOGIN/SIGNUP: entra somente pela conta Google previamente vinculada (`googleSub`). Um e-mail já cadastrado nunca é
+     * vinculado automaticamente ("vinculo-necessario"): o usuário entra com a senha e conecta o Google em Meu perfil.
+     * Sem conta: cadastro de escritório, se estiver aberto.
+     *
+     * @param array{sub: string, email: string, name: string} $identity
+     */
+    private function login(Request $req, array $st, array $identity): string
+    {
+        $user = User::admin()->where('googleSub', $identity['sub'])->first();
+        if (! $user) {
+            $sameEmail = User::admin()->where('email', $identity['email'])->first();
+            if ($sameEmail && ! $this->auth->isUnclaimedInvitee($sameEmail)) {
+                throw new GoogleFlowError('vinculo-necessario');
+            }
+            if (! Js::truthy($this->settings->get('signup.enabled', false))) {
+                throw new GoogleFlowError('sem-conta');
+            }
+            $pending = ['v' => 1, 'iat' => Js::now()] + $identity + ['acquisitionVisitorId' => $st['acquisitionVisitorId'] ?? AcquisitionService::acquisitionVisitorId($req)];
+            $this->setCookie(self::GOOGLE_SIGNUP_COOKIE, $this->seal($pending), self::SIGNUP_MAX_AGE_MS);
+
+            return ($st['purpose'] ?? null) === 'LOGIN' ? '/signup?google=1&aviso=sem-conta' : '/signup?google=1';
+        }
+        if (! $user->isActive) {
+            throw new GoogleFlowError('desativado');
+        }
+        if ($user->googleEmail !== $identity['email']) {
+            $user->update(['googleEmail' => $identity['email']]);
+        }
+        $r = $this->auth->startSession($req, $user, ! empty($st['remember']), 'GOOGLE');
+
+        return ($r['redirectTo'] === '/portal' ? null : self::safeNextPath($st['next'] ?? null)) ?? $r['redirectTo'];
+    }
+
+    /**
+     * INVITE: o e-mail verificado do Google precisa ser o do convite. Ativa o vínculo pelo mesmo
+     * roteiro do aceite com senha e conecta a conta Google ao usuário convidado.
+     *
+     * @param array{sub: string, email: string, name: string} $identity
+     */
+    private function acceptInvite(Request $req, array $st, array $identity): string
+    {
+        if (! Js::truthy($st['gender'] ?? null) || ! in_array($st['gender'], Enums::USER_GENDERS, true)) {
+            throw new GoogleFlowError('genero-obrigatorio');
+        }
+        $m = $this->auth->usableInvite($st['invite'] ?? '');
+        if (mb_strtolower($m->user->email, 'UTF-8') !== $identity['email']) {
+            throw new GoogleFlowError('convite-email');
+        }
+        if ($m->user->googleSub && $m->user->googleSub !== $identity['sub']) {
+            throw new GoogleFlowError('conta-ligada');
+        }
+        $other = User::admin()->where('googleSub', $identity['sub'])->first(['id']);
+        if ($other && $other->id !== $m->userId) {
+            throw new GoogleFlowError('conta-ligada');
+        }
+        $data = ['gender' => $st['gender'], 'googleSub' => $identity['sub'], 'googleEmail' => $identity['email'], 'googleLinkedAt' => $m->user->googleLinkedAt ?? Carbon::now()];
+        $r = $this->auth->activateInvite($req, $m, $data, static function () use ($m, $identity) {
+            // O e-mail do convidado pode ter mudado entre o início e o retorno.
+            $fresh = User::admin()->findOrFail($m->userId, ['email', 'isActive']);
+            if (! $fresh->isActive || mb_strtolower($fresh->email, 'UTF-8') !== $identity['email']) {
+                throw new GoogleFlowError('convite-email');
+            }
+        });
+        $this->audit->log(['action' => 'auth.google.link', 'entity' => 'User', 'entityId' => $m->userId, 'after' => ['googleEmail' => $identity['email'], 'via' => 'invite']]);
+
+        return $r['redirectTo'];
+    }
+
+    /**
+     * LINK: conecta a conta Google ao usuário da sessão que iniciou o fluxo (o e-mail do Google pode
+     * ser diferente). Uma conta Google só pode estar ligada a um usuário. Encerra as demais sessões.
+     *
+     * @param array{sub: string, email: string, name: string} $identity
+     */
+    private function link(array $st, array $identity): string
+    {
+        $c = Ctx::get();
+        if (! Js::truthy($st['userId'] ?? null) || ! Js::truthy($st['sessionId'] ?? null) || $c->userId !== $st['userId'] || $c->sessionId !== $st['sessionId']) {
+            throw new GoogleFlowError('sessao-expirada');
+        }
+        Db::adminTx(function () use ($st, $identity) {
+            $user = $this->auth->lockIdentity($st['userId']);
+            $session = $this->auth->lockSession($user->id, $st['sessionId']);
+            $now = Carbon::now();
+            if (! $session || $session->kind !== 'APP' || $session->impersonatedBy) {
+                throw new GoogleFlowError('sessao-expirada');
+            }
+            $other = User::admin()->where('googleSub', $identity['sub'])->first(['id']);
+            if ($other && $other->id !== $st['userId']) {
+                throw new GoogleFlowError('conta-ligada');
+            }
+            User::admin()->where('id', $user->id)->update(['googleSub' => $identity['sub'], 'googleEmail' => $identity['email'], 'googleLinkedAt' => $now]);
+            Session::admin()->where('userId', $user->id)->whereNull('revokedAt')->where('id', '!=', $session->id)->update(['revokedAt' => $now]);
+        });
+        $this->audit->log(['action' => 'auth.google.link', 'entity' => 'User', 'entityId' => $st['userId'], 'tenantId' => null, 'after' => ['googleEmail' => $identity['email']]]);
+
+        return '/app/profile/security?google=conectada';
+    }
+
+    public function unlink(string $password): void
+    {
+        $c = Ctx::get();
+        if ($c->impersonatedBy) {
+            throw Errors::forbidden('Encerre a impersonação antes de desconectar a conta Google.');
+        }
+        $this->auth->limitPasswordCheck($c->userId);
+        $user = User::admin()->findOrFail($c->userId);
+        if (! $user->googleSub) {
+            return;
+        }
+        if (! AuthService::verifyPassword($user->passwordHash, $password)) {
+            throw Errors::field('password', $user->passwordChangedAt ? 'Senha incorreta.' : 'Sua conta ainda não tem senha. Defina uma em "Esqueceu sua senha?" antes de desconectar o Google.');
+        }
+        $previousEmail = Db::adminTx(function () use ($user, $c) {
+            $current = $this->auth->lockIdentity($user->id);
+            $session = $this->auth->lockSession($user->id, $c->sessionId);
+            if (! $session || $session->kind !== 'APP' || $session->impersonatedBy || $current->passwordHash !== $user->passwordHash) {
+                throw Errors::unauthenticated();
+            }
+            if ($current->googleSub !== $user->googleSub) {
+                throw Errors::conflict('GOOGLE_LINK_CHANGED', 'Sua conta Google foi alterada. Recarregue a página antes de desconectar.');
+            }
+            User::admin()->where('id', $user->id)->update(['googleSub' => null, 'googleEmail' => null, 'googleLinkedAt' => null]);
+            // Como no vínculo: sessões abertas pelo Google não sobrevivem à desconexão.
+            Session::admin()->where('userId', $user->id)->whereNull('revokedAt')->where('id', '!=', $session->id)->update(['revokedAt' => Carbon::now()]);
+
+            return $current->googleEmail;
+        });
+        $this->audit->log(['action' => 'auth.google.unlink', 'entity' => 'User', 'entityId' => $user->id, 'tenantId' => null, 'before' => ['googleEmail' => $previousEmail]]);
+    }
+
+    /** @return array<string, mixed>|null */
+    private function pendingSignup(Request $req): ?array
+    {
+        return $this->open($req->cookies->get(self::GOOGLE_SIGNUP_COOKIE), self::SIGNUP_MAX_AGE_MS);
+    }
+
+    /** @return array{email: string, name: string} */
+    public function signupInfo(Request $req): array
+    {
+        $p = $this->pendingSignup($req);
+        if (! $p) {
+            throw Errors::rule('GOOGLE_SIGNUP_EXPIRED', 'A confirmação do Google expirou. Clique em "Continuar com Google" novamente.');
+        }
+
+        return ['email' => $p['email'], 'name' => $p['name']];
+    }
+
+    /** Conclui o cadastro com a identidade e o e-mail já verificados pelo Google. */
+    public function signup(Request $req, array $input): array
+    {
+        $this->auth->assertSignupOpen($req);
+        $p = $this->pendingSignup($req);
+        if (! $p) {
+            throw Errors::rule('GOOGLE_SIGNUP_EXPIRED', 'A confirmação do Google expirou. Clique em "Continuar com Google" novamente.');
+        }
+        $taken = User::admin()->where('email', $p['email'])->orWhere('googleSub', $p['sub'])->first();
+        if ($taken && ! $this->auth->isUnclaimedInvitee($taken)) {
+            throw Errors::conflict('GOOGLE_ACCOUNT_EXISTS', 'Já existe uma conta Orvya para este e-mail. Entre com sua senha e conecte o Google em Meu perfil.');
+        }
+        // Senha aleatória e descartada: o acesso é pelo Google até o usuário definir uma senha.
+        $passwordHash = AuthService::hashPassword(Crypto::token(32));
+        $officeName = Js::truthy($input['officeName'] ?? null) ? Js::trim($input['officeName']) : '';
+        $name = Js::truthy($input['name'] ?? null) ? $input['name'] : $p['name'];
+        $sources = $input['attribution']['sources'] ?? [];
+        $user = ['email' => $p['email'], 'name' => $input['name']] + (array_key_exists('gender', $input) ? ['gender' => $input['gender']] : []) + [
+            'passwordHash' => $passwordHash,
+            'signupSources' => $sources,
+            'signupSourceOther' => isset($input['attribution']) && in_array('OTHER', $sources, true) ? $input['attribution']['other'] : null,
+            'googleSub' => $p['sub'],
+            'googleEmail' => $p['email'],
+            'googleLinkedAt' => Carbon::now(),
+        ];
+        $r = $this->auth->completeGoogleOfficeSignup($req, [
+            'officeName' => $officeName !== '' ? $officeName : mb_substr('Escritório de '.$name, 0, 120),
+            'acquisitionVisitorId' => $p['acquisitionVisitorId'] ?? AcquisitionService::acquisitionVisitorId($req),
+            'user' => $user,
+        ]);
+        $this->clearCookie(self::GOOGLE_SIGNUP_COOKIE);
+
+        return $r;
+    }
+}

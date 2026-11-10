@@ -1,0 +1,747 @@
+import type { PublicCourt } from '@prisma/client';
+import { formatCnjNumber } from '../../lib/cnj';
+import { CaptchaError, type CaptchaSolution, type CaptchaSolver } from './captcha';
+import type { PublicCourtConfig } from './config';
+import { PUBLIC_COURT_DEFS, type PublicCourtDef } from './courts';
+import {
+  classifyEprocResult,
+  classifyEsajResult,
+  classifyProjudiResult,
+  keyEsajMovements,
+  parseEprocDetail,
+  parseEprocForm,
+  parseEsajDetail,
+  parseEsajMovements,
+  parseCaptcha,
+  formFields,
+  parseProjudiAccountDetail,
+  parseProjudiAccountForm,
+  parseProjudiDetail,
+  parseProjudiForm,
+  projudiLoggedIn,
+  projudiPageFailed,
+  type CaptchaChallenge,
+  type EsajMovementPage,
+} from './parsers';
+import { CourtSession, type FetchLike, type PageResponse } from './session';
+import { PUBLIC_SEALED_MESSAGE, PublicCourtError, type CaptchaTrace, type PublicProcess } from './types';
+import { runPje, runPjeSeam } from './pje';
+import { PROJUDI_ACCOUNT_SEARCH_URL, withProjudiAccount } from './projudiAccount';
+import { accountKeyFor, eprocLoggedIn, isAccountCourt, withCourtAccount } from './courtAccount';
+import { runRegionalPortal } from './regional';
+import { runTjmt } from './tjmt';
+import { runPjeJt } from './pjeJt';
+import { runTjdft } from './tjdft';
+import { runTjpa } from './tjpa';
+import { runStj } from './stj';
+import { attribute, decodeEntities, elementById, htmlText } from './html';
+
+/**
+ * Fluxos de consulta de cada sistema, como o navegador faz, numa sessão nova por consulta:
+ *
+ * eproc: GET da página de consulta → CAPTCHA pedido (imagem, Turnstile ou reCAPTCHA) resolvido
+ * pelo solver, se houver → POST do formulário com o número → detalhe (redirecionamento para
+ * `processo_seleciona_publica`), "Nenhum registro" ou a lista (abre o item do número). Código
+ * recusado pelo tribunal: o provedor é avisado e a consulta termina como falha de CAPTCHA, sem
+ * outro desafio (`EPROC_CAPTCHA_ATTEMPTS` = 1: no máximo uma resolução paga por coleta).
+ *
+ * TRF4 (JFPR, JFSC e JFRS; o eproc das seções não tem consulta pública): GET da Consulta Processual
+ * Unificada → GET `consulta_processual_valida_pesquisa` pelo número e a seção (`selOrigem`) → o
+ * formulário `frmValidaPesquisa` com Cloudflare Turnstile, resolvido pelo solver → POST com o token
+ * → capa do eproc (lida como a do eproc), link `processo_seleciona_publica` do eproc da seção (aberto
+ * numa sessão desse host), "não encontrado" ou o formulário de novo (token recusado).
+ *
+ * Projudi (TJPR): GET da consulta pública (`consultaPublica.do?actionType=iniciar`) → token do
+ * reCAPTCHA Enterprise v3 pelo solver → POST do formulário pelo número único no destino que o
+ * `onSubmit` da página define (`consultaPublica.do?_tj=…`) → lista (abre o item do número),
+ * detalhe, "Nenhum registro encontrado" ou a recusa em `#errorMessages` ("Verificação do Captcha
+ * inválida").
+ *
+ * PJe-JT (TRT1 a TRT24, `pjeJt.ts`): API JSON da consulta pública; dados básicos sem CAPTCHA
+ * (inexistente e sigiloso terminam sem custo) → desafio de imagem pelo solver → detalhe com a
+ * resposta; um novo desafio é a resposta recusada (uma resolução paga por coleta).
+ *
+ * e-SAJ (1º grau `cpopg` e 2º grau `cposg`, com os nomes de campo de cada um): GET `search.do` pelo número unificado → detalhe (ou a lista, que abre o item) → os
+ * andamentos por `carregarMovimentacoesAjax.do`, página a página, até o fim, até o teto do
+ * conector ou até achar um andamento já gravado (`knownKeys`, monitoramento). Busca que volta ao
+ * formulário com `uuidCaptcha` (TJMS, 15/10/2026): o identificador de `captchaControleAcesso.do` e
+ * o token do reCAPTCHA v3 da página (ação `consulta`) pelo solver, e a mesma busca com os dois;
+ * o formulário de novo é o token recusado (uma resolução por coleta).
+ */
+
+export type ConnectorDeps = {
+  court: PublicCourt;
+  definition?: PublicCourtDef;
+  config: PublicCourtConfig;
+  /** `null`: resolução automática desligada (o CAPTCHA pedido encerra a consulta). */
+  solver: CaptchaSolver | null;
+  /** Chaves de andamentos já gravados (para a leitura das páginas do e-SAJ mais cedo). */
+  knownKeys?: ReadonlySet<string>;
+  signal?: AbortSignal;
+  fetch?: FetchLike;
+  /** Desfecho do CAPTCHA, preenchido pelo conector (vai para o registro). */
+  trace: { captcha: CaptchaTrace; httpRequests?: number };
+};
+
+const CAPTCHA_FIELDS: Record<CaptchaChallenge['kind'], string> = {
+  TENCENT: 'tencentCaptchaTicket',
+  IMAGE: 'txtInfraCaptcha',
+  TURNSTILE: 'cf-turnstile-response',
+  RECAPTCHA_V2: 'g-recaptcha-response',
+  RECAPTCHA_V3: 'g-recaptcha-response',
+};
+
+export async function solveChallenge(
+  deps: ConnectorDeps,
+  challenge: CaptchaChallenge,
+  pageUrl: string,
+): Promise<CaptchaSolution> {
+  if (!deps.solver) {
+    deps.trace.captcha = 'SKIPPED';
+    throw new PublicCourtError('CAPTCHA_REQUIRED');
+  }
+  try {
+    return await deps.solver.solve(challenge, {
+      court: deps.court,
+      pageUrl,
+      system: (deps.definition ?? PUBLIC_COURT_DEFS[deps.court]).system,
+    });
+  } catch (error) {
+    if (deps.signal?.aborted) throw error;
+    if (error instanceof CaptchaError && error.code === 'DISABLED') {
+      // Recusa das salvaguardas (finalidade, orçamento, pausa, aprovação): o motivo vai para o
+      // registro, em vez de "a resolução automática está desligada" com o CAPTCHA automático ligado.
+      deps.trace.captcha = 'SKIPPED';
+      throw new PublicCourtError(
+        'CAPTCHA_REQUIRED',
+        `O tribunal pediu CAPTCHA, que não foi resolvido: ${error.message}`,
+      );
+    }
+    // Falha do provedor (rede, saldo, fila, desafio insolúvel) ou o limite de resoluções da coleta:
+    // o tribunal não chegou a responder. `CAPTCHA_REQUIRED` não conta no circuito do tribunal
+    // (`CIRCUIT_FAILURES`); `CAPTCHA_FAILED` fica para o token que o próprio tribunal recusou.
+    deps.trace.captcha = 'FAILED';
+    throw new PublicCourtError(
+      'CAPTCHA_REQUIRED',
+      `O tribunal pediu CAPTCHA, que não foi resolvido: ${
+        error instanceof Error && error.message ? error.message : 'falha na resolução automática.'
+      }`,
+    );
+  }
+}
+
+// ---------- eproc ----------
+
+const EPROC_CAPTCHA_ATTEMPTS = 1;
+
+/** Página da consulta do eproc: a do perfil (TJTO tem rota própria) ou a padrão. */
+export function eprocFormUrl(def: PublicCourtDef): string {
+  return def.portalUrl.includes('externo_controlador.php')
+    ? def.portalUrl
+    : `${def.baseUrl}/externo_controlador.php?acao=processo_consulta_publica`;
+}
+
+/**
+ * A consulta pede login: o formulário `login_consulta_publica` ou o redirecionamento à
+ * `…/paginaLogin` (TJTO, com o gov.br, observado em 13/10/2026; desde 19/10/2026 a ação é
+ * `tjto@md_tjto_logar_com_govbr/paginaLogin`, e as ações padrão do eproc vão ao `SSO/login`).
+ */
+export function eprocLoginRequired(page: PageResponse): boolean {
+  return (
+    /id\s*=\s*["']login_consulta_publica["']/i.test(page.text) ||
+    /[?&]acao=[^&]*paginaLogin\b/i.test(page.url)
+  );
+}
+
+/** Formulário da sessão do eproc com o campo do número do processo (pesquisa rápida ou consulta). */
+function eprocNumberForm(
+  page: PageResponse,
+): { action: string; fields: [string, string][]; number: string } | null {
+  for (const match of page.text.matchAll(/<form\b[^>]*>([\s\S]*?)<\/form>/gi)) {
+    const fields = formFields(match[1]);
+    const number = fields.find(([name]) => /num(?:ero)?_?processo|NumProcesso/i.test(name))?.[0];
+    if (number) return { action: attribute(match[0], 'action') ?? page.url, fields, number };
+  }
+  return null;
+}
+
+/**
+ * eproc com a conta da plataforma (TJPR, TJSC, TJRS, TJRJ, TJMS, JFPR, JFSC e JFRS; `courtAccount.ts`): a página inicial da
+ * sessão traz a pesquisa pelo número (ou o menu leva à consulta processual, `acao=processo_consultar`
+ * com a assinatura `hash`); o resultado é a capa do processo (`acao=processo_selecionar`), lida
+ * como a da consulta pública, ou a lista que abre o item do número. Sem CAPTCHA. Página sem a
+ * sessão é `LOGIN_REQUIRED` (a conta entra de novo uma vez).
+ */
+async function eprocAccountSearch(
+  session: CourtSession,
+  digits: string,
+  deps: ConnectorDeps,
+): Promise<PublicProcess> {
+  const def = deps.definition ?? PUBLIC_COURT_DEFS[deps.court];
+  const signedIn = (page: PageResponse) => {
+    if (!eprocLoggedIn(page.text)) throw new PublicCourtError('LOGIN_REQUIRED');
+    return page;
+  };
+  const home = signedIn(await session.get(`${def.accountBaseUrl ?? def.baseUrl}/`));
+  let form = eprocNumberForm(home);
+  if (!form) {
+    const menu = home.text.match(/["']([^"']*controlador\.php\?acao=processo_consultar[^"']*)["']/i)?.[1];
+    if (!menu)
+      throw new PublicCourtError(
+        'INVALID_RESPONSE',
+        'A página inicial do eproc mudou: sem a consulta pelo número.',
+      );
+    const page = signedIn(await session.get(new URL(decodeEntities(menu), home.url), { Referer: home.url }));
+    form = eprocNumberForm(page);
+    if (!form)
+      throw new PublicCourtError('INVALID_RESPONSE', 'A consulta processual do eproc mudou de formato.');
+  }
+  const fields = form.fields.filter(([name]) => name !== form.number);
+  fields.push([form.number, formatCnjNumber(digits)]);
+  const result = signedIn(
+    await session.post(new URL(decodeEntities(form.action), home.url), fields, { Referer: home.url }),
+  );
+  const isDetail = (page: PageResponse) =>
+    /Capa do Processo|fldCapa/i.test(page.text) && htmlText(page.text).includes(formatCnjNumber(digits));
+  if (isDetail(result)) return parseEprocDetail(result.text, deps.court, digits);
+  const outcome = classifyEprocResult(result.text, digits);
+  if (outcome.kind === 'NOT_FOUND') throw new PublicCourtError('NOT_FOUND');
+  if (outcome.kind === 'REFUSED')
+    throw new PublicCourtError('INVALID_RESPONSE', `O tribunal recusou a consulta: ${outcome.message}`);
+  const link = [...result.text.matchAll(/href\s*=\s*["']([^"']*acao=processo_selecionar[^"']*)["']/gi)]
+    .map((match) => decodeEntities(match[1]))
+    .find((href) => href.includes(digits));
+  if (!link) throw new PublicCourtError('NOT_FOUND');
+  const detail = signedIn(await session.get(new URL(link, result.url), { Referer: result.url }));
+  if (!isDetail(detail)) throw new PublicCourtError('INVALID_RESPONSE');
+  return parseEprocDetail(detail.text, deps.court, digits);
+}
+
+export async function runEproc(digits: string, deps: ConnectorDeps): Promise<PublicProcess> {
+  const def = deps.definition ?? PUBLIC_COURT_DEFS[deps.court];
+  // TJPR, TJSC, TJRS, TJRJ, TJMS, seções do TRF4 e o TRF4 com a conta da plataforma: a consulta dentro da
+  // sessão autenticada do eproc, no 2º grau pelo perfil da conta do 2º grau (`accountKeyFor`, a mesma
+  // conta). No TJRJ, o perfil do PJe (números 08/09) segue pela consulta pública.
+  if (
+    deps.config.useAccount &&
+    isAccountCourt(deps.court) &&
+    deps.court !== 'TJPR_PROJUDI' &&
+    def.system === 'EPROC' &&
+    (def.accountBaseUrl || def.grade !== 'G2')
+  )
+    return withCourtAccount(
+      accountKeyFor(deps.court, def.grade),
+      (session) => eprocAccountSearch(session, digits, deps),
+      { signal: deps.signal, fetch: deps.fetch },
+    );
+  if (def.trf4Section) return runTrf4Public(digits, deps, def);
+  const formUrl = eprocFormUrl(def);
+  for (let attempt = 1; ; attempt++) {
+    const session = new CourtSession(def.baseUrl, { signal: deps.signal, fetch: deps.fetch });
+    const page = await session.get(formUrl);
+    if (eprocLoginRequired(page)) throw new PublicCourtError('AUTH_REQUIRED');
+    const form = parseEprocForm(page.text);
+    let solution: CaptchaSolution | null = null;
+    if (form.captcha) solution = await solveChallenge(deps, form.captcha, page.url);
+    const fields = form.fields
+      .filter(
+        ([name]) =>
+          name !== form.numberField && !(form.captcha && name === CAPTCHA_FIELDS[form.captcha.kind]),
+      )
+      .map(([name, value]): [string, string] => [name, name === 'hdnInfraCaptcha' && solution ? '1' : value]);
+    fields.push([form.numberField, formatCnjNumber(digits)]);
+    if (/name\s*=\s*["']sbmNovo["']/i.test(page.text)) fields.push(['sbmNovo', 'Consultar']);
+    if (form.captcha && solution) {
+      fields.push([CAPTCHA_FIELDS[form.captcha.kind], solution.value]);
+      // O token do Turnstile vale para o agente que o gerou.
+      if (solution.userAgent) session.userAgent = solution.userAgent;
+    }
+    const result = await session.post(new URL(form.action || formUrl, page.url), fields, {
+      Referer: page.url,
+    });
+    const outcome = await eprocOutcome(session, result, digits, deps);
+    if (outcome.kind === 'CAPTCHA_REJECTED') {
+      if (solution) await deps.solver?.rejected(solution).catch(() => undefined);
+      deps.trace.captcha = 'FAILED';
+      if (attempt < EPROC_CAPTCHA_ATTEMPTS) continue;
+      throw new PublicCourtError('CAPTCHA_FAILED', 'O tribunal recusou o código do CAPTCHA.');
+    }
+    if (solution) {
+      deps.trace.captcha = 'SOLVED';
+      void deps.solver?.accepted(solution).catch(() => undefined);
+    }
+    if (outcome.kind === 'NOT_FOUND') throw new PublicCourtError('NOT_FOUND');
+    return outcome.process;
+  }
+}
+
+async function eprocOutcome(
+  session: CourtSession,
+  page: PageResponse,
+  digits: string,
+  deps: ConnectorDeps,
+): Promise<
+  { kind: 'CAPTCHA_REJECTED' } | { kind: 'NOT_FOUND' } | { kind: 'DETAIL'; process: PublicProcess }
+> {
+  const result = classifyEprocResult(page.text, digits);
+  switch (result.kind) {
+    case 'DETAIL':
+      return { kind: 'DETAIL', process: parseEprocDetail(page.text, deps.court, digits) };
+    case 'NOT_FOUND':
+      return { kind: 'NOT_FOUND' };
+    case 'CAPTCHA_REJECTED':
+      return { kind: 'CAPTCHA_REJECTED' };
+    case 'REFUSED':
+      throw new PublicCourtError('INVALID_RESPONSE', 'O tribunal recusou os dados da consulta.');
+    case 'LIST': {
+      if (!result.links.length) throw new PublicCourtError('INVALID_RESPONSE');
+      const detail = await session.get(new URL(result.links[0], page.url), { Referer: page.url });
+      if (classifyEprocResult(detail.text, digits).kind !== 'DETAIL')
+        throw new PublicCourtError('INVALID_RESPONSE');
+      return { kind: 'DETAIL', process: parseEprocDetail(detail.text, deps.court, digits) };
+    }
+  }
+}
+
+// ---------- TRF4 (Consulta Processual Unificada) ----------
+
+/** Busca pelo número na Consulta Processual Unificada do TRF4, na seção do perfil. */
+export function trf4SearchUrl(def: PublicCourtDef, digits: string): URL {
+  const url = new URL(`${def.baseUrl}/controlador.php`);
+  url.searchParams.set('acao', 'consulta_processual_valida_pesquisa');
+  url.searchParams.set('txtOrigemPesquisa', '1');
+  url.searchParams.set('seq', '');
+  url.searchParams.set('selForma', 'NU');
+  url.searchParams.set('txtValor', formatCnjNumber(digits));
+  url.searchParams.set('txtChave', '');
+  url.searchParams.set('selOrigem', def.trf4Section ?? '');
+  url.searchParams.set('txtDataFase', '01/01/1970');
+  return url;
+}
+
+/** Formulário de confirmação (`frmValidaPesquisa`) com o desafio: campos e destino. */
+function trf4ChallengeForm(page: PageResponse): { action: string; fields: [string, string][] } | null {
+  const form = page.text.match(/<form\b[^>]*id\s*=\s*["']frmValidaPesquisa["'][^>]*>[\s\S]*?<\/form>/i)?.[0];
+  if (!form) return null;
+  return { action: decodeEntities(attribute(form, 'action') ?? page.url), fields: formFields(form) };
+}
+
+async function runTrf4Public(
+  digits: string,
+  deps: ConnectorDeps,
+  def: PublicCourtDef,
+): Promise<PublicProcess> {
+  const session = new CourtSession(def.baseUrl, { signal: deps.signal, fetch: deps.fetch });
+  const portal = await session.get(def.portalUrl);
+  let page = await session.get(trf4SearchUrl(def, digits), { Referer: portal.url });
+  const form = trf4ChallengeForm(page);
+  const challenge = form ? parseCaptcha(page.text) : null;
+  if (form && challenge) {
+    const solution = await solveChallenge(deps, challenge, page.url);
+    if (solution.userAgent) session.userAgent = solution.userAgent;
+    const field = CAPTCHA_FIELDS[challenge.kind];
+    const fields = form.fields
+      .filter(([name]) => name !== field)
+      .map(([name, value]): [string, string] => [name, name === 'hdnInfraCaptcha' ? '1' : value]);
+    fields.push([field, solution.value], ['sbmContinuar', ' Continuar ']);
+    page = await session.post(new URL(form.action, page.url), fields, { Referer: page.url });
+    if (trf4ChallengeForm(page)) {
+      await deps.solver?.rejected(solution).catch(() => undefined);
+      deps.trace.captcha = 'FAILED';
+      throw new PublicCourtError('CAPTCHA_FAILED', 'O tribunal recusou o token do CAPTCHA.');
+    }
+    deps.trace.captcha = 'SOLVED';
+    void deps.solver?.accepted(solution).catch(() => undefined);
+  } else if (form) {
+    throw new PublicCourtError(
+      'INVALID_RESPONSE',
+      'A consulta do TRF4 pediu uma verificação não reconhecida.',
+    );
+  }
+  return trf4Outcome(page, digits, deps, def);
+}
+
+/**
+ * Resultado da Consulta Processual Unificada: a capa do eproc, o link público do eproc da seção
+ * (aberto numa sessão desse host) ou "não encontrado". O resto é página não reconhecida: a consulta
+ * passa ao JUS.BR em vez de gravar dados incertos.
+ */
+async function trf4Outcome(
+  page: PageResponse,
+  digits: string,
+  deps: ConnectorDeps,
+  def: PublicCourtDef,
+): Promise<PublicProcess> {
+  const result = classifyEprocResult(page.text, digits);
+  if (result.kind === 'DETAIL') return parseEprocDetail(page.text, deps.court, digits);
+  if (result.kind === 'NOT_FOUND') throw new PublicCourtError('NOT_FOUND');
+  if (result.kind === 'CAPTCHA_REJECTED')
+    throw new PublicCourtError('CAPTCHA_FAILED', 'O tribunal recusou o token do CAPTCHA.');
+  if (result.kind === 'REFUSED')
+    throw new PublicCourtError('INVALID_RESPONSE', `O tribunal recusou a consulta: ${result.message}`);
+  if (result.kind === 'LIST' && result.links.length) {
+    const link = new URL(result.links[0], page.url);
+    const eproc = def.accountBaseUrl ? new URL(def.accountBaseUrl).origin : null;
+    if (link.origin !== new URL(def.baseUrl).origin && link.origin !== eproc)
+      throw new PublicCourtError('INVALID_RESPONSE', 'A consulta do TRF4 levou a outro endereço.');
+    const detailSession = new CourtSession(link.origin, { signal: deps.signal, fetch: deps.fetch });
+    const detail = await detailSession.get(link, { Referer: page.url });
+    if (classifyEprocResult(detail.text, digits).kind !== 'DETAIL')
+      throw new PublicCourtError('INVALID_RESPONSE');
+    return parseEprocDetail(detail.text, deps.court, digits);
+  }
+  if (
+    /n[aã]o\s+(?:foi|foram)\s+encontrad|nenhum\s+(?:processo|registro)|processo\s+inexistente|n[aã]o\s+corresponde\s+a\s+(?:um\s+)?processo\s+cadastrado/i.test(
+      htmlText(page.text),
+    )
+  )
+    throw new PublicCourtError('NOT_FOUND');
+  throw new PublicCourtError('INVALID_RESPONSE', 'A consulta do TRF4 devolveu uma página não reconhecida.');
+}
+
+// ---------- e-SAJ ----------
+
+function esajSearchUrl(baseUrl: string, digits: string): URL {
+  const number = formatCnjNumber(digits);
+  const url = new URL(`${baseUrl}/search.do`);
+  url.searchParams.append('conversationId', '');
+  if (/\/cposg/i.test(baseUrl)) {
+    // 2º grau (`cposg`, `cposg5`, `cposgcr`): o formulário usa `dePesquisaNuUnificado`.
+    url.searchParams.append('paginaConsulta', '0');
+    url.searchParams.append('cbPesquisa', 'NUMPROC');
+    url.searchParams.append('numeroDigitoAnoUnificado', number.slice(0, 15));
+    url.searchParams.append('foroNumeroUnificado', number.slice(-4));
+    url.searchParams.append('dePesquisaNuUnificado', number);
+    url.searchParams.append('dePesquisaNuUnificado', 'UNIFICADO');
+    url.searchParams.append('dePesquisa', '');
+    url.searchParams.append('tipoNuProcesso', 'UNIFICADO');
+    return url;
+  }
+  url.searchParams.append('cbPesquisa', 'NUMPROC');
+  url.searchParams.append('numeroDigitoAnoUnificado', number.slice(0, 15));
+  url.searchParams.append('foroNumeroUnificado', number.slice(-4));
+  url.searchParams.append('dadosConsulta.valorConsultaNuUnificado', number);
+  url.searchParams.append('dadosConsulta.valorConsultaNuUnificado', 'UNIFICADO');
+  url.searchParams.append('dadosConsulta.valorConsulta', '');
+  url.searchParams.append('dadosConsulta.tipoNuProcesso', 'UNIFICADO');
+  return url;
+}
+
+/** `{"uuidCaptcha": "…"}` de `captchaControleAcesso.do` (algumas versões devolvem o JSON como texto). */
+function esajCaptchaUuid(text: string): string | null {
+  try {
+    let value: unknown = JSON.parse(text);
+    if (typeof value === 'string') value = JSON.parse(value);
+    const uuid = (value as { uuidCaptcha?: unknown } | null)?.uuidCaptcha;
+    return typeof uuid === 'string' && uuid ? uuid : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function runEsaj(digits: string, deps: ConnectorDeps): Promise<PublicProcess> {
+  const def = deps.definition ?? PUBLIC_COURT_DEFS[deps.court];
+  const session = new CourtSession(def.baseUrl, { signal: deps.signal, fetch: deps.fetch });
+  let page = await session.get(esajSearchUrl(def.baseUrl, digits));
+  let result = classifyEsajResult(page.text, digits);
+  if (
+    result.kind === 'CAPTCHA' &&
+    result.challenge?.kind === 'RECAPTCHA_V3' &&
+    /name\s*=\s*["']uuidCaptcha["']/i.test(page.text)
+  ) {
+    const challenge = result.challenge;
+    const control = await session.post(`${def.baseUrl}/captchaControleAcesso.do`, [['uuidCaptcha', '']], {
+      Referer: page.url,
+      'X-Requested-With': 'XMLHttpRequest',
+      Accept: 'application/json, text/javascript, */*; q=0.01',
+    });
+    const uuid = esajCaptchaUuid(control.text);
+    if (!uuid)
+      throw new PublicCourtError('INVALID_RESPONSE', 'O e-SAJ não devolveu o identificador do CAPTCHA.');
+    const solution = await solveChallenge(deps, challenge, page.url);
+    if (solution.userAgent) session.userAgent = solution.userAgent;
+    const url = esajSearchUrl(def.baseUrl, digits);
+    url.searchParams.append('uuidCaptcha', uuid);
+    url.searchParams.append('recaptcha_response_token', solution.value);
+    page = await session.get(url, { Referer: page.url });
+    result = classifyEsajResult(page.text, digits);
+    if (result.kind === 'CAPTCHA') {
+      await deps.solver?.rejected(solution).catch(() => undefined);
+      deps.trace.captcha = 'FAILED';
+      throw new PublicCourtError('CAPTCHA_FAILED', 'O tribunal recusou o token do CAPTCHA.');
+    }
+    deps.trace.captcha = 'SOLVED';
+    void deps.solver?.accepted(solution).catch(() => undefined);
+  }
+  if (result.kind === 'LIST') {
+    page = await session.get(new URL(result.links[0], page.url), { Referer: page.url });
+    result = classifyEsajResult(page.text, digits);
+  }
+  if (result.kind === 'NOT_FOUND') throw new PublicCourtError('NOT_FOUND');
+  if (result.kind === 'CAPTCHA') {
+    // CAPTCHA fora do fluxo do `uuidCaptcha` (acima): a consulta fica para o JUS.BR.
+    deps.trace.captcha = 'SKIPPED';
+    throw new PublicCourtError('CAPTCHA_REQUIRED', 'O e-SAJ passou a pedir CAPTCHA nesta consulta.');
+  }
+  if (result.kind !== 'DETAIL') throw new PublicCourtError('INVALID_RESPONSE');
+  const detail = parseEsajDetail(page.text, digits, deps.court);
+  // Versões do e-SAJ como TJAL já incluem o histórico inteiro no detalhe. Não repetir a coleta
+  // pelo endpoint AJAX (que nessas instalações nem aceita a chamada sem seus parâmetros locais).
+  const inline = elementById(page.text, 'tabelaTodasMovimentacoes');
+  if (
+    inline &&
+    /containerMovimentacao/.test(inline) &&
+    !/cursorMovimentacoesPaginado|trCursorMovimentacoes/.test(page.text)
+  ) {
+    const movements = parseEsajMovements(inline);
+    return {
+      ...detail,
+      movements: keyEsajMovements(movements.movements, deps.court),
+      movementsComplete: movements.cursor === null,
+    };
+  }
+  if (!result.processCode) throw new PublicCourtError('INVALID_RESPONSE');
+  const ajax = { Referer: page.url, 'X-Requested-With': 'XMLHttpRequest', Accept: 'text/html, */*; q=0.01' };
+  const collected: EsajMovementPage['movements'] = [];
+  let cursor: string | null = null;
+  let reachedKnown = false;
+  const seenCursors = new Set<string>();
+  for (let index = 0; index < deps.config.maxMovementPages; index++) {
+    const url = new URL(`${def.baseUrl}/carregarMovimentacoesAjax.do`);
+    url.searchParams.set(result.codeParam ?? 'processo.codigo', result.processCode);
+    if (cursor) url.searchParams.set('cursor', cursor);
+    const movementPage = parseEsajMovements((await session.get(url, ajax)).text);
+    collected.push(...movementPage.movements);
+    cursor = movementPage.cursor;
+    if (cursor && seenCursors.has(cursor))
+      throw new PublicCourtError('INVALID_RESPONSE', 'O tribunal repetiu a página de andamentos.');
+    if (cursor) seenCursors.add(cursor);
+    if (!cursor || movementPage.movements.length === 0) break;
+    const known = deps.knownKeys?.size
+      ? keyEsajMovements(collected, deps.court).find((movement) => deps.knownKeys?.has(movement.key))
+      : null;
+    if (known && collected.at(-1)!.at < known.at) {
+      reachedKnown = true;
+      break;
+    }
+  }
+  // Completo: todas as páginas lidas ou a leitura chegou a um andamento já gravado.
+  return {
+    ...detail,
+    movements: keyEsajMovements(collected, deps.court),
+    movementsComplete: cursor === null || reachedKnown,
+  };
+}
+
+// ---------- Projudi ----------
+
+const PROJUDI_ATTEMPTS = 1;
+/** Campos da busca pelo número único que o conector preenche (os demais seguem como na página). */
+const PROJUDI_OWN_FIELDS = new Set([
+  'numeroProcesso',
+  'opcaoConsultaPublica',
+  'flagNumeroUnico',
+  'g-recaptcha-response',
+]);
+
+export async function runProjudi(digits: string, deps: ConnectorDeps): Promise<PublicProcess> {
+  const def = deps.definition ?? PUBLIC_COURT_DEFS[deps.court];
+  // TJPR com a conta da plataforma: a busca de processos do advogado, na sessão autenticada (a busca
+  // de qualquer instância traz também o 2º grau e as turmas recursais).
+  if (deps.court === 'TJPR_PROJUDI' && deps.config.useAccount)
+    return withProjudiAccount((session) => projudiAccountSearch(session, digits), {
+      signal: deps.signal,
+      fetch: deps.fetch,
+    });
+  const session = new CourtSession(def.baseUrl, { signal: deps.signal, fetch: deps.fetch });
+  return projudiSearch(
+    session,
+    `${def.baseUrl}/processo/consultaPublica.do?actionType=iniciar`,
+    digits,
+    deps,
+    def.grade && def.grade !== 'G1' ? '2' : '1',
+  );
+}
+
+/**
+ * Busca pelo número na sessão autenticada da conta (`parseProjudiAccountForm`): a consulta pública
+ * responde "Acesso negado" ao advogado. Página sem o cabeçalho da sessão é a sessão encerrada
+ * (`LOGIN_REQUIRED`: a conta entra de novo uma vez). Número que o Projudi não tem e processo em
+ * segredo de justiça sem acesso da conta são "não encontrado" (`classifyProjudiResult`), não falha
+ * do tribunal. O processo abre na aba "Movimentações"; as
+ * abas "Informações Gerais" e "Partes e Outros" vêm pelo `processoForm` (`setTab` do Projudi:
+ * `visualizacaoProcesso.do?actionType=visualizar` com `selectedIcon`). O detalhe sem andamentos
+ * reconhecidos não é aceito (`INVALID_RESPONSE`, a consulta passa ao JUS.BR em vez de gravar dados
+ * incompletos); com a página de andamentos cheia (`movimentacoesPageSize`), a coleta fica parcial.
+ */
+async function projudiAccountSearch(session: CourtSession, digits: string): Promise<PublicProcess> {
+  const signedIn = (html: string) => {
+    if (!projudiLoggedIn(html)) throw new PublicCourtError('LOGIN_REQUIRED');
+    if (projudiPageFailed(html))
+      throw new PublicCourtError('INVALID_RESPONSE', 'O Projudi falhou ao abrir a página do processo.');
+  };
+  const page = await session.get(PROJUDI_ACCOUNT_SEARCH_URL);
+  signedIn(page.text);
+  const form = parseProjudiAccountForm(page.text);
+  if (form.captcha)
+    throw new PublicCourtError('INVALID_RESPONSE', 'O Projudi passou a pedir CAPTCHA na busca da conta.');
+  const own = new Set(['filtroAdvogado', 'flagNumeroProcessoUnico', 'numeroProcesso']);
+  const fields = form.fields.filter(([name]) => !own.has(name));
+  fields.push(
+    ['filtroAdvogado', 'qualquerAdvogado'],
+    ['flagNumeroProcessoUnico', 'true'],
+    ['numeroProcesso', formatCnjNumber(digits)],
+  );
+  const result = await session.post(new URL(form.action || PROJUDI_ACCOUNT_SEARCH_URL, page.url), fields, {
+    Referer: page.url,
+  });
+  signedIn(result.text);
+  const outcome = classifyProjudiResult(result.text, digits);
+  if (outcome.kind === 'REFUSED')
+    throw new PublicCourtError('INVALID_RESPONSE', `O tribunal recusou a consulta: ${outcome.message}`);
+  if (outcome.kind === 'SEALED') throw new PublicCourtError('NOT_FOUND', PUBLIC_SEALED_MESSAGE);
+  if (outcome.kind !== 'LIST' && outcome.kind !== 'DETAIL') throw new PublicCourtError('NOT_FOUND');
+  let detail = result;
+  if (outcome.kind === 'LIST') {
+    const link = outcome.links.find((target) => /\/processo\.do\?/.test(target)) ?? outcome.links[0];
+    detail = await session.get(new URL(link, result.url), { Referer: result.url });
+    signedIn(detail.text);
+    if (classifyProjudiResult(detail.text, digits).kind !== 'DETAIL')
+      throw new PublicCourtError('INVALID_RESPONSE');
+  }
+  const processoForm = detail.text.match(
+    /<form\b[^>]*id\s*=\s*["']processoForm["'][^>]*>([\s\S]*?)<\/form>/i,
+  );
+  const tabFields = processoForm
+    ? formFields(processoForm[1]).filter(([name]) => name !== 'selectedIcon')
+    : null;
+  const tab = async (name: string): Promise<string | null> => {
+    if (!tabFields) return null;
+    try {
+      const page = await session.post(
+        new URL('/projudi/visualizacaoProcesso.do?actionType=visualizar', detail.url),
+        [...tabFields, ['selectedIcon', name]],
+        { Referer: detail.url },
+      );
+      signedIn(page.text);
+      return page.text;
+    } catch (error) {
+      // Sessão encerrada no meio: entra de novo; outra falha da aba deixa os campos dela vazios.
+      if (error instanceof PublicCourtError && error.code === 'LOGIN_REQUIRED') throw error;
+      return null;
+    }
+  };
+  const info = await tab('tabDadosProcesso');
+  const parties = await tab('tabPartes');
+  const process = parseProjudiAccountDetail(detail.text, { info, parties }, digits);
+  if (!process.movements.length)
+    throw new PublicCourtError(
+      'INVALID_RESPONSE',
+      'Página do processo do Projudi sem andamentos reconhecidos.',
+    );
+  const pageSize = Number(tabFields?.find(([name]) => name === 'movimentacoesPageSize')?.[1]);
+  if (Number.isFinite(pageSize) && pageSize > 0 && process.movements.length >= pageSize)
+    process.movementsComplete = false;
+  return process;
+}
+
+/** Busca pelo número na consulta pública do Projudi; o CAPTCHA só é resolvido se a página o pedir. */
+/**
+ * `instance`: `opcaoConsultaPublica` da consulta pública ("1" Primeira Instância; "2" Segunda
+ * Instância, com o Tribunal de Justiça e as turmas recursais, observado em 17/10/2026).
+ */
+async function projudiSearch(
+  session: CourtSession,
+  formUrl: string,
+  digits: string,
+  deps: ConnectorDeps,
+  instance: '1' | '2' = '1',
+): Promise<PublicProcess> {
+  for (let attempt = 1; ; attempt++) {
+    const page = await session.get(formUrl);
+    const form = parseProjudiForm(page.text);
+    const solution = form.captcha ? await solveChallenge(deps, form.captcha, page.url) : null;
+    const fields = form.fields.filter(([name]) => !PROJUDI_OWN_FIELDS.has(name));
+    fields.push(
+      ['opcaoConsultaPublica', instance],
+      ['flagNumeroUnico', 'true'],
+      ['numeroProcesso', formatCnjNumber(digits)],
+      ['g-recaptcha-response', solution?.value ?? ''],
+    );
+    if (solution?.userAgent) session.userAgent = solution.userAgent;
+    const result = await session.post(new URL(form.action || formUrl, page.url), fields, {
+      Referer: page.url,
+    });
+    const outcome = classifyProjudiResult(result.text, digits);
+    if (outcome.kind === 'CAPTCHA_REJECTED') {
+      if (solution) await deps.solver?.rejected(solution).catch(() => undefined);
+      deps.trace.captcha = 'FAILED';
+      if (attempt < PROJUDI_ATTEMPTS) continue;
+      throw new PublicCourtError('CAPTCHA_FAILED', 'O tribunal recusou o token do reCAPTCHA.');
+    }
+    if (solution) deps.trace.captcha = 'SOLVED';
+    if (outcome.kind === 'REFUSED')
+      throw new PublicCourtError('INVALID_RESPONSE', `O tribunal recusou a consulta: ${outcome.message}`);
+    // Token do reCAPTCHA v3 aceito com nota baixa pode voltar um falso "não encontrado" (a página
+    // não distingue): resultado inconclusivo, que passa ao JUS.BR (item 2.3), nunca "não encontrado".
+    if (outcome.kind === 'NOT_FOUND')
+      throw solution && form.captcha?.kind === 'RECAPTCHA_V3'
+        ? new PublicCourtError(
+            'CAPTCHA_FAILED',
+            'Resultado inconclusivo: com o token do reCAPTCHA v3, o Projudi pode responder "nenhum registro" sem conferir o número.',
+          )
+        : new PublicCourtError('NOT_FOUND');
+    if (outcome.kind === 'SEALED') throw new PublicCourtError('NOT_FOUND', PUBLIC_SEALED_MESSAGE);
+    if (outcome.kind === 'DETAIL') return parseProjudiDetail(result.text, digits);
+    const detail = await session.get(new URL(outcome.links[0], result.url), { Referer: result.url });
+    if (classifyProjudiResult(detail.text, digits).kind !== 'DETAIL')
+      throw new PublicCourtError('INVALID_RESPONSE');
+    return parseProjudiDetail(detail.text, digits);
+  }
+}
+
+/** "Não suportado" do portal sem leitor no Orvya (`noReader`). */
+export function noReaderError(def: PublicCourtDef): PublicCourtError {
+  return new PublicCourtError(
+    'NOT_SUPPORTED',
+    `A consulta do ${def.acronym} (${def.systemLabel.toLowerCase()}) ainda não tem leitor no Orvya.`,
+  );
+}
+
+/**
+ * Leitor do perfil. Portal sem leitor (`noReader`): "não suportado", sem requisição ao portal. O TJPA,
+ * com `system` "PJE", tem leitor próprio (`tjpa.ts`): antes dele, o do PJe rodava sobre uma página
+ * que não é do PJe.
+ */
+export function connectorFor(
+  court: PublicCourt,
+): (digits: string, deps: ConnectorDeps) => Promise<PublicProcess> {
+  return (digits, deps) => {
+    const def = deps.definition ?? PUBLIC_COURT_DEFS[court];
+    if (def.noReader) return Promise.reject(noReaderError(def));
+    // O PJe-JT (TRTs) tem `system` "PJE": o leitor próprio vem antes do PJe dos TJs.
+    const run =
+      court === 'TJMT'
+        ? runTjmt
+        : def.system === 'STJ'
+          ? runStj
+          : def.adapter === 'TJDFT_API'
+            ? runTjdft
+            : def.adapter === 'PJE_JT'
+              ? runPjeJt
+              : def.adapter === 'PJE_SEAM'
+                ? runPjeSeam
+                : def.adapter === 'TJPA_UNIFICADA'
+                  ? runTjpa
+                  : def.system === 'PJE'
+                    ? runPje
+                    : def.system === 'TJSE' || def.adapter
+                      ? runRegionalPortal
+                      : def.system === 'ESAJ'
+                        ? runEsaj
+                        : def.system === 'PROJUDI'
+                          ? runProjudi
+                          : runEproc;
+    return run(digits, deps);
+  };
+}

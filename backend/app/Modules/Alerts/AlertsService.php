@@ -1,0 +1,314 @@
+<?php
+
+namespace App\Modules\Alerts;
+
+use App\Core\Context\Ctx;
+use App\Core\Context\MemberCtx;
+use App\Core\Database\Db;
+use App\Core\Services\EventsService;
+use App\Core\Services\MailService;
+use App\Core\Services\MailTemplates;
+use App\Core\Shared\NotificationPrefs;
+use App\Core\Shared\Permissions;
+use App\Core\Support\Js;
+use App\Models\Activity;
+use App\Models\Alert;
+use App\Models\Matter;
+use App\Models\Membership;
+use App\Models\Movement;
+use App\Models\TeamMember;
+use App\Models\UserPreference;
+use App\Modules\Activities\ActivityUtils;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB as Database;
+use Illuminate\Support\Facades\Log;
+use RuntimeException;
+use Throwable;
+
+/**
+ * Alertas internos: ponto único usado por todos os módulos (alerts.service.ts).
+ * Cria linhas `Alert` no escritório e publica `alert.created` no SSE de cada usuário.
+ */
+class AlertsService
+{
+    public function __construct(private EventsService $events, private MailService $mail) {}
+
+    /** Atualiza os avisos anteriores à separação de audiências, sem reenviar SSE ou e-mail. Roda ao fim de `orvya:setup` (AlertsModule). */
+    public function onModuleInit(): void
+    {
+        while (true) {
+            $pending = Alert::admin()->whereNotNull('movementMatterId')->whereNull('movementGroupKey')->limit(100)->get(['tenantId', 'userId', 'movementMatterId']);
+            if ($pending->isEmpty()) {
+                return;
+            }
+            foreach ($pending as $row) {
+                Ctx::runAsTenant($row->tenantId, fn () => Db::tx(function () use ($row) {
+                    $this->lockMovementAlerts('pgsql', $row->tenantId, $row->userId, $row->movementMatterId);
+                    $this->splitLegacyMovementAlert('pgsql', $row->tenantId, $row->userId, $row->movementMatterId);
+                }));
+            }
+        }
+    }
+
+    /**
+     * Persistência do alerta participa do commit; SSE é apenas uma indicação após commit.
+     * Com e-mail, o chamador precisa de transação administrativa (OutboundMessage é restrito).
+     *
+     * @param list<string>|string $userIds
+     * @param array<string, mixed> $input
+     * @param string $connection conexão da transação em andamento: 'admin' ou 'pgsql'
+     * @param list<callable> $afterCommit executar depois do commit
+     */
+    public function notifyInTransaction(array|string $userIds, array $input, string $connection, array &$afterCommit): int
+    {
+        return $this->createNotifications($userIds, $input, $connection, $afterCommit);
+    }
+
+    /** @param list<string>|string $userIds @param array<string, mixed> $input */
+    public function notify(array|string $userIds, array $input): int
+    {
+        return $this->createNotifications($userIds, $input);
+    }
+
+    /**
+     * @param list<string>|string $userIds
+     * @param array<string, mixed> $input
+     * @param list<callable>|null $afterCommit
+     */
+    private function createNotifications(array|string $userIds, array $input, ?string $connection = null, ?array &$afterCommit = null): int
+    {
+        $ids = array_values(array_unique(array_filter(is_array($userIds) ? $userIds : [$userIds], Js::truthy(...))));
+        if ($ids === []) {
+            return 0;
+        }
+        $tenantId = $input['tenantId'] ?? Ctx::get()->tenantId;
+        if (! $tenantId) {
+            throw new RuntimeException('AlertsService.notify sem escritório');
+        }
+
+        return Ctx::runAsTenant($tenantId, function () use ($ids, $input, $tenantId, $connection, &$afterCommit) {
+            // Destinatários persistidos em tarefas/publicações podem ter perdido acesso
+            // antes de o job executar. Validar antes de criar alertas ou enfileirar e-mail.
+            $identity = ! empty($input['movement']) && $connection !== null ? $connection : 'admin';
+            $members = Membership::on($identity)->where('tenantId', $tenantId)->whereIn('userId', $ids)->where('status', 'ACTIVE')->where('isCustomerPortal', false)
+                ->whereHas('user', static fn ($u) => $u->where('isActive', true))
+                ->get(['userId', 'profile', 'isAdmin', 'canAccessFinancial', 'canAccessHonoraries']);
+            $ids = $members->pluck('userId')->all();
+            $db = $connection ?? 'pgsql';
+            if (! empty($input['movement'])) {
+                $movement = $input['movement'];
+                $matter = Matter::on($db)->where('id', $movement['matterId'])->where('tenantId', $tenantId)->whereNull('deletedAt')->first();
+                if (! $matter) {
+                    return 0;
+                }
+                $team = $matter->teamId ? TeamMember::on($db)->where('tenantId', $tenantId)->where('teamId', $matter->teamId)->pluck('userId')->flip() : collect();
+                $ids = $members->filter(static fn ($member) => Permissions::canViewMatter(MemberCtx::from($member, $matter->teamId && isset($team[$member->userId]) ? [$matter->teamId] : []), $matter))->pluck('userId')->values()->all();
+                // Não permite associar ao alerta IDs de outro processo ou escritório.
+                $valid = Movement::on($db)->where('tenantId', $tenantId)->where('matterId', $matter->id)->whereIn('id', $movement['movementIds'])->pluck('id')->flip();
+                $input['movement'] = ['matterId' => $matter->id, 'movementIds' => array_values(array_filter($movement['movementIds'], static fn ($id) => isset($valid[$id])))];
+                if ($input['movement']['movementIds'] === []) {
+                    return 0;
+                }
+            }
+            if (! empty($input['activityId']) && $ids !== []) {
+                // Responsável, participante ou mencionado não ganha acesso à atividade de processo que não vê:
+                // título e comentário ficariam no aviso de quem recebe 404 ao abri-la.
+                $teams = TeamMember::on($db)->where('tenantId', $tenantId)->whereIn('userId', $ids)->get(['userId', 'teamId']);
+                $visible = [];
+                foreach ($members->filter(static fn ($m) => in_array($m->userId, $ids, true)) as $member) {
+                    $ctx = MemberCtx::from($member, $teams->where('userId', $member->userId)->pluck('teamId')->values()->all());
+                    if (Activity::on($db)->where('id', $input['activityId'])->where('tenantId', $tenantId)->where(ActivityUtils::visibleActivityWhere($ctx))->exists()) {
+                        $visible[] = $member->userId;
+                    }
+                }
+                $ids = $visible;
+            }
+            if ($ids === []) {
+                return 0;
+            }
+            $prefBy = UserPreference::on($identity)->whereIn('userId', $ids)->with('user:id,email,name,isActive')->get()->keyBy('userId');
+            $created = 0;
+            $prefKey = $input['prefKey'] ?? null;
+            foreach ($ids as $userId) {
+                $p = $prefBy[$userId] ?? null;
+                $np = $p?->notificationPrefs;
+                $np = is_array($np) ? $np : [];
+                $inApp = ! Js::truthy($prefKey) || ($np['inApp'][$prefKey] ?? null) !== false;
+                if ($inApp) {
+                    $body = $input['body'] ?? null;
+                    $data = [
+                        'tenantId' => $tenantId,
+                        'userId' => $userId,
+                        'category' => $input['category'],
+                        'title' => mb_substr($input['title'], 0, 300),
+                        'body' => $input['category'] === 'MOVEMENT' || $body === null ? $body : mb_substr($body, 0, 2000),
+                        'link' => $input['link'] ?? null,
+                        'important' => Js::truthy($input['important'] ?? null),
+                    ];
+                    $grouped = $input['category'] === 'MOVEMENT' && ! empty($input['movement'])
+                        ? $this->movementNotification($userId, $tenantId, $input['movement'], $data, $connection)
+                        : null;
+                    // Andamentos já avisados (sincronização repetida): nem notificação em tempo real nem e-mail de novo.
+                    if ($grouped && ! $grouped['changed']) {
+                        continue;
+                    }
+                    $alerts = $grouped ? $grouped['alerts'] : [Alert::on($db)->create($data)];
+                    $created += count($alerts);
+                    // O SSE é uma invalidação, não transporta conteúdo processual que pode ter sido revogado.
+                    foreach ($alerts as $alert) {
+                        $payload = ['id' => $alert->id, 'category' => $alert->category, 'title' => $alert->title, 'link' => ! empty($input['movement']) ? '/app/alerts' : $alert->link];
+                        if (! empty($input['movement'])) {
+                            $payload['matterId'] = $input['movement']['matterId'];
+                        }
+                        $publish = fn () => $this->events->publish($userId, 'alert.created', $payload, $tenantId);
+                        if ($connection !== null) {
+                            $afterCommit[] = $publish;
+                        } else {
+                            $publish();
+                        }
+                    }
+                }
+                if (! empty($input['email']) && $p?->user?->isActive && Js::truthy($p->user->email) && (! Js::truthy($prefKey) || NotificationPrefs::emailPrefEnabled($np['email'] ?? null, $prefKey))) {
+                    $this->queueEmail($input, $userId, $p->user->email, $tenantId, $prefKey, $connection, $afterCommit);
+                }
+            }
+
+            return $created;
+        });
+    }
+
+    /** @param array<string, mixed> $input @param list<callable>|null $afterCommit */
+    private function queueEmail(array $input, string $userId, string $email, string $tenantId, ?string $prefKey, ?string $connection, ?array &$afterCommit): void
+    {
+        $url = rtrim((string) config('orvya.app_url'), '/').'/app/alerts';
+        $category = strtolower($input['category']);
+        $emailTitle = MailTemplates::MAIL_ALERT_TITLES[$input['category']];
+        $message = [
+            'to' => $email,
+            'subject' => "$emailTitle — Orvya",
+            'html' => MailTemplates::mailTemplate("alert.$category", $emailTitle, '<p>Há uma atualização para você no Orvya.</p><p>Acesse sua central de notificações com sua conta para conferir os detalhes e as ações disponíveis. As informações são exibidas conforme suas permissões de acesso.</p>', ['label' => 'Ver notificações', 'url' => $url]),
+            'template' => "alert.$category",
+            'tenantId' => $tenantId,
+        ];
+        $dedupeKey = null;
+        if (! empty($input['movement'])) {
+            $message['authorization'] = ['userId' => $userId, 'matterId' => $input['movement']['matterId'], 'prefKey' => $prefKey ?? 'movements'];
+            $movementIds = $input['movement']['movementIds'];
+            sort($movementIds, SORT_STRING);
+            $dedupeKey = "movement:$tenantId:$userId:".implode(',', $movementIds);
+        }
+        if ($connection !== null) {
+            $out = $this->mail->persist($message, $connection, $dedupeKey);
+            $afterCommit[] = fn () => $this->mail->enqueuePersisted($out);
+
+            return;
+        }
+        try {
+            $out = $this->mail->persist($message, 'admin', $dedupeKey);
+            $this->mail->enqueuePersisted($out);
+        } catch (Throwable $e) {
+            Log::warning('Falha ao enfileirar e-mail de alerta: '.$e->getMessage());
+        }
+    }
+
+    /**
+     * @param array{matterId: string, movementIds: list<string>} $movement
+     * @param array<string, mixed> $data
+     * @return array{alerts: list<Alert>, changed: bool}
+     */
+    private function movementNotification(string $userId, string $tenantId, array $movement, array $data, ?string $transaction): array
+    {
+        $save = function (string $conn) use ($userId, $tenantId, $movement, $data) {
+            $matterId = $movement['matterId'];
+            $this->lockMovementAlerts($conn, $tenantId, $userId, $matterId);
+            $this->splitLegacyMovementAlert($conn, $tenantId, $userId, $matterId);
+            $previous = Alert::on($conn)->where('tenantId', $tenantId)->where('userId', $userId)->where('movementMatterId', $matterId)->get();
+            $received = [];
+            foreach ($previous as $alert) {
+                foreach ($alert->movementIds as $id) {
+                    $received[$id] = true;
+                }
+            }
+            $fresh = array_values(array_filter($movement['movementIds'], static fn ($id) => ! isset($received[$id])));
+            if ($fresh === []) {
+                return ['alerts' => [], 'changed' => false];
+            }
+            $ordinary = $previous->first(static fn ($alert) => $alert->movementGroupKey === "matter:$matterId");
+            $all = [...($ordinary?->movementIds ?? []), ...$fresh];
+            $movements = $this->movementContents($conn, $tenantId, $matterId, $all);
+            $groups = MovementNotifications::movementNotificationGroups($matterId, $all, $movements);
+            $freshIds = array_flip($fresh);
+            $alerts = [];
+            foreach ($groups as $group) {
+                if (! array_filter($group['movementIds'], static fn ($id) => isset($freshIds[$id]))) {
+                    continue;
+                }
+                $old = $previous->first(static fn ($alert) => $alert->movementGroupKey === $group['key']);
+                $grouped = array_merge($data, [
+                    'title' => $group['title'],
+                    'body' => $group['body'] ?? $data['body'],
+                    'link' => $group['link'] ?? $data['link'],
+                    'important' => $data['important'] || $group['important'],
+                    'movementIds' => $group['movementIds'],
+                    'movementMatterId' => $matterId,
+                    'movementGroupKey' => $group['key'],
+                ]);
+                if ($old) {
+                    $old->update(array_merge($grouped, [
+                        'important' => $old->important || $grouped['important'],
+                        'readAt' => null,
+                        'createdAt' => Carbon::createFromTimestampMsUTC(max(Js::now(), $old->createdAt->getTimestampMs() + 1)),
+                    ]));
+                    $alerts[] = $old;
+                } else {
+                    $alerts[] = Alert::on($conn)->create($grouped);
+                }
+            }
+
+            return ['alerts' => $alerts, 'changed' => $alerts !== []];
+        };
+
+        return $transaction !== null ? $save($transaction) : Ctx::runAsTenant($tenantId, static fn () => Db::tx(static fn () => $save('pgsql')));
+    }
+
+    private function lockMovementAlerts(string $conn, string $tenantId, string $userId, string $matterId): void
+    {
+        Database::connection($conn)->select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ["$tenantId:movement-alert:$userId:$matterId"]);
+    }
+
+    /** @param list<string> $movementIds */
+    private function movementContents(string $conn, string $tenantId, string $matterId, array $movementIds): mixed
+    {
+        return Movement::on($conn)->where('tenantId', $tenantId)->where('matterId', $matterId)->whereIn('id', $movementIds)->where('source', 'AUTOMATIC')
+            ->orderByDesc('occurredAt')->orderByDesc('createdAt')->orderByDesc('id')->get(['id', 'contentHtml']);
+    }
+
+    private function splitLegacyMovementAlert(string $conn, string $tenantId, string $userId, string $matterId): void
+    {
+        /** @var Alert|null $legacy */
+        $legacy = Alert::on($conn)->where('tenantId', $tenantId)->where('userId', $userId)->where('movementMatterId', $matterId)->whereNull('movementGroupKey')->first();
+        if (! $legacy) {
+            return;
+        }
+        $movements = $this->movementContents($conn, $tenantId, $matterId, $legacy->movementIds);
+        $groups = MovementNotifications::movementNotificationGroups($matterId, $legacy->movementIds, $movements);
+        foreach ($groups as $index => $group) {
+            $grouped = [
+                'tenantId' => $legacy->tenantId, 'userId' => $legacy->userId, 'category' => $legacy->category, 'readAt' => $legacy->readAt, 'createdAt' => $legacy->createdAt,
+                'movementMatterId' => $legacy->movementMatterId,
+                'important' => $legacy->important || $group['important'],
+                'movementGroupKey' => $group['key'],
+                'movementIds' => $group['movementIds'],
+                'handledMovementIds' => array_values(array_filter($legacy->handledMovementIds, static fn ($id) => in_array($id, $group['movementIds'], true))),
+                'title' => $group['movementIds'] !== [] ? $group['title'] : $legacy->title,
+                'body' => $group['body'] ?? $legacy->body,
+                'link' => $group['link'] ?? $legacy->link,
+            ];
+            if ($index === 0) {
+                Alert::on($conn)->where('id', $legacy->id)->where('tenantId', $tenantId)->firstOrFail()->update($grouped);
+            } else {
+                Alert::on($conn)->create($grouped);
+            }
+        }
+    }
+}

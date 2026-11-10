@@ -1,0 +1,2 @@
+{"error":{"code":"VALIDATION_ERROR","message":"Revise os campos indicados","details":{"fieldErrors":[{"path":"q","message":"Digite ao menos 2 caracteres."}]},"requestId":"req_699698dc6216f8ee"}}
+HTTP 422

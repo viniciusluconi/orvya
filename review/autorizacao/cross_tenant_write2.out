@@ -1,0 +1,57 @@
+2xx   atividade controle                                   HTTP 201  {"id":"cmw9wz6x6p60f9eqyyp7e2lss","tenantId":"cmw9u1jse4hwe07pfocpviihi","type":"TASK","title":"Responder e-mail do perito","description":null,"status":"OPEN","priority":
+ok    atividade matterId estrangeiro                       HTTP 422  {"error":{"code":"VALIDATION_ERROR","message":"Revise os campos indicados","details":{"fieldErrors":[{"path":"matterId","message":"Processo ou caso não encontrado."}]},}
+ok    atividade responsibleId estrangeiro                  HTTP 422  {"error":{"code":"VALIDATION_ERROR","message":"Revise os campos indicados","details":{"fieldErrors":[{"path":"responsibleId","message":"Usuário não encontrado no escrit
+ok    atividade taskListId estrangeiro                     HTTP 422  {"error":{"code":"VALIDATION_ERROR","message":"Revise os campos indicados","details":{"fieldErrors":[{"path":"taskListId","message":"Lista de tarefas não encontrada."}]}
+ok    atividade titleItemId estrangeiro                    HTTP 422  {"error":{"code":"VALIDATION_ERROR","message":"Revise os campos indicados","details":{"fieldErrors":[{"path":"titleItemId","message":"Título não encontrado na tabela de
+ok    atividade consultationId estrangeiro                 HTTP 422  {"error":{"code":"VALIDATION_ERROR","message":"Revise os campos indicados","details":{"fieldErrors":[{"path":"consultationId","message":"Atendimento não encontrado."}]},
+ok    atividade parentActivityId estrangeiro               HTTP 422  {"error":{"code":"VALIDATION_ERROR","message":"Revise os campos indicados","details":{"fieldErrors":[{"path":"parentActivityId","message":"Atividade não encontrada."}]},
+ok    atividade kanbanColumn estrangeira                   HTTP 422  {"error":{"code":"VALIDATION_ERROR","message":"Revise os campos indicados","details":{"fieldErrors":[{"path":"kanbanColumnId","message":"Coluna do kanban não encontrada.
+ok    atividade participantIds estrangeiro                 HTTP 422  {"error":{"code":"VALIDATION_ERROR","message":"Revise os campos indicados","details":{"fieldErrors":[{"path":"participantIds","message":"Usuário não encontrado no escri
+ok    atividade equipe estrangeira                         HTTP 422  {"error":{"code":"VALIDATION_ERROR","message":"Revise os campos indicados","details":{"fieldErrors":[{"path":"responsibleId","message":"Equipe não encontrada."}]},}}
+2xx   honorário controle                                  HTTP 201  [{"id":"181df85e-a72e-4fbb-8746-01a68b248f7d","tenantId":"cmw9u1jse4hwe07pfocpviihi","kind":"FIXED","description":"REV-aut2","dueDate":"2026-12-01T00:00:00.000Z","value":
+ok    honorário matter estrangeiro                        HTTP 422  {"error":{"code":"VALIDATION_ERROR","message":"Revise os campos indicados","details":{"fieldErrors":[{"path":"matterId","message":"Processo ou caso não encontrado"}]},}}
+ok    honorário client estrangeiro                        HTTP 422  {"error":{"code":"VALIDATION_ERROR","message":"Revise os campos indicados","details":{"fieldErrors":[{"path":"clientId","message":"Cliente não encontrado"}]},}}
+ok    honorário responsible estrangeiro                   HTTP 422  {"error":{"code":"VALIDATION_ERROR","message":"Revise os campos indicados","details":{"fieldErrors":[{"path":"responsibleId","message":"Responsável não encontrado"}]},}
+ok    honorário consultation estrangeira                  HTTP 422  {"error":{"code":"VALIDATION_ERROR","message":"Revise os campos indicados","details":{"fieldErrors":[{"path":"consultationId","message":"Atendimento não encontrado"}]},}
+2xx   despesa controle                                     HTTP 201  [{"id":"cmw9wz8q8iqlf9eqyzpfb02b5","tenantId":"cmw9u1jse4hwe07pfocpviihi","kind":"CLIENT_EXPENSE","date":"2026-11-01T00:00:00.000Z","value":"5","description":"REV-aut2","
+ok    despesa matter estrangeiro                           HTTP 422  {"error":{"code":"VALIDATION_ERROR","message":"Revise os campos indicados","details":{"fieldErrors":[{"path":"matterId","message":"Processo ou caso não encontrado"}]},}}
+ok    despesa client estrangeiro                           HTTP 422  {"error":{"code":"VALIDATION_ERROR","message":"Revise os campos indicados","details":{"fieldErrors":[{"path":"clientId","message":"Cliente não encontrado"}]},}}
+ok    PUT despesa própria -> matter estrangeiro           HTTP 422  {"error":{"code":"VALIDATION_ERROR","message":"Revise os campos indicados","details":{"fieldErrors":[{"path":"matterId","message":"Processo ou caso não encontrado"}]},}}
+ok    fatura com honorário estrangeiro                    HTTP 409  {"error":{"code":"BILL_ITEMS_UNAVAILABLE","message":"Alguns itens selecionados já foram faturados ou não pertencem a este cliente. Atualize a página e tente novamente.
+ok    fatura com despesa estrangeira                       HTTP 409  {"error":{"code":"BILL_ITEMS_UNAVAILABLE","message":"Alguns itens selecionados já foram faturados ou não pertencem a este cliente. Atualize a página e tente novamente.
+ok    fatura client estrangeiro                            HTTP 422  {"error":{"code":"VALIDATION_ERROR","message":"Revise os campos indicados","details":{"fieldErrors":[{"path":"clientId","message":"Cliente não encontrado"}]},}}
+2xx   documento link controle                              HTTP 201  {"id":"cmw9wz9uidc219cqy1fyv2l80","kind":"LINK","description":"REV-aut2 link","url":"https://example.test/x","fileName":null,"mimeType":null,"sizeBytes":null,"templateId"
+ok    documento link matter estrangeiro                    HTTP 422  {"error":{"code":"VALIDATION_ERROR","message":"Revise os campos indicados","details":{"fieldErrors":[{"path":"matterId","message":"Processo ou caso não encontrado"}]},}}
+ok    documento link contact estrangeiro                   HTTP 422  {"error":{"code":"VALIDATION_ERROR","message":"Revise os campos indicados","details":{"fieldErrors":[{"path":"contactId","message":"Cliente não encontrado"}]},}}
+ok    documento link consultation estrangeira              HTTP 422  {"error":{"code":"VALIDATION_ERROR","message":"Revise os campos indicados","details":{"fieldErrors":[{"path":"consultationId","message":"Atendimento não encontrado"}]},}
+ok    documento link responsible estrangeiro               HTTP 422  {"error":{"code":"VALIDATION_ERROR","message":"Revise os campos indicados","details":{"fieldErrors":[{"path":"responsibleId","message":"Responsável não encontrado"}]},}
+ok    documento from-template estrangeiro                  HTTP 404  {"error":{"code":"NOT_FOUND","message":"Modelo não encontrado.",}}
+ok    documento from-template client estrangeiro           HTTP 422  {"error":{"code":"VALIDATION_ERROR","message":"Revise os campos indicados","details":{"fieldErrors":[{"path":"contactId","message":"Cliente não encontrado"}]},}}
+ok    template render client estrangeiro                   HTTP 422  {"error":{"code":"VALIDATION_ERROR","message":"Revise os campos indicados","details":{"fieldErrors":[{"path":"clientId","message":"Cliente não encontrado"}]},}}
+ok    template render matter estrangeiro                   HTTP 422  {"error":{"code":"VALIDATION_ERROR","message":"Revise os campos indicados","details":{"fieldErrors":[{"path":"matterId","message":"Processo ou caso não encontrado"}]},}}
+ok    consulta clientIds estrangeiro                       HTTP 422  {"error":{"code":"VALIDATION_ERROR","message":"Revise os campos indicados","details":{"fieldErrors":[{"path":"noteHtml","message":"Obrigatório"}]},}}
+ok    consulta matter estrangeiro                          HTTP 422  {"error":{"code":"VALIDATION_ERROR","message":"Revise os campos indicados","details":{"fieldErrors":[{"path":"noteHtml","message":"Obrigatório"}]},}}
+ok    consulta responsible estrangeiro                     HTTP 422  {"error":{"code":"VALIDATION_ERROR","message":"Revise os campos indicados","details":{"fieldErrors":[{"path":"noteHtml","message":"Obrigatório"}]},}}
+ok    merge com contato estrangeiro                        HTTP 404  {"error":{"code":"NOT_FOUND","message":"Contato não encontrado.",}}
+ok    merge mantendo contato estrangeiro                   HTTP 404  {"error":{"code":"NOT_FOUND","message":"Contato não encontrado.",}}
+ok    attach filho estrangeiro                             HTTP 404  {"error":{"code":"NOT_FOUND","message":"Processo não encontrado.",}}
+ok    bulk CHANGE_CLIENT p/ contato estrangeiro            HTTP 422  {"error":{"code":"VALIDATION_ERROR","message":"Revise os campos indicados","details":{"fieldErrors":[{"path":"params.clientId","message":"Selecione o cliente"}]},}}
+ok    bulk CHANGE_RESPONSIBLE estrangeiro                  HTTP 422  {"error":{"code":"VALIDATION_ERROR","message":"Revise os campos indicados","details":{"fieldErrors":[{"path":"params.responsibleId","message":"Selecione o responsável"}]
+ok    bulk CLOSE processo estrangeiro                      HTTP 404  {"error":{"code":"NOT_FOUND","message":"Processo não encontrado.",}}
+ok    PATCH membro estrangeiro                             HTTP 404  {"error":{"code":"NOT_FOUND","message":"Usuário não encontrado.",}}
+ok    DELETE membro estrangeiro                            HTTP 404  {"error":{"code":"NOT_FOUND","message":"Usuário não encontrado.",}}
+ok    resend-invite membro estrangeiro                     HTTP 404  {"error":{"code":"NOT_FOUND","message":"Usuário não encontrado.",}}
+ok    PATCH portal-client estrangeiro                      HTTP 404  {"error":{"code":"NOT_FOUND","message":"Usuário não encontrado.",}}
+ok    PUT equipe estrangeira                               HTTP 404  {"error":{"code":"NOT_FOUND","message":"Equipe não encontrada.",}}
+ok    DELETE equipe estrangeira                            HTTP 404  {"error":{"code":"NOT_FOUND","message":"Equipe não encontrada.",}}
+ok    portal-client com contato estrangeiro                HTTP 422  {"error":{"code":"VALIDATION_ERROR","message":"Revise os campos indicados","details":{"fieldErrors":[{"path":"contactId","message":"Contato não encontrado."}]},}}
+ok    switch-tenant p/ escritório sem vínculo            HTTP 404  {"error":{"code":"NOT_FOUND","message":"Escritório não encontrado.",}}
+ok    kanban board PUT estrangeiro                         HTTP 404  {"error":{"code":"NOT_FOUND","message":"Quadro não encontrado.",}}
+ok    task-list PUT estrangeira                            HTTP 404  {"error":{"code":"NOT_FOUND","message":"Lista não encontrada.",}}
+ok    DELETE task-list estrangeira                         HTTP 404  {"error":{"code":"NOT_FOUND","message":"Lista não encontrada.",}}
+--- criados nesta rodada (devem ser só os controles):
+Document	cmw9wz9uidc219cqy1fyv2l80	cmw9u1jse4hwe07pfocpviihi	cmw9u1ld74i5907pf15w3lu7x
+Honorary	181df85e-a72e-4fbb-8746-01a68b248f7d	cmw9u1jse4hwe07pfocpviihi	cmw9u1ld74i5907pf15w3lu7x
+--- Oliveira intacto? (nome do time, membro):
+Equipe Contencioso Cível
+AUTONOMOUS_LAWYER	ACTIVE

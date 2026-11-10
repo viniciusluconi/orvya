@@ -1,0 +1,305 @@
+import { useState } from 'react';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { CHARGE_PROVIDER_LABEL, chargeEnvironmentLabel } from '@orvya/shared';
+import { Checkbox, DescriptionList, Disclosure, EmptyState, Field, FormRow, Modal, Pagination, RadioGroup, Select, Skeleton, Table, TextInput, useToast, type Column, COLUMN_WIDTH } from '@orvya/ui';
+import { api, errorMessage } from '@/lib/api';
+import { date, dateTime } from '@/lib/format';
+import { ActionModal, ErrorCard, TenantLink, type AdminPage } from '../../ui';
+import type { Integrations, MapsView, StorageView } from './shared';
+
+const ACCOUNT_STATUS_LABEL: Record<string, string> = { ACTIVE: 'Ativo', WEBHOOK_PENDING: 'Notificações pendentes', ERROR: 'Com erro' };
+
+export function AsaasModal({ current, onClose }: { current: Integrations['asaas']; onClose: () => void }) {
+  const toast = useToast();
+  const qc = useQueryClient();
+  const [environment, setEnv] = useState<'SANDBOX' | 'PRODUCTION'>(current.mode === 'PRODUCTION' ? 'PRODUCTION' : 'SANDBOX');
+  const [apiKey, setKey] = useState('');
+  const [tokenMode, setTokenMode] = useState<'AUTO' | 'MANUAL'>('AUTO');
+  const [token, setToken] = useState('');
+  const m = useMutation({
+    mutationFn: () => api.put<Integrations['asaas']>('/superadmin/integrations/asaas', { environment, apiKey: apiKey.trim(), webhookToken: tokenMode === 'MANUAL' ? token.trim() : null }),
+    onMutate: () => toast.loading('Salvando integração Asaas…'),
+    onSuccess: (r, _v, id) => {
+      if (r.status === 'INCOMPLETE') toast.warning('Chave válida. Conclua as notificações automáticas no cartão da integração.', { id });
+      else toast.success('Integração Asaas conectada.', { id });
+      qc.invalidateQueries({ queryKey: ['sa'] });
+      onClose();
+    },
+    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+  });
+  const tokenOk = tokenMode === 'AUTO' || (token.trim().length >= 32 && !/\s/.test(token));
+  return (
+    <ActionModal open onClose={onClose} title="Configurar Asaas (plataforma)" risk="warning" confirmLabel="Salvar" loading={m.isPending} onConfirm={() => m.mutate()} disabled={(!current.keyMasked && apiKey.trim().length < 10) || (!!apiKey && apiKey.trim().length < 10) || !tokenOk}>
+      <Field label="Ambiente" required>
+        <RadioGroup value={environment} onChange={setEnv} options={[{ value: 'SANDBOX', label: 'Testes' }, { value: 'PRODUCTION', label: 'Produção' }]} />
+      </Field>
+      <Field label="Chave de API" required={!current.keyMasked} htmlFor="as-key" hint={environment === 'PRODUCTION' ? 'A chave de produção começa com $aact_prod_.' : 'A chave de testes começa com $aact_hmlg_.'}>
+        <TextInput id="as-key" type="password" autoComplete="off" value={apiKey} onChange={(e) => setKey(e.target.value)} />
+      </Field>
+      {current.keyMasked && <p className="muted">Deixe a chave vazia para preservar a credencial atual.</p>}
+      <Disclosure keepMounted title="Notificações: configuração avançada (opcional)">
+      <Field label="Token das notificações">
+        <RadioGroup value={tokenMode} onChange={setTokenMode} options={[{ value: 'AUTO', label: current.tokenConfigured ? 'Manter token atual' : 'Gerar token automaticamente' }, { value: 'MANUAL', label: 'Informar' }]} />
+      </Field>
+      {tokenMode === 'MANUAL' && (
+        <Field label="Token (32–255 caracteres, sem espaços)" htmlFor="as-token" error={token && !tokenOk ? 'Mínimo 32 caracteres, sem espaços.' : null}>
+          <TextInput id="as-token" type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} invalid={!!token && !tokenOk} />
+        </Field>
+      )}
+      </Disclosure>
+      <p className="muted m-0">
+        Todos os Super Admins serão notificados por e-mail sobre a troca da chave.
+      </p>
+    </ActionModal>
+  );
+}
+
+export function SmtpModal({ current, onClose }: { current: Integrations['smtp']; onClose: () => void }) {
+  const toast = useToast();
+  const qc = useQueryClient();
+  const [v, setV] = useState({
+    host: current.host ?? '',
+    port: String(current.port ?? 587),
+    security: current.security ?? 'STARTTLS',
+    user: current.user ?? '',
+    password: '',
+    fromName: current.fromName ?? 'Orvya',
+    fromEmail: current.fromEmail ?? '',
+  });
+  const m = useMutation({
+    mutationFn: () => api.put('/superadmin/integrations/smtp', { ...v, port: Number(v.port), user: v.user || null, password: v.password || null }),
+    onMutate: () => toast.loading('Salvando e-mail de envio…'),
+    onSuccess: (_r, _v, id) => {
+      toast.success('E-mail de envio configurado.', { id });
+      qc.invalidateQueries({ queryKey: ['sa'] });
+      onClose();
+    },
+    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+  });
+  const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV((o) => ({ ...o, [k]: e.target.value }));
+  return (
+    <ActionModal open onClose={onClose} title="Configurar e-mail de envio" risk="info" confirmLabel="Salvar" loading={m.isPending} onConfirm={() => m.mutate()} disabled={!v.host || !v.fromEmail} width={640}>
+      <FormRow cols={3}>
+        <Field label="Servidor" required htmlFor="sm-host">
+          <TextInput id="sm-host" value={v.host} onChange={set('host')} />
+        </Field>
+      </FormRow>
+      <Disclosure keepMounted title="Porta e segurança (opcional)"><FormRow>        <Field label="Porta" required htmlFor="sm-port">
+          <TextInput id="sm-port" inputMode="numeric" value={v.port} onChange={set('port')} />
+        </Field>
+        <Field label="Segurança" htmlFor="sm-sec">
+          <Select id="sm-sec" value={v.security} onChange={set('security')} options={[{ value: 'STARTTLS', label: 'STARTTLS' }, { value: 'TLS', label: 'TLS' }, { value: 'NONE', label: 'Nenhuma' }]} />
+        </Field>
+</FormRow></Disclosure>
+      <FormRow>
+        <Field label="Usuário" htmlFor="sm-user">
+          <TextInput id="sm-user" value={v.user} onChange={set('user')} autoComplete="off" />
+        </Field>
+        <Field label="Senha" htmlFor="sm-pass" hint={current.passwordSet ? 'Deixe em branco para manter a atual.' : undefined}>
+          <TextInput id="sm-pass" type="password" value={v.password} onChange={set('password')} autoComplete="new-password" />
+        </Field>
+      </FormRow>
+      <FormRow>
+        <Field label="Nome do remetente" required htmlFor="sm-fn">
+          <TextInput id="sm-fn" value={v.fromName} onChange={set('fromName')} />
+        </Field>
+        <Field label="E-mail do remetente" required htmlFor="sm-fe">
+          <TextInput id="sm-fe" type="email" value={v.fromEmail} onChange={set('fromEmail')} />
+        </Field>
+      </FormRow>
+    </ActionModal>
+  );
+}
+
+export function StorageModal({ current, onClose }: { current: StorageView; onClose: () => void }) {
+  const toast = useToast();
+  const qc = useQueryClient();
+  const s3 = current.source === 'db';
+  const [v, setV] = useState({
+    region: s3 ? current.region : 'sa-east-1',
+    bucket: s3 ? current.bucket : '',
+    accessKeyId: current.accessKeyId ?? '',
+    secretAccessKey: '',
+    endpoint: s3 ? current.endpoint ?? '' : '',
+  });
+  const [forcePathStyle, setPathStyle] = useState(s3 ? current.forcePathStyle : false);
+  const [copyExisting, setCopy] = useState(!s3);
+  const m = useMutation({
+    mutationFn: () => api.put('/superadmin/integrations/storage', { ...v, endpoint: v.endpoint.trim() || null, secretAccessKey: v.secretAccessKey || null, forcePathStyle, copyExisting }),
+    onMutate: () => toast.loading('Testando e salvando o Amazon S3…'),
+    // A conexão foi confirmada; a cópia segue em segundo plano e aparece no cartão de armazenamento.
+    onSuccess: (_r, _v, id) => {
+      toast.success(copyExisting ? 'Amazon S3 conectado. A cópia dos arquivos começou e pode ser acompanhada no cartão.' : 'Amazon S3 conectado.', { id });
+      qc.invalidateQueries({ queryKey: ['sa', 'integrations'] });
+      onClose();
+    },
+    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+  });
+  const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV((o) => ({ ...o, [k]: e.target.value }));
+  const sameKey = s3 && v.accessKeyId.trim() === current.accessKeyId;
+  return (
+    <ActionModal
+      open
+      onClose={onClose}
+      title="Conectar Amazon S3"
+      risk="warning"
+      confirmLabel="Testar e salvar"
+      loading={m.isPending}
+      onConfirm={() => m.mutate()}
+      disabled={!v.region.trim() || !v.bucket.trim() || !v.accessKeyId.trim() || (!sameKey && !v.secretAccessKey)}
+      width={640}
+    >
+      <FormRow>
+        <Field label="Região" required htmlFor="s3-region" hint="Ex.: sa-east-1 (São Paulo)">
+          <TextInput id="s3-region" value={v.region} onChange={set('region')} />
+        </Field>
+        <Field label="Bucket" required htmlFor="s3-bucket">
+          <TextInput id="s3-bucket" value={v.bucket} onChange={set('bucket')} autoComplete="off" />
+        </Field>
+      </FormRow>
+      <FormRow>
+        <Field label="Access Key ID" required htmlFor="s3-key">
+          <TextInput id="s3-key" value={v.accessKeyId} onChange={set('accessKeyId')} autoComplete="off" />
+        </Field>
+        <Field label="Secret Access Key" required={!sameKey} htmlFor="s3-secret" hint={sameKey ? 'Deixe em branco para manter a atual.' : undefined}>
+          <TextInput id="s3-secret" type="password" value={v.secretAccessKey} onChange={set('secretAccessKey')} autoComplete="new-password" />
+        </Field>
+      </FormRow>
+      <Field label="Endpoint (opcional)" htmlFor="s3-endpoint" hint="Em branco para o Amazon S3. Preencha só para serviços compatíveis (ex.: Cloudflare R2, MinIO).">
+        <TextInput id="s3-endpoint" value={v.endpoint} onChange={set('endpoint')} placeholder="https://s3.sa-east-1.amazonaws.com" />
+      </Field>
+      <Checkbox label="Usar endereço por caminho (path-style), exigido por alguns serviços compatíveis" checked={forcePathStyle} onCheckedChange={(c) => setPathStyle(c === true)} />
+      <Checkbox label="Copiar para o bucket os arquivos que já estão no MinIO da instalação" checked={copyExisting} onCheckedChange={(c) => setCopy(c === true)} />
+      <p className="muted m-0">
+        Antes de salvar, o Orvya grava, lê e apaga um arquivo de teste no bucket. A credencial precisa de s3:PutObject, s3:GetObject, s3:DeleteObject e s3:ListBucket. Novos arquivos passam a ir para o bucket em até 10 segundos.
+      </p>
+    </ActionModal>
+  );
+}
+
+export function GoogleModal({ current, onClose }: { current: Integrations['google']; onClose: () => void }) {
+  const toast = useToast();
+  const qc = useQueryClient();
+  const [enabled, setEnabled] = useState(current.clientId ? current.enabled : true);
+  const [clientId, setClientId] = useState(current.clientId ?? '');
+  const [clientSecret, setSecret] = useState('');
+  const m = useMutation({
+    mutationFn: () => api.put('/superadmin/integrations/google', { enabled, clientId: clientId.trim(), clientSecret: clientSecret.trim() || null }),
+    onMutate: () => toast.loading('Salvando Login com Google…'),
+    onSuccess: (_r, _v, id) => {
+      toast.success('Login com Google salvo.', { id });
+      qc.invalidateQueries({ queryKey: ['sa', 'integrations'] });
+      onClose();
+    },
+    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+  });
+  const idOk = /^[\w.-]+\.apps\.googleusercontent\.com$/.test(clientId.trim());
+  return (
+    <ActionModal open onClose={onClose} title="Configurar Login com Google" risk="warning" confirmLabel="Salvar" loading={m.isPending} onConfirm={() => m.mutate()} disabled={!idOk || (!current.secretMasked && !clientSecret.trim())} width={640}>
+      <p className="muted m-0">
+        No Google Cloud Console (APIs e serviços › Credenciais), crie um ID do cliente OAuth do tipo “Aplicativo da Web” e cadastre os endereços abaixo. Escopos usados: openid, email e profile.
+      </p>
+      <DescriptionList items={[
+        ['URI de redirecionamento autorizado', <code className="break-all">{current.redirectUri}</code>],
+        ['Origem JavaScript autorizada', <code className="break-all">{current.javascriptOrigin}</code>],
+      ]} />
+      <Field label="Situação" required>
+        <RadioGroup value={enabled ? 'ON' : 'OFF'} onChange={(v) => setEnabled(v === 'ON')} options={[{ value: 'ON', label: 'Ativo na tela de login' }, { value: 'OFF', label: 'Desativado' }]} />
+      </Field>
+      <Field label="Client ID" required htmlFor="gg-id" error={clientId && !idOk ? 'O Client ID termina em .apps.googleusercontent.com.' : null}>
+        <TextInput id="gg-id" autoComplete="off" value={clientId} onChange={(e) => setClientId(e.target.value)} invalid={!!clientId && !idOk} />
+      </Field>
+      <Field label="Client Secret" required={!current.secretMasked} htmlFor="gg-secret" hint={current.secretMasked ? 'Deixe em branco para manter o atual.' : 'Guardado cifrado; nunca é exibido novamente.'}>
+        <TextInput id="gg-secret" type="password" autoComplete="new-password" value={clientSecret} onChange={(e) => setSecret(e.target.value)} />
+      </Field>
+    </ActionModal>
+  );
+}
+
+export function MapsModal({ current, onClose }: { current: MapsView; onClose: () => void }) {
+  const toast = useToast();
+  const qc = useQueryClient();
+  const [enabled, setEnabled] = useState(current.keyMasked ? current.enabled : true);
+  const [apiKey, setApiKey] = useState('');
+  const [geocoding, setGeocoding] = useState(current.geocoding);
+  const [staticMaps, setStaticMaps] = useState(current.staticMaps);
+  const m = useMutation({
+    mutationFn: () => api.put('/superadmin/integrations/maps', { enabled, apiKey: apiKey.trim() || null, geocoding, staticMaps }),
+    onMutate: () => toast.loading('Validando e salvando o Google Maps…'),
+    onSuccess: (_r, _v, id) => {
+      toast.success('Google Maps salvo.', { id });
+      qc.invalidateQueries({ queryKey: ['sa', 'integrations'] });
+      onClose();
+    },
+    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+  });
+  const keyOk = !apiKey.trim() || /^AIza[\w-]{30,}$/.test(apiKey.trim());
+  return (
+    <ActionModal open onClose={onClose} title="Configurar Google Maps" risk="warning" confirmLabel="Salvar" loading={m.isPending} onConfirm={() => m.mutate()} disabled={!keyOk || (!current.keyMasked && !apiKey.trim()) || (enabled && !geocoding && !staticMaps)} width={640}>
+      <p className="muted m-0">
+        No Google Cloud Console (APIs e serviços › Credenciais), crie uma chave de API e ative a Geocoding API e a Maps Static API. A chave é usada só pelo servidor: restrinja-a por IP do servidor e a essas duas APIs. Antes de salvar, o Orvya consulta o Google com a chave informada.
+      </p>
+      <Field label="Situação" required>
+        <RadioGroup value={enabled ? 'ON' : 'OFF'} onChange={(v) => setEnabled(v === 'ON')} options={[{ value: 'ON', label: 'Ativo nas evidências de assinatura' }, { value: 'OFF', label: 'Desativado' }]} />
+      </Field>
+      <Field label="Chave de API" required={!current.keyMasked} htmlFor="maps-key" error={keyOk ? null : 'A chave de API do Google começa com AIza.'} hint={current.keyMasked ? `Atual: ${current.keyMasked}. Deixe em branco para manter.` : 'Guardada cifrada; nunca é exibida novamente.'}>
+        <TextInput id="maps-key" type="password" autoComplete="new-password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} invalid={!keyOk} />
+      </Field>
+      <Field label="Recursos" error={enabled && !geocoding && !staticMaps ? 'Ligue ao menos um recurso.' : null}>
+        <div className="stack-sm">
+          <Checkbox checked={geocoding} onCheckedChange={(c) => setGeocoding(c === true)} label="Consultar o endereço (Geocoding API)" />
+          <Checkbox checked={staticMaps} onCheckedChange={(c) => setStaticMaps(c === true)} label="Gerar o minimapa (Maps Static API)" />
+        </div>
+      </Field>
+    </ActionModal>
+  );
+}
+
+interface AccountRow {
+  tenant: { id: string; name: string };
+  accountId: string;
+  accountName: string;
+  provider: 'ASAAS' | 'EFI';
+  environment: string | null;
+  status: string | null;
+  keyMasked: string | null;
+  lastEventAt: string | null;
+  certificateExpiresAt?: string | null;
+  syncedAt?: string | null;
+}
+
+export function TenantsAccountsModal({ provider, onClose }: { provider: 'ASAAS' | 'EFI'; onClose: () => void }) {
+  const [page, setPage] = useState(1);
+  const efi = provider === 'EFI';
+  const q = useQuery({ queryKey: ['sa', 'integrations', 'charge-tenants', provider, page], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<AdminPage<AccountRow>>('/superadmin/integrations/charges/tenants', { page, provider }, { signal }), placeholderData: keepPreviousData });
+  const cols: Column<AccountRow>[] = [
+    { key: 't', header: 'Escritório', render: (r) => <TenantLink tenant={r.tenant} tab="integrations" /> },
+    { key: 'a', header: 'Conta', render: (r) => r.accountName },
+    { key: 'e', header: 'Ambiente', width: COLUMN_WIDTH.short, render: (r) => (r.environment ? chargeEnvironmentLabel(r.provider, r.environment) : '—') },
+    { key: 'k', header: efi ? 'Identificação' : 'Chave', render: (r) => r.keyMasked ?? '—' },
+    { key: 's', header: efi ? 'Situação' : 'Notificações', render: (r) => ACCOUNT_STATUS_LABEL[r.status ?? ''] ?? r.status ?? '—' },
+    { key: 'l', header: 'Último evento', width: COLUMN_WIDTH.dateTime, render: (r) => (r.lastEventAt ? dateTime(r.lastEventAt) : '—') },
+    ...(efi
+      ? [
+          { key: 'y', header: 'Sincronizado', width: COLUMN_WIDTH.dateTime, render: (r: AccountRow) => (r.syncedAt ? dateTime(r.syncedAt) : '—') },
+          { key: 'c', header: 'Certificado até', width: COLUMN_WIDTH.date, render: (r: AccountRow) => (r.certificateExpiresAt ? date(r.certificateExpiresAt) : '—') },
+        ]
+      : []),
+  ];
+  return (
+    <Modal open onClose={onClose} title={`Contas ${CHARGE_PROVIDER_LABEL[provider]} dos escritórios`} width={880}>
+      {q.isError ? (
+        <ErrorCard error={q.error} onRetry={q.refetch} />
+      ) : !q.data ? (
+        <Skeleton count={4} />
+      ) : q.data.total === 0 ? (
+        <EmptyState compact illustration="integrations" title="Nenhuma conta credenciada." />
+      ) : (
+        <>
+          <Table caption="Contas dos escritórios" columns={cols} rows={q.data.data} rowKey={(r) => r.accountId} />
+          <Pagination page={page} pageSize={q.data.pageSize} total={q.data.total} onPage={setPage} />
+        </>
+      )}
+    </Modal>
+  );
+}

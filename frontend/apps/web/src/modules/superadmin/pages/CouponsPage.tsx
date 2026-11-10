@@ -1,0 +1,249 @@
+import { useState } from 'react';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Banner, Checkbox, COLUMN_WIDTH, DescriptionList, EmptyState, Field, FormRow, Icon, IconButton, Modal, MoneyInput, PageHeader, Select, Skeleton, Switch, Table, TextInput, Toolbar, useConfirm, useToast } from '@orvya/ui';
+import { COUPON_DISCOUNT_TYPE_LABEL, COUPON_DISCOUNT_TYPES, COUPON_MAX_PERCENT, couponCreateSchema, couponUpdateSchema, type CouponDiscountType } from '@orvya/shared';
+import { AddButton } from '@/components/AddButton';
+import { api, errorMessage } from '@/lib/api';
+import { dateTime, money } from '@/lib/format';
+import { useFormErrors } from '@/lib/forms';
+import { ActionModal, AdminTable, apiQuery, ErrorCard, FilterSearchInput, StatusBadge, TenantLink, useQueryFilters, useSaPerms, type AdminPage } from '../ui';
+import { cycleLabel, localDateTime } from '../format';
+
+const QUERY_KEY = ['sa', 'coupons'];
+const PATH = '/superadmin/coupons';
+const DEFAULTS = { q: '' };
+const CYCLES = [{ value: 'MONTHLY', label: 'Mensal' }, { value: 'YEARLY', label: 'Anual' }] as const;
+type Cycle = (typeof CYCLES)[number]['value'];
+
+interface Coupon {
+  id: string;
+  code: string;
+  description: string | null;
+  discountType: CouponDiscountType;
+  discountValue: string;
+  validFrom: string | null;
+  validUntil: string | null;
+  maxRedemptions: number | null;
+  redeemedCount: number;
+  planCodes: string[];
+  cycles: Cycle[];
+  isActive: boolean;
+  available: boolean;
+}
+interface CouponDetail extends Coupon {
+  redemptions: { id: string; tenant: { id: string; name: string }; planCode: string; cycle: string; createdAt: string; releasedAt: string | null; originalValue: string; discountValue: string; finalValue: string }[];
+}
+
+const discountLabel = (c: Pick<Coupon, 'discountType' | 'discountValue'>) => (c.discountType === 'PERCENT' ? `${Number(c.discountValue).toLocaleString('pt-BR')}%` : money(c.discountValue));
+const usageLabel = (c: Pick<Coupon, 'redeemedCount' | 'maxRedemptions'>) => (c.maxRedemptions === null ? `${c.redeemedCount} ${c.redeemedCount === 1 ? 'uso' : 'usos'}` : `${c.redeemedCount} de ${c.maxRedemptions}`);
+
+function couponState(c: Coupon) {
+  const now = Date.now();
+  if (!c.isActive) return { tone: 'DISABLED', label: 'Desativado' };
+  if (c.validFrom && Date.parse(c.validFrom) > now) return { tone: 'QUEUED', label: 'Agendado' };
+  if (c.validUntil && Date.parse(c.validUntil) <= now) return { tone: 'DELETED', label: 'Expirado' };
+  if (c.maxRedemptions !== null && c.redeemedCount >= c.maxRedemptions) return { tone: 'DELETED', label: 'Esgotado' };
+  return { tone: 'ACTIVE', label: 'Disponível' };
+}
+
+const toIso = (value: string) => (value ? new Date(value).toISOString() : null);
+
+/** A rota de edição repõe padrões nos campos ausentes: toda alteração leva o cadastro completo. */
+const updatePayload = (c: Coupon) => ({
+  description: c.description, validFrom: c.validFrom, validUntil: c.validUntil, maxRedemptions: c.maxRedemptions, planCodes: c.planCodes, cycles: c.cycles,
+  isActive: c.isActive,
+});
+
+function CouponForm({ coupon, onClose }: { coupon?: Coupon; onClose: () => void }) {
+  const toast = useToast();
+  const qc = useQueryClient();
+  const { errors, setErrors, validate, apiError, clear } = useFormErrors();
+  const editing = !!coupon;
+  const [code, setCode] = useState(coupon?.code ?? '');
+  const [discountType, setDiscountType] = useState<CouponDiscountType>(coupon?.discountType ?? 'PERCENT');
+  const [discountValue, setDiscountValue] = useState(coupon?.discountValue ?? '');
+  const [description, setDescription] = useState(coupon?.description ?? '');
+  const [validFrom, setValidFrom] = useState(localDateTime(coupon?.validFrom ?? null));
+  const [validUntil, setValidUntil] = useState(localDateTime(coupon?.validUntil ?? null));
+  const [maxRedemptions, setMaxRedemptions] = useState(coupon?.maxRedemptions ? String(coupon.maxRedemptions) : '');
+  const [planCodes, setPlanCodes] = useState<string[]>(coupon?.planCodes ?? []);
+  const [cycles, setCycles] = useState<Cycle[]>(coupon?.cycles ?? []);
+  const [isActive, setIsActive] = useState(coupon?.isActive ?? true);
+  const plans = useQuery({ queryKey: ['sa', 'options', 'plans'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<{ code: string; name: string; isActive: boolean }[]>('/superadmin/options/plans', undefined, { signal }) });
+  const save = useMutation({
+    mutationFn: (body: unknown) => (coupon ? api.patch(`${PATH}/${coupon.id}`, body) : api.post(PATH, body)),
+    onMutate: () => toast.loading('Salvando o cupom…'),
+    onSuccess: (_r, _v, id) => {
+      toast.success(editing ? 'Cupom salvo.' : 'Cupom criado.', { id });
+      void qc.invalidateQueries({ queryKey: QUERY_KEY });
+      onClose();
+    },
+    onError: (e, _v, id) => apiError(e, id),
+  });
+  const submit = () => {
+    if (validFrom && validUntil && validUntil <= validFrom) return setErrors({ validUntil: 'O fim da validade deve ser posterior ao início.' });
+    const shared = {
+      description, validFrom: toIso(validFrom), validUntil: toIso(validUntil), maxRedemptions: maxRedemptions.trim() ? maxRedemptions : null, planCodes, cycles,
+      isActive,
+    };
+    const body = editing ? validate(couponUpdateSchema, shared) : validate(couponCreateSchema, { ...shared, code, discountType, discountValue: discountValue.replace(',', '.') });
+    if (body) save.mutate(body);
+  };
+  const toggle = <T extends string>(list: T[], value: T, on: boolean) => (on ? [...list, value] : list.filter((item) => item !== value));
+  const planOptions = (plans.data ?? []).filter((plan) => plan.isActive || planCodes.includes(plan.code));
+  return (
+    <ActionModal open onClose={onClose} width={720} title={editing ? `Editar cupom ${coupon.code}` : 'Adicionar cupom'} confirmLabel={editing ? 'Salvar cupom' : 'Criar cupom'} loading={save.isPending} onConfirm={submit}>
+      <Banner tone="info">O desconto vale para todas as renovações enquanto o plano e o ciclo forem mantidos.</Banner>
+      {editing ? (
+        <DescriptionList items={[['Código', coupon.code], ['Desconto', discountLabel(coupon)]]} />
+      ) : (
+        <>
+          <Field label="Código" required htmlFor="coupon-code" error={errors.code} hint="De 3 a 30 letras, números, hífen ou sublinhado. Não muda depois de criar.">
+            <TextInput id="coupon-code" value={code} maxLength={30} autoComplete="off" invalid={!!errors.code} onChange={(event) => { clear('code'); setCode(event.target.value.toUpperCase()); }} />
+          </Field>
+          <FormRow>
+            <Field label="Tipo de desconto" required>
+              <Select aria-label="Tipo de desconto" value={discountType} options={COUPON_DISCOUNT_TYPES.map((value) => ({ value, label: COUPON_DISCOUNT_TYPE_LABEL[value] }))} onChange={(event) => { clear('discountValue'); setDiscountValue(''); setDiscountType(event.target.value as CouponDiscountType); }} />
+            </Field>
+            <Field label={discountType === 'PERCENT' ? 'Desconto (%)' : 'Desconto (R$)'} required htmlFor="coupon-value" error={errors.discountValue} hint={discountType === 'PERCENT' ? `Até ${COUPON_MAX_PERCENT}%. Não muda depois de criar.` : 'Não muda depois de criar.'}>
+              {discountType === 'PERCENT'
+                ? <TextInput id="coupon-value" inputMode="decimal" value={discountValue} invalid={!!errors.discountValue} onChange={(event) => { clear('discountValue'); setDiscountValue(event.target.value); }} />
+                : <MoneyInput id="coupon-value" value={discountValue} invalid={!!errors.discountValue} onChange={(value) => { clear('discountValue'); setDiscountValue(value ?? ''); }} />}
+            </Field>
+          </FormRow>
+        </>
+      )}
+      <Field label="Descrição" htmlFor="coupon-description" error={errors.description} hint="Uso interno; também orienta o assistente quando o cupom é liberado para ele.">
+        <TextInput id="coupon-description" maxLength={200} value={description} onChange={(event) => setDescription(event.target.value)} />
+      </Field>
+      <FormRow>
+        <Field label="Válido a partir de" htmlFor="coupon-from" error={errors.validFrom}>
+          <TextInput id="coupon-from" type="datetime-local" value={validFrom} onChange={(event) => setValidFrom(event.target.value)} />
+        </Field>
+        <Field label="Válido até" htmlFor="coupon-until" error={errors.validUntil}>
+          <TextInput id="coupon-until" type="datetime-local" value={validUntil} invalid={!!errors.validUntil} onChange={(event) => { clear('validUntil'); setValidUntil(event.target.value); }} />
+        </Field>
+      </FormRow>
+      <Field label="Limite de usos" htmlFor="coupon-max" error={errors.maxRedemptions} hint="Em branco, sem limite. Cada escritório usa o cupom uma vez.">
+        <TextInput id="coupon-max" type="number" min={1} value={maxRedemptions} invalid={!!errors.maxRedemptions} onChange={(event) => { clear('maxRedemptions'); setMaxRedemptions(event.target.value); }} />
+      </Field>
+      <Field label="Planos" hint="Sem nenhum marcado, vale para todos.">
+        {plans.isError ? <ErrorCard error={plans.error} onRetry={plans.refetch} /> : !plans.data ? <Skeleton count={2} /> : (
+          <div className="grid gap-2 sm:grid-cols-2">
+            {planOptions.map((plan) => <Checkbox key={plan.code} checked={planCodes.includes(plan.code)} label={plan.name} onCheckedChange={(checked) => setPlanCodes(toggle(planCodes, plan.code, checked === true))} />)}
+          </div>
+        )}
+      </Field>
+      <Field label="Ciclos" hint="Sem nenhum marcado, vale para os dois.">
+        <div className="flex flex-wrap gap-4">
+          {CYCLES.map(({ value, label }) => <Checkbox key={value} checked={cycles.includes(value)} label={label} onCheckedChange={(checked) => setCycles(toggle(cycles, value, checked === true))} />)}
+        </div>
+      </Field>
+      <Switch checked={isActive} onChange={setIsActive} label="Cupom ativo" />
+    </ActionModal>
+  );
+}
+
+function CouponUsage({ id, onClose }: { id: string; onClose: () => void }) {
+  const q = useQuery({ queryKey: [...QUERY_KEY, id], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<CouponDetail>(`${PATH}/${id}`, undefined, { signal }) });
+  const d = q.data;
+  return (
+    <Modal open onClose={onClose} width={880} title={d ? `Cupom ${d.code}` : 'Cupom'}>
+      {q.isError ? <ErrorCard error={q.error} onRetry={q.refetch} /> : !d ? <Skeleton count={5} /> : (
+        <div className="stack-sm">
+          <DescriptionList
+            items={[
+              ['Desconto', discountLabel(d)],
+              ['Usos', usageLabel(d)],
+              ['Validade', d.validFrom || d.validUntil ? `${d.validFrom ? dateTime(d.validFrom) : 'Desde o cadastro'} até ${d.validUntil ? dateTime(d.validUntil) : 'sem fim'}` : 'Sem prazo'],
+              ['Planos', d.planCodes.join(', ') || 'Todos'],
+              ['Ciclos', d.cycles.map(cycleLabel).join(', ') || 'Todos'],
+            ]}
+          />
+          {d.redemptions.length ? (
+            <Table
+              caption="Usos do cupom"
+              rowKey={(row) => row.id}
+              rows={d.redemptions}
+              columns={[
+                { key: 'tenant', header: 'Escritório', render: (row) => <TenantLink tenant={row.tenant} /> },
+                { key: 'plan', header: 'Plano', render: (row) => `${row.planCode} · ${cycleLabel(row.cycle)}` },
+                { key: 'original', header: 'Valor original', width: COLUMN_WIDTH.money, align: 'right', render: (row) => money(row.originalValue) },
+                { key: 'final', header: 'Valor final', width: COLUMN_WIDTH.money, align: 'right', render: (row) => money(row.finalValue) },
+                { key: 'at', header: 'Data', width: COLUMN_WIDTH.dateTime, render: (row) => dateTime(row.createdAt) },
+                { key: 'state', header: 'Situação', width: COLUMN_WIDTH.status, render: (row) => <StatusBadge kind="generic" status={row.releasedAt ? 'DELETED' : 'ACTIVE'} label={row.releasedAt ? 'Devolvido' : 'Usado'} /> },
+              ]}
+            />
+          ) : <EmptyState compact illustration="inbox" title="Este cupom ainda não foi usado." />}
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+export default function CouponsPage() {
+  const perms = useSaPerms();
+  const toast = useToast();
+  const confirm = useConfirm();
+  const qc = useQueryClient();
+  const f = useQueryFilters(DEFAULTS);
+  const [editing, setEditing] = useState<Coupon | 'new' | null>(null);
+  const [usage, setUsage] = useState<string | null>(null);
+  const query = apiQuery({ q: f.values.q, page: f.values.page, pageSize: String(f.pageSize) });
+  const q = useQuery({ queryKey: [...QUERY_KEY, 'list', query], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<AdminPage<Coupon>>(PATH, query, { signal }), placeholderData: keepPreviousData });
+  const toggle = useMutation({
+    mutationFn: (row: Coupon) => api.patch(`${PATH}/${row.id}`, { ...updatePayload(row), isActive: !row.isActive }),
+    onSuccess: (_r, row) => { toast.success(row.isActive ? 'Cupom desativado.' : 'Cupom ativado.'); void qc.invalidateQueries({ queryKey: QUERY_KEY }); },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  const remove = useMutation({
+    mutationFn: (row: Coupon) => api.del(`${PATH}/${row.id}`),
+    onMutate: () => toast.loading('Excluindo o cupom…'),
+    onSuccess: (_r, _v, id) => { toast.success('Cupom excluído.', { id }); void qc.invalidateQueries({ queryKey: QUERY_KEY }); },
+    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+  });
+  return (
+    <>
+      <PageHeader title="Cupons" subtitle="Descontos aplicados na contratação de um plano, no checkout." actions={perms.canBilling && <AddButton label="Adicionar cupom" onClick={() => setEditing('new')} />} />
+      <Toolbar>
+        <FilterSearchInput inputLabel="Buscar cupons" value={f.values.q} onCommit={(value) => f.set({ q: value })} />
+      </Toolbar>
+      <AdminTable<Coupon>
+        caption="Cupons"
+        query={q}
+        filters={f}
+        rowKey={(row) => row.id}
+        onRowClick={(row) => setUsage(row.id)}
+        emptyText="Nenhum cupom cadastrado."
+        columns={[
+          { key: 'code', header: 'Código', render: (row) => <div className="min-w-0 whitespace-normal"><p className="m-0 font-semibold">{row.code}</p>{row.description && <p className="m-0 break-words text-sm text-muted-foreground">{row.description}</p>}</div> },
+          { key: 'discount', header: 'Desconto', width: COLUMN_WIDTH.money, render: discountLabel },
+          { key: 'validity', header: 'Válido até', width: COLUMN_WIDTH.dateTime, render: (row) => (row.validUntil ? dateTime(row.validUntil) : 'Sem prazo') },
+          { key: 'usage', header: 'Usos', width: COLUMN_WIDTH.number, align: 'right', render: usageLabel },
+          { key: 'state', header: 'Situação', width: COLUMN_WIDTH.status, render: (row) => { const state = couponState(row); return <StatusBadge kind="generic" status={state.tone} label={state.label} />; } },
+        ]}
+        actions={(row) => (
+          <>
+            <IconButton label={`Ver usos de ${row.code}`} onClick={() => setUsage(row.id)}><Icon name="visibility" /></IconButton>
+            {perms.canBilling && (
+              <>
+                <IconButton label={row.isActive ? `Desativar ${row.code}` : `Ativar ${row.code}`} disabled={toggle.isPending} onClick={() => toggle.mutate(row)}><Icon name={row.isActive ? 'power_off' : 'power'} /></IconButton>
+                <IconButton label={`Editar ${row.code}`} onClick={() => setEditing(row)}><Icon name="edit" /></IconButton>
+                {row.redeemedCount === 0 && (
+                  <IconButton
+                    label={`Excluir ${row.code}`}
+                    onClick={async () => { if (await confirm({ title: 'Excluir este cupom?', message: `O código ${row.code} deixará de existir. Quem o recebeu não conseguirá usá-lo.`, confirmLabel: 'Excluir cupom', danger: true })) remove.mutate(row); }}
+                  >
+                    <Icon name="delete" />
+                  </IconButton>
+                )}
+              </>
+            )}
+          </>
+        )}
+      />
+      {editing && <CouponForm coupon={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}
+      {usage && <CouponUsage id={usage} onClose={() => setUsage(null)} />}
+    </>
+  );
+}

@@ -1,0 +1,50 @@
+# Orvya ops-agent — instalado por infra/scripts/install-ops-agent.sh (doc 06 §B.1.1).
+# @NODE@ é substituído pelo caminho absoluto do Node 22+ no momento da instalação.
+[Unit]
+Description=Orvya ops-agent
+Documentation=file:///opt/orvya-ops/README
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=orvya-ops
+Group=orvya-ops
+SupplementaryGroups=systemd-journal adm
+WorkingDirectory=/var/lib/orvya-ops
+ExecStart=@NODE@ /opt/orvya-ops/dist/agent.js --config /etc/orvya-ops/agent.json
+EnvironmentFile=/etc/orvya-ops/agent.env
+Environment=NODE_ENV=production HOME=/var/lib/orvya-ops UV_USE_IO_URING=0
+Restart=always
+RestartSec=5
+# --- hardening ---
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+RestrictNamespaces=true
+RestrictRealtime=true
+LockPersonality=true
+ReadWritePaths=/var/lib/orvya-ops
+ReadOnlyPaths=/etc/orvya-ops /var/log
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+# chamadas fora do filtro retornam EPERM (o libuv pode testar io_uring e usar o fallback)
+SystemCallErrorNumber=EPERM
+UMask=0027
+MemoryMax=256M
+TasksMax=256
+
+[Install]
+WantedBy=multi-user.target

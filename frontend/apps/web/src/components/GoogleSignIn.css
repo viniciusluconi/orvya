@@ -1,0 +1,85 @@
+/* Cores do botão Material oficial do Google, isoladas do tema Orvya. */
+.gsi-material-button {
+  --gsi-background: #ffffff; /* lint-allow-hex: marca Google. */
+  --gsi-border: #dadce0; /* lint-allow-hex: mesma borda do botão oficial Google (tema outline). */
+  --gsi-foreground: #1f1f1f; /* lint-allow-hex: marca Google. */
+  --gsi-disabled-background: #ffffff61; /* lint-allow-hex: estado oficial Google. */
+  --gsi-disabled-border: #1f1f1f1f; /* lint-allow-hex: estado oficial Google. */
+  --gsi-shadow: #3c40434d; /* lint-allow-hex: estado oficial Google. */
+  --gsi-shadow-soft: #3c404326; /* lint-allow-hex: estado oficial Google. */
+  position: relative;
+  display: inline-block;
+  box-sizing: border-box;
+  max-width: 400px;
+  min-width: min-content;
+  height: 40px;
+  overflow: hidden;
+  border: 1px solid var(--gsi-border);
+  border-radius: 20px;
+  padding: 0 12px;
+  background: var(--gsi-background);
+  color: var(--gsi-foreground);
+  font-family: 'Roboto', Arial, sans-serif;
+  font-size: 14px;
+  letter-spacing: 0.25px;
+  text-align: center;
+  text-decoration: none;
+  vertical-align: middle;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 218ms, border-color 218ms, box-shadow 218ms;
+}
+
+.gsi-material-button-content-wrapper {
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.gsi-material-button-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-right: 10px;
+}
+
+.gsi-material-button-icon img { display: block; }
+
+.gsi-material-button-contents {
+  flex: 1;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+}
+
+.gsi-material-button-state {
+  position: absolute;
+  inset: 0;
+  background: var(--gsi-foreground);
+  opacity: 0;
+  transition: opacity 218ms;
+}
+
+.gsi-material-button:not([aria-disabled='true']):hover {
+  box-shadow: 0 1px 2px 0 var(--gsi-shadow), 0 1px 3px 1px var(--gsi-shadow-soft);
+}
+
+.gsi-material-button:not([aria-disabled='true']):hover .gsi-material-button-state { opacity: 0.08; }
+.gsi-material-button:not([aria-disabled='true']):is(:focus, :active) .gsi-material-button-state { opacity: 0.12; }
+.gsi-material-button:focus-visible { outline: 2px solid var(--gsi-border); outline-offset: 2px; }
+
+.gsi-material-button[aria-disabled='true'] {
+  border-color: var(--gsi-disabled-border);
+  background: var(--gsi-disabled-background);
+  cursor: default;
+}
+
+.gsi-material-button[aria-disabled='true'] :is(.gsi-material-button-contents, .gsi-material-button-icon) { opacity: 0.38; }
+
+@media (prefers-reduced-motion: reduce) {
+  .gsi-material-button, .gsi-material-button-state { transition: none; }
+}

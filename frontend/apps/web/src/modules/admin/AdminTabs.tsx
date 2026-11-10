@@ -1,0 +1,62 @@
+import { Link } from 'react-router-dom';
+import { PageHeader, Tabs } from '@orvya/ui';
+import { usePerms } from '@/lib/auth';
+
+export type AdminTabKey = 'office' | 'teams' | 'access' | 'publications' | 'templates' | 'integrations' | 'certificates' | 'security' | 'workflows' | 'tables' | 'plan';
+
+/**
+ * Abas que ficam em outros módulos: a página do módulo repete o cabeçalho e as abas das configurações.
+ * `publications` não aparece mais como aba (a entrada é a engrenagem em Publicações), mas o link antigo segue redirecionando.
+ */
+export const ADMIN_TAB_LINKS: Partial<Record<AdminTabKey, string>> = {
+  publications: '/app/publications/settings',
+  templates: '/app/documents/templates',
+  integrations: '/app/integrations',
+  workflows: '/app/workflows',
+  plan: '/app/plan',
+};
+
+export function useAdminTabItems() {
+  const perms = usePerms();
+  const items: { key: AdminTabKey; label: string; hidden?: boolean }[] = [
+    { key: 'office', label: 'Escritório' },
+    { key: 'teams', label: 'Equipe' },
+    { key: 'access', label: 'Acesso' },
+    { key: 'plan', label: 'Plano de uso', hidden: !perms.can('plan.manage') },
+    { key: 'templates', label: 'Modelos de documento' },
+    { key: 'integrations', label: 'Integrações' },
+    { key: 'certificates', label: 'Certificado Digital' },
+    { key: 'security', label: 'Segurança' },
+    { key: 'workflows', label: 'Workflows', hidden: !perms.feature('workflows') },
+
+    { key: 'tables', label: 'Tabelas' },
+  ];
+  return items;
+}
+
+/**
+ * Cabeçalho "Configurações" com as abas. Nas páginas de outros módulos só aparece para quem acessa as
+ * configurações; quem chega por outro caminho vê apenas a página do módulo.
+ */
+export function AdminTabs({ active }: { active: AdminTabKey }) {
+  const perms = usePerms();
+  const items = useAdminTabItems();
+  if (!perms.can('admin.access')) return null;
+  return (
+    <>
+      <PageHeader title="Configurações" />
+      <div className="mb-5 overflow-x-auto">
+        <Tabs<AdminTabKey>
+          value={active}
+          renderLink={(item, props) => (
+            <Link {...props} to={ADMIN_TAB_LINKS[item.key] ?? `/app/config/${item.key}`}>
+              {item.label}
+            </Link>
+          )}
+          items={items}
+          ariaLabel="Seções das configurações"
+        />
+      </div>
+    </>
+  );
+}

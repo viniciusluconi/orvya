@@ -1,0 +1,337 @@
+<?php
+
+namespace App\Core\Shared;
+
+use App\Core\Support\Js;
+use Normalizer;
+
+/**
+ * Detecção de audiências no texto dos andamentos (packages/shared/src/court-hearings.ts).
+ * Extração local: não completa datas ausentes nem envia o conteúdo a serviços externos.
+ */
+final class CourtHearings
+{
+    public const HEARING_SUGGESTION_VOTES = ['UP', 'DOWN'];
+
+    private const MONTHS = ['janeiro', 'fevereiro', 'marco', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
+    /** Contexto que antecede a data e indica que ela é a data agendada da audiência (pontuação maior vence). */
+    private const DATE_CONTEXTS = [
+        ['rule' => 'AGENDADA_PARA', 'score' => 30, 'pattern' => '(?:(?:agendad|designad|marcad|redesignad|remarcad|reagendad|transferid|adiad)[ao]s?\s*(?:para|p\/)|\b(?:designo|redesigno|remarco|agendo|designa-se|redesigna-se|agende-se|fica designada|fica redesignada)\b[^\d\n]{0,80}\b(?:para|em|no dia|o dia))\s*:?\s*(?:o\s+)?(?:dia\s+)?$'],
+        ['rule' => 'AGENDADA_TITULO', 'score' => 20, 'pattern' => '(?:agendad|designad|redesignad|remarcad|reagendad)[ao]s?\s*(?::|-|\n)\s*$'],
+        ['rule' => 'ROTULO_DATA', 'score' => 20, 'pattern' => '(?:nova data|\bdata(?: d[ae] (?:audiencia|realizacao|sessao))?|data e hora|data\/hora|dia da audiencia)\s*(?::|-)\s*$'],
+        ['rule' => 'PARA', 'score' => 15, 'pattern' => '(?:\bpara\b|nova data|realizacao|realizar(?:-se-a)?|sera realizada)[^\d\n]{0,35}$'],
+        ['rule' => 'DIA', 'score' => 10, 'pattern' => '\b(?:no|do|o|ao|para o)?\s*dia\s*:?\s*$'],
+        ['rule' => 'EM', 'score' => 5, 'pattern' => '\bem\s*$'],
+    ];
+
+    /** Datas de atos do processo (registro, publicação, intimação, prazo) e não da audiência. */
+    private const NOT_HEARING_DATE = '(?:(?:publicacao|disponibilizacao|assinatura|expedicao|intimacao|leitura|ciencia|juntada|registro|protocolo|envio|decurso|prazo|evento|movimentacao|cumprimento)\b[^\d\n]{0,35}|(?:expedid|juntad|publicad|disponibilizad|certificad|registrad|assinad|protocolad|enviad|lavrad|recebid|cumprid|lid|confirmad|decorrid|intimad|cientificad|realizad|ocorrid|encerrad|inserid|cadastrad)[ao]s?\s+em\s*|\bate\b[^\d\n]{0,20})$';
+
+    /** Horário que sucede a data ("às 16:30", ", 14h", " 9 horas"); horários com segundos são carimbos de registro. */
+    private const TIME_AFTER = '^\s*(?:[,\-–]\s*)?(?:(?:as|a partir das|horario|hora|hs?)\s*:?\s*)?\d{1,2}\s*(?::\s*\d{2}|h)(?!\s*:\s*\d)';
+
+    private const STAMP_AFTER = '^\s*\)?\s*\d{1,2}:\d{2}:\d{2}';
+
+    /** Trecho que só repete outro evento do processo: "Referente ao evento (seq. 50) …", "Referente à Mov. …". */
+    private const REFERENCE = 'referente (?:ao|a|a\s+o)\s+(?:evento|mov(?:imentacao|imento)?\.?|seq)[^\n]*';
+
+    private const DATE_PATTERN = '\b(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})\b|\b(\d{4})-(\d{2})-(\d{2})\b|\b(\d{1,2})\s+de\s+(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\s+de\s+(\d{4})\b';
+
+    private const ANCHORED_TIME = '^\s*(?:[,\-–]\s*)?(?:(?:as|a partir das|horario|hora|hs?)\s*:?\s*)?(\d{1,2})\s*(?::\s*(\d{2})(?::\d{2})?(?:\s*(?:h|horas))?|h(?:oras)?(?:\s*(?:e\s+)?(\d{2})(?:\s*min(?:utos)?)?)?)\b';
+
+    private const LOOSE_TIME = '(?:\bas|\bhorario|\bhora|a partir das)\s*:?\s*(\d{1,2})\s*(?::\s*(\d{2})(?:\s*(?:h|horas))?|h(?:oras)?(?:\s*(?:e\s+)?(\d{2})(?:\s*min(?:utos)?)?)?)\b(?!\s*:\s*\d)';
+
+    private const ENTITIES = [
+        'nbsp' => ' ', 'amp' => '&', 'lt' => '<', 'gt' => '>', 'quot' => '"', 'apos' => "'",
+        'aacute' => 'á', 'agrave' => 'à', 'acirc' => 'â', 'atilde' => 'ã', 'auml' => 'ä',
+        'eacute' => 'é', 'egrave' => 'è', 'ecirc' => 'ê', 'euml' => 'ë', 'iacute' => 'í', 'icirc' => 'î', 'iuml' => 'ï',
+        'oacute' => 'ó', 'ograve' => 'ò', 'ocirc' => 'ô', 'otilde' => 'õ', 'ouml' => 'ö', 'uacute' => 'ú', 'uuml' => 'ü', 'ccedil' => 'ç',
+    ];
+
+    /** `\b` do JavaScript sem a flag u: o modificador u do PHP tornaria a fronteira de palavra sensível a letras não ASCII. */
+    private const WORD_BOUNDARY = '(?:(?<![A-Za-z0-9_])(?=[A-Za-z0-9_])|(?<=[A-Za-z0-9_])(?![A-Za-z0-9_]))';
+
+    private static function re(string $source, string $flags = ''): string
+    {
+        return '~'.str_replace('\b', self::WORD_BOUNDARY, $source).'~uD'.$flags;
+    }
+
+    private static function test(string $source, string $subject): bool
+    {
+        return (bool) preg_match(self::re($source), $subject);
+    }
+
+    /** @return array<int, string|null>|null */
+    private static function match(string $source, string $subject, string $flags = ''): ?array
+    {
+        return preg_match(self::re($source, $flags), $subject, $match, PREG_UNMATCHED_AS_NULL) ? $match : null;
+    }
+
+    /** Ocorrências em ordem, com `index` em caracteres (como em JS) e grupos não casados como null. @return list<array<int|string, mixed>> */
+    private static function matchAll(string $source, string $subject): array
+    {
+        $out = [];
+        preg_match_all(self::re($source), $subject, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL);
+        foreach ($matches as $set) {
+            $row = ['index' => mb_strlen(substr($subject, 0, $set[0][1]), 'UTF-8')];
+            foreach ($set as $group => [$value]) {
+                $row[$group] = $value;
+            }
+            $out[] = $row;
+        }
+
+        return $out;
+    }
+
+    private static function replace(string $source, string $replacement, string $subject): string
+    {
+        return (string) preg_replace(self::re($source), $replacement, $subject);
+    }
+
+    private static function normalize(string $text): string
+    {
+        return mb_strtolower((string) preg_replace('/[\x{0300}-\x{036f}]/u', '', (string) Normalizer::normalize($text, Normalizer::FORM_D)), 'UTF-8');
+    }
+
+    /** Mantém as quebras entre título e descrição e decodifica entidades usadas pelos tribunais. */
+    public static function courtMovementText(string $html): string
+    {
+        $text = (string) preg_replace('~<br\s*\/?>|<\/(?:p|div|li|h\d)>~iu', "\n", $html);
+        $text = (string) preg_replace('~<[^>]*>~u', ' ', $text);
+        $text = (string) preg_replace_callback('~&(#x[0-9a-f]+|#[0-9]+|\w+);~iu', static function (array $m): string {
+            $whole = $m[0];
+            $entity = $m[1];
+            if ($entity[0] !== '#') {
+                return self::ENTITIES[mb_strtolower($entity, 'UTF-8')] ?? $whole;
+            }
+            $code = strtolower($entity[1]) === 'x' ? hexdec(substr($entity, 2)) : (float) substr($entity, 1);
+            if (! ($code > 0 && $code <= 0x10FFFF) || ($code >= 0xD800 && $code <= 0xDFFF)) {
+                return $whole;
+            }
+
+            return (string) mb_chr((int) $code, 'UTF-8');
+        }, $text);
+        $text = (string) preg_replace('~[\t ]+~u', ' ', $text);
+        $text = (string) preg_replace('~ *\n *~u', "\n", $text);
+
+        return Js::trim($text);
+    }
+
+    private static function civilDate(string $day, string $month, string $year): ?string
+    {
+        $iso = $year.'-'.str_pad($month, 2, '0', STR_PAD_LEFT).'-'.str_pad($day, 2, '0', STR_PAD_LEFT);
+        $y = (int) $year;
+
+        return $y >= 2000 && $y <= 2199 && checkdate((int) $month, (int) $day, $y) ? $iso : null;
+    }
+
+    private static function near(string $n, string $signal): bool
+    {
+        return self::test("audiencia[^.;]{0,180}\\b(?:$signal)\\b|\\b(?:$signal)\\b[^.;]{0,180}audiencia", $n);
+    }
+
+    private static function detectEvent(string $n): ?string
+    {
+        if (! self::test('\baudiencia\b', $n)) {
+            return null;
+        }
+        if (self::near($n, 'redesignad[ao]s?|redesignacao|redesigno|redesigna-se|remarcad[ao]s?|remarcacao|remarco|reagendad[ao]s?|adiad[ao]s?')) {
+            return 'RESCHEDULED';
+        }
+        if (self::near($n, 'cancelad[ao]s?|cancelamento|cancelo|cancela-se|desmarcad[ao]s?|tornada sem efeito|torno sem efeito')) {
+            return 'CANCELED';
+        }
+        if (self::near($n, 'designad[ao]s?|designacao|designo|designa-se|agendad[ao]s?|agendamento|agendar|agende-se|marcad[ao]s?|sera realizada|realizar-se-a')) {
+            return 'SCHEDULED';
+        }
+
+        return null;
+    }
+
+    private static function readTime(string $value, bool $anchored = false): ?string
+    {
+        $match = self::match($anchored ? self::ANCHORED_TIME : self::LOOSE_TIME, $value);
+        if ($match === null) {
+            return null;
+        }
+        $hour = (int) $match[1];
+        $minute = (int) ($match[2] ?? $match[3] ?? 0);
+
+        return $hour < 24 && $minute < 60 ? str_pad((string) $hour, 2, '0', STR_PAD_LEFT).':'.str_pad((string) $minute, 2, '0', STR_PAD_LEFT) : null;
+    }
+
+    private static function field(string $text, string $label, int $max): ?string
+    {
+        $match = self::match('(?:^|[\n.;])\s*(?:'.$label.')\s*[:\-]\s*([^\n;]+)', $text, 'i');
+
+        return $match === null ? null : mb_substr(Js::trim($match[1]), 0, $max);
+    }
+
+    /**
+     * Uma data só vira data da audiência quando o texto a apresenta como agendamento ("agendada para",
+     * "Data:", "às 14h"…); datas de registro, publicação, prazo e de eventos referidos são descartadas.
+     *
+     * @return array{event: string, title: string, date: ?string, time: ?string, previousDate: ?string, previousTime: ?string, modality: ?string, meetingUrl: ?string, location: ?string, courthouse: ?string, courtRoom: ?string, rule: string, confidence: float}|null
+     */
+    public static function detectCourtHearing(string $contentHtml): ?array
+    {
+        $text = self::courtMovementText($contentHtml);
+        $n = self::normalize(preg_split('~\n\s*Movimentado por:~iu', $text, 2)[0]);
+        if (! self::test('\baudiencia\b', $n)) {
+            return null;
+        }
+        // Pedidos e hipóteses não confirmam uma alteração da pauta.
+        if (self::test('\b(?:requer|requeiro|solicita|solicito|pedido de)\b[^.\n]{0,100}(?:cancel|redesign|agend|design)', $n)
+            && ! self::test('(?:fica|foi|restou)\s+(?:a\s+audiencia\s+)?(?:cancelada|redesignada|designada|agendada)|\b(?:designo|redesigno|cancelo)\b', $n)) {
+            return null;
+        }
+        if (self::test('\b(?:nao|nao sera|nao foi|deixo de)\s+(?:realizar|designar|redesignar|cancelar|agendar|designada|redesignada|cancelada|agendada)\b', $n)) {
+            return null;
+        }
+        $references = [];
+        foreach (self::matchAll(self::REFERENCE, $n) as $match) {
+            $references[] = [$match['index'], $match['index'] + mb_strlen($match[0], 'UTF-8')];
+        }
+        $inReference = static function (int $index) use ($references): bool {
+            foreach ($references as [$start, $end]) {
+                if ($index >= $start && $index < $end) {
+                    return true;
+                }
+            }
+
+            return false;
+        };
+        // O ato precisa estar no próprio andamento; um evento só referido é a repetição de outro andamento
+        // e só conta quando traz explicitamente a data agendada.
+        $ownEvent = self::detectEvent(self::replace(self::REFERENCE, ' ', $n));
+        $event = $ownEvent ?? self::detectEvent($n);
+        if ($event === null) {
+            return null;
+        }
+
+        $dates = [];
+        foreach (self::matchAll(self::DATE_PATTERN, $n) as $match) {
+            if ($match[1] !== null) {
+                $date = self::civilDate($match[1], $match[2], $match[3]);
+            } elseif ($match[4] !== null) {
+                $date = self::civilDate($match[6], $match[5], $match[4]);
+            } else {
+                $date = self::civilDate($match[7], (string) (array_search($match[8], self::MONTHS, true) + 1), $match[9]);
+            }
+            if ($date === null) {
+                continue;
+            }
+            $index = $match['index'];
+            $end = $index + mb_strlen($match[0], 'UTF-8');
+            $start = max(0, $index - 120);
+            $before = mb_substr($n, $start, $index - $start, 'UTF-8');
+            $after = mb_substr($n, $end, 40, 'UTF-8');
+            $context = null;
+            foreach (self::DATE_CONTEXTS as $candidate) {
+                if (self::test($candidate['pattern'], $before)) {
+                    $context = $candidate;
+                    break;
+                }
+            }
+            $score = $context['score'] ?? 0;
+            $strong = $context !== null && $context['score'] >= 20;
+            $timed = self::test(self::TIME_AFTER, $after);
+            if ($timed) {
+                $score += 10;
+            }
+            // "DESIGNADA(03/11/2026 14:19:24)": data e hora com segundos registram quando o ato entrou no sistema.
+            if (self::test(self::STAMP_AFTER, $after) && ! $strong) {
+                $score -= 40;
+            }
+            if (self::test('(?:anterior|original|inicial|antes)[^\d]{0,35}$', $before)) {
+                $score -= 20;
+            }
+            if (self::test(self::NOT_HEARING_DATE, $before)) {
+                $score -= 30;
+            }
+            if ($inReference($index)) {
+                $score -= 20;
+            }
+            $dates[] = ['date' => $date, 'index' => $index, 'end' => $end, 'score' => $score, 'strong' => $strong, 'rule' => $context['rule'] ?? ($timed ? 'HORARIO' : 'SEM_CONTEXTO')];
+        }
+
+        // Sem contexto de agendamento (score < 10) a data é descartada: melhor sugerir sem data do que com a data errada.
+        $eligible = array_values(array_filter($dates, static fn (array $date) => $date['score'] >= 10));
+        usort($eligible, static fn (array $a, array $b) => ($b['score'] <=> $a['score']) ?: ($a['index'] <=> $b['index']));
+        $chosen = $eligible[0] ?? null;
+        if ($ownEvent === null && ! ($chosen['strong'] ?? false)) {
+            return null;
+        }
+        $nextDate = null;
+        if ($chosen !== null) {
+            foreach ($dates as $date) {
+                if ($date['index'] > $chosen['index']) {
+                    $nextDate = $date;
+                    break;
+                }
+            }
+        }
+
+        // O horário segue a data escolhida; sem data, só vale um horário apresentado como tal ("às 14h", "horário: 14:00").
+        // Sem data, o horário que acompanha uma data descartada (registro, expedição) também é descartado.
+        if ($chosen !== null) {
+            $limit = min($nextDate['index'] ?? mb_strlen($n, 'UTF-8'), $chosen['end'] + 140);
+            $timeText = mb_substr($n, $chosen['end'], max(0, $limit - $chosen['end']), 'UTF-8');
+            $time = self::readTime($timeText, true) ?? self::readTime($timeText);
+        } else {
+            $value = $n;
+            foreach ($dates as $date) {
+                $blank = max(0, min(mb_strlen($value, 'UTF-8'), $date['end'] + 40) - $date['index']);
+                $value = mb_substr($value, 0, $date['index'], 'UTF-8').str_repeat(' ', $blank).mb_substr($value, $date['end'] + 40, null, 'UTF-8');
+            }
+            $time = self::readTime(self::replace(self::REFERENCE, ' ', $value));
+        }
+
+        $previous = null;
+        if ($event === 'RESCHEDULED' && $chosen !== null) {
+            foreach ($dates as $date) {
+                if ($date['index'] < $chosen['index'] && $date['score'] > -30) {
+                    $previous = $date;
+                }
+            }
+        }
+        $previousTime = null;
+        if ($previous !== null && $chosen !== null) {
+            $between = mb_substr($n, $previous['end'], max(0, $chosen['index'] - $previous['end']), 'UTF-8');
+            $previousTime = self::readTime($between, true) ?? self::readTime($between);
+        }
+
+        $title = self::test('conciliac', $n) ? 'Audiência de conciliação'
+            : (self::test('instruc', $n) ? 'Audiência de instrução e julgamento'
+                : (self::test('\buna\b', $n) ? 'Audiência una' : 'Audiência'));
+        $meetingUrl = self::match('https?:\/\/[^\s<>"\']+', $text, 'i');
+        $modality = self::test('hibrid', $n) ? 'HIBRIDO'
+            : (self::test('videoconfer|telepresencial|\bvirtual\b|\bremota\b|\bonline\b', $n) ? 'VIRTUAL'
+                : (self::test('presencial', $n) ? 'PRESENCIAL' : null));
+        $context = $chosen === null ? 'SEM_DATA' : ($ownEvent !== null ? $chosen['rule'] : 'REFERENCIA');
+        if ($chosen === null) {
+            $confidence = $event === 'CANCELED' ? 0.6 : 0.4;
+        } else {
+            $base = $chosen['score'] >= 30 ? 0.85 : ($chosen['score'] >= 20 ? 0.75 : 0.55);
+            $confidence = min(0.95, $base + ($time !== null ? 0.05 : 0) - ($ownEvent !== null ? 0 : 0.15));
+        }
+        $courtRoom = self::field($text, 'sala', 100) ?? (self::match('\bsala\s+(\d+[A-Za-z0-9_-]*)', $text, 'i')[1] ?? null);
+
+        return [
+            'event' => $event,
+            'title' => $title,
+            'date' => $chosen['date'] ?? null,
+            'time' => $time,
+            'previousDate' => $previous['date'] ?? null,
+            'previousTime' => $previousTime,
+            'modality' => $modality,
+            'meetingUrl' => $meetingUrl === null ? null : mb_substr((string) preg_replace('/[.,;)]+$/D', '', $meetingUrl[0]), 0, 2000),
+            'location' => self::field($text, 'local|endere[çc]o', 300),
+            'courthouse' => self::field($text, 'f[óo]rum', 200),
+            'courtRoom' => $courtRoom,
+            'rule' => "$event/$context",
+            'confidence' => floor($confidence * 100 + 0.5) / 100,
+        ];
+    }
+}

@@ -1,0 +1,19 @@
+{
+  "name": "@orvya/tokens",
+  "version": "1.0.0",
+  "private": true,
+  "main": "dist/tokens.ts",
+  "exports": {
+    ".": "./dist/tokens.ts",
+    "./tokens.css": "./dist/tokens.css",
+    "./flat.json": "./dist/flat.json",
+    "./layout.css": "./dist/layout.css",
+    "./identity.css": "./dist/identity.css"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "echo ok",
+    "lint": "node lint-hex.mjs ../../apps/web/src ../ui/src",
+    "test": "node --test *.test.mjs"
+  }
+}

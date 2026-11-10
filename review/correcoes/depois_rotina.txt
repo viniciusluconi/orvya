@@ -1,0 +1,46 @@
+DIVERGE deathDate contactSchema {"name": "Fulano", "kind": "PERSON", "isDeceased": true, "birthDate": "2026-03-10", "comments": "c", "phones": [{"number": "11 9999"}], "emails": [{"address": "A@B.COM"}], "websites": [{"url": "x.com"}], "addresses": [{"zipCode": "1", "street": "r", "number": "1", "district": "d", "city": "c", "stat
+   TS : {"success": true, "data": {"kind": "PERSON", "isClient": false, "name": "Fulano", "nickname": null, "code": null, "origin": null, "treatment": null, "birthDate": "2026-03-10", "isDeceased": true, "gender": null, "maritalStatus": null, "profession": null, "company": null, "economicActivity": null, "fatherName": null, "motherName": null, "birthplaceCity": null, "birthplaceCountry": null, "nationality": null, "contactPerson": null, "contactRole": null, "simplesNacional": false, "comments": "c", "ph
+   PHP: {"success": true, "data": {"kind": "PERSON", "isClient": false, "name": "Fulano", "nickname": null, "code": null, "origin": null, "treatment": null, "birthDate": "2026-03-10", "isDeceased": true, "gender": null, "maritalStatus": null, "profession": null, "company": null, "economicActivity": null, "fatherName": null, "motherName": null, "birthplaceCity": null, "birthplaceCountry": null, "nationality": null, "contactPerson": null, "contactRole": null, "simplesNacional": false, "comments": "c", "ph
+DIVERGE startAt activityCreateSchema {"type": "EVENT", "title": "Reunião", "startAt": "10/03/2026", "endAt": "2026-03-10T11:00:00-03:00", "responsibleId": "u", "externalEmails": ["A@B.COM"], "meetingUrl": "https://x.y", "alertAmount": "2", "alertUnit": "HOURS", "priority": "1"}
+   TS : {"success": false, "issues": [{"path": "startAt", "message": "Data/hora inválida"}, {"path": "endAt", "message": "O término deve ser após o início"}]}
+   PHP: {"success": false, "issues": [{"path": "startAt", "message": "Data/hora inválida"}]}
+DIVERGE endAt activityCreateSchema {"type": "EVENT", "title": "Reunião", "startAt": "2026-03-10T10:00:00-03:00", "endAt": "0", "responsibleId": "u", "externalEmails": ["A@B.COM"], "meetingUrl": "https://x.y", "alertAmount": "2", "alertUnit": "HOURS", "priority": "1"}
+   TS : {"success": false, "issues": [{"path": "endAt", "message": "Data/hora inválida"}, {"path": "endAt", "message": "O término deve ser após o início"}]}
+   PHP: {"success": false, "issues": [{"path": "endAt", "message": "Data/hora inválida"}]}
+DIVERGE endAt activityCreateSchema {"type": "EVENT", "title": "Reunião", "startAt": "2026-03-10T10:00:00-03:00", "endAt": "1", "responsibleId": "u", "externalEmails": ["A@B.COM"], "meetingUrl": "https://x.y", "alertAmount": "2", "alertUnit": "HOURS", "priority": "1"}
+   TS : {"success": false, "issues": [{"path": "endAt", "message": "Data/hora inválida"}, {"path": "endAt", "message": "O término deve ser após o início"}]}
+   PHP: {"success": false, "issues": [{"path": "endAt", "message": "Data/hora inválida"}]}
+DIVERGE endAt activityCreateSchema {"type": "EVENT", "title": "Reunião", "startAt": "2026-03-10T10:00:00-03:00", "endAt": "2", "responsibleId": "u", "externalEmails": ["A@B.COM"], "meetingUrl": "https://x.y", "alertAmount": "2", "alertUnit": "HOURS", "priority": "1"}
+   TS : {"success": false, "issues": [{"path": "endAt", "message": "Data/hora inválida"}, {"path": "endAt", "message": "O término deve ser após o início"}]}
+   PHP: {"success": false, "issues": [{"path": "endAt", "message": "Data/hora inválida"}]}
+DIVERGE endAt activityCreateSchema {"type": "EVENT", "title": "Reunião", "startAt": "2026-03-10T10:00:00-03:00", "endAt": "-1", "responsibleId": "u", "externalEmails": ["A@B.COM"], "meetingUrl": "https://x.y", "alertAmount": "2", "alertUnit": "HOURS", "priority": "1"}
+   TS : {"success": false, "issues": [{"path": "endAt", "message": "Data/hora inválida"}, {"path": "endAt", "message": "O término deve ser após o início"}]}
+   PHP: {"success": false, "issues": [{"path": "endAt", "message": "Data/hora inválida"}]}
+DIVERGE endAt activityCreateSchema {"type": "EVENT", "title": "Reunião", "startAt": "2026-03-10T10:00:00-03:00", "endAt": "1.5", "responsibleId": "u", "externalEmails": ["A@B.COM"], "meetingUrl": "https://x.y", "alertAmount": "2", "alertUnit": "HOURS", "priority": "1"}
+   TS : {"success": false, "issues": [{"path": "endAt", "message": "Data/hora inválida"}, {"path": "endAt", "message": "O término deve ser após o início"}]}
+   PHP: {"success": false, "issues": [{"path": "endAt", "message": "Data/hora inválida"}]}
+DIVERGE endAt activityCreateSchema {"type": "EVENT", "title": "Reunião", "startAt": "2026-03-10T10:00:00-03:00", "endAt": " 7 ", "responsibleId": "u", "externalEmails": ["A@B.COM"], "meetingUrl": "https://x.y", "alertAmount": "2", "alertUnit": "HOURS", "priority": "1"}
+   TS : {"success": false, "issues": [{"path": "endAt", "message": "Data/hora inválida"}, {"path": "endAt", "message": "O término deve ser após o início"}]}
+   PHP: {"success": false, "issues": [{"path": "endAt", "message": "Data/hora inválida"}]}
+DIVERGE endAt activityCreateSchema {"type": "EVENT", "title": "Reunião", "startAt": "2026-03-10T10:00:00-03:00", "endAt": "1", "responsibleId": "u", "externalEmails": ["A@B.COM"], "meetingUrl": "https://x.y", "alertAmount": "2", "alertUnit": "HOURS", "priority": "1"}
+   TS : {"success": false, "issues": [{"path": "endAt", "message": "Data/hora inválida"}, {"path": "endAt", "message": "O término deve ser após o início"}]}
+   PHP: {"success": false, "issues": [{"path": "endAt", "message": "Data/hora inválida"}]}
+DIVERGE endAt activityCreateSchema {"type": "EVENT", "title": "Reunião", "startAt": "2026-03-10T10:00:00-03:00", "endAt": "2026-3-1", "responsibleId": "u", "externalEmails": ["A@B.COM"], "meetingUrl": "https://x.y", "alertAmount": "2", "alertUnit": "HOURS", "priority": "1"}
+   TS : {"success": false, "issues": [{"path": "endAt", "message": "Data/hora inválida"}, {"path": "endAt", "message": "O término deve ser após o início"}]}
+   PHP: {"success": false, "issues": [{"path": "endAt", "message": "Data/hora inválida"}]}
+DIVERGE endAt activityCreateSchema {"type": "EVENT", "title": "Reunião", "startAt": "2026-03-10T10:00:00-03:00", "endAt": "2026-03-10\n", "responsibleId": "u", "externalEmails": ["A@B.COM"], "meetingUrl": "https://x.y", "alertAmount": "2", "alertUnit": "HOURS", "priority": "1"}
+   TS : {"success": false, "issues": [{"path": "endAt", "message": "Data/hora inválida"}, {"path": "endAt", "message": "O término deve ser após o início"}]}
+   PHP: {"success": false, "issues": [{"path": "endAt", "message": "Data/hora inválida"}]}
+DIVERGE endAt activityCreateSchema {"type": "EVENT", "title": "Reunião", "startAt": "2026-03-10T10:00:00-03:00", "endAt": "00000000000", "responsibleId": "u", "externalEmails": ["A@B.COM"], "meetingUrl": "https://x.y", "alertAmount": "2", "alertUnit": "HOURS", "priority": "1"}
+   TS : {"success": false, "issues": [{"path": "endAt", "message": "Data/hora inválida"}, {"path": "endAt", "message": "O término deve ser após o início"}]}
+   PHP: {"success": false, "issues": [{"path": "endAt", "message": "Data/hora inválida"}]}
+DIVERGE endAt activityCreateSchema {"type": "EVENT", "title": "Reunião", "startAt": "2026-03-10T10:00:00-03:00", "endAt": "Etc/GMT+3", "responsibleId": "u", "externalEmails": ["A@B.COM"], "meetingUrl": "https://x.y", "alertAmount": "2", "alertUnit": "HOURS", "priority": "1"}
+   TS : {"success": false, "issues": [{"path": "endAt", "message": "Data/hora inválida"}, {"path": "endAt", "message": "O término deve ser após o início"}]}
+   PHP: {"success": false, "issues": [{"path": "endAt", "message": "Data/hora inválida"}]}
+DIVERGE claimValue matterSchema {"type": "LAWSUIT", "parties": [{"contactId": "c", "roleId": "r", "isClient": true, "isMainClient": true}], "cnjNumber": "0000001-02.2026.8.26.0100", "responsibleId": "u", "claimValue": "11222333000181", "distributedAt": "2026-03-10", "tribunalUrl": "https://x.y", "visibility": "TEAM", "teamId": "t"
+   TS : {"success": false, "issues": [{"path": "cnjNumber", "message": "Número CNJ inválido"}]}
+   PHP: {"success": false, "issues": [{"path": "cnjNumber", "message": "Número CNJ inválido"}, {"path": "claimValue", "message": "Valor inválido"}]}
+DIVERGE originalValue demandSchema {"subject": "S", "originalValue": "11222333000181", "baseDate": "2026-03-10", "interestType": "1", "interestPct": "1,5", "risk": "2", "provisionPct": 50}
+   TS : {"success": true, "data": {"subject": "S", "originalValue": "11222333000181", "baseDate": "2026-03-10", "indexCode": null, "interestType": 1, "interestPct": "1.5", "penaltyPct": null, "risk": 2, "provisionPct": "50"}}
+   PHP: {"success": false, "issues": [{"path": "originalValue", "message": "Valor inválido"}]}
+52190 casos, 15 divergências

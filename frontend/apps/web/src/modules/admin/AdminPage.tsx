@@ -1,0 +1,45 @@
+import { lazy, Suspense } from 'react';
+import { Navigate, useParams } from 'react-router-dom';
+import { EmptyState, PageHeader, Spinner } from '@orvya/ui';
+import { usePerms } from '@/lib/auth';
+import { ADMIN_TAB_LINKS, AdminTabs, useAdminTabItems, type AdminTabKey as TabKey } from './AdminTabs';
+
+const OfficeTab = lazy(() => import('./OfficeTab'));
+const TeamsTab = lazy(() => import('./TeamsTab'));
+const AccessTab = lazy(() => import('./AccessTab'));
+const TablesTab = lazy(() => import('./TablesTab'));
+
+const CertificatesTab = lazy(() => import('./CertificatesTab'));
+const SecurityTab = lazy(() => import('./SecurityTab'));
+
+/** Configurações do escritório (doc 01 §3.19). */
+export default function AdminPage() {
+  const { tab = 'access' } = useParams();
+  const perms = usePerms();
+  const items = useAdminTabItems();
+  if (!perms.can('admin.access'))
+    return (
+      <>
+        <PageHeader title="Configurações" />
+        <EmptyState title="Acesso restrito" description="Somente administradores do escritório podem acessar esta área. Procure o administrador do escritório." />
+      </>
+    );
+  if (ADMIN_TAB_LINKS[tab as TabKey]) return <Navigate to={ADMIN_TAB_LINKS[tab as TabKey]!} replace />;
+  if (!items.some((i) => i.key === tab)) return <Navigate to="/app/config/access" replace />;
+  return (
+    <>
+      <AdminTabs active={tab as TabKey} />
+      <div className="flex flex-col gap-5">
+        <Suspense fallback={<Spinner />}>
+          {tab === 'office' && <OfficeTab />}
+          {tab === 'teams' && <TeamsTab />}
+          {tab === 'access' && <AccessTab />}
+
+          {tab === 'tables' && <TablesTab />}
+          {tab === 'certificates' && <CertificatesTab />}
+          {tab === 'security' && <SecurityTab />}
+        </Suspense>
+      </div>
+    </>
+  );
+}

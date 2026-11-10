@@ -1,0 +1,26 @@
+<?php
+
+namespace App\Core;
+
+/** Módulos da aplicação, na ordem de registro das rotas da API original. */
+final class Modules
+{
+    public const ALL = [
+        'Acquisition', 'Reports', 'Calculations', 'Tenants', 'Health', 'Install', 'Auth', 'Office', 'Me', 'Contacts', 'Search',
+        'Matters', 'Consultations', 'Activities', 'Kanban', 'Workflows', 'Alerts', 'Ical', 'Workspace', 'Documents', 'Billing',
+        'Financial', 'Superadmin', 'Plans', 'Coupons', 'Subscription', 'Asaas', 'Efi', 'Charges', 'Ops', 'Publications', 'Monitors',
+        'SearchApi', 'Dashboards', 'Portal', 'Signatures',
+    ];
+
+    /** @return list<string> */
+    public static function routeFiles(): array
+    {
+        return array_values(array_filter(array_map(static fn ($m) => app_path("Modules/$m/routes.php"), self::ALL), 'is_file'));
+    }
+
+    /** @return list<class-string> */
+    public static function providers(): array
+    {
+        return array_values(array_filter(array_map(static fn ($m) => "App\\Modules\\$m\\{$m}Module", self::ALL), 'class_exists'));
+    }
+}

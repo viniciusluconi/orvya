@@ -1,0 +1,274 @@
+<?php
+
+namespace App\Core\Services;
+
+use App\Core\Context\Ctx;
+use App\Core\Database\Db;
+use App\Core\Http\ResponseCookies;
+use App\Core\Shared\Permissions;
+use App\Core\Support\Crypto;
+use App\Models\InstallationState;
+use App\Models\Membership;
+use App\Models\Session;
+use App\Models\Tenant;
+use App\Models\User;
+use Closure;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Symfony\Component\HttpFoundation\Cookie;
+
+/** Sessão no servidor: cookie opaco de 256 bits, com apenas o sha256 gravado no banco. */
+class SessionService
+{
+    public const SESSION_COOKIE = 'orvya_sid';
+
+    public const CSRF_COOKIE = 'orvya_csrf';
+
+    public const PARENT_COOKIE = 'orvya_sid_parent';
+
+    public const PARENT_PATH = '/api/v1/superadmin/impersonation';
+
+    private const SLIDING_MS = 12 * 3600 * 1000;
+
+    private const ABSOLUTE_REMEMBER_MS = 30 * 24 * 3600 * 1000;
+
+    private const ABSOLUTE_DEFAULT_MS = 24 * 3600 * 1000;
+
+    public static function secureCookies(): bool
+    {
+        return str_starts_with((string) config('orvya.app_url'), 'https://');
+    }
+
+    /**
+     * @param array{userId: string, tenantId?: string|null, remember?: bool, kind?: string, impersonation?: array{by: string, mode: string, reason?: string|null, endsAt: Carbon, parentSessionId?: string|null}} $data
+     * @param (Closure(Closure(): void): void)|null $deferCookie fluxos em transação só publicam o cookie após o commit
+     */
+    public function create(Request $req, array $data, ?Closure $deferCookie = null): Session
+    {
+        $token = Crypto::token(32);
+        $now = Carbon::now();
+        $remember = ! empty($data['remember']);
+        $absolute = $now->copy()->addMilliseconds($remember ? self::ABSOLUTE_REMEMBER_MS : self::ABSOLUTE_DEFAULT_MS);
+        $sliding = $now->copy()->addMilliseconds(self::SLIDING_MS);
+        $impersonation = $data['impersonation'] ?? null;
+
+        $session = Session::admin()->create([
+            'id' => Crypto::sha256($token),
+            'kind' => $data['kind'] ?? 'APP',
+            'userId' => $data['userId'],
+            'tenantId' => $data['tenantId'] ?? null,
+            'remember' => $remember,
+            'ip' => $req->ip(),
+            'userAgent' => mb_substr((string) $req->header('user-agent', ''), 0, 300),
+            'expiresAt' => $impersonation ? $impersonation['endsAt'] : $sliding->min($absolute),
+            'absoluteExpiresAt' => $impersonation ? $impersonation['endsAt'] : $absolute,
+            'impersonatedBy' => $impersonation['by'] ?? null,
+            'impersonationMode' => $impersonation['mode'] ?? null,
+            'impersonationReason' => $impersonation['reason'] ?? null,
+            'impersonationEndsAt' => $impersonation['endsAt'] ?? null,
+            'parentSessionId' => $impersonation['parentSessionId'] ?? null,
+        ]);
+
+        $writeCookie = function () use ($token, $remember) {
+            ResponseCookies::queue(new Cookie(self::SESSION_COOKIE, $token, $remember ? time() + (int) (self::ABSOLUTE_REMEMBER_MS / 1000) : 0, '/', null, self::secureCookies(), true, false, Cookie::SAMESITE_LAX));
+        };
+        if ($deferCookie) {
+            $deferCookie($writeCookie);
+        } else {
+            $writeCookie();
+        }
+
+        return $session;
+    }
+
+    public function idFromRequest(Request $req): ?string
+    {
+        $token = $req->cookies->get(self::SESSION_COOKIE);
+
+        return $token ? Crypto::sha256((string) $token) : null;
+    }
+
+    private function load(string $id): ?Session
+    {
+        return Session::admin()->with('user')->find($id);
+    }
+
+    public function resolve(Request $req): ?Session
+    {
+        $id = $this->idFromRequest($req);
+        if (! $id) {
+            return null;
+        }
+        $s = $this->load($id);
+        $now = Carbon::now();
+        if (! $s || $s->revokedAt || $s->expiresAt->lt($now) || $s->absoluteExpiresAt->lt($now) || ! $s->user->isActive) {
+            return null;
+        }
+        if ($s->impersonatedBy && ! $this->canImpersonate($s, $now)) {
+            return null;
+        }
+        if (! $s->impersonatedBy && $now->diffInMilliseconds($s->lastSeenAt, true) > 5 * 60 * 1000) {
+            $expiresAt = $now->copy()->addMilliseconds(self::SLIDING_MS)->min($s->absoluteExpiresAt);
+            Session::admin()->where('id', $id)->update(['lastSeenAt' => $now, 'expiresAt' => $expiresAt]);
+            $s->lastSeenAt = $now;
+            $s->expiresAt = $expiresAt;
+            $s->syncOriginal();
+        }
+
+        return $s;
+    }
+
+    public function clear(): void
+    {
+        ResponseCookies::queue(Cookie::create(self::SESSION_COOKIE)->withValue('')->withExpires(1)->withPath('/'));
+    }
+
+    public function canImpersonate(Session $s, Carbon $now): bool
+    {
+        if (! $s->impersonatedBy || ! $s->impersonationEndsAt || $s->impersonationEndsAt->lte($now)
+            || ! in_array($s->impersonationMode ?? '', ['READ_ONLY', 'READ_WRITE'], true)
+            || ($s->userId !== $s->impersonatedBy && $s->impersonationMode !== 'READ_ONLY')) {
+            return false;
+        }
+        $actor = User::admin()->find($s->impersonatedBy);
+        $firstAdmin = InstallationState::admin()->where('id', 1)->value('firstSuperAdminId');
+        $parent = $s->parentSessionId ? Session::admin()->find($s->parentSessionId) : null;
+        if (! $actor?->isActive) {
+            return false;
+        }
+        if ($s->parentSessionId && (! $parent || $parent->userId !== $actor->id || $parent->impersonatedBy
+            || $parent->kind !== 'APP' || $parent->revokedAt || $parent->expiresAt->lte($now) || $parent->absoluteExpiresAt->lte($now))) {
+            return false;
+        }
+        $access = ['platformAreas' => $actor->platformAreas ?? [], 'isPrimarySuperAdmin' => $firstAdmin === $actor->id];
+        $permission = $s->impersonationMode === 'READ_WRITE' ? 'platform.impersonate' : 'platform.impersonate.readonly';
+
+        return Permissions::hasPlatformPermission($actor->platformRole, $permission, $access) && Permissions::hasPlatformArea($access, 'CLIENTS');
+    }
+
+    /** Streams duram além de uma requisição: consulta a autorização atual. */
+    public function canStream(string $sessionId, string $userId, string $tenantId): bool
+    {
+        $s = $this->load($sessionId);
+        $now = Carbon::now();
+        if (! $s || $s->userId !== $userId || $s->tenantId !== $tenantId || $s->kind !== 'APP' || $s->revokedAt
+            || $s->expiresAt->lte($now) || $s->absoluteExpiresAt->lte($now) || ! $s->user->isActive) {
+            return false;
+        }
+        $tenant = Tenant::admin()->find($tenantId);
+        if (! $tenant || $tenant->deletedAt) {
+            return false;
+        }
+        if ($s->impersonatedBy) {
+            if (! $this->canImpersonate($s, $now)) {
+                return false;
+            }
+            if ($s->impersonatedBy === $userId) {
+                return true;
+            }
+        }
+        $member = Membership::admin()->where('tenantId', $tenantId)->where('userId', $userId)->first();
+        if (! $member || $member->status !== 'ACTIVE' || $member->isCustomerPortal) {
+            return false;
+        }
+        $blocked = $tenant->status === 'SUSPENDED' || $tenant->status === 'CANCELED'
+            || ($tenant->status === 'TRIAL' && $tenant->trialEndsAt && $tenant->trialEndsAt->lte($now));
+
+        return ! $blocked || $member->isAdmin;
+    }
+
+    /** @param list<string> $areas */
+    public function canPlatformStream(string $sessionId, string $userId, string $permission, array $areas): bool
+    {
+        $s = $this->load($sessionId);
+        $now = Carbon::now();
+        if (! $s || $s->userId !== $userId || $s->kind !== 'APP' || $s->impersonatedBy || $s->revokedAt
+            || $s->expiresAt->lte($now) || $s->absoluteExpiresAt->lte($now) || ! $s->user->isActive) {
+            return false;
+        }
+        $firstAdmin = InstallationState::admin()->where('id', 1)->value('firstSuperAdminId');
+        $access = ['platformAreas' => $s->user->platformAreas ?? [], 'isPrimarySuperAdmin' => $firstAdmin === $userId];
+        if (! Permissions::hasPlatformPermission($s->user->platformRole, $permission, $access)) {
+            return false;
+        }
+        foreach ($areas as $area) {
+            if (! Permissions::hasPlatformArea($access, $area)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    public function revoke(string $id): void
+    {
+        Session::admin()->where('id', $id)->whereNull('revokedAt')->update(['revokedAt' => Carbon::now()]);
+    }
+
+    public function revokeAllForUser(string $userId, ?string $exceptId = null): int
+    {
+        return Db::adminTx(function () use ($userId, $exceptId) {
+            $query = Session::admin()->where('userId', $userId)->whereNull('revokedAt');
+            if ($exceptId) {
+                $query->where('id', '!=', $exceptId);
+            }
+
+            return self::revokeSessions($query);
+        });
+    }
+
+    /**
+     * Revoga sob a mesma ordem User → Session das mudanças de credenciais, inclusive entre usuários.
+     * Chamar dentro de transação na conexão do `$sessions`.
+     *
+     * @param \Illuminate\Database\Eloquent\Builder<Session> $sessions
+     */
+    public static function revokeSessions($sessions): int
+    {
+        $targets = (clone $sessions)->get(['id', 'userId']);
+        if ($targets->isEmpty()) {
+            return 0;
+        }
+        $connection = $sessions->getModel()->getConnection();
+        $userIds = $targets->pluck('userId')->unique()->values()->all();
+        $connection->select('SELECT "id" FROM "User" WHERE "id" IN ('.implode(',', array_fill(0, count($userIds), '?')).') ORDER BY "id" FOR UPDATE', $userIds);
+
+        // Não incluir sessões surgidas durante a espera: seus usuários podem não estar travados.
+        return (clone $sessions)->whereIn('id', $targets->pluck('id')->all())->update(['revokedAt' => Carbon::now()]);
+    }
+
+    /** Rotina única de saída da impersonação, com o papel atual de quem operava. */
+    public function endImpersonation(Session $child, AuditService $audit, bool $withParent = false): void
+    {
+        $operator = User::admin()->find($child->impersonatedBy);
+        $ctx = Ctx::get();
+        $ctx->userId = $child->impersonatedBy;
+        $ctx->platformRole = $operator?->platformRole;
+        $ctx->impersonatedBy = null;
+        $ctx->impersonationMode = null;
+        $ctx->member = null;
+        $ids = $withParent && $child->parentSessionId ? [$child->id, $child->parentSessionId] : [$child->id];
+        Db::adminTx(function () use ($ids, $child, $audit, $withParent) {
+            self::revokeSessions(Session::admin()->whereIn('id', $ids)->whereNull('revokedAt'));
+            $after = ['durationSeconds' => (int) round(Carbon::now()->diffInSeconds($child->createdAt, true)), 'mode' => $child->impersonationMode];
+            if ($withParent) {
+                $after['parentRevoked'] = (bool) $child->parentSessionId;
+            }
+            $audit->log(['action' => 'tenant.impersonate.stop', 'entity' => 'Tenant', 'entityId' => $child->tenantId, 'tenantId' => $child->tenantId, 'after' => $after]);
+        });
+    }
+
+    /** Garante o cookie CSRF legível pela SPA (double-submit). */
+    public function ensureCsrf(Request $req): string
+    {
+        $ctx = Ctx::get();
+        $token = $req->cookies->get(self::CSRF_COOKIE) ?? $ctx->csrfToken;
+        if (! $token) {
+            $token = Crypto::token(24);
+            $ctx->csrfToken = $token;
+            ResponseCookies::queue(new Cookie(self::CSRF_COOKIE, $token, 0, '/', null, self::secureCookies(), false, false, Cookie::SAMESITE_STRICT));
+        }
+
+        return (string) $token;
+    }
+}
