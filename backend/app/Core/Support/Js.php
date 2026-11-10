@@ -131,33 +131,20 @@ final class Js
     }
 
     /**
-     * `new Date(s)` para os formatos ISO que o V8 aceita: devolve null quando o JS daria `Invalid Date`.
-     * Como o V8, aceita dia até 31 com transbordo (2026-02-30 → 2 de março) e 24:00. Data sem hora é UTC;
-     * data e hora sem fuso também é tratada como UTC (fuso do servidor do original). Outros formatos: null.
+     * `new Date(s)` do V8: devolve null quando o JS daria `Invalid Date`. Aceita o formato ISO (com transbordo de dia,
+     * 2026-02-30 → 2 de março, e 24:00) e os formatos do parser legado (`"0"` → 1º/1/2000, `"10/03/2026"` →
+     * 3 de outubro, `"Mar 5 2026"`), ver `V8DateParser`. Sem fuso, é UTC, o fuso do servidor do original.
      */
     public static function date(mixed $s): ?\Illuminate\Support\Carbon
     {
-        if (! is_string($s) || ! preg_match('/^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?(Z|[+-]\d{2}:\d{2})?)?$/D', $s, $m)) {
+        $ms = is_string($s) ? V8DateParser::parse($s) : null;
+        if ($ms === null) {
             return null;
         }
-        $month = isset($m[2]) && $m[2] !== '' ? (int) $m[2] : 1;
-        $day = isset($m[3]) && $m[3] !== '' ? (int) $m[3] : 1;
-        $hour = (int) ($m[4] ?? 0);
-        $minute = (int) ($m[5] ?? 0);
-        $second = (int) ($m[6] ?? 0);
-        $ms = isset($m[7]) && $m[7] !== '' ? (int) substr(str_pad($m[7], 3, '0'), 0, 3) : 0;
-        if ($month < 1 || $month > 12 || $day < 1 || $day > 31 || $hour > 24 || $minute > 59 || $second > 59
-            || ($hour === 24 && ($minute > 0 || $second > 0 || $ms > 0))) {
-            return null;
-        }
-        $timestamp = gmmktime($hour, $minute, $second, $month, $day, (int) $m[1]);
-        $zone = $m[8] ?? '';
-        if ($zone !== '' && $zone !== 'Z') {
-            $sign = $zone[0] === '-' ? -1 : 1;
-            $timestamp -= $sign * ((int) substr($zone, 1, 2) * 3600 + (int) substr($zone, 4, 2) * 60);
-        }
+        // Segundos e milissegundos inteiros: `createFromTimestampMs` passa por ponto flutuante e erra 1 ms perto de ±8,64e15.
+        $millis = (($ms % 1000) + 1000) % 1000;
 
-        return \Illuminate\Support\Carbon::createFromTimestampMs($timestamp * 1000 + $ms, 'UTC');
+        return \Illuminate\Support\Carbon::createFromTimestampUTC(intdiv($ms - $millis, 1000))->setMicrosecond($millis * 1000);
     }
 
     /** `date.toISOString()` para um timestamp em milissegundos. */
