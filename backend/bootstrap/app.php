@@ -31,8 +31,8 @@ $application = Application::configure(basePath: dirname(__DIR__))
             DatabaseMaintenance::class,
             ParseRequest::class,
         ]);
+        // Faixas confiáveis em config/trustedproxy.php (`TRUSTED_PROXIES`), lidas a cada requisição.
         $middleware->trustProxies(
-            at: ['127.0.0.0/8', '169.254.0.0/16', '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '::1/128', 'fc00::/7', 'fe80::/10'],
             headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_HOST | Request::HEADER_X_FORWARDED_PORT | Request::HEADER_X_FORWARDED_PROTO,
         );
         $middleware->group('api', [AuthGuard::class]);
