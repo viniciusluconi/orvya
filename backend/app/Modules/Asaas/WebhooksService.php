@@ -25,6 +25,12 @@ class WebhooksService
 {
     public const MAX_WEBHOOK_ATTEMPTS = 8;
 
+    /** Lease do processamento: o `sweep` retoma um evento `PROCESSING` sem renovação há mais que isso (REV-022). */
+    public const LEASE_SECONDS = 600;
+
+    /** Lease em segundos (os testes encurtam). */
+    public static int $leaseSeconds = self::LEASE_SECONDS;
+
     /** Formato das colunas timestamp(3): o token CAS precisa bater em milissegundos. */
     private const STAMP = 'Y-m-d H:i:s.v';
 
@@ -170,23 +176,26 @@ class WebhooksService
             return ['status' => WebhookEvent::admin()->where('id', $id)->value('status') ?? 'NOT_FOUND', 'skipped' => true];
         }
         $evt = WebhookEvent::admin()->findOrFail($id);
-        $owned = static fn () => WebhookEvent::admin()->where('id', $id)->where('status', 'PROCESSING')->where('attempts', $evt->attempts)->where('lastAttemptAt', $attemptAt);
+        $owned = static fn (string $token) => WebhookEvent::admin()->where('id', $id)->where('status', 'PROCESSING')->where('attempts', $evt->attempts)->where('lastAttemptAt', $token);
+        // A lease é renovada enquanto o handler roda (REV-022); o CAS final usa o `lastAttemptAt` vigente.
+        $lease = WebhookLease::start($id, (int) $evt->attempts, $attemptAt);
         try {
             $handler = $this->handlers[$evt->scope] ?? null;
             $result = $handler ? $handler($evt) : 'IGNORED';
-            $completed = $owned()->update(['status' => $result, 'processedAt' => self::stamp(), 'error' => null]);
-            if (! $completed) {
-                return ['status' => WebhookEvent::admin()->where('id', $id)->value('status') ?? 'NOT_FOUND', 'skipped' => true];
-            }
-
-            return ['status' => $result];
         } catch (Throwable $e) {
+            $token = $lease->stop();
             $msg = mb_substr($e->getMessage(), 0, 2000);
             $failed = $evt->attempts >= self::MAX_WEBHOOK_ATTEMPTS;
-            $owned()->update(['status' => $failed ? 'FAILED' : 'RECEIVED', 'error' => $msg]);
+            $owned($token)->update(['status' => $failed ? 'FAILED' : 'RECEIVED', 'error' => $msg]);
             Log::warning("[AsaasWebhooks] Webhook $id ({$evt->eventType}) falhou (tentativa {$evt->attempts}): $msg");
             throw $e;
         }
+        $completed = $owned($lease->stop())->update(['status' => $result, 'processedAt' => self::stamp(), 'error' => null]);
+        if (! $completed) {
+            return ['status' => WebhookEvent::admin()->where('id', $id)->value('status') ?? 'NOT_FOUND', 'skipped' => true];
+        }
+
+        return ['status' => $result];
     }
 
     /**
@@ -198,7 +207,7 @@ class WebhooksService
     {
         $now = Js::now();
         $receivedBefore = self::stamp($now - 2 * 60000);
-        $leaseBefore = self::stamp($now - 10 * 60000);
+        $leaseBefore = self::stamp($now - self::$leaseSeconds * 1000);
         $cursor = null;
         $n = 0;
         for (;;) {
