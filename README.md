@@ -101,10 +101,10 @@ O primeiro prepara o banco `orvya_test` (o mesmo contêiner Postgres, banco sepa
 
 - **Paridade com o original:** `tests/Feature/ParidadeContratosTest.php` compara os schemas PHP com as respostas dos schemas zod originais e a validação de URL com o parser WHATWG do Node, sem precisar de Node no CI. As fixtures ficam em `tests/Fixtures/zod-parity` e são regeneradas com `python3 scripts/tools/zod-parity/generate.py`.
 - **Relay de tempo real:** `node --test services/realtime/test.mjs`.
-- **Frontend:** o vitest não cabe no limite de memória do `web-dev`. Rode num contêiner descartável, montando também o site para o teste de ícones:
+- **Frontend:** o vitest não cabe no limite de memória do `web-dev`. Rode num contêiner descartável, montando também o site (teste de ícones) e o `infra/` (testes de nginx do `shared`):
 
 ```bash
-docker run --rm --memory 3g --volumes-from orvya-php-web-dev-1 -v "$PWD/website:/website:ro" -w /repo/apps/web node:22-bookworm-slim node_modules/.bin/vitest run --maxWorkers=1
+docker run --rm --memory 3g --volumes-from orvya-php-web-dev-1 -v "$PWD/website:/website:ro" -v "$PWD/infra:/infra:ro" -w /repo/apps/web node:22-bookworm-slim node_modules/.bin/vitest run --maxWorkers=1
 ```
 
 Matriz de cobertura (Docker em execução): `node scripts/tools/coverage.mjs`.

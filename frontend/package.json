@@ -7,20 +7,12 @@
     "node": ">=22"
   },
   "scripts": {
-    "dev": "node scripts/dev.mjs",
-    "dev:refresh": "node scripts/dev.mjs --reload",
-    "dev:setup": "node scripts/dev.mjs --setup",
-    "dev:seed": "node scripts/dev.mjs --seed",
-    "dev:reset": "node scripts/dev.mjs --reset",
-    "dev:test": "node --check scripts/dev.mjs && node --check apps/web/scripts/dev-server.mjs && node --test scripts/dev/*.test.mjs",
-    "build": "pnpm --filter @orvya/tokens build && pnpm --filter @orvya/shared build && pnpm --filter @orvya/api build && pnpm --filter @orvya/web build",
+    "dev": "pnpm --filter @orvya/web dev",
+    "dev:test": "node --check apps/web/scripts/dev-server.mjs",
+    "build": "pnpm --filter @orvya/tokens build && pnpm --filter @orvya/shared build && pnpm --filter @orvya/web build",
     "typecheck": "pnpm -r typecheck",
     "lint": "pnpm -r lint",
-    "test": "pnpm dev:test && pnpm -r --filter '!@orvya/e2e' test",
-    "e2e": "pnpm --filter @orvya/e2e test",
-    "db:migrate": "pnpm --filter @orvya/api prisma:migrate",
-    "seed": "pnpm --filter @orvya/api seed",
-    "seed:demo": "pnpm --filter @orvya/api seed:demo",
+    "test": "pnpm dev:test && pnpm -r test",
     "format": "prettier --write ."
   },
   "devDependencies": {

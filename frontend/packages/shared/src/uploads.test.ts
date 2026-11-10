@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { UPLOAD_MAX_FILE_BYTES, UPLOAD_MAX_TOTAL_BYTES, UPLOAD_PROXY_MAX_BYTES } from './uploads';
 
-const nginxDir = join(__dirname, '../../../infra/nginx');
+const nginxDir = join(__dirname, '../../../../infra/nginx');
 /** Configurações que encaminham /api/ para a API; o site institucional (1m) não recebe uploads. */
 const apiConfigs = readdirSync(nginxDir).filter((name) => name !== 'orvya.net.conf' && readFileSync(join(nginxDir, name), 'utf8').includes('location /api/'));
 
