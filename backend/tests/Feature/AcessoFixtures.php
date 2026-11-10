@@ -14,8 +14,6 @@ use App\Modules\Tenants\TenantsService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
-require_once __DIR__.'/AcessoDoubles.php';
-
 /** Fixtures dos testes de acesso: escritório provisionado como no `helpers.ts` e leitura dos e-mails sintéticos. */
 trait AcessoFixtures
 {
