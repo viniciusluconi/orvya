@@ -140,8 +140,9 @@ const SSE_HEADERS = {
 
 async function stream(req, res) {
   if (active >= MAX_STREAMS) {
-    res.writeHead(503, { 'content-type': 'application/json; charset=utf-8', 'retry-after': '15' });
-    res.end(JSON.stringify({ error: { code: 'STREAMS_BUSY', message: 'Há muitas conexões em tempo real abertas. Tente de novo em instantes.' } }));
+    // Como o pool PHP cheio (SseCapacity): um 503 faria o EventSource desistir de vez; o `retry` espalha as reconexões.
+    res.writeHead(200, SSE_HEADERS);
+    res.end(retryFrame(10000 + Math.floor(Math.random() * 10001)));
     return;
   }
   let auth;
