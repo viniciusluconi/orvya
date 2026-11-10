@@ -344,6 +344,10 @@ class DocumentsDocxTest extends TestCase
         foreach ($expected as $name => $value) {
             $this->assertSame($value, $v[$name], $name);
         }
+        // Pessoas do atendimento na ordem em que foram escolhidas, não na ordem em que o banco devolve as linhas.
+        $reversed = Consultation::admin()->create(['tenantId' => $tenantId, 'subject' => 'Ordem inversa', 'clientIds' => [$third->id, $company->id], 'responsibleId' => $user->id, 'createdById' => $user->id]);
+        $c->post('/documents/generated', ['consultationId' => $reversed->id] + $input)->assertStatus(201);
+        $this->assertSame('Carlos Lima e Empresa Alfa', $this->sent('/docx/fill')[1]['values']['Pessoas_atendidas']);
         // O valor da causa sai como moeda em pt-BR (o espaço depois de "R$" é o não separável do ICU).
         $this->assertSame('R$ 1.500,50', str_replace("\u{00A0}", ' ', $v['Valor_causa_processo']));
         // Vínculo inexistente ou responsável de fora do escritório é recusado no campo.

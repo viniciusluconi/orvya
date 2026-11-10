@@ -189,7 +189,9 @@ final class DocxValues
         }
 
         if ($consultation) {
-            $people = Contact::query()->whereIn('id', $consultation->clientIds)->whereNull('deletedAt')->pluck('name')->all();
+            // Na ordem em que as pessoas foram escolhidas no atendimento: a consulta não tem ORDER BY.
+            $names = Contact::query()->whereIn('id', $consultation->clientIds)->whereNull('deletedAt')->pluck('name', 'id')->all();
+            $people = array_values(array_filter(array_map(static fn (string $id) => $names[$id] ?? null, array_values(array_unique($consultation->clientIds))), static fn ($n) => $n !== null));
             $note = ConsultationNote::query()->where('consultationId', $consultation->id)->orderBy('occurredAt')->value('contentHtml');
             $set([
                 'Assunto_atendimento' => $consultation->subject,
