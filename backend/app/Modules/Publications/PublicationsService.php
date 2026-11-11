@@ -92,34 +92,58 @@ class PublicationsService
         ];
     }
 
+    /**
+     * O limite de nomes é uma regra sobre o conjunto de pesquisas ativas: a conferência e a gravação ficam na mesma
+     * transação, sob um bloqueio do escritório, para que cadastros e ativações simultâneos vejam o resultado um do outro.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $fn
+     * @return T
+     */
+    private function withNamesLock(callable $fn): mixed
+    {
+        $tenantId = Ctx::tenantId();
+
+        return Db::tx(static function () use ($fn, $tenantId) {
+            Db::app()->statement('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ["$tenantId:publication-names"]);
+
+            return $fn();
+        });
+    }
+
     public function createSearch(array $b): PublicationSearch
     {
-        if ($b['isActive']) {
-            $this->limits->assert('publicationNames', 1);
-        }
-        $this->validRecipients($b['recipientIds']);
-        $row = PublicationSearch::query()->create(['tenantId' => Ctx::tenantId(), 'activeFrom' => Carbon::now()->addHours(48)] + self::searchData($b));
-        $this->audit->log(['action' => 'publicationSearch.create', 'entity' => 'PublicationSearch', 'entityId' => $row->id, 'after' => $row]);
+        return $this->withNamesLock(function () use ($b) {
+            if ($b['isActive']) {
+                $this->limits->assert('publicationNames', 1);
+            }
+            $this->validRecipients($b['recipientIds']);
+            $row = PublicationSearch::query()->create(['tenantId' => Ctx::tenantId(), 'activeFrom' => Carbon::now()->addHours(48)] + self::searchData($b));
+            $this->audit->log(['action' => 'publicationSearch.create', 'entity' => 'PublicationSearch', 'entityId' => $row->id, 'after' => $row]);
 
-        return $row;
+            return $row;
+        });
     }
 
     public function updateSearch(string $id, array $b): PublicationSearch
     {
-        $row = PublicationSearch::query()->where('id', $id)->first();
-        if (! $row) {
-            throw Errors::notFound('Pesquisa não encontrada.');
-        }
-        if ($b['isActive'] && ! $row->isActive) {
-            $this->limits->assert('publicationNames', 1);
-        }
-        $this->validRecipients($b['recipientIds']);
-        $changedTerms = $row->name !== $b['name'] || $row->oabNumber !== $b['oabNumber'] || $row->oabUf !== $b['oabUf'];
-        $before = $row->toArray();
-        $row->update(self::searchData($b) + ($changedTerms ? ['activeFrom' => Carbon::now()->addHours(48)] : []));
-        $this->audit->log(['action' => 'publicationSearch.update', 'entity' => 'PublicationSearch', 'entityId' => $id, 'before' => $before, 'after' => $row]);
+        return $this->withNamesLock(function () use ($id, $b) {
+            $row = PublicationSearch::query()->where('id', $id)->first();
+            if (! $row) {
+                throw Errors::notFound('Pesquisa não encontrada.');
+            }
+            if ($b['isActive'] && ! $row->isActive) {
+                $this->limits->assert('publicationNames', 1);
+            }
+            $this->validRecipients($b['recipientIds']);
+            $changedTerms = $row->name !== $b['name'] || $row->oabNumber !== $b['oabNumber'] || $row->oabUf !== $b['oabUf'];
+            $before = $row->toArray();
+            $row->update(self::searchData($b) + ($changedTerms ? ['activeFrom' => Carbon::now()->addHours(48)] : []));
+            $this->audit->log(['action' => 'publicationSearch.update', 'entity' => 'PublicationSearch', 'entityId' => $id, 'before' => $before, 'after' => $row]);
 
-        return $row;
+            return $row;
+        });
     }
 
     public function deleteSearch(string $id): void
