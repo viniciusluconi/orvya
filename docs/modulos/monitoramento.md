@@ -29,6 +29,14 @@ Jobs e crons (opções iguais às do original): `monitors.search` (`monitor-sear
 
 `searchApi.datajud.enrich` aplica no Laravel as mesmas guardas de `enrichDatajud` (integração ligada e com chave, escritórios ativos com monitoramento) e chama `PlanLimitsService::monitoringQuota` para cada escritório antes de chamar o engine.
 
+`searchApi.publications` (`SearchApiJobs::capturePublications`, desde 11/11/2026) grava a situação de cada pesquisa em diários: o engine devolve `synced` e `failed`; as que falharam ficam com `PublicationSearch.lastError`/`lastErrorAt` (aviso e selo "Falha na captura" em Configurar publicações) e as lidas voltam ao normal. Sem resposta do engine, todas as pesquisas que a rodada leria (ativas e fora da carência de 48 h) ficam marcadas e o erro segue para a fila. A falha não avança `lastSyncAt`: o período é lido de novo na rodada seguinte (com a releitura de 7 dias), sem perder publicações.
+
+## Publicações: regras do servidor
+
+- **Limite de nomes** (`publicationNames`): cadastro e ativação de pesquisa conferem o limite e gravam na mesma transação, sob `pg_advisory_xact_lock("<tenantId>:publication-names")` (`PublicationsService::withNamesLock`). Pedidos simultâneos no limite: um passa, o outro recebe 402 `PLAN_LIMIT_REACHED` (`PublicationsConcorrenciaTest`). Pesquisa inativa não ocupa vaga. O downgrade acima do limite é recusado em `SubscriptionService::limitExcess`.
+- **Abrangência por estado** (`ONE_STATE`, `MANY_STATES`): o DJEN é consultado nos tribunais dos estados escolhidos e nos superiores (STJ, TST, TSE, STM; o STF não é consultado no DJEN), como a tela informa.
+- **Destinatários**: só membros ativos e que não são do portal. Ao salvar a pesquisa, a tela tira quem não está mais ativo (não aparece entre as opções e o servidor o recusaria).
+
 ## Critérios de conclusão
 
 - Mesmos caminhos, flags e validações: coberto por `SearchApiGatewayTest` (todas as rotas e métodos do engine) e `MonitorsTest`.
@@ -47,6 +55,8 @@ Resultado real, um arquivo por vez (`php artisan test tests/Feature/<Arquivo>.ph
 | `tests/Feature/PortalTest.php` | 4 aprovados, 27 asserções |
 
 `artisan route:list`: `lawsuit-monitors` 15, `superadmin/api-buscas` 24, `portal` 8.
+
+Em 11/11/2026 (revisão de integridade, `docs/modulos/revisoes/monitoramento.md`): `SearchApiGatewayTest` 12 aprovados, 154 asserções; `PublicationsTest` 17 e `PublicationsConcorrenciaTest` 2 (19 aprovados, 290 asserções); suíte completa do backend com 1240 aprovados.
 
 ## Divergências e limites
 
@@ -73,3 +83,5 @@ Resultado real, um arquivo por vez (`php artisan test tests/Feature/<Arquivo>.ph
 Situação conferida em 10/11/2026. Resolvido e retirado: a cópia `AdminCourtMovements` e a falta dos comandos de CLI (divergências 1 e 5). Também retirados (§14 da revisão funcional): os testes dos comandos `monitoring:round` e `monitoring:recover-alerts`, com e sem `--apply` (`MonitorsCliTest`), e a concorrência real de importação e de ativação, com dois processos e conferência em `pg_locks` (`MonitorsConcorrenciaTest`).
 
 - **Caminho real pelo engine sem teste de ponta a ponta.** *Risco:* depende de credenciais de tribunais, fora do escopo deste ambiente. *Próximo passo:* homologação com credenciais.
+- **Releitura semanal por OAB (`monitors.oab.weekly`) sem estado visível de falha.** A falha só vai ao log; nada se perde, porque `lastSyncAt` não avança e a semana seguinte relê o período. *Próximo passo:* decidir onde mostrar (a busca já concluída não tem campo próprio para isso).
+- **Ajuste de limite que vence** (`customLimits.publicationNames.expiresAt`) pode deixar mais pesquisas ativas que o plano; a captura não as corta. *Próximo passo:* regra de produto (desativar as excedentes ou só bloquear novas ativações, como hoje).
