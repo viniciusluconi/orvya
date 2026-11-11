@@ -53,7 +53,7 @@ final class PublicationRules
     /**
      * Datas (`YYYY-MM-DD`) não úteis para os anos informados, como conjunto.
      *
-     * @param list<int> $years
+     * @param  list<int>  $years
      * @return array<string, true>
      */
     public static function holidaySet(string $tenantId, array $years): array
@@ -96,7 +96,7 @@ final class PublicationRules
      * Extrai sugestões de atividades de uma publicação: "prazo de N dias" (dias úteis a partir da publicação, CPC art. 219)
      * e datas dd/mm/aaaa futuras (audiência quando o texto próximo menciona audiência).
      *
-     * @param array<string, true> $holidays
+     * @param  array<string, true>  $holidays
      * @return list<array<string, mixed>>
      */
     public static function suggestFromText(string $content, Carbon $publishedAt, array $holidays, ?Carbon $today = null): array

@@ -6,6 +6,7 @@ use App\Core\Services\StorageService;
 use App\Models\GlobalSetting;
 use App\Models\InstallationState;
 use App\Models\PlanPrice;
+use Database\Seeders\GlobalSeeder;
 use Illuminate\Console\Command;
 
 /** Prepara o banco de testes (orvya_test): esquema, RLS, catálogos, instalação concluída e o bucket dos testes de arquivo. Idempotente. */
@@ -24,8 +25,8 @@ class TestDbCommand extends Command
         }
         $this->call('orvya:migrate');
         $this->call('orvya:rls');
-        if (class_exists(\Database\Seeders\GlobalSeeder::class)) {
-            $this->call('db:seed', ['--class' => \Database\Seeders\GlobalSeeder::class, '--database' => 'admin', '--force' => true]);
+        if (class_exists(GlobalSeeder::class)) {
+            $this->call('db:seed', ['--class' => GlobalSeeder::class, '--database' => 'admin', '--force' => true]);
         }
         InstallationState::upsertOne(['id' => 1], ['completedAt' => now()], ['completedAt' => now(), 'installTokenHash' => null], 'admin');
         GlobalSetting::upsertOne(['key' => 'signup.enabled'], ['value' => true], ['value' => true], 'admin');

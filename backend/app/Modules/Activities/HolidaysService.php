@@ -68,7 +68,7 @@ class HolidaysService
     /**
      * Datas 'YYYY-MM-DD' não úteis (feriados) para os anos informados, como conjunto indexado por data.
      *
-     * @param list<int> $years
+     * @param  list<int>  $years
      * @return array<string, true>
      */
     public function holidaySet(array $years, ?string $tenantId = null): array
@@ -94,7 +94,7 @@ class HolidaysService
     /**
      * Calcula as datas dos passos de um workflow (dias úteis consideram feriados nacionais + do escritório).
      *
-     * @param iterable<array{offsetSign: int, offsetDays: int, businessDays: bool, baseDate: string}> $steps
+     * @param  iterable<array{offsetSign: int, offsetDays: int, businessDays: bool, baseDate: string}>  $steps
      * @return list<string>
      */
     public function computeDates(iterable $steps, ?string $activityDate, ?string $today = null): array

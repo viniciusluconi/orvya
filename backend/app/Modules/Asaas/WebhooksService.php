@@ -83,8 +83,8 @@ class WebhooksService
     /**
      * Persiste o evento; duplicado → `['duplicate' => true]` sem reprocessar.
      *
-     * @param array{scope: string, provider?: string, tenantId?: ?string, accountId?: ?string, payload: mixed} $input
-     * @param array{inline?: bool|string} $opts `inline`: true processa após a resposta; 'await' processa agora; false só enfileira
+     * @param  array{scope: string, provider?: string, tenantId?: ?string, accountId?: ?string, payload: mixed}  $input
+     * @param  array{inline?: bool|string}  $opts  `inline`: true processa após a resposta; 'await' processa agora; false só enfileira
      * @return array{duplicate: bool, id: ?string}
      */
     public function ingest(array $input, array $opts = ['inline' => true]): array
@@ -210,7 +210,7 @@ class WebhooksService
         $leaseBefore = self::stamp($now - self::$leaseSeconds * 1000);
         $cursor = null;
         $n = 0;
-        for (;;) {
+        for (; ;) {
             $query = WebhookEvent::admin()->where(static function ($q) use ($receivedBefore, $leaseBefore) {
                 $q->where(static fn ($a) => $a->where('status', 'RECEIVED')->where('receivedAt', '<', $receivedBefore)->where('attempts', '<', self::MAX_WEBHOOK_ATTEMPTS))
                     ->orWhere(static fn ($a) => $a->where('status', 'PROCESSING')->where('lastAttemptAt', '<', $leaseBefore));

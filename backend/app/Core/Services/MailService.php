@@ -4,6 +4,7 @@ namespace App\Core\Services;
 
 use App\Core\Context\MemberCtx;
 use App\Core\Jobs\JobsService;
+use App\Core\Shared\NotificationPrefs;
 use App\Core\Shared\Permissions;
 use App\Models\Matter;
 use App\Models\Membership;
@@ -11,6 +12,7 @@ use App\Models\OutboundMessage;
 use App\Models\TeamMember;
 use App\Models\UserPreference;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
 use Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport;
@@ -73,7 +75,7 @@ class MailService
     /**
      * Só banco: pode participar do mesmo commit que o evento de domínio.
      *
-     * @param array{to: string, subject: string, html: string, text?: string, template?: string, tenantId?: string|null, authorization?: array{userId: string, matterId: string, prefKey: string}} $msg
+     * @param  array{to: string, subject: string, html: string, text?: string, template?: string, tenantId?: string|null, authorization?: array{userId: string, matterId: string, prefKey: string}}  $msg
      */
     public function persist(array $msg, string $connection = 'admin', ?string $dedupeKey = null): OutboundMessage
     {
@@ -120,7 +122,7 @@ class MailService
         $now = Carbon::now();
         $cursor = null;
         $queued = 0;
-        for (;;) {
+        for (; ;) {
             $rows = OutboundMessage::admin()->where('channel', 'EMAIL')
                 ->when($cursor, fn ($q) => $q->where(fn ($w) => $w->where('createdAt', '>', $cursor['createdAt'])->orWhere(fn ($e) => $e->where('createdAt', $cursor['createdAt'])->where('id', '>', $cursor['id']))))
                 ->where(function ($q) use ($now) {
@@ -182,8 +184,8 @@ class MailService
     /**
      * Envio síncrono (usado pelo teste de SMTP e pelo worker).
      *
-     * @param array<string, mixed> $msg
-     * @param array<string, mixed>|null $override
+     * @param  array<string, mixed>  $msg
+     * @param  array<string, mixed>|null  $override
      */
     public function deliver(array $msg, ?array $override = null): void
     {
@@ -195,7 +197,7 @@ class MailService
             $now = Carbon::now();
             $claim = OutboundMessage::admin()->where('id', $msg['outboundId'])->where('channel', 'EMAIL')->where('attempts', '<', self::MAX_MAIL_ATTEMPTS)
                 ->where(fn ($q) => $q->whereIn('status', ['QUEUED', 'FAILED'])->orWhere(fn ($w) => $w->where('status', 'SENDING')->where('lastAttemptAt', '<', $now->copy()->subMilliseconds(self::MAIL_LEASE_MS))))
-                ->update(['status' => 'SENDING', 'attempts' => \Illuminate\Support\Facades\DB::raw('"attempts" + 1'), 'lastAttemptAt' => $now]);
+                ->update(['status' => 'SENDING', 'attempts' => DB::raw('"attempts" + 1'), 'lastAttemptAt' => $now]);
             if (! $claim) {
                 return;
             }
@@ -287,7 +289,7 @@ class MailService
         $matter = Matter::admin()->where('id', $matterId)->where('tenantId', $tenantId)->whereNull('deletedAt')->first();
         $preference = UserPreference::admin()->where('userId', $userId)->first(['notificationPrefs']);
         $prefs = is_array($preference?->notificationPrefs) ? ($preference->notificationPrefs['email'] ?? null) : null;
-        if (! $member || ! $matter || ! \App\Core\Shared\NotificationPrefs::emailPrefEnabled($prefs, $prefKey)) {
+        if (! $member || ! $matter || ! NotificationPrefs::emailPrefEnabled($prefs, $prefKey)) {
             return false;
         }
         if ($member->tenant->status === 'TRIAL' && $member->tenant->trialEndsAt && $member->tenant->trialEndsAt->lt(Carbon::now())) {

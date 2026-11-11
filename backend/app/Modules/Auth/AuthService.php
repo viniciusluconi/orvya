@@ -653,8 +653,8 @@ class AuthService
     /**
      * Ativa o vínculo do convite (uso único, atômico) e abre a sessão no escritório convidado.
      *
-     * @param array<string, mixed>|null $userData
-     * @param (Closure(): void)|null $check executado dentro da transação
+     * @param  array<string, mixed>|null  $userData
+     * @param  (Closure(): void)|null  $check  executado dentro da transação
      * @return array{redirectTo: string}
      */
     public function activateInvite(Request $req, Membership $m, ?array $userData, ?Closure $check = null): array
@@ -834,7 +834,7 @@ class AuthService
     /**
      * Nenhuma identidade ou sessão é criada antes da confirmação do código.
      *
-     * @param array{officeName: string, user: array<string, mixed>} $input
+     * @param  array{officeName: string, user: array<string, mixed>}  $input
      * @return array{token: string, email: string, expiresAt: Carbon, resendAt: Carbon}
      */
     public function beginOfficeSignup(array $input): array
@@ -931,6 +931,7 @@ class AuthService
                 $sessionId = $this->sessions->idFromRequest($req);
                 $session = $sessionId ? Session::admin()->find($sessionId) : null;
                 $hasSession = $session?->userId === $identity->id && $session->tenantId === $pending->completedTenantId && ! $session->revokedAt && $session->expiresAt->gt(Carbon::now());
+
                 return [
                     'userId' => $pending->completedUserId, 'tenantId' => $pending->completedTenantId, 'sessionId' => $hasSession ? $session->id : null,
                     'redirectTo' => $hasSession ? '/app/workspace' : '/login?signup=confirmed',
@@ -984,7 +985,7 @@ class AuthService
     /**
      * O Google já verificou o e-mail; o estado OAuth protegido fornece a identidade.
      *
-     * @param array{officeName: string, user: array<string, mixed>} $input
+     * @param  array{officeName: string, user: array<string, mixed>}  $input
      * @return array{redirectTo: string}
      */
     public function completeGoogleOfficeSignup(Request $req, array $input): array
@@ -1029,7 +1030,7 @@ class AuthService
     }
 
     /**
-     * @param array{officeName: string, user: array<string, mixed>} $input
+     * @param  array{officeName: string, user: array<string, mixed>}  $input
      * @return array{user: User, tenant: Tenant}
      */
     private function provisionOffice(array $input, ?string $claimedUserId = null): array

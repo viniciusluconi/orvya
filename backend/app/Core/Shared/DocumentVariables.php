@@ -206,7 +206,7 @@ final class DocumentVariables
      * começo ou no fim, como em "Procuração - "), espaços e quebras de linha viram um espaço só. `${…}` que não é variável
      * de título fica como está.
      *
-     * @param array<string, string> $values
+     * @param  array<string, string>  $values
      */
     public static function resolveTitleVariables(string $title, array $values): string
     {

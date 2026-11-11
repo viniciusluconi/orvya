@@ -6,6 +6,7 @@ use App\Core\Context\Ctx;
 use App\Core\Context\RequestCtx;
 use App\Core\Database\Db;
 use App\Core\Jobs\JobsService;
+use App\Core\Shared\Schemas\Common;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -87,7 +88,7 @@ class RobustezReviewTest extends TestCase
     /** ROB-01: `number_format` (PHP) × `Number.prototype.toFixed(2)` (original) para valores enviados como número. */
     public function test_money_numerico_arredonda_como_tofixed(): void
     {
-        $schema = \App\Core\Shared\Schemas\Common::money();
+        $schema = Common::money();
         $expected = [[1.005, '1.00'], [2.675, '2.67'], [1.015, '1.01'], [0.285, '0.28']];
         $got = [];
         foreach ($expected as [$in]) {

@@ -62,7 +62,7 @@ final class BcbSgs
      * Lê a série `code` entre `from` e `to` (inclusive), em janelas de até 5 anos (diárias, reduzidas à metade quando a fonte responde 4xx)
      * ou 10 anos (mensais); 404 numa janela mínima ou mensal = sem dados.
      *
-     * @param array{daily: bool} $options
+     * @param  array{daily: bool}  $options
      * @return array{rows: list<array{date: string, value: string}>, requestUrl: string, payloadSha256: string, sourceRef: string}
      */
     public static function fetchSgs(int $code, string $from, string $to, array $options): array

@@ -3,21 +3,25 @@
 namespace Tests\Feature;
 
 use App\Core\Context\Ctx;
+use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
 use App\Core\Jobs\JobHandle;
 use App\Core\Jobs\JobsService;
+use App\Core\Services\EventsService;
+use App\Core\Services\MailService;
 use App\Core\Shared\Matters;
 use App\Core\Shared\Validators;
 use App\Models\Alert;
 use App\Models\Court;
+use App\Models\FeatureFlag;
 use App\Models\LawsuitMonitor;
 use App\Models\Matter;
 use App\Models\MatterParty;
 use App\Models\Membership;
 use App\Models\MonitoringTarget;
 use App\Models\Movement;
-use App\Models\Publication;
 use App\Models\ProcessMonitoring;
+use App\Models\Publication;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Modules\Alerts\AlertsService;
@@ -25,8 +29,12 @@ use App\Modules\Matters\CourtDataProvider;
 use App\Modules\Matters\MockCourtDataProvider;
 use App\Modules\Monitors\MonitoringSchedule;
 use App\Modules\Monitors\MonitorsService;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use RuntimeException;
 use Tests\ApiClient;
 use Tests\TestCase;
@@ -155,7 +163,7 @@ class MonitorsTest extends TestCase
     {
         ['client' => $client] = $this->createTenantWithOwner();
         $body = ['mode' => 'CNJ', 'cnjNumbers' => self::number()];
-        $key = (string) \Illuminate\Support\Str::uuid();
+        $key = (string) Str::uuid();
         $a = $client->post('/lawsuit-monitors', $body, ['Idempotency-Key' => $key]);
         $b = $client->post('/lawsuit-monitors', $body, ['Idempotency-Key' => $key]);
         $this->assertSame(202, $a->status(), $a->getContent());
@@ -298,7 +306,7 @@ class MonitorsTest extends TestCase
         try {
             Ctx::runAsTenant($client->tenantId, fn () => $this->app->make(MonitorsService::class)->runSearch($id, 0, $job), ['userId' => $client->userId]);
             $this->fail('Deveria repassar a falha para nova tentativa.');
-        } catch (\App\Core\Errors\AppError $e) {
+        } catch (AppError $e) {
             $this->assertSame('UPSTREAM_ERROR', $e->errorCode);
         }
         $this->assertSame('RUNNING', LawsuitMonitor::admin()->find($id)->status);
@@ -322,8 +330,8 @@ class MonitorsTest extends TestCase
         $bad = $client->post('/lawsuit-monitors', ['mode' => 'MODALITY', 'modalityId' => 'djen.oab', 'parameters' => ['numero' => 'abc', 'uf' => 'SP']]);
         $this->assertSame(422, $bad->status());
         $this->assertSame('parameters.numero', $bad->json('error.details.fieldErrors.0.path'));
-        Http::swap(new \Illuminate\Http\Client\Factory);
-        \Illuminate\Support\Facades\Cache::flush();
+        Http::swap(new Factory);
+        Cache::flush();
         $this->fakeCatalog('disabled');
         $off = $client->post('/lawsuit-monitors', ['mode' => 'OAB_BATCH', 'oabNumber' => '123456', 'oabUf' => 'SP']);
         $this->assertSame('SEARCH_UNAVAILABLE', $off->json('error.code'), $off->getContent());
@@ -375,12 +383,12 @@ class MonitorsTest extends TestCase
     public function test_flag_desativada(): void
     {
         ['client' => $client, 'tenant' => $tenant] = $this->createTenantWithOwner();
-                $flag = \App\Models\FeatureFlag::admin()->find('lawsuitSearch');
+        $flag = FeatureFlag::admin()->find('lawsuitSearch');
         $original = $flag?->tenantOverrides;
         if ($flag) {
-            \App\Models\FeatureFlag::admin()->where('key', 'lawsuitSearch')->update(['tenantOverrides' => json_encode(array_merge(is_array($original) ? $original : [], [$tenant->id => false]))]);
+            FeatureFlag::admin()->where('key', 'lawsuitSearch')->update(['tenantOverrides' => json_encode(array_merge(is_array($original) ? $original : [], [$tenant->id => false]))]);
         } else {
-            \App\Models\FeatureFlag::admin()->create(['key' => 'lawsuitSearch', 'enabledGlobal' => true, 'tenantOverrides' => [$tenant->id => false]]);
+            FeatureFlag::admin()->create(['key' => 'lawsuitSearch', 'enabledGlobal' => true, 'tenantOverrides' => [$tenant->id => false]]);
         }
         try {
             $response = $client->post('/lawsuit-monitors', ['mode' => 'CNJ', 'cnjNumbers' => self::number()]);
@@ -388,9 +396,9 @@ class MonitorsTest extends TestCase
             $this->assertSame('FEATURE_DISABLED', $response->json('error.code'));
         } finally {
             if ($flag) {
-                \App\Models\FeatureFlag::admin()->where('key', 'lawsuitSearch')->update(['tenantOverrides' => json_encode($original ?? new \stdClass)]);
+                FeatureFlag::admin()->where('key', 'lawsuitSearch')->update(['tenantOverrides' => json_encode($original ?? new \stdClass)]);
             } else {
-                \App\Models\FeatureFlag::admin()->where('key', 'lawsuitSearch')->delete();
+                FeatureFlag::admin()->where('key', 'lawsuitSearch')->delete();
             }
         }
     }
@@ -518,7 +526,7 @@ class MonitorsTest extends TestCase
         $collect();
         $before = ProcessMonitoring::admin()->find($monitoring->id);
         $this->court->moves = static fn () => [self::HISTORY, self::FRESH];
-        $this->app->instance(AlertsService::class, new class($this->app->make(\App\Core\Services\EventsService::class), $this->app->make(\App\Core\Services\MailService::class)) extends AlertsService
+        $this->app->instance(AlertsService::class, new class($this->app->make(EventsService::class), $this->app->make(MailService::class)) extends AlertsService
         {
             public function notifyInTransaction(array|string $userIds, array $input, string $connection, array &$afterCommit): int
             {
@@ -536,7 +544,7 @@ class MonitorsTest extends TestCase
         $owner = $this->createTenantWithOwner();
         [$matter, $monitoring, $collect] = $this->monitored($owner);
         $this->court->moves = static function () use ($monitoring) {
-            ProcessMonitoring::admin()->where('id', $monitoring->id)->update(['requested' => false, 'generation' => \Illuminate\Support\Facades\DB::raw('"generation" + 1')]);
+            ProcessMonitoring::admin()->where('id', $monitoring->id)->update(['requested' => false, 'generation' => DB::raw('"generation" + 1')]);
 
             return [self::HISTORY];
         };
@@ -607,10 +615,10 @@ class MonitorsTest extends TestCase
     {
         ['tenant' => $tenant, 'user' => $user] = $this->createTenantWithOwner();
         $id = $this->seedFound($tenant->id, $user->id, [], ['status' => 'NOT_FOUND']);
-        Http::swap(new \Illuminate\Http\Client\Factory);
+        Http::swap(new Factory);
         Http::fake(['*/v1/court/admin/weeklyOabRerun' => Http::response(['result' => false])]);
         $this->assertSame(['searches' => 0, 'added' => 0], $this->jobs()->runNow('monitors.oab.weekly'));
-        Http::swap(new \Illuminate\Http\Client\Factory);
+        Http::swap(new Factory);
         Http::fake(['*/v1/court/admin/weeklyOabRerun' => Http::response(['result' => true])]);
         $result = $this->jobs()->runNow('monitors.oab.weekly');
         $this->assertGreaterThan(0, $result['searches']);

@@ -26,7 +26,7 @@ final class ChargeGatewayUtils
     /**
      * Hosts do provedor: o próprio domínio ou um subdomínio dele, sempre em https.
      *
-     * @param list<string> $hosts
+     * @param  list<string>  $hosts
      */
     public static function isProviderHost(string $url, array $hosts): bool
     {

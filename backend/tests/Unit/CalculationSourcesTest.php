@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use App\Core\Shared\Calc\Engine\Dec;
+use App\Modules\Calculations\CalculationRuntime;
 use App\Modules\Calculations\Connectors\B3;
 use App\Modules\Calculations\Connectors\BcbSgs;
 use App\Modules\Calculations\Connectors\BcbSite;
@@ -14,7 +15,6 @@ use App\Modules\Calculations\Connectors\SourceUnavailable;
 use App\Modules\Calculations\Derive;
 use App\Modules\Calculations\LruCache;
 use App\Modules\Calculations\Outbound;
-use App\Modules\Calculations\CalculationRuntime;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;

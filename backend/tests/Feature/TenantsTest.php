@@ -6,6 +6,7 @@ use App\Core\Context\Ctx;
 use App\Core\Database\Db;
 use App\Core\Errors\AppError;
 use App\Core\Shared\Validators;
+use App\Models\AuditLog;
 use App\Models\CostCenter;
 use App\Models\FinancialAccount;
 use App\Models\FinancialCategory;
@@ -263,7 +264,7 @@ class TenantsTest extends TestCase
         $this->assertSame(['limit' => 1, 'active' => 1, 'suspended' => 1, 'available' => 0], $service->monitoringQuota($tenant->id));
         $this->assertSame([false, true], ProcessMonitoring::admin()->where('tenantId', $tenant->id)->orderBy('enabledAt')->orderBy('id')->pluck('suspended')->all());
         $this->assertSame('SUSPENDED', Matter::admin()->find($b->id)->monitorStatus);
-        $this->assertSame('monitoring.capacity', \App\Models\AuditLog::admin()->where('tenantId', $tenant->id)->where('action', 'monitoring.capacity')->value('action'));
+        $this->assertSame('monitoring.capacity', AuditLog::admin()->where('tenantId', $tenant->id)->where('action', 'monitoring.capacity')->value('action'));
 
         // Aumentar a capacidade retoma o suspenso.
         $tenant->update(['customLimits' => ['monitoredLawsuits' => ['value' => 2]]]);
@@ -388,4 +389,3 @@ class TenantsTest extends TestCase
         }
     }
 }
-

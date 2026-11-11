@@ -42,7 +42,7 @@ class MembersService
      * Busca por nome só alcança quem aceitou; do convidado, valem o nome digitado aqui e o e-mail. A política de
      * User esconde o convidado do papel do escritório, então o e-mail dele é resolvido em `$invitedByEmail`.
      *
-     * @param list<string> $invitedByEmail
+     * @param  list<string>  $invitedByEmail
      */
     private static function memberSearch(string $term, array $invitedByEmail): Closure
     {
@@ -91,7 +91,7 @@ class MembersService
      * Os vínculos já vêm filtrados pelo escritório; o usuário é lido à parte porque a política de `User`
      * oculta convidados, e um `with` em relação obrigatória falharia nessas linhas. `view` decide o que sai.
      *
-     * @param Collection<int, Membership> $rows
+     * @param  Collection<int, Membership>  $rows
      * @return Collection<int, Membership>
      */
     private function withUsers(Collection $rows): Collection
@@ -139,7 +139,7 @@ class MembersService
     private function assertSeat(): void
     {
         ['limits' => $limits, 'usage' => $usage] = $this->limits->summary();
-        if ($usage['users'] + 1 > $limits['maxUsers']) {
+        if ($limits['maxUsers'] < $usage['users'] + 1) {
             throw Errors::planLimit(self::USER_LIMIT_MESSAGE, ['limit' => 'maxUsers', 'used' => $usage['users'], 'max' => $limits['maxUsers'], 'remaining' => max(0, $limits['maxUsers'] - $usage['users'])]);
         }
     }

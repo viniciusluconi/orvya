@@ -46,8 +46,8 @@ class EfiPixClient
     public static array $retryDelaysMs = [1000, 4000];
 
     /**
-     * @param array{clientId: string, clientSecret: string} $credentials
-     * @param string $pfx conteúdo binário do .p12
+     * @param  array{clientId: string, clientSecret: string}  $credentials
+     * @param  string  $pfx  conteúdo binário do .p12
      */
     public function __construct(
         private readonly array $credentials,
@@ -174,7 +174,7 @@ class EfiPixClient
     /**
      * Requisição HTTPS crua com o certificado; nunca segue redirecionamentos.
      *
-     * @param array<string, string> $headers
+     * @param  array<string, string>  $headers
      * @return array{status: int, text: string}
      */
     protected function send(string $method, string $url, array $headers, ?string $body = null): array
@@ -271,9 +271,9 @@ class EfiPixClient
     }
 
     /**
-     * @param 'GET'|'POST'|'PUT' $method
-     * @param array<string, mixed>|null $body
-     * @param array<string, string|int|float|bool|null> $query
+     * @param  'GET'|'POST'|'PUT'  $method
+     * @param  array<string, mixed>|null  $body
+     * @param  array<string, string|int|float|bool|null>  $query
      * @return array<string|int, mixed>
      */
     public function request(string $method, string $path, ?array $body = null, array $query = []): array

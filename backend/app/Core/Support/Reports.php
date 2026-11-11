@@ -3,6 +3,7 @@
 namespace App\Core\Support;
 
 use App\Core\Services\EngineClient;
+use App\Core\Shared\Money;
 use DateTimeInterface;
 use Illuminate\Support\Carbon;
 
@@ -13,8 +14,8 @@ final class Reports
      * Planilha com cabeçalho em negrito, larguras e formatos por coluna. Gravada linha a linha (`XlsxStream`): `$rows`
      * pode ser um gerador, para que a exportação não carregue todas as linhas de uma vez.
      *
-     * @param list<array{header: string, key: string, width?: int, type?: string}> $columns
-     * @param iterable<array<string, mixed>> $rows
+     * @param  list<array{header: string, key: string, width?: int, type?: string}>  $columns
+     * @param  iterable<array<string, mixed>>  $rows
      */
     public static function buildXlsx(string $sheetName, array $columns, iterable $rows): string
     {
@@ -63,7 +64,7 @@ final class Reports
 
     public static function fmtMoney(mixed $value): string
     {
-        return \App\Core\Shared\Money::formatBRL($value ?? 0);
+        return Money::formatBRL($value ?? 0);
     }
 
     public static function htmlToText(?string $html): string

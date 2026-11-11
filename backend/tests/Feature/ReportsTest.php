@@ -2,12 +2,15 @@
 
 namespace Tests\Feature;
 
+use App\Core\Database\Db;
+use App\Core\Errors\AppError;
 use App\Core\Support\Reports;
 use App\Models\Activity;
 use App\Models\Consultation;
 use App\Models\Contact;
 use App\Modules\Reports\ReportData;
 use App\Modules\Reports\ReportsService;
+use App\Modules\Tenants\TenantProvisioningService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -99,7 +102,7 @@ class ReportsTest extends TestCase
     public function test_relatorios_financeiros_com_permissao_respondem_sem_erro_interno(): void
     {
         ['client' => $c, 'tenant' => $tenant, 'user' => $user] = $this->createTenantWithOwner();
-        \App\Core\Database\Db::adminTx(fn () => app(\App\Modules\Tenants\TenantProvisioningService::class)->provision($tenant->id, $user->id));
+        Db::adminTx(fn () => app(TenantProvisioningService::class)->provision($tenant->id, $user->id));
         Http::fake(['*/v1/pdf/report' => Http::response('%PDF-1.4 relatório', 200, ['Content-Type' => 'application/pdf'])]);
         $c->get('/reports/cash-flow/count'.self::filters(['from' => '2026-01-01', 'to' => '2026-12-31']))->assertOk()->assertJsonPath('unit', 'meses');
         $c->get('/reports/cash-flow/print'.self::filters([]))->assertOk();
@@ -119,7 +122,7 @@ class ReportsTest extends TestCase
             try {
                 ReportsService::parseReportFilters($value);
                 $this->fail("Deveria recusar $value");
-            } catch (\App\Core\Errors\AppError $error) {
+            } catch (AppError $error) {
                 $this->assertSame(422, $error->status);
             }
         }

@@ -4,9 +4,9 @@ namespace Tests\Feature;
 
 use App\Core\Database\Db;
 use App\Models\Activity;
+use App\Models\Alert;
 use App\Models\Comment;
 use App\Models\Matter;
-use App\Modules\Activities\ActivitiesService;
 use ReflectionProperty;
 use Symfony\Component\Process\Process;
 use Tests\ApiClient;
@@ -87,7 +87,7 @@ class ActivitiesConcurrencyTest extends TestCase
      * Executa requisições em paralelo e só libera a trava depois de todas ficarem bloqueadas no banco.
      * Entram uma a uma porque um worker do `php -S` que aceita duas conexões juntas as atende em série.
      *
-     * @param list<\CurlHandle> $handles
+     * @param  list<\CurlHandle>  $handles
      * @return list<array{status: int, body: array}>
      */
     private function runBlocked(array $handles): array
@@ -291,7 +291,7 @@ class ActivitiesConcurrencyTest extends TestCase
             $run->wait();
         }
         @unlink($script);
-        $rows = \App\Models\Alert::admin()->where('tenantId', $tenant->id)->where('userId', $user->id)->get();
+        $rows = Alert::admin()->where('tenantId', $tenant->id)->where('userId', $user->id)->get();
         $this->assertCount(1, $rows);
         $this->assertCount(2, $rows[0]->movementIds);
     }

@@ -23,8 +23,8 @@ final class LoadProvider
     /**
      * Devolve o provedor e as versões usadas, gravadas no snapshot (`indexVersions`).
      *
-     * @param Closure(string, array<int, mixed>): list<object> $query consulta SQL (transação do chamador)
-     * @param list<string> $codes
+     * @param  Closure(string, array<int, mixed>): list<object>  $query  consulta SQL (transação do chamador)
+     * @param  list<string>  $codes
      * @return array{provider: InMemoryProvider, versions: array<string, int>}
      */
     public static function loadProvider(Closure $query, array $codes): array

@@ -65,7 +65,7 @@ class RlsCoberturaTest extends TestCase
         return $expr !== null && str_contains($expr, '"tenantId"') && str_contains($expr, "current_setting('app.tenant_id'");
     }
 
-    public function test_toda_tabela_com_tenantId_tem_rls_forcado_com_politica_por_escritorio_ou_fica_fechada(): void
+    public function test_toda_tabela_com_tenant_id_tem_rls_forcado_com_politica_por_escritorio_ou_fica_fechada(): void
     {
         $tables = self::tenantTables();
         $this->assertGreaterThan(60, count($tables), 'a consulta de catálogo não encontrou as tabelas de escritório');

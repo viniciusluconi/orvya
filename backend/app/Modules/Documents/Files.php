@@ -7,6 +7,7 @@ use App\Core\Support\Js;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Normalizer;
+use Psr\Http\Message\StreamInterface;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -155,7 +156,7 @@ final class Files
     /**
      * Faz o streaming de um objeto do storage como download.
      *
-     * @param array{body: \Psr\Http\Message\StreamInterface, contentType?: ?string, size?: ?int} $file
+     * @param  array{body: StreamInterface, contentType?: ?string, size?: ?int}  $file
      */
     public static function streamDownload(array $file, string $fileName, ?string $mime = null): StreamedResponse
     {

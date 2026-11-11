@@ -23,13 +23,23 @@ final class Db
         return Database::connection('owner');
     }
 
-    /** @template T @param callable(): T $fn @return T */
+    /**
+     * @template T
+     *
+     * @param  callable(): T  $fn
+     * @return T
+     */
     public static function tx(callable $fn): mixed
     {
         return self::app()->transaction(fn () => $fn());
     }
 
-    /** @template T @param callable(): T $fn @return T */
+    /**
+     * @template T
+     *
+     * @param  callable(): T  $fn
+     * @return T
+     */
     public static function adminTx(callable $fn): mixed
     {
         return self::admin()->transaction(fn () => $fn());

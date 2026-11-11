@@ -40,7 +40,7 @@ final class SourceHttp
     }
 
     /**
-     * @param array{jsonBody?: mixed, accept?: string} $options `jsonBody` envia POST; sem ele, GET. A B3 responde `""` a `Accept: application/json`.
+     * @param  array{jsonBody?: mixed, accept?: string}  $options  `jsonBody` envia POST; sem ele, GET. A B3 responde `""` a `Accept: application/json`.
      * @return array{status: int, body: string, url: string}
      */
     public static function fetchText(string $url, array $options = []): array

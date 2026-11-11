@@ -76,7 +76,7 @@ class SubscriptionService
      * `subscription.update` do original: grava pelo model (casts de JSON, decimais e datas) e aplica o incremento
      * atômico de `planVersion` quando pedido. Chamar dentro de `Db::adminTx` quando o original usa a transação.
      *
-     * @param array<string, mixed> $data
+     * @param  array<string, mixed>  $data
      */
     private static function saveSub(string $id, array $data): void
     {
@@ -268,7 +268,12 @@ class SubscriptionService
         return $pix;
     }
 
-    /** @template T @param callable(): T $fn @return T */
+    /**
+     * @template T
+     *
+     * @param  callable(): T  $fn
+     * @return T
+     */
     public function withLock(string $tenantId, callable $fn): mixed
     {
         $key = "lock:subscription:$tenantId";
@@ -307,8 +312,8 @@ class SubscriptionService
      * Grava/atualiza a PlatformInvoice a partir de uma cobrança do Asaas (idempotente por asaasPaymentId).
      * Usa a conexão administrativa: dentro de `Db::adminTx` participa da transação de quem chama.
      *
-     * @param Subscription|array{id: string, tenantId: string, cycle?: ?string} $sub
-     * @param array<string, mixed> $p
+     * @param  Subscription|array{id: string, tenantId: string, cycle?: ?string}  $sub
+     * @param  array<string, mixed>  $p
      */
     public function upsertInvoiceFromPayment(Subscription|array $sub, array $p, ?string $kind = null, ?string $description = null): PlatformInvoice
     {
@@ -472,7 +477,7 @@ class SubscriptionService
     /**
      * Prévia sem efeitos financeiros; o token vincula valores, vencimento e ambiente à conta.
      *
-     * @param array{planCode: string, cycle: string, couponCode?: ?string} $input
+     * @param  array{planCode: string, cycle: string, couponCode?: ?string}  $input
      */
     public function previewCheckout(array $input, ?string $tenantId = null, string $actor = 'TENANT'): array
     {
@@ -516,7 +521,7 @@ class SubscriptionService
     /**
      * POST /subscription/checkout — contratação pelo admin do escritório.
      *
-     * @param array<string, mixed> $input
+     * @param  array<string, mixed>  $input
      */
     public function checkout(array $input, ?string $tenantId = null, string $actor = 'TENANT'): array
     {
@@ -581,7 +586,7 @@ class SubscriptionService
             if ($price == 0) {
                 $now = Carbon::now();
                 Db::adminTx(function () use ($s, $plan, $cycle, $customPrice, $customer, $tenantId, $before, $now) {
-                    self::saveSub($s->id,[
+                    self::saveSub($s->id, [
                         'planId' => $plan->id, 'cycle' => $cycle, 'status' => 'ACTIVE', 'isComplimentary' => false, 'customPrice' => $customPrice, 'contractedPrice' => '0.00',
                         'planVersion' => self::planVersionUp(), 'billingType' => null, 'currentPeriodStart' => $now, 'currentPeriodEnd' => B::addCycle($now, $cycle),
                         'cancelAt' => null, 'canceledAt' => null, 'cancelReason' => null, 'pastDueSince' => null, 'dunningStage' => 0,
@@ -605,7 +610,7 @@ class SubscriptionService
             // Preferência local (PIX/BOLETO/CREDIT_CARD); createRemoteSubscription normaliza o envio ao Asaas.
             $billingType = Schemas::planBillingType($input['billingType'] ?? null);
             Db::adminTx(function () use ($s, $plan, $cycle, $price, $customPrice, $billingType, $customerId, $customer, $applied, $tenantId) {
-                self::saveSub($s->id,[
+                self::saveSub($s->id, [
                     'status' => 'PENDING_PAYMENT', 'planId' => $plan->id, 'cycle' => $cycle, 'contractedPrice' => B::fixed2($price), 'planVersion' => self::planVersionUp(),
                     'customPrice' => $customPrice, 'billingType' => $billingType, 'asaasSubscriptionId' => null, 'asaasCustomerId' => $customerId, 'billingCustomer' => $customer,
                     'currentPeriodStart' => null, 'currentPeriodEnd' => null, 'cancelAt' => null, 'canceledAt' => null, 'cancelReason' => null, 'isComplimentary' => false,
@@ -630,7 +635,7 @@ class SubscriptionService
             });
             ['remote' => $remote, 'first' => $first] = $this->createRemoteSubscription($gw, $this->load($tenantId), $plan, $cycle, $billingType, $customerId, $price);
             Db::adminTx(function () use ($s, $plan, $cycle, $billingType, $remote, $customPrice, $price, $tenantId, $before, $input, $applied) {
-                self::saveSub($s->id,[
+                self::saveSub($s->id, [
                     'planId' => $plan->id, 'cycle' => $cycle, 'billingType' => $billingType, 'asaasSubscriptionId' => $remote['id'], 'asaasStatus' => $remote['status'] ?? 'ACTIVE',
                     'isComplimentary' => false, 'customPrice' => $customPrice, 'contractedPrice' => B::fixed2($price), 'cancelAt' => null, 'canceledAt' => null,
                     'pendingPlanId' => null, 'pendingCycle' => null, 'pendingChangeAt' => null, 'lastAsaasOpAt' => Carbon::now(),
@@ -657,7 +662,7 @@ class SubscriptionService
         if (Js::truthy($remote['customer'] ?? null) && Js::truthy($s->asaasCustomerId) && $remote['customer'] !== $s->asaasCustomerId) {
             throw Errors::conflict('SUBSCRIPTION_OWNER_MISMATCH', 'A assinatura encontrada pertence a outra conta de cobrança.');
         }
-        self::saveSub($s->id,['asaasSubscriptionId' => $remote['id'], 'asaasStatus' => $remote['status'] ?? null]);
+        self::saveSub($s->id, ['asaasSubscriptionId' => $remote['id'], 'asaasStatus' => $remote['status'] ?? null]);
 
         return $this->load($s->tenantId);
     }
@@ -723,7 +728,7 @@ class SubscriptionService
                 }
                 $periodStart = $before['currentPeriodStart'] ?? null;
                 $periodEnd = $before['currentPeriodEnd'] ?? null;
-                self::saveSub($s->id,[
+                self::saveSub($s->id, [
                     'status' => $status, 'planId' => $plan->id, 'cycle' => $cycle, 'planVersion' => self::planVersionUp(), 'contractedPrice' => $contracted,
                     'customPrice' => $before['customPrice'] ?? null, 'isComplimentary' => $before['isComplimentary'] ?? false,
                     'asaasSubscriptionId' => null, 'asaasStatus' => null, 'lastAsaasOpAt' => $now,
@@ -805,7 +810,7 @@ class SubscriptionService
     }
 
     /**
-     * @param array{planCode: string, cycle: string, when?: string, customPrice?: ?string} $input
+     * @param  array{planCode: string, cycle: string, when?: string, customPrice?: ?string}  $input
      * @return array<string, mixed>
      */
     private function preparePlanChange(string $tenantId, array $input, string $actor): array
@@ -909,7 +914,7 @@ class SubscriptionService
      * `when` é derivado para o escritório; o Super Admin pode forçar NOW_NO_CHARGE e preço customizado.
      * Uso acima dos limites do novo plano não bloqueia a mudança (a prévia informa o excesso em `excess`).
      *
-     * @param array<string, mixed> $input
+     * @param  array<string, mixed>  $input
      */
     public function changePlan(string $tenantId, array $input, string $actor): array
     {
@@ -931,7 +936,7 @@ class SubscriptionService
                     $this->updateRemoteValue($this->asaas()->platform(), $s, $newPrice, $cycle, $plan, B::isoOf($at));
                 }
                 Db::adminTx(function () use ($s, $plan, $cycle, $at, $newPrice, $customPrice, $auditAction, $tenantId, $before, $when) {
-                    self::saveSub($s->id,['pendingPlanId' => $plan->id, 'pendingCycle' => $cycle, 'pendingChangeAt' => $at, 'pendingPrice' => B::fixed2($newPrice), 'pendingCustomPrice' => $customPrice]);
+                    self::saveSub($s->id, ['pendingPlanId' => $plan->id, 'pendingCycle' => $cycle, 'pendingChangeAt' => $at, 'pendingPrice' => B::fixed2($newPrice), 'pendingCustomPrice' => $customPrice]);
                     $this->audit->log(['action' => $auditAction, 'entity' => 'Subscription', 'entityId' => $s->id, 'tenantId' => $tenantId, 'before' => $before, 'after' => ['pendingPlan' => $plan->code, 'pendingCycle' => $cycle, 'at' => $at, 'when' => $when]]);
                 });
 
@@ -968,7 +973,7 @@ class SubscriptionService
             }
 
             Db::adminTx(function () use ($s, $plan, $cycle, $newPrice, $customPrice, $periodData, $auditAction, $tenantId, $before, $when, $prorationInvoice, $newMonthly, $curMonthly) {
-                self::saveSub($s->id,[
+                self::saveSub($s->id, [
                     'planId' => $plan->id, 'cycle' => $cycle, 'contractedPrice' => B::fixed2($newPrice), 'planVersion' => self::planVersionUp(),
                     'billingType' => Js::truthy($s->billingType) ? Schemas::planBillingType($s->billingType) : null, 'lastAsaasOpAt' => Carbon::now(), 'customPrice' => $customPrice,
                 ] + self::PENDING_CLEAR + $periodData);
@@ -1065,7 +1070,7 @@ class SubscriptionService
                 $this->updateRemoteValue($this->asaas()->platform(), $s, B::subscriptionValue($s, $s->plan), $s->cycle, $s->plan, B::isoOf($s->pendingChangeAt ?? $s->currentPeriodEnd) ?? B::todaySP());
             }
             Db::adminTx(function () use ($s, $tenantId) {
-                self::saveSub($s->id,self::PENDING_CLEAR);
+                self::saveSub($s->id, self::PENDING_CLEAR);
                 $this->audit->log(['action' => 'subscription.scheduled.cancel', 'entity' => 'Subscription', 'entityId' => $s->id, 'tenantId' => $tenantId, 'before' => ['pendingPlanId' => $s->pendingPlanId, 'pendingCycle' => $s->pendingCycle]]);
             });
 
@@ -1076,7 +1081,7 @@ class SubscriptionService
     /**
      * Cancelamento (doc 06 §A.5.3): ao fim do período (INACTIVE no Asaas) ou imediato (DELETE + cobranças em aberto).
      *
-     * @param array{when: string, reason: string, detail?: ?string} $input
+     * @param  array{when: string, reason: string, detail?: ?string}  $input
      */
     public function cancel(string $tenantId, array $input, ?string $expectedVersion = null): array
     {
@@ -1108,7 +1113,7 @@ class SubscriptionService
                     }
                 }
                 Db::adminTx(function () use ($s, $cancelAt, $reason, $tenantId) {
-                    self::saveSub($s->id,['cancelAt' => $cancelAt, 'cancelReason' => $reason, 'asaasStatus' => Js::truthy($s->asaasSubscriptionId) ? 'INACTIVE' : $s->asaasStatus, 'lastAsaasOpAt' => Carbon::now()] + self::PENDING_CLEAR);
+                    self::saveSub($s->id, ['cancelAt' => $cancelAt, 'cancelReason' => $reason, 'asaasStatus' => Js::truthy($s->asaasSubscriptionId) ? 'INACTIVE' : $s->asaasStatus, 'lastAsaasOpAt' => Carbon::now()] + self::PENDING_CLEAR);
                     $this->audit->log(['action' => 'subscription.cancel', 'entity' => 'Subscription', 'entityId' => $s->id, 'tenantId' => $tenantId, 'before' => ['status' => $s->status], 'after' => ['when' => 'PERIOD_END', 'cancelAt' => $cancelAt], 'reason' => $reason]);
                 });
                 if ($cancelAt->lte(Carbon::now())) {
@@ -1170,7 +1175,7 @@ class SubscriptionService
             PlatformInvoice::admin()->findOrFail($inv->id)->update(['status' => 'CANCELED', 'canceledAt' => Carbon::now()]);
         }
         Db::adminTx(function () use ($s, $reason, $open) {
-            self::saveSub($s->id,[
+            self::saveSub($s->id, [
                 'status' => 'CANCELED', 'canceledAt' => Carbon::now(), 'cancelAt' => null, 'cancelReason' => $reason,
                 'asaasStatus' => Js::truthy($s->asaasSubscriptionId) ? 'INACTIVE' : null, 'lastAsaasOpAt' => Carbon::now(),
             ] + self::PENDING_CLEAR);
@@ -1223,7 +1228,7 @@ class SubscriptionService
                 }
             }
             Db::adminTx(function () use ($s, $tenantId) {
-                self::saveSub($s->id,['cancelAt' => null, 'cancelReason' => null, 'asaasStatus' => Js::truthy($s->asaasSubscriptionId) ? 'ACTIVE' : $s->asaasStatus, 'lastAsaasOpAt' => Carbon::now()]);
+                self::saveSub($s->id, ['cancelAt' => null, 'cancelReason' => null, 'asaasStatus' => Js::truthy($s->asaasSubscriptionId) ? 'ACTIVE' : $s->asaasStatus, 'lastAsaasOpAt' => Carbon::now()]);
                 $this->audit->log(['action' => 'subscription.cancel.undo', 'entity' => 'Subscription', 'entityId' => $s->id, 'tenantId' => $tenantId, 'before' => ['cancelAt' => $s->cancelAt]]);
             });
 
@@ -1234,7 +1239,7 @@ class SubscriptionService
     /**
      * Reativação (Super Admin): CANCELED/SUSPENDED → ativo; nova assinatura no Asaas quando há dados de cobrança.
      *
-     * @param array{planCode?: ?string, cycle?: ?string, graceDays?: int|float|null} $input
+     * @param  array{planCode?: ?string, cycle?: ?string, graceDays?: int|float|null}  $input
      */
     public function reactivate(string $tenantId, array $input): array
     {
@@ -1256,7 +1261,7 @@ class SubscriptionService
                 if (! $s->isComplimentary && $price > 0 && Js::truthy($customer['cpfCnpj'] ?? null)) {
                     $gw = $this->asaas()->platform();
                     $customerId = $this->ensureCustomer($gw, $s, $customer);
-                    self::saveSub($s->id,['asaasCustomerId' => $customerId]);
+                    self::saveSub($s->id, ['asaasCustomerId' => $customerId]);
                     $asaasSubscriptionId = $this->createRemoteSubscription($gw, $s, $plan, $cycle, Schemas::planBillingType($s->billingType), $customerId, $price)['remote']['id'];
                 } else {
                     $asaasSubscriptionId = null;
@@ -1270,7 +1275,7 @@ class SubscriptionService
             $graceDays = $input['graceDays'] ?? null;
             $graceUntil = Js::truthy($graceDays) ? Carbon::createFromTimestampMs($now->getTimestampMs() + (int) ($graceDays * 86400000))->utc() : null;
             Db::adminTx(function () use ($s, $status, $plan, $cycle, $price, $samePlan, $asaasSubscriptionId, $now, $graceUntil, $tenantId) {
-                self::saveSub($s->id,[
+                self::saveSub($s->id, [
                     'status' => $status, 'planId' => $plan->id, 'cycle' => $cycle, 'contractedPrice' => B::fixed2($price), 'customPrice' => $samePlan ? $s->customPrice : null,
                     'planVersion' => self::planVersionUp(), 'canceledAt' => null, 'cancelAt' => null, 'asaasSubscriptionId' => $asaasSubscriptionId,
                     'asaasStatus' => Js::truthy($asaasSubscriptionId) ? 'ACTIVE' : null,
@@ -1311,7 +1316,7 @@ class SubscriptionService
                 }
             }
             Db::adminTx(function () use ($s, $billingType, $remoteType, $tenantId) {
-                self::saveSub($s->id,['billingType' => $billingType, 'lastAsaasOpAt' => Carbon::now()]);
+                self::saveSub($s->id, ['billingType' => $billingType, 'lastAsaasOpAt' => Carbon::now()]);
                 PlatformInvoice::admin()->where('subscriptionId', $s->id)->whereNull('asaasPaymentId')->whereIn('status', ['PENDING', 'OVERDUE'])->update(['billingType' => $remoteType, 'updatedAt' => Carbon::now()]);
                 $this->audit->log(['action' => 'subscription.billingType', 'entity' => 'Subscription', 'entityId' => $s->id, 'tenantId' => $tenantId, 'before' => ['billingType' => $s->billingType], 'after' => ['billingType' => $billingType]]);
             });
@@ -1360,7 +1365,7 @@ class SubscriptionService
             $this->upsertInvoiceFromPayment($s, $p, 'SUBSCRIPTION', $this->description($s->plan, $s->cycle));
             $this->applyRemotePayment($p);
         }
-        self::saveSub($s->id,['asaasStatus' => $remote ? (! empty($remote['deleted']) ? 'INACTIVE' : ($remote['status'] ?? null)) : 'INACTIVE', 'lastSyncedAt' => Carbon::now()]);
+        self::saveSub($s->id, ['asaasStatus' => $remote ? (! empty($remote['deleted']) ? 'INACTIVE' : ($remote['status'] ?? null)) : 'INACTIVE', 'lastSyncedAt' => Carbon::now()]);
         $this->audit->log(['action' => 'subscription.sync', 'entity' => 'Subscription', 'entityId' => $s->id, 'tenantId' => $tenantId, 'after' => ['remoteStatus' => $remote['status'] ?? null, 'payments' => count($payments)]]);
 
         return $this->subscriptionView($this->load($tenantId));
@@ -1438,7 +1443,7 @@ class SubscriptionService
                 $this->updateRemoteValue($this->asaas()->platform(), $s, $value, $s->cycle, $s->plan, B::isoOf($at));
             }
             Db::adminTx(function () use ($s, $planId, $at, $value, $runId, $tenantId) {
-                self::saveSub($s->id,['pendingPlanId' => $planId, 'pendingCycle' => $s->cycle, 'pendingChangeAt' => $at, 'pendingPrice' => B::fixed2($value), 'pendingCustomPrice' => null]);
+                self::saveSub($s->id, ['pendingPlanId' => $planId, 'pendingCycle' => $s->cycle, 'pendingChangeAt' => $at, 'pendingPrice' => B::fixed2($value), 'pendingCustomPrice' => null]);
                 $this->audit->log(['action' => 'subscription.reprice.schedule', 'entity' => 'Subscription', 'entityId' => $s->id, 'tenantId' => $tenantId, 'after' => ['runId' => $runId, 'value' => B::fixed2($value), 'effectiveAt' => $at]]);
             });
 
@@ -1473,7 +1478,7 @@ class SubscriptionService
                         $this->updateRemoteValue($this->asaas()->platform(), $full, $value, $cycle, $plan, B::isoOf($full->pendingChangeAt));
                     }
                     Db::adminTx(function () use ($full, $plan, $cycle, $value) {
-                        self::saveSub($full->id,[
+                        self::saveSub($full->id, [
                             'planId' => $plan->id, 'cycle' => $cycle, 'contractedPrice' => B::fixed2($value), 'planVersion' => self::planVersionUp(),
                             'customPrice' => $full->pendingCustomPrice, 'lastAsaasOpAt' => Carbon::now(),
                         ] + self::PENDING_CLEAR);
@@ -1541,7 +1546,7 @@ class SubscriptionService
                             return false;
                         }
                         if ($freeFallback && $current->subscription) {
-                            self::saveSub($current->subscription->id,[
+                            self::saveSub($current->subscription->id, [
                                 'planId' => $fallback->id, 'cycle' => 'MONTHLY', 'status' => 'ACTIVE', 'isComplimentary' => false, 'customPrice' => null, 'contractedPrice' => '0.00',
                                 'planVersion' => self::planVersionUp(),
                             ] + self::PENDING_CLEAR);

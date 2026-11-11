@@ -2,14 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Core\Context\Ctx;
 use App\Models\OutboundMessage;
-use App\Models\Plan;
 use App\Models\PlanPrice;
 use App\Models\PlatformInvoice;
 use App\Models\ReconciliationItem;
 use App\Models\ReconciliationRun;
 use App\Models\Subscription;
-use App\Models\Tenant;
+use App\Models\WebhookEvent;
 use App\Modules\Asaas\AsaasService;
 use App\Modules\Subscription\BillingEventsService;
 use App\Modules\Subscription\BillingUtil as B;
@@ -18,8 +18,6 @@ use App\Modules\Subscription\InvoicesAdminService;
 use App\Modules\Subscription\MetricsService;
 use App\Modules\Subscription\ReconcileService;
 use App\Modules\Subscription\SubscriptionService;
-use App\Models\User;
-use App\Models\WebhookEvent;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
@@ -507,9 +505,9 @@ class SubscriptionTest extends TestCase
         $evt = new WebhookEvent;
         $evt->payload = ['subscription' => ['id' => 'nao-existe']];
         $evt->eventType = 'SUBSCRIPTION_UPDATED';
-        \App\Core\Context\Ctx::get()->userId = 'operador';
+        Ctx::get()->userId = 'operador';
         $this->assertSame('IGNORED', $service->handle($evt));
-        $this->assertSame('operador', \App\Core\Context\Ctx::get()->userId);
+        $this->assertSame('operador', Ctx::get()->userId);
     }
 
     public function test_datas_de_renovacao_respeitam_fevereiro_e_bissextos(): void

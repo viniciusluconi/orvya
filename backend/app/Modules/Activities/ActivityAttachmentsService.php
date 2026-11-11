@@ -71,8 +71,8 @@ class ActivityAttachmentsService
     /**
      * `completing`: documentos enviados no diálogo de conclusão, permitidos a quem pode concluir a atividade.
      *
-     * @param list<UploadFile> $files
-     * @param array{completing?: bool, key?: ?string} $opts
+     * @param  list<UploadFile>  $files
+     * @param  array{completing?: bool, key?: ?string}  $opts
      */
     public function upload(string $activityId, array $files, array $opts = []): mixed
     {

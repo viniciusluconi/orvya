@@ -47,6 +47,7 @@ class HealthController extends Controller
         if (in_array(false, $checks, true)) {
             throw new AppError(503, 'NOT_READY', 'Dependências indisponíveis', $checks);
         }
+
         // A troca de banco mantém o processo de pé (o healthcheck não pode derrubá-lo), mas as demais rotas
         // respondem 503. O deploy confere este campo para não declarar saudável uma instalação em manutenção.
         return ['status' => 'ready', 'checks' => $checks, 'maintenance' => self::databaseMaintenance()];

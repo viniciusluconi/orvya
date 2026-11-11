@@ -10,6 +10,7 @@ use App\Models\AuditLog;
 use App\Models\Membership;
 use App\Models\PasswordResetToken;
 use App\Models\Session;
+use App\Models\TaskList;
 use App\Models\User;
 use App\Models\UserPreference;
 use App\Modules\Auth\AuthService;
@@ -20,6 +21,7 @@ use Illuminate\Support\Facades\DB as Database;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Redis;
 use Mockery;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class AuthTest extends TestCase
@@ -441,7 +443,7 @@ class AuthTest extends TestCase
         $agent->post('/auth/switch-tenant', ['tenantId' => $b['tenant']->id])->assertStatus(204);
         $agent->get('/auth/me')->assertJsonPath('tenant.id', $b['tenant']->id);
         $this->assertSame($b['tenant']->id, User::admin()->where('id', $a['user']->id)->value('lastTenantId'));
-        $this->assertSame(1, \App\Models\TaskList::admin()->where('tenantId', $b['tenant']->id)->where('ownerId', $a['user']->id)->where('isDefault', true)->count());
+        $this->assertSame(1, TaskList::admin()->where('tenantId', $b['tenant']->id)->where('ownerId', $a['user']->id)->where('isDefault', true)->count());
         $outro = $this->escritorio();
         $agent->post('/auth/switch-tenant', ['tenantId' => $outro['tenant']->id])->assertStatus(404)->assertJsonPath('error.message', 'Escritório não encontrado.');
 
@@ -541,7 +543,7 @@ class AuthTest extends TestCase
         return [['reset'], ['logout']];
     }
 
-    #[\PHPUnit\Framework\Attributes\DataProvider('revogacoes')]
+    #[DataProvider('revogacoes')]
     public function test_troca_de_senha_respeita_revogacao_concluida_durante_a_verificacao(string $revogacao): void
     {
         [$agent, $user] = $this->operacaoComRevogacaoDuranteALeitura($revogacao);
@@ -554,7 +556,7 @@ class AuthTest extends TestCase
         $agent->get('/auth/me')->assertStatus(401);
     }
 
-    #[\PHPUnit\Framework\Attributes\DataProvider('revogacoes')]
+    #[DataProvider('revogacoes')]
     public function test_desconexao_do_google_respeita_revogacao_concluida_durante_a_verificacao(string $revogacao): void
     {
         [$agent, $user] = $this->operacaoComRevogacaoDuranteALeitura($revogacao);

@@ -215,7 +215,7 @@ class MattersService
     /**
      * Acrescenta a cada andamento as audiências criadas a partir dele, para o vínculo nas listas do processo.
      *
-     * @param list<array<string, mixed>> $movements
+     * @param  list<array<string, mixed>>  $movements
      * @return list<array<string, mixed>>
      */
     public function withLinkedHearings(string $matterId, array $movements): array
@@ -856,8 +856,8 @@ class MattersService
      * Avisos sobre o processo `matter` (inclusive excluído): só para vínculos ativos que o veem. Responsável de
      * atividade ou honorário não ganha acesso ao processo restrito, e o título iria no aviso.
      *
-     * @param list<string> $candidates
-     * @param array{category: string, title: string, body?: ?string, link?: ?string, important?: bool} $a
+     * @param  list<string>  $candidates
+     * @param  array{category: string, title: string, body?: ?string, link?: ?string, important?: bool}  $a
      */
     public function createAlerts(array $candidates, array $a, mixed $matter): void
     {

@@ -70,7 +70,7 @@ class DocumentsService
     /**
      * Garante que os vínculos informados existem no escritório.
      *
-     * @param array{matterId?: ?string, consultationId?: ?string, contactId?: ?string, responsibleId?: ?string} $l
+     * @param  array{matterId?: ?string, consultationId?: ?string, contactId?: ?string, responsibleId?: ?string}  $l
      */
     private function assertLinks(array $l): void
     {

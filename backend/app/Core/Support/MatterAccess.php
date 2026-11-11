@@ -5,6 +5,7 @@ namespace App\Core\Support;
 use App\Core\Context\Ctx;
 use App\Core\Context\MemberCtx;
 use App\Core\Shared\Permissions;
+use Illuminate\Contracts\Support\Arrayable;
 
 /** Visibilidade de processos em consultas SQL e em relações carregadas (core/matter-access.ts). */
 final class MatterAccess
@@ -63,7 +64,7 @@ final class MatterAccess
     /**
      * Rótulo do processo quando o usuário pode vê-lo, sem os campos de controle de acesso.
      *
-     * @param array<string, mixed>|object|null $matter
+     * @param  array<string, mixed>|object|null  $matter
      * @return array<string, mixed>|null
      */
     public static function visibleMatterLabel(mixed $matter): ?array
@@ -71,7 +72,7 @@ final class MatterAccess
         if (! $matter || ! Permissions::canViewMatter(Ctx::member(), $matter)) {
             return null;
         }
-        $label = is_array($matter) ? $matter : ($matter instanceof \Illuminate\Contracts\Support\Arrayable ? $matter->toArray() : get_object_vars($matter));
+        $label = is_array($matter) ? $matter : ($matter instanceof Arrayable ? $matter->toArray() : get_object_vars($matter));
         unset($label['visibility'], $label['createdById'], $label['responsibleId'], $label['teamId']);
 
         return $label;

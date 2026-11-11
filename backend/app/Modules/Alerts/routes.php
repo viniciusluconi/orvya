@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Alerts\AlertsController as A;
+use App\Modules\Alerts\RealtimeController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('alerts', [A::class, 'list']);
@@ -18,5 +19,5 @@ Route::delete('matters/{id}/hearing-suggestions/{movementId}/feedback', [A::clas
 Route::patch('alerts/{id}/important', [A::class, 'important']);
 Route::get('events/stream', [A::class, 'stream']);
 // Serviço de tempo real (services/realtime): rotas internas, com token, fora do contrato público (REV-001).
-Route::get('events/authorize', [\App\Modules\Alerts\RealtimeController::class, 'authorize']);
-Route::post('internal/realtime/check', [\App\Modules\Alerts\RealtimeController::class, 'check']);
+Route::get('events/authorize', [RealtimeController::class, 'authorize']);
+Route::post('internal/realtime/check', [RealtimeController::class, 'check']);

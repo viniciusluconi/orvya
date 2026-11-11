@@ -135,7 +135,7 @@ class DunningService
      * Relê a assinatura sob `FOR UPDATE` (a mesma trava do evento de pagamento) e avança um estágio.
      * Assim duas execuções não repetem avisos, e um pagamento confirmado antes não é sobrescrito pela suspensão.
      *
-     * @param array<string, mixed> $p
+     * @param  array<string, mixed>  $p
      * @return array{s: Subscription, oldest: PlatformInvoice, days: int, target: int}|null
      */
     private function locked(string $id, array $p, string $today): ?array

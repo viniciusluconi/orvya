@@ -27,7 +27,7 @@ interface CourtDataProvider
     /**
      * `$since`: só processos com comunicações a partir dessa data (releitura incremental).
      *
-     * @param array<string, mixed>|null $options
+     * @param  array<string, mixed>|null  $options
      * @return list<array<string, mixed>>
      */
     public function searchByOab(string $oabNumber, string $oabUf, ?string $courtCode = null, ?Carbon $since = null, ?array $options = null): array;

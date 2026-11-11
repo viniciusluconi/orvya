@@ -92,7 +92,7 @@ trait DocumentsHttpHarness
     /**
      * Corpo multipart montado à mão, para repetir nomes de campo como o navegador faz.
      *
-     * @param list<array{0: string, 1: string, 2?: string, 3?: string}> $parts nome e valor; ou nome, bytes, nome do arquivo e tipo
+     * @param  list<array{0: string, 1: string, 2?: string, 3?: string}>  $parts  nome e valor; ou nome, bytes, nome do arquivo e tipo
      * @return array{0: string, 1: string} corpo e Content-Type
      */
     private static function multipartBody(array $parts): array
@@ -155,7 +155,7 @@ trait DocumentsHttpHarness
      * Executa as requisições em paralelo e só libera a trava depois de todas ficarem bloqueadas no banco.
      * Entram uma a uma, na ordem dada: a primeira é a primeira da fila do bloqueio.
      *
-     * @param list<\CurlHandle> $handles
+     * @param  list<\CurlHandle>  $handles
      * @return list<array{status: int, body: array}>
      */
     private function runBlocked(array $handles): array

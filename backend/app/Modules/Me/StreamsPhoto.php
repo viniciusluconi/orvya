@@ -2,12 +2,13 @@
 
 namespace App\Modules\Me;
 
+use Psr\Http\Message\StreamInterface;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /** Envia a foto em fluxo, sem carregar o objeto inteiro em memória. */
 trait StreamsPhoto
 {
-    /** @param array{body: \Psr\Http\Message\StreamInterface, contentType: ?string, size: ?int} $file */
+    /** @param array{body: StreamInterface, contentType: ?string, size: ?int} $file */
     private function photoResponse(array $file): StreamedResponse
     {
         return new StreamedResponse(static function () use ($file) {

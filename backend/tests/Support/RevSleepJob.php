@@ -2,6 +2,7 @@
 
 namespace Tests\Support;
 
+use App\Core\Jobs\ReservationHeartbeat;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Queue\InteractsWithQueue;
@@ -18,7 +19,7 @@ class RevSleepJob implements ShouldQueue
     public function handle(): void
     {
         // Mesmo mecanismo do HandlerJob.
-        $heartbeat = \App\Core\Jobs\ReservationHeartbeat::start($this->job);
+        $heartbeat = ReservationHeartbeat::start($this->job);
         try {
             sleep($this->seconds);
         } finally {

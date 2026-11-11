@@ -29,8 +29,8 @@ final class Compute
     }
 
     /**
-     * @param Closure(string, array<int, mixed>): list<object> $query
-     * @param (Closure(): string)|null $now instante ISO 8601 (UTC) gravado no resultado
+     * @param  Closure(string, array<int, mixed>): list<object>  $query
+     * @param  (Closure(): string)|null  $now  instante ISO 8601 (UTC) gravado no resultado
      * @return array{status: int, body: array<string, mixed>}
      */
     public static function compute(mixed $body, Closure $query, ?Closure $now = null): array

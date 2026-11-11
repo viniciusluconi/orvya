@@ -23,11 +23,11 @@ use App\Models\ProviderCustomerLink;
 use App\Models\ProviderStatementLine;
 use App\Models\WebhookEvent;
 use App\Modules\Alerts\AlertsService;
+use App\Modules\Billing\BillingUtil as BillingRules;
 use App\Modules\Charges\ChargeGatewayUtils;
 use App\Modules\Charges\ChargeProviderRegistry;
 use App\Modules\Charges\ProviderChargeMirrorService;
 use App\Modules\Efi\EfiService;
-use App\Modules\Billing\BillingUtil as BillingRules;
 use App\Modules\Subscription\BillingUtil;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
@@ -813,8 +813,8 @@ class TenantAsaasService
      * Leva ao pipeline de webhooks o estado atual de uma cobrança consultado no provedor (notificação da Efí,
      * homologação), como evento sintético no formato do Asaas. `eventId` deduplica as entregas repetidas.
      *
-     * @param mixed $account id e tenantId (Model, array ou objeto)
-     * @param array{eventId: string, eventAt?: ?string, source?: string} $opts
+     * @param  mixed  $account  id e tenantId (Model, array ou objeto)
+     * @param  array{eventId: string, eventAt?: ?string, source?: string}  $opts
      * @return array{duplicate: bool, id: ?string}
      */
     public function ingestRemoteState(mixed $account, string $provider, array $p, array $opts): array

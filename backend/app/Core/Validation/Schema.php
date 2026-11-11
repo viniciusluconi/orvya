@@ -604,7 +604,7 @@ final class Schema
     }
 
     /**
-     * @param list<array<string, mixed>> $issues
+     * @param  list<array<string, mixed>>  $issues
      * @return array{0: mixed, 1: list<array<string, mixed>>}
      */
     private function runChecks(mixed $v, array $issues, bool $aborted): array
@@ -764,7 +764,7 @@ final class Schema
     }
 
     /**
-     * @param list<array<string, mixed>> $issues
+     * @param  list<array<string, mixed>>  $issues
      * @return list<array<string, mixed>>
      */
     private static function prefix(string|int $key, array $issues): array

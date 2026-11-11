@@ -22,7 +22,7 @@ final class Pagination
     }
 
     /**
-     * @param list<mixed> $items busque limit + 1 registros
+     * @param  list<mixed>  $items  busque limit + 1 registros
      * @return array{items: list<mixed>, nextCursor: string|null, total?: int}
      */
     public static function toPage(array $items, int $offset, int $limit, ?int $total = null): array
@@ -50,8 +50,8 @@ final class Pagination
     /**
      * `?sort=campo:asc|desc` com lista de campos permitidos.
      *
-     * @param list<string> $allowed
-     * @param array<string, string> $fallback
+     * @param  list<string>  $allowed
+     * @param  array<string, string>  $fallback
      * @return array<string, string>
      */
     public static function parseSort(?string $sort, array $allowed, array $fallback): array

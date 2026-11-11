@@ -14,7 +14,7 @@ use App\Models\User;
 use App\Models\UserPreference;
 use App\Modules\Auth\AuthService;
 use Closure;
-use Illuminate\Support\Carbon;
+use Psr\Http\Message\StreamInterface;
 use stdClass;
 use Throwable;
 
@@ -111,7 +111,7 @@ class MeService
         }
     }
 
-    /** @return array{body: \Psr\Http\Message\StreamInterface, contentType: ?string, size: ?int} */
+    /** @return array{body: StreamInterface, contentType: ?string, size: ?int} */
     public function photo(?string $userId = null): array
     {
         $userId ??= Ctx::userId();

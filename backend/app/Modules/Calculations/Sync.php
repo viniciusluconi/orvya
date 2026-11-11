@@ -251,7 +251,7 @@ final class Sync
      * Menor data que muda resultados já calculados: as revisões e as inserções com data até a cobertura anterior.
      * Sem cobertura anterior (1ª carga), só as revisões.
      *
-     * @param array{inserted: list<array<string, string>>, revised: list<array<string, string>>} $diff
+     * @param  array{inserted: list<array<string, string>>, revised: list<array<string, string>>}  $diff
      */
     public static function staleFromDate(array $diff, ?string $coveredBefore): ?string
     {
@@ -378,7 +378,7 @@ final class Sync
     /**
      * Primária e, se falhar ou trouxer dados inválidos (`accept` lança), as alternativas, em ordem. As complementares só entram numa série já carregada.
      *
-     * @param Closure(array<string, mixed>): list<array<string, string>> $accept
+     * @param  Closure(array<string, mixed>): list<array<string, string>>  $accept
      * @return array{payload: array<string, mixed>, rows: list<array<string, string>>, fallback: bool, complementary: bool}
      */
     private static function fetchWithFallback(string $code, string $from, string $to, bool $loaded, Closure $accept): array
@@ -462,7 +462,7 @@ final class Sync
     /**
      * Taxa Legal pela fórmula dos meses pedidos: exige a SELIC diária cobrindo o mês anterior inteiro e o IPCA-E do mês anterior. Meses sem dados completos ficam fora.
      *
-     * @param list<int> $months
+     * @param  list<int>  $months
      * @return array<int, Dec>
      */
     private static function legalRateByFormula(array $months): array
@@ -812,8 +812,8 @@ final class Sync
     /**
      * Carga única do IPCA-E de 01/1992 a 04/2000 pela SGS 10764, seguida do recálculo dos dependentes (Taxa Legal retroativa). Devolve false se falhou.
      *
-     * @param Closure(): array<string, mixed> $payload
-     * @param array{from: string, toExclusive: string} $range
+     * @param  Closure(): array<string, mixed>  $payload
+     * @param  array{from: string, toExclusive: string}  $range
      */
     public static function loadSeedSeries(string $code, Closure $payload, array $range): bool
     {

@@ -15,6 +15,7 @@ use App\Models\FinancialEntry;
 use App\Models\ProviderCharge;
 use App\Models\ProviderStatementLine;
 use App\Models\Tenant;
+use App\Models\User;
 use App\Models\WebhookEvent;
 use App\Modules\Asaas\AsaasService;
 use App\Modules\Charges\ProviderChargeMirrorService;
@@ -25,15 +26,20 @@ use App\Modules\Efi\EfiNotificationsService;
 use App\Modules\Efi\EfiPixClient;
 use App\Modules\Efi\EfiService;
 use App\Modules\Efi\EfiStatus;
+use App\Modules\Efi\RealEfiGateway;
 use App\Modules\Efi\Schemas as EfiSchemas;
+use App\Modules\Efi\SimulatedEfiGateway;
 use App\Modules\Reports\ReportData;
 use App\Modules\Tenants\TenantProvisioningService;
+use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Redis;
+use Illuminate\Testing\TestResponse;
 use RuntimeException;
+use Tests\ApiClient;
 use Tests\TestCase;
 
 /**
@@ -95,7 +101,7 @@ class EfiTest extends TestCase
         return $out;
     }
 
-    private function pixHandle(Request $r, array $options): \GuzzleHttp\Promise\PromiseInterface
+    private function pixHandle(Request $r, array $options): PromiseInterface
     {
         $path = (string) parse_url($r->url(), PHP_URL_PATH);
         $this->pixCalls[] = ['path' => $path, 'cert' => $options['cert'] ?? null, 'key' => $options['ssl_key'] ?? null, 'certPem' => is_string($options['cert'] ?? null) && is_file($options['cert']) ? file_get_contents($options['cert']) : null, 'keyPem' => is_string($options['ssl_key'] ?? null) && is_file($options['ssl_key']) ? file_get_contents($options['ssl_key']) : null];
@@ -129,7 +135,7 @@ class EfiTest extends TestCase
         return Http::response(['pix' => $items, 'parametros' => ['paginacao' => ['quantidadeDePaginas' => 1]]], 200);
     }
 
-    /** @return array{client: \Tests\ApiClient, user: \App\Models\User, tenant: Tenant, account: FinancialAccount, token: string} */
+    /** @return array{client: ApiClient, user: User, tenant: Tenant, account: FinancialAccount, token: string} */
     private function office(string $environment = 'SANDBOX'): array
     {
         $t = $this->createTenantWithOwner();
@@ -147,7 +153,7 @@ class EfiTest extends TestCase
         return $t;
     }
 
-    private function webhook(string $tenantId, string $token, array|string|null $body, array $headers = []): \Illuminate\Testing\TestResponse
+    private function webhook(string $tenantId, string $token, array|string|null $body, array $headers = []): TestResponse
     {
         $server = ['CONTENT_TYPE' => 'application/x-www-form-urlencoded'] + $headers;
         $content = is_array($body) ? http_build_query($body) : (string) $body;
@@ -155,12 +161,12 @@ class EfiTest extends TestCase
         return $this->call('POST', "/api/v1/webhooks/efi/tenant/$tenantId/$token", [], [], [], $server, $content);
     }
 
-    private static function bodyContains(\Illuminate\Testing\TestResponse $r, string $needle): bool
+    private static function bodyContains(TestResponse $r, string $needle): bool
     {
         return str_contains((string) json_encode($r->json(), JSON_UNESCAPED_UNICODE), $needle);
     }
 
-    private function certificateUpload(array $t, ?string $p12 = null): \Illuminate\Testing\TestResponse
+    private function certificateUpload(array $t, ?string $p12 = null): TestResponse
     {
         return $t['client']->upload("/financial/efi/{$t['account']->id}/certificate", 'file', $p12 ?? self::p12(), 'cert.p12');
     }
@@ -595,7 +601,7 @@ class EfiTest extends TestCase
         self::assertSame("{$t['tenant']->id}:efi_{$second}_1", WebhookEvent::admin()->where('tenantId', $t['tenant']->id)->where('provider', 'EFI')->firstOrFail()->externalId);
     }
 
-    /** @return array{client: \Tests\ApiClient, user: \App\Models\User, tenant: Tenant, account: FinancialAccount, contact: Contact, entry: FinancialEntry} */
+    /** @return array{client: ApiClient, user: User, tenant: Tenant, account: FinancialAccount, contact: Contact, entry: FinancialEntry} */
     private function officeWithEntry(): array
     {
         $t = $this->createTenantWithOwner();
@@ -687,11 +693,11 @@ class EfiTest extends TestCase
     {
         $t = $this->office();
         $gw = app(EfiService::class)->forAccount($t['account']);
-        self::assertInstanceOf(\App\Modules\Efi\RealEfiGateway::class, $gw);
+        self::assertInstanceOf(RealEfiGateway::class, $gw);
         self::assertSame('SANDBOX', $gw->mode);
         self::assertSame(config('orvya.app_url')."/api/v1/webhooks/efi/tenant/{$t['tenant']->id}/{$t['token']}", app(EfiService::class)->notificationUrl($t['tenant']->id, $t['token']));
         $sim = FinancialAccount::admin()->where('id', $t['account']->id)->firstOrFail();
         $sim->chargeEnvironment = 'SIMULATED';
-        self::assertInstanceOf(\App\Modules\Efi\SimulatedEfiGateway::class, app(EfiService::class)->forAccount($sim));
+        self::assertInstanceOf(SimulatedEfiGateway::class, app(EfiService::class)->forAccount($sim));
     }
 }

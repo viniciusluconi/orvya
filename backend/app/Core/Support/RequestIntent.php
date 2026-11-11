@@ -64,7 +64,7 @@ final class RequestIntent
     }
 
     /**
-     * @param callable(): list<string> $create
+     * @param  callable(): list<string>  $create
      * @return array{ids: list<string>, replayed: bool}
      */
     public static function accept(?string $key, string $operation, mixed $input, callable $create): array

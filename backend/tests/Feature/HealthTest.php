@@ -10,6 +10,7 @@ use App\Core\Services\StorageService;
 use App\Core\Support\Crypto;
 use Illuminate\Support\Facades\DB as Database;
 use Illuminate\Support\Facades\Redis;
+use Illuminate\Testing\TestResponse;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -17,7 +18,7 @@ class HealthTest extends TestCase
 {
     use AcessoFixtures;
 
-    private function consulta(string $path): \Illuminate\Testing\TestResponse
+    private function consulta(string $path): TestResponse
     {
         return $this->call('GET', '/api/v1'.$path, [], [], [], ['HTTP_ACCEPT' => 'application/json']);
     }

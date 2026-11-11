@@ -12,7 +12,7 @@ use App\Modules\Charges\ChargeMirrorGateway;
 use Throwable;
 
 /** Gateway real: EfiClient por credencial da conta do escritório (boleto/Bolix, link de pagamento e carnê). */
-class RealEfiGateway implements ChargeGateway, ChargeDetailsGateway, ChargeMirrorGateway
+class RealEfiGateway implements ChargeDetailsGateway, ChargeGateway, ChargeMirrorGateway
 {
     private const LIST_TYPES = ['billet', 'card'];
 
@@ -309,7 +309,7 @@ class RealEfiGateway implements ChargeGateway, ChargeDetailsGateway, ChargeMirro
     /**
      * `GET /v1/charges` (beta): exige tipo e intervalo de criação; percorre janelas de 180 dias e as páginas.
      *
-     * @param array<string, ?string> $extra
+     * @param  array<string, ?string>  $extra
      * @return list<array<string, mixed>>
      */
     private function list(string $begin, string $end, array $extra = []): array

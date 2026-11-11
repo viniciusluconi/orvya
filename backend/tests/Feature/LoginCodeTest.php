@@ -11,6 +11,8 @@ use App\Models\OutboundMessage;
 use App\Models\Session;
 use App\Models\User;
 use Illuminate\Support\Carbon;
+use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class LoginCodeTest extends TestCase
@@ -28,7 +30,7 @@ class LoginCodeTest extends TestCase
         return $subject + ['guest' => $guest, 'token' => (string) $sent->json('token'), 'code' => $this->codigoEnviado($subject['email'], 'login-code')];
     }
 
-    private function verificar(AcessoAgent $g, string $token, string $code, bool $remember = false): \Illuminate\Testing\TestResponse
+    private function verificar(AcessoAgent $g, string $token, string $code, bool $remember = false): TestResponse
     {
         return $g->post('/auth/login/code/verify', ['token' => $token, 'code' => $code, 'remember' => $remember]);
     }
@@ -116,7 +118,7 @@ class LoginCodeTest extends TestCase
     }
 
     /** @dataProvider revalidacoes */
-    #[\PHPUnit\Framework\Attributes\DataProvider('revalidacoes')]
+    #[DataProvider('revalidacoes')]
     public function test_revalida_antes_de_abrir_sessao(string $field): void
     {
         $c = $this->desafio();

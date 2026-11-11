@@ -57,8 +57,8 @@ final class CourtHearingMatch
     /**
      * `active` contém somente audiências abertas e não excluídas do mesmo processo.
      *
-     * @param array<string, mixed> $detection
-     * @param list<mixed> $active
+     * @param  array<string, mixed>  $detection
+     * @param  list<mixed>  $active
      * @return array{action: string, candidates: list<mixed>}|null
      */
     public static function planCourtHearing(array $detection, array $active): ?array

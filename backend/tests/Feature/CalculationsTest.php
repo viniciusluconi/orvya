@@ -9,6 +9,7 @@ use App\Core\Jobs\JobsService;
 use App\Core\Services\AuditService;
 use App\Core\Services\EngineClient;
 use App\Core\Services\RateLimitService;
+use App\Core\Services\SettingsService;
 use App\Core\Services\StorageService;
 use App\Core\Shared\Calc\Presentation\Defaults;
 use App\Models\Contact;
@@ -27,6 +28,7 @@ use App\Modules\Calculations\CalculationIndicesService;
 use App\Modules\Calculations\CalculationRuntime;
 use App\Modules\Calculations\CalculationsService;
 use App\Modules\Calculations\Connectors\SourceHttp;
+use App\Modules\Calculations\Seed;
 use App\Modules\Calculations\Stale;
 use App\Modules\Calculations\Sync;
 use App\Modules\Tenants\PlanLimitsService;
@@ -206,7 +208,7 @@ class CalculationsTest extends TestCase
         $this->a['client']->post("/calculations/$id/run");
         $tenantId = $this->a['tenant']->id;
         $before = (int) Tenant::admin()->findOrFail($tenantId)->storageUsedBytes;
-        $storage = new class(app(\App\Core\Services\SettingsService::class)) extends StorageService
+        $storage = new class(app(SettingsService::class)) extends StorageService
         {
             public int $removed = 0;
 
@@ -391,10 +393,10 @@ class CalculationsTest extends TestCase
         $covered = static fn (string $code) => MonetaryIndex::admin()->findOrFail($code)->coveredThrough?->format('Y-m-d');
 
         // Carga única do IPCA-E: 100 competências de 01/1992 a 04/2000 (antes das outras competências, que quebrariam a continuidade).
-        $this->assertTrue(\App\Modules\Calculations\Seed::isIpcaESeedPending());
-        $this->assertTrue(CalculationRuntime::withCalculationRuntime([], static fn () => \App\Modules\Calculations\Seed::seedIpcaE()));
+        $this->assertTrue(Seed::isIpcaESeedPending());
+        $this->assertTrue(CalculationRuntime::withCalculationRuntime([], static fn () => Seed::seedIpcaE()));
         $this->assertSame(100, MonetaryIndexValue::admin()->where('indexCode', 'IPCA_E')->where('refDate', '<', '2000-05-01')->count());
-        $this->assertFalse(\App\Modules\Calculations\Seed::isIpcaESeedPending());
+        $this->assertFalse(Seed::isIpcaESeedPending());
 
         // Diária e sua derivada mensal: (1,0005³ − 1) × 100, sem arredondar; mês incompleto fica de fora.
         $this->assertTrue($run('CDI_DIARIO'));

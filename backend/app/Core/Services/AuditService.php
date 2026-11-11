@@ -3,7 +3,6 @@
 namespace App\Core\Services;
 
 use App\Core\Context\Ctx;
-use App\Core\Database\Casts\DecimalValue;
 use App\Models\AuditLog;
 use DateTimeInterface;
 use Illuminate\Contracts\Support\Arrayable;
@@ -42,7 +41,7 @@ class AuditService
     }
 
     /**
-     * @param array{action: string, entity?: string|null, entityId?: string|null, before?: mixed, after?: mixed, reason?: string|null, tenantId?: string|null} $input
+     * @param  array{action: string, entity?: string|null, entityId?: string|null, before?: mixed, after?: mixed, reason?: string|null, tenantId?: string|null}  $input
      */
     public function log(array $input, string $connection = 'admin'): AuditLog
     {

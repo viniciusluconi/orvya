@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Core\Context\Ctx;
 use App\Core\Database\Db;
+use App\Core\Jobs\JobsService;
 use App\Models\Alert;
 use App\Models\AuditLog;
 use App\Models\Bill;
@@ -16,6 +17,7 @@ use App\Modules\Billing\BillingUtil;
 use App\Modules\Financial\BillsService;
 use App\Modules\Financial\EntriesService;
 use Illuminate\Http\Client\Request as ClientRequest;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -247,7 +249,7 @@ class FinancialBillsTest extends TestCase
 
     public function test_crons_isolam_a_falha_de_um_escritorio(): void
     {
-        $crons = array_column(app(\App\Core\Jobs\JobsService::class)->listCrons(), 'pattern', 'name');
+        $crons = array_column(app(JobsService::class)->listCrons(), 'pattern', 'name');
         $this->assertSame(['0 1 * * *', '0 8 * * *'], [$crons['financial.recurring'], $crons['bills.overdue']]);
 
         // bills.overdue: falha do escritório A não deixa as faturas do B em aberto.
@@ -268,8 +270,8 @@ class FinancialBillsTest extends TestCase
             }
         });
         try {
-            $overdue = app(\App\Core\Jobs\JobsService::class)->runNow('bills.overdue');
-            $recurring = app(EntriesService::class)->extendRecurring(\Illuminate\Support\Carbon::parse('2027-06-15T12:00:00Z'));
+            $overdue = app(JobsService::class)->runNow('bills.overdue');
+            $recurring = app(EntriesService::class)->extendRecurring(Carbon::parse('2027-06-15T12:00:00Z'));
         } finally {
             $armed = false;
         }
@@ -283,9 +285,9 @@ class FinancialBillsTest extends TestCase
         // 2026-01-10 + 12 ocorrências; horizonte 2028-05-15: 2027-01 .. 2028-05 são mais 17.
         $this->assertSame([12, 29], [$count($groupA), $count($groupB)]);
         // Sem a falha, a rodada seguinte alcança o escritório A.
-        $this->assertSame(0, app(\App\Core\Jobs\JobsService::class)->runNow('bills.overdue')['failed']);
+        $this->assertSame(0, app(JobsService::class)->runNow('bills.overdue')['failed']);
         $this->assertSame('OVERDUE', Bill::admin()->find($billA)->status);
-        $again = app(EntriesService::class)->extendRecurring(\Illuminate\Support\Carbon::parse('2027-06-15T12:00:00Z'));
+        $again = app(EntriesService::class)->extendRecurring(Carbon::parse('2027-06-15T12:00:00Z'));
         $this->assertSame(0, $again['failed']);
         $this->assertGreaterThanOrEqual(17, $again['created']);
         $this->assertSame(29, $count($groupA));

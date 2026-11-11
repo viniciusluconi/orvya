@@ -107,7 +107,7 @@ final class AutomaticMovements
      * Chame dentro de `Db::tx`; com `$connection = 'admin'` (coleta do monitoramento, que grava andamentos,
      * alerta e marca d'água no mesmo commit), dentro de `Db::adminTx`.
      *
-     * @param list<array{occurredAt: string, text: string, sourceKey?: ?string, source?: ?string, provisional?: ?bool, loadedAt?: ?string}> $movements
+     * @param  list<array{occurredAt: string, text: string, sourceKey?: ?string, source?: ?string, provisional?: ?bool, loadedAt?: ?string}>  $movements
      * @return list<array<string, mixed>> linhas novas gravadas
      */
     public static function persistCourtMovements(string $tenantId, string $matterId, array $movements, ?string $instanceId = null, string $connection = 'pgsql'): array

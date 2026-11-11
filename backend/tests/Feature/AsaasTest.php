@@ -3,6 +3,9 @@
 namespace Tests\Feature;
 
 use App\Core\Errors\AppError;
+use App\Core\Http\Attributes\PublicRoute;
+use App\Core\Http\Attributes\RequireOffice;
+use App\Core\Http\Attributes\SkipCsrf;
 use App\Core\Jobs\JobsService;
 use App\Core\Services\AuditService;
 use App\Core\Services\SettingsService;
@@ -12,6 +15,7 @@ use App\Models\AuditLog;
 use App\Models\Bill;
 use App\Models\Contact;
 use App\Models\FinancialAccount;
+use App\Models\FinancialCategory;
 use App\Models\FinancialEntry;
 use App\Models\Plan;
 use App\Models\PlatformInvoice;
@@ -22,9 +26,12 @@ use App\Models\WebhookEvent;
 use App\Modules\Asaas\AsaasClient;
 use App\Modules\Asaas\AsaasService;
 use App\Modules\Asaas\AsaasUpstreamError;
+use App\Modules\Asaas\AsaasWebhooksController;
 use App\Modules\Asaas\RealAsaasGateway;
 use App\Modules\Asaas\SimulatedAsaasGateway;
+use App\Modules\Asaas\TenantAsaasController;
 use App\Modules\Asaas\TenantAsaasService;
+use App\Modules\Asaas\TenantChargesController;
 use App\Modules\Asaas\WebhooksService;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Carbon;
@@ -67,14 +74,14 @@ class AsaasTest extends TestCase
         foreach ($routes as $r) {
             $byController[explode('@', $r->getActionName())[0]][] = $r;
         }
-        $this->assertCount(3, $byController[\App\Modules\Asaas\AsaasWebhooksController::class]);
-        $this->assertCount(28, $byController[\App\Modules\Asaas\TenantAsaasController::class]);
-        $this->assertCount(23, $byController[\App\Modules\Asaas\TenantChargesController::class]);
-        $hook = new ReflectionClass(\App\Modules\Asaas\AsaasWebhooksController::class);
-        $this->assertNotEmpty($hook->getAttributes(\App\Core\Http\Attributes\PublicRoute::class));
-        $this->assertNotEmpty($hook->getAttributes(\App\Core\Http\Attributes\SkipCsrf::class));
-        foreach ([\App\Modules\Asaas\TenantAsaasController::class, \App\Modules\Asaas\TenantChargesController::class] as $c) {
-            $this->assertSame('financial.access', (new ReflectionClass($c))->getAttributes(\App\Core\Http\Attributes\RequireOffice::class)[0]->getArguments()[0]);
+        $this->assertCount(3, $byController[AsaasWebhooksController::class]);
+        $this->assertCount(28, $byController[TenantAsaasController::class]);
+        $this->assertCount(23, $byController[TenantChargesController::class]);
+        $hook = new ReflectionClass(AsaasWebhooksController::class);
+        $this->assertNotEmpty($hook->getAttributes(PublicRoute::class));
+        $this->assertNotEmpty($hook->getAttributes(SkipCsrf::class));
+        foreach ([TenantAsaasController::class, TenantChargesController::class] as $c) {
+            $this->assertSame('financial.access', (new ReflectionClass($c))->getAttributes(RequireOffice::class)[0]->getArguments()[0]);
         }
     }
 
@@ -880,7 +887,7 @@ class AsaasTest extends TestCase
     public function test_estorno_nao_e_desfeito_por_recebimento_antigo_e_nova_cobranca_e_outra_identidade(): void
     {
         $t = $this->office();
-        $category = \App\Models\FinancialCategory::admin()->where('tenantId', $t['tenant']->id)->where('allowsEntries', true)->where('name', 'Honorários')->firstOrFail();
+        $category = FinancialCategory::admin()->where('tenantId', $t['tenant']->id)->where('allowsEntries', true)->where('name', 'Honorários')->firstOrFail();
         $webhooks = app(WebhooksService::class);
         $pid = 'pay_'.self::uid();
         $entry = FinancialEntry::admin()->create(['tenantId' => $t['tenant']->id, 'direction' => 'IN', 'kind' => 'STANDALONE', 'dueDate' => Carbon::parse('2026-10-25'), 'description' => 'Refund ordering', 'value' => '100', 'categoryId' => $category->id, 'accountId' => $t['account']->id, 'createdById' => $t['user']->id, 'chargeExternalId' => $pid, 'chargeStatus' => 'RECEIVED', 'settled' => true]);

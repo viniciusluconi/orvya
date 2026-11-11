@@ -145,7 +145,7 @@ final class BillingUtil
      * Plano ativo com mensalidade permanente de R$ 0,00 (sem promoção acima de zero): o único aceito como
      * oferta gratuita após a avaliação. `prices` substitui os preços gravados (validação antes de salvar).
      *
-     * @param list<mixed>|null $prices
+     * @param  list<mixed>|null  $prices
      */
     public static function isPermanentlyFreePlan(mixed $plan, ?array $prices = null): bool
     {

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Review;
 
+use App\Models\Alert;
 use App\Models\Bill;
 use App\Models\Expense;
 use App\Models\FinancialEntry;
@@ -225,7 +226,7 @@ class WebhooksReviewTest extends TestCase
         $this->assertSame(1, FinancialEntry::admin()->where('tenantId', $t['tenant']->id)->where('documentNumber', "asaas-fee:$pid")->count());
         $this->assertTrue(FinancialEntry::admin()->findOrFail($entryId)->settled);
         // Um único alerta "Boleto pago" para os três eventos concorrentes.
-        $this->assertSame(1, \App\Models\Alert::admin()->where('tenantId', $t['tenant']->id)->where('title', 'like', 'Boleto pago%')->count());
+        $this->assertSame(1, Alert::admin()->where('tenantId', $t['tenant']->id)->where('title', 'like', 'Boleto pago%')->count());
     }
 
     public function test_plataforma_confirmado_atrasado_depois_de_recebido_e_obsoleto(): void

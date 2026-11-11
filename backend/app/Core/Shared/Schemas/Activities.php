@@ -114,7 +114,7 @@ class Activities
     /**
      * Regras por tipo. Retorna a lista de erros por campo.
      *
-     * @param array<string, mixed> $a
+     * @param  array<string, mixed>  $a
      * @return list<array{path: string, message: string}>
      */
     public static function validateActivityByType(string $type, array $a): array

@@ -54,7 +54,7 @@ final class Money
     /**
      * Retenções sobre a base tributável. A retenção só é aplicada quando o valor atinge o mínimo; Simples Nacional isenta.
      *
-     * @param list<array{name: string, pct: float|int, minRetention: float|int}> $rules
+     * @param  list<array{name: string, pct: float|int, minRetention: float|int}>  $rules
      * @return array{taxes: list<array<string, mixed>>, totalRetainedCents: int}
      */
     public static function computeRetentions(int $taxableCents, array $rules, bool $simplesNacional): array

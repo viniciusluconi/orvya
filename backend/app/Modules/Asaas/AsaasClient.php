@@ -69,7 +69,7 @@ class AsaasClient
     /**
      * `$body` nulo equivale a `undefined` (nenhum corpo); `[]` envia `{}`. Em `$query`, valor nulo é omitido.
      *
-     * @param array<string, mixed>|null $query
+     * @param  array<string, mixed>|null  $query
      * @return array<string, mixed>
      */
     public function request(string $method, string $path, mixed $body = null, ?array $query = null): array
@@ -166,7 +166,10 @@ class AsaasClient
 
             return $json;
         }
-        throw $lastErr ?? Errors::upstream('Asaas indisponível');
+        if ($lastErr instanceof Throwable) {
+            throw $lastErr;
+        }
+        throw Errors::upstream('Asaas indisponível');
     }
 
     /**

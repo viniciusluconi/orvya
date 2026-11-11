@@ -17,7 +17,7 @@ use App\Modules\Charges\SimulatableGateway;
  * Efí simulada (DECISOES D-08): reaproveita o armazenamento do gateway simulado (Redis, ids `sim_pay_…`)
  * com as regras da Efí — pagador na própria cobrança, parcelamento só por carnê, sem NFS-e, só vencimento editável.
  */
-class SimulatedEfiGateway implements ChargeGateway, SimulatableGateway, ChargeDetailsGateway, ChargeMirrorGateway
+class SimulatedEfiGateway implements ChargeDetailsGateway, ChargeGateway, ChargeMirrorGateway, SimulatableGateway
 {
     public string $provider = 'EFI';
 

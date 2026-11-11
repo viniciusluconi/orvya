@@ -96,7 +96,7 @@ final class Interest
     /**
      * R-023: juros de contagem. Simples: fração exata; composta: potência (FJ não é arredondado, R-024).
      *
-     * @param array<string, mixed> $rule
+     * @param  array<string, mixed>  $rule
      * @return array{num: Dec, den: Dec}
      */
     private static function countingExcess(array $rule, string $t0, string $t1): array
@@ -129,8 +129,8 @@ final class Interest
     /**
      * Segmentos [início, fim) de valor diário constante em [origin, t1), cortados em cada mês e nas datas de `breaks`.
      *
-     * @param list<string> $breaks
-     * @param Closure(string): Dec $perDay
+     * @param  list<string>  $breaks
+     * @param  Closure(string): Dec  $perDay
      * @return list<array{start: string, end: string, perDay: Dec}>
      */
     private static function segments(string $origin, string $t1, array $breaks, Closure $perDay): array
@@ -165,7 +165,7 @@ final class Interest
      * Prepara (FJ − 1) de cada parcela para t1 = data de atualização. Pré-condição: assertInterestCoverage.
      * A função devolvida só é chamada com t0 < t1 (R-006).
      *
-     * @param array<string, mixed> $rule
+     * @param  array<string, mixed>  $rule
      * @return Closure(string): array{num: Dec, den: Dec}
      */
     public static function makeInterest(IndexProvider $p, array $rule, string $t1): Closure

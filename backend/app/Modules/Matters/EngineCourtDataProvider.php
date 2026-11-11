@@ -111,7 +111,7 @@ class EngineCourtDataProvider implements CourtDataProvider
     /**
      * Lotes prontos chegam em NDJSON: `{"event":"results","lawsuits":[...]}` e, ao final, `result` ou `error`.
      *
-     * @param array<string, mixed> $args
+     * @param  array<string, mixed>  $args
      * @return list<array<string, mixed>>
      */
     private function streamOab(array $args, array $options): array

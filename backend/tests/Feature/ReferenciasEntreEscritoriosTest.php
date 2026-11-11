@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Publication;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -89,7 +90,7 @@ class ReferenciasEntreEscritoriosTest extends TestCase
     {
         $out = [];
         foreach (['Consultation', 'Honorary', 'Expense', 'FinancialEntry', 'Document'] as $table) {
-            $out[$table] = (int) \Illuminate\Support\Facades\DB::connection('admin')->table($table)->where('tenantId', $tenantId)->count();
+            $out[$table] = (int) DB::connection('admin')->table($table)->where('tenantId', $tenantId)->count();
         }
 
         return $out;

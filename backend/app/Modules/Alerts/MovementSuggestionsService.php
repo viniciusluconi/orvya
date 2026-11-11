@@ -35,8 +35,8 @@ class MovementSuggestionsService
      * `newer` (mais recente) e `older` descrevem a mesma audiência: mesma data (e horário, quando ambos o têm),
      * qualquer que seja o tipo identificado; sem data em comum, compara o tipo e a data anterior da redesignação.
      *
-     * @param array<string, mixed> $newer
-     * @param array<string, mixed> $older
+     * @param  array<string, mixed>  $newer
+     * @param  array<string, mixed>  $older
      */
     private static function sameHearing(array $newer, array $older): bool
     {
@@ -59,7 +59,7 @@ class MovementSuggestionsService
     /**
      * `withFeedback: false` devolve as sugestões sem o filtro do histórico (para registrar um voto sobre elas).
      *
-     * @param list<array<string, mixed>> $rows linhas de Alert em array
+     * @param  list<array<string, mixed>>  $rows  linhas de Alert em array
      * @return list<array<string, mixed>>
      */
     public function decorate(array $rows, bool $withFeedback = true): array
@@ -166,9 +166,9 @@ class MovementSuggestionsService
     /**
      * `movements` chega do mais recente para o mais antigo: a primeira sugestão de cada audiência é a que vale.
      *
-     * @param list<string> $matterIds
-     * @param list<Movement> $movements
-     * @param array<string, true> $handled
+     * @param  list<string>  $matterIds
+     * @param  list<Movement>  $movements
+     * @param  array<string, true>  $handled
      * @return array<string, array<string, mixed>> por id do andamento, na ordem de inserção
      */
     private function suggest(array $matterIds, array $movements, array $handled, bool $withFeedback): array

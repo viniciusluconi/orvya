@@ -11,8 +11,8 @@ final class MovementNotifications
      * Recebe os andamentos do mais recente para o mais antigo. A audiência mantém seu próprio aviso, importante,
      * mesmo depois de a sugestão ser tratada, para preservar leitura e vínculo com o texto original.
      *
-     * @param list<string> $movementIds
-     * @param iterable<array{id: string, contentHtml: string}|object> $movements
+     * @param  list<string>  $movementIds
+     * @param  iterable<array{id: string, contentHtml: string}|object>  $movements
      * @return list<array{key: string, movementIds: list<string>, important: bool, title: string, body: ?string, link: ?string}>
      */
     public static function movementNotificationGroups(string $matterId, array $movementIds, iterable $movements): array

@@ -17,7 +17,6 @@ use App\Core\Services\SettingsService;
 use App\Core\Shared\Enums;
 use App\Core\Support\Crypto;
 use App\Core\Support\Js;
-use App\Models\Membership;
 use App\Models\Session;
 use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -86,7 +85,7 @@ class GoogleAuthService
     /**
      * Tela de origem de cada fluxo, para onde voltam os erros (`?erroGoogle=<código>`).
      *
-     * @param array{purpose?: ?string, next?: ?string, invite?: ?string}|null $st
+     * @param  array{purpose?: ?string, next?: ?string, invite?: ?string}|null  $st
      */
     public static function originPath(?array $st): string
     {
@@ -320,7 +319,7 @@ class GoogleAuthService
      * vinculado automaticamente ("vinculo-necessario"): o usuário entra com a senha e conecta o Google em Meu perfil.
      * Sem conta: cadastro de escritório, se estiver aberto.
      *
-     * @param array{sub: string, email: string, name: string} $identity
+     * @param  array{sub: string, email: string, name: string}  $identity
      */
     private function login(Request $req, array $st, array $identity): string
     {
@@ -353,7 +352,7 @@ class GoogleAuthService
      * INVITE: o e-mail verificado do Google precisa ser o do convite. Ativa o vínculo pelo mesmo
      * roteiro do aceite com senha e conecta a conta Google ao usuário convidado.
      *
-     * @param array{sub: string, email: string, name: string} $identity
+     * @param  array{sub: string, email: string, name: string}  $identity
      */
     private function acceptInvite(Request $req, array $st, array $identity): string
     {
@@ -388,7 +387,7 @@ class GoogleAuthService
      * LINK: conecta a conta Google ao usuário da sessão que iniciou o fluxo (o e-mail do Google pode
      * ser diferente). Uma conta Google só pode estar ligada a um usuário. Encerra as demais sessões.
      *
-     * @param array{sub: string, email: string, name: string} $identity
+     * @param  array{sub: string, email: string, name: string}  $identity
      */
     private function link(array $st, array $identity): string
     {

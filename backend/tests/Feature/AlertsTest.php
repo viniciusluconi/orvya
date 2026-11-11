@@ -6,6 +6,7 @@ use App\Core\Context\Ctx;
 use App\Core\Context\MemberCtx;
 use App\Core\Context\RequestCtx;
 use App\Core\Database\Db;
+use App\Models\Activity;
 use App\Models\Alert;
 use App\Models\Bill;
 use App\Models\Contact;
@@ -165,11 +166,11 @@ class AlertsTest extends TestCase
         ['user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
         $member = new MemberCtx($user->id, 'COORDINATOR', true, true, true, []);
         $matter = $this->newMatter($tenant->id, $user->id, ['title' => 'Ana Silva x Banco', 'cnjNumber' => '00012345620258260001']);
-        $activity = \App\Models\Activity::admin()->create(['tenantId' => $tenant->id, 'type' => 'TASK', 'title' => 'Preparar recurso', 'matterId' => $matter->id, 'createdById' => $user->id, 'responsibleId' => $user->id]);
+        $activity = Activity::admin()->create(['tenantId' => $tenant->id, 'type' => 'TASK', 'title' => 'Preparar recurso', 'matterId' => $matter->id, 'createdById' => $user->id, 'responsibleId' => $user->id]);
         $contact = Contact::admin()->create(['tenantId' => $tenant->id, 'kind' => 'PERSON', 'name' => 'Ana Silva', 'createdById' => $user->id]);
         $bill = Bill::admin()->create(['tenantId' => $tenant->id, 'clientId' => $contact->id, 'number' => 12, 'issueDate' => '2026-01-01', 'dueDate' => '2026-02-01', 'grossValue' => '10', 'taxes' => [], 'netValue' => '10', 'status' => 'OPEN']);
         $monitor = LawsuitMonitor::admin()->create(['tenantId' => $tenant->id, 'mode' => 'CNJ', 'status' => 'DONE', 'cnjNumber' => $matter->cnjNumber, 'createdById' => $user->id]);
-        $hearing = \App\Models\Activity::admin()->create(['tenantId' => $tenant->id, 'type' => 'HEARING', 'title' => 'Audiência', 'matterId' => $matter->id, 'createdById' => $user->id, 'responsibleId' => $user->id]);
+        $hearing = Activity::admin()->create(['tenantId' => $tenant->id, 'type' => 'HEARING', 'title' => 'Audiência', 'matterId' => $matter->id, 'createdById' => $user->id, 'responsibleId' => $user->id]);
         // Aviso de andamento já vem decorado: o vínculo existente é mantido.
         $decorated = ['matter' => ['id' => 'decorado', 'title' => 'Já resolvido'], 'hearingSuggestions' => [['movementId' => 'movement']]] + self::row('movement', "/app/matters/{$matter->id}?tab=events");
 

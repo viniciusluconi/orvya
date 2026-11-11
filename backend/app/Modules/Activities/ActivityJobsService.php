@@ -193,7 +193,7 @@ class ActivityJobsService
         $sent = 0;
         $failed = 0;
         $cursor = null;
-        for (;;) {
+        for (; ;) {
             $query = Activity::admin()->where($pending)->where('alertAt', '<=', $now)->where($upcoming)->with(self::RESPONSIBLE_TEAM);
             if ($cursor) {
                 $query->where(static fn ($w) => $w->where('alertAt', '>', $cursor['alertAt'])->orWhere(static fn ($o) => $o->where('alertAt', $cursor['alertAt'])->where('id', '>', $cursor['id'])));
@@ -223,7 +223,7 @@ class ActivityJobsService
     /** Preenche linhas gravadas sem `alertAt` (código anterior durante o deploy, carga direta no banco). */
     private function reconcileAlertAt(callable $where): void
     {
-        for (;;) {
+        for (; ;) {
             $rows = Activity::admin()->where($where)->orderBy('id')->limit(self::ALERT_BATCH)->get(['id', 'startAt', 'dueDate', 'alertAmount', 'alertUnit']);
             foreach ($rows as $row) {
                 Activity::admin()->where('id', $row->id)->whereNull('alertAt')->update(['alertAt' => ActivityUtils::computeAlertAt(['startAt' => $row->startAt, 'dueDate' => $row->dueDate, 'alertAmount' => $row->alertAmount, 'alertUnit' => $row->alertUnit])]);

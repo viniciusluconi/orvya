@@ -8,6 +8,7 @@ use App\Core\Services\EventsService;
 use App\Core\Services\SessionService;
 use App\Core\Services\SseCapacity;
 use App\Core\Support\Js;
+use Illuminate\Redis\Connections\PhpRedisConnection;
 use Illuminate\Support\Facades\DB;
 use Redis;
 use RedisException;
@@ -162,7 +163,7 @@ class EventStream
     private function subscriber(): Redis
     {
         try {
-            /** @var \Illuminate\Redis\Connections\PhpRedisConnection $connection */
+            /** @var PhpRedisConnection $connection */
             $connection = app('redis')->resolve('default');
             /** @var Redis $client */
             $client = $connection->client();

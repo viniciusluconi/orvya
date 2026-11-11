@@ -1,11 +1,13 @@
 <?php
 
-use App\Core\Errors\ExceptionRenderer;
 use App\Core\Database\DatabaseControl;
+use App\Core\Errors\AppError;
+use App\Core\Errors\ExceptionRenderer;
 use App\Core\Http\Middleware\AuthGuard;
 use App\Core\Http\Middleware\DatabaseMaintenance;
 use App\Core\Http\Middleware\ParseRequest;
 use App\Core\Http\Middleware\RequestContext;
+use App\Core\Validation\ZodError;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -38,7 +40,7 @@ $application = Application::configure(basePath: dirname(__DIR__))
         $middleware->group('api', [AuthGuard::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        $exceptions->dontReport([App\Core\Errors\AppError::class, App\Core\Validation\ZodError::class]);
+        $exceptions->dontReport([AppError::class, ZodError::class]);
         $exceptions->render(fn (Throwable $e, Request $request) => ExceptionRenderer::render($e, $request));
     })->create();
 

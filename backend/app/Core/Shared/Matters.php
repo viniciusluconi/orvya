@@ -68,7 +68,7 @@ final class Matters
     /**
      * Partes na ordem de cadastro. Um polo vazio não gera rótulo nem separador.
      *
-     * @param iterable<array{name?: ?string, roleName?: ?string, pole?: ?string}> $parties
+     * @param  iterable<array{name?: ?string, roleName?: ?string, pole?: ?string}>  $parties
      */
     public static function formatMatterTitle(iterable $parties, string $fallback = 'Processo sem partes'): string
     {
@@ -119,7 +119,7 @@ final class Matters
      * em courtBranch, às vezes com outra grafia. Um trecho cujas palavras já estão todas em outro some;
      * fica o mais completo, na posição do primeiro.
      *
-     * @param iterable<string|null> $values
+     * @param  iterable<string|null>  $values
      * @return list<string>
      */
     public static function dedupeCourtParts(iterable $values): array

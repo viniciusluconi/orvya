@@ -81,9 +81,9 @@ final class ActivityPrint
     /**
      * Mesmo conjunto de atividades da agenda, apresentado como fichas somente no PDF.
      *
-     * @param array<string, mixed> $a
-     * @param array<string, mixed>|null $matter
-     * @param array<string, string> $roles
+     * @param  array<string, mixed>  $a
+     * @param  array<string, mixed>|null  $matter
+     * @param  array<string, string>  $roles
      * @return array{kind: string, items: list<array{0: string, 1: ?string}>}
      */
     public static function activityPrintBlock(array $a, ?array $matter, string $responsible, array $roles): array

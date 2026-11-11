@@ -64,8 +64,8 @@ final class Schemas
     /**
      * Linhas de partes: cliente exige contato + qualificação; envolvido exige contato quando a linha foi iniciada.
      *
-     * @param list<array<string, mixed>> $parties
-     * @param list<string|int> $base
+     * @param  list<array<string, mixed>>  $parties
+     * @param  list<string|int>  $base
      */
     public static function validateParties(array $parties, IssueCollector $ctx, array $base = ['parties']): void
     {

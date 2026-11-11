@@ -47,7 +47,12 @@ final class CalculationRuntime
         }
     }
 
-    /** @template T @param Closure(): T $fn @return T */
+    /**
+     * @template T
+     *
+     * @param  Closure(): T  $fn
+     * @return T
+     */
     public static function routineWrite(Closure $fn): mixed
     {
         return Db::adminTx(static function () use ($fn) {

@@ -20,8 +20,8 @@ final class XlsxStream
     private const STYLE_OF = ['date' => 2, 'datetime' => 3, 'money' => 4];
 
     /**
-     * @param list<array{header: string, key: string, width?: int|float, type?: string}> $columns
-     * @param iterable<array<string, mixed>> $rows
+     * @param  list<array{header: string, key: string, width?: int|float, type?: string}>  $columns
+     * @param  iterable<array<string, mixed>>  $rows
      */
     public static function build(string $sheetName, array $columns, iterable $rows, string $creator = 'Orvya'): string
     {

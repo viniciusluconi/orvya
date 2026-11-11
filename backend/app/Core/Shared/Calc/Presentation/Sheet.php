@@ -27,8 +27,8 @@ final class Sheet
     }
 
     /**
-     * @param array<string, mixed> $input CalculationInput
-     * @param array<string, mixed> $res CalculationResult
+     * @param  array<string, mixed>  $input  CalculationInput
+     * @param  array<string, mixed>  $res  CalculationResult
      * @return array<string, mixed>
      */
     public static function buildSheet(array $input, array $res, string $computedAt): array

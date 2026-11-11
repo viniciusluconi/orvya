@@ -15,6 +15,8 @@ use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB as Database;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class GoogleAuthTest extends TestCase
@@ -140,7 +142,7 @@ class GoogleAuthTest extends TestCase
         return [$location, $back];
     }
 
-    /** @return array{agent: AcessoAgent, started: \Illuminate\Testing\TestResponse, claims: Closure, finish: Closure} */
+    /** @return array{agent: AcessoAgent, started: TestResponse, claims: Closure, finish: Closure} */
     private function fluxoIdentidade(array $input = []): array
     {
         $agent = AcessoAgent::guest($this);
@@ -181,7 +183,7 @@ class GoogleAuthTest extends TestCase
         return [['signature'], ['audience'], ['issuer'], ['nonce'], ['expiration'], ['email']];
     }
 
-    #[\PHPUnit\Framework\Attributes\DataProvider('casosInvalidos')]
+    #[DataProvider('casosInvalidos')]
     public function test_gis_recusa_token_invalido_sem_criar_sessao(string $kind): void
     {
         $flow = $this->fluxoIdentidade();

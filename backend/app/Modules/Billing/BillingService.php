@@ -106,7 +106,7 @@ class BillingService
             }
             $term = Js::trim((string) ($q['q'] ?? ''));
             if ($term !== '') {
-                $w->where('description', 'ilike', '%'.\App\Core\Database\Db::likeEscape($term).'%');
+                $w->where('description', 'ilike', '%'.Db::likeEscape($term).'%');
             }
         };
     }
@@ -330,7 +330,7 @@ class BillingService
      * O PHP troca o ponto do nome do campo por sublinhado (`files_1`), por isso o sublinhado também vale. Vários arquivos
      * na mesma linha chegam como `files.0[]` (o cliente da interface acrescenta `[]`), ou seja, `files_0[0]`, `files_0[1]`.
      *
-     * @param list<array{fieldname: string, file: UploadFile}> $files
+     * @param  list<array{fieldname: string, file: UploadFile}>  $files
      * @return array<int, list<UploadFile>>
      */
     public static function filesByRow(array $files): array

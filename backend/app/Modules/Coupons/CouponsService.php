@@ -168,7 +168,7 @@ class CouponsService
     /**
      * Valida o código para uma contratação e calcula o valor final. Não reserva o uso.
      *
-     * @param array{tenantId: string, planCode: string, cycle: string, price: int|float} $ctx
+     * @param  array{tenantId: string, planCode: string, cycle: string, price: int|float}  $ctx
      * @return array{tenantId: string, planCode: string, cycle: string, price: int|float, coupon: Coupon, code: string, discount: float, finalValue: float}
      */
     public function quote(string $rawCode, array $ctx): array
@@ -204,7 +204,7 @@ class CouponsService
     /**
      * Reserva o uso na transação da contratação (chamar dentro de `Db::adminTx`); o limite é conferido de forma atômica.
      *
-     * @param array<string, mixed> $q resultado de `quote`
+     * @param  array<string, mixed>  $q  resultado de `quote`
      */
     public function reserve(array $q): void
     {

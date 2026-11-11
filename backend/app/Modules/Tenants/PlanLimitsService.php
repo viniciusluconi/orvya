@@ -133,7 +133,7 @@ class PlanLimitsService
     /**
      * Três consultas agregadas por lote; a leitura nunca altera o estado do monitoramento.
      *
-     * @param iterable<Tenant> $tenants com subscription.plan carregado
+     * @param  iterable<Tenant>  $tenants  com subscription.plan carregado
      * @return array<string, array{limits: array<string, mixed>, usage: array<string, mixed>}> por id do escritório
      */
     public function summaries(iterable $tenants): array
@@ -285,7 +285,7 @@ class PlanLimitsService
     /**
      * Liga o monitoramento de um processo ou instância. Chamar dentro de `Db::tx`.
      *
-     * @param array{matterId: string, instanceId?: ?string, cnjNumber: string} $target
+     * @param  array{matterId: string, instanceId?: ?string, cnjNumber: string}  $target
      */
     public function activateMonitoring(array $target, bool $automatic = false): bool
     {

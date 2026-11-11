@@ -17,7 +17,12 @@ final class Ctx
         self::$current = $ctx;
     }
 
-    /** @template T @param callable(): T $fn @return T */
+    /**
+     * @template T
+     *
+     * @param  callable(): T  $fn
+     * @return T
+     */
     public static function run(RequestCtx $ctx, callable $fn): mixed
     {
         $previous = self::$current;
@@ -38,8 +43,9 @@ final class Ctx
      * Executa no contexto de um escritório (jobs, worker e seeds).
      *
      * @template T
-     * @param callable(): T $fn
-     * @param array<string, mixed> $extra
+     *
+     * @param  callable(): T  $fn
+     * @param  array<string, mixed>  $extra
      * @return T
      */
     public static function runAsTenant(string $tenantId, callable $fn, array $extra = []): mixed
@@ -58,7 +64,8 @@ final class Ctx
      * Executa como sistema (sem usuário, vínculo ou impersonação), sem alterar o contexto de quem chamou.
      *
      * @template T
-     * @param callable(): T $fn
+     *
+     * @param  callable(): T  $fn
      * @return T
      */
     public static function asSystem(callable $fn): mixed

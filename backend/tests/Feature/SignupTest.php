@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Core\Services\RateLimitService;
 use App\Core\Services\SettingsService;
 use App\Core\Support\Crypto;
+use App\Models\AuditLog;
 use App\Models\GlobalSetting;
 use App\Models\Membership;
 use App\Models\PendingSignup;
@@ -209,6 +210,6 @@ class SignupTest extends TestCase
         $this->assertSame(1, Session::admin()->where('userId', $user->id)->count());
         $this->assertArrayHasKey('orvya_sid', $agent->cookies);
         $this->assertSame($user->id, Session::admin()->find(Crypto::sha256($agent->cookies['orvya_sid']))->userId);
-        $this->assertSame('tenant.signup', \App\Models\AuditLog::admin()->where('entityId', Membership::admin()->where('userId', $user->id)->value('tenantId'))->where('action', 'tenant.signup')->value('action'));
+        $this->assertSame('tenant.signup', AuditLog::admin()->where('entityId', Membership::admin()->where('userId', $user->id)->value('tenantId'))->where('action', 'tenant.signup')->value('action'));
     }
 }

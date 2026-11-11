@@ -2,6 +2,9 @@
 
 namespace App\Core\Support;
 
+use App\Core\Validation\JsonList;
+use Illuminate\Support\Carbon;
+
 /** Semântica de JavaScript usada pelas regras portadas, onde a do PHP difere. */
 final class Js
 {
@@ -30,7 +33,7 @@ final class Js
         if (is_int($v) || is_float($v)) {
             return $v;
         }
-        if ($v instanceof \App\Core\Validation\JsonList) {
+        if ($v instanceof JsonList) {
             return 0;
         }
         if (is_array($v)) {
@@ -135,7 +138,7 @@ final class Js
      * 2026-02-30 → 2 de março, e 24:00) e os formatos do parser legado (`"0"` → 1º/1/2000, `"10/03/2026"` →
      * 3 de outubro, `"Mar 5 2026"`), ver `V8DateParser`. Sem fuso, é UTC, o fuso do servidor do original.
      */
-    public static function date(mixed $s): ?\Illuminate\Support\Carbon
+    public static function date(mixed $s): ?Carbon
     {
         $ms = is_string($s) ? V8DateParser::parse($s) : null;
         if ($ms === null) {
@@ -144,7 +147,7 @@ final class Js
         // Segundos e milissegundos inteiros: `createFromTimestampMs` passa por ponto flutuante e erra 1 ms perto de ±8,64e15.
         $millis = (($ms % 1000) + 1000) % 1000;
 
-        return \Illuminate\Support\Carbon::createFromTimestampUTC(intdiv($ms - $millis, 1000))->setMicrosecond($millis * 1000);
+        return Carbon::createFromTimestampUTC(intdiv($ms - $millis, 1000))->setMicrosecond($millis * 1000);
     }
 
     /** `date.toISOString()` para um timestamp em milissegundos. */

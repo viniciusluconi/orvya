@@ -125,8 +125,8 @@ class GoogleOidcService
     }
 
     /**
-     * @param array{clientId: string, clientSecret: string} $creds
-     * @param array<string, string> $body
+     * @param  array{clientId: string, clientSecret: string}  $creds
+     * @param  array<string, string>  $body
      * @return array{ok: bool, status: int, data: array<string, mixed>}
      */
     private function post(array $creds, array $body): array

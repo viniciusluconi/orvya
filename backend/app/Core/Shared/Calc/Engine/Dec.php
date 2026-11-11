@@ -291,7 +291,7 @@ final class Dec
         $isTruncated = false;
         $lastZero = false;
         $lastExp = 0;
-        for (;;) {
+        for (; ;) {
             if (bcmod($n, '2', 0) === '1') {
                 [$r, $truncated, $lastZero, $lastExp] = self::truncateWords(self::mulExact($r, $x), $k);
                 $isTruncated = $isTruncated || $truncated;

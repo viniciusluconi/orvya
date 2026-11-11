@@ -13,6 +13,7 @@ use App\Modules\Asaas\SimulatedAsaasGateway;
 use App\Modules\Tenants\TenantsService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Redis;
+use Tests\ApiClient;
 
 /** Gateway simulado com falha programada, no lugar do `vi.spyOn(SimulatedAsaasGateway.prototype, ...)` da suíte original. */
 class FalhaSimulatedGateway extends SimulatedAsaasGateway
@@ -77,7 +78,7 @@ trait PlanosFixtures
 {
     protected array $cliente = ['name' => 'Escritório Cobrança', 'cpfCnpj' => '52998224725', 'email' => 'financeiro@cobranca.teste'];
 
-    /** @return array{client: \Tests\ApiClient, user: User, tenant: Tenant, email: string} */
+    /** @return array{client: ApiClient, user: User, tenant: Tenant, email: string} */
     protected function escritorio(string $planCode = 'VIP', array $opts = []): array
     {
         $email = 'owner-'.self::uid().'@teste.local';

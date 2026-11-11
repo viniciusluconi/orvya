@@ -101,7 +101,7 @@ class EfiClient
     /**
      * Requisição HTTP crua. Redirecionamento é erro (`redirect: 'error'` no original).
      *
-     * @param array<string, string> $headers
+     * @param  array<string, string>  $headers
      * @return array{status: int, text: string}
      */
     protected function send(string $method, string $url, array $headers, ?string $body, int $timeoutMs): array
@@ -166,9 +166,9 @@ class EfiClient
     }
 
     /**
-     * @param 'GET'|'POST'|'PUT' $method
-     * @param array<string, mixed>|null $body ausente (null) = sem corpo
-     * @param array<string, string|int|float|bool|null> $query
+     * @param  'GET'|'POST'|'PUT'  $method
+     * @param  array<string, mixed>|null  $body  ausente (null) = sem corpo
+     * @param  array<string, string|int|float|bool|null>  $query
      * @return array<string, mixed>
      */
     public function request(string $method, string $path, ?array $body = null, array $query = []): array
@@ -269,7 +269,7 @@ class EfiClient
     /**
      * Query string como `URLSearchParams`: valores nulos ficam de fora e booleanos viram `true`/`false`.
      *
-     * @param array<string, string|int|float|bool|null> $query
+     * @param  array<string, string|int|float|bool|null>  $query
      */
     public static function queryString(array $query): string
     {

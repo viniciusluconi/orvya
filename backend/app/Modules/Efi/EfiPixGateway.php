@@ -4,6 +4,7 @@ namespace App\Modules\Efi;
 
 use App\Core\Shared\Money;
 use App\Core\Shared\Validators;
+use App\Core\Support\Js;
 use Illuminate\Support\Carbon;
 use Throwable;
 
@@ -20,13 +21,14 @@ final class EfiPixGateway
         if (strlen($d) === 14) {
             return substr($d, 0, 2).'.'.substr($d, 2, 3).'.'.substr($d, 5, 3).'/****-**';
         }
+
         // A Efí pode devolver o documento já mascarado.
         return $doc !== null && $doc !== '' && $doc !== false && $doc !== 0 && is_scalar($doc) ? mb_substr((string) $doc, 0, 20) : null;
     }
 
     public static function num(mixed $v): int|float
     {
-        $n = \App\Core\Support\Js::number(is_string($v) ? preg_replace('/,/', '.', $v, 1) : $v);
+        $n = Js::number(is_string($v) ? preg_replace('/,/', '.', $v, 1) : $v);
 
         return is_float($n) && (is_nan($n) || is_infinite($n)) ? 0 : EfiStatus::num(Money::round($n * 100) / 100);
     }
@@ -34,7 +36,7 @@ final class EfiPixGateway
     /** Data do provedor, ou `fallback` se ausente ou inválida. */
     public static function when(mixed $v, Carbon $fallback): Carbon
     {
-        if (! \App\Core\Support\Js::truthy($v)) {
+        if (! Js::truthy($v)) {
             return $fallback;
         }
         try {

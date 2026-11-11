@@ -74,8 +74,12 @@ final class ExceptionRenderer
             }
 
             return [$status, [
-                'code' => match ($status) { 404 => 'NOT_FOUND', 413 => 'PAYLOAD_TOO_LARGE', 400 => 'BAD_REQUEST', default => 'HTTP_ERROR' },
-                'message' => match ($status) { 404 => 'Recurso não encontrado.', 400 => 'Requisição inválida.', 413 => 'O arquivo excede o tamanho máximo permitido.', default => $message !== '' ? $message : Errors::GENERIC_ERROR_MESSAGE },
+                'code' => match ($status) {
+                    404 => 'NOT_FOUND', 413 => 'PAYLOAD_TOO_LARGE', 400 => 'BAD_REQUEST', default => 'HTTP_ERROR'
+                },
+                'message' => match ($status) {
+                    404 => 'Recurso não encontrado.', 400 => 'Requisição inválida.', 413 => 'O arquivo excede o tamanho máximo permitido.', default => $message !== '' ? $message : Errors::GENERIC_ERROR_MESSAGE
+                },
             ]];
         }
         if ($e instanceof RedisException || self::redisUnavailable($message)) {

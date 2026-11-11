@@ -145,7 +145,7 @@ class ProviderChargeMirrorService
     /**
      * Contatos do escritório por CPF/CNPJ (só dígitos), para identificar o cliente das cobranças emitidas fora do Orvya.
      *
-     * @param list<string> $docs
+     * @param  list<string>  $docs
      * @return array<string, ?string>
      */
     private function contactsByDocument(string $tenantId, array $docs): array
@@ -174,8 +174,8 @@ class ProviderChargeMirrorService
      * Grava as cobranças no espelho; só escreve as que mudaram. Vale para requisições e jobs (conexão administrativa
      * com o tenantId explícito da conta).
      *
-     * @param mixed $account id, tenantId e chargeProvider da conta
-     * @param list<array<string, mixed>> $payments
+     * @param  mixed  $account  id, tenantId e chargeProvider da conta
+     * @param  list<array<string, mixed>>  $payments
      * @return array{written: int}
      */
     public function upsert(mixed $account, array $payments): array
@@ -241,7 +241,7 @@ class ProviderChargeMirrorService
      * Cobranças pagas sem data de pagamento (a listagem da Efí não informa): usa a data já gravada no espelho ou, para as
      * que acabaram de ser pagas, consulta o detalhe da cobrança (no máximo 50 por sincronização).
      *
-     * @param list<array<string, mixed>> $payments
+     * @param  list<array<string, mixed>>  $payments
      * @return list<array<string, mixed>>
      */
     private function withPaymentDates(FinancialAccount $account, object $gw, array $payments): array
@@ -377,7 +377,7 @@ class ProviderChargeMirrorService
      * houve emissão/ação/notificação desde a última sincronização, o período pede cobranças mais antigas que as cobertas
      * ou o usuário pediu "Sincronizar" (`fresh`).
      *
-     * @param array{from?: ?string, to?: ?string, fresh?: bool} $q
+     * @param  array{from?: ?string, to?: ?string, fresh?: bool}  $q
      * @return list<array{payment: mixed, contactId: ?string}>
      */
     public function list(FinancialAccount $account, array $q): array

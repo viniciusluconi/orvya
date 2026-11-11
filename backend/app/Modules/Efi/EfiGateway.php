@@ -89,7 +89,7 @@ final class EfiGateway
     /**
      * Pagador no formato da Efí: CPF (pessoa física) ou `juridical_person` (CNPJ).
      *
-     * @param array<string, mixed> $p ChargePayer
+     * @param  array<string, mixed>  $p  ChargePayer
      * @return array<string, mixed>
      */
     public static function efiCustomer(array $p): array
@@ -119,7 +119,7 @@ final class EfiGateway
     /**
      * Converte uma cobrança da Efí (detalhe, listagem ou resposta de emissão) para o contrato neutro.
      *
-     * @param array<string, mixed>|null $meta EfiChargeMeta
+     * @param  array<string, mixed>|null  $meta  EfiChargeMeta
      * @return array<string, mixed> GatewayPayment
      */
     public static function fromEfi(mixed $raw, ?array $meta = null, ?string $today = null): array
@@ -206,7 +206,7 @@ final class EfiGateway
     /**
      * Cliente registrado na cobrança da Efí (PF ou PJ) no formato de exibição.
      *
-     * @param array<string, mixed>|null $fallback payer do EfiChargeMeta
+     * @param  array<string, mixed>|null  $fallback  payer do EfiChargeMeta
      * @return array{name: mixed, document: ?string, email: mixed, phone: mixed, address: ?string}
      */
     public static function efiCustomerInfo(mixed $cust, ?array $fallback = null): array

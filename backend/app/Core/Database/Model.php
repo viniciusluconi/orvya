@@ -16,6 +16,8 @@ use Illuminate\Support\Str;
  *   como `prisma.db` no original.
  * - `Model::admin()` (conexão admin/orvya_admin, BYPASSRLS): como `prisma.admin`.
  * - Insert e update usam RETURNING *: a instância reflete defaults e triggers do banco, como o retorno do Prisma.
+ *
+ * @phpstan-consistent-constructor
  */
 abstract class Model extends Eloquent
 {
@@ -141,7 +143,7 @@ abstract class Model extends Eloquent
     /**
      * Equivalente ao createMany do Prisma: aplica casts, gera ids e timestamps e insere em lotes.
      *
-     * @param list<array<string, mixed>> $rows
+     * @param  list<array<string, mixed>>  $rows
      */
     public static function insertRows(array $rows, ?string $connection = null, bool $skipDuplicates = false): int
     {
@@ -183,9 +185,9 @@ abstract class Model extends Eloquent
      * Upsert atômico por uma chave única, com retorno da linha resultante (como `upsert` do Prisma).
      * `$update` vazio mantém a linha existente sem alterá-la.
      *
-     * @param array<string, mixed> $where colunas da chave única
-     * @param array<string, mixed> $create
-     * @param array<string, mixed> $update
+     * @param  array<string, mixed>  $where  colunas da chave única
+     * @param  array<string, mixed>  $create
+     * @param  array<string, mixed>  $update
      */
     public static function upsertOne(array $where, array $create, array $update = [], ?string $connection = null): static
     {

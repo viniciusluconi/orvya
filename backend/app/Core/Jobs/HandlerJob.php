@@ -20,8 +20,8 @@ class HandlerJob implements ShouldQueue
     public bool $failOnTimeout = true;
 
     /**
-     * @param array<string, mixed> $data
-     * @param array<string, mixed> $opts
+     * @param  array<string, mixed>  $data
+     * @param  array<string, mixed>  $opts
      */
     public function __construct(
         public string $jobId,

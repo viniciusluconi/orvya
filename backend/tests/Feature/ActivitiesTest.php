@@ -7,21 +7,28 @@ use App\Core\Database\Db;
 use App\Core\Jobs\JobsService;
 use App\Core\Services\SettingsService;
 use App\Core\Services\StorageService;
+use App\Core\Shared\Matters;
 use App\Models\Activity;
 use App\Models\ActivityAttachment;
+use App\Models\Alert;
 use App\Models\Comment;
 use App\Models\Contact;
+use App\Models\KanbanBoard;
+use App\Models\KanbanColumn;
 use App\Models\Matter;
 use App\Models\MatterParty;
+use App\Models\OutboundMessage;
 use App\Models\Publication;
 use App\Models\StakeholderRole;
 use App\Models\Team;
 use App\Models\Tenant;
+use App\Modules\Activities\ActivityJobsService;
 use App\Modules\Activities\ActivityPrint;
 use App\Modules\Activities\ActivityUtils;
 use App\Modules\Reports\ReportData;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class ActivitiesTest extends TestCase
@@ -377,9 +384,9 @@ class ActivitiesTest extends TestCase
     public function test_criacao_sem_coluna_entra_em_a_fazer_e_null_explicito_fica_fora_do_kanban(): void
     {
         ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
-        $board = \App\Models\KanbanBoard::admin()->create(['tenantId' => $tenant->id, 'name' => 'Kanban Padrão', 'isDefault' => true]);
-        $todo = \App\Models\KanbanColumn::admin()->create(['tenantId' => $tenant->id, 'boardId' => $board->id, 'name' => 'A Fazer', 'position' => 1]);
-        \App\Models\KanbanColumn::admin()->create(['tenantId' => $tenant->id, 'boardId' => $board->id, 'name' => 'Concluído', 'position' => 2, 'mapsToStatus' => 'DONE']);
+        $board = KanbanBoard::admin()->create(['tenantId' => $tenant->id, 'name' => 'Kanban Padrão', 'isDefault' => true]);
+        $todo = KanbanColumn::admin()->create(['tenantId' => $tenant->id, 'boardId' => $board->id, 'name' => 'A Fazer', 'position' => 1]);
+        KanbanColumn::admin()->create(['tenantId' => $tenant->id, 'boardId' => $board->id, 'name' => 'Concluído', 'position' => 2, 'mapsToStatus' => 'DONE']);
         $body = $this->catalogTitle($c, 'TASK', 'Peticionar') + ['taskListId' => $this->defaultList($c), 'responsibleId' => $user->id];
 
         $first = $c->post('/activities', $body)->assertStatus(201);
@@ -426,7 +433,7 @@ class ActivitiesTest extends TestCase
         $this->assertSame(0, Activity::admin()->where('id', $d)->count());
     }
 
-    public function test_computeAlertAt_antecede_o_inicio_ou_as_8h_da_data(): void
+    public function test_compute_alert_at_antecede_o_inicio_ou_as_8h_da_data(): void
     {
         $at = ActivityUtils::computeAlertAt(['startAt' => Carbon::parse('2026-11-12T15:00:00Z'), 'alertAmount' => 2, 'alertUnit' => 'HOURS']);
         $this->assertTrue($at->equalTo(Carbon::parse('2026-11-12T13:00:00Z')));
@@ -436,7 +443,7 @@ class ActivitiesTest extends TestCase
         $this->assertNull(ActivityUtils::computeAlertAt(['alertAmount' => 1, 'alertUnit' => 'DAYS']));
     }
 
-    public function test_alertas_reconcilia_alertAt_e_tira_do_indice_evento_ja_passado(): void
+    public function test_alertas_reconcilia_alert_at_e_tira_do_indice_evento_ja_passado(): void
     {
         ['user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
         $now = '2026-11-10T12:00:00.000Z';
@@ -453,7 +460,7 @@ class ActivitiesTest extends TestCase
         $this->assertNull($past->alertSentAt);
     }
 
-    public function test_grava_e_recalcula_alertAt_na_edicao_liberando_novo_aviso(): void
+    public function test_grava_e_recalcula_alert_at_na_edicao_liberando_novo_aviso(): void
     {
         ['client' => $c, 'user' => $user] = $this->createTenantWithOwner();
         $due = $this->addDays($this->spToday(), 10);
@@ -476,10 +483,10 @@ class ActivitiesTest extends TestCase
         $far = $day(200);
         Activity::insertRows(array_fill(0, 5001, $base + ['dueDate' => $far, 'alertAt' => $far->copy()->subDay()]), 'admin');
         $target = Activity::admin()->create($base + ['dueDate' => $day(1), 'alertAt' => Carbon::now()->subMinute()]);
-        $jobs = app(\App\Modules\Activities\ActivityJobsService::class);
+        $jobs = app(ActivityJobsService::class);
         $this->assertSame(['sent' => 1, 'failed' => 0], $jobs->internalAlerts(Carbon::now(), $tenant->id));
         $this->assertNotNull(Activity::admin()->findOrFail($target->id)->alertSentAt);
-        $this->assertSame(1, \App\Models\Alert::admin()->where('tenantId', $tenant->id)->where('userId', $user->id)->count());
+        $this->assertSame(1, Alert::admin()->where('tenantId', $tenant->id)->where('userId', $user->id)->count());
         $this->assertSame(['sent' => 0, 'failed' => 0], $jobs->internalAlerts(Carbon::now(), $tenant->id));
     }
 
@@ -504,7 +511,7 @@ class ActivitiesTest extends TestCase
         $this->assertSame(['sent' => 1, 'failed' => 0], $this->jobs()->runNow('alerts.dailyDigest', $data));
         // Reexecução reencontra a mesma linha da outbox.
         $this->jobs()->runNow('alerts.dailyDigest', $data);
-        $rows = \App\Models\OutboundMessage::admin()->where('to', $user->email)->where('template', 'alerts.dailyDigest')->get();
+        $rows = OutboundMessage::admin()->where('to', $user->email)->where('template', 'alerts.dailyDigest')->get();
         $this->assertCount(1, $rows);
         $this->assertSame('Sua agenda de 10/11/2026 — Orvya', $rows[0]->subject);
     }
@@ -689,7 +696,7 @@ class ActivitiesTest extends TestCase
         return ['TASK' => ['TASK'], 'EVENT' => ['EVENT'], 'DEADLINE' => ['DEADLINE'], 'HEARING' => ['HEARING']];
     }
 
-    #[\PHPUnit\Framework\Attributes\DataProvider('titleTypes')]
+    #[DataProvider('titleTypes')]
     public function test_observacao_padrao_copiada_na_criacao_e_preservada(string $type): void
     {
         ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
@@ -847,7 +854,7 @@ class ActivitiesTest extends TestCase
             $items = array_column($request['blocks'][0]['items'], 1, 0);
 
             return count($request['blocks']) === 1 && $request['subtitle'] === 'Período: 01/10/2026 a 31/10/2026' && $items['Atividade'] === 'Conciliação'
-                && $items['Processo'] === 'Ficha '.\App\Core\Shared\Matters::formatMatterRecordNumber((int) Matter::admin()->where('id', $matter->id)->value('recordNumber')).' - 0006765-92.2026.8.16.0021'
+                && $items['Processo'] === 'Ficha '.Matters::formatMatterRecordNumber((int) Matter::admin()->where('id', $matter->id)->value('recordNumber')).' - 0006765-92.2026.8.16.0021'
                 && $items['Juízo'] === '1º Juizado Especial Cível de Cascavel';
         });
     }

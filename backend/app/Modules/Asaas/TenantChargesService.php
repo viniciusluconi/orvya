@@ -231,7 +231,7 @@ class TenantChargesService
     /**
      * Nome/e-mail dos clientes: primeiro pelos contatos vinculados no Orvya, depois pelo cadastro no provedor (cache de 1 dia).
      *
-     * @param list<string> $ids
+     * @param  list<string>  $ids
      * @return array<string, array{name: string, email: ?string, contactId: ?string}>
      */
     private function customers(FinancialAccount $account, object $gw, array $ids): array
@@ -1045,7 +1045,7 @@ class TenantChargesService
     /**
      * Anotação no histórico do provedor (cobrança, parcela ou carnê).
      *
-     * @param array{chargeId?: string, carnetId?: string} $target
+     * @param  array{chargeId?: string, carnetId?: string}  $target
      * @return array<string, mixed>
      */
     public function addNote(array $target, array $input): array
@@ -1060,7 +1060,7 @@ class TenantChargesService
     /**
      * Reenvio por e-mail pelo provedor (carnê inteiro, parcela ou boleto).
      *
-     * @param array{chargeId?: string, carnetId?: string} $target
+     * @param  array{chargeId?: string, carnetId?: string}  $target
      * @return array{sent: true}
      */
     public function resend(array $target, array $input): array

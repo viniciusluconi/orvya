@@ -79,7 +79,7 @@ class IsolamentoBancoTest extends TestCase
         $this->assertStringContainsString($constraint, $r[1], $label);
     }
 
-    public function test_toda_fk_entre_tabelas_de_escritorio_tem_a_companheira_com_tenantId(): void
+    public function test_toda_fk_entre_tabelas_de_escritorio_tem_a_companheira_com_tenant_id(): void
     {
         $missing = Database::connection('owner')->select(<<<'SQL'
             WITH t AS (SELECT attrelid FROM pg_attribute WHERE attname = 'tenantId' AND NOT attisdropped),
@@ -183,7 +183,7 @@ class IsolamentoBancoTest extends TestCase
 
         $this->assertNull(self::sqlState(static fn () => $doc("tenants/$ta/documents/ok.pdf")));
         $this->assertNull(self::sqlState(static fn () => $doc(null)));
-        foreach (["tenants/$tb/documents/alheio.pdf", "tenants/$ta/../$tb/x.pdf", "tenants/$ta/./x.pdf", "tenants/$ta/sub\\x.pdf", "platform/documents/x.pdf", "exports/$ta/x.zip", "tenants/{$ta}x/y.pdf"] as $bad) {
+        foreach (["tenants/$tb/documents/alheio.pdf", "tenants/$ta/../$tb/x.pdf", "tenants/$ta/./x.pdf", "tenants/$ta/sub\\x.pdf", 'platform/documents/x.pdf', "exports/$ta/x.zip", "tenants/{$ta}x/y.pdf"] as $bad) {
             $this->assertCheck(static fn () => $doc($bad), 'Document_storageKey_tenant_check', $bad);
         }
 

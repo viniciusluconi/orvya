@@ -53,7 +53,7 @@ class DemandsService
      * corrigido = original × (índice_fim / índice_início) + juros (% a.m. simples desde a data base) + multa.
      * Sem série do índice (início ou fim) → fator 1 e `indexMissing = true` (o valor original é mantido).
      *
-     * @param array<string, mixed>|Demand $d
+     * @param  array<string, mixed>|Demand  $d
      * @return array{factor: int|float, indexMissing: bool, indexStartMonth: ?string, indexEndMonth: ?string, months: int, corrected: float, interest: float, penalty: float, total: float}
      */
     public function calculate(array|Demand $d, ?Carbon $ref = null): array

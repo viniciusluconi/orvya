@@ -33,7 +33,7 @@ final class Calculate
     /**
      * Séries que o cálculo consulta: índice (se houver) e série da regra de juros. Usado para pré-carregar o provedor.
      *
-     * @param array<string, mixed> $input
+     * @param  array<string, mixed>  $input
      * @return list<string>
      */
     public static function requiredSeries(array $input): array
@@ -61,7 +61,7 @@ final class Calculate
     }
 
     /**
-     * @param array<string, mixed> $input CalculationInput normalizado por Validate::validateInput
+     * @param  array<string, mixed>  $input  CalculationInput normalizado por Validate::validateInput
      * @return array<string, mixed> CalculationResult
      */
     public static function calculate(array $input, IndexProvider $p): array

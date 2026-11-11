@@ -6,6 +6,7 @@ use App\Core\Context\Ctx;
 use App\Core\Jobs\JobsService;
 use App\Models\Alert;
 use App\Models\Contact;
+use App\Models\Court;
 use App\Models\Expense;
 use App\Models\Honorary;
 use App\Models\Matter;
@@ -240,7 +241,7 @@ class MattersFlowsTest extends TestCase
                 && str_replace("\u{00a0}", ' ', $fields['Valor da causa']) === 'R$ 1.500,50'
                 && $fields['Distribuído em'] === '15/09/2026'
                 && $fields['Acesso'] === 'Público'
-                && collect($records)->contains(static fn ($b) => $b['items'][1] === ['Descrição', "Juntada & conclusão"])
+                && collect($records)->contains(static fn ($b) => $b['items'][1] === ['Descrição', 'Juntada & conclusão'])
                 && collect($records)->contains(static fn ($b) => $b['items'][0] === ['Honorários (faturado / a faturar / total)', "R$\u{00a0}200,00 / R$\u{00a0}300,00 / R$\u{00a0}500,00"]);
         });
 
@@ -339,7 +340,7 @@ class MattersFlowsTest extends TestCase
         $this->assertArrayHasKey('quota', $res->json());
         $body = ['type' => 'LAWSUIT', 'responsibleId' => $t['user']->id, 'cnjNumber' => self::CNJ, 'courtId' => null, 'parties' => array_map(static fn ($p) => ['contactId' => $p['contactId'], 'roleId' => $p['roleId'], 'isClient' => $p['isClient'], 'isMainClient' => $p['isMainClient']], $matter['parties'])];
         $c->put("/matters/{$matter['id']}", $body)->assertOk();
-        $court = \App\Models\Court::admin()->firstOrCreate(['code' => 'TJSP'], ['name' => 'Tribunal TJSP', 'kind' => 'JUSTICA_ESTADUAL']);
+        $court = Court::admin()->firstOrCreate(['code' => 'TJSP'], ['name' => 'Tribunal TJSP', 'kind' => 'JUSTICA_ESTADUAL']);
         $changed = $c->put("/matters/{$matter['id']}", ['courtId' => $court->id] + $body);
         $changed->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'courtId');
     }

@@ -343,7 +343,7 @@ class TemplatesService
     /**
      * Valores das variáveis para o contexto (cliente, processo/caso/atendimento, escritório e datas).
      *
-     * @param array{clientId?: ?string, matterId?: ?string, consultationId?: ?string} $ctx
+     * @param  array{clientId?: ?string, matterId?: ?string, consultationId?: ?string}  $ctx
      * @return array<string, string>
      */
     public function values(array $ctx): array

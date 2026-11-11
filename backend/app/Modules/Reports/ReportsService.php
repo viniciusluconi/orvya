@@ -20,6 +20,7 @@ use App\Modules\Contacts\ContactsService;
 use App\Modules\Contacts\Schemas as ContactSchemas;
 use App\Modules\Efi\EfiAccountService;
 use App\Modules\Financial\CashFlowService;
+use App\Modules\Financial\Schemas;
 use App\Modules\Matters\DemandsService;
 use App\Modules\Matters\MatterOverviewService;
 use App\Modules\Matters\MattersService;
@@ -121,7 +122,7 @@ class ReportsService
                 $count = count(app(DemandsService::class)->list(self::matterId($f))['items']);
                 break;
             case 'cash-flow':
-                $count = count(app(CashFlowService::class)->compute(\App\Modules\Financial\Schemas::cashFlowQuery()->parse($f))['months']);
+                $count = count(app(CashFlowService::class)->compute(Schemas::cashFlowQuery()->parse($f))['months']);
                 $unit = 'meses';
                 break;
             case 'charges':
@@ -202,7 +203,7 @@ class ReportsService
         } elseif ($type === 'consultations') {
             $blocks = $this->consultationRecords($f);
         } elseif ($type === 'cash-flow') {
-            $cf = app(CashFlowService::class)->compute(\App\Modules\Financial\Schemas::cashFlowQuery()->parse($f));
+            $cf = app(CashFlowService::class)->compute(Schemas::cashFlowQuery()->parse($f));
             foreach ($cf['months'] as $month) {
                 $value = static fn (array $cells) => 'Realizado: '.Reports::fmtMoney($cells[$month['index']]['realized']).' / Previsto: '.Reports::fmtMoney($cells[$month['index']]['forecast']);
                 $name = static fn (array $row) => implode(' / ', array_filter([$row['parentName'] ?? null, $row['name'] ?? null], Js::truthy(...)));

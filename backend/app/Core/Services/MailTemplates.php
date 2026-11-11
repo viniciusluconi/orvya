@@ -131,8 +131,8 @@ final class MailTemplates
     /**
      * HTML tabular com estilos inline: Outlook, Gmail e telas estreitas, sem fontes remotas ou rastreamento.
      *
-     * @param array{label: string, url: string}|null $cta
-     * @param array<string, mixed>|null $info
+     * @param  array{label: string, url: string}|null  $cta
+     * @param  array<string, mixed>|null  $info
      */
     public static function mailLayout(string $title, string $bodyHtml, ?array $cta = null, ?array $info = null): string
     {

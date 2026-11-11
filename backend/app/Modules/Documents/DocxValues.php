@@ -4,7 +4,6 @@ namespace App\Modules\Documents;
 
 use App\Core\Context\Ctx;
 use App\Core\Errors\Errors;
-use App\Core\Shared\Matters;
 use App\Core\Shared\Money;
 use App\Core\Shared\Validators;
 use App\Core\Support\Js;
@@ -63,7 +62,7 @@ final class DocxValues
     }
 
     /**
-     * @param array{clientId?: ?string, matterId?: ?string, consultationId?: ?string, responsibleId?: ?string} $ctx
+     * @param  array{clientId?: ?string, matterId?: ?string, consultationId?: ?string, responsibleId?: ?string}  $ctx
      * @return array<string, string> nome da variável => valor
      */
     public static function docxValues(array $ctx): array

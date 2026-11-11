@@ -87,7 +87,7 @@ final class DatabaseControl
      *
      * @template T
      *
-     * @param Closure(array<string, mixed>&): T $fn
+     * @param  Closure(array<string, mixed>&): T  $fn
      * @return T
      */
     public static function update(Closure $fn): mixed
@@ -148,7 +148,7 @@ final class DatabaseControl
     /**
      * Configuração de conexão Laravel equivalente à `connectionUrl` do original.
      *
-     * @param array<string, mixed> $c
+     * @param  array<string, mixed>  $c
      * @return array<string, mixed>
      */
     public static function connectionConfig(array $c, string $role, ?string $caPath = null): array

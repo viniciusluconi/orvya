@@ -13,7 +13,7 @@ namespace App\Modules\Efi;
 interface EfiMetaStore
 {
     /**
-     * @param list<string> $ids
+     * @param  list<string>  $ids
      * @return array<string, array<string, mixed>> dados por identificador da cobrança (só os encontrados)
      */
     public function get(array $ids): array;

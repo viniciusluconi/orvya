@@ -12,7 +12,7 @@ final class Derive
      * Taxa Legal do mês m, em % a.m. (Res. CMN 5.171/2024), a partir da SELIC diária de TODOS os dias úteis do mês m−1
      * e do IPCA-15 (= IPCA-E) do mês m−1. Usada no retroativo (03/1995 a 07/2024) e na conferência do SGS 29543.
      *
-     * @param list<Dec> $selicDailyPctPrevMonth
+     * @param  list<Dec>  $selicDailyPctPrevMonth
      */
     public static function legalRatePct(array $selicDailyPctPrevMonth, Dec $ipcaEPctPrevMonth): Dec
     {

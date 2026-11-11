@@ -3,7 +3,6 @@
 namespace App\Modules\SearchApi;
 
 use App\Core\Shared\Validators;
-use App\Core\Support\Js;
 use App\Core\Validation\Schema;
 use App\Core\Validation\Z;
 

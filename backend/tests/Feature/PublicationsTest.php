@@ -9,12 +9,14 @@ use App\Models\AuditLog;
 use App\Models\Contact;
 use App\Models\Matter;
 use App\Models\Movement;
+use App\Models\OutboundMessage;
 use App\Models\Publication;
 use App\Models\PublicationSearch;
 use App\Models\StakeholderRole;
 use App\Models\Tenant;
 use App\Models\Workflow;
 use App\Models\WorkflowStep;
+use App\Modules\Activities\ActivityJobsService;
 use App\Modules\Publications\EnginePublicationProvider;
 use App\Modules\Publications\ManualPublicationProvider;
 use App\Modules\Publications\PublicationCsv;
@@ -422,8 +424,8 @@ class PublicationsTest extends TestCase
         $this->assertSame('2026-12-03', substr((string) $created['EVENT']['dueDate'], 0, 10));
         $this->assertSame('2026-12-03', Activity::admin()->find($created['HEARING']['id'])->dueDate->format('Y-m-d'));
 
-        app(\App\Modules\Activities\ActivityJobsService::class)->dailyDigest(Carbon::parse('2026-12-03T09:00:00Z'), $tenant->id);
-        $digest = \App\Models\OutboundMessage::admin()->where('to', $user->email)->where('template', 'alerts.dailyDigest')->first();
+        app(ActivityJobsService::class)->dailyDigest(Carbon::parse('2026-12-03T09:00:00Z'), $tenant->id);
+        $digest = OutboundMessage::admin()->where('to', $user->email)->where('template', 'alerts.dailyDigest')->first();
         $this->assertNotNull($digest, 'a audiência do dia entra no resumo diário');
         $this->assertStringContainsString('2 compromissos', (string) $digest->payload['html']);
     }
@@ -523,7 +525,7 @@ class PublicationsTest extends TestCase
         $many = $suggest(implode(' ', array_map(static fn (int $d) => sprintf('Compromisso em %02d/01/2027.', $d), range(1, 9))));
         $this->assertCount(6, $many);
 
-        $this->assertSame("Linha um\n Linha dois <ok> & \"fim\"",PublicationRules::stripHtml('<p>Linha um</p><div>Linha   dois &lt;ok&gt; &amp; &quot;fim&quot;</div>'));
+        $this->assertSame("Linha um\n Linha dois <ok> & \"fim\"", PublicationRules::stripHtml('<p>Linha um</p><div>Linha   dois &lt;ok&gt; &amp; &quot;fim&quot;</div>'));
         $this->assertSame("a\nb", PublicationRules::stripHtml('a<br/>b'));
     }
 

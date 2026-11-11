@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Core\Database\Db;
 use App\Core\Errors\AppError;
 use App\Core\Jobs\JobsService;
 use App\Core\Support\Js;
@@ -415,10 +416,10 @@ class ChargesTest extends TestCase
 
         // Um lançamento na conta chega depois das conferências e antes de a conta sair (mesma conexão, sem esperar trava).
         $armed = true;
-        \App\Core\Database\Db::app()->beforeExecuting(static function (string $query) use (&$armed, $tenant, $user, $id, $category) {
+        Db::app()->beforeExecuting(static function (string $query) use (&$armed, $tenant, $user, $id, $category) {
             if ($armed && str_starts_with($query, 'delete from "FinancialAccount"')) {
                 $armed = false;
-                \App\Core\Database\Db::app()->insert('INSERT INTO "FinancialEntry" (id, "tenantId", direction, kind, "dueDate", description, value, "categoryId", "accountId", "createdById") VALUES (?, ?, \'OUT\', \'EXPENSE\', CURRENT_DATE, \'Concorrente\', 1, ?, ?, ?)', ['concorrente'.self::uid(), $tenant->id, $category, $id, $user->id]);
+                Db::app()->insert('INSERT INTO "FinancialEntry" (id, "tenantId", direction, kind, "dueDate", description, value, "categoryId", "accountId", "createdById") VALUES (?, ?, \'OUT\', \'EXPENSE\', CURRENT_DATE, \'Concorrente\', 1, ?, ?, ?)', ['concorrente'.self::uid(), $tenant->id, $category, $id, $user->id]);
             }
         });
         $c->del("/financial/accounts/$id")->assertStatus(409)->assertJsonPath('error.code', 'ACCOUNT_HAS_ENTRIES');

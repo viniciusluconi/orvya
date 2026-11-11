@@ -32,7 +32,7 @@ final class HearingFeedback
     }
 
     /**
-     * @param array{tenantId: string, userId: string, movement: object|array, detection: array<string, mixed>, action: string, vote: string, source: string, alertId?: ?string, activityId?: ?string, appliedDate?: ?string, appliedTime?: ?string} $input
+     * @param  array{tenantId: string, userId: string, movement: object|array, detection: array<string, mixed>, action: string, vote: string, source: string, alertId?: ?string, activityId?: ?string, appliedDate?: ?string, appliedTime?: ?string}  $input
      */
     public static function recordHearingFeedback(array $input, string $connection = 'pgsql'): HearingSuggestionFeedback
     {
@@ -57,8 +57,8 @@ final class HearingFeedback
     /**
      * Votos do escritório para as regras e os andamentos das sugestões calculadas (o RLS limita ao escritório).
      *
-     * @param list<string> $movementIds
-     * @param list<string> $rules
+     * @param  list<string>  $movementIds
+     * @param  list<string>  $rules
      * @return array{rules: array<string, array{up: int, down: int}>, movements: array<string, list<array{userId: ?string, vote: string, signature: string}>>}
      */
     public static function loadHearingFeedback(array $movementIds, array $rules, string $connection = 'pgsql'): array
@@ -115,8 +115,8 @@ final class HearingFeedback
      * - a regra que a gerou acumula erros (veja `ruleSuppressed`) e ninguém a confirmou neste andamento.
      * Caso contrário, ajusta a confiança pela taxa de acerto da regra e informa o voto do usuário.
      *
-     * @param array<string, mixed> $suggestion
-     * @param array{rules: array<string, array{up: int, down: int}>, movements: array<string, list<array{userId: ?string, vote: string, signature: string}>>} $index
+     * @param  array<string, mixed>  $suggestion
+     * @param  array{rules: array<string, array{up: int, down: int}>, movements: array<string, list<array{userId: ?string, vote: string, signature: string}>>}  $index
      * @return array<string, mixed>|null
      */
     public static function applyHearingFeedback(array $suggestion, array $index, string $userId): ?array

@@ -48,8 +48,8 @@ final class ModalityParameters
     }
 
     /**
-     * @param array{fields: list<array<string, mixed>>} $modality
-     * @param array<string, mixed> $input
+     * @param  array{fields: list<array<string, mixed>>}  $modality
+     * @param  array<string, mixed>  $input
      * @return array{ok: true, values: array<string, string>}|array{ok: false, fields: array<string, string>}
      */
     public static function validate(array $modality, array $input): array

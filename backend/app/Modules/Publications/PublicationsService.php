@@ -201,7 +201,7 @@ class PublicationsService
     /**
      * Acrescenta processo atribuído / sugerido (por número CNJ), nome de quem tratou e atividades criadas.
      *
-     * @param list<Publication> $rows
+     * @param  list<Publication>  $rows
      * @return list<array<string, mixed>>
      */
     private function decorate(array $rows): array

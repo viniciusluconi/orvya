@@ -11,8 +11,8 @@ use ArrayObject;
 final class NotificationTransaction
 {
     /**
-     * @param ArrayObject<int, callable(): mixed> $afterCommit
-     * @param string $idempotencyKey identidade do evento e seu escopo; cada destinatário/template ganha uma chave própria
+     * @param  ArrayObject<int, callable(): mixed>  $afterCommit
+     * @param  string  $idempotencyKey  identidade do evento e seu escopo; cada destinatário/template ganha uma chave própria
      */
     public function __construct(public ArrayObject $afterCommit, public string $idempotencyKey) {}
 }

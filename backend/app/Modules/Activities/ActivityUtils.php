@@ -59,7 +59,7 @@ final class ActivityUtils
      * Instante em que o alerta interno vence: antecedência sobre o início ou sobre as 8h (SP) da data.
      * Toda gravação que altera início, data ou antecedência precisa regravar `alertAt` com este cálculo.
      *
-     * @param array{startAt?: ?Carbon, dueDate?: ?Carbon, alertAmount?: ?int, alertUnit?: ?string} $a
+     * @param  array{startAt?: ?Carbon, dueDate?: ?Carbon, alertAmount?: ?int, alertUnit?: ?string}  $a
      */
     public static function computeAlertAt(array $a): ?Carbon
     {

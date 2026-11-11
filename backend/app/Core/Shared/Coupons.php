@@ -20,7 +20,7 @@ final class Coupons
     /**
      * Desconto arredondado em centavos sobre o valor de uma contratação.
      *
-     * @param array{discountType: string, discountValue: int|float} $coupon
+     * @param  array{discountType: string, discountValue: int|float}  $coupon
      * @return array{discount: float, finalValue: float}
      */
     public static function applyCouponDiscount(array $coupon, int|float $price): array

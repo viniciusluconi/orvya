@@ -42,7 +42,12 @@ final class RouteMeta
         return isset($this->attributes[$attribute]);
     }
 
-    /** @template T of object @param class-string<T> $attribute @return T|null */
+    /**
+     * @template T of object
+     *
+     * @param  class-string<T>  $attribute
+     * @return T|null
+     */
     public function get(string $attribute): ?object
     {
         return $this->attributes[$attribute] ?? null;

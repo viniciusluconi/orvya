@@ -65,8 +65,8 @@ final class WebhookLease
     }
 
     /**
-     * @param resource $channel
-     * @param array<string, mixed> $config
+     * @param  resource  $channel
+     * @param  array<string, mixed>  $config
      */
     private static function renew(int $parent, $channel, array $config, string $id, int $attempts, string $token): never
     {

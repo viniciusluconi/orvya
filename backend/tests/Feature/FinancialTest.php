@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Core\Database\Db;
 use App\Core\Services\SettingsService;
 use App\Core\Services\StorageService;
 use App\Models\AuditLog;
@@ -174,7 +175,7 @@ class FinancialTest extends TestCase
 
             public function size(string $key, ?array $at = null): ?int
             {
-                \App\Core\Database\Db::admin()->update('UPDATE "FinancialEntry" SET "attachmentKeys" = array_append("attachmentKeys", ?::text) WHERE id = ?', [$this->concurrent, $this->entryId]);
+                Db::admin()->update('UPDATE "FinancialEntry" SET "attachmentKeys" = array_append("attachmentKeys", ?::text) WHERE id = ?', [$this->concurrent, $this->entryId]);
 
                 return parent::size($key, $at);
             }

@@ -53,7 +53,7 @@ final class IbgeSidra
     /**
      * Lê uma variável mensal do SIDRA. `parts` permite usar tabelas diferentes por período; mês repetido em duas partes fica com o valor da última.
      *
-     * @param list<array{table: array<string, mixed>, from: string, to: string}> $parts
+     * @param  list<array{table: array<string, mixed>, from: string, to: string}>  $parts
      * @return array{rows: list<array{date: string, value: string}>, requestUrl: string, payloadSha256: string, sourceRef: string}
      */
     public static function fetchSidra(array $parts, string $sourceRef): array

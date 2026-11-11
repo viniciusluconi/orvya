@@ -6,6 +6,8 @@ use App\Core\Database\Db;
 use App\Core\Services\StorageService;
 use App\Models\Contact;
 use App\Models\Matter;
+use App\Models\Tenant;
+use App\Models\User;
 use App\Modules\Billing\BillingUtil;
 use App\Modules\Tenants\TenantProvisioningService;
 use Illuminate\Testing\TestResponse;
@@ -20,7 +22,7 @@ trait FinancialFixtures
         app(StorageService::class)->ensureBucket();
     }
 
-    /** @return array{client: ApiClient, user: \App\Models\User, tenant: \App\Models\Tenant, contact: Contact, matter: Matter, defaultAccount: array<string, mixed>, cats: array<string, mixed>} */
+    /** @return array{client: ApiClient, user: User, tenant: Tenant, contact: Contact, matter: Matter, defaultAccount: array<string, mixed>, cats: array<string, mixed>} */
     protected function office(): array
     {
         $o = $this->createTenantWithOwner();

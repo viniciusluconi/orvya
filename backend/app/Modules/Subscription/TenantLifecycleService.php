@@ -45,7 +45,7 @@ class TenantLifecycleService
      * Sempre na conexão administrativa: dentro de `Db::adminTx` participa da transação de quem chama (o `tx` do original);
      * fora dela abre a própria.
      *
-     * @param array{reason?: ?string, suspendedReason?: ?string, strict?: bool} $opts
+     * @param  array{reason?: ?string, suspendedReason?: ?string, strict?: bool}  $opts
      */
     public function transition(string $tenantId, string $to, string $cause, array $opts = []): Tenant
     {

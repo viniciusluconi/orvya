@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Contact;
+use App\Models\FinancialAccount;
 use App\Models\FinancialCategory;
 use App\Models\FinancialEntry;
 use App\Models\ProviderCustomerLink;
@@ -244,7 +245,7 @@ class AsaasTenantChargesTest extends TestCase
     {
         $t = $this->setupOffice(false);
         $svc = app(AsaasService::class);
-        \App\Models\FinancialAccount::admin()->where('id', $t['account']->id)->update(['chargeEnabled' => true, 'chargeProvider' => 'ASAAS', 'chargeEnvironment' => 'SANDBOX', 'chargeCredentialsEnc' => $svc->encryptAccountKey($t['account']->id, $t['tenant']->id, '$aact_hmlg_k')]);
+        FinancialAccount::admin()->where('id', $t['account']->id)->update(['chargeEnabled' => true, 'chargeProvider' => 'ASAAS', 'chargeEnvironment' => 'SANDBOX', 'chargeCredentialsEnc' => $svc->encryptAccountKey($t['account']->id, $t['tenant']->id, '$aact_hmlg_k')]);
         Http::fake(static function (HttpRequest $q) {
             $url = $q->url();
 

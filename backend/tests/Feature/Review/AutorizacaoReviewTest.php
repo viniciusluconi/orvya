@@ -8,8 +8,10 @@ use App\Core\Database\Db;
 use App\Models\Contact;
 use App\Models\Membership;
 use App\Models\Tenant;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\ApiClient;
 use Tests\TestCase;
 
 /**
@@ -19,7 +21,7 @@ use Tests\TestCase;
  */
 class AutorizacaoReviewTest extends TestCase
 {
-    /** @return array{0: \Tests\ApiClient, 1: \Tests\ApiClient, 2: Tenant} admin, membro comum, escritório */
+    /** @return array{0: ApiClient, 1: ApiClient, 2: Tenant} admin, membro comum, escritório */
     private function office(array $tenantChanges = []): array
     {
         ['client' => $admin, 'tenant' => $tenant] = $this->createTenantWithOwner();
@@ -106,7 +108,7 @@ class AutorizacaoReviewTest extends TestCase
         // Sem escritório no contexto nada fica visível (e o valor anterior não fica grudado na conexão).
         $this->assertSame(0, Ctx::run(new RequestCtx('sem-escritorio'), $count));
         // Escrita direta com tenantId de outro escritório é recusada pelo WITH CHECK.
-        $this->expectException(\Illuminate\Database\QueryException::class);
+        $this->expectException(QueryException::class);
         Ctx::runAsTenant($a->id, fn () => Db::app()->insert('INSERT INTO "Contact" (id, "tenantId", kind, name, "createdAt", "updatedAt") VALUES (?, ?, \'PERSON\', \'REV-aut x\', now(), now())', ['rev'.self::uid(), $b->id]));
     }
 }

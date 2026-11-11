@@ -42,7 +42,7 @@ class TenantsService
     /**
      * Cria o escritório. Grava pela conexão administrativa: chame dentro de `Db::adminTx`, como no original.
      *
-     * @param array{name: string, document?: ?string, email?: ?string, planCode: string, cycle?: string, complimentary?: bool, trial?: bool, trialDays?: int, owner: array{userId: string, canAccessFinancial?: bool, canAccessHonoraries?: bool}} $input
+     * @param  array{name: string, document?: ?string, email?: ?string, planCode: string, cycle?: string, complimentary?: bool, trial?: bool, trialDays?: int, owner: array{userId: string, canAccessFinancial?: bool, canAccessHonoraries?: bool}}  $input
      */
     public function create(array $input): Tenant
     {

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Modules\Efi\EfiMetaStore;
+use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 
@@ -66,7 +67,7 @@ final class EfiFake
         return $out;
     }
 
-    private function ok(mixed $data, int $status = 200): \GuzzleHttp\Promise\PromiseInterface
+    private function ok(mixed $data, int $status = 200): PromiseInterface
     {
         return Http::response(['code' => $status, 'data' => $data], $status);
     }
@@ -76,7 +77,7 @@ final class EfiFake
         return gmdate('Y-m-d', time() - 3 * 3600 + $offset * 86400);
     }
 
-    private function handle(Request $r): \GuzzleHttp\Promise\PromiseInterface
+    private function handle(Request $r): PromiseInterface
     {
         $path = (string) parse_url($r->url(), PHP_URL_PATH);
         $method = $r->method();
@@ -118,7 +119,7 @@ final class EfiFake
         };
     }
 
-    private function resendRecord(array $r): \GuzzleHttp\Promise\PromiseInterface
+    private function resendRecord(array $r): PromiseInterface
     {
         $this->resends[] = $r;
 
@@ -143,7 +144,7 @@ final class EfiFake
         return $this->newCharge($base);
     }
 
-    private function oneStep(?array $body): \GuzzleHttp\Promise\PromiseInterface
+    private function oneStep(?array $body): PromiseInterface
     {
         $billet = $body['payment']['banking_billet'] ?? [];
         if (($billet['customer'] ?? []) === [] && ($body['items'] ?? []) === []) {
@@ -157,7 +158,7 @@ final class EfiFake
         return $this->ok(['charge_id' => $c['charge_id'], 'status' => 'waiting', 'total' => $c['total'], 'custom_id' => $c['custom_id'], 'payment' => 'banking_billet', 'expire_at' => $c['expire_at'], 'barcode' => '34191.'.$c['charge_id'], 'pix' => $this->pix($c), 'billet_link' => 'https://link.efipay.com.br/'.$c['charge_id'], 'pdf' => ['charge' => $this->pdf($c)]]);
     }
 
-    private function link(?array $body): \GuzzleHttp\Promise\PromiseInterface
+    private function link(?array $body): PromiseInterface
     {
         $c = $this->newCharge(['status' => 'link', 'method' => 'link', 'total' => array_sum(array_column($body['items'] ?? [], 'value')), 'custom_id' => $body['metadata']['custom_id'] ?? null, 'notification_url' => $body['metadata']['notification_url'] ?? null, 'items' => $body['items'] ?? [], 'customer' => $body['customer'] ?? [], 'expire_at' => $body['settings']['expire_at'] ?? self::day(5)]);
 
@@ -174,7 +175,7 @@ final class EfiFake
         return 'https://download.efipay.com.br/'.$c['charge_id'].'.pdf';
     }
 
-    private function createCarnet(?array $body): \GuzzleHttp\Promise\PromiseInterface
+    private function createCarnet(?array $body): PromiseInterface
     {
         $id = ++$this->nextId;
         $repeats = (int) ($body['repeats'] ?? 1);
@@ -207,7 +208,7 @@ final class EfiFake
         return $this->carnets[$carnet]['charges'][$parcel - 1] ?? null;
     }
 
-    private function parcelAction(int $carnet, int $parcel, string $action, ?array $body): \GuzzleHttp\Promise\PromiseInterface
+    private function parcelAction(int $carnet, int $parcel, string $action, ?array $body): PromiseInterface
     {
         $cid = $this->parcelCharge($carnet, $parcel);
         if ($cid === null) {
@@ -224,7 +225,7 @@ final class EfiFake
         return $this->ok(['ok' => true]);
     }
 
-    private function carnetCancel(int $carnet): \GuzzleHttp\Promise\PromiseInterface
+    private function carnetCancel(int $carnet): PromiseInterface
     {
         foreach ($this->carnets[$carnet]['charges'] as $cid) {
             $this->transition($cid, 'canceled');
@@ -253,7 +254,7 @@ final class EfiFake
         return $view;
     }
 
-    private function detail(int $id): \GuzzleHttp\Promise\PromiseInterface
+    private function detail(int $id): PromiseInterface
     {
         $c = $this->charges[$id] ?? null;
         if ($c === null || ($c['method'] === 'carnet' && ! $this->parcelsAsCharges)) {
@@ -263,7 +264,7 @@ final class EfiFake
         return $this->ok($this->detailView($c));
     }
 
-    private function list(array $q): \GuzzleHttp\Promise\PromiseInterface
+    private function list(array $q): PromiseInterface
     {
         $type = $q['charge_type'] ?? '';
         $method = ['billet' => 'banking_billet', 'card' => 'link', 'carnet' => 'carnet'][$type] ?? null;
@@ -278,7 +279,7 @@ final class EfiFake
         return $this->ok(array_map(fn ($c) => $this->detailView($c, true), array_slice($rows, ($page - 1) * $limit, $limit)));
     }
 
-    private function setDue(int $id, ?array $body): \GuzzleHttp\Promise\PromiseInterface
+    private function setDue(int $id, ?array $body): PromiseInterface
     {
         if (! isset($this->charges[$id])) {
             return Http::response(['error' => 'not_found'], 404);
@@ -288,7 +289,7 @@ final class EfiFake
         return $this->ok(['ok' => true]);
     }
 
-    private function mutate(int $id, string $status): \GuzzleHttp\Promise\PromiseInterface
+    private function mutate(int $id, string $status): PromiseInterface
     {
         if (! isset($this->charges[$id])) {
             return Http::response(['error' => 'not_found'], 404);
@@ -298,7 +299,7 @@ final class EfiFake
         return $this->ok(['ok' => true]);
     }
 
-    private function setMetadata(int $id, ?array $body): \GuzzleHttp\Promise\PromiseInterface
+    private function setMetadata(int $id, ?array $body): PromiseInterface
     {
         if (! isset($this->charges[$id])) {
             return Http::response(['error' => 'not_found'], 404);
@@ -309,7 +310,7 @@ final class EfiFake
         return $this->ok(['ok' => true]);
     }
 
-    private function addNote(int $id, ?array $body): \GuzzleHttp\Promise\PromiseInterface
+    private function addNote(int $id, ?array $body): PromiseInterface
     {
         $this->charges[$id]['notes'][] = ['message' => $body['description'] ?? '', 'created_at' => (new \DateTimeImmutable('now', new \DateTimeZone('America/Sao_Paulo')))->format('Y-m-d H:i:s')];
 
@@ -327,7 +328,7 @@ final class EfiFake
         return "ntf-$id-".count($c['history']);
     }
 
-    private function notification(string $token): \GuzzleHttp\Promise\PromiseInterface
+    private function notification(string $token): PromiseInterface
     {
         if (! preg_match('/^ntf-(\d+)-\d+$/', $token, $m) || ! isset($this->charges[(int) $m[1]])) {
             return Http::response(['error' => 'not_found'], 404);

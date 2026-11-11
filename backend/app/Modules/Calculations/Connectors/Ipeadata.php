@@ -47,7 +47,7 @@ final class Ipeadata
     /**
      * Lê a série `series` entre `from` e `to` (inclusive).
      *
-     * @param array{decimals?: ?int} $options
+     * @param  array{decimals?: ?int}  $options
      * @return array{rows: list<array{date: string, value: string}>, requestUrl: string, payloadSha256: string, sourceRef: string}
      */
     public static function fetchIpeadata(string $series, string $from, string $to, array $options = []): array

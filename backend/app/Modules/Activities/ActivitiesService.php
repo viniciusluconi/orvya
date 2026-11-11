@@ -147,7 +147,7 @@ class ActivitiesService
     /**
      * Campos usados pelas regras de permissão.
      *
-     * @param Activity|array<string, mixed> $a
+     * @param  Activity|array<string, mixed>  $a
      * @return array{type: string, createdById: string, responsibleId: ?string, responsibleTeamId: ?string, participantIds: list<string>}
      */
     public function ref(Activity|array $a): array
@@ -265,7 +265,7 @@ class ActivitiesService
     /**
      * Valida referências (responsável, envolvidos, lista, processo, atendimento, kanban, pai) e completa o quadro pela coluna.
      *
-     * @param array<string, mixed> $a
+     * @param  array<string, mixed>  $a
      */
     private function assertRefs(MemberCtx $m, array &$a, ?Closure $changed = null): ?KanbanColumn
     {
@@ -333,7 +333,7 @@ class ActivitiesService
     /**
      * Normaliza datas por tipo: data pura para Tarefa/Prazo; Evento/Audiência derivam `dueDate` do início (SP).
      *
-     * @param array<string, mixed> $a
+     * @param  array<string, mixed>  $a
      * @return array<string, mixed>
      */
     private function dataOf(string $type, array $a): array
@@ -392,7 +392,7 @@ class ActivitiesService
     /**
      * Valores prontos para `Builder::update`, que não aplica os casts dos models.
      *
-     * @param array<string, mixed> $values
+     * @param  array<string, mixed>  $values
      * @return array<string, mixed>
      */
     private static function forUpdate(array $values): array
@@ -407,7 +407,7 @@ class ActivitiesService
     /**
      * O aviso pode estar aberto em outra aba enquanto alguém agenda ou altera a audiência.
      *
-     * @param array<string, mixed> $fields
+     * @param  array<string, mixed>  $fields
      */
     private function saveHearingSuggestion(string $type, array $fields, ?Activity $before, callable $save): mixed
     {
@@ -493,7 +493,7 @@ class ActivitiesService
     /**
      * Filtro da listagem de atividades.
      *
-     * @param array<string, mixed> $q
+     * @param  array<string, mixed>  $q
      */
     public function buildWhere(array $q, MemberCtx $m): Closure
     {
@@ -773,7 +773,7 @@ class ActivitiesService
     /**
      * Campos do registro: texto (HTML saneado), processo, responsável e data/hora informadas.
      *
-     * @param array<string, mixed> $b
+     * @param  array<string, mixed>  $b
      * @return array<string, mixed>
      */
     private function recordData(MemberCtx $m, array $b, ?Activity $before = null): array

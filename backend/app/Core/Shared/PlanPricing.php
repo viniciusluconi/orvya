@@ -12,8 +12,8 @@ final class PlanPricing
     /**
      * Limite de validade exclusivo, o mesmo usado pela API, pelo app e pelo site.
      *
-     * @param array<string, mixed>|object $price com promoValue e promoEndsAt
-     * @param int|null $now milissegundos (padrão: agora)
+     * @param  array<string, mixed>|object  $price  com promoValue e promoEndsAt
+     * @param  int|null  $now  milissegundos (padrão: agora)
      */
     public static function effectivePlanPromo(array|object $price, ?int $now = null): mixed
     {

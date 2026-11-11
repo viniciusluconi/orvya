@@ -82,7 +82,7 @@ class ActivitiesJobsTest extends TestCase
         $this->assertNotNull(Activity::admin()->findOrFail($good->id)->alertSentAt);
     }
 
-    public function test_reexecucao_nao_envia_e_o_claim_confere_o_alertAt_lido(): void
+    public function test_reexecucao_nao_envia_e_o_claim_confere_o_alert_at_lido(): void
     {
         ['user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
         $row = Activity::admin()->create($this->deadline($tenant->id, $user->id));

@@ -3,6 +3,9 @@
 namespace App\Core\Console;
 
 use App\Core\Services\StorageService;
+use App\Modules\Install\InstallService;
+use Database\Seeders\DevelopmentSeeder;
+use Database\Seeders\GlobalSeeder;
 use Illuminate\Console\Command;
 
 /** Prepara a instalação a cada subida: esquema, RLS, armazenamento, catálogos globais e dados de desenvolvimento. */
@@ -17,16 +20,16 @@ class SetupCommand extends Command
         $this->call('orvya:migrate');
         $this->call('orvya:rls');
         $storage->ensureBucket();
-        if (class_exists(\Database\Seeders\GlobalSeeder::class)) {
-            $this->call('db:seed', ['--class' => \Database\Seeders\GlobalSeeder::class, '--database' => 'admin', '--force' => true]);
+        if (class_exists(GlobalSeeder::class)) {
+            $this->call('db:seed', ['--class' => GlobalSeeder::class, '--database' => 'admin', '--force' => true]);
         }
-        if (config('app.env') !== 'production' && class_exists(\Database\Seeders\DevelopmentSeeder::class)) {
-            $this->call('db:seed', ['--class' => \Database\Seeders\DevelopmentSeeder::class, '--database' => 'admin', '--force' => true]);
+        if (config('app.env') !== 'production' && class_exists(DevelopmentSeeder::class)) {
+            $this->call('db:seed', ['--class' => DevelopmentSeeder::class, '--database' => 'admin', '--force' => true]);
         }
-        if (class_exists(\App\Modules\Install\InstallService::class)) {
+        if (class_exists(InstallService::class)) {
             try {
                 // Equivale ao onApplicationBootstrap da API original: gera o token na primeira subida e o mostra uma única vez.
-                app(\App\Modules\Install\InstallService::class)->ensureToken(false);
+                app(InstallService::class)->ensureToken(false);
             } catch (\Throwable $e) {
                 $this->error('Falha ao preparar token de instalação: '.$e->getMessage());
             }

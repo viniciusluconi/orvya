@@ -3,12 +3,15 @@
 namespace Tests\Feature;
 
 use App\Core\Http\UploadFile;
+use App\Core\Services\AuditService;
+use App\Core\Services\StorageService;
 use App\Models\Contact;
 use App\Models\Expense;
 use App\Models\Honorary;
 use App\Modules\Billing\BillingService;
 use App\Modules\Billing\BillingUtil;
 use App\Modules\Billing\Schemas;
+use App\Modules\Tenants\PlanLimitsService;
 use Illuminate\Http\UploadedFile;
 use Tests\TestCase;
 
@@ -142,7 +145,7 @@ class BillingTest extends TestCase
         $hon = $c->post('/honoraries', ['items' => [['dueDate' => '2026-10-10', 'value' => '1000', 'description' => 'A']]] + $links)->json(0);
         $exp = $c->post('/expenses', ['kind' => 'CLIENT_EXPENSE', 'items' => [['date' => '2026-10-01', 'value' => '100', 'description' => 'Custas']]] + $links)->json(0);
         // A fatura concorrente confirma entre a leitura do item e a gravação da edição.
-        $this->app->bind(BillingService::class, fn ($app) => new class($app->make(\App\Core\Services\StorageService::class), $app->make(\App\Modules\Tenants\PlanLimitsService::class), $app->make(\App\Core\Services\AuditService::class), $hon['id'], $exp['id']) extends BillingService
+        $this->app->bind(BillingService::class, fn ($app) => new class($app->make(StorageService::class), $app->make(PlanLimitsService::class), $app->make(AuditService::class), $hon['id'], $exp['id']) extends BillingService
         {
             public function __construct($storage, $limits, $audit, private string $honId, private string $expId)
             {

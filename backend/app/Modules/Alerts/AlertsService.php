@@ -54,10 +54,10 @@ class AlertsService
      * Persistência do alerta participa do commit; SSE é apenas uma indicação após commit.
      * Com e-mail, o chamador precisa de transação administrativa (OutboundMessage é restrito).
      *
-     * @param list<string>|string $userIds
-     * @param array<string, mixed> $input
-     * @param string $connection conexão da transação em andamento: 'admin' ou 'pgsql'
-     * @param list<callable> $afterCommit executar depois do commit
+     * @param  list<string>|string  $userIds
+     * @param  array<string, mixed>  $input
+     * @param  string  $connection  conexão da transação em andamento: 'admin' ou 'pgsql'
+     * @param  list<callable>  $afterCommit  executar depois do commit
      */
     public function notifyInTransaction(array|string $userIds, array $input, string $connection, array &$afterCommit): int
     {
@@ -71,9 +71,9 @@ class AlertsService
     }
 
     /**
-     * @param list<string>|string $userIds
-     * @param array<string, mixed> $input
-     * @param list<callable>|null $afterCommit
+     * @param  list<string>|string  $userIds
+     * @param  array<string, mixed>  $input
+     * @param  list<callable>|null  $afterCommit
      */
     private function createNotifications(array|string $userIds, array $input, ?string $connection = null, ?array &$afterCommit = null): int
     {
@@ -212,8 +212,8 @@ class AlertsService
     }
 
     /**
-     * @param array{matterId: string, movementIds: list<string>} $movement
-     * @param array<string, mixed> $data
+     * @param  array{matterId: string, movementIds: list<string>}  $movement
+     * @param  array<string, mixed>  $data
      * @return array{alerts: list<Alert>, changed: bool}
      */
     private function movementNotification(string $userId, string $tenantId, array $movement, array $data, ?string $transaction): array

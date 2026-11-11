@@ -5,6 +5,7 @@ namespace Tests\Feature\Revisao;
 use App\Core\Shared\Dates;
 use App\Core\Shared\Schemas\Activities;
 use App\Core\Shared\Schemas\Common;
+use App\Core\Validation\Schema;
 use App\Core\Validation\Z;
 use Tests\TestCase;
 
@@ -15,7 +16,7 @@ use Tests\TestCase;
 class NucleoValidacaoTest extends TestCase
 {
     /** @return list<array{path: string, message: string}> */
-    private static function issues(\App\Core\Validation\Schema $schema, mixed $input): array
+    private static function issues(Schema $schema, mixed $input): array
     {
         $r = $schema->safeParse($input);
 

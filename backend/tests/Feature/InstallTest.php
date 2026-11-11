@@ -6,6 +6,7 @@ use App\Core\Services\InstallationStateService;
 use App\Core\Services\MailService;
 use App\Core\Services\RateLimitService;
 use App\Core\Support\Crypto;
+use App\Models\AuditLog;
 use App\Models\GlobalSetting;
 use App\Models\InstallationState;
 use App\Models\Membership;
@@ -17,6 +18,7 @@ use App\Models\UserPreference;
 use App\Modules\Asaas\AsaasClient;
 use App\Modules\Install\InstallService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Http;
 use Mockery;
 use RuntimeException;
@@ -174,7 +176,7 @@ class InstallTest extends TestCase
         $this->assertTrue($me['user']['isPrimarySuperAdmin']);
         $this->assertSame(['CLIENTS', 'BILLING', 'PLATFORM', 'OPERATIONS'], $me['user']['platformAreas']);
         $this->assertSame($tenant->id, $me['tenant']['id']);
-        $this->assertSame(1, \App\Models\AuditLog::admin()->where('action', 'install.complete')->where('actorId', $user->id)->count());
+        $this->assertSame(1, AuditLog::admin()->where('action', 'install.complete')->where('actorId', $user->id)->count());
         // Não é possível concluir duas vezes.
         $g->cookies[InstallService::INSTALL_COOKIE] = 'x.y';
         $this->liberadoDepois($g);
@@ -271,13 +273,13 @@ class InstallTest extends TestCase
             $ok->assertOk()->assertJsonPath('ok', true)->assertJsonPath('balance', 1234.5)->assertJsonPath('walletId', 'carteira-sintetica');
             Http::assertSent(static fn ($r) => $r->hasHeader('access_token', '$aact_hmlg_sintetica') && str_starts_with($r->url(), 'https://api-sandbox.asaas.com/v3/'));
 
-            Http::swap(new \Illuminate\Http\Client\Factory);
+            Http::swap(new Factory);
             Http::fake(['*' => Http::failedConnection()]);
             $down = $g->post('/install/asaas-test', ['environment' => 'SANDBOX', 'apiKey' => '$aact_hmlg_sintetica']);
             $this->assertSame(502, $down->status(), $down->getContent());
             $this->assertNotSame('INTERNAL_ERROR', $down->json('error.code'));
 
-            Http::swap(new \Illuminate\Http\Client\Factory);
+            Http::swap(new Factory);
             Http::fake(['*' => Http::response(['errors' => [['code' => 'invalid_access_token', 'description' => 'Chave inválida']]], 401)]);
             $denied = $g->post('/install/asaas-test', ['environment' => 'SANDBOX', 'apiKey' => '$aact_hmlg_sintetica']);
             $denied->assertStatus(422)->assertJsonPath('error.code', 'ASAAS_INVALID_KEY');
@@ -305,5 +307,4 @@ class InstallTest extends TestCase
         InstallationState::admin()->where('id', 1)->update(['completedAt' => now()]);
         $this->assertNull($service->ensureToken(true));
     }
-
 }

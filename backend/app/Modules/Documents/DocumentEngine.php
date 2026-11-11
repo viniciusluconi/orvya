@@ -22,7 +22,7 @@ class DocumentEngine
     /**
      * O original preenche sempre sem logotipo (`async () => null`).
      *
-     * @param array<string, string> $values vai como objeto: nome de variável própria pode ser numérico
+     * @param  array<string, string>  $values  vai como objeto: nome de variável própria pode ser numérico
      */
     public function fillDocx(string $template, array $values): string
     {

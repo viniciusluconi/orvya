@@ -27,7 +27,8 @@ class MattersLookupTest extends TestCase
 
     private function fakeCourt(?array $found): object
     {
-        $fake = new class($found) implements CourtDataProvider {
+        $fake = new class($found) implements CourtDataProvider
+        {
             public string $name = 'fake';
 
             public array $calls = [];

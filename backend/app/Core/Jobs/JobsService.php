@@ -4,7 +4,9 @@ namespace App\Core\Jobs;
 
 use App\Core\Context\Ctx;
 use App\Core\Context\RequestCtx;
+use App\Core\Database\DatabaseControl;
 use App\Core\Errors\AppError;
+use Cron\CronExpression;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Redis;
@@ -61,8 +63,8 @@ class JobsService
      * Enfileira um job. O escritório e o usuário do contexto vão junto em `__tenantId` e `__userId`.
      * Opções: jobId (deduplica), attempts, backoff, delay (ms), removeOnComplete, removeOnFail, timeout (s).
      *
-     * @param array<string, mixed> $data
-     * @param array<string, mixed> $opts
+     * @param  array<string, mixed>  $data
+     * @param  array<string, mixed>  $opts
      * @return array{id: string, name: string, data: array<string, mixed>}
      */
     public function enqueue(string $name, array $data = [], array $opts = []): array
@@ -95,7 +97,7 @@ LUA;
      * uma única vez, com mais de um scheduler ou depois de uma parada. Um cron visto pela primeira vez não recupera
      * o passado (evita disparar todos os crons na primeira implantação), só a ocorrência do minuto corrente.
      *
-     * @param list<array{name: string, pattern: string}>|null $crons
+     * @param  list<array{name: string, pattern: string}>|null  $crons
      * @return list<string> crons enfileirados
      */
     public function dispatchDueCrons(?\DateTimeInterface $now = null, ?array $crons = null): array
@@ -108,7 +110,7 @@ LUA;
                 continue; // `*/30 * * * * *` (segundos) segue no agendamento próprio
             }
             try {
-                $due = \DateTimeImmutable::createFromMutable((new \Cron\CronExpression($cron['pattern']))->getPreviousRunDate($minute, 0, true, self::CRON_TZ));
+                $due = \DateTimeImmutable::createFromMutable((new CronExpression($cron['pattern']))->getPreviousRunDate($minute, 0, true, self::CRON_TZ));
                 $claim = (int) Redis::connection()->client()->eval(self::CLAIM_CRON, ['crons:last:'.$cron['name'], $due->getTimestamp(), 400 * 86400], 1);
                 if ($claim === 1 || ($claim === 2 && $due->getTimestamp() === $minute->getTimestamp())) {
                     $this->enqueueCron($cron['name']);
@@ -129,8 +131,8 @@ LUA;
     }
 
     /**
-     * @param array<string, mixed> $data
-     * @param array<string, mixed> $options
+     * @param  array<string, mixed>  $data
+     * @param  array<string, mixed>  $options
      * @return array{id: string, name: string, data: array<string, mixed>}
      */
     private function dispatch(string $name, array $data, array $options): array
@@ -220,8 +222,8 @@ LUA;
     /**
      * Executa o handler no contexto do job. Chamado pelo HandlerJob.
      *
-     * @param array<string, mixed> $data
-     * @param array<string, mixed> $opts
+     * @param  array<string, mixed>  $data
+     * @param  array<string, mixed>  $opts
      */
     public function execute(string $id, string $name, array $data, int $attemptsMade, int $maxAttempts, array $opts): mixed
     {
@@ -284,11 +286,11 @@ LUA;
     private function checkDatabase(string $name): void
     {
         try {
-            $state = \App\Core\Database\DatabaseControl::read();
+            $state = DatabaseControl::read();
         } catch (Throwable) {
             return;
         }
-        $outdated = (($state['selection']['revision'] ?? null) ?: 'environment') !== \App\Core\Database\DatabaseControl::revision();
+        $outdated = (($state['selection']['revision'] ?? null) ?: 'environment') !== DatabaseControl::revision();
         if ($outdated || (! empty($state['operation']['maintenance']) && $name !== 'database.transfer')) {
             throw new RuntimeException('Banco em manutenção; a tarefa aguarda a conexão atualizada.');
         }
