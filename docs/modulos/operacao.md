@@ -13,6 +13,14 @@ versão exibida no menu continua lida da configuração `app.version`). As 74 ro
 As tabelas do Ops continuam no banco, sem uso pela aplicação (nenhuma migration destrutiva foi criada); a remoção
 delas fica para uma migration explícita, depois de conferido que nenhum ambiente depende dos dados.
 
+## O que voltou (modelo do OdSign, sem SSH)
+
+A troca de versão pelo painel, os detalhes do servidor (nome do host e DNS editáveis) e o uso de CPU, RAM, disco e
+rede no Painel voltaram em 11/2026, no modelo do OdSign: o contêiner só grava pedidos em `storage/host-bridge` e
+agentes no servidor, disparados pelo systemd e instalados uma vez com `sudo scripts/install-host-agents.sh`, fazem o
+trabalho (`scripts/deploy-agent.sh` e `scripts/host-agent.sh`). Não há terminal, SSH nem acesso do contêiner ao Docker.
+Detalhes em [Super Admin › Operação](superadmin.md#operação).
+
 ## O que continua
 
 - **Saúde:** `GET /healthz`, `/livez`, `/readyz` (módulo Health) e os healthchecks do Compose.

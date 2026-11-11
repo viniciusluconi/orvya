@@ -9,6 +9,8 @@ import type { AuditItem } from '../components/shared';
 import { pct } from '../format';
 import { activityPath, settingsPath } from '../paths';
 import { AdminCard, AdminEmpty, AdminPageHeader, KeyValues, StatCard, StatGrid, StatusDot, type Tone } from '../kit';
+import { ResourceCards } from './system/ResourceCards';
+import { SystemPanel } from './system/SystemPanel';
 
 export interface ServiceStatus {
   key: string;
@@ -127,12 +129,14 @@ export default function DashboardPage() {
     return (
       <>
         {header}
+        {perms.canOperations && <ResourceCards />}
         {d.cards.length > 0 && <StatGrid columns={d.cards.length >= 4 ? 4 : d.cards.length >= 3 ? 3 : 2}>{d.cards.slice(0, 4).map((card) => <StatCard key={card.link} label={card.label} value={card.value} to={card.link} />)}</StatGrid>}
         <div className="grid items-start gap-6 lg:grid-cols-2">
           {d.services && <AdminCard title="Serviços" flush><StatusList items={d.services} empty="Sem informações dos serviços." /></AdminCard>}
           {d.integrations && <AdminCard title="Integrações" flush><StatusList items={d.integrations} empty="Nenhuma integração disponível para o seu acesso." /></AdminCard>}
           <VersionCard version={d.version} maintenance={d.maintenance} />
         </div>
+        {perms.canOperations && <SystemPanel />}
       </>
     );
   }
@@ -141,6 +145,7 @@ export default function DashboardPage() {
   return (
     <>
       {header}
+      {perms.canOperations && <ResourceCards />}
       <StatGrid>
         <StatCard label="Escritórios ativos" value={k.activeTenants.toLocaleString('pt-BR')} detail={`${k.trialTenants} em avaliação · ${k.trialExpiring7d} terminam em 7 dias`} to="/superadmin/accounts?status=ACTIVE" />
         <StatCard label="Receita mensal recorrente" tone="accent" value={money(k.mrr)} detail={variation(Number(k.mrr), k.mrrPrev === null ? null : Number(k.mrrPrev), true)} to="/superadmin/billing?tab=subscriptions" />
@@ -188,6 +193,7 @@ export default function DashboardPage() {
           )}
         </AdminCard>
       </div>
+      {perms.canOperations && <SystemPanel />}
     </>
   );
 }

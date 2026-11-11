@@ -1,0 +1,117 @@
+import { useId, useState, type PointerEvent } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { cn } from '@orvya/ui/lib/utils';
+import { api } from '@/lib/api';
+import type { Resources } from './types';
+
+const W = 120;
+const H = 40;
+
+const num = (v: number | null, digits = 1) => (v === null ? '—' : v.toLocaleString('pt-BR', { maximumFractionDigits: digits }));
+
+function bytes(v: number, suffix = ''): string {
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let i = 0;
+  while (v >= 1024 && i < units.length - 1) {
+    v /= 1024;
+    i++;
+  }
+  return `${v.toLocaleString('pt-BR', { maximumFractionDigits: v < 10 && i ? 1 : 0 })} ${units[i]}${suffix}`;
+}
+const rate = (v: number) => bytes(v, '/s');
+
+function clock(t: number) {
+  return new Date(t * 1000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}
+
+/**
+ * Cartão de uso de um recurso: valor atual e minigráfico do histórico recente. Sem `format`, percentual (escala 0–100,
+ * cor por limite); com `format`, outra unidade (tráfego) e escala pelo maior valor do histórico.
+ */
+export function ResourceCard({ label, value, detail, points, format }: {
+  label: string;
+  value: number | null;
+  detail?: string;
+  points: { t: number; v: number | null }[];
+  format?: (v: number) => string;
+}) {
+  const gradient = useId().replace(/:/g, '');
+  const [hover, setHover] = useState<number | null>(null);
+  const isPercent = !format;
+  const display = value === null
+    ? { n: '—', unit: '' }
+    : isPercent ? { n: num(value), unit: '%' } : (() => { const [n, ...unit] = format(value).split(' '); return { n, unit: unit.join(' ') }; })();
+  const p = isPercent ? value ?? 0 : 0;
+  const tone = p >= 90 ? 'text-destructive' : p >= 75 ? 'text-warning' : 'text-primary-text';
+  const valid = points.filter((pt): pt is { t: number; v: number } => pt.v !== null);
+  const max = isPercent ? 100 : Math.max(1, ...valid.map((pt) => pt.v)) * 1.15;
+  const coords = valid.map((pt, i) => ({ ...pt, x: valid.length === 1 ? W : (i / (valid.length - 1)) * W, y: H - 2 - (Math.min(max, Math.max(0, pt.v)) / max) * (H - 4) }));
+  const linePts = coords.length === 1 ? [{ ...coords[0], x: 0 }, coords[0]] : coords;
+  const line = linePts.map((c, i) => `${i ? 'L' : 'M'}${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
+  const marker = (hover !== null ? coords[hover] : undefined) ?? coords[coords.length - 1];
+  const onMove = (e: PointerEvent<SVGSVGElement>) => {
+    if (coords.length < 2) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    setHover(Math.max(0, Math.min(coords.length - 1, Math.round(((e.clientX - rect.left) / rect.width) * (coords.length - 1)))));
+  };
+  const hovered = hover !== null ? coords[hover] : null;
+  return (
+    <div className="@container min-w-0 rounded-lg border border-border bg-background px-5 py-4">
+      <div className="flex items-baseline justify-between gap-2">
+        <p className="m-0 truncate text-sm text-muted-foreground">{label}</p>
+        {hovered && <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{clock(hovered.t)} · {isPercent ? `${num(hovered.v)}%` : format(hovered.v)}</span>}
+      </div>
+      <div className="mt-1 flex items-end justify-between gap-3">
+        <p className={cn('m-0 shrink-0 text-2xl font-semibold tabular-nums', tone)}>{display.n}<span className="ml-0.5 text-sm font-medium">{display.unit}</span></p>
+        <div className={cn('relative h-10 min-w-0 flex-1', tone)}>
+          {line && (
+            <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-full w-full overflow-visible" role="img" aria-label={`Histórico de ${label.toLowerCase()}`} onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
+              <defs>
+                <linearGradient id={gradient} x1="0" x2="0" y1="0" y2="1">
+                  <stop offset="0%" stopColor="currentColor" stopOpacity="0.25" />
+                  <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
+                </linearGradient>
+              </defs>
+              <path d={`${line} L${W},${H} L0,${H} Z`} fill={`url(#${gradient})`} />
+              <path d={line} fill="none" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+            </svg>
+          )}
+          {marker && <span aria-hidden className="pointer-events-none absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-current" style={{ left: `${(marker.x / W) * 100}%`, top: `${(marker.y / H) * 100}%` }} />}
+        </div>
+      </div>
+      {detail && <p className="m-0 mt-1 truncate text-xs text-muted-foreground" title={detail}>{detail}</p>}
+    </div>
+  );
+}
+
+/** Uso do servidor ao vivo (CPU, RAM, disco e tráfego), atualizado a cada 5 s enquanto a aba está visível. */
+export function ResourceCards() {
+  const q = useQuery({
+    queryKey: ['sa', 'system', 'resources'],
+    queryFn: ({ signal }) => api.get<Resources>('/superadmin/system/resources', undefined, { signal }),
+    refetchInterval: 5000,
+    refetchIntervalInBackground: false,
+  });
+  const r = q.data;
+  if (!r) {
+    return (
+      <section aria-label="Uso do servidor" className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+        {['vCPUs', 'Memória RAM', 'Armazenamento', 'Tráfego de entrada', 'Tráfego de saída'].map((label) => <ResourceCard key={label} label={label} value={null} points={[]} detail={q.isError ? 'Sem leitura do servidor' : 'Carregando…'} />)}
+      </section>
+    );
+  }
+  const series = (k: 'cpu' | 'mem' | 'disk' | 'rx' | 'tx') => r.history.map((h) => ({ t: h.t, v: h[k] }));
+  const gb = (mb: number | null) => (mb === null ? '—' : num(mb / 1024));
+  const cores = r.cpu.cores ? `${r.cpu.cores} vCPU${r.cpu.cores > 1 ? 's' : ''}` : 'vCPUs';
+  const cpuDetail = r.cpu.load?.length ? `${cores} · carga ${r.cpu.load.map((l) => l.toLocaleString('pt-BR')).join(' / ')}` : cores;
+  const netDetail = (total: number | null) => [total === null ? null : `${bytes(total)} desde a inicialização`, r.network.interface ? (r.network.host ? r.network.interface : `${r.network.interface} (contêiner)`) : null].filter(Boolean).join(' · ');
+  return (
+    <section aria-label="Uso do servidor" className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+      <ResourceCard label="vCPUs" value={r.cpu.percent} detail={cpuDetail} points={series('cpu')} />
+      <ResourceCard label="Memória RAM" value={r.memory.percent} detail={`${gb(r.memory.usedMb)} de ${gb(r.memory.totalMb)} GB`} points={series('mem')} />
+      <ResourceCard label="Armazenamento" value={r.disk.percent} detail={`${num(r.disk.usedGb)} de ${num(r.disk.totalGb)} GB`} points={series('disk')} />
+      <ResourceCard label="Tráfego de entrada" value={r.network.rxBps} detail={netDetail(r.network.rxTotal)} points={series('rx')} format={rate} />
+      <ResourceCard label="Tráfego de saída" value={r.network.txBps} detail={netDetail(r.network.txTotal)} points={series('tx')} format={rate} />
+    </section>
+  );
+}

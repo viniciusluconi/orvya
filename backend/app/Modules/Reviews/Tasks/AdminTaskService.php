@@ -16,19 +16,21 @@ use App\Modules\Reviews\Ai\AnthropicService;
 use App\Modules\Reviews\Git\GitAssistant;
 use App\Modules\Reviews\Git\GitHubService;
 use App\Modules\Reviews\Git\GitRepository;
+use App\Modules\Superadmin\System\ReleaseNotesGenerator;
+use App\Modules\Superadmin\System\ReleaseService;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Throwable;
 
 /**
  * Tarefas pedidas por um administrador e executadas pelo executor de revisões, que tem o repositório e o Claude Code:
- * estado do repositório, commit e envio ao GitHub (sempre por ação explícita), teste do token do GitHub e teste do
- * modo Claude Code. Uma operação de Git por vez (índice único parcial em "AdminTask"); commit e envio esperam a
- * revisão em andamento terminar.
+ * estado do repositório, commit e envio ao GitHub (sempre por ação explícita), teste do token do GitHub, teste do
+ * modo Claude Code e os textos da troca de versão (release.notes, gerados a partir do histórico do repositório). Uma
+ * operação de Git por vez (índice único parcial em "AdminTask"); commit e envio esperam a revisão em andamento terminar.
  */
 class AdminTaskService
 {
-    public const KINDS = ['git.status', 'git.commit', 'git.push', 'github.test', 'anthropic.test'];
+    public const KINDS = ['git.status', 'git.commit', 'git.push', 'github.test', 'anthropic.test', 'release.notes'];
 
     /** Tarefas que alteram o repositório. */
     public const WRITES = ['git.commit', 'git.push'];
@@ -60,6 +62,9 @@ class AdminTaskService
         }
         if (in_array($kind, self::WRITES, true) && ModuleReview::admin()->whereIn('status', ['QUEUED', 'RUNNING'])->exists()) {
             throw Errors::conflict('REVIEW_ACTIVE', 'Há uma revisão por IA na fila ou em andamento. Aguarde terminar para commitar ou enviar.');
+        }
+        if ($kind === 'release.notes' && ! $this->ai->usable()) {
+            throw Errors::rule('ANTHROPIC_UNAVAILABLE', 'Configure e ligue a integração com a Anthropic em Integrações para gerar os textos.');
         }
         if (str_starts_with($kind, 'git.') && $kind !== 'git.status' && ! $this->github->enabled()) {
             throw Errors::rule('GITHUB_DISABLED', 'A integração com o GitHub está desligada.');
@@ -164,6 +169,7 @@ class AdminTaskService
             'git.push' => $this->afterWrite($task, (new GitAssistant($repo, $this->ai))->sync($author), $repo),
             'github.test' => $this->testGitHub($repo),
             'anthropic.test' => $this->testClaudeCode(),
+            'release.notes' => $this->releaseNotes($repo, $input),
             default => throw new \RuntimeException('Operação desconhecida.'),
         };
     }
@@ -191,6 +197,24 @@ class AdminTaskService
         }
 
         return $result;
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
+    protected function releaseNotes(GitRepository $repo, array $input): array
+    {
+        $kind = ($input['kind'] ?? null) === 'changes' ? 'changes' : 'notes';
+        $releases = app(ReleaseService::class);
+        $text = (new ReleaseNotesGenerator($this->ai, $repo->path(), $releases->lastSuccessAt()))->generate($kind, [
+            'version' => $input['version'] ?? null,
+            'current' => $releases->currentVersion(),
+            'notes' => $input['notes'] ?? null,
+            'changes' => $input['changes'] ?? null,
+        ]);
+
+        return ['kind' => $kind, 'text' => $text, 'model' => $this->ai->modelLabel(), 'message' => $kind === 'notes' ? 'Notas da revisão geradas.' : 'Alterações realizadas geradas.'];
     }
 
     /** @return array<string, mixed> */

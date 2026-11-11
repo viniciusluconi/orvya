@@ -6,6 +6,8 @@ return [
     'app_url' => rtrim((string) env('APP_URL', 'http://localhost:8088'), '/'),
     'app_version' => env('APP_VERSION', '1.0.2'),
     'git_sha' => env('GIT_SHA', 'dev'),
+    // Pasta compartilhada com os agentes do servidor (troca de versão, nome do host e DNS). No Docker, ./storage/host-bridge.
+    'host_bridge_dir' => env('HOST_BRIDGE_DIR') ?: null,
     'commercial_timezone' => env('COMMERCIAL_TIMEZONE', 'America/Sao_Paulo'),
 
     'database_control_dir' => env('DATABASE_CONTROL_DIR'),

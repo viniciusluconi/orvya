@@ -10,6 +10,7 @@ import { ErrorCard, useSaPerms } from '../../ui';
 import { billingPath } from '../../paths';
 import { AdminPageHeader, PageTabs } from '../../kit';
 import { NoticesPanel } from './NoticesPanel';
+import { VpsPanel } from '../system/VpsPanel';
 
 interface SettingItem {
   value: Record<string, unknown> | null;
@@ -120,6 +121,7 @@ const SETTING_TABS = [
   { key: 'security', label: 'Segurança', sections: ['security', 'retention'] },
   { key: 'communication', label: 'Comunicação', sections: [] as string[] },
   { key: 'maintenance', label: 'Manutenção', sections: ['maintenance'] },
+  { key: 'server', label: 'Servidor', sections: [] as string[] },
 ];
 /** Endereços antigos das abas (`?tab=general`, `support`) continuam abrindo a aba equivalente. */
 const LEGACY_TABS: Record<string, string> = { general: 'identity', support: 'identity' };
@@ -272,11 +274,11 @@ export default function SettingsPage() {
   const plansQ = useQuery({ queryKey: ['sa', 'options', 'plans'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<{ code: string; name: string; isActive: boolean; prices?: { cycle: string; value: string }[] }[]>('/superadmin/options/plans', undefined, { signal }) });
   const plans = (plansQ.data ?? []).filter((p) => p.isActive).map((p) => ({ value: p.code, label: p.name, free: p.prices?.some(price => price.cycle === 'MONTHLY' && Number(price.value) === 0) }));
   if ((requested === 'billing' || legacySection.startsWith('billing.')) && perms.canBillingRead) return <Navigate to={billingPath('dunning', { section: 'policy' })} replace />;
-  const available = SETTING_TABS.filter(group => group.key === 'communication' ? perms.canPlatform : group.sections.some(key => !!q.data?.[key]));
+  const available = SETTING_TABS.filter(group => group.key === 'communication' ? perms.canPlatform : group.key === 'server' ? perms.canOperations : group.sections.some(key => !!q.data?.[key]));
   const tab = available.find(t => t.key === wanted)?.key ?? available.find(t => t.sections.includes(legacySection))?.key ?? available[0]?.key ?? 'identity';
   return (
     <>
-      <AdminPageHeader title="Configurações" subtitle="Identidade, cadastro e avaliação, segurança, comunicação com os escritórios e manutenção. As regras de cobrança ficam em Cobranças › Inadimplência." />
+      <AdminPageHeader title="Configurações" subtitle="Identidade, cadastro e avaliação, segurança, comunicação com os escritórios, manutenção e servidor. As regras de cobrança ficam em Cobranças › Inadimplência." />
       {q.data && !available.length && <EmptyState title="Seu acesso não inclui configurações." description="Peça a um administrador com acesso à área de Plataforma ou de Operação." />}
       {plansQ.isError && <div className="mb-4"><Banner tone="warning">Não foi possível carregar os planos. Os campos de plano ficam sem opções até a página ser atualizada.</Banner></div>}
       {available.length > 0 && <PageTabs label="Seções de configuração" tabs={available} value={tab} onChange={key => setSearchParams(previous => {
@@ -294,6 +296,7 @@ export default function SettingsPage() {
             <div key={group.key} hidden={tab !== group.key} role="region" aria-label={group.label}>
               <div className="stack">
                 {group.key === 'communication' && perms.canPlatform && <NoticesPanel />}
+                {group.key === 'server' && perms.canOperations && tab === 'server' && <VpsPanel />}
                 {SECTIONS.filter(section => group.sections.includes(section.key) && !!q.data[section.key]).map(section => (
                   <SettingCard key={section.key} section={section} item={q.data[section.key]} plans={plans} />
                 ))}

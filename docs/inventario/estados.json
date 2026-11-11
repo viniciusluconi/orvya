@@ -38,7 +38,6 @@
     "POST /superadmin/database/connections/:id/transfer",
     "POST /superadmin/database/operations/:id/recover",
     "POST /superadmin/integrations/ops-agent/test",
-    "GET /superadmin/system",
     "GET /superadmin/system/queues",
     "POST /superadmin/system/queues/:name/clean-completed",
     "GET /superadmin/system/jobs",

@@ -104,7 +104,7 @@ class SuperadminOperationsTest extends TestCase
         }
         $this->assertSame('ok', $services['database']['status']);
         $this->assertNotNull($dashboard->json('version.app'));
-        foreach (['/superadmin/system', '/superadmin/system/jobs', '/superadmin/database', '/superadmin/ops/servers', '/superadmin/app-version'] as $path) {
+        foreach (['/superadmin/system/jobs', '/superadmin/database', '/superadmin/ops/servers', '/superadmin/app-version'] as $path) {
             $this->assertSame(404, $admin['client']->get($path)->status(), $path);
         }
     }

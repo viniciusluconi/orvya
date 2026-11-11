@@ -4,6 +4,7 @@ use App\Modules\Superadmin\ImpersonationController as I;
 use App\Modules\Superadmin\NoticesAdminController as NA;
 use App\Modules\Superadmin\NoticesController as N;
 use App\Modules\Superadmin\PlatformAdminController as P;
+use App\Modules\Superadmin\System\SystemController as S;
 use App\Modules\Superadmin\TenantsAdminController as T;
 use App\Modules\Superadmin\UsersAdminController as U;
 use Illuminate\Support\Facades\Route;
@@ -100,6 +101,19 @@ Route::prefix('superadmin')->group(function () {
     Route::get('audit-logs/{id}', [P::class, 'auditLog']);
     // Tarefas com falha: reenfileiradas a partir das pendências do Painel.
     Route::post('system/queues/{name}/retry-failed', [P::class, 'retry']);
+    // Sistema no Painel (área Operação): uso do servidor, ações, erros, troca de versão e detalhes da VPS.
+    Route::get('system', [S::class, 'panel']);
+    Route::get('system/resources', [S::class, 'resources']);
+    Route::post('system/actions/{action}', [S::class, 'action']);
+    Route::delete('system/errors', [S::class, 'clearErrors']);
+    Route::post('system/releases', [S::class, 'release']);
+    Route::get('system/releases/status', [S::class, 'releaseStatus']);
+    Route::post('system/releases/notes', [S::class, 'releaseNotes']);
+    Route::get('system/releases/notes/{id}', [S::class, 'releaseNotesTask']);
+    Route::post('system/releases/{id}/cancel', [S::class, 'cancelRelease']);
+    Route::get('system/vps', [S::class, 'vps']);
+    Route::post('system/vps/hostname', [S::class, 'hostname']);
+    Route::post('system/vps/dns', [S::class, 'dns']);
     // E-mails da plataforma, na integração de e-mail.
     Route::get('integrations/smtp/messages', [P::class, 'mail']);
     Route::post('integrations/smtp/messages/{id}/retry', [P::class, 'retryMail']);

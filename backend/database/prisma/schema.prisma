@@ -86,6 +86,7 @@ model User {
   cliTerminals            CliTerminal[]
   moduleReviews           ModuleReview[]
   adminTasks              AdminTask[]
+  appReleases             AppRelease[]
   noticeDismissals        PlatformNoticeDismissal[]
 }
 
@@ -2504,4 +2505,21 @@ model AdminTask {
   requestedBy   User?     @relation(fields: [requestedById], references: [id], onDelete: SetNull)
 
   @@index([status, createdAt])
+}
+
+model AppRelease {
+  id              String    @id @default(cuid())
+  version         String
+  previousVersion String?
+  notes           String
+  changes         Json
+  status          String    @default("PENDING")
+  log             String?
+  requestedById   String?
+  createdAt       DateTime  @default(now())
+  startedAt       DateTime?
+  finishedAt      DateTime?
+  requestedBy     User?     @relation(fields: [requestedById], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
 }

@@ -39,7 +39,7 @@ describe('configurações do Super Admin', () => {
   it('organiza as seções em abas e não traz as regras de cobrança', async () => {
     renderPage();
     await screen.findByRole('textbox', { name: EMAIL });
-    expect(tabs().getAllByRole('button').map((tab) => tab.textContent)).toEqual(['Identidade', 'Cadastro e avaliação', 'Segurança', 'Comunicação', 'Manutenção']);
+    expect(tabs().getAllByRole('button').map((tab) => tab.textContent)).toEqual(['Identidade', 'Cadastro e avaliação', 'Segurança', 'Comunicação', 'Manutenção', 'Servidor']);
     expect(tabs().getByRole('button', { name: 'Identidade' }).getAttribute('aria-current')).toBe('page');
     // Multa, juros e vencimentos ficam em Cobranças › Inadimplência.
     expect(screen.queryByRole('textbox', { name: 'Dias até o 1º vencimento' })).toBeNull();

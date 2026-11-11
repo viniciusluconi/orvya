@@ -46,18 +46,21 @@ As URLs antigas redirecionam (com a querystring preservada) para a tela nova:
 | `/superadmin/notices` | Configurações › Comunicação (avisos e faixas) |
 | `/superadmin/audit` | Atividades |
 | `/superadmin/api-buscas/*` | Integrações › Buscas judiciais (`/superadmin/integrations/courts/...`) |
-| `/superadmin/system` | Painel (filas com falha e situação dos serviços) |
+| `/superadmin/system` | Painel (uso do servidor, Sistema, últimos erros e histórico de versões) |
 
 Removidos (sem redirecionamento, 404): o módulo Ops (servidores, Docker, terminal web/SSH, alertas e checagens HTTP),
-a página de banco de dados (cadastro, troca e transferência de conexões), a troca da versão do aplicativo por SSH
-(cartão "Versão do aplicativo"; a versão exibida continua lida de `app.version`), as páginas
-espalhadas de logs, métricas técnicas e a "referência de mercado" das buscas. Ver "Operação" abaixo.
+a página de banco de dados (cadastro, troca e transferência de conexões), as páginas espalhadas de logs e métricas
+técnicas e a "referência de mercado" das buscas. A troca de versão, os detalhes do servidor e o uso de CPU, RAM e disco
+voltaram no modelo do OdSign, sem SSH: agentes no servidor disparados pelo systemd. Ver "Operação" abaixo.
 
 ## O que cada área faz
 
 - **Painel:** indicadores reais (escritórios, receita recorrente, recebido, inadimplência), pendências que pedem ação
   (com o link e, quando há, a ação direta — por exemplo reenfileirar tarefas com falha), situação dos serviços (API,
-  banco, Redis, workers, agendador, armazenamento, e-mail, engine) e das integrações, versão e manutenção.
+  banco, Redis, workers, agendador, armazenamento, e-mail, engine) e das integrações, versão e manutenção. Para a área
+  Operação, também: uso do servidor ao vivo (vCPUs, memória, armazenamento e tráfego de entrada e saída, com
+  minigráficos atualizados a cada 5 s), o cartão Sistema (versão em execução, commit, ambiente, ações — limpar cache,
+  reiniciar workers, reprocessar tarefas com falha — e **Alterar versão**), os últimos erros e o histórico de versões.
 - **Contas e usuários:** abas Escritórios e Usuários, busca, filtros (situação, plano, ciclo, papel, escritório),
   ordenação, paginação e ações em lote autorizadas (suspender, reativar, prorrogar avaliação e encerrar sessões;
   usuários: encerrar sessões, desbloquear e enviar redefinição de senha). Cada item do lote passa pelas mesmas regras e
@@ -88,8 +91,9 @@ espalhadas de logs, métricas técnicas e a "referência de mercado" das buscas.
   gerencia a equipe (sem escalada de privilégio).
 - **Atividades:** autor, ação, alvo, data e alterações; o detalhe abre sob demanda, sem segredos (credenciais e tokens
   chegam ocultos da auditoria), com exportação CSV.
-- **Configurações:** identidade, cadastro e avaliação, segurança, comunicação (avisos e faixas) e manutenção. Sem
-  administração de DNS, hostname ou servidor.
+- **Configurações:** identidade, cadastro e avaliação, segurança, comunicação (avisos e faixas), manutenção e
+  **Servidor** (área Operação): detalhes da VPS (nome do host, sistema, kernel, processador, IPs, DNS e tempo ligado),
+  alteração do nome do host e dos servidores DNS pelo agente do servidor e a lista dos pedidos com o log.
 
 ## Rotas novas da API
 
@@ -104,6 +108,8 @@ espalhadas de logs, métricas técnicas e a "referência de mercado" das buscas.
 | `GET/POST /superadmin/reviews`, `GET /superadmin/reviews/catalog`, `GET /superadmin/reviews/{id}`, `GET …/{id}/diff`, `POST …/{id}/cancel` | Operação; iniciar e cancelar exigem `platform.ops.write` |
 | `GET/PUT/DELETE /superadmin/integrations/anthropic`, `PUT …/enabled`, `POST …/test` | Operação; alterar exige `platform.ops.write` |
 | `GET/PUT/DELETE /superadmin/integrations/github`, `PUT …/enabled`, `POST …/test`, `POST/GET …/github/tasks` | Operação; commit e envio exigem `platform.ops.write` |
+| `GET /superadmin/system`, `GET …/system/resources`, `GET …/system/releases/status`, `GET …/system/releases/notes/{id}`, `GET …/system/vps` | Operação, `platform.ops.read` |
+| `POST /superadmin/system/actions/{action}`, `DELETE …/system/errors`, `POST …/system/releases`, `POST …/system/releases/{id}/cancel`, `POST …/system/releases/notes`, `POST …/system/vps/hostname`, `POST …/system/vps/dns` | Operação, `platform.ops.write` |
 
 Filtros novos em `GET /superadmin/tenants`: `deleted=only`, `ids` (exportação da seleção) e `status=PENDING_PAYMENT`
 (situação da assinatura). `GET /superadmin/api-buscas/reference` foi removida com a tela.
@@ -113,6 +119,30 @@ Filtros novos em `GET /superadmin/tenants`: `deleted=only`, `ids` (exportação 
 - O módulo Ops (`backend/app/Modules/Ops`, `frontend/apps/web/src/modules/ops`), o agente de operações do host
   (`services/ops-agent`, `infra/ops-agent`) e o terminal do engine (`ssh2`, `ws`, `/v1/terminal`) foram retirados. As
   tabelas do Ops (`OpsServer`, `OpsOperation`…) ficam no banco, sem uso, até uma migration explícita de remoção.
+- **Agentes do servidor** (modelo do OdSign, `backend/app/Modules/Superadmin/System`). O contêiner não tem acesso ao
+  Docker nem ao sistema: ele só grava pedidos em `storage/host-bridge` (montada no `app` em `/var/lib/orvya/host-bridge`,
+  `HOST_BRIDGE_DIR`) e lê situação e log. No servidor, como root, uma vez: `sudo scripts/install-host-agents.sh`, que
+  instala `orvya-deploy.path` e `orvya-host.path` (systemd). Nada do pedido é executado como comando; os agentes
+  validam de novo.
+  - **Troca de versão** (`scripts/deploy-agent.sh`, tabela `AppRelease`): grava `APP_VERSION` e `GIT_SHA` no `.env`,
+    reconstrói as imagens a partir do código da pasta da instalação (`docker compose build`, com `COMPOSE_FILE` e
+    `COMPOSE_PROFILES` do `.env`), recria todos os contêineres (o `setup` aplica as migrations), espera
+    `/api/v1/readyz` e acrescenta a entrada ao `CHANGELOG.md`. Em falha, volta à versão anterior (as imagens são
+    marcadas por versão). Uma troca por vez (índice único parcial); só se cancela antes de o agente começar. Ao
+    concluir, a versão informada aos aplicativos (`app.version`) acompanha. As notas e as alterações podem ser geradas
+    pela IA (tarefa `release.notes` do executor de revisões, que lê commits e diff desde a última versão concluída).
+  - **Nome do host e DNS** (`scripts/host-agent.sh`): nome RFC 1123 em `/etc/hostname` e `/etc/hosts` e até 4
+    servidores DNS pelo netplan, com backup, teste de resolução e reversão; o cloud-init fica impedido de desfazer.
+  - **Uso e detalhes do servidor:** `/proc` (CPU, memória, uptime) e, somente leitura, a rede do host
+    (`/proc/1/net` → `/host/proc-net`), `/etc/hostname`, `/etc/hosts`, `/etc/os-release` e o resolv.conf do
+    systemd-resolved (`/host/etc`, `/host/resolve`). Sem as montagens, os valores são os do contêiner.
+- **Últimos erros:** os contêineres registram o log na saída padrão (`LOG_STACK=stderr,recent`); o canal `recent` copia
+  os erros (nível error ou acima) para uma lista de 200 itens no Redis, compartilhada pela API, filas e agendador — só a
+  mensagem (até 300 caracteres) e o tipo da exceção.
+- **Commit e envio ao GitHub** ficam sempre visíveis para quem tem escrita na área Operação (Integrações › GitHub e a
+  troca de versão). O estado do repositório é lido automaticamente ao abrir quando está desatualizado; sem o executor
+  de revisões (`docker compose --profile review up -d`), com o GitHub desligado ou sem token, os botões ficam
+  desligados com o motivo ao lado.
 - A seleção de banco (`DatabaseControl::loadSelection`, chamada em `bootstrap/app.php`) e as barreiras de manutenção
   (`DatabaseRuntime`, `DatabaseMaintenance`, `PgConnection`, `JobsService`) continuam: o banco efetivamente selecionado
   vale na inicialização, nos workers e nos testes (o `phpunit.xml` aponta `DATABASE_CONTROL_DIR` para uma pasta de
@@ -133,7 +163,8 @@ assinaturas comerciais. Ver [descontinuados](descontinuados.md).
 ## Testes
 
 Backend (`backend/tests/Feature`): `SuperadminTest`, `SuperadminAccessTest`, `SuperadminOperationsTest`,
-`SuperadminPanelTest` (indicadores, lotes, equipe, cobranças, funcionalidades e integrações), `SubscriptionAdminTest` e
+`SuperadminPanelTest` (indicadores, lotes, equipe, cobranças, funcionalidades e integrações), `SuperadminSystemTest`
+(uso do servidor, ações, últimos erros, troca de versão com o agente, VPS e notas geradas), `SubscriptionAdminTest` e
 `Reviews/*` (área de trabalho, agente, servidor MCP e Claude Code, API das revisões, Anthropic e GitHub, operações de
 Git com repositório real em pastas temporárias). Frontend (`frontend/apps/web/src/modules/superadmin`): testes das
 telas e dos componentes do kit. Ponta a ponta (`tests/e2e/tests`): `40-superadmin-panel` (menu, listas com busca,
@@ -141,5 +172,5 @@ filtros, paginação e ordenação, gavetas, abas na URL, redirecionamentos das 
 impersonação e revisões; é o que o CI roda), `35-superadmin-review` (perfis e bloqueios reais), `30-superadmin` e
 `30-billing` (fluxos completos; dependem da caixa do Mailpit pela própria instalação, que o modo HMR não expõe),
 `08-ui-audit` (todas as páginas em 1366, 768 e 390px) e `09-ux-integrity`. As specs do Ops, do banco de dados, do
-terminal e da troca de versão foram apagadas com os recursos. Os resultados da última execução estão no relatório da
+terminal e da antiga troca de versão por SSH foram apagadas com os recursos. Os resultados da última execução estão no relatório da
 entrega.

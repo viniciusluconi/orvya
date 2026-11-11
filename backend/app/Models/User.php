@@ -103,6 +103,11 @@ class User extends Model
         return $this->hasMany(AdminTask::class, 'requestedById', 'id');
     }
 
+    public function appReleases(): HasMany
+    {
+        return $this->hasMany(AppRelease::class, 'requestedById', 'id');
+    }
+
     public function noticeDismissals(): HasMany
     {
         return $this->hasMany(PlatformNoticeDismissal::class, 'userId', 'id');

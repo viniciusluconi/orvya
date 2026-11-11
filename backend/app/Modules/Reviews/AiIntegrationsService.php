@@ -172,6 +172,7 @@ class AiIntegrationsService
             'tokenSource' => $source,
             'lastTest' => $this->settings->get(GitHubService::LAST_TEST),
             'repository' => $this->settings->get(GitHubService::STATUS),
+            'executor' => ['available' => $this->executor->get()['available']],
         ];
     }
 

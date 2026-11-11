@@ -1,5 +1,6 @@
 <?php
 
+use App\Core\Logging\RecentErrorsHandler;
 use Monolog\Handler\NullHandler;
 use Monolog\Handler\StreamHandler;
 use Monolog\Handler\SyslogUdpHandler;
@@ -111,6 +112,13 @@ return [
             ],
             'formatter' => env('LOG_STDERR_FORMATTER'),
             'processors' => [PsrLogMessageProcessor::class],
+        ],
+
+        // Últimos erros no Redis para o Painel do Super Admin (App\Core\Logging\RecentErrors).
+        'recent' => [
+            'driver' => 'monolog',
+            'level' => 'error',
+            'handler' => RecentErrorsHandler::class,
         ],
 
         'syslog' => [

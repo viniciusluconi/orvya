@@ -54,6 +54,8 @@ export interface GitHubConfig {
   tokenSource: 'env' | 'db' | null;
   lastTest: { ok: boolean; at: string; error?: string | null } | null;
   repository: GitStatus | null;
+  /** Executor de revisões (serviço reviewer): faz a leitura do repositório, o commit e o envio. */
+  executor: { available: boolean };
 }
 
 export interface GitStatus {

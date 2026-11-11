@@ -10,7 +10,9 @@ x-php-env: &php-env
   APP_URL: ${APP_URL:-http://localhost:8088}
   APP_VERSION: ${APP_VERSION:-1.0.2}
   GIT_SHA: ${GIT_SHA:-dev}
-  LOG_CHANNEL: stderr
+  # Log na saída padrão; os erros também vão para a lista de "Últimos erros" do Painel (canal recent, no Redis).
+  LOG_CHANNEL: stack
+  LOG_STACK: stderr,recent
   LOG_LEVEL: ${LOG_LEVEL:-warning}
   PHP_MEMORY_LIMIT: ${PHP_MEMORY_LIMIT:-384M}
   PHP_OPCACHE_VALIDATE: ${PHP_OPCACHE_VALIDATE:-1}
@@ -149,6 +151,19 @@ services:
   app:
     <<: *backend
     restart: unless-stopped
+    environment:
+      <<: *php-env
+      HOST_BRIDGE_DIR: /var/lib/orvya/host-bridge
+    volumes:
+      - database-control:/var/lib/orvya/database
+      # Pedidos aos agentes do servidor (troca de versão, nome do host e DNS): scripts/install-host-agents.sh.
+      - ./storage/host-bridge:/var/lib/orvya/host-bridge
+      # Uso e detalhes do servidor no Painel, somente leitura: rede, nome do host, sistema e DNS do host.
+      - /proc/1/net:/host/proc-net:ro
+      - /etc/hostname:/host/etc/hostname:ro
+      - /etc/hosts:/host/etc/hosts:ro
+      - /etc/os-release:/host/etc/os-release:ro
+      - /run/systemd/resolve:/host/resolve:ro
     depends_on:
       setup: { condition: service_completed_successfully }
     healthcheck:

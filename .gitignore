@@ -6,6 +6,9 @@ vendor/
 .phpunit.cache/
 .phpunit.result.cache
 
+# Pedidos e situação dos agentes do servidor (Super Admin › troca de versão, nome do host e DNS)
+/storage/
+
 # Segredos e cópias de ambiente (nunca versionar)
 .env.*
 !.env.example
