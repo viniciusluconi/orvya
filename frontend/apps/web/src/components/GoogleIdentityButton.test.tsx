@@ -44,13 +44,13 @@ function open() {
   </Routes></MemoryRouter></QueryClientProvider></StrictMode>);
 }
 
-it('usa popup, pill, outline, pt-BR e um único desafio mesmo com StrictMode', async () => {
+it('usa popup, retangular, outline, pt-BR e um único desafio mesmo com StrictMode', async () => {
   open();
   await screen.findByRole('button', { name: 'Fazer login com o Google' });
   expect(api.post).toHaveBeenCalledTimes(1);
   expect(api.post).toHaveBeenCalledWith('/auth/google/identity/start', { next: '/app/workspace', remember: true });
   expect(sdk.initialize).toHaveBeenLastCalledWith(expect.objectContaining({ client_id: 'configured-client.apps.googleusercontent.com', nonce: 'nonce-1', context: 'signin', ux_mode: 'popup', login_uri: 'https://app.orvya.net/api/v1/auth/google/callback', auto_select: true, itp_support: true }));
-  expect(sdk.renderButton).toHaveBeenCalledWith(expect.any(HTMLElement), { type: 'standard', shape: 'pill', theme: 'outline', text: 'signin_with', size: 'large', locale: 'pt-BR', logo_alignment: 'left', width: 400 });
+  expect(sdk.renderButton).toHaveBeenCalledWith(expect.any(HTMLElement), { type: 'standard', shape: 'rectangular', theme: 'outline', text: 'signin_with', size: 'large', locale: 'pt-BR', logo_alignment: 'left', width: 400 });
   expect(document.querySelector('#g_id_onload')?.getAttribute('data-client_id')).toBe('configured-client.apps.googleusercontent.com');
   expect(sdk.prompt).toHaveBeenCalledTimes(1);
 });

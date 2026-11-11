@@ -8,7 +8,7 @@ export default function NotFoundPage() {
     <Empty>
       <EmptyHeader>
         <EmptyMedia variant="icon"><SearchXIcon /></EmptyMedia>
-        <EmptyTitle><h1 data-slot="empty-heading" className="m-0 text-lg font-semibold outline-none">Página não encontrada</h1></EmptyTitle>
+        <EmptyTitle><h1 data-slot="empty-heading" className="m-0 font-heading text-lg font-semibold outline-none">Página não encontrada</h1></EmptyTitle>
         <EmptyDescription>O endereço acessado não existe ou você não tem acesso a ele.</EmptyDescription>
       </EmptyHeader>
       <EmptyContent>

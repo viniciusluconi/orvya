@@ -13,6 +13,13 @@ const { FeedbackProvider, useToast, useConfirm } = window.OrvyaUI;
 // const ok = await useConfirm()({ title: 'Excluir processo?', message: 'Não pode ser desfeito.', danger: true, confirmLabel: 'Excluir' });
 ```
 
+## Identidade visual (v1.0)
+
+- **Cores**: Azul Orvya `--identity-primary` (logo, ícones, gráficos), Azul Profundo nos botões e links (`bg-primary-action`, `text-primary-text`), Marinho no texto (`text-foreground`) e nos fundos escuros, Céu nos destaques sobre Marinho, Bruma nas superfícies e seleção (`bg-primary-soft`, `bg-accent`) e Grafite no texto secundário (`text-muted-foreground`). Status só com texto ou ícone: `bg-success-soft text-success-soft-foreground` (e `warning`, `destructive`).
+- **Tipografia**: Inter no corpo (já aplicada) e Outfit nos títulos com `font-heading` (PageHeader, títulos de card e modal já usam). Pesos 400, 500 e 600.
+- **Forma**: botões com 8 px e o canto superior direito em 3 px (`rounded-tr-(--radius-notch)`, já no `Button`); campos com 8 px; superfícies com 10 px; badges em pílula.
+- **Marca**: `Logo` (versões `theme`, `white`, `sky`, `navy`), `LogoSymbol` e `SuperAdminLogo` (`stacked`, `tone="negative"`). Nunca recrie o logo com texto, não o gire nem aplique sombra.
+
 ## Estilo: Tailwind v4 PRÉ-COMPILADO
 
 O CSS (`styles.css` → `_ds_bundle.css`) foi compilado a partir do app: **só existem as classes que o app já usa**. Não há JIT, então uma classe inventada simplesmente não aplica nada. Use apenas o vocabulário abaixo (verificado) e, para o resto, `style={{ … 'var(--token)' }}`.

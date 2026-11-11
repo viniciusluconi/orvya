@@ -13,7 +13,9 @@ for (const width of [390, 768, 1366]) {
     const input = page.getByRole('textbox', { name: 'Título', exact: true });
     const select = page.getByRole('combobox', { name: 'Seleção', exact: true });
     const button = page.getByRole('button', { name: 'Adicionar primeira tarefa', exact: true });
-    for (const control of [input, select, button]) await expect(control).toHaveCSS('border-radius', '5.76px');
+    // Raios da identidade: 8 px nos campos e nos botões, com o canto superior direito do botão em 3 px.
+    for (const control of [input, select]) await expect(control).toHaveCSS('border-radius', '8px');
+    await expect(button).toHaveCSS('border-radius', '8px 3px 8px 8px');
     // Primária do botão de referência (D-31).
     await expect(button).toHaveCSS('background-color', await themeColor(page, '--primary-action'));
     await expect(button).toHaveCSS('color', await themeColor(page, '--primary-foreground'));
@@ -28,7 +30,7 @@ for (const width of [390, 768, 1366]) {
     await expect(page.locator('[data-slot="card-content"]').first()).toHaveCSS('font-size', '14px');
     await expect(page.getByRole('tab', { name: 'Resumo', exact: true })).toHaveCSS('font-size', '14px');
     await expect(page.locator('[data-slot="table"]').first()).toHaveCSS('font-size', '14px');
-    await expect(page.locator('html')).toHaveCSS('font-family', /DM Sans Variable/);
+    await expect(page.locator('html')).toHaveCSS('font-family', /Inter Variable/);
     const checkbox = page.getByRole('checkbox', { name: 'Dia inteiro', exact: true });
     await expect(checkbox).toBeChecked();
     await checkbox.click();

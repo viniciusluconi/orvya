@@ -367,7 +367,7 @@ class AuthService
             ]);
             $out = $user ? $this->mail->persist([
                 'to' => $email, 'subject' => 'Seu link de acesso ao Orvya', 'template' => 'login-code',
-                'html' => MailTemplates::mailTemplate('login-code', 'Link de acesso', '<p>Use o botão abaixo para acessar sua conta no Orvya. Se preferir, informe este código na página de login:</p>'.MailTemplates::mailCode($code).'<p>O link e o código são válidos por <strong>10 minutos</strong> e para um único acesso. Não os compartilhe.</p><p>Se não solicitou o acesso, ignore esta mensagem.</p>', ['label' => 'Acessar Orvya', 'url' => $accessUrl]),
+                'html' => MailTemplates::mailTemplate('login-code', 'Link de acesso', '<p>Use o botão acima para acessar sua conta no Orvya. Se preferir, informe este código na página de login:</p>'.MailTemplates::mailCode($code).'<p>O link e o código são válidos por <strong>10 minutos</strong> e para um único acesso. Não os compartilhe.</p><p>Se não solicitou o acesso, ignore esta mensagem.</p>', ['label' => 'Acessar Orvya', 'url' => $accessUrl]),
             ]) : null;
 
             return ['challenge' => $challenge, 'out' => $out];
@@ -554,7 +554,7 @@ class AuthService
             'to' => $user->email,
             'template' => 'password.reset',
             'subject' => 'Redefinição de senha — Orvya',
-            'html' => MailTemplates::mailTemplate('password.reset', 'Redefina sua senha', '<p>Olá, '.MailTemplates::escapeHtml($user->name).'.</p><p>Recebemos uma solicitação para redefinir a senha da sua conta. Use o botão abaixo para escolher uma nova senha.</p><p>O link é válido por <strong>1 hora</strong> e pode ser usado uma única vez.</p><p>Se não fez esta solicitação, ignore esta mensagem. Sua senha permanecerá a mesma.</p><p>Se o link expirar, solicite uma nova redefinição na tela de acesso.</p>', ['label' => 'Redefinir senha', 'url' => $url]),
+            'html' => MailTemplates::mailTemplate('password.reset', 'Redefina sua senha', '<p>Olá, '.MailTemplates::escapeHtml($user->name).'.</p><p>Recebemos uma solicitação para redefinir a senha da sua conta. Use o botão acima para escolher uma nova senha.</p><p>O link é válido por <strong>1 hora</strong> e pode ser usado uma única vez.</p><p>Se não fez esta solicitação, ignore esta mensagem. Sua senha permanecerá a mesma.</p><p>Se o link expirar, solicite uma nova redefinição na tela de acesso.</p>', ['label' => 'Redefinir senha', 'url' => $url]),
         ]);
     }
 

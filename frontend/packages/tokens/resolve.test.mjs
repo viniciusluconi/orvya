@@ -15,12 +15,18 @@ test('rejeita aliases quebrados e ciclos em vez de gerar CSS inválido', () => {
   assert.throws(() => resolveTokenValues({ a: 'var(--b)', b: 'var(--a)' }), /Referência circular/);
 });
 
-test('todos os aliases do catálogo resolvem, preservando as cores da aplicação e dos PDFs', () => {
+test('todos os aliases do catálogo resolvem, com as cores da identidade visual na aplicação e nos PDFs', () => {
   const source = JSON.parse(readFileSync(new URL('./tokens.json', import.meta.url), 'utf8'));
   const flat = flattenTokens(source);
   const values = resolveTokenValues(flat);
-  assert.equal(values['color-text-muted'], '#5F5F5F');
+  // Azul Orvya, Azul Profundo, Marinho, Céu, Bruma e Grafite (Identidade visual › Paleta de cores).
   assert.equal(values['color-primary'], '#007EBD');
+  assert.equal(values['identity-primary-action'], '#006BA4');
+  assert.equal(values['color-text'], '#0B2236');
+  assert.equal(values['identity-sky'], '#6CC6F2');
+  assert.equal(values['identity-mist'], '#EBF5FB');
+  assert.equal(values['color-text-muted'], '#56626E');
+  assert.deepEqual([values['color-success'], values['color-warning'], values['color-danger']], ['#067D4D', '#A35C00', '#BA3630']);
   assert.equal(values['sa-action'], values['color-primary']);
   assert.equal(values['color-activity-task'], '#007EBD');
   assert.equal(Object.keys(values).length, Object.keys(flat).length);

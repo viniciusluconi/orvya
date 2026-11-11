@@ -3,8 +3,11 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 import { Slot } from "radix-ui"
 
+// Botões da identidade Orvya: 8 px de raio com o canto superior direito menor (--radius-notch), como a abertura do
+// símbolo; ações principais em Azul Profundo com texto branco (5,8:1). Botões circulares (rounded-full) dispensam o recorte.
+
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-control-md border border-transparent bg-clip-padding text-sm font-normal whitespace-nowrap transition-none outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0",
+  "group/button inline-flex shrink-0 items-center justify-center rounded-control-md rounded-tr-(--radius-notch) border border-transparent bg-clip-padding text-sm font-normal whitespace-nowrap transition-none outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0",
   {
     variants: {
       variant: {

@@ -44,7 +44,12 @@
   .auth-page-fitted .auth-visual .auth-brand-copy { padding-block: 12px; }
 }
 
-/* A composição usa apenas a cor primária e o branco do tema. */
+/*
+ * Painel da marca em Marinho chapado (fundos escuros da identidade): logo negativo, título em Outfit branco com o
+ * destaque em Céu e textos de apoio no tom on-navy-muted. Texto branco sobre Azul Orvya só valeria a partir de
+ * 24 px, por isso o painel não usa o azul de fundo. O símbolo em Céu sobre Marinho é uma das versões aprovadas; ele
+ * aparece inteiro, sem girar, sem sombra e sem transparência.
+ */
 .auth-brand-panel {
   position: relative;
   display: flex;
@@ -53,13 +58,10 @@
   isolation: isolate;
   height: 100%;
   overflow: hidden;
-  border-radius: 28px;
+  border-radius: 10px;
   padding: clamp(32px, 4vw, 60px);
-  color: var(--primary-foreground);
-  background:
-    radial-gradient(ellipse at 96% 0%, color-mix(in srgb, var(--primary-foreground) 17%, transparent), transparent 57%),
-    radial-gradient(ellipse at 0% 100%, color-mix(in srgb, var(--primary) 65%, black), transparent 75%),
-    var(--primary);
+  color: var(--identity-primary-foreground);
+  background: var(--identity-navy);
 }
 
 .auth-brand-art {
@@ -71,26 +73,13 @@
   user-select: none;
 }
 
-.auth-brand-orbit {
+.auth-brand-symbol {
   position: absolute;
-  top: -22%;
-  right: -68%;
-  width: 140%;
-  aspect-ratio: 1;
-  border: 1px solid color-mix(in srgb, var(--primary-foreground) 13%, transparent);
-  border-radius: 50%;
-  box-shadow: none;
+  right: clamp(32px, 4vw, 60px);
+  bottom: clamp(32px, 4vw, 60px);
+  width: clamp(56px, 6vw, 88px);
 }
-
-.auth-brand-watermark {
-  position: absolute;
-  top: 9%;
-  right: -12%;
-  width: 85%;
-  height: auto;
-  opacity: 0.075;
-  transform: rotate(-18deg);
-}
+.auth-brand-symbol svg { width: 100%; height: auto; }
 
 .auth-brand-logo { display: flex; }
 .auth-brand-copy { padding-block: 64px; }
@@ -100,46 +89,46 @@
   align-items: center;
   gap: 10px;
   margin: 0 0 24px;
-  font-size: 11px;
-  font-weight: 400;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  opacity: 0.8;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--identity-sky);
 }
 
+/* O ponto do símbolo: quadrado com cantos de 25%. */
 .auth-brand-eyebrow span {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
   background: currentColor;
-  box-shadow: none;
 }
 
 .auth-brand-headline {
   margin: 0;
-  font-size: clamp(36px, 3.6vw, 54px);
-  font-weight: 400;
-  line-height: 1.12;
-  letter-spacing: -0.045em;
+  font-family: var(--font-heading);
+  font-size: clamp(36px, 3.6vw, 56px);
+  font-weight: 600;
+  line-height: 1.14;
+  letter-spacing: -0.02em;
 }
 
-.auth-brand-headline span { opacity: 0.72; }
+.auth-brand-headline span { color: var(--identity-sky); }
 
 .auth-brand-description {
-  max-width: 260px;
+  max-width: 280px;
   margin: 24px 0 0;
-  font-size: 15px;
-  line-height: 1.6;
-  opacity: 0.75;
+  font-size: 16px;
+  line-height: 26px;
+  color: var(--identity-on-navy-muted);
 }
 
 .auth-brand-footer {
   display: flex;
   align-items: center;
   gap: 12px;
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  opacity: 0.6;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--identity-on-navy-muted);
 }
 
 .auth-brand-footer span { width: 28px; height: 1px; background: currentColor; }

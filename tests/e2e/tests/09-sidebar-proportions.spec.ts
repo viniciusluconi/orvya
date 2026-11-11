@@ -28,7 +28,7 @@ const session = (kind: 'office' | 'admin') => ({
 
 // A aba identifica a tarefa e o escritório; o H1 da página entra no título assim que ela carrega.
 // O título da aba é fixo no aplicativo.
-const pageTitle = (_page: string) => 'ORVYA';
+const pageTitle = (_page: string) => 'Orvya';
 
 test('páginas abrem com foco no título, nunca em campo, e a navegação continua disponível pelo teclado', async ({ page }) => {
   await page.route('**/api/v1/**', (route) => route.fulfill({
@@ -62,7 +62,7 @@ test('perfil: foto ampliada, apelido oculto e espaçamento do cabeçalho', async
   await expect(photo.locator('[data-slot="avatar"]')).toHaveCSS('width', '90px');
   await expect(photo.locator('[data-slot="avatar"]')).toHaveCSS('height', '90px');
   await expect(photo.locator('[data-slot="avatar-fallback"]')).toHaveCSS('font-size', '34px');
-  await expect(photo.locator('[data-slot="avatar-fallback"]')).toHaveCSS('font-weight', '400');
+  await expect(photo.locator('[data-slot="avatar-fallback"]')).toHaveCSS('font-weight', '600');
   await expect(page.getByRole('textbox', { name: 'Apelido', exact: true })).toHaveCount(0);
   await expect(page.locator('#p-nick')).toBeHidden();
   await expect(page.locator('#p-nick')).toHaveValue('Apelido preservado');
@@ -70,9 +70,9 @@ test('perfil: foto ampliada, apelido oculto e espaçamento do cabeçalho', async
   await expect(profile.locator('[data-slot="avatar"]')).toHaveCSS('width', '32px');
   await expect(profile.locator('[data-slot="avatar"]')).toHaveCSS('height', '32px');
   await expect(profile.locator('[data-slot="avatar-fallback"]')).toHaveCSS('font-size', '12px');
-  await expect(profile.locator('[data-slot="avatar-fallback"]')).toHaveCSS('font-weight', '400');
+  await expect(profile.locator('[data-slot="avatar-fallback"]')).toHaveCSS('font-weight', '600');
   await expect(profile.locator('[data-slot="avatar-fallback"]')).toHaveCSS('line-height', '18px');
-  await expect(profile.locator('[data-slot="avatar-fallback"]')).toHaveCSS('width', '28px');
+  await expect(profile.locator('[data-slot="avatar-fallback"]')).toHaveCSS('width', '32px');
   await expect(profile.locator('[data-slot="avatar-fallback"]')).toHaveCSS('height', '28px');
   await expect(profile.locator('[data-slot="avatar-fallback"]')).toHaveCSS('align-self', 'center');
   await expect(page.getByRole('banner').locator('button[aria-label="Comentários"]')).toBeHidden();

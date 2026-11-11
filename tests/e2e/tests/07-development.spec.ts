@@ -36,7 +36,7 @@ test('base rica, autenticação real e dados editáveis', async ({ page }) => {
   const token = await login(page);
   await page.goto('/app/workspace');
   await expect(page.getByRole('heading', { name: /^(Bom dia|Boa tarde|Boa noite), /, level: 1 })).toBeVisible();
-  await expect(page).toHaveTitle('ORVYA');
+  await expect(page).toHaveTitle('Orvya');
   const contacts = await (await page.request.get('/api/v1/contacts?limit=1')).json();
   const mode = await (await page.request.get('/__orvya_dev')).json();
   expect(contacts.total).toBeGreaterThanOrEqual(mode.profile === 'rich' ? 160 : 40);

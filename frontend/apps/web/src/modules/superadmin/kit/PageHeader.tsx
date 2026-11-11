@@ -20,7 +20,7 @@ export function AdminPageHeader({ title, subtitle, actions, back, className }: {
       {back && <BackLink to={back.to} label={back.label} />}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="m-0 text-[length:var(--size-sa-title)] leading-[var(--size-sa-title-line)] font-normal [overflow-wrap:anywhere]">{title}</h1>
+          <h1 className="m-0 font-heading text-[length:var(--size-sa-title)] leading-[var(--size-sa-title-line)] font-semibold [overflow-wrap:anywhere]">{title}</h1>
           {subtitle && <p className="mt-1 mb-0 text-sm text-muted-foreground">{subtitle}</p>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -56,7 +56,7 @@ export function DetailHeader({ media, title, badges, meta, alert, actions }: {
       {media}
       <div className="min-w-0 flex-1 basis-64">
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="m-0 text-2xl font-semibold [overflow-wrap:anywhere]">{title}</h1>
+          <h1 className="m-0 font-heading text-2xl font-semibold [overflow-wrap:anywhere]">{title}</h1>
           {badges}
         </div>
         {meta && <p className="mt-1 mb-0 text-sm text-muted-foreground [overflow-wrap:anywhere]">{meta}</p>}

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useLocation } from 'react-router-dom';
 import { api } from '@/lib/api';
-import { Logo } from '@orvya/ui';
+import { Logo, LogoSymbol } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import './PublicLayout.css';
 
@@ -28,10 +28,9 @@ export function PublicLayout({ children, below, wide }: { children: ReactNode; b
       <aside aria-label="Orvya" className="auth-visual sticky top-0 hidden h-svh w-[44%] max-w-[680px] shrink-0 self-start p-4 pr-0 lg:block">
         <div className="auth-brand-panel">
           <div className="auth-brand-art" aria-hidden="true">
-            <div className="auth-brand-orbit" />
-            <img src="/brand/orvya-symbol-white.svg" alt="" width={100} height={100} className="auth-brand-watermark" />
+            <span className="auth-brand-symbol"><LogoSymbol size={88} tone="sky" /></span>
           </div>
-          <div className="auth-brand-logo"><Logo height={32} inverted /></div>
+          <div className="auth-brand-logo"><Logo height={32} tone="white" /></div>
           <div className="auth-brand-copy">
             <p className="auth-brand-eyebrow"><span aria-hidden="true" /> Gestão jurídica</p>
             <p className="auth-brand-headline">Menos rotina.<br /><span>Mais advocacia.</span></p>
@@ -59,7 +58,7 @@ export function PublicLayout({ children, below, wide }: { children: ReactNode; b
 /** Classes compartilhadas pelas páginas públicas. */
 export const publicStyles = {
   /** Título centralizado do formulário. */
-  title: 'm-0 text-center text-xl font-normal',
+  title: 'm-0 text-center font-heading text-xl font-semibold',
   /** Texto de apoio centralizado. */
   text: 'm-0 text-center text-[length:var(--text-xs)] leading-relaxed text-muted-foreground',
   /** Links de texto com realce no hover e no foco por teclado. */

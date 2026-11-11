@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { avatarInitials, draftRegistry, HEADER_LOGO_WIDTH, Logo, useConfirm, useToast, useToastPosition } from '@orvya/ui';
+import { avatarInitials, draftRegistry, LogoSymbol, SuperAdminLogo, useConfirm, useToast, useToastPosition } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { ArrowLeft, ChevronDownIcon, LogOutIcon, SearchIcon, UserIcon } from '@orvya/ui/icons';
 import { Avatar, AvatarFallback, AvatarImage } from '@orvya/ui/shadcn/avatar';
@@ -161,8 +161,10 @@ function SuperAdminContent() {
       <header className={cn('fixed inset-x-0 top-0 z-40 flex h-(--shell-header-h) items-center gap-3 border-b border-border bg-background px-4 md:gap-4 md:px-8 lg:left-(--shell-sidebar-width)', !sidebarOpen && 'lg:pl-2')}>
         <div className={cn('flex shrink-0 items-center gap-2', sidebarOpen && 'lg:hidden')}>
           <ShellMenuTrigger controls="admin-navigation" />
-          <NavLink to={home} data-slot="logo-link" className={cn('flex h-9 w-20 shrink-0 items-center justify-center sm:w-30', sidebarOpen ? 'lg:hidden' : 'lg:w-20')} aria-label="Painel Super Admin">
-            <Logo width={HEADER_LOGO_WIDTH} />
+          {/* Barra superior clara: logo SuperAdmin horizontal em cor, no mínimo da marca (32 px de altura); no celular, o símbolo. */}
+          <NavLink to={home} data-slot="logo-link" className={cn('flex h-9 shrink-0 items-center', sidebarOpen && 'lg:hidden')} aria-label="Painel Super Admin">
+            <span className="sm:hidden"><LogoSymbol size={28} /></span>
+            <span className="max-sm:hidden"><SuperAdminLogo height={32} /></span>
           </NavLink>
         </div>
         <AdminSearch />
@@ -177,7 +179,8 @@ function SuperAdminContent() {
           label="Menu do Super Admin"
           home={home}
           homeLabel="Painel Super Admin"
-          invertedLogo
+          logo={<SuperAdminLogo stacked tone="negative" width={128} />}
+          headerClassName="h-auto items-start pt-6 pb-5"
           footer={<SidebarFooterInfo />}
         >
           <SidebarGroup className="px-2 py-0">

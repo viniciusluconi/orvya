@@ -107,7 +107,7 @@ test('atividade permite agendar por ícone, trocar responsável sem busca e come
   const token = input.locator('[data-person-mention]');
   await expect(token).toHaveText(`@${person.name}`);
   await expect(token).toHaveCSS('font-weight', '400');
-  await expect(token).toHaveCSS('border-radius', '8.32px');
+  await expect(token).toHaveCSS('border-radius', '6px');
   expect(await token.evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
   await input.press('Backspace');
   await input.press('Backspace');
@@ -125,6 +125,6 @@ test('atividade permite agendar por ícone, trocar responsável sem busca e come
   await expect(input).toHaveText('');
   const posted = dialog.getByText(`@${person.name}`, { exact: true });
   await expect(posted).toHaveCSS('font-weight', '400');
-  await expect(posted).toHaveCSS('border-radius', '8.32px');
+  await expect(posted).toHaveCSS('border-radius', '6px');
   await page.screenshot({ path: info.outputPath('comment-mention.png') });
 });

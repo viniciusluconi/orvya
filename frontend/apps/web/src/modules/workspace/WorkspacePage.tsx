@@ -123,7 +123,7 @@ export default function WorkspacePage() {
       <section id="workspace-activities" tabIndex={-1} aria-label="Atividades" className="min-w-0">
         {empty && !trash ? (
           <div className="flex flex-col items-center gap-4 px-4 py-10 text-center">
-            <h2 className="m-0 text-[length:var(--text-xl)] font-semibold!">Comece adicionando suas atividades</h2>
+            <h2 className="m-0 font-heading text-[length:var(--text-xl)] font-semibold!">Comece adicionando suas atividades</h2>
             <ol className="m-0 flex max-w-[420px] flex-col gap-3 rounded-md bg-muted py-6 pr-6 pl-10 text-left text-sm font-normal text-foreground">
               <li>Clique em “Adicionar atividade” e escolha tarefa, evento, prazo ou audiência</li>
               <li>Preencha os campos</li>

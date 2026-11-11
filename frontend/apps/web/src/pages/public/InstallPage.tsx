@@ -262,7 +262,7 @@ export default function InstallPage() {
           <FormField id="s-url" label="URL do app" required error={err('appUrl')}>
             {(control) => <Input value={d.settings.appUrl} onChange={(e) => set('settings', { appUrl: e.target.value })} {...control} />}
           </FormField>
-          <h2 className="mt-2 mb-0 text-lg font-normal">E-mail (SMTP)</h2>
+          <h2 className="mt-2 mb-0 font-heading text-lg font-semibold">E-mail (SMTP)</h2>
           {ctx?.smtpFromEnv ? (
             <Alert role="note">
               <InfoIcon />
@@ -319,7 +319,7 @@ export default function InstallPage() {
               )}
             </>
           )}
-          <h2 id="install-asaas" className="mt-2 mb-0 text-lg font-normal">Cobrança da plataforma — Asaas (opcional)</h2>
+          <h2 id="install-asaas" className="mt-2 mb-0 font-heading text-lg font-semibold">Cobrança da plataforma — Asaas (opcional)</h2>
           <RadioField
             labelledBy="install-asaas"
             value={d.settings.asaas.environment}

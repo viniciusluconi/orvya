@@ -277,7 +277,7 @@ export function PageHeader({
     >
       <div className="min-w-0 [overflow-wrap:anywhere]">
         {back}
-        <h1 data-slot="page-header-title" className="m-0 text-xl font-semibold leading-7 text-foreground">
+        <h1 data-slot="page-header-title" className="m-0 font-heading text-xl font-semibold leading-7 text-foreground">
           {title}
         </h1>
         {subtitle && <div className="mt-1 text-sm text-muted-foreground">{subtitle}</div>}
@@ -435,7 +435,7 @@ export function Section({
       {(title || action) && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
           {title && (
-            <h2 data-slot="section-title" className="m-0 text-xl font-semibold leading-7 text-foreground">
+            <h2 data-slot="section-title" className="m-0 font-heading text-xl font-semibold leading-7 text-foreground">
               {title}
             </h2>
           )}

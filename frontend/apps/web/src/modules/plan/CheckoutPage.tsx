@@ -770,7 +770,7 @@ function CheckoutOutcome({
             <span className="flex size-14 items-center justify-center rounded-full bg-primary/10 text-primary-text">
               <Icon name={active ? 'check_circle' : 'schedule'} size={28} />
             </span>
-            <h2 className="text-2xl font-semibold">
+            <h2 className="font-heading text-2xl font-semibold">
               {active ? 'Seu plano está ativo' : 'Contratação registrada'}
             </h2>
             <p className="max-w-md text-sm leading-6 text-muted-foreground">

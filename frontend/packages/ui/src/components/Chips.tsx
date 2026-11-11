@@ -41,11 +41,12 @@ export type BadgeTone = 'success' | 'danger' | 'warning' | 'caution' | 'info' | 
 
 /** Tons do Badge: `neutral` e `primary` usam as variantes shadcn; os demais, tokens Orvya. */
 const tones: Record<BadgeTone, { variant: 'default' | 'secondary' | 'destructive' | 'outline'; className?: string }> = {
-  success: { variant: 'secondary', className: 'border-emerald-600/25 bg-emerald-50 text-emerald-800 dark:border-emerald-400/30 dark:bg-emerald-500/15 dark:text-emerald-300' },
-  danger: { variant: 'destructive', className: 'border-red-600/25 bg-red-50 text-red-800 dark:border-red-400/30 dark:bg-red-500/15 dark:text-red-300' },
-  warning: { variant: 'outline', className: 'border-yellow-600/30 bg-yellow-50 text-yellow-900 dark:border-yellow-400/30 dark:bg-yellow-500/15 dark:text-yellow-200' },
-  caution: { variant: 'outline', className: 'border-orange-600/30 bg-orange-50 text-orange-900 dark:border-orange-400/30 dark:bg-orange-500/15 dark:text-orange-200' },
-  info: { variant: 'secondary', className: 'border-primary-soft-border bg-primary-soft text-primary-soft-foreground' },
+  success: { variant: 'secondary', className: 'bg-success-soft text-success-soft-foreground' },
+  danger: { variant: 'destructive', className: 'bg-destructive-soft text-destructive-soft-foreground dark:bg-destructive-soft' },
+  warning: { variant: 'outline', className: 'border-transparent bg-warning-soft text-warning-soft-foreground dark:bg-warning-soft' },
+  // A marca tem um só âmbar: atenção e cautela compartilham o tom.
+  caution: { variant: 'outline', className: 'border-transparent bg-warning-soft text-warning-soft-foreground dark:bg-warning-soft' },
+  info: { variant: 'secondary', className: 'bg-primary-soft text-primary-soft-foreground' },
   neutral: { variant: 'secondary' },
   primary: { variant: 'default' },
 };

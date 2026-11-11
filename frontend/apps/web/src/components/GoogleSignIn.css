@@ -15,7 +15,8 @@
   height: 40px;
   overflow: hidden;
   border: 1px solid var(--gsi-border);
-  border-radius: 20px;
+  /* Formato retangular oficial do Google, ao lado dos botões retos da identidade Orvya. */
+  border-radius: 4px;
   padding: 0 12px;
   background: var(--gsi-background);
   color: var(--gsi-foreground);

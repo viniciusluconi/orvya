@@ -273,7 +273,7 @@ function Header() {
         </HeaderIconButton>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button type="button" variant="default" className="group/add-header mr-3 ml-2! h-9 shrink-0 rounded-full px-2.5" aria-label="Adicionar" title={perms.readOnly ? 'Escritório em modo somente leitura' : 'Adicionar'} disabled={perms.readOnly}>
+            <Button type="button" variant="default" className="group/add-header mr-3 ml-2! h-9 shrink-0 px-3" aria-label="Adicionar" title={perms.readOnly ? 'Escritório em modo somente leitura' : 'Adicionar'} disabled={perms.readOnly}>
               <PlusIcon />
               <span className="max-[400px]:sr-only">Adicionar</span>
               <ChevronDownIcon className="size-5 max-md:hidden" />
@@ -294,10 +294,10 @@ function Header() {
         </DropdownMenu>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="group/profile ml-0! h-9 w-auto gap-1 rounded-full bg-border px-0.5 hover:bg-border! aria-expanded:bg-border [&_:is(svg,[data-symbol])]:size-5">
+            <Button variant="ghost" size="icon" className="group/profile ml-0! h-9 w-auto gap-1 rounded-full px-0.5 hover:bg-muted! aria-expanded:bg-muted [&_:is(svg,[data-symbol])]:size-5">
               <Avatar className="size-8">
                 {me.user.hasPhoto && <AvatarImage src="/api/v1/me/photo" alt="" />}
-                <AvatarFallback aria-hidden className="size-7 self-center bg-primary-action text-xs font-normal leading-normal text-primary-foreground">{initials(me.user.name)}</AvatarFallback>
+                <AvatarFallback aria-hidden className="size-8 self-center bg-primary-soft text-xs font-semibold leading-normal text-primary-soft-foreground">{initials(me.user.name)}</AvatarFallback>
               </Avatar>
               {/* Nome vindo do conteúdo, sem aria-label (WCAG 2.5.3): as iniciais são só decorativas. */}
               <span className="sr-only">{displayName}</span>

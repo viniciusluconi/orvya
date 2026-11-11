@@ -38,7 +38,7 @@ Projeto Claude Design: "Orvya UI" (`projectId` em config.json). Shape: package (
 
 ## Known render warns
 
-- `[FONT_MISSING] "DM Sans"`: é só o segundo nome da pilha (`'DM Sans Variable', 'DM Sans', …`). A família principal, `DM Sans Variable`, é enviada em `fonts/`. Legítimo.
+- `[FONT_MISSING] "Inter"` / `"Outfit"`: são só os segundos nomes das pilhas (`'Inter Variable', 'Inter', …` e `'Outfit Variable', 'Outfit', …`). As famílias principais, `Inter Variable` e `Outfit Variable`, são enviadas em `fonts/`. Legítimo (desde a identidade visual v1.0, que trocou a DM Sans).
 - `[TOKENS_MISSING]` (`--shell-top-offset`, `--shell-header-h`, `--sidebar-width`, `--skeleton-width`, `--auth-provider-border`, `--type-color`, `--color-bg`, `--sidebar-width-icon`, …): variáveis do shell do app, definidas em runtime ou por tela. Não afetam os componentes sincronizados.
 - `[RENDER_THIN]` no Logo é falso positivo: o logotipo é um SVG sem texto (renderiza corretamente).
 - Cards básicos com warn `[RENDER_THIN]`/`[RENDER_ERRORS]` (Disclosure, Kpi, FilterSection; ExpandableSearch/DescriptionList com erro no floor card): são cards básicos não escritos. Somem quando ganharem preview.

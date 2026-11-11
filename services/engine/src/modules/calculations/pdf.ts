@@ -1,17 +1,19 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import PDFDocument from 'pdfkit';
+import { brandLogo } from '../../core/brand';
+import { tokenValues } from '../../core/tokens';
 import type { ColumnKey, Sheet } from '@orvya/shared/calc/presentation/sheet';
 
 // Planilha de débitos em A4 retrato, no layout do modelo aprovado: marca, título centralizado,
 // cabeçalho do cálculo, tabela das parcelas com totais e o resumo alinhado à direita.
 
-const TEXT = '#24292E';
-const MUTED = '#586069';
-const FAINT = '#808080';
-const RULE = '#D9D9D9';
-const BORDER = '#CCD1D5';
-const HEAD_BG = '#F5F5F5';
+// Cores da identidade visual: texto em Marinho, secundário em Grafite, linhas e fundo do cabeçalho da tabela nos cinzas
+// frios da marca.
+const TEXT = tokenValues['color-text'];
+const MUTED = tokenValues['color-text-muted'];
+const FAINT = tokenValues['identity-neutral-500'];
+const RULE = tokenValues['identity-line'];
+const BORDER = tokenValues['identity-neutral-300'];
+const HEAD_BG = tokenValues['identity-field'];
 const REGULAR = 'Helvetica'; // métricas idênticas às da Arial do modelo
 const BOLD = 'Helvetica-Bold';
 const ASCENT = 718; // das duas Helvetica; o pdfkit posiciona o texto pelo topo dessa altura
@@ -39,18 +41,6 @@ const WIDTH: Record<ColumnKey, number> = {
   penalty: 62.4,
   total: 51.72,
 };
-
-let logo: Buffer | null | undefined;
-function brandLogo(): Buffer | null {
-  if (logo === undefined) {
-    try {
-      logo = readFileSync(join(process.cwd(), 'public/brand/orvya-logo.png'));
-    } catch {
-      logo = null;
-    }
-  }
-  return logo;
-}
 
 /** As fontes padrão do PDF usam WinAnsi, que não tem o sinal de menos tipográfico. */
 const ansi = (s: string) => s.replace(/−/g, '-');

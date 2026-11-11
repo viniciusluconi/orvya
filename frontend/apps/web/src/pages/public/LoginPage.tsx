@@ -96,7 +96,7 @@ export default function LoginPage() {
       <FieldLabel htmlFor="remember" className="font-normal">Manter conectado</FieldLabel>
     </Field>
   );
-  const actionClass = 'rounded-full';
+  const actionClass = '';
 
   return (
     <PublicLayout below={pub?.signupEnabled ? <>Primeira vez aqui? <Link to="/signup" className={s.link}>Cadastre-se grátis</Link></> : undefined}>

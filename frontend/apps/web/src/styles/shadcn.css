@@ -1,4 +1,4 @@
-/* Preset shadcn b1ZzrZtU8 com Font Awesome Free 5.15.4 e DM Sans Variable (D-29). */
+/* Preset shadcn b1ZzrZtU8 com Font Awesome Free 5.15.4 e a identidade visual Orvya v1.0: Inter Variable e Outfit Variable. */
 @layer theme, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/preflight.css' layer(base);
@@ -6,8 +6,10 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@orvya/tokens/identity.css";
-@import "@fontsource-variable/dm-sans";
-@import "@fontsource-variable/dm-sans/wght-italic.css";
+/* Inter: textos, interface e dados. Outfit: títulos, destaques e números grandes (Google Fonts, licença OFL). */
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/inter/wght-italic.css";
+@import "@fontsource-variable/outfit";
 
 @import "../../../../packages/ui/fontawesome.css" layer(components);
 
@@ -16,54 +18,222 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Neutral 950: tom escuro compartilhado pelo tema. */
+/*
+ * Paletas do Tailwind presas às famílias da marca: cinzas frios de Bruma a Marinho, verde, âmbar e vermelho dos
+ * status. Os azuis (blue, sky, cyan) seguem a escala do Azul Orvya no bloco inline. Nenhuma classe de cor sai da paleta.
+ */
 @theme {
-  --color-neutral-950: oklch(0.32896928 0 0);
-  /* Todas as famílias neutras usam cinzas sem matiz. */
-  --color-gray-50: var(--color-neutral-50);
-  --color-gray-100: var(--color-neutral-100);
-  --color-gray-200: var(--color-neutral-200);
-  --color-gray-300: var(--color-neutral-300);
-  --color-gray-400: var(--color-neutral-400);
-  --color-gray-500: var(--color-neutral-500);
-  --color-gray-600: var(--color-neutral-600);
-  --color-gray-700: var(--color-neutral-700);
-  --color-gray-800: var(--color-neutral-800);
-  --color-gray-900: var(--color-neutral-900);
-  --color-gray-950: var(--color-neutral-950);
-  --color-slate-50: var(--color-neutral-50);
-  --color-slate-100: var(--color-neutral-100);
-  --color-slate-200: var(--color-neutral-200);
-  --color-slate-300: var(--color-neutral-300);
-  --color-slate-400: var(--color-neutral-400);
-  --color-slate-500: var(--color-neutral-500);
-  --color-slate-600: var(--color-neutral-600);
-  --color-slate-700: var(--color-neutral-700);
-  --color-slate-800: var(--color-neutral-800);
-  --color-slate-900: var(--color-neutral-900);
-  --color-slate-950: var(--color-neutral-950);
-  --color-zinc-50: var(--color-neutral-50);
-  --color-zinc-100: var(--color-neutral-100);
-  --color-zinc-200: var(--color-neutral-200);
-  --color-zinc-300: var(--color-neutral-300);
-  --color-zinc-400: var(--color-neutral-400);
-  --color-zinc-500: var(--color-neutral-500);
-  --color-zinc-600: var(--color-neutral-600);
-  --color-zinc-700: var(--color-neutral-700);
-  --color-zinc-800: var(--color-neutral-800);
-  --color-zinc-900: var(--color-neutral-900);
-  --color-zinc-950: var(--color-neutral-950);
-  --color-stone-50: var(--color-neutral-50);
-  --color-stone-100: var(--color-neutral-100);
-  --color-stone-200: var(--color-neutral-200);
-  --color-stone-300: var(--color-neutral-300);
-  --color-stone-400: var(--color-neutral-400);
-  --color-stone-500: var(--color-neutral-500);
-  --color-stone-600: var(--color-neutral-600);
-  --color-stone-700: var(--color-neutral-700);
-  --color-stone-800: var(--color-neutral-800);
-  --color-stone-900: var(--color-neutral-900);
-  --color-stone-950: var(--color-neutral-950);
+  --color-neutral-50: var(--identity-neutral-50);
+  --color-neutral-100: var(--identity-neutral-100);
+  --color-neutral-200: var(--identity-neutral-200);
+  --color-neutral-300: var(--identity-neutral-300);
+  --color-neutral-400: var(--identity-neutral-400);
+  --color-neutral-500: var(--identity-neutral-500);
+  --color-neutral-600: var(--identity-neutral-600);
+  --color-neutral-700: var(--identity-neutral-700);
+  --color-neutral-800: var(--identity-neutral-800);
+  --color-neutral-900: var(--identity-neutral-900);
+  --color-neutral-950: var(--identity-neutral-950);
+  --color-gray-50: var(--identity-neutral-50);
+  --color-gray-100: var(--identity-neutral-100);
+  --color-gray-200: var(--identity-neutral-200);
+  --color-gray-300: var(--identity-neutral-300);
+  --color-gray-400: var(--identity-neutral-400);
+  --color-gray-500: var(--identity-neutral-500);
+  --color-gray-600: var(--identity-neutral-600);
+  --color-gray-700: var(--identity-neutral-700);
+  --color-gray-800: var(--identity-neutral-800);
+  --color-gray-900: var(--identity-neutral-900);
+  --color-gray-950: var(--identity-neutral-950);
+  --color-slate-50: var(--identity-neutral-50);
+  --color-slate-100: var(--identity-neutral-100);
+  --color-slate-200: var(--identity-neutral-200);
+  --color-slate-300: var(--identity-neutral-300);
+  --color-slate-400: var(--identity-neutral-400);
+  --color-slate-500: var(--identity-neutral-500);
+  --color-slate-600: var(--identity-neutral-600);
+  --color-slate-700: var(--identity-neutral-700);
+  --color-slate-800: var(--identity-neutral-800);
+  --color-slate-900: var(--identity-neutral-900);
+  --color-slate-950: var(--identity-neutral-950);
+  --color-zinc-50: var(--identity-neutral-50);
+  --color-zinc-100: var(--identity-neutral-100);
+  --color-zinc-200: var(--identity-neutral-200);
+  --color-zinc-300: var(--identity-neutral-300);
+  --color-zinc-400: var(--identity-neutral-400);
+  --color-zinc-500: var(--identity-neutral-500);
+  --color-zinc-600: var(--identity-neutral-600);
+  --color-zinc-700: var(--identity-neutral-700);
+  --color-zinc-800: var(--identity-neutral-800);
+  --color-zinc-900: var(--identity-neutral-900);
+  --color-zinc-950: var(--identity-neutral-950);
+  --color-stone-50: var(--identity-neutral-50);
+  --color-stone-100: var(--identity-neutral-100);
+  --color-stone-200: var(--identity-neutral-200);
+  --color-stone-300: var(--identity-neutral-300);
+  --color-stone-400: var(--identity-neutral-400);
+  --color-stone-500: var(--identity-neutral-500);
+  --color-stone-600: var(--identity-neutral-600);
+  --color-stone-700: var(--identity-neutral-700);
+  --color-stone-800: var(--identity-neutral-800);
+  --color-stone-900: var(--identity-neutral-900);
+  --color-stone-950: var(--identity-neutral-950);
+  --color-violet-50: var(--identity-neutral-50);
+  --color-violet-100: var(--identity-neutral-100);
+  --color-violet-200: var(--identity-neutral-200);
+  --color-violet-300: var(--identity-neutral-300);
+  --color-violet-400: var(--identity-neutral-400);
+  --color-violet-500: var(--identity-neutral-500);
+  --color-violet-600: var(--identity-neutral-600);
+  --color-violet-700: var(--identity-neutral-700);
+  --color-violet-800: var(--identity-neutral-800);
+  --color-violet-900: var(--identity-neutral-900);
+  --color-violet-950: var(--identity-neutral-950);
+  --color-purple-50: var(--identity-neutral-50);
+  --color-purple-100: var(--identity-neutral-100);
+  --color-purple-200: var(--identity-neutral-200);
+  --color-purple-300: var(--identity-neutral-300);
+  --color-purple-400: var(--identity-neutral-400);
+  --color-purple-500: var(--identity-neutral-500);
+  --color-purple-600: var(--identity-neutral-600);
+  --color-purple-700: var(--identity-neutral-700);
+  --color-purple-800: var(--identity-neutral-800);
+  --color-purple-900: var(--identity-neutral-900);
+  --color-purple-950: var(--identity-neutral-950);
+  --color-indigo-50: var(--identity-neutral-50);
+  --color-indigo-100: var(--identity-neutral-100);
+  --color-indigo-200: var(--identity-neutral-200);
+  --color-indigo-300: var(--identity-neutral-300);
+  --color-indigo-400: var(--identity-neutral-400);
+  --color-indigo-500: var(--identity-neutral-500);
+  --color-indigo-600: var(--identity-neutral-600);
+  --color-indigo-700: var(--identity-neutral-700);
+  --color-indigo-800: var(--identity-neutral-800);
+  --color-indigo-900: var(--identity-neutral-900);
+  --color-indigo-950: var(--identity-neutral-950);
+  --color-fuchsia-50: var(--identity-neutral-50);
+  --color-fuchsia-100: var(--identity-neutral-100);
+  --color-fuchsia-200: var(--identity-neutral-200);
+  --color-fuchsia-300: var(--identity-neutral-300);
+  --color-fuchsia-400: var(--identity-neutral-400);
+  --color-fuchsia-500: var(--identity-neutral-500);
+  --color-fuchsia-600: var(--identity-neutral-600);
+  --color-fuchsia-700: var(--identity-neutral-700);
+  --color-fuchsia-800: var(--identity-neutral-800);
+  --color-fuchsia-900: var(--identity-neutral-900);
+  --color-fuchsia-950: var(--identity-neutral-950);
+  --color-green-50: var(--identity-green-50);
+  --color-green-100: var(--identity-green-100);
+  --color-green-200: var(--identity-green-200);
+  --color-green-300: var(--identity-green-300);
+  --color-green-400: var(--identity-green-400);
+  --color-green-500: var(--identity-green-500);
+  --color-green-600: var(--identity-green-600);
+  --color-green-700: var(--identity-green-700);
+  --color-green-800: var(--identity-green-800);
+  --color-green-900: var(--identity-green-900);
+  --color-green-950: var(--identity-green-950);
+  --color-emerald-50: var(--identity-green-50);
+  --color-emerald-100: var(--identity-green-100);
+  --color-emerald-200: var(--identity-green-200);
+  --color-emerald-300: var(--identity-green-300);
+  --color-emerald-400: var(--identity-green-400);
+  --color-emerald-500: var(--identity-green-500);
+  --color-emerald-600: var(--identity-green-600);
+  --color-emerald-700: var(--identity-green-700);
+  --color-emerald-800: var(--identity-green-800);
+  --color-emerald-900: var(--identity-green-900);
+  --color-emerald-950: var(--identity-green-950);
+  --color-teal-50: var(--identity-green-50);
+  --color-teal-100: var(--identity-green-100);
+  --color-teal-200: var(--identity-green-200);
+  --color-teal-300: var(--identity-green-300);
+  --color-teal-400: var(--identity-green-400);
+  --color-teal-500: var(--identity-green-500);
+  --color-teal-600: var(--identity-green-600);
+  --color-teal-700: var(--identity-green-700);
+  --color-teal-800: var(--identity-green-800);
+  --color-teal-900: var(--identity-green-900);
+  --color-teal-950: var(--identity-green-950);
+  --color-lime-50: var(--identity-green-50);
+  --color-lime-100: var(--identity-green-100);
+  --color-lime-200: var(--identity-green-200);
+  --color-lime-300: var(--identity-green-300);
+  --color-lime-400: var(--identity-green-400);
+  --color-lime-500: var(--identity-green-500);
+  --color-lime-600: var(--identity-green-600);
+  --color-lime-700: var(--identity-green-700);
+  --color-lime-800: var(--identity-green-800);
+  --color-lime-900: var(--identity-green-900);
+  --color-lime-950: var(--identity-green-950);
+  --color-amber-50: var(--identity-amber-50);
+  --color-amber-100: var(--identity-amber-100);
+  --color-amber-200: var(--identity-amber-200);
+  --color-amber-300: var(--identity-amber-300);
+  --color-amber-400: var(--identity-amber-400);
+  --color-amber-500: var(--identity-amber-500);
+  --color-amber-600: var(--identity-amber-600);
+  --color-amber-700: var(--identity-amber-700);
+  --color-amber-800: var(--identity-amber-800);
+  --color-amber-900: var(--identity-amber-900);
+  --color-amber-950: var(--identity-amber-950);
+  --color-yellow-50: var(--identity-amber-50);
+  --color-yellow-100: var(--identity-amber-100);
+  --color-yellow-200: var(--identity-amber-200);
+  --color-yellow-300: var(--identity-amber-300);
+  --color-yellow-400: var(--identity-amber-400);
+  --color-yellow-500: var(--identity-amber-500);
+  --color-yellow-600: var(--identity-amber-600);
+  --color-yellow-700: var(--identity-amber-700);
+  --color-yellow-800: var(--identity-amber-800);
+  --color-yellow-900: var(--identity-amber-900);
+  --color-yellow-950: var(--identity-amber-950);
+  --color-orange-50: var(--identity-amber-50);
+  --color-orange-100: var(--identity-amber-100);
+  --color-orange-200: var(--identity-amber-200);
+  --color-orange-300: var(--identity-amber-300);
+  --color-orange-400: var(--identity-amber-400);
+  --color-orange-500: var(--identity-amber-500);
+  --color-orange-600: var(--identity-amber-600);
+  --color-orange-700: var(--identity-amber-700);
+  --color-orange-800: var(--identity-amber-800);
+  --color-orange-900: var(--identity-amber-900);
+  --color-orange-950: var(--identity-amber-950);
+  --color-red-50: var(--identity-red-50);
+  --color-red-100: var(--identity-red-100);
+  --color-red-200: var(--identity-red-200);
+  --color-red-300: var(--identity-red-300);
+  --color-red-400: var(--identity-red-400);
+  --color-red-500: var(--identity-red-500);
+  --color-red-600: var(--identity-red-600);
+  --color-red-700: var(--identity-red-700);
+  --color-red-800: var(--identity-red-800);
+  --color-red-900: var(--identity-red-900);
+  --color-red-950: var(--identity-red-950);
+  --color-rose-50: var(--identity-red-50);
+  --color-rose-100: var(--identity-red-100);
+  --color-rose-200: var(--identity-red-200);
+  --color-rose-300: var(--identity-red-300);
+  --color-rose-400: var(--identity-red-400);
+  --color-rose-500: var(--identity-red-500);
+  --color-rose-600: var(--identity-red-600);
+  --color-rose-700: var(--identity-red-700);
+  --color-rose-800: var(--identity-red-800);
+  --color-rose-900: var(--identity-red-900);
+  --color-rose-950: var(--identity-red-950);
+  --color-pink-50: var(--identity-red-50);
+  --color-pink-100: var(--identity-red-100);
+  --color-pink-200: var(--identity-red-200);
+  --color-pink-300: var(--identity-red-300);
+  --color-pink-400: var(--identity-red-400);
+  --color-pink-500: var(--identity-red-500);
+  --color-pink-600: var(--identity-red-600);
+  --color-pink-700: var(--identity-red-700);
+  --color-pink-800: var(--identity-red-800);
+  --color-pink-900: var(--identity-red-900);
+  --color-pink-950: var(--identity-red-950);
+  /* Preto do Tailwind (textos de destaque e véus de modais) no Marinho da marca. */
+  --color-black: var(--identity-navy);
   --shadow-panel: none;
   /* Sombras desativadas em todas as superfícies do aplicativo. */
   --shadow-2xs: var(--shadow-panel);
@@ -84,21 +254,28 @@
   --drop-shadow-2xl: none;
 }
 
+/*
+ * Identidade visual Orvya v1.0. Proporção de uso: 60% branco, 20% Marinho, 12% Azul Orvya e 8% cores de apoio.
+ * Azul Orvya é a cor da marca (logo, ícones, gráficos e títulos grandes); botões e links usam o Azul Profundo, que tem
+ * contraste AA com texto branco (5,8:1). Texto em Marinho (16,2:1) e secundário em Grafite (6,2:1).
+ */
 :root {
-  --radius-base: 0.45rem;
-  --radius-increment: 4px;
-  --control-radius-reduction: 4px;
-  --radius: calc(var(--radius-base) + var(--radius-increment));
+  /* Raios: 8 px nos controles e 10 px nas superfícies. O canto superior direito dos botões é menor (3 px), como a
+     abertura do símbolo. */
+  --radius-base: 8px;
+  --radius-increment: 0px;
+  --control-radius-reduction: 0px;
+  --radius: 10px;
+  --radius-notch: 3px;
   --background: oklch(1 0 0);
-  --foreground: var(--color-neutral-950);
+  --foreground: var(--identity-navy);
   --card: oklch(1 0 0);
-  --card-foreground: var(--color-neutral-950);
+  --card-foreground: var(--identity-navy);
   --popover: oklch(1 0 0);
-  --popover-foreground: var(--color-neutral-950);
-  /* Base de marca; ações e textos usam papéis próprios para manter contraste. */
-  --primary: var(--identity-primary); /* lint-allow-hex: paleta do app (principal). */
+  --popover-foreground: var(--identity-navy);
+  --primary: var(--identity-primary);
   --primary-foreground: var(--identity-primary-foreground);
-  --primary-hover: var(--identity-primary-hover); /* lint-allow-hex: paleta do app (principal escuro). */
+  --primary-hover: var(--identity-primary-hover);
   --primary-text: var(--identity-primary-text);
   --primary-text-hover: var(--identity-primary-text-hover);
   --primary-action: var(--identity-primary-action);
@@ -108,59 +285,80 @@
   --primary-soft-border: var(--identity-primary-soft-border);
   --selection: var(--identity-primary-selection);
   --selection-foreground: var(--identity-primary-selection-foreground);
-  --secondary: var(--border);
-  --secondary-foreground: oklch(0.21 0 0);
-  --muted: var(--border);
-  --filter-background: var(--muted);
-  --filter-hover: color-mix(in oklch, var(--muted), var(--foreground) 8%);
-  --list-row-hover: var(--muted);
-  --list-row-selected: var(--accent);
-  --action-hover: color-mix(in srgb, var(--muted), var(--input) 50%);
-  --muted-foreground: oklch(0.52 0 0);
-  --accent: #ececec; /* lint-allow-hex: paleta do app (superfície). */
-  --accent-foreground: oklch(0.205 0 0);
-  --success: var(--color-green-700);
-  --warning: var(--color-amber-700);
-  --destructive: oklch(0.54 0.225 27.325);
-  --border: #efefef; /* lint-allow-hex: paleta do app (borda). */
-  --input: #d3d3d3; /* lint-allow-hex: paleta do app (borda dos campos). */
-  --ring: #cfcfcf; /* lint-allow-hex: contorno neutro e suave, compartilhado pelos controles. */
+  /* Logotipo: Azul Orvya sobre fundos claros; o tema escuro usa a versão negativa (branca). */
+  --logo: var(--identity-brand);
+  --logo-seal: var(--identity-brand);
+  --secondary: var(--identity-line-subtle);
+  --secondary-foreground: var(--identity-navy);
+  --muted: var(--identity-line-subtle);
+  /* Campos de pesquisa e filtros: fundo claro de campo (identity-field) com a borda da identidade. */
+  --field: var(--identity-field);
+  --filter-background: var(--field);
+  --filter-hover: var(--identity-line-subtle);
+  --list-row-hover: var(--identity-field);
+  --list-row-selected: var(--identity-mist);
+  --action-hover: var(--identity-line-subtle);
+  --muted-foreground: var(--identity-graphite);
+  /* Bruma: superfícies, cartões e seleção (itens de menu em foco e itens ativos). */
+  --accent: var(--identity-mist);
+  --accent-foreground: var(--identity-navy);
+  /* Status: só na interface do produto, sempre junto de um texto ou ícone. */
+  --success: var(--identity-success);
+  --success-soft: var(--identity-success-soft);
+  --success-soft-foreground: var(--identity-success-text);
+  --warning: var(--identity-warning);
+  --warning-soft: var(--identity-warning-soft);
+  --warning-soft-foreground: var(--identity-warning-text);
+  --destructive: var(--identity-danger);
+  --destructive-soft: var(--identity-danger-soft);
+  --destructive-soft-foreground: var(--identity-danger-text);
+  --border: var(--identity-line);
+  /* Divisórias entre linhas de listas e o cabeçalho, mais suaves que as bordas das superfícies. */
+  --divider: var(--identity-line-subtle);
+  --input: var(--identity-on-navy-muted);
+  --ring: var(--identity-on-navy-muted);
   --focus-shadow: none;
-  /* Foco pelo teclado (WCAG 1.4.11/2.4.7): contorno de 2px no azul de texto, 6,3:1 sobre o branco. */
+  /* Foco pelo teclado (WCAG 1.4.11/2.4.7): contorno de 2px no Azul Profundo, 5,8:1 sobre o branco. */
   --focus-outline: var(--identity-primary-text);
-  /* Borda do campo em foco: cinza de 3,9:1 sobre o branco; a borda em repouso continua em --input. */
-  --input-focus: oklch(0.6 0 0);
-  /* Trilho do switch desligado: cinza de 3:1 sobre o branco, para o controle e o estado serem percebidos. */
-  --switch-off: oklch(0.66 0 0);
-  --scrollbar-thumb: #d3d3d3; /* lint-allow-hex: barra de rolagem global em cinza claro. */
+  /* Borda do campo em foco: cinza frio de 3,7:1 sobre o branco; a borda em repouso continua em --input. */
+  --input-focus: var(--identity-neutral-500);
+  /* Trilho do switch desligado: 3,7:1 sobre o branco, para o controle e o estado serem percebidos. */
+  --switch-off: var(--identity-neutral-500);
+  --scrollbar-thumb: var(--identity-on-navy-muted);
   --scrollbar-track: transparent;
   --chart-1: var(--identity-brand);
-  --chart-2: var(--identity-support); /* lint-allow-hex: paleta do app (principal claro). */
-  --chart-3: var(--identity-primary-600); /* lint-allow-hex: paleta do app (principal escuro). */
-  --chart-4: var(--identity-primary-800);
-  --chart-5: var(--identity-primary-300);
+  --chart-2: var(--identity-sky);
+  --chart-3: var(--identity-navy);
+  --chart-4: var(--identity-graphite);
+  --chart-5: var(--identity-primary-200);
+  /* Tipos de atividade: tarefa em Azul Orvya, evento em verde, prazo em vermelho e audiência em Marinho. */
+  --activity-task: var(--identity-primary);
+  --activity-event: var(--identity-success);
+  --activity-deadline: var(--destructive);
+  --activity-hearing: var(--identity-navy);
   --sidebar: var(--background);
-  --sidebar-foreground: #363636; /* lint-allow-hex: paleta do app (menu). */
+  --sidebar-foreground: var(--identity-navy);
   --sidebar-primary: var(--primary-action);
   --sidebar-primary-foreground: var(--primary-foreground);
-  --sidebar-accent: #EFEFEF; /* lint-allow-hex: paleta do app (menu: item ativo e hover). */
-  --sidebar-accent-foreground: #363636; /* lint-allow-hex: paleta do app (menu). */
-  --sidebar-border: var(--border);
+  --sidebar-accent: var(--identity-mist);
+  --sidebar-accent-foreground: var(--identity-navy);
+  --sidebar-border: var(--divider);
   --sidebar-ring: var(--ring);
 }
 
 @theme inline {
   --font-sans: var(--identity-font-family);
-  /* Soma fixa em cada tamanho: o incremento não é multiplicado pela escala. */
-  --radius-xs: calc(0.125rem + var(--radius-increment));
-  --radius-sm: calc(var(--radius-base) * 0.6 + var(--radius-increment));
-  --radius-md: calc(var(--radius-base) * 0.8 + var(--radius-increment));
+  /* Títulos, destaques e números grandes em Outfit. */
+  --font-heading: var(--identity-font-family-heading);
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius-base) * 1.4 + var(--radius-increment));
-  /* Botões e filtros compartilham a redução, sem alterar superfícies e controles circulares. */
-  --radius-control-sm: max(0px, calc(var(--radius-sm) - var(--control-radius-reduction)));
-  --radius-control-md: max(0px, calc(var(--radius-md) - var(--control-radius-reduction)));
-  --radius-control-lg: max(0px, calc(var(--radius-lg) - var(--control-radius-reduction)));
+  --radius-xl: 12px;
+  /* Botões, campos e filtros: 8 px; o canto superior direito dos botões usa --radius-notch (`rounded-tr-(--radius-notch)`). */
+  --radius-control-sm: 6px;
+  --radius-control-md: 8px;
+  --radius-control-lg: 8px;
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
@@ -177,6 +375,28 @@
   --color-blue-800: var(--identity-primary-800);
   --color-blue-900: var(--identity-primary-900);
   --color-blue-950: var(--identity-primary-950);
+  --color-sky-50: var(--identity-primary-50);
+  --color-sky-100: var(--identity-primary-100);
+  --color-sky-200: var(--identity-primary-200);
+  --color-sky-300: var(--identity-primary-300);
+  --color-sky-400: var(--identity-primary-400);
+  --color-sky-500: var(--identity-primary-500);
+  --color-sky-600: var(--identity-primary-600);
+  --color-sky-700: var(--identity-primary-700);
+  --color-sky-800: var(--identity-primary-800);
+  --color-sky-900: var(--identity-primary-900);
+  --color-sky-950: var(--identity-primary-950);
+  --color-cyan-50: var(--identity-primary-50);
+  --color-cyan-100: var(--identity-primary-100);
+  --color-cyan-200: var(--identity-primary-200);
+  --color-cyan-300: var(--identity-primary-300);
+  --color-cyan-400: var(--identity-primary-400);
+  --color-cyan-500: var(--identity-primary-500);
+  --color-cyan-600: var(--identity-primary-600);
+  --color-cyan-700: var(--identity-primary-700);
+  --color-cyan-800: var(--identity-primary-800);
+  --color-cyan-900: var(--identity-primary-900);
+  --color-cyan-950: var(--identity-primary-950);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -193,8 +413,10 @@
   --color-primary-soft-border: var(--primary-soft-border);
   --color-primary-text: var(--primary-text);
   --color-primary-text-hover: var(--primary-text-hover);
+  --color-logo: var(--logo);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
+  --color-field: var(--field);
   --color-filter: var(--filter-background);
   --color-filter-hover: var(--filter-hover);
   --color-list-hover: var(--list-row-hover);
@@ -205,9 +427,16 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-success-soft-foreground: var(--success-soft-foreground);
   --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-soft-foreground: var(--warning-soft-foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-destructive-soft-foreground: var(--destructive-soft-foreground);
   --color-border: var(--border);
+  --color-divider: var(--divider);
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-switch-off: var(--switch-off);
@@ -224,10 +453,9 @@
   --color-sa-sidebar-muted: var(--sa-sidebar-muted);
   --color-sa-sidebar-hover: var(--sa-sidebar-hover);
   --color-sa-sidebar-active: var(--sa-sidebar-active);
-  --font-heading: var(--font-sans);
-  --radius-2xl: calc(var(--radius-base) * 1.8 + var(--radius-increment));
-  --radius-3xl: calc(var(--radius-base) * 2.2 + var(--radius-increment));
-  --radius-4xl: calc(var(--radius-base) * 2.6 + var(--radius-increment));
+  --radius-2xl: 16px;
+  --radius-3xl: 20px;
+  --radius-4xl: 24px;
 }
 
 /* Base padrão do shadcn/ui: bordas e contornos no tom do tema (o preflight usa currentColor). */
@@ -238,8 +466,14 @@
   body {
     @apply bg-background text-foreground;
   }
+  /* Inter em textos, interface e dados, com algarismos tabulares (valores, datas e números de processo alinhados). */
   html {
     @apply font-sans;
+    font-variant-numeric: tabular-nums;
+  }
+  /* Títulos e destaques em Outfit (classe font-heading), com o espaçamento de -1% da escala tipográfica da marca. */
+  :where(.font-heading) {
+    letter-spacing: -0.01em;
   }
   ::selection {
     background: var(--selection);
@@ -250,7 +484,7 @@
   input[type='search']::-webkit-search-decoration {
     appearance: none;
   }
-  /* Escala de pesos do app: 400 como regra e 600 só para destaque (<strong>, <b> e <th> inclusive). */
+  /* Escala de pesos da marca: 400 no corpo, 500 em subtítulos e legendas e 600 em títulos e destaques (<strong>, <b> e <th>). */
   b, strong, th {
     font-weight: 600;
   }
@@ -259,16 +493,22 @@
     cursor: pointer;
   }
 }
+/*
+ * Tema escuro sobre Marinho, o fundo escuro da marca: logo negativo, links e destaques em Céu (8,5:1) e botões em Céu com
+ * texto Marinho, como no destaque do template de e-mail.
+ */
 .dark {
-  --background: oklch(0.16 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: var(--identity-primary); /* lint-allow-hex: mantém a mesma primária no tema escuro. */
-  --primary-foreground: var(--identity-primary-foreground);
-  /* No tema escuro, links e textos em azul mais claro (a primária fica escura demais sobre o fundo). */
+  --background: var(--identity-navy);
+  --foreground: oklch(1 0 0);
+  --card: var(--identity-navy-surface);
+  --card-foreground: oklch(1 0 0);
+  --popover: var(--identity-navy-surface);
+  --popover-foreground: oklch(1 0 0);
+  --primary: var(--identity-primary);
+  --primary-foreground: var(--identity-navy);
+  --primary-action: var(--identity-sky);
+  --primary-hover: var(--identity-primary-200);
+  --primary-active: var(--identity-primary-100);
   --primary-text: var(--identity-primary-dark-text);
   --primary-text-hover: var(--identity-primary-dark-text-hover);
   --primary-soft: var(--identity-primary-dark-soft);
@@ -276,53 +516,68 @@
   --primary-soft-border: var(--identity-primary-dark-soft-border);
   --selection: var(--identity-primary-dark-selection);
   --selection-foreground: var(--identity-primary-dark-selection-foreground);
-  --secondary: oklch(0.274 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
+  --logo: oklch(1 0 0);
+  --logo-seal: var(--identity-sky);
+  --secondary: var(--identity-navy-subtle);
+  --secondary-foreground: oklch(1 0 0);
+  --muted: var(--identity-navy-subtle);
+  --field: var(--identity-navy-surface);
   --filter-background: var(--muted);
   --filter-hover: color-mix(in oklch, var(--muted), var(--foreground) 8%);
-  --list-row-hover: var(--muted);
-  --list-row-selected: var(--accent);
+  --list-row-hover: var(--identity-navy-subtle);
+  --list-row-selected: var(--primary-soft);
   --action-hover: color-mix(in oklch, var(--muted), var(--foreground) 8%);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --success: var(--color-green-400);
-  --warning: var(--color-amber-400);
-  --scrollbar-thumb: oklch(0.6 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(0.6 0 0);
-  --ring: #858585; /* lint-allow-hex: contorno neutro no tema escuro. */
+  --muted-foreground: var(--identity-on-navy-muted);
+  --accent: var(--identity-navy-subtle);
+  --accent-foreground: oklch(1 0 0);
+  --success: var(--identity-green-300);
+  --success-soft: color-mix(in srgb, var(--identity-success) 24%, var(--card));
+  --success-soft-foreground: var(--identity-green-200);
+  --warning: var(--identity-amber-300);
+  --warning-soft: color-mix(in srgb, var(--identity-warning) 26%, var(--card));
+  --warning-soft-foreground: var(--identity-amber-200);
+  --destructive: var(--identity-red-300);
+  --destructive-soft: color-mix(in srgb, var(--identity-danger) 26%, var(--card));
+  --destructive-soft-foreground: var(--identity-red-200);
+  --scrollbar-thumb: var(--identity-neutral-700);
+  --border: var(--identity-navy-line);
+  --divider: var(--identity-navy-subtle);
+  --input: var(--identity-neutral-500);
+  --ring: var(--identity-neutral-500);
   --focus-shadow: none;
   --focus-outline: var(--identity-primary-dark-text);
-  --input-focus: oklch(0.7 0 0);
-  --chart-1: var(--identity-brand);
-  --chart-2: var(--identity-support);
-  --chart-3: var(--identity-primary-300);
-  --chart-4: var(--identity-primary-100);
-  --chart-5: var(--identity-primary);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
+  --input-focus: var(--identity-neutral-400);
+  --switch-off: var(--identity-neutral-500);
+  --chart-1: var(--identity-sky);
+  --chart-2: var(--identity-primary);
+  --chart-3: var(--identity-on-navy-muted);
+  --chart-4: var(--identity-neutral-500);
+  --chart-5: var(--identity-primary-700);
+  --activity-task: var(--identity-primary-400);
+  --activity-event: var(--identity-green-400);
+  --activity-deadline: var(--destructive);
+  --activity-hearing: var(--identity-on-navy-muted);
+  --sidebar: var(--identity-navy-surface);
+  --sidebar-foreground: oklch(1 0 0);
   --sidebar-primary: var(--primary-action);
   --sidebar-primary-foreground: var(--primary-foreground);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-accent: var(--identity-navy-subtle);
+  --sidebar-accent-foreground: oklch(1 0 0);
+  --sidebar-border: var(--border);
   --sidebar-ring: var(--ring);
 }
 
 /*
- * Super Admin: menu lateral escuro na identidade Orvya (padrão do painel de referência). Os papéis abaixo são novos
- * e não alteram o aplicativo; o menu do shadcn só os usa com o shell do painel montado (`data-shell="superadmin"` no
- * <html>), inclusive na gaveta do celular, que é renderizada fora do shell. Valem para os temas claro e escuro.
+ * Super Admin: menu lateral em Marinho, com o logo SuperAdmin empilhado negativo (logo branco e selo em Céu). Os papéis
+ * abaixo não alteram o aplicativo; o menu do shadcn só os usa com o shell do painel montado (`data-shell="superadmin"`
+ * no <html>), inclusive na gaveta do celular, que é renderizada fora do shell. Valem para os temas claro e escuro.
  */
 :root {
-  --sa-sidebar: var(--identity-primary-950);
-  --sa-sidebar-foreground: color-mix(in srgb, var(--identity-primary-foreground) 84%, transparent);
-  --sa-sidebar-muted: color-mix(in srgb, var(--identity-primary-foreground) 56%, transparent);
-  --sa-sidebar-hover: color-mix(in srgb, var(--identity-primary-foreground) 10%, transparent);
-  --sa-sidebar-active: var(--identity-primary-300);
+  --sa-sidebar: var(--identity-navy);
+  --sa-sidebar-foreground: var(--identity-on-navy-muted);
+  --sa-sidebar-muted: var(--identity-neutral-400);
+  --sa-sidebar-hover: var(--identity-navy-subtle);
+  --sa-sidebar-active: var(--identity-sky);
 }
 :root[data-shell='superadmin'] :is([data-slot='sidebar-container'], [data-sidebar='sidebar']) {
   --sidebar: var(--sa-sidebar);
@@ -331,8 +586,12 @@
   --sidebar-accent-foreground: var(--identity-primary-foreground);
   --sidebar-border: transparent;
   --sidebar-ring: var(--sa-sidebar-active);
-  /* Contorno de foco claro sobre o fundo escuro (o azul de texto do tema some nele). */
+  /* Contorno de foco em Céu sobre o Marinho (o azul de texto do tema some nele). */
   --focus-outline: var(--sa-sidebar-active);
+}
+/* No tema escuro o conteúdo também fica sobre Marinho: uma linha separa o menu. */
+:root.dark[data-shell='superadmin'] :is([data-slot='sidebar-container'], [data-sidebar='sidebar']) {
+  --sidebar-border: var(--identity-navy-line);
 }
 /* Recolher, abrir e fechar o menu: claros sobre o fundo escuro. */
 :root[data-shell='superadmin'] [data-sidebar='sidebar'] :is([data-sidebar='trigger'], [data-slot='button']) {

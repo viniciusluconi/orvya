@@ -171,13 +171,13 @@
 }
 .movement-row[data-focused] { outline-color: var(--primary); }
 
-/* Toasts: a cor do tipo vira o fundo, com texto e ícone brancos (tons com contraste AA para texto branco). */
-[data-sonner-toast][data-type='success'] { --toast-type-bg: var(--color-green-700); }
-[data-sonner-toast][data-type='error'] { --toast-type-bg: var(--color-red-600); }
-[data-sonner-toast][data-type='warning'] { --toast-type-bg: var(--color-orange-700); }
-[data-sonner-toast][data-type='info'] { --toast-type-bg: var(--primary-action); }
-/* Processando: tom neutro escuro com o ícone animado; o mesmo aviso muda de cor ao receber o resultado. */
-[data-sonner-toast][data-type='loading'] { --toast-type-bg: var(--color-neutral-700); }
+/* Toasts: a cor do status da marca vira o fundo, com texto e ícone brancos (todos com contraste AA, nos dois temas). */
+[data-sonner-toast][data-type='success'] { --toast-type-bg: var(--identity-success); }
+[data-sonner-toast][data-type='error'] { --toast-type-bg: var(--identity-danger); }
+[data-sonner-toast][data-type='warning'] { --toast-type-bg: var(--identity-warning); }
+[data-sonner-toast][data-type='info'] { --toast-type-bg: var(--identity-deep); }
+/* Processando: Grafite com o ícone animado; o mesmo aviso muda de cor ao receber o resultado. */
+[data-sonner-toast][data-type='loading'] { --toast-type-bg: var(--identity-graphite); }
 [data-sonner-toaster] [data-sonner-toast]:is([data-type='success'], [data-type='error'], [data-type='warning'], [data-type='info'], [data-type='loading']) {
   --normal-bg: var(--toast-type-bg);
   --normal-bg-hover: color-mix(in oklab, var(--toast-type-bg), black 15%);
@@ -335,8 +335,10 @@
   padding-inline: calc(var(--spacing) * 1.5);
 }
 
-/* Ícone e texto mantêm o mesmo espaçamento em todos os botões do app. */
-[data-slot='button'] { column-gap: 4px; font-weight: 500; }
+/* Ícone e texto mantêm o mesmo espaçamento em todos os botões do app; ações em semibold (600), como na identidade. */
+[data-slot='button'] { column-gap: 4px; font-weight: 600; }
+/* Botões sem fundo (fantasma e filtros) ficam em medium (500), para não competir com a ação principal. */
+[data-slot='button']:is([data-variant='ghost'], [data-variant='filter']) { font-weight: 500; }
 /* Chevrons usam apenas o gap do botão, sem margem extra ou automática. */
 [data-slot='button'] > :is([data-symbol='keyboard_arrow_down'], [data-symbol='keyboard_arrow_up'], [data-symbol='chevron_left'], [data-symbol='chevron_right']) {
   margin-inline: 0;

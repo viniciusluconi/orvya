@@ -38,7 +38,7 @@ export function PortalShell() {
         <Empty>
           <EmptyHeader>
             <EmptyMedia variant="icon"><LockIcon /></EmptyMedia>
-            <EmptyTitle><h1 data-slot="empty-heading" className="m-0 text-lg font-semibold outline-none">Acesso não disponível</h1></EmptyTitle>
+            <EmptyTitle><h1 data-slot="empty-heading" className="m-0 font-heading text-lg font-semibold outline-none">Acesso não disponível</h1></EmptyTitle>
             <EmptyDescription>Sua conta não possui acesso ativo a um escritório ou ao Portal do Cliente.</EmptyDescription>
           </EmptyHeader>
           <EmptyContent><Button onClick={logout}>Sair</Button></EmptyContent>

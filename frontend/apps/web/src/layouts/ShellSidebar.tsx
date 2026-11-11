@@ -57,7 +57,7 @@ export function ShellMenuTrigger({ controls }: { controls: string }) {
 }
 
 /** Navegação lateral com o landmark `nav` nomeado, fechando ao navegar. */
-export function ShellSidebar({ id, label, home = '/app/workspace', homeLabel = 'Orvya — Área de trabalho', className, footer, invertedLogo, children }: { id: string; label: string; home?: string; homeLabel?: string; className?: string; footer?: ReactNode; /** Logotipo claro, para o menu de fundo escuro do Super Admin. */ invertedLogo?: boolean; children: ReactNode }) {
+export function ShellSidebar({ id, label, home = '/app/workspace', homeLabel = 'Orvya — Área de trabalho', className, footer, invertedLogo, logo, headerClassName, children }: { id: string; label: string; home?: string; homeLabel?: string; className?: string; footer?: ReactNode; /** Logotipo claro, para menus de fundo escuro. */ invertedLogo?: boolean; /** Outro logo no topo do menu (ex.: SuperAdmin empilhado). */ logo?: ReactNode; headerClassName?: string; children: ReactNode }) {
   const { isMobile, open, setOpen, setOpenMobile } = useSidebar();
   const wide = useWide();
   const drawer = !isMobile && !wide;
@@ -79,9 +79,9 @@ export function ShellSidebar({ id, label, home = '/app/workspace', homeLabel = '
         style={drawer && open && !navigation.state.active ? { display: 'none' } : undefined}
       >
         <nav id={id} ref={nav} role={drawer ? 'dialog' : undefined} aria-modal={drawer && open ? true : undefined} data-overlay-layer={navigation.state.active ? '' : undefined} aria-label={label} tabIndex={-1} className={cn('flex min-h-0 w-full flex-1 flex-col border-sidebar-border outline-none md:border-r group-data-[collapsible=icon]:w-full', className)}>
-          <SidebarHeader className="h-[calc(var(--shell-header-h)+8px)] shrink-0 flex-row items-center justify-between px-4 pt-2 pb-0 md:px-6 lg:pr-2 group-data-[collapsible=icon]:hidden">
+          <SidebarHeader className={cn('h-[calc(var(--shell-header-h)+8px)] shrink-0 flex-row items-center justify-between px-4 pt-2 pb-0 md:px-6 lg:pr-2 group-data-[collapsible=icon]:hidden', headerClassName)}>
             <Link to={home} data-slot="logo-link" className="flex min-w-0 items-center group-data-[collapsible=icon]:hidden" aria-label={homeLabel}>
-              <Logo width={HEADER_LOGO_WIDTH} inverted={invertedLogo} />
+              {logo ?? <Logo width={HEADER_LOGO_WIDTH} inverted={invertedLogo} />}
             </Link>
             {wide && open && (
               <SidebarTrigger

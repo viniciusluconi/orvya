@@ -6,7 +6,7 @@ export interface GoogleIdentityServices {
     auto_select: boolean; itp_support: boolean; callback: (response: GoogleCredentialResponse) => void;
   }): void;
   renderButton(element: HTMLElement, options: {
-    type: 'standard'; shape: 'pill'; theme: 'outline'; text: 'signin_with';
+    type: 'standard'; shape: 'rectangular'; theme: 'outline'; text: 'signin_with';
     size: 'large'; locale: 'pt-BR'; logo_alignment: 'left'; width: number;
   }): void;
   prompt(): void;

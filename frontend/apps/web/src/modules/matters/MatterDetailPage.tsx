@@ -396,7 +396,7 @@ export default function MatterDetailPage() {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <h1 className="m-0 text-xl font-semibold leading-snug [overflow-wrap:anywhere]">{m.title}</h1>
+              <h1 className="m-0 font-heading text-xl font-semibold leading-snug [overflow-wrap:anywhere]">{m.title}</h1>
               <Badge tone={m.status === 'ACTIVE' ? 'success' : 'neutral'}>
                 {m.status === 'ACTIVE' ? 'Ativo' : 'Encerrado'}
               </Badge>

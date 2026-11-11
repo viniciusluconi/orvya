@@ -149,7 +149,7 @@ for (const width of [390, 1366]) {
     // O responsável aparece como avatar, com o nome completo no nome acessível; no celular, as ações ocupam o lugar dele.
     if (width >= 768) {
       const responsible = row.getByRole('img', { name: 'Revisão da interface', exact: true });
-      await expect(responsible.locator('[data-slot="avatar-fallback"]')).toHaveCSS('font-weight', '400');
+      await expect(responsible.locator('[data-slot="avatar-fallback"]')).toHaveCSS('font-weight', '600');
       await expect(responsible.locator('[data-slot="avatar-fallback"]')).toHaveCSS('text-transform', 'none');
     }
     await expect(row.getByRole('img', { name: 'Tarefa', exact: true })).toHaveCount(0);

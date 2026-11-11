@@ -119,7 +119,7 @@ const cardBody = 'max-lg:block';
 const cardRow = 'max-lg:mb-4 max-lg:block max-lg:rounded-md max-lg:border max-lg:py-3 max-lg:last:border!';
 const cardCell = 'max-lg:flex max-lg:h-auto max-lg:justify-between max-lg:gap-4 max-lg:px-[var(--size-list-inset)] max-lg:py-2';
 const cardLabel =
-  'max-lg:before:shrink-0 max-lg:before:grow-0 max-lg:before:basis-[35%] max-lg:before:text-[11px] max-lg:before:font-semibold max-lg:before:text-muted-foreground max-lg:before:uppercase max-lg:before:content-[attr(data-label)] max-lg:before:[overflow-wrap:anywhere]';
+  'max-lg:before:shrink-0 max-lg:before:grow-0 max-lg:before:basis-[35%] max-lg:before:text-xs max-lg:before:font-semibold max-lg:before:text-muted-foreground max-lg:before:content-[attr(data-label)] max-lg:before:[overflow-wrap:anywhere]';
 
 /** Ações da linha aparecem no hover/foco; em telas de toque e no modo cartão ficam sempre visíveis. */
 const rowActions =
@@ -214,7 +214,7 @@ export function Table<T>({
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className={cn('text-[11px] font-semibold text-muted-foreground hover:text-muted-foreground', c.align === 'right' ? '-mr-3' : '-ml-3')}
+                    className={cn('text-[13px] font-semibold text-foreground hover:text-foreground', c.align === 'right' ? '-mr-3' : '-ml-3')}
                     onClick={() =>
                       onSort({ key: c.key, dir: sort?.key === c.key && sort.dir === 'asc' ? 'desc' : 'asc' })
                     }

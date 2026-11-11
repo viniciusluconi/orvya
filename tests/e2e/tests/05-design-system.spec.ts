@@ -45,8 +45,8 @@ test('design system: campos, menus e ciclo de foco do modal', async ({ page }) =
   await expect(page.getByRole('heading', { name: 'Styleguide Orvya' })).toBeVisible();
   const primary = page.getByRole('button', { name: 'Adicionar primeira tarefa', exact: true }).first();
   await expect(primary).toHaveCSS('font-size', '14px');
-  // Escala do app: 400 como regra, 600 só em destaques; botões ficam em 400.
-  await expect(primary).toHaveCSS('font-weight', '400');
+  // Escala da identidade visual: 400 no corpo e 600 nas ações (botões em semibold).
+  await expect(primary).toHaveCSS('font-weight', '600');
   await expect(primary).toHaveCSS('text-transform', 'none');
   await expect(primary).toHaveCSS('letter-spacing', /^(normal|0px)$/);
   await expect(primary).toHaveCSS('padding-left', '12px');

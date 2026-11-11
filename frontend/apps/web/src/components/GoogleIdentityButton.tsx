@@ -69,7 +69,7 @@ export function GoogleIdentityButton({ next, remember = false }: { next?: string
       if (!measured || measured === width) return;
       width = measured;
       element.replaceChildren();
-      id.renderButton(element, { type: 'standard', shape: 'pill', theme: 'outline', text: 'signin_with', size: 'large', locale: 'pt-BR', logo_alignment: 'left', width });
+      id.renderButton(element, { type: 'standard', shape: 'rectangular', theme: 'outline', text: 'signin_with', size: 'large', locale: 'pt-BR', logo_alignment: 'left', width });
     };
     render();
     const observer = new ResizeObserver(render);
@@ -85,7 +85,7 @@ export function GoogleIdentityButton({ next, remember = false }: { next?: string
       {ready && <>
         {/* O SDK já carregou antes de montar estes elementos; a inicialização explícita também cobre navegação SPA. */}
         <div id="g_id_onload" data-client_id={challenge.data!.clientId} data-context="signin" data-ux_mode="popup" data-login_uri={GOOGLE_IDENTITY_LOGIN_URI} data-auto_select={!failed && googleAutoSelectEnabled() ? 'true' : 'false'} data-itp_support="true" data-auto_prompt="false" data-nonce={challenge.data!.nonce} />
-        <div ref={target} className={`g_id_signin w-full ${busy ? 'pointer-events-none opacity-50' : ''}`} data-type="standard" data-shape="pill" data-theme="outline" data-text="signin_with" data-size="large" data-locale="pt-BR" data-logo_alignment="left" />
+        <div ref={target} className={`g_id_signin w-full ${busy ? 'pointer-events-none opacity-50' : ''}`} data-type="standard" data-shape="rectangular" data-theme="outline" data-text="signin_with" data-size="large" data-locale="pt-BR" data-logo_alignment="left" />
       </>}
       {!ready && !loadError && <p role="status" className="m-0 flex h-10 items-center justify-center text-sm text-muted-foreground">Carregando Google…</p>}
       {(error || loadError) && <p role="alert" className="m-0 text-center text-sm text-destructive">{error || (loadError instanceof Error ? loadError.message : googleErrorMessage('falhou'))}</p>}

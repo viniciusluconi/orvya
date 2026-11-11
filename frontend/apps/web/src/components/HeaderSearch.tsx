@@ -123,7 +123,7 @@ export function HeaderSearch({ className, source }: { className?: string; source
   return (
     <>
       <form ref={form} data-coach="global-search" data-state={expanded ? 'expanded' : 'compact'}
-        className={cn('relative min-w-0 max-w-full shrink transition-[width] duration-150 ease-out motion-reduce:transition-none [&>[data-slot=input-group]]:rounded-full [&_[data-slot=input-group-addon][data-align=inline-start]]:py-0 [&_[data-slot=input-group-addon][data-align=inline-start]]:pl-0.5', className)}
+        className={cn('relative min-w-0 max-w-full shrink transition-[width] duration-150 ease-out motion-reduce:transition-none [&>[data-slot=input-group]]:rounded-control-md [&>[data-slot=input-group]]:bg-field [&_[data-slot=input-group-addon][data-align=inline-start]]:py-0 [&_[data-slot=input-group-addon][data-align=inline-start]]:pl-0.5', className)}
         style={{ width: expanded ? 'var(--size-search-header-w)' : 'calc(var(--size-search-header-w) / 2 + 40px)' }}
         onMouseEnter={() => { hovered.current = true; setExpanded(true); }}
         onMouseLeave={() => { hovered.current = false; if (!pinned.current) setExpanded(false); }}

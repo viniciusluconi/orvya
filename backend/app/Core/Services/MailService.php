@@ -233,8 +233,9 @@ class MailService
                 ->subject($msg['subject'])
                 ->html($msg['html'])
                 ->text($msg['text'] ?? MailTemplates::mailText($msg['html']));
-            if (str_contains($msg['html'], 'cid:'.MailTemplates::MAIL_LOGO_CID)) {
-                $email->embedFromPath(resource_path('orvya/brand/orvya-logo.png'), MailTemplates::MAIL_LOGO_CID, 'image/png');
+            // Logo, símbolo, ícone do modelo e cadeado do template da identidade, em PNG 2x, embutidos por Content-ID.
+            foreach (MailTemplates::inlineImages($msg['html']) as $cid => $path) {
+                $email->embedFromPath($path, $cid, 'image/png');
             }
             if ($owned) {
                 $email->getHeaders()->addIdHeader('Message-ID', "outbound-{$owned['id']}@orvya.local");

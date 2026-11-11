@@ -109,7 +109,7 @@ export function PlanCards({
                   </div>
                 )}
                 <div>
-                  <h3 className="m-0 text-xl font-semibold">{p.name}</h3>
+                  <h3 className="m-0 font-heading text-xl font-semibold">{p.name}</h3>
                   <p className="mt-1 min-h-10 text-sm leading-5 text-muted-foreground">
                     {p.audience || 'Para organizar a rotina do seu escritório.'}
                   </p>

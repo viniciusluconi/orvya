@@ -1,5 +1,6 @@
 import ExcelJS from 'exceljs';
 import PDFDocument from 'pdfkit';
+import { brandLogo, LOGO_RATIO } from './brand';
 import { tokenValues } from './tokens';
 
 // Geração de relatórios PDF e planilhas XLSX reutilizada por todos os módulos (doc 01 §2 itens 28/29).
@@ -53,6 +54,10 @@ export function recordBlocks(blocks: PdfBlock[]): PdfBlock[] {
     : [block]);
 }
 
+/** Altura do logo no cabeçalho e espaço até o título, como no cabeçalho anterior (texto de 16 pt). */
+const LOGO_HEIGHT = 18;
+const HEADER_GAP = 15;
+
 const C = {
   primary: tokenValues['color-primary'],
   text: tokenValues['color-text'],
@@ -71,9 +76,15 @@ export function buildPdf(opts: { title: string; subtitle?: string; office?: stri
     doc.on('error', reject);
     const width = doc.page.width - 96;
 
-    doc.fillColor(C.primary).fontSize(16).font('Helvetica-Bold').text('Orvya', { continued: !!opts.office });
-    if (opts.office) doc.fillColor(C.muted).fontSize(10).font('Helvetica').text(`   ${opts.office}`);
-    doc.moveDown(0.8);
+    // Cabeçalho com o logo horizontal da marca (Azul Orvya, sem distorção) e o escritório ao lado.
+    const top = doc.y;
+    const logo = brandLogo();
+    const logoWidth = Math.round(LOGO_HEIGHT * LOGO_RATIO);
+    if (logo) doc.image(logo, 48, top, { height: LOGO_HEIGHT });
+    else doc.fillColor(C.primary).fontSize(16).font('Helvetica-Bold').text('Orvya', 48, top, { lineBreak: false });
+    if (opts.office) doc.fillColor(C.muted).fontSize(10).font('Helvetica').text(opts.office, 48 + logoWidth + 14, top + 5, { width: width - logoWidth - 14, height: 12, ellipsis: true });
+    doc.x = 48;
+    doc.y = top + LOGO_HEIGHT + HEADER_GAP;
     doc.fillColor(C.text).fontSize(18).font('Helvetica-Bold').text(opts.title);
     if (opts.subtitle) doc.fillColor(C.muted).fontSize(10).font('Helvetica').text(opts.subtitle);
     doc.moveDown(0.6).strokeColor(C.border).moveTo(48, doc.y).lineTo(48 + width, doc.y).stroke().moveDown(0.8);
