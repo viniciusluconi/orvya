@@ -62,7 +62,7 @@ export function ResourceCard({ label, value, detail, points, format }: {
         {hovered && <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{clock(hovered.t)} · {isPercent ? `${num(hovered.v)}%` : format(hovered.v)}</span>}
       </div>
       <div className="mt-1 flex items-end justify-between gap-3">
-        <p className={cn('m-0 shrink-0 text-2xl font-semibold tabular-nums', tone)}>{display.n}<span className="ml-0.5 text-sm font-medium">{display.unit}</span></p>
+        <p className={cn('m-0 shrink-0 text-2xl font-semibold tabular-nums', tone)}>{display.n}<span className="ml-0.5 text-sm font-normal">{display.unit}</span></p>
         <div className={cn('relative h-10 min-w-0 flex-1', tone)}>
           {line && (
             <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-full w-full overflow-visible" role="img" aria-label={`Histórico de ${label.toLowerCase()}`} onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
