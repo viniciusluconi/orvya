@@ -415,6 +415,14 @@ function PublicationListItem({
               </Link>
               {p.activitiesCount ? ` · ${p.activitiesCount} atividade(s) criada(s)` : ''}
             </span>
+          ) : p.status === 'RECEIVED' && p.matterSuggestion ? (
+            // Há processo com o número, mas sem vínculo automático (ex.: mais de um com o mesmo CNJ): a atribuição já o sugere.
+            <span className="muted">
+              Processo com este número:{' '}
+              <Link className="font-normal no-underline hover:underline focus-visible:underline" to={`/app/matters/${p.matterSuggestion.id}`}>
+                {[`Ficha ${p.matterSuggestion.recordNumber}`, p.matterSuggestion.label].filter(Boolean).join(' - ')}
+              </Link>
+            </span>
           ) : (
             p.status === 'RECEIVED' && p.cnjNumber && <span className="muted">Nenhum processo cadastrado com este número.</span>
           )}
