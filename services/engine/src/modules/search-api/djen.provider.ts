@@ -23,11 +23,13 @@ export class DjenPublicationProvider implements PublicationProvider {
     const result: RawPublication[] = [];
     const normalize = (code: string) =>
       code === 'TJDF' ? 'TJDFT' : /^TRE[A-Z]{2}$/.test(code) ? code.replace('TRE', 'TRE-') : code;
+    // Abrangência por estado: os tribunais dos estados escolhidos e os superiores (sem UF no cadastro), como o
+    // cadastro da pesquisa informa ("Todas as opções incluem os tribunais superiores").
     const selected =
       search.scope !== 'ALL'
         ? (
             await this.prisma.admin.court.findMany({
-              where: { uf: { in: search.states } },
+              where: { OR: [{ uf: { in: search.states } }, { kind: 'SUPERIOR' }] },
               select: { code: true },
             })
           ).map((c) => c.code)
