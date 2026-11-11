@@ -121,6 +121,18 @@ Matriz de cobertura (Docker em execução): `node scripts/tools/coverage.mjs`.
 
 Defina no `.env`: `APP_ENV=production`, `APP_DEBUG=false`, `COMPOSER_DEV=0`, `PHP_OPCACHE_VALIDATE=0`, `APP_URL` em HTTPS, credenciais próprias e `ASAAS_SIMULATION_ENABLED=false`. Em produção não há seed de demonstração. Termine o TLS em um proxy reverso à frente do `nginx`.
 
+Para manter HMR e React Fast Refresh com o backend em produção, defina também
+`COMPOSE_FILE=docker-compose.yml:docker-compose.production-hmr.yml` e
+`DEV_ALLOWED_HOSTS=app.orvyadigital.com.br,admin.orvyadigital.com.br`. Essa sobreposição
+monta somente o frontend; o backend continua na imagem de produção. O WebSocket usa
+WSS no mesmo domínio da página, sem publicar a porta 5173. Alterações em `frontend/`
+aparecem imediatamente; alterações no backend exigem reconstruir sua imagem.
+Os modelos do proxy HTTPS do servidor estão em `infra/nginx/host-orvya.conf`
+(site) e `infra/nginx/host-proxy.conf` (snippet `orvya-proxy.conf`). Instale o certificado
+antes de habilitá-los. A raiz de `app` abre `/app`; a de `admin`, `/superadmin`.
+Defina `SMTP_HOST=` para configurar o provedor real pelo painel; se a variável for
+omitida, o ambiente local continua usando o Mailpit.
+
 **IP do cliente.** A aplicação usa o IP do cliente nos limites de tentativa (login, cadastro, instalação), na sessão, na auditoria e nas allowlists (Super Admin e webhooks). O `nginx` entrega ao PHP quem conectou a ele (`REMOTE_ADDR`) e o `X-Forwarded-For` recebido; o PHP só usa o cabeçalho quando quem conectou ao `nginx` está em `TRUSTED_PROXIES`, como o `trust proxy` do original:
 
 - **Padrão** (vazio): faixas privadas e locais (`127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `169.254.0.0/16`, `::1/128`, `fc00::/7`, `fe80::/10`). Cobre o proxy reverso do mesmo servidor, que chega ao `nginx` pelo gateway da rede do Docker, e os serviços internos (relay de tempo real).
