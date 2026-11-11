@@ -55,7 +55,10 @@ export default defineConfig({
     allowedHosts: publicDevUrl ? [publicDevUrl.hostname, ...(process.env.DEV_ALLOWED_HOSTS ?? '').split(',').map((host) => host.trim()).filter(Boolean)] : undefined,
     hmr: publicDevUrl?.protocol === 'https:' ? {
       protocol: 'wss',
-      host: publicDevUrl.hostname,
+      // Em instalações com mais de um domínio, conecta no mesmo host da página.
+      host: process.env.DEV_HMR_SAME_ORIGIN === '1' ? undefined : publicDevUrl.hostname,
+      // Evita o redirecionamento da raiz de cada domínio para sua área.
+      path: process.env.DEV_HMR_SAME_ORIGIN === '1' ? '/__orvya_hmr' : undefined,
       clientPort: Number(publicDevUrl.port || 443),
     } : undefined,
     proxy: {
