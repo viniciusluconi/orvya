@@ -16,7 +16,7 @@ type Output = z.output<typeof publicationSearchSchema>;
 /** Adicionar/editar pesquisa em diários oficiais (doc 01 §3.11 / crawl parte 6). */
 export function SearchFormModal({ initial, onClose, onSaved }: { initial?: PublicationSearch | null; onClose: () => void; onSaved: () => void }) {
   const toast = useToast();
-  const { members } = useMembers();
+  const { members, isSuccess: membersLoaded } = useMembers();
   const active = members.filter((m) => m.status === 'ACTIVE');
   const { control, register, handleSubmit, watch, setError, formState } = useForm<Values>({
     resolver: zodResolver(publicationSearchSchema) as unknown as Resolver<Values>,
@@ -31,7 +31,13 @@ export function SearchFormModal({ initial, onClose, onSaved }: { initial?: Publi
   const personKind = watch('personKind');
   const scope = watch('scope');
   const save = useMutation({
-    mutationFn: (v: Output) => (initial ? api.put(`/publication-searches/${initial.id}`, v) : api.post('/publication-searches', v)),
+    mutationFn: (v: Output) => {
+      // Quem saiu do escritório não aparece entre as opções (não há como desmarcar) e seria recusado pelo servidor:
+      // deixa de receber ao salvar. Sem a lista de membros carregada, vai como está e o servidor confere.
+      const activeIds = new Set(active.map((m) => m.userId));
+      const body = membersLoaded ? { ...v, recipientIds: v.recipientIds.filter((id) => activeIds.has(id)) } : v;
+      return initial ? api.put(`/publication-searches/${initial.id}`, body) : api.post('/publication-searches', body);
+    },
     onMutate: () => toast.loading('Salvando pesquisa…'),
     onSuccess: (_r, _v, id) => {
       toast.success(initial ? 'Pesquisa atualizada.' : 'Pesquisa cadastrada. Você começará a receber publicações em até 48h.', { id });
