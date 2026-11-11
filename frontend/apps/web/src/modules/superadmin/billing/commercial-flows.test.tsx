@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { FeedbackProvider } from '@orvya/ui';
 import { api } from '@/lib/api';
-import SubscriptionsPage from '../pages/SubscriptionsPage';
+import { SubscriptionsTab } from '../pages/billing/SubscriptionsTab';
 import InvoiceDetailPage from '../pages/InvoiceDetailPage';
 import { ChangePlanModal } from './ChangePlanModal';
 import { CancelSubscriptionModal } from './CancelSubscriptionModal';
@@ -12,7 +12,7 @@ import { CancelSubscriptionModal } from './CancelSubscriptionModal';
 const auth = vi.hoisted(() => ({ areas: ['BILLING'] }));
 vi.mock('@/lib/auth', () => ({ useMe: () => ({ user: { id: 'operator', platformRole: 'SUPER_ADMIN', platformAreas: auth.areas }, memberships: [] }) }));
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
-function mount(element: React.ReactNode, path = '/superadmin/subscriptions', route = '/superadmin/subscriptions') {
+function mount(element: React.ReactNode, path = '/superadmin/billing?tab=subscriptions', route = '/superadmin/billing') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[path]}><FeedbackProvider><Routes><Route path={route} element={element} /></Routes></FeedbackProvider></MemoryRouter></QueryClientProvider>);
   return client;
@@ -36,7 +36,7 @@ it('F03/F09: acordo é preservado, tabela é uma escolha explícita e monitorame
 it('F07: conta somente de cobrança vê escritório como texto e não recebe ação para página bloqueada', async () => {
   const row = { id: 's1', tenant: { id: 't1', name: 'Escritório autorizado' }, plan: { code: 'NEW', name: 'Comercial' }, cycle: 'MONTHLY', status: 'ACTIVE', customPrice: '77.00', value: '77.00' };
   vi.spyOn(api, 'get').mockImplementation(async path => (path === '/superadmin/subscriptions' ? { data: [row], page: 1, pageSize: 30, total: 1 } : [plan]) as never);
-  const client = mount(<SubscriptionsPage />);
+  const client = mount(<SubscriptionsTab />);
   await screen.findByText('Escritório autorizado');
   expect(screen.queryByRole('link', { name: 'Escritório autorizado' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Ações' }));
@@ -46,7 +46,7 @@ it('F07: conta somente de cobrança vê escritório como texto e não recebe aç
 
 it('F07/F11: cobrança sem confirmação oferece verificação e mantém o escritório como resumo autorizado', async () => {
   vi.spyOn(api, 'get').mockResolvedValue({ invoice: { id: 'i1', tenant: { id: 't1', name: 'Escritório autorizado' }, kind: 'MANUAL', status: 'PENDING', value: '50.00', dueDate: '2026-12-03', asaasPaymentId: null, failureReason: 'Aguardando confirmação do provedor.', issuanceStatus: 'VERIFYING' }, subscription: null, timeline: [], mode: 'SIMULATED' });
-  const client = mount(<InvoiceDetailPage />, '/superadmin/invoices/i1', '/superadmin/invoices/:id');
+  const client = mount(<InvoiceDetailPage />, '/superadmin/billing/invoices/i1', '/superadmin/billing/invoices/:id');
   await screen.findByText('Aguardando confirmação do provedor.');
   expect(screen.queryByRole('link', { name: 'Escritório autorizado' })).toBeNull();
   expect(screen.getByRole('button', { name: 'Verificar emissão' })).toBeTruthy();

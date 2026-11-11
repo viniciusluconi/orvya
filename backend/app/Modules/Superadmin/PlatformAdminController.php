@@ -97,6 +97,20 @@ class PlatformAdminController extends Controller
         return $this->cfg->integrations();
     }
 
+    /** Visão geral: cada item aparece conforme a área de quem consulta (Plataforma ou Operação). */
+    #[RequirePlatform('platform.read')]
+    #[RequirePlatformAreas]
+    public function integrationsOverview()
+    {
+        return app(IntegrationsOverviewService::class)->overview();
+    }
+
+    #[RequirePlatform('platform.write')]
+    public function googleEnabled()
+    {
+        return $this->cfg->setGoogleEnabled($this->body(\App\Modules\Reviews\Schemas::enabled())['enabled']);
+    }
+
     #[RequirePlatform('platform.billing.write')]
     public function saveAsaas()
     {
@@ -193,17 +207,24 @@ class PlatformAdminController extends Controller
 
     #[RequirePlatform('platform.read')]
     #[RequirePlatformAreas('OPERATIONS')]
-    #[HttpCode(200)]
-    public function agentTest()
+    public function flags()
     {
-        return $this->cfg->testOpsAgent();
+        return $this->cfg->flags();
+    }
+
+    /** Catálogo de funcionalidades: regra efetiva, onde é aplicada, planos e exceções. */
+    #[RequirePlatform('platform.read')]
+    #[RequirePlatformAreas('OPERATIONS')]
+    public function features()
+    {
+        return app(FeatureCatalogService::class)->catalog();
     }
 
     #[RequirePlatform('platform.read')]
     #[RequirePlatformAreas('OPERATIONS')]
-    public function flags()
+    public function tenantFeatures(string $tenantId)
     {
-        return $this->cfg->flags();
+        return app(FeatureCatalogService::class)->forTenant($tenantId);
     }
 
     #[RequirePlatform('platform.write')]
@@ -249,6 +270,12 @@ class PlatformAdminController extends Controller
     }
 
     #[RequirePlatform('platform.read')]
+    public function auditStats()
+    {
+        return $this->o->auditStats();
+    }
+
+    #[RequirePlatform('platform.read')]
     public function auditCsv()
     {
         return Http::sendFile($this->o->auditCsv($this->q()), 'orvya-auditoria-'.Http::stamp().'.csv', Http::CSV);
@@ -260,20 +287,6 @@ class PlatformAdminController extends Controller
         return $this->o->auditLog($id);
     }
 
-    #[RequirePlatform('platform.read')]
-    #[RequirePlatformAreas('OPERATIONS')]
-    public function system()
-    {
-        return $this->o->system();
-    }
-
-    #[RequirePlatform('platform.read')]
-    #[RequirePlatformAreas('OPERATIONS')]
-    public function queues()
-    {
-        return $this->o->queues();
-    }
-
     #[RequirePlatform('platform.write')]
     #[RequirePlatformAreas('OPERATIONS')]
     #[HttpCode(200)]
@@ -282,45 +295,14 @@ class PlatformAdminController extends Controller
         return $this->o->retryFailed($name);
     }
 
-    #[RequirePlatform('platform.write')]
-    #[RequirePlatformAreas('OPERATIONS')]
-    #[HttpCode(200)]
-    public function clean(string $name)
-    {
-        return $this->o->cleanCompleted($name);
-    }
-
+    /** Mensagens da integração de e-mail (sem o conteúdo), com o reenvio das que falharam. */
     #[RequirePlatform('platform.read')]
-    #[RequirePlatformAreas('OPERATIONS')]
-    public function jobs()
-    {
-        return $this->o->jobsList();
-    }
-
-    #[RequirePlatform('platform.read')]
-    #[RequirePlatformAreas('OPERATIONS')]
-    public function jobRun(string $id)
-    {
-        return $this->o->jobRun($id);
-    }
-
-    #[RequirePlatform('platform.write')]
-    #[RequirePlatformAreas('OPERATIONS')]
-    #[HttpCode(202)]
-    public function run(string $name)
-    {
-        return $this->o->runJob($name);
-    }
-
-    #[RequirePlatform('platform.read')]
-    #[RequirePlatformAreas('OPERATIONS')]
     public function mail()
     {
         return $this->o->mailLog($this->q());
     }
 
     #[RequirePlatform('platform.write')]
-    #[RequirePlatformAreas('OPERATIONS')]
     #[HttpCode(200)]
     public function retryMail(string $id)
     {

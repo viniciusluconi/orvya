@@ -83,9 +83,13 @@ Comandos operacionais equivalentes ao CLI original: `artisan orvya:cli monitorin
 | `scheduler` | Agendamentos (crons do original, com execução única) |
 | `setup` | Migrations, RLS e seeds a cada subida |
 | `postgres`, `redis`, `minio`, `mailpit` | Banco, filas e cache, arquivos S3 e e-mail de desenvolvimento |
-| `engine` | Node: PDFs, DOCX, imagens, conectores judiciais e terminal do Super Admin |
+| `engine` | Node: PDFs, DOCX, imagens e conectores judiciais |
 | `realtime` | Node: tempo real (SSE de alertas) sem um processo PHP por conexão; a autorização fica no PHP |
 | `court-browser` | Chromium para conectores judiciais |
+| `reviewer` (perfil `review`) | Executor das revisões por IA e das operações de Git do Super Admin (`orvya:reviews-worker`) |
+| `review-checks` (perfil `review`) | Verificações das revisões (`scripts/checks.sh`), com `checks-postgres`, `checks-redis`, `checks-minio`, `checks-mailpit` e `checks-engine` numa rede sem saída externa |
+
+As revisões por IA sobem à parte: `docker compose --profile review up -d --build` (detalhes em [docs/modulos/revisoes/README.md](docs/modulos/revisoes/README.md)).
 
 ## Testes
 
@@ -104,6 +108,13 @@ O primeiro prepara o banco `orvya_test` (o mesmo contêiner Postgres, banco sepa
 docker run --rm --memory 3g --volumes-from orvya-php-web-dev-1 -v "$PWD/infra:/infra:ro" -w /repo/apps/web node:22-bookworm-slim node_modules/.bin/vitest run --maxWorkers=1
 ```
 
+- **Mesmas verificações do CI e das revisões:** `scripts/checks.sh list` mostra os nomes; no contêiner isolado,
+
+```bash
+git ls-files -z --cached --others --exclude-standard | tar --null -T - -cf /tmp/repo.tar
+docker compose --profile review run --rm -v /tmp/repo.tar:/tmp/repo.tar:ro review-checks bash /opt/orvya/checks-daemon.sh --once /tmp/repo.tar backend-style backend-tests
+```
+
 Matriz de cobertura (Docker em execução): `node scripts/tools/coverage.mjs`.
 
 ## Outro servidor
@@ -120,4 +131,4 @@ Defina no `.env`: `APP_ENV=production`, `APP_DEBUG=false`, `COMPOSER_DEV=0`, `PH
 
 ## Integrações
 
-Nenhuma integração externa vem configurada. Asaas opera em modo simulado fora de produção; Efí, Google, provedor de CAPTCHA, conectores judiciais autenticados e o terminal SSH ficam inativos até receberem credenciais pelo Super Admin ou pelo `.env`. O assistente de IA (Otto) foi removido: não há chat no site nem no aplicativo, e o atendimento é feito por e-mail (suporte@orvya.net). A assinatura digital de documentos (com o serviço PAdES e o Google Maps das evidências), os certificados A1 do escritório, o WhatsApp e as intimações eletrônicas individuais também foram removidos; os dados já existentes ficam preservados no esquema `arquivo_descontinuado` até o expurgo manual descrito em [docs/modulos/descontinuados.md](docs/modulos/descontinuados.md).
+Nenhuma integração externa vem configurada. Asaas opera em modo simulado fora de produção; Efí, Google, provedor de CAPTCHA, conectores judiciais autenticados, Anthropic e GitHub ficam inativos até receberem credenciais pelo Super Admin ou pelo `.env`. O terminal SSH e o agente de operações do Super Admin foram removidos ([operação](docs/modulos/operacao.md)). O assistente de IA (Otto) foi removido: não há chat no site nem no aplicativo, e o atendimento é feito por e-mail (suporte@orvya.net). A assinatura digital de documentos (com o serviço PAdES e o Google Maps das evidências), os certificados A1 do escritório, o WhatsApp e as intimações eletrônicas individuais também foram removidos; os dados já existentes ficam preservados no esquema `arquivo_descontinuado` até o expurgo manual descrito em [docs/modulos/descontinuados.md](docs/modulos/descontinuados.md).

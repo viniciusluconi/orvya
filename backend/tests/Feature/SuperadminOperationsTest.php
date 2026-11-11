@@ -2,8 +2,9 @@
 
 namespace Tests\Feature;
 
-use App\Core\Services\SettingsService;
 use App\Core\Jobs\JobsService;
+use App\Core\Services\SettingsService;
+use App\Core\Shared\Notices;
 use App\Models\AuditLog;
 use App\Models\OutboundMessage;
 use App\Models\PlatformNotice;
@@ -39,7 +40,7 @@ class SuperadminOperationsTest extends TestCase
         $sa = $this->createSuperAdmin();
         $office = $this->createTenantWithOwner();
         $input = ['text' => 'Aviso '.self::uid(), 'icon' => 'info', 'color' => 'blue', 'enabled' => true, 'dismissible' => true, 'hasButton' => false, 'buttonText' => '', 'buttonUrl' => '', 'expiresAt' => Carbon::now()->addDay()->toIso8601String()];
-        $defaults = \App\Core\Shared\Notices::NOTICE_DEFAULTS;
+        $defaults = Notices::NOTICE_DEFAULTS;
         $body = array_merge($defaults, $input);
         unset($body['id'], $body['createdAt'], $body['updatedAt']);
         $created = $sa['client']->post('/superadmin/notices', $body);
@@ -55,20 +56,21 @@ class SuperadminOperationsTest extends TestCase
 
     public function test_email_lista_sem_conteudo_e_reenvia_so_falha(): void
     {
-        $admin = $this->createSuperAdmin('SUPER_ADMIN', ['OPERATIONS']);
+        $admin = $this->createSuperAdmin('SUPER_ADMIN', ['PLATFORM']);
         $base = ['channel' => 'EMAIL', 'template' => 'generic', 'subject' => 'Assunto de teste', 'payload' => ['html' => '<p>conteudo-secreto</p>', 'text' => 'conteudo-secreto']];
         $failed = OutboundMessage::admin()->create($base + ['to' => 'falha-'.self::uid().'@teste.local', 'status' => 'FAILED', 'error' => 'Servidor recusou', 'attempts' => 5, 'lastAttemptAt' => Carbon::now()]);
         $sent = OutboundMessage::admin()->create($base + ['to' => 'enviado-'.self::uid().'@teste.local', 'status' => 'SENT', 'sentAt' => Carbon::now(), 'attempts' => 1]);
-        $list = $admin['client']->get('/superadmin/system/mail?status=FAILED&q='.urlencode($failed->to));
+        $list = $admin['client']->get('/superadmin/integrations/smtp/messages?status=FAILED&q='.urlencode($failed->to));
         $this->assertSame(200, $list->status(), $list->getContent());
         $this->assertCount(1, $list->json('data'));
         $this->assertSame($failed->id, $list->json('data.0.id'));
         $this->assertStringNotContainsString('conteudo-secreto', $list->getContent());
-        $this->assertSame(200, $admin['client']->post("/superadmin/system/mail/{$failed->id}/retry")->status());
+        $this->assertSame(200, $admin['client']->post("/superadmin/integrations/smtp/messages/{$failed->id}/retry")->status());
         $this->assertLessThan(5, OutboundMessage::admin()->findOrFail($failed->id)->attempts);
         $this->assertSame(1, AuditLog::admin()->where('action', 'system.mail.retry')->where('entityId', $failed->id)->where('actorId', $admin['user']->id)->count());
-        $this->assertSame('MAIL_NOT_FAILED', $admin['client']->post("/superadmin/system/mail/{$sent->id}/retry")->json('error.code'));
-        $this->assertSame(403, $this->createSuperAdmin('SUPER_ADMIN', ['BILLING'])['client']->get('/superadmin/system/mail')->status());
+        $this->assertSame('MAIL_NOT_FAILED', $admin['client']->post("/superadmin/integrations/smtp/messages/{$sent->id}/retry")->json('error.code'));
+        $this->assertSame(403, $this->createSuperAdmin('SUPER_ADMIN', ['BILLING'])['client']->get('/superadmin/integrations/smtp/messages')->status());
+        $this->assertSame(403, $this->createSuperAdmin('SUPPORT', ['PLATFORM'])['client']->post("/superadmin/integrations/smtp/messages/{$failed->id}/retry")->status());
     }
 
     public function test_ips_autorizados_lista_antiga_e_formato(): void
@@ -91,14 +93,20 @@ class SuperadminOperationsTest extends TestCase
         }
     }
 
-    public function test_saude_do_sistema_e_tarefa_indisponivel(): void
+    public function test_saude_dos_servicos_no_painel_e_paginas_tecnicas_removidas(): void
     {
         $admin = $this->createSuperAdmin();
-        $system = $admin['client']->get('/superadmin/system');
-        $this->assertSame(200, $system->status(), $system->getContent());
-        $this->assertIsBool($system->json('health.worker'));
-        $this->assertSame(422, $admin['client']->post('/superadmin/system/jobs/storage.recalc/run')->status());
-        $this->assertStringNotContainsString('storage.recalc', $admin['client']->get('/superadmin/system/jobs')->getContent());
+        $dashboard = $admin['client']->get('/superadmin/dashboard');
+        $this->assertSame(200, $dashboard->status(), $dashboard->getContent());
+        $services = collect($dashboard->json('services'))->keyBy('key');
+        foreach (['api', 'database', 'redis', 'worker', 'scheduler', 'storage', 'mail'] as $key) {
+            $this->assertContains($services[$key]['status'] ?? null, ['ok', 'warning', 'error', 'off'], $key);
+        }
+        $this->assertSame('ok', $services['database']['status']);
+        $this->assertNotNull($dashboard->json('version.app'));
+        foreach (['/superadmin/system', '/superadmin/system/jobs', '/superadmin/database', '/superadmin/ops/servers', '/superadmin/app-version'] as $path) {
+            $this->assertSame(404, $admin['client']->get($path)->status(), $path);
+        }
     }
 
     public function test_testes_de_integracao_exigem_escrita(): void
@@ -114,7 +122,7 @@ class SuperadminOperationsTest extends TestCase
         $this->assertSame('45 4 * * *', $crons['retention.purge']);
         $this->assertSame('0 5 * * *', $crons['tenants.purge']);
         $this->assertSame('*/15 * * * *', $crons['exports.cleanup']);
-        foreach (['tenants.export', 'asaas.webhook.register', 'storage.copy', 'database.transfer'] as $job) {
+        foreach (['tenants.export', 'asaas.webhook.register', 'storage.copy'] as $job) {
             $this->assertContains($job, app(JobsService::class)->handlerNames());
         }
     }

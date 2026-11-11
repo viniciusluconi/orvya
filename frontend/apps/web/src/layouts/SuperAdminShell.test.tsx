@@ -1,0 +1,155 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter, useLocation } from 'react-router-dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { FeedbackProvider, useToast } from '@orvya/ui';
+import { PLATFORM_AREAS } from '@orvya/shared';
+import { api } from '@/lib/api';
+import { SuperAdminShell } from './SuperAdminShell';
+
+const auth = vi.hoisted(() => ({ areas: [] as string[], primary: false, memberships: [] as { tenantId: string }[] }));
+vi.mock('@/lib/auth', () => ({
+  useMe: () => ({
+    user: { id: 'actor', name: 'Administrador', email: 'admin@example.test', hasPhoto: false, platformRole: 'SUPER_ADMIN', platformAreas: auth.areas, isPrimarySuperAdmin: auth.primary },
+    tenant: null,
+    memberships: auth.memberships,
+    appVersion: '2026.11.3',
+  }),
+  useSignOut: () => vi.fn(),
+}));
+
+const clients: QueryClient[] = [];
+afterEach(() => {
+  cleanup();
+  clients.splice(0).forEach((client) => client.clear());
+  vi.restoreAllMocks();
+  auth.areas = [];
+  auth.primary = false;
+  auth.memberships = [];
+});
+
+function Location() {
+  const location = useLocation();
+  return <output aria-label="Endereço">{location.pathname}{location.search}</output>;
+}
+
+function renderShell(path = '/superadmin') {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  clients.push(client);
+  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[path]}><FeedbackProvider><SuperAdminShell /><Location /></FeedbackProvider></MemoryRouter></QueryClientProvider>);
+}
+
+const menu = () => within(screen.getByRole('navigation', { name: 'Menu do Super Admin' }));
+const DESTINATIONS = ['Painel', 'Contas e usuários', 'Planos', 'Cobranças', 'Funcionalidades', 'Integrações', 'Equipe Superadmin', 'Atividades', 'Configurações'];
+const REMOVED = ['Saúde do sistema', 'Servidores', 'Docker', 'Terminal de comandos', 'Banco de dados', 'Alertas', 'Suporte por IA'];
+
+describe('menu do Super Admin', () => {
+  it('mostra apenas as páginas da área liberada', () => {
+    auth.areas = ['BILLING'];
+    renderShell();
+    const nav = menu();
+    for (const name of ['Painel', 'Planos', 'Cobranças']) expect(nav.getByRole('link', { name }), name).toBeTruthy();
+    for (const name of ['Contas e usuários', 'Funcionalidades', 'Integrações', 'Equipe Superadmin', 'Atividades', 'Configurações', ...REMOVED]) expect(nav.queryByRole('link', { name }), name).toBeNull();
+  });
+
+  it('padrão mantém o menu completo mesmo com uma lista de áreas inconsistente', () => {
+    auth.areas = ['CLIENTS'];
+    auth.primary = true;
+    renderShell();
+    const nav = menu();
+    // Os nove destinos e o logotipo; as páginas retiradas (servidores, terminal, banco, assistente) não voltam.
+    expect(nav.getAllByRole('link')).toHaveLength(DESTINATIONS.length + 1);
+    for (const name of DESTINATIONS) expect(nav.getByRole('link', { name }), name).toBeTruthy();
+    for (const name of REMOVED) expect(nav.queryByRole('link', { name }), name).toBeNull();
+  });
+
+  it('destaca o destino nas páginas de detalhe da área', () => {
+    auth.areas = [...PLATFORM_AREAS];
+    renderShell('/superadmin/accounts/offices/abc');
+    expect(menu().getByRole('link', { name: 'Contas e usuários' }).getAttribute('aria-current')).toBe('page');
+    expect(menu().getByRole('link', { name: 'Painel' }).getAttribute('aria-current')).toBeNull();
+  });
+
+  it('mostra a versão em uso e só oferece voltar ao app a quem participa de um escritório', () => {
+    auth.areas = ['PLATFORM'];
+    renderShell();
+    expect(menu().getByText('Versão 2026.11.3')).toBeTruthy();
+    expect(menu().queryByRole('button', { name: 'Voltar ao app' })).toBeNull();
+    cleanup();
+    auth.memberships = [{ tenantId: 't1' }];
+    renderShell();
+    fireEvent.click(menu().getByRole('button', { name: 'Voltar ao app' }));
+    expect(screen.getByLabelText('Endereço').textContent).toBe('/app/workspace');
+  });
+});
+
+function Notify() {
+  const toast = useToast();
+  return <button type="button" onClick={() => toast.error('Identificador em uso')}>Avisar</button>;
+}
+
+describe('avisos', () => {
+  it('ficam no canto inferior esquerdo com o painel aberto, sem cobrir o rodapé das gavetas à direita', async () => {
+    auth.areas = [...PLATFORM_AREAS];
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    clients.push(client);
+    const tree = (shell: boolean) => <QueryClientProvider client={client}><MemoryRouter initialEntries={['/superadmin']}><FeedbackProvider>{shell && <SuperAdminShell />}<Notify /></FeedbackProvider></MemoryRouter></QueryClientProvider>;
+    const corner = () => {
+      const toaster = document.querySelector('[data-sonner-toaster]');
+      return `${toaster?.getAttribute('data-y-position')}-${toaster?.getAttribute('data-x-position')}`;
+    };
+    const view = render(tree(true));
+    fireEvent.click(screen.getByRole('button', { name: 'Avisar' }));
+    expect(await screen.findByText('Identificador em uso')).toBeTruthy();
+    expect(corner()).toBe('bottom-left');
+    // Fora do painel (o app dos escritórios), os avisos voltam ao canto padrão.
+    view.rerender(tree(false));
+    await waitFor(() => expect(corner()).toBe('bottom-right'));
+  });
+});
+
+describe('pesquisa do cabeçalho', () => {
+  it('encontra Cupons para quem cuida da cobrança sem consultar a API e não mostra o assistente, que foi removido', async () => {
+    auth.areas = ['BILLING'];
+    const get = vi.spyOn(api, 'get').mockResolvedValue({ tenants: [], users: [], invoices: [] });
+    renderShell();
+    expect(screen.queryByRole('link', { name: 'Suporte por IA' })).toBeNull();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Pesquisar' }), { target: { value: 'cupons' } });
+    fireEvent.click(await screen.findByRole('option', { name: /Planos/ }));
+    expect(screen.getByLabelText('Endereço').textContent).toBe('/superadmin/plans');
+    // Sem acesso total, a pesquisa só lista páginas: nenhuma consulta de escritórios, usuários ou pendências.
+    expect(get).not.toHaveBeenCalled();
+  });
+
+  it('não oferece páginas de outras áreas', async () => {
+    auth.areas = ['PLATFORM'];
+    vi.spyOn(api, 'get').mockResolvedValue({ tenants: [], users: [], invoices: [] });
+    renderShell();
+    expect(menu().queryByRole('link', { name: 'Cobranças' })).toBeNull();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Pesquisar' }), { target: { value: 'faturas' } });
+    expect(await screen.findByText('Nenhum resultado encontrado.')).toBeTruthy();
+    expect(screen.queryByRole('option', { name: /Cobranças/ })).toBeNull();
+  });
+
+  it('com acesso total, traz escritórios, usuários e cobranças nos endereços novos', async () => {
+    auth.areas = [...PLATFORM_AREAS];
+    const get = vi.spyOn(api, 'get').mockResolvedValue({
+      tenants: [{ id: 't1', name: 'Silva Advocacia', slug: 'silva', status: 'ACTIVE' }],
+      users: [{ id: 'u1', name: 'Ana Souza', email: 'ana@example.test' }],
+      invoices: [{ id: 'i1', asaasPaymentId: null, tenantName: 'Costa Advogados', value: '99.90', status: 'PENDING' }],
+    });
+    renderShell();
+    const field = screen.getByRole('combobox', { name: 'Pesquisar' });
+    fireEvent.change(field, { target: { value: 'silva' } });
+    expect(await screen.findByRole('option', { name: /Silva Advocacia/ })).toBeTruthy();
+    expect(get).toHaveBeenCalledWith('/superadmin/search', { q: 'silva' }, expect.anything());
+    fireEvent.click(screen.getByRole('option', { name: /Ana Souza/ }));
+    expect(screen.getByLabelText('Endereço').textContent).toBe('/superadmin/accounts/users/u1');
+    fireEvent.change(field, { target: { value: 'costa' } });
+    fireEvent.click(await screen.findByRole('option', { name: /Costa Advogados/ }));
+    expect(screen.getByLabelText('Endereço').textContent).toBe('/superadmin/billing/invoices/i1');
+    fireEvent.change(field, { target: { value: 'silva' } });
+    fireEvent.click(await screen.findByRole('option', { name: /Silva Advocacia/ }));
+    expect(screen.getByLabelText('Endereço').textContent).toBe('/superadmin/accounts/offices/t1');
+  });
+});

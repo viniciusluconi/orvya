@@ -41,3 +41,76 @@ COPY infra/php/entrypoint.sh /usr/local/bin/orvya-entrypoint
 RUN chmod 755 /usr/local/bin/orvya-entrypoint
 ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/orvya-entrypoint"]
 CMD ["php-fpm", "--nodaemonize"]
+
+# ---------------------------------------------------------------- revisões por IA (perfil "review" do Compose)
+# Executor de revisões: o código da própria imagem (nunca o do repositório revisado), git e o Claude Code. Atende a
+# fila de revisões e de operações de Git; o repositório fica montado em /workspace.
+FROM runtime AS reviewer
+ARG INSTALL_CLAUDE_CODE=1
+ARG CLAUDE_CODE_VERSION=stable
+RUN if [ "$INSTALL_CLAUDE_CODE" = "1" ]; then \
+      curl -fsSL https://claude.ai/install.sh -o /tmp/install-claude.sh \
+      && bash /tmp/install-claude.sh "$CLAUDE_CODE_VERSION" \
+      && install -m 0755 "$(readlink -f /root/.local/bin/claude)" /usr/local/bin/claude \
+      && rm -rf /tmp/install-claude.sh /root/.local/share/claude /root/.local/bin/claude \
+      && claude --version; \
+    fi
+ENV DISABLE_AUTOUPDATER=1 \
+    REVIEW_WORKSPACE=/workspace \
+    REVIEW_CHECKS_DIR=/var/lib/orvya/review-checks \
+    REVIEW_STATE_DIR=/var/lib/orvya/review-state
+RUN mkdir -p /var/lib/orvya/review-checks /var/lib/orvya/review-state && chmod 0700 /var/lib/orvya/review-state
+CMD ["php", "artisan", "orvya:reviews-worker"]
+
+# Verificações das revisões: PHP e Node com as dependências travadas do repositório instaladas aqui (somente leitura
+# para o usuário que roda os testes), sem segredos da aplicação e sem o repositório montado. Cada pedido traz a cópia
+# dos arquivos permitidos; o daemon a extrai em /work e roda scripts/checks.sh como o usuário "checker".
+FROM node:22-bookworm-slim@sha256:4b150b48b4116e2a22f2c39cc27025fbf4f153e2078fd3b14d159fdb5c7279da AS node-dist
+
+FROM php-base AS checks
+COPY --from=node-dist /usr/local/bin/node /usr/local/bin/node
+COPY --from=node-dist /usr/local/lib/node_modules /usr/local/lib/node_modules
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+ && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
+ && npm install -g pnpm@9.15.0 --no-audit --no-fund \
+ && apt-get update && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/* \
+ && useradd --uid 1500 --create-home --shell /usr/sbin/nologin checker
+ENV COMPOSER_ALLOW_SUPERUSER=1 PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 NPM_CONFIG_UPDATE_NOTIFIER=false
+WORKDIR /work
+COPY backend/composer.json backend/composer.lock /work/backend/
+RUN cd /work/backend && composer install --no-interaction --no-scripts --no-autoloader --prefer-dist \
+ && composer dump-autoload --no-scripts
+COPY frontend/package.json frontend/pnpm-lock.yaml frontend/pnpm-workspace.yaml /work/frontend/
+COPY frontend/apps/web/package.json /work/frontend/apps/web/
+COPY frontend/packages/ui/package.json /work/frontend/packages/ui/
+COPY frontend/packages/shared/package.json /work/frontend/packages/shared/
+COPY frontend/packages/tokens/package.json /work/frontend/packages/tokens/
+RUN cd /work/frontend && pnpm install --frozen-lockfile
+COPY services/engine/package.json services/engine/package-lock.json /work/services/engine/
+COPY services/engine/prisma /work/services/engine/prisma
+RUN cd /work/services/engine && npm ci --no-audit --no-fund && npx prisma generate
+COPY services/court-browser/package.json services/court-browser/package-lock.json /work/services/court-browser/
+RUN cd /work/services/court-browser && npm ci --no-audit --no-fund
+# tests/e2e não tem trava própria: versões fixas para o typecheck (sem navegadores). O playwright-core vai fixo
+# porque o npm resolveria a dependência do @axe-core/playwright com a versão mais nova, de tipos incompatíveis.
+RUN mkdir -p /work/tests/e2e && cd /work/tests/e2e && npm init -y >/dev/null \
+ && npm install --no-audit --no-fund --no-package-lock @playwright/test@1.49.1 playwright-core@1.49.1 @axe-core/playwright@4.10.1 @types/node@20.19.43 typescript@5.6.3
+# Travas usadas nesta construção: a verificação recusa rodar se o repositório tiver outras.
+COPY backend/composer.lock /opt/orvya/locks/backend/composer.lock
+COPY frontend/pnpm-lock.yaml /opt/orvya/locks/frontend/pnpm-lock.yaml
+COPY services/engine/package-lock.json /opt/orvya/locks/services/engine/package-lock.json
+COPY services/court-browser/package-lock.json /opt/orvya/locks/services/court-browser/package-lock.json
+COPY scripts/checks.sh /opt/orvya/checks.sh
+COPY infra/review/checks-daemon.sh /opt/orvya/checks-daemon.sh
+# Só as dependências ficam em /work (de root, sem escrita para o checker). As pastas que as contêm são de root com
+# sticky bit: o checker cria e apaga os próprios arquivos, mas não remove nem troca as dependências.
+RUN find /work -mindepth 1 \( -path /work/backend/vendor -o -name node_modules \) -prune -o -type f -print0 | xargs -0 rm -f \
+ && for d in /work/frontend/apps/web /work/frontend/packages/shared /work/frontend/packages/ui /work/services/engine; do \
+      if [ -d "$d/node_modules" ]; then ln -sfn /tmp/checker/cache "$d/node_modules/.vite"; ln -sfn /tmp/checker/cache "$d/node_modules/.cache"; fi; done \
+ && find /work -type d \( -path /work/backend/vendor -o -name node_modules \) -prune -o -type d -exec chmod 1777 {} + \
+ && chmod -R a+rX,go-w /work/backend/vendor /opt/orvya \
+ && find /work -type d -name node_modules -prune -exec chmod -R a+rX,go-w {} + \
+ && chmod 0555 /opt/orvya/checks.sh /opt/orvya/checks-daemon.sh
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD find /var/lib/orvya/review-checks/daemon.json -mmin -2 | grep -q . || exit 1
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["bash", "/opt/orvya/checks-daemon.sh"]

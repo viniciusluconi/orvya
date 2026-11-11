@@ -69,7 +69,9 @@ const extras = current.routes.filter((r) => !seen.has(key(r.method, r.uri))).map
 const handlers = new Set(current.handlers);
 const crons = new Map(current.crons.map((c) => [c.name, c.pattern]));
 const jobLines = [];
-const declared = originJobs.filter((j) => j.kind !== 'enqueue' && !excluded(moduleOf(j.file)));
+// Jobs removidos com o recurso (estados.json, `$jobsRemovidos`), como as rotas avulsas.
+const removedJobs = new Set(manual.$jobsRemovidos ?? []);
+const declared = originJobs.filter((j) => j.kind !== 'enqueue' && !excluded(moduleOf(j.file)) && !removedJobs.has(j.name));
 const missingJobs = [];
 for (const j of declared) {
   const ok = handlers.has(j.name) && (j.kind !== 'cron' || crons.get(j.name) === j.pattern);

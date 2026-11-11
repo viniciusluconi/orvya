@@ -17,6 +17,8 @@
         <server name="APP_ENV" value="testing" force="true"/>
         <server name="APP_DEBUG" value="true" force="true"/>
         <server name="DB_DATABASE" value="orvya_test" force="true"/>
+        <!-- Os testes nunca carregam a seleção de banco do ambiente (DatabaseControl): rodam sempre no orvya_test. -->
+        <server name="DATABASE_CONTROL_DIR" value="storage/framework/testing/database-control" force="true"/>
         <server name="REDIS_DB" value="15" force="true"/>
         <server name="REDIS_CACHE_DB" value="14" force="true"/>
         <server name="REDIS_PREFIX" value="orvya_test:" force="true"/>

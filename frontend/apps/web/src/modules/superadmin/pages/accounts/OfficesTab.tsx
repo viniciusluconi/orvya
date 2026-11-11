@@ -1,0 +1,172 @@
+import { useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { Badge, Button, type MenuItem } from '@orvya/ui';
+import { Building2Icon } from '@orvya/ui/icons';
+import { api } from '@/lib/api';
+import { date, money } from '@/lib/format';
+import { CsvButton, useSaPerms, type AdminPage } from '../../ui';
+import { fmtLimit, ImpersonateModal } from '../../components/shared';
+import { TenantStatusBadge, usePlanOptions } from '../../components/tenant';
+import { getTenantActions } from '../../components/tenantActions';
+import { CYCLE_OPTIONS, cycleLabel } from '../../format';
+import { officePath } from '../../paths';
+import { BulkBar, ClearFilters, DataTable, FilterBar, FilterMenu, IconCircle, SearchInput, TablePagination, useListParams, type DataColumn } from '../../kit';
+import { OfficeBulkModal, type OfficeBulk } from './bulk';
+import type { AccountsStats } from './AccountsPage';
+
+export interface OfficeRow {
+  id: string;
+  name: string;
+  slug: string;
+  document: string | null;
+  owner: { id: string; name: string; email: string } | null;
+  plan: { code: string; name: string; cycle: string; isComplimentary: boolean } | null;
+  status: string;
+  suspendedReason: string | null;
+  subscriptionStatus: string | null;
+  trialEndsAt: string | null;
+  currentPeriodEnd: string | null;
+  usage: { users: number; maxUsers: number; storageUsedBytes: string | number; storageBytes: string | number };
+  mrr: string;
+  deletedAt: string | null;
+  purgeScheduledAt: string | null;
+  createdAt: string;
+}
+
+const FILTERS = ['q', 'status', 'plan', 'cycle'] as const;
+
+/** Situação escolhida no filtro → parâmetros da API de escritórios (mesmos filtros da tela anterior). */
+function statusQuery(status: string): Record<string, string> {
+  switch (status) {
+    case '': return {};
+    case 'trialExpiring': return { trialExpiring: '1' };
+    case 'delinquent': return { delinquent: '1' };
+    case 'deleted': return { deleted: 'only' };
+    default: return { status };
+  }
+}
+
+export function OfficesTab({ stats, onCreate }: { stats?: AccountsStats; onCreate: () => void }) {
+  const list = useListParams(FILTERS, { defaultSort: { key: 'createdAt', dir: 'desc' } });
+  const perms = useSaPerms();
+  const navigate = useNavigate();
+  const plans = usePlanOptions();
+  const [selected, setSelected] = useState<string[]>([]);
+  const [bulk, setBulk] = useState<OfficeBulk | null>(null);
+  const [impersonate, setImpersonate] = useState<{ id: string; name: string } | null>(null);
+  const { status, ...rest } = list.filters;
+  const query = useMemo(() => {
+    const { status: _status, ...api_ } = list.apiQuery;
+    return { ...api_, ...statusQuery(status) };
+  }, [list.apiQuery, status]);
+  const q = useQuery({
+    queryKey: ['sa', 'tenants', query],
+    queryFn: ({ signal }) => api.get<AdminPage<OfficeRow>>('/superadmin/tenants', query, { signal }),
+    placeholderData: keepPreviousData,
+  });
+  const o = stats?.offices;
+  const statusOptions = [
+    { value: 'ACTIVE', label: 'Ativos', count: o?.active },
+    { value: 'TRIAL', label: 'Em avaliação', count: o?.trial },
+    { value: 'trialExpiring', label: 'Avaliação termina em 7 dias', count: o?.trialExpiring7d },
+    { value: 'PENDING_PAYMENT', label: 'Aguardando pagamento', count: o?.pendingPayment },
+    { value: 'delinquent', label: 'Inadimplentes', count: o?.delinquent },
+    { value: 'SUSPENDED', label: 'Suspensos', count: o?.suspended },
+    { value: 'CANCELED', label: 'Cancelados', count: o?.canceled },
+    { value: 'deleted', label: 'Excluídos', count: o?.deleted },
+  ];
+  const go = (row: OfficeRow, action?: string) => navigate(officePath(row.id, undefined, action ? { action } : undefined));
+  const menu = (row: OfficeRow): MenuItem[] => {
+    const a = getTenantActions(row, perms);
+    return [
+      { label: 'Abrir detalhes', onClick: () => go(row) },
+      { label: 'Editar cadastro', onClick: () => go(row, 'edit'), ...a.edit },
+      { label: 'Acessar para atendimento', onClick: () => setImpersonate({ id: row.id, name: row.name }), hidden: !!row.deletedAt || !perms.canClients },
+      { separator: true },
+      { label: 'Alterar plano', onClick: () => go(row, 'changePlan'), ...a.changePlan },
+      { label: 'Prorrogar avaliação', onClick: () => go(row, 'trial'), ...a.trial },
+      { label: 'Suspender', onClick: () => go(row, 'suspend'), ...a.suspend },
+      { label: 'Reativar', onClick: () => go(row, 'reactivate'), ...a.reactivate },
+      { label: 'Exportar dados', onClick: () => go(row, 'export'), ...a.export },
+      { separator: true },
+      ...(row.deletedAt && !a.restore.disabled ? [{ label: 'Restaurar', onClick: () => go(row, 'restore'), ...a.restore }] : []),
+      { label: row.deletedAt ? 'Concluir exclusão' : 'Excluir', danger: true, onClick: () => go(row, 'delete'), ...a.delete },
+    ];
+  };
+  const columns: DataColumn<OfficeRow>[] = [
+    {
+      key: 'name', header: 'Escritório', sortKey: 'name',
+      render: (t) => (
+        <div className="flex min-w-56 items-center gap-3">
+          <IconCircle active={!t.deletedAt}><Building2Icon /></IconCircle>
+          <div className="min-w-0">
+            <Link to={officePath(t.id)} className="font-semibold text-foreground no-underline hover:underline">{t.name}</Link>
+            <p className="m-0 truncate text-xs text-muted-foreground">{[t.slug, t.document].filter(Boolean).join(' · ')}</p>
+          </div>
+        </div>
+      ),
+    },
+    { key: 'owner', header: 'Titular', hideBelow: 'xl', render: (t) => t.owner ? <div className="min-w-40"><span>{t.owner.name}</span><p className="m-0 truncate text-xs text-muted-foreground">{t.owner.email}</p></div> : <span className="text-muted-foreground">Pendente</span> },
+    {
+      key: 'plan', header: 'Plano', sortKey: 'plan',
+      render: (t) => t.plan ? (
+        <span className="flex flex-wrap items-center gap-1">
+          <Badge tone="info">{t.plan.name}</Badge>
+          <span className="text-xs text-muted-foreground">{cycleLabel(t.plan.cycle).toLowerCase()}</span>
+          {t.plan.isComplimentary && <Badge tone="neutral">Cortesia</Badge>}
+        </span>
+      ) : <span className="text-muted-foreground">—</span>,
+    },
+    { key: 'users', header: 'Usuários', align: 'right', render: (t) => <span className={t.usage.users >= t.usage.maxUsers ? 'text-destructive' : undefined}>{t.usage.users}/{t.usage.maxUsers}</span> },
+    { key: 'storage', header: 'Armazenamento', sortKey: 'storage', align: 'right', hideBelow: 'lg', render: (t) => <span className="whitespace-nowrap">{fmtLimit('storageBytes', t.usage.storageUsedBytes)} de {fmtLimit('storageBytes', t.usage.storageBytes)}</span> },
+    { key: 'mrr', header: 'Receita mensal', sortKey: 'mrr', align: 'right', hideBelow: 'lg', render: (t) => money(t.mrr) },
+    { key: 'status', header: 'Situação', sortKey: 'status', render: (t) => <TenantStatusBadge t={t} /> },
+    { key: 'nextDate', header: 'Fim da avaliação', sortKey: 'nextDate', hideBelow: 'xl', render: (t) => <span className="whitespace-nowrap">{date(t.trialEndsAt) || '—'}</span> },
+    { key: 'createdAt', header: 'Cliente desde', sortKey: 'createdAt', render: (t) => <span className="whitespace-nowrap">{date(t.createdAt)}</span> },
+  ];
+  const canBulk = perms.canWrite || perms.canBilling;
+  const rows = q.data?.data;
+  const selectedRows = (rows ?? []).filter((row) => selected.includes(row.id));
+  return (
+    <>
+      <FilterBar>
+        <SearchInput value={rest.q} placeholder="Nome, CPF/CNPJ, identificador ou e-mail" onChange={(value) => { setSelected([]); list.setFilter({ q: value }); }} />
+        <FilterMenu label="Situação" value={status} placeholder="Todas as situações" allLabel="Todas as situações" options={statusOptions} onChange={(value) => { setSelected([]); list.setFilter({ status: value }); }} />
+        <FilterMenu label="Plano" multiple value={rest.plan} options={plans.options.map((p) => ({ value: p.value, label: p.label }))} onChange={(value) => { setSelected([]); list.setFilter({ plan: value }); }} />
+        <FilterMenu label="Ciclo" value={rest.cycle} placeholder="Todos os ciclos" allLabel="Todos os ciclos" options={CYCLE_OPTIONS} onChange={(value) => list.setFilter({ cycle: value })} />
+        <ClearFilters visible={list.hasFilters} onClear={() => { setSelected([]); list.clear(); }} />
+        <div className="ml-auto"><CsvButton path="/superadmin/tenants/export.csv" query={query} name="escritorios" /></div>
+      </FilterBar>
+      <BulkBar count={selected.length} onClear={() => setSelected([])}>
+        {perms.canBilling && <Button size="sm" variant="outline" onClick={() => setBulk('trial-extension')} disabled={!selectedRows.some((row) => row.status === 'TRIAL')}>Prorrogar avaliação</Button>}
+        {perms.canWrite && <Button size="sm" variant="outline" onClick={() => setBulk('suspend')}>Suspender</Button>}
+        {perms.canBilling && <Button size="sm" variant="outline" onClick={() => setBulk('reactivate')}>Reativar</Button>}
+        {perms.canWrite && <Button size="sm" variant="outline" onClick={() => setBulk('revoke-sessions')}>Encerrar sessões</Button>}
+        <CsvButton path="/superadmin/tenants/export.csv" query={{ ids: selected.join(','), includeDeleted: '1' }} name="escritorios-selecionados" />
+      </BulkBar>
+      <DataTable
+        caption="Escritórios"
+        columns={columns}
+        rows={rows}
+        rowKey={(t) => t.id}
+        loading={q.isLoading}
+        refreshing={q.isPlaceholderData}
+        error={q.error}
+        onRetry={q.refetch}
+        sort={list.sort}
+        onSort={list.setSort}
+        selection={canBulk ? { selected, onChange: setSelected, isSelectable: (t) => !t.deletedAt, rowLabel: (t) => t.name } : undefined}
+        rowMenu={menu}
+        rowMenuLabel={(t) => `Ações para ${t.name}`}
+        muted={(t) => !!t.deletedAt}
+        empty={list.hasFilters
+          ? { title: 'Nenhum escritório encontrado', description: 'Ajuste a busca ou os filtros.' }
+          : { title: 'Nenhum escritório cadastrado', description: 'Crie o primeiro escritório para começar.', action: perms.canWrite ? <Button onClick={onCreate}>Novo escritório</Button> : undefined }}
+      />
+      {q.data && <TablePagination page={q.data.page} pageSize={q.data.pageSize} total={q.data.total} onPage={list.setPage} onPageSize={list.setPageSize} />}
+      {bulk && <OfficeBulkModal action={bulk} ids={selected} onClose={() => setBulk(null)} onDone={() => setSelected([])} />}
+      {impersonate && <ImpersonateModal tenant={impersonate} onClose={() => setImpersonate(null)} />}
+    </>
+  );
+}

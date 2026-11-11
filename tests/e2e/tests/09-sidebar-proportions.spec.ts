@@ -93,13 +93,15 @@ for (const kind of ['office', 'admin'] as const) {
         const path = new URL(route.request().url()).pathname.replace('/api/v1', '');
         const json = path === '/auth/me' ? session(kind)
           : path === '/alerts/counts' ? { unread: 3 }
-          : ['/contacts', '/matters/search', '/superadmin/tenants'].includes(path)
+          : ['/contacts', '/matters/search'].includes(path)
             ? { items: [], total: 0, grandTotal: 0, nextCursor: null }
+            // Listagens do painel (Contas e usuários) usam a página `{ data, page, pageSize, total }`.
+            : path === '/superadmin/tenants' ? { data: [], page: 1, pageSize: 30, total: 0 }
             : [];
         await route.fulfill({ json });
       });
       await page.setViewportSize({ width, height: 900 });
-      await page.goto(kind === 'office' ? '/app/contacts' : '/superadmin/tenants');
+      await page.goto(kind === 'office' ? '/app/contacts' : '/superadmin/accounts');
       const nav = page.getByRole('navigation', { name: kind === 'office' ? 'Menu principal' : 'Menu do Super Admin', exact: true });
       if (width < 1024) await page.getByRole('button', { name: 'Abrir menu', exact: true }).click();
       await expect(nav).toBeVisible();

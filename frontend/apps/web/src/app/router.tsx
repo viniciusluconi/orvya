@@ -4,7 +4,7 @@ import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { createBrowserRouter, Navigate, Outlet, useLocation, type RouteObject } from 'react-router-dom';
 import { Banner, Button, Spinner, useToast } from '@orvya/ui';
 import { errorMessage } from '@/lib/api';
-import { hasPlatformArea, platformAreasForPage, platformHome } from '@orvya/shared';
+import { hasPlatformArea, platformAreasAnyForPage, platformAreasForPage, platformHome } from '@orvya/shared';
 import { AuthProvider, sessionExpired, useMe, useSignOut } from '@/lib/auth';
 import { PublicLayout } from '@/layouts/PublicLayout';
 import { AppShell } from '@/layouts/AppShell';
@@ -33,7 +33,6 @@ import { routes as plan } from '@/modules/plan/routes';
 import { routes as search } from '@/modules/search/routes';
 import { routes as integrations } from '@/modules/integrations/routes';
 import { routes as superadmin } from '@/modules/superadmin/routes';
-import { routes as ops } from '@/modules/ops/routes';
 import { routes as portal } from '@/modules/portal/routes';
 
 import { routes as calculations } from '@/modules/calculations/routes';
@@ -114,7 +113,8 @@ function RequirePlatform() {
   const me = useMe();
   const loc = useLocation();
   if (me.user.platformRole === 'NONE' || me.impersonation) return <NotFoundPage />;
-  if (!platformAreasForPage(loc.pathname).every((area) => hasPlatformArea(me.user, area))) {
+  const anyOf = platformAreasAnyForPage(loc.pathname);
+  if (!platformAreasForPage(loc.pathname).every((area) => hasPlatformArea(me.user, area)) || (anyOf && !anyOf.some((area) => hasPlatformArea(me.user, area)))) {
     if (loc.pathname.replace(/\/$/, '') === '/superadmin') return <Navigate to={platformHome(me.user)} replace />;
     return <NotFoundPage />;
   }
@@ -151,7 +151,7 @@ export const router = createBrowserRouter([{ element: <NavigationCoordinator />,
     children: [
       { path: '/', element: <Home /> },
       { path: '/app', element: <RequireTenant />, children: appRoutes },
-      { path: '/superadmin', element: <RequirePlatform />, children: [...ops, ...superadmin] },
+      { path: '/superadmin', element: <RequirePlatform />, children: superadmin },
       { path: '/portal', element: <PortalShell />, children: portal },
     ],
   },

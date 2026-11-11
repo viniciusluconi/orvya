@@ -1,59 +1,145 @@
 # Módulo Super Admin
 
-## Origem → novo
+Painel de administração da plataforma em `/superadmin`, reorganizado em 11/2026 com o painel do OdSign como
+referência visual, funcional e de organização (menu lateral simples, cabeçalho com o menu da pessoa, título e ações
+no conteúdo, fundo branco e tabelas leves, até quatro indicadores por lista, busca e filtros compactos, abas na URL,
+paginação e ordenação, criação e edição em gavetas laterais — com os avisos no canto inferior esquerdo, sem cobrir o
+rodapé da gaveta — e detalhes completos em página própria). O backend,
+os contratos, a autenticação, as permissões, o isolamento por escritório (RLS) e as regras financeiras continuam os
+do Orvya; o painel é React, no mesmo aplicativo.
 
-| Original (`apps/api/src`) | Laravel (`backend/app`) |
-| --- | --- |
-| `modules/superadmin/superadmin.controller.ts` | `Modules/Superadmin/TenantsAdminController.php`, `ImpersonationController.php`, `UsersAdminController.php`, `PlatformAdminController.php` |
-| `database.controller.ts` / `notices.controller.ts` | `DatabaseController.php` / `NoticesAdminController.php`, `NoticesController.php` |
-| `tenants-admin.service.ts`, `users-admin.service.ts`, `impersonation.service.ts` | `TenantsAdminService.php`, `UsersAdminService.php`, `ImpersonationService.php` |
-| `platform-config.service.ts`, `overview.service.ts`, `app-release.service.ts` | `PlatformConfigService.php`, `OverviewService.php`, `AppReleaseService.php` |
-| `database.service.ts`, `database-probe.ts` | `DatabaseService.php`, `DatabaseProbe.php` |
-| `notices.service.ts`, `retention.service.ts` | `NoticesService.php`, `RetentionService.php` |
-| `superadmin.util.ts` (+ `toCsv/brDate/brDateTime/brNum` de invoices-admin) | `SuperadminUtil.php`, `ZipBuilder.php` |
-| `superadmin.module.ts` (jobs/crons) | `SuperadminModule.php` |
-| `packages/shared/src/schemas/superadmin.ts`, `database.ts`, `core/app-version.ts` | `Schemas.php` (planos ficam no módulo Plans) |
-| `core/database-control.ts` | `Core/Database/DatabaseControl.php` |
-| `core/database-runtime.service.ts` | `Core/Database/DatabaseRuntime.php` + `Core/Http/Middleware/DatabaseMaintenance.php` |
+## Menu e áreas
 
-Jobs: `tenants.export`, `asaas.webhook.register`, `storage.copy`, `database.transfer`. Crons: `retention.purge` (`45 4 * * *`), `tenants.purge` (`0 5 * * *`), `exports.cleanup` (`*/15 * * * *`).
-
-## Rotas
-
-105 rotas do inventário (`file` em `modules/superadmin/`): Tenants 29, Impersonation 1, Users 14, Platform 47, Database 8, NoticesAdmin 4, Notices 2. Conferidas contra `docs/inventario/rotas.json` via `php artisan orvya:routes`: todas presentes com status, noTenant, allowReadOnly, allowImpersonationWrite, platform e platformAreas do inventário.
-
-## Critérios
-
-Mesmas rotas, flags, códigos de erro e mensagens; toda mutação via admin grava AuditLog; segredos (SMTP, S3, Google, Maps, Asaas) cifrados com `Crypto` no formato v1; cadastro de bancos no mesmo `connections.enc` cifrado em `DATABASE_CONTROL_DIR` (padrão `base_path('.data/database')`); 503 `DATABASE_MAINTENANCE` antes do guard, exceto `/superadmin/database/**` e GET `/auth/me`, `/auth/csrf`, `/healthz`, `/livez`, `/readyz`.
-
-## Testes (resultado real, um arquivo por vez)
-
-| Arquivo | Origem | Resultado |
+| Menu | Caminho | Área exigida (servidor) |
 | --- | --- | --- |
-| `tests/Feature/SuperadminTest.php` | superadmin.api.test.ts | 13 passed (111 assertions) |
-| `tests/Feature/SuperadminAccessTest.php` | superadmin-access + F07 e tarefa financeira de superadmin-review | 7 passed (101) |
-| `tests/Feature/SuperadminOperationsTest.php` | superadmin-operations, retention.service.test, crons, ZIP | 9 passed (48) |
-| `tests/Feature/DatabaseAdminTest.php` | database-admin.api.test.ts + formato do arquivo + bloqueio de cópia | 8 passed (40) |
-| `tests/Feature/HealthTest.php` (de outro módulo, regressão do middleware) | — | 7 passed (34) |
+| Painel | `/superadmin` | qualquer área (cartões conforme a área) |
+| Contas e usuários | `/superadmin/accounts?tab=offices\|users` | Clientes |
+| Planos | `/superadmin/plans?tab=plans\|coupons\|addons` | Cobrança |
+| Cobranças | `/superadmin/billing?tab=invoices\|subscriptions\|dunning\|reconciliation\|results` | Cobrança |
+| Funcionalidades | `/superadmin/features?tab=catalog\|reviews` | Operação |
+| Integrações | `/superadmin/integrations`, `/superadmin/integrations/:chave` | Plataforma ou Operação, por integração |
+| Equipe Superadmin | `/superadmin/team` | acesso total para gerenciar |
+| Atividades | `/superadmin/activity` | Plataforma |
+| Configurações | `/superadmin/settings?tab=identity\|signup\|security\|communication\|maintenance` | conforme a seção |
 
-Não portados: casos de `superadmin-review` e `superadmin-access` que exercitam rotas de Plans, Subscription, Invoices, Ops e Asaas (são desses módulos); `office-authorization.api.test.ts` testa só regras de escritório (processos, workflows, quadros), sem rota deste módulo; `database-restore.test`, `isolation.database`, `*-migration.database` testam infraestrutura de migração, não este módulo.
+O menu e os atalhos seguem `platformAreasForPage`/`platformAreasAnyForPage` (`frontend/packages/shared/src/permissions.ts`),
+mas a autorização é sempre do servidor (`RequirePlatform` e `RequirePlatformAreas` em cada rota).
 
-## Divergências
+Detalhes em página própria: escritório (`/superadmin/accounts/offices/:id?tab=overview|members|plan|billing|integrations|activity|exports`),
+usuário (`/superadmin/accounts/users/:id`) e fatura (`/superadmin/billing/invoices/:id`).
 
-- **Assistant (removido por decisão do usuário):** sem o ramo `support` de `extendTrial` e sem rótulos `assistant.*` de auditoria (registros antigos aparecem pela própria chave). As tabelas do Assistant foram removidas do banco.
-- **Modelos com `tenantId`:** o DMMF do Prisma foi substituído por `information_schema` (tabelas com coluna `tenantId`); a exportação usa o Model gerado da tabela (casts e datas ISO). Tabela sem Model é apagada no purge mas não exportada.
-- **Barreira de escrita no banco e nos jobs** (`prisma.service` `$use` e `JobsService.checkDatabase` do original): portada em `Core/Database/PgConnection::assertDatabaseAvailable` (em manutenção, fora da drenagem, só leituras e escritas de `Session` e `AuditLog`; com a seleção de outra geração, nada passa) e em `JobsService::checkDatabase` (o job falha e é tentado de novo). Leituras cruas continuam liberadas, porque em SQL não há como separá-las das leituras de model. Coberta em `DatabaseAdminTest::test_barreira_na_conexao_e_nos_jobs_durante_a_troca`. A barreira não vale para a conexão `owner` nem para as conexões `probe_*` do `DatabaseProbe`, que apontam para o destino (no original, clientes próprios fora do `$use`); antes da correção de 10/11/2026 (§14.3 da revisão funcional) ela recusava o `rls.sql` reaplicado no destino e a cópia real nunca terminava.
-- **Processos residentes:** sem tick por processo na API (PHP-FPM). O worker marca presença e conclui a troca no evento `Looping` (inclusive com fila pausada) e sai com `exit(0)` quando a seleção muda, para o supervisor recarregar; a API conta requisições em andamento num contador Redis e é dispensada de `requiredRoles` (cada requisição carrega a seleção atual). **Streams de tempo real:** durante a manutenção nenhum evento é entregue e o stream fecha com `retry: 10000`, sem tick: o relay (`services/realtime`) recebe o 503 da checagem antes de cada evento e no heartbeat, e o stream PHP de contingência confere `DatabaseMaintenance::blocked()` antes de cada evento e a cada 5 s. A abertura nesse período responde 200 só com o `retry` (um 503 faria o EventSource desistir de vez), e a reconexão volta a funcionar quando a manutenção termina (§15 da revisão funcional).
-- **Controle ilegível:** rotas de status e `/superadmin/database` seguem passando (pedido do coordenador, para `/readyz` informar o estado); demais rotas recebem 503 `DATABASE_CONTROL_UNAVAILABLE`.
-- **Boot:** sem Redis a verificação de volume perdido é ignorada (o original falharia o bootstrap). `connectionUrl` virou `connectionConfig` (array de conexão Laravel); diretório não recebe fsync.
-- **Cópia de banco:** fora de `APP_ENV=production` o `pg_dump`/`pg_restore` só aceita servidores locais/rede interna (`DATABASE_COPY_BLOCKED`); nenhum teste executa as ferramentas (`Process::fake`). Prazo da cópia é verificado entre etapas (sem AbortSignal).
-- **Fila:** `retry-failed` reenfileira e `clean-completed` apaga registros do `JobsService` (sem BullMQ); `failedJobs[].finishedOn` sai nulo.
-- **`GET /superadmin/system`:** `version.node/nest/prisma` nulos; acrescidos `php` e `laravel`.
-- **`GET /superadmin/integrations/charges/tenants`:** o inventário não traz `platform` (o `@R()` do original está separado do método por um comentário); seguido o inventário, então a rota exige sessão de escritório como qualquer rota sem atributo. Provável defeito do original, mantido.
-- Dependências de outros módulos usadas pelo nome original (`AsaasService`, `MetricsService`, `OpsCliService`, `SubscriptionService`, `TenantLifecycleService`, `PlanLimitsService`, `TenantsService`, `ChargeProviderRegistry`): presentes no momento dos testes. `OpsAlertRule` é consultado com fallback nulo.
+## Telas antigas → novas
 
-## Pendências
+As URLs antigas redirecionam (com a querystring preservada) para a tela nova:
 
-Situação conferida em 10/11/2026. Resolvido e retirado: a barreira de escrita no banco e nos jobs (portada; ver acima), o controle ilegível, agora coberto em `DatabaseAdminTest` (arquivo corrompido, outra chave e volume perdido), e os 503 da manutenção sem `requestId` (agora no envelope de erro padrão; §11 da revisão funcional). Também retirados (§14 da revisão funcional): a troca e a transferência de ponta a ponta, com um banco descartável e as ferramentas reais (`DatabaseTransferTest`: troca com cópia, falha no meio, `database.transfer.recover`), em que apareceu e foi corrigido o defeito da barreira nas conexões do destino (ver acima), e a edição e remoção de conexões e o certificado de CA. Também o encerramento dos streams de tempo real durante a manutenção, agora portado no relay e no stream PHP (ver "Processos residentes"; §15 da revisão funcional).
+| Antes | Agora |
+| --- | --- |
+| `/superadmin/tenants`, `/tenants/new`, `/tenants/:id/:aba` | Contas e usuários › Escritórios (gaveta de criação, detalhe com a aba correspondente) |
+| `/superadmin/users`, `/users/:id` | Contas e usuários › Usuários e o detalhe do usuário |
+| `/superadmin/limits` | detalhe do escritório › Plano e limites |
+| `/superadmin/admins` | Equipe Superadmin |
+| `/superadmin/coupons`, `/plans/new`, `/plans/:id` | Planos › Cupons; criação e edição de plano em gaveta (`?new=1`, `?edit=:id`) |
+| `/superadmin/subscriptions`, `/invoices`, `/invoices/:id`, `/dunning` | Cobranças (abas) e o detalhe da fatura |
+| `/superadmin/billing/reconciliation`, `/billing/webhooks` | Cobranças › Conferência (notificações com falha na mesma aba) |
+| `/superadmin/billing/metrics` | Cobranças › Resultados |
+| `/superadmin/feature-flags` ("Recursos em teste") | Funcionalidades |
+| `/superadmin/notices` | Configurações › Comunicação (avisos e faixas) |
+| `/superadmin/audit` | Atividades |
+| `/superadmin/api-buscas/*` | Integrações › Buscas judiciais (`/superadmin/integrations/courts/...`) |
+| `/superadmin/system` | Painel (filas com falha e situação dos serviços) |
 
-Sem pendências abertas neste módulo.
+Removidos (sem redirecionamento, 404): o módulo Ops (servidores, Docker, terminal web/SSH, alertas e checagens HTTP),
+a página de banco de dados (cadastro, troca e transferência de conexões), a troca da versão do aplicativo por SSH
+(cartão "Versão do aplicativo"; a versão exibida continua lida de `app.version`), as páginas
+espalhadas de logs, métricas técnicas e a "referência de mercado" das buscas. Ver "Operação" abaixo.
+
+## O que cada área faz
+
+- **Painel:** indicadores reais (escritórios, receita recorrente, recebido, inadimplência), pendências que pedem ação
+  (com o link e, quando há, a ação direta — por exemplo reenfileirar tarefas com falha), situação dos serviços (API,
+  banco, Redis, workers, agendador, armazenamento, e-mail, engine) e das integrações, versão e manutenção.
+- **Contas e usuários:** abas Escritórios e Usuários, busca, filtros (situação, plano, ciclo, papel, escritório),
+  ordenação, paginação e ações em lote autorizadas (suspender, reativar, prorrogar avaliação e encerrar sessões;
+  usuários: encerrar sessões, desbloquear e enviar redefinição de senha). Cada item do lote passa pelas mesmas regras e
+  permissões da ação individual, e o resultado mostra o motivo de cada falha. Um usuário continua podendo pertencer a
+  vários escritórios (sem `account_id`). O detalhe do escritório reúne visão geral, membros, plano e limites,
+  cobrança, integrações do escritório, funcionalidades efetivas, atividades e exportações; suspensão, reativação,
+  avaliação, restauração, encerramento de sessões e acesso para atendimento (impersonação, com o modo somente leitura e
+  as restrições) seguem as regras existentes.
+- **Planos:** planos (preços, ciclos e limites legais), cupons e adicionais na mesma área; criação e edição em gaveta.
+  Sem cotas de envelopes ou WhatsApp.
+- **Cobranças:** faturas, assinaturas comerciais, inadimplência, conferência com o provedor (divergências e
+  notificações com falha, com reprocessamento) e resultados. O resumo do topo é só da plataforma — as cobranças que os
+  escritórios fazem aos próprios clientes ficam em Integrações › Cobranças dos escritórios. O processamento
+  automático, a idempotência, as novas tentativas e as regras financeiras continuam as do módulo Subscription.
+- **Funcionalidades:** catálogo no lugar de "Recursos em teste": para cada funcionalidade, a situação, de onde vem a
+  decisão, onde ela é aplicada (no servidor, só na interface ou sem efeito hoje) e as exceções por escritório. A
+  resolução continua a do aplicativo: **exceção do escritório e, sem exceção, o padrão global** para as chaves; o plano
+  vale para os direitos comerciais (`Plan.features`). Habilitar uma funcionalidade não concede acesso: as permissões
+  por perfil continuam valendo. Aba Revisões: revisão por IA de cada módulo (ver [revisões](revisoes/README.md)).
+- **Integrações:** visão geral com a situação, a fonte efetiva da configuração (servidor, painel, simulado), o último
+  teste e as ações (testar, ligar e desligar quando a integração permite); a configuração fica no detalhe de cada uma.
+  Itens: Asaas da plataforma, cobranças dos escritórios (Asaas e Efí, cada escritório com as próprias credenciais), e-mail
+  (com a caixa de saída), armazenamento S3, Login com Google, buscas judiciais (JUS.BR, DataJud, DJEN, lista diária,
+  conectores e CAPTCHA), índices de cálculo, Anthropic e GitHub. A precedência de configuração de cada integração não
+  mudou (por exemplo, `ASAAS_API_KEY`, `SMTP_HOST` e `GOOGLE_CLIENT_ID` no servidor continuam valendo sobre o painel).
+- **Equipe Superadmin:** papéis (Super Admin, Suporte), áreas e perfis de acesso. Ninguém altera nem remove o próprio
+  acesso, o Super Admin principal é protegido, o último Super Admin não pode ser removido e só quem tem acesso total
+  gerencia a equipe (sem escalada de privilégio).
+- **Atividades:** autor, ação, alvo, data e alterações; o detalhe abre sob demanda, sem segredos (credenciais e tokens
+  chegam ocultos da auditoria), com exportação CSV.
+- **Configurações:** identidade, cadastro e avaliação, segurança, comunicação (avisos e faixas) e manutenção. Sem
+  administração de DNS, hostname ou servidor.
+
+## Rotas novas da API
+
+| Rota | Área / permissão |
+| --- | --- |
+| `GET /superadmin/accounts/stats` | Clientes, `platform.read` |
+| `POST /superadmin/tenants/bulk`, `POST /superadmin/users/bulk` | Clientes, `platform.write` (+ regras de cada ação) |
+| `GET /superadmin/billing/summary` | Cobrança, `platform.read` |
+| `GET /superadmin/features`, `GET /superadmin/features/tenants/{id}` | Operação, `platform.read` |
+| `GET /superadmin/integrations/overview` | Plataforma ou Operação (itens filtrados pela área) |
+| `PUT /superadmin/integrations/google/enabled` | Plataforma, `platform.write` |
+| `GET/POST /superadmin/reviews`, `GET /superadmin/reviews/catalog`, `GET /superadmin/reviews/{id}`, `GET …/{id}/diff`, `POST …/{id}/cancel` | Operação; iniciar e cancelar exigem `platform.ops.write` |
+| `GET/PUT/DELETE /superadmin/integrations/anthropic`, `PUT …/enabled`, `POST …/test` | Operação; alterar exige `platform.ops.write` |
+| `GET/PUT/DELETE /superadmin/integrations/github`, `PUT …/enabled`, `POST …/test`, `POST/GET …/github/tasks` | Operação; commit e envio exigem `platform.ops.write` |
+
+Filtros novos em `GET /superadmin/tenants`: `deleted=only`, `ids` (exportação da seleção) e `status=PENDING_PAYMENT`
+(situação da assinatura). `GET /superadmin/api-buscas/reference` foi removida com a tela.
+
+## Operação
+
+- O módulo Ops (`backend/app/Modules/Ops`, `frontend/apps/web/src/modules/ops`), o agente de operações do host
+  (`services/ops-agent`, `infra/ops-agent`) e o terminal do engine (`ssh2`, `ws`, `/v1/terminal`) foram retirados. As
+  tabelas do Ops (`OpsServer`, `OpsOperation`…) ficam no banco, sem uso, até uma migration explícita de remoção.
+- A seleção de banco (`DatabaseControl::loadSelection`, chamada em `bootstrap/app.php`) e as barreiras de manutenção
+  (`DatabaseRuntime`, `DatabaseMaintenance`, `PgConnection`, `JobsService`) continuam: o banco efetivamente selecionado
+  vale na inicialização, nos workers e nos testes (o `phpunit.xml` aponta `DATABASE_CONTROL_DIR` para uma pasta de
+  teste, para a suíte nunca usar a seleção do ambiente). Só a administração pela tela (cadastro, troca e cópia) saiu;
+  antes de publicar, confira que o ambiente de destino não depende de uma troca de banco em andamento.
+- Filas, agendamentos, armazenamento, buscas judiciais e as verificações de saúde (`/healthz`, `/livez`, `/readyz`)
+  continuam. As tarefas com falha são reenfileiradas pelas pendências do Painel; os e-mails da plataforma, na integração
+  de e-mail.
+
+## Recursos descontinuados
+
+Continuam fora do painel e do código: assinatura digital (envelopes, PAdES), certificados A1 do escritório, WhatsApp,
+intimações eletrônicas individuais, Google Maps e o terminal web/SSH. Continuam: `arquivo_descontinuado` e suas
+proteções, o aviso e o prazo de exportação, as exportações no detalhe do escritório, a imutabilidade dos documentos
+assinados, os certificados técnicos da Efí, o certificado JUS.BR/PJe da plataforma, as publicações (DIARIO/DJEN) e as
+assinaturas comerciais. Ver [descontinuados](descontinuados.md).
+
+## Testes
+
+Backend (`backend/tests/Feature`): `SuperadminTest`, `SuperadminAccessTest`, `SuperadminOperationsTest`,
+`SuperadminPanelTest` (indicadores, lotes, equipe, cobranças, funcionalidades e integrações), `SubscriptionAdminTest` e
+`Reviews/*` (área de trabalho, agente, servidor MCP e Claude Code, API das revisões, Anthropic e GitHub, operações de
+Git com repositório real em pastas temporárias). Frontend (`frontend/apps/web/src/modules/superadmin`): testes das
+telas e dos componentes do kit. Ponta a ponta (`tests/e2e/tests`): `40-superadmin-panel` (menu, listas com busca,
+filtros, paginação e ordenação, gavetas, abas na URL, redirecionamentos das URLs antigas, permissões por área,
+impersonação e revisões; é o que o CI roda), `35-superadmin-review` (perfis e bloqueios reais), `30-superadmin` e
+`30-billing` (fluxos completos; dependem da caixa do Mailpit pela própria instalação, que o modo HMR não expõe),
+`08-ui-audit` (todas as páginas em 1366, 768 e 390px) e `09-ux-integrity`. As specs do Ops, do banco de dados, do
+terminal e da troca de versão foram apagadas com os recursos. Os resultados da última execução estão no relatório da
+entrega.

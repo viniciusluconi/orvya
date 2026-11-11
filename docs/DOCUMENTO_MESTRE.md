@@ -19,14 +19,15 @@ SaaS jurídico multiescritório em pt-BR: processos e casos, contatos, atendimen
 | Geração de documentos | pdfkit, pdf-lib, docxtemplater, LibreOffice, sharp | Mesmo código em `services/engine` (Node), sem regra de negócio |
 | Conectores judiciais | `search-api/engine` (19 mil linhas) | Mesmo código em `services/engine`, agendado pelo Laravel |
 | Navegador | `court-browser` (Chromium) | Mesmo serviço |
-| Agente de operações | `apps/ops-agent` | Mesmo serviço, no host |
+| Agente de operações | `apps/ops-agent` | Removido em 11/2026 com o módulo Ops (o painel não administra infraestrutura) |
+| Revisões por IA | — | `backend/app/Modules/Reviews` (executor `reviewer`) e verificações no contêiner `review-checks` |
 
 Decisões relevantes:
 
 - **Papéis de banco preservados.** `pgsql` (orvya_app, sujeito a RLS), `admin` (orvya_admin, BYPASSRLS) e `owner` (migrations). A conexão aplica `app.tenant_id` antes de cada consulta (`PgConnection`), e o escopo global de `tenantId` soma a defesa na aplicação.
 - **Esquemas Zod portados como `Z` em PHP, em vez de Form Requests.** O validador do Laravel não aplica defaults nem transformações, e o dado gravado mudaria. A API, as mensagens e o formato `{ path, message }` ficam iguais aos do original.
 - **Serviço Node único para o que depende de bibliotecas sem equivalente em PHP.** Mantém os resultados dos PDFs, DOCX e conectores, sem portar 19 mil linhas que não poderiam ser validadas sem credenciais de tribunais.
-- **Tempo real fora do PHP-FPM.** `GET /api/v1/events/stream` é atendido pelo relay `services/realtime` (Node, sem dependências): uma conexão com o Redis atende todas as abas, e a autorização continua no PHP (`events/authorize` na abertura, `internal/realtime/check` no heartbeat e a cada evento, sem renovar a sessão). Se o relay cair, o nginx volta ao stream PHP do pool `app:9001` (`pm = static`, vagas em `SseCapacity`). Os streams de log do Ops seguem nesse pool. Durante a manutenção de banco os dois caminhos fecham o stream com `retry: 10000` sem entregar eventos, e a abertura recebe 200 só com o `retry`, para o navegador reconectar quando a manutenção acabar; o relay cheio também responde com `retry` (10 a 20 s), como o pool PHP. Ver REV-001 e a §15 em `docs/REVISAO_FUNCIONAL.md`.
+- **Tempo real fora do PHP-FPM.** `GET /api/v1/events/stream` é atendido pelo relay `services/realtime` (Node, sem dependências): uma conexão com o Redis atende todas as abas, e a autorização continua no PHP (`events/authorize` na abertura, `internal/realtime/check` no heartbeat e a cada evento, sem renovar a sessão). Se o relay cair, o nginx volta ao stream PHP do pool `app:9001` (`pm = static`, vagas em `SseCapacity`). Durante a manutenção de banco os dois caminhos fecham o stream com `retry: 10000` sem entregar eventos, e a abertura recebe 200 só com o `retry`, para o navegador reconectar quando a manutenção acabar; o relay cheio também responde com `retry` (10 a 20 s), como o pool PHP. Ver REV-001 e a §15 em `docs/REVISAO_FUNCIONAL.md`.
 - **Sem cache em memória por processo.** O PHP-FPM não mantém estado entre requisições, então os caches de 3 s do guard original não se aplicam.
 
 ## 3. Inventário de módulos
@@ -42,7 +43,7 @@ Código original: 765 rotas em 53 controllers, 126 models, 70 migrations, 67 job
 | Planos | subscription, plans, coupons | ver `docs/modulos` |
 | Assinatura digital (removida) | signatures | [descontinuados](modulos/descontinuados.md) |
 | Cálculos | calculations | ver `docs/modulos` |
-| Administração | superadmin, ops | ver `docs/modulos` |
+| Administração | superadmin (ops removido em 11/2026) | [superadmin](modulos/superadmin.md), [operação](modulos/operacao.md), [revisões por IA](modulos/revisoes/README.md) |
 | Portal do cliente | portal | ver `docs/modulos` |
 
 **Removido:** o módulo `assistant` (assistente de IA Otto: chat do site, suporte por IA em `/app/support` e sua administração no Super Admin) não foi migrado e foi retirado por completo, por decisão do responsável pelo projeto: rotas, tabelas e tipos (migration `2026_11_10_000000_remove_ai_assistant`), campos de cupom e de escritório usados só por ele, templates de e-mail, rotas do nginx, o chat do website e os schemas compartilhados. O atendimento passa a ser por e-mail (suporte@orvya.net).
@@ -73,7 +74,7 @@ Prefixo `/api/v1`, mesmos métodos e formatos: sessão por cookie opaco `orvya_s
 
 ## 9. Integrações
 
-Asaas, Efí Bank (cobranças e Pix), Google (login), SMTP, S3 compatível, fontes judiciais (Comunica CNJ, DataJud, JUS.BR, tribunais), provedor de CAPTCHA configurável no painel, Banco Central, IBGE, IPEA e B3 (índices econômicos), agente de operações e terminal SSH do Super Admin. No ambiente local não há credenciais: Asaas opera em modo simulado e as demais integrações ficam desconectadas.
+Asaas, Efí Bank (cobranças e Pix), Google (login), SMTP, S3 compatível, fontes judiciais (Comunica CNJ, DataJud, JUS.BR, tribunais), provedor de CAPTCHA configurável no painel, Banco Central, IBGE, IPEA e B3 (índices econômicos), Anthropic (revisões por IA do Super Admin, pela API ou pelo Claude Code) e GitHub (estado do repositório, commit e envio por ação explícita do administrador). O agente de operações e o terminal SSH do Super Admin foram removidos. No ambiente local não há credenciais: Asaas opera em modo simulado e as demais integrações ficam desconectadas.
 
 ## 10. Organização
 
@@ -81,7 +82,7 @@ Asaas, Efí Bank (cobranças e Pix), Google (login), SMTP, S3 compatível, fonte
 orvya-php/
 ├── backend/            Laravel: app/Core (fundação), app/Modules/<Modulo>, app/Models (gerados), database/sql
 ├── frontend/           apps/web e packages (ui, tokens, shared)
-├── services/           engine (Node), court-browser, realtime, ops-agent
+├── services/           engine (Node), court-browser, realtime
 ├── infra/              Dockerfiles, nginx, php, postgres
 ├── scripts/            orvya.ps1, orvya.sh, tools (geradores e matriz)
 ├── tests/e2e/          jornadas Playwright
@@ -92,7 +93,7 @@ orvya-php/
 
 ## 11. Reaproveitado e reimplementado
 
-**Copiado:** `apps/web`, `packages/*`, `apps/ops-agent`, `e2e`, migrations SQL e `rls.sql`, e os geradores e conectores Node listados na seção 2.
+**Copiado:** `apps/web`, `packages/*`, `e2e`, migrations SQL e `rls.sql`, e os geradores e conectores Node listados na seção 2.
 
 **Reimplementado em PHP:** núcleo (`core/`), todos os controllers, services e regras de negócio dos módulos, validações, jobs, agendamentos e seeds.
 

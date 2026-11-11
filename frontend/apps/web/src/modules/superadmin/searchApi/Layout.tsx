@@ -1,7 +1,9 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { PageHeader, Tabs } from '@orvya/ui';
+import { Tabs } from '@orvya/ui';
+import { AdminPageHeader, BackLink } from '../kit';
+import { integrationPath } from '../paths';
 
-const BASE = '/superadmin/api-buscas';
+const BASE = '/superadmin/integrations/courts';
 const LINKS = [
   { key: '', label: 'Visão geral' },
   { key: 'cobertura', label: 'Cobertura' },
@@ -9,9 +11,8 @@ const LINKS = [
   { key: 'datajud', label: 'DataJud' },
   { key: 'djen', label: 'Publicações (DJEN)' },
   { key: 'lista-diaria', label: 'Lista diária do CNJ' },
-  { key: '2captcha', label: '2Captcha' },
+  { key: '2captcha', label: 'CAPTCHA (2Captcha)' },
   { key: 'credenciais', label: 'Credenciais' },
-  { key: 'referencia', label: 'Referência de mercado' },
 ];
 
 export default function SearchApiLayout() {
@@ -20,7 +21,8 @@ export default function SearchApiLayout() {
   const active = current === 'tribunais' ? '' : current;
   return (
     <>
-      <PageHeader title="Consultas judiciais" subtitle="Fontes e conectores usados nas buscas e no monitoramento de processos." />
+      <BackLink to={integrationPath()} label="Integrações" />
+      <AdminPageHeader title="Consultas judiciais" subtitle="Fontes e conectores usados nas buscas, no monitoramento de processos e na captura de publicações." />
       <div className="mb-5">
         <Tabs
           ariaLabel="Seções das consultas judiciais"

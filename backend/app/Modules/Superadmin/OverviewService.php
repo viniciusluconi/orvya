@@ -16,7 +16,6 @@ use App\Core\Support\Js;
 use App\Core\Support\Pagination;
 use App\Models\AuditLog;
 use App\Models\FeatureFlag;
-use App\Models\OpsAlertRule;
 use App\Models\OutboundMessage;
 use App\Models\Plan;
 use App\Models\PlatformInvoice;
@@ -32,17 +31,14 @@ use App\Modules\Subscription\BillingUtil;
 use App\Modules\Subscription\MetricsService;
 use App\Modules\Tenants\PlanLimitsService;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Redis;
 use Throwable;
 
-/** Dashboard, busca, limites, auditoria e sistema do painel. */
+/** Painel, busca, limites, atividades e e-mails da plataforma. */
 class OverviewService
 {
     private const LIMIT_KEYS = ['maxUsers', 'storageBytes', 'monitoredLawsuits', 'publicationNames'];
-
-    public const RUNNABLE_JOBS = ['asaas.reconcile', 'asaas.reconcile.tenants', 'subscriptions.dunning', 'subscriptions.applyScheduled', 'trial.expire', 'limits.expire', 'platform.metrics.snapshot', 'exports.cleanup', 'asaas.keepalive', 'asaas.webhook.sweep', 'asaas.webhook.register'];
-
-    private const FINANCIAL_JOBS = '/^(asaas\.|subscriptions\.|trial\.|limits\.)/';
 
     private const PAID = ['CONFIRMED', 'RECEIVED', 'RECEIVED_IN_CASH'];
 
@@ -130,26 +126,28 @@ class OverviewService
         return ['mode' => $this->asaas()->platformConfig()['mode']];
     }
 
+    /** Painel de quem não tem acesso total: indicadores das próprias áreas, serviços e integrações que pode ver. */
     private function scopedDashboard(array $access): array
     {
         $cards = [];
         if (Permissions::hasPlatformArea($access, 'CLIENTS')) {
-            $cards[] = ['label' => 'Escritórios ativos', 'value' => Tenant::admin()->whereNull('deletedAt')->whereIn('status', ['ACTIVE', 'PAST_DUE'])->count(), 'link' => '/superadmin/tenants?status=ACTIVE,PAST_DUE'];
-            $cards[] = ['label' => 'Avaliações terminando em 7 dias', 'value' => Tenant::admin()->whereNull('deletedAt')->where('status', 'TRIAL')->where('trialEndsAt', '>=', Carbon::now())->where('trialEndsAt', '<=', Carbon::now()->addDays(7))->count(), 'link' => '/superadmin/tenants?trialExpiring=1'];
+            $cards[] = ['label' => 'Escritórios ativos', 'value' => Tenant::admin()->whereNull('deletedAt')->whereIn('status', ['ACTIVE', 'PAST_DUE'])->count(), 'link' => '/superadmin/accounts?status=ACTIVE'];
+            $cards[] = ['label' => 'Avaliações terminando em 7 dias', 'value' => Tenant::admin()->whereNull('deletedAt')->where('status', 'TRIAL')->where('trialEndsAt', '>=', Carbon::now())->where('trialEndsAt', '<=', Carbon::now()->addDays(7))->count(), 'link' => '/superadmin/accounts?status=trialExpiring'];
         }
         if (Permissions::hasPlatformArea($access, 'BILLING')) {
             $overdue = (float) PlatformInvoice::admin()->where('status', 'OVERDUE')->sum('value');
-            $cards[] = ['label' => 'Pagamentos vencidos', 'value' => 'R$ '.str_replace('.', ',', number_format($overdue, 2, '.', '')), 'link' => '/superadmin/invoices?status=OVERDUE'];
-            $cards[] = ['label' => 'Contratações aguardando pagamento ou emissão', 'value' => Subscription::admin()->where('status', 'PENDING_PAYMENT')->whereHas('tenant', static fn ($t) => $t->whereNull('deletedAt'))->count(), 'link' => '/superadmin/subscriptions?status=PENDING_PAYMENT'];
+            $cards[] = ['label' => 'Pagamentos vencidos', 'value' => 'R$ '.str_replace('.', ',', number_format($overdue, 2, '.', '')), 'link' => '/superadmin/billing?status=OVERDUE'];
+            $cards[] = ['label' => 'Contratações aguardando pagamento ou emissão', 'value' => Subscription::admin()->where('status', 'PENDING_PAYMENT')->whereHas('tenant', static fn ($t) => $t->whereNull('deletedAt'))->count(), 'link' => '/superadmin/billing?tab=subscriptions&status=PENDING_PAYMENT'];
         }
-        if (Permissions::hasPlatformArea($access, 'PLATFORM')) {
-            $cards[] = ['label' => 'Conexões e notificações', 'value' => 'Verificar integrações', 'link' => '/superadmin/integrations'];
-        }
+        $out = ['scoped' => true, 'cards' => $cards, 'version' => $this->version(), 'maintenance' => $this->maintenance()];
         if (Permissions::hasPlatformArea($access, 'OPERATIONS')) {
-            $cards[] = ['label' => 'Disponibilidade', 'value' => 'Verificar funcionamento', 'link' => '/superadmin/system'];
+            $out['services'] = $this->services();
+        }
+        if (Permissions::hasPlatformArea($access, 'PLATFORM') || Permissions::hasPlatformArea($access, 'OPERATIONS')) {
+            $out['integrations'] = $this->integrationStatuses();
         }
 
-        return ['scoped' => true, 'cards' => $cards];
+        return $out;
     }
 
     private static function attempt(callable $fn, mixed $fallback): mixed
@@ -198,12 +196,6 @@ class OverviewService
             $code = $r->subscription->plan->code;
             $byPlan[$code] = BillingUtil::round2(($byPlan[$code] ?? 0) + (float) $r->value);
         }
-        $agent = $this->cfg->agentGet('/v1/metrics/current', 2500);
-        $m = $agent['data'] ?? [];
-        $mounts = $m['mounts'] ?? [];
-        $root = collect($mounts)->firstWhere('mount', '/') ?? ($mounts[0] ?? null);
-        // OpsAlertRule pertence ao módulo Ops; sem a tabela, `alertsFiring` fica nulo como no original.
-        $alertsFiring = self::attempt(static fn () => OpsAlertRule::admin()->where('state', 'FIRING')->count(), null);
         $failedWebhooks = WebhookEvent::admin()->where('status', 'FAILED')->count();
         $openRecon = ReconciliationItem::admin()->where('status', 'OPEN')->count();
         $jobCounts = self::attempt(fn () => $this->jobs->counts(), ['failed' => 0]);
@@ -211,13 +203,18 @@ class OverviewService
         $pendingExports = TenantExport::admin()->whereIn('status', ['QUEUED', 'RUNNING'])->count();
         $purgeSoon = Tenant::admin()->whereNotNull('deletedAt')->whereNull('purgedAt')->count();
         $recent = AuditLog::admin()->whereIn('actorRole', ['SUPER_ADMIN', 'SUPPORT'])->orderBy('createdAt', 'desc')->limit(10)->get();
+        $failedMail = OutboundMessage::admin()->where('channel', 'EMAIL')->where('status', 'FAILED')->count();
+        $integrations = $this->integrationStatuses();
+        $integrationErrors = array_values(array_filter($integrations, static fn ($i) => $i['status'] === 'error'));
         $pending = array_values(array_filter(array_merge([
-            ['kind' => 'webhooks', 'label' => 'Notificações de pagamento com falha', 'count' => $failedWebhooks, 'link' => '/superadmin/billing/webhooks?status=FAILED'],
-            ['kind' => 'reconciliation', 'label' => 'Diferenças em aberto na conferência com o provedor', 'count' => $openRecon, 'link' => '/superadmin/billing/reconciliation'],
-            ['kind' => 'jobs', 'label' => 'Tarefas em segundo plano com falha', 'count' => (int) ($jobCounts['failed'] ?? 0), 'link' => '/superadmin/system'],
-            ['kind' => 'exports', 'label' => 'Exportações em andamento', 'count' => $pendingExports, 'link' => '/superadmin/tenants?includeDeleted=1'],
-            ['kind' => 'purge', 'label' => 'Escritórios aguardando exclusão definitiva', 'count' => $purgeSoon, 'link' => '/superadmin/tenants?includeDeleted=1'],
-        ], $smtp ? [] : [['kind' => 'smtp', 'label' => 'E-mail não configurado: convites e redefinições de senha não serão enviados', 'count' => 1, 'link' => '/superadmin/integrations']]), static fn ($p) => $p['count'] > 0));
+            ['kind' => 'webhooks', 'label' => 'Notificações de pagamento com falha', 'count' => $failedWebhooks, 'link' => '/superadmin/billing?tab=reconciliation&section=webhooks&status=FAILED'],
+            ['kind' => 'reconciliation', 'label' => 'Diferenças em aberto na conferência com o provedor', 'count' => $openRecon, 'link' => '/superadmin/billing?tab=reconciliation&section=items'],
+            ['kind' => 'jobs', 'label' => 'Tarefas em segundo plano com falha', 'count' => (int) ($jobCounts['failed'] ?? 0), 'link' => '/superadmin', 'action' => 'retryFailedJobs'],
+            ['kind' => 'mail', 'label' => 'E-mails que não foram entregues', 'count' => $failedMail, 'link' => '/superadmin/integrations/smtp'],
+            ['kind' => 'exports', 'label' => 'Exportações em andamento', 'count' => $pendingExports, 'link' => '/superadmin/accounts?status=deleted'],
+            ['kind' => 'purge', 'label' => 'Escritórios aguardando exclusão definitiva', 'count' => $purgeSoon, 'link' => '/superadmin/accounts?status=deleted'],
+            ['kind' => 'integrations', 'label' => 'Integrações com erro no último teste', 'count' => count($integrationErrors), 'link' => '/superadmin/integrations'],
+        ], $smtp ? [] : [['kind' => 'smtp', 'label' => 'E-mail não configurado: convites e redefinições de senha não serão enviados', 'count' => 1, 'link' => '/superadmin/integrations/smtp']]), static fn ($p) => $p['count'] > 0));
         $pastDueAndSusp = $c('PAST_DUE') + $c('SUSPENDED');
         $current = $bm['current'];
         $result = [
@@ -238,13 +235,16 @@ class OverviewService
             'tenantsByStatus' => array_map(static fn ($s) => ['status' => $s, 'count' => $c($s)], ['TRIAL', 'ACTIVE', 'PAST_DUE', 'SUSPENDED', 'CANCELED']),
             'newVsCanceled' => array_map(static fn ($mo) => ['month' => $mo, 'created' => $createdRows->filter(static fn ($r) => self::monthKey($r->createdAt) === $mo)->count(), 'canceled' => $canceledRows->filter(static fn ($r) => $r->canceledAt && self::monthKey($r->canceledAt) === $mo)->count()], $months),
             'revenueByPlan' => array_map(static fn ($plan, $value) => ['plan' => $plan, 'value' => $value], array_keys($byPlan), array_values($byPlan)),
-            'health' => [
-                'agent' => $agent['ok']
-                    ? ['online' => true, 'seenAt' => Carbon::now(), 'cpuPct' => $m['cpuPct'] ?? null, 'memPct' => ! empty($m['mem']['total']) ? BillingUtil::round2($m['mem']['used'] / $m['mem']['total'] * 100) : null, 'diskPct' => ! empty($root['total']) ? BillingUtil::round2($root['used'] / $root['total'] * 100) : null]
-                    : ['online' => false, 'seenAt' => null, 'error' => $agent['error'] ?? 'agente offline'],
-                'alertsFiring' => $alertsFiring,
+            'commercial' => [
+                'newThisMonth' => Tenant::admin()->where('createdAt', '>=', $monthStart)->count(),
+                'canceledThisMonth' => Tenant::admin()->where('canceledAt', '>=', $monthStart)->count(),
+                'revenueByPlan' => array_map(static fn ($plan, $value) => ['plan' => $plan, 'value' => $value], array_keys($byPlan), array_values($byPlan)),
             ],
             'pending' => $pending,
+            'services' => $this->services(),
+            'integrations' => $integrations,
+            'version' => $this->version(),
+            'maintenance' => $this->maintenance(),
             'recentAudit' => SuperadminUtil::auditItems($recent),
             'smtpConfigured' => (bool) $smtp,
             'billingMode' => $this->asaas()->platformConfig()['mode'],
@@ -384,63 +384,6 @@ class OverviewService
         );
     }
 
-    private function migrationsDir(): ?array
-    {
-        $dirs = glob(database_path('sql/migrations/*'), GLOB_ONLYDIR);
-
-        return $dirs === false ? null : array_map('basename', $dirs);
-    }
-
-    public function system(): array
-    {
-        $db = Db::admin();
-        $pgVersion = self::attempt(static fn () => $db->selectOne('SELECT version() AS version')->version, null);
-        $redisInfo = self::attempt(static fn () => Redis::connection()->info('server'), []);
-        $redisVersion = is_array($redisInfo) ? ($redisInfo['redis_version'] ?? $redisInfo['Server']['redis_version'] ?? null) : null;
-        $applied = self::attempt(static fn () => $db->select('SELECT migration_name, finished_at, started_at FROM "_prisma_migrations" ORDER BY started_at'), []);
-        $local = $this->migrationsDir();
-        $finished = array_map(static fn ($a) => $a->migration_name, array_filter($applied, static fn ($a) => $a->finished_at));
-        $pending = $local !== null ? count(array_diff($local, $finished)) : 0;
-        $size = self::attempt(static fn () => (int) $db->selectOne('SELECT pg_database_size(current_database()) AS size')->size, null);
-        $tables = self::attempt(static fn () => $db->select('SELECT relname AS name, pg_total_relation_size(relid) AS size FROM pg_catalog.pg_statio_user_tables ORDER BY pg_total_relation_size(relid) DESC LIMIT 10'), []);
-        $conns = self::attempt(static fn () => $db->selectOne("SELECT (SELECT count(*) FROM pg_stat_activity) AS active, current_setting('max_connections') AS max"), null);
-        $ping = static fn (callable $fn) => self::attempt(static function () use ($fn) {
-            $fn();
-
-            return true;
-        }, false);
-
-        return [
-            'version' => [
-                'app' => config('orvya.app_version'), 'gitSha' => substr((string) config('orvya.git_sha'), 0, 7),
-                'node' => null, 'nest' => null, 'prisma' => null, 'php' => PHP_VERSION, 'laravel' => app()->version(),
-                'postgres' => $pgVersion, 'redis' => $redisVersion,
-            ],
-            'migrations' => ['applied' => array_map(static fn ($a) => ['name' => $a->migration_name, 'finishedAt' => $a->finished_at ? Carbon::parse($a->finished_at, 'UTC') : null, 'durationMs' => $a->finished_at ? Carbon::parse($a->started_at, 'UTC')->diffInMilliseconds(Carbon::parse($a->finished_at, 'UTC')) : null], $applied), 'pending' => $pending, 'local' => $local !== null ? count($local) : null],
-            'database' => ['sizeBytes' => $size, 'tables' => array_map(static fn ($t) => ['name' => $t->name, 'sizeBytes' => (int) $t->size], $tables), 'connections' => $conns ? ['active' => (int) $conns->active, 'max' => (int) $conns->max] : null],
-            'health' => [
-                'api' => true,
-                'worker' => self::attempt(fn () => (bool) array_filter($this->runtime->members(), static fn ($m) => $m['role'] === 'worker'), null),
-                'database' => $ping(static fn () => $db->select('SELECT 1')),
-                'redis' => $ping(static fn () => Redis::connection()->ping()),
-                'storage' => $this->storage->ping(),
-                'smtp' => (bool) $this->mail->smtpSettings(),
-            ],
-            'maintenance' => $this->settings->get('maintenance', ['enabled' => false]) ?? ['enabled' => false],
-        ];
-    }
-
-    public function queues(): array
-    {
-        $counts = $this->jobs->counts();
-        $failed = array_slice(self::attempt(fn () => $this->jobs->records('failed'), []), 0, 20);
-
-        return [
-            'queues' => [array_merge(['name' => 'orvya'], $counts)],
-            'failedJobs' => array_map(static fn ($j) => ['id' => $j['id'], 'name' => $j['name'], 'failedReason' => $j['failedReason'] ?? null, 'finishedOn' => $j['finishedOn'] ?? null, 'attemptsMade' => $j['attemptsMade'] ?? 0], $failed),
-        ];
-    }
-
     private function queueOr404(string $name): void
     {
         if ($name !== 'orvya') {
@@ -464,58 +407,6 @@ class OverviewService
         $this->audit->log(['action' => 'system.queue.retry', 'entity' => 'Queue', 'entityId' => $name, 'tenantId' => null, 'after' => ['retried' => $n]]);
 
         return ['retried' => $n];
-    }
-
-    public function cleanCompleted(string $name): array
-    {
-        $this->queueOr404($name);
-        $removed = 0;
-        foreach (array_slice($this->jobs->records('completed'), 0, 10000) as $job) {
-            $this->jobs->forget($job['id']);
-            $removed++;
-        }
-        $this->audit->log(['action' => 'system.queue.clean', 'entity' => 'Queue', 'entityId' => $name, 'tenantId' => null, 'after' => ['removed' => $removed]]);
-
-        return ['removed' => $removed];
-    }
-
-    private function canRunJob(string $name): bool
-    {
-        $c = Ctx::get();
-
-        return ! preg_match(self::FINANCIAL_JOBS, $name) || Permissions::hasPlatformPermission($c->platformRole, 'platform.billing.write', ['platformAreas' => $c->platformAreas ?? [], 'isPrimarySuperAdmin' => $c->isPrimarySuperAdmin]);
-    }
-
-    public function jobsList(): array
-    {
-        $crons = $this->jobs->listCrons();
-        $names = array_column($crons, 'name');
-        $runs = AuditLog::admin()->where('action', 'system.job.run')->orderBy('createdAt', 'desc')->limit(200)->get();
-        $extra = array_map(static fn ($name) => ['name' => $name, 'pattern' => null], array_values(array_diff(self::RUNNABLE_JOBS, $names)));
-
-        return array_map(function ($c) use ($runs) {
-            $last = $runs->firstWhere('entityId', $c['name']);
-            $after = (array) ($last?->after ?? []);
-
-            return ['name' => $c['name'], 'pattern' => $c['pattern'], 'runnable' => in_array($c['name'], self::RUNNABLE_JOBS, true) && $this->canRunJob($c['name']), 'lastManualRun' => $last ? ['id' => $last->id, 'at' => $last->createdAt, 'ok' => $after['ok'] ?? null, 'durationMs' => $after['durationMs'] ?? null] : null];
-        }, array_merge($crons, $extra));
-    }
-
-    public function jobRun(string $id): array
-    {
-        $receipt = AuditLog::admin()->where('id', $id)->where('action', 'system.job.run')->whereNull('tenantId')->first();
-        if (! $receipt) {
-            throw Errors::notFound('Execução não encontrada.');
-        }
-        $outcome = (array) ($receipt->after ?? []);
-        $out = ['id' => $receipt->id, 'name' => $receipt->entityId, 'finishedAt' => $receipt->createdAt, 'status' => ! empty($outcome['ok']) ? 'SUCCEEDED' : 'FAILED'];
-        foreach (['durationMs', 'error'] as $key) {
-            if (array_key_exists($key, $outcome)) {
-                $out[$key] = $outcome[$key];
-            }
-        }
-
-        return $out;
     }
 
     /** E-mails da plataforma, sem o conteúdo: ele pode trazer links de acesso. */
@@ -564,29 +455,81 @@ class OverviewService
         return ['queued' => true];
     }
 
-    public function runJob(string $name): array
+    /** Situação resumida dos serviços de que o aplicativo depende (sem inventário de infraestrutura). */
+    public function services(): array
     {
-        if (! in_array($name, self::RUNNABLE_JOBS, true)) {
-            throw Errors::rule('JOB_NOT_ALLOWED', 'Esta tarefa não pode ser executada manualmente.');
-        }
-        if (! $this->canRunJob($name)) {
-            throw Errors::forbidden('É necessário acesso de alteração comercial para executar esta tarefa financeira.');
-        }
-        $started = Js::now();
-        $ok = true;
-        $result = null;
-        $error = null;
-        try {
-            $result = $this->jobs->runNow($name, []);
-        } catch (Throwable $e) {
-            $ok = false;
-            $error = $e->getMessage();
-            if (str_contains($error, 'Job desconhecido')) {
-                throw Errors::notFound('Esta tarefa não existe nesta versão do sistema.');
-            }
-        }
-        $receipt = $this->audit->log(['action' => 'system.job.run', 'entity' => 'Job', 'entityId' => $name, 'tenantId' => null, 'after' => ['ok' => $ok, 'durationMs' => Js::now() - $started, 'error' => $error]]);
+        $db = Db::admin();
+        $ping = static fn (callable $fn) => self::attempt(static function () use ($fn) {
+            $fn();
 
-        return ['jobId' => $receipt->id, 'status' => $ok ? 'SUCCEEDED' : 'FAILED', 'finishedAt' => $receipt->createdAt, 'ok' => $ok, 'result' => $result, 'error' => $error];
+            return true;
+        }, false);
+        $workers = self::attempt(fn () => count(array_filter($this->runtime->members(), static fn ($m) => $m['role'] === 'worker')), null);
+        $counts = self::attempt(fn () => $this->jobs->counts(), []);
+        $failed = (int) ($counts['failed'] ?? 0);
+        $waiting = (int) ($counts['waiting'] ?? 0) + (int) ($counts['delayed'] ?? 0);
+        $lastCron = self::attempt(function () {
+            $names = array_column($this->jobs->listCrons(), 'name');
+            $values = $names ? Redis::connection()->client()->mget(array_map(static fn ($n) => 'crons:last:'.$n, $names)) : [];
+
+            return max(array_map('intval', array_filter((array) $values)) ?: [0]);
+        }, 0);
+        $smtp = $this->mail->smtpSettings();
+        $failedMail = OutboundMessage::admin()->where('channel', 'EMAIL')->where('status', 'FAILED')->count();
+        $storage = $this->storage->ping();
+        $engine = self::attempt(static fn () => Http::timeout(3)->get(rtrim((string) config('orvya.engine.url'), '/').'/health')->successful(), false);
+        $ago = static fn (int $ts) => $ts ? Carbon::createFromTimestamp($ts)->locale('pt_BR')->diffForHumans() : null;
+
+        return [
+            ['key' => 'api', 'label' => 'Aplicativo e API', 'status' => 'ok', 'detail' => 'Respondendo', 'link' => null],
+            ['key' => 'database', 'label' => 'Banco de dados', 'status' => $ping(static fn () => $db->select('SELECT 1')) ? 'ok' : 'error', 'detail' => 'PostgreSQL com isolamento por escritório', 'link' => null],
+            ['key' => 'redis', 'label' => 'Filas e cache (Redis)', 'status' => $ping(static fn () => Redis::connection()->ping()) ? 'ok' : 'error', 'detail' => 'Sessões de fila, agendamentos e tempo real', 'link' => null],
+            ['key' => 'worker', 'label' => 'Tarefas em segundo plano', 'status' => $workers === 0 ? 'error' : ($failed > 0 ? 'warning' : 'ok'), 'detail' => ($workers === null ? 'Workers sem sinal' : "$workers worker(s) ativo(s)")." · $waiting na fila · $failed com falha", 'link' => null],
+            ['key' => 'scheduler', 'label' => 'Agendamentos', 'status' => $lastCron && time() - $lastCron < 300 ? 'ok' : 'error', 'detail' => $lastCron ? 'Último agendamento '.$ago($lastCron) : 'Nenhum agendamento registrado', 'link' => null],
+            ['key' => 'storage', 'label' => 'Armazenamento de arquivos', 'status' => $storage ? 'ok' : 'error', 'detail' => ($this->storage->target()['source'] ?? '') === 'settings' ? 'Amazon S3 (configurado no painel)' : 'MinIO da instalação', 'link' => '/superadmin/integrations/storage'],
+            ['key' => 'mail', 'label' => 'Envio de e-mails', 'status' => ! $smtp ? 'off' : ($failedMail > 0 ? 'warning' : 'ok'), 'detail' => ! $smtp ? 'Não configurado' : (($smtp['source'] ?? '') === 'env' ? 'Servidor definido no .env' : 'Servidor definido no painel').($failedMail ? " · $failedMail com falha" : ''), 'link' => '/superadmin/integrations/smtp'],
+            ['key' => 'engine', 'label' => 'Documentos e conectores judiciais', 'status' => $engine ? 'ok' : 'error', 'detail' => $engine ? 'Serviço de documentos e consultas respondendo' : 'Serviço de documentos e consultas sem resposta', 'link' => null],
+        ];
+    }
+
+    /** Situação de cada integração visível para o usuário, no formato curto do Painel. */
+    public function integrationStatuses(): array
+    {
+        $map = ['active' => 'ok', 'env' => 'ok', 'simulated' => 'warning', 'untested' => 'warning', 'partial' => 'warning', 'error' => 'error', 'off' => 'off'];
+
+        return array_map(static fn ($i) => ['key' => $i['key'], 'label' => $i['name'], 'status' => $map[$i['state']] ?? 'off', 'detail' => $i['stateLabel'].($i['detail'] ? ' · '.$i['detail'] : ''), 'link' => '/superadmin/integrations/'.$i['key']], self::attempt(static fn () => app(IntegrationsOverviewService::class)->overview()['items'], []));
+    }
+
+    /** Versão em execução (definida na publicação) e a informada ao aplicativo. */
+    public function version(): array
+    {
+        return [
+            'app' => config('orvya.app_version'),
+            'release' => $this->settings->get(SettingsService::APP_VERSION_SETTING_KEY)['version'] ?? null,
+            'gitSha' => substr((string) config('orvya.git_sha'), 0, 7) ?: null,
+            'environment' => app()->environment(),
+        ];
+    }
+
+    public function maintenance(): array
+    {
+        $m = (array) ($this->settings->get('maintenance', ['enabled' => false]) ?? []);
+
+        return ['enabled' => (bool) ($m['enabled'] ?? false), 'message' => $m['message'] ?? null];
+    }
+
+    /** Indicadores de Atividades: eventos de hoje e da semana, pessoas ativas, exclusões e acessos de atendimento. */
+    public function auditStats(): array
+    {
+        $today = Carbon::parse(BillingUtil::todaySP().'T00:00:00-03:00')->utc();
+        $base = static fn () => AuditLog::admin();
+
+        return [
+            'today' => $base()->where('createdAt', '>=', $today)->count(),
+            'last7d' => $base()->where('createdAt', '>=', Carbon::now()->subDays(7))->count(),
+            'people30d' => (int) $base()->where('createdAt', '>=', Carbon::now()->subDays(30))->whereNotNull('actorId')->distinct()->count('actorId'),
+            'deletions7d' => $base()->where('createdAt', '>=', Carbon::now()->subDays(7))->where(static fn ($w) => $w->where('action', 'like', '%.delete')->orWhere('action', 'like', '%.remove')->orWhere('action', 'like', '%.purge'))->count(),
+            'impersonations30d' => $base()->where('createdAt', '>=', Carbon::now()->subDays(30))->where('action', 'tenant.impersonate.start')->count(),
+        ];
     }
 }

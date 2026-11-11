@@ -115,11 +115,6 @@ class SearchApiService
         return $this->call('coverage');
     }
 
-    public function reference(): mixed
-    {
-        return $this->call('reference');
-    }
-
     public function captcha(string $period): mixed
     {
         return $this->call('captcha', [$period]);

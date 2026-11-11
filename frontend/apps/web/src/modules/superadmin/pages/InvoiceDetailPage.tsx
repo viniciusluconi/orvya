@@ -12,6 +12,7 @@ import { ErrorCard, StatusBadge, TenantLink, useSaPerms } from '../ui';
 import { canSimulate, InvoiceActionModal, type InvoiceAction } from '../billing/InvoiceActions';
 import { billingTypeLabel, CopyButton, OPEN_STATUSES, webhookEventLabel, type Invoice } from '../billing/shared';
 import { cycleLabel } from '../format';
+import { billingPath } from '../paths';
 
 // Detalhe da fatura — doc 06 §A.9.4.
 
@@ -32,7 +33,7 @@ export default function InvoiceDetailPage() {
     refetchInterval: (query) => query.state.data && OPEN_STATUSES.includes(query.state.data.invoice.status) ? 5000 : false,
   });
   const back = (
-    <Link to="/superadmin/invoices" className="row mb-3">
+    <Link to={billingPath('invoices')} className="row mb-3">
       <Icon name="arrow_back" size={14} /> Cobranças
     </Link>
   );
@@ -138,7 +139,7 @@ export default function InvoiceDetailPage() {
                   <div className="row">
                     <span>{t.kind === 'WEBHOOK' ? webhookEventLabel(t.label) : t.label}</span>
                     {t.status && <StatusBadge kind="webhook" status={t.status} />}
-                    {t.eventId && <Link to={`/superadmin/billing/webhooks?eventId=${t.eventId}`}>Ver notificação</Link>}
+                    {t.eventId && <Link to={billingPath('reconciliation', { section: 'webhooks', eventId: t.eventId })}>Ver notificação</Link>}
                   </div>
                 </li>
               ))}

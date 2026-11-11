@@ -53,12 +53,10 @@ x-php-env: &php-env
   ASAAS_SIMULATION_ENABLED: ${ASAAS_SIMULATION_ENABLED:-true}
   GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
   GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
-  OPS_AGENT_URL: ${OPS_AGENT_URL:-http://127.0.0.1:7070}
-  OPS_AGENT_HMAC_SECRET: ${OPS_AGENT_HMAC_SECRET:-}
-  OPS_AGENT_HMAC_READ_SECRET: ${OPS_AGENT_HMAC_READ_SECRET:-}
-  OPS_HTTPCHECK_ALLOWED_HOSTS: ${OPS_HTTPCHECK_ALLOWED_HOSTS:-}
-  CLI_MAX_TABS: ${CLI_MAX_TABS:-8}
-  CLI_MAX_CONNECTIONS: ${CLI_MAX_CONNECTIONS:-16}
+  # Revisões por IA e GitHub (Super Admin › Integrações): em branco, valem as credenciais salvas no painel.
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  CLAUDE_CODE_OAUTH_TOKEN: ${CLAUDE_CODE_OAUTH_TOKEN:-}
+  GITHUB_TOKEN: ${GITHUB_TOKEN:-}
   COURT_BROWSER_URL: http://court-browser:3200
   ENGINE_URL: http://engine:3300
   ENGINE_TOKEN: ${ENGINE_TOKEN}
@@ -228,7 +226,7 @@ services:
       retries: 10
     networks: [internal]
 
-  # Serviço especializado em Node: PDFs e DOCX, imagens, OCR, conectores judiciais e terminal do Super Admin.
+  # Serviço especializado em Node: PDFs e DOCX, imagens, OCR e conectores judiciais.
   engine:
     build:
       context: .
@@ -246,9 +244,6 @@ services:
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
       REDIS_KEY_PREFIX: 'orvya_php:'
       COURT_BROWSER_URL: http://court-browser:3200
-      CLI_SSH_CONFIG: /run/orvya-cli/connection.json
-      CLI_MAX_TABS: ${CLI_MAX_TABS:-8}
-      CLI_MAX_CONNECTIONS: ${CLI_MAX_CONNECTIONS:-16}
       APP_URL: ${APP_URL:-http://localhost:8088}
     depends_on:
       postgres: { condition: service_healthy }
@@ -276,11 +271,184 @@ services:
     mem_limit: ${COURT_BROWSER_MEM_LIMIT:-1280m}
     networks: [internal]
 
+  # ---------------------------------------------------------------- revisões por IA (perfil "review")
+  # Executor das revisões e das operações de Git do Super Admin: roda o código da própria imagem, enxerga o
+  # repositório em /workspace e fala com a Anthropic e o GitHub. Sobe com: docker compose --profile review up -d
+  reviewer:
+    <<: *backend
+    profiles: [review]
+    build:
+      context: .
+      dockerfile: infra/docker/backend.Dockerfile
+      target: reviewer
+      args:
+        COMPOSER_DEV: ${COMPOSER_DEV:-1}
+        INSTALL_CLAUDE_CODE: ${INSTALL_CLAUDE_CODE:-1}
+        CLAUDE_CODE_VERSION: ${CLAUDE_CODE_VERSION:-stable}
+    image: orvya-php/reviewer:${APP_VERSION:-1.0.2}
+    restart: unless-stopped
+    command: ["php", "artisan", "orvya:reviews-worker"]
+    stop_grace_period: 30s
+    environment:
+      <<: *php-env
+      REVIEW_WORKSPACE: /workspace
+      REVIEW_CHECKS_DIR: /var/lib/orvya/review-checks
+      REVIEW_STATE_DIR: /var/lib/orvya/review-state
+    volumes:
+      - database-control:/var/lib/orvya/database
+      - .:/workspace
+      - review-checks:/var/lib/orvya/review-checks
+      - review-state:/var/lib/orvya/review-state
+    depends_on:
+      setup: { condition: service_completed_successfully }
+
+  # Verificações das revisões (scripts/checks.sh): sem o repositório montado, sem os segredos da aplicação e sem
+  # rede externa. Recebe a cópia dos arquivos permitidos a cada pedido e testa com os serviços de teste abaixo.
+  review-checks:
+    profiles: [review]
+    build:
+      context: .
+      dockerfile: infra/docker/backend.Dockerfile
+      target: checks
+    image: orvya-php/review-checks:${APP_VERSION:-1.0.2}
+    restart: unless-stopped
+    environment:
+      APP_KEY: base64:b3J2eWEtY2hlY2tzLW9ubHktYXBwLWtleS0zMmJ5dGU=
+      SESSION_SECRET: orvya-checks-only-session-secret
+      ENCRYPTION_KEY: b3J2eWEtY2hlY2tzLW9ubHktZW5jcnlwdGlvbi1rZXk=
+      DB_HOST: checks-postgres
+      DB_PORT: 5432
+      DB_DATABASE: orvya_test
+      DB_SSLMODE: disable
+      APP_DB_USER: orvya_app
+      APP_DB_PASSWORD: checks-only
+      ADMIN_DB_USER: orvya_admin
+      ADMIN_DB_PASSWORD: checks-only
+      OWNER_DB_USER: orvya
+      OWNER_DB_PASSWORD: checks-only
+      REDIS_HOST: checks-redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: checks-only
+      S3_ENDPOINT: http://checks-minio:9000
+      S3_REGION: us-east-1
+      S3_BUCKET: orvya-test-files
+      S3_ACCESS_KEY: orvya
+      S3_SECRET_KEY: checks-only-minio
+      SMTP_HOST: checks-mailpit
+      SMTP_PORT: 1025
+      SMTP_FROM: Orvya <nao-responda@orvya.local>
+      # Os testes de concorrência real sobem um servidor PHP próprio: os mesmos valores forçados no phpunit.xml.
+      APP_URL: http://localhost:5173
+      ASAAS_API_KEY: ''
+      ASAAS_SIMULATION_ENABLED: 'true'
+      ASAAS_WEBHOOK_TOKEN: orvya-synthetic-webhook-token-for-tests-only
+      ENGINE_URL: http://checks-engine:3300
+      COURT_BROWSER_URL: http://court-browser.invalid:3200
+      ENGINE_TOKEN: orvya-checks-only-engine-token
+      REALTIME_TOKEN: orvya-checks-only-realtime-token
+      REVIEW_CHECK_TIMEOUT: ${REVIEW_CHECK_TIMEOUT:-3600}
+    volumes:
+      - review-checks:/var/lib/orvya/review-checks
+    mem_limit: ${REVIEW_CHECKS_MEM_LIMIT:-4g}
+    depends_on:
+      checks-postgres: { condition: service_healthy }
+      checks-redis: { condition: service_healthy }
+      checks-minio: { condition: service_healthy }
+      checks-engine: { condition: service_healthy }
+    networks: [checks]
+
+  # Engine (PDF, DOCX, relatórios) para os testes do backend que geram documentos de verdade.
+  checks-engine:
+    profiles: [review]
+    build:
+      context: .
+      dockerfile: infra/docker/engine.Dockerfile
+    image: orvya-php/engine:${APP_VERSION:-1.0.2}
+    restart: unless-stopped
+    init: true
+    environment:
+      PORT: 3300
+      ENGINE_TOKEN: orvya-checks-only-engine-token
+      ENCRYPTION_KEY: b3J2eWEtY2hlY2tzLW9ubHktZW5jcnlwdGlvbi1rZXk=
+      DATABASE_ADMIN_URL: postgresql://orvya_admin:checks-only@checks-postgres:5432/orvya_test?sslmode=disable&connection_limit=3
+      REDIS_URL: redis://:checks-only@checks-redis:6379/0
+      REDIS_KEY_PREFIX: 'orvya_test:'
+      COURT_BROWSER_URL: http://court-browser.invalid:3200
+      APP_URL: http://localhost:5173
+    depends_on:
+      checks-postgres: { condition: service_healthy }
+      checks-redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3300/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    networks: [checks]
+
+  checks-postgres:
+    profiles: [review]
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: orvya
+      POSTGRES_PASSWORD: checks-only
+      POSTGRES_DB: orvya
+      APP_DB_PASSWORD: checks-only
+      ADMIN_DB_PASSWORD: checks-only
+    volumes:
+      - ./infra/postgres/01-roles.sh:/docker-entrypoint-initdb.d/01-roles.sh:ro
+    tmpfs: ['/var/lib/postgresql/data:size=1g']
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U orvya -d orvya_test"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    networks: [checks]
+
+  checks-redis:
+    profiles: [review]
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--requirepass", "checks-only", "--save", ""]
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=checks-only redis-cli ping | grep PONG"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [checks]
+
+  checks-minio:
+    profiles: [review]
+    image: cgr.dev/chainguard/minio@sha256:090010a3f73f6aa2dff606c61cd0de3640b22748abe19f4e48cce6dc9de7a53f
+    restart: unless-stopped
+    command: ["server", "/data"]
+    environment:
+      MINIO_ROOT_USER: orvya
+      MINIO_ROOT_PASSWORD: checks-only-minio
+    tmpfs: ['/data:size=512m']
+    healthcheck:
+      test: ["CMD", "/bin/bash", "-c", "echo > /dev/tcp/127.0.0.1/9000"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [checks]
+
+  checks-mailpit:
+    profiles: [review]
+    image: axllent/mailpit:v1.21
+    restart: unless-stopped
+    networks: [checks]
+
 networks:
   internal:
+  # Sem saída externa: só as verificações e os serviços de teste.
+  checks:
+    internal: true
 
 volumes:
   pgdata:
   redisdata:
   miniodata:
   database-control:
+  review-checks:
+  review-state:

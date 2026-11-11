@@ -23,7 +23,7 @@ export function AvailabilitySummary() {
             </Disclosure>
           </div>
         )}
-        {perms.canOperations && <Link to="/superadmin/api-buscas">Configuração técnica das consultas</Link>}
+        {perms.canOperations && <Link to="/superadmin/integrations/courts">Configuração técnica das consultas</Link>}
       </Card>
       <Card title="Índices dos cálculos">
         {indices.isError ? <ErrorCard error={indices.error} onRetry={indices.refetch} /> : !indices.data ? <Skeleton /> : (

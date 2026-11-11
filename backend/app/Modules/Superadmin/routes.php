@@ -1,6 +1,5 @@
 <?php
 
-use App\Modules\Superadmin\DatabaseController as D;
 use App\Modules\Superadmin\ImpersonationController as I;
 use App\Modules\Superadmin\NoticesAdminController as NA;
 use App\Modules\Superadmin\NoticesController as N;
@@ -11,6 +10,8 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('superadmin')->group(function () {
     Route::get('tenants', [T::class, 'list']);
+    Route::get('accounts/stats', [T::class, 'stats']);
+    Route::post('tenants/bulk', [T::class, 'bulk']);
     Route::get('tenants/export.csv', [T::class, 'csv']);
     Route::post('tenants', [T::class, 'create']);
     Route::get('tenants/{id}', [T::class, 'detail']);
@@ -43,6 +44,7 @@ Route::prefix('superadmin')->group(function () {
     Route::post('impersonation/end', [I::class, 'end']);
 
     Route::get('users', [U::class, 'list']);
+    Route::post('users/bulk', [U::class, 'bulk']);
     Route::get('users/export.csv', [U::class, 'csv']);
     Route::get('users/{id}', [U::class, 'detail']);
     Route::get('users/{id}/audit', [U::class, 'audit']);
@@ -68,6 +70,8 @@ Route::prefix('superadmin')->group(function () {
     Route::get('settings', [P::class, 'settings']);
     Route::put('settings/{key}', [P::class, 'putSetting']);
     Route::get('integrations', [P::class, 'integrations']);
+    Route::get('integrations/overview', [P::class, 'integrationsOverview']);
+    Route::put('integrations/google/enabled', [P::class, 'googleEnabled']);
     Route::put('integrations/asaas', [P::class, 'saveAsaas']);
     Route::delete('integrations/asaas', [P::class, 'removeAsaas']);
     Route::post('integrations/asaas/test', [P::class, 'testAsaas']);
@@ -82,7 +86,8 @@ Route::prefix('superadmin')->group(function () {
     Route::delete('integrations/storage', [P::class, 'removeStorage']);
     Route::post('integrations/storage/copy', [P::class, 'copyStorage']);
     Route::post('integrations/storage/test', [P::class, 'storageTest']);
-    Route::post('integrations/ops-agent/test', [P::class, 'agentTest']);
+    Route::get('features', [P::class, 'features']);
+    Route::get('features/tenants/{tenantId}', [P::class, 'tenantFeatures']);
     Route::get('feature-flags', [P::class, 'flags']);
     Route::post('feature-flags', [P::class, 'createFlag']);
     Route::patch('feature-flags/{key}', [P::class, 'updateFlag']);
@@ -90,26 +95,14 @@ Route::prefix('superadmin')->group(function () {
     Route::delete('feature-flags/{key}', [P::class, 'deleteFlag']);
     Route::get('limits', [P::class, 'limits']);
     Route::get('audit-logs', [P::class, 'auditLogs']);
+    Route::get('audit-logs/stats', [P::class, 'auditStats']);
     Route::get('audit-logs/export.csv', [P::class, 'auditCsv']);
     Route::get('audit-logs/{id}', [P::class, 'auditLog']);
-    Route::get('system', [P::class, 'system']);
-    Route::get('system/queues', [P::class, 'queues']);
+    // Tarefas com falha: reenfileiradas a partir das pendências do Painel.
     Route::post('system/queues/{name}/retry-failed', [P::class, 'retry']);
-    Route::post('system/queues/{name}/clean-completed', [P::class, 'clean']);
-    Route::get('system/jobs', [P::class, 'jobs']);
-    Route::get('system/job-runs/{id}', [P::class, 'jobRun']);
-    Route::post('system/jobs/{name}/run', [P::class, 'run']);
-    Route::get('system/mail', [P::class, 'mail']);
-    Route::post('system/mail/{id}/retry', [P::class, 'retryMail']);
-
-    Route::get('database', [D::class, 'overview']);
-    Route::post('database/connections', [D::class, 'create']);
-    Route::patch('database/connections/{id}', [D::class, 'update']);
-    Route::delete('database/connections/{id}', [D::class, 'remove']);
-    Route::delete('database/connections/{id}/credentials', [D::class, 'credentials']);
-    Route::post('database/connections/{id}/test', [D::class, 'test']);
-    Route::post('database/connections/{id}/transfer', [D::class, 'transfer']);
-    Route::post('database/operations/{id}/recover', [D::class, 'recover']);
+    // E-mails da plataforma, na integração de e-mail.
+    Route::get('integrations/smtp/messages', [P::class, 'mail']);
+    Route::post('integrations/smtp/messages/{id}/retry', [P::class, 'retryMail']);
 
     Route::get('notices', [NA::class, 'list']);
     Route::post('notices', [NA::class, 'create']);

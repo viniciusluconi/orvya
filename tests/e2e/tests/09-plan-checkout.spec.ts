@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { as, U, type Api } from './30-helpers';
+import { as, pageTab, U, type Api } from './30-helpers';
 import { auditA11y } from './a11y';
 
 test.skip(
@@ -166,9 +166,11 @@ test('planos, assinaturas e faturas no painel administrativo usam os componentes
     await expect(preview.getByText(`${(await smartYearly(admin.api)).total} cobrados por ano`)).toBeVisible();
     await admin.page.screenshot({ path: info.outputPath('admin-planos.png') });
     await preview.getByRole('button', { name: 'Fechar', exact: true }).click();
-    for (const route of ['subscriptions', 'invoices']) {
-      await admin.page.goto(`/superadmin/${route}`);
-      await expect(admin.page.getByRole('heading', { name: route === 'subscriptions' ? 'Assinaturas' : 'Cobranças', exact: true })).toBeVisible();
+    // Assinaturas e faturas são abas da página Cobranças (`?tab=`).
+    for (const [route, label] of [['subscriptions', /^Assinaturas/], ['invoices', /^Faturas/]] as const) {
+      await admin.page.goto(`/superadmin/billing?tab=${route}`);
+      await expect(admin.page.getByRole('heading', { level: 1, name: 'Cobranças', exact: true })).toBeVisible();
+      await expect(pageTab(admin.page, 'Cobranças', label)).toHaveAttribute('aria-current', 'page');
       await expect(admin.page.getByRole('table').first()).toBeVisible();
       await admin.page.screenshot({ path: info.outputPath(`admin-${route}.png`) });
       await admin.page.setViewportSize({ width: 375, height: 900 });

@@ -1,0 +1,14 @@
+// Ícones das integrações, a partir do catálogo semântico do design system (Font Awesome Free).
+export {
+  Banknote as BanknoteIcon,
+  CalculatorIcon,
+  CircleAlertIcon,
+  CircleCheckIcon,
+  GavelIcon,
+  HardDrive as CloudIcon,
+  KeyRound as KeyRoundIcon,
+  Mail as MailIcon,
+  Merge as GithubIcon,
+  Sparkles,
+  Wallet as WalletIcon,
+} from '@orvya/ui/icons';

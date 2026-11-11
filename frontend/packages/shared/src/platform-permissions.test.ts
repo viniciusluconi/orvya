@@ -24,7 +24,10 @@ describe('permissões por área do Super Admin', () => {
     expect(platformAreasForPage('/superadmin')).toEqual([]);
     expect(platformAreasForPage('/superadmin/tenants/123/billing')).toEqual(['CLIENTS']);
     expect(platformAreasForPage('/superadmin/billing/webhooks')).toEqual(['BILLING']);
-    expect(platformAreasForPage('/superadmin/ops/cli')).toEqual(['OPERATIONS']);
+    expect(platformAreasForPage('/superadmin/features')).toEqual(['OPERATIONS']);
+    expect(platformAreasForPage('/superadmin/integrations/anthropic')).toEqual(['OPERATIONS']);
+    // Páginas retiradas (Ops, terminal) caem no padrão restritivo: exigem todas as áreas.
+    expect(platformAreasForPage('/superadmin/ops/cli')).toEqual([...PLATFORM_AREAS]);
     expect(platformAreasForPage('/superadmin/profile')).toEqual([]);
     expect(platformAreasForPage('/superadmin/notices')).toEqual(['PLATFORM']);
     expect(platformAreasForPage('/superadmin/settings')).toEqual([]);

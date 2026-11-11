@@ -180,7 +180,6 @@ const adminMethods: Record<string, (args: unknown[]) => unknown> = {
   events: ([s, p, l]) => courtRuntime().searchApi.events(slug.parse(s), page.parse(p), limit.parse(l)),
   credentials: () => courtRuntime().searchApi.credentials(),
   coverage: () => courtRuntime().searchApi.coverage(),
-  reference: () => courtRuntime().searchApi.reference(),
   captcha: ([p]) => courtRuntime().searchApi.captcha(period.parse(p)),
   captchaSolves: ([p, l]) => courtRuntime().searchApi.captchaSolves(page.parse(p), limit.parse(l)),
   saveCaptcha: ([input]) => courtRuntime().searchApi.saveCaptcha(searchApiCaptchaUpdateSchema.strict().parse(input)),

@@ -1,9 +1,9 @@
-import { ErrorCard } from '@/components/ErrorCard';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
-import { Icon, ProgressBar, useDraftGuard, Button, EmptyState, Modal, Pagination, Table, ExpandableSearch, useToast, type Column, type ToastId, type ToastResult } from '@orvya/ui';
-import { cn } from '@orvya/ui/lib/utils';
+import { Icon, ProgressBar, useDraftGuard, Button, Modal, ExpandableSearch, useToast, type Column, type ToastId, type ToastResult } from '@orvya/ui';
+import { DataTable, TablePagination, type DataColumn } from './kit';
+import { officePath, type OfficeTab } from './paths';
 import { hasPlatformArea, hasPlatformPermission } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { useMe } from '@/lib/auth';
@@ -39,7 +39,7 @@ export function useSaPerms() {
 }
 
 /** Parâmetros de navegação da tela: não contam como filtro e sobrevivem a "Limpar filtros". */
-const NAVIGATION_PARAMS = ['tab', 'eventId', 'operation', 'server'];
+const NAVIGATION_PARAMS = ['tab', 'section', 'eventId', 'new', 'edit'];
 
 /** Filtros refletidos na querystring (link compartilhável). Valores vazios são removidos. `keep` lista parâmetros próprios da tela que não são filtros. */
 export function useQueryFilters<T extends Record<string, string>>(defaults: T, keep: readonly string[] = []) {
@@ -90,7 +90,10 @@ export function sortState(sort?: string): { key: string; dir: 'asc' | 'desc' } |
 export { StatusBadge } from '@/components/StatusBadge';
 export { ErrorCard } from '@/components/ErrorCard';
 
-/** Tabela paginada padrão do painel, sobre o `Table` do design system: mantém a página atual visível enquanto a próxima carrega. */
+/**
+ * Tabela paginada padrão do painel, com o visual das listagens do painel (sem moldura, cabeçalho simples, ⋮ ou
+ * botões na linha): mantém a página atual visível enquanto a próxima carrega. Mesma interface das telas anteriores.
+ */
 export function AdminTable<T>({
   query,
   caption,
@@ -98,7 +101,6 @@ export function AdminTable<T>({
   rowKey,
   onRowClick,
   actions,
-  actionsVisibility,
   emptyText,
   emptyAction,
   filters,
@@ -112,7 +114,7 @@ export function AdminTable<T>({
   rowKey: (r: T) => string;
   onRowClick?: (r: T) => void;
   actions?: (r: T) => ReactNode;
-  /** Filas de decisão mantêm as ações visíveis; por padrão elas aparecem ao passar o ponteiro. */
+  /** Mantido por compatibilidade: as ações da linha ficam sempre visíveis. */
   actionsVisibility?: 'hover' | 'always';
   emptyText: string;
   emptyAction?: ReactNode;
@@ -121,29 +123,34 @@ export function AdminTable<T>({
   onSort?: (s: { key: string; dir: 'asc' | 'desc' }) => void;
 }) {
   const page = query.data;
-  const empty = filters?.hasFilters ? (
-    <EmptyState compact illustration="search" title="Nenhum resultado para os filtros aplicados." action={<Button variant="outline" onClick={filters.clear}>Limpar filtros</Button>} />
-  ) : (
-    <EmptyState compact title={emptyText} action={emptyAction} />
-  );
+  const dataColumns: DataColumn<T>[] = columns.map((column) => ({
+    key: column.key,
+    header: column.label ?? (typeof column.header === 'string' ? column.header : column.key),
+    render: column.render,
+    sortKey: column.sortable ? column.key : undefined,
+    align: column.align,
+  }));
   return (
-    <div className={cn('min-w-0 transition-opacity', query.isPlaceholderData && 'opacity-60')} aria-busy={query.isPlaceholderData || undefined}>
-      <Table
+    <div className="min-w-0">
+      <DataTable
         caption={caption}
-        columns={columns}
-        rows={page?.data ?? []}
+        columns={dataColumns}
+        rows={page?.data}
         rowKey={rowKey}
-        onRowClick={onRowClick}
-        actions={actions}
-        actionsVisibility={actionsVisibility}
+        loading={!page && !query.isError}
+        error={query.isError ? query.error : undefined}
+        onRetry={query.refetch}
+        refreshing={query.isPlaceholderData}
         sort={sort}
         onSort={onSort}
-        loading={!page && !query.isError}
-        error={query.isError && !page ? <ErrorCard error={query.error} onRetry={query.refetch} /> : undefined}
-        empty={empty}
+        onRowClick={onRowClick}
+        rowActions={actions}
+        empty={filters?.hasFilters
+          ? { title: 'Nenhum resultado para os filtros aplicados.', description: 'Ajuste a busca ou os filtros.', action: <Button variant="outline" onClick={filters.clear}>Limpar filtros</Button> }
+          : { title: emptyText, action: emptyAction }}
       />
-      {page && filters && (
-        <Pagination
+      {page && filters && page.total > 0 && (
+        <TablePagination
           page={page.page}
           pageSize={page.pageSize}
           total={page.total}
@@ -156,11 +163,11 @@ export function AdminTable<T>({
 }
 
 /** Nome do escritório com link, só para quem acessa a área Clientes (os demais receberiam página não encontrada). */
-export function TenantLink({ tenant, tab }: { tenant: { id: string; name: string } | null | undefined; tab?: string }) {
+export function TenantLink({ tenant, tab }: { tenant: { id: string; name: string } | null | undefined; tab?: OfficeTab }) {
   const { canClients } = useSaPerms();
   if (!tenant) return <>—</>;
   if (!canClients) return <>{tenant.name}</>;
-  return <Link to={`/superadmin/tenants/${tenant.id}${tab ? `/${tab}` : ''}`} onClick={(e) => e.stopPropagation()}>{tenant.name}</Link>;
+  return <Link to={officePath(tenant.id, tab)} onClick={(e) => e.stopPropagation()}>{tenant.name}</Link>;
 }
 
 export interface OperationTracking {

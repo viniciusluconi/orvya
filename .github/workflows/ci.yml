@@ -1,0 +1,69 @@
+# CI do Orvya: as mesmas verificações das revisões por IA (scripts/checks.sh), no mesmo contêiner (review-checks),
+# com PostgreSQL (RLS), Redis, MinIO e Mailpit de teste numa rede sem saída externa; depois, os testes de ponta a
+# ponta do Super Admin com a aplicação no ar. Nenhuma etapa chama a Anthropic, o Asaas, a Efí ou outro serviço pago:
+# sem chaves, o Asaas fica no modo simulado e as demais integrações ficam desconectadas.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  COMPOSE_FILE: docker-compose.yml
+  INSTALL_CLAUDE_CODE: '0'
+
+jobs:
+  checks:
+    name: Verificações (scripts/checks.sh)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ambiente local de teste (.env com segredos descartáveis)
+        run: bash scripts/orvya.sh env
+      - name: Imagem de verificações
+        run: docker compose --profile review build review-checks
+      - name: Pacote com os arquivos do repositório
+        run: git ls-files -z --cached --others --exclude-standard | tar --null -T - -cf "$RUNNER_TEMP/repo.tar"
+      - name: Verificações
+        run: >-
+          docker compose --profile review run --rm --no-TTY
+          -v "$RUNNER_TEMP/repo.tar:/tmp/repo.tar:ro"
+          review-checks bash /opt/orvya/checks-daemon.sh --once /tmp/repo.tar
+          backend-style backend-static backend-tests frontend-types frontend-lint frontend-tests frontend-build services-tests e2e-types
+      - name: Encerra os serviços de teste
+        if: always()
+        run: docker compose --profile review down -v
+
+  e2e:
+    name: Ponta a ponta (Super Admin)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ambiente local de teste (.env com segredos descartáveis)
+        run: bash scripts/orvya.sh env
+      - name: Aplicação com dados de demonstração
+        run: docker compose up -d --build --wait --wait-timeout 900
+      # Os usuários de demonstração são criados com a DEMO_PASSWORD do .env (semente de desenvolvimento, APP_ENV=local).
+      - name: Playwright
+        run: >-
+          docker run --rm --network host -v "$PWD/tests/e2e:/e2e" -v "$PWD/frontend/tsconfig.base.json:/frontend/tsconfig.base.json:ro" -w /e2e
+          -e E2E_BASE_URL=http://localhost:8088 -e CI=1 -e E2E_USER_PASSWORD="$(sed -n 's/^DEMO_PASSWORD=//p' .env)"
+          mcr.microsoft.com/playwright:v1.49.1-noble
+          sh -c "npm install --no-save --no-audit --no-fund --no-package-lock @playwright/test@1.49.1 playwright-core@1.49.1 @axe-core/playwright@4.10.1 >/dev/null && npx playwright test tests/40-superadmin-panel.spec.ts --retries=0 --workers=1"
+      - name: Registros da aplicação em caso de falha
+        if: failure()
+        run: docker compose logs --tail=300 app nginx setup
+      - name: Encerra a aplicação
+        if: always()
+        run: docker compose down -v

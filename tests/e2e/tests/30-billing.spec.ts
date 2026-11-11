@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { as, createContact, createEntry, createTenant, deleteTenant, inTenant, itemsOf, U, uid } from './30-helpers';
+import { randomUUID } from 'node:crypto';
+import { as, createContact, createEntry, createTenant, deleteTenant, inTenant, itemsOf, pageTab, U, uid } from './30-helpers';
 import { auditA11y } from './a11y';
 
 // F-20 (plano e trial) e AS (Asaas em modo simulado): contratação num escritório NOVO em trial, simulação de
@@ -74,7 +75,7 @@ test('AS-2/3 contratação em trial (simulada) → Super Admin simula pagamento 
   const [inv] = (await invoicesOf(T.id)).filter((i: any) => ['PENDING', 'OVERDUE'].includes(i.status));
   expect(inv, 'fatura simulada').toBeTruthy();
   const sp = sa.page;
-  await sp.goto(`/superadmin/invoices/${inv.id}`);
+  await sp.goto(`/superadmin/billing/invoices/${inv.id}`);
   await sp.getByRole('button', { name: 'Simular pagamento' }).click();
   await sp.getByRole('dialog').getByRole('button', { name: 'Simular pagamento' }).click();
   await expect(sp.getByText(/Recebid|Confirmad/).first()).toBeVisible({ timeout: 30_000 });
@@ -108,17 +109,22 @@ test('AS-4/5 idempotência: pagamento repetido não reprocessa; webhook com toke
   });
   expect(bad.status()).toBe(401);
   expect(await total()).toBe(n0);
-  // eventos visíveis na tela de webhooks
-  await sa.page.goto('/superadmin/billing/webhooks');
-  await expect(sa.page.getByRole('heading', { name: 'Notificações de pagamento', exact: true })).toBeVisible();
-  await expect(sa.page.getByText('Pagamento recebido').first()).toBeVisible();
+  // eventos visíveis nas notificações de pagamento (Cobranças › Conferência)
+  await sa.page.goto('/superadmin/billing?tab=reconciliation&section=webhooks');
+  await expect(sa.page.getByRole('heading', { level: 1, name: 'Cobranças' })).toBeVisible();
+  await expect(pageTab(sa.page, 'Cobranças', /^Conferência/)).toHaveAttribute('aria-current', 'page');
+  await expect(sa.page.getByRole('tab', { name: 'Notificações de pagamento', exact: true })).toHaveAttribute('aria-selected', 'true');
+  // O evento aparece na tabela das notificações (o filtro "Evento" também lista o nome, como opção oculta).
+  const events = sa.page.getByRole('region', { name: 'Notificações de pagamento', exact: true });
+  await expect(events).toBeVisible();
+  await expect(events.getByText('Pagamento recebido').first()).toBeVisible();
 });
 
 test('AS-11 fatura vencida → PAST_DUE (banner de fatura vencida); pagamento → ACTIVE', async () => {
   let pending = (await invoicesOf(T.id)).find((i: any) => i.status === 'PENDING');
   if (!pending) {
     const due = new Date(Date.now() + 3 * 86400_000).toISOString().slice(0, 10);
-    const c = await sa.api.post('/superadmin/invoices', { tenantId: T.id, value: '50.00', dueDate: due, description: 'Cobrança avulsa E2E', billingType: 'PIX' });
+    const c = await sa.api.post('/superadmin/invoices', { operationId: randomUUID(), tenantId: T.id, value: '50.00', dueDate: due, description: 'Cobrança avulsa E2E', billingType: 'PIX' });
     expect(c.status(), await c.text()).toBeLessThan(300);
     pending = (await invoicesOf(T.id)).find((i: any) => i.status === 'PENDING');
   }
@@ -180,9 +186,10 @@ test('AS gestão: PIX, upgrade, downgrade, forma de pagamento, cancelamento e re
 
 test('AS conciliação: página carrega e executa uma conciliação da plataforma', async () => {
   const p = sa.page;
-  await p.goto('/superadmin/billing/reconciliation');
-  await expect(p.getByRole('heading', { name: 'Conferência com o provedor', exact: true })).toBeVisible();
-  await expect(p.getByRole('tab', { name: 'Conferências' })).toBeVisible();
+  await p.goto('/superadmin/billing?tab=reconciliation');
+  await expect(p.getByRole('heading', { level: 1, name: 'Cobranças' })).toBeVisible();
+  await expect(pageTab(p, 'Cobranças', /^Conferência/)).toHaveAttribute('aria-current', 'page');
+  await expect(p.getByRole('tab', { name: 'Conferências' })).toHaveAttribute('aria-selected', 'true');
   const runs0 = (await sa.api.json('/superadmin/billing/reconciliation/runs')).total ?? itemsOf(await sa.api.json('/superadmin/billing/reconciliation/runs')).length;
   await p.getByRole('button', { name: 'Conferir agora' }).click();
   await expect

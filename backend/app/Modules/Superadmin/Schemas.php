@@ -95,6 +95,31 @@ final class Schemas
         ]);
     }
 
+    public const TENANT_BULK = ['suspend', 'reactivate', 'trial-extension', 'revoke-sessions'];
+
+    public const USER_BULK = ['revoke-sessions', 'unlock', 'password-reset'];
+
+    /** Lote de escritórios: os campos de cada ação são validados de novo pelo esquema da ação individual. */
+    public static function tenantBulk(): Schema
+    {
+        return Z::object([
+            'action' => Z::enum(self::TENANT_BULK),
+            'ids' => Z::array(Z::string()->min(1)->max(40))->min(1, 'Selecione ao menos um escritório.')->max(100, 'Selecione no máximo 100 escritórios por vez.'),
+            'reason' => Z::string()->optional()->nullable(),
+            'detail' => Z::string()->optional()->nullable(),
+            'notify' => Z::boolean()->optional(),
+            'days' => Z::coerceNumber()->optional(),
+        ]);
+    }
+
+    public static function userBulk(): Schema
+    {
+        return Z::object([
+            'action' => Z::enum(self::USER_BULK),
+            'ids' => Z::array(Z::string()->min(1)->max(40))->min(1, 'Selecione ao menos uma pessoa.')->max(100, 'Selecione no máximo 100 pessoas por vez.'),
+        ]);
+    }
+
     public static function suspend(): Schema
     {
         return Z::object(['reason' => Z::enum(self::SUSPEND_REASONS), 'detail' => self::optText(1000), 'notify' => Z::boolean()->default(true)]);
@@ -303,53 +328,5 @@ final class Schemas
     public static function appVersion(): Schema
     {
         return Z::object(['version' => Z::string()->trim()->min(1, 'Informe a versão.')->max(32, 'Use no máximo 32 caracteres.')->regex('/^[0-9A-Za-z][0-9A-Za-z.-]*$/D', 'Use apenas letras, números, ponto ou hífen (compatíveis com tags de imagem).')]);
-    }
-
-    // ---------------- database.ts
-    private static function login(): Schema
-    {
-        return Z::string()->trim()->min(1)->max(63)->regex('/^[a-zA-Z_][a-zA-Z0-9_]*$/D', 'Use letras, números e sublinhado.');
-    }
-
-    public static function databaseConnection(): Schema
-    {
-        return Z::object([
-            'name' => Z::string()->trim()->min(2)->max(80),
-            'engine' => Z::enum(['RDS_POSTGRES', 'AURORA_POSTGRES', 'POSTGRES']),
-            'host' => Z::string()->trim()->min(1)->max(253)->toLowerCase()->refine(static fn ($v) => preg_match('/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/D', $v) === 1, 'Informe apenas o endereço do servidor, sem https:// ou portas.'),
-            'port' => Z::coerceNumber()->int()->min(1)->max(65535)->default(5432),
-            'database' => Z::string()->trim()->min(1)->max(63)->regex('/^[a-zA-Z_][a-zA-Z0-9_-]*$/D', 'Nome de banco inválido.'),
-            'sslMode' => Z::enum(['verify-full', 'require', 'disable'])->default('verify-full'),
-            'caCertificate' => Z::string()->max(300000)->optional(),
-            'appUser' => self::login()->default('orvya_app'),
-            'appPassword' => Z::string()->max(1024)->optional(),
-            'adminUser' => self::login()->default('orvya_admin'),
-            'adminPassword' => Z::string()->max(1024)->optional(),
-            'ownerUser' => self::login()->optional()->or(Z::literal('')),
-            'ownerPassword' => Z::string()->max(1024)->optional(),
-        ])->strict()->superRefine(static function ($v, $ctx) {
-            if ($v['engine'] !== 'POSTGRES' && ! preg_match('/\.rds\.amazonaws\.com(?:\.cn)?$/D', $v['host'])) {
-                $ctx->addIssue(['path' => ['host'], 'message' => 'Informe o endpoint do Amazon RDS ou Aurora.']);
-            }
-            if ($v['engine'] !== 'POSTGRES' && $v['sslMode'] === 'disable') {
-                $ctx->addIssue(['path' => ['sslMode'], 'message' => 'Conexões Amazon RDS e Aurora exigem TLS.']);
-            }
-            if ($v['appUser'] === $v['adminUser']) {
-                $ctx->addIssue(['path' => ['adminUser'], 'message' => 'Use usuários diferentes para a aplicação e a administração.']);
-            }
-            if (Js::truthy($v['caCertificate'] ?? null) && ! preg_match('#^(?:\s*-----BEGIN CERTIFICATE-----[A-Za-z0-9+/=\r\n]+-----END CERTIFICATE-----\s*)+$#D', $v['caCertificate'])) {
-                $ctx->addIssue(['path' => ['caCertificate'], 'message' => 'Informe os certificados de autoridade no formato PEM.']);
-            }
-        });
-    }
-
-    public static function databaseCredentialRemoval(): Schema
-    {
-        return Z::object(['credentials' => Z::array(Z::enum(['app', 'admin', 'owner']))->min(1)])->strict();
-    }
-
-    public static function databaseTransfer(): Schema
-    {
-        return Z::object(['mode' => Z::enum(['COPY_AND_SWITCH', 'SWITCH']), 'confirmName' => Z::string()->min(1)->max(80), 'backupConfirmed' => Z::literal(true)])->strict();
     }
 }

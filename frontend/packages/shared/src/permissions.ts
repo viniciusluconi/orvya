@@ -142,16 +142,34 @@ export const hasPlatformArea = (access: PlatformAccess, area: PlatformArea) =>
 
 export const hasFullPlatformAccess = (access: PlatformAccess) => PLATFORM_AREAS.every((area) => hasPlatformArea(access, area));
 
-/** Dashboard e busca global agregam dados das quatro áreas. Perfil é comum a todos e Configurações mostra só as seções que a API liberar. */
+/**
+ * Áreas exigidas (todas) para abrir uma página do painel. Painel, perfil e configurações são comuns: cada um mostra
+ * só as seções que a API liberar. Endereços anteriores continuam mapeados até redirecionarem.
+ */
 export function platformAreasForPage(pathname: string): readonly PlatformArea[] {
-  const page = pathname.replace(/^\/superadmin\/?/, '').split('/')[0];
+  const [page = '', sub = ''] = pathname.replace(/^\/superadmin\/?/, '').split('/');
   if (!page || page === 'profile' || page === 'settings') return [];
-  if (['api-buscas', 'feature-flags'].includes(page) || pathname.startsWith('/superadmin/integrations/indices')) return ['OPERATIONS'];
-  if (['tenants', 'users', 'admins', 'limits'].includes(page)) return ['CLIENTS'];
+  if (page === 'integrations') return sub ? INTEGRATION_AREA[sub] ?? ['PLATFORM'] : [];
+  if (['features', 'api-buscas', 'feature-flags'].includes(page)) return ['OPERATIONS'];
+  if (['accounts', 'tenants', 'users', 'team', 'admins', 'limits'].includes(page)) return ['CLIENTS'];
   if (['plans', 'coupons', 'subscriptions', 'invoices', 'dunning', 'billing'].includes(page)) return ['BILLING'];
-  if (['integrations', 'assistente', 'notices', 'audit'].includes(page)) return ['PLATFORM'];
-  if (['ops', 'system', 'database'].includes(page)) return ['OPERATIONS'];
+  if (['activity', 'notices', 'audit'].includes(page)) return ['PLATFORM'];
+  if (page === 'system') return ['OPERATIONS'];
   return PLATFORM_AREAS;
+}
+
+/** Área de cada integração (detalhe): operação técnica para consultas judiciais, índices, IA e GitHub. */
+const INTEGRATION_AREA: Record<string, readonly PlatformArea[]> = {
+  asaas: ['PLATFORM'], 'office-charges': ['PLATFORM'], smtp: ['PLATFORM'], storage: ['PLATFORM'], google: ['PLATFORM'],
+  courts: ['OPERATIONS'], indices: ['OPERATIONS'], anthropic: ['OPERATIONS'], github: ['OPERATIONS'],
+};
+
+/** Páginas comuns que exigem ao menos uma destas áreas (a visão geral das integrações e as configurações). */
+export function platformAreasAnyForPage(pathname: string): readonly PlatformArea[] | null {
+  const path = pathname.replace(/\/$/, '');
+  if (path === '/superadmin/integrations') return ['PLATFORM', 'OPERATIONS'];
+  if (path === '/superadmin/settings') return ['PLATFORM', 'OPERATIONS', 'BILLING'];
+  return null;
 }
 
 /** O dashboard mostra os cards de cada área; sem nenhuma área, só o perfil. */
@@ -200,6 +218,6 @@ export function hasPlatformPermission(role: string | null | undefined, p: Platfo
 export const PLATFORM_ACCESS_PRESETS = {
   SUPPORT: { label: 'Atendimento', description: 'Consulta de clientes e acesso de atendimento somente para leitura.', role: 'SUPPORT', areas: ['CLIENTS'] },
   COMMERCIAL: { label: 'Comercial e cobrança', description: 'Clientes, condições comerciais, planos e cobranças.', role: 'SUPER_ADMIN', areas: ['CLIENTS', 'BILLING'] },
-  MANAGEMENT: { label: 'Gestão', description: 'Operação comercial, integrações e configurações. Sem infraestrutura.', role: 'SUPER_ADMIN', areas: ['CLIENTS', 'BILLING', 'PLATFORM'] },
-  TECHNICAL: { label: 'Operação técnica', description: 'Servidores, banco, consultas judiciais e recursos em teste.', role: 'SUPER_ADMIN', areas: ['OPERATIONS'] },
+  MANAGEMENT: { label: 'Gestão', description: 'Operação comercial, integrações da plataforma, atividades e configurações.', role: 'SUPER_ADMIN', areas: ['CLIENTS', 'BILLING', 'PLATFORM'] },
+  TECHNICAL: { label: 'Operação técnica', description: 'Funcionalidades, revisões por IA, buscas judiciais, índices, Anthropic e GitHub.', role: 'SUPER_ADMIN', areas: ['OPERATIONS'] },
 } as const;

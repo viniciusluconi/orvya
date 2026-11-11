@@ -1,15 +1,16 @@
-import { openPageSearch } from './search-helpers';
 import { expect, test } from '@playwright/test';
 import * as fs from 'node:fs';
-import { addSuiteMember, as, BASE, createTenant, deleteTenant, inTenant, itemsOf, NEW_PW, U, uid } from './30-helpers';
+import { addSuiteMember, as, BASE, createTenant, deleteTenant, inTenant, itemsOf, NEW_PW, pageTab, U, uid } from './30-helpers';
 
-// SA — Painel Super Admin (doc 05 §8 e §9.2): guarda 404, dashboard, escritórios (filtros/CSV/criação/suspensão/reativação),
-// impersonação somente leitura, exclusão com digitação do nome, planos, feature flags, auditoria e regra do último Super Admin.
+// SA — Painel Super Admin (doc 05 §8 e §9.2): guarda 404, painel, contas (busca/filtro/CSV/criação/suspensão/reativação),
+// impersonação somente leitura, exclusão com digitação do nome, planos, exceção de funcionalidade por escritório,
+// atividades e regra do último Super Admin.
 test.describe.configure({ mode: 'serial' });
 
 let sa: Awaited<ReturnType<typeof as>>;
 let T: Awaited<ReturnType<typeof createTenant>>;
 const created: { id: string; name: string }[] = [];
+const plans: string[] = [];
 
 test.beforeAll(async ({ browser }) => {
   test.setTimeout(600_000);
@@ -18,49 +19,55 @@ test.beforeAll(async ({ browser }) => {
   created.push(T);
 });
 test.afterAll(async () => {
+  // A exceção da funcionalidade fica na própria chave (não some com o escritório): remove se o SA-32 parou no meio.
+  if (T) await sa.api.put(`/superadmin/feature-flags/kanban/tenants/${T.id}`, { enabled: null }).catch(() => undefined);
   for (const t of created) await deleteTenant(sa.api, t).catch(() => undefined);
+  // Plano criado pela UI: já excluído pelo próprio teste quando ele termina; aqui só se ele parar no meio.
+  for (const id of plans) await sa.api.del(`/superadmin/plans/${id}`).catch(() => undefined);
   await sa?.ctx.close();
 });
 
 test('SA-11 usuário sem papel de plataforma recebe 404 em /superadmin (UI e API)', async ({ browser }) => {
   const s = await as(browser, U.silva);
-  for (const p of ['/superadmin/dashboard', '/superadmin/tenants', '/superadmin/plans', '/superadmin/ops/servers']) expect((await s.api.get(p)).status(), p).toBe(404);
+  for (const p of ['/superadmin/dashboard', '/superadmin/tenants', '/superadmin/accounts/stats', '/superadmin/plans', '/superadmin/features']) expect((await s.api.get(p)).status(), p).toBe(404);
   await s.page.goto('/superadmin');
   await expect(s.page.getByText('Página não encontrada')).toBeVisible();
-  await s.page.goto('/superadmin/tenants');
+  await s.page.goto('/superadmin/accounts');
   await expect(s.page.getByText('Página não encontrada')).toBeVisible();
-  await expect(s.page.getByRole('heading', { name: 'Escritórios' })).toHaveCount(0);
+  await expect(s.page.getByRole('heading', { name: 'Contas e usuários' })).toHaveCount(0);
   await s.ctx.close();
 });
 
-test('SA dashboard da plataforma carrega com KPIs e cartões', async () => {
+test('SA painel da plataforma carrega com indicadores e cartões', async () => {
   const errors: string[] = [];
   sa.page.on('pageerror', (e) => errors.push(e.message));
   await sa.page.goto('/superadmin');
-  await expect(sa.page.getByRole('heading', { name: 'Visão geral' })).toBeVisible();
-  for (const c of ['Receita recorrente — últimos 12 meses', 'Escritórios por status', 'Saúde da plataforma', 'O que precisa de atenção', 'Atividade recente']) await expect(sa.page.getByText(c, { exact: true })).toBeVisible();
+  await expect(sa.page.getByRole('heading', { level: 1, name: 'Painel' })).toBeVisible();
+  const kpis = sa.page.getByRole('region', { name: 'Indicadores' });
+  for (const k of ['Escritórios ativos', 'Receita mensal recorrente', 'Inadimplência', 'Recebido no mês']) await expect(kpis.getByText(k, { exact: true })).toBeVisible();
+  for (const c of ['O que precisa de atenção', 'Resumo comercial', 'Serviços', 'Integrações', 'Versão e manutenção', 'Atividade recente']) await expect(sa.page.getByRole('heading', { name: c, exact: true })).toBeVisible();
   const d = await sa.api.json('/superadmin/dashboard');
   expect(d).toBeTruthy();
   expect(errors).toEqual([]);
 });
 
-test('SA escritórios: busca/filtro de status e EXPORTAR CSV com as linhas filtradas', async () => {
+test('SA contas: busca e filtro de situação na URL e EXPORTAR CSV com as linhas filtradas', async () => {
   const p = sa.page;
-  await p.goto('/superadmin/tenants');
-  await expect(p.getByRole('heading', { name: 'Escritórios' })).toBeVisible();
-  await (await openPageSearch(p, 'Buscar escritório')).fill(T.name);
-  await (await openPageSearch(p, 'Buscar escritório')).press('Enter');
-  await expect(p).toHaveURL(/q=/);
+  await p.goto('/superadmin/accounts');
+  await expect(p.getByRole('heading', { level: 1, name: 'Contas e usuários' })).toBeVisible();
+  await expect(pageTab(p, 'Contas e usuários', /^Escritórios/)).toHaveAttribute('aria-current', 'page');
+  const search = p.getByPlaceholder(/Nome, CPF\/CNPJ/);
+  await search.fill(T.name);
+  await search.press('Enter');
+  await expect(p).toHaveURL(/[?&]q=/);
   await expect(p.getByRole('link', { name: T.name })).toBeVisible();
   await expect(p.getByRole('link', { name: 'Silva & Associados' })).toHaveCount(0);
-  // filtro de status (multi) — TRIAL mantém, ACTIVE exclui o escritório em trial
-  await p.getByRole('button', { name: /^Status/ }).and(p.locator('[aria-expanded]')).click();
-  await p.getByLabel('Ativo', { exact: true }).click();
-  await expect(p.getByLabel('Ativo', { exact: true })).toBeChecked();
-  await p.keyboard.press('Escape');
+  // filtro de situação — "Ativos" exclui o escritório em avaliação; "Em avaliação" o mantém
+  await p.getByRole('button', { name: /^Situação:/ }).click();
+  await p.getByRole('menuitemradio', { name: /^Ativos/ }).click();
   await expect(p).toHaveURL(/status=ACTIVE/);
-  await expect(p.getByText('Nenhum escritório', { exact: false }).or(p.getByText(/Nenhum resultado/))).toBeVisible();
-  await p.goto(`/superadmin/tenants?status=TRIAL&q=${encodeURIComponent(T.name)}`);
+  await expect(p.getByText('Nenhum escritório encontrado', { exact: true })).toBeVisible();
+  await p.goto(`/superadmin/accounts?status=TRIAL&q=${encodeURIComponent(T.name)}`);
   await expect(p.getByRole('link', { name: T.name })).toBeVisible();
   const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Exportar CSV' }).click()]);
   const csv = fs.readFileSync((await dl.path())!, 'utf8');
@@ -71,28 +78,35 @@ test('SA escritórios: busca/filtro de status e EXPORTAR CSV com as linhas filtr
   expect(lines[1]).toContain(T.name);
 });
 
-test('SA-12/13 criar escritório pela UI (slug duplicado → erro no campo; criado em TRIAL)', async () => {
+test('SA-12/13 criar escritório pela gaveta (slug duplicado → erro no campo; criado em avaliação)', async () => {
   const p = sa.page;
   const id = uid();
   const name = `E2E30 UI Escritório ${id}`;
-  await p.goto('/superadmin/tenants/new');
-  await p.locator('#t-name').fill(name);
-  await p.getByLabel('E-mail do responsável', { exact: false }).fill(`e2e30-ui-${id}@e2e.test`);
-  await p.getByLabel('Nome do responsável', { exact: false }).fill(`Titular UI ${id}`);
-  await p.getByRole('combobox', { name: 'Plano', exact: false }).selectOption('SMART');
+  await p.goto('/superadmin/accounts');
+  await p.getByRole('button', { name: 'Novo escritório' }).click();
+  await expect(p).toHaveURL(/new=office/);
+  const drawer = p.getByRole('dialog', { name: 'Novo escritório' });
+  await drawer.locator('#t-name').fill(name);
+  await drawer.getByLabel('E-mail do responsável', { exact: false }).fill(`e2e30-ui-${id}@e2e.test`);
+  await drawer.getByLabel('Nome do responsável', { exact: false }).fill(`Titular UI ${id}`);
+  await drawer.getByRole('combobox', { name: 'Plano', exact: false }).selectOption('SMART');
   // O identificador é opcional, fica nos dados adicionais e o servidor o gera quando vazio.
-  await p.getByText('Dados adicionais e exceção de avaliação', { exact: true }).click();
-  const slug = p.getByLabel('Identificador dos links (opcional)', { exact: true });
+  await drawer.getByText('Dados adicionais e exceção de avaliação', { exact: true }).click();
+  const slug = drawer.getByLabel('Identificador dos links (opcional)', { exact: true });
   await expect(slug).toHaveValue('');
   await slug.fill('silva-associados');
-  await p.getByRole('button', { name: 'Criar escritório' }).click();
+  await drawer.getByRole('button', { name: 'Criar escritório' }).click();
+  const taken = p.locator('[data-sonner-toast]').filter({ hasText: 'Este identificador já está em uso.' });
   await expect(p.getByText('Este identificador já está em uso.').first()).toBeVisible();
+  // O aviso fica sobre o rodapé da gaveta (botão "Criar escritório"): fecha antes de enviar de novo.
+  if (await taken.count()) await taken.locator('button[aria-label="Fechar aviso"]').click();
+  await expect(taken).toHaveCount(0);
   await slug.fill(`e2e30-ui-${id}`);
-  await p.getByRole('button', { name: 'Criar escritório' }).click();
-  await expect(p).toHaveURL(/\/superadmin\/tenants\/[a-z0-9]+/);
-  await expect(p.getByRole('heading', { name: new RegExp(name) })).toBeVisible();
-  await expect(p.locator('main').getByText('Trial', { exact: true }).first()).toBeVisible();
-  const tid = p.url().split('/tenants/')[1].split(/[/?]/)[0];
+  await drawer.getByRole('button', { name: 'Criar escritório' }).click();
+  await expect(p).toHaveURL(/\/superadmin\/accounts\/offices\/[a-z0-9]+$/);
+  await expect(p.getByRole('heading', { level: 1, name })).toBeVisible();
+  await expect(p.locator('main').getByText('Em avaliação', { exact: true }).first()).toBeVisible();
+  const tid = new URL(p.url()).pathname.split('/').pop()!;
   created.push({ id: tid, name });
   const d = await sa.api.json(`/superadmin/tenants/${tid}`);
   expect(d.status).toBe('TRIAL');
@@ -109,10 +123,10 @@ test('SA-16 suspender → admin em somente leitura (403 TENANT_READ_ONLY) e não
   expect((await member.api.get('/contacts')).status()).toBe(200);
 
   const p = sa.page;
-  await p.goto(`/superadmin/tenants/${T.id}`);
-  await p.getByRole('button', { name: 'Ações' }).click();
+  await p.goto(`/superadmin/accounts/offices/${T.id}`);
+  await p.getByRole('button', { name: 'Mais ações' }).click();
   await p.getByRole('menuitem', { name: 'Suspender' }).click();
-  const dlg = p.getByRole('dialog');
+  const dlg = p.getByRole('dialog', { name: 'Suspender escritório?' });
   await dlg.locator('#su-reason').selectOption('ABUSE');
   await dlg.locator('#su-detail').fill('Teste E2E de suspensão');
   await dlg.getByRole('button', { name: 'Suspender' }).click();
@@ -132,9 +146,9 @@ test('SA-16 suspender → admin em somente leitura (403 TENANT_READ_ONLY) e não
 
   // reativar
   await p.reload();
-  await p.getByRole('button', { name: 'Ações' }).click();
+  await p.getByRole('button', { name: 'Mais ações' }).click();
   await p.getByRole('menuitem', { name: 'Reativar' }).click();
-  await p.getByRole('dialog').getByRole('button', { name: 'Reativar' }).click();
+  await p.getByRole('dialog', { name: 'Reativar escritório?' }).getByRole('button', { name: 'Reativar' }).click();
   await expect(p.getByText(/Suspenso em/)).toHaveCount(0);
   const after = await sa.api.json(`/superadmin/tenants/${T.id}`);
   expect(after.status).not.toBe('SUSPENDED');
@@ -165,9 +179,9 @@ test('SA-21/22 impersonação somente leitura: banner, mutação bloqueada, volt
   // contexto separado (a sessão do painel continua válida durante a impersonação)
   const ctx = await browser.newContext({ storageState: await sa.ctx.storageState(), baseURL: BASE, viewport: { width: 1366, height: 800 } });
   const page = await ctx.newPage();
-  await page.goto(`/superadmin/tenants/${T.id}`);
+  await page.goto(`/superadmin/accounts/offices/${T.id}`);
   await page.getByRole('button', { name: 'Acessar para atendimento', exact: true }).click();
-  const dlg = page.getByRole('dialog');
+  const dlg = page.getByRole('dialog', { name: `Entrar como "${T.name}"?` });
   await dlg.getByText('Detalhar motivo (opcional)', { exact: true }).click();
   await dlg.locator('#imp-reason').fill('Atendimento de suporte E2E');
   await dlg.getByLabel('Somente leitura').check();
@@ -181,7 +195,9 @@ test('SA-21/22 impersonação somente leitura: banner, mutação bloqueada, volt
   // a sessão impersonada não acessa o painel
   expect((await ctx.request.get('/api/v1/superadmin/dashboard')).status()).toBe(404);
   await page.getByRole('button', { name: 'Voltar ao painel' }).click();
-  await page.waitForURL(new RegExp(`/superadmin/tenants/${T.id}`));
+  // O retorno abre o detalhe do escritório (o endereço antigo redireciona para Contas e usuários).
+  await page.waitForURL(new RegExp(`/superadmin/accounts/offices/${T.id}`));
+  await expect(page.getByRole('heading', { level: 1, name: T.name })).toBeVisible();
   expect((await ctx.request.get('/api/v1/superadmin/dashboard')).status()).toBe(200);
   const audit = itemsOf(await (await ctx.request.get(`/api/v1/superadmin/tenants/${T.id}/audit`, { params: { action: 'tenant.impersonate' } })).json());
   const actions = audit.map((a: any) => a.action);
@@ -190,36 +206,44 @@ test('SA-21/22 impersonação somente leitura: banner, mutação bloqueada, volt
   await ctx.close();
 });
 
-test('SA planos: criar (não público) pela UI, editar, excluir; plano com assinantes → 409 e arquivar', async () => {
+test('SA planos: criar (interno) pela gaveta, editar, excluir; plano com assinantes → 409', async () => {
   const p = sa.page;
   const code = `E2E30_${uid().toUpperCase().slice(0, 8)}`;
-  await p.goto('/superadmin/plans/new');
-  await p.locator('#pl-name').fill(`Plano ${code}`);
-  await p.getByText('Detalhes comerciais e identificador', { exact: true }).click();
-  await p.locator('#pl-code').fill(code);
-  // Fora da página de planos: a situação substituiu a chave "Público".
-  await p.getByLabel('Situação do plano').selectOption('INTERNAL');
-  await p.getByLabel('Preço mensal', { exact: true }).fill('199,00');
-  await p.getByRole('button', { name: 'Criar plano' }).first().click();
+  await p.goto('/superadmin/plans');
+  await p.getByRole('button', { name: 'Novo plano' }).click();
+  await expect(p).toHaveURL(/[?&]edit=new/);
+  const create = p.getByRole('dialog', { name: 'Novo plano' });
+  await create.locator('#pl-name').fill(`Plano ${code}`);
+  await create.getByText('Detalhes comerciais e identificador', { exact: true }).click();
+  await create.locator('#pl-code').fill(code);
+  // A situação substituiu a chave "Público": "Interno" fica fora da página de planos.
+  await create.getByLabel('Situação do plano').selectOption('INTERNAL');
+  await create.getByLabel('Preço mensal', { exact: true }).fill('199,00');
+  await create.getByRole('button', { name: 'Criar plano' }).click();
   await expect(p.getByText('Plano criado.')).toBeVisible();
-  await expect(p).not.toHaveURL(/\/plans\/new$/);
-  await expect(p).toHaveURL(/\/superadmin\/plans\/[a-z0-9]+$/);
-  const planId = p.url().split('/plans/')[1];
+  // A gaveta continua aberta, agora editando o plano criado (`?edit=<id>`).
+  await expect(p).not.toHaveURL(/edit=new/);
+  await expect(p).toHaveURL(/\/superadmin\/plans\?edit=[a-z0-9]+$/);
+  const planId = new URL(p.url()).searchParams.get('edit')!;
+  plans.push(planId);
   const pl = await sa.api.json(`/superadmin/plans/${planId}`);
   expect(pl.code).toBe(code);
   expect(pl.isPublic).toBe(false);
   // editar
-  await p.locator('#pl-name').fill(`Plano ${code} editado`);
-  await p.getByRole('button', { name: 'Salvar' }).first().click();
+  const edit = p.getByRole('dialog', { name: /^Editar plano · / });
+  await expect(edit.locator('#pl-name')).toHaveValue(`Plano ${code}`);
+  await edit.locator('#pl-name').fill(`Plano ${code} editado`);
+  await edit.getByRole('button', { name: 'Salvar', exact: true }).click();
   await expect(p.getByText('Plano salvo.')).toBeVisible();
   expect((await sa.api.json(`/superadmin/plans/${planId}`)).name).toBe(`Plano ${code} editado`);
+  await edit.getByRole('button', { name: 'Cancelar', exact: true }).click();
+  await expect(edit).toHaveCount(0);
+  await expect(p).not.toHaveURL(/edit=/);
   // excluir pela lista
-  await p.goto('/superadmin/plans');
   const row = p.locator('tr', { hasText: code });
-  await row.hover();
   await row.getByRole('button', { name: 'Ações' }).click();
   await p.getByRole('menuitem', { name: 'Excluir' }).click();
-  await p.getByRole('dialog').getByRole('button', { name: 'Excluir' }).click();
+  await p.getByRole('dialog', { name: /^Excluir o plano/ }).getByRole('button', { name: 'Excluir', exact: true }).click();
   await expect(p.locator('tr', { hasText: code })).toHaveCount(0);
   // plano com assinantes (SMART) não pode ser excluído
   const smart = (await sa.api.json('/superadmin/plans')).find((x: any) => x.code === 'SMART');
@@ -227,19 +251,19 @@ test('SA planos: criar (não público) pela UI, editar, excluir; plano com assin
   expect(del.status()).toBe(409);
 });
 
-test('SA-32 feature flag: override por escritório desliga o recurso só nele', async ({ browser }) => {
+test('SA-32 funcionalidade: exceção por escritório desliga o recurso só nele', async ({ browser }) => {
   const p = sa.page;
-  await p.goto('/superadmin/feature-flags');
-  await expect(p.getByRole('heading', { name: 'Recursos em teste' })).toBeVisible();
-  const row = p.getByRole('row').filter({ has: p.locator('code', { hasText: /^CRM$/ }) });
-  await row.hover();
-  await row.getByRole('button', { name: 'Exceções por escritório' }).click();
-  const dlg = p.getByRole('dialog');
-  await dlg.getByLabel('Escritório').fill(T.name.slice(0, 20));
+  await p.goto('/superadmin/features');
+  await expect(p.getByRole('heading', { level: 1, name: 'Funcionalidades' })).toBeVisible();
+  const row = p.getByRole('row').filter({ has: p.getByText('kanban', { exact: true }) });
+  await row.getByRole('button', { name: /escritório\(s\)$/ }).click();
+  const drawer = p.getByRole('dialog', { name: 'Exceções · CRM (kanban)' });
+  await drawer.getByRole('combobox', { name: 'Escritório' }).click();
+  await p.getByRole('combobox', { name: 'Pesquisar opções' }).fill(T.name.slice(0, 20));
   await p.getByRole('option', { name: new RegExp(T.name) }).click();
-  await dlg.getByLabel('Valor').selectOption('off');
-  await dlg.getByRole('button', { name: 'Aplicar' }).click();
-  await expect(dlg.getByText(T.name)).toBeVisible();
+  await drawer.getByRole('button', { name: 'Desligar só neste escritório' }).click();
+  const exception = drawer.getByRole('listitem').filter({ hasText: T.name });
+  await expect(exception).toContainText('Desligada só aqui');
   const owner = await inTenant(browser, T.users.owner.email, T.id);
   expect((await owner.api.json('/auth/me')).features.kanban).toBe(false);
   await owner.page.goto('/app/workspace');
@@ -248,19 +272,21 @@ test('SA-32 feature flag: override por escritório desliga o recurso só nele', 
   const silva = await as(browser, U.silva);
   expect((await silva.api.json('/auth/me')).features.kanban).toBe(true);
   await silva.ctx.close();
-  // remove o override
-  await sa.api.put(`/superadmin/feature-flags/kanban/tenants/${T.id}`, { enabled: null });
+  // remove a exceção pela mesma gaveta
+  await exception.getByRole('button', { name: 'Remover' }).click();
+  await expect(exception).toHaveCount(0);
   expect((await owner.api.json('/auth/me')).features.kanban).toBe(true);
   await owner.ctx.close();
 });
 
 test('SA-25/26 excluir escritório: botão desabilitado até digitar o nome exato; exclui definitivamente e remove da lista', async ({ browser }) => {
   const t = await createTenant(sa.api, browser, { prefix: 'E2E30 SA del' });
+  created.push(t); // limpeza no afterAll só se o teste parar antes da exclusão
   const p = sa.page;
-  await p.goto(`/superadmin/tenants/${t.id}`);
-  await p.getByRole('button', { name: 'Ações' }).click();
-  await p.getByRole('menuitem', { name: 'Excluir' }).click();
-  const dlg = p.getByRole('dialog');
+  await p.goto(`/superadmin/accounts/offices/${t.id}`);
+  await p.getByRole('button', { name: 'Mais ações' }).click();
+  await p.getByRole('menuitem', { name: 'Excluir escritório' }).click();
+  const dlg = p.getByRole('dialog', { name: 'Excluir escritório?' });
   const btn = dlg.getByRole('button', { name: 'Excluir escritório' });
   await dlg.locator('#del-reason').fill('Exclusão de teste automatizado');
   await dlg.getByLabel('Excluir sem exportação prévia').check();
@@ -272,7 +298,10 @@ test('SA-25/26 excluir escritório: botão desabilitado até digitar o nome exat
   await expect(btn).toBeEnabled();
   await btn.click();
   await expect(p.getByText(/Escritório excluído/).first()).toBeVisible();
-  await p.goto(`/superadmin/tenants?includeDeleted=1&q=${encodeURIComponent(t.name)}`);
+  await expect(p).toHaveURL(/\/superadmin\/accounts(\?|$)/);
+  // nem entre os excluídos: a exclusão é definitiva
+  await p.goto(`/superadmin/accounts?status=deleted&q=${encodeURIComponent(t.name)}`);
+  await expect(p.getByText('Nenhum escritório encontrado', { exact: true })).toBeVisible();
   await expect(p.getByRole('row').filter({ hasText: t.name })).toHaveCount(0);
   expect((await sa.api.post(`/superadmin/tenants/${t.id}/restore`)).status()).toBe(409);
   // titular perde acesso ao escritório excluído
@@ -281,15 +310,14 @@ test('SA-25/26 excluir escritório: botão desabilitado até digitar o nome exat
   await owner.ctx.close();
 });
 
-test('SA auditoria lista as ações feitas (suspensão com diff before/after)', async () => {
+test('SA atividades listam as ações feitas (suspensão com antes/depois)', async () => {
   const p = sa.page;
-  await p.goto(`/superadmin/audit?entity=Tenant&entityId=${T.id}`);
-  await expect(p.getByRole('heading', { name: 'Histórico de alterações', exact: true })).toBeVisible();
-  const row = p.locator('tr', { hasText: 'Escritório suspenso' }).first();
+  await p.goto(`/superadmin/activity?entity=Tenant&entityId=${T.id}`);
+  await expect(p.getByRole('heading', { level: 1, name: 'Atividades' })).toBeVisible();
+  const row = p.getByRole('row', { name: 'Ver detalhes: Escritório suspenso' }).first();
   await expect(row).toBeVisible();
-  await row.hover();
-  await row.getByRole('button', { name: 'Ver detalhes' }).click();
-  const dlg = p.getByRole('dialog');
+  await row.click();
+  const dlg = p.getByRole('dialog', { name: 'Detalhes do evento' });
   await expect(dlg.getByText(/SUSPENDED/).first()).toBeVisible();
   const list = itemsOf(await sa.api.json('/superadmin/audit-logs', { entityId: T.id }));
   const acts = list.map((a: any) => a.action);
@@ -308,12 +336,14 @@ test('SA-8 administrador padrão não pode ser alterado/removido e mantém acess
   const r3 = await sa.api.patch(`/superadmin/admins/${me.id}`, { role: 'SUPER_ADMIN', platformAreas: ['CLIENTS'] });
   expect(r3.status()).toBe(409);
   const p = sa.page;
-  await p.goto('/superadmin/admins');
-  const row = p.locator('tr', { hasText: me.email });
+  await p.goto('/superadmin/team');
+  await expect(p.getByRole('heading', { level: 1, name: 'Equipe Superadmin' })).toBeVisible();
+  const row = p.getByRole('row').filter({ hasText: me.email });
   await expect(row.getByText('Padrão · protegido')).toBeVisible();
-  await expect(row.getByText('Acesso total')).toBeVisible();
-  await expect(row.getByRole('button', { name: 'Remover' })).toHaveCount(0);
-  await expect(row.getByRole('button', { name: 'Editar acesso' })).toHaveCount(0);
+  await expect(row.getByText(/acesso total/i)).toBeVisible();
+  // Sem "Permissões" não há como editar nem revogar o acesso (as duas ações ficam na gaveta de permissões).
+  await expect(row.getByRole('button', { name: 'Permissões' })).toHaveCount(0);
+  await expect(row.getByRole('button', { name: 'Revogar acesso' })).toHaveCount(0);
   expect((await sa.api.json('/superadmin/admins')).find((a: any) => a.id === me.id).platformRole).toBe('SUPER_ADMIN');
 });
 
@@ -323,7 +353,7 @@ test('SA logout com falha preserva a sessão e informa o erro', async ({ browser
   try {
     await page.goto('/superadmin');
     await ctx.route('**/api/v1/auth/logout', route => route.fulfill({ status: 503, json: { error: { code: 'UPSTREAM_ERROR', message: 'Falha controlada ao encerrar sessão.' } } }));
-    await page.getByRole('button', { name: 'Super Admin Demo', exact: true }).click();
+    await page.getByRole('button', { name: /^Perfil de / }).click();
     await page.getByRole('menuitem', { name: 'Sair', exact: true }).click();
     await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Falha controlada ao encerrar sessão.' })).toBeVisible();
     await expect(page).toHaveURL(/\/superadmin$/);

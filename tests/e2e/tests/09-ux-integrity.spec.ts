@@ -20,25 +20,29 @@ test('reajuste: cancelar e Escape não enviam PATCH; escolhas positivas enviam a
     }
     return route.fulfill({ json: original });
   });
-  await page.goto(`/superadmin/plans/${first.id}`);
-  const monthly = page.getByRole('textbox', { name: 'Preço mensal', exact: true });
+  // O plano abre na gaveta de edição da página Planos (`?edit=`).
+  await page.goto(`/superadmin/plans?edit=${first.id}`);
+  const drawer = page.getByRole('dialog', { name: `Editar plano · ${original.name}` });
+  const monthly = drawer.getByRole('textbox', { name: 'Preço mensal', exact: true });
   await monthly.fill('987654');
-  await page.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await drawer.getByRole('button', { name: 'Salvar', exact: true }).click();
   const review = page.getByRole('dialog', { name: 'Revisar alteração de preço' });
   await expect(review).toBeVisible();
   await review.getByRole('button', { name: 'Cancelar', exact: true }).click();
   expect(writes).toHaveLength(0);
-  await page.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await drawer.getByRole('button', { name: 'Salvar', exact: true }).click();
   await expect(review).toBeVisible();
+  // Escape fecha só a revisão: a gaveta do plano continua aberta.
   await page.keyboard.press('Escape');
   await expect(review).not.toBeVisible();
+  await expect(drawer).toBeVisible();
   expect(writes).toHaveLength(0);
-  await page.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await drawer.getByRole('button', { name: 'Salvar', exact: true }).click();
   await review.getByRole('button', { name: 'Somente novas contratações' }).click();
   await expect.poll(() => writes.length).toBe(1);
   expect(writes[0].applyPriceToExisting).toBe(false);
   await monthly.fill('876543');
-  await page.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await drawer.getByRole('button', { name: 'Salvar', exact: true }).click();
   await review.getByRole('button', { name: 'Aplicar na renovação' }).click();
   await expect.poll(() => writes.length).toBe(2);
   expect(writes[1].applyPriceToExisting).toBe(true);

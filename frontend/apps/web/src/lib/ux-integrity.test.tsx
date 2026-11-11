@@ -2,7 +2,6 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FeedbackProvider, FileDrop, FormErrorSummary, Modal, useDraftGuard, useToast } from '@orvya/ui';
-import { ProtectedConfirmModal } from '@/modules/ops/components';
 
 afterEach(cleanup);
 
@@ -41,27 +40,6 @@ describe('saída e confirmação de operações', () => {
     await screen.findByRole('button', { name: 'Descartar alterações' });
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Descartar alterações' })); });
     expect(closed).toHaveBeenCalledOnce();
-  });
-
-  it.each([403, 409, 422, 503])('mantém a confirmação Ops aberta após %i', async (status) => {
-    const close = vi.fn();
-    const run = vi.fn().mockRejectedValue(new Error(`HTTP ${status}`));
-    // Na aplicação, a operação é dona do toast; o modal apenas preserva a
-    // confirmação quando mutateAsync rejeita. Exercitar os dois juntos evita
-    // exigir um segundo aviso dentro do modal.
-    function Operation() {
-      const toast = useToast();
-      return <ProtectedConfirmModal req={{ title: 'Remover recurso', name: 'servidor-a', onConfirm: body => toast.promise(() => run(body), { loading: 'Removendo recurso…', success: 'Recurso removido.' }) }} onClose={close} />;
-    }
-    render(<FeedbackProvider><Operation /></FeedbackProvider>);
-    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'servidor-a' } });
-    fireEvent.click(screen.getByRole('checkbox'));
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Confirmar' })); });
-    expect(run).toHaveBeenCalledOnce();
-    expect(close).not.toHaveBeenCalled();
-    expect(screen.getByRole('dialog', { name: 'Remover recurso' })).toBeTruthy();
-    await screen.findByText('Não foi possível concluir a operação. Tente novamente.');
-    expect(document.querySelectorAll('[data-sonner-toast][data-type="error"]')).toHaveLength(1);
   });
 });
 

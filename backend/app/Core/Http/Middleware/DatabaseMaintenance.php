@@ -35,11 +35,10 @@ class DatabaseMaintenance
     public function handle(Request $request, Closure $next): Response
     {
         $path = $request->getPathInfo();
-        $control = (bool) preg_match('#^/api/v1/superadmin/database(?:/|$)#D', $path);
         $status = $request->getMethod() === 'GET' && in_array($path, self::STATUS, true);
-        $tracked = ! $control && ! $status;
+        $tracked = ! $status;
 
-        // Status e controle seguem disponíveis durante a manutenção e para diagnosticar o cadastro ilegível.
+        // Rotas de status seguem disponíveis durante a manutenção e para diagnosticar o cadastro ilegível.
         $blocked = $tracked ? self::blocked() : null;
         if ($blocked !== null) {
             if ($request->getMethod() === 'GET' && $path === self::STREAM) {
@@ -65,9 +64,6 @@ class DatabaseMaintenance
             if ($tracked) {
                 $this->presence(fn () => $this->runtime->leave());
             }
-        }
-        if ($control) {
-            $response->headers->set('Cache-Control', 'no-store');
         }
 
         return $response;

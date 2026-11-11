@@ -2,12 +2,12 @@
 
 namespace App\Modules\Subscription;
 
+use App\Core\Errors\Errors;
 use App\Core\Http\Attributes\HttpCode;
 use App\Core\Http\Attributes\RequirePlatform;
 use App\Core\Http\Attributes\RequirePlatformAreas;
 use App\Core\Http\Controller;
 use App\Core\Http\Http;
-use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
 use App\Core\Shared\Schemas\Common;
 use App\Models\AuditLog;
@@ -23,7 +23,7 @@ class BillingAdminController extends Controller
     public function __construct(
         private BillingAdminQueries $q,
         private SubscriptionService $subs,
-        private InvoicesAdminService $invoices,
+        private Inv $invoices,
         private DunningService $dunning,
         private ReconcileService $reconcile,
         private MetricsService $metrics,
@@ -367,6 +367,14 @@ class BillingAdminController extends Controller
             $asaas->platform()->removeBackoff($cfg['webhookId']);
         }
         $this->audit->log(['action' => 'billing.webhook.remove_backoff', 'entity' => 'GlobalSetting', 'entityId' => 'billing.asaas', 'tenantId' => null]);
+    }
+
+    // ---------------- resumo (Cobranças)
+    /** Indicadores do topo de Cobranças: receita recorrente, recebido no mês, em aberto, vencido e pendências. */
+    #[RequirePlatform('platform.read')]
+    public function summary()
+    {
+        return $this->metrics->summary();
     }
 
     // ---------------- métricas

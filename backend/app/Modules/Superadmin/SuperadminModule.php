@@ -6,7 +6,6 @@ use App\Core\Database\DatabaseRuntime;
 use App\Core\Errors\Errors;
 use App\Core\Jobs\JobHandle;
 use App\Core\Jobs\JobsService;
-use App\Core\Context\Ctx;
 use Illuminate\Queue\Events\Looping;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
@@ -38,10 +37,6 @@ class SuperadminModule extends ServiceProvider
         $jobs->register('asaas.webhook.register', static fn () => app(PlatformConfigService::class)->registerPlatformWebhook());
         $jobs->register(PlatformConfigService::STORAGE_COPY_JOB, static function (array $d, JobHandle $job) {
             app(PlatformConfigService::class)->copyStorage($job->id);
-        });
-        $jobs->register('database.transfer', static function (array $d) {
-            Ctx::get()->databaseMaintenanceRead = true;
-            app(DatabaseService::class)->runTransfer((string) $d['operationId']);
         });
 
         Event::listen(Looping::class, static fn () => app(DatabaseRuntime::class)->workerLoop());

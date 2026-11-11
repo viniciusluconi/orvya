@@ -44,9 +44,15 @@ test.describe('F-15 Busca automática de processos', () => {
     const after = await a.get('/lawsuit-monitors/quota');
     expect(after.active).toBe(before.active);
     const list = await a.get('/lawsuit-monitors?limit=50');
-    expect(list.items.some((m: { cnjNumber: string }) => m.cnjNumber === num.replace(/\D/g, ''))).toBe(true);
-    await page.goto('/app/lawsuit-search/new');
-    await expect(page.locator('aside').filter({ hasText: /vagas de monitoramento/ })).toContainText(`Você possui ${after.available.toLocaleString('pt-BR')} vagas de monitoramento`);
+    const search = list.items.find((m: { id: string; cnjNumber: string }) => m.cnjNumber === num.replace(/\D/g, ''));
+    expect(search).toBeTruthy();
+    try {
+      await page.goto('/app/lawsuit-search/new');
+      await expect(page.locator('aside').filter({ hasText: /vagas de monitoramento/ })).toContainText(`Você possui ${after.available.toLocaleString('pt-BR')} vagas de monitoramento`);
+    } finally {
+      // A busca de teste não fica entre os resultados do escritório de demonstração.
+      await a.del(`/lawsuit-monitors/${search.id}`);
+    }
   });
 
   test('cota zero permite pesquisar sem ativar monitoramento', async () => {
@@ -54,11 +60,12 @@ test.describe('F-15 Busca automática de processos', () => {
     const file = await sessionFile(U.sa);
     const ctx = await pwRequest.newContext({ baseURL: BASE, storageState: file });
     const csrf = async () => (await ctx.storageState()).cookies.find((c) => c.name === 'orvya_csrf')?.value ?? '';
-    const call = async (method: 'get' | 'post' | 'put', path: string, data?: unknown) => ctx[method](`/api/v1${path}`, { data: data as never, headers: { 'X-CSRF-Token': await csrf() } });
+    const call = async (method: 'get' | 'post' | 'put' | 'delete', path: string, data?: unknown) => ctx[method](`/api/v1${path}`, { data: data as never, headers: { 'X-CSRF-Token': await csrf() } });
     const me = await (await call('get', '/auth/me')).json();
     const homeTenant = me.tenant?.id as string | undefined;
+    const name = `E2E Monitoramento ${sfx}`;
     const created = await call('post', '/superadmin/tenants', {
-      name: `E2E Monitoramento ${sfx}`,
+      name,
       document: cnpj(),
       planCode: 'LIGHT_1GB',
       cycle: 'MONTHLY',
@@ -69,6 +76,7 @@ test.describe('F-15 Busca automática de processos', () => {
     expect(created.status(), await created.text()).toBeLessThan(300);
     const tenant = await created.json();
     const tenantId = tenant.id ?? tenant.tenant?.id;
+    let removal = { status: 0, text: '' };
     try {
       const lim = await call('put', `/superadmin/tenants/${tenantId}/limits`, { limits: { monitoredLawsuits: { value: 0 } }, reason: 'E2E F-15' });
       expect(lim.status(), await lim.text()).toBeLessThan(300);
@@ -81,8 +89,11 @@ test.describe('F-15 Busca automática de processos', () => {
       expect((await (await call('get', '/lawsuit-monitors/quota')).json()).active).toBe(0);
     } finally {
       if (homeTenant) await call('post', '/auth/switch-tenant', { tenantId: homeTenant });
-      await call('post', `/superadmin/tenants/${tenantId}/suspend`, { reason: 'OTHER', detail: 'Escritório de teste E2E (F-15) — pode ser removido.', notify: false });
+      // O escritório de teste é excluído definitivamente (não fica suspenso entre os dados de demonstração).
+      const removed = await call('delete', `/superadmin/tenants/${tenantId}`, { confirmName: name, reason: 'Escritório de teste E2E (F-15) com cota zero.', skipExport: true });
+      removal = { status: removed.status(), text: await removed.text() };
       await ctx.dispose();
     }
+    expect(removal.status, removal.text).toBeLessThan(300);
   });
 });

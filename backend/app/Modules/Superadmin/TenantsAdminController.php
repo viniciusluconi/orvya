@@ -2,11 +2,14 @@
 
 namespace App\Modules\Superadmin;
 
+use App\Core\Context\Ctx;
+use App\Core\Errors\Errors;
 use App\Core\Http\Attributes\HttpCode;
 use App\Core\Http\Attributes\RequirePlatform;
 use App\Core\Http\Attributes\RequirePlatformAreas;
 use App\Core\Http\Controller;
 use App\Core\Http\Http;
+use App\Core\Shared\Permissions;
 use App\Core\Shared\Schemas\Common;
 use App\Modules\Subscription\Schemas as SubscriptionSchemas;
 use App\Modules\Subscription\SubscriptionService;
@@ -27,6 +30,39 @@ class TenantsAdminController extends Controller
     public function list()
     {
         return $this->t->list($this->q());
+    }
+
+    #[RequirePlatform('platform.read')]
+    public function stats()
+    {
+        return $this->t->stats();
+    }
+
+    /**
+     * Lote: cada ação exige a mesma permissão da ação individual (reativar e prorrogar avaliação, a escrita de
+     * cobrança com a área Cobrança).
+     */
+    #[RequirePlatform('platform.write')]
+    #[HttpCode(200)]
+    public function bulk()
+    {
+        $b = $this->body(Schemas::tenantBulk());
+        $action = $b['action'];
+        if (in_array($action, ['reactivate', 'trial-extension'], true)) {
+            $c = Ctx::get();
+            $access = ['platformAreas' => $c->platformAreas ?? [], 'isPrimarySuperAdmin' => (bool) $c->isPrimarySuperAdmin];
+            if (! Permissions::hasPlatformPermission($c->platformRole, 'platform.billing.write', $access) || ! Permissions::hasPlatformArea($access, 'BILLING')) {
+                throw Errors::forbidden('Reativar e prorrogar avaliação exigem acesso à área Cobrança.');
+            }
+        }
+        $input = match ($action) {
+            'suspend' => self::validated(Schemas::suspend(), array_filter(['reason' => $b['reason'] ?? null, 'detail' => $b['detail'] ?? null, 'notify' => $b['notify'] ?? null], static fn ($v) => $v !== null)),
+            'reactivate' => self::validated(Schemas::reactivate(), []),
+            'trial-extension' => self::validated(Schemas::trialExtension(), array_filter(['days' => $b['days'] ?? null, 'reason' => $b['reason'] ?? null], static fn ($v) => $v !== null)),
+            default => [],
+        };
+
+        return $this->t->bulk($action, $b['ids'], (array) $input);
     }
 
     #[RequirePlatform('platform.read')]

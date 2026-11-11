@@ -24,7 +24,8 @@ afterEach(() => {
   vi.restoreAllMocks();
   role.value = 'SUPER_ADMIN';
 });
-function open(component: React.JSX.Element, path = '/superadmin/api-buscas/datajud') {
+// As telas ficam em Integrações › Consultas judiciais; a API continua em /superadmin/api-buscas.
+function open(component: React.JSX.Element, path = '/superadmin/integrations/courts/datajud') {
   const q = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(q);
   render(
@@ -32,7 +33,7 @@ function open(component: React.JSX.Element, path = '/superadmin/api-buscas/dataj
       <MemoryRouter initialEntries={[path]}>
         <FeedbackProvider>
           <Routes>
-            <Route path="/superadmin/api-buscas/*" element={component} />
+            <Route path="/superadmin/integrations/courts/*" element={component} />
           </Routes>
         </FeedbackProvider>
       </MemoryRouter>
@@ -159,8 +160,10 @@ it('filtra tribunais sem confundir conector desativado com conexão funcionando'
       },
     ],
   });
-  open(<OverviewPage />, '/superadmin/api-buscas');
+  open(<OverviewPage />, '/superadmin/integrations/courts');
   await screen.findByRole('link', { name: 'TJSP' });
+  expect(api.get).toHaveBeenCalledWith('/superadmin/api-buscas', { period: '7d' }, expect.anything());
+  expect(screen.getByRole('link', { name: 'TRT2' }).getAttribute('href')).toBe('/superadmin/integrations/courts/tribunais/trt2');
   fireEvent.click(screen.getByRole('button', { name: 'Pesquisar' }));
   fireEvent.change(screen.getByLabelText('Buscar tribunal'), { target: { value: 'TRT' } });
   expect(screen.queryByRole('link', { name: 'TJSP' })).toBeNull();
@@ -185,9 +188,11 @@ it('exibe apenas a identidade mascarada da lista consolidada', async () => {
       },
     ],
   });
-  open(<CredentialsPage />, '/superadmin/api-buscas/credenciais');
+  open(<CredentialsPage />, '/superadmin/integrations/courts/credenciais');
   await screen.findByText('••••1234');
+  expect(api.get).toHaveBeenCalledWith('/superadmin/api-buscas/credentials', {}, expect.anything());
   expect(screen.getByText('Não verificado')).toBeTruthy();
+  // O endereço vem da API (formato antigo); a rota antiga redireciona para Integrações › Consultas judiciais.
   expect(screen.getByRole('link', { name: 'Abrir configuração' }).getAttribute('href')).toBe(
     '/superadmin/api-buscas/datajud',
   );

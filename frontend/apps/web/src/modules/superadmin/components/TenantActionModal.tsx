@@ -7,6 +7,7 @@ import { Button, Checkbox, Field, FormRow, MaskedInput, RadioGroup, Select, Text
 import { formatCpfCnpj, SUSPEND_REASON_LABEL } from '@orvya/shared';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { date } from '@/lib/format';
+import { DrawerForm } from '../kit';
 import { ActionModal, useOperationToast, type AdminPage, type OperationTracking } from '../ui';
 import { CYCLE_OPTIONS } from '../format';
 
@@ -182,7 +183,7 @@ function EditModal({ t, onClose }: { t: TenantDetail; onClose: () => void }) {
     </Field>
   );
   return (
-    <ActionModal open onClose={onClose} title="Editar dados do escritório" risk="info" confirmLabel="Salvar" onConfirm={() => m.mutate()} loading={m.isPending} width={760}>
+    <DrawerForm open onClose={onClose} title="Editar escritório" wide submitLabel="Salvar alterações" onSubmit={() => m.mutate()} saving={m.isPending}>
       <Field label="Nome" required error={errs.name} htmlFor="e-name">
         <TextInput id="e-name" value={v.name} onChange={set('name')} maxLength={120} invalid={!!errs.name} />
       </Field>
@@ -228,7 +229,7 @@ function EditModal({ t, onClose }: { t: TenantDetail; onClose: () => void }) {
           <Select id="e-tz" value={v.timezone} onChange={set('timezone')} options={TZS.map((z) => ({ value: z, label: z }))} />
         </Field>
       </FormRow>
-    </ActionModal>
+    </DrawerForm>
   );
 }
 

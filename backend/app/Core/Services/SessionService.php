@@ -13,6 +13,7 @@ use App\Models\Session;
 use App\Models\Tenant;
 use App\Models\User;
 use Closure;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Symfony\Component\HttpFoundation\Cookie;
@@ -40,8 +41,8 @@ class SessionService
     }
 
     /**
-     * @param array{userId: string, tenantId?: string|null, remember?: bool, kind?: string, impersonation?: array{by: string, mode: string, reason?: string|null, endsAt: Carbon, parentSessionId?: string|null}} $data
-     * @param (Closure(Closure(): void): void)|null $deferCookie fluxos em transação só publicam o cookie após o commit
+     * @param  array{userId: string, tenantId?: string|null, remember?: bool, kind?: string, impersonation?: array{by: string, mode: string, reason?: string|null, endsAt: Carbon, parentSessionId?: string|null}}  $data
+     * @param  (Closure(Closure(): void): void)|null  $deferCookie  fluxos em transação só publicam o cookie após o commit
      */
     public function create(Request $req, array $data, ?Closure $deferCookie = null): Session
     {
@@ -177,29 +178,6 @@ class SessionService
         return ! $blocked || $member->isAdmin;
     }
 
-    /** @param list<string> $areas */
-    public function canPlatformStream(string $sessionId, string $userId, string $permission, array $areas): bool
-    {
-        $s = $this->load($sessionId);
-        $now = Carbon::now();
-        if (! $s || $s->userId !== $userId || $s->kind !== 'APP' || $s->impersonatedBy || $s->revokedAt
-            || $s->expiresAt->lte($now) || $s->absoluteExpiresAt->lte($now) || ! $s->user->isActive) {
-            return false;
-        }
-        $firstAdmin = InstallationState::admin()->where('id', 1)->value('firstSuperAdminId');
-        $access = ['platformAreas' => $s->user->platformAreas ?? [], 'isPrimarySuperAdmin' => $firstAdmin === $userId];
-        if (! Permissions::hasPlatformPermission($s->user->platformRole, $permission, $access)) {
-            return false;
-        }
-        foreach ($areas as $area) {
-            if (! Permissions::hasPlatformArea($access, $area)) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
     public function revoke(string $id): void
     {
         Session::admin()->where('id', $id)->whereNull('revokedAt')->update(['revokedAt' => Carbon::now()]);
@@ -221,7 +199,7 @@ class SessionService
      * Revoga sob a mesma ordem User → Session das mudanças de credenciais, inclusive entre usuários.
      * Chamar dentro de transação na conexão do `$sessions`.
      *
-     * @param \Illuminate\Database\Eloquent\Builder<Session> $sessions
+     * @param  Builder<Session>  $sessions
      */
     public static function revokeSessions($sessions): int
     {

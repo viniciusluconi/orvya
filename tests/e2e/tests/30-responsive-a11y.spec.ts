@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { as, BASE, expectNoHScroll, U } from './30-helpers';
 
 // Responsivo (375px e 768px) e acessibilidade (axe: nenhuma violação "critical") — login, Área de trabalho,
-// administração do escritório e dashboard do Super Admin.
+// administração do escritório e Painel do Super Admin.
 
 const VIEWPORTS = [
   { width: 375, height: 812 },
@@ -45,7 +45,7 @@ for (const vp of VIEWPORTS) {
     test(`dashboard do Super Admin: sem rolagem horizontal e menu vira drawer (${vp.width}px)`, async ({ browser }) => {
       const s = await as(browser, U.sa, undefined, { viewport: vp });
       await s.page.goto('/superadmin');
-      await expect(s.page.getByRole('heading', { name: 'Visão geral' })).toBeVisible();
+      await expect(s.page.getByRole('heading', { level: 1, name: 'Painel' })).toBeVisible();
       await s.page.waitForLoadState('networkidle');
       await expectNoHScroll(s.page);
       await expectDrawer(s.page, 'Menu do Super Admin');
@@ -84,7 +84,7 @@ test('a11y: configurações do escritório sem violações critical', async ({ b
 test('a11y: dashboard do Super Admin sem violações critical', async ({ browser }) => {
   const s = await as(browser, U.sa);
   await s.page.goto('/superadmin');
-  await expect(s.page.getByRole('heading', { name: 'Visão geral' })).toBeVisible();
+  await expect(s.page.getByRole('heading', { level: 1, name: 'Painel' })).toBeVisible();
   await s.page.waitForLoadState('networkidle');
   await axe(s.page);
   await s.ctx.close();

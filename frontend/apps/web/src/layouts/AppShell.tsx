@@ -381,7 +381,7 @@ function TopBanners() {
                 sessionContext.approveTransition();
                 draftRegistry.discardAll();
                 await refresh();
-                navigate(r?.redirectTo ?? '/superadmin/tenants');
+                navigate(r?.redirectTo ?? '/superadmin/accounts');
                 toast.success('Acesso encerrado. Você voltou ao painel.', { id });
               } catch (e) {
                 toast.error(errorMessage(e), { id });

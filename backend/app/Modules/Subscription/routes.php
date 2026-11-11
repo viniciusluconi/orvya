@@ -66,5 +66,6 @@ Route::post('superadmin/billing/webhook-events/{id}/reprocess', [A::class, 'repr
 Route::get('superadmin/billing/asaas/webhook-status', [A::class, 'webhookStatus']);
 Route::post('superadmin/billing/asaas/remove-backoff', [A::class, 'removeBackoff']);
 
+Route::get('superadmin/billing/summary', [A::class, 'summary']);
 Route::get('superadmin/billing/metrics', [A::class, 'metricsGet']);
 Route::get('superadmin/billing/metrics/export.csv', [A::class, 'metricsCsv']);

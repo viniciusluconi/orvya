@@ -6,6 +6,7 @@ use App\Core\Jobs\HandlerJob;
 use App\Core\Jobs\JobsService;
 use DateTimeImmutable;
 use DateTimeZone;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
@@ -61,12 +62,17 @@ class CronRecuperacaoTest extends TestCase
         Queue::assertPushed(HandlerJob::class, 1);
     }
 
-    public function test_agenda_um_despachante_por_minuto_e_o_cron_de_segundos(): void
+    public function test_agenda_um_despachante_por_minuto_e_os_crons_de_segundos_registrados(): void
     {
-        $events = collect(app(\Illuminate\Console\Scheduling\Schedule::class)->events());
+        $events = collect(app(Schedule::class)->events());
         $dispatcher = $events->first(fn ($e) => $e->description === 'orvya:crons');
         $this->assertNotNull($dispatcher);
         $this->assertSame('* * * * *', $dispatcher->expression);
-        $this->assertNotNull($events->first(fn ($e) => $e->description === 'orvya:ops.httpchecks.run'));
+        // Cada cron com segundos registrado ganha o próprio agendamento; o das checagens HTTP saiu com o módulo Ops.
+        $seconds = collect(app(JobsService::class)->listCrons())->filter(fn ($c) => preg_match('/^\*\/30 \* \* \* \* \*$/', $c['pattern']))->pluck('name');
+        foreach ($seconds as $name) {
+            $this->assertNotNull($events->first(fn ($e) => $e->description === "orvya:$name"), $name);
+        }
+        $this->assertNull($events->first(fn ($e) => $e->description === 'orvya:ops.httpchecks.run'));
     }
 }

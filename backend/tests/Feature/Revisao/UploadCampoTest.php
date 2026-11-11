@@ -60,9 +60,8 @@ class UploadCampoTest extends TestCase
     {
         $sa = $this->createSuperAdmin();
         $this->assertUnexpected(self::multipart($sa['client'], 'POST', '/superadmin/economic-indexes/import', [['csv', "a;b\n", 'i.csv']]), 'economic-indexes/import');
-        $this->assertUnexpected(self::multipart($sa['client'], 'POST', '/superadmin/ops/cli/images', [['imagem', 'x', 'clip.png']]), 'ops/cli/images');
         // `limits.files: 1`: o segundo arquivo esbarra no limite de quantidade antes, como no busboy.
-        $tooMany = self::multipart($sa['client'], 'POST', '/superadmin/ops/cli/images', [['file', 'x', 'a.png'], ['file', 'y', 'b.png']]);
+        $tooMany = self::multipart($sa['client'], 'POST', '/superadmin/economic-indexes/import', [['file', "a;b\n", 'a.csv'], ['file', "c;d\n", 'b.csv']]);
         $this->assertSame(400, $tooMany->status(), $tooMany->getContent());
     }
 

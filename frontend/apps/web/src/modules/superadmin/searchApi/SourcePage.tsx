@@ -6,7 +6,7 @@ import { Banner, Button, Card, DescriptionList, Table, useConfirm, useToast, typ
 import { api, errorMessage } from '@/lib/api';
 import { useOperationToast, useSaPerms, type OperationTracking } from '../ui';
 import {
-  BASE,
+  API_BASE,
   KEY,
   QueryState,
   RemoveButton,
@@ -171,7 +171,7 @@ function SourceContent({ slug }: { slug: string }) {
     data => !data || !['completed', 'failed'].includes(data.state),
   );
   const restart = useMutation({
-    mutationFn: () => api.post(BASE + `/sources/${source.kind}/restart`),
+    mutationFn: () => api.post(API_BASE + `/sources/${source.kind}/restart`),
     onMutate: () => toast.loading('Reiniciando serviço…'),
     onSuccess: (_r, _v, id) => toast.success('Serviço reiniciado.', { id }),
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
@@ -179,7 +179,7 @@ function SourceContent({ slug }: { slug: string }) {
   // A leitura roda em segundo plano: o aviso do envio acompanha a execução até o desfecho.
   const [tracking, setTracking] = useState<OperationTracking | null>(null);
   const run = useMutation({
-    mutationFn: () => api.post<{ jobId: string }>(BASE + '/daily-list/run'),
+    mutationFn: () => api.post<{ jobId: string }>(API_BASE + '/daily-list/run'),
     onMutate: () => toast.loading('Enviando leitura da lista diária…'),
     onSuccess: (r, _v, id) => {
       setTracking({ key: r.jobId, toastId: id });

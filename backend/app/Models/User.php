@@ -93,6 +93,16 @@ class User extends Model
         return $this->hasMany(CliTerminal::class, 'userId', 'id');
     }
 
+    public function moduleReviews(): HasMany
+    {
+        return $this->hasMany(ModuleReview::class, 'requestedById', 'id');
+    }
+
+    public function adminTasks(): HasMany
+    {
+        return $this->hasMany(AdminTask::class, 'requestedById', 'id');
+    }
+
     public function noticeDismissals(): HasMany
     {
         return $this->hasMany(PlatformNoticeDismissal::class, 'userId', 'id');

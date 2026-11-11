@@ -84,6 +84,8 @@ model User {
   loginChallenges         LoginChallenge[]
   preferences             UserPreference?
   cliTerminals            CliTerminal[]
+  moduleReviews           ModuleReview[]
+  adminTasks              AdminTask[]
   noticeDismissals        PlatformNoticeDismissal[]
 }
 
@@ -567,7 +569,7 @@ model PlatformMetricSnapshot {
 }
 
 // ----------------------------------------------------------------------------
-// INFRA (ops-agent / Docker)
+// INFRA (antigo módulo Ops, retirado do painel: tabelas mantidas para histórico, sem uso pela aplicação)
 // ----------------------------------------------------------------------------
 
 model Server {
@@ -2457,4 +2459,49 @@ model CouponRedemption {
 
   @@unique([couponId, tenantId])
   @@index([tenantId])
+}
+
+/// Revisão por IA de um módulo ou integração (Super Admin › Funcionalidades). Uma ativa por vez (índice parcial).
+model ModuleReview {
+  id              String    @id @default(cuid())
+  targetKey       String
+  status          String    @default("QUEUED")
+  summary         String?
+  findings        Json?
+  changedFiles    Json?
+  checks          Json?
+  log             String?
+  usage           Json?
+  model           String?
+  effort          String?
+  mode            String?
+  requestedById   String?
+  cancelRequested Boolean   @default(false)
+  queuedAt        DateTime  @default(now())
+  heartbeatAt     DateTime?
+  startedAt       DateTime?
+  finishedAt      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @default(now()) @updatedAt
+  requestedBy     User?     @relation(fields: [requestedById], references: [id], onDelete: SetNull)
+
+  @@index([targetKey, createdAt])
+  @@index([status])
+}
+
+/// Tarefa do executor de revisões: teste do Claude Code e operações de Git pedidas por um administrador.
+model AdminTask {
+  id            String    @id @default(cuid())
+  kind          String
+  status        String    @default("QUEUED")
+  input         Json?
+  result        Json?
+  error         String?
+  requestedById String?
+  createdAt     DateTime  @default(now())
+  startedAt     DateTime?
+  finishedAt    DateTime?
+  requestedBy   User?     @relation(fields: [requestedById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
 }

@@ -11,7 +11,7 @@ use Tests\TestCase;
 /** apps/api/test/superadmin-access.api.test.ts (só rotas deste módulo: as de plans/ops/billing ficam com seus módulos). */
 class SuperadminAccessTest extends TestCase
 {
-    private const PAGES = ['CLIENTS' => ['tenants', 'users', 'admins', 'limits'], 'BILLING' => [], 'PLATFORM' => ['audit-logs'], 'OPERATIONS' => ['database', 'system/queues', 'system/jobs', 'feature-flags']];
+    private const PAGES = ['CLIENTS' => ['tenants', 'users', 'admins', 'limits', 'accounts/stats'], 'BILLING' => [], 'PLATFORM' => ['audit-logs', 'integrations', 'integrations/smtp/messages'], 'OPERATIONS' => ['feature-flags', 'features', 'reviews/catalog', 'reviews', 'integrations/anthropic', 'integrations/github']];
 
     public function test_area_permite_a_propria_e_bloqueia_as_demais(): void
     {
@@ -66,7 +66,9 @@ class SuperadminAccessTest extends TestCase
         $this->assertSame(403, $c->patch("/superadmin/users/{$full['user']->id}", ['email' => 'takeover-'.self::uid().'@teste.local'])->status());
         $this->assertSame(403, $c->post("/superadmin/users/{$full['user']->id}/password-reset", ['delivery' => 'LINK'])->status());
         $this->assertSame(403, $c->put('/superadmin/integrations/smtp', [])->status());
-        $this->assertSame(403, $c->post('/superadmin/system/jobs/trial.expire/run')->status());
+        $this->assertSame(403, $c->post('/superadmin/system/queues/orvya/retry-failed')->status());
+        $this->assertSame(403, $c->post('/superadmin/reviews', ['key' => 'processos'])->status());
+        $this->assertSame(403, $c->post('/superadmin/integrations/github/tasks', ['kind' => 'git.push'])->status());
     }
 
     public function test_rejeita_areas_invalidas_e_preserva_na_omissao(): void
@@ -121,9 +123,12 @@ class SuperadminAccessTest extends TestCase
 
     public function test_perfil_tecnico_nao_executa_tarefa_financeira(): void
     {
+        // A execução manual de tarefas saiu com a página Sistema; as ações financeiras seguem fora da área Operação.
         $ops = $this->createSuperAdmin('SUPER_ADMIN', ['OPERATIONS']);
-        $job = collect($ops['client']->get('/superadmin/system/jobs')->json())->firstWhere('name', 'asaas.webhook.register');
-        $this->assertFalse($job['runnable']);
-        $this->assertSame(403, $ops['client']->post('/superadmin/system/jobs/asaas.webhook.register/run')->status());
+        $this->assertSame(403, $ops['client']->post('/superadmin/integrations/asaas/webhook')->status());
+        $this->assertSame(403, $ops['client']->get('/superadmin/billing/summary')->status());
+        $tenant = $this->createTenantWithOwner();
+        $this->assertSame(403, $ops['client']->post('/superadmin/tenants/bulk', ['action' => 'reactivate', 'ids' => [$tenant['tenant']->id]])->status());
+        $this->assertSame(200, $ops['client']->post('/superadmin/system/queues/orvya/retry-failed')->status());
     }
 }

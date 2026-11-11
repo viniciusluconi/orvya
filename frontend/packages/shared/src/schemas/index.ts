@@ -15,8 +15,6 @@ export * from './lawsuit-search';
 export * from './superadmin';
 export * from './subscription';
 export * from './coupons';
-export * from './ops';
 export * from './portal';
 export * from './search-api';
-export * from './database';
 export * from './workspace';

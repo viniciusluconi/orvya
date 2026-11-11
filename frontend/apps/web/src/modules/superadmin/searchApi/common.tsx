@@ -23,7 +23,10 @@ import { applyApiErrors, onInvalid } from '@/lib/forms';
 import { dateTime } from '@/lib/format';
 import { ErrorCard, useSaPerms, useTestAction } from '../ui';
 
-export const BASE = '/superadmin/api-buscas';
+/** Endereço das telas (Integrações › Consultas judiciais). */
+export const BASE = '/superadmin/integrations/courts';
+/** Prefixo da API das consultas judiciais (inalterado). */
+export const API_BASE = '/superadmin/api-buscas';
 export const KEY = ['sa', 'search-api'];
 export type Period = '24h' | '7d' | '30d' | 'all';
 type TestResult = {
@@ -38,7 +41,7 @@ export const usd = (value: number | null | undefined, digits = 2) => (value == n
 export function useData<T>(path: string, params: Record<string, string | number> = {}, enabled = true, pollUntil?: (data: T | undefined) => boolean) {
   return useQuery({
     queryKey: [...KEY, path, params],
-    queryFn: ({ signal }: { signal: AbortSignal }) => api.get<T>(BASE + path, params, { signal }),
+    queryFn: ({ signal }: { signal: AbortSignal }) => api.get<T>(API_BASE + path, params, { signal }),
     // Acompanhamento de job para no erro (404 de job expirado ou de outro usuário); listas seguem no ciclo de 30 s.
     refetchInterval: query => pollUntil ? (query.state.status !== 'error' && pollUntil(query.state.data) ? 3000 : false) : 30000,
     enabled,
@@ -135,7 +138,7 @@ export function TestButton({
 }) {
   const qc = useQueryClient();
   const p = useSaPerms();
-  const test = useTestAction<TestResult, unknown>(BASE + path, {
+  const test = useTestAction<TestResult, unknown>(API_BASE + path, {
     outcome: (r) => ({ tone: r.ok ? 'success' : 'error', message: r.message }),
     onDone: () => void qc.invalidateQueries({ queryKey: KEY }),
   });
@@ -156,7 +159,7 @@ export function RemoveButton({ path, label = 'Remover credenciais' }: { path: st
   const qc = useQueryClient();
   const p = useSaPerms();
   const m = useMutation({
-    mutationFn: () => api.del(BASE + path),
+    mutationFn: () => api.del(API_BASE + path),
     onMutate: () => toast.loading('Removendo credenciais…'),
     onSuccess: (_r, _v, id) => {
       toast.success('Credenciais removidas e integração desativada.', { id });
@@ -222,7 +225,7 @@ export function SettingsForm({
     if (!form.formState.isDirty) form.reset(values);
   }, [signature]);
   const mutation = useMutation({
-    mutationFn: (v: Record<string, unknown>) => api.put(BASE + path, v),
+    mutationFn: (v: Record<string, unknown>) => api.put(API_BASE + path, v),
     onMutate: () => toast.loading('Salvando configurações…'),
     onSuccess: (_r, _v, id) => {
       draft.commit();

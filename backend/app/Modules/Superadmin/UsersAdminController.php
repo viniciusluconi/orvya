@@ -26,6 +26,16 @@ class UsersAdminController extends Controller
         return $this->u->list($this->q());
     }
 
+    /** Lote: cada pessoa passa pelas mesmas regras da ação individual. */
+    #[RequirePlatform('platform.write')]
+    #[HttpCode(200)]
+    public function bulk()
+    {
+        $b = $this->body(Schemas::userBulk());
+
+        return $this->u->bulk($b['action'], $b['ids']);
+    }
+
     #[RequirePlatform('platform.read')]
     public function csv()
     {

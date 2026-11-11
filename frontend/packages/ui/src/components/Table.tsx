@@ -162,7 +162,9 @@ export function Table<T>({
   const labels = columns.map((c) => c.label ?? (typeof c.header === 'string' ? c.header : ''));
   if (error) return <>{error}</>;
   return (
-    <div className="w-full min-w-0" aria-busy={loading || undefined}>
+    // O contêiner da tabela rola só na horizontal: vazia no modo cartão, ela fica sem altura e o cabeçalho reservado aos
+    // leitores de tela (1px) não pode transformá-la numa região rolável sem foco.
+    <div className="w-full min-w-0 [&>[data-slot=table-container]]:overflow-y-hidden" aria-busy={loading || undefined}>
       {selectable && onSelectAllResults && !!selectionTotal && (
         <div className="mb-3 flex flex-wrap items-center gap-3 text-sm" aria-live="polite">
           <Button variant="link" size="sm" loading={selectingAllResults} disabled={loading || selected.length === selectionTotal} onClick={onSelectAllResults}>

@@ -5,7 +5,8 @@ import * as path from 'node:path';
 import { BASE } from '../target';
 export { BASE } from '../target';
 
-// Utilitários do grupo 30 (SA/AS/OP/DK + F-18/F-20/F-22/F-23).
+// Utilitários do grupo 30 (SA/AS + F-18/F-20/F-22/F-23). Os escritórios e usuários são criados pela API do painel
+// (`/api/v1/superadmin/...`, que não mudou com a reorganização das telas em Contas e usuários, Planos e Cobranças).
 // O login é limitado a 10 tentativas/5 min por IP (compartilhado com outras suítes), então
 // as sessões são reaproveitadas via storageState em disco e o login espera a janela quando recebe 429.
 
@@ -277,6 +278,14 @@ export async function activateInvited(sa: Api, browser: Browser, who: { tenantId
 
 /** Lê o primeiro item de uma lista paginada do app (`items`) ou do painel (`data`). */
 export const itemsOf = (b: any): any[] => b?.items ?? b?.data ?? (Array.isArray(b) ? b : []);
+
+/**
+ * Aba de uma página do painel Super Admin: as abas ficam numa navegação com o nome da página (ou da seção, como
+ * "Seções do escritório") e são botões que alternam `?tab=`; a aba atual tem `aria-current="page"`.
+ */
+export function pageTab(page: Page, section: string, name: RegExp | string) {
+  return page.getByRole('navigation', { name: section, exact: true }).getByRole('button', { name });
+}
 
 /** Verifica ausência de rolagem horizontal. */
 export async function expectNoHScroll(page: Page) {

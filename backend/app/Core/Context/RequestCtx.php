@@ -28,8 +28,6 @@ final class RequestCtx
 
     public ?string $portalContactId = null;
 
-    public bool $databaseMaintenanceRead = false;
-
     public ?string $csrfToken = null;
 
     public function __construct(

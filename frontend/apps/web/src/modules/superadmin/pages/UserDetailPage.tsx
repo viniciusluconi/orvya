@@ -2,9 +2,9 @@ import { DescriptionList, EmptyState, COLUMN_WIDTH } from '@orvya/ui';
 import { Tooltip } from '@orvya/ui';
 import { TabPanel } from '@orvya/ui';
 import { useState, type ReactNode } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Icon, Button, Card, Dropdown, Field, Modal, PageHeader, RadioGroup, Skeleton, Table, Tabs, TextInput, useToast, useConfirm, type Column, type ToastId } from '@orvya/ui';
+import { Icon, Button, Card, Field, Modal, RadioGroup, Skeleton, Table, Tabs, TextInput, useToast, useConfirm, type Column, type ToastId } from '@orvya/ui';
 import { PLATFORM_ROLE_LABEL, SIGNUP_SOURCE_LABELS, type SignupSource } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
@@ -12,7 +12,10 @@ import { ActionModal, useQueryFilters, ErrorCard, StatusBadge, TenantLink, useSa
 import { AuditList } from '../components/shared';
 import { copyText } from '@/lib/clipboard';
 import { PROFILE_LABEL } from '../format';
-import { UserStatus } from './UsersPage';
+import { UserStatusBadge as UserStatus } from './accounts/UsersTab';
+import { BackLink, DetailHeader, InitialsAvatar, RowMenu } from '../kit';
+import { accountsPath } from '../paths';
+import { Badge } from '@orvya/ui';
 
 interface UserDetail {
   user: { id: string; name: string; email: string; platformRole: string; isPrimary: boolean; isActive: boolean; lockedUntil: string | null; lastLoginAt: string | null; createdAt: string; failedLoginCount: number; signupSources?: SignupSource[]; signupSourceOther?: string | null; emailVerifiedAt?: string | null };
@@ -75,7 +78,7 @@ export default function UserDetailPage() {
       toast.success('Conta excluída imediatamente.', { id: toastId });
       qc.removeQueries({ queryKey: ['sa', 'user', id] });
       qc.invalidateQueries({ queryKey: ['sa'] });
-      navigate('/superadmin/users');
+      navigate(accountsPath('users'));
     },
     onError: (error, _v, toastId) => toast.error(errorMessage(error), { id: toastId }),
   });
@@ -104,20 +107,17 @@ export default function UserDetailPage() {
   ];
   return (
     <>
-      <PageHeader
-        back={<Link to="/superadmin/users"><Icon name="arrow_back" size={14} /> Usuários</Link>}
-        title={<span className="row">{u.name} <UserStatus u={u} /></span>}
-        subtitle={u.email}
-        actions={
-          canManage && (
-            <Dropdown
-              align="end"
-              trigger={(p) => (
-                <Button variant="outline" iconRight={<Icon name="keyboard_arrow_down" size={14} />} {...p}>
-                  Ações
-                </Button>
-              )}
-              items={[
+      <BackLink to={accountsPath('users')} label="Contas e usuários" />
+      <DetailHeader
+        media={<InitialsAvatar name={u.name} size="lg" />}
+        title={u.name}
+        badges={<>
+          <UserStatus u={u} />
+          {u.platformRole !== 'NONE' && <Badge tone="info">{PLATFORM_ROLE_LABEL[u.platformRole] ?? u.platformRole}</Badge>}
+          {u.isPrimary && <Badge tone="neutral">Superadministrador padrão</Badge>}
+        </>}
+        meta={`${u.email} · criado em ${dateTime(u.createdAt)} · ${u.lastLoginAt ? `último acesso ${dateTime(u.lastLoginAt)}` : 'nunca acessou'}`}
+        actions={canManage ? <RowMenu label="Mais ações" items={[
                 { label: 'Excluir usuário', danger: true, hidden: u.isPrimary, disabled: remove.isPending, onClick: async () => {
                   if (await confirm({ title: 'Excluir conta de usuário', message: `Excluir a conta de ${u.name} (${u.email}) da plataforma inteira agora? Todos os vínculos e acessos serão removidos imediatamente. Os registros dos escritórios serão preservados e as responsabilidades serão transferidas para os administradores. Esta ação não pode ser desfeita.`, confirmLabel: 'Excluir conta', danger: true })) remove.mutate();
                 } },
@@ -126,10 +126,7 @@ export default function UserDetailPage() {
                 { label: 'Encerrar sessões', onClick: () => setModal('revoke') },
                 { label: 'Desbloquear', onClick: () => setModal('unlock'), hidden: !locked },
                 { label: u.isActive ? 'Desativar' : 'Reativar', danger: u.isActive, onClick: () => setModal('toggle'), hidden: u.isPrimary },
-              ]}
-            />
-          )
-        }
+              ]} /> : undefined}
       />
       <div className="grid-main-side">
         <div>

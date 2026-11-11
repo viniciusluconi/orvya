@@ -8,7 +8,6 @@ Route::get('superadmin/api-buscas/availability', [C::class, 'availability']);
 Route::get('superadmin/api-buscas', [C::class, 'overview']);
 Route::get('superadmin/api-buscas/jobs/{id}', [C::class, 'jobStatus']);
 Route::get('superadmin/api-buscas/coverage', [C::class, 'coverage']);
-Route::get('superadmin/api-buscas/reference', [C::class, 'reference']);
 Route::get('superadmin/api-buscas/credentials', [C::class, 'credentials']);
 Route::get('superadmin/api-buscas/captcha', [C::class, 'captcha']);
 Route::get('superadmin/api-buscas/captcha/solves', [C::class, 'solves']);

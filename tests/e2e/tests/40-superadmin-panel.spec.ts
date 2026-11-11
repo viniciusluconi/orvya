@@ -1,0 +1,235 @@
+import { expect, test, type Page } from '@playwright/test';
+import { as, deleteTenant, PW, U, uid } from './30-helpers';
+
+// Super Admin reformulado (painel do OdSign como referência): menu, abas e filtros na URL, gavetas com foco e Escape,
+// detalhe do escritório, permissões por área, acesso para atendimento, redirecionamentos das telas antigas e recursos
+// removidos. Não chama serviços pagos: sem Anthropic configurada, a aba de revisões mostra os pré-requisitos.
+test.describe.configure({ mode: 'serial' });
+
+const MENU = ['Painel', 'Contas e usuários', 'Planos', 'Cobranças', 'Funcionalidades', 'Integrações', 'Equipe Superadmin', 'Atividades', 'Configurações'];
+
+let sa: Awaited<ReturnType<typeof as>>;
+let T: { id: string; name: string };
+let member: { id: string; email: string };
+const errors: string[] = [];
+
+/** Abas das páginas: navegação com o nome da página (botões, ou links nas que têm rota própria). */
+function tab(page: Page, section: string, name: RegExp | string) {
+  return page.getByRole('navigation', { name: section, exact: true }).getByRole('button', { name });
+}
+
+function watch(page: Page) {
+  page.on('pageerror', (e) => errors.push(`${page.url()}: ${e.message}`));
+}
+
+test.beforeAll(async ({ browser }) => {
+  test.setTimeout(600_000);
+  sa = await as(browser, U.sa);
+  watch(sa.page);
+  // Dados próprios, sem convite por e-mail: o titular é um usuário de demonstração que já existe.
+  member = (await sa.api.json('/superadmin/users', { q: U.silvaCollab })).data[0];
+  const name = `E2E40 Escritório ${uid()}`;
+  const res = await sa.api.post('/superadmin/tenants', {
+    name, document: '', email: '', phone: '', planCode: 'SMART', cycle: 'MONTHLY', initialState: { mode: 'TRIAL', trialDays: 10 },
+    owner: { mode: 'EXISTING', userId: member.id, email: member.email, name: null }, internalNotes: 'criado pela suíte E2E 40',
+  });
+  expect(res.status(), await res.text()).toBe(201);
+  T = { id: (await res.json()).id, name };
+});
+
+test.afterAll(async () => {
+  if (T) await deleteTenant(sa.api, T).catch(() => undefined);
+  await sa?.ctx.close();
+});
+
+test('menu lateral com as nove áreas, cabeçalho e painel sem itens removidos', async () => {
+  const page = sa.page;
+  await page.goto('/superadmin');
+  await expect(page.getByRole('heading', { level: 1, name: 'Painel' })).toBeVisible();
+  for (const item of MENU) await expect(page.getByRole('link', { name: item, exact: true }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Perfil de / })).toBeVisible();
+  for (const removed of ['Servidores', 'Docker', 'Terminal', 'Banco de dados', 'Recursos em teste', 'WhatsApp', 'Assinatura digital']) {
+    await expect(page.getByRole('link', { name: removed, exact: true })).toHaveCount(0);
+  }
+  await expect(page.getByText(/em breve/i)).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Serviços' })).toBeVisible();
+});
+
+test('contas: busca, filtro, ordenação e aba na URL e gaveta de criação com foco e Escape', async () => {
+  const page = sa.page;
+  await page.goto('/superadmin/accounts');
+  await expect(page.getByRole('heading', { level: 1, name: 'Contas e usuários' })).toBeVisible();
+  await page.getByPlaceholder(/Nome, CPF\/CNPJ/).fill(T.name);
+  await expect(page).toHaveURL(/[?&]q=/);
+  await expect(page.getByRole('link', { name: T.name })).toBeVisible();
+  // Filtro de situação na URL: o escritório de teste está em avaliação e não aparece entre os suspensos.
+  const status = page.getByRole('button', { name: /^Situação: / });
+  await status.click();
+  await page.getByRole('menuitemradio', { name: /^Em avaliação/ }).click();
+  await expect(page).toHaveURL(/[?&]status=TRIAL/);
+  await expect(page.getByRole('link', { name: T.name })).toBeVisible();
+  await status.click();
+  await page.getByRole('menuitemradio', { name: /^Suspensos/ }).click();
+  await expect(page).toHaveURL(/[?&]status=SUSPENDED/);
+  await expect(page.getByRole('link', { name: T.name })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Limpar filtros' }).click();
+  await expect(page).not.toHaveURL(/[?&](status|q)=/);
+  // Ordenação na URL, com a ordem anunciada no cabeçalho da coluna.
+  const column = page.getByRole('columnheader', { name: /^Escritório/ });
+  await column.getByRole('button').click();
+  await expect(page).toHaveURL(/[?&]sort=name(:|%3A)asc/);
+  await expect(column).toHaveAttribute('aria-sort', 'ascending');
+  await column.getByRole('button').click();
+  await expect(page).toHaveURL(/[?&]sort=name(:|%3A)desc/);
+  await expect(column).toHaveAttribute('aria-sort', 'descending');
+  await tab(page, 'Contas e usuários', /Usuários/).click();
+  await expect(page).toHaveURL(/tab=users/);
+  await expect(page).not.toHaveURL(/[?&]q=/);
+  await page.goBack();
+  await page.goto('/superadmin/accounts');
+  await page.getByRole('button', { name: 'Novo escritório' }).click();
+  await expect(page).toHaveURL(/new=office/);
+  const drawer = page.getByRole('dialog', { name: 'Novo escritório' });
+  await expect(drawer).toBeVisible();
+  await expect.poll(() => drawer.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(drawer).toHaveCount(0);
+  await expect(page).not.toHaveURL(/new=office/);
+});
+
+test('detalhe do escritório com abas na URL e funcionalidades efetivas', async () => {
+  const page = sa.page;
+  await page.goto(`/superadmin/accounts/offices/${T.id}`);
+  await expect(page.getByRole('heading', { level: 1, name: T.name })).toBeVisible();
+  await tab(page, 'Seções do escritório', 'Membros').click();
+  await expect(page).toHaveURL(/tab=members/);
+  await tab(page, 'Seções do escritório', 'Plano e limites').click();
+  await expect(page).toHaveURL(/tab=plan/);
+  await page.goto(`/superadmin/tenants/${T.id}/users`);
+  await expect(page).toHaveURL(new RegExp(`/superadmin/accounts/offices/${T.id}\\?tab=members`));
+});
+
+test('planos, cobranças, funcionalidades e integrações com dados reais', async () => {
+  const page = sa.page;
+  await page.goto('/superadmin/plans');
+  await expect(page.getByRole('heading', { level: 1, name: 'Planos' })).toBeVisible();
+  await tab(page, 'Planos', /Cupons/).click();
+  await expect(page).toHaveURL(/tab=coupons/);
+
+  await page.goto('/superadmin/billing');
+  await expect(page.getByRole('heading', { level: 1, name: 'Cobranças' })).toBeVisible();
+  await tab(page, 'Cobranças', /Conferência/).click();
+  await expect(page).toHaveURL(/tab=reconciliation/);
+
+  await page.goto('/superadmin/features');
+  await expect(page.getByRole('heading', { level: 1, name: 'Funcionalidades' })).toBeVisible();
+  await expect(page.getByText('Busca automática de processos')).toBeVisible();
+  await expect(page.getByText('Aplicada no servidor').first()).toBeVisible();
+  await tab(page, 'Funcionalidades', /Revisões por IA/).click();
+  await expect(page).toHaveURL(/tab=reviews/);
+  // Sem a Anthropic, o executor e as verificações (como no CI), a aba mostra o que falta e não deixa revisar.
+  const catalog = await sa.api.json('/superadmin/reviews/catalog');
+  const card = page.locator('li', { hasText: 'Processos, atendimentos e buscas' });
+  if (catalog.blockers.length > 0) {
+    await expect(page.getByText('Revisão por IA indisponível')).toBeVisible();
+    await expect(page.getByText(catalog.blockers[0])).toBeVisible();
+    await expect(card.getByRole('button', { name: 'Revisar' })).toBeDisabled();
+  } else {
+    await expect(page.getByText('Revisão por IA indisponível')).toHaveCount(0);
+    await expect(card.getByRole('button', { name: 'Revisar' })).toBeEnabled();
+  }
+
+  await page.goto('/superadmin/integrations');
+  await expect(page.getByRole('heading', { level: 1, name: 'Integrações' })).toBeVisible();
+  for (const name of ['Asaas da plataforma', 'Cobranças dos escritórios', 'E-mail', 'Armazenamento', 'Login com Google', 'Buscas judiciais', 'Índices de cálculo', 'Anthropic', 'GitHub']) {
+    await expect(page.getByRole('link', { name: new RegExp(`^${name}`) })).toBeVisible();
+  }
+  await page.getByRole('link', { name: /^Anthropic/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Anthropic' })).toBeVisible();
+  await expect(page.getByLabel('Modelo', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Esforço', { exact: true })).toBeVisible();
+});
+
+test('equipe, atividades e configurações', async () => {
+  const page = sa.page;
+  await page.goto('/superadmin/team');
+  await expect(page.getByRole('heading', { level: 1, name: 'Equipe Superadmin' })).toBeVisible();
+  await expect(page.getByText(U.sa)).toBeVisible();
+  await page.goto('/superadmin/activity?period=365d');
+  await expect(page.getByRole('heading', { level: 1, name: 'Atividades' })).toBeVisible();
+  await expect(page.locator('table tbody tr').first()).toBeVisible();
+  // Paginação na URL: com mais de uma página, avançar muda ?page= e a tabela; voltar restaura.
+  const total = (await sa.api.json('/superadmin/audit-logs', { from: new Date(Date.now() - 365 * 86400000).toISOString().slice(0, 10), to: new Date().toISOString().slice(0, 10), page: 1, pageSize: 30 })).total;
+  const pager = page.getByRole('navigation', { name: 'Paginação' });
+  if (total > 30) {
+    const first = await page.locator('table tbody tr').first().textContent();
+    await pager.getByRole('button', { name: 'Próxima página' }).click();
+    await expect(page).toHaveURL(/[?&]page=2/);
+    await expect.poll(() => page.locator('table tbody tr').first().textContent()).not.toBe(first);
+    await pager.getByRole('button', { name: 'Página anterior' }).click();
+    await expect(page).not.toHaveURL(/[?&]page=2/);
+  } else {
+    await expect(pager.getByRole('button', { name: 'Próxima página' })).toBeDisabled();
+  }
+  await page.goto('/superadmin/settings?tab=communication');
+  await expect(page.getByRole('heading', { level: 1, name: 'Configurações' })).toBeVisible();
+});
+
+test('telas antigas redirecionam e recursos removidos não existem', async () => {
+  const page = sa.page;
+  const redirects: [string, RegExp][] = [
+    ['/superadmin/tenants', /\/superadmin\/accounts(\?|$)/],
+    ['/superadmin/users', /\/superadmin\/accounts\?tab=users/],
+    ['/superadmin/admins', /\/superadmin\/team/],
+    ['/superadmin/coupons', /\/superadmin\/plans\?tab=coupons/],
+    ['/superadmin/invoices', /\/superadmin\/billing\?tab=invoices|\/superadmin\/billing$/],
+    ['/superadmin/feature-flags', /\/superadmin\/features/],
+    ['/superadmin/notices', /\/superadmin\/settings\?tab=communication/],
+    ['/superadmin/audit', /\/superadmin\/activity/],
+    ['/superadmin/api-buscas', /\/superadmin\/integrations\/courts/],
+  ];
+  for (const [from, to] of redirects) {
+    await page.goto(from);
+    await expect(page, from).toHaveURL(to);
+  }
+  for (const removed of ['/superadmin/ops/servers', '/superadmin/ops/cli', '/superadmin/database', '/superadmin/api-buscas/referencia']) {
+    await page.goto(removed);
+    await expect(page.getByText('Página não encontrada'), removed).toBeVisible();
+  }
+  for (const api of ['/superadmin/ops/servers', '/superadmin/database', '/superadmin/system', '/superadmin/api-buscas/reference']) {
+    expect((await sa.api.get(api)).status(), api).toBe(404);
+  }
+});
+
+test('administrador só de Cobrança vê só o que pode, também na API', async ({ browser }) => {
+  const grant = await sa.api.post('/superadmin/admins', { email: member.email, role: 'SUPER_ADMIN', platformAreas: ['BILLING'] });
+  expect(grant.status(), await grant.text()).toBe(201);
+  try {
+    const billing = await as(browser, member.email, PW, { fresh: true });
+    watch(billing.page);
+    await billing.page.goto('/superadmin');
+    for (const visible of ['Painel', 'Planos', 'Cobranças']) await expect(billing.page.getByRole('link', { name: visible, exact: true }).first()).toBeVisible();
+    for (const hidden of ['Contas e usuários', 'Funcionalidades', 'Equipe Superadmin', 'Atividades']) await expect(billing.page.getByRole('link', { name: hidden, exact: true })).toHaveCount(0);
+    for (const forbidden of ['/superadmin/accounts/stats', '/superadmin/features', '/superadmin/reviews/catalog', '/superadmin/audit-logs', '/superadmin/integrations/anthropic']) {
+      expect((await billing.api.get(forbidden)).status(), forbidden).toBe(403);
+    }
+    expect((await billing.api.get('/superadmin/billing/summary')).status()).toBe(200);
+    await billing.ctx.close();
+  } finally {
+    await sa.api.del(`/superadmin/admins/${member.id}`);
+  }
+});
+
+test('acesso para atendimento somente leitura a partir do detalhe e volta ao painel', async () => {
+  const page = sa.page;
+  await page.goto(`/superadmin/accounts/offices/${T.id}`);
+  await page.getByRole('button', { name: 'Acessar para atendimento' }).click();
+  const modal = page.getByRole('dialog', { name: new RegExp(`Entrar como`) });
+  await expect(modal).toBeVisible();
+  await modal.getByRole('button', { name: 'Entrar como escritório' }).click();
+  await expect(page).toHaveURL(/\/app/);
+  await expect(page.getByRole('button', { name: 'Voltar ao painel' })).toBeVisible();
+  await page.getByRole('button', { name: 'Voltar ao painel' }).click();
+  await expect(page).toHaveURL(/\/superadmin/);
+  expect(errors, errors.join('\n')).toEqual([]);
+});

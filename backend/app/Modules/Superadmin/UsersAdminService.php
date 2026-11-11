@@ -286,6 +286,40 @@ class UsersAdminService
         return ['link' => $link, 'expiresAt' => $expiresAt];
     }
 
+    /**
+     * Ação em lote, item a item, com as mesmas regras da ação individual (inclusive quem pode gerenciar contas de
+     * plataforma). Encerrar as próprias sessões fica de fora: seria sair do painel no meio da operação.
+     *
+     * @param  list<string>  $ids
+     */
+    public function bulk(string $action, array $ids): array
+    {
+        $users = User::admin()->whereIn('id', $ids)->get(['id', 'name'])->keyBy('id');
+        $results = [];
+        foreach (array_values(array_unique($ids)) as $id) {
+            $name = $users->get($id)?->name;
+            try {
+                if (! $name) {
+                    throw Errors::notFound('Usuário não encontrado.', 'USER_NOT_FOUND');
+                }
+                match ($action) {
+                    'revoke-sessions' => Ctx::get()->userId === $id ? throw Errors::rule('SELF_SESSIONS', 'Suas próprias sessões não entram no lote.') : $this->revokeSessions($id),
+                    'unlock' => $this->unlock($id),
+                    'password-reset' => $this->passwordReset($id, 'EMAIL'),
+                };
+                $results[] = ['id' => $id, 'name' => $name, 'ok' => true];
+            } catch (AppError $e) {
+                $results[] = ['id' => $id, 'name' => $name, 'ok' => false, 'error' => $e->getMessage()];
+            } catch (Throwable $e) {
+                report($e);
+                $results[] = ['id' => $id, 'name' => $name, 'ok' => false, 'error' => 'Falha inesperada; tente este item individualmente.'];
+            }
+        }
+        $ok = count(array_filter($results, static fn ($r) => $r['ok']));
+
+        return ['ok' => $ok, 'failed' => count($results) - $ok, 'results' => $results];
+    }
+
     public function revokeSessions(string $id, ?string $sessionId = null): array
     {
         $this->assertCanManageUser($this->find($id));
@@ -399,10 +433,19 @@ class UsersAdminService
         return $this->adminView($u->id);
     }
 
+    /** Ninguém altera nem remove o próprio acesso de plataforma: evita perder o acesso por engano. */
+    private function assertNotSelf(string $userId, string $what): void
+    {
+        if (Ctx::get()->userId === $userId) {
+            throw Errors::rule('SELF_PLATFORM_ACCESS', "Você não pode {$what} o próprio acesso de plataforma. Peça a outro Super Admin com acesso total.");
+        }
+    }
+
     public function setRole(string $userId, string $role, ?array $areas = null): ?array
     {
         $u = $this->find($userId);
         $this->assertNotPrimary($userId);
+        $this->assertNotSelf($userId, 'alterar');
         if ($u->platformRole === 'NONE') {
             throw Errors::notFound('Este usuário não possui papel de plataforma.');
         }
@@ -428,6 +471,7 @@ class UsersAdminService
     {
         $u = $this->find($userId);
         $this->assertNotPrimary($userId);
+        $this->assertNotSelf($userId, 'remover');
         if ($u->platformRole === 'NONE') {
             throw Errors::notFound('Este usuário não possui papel de plataforma.');
         }

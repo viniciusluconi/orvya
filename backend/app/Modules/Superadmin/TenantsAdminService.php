@@ -106,13 +106,30 @@ class TenantsAdminService
     {
         $w->whereNull('purgedAt');
         $includeDeleted = $q['includeDeleted'] ?? null;
-        if ($includeDeleted !== '1' && $includeDeleted !== 'true') {
+        if (($q['deleted'] ?? null) === 'only') {
+            $w->whereNotNull('deletedAt');
+        } elseif ($includeDeleted !== '1' && $includeDeleted !== 'true') {
             $w->whereNull('deletedAt');
+        }
+        // Seleção explícita (exportação dos escritórios marcados na lista).
+        $ids = self::csvList($q['ids'] ?? null);
+        if ($ids) {
+            $w->whereIn('id', array_slice($ids, 0, 500));
         }
         $trialExpiring = ($q['trialExpiring'] ?? null) === '1';
         $status = self::csvList($q['status'] ?? null);
         if ($status && ! $trialExpiring) {
-            $w->whereIn('status', $status);
+            // "Aguardando pagamento" é a situação da assinatura (primeira cobrança em aberto), não do escritório.
+            $tenantStatuses = array_values(array_diff($status, ['PENDING_PAYMENT']));
+            $pending = in_array('PENDING_PAYMENT', $status, true);
+            $w->where(static function ($x) use ($tenantStatuses, $pending) {
+                if ($tenantStatuses) {
+                    $x->whereIn('status', $tenantStatuses);
+                }
+                if ($pending) {
+                    $x->orWhereHas('subscription', static fn ($s) => $s->where('status', 'PENDING_PAYMENT'));
+                }
+            });
         }
         $plans = self::csvList($q['plan'] ?? null);
         $cycle = Js::truthy($q['cycle'] ?? null) ? $q['cycle'] : null;
@@ -151,6 +168,38 @@ class TenantsAdminService
                 $x->orWhereHas('memberships', static fn ($m) => $m->whereHas('user', static fn ($u) => $u->where('email', 'like', $lower)));
             });
         }
+    }
+
+    /** Indicadores de Contas e usuários: escritórios por situação e pessoas por situação de acesso. */
+    public function stats(): array
+    {
+        $base = static fn () => Tenant::admin()->whereNull('purgedAt')->whereNull('deletedAt');
+        $byStatus = $base()->selectRaw('"status", count(*) AS n')->groupBy('status')->pluck('n', 'status')->map(static fn ($n) => (int) $n)->all();
+        $now = Carbon::now();
+        $users = static fn () => User::admin();
+
+        return [
+            'offices' => [
+                'total' => array_sum($byStatus),
+                'active' => $byStatus['ACTIVE'] ?? 0,
+                'trial' => $byStatus['TRIAL'] ?? 0,
+                'trialExpiring7d' => $base()->where('status', 'TRIAL')->where('trialEndsAt', '>=', $now)->where('trialEndsAt', '<=', $now->copy()->addDays(7))->count(),
+                'pendingPayment' => $base()->whereHas('subscription', static fn ($s) => $s->where('status', 'PENDING_PAYMENT'))->count(),
+                'delinquent' => $base()->where(static fn ($x) => $x->where('status', 'PAST_DUE')->orWhere(static fn ($y) => $y->where('status', 'SUSPENDED')->where('suspendedReason', 'DELINQUENCY')))->count(),
+                'suspended' => $byStatus['SUSPENDED'] ?? 0,
+                'canceled' => $byStatus['CANCELED'] ?? 0,
+                'deleted' => Tenant::admin()->whereNull('purgedAt')->whereNotNull('deletedAt')->count(),
+                'new30d' => $base()->where('createdAt', '>=', $now->copy()->subDays(30))->count(),
+            ],
+            'users' => [
+                'total' => $users()->count(),
+                'active' => $users()->where('isActive', true)->count(),
+                'locked' => $users()->where('lockedUntil', '>', $now)->count(),
+                'inactive' => $users()->where('isActive', false)->count(),
+                'neverLoggedIn' => $users()->whereNull('lastLoginAt')->count(),
+                'active7d' => $users()->where('lastLoginAt', '>=', $now->copy()->subDays(7))->count(),
+            ],
+        ];
     }
 
     public function list(array $q): array
@@ -575,6 +624,42 @@ class TenantsAdminService
         }
 
         return $this->detail($id);
+    }
+
+    /**
+     * Ação em lote, item a item, chamando as mesmas operações da ação individual (as regras de cada uma valem para
+     * cada escritório). Devolve o resultado de cada item, com o motivo das falhas.
+     *
+     * @param  list<string>  $ids
+     * @param  array<string, mixed>  $input  campos já validados pelo esquema da ação individual
+     */
+    public function bulk(string $action, array $ids, array $input): array
+    {
+        $tenants = Tenant::admin()->whereIn('id', $ids)->get(['id', 'name', 'deletedAt'])->keyBy('id');
+        $results = [];
+        foreach (array_values(array_unique($ids)) as $id) {
+            $t = $tenants->get($id);
+            try {
+                if (! $t || $t->deletedAt) {
+                    throw Errors::notFound('Escritório não encontrado.', 'TENANT_NOT_FOUND');
+                }
+                match ($action) {
+                    'suspend' => $this->suspend($id, $input),
+                    'reactivate' => $this->reactivate($id, $input),
+                    'trial-extension' => $this->extendTrial($id, $input),
+                    'revoke-sessions' => $this->revokeSessions($id),
+                };
+                $results[] = ['id' => $id, 'name' => $t->name, 'ok' => true];
+            } catch (AppError $e) {
+                $results[] = ['id' => $id, 'name' => $t?->name, 'ok' => false, 'error' => $e->getMessage()];
+            } catch (Throwable $e) {
+                report($e);
+                $results[] = ['id' => $id, 'name' => $t?->name, 'ok' => false, 'error' => 'Falha inesperada; tente este escritório individualmente.'];
+            }
+        }
+        $ok = count(array_filter($results, static fn ($r) => $r['ok']));
+
+        return ['ok' => $ok, 'failed' => count($results) - $ok, 'results' => $results];
     }
 
     public function revokeSessions(string $id): array

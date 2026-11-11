@@ -1,0 +1,95 @@
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Button, COLUMN_WIDTH, Kpi, KpiRow, Select, Sub, Toolbar, useToast, type Column } from '@orvya/ui';
+import { api, errorMessage } from '@/lib/api';
+import { dateTime } from '@/lib/format';
+import { AdminTable, apiQuery, FilterSearchInput, StatusBadge, TenantLink, useQueryFilters, useSaPerms, type AdminPage } from '../../ui';
+import { FilterItem } from '../../billing/shared';
+
+interface MailRow {
+  id: string;
+  to: string;
+  subject: string | null;
+  template: string;
+  status: string;
+  error: string | null;
+  attempts: number;
+  sentAt: string | null;
+  createdAt: string;
+  tenant: { id: string; name: string } | null;
+}
+type MailPage = AdminPage<MailRow> & { summary: { failed: number; pending: number } };
+
+const STATUS: Record<string, { label: string; badge: string }> = {
+  FAILED: { label: 'Falhou', badge: 'FAILED' },
+  QUEUED: { label: 'Na fila', badge: 'QUEUED' },
+  SENDING: { label: 'Enviando', badge: 'RUNNING' },
+  SENT: { label: 'Enviado', badge: 'ACTIVE' },
+  CANCELED: { label: 'Cancelado', badge: 'DISABLED' },
+};
+const FILTERS = { status: '', q: '' };
+const KEEP = ['tab', 'section'] as const;
+
+/** E-mails enviados pela plataforma (sem o conteúdo), com reenvio dos que falharam. */
+export function MailOutbox() {
+  const f = useQueryFilters(FILTERS, KEEP);
+  const { canWrite } = useSaPerms();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const { tab: _tab, ...filters } = f.values as typeof f.values & { tab?: string };
+  const query = apiQuery(filters);
+  const q = useQuery({
+    queryKey: ['sa', 'integrations', 'smtp', 'messages', query],
+    queryFn: ({ signal }: { signal: AbortSignal }) => api.get<MailPage>('/superadmin/integrations/smtp/messages', query, { signal }),
+    placeholderData: keepPreviousData,
+    refetchInterval: 30_000,
+  });
+  const retry = useMutation({
+    mutationFn: (id: string) => api.post(`/superadmin/integrations/smtp/messages/${id}/retry`),
+    onMutate: () => toast.loading('Devolvendo o e-mail à fila…'),
+    onSuccess: (_r, _v, id) => {
+      toast.success('E-mail devolvido à fila de envio.', { id });
+      qc.invalidateQueries({ queryKey: ['sa', 'integrations', 'smtp', 'messages'] });
+    },
+    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+  });
+  const columns: Column<MailRow>[] = [
+    { key: 'date', header: 'Data', width: COLUMN_WIDTH.dateTime, render: (row) => dateTime(row.createdAt) },
+    { key: 'to', header: 'Destinatário', render: (row) => <>{row.to}{row.tenant && <Sub><TenantLink tenant={row.tenant} /></Sub>}</> },
+    { key: 'subject', header: 'Assunto', render: (row) => row.subject || row.template },
+    {
+      key: 'status', header: 'Situação', width: COLUMN_WIDTH.status,
+      render: (row) => <StatusBadge kind="generic" status={STATUS[row.status]?.badge ?? row.status} label={STATUS[row.status]?.label ?? row.status} />,
+    },
+    { key: 'detail', header: 'Detalhe', render: (row) => (row.error ? <span className="small text-destructive" title={row.error}>{row.error}</span> : row.sentAt ? <span className="small muted">Enviado em {dateTime(row.sentAt)}</span> : <span className="small muted">—</span>) },
+    { key: 'attempts', header: 'Tentativas', width: COLUMN_WIDTH.number, align: 'right', render: (row) => row.attempts },
+  ];
+  const summary = q.data?.summary;
+  return (
+    <div className="stack">
+      {summary && (
+        <KpiRow>
+          <Kpi label="Com falha" value={summary.failed} tone={summary.failed ? 'danger' : undefined} hint="Podem ser reenviados nesta lista." />
+          <Kpi label="Aguardando envio" value={summary.pending} />
+        </KpiRow>
+      )}
+      <div>
+        <Toolbar className="items-end">
+          <FilterSearchInput inputLabel="Buscar por destinatário ou assunto" value={f.values.q} onCommit={(value) => f.set({ q: value })} />
+          <FilterItem label="Situação">
+            <Select aria-label="Situação" placeholder="Todas" value={f.values.status} onChange={(event) => f.set({ status: event.target.value })} options={Object.entries(STATUS).map(([value, item]) => ({ value, label: item.label }))} />
+          </FilterItem>
+          {f.hasFilters && <Button variant="link" onClick={f.clear}>Limpar filtros</Button>}
+        </Toolbar>
+        <AdminTable<MailRow>
+          caption="E-mails enviados pela plataforma"
+          query={q}
+          filters={f}
+          rowKey={(row) => row.id}
+          columns={columns}
+          emptyText="Nenhum e-mail encontrado."
+          actions={(row) => (canWrite && row.status === 'FAILED' ? <Button size="sm" variant="outline" disabled={retry.isPending} onClick={() => retry.mutate(row.id)}>Reenviar</Button> : null)}
+        />
+      </div>
+    </div>
+  );
+}

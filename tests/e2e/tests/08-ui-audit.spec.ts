@@ -52,31 +52,33 @@ const office = [
   'integrations',
   'support',
 ].map((path) => `/app/${path}`);
+// Painel reorganizado: as nove áreas do menu, as abas (`?tab=`) e as gavetas de criação (`?new=`/`?edit=`). Os detalhes
+// de escritório, usuário, plano e fatura entram a partir dos primeiros registros da API.
 const admin = [
   '',
-  'tenants',
-  'tenants/new',
-  'users',
-  'admins',
+  'accounts',
+  'accounts?tab=users',
+  'accounts?new=office',
   'plans',
-  'plans/new',
-  'subscriptions',
-  'invoices',
-  'dunning',
-  'billing/reconciliation',
-  'billing/webhooks',
-  'billing/metrics',
+  'plans?tab=coupons',
+  'plans?tab=addons',
+  'plans?edit=new',
+  'billing',
+  'billing?tab=subscriptions',
+  'billing?tab=dunning',
+  'billing?tab=reconciliation',
+  'billing?tab=reconciliation&section=items',
+  'billing?tab=reconciliation&section=webhooks',
+  'billing?tab=results',
+  'features',
+  'features?tab=reviews',
   'integrations',
-  'settings',
-  'feature-flags',
-  'limits',
-  'audit',
-  'system',
+  ...['asaas', 'office-charges', 'smtp', 'storage', 'google', 'anthropic', 'github', 'indices'].map((key) => `integrations/${key}`),
+  ...['', '/cobertura', '/jusbr', '/datajud', '/djen', '/lista-diaria', '/2captcha', '/credenciais', '/tribunais/tjsp'].map((sub) => `integrations/courts${sub}`),
+  'team',
+  'activity',
+  ...['identity', 'signup', 'security', 'communication', 'maintenance'].map((tab) => `settings?tab=${tab}`),
   'profile',
-  'ops/servers',
-  'ops/docker',
-  'ops/alerts',
-  'ops/cli',
 ].map((path) => `/superadmin/${path}`);
 const portal = ['/portal', '/portal/payments', '/portal/news', '/portal/profile'];
 
@@ -140,14 +142,16 @@ for (const [area, email, paths] of [
         const tenant = await firstId('/superadmin/tenants?pageSize=1');
         const user = await firstId('/superadmin/users?pageSize=1');
         const plan = await firstId('/superadmin/plans');
+        const invoice = await firstId('/superadmin/invoices?pageSize=1');
         if (tenant)
           routes.push(
-            ...['overview', 'users', 'billing', 'limits', 'integrations', 'audit', 'exports'].map(
-              (tab) => `/superadmin/tenants/${tenant}/${tab}`,
+            ...['overview', 'members', 'plan', 'billing', 'integrations', 'activity', 'exports'].map(
+              (tab) => `/superadmin/accounts/offices/${tenant}?tab=${tab}`,
             ),
           );
-        if (user) routes.push(`/superadmin/users/${user}`);
-        if (plan) routes.push(`/superadmin/plans/${plan}`);
+        if (user) routes.push(...['tenants', 'sessions', 'audit'].map((tab) => `/superadmin/accounts/users/${user}?tab=${tab}`));
+        if (plan) routes.push(`/superadmin/plans?edit=${plan}`);
+        if (invoice) routes.push(`/superadmin/billing/invoices/${invoice}`);
       } else {
         const matter = await firstId('/portal/matters');
         if (matter) routes.push(`/portal/matters/${matter}`);

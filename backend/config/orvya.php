@@ -42,19 +42,6 @@ return [
         'client_secret' => env('GOOGLE_CLIENT_SECRET') ?: null,
     ],
 
-    'ops_agent' => [
-        'url' => env('OPS_AGENT_URL', 'http://127.0.0.1:7070'),
-        'hmac_secret' => env('OPS_AGENT_HMAC_SECRET') ?: null,
-        'hmac_read_secret' => env('OPS_AGENT_HMAC_READ_SECRET') ?: null,
-        'httpcheck_allowed_hosts' => env('OPS_HTTPCHECK_ALLOWED_HOSTS', ''),
-    ],
-
-    'cli' => [
-        'ssh_config' => env('CLI_SSH_CONFIG', '/run/orvya-cli/connection.json'),
-        'max_tabs' => (int) env('CLI_MAX_TABS', 8),
-        'max_connections' => (int) env('CLI_MAX_CONNECTIONS', 16),
-    ],
-
     'court_browser_url' => env('COURT_BROWSER_URL', 'http://court-browser:3200'),
 
     // Serviço especializado em Node: documentos, PDFs e conectores judiciais.

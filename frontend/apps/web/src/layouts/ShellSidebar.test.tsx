@@ -45,7 +45,7 @@ it('recolhe e expande no desktop e mantém o modo escolhido ao navegar', () => {
   expect(document.body.style.overflow).not.toBe('hidden');
 });
 
-it('compacta a sidebar na CLI e restaura a preferência anterior ao sair', () => {
+it('compacta a sidebar temporariamente e restaura a preferência anterior ao sair', () => {
   vi.spyOn(window, 'matchMedia').mockImplementation(query => ({ matches: query === '(min-width: 1024px)', media: query, onchange: null, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => true }));
   function Layout() {
     const [compact, setCompact] = useState(false);

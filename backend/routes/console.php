@@ -11,7 +11,7 @@ Schedule::call(fn () => app(JobsService::class)->dispatchDueCrons())
     ->everyMinute()
     ->onOneServer();
 
-// Cron com segundos (`*/30 * * * * *`, checagens HTTP do Ops): sem recuperação, a próxima ocorrência vem em 30 s.
+// Cron com segundos (`*/30 * * * * *`): sem recuperação, a próxima ocorrência vem em 30 s.
 foreach (app(JobsService::class)->listCrons() as $cron) {
     if (preg_match('/^\*\/30 \* \* \* \* \*$/', $cron['pattern'])) {
         Schedule::call(fn () => app(JobsService::class)->enqueueCron($cron['name']))

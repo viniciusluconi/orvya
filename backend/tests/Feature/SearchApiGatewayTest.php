@@ -3,13 +3,14 @@
 namespace Tests\Feature;
 
 use App\Core\Jobs\JobsService;
+use App\Core\Shared\Validators;
+use App\Models\Alert;
 use App\Models\Matter;
-use App\Models\Membership;
 use App\Models\MonitoringTarget;
 use App\Models\ProcessMonitoring;
 use App\Models\Tenant;
-use App\Core\Shared\Validators;
 use App\Modules\SearchApi\ModalityParameters;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -82,7 +83,6 @@ class SearchApiGatewayTest extends TestCase
             ['get', '', [], 'overview', ['7d'], 200],
             ['get', '/jobs/j1', [], 'jobStatus', ['j1'], 200],
             ['get', '/coverage', [], 'coverage', [], 200],
-            ['get', '/reference', [], 'reference', [], 200],
             ['get', '/credentials', [], 'credentials', [], 200],
             ['get', '/captcha?period=24h', [], 'captcha', ['24h'], 200],
             ['get', '/captcha/solves?page=2&pageSize=10', [], 'captchaSolves', [2, 10], 200],
@@ -142,7 +142,7 @@ class SearchApiGatewayTest extends TestCase
 
     public function test_erro_do_servico_e_repassado(): void
     {
-        Http::swap(new \Illuminate\Http\Client\Factory);
+        Http::swap(new Factory);
         Http::fake(['*' => Http::response(['error' => ['code' => 'NOT_FOUND', 'message' => 'Conector não encontrado.', 'details' => null]], 404)]);
         $response = $this->admin()->get(self::BASE.'/courts/nao-existe');
         $this->assertSame(404, $response->status());
@@ -174,14 +174,14 @@ class SearchApiGatewayTest extends TestCase
     public function test_cron_chama_o_job_e_entrega_os_alertas(): void
     {
         $owner = $this->createTenantWithOwner();
-        Http::swap(new \Illuminate\Http\Client\Factory);
+        Http::swap(new Factory);
         Http::fake(['*/v1/court/jobs/searchApi.publications' => Http::response(['result' => ['added' => 1], 'alerts' => [[
             'userIds' => [$owner['user']->id],
             'input' => ['tenantId' => $owner['tenant']->id, 'category' => 'PUBLICATION', 'title' => '1 nova(s) publicação(ões) recebida(s)', 'link' => '/app/publications'],
         ]]])]);
         $result = $this->app->make(JobsService::class)->runNow('searchApi.publications');
         $this->assertSame(['added' => 1], $result);
-        $this->assertSame(1, \App\Models\Alert::admin()->where('tenantId', $owner['tenant']->id)->where('category', 'PUBLICATION')->count());
+        $this->assertSame(1, Alert::admin()->where('tenantId', $owner['tenant']->id)->where('category', 'PUBLICATION')->count());
     }
 
     private function monitoredMatter(array $owner, int $seq): ProcessMonitoring
@@ -211,7 +211,7 @@ class SearchApiGatewayTest extends TestCase
 
     public function test_enrich_nao_roda_sem_datajud_configurado(): void
     {
-        Http::swap(new \Illuminate\Http\Client\Factory);
+        Http::swap(new Factory);
         Http::fake(['*/v1/court/admin/source' => Http::response(['result' => ['enabled' => true, 'configured' => false]]), '*' => Http::response(['result' => null, 'alerts' => []])]);
         $this->assertSame(['enriched' => 0], $this->app->make(JobsService::class)->runNow('searchApi.datajud.enrich'));
         Http::assertNotSent(static fn (Request $r) => str_contains($r->url(), '/v1/court/jobs/'));

@@ -13,7 +13,6 @@ const groups: [string, () => Promise<{ dispatch: Dispatch }>][] = [
   ['/v1/pdf/', () => import('../routes/pdf')],
   ['/v1/images/', () => import('../routes/images')],
   ['/v1/court/', () => import('../routes/court')],
-  ['/v1/terminal/', () => import('../routes/terminal')],
 ];
 
 function digest(value: string) {
@@ -104,11 +103,6 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
 export function startServer(port: number): Server {
   const server = createServer((req, res) => {
     handle(req, res).catch((error) => sendError(res, error));
-  });
-  // Terminal do Super Admin: `ws` e `ssh2` só carregam na primeira conexão.
-  server.on('upgrade', (req, socket, head) => {
-    socket.on('error', () => undefined);
-    import('../modules/terminal/terminal').then(({ upgrade }) => upgrade(req, socket, head), () => socket.destroy());
   });
   server.listen(port, '0.0.0.0', () => console.log(`engine: escutando na porta ${port}`));
   return server;

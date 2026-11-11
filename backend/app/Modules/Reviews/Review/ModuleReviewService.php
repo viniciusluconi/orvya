@@ -1,0 +1,306 @@
+<?php
+
+namespace App\Modules\Reviews\Review;
+
+use App\Core\Context\Ctx;
+use App\Core\Database\Db;
+use App\Core\Errors\Errors;
+use App\Core\Services\AuditService;
+use App\Core\Services\RateLimitService;
+use App\Core\Support\Pagination;
+use App\Models\AdminTask;
+use App\Models\ModuleReview;
+use App\Models\User;
+use App\Modules\Reviews\Ai\AnthropicService;
+use App\Modules\Reviews\Tasks\ExecutorStatus;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Carbon;
+
+/**
+ * Regras das revisões por IA: pré-requisitos, uma revisão por vez (garantida no banco pelo índice único parcial de
+ * "ModuleReview"), intervalo mínimo por alvo depois de concluída, fila para o executor, cancelamento, sinal de vida e
+ * a apresentação para o painel. Revisões nunca commitam, enviam nem publicam nada.
+ */
+class ModuleReviewService
+{
+    public const ACTIVE = ['QUEUED', 'RUNNING'];
+
+    public const COOLDOWN_STATUSES = ['INTEGRO', 'NAO_INTEGRO'];
+
+    public const STATUS_LABEL = [
+        'QUEUED' => 'Na fila',
+        'RUNNING' => 'Em andamento',
+        'INTEGRO' => 'Íntegro',
+        'NAO_INTEGRO' => 'Não íntegro',
+        'ERROR' => 'Erro',
+        'CANCELED' => 'Cancelada',
+    ];
+
+    public function __construct(
+        protected AnthropicService $ai,
+        protected CheckRunner $checks,
+        protected ExecutorStatus $executor,
+        protected AuditService $audit,
+        protected RateLimitService $rate,
+    ) {}
+
+    private static function iso(mixed $at): ?string
+    {
+        return $at ? Carbon::parse($at)->utc()->format('Y-m-d\TH:i:s.v\Z') : null;
+    }
+
+    /** Pré-requisitos que faltam para revisar (aviso no painel e recusa ao iniciar). */
+    public function blockers(): array
+    {
+        $out = [];
+        if (! $this->ai->configured()) {
+            $out[] = 'Integração com a Anthropic sem credencial para o modo escolhido. Informe a chave da API ou o token do Claude Code em Integrações › Anthropic.';
+        } elseif (! $this->ai->enabled()) {
+            $out[] = 'A integração com a Anthropic está desligada em Integrações › Anthropic.';
+        }
+        $executor = $this->executor->get();
+        if (! $executor['available']) {
+            $out[] = 'O executor de revisões não está em execução. Suba o serviço reviewer (perfil review do Docker Compose).';
+        } else {
+            if ($this->ai->mode() === 'claude_code' && ! $executor['claudeCli']) {
+                $out[] = 'O modo Claude Code está escolhido, mas o executor de revisões não tem o Claude Code instalado.';
+            }
+            $ws = $executor['workspace'] ?? null;
+            if (! ($ws['isRepo'] ?? false)) {
+                $out[] = 'O executor não encontrou o repositório do Orvya em REVIEW_WORKSPACE.';
+            } elseif (! empty($ws['problem'])) {
+                $out[] = (string) $ws['problem'];
+            }
+        }
+        if ($executor['available'] && ! $executor['checks']['available']) {
+            $out[] = 'O contêiner de verificações (review-checks) não está em execução: sem ele nenhuma revisão pode concluir como íntegra.';
+        }
+
+        return $out;
+    }
+
+    /** @return array<string, ModuleReview> última revisão de cada alvo */
+    public function latestPerTarget(): array
+    {
+        $rows = ModuleReview::admin()->select(['id', 'targetKey', 'status', 'startedAt', 'finishedAt', 'queuedAt'])
+            ->whereIn('id', static fn ($q) => $q->from('ModuleReview')->selectRaw('(array_agg("id" ORDER BY "queuedAt" DESC))[1]')->groupBy('targetKey'))
+            ->get();
+
+        return $rows->keyBy('targetKey')->all();
+    }
+
+    public static function availableAt(ModuleReview $r): ?Carbon
+    {
+        if (! in_array($r->status, self::COOLDOWN_STATUSES, true) || ! $r->finishedAt) {
+            return null;
+        }
+        $at = Carbon::parse($r->finishedAt)->addMinutes((int) config('reviews.cooldown_minutes', 60));
+
+        return $at->isFuture() ? $at : null;
+    }
+
+    public function active(): ?ModuleReview
+    {
+        return ModuleReview::admin()->whereIn('status', self::ACTIVE)->first();
+    }
+
+    /** Catálogo para Funcionalidades e Integrações: alvos com a última revisão, pré-requisitos e a revisão ativa. */
+    public function catalog(): array
+    {
+        $this->reapStale();
+        $latest = $this->latestPerTarget();
+        $active = $this->active();
+
+        return [
+            'targets' => array_map(static function (ReviewTarget $t) use ($latest) {
+                $r = $latest[$t->key] ?? null;
+
+                return [
+                    'key' => $t->key,
+                    'kind' => $t->kind,
+                    'name' => $t->name,
+                    'scope' => $t->scope,
+                    'docPath' => $t->docPath,
+                    'lastReview' => $r ? ['id' => $r->id, 'status' => $r->status, 'finishedAt' => self::iso($r->finishedAt), 'startedAt' => self::iso($r->startedAt), 'availableAt' => self::iso(self::availableAt($r))] : null,
+                ];
+            }, ReviewCatalog::all()),
+            'blockers' => $this->blockers(),
+            'running' => $active ? ['id' => $active->id, 'key' => $active->targetKey, 'status' => $active->status] : null,
+            'settings' => ['mode' => $this->ai->mode(), 'model' => $this->ai->model(), 'modelLabel' => $this->ai->modelLabel(), 'effort' => mb_strtolower((string) preg_replace('/\s*\(.*\)$/', '', AnthropicService::EFFORTS[ReviewAgent::effectiveEffort($this->ai)] ?? ''))],
+        ];
+    }
+
+    /** Coloca a revisão na fila do executor. */
+    public function start(string $key): array
+    {
+        $target = ReviewCatalog::find($key);
+        if (! $target) {
+            throw Errors::notFound('Módulo ou integração não encontrado no catálogo de revisões.', 'REVIEW_TARGET_NOT_FOUND');
+        }
+        $this->rate->hit('sa:review:'.Ctx::userId(), 10, 600);
+        $this->reapStale();
+        if ($blockers = $this->blockers()) {
+            throw Errors::rule('REVIEW_BLOCKED', $blockers[0], ['blockers' => $blockers]);
+        }
+        if ($active = $this->active()) {
+            throw Errors::conflict('REVIEW_ACTIVE', 'Já existe uma revisão '.($active->status === 'QUEUED' ? 'na fila' : 'em andamento').' ('.(ReviewCatalog::find($active->targetKey)?->name ?? $active->targetKey).'). Aguarde terminar.');
+        }
+        if (AdminTask::admin()->where('kind', 'like', 'git.%')->whereIn('status', ['QUEUED', 'RUNNING'])->exists()) {
+            throw Errors::conflict('GIT_TASK_ACTIVE', 'Há uma operação de Git em andamento. Aguarde terminar para iniciar a revisão.');
+        }
+        $last = ModuleReview::admin()->where('targetKey', $key)->orderByDesc('queuedAt')->first();
+        if ($last && ($at = self::availableAt($last))) {
+            throw Errors::rule('REVIEW_COOLDOWN', ($target->isIntegration() ? 'Esta integração foi revisada' : 'Este módulo foi revisado').' há pouco. Nova revisão disponível a partir de '.$at->setTimezone('America/Sao_Paulo')->format('d/m/Y H:i').'.', ['availableAt' => self::iso($at)]);
+        }
+        try {
+            $review = Db::adminTx(fn () => ModuleReview::admin()->create([
+                'targetKey' => $key,
+                'status' => 'QUEUED',
+                'requestedById' => Ctx::userId(),
+                'model' => $this->ai->model(),
+                'effort' => ReviewAgent::effectiveEffort($this->ai),
+                'mode' => $this->ai->mode(),
+            ]));
+        } catch (QueryException $e) {
+            // Índice único parcial: outra requisição colocou uma revisão na fila ao mesmo tempo.
+            if (($e->errorInfo[0] ?? null) === '23505') {
+                throw Errors::conflict('REVIEW_ACTIVE', 'Já existe uma revisão na fila ou em andamento. Aguarde terminar.');
+            }
+            throw $e;
+        }
+        ReviewTools::appendLog($review->id, 'Na fila do executor de revisões (pedida por '.(Ctx::get()->userName ?? 'um administrador').').');
+        $this->audit->log(['action' => 'review.start', 'entity' => 'ModuleReview', 'entityId' => $review->id, 'tenantId' => null, 'after' => ['targetKey' => $key, 'model' => $review->model, 'effort' => $review->effort, 'mode' => $review->mode]]);
+
+        return $this->row($review->refresh());
+    }
+
+    public function cancel(string $id): array
+    {
+        $review = ModuleReview::admin()->find($id) ?? throw Errors::notFound('Revisão não encontrada.');
+        if ($review->status === 'QUEUED') {
+            $done = ModuleReview::admin()->whereKey($id)->where('status', 'QUEUED')->update(['status' => 'CANCELED', 'cancelRequested' => true, 'finishedAt' => now(), 'summary' => 'Revisão cancelada antes de começar.']);
+            if ($done) {
+                ReviewTools::appendLog($id, 'Cancelada na fila por '.(Ctx::get()->userName ?? 'um administrador').'.');
+            }
+        } elseif ($review->status === 'RUNNING') {
+            ModuleReview::admin()->whereKey($id)->update(['cancelRequested' => true]);
+            ReviewTools::appendLog($id, 'Cancelamento pedido por '.(Ctx::get()->userName ?? 'um administrador').'.');
+        } else {
+            throw Errors::rule('REVIEW_FINISHED', 'Esta revisão já terminou.');
+        }
+        $this->audit->log(['action' => 'review.cancel', 'entity' => 'ModuleReview', 'entityId' => $id, 'tenantId' => null, 'before' => ['status' => $review->status], 'after' => ['cancelRequested' => true]]);
+
+        return $this->detail($id);
+    }
+
+    /** Revisões em andamento sem sinal de vida viram erro (o processo parou). */
+    public function reapStale(): int
+    {
+        $limit = now()->subMinutes((int) config('reviews.stale_minutes', 30));
+        $ids = ModuleReview::admin()->where('status', 'RUNNING')->whereNull('finishedAt')->where(static fn ($q) => $q->where('heartbeatAt', '<', $limit)->orWhereNull('heartbeatAt'))->pluck('id')->all();
+        foreach ($ids as $id) {
+            $this->abandon($id, 'O processo da revisão parou de responder (reinício do executor ou falha). As alterações feitas até ali continuam no código local, com os originais guardados.');
+        }
+
+        return count($ids);
+    }
+
+    /** Encerra como erro uma revisão cujo processo não existe mais (só se ninguém concluiu antes). */
+    public function abandon(string $id, string $summary): bool
+    {
+        $done = ModuleReview::admin()->whereKey($id)->whereIn('status', self::ACTIVE)->whereNull('finishedAt')->update(['status' => 'ERROR', 'summary' => $summary, 'finishedAt' => now()]);
+        if ($done) {
+            ReviewTools::appendLog($id, $summary);
+        }
+
+        return (bool) $done;
+    }
+
+    /** Executor: reserva a próxima revisão da fila (atômico). */
+    public function claimNext(): ?ModuleReview
+    {
+        $row = Db::admin()->selectOne(<<<'SQL'
+            UPDATE "ModuleReview" SET "status" = 'RUNNING', "startedAt" = now(), "heartbeatAt" = now(), "updatedAt" = now()
+            WHERE "id" = (SELECT "id" FROM "ModuleReview" WHERE "status" = 'QUEUED' AND "cancelRequested" = false ORDER BY "queuedAt" LIMIT 1 FOR UPDATE SKIP LOCKED)
+            RETURNING "id"
+            SQL);
+
+        return $row ? ModuleReview::admin()->find($row->id) : null;
+    }
+
+    public function list(array $q): array
+    {
+        $paging = Pagination::adminPaging($q);
+        $w = ModuleReview::admin();
+        if (! empty($q['status']) && isset(self::STATUS_LABEL[$q['status']])) {
+            $w->where('status', $q['status']);
+        }
+        if (! empty($q['target']) && is_string($q['target'])) {
+            $w->where('targetKey', $q['target']);
+        }
+        if (! empty($q['q']) && is_string($q['q'])) {
+            $w->where('summary', 'ilike', '%'.Db::likeEscape(trim($q['q'])).'%');
+        }
+        $total = (clone $w)->count();
+        $rows = $w->orderByDesc('queuedAt')->offset($paging['skip'])->limit($paging['take'])
+            ->get(['id', 'targetKey', 'status', 'summary', 'requestedById', 'model', 'effort', 'mode', 'queuedAt', 'startedAt', 'finishedAt', 'usage']);
+
+        return ['data' => $rows->map(fn ($r) => $this->row($r))->values()->all(), 'page' => $paging['page'], 'pageSize' => $paging['pageSize'], 'total' => $total];
+    }
+
+    public function detail(string $id): array
+    {
+        $this->reapStale();
+        $r = ModuleReview::admin()->find($id) ?? throw Errors::notFound('Revisão não encontrada.');
+        $target = ReviewCatalog::find($r->targetKey);
+        $checks = is_array($r->checks) ? $r->checks : [];
+
+        return $this->row($r) + [
+            'findings' => is_array($r->findings) ? array_values($r->findings) : [],
+            'changedFiles' => array_values(array_map(static fn ($f) => is_array($f) ? (string) ($f['path'] ?? '') : (string) $f, is_array($r->changedFiles) ? $r->changedFiles : [])),
+            // Na ordem da validação final (o JSONB não guarda a ordem das chaves).
+            'checks' => array_values(array_map(static fn ($key) => ['key' => $key, 'label' => CheckRunner::CHECKS[$key] ?? $key, 'ok' => (bool) ($checks[$key]['ok'] ?? false)], array_merge(array_values(array_intersect(array_keys(CheckRunner::CHECKS), array_keys($checks))), array_values(array_diff(array_keys($checks), array_keys(CheckRunner::CHECKS)))))),
+            'log' => (string) $r->log,
+            'cancelRequested' => (bool) $r->cancelRequested,
+            'heartbeatAt' => self::iso($r->heartbeatAt),
+            'availableAt' => self::iso(self::availableAt($r)),
+            'docPath' => $target?->docPath ?? '',
+        ];
+    }
+
+    /** Diff de um arquivo alterado pela revisão (gravado pelo executor junto com a lista de arquivos). */
+    public function diff(string $id, string $path): array
+    {
+        $r = ModuleReview::admin()->find($id, ['id', 'changedFiles']) ?? throw Errors::notFound('Revisão não encontrada.');
+        foreach (is_array($r->changedFiles) ? $r->changedFiles : [] as $f) {
+            if (is_array($f) && ($f['path'] ?? null) === $path) {
+                return ['path' => $path, 'status' => $f['status'] ?? 'modified', 'diff' => (string) ($f['diff'] ?? '')];
+            }
+        }
+        throw Errors::notFound('Este arquivo não foi alterado nesta revisão.');
+    }
+
+    public function row(ModuleReview $r): array
+    {
+        $target = ReviewCatalog::find($r->targetKey);
+        $requester = $r->requestedById ? User::admin()->find($r->requestedById, ['id', 'name']) : null;
+        $usage = is_array($r->usage) ? $r->usage : null;
+
+        return [
+            'id' => $r->id,
+            'targetKey' => $r->targetKey,
+            'targetName' => $target?->name ?? $r->targetKey,
+            'kind' => $target?->kind ?? (str_starts_with($r->targetKey, ReviewTarget::INTEGRATION_PREFIX) ? 'integration' : 'module'),
+            'status' => $r->status,
+            'summary' => $r->summary,
+            'requestedBy' => $requester ? ['id' => $requester->id, 'name' => $requester->name] : null,
+            'model' => $r->model,
+            'effort' => $r->effort,
+            'mode' => $r->mode,
+            'queuedAt' => self::iso($r->queuedAt),
+            'startedAt' => self::iso($r->startedAt),
+            'finishedAt' => self::iso($r->finishedAt),
+            'usage' => $usage ? ['input' => (int) ($usage['input'] ?? 0), 'output' => (int) ($usage['output'] ?? 0), 'cacheRead' => (int) ($usage['cacheRead'] ?? 0), 'cacheWrite' => (int) ($usage['cacheWrite'] ?? 0), 'turns' => (int) ($usage['turns'] ?? 0)] : null,
+        ];
+    }
+}

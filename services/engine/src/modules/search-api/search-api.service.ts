@@ -38,7 +38,6 @@ import { CertificateFileError, readPfx } from './engine/server/jusbr/certificate
 import { jusbrPanelInfo, resetJusbrClient, testJusbr } from './engine/server/jusbr/admin';
 import { listPlatformCredentials } from './engine/server/admin/credentials';
 import { coverageOverview } from './engine/server/quality/coverage';
-import { compareMarketReference } from './engine/server/searchReference/compare';
 
 @Injectable()
 export class SearchApiService {
@@ -104,9 +103,6 @@ export class SearchApiService {
   }
   coverage() {
     return coverageOverview();
-  }
-  reference() {
-    return compareMarketReference();
   }
   captcha(period: StatsPeriod) {
     return courts.captchaDetail(period);

@@ -1,84 +1,105 @@
 import { lazy } from 'react';
-import type { RouteObject } from 'react-router-dom';
+import { Navigate, useLocation, useParams, type RouteObject } from 'react-router-dom';
+import { accountsPath, billingPath, featuresPath, integrationPath, invoicePath, officePath, plansPath, settingsPath, type OfficeTab, type UserTab, userPath } from './paths';
 
-// Rotas do painel Super Admin (relativas a /superadmin). As rotas ops/* são de outro módulo e montadas antes destas.
+// Rotas do painel Super Admin (relativas a /superadmin): nove áreas, detalhes em páginas próprias e redirecionamentos
+// dos endereços anteriores para o destino consolidado (docs/modulos/superadmin.md, "Mapa das telas").
 const P = {
   Dashboard: lazy(() => import('./pages/DashboardPage')),
-  Tenants: lazy(() => import('./pages/TenantsPage')),
-  TenantNew: lazy(() => import('./pages/TenantNewPage')),
-  TenantDetail: lazy(() => import('./pages/TenantDetailPage')),
-  Users: lazy(() => import('./pages/UsersPage')),
+  Accounts: lazy(() => import('./pages/accounts/AccountsPage')),
+  OfficeDetail: lazy(() => import('./pages/accounts/OfficeDetailPage')),
   UserDetail: lazy(() => import('./pages/UserDetailPage')),
-  Admins: lazy(() => import('./pages/AdminsPage')),
-  Plans: lazy(() => import('./pages/PlansPage')),
-  Coupons: lazy(() => import('./pages/CouponsPage')),
-  PlanForm: lazy(() => import('./pages/PlanFormPage')),
-  Subscriptions: lazy(() => import('./pages/SubscriptionsPage')),
-  Invoices: lazy(() => import('./pages/InvoicesPage')),
+  Plans: lazy(() => import('./pages/plans/PlansPage')),
+  Billing: lazy(() => import('./pages/billing/BillingPage')),
   InvoiceDetail: lazy(() => import('./pages/InvoiceDetailPage')),
-  Dunning: lazy(() => import('./pages/DunningPage')),
-  Reconciliation: lazy(() => import('./pages/ReconciliationPage')),
-  Webhooks: lazy(() => import('./pages/WebhooksPage')),
-  Metrics: lazy(() => import('./pages/MetricsPage')),
-  Integrations: lazy(() => import('./pages/IntegrationsPage')),
-  Settings: lazy(() => import('./pages/SettingsPage')),
-  Notices: lazy(() => import('./pages/NoticesPage')),
-  FeatureFlags: lazy(() => import('./pages/FeatureFlagsPage')),
-  Limits: lazy(() => import('./pages/LimitsPage')),
-  Audit: lazy(() => import('./pages/AuditPage')),
-  System: lazy(() => import('./pages/SystemPage')),
-  Database: lazy(() => import('./pages/DatabasePage')),
+  Features: lazy(() => import('./pages/features/FeaturesPage')),
+  Integrations: lazy(() => import('./pages/integrations/IntegrationsOverviewPage')),
+  IntegrationDetail: lazy(() => import('./pages/integrations/IntegrationDetailPage')),
+  Team: lazy(() => import('./pages/team/TeamPage')),
+  Activity: lazy(() => import('./pages/activity/ActivityPage')),
+  Settings: lazy(() => import('./pages/settings/SettingsPage')),
   Profile: lazy(() => import('./pages/ProfilePage')),
 };
-const SearchLayout = lazy(() => import('./searchApi/Layout'));
-const SearchOverview = lazy(() => import('./searchApi/OverviewPage'));
-const SearchCourt = lazy(() => import('./searchApi/CourtPage'));
-const SearchSource = lazy(() => import('./searchApi/SourcePage'));
-const SearchCaptcha = lazy(() => import('./searchApi/CaptchaPage'));
-const SearchCredentials = lazy(() => import('./searchApi/CredentialsPage'));
-const SearchCoverage = lazy(() => import('./searchApi/CoveragePage'));
-const SearchReference = lazy(() => import('./searchApi/ReferencePage'));
-const CalculationIndices = lazy(() => import('@/modules/calculations/IndicesPage'));
 const NotFound = lazy(() => import('@/pages/NotFoundPage'));
+const Search = {
+  Layout: lazy(() => import('./searchApi/Layout')),
+  Overview: lazy(() => import('./searchApi/OverviewPage')),
+  Court: lazy(() => import('./searchApi/CourtPage')),
+  Source: lazy(() => import('./searchApi/SourcePage')),
+  Captcha: lazy(() => import('./searchApi/CaptchaPage')),
+  Credentials: lazy(() => import('./searchApi/CredentialsPage')),
+  Coverage: lazy(() => import('./searchApi/CoveragePage')),
+};
+const Indices = lazy(() => import('./pages/integrations/IndicesIntegrationPage'));
+
+/** Mantém a busca e os filtros da URL antiga ao redirecionar (ex.: `/superadmin/tenants?status=TRIAL`). */
+function Redirect({ to }: { to: string | ((params: Record<string, string | undefined>, search: URLSearchParams) => string) }) {
+  const params = useParams();
+  const location = useLocation();
+  const search = new URLSearchParams(location.search);
+  const target = typeof to === 'function' ? to(params, search) : to;
+  const [path, query = ''] = target.split('?');
+  const merged = new URLSearchParams(query);
+  search.forEach((value, key) => { if (!merged.has(key)) merged.set(key, value); });
+  const text = merged.toString();
+  return <Navigate to={`${path}${text ? `?${text}` : ''}${location.hash}`} replace />;
+}
+
+const OFFICE_TABS: Record<string, OfficeTab> = { overview: 'overview', users: 'members', billing: 'billing', limits: 'plan', integrations: 'integrations', audit: 'activity', exports: 'exports' };
+const USER_TABS: Record<string, UserTab> = { tenants: 'tenants', sessions: 'sessions', audit: 'audit' };
+const SEARCH_SOURCES = new Set(['jusbr', 'datajud', 'djen', 'lista-diaria', '2captcha', 'credenciais', 'cobertura', 'tribunais']);
 
 export const routes: RouteObject[] = [
   { index: true, element: <P.Dashboard /> },
-  { path: 'tenants', element: <P.Tenants /> },
-  { path: 'tenants/new', element: <P.TenantNew /> },
-  { path: 'tenants/:id/:tab?', element: <P.TenantDetail /> },
-  { path: 'users', element: <P.Users /> },
-  { path: 'users/:id', element: <P.UserDetail /> },
-  { path: 'admins', element: <P.Admins /> },
+  { path: 'accounts', element: <P.Accounts /> },
+  { path: 'accounts/offices/:id', element: <P.OfficeDetail /> },
+  { path: 'accounts/users/:id', element: <P.UserDetail /> },
   { path: 'plans', element: <P.Plans /> },
-  { path: 'plans/new', element: <P.PlanForm /> },
-  { path: 'plans/:id', element: <P.PlanForm /> },
-  { path: 'coupons', element: <P.Coupons /> },
-  { path: 'subscriptions', element: <P.Subscriptions /> },
-  { path: 'invoices', element: <P.Invoices /> },
-  { path: 'invoices/:id', element: <P.InvoiceDetail /> },
-  { path: 'dunning', element: <P.Dunning /> },
-  { path: 'billing/reconciliation', element: <P.Reconciliation /> },
-  { path: 'billing/webhooks', element: <P.Webhooks /> },
-  { path: 'billing/metrics', element: <P.Metrics /> },
-  { path: 'integrations/indices', element: <CalculationIndices /> },
-  { path: 'api-buscas', element: <SearchLayout />, children: [
-    { index: true, element: <SearchOverview /> },
-    { path: 'tribunais', element: <SearchOverview /> },
-    { path: 'tribunais/:slug', element: <SearchCourt /> },
-    ...['jusbr', 'datajud', 'djen', 'lista-diaria'].map(path => ({ path, element: <SearchSource /> })),
-    { path: '2captcha', element: <SearchCaptcha /> },
-    { path: 'credenciais', element: <SearchCredentials /> },
-    { path: 'cobertura', element: <SearchCoverage /> },
-    { path: 'referencia', element: <SearchReference /> },
-  ] },
+  { path: 'billing', element: <P.Billing /> },
+  { path: 'billing/invoices/:id', element: <P.InvoiceDetail /> },
+  { path: 'features', element: <P.Features /> },
   { path: 'integrations', element: <P.Integrations /> },
+  { path: 'integrations/courts', element: <Search.Layout />, children: [
+    { index: true, element: <Search.Overview /> },
+    { path: 'tribunais', element: <Search.Overview /> },
+    { path: 'tribunais/:slug', element: <Search.Court /> },
+    ...['jusbr', 'datajud', 'djen', 'lista-diaria'].map((path) => ({ path, element: <Search.Source /> })),
+    { path: '2captcha', element: <Search.Captcha /> },
+    { path: 'credenciais', element: <Search.Credentials /> },
+    { path: 'cobertura', element: <Search.Coverage /> },
+  ] },
+  { path: 'integrations/indices', element: <Indices /> },
+  { path: 'integrations/:key', element: <P.IntegrationDetail /> },
+  { path: 'team', element: <P.Team /> },
+  { path: 'activity', element: <P.Activity /> },
   { path: 'settings', element: <P.Settings /> },
-  { path: 'notices', element: <P.Notices /> },
-  { path: 'feature-flags', element: <P.FeatureFlags /> },
-  { path: 'limits', element: <P.Limits /> },
-  { path: 'audit', element: <P.Audit /> },
-  { path: 'system', element: <P.System /> },
-  { path: 'database', element: <P.Database /> },
   { path: 'profile', element: <P.Profile /> },
+
+  // Endereços anteriores → destino consolidado.
+  { path: 'tenants', element: <Redirect to={accountsPath('offices')} /> },
+  { path: 'tenants/new', element: <Redirect to={accountsPath('offices', { new: 'office' })} /> },
+  { path: 'tenants/:id/:tab?', element: <Redirect to={(p) => officePath(p.id ?? '', OFFICE_TABS[p.tab ?? 'overview'] ?? 'overview')} /> },
+  { path: 'users', element: <Redirect to={accountsPath('users')} /> },
+  { path: 'users/:id', element: <Redirect to={(p, search) => userPath(p.id ?? '', USER_TABS[search.get('tab') ?? 'tenants'])} /> },
+  { path: 'limits', element: <Redirect to={accountsPath('offices')} /> },
+  { path: 'admins', element: <Redirect to="/superadmin/team" /> },
+  { path: 'coupons', element: <Redirect to={plansPath('coupons')} /> },
+  { path: 'plans/new', element: <Redirect to={plansPath('plans', { edit: 'new' })} /> },
+  { path: 'plans/:id', element: <Redirect to={(p) => plansPath('plans', { edit: p.id })} /> },
+  { path: 'subscriptions', element: <Redirect to={billingPath('subscriptions')} /> },
+  { path: 'invoices', element: <Redirect to={billingPath('invoices')} /> },
+  { path: 'invoices/:id', element: <Redirect to={(p) => invoicePath(p.id ?? '')} /> },
+  { path: 'dunning', element: <Redirect to={billingPath('dunning')} /> },
+  { path: 'billing/reconciliation', element: <Redirect to={billingPath('reconciliation')} /> },
+  { path: 'billing/webhooks', element: <Redirect to={billingPath('reconciliation', { section: 'webhooks' })} /> },
+  { path: 'billing/metrics', element: <Redirect to={billingPath('results')} /> },
+  { path: 'feature-flags', element: <Redirect to={featuresPath('catalog')} /> },
+  { path: 'notices', element: <Redirect to={settingsPath('communication')} /> },
+  { path: 'audit', element: <Redirect to="/superadmin/activity" /> },
+  { path: 'api-buscas', element: <Redirect to={integrationPath('courts')} /> },
+  { path: 'api-buscas/referencia', element: <NotFound /> },
+  { path: 'api-buscas/tribunais/:slug', element: <Redirect to={(p) => `${integrationPath('courts')}/tribunais/${p.slug ?? ''}`} /> },
+  { path: 'api-buscas/:source', element: <Redirect to={(p) => `${integrationPath('courts')}${SEARCH_SOURCES.has(p.source ?? '') ? `/${p.source}` : ''}`} /> },
+  { path: 'system', element: <Redirect to="/superadmin" /> },
   { path: '*', element: <NotFound /> },
 ];

@@ -27,6 +27,9 @@ CORPORA = [
 ]
 OUT = os.path.join(ROOT, 'backend/tests/Fixtures/zod-parity')
 PER_KEY = 4          # casos por (schema, campo), escolhendo resultados distintos do zod
+# Schemas de recursos removidos por decisão do responsável (11/2026: módulo Ops e administração de banco de dados no
+# Super Admin). Os corpora ainda os trazem; a fixture não, porque o PHP não tem mais o schema equivalente.
+REMOVED_PHP = ('App\\Modules\\Ops\\Schemas::', 'App\\Modules\\Superadmin\\Schemas::database')
 MAX_INPUT = 2048     # bytes do JSON de entrada
 
 
@@ -85,7 +88,7 @@ def schemas():
     picked = []
     regression = regression_keys()
     for path in CORPORA:
-        cases = [c for c in json.load(open(os.path.join(ROOT, path))) if len(json.dumps(c.get('input'), ensure_ascii=False)) <= MAX_INPUT]
+        cases = [c for c in json.load(open(os.path.join(ROOT, path))) if len(json.dumps(c.get('input'), ensure_ascii=False)) <= MAX_INPUT and not c['php'].startswith(REMOVED_PHP)]
         results = run_ts(cases)
         for c, r in zip(cases, results):
             if 'error' not in r and (c['ts'], json.dumps(c.get('input'), sort_keys=True, ensure_ascii=False)) in regression:

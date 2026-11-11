@@ -10,11 +10,13 @@ use App\Models\AuditLog;
 use App\Models\FinancialCategory;
 use App\Models\Membership;
 use App\Models\OutboundMessage;
+use App\Models\Plan;
 use App\Models\Session;
 use App\Models\Subscription;
 use App\Models\Tenant;
 use App\Models\TenantExport;
 use App\Models\User;
+use App\Modules\Superadmin\PlatformConfigService;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
@@ -49,13 +51,17 @@ class SuperadminTest extends TestCase
         $others = User::admin()->where('platformRole', 'SUPER_ADMIN')->where('isActive', true)->where('id', '!=', $a['user']->id)->pluck('id')->all();
         User::admin()->whereIn('id', $others)->update(['platformRole' => 'SUPPORT']);
         try {
-            $this->assertSame('LAST_SUPER_ADMIN', $a['client']->patch("/superadmin/admins/{$a['user']->id}", ['role' => 'SUPPORT'])->json('error.code'));
-            $this->assertSame(409, $a['client']->del("/superadmin/admins/{$a['user']->id}")->status());
+            // A própria conta não altera nem remove o próprio acesso (recusa antes da regra do último Super Admin).
+            $this->assertSame('SELF_PLATFORM_ACCESS', $a['client']->patch("/superadmin/admins/{$a['user']->id}", ['role' => 'SUPPORT'])->json('error.code'));
+            $this->assertSame(422, $a['client']->del("/superadmin/admins/{$a['user']->id}")->status());
+            $this->assertSame('SUPER_ADMIN', User::admin()->find($a['user']->id)->platformRole);
             $this->assertSame('LAST_SUPER_ADMIN', $a['client']->patch("/superadmin/users/{$a['user']->id}", ['isActive' => false])->json('error.code'));
             $email = 'novo-sa-'.self::uid().'@teste.local';
             $this->assertSame(201, $a['client']->post('/superadmin/admins', ['email' => $email, 'name' => 'Novo Admin', 'role' => 'SUPER_ADMIN'])->status());
             $this->assertSame(409, $a['client']->post('/superadmin/admins', ['email' => $email, 'role' => 'SUPPORT'])->status());
-            $this->assertSame(200, $a['client']->patch("/superadmin/admins/{$a['user']->id}", ['role' => 'SUPPORT'])->status());
+            // Com outro Super Admin, a proteção do último não se aplica (quem rebaixa é outra pessoa).
+            $b = $this->createSuperAdmin();
+            $this->assertSame(200, $b['client']->patch("/superadmin/admins/{$a['user']->id}", ['role' => 'SUPPORT'])->status());
             $this->assertGreaterThan(0, OutboundMessage::admin()->where('template', 'superadmin.change')->where('createdAt', '>=', Carbon::now()->subMinute())->count());
         } finally {
             User::admin()->whereIn('id', $others)->update(['platformRole' => 'SUPER_ADMIN']);
@@ -87,7 +93,7 @@ class SuperadminTest extends TestCase
         $sa = $this->createSuperAdmin();
         $t = $this->createTenantWithOwner();
         $id = $t['tenant']->id;
-        Subscription::admin()->firstOrCreate(['tenantId' => $id], ['planId' => \App\Models\Plan::admin()->where('code', 'SMART')->value('id'), 'cycle' => 'MONTHLY', 'status' => 'TRIAL']);
+        Subscription::admin()->firstOrCreate(['tenantId' => $id], ['planId' => Plan::admin()->where('code', 'SMART')->value('id'), 'cycle' => 'MONTHLY', 'status' => 'TRIAL']);
         $this->assertSame('INVALID_TENANT_STATE', $sa['client']->post("/superadmin/tenants/$id/trial-extension", ['days' => 5])->json('error.code'));
         $ends = Carbon::now()->addDays(3)->startOfSecond();
         Tenant::admin()->where('id', $id)->update(['status' => 'TRIAL', 'trialEndsAt' => $ends]);
@@ -105,7 +111,7 @@ class SuperadminTest extends TestCase
         $sa = $this->createSuperAdmin();
         $t = $this->createTenantWithOwner();
         $id = $t['tenant']->id;
-        Subscription::admin()->create(['tenantId' => $id, 'planId' => \App\Models\Plan::admin()->where('code', 'SMART')->value('id'), 'cycle' => 'MONTHLY', 'status' => 'ACTIVE']);
+        Subscription::admin()->create(['tenantId' => $id, 'planId' => Plan::admin()->where('code', 'SMART')->value('id'), 'cycle' => 'MONTHLY', 'status' => 'ACTIVE']);
         $col = $this->addMember($id, 'COLLABORATOR');
         $s = $sa['client']->post("/superadmin/tenants/$id/suspend", ['reason' => 'ABUSE', 'detail' => 'Uso indevido', 'notify' => true]);
         $this->assertSame(200, $s->status(), $s->getContent());
@@ -254,7 +260,7 @@ class SuperadminTest extends TestCase
         $this->assertSame(409, $sa['client']->post('/superadmin/feature-flags', ['key' => $key, 'enabledGlobal' => false])->status());
         $o = $sa['client']->put("/superadmin/feature-flags/$key/tenants/{$t['tenant']->id}", ['enabled' => true]);
         $this->assertSame($t['tenant']->id, $o->json('overrides.0.tenantId'));
-        $this->assertTrue(app(\App\Modules\Superadmin\PlatformConfigService::class)->isEnabled($t['tenant']->id, $key));
+        $this->assertTrue(app(PlatformConfigService::class)->isEnabled($t['tenant']->id, $key));
         $this->assertSame(204, $sa['client']->del("/superadmin/feature-flags/$key")->getStatusCode());
     }
 
@@ -283,19 +289,19 @@ class SuperadminTest extends TestCase
 
         $off = $sa['client']->patch("/superadmin/users/{$t['user']->id}", ['isActive' => false]);
         $this->assertSame(200, $off->status(), $off->getContent());
-        $this->assertFalse((bool) \App\Models\User::admin()->find($t['user']->id)->isActive);
+        $this->assertFalse((bool) User::admin()->find($t['user']->id)->isActive);
         $this->assertSame(401, $t['client']->get('/auth/me')->status());
         $this->assertSame(401, $second->get('/workspace/summary')->status());
-        $this->assertSame(0, \App\Models\Session::admin()->where('userId', $t['user']->id)->whereNull('revokedAt')->count());
+        $this->assertSame(0, Session::admin()->where('userId', $t['user']->id)->whereNull('revokedAt')->count());
         // Uma sessão gravada depois (sem passar pelo login) também não vale enquanto a pessoa estiver inativa.
         $this->assertSame(401, $this->clientFor($t['user']->id, $t['tenant']->id)->get('/auth/me')->status());
-        $this->assertSame('user.deactivate', \App\Models\AuditLog::admin()->where('entityId', $t['user']->id)->orderByDesc('createdAt')->value('action'));
+        $this->assertSame('user.deactivate', AuditLog::admin()->where('entityId', $t['user']->id)->orderByDesc('createdAt')->value('action'));
 
         $on = $sa['client']->patch("/superadmin/users/{$t['user']->id}", ['isActive' => true]);
         $this->assertSame(200, $on->status(), $on->getContent());
         $this->assertSame(401, $t['client']->get('/auth/me')->status(), 'a sessão revogada não volta com a reativação');
         $this->assertSame(200, $this->clientFor($t['user']->id, $t['tenant']->id)->get('/auth/me')->status());
-        $this->assertSame('user.reactivate', \App\Models\AuditLog::admin()->where('entityId', $t['user']->id)->orderByDesc('createdAt')->value('action'));
+        $this->assertSame('user.reactivate', AuditLog::admin()->where('entityId', $t['user']->id)->orderByDesc('createdAt')->value('action'));
     }
 
     public function test_configuracoes_allowlist_e_signup(): void

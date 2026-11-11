@@ -27,6 +27,29 @@
     "DELETE /office/certificates/:id",
     "PUT /superadmin/integrations/maps",
     "DELETE /superadmin/integrations/maps",
-    "POST /superadmin/integrations/maps/test"
+    "POST /superadmin/integrations/maps/test",
+    "GET /superadmin/api-buscas/reference",
+    "GET /superadmin/database",
+    "POST /superadmin/database/connections",
+    "PATCH /superadmin/database/connections/:id",
+    "DELETE /superadmin/database/connections/:id",
+    "DELETE /superadmin/database/connections/:id/credentials",
+    "POST /superadmin/database/connections/:id/test",
+    "POST /superadmin/database/connections/:id/transfer",
+    "POST /superadmin/database/operations/:id/recover",
+    "POST /superadmin/integrations/ops-agent/test",
+    "GET /superadmin/system",
+    "GET /superadmin/system/queues",
+    "POST /superadmin/system/queues/:name/clean-completed",
+    "GET /superadmin/system/jobs",
+    "GET /superadmin/system/job-runs/:id",
+    "POST /superadmin/system/jobs/:name/run",
+    "GET /superadmin/system/mail",
+    "POST /superadmin/system/mail/:id/retry"
+  ],
+  "ops": "removido (decisão do usuário: o Super Admin não administra infraestrutura; servidores, Docker, terminal e alertas saíram em 11/2026)",
+  "$motivoRotasRemovidas11_2026": "Reformulação do Super Admin (11/2026): administração de banco de dados, página Sistema (execução manual de tarefas e limpeza de filas), teste do agente de operações e referência de mercado das buscas saíram; os e-mails da plataforma passaram para /superadmin/integrations/smtp/messages e o reenfileiramento das tarefas com falha continua em /superadmin/system/queues/:name/retry-failed.",
+  "$jobsRemovidos": [
+    "database.transfer"
   ]
 }

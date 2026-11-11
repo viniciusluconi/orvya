@@ -9,9 +9,6 @@ export interface AppConfig {
   ENCRYPTION_KEY: string;
   ENCRYPTION_KEY_PREVIOUS?: string;
   RATE_LIMIT_EXEMPT_IPS: string;
-  /** Vazio desativa o terminal do Super Admin. */
-  CLI_SSH_CONFIG: string;
-  CLI_MAX_CONNECTIONS: number;
 }
 
 function required(name: string): string {
@@ -33,8 +30,6 @@ export function config(): AppConfig {
       ENCRYPTION_KEY: required('ENCRYPTION_KEY'),
       ENCRYPTION_KEY_PREVIOUS: process.env.ENCRYPTION_KEY_PREVIOUS || undefined,
       RATE_LIMIT_EXEMPT_IPS: process.env.RATE_LIMIT_EXEMPT_IPS || '127.0.0.1,::1',
-      CLI_SSH_CONFIG: process.env.CLI_SSH_CONFIG ?? '',
-      CLI_MAX_CONNECTIONS: Math.min(64, Math.max(1, Number(process.env.CLI_MAX_CONNECTIONS) || 16)),
     };
   }
   return cached;

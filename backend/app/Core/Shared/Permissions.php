@@ -22,8 +22,8 @@ final class Permissions
     public const PLATFORM_ACCESS_PRESETS = [
         'SUPPORT' => ['label' => 'Atendimento', 'description' => 'Consulta de clientes e acesso de atendimento somente para leitura.', 'role' => 'SUPPORT', 'areas' => ['CLIENTS']],
         'COMMERCIAL' => ['label' => 'Comercial e cobrança', 'description' => 'Clientes, condições comerciais, planos e cobranças.', 'role' => 'SUPER_ADMIN', 'areas' => ['CLIENTS', 'BILLING']],
-        'MANAGEMENT' => ['label' => 'Gestão', 'description' => 'Operação comercial, integrações e configurações. Sem infraestrutura.', 'role' => 'SUPER_ADMIN', 'areas' => ['CLIENTS', 'BILLING', 'PLATFORM']],
-        'TECHNICAL' => ['label' => 'Operação técnica', 'description' => 'Servidores, banco, consultas judiciais e recursos em teste.', 'role' => 'SUPER_ADMIN', 'areas' => ['OPERATIONS']],
+        'MANAGEMENT' => ['label' => 'Gestão', 'description' => 'Operação comercial, integrações da plataforma, atividades e configurações.', 'role' => 'SUPER_ADMIN', 'areas' => ['CLIENTS', 'BILLING', 'PLATFORM']],
+        'TECHNICAL' => ['label' => 'Operação técnica', 'description' => 'Funcionalidades, revisões por IA, buscas judiciais, índices, Anthropic e GitHub.', 'role' => 'SUPER_ADMIN', 'areas' => ['OPERATIONS']],
     ];
 
     private static function isCoordinator(MemberCtx $m): bool

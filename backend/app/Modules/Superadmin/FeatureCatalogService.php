@@ -1,0 +1,119 @@
+<?php
+
+namespace App\Modules\Superadmin;
+
+use App\Core\Errors\Errors;
+use App\Models\FeatureFlag;
+use App\Models\Plan;
+use App\Models\Subscription;
+use App\Models\Tenant;
+use Illuminate\Support\Carbon;
+
+/**
+ * Catálogo de funcionalidades (Super Admin › Funcionalidades), no lugar da antiga lista de feature flags.
+ *
+ * Mostra o que o aplicativo faz hoje, sem mudar nenhuma regra:
+ * - funcionalidades por chave (FeatureFlag): exceção do escritório e, sem exceção, o padrão global. É a resolução
+ *   usada em /auth/me, Processos e Monitoramento; o campo do plano com o mesmo nome não entra nessa decisão hoje
+ *   (a divergência aparece na própria regra, para decisão do responsável);
+ * - direitos do plano (Plan.features): valem para o plano do escritório e mudam em Planos.
+ * Habilitar uma funcionalidade não concede acesso: as permissões por perfil continuam valendo.
+ */
+class FeatureCatalogService
+{
+    /**
+     * @var array<string, array{label: string, description: string, control: 'flag'|'plan', enforcement: 'server'|'interface'|'none', where: string, reviewKey: ?string, default?: bool}>
+     */
+    public const CATALOG = [
+        'lawsuitSearch' => ['label' => 'Busca automática de processos', 'description' => 'Busca e monitoramento automático de processos pela API de buscas judiciais.', 'control' => 'flag', 'enforcement' => 'server', 'where' => 'bloqueada na API de processos e de monitoramento, e escondida na interface', 'reviewKey' => 'monitoramento'],
+        'publications' => ['label' => 'Publicações', 'description' => 'Recebimento e tratamento de publicações (DJEN e lista diária).', 'control' => 'flag', 'enforcement' => 'interface', 'where' => 'o menu e os contadores somem; a API de publicações continua respondendo', 'reviewKey' => 'monitoramento'],
+        'kanban' => ['label' => 'CRM (kanban)', 'description' => 'Quadros kanban de oportunidades e atendimentos.', 'control' => 'flag', 'enforcement' => 'interface', 'where' => 'o menu CRM some; a API do kanban continua respondendo', 'reviewKey' => 'rotina'],
+        'workflows' => ['label' => 'Workflows', 'description' => 'Modelos de atividades encadeadas aplicados a processos e publicações.', 'control' => 'flag', 'enforcement' => 'interface', 'where' => 'a aba e as opções de workflow somem; a API continua respondendo', 'reviewKey' => 'rotina'],
+        'onboarding' => ['label' => 'Onboarding', 'description' => 'Checklists, coachmarks e dicas para novos usuários.', 'control' => 'flag', 'enforcement' => 'interface', 'where' => 'as dicas deixam de aparecer', 'reviewKey' => 'acesso'],
+        'customerPortal' => ['label' => 'Portal do cliente', 'description' => 'Acesso dos clientes do escritório aos próprios processos e documentos.', 'control' => 'flag', 'enforcement' => 'none', 'where' => 'a chave não é consultada hoje: o portal segue o convite de cada contato', 'reviewKey' => 'portal'],
+        'financial' => ['label' => 'Financeiro completo', 'description' => 'Fluxo de caixa, contas e relatórios financeiros além de lançamentos e honorários.', 'control' => 'plan', 'enforcement' => 'interface', 'where' => 'sem o direito, as abas avançadas mostram o convite para mudar de plano', 'reviewKey' => 'financeiro'],
+        'calculations' => ['label' => 'Cálculos jurídicos', 'description' => 'Cálculos de atualização com índices econômicos.', 'control' => 'plan', 'enforcement' => 'server', 'where' => 'bloqueada na API de cálculos quando o plano marca como não incluída', 'reviewKey' => 'calculos', 'default' => true],
+        'documents' => ['label' => 'Documentos dos cálculos', 'description' => 'Geração de documentos a partir dos cálculos.', 'control' => 'plan', 'enforcement' => 'server', 'where' => 'bloqueada na API de cálculos quando o plano marca como não incluída', 'reviewKey' => 'calculos', 'default' => true],
+        'billing' => ['label' => 'Faturamento do escritório', 'description' => 'Honorários, despesas e cobranças aos clientes do escritório.', 'control' => 'plan', 'enforcement' => 'none', 'where' => 'o campo existe nos planos, mas não é consultado hoje', 'reviewKey' => 'financeiro'],
+    ];
+
+    private static function iso(mixed $at): ?string
+    {
+        return $at ? Carbon::parse($at)->utc()->format('Y-m-d\TH:i:s.v\Z') : null;
+    }
+
+    /** @return array{items: list<array<string, mixed>>, unknown: list<array<string, mixed>>, plansTotal: int} */
+    public function catalog(): array
+    {
+        $flags = FeatureFlag::admin()->get()->keyBy('key');
+        $plans = Plan::admin()->orderBy('name')->get(['code', 'name', 'features', 'isPublic']);
+        $tenantIds = $flags->flatMap(static fn ($f) => array_keys(is_array($f->tenantOverrides) ? $f->tenantOverrides : []))->unique()->values()->all();
+        $names = Tenant::admin()->whereIn('id', $tenantIds)->pluck('name', 'id');
+        $items = [];
+        foreach (self::CATALOG as $key => $def) {
+            $flag = $flags->get($key);
+            $planList = $plans->map(static function ($p) use ($key) {
+                $features = (array) ($p->features ?? []);
+
+                return ['code' => $p->code, 'name' => $p->name, 'included' => array_key_exists($key, $features) ? (bool) $features[$key] : null];
+            })->values()->all();
+            $excluded = array_values(array_filter($planList, static fn ($p) => $p['included'] === false));
+            if ($def['control'] === 'flag') {
+                $overrides = is_array($flag?->tenantOverrides) ? $flag->tenantOverrides : [];
+                $rule = $flag
+                    ? 'Exceção do escritório; sem exceção, o padrão global ('.($flag->enabledGlobal ? 'ligada' : 'desligada').'). Efeito: '.$def['where'].'.'
+                    : 'Sem chave cadastrada: o aplicativo trata como ligada.';
+                if ($excluded) {
+                    $rule .= ' Atenção: '.count($excluded).' plano(s) marcam esta funcionalidade como não incluída ('.implode(', ', array_column($excluded, 'name')).'), mas o plano não entra na decisão hoje.';
+                }
+                $items[] = [
+                    'key' => $key, 'label' => $def['label'], 'description' => $def['description'], 'rule' => $rule, 'control' => 'flag', 'enforcement' => $def['enforcement'],
+                    'enabledGlobal' => $flag ? (bool) $flag->enabledGlobal : null,
+                    'plans' => $planList,
+                    'overrides' => array_values(array_map(static fn ($id) => ['tenantId' => (string) $id, 'tenantName' => (string) ($names[$id] ?? $id), 'enabled' => (bool) $overrides[$id]], array_keys($overrides))),
+                    'updatedAt' => self::iso($flag?->updatedAt), 'reviewKey' => $def['reviewKey'],
+                ];
+            } else {
+                $default = $def['default'] ?? false;
+                $rule = 'Direito do plano do escritório ('.($default ? 'sem marcação no plano, fica incluída' : 'sem marcação no plano, fica não incluída').'). Efeito: '.$def['where'].'.';
+                $items[] = [
+                    'key' => $key, 'label' => $def['label'], 'description' => $def['description'], 'rule' => $rule, 'control' => 'plan', 'enforcement' => $def['enforcement'],
+                    'enabledGlobal' => null, 'plans' => array_map(static fn ($p) => $p + ['included' => $p['included'] ?? $default], $planList),
+                    'overrides' => [], 'updatedAt' => null, 'reviewKey' => $def['reviewKey'],
+                ];
+            }
+        }
+        $unknown = $flags->reject(static fn ($f, $k) => isset(self::CATALOG[$k]))->map(static fn ($f) => [
+            'key' => $f->key, 'description' => $f->description, 'enabledGlobal' => (bool) $f->enabledGlobal, 'overrides' => count(is_array($f->tenantOverrides) ? $f->tenantOverrides : []),
+        ])->values()->all();
+
+        return ['items' => $items, 'unknown' => $unknown, 'plansTotal' => $plans->count()];
+    }
+
+    /**
+     * Funcionalidades efetivas de um escritório, com a origem de cada decisão (mesma resolução do aplicativo).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function forTenant(string $tenantId): array
+    {
+        $tenant = Tenant::admin()->find($tenantId) ?? throw Errors::notFound('Escritório não encontrado.', 'TENANT_NOT_FOUND');
+        $plan = Subscription::admin()->with('plan:id,code,name,features')->where('tenantId', $tenant->id)->first()?->plan;
+        $planFeatures = (array) ($plan?->features ?? []);
+        $flags = FeatureFlag::admin()->get()->keyBy('key');
+        $out = [];
+        foreach (self::CATALOG as $key => $def) {
+            if ($def['control'] === 'flag') {
+                $flag = $flags->get($key);
+                $overrides = is_array($flag?->tenantOverrides) ? $flag->tenantOverrides : [];
+                $has = array_key_exists($tenant->id, $overrides);
+                $out[] = ['key' => $key, 'label' => $def['label'], 'enabled' => $has ? (bool) $overrides[$tenant->id] : ($flag ? (bool) $flag->enabledGlobal : true), 'source' => $has ? 'tenant' : ($flag ? 'global' : 'default'), 'planName' => null, 'override' => $has ? (bool) $overrides[$tenant->id] : null, 'overridable' => $flag !== null];
+            } else {
+                $defined = array_key_exists($key, $planFeatures);
+                $out[] = ['key' => $key, 'label' => $def['label'], 'enabled' => $defined ? (bool) $planFeatures[$key] : ($def['default'] ?? false), 'source' => $defined ? 'plan' : 'default', 'planName' => $plan?->name, 'override' => null, 'overridable' => false];
+            }
+        }
+
+        return $out;
+    }
+}

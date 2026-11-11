@@ -23,9 +23,5 @@
     "retention":{"value":{"auditDays":365,"webhookDays":90,"exportDays":7},"source":"db","updatedAt":null,"updatedBy":null},
     "maintenance":{"value":{"enabled":false,"message":"","blockNonAdminLogin":false},"source":"db","updatedAt":null,"updatedBy":null}
   },
-  "plans":[{"code":"ESSENCIAL","name":"Essencial","isActive":true}],
-  "server":{"id":"primary","name":"Servidor principal","hostname":"srv-orvya.example.test","agentUrl":"http://monitoramento.example.test:7070","agentKeyId":"example","isPrimary":true,"isActive":true,"status":"ONLINE","lastSeenAt":"2026-11-02T10:00:00Z","agentVersion":"1.0.0","os":"Ubuntu 24.04 LTS","kernel":"6.8.0","cpuCount":4},
-  "metrics":{"at":"2026-11-02T10:00:00Z","cpuPct":32.4,"cpuPerCore":[20,40,35,34.6],"cpuCount":4,"load":{"1":1.28,"5":1.12,"15":1.05},"mem":{"total":8589934592,"used":7043746365,"available":1546188227,"buffers":0,"cached":0},"swap":{"total":2147483648,"used":104857600},"mounts":[{"mount":"/","fs":"ext4","total":107374182400,"used":94489280512,"free":12884901888,"inodesTotal":1000000,"inodesUsed":300000}],"ifaces":[{"name":"eth0","rxBps":45000000,"txBps":18000000}],"containers":{"running":7,"total":8},"uptimeSeconds":364500},
-  "history":{"resolution":"RAW","from":"2026-11-02T09:00:00Z","to":"2026-11-02T10:00:00Z","points":[]},
-  "system":{"version":{"app":"1.0.0","gitSha":"e93284f","node":"v22.23.4","postgres":"16","redis":"7.4"},"migrations":{"applied":[{"name":"20261101_catalog","finishedAt":"2026-11-02T10:00:00Z"}],"pending":0},"database":{"sizeBytes":536870912,"tables":[{"name":"Matter","sizeBytes":134217728}],"connections":{"active":6,"max":100}},"health":{"api":true,"database":true,"redis":true,"storage":true,"smtp":null,"worker":false},"maintenance":{"enabled":false,"message":""}}
+  "plans":[{"code":"ESSENCIAL","name":"Essencial","isActive":true}]
 }

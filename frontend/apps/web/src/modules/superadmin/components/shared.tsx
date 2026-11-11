@@ -5,11 +5,12 @@ import { TableHeader as MatrixHeader, TableRow as MatrixRow, TableHead as Matrix
 import { TableSurface } from '@orvya/ui';
 import { useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Icon, Checkbox, DateInput, Field, IconButton, Modal, Pagination, RadioGroup, Select, Skeleton, Table, TextInput, Textarea, useToast, type Column } from '@orvya/ui';
+import { Checkbox, DateInput, Field, RadioGroup, Select, Skeleton, TextInput, Textarea, useToast, type Column } from '@orvya/ui';
 import { LIMIT_LABEL } from '@orvya/shared';
 import { ApiError, api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { ActionModal, ErrorCard, useSaPerms, type AdminPage } from '../ui';
+import { DataTable, Drawer, TablePagination } from '../kit';
 
 // Componentes compartilhados entre as telas de escritórios, usuários, auditoria e limites.
 
@@ -74,7 +75,7 @@ export function AuditDetailModal({ id, path = '/superadmin/audit-logs', onClose 
   const keys = [...new Set([...Object.keys(b), ...Object.keys(a)])].filter(key => showUnchanged || b[key] !== a[key]);
   const fieldLabel = (key: string) => ({ name: 'Nome', status: 'Situação', planCode: 'Plano', cycle: 'Ciclo', customPrice: 'Preço customizado', value: 'Valor', dueDate: 'Vencimento', reason: 'Motivo', email: 'E-mail', when: 'Vigência', enabled: 'Habilitado' } as Record<string, string>)[key] ?? key;
   return (
-    <Modal open={!!id} onClose={onClose} title="Detalhe do registro" width={760}>
+    <Drawer open={!!id} onClose={onClose} wide title="Detalhes do evento">
       {q.isError && <ErrorCard error={q.error} onRetry={q.refetch} />}
       {!d && !q.isError && <Skeleton count={6} />}
       {d && (
@@ -127,7 +128,7 @@ export function AuditDetailModal({ id, path = '/superadmin/audit-logs', onClose 
           )}
         </div>
       )}
-    </Modal>
+    </Drawer>
   );
 }
 
@@ -153,19 +154,16 @@ export function AuditList({ path, query, withTenant }: { path: string; query?: R
   if (q.data.total === 0) return <EmptyState compact illustration="history" title="Nenhum registro no histórico." />;
   return (
     <>
-      <Table
+      <DataTable
         caption="Histórico de alterações"
-        columns={auditColumns(withTenant)}
+        columns={auditColumns(withTenant).map((c) => ({ key: c.key, header: typeof c.header === 'string' ? c.header : c.key, render: c.render }))}
         rows={q.data.data}
         rowKey={(r) => r.id}
         onRowClick={detailAllowed ? (r) => setOpen(r.id) : undefined}
-        actions={detailAllowed ? (r) => (
-          <IconButton label="Ver detalhes" onClick={() => setOpen(r.id)}>
-            <Icon name="visibility" size={16} />
-          </IconButton>
-        ) : undefined}
+        rowLabel={(r) => `Ver detalhes: ${r.summary ?? r.actionLabel ?? r.action}`}
+        empty={{ title: 'Nenhum registro no histórico.' }}
       />
-      <Pagination page={page} pageSize={pageSize} total={q.data.total} onPage={setPage} onPageSize={(s) => { setPageSize(s); setPage(1); }} />
+      <TablePagination page={page} pageSize={pageSize} total={q.data.total} onPage={setPage} onPageSize={(size) => { setPageSize(size); setPage(1); }} />
       <AuditDetailModal id={open} path={tenantAudit ? path : undefined} onClose={() => setOpen(null)} />
     </>
   );

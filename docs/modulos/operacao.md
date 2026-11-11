@@ -1,86 +1,48 @@
-# Módulo de operação (ops)
+# Operação
 
-Origem: `orvya-main/apps/api/src/modules/ops` (NestJS) e `packages/shared/src/schemas/ops.ts`. Destino: `backend/app/Modules/Ops`
-e, para o WebSocket/SSH do terminal, `services/engine/src/modules/terminal`.
+O módulo Ops do original (servidores, Docker, terminal web/SSH, métricas contínuas, alertas e checagens HTTP, com o
+agente de operações no host) **foi retirado em 11/2026**, na reformulação do Super Admin: o painel não administra mais
+infraestrutura. Saíram `backend/app/Modules/Ops`, `frontend/apps/web/src/modules/ops`, `services/ops-agent`,
+`infra/ops-agent`, o terminal do engine (`services/engine/src/modules/terminal`, rotas `/v1/terminal/*`, dependências
+`ssh2` e `ws`), os locais do nginx `superadmin/ops/cli/socket` e `superadmin/ops/*/(logs|stream)`, as variáveis
+`OPS_AGENT_*`, `OPS_HTTPCHECK_ALLOWED_HOSTS` e `CLI_*`, a página de banco de dados (cadastro, troca e transferência de
+conexões) e a troca da versão do aplicativo por SSH (o cartão "Versão do aplicativo" e o `AppReleaseService`; a
+versão exibida no menu continua lida da configuração `app.version`). As 74 rotas `superadmin/ops` e as do banco de dados constam como removidas em
+`docs/inventario/estados.json`.
 
-## Arquivos
+As tabelas do Ops continuam no banco, sem uso pela aplicação (nenhuma migration destrutiva foi criada); a remoção
+delas fica para uma migration explícita, depois de conferido que nenhum ambiente depende dos dados.
 
-| Original | Novo |
-| --- | --- |
-| `ops.module.ts` | `Ops/OpsModule.php` (singletons, job, crons, hook `stack.version`, padrões após `orvya:setup`) |
-| `ops.controller.ts`, `docker.controller.ts`, `cli.controller.ts` | `OpsController.php`, `OpsDockerController.php`, `OpsCliController.php`, `routes.php` |
-| `agent-client.ts` | `AgentClient.php` (HMAC-SHA256, `canonicalPath`, mapeamento de erros) |
-| `servers.service.ts`, `host.service.ts`, `operations.service.ts` | `OpsServersService.php`, `OpsHostService.php`, `OpsOperationsService.php` |
-| `docker.service.ts` | `OpsDockerService.php` (YAML com `symfony/yaml`) |
-| `metrics.service.ts` | `OpsMetricsService.php` |
-| `alerts.service.ts`, `integrity-metrics.ts` | `OpsAlertsService.php`, `IntegrityMetrics.php` |
-| `httpchecks.service.ts` | `OpsHttpChecksService.php` + `OpsNetProbe.php` (DNS e certificado, substituível nos testes) |
-| `defaults.service.ts` | `OpsDefaultsService.php` |
-| `sse.ts` | `Sse.php` |
-| `cli.service.ts` (abas, ticket, imagens) | `OpsCliService.php` |
-| `cli.service.ts` (WebSocket, SSH) | `services/engine/src/modules/terminal/terminal.ts`, `src/routes/terminal.ts`, `src/core/network.ts` |
-| `schemas/ops.ts` (zod + DockerSpec gerado) | `Schemas.php`, `DockerSpec.php` |
+## O que continua
 
-Jobs com os nomes e padrões do original: `ops.operation.execute`; crons `ops.operations.reconcile` (`* * * * *`),
-`ops.metrics.pull` (`* * * * *`), `ops.metrics.rollup` (`*/5 * * * *`), `ops.metrics.prune` (`45 4 * * *`),
-`ops.alerts.eval` (`* * * * *`), `ops.httpchecks.run` (`*/30 * * * * *`, a cada 30 s por `routes/console.php`).
+- **Saúde:** `GET /healthz`, `/livez`, `/readyz` (módulo Health) e os healthchecks do Compose.
+- **Filas e agendamentos:** `JobsService` (Redis + Horizon) e o despachante de crons; as tarefas com falha aparecem
+  nas pendências do Painel, com o reenfileiramento (`POST /superadmin/system/queues/{nome}/retry-failed`).
+- **Seleção de banco:** `DatabaseControl::loadSelection()` continua em `bootstrap/app.php`, com `DatabaseRuntime`, o
+  middleware `DatabaseMaintenance` e as barreiras em `PgConnection` e `JobsService`. O banco efetivamente selecionado
+  em `DATABASE_CONTROL_DIR` vale na inicialização, nos workers e no agendador; o `phpunit.xml` aponta essa pasta para
+  uma área de teste, e a suíte roda sempre no `orvya_test`. Só a administração pela tela saiu.
+- **Armazenamento, e-mail, buscas judiciais e índices:** em Super Admin › Integrações.
 
-## Rotas
+## Revisões por IA e verificações
 
-As 74 rotas de `superadmin/ops` do inventário. Conferência automática (`php artisan orvya:routes` comparado com
-`docs/inventario/rotas.json`): 74 de 74 presentes, **0 divergências** em método, caminho, status, `platform`,
-`platformAreas` e demais flags. `/api/v1/superadmin/ops/cli/socket` não é rota do Laravel: o nginx a envia ao engine.
+O executor de revisões e o contêiner de verificações sobem com o perfil `review` do Compose:
 
-## Critérios de conclusão
+```bash
+docker compose --profile review up -d --build
+```
 
-- Mesmo JSON, códigos e mensagens do original; chamadas ao agente assinadas com o ator e o `operationId`.
-- Recursos protegidos, confirmação reforçada, idempotência, auditoria de início e de resultado, uma única conclusão por operação.
-- SSRF das checagens: IP literal interno recusado; nome resolvido e **todos** os endereços conferidos com
-  `Network::isInternalAddress`; a conexão usa exatamente os endereços conferidos (`CURLOPT_RESOLVE`); cada redirecionamento passa
-  pela mesma barreira; host de `APP_URL` e `OPS_HTTPCHECK_ALLOWED_HOSTS` liberados; nome que não resolve falha fechado.
-- SSE no pool `sse`: `StreamedResponse`, conexões de banco desconectadas antes do laço e após cada revalidação (15 s, mesma
-  regra de `canPlatformStream`), fim em `connection_aborted`, 30 min no máximo, 5 streams por usuário.
-- Terminal: abas e tickets no Laravel; ticket no Redis (`ops:cli:ticket:<hex>`, 30 s) com o prefixo que o engine usa em
-  `REDIS_KEY_PREFIX`; upgrade, sessão e SSH no engine; sem `CLI_SSH_CONFIG` o terminal fica desativado (503 `CLI_NOT_CONFIGURED`).
+- `reviewer`: `php artisan orvya:reviews-worker`, com o código da própria imagem, a raiz do repositório em
+  `/workspace` e o Claude Code (opcional, `INSTALL_CLAUDE_CODE`). Atende a fila de revisões (`ModuleReview`) e as
+  operações de Git pedidas no painel (`AdminTask`), e publica o próprio sinal de vida.
+- `review-checks`: roda `scripts/checks.sh` por nome fixo, sem o repositório montado e sem os segredos da aplicação,
+  com `checks-postgres`, `checks-redis`, `checks-minio` e `checks-mailpit` numa rede sem saída externa.
 
-## Testes executados (resultado real)
+Detalhes e proteções: [revisões](revisoes/README.md).
 
-| Arquivo | Resultado |
-| --- | --- |
-| `backend/tests/Feature/OpsTest.php` (ops.api.test.ts, ops-reliability, agent-client, integrity-metrics) | 22 passaram, 187 asserções |
-| `backend/tests/Feature/OpsHttpChecksTest.php` (httpchecks.service.test.ts, ops-httpchecks.api.test.ts) | 10 passaram, 48 asserções |
-| `backend/tests/Feature/OpsCliTest.php` (cli.api.test.ts parte HTTP, cli.service.test.ts) | 11 passaram, 73 asserções |
-| `backend/tests/Feature/OpsSseTest.php` (sse.test.ts, limite de streams) | 8 passaram, 41 asserções |
-| `services/engine/src/modules/terminal/terminal.test.ts` (vitest no estágio `build` da imagem) | 5 passaram |
-| `tsc --noEmit` do engine | sem erros |
-| Imagem `engine` reconstruída e recriada | `/health` 200 (`healthy`); `/v1/terminal/status` 503 `CLI_NOT_CONFIGURED`; upgrade pelo nginx com origem externa ou ticket inexistente: 403 |
+## CI
 
-Sem ops-agent real nem rede externa: agente, engine e webhooks com `Http::fake()`; DNS e TLS por `OpsNetProbe` falso. Os
-resultados esperados dos casos de paridade do validador Docker foram obtidos executando o `DockerSpec` TypeScript do shared.
-
-## Divergências e observações
-
-- **Acompanhamento de operações**: o original consulta o agente com `setTimeout` em memória; aqui o job `ops.operation.execute`
-  reagenda a si mesmo a cada 2 s (até ~1 h) e o cron `reconcile` cobre o resto. No original o job era registrado mas não usado.
-  Hooks `onSuccess` passados em memória só valem no mesmo processo (nenhum chamador os usa; o hook nomeado `stack.version` vale sempre).
-- **Estado entre processos** (PHP-FPM e workers): vagas de stream num conjunto do Redis (o original contava por processo);
-  histórico de `container_restarts` no cache (12 min); trava de `ops.httpchecks.run` com `Cache::lock` (o original tinha uma
-  flag por processo). As checagens vencidas rodam em sequência, não 4 em paralelo.
-- **Checagens HTTP**: a latência inclui o download do corpo (o original encerrava após os cabeçalhos); a palavra-chave procura nos
-  primeiros 64 KB, como antes. URLs com barra invertida, espaço ou caracteres de controle são recusadas; IPv4 em forma numérica
-  antiga é normalizado antes da conferência. Host sem resolução registra `Falha de conexão: não foi possível resolver o host`.
-- **SSE**: sem dados do agente por 15 s, envia o comentário `: keepalive`, necessário para o PHP perceber a desconexão.
-- **YAML**: `symfony/yaml` sem tags customizadas, objetos PHP ou chaves duplicadas; aliases limitados por 20.000 nós expandidos
-  (o original: `maxAliasCount: 100`). Mensagens de erro do leitor diferem do pacote `yaml`; datas sem aspas viram inteiro
-  (timestamp) no Symfony, enquanto o YAML 1.2 original as mantém como texto.
-- **Terminal**: os comandos remotos (fechar aba, imagens, versão do app) passam por `POST /v1/terminal/exec` do engine, que só
-  aceita os comandos fixos dos helpers. `Cache-Control` da prévia sai como `no-store, private` (normalização do Symfony).
-- Servidor primário e padrões de alertas/checagens são criados ao fim de `orvya:setup` (o original fazia ao subir a API) e,
-  sob demanda, nas rotas e na coleta.
-- Observação, sem correção: notificações por webhook não passam pela proteção SSRF (igual ao original).
-
-## Pendências
-
-- **Terminal SSH sem teste de ponta a ponta.** *Comportamento atual:* abrir shell, redimensionar, limite de conexões, revogação durante a sessão e chave do host divergente exigem servidor SSH; os testes do engine cobrem a recusa do upgrade, a configuração ausente, a allowlist de comandos, as mensagens e o IP do cliente. *Risco:* médio (só aparece quando o terminal é ativado). *Próximo passo:* teste com um contêiner `openssh-server` descartável.
-- **Terminal desativado por padrão.** *Comportamento atual:* falta montar `connection.json` e a chave privada no `engine` (`CLI_SSH_CONFIG` já aponta para `/run/orvya-cli/connection.json`). *Risco:* nenhum enquanto desativado. *Próximo passo:* documentar a montagem no README quando o terminal for usado.
-- **Agente de operações ausente no ambiente local.** *Comportamento atual:* as telas `/superadmin/ops*` respondem 503 `AGENT_NOT_CONFIGURED` (conferido na varredura de telas de 10/11/2026), sem erro interno. *Risco:* nenhum. *Próximo passo:* nenhum, salvo ao instalar o agente.
+`.github/workflows/ci.yml` roda nos pull requests e nos pushes os mesmos comandos de `scripts/checks.sh` (estilo,
+análise estática e testes do backend com PostgreSQL e RLS, Redis e MinIO; tipos, lint, testes e build do frontend;
+serviços Node; tipos dos testes de ponta a ponta) e os testes de ponta a ponta do Super Admin com a aplicação no ar.
+Nenhuma etapa chama a Anthropic, o Asaas, a Efí ou outro serviço pago.

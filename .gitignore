@@ -31,3 +31,9 @@ review/**/harness/out*.txt
 review/**/harness/err*.txt
 review/**/harness/esbuild
 review/correcoes/antes_*.txt
+
+# Artefatos das execuções do Playwright (sessões salvas, resultados e relatórios)
+tests/e2e/.auth-*/
+tests/e2e/test-results/
+tests/e2e/playwright-report/
+tests/e2e/full-results/

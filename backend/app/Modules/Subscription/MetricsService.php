@@ -7,8 +7,11 @@ use App\Core\Support\Js;
 use App\Models\AuditLog;
 use App\Models\PlatformInvoice;
 use App\Models\PlatformMetricSnapshot;
+use App\Models\ReconciliationItem;
 use App\Models\Subscription;
 use App\Models\Tenant;
+use App\Models\WebhookEvent;
+use App\Modules\Asaas\AsaasService;
 use App\Modules\Subscription\BillingUtil as B;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB as Database;
@@ -43,6 +46,39 @@ class MetricsService
     private static function reais(int $cents): float
     {
         return $cents / 100;
+    }
+
+    /**
+     * Resumo de Cobranças (plataforma): só faturas e assinaturas da plataforma, nunca as cobranças que os escritórios
+     * fazem aos próprios clientes.
+     *
+     * @return array<string, mixed>
+     */
+    public function summary(): array
+    {
+        $paying = $this->paying();
+        $monthStart = Carbon::parse(B::todaySP().'T00:00:00-03:00')->startOfMonth()->utc();
+        $invoices = static fn () => PlatformInvoice::admin()->whereHas('subscription.tenant', static fn ($t) => $t->whereNull('deletedAt'));
+        $received = $invoices()->whereIn('status', B::PAID_STATUSES)->where('paidAt', '>=', $monthStart);
+        $open = $invoices()->whereIn('status', array_values(array_diff(B::OPEN_STATUSES, ['OVERDUE'])));
+        $overdue = $invoices()->where('status', 'OVERDUE');
+        $money = static fn ($v) => number_format((float) $v, 2, '.', '');
+
+        return [
+            'mode' => app(AsaasService::class)->platformConfig()['mode'],
+            'mrr' => $money(self::reais(self::totalCents($paying))),
+            'payingSubscriptions' => count($paying),
+            'complimentary' => $this->complimentary()['count'],
+            'receivedMonth' => $money((clone $received)->sum('value')),
+            'receivedCount' => (clone $received)->count(),
+            'openValue' => $money((clone $open)->sum('value')),
+            'openCount' => (clone $open)->count(),
+            'overdueValue' => $money((clone $overdue)->sum('value')),
+            'overdueCount' => (clone $overdue)->count(),
+            'delinquentTenants' => Tenant::admin()->whereNull('deletedAt')->where(static fn ($x) => $x->where('status', 'PAST_DUE')->orWhere(static fn ($y) => $y->where('status', 'SUSPENDED')->where('suspendedReason', 'DELINQUENCY')))->count(),
+            'reconciliationOpen' => ReconciliationItem::admin()->where('status', 'OPEN')->count(),
+            'webhookFailed' => WebhookEvent::admin()->where('scope', 'PLATFORM')->where('status', 'FAILED')->count(),
+        ];
     }
 
     /** Assinaturas pagantes (ACTIVE/PAST_DUE, não cortesia) com valor mensal normalizado. @return list<array{id: string, tenantId: string, planCode: string, monthly: float}> */

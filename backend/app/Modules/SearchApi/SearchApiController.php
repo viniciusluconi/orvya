@@ -39,12 +39,6 @@ class SearchApiController extends Controller
     }
 
     #[RequirePlatform('platform.read')]
-    public function reference()
-    {
-        return $this->service->reference();
-    }
-
-    #[RequirePlatform('platform.read')]
     public function credentials()
     {
         return $this->service->credentials();

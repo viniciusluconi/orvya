@@ -35,7 +35,6 @@ use App\Modules\Charges\ChargeProviderRegistry;
 use App\Modules\Subscription\BillingUtil;
 use App\Modules\Subscription\TenantLifecycleService;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -55,7 +54,6 @@ class PlatformConfigService
         private JobsService $jobs,
         private TenantLifecycleService $lifecycle,
         private RateLimitService $rate,
-        private AppReleaseService $releases,
     ) {}
 
     private function asaas(): AsaasService
@@ -92,7 +90,6 @@ class PlatformConfigService
     private static function settingDefs(): array
     {
         return [
-            SettingsService::APP_VERSION_SETTING_KEY => ['schema' => Schemas::appVersion(), 'defaults' => ['version' => AppReleaseService::DEFAULT_APP_VERSION]],
             'app.general' => ['schema' => Z::object(['platformName' => Z::string()->trim()->min(1)->max(60), 'appUrl' => self::url(), 'supportEmail' => Z::string()->email('E-mail inválido.')->optional()->nullable()->or(self::blank()), 'helpCenterUrl' => self::optUrl(), 'timezone' => Z::string()->default('America/Sao_Paulo')]), 'defaults' => ['platformName' => 'Orvya', 'supportEmail' => null, 'helpCenterUrl' => null, 'timezone' => 'America/Sao_Paulo']],
             'signup' => ['schema' => Z::object(['enabled' => Z::boolean(), 'trialPlanCode' => Z::string()->min(1), 'trialDays' => Z::coerceNumber()->int()->min(1)->max(365)->optional(), 'trialEnabled' => Z::boolean()->optional(), 'trialFallbackPlanCode' => Z::string()->nullable()->optional()]), 'defaults' => ['enabled' => false, 'trialPlanCode' => 'VIP', 'trialDays' => 10]],
             'support.links' => ['schema' => Z::object(['helpCenter' => self::optUrl(), 'suggestions' => self::optUrl(), 'videos' => Z::array(Z::object(['title' => Z::string()->trim()->min(1), 'url' => self::url()]))->default([])])->passthrough(), 'defaults' => ['helpCenter' => null, 'suggestions' => null, 'videos' => []]],
@@ -141,7 +138,6 @@ class PlatformConfigService
 
             return ['value' => ['enabled' => $en?->value ?? false, 'trialPlanCode' => $code, 'trialEnabled' => $trialEnabled?->value ?? true, 'trialFallbackPlanCode' => $billing['trialFallbackPlanCode'] ?? null, 'trialDays' => $days?->value ?? Plan::admin()->where('code', $code)->value('trialDays') ?? 10], 'source' => $en || $plan ? 'db' : 'default', 'updatedAt' => $en?->updatedAt, 'updatedBy' => $en?->updatedBy];
         }
-        $release = $key === SettingsService::APP_VERSION_SETTING_KEY ? $this->releases->reconcile() : null;
         $r = $this->row($key);
         $value = array_merge($defs[$key]['defaults'], (array) ($r?->value ?? []));
         if ($key === 'retention') {
@@ -154,9 +150,6 @@ class PlatformConfigService
             $value = ['asaas' => $this->settings->webhookAllowlist('asaas'), 'efi' => $this->settings->webhookAllowlist('efi')];
         }
         $out = ['value' => $value, 'source' => $r ? 'db' : 'default', 'updatedAt' => $r?->updatedAt, 'updatedBy' => $r?->updatedBy];
-        if ($release) {
-            $out['release'] = $release;
-        }
 
         return $out;
     }
@@ -210,11 +203,6 @@ class PlatformConfigService
             throw Errors::validation(array_map(static fn ($i) => ['path' => 'value.'.implode('.', $i['path']), 'message' => $i['message']], $parsed['error']->issues));
         }
         $value = $parsed['data'];
-        if ($key === SettingsService::APP_VERSION_SETTING_KEY) {
-            $this->releases->request($value['version']);
-
-            return $this->getSetting($key);
-        }
         $before = $this->getSetting($key)['value'];
         $by = Ctx::get()->userId;
         if ($key === 'signup') {
@@ -531,6 +519,23 @@ class PlatformConfigService
         return $this->googleView();
     }
 
+    /** Liga ou desliga o Login com Google sem apagar as credenciais. */
+    public function setGoogleEnabled(bool $enabled): array
+    {
+        if (self::googleFromEnv()) {
+            throw Errors::conflict('SETTING_FROM_ENV', 'O Login com Google está definido por variável de ambiente.');
+        }
+        $cur = $this->google->stored();
+        if ($enabled && (empty($cur['clientId']) || empty($cur['clientSecretEnc']))) {
+            throw Errors::rule('GOOGLE_NOT_CONFIGURED', 'Informe o Client ID e o Client Secret antes de ligar o Login com Google.');
+        }
+        $key = GoogleOidcService::GOOGLE_SETTING_KEY;
+        $this->settings->set($key, array_merge($cur, ['enabled' => $enabled]), Ctx::get()->userId);
+        $this->audit->log(['action' => 'integration.toggle', 'entity' => 'GlobalSetting', 'entityId' => $key, 'tenantId' => null, 'before' => ['enabled' => (bool) ($cur['enabled'] ?? false)], 'after' => ['enabled' => $enabled]]);
+
+        return $this->googleView();
+    }
+
     public function testGoogle(): array
     {
         $ids = $this->google->credentials();
@@ -576,7 +581,6 @@ class PlatformConfigService
             'efiTenants' => $this->tenantProviderStats('EFI'),
             'smtp' => array_merge(['configured' => (bool) $smtp['value'], 'source' => $smtp['source']], $smtp['value'] ?? [], ['lastTest' => $lastSmtp]),
             'storage' => array_merge($this->storageView(), ['usedBytes' => (string) (Tenant::admin()->sum('storageUsedBytes') ?: 0)]),
-            'opsAgent' => ['url' => config('orvya.ops_agent.url'), 'configured' => (bool) config('orvya.ops_agent.hmac_secret')],
             'google' => $this->googleView(),
         ];
     }
@@ -643,7 +647,7 @@ class PlatformConfigService
 
             return ['ok' => true, 'walletId' => $r['walletId'] ?? null, 'mode' => $gw->mode];
         } catch (Throwable $e) {
-            $this->settings->set('billing.asaas.lastTest', ['ok' => false, 'at' => self::nowIso()]);
+            $this->settings->set('billing.asaas.lastTest', ['ok' => false, 'at' => self::nowIso(), 'error' => mb_strimwidth($e->getMessage(), 0, 300, '…')]);
 
             return ['ok' => false, 'error' => $e->getMessage(), 'code' => $e instanceof AppError ? $e->errorCode : 'ASAAS_ERROR'];
         }
@@ -715,39 +719,13 @@ class PlatformConfigService
         ];
     }
 
+    /** Teste do destino de arquivos em uso; o resultado fica salvo para a visão geral das integrações. */
     public function testStorage(): array
     {
-        return $this->probeStorage($this->storage->target());
-    }
+        $r = $this->probeStorage($this->storage->target());
+        $this->settings->set(StorageService::STORAGE_SETTING_KEY.'.lastTest', ['ok' => $r['ok'], 'at' => self::nowIso()] + ($r['ok'] ? [] : ['error' => mb_strimwidth((string) ($r['error'] ?? ''), 0, 300, '…')]));
 
-    /** Chamada assinada ao ops-agent. Nunca lança: devolve `['ok' => false]` em falha. */
-    public function agentGet(string $path, int $timeoutMs = 4000): array
-    {
-        $secret = config('orvya.ops_agent.hmac_secret');
-        if (! $secret) {
-            return ['ok' => false, 'error' => 'Agente não configurado.'];
-        }
-        $ts = (string) Js::now();
-        $nonce = bin2hex(random_bytes(16));
-        $actor = Ctx::get()->userId ?? 'system:api';
-        $canonical = implode("\n", ['GET', $path, $ts, $nonce, $actor, '', hash('sha256', '')]);
-        try {
-            $res = Http::timeout($timeoutMs / 1000)->withHeaders(['X-Orvya-Key-Id' => 'primary', 'X-Orvya-Timestamp' => $ts, 'X-Orvya-Nonce' => $nonce, 'X-Orvya-Actor' => $actor, 'X-Orvya-Operation-Id' => '', 'X-Orvya-Signature' => hash_hmac('sha256', $canonical, $secret)])->get(config('orvya.ops_agent.url').$path);
-            if (! $res->successful()) {
-                return ['ok' => false, 'error' => 'Agente respondeu '.$res->status()];
-            }
-
-            return ['ok' => true, 'data' => $res->json()];
-        } catch (Throwable $e) {
-            return ['ok' => false, 'error' => $e->getMessage()];
-        }
-    }
-
-    public function testOpsAgent(): array
-    {
-        $r = $this->agentGet('/v1/info', 10000);
-
-        return $r['ok'] ? ['ok' => true, 'info' => $r['data']] : ['ok' => false, 'error' => $r['error']];
+        return $r;
     }
 
     // ------------------------------------------------------------------ feature flags

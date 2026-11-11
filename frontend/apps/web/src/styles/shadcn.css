@@ -219,6 +219,11 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+  --color-sa-sidebar: var(--sa-sidebar);
+  --color-sa-sidebar-foreground: var(--sa-sidebar-foreground);
+  --color-sa-sidebar-muted: var(--sa-sidebar-muted);
+  --color-sa-sidebar-hover: var(--sa-sidebar-hover);
+  --color-sa-sidebar-active: var(--sa-sidebar-active);
   --font-heading: var(--font-sans);
   --radius-2xl: calc(var(--radius-base) * 1.8 + var(--radius-increment));
   --radius-3xl: calc(var(--radius-base) * 2.2 + var(--radius-increment));
@@ -305,4 +310,35 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: var(--ring);
+}
+
+/*
+ * Super Admin: menu lateral escuro na identidade Orvya (padrão do painel de referência). Os papéis abaixo são novos
+ * e não alteram o aplicativo; o menu do shadcn só os usa com o shell do painel montado (`data-shell="superadmin"` no
+ * <html>), inclusive na gaveta do celular, que é renderizada fora do shell. Valem para os temas claro e escuro.
+ */
+:root {
+  --sa-sidebar: var(--identity-primary-950);
+  --sa-sidebar-foreground: color-mix(in srgb, var(--identity-primary-foreground) 84%, transparent);
+  --sa-sidebar-muted: color-mix(in srgb, var(--identity-primary-foreground) 56%, transparent);
+  --sa-sidebar-hover: color-mix(in srgb, var(--identity-primary-foreground) 10%, transparent);
+  --sa-sidebar-active: var(--identity-primary-300);
+}
+:root[data-shell='superadmin'] :is([data-slot='sidebar-container'], [data-sidebar='sidebar']) {
+  --sidebar: var(--sa-sidebar);
+  --sidebar-foreground: var(--sa-sidebar-foreground);
+  --sidebar-accent: var(--sa-sidebar-hover);
+  --sidebar-accent-foreground: var(--identity-primary-foreground);
+  --sidebar-border: transparent;
+  --sidebar-ring: var(--sa-sidebar-active);
+  /* Contorno de foco claro sobre o fundo escuro (o azul de texto do tema some nele). */
+  --focus-outline: var(--sa-sidebar-active);
+}
+/* Recolher, abrir e fechar o menu: claros sobre o fundo escuro. */
+:root[data-shell='superadmin'] [data-sidebar='sidebar'] :is([data-sidebar='trigger'], [data-slot='button']) {
+  color: var(--sa-sidebar-foreground);
+}
+:root[data-shell='superadmin'] [data-sidebar='sidebar'] :is([data-sidebar='trigger'], [data-slot='button']):hover {
+  background-color: var(--sa-sidebar-hover);
+  color: var(--identity-primary-foreground);
 }

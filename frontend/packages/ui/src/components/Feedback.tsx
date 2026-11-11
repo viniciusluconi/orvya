@@ -10,7 +10,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { toast as sonner } from 'sonner';
+import { toast as sonner, type ToasterProps } from 'sonner';
 import { Toaster } from '@orvya/ui/shadcn/sonner';
 import {
   AlertDialog,
@@ -29,6 +29,8 @@ import { TooltipProvider } from './Tooltip';
 export type ToastId = string | number;
 export type ToastAction = { label: string; onClick: () => void };
 export type ToastTone = 'success' | 'error' | 'warning' | 'info';
+/** Canto da tela em que os avisos aparecem. */
+export type ToastPosition = NonNullable<ToasterProps['position']>;
 
 export interface ToastOptions {
   /** Identificação estável: um aviso com o mesmo `id` substitui o anterior (processando → resultado). */
@@ -110,6 +112,7 @@ export function FeedbackProvider({
   errorMessage?: (error: unknown) => ReactNode;
 }) {
   const toasterId = useId();
+  const [toastPosition, setToastPosition] = useState<ToastPosition | undefined>();
   const seq = useRef(0);
   const toastSeq = useRef(0);
   const describeError = useRef(errorMessage);
@@ -191,13 +194,13 @@ export function FeedbackProvider({
     pending.current = null;
     setOpen(false);
   };
-  const ctx = useRef({ toast, confirm }).current;
+  const ctx = useRef({ toast, confirm, setToastPosition }).current;
 
   return (
     <FeedbackCtx.Provider value={ctx}>
       <TooltipProvider>
         {children}
-        <Toaster id={toasterId} closeButton visibleToasts={4} toastOptions={{ closeButtonAriaLabel: "Fechar aviso" }} containerAriaLabel="Notificações" />
+        <Toaster id={toasterId} position={toastPosition} closeButton visibleToasts={4} toastOptions={{ closeButtonAriaLabel: "Fechar aviso" }} containerAriaLabel="Notificações" />
         {dialog && (
           <AlertDialog
             key={dialog.id}
@@ -272,3 +275,16 @@ const useFeedback = () => {
 };
 export const useToast = () => useFeedback().toast;
 export const useConfirm = () => useFeedback().confirm;
+
+/**
+ * Muda o canto dos avisos enquanto o componente estiver montado (ao desmontar, volta ao padrão, inferior direito).
+ * Uma área com gavetas à direita usa o canto inferior esquerdo: assim um aviso não cobre o rodapé da gaveta, onde
+ * fica o botão principal.
+ */
+export function useToastPosition(position: ToastPosition) {
+  const { setToastPosition } = useFeedback();
+  useEffect(() => {
+    setToastPosition(position);
+    return () => setToastPosition(undefined);
+  }, [setToastPosition, position]);
+}
