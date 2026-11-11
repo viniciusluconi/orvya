@@ -8,10 +8,13 @@ use App\Models\Alert;
 use App\Models\Matter;
 use App\Models\MonitoringTarget;
 use App\Models\ProcessMonitoring;
+use App\Models\PublicationSearch;
 use App\Models\Tenant;
 use App\Modules\SearchApi\ModalityParameters;
+use App\Modules\SearchApi\SearchApiJobs;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -182,6 +185,43 @@ class SearchApiGatewayTest extends TestCase
         $result = $this->app->make(JobsService::class)->runNow('searchApi.publications');
         $this->assertSame(['added' => 1], $result);
         $this->assertSame(1, Alert::admin()->where('tenantId', $owner['tenant']->id)->where('category', 'PUBLICATION')->count());
+    }
+
+    public function test_captura_de_publicacoes_deixa_a_falha_visivel_por_pesquisa(): void
+    {
+        $owner = $this->createTenantWithOwner();
+        $search = fn (array $extra = []) => PublicationSearch::admin()->create($extra + [
+            'tenantId' => $owner['tenant']->id, 'personKind' => 'PF', 'name' => 'Ana Ribeiro Prado', 'homonymRisk' => false, 'oabNumber' => '123456', 'oabUf' => 'SP',
+            'scope' => 'ALL', 'states' => [], 'recipientIds' => [$owner['user']->id], 'isActive' => true, 'activeFrom' => Carbon::now()->subDay(),
+        ]);
+        $read = $search(['lastError' => SearchApiJobs::CAPTURE_FAILURE, 'lastErrorAt' => Carbon::now()->subHours(2)]);
+        $broken = $search();
+        $waiting = $search(['activeFrom' => Carbon::now()->addDay()]);
+        Http::swap(new Factory);
+        Http::fake(['*/v1/court/jobs/searchApi.publications' => Http::response(['result' => ['searches' => 2, 'added' => 0, 'synced' => [$read->id], 'failed' => [$broken->id]], 'alerts' => []])]);
+        $this->assertSame(['searches' => 2, 'added' => 0, 'synced' => [$read->id], 'failed' => [$broken->id]], $this->app->make(JobsService::class)->runNow('searchApi.publications'));
+        $this->assertNull(PublicationSearch::admin()->find($read->id)->lastError, 'leitura concluída limpa a falha anterior');
+        $failed = PublicationSearch::admin()->find($broken->id);
+        $this->assertSame(SearchApiJobs::CAPTURE_FAILURE, $failed->lastError);
+        $this->assertNotNull($failed->lastErrorAt);
+        // A tela de configuração recebe a situação de cada pesquisa.
+        Tenant::admin()->where('id', $owner['tenant']->id)->update(['customLimits' => json_encode(['publicationNames' => ['value' => 5]])]);
+        $listed = collect($owner['client']->get('/publication-searches')->json('items'))->keyBy('id');
+        $this->assertSame(SearchApiJobs::CAPTURE_FAILURE, $listed[$broken->id]['lastError']);
+        $this->assertNull($listed[$read->id]['lastError']);
+
+        // Sem resposta do serviço: todas as pesquisas que a rodada leria ficam marcadas, e o cron registra a falha.
+        Http::swap(new Factory);
+        Http::fake(['*' => Http::response(['error' => ['code' => 'INTERNAL', 'message' => 'Falha.', 'details' => null]], 500)]);
+        $thrown = null;
+        try {
+            $this->app->make(JobsService::class)->runNow('searchApi.publications');
+        } catch (\Throwable $error) {
+            $thrown = $error;
+        }
+        $this->assertNotNull($thrown, 'a falha do serviço não é engolida');
+        $this->assertSame(SearchApiJobs::CAPTURE_FAILURE, PublicationSearch::admin()->find($read->id)->lastError);
+        $this->assertNull(PublicationSearch::admin()->find($waiting->id)->lastError, 'pesquisa ainda na carência de 48h não é lida nem marcada');
     }
 
     private function monitoredMatter(array $owner, int $seq): ProcessMonitoring

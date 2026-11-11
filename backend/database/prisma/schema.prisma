@@ -1608,6 +1608,9 @@ model Bill {
 
 model PublicationSearch {
   lastSyncAt DateTime?
+  /// Falha da última captura (cron searchApi.publications); limpa na próxima leitura concluída.
+  lastError   String?
+  lastErrorAt DateTime?
   id           String   @id @default(cuid())
   tenantId     String
   kind         String   @default("DIARIO") // única modalidade; INTIMACAO foi descontinuada

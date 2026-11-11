@@ -40,6 +40,11 @@ export interface PublicationSearch {
   isActive: boolean;
   activeFrom: string;
   createdAt: string;
+  /** Última captura concluída no DJEN. */
+  lastSyncAt?: string | null;
+  /** Falha da última captura; some quando a leitura seguinte conclui. */
+  lastError?: string | null;
+  lastErrorAt?: string | null;
 }
 
 export interface PublicationCounts {

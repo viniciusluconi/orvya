@@ -9,7 +9,6 @@ use Illuminate\Support\ServiceProvider;
 class SearchApiModule extends ServiceProvider
 {
     private const CRONS = [
-        'searchApi.publications' => '0 */2 * * *',
         'searchApi.sessions' => '* * * * *',
         'searchApi.captcha.balance' => '0 */6 * * *',
         'searchApi.dailyList' => '35 * * * *',
@@ -25,5 +24,7 @@ class SearchApiModule extends ServiceProvider
             $jobs->cron($name, $pattern, static fn () => app(SearchApiJobs::class)->run($name));
         }
         $jobs->cron('searchApi.datajud.enrich', '0 */8 * * *', [SearchApiJobs::class, 'enrichDatajud']);
+        // A captura grava, por pesquisa, a situação da última rodada (falha visível em Configurar publicações).
+        $jobs->cron('searchApi.publications', '0 */2 * * *', [SearchApiJobs::class, 'capturePublications']);
     }
 }

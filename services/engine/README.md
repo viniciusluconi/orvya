@@ -121,9 +121,14 @@ Erros relevantes do original: 422 `SEARCH_NOT_CONFIGURED`, `SEARCH_INVALID`, `SE
 | Método | Corpo | Resposta |
 | --- | --- | --- |
 | `fetchNew` | `{ context?, search: { id, kind, name, oabNumber, oabUf, scope, states, personKind? }, since? }` | `{ result: RawPublication[] }` |
-| `capture` | `{ context? }` | `{ result: { searches, added }, alerts: [{ userIds, input }] }` |
+| `capture` | `{ context? }` | `{ result: { searches, added, synced, failed }, alerts: [{ userIds, input }] }` |
 
 `alerts` são as notificações que a captura faria: o Laravel entrega com `AlertsService::notify($a['userIds'], $a['input'])`.
+`synced` e `failed` são os ids das pesquisas lidas e das que falharam (pesquisa ocupada por outra captura, `BUSY`, não
+entra em nenhuma): o Laravel grava `PublicationSearch.lastError`/`lastErrorAt` nas que falharam e limpa nas lidas
+(`SearchApiJobs::capturePublications`). A falha não avança `lastSyncAt`, então o período é lido de novo na rodada
+seguinte. Na abrangência por estado (`ONE_STATE`, `MANY_STATES`), a consulta inclui os tribunais superiores
+(`Court.kind = 'SUPERIOR'`, sem o STF, que não é consultado no DJEN).
 
 ### `POST /v1/court/admin/<método>` (`SearchApiService`, painel API Buscas)
 
@@ -159,7 +164,7 @@ Corpo: `{ context?, data? }`. Resposta: `{ result, alerts }` (`alerts` como em `
 | `searchApi.datajud.enrich` | `0 */8 * * *` | Completa capas pelo DataJud. **Antes**, o Laravel reconcilia as cotas com `monitoringQuota`, que aqui não faz nada |
 | `searchApi.metrics` | `15 3 * * *` | Grava métricas diárias |
 | `searchApi.cleanup` | `30 3 * * *` | Limpa eventos antigos |
-| `searchApi.publications` | `0 */2 * * *` | Captura publicações no DJEN; devolve `alerts` |
+| `searchApi.publications` | `0 */2 * * *` | Captura publicações no DJEN; devolve `alerts`, `synced` e `failed` (situação por pesquisa, gravada pelo Laravel) |
 
 ## Terminal do Super Admin (`src/modules/terminal`)
 

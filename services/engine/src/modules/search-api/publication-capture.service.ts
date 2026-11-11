@@ -8,7 +8,7 @@ import { CryptoService } from '../../core/crypto.service';
 import { Ctx } from '../../core/context';
 import { DjenPublicationProvider } from './djen.provider';
 import { withOperationLease } from './engine/server/operationLease';
-import { Errors } from '../../core/errors';
+import { AppError, Errors } from '../../core/errors';
 import { linkPublicationsToMatters } from '../publications/publications.service';
 
 /**
@@ -38,21 +38,28 @@ export class PublicationCaptureService {
   ) {
     jobs.cron('searchApi.publications', '0 */2 * * *', () => this.capture());
   }
+  /**
+   * `synced` e `failed` (ids das pesquisas) deixam o Laravel mostrar ao escritório a situação da última captura:
+   * a falha não avança `lastSyncAt`, então o período é lido de novo na rodada seguinte, sem perder publicações.
+   * Pesquisa ocupada por outra captura (`BUSY`), desativada no meio ou de escritório inativo não entra em nenhuma das listas.
+   */
   async capture() {
     const searches = await this.prisma.admin.publicationSearch.findMany({ where: { isActive: true, activeFrom: { lte: new Date() } } });
     let added = 0;
+    const synced: string[] = [];
+    const failed: string[] = [];
     for (const search of searches) {
       try {
-        added += await Ctx.runAsTenant(search.tenantId, () =>
+        const outcome = await Ctx.runAsTenant(search.tenantId, () =>
           withOperationLease(
             `djen:${search.id}`,
             { maxMs: 20 * 60000, busy: () => Errors.rule('BUSY', 'Pesquisa em andamento.') },
-            async () => {
+            async (): Promise<number | null> => {
               const tenant = await this.prisma.admin.tenant.findUnique({
                 where: { id: search.tenantId },
                 select: { status: true, deletedAt: true },
               });
-              if (!tenant || tenant.deletedAt || !['ACTIVE', 'TRIAL'].includes(tenant.status)) return 0;
+              if (!tenant || tenant.deletedAt || !['ACTIVE', 'TRIAL'].includes(tenant.status)) return null;
               const startedAt = new Date();
               const rows = await this.provider.fetchNew(search, captureSince(search));
               const result = await this.prisma.tx(async (tx) => {
@@ -80,7 +87,7 @@ export class PublicationCaptureService {
                 });
                 return { added: count.count, recipientIds: current.recipientIds, initialized: !!current.lastSyncAt };
               });
-              if (!result) return 0;
+              if (!result) return null;
               if (result.added > 0) await linkPublicationsToMatters(this.prisma, search.tenantId);
               if (result.initialized && result.added > 0 && result.recipientIds.length)
                 await this.alerts.notify(result.recipientIds, {
@@ -100,10 +107,15 @@ export class PublicationCaptureService {
             },
           ),
         );
+        if (outcome !== null) {
+          added += outcome;
+          synced.push(search.id);
+        }
       } catch (error) {
+        if (!(error instanceof AppError && error.code === 'BUSY')) failed.push(search.id);
         this.log.warn({ searchId: search.id, error: error instanceof Error ? error.name : 'UnknownError' });
       }
     }
-    return { searches: searches.length, added };
+    return { searches: searches.length, added, synced, failed };
   }
 }

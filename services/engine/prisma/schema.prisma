@@ -1608,6 +1608,9 @@ model Bill {
 
 model PublicationSearch {
   lastSyncAt DateTime?
+  /// Falha da última captura: gravada pelo Laravel a partir de `failed`/`synced` do job searchApi.publications.
+  lastError   String?
+  lastErrorAt DateTime?
   id           String   @id @default(cuid())
   tenantId     String
   kind         String   @default("DIARIO") // única modalidade; INTIMACAO foi descontinuada

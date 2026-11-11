@@ -5,9 +5,11 @@ namespace App\Modules\SearchApi;
 use App\Core\Context\Ctx;
 use App\Core\Services\EngineClient;
 use App\Models\ProcessMonitoring;
+use App\Models\PublicationSearch;
 use App\Models\Tenant;
 use App\Modules\Alerts\AlertsService;
 use App\Modules\Tenants\PlanLimitsService;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -15,6 +17,8 @@ use Throwable;
 class SearchApiJobs
 {
     private const TIMEOUT = 1800;
+
+    public const CAPTURE_FAILURE = 'Não foi possível consultar o DJEN na última captura. O período será lido de novo na próxima rodada.';
 
     public function __construct(
         private EngineClient $engine,
@@ -37,6 +41,40 @@ class SearchApiJobs
         }
 
         return $response['result'] ?? null;
+    }
+
+    /**
+     * Captura do DJEN com a situação visível ao escritório: as pesquisas que falharam ficam com `lastError` (a falha não
+     * avança `lastSyncAt`, então o período é lido de novo na rodada seguinte) e as lidas voltam ao normal. Sem resposta do
+     * serviço, todas as pesquisas que a rodada leria ficam marcadas, e o erro segue para a fila registrar a falha do cron.
+     */
+    public function capturePublications(): mixed
+    {
+        $eligible = PublicationSearch::admin()->where('isActive', true)->where('activeFrom', '<=', Carbon::now())->pluck('id')->all();
+        try {
+            $result = $this->run('searchApi.publications');
+        } catch (Throwable $error) {
+            $this->markCaptureFailure($eligible);
+
+            throw $error;
+        }
+        $ids = static fn (string $key) => is_array($result) && is_array($result[$key] ?? null) ? array_values(array_filter($result[$key], is_string(...))) : [];
+        $synced = $ids('synced');
+        if ($synced !== []) {
+            PublicationSearch::admin()->whereIn('id', $synced)->whereNotNull('lastError')->update(['lastError' => null, 'lastErrorAt' => null]);
+        }
+        $this->markCaptureFailure($ids('failed'));
+
+        return $result;
+    }
+
+    /** @param list<string> $ids */
+    private function markCaptureFailure(array $ids): void
+    {
+        if ($ids === []) {
+            return;
+        }
+        PublicationSearch::admin()->whereIn('id', $ids)->update(['lastError' => self::CAPTURE_FAILURE, 'lastErrorAt' => Carbon::now()]);
     }
 
     /** Mesmas guardas de `enrichDatajud` antes de reconciliar as cotas, que o serviço Node não faz. */

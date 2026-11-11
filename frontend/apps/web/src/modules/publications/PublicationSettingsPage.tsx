@@ -36,6 +36,7 @@ export default function PublicationSettingsPage() {
   });
   const data = q.data;
   const full = !!data && data.used >= data.limit;
+  const captureFailures = (data?.items ?? []).filter((r) => r.isActive && !!r.lastError).length;
 
   return (
     <>
@@ -60,6 +61,11 @@ export default function PublicationSettingsPage() {
           <Banner tone="gray">
             A captura automática nos diários oficiais depende de um provedor de publicações contratado pela plataforma. Enquanto isso, use <strong>Importar</strong> na tela de
             Publicações para trazer arquivos CSV/JSON.
+          </Banner>
+        )}
+        {captureFailures > 0 && (
+          <Banner tone="warning" title={captureFailures === 1 ? 'A última captura de publicações falhou para 1 nome' : `A última captura de publicações falhou para ${captureFailures} nomes`}>
+            O diário oficial não respondeu. O período será lido de novo na próxima rodada, sem perder publicações.
           </Banner>
         )}
         {q.isLoading ? null : !data?.items.length ? (
@@ -90,7 +96,17 @@ export default function PublicationSettingsPage() {
                   key: 'status',
                   header: 'Situação', width: COLUMN_WIDTH.status,
                   render: (r) =>
-                    !r.isActive ? <Badge>Inativa</Badge> : new Date(r.activeFrom) > new Date() ? <Badge tone="warning">Ativa a partir de {dateTime(r.activeFrom)}</Badge> : <Badge tone="success">Ativa</Badge>,
+                    !r.isActive ? (
+                      <Badge>Inativa</Badge>
+                    ) : new Date(r.activeFrom) > new Date() ? (
+                      <Badge tone="warning">Ativa a partir de {dateTime(r.activeFrom)}</Badge>
+                    ) : r.lastError ? (
+                      <span title={r.lastErrorAt ? `${r.lastError} (${dateTime(r.lastErrorAt)})` : r.lastError}>
+                        <Badge tone="danger">Falha na captura</Badge>
+                      </span>
+                    ) : (
+                      <Badge tone="success">Ativa</Badge>
+                    ),
                 },
               ]}
               actions={(r) => (

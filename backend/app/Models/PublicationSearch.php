@@ -9,6 +9,8 @@ use App\Core\Database\Model;
  * Tabela "PublicationSearch". Gerado por scripts/tools/generate-models.mjs a partir de schema.prisma; não editar.
  *
  * @property \Illuminate\Support\Carbon|null $lastSyncAt
+ * @property string|null $lastError
+ * @property \Illuminate\Support\Carbon|null $lastErrorAt
  * @property string $id
  * @property string $tenantId
  * @property string $kind
@@ -39,6 +41,7 @@ class PublicationSearch extends Model
 
     protected $casts = [
         'lastSyncAt' => 'datetime',
+        'lastErrorAt' => 'datetime',
         'homonymRisk' => 'boolean',
         'states' => PgArray::class,
         'recipientIds' => PgArray::class,
