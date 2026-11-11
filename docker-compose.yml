@@ -44,8 +44,8 @@ x-php-env: &php-env
   S3_BUCKET: ${S3_BUCKET:-orvya-files}
   S3_ACCESS_KEY: ${S3_ACCESS_KEY:-orvya}
   S3_SECRET_KEY: ${S3_SECRET_KEY}
-  SMTP_HOST: mailpit
-  SMTP_PORT: 1025
+  SMTP_HOST: ${SMTP_HOST-mailpit}
+  SMTP_PORT: ${SMTP_PORT:-1025}
   SMTP_USER: ${SMTP_USER:-}
   SMTP_PASS: ${SMTP_PASS:-}
   SMTP_FROM: ${SMTP_FROM:-Orvya <nao-responda@orvya.local>}
@@ -71,6 +71,7 @@ x-backend: &backend
   build:
     context: .
     dockerfile: infra/docker/backend.Dockerfile
+    target: runtime
     args:
       COMPOSER_DEV: ${COMPOSER_DEV:-1}
   image: orvya-php/backend:${APP_VERSION:-1.0.2}
