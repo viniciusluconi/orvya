@@ -1,6 +1,9 @@
 import { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import type { SortState } from './DataTable';
+
+export type SortDir = 'asc' | 'desc';
+/** Ordenação no formato da `Table` de `@orvya/ui` e da API (`sort=chave:dir`). */
+export interface SortState { key: string; dir: SortDir }
 
 /** Parâmetros de navegação que não são filtros: sobrevivem a "Limpar filtros". */
 const NAVIGATION = ['tab', 'page', 'pageSize', 'sort', 'new', 'edit', 'view'];

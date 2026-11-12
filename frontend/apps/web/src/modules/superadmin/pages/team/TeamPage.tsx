@@ -1,15 +1,15 @@
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, Checkbox, Disclosure, Field, RadioGroup, Select, TextInput, useConfirm, useToast, type ToastId } from '@orvya/ui';
+import { Avatar, Badge, Button, Checkbox, Disclosure, EmptyState, Field, FormModal, Kpi, KpiRow, PageHeader, RadioGroup, Select, Table, TextInput, useConfirm, useToast, type Column, type ToastId } from '@orvya/ui';
 import { useQuery as useAuditQuery } from '@tanstack/react-query';
 import { ShieldCheckIcon } from '@orvya/ui/icons';
 import { PLATFORM_ACCESS_PRESETS, PLATFORM_AREAS, PLATFORM_AREA_LABEL, PLATFORM_ROLE_LABEL, type PlatformArea } from '@orvya/shared';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { useMe, useRefreshMe } from '@/lib/auth';
-import { useSaPerms } from '../../ui';
+import { ErrorCard, useSaPerms } from '../../ui';
 import { activityPath } from '../../paths';
-import { AdminPageHeader, DataTable, DrawerForm, Footnote, InitialsAvatar, StatCard, StatGrid, ToneBadge, type DataColumn } from '../../kit';
+import { Footnote } from '../../kit';
 
 interface AdminRow {
   id: string;
@@ -57,18 +57,18 @@ export default function TeamPage() {
   });
   const rows = q.data ?? [];
   const active7d = rows.filter((a) => a.lastLoginAt && Date.now() - new Date(a.lastLoginAt).getTime() <= 7 * 86400000).length;
-  const columns: DataColumn<AdminRow>[] = [
+  const columns: Column<AdminRow>[] = [
     {
       key: 'member', header: 'Membro',
       render: (a) => (
-        <span className="flex min-w-60 items-center gap-3">
-          <InitialsAvatar name={a.name} />
+        <span className="flex items-center gap-3 lg:min-w-60">
+          <Avatar name={a.name} decorative />
           <span className="min-w-0">
             <span className="flex flex-wrap items-center gap-1">
               {a.name}
               {a.id === me.user.id && <Badge tone="info">Você</Badge>}
               {a.isPrimary && <Badge tone="neutral">Padrão · protegido</Badge>}
-              {!a.isActive && <ToneBadge tone="danger">Inativo</ToneBadge>}
+              {!a.isActive && <Badge tone="danger">Inativo</Badge>}
             </span>
             <span className="block truncate text-xs text-muted-foreground">{a.email}</span>
           </span>
@@ -85,7 +85,7 @@ export default function TeamPage() {
             <span className="mt-1 flex flex-wrap gap-1">
               {PLATFORM_AREAS.map((area) => {
                 const on = a.isPrimary || a.platformAreas.includes(area);
-                return <span key={area} className={on ? 'rounded-sm bg-primary-soft px-1.5 py-0.5 text-[11px] text-primary-soft-foreground' : 'rounded-sm bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground line-through'}>{PLATFORM_AREA_LABEL[area]}</span>;
+                return <Badge key={area} tone={on ? 'info' : 'neutral'} className={on ? undefined : 'line-through'}>{on ? PLATFORM_AREA_LABEL[area] : <><span className="sr-only">Sem acesso: </span>{PLATFORM_AREA_LABEL[area]}</>}</Badge>;
               })}
             </span>
           </span>
@@ -97,26 +97,26 @@ export default function TeamPage() {
   ];
   return (
     <>
-      <AdminPageHeader
+      <PageHeader
         title="Equipe Superadmin"
         subtitle="Quem pode entrar neste painel e o que cada pessoa pode fazer."
         actions={perms.canManageAdmins ? <Button onClick={() => setAdd(true)}>Adicionar membro</Button> : undefined}
       />
-      <StatGrid columns={3}>
-        <StatCard label="Membros da equipe" loading={q.isLoading} tone="accent" icon={<ShieldCheckIcon />} value={rows.length} detail={`${rows.filter((a) => a.platformRole === 'SUPPORT').length} de suporte (somente leitura)`} />
-        <StatCard label="Ativos em 7 dias" loading={q.isLoading} value={active7d} detail={`de ${rows.length} membro(s)`} />
-        <StatCard label="Acessos de atendimento em 30 dias" loading={audit.isLoading} value={perms.canPlatform ? audit.data?.total ?? '—' : '—'} detail="entradas como escritório" to={perms.canPlatform ? activityPath({ period: '30d', action: 'tenant.impersonate' }) : undefined} />
-      </StatGrid>
-      <DataTable
+      <KpiRow label="Indicadores" className="mb-6">
+        <Kpi label="Membros da equipe" loading={q.isLoading} tone="accent" icon={<ShieldCheckIcon />} value={rows.length} hint={`${rows.filter((a) => a.platformRole === 'SUPPORT').length} de suporte (somente leitura)`} />
+        <Kpi label="Ativos em 7 dias" loading={q.isLoading} value={active7d} hint={`de ${rows.length} membro(s)`} />
+        <Kpi label="Acessos de atendimento em 30 dias" loading={audit.isLoading} value={perms.canPlatform ? audit.data?.total ?? '—' : '—'} hint="entradas como escritório" to={perms.canPlatform ? activityPath({ period: '30d', action: 'tenant.impersonate' }) : undefined} />
+      </KpiRow>
+      <Table
         caption="Equipe Superadmin"
         columns={columns}
-        rows={q.data}
+        rows={rows}
         rowKey={(a) => a.id}
         loading={q.isLoading}
-        error={q.error}
-        onRetry={q.refetch}
-        rowActions={(a) => perms.canManageAdmins && !a.isPrimary ? <Button size="sm" variant="outline" onClick={() => setEdit(a)}>Permissões</Button> : null}
-        empty={{ title: 'Nenhum membro além do administrador padrão', description: 'Adicione pessoas da equipe com o perfil de acesso de cada uma.' }}
+        error={q.isError && !q.data ? <ErrorCard error={q.error} onRetry={q.refetch} /> : undefined}
+        actionsVisibility="always"
+        actions={(a) => perms.canManageAdmins && !a.isPrimary ? <Button size="sm" variant="outline" onClick={() => setEdit(a)}>Permissões</Button> : null}
+        empty={<EmptyState compact illustration="team" title="Nenhum membro além do administrador padrão" description="Adicione pessoas da equipe com o perfil de acesso de cada uma." />}
       />
       <Footnote>O superadministrador padrão, criado na instalação, sempre tem acesso total e não pode ser alterado nem removido. Só quem tem acesso total gerencia a equipe; o último Super Admin ativo não pode ser rebaixado nem removido, e ninguém remove o próprio acesso.</Footnote>
       {add && <AddAdminModal onClose={() => setAdd(false)} onDone={(toastId) => { setAdd(false); after('Acesso de plataforma concedido.', toastId); }} />}
@@ -152,7 +152,7 @@ function AddAdminModal({ onClose, onDone }: { onClose: () => void; onDone: (toas
   });
   const needName = found === 'none';
   return (
-    <DrawerForm open onClose={onClose} title="Adicionar à equipe" submitLabel="Adicionar acesso" saving={m.isPending} onSubmit={() => m.mutate()} disabled={!email || found === null || (needName && name.trim().length < 2) || platformAreas.length === 0}>
+    <FormModal open placement="drawer" size="narrow" onClose={onClose} title="Adicionar à equipe" confirmLabel="Adicionar acesso" loading={m.isPending} onConfirm={() => m.mutate()} disabled={!email || found === null || (needName && name.trim().length < 2) || platformAreas.length === 0}>
       <Field label="E-mail" required htmlFor="ad-email">
         <div className="row flex-nowrap">
           <TextInput id="ad-email" type="email" value={email} onChange={(e) => { setEmail(e.target.value); setFound(null); }} onBlur={lookup} />
@@ -178,7 +178,7 @@ function AddAdminModal({ onClose, onDone }: { onClose: () => void; onDone: (toas
         <RadioGroup value={role} onChange={setRole} options={[{ value: 'SUPER_ADMIN', label: 'Super Admin' }, { value: 'SUPPORT', label: 'Suporte (somente leitura)' }]} />
       </Field>
       <AreaFields value={platformAreas} onChange={setPlatformAreas} /></Disclosure>
-    </DrawerForm>
+    </FormModal>
   );
 }
 
@@ -195,14 +195,16 @@ function EditRoleModal({ a, self, removing, onRemove, onClose, onDone }: { a: Ad
     onError: (e, _v, id) => toast.error(lastAdminMsg(e), { id }),
   });
   return (
-    <DrawerForm
+    <FormModal
       open
+      placement="drawer"
+      size="narrow"
       onClose={onClose}
       title={`Permissões · ${a.name}`}
-      submitLabel="Salvar permissões"
-      saving={m.isPending}
+      confirmLabel="Salvar permissões"
+      loading={m.isPending}
       disabled={unchanged || platformAreas.length === 0}
-      onSubmit={async () => {
+      onConfirm={async () => {
         const losesFull = self && !PLATFORM_AREAS.every((area) => platformAreas.includes(area));
         if (self && (role !== 'SUPER_ADMIN' || losesFull) && !(await confirm({ title: 'Reduzir o seu próprio acesso?', message: 'Você deixará de gerenciar a equipe e algumas áreas do painel. Só outra pessoa com acesso total poderá devolver o acesso.', confirmLabel: 'Reduzir meu acesso', danger: true }))) return;
         m.mutate();
@@ -217,7 +219,7 @@ function EditRoleModal({ a, self, removing, onRemove, onClose, onDone }: { a: Ad
         <p className="mt-1 mb-3 text-sm text-muted-foreground">{self ? 'Você não pode remover o próprio acesso; peça a outra pessoa com acesso total.' : `${a.name} continua com acesso aos escritórios dos quais participa. As sessões abertas no painel são encerradas.`}</p>
         <Button size="sm" variant="destructive" disabled={self || removing} loading={removing} onClick={async () => { if (await confirm({ title: `Revogar o acesso de ${a.name}?`, message: 'A pessoa deixa de entrar no painel imediatamente.', confirmLabel: 'Revogar acesso', danger: true })) onRemove(); }}>Revogar acesso</Button>
       </section>
-    </DrawerForm>
+    </FormModal>
   );
 }
 

@@ -1,9 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
+import { EmptyState, Table, type Column } from '@orvya/ui';
 import { ADDON_LABEL, ADDON_TYPES } from '@orvya/shared';
 import { api } from '@/lib/api';
 import { money } from '@/lib/format';
 import type { PlanAdmin } from '../../billing/shared';
-import { DataTable, Footnote, type DataColumn } from '../../kit';
+import { ErrorCard } from '../../ui';
+import { Footnote } from '../../kit';
 
 /**
  * Adicionais de cada plano (usuário e armazenamento extras): quanto vem incluído, o máximo contratável e o preço
@@ -11,9 +13,9 @@ import { DataTable, Footnote, type DataColumn } from '../../kit';
  */
 export function AddonsTab({ onOpen }: { onOpen: (id: string) => void }) {
   const q = useQuery({ queryKey: ['sa', 'plans', 'list', {}], queryFn: ({ signal }) => api.get<PlanAdmin[]>('/superadmin/plans', {}, { signal }) });
-  const columns: DataColumn<PlanAdmin>[] = [
+  const columns: Column<PlanAdmin>[] = [
     { key: 'plan', header: 'Plano', render: (p) => <button type="button" className="text-left font-semibold hover:underline" onClick={() => onOpen(p.id)}>{p.name}<span className="block text-xs font-normal text-muted-foreground">{!p.isActive ? 'Arquivado' : p.isPublic ? 'Vendendo' : 'Interno'}</span></button> },
-    ...ADDON_TYPES.map((type): DataColumn<PlanAdmin> => ({
+    ...ADDON_TYPES.map((type): Column<PlanAdmin> => ({
       key: type,
       header: ADDON_LABEL[type],
       render: (p) => {
@@ -31,15 +33,14 @@ export function AddonsTab({ onOpen }: { onOpen: (id: string) => void }) {
   ];
   return (
     <>
-      <DataTable
+      <Table
         caption="Adicionais por plano"
         columns={columns}
-        rows={q.data}
+        rows={q.data ?? []}
         rowKey={(p) => p.id}
         loading={q.isLoading}
-        error={q.error}
-        onRetry={q.refetch}
-        empty={{ title: 'Nenhum plano cadastrado', description: 'Os adicionais são definidos em cada plano.' }}
+        error={q.isError && !q.data ? <ErrorCard error={q.error} onRetry={q.refetch} /> : undefined}
+        empty={<EmptyState compact illustration="plans" title="Nenhum plano cadastrado" description="Os adicionais são definidos em cada plano." />}
       />
       <Footnote>Escritórios contratam adicionais dentro do limite do plano; alterar o preço vale para as próximas contratações, como nos planos.</Footnote>
     </>

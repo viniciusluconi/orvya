@@ -52,10 +52,13 @@ function renderPage(path = '/superadmin/features', reviews: ReviewCatalog = REVI
 
 const listed = () => within(screen.getByRole('region', { name: 'Catálogo de funcionalidades' })).getAllByRole('row').slice(1).map((row) => row.querySelector('p')?.textContent);
 
+/** Os filtros da página ficam num só botão: escolhe a situação no painel e aplica. */
 async function filterBy(option: string) {
-  fireEvent.keyDown(screen.getByRole('button', { name: /^Situação:/ }), { key: 'Enter' });
-  fireEvent.click(await screen.findByRole('menuitemradio', { name: option }));
-  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+  fireEvent.click(screen.getByRole('button', { name: /^Filtrar/ }));
+  const panel = await screen.findByRole('dialog', { name: 'Filtros do catálogo' });
+  fireEvent.click(within(panel).getByRole('radio', { name: option }));
+  fireEvent.click(within(panel).getByRole('button', { name: 'Aplicar' }));
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Filtros do catálogo' })).toBeNull());
 }
 
 describe('catálogo de funcionalidades', () => {
@@ -65,6 +68,8 @@ describe('catálogo de funcionalidades', () => {
     expect(listed()).toEqual(['Gestão financeira', 'Modelos de documentos', 'Relatórios novos', 'Cálculos jurídicos']);
     await filterBy('Com exceções');
     expect(listed()).toEqual(['Gestão financeira', 'Relatórios novos']);
+    // O botão mostra quantos filtros estão aplicados.
+    expect(screen.getByRole('button', { name: 'Filtrar (1)' })).toBeTruthy();
     await filterBy('Desligadas no padrão');
     expect(listed()).toEqual(['Modelos de documentos', 'Relatórios novos']);
     await filterBy('Ligadas no padrão');
@@ -87,7 +92,7 @@ describe('revisões por IA dos módulos', () => {
     act(() => smtp.parentElement!.focus());
     await waitFor(() => expect(screen.getByRole('tooltip').textContent).toBe('Outra revisão em andamento'));
     // A aba sinaliza a revisão em andamento.
-    expect(within(screen.getByRole('navigation', { name: 'Funcionalidades' })).getByRole('img', { name: 'Revisão em andamento' })).toBeTruthy();
+    expect(within(screen.getByRole('tablist', { name: 'Funcionalidades' })).getByRole('img', { name: 'Revisão em andamento' })).toBeTruthy();
   });
 
   it('com pré-requisito pendente, avisa acima dos alvos e desliga o "Revisar" apontando para o aviso', async () => {

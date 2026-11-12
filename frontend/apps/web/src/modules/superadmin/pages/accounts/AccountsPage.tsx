@@ -1,11 +1,11 @@
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Button } from '@orvya/ui';
+import { Button, Kpi, KpiRow, PageHeader, Tabs } from '@orvya/ui';
 import { Building2Icon, PlusIcon, UsersIcon } from '@orvya/ui/icons';
 import { api } from '@/lib/api';
 import { useSaPerms } from '../../ui';
 import { accountsPath } from '../../paths';
-import { AdminPageHeader, PageTabs, StatCard, StatGrid, useUrlTab } from '../../kit';
+import { useUrlTab } from '../../kit';
 import { OfficesTab } from './OfficesTab';
 import { UsersTab } from './UsersTab';
 import { OfficeCreateDrawer } from './OfficeCreateDrawer';
@@ -36,21 +36,22 @@ export default function AccountsPage() {
   const loading = stats.isLoading;
   return (
     <>
-      <AdminPageHeader
+      <PageHeader
         title="Contas e usuários"
         actions={tab === 'offices' && perms.canWrite ? <Button icon={<PlusIcon />} onClick={() => setCreating(true)}>Novo escritório</Button> : undefined}
       />
-      <StatGrid>
-        <StatCard label="Escritórios ativos" loading={loading} value={o?.active ?? '—'} detail={o ? `${o.suspended} suspenso(s) · ${o.new30d} novo(s) em 30 dias` : undefined} to={accountsPath('offices', { status: 'ACTIVE' })} />
-        <StatCard label="Em avaliação" loading={loading} value={o?.trial ?? '—'} tone={o?.trialExpiring7d ? 'warning' : 'default'} detail={o ? `${o.trialExpiring7d} termina(m) em 7 dias` : undefined} to={accountsPath('offices', { status: 'trialExpiring' })} />
-        <StatCard label="Usuários" loading={loading} value={u?.total ?? '—'} detail={u ? `${u.locked} bloqueado(s) · ${u.neverLoggedIn} nunca acessaram` : undefined} to={accountsPath('users')} />
-        <StatCard label="Ativos em 7 dias" loading={loading} value={u?.active7d ?? '—'} tone="accent" detail={u ? `${pct(u.active7d, u.total)}% da base de usuários` : undefined} to={accountsPath('users', { sort: 'lastLoginAt:desc' })} />
-      </StatGrid>
-      <PageTabs<Tab>
-        label="Contas e usuários"
+      <KpiRow label="Indicadores" className="mb-6">
+        <Kpi label="Escritórios ativos" loading={loading} value={o?.active ?? '—'} hint={o ? `${o.suspended} suspenso(s) · ${o.new30d} novo(s) em 30 dias` : undefined} to={accountsPath('offices', { status: 'ACTIVE' })} />
+        <Kpi label="Em avaliação" loading={loading} value={o?.trial ?? '—'} tone={o?.trialExpiring7d ? 'warning' : 'default'} hint={o ? `${o.trialExpiring7d} termina(m) em 7 dias` : undefined} to={accountsPath('offices', { status: 'trialExpiring' })} />
+        <Kpi label="Usuários" loading={loading} value={u?.total ?? '—'} hint={u ? `${u.locked} bloqueado(s) · ${u.neverLoggedIn} nunca acessaram` : undefined} to={accountsPath('users')} />
+        <Kpi label="Ativos em 7 dias" loading={loading} value={u?.active7d ?? '—'} tone="accent" hint={u ? `${pct(u.active7d, u.total)}% da base de usuários` : undefined} to={accountsPath('users', { sort: 'lastLoginAt:desc' })} />
+      </KpiRow>
+      <Tabs<Tab>
+        ariaLabel="Contas e usuários"
+        className="mb-5"
         value={tab}
         onChange={setTab}
-        tabs={[
+        items={[
           { key: 'offices', label: 'Escritórios', icon: <Building2Icon />, count: o ? o.total : undefined },
           { key: 'users', label: 'Usuários', icon: <UsersIcon />, count: u?.total },
         ]}

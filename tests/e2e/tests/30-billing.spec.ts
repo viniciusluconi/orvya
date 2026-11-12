@@ -44,8 +44,11 @@ test('F-20 Oliveira (TRIAL) mostra "N dias restantes" e CONTRATAR; página de pl
   const n = me.tenant.trialDaysLeft;
   expect(n).toBeGreaterThan(0);
   await o.page.goto('/app/workspace');
-  await expect(o.page.getByRole('banner')).toContainText(`${n} dias`);
-  await o.page.getByRole('button', { name: 'Contratar' }).click();
+  // Os dias restantes e o Contratar ficam no card do rodapé do menu lateral, não no cabeçalho.
+  const menu = o.page.getByRole('navigation', { name: 'Menu principal' });
+  await expect(menu).toContainText(n === 1 ? '1 dia restante' : `${n} dias restantes`);
+  await expect(o.page.getByRole('banner')).not.toContainText('restante');
+  await menu.getByRole('link', { name: 'Contratar', exact: true }).click();
   await expect(o.page).toHaveURL(/\/app\/plan/);
   await expect(o.page.getByRole('heading', { name: 'Escolha o seu plano' })).toBeVisible();
   await expect(o.page.getByText(/Você está testando o plano/)).toBeVisible();
@@ -112,7 +115,7 @@ test('AS-4/5 idempotência: pagamento repetido não reprocessa; webhook com toke
   // eventos visíveis nas notificações de pagamento (Cobranças › Conferência)
   await sa.page.goto('/superadmin/billing?tab=reconciliation&section=webhooks');
   await expect(sa.page.getByRole('heading', { level: 1, name: 'Cobranças' })).toBeVisible();
-  await expect(pageTab(sa.page, 'Cobranças', /^Conferência/)).toHaveAttribute('aria-current', 'page');
+  await expect(pageTab(sa.page, 'Cobranças', /^Conferência/)).toHaveAttribute('aria-selected', 'true');
   await expect(sa.page.getByRole('tab', { name: 'Notificações de pagamento', exact: true })).toHaveAttribute('aria-selected', 'true');
   // O evento aparece na tabela das notificações (o filtro "Evento" também lista o nome, como opção oculta).
   const events = sa.page.getByRole('region', { name: 'Notificações de pagamento', exact: true });
@@ -188,7 +191,7 @@ test('AS conciliação: página carrega e executa uma conciliação da plataform
   const p = sa.page;
   await p.goto('/superadmin/billing?tab=reconciliation');
   await expect(p.getByRole('heading', { level: 1, name: 'Cobranças' })).toBeVisible();
-  await expect(pageTab(p, 'Cobranças', /^Conferência/)).toHaveAttribute('aria-current', 'page');
+  await expect(pageTab(p, 'Cobranças', /^Conferência/)).toHaveAttribute('aria-selected', 'true');
   await expect(p.getByRole('tab', { name: 'Conferências' })).toHaveAttribute('aria-selected', 'true');
   const runs0 = (await sa.api.json('/superadmin/billing/reconciliation/runs')).total ?? itemsOf(await sa.api.json('/superadmin/billing/reconciliation/runs')).length;
   await p.getByRole('button', { name: 'Conferir agora' }).click();

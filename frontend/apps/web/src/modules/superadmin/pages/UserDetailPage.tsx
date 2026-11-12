@@ -4,16 +4,15 @@ import { TabPanel } from '@orvya/ui';
 import { useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Icon, Button, Card, Field, Modal, RadioGroup, Skeleton, Table, Tabs, TextInput, useToast, useConfirm, type Column, type ToastId } from '@orvya/ui';
+import { Icon, Avatar, BackLink, Button, Card, Field, FormModal, Modal, PageHeader, RadioGroup, RowMenu, Skeleton, Table, Tabs, TextInput, useToast, useConfirm, type Column, type ToastId } from '@orvya/ui';
 import { PLATFORM_ROLE_LABEL, SIGNUP_SOURCE_LABELS, type SignupSource } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
-import { ActionModal, useQueryFilters, ErrorCard, StatusBadge, TenantLink, useSaPerms } from '../ui';
+import { useQueryFilters, ErrorCard, StatusBadge, TenantLink, useSaPerms } from '../ui';
 import { AuditList } from '../components/shared';
 import { copyText } from '@/lib/clipboard';
 import { PROFILE_LABEL } from '../format';
 import { UserStatusBadge as UserStatus } from './accounts/UsersTab';
-import { BackLink, DetailHeader, InitialsAvatar, RowMenu } from '../kit';
 import { accountsPath } from '../paths';
 import { Badge } from '@orvya/ui';
 
@@ -107,16 +106,16 @@ export default function UserDetailPage() {
   ];
   return (
     <>
-      <BackLink to={accountsPath('users')} label="Contas e usuários" />
-      <DetailHeader
-        media={<InitialsAvatar name={u.name} size="lg" />}
+      <PageHeader
+        back={<BackLink to={accountsPath('users')} label="Contas e usuários" />}
+        media={<Avatar name={u.name} size="xl" decorative />}
         title={u.name}
         badges={<>
           <UserStatus u={u} />
           {u.platformRole !== 'NONE' && <Badge tone="info">{PLATFORM_ROLE_LABEL[u.platformRole] ?? u.platformRole}</Badge>}
           {u.isPrimary && <Badge tone="neutral">Superadministrador padrão</Badge>}
         </>}
-        meta={`${u.email} · criado em ${dateTime(u.createdAt)} · ${u.lastLoginAt ? `último acesso ${dateTime(u.lastLoginAt)}` : 'nunca acessou'}`}
+        subtitle={`${u.email} · criado em ${dateTime(u.createdAt)} · ${u.lastLoginAt ? `último acesso ${dateTime(u.lastLoginAt)}` : 'nunca acessou'}`}
         actions={canManage ? <RowMenu label="Mais ações" items={[
                 { label: 'Excluir usuário', danger: true, hidden: u.isPrimary, disabled: remove.isPending, onClick: async () => {
                   if (await confirm({ title: 'Excluir conta de usuário', message: `Excluir a conta de ${u.name} (${u.email}) da plataforma inteira agora? Todos os vínculos e acessos serão removidos imediatamente. Os registros dos escritórios serão preservados e as responsabilidades serão transferidas para os administradores. Esta ação não pode ser desfeita.`, confirmLabel: 'Excluir conta', danger: true })) remove.mutate();
@@ -178,18 +177,18 @@ export default function UserDetailPage() {
       </div>
       {modal === 'edit' && <EditUserModal u={u} onClose={() => setModal(null)} onDone={(toastId) => done('Usuário atualizado.', toastId)} />}
       {modal === 'reset' && <ResetModal userId={u.id} email={u.email} onClose={() => setModal(null)} />}
-      <ActionModal open={modal === 'revoke'} onClose={() => setModal(null)} title="Encerrar sessões?" risk="warning" confirmLabel="Encerrar sessões" loading={revoke.isPending} onConfirm={() => revoke.mutate(null)}>
+      <FormModal open={modal === 'revoke'} onClose={() => setModal(null)} title="Encerrar sessões?" confirmLabel="Encerrar sessões" loading={revoke.isPending} onConfirm={() => revoke.mutate(null)}>
         <p className="m-0">Todas as sessões de {u.name} serão encerradas (inclusive no painel, se for você).</p>
-      </ActionModal>
-      <ActionModal open={!!revokeOne} onClose={() => setRevokeOne(null)} title="Encerrar esta sessão?" risk="warning" confirmLabel="Encerrar sessão" loading={revoke.isPending} onConfirm={() => revoke.mutate(revokeOne)}>
+      </FormModal>
+      <FormModal open={!!revokeOne} onClose={() => setRevokeOne(null)} title="Encerrar esta sessão?" confirmLabel="Encerrar sessão" loading={revoke.isPending} onConfirm={() => revoke.mutate(revokeOne)}>
         <p className="m-0">O dispositivo será desconectado.</p>
-      </ActionModal>
-      <ActionModal open={modal === 'unlock'} onClose={() => setModal(null)} title="Desbloquear usuário?" risk="info" confirmLabel="Desbloquear" loading={unlock.isPending} onConfirm={() => unlock.mutate()}>
+      </FormModal>
+      <FormModal open={modal === 'unlock'} onClose={() => setModal(null)} title="Desbloquear usuário?" confirmLabel="Desbloquear" loading={unlock.isPending} onConfirm={() => unlock.mutate()}>
         <p className="m-0">As tentativas de login com erro serão zeradas.</p>
-      </ActionModal>
-      <ActionModal open={modal === 'toggle'} onClose={() => setModal(null)} title={u.isActive ? 'Desativar usuário?' : 'Reativar usuário?'} risk={u.isActive ? 'danger' : 'success'} confirmLabel={u.isActive ? 'Desativar' : 'Reativar'} loading={toggle.isPending} onConfirm={() => toggle.mutate(!u.isActive)}>
+      </FormModal>
+      <FormModal open={modal === 'toggle'} onClose={() => setModal(null)} title={u.isActive ? 'Desativar usuário?' : 'Reativar usuário?'} danger={u.isActive} confirmLabel={u.isActive ? 'Desativar' : 'Reativar'} loading={toggle.isPending} onConfirm={() => toggle.mutate(!u.isActive)}>
         <p className="m-0">{u.isActive ? 'O usuário não conseguirá entrar e suas sessões serão revogadas.' : 'O usuário voltará a conseguir entrar.'}</p>
-      </ActionModal>
+      </FormModal>
     </>
   );
 }
@@ -205,14 +204,14 @@ function EditUserModal({ u, onClose, onDone }: { u: UserDetail['user']; onClose:
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
   });
   return (
-    <ActionModal open onClose={onClose} title="Editar usuário" risk="info" confirmLabel="Salvar" loading={m.isPending} onConfirm={() => m.mutate()} disabled={name.trim().length < 2 || !email}>
+    <FormModal open onClose={onClose} title="Editar usuário" confirmLabel="Salvar" loading={m.isPending} onConfirm={() => m.mutate()} disabled={name.trim().length < 2 || !email}>
       <Field label="Nome" required htmlFor="eu-name">
         <TextInput id="eu-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} />
       </Field>
       <Field label="E-mail" required htmlFor="eu-email" hint="A troca envia aviso ao e-mail antigo e ao novo.">
         <TextInput id="eu-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
       </Field>
-    </ActionModal>
+    </FormModal>
   );
 }
 
@@ -242,7 +241,7 @@ function ResetModal({ userId, email, onClose }: { userId: string; email: string;
         title="Link de redefinição"
         footer={
           <>
-            <Button variant="outline" icon={<Icon name="content_copy" size={16} />} onClick={() => copyText(link.link, toast)}>
+            <Button variant="outline" icon={<Icon name="content_copy" />} onClick={() => copyText(link.link, toast)}>
               Copiar
             </Button>
             <Button onClick={onClose}>Fechar</Button>
@@ -256,7 +255,7 @@ function ResetModal({ userId, email, onClose }: { userId: string; email: string;
       </Modal>
     );
   return (
-    <ActionModal open onClose={onClose} title="Redefinição de senha" risk="info" confirmLabel={delivery === 'EMAIL' ? 'Enviar e-mail' : 'Gerar link'} loading={m.isPending} onConfirm={() => m.mutate()}>
+    <FormModal open onClose={onClose} title="Redefinição de senha" confirmLabel={delivery === 'EMAIL' ? 'Enviar e-mail' : 'Gerar link'} loading={m.isPending} onConfirm={() => m.mutate()}>
       <RadioGroup
         vertical
         value={delivery}
@@ -266,6 +265,6 @@ function ResetModal({ userId, email, onClose }: { userId: string; email: string;
           { value: 'LINK', label: 'Gerar link (para quando o e-mail não chega)' },
         ]}
       />
-    </ActionModal>
+    </FormModal>
   );
 }

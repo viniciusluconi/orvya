@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { as, deleteTenant, PW, U, uid } from './30-helpers';
+import { applyFilter, as, deleteTenant, pageTab, PW, U, uid } from './30-helpers';
 
 // Super Admin reformulado (painel do OdSign como referência): menu, abas e filtros na URL, gavetas com foco e Escape,
 // detalhe do escritório, permissões por área, acesso para atendimento, redirecionamentos das telas antigas e recursos
@@ -13,10 +13,8 @@ let T: { id: string; name: string };
 let member: { id: string; email: string };
 const errors: string[] = [];
 
-/** Abas das páginas: navegação com o nome da página (botões, ou links nas que têm rota própria). */
-function tab(page: Page, section: string, name: RegExp | string) {
-  return page.getByRole('navigation', { name: section, exact: true }).getByRole('button', { name });
-}
+/** Abas das páginas: as `Tabs` do design system, numa lista de abas com o nome da página. */
+const tab = (page: Page, section: string, name: RegExp | string) => pageTab(page, section, name);
 
 function watch(page: Page) {
   page.on('pageerror', (e) => errors.push(`${page.url()}: ${e.message}`));
@@ -62,14 +60,13 @@ test('contas: busca, filtro, ordenação e aba na URL e gaveta de criação com 
   await page.getByPlaceholder(/Nome, CPF\/CNPJ/).fill(T.name);
   await expect(page).toHaveURL(/[?&]q=/);
   await expect(page.getByRole('link', { name: T.name })).toBeVisible();
-  // Filtro de situação na URL: o escritório de teste está em avaliação e não aparece entre os suspensos.
-  const status = page.getByRole('button', { name: /^Situação: / });
-  await status.click();
-  await page.getByRole('menuitemradio', { name: /^Em avaliação/ }).click();
+  // Filtro de situação na URL (no botão único "Filtrar"): o escritório de teste está em avaliação e não aparece entre
+  // os suspensos.
+  await applyFilter(page, 'Filtros dos escritórios', /^Em avaliação/);
   await expect(page).toHaveURL(/[?&]status=TRIAL/);
   await expect(page.getByRole('link', { name: T.name })).toBeVisible();
-  await status.click();
-  await page.getByRole('menuitemradio', { name: /^Suspensos/ }).click();
+  await expect(page.getByRole('button', { name: 'Filtrar (1)' })).toBeVisible();
+  await applyFilter(page, 'Filtros dos escritórios', /^Suspensos/);
   await expect(page).toHaveURL(/[?&]status=SUSPENDED/);
   await expect(page.getByRole('link', { name: T.name })).toHaveCount(0);
   await page.getByRole('button', { name: 'Limpar filtros' }).click();
@@ -169,7 +166,8 @@ test('equipe, atividades e configurações', async () => {
     await pager.getByRole('button', { name: 'Página anterior' }).click();
     await expect(page).not.toHaveURL(/[?&]page=2/);
   } else {
-    await expect(pager.getByRole('button', { name: 'Próxima página' })).toBeDisabled();
+    // Como nas listas do aplicativo, a paginação só aparece com mais de 30 itens.
+    await expect(pager).toHaveCount(0);
   }
   await page.goto('/superadmin/settings?tab=communication');
   await expect(page.getByRole('heading', { level: 1, name: 'Configurações' })).toBeVisible();

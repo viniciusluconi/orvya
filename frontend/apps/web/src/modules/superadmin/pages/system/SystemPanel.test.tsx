@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FeedbackProvider } from '@orvya/ui';
 import { api } from '@/lib/api';
-import { SystemPanel } from './SystemPanel';
+import { ReleaseHistory, SystemCard, SystemPanel } from './SystemPanel';
 import { GitOperations } from '../integrations/GitHubPanel';
 import type { GitHubConfig } from '../integrations/types';
 import type { SystemPanelData } from './types';
@@ -41,8 +41,10 @@ describe('sistema no Painel', () => {
       if (url === '/superadmin/system') return PANEL as never;
       throw new Error(`GET inesperado: ${url}`);
     });
-    wrap(<SystemPanel />);
+    wrap(<><SystemCard /><ReleaseHistory /><SystemPanel /></>);
     await screen.findByText('Agente de troca de versão não instalado');
+    expect(screen.getByRole('region', { name: 'Sistema' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Histórico de versões' })).toBeTruthy();
     expect(screen.getAllByText('1.0.2', { selector: 'strong' }).length).toBeGreaterThan(0);
     expect(screen.getByText('abc1234')).toBeTruthy();
     expect(screen.getByText('Falha ao gerar relatório')).toBeTruthy();
@@ -54,7 +56,7 @@ describe('sistema no Painel', () => {
   it('leitura sem escrita não mostra ações nem a troca de versão', async () => {
     auth.role = 'SUPPORT';
     vi.spyOn(api, 'get').mockResolvedValue(PANEL as never);
-    wrap(<SystemPanel />);
+    wrap(<><SystemCard /><ReleaseHistory /><SystemPanel /></>);
     await screen.findByText('Falha ao gerar relatório');
     expect(screen.queryByRole('button', { name: 'Alterar versão' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Limpar' })).toBeNull();

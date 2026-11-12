@@ -1,9 +1,8 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, COLUMN_WIDTH, Kpi, KpiRow, Select, Sub, Toolbar, useToast, type Column } from '@orvya/ui';
+import { Button, COLUMN_WIDTH, FilterButton, Kpi, KpiRow, Pagination, SearchBox, Sub, Table, Toolbar, useToast, type Column, type FilterGroup } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
-import { AdminTable, apiQuery, FilterSearchInput, StatusBadge, TenantLink, useQueryFilters, useSaPerms, type AdminPage } from '../../ui';
-import { FilterItem } from '../../billing/shared';
+import { adminListing, apiQuery, StatusBadge, TenantLink, useQueryFilters, useSaPerms, type AdminPage } from '../../ui';
 
 interface MailRow {
   id: string;
@@ -28,6 +27,7 @@ const STATUS: Record<string, { label: string; badge: string }> = {
 };
 const FILTERS = { status: '', q: '' };
 const KEEP = ['tab', 'section'] as const;
+const FILTER_GROUPS: FilterGroup[] = [{ key: 'status', title: 'Situação', allLabel: 'Todas', options: Object.entries(STATUS).map(([value, item]) => ({ value, label: item.label })) }];
 
 /** E-mails enviados pela plataforma (sem o conteúdo), com reenvio dos que falharam. */
 export function MailOutbox() {
@@ -64,6 +64,7 @@ export function MailOutbox() {
     { key: 'attempts', header: 'Tentativas', width: COLUMN_WIDTH.number, align: 'right', render: (row) => row.attempts },
   ];
   const summary = q.data?.summary;
+  const listing = adminListing(q, f, { title: 'Nenhum e-mail encontrado.', illustration: 'inbox' });
   return (
     <div className="stack">
       {summary && (
@@ -73,22 +74,20 @@ export function MailOutbox() {
         </KpiRow>
       )}
       <div>
-        <Toolbar className="items-end">
-          <FilterSearchInput inputLabel="Buscar por destinatário ou assunto" value={f.values.q} onCommit={(value) => f.set({ q: value })} />
-          <FilterItem label="Situação">
-            <Select aria-label="Situação" placeholder="Todas" value={f.values.status} onChange={(event) => f.set({ status: event.target.value })} options={Object.entries(STATUS).map(([value, item]) => ({ value, label: item.label }))} />
-          </FilterItem>
-          {f.hasFilters && <Button variant="link" onClick={f.clear}>Limpar filtros</Button>}
+        <Toolbar>
+          <FilterButton title="Filtros dos e-mails" groups={FILTER_GROUPS} value={f.values} onApply={(next) => f.set(next)} />
+          <SearchBox type="search" inputLabel="Buscar por destinatário ou assunto" value={f.values.q} onCommit={(value) => f.set({ q: value })} />
+          {f.hasFilters && <Button variant="link" size="sm" onClick={f.clear}>Limpar filtros</Button>}
         </Toolbar>
-        <AdminTable<MailRow>
+        <Table<MailRow>
           caption="E-mails enviados pela plataforma"
-          query={q}
-          filters={f}
+          {...listing.table}
           rowKey={(row) => row.id}
           columns={columns}
-          emptyText="Nenhum e-mail encontrado."
+          actionsVisibility="always"
           actions={(row) => (canWrite && row.status === 'FAILED' ? <Button size="sm" variant="outline" disabled={retry.isPending} onClick={() => retry.mutate(row.id)}>Reenviar</Button> : null)}
         />
+        {listing.pagination && <Pagination {...listing.pagination} />}
       </div>
     </div>
   );

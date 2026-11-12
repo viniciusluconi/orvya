@@ -1,8 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Skeleton, useToast } from '@orvya/ui';
+import { Badge, Card, Select, Skeleton, useToast } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { ErrorCard, useSaPerms } from '../../ui';
-import { AdminCard, ToneBadge } from '../../kit';
 import { FEATURE_SOURCE_LABEL, type OfficeFeature } from '../features/types';
 
 /**
@@ -26,8 +25,12 @@ export function OfficeFeaturesCard({ tenantId }: { tenantId: string }) {
   });
   if (!perms.canOperations) return null;
   return (
-    <AdminCard title="Funcionalidades do escritório" flush>
-      {q.isError ? <div className="p-5"><ErrorCard error={q.error} onRetry={q.refetch} /></div> : !q.data ? <div className="p-5"><Skeleton count={4} /></div> : (
+    <Card
+      title="Funcionalidades do escritório"
+      flush
+      footer={<p className="m-0 text-xs text-muted-foreground">Funcionalidade ligada não dá acesso por si: o que cada pessoa pode fazer continua definido pelo perfil e pelas permissões no escritório.</p>}
+    >
+      {q.isError ? <div className="px-5"><ErrorCard error={q.error} onRetry={q.refetch} /></div> : !q.data ? <div className="px-5"><Skeleton count={4} /></div> : (
         <ul className="m-0 list-none divide-y divide-border p-0">
           {q.data.map((f) => (
             <li key={f.key} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
@@ -36,30 +39,23 @@ export function OfficeFeaturesCard({ tenantId }: { tenantId: string }) {
                 <p className="m-0 text-xs text-muted-foreground">{FEATURE_SOURCE_LABEL[f.source]}{f.planName && f.source === 'plan' ? ` (${f.planName})` : ''}</p>
               </div>
               <div className="flex items-center gap-3">
-                <ToneBadge tone={f.enabled ? 'success' : 'muted'}>{f.enabled ? 'Ligada' : 'Desligada'}</ToneBadge>
+                <Badge tone={f.enabled ? 'success' : 'neutral'}>{f.enabled ? 'Ligada' : 'Desligada'}</Badge>
                 {f.overridable && (
-                  <label className="flex items-center gap-2 text-sm">
-                    <span className="sr-only">Exceção para {f.label}</span>
-                    <select
-                      className="h-8 rounded-md border border-input bg-background px-2 text-sm"
+                  <div className="w-44">
+                    <Select
+                      aria-label={`Exceção para ${f.label}`}
                       value={f.override === null ? '' : f.override ? 'on' : 'off'}
                       disabled={!perms.canWrite || override.isPending}
                       onChange={(event) => override.mutate({ key: f.key, enabled: event.target.value === '' ? null : event.target.value === 'on' })}
-                    >
-                      <option value="">Herdar</option>
-                      <option value="on">Ligar só aqui</option>
-                      <option value="off">Desligar só aqui</option>
-                    </select>
-                  </label>
+                      options={[{ value: '', label: 'Herdar' }, { value: 'on', label: 'Ligar só aqui' }, { value: 'off', label: 'Desligar só aqui' }]}
+                    />
+                  </div>
                 )}
               </div>
             </li>
           ))}
         </ul>
       )}
-      <p className="m-0 border-t border-border px-5 py-3 text-xs text-muted-foreground">
-        Funcionalidade ligada não dá acesso por si: o que cada pessoa pode fazer continua definido pelo perfil e pelas permissões no escritório.
-      </p>
-    </AdminCard>
+    </Card>
   );
 }

@@ -1,11 +1,10 @@
-// Kit do painel Super Admin: os mesmos padrões de página, listagem e gaveta em todas as áreas.
-export { AdminPageHeader, BackLink, DetailHeader } from './PageHeader';
-export { StatCard, StatGrid, type StatCardProps } from './StatCard';
-export { PageTabs, useUrlTab, type PageTab } from './PageTabs';
-export { FilterBar, SearchInput, FilterMenu, ClearFilters, FilterPill, type FilterOption } from './FilterBar';
-export { DataTable, SortHeader, RowMenu, TablePagination, BulkBar, PAGE_SIZES, type DataColumn, type DataTableProps, type SortState, type SortDir } from './DataTable';
-export { Drawer, DrawerForm } from './Drawer';
-export { AdminEmpty } from './EmptyState';
-export { AdminCard, KeyValues, Footnote } from './Card';
-export { ToneBadge, StatusDot, IconCircle, InitialsAvatar, TONE_TEXT, type Tone } from './tone';
-export { useListParams, type ListParams } from './useListParams';
+// Kit do painel Super Admin: só o que é exclusivo do painel, sobre os componentes de `@orvya/ui` (cabeçalho, cartão,
+// indicadores, abas, filtros, busca, tabela, paginação, modais e gavetas vêm todos de lá).
+export { useUrlTab } from './useUrlTab';
+export { useListParams, type ListParams, type SortState, type SortDir } from './useListParams';
+export { Footnote } from './Footnote';
+// Compatibilidade, só para as telas somente leitura do mecanismo de revisão (ver compat.tsx). Não use em código novo.
+export {
+  AdminCard, DataTable, Drawer, FilterBar, FilterMenu, KeyValues, SearchInput, TablePagination, ToneBadge,
+  type DataColumn, type DataTableProps, type FilterOption, type Tone,
+} from './compat';

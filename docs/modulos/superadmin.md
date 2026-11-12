@@ -8,6 +8,15 @@ rodapé da gaveta — e detalhes completos em página própria). O backend,
 os contratos, a autenticação, as permissões, o isolamento por escritório (RLS) e as regras financeiras continuam os
 do Orvya; o painel é React, no mesmo aplicativo.
 
+Desde a revisão do design system de 11/11/2026, o painel usa **os mesmos componentes do aplicativo**, de
+`@orvya/ui`: `PageHeader` (com a variante de resumo nos detalhes), `Kpi`/`KpiRow` nos indicadores, `Tabs` nas abas
+(`?tab=` por `useUrlTab`), `Table` + `Pagination` (a paginação aparece com mais de 30 itens) + `BulkBar` nas
+listagens, um só botão **Filtrar** (`FilterButton`) com as etiquetas dos filtros aplicados (`FilterChips`), `SearchBox`
+que aplica a busca ao parar de digitar, no Enter ou ao sair do campo, e `FormModal` nas confirmações com campos e nas
+gavetas de cadastro. O kit (`modules/superadmin/kit`) guarda só o que é do painel: `useListParams`, `useUrlTab`,
+`Footnote` e adaptadores de compatibilidade (sem marcação própria) para as telas somente leitura do mecanismo de
+revisão; detalhes em [revisões › design system](revisoes/design-system.md).
+
 ## Menu e áreas
 
 | Menu | Caminho | Área exigida (servidor) |
@@ -55,12 +64,16 @@ voltaram no modelo do OdSign, sem SSH: agentes no servidor disparados pelo syste
 
 ## O que cada área faz
 
-- **Painel:** indicadores reais (escritórios, receita recorrente, recebido, inadimplência), pendências que pedem ação
-  (com o link e, quando há, a ação direta — por exemplo reenfileirar tarefas com falha), situação dos serviços (API,
-  banco, Redis, workers, agendador, armazenamento, e-mail, engine) e das integrações, versão e manutenção. Para a área
+- **Painel:** situação dos serviços (API, banco, Redis, workers, agendador, armazenamento, e-mail, engine) e das
+  integrações. Os indicadores (escritórios ativos, receita recorrente, inadimplência e recebido no mês) e os cartões
+  "O que precisa de atenção", "Resumo comercial", "Versão e manutenção" e "Atividade recente" saíram do Painel em
+  12/11/2026 (o modo de manutenção fica em Configurações); `/superadmin/dashboard` ainda os calcula. O cartão Sistema
+  ocupa o lugar do de versão e manutenção, para a área Operação. Quem tem acesso só a algumas áreas continua vendo os
+  indicadores das próprias áreas. Para a área
   Operação, também: uso do servidor ao vivo (vCPUs, memória, armazenamento e tráfego de entrada e saída, com
-  minigráficos atualizados a cada 5 s), o cartão Sistema (versão em execução, commit, ambiente, ações — limpar cache,
-  reiniciar workers, reprocessar tarefas com falha — e **Alterar versão**), os últimos erros e o histórico de versões.
+  minigráficos atualizados a cada 5 s), o cartão Sistema na grade dos cartões (versão em execução, commit, ambiente,
+  ações — limpar cache, reiniciar workers, reprocessar tarefas com falha — e **Alterar versão**), com o histórico de
+  versões logo abaixo dele, e os últimos erros logo abaixo do cartão Serviços.
 - **Contas e usuários:** abas Escritórios e Usuários, busca, filtros (situação, plano, ciclo, papel, escritório),
   ordenação, paginação e ações em lote autorizadas (suspender, reativar, prorrogar avaliação e encerrar sessões;
   usuários: encerrar sessões, desbloquear e enviar redefinição de senha). Cada item do lote passa pelas mesmas regras e
@@ -149,8 +162,8 @@ Filtros novos em `GET /superadmin/tenants`: `deleted=only`, `ids` (exportação 
   teste, para a suíte nunca usar a seleção do ambiente). Só a administração pela tela (cadastro, troca e cópia) saiu;
   antes de publicar, confira que o ambiente de destino não depende de uma troca de banco em andamento.
 - Filas, agendamentos, armazenamento, buscas judiciais e as verificações de saúde (`/healthz`, `/livez`, `/readyz`)
-  continuam. As tarefas com falha são reenfileiradas pelas pendências do Painel; os e-mails da plataforma, na integração
-  de e-mail.
+  continuam. As tarefas com falha são reenfileiradas pelo cartão Sistema do Painel (área Operação); os e-mails da
+  plataforma, na integração de e-mail.
 
 ## Recursos descontinuados
 
@@ -167,7 +180,9 @@ Backend (`backend/tests/Feature`): `SuperadminTest`, `SuperadminAccessTest`, `Su
 (uso do servidor, ações, últimos erros, troca de versão com o agente, VPS e notas geradas), `SubscriptionAdminTest` e
 `Reviews/*` (área de trabalho, agente, servidor MCP e Claude Code, API das revisões, Anthropic e GitHub, operações de
 Git com repositório real em pastas temporárias). Frontend (`frontend/apps/web/src/modules/superadmin`): testes das
-telas e dos componentes do kit. Ponta a ponta (`tests/e2e/tests`): `40-superadmin-panel` (menu, listas com busca,
+telas, das listagens montadas com `Table`/`Pagination`/`SearchBox`/`BulkBar` e `useListParams` (`kit/listing.test.tsx`),
+das abas com `useUrlTab` (`kit/tabs.test.tsx`) e, em `src/components/formModal.test.tsx`, da gaveta e do `FormModal`.
+Ponta a ponta (`tests/e2e/tests`): `40-superadmin-panel` (menu, listas com busca,
 filtros, paginação e ordenação, gavetas, abas na URL, redirecionamentos das URLs antigas, permissões por área,
 impersonação e revisões; é o que o CI roda), `35-superadmin-review` (perfis e bloqueios reais), `30-superadmin` e
 `30-billing` (fluxos completos; dependem da caixa do Mailpit pela própria instalação, que o modo HMR não expõe),

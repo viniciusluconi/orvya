@@ -1,29 +1,30 @@
 import { PixModal as InvoicePixModal } from '@/modules/plan/components/InvoicePayment';
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { DescriptionList, Checkbox, DateInput, Field, MoneyInput, Skeleton, TextInput, Textarea, useToast, type MenuItem } from '@orvya/ui';
+import { DescriptionList, Checkbox, DateInput, Field, FormModal, MoneyInput, Skeleton, TextInput, Textarea, useToast, type MenuItem } from '@orvya/ui';
 import { INVOICE_STATUS_LABEL } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { date, money, todayIso } from '@/lib/format';
-import { ActionModal, ErrorCard, useSaPerms, type Risk } from '../ui';
+import { ErrorCard, useSaPerms } from '../ui';
 import { OPEN_STATUSES, PAID_STATUSES, type Invoice } from './shared';
 
 // Ações sobre fatura do Super Admin (doc 06 §A.9.3) — todas com confirmação simples e auditoria na API.
 
 export type InvoiceAction = 'resend' | 'cancel' | 'receive' | 'undo' | 'refund' | 'dueDate' | 'sync' | 'simulatePaid' | 'simulateOverdue' | 'simulateRefund' | 'pix';
 
-const TITLES: Record<InvoiceAction, [string, Risk, string]> = {
-  resend: ['Reenviar link da fatura?', 'info', 'Reenviar'],
-  cancel: ['Cancelar cobrança?', 'danger', 'Cancelar cobrança'],
-  receive: ['Marcar como recebida em dinheiro?', 'success', 'Marcar como recebida'],
-  undo: ['Desfazer recebimento em dinheiro?', 'warning', 'Desfazer'],
-  refund: ['Estornar pagamento?', 'danger', 'Estornar'],
-  dueDate: ['Alterar vencimento?', 'info', 'Salvar'],
-  sync: ['Verificar emissão e atualizar situação', 'info', 'Verificar'],
-  simulatePaid: ['Simular pagamento?', 'success', 'Simular pagamento'],
-  simulateOverdue: ['Simular vencimento?', 'warning', 'Simular vencimento'],
-  simulateRefund: ['Simular estorno?', 'warning', 'Simular estorno'],
-  pix: ['PIX copia e cola', 'info', 'Fechar'],
+/** Título, se a ação é destrutiva (botão vermelho) e o verbo do botão principal. */
+const TITLES: Record<InvoiceAction, [string, boolean, string]> = {
+  resend: ['Reenviar link da fatura?', false, 'Reenviar'],
+  cancel: ['Cancelar cobrança?', true, 'Cancelar cobrança'],
+  receive: ['Marcar como recebida em dinheiro?', false, 'Marcar como recebida'],
+  undo: ['Desfazer recebimento em dinheiro?', false, 'Desfazer'],
+  refund: ['Estornar pagamento?', true, 'Estornar'],
+  dueDate: ['Alterar vencimento?', false, 'Salvar'],
+  sync: ['Verificar emissão e atualizar situação', false, 'Verificar'],
+  simulatePaid: ['Simular pagamento?', false, 'Simular pagamento'],
+  simulateOverdue: ['Simular vencimento?', false, 'Simular vencimento'],
+  simulateRefund: ['Simular estorno?', false, 'Simular estorno'],
+  pix: ['PIX copia e cola', false, 'Fechar'],
 };
 
 export function canSimulate(inv: Invoice, mode?: string) {
@@ -154,7 +155,7 @@ export function InvoiceActionModal({ invoice, action, onClose, onDone }: { invoi
   const recipients = useQuery({ queryKey: ['sa', 'invoice', invoice?.id, 'resend-preview'], queryFn: ({ signal }) => api.get<{ recipients: string[]; environment: string }>(`/superadmin/invoices/${invoice!.id}/resend-preview`, undefined, { signal }), enabled: !!invoice && action === 'resend', retry: false });
   if (!invoice || !action) return null;
   if (action === 'pix') return <PixModal invoiceId={invoice.id} onClose={onClose} />;
-  const [title, risk, label] = TITLES[action];
+  const [title, danger, label] = TITLES[action];
   let body: ReactNode = null;
   let disabled = false;
   const max = Number(invoice.value) - Number(invoice.refundedValue ?? 0);
@@ -225,10 +226,10 @@ export function InvoiceActionModal({ invoice, action, onClose, onDone }: { invoi
       );
   }
   return (
-    <ActionModal open onClose={onClose} title={title} risk={risk} confirmLabel={label} onConfirm={() => m.mutate()} loading={m.isPending} disabled={disabled || !perms.canBilling}>
+    <FormModal open onClose={onClose} title={title} danger={danger} confirmLabel={label} onConfirm={() => m.mutate()} loading={m.isPending} disabled={disabled || !perms.canBilling}>
       <DescriptionList items={[['Escritório', invoice.tenant?.name ?? 'Plataforma'], ['Fatura', invoice.description ?? invoice.id], ...(invoice.simulated ? [['Ambiente', 'Modo de testes']] as [string, string][] : []), ['Valor', money(invoice.value)], ...(action === 'refund' ? [['Saldo estornável', money(String(max))]] as [string, string][] : []), ['Vencimento', date(invoice.dueDate)], ['Situação', INVOICE_STATUS_LABEL[invoice.status] ?? invoice.status]]} />
       {body}
-    </ActionModal>
+    </FormModal>
   );
 }
 

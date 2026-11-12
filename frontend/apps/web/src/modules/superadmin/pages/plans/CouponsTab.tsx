@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Banner, Button, Checkbox, COLUMN_WIDTH, DescriptionList, EmptyState, Field, FormRow, Modal, MoneyInput, Select, Skeleton, Switch, Table, TextInput, useConfirm, useToast } from '@orvya/ui';
+import { Banner, Button, Checkbox, COLUMN_WIDTH, DescriptionList, EmptyState, Field, FormModal, FormRow, Modal, MoneyInput, Pagination, SearchBox, Select, Skeleton, Switch, Table, TextInput, Toolbar, useConfirm, useToast } from '@orvya/ui';
 import { COUPON_DISCOUNT_TYPE_LABEL, COUPON_DISCOUNT_TYPES, COUPON_MAX_PERCENT, couponCreateSchema, couponUpdateSchema, type CouponDiscountType } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { dateTime, money } from '@/lib/format';
 import { useFormErrors } from '@/lib/forms';
 import { ErrorCard, StatusBadge, TenantLink, useSaPerms, type AdminPage } from '../../ui';
-import { ClearFilters, DataTable, DrawerForm, FilterBar, SearchInput, TablePagination, useListParams } from '../../kit';
+import { useListParams } from '../../kit';
 import { cycleLabel, localDateTime } from '../../format';
 
 const QUERY_KEY = ['sa', 'coupons'];
@@ -92,7 +92,7 @@ function CouponForm({ coupon, onClose }: { coupon?: Coupon; onClose: () => void 
   const toggle = <T extends string>(list: T[], value: T, on: boolean) => (on ? [...list, value] : list.filter((item) => item !== value));
   const planOptions = (plans.data ?? []).filter((plan) => plan.isActive || planCodes.includes(plan.code));
   return (
-    <DrawerForm open onClose={onClose} wide title={editing ? `Editar cupom ${coupon.code}` : 'Novo cupom'} submitLabel={editing ? 'Salvar cupom' : 'Criar cupom'} saving={save.isPending} onSubmit={submit}>
+    <FormModal open placement="drawer" size="medium" onClose={onClose} title={editing ? `Editar cupom ${coupon.code}` : 'Novo cupom'} confirmLabel={editing ? 'Salvar cupom' : 'Criar cupom'} loading={save.isPending} onConfirm={submit}>
       <Banner tone="info">O desconto vale para todas as renovações enquanto o plano e o ciclo forem mantidos.</Banner>
       {editing ? (
         <DescriptionList items={[['Código', coupon.code], ['Desconto', discountLabel(coupon)]]} />
@@ -140,7 +140,7 @@ function CouponForm({ coupon, onClose }: { coupon?: Coupon; onClose: () => void 
         </div>
       </Field>
       <Switch checked={isActive} onChange={setIsActive} label="Cupom ativo" />
-    </DrawerForm>
+    </FormModal>
   );
 }
 
@@ -211,19 +211,20 @@ export function CouponsTab() {
   });
   return (
     <>
-      <FilterBar>
-        <SearchInput value={list.filters.q} placeholder="Código ou descrição" onChange={(value) => list.setFilter({ q: value })} />
-        <ClearFilters visible={list.hasFilters} onClear={list.clear} />
-      </FilterBar>
-      <DataTable<Coupon>
+      <Toolbar>
+        <SearchBox type="search" autoComplete="off" inputLabel="Código ou descrição" placeholder="Código ou descrição" value={list.filters.q} minLength={2} onCommit={(value) => list.setFilter({ q: value })} />
+        {list.hasFilters && <Button variant="link" size="sm" onClick={list.clear}>Limpar filtros</Button>}
+      </Toolbar>
+      <Table<Coupon>
         caption="Cupons"
-        rows={q.data?.data}
+        rows={q.data?.data ?? []}
         rowKey={(row) => row.id}
-        loading={q.isLoading}
+        loading={!q.data && !q.isError}
         refreshing={q.isPlaceholderData}
-        error={q.error}
-        onRetry={q.refetch}
-        empty={list.hasFilters ? { title: 'Nenhum cupom encontrado', description: 'Ajuste a busca.' } : { title: 'Nenhum cupom cadastrado', description: 'Cupons dão desconto na contratação de um plano, no checkout.', action: perms.canBilling ? <Button onClick={() => setEditing('new')}>Novo cupom</Button> : undefined }}
+        error={q.isError && !q.data ? <ErrorCard error={q.error} onRetry={q.refetch} /> : undefined}
+        empty={list.hasFilters
+          ? <EmptyState compact illustration="filter" title="Nenhum cupom encontrado" description="Ajuste a busca." />
+          : <EmptyState compact illustration="coupon" title="Nenhum cupom cadastrado" description="Cupons dão desconto na contratação de um plano, no checkout." action={perms.canBilling ? <Button onClick={() => setEditing('new')}>Novo cupom</Button> : undefined} />}
         columns={[
           { key: 'code', header: 'Cupom', render: (row) => <button type="button" className="min-w-0 text-left" onClick={() => setUsage(row.id)}><span className="font-semibold hover:underline">{row.code}</span>{row.description && <span className="block break-words text-xs text-muted-foreground">{row.description}</span>}</button> },
           { key: 'discount', header: 'Desconto', render: discountLabel },
@@ -244,7 +245,7 @@ export function CouponsTab() {
           },
         ]}
       />
-      {q.data && <TablePagination page={q.data.page} pageSize={q.data.pageSize} total={q.data.total} onPage={list.setPage} onPageSize={list.setPageSize} />}
+      {q.data && <Pagination page={q.data.page} pageSize={q.data.pageSize} total={q.data.total} onPage={list.setPage} onPageSize={list.setPageSize} />}
       {(editing || creating) && <CouponForm coupon={editing ?? undefined} onClose={() => setEditing(null)} />}
       {usage && <CouponUsage id={usage} onClose={() => setUsage(null)} />}
     </>

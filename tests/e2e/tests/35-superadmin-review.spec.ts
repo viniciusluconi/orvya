@@ -79,7 +79,7 @@ test('cria escritório com plano interno e cobrança recuperável sem exigir sen
   expect(detail.subscription.status).toBe('PENDING_PAYMENT');
   expect(detail.subscription.asaasSubscriptionId).toBeTruthy();
   for (const name of [/^Visão geral/, /^Membros/, /^Plano e limites/, /^Cobranças/]) await expect(pageTab(page, 'Seções do escritório', name)).toBeVisible();
-  await expect(pageTab(page, 'Seções do escritório', /^Cobranças/)).toHaveAttribute('aria-current', 'page');
+  await expect(pageTab(page, 'Seções do escritório', /^Cobranças/)).toHaveAttribute('aria-selected', 'true');
   const invoices = (await api.json(`/superadmin/tenants/${tenantId}/invoices`)).data;
   expect(invoices).toHaveLength(1);
   const payment = await api.post(`/superadmin/invoices/${invoices[0].id}/simulate`, { event: 'PAYMENT_RECEIVED' });
@@ -90,7 +90,7 @@ test('lista de assinaturas preserva acordo e mostra cancelamento agendado que po
   const negotiated = await api.post(`/superadmin/subscriptions/${subscriptionId}/change-plan`, { planCode, cycle: 'MONTHLY', when: 'NOW_NO_CHARGE', customPrice: '77.00' });
   expect(negotiated.status()).toBe(200);
   await page.goto(`/superadmin/billing?tab=subscriptions&q=${encodeURIComponent(`Escritório revisão ${run}`)}`);
-  await expect(pageTab(page, 'Cobranças', /^Assinaturas/)).toHaveAttribute('aria-current', 'page');
+  await expect(pageTab(page, 'Cobranças', /^Assinaturas/)).toHaveAttribute('aria-selected', 'true');
   const row = page.getByRole('row').filter({ hasText: `Escritório revisão ${run}` });
   await row.getByRole('button', { name: 'Ações', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Alterar plano', exact: true }).click();

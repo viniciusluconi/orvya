@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Icon, Button, Checkbox, Dropdown, Field, FormRow, Pagination, Select, Skeleton, Table, TextInput, useConfirm, useToast, type Column, COLUMN_WIDTH } from '@orvya/ui';
+import { Icon, Button, Checkbox, Dropdown, Field, FormModal, FormRow, Pagination, Select, Skeleton, Table, TextInput, useConfirm, useToast, type Column, COLUMN_WIDTH } from '@orvya/ui';
 import { AddButton } from '@/components/AddButton';
 import { api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
-import { ActionModal, ErrorCard, StatusBadge, useSaPerms, type AdminPage } from '../../ui';
-import type { MemberRow, TenantDetail } from '../../components/TenantActionModal';
+import { ErrorCard, StatusBadge, useSaPerms, type AdminPage } from '../../ui';
+import type { MemberRow, TenantDetail } from '../../components/TenantFormModal';
 import { PROFILE_LABEL } from '../../format';
 
 export function MembersTab({ t }: { t: TenantDetail }) {
@@ -72,7 +72,7 @@ export function MembersTab({ t }: { t: TenantDetail }) {
                 align="end"
                 trigger={(p) => (
                   <Button variant="ghost" aria-label="Ações do usuário" title="Ações do usuário" {...p} size="icon-sm">
-                    <Icon name="more_vert" size={16} />
+                    <Icon name="more_vert" />
                   </Button>
                 )}
                 items={[
@@ -111,7 +111,7 @@ function AddMemberModal({ t, onClose }: { t: TenantDetail; onClose: () => void }
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
   });
   return (
-    <ActionModal open onClose={onClose} title="Adicionar usuário" risk="info" confirmLabel="Adicionar usuário" onConfirm={() => m.mutate()} loading={m.isPending} disabled={!v.email}>
+    <FormModal open onClose={onClose} title="Adicionar usuário" confirmLabel="Adicionar usuário" onConfirm={() => m.mutate()} loading={m.isPending} disabled={!v.email}>
       <p className="muted m-0">
         E-mail existente cria o vínculo; e-mail novo recebe convite.
       </p>
@@ -132,7 +132,7 @@ function AddMemberModal({ t, onClose }: { t: TenantDetail; onClose: () => void }
         <Checkbox label="Honorários" checked={v.canAccessHonoraries} onCheckedChange={(checked) => setV({ ...v, canAccessHonoraries: (checked === true) })} />
       </div>
       {perms.canBilling && <Checkbox label="Exceder limite de usuários do plano" checked={v.exceedLimit} onCheckedChange={(checked) => setV({ ...v, exceedLimit: (checked === true) })} />}
-    </ActionModal>
+    </FormModal>
   );
 }
 
@@ -151,7 +151,7 @@ function EditMemberModal({ t, m, onClose }: { t: TenantDetail; m: MemberRow; onC
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
   });
   return (
-    <ActionModal open onClose={onClose} title={`Perfil de ${m.name}`} risk="info" confirmLabel="Salvar" onConfirm={() => mu.mutate()} loading={mu.isPending}>
+    <FormModal open onClose={onClose} title={`Perfil de ${m.name}`} confirmLabel="Salvar" onConfirm={() => mu.mutate()} loading={mu.isPending}>
       <Field label="Perfil" htmlFor="em-profile">
         <Select id="em-profile" value={v.profile} onChange={(e) => setV({ ...v, profile: e.target.value, isAdmin: e.target.value === 'COLLABORATOR' ? false : v.isAdmin })} options={Object.entries(PROFILE_LABEL).map(([value, label]) => ({ value, label }))} />
       </Field>
@@ -160,6 +160,6 @@ function EditMemberModal({ t, m, onClose }: { t: TenantDetail; m: MemberRow; onC
         <Checkbox label="Financeiro" checked={v.canAccessFinancial} onCheckedChange={(checked) => setV({ ...v, canAccessFinancial: (checked === true) })} />
         <Checkbox label="Honorários" checked={v.canAccessHonoraries} onCheckedChange={(checked) => setV({ ...v, canAccessHonoraries: (checked === true) })} />
       </div>
-    </ActionModal>
+    </FormModal>
   );
 }

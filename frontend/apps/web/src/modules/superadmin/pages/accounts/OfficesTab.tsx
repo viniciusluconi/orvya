@@ -1,17 +1,17 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Badge, Button, type MenuItem } from '@orvya/ui';
+import { Badge, BulkBar, Button, EmptyState, EntityIcon, FilterButton, FilterChips, Pagination, SearchBox, Table, Toolbar, type Column, type FilterGroup, type MenuItem } from '@orvya/ui';
 import { Building2Icon } from '@orvya/ui/icons';
 import { api } from '@/lib/api';
 import { date, money } from '@/lib/format';
-import { CsvButton, useSaPerms, type AdminPage } from '../../ui';
+import { CsvButton, ErrorCard, useSaPerms, type AdminPage } from '../../ui';
 import { fmtLimit, ImpersonateModal } from '../../components/shared';
 import { TenantStatusBadge, usePlanOptions } from '../../components/tenant';
 import { getTenantActions } from '../../components/tenantActions';
 import { CYCLE_OPTIONS, cycleLabel } from '../../format';
 import { officePath } from '../../paths';
-import { BulkBar, ClearFilters, DataTable, FilterBar, FilterMenu, IconCircle, SearchInput, TablePagination, useListParams, type DataColumn } from '../../kit';
+import { useListParams } from '../../kit';
 import { OfficeBulkModal, type OfficeBulk } from './bulk';
 import type { AccountsStats } from './AccountsPage';
 
@@ -94,12 +94,17 @@ export function OfficesTab({ stats, onCreate }: { stats?: AccountsStats; onCreat
       { label: row.deletedAt ? 'Concluir exclusão' : 'Excluir', danger: true, onClick: () => go(row, 'delete'), ...a.delete },
     ];
   };
-  const columns: DataColumn<OfficeRow>[] = [
+  const filterGroups: FilterGroup[] = [
+    { key: 'status', title: 'Situação', allLabel: 'Todas as situações', options: statusOptions },
+    { key: 'plan', title: 'Plano', multiple: true, options: plans.options.map((p) => ({ value: p.value, label: p.label })) },
+    { key: 'cycle', title: 'Ciclo', allLabel: 'Todos os ciclos', options: CYCLE_OPTIONS },
+  ];
+  const columns: Column<OfficeRow>[] = [
     {
       key: 'name', header: 'Escritório', sortKey: 'name',
       render: (t) => (
-        <div className="flex min-w-56 items-center gap-3">
-          <IconCircle active={!t.deletedAt}><Building2Icon /></IconCircle>
+        <div className="flex items-center gap-3 lg:min-w-56">
+          <EntityIcon active={!t.deletedAt}><Building2Icon /></EntityIcon>
           <div className="min-w-0">
             <Link to={officePath(t.id)} className="font-semibold text-foreground no-underline hover:underline">{t.name}</Link>
             <p className="m-0 truncate text-xs text-muted-foreground">{[t.slug, t.document].filter(Boolean).join(' · ')}</p>
@@ -107,7 +112,7 @@ export function OfficesTab({ stats, onCreate }: { stats?: AccountsStats; onCreat
         </div>
       ),
     },
-    { key: 'owner', header: 'Titular', hideBelow: 'xl', render: (t) => t.owner ? <div className="min-w-40"><span>{t.owner.name}</span><p className="m-0 truncate text-xs text-muted-foreground">{t.owner.email}</p></div> : <span className="text-muted-foreground">Pendente</span> },
+    { key: 'owner', header: 'Titular', hideBelow: 'xl', render: (t) => t.owner ? <div className="min-w-0 lg:min-w-40"><span>{t.owner.name}</span><p className="m-0 truncate text-xs text-muted-foreground">{t.owner.email}</p></div> : <span className="text-muted-foreground">Pendente</span> },
     {
       key: 'plan', header: 'Plano', sortKey: 'plan',
       render: (t) => t.plan ? (
@@ -130,14 +135,13 @@ export function OfficesTab({ stats, onCreate }: { stats?: AccountsStats; onCreat
   const selectedRows = (rows ?? []).filter((row) => selected.includes(row.id));
   return (
     <>
-      <FilterBar>
-        <SearchInput value={rest.q} placeholder="Nome, CPF/CNPJ, identificador ou e-mail" onChange={(value) => { setSelected([]); list.setFilter({ q: value }); }} />
-        <FilterMenu label="Situação" value={status} placeholder="Todas as situações" allLabel="Todas as situações" options={statusOptions} onChange={(value) => { setSelected([]); list.setFilter({ status: value }); }} />
-        <FilterMenu label="Plano" multiple value={rest.plan} options={plans.options.map((p) => ({ value: p.value, label: p.label }))} onChange={(value) => { setSelected([]); list.setFilter({ plan: value }); }} />
-        <FilterMenu label="Ciclo" value={rest.cycle} placeholder="Todos os ciclos" allLabel="Todos os ciclos" options={CYCLE_OPTIONS} onChange={(value) => list.setFilter({ cycle: value })} />
-        <ClearFilters visible={list.hasFilters} onClear={() => { setSelected([]); list.clear(); }} />
+      <Toolbar>
+        <FilterButton title="Filtros dos escritórios" groups={filterGroups} value={list.filters} onApply={(next) => { setSelected([]); list.setFilter(next); }} />
+        <SearchBox type="search" autoComplete="off" inputLabel="Nome, CPF/CNPJ, identificador ou e-mail" placeholder="Nome, CPF/CNPJ, identificador ou e-mail" value={rest.q} minLength={2} onCommit={(value) => { setSelected([]); list.setFilter({ q: value }); }} />
+        {list.hasFilters && <Button variant="link" size="sm" onClick={() => { setSelected([]); list.clear(); }}>Limpar filtros</Button>}
         <div className="ml-auto"><CsvButton path="/superadmin/tenants/export.csv" query={query} name="escritorios" /></div>
-      </FilterBar>
+      </Toolbar>
+      <FilterChips className="-mt-2 mb-4" groups={filterGroups} value={list.filters} onRemove={(key) => { setSelected([]); list.setFilter({ [key]: null }); }} />
       <BulkBar count={selected.length} onClear={() => setSelected([])}>
         {perms.canBilling && <Button size="sm" variant="outline" onClick={() => setBulk('trial-extension')} disabled={!selectedRows.some((row) => row.status === 'TRIAL')}>Prorrogar avaliação</Button>}
         {perms.canWrite && <Button size="sm" variant="outline" onClick={() => setBulk('suspend')}>Suspender</Button>}
@@ -145,26 +149,29 @@ export function OfficesTab({ stats, onCreate }: { stats?: AccountsStats; onCreat
         {perms.canWrite && <Button size="sm" variant="outline" onClick={() => setBulk('revoke-sessions')}>Encerrar sessões</Button>}
         <CsvButton path="/superadmin/tenants/export.csv" query={{ ids: selected.join(','), includeDeleted: '1' }} name="escritorios-selecionados" />
       </BulkBar>
-      <DataTable
+      <Table
         caption="Escritórios"
         columns={columns}
-        rows={rows}
+        rows={rows ?? []}
         rowKey={(t) => t.id}
-        loading={q.isLoading}
+        loading={!rows && !q.isError}
         refreshing={q.isPlaceholderData}
-        error={q.error}
-        onRetry={q.refetch}
+        error={q.isError && !rows ? <ErrorCard error={q.error} onRetry={q.refetch} /> : undefined}
         sort={list.sort}
         onSort={list.setSort}
-        selection={canBulk ? { selected, onChange: setSelected, isSelectable: (t) => !t.deletedAt, rowLabel: (t) => t.name } : undefined}
+        selectable={canBulk}
+        selected={selected}
+        onSelectedChange={setSelected}
+        isRowSelectable={(t) => !t.deletedAt}
+        getRowLabel={(t) => t.name}
         rowMenu={menu}
         rowMenuLabel={(t) => `Ações para ${t.name}`}
         muted={(t) => !!t.deletedAt}
         empty={list.hasFilters
-          ? { title: 'Nenhum escritório encontrado', description: 'Ajuste a busca ou os filtros.' }
-          : { title: 'Nenhum escritório cadastrado', description: 'Crie o primeiro escritório para começar.', action: perms.canWrite ? <Button onClick={onCreate}>Novo escritório</Button> : undefined }}
+          ? <EmptyState compact illustration="filter" title="Nenhum escritório encontrado" description="Ajuste a busca ou os filtros." />
+          : <EmptyState compact illustration="empty" title="Nenhum escritório cadastrado" description="Crie o primeiro escritório para começar." action={perms.canWrite ? <Button onClick={onCreate}>Novo escritório</Button> : undefined} />}
       />
-      {q.data && <TablePagination page={q.data.page} pageSize={q.data.pageSize} total={q.data.total} onPage={list.setPage} onPageSize={list.setPageSize} />}
+      {q.data && <Pagination page={q.data.page} pageSize={q.data.pageSize} total={q.data.total} onPage={list.setPage} onPageSize={list.setPageSize} />}
       {bulk && <OfficeBulkModal action={bulk} ids={selected} onClose={() => setBulk(null)} onDone={() => setSelected([])} />}
       {impersonate && <ImpersonateModal tenant={impersonate} onClose={() => setImpersonate(null)} />}
     </>

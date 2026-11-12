@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Autocomplete, Badge, Button, Disclosure, Field, TextInput } from '@orvya/ui';
+import { Autocomplete, Avatar, Badge, Button, Chip, Disclosure, EmptyState, Field, FilterButton, FilterChips, FilterPanel, FilterSection, Kpi, KpiRow, PageHeader, Pagination, RadioGroup, Table, TextInput, Toolbar, type Column, type FilterGroup } from '@orvya/ui';
 import { api } from '@/lib/api';
 import { dateTime, relative } from '@/lib/format';
-import { CsvButton, type AdminPage } from '../../ui';
+import { CsvButton, ErrorCard, type AdminPage } from '../../ui';
 import { AuditDetailModal, type AuditItem } from '../../components/shared';
 import { loadTenants, loadUsers } from '../../components/lookups';
 import { activityPath } from '../../paths';
-import { AdminPageHeader, ClearFilters, DataTable, FilterBar, FilterMenu, FilterPill, InitialsAvatar, StatCard, StatGrid, TablePagination, useListParams, type DataColumn } from '../../kit';
+import { useListParams } from '../../kit';
 
 interface ActivityStats { today: number; last7d: number; people30d: number; deletions7d: number; impersonations30d: number }
 
@@ -45,6 +45,38 @@ function periodRange(period: string) {
 }
 
 const FILTERS = ['period', 'action', 'actorId', 'actorLabel', 'tenantId', 'tenantLabel', 'origin', 'entity', 'entityId'] as const;
+type Filters = Record<(typeof FILTERS)[number], string>;
+
+/** Grupos de escolha única do painel de filtros (o período padrão, 7 dias, não vai para a URL). */
+const GROUPS: FilterGroup[] = [
+  { key: 'period', title: 'Período', options: PERIODS.map((p) => ({ value: p.value === '7d' ? '' : p.value, label: p.label })) },
+  { key: 'action', title: 'Área', allLabel: 'Todas as áreas', options: AREAS },
+  { key: 'origin', title: 'Origem', allLabel: 'Todas as origens', options: [{ value: 'platform', label: 'Só do painel' }, { value: 'impersonation', label: 'Só acessos de atendimento' }] },
+];
+
+/** Painel único dos filtros das atividades: período, área, origem, pessoa e escritório, aplicados juntos. */
+function ActivityFilters({ value, onApply, onCancel }: { value: Filters; onApply: (next: Partial<Record<keyof Filters, string | null>>) => void; onCancel: () => void }) {
+  const [draft, setDraft] = useState(value);
+  const set = (patch: Partial<Filters>) => setDraft((current) => ({ ...current, ...patch }));
+  return (
+    <FilterPanel onCancel={onCancel} onApply={() => onApply({ period: draft.period, action: draft.action, origin: draft.origin, actorId: draft.actorId, actorLabel: draft.actorLabel, tenantId: draft.tenantId, tenantLabel: draft.tenantLabel })}>
+      {GROUPS.map((group) => {
+        const options = group.options.some((option) => option.value === '') ? group.options : [{ value: '', label: group.allLabel ?? 'Todos' }, ...group.options];
+        return (
+          <FilterSection key={group.key} title={group.title}>
+            <RadioGroup ariaLabel={group.title} vertical value={draft[group.key as keyof Filters] ?? ''} options={options} onChange={(next) => set({ [group.key]: next })} />
+          </FilterSection>
+        );
+      })}
+      <FilterSection title="Pessoa">
+        <Autocomplete aria-label="Pessoa" placeholder="Digite ao menos 2 letras" minChars={2} value={draft.actorId ? { id: draft.actorId, label: draft.actorLabel || draft.actorId } : null} onChange={(o) => set({ actorId: o?.id ?? '', actorLabel: o?.label ?? '' })} load={loadUsers} />
+      </FilterSection>
+      <FilterSection title="Escritório">
+        <Autocomplete aria-label="Escritório" placeholder="Digite ao menos 2 letras" minChars={2} value={draft.tenantId ? { id: draft.tenantId, label: draft.tenantLabel || draft.tenantId } : null} onChange={(o) => set({ tenantId: o?.id ?? '', tenantLabel: o?.label ?? '' })} load={loadTenants} />
+      </FilterSection>
+    </FilterPanel>
+  );
+}
 
 /**
  * Atividades: histórico administrativo com autor, ação, alvo e data. O detalhe (antes e depois) abre sob demanda,
@@ -70,13 +102,13 @@ export default function ActivityPage() {
   const q = useQuery({ queryKey: ['sa', 'audit-logs', query], queryFn: ({ signal }) => api.get<AdminPage<AuditItem>>('/superadmin/audit-logs', query, { signal }), placeholderData: keepPreviousData });
   const stats = useQuery({ queryKey: ['sa', 'audit-logs', 'stats'], queryFn: ({ signal }) => api.get<ActivityStats>('/superadmin/audit-logs/stats', undefined, { signal }), staleTime: 30_000 });
   const s = stats.data;
-  const columns: DataColumn<AuditItem>[] = [
+  const columns: Column<AuditItem>[] = [
     { key: 'when', header: 'Quando', render: (r) => <span className="whitespace-nowrap">{relative(r.createdAt)}<span className="block text-xs text-muted-foreground">{dateTime(r.createdAt)}</span></span> },
     {
       key: 'actor', header: 'Quem',
       render: (r) => r.actor ? (
-        <span className="flex min-w-48 items-center gap-3">
-          <InitialsAvatar name={r.actor.name} />
+        <span className="flex items-center gap-3 lg:min-w-48">
+          <Avatar name={r.actor.name} decorative />
           <span className="min-w-0"><span className="block">{r.actor.name}</span>{r.actor.email && <span className="block truncate text-xs text-muted-foreground">{r.actor.email}</span>}</span>
         </span>
       ) : <span className="text-muted-foreground">Sistema</span>,
@@ -95,30 +127,28 @@ export default function ActivityPage() {
   ];
   return (
     <>
-      <AdminPageHeader
+      <PageHeader
         title="Atividades"
         subtitle="Quem fez o quê no painel e nos escritórios, com as alterações de cada registro."
         actions={<CsvButton path="/superadmin/audit-logs/export.csv" query={query} name="atividades" />}
       />
-      <StatGrid>
-        <StatCard label="Eventos hoje" loading={stats.isLoading} tone="accent" value={s?.today ?? '—'} detail={s ? `${s.last7d} nos últimos 7 dias` : undefined} to={activityPath({ period: 'today' })} />
-        <StatCard label="Pessoas ativas" loading={stats.isLoading} value={s?.people30d ?? '—'} detail="com alterações nos últimos 30 dias" />
-        <StatCard label="Exclusões em 7 dias" loading={stats.isLoading} tone={s?.deletions7d ? 'danger' : 'default'} value={s?.deletions7d ?? '—'} detail="registros excluídos" />
-        <StatCard label="Acessos de atendimento em 30 dias" loading={stats.isLoading} tone={s?.impersonations30d ? 'warning' : 'default'} value={s?.impersonations30d ?? '—'} detail="entradas como escritório" to={activityPath({ period: '30d', action: 'tenant.impersonate' })} />
-      </StatGrid>
-      <FilterBar>
-        <FilterMenu label="Período" value={f.period || '7d'} options={PERIODS} onChange={(value) => list.setFilter({ period: value === '7d' ? null : value })} />
-        <FilterMenu label="Área" value={f.action} placeholder="Todas as áreas" allLabel="Todas as áreas" options={AREAS} onChange={(value) => list.setFilter({ action: value })} />
-        <FilterMenu label="Origem" value={f.origin} placeholder="Todas as origens" allLabel="Todas as origens" options={[{ value: 'platform', label: 'Só do painel' }, { value: 'impersonation', label: 'Só acessos de atendimento' }]} onChange={(value) => list.setFilter({ origin: value })} />
-        <div className="w-56">
-          <Autocomplete aria-label="Pessoa" placeholder="Pessoa" minChars={2} value={f.actorId ? { id: f.actorId, label: f.actorLabel || f.actorId } : null} onChange={(o) => list.setFilter({ actorId: o?.id ?? null, actorLabel: o?.label ?? null })} load={loadUsers} />
-        </div>
-        <div className="w-56">
-          <Autocomplete aria-label="Escritório" placeholder="Escritório" minChars={2} value={f.tenantId ? { id: f.tenantId, label: f.tenantLabel || f.tenantId } : null} onChange={(o) => list.setFilter({ tenantId: o?.id ?? null, tenantLabel: o?.label ?? null })} load={loadTenants} />
-        </div>
-        {(f.entity || f.entityId) && <FilterPill label="Item" value={`${f.entity || '—'} ${f.entityId}`.trim()} onRemove={() => { setEntity(''); setEntityId(''); list.setFilter({ entity: null, entityId: null }); }} />}
-        <ClearFilters visible={list.hasFilters} onClear={() => { setEntity(''); setEntityId(''); list.clear(); }} />
-      </FilterBar>
+      <KpiRow label="Indicadores" className="mb-6">
+        <Kpi label="Eventos hoje" loading={stats.isLoading} tone="accent" value={s?.today ?? '—'} hint={s ? `${s.last7d} nos últimos 7 dias` : undefined} to={activityPath({ period: 'today' })} />
+        <Kpi label="Pessoas ativas" loading={stats.isLoading} value={s?.people30d ?? '—'} hint="com alterações nos últimos 30 dias" />
+        <Kpi label="Exclusões em 7 dias" loading={stats.isLoading} tone={s?.deletions7d ? 'danger' : 'default'} value={s?.deletions7d ?? '—'} hint="registros excluídos" />
+        <Kpi label="Acessos de atendimento em 30 dias" loading={stats.isLoading} tone={s?.impersonations30d ? 'warning' : 'default'} value={s?.impersonations30d ?? '—'} hint="entradas como escritório" to={activityPath({ period: '30d', action: 'tenant.impersonate' })} />
+      </KpiRow>
+      <Toolbar>
+        <FilterButton title="Filtros das atividades" count={[f.period, f.action, f.origin, f.actorId, f.tenantId].filter(Boolean).length}>
+          {(close) => <ActivityFilters value={f} onCancel={close} onApply={(next) => { list.setFilter(next); close(); }} />}
+        </FilterButton>
+        {list.hasFilters && <Button variant="link" size="sm" onClick={() => { setEntity(''); setEntityId(''); list.clear(); }}>Limpar filtros</Button>}
+      </Toolbar>
+      <FilterChips className="-mt-2 mb-4" groups={GROUPS} value={f} onRemove={(key) => list.setFilter({ [key]: null })}>
+        {f.actorId && <Chip filter onRemove={() => list.setFilter({ actorId: null, actorLabel: null })}>{`Pessoa: ${f.actorLabel || f.actorId}`}</Chip>}
+        {f.tenantId && <Chip filter onRemove={() => list.setFilter({ tenantId: null, tenantLabel: null })}>{`Escritório: ${f.tenantLabel || f.tenantId}`}</Chip>}
+        {(f.entity || f.entityId) && <Chip filter onRemove={() => { setEntity(''); setEntityId(''); list.setFilter({ entity: null, entityId: null }); }}>{`Item: ${`${f.entity || '—'} ${f.entityId}`.trim()}`}</Chip>}
+      </FilterChips>
       <Disclosure title="Localizar um item específico" defaultOpen={!!(f.entity || f.entityId)} className="mb-2">
         <form className="mt-2 flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); list.setFilter({ entity: entity.trim() || null, entityId: entityId.trim() || null }); }}>
           <Field label="Tipo do item" hint="Ex.: Tenant, User, Plan"><TextInput aria-label="Tipo do item" value={entity} onChange={(e) => setEntity(e.target.value)} className="w-48" /></Field>
@@ -126,20 +156,21 @@ export default function ActivityPage() {
           <Button type="submit" variant="outline">Aplicar</Button>
         </form>
       </Disclosure>
-      <DataTable
+      <Table
         caption="Atividades"
         columns={columns}
-        rows={q.data?.data}
+        rows={q.data?.data ?? []}
         rowKey={(r) => r.id}
-        loading={q.isLoading}
+        loading={!q.data && !q.isError}
         refreshing={q.isPlaceholderData}
-        error={q.error}
-        onRetry={q.refetch}
+        error={q.isError && !q.data ? <ErrorCard error={q.error} onRetry={q.refetch} /> : undefined}
         onRowClick={(r) => setOpen(r.id)}
         rowLabel={(r) => `Ver detalhes: ${r.summary ?? r.actionLabel ?? r.action}`}
-        empty={list.hasFilters ? { title: 'Nenhuma atividade encontrada', description: 'Ajuste o período ou os filtros.' } : { title: 'Nenhuma atividade no período', description: 'As alterações feitas no painel e nos escritórios aparecem aqui.' }}
+        empty={list.hasFilters
+          ? <EmptyState compact illustration="filter" title="Nenhuma atividade encontrada" description="Ajuste o período ou os filtros." />
+          : <EmptyState compact illustration="history" title="Nenhuma atividade no período" description="As alterações feitas no painel e nos escritórios aparecem aqui." />}
       />
-      {q.data && <TablePagination page={q.data.page} pageSize={q.data.pageSize} total={q.data.total} onPage={list.setPage} onPageSize={list.setPageSize} />}
+      {q.data && <Pagination page={q.data.page} pageSize={q.data.pageSize} total={q.data.total} onPage={list.setPage} onPageSize={list.setPageSize} />}
       <AuditDetailModal id={open} onClose={() => setOpen(null)} />
     </>
   );

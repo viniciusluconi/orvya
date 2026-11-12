@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Badge, Banner, Button, DescriptionList, Disclosure, Field, MaskedInput, TextInput, useToast } from '@orvya/ui';
+import { Badge, Banner, Button, DescriptionList, Disclosure, Field, FormModal, MaskedInput, TextInput, useToast } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { bytes, dateTime } from '@/lib/format';
-import { ActionModal, StatusBadge, useSaPerms } from '../../ui';
+import { StatusBadge, useSaPerms } from '../../ui';
 import { AsaasModal, GoogleModal, SmsModal, SmtpModal, StorageModal, TenantsAccountsModal } from './modals';
 import { COPY_STATUS_LABEL, copyActive, IntegrationCard, Seal, testSeal, type IntegrationTest, type Integrations, type StorageView } from './shared';
 
@@ -84,9 +84,9 @@ export function AsaasTab({ a, test }: { a: Integrations['asaas']; test: Integrat
         </Disclosure>
       </IntegrationCard>
       {modal === 'edit' && <AsaasModal current={a} onClose={() => setModal(null)} />}
-      <ActionModal open={modal === 'remove'} onClose={() => setModal(null)} title="Remover chave Asaas da plataforma?" risk="danger" confirmLabel="Remover" loading={remove.isPending} onConfirm={() => remove.mutate()}>
+      <FormModal open={modal === 'remove'} onClose={() => setModal(null)} title="Remover chave Asaas da plataforma?" danger confirmLabel="Remover" loading={remove.isPending} onConfirm={() => remove.mutate()}>
         <p className="m-0">Novas emissões ficam indisponíveis até a reconexão. Assinaturas, cobranças anteriores e notificações já configuradas são preservadas.</p>
-      </ActionModal>
+      </FormModal>
     </>
   );
 }
@@ -149,11 +149,11 @@ export function EmailTab({ smtp, test, defaultRecipient }: { smtp: Integrations[
         ]} />
       </IntegrationCard>
       {modal === 'edit' && <SmtpModal current={smtp} onClose={() => setModal(null)} />}
-      <ActionModal open={modal === 'test'} onClose={() => setModal(null)} title="Enviar e-mail de teste" risk="info" confirmLabel="Enviar" loading={test.pending} onConfirm={() => test.run({ to }, { onSuccess: (r) => { if (r.ok) setModal(null); } })} disabled={!to}>
+      <FormModal open={modal === 'test'} onClose={() => setModal(null)} title="Enviar e-mail de teste" confirmLabel="Enviar" loading={test.pending} onConfirm={() => test.run({ to }, { onSuccess: (r) => { if (r.ok) setModal(null); } })} disabled={!to}>
         <Field label="Destinatário" required htmlFor="smtp-to">
           <TextInput id="smtp-to" type="email" value={to} onChange={(e) => setTo(e.target.value)} />
         </Field>
-      </ActionModal>
+      </FormModal>
     </>
   );
 }
@@ -197,9 +197,9 @@ export function StorageTab({ storage, test, onCopy, copying }: { storage: Storag
         </Disclosure>
       </IntegrationCard>
       {modal === 'edit' && <StorageModal current={storage} onClose={() => setModal(null)} />}
-      <ActionModal open={modal === 'remove'} onClose={() => setModal(null)} title="Voltar ao MinIO da instalação?" risk="danger" confirmLabel="Voltar ao MinIO" loading={remove.isPending} onConfirm={() => remove.mutate()}>
+      <FormModal open={modal === 'remove'} onClose={() => setModal(null)} title="Voltar ao MinIO da instalação?" danger confirmLabel="Voltar ao MinIO" loading={remove.isPending} onConfirm={() => remove.mutate()}>
         <p className="m-0">Novos arquivos voltam a ser gravados no MinIO. Os arquivos enviados enquanto o Amazon S3 estava conectado continuam só no bucket {storage.bucket} e deixam de abrir até serem copiados de volta.</p>
-      </ActionModal>
+      </FormModal>
     </>
   );
 }
@@ -258,9 +258,9 @@ export function GoogleTab({ google, test }: { google: Integrations['google']; te
         </Disclosure>
       </IntegrationCard>
       {modal === 'edit' && <GoogleModal current={google} onClose={() => setModal(null)} />}
-      <ActionModal open={modal === 'remove'} onClose={() => setModal(null)} title="Remover Login com Google?" risk="danger" confirmLabel="Remover" loading={remove.isPending} onConfirm={() => remove.mutate()}>
+      <FormModal open={modal === 'remove'} onClose={() => setModal(null)} title="Remover Login com Google?" danger confirmLabel="Remover" loading={remove.isPending} onConfirm={() => remove.mutate()}>
         <p className="m-0">O botão "Entrar com Google" deixa de aparecer. As contas Google já conectadas continuam registradas e voltam a funcionar se as credenciais forem configuradas de novo.</p>
-      </ActionModal>
+      </FormModal>
     </>
   );
 }
@@ -307,15 +307,15 @@ export function SmsTab({ sms, test, defaultPhone }: { sms: Integrations['sms']; 
         </Disclosure>
       </IntegrationCard>
       {modal === 'edit' && <SmsModal current={sms} onClose={() => setModal(null)} />}
-      <ActionModal open={modal === 'test'} onClose={() => setModal(null)} title="Enviar SMS de teste" confirmLabel="Enviar" loading={test.pending} disabled={phone.replace(/\D/g, '').length < 10} onConfirm={() => { test.run({ phone }); setModal(null); }}>
+      <FormModal open={modal === 'test'} onClose={() => setModal(null)} title="Enviar SMS de teste" confirmLabel="Enviar" loading={test.pending} disabled={phone.replace(/\D/g, '').length < 10} onConfirm={() => { test.run({ phone }); setModal(null); }}>
         <p className="m-0">Consulta o saldo e envia um SMS de teste para o celular informado (é cobrado pelo SMS+ em produção).</p>
         <Field label="Celular" htmlFor="sms-test-phone">
           <MaskedInput id="sms-test-phone" mask="phone" value={phone} onChange={setPhone} placeholder="(00) 00000-0000" />
         </Field>
-      </ActionModal>
-      <ActionModal open={modal === 'remove'} onClose={() => setModal(null)} title="Remover o SMS+?" risk="danger" confirmLabel="Remover" loading={remove.isPending} onConfirm={() => remove.mutate()}>
+      </FormModal>
+      <FormModal open={modal === 'remove'} onClose={() => setModal(null)} title="Remover o SMS+?" danger confirmLabel="Remover" loading={remove.isPending} onConfirm={() => remove.mutate()}>
         <p className="m-0">Os códigos deixam de ser enviados por SMS: a confirmação do celular deixa de ser exigida, o cadastro volta a ser confirmado por e-mail e a recuperação de senha passa a usar só o e-mail.</p>
-      </ActionModal>
+      </FormModal>
     </>
   );
 }

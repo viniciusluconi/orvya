@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Banner, Button, Field, Skeleton, TextInput, Textarea, useToast } from '@orvya/ui';
+import { Banner, Button, Field, FormModal, Skeleton, TextInput, Textarea, useToast } from '@orvya/ui';
 import { ApiError, api, errorMessage } from '@/lib/api';
-import { DrawerForm } from '../../kit';
 import { GitOperations } from '../integrations/GitHubPanel';
 import type { AdminTask, GitHubConfig } from '../integrations/types';
 import type { Release, SystemPanelData } from './types';
@@ -75,16 +74,17 @@ export function ReleaseDrawer({ data, onClose, onRequested }: { data: SystemPane
       ? 'Para gerar os textos com IA, suba o executor de revisões (serviço reviewer), que lê o histórico do repositório.'
       : `Textos gerados com ${data.ai.model} a partir dos commits e das alterações desde a última versão. Revise antes de confirmar.`;
   return (
-    <DrawerForm
+    <FormModal
       open
-      wide
+      placement="drawer"
+      size="medium"
       onClose={onClose}
       title="Alterar versão do aplicativo"
       description={`Versão atual: ${data.version.current}`}
-      submitLabel="Alterar versão e publicar"
-      saving={submit.isPending}
+      confirmLabel="Alterar versão e publicar"
+      loading={submit.isPending}
       disabled={!!text.generating}
-      onSubmit={() => submit.mutate()}
+      onConfirm={() => submit.mutate()}
     >
       <div className="space-y-5">
         <Banner tone="warning" title="Publicação automática">
@@ -117,6 +117,6 @@ export function ReleaseDrawer({ data, onClose, onRequested }: { data: SystemPane
         <div className="-mt-3"><Button size="sm" variant="outline" disabled={!canGenerate} loading={text.generating === 'changes'} onClick={() => text.run({ kind: 'changes', version, notes, changes })}>Gerar alterações realizadas</Button></div>
         <p className="m-0 text-xs text-muted-foreground">{generateHint}</p>
       </div>
-    </DrawerForm>
+    </FormModal>
   );
 }

@@ -8,13 +8,13 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { z } from 'zod';
-import { Icon, Button, Card, Dropdown, Field, Kpi, KpiRow, Select, Skeleton, Switch, Tabs, TextInput, Textarea, Toolbar, useToast } from '@orvya/ui';
+import { Button, Card, Field, FormModal, Kpi, KpiRow, Pagination, Select, Skeleton, Switch, Table, Tabs, TextInput, Textarea, Toolbar, useToast } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { dunningPolicySchema, type DunningPolicy } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { date, dateTime, money } from '@/lib/format';
 import { applyApiErrors, onInvalid } from '@/lib/forms';
-import { ActionModal, AdminTable, apiQuery, ErrorCard, StatusBadge, TenantLink, useQueryFilters, useSaPerms, type AdminPage } from '../../ui';
+import { adminListing, apiQuery, ErrorCard, StatusBadge, TenantLink, useQueryFilters, useSaPerms, type AdminPage } from '../../ui';
 import { FilterItem } from '../../billing/shared';
 import { usePlanOptions } from '../../components/tenant';
 
@@ -72,6 +72,7 @@ function DunningList({ f }: { f: ReturnType<typeof useQueryFilters<typeof DEFAUL
   const [suspend, setSuspend] = useState<Row | null>(null);
   const k = q.data?.kpis;
   const refresh = () => qc.invalidateQueries({ queryKey: ['sa', 'dunning'] });
+  const listing = adminListing(q, f, { title: 'Nenhum escritório inadimplente no momento.', illustration: 'alerts-ok' });
 
   const reactivate = useMutation({
     mutationFn: (r: Row) => api.post(`/superadmin/tenants/${r.tenant.id}/reactivate`, { graceDays: Number(graceDays) }),
@@ -116,12 +117,10 @@ function DunningList({ f }: { f: ReturnType<typeof useQueryFilters<typeof DEFAUL
         </FilterItem>
         {f.hasFilters && <Button variant="link" onClick={() => f.set({ stage: null, overdueRange: null, plan: null })}>Limpar filtros</Button>}
       </Toolbar>
-      <AdminTable<Row>
+      <Table<Row>
         caption="Escritórios inadimplentes"
-        query={q}
-        filters={f}
+        {...listing.table}
         rowKey={(r) => r.subscriptionId}
-        emptyText="Nenhum escritório inadimplente no momento."
         columns={[
           { key: 'tenant', header: 'Escritório', render: (r) => <span className="row"><TenantLink tenant={r.tenant} /><StatusBadge status={r.tenant.status} /></span> },
           { key: 'plan', header: 'Plano', width: COLUMN_WIDTH.short, render: (r) => r.plan?.code ?? '—' },
@@ -132,25 +131,17 @@ function DunningList({ f }: { f: ReturnType<typeof useQueryFilters<typeof DEFAUL
           { key: 'paused', header: 'Pausada até', width: COLUMN_WIDTH.date, render: (r) => (r.pausedUntil ? date(r.pausedUntil) : '—') },
           { key: 'contact', header: 'Último contato', width: COLUMN_WIDTH.dateTime, render: (r) => (r.lastContactAt ? dateTime(r.lastContactAt) : '—') },
         ]}
-        actions={(r) => (
-          <Dropdown
-            align="end"
-            trigger={(p) => (
-              <Button variant="ghost" aria-label="Ações" {...p} size="icon-sm">
-                <Icon name="more_vert" size={16} />
-              </Button>
-            )}
-            items={[
-              { label: 'Abrir escritório', onClick: () => navigate(officePath(r.tenant.id)), hidden: !perms.canClients },
-              { label: 'Selecionar cobrança para reenviar', onClick: () => navigate(billingPath('invoices', { tenantId: r.tenant.id, status: 'OVERDUE' })), hidden: !perms.canBilling },
-              { label: 'Pausar cobrança automática', onClick: () => setPause(r), hidden: !perms.canBilling },
-              { label: 'Suspender agora', onClick: () => setSuspend(r), hidden: !perms.canWrite || !perms.canClients || r.tenant.status === 'SUSPENDED', danger: true },
-              { label: 'Reativar com carência', onClick: () => { setGraceDays('7'); setReactivation(r); }, hidden: !perms.canBilling || r.tenant.status !== 'SUSPENDED' },
-            ]}
-          />
-        )}
+        rowMenuLabel={(r) => `Ações para ${r.tenant.name}`}
+        rowMenu={(r) => [
+          { label: 'Abrir escritório', onClick: () => navigate(officePath(r.tenant.id)), hidden: !perms.canClients },
+          { label: 'Selecionar cobrança para reenviar', onClick: () => navigate(billingPath('invoices', { tenantId: r.tenant.id, status: 'OVERDUE' })), hidden: !perms.canBilling },
+          { label: 'Pausar cobrança automática', onClick: () => setPause(r), hidden: !perms.canBilling },
+          { label: 'Suspender agora', onClick: () => setSuspend(r), hidden: !perms.canWrite || !perms.canClients || r.tenant.status === 'SUSPENDED', danger: true },
+          { label: 'Reativar com carência', onClick: () => { setGraceDays('7'); setReactivation(r); }, hidden: !perms.canBilling || r.tenant.status !== 'SUSPENDED' },
+        ]}
       />
-      {reactivation && <ActionModal open title={`Reativar ${reactivation.tenant.name}`} risk="warning" confirmLabel="Reativar escritório" onClose={() => setReactivation(null)} loading={reactivate.isPending} disabled={!/^\d+$/.test(graceDays) || Number(graceDays) > 60} onConfirm={() => reactivate.mutate(reactivation)}><Field label="Carência em dias" hint="De 0 a 60 dias. Sete dias são sugeridos; revise antes de confirmar."><TextInput aria-label="Carência em dias" type="number" min={0} max={60} value={graceDays} onChange={event => setGraceDays(event.target.value)} /></Field></ActionModal>}
+      {listing.pagination && <Pagination {...listing.pagination} />}
+      {reactivation && <FormModal open title={`Reativar ${reactivation.tenant.name}`} confirmLabel="Reativar escritório" onClose={() => setReactivation(null)} loading={reactivate.isPending} disabled={!/^\d+$/.test(graceDays) || Number(graceDays) > 60} onConfirm={() => reactivate.mutate(reactivation)}><Field label="Carência em dias" hint="De 0 a 60 dias. Sete dias são sugeridos; revise antes de confirmar."><TextInput aria-label="Carência em dias" type="number" min={0} max={60} value={graceDays} onChange={event => setGraceDays(event.target.value)} /></Field></FormModal>}
       {pause && <PauseModal row={pause} onClose={() => setPause(null)} onDone={refresh} />}
       {suspend && <SuspendModal row={suspend} onClose={() => setSuspend(null)} onDone={refresh} />}
     </>
@@ -173,7 +164,7 @@ function PauseModal({ row, onClose, onDone }: { row: Row; onClose: () => void; o
   });
   const n = Number(days);
   return (
-    <ActionModal open onClose={onClose} title="Pausar cobrança automática?" risk="warning" confirmLabel="Pausar" onConfirm={() => m.mutate()} loading={m.isPending} disabled={!reason.trim() || !(n >= 1 && n <= 60)}>
+    <FormModal open onClose={onClose} title="Pausar cobrança automática?" confirmLabel="Pausar" onConfirm={() => m.mutate()} loading={m.isPending} disabled={!reason.trim() || !(n >= 1 && n <= 60)}>
       <p className="m-0">
         Os avisos e a suspensão automática de <strong>{row.tenant.name}</strong> ficarão pausados pelo período informado.
       </p>
@@ -183,7 +174,7 @@ function PauseModal({ row, onClose, onDone }: { row: Row; onClose: () => void; o
       <Field label="Motivo" required>
         <Textarea aria-label="Motivo" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
       </Field>
-    </ActionModal>
+    </FormModal>
   );
 }
 
@@ -201,14 +192,14 @@ function SuspendModal({ row, onClose, onDone }: { row: Row; onClose: () => void;
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
   });
   return (
-    <ActionModal open onClose={onClose} title="Suspender escritório?" risk="danger" confirmLabel="Suspender" onConfirm={() => m.mutate()} loading={m.isPending}>
+    <FormModal open onClose={onClose} title="Suspender escritório?" danger confirmLabel="Suspender" onConfirm={() => m.mutate()} loading={m.isPending}>
       <p className="m-0">
         <strong>{row.tenant.name}</strong> ficará em modo somente leitura para administradores e bloqueado para os demais usuários. Os administradores serão notificados por e-mail.
       </p>
       <Field label="Detalhe">
         <Textarea aria-label="Detalhe" value={detail} onChange={(e) => setDetail(e.target.value)} />
       </Field>
-    </ActionModal>
+    </FormModal>
   );
 }
 

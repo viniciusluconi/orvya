@@ -1,11 +1,11 @@
 import { effectivePlanPromo } from '@orvya/shared';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { DescriptionList, Field, MaskedInput, Select, TextInput, useToast } from '@orvya/ui';
+import { DescriptionList, Field, FormModal, MaskedInput, Select, TextInput, useToast } from '@orvya/ui';
 import { checkoutSchema, DEFAULT_BILLING_TYPE, planBillingType, type BillingType, type CheckoutPreview } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { date, money } from '@/lib/format';
-import { ActionModal, ErrorCard } from '../ui';
+import { ErrorCard } from '../ui';
 import { BILLING_TYPE_OPTIONS, type PlanAdmin } from './shared';
 
 /** A mesma contratação administrativa, com prévia e retomada, a partir do escritório. */
@@ -45,7 +45,7 @@ export function AdminCheckoutModal({ subscriptionId, tenant, currentPlan, curren
     onSuccess: (result, _v, id) => { result.subscription.status === 'ACTIVE' && !result.invoice ? toast.success('Plano ativado sem cobrança.', { id }) : result.invoice ? toast.success('Cobrança emitida. Aguardando pagamento; o aviso foi colocado na fila de e-mail.', { id }) : toast.warning('Emissão em verificação. Acompanhe a mesma contratação no escritório.', { id }); onDone(); onClose(); },
     onError: (e, _v, id) => { setError(errorMessage(e)); toast.error(errorMessage(e), { id }); void preview.refetch(); },
   });
-  return <ActionModal open title="Enviar contratação" risk="warning" confirmLabel="Criar e enviar cobrança" onClose={onClose} onConfirm={() => save.mutate()} loading={save.isPending} disabled={!preview.data || preview.isFetching || preview.isError || (preview.data.mode === 'DISCONNECTED' && Number(preview.data.value) > 0)}>
+  return <FormModal open title="Enviar contratação" confirmLabel="Criar e enviar cobrança" onClose={onClose} onConfirm={() => save.mutate()} loading={save.isPending} disabled={!preview.data || preview.isFetching || preview.isError || (preview.data.mode === 'DISCONNECTED' && Number(preview.data.value) > 0)}>
     <p>Escritório <strong>{tenant.name}</strong>. O pagamento será acompanhado nesta mesma assinatura.</p>
     <Field label="Plano comercial"><Select aria-label="Plano comercial" value={planCode} onChange={e => setPlanCode(e.target.value)} options={(plans.data ?? []).map(plan => ({ value: plan.code, label: plan.name }))} /></Field>
     <Field label="Ciclo"><Select aria-label="Ciclo" value={cycle} onChange={e => setCycle(e.target.value as 'MONTHLY' | 'YEARLY')} options={(plan?.prices ?? []).map(price => ({ value: price.cycle, label: price.cycle === 'MONTHLY' ? 'Mensal' : 'Anual' }))} /></Field>
@@ -56,5 +56,5 @@ export function AdminCheckoutModal({ subscriptionId, tenant, currentPlan, curren
     {preview.isError && <ErrorCard error={preview.error} onRetry={preview.refetch} />}
     {preview.data && <DescriptionList items={[["Valor contratado", money(preview.data.value)], ["Primeiro vencimento", date(preview.data.dueDate)], ["Ambiente", preview.data.mode === 'PRODUCTION' ? 'Produção' : preview.data.mode === 'DISCONNECTED' ? 'Cobrança desconectada — reconecte em Integrações' : 'Testes financeiros']]} />}
     {error && <p role="alert">{error}</p>}
-  </ActionModal>;
+  </FormModal>;
 }

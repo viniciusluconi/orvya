@@ -1,14 +1,13 @@
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Skeleton, Switch, useToast } from '@orvya/ui';
+import { BackLink, Badge, Button, Card, EntityIcon, PageHeader, Skeleton, Switch, useToast } from '@orvya/ui';
 import NotFoundPage from '@/pages/NotFoundPage';
 import { api, errorMessage } from '@/lib/api';
 import { useMe } from '@/lib/auth';
 import { dateTime, relative } from '@/lib/format';
 import { ErrorCard, useOperationToast, useSaPerms, type OperationTracking } from '../../ui';
 import { integrationPath } from '../../paths';
-import { AdminCard, BackLink, DetailHeader, IconCircle, ToneBadge } from '../../kit';
 import { ReviewDrawer } from '../features/ReviewDrawer';
 import { StartReviewButton } from '../features/ReviewsTab';
 import type { ReviewCatalog } from '../features/reviewTypes';
@@ -111,12 +110,12 @@ export default function IntegrationDetailPage() {
   const k = item.key;
   return (
     <>
-      <BackLink to={integrationPath()} label="Integrações" />
-      <DetailHeader
-        media={<IconCircle size="lg" active={item.state !== 'off'}>{INTEGRATION_ICON[k]}</IconCircle>}
+      <PageHeader
+        back={<BackLink to={integrationPath()} label="Integrações" />}
+        media={<EntityIcon size="lg" active={item.state !== 'off'}>{INTEGRATION_ICON[k]}</EntityIcon>}
         title={item.name}
-        badges={<ToneBadge tone={STATE_TONE[item.state]}>{item.stateLabel}</ToneBadge>}
-        meta={`${item.description} Fonte: ${item.sourceLabel}${item.lastTest ? ` · último teste ${relative(item.lastTest.at)} (${item.lastTest.ok ? 'aprovado' : 'falhou'})` : ''}.`}
+        badges={<Badge tone={STATE_TONE[item.state]}>{item.stateLabel}</Badge>}
+        subtitle={`${item.description} Fonte: ${item.sourceLabel}${item.lastTest ? ` · último teste ${relative(item.lastTest.at)} (${item.lastTest.ok ? 'aprovado' : 'falhou'})` : ''}.`}
         alert={item.lastTest && !item.lastTest.ok ? item.lastTest.error ?? 'O último teste não passou.' : item.state === 'error' ? item.detail ?? undefined : undefined}
         actions={<>
           {item.toggle && perms.canWrite && <Switch checked={item.toggle.enabled} disabled={toggle.isPending} label="Ativa no painel" onChange={(enabled) => toggle.mutate({ key: k, enabled })} />}
@@ -132,11 +131,11 @@ export default function IntegrationDetailPage() {
           {k === 'github' && <GitHubPanel />}
         </div>
         <div className="space-y-6">
-          <AdminCard title="Saúde da conexão">
+          <Card title="Saúde da conexão">
             <p className="m-0 text-sm">{item.stateLabel}{item.detail ? ` · ${item.detail}` : ''}</p>
             <p className="mt-1 mb-0 text-xs text-muted-foreground">{item.lastTest ? `Último teste em ${dateTime(item.lastTest.at)}: ${item.lastTest.ok ? 'aprovado' : item.lastTest.error ?? 'falhou'}.` : item.testable ? 'Ainda não testada.' : NO_TEST_HINT[k] ?? 'Configure a integração para testar a conexão.'}</p>
-          </AdminCard>
-          {PRECEDENCE[k] && <AdminCard title="Como funciona"><p className="m-0 text-sm text-muted-foreground">{PRECEDENCE[k]}</p></AdminCard>}
+          </Card>
+          {PRECEDENCE[k] && <Card title="Como funciona"><p className="m-0 text-sm text-muted-foreground">{PRECEDENCE[k]}</p></Card>}
         </div>
       </div>
       <ReviewDrawer reviewId={review} onClose={() => setReview(null)} />

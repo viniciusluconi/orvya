@@ -1,6 +1,6 @@
 import { draftRegistry, useConfirm } from '@orvya/ui';
 import { useSingleFlight } from '@/lib/useSingleFlight';
-import { DescriptionList, Disclosure, EmptyState, COLUMN_WIDTH } from '@orvya/ui';
+import { DescriptionList, Disclosure, EmptyState, FormModal, Modal, Pagination, Table, COLUMN_WIDTH } from '@orvya/ui';
 import { TableHeader as MatrixHeader, TableRow as MatrixRow, TableHead as MatrixHead, TableBody as MatrixBody, TableCell as MatrixCell } from '@orvya/ui/shadcn/table';
 import { TableSurface } from '@orvya/ui';
 import { useState } from 'react';
@@ -9,8 +9,7 @@ import { Checkbox, DateInput, Field, RadioGroup, Select, Skeleton, TextInput, Te
 import { LIMIT_LABEL } from '@orvya/shared';
 import { ApiError, api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
-import { ActionModal, ErrorCard, useSaPerms, type AdminPage } from '../ui';
-import { DataTable, Drawer, TablePagination } from '../kit';
+import { ErrorCard, useSaPerms, type AdminPage } from '../ui';
 
 // Componentes compartilhados entre as telas de escritórios, usuários, auditoria e limites.
 
@@ -75,7 +74,7 @@ export function AuditDetailModal({ id, path = '/superadmin/audit-logs', onClose 
   const keys = [...new Set([...Object.keys(b), ...Object.keys(a)])].filter(key => showUnchanged || b[key] !== a[key]);
   const fieldLabel = (key: string) => ({ name: 'Nome', status: 'Situação', planCode: 'Plano', cycle: 'Ciclo', customPrice: 'Preço customizado', value: 'Valor', dueDate: 'Vencimento', reason: 'Motivo', email: 'E-mail', when: 'Vigência', enabled: 'Habilitado' } as Record<string, string>)[key] ?? key;
   return (
-    <Drawer open={!!id} onClose={onClose} wide title="Detalhes do evento">
+    <Modal open={!!id} onClose={onClose} placement="drawer" size="medium" title="Detalhes do evento">
       {q.isError && <ErrorCard error={q.error} onRetry={q.refetch} />}
       {!d && !q.isError && <Skeleton count={6} />}
       {d && (
@@ -128,7 +127,7 @@ export function AuditDetailModal({ id, path = '/superadmin/audit-logs', onClose 
           )}
         </div>
       )}
-    </Drawer>
+    </Modal>
   );
 }
 
@@ -154,16 +153,17 @@ export function AuditList({ path, query, withTenant }: { path: string; query?: R
   if (q.data.total === 0) return <EmptyState compact illustration="history" title="Nenhum registro no histórico." />;
   return (
     <>
-      <DataTable
+      <Table
         caption="Histórico de alterações"
-        columns={auditColumns(withTenant).map((c) => ({ key: c.key, header: typeof c.header === 'string' ? c.header : c.key, render: c.render }))}
+        columns={auditColumns(withTenant)}
         rows={q.data.data}
         rowKey={(r) => r.id}
+        refreshing={q.isPlaceholderData}
         onRowClick={detailAllowed ? (r) => setOpen(r.id) : undefined}
         rowLabel={(r) => `Ver detalhes: ${r.summary ?? r.actionLabel ?? r.action}`}
-        empty={{ title: 'Nenhum registro no histórico.' }}
+        empty={<EmptyState compact illustration="history" title="Nenhum registro no histórico." />}
       />
-      <TablePagination page={page} pageSize={pageSize} total={q.data.total} onPage={setPage} onPageSize={(size) => { setPageSize(size); setPage(1); }} />
+      <Pagination page={page} pageSize={pageSize} total={q.data.total} onPage={setPage} onPageSize={(size) => { setPageSize(size); setPage(1); }} />
       <AuditDetailModal id={open} path={tenantAudit ? path : undefined} onClose={() => setOpen(null)} />
     </>
   );
@@ -196,7 +196,7 @@ export function ImpersonateModal({ tenant, onClose }: { tenant: { id: string; na
     await m.mutateAsync().catch(() => undefined);
   });
   return (
-    <ActionModal open={!!tenant} onClose={onClose} title={`Entrar como "${tenant?.name ?? ''}"?`} risk="warning" confirmLabel="Entrar como escritório" onConfirm={submit} loading={m.isPending}>
+    <FormModal open={!!tenant} onClose={onClose} title={`Entrar como "${tenant?.name ?? ''}"?`} confirmLabel="Entrar como escritório" onConfirm={submit} loading={m.isPending}>
       <p className="m-0">Você acessará o app do escritório com um aviso de acesso de atendimento. Todas as ações ficam registradas no histórico.</p>
       <Field label="Motivo do atendimento">
         <Select aria-label="Motivo do atendimento" value={reason} onChange={e => setReason(e.target.value)} options={['Conferir cadastro e orientar cliente', 'Investigar dificuldade relatada pelo cliente', 'Conferir assinatura e acesso do cliente', 'Apoiar configuração solicitada pelo cliente'].map(value => ({ value, label: value }))} />
@@ -218,7 +218,7 @@ export function ImpersonateModal({ tenant, onClose }: { tenant: { id: string; na
       <Field label="Duração" htmlFor="imp-min">
         <Select id="imp-min" value={minutes} onChange={(e) => setMinutes(e.target.value)} options={['15', '30', '60', '90', '120'].map((v) => ({ value: v, label: `${v} minutos` }))} />
       </Field>
-    </ActionModal>
+    </FormModal>
   );
 }
 
@@ -269,7 +269,7 @@ export function LimitsModal({
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
   });
   return (
-    <ActionModal open={!!tenant} onClose={onClose} title={`Limites de "${tenant?.name ?? ''}"`} risk="info" confirmLabel="Salvar limites" onConfirm={() => m.mutate()} loading={m.isPending} width={720}>
+    <FormModal open={!!tenant} onClose={onClose} title={`Limites de "${tenant?.name ?? ''}"`} confirmLabel="Salvar limites" onConfirm={() => m.mutate()} loading={m.isPending} width={720}>
       <TableSurface compact caption="Limites personalizados" >
         <MatrixHeader>
           <MatrixRow>
@@ -312,6 +312,6 @@ export function LimitsModal({
       <Field label="Motivo" htmlFor="lim-reason">
         <TextInput id="lim-reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
       </Field>
-    </ActionModal>
+    </FormModal>
   );
 }

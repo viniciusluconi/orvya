@@ -3,12 +3,11 @@ import { RemoteUpdateNotice } from '@/components/RemoteUpdateNotice';
 import { useEffect, useState } from 'react';
 import { Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Icon, Badge, Banner, Button, Card, EmptyState, Field, FormRow, IconButton, MoneyInput, Select, Skeleton, Switch, TextInput, Textarea, useConfirm, useToast } from '@orvya/ui';
+import { Icon, Badge, Banner, Button, Card, EmptyState, Field, FormRow, IconButton, MoneyInput, PageHeader, Select, Skeleton, Switch, Tabs, TextInput, Textarea, useConfirm, useToast } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { ErrorCard, useSaPerms } from '../../ui';
 import { billingPath } from '../../paths';
-import { AdminPageHeader, PageTabs } from '../../kit';
 import { NoticesPanel } from './NoticesPanel';
 import { VpsPanel } from '../system/VpsPanel';
 
@@ -214,14 +213,14 @@ function SettingCard({ section, item, plans }: { section: Section; item?: Settin
                         <TextInput aria-label="URL do vídeo" placeholder="https://" value={v.url} disabled={disabled} onChange={(e) => set(f.name, vids.map((x, j) => (j === i ? { ...x, url: e.target.value } : x)))} />
                         {!disabled && (
                           <IconButton label="Remover vídeo" onClick={() => set(f.name, vids.filter((_, j) => j !== i))}>
-                            <Icon name="delete" size={16} />
+                            <Icon name="delete" />
                           </IconButton>
                         )}
                       </div>
                     ))}
                     {!disabled && (
                       <div>
-                        <Button variant="link" size="sm" icon={<Icon name="add" size={14} />} onClick={() => set(f.name, [...vids, { title: '', url: '' }])}>
+                        <Button variant="link" size="sm" icon={<Icon name="add" />} onClick={() => set(f.name, [...vids, { title: '', url: '' }])}>
                           Adicionar vídeo
                         </Button>
                       </div>
@@ -281,10 +280,10 @@ export default function SettingsPage() {
   const tab = available.find(t => t.key === wanted)?.key ?? available.find(t => t.sections.includes(legacySection))?.key ?? available[0]?.key ?? 'identity';
   return (
     <>
-      <AdminPageHeader title="Configurações" subtitle="Identidade, cadastro e avaliação, segurança, comunicação com os escritórios, manutenção e servidor. As regras de cobrança ficam em Cobranças › Inadimplência." />
+      <PageHeader title="Configurações" subtitle="Identidade, cadastro e avaliação, segurança, comunicação com os escritórios, manutenção e servidor. As regras de cobrança ficam em Cobranças › Inadimplência." />
       {q.data && !available.length && <EmptyState illustration="lock" title="Seu acesso não inclui configurações." description="Peça a um administrador com acesso à área de Plataforma ou de Operação." />}
       {plansQ.isError && <div className="mb-4"><Banner tone="warning">Não foi possível carregar os planos. Os campos de plano ficam sem opções até a página ser atualizada.</Banner></div>}
-      {available.length > 0 && <PageTabs label="Seções de configuração" tabs={available} value={tab} onChange={key => setSearchParams(previous => {
+      {available.length > 0 && <Tabs ariaLabel="Seções de configuração" className="mb-5" items={available} value={tab} onChange={key => setSearchParams(previous => {
         const next = new URLSearchParams(previous);
         next.set('tab', key);
         return next;

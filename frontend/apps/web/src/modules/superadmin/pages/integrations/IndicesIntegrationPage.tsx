@@ -1,5 +1,5 @@
 import { lazy } from 'react';
-import { BackLink } from '../../kit';
+import { BackLink } from '@orvya/ui';
 import { integrationPath } from '../../paths';
 
 const IndicesPage = lazy(() => import('@/modules/calculations/IndicesPage'));

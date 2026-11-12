@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import * as fs from 'node:fs';
-import { addSuiteMember, as, BASE, createTenant, deleteTenant, inTenant, itemsOf, NEW_PW, pageTab, U, uid } from './30-helpers';
+import { addSuiteMember, applyFilter, as, BASE, createTenant, deleteTenant, inTenant, itemsOf, NEW_PW, pageTab, U, uid } from './30-helpers';
 
 // SA — Painel Super Admin (doc 05 §8 e §9.2): guarda 404, painel, contas (busca/filtro/CSV/criação/suspensão/reativação),
 // impersonação somente leitura, exclusão com digitação do nome, planos, exceção de funcionalidade por escritório,
@@ -38,14 +38,16 @@ test('SA-11 usuário sem papel de plataforma recebe 404 em /superadmin (UI e API
   await s.ctx.close();
 });
 
-test('SA painel da plataforma carrega com indicadores e cartões', async () => {
+test('SA painel da plataforma carrega com os cartões de serviços, integrações, sistema e atividade', async () => {
   const errors: string[] = [];
   sa.page.on('pageerror', (e) => errors.push(e.message));
   await sa.page.goto('/superadmin');
   await expect(sa.page.getByRole('heading', { level: 1, name: 'Painel' })).toBeVisible();
-  const kpis = sa.page.getByRole('region', { name: 'Indicadores' });
-  for (const k of ['Escritórios ativos', 'Receita mensal recorrente', 'Inadimplência', 'Recebido no mês']) await expect(kpis.getByText(k, { exact: true })).toBeVisible();
-  for (const c of ['O que precisa de atenção', 'Resumo comercial', 'Serviços', 'Integrações', 'Versão e manutenção', 'Atividade recente']) await expect(sa.page.getByRole('heading', { name: c, exact: true })).toBeVisible();
+  for (const c of ['Serviços', 'Integrações', 'Sistema', 'Histórico de versões', 'Últimos erros']) await expect(sa.page.getByRole('heading', { name: c, exact: true })).toBeVisible();
+  // Os indicadores comerciais e os cartões de pendências, de resumo comercial e de versão e manutenção saíram do
+  // Painel; o cartão Sistema (área Operação) ficou no lugar do de versão e manutenção.
+  await expect(sa.page.getByRole('region', { name: 'Indicadores' })).toHaveCount(0);
+  for (const c of ['O que precisa de atenção', 'Resumo comercial', 'Versão e manutenção', 'Atividade recente']) await expect(sa.page.getByRole('heading', { name: c, exact: true })).toHaveCount(0);
   const d = await sa.api.json('/superadmin/dashboard');
   expect(d).toBeTruthy();
   expect(errors).toEqual([]);
@@ -55,16 +57,15 @@ test('SA contas: busca e filtro de situação na URL e EXPORTAR CSV com as linha
   const p = sa.page;
   await p.goto('/superadmin/accounts');
   await expect(p.getByRole('heading', { level: 1, name: 'Contas e usuários' })).toBeVisible();
-  await expect(pageTab(p, 'Contas e usuários', /^Escritórios/)).toHaveAttribute('aria-current', 'page');
+  await expect(pageTab(p, 'Contas e usuários', /^Escritórios/)).toHaveAttribute('aria-selected', 'true');
   const search = p.getByPlaceholder(/Nome, CPF\/CNPJ/);
   await search.fill(T.name);
   await search.press('Enter');
   await expect(p).toHaveURL(/[?&]q=/);
   await expect(p.getByRole('link', { name: T.name })).toBeVisible();
   await expect(p.getByRole('link', { name: 'Silva & Associados' })).toHaveCount(0);
-  // filtro de situação — "Ativos" exclui o escritório em avaliação; "Em avaliação" o mantém
-  await p.getByRole('button', { name: /^Situação:/ }).click();
-  await p.getByRole('menuitemradio', { name: /^Ativos/ }).click();
+  // filtro de situação (no botão único "Filtrar") — "Ativos" exclui o escritório em avaliação; "Em avaliação" o mantém
+  await applyFilter(p, 'Filtros dos escritórios', /^Ativos/);
   await expect(p).toHaveURL(/status=ACTIVE/);
   await expect(p.getByText('Nenhum escritório encontrado', { exact: true })).toBeVisible();
   await p.goto(`/superadmin/accounts?status=TRIAL&q=${encodeURIComponent(T.name)}`);

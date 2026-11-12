@@ -1,16 +1,15 @@
-import { FilterSearchInput } from '../../ui';
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { z } from 'zod';
-import { Icon, Autocomplete, Banner, Button, DateInput, Disclosure, Dropdown, Field, IconButton, Kpi, KpiRow, MoneyInput, Select, Sub, Textarea, Toolbar, useToast, type AcOption, COLUMN_WIDTH } from '@orvya/ui';
+import { Icon, Autocomplete, Banner, Button, DateInput, Disclosure, Dropdown, Field, FormModal, IconButton, Kpi, KpiRow, MoneyInput, Pagination, SearchBox, Select, Sub, Table, Textarea, Toolbar, useToast, type AcOption, COLUMN_WIDTH } from '@orvya/ui';
 import { DEFAULT_BILLING_TYPE, INVOICE_KIND_LABEL, INVOICE_STATUS_LABEL, invoiceCreateSchema } from '@orvya/shared';
 import { api, ApiError } from '@/lib/api';
 import { date, money, todayIso } from '@/lib/format';
 import { applyApiErrors, onInvalid } from '@/lib/forms';
-import { ActionModal, AdminTable, apiQuery, CsvButton, StatusBadge, TenantLink, useQueryFilters, useSaPerms, type AdminPage } from '../../ui';
+import { adminListing, apiQuery, CsvButton, StatusBadge, TenantLink, useQueryFilters, useSaPerms, type AdminPage } from '../../ui';
 import { InvoiceActionModal, invoiceMenu, type InvoiceAction } from '../../billing/InvoiceActions';
 import { BILLING_TYPE_OPTIONS, billingTypeLabel, INVOICE_BILLING_TYPE_OPTIONS, CopyButton, FilterItem, type Invoice } from '../../billing/shared';
 import { loadTenants } from '../../components/lookups';
@@ -44,6 +43,7 @@ export function InvoicesTab() {
 
   const statusOptions = useMemo(() => Object.entries(INVOICE_STATUS_LABEL).map(([value, label]) => ({ value, label })), []);
   const t = q.data?.totals;
+  const listing = adminListing(q, f, { title: 'Nenhuma cobrança emitida ainda.', illustration: 'invoice' });
 
   return (
     <>
@@ -78,7 +78,7 @@ export function InvoicesTab() {
         <FilterItem label="Tipo" width={150}>
           <Select aria-label="Tipo" placeholder="Todos" value={f.values.kind} onChange={(e) => f.set({ kind: e.target.value })} options={Object.entries(INVOICE_KIND_LABEL).map(([value, label]) => ({ value, label }))} />
         </FilterItem>
-        <FilterSearchInput inputLabel="Buscar" value={f.values.q} onCommit={(value) => f.set({ q: value })} />
+        <SearchBox type="search" inputLabel="Buscar cobranças" value={f.values.q} onCommit={(value) => f.set({ q: value })} />
         {f.hasFilters && (
           <Button variant="link" onClick={() => { setTenantOpt(null); f.clear(); }}>
             Limpar filtros
@@ -103,19 +103,18 @@ export function InvoicesTab() {
         </Toolbar>
       </Disclosure>
       {t && (
-        <div className="mb-5" aria-label="Totais das cobranças filtradas"><KpiRow>
+        <KpiRow label="Totais das cobranças filtradas" className="mb-5">
           <Kpi label="Total bruto" value={money(t.gross)} />
           <Kpi label="Total pago" value={money(t.paid)} />
           <Kpi label="Em aberto" value={money(t.open)} />
-        </KpiRow></div>
+        </KpiRow>
       )}
-      <AdminTable<Invoice>
+      <Table<Invoice>
         caption="Cobranças"
-        query={q}
-        filters={f}
+        {...listing.table}
         rowKey={(r) => r.id}
         onRowClick={(r) => navigate(invoicePath(r.id))}
-        emptyText="Nenhuma cobrança emitida ainda."
+        rowLabel={(r) => `Abrir cobrança: ${r.description ?? INVOICE_KIND_LABEL[r.kind]}${r.tenant ? ` · ${r.tenant.name}` : ''}`}
         columns={[
           { key: 'due', header: 'Vencimento', width: COLUMN_WIDTH.date, render: (r) => <span className={r.status === 'OVERDUE' ? 'text-destructive' : undefined}>{date(r.dueDate)}</span> },
           { key: 'tenant', header: 'Escritório', render: (r) => <TenantLink tenant={r.tenant} /> },
@@ -153,22 +152,23 @@ export function InvoicesTab() {
           <>
             {r.invoiceUrl && (
               <IconButton label="Abrir link da fatura" onClick={() => window.open(r.invoiceUrl!, '_blank', 'noopener')}>
-                <Icon name="open_in_new" size={16} />
+                <Icon name="open_in_new" />
               </IconButton>
             )}
             <CopyButton text={r.invoiceUrl} label="Copiar link" />
             <Dropdown
               align="end"
               trigger={(p) => (
-                <Button variant="ghost" aria-label="Mais ações" {...p} size="icon-sm">
-                  <Icon name="more_vert" size={16} />
-                </Button>
+                <IconButton label="Mais ações" {...p}>
+                  <Icon name="more_vert" />
+                </IconButton>
               )}
               items={[{ label: 'Abrir', onClick: () => navigate(invoicePath(r.id)) }, ...invoiceMenu(r, (a) => setAct({ inv: r, a }), { canBilling: perms.canBilling, mode })]}
             />
           </>
         )}
       />
+      {listing.pagination && <Pagination {...listing.pagination} />}
       <InvoiceActionModal invoice={act?.inv ?? null} action={act?.a ?? null} onClose={() => setAct(null)} />
       {creating && <NewInvoiceModal onClose={() => setCreating(false)} />}
     </>
@@ -217,7 +217,7 @@ function NewInvoiceModal({ onClose }: { onClose: () => void }) {
     },
   });
   return (
-    <ActionModal open onClose={onClose} title="Adicionar cobrança avulsa" risk="info" confirmLabel="Criar cobrança" loading={m.isPending} onConfirm={handleSubmit((v) => m.mutate(v), onInvalid(toast))} width={560}>
+    <FormModal open onClose={onClose} title="Adicionar cobrança avulsa" confirmLabel="Criar cobrança" loading={m.isPending} onConfirm={handleSubmit((v) => m.mutate(v), onInvalid(toast))} width={560}>
       {savedIntent && <p role="status">Retomando a emissão anterior. A mesma identificação será reutilizada para evitar duplicidade.</p>}
       <Field label="Escritório" required error={e.tenantId?.message}>
         <Autocomplete
@@ -246,6 +246,6 @@ function NewInvoiceModal({ onClose }: { onClose: () => void }) {
       <Field label="Descrição" required error={e.description?.message}>
         <Textarea aria-label="Descrição" maxLength={500} {...register('description')} invalid={!!e.description} />
       </Field>
-    </ActionModal>
+    </FormModal>
   );
 }

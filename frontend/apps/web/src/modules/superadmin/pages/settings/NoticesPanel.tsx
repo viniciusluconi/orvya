@@ -1,12 +1,12 @@
 import { BulkTable as Table } from '@/components/BulkTable';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Card, ColorInput, Disclosure, EmptyState, Field, Icon, IconButton, Select, Skeleton, Switch, TextInput, Textarea, useToast, type Column, COLUMN_WIDTH } from '@orvya/ui';
+import { Card, ColorInput, Disclosure, EmptyState, Field, FormModal, Icon, IconButton, Select, Skeleton, Switch, TextInput, Textarea, useToast, type Column, COLUMN_WIDTH } from '@orvya/ui';
 import { NOTICE_DEFAULTS, NOTICE_ICONS, noticeInputSchema, type NoticeInput, type PlatformNotice } from '@orvya/shared';
 import { NoticeBanner } from '@/components/GlobalNoticeBanner';
 import { api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
-import { ActionModal, ErrorCard, StatusBadge, useSaPerms } from '../../ui';
+import { ErrorCard, StatusBadge, useSaPerms } from '../../ui';
 import { localDateTime } from '../../format';
 
 import { AddButton } from '@/components/AddButton';
@@ -56,10 +56,10 @@ export function NoticesPanel() {
         </> : undefined} />
       )}
       {editing && <NoticeForm notice={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}
-      <ActionModal open={!!removing} onClose={() => setRemoving(null)} title="Excluir aviso?" risk="danger" confirmLabel="Excluir aviso" loading={remove.isPending} onConfirm={() => removing && remove.mutate(removing.id)}>
+      <FormModal open={!!removing} onClose={() => setRemoving(null)} title="Excluir aviso?" danger confirmLabel="Excluir aviso" loading={remove.isPending} onConfirm={() => removing && remove.mutate(removing.id)}>
         <p>O aviso deixará de aparecer para todos os usuários.</p>
         <p className="break-words text-muted-foreground">{removing?.text}</p>
-      </ActionModal>
+      </FormModal>
     </>
   );
 }
@@ -97,7 +97,7 @@ function NoticeForm({ notice, onClose }: { notice?: PlatformNotice; onClose: () 
     save.mutate(parsed.data);
   };
   return (
-    <ActionModal open onClose={onClose} title={notice ? 'Editar aviso' : 'Adicionar aviso'} risk="info" confirmLabel="Salvar aviso" loading={save.isPending} onConfirm={submit} width={760}>
+    <FormModal open onClose={onClose} title={notice ? 'Editar aviso' : 'Adicionar aviso'} confirmLabel="Salvar aviso" loading={save.isPending} onConfirm={submit} width={760}>
       <Field label="Texto do aviso" htmlFor="notice-text" required error={errors.text} hint="Até 300 caracteres. Prefira uma mensagem curta para a faixa de uma linha.">
         <Textarea id="notice-text" rows={2} maxLength={300} value={value.text} onChange={event => set({ text: event.target.value })} />
       </Field>
@@ -137,6 +137,6 @@ function NoticeForm({ notice, onClose }: { notice?: PlatformNotice; onClose: () 
         <p className="text-sm font-normal">Prévia do banner</p>
         <div className="overflow-hidden rounded-md border"><NoticeBanner notice={value} preview /></div>
       </div>
-    </ActionModal>
+    </FormModal>
   );
 }

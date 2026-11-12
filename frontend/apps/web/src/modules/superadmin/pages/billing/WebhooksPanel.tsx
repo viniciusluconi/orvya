@@ -1,10 +1,10 @@
 import { Tooltip, COLUMN_WIDTH } from '@orvya/ui';
 import { useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Icon, Button, Card, DateInput, DescriptionList, Disclosure, Modal, Select, Skeleton, Toolbar, useConfirm, useToast, type ToastResult } from '@orvya/ui';
+import { Icon, Button, Card, CodeBlock, DateInput, DescriptionList, Disclosure, Modal, Pagination, Select, Skeleton, Table, Toolbar, useConfirm, useToast, type ToastResult } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { dateTime, relative } from '@/lib/format';
-import { AdminTable, apiQuery, ErrorCard, StatusBadge, TenantLink, useOperationToast, useQueryFilters, useSaPerms, type AdminPage, type OperationTracking } from '../../ui';
+import { adminListing, apiQuery, ErrorCard, StatusBadge, TenantLink, useOperationToast, useQueryFilters, useSaPerms, type AdminPage, type OperationTracking } from '../../ui';
 import { FilterItem, WEBHOOK_EVENT_OPTIONS, webhookEventLabel } from '../../billing/shared';
 
 // Notificações de pagamento (webhooks do provedor) — doc 06 §A.9.5.
@@ -47,6 +47,7 @@ export function WebhooksPanel() {
   const query = apiQuery(rest);
   const q = useQuery({ queryKey: ['sa', 'webhooks', query], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<AdminPage<Evt>>('/superadmin/billing/webhook-events', query, { signal }), placeholderData: keepPreviousData, refetchInterval: query => query.state.data?.data.some(event => event.status === 'RECEIVED') ? 2000 : false });
   const health = useQuery({ queryKey: ['sa', 'asaas-status', 'webhook'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<Health>('/superadmin/billing/asaas/webhook-status', undefined, { signal }), retry: false });
+  const listing = adminListing(q, f, { title: 'Nenhuma notificação recebida ainda.', illustration: 'notifications' });
 
   // O reprocessamento devolve o evento já processado; se ainda estiver na fila, o mesmo aviso acompanha a situação.
   const [tracking, setTracking] = useState<OperationTracking | null>(null);
@@ -104,7 +105,7 @@ export function WebhooksPanel() {
     <>
       {perms.canBilling && <div className="mb-4 flex justify-end"><Button
               variant="outline"
-              icon={<Icon name="restart_alt" size={16} />}
+              icon={<Icon name="restart_alt" />}
               loading={reprocessAll.isPending}
               onClick={async () => {
                 if (await confirm({ title: 'Processar novamente as notificações com falha?', message: 'As notificações com falha que atendem aos filtros atuais serão processadas outra vez.', confirmLabel: 'Processar' })) reprocessAll.mutate();
@@ -164,13 +165,13 @@ export function WebhooksPanel() {
         </FilterItem>
         {f.hasFilters && <Button variant="link" onClick={f.clear}>Limpar filtros</Button>}
       </Toolbar>
-      <AdminTable<Evt>
+      <Table<Evt>
         caption="Notificações de pagamento"
-        query={q}
-        filters={f}
+        {...listing.table}
         rowKey={(r) => r.id}
         onRowClick={(r) => f.set({ eventId: r.id }, false)}
-        emptyText="Nenhuma notificação recebida ainda."
+        rowLabel={(r) => `Ver notificação: ${webhookEventLabel(r.eventType)} de ${dateTime(r.receivedAt)}`}
+        actionsVisibility="always"
         columns={[
           { key: 'at', header: 'Recebido em', width: COLUMN_WIDTH.dateTime, render: (r) => dateTime(r.receivedAt) },
           { key: 'scope', header: 'Origem', width: COLUMN_WIDTH.short, render: (r) => (r.scope === 'PLATFORM' ? 'Plataforma' : r.tenant ? <TenantLink tenant={r.tenant} /> : 'Escritório') },
@@ -187,6 +188,7 @@ export function WebhooksPanel() {
           ) : null
         }
       />
+      {listing.pagination && <Pagination {...listing.pagination} />}
       {eventId && <EventModal id={eventId} onClose={() => f.set({ eventId: null }, false)} onReprocess={(id) => reprocess.mutate(id)} canBilling={perms.canBilling} pending={reprocess.isPending} />}
     </>
   );
@@ -229,9 +231,7 @@ function EventModal({ id, onClose, onReprocess, canBilling, pending }: { id: str
           />
           {e.error && <p className="m-0 whitespace-pre-wrap text-destructive">{e.error}</p>}
           <Disclosure title="Conteúdo recebido (detalhes técnicos)">
-            <pre className="m-0 max-h-90 overflow-auto rounded-md bg-muted p-4 text-sm" tabIndex={0}>
-              {JSON.stringify(e.payload, null, 2)}
-            </pre>
+            <CodeBlock label="Conteúdo recebido" className="max-h-90">{JSON.stringify(e.payload, null, 2)}</CodeBlock>
           </Disclosure>
         </div>
       ) : null}

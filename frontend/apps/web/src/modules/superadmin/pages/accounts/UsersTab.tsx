@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Badge, Button, type MenuItem } from '@orvya/ui';
+import { Avatar, Badge, BulkBar, Button, Chip, EmptyState, FilterButton, FilterChips, Pagination, SearchBox, Table, Toolbar, type Column, type FilterGroup, type MenuItem } from '@orvya/ui';
 import { PLATFORM_ROLE_LABEL } from '@orvya/shared';
 import { api } from '@/lib/api';
 import { date, relative, time } from '@/lib/format';
-import { CsvButton, useSaPerms, type AdminPage } from '../../ui';
+import { CsvButton, ErrorCard, useSaPerms, type AdminPage } from '../../ui';
 import { accountsPath, officePath, userPath } from '../../paths';
-import { BulkBar, ClearFilters, DataTable, FilterBar, FilterMenu, FilterPill, InitialsAvatar, SearchInput, TablePagination, ToneBadge, useListParams, type DataColumn } from '../../kit';
+import { useListParams } from '../../kit';
 import { UserBulkModal, type UserBulk } from './bulk';
 import type { AccountsStats } from './AccountsPage';
 
@@ -25,9 +25,9 @@ export interface UserRow {
 
 /** Situação da pessoa: inativa, bloqueada por tentativas de login ou ativa. */
 export function UserStatusBadge({ u }: { u: Pick<UserRow, 'isActive' | 'lockedUntil'> }) {
-  if (!u.isActive) return <ToneBadge tone="danger">Inativo</ToneBadge>;
-  if (u.lockedUntil && new Date(u.lockedUntil) > new Date()) return <ToneBadge tone="warning">Bloqueado até {time(u.lockedUntil)}</ToneBadge>;
-  return <ToneBadge tone="success">Ativo</ToneBadge>;
+  if (!u.isActive) return <Badge tone="danger">Inativo</Badge>;
+  if (u.lockedUntil && new Date(u.lockedUntil) > new Date()) return <Badge tone="warning">Bloqueado até {time(u.lockedUntil)}</Badge>;
+  return <Badge tone="success">Ativo</Badge>;
 }
 
 const FILTERS = ['q', 'status', 'role', 'tenantId', 'tenantName'] as const;
@@ -54,12 +54,24 @@ export function UsersTab({ stats }: { stats?: AccountsStats }) {
     placeholderData: keepPreviousData,
   });
   const u = stats?.users;
-  const columns: DataColumn<UserRow>[] = [
+  const filterGroups: FilterGroup[] = [
+    {
+      key: 'status', title: 'Situação', allLabel: 'Todas as situações',
+      options: [
+        { value: 'ACTIVE', label: 'Ativos', count: u?.active },
+        { value: 'LOCKED', label: 'Bloqueados', count: u?.locked },
+        { value: 'INACTIVE', label: 'Inativos', count: u?.inactive },
+        { value: 'neverLoggedIn', label: 'Nunca acessaram', count: u?.neverLoggedIn },
+      ],
+    },
+    { key: 'role', title: 'Acesso ao painel', multiple: true, options: Object.entries(PLATFORM_ROLE_LABEL).map(([value, label]) => ({ value, label })) },
+  ];
+  const columns: Column<UserRow>[] = [
     {
       key: 'name', header: 'Usuário', sortKey: 'name',
       render: (row) => (
-        <div className="flex min-w-56 items-center gap-3">
-          <InitialsAvatar name={row.name} />
+        <div className="flex items-center gap-3 lg:min-w-56">
+          <Avatar name={row.name} decorative />
           <div className="min-w-0">
             <Link to={userPath(row.id)} className="font-semibold text-foreground no-underline hover:underline">{row.name}</Link>
             <p className="m-0 truncate text-xs text-muted-foreground">{row.email}</p>
@@ -90,50 +102,41 @@ export function UsersTab({ stats }: { stats?: AccountsStats }) {
   ];
   return (
     <>
-      <FilterBar>
-        <SearchInput value={list.filters.q} placeholder="Nome ou e-mail" onChange={(value) => { setSelected([]); list.setFilter({ q: value }); }} />
-        <FilterMenu
-          label="Situação"
-          value={status}
-          placeholder="Todas as situações"
-          allLabel="Todas as situações"
-          options={[
-            { value: 'ACTIVE', label: 'Ativos', count: u?.active },
-            { value: 'LOCKED', label: 'Bloqueados', count: u?.locked },
-            { value: 'INACTIVE', label: 'Inativos', count: u?.inactive },
-            { value: 'neverLoggedIn', label: 'Nunca acessaram', count: u?.neverLoggedIn },
-          ]}
-          onChange={(value) => { setSelected([]); list.setFilter({ status: value }); }}
-        />
-        <FilterMenu label="Acesso ao painel" multiple value={list.filters.role} options={Object.entries(PLATFORM_ROLE_LABEL).map(([value, label]) => ({ value, label }))} onChange={(value) => list.setFilter({ role: value })} />
-        {list.filters.tenantId && <FilterPill label="Escritório" value={tenantName || 'selecionado'} onRemove={() => list.setFilter({ tenantId: null, tenantName: null })} />}
-        <ClearFilters visible={list.hasFilters} onClear={() => { setSelected([]); list.clear(); }} />
+      <Toolbar>
+        <FilterButton title="Filtros dos usuários" groups={filterGroups} value={list.filters} onApply={(next) => { setSelected([]); list.setFilter(next); }} />
+        <SearchBox type="search" autoComplete="off" inputLabel="Nome ou e-mail" placeholder="Nome ou e-mail" value={list.filters.q} minLength={2} onCommit={(value) => { setSelected([]); list.setFilter({ q: value }); }} />
+        {list.hasFilters && <Button variant="link" size="sm" onClick={() => { setSelected([]); list.clear(); }}>Limpar filtros</Button>}
         <div className="ml-auto"><CsvButton path="/superadmin/users/export.csv" query={query} name="usuarios" /></div>
-      </FilterBar>
+      </Toolbar>
+      <FilterChips className="-mt-2 mb-4" groups={filterGroups} value={list.filters} onRemove={(key) => { setSelected([]); list.setFilter({ [key]: null }); }}>
+        {list.filters.tenantId && <Chip filter onRemove={() => list.setFilter({ tenantId: null, tenantName: null })}>{`Escritório: ${tenantName || 'selecionado'}`}</Chip>}
+      </FilterChips>
       <BulkBar count={selected.length} onClear={() => setSelected([])}>
         <Button size="sm" variant="outline" onClick={() => setBulk('revoke-sessions')}>Encerrar sessões</Button>
         <Button size="sm" variant="outline" onClick={() => setBulk('unlock')}>Desbloquear</Button>
         <Button size="sm" variant="outline" onClick={() => setBulk('password-reset')}>Enviar redefinição de senha</Button>
       </BulkBar>
-      <DataTable
+      <Table
         caption="Usuários"
         columns={columns}
-        rows={q.data?.data}
+        rows={q.data?.data ?? []}
         rowKey={(row) => row.id}
-        loading={q.isLoading}
+        loading={!q.data && !q.isError}
         refreshing={q.isPlaceholderData}
-        error={q.error}
-        onRetry={q.refetch}
+        error={q.isError && !q.data ? <ErrorCard error={q.error} onRetry={q.refetch} /> : undefined}
         sort={list.sort}
         onSort={list.setSort}
-        selection={perms.canWrite ? { selected, onChange: setSelected, rowLabel: (row) => row.name } : undefined}
+        selectable={perms.canWrite}
+        selected={selected}
+        onSelectedChange={setSelected}
+        getRowLabel={(row) => row.name}
         rowMenu={menu}
         rowMenuLabel={(row) => `Ações para ${row.name}`}
         empty={list.hasFilters
-          ? { title: 'Nenhum usuário encontrado', description: 'Ajuste a busca ou os filtros.' }
-          : { title: 'Nenhum usuário cadastrado', description: 'As pessoas aparecem aqui quando são convidadas para um escritório.', action: <Link to={accountsPath('offices')}>Ver escritórios</Link> }}
+          ? <EmptyState compact illustration="filter" title="Nenhum usuário encontrado" description="Ajuste a busca ou os filtros." />
+          : <EmptyState compact illustration="team" title="Nenhum usuário cadastrado" description="As pessoas aparecem aqui quando são convidadas para um escritório." action={<Link to={accountsPath('offices')}>Ver escritórios</Link>} />}
       />
-      {q.data && <TablePagination page={q.data.page} pageSize={q.data.pageSize} total={q.data.total} onPage={list.setPage} onPageSize={list.setPageSize} />}
+      {q.data && <Pagination page={q.data.page} pageSize={q.data.pageSize} total={q.data.total} onPage={list.setPage} onPageSize={list.setPageSize} />}
       {bulk && <UserBulkModal action={bulk} ids={selected} onClose={() => setBulk(null)} onDone={() => setSelected([])} />}
     </>
   );

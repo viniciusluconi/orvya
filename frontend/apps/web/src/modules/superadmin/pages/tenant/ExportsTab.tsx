@@ -55,7 +55,7 @@ export function ExportsTab({ t, onRequest }: { t: TenantDetail; onRequest: () =>
           rowKey={(e) => e.id}
           actions={(e) =>
             perms.canWrite && e.status === 'DONE' && (!e.expiresAt || new Date(e.expiresAt) > new Date()) ? (
-              <Button variant="link" size="sm" icon={<Icon name="download" size={14} />} onClick={() => toast.promise(api.download(`/superadmin/exports/${e.id}/download`, undefined, `orvya-export-${t.slug}.zip`), { loading: 'Preparando o download da exportação…', success: 'Exportação baixada.' }).catch(() => undefined)}>
+              <Button variant="link" size="sm" icon={<Icon name="download" />} onClick={() => toast.promise(api.download(`/superadmin/exports/${e.id}/download`, undefined, `orvya-export-${t.slug}.zip`), { loading: 'Preparando o download da exportação…', success: 'Exportação baixada.' }).catch(() => undefined)}>
                 Baixar
               </Button>
             ) : null

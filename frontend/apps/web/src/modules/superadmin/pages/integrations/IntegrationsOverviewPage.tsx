@@ -1,13 +1,13 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useToast, type MenuItem } from '@orvya/ui';
+import { Badge, EmptyState, EntityIcon, Kpi, KpiRow, PageHeader, Table, useToast, type Column, type MenuItem } from '@orvya/ui';
 import { BanknoteIcon, CalculatorIcon, CircleAlertIcon, CircleCheckIcon, CloudIcon, GavelIcon, GithubIcon, KeyRoundIcon, MailIcon, MessageSquareIcon, Sparkles, WalletIcon } from './icons';
 import { api, errorMessage } from '@/lib/api';
 import { dateTime, relative } from '@/lib/format';
-import { useSaPerms } from '../../ui';
+import { ErrorCard, useSaPerms } from '../../ui';
 import { integrationPath } from '../../paths';
-import { AdminPageHeader, DataTable, Footnote, IconCircle, StatCard, StatGrid, ToneBadge, type DataColumn } from '../../kit';
+import { Footnote, ToneBadge } from '../../kit';
 import { ReviewDrawer } from '../features/ReviewDrawer';
 import { StartReviewButton } from '../features/ReviewsTab';
 import { REVIEW_STATUS_LABEL, REVIEW_STATUS_TONE, type ReviewCatalog } from '../features/reviewTypes';
@@ -70,12 +70,12 @@ export default function IntegrationsOverviewPage() {
   const errors = items.filter((i) => i.state === 'error').length;
   const env = items.filter((i) => i.source === 'env').length;
   const lastTest = items.map((i) => i.lastTest?.at).filter((at): at is string => !!at).sort().at(-1);
-  const columns: DataColumn<IntegrationSummary>[] = [
+  const columns: Column<IntegrationSummary>[] = [
     {
       key: 'name', header: 'Integração',
       render: (i) => (
-        <Link to={integrationPath(i.key)} className="flex min-w-64 items-center gap-3 text-foreground no-underline">
-          <IconCircle active={i.state !== 'off'}>{INTEGRATION_ICON[i.key]}</IconCircle>
+        <Link to={integrationPath(i.key)} className="flex items-center gap-3 text-foreground no-underline lg:min-w-64">
+          <EntityIcon active={i.state !== 'off'}>{INTEGRATION_ICON[i.key]}</EntityIcon>
           <span className="min-w-0">
             <span className="block font-semibold hover:underline">{i.name}</span>
             <span className="block max-w-md truncate text-xs text-muted-foreground">{i.description}</span>
@@ -83,7 +83,7 @@ export default function IntegrationsOverviewPage() {
         </Link>
       ),
     },
-    { key: 'state', header: 'Situação', render: (i) => <span><ToneBadge tone={STATE_TONE[i.state]}>{i.stateLabel}</ToneBadge>{i.detail && <span className="mt-0.5 block max-w-56 truncate text-xs text-muted-foreground">{i.detail}</span>}</span> },
+    { key: 'state', header: 'Situação', render: (i) => <span><Badge tone={STATE_TONE[i.state]}>{i.stateLabel}</Badge>{i.detail && <span className="mt-0.5 block max-w-56 truncate text-xs text-muted-foreground">{i.detail}</span>}</span> },
     { key: 'source', header: 'Fonte', render: (i) => <span className="text-sm">{i.sourceLabel}</span> },
     { key: 'lastTest', header: 'Último teste', render: (i) => i.lastTest ? <span className="whitespace-nowrap"><span className={i.lastTest.ok ? 'text-success' : 'text-destructive'}>{i.lastTest.ok ? 'Aprovado' : 'Falhou'}</span><span className="block text-xs text-muted-foreground">{relative(i.lastTest.at)}</span></span> : <span className="text-muted-foreground">{i.testable ? 'Nunca testada' : '—'}</span> },
     {
@@ -107,24 +107,23 @@ export default function IntegrationsOverviewPage() {
   };
   return (
     <>
-      <AdminPageHeader title="Integrações" subtitle="Serviços externos usados pelo Orvya: situação, fonte da configuração e último teste." />
-      <StatGrid>
-        <StatCard label="Integrações ativas" loading={q.isLoading} tone="accent" value={`${active} de ${items.length}`} detail={`${items.filter((i) => i.state === 'untested').length} ainda sem teste`} />
-        <StatCard label="Com erro" loading={q.isLoading} tone={errors ? 'danger' : 'success'} icon={errors ? <CircleAlertIcon /> : <CircleCheckIcon />} value={errors} detail={errors ? 'abra a integração para ver a mensagem' : 'nenhuma falha no último teste'} />
-        <StatCard label="Definidas no servidor" loading={q.isLoading} value={env} detail="pelo arquivo .env, que tem prioridade" />
-        <StatCard label="Último teste" loading={q.isLoading} value={lastTest ? relative(lastTest) : '—'} detail={lastTest ? dateTime(lastTest) : 'nenhum teste registrado'} />
-      </StatGrid>
-      <DataTable
+      <PageHeader title="Integrações" subtitle="Serviços externos usados pelo Orvya: situação, fonte da configuração e último teste." />
+      <KpiRow label="Indicadores" className="mb-6">
+        <Kpi label="Integrações ativas" loading={q.isLoading} tone="accent" value={`${active} de ${items.length}`} hint={`${items.filter((i) => i.state === 'untested').length} ainda sem teste`} />
+        <Kpi label="Com erro" loading={q.isLoading} tone={errors ? 'danger' : 'success'} icon={errors ? <CircleAlertIcon /> : <CircleCheckIcon />} value={errors} hint={errors ? 'abra a integração para ver a mensagem' : 'nenhuma falha no último teste'} />
+        <Kpi label="Definidas no servidor" loading={q.isLoading} value={env} hint="pelo arquivo .env, que tem prioridade" />
+        <Kpi label="Último teste" loading={q.isLoading} value={lastTest ? relative(lastTest) : '—'} hint={lastTest ? dateTime(lastTest) : 'nenhum teste registrado'} />
+      </KpiRow>
+      <Table
         caption="Integrações"
         columns={columns}
-        rows={q.data?.items}
+        rows={items}
         rowKey={(i) => i.key}
         loading={q.isLoading}
-        error={q.error}
-        onRetry={q.refetch}
+        error={q.isError && !q.data ? <ErrorCard error={q.error} onRetry={q.refetch} /> : undefined}
         rowMenu={menu}
         rowMenuLabel={(i) => `Ações para ${i.name}`}
-        empty={{ title: 'Nenhuma integração disponível', description: 'Seu acesso não inclui as áreas de integrações.' }}
+        empty={<EmptyState compact illustration="lock" title="Nenhuma integração disponível" description="Seu acesso não inclui as áreas de integrações." />}
       />
       <Footnote>
         Credenciais ficam cifradas no banco e aparecem mascaradas. Quando a mesma configuração existe no arquivo .env do servidor, vale a regra de cada integração (indicada na coluna Fonte e no detalhe).

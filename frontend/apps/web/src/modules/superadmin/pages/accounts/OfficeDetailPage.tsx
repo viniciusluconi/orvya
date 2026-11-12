@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge, Banner, Button, Skeleton } from '@orvya/ui';
+import { BackLink, Badge, Banner, Button, EntityIcon, PageHeader, RowMenu, Skeleton, Tabs } from '@orvya/ui';
 import { Building2Icon, LogIn, Pencil } from '@orvya/ui/icons';
 import { formatCpfCnpj, SUSPEND_REASON_LABEL } from '@orvya/shared';
 import { date, dateTime } from '@/lib/format';
@@ -14,7 +14,7 @@ import { TenantActionModal, useExportTracker, type TenantDetail, type TenantModa
 import { TenantStatusBadge } from '../../components/tenant';
 import { cycleLabel } from '../../format';
 import { accountsPath, type OfficeTab } from '../../paths';
-import { BackLink, DetailHeader, IconCircle, PageTabs, RowMenu, useUrlTab } from '../../kit';
+import { useUrlTab } from '../../kit';
 import { OverviewTab } from '../tenant/OverviewTab';
 import { MembersTab } from '../tenant/MembersTab';
 import { BillingTab } from '../tenant/BillingTab';
@@ -84,17 +84,17 @@ export default function OfficeDetailPage() {
   ].filter(Boolean).join(' · ');
   return (
     <>
-      <BackLink to={accountsPath('offices')} label="Contas e usuários" />
       {unavailable && <div className="mb-4"><Banner tone="warning">{unavailable}</Banner></div>}
-      <DetailHeader
-        media={<IconCircle size="lg" active={!deleted}><Building2Icon /></IconCircle>}
+      <PageHeader
+        back={<BackLink to={accountsPath('offices')} label="Contas e usuários" />}
+        media={<EntityIcon size="lg" active={!deleted}><Building2Icon /></EntityIcon>}
         title={t.name}
         badges={<>
           <TenantStatusBadge t={t} />
           {s && <Badge tone="info">{s.plan.name} · {cycleLabel(s.cycle).toLowerCase()}</Badge>}
           {s?.isComplimentary && <Badge tone="neutral">Cortesia</Badge>}
         </>}
-        meta={meta}
+        subtitle={meta}
         alert={deleted
           ? `Excluído em ${dateTime(t.deletedAt)}. ${t.purgedAt ? `Exclusão definitiva concluída em ${dateTime(t.purgedAt)}.` : 'Exclusão definitiva pendente.'}`
           : t.status === 'SUSPENDED'
@@ -107,11 +107,12 @@ export default function OfficeDetailPage() {
           {(perms.canWrite || perms.canBilling) && <RowMenu items={menu} label="Mais ações" />}
         </>}
       />
-      <PageTabs<OfficeTab>
-        label="Seções do escritório"
+      <Tabs<OfficeTab>
+        ariaLabel="Seções do escritório"
+        className="mb-5"
         value={tab}
         onChange={setTab}
-        tabs={[
+        items={[
           { key: 'overview', label: 'Visão geral' },
           { key: 'members', label: 'Membros', count: t.activeMembers },
           { key: 'plan', label: 'Plano e limites' },

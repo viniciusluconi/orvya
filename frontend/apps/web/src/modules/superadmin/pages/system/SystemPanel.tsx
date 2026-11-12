@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge, Banner, Button, Dropdown, Skeleton, useConfirm, useToast, type BadgeTone } from '@orvya/ui';
+import { Badge, Banner, Button, Card, CodeBlock, DescriptionList, Dropdown, Skeleton, useConfirm, useToast, type BadgeTone } from '@orvya/ui';
+import { cn } from '@orvya/ui/lib/utils';
 import { ChevronDown } from '@orvya/ui/icons';
 import { api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { ErrorCard, useSaPerms } from '../../ui';
 import { settingsPath } from '../../paths';
-import { AdminCard, KeyValues } from '../../kit';
 import { ReleaseDrawer } from './ReleaseDrawer';
 import type { Release, ReleaseStatus, ReleaseStatusResponse, SystemPanelData } from './types';
 
@@ -15,8 +15,8 @@ export const RELEASE_TONE: Record<ReleaseStatus, BadgeTone> = { PENDING: 'info',
 
 const LIMIT = 5;
 
-function LogBox({ log, className = 'max-h-64' }: { log: string; className?: string }) {
-  return <pre className={`m-0 mt-2 overflow-auto rounded-md bg-neutral-950 p-3 text-[11px] leading-relaxed text-neutral-100 ${className}`}>{log}</pre>;
+function LogBox({ log, className }: { log: string; className?: string }) {
+  return <CodeBlock variant="terminal" label="Registro da troca de versão" className={cn('mt-2', className)}>{log}</CodeBlock>;
 }
 
 /**
@@ -63,32 +63,33 @@ function ActiveRelease({ release, onFinished, onCancel, canWrite }: { release: R
   );
 }
 
+/** Dados de `/superadmin/system`, compartilhados pelo cartão Sistema e pelos erros e versões (uma consulta só). */
+function useSystemData() {
+  return useQuery({ queryKey: ['sa', 'system'], queryFn: ({ signal }) => api.get<SystemPanelData>('/superadmin/system', undefined, { signal }), refetchInterval: 60_000 });
+}
+
+function useRefreshSystem() {
+  const qc = useQueryClient();
+  return () => { void qc.invalidateQueries({ queryKey: ['sa', 'system'] }); void qc.invalidateQueries({ queryKey: ['sa', 'dashboard'] }); };
+}
+
 /**
- * Sistema no Painel (área Operação): versão e ambiente, ações predefinidas (sem terminal), troca de versão com
- * acompanhamento ao vivo, últimos erros e histórico de versões.
+ * Cartão Sistema do Painel (área Operação): versão e ambiente, ações predefinidas (sem terminal) e troca de versão com
+ * acompanhamento ao vivo. Fica na grade dos cartões do Painel, no lugar do antigo "Versão e manutenção".
  */
-export function SystemPanel() {
+export function SystemCard() {
   const perms = useSaPerms();
   const toast = useToast();
   const confirm = useConfirm();
-  const qc = useQueryClient();
+  const refresh = useRefreshSystem();
   const [releaseOpen, setReleaseOpen] = useState(false);
-  const [allErrors, setAllErrors] = useState(false);
-  const [allReleases, setAllReleases] = useState(false);
-  const [expanded, setExpanded] = useState<string | null>(null);
-  const q = useQuery({ queryKey: ['sa', 'system'], queryFn: ({ signal }) => api.get<SystemPanelData>('/superadmin/system', undefined, { signal }), refetchInterval: 60_000 });
-  const refresh = () => { void qc.invalidateQueries({ queryKey: ['sa', 'system'] }); void qc.invalidateQueries({ queryKey: ['sa', 'dashboard'] }); };
+  const q = useSystemData();
   const canWrite = perms.canWrite;
   const action = useMutation({
     mutationFn: (key: string) => api.post<{ message: string }>(`/superadmin/system/actions/${key}`),
     onMutate: () => toast.loading('Executando…'),
     onSuccess: (r, _v, id) => { toast.success(r.message, { id }); refresh(); },
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
-  });
-  const clearErrors = useMutation({
-    mutationFn: () => api.del('/superadmin/system/errors'),
-    onSuccess: () => { toast.success('Lista de erros limpa.'); refresh(); },
-    onError: (e) => toast.error(errorMessage(e)),
   });
   const cancel = useMutation({
     mutationFn: (id: string) => api.post(`/superadmin/system/releases/${id}/cancel`),
@@ -98,8 +99,6 @@ export function SystemPanel() {
   if (q.isError) return <ErrorCard error={q.error} onRetry={q.refetch} />;
   const d = q.data;
   if (!d) return <Skeleton height={220} />;
-  const errors = allErrors ? d.errors : d.errors.slice(0, LIMIT);
-  const releases = allReleases ? d.releases : d.releases.slice(0, LIMIT);
   const runAction = async (key: string, label: string) => {
     const messages: Record<string, string> = {
       'clear-cache': 'Limpa os caches de configuração, rotas e visões e o cache da aplicação. As sessões e as filas não são afetadas.',
@@ -109,70 +108,105 @@ export function SystemPanel() {
     if (await confirm({ title: `${label}?`, message: messages[key], confirmLabel: label })) action.mutate(key);
   };
   return (
-    <section className="mt-6 space-y-6" aria-label="Sistema">
-      <div className="grid items-start gap-6 xl:grid-cols-2">
-        <AdminCard
-          title="Sistema"
-          flush
-          actions={canWrite ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <Dropdown
-                align="end"
-                items={d.actions.map((a) => ({ label: a.label, onClick: () => void runAction(a.key, a.label), disabled: action.isPending }))}
-                trigger={(props) => <Button size="sm" variant="outline" {...props}>Ações <ChevronDown size={14} aria-hidden /></Button>}
-              />
-              <Button size="sm" disabled={!!d.active} onClick={() => setReleaseOpen(true)}>Alterar versão</Button>
-            </div>
-          ) : undefined}
-        >
-          {(!d.deployAgent || d.active) && (
-            <div className="space-y-3 border-b border-border p-5">
-              {!d.deployAgent && (
-                <Banner tone="warning" title="Agente de troca de versão não instalado">
-                  No servidor, rode uma vez como root, na pasta da instalação: <code>sudo scripts/install-host-agents.sh</code>. Sem ele, os pedidos de versão ficam aguardando.
-                </Banner>
-              )}
-              {d.active && <ActiveRelease key={d.active.id} release={d.active} canWrite={canWrite} onFinished={refresh} onCancel={() => cancel.mutate(d.active!.id)} />}
-            </div>
-          )}
-          <KeyValues divided items={[
-            ['Versão em execução', <strong key="v">{d.version.current}</strong>],
-            ['Commit', d.version.gitSha ? <code key="c" className="text-xs">{d.version.gitSha}</code> : '—'],
-            ['Ambiente', d.version.environment + (d.version.debug ? ' · depuração ligada' : '')],
-            ['Laravel / PHP', `${d.version.laravel} / ${d.version.php}`],
-            ['Servidor', <Link key="s" to={settingsPath('server')} className="text-primary-text">Detalhes da VPS</Link>],
-          ]} />
-        </AdminCard>
+    <>
+      <Card
+        title="Sistema"
+        flush
+        action={canWrite ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <Dropdown
+              align="end"
+              items={d.actions.map((a) => ({ label: a.label, onClick: () => void runAction(a.key, a.label), disabled: action.isPending }))}
+              trigger={(props) => <Button size="sm" variant="outline" {...props}>Ações <ChevronDown aria-hidden /></Button>}
+            />
+            <Button size="sm" disabled={!!d.active} onClick={() => setReleaseOpen(true)}>Alterar versão</Button>
+          </div>
+        ) : undefined}
+      >
+        {(!d.deployAgent || d.active) && (
+          <div className="space-y-3 border-b border-border p-5">
+            {!d.deployAgent && (
+              <Banner tone="warning" title="Agente de troca de versão não instalado">
+                No servidor, rode uma vez como root, na pasta da instalação: <code>sudo scripts/install-host-agents.sh</code>. Sem ele, os pedidos de versão ficam aguardando.
+              </Banner>
+            )}
+            {d.active && <ActiveRelease key={d.active.id} release={d.active} canWrite={canWrite} onFinished={refresh} onCancel={() => cancel.mutate(d.active!.id)} />}
+          </div>
+        )}
+        <DescriptionList inline divided items={[
+          ['Versão em execução', <strong key="v">{d.version.current}</strong>],
+          ['Commit', d.version.gitSha ? <code key="c" className="text-xs">{d.version.gitSha}</code> : '—'],
+          ['Ambiente', d.version.environment + (d.version.debug ? ' · depuração ligada' : '')],
+          ['Laravel / PHP', `${d.version.laravel} / ${d.version.php}`],
+          ['Servidor', <Link key="s" to={settingsPath('server')} className="text-primary-text">Detalhes da VPS</Link>],
+        ]} />
+      </Card>
+      {releaseOpen && <ReleaseDrawer data={d} onClose={() => setReleaseOpen(false)} onRequested={() => { setReleaseOpen(false); refresh(); }} />}
+    </>
+  );
+}
 
-        <AdminCard
-          title="Últimos erros"
-          flush
-          actions={d.errors.length ? (
-            <div className="flex items-center gap-4 text-sm">
-              {d.errors.length > LIMIT && <button type="button" className="text-primary-text hover:underline" onClick={() => setAllErrors(!allErrors)}>{allErrors ? 'Mostrar menos' : `Ver todos (${d.errors.length})`}</button>}
-              {canWrite && <button type="button" className="text-destructive hover:underline" onClick={async () => { if (await confirm({ title: 'Limpar a lista de erros?', message: 'Os registros continuam na saída dos contêineres (docker compose logs).', confirmLabel: 'Limpar', danger: true })) clearErrors.mutate(); }}>Limpar</button>}
-            </div>
-          ) : undefined}
-        >
-          {d.errors.length ? (
-            <ul className="m-0 list-none divide-y divide-border p-0 text-xs">
-              {errors.map((e, i) => (
-                <li key={`${e.at}-${i}`} className="px-5 py-2.5">
-                  <span className="text-muted-foreground">{dateTime(e.at)}</span>{' '}
-                  <strong className="text-destructive">{e.level}</strong>{' '}
-                  <span className="break-words">{e.message}</span>
-                  {e.exception && <span className="block text-muted-foreground">{e.exception}</span>}
-                </li>
-              ))}
-            </ul>
-          ) : <p className="m-0 px-5 py-4 text-sm text-muted-foreground">Nenhum erro registrado.</p>}
-        </AdminCard>
-      </div>
+/** Últimos erros no Painel (área Operação), logo abaixo do cartão Serviços. */
+export function SystemPanel() {
+  const perms = useSaPerms();
+  const toast = useToast();
+  const confirm = useConfirm();
+  const refresh = useRefreshSystem();
+  const [allErrors, setAllErrors] = useState(false);
+  const q = useSystemData();
+  const canWrite = perms.canWrite;
+  const clearErrors = useMutation({
+    mutationFn: () => api.del('/superadmin/system/errors'),
+    onSuccess: () => { toast.success('Lista de erros limpa.'); refresh(); },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  if (q.isError) return <ErrorCard error={q.error} onRetry={q.refetch} />;
+  const d = q.data;
+  if (!d) return <Skeleton height={220} />;
+  const errors = allErrors ? d.errors : d.errors.slice(0, LIMIT);
+  return (
+    <div className="min-w-0">
+      <Card
+        title="Últimos erros"
+        flush
+        action={d.errors.length ? (
+          <div className="flex items-center gap-4 text-sm">
+            {d.errors.length > LIMIT && <Button variant="link" size="sm" onClick={() => setAllErrors(!allErrors)}>{allErrors ? 'Mostrar menos' : `Ver todos (${d.errors.length})`}</Button>}
+            {canWrite && <Button variant="link" size="sm" className="text-destructive" onClick={async () => { if (await confirm({ title: 'Limpar a lista de erros?', message: 'Os registros continuam na saída dos contêineres (docker compose logs).', confirmLabel: 'Limpar', danger: true })) clearErrors.mutate(); }}>Limpar</Button>}
+          </div>
+        ) : undefined}
+      >
+        {d.errors.length ? (
+          <ul className="m-0 list-none divide-y divide-border p-0 text-xs">
+            {errors.map((e, i) => (
+              <li key={`${e.at}-${i}`} className="px-5 py-2.5">
+                <span className="text-muted-foreground">{dateTime(e.at)}</span>{' '}
+                <strong className="text-destructive">{e.level}</strong>{' '}
+                <span className="break-words">{e.message}</span>
+                {e.exception && <span className="block text-muted-foreground">{e.exception}</span>}
+              </li>
+            ))}
+          </ul>
+        ) : <p className="m-0 px-5 py-4 text-sm text-muted-foreground">Nenhum erro registrado.</p>}
+      </Card>
+    </div>
+  );
+}
 
-      <AdminCard
+/** Histórico de versões no Painel (área Operação), logo abaixo do cartão Sistema. */
+export function ReleaseHistory() {
+  const [allReleases, setAllReleases] = useState(false);
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const q = useSystemData();
+  if (q.isError) return <ErrorCard error={q.error} onRetry={q.refetch} />;
+  const d = q.data;
+  if (!d) return <Skeleton height={160} />;
+  const releases = allReleases ? d.releases : d.releases.slice(0, LIMIT);
+  return (
+      <Card
         title="Histórico de versões"
         flush
-        actions={d.releases.length > LIMIT ? <button type="button" className="text-sm text-primary-text hover:underline" onClick={() => setAllReleases(!allReleases)}>{allReleases ? 'Mostrar menos' : `Ver todas (${d.releases.length})`}</button> : undefined}
+        action={d.releases.length > LIMIT ? <Button variant="link" size="sm" onClick={() => setAllReleases(!allReleases)}>{allReleases ? 'Mostrar menos' : `Ver todas (${d.releases.length})`}</Button> : undefined}
       >
         {d.releases.length ? (
           <ul className="m-0 list-none divide-y divide-border p-0 text-sm">
@@ -183,7 +217,7 @@ export function SystemPanel() {
                   <span className="text-xs text-muted-foreground">antes {r.previousVersion ?? '—'}</span>
                   <Badge tone={RELEASE_TONE[r.status]}>{r.statusLabel}</Badge>
                   <span className="ml-auto text-xs text-muted-foreground">{dateTime(r.createdAt)}{r.requestedBy ? ` · ${r.requestedBy}` : ''}</span>
-                  <ChevronDown size={14} aria-hidden className={`shrink-0 text-muted-foreground transition-transform ${expanded === r.id ? 'rotate-180' : ''}`} />
+                  <ChevronDown size="xs" aria-hidden className={`shrink-0 text-muted-foreground transition-transform ${expanded === r.id ? 'rotate-180' : ''}`} />
                 </button>
                 {expanded === r.id && (
                   <div className="px-5 pb-3">
@@ -196,9 +230,6 @@ export function SystemPanel() {
             ))}
           </ul>
         ) : <p className="m-0 px-5 py-4 text-sm text-muted-foreground">Nenhuma troca de versão registrada.</p>}
-      </AdminCard>
-
-      {releaseOpen && <ReleaseDrawer data={d} onClose={() => setReleaseOpen(false)} onRequested={() => { setReleaseOpen(false); refresh(); }} />}
-    </section>
+      </Card>
   );
 }

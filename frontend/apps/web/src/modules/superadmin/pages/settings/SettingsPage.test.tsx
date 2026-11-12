@@ -32,15 +32,17 @@ function renderPage(entry = '/superadmin/settings', settings: Record<string, unk
   return router;
 }
 
-const tabs = () => within(screen.getByRole('navigation', { name: 'Seções de configuração' }));
+/** As seções ficam nas abas do design system (`Tabs` de @orvya/ui): a aba aberta é a selecionada. */
+const tabs = () => within(screen.getByRole('tablist', { name: 'Seções de configuração' }));
+const selected = (name: string) => tabs().getByRole('tab', { name }).getAttribute('aria-selected');
 const EMAIL = 'E-mail de contato da plataforma';
 
 describe('configurações do Super Admin', () => {
   it('organiza as seções em abas e não traz as regras de cobrança', async () => {
     renderPage();
     await screen.findByRole('textbox', { name: EMAIL });
-    expect(tabs().getAllByRole('button').map((tab) => tab.textContent)).toEqual(['Identidade', 'Cadastro e avaliação', 'Segurança', 'Comunicação', 'Manutenção', 'Servidor']);
-    expect(tabs().getByRole('button', { name: 'Identidade' }).getAttribute('aria-current')).toBe('page');
+    expect(tabs().getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Identidade', 'Cadastro e avaliação', 'Segurança', 'Comunicação', 'Manutenção', 'Servidor']);
+    expect(selected('Identidade')).toBe('true');
     // Multa, juros e vencimentos ficam em Cobranças › Inadimplência.
     expect(screen.queryByRole('textbox', { name: 'Dias até o 1º vencimento' })).toBeNull();
     expect(screen.queryByRole('textbox', { name: 'Multa por atraso (%)' })).toBeNull();
@@ -49,12 +51,12 @@ describe('configurações do Super Admin', () => {
   it('preserva alterações ao trocar de aba e ainda confirma a saída da página', async () => {
     const router = renderPage();
     fireEvent.change(await screen.findByRole('textbox', { name: EMAIL }), { target: { value: 'rascunho@example.test' } });
-    fireEvent.click(tabs().getByRole('button', { name: 'Cadastro e avaliação' }));
+    fireEvent.click(tabs().getByRole('tab', { name: 'Cadastro e avaliação' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(router.state.location.search).toBe('?tab=signup');
-    expect(tabs().getByRole('button', { name: 'Cadastro e avaliação' }).getAttribute('aria-current')).toBe('page');
+    expect(selected('Cadastro e avaliação')).toBe('true');
     expect(screen.queryByRole('textbox', { name: EMAIL })).toBeNull();
-    fireEvent.click(tabs().getByRole('button', { name: 'Identidade' }));
+    fireEvent.click(tabs().getByRole('tab', { name: 'Identidade' }));
     expect(screen.getByRole('textbox', { name: EMAIL })).toHaveProperty('value', 'rascunho@example.test');
     fireEvent.click(screen.getByRole('link', { name: 'Outra página' }));
     await screen.findByRole('dialog', { name: 'Descartar alterações?' });
@@ -66,12 +68,12 @@ describe('configurações do Super Admin', () => {
   it('mantém os links antigos das seções e abre sua aba correspondente', async () => {
     renderPage('/superadmin/settings#setting-retention');
     await screen.findByRole('textbox', { name: 'Histórico de alterações (dias, 180–3650)' });
-    expect(tabs().getByRole('button', { name: 'Segurança' }).getAttribute('aria-current')).toBe('page');
+    expect(selected('Segurança')).toBe('true');
     expect(screen.queryByRole('textbox', { name: EMAIL })).toBeNull();
     cleanup();
     renderPage('/superadmin/settings?tab=general');
     await screen.findByRole('textbox', { name: EMAIL });
-    expect(tabs().getByRole('button', { name: 'Identidade' }).getAttribute('aria-current')).toBe('page');
+    expect(selected('Identidade')).toBe('true');
   });
 
   it('abre os avisos aos escritórios na aba Comunicação', async () => {
@@ -79,7 +81,7 @@ describe('configurações do Super Admin', () => {
     const region = await screen.findByRole('region', { name: 'Comunicação' });
     expect(await within(region).findByRole('button', { name: 'Novo aviso' })).toBeTruthy();
     expect(await within(region).findByText('Nenhum aviso cadastrado.')).toBeTruthy();
-    expect(tabs().getByRole('button', { name: 'Comunicação' }).getAttribute('aria-current')).toBe('page');
+    expect(selected('Comunicação')).toBe('true');
   });
 
   it('leva o endereço antigo das regras de cobrança para Cobranças › Inadimplência', async () => {
@@ -92,7 +94,7 @@ describe('configurações do Super Admin', () => {
     me.current = { ...fixtures.me, user: { ...fixtures.me.user, platformAreas: ['BILLING'], isPrimarySuperAdmin: false } };
     renderPage('/superadmin/settings', { 'billing.general': fixtures.settings['billing.general'] });
     expect(await screen.findByText('Seu acesso não inclui configurações.')).toBeTruthy();
-    expect(screen.queryByRole('navigation', { name: 'Seções de configuração' })).toBeNull();
+    expect(screen.queryByRole('tablist', { name: 'Seções de configuração' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Novo aviso' })).toBeNull();
   });
 });

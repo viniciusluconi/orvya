@@ -3,12 +3,11 @@ import { ChangePlanModal as SharedChangePlanModal } from '../billing/ChangePlanM
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { Button, Checkbox, Field, FormRow, MaskedInput, RadioGroup, Select, TextInput, Textarea, useToast, type ToastId } from '@orvya/ui';
+import { Button, Checkbox, Field, FormModal, FormRow, MaskedInput, RadioGroup, Select, TextInput, Textarea, useToast, type ToastId } from '@orvya/ui';
 import { formatCpfCnpj, SUSPEND_REASON_LABEL } from '@orvya/shared';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { date } from '@/lib/format';
-import { DrawerForm } from '../kit';
-import { ActionModal, useOperationToast, type AdminPage, type OperationTracking } from '../ui';
+import { useOperationToast, type AdminPage, type OperationTracking } from '../ui';
 import { CYCLE_OPTIONS } from '../format';
 
 // Modais das ações sobre o escritório (doc 05 §4.2.4–§4.2.5).
@@ -183,7 +182,7 @@ function EditModal({ t, onClose }: { t: TenantDetail; onClose: () => void }) {
     </Field>
   );
   return (
-    <DrawerForm open onClose={onClose} title="Editar escritório" wide submitLabel="Salvar alterações" onSubmit={() => m.mutate()} saving={m.isPending}>
+    <FormModal open placement="drawer" size="medium" onClose={onClose} title="Editar escritório" confirmLabel="Salvar alterações" onConfirm={() => m.mutate()} loading={m.isPending}>
       <Field label="Nome" required error={errs.name} htmlFor="e-name">
         <TextInput id="e-name" value={v.name} onChange={set('name')} maxLength={120} invalid={!!errs.name} />
       </Field>
@@ -229,7 +228,7 @@ function EditModal({ t, onClose }: { t: TenantDetail; onClose: () => void }) {
           <Select id="e-tz" value={v.timezone} onChange={set('timezone')} options={TZS.map((z) => ({ value: z, label: z }))} />
         </Field>
       </FormRow>
-    </DrawerForm>
+    </FormModal>
   );
 }
 
@@ -244,23 +243,22 @@ function TrialModal({ t, onClose }: { t: TenantDetail; onClose: () => void }) {
   const m = useTenantMutation(() => api.post(`/superadmin/tenants/${t.id}/trial-extension`, { days: Number(days), reason: reason || null }), 'Prorrogando avaliação…', 'Avaliação prorrogada.', onClose);
   const [reviewEnd, setReviewEnd] = useState(false);
   const end = useTenantMutation(() => api.post(`/superadmin/tenants/${t.id}/trial-end`, { reason: reason || null }), 'Encerrando período de teste…', 'Período de teste encerrado. O acesso segue as regras da assinatura.', onClose);
-  if (reviewEnd) return <ActionModal open onClose={() => setReviewEnd(false)} title={`Encerrar período de teste de ${t.name}?`} risk="danger" confirmLabel="Encerrar período de teste" onConfirm={() => end.mutate(undefined)} loading={end.isPending}>
-    <p>O término do teste será antecipado. Administradores podem regularizar a assinatura; o acesso dos demais usuários segue as regras do escritório. Uma oferta gratuita ao fim da avaliação, quando configurada, pode ser aplicada posteriormente.</p>
+  if (reviewEnd) return <FormModal open onClose={() => setReviewEnd(false)} title={`Encerrar período de teste de ${t.name}?`} danger confirmLabel="Encerrar período de teste" onConfirm={() => end.mutate(undefined)} loading={end.isPending}>
+    <p className="m-0">O término do teste será antecipado. Administradores podem regularizar a assinatura; o acesso dos demais usuários segue as regras do escritório. Uma oferta gratuita ao fim da avaliação, quando configurada, pode ser aplicada posteriormente.</p>
     <Field label="Motivo"><TextInput value={reason} onChange={(event) => setReason(event.target.value)} /></Field>
-  </ActionModal>;
+  </FormModal>;
   return (
-    <ActionModal
+    <FormModal
       open
       onClose={onClose}
       title="Prorrogar avaliação?"
-      risk="info"
       confirmLabel="Conceder"
       onConfirm={() => m.mutate(undefined)}
       loading={m.isPending}
       disabled={!(Number(days) >= 1 && Number(days) <= 90)}
       footerStart={
         t.status === 'TRIAL' && (
-          <Button variant="outline" className="sm:mr-auto" disabled={m.isPending} onClick={() => setReviewEnd(true)}>
+          <Button variant="outline" disabled={m.isPending} onClick={() => setReviewEnd(true)}>
             Encerrar período de teste
           </Button>
         )
@@ -273,7 +271,7 @@ function TrialModal({ t, onClose }: { t: TenantDetail; onClose: () => void }) {
       <Field label="Motivo" htmlFor="tr-reason">
         <TextInput id="tr-reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
       </Field>
-    </ActionModal>
+    </FormModal>
   );
 }
 
@@ -283,7 +281,7 @@ function SuspendModal({ t, onClose }: { t: TenantDetail; onClose: () => void }) 
   const [notify, setNotify] = useState(true);
   const m = useTenantMutation(() => api.post(`/superadmin/tenants/${t.id}/suspend`, { reason, detail: detail || null, notify }), 'Suspendendo escritório…', 'Escritório suspenso.', onClose);
   return (
-    <ActionModal open onClose={onClose} title="Suspender escritório?" risk="danger" confirmLabel="Suspender" onConfirm={() => m.mutate(undefined)} loading={m.isPending} disabled={!reason}>
+    <FormModal open onClose={onClose} title="Suspender escritório?" danger confirmLabel="Suspender" onConfirm={() => m.mutate(undefined)} loading={m.isPending} disabled={!reason}>
       <p className="m-0">Administradores do escritório passam a acessar em somente leitura; os demais usuários ficam bloqueados e têm as sessões revogadas.</p>
       <Field label="Motivo" required htmlFor="su-reason">
         <Select id="su-reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Selecione" options={['DELINQUENCY', 'ABUSE', 'CUSTOMER_REQUEST', 'OTHER'].map((v) => ({ value: v, label: SUSPEND_REASON_LABEL[v] }))} />
@@ -292,7 +290,7 @@ function SuspendModal({ t, onClose }: { t: TenantDetail; onClose: () => void }) 
         <Textarea id="su-detail" rows={2} value={detail} onChange={(e) => setDetail(e.target.value)} maxLength={1000} />
       </Field>
       <Checkbox label="Notificar administradores por e-mail" checked={notify} onCheckedChange={(checked) => setNotify((checked === true))} />
-    </ActionModal>
+    </FormModal>
   );
 }
 
@@ -308,7 +306,7 @@ function ReactivateModal({ t, onClose }: { t: TenantDetail; onClose: () => void 
     onClose,
   );
   return (
-    <ActionModal open onClose={onClose} title="Reativar escritório?" risk="success" confirmLabel="Reativar" onConfirm={() => m.mutate(undefined)} loading={m.isPending}>
+    <FormModal open onClose={onClose} title="Reativar escritório?" confirmLabel="Reativar" onConfirm={() => m.mutate(undefined)} loading={m.isPending}>
       <Field label="Carência (dias)" htmlFor="re-grace" hint="Se houver faturas vencidas, a suspensão automática fica pausada durante a carência.">
         <TextInput id="re-grace" type="number" min={0} max={60} value={grace} onChange={(e) => setGrace(e.target.value)} style={{ width: 120 }} />
       </Field>
@@ -322,7 +320,7 @@ function ReactivateModal({ t, onClose }: { t: TenantDetail; onClose: () => void 
           </Field>
         </FormRow>
       )}
-    </ActionModal>
+    </FormModal>
   );
 }
 
@@ -337,12 +335,12 @@ function TransferModal({ t, onClose }: { t: TenantDetail; onClose: () => void })
   const m = useTenantMutation(() => api.post(`/superadmin/tenants/${t.id}/transfer-ownership`, { newOwnerUserId: userId }), 'Transferindo titularidade…', 'Titularidade transferida.', onClose);
   const opts = (members.data?.data ?? []).filter((x) => x.status === 'ACTIVE' && !x.isOwner).map((x) => ({ value: x.userId, label: `${x.name} (${x.email})` }));
   return (
-    <ActionModal open onClose={onClose} title="Transferir titularidade?" risk="warning" confirmLabel="Transferir" onConfirm={() => m.mutate(undefined)} loading={m.isPending} disabled={!userId}>
+    <FormModal open onClose={onClose} title="Transferir titularidade?" confirmLabel="Transferir" onConfirm={() => m.mutate(undefined)} loading={m.isPending} disabled={!userId}>
       <p className="m-0">O novo titular será promovido a Coordenador e Administrador com acesso ao financeiro e honorários.</p>
       <Field label="Novo titular" required htmlFor="tf-user">
         <Select id="tf-user" value={userId} onChange={(e) => setUserId(e.target.value)} placeholder={members.isLoading ? 'Carregando…' : members.isError ? 'Não foi possível carregar' : opts.length ? 'Selecione' : 'Nenhum outro membro ativo'} options={opts} />
       </Field>
-    </ActionModal>
+    </FormModal>
   );
 }
 
@@ -350,9 +348,9 @@ function SimpleModal({ t, onClose, kind, trackExport }: { t: TenantDetail; onClo
   const toast = useToast();
   const [includeFiles, setIncludeFiles] = useState(true);
   const cfg = {
-    revokeSessions: { title: 'Desconectar todos os usuários?', text: 'Todas as pessoas do escritório, inclusive em acesso de atendimento, serão desconectadas.', label: 'Desconectar todos', loading: 'Desconectando usuários…', ok: 'Usuários desconectados.', risk: 'warning' as const, run: () => api.post(`/superadmin/tenants/${t.id}/sessions/revoke`) },
-    export: { title: 'Exportar dados do escritório?', text: 'Será gerado um arquivo compactado com os dados do escritório. Você receberá um e-mail quando terminar.', label: 'Solicitar exportação', loading: 'Solicitando exportação…', ok: 'Exportação solicitada.', risk: 'info' as const, run: () => api.post(`/superadmin/tenants/${t.id}/exports`, { includeFiles }) },
-    restore: { title: 'Restaurar escritório?', text: 'O escritório volta com status Cancelado e exige reativação explícita da assinatura.', label: 'Restaurar', loading: 'Restaurando escritório…', ok: 'Escritório restaurado.', risk: 'success' as const, run: () => api.post(`/superadmin/tenants/${t.id}/restore`) },
+    revokeSessions: { title: 'Desconectar todos os usuários?', text: 'Todas as pessoas do escritório, inclusive em acesso de atendimento, serão desconectadas.', label: 'Desconectar todos', loading: 'Desconectando usuários…', ok: 'Usuários desconectados.', run: () => api.post(`/superadmin/tenants/${t.id}/sessions/revoke`) },
+    export: { title: 'Exportar dados do escritório?', text: 'Será gerado um arquivo compactado com os dados do escritório. Você receberá um e-mail quando terminar.', label: 'Solicitar exportação', loading: 'Solicitando exportação…', ok: 'Exportação solicitada.', run: () => api.post(`/superadmin/tenants/${t.id}/exports`, { includeFiles }) },
+    restore: { title: 'Restaurar escritório?', text: 'O escritório volta com status Cancelado e exige reativação explícita da assinatura.', label: 'Restaurar', loading: 'Restaurando escritório…', ok: 'Escritório restaurado.', run: () => api.post(`/superadmin/tenants/${t.id}/restore`) },
   }[kind];
   // A exportação aceita ainda não terminou: o mesmo aviso segue o andamento real até o desfecho.
   const onExport = (r: unknown, id: ToastId) => {
@@ -362,10 +360,10 @@ function SimpleModal({ t, onClose, kind, trackExport }: { t: TenantDetail; onClo
   };
   const m = useTenantMutation(() => cfg.run(), cfg.loading, kind === 'export' ? onExport : cfg.ok, onClose);
   return (
-    <ActionModal open onClose={onClose} title={cfg.title} risk={cfg.risk} confirmLabel={cfg.label} onConfirm={() => m.mutate(undefined)} loading={m.isPending}>
+    <FormModal open onClose={onClose} title={cfg.title} confirmLabel={cfg.label} onConfirm={() => m.mutate(undefined)} loading={m.isPending}>
       <p className="m-0">{cfg.text}</p>
       {kind === 'export' && <Checkbox label="Incluir arquivos (documentos/anexos)" checked={includeFiles} onCheckedChange={(checked) => setIncludeFiles((checked === true))} />}
-    </ActionModal>
+    </FormModal>
   );
 }
 
@@ -401,7 +399,7 @@ function DeleteModal({ t, onClose, trackExport }: { t: TenantDetail; onClose: ()
   });
   const ok = typed.trim() === t.name && reason.trim().length >= 10 && (!!recentExport || skip);
   return (
-    <ActionModal open onClose={onClose} title="Excluir escritório?" risk="danger" confirmLabel="Excluir escritório" onConfirm={() => m.mutate()} loading={m.isPending} disabled={!ok} width={620}>
+    <FormModal open onClose={onClose} title="Excluir escritório?" danger confirmLabel="Excluir escritório" onConfirm={() => m.mutate()} loading={m.isPending} disabled={!ok} width={620}>
       <p className="m-0">
         O escritório <strong>{t.name}</strong> e todos os seus dados (processos, contatos, atividades, documentos, financeiro) serão <strong>apagados definitivamente agora</strong>. Esta ação não pode ser desfeita. Baixe a exportação antes de confirmar, caso queira guardar uma cópia.
       </p>
@@ -435,7 +433,7 @@ function DeleteModal({ t, onClose, trackExport }: { t: TenantDetail; onClose: ()
           invalid={typed.length > 0 && typed.trim() !== t.name}
         />
       </Field>
-    </ActionModal>
+    </FormModal>
   );
 }
 

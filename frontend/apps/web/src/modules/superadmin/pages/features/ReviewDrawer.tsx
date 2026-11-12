@@ -150,7 +150,7 @@ export function ReviewDrawer({ reviewId, onClose }: { reviewId: string | null; o
               <ul className="m-0 list-none space-y-1 p-0">
                 {r.checks.map((check) => (
                   <li key={check.key} className="flex items-center gap-2">
-                    {check.ok ? <CircleCheck size={16} className="text-success" aria-hidden /> : <CircleX size={16} className="text-destructive" aria-hidden />}
+                    {check.ok ? <CircleCheck size="sm" className="text-success" aria-hidden /> : <CircleX size="sm" className="text-destructive" aria-hidden />}
                     <span>{check.label}</span><span className="sr-only">{check.ok ? 'passou' : 'falhou'}</span>
                   </li>
                 ))}
@@ -164,7 +164,7 @@ export function ReviewDrawer({ reviewId, onClose }: { reviewId: string | null; o
                 {r.changedFiles.map((file) => (
                   <li key={file}>
                     <button type="button" className="flex items-center gap-2 text-left hover:underline" aria-expanded={openFile === file} onClick={() => setOpenFile(openFile === file ? null : file)}>
-                      <FileText size={14} className="text-muted-foreground" aria-hidden /><span className="font-mono text-xs">{file}</span>
+                      <FileText size="xs" className="text-muted-foreground" aria-hidden /><span className="font-mono text-xs">{file}</span>
                     </button>
                     {openFile === file && <div className="mt-2"><DiffView reviewId={r.id} path={file} /></div>}
                   </li>

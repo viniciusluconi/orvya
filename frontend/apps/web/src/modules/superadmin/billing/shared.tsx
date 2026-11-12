@@ -111,20 +111,21 @@ export function CopyButton({ text, label = 'Copiar', asButton, size = 'sm' }: { 
   };
   if (asButton)
     return (
-      <Button variant="outline" size={size} icon={done ? <Icon name="check" size={14} /> : <Icon name="content_copy" size={14} />} onClick={copy}>
+      <Button variant="outline" size={size} icon={done ? <Icon name="check" /> : <Icon name="content_copy" />} onClick={copy}>
         {label}
       </Button>
     );
   return (
     <IconButton label={label} onClick={copy}>
-      {done ? <Icon name="check" size={14} /> : <Icon name="content_copy" size={14} />}
+      {done ? <Icon name="check" /> : <Icon name="content_copy" />}
     </IconButton>
   );
 }
 
 export function FilterItem({ label, children, width = 180 }: { label: string; children: ReactNode; width?: number | string }) {
   return (
-    <div className="max-w-full" style={{ width }}>
+    // No celular os filtros se distribuem dois por linha, ocupando a largura toda (sem larguras soltas de desktop).
+    <div className="max-w-full max-sm:flex-[1_1_9rem]" style={{ width }}>
       <Field label={label}>{children}</Field>
     </div>
   );

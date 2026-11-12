@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CHARGE_PROVIDER_LABEL, chargeEnvironmentLabel } from '@orvya/shared';
-import { Checkbox, DescriptionList, Disclosure, EmptyState, Field, FormRow, Modal, Pagination, RadioGroup, Select, Skeleton, Table, TextInput, useToast, type Column, COLUMN_WIDTH } from '@orvya/ui';
+import { Checkbox, DescriptionList, Disclosure, EmptyState, Field, FormModal, FormRow, Modal, Pagination, RadioGroup, Select, Skeleton, Table, TextInput, useToast, type Column, COLUMN_WIDTH } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { date, dateTime } from '@/lib/format';
-import { ActionModal, ErrorCard, TenantLink, type AdminPage } from '../../ui';
+import { ErrorCard, TenantLink, type AdminPage } from '../../ui';
 import type { Integrations, StorageView } from './shared';
 
 const ACCOUNT_STATUS_LABEL: Record<string, string> = { ACTIVE: 'Ativo', WEBHOOK_PENDING: 'Notificações pendentes', ERROR: 'Com erro' };
@@ -29,7 +29,7 @@ export function AsaasModal({ current, onClose }: { current: Integrations['asaas'
   });
   const tokenOk = tokenMode === 'AUTO' || (token.trim().length >= 32 && !/\s/.test(token));
   return (
-    <ActionModal open onClose={onClose} title="Configurar Asaas (plataforma)" risk="warning" confirmLabel="Salvar" loading={m.isPending} onConfirm={() => m.mutate()} disabled={(!current.keyMasked && apiKey.trim().length < 10) || (!!apiKey && apiKey.trim().length < 10) || !tokenOk}>
+    <FormModal open onClose={onClose} title="Configurar Asaas (plataforma)" confirmLabel="Salvar" loading={m.isPending} onConfirm={() => m.mutate()} disabled={(!current.keyMasked && apiKey.trim().length < 10) || (!!apiKey && apiKey.trim().length < 10) || !tokenOk}>
       <Field label="Ambiente" required>
         <RadioGroup value={environment} onChange={setEnv} options={[{ value: 'SANDBOX', label: 'Testes' }, { value: 'PRODUCTION', label: 'Produção' }]} />
       </Field>
@@ -50,7 +50,7 @@ export function AsaasModal({ current, onClose }: { current: Integrations['asaas'
       <p className="muted m-0">
         Todos os Super Admins serão notificados por e-mail sobre a troca da chave.
       </p>
-    </ActionModal>
+    </FormModal>
   );
 }
 
@@ -78,7 +78,7 @@ export function SmtpModal({ current, onClose }: { current: Integrations['smtp'];
   });
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV((o) => ({ ...o, [k]: e.target.value }));
   return (
-    <ActionModal open onClose={onClose} title="Configurar e-mail de envio" risk="info" confirmLabel="Salvar" loading={m.isPending} onConfirm={() => m.mutate()} disabled={!v.host || !v.fromEmail} width={640}>
+    <FormModal open onClose={onClose} title="Configurar e-mail de envio" confirmLabel="Salvar" loading={m.isPending} onConfirm={() => m.mutate()} disabled={!v.host || !v.fromEmail} width={640}>
       <FormRow cols={3}>
         <Field label="Servidor" required htmlFor="sm-host">
           <TextInput id="sm-host" value={v.host} onChange={set('host')} />
@@ -107,7 +107,7 @@ export function SmtpModal({ current, onClose }: { current: Integrations['smtp'];
           <TextInput id="sm-fe" type="email" value={v.fromEmail} onChange={set('fromEmail')} />
         </Field>
       </FormRow>
-    </ActionModal>
+    </FormModal>
   );
 }
 
@@ -138,11 +138,11 @@ export function StorageModal({ current, onClose }: { current: StorageView; onClo
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV((o) => ({ ...o, [k]: e.target.value }));
   const sameKey = s3 && v.accessKeyId.trim() === current.accessKeyId;
   return (
-    <ActionModal
+    <FormModal
       open
       onClose={onClose}
       title="Conectar Amazon S3"
-      risk="warning"
+     
       confirmLabel="Testar e salvar"
       loading={m.isPending}
       onConfirm={() => m.mutate()}
@@ -173,7 +173,7 @@ export function StorageModal({ current, onClose }: { current: StorageView; onClo
       <p className="muted m-0">
         Antes de salvar, o Orvya grava, lê e apaga um arquivo de teste no bucket. A credencial precisa de s3:PutObject, s3:GetObject, s3:DeleteObject e s3:ListBucket. Novos arquivos passam a ir para o bucket em até 10 segundos.
       </p>
-    </ActionModal>
+    </FormModal>
   );
 }
 
@@ -195,7 +195,7 @@ export function GoogleModal({ current, onClose }: { current: Integrations['googl
   });
   const idOk = /^[\w.-]+\.apps\.googleusercontent\.com$/.test(clientId.trim());
   return (
-    <ActionModal open onClose={onClose} title="Configurar Login com Google" risk="warning" confirmLabel="Salvar" loading={m.isPending} onConfirm={() => m.mutate()} disabled={!idOk || (!current.secretMasked && !clientSecret.trim())} width={640}>
+    <FormModal open onClose={onClose} title="Configurar Login com Google" confirmLabel="Salvar" loading={m.isPending} onConfirm={() => m.mutate()} disabled={!idOk || (!current.secretMasked && !clientSecret.trim())} width={640}>
       <p className="muted m-0">
         No Google Cloud Console (APIs e serviços › Credenciais), crie um ID do cliente OAuth do tipo “Aplicativo da Web” e cadastre os endereços abaixo. Escopos usados: openid, email e profile.
       </p>
@@ -212,7 +212,7 @@ export function GoogleModal({ current, onClose }: { current: Integrations['googl
       <Field label="Client Secret" required={!current.secretMasked} htmlFor="gg-secret" hint={current.secretMasked ? 'Deixe em branco para manter o atual.' : 'Guardado cifrado; nunca é exibido novamente.'}>
         <TextInput id="gg-secret" type="password" autoComplete="new-password" value={clientSecret} onChange={(e) => setSecret(e.target.value)} />
       </Field>
-    </ActionModal>
+    </FormModal>
   );
 }
 
@@ -288,7 +288,7 @@ export function SmsModal({ current, onClose }: { current: Integrations['sms']; o
   const webhookOk = !webhookToken.trim() || (webhookToken.trim().length >= 16 && !/\s/.test(webhookToken.trim()));
   const missing = (!current.tokenMasked && !apiToken.trim()) || (!current.webhookTokenMasked && !webhookToken.trim());
   return (
-    <ActionModal open onClose={onClose} title="Configurar SMS+" risk="warning" confirmLabel="Salvar" loading={m.isPending} onConfirm={() => m.mutate()} disabled={missing || !webhookOk} width={640}>
+    <FormModal open onClose={onClose} title="Configurar SMS+" confirmLabel="Salvar" loading={m.isPending} onConfirm={() => m.mutate()} disabled={missing || !webhookOk} width={640}>
       <p className="muted m-0">
         No painel do SMS+, gere o token da API em Configurações › API e cadastre, em API &amp; Integrações, o endereço do webhook abaixo com o mesmo token do webhook informado aqui. Tokens que começam com sbx_ são do ambiente de homologação.
       </p>
@@ -310,6 +310,6 @@ export function SmsModal({ current, onClose }: { current: Integrations['sms']; o
         <TextInput id="sms-webhook-token" autoComplete="off" value={webhookToken} onChange={(e) => setWebhookToken(e.target.value)} invalid={!webhookOk} />
       </Field>
       {enabled && <p className="m-0 text-sm text-muted-foreground">Ao salvar ligado, o token é testado no SMS+ (consulta de saldo) e todos os usuários do aplicativo passam a confirmar o celular por SMS.</p>}
-    </ActionModal>
+    </FormModal>
   );
 }

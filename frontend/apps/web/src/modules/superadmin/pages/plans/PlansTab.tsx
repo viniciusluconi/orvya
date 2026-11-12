@@ -1,20 +1,19 @@
 import { effectivePlanPromo } from '@orvya/shared';
 import { Card as SurfaceCard } from '@orvya/ui/shadcn/card';
 import { TableHeader as MatrixHeader, TableRow as MatrixRow, TableHead as MatrixHead, TableBody as MatrixBody, TableCell as MatrixCell } from '@orvya/ui/shadcn/table';
-import { FilterSearchInput } from '../../ui';
-import { TableSurface } from '@orvya/ui';
+import { FilterButton, FormModal, SearchBox, TableSurface } from '@orvya/ui';
 import { useEffect, useState, type CSSProperties } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Icon, Badge, Button, Card, Dropdown, EmptyState, Field, Modal, Segmented, Select, Skeleton, TextInput, Toolbar, useConfirm, useToast } from '@orvya/ui';
+import { Icon, Badge, Button, Card, Dropdown, EmptyState, Field, Modal, Segmented, Skeleton, TextInput, Toolbar, useConfirm, useToast } from '@orvya/ui';
 import { AddButton } from '@/components/AddButton';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { money } from '@/lib/format';
 import { PlanCards, toCardData, type Cycle } from '@/modules/plan/PlanCards';
-import { ActionModal, ErrorCard, useQueryFilters, useSaPerms } from '../../ui';
-import { FilterItem, annualInfo, type PlanAdmin } from '../../billing/shared';
+import { ErrorCard, useQueryFilters, useSaPerms } from '../../ui';
+import { annualInfo, type PlanAdmin } from '../../billing/shared';
 import { CYCLE_OPTIONS } from '../../format';
 
 // Planos — doc 05 §4.5.
@@ -23,6 +22,8 @@ const DEFAULTS = { active: '', public: '', q: '' };
 /** Colunas numéricas alinhadas à direita (sobrepõe o alinhamento padrão das células do TableSurface). */
 const right = 'text-right!';
 const sub = 'block text-sm text-muted-foreground';
+/** Colunas secundárias que saem no celular (a situação passa para baixo do nome; o resto fica no detalhe do plano). */
+const wide = 'max-sm:hidden';
 const SITUATIONS = [
   { value: 'SELLING', label: 'Vendendo', filter: { active: 'true', public: 'true' } },
   { value: 'INTERNAL', label: 'Interno', filter: { active: 'true', public: 'false' } },
@@ -92,19 +93,16 @@ export function PlansTab({ onOpen, preview, onPreviewClose }: { onOpen: (id: str
 
   return (
     <>
-      <Toolbar className="mb-4 items-end">
-        <FilterItem label="Situação" width={160}>
-          <Select
-            aria-label="Situação"
-            placeholder="Todas"
-            value={SITUATIONS.find(({ filter }) => filter.active === f.values.active && (filter.public ?? '') === f.values.public)?.value ?? ''}
-            onChange={(e) => f.set(SITUATIONS.find((option) => option.value === e.target.value)?.filter ?? { active: null, public: null })}
-            options={SITUATIONS}
-          />
-        </FilterItem>
-        {perms.canBilling && f.hasFilters && <span className="muted" >Limpe os filtros para reordenar.</span>}
-        <FilterSearchInput inputLabel="Buscar plano" value={f.values.q} onCommit={(value) => f.set({ q: value })} />
-        {f.hasFilters && <Button variant="link" onClick={f.clear}>Limpar filtros</Button>}
+      <Toolbar>
+        <FilterButton
+          title="Filtros dos planos"
+          groups={[{ key: 'situation', title: 'Situação', allLabel: 'Todas', options: SITUATIONS }]}
+          value={{ situation: SITUATIONS.find(({ filter }) => filter.active === f.values.active && (filter.public ?? '') === f.values.public)?.value ?? '' }}
+          onApply={(next) => f.set(SITUATIONS.find((option) => option.value === next.situation)?.filter ?? { active: null, public: null })}
+        />
+        <SearchBox type="search" inputLabel="Buscar plano" value={f.values.q} onCommit={(value) => f.set({ q: value })} />
+        {f.hasFilters && <Button variant="link" size="sm" onClick={f.clear}>Limpar filtros</Button>}
+        {perms.canBilling && f.hasFilters && <span className="text-sm text-muted-foreground">Limpe os filtros para reordenar.</span>}
       </Toolbar>
       {q.isError ? (
         <ErrorCard error={q.error} onRetry={q.refetch} />
@@ -121,15 +119,15 @@ export function PlansTab({ onOpen, preview, onPreviewClose }: { onOpen: (id: str
       ) : (
         <SurfaceCard className="overflow-x-auto">
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-            <TableSurface compact caption="Planos da plataforma" >
+            <TableSurface compact caption="Planos da plataforma" className="max-sm:[&_td]:px-2! max-sm:[&_th]:px-2!">
               <MatrixHeader>
                 <MatrixRow>
                   <MatrixHead aria-label="Ordem" />
                   <MatrixHead scope="col">Nome</MatrixHead>
-                  <MatrixHead scope="col">Situação</MatrixHead>
+                  <MatrixHead scope="col" className={wide}>Situação</MatrixHead>
                   <MatrixHead scope="col" className={right}>Mensal</MatrixHead>
-                  <MatrixHead scope="col" className={right}>Anual</MatrixHead>
-                  <MatrixHead scope="col" className={right}>Assinantes</MatrixHead>
+                  <MatrixHead scope="col" className={`${right} ${wide}`}>Anual</MatrixHead>
+                  <MatrixHead scope="col" className={`${right} ${wide}`}>Assinantes</MatrixHead>
                   <MatrixHead aria-label="Ações" />
                 </MatrixRow>
               </MatrixHeader>
@@ -146,7 +144,7 @@ export function PlansTab({ onOpen, preview, onPreviewClose }: { onOpen: (id: str
                           align="end"
                           trigger={(tp) => (
                             <Button variant="ghost" aria-label="Ações" {...tp} size="icon-sm">
-                              <Icon name="more_vert" size={16} />
+                              <Icon name="more_vert" />
                             </Button>
                           )}
                           items={[
@@ -194,30 +192,32 @@ function PlanRow({ plan: p, draggable, onOpen, actions }: { plan: PlanAdmin; dra
   const m = p.prices.find((x) => x.cycle === 'MONTHLY');
   const y = p.prices.find((x) => x.cycle === 'YEARLY');
   const ai = annualInfo(m ? effectivePlanPromo(m) ?? m.value : undefined, y ? effectivePlanPromo(y) ?? y.value : undefined);
+  const situation = <Badge tone={p.isActive ? 'success' : 'neutral'}>{!p.isActive ? 'Arquivado' : p.isPublic ? 'Vendendo' : 'Interno'}</Badge>;
   return (
     <MatrixRow ref={setNodeRef} style={style}>
       <MatrixCell>
         {draggable ? (
           <Button variant="ghost" className="cursor-grab active:cursor-grabbing" aria-label={`Arrastar ${p.name}`} {...attributes} {...listeners} size="icon-sm">
-            <Icon name="drag_indicator" size={16} />
+            <Icon name="drag_indicator" />
           </Button>
         ) : (
           <span className="muted">{p.sortOrder + 1}</span>
         )}
       </MatrixCell>
       <MatrixCell>
-        <Button variant="link" onClick={onOpen} className="text-left whitespace-normal">
+        <Button variant="link" onClick={onOpen} className="h-auto px-0 py-0.5 text-left whitespace-normal">
           {p.name}
         </Button>
         {p.highlightTag && <span className={sub}>{p.highlightTag}</span>}
+        <span className="mt-1 block sm:hidden">{situation}</span>
       </MatrixCell>
-      <MatrixCell><Badge tone={p.isActive ? 'success' : 'neutral'}>{!p.isActive ? 'Arquivado' : p.isPublic ? 'Vendendo' : 'Interno'}</Badge></MatrixCell>
+      <MatrixCell className={wide}>{situation}</MatrixCell>
       <MatrixCell className={right}>{m ? money(effectivePlanPromo(m) ?? m.value) : '—'}</MatrixCell>
-      <MatrixCell className={right}>
+      <MatrixCell className={`${right} ${wide}`}>
         {y ? money(effectivePlanPromo(y) ?? y.value) : '—'}
         {y && Number(y.value) > 0 && <span className={sub}>equivale a {money(ai.perMonth)}/mês</span>}
       </MatrixCell>
-      <MatrixCell className={right}>{p.subscribers}</MatrixCell>
+      <MatrixCell className={`${right} ${wide}`}>{p.subscribers}</MatrixCell>
       <MatrixCell>{actions}</MatrixCell>
     </MatrixRow>
   );
@@ -252,10 +252,10 @@ function DuplicateModal({ plan, onClose, onDone }: { plan: PlanAdmin; onClose: (
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
   });
   return (
-    <ActionModal open onClose={onClose} title={`Duplicar ${plan.name}`} risk="info" confirmLabel="Duplicar" loading={m.isPending} disabled={!valid} onConfirm={() => m.mutate()}>
+    <FormModal open onClose={onClose} title={`Duplicar ${plan.name}`} confirmLabel="Duplicar" loading={m.isPending} disabled={!valid} onConfirm={() => m.mutate()}>
       <Field label="Nome" required>
         <TextInput aria-label="Nome" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
       </Field>
-    </ActionModal>
+    </FormModal>
   );
 }

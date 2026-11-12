@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Checkbox, Field, Select, TextInput, Textarea, useToast } from '@orvya/ui';
+import { Checkbox, Field, FormModal, Select, TextInput, Textarea, useToast } from '@orvya/ui';
 import { SUSPEND_REASON_LABEL } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
-import { ActionModal } from '../../ui';
 
 export interface BulkResult { ok: number; failed: number; results: { id: string; ok: boolean; error?: string; name?: string }[] }
 
@@ -48,11 +47,11 @@ export function OfficeBulkModal({ action, ids, onClose, onDone }: { action: Offi
     return { action, ids };
   };
   return (
-    <ActionModal
+    <FormModal
       open
       onClose={onClose}
       title={TITLES[action]}
-      risk={action === 'suspend' || action === 'revoke-sessions' ? 'danger' : 'warning'}
+      danger={action === 'suspend' || action === 'revoke-sessions'}
       confirmLabel={`${TITLES[action].split(' ')[0]} ${ids.length} escritório(s)`}
       loading={m.isPending}
       disabled={action === 'trial-extension' && !(Number(days) >= 1 && Number(days) <= 90)}
@@ -79,7 +78,7 @@ export function OfficeBulkModal({ action, ids, onClose, onDone }: { action: Offi
           <Field label="Motivo (opcional)" htmlFor="bulk-detail"><Textarea id="bulk-detail" rows={2} maxLength={500} value={detail} onChange={(e) => setDetail(e.target.value)} /></Field>
         </>
       )}
-    </ActionModal>
+    </FormModal>
   );
 }
 
@@ -95,8 +94,8 @@ export function UserBulkModal({ action, ids, onClose, onDone }: { action: UserBu
   };
   const [title, text, label] = copy[action];
   return (
-    <ActionModal open onClose={onClose} title={title} risk={action === 'revoke-sessions' ? 'danger' : 'warning'} confirmLabel={`${label} (${ids.length})`} loading={m.isPending} onConfirm={() => m.mutate({ action, ids })}>
+    <FormModal open onClose={onClose} title={title} danger={action === 'revoke-sessions'} confirmLabel={`${label} (${ids.length})`} loading={m.isPending} onConfirm={() => m.mutate({ action, ids })}>
       <p className="m-0">{text}</p>
-    </ActionModal>
+    </FormModal>
   );
 }

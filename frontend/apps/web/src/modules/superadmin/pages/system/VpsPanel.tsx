@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge, Banner, Button, Field, Skeleton, TextInput, useConfirm, useToast, type BadgeTone } from '@orvya/ui';
+import { Badge, Banner, Button, Card, CodeBlock, DescriptionList, Field, Skeleton, TextInput, useConfirm, useToast, type BadgeTone } from '@orvya/ui';
 import { ApiError, api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { ErrorCard, useSaPerms } from '../../ui';
-import { AdminCard, KeyValues } from '../../kit';
 import type { HostRequest, VpsData } from './types';
 
 const REQUEST_TONE: Record<HostRequest['status'], BadgeTone> = { pending: 'info', running: 'warning', success: 'success', failed: 'danger' };
@@ -60,8 +59,8 @@ export function VpsPanel() {
         </Banner>
       )}
       {!v.hostMounted && <Banner tone="info">Sem as montagens do servidor no contêiner (docker-compose.yml), os dados abaixo são os do contêiner.</Banner>}
-      <AdminCard title="Detalhes da VPS" flush>
-        <KeyValues divided items={[
+      <Card title="Detalhes da VPS" flush>
+        <DescriptionList inline divided items={[
           ['Nome do host', v.hostname ?? '—'],
           ['Sistema', v.os ?? '—'],
           ['Kernel', v.kernel ?? '—'],
@@ -71,10 +70,10 @@ export function VpsPanel() {
           ['Servidores DNS', v.dns.length ? v.dns.join(', ') : '—'],
           ['Ligado há', uptime(v.uptimeSeconds)],
         ]} />
-      </AdminCard>
+      </Card>
 
       <div className="grid items-start gap-6 lg:grid-cols-2">
-        <AdminCard title="Nome do host">
+        <Card title="Nome do host">
           <form className="space-y-4" onSubmit={async (e) => {
             e.preventDefault();
             if (!canEdit || busy) return;
@@ -85,8 +84,8 @@ export function VpsPanel() {
             </Field>
             {perms.canWrite && <Button type="submit" disabled={!canEdit || busy || !hostname.trim() || hostname.trim().toLowerCase() === (v.hostname ?? '')} loading={send.isPending && send.variables?.op === 'hostname'}>Salvar nome do host</Button>}
           </form>
-        </AdminCard>
-        <AdminCard title="Servidores DNS">
+        </Card>
+        <Card title="Servidores DNS">
           <form className="space-y-3" onSubmit={async (e) => {
             e.preventDefault();
             if (!canEdit || busy) return;
@@ -100,10 +99,10 @@ export function VpsPanel() {
             ))}
             {perms.canWrite && <Button type="submit" disabled={!canEdit || busy || !servers.some((x) => x.trim())} loading={send.isPending && send.variables?.op === 'dns'}>Salvar DNS</Button>}
           </form>
-        </AdminCard>
+        </Card>
       </div>
 
-      <AdminCard title="Pedidos ao servidor" flush>
+      <Card title="Pedidos ao servidor" flush>
         {d.requests.length ? (
           <ul className="m-0 list-none divide-y divide-border p-0 text-sm">
             {d.requests.map((r) => (
@@ -114,12 +113,12 @@ export function VpsPanel() {
                   <Badge tone={REQUEST_TONE[r.status]}>{r.statusLabel}</Badge>
                   <span className="ml-auto text-xs text-muted-foreground">{r.at ? dateTime(r.at) : ''}{r.user ? ` · ${r.user}` : ''}</span>
                 </div>
-                {r.log && <pre className="m-0 mt-2 max-h-48 overflow-auto rounded-md bg-neutral-950 p-3 text-[11px] leading-relaxed text-neutral-100">{r.log}</pre>}
+                {r.log && <CodeBlock variant="terminal" label={`Registro: ${r.label}`} className="mt-2 max-h-48">{r.log}</CodeBlock>}
               </li>
             ))}
           </ul>
         ) : <p className="m-0 px-5 py-4 text-sm text-muted-foreground">Nenhum pedido enviado.</p>}
-      </AdminCard>
+      </Card>
     </div>
   );
 }

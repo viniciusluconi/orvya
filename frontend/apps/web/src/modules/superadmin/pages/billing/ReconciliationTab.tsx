@@ -4,10 +4,10 @@ import { WebhooksPanel } from './WebhooksPanel';
 import { invoicePath } from '../../paths';
 import { Link } from 'react-router-dom';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Icon, Button, Field, Select, Tabs, Textarea, Toolbar, useConfirm, useToast, type ToastResult } from '@orvya/ui';
+import { Icon, Button, Field, FormModal, Pagination, Select, Table, Tabs, Textarea, Toolbar, useConfirm, useToast, type ToastResult } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
-import { ActionModal, AdminTable, apiQuery, StatusBadge, TenantLink, useOperationToast, useQueryFilters, useSaPerms, type AdminPage, type OperationTracking } from '../../ui';
+import { adminListing, apiQuery, StatusBadge, TenantLink, useOperationToast, useQueryFilters, useSaPerms, type AdminPage, type OperationTracking } from '../../ui';
 import { FilterItem } from '../../billing/shared';
 
 // Conferência com os provedores de pagamento (Asaas da plataforma; Asaas e Efí dos escritórios) — doc 06 §A.7 e §A.9.7.
@@ -108,7 +108,7 @@ export function ReconciliationTab() {
       <p className="mt-0 mb-4 text-sm text-muted-foreground">Compara as cobranças do Orvya com as dos provedores todos os dias às 03:00 e 03:30 e corrige o que for possível. Divergências abertas e notificações com falha pedem ação aqui.</p>
       {perms.canBilling && <div className="mb-4 flex justify-end"><div className="row">
               <Select aria-label="O que conferir" value={scope} onChange={(e) => setScope(e.target.value as 'PLATFORM')} options={[{ value: 'PLATFORM', label: 'Assinaturas do Orvya' }, { value: 'TENANTS', label: 'Cobranças dos escritórios' }]} className="w-56" />
-              <Button icon={<Icon name="play_arrow" size={16} />} loading={run.isPending} onClick={() => run.mutate()}>
+              <Button icon={<Icon name="play_arrow" />} loading={run.isPending} onClick={() => run.mutate()}>
                 Conferir agora
               </Button>
             </div></div>}
@@ -135,14 +135,15 @@ function Runs({ f }: { f: ReturnType<typeof useQueryFilters<typeof DEFAULTS>> })
     placeholderData: keepPreviousData,
     refetchInterval: (qq) => (qq.state.data?.data.some((r) => r.status === 'RUNNING' || r.status === 'QUEUED') ? 3000 : false),
   });
+  const listing = adminListing(q, f, { title: 'Nenhuma conferência executada ainda.', illustration: 'history' });
   return (
-    <AdminTable<Run>
+    <>
+    <Table<Run>
       caption="Conferências executadas"
-      query={q}
-      filters={f}
+      {...listing.table}
       rowKey={(r) => r.id}
       onRowClick={(r) => f.set({ section: 'items', runId: r.id, status: 'ALL' })}
-      emptyText="Nenhuma conferência executada ainda."
+      rowLabel={(r) => `Ver divergências da conferência de ${dateTime(r.startedAt)}`}
       columns={[
         { key: 'start', header: 'Início', width: COLUMN_WIDTH.dateTime, render: (r) => dateTime(r.startedAt) },
         { key: 'end', header: 'Fim', width: COLUMN_WIDTH.dateTime, render: (r) => (r.finishedAt ? dateTime(r.finishedAt) : '—') },
@@ -155,6 +156,8 @@ function Runs({ f }: { f: ReturnType<typeof useQueryFilters<typeof DEFAULTS>> })
         { key: 'err', header: 'Erro', render: (r) => r.error ?? '' },
       ]}
     />
+    {listing.pagination && <Pagination {...listing.pagination} />}
+    </>
   );
 }
 
@@ -167,6 +170,7 @@ function Items({ f }: { f: ReturnType<typeof useQueryFilters<typeof DEFAULTS>> }
   const q = useQuery({ queryKey: ['sa', 'recon', 'items', query], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<AdminPage<Item>>('/superadmin/billing/reconciliation/items', query, { signal }), placeholderData: keepPreviousData });
   const [ignore, setIgnore] = useState<Item | null>(null);
   const [note, setNote] = useState('');
+  const listing = adminListing(q, f, { title: 'Nenhuma divergência encontrada.', illustration: 'alerts-ok' });
   const resolve = useMutation({
     mutationFn: (p: { id: string; action: 'APPLY_REMOTE' | 'IGNORE'; note?: string }) => api.post(`/superadmin/billing/reconciliation/items/${p.id}/resolve`, { action: p.action, note: p.note ?? null }),
     onMutate: (p) => toast.loading(p.action === 'IGNORE' ? 'Ignorando divergência…' : 'Aplicando dados do provedor…'),
@@ -194,12 +198,11 @@ function Items({ f }: { f: ReturnType<typeof useQueryFilters<typeof DEFAULTS>> }
         </FilterItem>
         {f.values.runId && <Button variant="link" onClick={() => f.set({ runId: null })}>Ver todas as divergências</Button>}
       </Toolbar>
-      <AdminTable<Item>
+      <Table<Item>
         caption="Divergências encontradas"
-        query={q}
-        filters={f}
+        {...listing.table}
         rowKey={(r) => r.id}
-        emptyText="Nenhuma divergência encontrada."
+        actionsVisibility="always"
         columns={[
           { key: 'type', header: 'Tipo', width: COLUMN_WIDTH.short, render: (r) => TYPE_LABEL[r.type] ?? r.type },
           { key: 'ref', header: 'Fatura / código no provedor', width: COLUMN_WIDTH.code, render: (r) => <div>{r.localRef && r.localRef.startsWith('c') ? <Link to={invoicePath(r.localRef)}>{r.localRef}</Link> : r.localRef ?? '—'}<div><code >{r.asaasPaymentId ?? ''}</code></div></div> },
@@ -229,12 +232,13 @@ function Items({ f }: { f: ReturnType<typeof useQueryFilters<typeof DEFAULTS>> }
           ) : null
         }
       />
+      {listing.pagination && <Pagination {...listing.pagination} />}
       {ignore && (
-        <ActionModal open onClose={() => setIgnore(null)} title="Ignorar divergência?" risk="warning" confirmLabel="Ignorar" loading={resolve.isPending} disabled={!note.trim()} onConfirm={() => resolve.mutate({ id: ignore.id, action: 'IGNORE', note })}>
+        <FormModal open onClose={() => setIgnore(null)} title="Ignorar divergência?" confirmLabel="Ignorar" loading={resolve.isPending} disabled={!note.trim()} onConfirm={() => resolve.mutate({ id: ignore.id, action: 'IGNORE', note })}>
           <Field label="Motivo" required>
             <Textarea aria-label="Motivo" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
           </Field>
-        </ActionModal>
+        </FormModal>
       )}
       <p className="muted mt-4 mb-0 text-sm">
         As correções automáticas seguem as mesmas regras das notificações de pagamento. Divergências de assinatura e situações desconhecidas exigem análise manual.

@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
-import { Icon, ProgressBar, useDraftGuard, Button, Modal, SearchBox, useToast, type Column, type ToastId, type ToastResult } from '@orvya/ui';
-import { DataTable, TablePagination, type DataColumn } from './kit';
+import { Icon, ProgressBar, Button, EmptyState, useToast, type IllustrationName, type ToastId, type ToastResult } from '@orvya/ui';
+import { ErrorCard } from '@/components/ErrorCard';
 import { officePath, type OfficeTab } from './paths';
 import { hasPlatformArea, hasPlatformPermission } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
@@ -90,76 +90,44 @@ export function sortState(sort?: string): { key: string; dir: 'asc' | 'desc' } |
 export { StatusBadge } from '@/components/StatusBadge';
 export { ErrorCard } from '@/components/ErrorCard';
 
+/** Consulta paginada do painel, no formato do React Query. */
+export interface AdminPageQuery<T> {
+  data?: AdminPage<T>;
+  isError: boolean;
+  error: unknown;
+  refetch: () => void;
+  isPlaceholderData?: boolean;
+}
+
 /**
- * Tabela paginada padrão do painel, com o visual das listagens do painel (sem moldura, cabeçalho simples, ⋮ ou
- * botões na linha): mantém a página atual visível enquanto a próxima carrega. Mesma interface das telas anteriores.
+ * Estado de uma listagem do painel para a `Table` e a `Pagination` de `@orvya/ui` (as mesmas das listagens do
+ * aplicativo): carregamento, erro com "Tentar novamente", página anterior visível enquanto a próxima carrega, vazio
+ * próprio (ou "Limpar filtros" quando há filtro) e paginação refletida na URL.
  */
-export function AdminTable<T>({
-  query,
-  caption,
-  columns,
-  rowKey,
-  onRowClick,
-  actions,
-  emptyText,
-  emptyAction,
-  filters,
-  sort,
-  onSort,
-}: {
-  query: { data?: AdminPage<T>; isLoading: boolean; isError: boolean; error: unknown; refetch: () => void; isPlaceholderData?: boolean };
-  /** Nome da tabela para tecnologia assistiva. */
-  caption: string;
-  columns: Column<T>[];
-  rowKey: (r: T) => string;
-  onRowClick?: (r: T) => void;
-  actions?: (r: T) => ReactNode;
-  /** Mantido por compatibilidade: as ações da linha ficam sempre visíveis. */
-  actionsVisibility?: 'hover' | 'always';
-  emptyText: string;
-  emptyAction?: ReactNode;
-  filters?: Pick<ReturnType<typeof useQueryFilters>, 'hasFilters' | 'clear' | 'set'>;
-  sort?: { key: string; dir: 'asc' | 'desc' } | null;
-  onSort?: (s: { key: string; dir: 'asc' | 'desc' }) => void;
-}) {
+export function adminListing<T>(
+  query: AdminPageQuery<T>,
+  filters: Pick<ReturnType<typeof useQueryFilters>, 'hasFilters' | 'clear' | 'set'> | undefined,
+  empty: { title: string; description?: string; action?: ReactNode; illustration?: IllustrationName },
+) {
   const page = query.data;
-  const dataColumns: DataColumn<T>[] = columns.map((column) => ({
-    key: column.key,
-    header: column.label ?? (typeof column.header === 'string' ? column.header : column.key),
-    render: column.render,
-    sortKey: column.sortable ? column.key : undefined,
-    align: column.align,
-  }));
-  return (
-    <div className="min-w-0">
-      <DataTable
-        caption={caption}
-        columns={dataColumns}
-        rows={page?.data}
-        rowKey={rowKey}
-        loading={!page && !query.isError}
-        error={query.isError ? query.error : undefined}
-        onRetry={query.refetch}
-        refreshing={query.isPlaceholderData}
-        sort={sort}
-        onSort={onSort}
-        onRowClick={onRowClick}
-        rowActions={actions}
-        empty={filters?.hasFilters
-          ? { title: 'Nenhum resultado para os filtros aplicados.', description: 'Ajuste a busca ou os filtros.', action: <Button variant="outline" onClick={filters.clear}>Limpar filtros</Button> }
-          : { title: emptyText, action: emptyAction }}
-      />
-      {page && filters && page.total > 0 && (
-        <TablePagination
-          page={page.page}
-          pageSize={page.pageSize}
-          total={page.total}
-          onPage={(p) => filters.set({ page: String(p) }, false)}
-          onPageSize={(s) => filters.set({ pageSize: String(s), page: null }, false)}
-        />
-      )}
-    </div>
-  );
+  return {
+    table: {
+      rows: page?.data ?? [],
+      loading: !page && !query.isError,
+      refreshing: !!query.isPlaceholderData,
+      error: query.isError && !page ? <ErrorCard error={query.error} onRetry={query.refetch} /> : undefined,
+      empty: filters?.hasFilters
+        ? <EmptyState compact illustration="filter" title="Nenhum resultado para os filtros aplicados." description="Ajuste a busca ou os filtros." action={<Button variant="outline" onClick={filters.clear}>Limpar filtros</Button>} />
+        : <EmptyState compact illustration={empty.illustration ?? 'empty'} title={empty.title} description={empty.description} action={empty.action} />,
+    },
+    pagination: page && filters ? {
+      page: page.page,
+      pageSize: page.pageSize,
+      total: page.total,
+      onPage: (next: number) => filters.set({ page: String(next) }, false),
+      onPageSize: (size: number) => filters.set({ pageSize: String(size), page: null }, false),
+    } : null,
+  };
 }
 
 /** Nome do escritório com link, só para quem acessa a área Clientes (os demais receberiam página não encontrada). */
@@ -242,88 +210,11 @@ export function CsvButton({ path, query, name }: { path: string; query?: Record<
   return (
     <Button
       variant="outline"
-      icon={<Icon name="download" size={16} />}
+      icon={<Icon name="download" />}
       onClick={() => toast.promise(api.download(path, query, `orvya-${name}.csv`), { loading: 'Gerando CSV…', success: 'CSV exportado.' }).catch(() => undefined)}
     >
       Exportar CSV
     </Button>
-  );
-}
-
-export type Risk = 'info' | 'success' | 'warning' | 'danger';
-
-/** Modal de confirmação do painel com campos opcionais; `danger` destaca a ação principal. */
-export function ActionModal({
-  open,
-  onClose,
-  title,
-  risk = 'info',
-  children,
-  confirmLabel = 'Confirmar',
-  onConfirm,
-  loading,
-  disabled,
-  width,
-  footerStart,
-}: {
-  open: boolean;
-  onClose: () => void;
-  title: string;
-  risk?: Risk;
-  children?: ReactNode;
-  confirmLabel?: string;
-  onConfirm: () => void;
-  loading?: boolean;
-  disabled?: boolean;
-  width?: number;
-  /** Ação secundária do rodapé, antes de Cancelar (ex.: ação destrutiva alinhada à esquerda com `sm:mr-auto`). */
-  footerStart?: ReactNode;
-}) {
-  const formId = useId();
-  const formRef = useRef<HTMLFormElement>(null);
-  const baseline = useRef('');
-  const [dirty, setDirty] = useState(false);
-  const signature = () => JSON.stringify(Array.from(formRef.current?.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input, select, textarea') ?? []).map(field => [field.type, field.value, 'checked' in field ? field.checked : undefined]));
-  useLayoutEffect(() => { baseline.current = signature(); setDirty(false); }, [open]);
-  const guard = useDraftGuard(dirty, !!loading);
-  const requestClose = () => guard.close(onClose);
-  const changed = () => { queueMicrotask(() => setDirty(signature() !== baseline.current)); };
-  return (
-    <Modal
-      open={open}
-      onClose={requestClose}
-      title={title}
-      width={width}
-      footer={
-        <>
-          {footerStart}
-          <Button variant="outline" onClick={requestClose}>
-            Cancelar
-          </Button>
-          <Button variant={risk === 'danger' ? 'destructive' : 'default'} loading={loading} disabled={disabled} type="submit" form={formId}>
-            {confirmLabel}
-          </Button>
-        </>
-      }
-    >
-      <form
-        id={formId}
-        ref={formRef}
-        onChangeCapture={changed}
-        onInputCapture={changed}
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (disabled || loading) return;
-          // Confirmar envia este formulário: o que foi preenchido nele não é alteração a descartar.
-          guard.commit();
-          onConfirm();
-        }}
-        className="stack-sm"
-      >
-        {children}
-        <Button type="submit" hidden aria-hidden tabIndex={-1} />
-      </form>
-    </Modal>
   );
 }
 
@@ -341,20 +232,4 @@ export function UsageBar({ used, max, label }: { used: number; max: number; labe
 /** Converte filtros do querystring em query da API (remove vazios). */
 export function apiQuery(values: Record<string, string | undefined>) {
   return Object.fromEntries(Object.entries(values).filter(([, v]) => v !== undefined && v !== '')) as Record<string, string>;
-}
-
-/** Pesquisa com rascunho para filtros aplicados por Enter ou ao sair do campo. */
-export function FilterSearchInput({ value = '', onChange, onCommit, ...props }: Omit<React.ComponentProps<typeof SearchBox>, 'value' | 'onChange' | 'onClear'> & {
-  value?: string;
-  onChange?: (value: string) => void;
-  onCommit?: (value: string) => void;
-}) {
-  const [draft, setDraft] = useState(value);
-  useEffect(() => setDraft(value), [value]);
-  return <SearchBox {...props} value={draft}
-    onChange={(next) => { setDraft(next); onChange?.(next); }}
-    onClear={() => { setDraft(''); onChange?.(''); onCommit?.(''); }}
-    onKeyDown={(event) => { props.onKeyDown?.(event); if (event.key === 'Enter' && !event.defaultPrevented) onCommit?.(draft); }}
-    onBlur={(event) => { props.onBlur?.(event); if (draft !== value) onCommit?.(draft); }}
-  />;
 }

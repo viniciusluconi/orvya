@@ -34,7 +34,7 @@ export default function InvoiceDetailPage() {
   });
   const back = (
     <Link to={billingPath('invoices')} className="row mb-3">
-      <Icon name="arrow_back" size={14} /> Cobranças
+      <Icon name="arrow_back" size="xs" /> Cobranças
     </Link>
   );
   if (q.isError) return <><PageHeader title="Fatura" back={back} /><ErrorCard error={q.error} onRetry={q.refetch} /></>;
@@ -65,7 +65,7 @@ export default function InvoiceDetailPage() {
         back={back}
         actions={
           inv.invoiceUrl ? (
-            <Button variant="outline" icon={<Icon name="open_in_new" size={16} />} onClick={() => window.open(inv.invoiceUrl!, '_blank', 'noopener')}>
+            <Button variant="outline" icon={<Icon name="open_in_new" />} onClick={() => window.open(inv.invoiceUrl!, '_blank', 'noopener')}>
               Abrir fatura
             </Button>
           ) : undefined

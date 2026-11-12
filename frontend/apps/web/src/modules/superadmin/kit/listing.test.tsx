@@ -1,11 +1,15 @@
 import { useState } from 'react';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FeedbackProvider } from '@orvya/ui';
-import { BulkBar, DataTable, TablePagination, type DataColumn, type DataTableProps } from './DataTable';
-import { ClearFilters, SearchInput } from './FilterBar';
+import { BulkBar, Button, EmptyState, FeedbackProvider, Pagination, SearchBox, Table, type Column, type TableProps } from '@orvya/ui';
+import { ErrorCard } from '@/components/ErrorCard';
 import { useListParams } from './useListParams';
+
+/*
+ * Listagens do painel montadas com os componentes únicos de @orvya/ui (Table, Pagination, SearchBox e BulkBar) e o
+ * estado na URL de `useListParams`. Substitui os testes do antigo DataTable do kit, com as mesmas garantias.
+ */
 
 afterEach(cleanup);
 
@@ -15,7 +19,7 @@ const OFFICES: Office[] = [
   { id: 'b', name: 'Barros & Lima', plan: 'Essencial' },
   { id: 'c', name: 'Costa Advogados', plan: 'Smart', deleted: true },
 ];
-const COLUMNS: DataColumn<Office>[] = [
+const COLUMNS: Column<Office>[] = [
   { key: 'name', header: 'Escritório', sortKey: 'name', render: (o) => o.name },
   { key: 'plan', header: 'Plano', render: (o) => o.plan },
   { key: 'createdAt', header: 'Cadastro', sortKey: 'createdAt', align: 'right', render: () => '01/11/2026' },
@@ -27,36 +31,44 @@ function Location() {
   return <output aria-label="Endereço">{location.search}</output>;
 }
 
+type ListingProps = { total?: number; rows?: Office[] | null; error?: unknown; onRetry?: () => void } & Omit<Partial<TableProps<Office>>, 'rows' | 'error'>;
+
 /** Listagem como nas telas do painel: filtros, ordenação e página na URL; seleção da página para ações em lote. */
-function Listing({ total = 75, rows = OFFICES, ...props }: { total?: number; /** `null`: ainda não carregou. */ rows?: Office[] | null } & Omit<Partial<DataTableProps<Office>>, 'rows'>) {
+function Listing({ total = 75, rows = OFFICES, error, onRetry, loading, ...props }: ListingProps) {
   const list = useListParams(['q', 'status'] as const, { defaultSort: DEFAULT_SORT });
   const [selected, setSelected] = useState<string[]>([]);
   return (
     <>
-      <SearchInput value={list.filters.q} placeholder="Nome do escritório" onChange={(q) => list.setFilter({ q })} />
+      <SearchBox type="search" inputLabel="Nome do escritório" value={list.filters.q} minLength={2} onCommit={(q) => list.setFilter({ q })} />
       <button type="button" onClick={() => list.setFilter({ status: 'TRIAL' })}>Só em avaliação</button>
-      <ClearFilters visible={list.hasFilters} onClear={list.clear} />
+      {list.hasFilters && <Button variant="link" size="sm" onClick={list.clear}>Limpar filtros</Button>}
       <BulkBar count={selected.length} onClear={() => setSelected([])}><button type="button">Suspender</button></BulkBar>
-      <DataTable<Office>
+      <Table<Office>
         caption="Escritórios"
         columns={COLUMNS}
-        rows={rows ?? undefined}
+        rows={rows ?? []}
         rowKey={(o) => o.id}
+        loading={loading}
+        error={error && !rows ? <ErrorCard error={error} onRetry={onRetry} /> : undefined}
         sort={list.sort}
         onSort={list.setSort}
-        selection={{ selected, onChange: setSelected, isSelectable: (o) => !o.deleted, rowLabel: (o) => o.name }}
+        selectable
+        selected={selected}
+        onSelectedChange={setSelected}
+        isRowSelectable={(o) => !o.deleted}
+        getRowLabel={(o) => o.name}
         muted={(o) => !!o.deleted}
-        empty={{ title: 'Nenhum escritório encontrado', description: 'Ajuste a busca ou os filtros.' }}
+        empty={<EmptyState compact illustration="filter" title="Nenhum escritório encontrado" description="Ajuste a busca ou os filtros." />}
         {...props}
       />
-      <TablePagination page={list.page} pageSize={list.pageSize} total={total} onPage={list.setPage} onPageSize={list.setPageSize} />
+      <Pagination page={list.page} pageSize={list.pageSize} total={total} onPage={list.setPage} onPageSize={list.setPageSize} />
       <output aria-label="Consulta">{JSON.stringify(list.apiQuery)}</output>
       <Location />
     </>
   );
 }
 
-function renderListing(entry = '/superadmin/accounts', props: Parameters<typeof Listing>[0] = {}) {
+function renderListing(entry = '/superadmin/accounts', props: ListingProps = {}) {
   return render(<MemoryRouter initialEntries={[entry]}><FeedbackProvider><Listing {...props} /></FeedbackProvider></MemoryRouter>);
 }
 
@@ -71,13 +83,13 @@ describe('listagens do painel: ordenação', () => {
     expect(query()).toEqual({ page: '3', pageSize: '30', sort: 'createdAt:desc' });
     // Coluna sem chave de ordenação não vira botão.
     expect(within(header('Plano')).queryByRole('button')).toBeNull();
-    fireEvent.click(within(header('Escritório')).getByRole('button', { name: /clique para ordenar/ }));
+    fireEvent.click(within(header('Escritório')).getByRole('button', { name: 'Escritório' }));
     expect(address().get('sort')).toBe('name:asc');
     // Mudar a ordenação volta à primeira página.
     expect(address().get('page')).toBeNull();
     expect(header('Escritório').getAttribute('aria-sort')).toBe('ascending');
     expect(header('Cadastro').getAttribute('aria-sort')).toBeNull();
-    fireEvent.click(within(header('Escritório')).getByRole('button', { name: /ordem crescente/ }));
+    fireEvent.click(within(header('Escritório')).getByRole('button', { name: 'Escritório' }));
     expect(address().get('sort')).toBe('name:desc');
     expect(header('Escritório').getAttribute('aria-sort')).toBe('descending');
     expect(query()).toMatchObject({ page: '1', sort: 'name:desc' });
@@ -88,13 +100,21 @@ describe('listagens do painel: ordenação', () => {
     expect(header('Escritório').getAttribute('aria-sort')).toBe('descending');
     expect(query().sort).toBe('name:desc');
   });
+
+  it('oferece a mesma ordenação no seletor do modo cartão, usando a chave da API', () => {
+    renderListing();
+    const select = screen.getByRole('combobox', { name: 'Ordenar por' }) as HTMLSelectElement;
+    expect([...select.options].map((option) => option.value)).toEqual(['name: asc', 'name: desc', 'createdAt: asc', 'createdAt: desc']);
+    fireEvent.change(select, { target: { value: 'name: desc' } });
+    expect(address().get('sort')).toBe('name:desc');
+  });
 });
 
 describe('listagens do painel: paginação e filtros', () => {
   it('pagina pelas setas e troca a quantidade por página voltando ao início', () => {
     renderListing('/superadmin/accounts?page=2');
     const pagination = within(screen.getByRole('navigation', { name: 'Paginação' }));
-    expect(pagination.getByRole('status').textContent).toBe('Página 2 de 3 · 75 resultado(s)');
+    expect(pagination.getByRole('status').textContent).toBe('Mostrando 31–60 de 75');
     fireEvent.click(pagination.getByRole('button', { name: 'Próxima página' }));
     expect(address().get('page')).toBe('3');
     expect(pagination.getByRole('button', { name: 'Próxima página' })).toHaveProperty('disabled', true);
@@ -104,19 +124,17 @@ describe('listagens do painel: paginação e filtros', () => {
     expect(address().get('page')).toBeNull();
     expect(pagination.getByRole('button', { name: 'Página anterior' })).toHaveProperty('disabled', true);
     fireEvent.click(pagination.getByRole('button', { name: 'Próxima página' }));
-    fireEvent.change(pagination.getByRole('combobox', { name: 'Resultados por página' }), { target: { value: '60' } });
+    fireEvent.change(pagination.getByRole('combobox', { name: 'Linhas por página' }), { target: { value: '60' } });
     expect(address().get('pageSize')).toBe('60');
     expect(address().get('page')).toBeNull();
-    expect(pagination.getByRole('status').textContent).toBe('Página 1 de 2 · 75 resultado(s)');
+    expect(pagination.getByRole('status').textContent).toBe('Mostrando 1–60 de 75');
     expect(query()).toMatchObject({ page: '1', pageSize: '60' });
   });
 
-  it('não oferece a troca de tamanho quando tudo cabe em uma página', () => {
+  it('não mostra a paginação quando tudo cabe em uma página', () => {
     renderListing('/superadmin/accounts', { total: 3 });
-    const pagination = within(screen.getByRole('navigation', { name: 'Paginação' }));
-    expect(pagination.queryByRole('combobox', { name: 'Resultados por página' })).toBeNull();
-    expect(pagination.getByRole('status').textContent).toBe('Página 1 de 1 · 3 resultado(s)');
-    expect(pagination.getByRole('button', { name: 'Próxima página' })).toHaveProperty('disabled', true);
+    expect(screen.queryByRole('navigation', { name: 'Paginação' })).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'Linhas por página' })).toBeNull();
   });
 
   it('aplica a busca, volta à primeira página e limpa só os filtros', () => {
@@ -142,6 +160,21 @@ describe('listagens do painel: paginação e filtros', () => {
     expect(address().get('sort')).toBe('name:asc');
     expect(screen.queryByRole('button', { name: 'Limpar filtros' })).toBeNull();
     expect((search as HTMLInputElement).value).toBe('');
+  });
+
+  it('aplica a busca sozinha depois que a pessoa para de digitar', () => {
+    vi.useFakeTimers();
+    try {
+      renderListing();
+      fireEvent.change(screen.getByRole('searchbox', { name: 'Nome do escritório' }), { target: { value: 'costa' } });
+      expect(address().get('q')).toBeNull();
+      act(() => { vi.advanceTimersByTime(349); });
+      expect(address().get('q')).toBeNull();
+      act(() => { vi.advanceTimersByTime(1); });
+      expect(address().get('q')).toBe('costa');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
@@ -191,11 +224,12 @@ describe('listagens do painel: seleção para ações em lote', () => {
 });
 
 describe('listagens do painel: estados', () => {
-  it('mostra o estado vazio próprio no lugar da tabela', () => {
+  it('mostra o estado vazio próprio no lugar das linhas', () => {
     renderListing('/superadmin/accounts', { rows: [] });
     expect(screen.getByRole('heading', { name: 'Nenhum escritório encontrado' })).toBeTruthy();
     expect(screen.getByText('Ajuste a busca ou os filtros.')).toBeTruthy();
-    expect(screen.queryByRole('table')).toBeNull();
+    // Só o cabeçalho da tabela continua (as colunas não mudam de lugar ao filtrar).
+    expect(screen.getAllByRole('row')).toHaveLength(1);
   });
 
   it('enquanto carrega, mostra a tabela ocupada sem linhas e sem permitir selecionar', () => {

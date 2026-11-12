@@ -1,14 +1,14 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Autocomplete, Badge, Button, Field, Switch, TextInput, useConfirm, useToast, type AcOption } from '@orvya/ui';
+import { Autocomplete, Badge, Button, EmptyState, EntityIcon, Field, FilterButton, FormModal, Kpi, KpiRow, Modal, PageHeader, SearchBox, Switch, Table, Tabs, TextInput, Toolbar, useConfirm, useToast, type AcOption, type Column } from '@orvya/ui';
 import { ShieldCheckIcon, SlidersHorizontalIcon, Sparkles } from '@orvya/ui/icons';
 import { api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
-import { ActionModal, useSaPerms } from '../../ui';
+import { ErrorCard, useSaPerms } from '../../ui';
 import { loadTenants } from '../../components/lookups';
 import { officePath, plansPath } from '../../paths';
-import { AdminPageHeader, ClearFilters, DataTable, Drawer, FilterBar, FilterMenu, Footnote, IconCircle, PageTabs, SearchInput, StatCard, StatGrid, ToneBadge, useUrlTab, type DataColumn } from '../../kit';
+import { Footnote, ToneBadge, useUrlTab } from '../../kit';
 import { ReviewDrawer } from './ReviewDrawer';
 import { ReviewBlockers, ReviewsTab, StartReviewButton } from './ReviewsTab';
 import { REVIEW_KIND_LABEL, REVIEW_STATUS_LABEL, REVIEW_STATUS_TONE, type ReviewCatalog, type ReviewTarget } from './reviewTypes';
@@ -46,7 +46,7 @@ function OverridesDrawer({ feature, onClose }: { feature: CatalogFeature | null;
   });
   const current = feature;
   return (
-    <Drawer open={!!feature} onClose={onClose} title={current ? `Exceções · ${current.label}` : 'Exceções'} description="Escritórios com regra própria, acima do plano e do padrão global.">
+    <Modal open={!!feature} onClose={onClose} placement="drawer" size="narrow" title={current ? `Exceções · ${current.label}` : 'Exceções'} description="Escritórios com regra própria, acima do plano e do padrão global.">
       {current && (
         <div className="space-y-5 text-sm">
           {current.overrides.length === 0 ? <p className="m-0 text-muted-foreground">Nenhum escritório tem exceção para esta funcionalidade.</p> : (
@@ -55,7 +55,7 @@ function OverridesDrawer({ feature, onClose }: { feature: CatalogFeature | null;
                 <li key={o.tenantId} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
                   <Link to={officePath(o.tenantId, 'plan')} className="font-semibold text-foreground">{o.tenantName}</Link>
                   <span className="flex items-center gap-2">
-                    <ToneBadge tone={o.enabled ? 'success' : 'muted'}>{o.enabled ? 'Ligada só aqui' : 'Desligada só aqui'}</ToneBadge>
+                    <Badge tone={o.enabled ? 'success' : 'neutral'}>{o.enabled ? 'Ligada só aqui' : 'Desligada só aqui'}</Badge>
                     {perms.canWrite && <Button size="sm" variant="ghost" disabled={save.isPending} onClick={() => save.mutate({ tenantId: o.tenantId, enabled: null })}>Remover</Button>}
                   </span>
                 </li>
@@ -76,7 +76,7 @@ function OverridesDrawer({ feature, onClose }: { feature: CatalogFeature | null;
           )}
         </div>
       )}
-    </Drawer>
+    </Modal>
   );
 }
 
@@ -124,11 +124,11 @@ function CreateFlagModal({ onClose }: { onClose: () => void }) {
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
   });
   return (
-    <ActionModal open onClose={onClose} title="Nova chave de funcionalidade" confirmLabel="Criar chave" loading={create.isPending} disabled={!/^[a-zA-Z0-9]+(\.[a-zA-Z0-9_]+)*$/.test(key)} onConfirm={() => create.mutate()}>
+    <FormModal open onClose={onClose} title="Nova chave de funcionalidade" confirmLabel="Criar chave" loading={create.isPending} disabled={!/^[a-zA-Z0-9]+(\.[a-zA-Z0-9_]+)*$/.test(key)} onConfirm={() => create.mutate()}>
       <p className="m-0 text-sm text-muted-foreground">Use quando um módulo novo passar a consultar esta chave. A chave nasce desligada no padrão global.</p>
       <Field label="Chave" required htmlFor="ff-key" hint="Letras, números e pontos (ex.: relatorios.novos)."><TextInput id="ff-key" value={key} onChange={(e) => setKey(e.target.value)} maxLength={80} /></Field>
       <Field label="Descrição" htmlFor="ff-desc"><TextInput id="ff-desc" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={200} /></Field>
-    </ActionModal>
+    </FormModal>
   );
 }
 
@@ -172,12 +172,12 @@ export default function FeaturesPage() {
   const modules = (reviews.data?.targets ?? []).filter((t) => t.kind === 'module');
   const designTargets = (reviews.data?.targets ?? []).filter((t) => t.kind === 'design');
   const healthy = modules.filter((t) => t.lastReview?.status === 'INTEGRO').length;
-  const columns: DataColumn<CatalogFeature>[] = [
+  const columns: Column<CatalogFeature>[] = [
     {
       key: 'feature', header: 'Funcionalidade',
       render: (f) => (
-        <div className="flex min-w-64 items-start gap-3">
-          <IconCircle active={f.enabledGlobal !== false}>{f.control === 'plan' ? <ShieldCheckIcon /> : <SlidersHorizontalIcon />}</IconCircle>
+        <div className="flex items-start gap-3 lg:min-w-64">
+          <EntityIcon active={f.enabledGlobal !== false}>{f.control === 'plan' ? <ShieldCheckIcon /> : <SlidersHorizontalIcon />}</EntityIcon>
           <div className="min-w-0">
             <p className="m-0 font-semibold">{f.label}</p>
             <p className="m-0 font-mono text-xs text-muted-foreground">{f.key}</p>
@@ -246,42 +246,47 @@ export default function FeaturesPage() {
   const overridesFeature = items.find((f) => f.key === overrides) ?? null;
   return (
     <>
-      <AdminPageHeader
+      <PageHeader
         title="Funcionalidades"
         subtitle="O que cada escritório recebe e por quê. Funcionalidade ligada não dá acesso: o acesso continua nas permissões de cada pessoa."
         actions={tab === 'catalog' && perms.canWrite ? <Button variant="outline" onClick={() => setCreating(true)}>Nova chave</Button> : undefined}
       />
-      <StatGrid>
-        <StatCard label="Ligadas no padrão global" loading={catalog.isLoading} tone="accent" value={`${onGlobal} de ${flagItems.length}`} detail="funcionalidades controladas por chave" />
-        <StatCard label="Definidas pelo plano" loading={catalog.isLoading} value={items.filter((f) => f.control === 'plan').length} detail="direitos comerciais de cada plano" to={plansPath('plans')} />
-        <StatCard label="Exceções por escritório" loading={catalog.isLoading} value={exceptions} detail="regras próprias acima do plano e do padrão" />
-        <StatCard label="Módulos íntegros" loading={reviews.isLoading} tone={modules.length && healthy === modules.length ? 'success' : 'default'} value={`${healthy} de ${modules.length}`} detail={reviews.data?.running ? 'revisão em andamento' : 'pela última revisão por IA'} to="/superadmin/features?tab=reviews" icon={<Sparkles />} />
-      </StatGrid>
-      <PageTabs<Tab>
-        label="Funcionalidades"
+      <KpiRow label="Indicadores" className="mb-6">
+        <Kpi label="Ligadas no padrão global" loading={catalog.isLoading} tone="accent" value={`${onGlobal} de ${flagItems.length}`} hint="funcionalidades controladas por chave" />
+        <Kpi label="Definidas pelo plano" loading={catalog.isLoading} value={items.filter((f) => f.control === 'plan').length} hint="direitos comerciais de cada plano" to={plansPath('plans')} />
+        <Kpi label="Exceções por escritório" loading={catalog.isLoading} value={exceptions} hint="regras próprias acima do plano e do padrão" />
+        <Kpi label="Módulos íntegros" loading={reviews.isLoading} tone={modules.length && healthy === modules.length ? 'success' : 'default'} value={`${healthy} de ${modules.length}`} hint={reviews.data?.running ? 'revisão em andamento' : 'pela última revisão por IA'} to="/superadmin/features?tab=reviews" icon={<Sparkles />} />
+      </KpiRow>
+      <Tabs<Tab>
+        ariaLabel="Funcionalidades"
+        className="mb-5"
         value={tab}
         onChange={setTab}
-        tabs={[
+        items={[
           { key: 'catalog', label: 'Catálogo', icon: <SlidersHorizontalIcon />, count: items.length || undefined },
-          { key: 'reviews', label: 'Revisões por IA', icon: <Sparkles />, tone: reviews.data?.running ? 'accent' : null, toneLabel: reviews.data?.running ? 'Revisão em andamento' : undefined },
+          { key: 'reviews', label: 'Revisões por IA', icon: <Sparkles />, status: reviews.data?.running ? { tone: 'info', label: 'Revisão em andamento' } : null },
         ]}
       />
       {tab === 'catalog' ? (
         <>
-          <FilterBar>
-            <SearchInput value={q} placeholder="Nome ou chave" minLength={1} onChange={setQ} />
-            <FilterMenu label="Situação" value={situation} placeholder="Todas" allLabel="Todas" options={[{ value: 'on', label: 'Ligadas no padrão' }, { value: 'off', label: 'Desligadas no padrão' }, { value: 'overrides', label: 'Com exceções' }]} onChange={setSituation} />
-            <ClearFilters visible={!!q || !!situation} onClear={() => { setQ(''); setSituation(''); }} />
-          </FilterBar>
-          <DataTable
+          <Toolbar>
+            <FilterButton
+              title="Filtros do catálogo"
+              groups={[{ key: 'situation', title: 'Situação', allLabel: 'Todas', options: [{ value: 'on', label: 'Ligadas no padrão' }, { value: 'off', label: 'Desligadas no padrão' }, { value: 'overrides', label: 'Com exceções' }] }]}
+              value={{ situation }}
+              onApply={(next) => setSituation(next.situation ?? '')}
+            />
+            <SearchBox type="search" autoComplete="off" inputLabel="Nome ou chave" placeholder="Nome ou chave" value={q} onCommit={setQ} minLength={1} />
+            {(!!q || !!situation) && <Button variant="link" size="sm" onClick={() => { setQ(''); setSituation(''); }}>Limpar filtros</Button>}
+          </Toolbar>
+          <Table
             caption="Catálogo de funcionalidades"
             columns={columns}
-            rows={catalog.data ? filtered : undefined}
+            rows={filtered}
             rowKey={(f) => f.key}
             loading={catalog.isLoading}
-            error={catalog.error}
-            onRetry={catalog.refetch}
-            empty={{ title: 'Nenhuma funcionalidade encontrada', description: 'Ajuste a busca ou o filtro.' }}
+            error={catalog.isError && !catalog.data ? <ErrorCard error={catalog.error} onRetry={catalog.refetch} /> : undefined}
+            empty={<EmptyState compact illustration="filter" title="Nenhuma funcionalidade encontrada" description="Ajuste a busca ou o filtro." />}
           />
           <Footnote>
             A coluna “Como é decidida” mostra a regra que o aplicativo aplica hoje: nas funcionalidades por chave, a exceção do escritório e, sem ela, o padrão global; nos direitos do plano, o plano do escritório. Quando um plano marca algo que a regra não usa, a divergência aparece na própria regra.

@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Button } from '@orvya/ui';
+import { Button, Kpi, KpiRow, PageHeader, Tabs } from '@orvya/ui';
 import { Eye, LayersIcon, PlusIcon, Tag } from '@orvya/ui/icons';
 import { effectivePlanPromo } from '@orvya/shared';
 import { api } from '@/lib/api';
 import { useSaPerms, type AdminPage } from '../../ui';
 import type { PlanAdmin } from '../../billing/shared';
 import { plansPath } from '../../paths';
-import { AdminPageHeader, PageTabs, StatCard, StatGrid, useUrlTab } from '../../kit';
+import { useUrlTab } from '../../kit';
 import { PlansTab } from './PlansTab';
 import { CouponsTab } from './CouponsTab';
 import { AddonsTab } from './AddonsTab';
@@ -38,7 +38,7 @@ export default function PlansPage() {
   const activeCoupons = (coupons.data?.data ?? []).filter((c) => c.available).length;
   return (
     <>
-      <AdminPageHeader
+      <PageHeader
         title="Planos"
         actions={<>
           {tab === 'plans' && <Button variant="outline" icon={<Eye />} onClick={() => setPreview(true)}>Ver página de planos</Button>}
@@ -46,17 +46,18 @@ export default function PlansPage() {
           {perms.canBilling && tab === 'coupons' && <Button icon={<PlusIcon />} onClick={() => setParams((previous) => { const next = new URLSearchParams(previous); next.set('new', 'coupon'); return next; }, { replace: true })}>Novo cupom</Button>}
         </>}
       />
-      <StatGrid>
-        <StatCard label="Planos à venda" loading={plans.isLoading} value={selling.length} detail={`${list.filter((p) => p.isActive && !p.isPublic).length} interno(s) · ${list.filter((p) => !p.isActive).length} arquivado(s)`} to={plansPath('plans', { active: 'true', public: 'true' })} />
-        <StatCard label="Escritórios assinantes" loading={plans.isLoading} value={subscribers.toLocaleString('pt-BR')} detail="assinaturas ativas em todos os planos" tone="accent" />
-        <StatCard label="Promoções vigentes" loading={plans.isLoading} value={promo.length} detail={promo.length ? promo.map((p) => p.name).slice(0, 3).join(', ') : 'nenhum plano com preço promocional'} />
-        <StatCard label="Cupons disponíveis" loading={coupons.isLoading} value={coupons.isError ? '—' : activeCoupons} detail={`${coupons.data?.total ?? 0} cadastrado(s)`} to={plansPath('coupons')} />
-      </StatGrid>
-      <PageTabs<Tab>
-        label="Planos"
+      <KpiRow label="Indicadores" className="mb-6">
+        <Kpi label="Planos à venda" loading={plans.isLoading} value={selling.length} hint={`${list.filter((p) => p.isActive && !p.isPublic).length} interno(s) · ${list.filter((p) => !p.isActive).length} arquivado(s)`} to={plansPath('plans', { active: 'true', public: 'true' })} />
+        <Kpi label="Escritórios assinantes" loading={plans.isLoading} value={subscribers.toLocaleString('pt-BR')} hint="assinaturas ativas em todos os planos" tone="accent" />
+        <Kpi label="Promoções vigentes" loading={plans.isLoading} value={promo.length} hint={promo.length ? promo.map((p) => p.name).slice(0, 3).join(', ') : 'nenhum plano com preço promocional'} />
+        <Kpi label="Cupons disponíveis" loading={coupons.isLoading} value={coupons.isError ? '—' : activeCoupons} hint={`${coupons.data?.total ?? 0} cadastrado(s)`} to={plansPath('coupons')} />
+      </KpiRow>
+      <Tabs<Tab>
+        ariaLabel="Planos"
+        className="mb-5"
         value={tab}
         onChange={setTab}
-        tabs={[
+        items={[
           { key: 'plans', label: 'Planos', icon: <LayersIcon />, count: list.length || undefined },
           { key: 'coupons', label: 'Cupons', icon: <Tag />, count: coupons.data?.total },
           { key: 'addons', label: 'Adicionais' },

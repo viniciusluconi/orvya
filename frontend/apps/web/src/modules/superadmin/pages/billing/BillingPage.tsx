@@ -1,12 +1,12 @@
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Banner, Button } from '@orvya/ui';
+import { Banner, Button, Kpi, KpiRow, PageHeader, Tabs } from '@orvya/ui';
 import { CircleAlertIcon, PlusIcon, ReceiptTextIcon, Repeat, TriangleAlertIcon } from '@orvya/ui/icons';
 import { api } from '@/lib/api';
 import { money } from '@/lib/format';
 import { useSaPerms } from '../../ui';
 import { billingPath, integrationPath } from '../../paths';
-import { AdminPageHeader, PageTabs, StatCard, StatGrid, useUrlTab } from '../../kit';
+import { useUrlTab } from '../../kit';
 import { InvoicesTab } from './InvoicesTab';
 import { SubscriptionsTab } from './SubscriptionsTab';
 import { DunningTab } from './DunningTab';
@@ -45,12 +45,12 @@ export default function BillingPage() {
   const action = (s?.reconciliationOpen ?? 0) + (s?.webhookFailed ?? 0);
   return (
     <>
-      <AdminPageHeader
+      <PageHeader
         title="Cobranças"
         subtitle="Assinatura do Orvya cobrada dos escritórios. As cobranças dos escritórios aos próprios clientes ficam no detalhe de cada escritório."
         actions={perms.canBilling && s?.mode !== 'DISCONNECTED' ? (
           <Button asChild>
-            <Link to={billingPath('invoices', { new: 'invoice' })} className="no-underline"><PlusIcon />Cobrança avulsa</Link>
+            <Link to={billingPath('invoices', { new: 'invoice' })} className="no-underline"><PlusIcon size="sm" />Cobrança avulsa</Link>
           </Button>
         ) : undefined}
       />
@@ -63,21 +63,22 @@ export default function BillingPage() {
       {s && s.webhookFailed > 0 && (
         <div className="mb-3"><Banner tone="danger" title={`${s.webhookFailed} notificação(ões) de pagamento com falha`}>Pagamentos podem não ter sido registrados. <Link to={billingPath('reconciliation', { section: 'webhooks', status: 'FAILED' })}>Ver e processar novamente</Link>.</Banner></div>
       )}
-      <StatGrid>
-        <StatCard label="Receita mensal recorrente" loading={loading} tone="accent" value={s ? money(s.mrr) : '—'} detail={s ? `${s.payingSubscriptions} assinatura(s) pagante(s) · ${s.complimentary} cortesia(s)` : undefined} to={billingPath('subscriptions')} />
-        <StatCard label="Recebido no mês" loading={loading} tone="success" value={s ? money(s.receivedMonth) : '—'} detail={s ? `${s.receivedCount} pagamento(s)` : undefined} to={billingPath('invoices', { status: 'CONFIRMED,RECEIVED,RECEIVED_IN_CASH' })} />
-        <StatCard label="A receber" loading={loading} value={s ? money(s.openValue) : '—'} detail={s ? `${s.openCount} cobrança(s) em aberto` : undefined} to={billingPath('invoices', { status: 'PENDING,AWAITING_RISK_ANALYSIS' })} />
-        <StatCard label="Vencidas" loading={loading} tone={s?.overdueCount ? 'danger' : 'default'} icon={s?.overdueCount ? <CircleAlertIcon /> : undefined} value={s ? money(s.overdueValue) : '—'} detail={s ? `${s.overdueCount} cobrança(s) · ${s.delinquentTenants} escritório(s)` : undefined} to={billingPath('invoices', { status: 'OVERDUE' })} />
-      </StatGrid>
-      <PageTabs<Tab>
-        label="Cobranças"
+      <KpiRow label="Indicadores" className="mb-6">
+        <Kpi label="Receita mensal recorrente" loading={loading} tone="accent" value={s ? money(s.mrr) : '—'} hint={s ? `${s.payingSubscriptions} assinatura(s) pagante(s) · ${s.complimentary} cortesia(s)` : undefined} to={billingPath('subscriptions')} />
+        <Kpi label="Recebido no mês" loading={loading} tone="success" value={s ? money(s.receivedMonth) : '—'} hint={s ? `${s.receivedCount} pagamento(s)` : undefined} to={billingPath('invoices', { status: 'CONFIRMED,RECEIVED,RECEIVED_IN_CASH' })} />
+        <Kpi label="A receber" loading={loading} value={s ? money(s.openValue) : '—'} hint={s ? `${s.openCount} cobrança(s) em aberto` : undefined} to={billingPath('invoices', { status: 'PENDING,AWAITING_RISK_ANALYSIS' })} />
+        <Kpi label="Vencidas" loading={loading} tone={s?.overdueCount ? 'danger' : 'default'} icon={s?.overdueCount ? <CircleAlertIcon filled /> : undefined} value={s ? money(s.overdueValue) : '—'} hint={s ? `${s.overdueCount} cobrança(s) · ${s.delinquentTenants} escritório(s)` : undefined} to={billingPath('invoices', { status: 'OVERDUE' })} />
+      </KpiRow>
+      <Tabs<Tab>
+        ariaLabel="Cobranças"
+        className="mb-5"
         value={tab}
         onChange={setTab}
-        tabs={[
+        items={[
           { key: 'invoices', label: 'Faturas', icon: <ReceiptTextIcon />, count: s ? s.openCount + s.overdueCount : undefined },
           { key: 'subscriptions', label: 'Assinaturas', icon: <Repeat /> },
-          { key: 'dunning', label: 'Inadimplência', tone: s ? (s.delinquentTenants ? 'warning' : 'success') : null, toneLabel: s?.delinquentTenants ? `${s.delinquentTenants} escritório(s) em atraso` : 'Nenhum escritório em atraso' },
-          { key: 'reconciliation', label: 'Conferência', icon: action ? <TriangleAlertIcon /> : undefined, tone: s ? (action ? 'danger' : 'success') : null, toneLabel: action ? 'Há itens que pedem ação' : 'Sem pendências' },
+          { key: 'dunning', label: 'Inadimplência', status: s ? { tone: s.delinquentTenants ? 'warning' : 'success', label: s.delinquentTenants ? `${s.delinquentTenants} escritório(s) em atraso` : 'Nenhum escritório em atraso' } : null },
+          { key: 'reconciliation', label: 'Conferência', icon: action ? <TriangleAlertIcon filled /> : undefined, status: s ? { tone: action ? 'danger' : 'success', label: action ? 'Há itens que pedem ação' : 'Sem pendências' } : null },
           { key: 'results', label: 'Resultados' },
         ]}
       />

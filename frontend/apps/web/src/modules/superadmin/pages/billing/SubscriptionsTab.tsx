@@ -1,15 +1,14 @@
 import { CancelSubscriptionModal } from '../../billing/CancelSubscriptionModal';
-import { FilterSearchInput } from '../../ui';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { officePath } from '../../paths';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Icon, Button, Checkbox, Dropdown, Field, RadioGroup, Select, Sub, Toolbar, useToast, COLUMN_WIDTH } from '@orvya/ui';
+import { Icon, Button, Checkbox, Field, FormModal, Pagination, RadioGroup, SearchBox, Select, Sub, Table, Toolbar, useToast, COLUMN_WIDTH } from '@orvya/ui';
 import { copyText } from '@/lib/clipboard';
 import { planBillingType, SUBSCRIPTION_STATUS_LABEL } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { date, money } from '@/lib/format';
-import { ActionModal, AdminTable, apiQuery, CsvButton, StatusBadge, TenantLink, useQueryFilters, useSaPerms, type AdminPage } from '../../ui';
+import { adminListing, apiQuery, CsvButton, StatusBadge, TenantLink, useQueryFilters, useSaPerms, type AdminPage } from '../../ui';
 import { ChangePlanModal } from '../../billing/ChangePlanModal';
 import { BILLING_TYPE_OPTIONS, billingTypeLabel, FilterItem } from '../../billing/shared';
 import { usePlanOptions } from '../../components/tenant';
@@ -51,6 +50,7 @@ export function SubscriptionsTab() {
   const toast = useToast();
   const [act, setAct] = useState<{ s: SubRow; a: Act } | null>(null);
   const refresh = () => qc.invalidateQueries({ queryKey: ['sa', 'subscriptions'] });
+  const listing = adminListing(q, f, { title: 'Nenhuma assinatura encontrada.' });
 
   return (
     <>
@@ -69,16 +69,14 @@ export function SubscriptionsTab() {
         </FilterItem>
         <Checkbox label="Com mudança agendada" checked={f.values.scheduled === '1'} onCheckedChange={(checked) => f.set({ scheduled: (checked === true) ? '1' : null })} />
         <Checkbox label="Cortesia" checked={f.values.complimentary === '1'} onCheckedChange={(checked) => f.set({ complimentary: (checked === true) ? '1' : null })} />
-        <FilterSearchInput inputLabel="Buscar" value={f.values.q} onCommit={(value) => f.set({ q: value })} />
+        <SearchBox type="search" inputLabel="Buscar assinaturas" value={f.values.q} onCommit={(value) => f.set({ q: value })} />
         {f.hasFilters && <Button variant="link" onClick={f.clear}>Limpar filtros</Button>}
         <div className="ml-auto"><CsvButton path="/superadmin/subscriptions/export.csv" query={query} name="assinaturas" /></div>
       </Toolbar>
-      <AdminTable<SubRow>
+      <Table<SubRow>
         caption="Assinaturas"
-        query={q}
-        filters={f}
+        {...listing.table}
         rowKey={(r) => r.id}
-        emptyText="Nenhuma assinatura encontrada."
         columns={[
           { key: 'tenant', header: 'Escritório', render: (r) => <TenantLink tenant={r.tenant} /> },
           { key: 'plan', header: 'Plano', width: COLUMN_WIDTH.short, render: (r) => r.plan.name },
@@ -101,31 +99,23 @@ export function SubscriptionsTab() {
             key: 'pending',
             header: 'Mudança agendada',
             render: (r) =>
-              r.pendingPlan ? <><Icon name="arrow_forward" size={14} /> {`${r.pendingPlan.code} em ${date(r.pendingChangeAt)}`}</> : r.cancelAt && r.status !== 'CANCELED' ? `Cancela em ${date(r.cancelAt)}` : '—',
+              r.pendingPlan ? <><Icon name="arrow_forward" size="sm" className="align-[-4px]" /> {`${r.pendingPlan.code} em ${date(r.pendingChangeAt)}`}</> : r.cancelAt && r.status !== 'CANCELED' ? `Cancela em ${date(r.cancelAt)}` : '—',
           },
         ]}
-        actions={(r) => (
-          <Dropdown
-            align="end"
-            trigger={(p) => (
-              <Button variant="ghost" aria-label="Ações" {...p} size="icon-sm">
-                <Icon name="more_vert" size={16} />
-              </Button>
-            )}
-            items={[
-              { hidden: !perms.canClients, label: 'Abrir escritório', onClick: () => navigate(officePath(r.tenant.id)) },
-              { label: 'Alterar plano', onClick: () => setAct({ s: r, a: 'plan' }), hidden: !perms.canBilling || ['CANCELED', 'PENDING_PAYMENT'].includes(r.status) || !!r.cancelAt },
-              { label: 'Trocar forma de pagamento', onClick: () => setAct({ s: r, a: 'billingType' }), hidden: !perms.canBilling || r.isComplimentary || !r.asaasSubscriptionId },
-              { label: 'Cancelar mudança agendada', onClick: () => setAct({ s: r, a: 'unschedule' }), hidden: !perms.canBilling || !r.pendingPlan },
-              { label: 'Descartar contratação pendente', onClick: () => setAct({ s: r, a: 'abandon' }), hidden: !perms.canBilling || r.status !== 'PENDING_PAYMENT' },
-              { label: r.status === 'PENDING_PAYMENT' ? 'Verificar emissão' : 'Atualizar situação', onClick: () => setAct({ s: r, a: 'sync' }), hidden: !perms.canBilling || (!r.asaasSubscriptionId && r.status !== 'PENDING_PAYMENT') },
-              { label: 'Reativar', onClick: () => setAct({ s: r, a: 'reactivate' }), hidden: !perms.canBilling || !(r.status === 'CANCELED' || (r.cancelAt && r.status !== 'CANCELED')) },
-              { label: 'Copiar código no provedor', onClick: () => void copyText(r.asaasSubscriptionId!, toast), hidden: !r.asaasSubscriptionId },
-              { label: 'Cancelar assinatura', onClick: () => setAct({ s: r, a: 'cancel' }), hidden: !perms.canBilling || ['CANCELED', 'PENDING_PAYMENT'].includes(r.status) || !!r.cancelAt, danger: true },
-            ]}
-          />
-        )}
+        rowMenuLabel={(r) => `Ações para ${r.tenant.name}`}
+        rowMenu={(r) => [
+          { hidden: !perms.canClients, label: 'Abrir escritório', onClick: () => navigate(officePath(r.tenant.id)) },
+          { label: 'Alterar plano', onClick: () => setAct({ s: r, a: 'plan' }), hidden: !perms.canBilling || ['CANCELED', 'PENDING_PAYMENT'].includes(r.status) || !!r.cancelAt },
+          { label: 'Trocar forma de pagamento', onClick: () => setAct({ s: r, a: 'billingType' }), hidden: !perms.canBilling || r.isComplimentary || !r.asaasSubscriptionId },
+          { label: 'Cancelar mudança agendada', onClick: () => setAct({ s: r, a: 'unschedule' }), hidden: !perms.canBilling || !r.pendingPlan },
+          { label: 'Descartar contratação pendente', onClick: () => setAct({ s: r, a: 'abandon' }), hidden: !perms.canBilling || r.status !== 'PENDING_PAYMENT' },
+          { label: r.status === 'PENDING_PAYMENT' ? 'Verificar emissão' : 'Atualizar situação', onClick: () => setAct({ s: r, a: 'sync' }), hidden: !perms.canBilling || (!r.asaasSubscriptionId && r.status !== 'PENDING_PAYMENT') },
+          { label: 'Reativar', onClick: () => setAct({ s: r, a: 'reactivate' }), hidden: !perms.canBilling || !(r.status === 'CANCELED' || (r.cancelAt && r.status !== 'CANCELED')) },
+          { label: 'Copiar código no provedor', onClick: () => void copyText(r.asaasSubscriptionId!, toast), hidden: !r.asaasSubscriptionId },
+          { label: 'Cancelar assinatura', onClick: () => setAct({ s: r, a: 'cancel' }), hidden: !perms.canBilling || ['CANCELED', 'PENDING_PAYMENT'].includes(r.status) || !!r.cancelAt, danger: true },
+        ]}
       />
+      {listing.pagination && <Pagination {...listing.pagination} />}
       {act?.a === 'plan' && (
         <ChangePlanModal endpoint={`/superadmin/subscriptions/${act.s.id}/change-plan`} current={{ tenantId: act.s.tenant.id, planCode: act.s.plan.code, cycle: act.s.cycle, customPrice: act.s.customPrice }} onClose={() => setAct(null)} onDone={refresh} />
       )}
@@ -169,15 +159,15 @@ function SubActionModal({ sub, action, plans, onClose, onDone }: { sub: SubRow; 
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
   });
   const titles = {
-    billingType: ['Trocar forma de pagamento?', 'info'],
-    reactivate: ['Reativar assinatura?', 'success'],
-    sync: ['Atualizar com os dados do provedor de pagamentos?', 'info'],
-    unschedule: ['Cancelar mudança agendada?', 'warning'],
-    abandon: ['Descartar contratação pendente?', 'warning'],
+    billingType: ['Trocar forma de pagamento?', 'Trocar forma'],
+    reactivate: ['Reativar assinatura?', 'Reativar'],
+    sync: ['Atualizar com os dados do provedor de pagamentos?', 'Atualizar'],
+    unschedule: ['Cancelar mudança agendada?', 'Cancelar mudança'],
+    abandon: ['Descartar contratação pendente?', 'Descartar contratação'],
   } as const;
-  const [title, risk] = titles[action];
+  const [title, label] = titles[action];
   return (
-    <ActionModal open onClose={onClose} title={title} risk={risk} onConfirm={() => m.mutate()} loading={m.isPending}>
+    <FormModal open onClose={onClose} title={title} danger={action === 'abandon'} confirmLabel={label} onConfirm={() => m.mutate()} loading={m.isPending}>
       <p className="m-0">
         Escritório <strong>{sub.tenant.name}</strong> · plano {sub.plan.name}
       </p>
@@ -205,6 +195,6 @@ function SubActionModal({ sub, action, plans, onClose, onDone }: { sub: SubRow; 
         </p>
       )}
       {action === 'reactivate' && sub.status !== 'CANCELED' && <p className="m-0">O cancelamento agendado será desfeito e a assinatura continua ativa.</p>}
-    </ActionModal>
+    </FormModal>
   );
 }

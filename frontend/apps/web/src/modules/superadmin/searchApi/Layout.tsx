@@ -1,6 +1,5 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { Tabs } from '@orvya/ui';
-import { AdminPageHeader, BackLink } from '../kit';
+import { BackLink, PageHeader, Tabs } from '@orvya/ui';
 import { integrationPath } from '../paths';
 
 const BASE = '/superadmin/integrations/courts';
@@ -21,8 +20,11 @@ export default function SearchApiLayout() {
   const active = current === 'tribunais' ? '' : current;
   return (
     <>
-      <BackLink to={integrationPath()} label="Integrações" />
-      <AdminPageHeader title="Consultas judiciais" subtitle="Fontes e conectores usados nas buscas, no monitoramento de processos e na captura de publicações." />
+      <PageHeader
+        back={<BackLink to={integrationPath()} label="Integrações" />}
+        title="Consultas judiciais"
+        subtitle="Fontes e conectores usados nas buscas, no monitoramento de processos e na captura de publicações."
+      />
       <div className="mb-5">
         <Tabs
           ariaLabel="Seções das consultas judiciais"

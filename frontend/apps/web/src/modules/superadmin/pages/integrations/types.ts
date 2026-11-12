@@ -20,14 +20,15 @@ export interface IntegrationSummary {
   reviewKey: string | null;
 }
 
-export const STATE_TONE: Record<IntegrationState, 'success' | 'danger' | 'warning' | 'muted' | 'accent' | 'default'> = {
+/** Tom do selo (`Badge`) de cada situação da integração. */
+export const STATE_TONE: Record<IntegrationState, 'success' | 'danger' | 'warning' | 'neutral' | 'info'> = {
   active: 'success',
   error: 'danger',
   untested: 'warning',
   partial: 'warning',
-  off: 'muted',
-  env: 'default',
-  simulated: 'accent',
+  off: 'neutral',
+  env: 'neutral',
+  simulated: 'info',
 };
 
 export interface AnthropicConfig {

@@ -280,11 +280,23 @@ export async function activateInvited(sa: Api, browser: Browser, who: { tenantId
 export const itemsOf = (b: any): any[] => b?.items ?? b?.data ?? (Array.isArray(b) ? b : []);
 
 /**
- * Aba de uma página do painel Super Admin: as abas ficam numa navegação com o nome da página (ou da seção, como
- * "Seções do escritório") e são botões que alternam `?tab=`; a aba atual tem `aria-current="page"`.
+ * Aba de uma página do painel Super Admin: as `Tabs` do design system (as mesmas do aplicativo), numa lista de abas com
+ * o nome da página (ou da seção, como "Seções do escritório"), que alternam `?tab=`; a aba atual tem
+ * `aria-selected="true"`.
  */
 export function pageTab(page: Page, section: string, name: RegExp | string) {
-  return page.getByRole('navigation', { name: section, exact: true }).getByRole('button', { name });
+  return page.getByRole('tablist', { name: section, exact: true }).getByRole('tab', { name });
+}
+
+/**
+ * Filtros de uma listagem do painel: o botão único "Filtrar" abre o painel, escolhe a opção do grupo e aplica.
+ */
+export async function applyFilter(page: Page, panel: string, option: RegExp | string) {
+  await page.getByRole('button', { name: /^Filtrar/ }).click();
+  const dialog = page.getByRole('dialog', { name: panel, exact: true });
+  await dialog.getByRole('radio', { name: option }).click();
+  await dialog.getByRole('button', { name: 'Aplicar', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
 }
 
 /** Verifica ausência de rolagem horizontal. */
