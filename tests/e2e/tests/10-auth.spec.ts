@@ -159,8 +159,8 @@ test.describe('F-02 convite e recuperação de senha', () => {
     await page.getByRole('link', { name: /esqueceu sua senha/i }).click();
     await expect(page).toHaveURL(/\/forgot-password/);
     await page.getByLabel('E-mail').fill(user.email);
-    await page.getByRole('button', { name: 'Enviar link' }).click();
-    await expect(page.getByText(/Se o e-mail estiver cadastrado/)).toBeVisible();
+    await page.getByRole('button', { name: 'Enviar código por e-mail' }).click();
+    await expect(page.getByRole('heading', { name: 'Digite o código' })).toBeVisible();
 
     const mail = await waitForMail(user.email, /Redefinição de senha/);
     const link = linkFrom(mail, /\/reset-password\/[A-Za-z0-9_-]+/);

@@ -84,25 +84,6 @@
 .auth-brand-logo { display: flex; }
 .auth-brand-copy { padding-block: 64px; }
 
-.auth-brand-eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0 0 24px;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 20px;
-  color: var(--identity-sky);
-}
-
-/* O ponto do símbolo: quadrado com cantos de 25%. */
-.auth-brand-eyebrow span {
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
-  background: currentColor;
-}
-
 .auth-brand-headline {
   margin: 0;
   font-family: var(--font-heading);
@@ -123,15 +104,10 @@
 }
 
 .auth-brand-footer {
-  display: flex;
-  align-items: center;
-  gap: 12px;
   font-size: 13px;
   line-height: 20px;
   color: var(--identity-on-navy-muted);
 }
-
-.auth-brand-footer span { width: 28px; height: 1px; background: currentColor; }
 
 @media (max-height: 640px) {
   .auth-brand-copy { padding-block: 24px; }

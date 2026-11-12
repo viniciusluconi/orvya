@@ -7,7 +7,7 @@ import { cn } from '@orvya/ui/lib/utils';
 import './PublicLayout.css';
 
 /** A versão vem da instalação em execução e acompanha as alterações do painel. */
-function PublicVersion() {
+export function PublicVersion() {
   const { data } = useQuery({
     queryKey: ['public', 'version'],
     queryFn: ({ signal }) => api.get<{ version: string }>('/version', undefined, { signal }),
@@ -32,11 +32,10 @@ export function PublicLayout({ children, below, wide }: { children: ReactNode; b
           </div>
           <div className="auth-brand-logo"><Logo height={32} tone="white" /></div>
           <div className="auth-brand-copy">
-            <p className="auth-brand-eyebrow"><span aria-hidden="true" /> Gestão jurídica</p>
             <p className="auth-brand-headline">Menos rotina.<br /><span>Mais advocacia.</span></p>
             <p className="auth-brand-description">Espaço para o que realmente importa.</p>
           </div>
-          <div className="auth-brand-footer" aria-hidden="true"><span /> Simples. Conectado. Orvya.</div>
+          <div className="auth-brand-footer" aria-hidden="true">Simples. Conectado. Orvya.</div>
         </div>
       </aside>
       <div className="auth-column flex min-w-0 flex-1 flex-col">
@@ -64,5 +63,5 @@ export const publicStyles = {
   /** Links de texto com realce no hover e no foco por teclado. */
   link: 'underline-offset-4 hover:underline focus-visible:underline',
   /** Aviso legal abaixo do formulário. */
-  legal: 'm-0 text-center text-sm leading-snug text-muted-foreground [&_a]:text-primary-text [&_a]:no-underline [&_a]:underline-offset-4 [&_a]:transition-colors [&_a]:hover:text-primary-text-hover [&_a]:hover:underline [&_a]:focus-visible:underline',
+  legal: 'm-0 text-center text-xs leading-snug text-muted-foreground [&_a]:text-primary-text [&_a]:no-underline [&_a]:underline-offset-4 [&_a]:transition-colors [&_a]:hover:text-primary-text-hover [&_a]:hover:underline [&_a]:focus-visible:underline',
 };

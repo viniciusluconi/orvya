@@ -1,0 +1,19 @@
+/*
+ * Cenário das etapas 2 e 3 do cadastro: o fundo imita o Orvya (desfocado e escurecido) e a coluna da direita ilustra
+ * a etapa. A faixa de saudação usa o Marinho chapado dos fundos escuros da identidade, com o texto branco e o
+ * destaque em Céu; a moldura do celular e o avatar do SMS também ficam em Marinho, com o símbolo em Céu.
+ */
+.signup-backdrop-band {
+  color: var(--identity-primary-foreground);
+  background: var(--identity-navy);
+}
+
+.signup-backdrop-cta { background: var(--identity-sky); }
+.signup-backdrop-outline { border: 1px solid var(--identity-on-navy-muted); }
+
+.signup-phone {
+  border: 6px solid var(--identity-navy);
+  border-radius: 28px;
+}
+
+.signup-sms-avatar { background: var(--identity-navy); }

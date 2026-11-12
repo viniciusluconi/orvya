@@ -32,6 +32,7 @@ import { routes as profile } from '@/modules/profile/routes';
 import { routes as plan } from '@/modules/plan/routes';
 import { routes as search } from '@/modules/search/routes';
 import { routes as integrations } from '@/modules/integrations/routes';
+import { routes as odsign } from '@/modules/odsign/routes';
 import { routes as superadmin } from '@/modules/superadmin/routes';
 import { routes as portal } from '@/modules/portal/routes';
 
@@ -49,7 +50,7 @@ const Pw = {
   Forgot: lazy(() => import('@/pages/public/PasswordPages').then((m) => ({ default: m.ForgotPasswordPage }))),
   Reset: lazy(() => import('@/pages/public/PasswordPages').then((m) => ({ default: m.ResetPasswordPage }))),
   Invite: lazy(() => import('@/pages/public/PasswordPages').then((m) => ({ default: m.AcceptInvitePage }))),
-  Signup: lazy(() => import('@/pages/public/PasswordPages').then((m) => ({ default: m.SignupPage }))),
+  Signup: lazy(() => import('@/pages/public/SignupPage').then((m) => ({ default: m.SignupPage }))),
 };
 
 const S = ({ children }: { children: ReactNode }) => <Suspense fallback={<Spinner className="min-h-svh" />}>{children}</Suspense>;
@@ -135,7 +136,7 @@ function Home() {
 const appRoutes: RouteObject[] = [
   { index: true, element: <Navigate to="workspace" replace /> },
   ...workspace, ...kanban, ...calendar, ...workflows, ...contacts, ...consultations, ...matters, ...lawsuitSearch, ...publications,
-  ...calculations, ...reports, ...financial, ...charges, ...billing, ...documents, ...dashboards, ...alerts, ...support, ...admin, ...profile, ...plan, ...search, ...integrations,
+  ...calculations, ...reports, ...financial, ...charges, ...billing, ...documents, ...dashboards, ...alerts, ...support, ...admin, ...profile, ...plan, ...search, ...integrations, ...odsign,
   { path: '*', element: <NotFoundPage /> },
 ];
 

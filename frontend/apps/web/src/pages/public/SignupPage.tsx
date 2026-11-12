@@ -1,0 +1,360 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { z } from 'zod';
+import { ArrowRight, LogIn, TriangleAlertIcon } from '@orvya/ui/icons';
+import { email as emailSchema, googleSignupDetailsSchema, mobilePhoneSchema, signupDetailsSchema } from '@orvya/shared';
+import { Button, masks, PasswordInput } from '@orvya/ui';
+import { Alert, AlertDescription } from '@orvya/ui/shadcn/alert';
+import { Input } from '@orvya/ui/shadcn/input';
+import { Spinner } from '@orvya/ui/shadcn/spinner';
+import { cn } from '@orvya/ui/lib/utils';
+import { api, ApiError, errorMessage } from '@/lib/api';
+import { useRefreshMe } from '@/lib/auth';
+import { applyApiErrors } from '@/lib/forms';
+import { useCodeTimer } from '@/lib/useCodeTimer';
+import { GoogleButton, GoogleErrorBanner } from '@/components/GoogleSignIn';
+import { accountStyles as a, AccountPage, ErrorNotice, OrSeparator, StepCount } from './AccountLayout';
+import { CodeAside, DetailsAside, SignupStage } from './SignupScene';
+import { CodeInput, readSignupChallenge, saveSignupChallenge, type SignupChallenge } from './SignupSteps';
+import { FormField, PhoneInput } from './formParts';
+import { trialLine, usePublicSettings, type PublicSettings } from './publicSettings';
+
+/** Nome e celular já digitados: voltam preenchidos quando a pessoa retorna à etapa de dados. */
+type Details = { name: string; phone: string };
+
+/** Recusa de `POST /auth/signup` para o e-mail de uma conta que já existe (AuthService::SIGNUP_EXISTS). */
+const existingAccount = (message: string) => message.startsWith('Este e-mail já possui cadastro');
+
+const signInAside = <>Já tem uma conta? <Link to="/login">Entrar</Link></>;
+
+/**
+ * Cadastro público em três etapas, na sequência do teste grátis do odsign: 1/3 e-mail numa página limpa; 2/3 dados e
+ * 3/3 código num cartão sobre o Orvya desfocado. O escritório só é criado depois do código certo (SMS com o SMS+ ligado;
+ * senão, e-mail). O e-mail de uma conta existente leva ao "Bem-vindo(a) de volta!", com o login e a recuperação de senha.
+ * Pelo Google, o e-mail já vem confirmado e o cadastro começa na etapa de dados.
+ */
+export function SignupPage() {
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const pub = usePublicSettings();
+  const [pending, setPending] = useState<SignupChallenge | null>(readSignupChallenge);
+  const [step, setStep] = useState<'email' | 'details' | 'existing'>('email');
+  const [email, setEmail] = useState('');
+  const [emailError, setEmailError] = useState('');
+  const [details, setDetails] = useState<Details>({ name: '', phone: '' });
+  const google = params.get('google') === '1';
+  const smsEnabled = !!pub.data?.smsVerificationEnabled;
+  const onPending = (value: SignupChallenge | null) => { saveSignupChallenge(value); setPending(value); };
+  /** "Usar um endereço de e-mail diferente": descarta o cadastro em andamento e volta à etapa do e-mail. */
+  const restart = () => {
+    setDetails((current) => ({ name: current.name, phone: current.phone || pending?.phone || '' }));
+    onPending(null);
+    setEmail(''); setEmailError(''); setStep('email');
+    if (google) navigate('/signup', { replace: true });
+  };
+
+  if (pub.data?.signupEnabled === false) return <SignupClosed />;
+  if (pending) return <CodeStep pending={pending} name={details.name} onPending={onPending} onRestart={restart} />;
+  if (google) {
+    return <GoogleDetailsStep notice={params.get('aviso') === 'sem-conta'} smsEnabled={smsEnabled} offer={pub.data?.offer} onRestart={restart}
+      onPending={(value, name) => { setDetails({ name, phone: value.phone ?? '' }); onPending(value); }} />;
+  }
+  if (step === 'existing') return <ExistingAccountStep email={email} onRestart={restart} />;
+  if (step === 'details') {
+    return <DetailsStep email={email} initial={details} smsEnabled={smsEnabled} offer={pub.data?.offer}
+      onBack={(values) => { setDetails(values); setStep('email'); }}
+      onPending={(value, values) => { setDetails(values); onPending(value); }}
+      onEmailRejected={(message, values) => {
+        setDetails(values);
+        if (existingAccount(message)) setStep('existing');
+        else { setEmailError(message); setStep('email'); }
+      }} />;
+  }
+  return <EmailStep initial={email} rejected={emailError} settings={pub} onNext={(value) => { setEmail(value); setEmailError(''); setStep('details'); }} />;
+}
+
+/** Título e linha da oferta da etapa do e-mail; sem teste grátis, nada de "grátis" nem "sem cartão". */
+function signupOffer(settings: { isPending: boolean; data?: PublicSettings }) {
+  const trial = trialLine(settings.data?.offer);
+  if (trial) return { title: 'Experimente o Orvya gratuitamente', text: `${trial}.` };
+  if (settings.isPending) return { title: 'Crie sua conta no Orvya', text: 'Consultando condições de cadastro…' };
+  if (!settings.data) return { title: 'Crie sua conta no Orvya', text: 'Não foi possível confirmar as condições de avaliação.' };
+  return { title: 'Crie sua conta no Orvya', text: 'Consulte os planos disponíveis para começar a usar.' };
+}
+
+/** Celular obrigatório no cadastro: com o SMS+ ligado, recebe o código que confirma a conta. */
+function phoneHint(smsEnabled: boolean) {
+  return smsEnabled ? 'Com DDD. Enviaremos por SMS o código que confirma seu cadastro.' : 'Com DDD. Usado para confirmar seu acesso e recuperar a senha por SMS.';
+}
+
+/** 1/3: só o e-mail (ou o Google). A validação é local; a API confere o e-mail ao receber os dados da etapa 2. */
+function EmailStep({ initial, rejected, settings, onNext }: { initial: string; rejected: string; settings: { isPending: boolean; data?: PublicSettings }; onNext: (email: string) => void }) {
+  const [value, setValue] = useState(initial);
+  const [error, setError] = useState(rejected);
+  const input = useRef<HTMLInputElement>(null);
+  const offer = signupOffer(settings);
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const parsed = emailSchema.safeParse(value);
+    if (!parsed.success) { setError(value.trim() ? 'Informe um e-mail válido.' : 'Informe seu e-mail.'); input.current?.focus(); return; }
+    onNext(parsed.data);
+  };
+  return (
+    <AccountPage aside={signInAside} version>
+      <div className="flex flex-col gap-3 text-center">
+        <h1 className={a.title}>{offer.title}</h1>
+        <p className="m-0 text-base font-medium">{offer.text}</p>
+      </div>
+      <GoogleErrorBanner />
+      <form noValidate onSubmit={submit} aria-label="Começar o cadastro" className="flex flex-col gap-5">
+        <FormField id="signup-email" label="E-mail" required error={error}>
+          {(control) => <Input {...control} ref={input} type="email" autoComplete="email" autoFocus placeholder="nome@exemplo.com.br" value={value} onChange={(event) => { setValue(event.target.value); setError(''); }} />}
+        </FormField>
+        <Button type="submit" size="lg" block>Começar agora</Button>
+      </form>
+      {settings.data?.googleLoginEnabled && <>
+        <OrSeparator />
+        <GoogleButton purpose="SIGNUP" label="Cadastrar com o Google" />
+      </>}
+      <p className={a.legal}>Ao continuar, você concorda com os <a href="/termos" target="_blank" rel="noreferrer">Termos de Uso</a> e a <a href="/privacidade" target="_blank" rel="noreferrer">Política de Privacidade</a> do Orvya.</p>
+    </AccountPage>
+  );
+}
+
+/** E-mail de uma conta existente: entrar, recuperar a senha ou usar outro e-mail. */
+function ExistingAccountStep({ email, onRestart }: { email: string; onRestart: () => void }) {
+  return (
+    <AccountPage aside={signInAside}>
+      <div className="flex flex-col gap-3 text-center">
+        <h1 className={a.title}>Bem-vindo(a) de volta!</h1>
+        <p className={a.lead}>Você já tem uma conta com <strong className="break-words text-foreground">{email}</strong>. Entre para continuar.</p>
+      </div>
+      <div className="flex flex-col gap-3">
+        <Button asChild size="lg" block><Link to="/login" state={{ email }}><LogIn />Continuar para o login</Link></Button>
+        <Button asChild size="lg" variant="outline" block><Link to="/forgot-password" state={{ email }}>Esqueci minha senha</Link></Button>
+      </div>
+      <Button variant="link" className={cn(a.textAction, 'self-center')} onClick={onRestart}>Usar um endereço de e-mail diferente</Button>
+    </AccountPage>
+  );
+}
+
+const detailsSchema = signupDetailsSchema.omit({ email: true, officeName: true });
+
+/** 2/3: nome, celular e senha; "Próximo" cria o pré-cadastro e envia o código. */
+function DetailsStep({ email, initial, smsEnabled, offer, onBack, onPending, onEmailRejected }: {
+  email: string;
+  initial: Details;
+  smsEnabled: boolean;
+  offer?: PublicSettings['offer'];
+  onBack: (values: Details) => void;
+  onPending: (value: SignupChallenge, values: Details) => void;
+  onEmailRejected: (message: string, values: Details) => void;
+}) {
+  const lock = useRef(false);
+  const [failure, setFailure] = useState('');
+  const { register, control, handleSubmit, formState, setError, getValues } = useForm<z.input<typeof detailsSchema>, unknown, z.output<typeof detailsSchema>>({
+    resolver: zodResolver(detailsSchema), defaultValues: { name: initial.name, phone: initial.phone, password: '' },
+  });
+  const typed = (): Details => ({ name: getValues('name') ?? '', phone: getValues('phone') ?? '' });
+  return (
+    <SignupStage name={initial.name} aside={<DetailsAside offer={offer} />}>
+      <StepCount current={2} total={3} />
+      <div className="flex flex-col gap-2">
+        <h1 id="signup-title" className={a.title}>Vamos começar!</h1>
+        <p className={a.lead}>Vamos começar pelo básico. Insira suas informações abaixo.</p>
+      </div>
+      <form noValidate className="flex flex-col gap-5" onSubmit={(event) => {
+        if (lock.current) { event.preventDefault(); return; }
+        lock.current = true;
+        void handleSubmit(async (values) => {
+          setFailure('');
+          try {
+            const pending = await api.post<SignupChallenge>('/auth/signup', { ...values, email });
+            onPending(pending, { name: values.name, phone: values.phone });
+          } catch (error) {
+            const rejected = error instanceof ApiError && error.code === 'VALIDATION_ERROR' ? error.fieldErrors.email : undefined;
+            if (rejected) { onEmailRejected(rejected, typed()); return; }
+            applyApiErrors(error, setError, { error: setFailure });
+          }
+        })(event).finally(() => { lock.current = false; });
+      }}>
+        <FormField id="name" label="Seu nome" required error={formState.errors.name?.message}>
+          {(control) => <Input autoComplete="name" autoFocus disabled={formState.isSubmitting} {...control} {...register('name')} />}
+        </FormField>
+        <Controller control={control} name="phone" render={({ field, fieldState }) => (
+          <FormField id="phone" label="Celular" required hint={phoneHint(smsEnabled)} error={fieldState.error?.message}>
+            {(controlProps) => <PhoneInput {...controlProps} ref={field.ref} name={field.name} onBlur={field.onBlur} value={field.value} disabled={formState.isSubmitting} onChange={field.onChange} />}
+          </FormField>
+        )} />
+        <FormField id="password" label="Crie uma senha" required hint="Mínimo de 6 caracteres." error={formState.errors.password?.message}>
+          {(control) => <PasswordInput autoComplete="new-password" disabled={formState.isSubmitting} {...control} {...register('password')} />}
+        </FormField>
+        {failure && <ErrorNotice>{failure}</ErrorNotice>}
+        <Button type="submit" size="lg" block loading={formState.isSubmitting} iconRight={<ArrowRight />}>Próximo</Button>
+      </form>
+      <p className={a.note}>E-mail da conta: <strong className="break-words text-foreground">{email}</strong></p>
+      <div className="mt-auto">
+        <Button variant="link" className={a.textAction} disabled={formState.isSubmitting} onClick={() => onBack(typed())}>Usar um endereço de e-mail diferente</Button>
+      </div>
+    </SignupStage>
+  );
+}
+
+/** 3/3: código de seis dígitos; corrigir o celular (ou o e-mail) reenvia o código no mesmo cadastro. */
+function CodeStep({ pending, name, onPending, onRestart }: { pending: SignupChallenge; name?: string; onPending: (value: SignupChallenge | null) => void; onRestart: () => void }) {
+  const navigate = useNavigate();
+  const refresh = useRefreshMe();
+  const sms = pending.channel === 'SMS';
+  const [code, setCode] = useState('');
+  const [email, setEmail] = useState(pending.email);
+  const [phone, setPhone] = useState(pending.phone ?? '');
+  const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const lock = useRef(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const { wait, expired } = useCodeTimer(pending.resendAt, pending.expiresAt);
+  const resend = async (correct = false) => {
+    if (lock.current) return;
+    let correction: { email: string } | { phone: string } | null = null;
+    if (correct && sms) {
+      const parsed = mobilePhoneSchema.safeParse(phone);
+      if (!parsed.success) { setError(parsed.error.issues[0]?.message ?? 'Informe um celular válido.'); return; }
+      correction = { phone: parsed.data };
+    } else if (correct) {
+      if (!emailSchema.safeParse(email).success) { setError('Informe um e-mail válido.'); return; }
+      correction = { email };
+    }
+    lock.current = true; setBusy(true); setError(''); setNotice('');
+    try {
+      const value = await api.post<SignupChallenge>('/auth/signup/resend', { token: pending.token, ...(correction ?? {}) });
+      onPending(value); setEmail(value.email); setPhone(value.phone ?? ''); setEditing(false); setCode('');
+      setNotice(value.channel === 'SMS' ? 'Enviamos um novo código por SMS.' : 'Enviamos um novo código. Verifique também a caixa de spam.');
+    } catch (e) { setError(errorMessage(e)); }
+    finally { lock.current = false; setBusy(false); }
+  };
+  const confirm = async (event: FormEvent) => {
+    event.preventDefault();
+    if (lock.current) return;
+    if (editing) { await resend(true); return; }
+    if (!/^\d{6}$/.test(code)) { setError('Informe o código de seis dígitos.'); return; }
+    lock.current = true; setBusy(true); setError('');
+    try {
+      const result = await api.post<{ redirectTo: string }>('/auth/signup/verify', { token: pending.token, code });
+      saveSignupChallenge(null);
+      await refresh();
+      navigate(result.redirectTo, { replace: true });
+    } catch (e) { setError(errorMessage(e)); }
+    finally { lock.current = false; setBusy(false); }
+  };
+  const destination = sms ? masks.phone(pending.phone ?? '') : pending.email;
+  return (
+    <SignupStage name={name} aside={<CodeAside sms={sms} destination={destination} />}>
+      <StepCount current={3} total={3} />
+      <div className="flex flex-col gap-2">
+        <h1 id="signup-title" className={a.title}>{sms ? 'Confirme seu celular' : 'Confirme seu e-mail'}</h1>
+        <p className={a.lead}>Enviamos um código de 6 dígitos {sms ? 'por SMS ' : ''}para <strong className="break-words text-foreground tabular-nums">{destination}</strong>. Digite-o para liberar o acesso ao Orvya.</p>
+      </div>
+      <form noValidate className="flex flex-col gap-5" onSubmit={confirm}>
+        {editing ? (sms
+          ? <FormField id="signup-phone" label="Celular correto" required>{(control) => <PhoneInput {...control} autoFocus value={phone} disabled={busy} onChange={setPhone} />}</FormField>
+          : <FormField id="signup-email" label="E-mail correto" required>
+            {(control) => <Input {...control} type="email" autoComplete="email" autoFocus value={email} disabled={busy} onChange={(event) => setEmail(event.target.value)} />}
+          </FormField>)
+          : <CodeInput autoFocus hint={expired ? 'O código expirou. Solicite um novo abaixo.' : 'O código vale por 15 minutos.'} value={code} disabled={busy} onChange={(value) => { setCode(value); setError(''); }} />}
+        {error && <p role="alert" className="m-0 text-sm text-destructive">{error}</p>}
+        {notice && <p role="status" className="m-0 text-sm text-muted-foreground">{notice}</p>}
+        <Button type="submit" size="lg" block loading={busy} disabled={editing ? wait > 0 : expired}>{editing ? 'Salvar e reenviar código' : 'Confirmar e acessar'}</Button>
+        {wait > 0 && <p className={a.note}>Novo envio disponível em {wait}s.</p>}
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <Button variant="link" className={a.textAction} disabled={busy || wait > 0} onClick={() => void resend()}>Reenviar código</Button>
+          <Button variant="link" className={a.textAction} disabled={busy} onClick={() => { setEditing(!editing); setError(''); }}>{editing ? 'Voltar ao código' : sms ? 'Alterar celular' : 'Corrigir e-mail'}</Button>
+        </div>
+      </form>
+      <div className="mt-auto">
+        <Button variant="link" className={a.textAction} disabled={busy} onClick={onRestart}>Usar um endereço de e-mail diferente</Button>
+      </div>
+    </SignupStage>
+  );
+}
+
+/** Identidade e e-mail confirmados pelo Google: o cadastro começa nos dados; com o SMS+ ligado, segue para o código. */
+function GoogleDetailsStep({ notice, smsEnabled, offer, onPending, onRestart }: {
+  notice: boolean;
+  smsEnabled: boolean;
+  offer?: PublicSettings['offer'];
+  onPending: (value: SignupChallenge, name: string) => void;
+  onRestart: () => void;
+}) {
+  const info = useQuery({ queryKey: ['google', 'signup'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<{ email: string; name: string }>('/auth/google/signup', undefined, { signal }), retry: false });
+  const lock = useRef(false);
+  const refresh = useRefreshMe();
+  const navigate = useNavigate();
+  const [failure, setFailure] = useState('');
+  const { register, control, handleSubmit, formState, setValue, setError } = useForm<z.input<typeof googleSignupDetailsSchema>, unknown, z.output<typeof googleSignupDetailsSchema>>({
+    resolver: zodResolver(googleSignupDetailsSchema), defaultValues: { name: '', phone: '' },
+  });
+  useEffect(() => { if (info.data?.name) setValue('name', info.data.name); }, [info.data?.name, setValue]);
+  if (info.isLoading) return <AccountPage><div className="flex justify-center py-10"><Spinner className="size-6" /></div></AccountPage>;
+  if (info.error) {
+    return (
+      <AccountPage aside={signInAside}>
+        <ErrorNotice>{errorMessage(info.error)}</ErrorNotice>
+        <Button asChild size="lg" variant="outline" block><Link to="/signup">Voltar ao cadastro</Link></Button>
+      </AccountPage>
+    );
+  }
+  return (
+    <SignupStage name={info.data?.name} aside={<DetailsAside offer={offer} />}>
+      <StepCount current={2} total={smsEnabled ? 3 : 2} />
+      <div className="flex flex-col gap-2">
+        <h1 id="signup-title" className={a.title}>Vamos começar!</h1>
+        <p className={a.lead}>{notice ? 'Crie seu escritório para continuar com esta conta Google.' : 'Confira seu nome e informe o celular para criar sua conta.'}</p>
+      </div>
+      <form noValidate className="flex flex-col gap-5" onSubmit={(event) => {
+        if (lock.current) { event.preventDefault(); return; }
+        lock.current = true;
+        void handleSubmit(async (values) => {
+          setFailure('');
+          try {
+            const result = await api.post<{ redirectTo: string } | SignupChallenge>('/auth/google/signup', values);
+            if ('token' in result) { onPending(result, values.name); return; }
+            await refresh(); navigate(result.redirectTo, { replace: true });
+          } catch (error) { applyApiErrors(error, setError, { error: setFailure }); }
+        })(event).finally(() => { lock.current = false; });
+      }}>
+        <FormField id="name" label="Seu nome" required error={formState.errors.name?.message}>
+          {(control) => <Input autoComplete="name" disabled={formState.isSubmitting} {...control} {...register('name')} />}
+        </FormField>
+        <Controller control={control} name="phone" render={({ field, fieldState }) => (
+          <FormField id="phone" label="Celular" required hint={phoneHint(smsEnabled)} error={fieldState.error?.message}>
+            {(controlProps) => <PhoneInput {...controlProps} ref={field.ref} name={field.name} onBlur={field.onBlur} value={field.value} disabled={formState.isSubmitting} onChange={field.onChange} />}
+          </FormField>
+        )} />
+        {failure && <ErrorNotice>{failure}</ErrorNotice>}
+        <Button type="submit" size="lg" block loading={formState.isSubmitting} iconRight={smsEnabled ? <ArrowRight /> : undefined}>{smsEnabled ? 'Próximo' : 'Criar conta e acessar'}</Button>
+      </form>
+      <p className={a.note}>E-mail confirmado pelo Google: <strong className="break-words text-foreground">{info.data?.email}</strong></p>
+      <div className="mt-auto">
+        <Button variant="link" className={a.textAction} disabled={formState.isSubmitting} onClick={onRestart}>Usar um endereço de e-mail diferente</Button>
+      </div>
+    </SignupStage>
+  );
+}
+
+/** Cadastro desligado no Super Admin. */
+function SignupClosed() {
+  return (
+    <AccountPage aside={signInAside}>
+      <h1 className={cn(a.title, 'text-center')}>Crie sua conta no Orvya</h1>
+      <Alert variant="warning">
+        <TriangleAlertIcon />
+        <AlertDescription>O cadastro de novos escritórios está indisponível no momento. Tente de novo mais tarde ou fale com o suporte.</AlertDescription>
+      </Alert>
+      <Button asChild size="lg" variant="outline" block><Link to="/login">Entrar</Link></Button>
+    </AccountPage>
+  );
+}
