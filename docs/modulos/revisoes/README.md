@@ -22,8 +22,12 @@ Este arquivo, o módulo `backend/app/Modules/Reviews/`, `backend/config/reviews.
    **Uma revisão por vez:** o índice único parcial `ModuleReview_single_active_key` recusa uma segunda revisão na fila
    ou em andamento, mesmo com pedidos simultâneos (409).
 2. O executor (`php artisan orvya:reviews-worker`, serviço `reviewer` do Compose, perfil `review`) reserva a revisão
-   de forma atômica e roda cada uma num processo próprio (`orvya:review-run`). Ele roda o código da própria imagem,
-   nunca o do repositório revisado.
+   de forma atômica e roda cada uma num processo próprio (`orvya:review-run`). As tarefas do Super Admin (estado do
+   repositório, commit, envio, testes e textos da versão) também rodam em processo próprio (`orvya:admin-task-run`),
+   uma por vez e com teto de 45 minutos: o laço segue gravando o sinal de vida enquanto um commit organizado pela IA
+   demora, e o painel mostra a tarefa em andamento em vez de dar o executor como fora do ar. As leituras do laço usam
+   `GIT_OPTIONAL_LOCKS=0` para não disputar o `index.lock` com o commit. Ele roda o código da própria imagem, nunca o
+   do repositório revisado.
 3. A IA trabalha só com as ferramentas da revisão (`ReviewTools`): listar, ler, buscar e editar arquivos, ver o diff
    da própria revisão, rodar uma verificação por nome e concluir (`finish`). **Não há terminal, comando livre nem
    git de escrita.** No modo API o laço é próprio (`ReviewAgent::loop`); no modo Claude Code o CLI roda com

@@ -130,6 +130,23 @@ class AdminTaskService
         return AdminTask::admin()->where('status', 'RUNNING')->update(['status' => 'FAILED', 'error' => 'O executor reiniciou durante a operação. Confira o estado do repositório e tente de novo.', 'finishedAt' => now()]);
     }
 
+    /**
+     * Executor: encerra como falha uma tarefa ainda "em andamento" cujo processo parou (travou além do teto, caiu ou o
+     * executor foi encerrado). Devolve quantas mudaram: zero quando o processo já tinha registrado o desfecho.
+     */
+    public function abandon(string $id, string $message): int
+    {
+        $task = AdminTask::admin()->find($id, ['id', 'kind', 'requestedById']);
+        $changed = AdminTask::admin()->whereKey($id)->where('status', 'RUNNING')->update(['status' => 'FAILED', 'error' => mb_strimwidth($message, 0, 1000, '…'), 'finishedAt' => now()]);
+        if ($changed && $task && in_array($task->kind, self::WRITES, true)) {
+            $ctx = new RequestCtx('task-'.$id);
+            $ctx->userId = $task->requestedById;
+            Ctx::run($ctx, fn () => $this->audit->log(['action' => $task->kind.'.failed', 'entity' => 'AdminTask', 'entityId' => $id, 'tenantId' => null, 'after' => ['error' => mb_strimwidth($message, 0, 1000, '…')]]));
+        }
+
+        return $changed;
+    }
+
     /** Executor: roda a tarefa no contexto de quem pediu (para a auditoria). */
     public function run(AdminTask $task): AdminTask
     {

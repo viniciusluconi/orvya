@@ -2,6 +2,7 @@
 
 namespace App\Modules\Reviews;
 
+use App\Modules\Reviews\Console\AdminTaskRunCommand;
 use App\Modules\Reviews\Console\ReviewMcpCommand;
 use App\Modules\Reviews\Console\ReviewRunCommand;
 use App\Modules\Reviews\Console\ReviewsWorkerCommand;
@@ -16,7 +17,7 @@ class ReviewsModule extends ServiceProvider
     public function boot(): void
     {
         if ($this->app->runningInConsole()) {
-            $this->commands([ReviewsWorkerCommand::class, ReviewRunCommand::class, ReviewMcpCommand::class]);
+            $this->commands([ReviewsWorkerCommand::class, ReviewRunCommand::class, AdminTaskRunCommand::class, ReviewMcpCommand::class]);
         }
     }
 }

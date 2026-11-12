@@ -58,7 +58,7 @@ class AiIntegrationsService
             'efforts' => array_map(static fn ($id, $label) => ['id' => $id, 'label' => $label], array_keys(AnthropicService::EFFORTS), AnthropicService::EFFORTS),
             'modes' => array_map(static fn ($id, $m) => ['id' => $id, 'label' => $m['label'], 'description' => $m['description']], array_keys(AnthropicService::MODES), AnthropicService::MODES),
             'lastTest' => $this->settings->get(AnthropicService::LAST_TEST),
-            'executor' => ['available' => $executor['available'], 'claudeCli' => $executor['claudeCli'], 'checkedAt' => $executor['checkedAt']],
+            'executor' => ['available' => $executor['available'], 'claudeCli' => $executor['claudeCli'], 'checkedAt' => $executor['checkedAt'], 'task' => $executor['task']],
         ];
     }
 
@@ -172,7 +172,7 @@ class AiIntegrationsService
             'tokenSource' => $source,
             'lastTest' => $this->settings->get(GitHubService::LAST_TEST),
             'repository' => $this->settings->get(GitHubService::STATUS),
-            'executor' => ['available' => $this->executor->get()['available']],
+            'executor' => array_intersect_key($this->executor->get(), ['available' => 1, 'task' => 1]),
         ];
     }
 
