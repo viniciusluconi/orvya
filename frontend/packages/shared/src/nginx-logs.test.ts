@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 // Neste repositório o nginx fica em infra/ na raiz, fora de frontend/ (no contêiner de testes, montado em /infra).
 const nginxDir = join(__dirname, '../../../../infra/nginx');
 const CONFIGS = ['default.conf', 'default.hmr.conf'];
-const SECRET_PATHS = ['/reset-password/', '/invite/', '/api/v1/ical/', '/api/v1/webhooks/efi/tenant/', '/api/v1/auth/invite/'];
+const SECRET_PATHS = ['/reset-password/', '/invite/', '/api/v1/ical/', '/api/v1/webhooks/efi/tenant/', '/api/v1/webhooks/odsign/tenant/', '/api/v1/auth/invite/'];
 
 describe.each(CONFIGS)('logs do nginx em %s', (name) => {
   const config = readFileSync(join(nginxDir, name), 'utf8');
