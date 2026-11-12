@@ -120,7 +120,7 @@ export default function ConsultationsListPage() {
         rowKey={(c) => c.id}
         loading={query.isLoading || query.isPlaceholderData} error={query.isError ? <ErrorCard error={query.error} onRetry={() => query.refetch()} /> : undefined}
         onRowClick={(c) => navigate(`/app/consultations/${c.id}`)}
-        empty={<EmptyState compact illustration="search" title="Nenhum atendimento encontrado" description="Verifique os filtros selecionados." />}
+        empty={<EmptyState compact illustration="filter" title="Nenhum atendimento encontrado" description="Verifique os filtros selecionados." />}
       />
       <Pagination {...pagination} />
     </>

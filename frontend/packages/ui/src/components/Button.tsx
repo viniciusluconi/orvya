@@ -58,7 +58,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 export const actionHover = 'hover:bg-action-hover aria-expanded:bg-action-hover';
 
 export const IconButton = forwardRef<HTMLButtonElement, ButtonProps & { label: string }>(function IconButton(
-  { label, variant = 'ghost', size = 'icon', className, ...props }, ref,
+  { label, variant = 'ghost', size = 'icon-sm', className, ...props }, ref,
 ) {
   return <Button ref={ref} variant={variant} size={size} aria-label={label} title={label} className={cn(variant === 'ghost' && ['rounded-full', actionHover], className)} {...props} />;
 });

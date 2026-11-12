@@ -1,4 +1,4 @@
-import { ExpandableSearch } from '@orvya/ui';
+import { SearchBox } from '@orvya/ui';
 import { BulkTable as Table } from '@/components/BulkTable';
 import { useSearchParams } from 'react-router-dom';
 import { useEditorGuard } from '@/lib/useEditorGuard';
@@ -123,7 +123,7 @@ function UsersPane() {
   return (
     <>
       <div className="page-toolbar">
-        <ExpandableSearch inputLabel="Buscar usuário" value={q} onChange={(value) => setQ(value)} />
+        <SearchBox inputLabel="Buscar usuário" value={q} onChange={(value) => setQ(value)} />
         <Checkbox label="Mostrar apenas usuários ativos" checked={activeOnly} onCheckedChange={(checked) => setActiveOnly((checked === true))} />
         <span className="spacer" />
         <AddButton label="Adicionar usuário" disabled={!seats || seats.available === 0} onClick={() => setModal('new')} />
@@ -153,7 +153,7 @@ function UsersPane() {
         columns={[
           {
             key: 'name',
-            header: 'Nome/Email',
+            header: 'Nome/e-mail',
             render: (r) => (
               <div>
                 <div>
@@ -210,7 +210,7 @@ function UsersPane() {
             )}
           </>
         )}
-        empty={<EmptyState compact title="Nenhum usuário encontrado" description="Verifique os filtros selecionados." />}
+        empty={<EmptyState compact illustration="filter" title="Nenhum usuário encontrado" description="Verifique os filtros selecionados." />}
       />
       {modal && <MemberModal member={modal === 'new' ? null : modal} onClose={() => setModal(null)} />}
     </>
@@ -365,7 +365,7 @@ function ClientsPane() {
     <>
       <p className="muted">Clientes com acesso ao Portal do Cliente acompanham seus processos, documentos compartilhados e faturas. Não consomem vagas de usuário.</p>
       <div className="page-toolbar">
-        <ExpandableSearch inputLabel="Buscar cliente" value={q} onChange={(value) => setQ(value)} />
+        <SearchBox inputLabel="Buscar cliente" value={q} onChange={(value) => setQ(value)} />
         <span className="spacer" />
         <AddButton label="Adicionar cliente" onClick={() => setOpen(true)} />
       </div>
@@ -382,7 +382,7 @@ function ClientsPane() {
         loading={list.isLoading || list.isPlaceholderData} error={list.isError ? <ErrorCard error={list.error} onRetry={() => list.refetch()} /> : undefined}
         rowKey={(r) => r.id}
         columns={[
-          { key: 'name', header: 'Cliente/Email', render: (r) => <div><div>{r.contactName ?? r.name}</div><Sub>{r.email}</Sub></div> },
+          { key: 'name', header: 'Cliente/e-mail', render: (r) => <div><div>{r.contactName ?? r.name}</div><Sub>{r.email}</Sub></div> },
           { key: 'status', header: 'Status', width: COLUMN_WIDTH.status, render: (r) => <Badge tone={STATUS[r.status].tone}>{STATUS[r.status].label}</Badge> },
           { key: 'last', header: 'Último acesso', width: COLUMN_WIDTH.dateTime, render: (r) => (r.lastLoginAt ? date(r.lastLoginAt) : <span className="muted">Nunca acessou</span>) },
           { key: 'created', header: 'Convidado em', width: COLUMN_WIDTH.date, render: (r) => date(r.createdAt) },
@@ -412,7 +412,7 @@ function ClientsPane() {
             )}
           </>
         )}
-        empty={<EmptyState compact illustration="contacts" title="Nenhum cliente com acesso ao portal" description="Convide seus clientes para acompanharem os processos pelo Portal do Cliente." />}
+        empty={<EmptyState compact illustration="portal" title="Nenhum cliente com acesso ao portal" description="Convide seus clientes para acompanharem os processos pelo Portal do Cliente." />}
       />
       {open && <PortalClientModal onClose={() => setOpen(false)} />}
     </>

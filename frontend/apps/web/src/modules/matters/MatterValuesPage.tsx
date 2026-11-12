@@ -289,7 +289,7 @@ export default function MatterValuesPage({
   if (!q.data)
     return (
       <EmptyState
-        illustration="search"
+        illustration="not-found"
         title="Processo não encontrado"
         description="Ele pode ter sido excluído ou você não tem acesso a ele."
       />
@@ -469,7 +469,7 @@ export default function MatterValuesPage({
           empty={
             <EmptyState
               compact
-              hideIllustration
+              illustration="values"
               title="Nenhum valor cadastrado"
               description="Cadastre as matérias e os pedidos para acompanhar seus valores."
             />

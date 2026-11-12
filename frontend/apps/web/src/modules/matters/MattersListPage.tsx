@@ -60,7 +60,7 @@ import { filterChips, titleCell } from './styles';
 import { AddActionButton } from '@/components/AddButton';
 /** Atalhos de período no filtro: pílulas que ficam destacadas quando selecionadas. */
 const presetToggle =
-  'h-auto min-h-(--control-h-sm) rounded-md border-border bg-border px-3 py-0.5 font-normal text-foreground shadow-none hover:bg-border ' +
+  'h-auto min-h-(--control-h-sm) rounded-control-md border-border bg-border px-3 py-0.5 font-normal text-foreground shadow-none hover:bg-border ' +
   'data-[state=on]:border-primary data-[state=on]:bg-primary-action data-[state=on]:text-primary-foreground data-[state=on]:hover:bg-primary-action';
 const filterGrid = 'grid grid-cols-[minmax(0,200px)_minmax(0,1fr)] items-start gap-3 max-md:grid-cols-1';
 
@@ -484,7 +484,7 @@ export default function MattersListPage() {
     },
     {
       key: 'title',
-      header: 'PROCESSO',
+      header: 'Processo',
       sortable: true,
       width: COLUMN_WIDTH.primary,
       render: (m) => {
@@ -500,7 +500,7 @@ export default function MattersListPage() {
               {/* Link de verdade: abre em outra aba com o botão do meio ou Ctrl+clique. */}
               <Link
                 to={`/app/matters/${m.id}`}
-                className="font-semibold whitespace-nowrap text-foreground tabular-nums no-underline hover:text-primary-text"
+                className="font-normal whitespace-nowrap text-foreground tabular-nums no-underline underline-offset-2 hover:text-foreground hover:underline"
               >
                 {m.cnjNumber ? formatCnj(m.cnjNumber) : `Ficha ${m.recordNumber}`}
               </Link>
@@ -513,14 +513,14 @@ export default function MattersListPage() {
     },
     {
       key: 'forum',
-      header: 'JUÍZO',
+      header: 'Juízo',
       width: COLUMN_WIDTH.secondary,
       // Registros antigos podem trazer a vara repetida no juízo (formulário + captura).
       render: (m) => m.forum ? dedupeCourtParts(m.forum.split(' / ')).join(' / ') || '—' : '—',
     },
     {
       key: 'action',
-      header: 'AÇÃO / OBJETO',
+      header: 'Ação / objeto',
       render: (m) => (
         <span className={`${titleCell} leading-snug`}>
           <span>{m.actionType ?? (m.type === 'CASE' ? MATTER_TYPE_LABEL.CASE : '—')}</span>
@@ -532,7 +532,7 @@ export default function MattersListPage() {
     },
     {
       key: 'lastMovementAt',
-      header: 'ÚLT. MOV.',
+      header: 'Últ. mov.',
       sortable: true,
       width: COLUMN_WIDTH.date,
       render: (m) => <span className="tabular-nums">{m.lastMovementAt ? date(m.lastMovementAt) : '—'}</span>,
@@ -748,7 +748,7 @@ export default function MattersListPage() {
             empty={
               <EmptyState
                 compact
-                illustration="search"
+                illustration="filter"
                 title="Nenhum processo encontrado"
                 description="Verifique os filtros selecionados."
               />

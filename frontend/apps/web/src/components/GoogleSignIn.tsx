@@ -5,12 +5,10 @@ import { Alert, AlertDescription } from '@orvya/ui/shadcn/alert';
 import { Button } from '@orvya/ui/shadcn/button';
 import { FieldSeparator } from '@orvya/ui/shadcn/field';
 import { cn } from '@orvya/ui/lib/utils';
-import type { UserGender } from '@orvya/shared';
 import './GoogleSignIn.css';
 
 /** Mensagens dos códigos `?erroGoogle=` devolvidos por `/auth/google/callback`. */
 const GOOGLE_ERRORS: Record<string, string> = {
-  'genero-obrigatorio': 'Selecione masculino ou feminino antes de aceitar o convite.',
   indisponivel: 'O login com Google não está disponível no momento.',
   cancelado: 'O login com Google foi cancelado.',
   'sessao-expirada': 'A tentativa de login com Google expirou. Tente novamente.',
@@ -51,14 +49,13 @@ export function GoogleLogo({ size = 18 }: { size?: number }) {
  * "Fazer login com o Google": navegação de página inteira para `/api/v1/auth/google/start`, que grava o
  * estado do fluxo (state, nonce e PKCE) e redireciona ao Google.
  */
-export function GoogleButton({ purpose = 'LOGIN', label = 'Fazer login com o Google', next, remember, invite, gender, disabled, className }: { purpose?: 'LOGIN' | 'SIGNUP' | 'INVITE'; label?: string; next?: string | null; remember?: boolean; invite?: string; gender?: UserGender; disabled?: boolean; className?: string }) {
+export function GoogleButton({ purpose = 'LOGIN', label = 'Fazer login com o Google', next, remember, invite, disabled, className }: { purpose?: 'LOGIN' | 'SIGNUP' | 'INVITE'; label?: string; next?: string | null; remember?: boolean; invite?: string; disabled?: boolean; className?: string }) {
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const q = new URLSearchParams({ purpose });
   if (next) q.set('next', next);
   if (remember) q.set('remember', '1');
   if (invite) q.set('invite', invite);
-  if (gender) q.set('gender', gender);
   const content = busy ? 'Redirecionando…' : label;
   const linkProps = {
     href: disabled ? undefined : `/api/v1/auth/google/start?${q}`,

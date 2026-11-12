@@ -131,7 +131,7 @@ const swatch = (v, label, utilName) => {
     ['Cabeçalho de tabela', 'font-size:13px;font-weight:600', 'Distribuído em'],
     ['Texto auxiliar', 'font-size:var(--text-xs);color:var(--muted-foreground)', 'Atualizado às 18:38'],
   ].map(([k, s, t]) => `<div class="row"><div class="k">${k}</div><div style="${s}">${t}</div></div>`).join('');
-  const body = `<h2>Tipografia</h2><p class="lead"><strong>Inter Variable</strong> em textos, interface e dados, com algarismos tabulares (<code>font-sans</code> / <code>var(--font-sans)</code>, já aplicada ao corpo) e <strong>Outfit Variable</strong> em títulos, destaques e números grandes (<code>font-heading</code>). Pesos 400, 500 e 600; ícones em Font Awesome 5 Free. Corpo padrão: <code>text-sm</code> (14px).</p>
+  const body = `<h2>Tipografia</h2><p class="lead"><strong>Inter Variable</strong> em textos, interface e dados, com algarismos tabulares (<code>font-sans</code> / <code>var(--font-sans)</code>, já aplicada ao corpo) e <strong>Outfit Variable</strong> em títulos, destaques e números grandes (<code>font-heading</code>). Pesos 400, 500 e 600; ícones Lucide 1.72.0 em SVG. Corpo padrão: <code>text-sm</code> (14px).</p>
 <h3>Escala</h3>${rows}<h3>Pesos</h3>${weights}<h3>Papéis no app</h3>${roles}`;
   mkdirSync(join(cardsOut, 'Typography'), { recursive: true });
   writeFileSync(join(cardsOut, 'Typography/Typography.html'), page('Type', 'Tipografia', body, 1000));

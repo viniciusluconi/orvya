@@ -32,9 +32,9 @@ test('todos os aliases do catálogo resolvem, com as cores da identidade visual 
   assert.equal(Object.keys(values).length, Object.keys(flat).length);
 });
 
-test('alturas de controle exportadas seguem a escala aprovada (D-24: campos e ações padrão de 36 px)', () => {
+test('alturas de controle exportadas seguem a escala aprovada (D-24 revisto: campos e ações no tamanho compacto, de 36 px)', () => {
   const flat = flattenTokens(JSON.parse(readFileSync(new URL('./tokens.json', import.meta.url), 'utf8')));
-  assert.deepEqual([flat['control-h-sm'], flat['control-h-md'], flat['control-h-lg']], ['28px', '36px', '40px']);
+  assert.deepEqual([flat['control-h-sm'], flat['control-h-md'], flat['control-h-lg']], ['31px', '36px', '40px']);
   // Mesma largura da Sidebar do shadcn (SIDEBAR_WIDTH = 16rem), usada para limitar o botão de perfil do cabeçalho.
-  assert.equal(flat['size-sidebar-w'], '230px');
+  assert.equal(flat['size-sidebar-w'], '260px');
 });

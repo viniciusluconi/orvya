@@ -1,6 +1,6 @@
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
-import { FA_ICONS, ICONS, type FaGlyph } from '@orvya/ui';
+import { ICONS, LUCIDE_ICONS } from '@orvya/ui';
 import { NOTICE_ICONS } from '@orvya/shared';
 
 /**
@@ -105,7 +105,7 @@ function collect() {
   return { used, unresolved };
 }
 
-describe('mapa de ícones Font Awesome', () => {
+describe('mapa de ícones Lucide', () => {
   const { used, unresolved } = collect();
 
   it('encontra os nomes usados no repositório', () => {
@@ -116,51 +116,29 @@ describe('mapa de ícones Font Awesome', () => {
   });
 
   it('cobre todos os nomes passados a <Icon name>', () => {
-    // `chart_simple` não está no mapa: o próprio `Icon` desenha o SVG do Font Awesome 6 (ver `IconName`).
-    const drawnByIcon = new Set(['chart_simple']);
-    const missing = [...used].filter(([name]) => !(name in ICONS) && !drawnByIcon.has(name)).map(([name, where]) => `${name} (${[...where].join(', ')})`);
+    const missing = [...used].filter(([name]) => !(name in ICONS)).map(([name, where]) => `${name} (${[...where].join(', ')})`);
     expect(missing).toEqual([]);
   });
 
-  it('usa somente nomes, caracteres e estilos presentes no Font Awesome Free 5.15.4', () => {
-    const root = `${ts.sys.getCurrentDirectory()}/../../packages/ui/node_modules/@fortawesome/fontawesome-free`;
-    const manifest = JSON.parse(ts.sys.readFile(`${root}/package.json`)!);
-    expect(manifest.version).toBe('5.15.4');
-    // Metadados oficiais (icons.yml): nome → unicode e estilos disponíveis.
-    const yml = ts.sys.readFile(`${root}/metadata/icons.yml`)!;
-    const catalog = new Map<string, { char: string; styles: string[] }>();
-    for (const [, name, body] of yml.matchAll(/^([a-z0-9-]+):\n((?:[ ]+.*\n?)+)/gm)) {
-      const unicode = body.match(/^  unicode: '?([0-9a-f]+)'?/m)?.[1];
-      const styles = body.match(/^  styles:\n((?:    - .*\n?)+)/m)?.[1].match(/- (\w+)/g)?.map(style => style.slice(2)) ?? [];
-      if (unicode) catalog.set(name, { char: String.fromCodePoint(parseInt(unicode, 16)), styles });
+  it('aponta cada nome semântico para um ícone existente do Lucide 1.72.0', () => {
+    const drawn = (name: string) => (LUCIDE_ICONS as Record<string, { displayName?: string; $$typeof?: symbol }>)[name];
+    for (const [name, symbol] of Object.entries(ICONS)) expect(symbol in LUCIDE_ICONS, name).toBe(true);
+    for (const name of Object.keys(LUCIDE_ICONS)) {
+      expect(drawn(name)?.$$typeof, name).toBeDefined();
+      expect(drawn(name)?.displayName, name).toMatch(/^[A-Z][A-Za-z0-9]*$/);
     }
-    expect(catalog.size).toBeGreaterThan(1000);
-    for (const [name, symbol] of Object.entries(ICONS)) expect(symbol in FA_ICONS, name).toBe(true);
-    for (const [name, glyph] of Object.entries(FA_ICONS) as [string, FaGlyph][]) {
-      const official = catalog.get(glyph.name);
-      expect(official, `${name}: ${glyph.name}`).toBeDefined();
-      expect(official!.char, name).toBe(glyph.char);
-      expect(official!.styles, name).toContain(glyph.style);
-      // Regular sempre que existir, exceto chevrons, "fechar" e as variantes preenchidas (`*_filled`), que ficam em Solid.
-      const solidOnly = /^(angle|chevron|caret)-/.test(glyph.name) || glyph.name === 'times' || name.endsWith('_filled');
-      expect(glyph.style, name).toBe(!solidOnly && official!.styles.includes('regular') ? 'regular' : 'solid');
-    }
-    expect(FA_ICONS.add).toMatchObject({ name: 'plus', style: 'solid' });
-    expect(FA_ICONS.close).toMatchObject({ name: 'times', style: 'solid' });
-    expect(FA_ICONS.keyboard_arrow_down).toMatchObject({ name: 'angle-down', style: 'solid' });
-    expect(FA_ICONS.person).toMatchObject({ name: 'user', style: 'regular' });
-    expect(FA_ICONS.notifications).toMatchObject({ name: 'bell', style: 'regular' });
+    expect(drawn('add')?.displayName).toBe('Plus');
+    expect(drawn('close')?.displayName).toBe('X');
+    expect(drawn('keyboard_arrow_down')?.displayName).toBe('ChevronDown');
+    expect(drawn('person')?.displayName).toBe('User');
+    expect(drawn('notifications')?.displayName).toBe('Bell');
   });
 
-  it('o app usa a 5.15.4 (Regular e Solid)', () => {
+  it('o app usa o lucide-react 1.72.0, sem a fonte do Font Awesome', () => {
     const cwd = ts.sys.getCurrentDirectory();
     const ui = JSON.parse(ts.sys.readFile(`${cwd}/../../packages/ui/package.json`)!);
-    expect(ui.dependencies['@fortawesome/fontawesome-free']).toBe('5.15.4');
-    const app = ts.sys.readFile(`${cwd}/../../packages/ui/fontawesome.css`)!;
-    expect(app.match(/@font-face/g)).toHaveLength(2);
-    expect(app).toContain("'Font Awesome 5 Free'");
-    expect(app).toContain('fa-regular-400.woff2');
-    expect(app).toContain('fa-solid-900.woff2');
-    expect(app).not.toMatch(/fa-brands|fontawesome-webfont/);
+    expect(ui.dependencies['lucide-react']).toBe('1.72.0');
+    const css = ts.sys.readFile(`${cwd}/../../packages/ui/icons.css`)!;
+    expect(css).not.toMatch(/@font-face|Font Awesome/);
   });
 });

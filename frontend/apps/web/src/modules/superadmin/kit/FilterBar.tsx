@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { ChevronDown, Search, X } from '@orvya/ui/icons';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { SearchBox } from '@orvya/ui';
+import { ChevronDown, X } from '@orvya/ui/icons';
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -18,8 +19,8 @@ export function FilterBar({ children, className, label = 'Filtros' }: { children
 }
 
 /**
- * Busca das listagens: aplica o termo depois de 350 ms sem digitar (ou no Enter) e limpa pelo ×. O valor
- * aplicado vem da URL; o rascunho só existe enquanto a pessoa digita.
+ * Busca das listagens, no campo compartilhado `SearchBox` (240 px): aplica o termo depois de 350 ms sem digitar (ou no
+ * Enter) e limpa pelo × ou pelo Escape. O valor aplicado vem da URL; o rascunho só existe enquanto a pessoa digita.
  */
 export function SearchInput({ value, onChange, placeholder, label, minLength = 2, className }: {
   value: string;
@@ -30,7 +31,6 @@ export function SearchInput({ value, onChange, placeholder, label, minLength = 2
   minLength?: number;
   className?: string;
 }) {
-  const id = useId();
   const [draft, setDraft] = useState(value);
   const committed = useRef(value);
   useEffect(() => { setDraft(value); committed.current = value; }, [value]);
@@ -48,30 +48,17 @@ export function SearchInput({ value, onChange, placeholder, label, minLength = 2
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft]);
   return (
-    <div className={cn('relative w-full sm:w-72', className)}>
-      <label htmlFor={id} className="sr-only">{label ?? placeholder}</label>
-      <Search size={18} aria-hidden className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground" />
-      <input
-        id={id}
-        type="search"
-        value={draft}
-        placeholder={placeholder}
-        autoComplete="off"
-        onChange={(event) => setDraft(event.target.value)}
-        onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); commit(draft); } }}
-        className="block h-10 w-full rounded-md border border-input bg-background pr-9 pl-10 text-sm text-foreground placeholder:text-muted-foreground"
-      />
-      {draft && (
-        <button
-          type="button"
-          aria-label="Limpar busca"
-          className="absolute top-1/2 right-2 flex size-6 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
-          onClick={() => { setDraft(''); commit(''); }}
-        >
-          <X size={14} aria-hidden />
-        </button>
-      )}
-    </div>
+    <SearchBox
+      type="search"
+      autoComplete="off"
+      inputLabel={label ?? placeholder}
+      placeholder={placeholder}
+      className={className}
+      value={draft}
+      onChange={setDraft}
+      onClear={() => { setDraft(''); commit(''); }}
+      onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); commit(draft); } }}
+    />
   );
 }
 
@@ -100,9 +87,11 @@ export function FilterMenu({ label, value, options, onChange, multiple, placehol
 }) {
   const selected = multiple ? value.split(',').filter(Boolean) : [];
   const current = multiple ? null : options.find((option) => option.value === value) ?? null;
+  // Só o valor no botão (sem o título do filtro); o título fica no nome acessível e no topo do menu.
+  const one = selected.length === 1 ? options.find((option) => option.value === selected[0])?.label : undefined;
   const text = multiple
-    ? `${label}${selected.length ? ` (${selected.length})` : ''}`
-    : current?.label ?? placeholder ?? label;
+    ? (selected.length ? one ?? `${selected.length} selecionados` : allLabel ?? 'Todos')
+    : current?.label ?? allLabel ?? (placeholder && placeholder !== label ? placeholder : 'Todos');
   const active = multiple ? selected.length > 0 : !!current && current.value !== '';
   const describe = (option: FilterOption) => `${option.label}${option.count !== undefined ? ` (${option.count.toLocaleString('pt-BR')})` : ''}`;
   return (
@@ -161,7 +150,7 @@ export function ClearFilters({ visible, onClear }: { visible: boolean; onClear: 
 export function FilterPill({ label, value, onRemove }: { label: string; value: ReactNode; onRemove: () => void }) {
   return (
     <span className="inline-flex h-8 items-center gap-2 rounded-full bg-primary-soft px-3 text-sm text-primary-soft-foreground">
-      {label}: <strong className="font-semibold">{value}</strong>
+      <span className="sr-only">{label}: </span><strong className="font-semibold">{value}</strong>
       <button type="button" aria-label={`Remover filtro ${label}`} className="flex size-5 items-center justify-center rounded-full hover:bg-background/60" onClick={onRemove}>
         <X size={14} aria-hidden />
       </button>

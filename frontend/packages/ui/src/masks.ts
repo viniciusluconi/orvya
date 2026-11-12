@@ -13,6 +13,12 @@ function apply(pattern: string, value: string) {
   return out;
 }
 
+/** Telefone colado com DDI (+55) ou prefixo de operadora (0): fica só DDD + número, com 8 ou 9 dígitos. */
+function phoneDigits(v: string) {
+  const d = digits(v).replace(/^0+/, '');
+  return d.length > 11 && d.startsWith('55') ? d.slice(2) : d;
+}
+
 export const masks = {
   date: (v: string) => apply('00/00/0000', v),
   time: (v: string) => apply('00:00', v),
@@ -21,7 +27,10 @@ export const masks = {
   cpf: (v: string) => apply('000.000.000-00', v),
   cnpj: (v: string) => apply('00.000.000/0000-00', v),
   cpfCnpj: (v: string) => (digits(v).length <= 11 ? apply('000.000.000-00', v) : apply('00.000.000/0000-00', v)),
-  phone: (v: string) => (digits(v).length <= 10 ? apply('(00) 0000-0000', v) : apply('(00) 00000-0000', v)),
+  phone: (v: string) => {
+    const d = phoneDigits(v);
+    return d.length <= 10 ? apply('(00) 0000-0000', d) : apply('(00) 00000-0000', d);
+  },
   duration: (v: string) => apply('00:00', v),
 };
 export type MaskName = keyof typeof masks;
@@ -62,3 +71,30 @@ export const decimalToMoneyInput = (v?: string | number | null): string => {
   if (v === null || v === undefined || v === '') return '';
   return formatMoneyInput(Math.round(Number(v) * 100).toString());
 };
+
+/**
+ * Valor colado → decimal "1234.56" (ou null, sem dígitos). Diferente da digitação, que entra como centavos, o texto
+ * colado vale como reais: "1500" e "1.500" → 1500,00; "1.500,5" → 1500,50; "1500.50" e "R$ 1.500,50" → 1500,50. Com os
+ * dois separadores, o último é o decimal; com um só, ele é decimal quando tem até duas casas (três casas = milhar).
+ */
+export function pastedMoneyToDecimal(text: string, allowNegative = false): string | null {
+  const raw = (text ?? '').trim();
+  const s = raw.replace(/[^\d.,]/g, '');
+  if (!/\d/.test(s)) return null;
+  const last = Math.max(s.lastIndexOf(','), s.lastIndexOf('.'));
+  let int = s;
+  let frac = '';
+  if (last >= 0) {
+    const sep = s[last];
+    const tail = s.slice(last + 1);
+    const mixed = s.includes(',') && s.includes('.');
+    const repeated = s.split(sep).length > 2;
+    if (mixed || (!repeated && tail.length !== 3)) {
+      int = s.slice(0, last);
+      frac = tail;
+    }
+  }
+  const value = Number(`${digits(int) || '0'}.${digits(frac) || '0'}`);
+  if (!Number.isFinite(value)) return null;
+  return `${allowNegative && raw.startsWith('-') && value !== 0 ? '-' : ''}${value.toFixed(2)}`;
+}

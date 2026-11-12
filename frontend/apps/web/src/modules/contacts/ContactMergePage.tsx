@@ -63,12 +63,12 @@ export default function ContactMergePage() {
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
   });
 
-  if (ids.length < 2) return <EmptyState title="Selecione ao menos 2 contatos" description="Na lista de contatos, marque os contatos duplicados e clique em Mesclar contatos." action={<Button onClick={() => navigate('/app/contacts')}>Ir para contatos</Button>} />;
-  if (ids.length > 10) return <EmptyState title="Selecione no máximo 10 contatos" description="Nenhum contato foi removido da seleção. Volte à lista e revise os contatos que deseja mesclar." action={<Button onClick={() => navigate('/app/contacts')}>Voltar para contatos</Button>} />;
+  if (ids.length < 2) return <EmptyState illustration="contacts" title="Selecione ao menos 2 contatos" description="Na lista de contatos, marque os contatos duplicados e clique em Mesclar contatos." action={<Button onClick={() => navigate('/app/contacts')}>Ir para contatos</Button>} />;
+  if (ids.length > 10) return <EmptyState illustration="contacts" title="Selecione no máximo 10 contatos" description="Nenhum contato foi removido da seleção. Volte à lista e revise os contatos que deseja mesclar." action={<Button onClick={() => navigate('/app/contacts')}>Voltar para contatos</Button>} />;
   if (loading) return <Spinner />;
   const failed = results.find((r) => r.isError);
   if (failed) return <ErrorCard error={failed.error} onRetry={() => { results.filter((r) => r.isError).forEach((r) => void r.refetch()); }} />;
-  if (contacts.length < 2) return <EmptyState title="Contatos não encontrados" description="Algum dos contatos selecionados foi excluído." />;
+  if (contacts.length < 2) return <EmptyState illustration="not-found" title="Contatos não encontrados" description="Algum dos contatos selecionados foi excluído." />;
 
   const fields = CONTACT_MERGE_FIELDS.filter((f) => contacts.some((c) => show(c, f.key)));
   return (
@@ -82,7 +82,7 @@ export default function ContactMergePage() {
           Processos, atendimentos, documentos, honorários, despesas e lançamentos financeiros serão transferidos para o contato mantido; os demais serão excluídos.
         </Banner>
         <div className="overflow-x-auto">
-          <TableSurface compact caption="Comparação dos contatos" className="[&_td]:border-b [&_td]:border-border [&_td]:p-2 [&_td]:text-left [&_td]:align-top [&_td]:text-sm [&_th]:border-b [&_th]:border-border [&_th]:p-2 [&_th]:text-left [&_th]:align-top [&_th]:text-xs [&_th]:font-normal [&_th]:text-muted-foreground [&_th]:uppercase">
+          <TableSurface compact caption="Comparação dos contatos" className="[&_td]:border-b [&_td]:border-border [&_td]:p-2 [&_td]:text-left [&_td]:align-top [&_td]:text-sm [&_th]:border-b [&_th]:border-border [&_th]:p-2 [&_th]:text-left [&_th]:align-top">
             <MatrixHeader>
               <MatrixRow>
                 <MatrixHead scope="col">Campo</MatrixHead>

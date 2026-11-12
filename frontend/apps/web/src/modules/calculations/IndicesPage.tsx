@@ -78,7 +78,7 @@ function EconomicIndexes() {
             ]}
             rows={q.data}
             rowKey={(r) => r.code}
-            empty={<EmptyState compact illustration="documents" title="Nenhum índice carregado." description="Envie a primeira planilha para disponibilizar a correção monetária." />}
+            empty={<EmptyState compact illustration="chart" title="Nenhum índice carregado." description="Envie a primeira planilha para disponibilizar a correção monetária." />}
           />
         )}
         {perms.canWrite && (

@@ -355,7 +355,7 @@ export function MovementList({
                 data-state={selection.selected.includes(mv.id) ? 'selected' : undefined}
                 className="movement-row group/row hover:bg-list-hover focus-within:bg-list-hover"
               >
-                {canBulkDelete && <TableCell className="w-10 align-top"><Checkbox size="lg" aria-label={`Selecionar andamento de ${dateTime(mv.occurredAt)}`} checked={selection.selected.includes(mv.id)} disabled={selection.busy || !mv.permissions?.canDelete} onCheckedChange={checked => selection.toggle(mv, checked === true)} /></TableCell>}
+                {canBulkDelete && <TableCell className="w-10 align-top"><Checkbox aria-label={`Selecionar andamento de ${dateTime(mv.occurredAt)}`} checked={selection.selected.includes(mv.id)} disabled={selection.busy || !mv.permissions?.canDelete} onCheckedChange={checked => selection.toggle(mv, checked === true)} /></TableCell>}
                 <TableCell className="hidden py-3 pl-0 align-top tabular-nums @md:table-cell">
                   <span className="block font-normal">{day}</span>
                   {hour && <span className="block text-muted-foreground">{hour}</span>}
@@ -592,7 +592,7 @@ export function MatterEvents({
           {!items.length ? (
             <EmptyState
               compact
-              hideIllustration
+              illustration="history"
               title="Nenhum andamento encontrado"
               description="Adicione um andamento manual."
             />

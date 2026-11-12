@@ -12,6 +12,7 @@ import {
   Checkbox,
   Field,
   FormRow,
+  MaskedInput,
   Select,
   Skeleton,
   TextInput,
@@ -191,7 +192,7 @@ export function RemoveButton({ path, label = 'Remover credenciais' }: { path: st
 export type FormField = {
   name: string;
   label: string;
-  type?: 'percent' | 'number' | 'password' | 'checkbox' | 'select' | 'file' | 'hosts';
+  type?: 'percent' | 'number' | 'password' | 'checkbox' | 'select' | 'file' | 'hosts' | 'cpf';
   hint?: string;
   options?: { value: string; label: string }[];
   show?: (values: Record<string, unknown>) => boolean;
@@ -301,6 +302,8 @@ export function SettingsForm({
                   />
                 ) : f.type === 'percent' ? (
                   <Controller control={form.control} name={f.name} render={({ field }) => <TextInput aria-label={f.label} type="number" min={0} max={100} step={1} value={field.value == null ? '' : String(Number(field.value) * 100)} onChange={event => field.onChange(event.target.value === '' ? '' : Number(event.target.value) / 100)} />} />
+                ) : f.type === 'cpf' ? (
+                  <Controller control={form.control} name={f.name} render={({ field }) => <MaskedInput aria-label={f.label} mask="cpf" autoComplete="off" value={field.value == null ? '' : String(field.value)} onChange={field.onChange} />} />
                 ) : (
                   <TextInput
                     {...form.register(f.name)}

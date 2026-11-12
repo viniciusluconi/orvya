@@ -35,7 +35,7 @@
     "MultiAutocomplete": "src-groups/forms/Autocomplete.tsx",
     "SearchableSelect": "src-groups/forms/SearchableSelect.tsx",
     "MultiSelectFilter": "src-groups/forms/MultiSelectFilter.tsx",
-    "ExpandableSearch": "src-groups/forms/ExpandableSearch.tsx",
+    "SearchBox": "src-groups/forms/SearchBox.tsx",
     "MiniCalendar": "src-groups/forms/MiniCalendar.tsx",
     "RepeatableRows": "src-groups/forms/Engagement.tsx",
     "Card": "src-groups/layout/Layout.tsx",

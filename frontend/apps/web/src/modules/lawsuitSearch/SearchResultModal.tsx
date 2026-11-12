@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
-import { lawsuitSearchMonitorsOnImport } from '@orvya/shared';
+import { formatNameCase, lawsuitSearchMonitorsOnImport } from '@orvya/shared';
 import { Badge, Banner, BulkBar, Button, Checkbox, EmptyState, Icon, Modal, Pagination, Spinner, Table, TableCount, useConfirm, useToast, COLUMN_WIDTH } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, ApiError, errorMessage } from '@/lib/api';
@@ -82,7 +82,7 @@ function PausedSearchDetail({ search, results, pagination }: { search: LawsuitSe
     <TableCount>{search.resultCount} processo(s) encontrado(s) · {search.importedCount ?? 0} importado(s)</TableCount>
     <Table<SearchResultItem> caption="Resultados da busca pausada" rows={results} rowKey={(result) => String(result.resultIndex)}
       columns={[
-        { key: 'title', header: 'Processo', render: (result) => result.title },
+        { key: 'title', header: 'Processo', render: (result) => formatNameCase(result.title) },
         { key: 'number', header: 'Número CNJ', render: (result) => result.cnjFormatted },
         { key: 'state', header: 'Cadastro', render: (result) => result.importedMatterId ? 'Importado' : 'Pendente' },
       ]} actions={(result) => openMatter(result)} />
@@ -113,7 +113,7 @@ function LinkDetail({ search, results, canCreate }: { search: LawsuitSearch; res
         rows={results}
         rowKey={(result) => result.importedMatterId ?? String(result.resultIndex)}
         columns={[
-          { key: 'title', header: 'Processo', render: (result) => result.title || search.matterTitle || 'Processo cadastrado' },
+          { key: 'title', header: 'Processo', render: (result) => formatNameCase(result.title) || search.matterTitle || 'Processo cadastrado' },
           { key: 'number', header: 'Número CNJ', width: COLUMN_WIDTH.code, render: (result) => result.cnjFormatted },
         ]}
         actions={(result) => openMatter(result)}
@@ -162,7 +162,7 @@ function AutoImportDetail({ search, results, canCreate, pagination }: { search: 
             rows={results}
             rowKey={(result) => String(result.resultIndex)}
             columns={[
-              { key: 'title', header: 'Processo', render: (result) => result.title },
+              { key: 'title', header: 'Processo', render: (result) => formatNameCase(result.title) },
               { key: 'cnj', header: 'Número CNJ', width: COLUMN_WIDTH.code, render: (result) => result.cnjFormatted },
               { key: 'state', header: 'Cadastro', width: COLUMN_WIDTH.status, render: (result) => (result.importedMatterId ? 'Adicionado' : result.importError ?? 'Adicionando automaticamente…') },
             ]}
@@ -307,7 +307,7 @@ function SearchDetail({ search, results, canCreate, pagination }: { search: Laws
             header: 'Título', 
             render: (result) => (
               <>
-                <strong>{result.title}</strong>
+                <strong>{formatNameCase(result.title)}</strong>
                 {result.provenance && (
                   <div className="text-xs text-muted-foreground">
                     Fonte: {result.provenance.source}
@@ -320,8 +320,8 @@ function SearchDetail({ search, results, canCreate, pagination }: { search: Laws
             ),
           },
           { key: 'cnj', header: 'Número CNJ', width: COLUMN_WIDTH.code, render: (result) => <span className="whitespace-nowrap">{result.cnjFormatted}</span> },
-          { key: 'action', header: 'Ação / objeto', render: (result) => result.actionType || '—' },
-          { key: 'court', header: 'Juízo', render: (result) => [result.courtBranch, result.courtForum].filter(Boolean).join(' · ') || '—' },
+          { key: 'action', header: 'Ação / objeto', render: (result) => formatNameCase(result.actionType) || '—' },
+          { key: 'court', header: 'Juízo', render: (result) => [result.courtBranch, result.courtForum].filter(Boolean).map(formatNameCase).join(' · ') || '—' },
           { key: 'date', header: 'Distribuição', width: COLUMN_WIDTH.date, render: (result) => <span className="whitespace-nowrap">{result.distributedAt ? date(result.distributedAt) : '—'}</span> },
         ]}
         actions={(result) =>

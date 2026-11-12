@@ -2,7 +2,7 @@ import { ErrorCard } from '@/components/ErrorCard';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Autocomplete, Badge, Button, Checkbox, DateInput, DescriptionList, Field, FormRow, Icon, Modal, MoneyInput, Spinner, Textarea, useToast, type AcOption } from '@orvya/ui';
+import { Autocomplete, Badge, Button, Checkbox, DateInput, DescriptionList, Field, FormRow, Icon, Modal, MoneyInput, PercentInput, Spinner, Textarea, useToast, type AcOption } from '@orvya/ui';
 import { CHARGE_INVOICE_STATUS_LABEL, chargeInvoiceSchema, formatBRL } from '@orvya/shared';
 import { api } from '@/lib/api';
 import { date } from '@/lib/format';
@@ -11,8 +11,6 @@ import type { ChargeInvoiceView, ChargeRow, MunicipalService } from './api';
 
 const TAXES = [['iss', 'ISS'], ['pis', 'PIS'], ['cofins', 'COFINS'], ['csll', 'CSLL'], ['inss', 'INSS'], ['ir', 'IR']] as const;
 type TaxKey = (typeof TAXES)[number][0];
-const pctAddon = <span className="text-sm text-muted-foreground">%</span>;
-const brlAddon = <span className="text-sm text-muted-foreground">R$</span>;
 export const INVOICE_TONE: Record<string, 'success' | 'warning' | 'danger' | 'info' | 'neutral'> = { AUTHORIZED: 'success', SCHEDULED: 'info', PROCESSING_CANCELLATION: 'warning', CANCELED: 'neutral', CANCELLATION_DENIED: 'warning', ERROR: 'danger' };
 
 /** Emitir nota fiscal (NFS-e) da cobrança pelo provedor da conta; mostra a nota já emitida/agendada quando houver. */
@@ -127,10 +125,10 @@ function InvoiceForm({ accountId, charge, view, onClose, onSaved, review }: { ac
         </Field>
         <FormRow cols={3}>
           <Field label="Valor da nota" required error={errors.value} htmlFor="nf-value">
-            <MoneyInput id="nf-value" value={value} onChange={(v) => (clear('value'), setValue(v))} leadingIcon={brlAddon} invalid={!!errors.value} />
+            <MoneyInput id="nf-value" value={value} onChange={(v) => (clear('value'), setValue(v))} invalid={!!errors.value} />
           </Field>
           <Field label="Deduções" error={errors.deductions} htmlFor="nf-ded" hint="Alteram apenas a base de cálculo do ISS.">
-            <MoneyInput id="nf-ded" value={deductions} onChange={(v) => (clear('deductions'), setDeductions(v))} leadingIcon={brlAddon} invalid={!!errors.deductions} />
+            <MoneyInput id="nf-ded" value={deductions} onChange={(v) => (clear('deductions'), setDeductions(v))} invalid={!!errors.deductions} />
           </Field>
           <Field label="Data de emissão" required error={errors.effectiveDate}>
             <DateInput value={effectiveDate} onChange={(v) => (clear('effectiveDate'), setEffectiveDate(v))} invalid={!!errors.effectiveDate} aria-label="Data de emissão" />
@@ -141,7 +139,7 @@ function InvoiceForm({ accountId, charge, view, onClose, onSaved, review }: { ac
         <FormRow cols={3}>
           {TAXES.map(([k, label]) => (
             <Field key={k} label={label} error={errors[`taxes.${k}`]} htmlFor={`nf-${k}`}>
-              <MoneyInput id={`nf-${k}`} value={taxes[k]} onChange={(v) => (clear(`taxes.${k}`), setTaxes((t) => ({ ...t, [k]: v })))} leadingIcon={pctAddon} invalid={!!errors[`taxes.${k}`]} />
+              <PercentInput id={`nf-${k}`} value={taxes[k]} onChange={(v) => (clear(`taxes.${k}`), setTaxes((t) => ({ ...t, [k]: v })))} invalid={!!errors[`taxes.${k}`]} />
             </Field>
           ))}
         </FormRow>

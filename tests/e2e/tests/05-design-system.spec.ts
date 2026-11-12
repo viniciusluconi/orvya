@@ -1,30 +1,24 @@
 import { auditA11y } from './a11y';
 import { expect, test } from '@playwright/test';
 
-test('Font Awesome 3.2.1: fonte local única, tamanhos e estado de seleção', async ({ page }) => {
-  const assets: string[] = [];
+test('ícones Lucide 1.72.0: SVG local, sem fonte de ícones, tamanhos e estado de seleção', async ({ page }) => {
+  const fonts: string[] = [];
   page.on('request', (request) => {
-    if (request.resourceType() === 'font' && /(?:fontawesome|fa-(?:solid|regular|brands|v4compatibility))/.test(request.url())) assets.push(request.url());
+    if (request.resourceType() === 'font' && /(?:fontawesome|fa-(?:solid|regular|brands))/.test(request.url())) fonts.push(request.url());
   });
   await page.goto('/dev/styleguide');
   const examples = page.getByRole('list', { name: 'Exemplos de ícones' });
   await expect(examples.getByRole('listitem')).toHaveCount(12);
-  await page.evaluate(() => document.fonts.ready);
-  await expect.poll(() => assets.length).toBeGreaterThan(0);
-  expect(assets.every((url) => new URL(url).origin === new URL(page.url()).origin)).toBe(true);
-  expect(assets.every((url) => /fa-(regular-400|solid-900)[^/]*\.woff2(?:\?|$)/.test(url))).toBe(true);
   expect(
     await examples.locator('[data-slot="icon"]').evaluateAll((icons) =>
       icons.every((icon) => {
         const box = icon.getBoundingClientRect();
-        const glyph = getComputedStyle(icon, '::before');
-        return box.width > 0 && box.height > 0 && glyph.fontFamily.includes('Font Awesome 5 Free') &&
-          glyph.fontWeight === (icon.getAttribute('data-fa-style') === 'solid' ? '900' : '400') &&
-          icon.getAttribute('data-fa-version') === '5.15.4' &&
-          glyph.content.length > 2 && icon.getAttribute('aria-hidden') === 'true';
+        const svg = icon.querySelector(':scope > svg.lucide')?.getBoundingClientRect();
+        return box.width > 0 && !!svg && svg.width === box.width && svg.height === box.height && icon.getAttribute('aria-hidden') === 'true';
       }),
     ),
   ).toBe(true);
+  expect(fonts).toEqual([]);
   const important = page.getByRole('button', { name: 'Marcar como importante', exact: true });
   const glyph = important.locator('[data-slot="icon"]');
   await expect(important).toHaveAttribute('aria-pressed', 'false');
@@ -45,11 +39,11 @@ test('design system: campos, menus e ciclo de foco do modal', async ({ page }) =
   await expect(page.getByRole('heading', { name: 'Styleguide Orvya' })).toBeVisible();
   const primary = page.getByRole('button', { name: 'Adicionar primeira tarefa', exact: true }).first();
   await expect(primary).toHaveCSS('font-size', '14px');
-  // Escala da identidade visual: 400 no corpo e 600 nas ações (botões em semibold).
-  await expect(primary).toHaveCSS('font-weight', '600');
+  // Escala do app: 400 no corpo e em todos os botões.
+  await expect(primary).toHaveCSS('font-weight', '400');
   await expect(primary).toHaveCSS('text-transform', 'none');
   await expect(primary).toHaveCSS('letter-spacing', /^(normal|0px)$/);
-  await expect(primary).toHaveCSS('padding-left', '12px');
+  await expect(primary).toHaveCSS('padding-left', '10px');
   await expect(page.getByRole('button', { name: 'Contratar', exact: true })).toHaveCSS('font-size', '14px');
   await expect(page.getByRole('combobox', { name: 'Seleção', exact: true })).toBeVisible();
   const menu = page.getByRole('button', { name: 'Menu', exact: true });

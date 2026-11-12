@@ -11,7 +11,7 @@ function LegacyAdminRedirect() {
 
 // Configurações do escritório (doc 01 §3.19) — relativo a /app.
 export const routes: RouteObject[] = [
-  { path: 'config', element: <Navigate to="/app/config/access" replace /> },
+  { path: 'config', element: <Navigate to="/app/config/office" replace /> },
   { path: 'config/:tab', element: <AdminPage /> },
   { path: 'config/:tab/*', element: <AdminPage /> },
   { path: 'admin', element: <LegacyAdminRedirect /> },

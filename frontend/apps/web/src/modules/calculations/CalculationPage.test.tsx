@@ -50,3 +50,28 @@ describe('índice de correção sem fonte', () => {
     expect(screen.queryByText(/Série ainda sem cobertura/)).toBeNull();
   });
 });
+
+describe('componentes compartilhados do formulário', () => {
+  it('usa campos de data, valor e percentual do design system', async () => {
+    renderPage();
+    const updateDate = await screen.findByLabelText('Atualizar até');
+    // DateInput: texto dd/mm/aaaa com calendário próprio, não o seletor nativo.
+    expect(updateDate.getAttribute('type')).not.toBe('date');
+    expect((updateDate as HTMLInputElement).value).toMatch(/^\d{2}\/\d{2}\/\d{4}$/);
+    expect(screen.getAllByRole('button', { name: 'Abrir calendário' }).length).toBeGreaterThan(0);
+
+    fireEvent.change(screen.getByLabelText('Modalidade'), { target: { value: 'COUNTING' } });
+    const rate = screen.getByLabelText('Taxa') as HTMLInputElement;
+    expect(rate.value).toBe('1,00');
+    expect(rate.closest('[data-slot="input-group"]')?.textContent).toContain('%');
+
+    // Pagamentos entram como valor negativo.
+    const value = screen.getByLabelText('Valor da parcela 1') as HTMLInputElement;
+    fireEvent.change(value, { target: { value: '-150000' } });
+    expect(value.value).toBe('-1.500,00');
+
+    expect((screen.getByRole('button', { name: 'Remover parcela 1' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar parcela' }));
+    expect((screen.getByRole('button', { name: 'Remover parcela 2' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+});

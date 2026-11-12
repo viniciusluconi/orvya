@@ -140,7 +140,7 @@ export const SearchableSelect = forwardRef<HTMLSelectElement, SearchableSelectPr
         value={selected && selected.value !== '' ? selected.label : ''}
         readOnly
         placeholder={placeholder ?? 'Selecione'}
-        icon={<ChevronDownIcon className="size-5!" aria-hidden="true" />}
+        icon={<ChevronDownIcon className="size-4!" aria-hidden="true" />}
         iconLabel={open ? 'Fechar opções' : 'Mostrar opções'}
         onIconClick={disabled ? undefined : () => { show(!open); input.current?.focus(); }}
         onClick={() => { if (!open) show(true); }}

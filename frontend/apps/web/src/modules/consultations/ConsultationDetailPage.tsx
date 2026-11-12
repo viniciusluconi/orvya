@@ -39,7 +39,7 @@ export default function ConsultationDetailPage() {
   if (q.isLoading) return <Spinner />;
   if (q.isError) return <ErrorCard error={q.error} onRetry={() => q.refetch()} />;
   if (!q.data)
-    return <EmptyState illustration="search" title="Atendimento não encontrado" description="Ele pode ter sido excluído." action={<Button onClick={() => navigate('/app/consultations')}>Voltar para atendimentos</Button>} />;
+    return <EmptyState illustration="not-found" title="Atendimento não encontrado" description="Ele pode ter sido excluído." action={<Button onClick={() => navigate('/app/consultations')}>Voltar para atendimentos</Button>} />;
   const c = q.data;
   const set = (d: ConsultationDetail) => {
     qc.setQueryData(['consultations', id], d);
@@ -164,7 +164,7 @@ export default function ConsultationDetailPage() {
             return (
               <div key={n.id} className={timelineItem}>
                 <div className={timelineDate}>
-                  {!perms.readOnly && <Checkbox size="lg" aria-label={`Selecionar registro de ${dateTime(n.occurredAt)}`} checked={selection.selected.includes(n.id)} disabled={selection.busy || !n.permissions.canDelete || c.notes.length <= 1} onCheckedChange={checked => selection.toggle(n, checked === true)} />}
+                  {!perms.readOnly && <Checkbox aria-label={`Selecionar registro de ${dateTime(n.occurredAt)}`} checked={selection.selected.includes(n.id)} disabled={selection.busy || !n.permissions.canDelete || c.notes.length <= 1} onCheckedChange={checked => selection.toggle(n, checked === true)} />}
                   <strong>{d}</strong>
                   <span>{t}</span>
                 </div>

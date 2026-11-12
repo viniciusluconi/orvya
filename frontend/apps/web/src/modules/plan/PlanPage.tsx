@@ -1,4 +1,4 @@
-import { ExpandableSearch } from '@orvya/ui';
+import { SearchBox } from '@orvya/ui';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -488,7 +488,7 @@ export default function PlanPage() {
             title="Não foi possível carregar os planos."
           />
         ) : list.length === 0 ? (
-          <EmptyState compact illustration={null} title="Nenhum plano disponível no momento." />
+          <EmptyState compact illustration="plans" title="Nenhum plano disponível no momento." />
         ) : (
           <PlanCards
             plans={list}
@@ -526,7 +526,7 @@ export default function PlanPage() {
                   { value: 'PAID', label: 'Pagas' },
                 ]}
               />
-              <ExpandableSearch inputLabel="Buscar faturas" value={search} onChange={(value) => setSearch(value)} />
+              <SearchBox inputLabel="Buscar faturas" value={search} onChange={(value) => setSearch(value)} />
             </div>
             {invoices.isError ? (
               <ErrorCard error={invoices.error} onRetry={invoices.refetch} />
@@ -541,7 +541,7 @@ export default function PlanPage() {
                 empty={
                   <EmptyState
                     compact
-                    illustration={null}
+                    illustration="invoice"
                     title={
                       invoices.data?.length
                         ? 'Nenhuma fatura corresponde aos filtros.'

@@ -150,7 +150,7 @@ export function Autocomplete({ value, onChange, load, placeholder, creatable, on
         invalid={invalid}
         disabled={disabled || creating}
         placeholder={placeholder}
-        icon={<ChevronDownIcon className="size-5!" aria-hidden />}
+        icon={<ChevronDownIcon className="size-4!" aria-hidden />}
         iconLabel={open ? 'Fechar opções' : 'Mostrar opções'}
         onIconClick={() => { input.current?.focus(); setOpen((current) => !current); }}
         trailingActions={value && !disabled ? (

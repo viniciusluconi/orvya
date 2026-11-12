@@ -186,7 +186,6 @@ export function Table<T>({
             {selectable && (
               <TableHead className="w-10">
                 <Checkbox
-                  size="lg"
                   aria-label="Selecionar todos desta página"
                   checked={allChecked}
                   disabled={loading || selectingAllResults || allIds.length === 0}
@@ -282,7 +281,6 @@ export function Table<T>({
                     {selectable && (
                       <TableCell className={cn('w-10', cardCell, 'max-lg:w-auto')} onClick={(e) => e.stopPropagation()}>
                         <Checkbox
-                          size="lg"
                           aria-label={`Selecionar ${getRowLabel ? getRowLabel(r) : id}`}
                           checked={selection.has(id)}
                           disabled={loading || selectingAllResults || (isRowSelectable && !isRowSelectable(r))}
@@ -366,13 +364,13 @@ export function BulkBar({
     <div className="bulk-bar-reveal">
       <div className="min-h-0 overflow-hidden">
         <div
-          className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md bg-primary-action px-4 py-1 text-sm text-primary-foreground [&_.text-muted-foreground]:text-primary-foreground"
+          className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md bg-list-selected px-4 py-1 text-sm text-foreground"
           role="region"
           aria-label="Ações em lote"
         >
           <strong className="font-semibold">{count} selecionado(s)</strong>
           {onSelectAll && !!total && (
-            <Button variant="link" size="sm" className="text-primary-foreground hover:bg-white/10 hover:text-primary-foreground focus-visible:ring-white/60" loading={selectingAll} disabled={disabled || count >= total} onClick={onSelectAll}>
+            <Button variant="link" size="sm" loading={selectingAll} disabled={disabled || count >= total} onClick={onSelectAll}>
               Selecionar todos os {total} resultados
             </Button>
           )}
@@ -382,7 +380,7 @@ export function BulkBar({
                 <Button
                   variant="outline"
                   size="sm"
-                  className="border-transparent bg-white text-primary-action hover:bg-white/90 hover:text-primary-action aria-expanded:bg-white/90 aria-expanded:text-primary-action focus-visible:ring-white/60 dark:bg-white"
+                  className="bg-background"
                   iconRight={<Icon name="keyboard_arrow_down" size={14} />}
                   disabled={disabled || selectingAll}
                   {...p}
@@ -394,7 +392,7 @@ export function BulkBar({
             />
           )}
           {children}
-          <Button variant="ghost" size="icon-sm" aria-label="Limpar seleção" title="Limpar seleção" className="ml-auto text-primary-foreground hover:bg-white/10 hover:text-primary-foreground focus-visible:ring-white/60" disabled={disabled || selectingAll} onClick={onClear}>
+          <Button variant="ghost" size="icon-sm" aria-label="Limpar seleção" title="Limpar seleção" className="ml-auto" disabled={disabled || selectingAll} onClick={onClear}>
             <Icon name="close" size={16} />
           </Button>
         </div>

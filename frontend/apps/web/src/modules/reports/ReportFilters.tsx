@@ -1,4 +1,4 @@
-import { ExpandableSearch } from '@orvya/ui';
+import { SearchBox } from '@orvya/ui';
 import { useQuery } from '@tanstack/react-query';
 import { Autocomplete, Checkbox, Chip, Field, Select, TextInput, type AcOption } from '@orvya/ui';
 import { ACTIVITY_TYPE_LABEL, ACTIVITY_TYPES, CONTACT_NOTIFICATION_TYPE_LABEL, INSTANCE_LABEL, LAST_MOVEMENT_KIND_LABEL, MONITOR_STATUS_LABEL, CHARGE_BILLING_TYPE_LABEL, CHARGE_GROUP_LABEL } from '@orvya/shared';
@@ -26,7 +26,7 @@ export function ReportFilters({ type, value: f, onChange, labels, onLabel }: { t
   const lookup = (key: string, label: string, source: SuggestType, multiple = false, required = false) => <Lookup key={key} label={label} source={source} required={required} value={multiple ? array(key) : str(key)} onChange={(v) => patch(key, v)} labels={labels} onLabel={onLabel} />;
   const period = <ReportPeriod value={{ from: str('from'), to: str('to') }} onChange={range => onChange({ ...f, from: range.from, to: range.to })}
     label={type === 'consultations' ? 'Período de criação' : 'Período das atividades'} hint={type === 'consultations' ? 'Considera a data em que o atendimento foi criado.' : 'Considera a data de vencimento ou de início da atividade.'} />;
-  const search = <ExpandableSearch inputLabel="Pesquisar" id="rp-q" value={str('q')} onChange={(value) => patch('q', value)} />;
+  const search = <SearchBox inputLabel="Pesquisar" id="rp-q" value={str('q')} onChange={(value) => patch('q', value)} />;
 
   const users = members.map((member) => ({ value: member.userId, label: member.name }));
   const advancedCount = (keys: string[]) => customFilterCount(type, f, keys);
@@ -122,7 +122,7 @@ function FinancialFilters({ type, value: f, onChange }: { type: ReportType; valu
     </FilterFields>
     <ReportPeriod label={type === 'charges' ? 'Período de vencimento' : 'Período do extrato'} value={{ from: f.from as string | undefined, to: f.to as string | undefined }} onChange={range => onChange({ ...f, from: range.from, to: range.to })} />
     <MoreFilters count={customFilterCount(type, f, ['q', 'billingType', 'source', 'sort', 'dir'])}>
-      <ExpandableSearch inputLabel="Pesquisar" id="rp-q" value={String(f.q ?? '')} onChange={(value) => patch('q', value)} />
+      <SearchBox inputLabel="Pesquisar" id="rp-q" value={String(f.q ?? '')} onChange={(value) => patch('q', value)} />
       {type === 'charges' && <>
         {select('billingType', 'Forma de pagamento', entries(CHARGE_BILLING_TYPE_LABEL))}
         {select('source', 'Origem', [{ value: 'ORVYA', label: 'Emitida pelo Orvya' }, { value: 'PROVIDER', label: 'Emitida fora do Orvya' }])}

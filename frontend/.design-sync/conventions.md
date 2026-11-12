@@ -15,9 +15,9 @@ const { FeedbackProvider, useToast, useConfirm } = window.OrvyaUI;
 
 ## Identidade visual (v1.0)
 
-- **Cores**: Azul Orvya `--identity-primary` (logo, ícones, gráficos), Azul Profundo nos botões e links (`bg-primary-action`, `text-primary-text`), Marinho no texto (`text-foreground`) e nos fundos escuros, Céu nos destaques sobre Marinho, Bruma nas superfícies e seleção (`bg-primary-soft`, `bg-accent`) e Grafite no texto secundário (`text-muted-foreground`). Status só com texto ou ícone: `bg-success-soft text-success-soft-foreground` (e `warning`, `destructive`).
+- **Cores**: Azul Orvya `--identity-primary` (logo, ícones, gráficos), Azul Profundo nos botões primários (`bg-button-primary`, Céu no tema escuro), nos links e nos controles ativos (`bg-primary-action`, `text-primary-text`), Marinho no texto (`text-foreground`) e nos fundos escuros, Céu nos destaques sobre Marinho, Bruma nas superfícies e seleção (`bg-primary-soft`, `bg-accent`) e Grafite no texto secundário (`text-muted-foreground`). Status só com texto ou ícone: `bg-success-soft text-success-soft-foreground` (e `warning`, `destructive`).
 - **Tipografia**: Inter no corpo (já aplicada) e Outfit nos títulos com `font-heading` (PageHeader, títulos de card e modal já usam). Pesos 400, 500 e 600.
-- **Forma**: botões com 8 px e o canto superior direito em 3 px (`rounded-tr-(--radius-notch)`, já no `Button`); campos com 8 px; superfícies com 10 px; badges em pílula.
+- **Forma**: botões, filtros e campos com 36 px de altura (o tamanho compacto `sm` é o padrão do `Button`; não há `size="default"` nem `size="icon"`: use `icon-sm`) e 6 px de raio nos quatro cantos, com 10 px de padding lateral nos botões e filtros (xs 31 px e 7 px; lg 40 px); superfícies com 10 px; badges em pílula.
 - **Marca**: `Logo` (versões `theme`, `white`, `sky`, `navy`), `LogoSymbol` e `SuperAdminLogo` (`stacked`, `tone="negative"`). Nunca recrie o logo com texto, não o gire nem aplique sombra.
 
 ## Estilo: Tailwind v4 PRÉ-COMPILADO
@@ -26,7 +26,7 @@ O CSS (`styles.css` → `_ds_bundle.css`) foi compilado a partir do app: **só e
 
 | Família | Classes que existem |
 |---|---|
-| Cor (papéis) | `bg-background` `bg-card` `bg-muted` `bg-secondary` `bg-accent` `bg-primary-action` `bg-primary-soft` `bg-destructive` `text-foreground` `text-muted-foreground` `text-primary-text` `text-primary-foreground` `text-success` `text-warning` `text-destructive` `border` `border-border` `border-input` |
+| Cor (papéis) | `bg-background` `bg-card` `bg-muted` `bg-secondary` `bg-accent` `bg-button-primary` `bg-primary-action` `bg-primary-soft` `bg-destructive` `text-foreground` `text-muted-foreground` `text-primary-text` `text-primary-foreground` `text-success` `text-warning` `text-destructive` `border` `border-border` `border-input` |
 | Tipografia | `text-xs` `text-sm` (corpo padrão, 14px) `text-base` `text-lg` `text-xl` `text-2xl` `text-3xl`; `font-medium` `font-semibold`; `tabular-nums` `truncate` |
 | Layout | `flex` `flex-col` `grid` `grid-cols-2` `items-center` `justify-between` `flex-1` `min-w-0` `w-full` `max-w-md` `max-w-2xl` `gap-1/2/3/4/6/8` `p-2/3/4/6` `px-3/4/6` `py-2/3` `mt-4` `mb-4` `space-y-4` `rounded-md/lg/xl/full` `divide-y` `border-b` |
 | Classes do app | `stack` (coluna, gap 20px) `stack-sm` (coluna, 12px) `row` (linha com wrap, 8px) `grid-2` (2 colunas que viram 1 no mobile) `muted` `page-toolbar` (barra de filtros + busca) |
@@ -43,7 +43,7 @@ O CSS (`styles.css` → `_ds_bundle.css`) foi compilado a partir do app: **só e
 
 - Os `.d.ts` omitem atributos HTML nativos, mas `TextInput`, `Textarea`, `Select`, `PasswordInput` e `Button` aceitam todos (`placeholder`, `value`, `onChange`, `disabled`, `type`, `defaultValue`).
 - Formulário = `Field` (label, `required`, `error`, `hint`, `counter`) em volta do controle; agrupe com `FormStack` e `FormRow cols={2|3}`. `Select` é nativo: `options={[{ value, label }]}`.
-- `Icon name="…"` usa nomes estilo Material (`add`, `edit`, `delete`, `search`, `calendar_month`, `keyboard_arrow_down`, `more_vert`) mapeados para Font Awesome 5. Ações só com ícone: `IconButton label="…"` (o label é obrigatório e vira tooltip).
+- `Icon name="…"` usa nomes estilo Material (`add`, `edit`, `delete`, `search`, `calendar_month`, `keyboard_arrow_down`, `more_vert`) mapeados para ícones Lucide 1.72.0 (SVG; 16 px nos botões com texto, 18 px nos botões só de ícone). Ações só com ícone: `IconButton label="…"` (o label é obrigatório e vira tooltip).
 - `Table` recebe `columns` (`{ key, header, render, align, width: COLUMN_WIDTH.primary|date|money… }`) e `rows`, com `rowKey`. Abaixo de 1024px de viewport vira lista de cartões.
 - `ProgressBar`: `label` é sempre o nome acessível. Para exibi-lo na tela, use `showLabel` (e `showValue` para o percentual): `<ProgressBar label="Armazenamento usado" value={65} showLabel showValue />`. Sem essas props, a barra sozinha é `flex-1` e colapsa se for filha direta de um `flex-col`: envolva-a num bloco.
 - Seleção com busca: `Autocomplete` (assíncrono, `load(q) => Promise<{ id, label, sublabel? }[]>`, `value`/`onChange` com o objeto) para registros grandes (processos, contatos); `SearchableSelect` (mesma API do `Select`, `options`) para listas fechadas; `MultiSelectFilter` (`label`, `value: string[]`, `options`) dentro de `page-toolbar` para filtros. Valores: `MoneyInput` (string decimal `"15800.00"`), `DateInput` (ISO `"2026-11-18"`) e `TimeInput` (`"14:30"`).

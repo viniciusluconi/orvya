@@ -96,7 +96,7 @@ export const webhookEventLabel = (event: string) => WEBHOOK_EVENT_LABEL[event] ?
 export const WEBHOOK_EVENT_OPTIONS = Object.entries(WEBHOOK_EVENT_LABEL).map(([value, label]) => ({ value, label }));
 
 /** Botão de copiar para a área de transferência. */
-export function CopyButton({ text, label = 'Copiar', asButton, size = 'sm' }: { text: string | null | undefined; label?: string; asButton?: boolean; size?: 'sm' | 'default' }) {
+export function CopyButton({ text, label = 'Copiar', asButton, size = 'sm' }: { text: string | null | undefined; label?: string; asButton?: boolean; size?: 'sm' | 'lg' }) {
   const toast = useToast();
   const [done, setDone] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);

@@ -7,9 +7,9 @@ Referência: canvas "Orvya — Identidade visual" no Claude Design (https://clau
 | Cor | Hex | Uso | Token |
 | --- | --- | --- | --- |
 | Azul Orvya | `#007EBD` | Logo, ícones, gráficos e títulos grandes. Texto branco sobre ele só a partir de 24 px (4,45:1) | `--identity-primary`, `--primary` |
-| Azul Profundo | `#006BA4` | Botões, links e textos em azul (5,8:1 com branco) | `--identity-deep`, `--primary-action`, `--primary-text` |
+| Azul Profundo | `#006BA4` | Botões primários, links, textos em azul e controles ativos (5,8:1 com branco) | `--identity-deep`, `--primary-action`, `--button-primary`, `--primary-text` |
 | Marinho | `#0B2236` | Textos, títulos e fundos escuros (16,2:1) | `--identity-navy`, `--foreground`, fundo do tema escuro |
-| Céu | `#6CC6F2` | Logo e destaques sobre Marinho (8,5:1) | `--identity-sky`, links e botões do tema escuro |
+| Céu | `#6CC6F2` | Logo e destaques sobre Marinho (8,5:1) | `--identity-sky`, links e botões primários do tema escuro |
 | Bruma | `#EBF5FB` | Superfícies, cartões e seleção | `--identity-mist`, `--primary-soft`, `--accent` |
 | Grafite | `#56626E` | Texto secundário e legendas (6,2:1) | `--identity-graphite`, `--muted-foreground` |
 
@@ -33,7 +33,13 @@ A fonte única é [`frontend/packages/tokens/tokens.json`](../../frontend/packag
 
 ## Componentes
 
-Botões com 8 px de raio e o canto superior direito em 3 px, como a abertura do símbolo (`rounded-tr-(--radius-notch)` no `Button`), em semibold; campos com 8 px; superfícies com 10 px; badges em pílula de 12 px semibold com o fundo suave do status; avatares em Bruma com as iniciais em Azul Profundo; cabeçalhos de tabela em 13 px semibold, sem caixa alta, e divisórias `#EDF1F4` entre linhas. O tema escuro usa Marinho de fundo, logo negativo, links em Céu e botões em Céu com texto Marinho. As telas públicas (login, cadastro, senha, convite e instalação) têm o painel da marca em Marinho, com logo negativo e o símbolo em Céu.
+Botões e filtros no tamanho compacto (sm, o padrão; não há tamanho "default"): 36 px de altura, 10 px de padding lateral e 6 px de raio nos quatro cantos, em regular (400) (xs com 31 px e 7 px, lg com 40 px); botão primário em Azul Profundo; campos com 36 px de altura e 6 px de raio; superfícies com 10 px; badges em pílula de 12 px semibold com o fundo suave do status; avatares em Bruma com as iniciais em Azul Profundo; ícones Lucide 1.72.0 em SVG (traço 1,75), com 16 px nos botões com texto e nos chevrons, 18 px nos botões só de ícone e no menu lateral; cabeçalhos de tabela em 13 px semibold, sem caixa alta, e divisórias `#EDF1F4` entre linhas. O tema escuro usa Marinho de fundo, logo negativo, links em Céu e botões em Céu com texto Marinho. As telas públicas (login, cadastro, senha, convite e instalação) têm o painel da marca em Marinho, com logo negativo e o símbolo em Céu.
+
+## Ilustrações
+
+- Cenas próprias em SVG, sem pessoas e iguais para todos os usuários (o app não guarda mais o gênero do usuário), em [`illustrations.tsx`](../../frontend/packages/ui/src/components/illustrations.tsx). Cada lugar tem a sua: processos (pasta com balança), contatos, agenda, documentos, financeiro, cobranças, faturas, publicações, atendimentos, comentários, notificações, CRM, workflows, relatórios, cálculos, anexos, histórico, equipe, sessões, cadastros, portal, planos, cupons, exportações, suporte e vídeos, além dos estados de busca, filtros sem resultado, registro não encontrado, falha ao carregar, acesso restrito e tudo em dia. A galeria completa fica em `/dev/styleguide`.
+- Grade de 240×160 (3:2): o `EmptyState` usa 240×160 nas páginas e 120×80 no modo compacto (abas, cartões e listas filtradas); até 40 px a ilustração vira o ícone Lucide do lugar. O `IllustrationArt` desenha a cena em outros tamanhos (página de suporte).
+- Cores pelas classes de [`illustrations.css`](../../frontend/packages/ui/illustrations.css): fundo em Bruma, objetos em Azul Orvya, Azul Profundo e Céu, detalhes em Marinho e status em verde e âmbar; no tema escuro, fundo `#0D3A5A`, superfícies Marinho e destaques em Céu.
 
 ## E-mails
 

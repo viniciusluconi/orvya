@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { SearchField, MultiSelectFilter, Button, Icon } from '@orvya/ui';
 
-export const Collapsed = () => {
+export const Default = () => {
   const [q, setQ] = useState('');
   return <SearchField inputLabel="Pesquisar processos" placeholder="Pesquisar processos" value={q} onChange={setQ} />;
 };
@@ -21,7 +21,7 @@ export const WithFilters = () => {
   );
 };
 
-export const Expanded = () => {
+export const WithTerm = () => {
   const [q, setQ] = useState('Mercado Bom Preço');
   return <SearchField inputLabel="Pesquisar contatos" value={q} onChange={setQ} onClear={() => setQ('')} />;
 };

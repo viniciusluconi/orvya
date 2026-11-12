@@ -1,4 +1,4 @@
-import { ExpandableSearch } from '@orvya/ui';
+import { SearchBox } from '@orvya/ui';
 import { TabPanel } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useEffect, useState } from 'react';
@@ -63,12 +63,12 @@ export default function SearchPage() {
         }}
         className="mb-5 max-w-full"
       >
-        <ExpandableSearch inputLabel="Pesquisar" value={text} onChange={(value) => setText(value)} onClear={() => { setText(''); set('q', ''); }} />
+        <SearchBox inputLabel="Pesquisar" value={text} onChange={(value) => setText(value)} onClear={() => { setText(''); set('q', ''); }} />
       </form>
       <Tabs<SearchType> idPrefix="tabs-searchpage-1" value={type} onChange={(k) => set('type', k === 'all' ? '' : k)} items={TABS} ariaLabel="Tipos de resultado" /><TabPanel idPrefix="tabs-searchpage-1" value={type}>
       <div className="mt-5">
         {!canSearch ? (
-          <EmptyState compact illustration="empty" title="Digite ao menos 2 caracteres ou o número da ficha" description="Pesquise por contato, título, CNJ ou ficha do processo, tarefa, evento, prazo, audiência ou atendimento." />
+          <EmptyState compact illustration="search" title="Digite ao menos 2 caracteres ou o número da ficha" description="Pesquise por contato, título, CNJ ou ficha do processo, tarefa, evento, prazo, audiência ou atendimento." />
         ) : (
           <>
             {!query.isLoading && !query.isError && (
@@ -106,7 +106,7 @@ export default function SearchPage() {
                 },
                 { key: 'type', header: 'Tipo', width: 180, render: (r) => <Badge tone={TONE[r.type] ?? 'neutral'}>{r.typeLabel}</Badge> },
               ]}
-              empty={<EmptyState compact illustration="empty" title="Nenhum resultado encontrado" description="Verifique o termo pesquisado ou selecione outra aba." />}
+              empty={<EmptyState compact illustration="search" title="Nenhum resultado encontrado" description="Verifique o termo pesquisado ou selecione outra aba." />}
             />
           </>
         )}

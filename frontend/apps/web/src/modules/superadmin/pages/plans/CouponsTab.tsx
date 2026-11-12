@@ -174,7 +174,7 @@ function CouponUsage({ id, onClose }: { id: string; onClose: () => void }) {
                 { key: 'state', header: 'Situação', width: COLUMN_WIDTH.status, render: (row) => <StatusBadge kind="generic" status={row.releasedAt ? 'DELETED' : 'ACTIVE'} label={row.releasedAt ? 'Devolvido' : 'Usado'} /> },
               ]}
             />
-          ) : <EmptyState compact illustration="inbox" title="Este cupom ainda não foi usado." />}
+          ) : <EmptyState compact illustration="coupon" title="Este cupom ainda não foi usado." />}
         </div>
       )}
     </Modal>

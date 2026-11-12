@@ -42,6 +42,8 @@ export function MultiSelectFilter({
   const selected = immediate ? value : draft;
   const change = immediate ? onChange : setDraft;
   const close = () => setOpen(false);
+  // O botão mostra só o valor (sem o título do filtro): "Todos", a opção escolhida ou a contagem; o título fica no nome acessível.
+  const summary = !value.length ? 'Todos' : value.length === 1 ? (options.find((option) => option.value === value[0])?.label ?? '1 selecionado') : `${value.length} selecionados`;
   const section = (
     <FilterSection
       title={title}
@@ -53,7 +55,7 @@ export function MultiSelectFilter({
         ) : undefined
       }
     >
-      <div className="flex max-h-[var(--size-search-expanded-w)] flex-col gap-2 overflow-y-auto">
+      <div className="flex max-h-80 flex-col gap-2 overflow-y-auto">
         {options.map((option) => (
           <Checkbox
             key={option.value}
@@ -79,14 +81,14 @@ export function MultiSelectFilter({
         type="button"
         variant="filter"
         className={className}
-        aria-label={ariaLabel ?? (icon ? `${label ?? title} — filtrar por ${title.toLowerCase()}` : undefined)}
+        aria-label={ariaLabel ?? `${title}: ${summary}`}
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         onClick={() => setOpen((current) => !current)}
       >
         {icon}
-        {label}
-        <ChevronDownIcon className="size-5!" aria-hidden="true" />
+        {summary}
+        <ChevronDownIcon className="size-4!" aria-hidden="true" />
       </Button>
       <Popover variant="filter" anchor={anchor} id={id} open={open} onClose={close} trapFocus role="dialog" label={title}>
         {immediate ? (

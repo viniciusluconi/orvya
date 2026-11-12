@@ -7,7 +7,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { z } from 'zod';
 import {
-  Icon, Banner, Button, Card, DescriptionList, Field, FormRow, Modal, PageHeader, RadioGroup, Select, Skeleton, Switch, Textarea, TextInput, useConfirm, useToast,
+  Icon, Banner, Button, Card, DescriptionList, Field, FormRow, Modal, MoneyInput, PageHeader, PercentInput, RadioGroup, Select, Skeleton, Switch, Textarea, TextInput, useConfirm, useToast,
 } from '@orvya/ui';
 import { CHARGE_PROVIDER_LABEL, chargeAccountSettingsSchema, chargeEnvironmentLabel, formatBRL } from '@orvya/shared';
 import { api, ApiError, errorMessage } from '@/lib/api';
@@ -242,7 +242,11 @@ export default function ChargeProviderPage() {
             {field.value && (
               <FormRow cols={3}>
                 <Field label="Desconto">
-                  <TextInput aria-label="Valor do desconto" type="number" step="0.01" min={0} disabled={!canEdit} value={String(field.value.value ?? '')} onChange={(e) => field.onChange({ ...field.value, value: e.target.value })} />
+                  {field.value.type === 'FIXED' ? (
+                    <MoneyInput aria-label="Valor do desconto" disabled={!canEdit} value={field.value.value === '' ? null : String(field.value.value ?? '')} onChange={(v) => field.onChange({ ...field.value, value: v ?? '' })} />
+                  ) : (
+                    <PercentInput aria-label="Valor do desconto" disabled={!canEdit} value={field.value.value === '' ? null : String(field.value.value ?? '')} onChange={(v) => field.onChange({ ...field.value, value: v ?? '' })} />
+                  )}
                 </Field>
                 <Field label="Tipo">
                   <Select

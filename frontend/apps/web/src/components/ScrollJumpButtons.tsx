@@ -51,12 +51,12 @@ export function ScrollJumpButtons() {
 
   if (!edges.top && !edges.bottom) return null;
   // O botão oculto só fica invisível, para o outro não mudar de lugar.
-  const circle = 'size-10 rounded-full shadow-none print:hidden [&_:is(svg,[data-symbol])]:size-6';
+  const circle = 'size-9 rounded-full shadow-none print:hidden [&_:is(svg,[data-symbol])]:size-6';
   return (
     <div data-scroll-jump className="fixed right-4 bottom-14 z-40 flex flex-col gap-2">
       <Button
         type="button"
-        size="icon"
+        size="icon-sm"
         aria-label="Ir para o topo"
         className={cn(circle, !edges.top && 'invisible')}
         onClick={() => window.scrollTo({ top: 0, behavior: behavior() })}
@@ -65,7 +65,7 @@ export function ScrollJumpButtons() {
       </Button>
       <Button
         type="button"
-        size="icon"
+        size="icon-sm"
         aria-label="Ir para o final"
         className={cn(circle, !edges.bottom && 'invisible')}
         onClick={() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: behavior() })}

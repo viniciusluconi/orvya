@@ -3,7 +3,7 @@ import { RemoteUpdateNotice } from '@/components/RemoteUpdateNotice';
 import { useEffect, useState } from 'react';
 import { Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Icon, Badge, Banner, Button, Card, EmptyState, Field, FormRow, IconButton, Select, Skeleton, Switch, TextInput, Textarea, useConfirm, useToast } from '@orvya/ui';
+import { Icon, Badge, Banner, Button, Card, EmptyState, Field, FormRow, IconButton, MoneyInput, Select, Skeleton, Switch, TextInput, Textarea, useConfirm, useToast } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { ErrorCard, useSaPerms } from '../../ui';
@@ -18,7 +18,7 @@ interface SettingItem {
   updatedAt: string | null;
   updatedBy: string | null;
 }
-type FieldType = 'text' | 'number' | 'bool' | 'list' | 'lines' | 'textarea' | 'plan' | 'videos';
+type FieldType = 'text' | 'number' | 'money' | 'bool' | 'list' | 'lines' | 'textarea' | 'plan' | 'videos';
 interface FieldDef {
   name: string;
   label: string;
@@ -66,7 +66,7 @@ const SECTIONS: Section[] = [
     title: 'Cobrança',
     fields: [
       { name: 'firstDueDays', label: 'Dias até o 1º vencimento', type: 'number' },
-      { name: 'minProrationValue', label: 'Valor mínimo da cobrança proporcional (R$)', type: 'number' },
+      { name: 'minProrationValue', label: 'Valor mínimo da cobrança proporcional', type: 'money' },
       { name: 'fine', label: 'Multa por atraso (%)', type: 'number' },
       { name: 'interest', label: 'Juros ao mês (%)', type: 'number' },
       { name: 'sendInvoiceEmails', label: 'Enviar e-mails próprios de fatura', type: 'bool' },
@@ -137,6 +137,7 @@ function fromForm(f: FieldDef, v: unknown): unknown {
   if (f.type === 'list') return String(v ?? '').split(/[,\s]+/).filter(Boolean).map(Number).filter((n) => Number.isFinite(n));
   if (f.type === 'lines') return String(v ?? '').split('\n').map((s) => s.trim()).filter(Boolean);
   if (f.type === 'number') return v === '' ? null : Number(String(v).replace(',', '.'));
+  if (f.type === 'money') return v === '' || v === null ? null : Number(v);
   if (f.type === 'plan' || f.type === 'text' || f.type === 'textarea') return v === '' ? null : v;
   return v;
 }
@@ -233,6 +234,8 @@ function SettingCard({ section, item, plans }: { section: Section; item?: Settin
               <Field key={f.name} label={f.label} hint={hint} htmlFor={id}>
                 {f.type === 'plan' ? (
                   <Select id={id} value={String(state[f.name] ?? '')} onChange={(e) => set(f.name, e.target.value)} disabled={disabled || (f.name === 'trialFallbackPlanCode' && !perms.canBilling)} placeholder={f.name === 'trialFallbackPlanCode' ? 'Solicitar contratação e manter consulta aos dados' : 'Selecione'} options={f.name === 'trialFallbackPlanCode' ? plans.filter(p => p.free) : plans} />
+                ) : f.type === 'money' ? (
+                  <MoneyInput id={id} value={String(state[f.name] ?? '') || null} onChange={(v) => set(f.name, v ?? '')} disabled={disabled} />
                 ) : f.type === 'textarea' || f.type === 'lines' ? (
                   <Textarea id={id} rows={3} value={String(state[f.name] ?? '')} onChange={(e) => set(f.name, e.target.value)} disabled={disabled} placeholder={f.placeholder} />
                 ) : (
@@ -279,7 +282,7 @@ export default function SettingsPage() {
   return (
     <>
       <AdminPageHeader title="Configurações" subtitle="Identidade, cadastro e avaliação, segurança, comunicação com os escritórios, manutenção e servidor. As regras de cobrança ficam em Cobranças › Inadimplência." />
-      {q.data && !available.length && <EmptyState title="Seu acesso não inclui configurações." description="Peça a um administrador com acesso à área de Plataforma ou de Operação." />}
+      {q.data && !available.length && <EmptyState illustration="lock" title="Seu acesso não inclui configurações." description="Peça a um administrador com acesso à área de Plataforma ou de Operação." />}
       {plansQ.isError && <div className="mb-4"><Banner tone="warning">Não foi possível carregar os planos. Os campos de plano ficam sem opções até a página ser atualizada.</Banner></div>}
       {available.length > 0 && <PageTabs label="Seções de configuração" tabs={available} value={tab} onChange={key => setSearchParams(previous => {
         const next = new URLSearchParams(previous);

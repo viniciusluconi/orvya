@@ -106,7 +106,7 @@ for (const kind of ['office', 'admin'] as const) {
       if (width < 1024) await page.getByRole('button', { name: 'Abrir menu', exact: true }).click();
       await expect(nav).toBeVisible();
       const first = nav.locator('[data-slot="sidebar-menu-button"]').first();
-      await expect(first).toHaveCSS('height', '36px');
+      await expect(first).toHaveCSS('height', '40px');
       await expect(first).toHaveCSS('font-size', '14px');
       const measures = await nav.evaluate((element) => {
         const links = [...element.querySelectorAll<HTMLElement>('[data-slot="sidebar-menu-button"]')];

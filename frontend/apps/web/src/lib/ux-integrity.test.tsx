@@ -51,8 +51,10 @@ it('fecha o toast com o ícone do pacote do app', async () => {
   render(<FeedbackProvider><Show /></FeedbackProvider>);
   fireEvent.click(screen.getByRole('button', { name: 'Mostrar' }));
   const close = await screen.findByRole('button', { name: 'Fechar aviso' });
-  expect(close.querySelector('[data-symbol="close"].fa-icon')).toBeTruthy();
-  expect(close.querySelector('svg')).toBeNull();
+  expect(close.querySelector('[data-symbol="close"].app-icon')).toBeTruthy();
+  // Só o SVG do ícone do app (Lucide), sem o X próprio do sonner.
+  expect(close.querySelectorAll('svg')).toHaveLength(1);
+  expect(close.querySelector('svg')?.closest('.app-icon')).toBeTruthy();
 });
 
 describe('política comum de arquivo', () => {

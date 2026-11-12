@@ -121,7 +121,7 @@ function Categories() {
             )}
           </>
         )}
-        empty={<EmptyState compact illustration={null} title="Nenhuma categoria cadastrada" />}
+        empty={<EmptyState compact illustration="settings" title="Nenhuma categoria cadastrada" />}
       />
       {editing !== undefined && <CategoryForm category={editing} roots={(cats.data?.items ?? []).filter((c) => c.id !== editing?.id)} onClose={() => setEditing(undefined)} />}
     </>
@@ -220,7 +220,7 @@ function CostCenters() {
             <IconButton label="Excluir" variant="ghost" onClick={async () => (await confirm({ title: `Excluir o centro de custo "${c.name}"?`, danger: true, confirmLabel: 'Excluir' })) && remove.mutate(c.id)} size="icon-sm"><Icon name="delete" size={16} /></IconButton>
           </>
         )}
-        empty={<EmptyState compact illustration={null} title="Nenhum centro de custo cadastrado" />}
+        empty={<EmptyState compact illustration="settings" title="Nenhum centro de custo cadastrado" />}
       />
       {editing !== undefined && <CostCenterForm center={editing} onClose={() => setEditing(undefined)} />}
     </>
@@ -329,7 +329,7 @@ function Accounts() {
             )}
           </>
         )}
-        empty={<EmptyState compact illustration={null} title="Nenhuma conta cadastrada" />}
+        empty={<EmptyState compact illustration="bank" title="Nenhuma conta cadastrada" />}
       />
       {editing !== undefined && <AccountForm account={editing} onClose={() => setEditing(undefined)} />}
     </>

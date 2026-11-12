@@ -136,7 +136,7 @@ function DunningList({ f }: { f: ReturnType<typeof useQueryFilters<typeof DEFAUL
           <Dropdown
             align="end"
             trigger={(p) => (
-              <Button variant="ghost" aria-label="Ações" {...p} size="icon">
+              <Button variant="ghost" aria-label="Ações" {...p} size="icon-sm">
                 <Icon name="more_vert" size={16} />
               </Button>
             )}

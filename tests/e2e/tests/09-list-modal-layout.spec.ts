@@ -88,14 +88,19 @@ for (const width of [390, 1366]) {
     await page.screenshot({ path: info.outputPath(`activity-${width}.png`) });
     await close.click();
     await expect(modal).not.toBeVisible();
-    const flag = priority.locator('[data-symbol="priority_high"]');
+    const flag = priority.locator('[data-priority]');
     await priority.click();
     await page.getByRole('menuitem', { name: 'Prioridade alta', exact: true }).click();
-    await expect(flag).toHaveCSS('color', await themeColor(page, '--color-red-600'));
+    // Alta: estrela dourada preenchida.
+    await expect(flag).toHaveAttribute('data-priority', '3');
+    await expect(flag).toHaveCSS('color', await themeColor(page, '--priority-gold'));
+    await expect(flag.locator('[data-symbol="star"]')).toHaveAttribute('data-filled', 'true');
     await expect(flag).toHaveCSS('animation-name', 'activity-priority-pulse');
     await priority.click();
     await page.getByRole('menuitem', { name: 'Prioridade média', exact: true }).click();
-    await expect(flag).toHaveCSS('color', await themeColor(page, '--color-amber-500'));
+    // Média: meia estrela dourada sobre o contorno.
+    await expect(flag).toHaveAttribute('data-priority', '2');
+    await expect(flag.locator('[data-symbol="star_half"]')).toBeVisible();
     await expect(flag).toHaveCSS('animation-name', 'activity-priority-pulse');
     await expect(completion).toHaveCSS('cursor', 'pointer');
     const askCompletion = page.getByRole('dialog', { name: 'Concluir tarefa', exact: true });

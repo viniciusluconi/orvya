@@ -54,7 +54,7 @@ export default function FinancialPage() {
     return (
       <>
         <PageHeader title="Financeiro" />
-        <EmptyState illustration="finance" title="Acesso restrito" description="Você não tem permissão para acessar o módulo financeiro. Solicite ao administrador do escritório." />
+        <EmptyState illustration="lock" title="Acesso restrito" description="Você não tem permissão para acessar o módulo financeiro. Solicite ao administrador do escritório." />
       </>
     );
   return (

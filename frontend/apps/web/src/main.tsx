@@ -46,6 +46,10 @@ setApiHandlers({
   installRequired: () => {
     if (window.location.pathname !== '/install') window.location.assign('/install');
   },
+  // SMS+ ligado depois que a sessão abriu: o /auth/me atualizado leva à confirmação do celular.
+  phoneVerificationRequired: () => {
+    void queryClient.invalidateQueries({ queryKey: ['auth', 'me'] });
+  },
 });
 
 ReactDOM.createRoot(document.getElementById('root')!).render(

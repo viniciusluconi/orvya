@@ -219,7 +219,7 @@ export default function KanbanPage() {
             <Dropdown
               align="end"
               trigger={(tp) => (
-                <Button variant="outline" size="icon" className={toolbarButton} aria-label="Opções do quadro CRM" title="Opções do quadro CRM" {...tp}>
+                <Button variant="outline" size="icon-sm" className={toolbarButton} aria-label="Opções do quadro CRM" title="Opções do quadro CRM" {...tp}>
                   <Icon name="more_vert" size={18} />
                 </Button>
               )}
@@ -298,7 +298,7 @@ export default function KanbanPage() {
       {boards.isError ? <ErrorCard error={boards.error} onRetry={() => boards.refetch()} /> : boards.isLoading ? (
         <Skeleton height={300} />
       ) : !board ? (
-        <EmptyState hideIllustration title="Organize seu primeiro quadro CRM" description="Crie etapas para acompanhar as atividades da equipe." action={writable ? <Button onClick={() => setModal({})}>Novo quadro CRM</Button> : undefined} />
+        <EmptyState illustration="kanban" title="Organize seu primeiro quadro CRM" description="Crie etapas para acompanhar as atividades da equipe." action={writable ? <Button onClick={() => setModal({})}>Novo quadro CRM</Button> : undefined} />
       ) : (
         <ActivityBulkScope key={JSON.stringify([board.id, filters])} items={board.columns.flatMap(column => bulkCards.get(column.id) ?? [])}>
         <DndContext sensors={sensors} collisionDetection={closestCorners} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setActive(null)}>

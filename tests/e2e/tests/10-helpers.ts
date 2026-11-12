@@ -192,7 +192,7 @@ export async function freshUser(
   const mail = await waitForMail(email, /Convite/);
   const token = linkFrom(mail, /\/invite\/[A-Za-z0-9_-]+/).split('/invite/')[1];
   const ctx = guardCoachmarks(await browser.newContext({ baseURL: BASE }));
-  const r = await api(ctx, 'POST', '/auth/accept-invite', { token, name, password: PASSWORD, gender: 'FEMALE' }, { raw: true });
+  const r = await api(ctx, 'POST', '/auth/accept-invite', { token, name, password: PASSWORD }, { raw: true });
   const rr = r as unknown as { ok(): boolean; status(): number; text(): Promise<string> };
   if (!rr.ok()) throw new Error(`accept-invite ${rr.status()} ${await rr.text()}`);
   // Dicas de onboarding (coachmarks) já vistas: elas sobrepõem botões da página

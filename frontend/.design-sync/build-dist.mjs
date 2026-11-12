@@ -32,7 +32,7 @@ const tsc = join(root, 'node_modules/typescript/bin/tsc');
 // bundles the real, unmodified src/.
 const stagedSrc = join(out, 'dts-src');
 cpSync(join(pkgDir, 'src'), stagedSrc, { recursive: true });
-for (const f of ['fa-symbols.json', 'fa5-symbols.json']) cpSync(join(pkgDir, f), join(out, f));
+for (const f of ['fa-symbols.json']) cpSync(join(pkgDir, f), join(out, f));
 const FWD = /export const (\w+) = forwardRef<\n[ \t]+([\w.]+),\n[ \t]+([^\n]+)\n>\(/g;
 const walkSrc = (d) => readdirSync(d).flatMap((n) => {
   const p = join(d, n);
@@ -108,7 +108,7 @@ export const GROUPS = {
   forms: ['Field', 'TextInput', 'PasswordInput', 'ColorInput', 'Textarea', 'SearchField', 'Select', 'Checkbox', 'Radio',
     'RadioGroup', 'Switch', 'Segmented', 'FormRow', 'FormStack', 'FormErrorSummary', 'MaskedInput', 'MoneyInput',
     'DateInput', 'TimeInput', 'Autocomplete', 'MultiAutocomplete', 'SearchableSelect', 'MultiSelectFilter',
-    'ExpandableSearch', 'MiniCalendar', 'RepeatableRows'],
+    'SearchBox', 'MiniCalendar', 'RepeatableRows'],
   layout: ['Card', 'Section', 'PageHeader', 'Toolbar', 'Disclosure', 'DescriptionList', 'Kpi', 'KpiRow'],
   navigation: ['Tabs', 'TabPanel', 'Pagination', 'SecondarySidebar'],
   feedback: ['FeedbackProvider', 'Banner', 'EmptyState', 'ErrorState', 'ProgressBar', 'Spinner', 'Skeleton'],

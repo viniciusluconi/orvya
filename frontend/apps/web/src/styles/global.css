@@ -21,11 +21,11 @@
 
 /* Barras de filtros e ações compactas de listagem; checkboxes mantêm suas dimensões. */
 @layer utilities {
-  /* Setas de listas: 20px, para baixo fechadas e para cima abertas. */
-  :is(button, [role='button'], [role='combobox'], summary, [data-slot='dropdown-menu-sub-trigger']) .fa-icon:is([data-symbol='keyboard_arrow_down'], [data-symbol='keyboard_arrow_up']),
-  .fa-icon[data-slot='native-select-icon'] {
-    width: 20px;
-    height: 20px;
+  /* Setas de listas: 16 px, como os demais ícones dos controles de 36 px; para baixo fechadas e para cima abertas. */
+  :is(button, [role='button'], [role='combobox'], summary, [data-slot='dropdown-menu-sub-trigger']) .app-icon:is([data-symbol='keyboard_arrow_down'], [data-symbol='keyboard_arrow_up']),
+  .app-icon[data-slot='native-select-icon'] {
+    width: 16px;
+    height: 16px;
     flex-shrink: 0;
   }
 
@@ -47,7 +47,7 @@
   .page-toolbar [data-slot="button"][data-variant="outline"]:is(:hover, [aria-expanded="true"]) {
     background-color: var(--filter-hover);
   }
-  .page-toolbar button:is([data-size="icon"], [data-size="icon-sm"]) { width: calc(var(--spacing) * 9); }
+  .page-toolbar button[data-size="icon-sm"] { width: calc(var(--spacing) * 9); }
 
   /* Ações de linha surgem com o mesmo fade e leve deslize em todas as listas (hover ou foco na linha). */
   .list-actions {
@@ -57,7 +57,7 @@
     transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
   }
   /* Quadrados para o fundo do hover ficar redondo; sem espaço entre eles. */
-  .list-actions button:is([data-size="icon-sm"], [data-size="icon"]) {
+  .list-actions button[data-size="icon-sm"] {
     height: var(--space-8);
     width: var(--space-8);
   }
@@ -330,15 +330,11 @@
   clip-path: inset(0 -6px -6px -6px);
 }
 
-/* Espaçamento lateral compacto nos botões de filtros e menus com texto. */
-[data-slot='button']:is([data-variant='filter'], [aria-haspopup='menu'])[data-size]:not([data-size^='icon']) {
-  padding-inline: calc(var(--spacing) * 1.5);
-}
 
-/* Ícone e texto mantêm o mesmo espaçamento em todos os botões do app; ações em semibold (600), como na identidade. */
-[data-slot='button'] { column-gap: 4px; font-weight: 600; }
-/* Botões sem fundo (fantasma e filtros) ficam em medium (500), para não competir com a ação principal. */
-[data-slot='button']:is([data-variant='ghost'], [data-variant='filter']) { font-weight: 500; }
+/* Ícone e texto mantêm o mesmo espaçamento em todos os botões do app; todos em regular (400). */
+[data-slot='button'] { column-gap: 4px; font-weight: 400; }
+/* Cabeçalhos de listas e tabelas: Inter 13 px em semibold (600), inclusive nas colunas ordenáveis (botões fantasma). */
+[data-slot='table-head'] :is([data-slot='button'], button) { font-family: var(--font-sans); font-weight: 600; }
 /* Chevrons usam apenas o gap do botão, sem margem extra ou automática. */
 [data-slot='button'] > :is([data-symbol='keyboard_arrow_down'], [data-symbol='keyboard_arrow_up'], [data-symbol='chevron_left'], [data-symbol='chevron_right']) {
   margin-inline: 0;

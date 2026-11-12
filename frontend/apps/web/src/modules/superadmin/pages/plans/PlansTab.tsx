@@ -114,9 +114,9 @@ export function PlansTab({ onOpen, preview, onPreviewClose }: { onOpen: (id: str
         </Card>
       ) : rows.length === 0 ? (
         f.hasFilters ? (
-          <EmptyState title="Nenhum resultado para os filtros aplicados." action={<Button variant="outline" onClick={f.clear}>Limpar filtros</Button>} />
+          <EmptyState illustration="filter" title="Nenhum resultado para os filtros aplicados." action={<Button variant="outline" onClick={f.clear}>Limpar filtros</Button>} />
         ) : (
-          <EmptyState title="Nenhum plano cadastrado." action={perms.canBilling ? <AddButton label="Novo plano" onClick={() => onOpen('new')} /> : undefined} />
+          <EmptyState illustration="plans" title="Nenhum plano cadastrado." action={perms.canBilling ? <AddButton label="Novo plano" onClick={() => onOpen('new')} /> : undefined} />
         )
       ) : (
         <SurfaceCard className="overflow-x-auto">
@@ -145,7 +145,7 @@ export function PlansTab({ onOpen, preview, onPreviewClose }: { onOpen: (id: str
                         <Dropdown
                           align="end"
                           trigger={(tp) => (
-                            <Button variant="ghost" aria-label="Ações" {...tp} size="icon">
+                            <Button variant="ghost" aria-label="Ações" {...tp} size="icon-sm">
                               <Icon name="more_vert" size={16} />
                             </Button>
                           )}

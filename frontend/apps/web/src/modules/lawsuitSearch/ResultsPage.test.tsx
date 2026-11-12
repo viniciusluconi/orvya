@@ -15,7 +15,7 @@ beforeEach(() => {
     cnjNumber: '00070822720258160021', cnjFormatted: '0007082-27.2025.8.16.0021', court: null, matterId: 'matter', matterTitle: 'Processo cadastrado',
     resultCount: 1, importableCount: 0, resultNextCursor: null, errorMessage: 'A fonte não concluiu a coleta.', createdAt: '2026-11-03T12:00:00Z',
     lastSyncAt: null, nextAttemptAt: '2026-11-03T13:00:00Z',
-    result: [{ resultIndex: 0, cnjNumber: '00070822720258160021', cnjFormatted: '0007082-27.2025.8.16.0021', title: 'Processo cadastrado', importedMatterId: 'matter' }] };
+    result: [{ resultIndex: 0, cnjNumber: '00070822720258160021', cnjFormatted: '0007082-27.2025.8.16.0021', title: 'COOPER CARD ADMINISTRADORA DE CARTOES LTDA x HILDA COSTA DA SILVA', importedMatterId: 'matter' }] };
   vi.spyOn(api, 'get').mockImplementation(async (url) => url === '/lawsuit-monitors' ? { items: [monitor], total: 1, nextCursor: null } as never : monitor as never);
 });
 afterEach(() => { cleanup(); clients.splice(0).forEach(client => client.clear()); vi.restoreAllMocks(); });
@@ -45,7 +45,8 @@ it.each(['CNJ', 'OAB_BATCH', 'COURT_SELECTION', 'MODALITY'])('pausa e retoma %s 
   fireEvent.click(within(modal).getByRole('button', { name: 'Pausar busca' }));
   await waitFor(() => expect(post).toHaveBeenCalledWith('/lawsuit-monitors/search/pause'));
   await within(modal).findByText(/Busca pausada. Os resultados recebidos/);
-  expect(within(modal).getByText('Processo cadastrado')).toBeTruthy();
+  // O título vem do tribunal em maiúsculas e aparece com a caixa dos nomes.
+  expect(within(modal).getByText('Cooper Card Administradora de Cartoes Ltda x Hilda Costa da Silva')).toBeTruthy();
   expect(within(modal).queryByRole('button', { name: 'Importar processo' })).toBeNull();
   fireEvent.click(within(modal).getByRole('button', { name: 'Retomar busca' }));
   await waitFor(() => expect(post).toHaveBeenCalledWith('/lawsuit-monitors/search/resume'));

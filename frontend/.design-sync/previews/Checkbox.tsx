@@ -8,13 +8,6 @@ export const Default = () => (
   </div>
 );
 
-export const Large = () => (
-  <div className="flex flex-col gap-3">
-    <Checkbox size="lg" label="Aceito os termos de uso" defaultChecked />
-    <Checkbox size="lg" label="Receber novidades do Orvya" />
-  </div>
-);
-
 export const Disabled = () => (
   <div className="flex flex-col gap-3">
     <Checkbox label="Sincronizado com o tribunal" defaultChecked disabled />

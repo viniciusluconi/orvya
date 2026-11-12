@@ -50,12 +50,12 @@ describe('contratos compartilhados da interface', () => {
         onChange={change}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Pessoas' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Pessoas: / }));
     expect(document.activeElement).toBe(screen.getByRole('dialog'));
     fireEvent.click(screen.getByRole('checkbox', { name: 'Ana' }));
     expect(change).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Pessoas' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Pessoas: / }));
     expect(screen.getByRole('checkbox', { name: 'Ana' }).getAttribute('aria-checked')).toBe('false');
     fireEvent.click(screen.getByRole('checkbox', { name: 'Ana' }));
     fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
@@ -74,7 +74,7 @@ describe('contratos compartilhados da interface', () => {
         onChange={change}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Status' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Status: / }));
     fireEvent.click(screen.getByRole('checkbox', { name: 'Ativo' }));
     expect(change).toHaveBeenCalledWith(['outra-pagina', 'ativo']);
   });
@@ -121,12 +121,12 @@ describe('contratos compartilhados da interface', () => {
     expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(true);
     expect(document.activeElement?.getAttribute('tabindex')).toBe('-1');
     expect(document.body.hasAttribute('data-scroll-locked')).toBe(true);
-    // O ciclo de Tab fica dentro do painel e ignora o controle oculto.
-    act(() => input.focus());
-    fireEvent.keyDown(input, { key: 'Tab', shiftKey: true });
-    expect(document.activeElement).toBe(closeButton);
-    fireEvent.keyDown(closeButton, { key: 'Tab' });
+    // O ciclo de Tab fica dentro do painel e ignora o controle oculto; o fechar abre o ciclo, no cabeçalho.
+    act(() => closeButton.focus());
+    fireEvent.keyDown(closeButton, { key: 'Tab', shiftKey: true });
     expect(document.activeElement).toBe(input);
+    fireEvent.keyDown(input, { key: 'Tab' });
+    expect(document.activeElement).toBe(closeButton);
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(close).toHaveBeenCalledOnce();
     unmount();

@@ -50,7 +50,7 @@ function TitleItemsTable({ type }: { type: ActivityTitleType }) {
             if (await confirm({ title: 'Excluir item', message: `Excluir “${item.name}” da tabela de ${LABELS[type].toLocaleLowerCase('pt-BR')}? Os títulos das atividades já salvas serão preservados.`, confirmLabel: 'Excluir', danger: true })) remove.mutate(item.id);
           }} size="icon-sm"><Icon name="delete" size={16} /></IconButton>
         </>}
-        empty={<EmptyState compact title="Nenhum item cadastrado" description={`Cadastre os títulos que poderão ser selecionados em ${LABELS[type].toLocaleLowerCase('pt-BR')}.`} />} />}
+        empty={<EmptyState compact illustration="settings" title="Nenhum item cadastrado" description={`Cadastre os títulos que poderão ser selecionados em ${LABELS[type].toLocaleLowerCase('pt-BR')}.`} />} />}
     {modal && <TitleItemModal type={type} item={modal === 'new' ? undefined : modal} onClose={() => setModal(null)} />}
   </>;
 }

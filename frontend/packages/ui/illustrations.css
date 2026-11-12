@@ -1,0 +1,66 @@
+/*
+ * Ilustrações dos estados vazios e do suporte (SVG próprio, sem pessoas): as cores saem da paleta da identidade e
+ * mudam no tema escuro. Classes curtas dentro de `.ill-art` (o <svg> da ilustração): `i-*` pinta o preenchimento e
+ * `s-*` o traço.
+ */
+:root {
+  --ill-bg: var(--identity-mist);
+  --ill-floor: var(--identity-primary-100);
+  --ill-paper: #ffffff;
+  --ill-line: var(--identity-primary-100);
+  --ill-text: var(--identity-line);
+  --ill-primary: var(--identity-primary);
+  --ill-deep: var(--identity-deep);
+  --ill-accent: var(--identity-sky);
+  --ill-navy: var(--identity-navy);
+  --ill-ok: var(--identity-success);
+  --ill-ok-soft: var(--identity-success-soft);
+  --ill-warn: var(--identity-warning);
+  --ill-warn-soft: var(--identity-warning-soft);
+  /* Tinta dos detalhes sobre Céu e sobre o azul de destaque: Marinho nos dois temas. */
+  --ill-ink: var(--identity-navy);
+}
+
+.dark {
+  --ill-bg: var(--identity-primary-dark-soft);
+  --ill-floor: var(--identity-navy-line);
+  --ill-paper: var(--identity-navy-surface);
+  --ill-line: var(--identity-navy-line);
+  --ill-text: var(--identity-navy-subtle);
+  --ill-primary: var(--identity-sky);
+  --ill-deep: var(--identity-primary-400);
+  --ill-accent: var(--identity-primary-200);
+  --ill-navy: var(--identity-primary-100);
+  --ill-ok: var(--identity-green-400);
+  --ill-ok-soft: color-mix(in srgb, var(--identity-success) 28%, var(--identity-navy-surface));
+  --ill-warn: var(--identity-amber-300);
+  --ill-warn-soft: color-mix(in srgb, var(--identity-warning) 28%, var(--identity-navy-surface));
+}
+
+.ill-art { display: block; max-width: 100%; height: auto; overflow: visible; }
+.ill-art .i-bg { fill: var(--ill-bg); }
+.ill-art .i-floor { fill: var(--ill-floor); }
+.ill-art .i-paper { fill: var(--ill-paper); }
+.ill-art .i-line { fill: var(--ill-line); }
+.ill-art .i-text { fill: var(--ill-text); }
+.ill-art .i-primary { fill: var(--ill-primary); }
+.ill-art .i-deep { fill: var(--ill-deep); }
+.ill-art .i-accent { fill: var(--ill-accent); }
+.ill-art .i-navy { fill: var(--ill-navy); }
+.ill-art .i-ok { fill: var(--ill-ok); }
+.ill-art .i-ok-soft { fill: var(--ill-ok-soft); }
+.ill-art .i-warn { fill: var(--ill-warn); }
+.ill-art .i-warn-soft { fill: var(--ill-warn-soft); }
+.ill-art .i-white { fill: #ffffff; }
+.ill-art .i-ink { fill: var(--ill-ink); }
+.ill-art .i-none { fill: none; }
+.ill-art .s-line { stroke: var(--ill-line); }
+.ill-art .s-text { stroke: var(--ill-text); }
+.ill-art .s-primary { stroke: var(--ill-primary); }
+.ill-art .s-deep { stroke: var(--ill-deep); }
+.ill-art .s-accent { stroke: var(--ill-accent); }
+.ill-art .s-navy { stroke: var(--ill-navy); }
+.ill-art .s-ok { stroke: var(--ill-ok); }
+.ill-art .s-white { stroke: #ffffff; }
+.ill-art .s-ink { stroke: var(--ill-ink); }
+.ill-art :is(.s-line, .s-text, .s-primary, .s-deep, .s-accent, .s-navy, .s-ok, .s-white, .s-ink) { stroke-linecap: round; stroke-linejoin: round; }

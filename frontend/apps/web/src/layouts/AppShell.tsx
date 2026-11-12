@@ -35,7 +35,6 @@ import { dateTime } from '@/lib/format';
 import { useMe, usePerms, useRefreshMe, useSignOut } from '@/lib/auth';
 import { useQuickAdd } from '@/app/quickAdd';
 import { ShellMenuTrigger, ShellProvider, ShellSidebar } from './ShellSidebar';
-import { SidebarCalculatorIcon, SidebarFolderIcon, SidebarHandHoldingUsdIcon } from './SidebarIcons';
 import { CompletionPromptProvider } from '../modules/activities/ActivityCompletion';
 
 const loadComments = () => import('../modules/activities/CommentsPanel');
@@ -62,21 +61,22 @@ interface NavItem {
 }
 
 // O glifo da fonte ocupa ~86% da caixa de 21px; o SVG preenche a caixa e usa 18px para igualar o tamanho visual.
-const headerIconButtonClass = 'ml-0! shrink-0 rounded-full [&_[data-symbol]]:size-[21px] [&_svg]:size-4.5!';
+const headerIconButtonClass = 'ml-0! shrink-0 rounded-full';
 
 /** Botão de ícone do cabeçalho, com dica visual e desenhos de tamanho visual equivalente. */
 function HeaderIconButton({ label, className, ...props }: { label: string } & ComponentProps<typeof Button>) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <Button variant="ghost" size="icon" type="button" aria-label={label} className={cn(headerIconButtonClass, 'hover:bg-muted!', className)} {...props} />
+        <Button variant="ghost" size="icon-sm" type="button" aria-label={label} className={cn(headerIconButtonClass, 'hover:bg-muted!', className)} {...props} />
       </TooltipTrigger>
       <TooltipContent>{label}</TooltipContent>
     </Tooltip>
   );
 }
 
-const navigationButtonClass = '[&>:is(svg,[data-symbol])]:size-4.5!';
+/** Itens do menu no estilo do Super Admin, sobre fundo branco: hover e ativo em Bruma, ativo em Azul Profundo e semibold. */
+const navigationButtonClass = 'h-auto gap-3 rounded-sm px-3 py-2.5 text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground [&>:is(svg,[data-symbol])]:size-4.5! data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-primary-text';
 
 function MainNavigation() {
   const perms = usePerms();
@@ -96,10 +96,10 @@ function MainNavigation() {
     // Item simples: abre a agenda em lista e fica ativo em qualquer visão da agenda.
     { to: '/app/calendar?view=list', label: 'Agenda', icon: <CalendarDaysIcon /> },
     { to: '/app/contacts', label: 'Contatos', icon: <UserIcon /> },
-    { to: '/app/matters', label: 'Processos', icon: <SidebarFolderIcon /> },
+    { to: '/app/matters', label: 'Processos', icon: <Icon name="folder" /> },
     { to: perms.can('financial.access') ? '/app/financial/entries' : '/app/financial/honoraries', label: 'Financeiro', icon: <Icon name="paid" />, hidden: !perms.can('financial.access') && !perms.can('honoraries.access'), match: '/app/financial' },
-    { to: '/app/charges', label: 'Cobranças', icon: <SidebarHandHoldingUsdIcon />, hidden: !perms.can('financial.access') },
-    { to: '/app/calculos', label: 'Cálculos', icon: <SidebarCalculatorIcon /> },
+    { to: '/app/charges', label: 'Cobranças', icon: <Icon name="hand_coins" />, hidden: !perms.can('financial.access') },
+    { to: '/app/calculos', label: 'Cálculos', icon: <Icon name="calculate" /> },
     { to: '/app/documents', label: 'Documentos', icon: <DocsIcon /> },
     { to: '/app/publications', label: 'Publicações', icon: <Icon name="inbox" />, hidden: !perms.feature('publications'), count: publicationCounts.data?.RECEIVED },
   ];
@@ -132,7 +132,7 @@ function MainNavigation() {
             <SidebarMenuSub className="mx-0 translate-x-0 border-l-0 px-0">
               {children.map((child) => (
                 <SidebarMenuSubItem key={child.to}>
-                  <SidebarMenuSubButton asChild className="translate-x-0 pl-8.5" isActive={isActive(child, true)}>
+                  <SidebarMenuSubButton asChild className="h-auto translate-x-0 rounded-sm py-2 pl-10.5 text-sm hover:bg-sidebar-accent data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-primary-text" isActive={isActive(child, true)}>
                     <NavLink to={child.to} className={() => undefined} aria-current={isActive(child, true) ? 'page' : 'false'}>
                       <span>{child.label}</span>
                     </NavLink>
@@ -175,8 +175,8 @@ function MainNavigation() {
     );
   return (
     <ShellSidebar id="main-navigation" label="Menu principal" footer={<AppSidebarVersion />}>
-      <SidebarGroup>
-        <SidebarMenu>{[...items, ...secondary].map(render)}</SidebarMenu>
+      <SidebarGroup className="px-2 py-0">
+        <SidebarMenu className="gap-0.5">{[...items, ...secondary].map(render)}</SidebarMenu>
       </SidebarGroup>
     </ShellSidebar>
   );
@@ -243,7 +243,7 @@ function Header() {
         <div className="md:hidden">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className={headerIconButtonClass} aria-label="Ferramentas"><EllipsisIcon /></Button>
+              <Button variant="ghost" size="icon-sm" className={headerIconButtonClass} aria-label="Ferramentas"><EllipsisIcon /></Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem onSelect={() => setMobileSearch(true)}>Pesquisar no escritório</DropdownMenuItem>
@@ -273,7 +273,7 @@ function Header() {
         </HeaderIconButton>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button type="button" variant="default" className="group/add-header mr-3 ml-2! h-9 shrink-0 px-3" aria-label="Adicionar" title={perms.readOnly ? 'Escritório em modo somente leitura' : 'Adicionar'} disabled={perms.readOnly}>
+            <Button type="button" variant="default" className="group/add-header mr-3 ml-2! shrink-0" aria-label="Adicionar" title={perms.readOnly ? 'Escritório em modo somente leitura' : 'Adicionar'} disabled={perms.readOnly}>
               <PlusIcon />
               <span className="max-[400px]:sr-only">Adicionar</span>
               <ChevronDownIcon className="size-5 max-md:hidden" />
@@ -294,7 +294,7 @@ function Header() {
         </DropdownMenu>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="group/profile ml-0! h-9 w-auto gap-1 rounded-full px-0.5 hover:bg-muted! aria-expanded:bg-muted [&_:is(svg,[data-symbol])]:size-5">
+            <Button variant="ghost" size="icon-sm" className="group/profile ml-0! h-9 w-auto gap-1 rounded-full px-0.5 hover:bg-muted! aria-expanded:bg-muted [&_:is(svg,[data-symbol])]:size-5">
               <Avatar className="size-8">
                 {me.user.hasPhoto && <AvatarImage src="/api/v1/me/photo" alt="" />}
                 <AvatarFallback aria-hidden className="size-8 self-center bg-primary-soft text-xs font-semibold leading-normal text-primary-soft-foreground">{initials(me.user.name)}</AvatarFallback>

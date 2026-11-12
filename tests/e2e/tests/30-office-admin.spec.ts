@@ -37,7 +37,7 @@ test('F-18 editar dados do escritório e do faturamento (impostos repetíveis, m
   await p.getByRole('button', { name: 'Editar dados do faturamento' }).click();
   dlg = p.getByRole('dialog');
   await dlg.locator('#b-type').fill('Serviços advocatícios');
-  for (const [name, pct, min] of [['ISS', '5', '10'], ['IRRF', '1,5', '10']]) {
+  for (const [name, pct, min] of [['ISS', '5', '10,00'], ['IRRF', '1,5', '10,00']]) {
     await dlg.getByRole('button', { name: 'Adicionar imposto' }).click();
     await dlg.getByLabel('Nome do imposto').last().fill(name);
     await dlg.getByLabel('Percentual').last().fill(pct);

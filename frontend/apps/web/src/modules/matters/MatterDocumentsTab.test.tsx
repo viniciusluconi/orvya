@@ -32,7 +32,7 @@ it('usa as colunas, metadados e ações por ícone da lista de documentos, mante
   const download = vi.spyOn(api, 'download').mockResolvedValue(undefined);
   open();
   const title = await screen.findByText('Petição de teste');
-  for (const name of ['Tipo', 'Descrição', 'Processo/Cliente', 'Responsável', 'Última edição'])
+  for (const name of ['Tipo', 'Descrição', 'Processo/cliente', 'Responsável', 'Última edição'])
     expect(screen.getByRole('columnheader', { name })).toBeTruthy();
   expect(screen.queryByRole('columnheader', { name: 'Adicionado em' })).toBeNull();
   expect(screen.getByRole('img', { name: 'Arquivo' })).toBeTruthy();

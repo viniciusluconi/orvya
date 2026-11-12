@@ -1,6 +1,6 @@
 import { Bar, BarChart, CartesianGrid, XAxis } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@orvya/ui/shadcn/chart';
-import { Tooltip, COLUMN_WIDTH } from '@orvya/ui';
+import { Tooltip, COLUMN_WIDTH, ILLUSTRATIONS, type IllustrationName } from '@orvya/ui';
 import { TabPanel } from '@orvya/ui';
 import { AddButton } from '@/components/AddButton';
 import { useState } from 'react';
@@ -62,7 +62,7 @@ export default function StyleguidePage() {
         </div>
       </Card>
 
-      <Card title="Ícones — Font Awesome Free 5.15.4">
+      <Card title="Ícones — Lucide 1.72.0">
         <div className="row" role="list" aria-label="Exemplos de ícones">
           {ICONS.map((name) => (
             <Tooltip key={name} content={name}><span role="listitem" tabIndex={0}><Icon name={name} /></span></Tooltip>
@@ -114,7 +114,7 @@ export default function StyleguidePage() {
             <Segmented value={seg} onChange={setSeg} options={[{ value: 'PF', label: 'Pessoa física' }, { value: 'PJ', label: 'Pessoa jurídica' }]} />
             <RadioGroup value={radio} onChange={setRadio} options={[{ value: 'A', label: 'A receber' }, { value: 'B', label: 'Recebida' }]} />
           </div>
-          <RepeatableRows items={rows} onChange={setRows} empty={() => ({ v: '' })} addLabel="Adicionar telefone" render={(it, up) => <TextInput value={it.v} onChange={(e) => up({ v: e.target.value })} placeholder="Telefone" />} />
+          <RepeatableRows items={rows} onChange={setRows} empty={() => ({ v: '' })} addLabel="Adicionar telefone" render={(it, up) => <MaskedInput mask="phone" aria-label="Telefone" value={it.v} onChange={(v) => up({ v })} placeholder="(00) 00000-0000" />} />
           <RichTextEditor value={html} onChange={setHtml} />
           <FileDrop files={files} onChange={setFiles} />
           <MiniCalendar value={date} onSelect={setDate} shortcuts={[{ label: 'Hoje', iso: new Date().toISOString().slice(0, 10) }]} />
@@ -198,9 +198,13 @@ export default function StyleguidePage() {
 
       <Card title="Estado vazio">
         <EmptyState illustration="tasks" title="Comece adicionando suas atividades" description="Organize o seu dia a dia e o da sua equipe." action={<Button icon={<Icon name="add" size={16} />}>Adicionar atividade</Button>} learnMore={<a href="#saiba">Saiba mais sobre a Área de trabalho</a>} />
-        <div className="row">
-          {['matters', 'contacts', 'calendar', 'documents', 'finance', 'consultations', 'publications', 'alerts-ok', 'kanban', 'workflow', 'chart', 'suggestion', 'server'].map((n) => (
-            <Illustration key={n} name={n} size={64} />
+        {/* Todas as ilustrações, com o nome usado em `illustration`. */}
+        <div data-testid="illustration-gallery" className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-6">
+          {(Object.keys(ILLUSTRATIONS) as IllustrationName[]).map((n) => (
+            <figure key={n} className="m-0 flex flex-col items-center gap-1">
+              <Illustration name={n} size={80} />
+              <figcaption className="text-xs text-muted-foreground">{n}</figcaption>
+            </figure>
           ))}
         </div>
       </Card>

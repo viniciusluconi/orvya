@@ -200,8 +200,7 @@ it('não envia filtros ocultos da listagem no relatório completo de um processo
   expect(screen.queryByRole('button', { name: 'Exportar planilha' })).toBeNull();
 });
 
-/** A pesquisa abre pelo mesmo botão de lupa da Agenda. */
+/** A pesquisa fica sempre visível, no mesmo campo de busca da Agenda. */
 function reportSearch() {
-  if (!screen.queryByRole('textbox', { name: 'Pesquisar' })) fireEvent.click(screen.getByRole('button', { name: 'Pesquisar' }));
   return screen.getByRole('textbox', { name: 'Pesquisar' });
 }

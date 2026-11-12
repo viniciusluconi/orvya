@@ -65,7 +65,7 @@ export default function ContactDetailPage() {
   if (!CONTACT_TABS.includes(tab as ContactTab)) return <Navigate to={`/app/contacts/${id}/data`} replace />;
   if (contact.isLoading) return <Spinner />;
   if (contact.isError) return <ErrorCard error={contact.error} onRetry={() => contact.refetch()} />;
-  if (!contact.data) return <EmptyState title="Contato não encontrado" description="O contato pode ter sido excluído." action={<Button onClick={() => navigate('/app/contacts')}>Voltar para contatos</Button>} />;
+  if (!contact.data) return <EmptyState illustration="not-found" title="Contato não encontrado" description="O contato pode ter sido excluído." action={<Button onClick={() => navigate('/app/contacts')}>Voltar para contatos</Button>} />;
   const c = contact.data;
   const sm = summary.data;
   const refresh = () => {
@@ -368,7 +368,7 @@ function ExpensesTab({ id, sm, onAdd }: { id: string; sm?: ContactSummary; onAdd
           { key: 'value', header: 'Valor', width: COLUMN_WIDTH.money, align: 'right', render: (r) => <span className="tabular">{money(r.value)}</span> },
           { key: 'bal', header: 'Saldo do cliente', width: COLUMN_WIDTH.money, align: 'right', render: (r) => <span className={`tabular ${Number(r.clientBalance) < 0 ? 'money-out' : ''}`}>{money(r.clientBalance)}</span> },
         ]}
-        empty={<EmptyState compact illustration="finance" title={sub === 'ADVANCE' ? 'Nenhum adiantamento encontrado' : 'Nenhuma despesa encontrada'} />}
+        empty={<EmptyState compact illustration="money" title={sub === 'ADVANCE' ? 'Nenhum adiantamento encontrado' : 'Nenhuma despesa encontrada'} />}
       />
     </TabPanel></>
   );
@@ -393,7 +393,7 @@ function HonorariesTab({ id, sm, onAdd }: { id: string; sm?: ContactSummary; onA
           { key: 'status', header: 'Status', width: COLUMN_WIDTH.status, render: (r) => statusBadge(r.status) },
           { key: 'due', header: 'Vencimento', width: COLUMN_WIDTH.date, render: (r) => date(r.dueDate) || '—' },
           { key: 'desc', header: 'Descrição', render: (r) => r.description },
-          { key: 'case', header: 'Processo/Cliente', render: (r) => r.matterTitle ?? '—' },
+          { key: 'case', header: 'Processo/cliente', render: (r) => r.matterTitle ?? '—' },
           { key: 'resp', header: 'Responsável', width: COLUMN_WIDTH.person, render: (r) => r.responsibleName ?? '—' },
           { key: 'value', header: 'Valor', width: COLUMN_WIDTH.money, align: 'right', render: (r) => <span className="tabular">{r.value ? money(r.value) : '—'}</span> },
           { key: 'recv', header: 'Valor recebido', width: COLUMN_WIDTH.money, align: 'right', render: (r) => <span className="tabular">{r.receivedValue ? money(r.receivedValue) : '—'}</span> },
@@ -481,7 +481,7 @@ function NotificationsTab({ c, onChange }: { c: Contact; onChange: () => void })
             <Icon name="delete" size={16} />
           </IconButton>
         )}
-        empty={<EmptyState compact illustration="alerts-ok" title="Nenhuma notificação cadastrada" description="Adicione uma notificação para manter o cliente informado." />}
+        empty={<EmptyState compact illustration="notifications" title="Nenhuma notificação cadastrada" description="Adicione uma notificação para manter o cliente informado." />}
       />
       <Modal
         open={open}

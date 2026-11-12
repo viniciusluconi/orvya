@@ -1,7 +1,7 @@
 export * from './components/Button';
 export * from './components/Icon';
 export * from './components/Form';
-export * from './components/ExpandableSearch';
+export * from './components/SearchBox';
 export * from './components/Popover';
 export * from './components/MultiSelectFilter';
 export * from './components/MaskedInput';
@@ -28,4 +28,4 @@ export { useDraftGuard, draftRegistry } from './components/drafts';
 
 export { FormErrorSummary } from './components/FormErrorSummary';
 
-export { FA_ICONS, type FaGlyph, type SemanticIconName } from './fa-map';
+export { FILLED_ICONS, ICON_STROKE, LUCIDE_ICONS, type SemanticIconName } from './lucide-map';

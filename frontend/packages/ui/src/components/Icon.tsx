@@ -4,6 +4,8 @@ import { SymbolIcon, type AppIconProps, type SemanticIconName } from '@orvya/ui/
 /** Identificadores usados pelas telas; o catálogo completo também está disponível em `SymbolIcon`. */
 export const ICONS = {
   account_tree: 'account_tree',
+  chart_simple: 'chart_simple',
+  hand_coins: 'hand_coins',
   add: 'add',
   add_2: 'add',
   add_task: 'add_task',
@@ -152,6 +154,7 @@ export const ICONS = {
   space_dashboard: 'space_dashboard',
   speed: 'speed',
   star: 'star',
+  star_half: 'star_half',
   stars_2: 'stars',
   stop: 'stop',
   support: 'support',
@@ -180,7 +183,7 @@ export const ICONS = {
   work: 'work',
 } as const satisfies Record<string, SemanticIconName>;
 
-export type IconName = keyof typeof ICONS | 'chart_simple';
+export type IconName = keyof typeof ICONS;
 export interface IconProps extends AppIconProps {
   name: IconName;
 }
@@ -188,20 +191,5 @@ export interface IconProps extends AppIconProps {
 export const Icon = forwardRef<HTMLSpanElement, IconProps>(function Icon(
   { name, size = 16, ...props }, ref,
 ) {
-  if (name === 'chart_simple') {
-    const labelled = !!(props['aria-label'] || props['aria-labelledby']);
-    return (
-      <span {...props} ref={ref} data-slot="icon" data-symbol={name} data-icon={name}
-        role={props.role ?? (labelled ? 'img' : undefined)}
-        aria-hidden={props['aria-hidden'] ?? (!labelled || undefined)}
-        className={`inline-flex shrink-0 items-center justify-center ${props.className ?? ''}`}
-        style={{ width: size, height: size, ...props.style }}>
-        {/* Font Awesome Free 6.7.2, chart-simple (CC BY 4.0): https://fontawesome.com/license/free */}
-        <svg viewBox="0 0 448 512" fill="currentColor" className="size-full" aria-hidden="true" focusable="false">
-          <path d="M160 80c0-26.5 21.5-48 48-48l32 0c26.5 0 48 21.5 48 48l0 352c0 26.5-21.5 48-48 48l-32 0c-26.5 0-48-21.5-48-48l0-352zM0 272c0-26.5 21.5-48 48-48l32 0c26.5 0 48 21.5 48 48l0 160c0 26.5-21.5 48-48 48l-32 0c-26.5 0-48-21.5-48-48L0 272zM368 96l32 0c26.5 0 48 21.5 48 48l0 288c0 26.5-21.5 48-48 48l-32 0c-26.5 0-48-21.5-48-48l0-288c0-26.5 21.5-48 48-48z" />
-        </svg>
-      </span>
-    );
-  }
   return <SymbolIcon {...props} ref={ref} name={ICONS[name]} size={size} data-icon={name} />;
 });

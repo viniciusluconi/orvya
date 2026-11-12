@@ -166,7 +166,7 @@ export function MatterActivitiesTab({
           ) : (
             <EmptyState
               compact
-              hideIllustration
+              illustration="tasks"
               title="Nenhuma atividade encontrada"
               description="Adicione uma atividade ou ajuste os filtros selecionados."
             />

@@ -81,7 +81,7 @@ export default function CalculationMemoryPage() {
       )}
       {!sheet ? (
         <EmptyState
-          illustration="values"
+          illustration="calculations"
           title="Este cálculo ainda não foi calculado"
           description="Abra o cálculo e use “Salvar e calcular” para gerar a memória."
           action={<Button onClick={edit}>Editar cálculo</Button>}

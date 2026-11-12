@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { createRef, StrictMode, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  Autocomplete, Button, Card, Checkbox, DateInput, Dropdown, ExpandableSearch, FeedbackProvider, Field, Icon, IconButton, Modal, Panel,
+  Autocomplete, Button, Card, Checkbox, DateInput, Dropdown, SearchBox, FeedbackProvider, Field, Icon, IconButton, Modal, Panel,
   MultiAutocomplete, PasswordInput, RichTextEditor, Select, Table, Tabs, TextInput, useConfirm,
 } from '@orvya/ui';
 
@@ -60,101 +60,55 @@ describe('ações e campos de senha compartilhados', () => {
   });
 });
 
-describe('busca expansível', () => {
-  it('mantém a barra aberta após clique e recolhe ao clicar fora, preservando o termo', () => {
-    function Search() {
-      const [query, setQuery] = useState('');
-      return <><ExpandableSearch value={query} onChange={setQuery} inputLabel="Pesquisar registros" /><button>Outro controle</button></>;
-    }
-    const { container } = render(<Search />);
-    const widget = container.querySelector('[data-slot="expandable-search"]')!;
-    fireEvent.click(screen.getByRole('button', { name: 'Pesquisar' }));
-    const input = screen.getByRole('textbox', { name: 'Pesquisar registros' });
-    fireEvent.change(input, { target: { value: 'contrato' } });
-    fireEvent.mouseLeave(widget);
-    expect(widget.getAttribute('data-state')).toBe('open');
-    fireEvent.pointerDown(screen.getByRole('button', { name: 'Outro controle' }));
-    expect(widget.getAttribute('data-state')).toBe('closed');
-    expect(container.querySelector('input')?.value).toBe('contrato');
+describe('campo de busca', () => {
+  it('fica sempre visível com 240px, sem botão de expandir, nas cores da pesquisa do cabeçalho', () => {
+    const { container } = render(<SearchBox value="" onChange={vi.fn()} inputLabel="Pesquisar registros" />);
+    expect(screen.queryByRole('button', { name: 'Pesquisar' })).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'Pesquisar registros' })).toBeTruthy();
+    expect(container.querySelector('[data-slot="search-box"]')?.classList.contains('w-(--size-search-box-w)')).toBe(true);
+    const group = container.querySelector('[data-slot="input-group"]')!;
+    for (const className of ['bg-field', 'dark:bg-field', 'border-input']) expect(group.classList.contains(className)).toBe(true);
+    for (const className of ['bg-border', 'border-border', 'bg-background', 'dark:bg-muted']) expect(group.classList.contains(className)).toBe(false);
+    // Sem termo não há o que limpar.
+    expect(screen.queryByRole('button', { name: 'Limpar busca' })).toBeNull();
   });
 
-  it('fixa uma busca aberta por hover ao pressionar o campo e libera ao limpar', () => {
-    const { container } = render(<ExpandableSearch value="" onChange={vi.fn()} inputLabel="Pesquisar registros" />);
-    const widget = container.querySelector('[data-slot="expandable-search"]')!;
-    fireEvent.mouseEnter(widget);
-    fireEvent.pointerDown(screen.getByRole('textbox', { name: 'Pesquisar registros' }));
-    fireEvent.mouseLeave(widget);
-    expect(widget.getAttribute('data-state')).toBe('open');
-    fireEvent.click(screen.getByRole('button', { name: 'Limpar busca' }));
-    expect(widget.getAttribute('data-state')).toBe('closed');
-    fireEvent.mouseEnter(widget);
-    fireEvent.mouseLeave(widget);
-    expect(widget.getAttribute('data-state')).toBe('closed');
-  });
-
-  it('recolhe ao sair do hover quando não houve clique nem digitação', () => {
-    function Search() {
-      const [query, setQuery] = useState('');
-      return <ExpandableSearch value={query} onChange={setQuery} inputLabel="Pesquisar registros" />;
-    }
-    const { container } = render(<Search />);
-    const widget = container.querySelector('[data-slot="expandable-search"]')!;
-    fireEvent.mouseEnter(widget);
-    fireEvent.mouseLeave(widget);
-    expect(widget.getAttribute('data-state')).toBe('closed');
-    expect(screen.queryByRole('textbox', { name: 'Pesquisar registros' })).toBeNull();
-    expect(container.querySelector('input')?.value).toBe('');
-    fireEvent.mouseEnter(widget);
-    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Pesquisar registros' }).value).toBe('');
-  });
-
-  it('a digitação mantém a barra aberta fora do hover até apagar todo o texto', () => {
-    function Search() {
-      const [query, setQuery] = useState('');
-      return <ExpandableSearch value={query} onChange={setQuery} inputLabel="Pesquisar registros" />;
-    }
-    const { container } = render(<Search />);
-    const widget = container.querySelector('[data-slot="expandable-search"]')!;
-    fireEvent.mouseEnter(widget);
-    const input = screen.getByRole('textbox', { name: 'Pesquisar registros' });
-    fireEvent.change(input, { target: { value: 'contrato' } });
-    fireEvent.mouseLeave(widget);
-    expect(widget.getAttribute('data-state')).toBe('open');
-    fireEvent.change(input, { target: { value: '' } });
-    expect(widget.getAttribute('data-state')).toBe('closed');
-    fireEvent.mouseEnter(widget);
-    fireEvent.change(screen.getByRole('textbox', { name: 'Pesquisar registros' }), { target: { value: 'outro termo' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Pesquisar registros' }), { target: { value: '' } });
-    expect(widget.getAttribute('data-state')).toBe('open');
-    fireEvent.mouseLeave(widget);
-    expect(widget.getAttribute('data-state')).toBe('closed');
-  });
-
-  it('expande ao passar o mouse sem clique e respeita controles desabilitados', () => {
-    const { container, rerender } = render(<ExpandableSearch value="" onChange={vi.fn()} inputLabel="Pesquisar registros" disabled />);
-    fireEvent.mouseEnter(container.querySelector('[data-slot="expandable-search"]')!);
-    expect(screen.queryByRole('textbox', { name: 'Pesquisar registros' })).toBeNull();
-    rerender(<ExpandableSearch value="" onChange={vi.fn()} inputLabel="Pesquisar registros" />);
-    fireEvent.mouseEnter(container.querySelector('[data-slot="expandable-search"]')!);
-    const input = screen.getByRole('textbox', { name: 'Pesquisar registros' });
-    expect(document.activeElement).toBe(input);
-    expect(container.querySelector('[data-slot="input-group"]')?.classList.contains('bg-border')).toBe(true);
-  });
-
-  it('abre buscas recebidas pela URL e respeita o estado desabilitado', () => {
-    const change = vi.fn();
-    const { rerender } = render(<ExpandableSearch value="" onChange={change} inputLabel="Pesquisar registros" disabled />);
-    expect((screen.getByRole('button', { name: 'Pesquisar' }) as HTMLButtonElement).disabled).toBe(true);
-    rerender(<ExpandableSearch value="processo" onChange={change} inputLabel="Pesquisar registros" />);
-    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Pesquisar registros' }).value).toBe('processo');
-  });
-
-  it('preserva os eventos de aplicação e limpa sem enviar o formulário', () => {
+  it('limpa pelo botão e devolve o foco ao campo, sem enviar o formulário', () => {
     const submit = vi.fn((event) => event.preventDefault());
+    function Search() {
+      const [query, setQuery] = useState('contrato');
+      return <form onSubmit={submit}><SearchBox value={query} onChange={setQuery} inputLabel="Pesquisar registros" /></form>;
+    }
+    render(<Search />);
+    const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Pesquisar registros' });
+    fireEvent.click(screen.getByRole('button', { name: 'Limpar busca' }));
+    expect(input.value).toBe('');
+    expect(document.activeElement).toBe(input);
+    expect(screen.queryByRole('button', { name: 'Limpar busca' })).toBeNull();
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it('o Escape limpa o termo sem chegar ao modal; com o campo vazio, segue adiante', () => {
+    const outer = vi.fn();
+    function Search() {
+      const [query, setQuery] = useState('prazo');
+      return <div onKeyDown={(event) => outer(event.key)}><SearchBox value={query} onChange={setQuery} inputLabel="Pesquisar cartões" /></div>;
+    }
+    render(<Search />);
+    const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Pesquisar cartões' });
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(input.value).toBe('');
+    expect(outer).not.toHaveBeenCalled();
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(outer).toHaveBeenCalledWith('Escape');
+  });
+
+  it('preserva os eventos da tela e usa onClear quando informado', () => {
     const keyDown = vi.fn();
     const blur = vi.fn();
     const clear = vi.fn();
-    render(<form onSubmit={submit}><ExpandableSearch value="contrato" onChange={vi.fn()} inputLabel="Pesquisar registros" onKeyDown={keyDown} onBlur={blur} onClear={clear} /></form>);
+    const change = vi.fn();
+    render(<SearchBox value="contrato" onChange={change} inputLabel="Pesquisar registros" onKeyDown={keyDown} onBlur={blur} onClear={clear} />);
     const input = screen.getByRole('textbox', { name: 'Pesquisar registros' });
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(keyDown).toHaveBeenCalledOnce();
@@ -162,32 +116,13 @@ describe('busca expansível', () => {
     expect(blur).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByRole('button', { name: 'Limpar busca' }));
     expect(clear).toHaveBeenCalledOnce();
-    expect(submit).not.toHaveBeenCalled();
+    expect(change).not.toHaveBeenCalled();
   });
 
-  it('foca o campo ao abrir e limpa a busca ao fechar por Escape ou pelo botão, devolvendo o foco', () => {
-    function Search() {
-      const [query, setQuery] = useState('');
-      return <ExpandableSearch value={query} onChange={setQuery} inputLabel="Pesquisar cartões" />;
-    }
-    render(<Search />);
-    const trigger = screen.getByRole('button', { name: 'Pesquisar' });
-    expect(screen.queryByRole('textbox', { name: 'Pesquisar cartões' })).toBeNull();
-    fireEvent.click(trigger);
-    let input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Pesquisar cartões' });
-    expect(document.activeElement).toBe(input);
-    fireEvent.change(input, { target: { value: 'contrato' } });
-    fireEvent.keyDown(input, { key: 'Escape' });
-    expect(document.activeElement).toBe(trigger);
-    expect(screen.queryByRole('textbox', { name: 'Pesquisar cartões' })).toBeNull();
-    fireEvent.click(trigger);
-    input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Pesquisar cartões' });
-    expect(input.value).toBe('');
-    fireEvent.change(input, { target: { value: 'prazo' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Limpar busca' }));
-    expect(document.activeElement).toBe(trigger);
-    fireEvent.click(trigger);
-    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Pesquisar cartões' }).value).toBe('');
+  it('respeita o estado desabilitado', () => {
+    render(<SearchBox value="processo" onChange={vi.fn()} inputLabel="Pesquisar registros" disabled />);
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Pesquisar registros' }).disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Limpar busca' }).disabled).toBe(true);
   });
 });
 
@@ -302,11 +237,12 @@ describe('modais e menus', () => {
     const dialog = screen.getByRole('dialog', { name: 'Editar contato' });
     const input = within(dialog).getByRole('textbox');
     const close = within(dialog).getByRole('button', { name: 'Fechar' });
-    input.focus();
-    fireEvent.keyDown(input, { key: 'Tab', shiftKey: true });
-    expect(document.activeElement).toBe(close);
-    fireEvent.keyDown(close, { key: 'Tab' });
+    // O fechar fica no cabeçalho, na mesma linha das ações: é o primeiro do ciclo.
+    close.focus();
+    fireEvent.keyDown(close, { key: 'Tab', shiftKey: true });
     expect(document.activeElement).toBe(input);
+    fireEvent.keyDown(input, { key: 'Tab' });
+    expect(document.activeElement).toBe(close);
   });
 
   it('ariaLabel explícito nomeia o diálogo mesmo com título visível', () => {
@@ -390,10 +326,9 @@ describe('modais e menus', () => {
 });
 
 describe('tabelas e abas', () => {
-  it('usa caixas de seleção de 20px nas listas sem aumentar os campos dos formulários', () => {
-    render(<><Checkbox label="Campo de formulário" /><Checkbox size="lg" label="Selecionar lista" /><Table selectable rows={[{ id: 'a' }]} rowKey={row => row.id} columns={[]} /></>);
-    expect(screen.getByRole('checkbox', { name: 'Campo de formulário' }).classList.contains('size-4')).toBe(true);
-    for (const name of ['Selecionar lista', 'Selecionar todos desta página', 'Selecionar a']) {
+  it('usa a mesma caixa de seleção de 20px nos formulários e nas listas', () => {
+    render(<><Checkbox label="Campo de formulário" /><Checkbox label="Selecionar lista" /><Table selectable rows={[{ id: 'a' }]} rowKey={row => row.id} columns={[]} /></>);
+    for (const name of ['Campo de formulário', 'Selecionar lista', 'Selecionar todos desta página', 'Selecionar a']) {
       const box = screen.getByRole('checkbox', { name });
       expect(box.classList.contains('size-5')).toBe(true);
       expect(box.classList.contains('size-4')).toBe(false);

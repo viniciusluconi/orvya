@@ -56,7 +56,7 @@ function AdminSearch() {
   return (
     <>
       <div className="hidden min-w-0 flex-1 justify-start md:flex"><HeaderSearch source={source} className="relative" /></div>
-      <Button variant="ghost" size="icon" aria-label="Pesquisar" className="ml-auto md:hidden" onClick={() => setOpen(true)}><SearchIcon aria-hidden /></Button>
+      <Button variant="ghost" size="icon-sm" aria-label="Pesquisar" className="ml-auto md:hidden" onClick={() => setOpen(true)}><SearchIcon aria-hidden /></Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent aria-describedby={undefined}>
           <DialogHeader><DialogTitle>Pesquisar no painel</DialogTitle></DialogHeader>

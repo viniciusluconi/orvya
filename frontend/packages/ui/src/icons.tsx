@@ -1,21 +1,27 @@
 import { forwardRef, type CSSProperties, type HTMLAttributes } from 'react';
 import { cn } from './lib/utils';
-import { FA_ICONS, type SemanticIconName } from './fa-map';
+import { FILLED_ICONS, ICON_STROKE, ICON_STROKE_BY_NAME, LUCIDE_ICONS, type SemanticIconName } from './lucide-map';
 export type { SemanticIconName };
 export interface AppIconProps extends Omit<HTMLAttributes<HTMLSpanElement>, 'children'> {
   size?: number | string;
-  /** Estado selecionado: usa o desenho Solid do mesmo ícone (ex.: estrela preenchida). */
+  /** Estado selecionado: o mesmo desenho preenchido (ex.: estrela). */
   filled?: boolean;
+  /** Traço na grade de 24; o padrão é ICON_STROKE (1,75). Use valores maiores só em ícones muito pequenos. */
+  strokeWidth?: number;
 }
 
 const missingIcons = new Set<string>();
-/** Font Awesome Free 5.15.4 (Regular e Solid), servido pela mesma origem (sem CDN). */
+/**
+ * Ícones Lucide 1.72.0 em SVG (sem fonte nem CDN). A caixa segue `size` (ou utilitários size-*), o desenho ocupa a caixa
+ * centralizado e o traço acompanha o tamanho.
+ */
 export const SymbolIcon = forwardRef<HTMLSpanElement, AppIconProps & { name: SemanticIconName }>(function SymbolIcon(
-  { name, size = 24, filled = false, className, style, ...props }, ref,
+  { name, size = 24, filled = false, strokeWidth = ICON_STROKE_BY_NAME[name] ?? ICON_STROKE, className, style, ...props }, ref,
 ) {
-  const known = Object.hasOwn(FA_ICONS, name);
-  const glyph = known ? FA_ICONS[name] : FA_ICONS.help;
+  const known = Object.hasOwn(LUCIDE_ICONS, name);
+  const Glyph = known ? LUCIDE_ICONS[name] : LUCIDE_ICONS.help;
   if (!known && !missingIcons.has(name)) { missingIcons.add(name); console.warn(`Ícone não cadastrado: ${name}`); }
+  const solid = filled || FILLED_ICONS.has(name);
   const labelled = !!(props['aria-label'] || props['aria-labelledby']);
   return <span
     data-slot="icon"
@@ -23,16 +29,14 @@ export const SymbolIcon = forwardRef<HTMLSpanElement, AppIconProps & { name: Sem
     ref={ref}
     data-symbol={name}
     data-icon-missing={!known || undefined}
-    data-glyph={glyph.name}
-    data-fa-version="5.15.4"
-    data-fa-style={filled ? 'solid' : glyph.style}
-    data-char={glyph.char}
-    data-filled={filled || undefined}
+    data-filled={solid || undefined}
     role={props.role ?? (labelled ? 'img' : undefined)}
     aria-hidden={props['aria-hidden'] ?? ((!labelled && !props.role) || undefined)}
-    className={cn('fa-icon', className)}
+    className={cn('app-icon', className)}
     style={{ '--icon-size': typeof size === 'number' ? `${size}px` : size, ...style } as CSSProperties}
-  />;
+  >
+    <Glyph aria-hidden focusable="false" strokeWidth={strokeWidth} fill={solid ? 'currentColor' : 'none'} />
+  </span>;
 });
 function icon(name: SemanticIconName) {
   return forwardRef<HTMLSpanElement, AppIconProps>(function Icon(props, ref) {

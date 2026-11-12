@@ -3,15 +3,16 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 import { Slot } from "radix-ui"
 
-// Botões da identidade Orvya: 8 px de raio com o canto superior direito menor (--radius-notch), como a abertura do
-// símbolo; ações principais em Azul Profundo com texto branco (5,8:1). Botões circulares (rounded-full) dispensam o recorte.
+// Botões da identidade Orvya, sem tamanho "default": o compacto (sm) é o padrão, com 36 px de altura, 10 px de padding
+// lateral e 4 px de raio nos quatro cantos; xs com 31 px e 7 px, lg com 40 px. Só ícone: icon-sm (36 px) é o padrão.
+// Ações principais em Azul Profundo com texto branco (5,8:1).
 
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-control-md rounded-tr-(--radius-notch) border border-transparent bg-clip-padding text-sm font-normal whitespace-nowrap transition-none outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0",
+  "group/button inline-flex shrink-0 items-center justify-center rounded-control-md border border-transparent bg-clip-padding text-sm font-normal whitespace-nowrap transition-none outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0",
   {
     variants: {
       variant: {
-        default: "bg-primary-action text-primary-foreground hover:bg-primary-hover active:bg-primary-active",
+        default: "bg-button-primary text-primary-foreground hover:bg-button-primary-hover active:bg-button-primary-active",
         outline:
           "border-border hover:bg-input/50 hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:bg-muted",
         filter:
@@ -25,21 +26,18 @@ const buttonVariants = cva(
         link: "text-primary-text hover:text-primary-text-hover",
       },
       size: {
-        default:
-          "h-9 gap-1 px-1.5 text-sm has-data-[icon=inline-end]:pr-1 has-data-[icon=inline-start]:pl-1 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4",
-        xs: "h-7 gap-1 rounded-control-sm px-1 text-xs has-data-[icon=inline-end]:pr-0.5 has-data-[icon=inline-start]:pl-0.5 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-3.5",
-        sm: "h-8 gap-1 px-1.5 text-sm has-data-[icon=inline-end]:pr-1 has-data-[icon=inline-start]:pl-1 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4",
+        xs: "h-7.75 gap-1 rounded-control-sm px-1.75 text-xs [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-3.5",
+        sm: "h-9 gap-1 px-2.5 text-sm [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4",
         lg: "h-10 gap-1 px-2.5 text-sm has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4",
         // Botões só com ícone: o glifo acompanha o botão (≈55%), mesmo quando o ícone traz size próprio.
-        icon: "size-9 [&_:is(svg,[data-symbol])]:size-5",
-        "icon-xs": "size-7 rounded-control-sm [&_:is(svg,[data-symbol])]:size-4",
-        "icon-sm": "size-8 [&_:is(svg,[data-symbol])]:size-4.5",
+        "icon-xs": "size-7.75 rounded-control-sm [&_:is(svg,[data-symbol])]:size-4",
+        "icon-sm": "size-9 [&_:is(svg,[data-symbol])]:size-4.5",
         "icon-lg": "size-10 [&_:is(svg,[data-symbol])]:size-5.5",
       },
     },
     defaultVariants: {
       variant: "default",
-      size: "default",
+      size: "sm",
     },
   }
 )
@@ -47,7 +45,7 @@ const buttonVariants = cva(
 function Button({
   className,
   variant = "default",
-  size = "default",
+  size = "sm",
   asChild = false,
   ...props
 }: React.ComponentProps<"button"> &

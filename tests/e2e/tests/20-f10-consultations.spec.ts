@@ -70,13 +70,15 @@ test.describe('F-10 Atendimentos', () => {
     await page.getByRole('button', { name: 'Revisar novo processo', exact: true }).click();
     await expect(page).toHaveURL(/\/app\/matters\/new\?type=LAWSUIT&fromConsultation=/);
     await expect(page.getByRole('heading', { name: 'Adicionar processo' })).toBeVisible();
-    await expect(page.getByLabel('Cliente', { exact: true })).toHaveValue(`Cliente Atend ${sfx}`);
-    const q = page.getByRole('combobox', { name: 'Qualificação' }).first();
+    // O cliente do atendimento entra no polo ativo, já marcado como cliente.
+    await expect(page.getByRole('combobox', { name: 'Parte 1 do polo ativo' })).toHaveValue(`Cliente Atend ${sfx}`);
+    await expect(page.getByRole('checkbox', { name: 'Parte 1 do polo ativo é cliente' })).toBeChecked();
+    const q = page.getByRole('combobox', { name: 'Qualificação da parte 1 do polo ativo' });
     await q.click();
     await q.fill('Reclamante');
     await page.getByRole('listbox').getByRole('option', { name: /^Reclamante/ }).first().click();
-    await expect(page.getByLabel('Qualificação').nth(1)).toHaveValue('Reclamado');
-    const env = page.getByRole('combobox', { name: 'Nome do envolvido' });
+    await expect(page.getByRole('combobox', { name: 'Qualificação da parte 1 do polo passivo' })).toHaveValue('Reclamado');
+    const env = page.getByRole('combobox', { name: 'Parte 1 do polo passivo' });
     await env.click();
     await env.fill(`Empresa Reclamada ${sfx}`);
     await page.getByRole('listbox').getByRole('option', { name: `Adicionar Empresa Reclamada ${sfx}` }).click();

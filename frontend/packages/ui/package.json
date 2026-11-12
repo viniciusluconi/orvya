@@ -30,6 +30,7 @@
     "cmdk": "^1.1.1",
     "cn": "^0.5.0",
     "font-awesome": "3.2.1",
+    "lucide-react": "1.72.0",
     "radix-ui": "^1.8.1",
     "react-day-picker": "^10.0.2",
     "recharts": "^3.8.0",

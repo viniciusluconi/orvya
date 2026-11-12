@@ -2,7 +2,8 @@ import { Fragment, type ReactNode } from 'react';
 import { cn } from '@orvya/ui/lib/utils';
 import type { TabItem } from './Layout';
 
-const ITEM = 'secondary-nav-item flex h-9 w-full shrink-0 items-center gap-1.5 rounded-none px-3 text-left text-sm whitespace-nowrap text-foreground no-underline outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 max-md:w-auto';
+/** Mesmo estilo dos itens do menu lateral: cantos arredondados, hover e ativo em Bruma, ativo em Azul Profundo e semibold. */
+const ITEM = 'secondary-nav-item flex h-auto w-full shrink-0 items-center gap-3 rounded-sm px-3 py-2.5 text-left text-sm whitespace-nowrap text-foreground no-underline outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50 max-md:w-auto';
 
 /**
  * Navegação secundária: coluna de seções à esquerda do conteúdo, separada por um divisor vertical.
@@ -33,8 +34,7 @@ export function SecondarySidebar<K extends string>({
       >
         {items.filter((item) => !item.hidden).map((item) => {
           const active = item.key === value;
-          // O item ativo usa o fundo do hover e mantém a cor normal, com peso 500.
-          const className = cn(ITEM, active && 'bg-muted font-normal');
+          const className = cn(ITEM, active && 'bg-accent font-semibold text-primary-text');
           return renderLink ? (
             <Fragment key={item.key}>{renderLink(item, { className, 'aria-current': active ? 'page' : undefined })}</Fragment>
           ) : (

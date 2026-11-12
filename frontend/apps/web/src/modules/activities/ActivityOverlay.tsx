@@ -141,7 +141,7 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
     if (q.isLoading) return <Spinner />;
     if (q.isError) return <ErrorCard error={q.error} onRetry={() => q.refetch()} />;
     if (!a)
-      return <EmptyState illustration="search" title="Atividade não encontrada" description="Ela pode ter sido excluída ou você não tem acesso a ela." />;
+      return <EmptyState illustration="not-found" title="Atividade não encontrada" description="Ela pode ter sido excluída ou você não tem acesso a ela." />;
     const p = a.permissions;
     // Registro: só o texto, a data informada, o responsável e quem inseriu e quando.
     if (a.type === 'RECORD')
@@ -640,7 +640,7 @@ function Comments({ activityId }: { activityId: string }) {
       {q.isError && <ErrorCard error={q.error} onRetry={() => q.refetch()} />}
       {q.isLoading && <Spinner />}
       {q.data?.length === 0 && (
-        <EmptyState compact illustration="contacts" title="Nenhum comentário" description="Interaja com as pessoas envolvidas e mencione colegas para avisá-los." />
+        <EmptyState compact illustration="comments" title="Nenhum comentário" description="Interaja com as pessoas envolvidas e mencione colegas para avisá-los." />
       )}
       {q.data?.map((c) => (
         <div key={c.id} className="flex max-w-full min-w-0 items-start gap-3">

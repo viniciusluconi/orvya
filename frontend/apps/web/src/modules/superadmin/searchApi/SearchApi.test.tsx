@@ -164,7 +164,6 @@ it('filtra tribunais sem confundir conector desativado com conexão funcionando'
   await screen.findByRole('link', { name: 'TJSP' });
   expect(api.get).toHaveBeenCalledWith('/superadmin/api-buscas', { period: '7d' }, expect.anything());
   expect(screen.getByRole('link', { name: 'TRT2' }).getAttribute('href')).toBe('/superadmin/integrations/courts/tribunais/trt2');
-  fireEvent.click(screen.getByRole('button', { name: 'Pesquisar' }));
   fireEvent.change(screen.getByLabelText('Buscar tribunal'), { target: { value: 'TRT' } });
   expect(screen.queryByRole('link', { name: 'TJSP' })).toBeNull();
   expect(screen.getByRole('link', { name: 'TRT2' })).toBeTruthy();

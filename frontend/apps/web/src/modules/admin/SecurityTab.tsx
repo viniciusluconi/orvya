@@ -79,7 +79,7 @@ export default function SecurityTab() {
             { key: 'last', header: 'Último acesso', width: COLUMN_WIDTH.dateTime, render: (r) => <Tooltip content={dateTime(r.lastSeenAt)}><span>{relative(r.lastSeenAt)}</span></Tooltip> },
             { key: 'created', header: 'Início', width: COLUMN_WIDTH.dateTime, render: (r) => dateTime(r.createdAt) },
           ]}
-          empty={<EmptyState compact title="Nenhuma sessão ativa" />}
+          empty={<EmptyState compact illustration="devices" title="Nenhuma sessão ativa" />}
         />
       </Card>
     </>

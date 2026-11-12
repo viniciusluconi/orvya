@@ -15,12 +15,12 @@ test.describe('Módulo completo de cálculos', () => {
     await page.goto('/app/calculos/novo');
     await expect(page.getByRole('heading', { name: 'Novo cálculo', exact: true })).toBeVisible();
     await page.getByLabel('Descrição', { exact: true }).fill(name);
-    await page.getByLabel('Atualizar até', { exact: true }).fill('2026-10-01');
+    await page.getByLabel('Atualizar até', { exact: true }).fill('01/10/2026');
     await page.locator('#calc-index').selectOption('NONE');
     await page.locator('#calc-interest').selectOption('COUNTING');
-    await page.getByLabel('Taxa (%)', { exact: true }).fill('1');
-    await page.getByLabel('Data da parcela 1', { exact: true }).fill('2026-01-01');
-    await page.getByLabel('Valor da parcela 1', { exact: true }).fill('1000');
+    await page.getByLabel('Taxa', { exact: true }).fill('1,00');
+    await page.getByLabel('Data da parcela 1', { exact: true }).fill('01/01/2026');
+    await page.getByLabel('Valor da parcela 1', { exact: true }).fill('1.000,00');
     await page.getByRole('button', { name: 'Salvar e calcular', exact: true }).click();
     await expect(page).toHaveURL(/\/app\/calculos\/[^/]+\/memoria$/);
     await expect(page.getByRole('heading', { name: 'Memória de cálculo', exact: true })).toBeVisible();

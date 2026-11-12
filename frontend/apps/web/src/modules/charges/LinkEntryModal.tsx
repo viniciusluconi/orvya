@@ -1,4 +1,4 @@
-import { ExpandableSearch } from '@orvya/ui';
+import { SearchBox } from '@orvya/ui';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Banner, Button, EmptyState, Modal, Skeleton, useToast } from '@orvya/ui';
@@ -60,11 +60,11 @@ export function LinkEntryModal({ accountId, charge, onClose, onSaved, review }: 
           </div>
         </div>
         <Banner tone="info">A cobrança foi emitida fora do Orvya. Ao vincular, a Efí passa a avisar o Orvya das mudanças e o lançamento recebe a baixa quando o pagamento for confirmado.</Banner>
-        <ExpandableSearch inputLabel="Procurar lançamento" value={q} onChange={(value) => setQ(value)} />
+        <SearchBox inputLabel="Procurar lançamento" value={q} onChange={(value) => setQ(value)} />
         {entries.isLoading ? (
           <Skeleton count={3} />
         ) : !options.length ? (
-          <EmptyState compact illustration={null} title="Nenhum lançamento compatível" description={`Crie um lançamento de entrada em aberto nesta conta com o valor de ${formatBRL(charge.value)}.`} />
+          <EmptyState compact illustration="money" title="Nenhum lançamento compatível" description={`Crie um lançamento de entrada em aberto nesta conta com o valor de ${formatBRL(charge.value)}.`} />
         ) : (
           <ul className="m-0 flex max-h-80 list-none flex-col gap-1 overflow-y-auto p-0" role="listbox" aria-label="Lançamentos em aberto">
             {options.map((e) => (

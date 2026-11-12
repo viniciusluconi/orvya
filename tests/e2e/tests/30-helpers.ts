@@ -242,7 +242,7 @@ async function acceptInvite(browser: Browser, email: string, name: string, passw
     const mail = await waitMail(ctx.request, email, { subject: /convite|portal/i, since });
     const link = linkFrom(mail, /\/invite\/[A-Za-z0-9_-]+/);
     await ctx.request.get('/api/v1/auth/csrf');
-    const response = await ctx.request.post('/api/v1/auth/accept-invite', { data: { token: link.split('/invite/')[1], name, password, gender: 'FEMALE' }, headers: { 'X-CSRF-Token': await csrfOf(ctx) } });
+    const response = await ctx.request.post('/api/v1/auth/accept-invite', { data: { token: link.split('/invite/')[1], name, password }, headers: { 'X-CSRF-Token': await csrfOf(ctx) } });
     expect(response.status(), await response.text()).toBe(200);
     await saveState(ctx, email);
     return { ctx, page: await ctx.newPage(), api: apiOf(ctx), link };

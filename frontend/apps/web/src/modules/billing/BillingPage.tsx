@@ -1,4 +1,4 @@
-import { ExpandableSearch } from '@orvya/ui';
+import { SearchBox } from '@orvya/ui';
 import { financialFilterBar } from '../financial/common';
 import { collectCursorResults } from '@/lib/bulkSelection';
 import { BulkTable as Table } from '@/components/BulkTable';
@@ -37,7 +37,7 @@ export default function BillingRoute({ embedded = false }: { embedded?: boolean 
     return (
       <>
         {!embedded && <PageHeader title="Honorários" />}
-        <EmptyState illustration="finance" title="Acesso restrito" description="Você não tem permissão para acessar honorários e despesas. Solicite ao administrador do escritório." />
+        <EmptyState illustration="lock" title="Acesso restrito" description="Você não tem permissão para acessar honorários e despesas. Solicite ao administrador do escritório." />
       </>
     );
   return <BillingPage embedded={embedded} />;
@@ -121,7 +121,7 @@ function Filters({ q, setQ, status, setStatus, options }: { q: string; setQ: (v:
       <div style={{ width: 200 }}>
         <Select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)} options={[{ value: '', label: 'Todos os status' }, ...Object.entries(options).map(([value, label]) => ({ value, label }))]} />
       </div>
-      <ExpandableSearch inputLabel="Buscar" value={q} onChange={(value) => setQ(value)} />
+      <SearchBox inputLabel="Buscar" value={q} onChange={(value) => setQ(value)} />
     </div>
   );
 }
@@ -140,7 +140,7 @@ function HonorariesTab({ summary }: { summary?: BillingSummary }) {
     { key: 'status', header: 'Status', width: COLUMN_WIDTH.status, render: (h) => <Badge tone={STATUS_TONE[h.status] ?? 'neutral'}>{HONORARY_STATUS_LABEL[h.status] ?? h.status}</Badge> },
     { key: 'due', header: 'Vencimento', width: COLUMN_WIDTH.date, render: (h) => date(h.dueDate) || '—' },
     { key: 'desc', header: 'Descrição', render: (h) => <>{h.description}{h.kind === 'SUCCESS_PERCENTAGE' && <Sub>{Number(h.successPct)}% no êxito</Sub>}</> },
-    { key: 'case', header: 'Processo/Cliente', render: (h) => { const c = caseClient(h); return <>{c.main}<Sub>{c.sub}</Sub></>; } },
+    { key: 'case', header: 'Processo/cliente', render: (h) => { const c = caseClient(h); return <>{c.main}<Sub>{c.sub}</Sub></>; } },
     { key: 'resp', header: 'Responsável', width: COLUMN_WIDTH.person, render: (h) => members.name(h.responsibleId) },
     { key: 'value', header: 'Valor', width: COLUMN_WIDTH.money, align: 'right', render: (h) => (h.value ? formatBRL(h.value) : '—') },
     { key: 'received', header: 'Valor recebido', width: COLUMN_WIDTH.money, align: 'right', render: (h) => (h.receivedValue ? <span className="money-in">{formatBRL(h.receivedValue)}</span> : '—') },
@@ -176,7 +176,7 @@ function HonorariesTab({ summary }: { summary?: BillingSummary }) {
             </>
           ) : null
         }
-        empty={<EmptyState compact illustration={null} title="Nenhum honorário encontrado" description="Verifique os filtros selecionados." />}
+        empty={<EmptyState compact illustration="filter" title="Nenhum honorário encontrado" description="Verifique os filtros selecionados." />}
       />
       <Pagination {...list.pagination} />
     </>
@@ -228,7 +228,7 @@ function ExpensesTab({ summary }: { summary?: BillingSummary }) {
           { key: 'status', header: 'Status', width: COLUMN_WIDTH.status, render: (e) => <Badge tone={STATUS_TONE[e.status] ?? 'neutral'}>{EXPENSE_STATUS_LABEL[e.status] ?? e.status}</Badge> },
           { key: 'date', header: 'Data', width: COLUMN_WIDTH.date, render: (e) => date(e.date) },
           { key: 'desc', header: 'Descrição', render: (e) => <span className="row" style={{ gap: 'var(--space-2)' }}>{e.description}{e.attachments.length > 0 && <Icon name="attach_file" size={14} aria-label={`${e.attachments.length} anexo(s)`} />}</span> },
-          { key: 'case', header: 'Processo/Cliente', render: (e) => { const c = caseClient(e); return <>{c.main}<Sub>{c.sub}</Sub></>; } },
+          { key: 'case', header: 'Processo/cliente', render: (e) => { const c = caseClient(e); return <>{c.main}<Sub>{c.sub}</Sub></>; } },
           { key: 'resp', header: 'Responsável', width: COLUMN_WIDTH.person, render: (e) => members.name(e.responsibleId) },
           { key: 'value', header: 'Valor', width: COLUMN_WIDTH.money, align: 'right', render: (e) => formatBRL(e.value) },
         ]}
@@ -240,7 +240,7 @@ function ExpensesTab({ summary }: { summary?: BillingSummary }) {
             </>
           ) : null
         }
-        empty={<EmptyState compact illustration={null} title={kind === 'ADVANCE' ? 'Nenhum adiantamento encontrado' : 'Nenhuma despesa encontrada'} description="Verifique os filtros selecionados." />}
+        empty={<EmptyState compact illustration="filter" title={kind === 'ADVANCE' ? 'Nenhum adiantamento encontrado' : 'Nenhuma despesa encontrada'} description="Verifique os filtros selecionados." />}
       />
       <Pagination {...list.pagination} />
     </>

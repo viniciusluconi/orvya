@@ -105,7 +105,7 @@ export function useRecordSelection<T>({ rows, rowKey, actions, scope, onComplete
     }
   };
   const bar = <BulkBar count={selected.length} total={total} onSelectAll={loadAll ? () => { void selectAll(); } : undefined} disabled={busy} onClear={() => change([])} actions={actions.map(action => ({ label: action.label, danger: action.danger, disabled: busy || ![...selectedRows.values()].some(row => !action.when || action.when(row)), onClick: () => { void run(action); } }))} />;
-  const pageCheckbox = <Checkbox size="lg" label="Selecionar todos desta página" checked={page.length > 0 && page.every(row => selectedRows.has(rowKey(row)))} indeterminate={page.some(row => selectedRows.has(rowKey(row))) && !page.every(row => selectedRows.has(rowKey(row)))} disabled={busy || !page.length} onCheckedChange={checked => togglePage(checked === true)} />;
+  const pageCheckbox = <Checkbox label="Selecionar todos desta página" checked={page.length > 0 && page.every(row => selectedRows.has(rowKey(row)))} indeterminate={page.some(row => selectedRows.has(rowKey(row))) && !page.every(row => selectedRows.has(rowKey(row)))} disabled={busy || !page.length} onCheckedChange={checked => togglePage(checked === true)} />;
   return { selected, change, toggle, togglePage, busy, eligible, bar, pageCheckbox };
 }
 

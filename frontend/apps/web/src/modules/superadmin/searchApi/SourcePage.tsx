@@ -89,6 +89,7 @@ const jusbrFields: FormField[] = [
   {
     name: 'cpf',
     label: 'CPF da conta',
+    type: 'cpf',
     hint: 'Em branco, mantém o CPF atual.',
     show: (v) => v.authMethod === 'PASSWORD',
   },

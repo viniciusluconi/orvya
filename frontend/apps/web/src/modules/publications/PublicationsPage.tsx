@@ -1,4 +1,4 @@
-import { ExpandableSearch } from '@orvya/ui';
+import { SearchBox } from '@orvya/ui';
 import { useUrlState } from '@/lib/useUrlState';
 import { TabPanel } from '@orvya/ui';
 import { useEffect, useMemo, useState } from 'react';
@@ -219,16 +219,16 @@ export default function PublicationsPage() {
               <div style={{ width: 200 }}>
                 <Select aria-label="Período" options={PERIODS} value={period} onChange={(e) => setPeriod(e.target.value)} />
               </div>
-              <ExpandableSearch inputLabel="Pesquisar publicações" value={q} onChange={(value) => setQ(value)} onClear={() => { setQ(''); setTerm(''); }} />
+              <SearchBox inputLabel="Pesquisar publicações" value={q} onChange={(value) => setQ(value)} onClear={() => { setQ(''); setTerm(''); }} />
             </form>
           </Toolbar>
           {list.isLoading ? (
             <Skeleton count={3} height={120} />
           ) : list.isError ? (
-            <EmptyState compact illustration={null} title="Não foi possível carregar as publicações" description={errorMessage(list.error)} action={<Button variant="outline" onClick={() => list.refetch()}>Tentar novamente</Button>} />
+            <EmptyState compact illustration="error" title="Não foi possível carregar as publicações" description={errorMessage(list.error)} action={<Button variant="outline" onClick={() => list.refetch()}>Tentar novamente</Button>} />
           ) : items.length === 0 ? (
             term || period !== 'all' ? (
-              <EmptyState compact illustration="search" title="Nenhuma publicação encontrada" description="Verifique os filtros selecionados." />
+              <EmptyState compact illustration="filter" title="Nenhuma publicação encontrada" description="Verifique os filtros selecionados." />
             ) : status === 'RECEIVED' ? (
               <EmptyState compact illustration="alerts-ok" title="Tudo tratado por aqui!" description="Não há publicações aguardando tratamento." />
             ) : (
@@ -249,7 +249,6 @@ export default function PublicationsPage() {
                   />
                   <div className="flex items-center gap-3 px-2 py-2 text-sm text-muted-foreground">
                     <Checkbox
-                      size="lg"
                       label="Selecionar todos desta página"
                       checked={pageChecked}
                       indeterminate={!pageChecked && pageIds.some((id) => selected.includes(id))}
@@ -348,7 +347,6 @@ function PublicationListItem({
     <li className="group/row flex min-w-0 items-start gap-3 border-b border-border px-[var(--size-list-inset)] py-3 hover:bg-list-hover">
       {selection && (
         <Checkbox
-          size="lg"
           className="h-8 shrink-0"
           aria-label={`Selecionar publicação de ${date(p.publishedAt)}${p.cnjFormatted ? ` do processo ${p.cnjFormatted}` : ''}`}
           checked={selection.checked}

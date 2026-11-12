@@ -157,7 +157,7 @@ export default function UserDetailPage() {
                   }
                 />
               ) : (
-                <EmptyState compact illustration="team" title="Nenhuma sessão ativa." />
+                <EmptyState compact illustration="devices" title="Nenhuma sessão ativa." />
               ))}
             {tab === 'audit' && <AuditList path={`/superadmin/users/${id}/audit`} withTenant />}
           </div>

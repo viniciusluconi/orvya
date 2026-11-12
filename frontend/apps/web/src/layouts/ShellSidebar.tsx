@@ -25,7 +25,7 @@ function useWide() {
   return useSyncExternalStore(subscribeWide, readWide, () => true);
 }
 
-export function ShellProvider({ headerHeight, topOffset = '0px', compact = false, sidebarWidth = '220px', children }: { headerHeight: string; topOffset?: string; compact?: boolean; sidebarWidth?: string; children: ReactNode }) {
+export function ShellProvider({ headerHeight, topOffset = '0px', compact = false, sidebarWidth = 'var(--size-sidebar-w)', children }: { headerHeight: string; topOffset?: string; compact?: boolean; sidebarWidth?: string; children: ReactNode }) {
   const wide = useWide();
   const [drawer, setDrawer] = useState(false);
   const [expanded, setExpanded] = useState(true);
@@ -71,7 +71,7 @@ export function ShellSidebar({ id, label, home = '/app/workspace', homeLabel = '
   useOverlayFocus({ open: navigation.state.active, content: nav, onClose: close, modal: true });
   return (
     <>
-      {navigation.state.active && <div aria-hidden className="fixed inset-0 z-40 bg-black/50" onMouseDown={close} />}
+      {navigation.state.active && <div aria-hidden className="fixed inset-0 z-40 bg-modal-overlay/50" onMouseDown={close} />}
       <Sidebar
         collapsible={wide ? "icon" : "offcanvas"}
         className={cn('top-(--shell-top-offset)! z-50 h-[calc(100svh-var(--shell-top-offset))]! group-data-[side=left]:border-r-0', drawer && open && 'shadow-none')}
@@ -93,7 +93,7 @@ export function ShellSidebar({ id, label, home = '/app/workspace', homeLabel = '
               />
             )}
             {(isMobile || drawer) && (
-              <Button variant="ghost" size="icon" aria-label="Fechar menu" onClick={close}>
+              <Button variant="ghost" size="icon-sm" aria-label="Fechar menu" onClick={close}>
                 <XIcon className="size-5!" />
               </Button>
             )}

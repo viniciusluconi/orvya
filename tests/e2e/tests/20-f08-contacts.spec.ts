@@ -41,8 +41,15 @@ test.describe('F-08 Contatos', () => {
     await fillIfEmpty('Cidade', 'São Paulo');
     if (!(await page.getByLabel('Estado', { exact: true }).inputValue())) await page.getByLabel('Estado', { exact: true }).selectOption('SP');
 
+    // Dados complementares, outros documentos, conta bancária e comentários começam recolhidos (accordion).
     await expect(page.getByRole('heading', { name: 'Dados complementares' })).toBeVisible();
+    for (const section of ['Dados complementares', 'Outros documentos', 'Conta bancária', 'Comentários']) {
+      await expect(page.getByRole('button', { name: section, exact: true })).toHaveAttribute('aria-expanded', 'false');
+    }
+    await expect(page.locator('#c-prof')).toBeHidden();
+    await page.getByRole('button', { name: 'Dados complementares', exact: true }).click();
     await page.locator('#c-prof').fill('Engenheiro');
+    await page.getByRole('button', { name: 'Conta bancária', exact: true }).click();
     await page.locator('#c-bank').fill('341');
     await page.getByLabel('Contato falecido?').check();
     await page.getByLabel('Data do óbito').fill('01/02/2025');

@@ -125,7 +125,7 @@ function FinancialRecords({
                 ) : null
             : undefined
         }
-        empty={<EmptyState compact hideIllustration title="Nenhum lançamento encontrado" />}
+        empty={<EmptyState compact illustration="money" title="Nenhum lançamento encontrado" />}
       />
       <Pagination {...pagination} />
     </Card>

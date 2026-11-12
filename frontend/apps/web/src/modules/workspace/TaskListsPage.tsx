@@ -84,7 +84,7 @@ export default function TaskListsPage() {
           <ul className={listClass}>
             {data.map((l) => (
               <li key={l.id} className={cn(rowClass, focusId === l.id && rowFocusClass)}>
-                <Checkbox size="lg" aria-label={`Selecionar ${l.name}`} checked={selection.selected.includes(l.id)} disabled={selection.busy || l.isDefault} onCheckedChange={checked => selection.toggle(l, checked === true)} />
+                <Checkbox aria-label={`Selecionar ${l.name}`} checked={selection.selected.includes(l.id)} disabled={selection.busy || l.isDefault} onCheckedChange={checked => selection.toggle(l, checked === true)} />
                 <div className={rowMainClass}>
                   {editing?.id === l.id ? (
                     <div className="row">

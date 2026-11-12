@@ -33,7 +33,7 @@ export default function CommentsPanel({ anchor, onClose }: { anchor: RefObject<H
         <div className="min-h-0 overflow-y-auto overscroll-contain">
           {q.isError && <ErrorCard error={q.error} onRetry={() => q.refetch()} />}
           {q.isLoading && <Spinner />}
-          {q.data?.length === 0 && <EmptyState compact illustration={null} title="Nenhum comentário recente" description="Comentários e menções nas atividades em que você está envolvido aparecem aqui." />}
+          {q.data?.length === 0 && <EmptyState compact illustration="comments" title="Nenhum comentário recente" description="Comentários e menções nas atividades em que você está envolvido aparecem aqui." />}
           {q.data?.map((c) => (
             <ShadButton
               key={c.id}

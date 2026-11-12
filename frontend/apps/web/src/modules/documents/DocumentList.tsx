@@ -41,7 +41,7 @@ export function DocumentList({ memberName, onOpen, onDownload = onOpen, onEdit, 
             </>
           ),
         },
-        { key: 'link', header: 'Processo/Cliente', render: (d) => <>{d.matter ? <Link to={`/app/matters/${d.matter.id}`} className="text-primary-text hover:underline">{d.matter.title}</Link> : d.consultation?.subject ?? '—'}<Sub>{d.contact?.name ?? ''}</Sub></> },
+        { key: 'link', header: 'Processo/cliente', render: (d) => <>{d.matter ? <Link to={`/app/matters/${d.matter.id}`} className="text-primary-text hover:underline">{d.matter.title}</Link> : d.consultation?.subject ?? '—'}<Sub>{d.contact?.name ?? ''}</Sub></> },
         { key: 'resp', header: 'Responsável', width: COLUMN_WIDTH.person, render: (d) => memberName(d.responsibleId) },
         { key: 'updated', header: 'Última edição', width: COLUMN_WIDTH.dateTime, render: (d) => <Tooltip content={dateTime(d.updatedAt)}><span>{date(d.updatedAt)}</span></Tooltip> },
       ]}

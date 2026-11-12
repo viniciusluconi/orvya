@@ -13,18 +13,17 @@ for (const width of [390, 768, 1366]) {
     const input = page.getByRole('textbox', { name: 'Título', exact: true });
     const select = page.getByRole('combobox', { name: 'Seleção', exact: true });
     const button = page.getByRole('button', { name: 'Adicionar primeira tarefa', exact: true });
-    // Raios da identidade: 8 px nos campos e nos botões, com o canto superior direito do botão em 3 px.
-    for (const control of [input, select]) await expect(control).toHaveCSS('border-radius', '8px');
-    await expect(button).toHaveCSS('border-radius', '8px 3px 8px 8px');
-    // Primária do botão de referência (D-31).
-    await expect(button).toHaveCSS('background-color', await themeColor(page, '--primary-action'));
+    // Raios da identidade: 6 px nos quatro cantos, nos campos e nos botões.
+    for (const control of [input, select, button]) await expect(control).toHaveCSS('border-radius', '6px');
+    // Botão primário em Marinho no tema claro (D-31).
+    await expect(button).toHaveCSS('background-color', await themeColor(page, '--button-primary'));
     await expect(button).toHaveCSS('color', await themeColor(page, '--primary-foreground'));
     await expect(page.locator('body')).toHaveCSS('color', await themeColor(page, '--foreground'));
     for (const control of [input, select, button]) {
       await expect(control).toHaveCSS('height', '36px');
       await expect(control).toHaveCSS('font-size', '14px');
     }
-    await expect(page.getByRole('button', { name: 'Contratar', exact: true })).toHaveCSS('height', '32px');
+    await expect(page.getByRole('button', { name: 'Contratar', exact: true })).toHaveCSS('height', '36px');
     await expect(page.locator('[data-slot="field-label"]').first()).toHaveCSS('font-size', '14px');
     await expect(page.getByRole('heading', { name: 'Botões', exact: true })).toHaveCSS('font-size', '16px');
     await expect(page.locator('[data-slot="card-content"]').first()).toHaveCSS('font-size', '14px');

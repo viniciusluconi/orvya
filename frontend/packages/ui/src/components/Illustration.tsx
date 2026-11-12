@@ -1,58 +1,68 @@
 import {
-  BadgeDollarSign, Banknote, ChartColumn, CircleCheck, Contact, Folder, FileText, History, Inbox, Landmark, ListChecks, Lock, MessagesSquare,
-  Newspaper, Paperclip, Search, Server, Sparkles, SquareKanban, Wallet, Workflow, CalendarDays, type AppIcon,
+  BadgeDollarSign, Banknote, Bell, Calculator, ChartColumn, CircleAlert, CircleCheck, CirclePlay, Contact, Download, FileText, Folder,
+  Funnel, History, Inbox, Landmark, ListChecks, Lock, MessageSquareText, MessagesSquare, Monitor, Newspaper, Paperclip, ReceiptText,
+  Search, Server, Settings, ShieldCheck, Sparkles, SquareKanban, Tag, Users, Wallet, Workflow, CalendarDays, CircleHelp, type AppIcon,
 } from '@orvya/ui/icons';
-import { createContext, useContext, type ReactNode } from 'react';
+import { IllustrationArt, type IllustrationName } from './illustrations';
 import {
   LOGO_PATHS, LOGO_RATIO, LOGO_VIEWBOX, SUPERADMIN_RATIO, SUPERADMIN_SEAL_PATH, SUPERADMIN_STACKED_LOGO_X, SUPERADMIN_STACKED_RATIO,
   SUPERADMIN_STACKED_SEAL_PATH, SUPERADMIN_STACKED_VIEWBOX, SUPERADMIN_VIEWBOX, SYMBOL_PATHS, SYMBOL_VIEWBOX,
 } from './logoPaths';
 
-const symbols: Record<string, AppIcon> = {
+export { IllustrationArt, ILLUSTRATIONS, type IllustrationName } from './illustrations';
+
+/** Ícone da ilustração nos tamanhos pequenos (até 40 px), em que a cena não se lê. */
+const symbols: Record<IllustrationName, AppIcon> = {
   empty: Inbox,
+  inbox: Inbox,
   tasks: ListChecks,
+  'alerts-ok': CircleCheck,
   matters: Folder,
   contacts: Contact,
   calendar: CalendarDays,
   documents: FileText,
   finance: Wallet,
+  money: Banknote,
+  charges: ReceiptText,
+  invoice: ReceiptText,
   consultations: MessagesSquare,
+  comments: MessageSquareText,
+  notifications: Bell,
   publications: Newspaper,
-  'alerts-ok': CircleCheck,
   search: Search,
+  filter: Funnel,
+  'not-found': CircleHelp,
+  error: CircleAlert,
   kanban: SquareKanban,
   workflow: Workflow,
   chart: ChartColumn,
-  money: Banknote,
   appeals: Landmark,
+  bank: Landmark,
   values: BadgeDollarSign,
+  calculations: Calculator,
   attach: Paperclip,
   history: History,
   suggestion: Sparkles,
   lock: Lock,
   server: Server,
   integrations: Workflow,
-  team: Contact,
+  team: Users,
+  devices: Monitor,
+  settings: Settings,
+  portal: ShieldCheck,
+  plans: Sparkles,
+  coupon: Tag,
+  export: Download,
+  support: CircleHelp,
+  videos: CirclePlay,
 };
 
-export type IllustrationName = keyof typeof symbols;
-export type IllustrationAssets = Partial<Record<IllustrationName, string>>;
-const IllustrationContext = createContext<IllustrationAssets | null>(null);
-
-/** O aplicativo escolhe as imagens do usuário sem acoplar o kit UI à autenticação. */
-export function IllustrationProvider({ assets, children }: { assets: IllustrationAssets | null; children: ReactNode }) {
-  return <IllustrationContext.Provider value={assets}>{children}</IllustrationContext.Provider>;
-}
-
-/** Imagens decorativas nos estados vazios; indicadores pequenos preservam os ícones da interface. */
+/**
+ * Ilustração do lugar (estados vazios, suporte, avisos): cena própria em SVG, igual para todas as pessoas, nas cores da
+ * paleta e do tema. Altura `size` e largura 1,5 × `size`; até 40 px vira o ícone correspondente.
+ */
 export function Illustration({ name, size = 160 }: { name: IllustrationName; size?: number }) {
-  const assets = useContext(IllustrationContext);
-  const src = assets?.[name] ?? assets?.empty;
-  if (src && size > 40) return (
-    <img src={src} alt="" aria-hidden="true" loading="lazy" decoding="async"
-      width={Math.round(size * 1.5)} height={size}
-      className="max-w-full object-contain" style={{ width: size * 1.5, height: size }} />
-  );
+  if (size > 40) return <IllustrationArt name={name} width={Math.round(size * 1.5)} height={size} />;
   const Glyph = symbols[name] ?? symbols.empty;
   return <Glyph aria-hidden size={Math.min(size, 32)} />;
 }

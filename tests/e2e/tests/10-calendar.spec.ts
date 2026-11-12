@@ -45,10 +45,8 @@ const themeColor = (variable: string) =>
 async function search(term: string) {
   const box = page.getByRole('textbox', { name: 'Pesquisar atividade' });
   await expect(cal()).toBeVisible();
-  await expect(async () => {
-    if (!(await box.isVisible())) await page.getByRole('button', { name: 'Pesquisar', exact: true }).last().click();
-    await expect(box).toBeVisible({ timeout: 2000 });
-  }).toPass({ timeout: 20_000 });
+  // A busca da Agenda fica sempre visível (campo de 240 px, sem expandir).
+  await expect(box).toBeVisible();
   await box.fill(term);
 }
 

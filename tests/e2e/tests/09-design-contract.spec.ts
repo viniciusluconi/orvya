@@ -10,7 +10,7 @@ test('tokens de layout exportados seguem a escala vigente (D-24) e a largura da 
   const value = (name: string) => page.evaluate((token) => getComputedStyle(document.documentElement).getPropertyValue(token).trim(), name);
   expect(await value('--control-h-md')).toBe('36px');
   expect(await value('--control-h-lg')).toBe('40px');
-  expect(await value('--size-sidebar-w')).toBe('256px');
+  expect(await value('--size-sidebar-w')).toBe('260px');
 });
 
 test('contador vermelho atinge AA e notificações seguem o tema do app, não o do sistema', async ({ page }, info) => {

@@ -1,0 +1,19 @@
+/* Ícones Lucide 1.72.0 (licença ISC) em SVG. A caixa segue --icon-size (ou utilitários size-*); o desenho ocupa a caixa,
+   centralizado, com o traço proporcional ao tamanho. */
+.app-icon {
+  display: inline-flex;
+  width: var(--icon-size, 24px);
+  height: var(--icon-size, 24px);
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  user-select: none;
+}
+/* O desenho sempre ocupa a caixa: o tamanho do ícone vem só da caixa (size, --icon-size ou size-*). */
+.app-icon > svg {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  flex-shrink: 0;
+}

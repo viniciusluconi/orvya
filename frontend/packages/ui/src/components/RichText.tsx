@@ -90,7 +90,7 @@ export function RichTextEditor({ value, onChange, placeholder = 'Digite seu text
       data-invalid={aria['aria-invalid'] ? true : undefined}
       className="h-auto min-w-0 max-w-full flex-col items-stretch"
     >
-      <InputGroupAddon align="block-start"><div ref={linkAnchor} role="toolbar" aria-label="Formatação do texto" className="flex flex-wrap items-center gap-1 [&_button_[data-symbol]]:size-5!">
+      <InputGroupAddon align="block-start"><div ref={linkAnchor} role="toolbar" aria-label="Formatação do texto" className="flex flex-wrap items-center gap-1 [&_button_[data-symbol]]:size-4!">
         <ToggleGroup type="multiple" size="sm" rovingFocus={false} value={marks} onValueChange={(next) => (['bold', 'italic', 'underline'] as const).forEach((mark) => { if (next.includes(mark) !== marks.includes(mark)) toggleMark(mark); })}>
           <Tooltip content="Negrito"><ToggleGroupItem value="bold" aria-label="Negrito"><Bold /></ToggleGroupItem></Tooltip>
           <Tooltip content="Itálico"><ToggleGroupItem value="italic" aria-label="Itálico"><Italic /></ToggleGroupItem></Tooltip>

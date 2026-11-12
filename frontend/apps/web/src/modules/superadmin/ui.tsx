@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
-import { Icon, ProgressBar, useDraftGuard, Button, Modal, ExpandableSearch, useToast, type Column, type ToastId, type ToastResult } from '@orvya/ui';
+import { Icon, ProgressBar, useDraftGuard, Button, Modal, SearchBox, useToast, type Column, type ToastId, type ToastResult } from '@orvya/ui';
 import { DataTable, TablePagination, type DataColumn } from './kit';
 import { officePath, type OfficeTab } from './paths';
 import { hasPlatformArea, hasPlatformPermission } from '@orvya/shared';
@@ -343,15 +343,15 @@ export function apiQuery(values: Record<string, string | undefined>) {
   return Object.fromEntries(Object.entries(values).filter(([, v]) => v !== undefined && v !== '')) as Record<string, string>;
 }
 
-/** Pesquisa expansível com rascunho para filtros aplicados por Enter ou ao sair do campo. */
-export function FilterSearchInput({ value = '', onChange, onCommit, ...props }: Omit<React.ComponentProps<typeof ExpandableSearch>, 'value' | 'onChange' | 'onClear'> & {
+/** Pesquisa com rascunho para filtros aplicados por Enter ou ao sair do campo. */
+export function FilterSearchInput({ value = '', onChange, onCommit, ...props }: Omit<React.ComponentProps<typeof SearchBox>, 'value' | 'onChange' | 'onClear'> & {
   value?: string;
   onChange?: (value: string) => void;
   onCommit?: (value: string) => void;
 }) {
   const [draft, setDraft] = useState(value);
   useEffect(() => setDraft(value), [value]);
-  return <ExpandableSearch {...props} value={draft}
+  return <SearchBox {...props} value={draft}
     onChange={(next) => { setDraft(next); onChange?.(next); }}
     onClear={() => { setDraft(''); onChange?.(''); onCommit?.(''); }}
     onKeyDown={(event) => { props.onKeyDown?.(event); if (event.key === 'Enter' && !event.defaultPrevented) onCommit?.(draft); }}

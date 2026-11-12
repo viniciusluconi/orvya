@@ -1,4 +1,4 @@
-import { ExpandableSearch } from '@orvya/ui';
+import { SearchBox } from '@orvya/ui';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Banner, Card, DescriptionList, Pagination, Table, type Column, COLUMN_WIDTH } from '@orvya/ui';
@@ -107,7 +107,7 @@ export default function CoveragePage() {
             />
           </Card>
           <Card title="Matriz de capacidades">
-            <ExpandableSearch inputLabel="Buscar tribunal" value={search} onChange={(value) => {
+            <SearchBox inputLabel="Buscar tribunal" value={search} onChange={(value) => {
                   setSearch(value);
                   setPage(1);
                 }} />

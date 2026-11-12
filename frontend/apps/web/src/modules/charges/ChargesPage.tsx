@@ -23,7 +23,7 @@ export default function ChargesPage() {
     return (
       <>
         <PageHeader title="Cobranças" />
-        <EmptyState illustration="finance" title="Acesso restrito" description="Você não tem permissão para acessar as cobranças. Solicite ao administrador do escritório." />
+        <EmptyState illustration="lock" title="Acesso restrito" description="Você não tem permissão para acessar as cobranças. Solicite ao administrador do escritório." />
       </>
     );
   return (
@@ -38,7 +38,7 @@ export default function ChargesPage() {
           <ChargesTab accounts={credentialed} creating={creating} onCreatingChange={setCreating} />
         ) : (
           <EmptyState
-            illustration="finance"
+            illustration="charges"
             title="Credencie uma conta para usar as cobranças"
             description="As cobranças ficam disponíveis quando uma conta financeira ativa está conectada a um provedor de cobrança (Asaas ou Efí Bank). Depois disso, emita boletos, Pix, carnês e cobranças por cartão e acompanhe a situação de cada uma."
             action={<Button disabled={perms.readOnly} onClick={() => navigate('/app/financial/settings?section=accounts')}>Credenciar uma conta</Button>}

@@ -1,4 +1,4 @@
-import { ExpandableSearch } from '@orvya/ui';
+import { SearchBox } from '@orvya/ui';
 import { collectNumberedResults, runIdBatches } from '@/lib/bulkSelection';
 import { useAllResultsSelection } from '@/lib/useAllResultsSelection';
 import { ErrorCard } from '@/components/ErrorCard';
@@ -240,7 +240,7 @@ export function ChargesList({ accountId, filters, onFilters, creating, setCreati
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <ExpandableSearch inputLabel="Procurar cobranças" value={q} onChange={(value) => setQ(value)} />
+            <SearchBox inputLabel="Procurar cobranças" value={q} onChange={(value) => setQ(value)} />
             <ListFiltersButton value={filters} onChange={onFilters} billingTypes={billingTypes} sources={efi} />
             {efi ? (
               <span className="flex items-center gap-1 text-sm text-muted-foreground">
@@ -354,9 +354,9 @@ export function ChargesList({ accountId, filters, onFilters, creating, setCreati
           )}
           empty={
             firstEmpty ? (
-              <EmptyState compact illustration="finance" title="Nenhuma cobrança neste período" description="Emita boletos, Pix e cobranças por cartão para os seus clientes direto pelo Orvya." action={<Button icon={<Icon name="add" size={16} />} onClick={() => setCreating(true)}>Adicionar cobrança</Button>} />
+              <EmptyState compact illustration="charges" title="Nenhuma cobrança neste período" description="Emita boletos, Pix e cobranças por cartão para os seus clientes direto pelo Orvya." action={<Button icon={<Icon name="add" size={16} />} onClick={() => setCreating(true)}>Adicionar cobrança</Button>} />
             ) : (
-              <EmptyState compact illustration={null} title="Nenhuma cobrança encontrada" description="Verifique a busca e os filtros selecionados." />
+              <EmptyState compact illustration="filter" title="Nenhuma cobrança encontrada" description="Verifique a busca e os filtros selecionados." />
             )
           }
         />

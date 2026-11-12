@@ -71,7 +71,7 @@ export function MembersTab({ t }: { t: TenantDetail }) {
               <Dropdown
                 align="end"
                 trigger={(p) => (
-                  <Button variant="ghost" aria-label="Ações do usuário" title="Ações do usuário" {...p} size="icon">
+                  <Button variant="ghost" aria-label="Ações do usuário" title="Ações do usuário" {...p} size="icon-sm">
                     <Icon name="more_vert" size={16} />
                   </Button>
                 )}

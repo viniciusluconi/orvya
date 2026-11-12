@@ -71,7 +71,7 @@ export default function CalculationsPage() {
   const columns: Column<Item>[] = [
     {
       key: 'description',
-      header: 'DESCRIÇÃO',
+      header: 'Descrição',
       render: (r) => (
         <span className={titleCell}>
           <strong>{r.description || 'Cálculo sem descrição'}</strong>
@@ -79,9 +79,9 @@ export default function CalculationsPage() {
         </span>
       ),
     },
-    { key: 'status', header: 'SITUAÇÃO', width: COLUMN_WIDTH.status, render: (r) => <Badge tone={STATUS_TONE[r.status] ?? 'neutral'}>{STATUS[r.status] ?? r.status}</Badge> },
-    { key: 'updateDate', header: 'DATA DE ATUALIZAÇÃO', width: COLUMN_WIDTH.date, render: (r) => r.updateDate.slice(0, 10).split('-').reverse().join('/') },
-    { key: 'total', header: 'TOTAL', width: COLUMN_WIDTH.money, align: 'right', render: (r) => <span className="whitespace-nowrap tabular-nums">{brl(r.grandTotalDisplay)}</span> },
+    { key: 'status', header: 'Situação', width: COLUMN_WIDTH.status, render: (r) => <Badge tone={STATUS_TONE[r.status] ?? 'neutral'}>{STATUS[r.status] ?? r.status}</Badge> },
+    { key: 'updateDate', header: 'Data de atualização', width: COLUMN_WIDTH.date, render: (r) => r.updateDate.slice(0, 10).split('-').reverse().join('/') },
+    { key: 'total', header: 'Total', width: COLUMN_WIDTH.money, align: 'right', render: (r) => <span className="whitespace-nowrap tabular-nums">{brl(r.grandTotalDisplay)}</span> },
   ];
 
   return (
@@ -93,7 +93,7 @@ export default function CalculationsPage() {
 
       {moduleEmpty && !filtering ? (
         <EmptyState
-          illustration="values"
+          illustration="calculations"
           title="Faça cálculos de débitos no Orvya"
           description="Corrija valores com índices oficiais, aplique juros e gere a memória de cálculo para anexar aos processos."
           action={addButton}
@@ -151,7 +151,7 @@ export default function CalculationsPage() {
             error={query.isError ? <ErrorCard error={query.error} onRetry={() => query.refetch()} /> : undefined}
             onRowClick={(r) => navigate(`/app/calculos/${r.id}`)}
             getRowLabel={(r) => r.description || 'Cálculo sem descrição'}
-            empty={<EmptyState compact illustration="search" title="Nenhum cálculo encontrado" description="Verifique os filtros selecionados." />}
+            empty={<EmptyState compact illustration="filter" title="Nenhum cálculo encontrado" description="Verifique os filtros selecionados." />}
           />
           <Pagination {...pagination} />
         </>

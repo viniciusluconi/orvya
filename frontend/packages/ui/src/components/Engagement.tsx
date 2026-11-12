@@ -222,9 +222,9 @@ export function ChecklistWidget({
 }
 
 /** Link "+ Adicionar …" usado em campos repetíveis. */
-export function AddLink({ children, onClick }: { children: ReactNode; onClick: () => void }) {
+export function AddLink({ children, onClick, disabled }: { children: ReactNode; onClick: () => void; disabled?: boolean }) {
   return (
-    <Button type="button" variant="link" className="" onClick={onClick}>
+    <Button type="button" variant="link" className="" onClick={onClick} disabled={disabled}>
       <Plus aria-hidden />
       {children}
     </Button>
@@ -256,7 +256,7 @@ export function RepeatableRows<T>({
             <Button
               type="button"
               variant="ghost"
-              size="icon"
+              size="icon-sm"
               aria-label="Remover linha"
               className=""
               onClick={() => onChange(items.filter((_, j) => j !== i))}

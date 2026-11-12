@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, expect, it } from 'vitest';
-import { MoneyInput } from '@orvya/ui';
+import { MaskedInput, masks, MoneyInput, pastedMoneyToDecimal, PercentInput } from '@orvya/ui';
 
 afterEach(cleanup);
 function Harness({ initial, allowNegative }: { initial: string | null; allowNegative?: boolean }) {
@@ -26,4 +26,64 @@ it('continua sem sinal nos campos que só aceitam valores positivos', () => {
   fireEvent.change(input, { target: { value: '-1234' } });
   expect(input.value).toBe('12,34');
   expect(screen.getByText('12.34')).toBeTruthy();
+});
+
+it('mostra "R$" à frente dos valores e "%" nos percentuais', () => {
+  render(<><MoneyInput aria-label="Valor da causa" value="1500" onChange={() => undefined} /><PercentInput aria-label="Multa" value="2" onChange={() => undefined} /></>);
+  const money = screen.getByRole('textbox', { name: 'Valor da causa' }) as HTMLInputElement;
+  expect(money.value).toBe('1.500,00');
+  expect(money.closest('[data-slot="input-group"]')?.textContent).toBe('R$');
+  const percent = screen.getByRole('textbox', { name: 'Multa' }) as HTMLInputElement;
+  expect(percent.value).toBe('2,00');
+  expect(percent.closest('[data-slot="input-group"]')?.textContent).toBe('%');
+});
+
+it('o valor colado sobre o campo vale como reais, não como centavos', () => {
+  render(<Harness initial={null} />);
+  const input = screen.getByRole('textbox', { name: 'Valor' }) as HTMLInputElement;
+  fireEvent.paste(input, { clipboardData: { getData: () => '1500' } });
+  expect(input.value).toBe('1.500,00');
+  expect(screen.getByText('1500.00')).toBeTruthy();
+  input.setSelectionRange(0, input.value.length);
+  fireEvent.paste(input, { clipboardData: { getData: () => 'R$ 1.234,5' } });
+  expect(input.value).toBe('1.234,50');
+  expect(screen.getByText('1234.50')).toBeTruthy();
+});
+
+it('cola valor negativo só nos campos que aceitam sinal', () => {
+  render(<Harness initial={null} allowNegative />);
+  const input = screen.getByRole('textbox', { name: 'Valor' }) as HTMLInputElement;
+  fireEvent.paste(input, { clipboardData: { getData: () => '-250' } });
+  expect(input.value).toBe('-250,00');
+  expect(screen.getByText('-250.00')).toBeTruthy();
+});
+
+it('interpreta separadores de milhar e decimais ao colar', () => {
+  expect(pastedMoneyToDecimal('1500')).toBe('1500.00');
+  expect(pastedMoneyToDecimal('1.500')).toBe('1500.00');
+  expect(pastedMoneyToDecimal('1.500,5')).toBe('1500.50');
+  expect(pastedMoneyToDecimal('1500.50')).toBe('1500.50');
+  expect(pastedMoneyToDecimal('1,234.56')).toBe('1234.56');
+  expect(pastedMoneyToDecimal('1.234.567')).toBe('1234567.00');
+  expect(pastedMoneyToDecimal('R$ 0,99')).toBe('0.99');
+  expect(pastedMoneyToDecimal('-80,00')).toBe('80.00');
+  expect(pastedMoneyToDecimal('-80,00', true)).toBe('-80.00');
+  expect(pastedMoneyToDecimal('sem número')).toBeNull();
+});
+
+it('telefone, CEP, CPF e CNPJ formatam ao digitar ou colar', () => {
+  expect(masks.phone('4599998888')).toBe('(45) 9999-8888');
+  expect(masks.phone('45999998888')).toBe('(45) 99999-8888');
+  expect(masks.phone('+55 45 99999-8888')).toBe('(45) 99999-8888');
+  expect(masks.phone('045 3333-4444')).toBe('(45) 3333-4444');
+  expect(masks.phone('(55) 99999-8888')).toBe('(55) 99999-8888');
+  expect(masks.cep('85800000')).toBe('85800-000');
+  expect(masks.cpf('12345678909')).toBe('123.456.789-09');
+  expect(masks.cnpj('11222333000181')).toBe('11.222.333/0001-81');
+  expect(masks.cpfCnpj('11.222.333/0001-81')).toBe('11.222.333/0001-81');
+});
+
+it('exibe com pontuação o documento gravado só com dígitos', () => {
+  render(<MaskedInput aria-label="CPF" mask="cpf" value="12345678909" onChange={() => undefined} />);
+  expect((screen.getByRole('textbox', { name: 'CPF' }) as HTMLInputElement).value).toBe('123.456.789-09');
 });

@@ -12,7 +12,7 @@ import {
   type ComponentProps,
 } from 'react';
 import { EyeIcon, EyeOffIcon } from '@orvya/ui/icons';
-import { ExpandableSearch } from './ExpandableSearch';
+import { SearchBox } from './SearchBox';
 import { cn } from '@orvya/ui/lib/utils';
 import {
   Field as FieldRoot,
@@ -241,7 +241,7 @@ export function SearchField({
     >
       {filters}
       {actions}
-      <ExpandableSearch type="search" {...props} inputLabel={inputLabel} onClear={onClear} />
+      <SearchBox type="search" {...props} inputLabel={inputLabel} onClear={onClear} />
     </div>
   );
 }
@@ -274,17 +274,20 @@ export const Select = forwardRef<
   );
 });
 
-/** Composição de Checkbox + Label do shadcn, com a API de estado do Radix. */
+/**
+ * Composição de Checkbox + Label do shadcn, com a API de estado do Radix. Há um único tamanho, o das listas e tabelas,
+ * em formulários, filtros e seleção de linhas.
+ */
 export const Checkbox = forwardRef<
   HTMLButtonElement,
-  ComponentProps<typeof CheckboxRoot> & { label?: ReactNode; indeterminate?: boolean; size?: 'default' | 'lg' }
->(function Checkbox({ label, className, disabled, indeterminate, checked, size = 'default', ...rest }, ref) {
+  ComponentProps<typeof CheckboxRoot> & { label?: ReactNode; indeterminate?: boolean }
+>(function Checkbox({ label, className, disabled, indeterminate, checked, ...rest }, ref) {
   const autoId = useId();
   const id = rest.id ?? autoId;
   const aria = useFieldControl(rest);
   return (
     <div className={cn('flex items-center gap-2', className)}>
-      <CheckboxRoot {...aria} {...rest} className={size === 'lg' ? 'size-5' : undefined} aria-labelledby={rest['aria-labelledby'] ?? (label ? undefined : aria['aria-labelledby'])} id={id} ref={ref} disabled={disabled} checked={indeterminate ? 'indeterminate' : checked} />
+      <CheckboxRoot {...aria} {...rest} aria-labelledby={rest['aria-labelledby'] ?? (label ? undefined : aria['aria-labelledby'])} id={id} ref={ref} disabled={disabled} checked={indeterminate ? 'indeterminate' : checked} />
       {label && <Label htmlFor={id} className="cursor-pointer font-normal leading-snug peer-disabled:cursor-not-allowed peer-disabled:opacity-50">{label}</Label>}
     </div>
   );

@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
-  Icon, Button, Card, DescriptionList, Field, FormRow, IconButton, MaskedInput, Modal, RadioGroup, RepeatableRows, Select, Skeleton, Textarea, TextInput, useConfirm, useToast,
+  Icon, Button, Card, DescriptionList, Field, FormRow, IconButton, MaskedInput, Modal, MoneyInput, RadioGroup, RepeatableRows, Select, Skeleton, Textarea, TextInput, useConfirm, useToast,
 } from '@orvya/ui';
 import { billingSettingsSchema, formatBRL, formatCpfCnpj, officeSchema, onlyDigits, UFS } from '@orvya/shared';
 import type { z } from 'zod';
@@ -24,7 +24,8 @@ interface Office {
   phone: string | null;
   website: string | null;
   address: { zipCode?: string; street?: string; number?: string; district?: string; complement?: string | null; city?: string; state?: string; country?: string } | null;
-  practiceAreas: string[];
+  /** Pode vir nulo em escritórios criados sem áreas de atuação. */
+  practiceAreas: string[] | null;
 }
 interface Billing {
   nextInvoiceNumber: number;
@@ -84,7 +85,7 @@ export default function OfficeTab() {
               ['CPF/CNPJ', o.document ? formatCpfCnpj(o.document) : null],
               ['CCM', o.ccm],
               ['OAB', o.oabNumber],
-              ['Área de atuação', o.practiceAreas.join(', ')],
+              ['Área de atuação', o.practiceAreas?.length ? o.practiceAreas.join(', ') : null],
             ]}
           />
         )}
@@ -162,7 +163,7 @@ function OfficeModal({ office, onClose }: { office: Office; onClose: () => void 
   const refreshMe = useRefreshMe();
   const a = office.address ?? {};
   const [addr, setAddr] = useState({ zipCode: a.zipCode ?? '', street: a.street ?? '', number: a.number ?? '', district: a.district ?? '', complement: a.complement ?? '', city: a.city ?? '', state: a.state ?? '', country: a.country ?? 'Brasil' });
-  const [areas, setAreas] = useState(office.practiceAreas.join(', '));
+  const [areas, setAreas] = useState((office.practiceAreas ?? []).join(', '));
   const { register, control, handleSubmit, setError, formState, watch } = useForm<OfficeFV>({
     resolver: zodResolver(officeSchema),
     defaultValues: { name: office.name, document: office.document ?? '', oabNumber: office.oabNumber ?? '', ccm: office.ccm ?? '', email: office.email ?? '', phone: office.phone ?? '', website: office.website ?? '' },
@@ -339,8 +340,8 @@ function BillingModal({ billing, onClose }: { billing: Billing; onClose: () => v
                   <Field label="%" required error={err(`taxes.${i}.pct`)}>
                     <TextInput aria-label="Percentual" inputMode="decimal" value={String(t.pct)} onChange={(e) => up({ ...t, pct: e.target.value.replace(',', '.') })} invalid={!!err(`taxes.${i}.pct`)} />
                   </Field>
-                  <Field label="Mín. retenção (R$)" required error={err(`taxes.${i}.minRetention`)}>
-                    <TextInput aria-label="Mínimo de retenção" inputMode="decimal" value={String(t.minRetention)} onChange={(e) => up({ ...t, minRetention: e.target.value.replace(',', '.') })} invalid={!!err(`taxes.${i}.minRetention`)} />
+                  <Field label="Mín. retenção" required error={err(`taxes.${i}.minRetention`)}>
+                    <MoneyInput aria-label="Mínimo de retenção" value={t.minRetention === '' ? null : String(t.minRetention)} onChange={(v) => up({ ...t, minRetention: v ?? '' })} invalid={!!err(`taxes.${i}.minRetention`)} />
                   </Field>
                 </div>
               )}

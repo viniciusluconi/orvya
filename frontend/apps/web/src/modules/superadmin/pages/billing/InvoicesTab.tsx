@@ -160,7 +160,7 @@ export function InvoicesTab() {
             <Dropdown
               align="end"
               trigger={(p) => (
-                <Button variant="ghost" aria-label="Mais ações" {...p} size="icon">
+                <Button variant="ghost" aria-label="Mais ações" {...p} size="icon-sm">
                   <Icon name="more_vert" size={16} />
                 </Button>
               )}

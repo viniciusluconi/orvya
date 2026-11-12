@@ -1,4 +1,4 @@
-/* Preset shadcn b1ZzrZtU8 com Font Awesome Free 5.15.4 e a identidade visual Orvya v1.0: Inter Variable e Outfit Variable. */
+/* Preset shadcn b1ZzrZtU8 com ícones Lucide 1.72.0 e a identidade visual Orvya v1.0: Inter Variable e Outfit Variable. */
 @layer theme, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/preflight.css' layer(base);
@@ -11,7 +11,8 @@
 @import "@fontsource-variable/inter/wght-italic.css";
 @import "@fontsource-variable/outfit";
 
-@import "../../../../packages/ui/fontawesome.css" layer(components);
+@import "../../../../packages/ui/icons.css" layer(components);
+@import "../../../../packages/ui/illustrations.css" layer(components);
 
 /* Componentes shadcn e composições do design system ficam em packages/ui. */
 @source '../../../../packages/ui/src';
@@ -260,13 +261,11 @@
  * contraste AA com texto branco (5,8:1). Texto em Marinho (16,2:1) e secundário em Grafite (6,2:1).
  */
 :root {
-  /* Raios: 8 px nos controles e 10 px nas superfícies. O canto superior direito dos botões é menor (3 px), como a
-     abertura do símbolo. */
+  /* Raios iguais nos quatro cantos: 6 px nos controles (botões, filtros e campos) e 10 px nas superfícies. */
   --radius-base: 8px;
   --radius-increment: 0px;
   --control-radius-reduction: 0px;
   --radius: 10px;
-  --radius-notch: 3px;
   --background: oklch(1 0 0);
   --foreground: var(--identity-navy);
   --card: oklch(1 0 0);
@@ -280,6 +279,12 @@
   --primary-text-hover: var(--identity-primary-text-hover);
   --primary-action: var(--identity-primary-action);
   --primary-active: var(--identity-primary-active);
+  /* Botão primário na cor primária de ação (Azul Profundo), com o hover e o pressionado da escala primária. */
+  --button-primary: var(--primary-action);
+  --button-primary-hover: var(--primary-hover);
+  --button-primary-active: var(--primary-active);
+  /* Sobreposição dos modais, diálogos e painéis: preto puro (o `black` do Tailwind aponta para o Marinho). */
+  --modal-overlay: #000000;
   --primary-soft: var(--identity-primary-soft);
   --primary-soft-foreground: var(--identity-primary-soft-foreground);
   --primary-soft-border: var(--identity-primary-soft-border);
@@ -309,6 +314,8 @@
   --warning: var(--identity-warning);
   --warning-soft: var(--identity-warning-soft);
   --warning-soft-foreground: var(--identity-warning-text);
+  /* Estrela de prioridade das atividades: dourado vivo. */
+  --priority-gold: #F5B000;
   --destructive: var(--identity-danger);
   --destructive-soft: var(--identity-danger-soft);
   --destructive-soft-foreground: var(--identity-danger-text);
@@ -355,10 +362,10 @@
   --radius-md: 8px;
   --radius-lg: var(--radius);
   --radius-xl: 12px;
-  /* Botões, campos e filtros: 8 px; o canto superior direito dos botões usa --radius-notch (`rounded-tr-(--radius-notch)`). */
+  /* Botões, campos e filtros: 4 px nos quatro cantos. */
   --radius-control-sm: 6px;
-  --radius-control-md: 8px;
-  --radius-control-lg: 8px;
+  --radius-control-md: 6px;
+  --radius-control-lg: 6px;
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
@@ -408,6 +415,10 @@
   --color-primary-hover: var(--primary-hover);
   --color-primary-action: var(--primary-action);
   --color-primary-active: var(--primary-active);
+  --color-button-primary: var(--button-primary);
+  --color-button-primary-hover: var(--button-primary-hover);
+  --color-button-primary-active: var(--button-primary-active);
+  --color-modal-overlay: var(--modal-overlay);
   --color-primary-soft: var(--primary-soft);
   --color-primary-soft-foreground: var(--primary-soft-foreground);
   --color-primary-soft-border: var(--primary-soft-border);
@@ -432,6 +443,7 @@
   --color-warning: var(--warning);
   --color-warning-soft: var(--warning-soft);
   --color-warning-soft-foreground: var(--warning-soft-foreground);
+  --color-priority-gold: var(--priority-gold);
   --color-destructive: var(--destructive);
   --color-destructive-soft: var(--destructive-soft);
   --color-destructive-soft-foreground: var(--destructive-soft-foreground);
@@ -509,6 +521,10 @@
   --primary-action: var(--identity-sky);
   --primary-hover: var(--identity-primary-200);
   --primary-active: var(--identity-primary-100);
+  /* No tema escuro o fundo já é Marinho: o botão primário continua em Céu. */
+  --button-primary: var(--primary-action);
+  --button-primary-hover: var(--primary-hover);
+  --button-primary-active: var(--primary-active);
   --primary-text: var(--identity-primary-dark-text);
   --primary-text-hover: var(--identity-primary-dark-text-hover);
   --primary-soft: var(--identity-primary-dark-soft);
@@ -536,6 +552,7 @@
   --warning: var(--identity-amber-300);
   --warning-soft: color-mix(in srgb, var(--identity-warning) 26%, var(--card));
   --warning-soft-foreground: var(--identity-amber-200);
+  --priority-gold: #FFC21A;
   --destructive: var(--identity-red-300);
   --destructive-soft: color-mix(in srgb, var(--identity-danger) 26%, var(--card));
   --destructive-soft-foreground: var(--identity-red-200);

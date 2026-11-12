@@ -121,7 +121,7 @@ export default function AlertsPage() {
       {q.isError ? <ErrorCard error={q.error} onRetry={() => q.refetch()} /> : q.isLoading ? (
         <Skeleton height={64} count={5} />
       ) : !items.length ? (
-        <EmptyState illustration="tasks" title={emptyTitle(tab, status)} description={status === 'UNREAD' ? 'Novas notificações aparecerão aqui quando estiverem disponíveis.' : 'As notificações marcadas como lidas aparecerão aqui.'} />
+        <EmptyState illustration="notifications" title={emptyTitle(tab, status)} description={status === 'UNREAD' ? 'Novas notificações aparecerão aqui quando estiverem disponíveis.' : 'As notificações marcadas como lidas aparecerão aqui.'} />
       ) : (
         <>
           {selection.bar}
@@ -129,7 +129,7 @@ export default function AlertsPage() {
           <ul className="m-0 list-none border-t border-border p-0">
             {items.map((a) => (
               <li key={a.id} data-unread={!a.readAt || undefined} className={cn('group/alert flex min-h-[var(--size-table-row-h)] min-w-0 items-start gap-3 border-b border-border px-[var(--size-list-inset)] py-3 hover:bg-list-hover', !a.readAt && 'bg-list-selected')}>
-                <div className="pt-2"><Checkbox size="lg" aria-label={`Selecionar ${a.title}`} checked={selection.selected.includes(a.id)} disabled={selection.busy} onCheckedChange={checked => selection.toggle(a, checked === true)} /></div>
+                <div className="pt-2"><Checkbox aria-label={`Selecionar ${a.title}`} checked={selection.selected.includes(a.id)} disabled={selection.busy} onCheckedChange={checked => selection.toggle(a, checked === true)} /></div>
                 <span className="inline-flex size-9 flex-none items-center justify-center rounded-full bg-muted text-muted-foreground group-data-[unread]/alert:bg-accent group-data-[unread]/alert:text-primary-text" aria-hidden>{ICON[a.category] ?? ICON.OTHER}</span>
                 <div className="min-w-0 flex-1">
                 <ShadButton variant="ghost" className="h-auto w-full min-w-0 flex-1 flex-col items-stretch justify-start gap-1 px-1 py-0 text-left whitespace-normal hover:bg-transparent" onClick={() => openAlert(a)}>

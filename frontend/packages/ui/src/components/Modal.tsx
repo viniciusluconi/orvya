@@ -79,21 +79,21 @@ export function Modal({ open, onClose, requestClose, title, description, headerE
           void close('backdrop');
         }}
       >
-        <Header className={cn("flex min-w-0 shrink-0 flex-row items-start justify-between gap-3 p-4 text-left sm:px-6", dividers && "border-b")}>
+        <Header className={cn("flex min-w-0 shrink-0 flex-row items-start justify-between gap-3 p-4 text-left sm:pl-6", dividers && "border-b")}>
           <div className="min-w-0 flex-[1_1_12rem] self-center space-y-2">
             <Title className={cn('leading-snug [overflow-wrap:anywhere]', !title && 'sr-only', smallTitle && 'text-base')}>{title ?? ariaLabel ?? 'Detalhes'}</Title>
             {description && <Description>{description}</Description>}
             {headerExtra && <div className="flex flex-wrap items-center gap-2">{headerExtra}</div>}
           </div>
-          {/* Ícones das ações do cabeçalho sempre em 20px, qualquer que seja o tamanho passado pelo módulo. */}
-          <div data-slot="modal-header-actions" className="ml-auto flex min-h-8 max-w-full shrink-0 items-center justify-end gap-2 pr-10 [&_:is(svg,[data-symbol])]:size-5!">
+          {/* Ações do cabeçalho e o "x" na mesma linha, com caixas de 36 px e ícones de 20 px: o "x" fica a 16 px do topo e
+              da lateral direita (24 px até o desenho), centralizado com as demais ações. */}
+          <div data-slot="modal-header-actions" className="ml-auto flex min-h-9 max-w-full shrink-0 items-center justify-end gap-2 [&_:is(svg,[data-symbol])]:size-5!">
             {headerActions}
+            {dismissible && <Button type="button" variant="ghost" size="icon-sm" className={closeButtonClass} aria-label="Fechar" onClick={() => void close('close-button')}><XIcon className="size-5!" /></Button>}
           </div>
         </Header>
         <div ref={body} tabIndex={-1} data-slot="modal-body" className={cn('min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-4 outline-none sm:p-6 [overflow-wrap:anywhere] [&>*]:min-w-0 [&>*]:max-w-full', unpadded && 'p-0 sm:p-0')}>{children}</div>
         {footer && <Footer className={cn("shrink-0 flex-row flex-wrap items-center justify-end gap-2 px-4 py-4 sm:px-6 [&>*]:min-w-0 [&>*]:max-w-full max-sm:[&>button]:flex-1", dividers && "border-t")}>{footer}</Footer>}
-        {/* Área de alvo compartilhada de 32px; ícone de 20px. */}
-        {dismissible && <Button type="button" variant="ghost" size="icon-sm" className={cn(closeButtonClass, 'absolute top-4 right-4 sm:right-6')} aria-label="Fechar" onClick={() => void close('close-button')}><XIcon className="size-5!" /></Button>}
       </Content>
     </Root>
   );

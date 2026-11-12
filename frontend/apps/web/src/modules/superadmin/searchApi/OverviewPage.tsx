@@ -1,4 +1,4 @@
-import { ExpandableSearch } from '@orvya/ui';
+import { SearchBox } from '@orvya/ui';
 import { useState } from 'react';
 import { useQueryFilters } from '../ui';
 import { Link } from 'react-router-dom';
@@ -101,7 +101,7 @@ export default function OverviewPage() {
               <span>{q.data.summary.unverified} não verificados</span>
             </div>
             <Toolbar className="items-end">
-              <ExpandableSearch inputLabel="Buscar tribunal" value={search} onChange={(value) => {
+              <SearchBox inputLabel="Buscar tribunal" value={search} onChange={(value) => {
                     setSearch(value);
                           }} />
               <Field label="Segmento">
@@ -152,7 +152,7 @@ export default function OverviewPage() {
                 <Pagination page={page} pageSize={pageSize} total={rows.length} onPage={setPage} onPageSize={(size) => { setPageSize(size); f.set({ page: '1' }, false); }} />
               </>
             ) : (
-              <EmptyState compact illustration="search" title="Nenhum tribunal corresponde aos filtros" />
+              <EmptyState compact illustration="filter" title="Nenhum tribunal corresponde aos filtros" />
             )}
             <p>
               2Captcha:{' '}

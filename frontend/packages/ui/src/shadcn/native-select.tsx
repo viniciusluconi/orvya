@@ -4,12 +4,12 @@ import { cn } from 'cn';
 import { Popover, PopoverAnchor, PopoverContent } from './popover';
 
 type NativeSelectProps = Omit<React.ComponentProps<'select'>, 'size'> & {
-  size?: 'sm' | 'default';
+  size?: 'sm';
 };
 type Choice = { value: string; label: string; disabled: boolean; group?: string };
 
 /** Mantém o select e sua API de formulário; a lista aberta usa o mesmo popover dos demais controles. */
-function NativeSelect({ className, size = 'default', ref, children, onChange, onKeyDown, onPointerDown, onMouseDown, onClick, onBlur, ...props }: NativeSelectProps) {
+function NativeSelect({ className, size = 'sm', ref, children, onChange, onKeyDown, onPointerDown, onMouseDown, onClick, onBlur, ...props }: NativeSelectProps) {
   const control = React.useRef<HTMLSelectElement>(null);
   React.useImperativeHandle(ref, () => control.current!, []);
   const list = React.useRef<HTMLDivElement>(null);
@@ -76,7 +76,7 @@ function NativeSelect({ className, size = 'default', ref, children, onChange, on
             aria-expanded={open}
             aria-controls={open ? id : undefined}
             aria-activedescendant={open && active >= 0 ? `${id}-${active}` : undefined}
-            className="h-9 w-full min-w-0 appearance-none rounded-control-md border border-input bg-background py-1 pr-8 pl-3 text-sm transition-colors outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:cursor-not-allowed aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 data-[size=sm]:h-8 dark:bg-muted dark:hover:bg-filter-hover dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40"
+            className="h-9 w-full min-w-0 appearance-none rounded-control-md border border-input bg-background py-1 pr-8 pl-3 text-sm transition-colors outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:cursor-not-allowed aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:bg-muted dark:hover:bg-filter-hover dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40"
             onChange={(event) => { onChange?.(event); if (open) setActive(event.currentTarget.selectedIndex); }}
             onPointerDown={(event) => {
               onPointerDown?.(event);

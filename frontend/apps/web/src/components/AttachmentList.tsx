@@ -18,7 +18,7 @@ export function AttachmentList<T extends { id: string; name: string }>({ files, 
     {!!bulkActions?.length && <>{selection.bar}<div className="mb-2">{selection.pageCheckbox}</div></>}
     <ul aria-label="Documentos anexados" className="m-0 flex w-full min-w-0 list-none flex-col p-0">
     {files.map((file) => <li key={file.id} className="group/row flex min-w-0 items-center gap-2 border-b border-border px-[var(--size-list-inset)] py-1 focus-within:bg-list-hover hover:bg-list-hover">
-      {!!bulkActions?.length && <Checkbox size="lg" aria-label={`Selecionar ${file.name}`} checked={selection.selected.includes(file.id)} disabled={disabled || selection.busy} onCheckedChange={checked => selection.toggle(file, checked === true)} />}
+      {!!bulkActions?.length && <Checkbox aria-label={`Selecionar ${file.name}`} checked={selection.selected.includes(file.id)} disabled={disabled || selection.busy} onCheckedChange={checked => selection.toggle(file, checked === true)} />}
       <Button variant="ghost" disabled={disabled || selection.busy} className="h-auto min-h-8 min-w-0 flex-1 justify-start px-2 py-1 text-left font-normal whitespace-normal hover:bg-transparent" onClick={() => onDownload(file)}>
         <FileTypeIcon fileName={file.name} /><span className="min-w-0 [overflow-wrap:anywhere]">{file.name}</span>
       </Button>

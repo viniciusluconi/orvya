@@ -1,4 +1,4 @@
-import { ExpandableSearch } from '@orvya/ui';
+import { SearchBox } from '@orvya/ui';
 import { BulkTable as Table } from '@/components/BulkTable';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { ErrorCard } from '@/components/ErrorCard';
@@ -67,7 +67,7 @@ function ToBillList({ onOpen }: { onOpen: (clientId: string) => void }) {
   const rows = (list.data?.items ?? []).filter((r) => !q || r.clientName.toLowerCase().includes(q.toLowerCase()));
   return (
     <>
-      <ExpandableSearch inputLabel="Encontre um faturamento" value={q} onChange={(value) => setQ(value)} />
+      <SearchBox inputLabel="Encontre um faturamento" value={q} onChange={(value) => setQ(value)} />
       <TableCount>Mostrando {rows.length} cliente(s) com despesas e honorários a faturar</TableCount>
       <Table
         caption="A faturar"
@@ -83,7 +83,7 @@ function ToBillList({ onOpen }: { onOpen: (clientId: string) => void }) {
         ]}
         actionsVisibility="always"
         actions={(r) => <Button variant="link" size="sm" onClick={() => onOpen(r.clientId)}>Faturar</Button>}
-        empty={<EmptyState compact illustration="finance" title="Nenhum item a faturar" description="Honorários e despesas de clientes aparecem aqui até serem incluídos em uma fatura." />}
+        empty={<EmptyState compact illustration="invoice" title="Nenhum item a faturar" description="Honorários e despesas de clientes aparecem aqui até serem incluídos em uma fatura." />}
       />
     </>
   );
@@ -154,7 +154,7 @@ function ToBillClientView({ clientId, onBack, onIssued }: { clientId: string; on
           />
         </Card>
       )}
-      {!d.honoraries.length && !d.expenses.length && <EmptyState compact illustration={null} title="Nenhum item a faturar para este cliente" />}
+      {!d.honoraries.length && !d.expenses.length && <EmptyState compact illustration="invoice" title="Nenhum item a faturar para este cliente" />}
       <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 border-t border-border bg-background px-4 py-3">
         <span>
           {count} item(ns) selecionado(s) · <strong>{formatBRL(sum)}</strong> (bruto)
@@ -256,7 +256,7 @@ function IssuedBills({ openId, onOpen, onCloseDetail }: { openId: string | null;
           <div style={{ width: 180 }}>
             <Select aria-label="Situação" value={status} onChange={(e) => setStatus(e.target.value)} options={[{ value: '', label: 'Todas as situações' }, ...Object.entries(BILL_STATUS_LABEL).map(([value, label]) => ({ value, label }))]} />
           </div>
-          <ExpandableSearch inputLabel="Buscar faturas" value={q} onChange={(value) => setQ(value)} />
+          <SearchBox inputLabel="Buscar faturas" value={q} onChange={(value) => setQ(value)} />
         </div>
       </div>
       <TableCount>
@@ -293,7 +293,7 @@ function IssuedBills({ openId, onOpen, onCloseDetail }: { openId: string | null;
           { key: 'value', header: 'Valor', width: COLUMN_WIDTH.money, align: 'right', render: (b) => <>{formatBRL(b.netValue)}{b.netValue !== b.grossValue && <Sub>bruto {formatBRL(b.grossValue)}</Sub>}</> },
           { key: 'status', header: 'Situação', width: COLUMN_WIDTH.status, render: (b) => <span className="row" style={{ gap: 'var(--space-2)' }}><Badge tone={STATUS_TONE[b.status] ?? 'neutral'}>{BILL_STATUS_LABEL[b.status]}</Badge>{b.chargeStatus && <Badge tone="info">Cobrança: {b.chargeStatus}</Badge>}</span> },
         ]}
-        empty={<EmptyState compact illustration={null} title="Nenhuma fatura emitida neste mês" description="Gere faturas a partir da aba A faturar." />}
+        empty={<EmptyState compact illustration="invoice" title="Nenhuma fatura emitida neste mês" description="Gere faturas a partir da aba A faturar." />}
       />
       {bulkSettle && <SettleDialog title="Marcar faturas selecionadas como pagas" onClose={() => { bulkSettle.finish(null); setBulkSettle(null); }} onConfirm={value => { bulkSettle.finish(value); setBulkSettle(null); }} />}
       {openId && <BillDetailModal id={openId} onClose={onCloseDetail} />}
@@ -393,7 +393,7 @@ function BillDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
               { key: 'desc', header: 'Descrição', render: (r) => <>{r.desc}<Sub>{r.matter ?? ''}</Sub></> },
               { key: 'value', header: 'Valor', width: COLUMN_WIDTH.money, align: 'right', render: (r) => formatBRL(r.value) },
             ]}
-            empty={<EmptyState compact illustration={null} title="Os itens desta fatura foram devolvidos para A faturar" />}
+            empty={<EmptyState compact illustration="invoice" title="Os itens desta fatura foram devolvidos para A faturar" />}
           />
           <div className="ml-auto flex max-w-[420px] flex-col gap-1 *:flex *:justify-between *:gap-3 *:tabular-nums">
             <div><strong>Valor bruto</strong><strong>{formatBRL(b.grossValue)}</strong></div>

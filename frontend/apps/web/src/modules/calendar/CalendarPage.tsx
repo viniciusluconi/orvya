@@ -17,7 +17,7 @@ import {
   Checkbox,
   Dropdown,
   EmptyState,
-  ExpandableSearch,
+  SearchBox,
   FilterPanel,
   FilterSection,
   IconButton,
@@ -235,7 +235,7 @@ export default function CalendarPage() {
         />
         <PeopleFilter members={members.filter((m) => m.status === 'ACTIVE')} meId={me.user.id} label={peopleLabel} people={people} roles={roles} onApply={(people, roles) => setParam({ filters: JSON.stringify({ ...applied, people, roles }) })} />
         <TypeFilter label={typeLabel} types={types} status={status} onApply={(types, status) => setParam({ filters: JSON.stringify({ ...applied, types, status }), status: null })} />
-        <ExpandableSearch inputLabel="Pesquisar atividade" value={q} onChange={setQ} />
+        <SearchBox inputLabel="Pesquisar atividade" value={q} onChange={setQ} />
         {overdueMode && (
           <Button variant="link" size="sm" onClick={() => setParam({ status: null })}>
             Limpar filtro de atrasadas

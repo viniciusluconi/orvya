@@ -145,7 +145,7 @@ export function MatterDocumentsTab({
         empty={
           <EmptyState
             compact
-            hideIllustration
+            illustration="documents"
             title="Nenhum documento encontrado"
             description="Adicione um documento ou ajuste os filtros."
           />

@@ -1,15 +1,15 @@
-import { ExpandableSearch } from '@orvya/ui';
+import { SearchBox } from '@orvya/ui';
 import { collectCursorResults, runIdBatches } from '@/lib/bulkSelection';
 import { useAllResultsSelection } from '@/lib/useAllResultsSelection';
 import { Tooltip, COLUMN_WIDTH } from '@orvya/ui';
 import { usePerms } from '@/lib/auth';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useDebounced } from '@/lib/useDebounced';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { usePagedQuery } from '@/lib/usePagedQuery';
-import { Icon, BulkBar, Button, Dropdown, EmptyState, IconButton, PageHeader, Pagination, Sub, Table, TableCount, useConfirm, useToast } from '@orvya/ui';
+import { Icon, BulkBar, Button, Chip, Dropdown, EmptyState, FilterPanel, FilterSection, IconButton, PageHeader, Pagination, Popover, RadioGroup, Sub, Table, TableCount, useConfirm, useToast } from '@orvya/ui';
 import { CONTACT_NOTIFICATION_TYPE_LABEL, type ContactBatchInput } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { ImportModal } from './ImportModal';
@@ -38,17 +38,30 @@ const BATCH_RUNNING: Record<ContactBatchInput['action'], (n: number) => string> 
   SET_CONTACT: (n) => `Definindo ${contactsCount(n)} como ${n === 1 ? 'contato' : 'contatos'}`,
 };
 
-function FilterDropdown({ title, value, options, onChange }: { title: string; value: string; options: { value: string; label: string }[]; onChange: (v: string) => void }) {
-  const current = options.find((o) => o.value === value) ?? options[0];
+/** Filtros da lista num único botão, como em Processos: um painel com as seções, aplicadas juntas. */
+const FILTERS = [
+  { key: 'isClient', title: 'Tipo', options: CLIENT_OPTS },
+  { key: 'notifications', title: 'Notificações', options: NOTIF_OPTS },
+  { key: 'notificationType', title: 'Tipo de notificação', options: NOTIF_TYPE_OPTS },
+] as const;
+type FilterKey = (typeof FILTERS)[number]['key'];
+type FilterValues = Record<FilterKey, string>;
+
+function ContactFilters({ value, onCancel, onApply }: { value: FilterValues; onCancel: () => void; onApply: (next: FilterValues) => void }) {
+  const [draft, setDraft] = useState(value);
   return (
-    <Dropdown
-      trigger={(p) => (
-        <Button variant="filter" iconRight={<Icon name="keyboard_arrow_down" size={20} />} {...p}>
-          {title}: {current.label}
-        </Button>
-      )}
-      items={options.map((o) => ({ label: o.label, onClick: () => onChange(o.value) }))}
-    />
+    <FilterPanel onCancel={onCancel} onApply={() => onApply(draft)}>
+      {FILTERS.map((filter) => (
+        <FilterSection key={filter.key} title={filter.title}>
+          <RadioGroup
+            ariaLabel={filter.title}
+            value={draft[filter.key]}
+            options={[...filter.options]}
+            onChange={(v) => setDraft({ ...draft, [filter.key]: v })}
+          />
+        </FilterSection>
+      ))}
+    </FilterPanel>
   );
 }
 
@@ -71,18 +84,28 @@ export default function ContactsListPage() {
   const isClient = sp.get('isClient') ?? '';
   const notifications = sp.get('notifications') ?? '';
   const notificationType = sp.get('notificationType') ?? '';
+  const filterValues: FilterValues = { isClient, notifications, notificationType };
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filtersRef = useRef<HTMLButtonElement>(null);
 
-  const setParam = (k: string, v: string) => {
+  const setParams = (patch: Partial<FilterValues>) => {
     const n = new URLSearchParams(sp);
     n.delete('contacts.page');
     // Leva junto a busca ainda em espera: o envio atrasado dela partiria da URL antiga e apagaria este filtro.
     if (q) n.set('q', q);
     else n.delete('q');
-    if (v) n.set(k, v);
-    else n.delete(k);
+    for (const [k, v] of Object.entries(patch)) {
+      if (v) n.set(k, v);
+      else n.delete(k);
+    }
     setSp(n, { replace: true });
     setSelected([]);
   };
+  // Filtros aplicados: contam no botão e viram etiquetas removíveis abaixo da busca.
+  const activeFilters = FILTERS.flatMap((filter) => {
+    const option = filter.options.find((o) => o.value === filterValues[filter.key]);
+    return filterValues[filter.key] && option ? [{ key: filter.key, label: `${filter.title}: ${option.label}` }] : [];
+  });
 
   useEffect(() => setSelected([]), [dq, isClient, notifications, notificationType]);
   const filters = { q: urlQuery || undefined, isClient: isClient || undefined, notifications: notifications || undefined, notificationType: notificationType || undefined };
@@ -153,10 +176,26 @@ export default function ContactsListPage() {
         }
       />
       <div className="page-toolbar mb-4">
-        <FilterDropdown title="Tipo" value={isClient} options={CLIENT_OPTS} onChange={(v) => setParam('isClient', v)} />
-        <FilterDropdown title="Notificações" value={notifications} options={NOTIF_OPTS} onChange={(v) => setParam('notifications', v)} />
-        <FilterDropdown title="Tipo de notificação" value={notificationType} options={NOTIF_TYPE_OPTS} onChange={(v) => setParam('notificationType', v)} />
-        <ExpandableSearch inputLabel="Buscar contatos" value={q} onChange={(value) => {
+        <Button
+          variant="filter"
+          ref={filtersRef}
+          aria-expanded={filtersOpen}
+          onClick={() => setFiltersOpen((open) => !open)}
+        >
+          {activeFilters.length ? `Filtrar (${activeFilters.length})` : 'Filtrar'}
+          <Icon name="keyboard_arrow_down" size={14} />
+        </Button>
+        <Popover variant="filter" anchor={filtersRef} open={filtersOpen} onClose={() => setFiltersOpen(false)}>
+          <ContactFilters
+            value={filterValues}
+            onCancel={() => setFiltersOpen(false)}
+            onApply={(next) => {
+              setParams(next);
+              setFiltersOpen(false);
+            }}
+          />
+        </Popover>
+        <SearchBox inputLabel="Buscar contatos" value={q} onChange={(value) => {
               setQ(value);
               setSelected([]);
             }} />
@@ -173,6 +212,15 @@ export default function ContactsListPage() {
           </Button>
         )}
       </div>
+      {activeFilters.length > 0 && (
+        <div className="-mt-2 mb-4 flex flex-wrap gap-2">
+          {activeFilters.map((filter) => (
+            <Chip key={filter.key} filter onRemove={() => setParams({ [filter.key]: '' })}>
+              {filter.label}
+            </Chip>
+          ))}
+        </div>
+      )}
       {!query.isLoading && !query.isError && hasFilters && <TableCount>{total} contato(s)</TableCount>}
       <BulkBar
         count={selected.length}
@@ -267,7 +315,7 @@ export default function ContactsListPage() {
               </IconButton>
             </>
           )}
-          empty={<EmptyState compact illustration="contacts" title="Nenhum contato encontrado" description="Verifique os filtros selecionados." />}
+          empty={<EmptyState compact illustration="filter" title="Nenhum contato encontrado" description="Verifique os filtros selecionados." />}
         />
       )}
       <Pagination {...pagination} />

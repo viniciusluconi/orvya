@@ -6,11 +6,11 @@ import { Button, Icon, type ButtonProps } from '@orvya/ui';
  * Serve também de gatilho de menu, com o mesmo comportamento das ações diretas.
  */
 export const AddButton = forwardRef<HTMLButtonElement, Omit<ButtonProps, 'icon' | 'iconRight' | 'children'> & { label: string }>(function AddButton(
-  { label, title, className, variant = 'default', size = 'default', ...props }, ref,
+  { label, title, className, variant = 'default', size = 'sm', ...props }, ref,
 ) {
   // `title` (ex.: motivo de estar desabilitado) substitui a dica; o nome acessível continua sendo o rótulo.
   return (
-    <AddActionButton ref={ref} text={label} label={label} title={title ?? label} variant={variant} size={size === 'icon' ? 'default' : size === 'icon-sm' ? 'sm' : size === 'icon-xs' ? 'xs' : size === 'icon-lg' ? 'lg' : size} className={className} {...props} />
+    <AddActionButton ref={ref} text={label} label={label} title={title ?? label} variant={variant} size={size === 'icon-sm' ? 'sm' : size === 'icon-xs' ? 'xs' : size === 'icon-lg' ? 'lg' : size} className={className} {...props} />
   );
 });
 

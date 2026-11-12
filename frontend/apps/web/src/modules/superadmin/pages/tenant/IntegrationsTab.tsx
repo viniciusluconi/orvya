@@ -22,7 +22,7 @@ export function IntegrationsTab({ id }: { id: string }) {
   const q = useQuery({ queryKey: ['sa', 'tenant', id, 'integrations'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<IntegrationRow[]>(`/superadmin/tenants/${id}/integrations`, undefined, { signal }) });
   if (q.isError) return <ErrorCard error={q.error} onRetry={q.refetch} />;
   if (!q.data) return <Skeleton count={3} />;
-  if (q.data.length === 0) return <EmptyState compact illustration="finance" title="Nenhuma conta financeira credenciada em um provedor de cobrança." />;
+  if (q.data.length === 0) return <EmptyState compact illustration="bank" title="Nenhuma conta financeira credenciada em um provedor de cobrança." />;
   const cols: Column<IntegrationRow>[] = [
     { key: 'name', header: 'Conta', render: (r) => r.name },
     { key: 'provider', header: 'Provedor', render: (r) => CHARGE_PROVIDER_LABEL[r.provider] ?? r.provider },

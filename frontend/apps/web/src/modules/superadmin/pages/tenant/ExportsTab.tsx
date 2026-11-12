@@ -46,7 +46,7 @@ export function ExportsTab({ t, onRequest }: { t: TenantDetail; onRequest: () =>
       ) : !q.data ? (
         <Skeleton count={3} />
       ) : q.data.length === 0 ? (
-        <EmptyState compact illustration="finance" title="Nenhuma exportação solicitada." />
+        <EmptyState compact illustration="export" title="Nenhuma exportação solicitada." />
       ) : (
         <Table
           caption="Exportações do escritório"

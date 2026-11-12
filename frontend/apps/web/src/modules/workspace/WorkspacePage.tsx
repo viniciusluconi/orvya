@@ -146,7 +146,7 @@ export default function WorkspacePage() {
               <Dropdown
                 trigger={(tp) => (
                   <Button variant="filter" iconRight={<Icon name="keyboard_arrow_down" size={20} />} {...tp}>
-                    {listId && !trash ? `Lista de tarefas: ${listLabel}` : listLabel}
+                    {listLabel}
                   </Button>
                 )}
                 items={[
@@ -231,7 +231,7 @@ function TrashList({ items, loading, onRestore }: { items: (Activity & { purgeAt
         <ul className={listClass}>
           {items.map((a) => (
             <li key={a.id} className={rowClass}>
-              {!perms.readOnly && <Checkbox size="lg" aria-label={`Selecionar ${a.title}`} checked={selection.selected.includes(a.id)} disabled={selection.busy} onCheckedChange={checked => selection.toggle(a, checked === true)} />}
+              {!perms.readOnly && <Checkbox aria-label={`Selecionar ${a.title}`} checked={selection.selected.includes(a.id)} disabled={selection.busy} onCheckedChange={checked => selection.toggle(a, checked === true)} />}
               <Avatar name={a.title} />
               <div className={rowMainClass}>
                 <span className={cn(titlePlainClass, 'font-semibold')}>{a.title}</span>

@@ -1,7 +1,7 @@
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Autocomplete, Button, Checkbox, DateInput, Field, FormRow, Icon, IconButton, Modal, MoneyInput, Select, Textarea, useToast, type AcOption } from '@orvya/ui';
+import { Autocomplete, Button, Checkbox, DateInput, Field, FormRow, Icon, IconButton, Modal, MoneyInput, PercentInput, Select, Textarea, useToast, type AcOption } from '@orvya/ui';
 import { CHARGE_BILLING_TYPE_LABEL, CHARGE_BILLING_TYPES, chargeProviderLabel, formatBRL, tenantChargeSchema, tenantChargeUpdateSchema } from '@orvya/shared';
 import { api } from '@/lib/api';
 import { useFormErrors } from '@/lib/forms';
@@ -17,8 +17,6 @@ const ADJUST_TYPES = [{ value: 'PERCENTAGE', label: 'Percentual' }, { value: 'FI
 const DISCOUNT_DAYS = [0, 1, 2, 3, 5, 7, 10, 15, 20, 30].map((d) => ({ value: String(d), label: d === 0 ? 'Até o dia do vencimento' : `Até ${d} dia${d > 1 ? 's' : ''} antes do vencimento` }));
 const num = (v: string | null) => (v ? Number(v) : 0);
 const dec = (n: number | null | undefined) => (n ? Number(n).toFixed(2) : '0.00');
-const pctAddon = <span className="text-sm text-muted-foreground">%</span>;
-const brlAddon = <span className="text-sm text-muted-foreground">R$</span>;
 
 function Heading({ children }: { children: string }) {
   return <h3 className="mt-2 mb-0 text-base font-semibold">{children}</h3>;
@@ -156,7 +154,7 @@ export function ChargeFormModal({ accountId, charge, template, onClose, onSaved,
             <Select id="ch-type" disabled={locked} value={billingType} onChange={(e) => (clear('billingType'), setBillingType(e.target.value))} placeholder="Selecione a forma de pagamento" options={CHARGE_BILLING_TYPES.filter((t) => caps.billingTypes.includes(t) || t === billingType).map((t) => ({ value: t, label: CHARGE_BILLING_TYPE_LABEL[t] }))} invalid={!!errors.billingType} />
           </Field>
           <Field label={count > 1 ? 'Valor total' : 'Valor da cobrança'} required error={errors.value} htmlFor="ch-value">
-            <MoneyInput id="ch-value" disabled={locked} value={value} onChange={(v) => (clear('value'), setValue(v))} leadingIcon={brlAddon} invalid={!!errors.value} />
+            <MoneyInput id="ch-value" disabled={locked} value={value} onChange={(v) => (clear('value'), setValue(v))} invalid={!!errors.value} />
           </Field>
           {!editing && parcelable && (
             <Field label="Parcelas" error={errors.installmentCount} htmlFor="ch-parcels">
@@ -172,16 +170,16 @@ export function ChargeFormModal({ accountId, charge, template, onClose, onSaved,
         <Heading>Juros e multa</Heading>
         <FormRow>
           <Field label="Juros ao mês" error={errors.interestPct} htmlFor="ch-interest" labelExtra={<IconButton label="Percentual de juros cobrado por mês de atraso, aplicado proporcionalmente aos dias." variant="ghost" size="icon-xs"><Icon name="info" size={14} /></IconButton>}>
-            <MoneyInput id="ch-interest" disabled={locked} value={interest} onChange={(v) => (clear('interestPct'), setInterest(v))} leadingIcon={pctAddon} invalid={!!errors.interestPct} />
+            <PercentInput id="ch-interest" disabled={locked} value={interest} onChange={(v) => (clear('interestPct'), setInterest(v))} invalid={!!errors.interestPct} />
           </Field>
           <Field label="Multa por atraso" htmlFor="ch-fine-type" labelExtra={<IconButton label="Valor cobrado uma única vez após o vencimento." variant="ghost" size="icon-xs"><Icon name="info" size={14} /></IconButton>}>
             <Select id="ch-fine-type" disabled={locked} value={fineType} onChange={(e) => (clear('fine.value'), setFineType(e.target.value))} options={caps.fixedFine ? ADJUST_TYPES : ADJUST_TYPES.filter((t) => t.value === 'PERCENTAGE')} />
           </Field>
           <Field label="Valor percentual da multa" error={fineType === 'PERCENTAGE' ? errors['fine.value'] : undefined} htmlFor="ch-fine-pct">
-            <MoneyInput id="ch-fine-pct" value={fineType === 'PERCENTAGE' ? fine : '0'} onChange={(v) => (clear('fine.value'), setFine(v))} leadingIcon={pctAddon} disabled={locked || fineType !== 'PERCENTAGE'} invalid={fineType === 'PERCENTAGE' && !!errors['fine.value']} />
+            <PercentInput id="ch-fine-pct" value={fineType === 'PERCENTAGE' ? fine : '0'} onChange={(v) => (clear('fine.value'), setFine(v))} disabled={locked || fineType !== 'PERCENTAGE'} invalid={fineType === 'PERCENTAGE' && !!errors['fine.value']} />
           </Field>
           <Field label="Valor fixo da multa" error={fineType === 'FIXED' ? errors['fine.value'] : undefined} htmlFor="ch-fine-fixed">
-            <MoneyInput id="ch-fine-fixed" value={fineType === 'FIXED' ? fine : '0'} onChange={(v) => (clear('fine.value'), setFine(v))} leadingIcon={brlAddon} disabled={locked || fineType !== 'FIXED'} invalid={fineType === 'FIXED' && !!errors['fine.value']} />
+            <MoneyInput id="ch-fine-fixed" value={fineType === 'FIXED' ? fine : '0'} onChange={(v) => (clear('fine.value'), setFine(v))} disabled={locked || fineType !== 'FIXED'} invalid={fineType === 'FIXED' && !!errors['fine.value']} />
           </Field>
         </FormRow>
 
@@ -193,10 +191,10 @@ export function ChargeFormModal({ accountId, charge, template, onClose, onSaved,
           </Field>
           <div className="max-md:hidden" />
           <Field label="Valor percentual do desconto" error={discountType === 'PERCENTAGE' ? errors['discount.value'] : undefined} htmlFor="ch-disc-pct">
-            <MoneyInput id="ch-disc-pct" value={discountType === 'PERCENTAGE' ? discount : '0'} onChange={(v) => (clear('discount.value'), setDiscount(v))} leadingIcon={pctAddon} disabled={locked || carnet || discountType !== 'PERCENTAGE'} invalid={discountType === 'PERCENTAGE' && !!errors['discount.value']} />
+            <PercentInput id="ch-disc-pct" value={discountType === 'PERCENTAGE' ? discount : '0'} onChange={(v) => (clear('discount.value'), setDiscount(v))} disabled={locked || carnet || discountType !== 'PERCENTAGE'} invalid={discountType === 'PERCENTAGE' && !!errors['discount.value']} />
           </Field>
           <Field label="Valor fixo do desconto" error={discountType === 'FIXED' ? errors['discount.value'] : undefined} htmlFor="ch-disc-fixed">
-            <MoneyInput id="ch-disc-fixed" value={discountType === 'FIXED' ? discount : '0'} onChange={(v) => (clear('discount.value'), setDiscount(v))} leadingIcon={brlAddon} disabled={locked || carnet || discountType !== 'FIXED'} invalid={discountType === 'FIXED' && !!errors['discount.value']} />
+            <MoneyInput id="ch-disc-fixed" value={discountType === 'FIXED' ? discount : '0'} onChange={(v) => (clear('discount.value'), setDiscount(v))} disabled={locked || carnet || discountType !== 'FIXED'} invalid={discountType === 'FIXED' && !!errors['discount.value']} />
           </Field>
           <Field label="Prazo máximo do desconto" htmlFor="ch-disc-days" labelExtra={<IconButton label="Até quando o desconto vale, contado a partir do vencimento." variant="ghost" size="icon-xs"><Icon name="info" size={14} /></IconButton>}>
             <Select id="ch-disc-days" value={discountDays} onChange={(e) => setDiscountDays(e.target.value)} options={DISCOUNT_DAYS} disabled={locked || carnet || !num(discount)} />

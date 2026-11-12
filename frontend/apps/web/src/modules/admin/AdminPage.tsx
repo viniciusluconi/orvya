@@ -13,18 +13,18 @@ const SecurityTab = lazy(() => import('./SecurityTab'));
 
 /** Configurações do escritório (doc 01 §3.19). */
 export default function AdminPage() {
-  const { tab = 'access' } = useParams();
+  const { tab = 'office' } = useParams();
   const perms = usePerms();
   const items = useAdminTabItems();
   if (!perms.can('admin.access'))
     return (
       <>
         <PageHeader title="Configurações" />
-        <EmptyState title="Acesso restrito" description="Somente administradores do escritório podem acessar esta área. Procure o administrador do escritório." />
+        <EmptyState illustration="lock" title="Acesso restrito" description="Somente administradores do escritório podem acessar esta área. Procure o administrador do escritório." />
       </>
     );
   if (ADMIN_TAB_LINKS[tab as TabKey]) return <Navigate to={ADMIN_TAB_LINKS[tab as TabKey]!} replace />;
-  if (!items.some((i) => i.key === tab)) return <Navigate to="/app/config/access" replace />;
+  if (!items.some((i) => i.key === tab)) return <Navigate to="/app/config/office" replace />;
   return (
     <>
       <AdminTabs active={tab as TabKey} />

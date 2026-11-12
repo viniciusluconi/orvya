@@ -70,7 +70,7 @@ export function BillingTab({ t }: { t: TenantDetail }) {
         ) : !q.data ? (
           <Skeleton count={4} />
         ) : q.data.total === 0 ? (
-          <EmptyState compact illustration="finance" title="Nenhuma fatura emitida para este escritório." />
+          <EmptyState compact illustration="invoice" title="Nenhuma fatura emitida para este escritório." />
         ) : (
           <>
             <Table caption={`Faturas de ${t.name}`} columns={cols} rows={q.data.data} rowKey={(i) => i.id} onRowClick={perms.canBillingRead ? (i) => navigate(`/superadmin/invoices/${i.id}`) : undefined} />

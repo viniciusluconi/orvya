@@ -22,7 +22,7 @@ export interface DataColumn<T> {
 }
 
 const HIDE: Record<NonNullable<DataColumn<unknown>['hideBelow']>, string> = { md: 'max-md:hidden', lg: 'max-lg:hidden', xl: 'max-xl:hidden' };
-const TH = 'h-auto px-4 py-3 text-left text-xs font-semibold normal-case text-foreground first:pl-4 last:pr-4';
+const TH = 'h-auto px-4 py-3 text-left text-[13px] font-semibold normal-case text-foreground first:pl-4 last:pr-4';
 const TD = 'px-4 py-2.5 text-sm whitespace-normal first:pl-4 last:pr-4';
 
 /** Cabeçalho ordenável: ⇅ sem ordenação; ↑ (crescente) ou ↓ (decrescente) na coluna atual. */

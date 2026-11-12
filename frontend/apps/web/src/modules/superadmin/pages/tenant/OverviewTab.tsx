@@ -98,7 +98,7 @@ export function OverviewTab({ t, onEdit }: { t: TenantDetail; onEdit: () => void
         </Card>
         <Card title="Últimos eventos">
           {t.recentAudit.length === 0 ? (
-            <EmptyState compact illustration="finance" title="Nenhum evento." />
+            <EmptyState compact illustration="history" title="Nenhum evento." />
           ) : (
             <ul className="stack-sm m-0 list-none p-0">
               {t.recentAudit.map((x) => (

@@ -70,10 +70,10 @@ const inputGroupButtonVariants = cva(
   {
     variants: {
       size: {
-        xs: "h-7 gap-1 rounded-[max(0px,calc(var(--radius-control-sm)-2px))] px-1 [&>:is(svg,[data-symbol]):not([class*='size-'])]:size-3",
-        sm: "h-8 gap-1",
-        "icon-xs": "size-7 p-0 has-[>:is(svg,[data-symbol])]:p-0 [&>:is(svg,[data-symbol]):not([class*='size-'])]:size-4!",
-        "icon-sm": "size-8 p-0 has-[>:is(svg,[data-symbol])]:p-0 [&>:is(svg,[data-symbol]):not([class*='size-'])]:size-4.5!",
+        xs: "h-7.75 gap-1 rounded-[max(0px,calc(var(--radius-control-sm)-2px))] px-1.75 [&>:is(svg,[data-symbol]):not([class*='size-'])]:size-3",
+        sm: "h-9 gap-1",
+        "icon-xs": "size-7.75 p-0 has-[>:is(svg,[data-symbol])]:p-0 [&>:is(svg,[data-symbol]):not([class*='size-'])]:size-4!",
+        "icon-sm": "size-9 p-0 has-[>:is(svg,[data-symbol])]:p-0 [&>:is(svg,[data-symbol]):not([class*='size-'])]:size-4.5!",
       },
     },
     defaultVariants: {

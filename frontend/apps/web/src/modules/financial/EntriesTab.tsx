@@ -1,4 +1,4 @@
-import { ExpandableSearch } from '@orvya/ui';
+import { SearchBox } from '@orvya/ui';
 import { useUrlState } from '@/lib/useUrlState';
 import { collectCursorResults } from '@/lib/bulkSelection';
 import { usePerms } from '@/lib/auth';
@@ -113,7 +113,7 @@ export default function EntriesTab() {
         <Select aria-label="Centro de custo" value={costCenterId} onChange={(e) => setCostCenterId(e.target.value)} options={[{ value: '', label: 'Todos os centros de custo' }, ...(centers.data ?? []).map((c) => ({ value: c.id, label: c.name }))]} />
         <Select aria-label="Tipo" value={direction} onChange={(e) => setDirection(e.target.value)} options={[{ value: '', label: 'Entradas e saídas' }, { value: 'IN', label: 'Entradas' }, { value: 'OUT', label: 'Saídas' }]} />
         <Select aria-label="Situação" value={status} onChange={(e) => setStatus(e.target.value)} options={[{ value: '', label: 'Todas as situações' }, { value: 'pending', label: 'A receber / a pagar' }, { value: 'overdue', label: 'Vencidas' }, { value: 'settled', label: 'Recebidas / pagas' }]} />
-        <ExpandableSearch inputLabel="Buscar lançamentos" value={q} onChange={(value) => setQ(value)} />
+        <SearchBox inputLabel="Buscar lançamentos" value={q} onChange={(value) => setQ(value)} />
       </div>
       {first && (
         <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 sm:grid-cols-2 lg:grid-cols-4" aria-label="Totais do período">
@@ -208,7 +208,7 @@ export default function EntriesTab() {
             <IconButton label="Excluir" variant="ghost" onClick={() => askDelete(e)} size="icon-sm"><Icon name="delete" size={16} /></IconButton>
           </>
         )}
-        empty={<EmptyState compact illustration={null} title="Nenhum lançamento encontrado" description="Verifique os filtros selecionados." />}
+        empty={<EmptyState compact illustration="filter" title="Nenhum lançamento encontrado" description="Verifique os filtros selecionados." />}
       />
       <Pagination {...pagination} />
       {bulkSettle && <SettleDialog title="Registrar baixas nos lançamentos selecionados" onClose={() => { bulkSettle.finish(null); setBulkSettle(null); }} onConfirm={value => { bulkSettle.finish(value); setBulkSettle(null); }} />}

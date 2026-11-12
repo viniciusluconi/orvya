@@ -39,3 +39,25 @@ it('oferece as ações em lote e preserva contatos que não puderam ser excluíd
   expect(screen.getByRole('checkbox', { name: 'Selecionar Maria' }).getAttribute('aria-checked')).toBe('true');
   client.clear();
 });
+
+it('reúne os filtros num único botão, aplica-os juntos e mostra os aplicados como etiquetas removíveis', async () => {
+  const { client } = setup();
+  await screen.findByRole('checkbox', { name: 'Selecionar Maria' });
+  // Os filtros não ficam mais soltos na barra.
+  expect(screen.queryByRole('button', { name: /^Tipo:/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: /^Notificações:/ })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Filtrar' }));
+  fireEvent.click(await screen.findByRole('radio', { name: 'Cliente' }));
+  fireEvent.click(screen.getByRole('radio', { name: 'Com notificação' }));
+  // Nada é aplicado antes de confirmar.
+  expect(api.get).not.toHaveBeenCalledWith('/contacts', expect.objectContaining({ isClient: 'true' }), expect.anything());
+  fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
+  await waitFor(() => expect(api.get).toHaveBeenCalledWith('/contacts', expect.objectContaining({ isClient: 'true', notifications: 'WITH' }), expect.anything()));
+  expect(screen.getByRole('button', { name: 'Filtrar (2)' })).toBeTruthy();
+  expect(screen.getByText('Tipo: Cliente')).toBeTruthy();
+  expect(screen.getByText('Notificações: Com notificação')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: /Remover.*Tipo: Cliente|Tipo: Cliente.*remover/i }));
+  await waitFor(() => expect(screen.queryByText('Tipo: Cliente')).toBeNull());
+  expect(screen.getByRole('button', { name: 'Filtrar (1)' })).toBeTruthy();
+  client.clear();
+});
