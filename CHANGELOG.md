@@ -1,5 +1,41 @@
 # Histórico de versões
 
+## [1.0.4] — 11/11/2026
+
+### Notas da revisão
+
+A versão 1.0.4 aplica a identidade visual Orvya v1.0 (cores, fontes, logos, ícones Lucide, e-mails e PDFs) e integra o SMS+ para confirmar o celular, agora obrigatório no cadastro, com recuperação de senha por código no e-mail ou SMS. O processo aceita equipe responsável e as partes guardam o polo. O gênero do usuário sai do sistema e os nomes próprios passam a ser capitalizados.
+
+No Super Admin, as tarefas do executor rodam em processo próprio, com teto de 45 minutos, e os painéis mostram a tarefa em andamento.
+
+Aplique as migrations de 2026_11_12 e 2026_11_13, que capitalizam os nomes existentes e removem a coluna de gênero. Com o SMS+ ligado no painel, quem ainda não confirmou o celular deverá confirmá-lo no próximo acesso.
+
+### Alterações realizadas
+
+- Aplicação da identidade visual Orvya v1.0, com a paleta da marca (Azul Orvya, Azul Profundo, Marinho, Céu, Bruma e Grafite), tema escuro sobre Marinho, Inter nos textos e Outfit nos títulos
+- Novos logo, símbolo e logo SuperAdmin (horizontal e empilhado) a partir dos arquivos oficiais, além de novos favicon, ícone do aplicativo e painel das telas públicas em Marinho
+- Troca dos ícones Font Awesome por ícones Lucide em SVG e substituição das ilustrações por gênero por cenas SVG próprias, iguais para todos
+- Novo padrão visual do design system, com sidebar de 260 px, controles compactos, cantos sem recorte e badges, avatares, tabelas e pesquisa no padrão da identidade, aplicado às telas do app e do Super Admin
+- Unificação dos campos de busca em um único componente de pesquisa
+- Novo modelo base dos e-mails, com cabeçalho, destaque em Marinho com ícone por tipo de mensagem, quadro de segurança e rodapé com copyright e endereço da Orvya Digital
+- Logo e cores da marca nos PDFs de relatórios e cálculos
+- Integração com o SMS+ em Configurações do Super Admin, com token da API, teste de conexão com saldo e webhook de status de entrega
+- Celular obrigatório no cadastro, inclusive pelo Google, com o código de confirmação enviado por SMS quando o SMS+ está ligado
+- Confirmação do celular exigida antes de abrir o aplicativo para quem ainda não confirmou, exceto no Portal do Cliente, para administradores da plataforma e em impersonação
+- Confirmação e troca do celular no perfil, com pedido da senha atual para trocar um celular já confirmado e aviso por e-mail da alteração
+- Recuperação de senha por código de seis dígitos enviado por e-mail ou SMS na tela de recuperação, com limite de tentativas e intervalo de um minuto entre envios
+- Bloqueio do cadastro com e-mail que tem convite pendente quando a confirmação é por SMS, com orientação para usar o link do convite
+- Equipe responsável no processo, cujos membros veem e editam o processo, recebem avisos e aparecem nos painéis, com contagem por equipe no painel estratégico
+- Registro do polo das partes do processo (ativo, passivo ou terceiro), vindo da busca no tribunal ou escolhido no cadastro
+- Capitalização dos nomes próprios, inclusive com acentos, nos dados existentes e nos novos registros
+- Remoção do gênero do usuário do perfil, do cadastro, do convite, do login com Google e da instalação, com descarte do valor enviado por telas antigas
+- Execução de cada tarefa do Super Admin em processo próprio no executor, uma por vez e com limite de 45 minutos, com encerramento como falha da tarefa interrompida
+- Exibição da tarefa em andamento nos painéis da Anthropic e do GitHub e suspensão da leitura automática do repositório enquanto outra operação roda
+- Correção da falha no commit causada por leituras simultâneas do repositório, que deixam de travar o índice do Git
+- Inclusão do design system como alvo das revisões por IA, para consolidar componentes duplicados e padronizar as telas
+- Inclusão do CHANGELOG, do guia de identidade visual e dos arquivos da marca na documentação
+- Atualização dos testes automatizados e de contrato visual para os novos fluxos e o novo padrão visual
+
 ## [1.0.3] — 11/11/2026
 
 ### Notas da revisão
