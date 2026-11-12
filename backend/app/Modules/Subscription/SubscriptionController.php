@@ -34,6 +34,14 @@ class SubscriptionController extends Controller
         return $this->svc->invoiceBoleto($id, Ctx::tenantId());
     }
 
+    /** Paga a fatura com o cartão digitado no Orvya: os dados seguem só para o Asaas, sem tokenização nem gravação. */
+    #[AllowReadOnly]
+    #[HttpCode(200)]
+    public function payWithCard(string $id)
+    {
+        return $this->svc->payInvoiceWithCard($id, $this->body(Schemas::cardPayment()), Ctx::tenantId());
+    }
+
     #[AllowReadOnly]
     #[HttpCode(200)]
     public function previewCheckout()

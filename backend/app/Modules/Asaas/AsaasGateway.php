@@ -39,6 +39,17 @@ interface AsaasGateway extends ChargeGateway
     /** @return list<array<string, mixed>> */
     public function subscriptionPayments(string $id): array;
 
+    /**
+     * Paga agora, com o cartão informado, uma cobrança já emitida (`POST /payments/{id}/payWithCreditCard`), sem
+     * tokenização. Entrada: `creditCard` { holderName, number, expiryMonth, expiryYear (4 dígitos), ccv } e
+     * `creditCardHolderInfo` { name, email, cpfCnpj, postalCode, addressNumber, addressComplement?, phone, mobilePhone? }.
+     * Os dados seguem só para o Asaas: nunca são gravados nem registrados. Devolve a cobrança após a tentativa.
+     *
+     * @param  array{creditCard: array<string, string>, creditCardHolderInfo: array<string, ?string>}  $input
+     * @return array<string, mixed>
+     */
+    public function payWithCreditCard(string $id, #[\SensitiveParameter] array $input): array;
+
     /** @param array{paymentDate: string, value: int|float, notifyCustomer?: bool} $input */
     public function receiveInCash(string $id, array $input): array;
 

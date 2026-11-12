@@ -24,7 +24,7 @@ export function CheckoutCoupon({ applied, checking, initial, error, disabled, on
       <div className="rounded-lg border px-4 py-3 text-sm">
         <div className="flex items-center justify-between gap-3">
           <p className="m-0 flex min-w-0 items-center gap-2 font-semibold">
-            <Icon name="check_circle" size={16} className="text-primary-text" />
+            <Icon name="check_circle" size="sm" className="text-primary-text" />
             <span className="min-w-0 break-words">Cupom {applied} aplicado</span>
           </p>
           <Button size="sm" variant="ghost" disabled={disabled} onClick={() => { setDraft(''); onApply(null); }}>Remover</Button>

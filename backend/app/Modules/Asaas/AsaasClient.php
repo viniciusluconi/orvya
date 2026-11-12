@@ -68,11 +68,13 @@ class AsaasClient
 
     /**
      * `$body` nulo equivale a `undefined` (nenhum corpo); `[]` envia `{}`. Em `$query`, valor nulo é omitido.
+     * `$timeout` (segundos) troca os 15 s padrão: o Asaas pede no mínimo 60 s nas operações com cartão.
+     * O corpo nunca entra em log nem em rastro de exceção (pode levar dados de cartão).
      *
      * @param  array<string, mixed>|null  $query
      * @return array<string, mixed>
      */
-    public function request(string $method, string $path, mixed $body = null, ?array $query = null): array
+    public function request(string $method, string $path, #[\SensitiveParameter] mixed $body = null, ?array $query = null, ?int $timeout = null): array
     {
         $params = [];
         foreach ($query ?? [] as $k => $v) {
@@ -95,7 +97,7 @@ class AsaasClient
                     'Content-Type' => 'application/json',
                     'Accept' => 'application/json',
                     'User-Agent' => 'Orvya/'.config('orvya.app_version').' (+'.config('orvya.app_url').')',
-                ])->timeout(15)->connectTimeout(15)
+                ])->timeout($timeout ?? 15)->connectTimeout(15)
                     // access_token é um header próprio e seria preservado para outra origem.
                     ->withoutRedirecting();
                 if ($method !== 'GET' && $body !== null) {

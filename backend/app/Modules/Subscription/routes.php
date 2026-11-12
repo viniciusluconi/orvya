@@ -8,6 +8,7 @@ Route::get('subscription', [C::class, 'current']);
 Route::get('subscription/invoices', [C::class, 'invoices']);
 Route::get('subscription/invoices/{id}/pix', [C::class, 'pix']);
 Route::get('subscription/invoices/{id}/boleto', [C::class, 'boleto']);
+Route::post('subscription/invoices/{id}/card', [C::class, 'payWithCard']);
 Route::post('subscription/checkout/preview', [C::class, 'previewCheckout']);
 Route::post('subscription/checkout', [C::class, 'checkout']);
 Route::delete('subscription/checkout', [C::class, 'abandonCheckout']);

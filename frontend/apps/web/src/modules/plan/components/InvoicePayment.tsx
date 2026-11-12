@@ -4,9 +4,11 @@ import { Banner, Button, Dropdown, Icon, Modal, Skeleton, Textarea, useToast } f
 import { INVOICE_OPEN, isBillingType, planBillingType, type BillingType } from '@orvya/shared';
 import { api } from '@/lib/api';
 import { copyText } from '@/lib/clipboard';
-import { date } from '@/lib/format';
+import { date, money } from '@/lib/format';
 import { ErrorCard } from '@/components/ErrorCard';
 import type { PlanInvoice } from '../shared';
+import { CardPaymentPanel, type CardHolderDefaults } from './CardPayment';
+import { PaymentMethods } from './PaymentMethods';
 
 /**
  * Forma de pagamento da fatura: a própria forma da fatura ou, quando ela é paga na página do provedor (`UNDEFINED`,
@@ -21,12 +23,15 @@ export function InvoicePayment({
   invoice,
   preferred,
   onPix,
+  onPay,
   compact = false,
 }: {
   invoice: PlanInvoice;
   /** Forma de pagamento do plano (assinatura). */
   preferred?: string | null;
   onPix: (id: string) => void;
+  /** Pagamento dentro do Orvya (cartão, Pix ou boleto); sem ele, "Pagar fatura" abre a página do provedor. */
+  onPay?: (invoice: PlanInvoice) => void;
   compact?: boolean;
 }) {
   const trigger = useRef<HTMLButtonElement | null>(null);
@@ -37,15 +42,21 @@ export function InvoicePayment({
   const canSlip = open && !analyzing && method === 'BOLETO' && !!invoice.bankSlipUrl;
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {invoice.invoiceUrl && (
-        <Button
-          size="sm"
-          variant={open && !analyzing ? 'default' : 'outline'}
-          icon={<Icon name="open_in_new" size={16} />}
-          onClick={() => window.open(invoice.invoiceUrl!, '_blank', 'noopener,noreferrer')}
-        >
-          {open && !analyzing ? 'Pagar fatura' : 'Ver fatura'}
+      {onPay && open && !analyzing ? (
+        <Button size="sm" icon={<Icon name="payments" />} onClick={() => onPay(invoice)}>
+          Pagar fatura
         </Button>
+      ) : (
+        invoice.invoiceUrl && (
+          <Button
+            size="sm"
+            variant={open && !analyzing ? 'default' : 'outline'}
+            icon={<Icon name="open_in_new" />}
+            onClick={() => window.open(invoice.invoiceUrl!, '_blank', 'noopener,noreferrer')}
+          >
+            {open && !analyzing ? 'Pagar fatura' : 'Ver fatura'}
+          </Button>
+        )
       )}
       {compact && (canPix || canSlip) && (
         <Dropdown
@@ -61,13 +72,13 @@ export function InvoicePayment({
               size="icon-sm"
               aria-label="Mais opções da fatura"
             >
-              <Icon name="more_vert" size={18} />
+              <Icon name="more_vert" />
             </Button>
           )}
           items={[
             {
               label: 'PIX copia e cola',
-              icon: <Icon name="qr_code" size={16} />,
+              icon: <Icon name="qr_code" />,
               hidden: !canPix,
               onClick: () => {
                 trigger.current?.focus({ preventScroll: true });
@@ -76,7 +87,7 @@ export function InvoicePayment({
             },
             {
               label: '2ª via boleto',
-              icon: <Icon name="description" size={16} />,
+              icon: <Icon name="description" />,
               hidden: !canSlip,
               onClick: () => {
                 trigger.current?.focus({ preventScroll: true });
@@ -90,7 +101,7 @@ export function InvoicePayment({
         <Button
           size="sm"
           variant="outline"
-          icon={<Icon name="description" size={16} />}
+          icon={<Icon name="description" />}
           onClick={() => window.open(invoice.bankSlipUrl!, '_blank', 'noopener,noreferrer')}
         >
           2ª via boleto
@@ -100,7 +111,7 @@ export function InvoicePayment({
         <Button
           size="sm"
           variant="outline"
-          icon={<Icon name="qr_code" size={16} />}
+          icon={<Icon name="qr_code" />}
           onClick={() => onPix(invoice.id)}
         >
           PIX copia e cola
@@ -203,7 +214,7 @@ export function PixPanel({ invoiceId, scope = 'tenant' }: { invoiceId: string; s
       <Button
         block
         disabled={!q.data?.payload}
-        icon={<Icon name="content_copy" size={16} />}
+        icon={<Icon name="content_copy" />}
         onClick={() => copyText(q.data?.payload ?? '', toast, 'Código PIX copiado.')}
       >
         Copiar código
@@ -251,7 +262,7 @@ export function BoletoPanel({ invoice }: { invoice: PlanInvoice }) {
           </label>
           <Button
             block
-            icon={<Icon name="content_copy" size={16} />}
+            icon={<Icon name="content_copy" />}
             onClick={() => copyText(q.data?.identificationField ?? '', toast, 'Linha digitável copiada.')}
           >
             Copiar linha digitável
@@ -262,7 +273,7 @@ export function BoletoPanel({ invoice }: { invoice: PlanInvoice }) {
         <Button
           block
           variant="outline"
-          icon={<Icon name="description" size={16} />}
+          icon={<Icon name="description" />}
           onClick={() => window.open(slipUrl, '_blank', 'noopener,noreferrer')}
         >
           Baixar boleto em PDF
@@ -277,12 +288,25 @@ export function BoletoPanel({ invoice }: { invoice: PlanInvoice }) {
 }
 
 /**
- * Pagamento da fatura dentro da plataforma, na forma escolhida para o plano: PIX e boleto aparecem aqui; o cartão é
- * digitado somente na página segura do provedor (sem tokenização nem trânsito dos dados do cartão pelo Orvya).
+ * Pagamento da fatura dentro da plataforma, na forma escolhida para o plano. PIX e boleto aparecem aqui; o cartão
+ * também é digitado aqui (`cardInApp`) e segue direto para o Asaas, sem tokenização e sem ser guardado pelo Orvya.
+ * Sem `cardInApp` (API anterior ao pagamento com cartão no Orvya), o cartão vai para a página segura do provedor.
  */
-export function InvoicePaymentPanel({ invoice, preferred }: { invoice: PlanInvoice; preferred?: string | null }) {
+export function InvoicePaymentPanel({
+  invoice,
+  preferred,
+  cardInApp = false,
+  holder,
+  email,
+}: {
+  invoice: PlanInvoice;
+  preferred?: string | null;
+  cardInApp?: boolean;
+  holder?: CardHolderDefaults;
+  email?: string | null;
+}) {
   const chosen = invoicePayMethod(invoice, preferred);
-  const method = chosen === 'CREDIT_CARD' && !invoice.invoiceUrl ? undefined : chosen;
+  const method = chosen === 'CREDIT_CARD' && !cardInApp && !invoice.invoiceUrl ? undefined : chosen;
   if (invoice.status === 'AWAITING_RISK_ANALYSIS')
     return (
       <Banner tone="info" title="Pagamento em análise">
@@ -291,7 +315,7 @@ export function InvoicePaymentPanel({ invoice, preferred }: { invoice: PlanInvoi
     );
   if (!method)
     return invoice.invoiceUrl ? (
-      <Button block icon={<Icon name="open_in_new" size={16} />} onClick={() => window.open(invoice.invoiceUrl!, '_blank', 'noopener,noreferrer')}>
+      <Button block icon={<Icon name="open_in_new" />} onClick={() => window.open(invoice.invoiceUrl!, '_blank', 'noopener,noreferrer')}>
         Pagar fatura
       </Button>
     ) : null;
@@ -299,16 +323,17 @@ export function InvoicePaymentPanel({ invoice, preferred }: { invoice: PlanInvoi
     <div className="space-y-5">
       {method === 'PIX' && <PixPanel invoiceId={invoice.id} />}
       {method === 'BOLETO' && <BoletoPanel invoice={invoice} />}
-      {method === 'CREDIT_CARD' && (
+      {method === 'CREDIT_CARD' && cardInApp && <CardPaymentPanel invoice={invoice} holder={holder} email={email} />}
+      {method === 'CREDIT_CARD' && !cardInApp && (
         <div className="space-y-4 text-center">
           <p className="flex items-start gap-2 rounded-lg border bg-muted/30 p-4 text-left text-sm leading-6 text-muted-foreground">
-            <Icon name="lock" size={18} className="mt-0.5 shrink-0" />
+            <Icon name="lock" size="sm" className="mt-0.5 shrink-0" />
             Você informará os dados do cartão diretamente no ambiente seguro do Asaas. O Orvya não recebe nem armazena o
             número do cartão.
           </p>
           <Button
             block
-            icon={<Icon name="credit_card" size={16} />}
+            icon={<Icon name="credit_card" />}
             onClick={() => window.open(invoice.invoiceUrl!, '_blank', 'noopener,noreferrer')}
           >
             Pagar com cartão
@@ -319,5 +344,66 @@ export function InvoicePaymentPanel({ invoice, preferred }: { invoice: PlanInvoi
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * Formas que a fatura aceita no Orvya: cartão sempre (a API libera a cobrança para cartão antes de pagar); PIX e boleto
+ * conforme a forma em que ela foi emitida (`UNDEFINED` aceita os dois).
+ */
+export function invoiceMethods(invoice: Pick<PlanInvoice, 'billingType'>, cardInApp: boolean): BillingType[] {
+  const type = invoice.billingType;
+  const any = !type || type === 'UNDEFINED';
+  return [
+    ...(cardInApp ? (['CREDIT_CARD'] as const) : []),
+    ...(any || type === 'PIX' ? (['PIX'] as const) : []),
+    ...(any || type === 'BOLETO' ? (['BOLETO'] as const) : []),
+  ];
+}
+
+/** "Pagar fatura" dentro do Orvya: a forma do plano já vem marcada e as demais aceitas pela fatura ficam ao lado. */
+export function InvoicePayModal({
+  invoice,
+  preferred,
+  cardInApp,
+  holder,
+  email,
+  onClose,
+}: {
+  invoice: PlanInvoice;
+  preferred?: string | null;
+  cardInApp: boolean;
+  holder?: CardHolderDefaults;
+  email?: string | null;
+  onClose: () => void;
+}) {
+  const methods = invoiceMethods(invoice, cardInApp);
+  const preferredMethod = invoicePayMethod(invoice, preferred);
+  const [method, setMethod] = useState<BillingType | undefined>(methods.includes(preferredMethod) ? preferredMethod : methods[0]);
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title="Pagar fatura"
+      description={`${money(invoice.value)} · vencimento em ${date(invoice.dueDate)}`}
+      width={560}
+      footer={
+        <Button variant="outline" onClick={onClose}>
+          Fechar
+        </Button>
+      }
+    >
+      <div className="space-y-5">
+        {methods.length > 1 && method && <PaymentMethods value={method} onChange={setMethod} options={methods} />}
+        {method === 'CREDIT_CARD' && <CardPaymentPanel invoice={invoice} holder={holder} email={email} />}
+        {method === 'PIX' && <PixPanel invoiceId={invoice.id} />}
+        {method === 'BOLETO' && <BoletoPanel invoice={invoice} />}
+        {!method && invoice.invoiceUrl && (
+          <Button block icon={<Icon name="open_in_new" />} onClick={() => window.open(invoice.invoiceUrl!, '_blank', 'noopener,noreferrer')}>
+            Abrir fatura
+          </Button>
+        )}
+      </div>
+    </Modal>
   );
 }

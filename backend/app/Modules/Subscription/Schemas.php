@@ -149,6 +149,71 @@ final class Schemas
         return Z::object(['billingType' => Z::enum(self::BILLING_TYPES, self::BILLING_TYPE_ERROR)]);
     }
 
+    /** Número de cartão com 13 a 19 dígitos e dígito verificador (Luhn) correto. */
+    public static function isValidCardNumber(mixed $v): bool
+    {
+        $digits = is_string($v) ? Validators::onlyDigits($v) : '';
+        $length = strlen($digits);
+        if ($length < 13 || $length > 19) {
+            return false;
+        }
+        $sum = 0;
+        for ($i = 0; $i < $length; $i++) {
+            $n = (int) $digits[$length - 1 - $i];
+            if ($i % 2 === 1) {
+                $n *= 2;
+                $n -= $n > 9 ? 9 : 0;
+            }
+            $sum += $n;
+        }
+
+        return $sum % 10 === 0;
+    }
+
+    /**
+     * Pagamento de uma fatura com o cartão digitado no Orvya. Os dados seguem direto para o Asaas
+     * (`SubscriptionService::payInvoiceWithCard`) e nunca são gravados nem registrados.
+     * `holder.email` é opcional: sem ele vale o e-mail de cobrança da assinatura.
+     */
+    public static function cardPayment(): Schema
+    {
+        $digits = static fn ($v) => is_string($v) ? Validators::onlyDigits($v) : $v;
+        $length = static fn (array $sizes) => static fn ($v) => is_string($v) && in_array(strlen(Validators::onlyDigits($v)), $sizes, true);
+
+        return Z::object([
+            'card' => Z::object([
+                'holderName' => Z::string('Informe o nome impresso no cartão.')->trim()->min(2, 'Informe o nome impresso no cartão.')->max(100),
+                'number' => Z::string('Informe o número do cartão.')->refine(static fn ($v) => self::isValidCardNumber($v), 'Número do cartão inválido.')->transform($digits),
+                'expiryMonth' => Z::string('Informe a validade do cartão.')->regex('/^(0[1-9]|1[0-2])$/D', 'Validade inválida.'),
+                'expiryYear' => Z::string('Informe a validade do cartão.')->regex('/^20\d{2}$/D', 'Validade inválida.'),
+                'ccv' => Z::string('Informe o código de segurança.')->regex('/^\d{3,4}$/D', 'Código de segurança inválido.'),
+            ])->superRefine(static function ($v, $ctx) {
+                $month = is_array($v) ? ($v['expiryMonth'] ?? null) : null;
+                $year = is_array($v) ? ($v['expiryYear'] ?? null) : null;
+                if (! is_string($month) || ! is_string($year) || ! preg_match('/^(0[1-9]|1[0-2])$/D', $month) || ! preg_match('/^20\d{2}$/D', $year)) {
+                    return;
+                }
+                // O cartão vale até o último dia do mês da validade (horário de Brasília).
+                $today = BillingUtil::todaySP();
+                $current = (int) substr($today, 0, 4) * 12 + (int) substr($today, 5, 2);
+                $expiry = (int) $year * 12 + (int) $month;
+                if ($expiry < $current) {
+                    $ctx->addIssue(['code' => 'custom', 'path' => ['expiryMonth'], 'message' => 'Cartão vencido. Confira a validade.']);
+                } elseif ($expiry > $current + 20 * 12) {
+                    $ctx->addIssue(['code' => 'custom', 'path' => ['expiryYear'], 'message' => 'Validade inválida.']);
+                }
+            }),
+            'holder' => Z::object([
+                'cpfCnpj' => Z::string('Informe o CPF ou CNPJ do titular.')->refine(static fn ($v) => Validators::isValidCpfCnpj($v), 'CPF/CNPJ inválido.')->transform($digits),
+                'email' => Common::email()->optional()->nullable(),
+                'phone' => Z::string('Informe o celular do titular.')->refine($length([10, 11]), 'Celular inválido. Informe DDD e número.')->transform($digits),
+                'postalCode' => Z::string('Informe o CEP do titular.')->refine($length([8]), 'CEP inválido.')->transform($digits),
+                'addressNumber' => Z::string('Informe o número do endereço.')->trim()->min(1, 'Informe o número do endereço.')->max(20),
+                'addressComplement' => self::optText(100),
+            ]),
+        ]);
+    }
+
     // ---------------- Super Admin — cobranças ----------------
 
     public static function invoiceCreate(): Schema

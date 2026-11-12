@@ -39,9 +39,7 @@ test('planos e checkout responsivos, com valores reais do catálogo e sem overfl
       await owner.page.screenshot({ path: info.outputPath(`planos-${width}.png`) });
       await smart.getByRole('link', { name: 'Contratar', exact: true }).click();
       await expect(owner.page).toHaveURL(/\/app\/plan\/checkout\?plan=SMART&cycle=YEARLY/);
-      await expect(
-        owner.page.getByRole('button', { name: 'Confirmar contratação', exact: true }),
-      ).toBeEnabled();
+      await expect(owner.page.getByRole('button', { name: /^Pagar R\$/ })).toBeEnabled();
       await expect(
         owner.page.getByLabel('Resumo do pedido').getByText(yearly.total, { exact: true }).first(),
       ).toBeVisible();
@@ -57,7 +55,7 @@ test('planos e checkout responsivos, com valores reais do catálogo e sem overfl
   }
 });
 
-test('validação, escolha de cartão e proteção dos dados ao sair do checkout', async ({ browser }) => {
+test('validação, cartão digitado no Orvya e proteção dos dados ao sair do checkout', async ({ browser }) => {
   const owner = await as(browser, U.oliveira);
   const page = owner.page;
   let submissions = 0;
@@ -66,19 +64,25 @@ test('validação, escolha de cartão e proteção dos dados ao sair do checkout
   });
   try {
     await page.goto('/app/plan/checkout?plan=SMART&cycle=MONTHLY');
-    const confirm = page.getByRole('button', { name: 'Confirmar contratação', exact: true });
-    await expect(confirm).toBeEnabled();
+    const pay = page.getByRole('button', { name: /^Pagar R\$/ });
+    await expect(pay).toBeEnabled();
+    // Dados de cobrança completos aparecem resumidos; "Alterar" abre os campos.
+    const edit = page.getByRole('button', { name: 'Alterar', exact: true });
+    if (await edit.isVisible()) await edit.click();
     await page.locator('#co-doc').fill('11111111111');
-    await confirm.click();
+    await pay.click();
     await expect(page.locator('#co-doc')).toHaveAttribute('aria-invalid', 'true');
     await expect(page.getByText('CPF/CNPJ inválido.', { exact: true })).toBeVisible();
     expect(submissions).toBe(0);
+    // O cartão é digitado aqui (sem página externa) e segue direto para o Asaas.
     await page.getByRole('radio', { name: 'Cartão de crédito', exact: true }).check();
-    await expect(
-      page.getByText('Você informará os dados do cartão diretamente no ambiente seguro do Asaas.'),
-    ).toBeVisible();
-    await expect(page.locator('input[autocomplete="cc-number"]')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Voltar aos planos', exact: true }).click();
+    const number = page.locator('input[autocomplete="cc-number"]');
+    await expect(number).toHaveCount(1);
+    await expect(page.getByText(/Os dados do cartão seguem por conexão segura direto para o Asaas/)).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Bandeiras aceitas', exact: true })).toBeVisible();
+    await number.fill('4539656048392220');
+    await expect(number).toHaveValue('4539 6560 4839 2220');
+    await page.getByRole('link', { name: 'Voltar aos planos', exact: true }).click();
     const dialog = page
       .getByRole('alertdialog')
       .or(page.getByRole('dialog'))
@@ -87,6 +91,7 @@ test('validação, escolha de cartão e proteção dos dados ao sair do checkout
     await dialog.getByRole('button', { name: 'Continuar editando', exact: true }).click();
     await expect(page).toHaveURL(/\/plan\/checkout/);
     await expect(page.getByRole('radio', { name: 'Cartão de crédito', exact: true })).toBeChecked();
+    expect(submissions).toBe(0);
   } finally {
     await owner.ctx.close();
   }
@@ -103,14 +108,10 @@ test('falha na prévia bloqueia a contratação e permite recuperar os valores',
     );
     await owner.page.goto('/app/plan/checkout?plan=SMART&cycle=MONTHLY');
     await expect(owner.page.getByText('Não foi possível confirmar os valores.')).toBeVisible();
-    await expect(
-      owner.page.getByRole('button', { name: 'Confirmar contratação', exact: true }),
-    ).toBeDisabled();
+    await expect(owner.page.getByRole('button', { name: /^Pagar/ })).toBeDisabled();
     await owner.page.unroute('**/api/v1/subscription/checkout/preview');
     await owner.page.getByRole('button', { name: 'Tentar novamente', exact: true }).click();
-    await expect(
-      owner.page.getByRole('button', { name: 'Confirmar contratação', exact: true }),
-    ).toBeEnabled();
+    await expect(owner.page.getByRole('button', { name: /^Pagar R\$/ })).toBeEnabled();
   } finally {
     await owner.ctx.close();
   }
@@ -134,20 +135,20 @@ test('contratação sem fatura imediata permanece pendente e impede envio duplic
       });
     });
     await owner.page.goto('/app/plan/checkout?plan=SMART&cycle=MONTHLY');
+    const edit = owner.page.getByRole('button', { name: 'Alterar', exact: true });
+    if (await edit.isVisible()) await edit.click();
     await owner.page.locator('#co-name').fill('Escritório de teste');
     await owner.page.locator('#co-doc').fill('52998224725');
     await owner.page.locator('#co-email').fill('financeiro@exemplo.test');
-    const confirm = owner.page.getByRole('button', { name: 'Confirmar contratação', exact: true });
+    await owner.page.getByRole('radio', { name: 'Pix', exact: true }).check();
+    const confirm = owner.page.getByRole('button', { name: /^Pagar R\$.* com Pix$/ });
     await expect(confirm).toBeEnabled();
     await confirm.evaluate((button: HTMLButtonElement) => {
       button.click();
       button.click();
     });
-    await expect(
-      owner.page.getByRole('heading', { name: 'Contratação registrada', exact: true }),
-    ).toBeVisible();
-    await expect(owner.page.getByText(/A primeira fatura está sendo preparada/)).toBeVisible();
-    await expect(owner.page.getByRole('heading', { name: 'Seu plano está ativo' })).toHaveCount(0);
+    await expect(owner.page.getByText(/A primeira fatura ainda está sendo preparada/)).toBeVisible();
+    await expect(owner.page.getByRole('heading', { name: /^Pagamento (aprovado|confirmado)$/ })).toHaveCount(0);
     expect(submissions).toBe(1);
     expect(owner.page.url()).not.toContain('customer.');
   } finally {
@@ -170,7 +171,7 @@ test('planos, assinaturas e faturas no painel administrativo usam os componentes
     for (const [route, label] of [['subscriptions', /^Assinaturas/], ['invoices', /^Faturas/]] as const) {
       await admin.page.goto(`/superadmin/billing?tab=${route}`);
       await expect(admin.page.getByRole('heading', { level: 1, name: 'Cobranças', exact: true })).toBeVisible();
-      await expect(pageTab(admin.page, 'Cobranças', label)).toHaveAttribute('aria-current', 'page');
+      await expect(pageTab(admin.page, 'Cobranças', label)).toHaveAttribute('aria-selected', 'true');
       await expect(admin.page.getByRole('table').first()).toBeVisible();
       await admin.page.screenshot({ path: info.outputPath(`admin-${route}.png`) });
       await admin.page.setViewportSize({ width: 375, height: 900 });

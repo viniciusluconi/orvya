@@ -1,74 +1,79 @@
-import { useId } from 'react';
-import { Icon,type IconName } from '@orvya/ui';
+import { useId, type ReactNode } from 'react';
+import { Icon } from '@orvya/ui';
 import { RadioGroup, RadioGroupItem } from '@orvya/ui/shadcn/radio-group';
 import { Label } from '@orvya/ui/shadcn/label';
-import { BILLING_TYPE_LABEL, type BillingType } from '@orvya/shared';
+import type { BillingType } from '@orvya/shared';
 import { cn } from '@orvya/ui/lib/utils';
+import { BoletoGlyph, PixLogo } from './PaymentBrands';
 
-const METHODS = [
-  { value: 'PIX', icon: 'qr_code', description: 'QR Code na própria tela. Confirmação em poucos segundos.', badge: 'Recomendado' },
-  { value: 'BOLETO', icon: 'receipt_long', description: 'Linha digitável e PDF aqui mesmo. Compensação em até 3 dias úteis.' },
-  { value: 'CREDIT_CARD', icon: 'credit_card', description: 'Cartão digitado na página segura do Asaas. O Orvya não armazena o cartão.' },
-] as const satisfies readonly { value: BillingType; icon: IconName; description: string; badge?: string }[];
+const METHODS: { value: BillingType; label: string; icon: ReactNode; hint: string }[] = [
+  { value: 'CREDIT_CARD', label: 'Cartão de crédito', icon: <Icon name="credit_card" size="md" />, hint: 'Aprovação imediata' },
+  { value: 'PIX', label: 'Pix', icon: <PixLogo />, hint: 'Confirmação em segundos' },
+  { value: 'BOLETO', label: 'Boleto', icon: <BoletoGlyph />, hint: 'Até 3 dias úteis' },
+];
 
-/** PIX, boleto ou cartão: a forma escolhida vale para todas as faturas do plano, sem captura local de cartão. */
+/**
+ * Cartão, Pix ou boleto em blocos lado a lado (empilhados no celular). Todas as formas são pagas dentro do Orvya;
+ * `options` restringe as formas oferecidas (por exemplo, às que a fatura aceita).
+ */
 export function PaymentMethods({
   value,
   onChange,
   disabled,
+  options,
 }: {
   value: BillingType;
   onChange: (value: BillingType) => void;
   disabled?: boolean;
+  options?: readonly BillingType[];
 }) {
   const id = useId();
+  const methods = METHODS.filter((method) => !options || options.includes(method.value));
   return (
     <RadioGroup
       aria-label="Forma de pagamento"
       value={value}
       onValueChange={(v) => onChange(v as BillingType)}
       disabled={disabled}
-      className="grid gap-3"
+      className={cn('grid gap-3', methods.length === 3 ? 'sm:grid-cols-3' : methods.length === 2 && 'sm:grid-cols-2')}
     >
-      {METHODS.map((method) => (
-        <Label
-          key={method.value}
-          htmlFor={`${id}-${method.value}`}
-          className={cn(
-            'flex cursor-pointer items-start gap-3 rounded-lg border p-4 font-normal transition-colors motion-reduce:transition-none hover:bg-muted/40 has-focus-visible:ring-2 has-focus-visible:ring-ring',
-            value === method.value && 'border-primary bg-primary/5',
-            disabled && 'cursor-default opacity-60',
-          )}
-        >
-          <RadioGroupItem
-            id={`${id}-${method.value}`}
-            value={method.value}
-            className="mt-0.5"
-            aria-labelledby={`${id}-${method.value}-label`}
-            aria-describedby={`${id}-${method.value}-description`}
-          />
-          <span className="min-w-0 flex-1">
-            <span id={`${id}-${method.value}-label`} className="flex items-center gap-2 font-semibold">
-              <Icon name={method.icon} size={18} />
-              {BILLING_TYPE_LABEL[method.value]}
-              {'badge' in method && (
-                <span className="ml-auto rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-normal text-primary-text">
-                  {method.badge}
-                </span>
-              )}
+      {methods.map((method) => {
+        const selected = value === method.value;
+        return (
+          <Label
+            key={method.value}
+            htmlFor={`${id}-${method.value}`}
+            className={cn(
+              'flex min-w-0 cursor-pointer items-start gap-3 rounded-lg border bg-card p-3.5 font-normal transition-colors motion-reduce:transition-none hover:bg-muted/40 has-focus-visible:ring-2 has-focus-visible:ring-ring',
+              selected && 'border-primary bg-primary/5 ring-1 ring-primary hover:bg-primary/5',
+              disabled && 'cursor-default opacity-60',
+            )}
+          >
+            <RadioGroupItem
+              id={`${id}-${method.value}`}
+              value={method.value}
+              className="mt-0.5"
+              aria-labelledby={`${id}-${method.value}-label`}
+              aria-describedby={`${id}-${method.value}-hint`}
+            />
+            <span className="min-w-0 flex-1">
+              <span
+                id={`${id}-${method.value}-label`}
+                className="flex items-start gap-2 text-sm font-semibold leading-5 text-foreground"
+              >
+                <span className="flex h-5 shrink-0 items-center">{method.icon}</span>
+                {method.label}
+              </span>
+              <span
+                id={`${id}-${method.value}-hint`}
+                className={cn('mt-1 block text-xs leading-4', selected ? 'text-foreground/75' : 'text-muted-foreground')}
+              >
+                {method.hint}
+              </span>
             </span>
-            <span
-              id={`${id}-${method.value}-description`}
-              className={cn(
-                'mt-1 block text-xs leading-5',
-                value === method.value ? 'text-foreground/75' : 'text-muted-foreground',
-              )}
-            >
-              {method.description}
-            </span>
-          </span>
-        </Label>
-      ))}
+          </Label>
+        );
+      })}
     </RadioGroup>
   );
 }

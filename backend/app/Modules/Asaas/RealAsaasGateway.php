@@ -147,6 +147,16 @@ class RealAsaasGateway implements AsaasGateway
         }
     }
 
+    /**
+     * Uma única tentativa (o Asaas não trata o pagamento com cartão como idempotente) e prazo de 60 s, o mínimo
+     * pedido para cartão. Resposta inconclusiva sobe com `network`/`ambiguous`: quem chama consulta a cobrança antes
+     * de permitir outra tentativa.
+     */
+    public function payWithCreditCard(string $id, #[\SensitiveParameter] array $input): array
+    {
+        return $this->client->request('POST', "/payments/$id/payWithCreditCard", $input, null, 60);
+    }
+
     public function findSubscriptionByExternalReference(string $ref): ?array
     {
         $r = $this->client->request('GET', '/subscriptions', null, ['externalReference' => $ref]);

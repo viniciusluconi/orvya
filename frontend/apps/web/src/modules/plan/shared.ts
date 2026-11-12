@@ -21,6 +21,8 @@ export interface PlanInvoice {
 
 export interface SubscriptionView {
   mode: 'SIMULATED' | 'SANDBOX' | 'PRODUCTION';
+  /** A API aceita o cartão digitado no Orvya (`POST /subscription/invoices/:id/card`); ausente nas versões anteriores. */
+  cardInApp?: boolean;
   tenant: {
     id: string;
     name: string;

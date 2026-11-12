@@ -95,7 +95,7 @@ export function PlanCards({
                   <div className="flex min-h-6 flex-wrap items-center gap-2">
                     {current ? (
                       <PlanBadge variant="secondary">
-                        <Icon name="check_circle" size={14} />
+                        <Icon name="check_circle" />
                         Plano atual
                       </PlanBadge>
                     ) : p.highlightTag ? (
@@ -162,7 +162,7 @@ export function PlanCards({
                       <li key={`${i}-${line}`} className="flex items-start gap-2.5 leading-5">
                         <Icon
                           name="check"
-                          size={16}
+                          size="sm"
                           aria-hidden
                           className="mt-0.5 shrink-0 text-primary-text"
                         />

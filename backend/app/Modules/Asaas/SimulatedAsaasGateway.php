@@ -22,6 +22,9 @@ class SimulatedAsaasGateway implements AsaasGateway, SimulatableGateway
 
     private const PAID = ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH'];
 
+    /** Cartões que o sandbox do Asaas recusa ("Testando pagamento com cartão de crédito"); os demais são aprovados. */
+    public const DECLINED_TEST_CARDS = ['5184019740373151', '4916561358240741'];
+
     public string $provider = 'ASAAS';
 
     public array $capabilities = self::ASAAS_CAPABILITIES;
@@ -342,6 +345,36 @@ class SimulatedAsaasGateway implements AsaasGateway, SimulatableGateway
         $this->write('payment', $id, $next);
 
         return $next;
+    }
+
+    /**
+     * Como o sandbox: os cartões de `DECLINED_TEST_CARDS` são recusados com a mensagem do Asaas; os outros confirmam a
+     * cobrança na hora (e, na assinatura, geram a cobrança do ciclo seguinte, como em "Simular pagamento"). Do cartão,
+     * a cobrança guarda só o final e a bandeira, como o Asaas devolve.
+     */
+    public function payWithCreditCard(string $id, #[\SensitiveParameter] array $input): array
+    {
+        $p = $this->mustGet($id);
+        if (! in_array($p['status'] ?? null, ['PENDING', 'OVERDUE'], true)) {
+            throw Errors::rule('ASAAS_invalid_action', 'Esta cobrança não pode mais ser paga.');
+        }
+        $number = (string) preg_replace('/\D/', '', (string) ($input['creditCard']['number'] ?? ''));
+        if (in_array($number, self::DECLINED_TEST_CARDS, true)) {
+            throw new AppError(422, 'ASAAS_invalid_creditCard', 'Transação não autorizada. Verifique os dados do cartão de crédito e tente novamente.', ['status' => 400]);
+        }
+        $brand = match (true) {
+            (bool) preg_match('/^3[47]/', $number) => 'AMEX',
+            (bool) preg_match('/^(5[1-5]|2[2-7])/', $number) => 'MASTERCARD',
+            str_starts_with($number, '4') => 'VISA',
+            default => 'UNKNOWN',
+        };
+        $paid = array_merge($this->simulate($id, 'PAYMENT_CONFIRMED')['payment'], [
+            'billingType' => 'CREDIT_CARD',
+            'creditCard' => ['creditCardNumber' => substr($number, -4), 'creditCardBrand' => $brand],
+        ]);
+        $this->write('payment', $id, $paid);
+
+        return $paid;
     }
 
     public function identificationField(string $id): ?array

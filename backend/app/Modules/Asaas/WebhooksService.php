@@ -93,6 +93,10 @@ class WebhooksService
         if (! Js::truthy($p['id'] ?? null) || ! Js::truthy($p['event'] ?? null)) {
             throw new AppError(400, 'INVALID_PAYLOAD', 'Evento inválido.');
         }
+        // Dados de cartão ficam só no Asaas: o token (enviado quando a tokenização está ativa) nunca é gravado com o evento.
+        if (is_array($p['payment'] ?? null) && is_array($p['payment']['creditCard'] ?? null)) {
+            unset($p['payment']['creditCard']['creditCardToken']);
+        }
         $provider = $input['provider'] ?? 'ASAAS';
         $scope = $input['scope'];
         $tenantId = $input['tenantId'] ?? null;

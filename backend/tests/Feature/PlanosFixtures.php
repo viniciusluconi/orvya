@@ -63,6 +63,16 @@ class FalhaSimulatedGateway extends SimulatedAsaasGateway
 
         return parent::getPayment($id);
     }
+
+    /** `payWithCreditCard`: falha antes do Asaas processar; `payWithCreditCard.depois`: processa e perde a resposta. */
+    public function payWithCreditCard(string $id, #[\SensitiveParameter] array $input): array
+    {
+        self::falhar('payWithCreditCard');
+        $resultado = parent::payWithCreditCard($id, $input);
+        self::falhar('payWithCreditCard.depois');
+
+        return $resultado;
+    }
 }
 
 class AsaasServiceComFalha extends AsaasService

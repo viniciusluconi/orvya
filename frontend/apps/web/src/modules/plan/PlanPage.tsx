@@ -33,7 +33,7 @@ import {
 import { usePlans, useSubscription, type PlanInvoice, type SubscriptionView } from './shared';
 import { PlanChangeSummary } from './components/PlanChangeSummary';
 import { PaymentMethods } from './components/PaymentMethods';
-import { InvoicePayment, PixModal } from './components/InvoicePayment';
+import { InvoicePayment, InvoicePayModal, PixModal } from './components/InvoicePayment';
 import { AbandonCheckoutModal } from './components/AbandonCheckout';
 import { AdminTabs } from '../admin/AdminTabs';
 
@@ -54,6 +54,7 @@ export default function PlanPage() {
   const [cancelOpen, setCancelOpen] = useState(false);
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [pixFor, setPixFor] = useState<string | null>(null);
+  const [payFor, setPayFor] = useState<PlanInvoice | null>(null);
   const [abandon, setAbandon] = useState<{ next?: PlanCardData } | null>(null);
   const navigate = useNavigate();
   const [invoiceFilter, setInvoiceFilter] = useState<'ALL' | 'OPEN' | 'PAID'>('ALL');
@@ -85,13 +86,16 @@ export default function PlanPage() {
       setReview(null);
       invalidate();
       if (r.scheduled) toast.success(`Mudança agendada para ${date(r.effectiveAt)}.`, { id });
-      else if (r.prorationInvoice?.invoiceUrl)
+      else if (r.prorationInvoice && (sub.data?.cardInApp || r.prorationInvoice.invoiceUrl))
         toast.success('Plano alterado. Os novos limites já estão valendo.', {
           id,
           description: 'A diferença do período foi gerada em uma fatura.',
           action: {
             label: 'Pagar diferença',
-            onClick: () => window.open(r.prorationInvoice!.invoiceUrl!, '_blank', 'noopener,noreferrer'),
+            onClick: () =>
+              sub.data?.cardInApp
+                ? setPayFor(r.prorationInvoice)
+                : window.open(r.prorationInvoice!.invoiceUrl!, '_blank', 'noopener,noreferrer'),
           },
         });
       else toast.success('Plano alterado. Os novos limites já estão valendo.', { id });
@@ -256,7 +260,11 @@ export default function PlanPage() {
           tone="warning"
           title={`Há uma fatura vencida desde ${date(view.overdueInvoice.dueDate)} (${money(view.overdueInvoice.value)})`}
           action={
-            view.overdueInvoice.invoiceUrl ? (
+            view.cardInApp ? (
+              <Button size="sm" onClick={() => setPayFor(view.overdueInvoice)}>
+                Pagar agora
+              </Button>
+            ) : view.overdueInvoice.invoiceUrl ? (
               <Button
                 size="sm"
                 onClick={() => window.open(view.overdueInvoice!.invoiceUrl!, '_blank', 'noopener,noreferrer')}
@@ -286,7 +294,7 @@ export default function PlanPage() {
           (current.status !== 'TRIAL' || current.cancelAt || current.pendingPlan || current.pendingCycle) && (
             <Card
               title="Sua assinatura"
-              icon={<Icon name="stars_2" size={20} />}
+              icon={<Icon name="stars_2" />}
               action={<StatusBadge kind="subscription" status={current.status} />}
             >
               <div className="grid gap-5 border-b pb-5 sm:grid-cols-3">
@@ -403,11 +411,18 @@ export default function PlanPage() {
                 </div>
               )}
               <div className="mt-5 flex flex-wrap items-center gap-3">
-                {view?.openInvoice && <InvoicePayment invoice={view.openInvoice} preferred={current?.billingType} onPix={setPixFor} />}
+                {view?.openInvoice && (
+                  <InvoicePayment
+                    invoice={view.openInvoice}
+                    preferred={current?.billingType}
+                    onPix={setPixFor}
+                    onPay={view.cardInApp ? setPayFor : undefined}
+                  />
+                )}
                 {subscribed && !current.isComplimentary && (
                   <Button
                     variant="outline"
-                    icon={<Icon name="credit_card" size={16} />}
+                    icon={<Icon name="credit_card" />}
                     disabled={busy}
                     onClick={() => setPaymentOpen(true)}
                   >
@@ -607,7 +622,15 @@ export default function PlanPage() {
                     render: (r) => <span className="whitespace-nowrap">{date(r.paidAt) || '—'}</span>,
                   },
                 ]}
-                actions={(r) => <InvoicePayment compact invoice={r} preferred={current?.billingType} onPix={setPixFor} />}
+                actions={(r) => (
+                  <InvoicePayment
+                    compact
+                    invoice={r}
+                    preferred={current?.billingType}
+                    onPix={setPixFor}
+                    onPay={view?.cardInApp ? setPayFor : undefined}
+                  />
+                )}
               />
             )}
           </Card>
@@ -627,7 +650,12 @@ export default function PlanPage() {
         />
       )}
       {paymentOpen && current && (
-        <PaymentMethodModal current={current} onClose={() => setPaymentOpen(false)} onDone={invalidate} />
+        <PaymentMethodModal
+          current={current}
+          cardInApp={!!view?.cardInApp}
+          onClose={() => setPaymentOpen(false)}
+          onDone={invalidate}
+        />
       )}
       {cancelOpen && current && (
         <CancelModal
@@ -640,6 +668,21 @@ export default function PlanPage() {
         />
       )}
       {pixFor && <PixModal invoiceId={pixFor} onClose={() => setPixFor(null)} />}
+      {payFor && (
+        <InvoicePayModal
+          invoice={payFor}
+          preferred={current?.billingType}
+          cardInApp={!!view?.cardInApp}
+          holder={{
+            document: current?.billingCustomer?.cpfCnpj ?? view?.tenant.document ?? '',
+            phone: current?.billingCustomer?.phone ?? '',
+            postalCode: current?.billingCustomer?.postalCode ?? '',
+            addressNumber: current?.billingCustomer?.addressNumber ?? '',
+          }}
+          email={current?.billingCustomer?.email ?? view?.tenant.email}
+          onClose={() => setPayFor(null)}
+        />
+      )}
       {abandon && current && (
         <AbandonCheckoutModal
           planName={current.plan.name}
@@ -685,10 +728,12 @@ function AddonsSection({ source }: { source: PlanCardData }) {
 
 function PaymentMethodModal({
   current,
+  cardInApp,
   onClose,
   onDone,
 }: {
   current: NonNullable<SubscriptionView['subscription']>;
+  cardInApp: boolean;
   onClose: () => void;
   onDone: () => void;
 }) {
@@ -734,8 +779,9 @@ function PaymentMethodModal({
       <div className="space-y-5">
         <PaymentMethods value={value} onChange={setValue} disabled={mutation.isPending} />
         <Banner tone="info">
-          A nova forma será aplicada às faturas pendentes e às próximas cobranças. Para informar ou atualizar
-          dados de cartão, abra a fatura no ambiente seguro do Asaas.
+          {cardInApp
+            ? 'A nova forma será aplicada às faturas pendentes e às próximas cobranças. Com cartão, você paga cada fatura aqui no Orvya: os dados seguem direto para o Asaas e não ficam guardados.'
+            : 'A nova forma será aplicada às faturas pendentes e às próximas cobranças. Para informar ou atualizar dados de cartão, abra a fatura no ambiente seguro do Asaas.'}
         </Banner>
       </div>
     </Modal>
