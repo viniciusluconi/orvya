@@ -29,14 +29,16 @@ class MeTest extends TestCase
         ['agent' => $a, 'email' => $email] = $this->escritorio();
         $a->get('/me/profile')->assertOk()->assertJsonPath('email', $email);
         $name = 'Dra. Ana '.self::uid();
-        $p = $a->put('/me/profile', ['name' => $name, 'nickname' => 'Aninha', 'gender' => 'FEMALE']);
-        $p->assertOk()->assertJsonPath('nickname', 'Aninha')->assertJsonPath('gender', 'FEMALE');
-        $a->get('/auth/me')->assertJsonPath('user.gender', 'FEMALE');
-        // Atualizar outros campos não apaga a escolha já salva.
-        $a->put('/me/profile', ['name' => $name, 'nickname' => 'Ana'])->assertJsonPath('gender', 'FEMALE');
+        $p = $a->put('/me/profile', ['name' => $name, 'nickname' => 'Aninha']);
+        $p->assertOk()->assertJsonPath('nickname', 'Aninha');
+        $this->assertSame(['id', 'name', 'nickname', 'email', 'hasPhoto'], array_keys($p->json()));
         $a->get('/auth/me')->assertJsonPath('user.name', $name);
         $a->put('/me/profile', ['name' => ''])->assertStatus(422);
-        $a->put('/me/profile', ['name' => $name, 'gender' => null])->assertOk()->assertJsonPath('gender', null);
+        // O gênero do usuário foi removido: o que a tela antiga ainda envie é descartado, sem recusar o pedido.
+        foreach (['FEMALE', null, 'OUTRO'] as $gender) {
+            $a->put('/me/profile', ['name' => $name, 'nickname' => 'Ana', 'gender' => $gender])->assertOk()->assertJsonPath('nickname', 'Ana')->assertJsonMissingPath('gender');
+        }
+        $this->assertArrayNotHasKey('gender', $a->get('/me/profile')->assertOk()->json());
     }
 
     public function test_foto_upload_download_formato_invalido_e_avatar_de_membro(): void

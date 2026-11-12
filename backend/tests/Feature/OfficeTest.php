@@ -115,10 +115,8 @@ class OfficeTest extends TestCase
         $token2 = $this->tokenDeConvite($email);
         $this->assertNotSame($token, $token2);
         $agent = AcessoAgent::guest($this);
-        $agent->post('/auth/accept-invite', ['token' => $token2, 'name' => 'Ana Convidada', 'password' => 'Senha-Convidada-2026!'])->assertStatus(422);
-        $agent->post('/auth/accept-invite', ['token' => $token2, 'name' => 'Ana Convidada', 'password' => 'Senha-Convidada-2026!', 'gender' => 'FEMALE'])->assertOk();
+        $agent->post('/auth/accept-invite', ['token' => $token2, 'name' => 'Ana Convidada', 'password' => 'Senha-Convidada-2026!'])->assertOk();
         $me = $agent->get('/auth/me')->json();
-        $this->assertSame('FEMALE', $me['user']['gender']);
         $this->assertSame($tenant->id, $me['tenant']['id']);
         $this->assertSame('SUPERVISED_LAWYER', $me['membership']['profile']);
         $this->assertTrue($me['membership']['canAccessFinancial']);

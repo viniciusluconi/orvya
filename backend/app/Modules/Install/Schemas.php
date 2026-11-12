@@ -3,7 +3,6 @@
 namespace App\Modules\Install;
 
 use App\Core\Shared\Password;
-use App\Core\Shared\Schemas\Auth;
 use App\Core\Shared\Validators;
 use App\Core\Support\Js;
 use App\Core\Validation\Schema;
@@ -15,7 +14,6 @@ final class Schemas
     public static function step1(): Schema
     {
         return Z::object([
-            'gender' => Auth::userGender(),
             'name' => Z::string()->trim()->min(2, 'Informe seu nome.')->max(120),
             'email' => Z::string()->trim()->toLowerCase()->email('E-mail inválido.'),
             'password' => Z::string(),

@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import { ACCESS_PROFILES } from '../enums';
 import { cpfCnpj, email, optStr } from './common';
-import { userGenderSchema } from './auth';
 
 // Schemas Zod do módulo "office" (Administração do escritório, Meu perfil).
 
@@ -96,7 +95,6 @@ export const maintenanceConfirmSchema = z.object({
 
 // ---------------- Meu perfil ----------------
 export const profileSchema = z.object({
-  gender: userGenderSchema.nullable().optional(),
   name: z.string({ error: 'Obrigatório' }).trim().min(2, 'Informe seu nome.').max(120),
   nickname: z.string().trim().max(60, 'Máximo de 60 caracteres').optional().nullable().transform((v) => (v ? v : null)),
 });

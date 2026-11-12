@@ -46,18 +46,18 @@ class MeService
         return $out === [] ? new stdClass : $out;
     }
 
-    /** @return array{id: string, name: string, nickname: ?string, gender: ?string, email: string, hasPhoto: bool} */
+    /** @return array{id: string, name: string, nickname: ?string, email: string, hasPhoto: bool} */
     public function profile(): array
     {
         $u = User::admin()->findOrFail(Ctx::userId());
 
-        return ['id' => $u->id, 'name' => $u->name, 'nickname' => $u->nickname, 'gender' => $u->gender, 'email' => $u->email, 'hasPhoto' => Js::truthy($u->photoKey)];
+        return ['id' => $u->id, 'name' => $u->name, 'nickname' => $u->nickname, 'email' => $u->email, 'hasPhoto' => Js::truthy($u->photoKey)];
     }
 
     public function updateProfile(array $input): array
     {
         $before = $this->profile();
-        User::admin()->findOrFail(Ctx::userId())->update(['name' => $input['name'], 'nickname' => $input['nickname'] ?? null] + (array_key_exists('gender', $input) ? ['gender' => $input['gender']] : []));
+        User::admin()->findOrFail(Ctx::userId())->update(['name' => $input['name'], 'nickname' => $input['nickname'] ?? null]);
         $after = $this->profile();
         $this->audit->log(['action' => 'user.profile.update', 'entity' => 'User', 'entityId' => $after['id'], 'before' => $before, 'after' => $after]);
 

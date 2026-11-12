@@ -155,7 +155,6 @@ class Office
     public static function profile(): Schema
     {
         return Z::object([
-            'gender' => Auth::userGender()->nullable()->optional(),
             'name' => Z::string('Obrigatório')->trim()->min(2, 'Informe seu nome.')->max(120),
             'nickname' => Z::string()->trim()->max(60, 'Máximo de 60 caracteres')->optional()->nullable()->transform(static fn ($v) => Js::truthy($v) ? $v : null),
         ]);

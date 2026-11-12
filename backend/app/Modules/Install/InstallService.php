@@ -203,7 +203,7 @@ class InstallService
                 throw new AppError(409, 'INSTALL_ALREADY_COMPLETED', 'A instalação já foi concluída.');
             }
             $user = User::admin()->create([
-                'email' => $d['admin']['email'], 'name' => $d['admin']['name'], 'gender' => $d['admin']['gender'], 'passwordHash' => $passwordHash, 'passwordChangedAt' => Carbon::now(),
+                'email' => $d['admin']['email'], 'name' => $d['admin']['name'], 'passwordHash' => $passwordHash, 'passwordChangedAt' => Carbon::now(),
                 'platformRole' => 'SUPER_ADMIN', 'platformAreas' => Permissions::PLATFORM_AREAS, 'platformRoleGrantedAt' => Carbon::now(),
             ]);
             UserPreference::admin()->create(AuthService::defaultPreferences($user->id));

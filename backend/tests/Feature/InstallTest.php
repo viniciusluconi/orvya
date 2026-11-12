@@ -63,7 +63,7 @@ class InstallTest extends TestCase
         $email = 'super-'.self::uid().'@teste.local';
 
         return $overrides + [
-            'admin' => ['gender' => 'FEMALE', 'name' => 'Super Admin', 'email' => $email, 'password' => 'Senha-Instalacao-2026!', 'passwordConfirm' => 'Senha-Instalacao-2026!'],
+            'admin' => ['name' => 'Super Admin', 'email' => $email, 'password' => 'Senha-Instalacao-2026!', 'passwordConfirm' => 'Senha-Instalacao-2026!'],
             'tenant' => ['name' => 'Escritório da Instalação', 'document' => '11.222.333/0001-81', 'planCode' => 'VIP', 'cycle' => 'YEARLY', 'complimentary' => true],
             'membership' => ['canAccessFinancial' => true, 'canAccessHonoraries' => false],
             'settings' => ['appUrl' => 'https://orvya.exemplo.com.br', 'smtp' => ['skip' => true], 'asaas' => ['environment' => 'NONE']],
@@ -132,12 +132,14 @@ class InstallTest extends TestCase
         $g = $this->liberado();
         $g->post('/install/validate', ['step' => 9, 'data' => []])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'step');
         $g->post('/install/validate', ['step' => 'x', 'data' => []])->assertStatus(422);
-        $bad = $g->post('/install/validate', ['step' => 1, 'data' => ['gender' => 'FEMALE', 'name' => 'A', 'email' => 'x', 'password' => '123', 'passwordConfirm' => '456']]);
+        $bad = $g->post('/install/validate', ['step' => 1, 'data' => ['name' => 'A', 'email' => 'x', 'password' => '123', 'passwordConfirm' => '456']]);
         $bad->assertStatus(422);
         $this->assertEqualsCanonicalizing(['name', 'email', 'password', 'passwordConfirm'], array_column($bad->json('error.details.fieldErrors'), 'path'));
         $existing = User::admin()->create(['email' => 'ja-'.self::uid().'@teste.local', 'name' => 'Existente', 'passwordHash' => 'x']);
-        $g->post('/install/validate', ['step' => 1, 'data' => ['gender' => 'FEMALE', 'name' => 'Ana', 'email' => $existing->email, 'password' => 'Senha-2026!', 'passwordConfirm' => 'Senha-2026!']])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.message', 'E-mail já cadastrado.');
-        $g->post('/install/validate', ['step' => 1, 'data' => ['gender' => 'FEMALE', 'name' => 'Ana', 'email' => 'nova-'.self::uid().'@teste.local', 'password' => 'Senha-2026!', 'passwordConfirm' => 'Senha-2026!']])->assertOk()->assertExactJson(['ok' => true]);
+        $g->post('/install/validate', ['step' => 1, 'data' => ['name' => 'Ana', 'email' => $existing->email, 'password' => 'Senha-2026!', 'passwordConfirm' => 'Senha-2026!']])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.message', 'E-mail já cadastrado.');
+        $g->post('/install/validate', ['step' => 1, 'data' => ['name' => 'Ana', 'email' => 'nova-'.self::uid().'@teste.local', 'password' => 'Senha-2026!', 'passwordConfirm' => 'Senha-2026!']])->assertOk()->assertExactJson(['ok' => true]);
+        // O gênero do usuário foi removido: o que a tela antiga ainda envie é descartado, mesmo com valor inválido.
+        $g->post('/install/validate', ['step' => 1, 'data' => ['gender' => 'OUTRO', 'name' => 'Ana', 'email' => 'nova-'.self::uid().'@teste.local', 'password' => 'Senha-2026!', 'passwordConfirm' => 'Senha-2026!']])->assertOk()->assertExactJson(['ok' => true]);
         $g->post('/install/validate', ['step' => 2, 'data' => ['name' => 'Escritório', 'document' => '123', 'planCode' => 'VIP']])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'document');
         $g->post('/install/validate', ['step' => 2, 'data' => ['name' => 'Escritório', 'planCode' => 'NAO_EXISTE']])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'planCode');
         $g->post('/install/validate', ['step' => 2, 'data' => ['name' => 'Escritório', 'document' => '11.222.333/0001-81', 'planCode' => 'VIP']])->assertOk();
@@ -152,13 +154,16 @@ class InstallTest extends TestCase
     {
         $g = $this->liberado();
         $body = $this->dados();
+        // A tela antiga ainda envia o gênero do usuário, que foi removido: a chave é descartada.
+        $body['admin']['gender'] = 'FEMALE';
         $r = $g->post('/install/complete', $body);
         $r->assertStatus(201)->assertExactJson(['redirectTo' => '/superadmin']);
         $state = InstallationState::admin()->find(1);
         $this->assertNotNull($state->completedAt);
         $this->assertNull($state->installTokenHash);
         $user = User::admin()->where('email', $body['admin']['email'])->firstOrFail();
-        $this->assertSame([$user->id, 'SUPER_ADMIN', 'FEMALE'], [$state->firstSuperAdminId, $user->platformRole, $user->gender]);
+        $this->assertSame([$user->id, 'SUPER_ADMIN'], [$state->firstSuperAdminId, $user->platformRole]);
+        $this->assertArrayNotHasKey('gender', $user->getAttributes());
         $this->assertSame(['CLIENTS', 'BILLING', 'PLATFORM', 'OPERATIONS'], $user->platformAreas);
         $this->assertNotNull($user->platformRoleGrantedAt);
         $this->assertStringStartsWith('$argon2id$', $user->passwordHash);
