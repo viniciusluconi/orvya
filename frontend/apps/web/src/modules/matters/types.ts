@@ -25,7 +25,9 @@ export interface MatterListItem {
   isImportant: boolean;
   isMonitored: boolean;
   monitorStatus: string | null;
-  responsibleId: string;
+  responsibleId: string | null;
+  responsibleTeamId?: string | null;
+  responsibleTeamName?: string | null;
   createdById: string;
   parentMatterId: string | null;
   attachedCount: number;
@@ -45,6 +47,8 @@ export interface MatterParty {
   roleId: string | null;
   roleName: string | null;
   roleOppositeId: string | null;
+  /** Polo gravado no cadastro (ou inferido da qualificação nos registros antigos). */
+  pole: 'ACTIVE' | 'PASSIVE' | 'THIRD' | null;
   isClient: boolean;
   isMainClient: boolean;
 }
@@ -84,8 +88,11 @@ export interface MatterDetail {
   claimValue: string | null;
   convictionValue: string | null;
   distributedAt: string | null;
-  responsibleId: string;
+  /** Responsável: usuário (`responsibleId`) ou equipe (`responsibleTeam`); `responsibleName` traz "Equipe X" nesse caso. */
+  responsibleId: string | null;
   responsibleName: string | null;
+  responsibleTeamId: string | null;
+  responsibleTeam: { id: string; name: string } | null;
   createdById: string;
   createdByName: string | null;
   visibility: 'PUBLIC' | 'PRIVATE' | 'TEAM';

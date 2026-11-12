@@ -7,6 +7,9 @@ import { cnj, id, isoDate, money, optId, optIsoDate, optMoney, optStr } from './
 
 export const MATTER_TYPES = ['LAWSUIT', 'CASE'] as const;
 export const VISIBILITIES = ['PUBLIC', 'PRIVATE', 'TEAM'] as const;
+/** Polo da parte: ativo, passivo ou terceiro interessado (vindo da busca no tribunal). */
+export const MATTER_PARTY_POLES = ['ACTIVE', 'PASSIVE', 'THIRD'] as const;
+export type MatterPartyPole = (typeof MATTER_PARTY_POLES)[number];
 
 export const matterPartySchema = z.object({
   id: z.string().optional().nullable(),
@@ -16,6 +19,8 @@ export const matterPartySchema = z.object({
   roleId: optId,
   /** Nome para criar a qualificação na hora (sem par). */
   roleName: optStr,
+  /** Polo escolhido no cadastro; ausente nos clientes antigos da API, que seguem pela qualificação. */
+  pole: z.enum(MATTER_PARTY_POLES).optional().nullable(),
   isClient: z.boolean().default(false),
   isMainClient: z.boolean().default(false),
 });
@@ -62,7 +67,9 @@ const matterBase = z.object({
   claimValue: optMoney,
   convictionValue: optMoney,
   distributedAt: optIsoDate,
-  responsibleId: id,
+  /** Responsável: um usuário OU uma equipe, como nas atividades. */
+  responsibleId: optId,
+  responsibleTeamId: z.string().optional().nullable(),
   visibility: z.enum(VISIBILITIES).default('PUBLIC'),
   teamId: optId,
   fromConsultationId: optId,
@@ -70,6 +77,7 @@ const matterBase = z.object({
 
 const refineMatter = (v: z.infer<typeof matterBase>, ctx: z.RefinementCtx) => {
   validateParties(v.parties, ctx);
+  if (!v.responsibleId && !v.responsibleTeamId) ctx.addIssue({ code: 'custom', path: ['responsibleId'], message: 'Selecione o responsável' });
   if (v.visibility === 'TEAM' && !v.teamId) ctx.addIssue({ code: 'custom', path: ['teamId'], message: 'Selecione a equipe' });
 };
 
@@ -95,6 +103,7 @@ export interface MatterLookupResult {
     contactName: string;
     roleId: string | null;
     roleName: string | null;
+    pole: MatterPartyPole | null;
     isClient: boolean;
   }[];
 }

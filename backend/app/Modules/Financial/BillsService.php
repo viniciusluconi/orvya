@@ -37,9 +37,9 @@ use Throwable;
 /** Central de cobrança: itens a faturar, emissão, consulta, baixa, reabertura, cancelamento, PDF e o job de vencidas (bills.service.ts). */
 class BillsService
 {
-    private const MATTER = 'matter:id,title,visibility,createdById,responsibleId,teamId';
+    private const MATTER = 'matter:id,title,visibility,createdById,responsibleId,responsibleTeamId,teamId';
 
-    private const MATTER_CNJ = 'matter:id,title,cnjNumber,visibility,createdById,responsibleId,teamId';
+    private const MATTER_CNJ = 'matter:id,title,cnjNumber,visibility,createdById,responsibleId,responsibleTeamId,teamId';
 
     public function __construct(
         private FinancialSettingsService $settings,

@@ -30,7 +30,8 @@ export function matterPartyPole(roleName?: string | null): MatterPole | null {
 }
 
 /** Partes na ordem de cadastro. Um polo vazio não gera rótulo nem separador. */
-export function formatMatterTitle(parties: readonly { name?: string | null; roleName?: string | null; pole?: MatterPole | null }[], fallback = 'Processo sem partes'): string {
+/** Terceiros (`THIRD`) não entram no título "Ativo x Passivo". */
+export function formatMatterTitle(parties: readonly { name?: string | null; roleName?: string | null; pole?: MatterPole | 'THIRD' | null }[], fallback = 'Processo sem partes'): string {
   const named = parties.filter((party) => party.name?.trim());
   const pole = (party: (typeof parties)[number]) => party.pole ?? matterPartyPole(party.roleName);
   const label = (rows: typeof named) => rows.length ? `${rows[0].name!.trim()}${rows.length > 1 ? ' e Outro' : ''}` : '';

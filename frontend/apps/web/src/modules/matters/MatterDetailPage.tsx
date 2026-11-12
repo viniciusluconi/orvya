@@ -175,7 +175,7 @@ export default function MatterDetailPage() {
     if (ov.error instanceof ApiError && [403, 404].includes(ov.error.status))
       return (
         <EmptyState
-          hideIllustration
+          illustration="not-found"
           title="Processo não encontrado"
           description="Ele pode ter sido excluído ou você não tem acesso a ele."
           action={<Button onClick={() => navigate('/app/matters')}>Voltar para processos</Button>}

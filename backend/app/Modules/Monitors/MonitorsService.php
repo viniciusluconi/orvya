@@ -1220,7 +1220,8 @@ class MonitorsService
                     // O terceiro interessado não faz parte dos papéis padrão: o escritório recebe o seu na primeira importação.
                     ?? (($party['pole'] ?? null) === 'THIRD' ? StakeholderRole::query()->create(['tenantId' => $tenantId, 'name' => $roleName]) : null);
             }
-            MatterParty::query()->create(['tenantId' => $tenantId, 'matterId' => $matter->id, 'contactId' => $contact->id, 'roleId' => $role?->id]);
+            $sidePole = in_array($party['pole'] ?? null, ['ACTIVE', 'PASSIVE', 'THIRD'], true) ? $party['pole'] : null;
+            MatterParty::query()->create(['tenantId' => $tenantId, 'matterId' => $matter->id, 'contactId' => $contact->id, 'roleId' => $role?->id, 'pole' => $sidePole]);
         }
 
         return $matter->id;
@@ -1706,7 +1707,10 @@ class MonitorsService
     /** Responsável e, conforme "Alertas › Andamentos" no perfil, envolvidos e todos os processos públicos. */
     private function movementRecipients(string $tenantId, Matter $matter): array
     {
-        $recipients = [$matter->responsibleId => true];
+        // Usuário responsável ou, quando o processo é de uma equipe, os membros dela.
+        $recipients = Js::truthy($matter->responsibleId)
+            ? [$matter->responsibleId => true]
+            : array_fill_keys(TeamMember::admin()->where('tenantId', $tenantId)->where('teamId', $matter->responsibleTeamId)->pluck('userId')->all(), true);
         $team = $matter->teamId ? TeamMember::admin()->where('tenantId', $tenantId)->where('teamId', $matter->teamId)->pluck('userId')->all() : [];
         $activities = Activity::admin()->where('tenantId', $tenantId)->where('matterId', $matter->id)->whereNull('deletedAt')->distinct()->get(['responsibleId', 'responsibleTeamId']);
         $teamIds = $activities->pluck('responsibleTeamId')->filter()->unique()->values()->all();

@@ -85,6 +85,8 @@ class MattersLookupTest extends TestCase
         $this->assertSame('Autor', StakeholderRole::admin()->find($body['parties'][0]['roleId'])->name);
         $this->assertSame([null, 'Empresa localizada', 'Réu', false], [$body['parties'][1]['contactId'], $body['parties'][1]['contactName'], $body['parties'][1]['roleName'], $body['parties'][1]['isClient']]);
         $this->assertSame('Réu', StakeholderRole::admin()->find($body['parties'][1]['roleId'])->name);
+        // O polo de cada parte acompanha a busca (do tribunal ou, na falta, da qualificação).
+        $this->assertSame(['ACTIVE', 'PASSIVE'], array_column($body['parties'], 'pole'));
         $this->assertSame(1, Contact::admin()->where('tenantId', $tenantId)->count());
         $this->assertSame(0, Matter::admin()->where('tenantId', $tenantId)->count());
         $this->assertSame(0, LawsuitMonitor::admin()->where('tenantId', $tenantId)->count());

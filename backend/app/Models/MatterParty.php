@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $matterId
  * @property string $contactId
  * @property string|null $roleId
+ * @property string|null $pole
  * @property bool $isClient
  * @property bool $isMainClient
  */

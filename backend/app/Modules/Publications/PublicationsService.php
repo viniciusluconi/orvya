@@ -335,7 +335,7 @@ class PublicationsService
             throw Errors::conflict('PUBLICATION_ALREADY_ASSIGNED', 'Esta publicação já foi atribuída a um processo.');
         }
         $matter = Matter::query()->where('id', $b['matterId'])->whereNull('deletedAt')->first();
-        if (! $matter || ! Permissions::canViewMatter($me, ['createdById' => $matter->createdById, 'responsibleId' => $matter->responsibleId, 'visibility' => $matter->visibility, 'teamId' => $matter->teamId])) {
+        if (! $matter || ! Permissions::canViewMatter($me, ['createdById' => $matter->createdById, 'responsibleId' => $matter->responsibleId, 'responsibleTeamId' => $matter->responsibleTeamId, 'visibility' => $matter->visibility, 'teamId' => $matter->teamId])) {
             throw Errors::field('matterId', 'Processo não encontrado.');
         }
         foreach ($b['createActivities'] as $a) {
@@ -355,7 +355,7 @@ class PublicationsService
             throw Errors::field('workflowId', 'Workflow não encontrado.');
         }
 
-        $toCreate = array_map(static fn (array $a) => ['type' => $a['type'], 'title' => $a['title'], 'dueDate' => $a['dueDate'], 'startAt' => $a['startAt'], 'responsibleId' => $a['responsibleId']], $b['createActivities']);
+        $toCreate = array_map(static fn (array $a) => ['type' => $a['type'], 'title' => $a['title'], 'dueDate' => $a['dueDate'], 'startAt' => $a['startAt'], 'responsibleId' => $a['responsibleId'], 'responsibleTeamId' => null], $b['createActivities']);
         if ($workflow) {
             $year = (int) gmdate('Y');
             $holidays = PublicationRules::holidaySet($tenantId, [$year - 1, $year, $year + 1, $year + 2]);
@@ -372,8 +372,10 @@ class PublicationsService
                 $responsibleId = $step->responsibleMode === 'SPECIFIC_USER' && Js::truthy($step->responsibleUserId)
                     ? $step->responsibleUserId
                     : ($step->responsibleMode === 'CREATOR' ? $me->userId : ($first['responsibleId'] ?? $matter->responsibleId));
+                // Processo sob responsabilidade de uma equipe: a atividade também fica com a equipe.
+                $responsibleTeamId = $responsibleId === null ? $matter->responsibleTeamId : null;
                 $timed = $step->type === 'HEARING' || $step->type === 'EVENT';
-                $toCreate[] = ['type' => $step->type, 'title' => $step->title, 'dueDate' => $timed ? null : $date, 'startAt' => $timed ? self::at9($date)->format('Y-m-d\TH:i:s.v\Z') : null, 'responsibleId' => $responsibleId];
+                $toCreate[] = ['type' => $step->type, 'title' => $step->title, 'dueDate' => $timed ? null : $date, 'startAt' => $timed ? self::at9($date)->format('Y-m-d\TH:i:s.v\Z') : null, 'responsibleId' => $responsibleId, 'responsibleTeamId' => $responsibleTeamId];
             }
         }
 
@@ -403,6 +405,7 @@ class PublicationsService
                     'startAt' => $startAt,
                     'endAt' => $startAt?->copy()->addHour(),
                     'responsibleId' => $a['responsibleId'],
+                    'responsibleTeamId' => $a['responsibleTeamId'],
                     'createdById' => $me->userId,
                     'matterId' => $matter->id,
                     'taskListId' => $a['type'] === 'TASK' ? ($listBy[$a['responsibleId']] ?? null) : null,
@@ -429,7 +432,7 @@ class PublicationsService
 
         $search = Js::truthy($pub->searchId) ? PublicationSearch::query()->where('id', $pub->searchId)->first(['recipientIds']) : null;
         $recipients = array_values(array_filter(
-            array_unique(array_merge($search?->recipientIds ?? [], [$matter->responsibleId], array_values(array_filter(array_column($created, 'responsibleId'), Js::truthy(...))))),
+            array_unique(array_merge($search?->recipientIds ?? [], ActivityUtils::responsibleUserIds($matter->responsibleId, $matter->responsibleTeamId), array_values(array_filter(array_column($created, 'responsibleId'), Js::truthy(...))))),
             static fn (string $userId) => $userId !== $me->userId,
         ));
         if ($recipients !== []) {

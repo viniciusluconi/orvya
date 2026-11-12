@@ -16,7 +16,7 @@ test.describe('F-09 Processos', () => {
     await page.getByRole('listbox').getByRole('option', { name }).first().click();
   }
 
-  test('criar processo: cliente Autor → envolvido Réu, linha incompleta bloqueia e qualificação criável', async ({ page }) => {
+  test('criar processo: partes por polo, cliente marcado na linha, linha incompleta bloqueia e qualificação criável', async ({ page }) => {
     const sfx = uid();
     const a = api(page);
     const client = await createContact(a, `Cliente Proc ${sfx}`);
@@ -25,26 +25,31 @@ test.describe('F-09 Processos', () => {
     // A ficha é automática: só existe depois de salvar, sem campo no formulário.
     await expect(page.getByLabel('Ficha', { exact: true })).toHaveCount(0);
     await expect(page.getByRole('radio', { name: 'Judicial', exact: true })).toBeChecked();
+    // O cadastro começa pelo tipo e pelo número do processo.
+    await expect(page.getByLabel('Número do processo', { exact: true })).toBeVisible();
 
-    await pick(page, page.getByRole('combobox', { name: 'Cliente' }), `Cliente Proc ${sfx}`);
-    await pick(page, page.getByRole('combobox', { name: 'Qualificação' }).first(), 'Autor', /^Autor/);
-    // A linha de "Outros envolvidos" recebe automaticamente a qualificação oposta.
-    await expect(page.getByLabel('Qualificação').nth(1)).toHaveValue('Réu');
+    const active = page.getByRole('region', { name: 'Polo ativo' });
+    const passive = page.getByRole('region', { name: 'Polo passivo' });
+    await pick(page, active.getByRole('combobox', { name: 'Parte 1 do polo ativo' }), `Cliente Proc ${sfx}`);
+    await active.getByRole('checkbox', { name: 'Parte 1 do polo ativo é cliente' }).check();
+    await pick(page, active.getByRole('combobox', { name: 'Qualificação da parte 1 do polo ativo' }), 'Autor', /^Autor/);
+    // O polo passivo, ainda sem qualificação, recebe automaticamente a oposta.
+    await expect(passive.getByRole('combobox', { name: 'Qualificação da parte 1 do polo passivo' })).toHaveValue('Réu');
 
-    // Linha de envolvido incompleta (qualificação sem nome) bloqueia o salvamento.
+    // Linha incompleta (qualificação sem nome) bloqueia o salvamento.
     await page.getByRole('button', { name: 'Salvar' }).click();
     await expectToastText(page, 'Revise os campos indicados');
     await expect(page.getByText('Informe o nome do envolvido')).toBeVisible();
     await expect(page).toHaveURL(/\/matters\/new/);
 
-    // Nome do envolvido criado na hora ("Adicionar <texto>").
-    await pick(page, page.getByRole('combobox', { name: 'Nome do envolvido' }), `Réu Novo ${sfx}`, `Adicionar ${`Réu Novo ${sfx}`}`);
-    // Terceira linha com qualificação nova do escritório ("Adicionar <texto>").
-    await page.getByRole('button', { name: 'Adicionar envolvido' }).click();
-    await pick(page, page.getByRole('combobox', { name: 'Nome do envolvido' }).last(), `Assistente ${sfx}`, `Adicionar Assistente ${sfx}`);
+    // Parte criada na hora ("Adicionar <texto>").
+    await pick(page, passive.getByRole('combobox', { name: 'Parte 1 do polo passivo' }), `Réu Novo ${sfx}`, `Adicionar ${`Réu Novo ${sfx}`}`);
+    // Segunda parte do polo passivo, com qualificação nova do escritório ("Adicionar <texto>").
+    await page.getByRole('button', { name: 'Adicionar ao polo passivo' }).click();
+    await pick(page, passive.getByRole('combobox', { name: 'Parte 2 do polo passivo' }), `Assistente ${sfx}`, `Adicionar Assistente ${sfx}`);
     const newRole = `Assistente técnico ${sfx}`;
-    await pick(page, page.getByRole('combobox', { name: 'Qualificação' }).last(), newRole, `Adicionar ${newRole}`);
-    await expect(page.getByLabel('Qualificação').nth(2)).toHaveValue(newRole);
+    await pick(page, passive.getByRole('combobox', { name: 'Qualificação da parte 2 do polo passivo' }), newRole, `Adicionar ${newRole}`);
+    await expect(passive.getByRole('combobox', { name: 'Qualificação da parte 2 do polo passivo' })).toHaveValue(newRole);
 
     await page.getByRole('button', { name: 'Salvar' }).click();
     await expectToastText(page, 'O processo foi adicionado.');
@@ -64,6 +69,8 @@ test.describe('F-09 Processos', () => {
     expect(roles).toContain(`E:Réu:Réu Novo ${sfx}`);
     expect(roles).toContain(`E:${newRole}:Assistente ${sfx}`);
     expect(m.parties.find((p: { contactId: string }) => p.contactId === client.id)).toBeTruthy();
+    const poles = Object.fromEntries(m.parties.map((p: { contactName: string; pole: string }) => [p.contactName, p.pole]));
+    expect(poles).toMatchObject({ [`Cliente Proc ${sfx}`]: 'ACTIVE', [`Réu Novo ${sfx}`]: 'PASSIVE', [`Assistente ${sfx}`]: 'PASSIVE' });
 
     await page.reload();
     await expect(page.getByRole('heading', { level: 1, name: m.title })).toBeVisible();

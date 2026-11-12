@@ -170,7 +170,7 @@ export function RecentMovements({ data, onAdd, onNavigate }: { data: Overview; o
       ) : (
         <EmptyState
           compact
-          hideIllustration
+          illustration="history"
           title="Nenhum andamento registrado"
           description={
             data.matter.isMonitored

@@ -66,6 +66,7 @@ export function mergeMatterEdit(
     convictionValue: m.convictionValue,
     distributedAt: m.distributedAt?.slice(0, 10) ?? null,
     responsibleId: m.responsibleId,
+    responsibleTeamId: m.responsibleTeamId,
     visibility: m.visibility,
     teamId: m.teamId,
     parties: m.parties.map((p) => ({
@@ -73,6 +74,7 @@ export function mergeMatterEdit(
       contactName: null,
       roleId: p.roleId,
       roleName: null,
+      pole: p.pole,
       isClient: p.isClient,
       isMainClient: p.isMainClient,
     })),
@@ -80,6 +82,7 @@ export function mergeMatterEdit(
   for (const key of fields) Object.assign(body, { [key]: parsed[key] });
   if (fields.includes('parties')) body.title = title;
   if (fields.includes('visibility')) body.teamId = parsed.teamId;
+  if (fields.includes('responsibleId')) body.responsibleTeamId = parsed.responsibleTeamId;
   if (fields.includes('courtDivision') && parsed.courtDivision !== formatMatterCourt(m)) {
     body.courtBranch = null;
     body.courtForum = null;

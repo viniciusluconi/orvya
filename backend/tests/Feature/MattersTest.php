@@ -145,21 +145,21 @@ class MattersTest extends TestCase
         $added->assertStatus(201);
         $secondId = collect($added->json())->firstWhere('contactName', 'Bruna')['id'];
         $this->assertSame('Ana e Outro', $c->get("/matters/$id")->json('title'));
-        $edited = $c->put("/matters/$id/parties/$firstId", ['contactName' => 'Ana atualizada', 'roleId' => $r['autor']->id, 'isClient' => true, 'isMainClient' => true]);
+        $edited = $c->put("/matters/$id/parties/$firstId", ['contactName' => 'Ana Atualizada', 'roleId' => $r['autor']->id, 'isClient' => true, 'isMainClient' => true]);
         $edited->assertOk();
         $this->assertSame($firstId, $edited->json('0.id'));
-        $this->assertSame('Ana atualizada', $edited->json('0.contactName'));
-        $this->assertSame('Ana atualizada e Outro', $c->get("/matters/$id")->json('title'));
+        $this->assertSame('Ana Atualizada', $edited->json('0.contactName'));
+        $this->assertSame('Ana Atualizada e Outro', $c->get("/matters/$id")->json('title'));
         $c->del("/matters/$id/parties/$secondId")->assertOk();
-        $this->assertSame('Ana atualizada', $c->get("/matters/$id")->json('title'));
+        $this->assertSame('Ana Atualizada', $c->get("/matters/$id")->json('title'));
         $c->post("/matters/$id/parties", ['contactName' => 'Banco Alfa', 'roleId' => $r['reu']->id])->assertStatus(201);
-        $this->assertSame('Ana atualizada x Banco Alfa', $c->get("/matters/$id")->json('title'));
+        $this->assertSame('Ana Atualizada x Banco Alfa', $c->get("/matters/$id")->json('title'));
         $contactId = $edited->json('0.contactId');
-        $c->put("/contacts/$contactId", ['kind' => 'PERSON', 'name' => 'Ana renomeada', 'isClient' => true])->assertOk();
-        $this->assertSame('Ana renomeada x Banco Alfa', $c->get("/matters/$id")->json('title'));
+        $c->put("/contacts/$contactId", ['kind' => 'PERSON', 'name' => 'Ana Renomeada', 'isClient' => true])->assertOk();
+        $this->assertSame('Ana Renomeada x Banco Alfa', $c->get("/matters/$id")->json('title'));
         $attempted = Matter::admin()->find($id);
         $attempted->update(['title' => 'Título manual ignorado']);
-        $this->assertSame('Ana renomeada x Banco Alfa', $attempted->title);
+        $this->assertSame('Ana Renomeada x Banco Alfa', $attempted->title);
     }
 
     public function test_classificacao_dos_pares_coerente_entre_sql_e_regra(): void
@@ -268,9 +268,9 @@ class MattersTest extends TestCase
         $judicial = $t['client']->put("/matters/{$matter['id']}", $body + ['type' => 'LAWSUIT', 'courtDivision' => '3ª Vara Cível / Foro Central'], ['If-Match' => '1']);
         $judicial->assertOk();
         $this->assertSame([$matter['id'], 'LAWSUIT', '3ª Vara Cível / Foro Central', 'FIRST', 2], [$judicial->json('id'), $judicial->json('type'), $judicial->json('courtDivision'), $judicial->json('instance'), $judicial->json('version')]);
-        $extra = $t['client']->put("/matters/{$matter['id']}", $body + ['type' => 'CASE', 'subject' => 'Acordo extrajudicial'], ['If-Match' => '2']);
+        $extra = $t['client']->put("/matters/{$matter['id']}", $body + ['type' => 'CASE', 'subject' => 'Acordo Extrajudicial'], ['If-Match' => '2']);
         $extra->assertOk();
-        $this->assertSame(['CASE', null, 'Acordo extrajudicial', 3], [$extra->json('type'), $extra->json('instance'), $extra->json('subject'), $extra->json('version')]);
+        $this->assertSame(['CASE', null, 'Acordo Extrajudicial', 3], [$extra->json('type'), $extra->json('instance'), $extra->json('subject'), $extra->json('version')]);
         Matter::admin()->where('id', $matter['id'])->update(['type' => 'LAWSUIT', 'isMonitored' => true]);
         $monitored = $t['client']->put("/matters/{$matter['id']}", $body + ['type' => 'CASE'], ['If-Match' => '3']);
         $monitored->assertStatus(422);
@@ -336,7 +336,7 @@ class MattersTest extends TestCase
     {
         $t = $this->createTenantWithOwner();
         $c = $t['client'];
-        $a = $this->newMatter($t, ['title' => 'Alpha '.self::uid(), 'subject' => 'Cobrança de serviços prestados']);
+        $a = $this->newMatter($t, ['title' => 'Alpha '.self::uid(), 'subject' => 'Cobrança de Serviços Prestados']);
         $b = $this->newMatter($t, ['title' => 'Privado '.self::uid(), 'visibility' => 'PRIVATE']);
         $aId = $a['matter']['id'];
         $bId = $b['matter']['id'];
@@ -348,7 +348,7 @@ class MattersTest extends TestCase
         $this->assertSame(2, $all->json('total'));
         $this->assertSame(2, $all->json('grandTotal'));
         $this->assertArrayHasKey('clientNames', $all->json('items.0'));
-        $this->assertSame('Cobrança de serviços prestados', collect($all->json('items'))->firstWhere('id', $aId)['subject']);
+        $this->assertSame('Cobrança de Serviços Prestados', collect($all->json('items'))->firstWhere('id', $aId)['subject']);
         $this->assertSame([$aId], self::ids($c->post('/matters/search', [])->json('items')));
         $this->assertSame([$aId], self::ids($c->post('/matters/search', ['status' => 'ALL', 'important' => true])->json('items')));
         $this->assertSame([$bId], self::ids($c->post('/matters/search', ['status' => 'ALL', 'clientIds' => [$b['client']->id]])->json('items')));
@@ -415,14 +415,14 @@ class MattersTest extends TestCase
         $party = collect($matter['parties'])->firstWhere('isClient', true);
         $t['client']->del("/matters/$id/parties/{$party['id']}")->assertStatus(422)->assertJsonPath('error.code', 'MATTER_NEEDS_CLIENT');
         $t['client']->del("/matters/$id/parties/inexistente")->assertStatus(404);
-        $novo = $t['client']->post("/matters/$id/parties", ['contactName' => 'Novo principal', 'roleId' => $r['autor']->id, 'isClient' => true, 'isMainClient' => true]);
+        $novo = $t['client']->post("/matters/$id/parties", ['contactName' => 'Novo Principal', 'roleId' => $r['autor']->id, 'isClient' => true, 'isMainClient' => true]);
         $novo->assertStatus(201);
         $list = collect($t['client']->get("/matters/$id/parties")->json());
         $this->assertFalse($list->firstWhere('id', $party['id'])['isMainClient']);
-        $this->assertTrue($list->firstWhere('contactName', 'Novo principal')['isMainClient']);
+        $this->assertTrue($list->firstWhere('contactName', 'Novo Principal')['isMainClient']);
         $this->assertSame(4, $t['client']->get("/matters/$id")->json('version') + 2);
         // Excluir o principal promove outro cliente.
-        $main = $list->firstWhere('contactName', 'Novo principal');
+        $main = $list->firstWhere('contactName', 'Novo Principal');
         $t['client']->del("/matters/$id/parties/{$main['id']}")->assertOk();
         $this->assertTrue(collect($t['client']->get("/matters/$id/parties")->json())->firstWhere('id', $party['id'])['isMainClient']);
         // Qualificação criada na hora fica no escritório.
@@ -1069,5 +1069,63 @@ class MattersTest extends TestCase
         $this->assertSame(1, $upload->json('imported'));
         $t = $this->createTenantWithOwner();
         $t['client']->get('/superadmin/economic-indexes')->assertStatus(404);
+    }
+
+    public function test_partes_com_polo_do_cadastro_e_equipe_como_responsavel(): void
+    {
+        $owner = $this->createTenantWithOwner();
+        $tenantId = $owner['tenant']->id;
+        $lawyer = $this->addMember($tenantId, 'AUTONOMOUS_LAWYER');
+        $outsider = $this->addMember($tenantId, 'AUTONOMOUS_LAWYER');
+        $team = Team::admin()->create(['tenantId' => $tenantId, 'name' => 'Equipe '.self::uid()]);
+        $client = $this->contact($owner);
+        // Qualificação sem polo conhecido: o polo vem do cadastro (cliente no polo passivo).
+        $role = StakeholderRole::admin()->create(['tenantId' => $tenantId, 'name' => 'Interessado '.self::uid()]);
+        $parties = [
+            ['contactId' => $client->id, 'roleId' => $role->id, 'pole' => 'PASSIVE', 'isClient' => true, 'isMainClient' => true],
+            ['contactName' => 'Requerente '.self::uid(), 'roleName' => 'Requerente', 'pole' => 'ACTIVE', 'isClient' => false],
+        ];
+        $body = ['type' => 'CASE', 'title' => 'Requerente x Cliente', 'parties' => $parties, 'responsibleTeamId' => $team->id, 'visibility' => 'PRIVATE'];
+
+        // Equipe sem membros não responde pelo processo; sem usuário nem equipe, o responsável é obrigatório.
+        $owner['client']->post('/matters', $body)->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'responsibleId');
+        $missing = $owner['client']->post('/matters', ['responsibleTeamId' => null] + $body);
+        $missing->assertStatus(422);
+        $this->assertContains(['path' => 'responsibleId', 'message' => 'Selecione o responsável'], $missing->json('error.details.fieldErrors'));
+        TeamMember::admin()->create(['tenantId' => $tenantId, 'teamId' => $team->id, 'userId' => $lawyer['user']->id]);
+
+        $res = $owner['client']->post('/matters', $body);
+        $this->assertSame(201, $res->getStatusCode(), $res->getContent());
+        $matter = $res->json();
+        $this->assertNull($matter['responsibleId']);
+        $this->assertSame($team->id, $matter['responsibleTeamId']);
+        $this->assertSame(['id' => $team->id, 'name' => $team->name], $matter['responsibleTeam']);
+        $this->assertSame("Equipe {$team->name}", $matter['responsibleName']);
+        $poles = array_column($matter['parties'], 'pole', 'isClient');
+        $this->assertSame(['PASSIVE', 'ACTIVE'], [$poles[1], $poles[0]]);
+        $this->assertSame('PASSIVE', MatterParty::admin()->where('matterId', $matter['id'])->where('isClient', true)->value('pole'));
+
+        // A equipe responsável vê e edita o processo privado; quem é de fora, não.
+        $seen = $lawyer['client']->get("/matters/{$matter['id']}");
+        $seen->assertOk();
+        $this->assertTrue($seen->json('permissions.canEdit'));
+        $outsider['client']->get("/matters/{$matter['id']}")->assertStatus(404);
+        // O filtro por responsável traz os processos das equipes da pessoa.
+        $this->assertContains($matter['id'], self::ids($lawyer['client']->post('/matters/search', ['responsibleIds' => [$lawyer['user']->id]])->json('items')));
+        $this->assertNotContains($matter['id'], self::ids($owner['client']->post('/matters/search', ['responsibleIds' => [$owner['user']->id]])->json('items')));
+
+        // A equipe não pode ser excluída enquanto responder por processo ativo.
+        $owner['client']->del("/office/teams/{$team->id}")->assertStatus(422)->assertJsonPath('error.code', 'TEAM_HAS_ACTIVE_MATTERS');
+
+        // Voltar para um usuário limpa a equipe; a edição de parte pelo detalhe mantém o polo escolhido.
+        $updated = $owner['client']->put("/matters/{$matter['id']}", ['responsibleId' => $owner['user']->id] + $body);
+        $this->assertSame(200, $updated->getStatusCode(), $updated->getContent());
+        $this->assertSame($owner['user']->id, $updated->json('responsibleId'));
+        $this->assertNull($updated->json('responsibleTeamId'));
+        $party = collect($updated->json('parties'))->firstWhere('isClient', true);
+        $edited = $owner['client']->put("/matters/{$matter['id']}/parties/{$party['id']}", ['contactId' => $client->id, 'roleId' => $role->id, 'isClient' => true, 'isMainClient' => true]);
+        $edited->assertOk();
+        $this->assertSame('PASSIVE', collect($edited->json())->firstWhere('isClient', true)['pole']);
+        $owner['client']->del("/office/teams/{$team->id}")->assertStatus(204);
     }
 }

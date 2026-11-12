@@ -11,7 +11,7 @@ use Illuminate\Contracts\Support\Arrayable;
 final class MatterAccess
 {
     /** Campos necessários para aplicar a visibilidade também em relações carregadas. */
-    public const MATTER_ACCESS_SELECT = ['visibility', 'createdById', 'responsibleId', 'teamId'];
+    public const MATTER_ACCESS_SELECT = ['visibility', 'createdById', 'responsibleId', 'responsibleTeamId', 'teamId'];
 
     /** @return array{0: string, 1: list<string>} SQL e valores; aliases são internos e fechados */
     public static function visibleMatterSql(MemberCtx $member, string $alias = 'm'): array
@@ -31,8 +31,11 @@ final class MatterAccess
         $sql = '('.$column('visibility')." = 'PUBLIC' OR ".$column('createdById').' = ? OR '.$column('responsibleId').' = ?';
         $bindings = [$member->userId, $member->userId];
         if ($member->teamIds !== []) {
-            $sql .= ' OR ('.$column('visibility')." = 'TEAM' AND ".$column('teamId').' IN ('.implode(',', array_fill(0, count($member->teamIds), '?')).'))';
-            array_push($bindings, ...$member->teamIds);
+            $in = ' IN ('.implode(',', array_fill(0, count($member->teamIds), '?')).')';
+            // Equipe responsável vê o processo como o usuário responsável; a equipe de acesso só no modo TEAM.
+            $sql .= ' OR '.$column('responsibleTeamId').$in;
+            $sql .= ' OR ('.$column('visibility')." = 'TEAM' AND ".$column('teamId').$in.')';
+            array_push($bindings, ...$member->teamIds, ...$member->teamIds);
         }
 
         return [$sql.')', $bindings];
@@ -73,7 +76,7 @@ final class MatterAccess
             return null;
         }
         $label = is_array($matter) ? $matter : ($matter instanceof Arrayable ? $matter->toArray() : get_object_vars($matter));
-        unset($label['visibility'], $label['createdById'], $label['responsibleId'], $label['teamId']);
+        unset($label['visibility'], $label['createdById'], $label['responsibleId'], $label['responsibleTeamId'], $label['teamId']);
 
         return $label;
     }

@@ -18,6 +18,7 @@ use App\Models\Matter;
 use App\Models\Movement;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Modules\Activities\ActivityUtils;
 use App\Modules\Alerts\AlertsService;
 use App\Modules\Documents\DocumentEngine;
 use App\Modules\Documents\Files;
@@ -160,7 +161,9 @@ class PortalService
         $after = Contact::query()->where('id', $contactId)->first(self::CONTACT_FIELDS);
         $this->audit->log(['action' => 'portal.profile.update', 'entity' => 'Contact', 'entityId' => $contactId, 'before' => $snapshot, 'after' => $after->toArray()]);
         // Avisa os responsáveis pelos processos do cliente (categoria Portal do Cliente).
-        $ids = Matter::query()->where($this->clientMatter())->distinct()->pluck('responsibleId')->all();
+        // Responsável de cada processo: o usuário ou os membros da equipe responsável.
+        $ids = array_values(array_unique(array_merge(...Matter::query()->where($this->clientMatter())->get(['responsibleId', 'responsibleTeamId'])
+            ->map(static fn (Matter $m) => ActivityUtils::responsibleUserIds($m->responsibleId, $m->responsibleTeamId))->all())));
         if ($ids !== []) {
             try {
                 $this->alerts->notify($ids, ['category' => 'CUSTOMER_PORTAL', 'title' => $before->name.' atualizou os dados de contato no Portal do Cliente', 'link' => "/app/contacts/$contactId"]);

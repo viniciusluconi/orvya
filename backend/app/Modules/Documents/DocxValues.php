@@ -14,6 +14,7 @@ use App\Models\Court;
 use App\Models\Matter;
 use App\Models\Membership;
 use App\Models\StakeholderRole;
+use App\Models\Team;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Modules\Activities\ActivityUtils;
@@ -157,7 +158,10 @@ final class DocxValues
         }
 
         if ($matter) {
-            $owner = User::admin()->where('id', $matter->responsibleId)->value('name');
+            // Responsável do processo: o usuário ou, quando é uma equipe, o nome da equipe.
+            $owner = Js::truthy($matter->responsibleId)
+                ? User::admin()->where('id', $matter->responsibleId)->value('name')
+                : Team::query()->where('id', $matter->responsibleTeamId)->value('name');
             $court = Js::truthy($matter->courtId) ? Court::admin()->find($matter->courtId) : null;
             $role = StakeholderRole::admin()->where(static fn ($q) => $q->whereNull('tenantId')->orWhere('tenantId', $tenantId))->pluck('name', 'id')->all();
             $roleOf = static fn ($party) => $role[$party->roleId ?? ''] ?? '';

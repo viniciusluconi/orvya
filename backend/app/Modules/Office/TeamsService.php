@@ -118,8 +118,14 @@ class TeamsService
         if ($open) {
             throw Errors::rule('TEAM_HAS_OPEN_ACTIVITIES', 'A equipe é responsável por '.($open === 1 ? '1 atividade em aberto' : "$open atividades em aberto").'. Transfira-as para outro responsável antes de excluir a equipe.');
         }
+        $active = Matter::query()->where('responsibleTeamId', $id)->where('status', 'ACTIVE')->whereNull('deletedAt')->count();
+        if ($active) {
+            throw Errors::rule('TEAM_HAS_ACTIVE_MATTERS', 'A equipe é responsável por '.($active === 1 ? '1 processo ativo' : "$active processos ativos").'. Transfira-os para outro responsável antes de excluir a equipe.');
+        }
         Db::tx(function () use ($id, $tenantId, $before) {
             Matter::query()->where('tenantId', $tenantId)->where('teamId', $id)->update(['teamId' => null]);
+            // Processos encerrados e os da lixeira passam para quem os criou.
+            Db::app()->update('UPDATE "Matter" SET "responsibleId" = "createdById", "responsibleTeamId" = NULL WHERE "tenantId" = ? AND "responsibleTeamId" = ?', [$tenantId, $id]);
             // Concluídas, canceladas e as da lixeira passam para quem as criou.
             Db::app()->update('UPDATE "Activity" SET "responsibleId" = "createdById", "responsibleTeamId" = NULL WHERE "tenantId" = ? AND "responsibleTeamId" = ?', [$tenantId, $id]);
             Team::query()->where('id', $id)->delete();

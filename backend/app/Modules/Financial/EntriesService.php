@@ -42,7 +42,7 @@ class EntriesService
         'account:id,name,chargeProvider,chargeEnabled',
         'costCenter:id,name',
         'counterpart:id,name',
-        'matter:id,title,visibility,createdById,responsibleId,teamId',
+        'matter:id,title,visibility,createdById,responsibleId,responsibleTeamId,teamId',
     ];
 
     private const PAID_CHARGE = ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH'];

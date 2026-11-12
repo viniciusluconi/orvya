@@ -46,6 +46,9 @@ final class Schemas
 
     public const DEMAND_RISKS = [1, 2, 3];
 
+    /** Polo da parte: ativo, passivo ou terceiro interessado (vindo da busca no tribunal). */
+    public const PARTY_POLES = ['ACTIVE', 'PASSIVE', 'THIRD'];
+
     public static function matterParty(): Schema
     {
         return Z::object([
@@ -56,6 +59,8 @@ final class Schemas
             'roleId' => Common::optId(),
             // Nome para criar a qualificação na hora (sem par).
             'roleName' => Common::optStr(),
+            // Polo escolhido no cadastro; ausente nos clientes antigos da API, que seguem pela qualificação.
+            'pole' => Z::enum(self::PARTY_POLES)->optional()->nullable(),
             'isClient' => Z::boolean()->default(false),
             'isMainClient' => Z::boolean()->default(false),
         ]);
@@ -112,7 +117,9 @@ final class Schemas
             'claimValue' => Common::optMoney(),
             'convictionValue' => Common::optMoney(),
             'distributedAt' => Common::optIsoDate(),
-            'responsibleId' => Common::id(),
+            // Responsável: um usuário OU uma equipe, como nas atividades.
+            'responsibleId' => Common::optId(),
+            'responsibleTeamId' => Z::string()->optional()->nullable(),
             'visibility' => Z::enum(self::VISIBILITIES)->default('PUBLIC'),
             'teamId' => Common::optId(),
             'fromConsultationId' => Common::optId(),
@@ -123,6 +130,9 @@ final class Schemas
     {
         return self::matterBase()->superRefine(static function (array $v, IssueCollector $ctx) {
             self::validateParties($v['parties'], $ctx);
+            if (! Js::truthy($v['responsibleId'] ?? null) && ! Js::truthy($v['responsibleTeamId'] ?? null)) {
+                $ctx->addIssue(['path' => ['responsibleId'], 'message' => 'Selecione o responsável']);
+            }
             if ($v['visibility'] === 'TEAM' && ! Js::truthy($v['teamId'] ?? null)) {
                 $ctx->addIssue(['path' => ['teamId'], 'message' => 'Selecione a equipe']);
             }

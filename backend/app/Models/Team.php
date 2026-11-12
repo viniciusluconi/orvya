@@ -38,4 +38,9 @@ class Team extends Model
     {
         return $this->hasMany(Activity::class, 'responsibleTeamId', 'id');
     }
+
+    public function matters(): HasMany
+    {
+        return $this->hasMany(Matter::class, 'responsibleTeamId', 'id');
+    }
 }

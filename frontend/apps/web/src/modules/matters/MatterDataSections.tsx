@@ -153,7 +153,9 @@ export function MatterPartiesCard({ matter: m, onEdit }: { matter: MatterDetail;
   const poles = (['ACTIVE', 'PASSIVE', null] as const)
     .map((pole) => {
       const roles = new Map<string, MatterParty[]>();
-      for (const party of m.parties.filter((p) => matterPartyPole(p.roleName) === pole)) {
+      // Polo gravado no cadastro; registros antigos seguem a qualificação. Terceiros ficam com os sem polo.
+      const poleOf = (p: MatterParty) => (p.pole === 'THIRD' ? null : (p.pole ?? matterPartyPole(p.roleName)));
+      for (const party of m.parties.filter((p) => poleOf(p) === pole)) {
         const role = party.roleName?.trim() || 'Sem qualificação';
         roles.set(role, [...(roles.get(role) ?? []), party]);
       }
@@ -171,7 +173,7 @@ export function MatterPartiesCard({ matter: m, onEdit }: { matter: MatterDetail;
       }
     >
       {!m.parties.length ? (
-        <EmptyState compact hideIllustration title="Nenhuma parte cadastrada" />
+        <EmptyState compact illustration="contacts" title="Nenhuma parte cadastrada" />
       ) : (
         <div className="grid gap-6 md:grid-cols-2">
           {poles.map(({ pole, roles }) => (

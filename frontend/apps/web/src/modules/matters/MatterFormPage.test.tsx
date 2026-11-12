@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
@@ -80,15 +80,15 @@ const lookupResult: MatterLookupResult = {
   instance: 'SECOND', courtDivision: '2ª Vara Cível / Foro Central',
   actionType: 'Ação de cobrança', subject: 'Cobrança de contrato', claimValue: '15000.00', distributedAt: '2026-10-15',
   parties: [
-    { contactId: 'client', contactName: 'Cliente localizado', roleId: 'autor', roleName: 'Autor', isClient: true },
-    { contactId: null, contactName: 'Réu localizado', roleId: 'reu', roleName: 'Réu', isClient: false },
+    { contactId: 'client', contactName: 'Cliente localizado', roleId: 'autor', roleName: 'Autor', pole: 'ACTIVE', isClient: true },
+    { contactId: null, contactName: 'Réu localizado', roleId: 'reu', roleName: 'Réu', pole: 'PASSIVE', isClient: false },
   ],
 };
 
 it('busca pelo CNJ e preenche os dados e partes no rascunho, sem salvar automaticamente', async () => {
   vi.mocked(api.post).mockImplementation(async path => path === '/matters/lookup' ? lookupResult : { id: 'saved' });
   open();
-  fireEvent.change(screen.getByLabelText('Número'), { target: { value: formatCnj(lookupResult.cnjNumber) } });
+  fireEvent.change(screen.getByLabelText('Número do processo'), { target: { value: formatCnj(lookupResult.cnjNumber) } });
   fireEvent.change(screen.getByLabelText('Observações'), { target: { value: 'Anotação do escritório' } });
   fireEvent.click(screen.getByRole('button', { name: 'Buscar dados' }));
   await waitFor(() => expect(screen.getByLabelText<HTMLInputElement>('Juízo').value).toBe(lookupResult.courtDivision));
@@ -104,19 +104,19 @@ it('busca pelo CNJ e preenche os dados e partes no rascunho, sem salvar automati
     courtId: 'court', instance: 'SECOND', actionType: lookupResult.actionType, claimValue: '15000.00',
     distributedAt: '2026-10-15', subject: lookupResult.subject,
     parties: expect.arrayContaining([
-      expect.objectContaining({ contactId: 'client', isClient: true, roleId: 'autor' }),
-      expect.objectContaining({ contactName: 'Réu localizado', isClient: false, roleId: 'reu' }),
+      expect.objectContaining({ contactId: 'client', isClient: true, roleId: 'autor', pole: 'ACTIVE' }),
+      expect.objectContaining({ contactName: 'Réu localizado', isClient: false, roleId: 'reu', pole: 'PASSIVE' }),
     ]),
   })));
 });
 
 it('valida o CNJ antes da consulta e preserva o formulário quando a busca falha', async () => {
   open();
-  fireEvent.change(screen.getByLabelText('Número'), { target: { value: '123' } });
+  fireEvent.change(screen.getByLabelText('Número do processo'), { target: { value: '123' } });
   fireEvent.click(screen.getByRole('button', { name: 'Buscar dados' }));
   await screen.findByText('Informe um número CNJ válido para buscar os dados.');
   expect(api.post).not.toHaveBeenCalled();
-  fireEvent.change(screen.getByLabelText('Número'), { target: { value: formatCnj(lookupResult.cnjNumber) } });
+  fireEvent.change(screen.getByLabelText('Número do processo'), { target: { value: formatCnj(lookupResult.cnjNumber) } });
   fireEvent.change(screen.getByLabelText('Juízo'), { target: { value: 'Juízo informado' } });
   vi.mocked(api.post).mockRejectedValue(new ApiError(404, 'NOT_FOUND', 'Nenhum processo encontrado para este número.'));
   fireEvent.click(screen.getByRole('button', { name: 'Buscar dados' }));
@@ -128,10 +128,10 @@ it('ignora a resposta de uma busca quando o número do processo mudou', async ()
   let finish!: (value: MatterLookupResult) => void;
   vi.mocked(api.post).mockImplementation(() => new Promise(resolve => { finish = resolve; }));
   open();
-  fireEvent.change(screen.getByLabelText('Número'), { target: { value: formatCnj(lookupResult.cnjNumber) } });
+  fireEvent.change(screen.getByLabelText('Número do processo'), { target: { value: formatCnj(lookupResult.cnjNumber) } });
   fireEvent.click(screen.getByRole('button', { name: 'Buscar dados' }));
   await waitFor(() => expect(api.post).toHaveBeenCalled());
-  fireEvent.change(screen.getByLabelText('Número'), { target: { value: '123' } });
+  fireEvent.change(screen.getByLabelText('Número do processo'), { target: { value: '123' } });
   await act(async () => finish(lookupResult));
   expect(screen.getByLabelText<HTMLInputElement>('Juízo').value).toBe('');
   expect(screen.queryByDisplayValue('Cliente localizado')).toBeNull();
@@ -141,7 +141,7 @@ it('preserva campos alterados enquanto a consulta está em andamento', async () 
   let finish!: (value: MatterLookupResult) => void;
   vi.mocked(api.post).mockImplementation(() => new Promise(resolve => { finish = resolve; }));
   open();
-  fireEvent.change(screen.getByLabelText('Número'), { target: { value: formatCnj(lookupResult.cnjNumber) } });
+  fireEvent.change(screen.getByLabelText('Número do processo'), { target: { value: formatCnj(lookupResult.cnjNumber) } });
   fireEvent.click(screen.getByRole('button', { name: 'Buscar dados' }));
   await waitFor(() => expect(api.post).toHaveBeenCalled());
   fireEvent.change(screen.getByLabelText('Juízo'), { target: { value: 'Juízo revisado pelo usuário' } });
@@ -300,4 +300,90 @@ it('preserva a edição ao cancelar a confirmação e descarta somente por escol
   fireEvent.click(await screen.findByRole('button', { name: 'Descartar alterações' }));
   await waitFor(() => expect(onCancel).toHaveBeenCalledOnce());
   expect(api.put).not.toHaveBeenCalled();
+});
+
+
+/** Abre o Autocomplete pelo campo e escolhe a opção. */
+async function choose(combobox: HTMLElement, option: string | RegExp) {
+  fireEvent.click(combobox);
+  fireEvent.click(await screen.findByRole('option', { name: option }));
+}
+
+function suggestions() {
+  vi.mocked(api.get).mockImplementation(async (url, params) => {
+    const type = (params as { type?: string } | undefined)?.type;
+    if (url === '/matters/matter') return existing;
+    if (url === '/lookups/members') return [{ userId: 'owner', name: 'Responsável', status: 'ACTIVE' }];
+    if (url === '/suggest' && type === 'contact') return [{ id: 'maria', label: 'Maria Cliente' }, { id: 'banco', label: 'Banco Réu' }];
+    if (url === '/suggest' && type === 'stakeholder-role') return [{ id: 'autor', label: 'Autor' }, { id: 'reu', label: 'Réu' }];
+    if (url === '/suggest' && type === 'responsible')
+      return [{ id: 'owner', label: 'Responsável', kind: 'USER' }, { id: 'team', label: 'Equipe Cível', sublabel: 'Equipe · 2 membros', kind: 'TEAM' }];
+    return [];
+  });
+}
+
+it('começa pelo tipo e pelo número e cadastra as partes por polo, clientes ou não', async () => {
+  suggestions();
+  vi.mocked(api.post).mockResolvedValue({ id: 'saved' });
+  open();
+  const judicial = screen.getByRole('radio', { name: 'Judicial' });
+  const number = screen.getByLabelText('Número do processo');
+  const after = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+  expect(after(judicial, number)).toBe(true);
+  for (const label of ['Instância', 'Juízo', 'Valor da causa', 'Responsável']) expect(after(number, screen.getByLabelText(label))).toBe(true);
+  expect(screen.queryByText('Clientes')).toBeNull();
+  expect(screen.queryByText('Outros envolvidos')).toBeNull();
+  fireEvent.change(number, { target: { value: formatCnj(lookupResult.cnjNumber) } });
+
+  const active = screen.getByRole('region', { name: 'Polo ativo' });
+  const passive = screen.getByRole('region', { name: 'Polo passivo' });
+  await choose(within(active).getByRole('combobox', { name: 'Parte 1 do polo ativo' }), 'Maria Cliente');
+  fireEvent.click(within(active).getByRole('checkbox', { name: 'Parte 1 do polo ativo é cliente' }));
+  await choose(within(active).getByRole('combobox', { name: 'Qualificação da parte 1 do polo ativo' }), 'Autor');
+  // O polo passivo, ainda sem qualificação, recebe a oposta.
+  await waitFor(() => expect(within(passive).getByRole<HTMLInputElement>('combobox', { name: 'Qualificação da parte 1 do polo passivo' }).value).toBe('Réu'));
+  await choose(within(passive).getByRole('combobox', { name: 'Parte 1 do polo passivo' }), 'Banco Réu');
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith('/matters', expect.objectContaining({
+    title: 'Maria Cliente x Banco Réu',
+    responsibleId: 'owner',
+    responsibleTeamId: null,
+    parties: [
+      expect.objectContaining({ contactId: 'maria', roleId: 'autor', pole: 'ACTIVE', isClient: true }),
+      expect.objectContaining({ contactId: 'banco', roleId: 'reu', pole: 'PASSIVE', isClient: false }),
+    ],
+  })));
+});
+
+it('exige ao menos uma parte marcada como cliente e move a parte entre os polos', async () => {
+  suggestions();
+  open();
+  const active = screen.getByRole('region', { name: 'Polo ativo' });
+  await choose(within(active).getByRole('combobox', { name: 'Parte 1 do polo ativo' }), 'Maria Cliente');
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  expect(await screen.findByText('Informe ao menos um cliente')).toBeTruthy();
+  expect(api.post).not.toHaveBeenCalled();
+  fireEvent.click(within(active).getByRole('button', { name: 'Mover para o polo passivo' }));
+  const passive = screen.getByRole('region', { name: 'Polo passivo' });
+  await waitFor(() => expect(within(passive).getAllByRole('combobox', { name: /^Parte \d do polo passivo$/ })).toHaveLength(2));
+  expect(within(passive).getByDisplayValue('Maria Cliente')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Adicionar ao polo ativo' }));
+  expect(within(active).getAllByRole('combobox', { name: /^Parte \d do polo ativo$/ })).toHaveLength(1);
+});
+
+it('aceita uma equipe como responsável e envia a equipe no lugar do usuário', async () => {
+  suggestions();
+  open('/app/matters/matter/edit');
+  const responsible = await screen.findByRole<HTMLInputElement>('combobox', { name: 'Responsável' });
+  await waitFor(() => expect(responsible.value).toBe('Responsável'));
+  await choose(responsible, /Equipe Cível/);
+  expect(responsible.value).toBe('Equipe Cível');
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  await waitFor(() =>
+    expect(api.put).toHaveBeenCalledWith(
+      '/matters/matter',
+      expect.objectContaining({ responsibleId: null, responsibleTeamId: 'team' }),
+      { 'If-Match': '1' },
+    ),
+  );
 });

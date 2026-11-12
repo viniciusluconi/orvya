@@ -159,7 +159,9 @@ class MattersService
                 $roleName = Js::trim((string) ($party['role'] ?? ''));
                 $role = $roles->first(static fn ($r) => mb_strtolower($r->name, 'UTF-8') === mb_strtolower($roleName, 'UTF-8'));
 
-                return ['contactId' => $contact?->id, 'contactName' => $name, 'roleId' => $role?->id, 'roleName' => $roleName !== '' ? $roleName : null, 'isClient' => $contact?->isClient ?? false];
+                $pole = in_array($party['pole'] ?? null, Schemas::PARTY_POLES, true) ? $party['pole'] : Matters::matterPartyPole($roleName);
+
+                return ['contactId' => $contact?->id, 'contactName' => $name, 'roleId' => $role?->id, 'roleName' => $roleName !== '' ? $roleName : null, 'pole' => $pole, 'isClient' => $contact?->isClient ?? false];
             }, $parties),
         ];
         $this->audit->log(['action' => 'matter.lookup', 'entity' => 'Matter', 'after' => ['cnjNumber' => $input['cnjNumber']]]);
@@ -178,6 +180,7 @@ class MattersService
             }
             $q->where('visibility', 'PUBLIC')->orWhere('createdById', $m->userId)->orWhere('responsibleId', $m->userId);
             if ($m->teamIds !== []) {
+                $q->orWhereIn('responsibleTeamId', $m->teamIds);
                 $q->orWhere(static fn ($t) => $t->where('visibility', 'TEAM')->whereIn('teamId', $m->teamIds));
             }
         };
@@ -251,8 +254,8 @@ class MattersService
             'folder',
             'parties.contact:id,name,kind,isClient',
             'instances' => static fn ($q) => $q->orderBy('createdAt'),
-            'parentMatter:id,title,type,status,cnjNumber,deletedAt,visibility,createdById,responsibleId,teamId',
-            'attached' => static fn ($q) => $q->whereNull('deletedAt')->select(['parentMatterId', 'id', 'title', 'type', 'status', 'cnjNumber', 'visibility', 'createdById', 'responsibleId', 'teamId']),
+            'parentMatter:id,title,type,status,cnjNumber,deletedAt,visibility,createdById,responsibleId,responsibleTeamId,teamId',
+            'attached' => static fn ($q) => $q->whereNull('deletedAt')->select(['parentMatterId', 'id', 'title', 'type', 'status', 'cnjNumber', 'visibility', 'createdById', 'responsibleId', 'responsibleTeamId', 'teamId']),
         ])->first();
         if (! $m) {
             throw Errors::notFound('Processo não encontrado.');
@@ -270,6 +273,7 @@ class MattersService
         $court = Js::truthy($m->courtId) ? Court::admin()->find($m->courtId) : null;
         $names = $this->userNames([$m->responsibleId, $m->createdById]);
         $team = Js::truthy($m->teamId) ? Team::query()->where('id', $m->teamId)->first(['id', 'name']) : null;
+        $responsibleTeam = Js::truthy($m->responsibleTeamId) ? Team::query()->where('id', $m->responsibleTeamId)->first(['id', 'name']) : null;
         $fromConsultation = Js::truthy($m->fromConsultationId)
             ? Consultation::query()->where('id', $m->fromConsultationId)->where(ActivityUtils::visibleConsultationWhere($member))->first(['id', 'subject'])
             : null;
@@ -287,6 +291,7 @@ class MattersService
                 'roleId' => $p->roleId,
                 'roleName' => $role?->name,
                 'roleOppositeId' => $role?->oppositeId,
+                'pole' => $p->pole ?? Matters::matterPartyPole($role?->name),
                 'isClient' => $p->isClient,
                 'isMainClient' => $p->isMainClient,
             ];
@@ -319,7 +324,9 @@ class MattersService
             'convictionValue' => $m->convictionValue,
             'distributedAt' => $m->distributedAt,
             'responsibleId' => $m->responsibleId,
-            'responsibleName' => $names[$m->responsibleId] ?? null,
+            'responsibleName' => $responsibleTeam ? "Equipe {$responsibleTeam->name}" : ($names[$m->responsibleId] ?? null),
+            'responsibleTeamId' => $m->responsibleTeamId,
+            'responsibleTeam' => $responsibleTeam?->toArray(),
             'createdById' => $m->createdById,
             'createdByName' => $names[$m->createdById] ?? null,
             'visibility' => $m->visibility,
@@ -352,9 +359,13 @@ class MattersService
     private function validateRefs(array $b): void
     {
         $tenantId = Ctx::tenantId();
-        $membership = Membership::admin()->where('tenantId', $tenantId)->where('userId', $b['responsibleId'])->first();
-        if (! $membership || $membership->status !== 'ACTIVE' || $membership->isCustomerPortal) {
-            throw Errors::field('responsibleId', 'Responsável inválido');
+        if (Js::truthy($b['responsibleId'] ?? null)) {
+            $membership = Membership::admin()->where('tenantId', $tenantId)->where('userId', $b['responsibleId'])->first();
+            if (! $membership || $membership->status !== 'ACTIVE' || $membership->isCustomerPortal) {
+                throw Errors::field('responsibleId', 'Responsável inválido');
+            }
+        } elseif (! Team::query()->where('id', $b['responsibleTeamId'] ?? '')->whereHas('members')->exists()) {
+            throw Errors::field('responsibleId', 'Equipe responsável inválida ou sem membros');
         }
         if (Js::truthy($b['teamId'] ?? null) && ! Team::query()->where('id', $b['teamId'])->exists()) {
             throw Errors::field('teamId', 'Equipe inválida');
@@ -379,8 +390,12 @@ class MattersService
         return StakeholderRole::query()->where('id', $roleId)->where(static fn ($q) => $q->whereNull('tenantId')->orWhere('tenantId', $tenantId))->exists();
     }
 
-    /** Resolve contatos/qualificações "creatable" e grava as partes do processo. Chame dentro de `Db::tx`. */
-    private function writeParties(string $matterId, array $parties, ?string $retainedId = null): void
+    /**
+     * Resolve contatos/qualificações "creatable" e grava as partes do processo. Chame dentro de `Db::tx`.
+     * O polo vem do cadastro; sem ele (clientes antigos da API, edição pelo detalhe), segue a qualificação e, se ela não
+     * tiver polo conhecido, mantém `$keepPole` (o polo anterior da parte editada).
+     */
+    private function writeParties(string $matterId, array $parties, ?string $retainedId = null, ?string $keepPole = null): void
     {
         $tenantId = Ctx::tenantId();
         $userId = Ctx::userId();
@@ -402,12 +417,17 @@ class MattersService
                 $existing = StakeholderRole::query()->whereRaw('"name" ILIKE ?', [$p['roleName']])->where(static fn ($q) => $q->whereNull('tenantId')->orWhere('tenantId', $tenantId))->first();
                 $roleId = $existing?->id ?? StakeholderRole::query()->create(['tenantId' => $tenantId, 'name' => $p['roleName']])->id;
             }
+            $pole = $p['pole'] ?? null;
+            if (! in_array($pole, Schemas::PARTY_POLES, true)) {
+                $roleName = $roleId !== null ? StakeholderRole::query()->where('id', $roleId)->value('name') : ($p['roleName'] ?? null);
+                $pole = Matters::matterPartyPole($roleName) ?? $keepPole;
+            }
             $isMainClient = $p['isClient'] && $p['isMainClient'];
             if ($p['isClient'] && ! $hasMain) {
                 $isMainClient = true;
                 $hasMain = true;
             }
-            $data[] = ($retainedId ? ['id' => $retainedId] : []) + ['tenantId' => $tenantId, 'matterId' => $matterId, 'contactId' => $contactId, 'roleId' => $roleId, 'isClient' => $p['isClient'], 'isMainClient' => $isMainClient];
+            $data[] = ($retainedId ? ['id' => $retainedId] : []) + ['tenantId' => $tenantId, 'matterId' => $matterId, 'contactId' => $contactId, 'roleId' => $roleId, 'pole' => $pole, 'isClient' => $p['isClient'], 'isMainClient' => $isMainClient];
         }
         if ($data !== []) {
             MatterParty::insertRows($data);
@@ -432,7 +452,8 @@ class MattersService
             'subject' => $b['subject'],
             'notes' => $b['notes'],
             'distributedAt' => $isCase || ! Js::truthy($b['distributedAt'] ?? null) ? null : MattersUtil::pureDate($b['distributedAt']),
-            'responsibleId' => $b['responsibleId'],
+            'responsibleId' => Js::truthy($b['responsibleId'] ?? null) ? $b['responsibleId'] : null,
+            'responsibleTeamId' => Js::truthy($b['responsibleId'] ?? null) ? null : ($b['responsibleTeamId'] ?? null),
             'visibility' => $b['visibility'],
             'teamId' => $b['visibility'] === 'TEAM' ? $b['teamId'] : null,
         ];
@@ -590,7 +611,9 @@ class MattersService
                 $q->where('isImportant', true);
             }
             if ($f['responsibleIds'] !== []) {
-                $q->whereIn('responsibleId', $f['responsibleIds']);
+                $ids = $f['responsibleIds'];
+                $q->where(static fn ($w) => $w->whereIn('responsibleId', $ids)
+                    ->orWhereIn('responsibleTeamId', TeamMember::query()->whereIn('userId', $ids)->select('teamId')));
             }
             if ($f['clientIds'] !== []) {
                 $q->whereHas('parties', static fn ($p) => $p->where('isClient', true)->whereIn('contactId', $f['clientIds']));
@@ -724,7 +747,8 @@ class MattersService
             ->with([
                 'folder:id,name,number',
                 'parties' => static fn ($q) => $q->where('isClient', true)->with('contact:id,name'),
-                'parentMatter:id,visibility,createdById,responsibleId,teamId',
+                'parentMatter:id,visibility,createdById,responsibleId,responsibleTeamId,teamId',
+                'responsibleTeam:id,name',
             ])
             ->withCount(['attached as attachedCount' => static fn ($q) => $q->whereNull('deletedAt')->where($visible)]);
     }
@@ -754,6 +778,8 @@ class MattersService
             'isMonitored' => $m->isMonitored,
             'monitorStatus' => $m->monitorStatus,
             'responsibleId' => $m->responsibleId,
+            'responsibleTeamId' => $m->responsibleTeamId,
+            'responsibleTeamName' => $m->responsibleTeam?->name,
             'createdById' => $m->createdById,
             'parentMatterId' => $m->parentMatter && Permissions::canViewMatter(Ctx::member(), $m->parentMatter) ? $m->parentMatterId : null,
             'attachedCount' => (int) $m->attachedCount,
@@ -840,7 +866,9 @@ class MattersService
             return count($legal);
         });
 
-        $notifyIds[$m->responsibleId] = true;
+        foreach (ActivityUtils::responsibleUserIds($m->responsibleId, $m->responsibleTeamId) as $userId) {
+            $notifyIds[$userId] = true;
+        }
         unset($notifyIds[Ctx::userId()]);
         $actor = Ctx::get()->userName ?? ($this->userNames([Ctx::userId()])[Ctx::userId()] ?? 'Um usuário');
         $this->createAlerts(array_map('strval', array_keys($notifyIds)), [
@@ -931,12 +959,12 @@ class MattersService
         if (Js::truthy($p['roleId'] ?? null) && ! $this->roleExists($p['roleId'])) {
             throw Errors::field('roleId', 'Qualificação inválida');
         }
-        Db::tx(function () use ($id, $partyId, $p) {
+        Db::tx(function () use ($id, $partyId, $p, $existing) {
             MatterParty::query()->where('id', $partyId)->delete();
             if ($p['isClient'] && $p['isMainClient']) {
                 MatterParty::query()->where('matterId', $id)->update(['isMainClient' => false]);
             }
-            $this->writeParties($id, [$p], $partyId);
+            $this->writeParties($id, [$p], $partyId, $existing->pole);
             $this->ensureClient($id);
             $this->updateMatter($id, ['version' => self::bumpVersion()]);
         });
@@ -1345,7 +1373,7 @@ class MattersService
                 break;
             case 'CHANGE_RESPONSIBLE':
                 $this->getEditable($id);
-                $this->updateMatter($id, ['responsibleId' => $p['responsibleId'], 'version' => self::bumpVersion()]);
+                $this->updateMatter($id, ['responsibleId' => $p['responsibleId'], 'responsibleTeamId' => null, 'version' => self::bumpVersion()]);
                 break;
             case 'CHANGE_CLIENT':
                 $this->getEditable($id);

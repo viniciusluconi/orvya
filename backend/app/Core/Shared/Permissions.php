@@ -133,7 +133,9 @@ final class Permissions
         if (self::isCoordinator($m) && $m->isAdmin) {
             return true;
         }
+        $responsibleTeam = data_get($x, 'responsibleTeamId');
         $own = data_get($x, 'createdById') === $m->userId || data_get($x, 'responsibleId') === $m->userId
+            || (! empty($responsibleTeam) && in_array($responsibleTeam, $m->teamIds, true))
             || in_array($m->userId, (array) (data_get($x, 'participantIds') ?? []), true);
         if ($visibility === 'PRIVATE') {
             return $own;
@@ -153,7 +155,11 @@ final class Permissions
             return $createdById === $m->userId;
         }
 
-        return $createdById === $m->userId || data_get($r, 'responsibleId') === $m->userId;
+        // Registro com equipe responsável (processo): os membros dela respondem como o usuário responsável.
+        $responsibleTeam = data_get($r, 'responsibleTeamId');
+
+        return $createdById === $m->userId || data_get($r, 'responsibleId') === $m->userId
+            || (! empty($responsibleTeam) && in_array($responsibleTeam, $m->teamIds, true));
     }
 
     public static function canDeleteRecord(MemberCtx $m, mixed $r): bool

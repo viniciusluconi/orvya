@@ -73,3 +73,7 @@ Nenhuma pendência aberta neste módulo.
 ## Fora do escopo do módulo
 
 `app/Core/Database/PgConnection.php`: commit recusado agora limpa o escritório aplicado. Sem isso, depois de um commit com FK diferida violada, a conexão seguia crendo que o `set_config` valia enquanto o banco já o tinha desfeito: as consultas seguintes do mesmo processo rodavam com o RLS do escritório anterior e, em worker de longa duração, `UPDATE`s afetavam 0 linhas sem erro. `MattersTest::test_banco_recusa_vinculos_entre_escritorios` cobre o caso.
+
+## Alterações posteriores ao porte
+
+Em 11/11/2026, por decisão do responsável: o cadastro de processo começa pelo tipo e pelo número (a busca no tribunal preenche o restante) e separa as partes em polo ativo e polo passivo, sem distinguir clientes dos demais envolvidos (o cliente é marcado na própria linha). O polo fica em `MatterParty.pole` (`ACTIVE`, `PASSIVE` ou `THIRD`, este vindo da busca); os registros antigos receberam o polo pela qualificação na migration `2026_11_13_100000_matter_party_pole_and_responsible_team`, e os sem polo conhecido seguem inferidos pela qualificação. O responsável pode ser um usuário ou uma equipe (`Matter.responsibleTeamId`, exatamente um dos dois, como nas atividades): os membros da equipe veem e editam o processo, recebem os avisos de andamento, publicação e portal, aparecem no filtro por responsável e nos painéis, e a equipe não pode ser excluída enquanto responder por processo ativo. Os casos de paridade com `responsibleId` nulo passaram a divergir do original de propósito (ver `accepted.json`).

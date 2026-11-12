@@ -311,23 +311,32 @@ class DashboardsService
 
         $toDoRows = $this->grouped(fn ($w) => $w->where($this->openInRange($range['from'], $range['to']))->when($actResp, static fn ($x) => $x->where($actResp)));
         $doneRows = $this->grouped(static fn ($w) => $w->where('status', 'DONE')->whereNull('deletedAt')->where(ActivityUtils::visibleActivityWhere($member))->where('completedAt', '>=', $from)->where('completedAt', '<', $to)->when($actResp, static fn ($x) => $x->where($actResp)));
-        $activeRows = Matter::query()->where('status', 'ACTIVE')->where(ActivityUtils::visibleMatterWhere($member))->when($resp, static fn ($x) => $x->whereIn('responsibleId', $resp))
-            ->select('responsibleId', Database::raw('count(*) as n'))->groupBy('responsibleId')->toBase()->get()->all();
+        // Processo de equipe conta para a equipe (uma linha por equipe); o filtro por usuários inclui as equipes deles.
+        $activeRows = Matter::query()->where('status', 'ACTIVE')->where(ActivityUtils::visibleMatterWhere($member))
+            ->when($resp, static fn ($x) => $x->where(static fn ($w) => $w->whereIn('responsibleId', $resp)
+                ->orWhereIn('responsibleTeamId', Database::table('TeamMember')->whereIn('userId', $resp)->select('teamId'))))
+            ->select('responsibleId', 'responsibleTeamId', Database::raw('count(*) as n'))->groupBy('responsibleId', 'responsibleTeamId')->toBase()->get()->all();
         [$visibleSql, $visibleBindings] = MatterAccess::visibleMatterSql($member);
         $respPlaceholders = $resp ? implode(',', array_fill(0, count($resp), '?')) : '';
+        $respMatterSql = static fn (string $alias) => "($alias\"responsibleId\" IN ($respPlaceholders) OR $alias\"responsibleTeamId\" IN (SELECT tm.\"teamId\" FROM \"TeamMember\" tm WHERE tm.\"userId\" IN ($respPlaceholders)))";
         $movRows = Db::tx(static fn () => Db::app()->select(
-            'SELECT m."responsibleId", count(*)::bigint AS n
+            'SELECT m."responsibleId", m."responsibleTeamId", count(*)::bigint AS n
              FROM "Movement" mv JOIN "Matter" m ON m.id = mv."matterId" AND m."deletedAt" IS NULL
-             WHERE mv."tenantId" = ? AND '.$visibleSql.' AND mv."occurredAt" >= ? AND mv."occurredAt" < ?'.($resp ? " AND m.\"responsibleId\" IN ($respPlaceholders)" : '').'
-             GROUP BY 1',
-            [$tenantId, ...$visibleBindings, $from, $to, ...($resp ?? [])],
+             WHERE mv."tenantId" = ? AND '.$visibleSql.' AND mv."occurredAt" >= ? AND mv."occurredAt" < ?'.($resp ? ' AND '.$respMatterSql('m.') : '').'
+             GROUP BY 1, 2',
+            [$tenantId, ...$visibleBindings, $from, $to, ...($resp ?? []), ...($resp ?? [])],
         ));
-        $items = array_map(static fn ($r) => ['userId' => $r->responsibleId, 'name' => $names[$r->responsibleId] ?? 'Usuário removido', 'count' => (int) $r->n], $movRows);
+        $teamIds = array_values(array_unique(array_filter([...array_map(static fn ($r) => $r->responsibleTeamId, $activeRows), ...array_map(static fn ($r) => $r->responsibleTeamId, $movRows)])));
+        $teamNames = $teamIds !== [] ? Team::query()->whereIn('id', $teamIds)->pluck('name', 'id')->all() : [];
+        $who = static fn ($r) => $r->responsibleTeamId
+            ? ['userId' => $r->responsibleTeamId, 'name' => 'Equipe '.($teamNames[$r->responsibleTeamId] ?? 'removida')]
+            : ['userId' => $r->responsibleId, 'name' => $names[$r->responsibleId] ?? 'Usuário removido'];
+        $items = array_map(static fn ($r) => $who($r) + ['count' => (int) $r->n], $movRows);
         usort($items, static fn (array $a, array $b) => $b['count'] <=> $a['count']);
         $movement = ['insufficient' => count($activeRows) < 3, 'minimum' => 3, 'items' => $items];
         $activeTotal = array_sum(array_map(static fn ($r) => (int) $r->n, $activeRows));
-        $distribution = array_map(static fn ($r) => [
-            'userId' => $r->responsibleId, 'name' => $names[$r->responsibleId] ?? 'Usuário removido', 'count' => (int) $r->n,
+        $distribution = array_map(static fn ($r) => $who($r) + [
+            'count' => (int) $r->n,
             'pct' => $activeTotal ? Money::round(((int) $r->n / $activeTotal) * 1000) / 10 : 0,
         ], $activeRows);
         usort($distribution, static fn (array $a, array $b) => $b['count'] <=> $a['count']);
@@ -336,11 +345,11 @@ class DashboardsService
         [$year, $month] = self::local(self::spDayStartMs());
         $from6 = self::at(self::monthStart($year, $month - 5));
         [$matterSql, $matterBindings] = MatterAccess::visibleMatterSql($member, 'Matter');
-        [$createdRows, $closedRows] = Db::tx(static function () use ($tenantId, $matterSql, $matterBindings, $from6, $resp, $respPlaceholders) {
-            $respSql = $resp ? "AND \"responsibleId\" IN ($respPlaceholders)" : '';
+        [$createdRows, $closedRows] = Db::tx(static function () use ($tenantId, $matterSql, $matterBindings, $from6, $resp, $respMatterSql) {
+            $respSql = $resp ? 'AND '.$respMatterSql('') : '';
             $sql = static fn (string $column) => "SELECT date_trunc('month', \"$column\" AT TIME ZONE 'UTC' AT TIME ZONE 'America/Sao_Paulo') AS bucket, count(*)::bigint AS n FROM \"Matter\"
                 WHERE \"tenantId\" = ? AND $matterSql AND \"$column\" >= ? $respSql GROUP BY 1";
-            $bindings = [$tenantId, ...$matterBindings, $from6, ...($resp ?? [])];
+            $bindings = [$tenantId, ...$matterBindings, $from6, ...($resp ?? []), ...($resp ?? [])];
 
             return [Db::app()->select($sql('createdAt'), $bindings), Db::app()->select($sql('closedAt'), $bindings)];
         });

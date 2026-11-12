@@ -391,7 +391,7 @@ class ContactsService
         $hasClient = static fn ($q) => $q->where('clientId', $id)->whereNull('deletedAt')->where($billing);
         $documents = Document::query()->where('contactId', $id)->whereNull('deletedAt')->where(ActivityUtils::visibleDocumentWhere($m))->count();
         $consultations = Consultation::query()->whereRaw('? = ANY("clientIds")', [$id])->whereNull('deletedAt')->where(ActivityUtils::visibleConsultationWhere($m))->count();
-        $matterRows = Matter::query()->whereNull('deletedAt')->whereHas('parties', static fn ($q) => $q->where('contactId', $id))->get(['id', 'status', 'visibility', 'createdById', 'responsibleId', 'teamId']);
+        $matterRows = Matter::query()->whereNull('deletedAt')->whereHas('parties', static fn ($q) => $q->where('contactId', $id))->get(['id', 'status', 'visibility', 'createdById', 'responsibleId', 'responsibleTeamId', 'teamId']);
         $notifications = ContactNotification::query()->where('contactId', $id)->count();
         $advance = (float) Expense::query()->tap($hasClient)->where('kind', 'ADVANCE')->sum('value');
         $used = (float) Expense::query()->tap($hasClient)->where('kind', '!=', 'ADVANCE')->sum('value');
@@ -438,13 +438,13 @@ class ContactsService
             throw Errors::forbidden();
         }
         $billing = ActivityUtils::visibleBillingWhere($m);
-        $matterLabel = 'matter:id,title,visibility,createdById,responsibleId,teamId';
+        $matterLabel = 'matter:id,title,visibility,createdById,responsibleId,responsibleTeamId,teamId';
 
         switch ($kind) {
             case 'matters':
                 $rows = Matter::query()->whereNull('deletedAt')->whereHas('parties', static fn ($q) => $q->where('contactId', $id))
-                    ->select(['id', 'title', 'type', 'status', 'cnjNumber', 'visibility', 'createdById', 'responsibleId', 'teamId', 'lastMovementAt', 'actionType', 'courtForum'])
-                    ->with(['parties' => static fn ($q) => $q->where('contactId', $id)->select(['matterId', 'isClient', 'roleId'])])
+                    ->select(['id', 'title', 'type', 'status', 'cnjNumber', 'visibility', 'createdById', 'responsibleId', 'responsibleTeamId', 'teamId', 'lastMovementAt', 'actionType', 'courtForum'])
+                    ->with(['parties' => static fn ($q) => $q->where('contactId', $id)->select(['matterId', 'isClient', 'roleId']), 'responsibleTeam:id,name'])
                     ->orderByDesc('updatedAt')->limit(200)->get();
                 $visible = $rows->filter(static fn ($x) => Permissions::canViewMatter($m, $x))->values();
                 $names = $this->userNames($visible->pluck('responsibleId'));
@@ -452,9 +452,10 @@ class ContactsService
                 return $visible->map(static function (Matter $matter) use ($names) {
                     $row = $matter->toArray();
                     $isClient = $matter->parties->contains('isClient', true);
-                    unset($row['parties'], $row['visibility'], $row['createdById'], $row['teamId']);
+                    unset($row['parties'], $row['visibility'], $row['createdById'], $row['teamId'], $row['responsibleTeam']);
+                    $responsible = $matter->responsibleTeam ? "Equipe {$matter->responsibleTeam->name}" : ($names[$matter->responsibleId] ?? null);
 
-                    return $row + ['isClient' => $isClient, 'responsibleName' => $names[$matter->responsibleId] ?? null];
+                    return $row + ['isClient' => $isClient, 'responsibleName' => $responsible];
                 })->all();
 
             case 'consultations':

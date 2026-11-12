@@ -94,7 +94,7 @@ class SearchService
             }
 
             if ($wantInstances !== []) {
-                $sql = 'SELECT i.id, i.kind, i.instance, i."cnjNumber", m.id AS "matterId", m.title, m.visibility::text AS visibility, m."createdById", m."responsibleId", m."teamId"
+                $sql = 'SELECT i.id, i.kind, i.instance, i."cnjNumber", m.id AS "matterId", m.title, m.visibility::text AS visibility, m."createdById", m."responsibleId", m."responsibleTeamId", m."teamId"
                     FROM "MatterInstance" i JOIN "Matter" m ON m.id = i."matterId"
                     WHERE i."tenantId" = ? AND m."deletedAt" IS NULL AND i.kind = ANY(?::text[])
                       AND ('.self::un('m.title')." LIKE $pat";
@@ -121,7 +121,7 @@ class SearchService
                 }
                 [$visibleSql, $visibleBindings] = MatterAccess::visibleActivitySql($member, 'a');
                 $sql = 'SELECT a.id, a.title, a.type::text AS type, a.status::text AS status, a."startAt", a."dueDate", a."matterId", m.title AS "mTitle",
-                           m.visibility::text AS visibility, m."createdById" AS "mCreatedById", m."responsibleId" AS "mResponsibleId", m."teamId"
+                           m.visibility::text AS visibility, m."createdById" AS "mCreatedById", m."responsibleId" AS "mResponsibleId", m."responsibleTeamId" AS "mResponsibleTeamId", m."teamId"
                     FROM "Activity" a LEFT JOIN "Matter" m ON m.id = a."matterId"
                     WHERE a."tenantId" = ? AND a."deletedAt" IS NULL
                       AND '.$visibleSql.'
@@ -130,7 +130,7 @@ class SearchService
                 $rows = $db->select($sql, [$tenantId, ...$visibleBindings, Db::arrayParam($types), $like, $limit * 2 * count($types)]);
                 $perTypeCount = [];
                 foreach ($rows as $a) {
-                    if ($a->matterId && $a->visibility && ! $visibleMatter((object) ['visibility' => $a->visibility, 'createdById' => $a->mCreatedById, 'responsibleId' => $a->mResponsibleId, 'teamId' => $a->teamId])) {
+                    if ($a->matterId && $a->visibility && ! $visibleMatter((object) ['visibility' => $a->visibility, 'createdById' => $a->mCreatedById, 'responsibleId' => $a->mResponsibleId, 'responsibleTeamId' => $a->mResponsibleTeamId, 'teamId' => $a->teamId])) {
                         continue;
                     }
                     $t = self::ACTIVITY_TYPE[$a->type];

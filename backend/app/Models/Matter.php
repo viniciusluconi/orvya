@@ -30,7 +30,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $claimValue
  * @property string|null $convictionValue
  * @property \Illuminate\Support\Carbon|null $distributedAt
- * @property string $responsibleId
+ * @property string|null $responsibleId
+ * @property string|null $responsibleTeamId
  * @property string $createdById
  * @property string $visibility
  * @property string|null $teamId
@@ -83,6 +84,11 @@ class Matter extends Model
     public function folder(): BelongsTo
     {
         return $this->belongsTo(Folder::class, 'folderId', 'id');
+    }
+
+    public function responsibleTeam(): BelongsTo
+    {
+        return $this->belongsTo(Team::class, 'responsibleTeamId', 'id');
     }
 
     public function parentMatter(): BelongsTo
