@@ -31,7 +31,15 @@ trait SmsMaisFixtures
     {
         Database::connection('admin')->beginTransaction();
         $this->smsTransaction = true;
-        // Um único stub (o Http::fake usa o primeiro que responde): simularSmsMais só troca a resposta do /send.
+        $this->registrarFakeSms();
+    }
+
+    /**
+     * Um único stub (o Http::fake usa o primeiro que responde): simularSmsMais só troca a resposta do /send. Sozinho, sem
+     * a transação, serve aos testes com outro processo (ConcorrenciaReal), que precisam ver os dados gravados.
+     */
+    private function registrarFakeSms(): void
+    {
         Http::fake(function (Request $request) {
             if (! str_starts_with($request->url(), SmsMaisService::baseUrl())) {
                 return null;
@@ -52,6 +60,12 @@ trait SmsMaisFixtures
             $this->smsTransaction = false;
         }
         app(SettingsService::class)->invalidate(SmsMaisService::SETTING_KEY, SmsMaisService::SETTING_KEY.'.lastTest', SmsMaisService::SETTING_KEY.'.lastWebhook');
+    }
+
+    /** Desliga o SMS+ gravado fora da transação (testes com outro processo). */
+    private function desligarSms(): void
+    {
+        app(SettingsService::class)->remove(SmsMaisService::SETTING_KEY);
     }
 
     private function ligarSms(): void

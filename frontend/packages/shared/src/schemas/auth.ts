@@ -22,7 +22,8 @@ export const loginLinkVerifySchema = z.object({
   secret: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
   remember: z.boolean().default(false),
 });
-export type LoginCodeChallenge = { token: string; email: string; expiresAt: string; resendAt: string };
+/** Código de acesso enviado por SMS ao celular confirmado (o link por e-mail deixou de ser enviado). */
+export type LoginCodeChallenge = { token: string; email: string; channel?: 'SMS'; expiresAt: string; resendAt: string };
 
 
 /** DDDs em uso no Brasil seguidos do nono dígito (o mesmo padrão de App\Core\Support\Phone no backend). */

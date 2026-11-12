@@ -74,6 +74,7 @@ class PhoneVerificationService
     {
         return match ($purpose) {
             'SIGNUP' => "Orvya: seu codigo de cadastro e $code. Valido por 15 minutos. Nao compartilhe este codigo.",
+            'LOGIN' => "Orvya: seu codigo de acesso e $code. Valido por 10 minutos. Nao compartilhe este codigo.",
             'PASSWORD_RESET' => "Orvya: seu codigo para redefinir a senha e $code. Valido por 15 minutos. Se nao pediu, ignore.",
             default => "Orvya: seu codigo para confirmar o celular e $code. Valido por 10 minutos. Nao compartilhe este codigo.",
         };

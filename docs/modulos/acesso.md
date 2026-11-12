@@ -33,7 +33,8 @@ As 78 rotas do inventário (`docs/inventario/rotas.json`) dos controllers `AuthC
 ## Critérios de conclusão
 
 - Hashes existentes continuam válidos: bcrypt `$2a/$2b/$2y` e argon2id, com rehash para argon2id (`memory_cost` 65536, `time_cost` 3, `threads` 1) no login por senha. Verificado com vetor `$2b$` independente e hash argon2id gerado por outra implementação (libsodium).
-- Login, código e link por e-mail, cadastro com verificação (`PendingSignup`), recuperação de senha, convites, Google (Authorization Code com PKCE e Identity Services), troca de escritório, sessões, bloqueio progressivo e limites seguem o original, com as mesmas mensagens e códigos.
+- Login, cadastro com verificação (`PendingSignup`), recuperação de senha, convites, Google (Authorization Code com PKCE e Identity Services), troca de escritório, sessões, bloqueio progressivo e limites seguem o original, com as mesmas mensagens e códigos.
+- Acesso por código (11/2026): depois do e-mail, a tela oferece **código por SMS** (SMS+ ligado; vai só para o celular confirmado da conta, vale 10 minutos e um acesso) ou **senha**. O link de acesso por e-mail deixou de ser enviado: os desafios novos não têm `linkHash` e `POST /auth/login/link/verify` recusa. Com o SMS+ desligado, `POST /auth/login/code` responde `LOGIN_CODE_UNAVAILABLE` e o acesso é pela senha ou pelo Google. O hash de credencial do desafio inclui o celular: trocar o número invalida o código já enviado.
 - `/auth/me` entrega o contrato `Me` consumido por `apps/web/src/lib/auth.tsx`.
 - Instalação e primeiro Super Admin: token impresso no log do `orvya:setup` (também `php artisan orvya:install-token [--rotate]`), cookie assinado que cai com a rotação do token, validação por etapas e conclusão atômica.
 - Seed global idempotente: 220 órgãos, 51 qualificações, 91 feriados, 12 planos, 24 preços, 22 adicionais, 7 flags, 5 configurações e o registro da instalação.
@@ -47,7 +48,7 @@ Cada arquivo foi executado sozinho, por caminho (`php artisan test tests/Feature
 | `tests/Feature/GlobalSeederTest.php` | 3 | 27 | Catálogos, pares de qualificação, feriados, planos, idempotência (em schema próprio, independente do estado do banco) |
 | `tests/Feature/TenantsTest.php` | 17 | 95 | Slug, provisionamento, avaliação, limites efetivos, uso, reserva de armazenamento, cota de monitoramento (CNJ repetido, instâncias, redução, expiração do ajuste, outro escritório) |
 | `tests/Feature/AuthTest.php` | 38 | 306 | Login, bcrypt/argon2, bloqueio, trava por par e teto, convites, reset, sessões, impersonação, portal, manutenção e mudança concorrente de credencial ou de autoridade |
-| `tests/Feature/LoginCodeTest.php` | 14 | 103 | Código e link por e-mail, expiração, reenvio, revalidações, destinos |
+| `tests/Feature/LoginCodeTest.php` | 14 | 103 | Código de acesso (por SMS desde 11/2026; o link por e-mail saiu), expiração, reenvio, revalidações, destinos |
 | `tests/Feature/SignupTest.php` | 8 | 104 | Confirmação, reenvio, bloqueio, convidado que assume a identidade, avaliação desativada |
 | `tests/Feature/GoogleAuthTest.php` | 25 | 251 | OAuth + PKCE, GIS, recusas de token, vínculo, convite, cadastro, desconexão |
 | `tests/Feature/MeTest.php` | 9 | 89 | Perfil, foto (S3), preferências, dicas, onboarding, iCal (inclusive em impersonação), isolamento entre escritórios |

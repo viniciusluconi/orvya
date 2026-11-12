@@ -343,55 +343,51 @@ class AuthService
 
     private function loginCredentialHash(User $user): string
     {
-        return $this->verificationHash('login-credential', json_encode([$user->id, $user->email, $user->passwordHash, $user->passwordChangedAt?->copy()->utc()->format('Y-m-d\TH:i:s.v\Z'), $user->googleSub], Controller::JSON_FLAGS));
+        // O celular entra no hash: código enviado ao número anterior deixa de valer quando o celular muda.
+        return $this->verificationHash('login-credential', json_encode([$user->id, $user->email, $user->passwordHash, $user->passwordChangedAt?->copy()->utc()->format('Y-m-d\TH:i:s.v\Z'), $user->googleSub, $user->phone], Controller::JSON_FLAGS));
     }
 
-    private function appOrigin(): string
-    {
-        $parts = parse_url((string) config('orvya.app_url'));
-
-        return $parts['scheme'].'://'.$parts['host'].(isset($parts['port']) ? ':'.$parts['port'] : '');
-    }
-
-    /** Devolve os prazos do desafio; conta inexistente ou desativada recebe o mesmo formato. */
+    /**
+     * Código de acesso por SMS (SMS+) para o celular confirmado da conta; o link por e-mail deixou de ser enviado. Devolve
+     * os prazos do desafio no mesmo formato para conta inexistente, desativada ou sem celular confirmado. Com o SMS+
+     * desligado não há código: o acesso é pela senha (ou pelo Google).
+     */
     public function requestLoginCode(Request $req, string $email): array
     {
+        if (! $this->sms->enabled()) {
+            throw Errors::rule('LOGIN_CODE_UNAVAILABLE', 'O acesso por código está indisponível. Entre com sua senha.');
+        }
         $emailHash = Crypto::sha256($email);
         $this->rate->hit('login-code:send:ip:'.$req->ip(), 10, 300);
         $this->rate->hit("login-code:send:email:$emailHash", 5, 3600);
         $this->rate->hit("login-code:cooldown:$emailHash", 1, 60);
         $token = Crypto::token();
         $tokenHash = Crypto::sha256($token);
-        $linkSecret = Crypto::token();
-        $accessUrl = $this->appOrigin().'/login#'.http_build_query(['access' => "$token.$linkSecret"]);
         $code = self::randomCode();
         $expiresAt = Carbon::now()->addMilliseconds(10 * 60000);
         // Limpeza fora da transação de identidade para preservar a ordem User → LoginChallenge.
         LoginChallenge::admin()->where('expiresAt', '<', Carbon::now())->delete();
-        ['challenge' => $challenge, 'out' => $out] = Db::adminTx(function () use ($email, $tokenHash, $linkSecret, $code, $expiresAt, $accessUrl) {
+        ['challenge' => $challenge, 'user' => $user] = Db::adminTx(function () use ($email, $tokenHash, $code, $expiresAt) {
             Db::admin()->statement('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ['login-code:'.$email]);
             $candidate = User::admin()->where('email', $email)->first();
             $current = $candidate ? $this->lockIdentity($candidate->id) : null;
-            // Pré-registros por convite ainda precisam do fluxo de aceite/cadastro.
-            $user = $current?->isActive && ! str_starts_with($current->passwordHash, '!invite:') ? $current : null;
+            // Pré-registros por convite ainda precisam do fluxo de aceite/cadastro; o código só vai para celular confirmado.
+            $user = $current?->isActive && ! str_starts_with($current->passwordHash, '!invite:') && $current->phone && $current->phoneVerifiedAt ? $current : null;
             LoginChallenge::admin()->where('email', $email)->delete();
             $challenge = LoginChallenge::admin()->create([
                 'tokenHash' => $tokenHash, 'email' => $email, 'userId' => $user?->id, 'credentialHash' => $user ? $this->loginCredentialHash($user) : null,
-                'codeHash' => $this->verificationHash($tokenHash, $code), 'linkHash' => $this->verificationHash("$tokenHash:link", $linkSecret), 'expiresAt' => $expiresAt,
+                'codeHash' => $this->verificationHash($tokenHash, $code), 'linkHash' => null, 'expiresAt' => $expiresAt,
             ]);
-            $out = $user ? $this->mail->persist([
-                'to' => $email, 'subject' => 'Seu link de acesso ao Orvya', 'template' => 'login-code',
-                'html' => MailTemplates::mailTemplate('login-code', 'Link de acesso', '<p>Use o botão acima para acessar sua conta no Orvya. Se preferir, informe este código na página de login:</p>'.MailTemplates::mailCode($code).'<p>O link e o código são válidos por <strong>10 minutos</strong> e para um único acesso. Não os compartilhe.</p><p>Se não solicitou o acesso, ignore esta mensagem.</p>', ['label' => 'Acessar Orvya', 'url' => $accessUrl]),
-            ]) : null;
 
-            return ['challenge' => $challenge, 'out' => $out];
+            return ['challenge' => $challenge, 'user' => $user];
         });
-        if ($out) {
-            $this->mail->enqueuePersisted($out);
+        if ($user) {
+            // Fora da transação. Falha do SMS+ não aparece na resposta (não revela a conta nem o celular); fica no log.
+            $this->phones->deliver((string) $user->phone, PhoneVerificationService::message('LOGIN', $code), 'LOGIN', $user->id);
         }
 
-        // Mesmo formato e prazos para contas inexistentes ou desativadas.
-        return ['token' => $token, 'email' => $email, 'expiresAt' => $expiresAt, 'resendAt' => $challenge->createdAt->copy()->addMilliseconds(60000)];
+        // Mesmo formato e prazos para contas inexistentes, desativadas ou sem celular confirmado.
+        return ['token' => $token, 'email' => $email, 'channel' => 'SMS', 'expiresAt' => $expiresAt, 'resendAt' => $challenge->createdAt->copy()->addMilliseconds(60000)];
     }
 
     public function verifyLoginCode(Request $req, string $token, string $code, bool $remember, bool $link = false): array
@@ -420,11 +416,14 @@ class AuthService
 
                 return null;
             }
-            $opened = $this->openLoginSession($user, $req, $remember, $link ? 'EMAIL_LINK' : 'EMAIL_CODE', function (Closure $write) use (&$writeCookie) {
+            $opened = $this->openLoginSession($user, $req, $remember, $link ? 'EMAIL_LINK' : 'SMS_CODE', function (Closure $write) use (&$writeCookie) {
                 $writeCookie = $write;
             });
             LoginChallenge::admin()->where('id', $challenge->id)->delete();
-            User::admin()->where('id', $user->id)->update(['emailVerifiedAt' => $user->emailVerifiedAt ?? Carbon::now()]);
+            // Só o link (enviado por e-mail antes do SMS) comprova o e-mail; o código por SMS comprova o celular.
+            if ($link) {
+                User::admin()->where('id', $user->id)->update(['emailVerifiedAt' => $user->emailVerifiedAt ?? Carbon::now()]);
+            }
 
             return $opened;
         });
@@ -437,7 +436,7 @@ class AuthService
         $ctx->tenantId = $result['tenantId'] ?: null;
         $ctx->sessionId = $result['session']->id;
         $this->clearLoginAttempts($req, $pending->email);
-        $this->audit->log(['action' => 'auth.login', 'entity' => 'User', 'entityId' => $pending->userId, 'after' => ['method' => $link ? 'EMAIL_LINK' : 'EMAIL_CODE']]);
+        $this->audit->log(['action' => 'auth.login', 'entity' => 'User', 'entityId' => $pending->userId, 'after' => ['method' => $link ? 'EMAIL_LINK' : 'SMS_CODE']]);
 
         return ['redirectTo' => $result['kind'] === 'PORTAL' ? '/portal' : ($result['tenantId'] ? '/app/workspace' : '/superadmin')];
     }
