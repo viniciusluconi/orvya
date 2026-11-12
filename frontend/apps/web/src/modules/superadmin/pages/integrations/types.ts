@@ -44,8 +44,11 @@ export interface AnthropicConfig {
   efforts: { id: string; label: string }[];
   modes: { id: 'api' | 'claude_code'; label: string; description: string }[];
   lastTest: { ok: boolean; at: string; error?: string | null; detail?: string | null } | null;
-  executor: { available: boolean; claudeCli: string | null; checkedAt: string | null };
+  executor: { available: boolean; claudeCli: string | null; checkedAt: string | null; task?: ExecutorTask | null };
 }
+
+/** Tarefa que o executor está rodando, em processo próprio: o executor segue ativo enquanto ela roda. */
+export interface ExecutorTask { id: string; kind: string; startedAt: string }
 
 export interface GitHubConfig {
   enabled: boolean;
@@ -55,7 +58,7 @@ export interface GitHubConfig {
   lastTest: { ok: boolean; at: string; error?: string | null } | null;
   repository: GitStatus | null;
   /** Executor de revisões (serviço reviewer): faz a leitura do repositório, o commit e o envio. */
-  executor: { available: boolean };
+  executor: { available: boolean; task?: ExecutorTask | null };
 }
 
 export interface GitStatus {

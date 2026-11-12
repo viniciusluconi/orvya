@@ -5,6 +5,7 @@ import { ApiError, api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { ErrorCard, useSaPerms } from '../../ui';
 import { AdminCard, KeyValues } from '../../kit';
+import { executorTaskText } from './executor';
 import type { AnthropicConfig } from './types';
 
 /**
@@ -91,7 +92,7 @@ export function AnthropicPanel() {
       </AdminCard>
       <AdminCard title="Execução" flush>
         <KeyValues divided items={[
-          ['Executor de revisões', c.executor.available ? `Ativo${c.executor.checkedAt ? ` · visto ${dateTime(c.executor.checkedAt)}` : ''}` : 'Fora do ar'],
+          ['Executor de revisões', !c.executor.available ? 'Fora do ar' : c.executor.task ? `Ativo · ${executorTaskText(c.executor.task)}` : `Ativo${c.executor.checkedAt ? ` · visto ${dateTime(c.executor.checkedAt)}` : ''}`],
           ['Claude Code no executor', c.executor.claudeCli ?? 'Não instalado'],
           ['Último teste', c.lastTest ? `${c.lastTest.ok ? 'Aprovado' : 'Falhou'} · ${dateTime(c.lastTest.at)}${c.lastTest.detail ? ` · ${c.lastTest.detail}` : ''}` : 'Nunca testada'],
           ...(c.lastTest && !c.lastTest.ok && c.lastTest.error ? [['Mensagem', c.lastTest.error] as [string, string]] : []),

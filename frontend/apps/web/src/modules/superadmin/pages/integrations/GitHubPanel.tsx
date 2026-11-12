@@ -5,6 +5,7 @@ import { api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { ErrorCard, useSaPerms } from '../../ui';
 import { AdminCard, KeyValues } from '../../kit';
+import { executorTaskText } from './executor';
 import type { AdminTask, GitHubConfig } from './types';
 
 type GitTaskKind = 'git.status' | 'git.commit' | 'git.push';
@@ -147,7 +148,8 @@ export function GitOperations({ config: c, title = 'Operações', summary = fals
   const blocker = gitBlocker(c);
   // Estado antigo (ou nunca lido) com o executor no ar: lê de novo uma vez ao abrir.
   const stale = !repo || Date.now() - new Date(repo.checkedAt).getTime() > 10 * 60_000;
-  const autoRefresh = c.executor.available && stale;
+  // Com uma operação já em andamento no executor, espera ela terminar em vez de enfileirar outra leitura.
+  const autoRefresh = c.executor.available && !c.executor.task && stale;
   const refreshed = useRef(false);
   const messageId = useId();
   useEffect(() => {
@@ -160,6 +162,7 @@ export function GitOperations({ config: c, title = 'Operações', summary = fals
   return (
     <AdminCard title={title} actions={<Button size="sm" variant="outline" loading={git.busy} disabled={!c.executor.available} onClick={() => git.run({ kind: 'git.status' })}>Atualizar estado</Button>}>
       <div className="space-y-4">
+        {c.executor.task && <p role="status" className="m-0 text-sm text-muted-foreground">Executor ocupado: {executorTaskText(c.executor.task)}. Novas operações esperam ela terminar.</p>}
         {summary && repo && (
           <div className="text-sm">
             <p className="m-0">
