@@ -4,6 +4,7 @@ export * from './validators';
 export * from './dates';
 export * from './money';
 export * from './matters';
+export * from './name-case';
 export * from './permissions';
 export * from './errors';
 export * from './password';

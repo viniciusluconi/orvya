@@ -278,11 +278,11 @@ class DocumentsTest extends TestCase
     {
         $t = $this->createTenantWithOwner();
         $c = $t['client'];
-        $contact = Contact::admin()->create(['tenantId' => $t['tenant']->id, 'kind' => 'PERSON', 'name' => 'Ana & Bia <x>', 'createdById' => $t['user']->id]);
+        $contact = Contact::admin()->create(['tenantId' => $t['tenant']->id, 'kind' => 'PERSON', 'name' => 'Ana & Bia <X>', 'createdById' => $t['user']->id]);
         $tpl = $c->post('/document-templates', ['title' => 'Mínimo', 'contentHtml' => '<p>{{ CLIENTE.NOME }} / {{cliente.profissao}} / {{outro.campo}}</p>'])->json('id');
         $body = $c->post("/document-templates/$tpl/render", ['clientId' => $contact->id]);
         $body->assertOk();
-        $this->assertSame('<p>Ana &amp; Bia &lt;x&gt; / ____________________ / {{outro.campo}}</p>', $body->json('contentHtml'));
+        $this->assertSame('<p>Ana &amp; Bia &lt;X&gt; / ____________________ / {{outro.campo}}</p>', $body->json('contentHtml'));
         $this->assertSame($tpl, $body->json('templateId'));
     }
 

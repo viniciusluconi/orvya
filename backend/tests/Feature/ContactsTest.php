@@ -125,7 +125,7 @@ class ContactsTest extends TestCase
     public function test_planilha_exportada_tem_cabecalho_formatos_e_valores(): void
     {
         ['client' => $c, 'tenant' => $tenant, 'user' => $user] = $this->createTenantWithOwner();
-        Contact::admin()->create(['tenantId' => $tenant->id, 'kind' => 'PERSON', 'name' => 'Ana & <Cia> "teste"', 'nickname' => '=1+1', 'isClient' => true, 'documents' => ['cpf' => '52998224725'], 'phones' => [['number' => '11999990000', 'type' => 'MOBILE_PERSONAL']], 'emails' => [['address' => 'ana@exemplo.com']], 'addresses' => [['city' => 'Santos', 'state' => 'SP']], 'createdById' => $user->id, 'createdAt' => Carbon::parse('2026-03-04T15:00:00Z')]);
+        Contact::admin()->create(['tenantId' => $tenant->id, 'kind' => 'PERSON', 'name' => 'Ana & <Cia> "Teste"', 'nickname' => '=1+1', 'isClient' => true, 'documents' => ['cpf' => '52998224725'], 'phones' => [['number' => '11999990000', 'type' => 'MOBILE_PERSONAL']], 'emails' => [['address' => 'ana@exemplo.com']], 'addresses' => [['city' => 'Santos', 'state' => 'SP']], 'createdById' => $user->id, 'createdAt' => Carbon::parse('2026-03-04T15:00:00Z')]);
         $x = $c->get('/contacts/export');
         $x->assertOk();
         $file = tempnam(sys_get_temp_dir(), 'xlsx');
@@ -141,7 +141,7 @@ class ContactsTest extends TestCase
         $this->assertEquals(36, $sheet->getColumnDimension('A')->getWidth());
         $this->assertEquals(14, $sheet->getColumnDimension('I')->getWidth());
         $row = $sheet->rangeToArray('A2:H2', null, false, false)[0];
-        $this->assertSame(['Ana & <Cia> "teste"', '=1+1', 'Pessoa física', 'Cliente', '529.982.247-25', '11999990000 (Celular pessoal)', 'ana@exemplo.com', 'Santos/SP'], $row);
+        $this->assertSame(['Ana & <Cia> "Teste"', '=1+1', 'Pessoa física', 'Cliente', '529.982.247-25', '11999990000 (Celular pessoal)', 'ana@exemplo.com', 'Santos/SP'], $row);
         $this->assertSame(DataType::TYPE_STRING, $sheet->getCell('B2')->getDataType(), 'texto iniciado por = não vira fórmula');
         $this->assertSame('dd/mm/yyyy', $sheet->getStyle('I2')->getNumberFormat()->getFormatCode());
         $this->assertSame('2026-03-04', Date::excelToDateTimeObject($sheet->getCell('I2')->getValue())->format('Y-m-d'));

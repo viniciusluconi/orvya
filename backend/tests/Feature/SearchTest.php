@@ -123,7 +123,7 @@ class SearchTest extends TestCase
         $client = $t['client'];
         $tenantId = $t['tenant']->id;
         $client->post('/contacts', ['kind' => 'PERSON', 'name' => 'Sugestão Teste', 'isClient' => true, 'nickname' => 'Apelido'])->assertStatus(201);
-        $client->post('/contacts', ['kind' => 'COMPANY', 'name' => 'Sugestão Contato', 'isClient' => false, 'nickname' => 'Só contato'])->assertStatus(201);
+        $client->post('/contacts', ['kind' => 'COMPANY', 'name' => 'Sugestão Contato', 'isClient' => false, 'nickname' => 'Só Contato'])->assertStatus(201);
         $r = $client->get('/suggest?type=client&q=Sugest');
         $r->assertOk();
         $this->assertSame('Sugestão Teste', $r->json('0.label'));
@@ -131,7 +131,7 @@ class SearchTest extends TestCase
         $this->assertSame('Cliente', $r->json('0.sublabel'));
         $contacts = $client->get('/suggest?q=Apelido')->json();
         $this->assertSame('PERSON', $contacts[0]['kind']);
-        $this->assertSame('Só contato', collect($client->get('/suggest?type=contact&q=Sugest')->json())->firstWhere('label', 'Sugestão Contato')['sublabel']);
+        $this->assertSame('Só Contato', collect($client->get('/suggest?type=contact&q=Sugest')->json())->firstWhere('label', 'Sugestão Contato')['sublabel']);
 
         $title = 'Matéria '.self::uid();
         $m = $this->matter($t, ['title' => $title, 'cnjNumber' => '10012345620268260100', 'actionType' => "Ação $title"]);
