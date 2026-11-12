@@ -7,7 +7,7 @@ import { combineDateTime, splitDateTime, todayIso, isCivilDate } from '@/lib/for
 import { Permissions } from '@orvya/shared';
 import { ErrorCard } from '@/components/ErrorCard';
 import { DEFAULT_PAGE_SIZE, Pagination } from '@orvya/ui';
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ACTIVITY_STATUS_LABEL, ACTIVITY_TYPE_LABEL, ACTIVITY_TYPES, type ActivityType } from '@orvya/shared';
@@ -18,11 +18,11 @@ import {
   Dropdown,
   EmptyState,
   SearchBox,
+  FilterButton,
   FilterPanel,
   FilterSection,
   IconButton,
   PageHeader,
-  Popover,
   RadioGroup,
   Skeleton,
   Segmented,
@@ -57,6 +57,8 @@ const statusNote = (a: { status: keyof typeof ACTIVITY_STATUS_LABEL }) => a.stat
 const activityTitle = 'min-w-0 truncate text-sm font-semibold';
 /** Coluna das horas à esquerda da grade. */
 const gutter = 'relative w-11 flex-none px-1 py-2 text-center text-sm leading-[1.2] text-muted-foreground md:w-14';
+/** No celular a grade da semana rola na horizontal: a coluna das horas fica presa à esquerda, acima das atividades. */
+const stickyGutter = 'max-md:sticky max-md:left-0 max-md:z-[5] max-md:bg-background';
 
 type View = 'list' | 'week' | 'month';
 const VIEW_LABEL: Record<View, string> = { list: 'Lista', week: 'Semana', month: 'Mês' };
@@ -197,7 +199,7 @@ export default function CalendarPage() {
           action={
             <Dropdown
               trigger={(tp) => (
-                <Button icon={<Icon name="add" size={16} />} {...tp}>
+                <Button icon={<Icon name="add" />} {...tp}>
                   Adicionar atividade
                 </Button>
               )}
@@ -213,8 +215,9 @@ export default function CalendarPage() {
       <PageHeader
         title="Agenda"
         actions={
-          <div className="flex flex-wrap items-center gap-6">
-            <PageActionLink to="/app/dashboards" icon="chart_line">Business Intelligence</PageActionLink>
+          <div className="flex flex-wrap items-center justify-end gap-x-6 gap-y-2 max-sm:gap-x-2">
+            {/* No celular só o ícone (o nome segue para leitores de tela), para o título e as ações caberem numa linha. */}
+            <PageActionLink to="/app/dashboards" icon="chart_line" title="Business Intelligence" className="max-sm:size-9 max-sm:justify-center max-sm:[&>span]:sr-only">Business Intelligence</PageActionLink>
             <Dropdown
               align="end"
               trigger={(tp) => (
@@ -272,25 +275,21 @@ export default function CalendarPage() {
   );
 }
 
+/** Filtro de pessoas da agenda: o mesmo `FilterButton` das listagens, com o resumo da escolha no botão. */
 function PeopleFilter({ members, meId, label, people, roles, onApply }: { members: { userId: string; name: string }[]; meId: string; label: string; people: string[]; roles: string[]; onApply: (p: string[], r: string[]) => void }) {
-  const ref = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
+  return (
+    <FilterButton label={label} title="Filtrar por pessoas">
+      {(close) => <PeoplePanel members={members} meId={meId} people={people} roles={roles} onCancel={close} onApply={(p, r) => { onApply(p, r); close(); }} />}
+    </FilterButton>
+  );
+}
+
+function PeoplePanel({ members, meId, people, roles, onApply, onCancel }: { members: { userId: string; name: string }[]; meId: string; people: string[]; roles: string[]; onApply: (p: string[], r: string[]) => void; onCancel: () => void }) {
   const [p, setP] = useState(people);
   const [r, setR] = useState(roles);
-  useEffect(() => {
-    if (open) {
-      setP(people);
-      setR(roles);
-    }
-  }, [open, people, roles]);
   const toggle = <T,>(arr: T[], v: T, on: boolean) => (on ? [...arr, v] : arr.filter((x) => x !== v));
   return (
-    <>
-      <Button ref={ref} variant="filter" iconRight={<Icon name="keyboard_arrow_down" size={14} />} onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-        {label}
-      </Button>
-      <Popover variant="filter" anchor={ref} open={open} onClose={() => setOpen(false)}>
-        <FilterPanel onCancel={() => setOpen(false)} onApply={() => { onApply(p, r.length ? r : ['RESPONSIBLE', 'PARTICIPANT', 'CREATOR']); setOpen(false); }}>
+        <FilterPanel onCancel={onCancel} onApply={() => onApply(p, r.length ? r : ['RESPONSIBLE', 'PARTICIPANT', 'CREATOR'])}>
           <FilterSection title="Atribuição">
             <Checkbox label="Responsáveis" checked={r.includes('RESPONSIBLE')} onCheckedChange={(checked) => setR(toggle(r, 'RESPONSIBLE', (checked === true)))} />
             <Checkbox label="Envolvidos" checked={r.includes('PARTICIPANT')} onCheckedChange={(checked) => setR(toggle(r, 'PARTICIPANT', (checked === true)))} />
@@ -305,29 +304,23 @@ function PeopleFilter({ members, meId, label, people, roles, onApply }: { member
             </div>
           </FilterSection>
         </FilterPanel>
-      </Popover>
-    </>
   );
 }
 
+/** Filtro de tipos e situação da agenda, no mesmo `FilterButton`. */
 function TypeFilter({ label, types, status, onApply }: { label: string; types: ActivityType[]; status: string; onApply: (t: ActivityType[], s: string) => void }) {
-  const ref = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
+  return (
+    <FilterButton label={label} title="Filtrar por tipo e situação">
+      {(close) => <TypePanel types={types} status={status} onCancel={close} onApply={(t, s) => { onApply(t, s); close(); }} />}
+    </FilterButton>
+  );
+}
+
+function TypePanel({ types, status, onApply, onCancel }: { types: ActivityType[]; status: string; onApply: (t: ActivityType[], s: string) => void; onCancel: () => void }) {
   const [t, setT] = useState(types);
   const [st, setSt] = useState(status);
-  useEffect(() => {
-    if (open) {
-      setT(types);
-      setSt(status);
-    }
-  }, [open, types, status]);
   return (
-    <>
-      <Button ref={ref} variant="filter" iconRight={<Icon name="keyboard_arrow_down" size={14} />} onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-        {label}
-      </Button>
-      <Popover variant="filter" anchor={ref} open={open} onClose={() => setOpen(false)}>
-        <FilterPanel onCancel={() => setOpen(false)} onApply={() => { onApply(t.length ? t : [...ACTIVITY_TYPES], st); setOpen(false); }}>
+        <FilterPanel onCancel={onCancel} onApply={() => onApply(t.length ? t : [...ACTIVITY_TYPES], st)}>
           <FilterSection title="Exibir">
             {ACTIVITY_TYPES.map((x) => (
               <Checkbox key={x} label={{ TASK: 'Tarefas', EVENT: 'Eventos', DEADLINE: 'Prazos', HEARING: 'Audiências' }[x]} checked={t.includes(x)} onCheckedChange={(checked) => setT((checked === true) ? [...t, x] : t.filter((y) => y !== x))} />
@@ -337,8 +330,6 @@ function TypeFilter({ label, types, status, onApply }: { label: string; types: A
             <RadioGroup vertical value={st} onChange={setSt} options={[{ value: 'OPEN', label: 'A concluir' }, { value: 'DONE', label: 'Concluídas' }, { value: 'CANCELED', label: 'Canceladas' }, { value: 'ALL', label: 'Todas' }]} />
           </FilterSection>
         </FilterPanel>
-      </Popover>
-    </>
   );
 }
 
@@ -425,6 +416,15 @@ function TimeGrid({ days, byDay, onOpen, onReschedule, onCreate }: { days: strin
   }, []);
   const nowMin = now.getUTCHours() * 60 + now.getUTCMinutes();
   const multi = days.length > 1;
+  // Com rolagem horizontal (celular), a semana abre com o dia de hoje logo após a coluna das horas.
+  const scroller = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const frame = scroller.current;
+    const column = frame?.querySelector<HTMLElement>('[data-today]');
+    if (!frame || !column || frame.scrollWidth <= frame.clientWidth) return;
+    const gutterWidth = frame.querySelector<HTMLElement>('[data-gutter]')?.offsetWidth ?? 0;
+    frame.scrollLeft += column.getBoundingClientRect().left - frame.getBoundingClientRect().left - gutterWidth;
+  }, [days[0], today]);
 
   const dropOnColumn = (e: DragEvent<HTMLDivElement>, day: string) => {
     e.preventDefault();
@@ -442,12 +442,15 @@ function TimeGrid({ days, byDay, onOpen, onReschedule, onCreate }: { days: strin
   };
 
   return (
-    <div className={cn('flex flex-col', gridFrame)}>
+    // No celular as sete colunas ficariam com ~44 px: a grade ganha largura mínima e rola na horizontal dentro da moldura.
+    // `relative`: textos ocultos (sr-only, absolutos) dentro da grade ficam presos à moldura em vez de alargar a página.
+    <div ref={scroller} className={cn(gridFrame, 'relative max-md:overflow-x-auto')}>
+    <div className={cn('flex flex-col', multi && 'max-md:min-w-[calc(2.75rem+7*6.5rem)]')}>
       {multi && (
         <div className="flex border-b border-border">
-          <div className={gutter} />
+          <div data-gutter className={cn(gutter, stickyGutter)} />
           {days.map((d) => (
-            <div key={d} className="flex flex-1 flex-col items-center border-l border-border py-2 text-sm text-muted-foreground">
+            <div key={d} data-today={d === today || undefined} className="flex flex-1 flex-col items-center border-l border-border py-2 text-sm text-muted-foreground">
               <span>{DOW[dow(d)]}</span>
               <b className={cn('text-base font-normal text-foreground', d === today && 'inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-foreground text-background')}>{Number(d.slice(8, 10))}</b>
             </div>
@@ -455,7 +458,7 @@ function TimeGrid({ days, byDay, onOpen, onReschedule, onCreate }: { days: strin
         </div>
       )}
       <div className="flex border-b border-border">
-        <div className={gutter}>Dia todo</div>
+        <div className={cn(gutter, stickyGutter)}>Dia todo</div>
         {days.map((d) => {
           const allDay = (byDay.get(d) ?? []).filter(a => !isTimed(a));
           return (
@@ -469,7 +472,7 @@ function TimeGrid({ days, byDay, onOpen, onReschedule, onCreate }: { days: strin
                   style={{ ['--type-color' as string]: TYPE_COLOR[a.type] } as CSSProperties}
                   onClick={() => onOpen(a.id)}
                 >
-                  <ActivityTypeIcon type={a.type} size={12} className="size-3 shrink-0 align-middle" />
+                  <ActivityTypeIcon type={a.type} size="xs" className="shrink-0 align-middle" />
                   <span className={activityTitle}>{a.title}</span>{statusNote(a)}
                 </ShadButton></Tooltip>
               ))}
@@ -489,7 +492,7 @@ function TimeGrid({ days, byDay, onOpen, onReschedule, onCreate }: { days: strin
       {/* As 24 horas aparecem inteiras, na rolagem da página, sem caixa com rolagem própria. */}
       <div className="relative">
         <div className="relative flex" style={{ height: 24 * HOUR_PX }}>
-          <div className={cn(gutter, 'p-0')}>
+          <div className={cn(gutter, stickyGutter, 'p-0')}>
             {Array.from({ length: 24 }, (_, h) => (
               <div key={h} className="absolute inset-x-0 -translate-y-1/2 text-sm text-muted-foreground" style={{ top: h * HOUR_PX }}>
                 {h ? `${String(h).padStart(2, '0')}:00` : ''}
@@ -523,7 +526,7 @@ function TimeGrid({ days, byDay, onOpen, onReschedule, onCreate }: { days: strin
                   className={cn("absolute z-[1] flex flex-col items-stretch justify-start overflow-hidden text-left whitespace-normal hover:z-[3] focus-visible:z-[3]", chipHover, typeTint, 'rounded-2xl border-l-0 px-3 py-1 text-[13px] text-foreground [&>*]:text-xs', p.a.status !== 'OPEN' && strike)}
                   style={{ top: p.top, height: p.height, left: `calc(${(p.col / p.cols) * 100}% + 2px)`, width: `calc(${100 / p.cols}% - 4px)`, ['--type-color' as string]: TYPE_COLOR[p.a.type] } as CSSProperties}
                 >
-                  <b className="overflow-hidden text-sm font-semibold text-ellipsis whitespace-nowrap"><ActivityTypeIcon type={p.a.type} size={12} className="mr-1 size-3 align-middle" />{p.a.title}</b>
+                  <b className="overflow-hidden text-sm font-semibold text-ellipsis whitespace-nowrap"><ActivityTypeIcon type={p.a.type} size="xs" className="mr-1 align-middle" />{p.a.title}</b>
                   {p.height > 34 && <span>{whenLabel(p.a).slice(11)}</span>}
                   {statusNote(p.a)}
                 </ShadButton></Tooltip>
@@ -543,6 +546,7 @@ function TimeGrid({ days, byDay, onOpen, onReschedule, onCreate }: { days: strin
           ))}
         </div>
       </div>
+    </div>
     </div>
   );
 }
@@ -568,7 +572,7 @@ function MonthGrid({ date, byDay, onOpen, onDay, onReschedule }: { date: string;
         return (
           <div
             key={d}
-            className={cn('flex h-48 min-w-0 flex-col gap-0.5 overflow-hidden border-r border-b border-input p-1 [&:nth-child(7n)]:border-r-0 [&:nth-last-child(-n+7)]:border-b-0', d.slice(0, 7) !== month && 'bg-muted/40')}
+            className={cn('flex h-48 min-w-0 flex-col gap-0.5 overflow-hidden border-r border-b border-input p-1 max-sm:h-auto max-sm:min-h-16 max-sm:items-center [&:nth-child(7n)]:border-r-0 [&:nth-last-child(-n+7)]:border-b-0', d.slice(0, 7) !== month && 'bg-muted/40')}
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => {
               e.preventDefault();
@@ -579,19 +583,33 @@ function MonthGrid({ date, byDay, onOpen, onDay, onReschedule }: { date: string;
               else onReschedule(a, { dueDate: d });
             }}
           >
-            <ShadButton variant="ghost" className={cn("size-7 min-w-7 shrink-0 self-end rounded-full p-0", d === today && "bg-foreground text-background hover:bg-foreground/85 hover:text-background dark:hover:bg-foreground/85 dark:hover:text-background")} onClick={() => onDay(d)} aria-label={`Ver ${longDate(d)}`}>
+            <ShadButton variant="ghost" className={cn("size-7 min-w-7 shrink-0 self-end rounded-full p-0 max-sm:self-center", d === today && "bg-foreground text-background hover:bg-foreground/85 hover:text-background dark:hover:bg-foreground/85 dark:hover:text-background")} onClick={() => onDay(d)} aria-label={`Ver ${longDate(d)}`}>
               {Number(d.slice(8, 10))}
             </ShadButton>
+            {/* No celular a célula tem ~50 px: em vez das pílulas ilegíveis, um ponto por atividade (cor do tipo) que abre
+                a lista do dia. */}
+            {list.length > 0 && (
+              <Link
+                to={dayListHref(d)}
+                className="flex min-h-6 w-full flex-wrap items-center justify-center gap-1 rounded-sm sm:hidden"
+                aria-label={`Ver ${list.length} ${list.length === 1 ? 'atividade' : 'atividades'} de ${longDate(d)}`}
+              >
+                {list.slice(0, 3).map((a) => (
+                  <span key={a.id} aria-hidden className={cn('size-2 shrink-0 rounded-full bg-[var(--type-color)]', a.status !== 'OPEN' && 'opacity-40')} style={{ ['--type-color' as string]: TYPE_COLOR[a.type] } as CSSProperties} />
+                ))}
+                {list.length > 3 && <span aria-hidden className="text-[10px] leading-none text-muted-foreground">+{list.length - 3}</span>}
+              </Link>
+            )}
             {list.slice(0, 4).map((a) => (
               <Tooltip key={a.id} content={`${ACTIVITY_TYPE_LABEL[a.type]}: ${a.title}`}><ShadButton
                 variant="ghost"
                 draggable={canMove(a)}
                 onDragStart={() => (drag.current = a)}
-                className={cn(chipPill, 'h-7 shrink-0', a.status !== 'OPEN' && strike)}
+                className={cn(chipPill, 'h-7 shrink-0 max-sm:hidden', a.status !== 'OPEN' && strike)}
                 style={{ ['--type-color' as string]: TYPE_COLOR[a.type] } as CSSProperties}
                 onClick={() => onOpen(a.id)}
               >
-                <ActivityTypeIcon type={a.type} size={12} className="size-3 shrink-0 align-middle" />
+                <ActivityTypeIcon type={a.type} size="xs" className="shrink-0 align-middle" />
                 {isTimed(a) && <span className="shrink-0 tabular">{whenLabel(a).slice(11, 16)} </span>}
                 <span className={activityTitle}>{a.title}</span>{statusNote(a)}
               </ShadButton></Tooltip>
@@ -599,7 +617,7 @@ function MonthGrid({ date, byDay, onOpen, onDay, onReschedule }: { date: string;
             {list.length > 4 && (
               <Link
                 to={dayListHref(d)}
-                className="mt-auto block truncate text-xs text-primary-action hover:underline"
+                className="mt-auto block truncate text-xs text-primary-action hover:underline max-sm:hidden"
                 aria-label={`Ver mais ${list.length - 4} ${list.length === 5 ? 'atividade' : 'atividades'} de ${longDate(d)}`}
               >
                 + {list.length - 4} {list.length === 5 ? 'atividade' : 'atividades'}

@@ -17,12 +17,12 @@ import {
   DateInput,
   Dropdown,
   EmptyState,
+  FilterButton,
   FilterPanel,
   FilterSection,
   Pagination,
   Modal,
   PageHeader,
-  Popover,
   RadioGroup,
   Select,
   Table,
@@ -351,8 +351,6 @@ export default function MattersListPage() {
   const setSort = (next: { key: string; dir: 'asc' | 'desc' }) => setSp(previous => { const copy = new URLSearchParams(previous); copy.delete('matters.page'); copy.set('sort', `${next.key}:${next.dir}`); return copy; });
   const [selected, setSelected] = useState<string[]>([]);
   useEffect(() => setSelected([]), [JSON.stringify(filters), dq, sort.key, sort.dir]);
-  const [advOpen, setAdvOpen] = useState(false);
-  const advRef = useRef<HTMLButtonElement>(null);
   const [bulkModal, setBulkModal] = useState<BulkModal>(null);
   const [bulkClient, setBulkClient] = useState<AcOption | null>(null);
 
@@ -478,7 +476,7 @@ export default function MattersListPage() {
       width: 32,
       render: (m) => (
         <span className="inline-flex size-8 cursor-default items-center justify-center" onClick={(event) => event.stopPropagation()}>
-          <MonitorIcon monitored={m.isMonitored} status={m.monitorStatus} size={16} />
+          <MonitorIcon monitored={m.isMonitored} status={m.monitorStatus} />
         </span>
       ),
     },
@@ -493,7 +491,7 @@ export default function MattersListPage() {
             <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
               {m.isImportant && (
                 <span className="inline-flex text-destructive" title="Importante">
-                  <Icon name="priority_high" size={16} />
+                  <Icon name="priority_high" size="sm" />
                   <span className="sr-only">Importante</span>
                 </span>
               )}
@@ -575,8 +573,8 @@ export default function MattersListPage() {
             <Dropdown
               trigger={(p) => (
                 <Button
-                  icon={<Icon name="add" size={16} />}
-                  iconRight={<Icon name="keyboard_arrow_down" size={14} />}
+                  icon={<Icon name="add" />}
+                  iconRight={<Icon name="keyboard_arrow_down" />}
                   {...p}
                 >
                   Adicionar processo
@@ -605,7 +603,7 @@ export default function MattersListPage() {
                   trigger={(p) => (
                     <Button variant="filter" type="button" {...p}>
                       {STATUS_OPTS.find((o) => o.value === filters.status)?.label}
-                      <Icon name="keyboard_arrow_down" size={14} />
+                      <Icon name="keyboard_arrow_down" />
                     </Button>
                   )}
                   items={STATUS_OPTS.map((o) => ({
@@ -613,34 +611,26 @@ export default function MattersListPage() {
                     onClick: () => setFilters({ ...filters, status: o.value }),
                   }))}
                 />
-                <Button
-                  variant="filter"
-                  ref={advRef}
-                  type="button"
-                  aria-label="Filtrar"
-                  aria-expanded={advOpen}
-                  onClick={() => setAdvOpen((v) => !v)}
-                >
-                  Filtrar
-                  <Icon name="keyboard_arrow_down" size={14} />
-                </Button>
+                {/* Os demais filtros num só botão, com o mesmo gatilho e contador das outras listagens. */}
+                <FilterButton title="Filtros dos processos" count={chips.length} panelClassName="max-h-[min(760px,88vh)]">
+                  {(close) => (
+                    <AdvancedFilters
+                      value={filters}
+                      labels={labels}
+                      onCancel={close}
+                      onApply={(f, l) => {
+                        setFilters(f);
+                        setLabels(l);
+                        close();
+                        setSelected([]);
+                      }}
+                    />
+                  )}
+                </FilterButton>
               </>
             }
 
           />
-          <Popover variant="filter" anchor={advRef} open={advOpen} onClose={() => setAdvOpen(false)} className="max-h-[min(760px,88vh)]">
-            <AdvancedFilters
-              value={filters}
-              labels={labels}
-              onCancel={() => setAdvOpen(false)}
-              onApply={(f, l) => {
-                setFilters(f);
-                setLabels(l);
-                setAdvOpen(false);
-                setSelected([]);
-              }}
-            />
-          </Popover>
           {chips.length > 0 && (
             <div className={filterChips}>
               {chips.map((c) => (
@@ -655,7 +645,7 @@ export default function MattersListPage() {
           <div className={filtering ? 'mt-5 mb-3 flex flex-wrap items-center gap-2 text-sm text-muted-foreground' : 'mt-5'}>
             {filtering && (
               <>
-                <Icon name="format_list_bulleted" size={16} aria-hidden />
+                <Icon name="format_list_bulleted" size="sm" aria-hidden />
                 <span>
                   {total} de {grandTotal} processos
                 </span>
@@ -687,13 +677,15 @@ export default function MattersListPage() {
                 },
               },
               { separator: true },
-              { label: 'Marcar como importante', icon: <Icon name="priority_high" size={16} />, onClick: () => runBulk('MARK_IMPORTANT') },
+              { label: 'Marcar como importante', icon: <Icon name="priority_high" />, onClick: () => runBulk('MARK_IMPORTANT') },
               {
                 label: 'Remover marca de importante',
-                icon: <span className="relative inline-flex size-4 shrink-0 items-center justify-center" aria-hidden="true">
-                  <Icon name="priority_high" size={16} />
-                  <svg className="pointer-events-none absolute inset-0 size-full" viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false">
-                    <path d="M2 2 14 14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                // Não há "priority_high_off" no Material Symbols: o mesmo "!" cortado por uma barra com o traço e as
+                // pontas arredondadas do estilo Rounded (1,67 de 20 unidades, o traço do tamanho óptico 24, peso 400).
+                icon: <span className="relative inline-flex size-4.5 shrink-0 items-center justify-center" aria-hidden="true">
+                  <Icon name="priority_high" size="100%" />
+                  <svg className="pointer-events-none absolute inset-0 size-full" viewBox="0 0 20 20" fill="none" aria-hidden="true" focusable="false">
+                    <path d="M4 4 16 16" stroke="currentColor" strokeWidth="1.67" strokeLinecap="round" />
                   </svg>
                 </span>,
                 onClick: () => runBulk('UNMARK_IMPORTANT'),
@@ -727,7 +719,8 @@ export default function MattersListPage() {
             ]}
           />
 
-          <div className="[&_[data-slot=table-cell]]:py-1.5 [&_th:has([role=checkbox])]:w-7 [&_th:has([role=checkbox])]:px-1 [&_td:has([role=checkbox])]:w-7 [&_td:has([role=checkbox])]:px-1 [&_td[data-label=Monitoramento]]:px-0">
+          {/* Colunas estreitas só na tabela (lg+): no modo cartão do celular as células mantêm o recuo padrão. */}
+          <div className="[&_[data-slot=table-cell]]:py-1.5 lg:[&_th:has([role=checkbox])]:w-7 lg:[&_th:has([role=checkbox])]:px-1 lg:[&_td:has([role=checkbox])]:w-7 lg:[&_td:has([role=checkbox])]:px-1 lg:[&_td[data-label=Monitoramento]]:px-0">
           <Table
             caption="Processos"
             columns={columns}

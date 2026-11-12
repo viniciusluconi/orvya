@@ -1,6 +1,6 @@
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
-import { ICONS, LUCIDE_ICONS } from '@orvya/ui';
+import { ICONS, MATERIAL_SYMBOLS, MATERIAL_SYMBOLS_FILLED, MATERIAL_SYMBOLS_SOURCE } from '@orvya/ui';
 import { NOTICE_ICONS } from '@orvya/shared';
 
 /**
@@ -56,15 +56,20 @@ const values = (node: ts.Expression, scope: Map<string, ts.Expression>, seen = n
 
 function collect() {
   const used = new Map<string, Set<string>>();
+  // Nomes exibidos com `filled`, que precisam da variante preenchida (FILL 1) do símbolo.
+  const filled = new Map<string, Set<string>>();
   const unresolved: string[] = [];
-  const add = (name: string, where: string) => used.set(name, (used.get(name) ?? new Set()).add(where));
+  const add = (name: string, where: string, isFilled = false) => {
+    used.set(name, (used.get(name) ?? new Set()).add(where));
+    if (isFilled) filled.set(name, (filled.get(name) ?? new Set()).add(where));
+  };
   for (const [file, text] of Object.entries(sources)) {
     if (!/\bIcon\b|\bIconName\b/.test(text)) continue;
     const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
     const where = (node: ts.Node) => `${file.replace(/^(\.\.\/)+/, '')}:${source.getLineAndCharacterOfPosition(node.getStart()).line + 1}`;
     const declarations = new Map<string, ts.Expression>();
     const parameterValues = new Map<string, string[]>();
-    const pending: { node: ts.Expression; at: string }[] = [];
+    const pending: { node: ts.Expression; at: string; isFilled: boolean }[] = [];
     const visit = (node: ts.Node) => {
       // Props com união literal são contratos fechados, mesmo sem uma variável
       // inicializada no corpo do componente (ex.: icon?: 'edit' | 'add').
@@ -82,31 +87,34 @@ function collect() {
         if (node.type && /\bIconName\b/.test(node.type.getText())) values(node.initializer, declarations).forEach((name) => add(name, where(node)));
       }
       if ((ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node)) && node.tagName.getText() === 'Icon') {
+        // `filled`, `filled={cond}` ou `filled={true}` pedem a variante preenchida; só `filled={false}` dispensa.
+        const isFilled = node.attributes.properties.some((attribute) => ts.isJsxAttribute(attribute) && attribute.name.getText() === 'filled'
+          && !(attribute.initializer && ts.isJsxExpression(attribute.initializer) && attribute.initializer.expression?.kind === ts.SyntaxKind.FalseKeyword));
         for (const attribute of node.attributes.properties) {
           if (!ts.isJsxAttribute(attribute) || attribute.name.getText() !== 'name' || !attribute.initializer) continue;
-          if (ts.isStringLiteral(attribute.initializer)) add(attribute.initializer.text, where(attribute));
-          else if (ts.isJsxExpression(attribute.initializer) && attribute.initializer.expression) pending.push({ node: attribute.initializer.expression, at: where(attribute) });
+          if (ts.isStringLiteral(attribute.initializer)) add(attribute.initializer.text, where(attribute), isFilled);
+          else if (ts.isJsxExpression(attribute.initializer) && attribute.initializer.expression) pending.push({ node: attribute.initializer.expression, at: where(attribute), isFilled });
         }
       }
       ts.forEachChild(node, visit);
     };
     visit(source);
-    for (const { node, at } of pending) {
+    for (const { node, at, isFilled } of pending) {
       // NoticeInput.icon vem de um enum Zod importado; conferir todos os nomes
       // desse enum em ICONS em vez de tratar o contrato como expressão livre.
       const noticeIcon = file.endsWith('/components/GlobalNoticeBanner.tsx') && node.getText() === 'notice.icon';
       const literals = noticeIcon ? Object.keys(NOTICE_ICONS) : values(node, declarations).concat(ts.isIdentifier(node) ? parameterValues.get(node.text) ?? [] : []);
       const found = literals.length ? literals : typedValues(file, node);
-      found.forEach((name) => add(name, at));
+      found.forEach((name) => add(name, at, isFilled));
       // Expressão sem literal nem constante local: só é aceita se vier de uma lista tipada com IconName.
       if (!found.length && !/\bIconName\b/.test(text)) unresolved.push(`${at}: ${node.getText()}`);
     }
   }
-  return { used, unresolved };
+  return { used, filled, unresolved };
 }
 
-describe('mapa de ícones Lucide', () => {
-  const { used, unresolved } = collect();
+describe('mapa de ícones Material Symbols Rounded', () => {
+  const { used, filled, unresolved } = collect();
 
   it('encontra os nomes usados no repositório', () => {
     expect(used.size).toBeGreaterThan(50);
@@ -120,24 +128,29 @@ describe('mapa de ícones Lucide', () => {
     expect(missing).toEqual([]);
   });
 
-  it('aponta cada nome semântico para um ícone existente do Lucide 1.72.0', () => {
-    const drawn = (name: string) => (LUCIDE_ICONS as Record<string, { displayName?: string; $$typeof?: symbol }>)[name];
-    for (const [name, symbol] of Object.entries(ICONS)) expect(symbol in LUCIDE_ICONS, name).toBe(true);
-    for (const name of Object.keys(LUCIDE_ICONS)) {
-      expect(drawn(name)?.$$typeof, name).toBeDefined();
-      expect(drawn(name)?.displayName, name).toMatch(/^[A-Z][A-Za-z0-9]*$/);
-    }
-    expect(drawn('add')?.displayName).toBe('Plus');
-    expect(drawn('close')?.displayName).toBe('X');
-    expect(drawn('keyboard_arrow_down')?.displayName).toBe('ChevronDown');
-    expect(drawn('person')?.displayName).toBe('User');
-    expect(drawn('notifications')?.displayName).toBe('Bell');
+  it('aponta cada nome para um símbolo do catálogo, no Material Symbols Rounded de tamanho óptico 24', () => {
+    for (const [name, symbol] of Object.entries(ICONS)) expect(symbol in MATERIAL_SYMBOLS, name).toBe(true);
+    // Desenhos compactados pelo gerador: coordenadas inteiras da grade de 960, só com os comandos M, L, H, V, Q, T e Z.
+    for (const [name, d] of [...Object.entries(MATERIAL_SYMBOLS), ...Object.entries(MATERIAL_SYMBOLS_FILLED)]) expect(d, name).toMatch(/^[Mm][MmLlHhVvQqTtZz0-9 -]+$/);
+    expect(MATERIAL_SYMBOLS_SOURCE).toMatchObject({ family: 'Material Symbols Rounded', axes: { FILL: 0, wght: 400, GRAD: 0, opsz: 24 } });
+    expect(MATERIAL_SYMBOLS_SOURCE.version).toMatch(/^v\d+$/);
+    // Tamanho óptico 24 (o padrão), e não o 20, de traço fino e glifo pequeno nos 16–20 px da interface, nem o 48 dos
+    // pacotes npm: o traço do "+" tem 80 unidades da grade de 960 (de -440 a -520) e as pontas são arredondadas (q).
+    expect(MATERIAL_SYMBOLS.add).toBe('M440-440H240q-17 0-28-11T200-480q0-17 12-28T240-520h200v-200q0-17 12-28T480-760q17 0 29 12T520-720v200h200q17 0 29 12T760-480q0 17-11 29T720-440H520v200q0 17-11 29T480-200q-17 0-28-11T440-240v-200Z');
+    expect(MATERIAL_SYMBOLS.keyboard_arrow_down).toBe('M465-363q-7-3-13-9L268-556q-11-11-11-28t11-28q11-11 28-11t28 11l156 156 156-156q11-11 28-11t28 11q11 11 11 28t-11 28L508-372q-6 6-13 9t-15 2q-8 0-15-2Z');
   });
 
-  it('o app usa o lucide-react 1.72.0, sem a fonte do Font Awesome', () => {
+  it('tem a variante preenchida de todo ícone exibido com filled', () => {
+    const missing = [...filled].filter(([name]) => !((ICONS as Record<string, string>)[name] in MATERIAL_SYMBOLS_FILLED)).map(([name, where]) => `${name} (${[...where].join(', ')})`);
+    expect(missing).toEqual([]);
+    expect([...filled.keys()]).toEqual(expect.arrayContaining(['star', 'star_half']));
+    for (const name of Object.keys(ICONS).filter((name) => name.endsWith('_filled'))) expect(ICONS[name as keyof typeof ICONS] in MATERIAL_SYMBOLS_FILLED, name).toBe(true);
+  });
+
+  it('desenha os ícones em SVG embutido, sem lucide-react nem fonte de ícones', () => {
     const cwd = ts.sys.getCurrentDirectory();
     const ui = JSON.parse(ts.sys.readFile(`${cwd}/../../packages/ui/package.json`)!);
-    expect(ui.dependencies['lucide-react']).toBe('1.72.0');
+    expect(ui.dependencies['lucide-react']).toBeUndefined();
     const css = ts.sys.readFile(`${cwd}/../../packages/ui/icons.css`)!;
     expect(css).not.toMatch(/@font-face|Font Awesome/);
   });

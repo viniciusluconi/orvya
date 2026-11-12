@@ -1,4 +1,6 @@
-import { useRef, type CSSProperties, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useDraftGuard } from './drafts';
+import { Button as ActionButton } from './Button';
 import { closeButtonClass, cn } from '@orvya/ui/lib/utils';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@orvya/ui/shadcn/dialog';
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@orvya/ui/shadcn/sheet';
@@ -31,10 +33,15 @@ export interface ModalProps {
   ariaLabel?: string;
   unpadded?: boolean;
   placement?: 'center' | 'drawer' | 'screen';
+  /** Largura padronizada das gavetas: `narrow` (480 px, formulários curtos), `medium` (640 px) ou a padrão (720 px). */
+  size?: 'narrow' | 'medium';
 }
 
+const DRAWER_WIDTH = { narrow: 'var(--size-sa-drawer-w)', medium: 'var(--size-sa-drawer-w-wide)' } as const;
+
 /** Dialog e Sheet usam integralmente o visual do preset; este adaptador só mantém os contratos de formulário. */
-export function Modal({ open, onClose, requestClose, title, description, headerExtra, headerActions, footer, children, width, accent, smallTitle, unpadded, dividers = true, placement = 'center', labelledBy, ariaLabel, role = 'dialog', dismissible = true }: ModalProps) {
+export function Modal({ open, onClose, requestClose, title, description, headerExtra, headerActions, footer, children, width: widthProp, size, accent, smallTitle, unpadded, dividers = true, placement = 'center', labelledBy, ariaLabel, role = 'dialog', dismissible = true }: ModalProps) {
+  const width = widthProp ?? (size && placement === 'drawer' ? DRAWER_WIDTH[size] : undefined);
   const content = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const returnTo = useRef<HTMLElement | null>(null);
@@ -63,7 +70,8 @@ export function Modal({ open, onClose, requestClose, title, description, headerE
         showCloseButton={false}
         {...(description ? {} : { 'aria-describedby': undefined })}
         data-overlay-layer={open ? '' : undefined}
-        className={cn('flex max-h-[calc(100dvh-2rem)] min-w-0 flex-col gap-0 overflow-hidden rounded-[8px] p-0', drawer && 'max-h-dvh', placement === 'screen' && 'h-dvh max-h-dvh rounded-none')}
+        // Superfícies com 10 px de raio (--radius); a gaveta e a tela cheia encostam nas bordas e não têm cantos.
+        className={cn('flex min-w-0 flex-col gap-0 overflow-hidden p-0', placement === 'center' ? 'max-h-[calc(100dvh-2rem)] rounded-lg' : 'max-h-dvh rounded-none', placement === 'screen' && 'h-dvh')}
         style={{
           width: placement === 'screen' ? '100vw' : width ?? (drawer ? 'var(--size-drawer-w)' : 'var(--size-modal-w)'),
           maxWidth: drawer || placement === 'screen' ? '100vw' : 'calc(100vw - 2rem)',
@@ -96,5 +104,93 @@ export function Modal({ open, onClose, requestClose, title, description, headerE
         {footer && <Footer className={cn("shrink-0 flex-row flex-wrap items-center justify-end gap-2 px-4 py-4 sm:px-6 [&>*]:min-w-0 [&>*]:max-w-full max-sm:[&>button]:flex-1", dividers && "border-t")}>{footer}</Footer>}
       </Content>
     </Root>
+  );
+}
+
+export interface FormModalProps {
+  open: boolean;
+  onClose: () => void;
+  title: ReactNode;
+  description?: string;
+  children?: ReactNode;
+  /** Verbo da ação principal (ex.: "Salvar", "Suspender", "Criar cupom"). */
+  confirmLabel?: string;
+  onConfirm: () => void;
+  loading?: boolean;
+  disabled?: boolean;
+  /** Ação destrutiva: o botão principal fica vermelho. */
+  danger?: boolean;
+  /** `drawer` abre a gaveta lateral (criação e edição longas); o padrão é o modal central. */
+  placement?: 'center' | 'drawer';
+  size?: ModalProps['size'];
+  width?: number | string;
+  headerActions?: ReactNode;
+  /** Ação secundária à esquerda do rodapé (ex.: excluir). */
+  footerStart?: ReactNode;
+}
+
+/**
+ * Modal ou gaveta com formulário: "Cancelar" e o botão principal no rodapé fecham ou enviam o formulário do corpo
+ * (Enter também envia). Pede confirmação antes de descartar o que foi digitado e não fecha enquanto salva. É o mesmo
+ * componente nas confirmações com campos e nos cadastros do aplicativo e do Super Admin.
+ */
+export function FormModal({ open, onClose, title, description, children, confirmLabel = 'Confirmar', onConfirm, loading, disabled, danger, placement = 'center', size, width, headerActions, footerStart }: FormModalProps) {
+  const formId = useId();
+  const form = useRef<HTMLFormElement>(null);
+  const baseline = useRef('');
+  const [dirty, setDirty] = useState(false);
+  const signature = () => JSON.stringify(Array.from(form.current?.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input, select, textarea') ?? [])
+    .map((field) => [field.name || field.id, field.type, field.value, 'checked' in field ? field.checked : undefined]));
+  // A linha de base é tirada quando o formulário monta (a cada abertura) e confirmada no quadro seguinte, depois que
+  // campos com valor inicial assíncrono (máscaras, seletores) se acomodam.
+  useLayoutEffect(() => {
+    if (!open) return;
+    baseline.current = signature();
+    setDirty(false);
+    const frame = requestAnimationFrame(() => { baseline.current = signature(); });
+    return () => cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+  const guard = useDraftGuard(open && dirty, !!loading);
+  const changed = () => queueMicrotask(() => setDirty(signature() !== baseline.current));
+  const requestClose = () => { if (!loading) void guard.close(onClose); };
+  return (
+    <Modal
+      open={open}
+      onClose={requestClose}
+      title={title}
+      description={description}
+      placement={placement}
+      size={size}
+      width={width}
+      headerActions={headerActions}
+      footer={
+        <>
+          {footerStart && <div className="mr-auto">{footerStart}</div>}
+          <ActionButton variant="outline" onClick={requestClose} disabled={loading}>Cancelar</ActionButton>
+          <ActionButton type="submit" form={formId} variant={danger ? 'destructive' : 'default'} loading={loading} disabled={disabled}>{confirmLabel}</ActionButton>
+        </>
+      }
+    >
+      <form
+        id={formId}
+        ref={form}
+        noValidate
+        className="flex flex-col gap-4"
+        onChangeCapture={changed}
+        onInputCapture={changed}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (loading || disabled) return;
+          // Confirmar envia este formulário: o que foi preenchido nele não é alteração a descartar.
+          guard.commit();
+          onConfirm();
+        }}
+      >
+        {children}
+        {/* Envio implícito pelo Enter num campo de texto. */}
+        <button type="submit" hidden aria-hidden tabIndex={-1} />
+      </form>
+    </Modal>
   );
 }

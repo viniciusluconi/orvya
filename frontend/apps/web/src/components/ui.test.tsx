@@ -3,8 +3,10 @@ import { createRef, StrictMode, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   Autocomplete, Button, Card, Checkbox, DateInput, Dropdown, SearchBox, FeedbackProvider, Field, Icon, IconButton, Modal, Panel,
-  MultiAutocomplete, PasswordInput, RichTextEditor, Select, Table, Tabs, TextInput, useConfirm,
+  MultiAutocomplete, PasswordInput, RichTextEditor, Select, Table, Tabs, TextInput, useConfirm, MATERIAL_SYMBOLS, MATERIAL_SYMBOLS_FILLED,
+  ICON_SIZES,
 } from '@orvya/ui';
+import { tokenValues } from '@orvya/tokens';
 
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
@@ -136,6 +138,32 @@ describe('iconografia acessível', () => {
     expect(screen.getByRole('button', { name: 'Adicionar' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Fechar' })).toBeTruthy();
     expect(screen.getAllByRole('img')).toEqual([screen.getByRole('img', { name: 'Importante' })]);
+  });
+
+  it('desenha o Material Symbols Rounded em SVG e a variante preenchida no estado selecionado', () => {
+    const { container } = render(<><Icon name="add" /><Icon name="star" filled /><Icon name="thumb_up_filled" /><Icon name="schedule" filled={false} /></>);
+    const [add, star, thumb, schedule] = [...container.querySelectorAll<HTMLElement>('.app-icon')];
+    expect(add.querySelector('svg')?.getAttribute('viewBox')).toBe('0 -960 960 960');
+    expect(add.querySelector('path')?.getAttribute('d')).toBe(MATERIAL_SYMBOLS.add);
+    expect(add.dataset.filled).toBeUndefined();
+    expect(star.dataset.filled).toBe('true');
+    expect(star.querySelector('path')?.getAttribute('d')).toBe(MATERIAL_SYMBOLS_FILLED.star);
+    expect(thumb.dataset.symbol).toBe('thumb_up');
+    expect(thumb.querySelector('path')?.getAttribute('d')).toBe(MATERIAL_SYMBOLS_FILLED.thumb_up);
+    expect(schedule.querySelector('path')?.getAttribute('d')).toBe(MATERIAL_SYMBOLS.schedule);
+  });
+
+  it('dimensiona pela escala de tokens: sem size segue o contexto, com size usa o degrau', () => {
+    const { container } = render(<><Icon name="add" /><Icon name="add" size="xs" /><Icon name="add" size="2xl" /><Icon name="add" size="100%" /></>);
+    const [plain, xs, largest, fill] = [...container.querySelectorAll<HTMLElement>('.app-icon')];
+    // Sem `size`, nenhum tamanho próprio: vale o do botão, menu ou campo em volta (ou 18 px, pelo CSS).
+    expect(plain.style.getPropertyValue('--icon-size')).toBe('');
+    expect(xs.style.getPropertyValue('--icon-size')).toBe('var(--icon-xs)');
+    expect(largest.style.getPropertyValue('--icon-size')).toBe('var(--icon-2xl)');
+    expect(fill.style.getPropertyValue('--icon-size')).toBe('100%');
+    // A escala do componente é a dos tokens (--icon-xs … --icon-2xl), sem degrau abaixo de 16 px.
+    for (const [step, px] of Object.entries(ICON_SIZES)) expect(tokenValues[`icon-${step}` as keyof typeof tokenValues], step).toBe(`${px}px`);
+    expect(Math.min(...Object.values(ICON_SIZES))).toBe(16);
   });
 });
 

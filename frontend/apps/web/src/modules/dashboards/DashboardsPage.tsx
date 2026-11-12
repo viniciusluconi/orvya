@@ -88,7 +88,7 @@ function OverviewTab() {
       <DashboardToolbar updated={d?.updatedAt}>
         <span className={dash.filterLabel}>Cliente</span>
         <Tooltip content="Aplica-se aos processos e seus andamentos. Os indicadores de atividades mantêm o escopo do escritório.">
-          <span className="flex text-muted-foreground" role="img" aria-label="Sobre o filtro de cliente"><Icon name="info" size={16} /></span>
+          <span className="flex text-muted-foreground" role="img" aria-label="Sobre o filtro de cliente"><Icon name="info" size="sm" /></span>
         </Tooltip>
         <div style={{ flex: 1, minWidth: 220, maxWidth: 420 }}>
           <Autocomplete value={client} onChange={setClient} load={suggest('client')} placeholder="Digite e selecione o nome do cliente" aria-label="Filtrar por cliente" />

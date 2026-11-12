@@ -2,7 +2,7 @@ import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ACTIVITY_TYPE_LABEL, ACTIVITY_TYPES, type ActivityType } from '@orvya/shared';
-import { AddLink, Autocomplete, Button, Checkbox, DateInput, Field, Modal, Select, Skeleton, TextInput, TimeInput, useToast, type AcOption } from '@orvya/ui';
+import { AddLink, Autocomplete, Button, Checkbox, CodeBlock, DateInput, Field, Modal, Select, Skeleton, TextInput, TimeInput, useToast, type AcOption } from '@orvya/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useMe, usePerms } from '@/lib/auth';
@@ -125,7 +125,7 @@ export function AssignModal({ publication, onClose, onDone, title = 'Adicionar a
       }
     >
       <div className="stack-sm">
-        <pre className="m-0 max-h-[180px] overflow-auto rounded-md bg-muted p-2 text-sm whitespace-pre-wrap">{publication.content}</pre>
+        <CodeBlock wrap label="Conteúdo da publicação" className="max-h-45 font-sans text-sm">{publication.content}</CodeBlock>
         <Field label="Processo" required error={matterError ?? undefined} htmlFor="assign-matter">
           <Autocomplete
             id="assign-matter"

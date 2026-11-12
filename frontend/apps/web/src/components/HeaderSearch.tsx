@@ -133,7 +133,7 @@ export function HeaderSearch({ className, source }: { className?: string; source
         {/* Mesmo campo de busca das listas (TextInput do SearchField): lupa à esquerda e limpar à direita. */}
         <TextInput
           type="search"
-          leadingIcon={<span className="inline-flex size-7.5 shrink-0 items-center justify-center rounded-full bg-transparent"><SearchIcon className="size-[18px]!" /></span>}
+          leadingIcon={<span className="inline-flex size-7.5 shrink-0 items-center justify-center rounded-full bg-transparent"><SearchIcon className="size-5!" /></span>}
           icon={text ? <XIcon /> : undefined}
           iconLabel="Limpar pesquisa"
           onIconClick={() => { setText(''); setActive(-1); pinned.current = false; setExpanded(hovered.current); }}
@@ -194,7 +194,7 @@ export function HeaderSearch({ className, source }: { className?: string; source
             {term && results.map((result, index) => (
               <CommandItem key={`${result.type}:${result.id}`} value={`opcao-${index}`} className="cursor-pointer flex-col items-start gap-0.5 [overflow-wrap:anywhere]" onMouseDown={keepFocus} onSelect={() => choose(index)}>
                 <span className="text-sm text-foreground">{highlight(result.title, term)}</span>
-                <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><Icon name={((source?.icons ?? RESULT_ICONS) as Record<string, string>)[result.type] as ComponentProps<typeof Icon>['name']} size={14} aria-label={result.typeLabel} title={result.typeLabel} className="shrink-0" />{result.subtitle && <span>{result.subtitle}</span>}</span>
+                <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><Icon name={((source?.icons ?? RESULT_ICONS) as Record<string, string>)[result.type] as ComponentProps<typeof Icon>['name']} size="xs" aria-label={result.typeLabel} title={result.typeLabel} className="shrink-0" />{result.subtitle && <span>{result.subtitle}</span>}</span>
               </CommandItem>
             ))}
             {term && showAll && (

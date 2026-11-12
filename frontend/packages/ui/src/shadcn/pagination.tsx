@@ -106,7 +106,7 @@ function PaginationEllipsis({
       aria-hidden
       data-slot="pagination-ellipsis"
       className={cn(
-        "flex size-7 items-center justify-center [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-3.5",
+        "flex size-7 items-center justify-center [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4",
         className
       )}
       {...props}

@@ -394,7 +394,8 @@ export default function MatterDetailPage() {
     <>
       <div ref={headerRef} className="mb-4 space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0 flex-1">
+          {/* Base de 20rem: no celular as ações descem para a linha de baixo em vez de espremer o título. */}
+          <div className="min-w-0 flex-[1_1_20rem]">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <h1 className="m-0 font-heading text-xl font-semibold leading-snug [overflow-wrap:anywhere]">{m.title}</h1>
               <Badge tone={m.status === 'ACTIVE' ? 'success' : 'neutral'}>
@@ -409,7 +410,7 @@ export default function MatterDetailPage() {
                   <span className="tabular-nums">{m.cnjFormatted}</span>
                   <IconButton
                     label="Copiar número CNJ"
-                    className="size-4! p-0 [&_[data-symbol]]:size-3!"
+                    className="size-4! p-0 [&_[data-symbol]]:size-4!"
                     variant="ghost"
                     size="icon-sm"
                     onClick={() => {
@@ -419,7 +420,7 @@ export default function MatterDetailPage() {
                         .catch(() => toast.error('Não foi possível copiar o número.'));
                     }}
                   >
-                    <Icon name="content_copy" size={12} />
+                    <Icon name="content_copy" />
                   </IconButton>
                   {m.tribunalUrl && (
                     <a
@@ -430,20 +431,20 @@ export default function MatterDetailPage() {
                       title="Abrir no tribunal"
                       className="inline-flex size-4 items-center justify-center text-muted-foreground hover:text-foreground"
                     >
-                      <Icon name="open_in_new" size={12} />
+                      <Icon name="open_in_new" size="xs" />
                     </a>
                   )}
                 </span>
               )}
               {m.court && <span>{m.court.code}</span>}
-              {!isCase && <MonitorIcon monitored={m.isMonitored} status={m.monitorStatus} size={16} />}
+              {!isCase && <MonitorIcon monitored={m.isMonitored} status={m.monitorStatus} />}
               {m.actionType && <span>{m.actionType}</span>}
               <span>Ficha {m.recordNumber}</span>
             </div>
           </div>
           <div className="flex max-w-full flex-wrap gap-2">
             {!perms.readOnly && (
-              <Button variant="outline" icon={<Icon name="edit_document" size={18} />} onClick={() => add('DOCUMENT_STANDARD')}>
+              <Button variant="outline" icon={<Icon name="edit_document" />} onClick={() => add('DOCUMENT_STANDARD')}>
                 Gerar documento
               </Button>
             )}
@@ -468,7 +469,7 @@ export default function MatterDetailPage() {
                     moreActions.current = el;
                   }}
                 >
-                  <Icon name="more_vert" size={18} />
+                  <Icon name="more_vert" />
                 </IconButton>
               )}
               items={menu}

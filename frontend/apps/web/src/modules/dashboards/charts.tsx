@@ -98,14 +98,14 @@ export function ChartCard({
             <div className="flex items-center gap-0.5">
               <h2 className="m-0 text-base font-semibold">{title}</h2>
               <IconButton label="Saiba mais sobre este gráfico" size="icon-xs" aria-expanded={showHelp} onClick={() => setShowHelp((v) => !v)}>
-                <Icon name="info" size={16} />
+                <Icon name="info" />
               </IconButton>
             </div>
             {description && <p className="m-0 text-sm text-muted-foreground">{description}</p>}
           </div>
           {ready && data && (
             <IconButton label={table ? 'Ver gráfico' : 'Ver dados em tabela'} size="icon-sm" aria-pressed={table} onClick={() => setTable((v) => !v)}>
-              <Icon name={table ? 'bar_chart' : 'table_view'} size={18} />
+              <Icon name={table ? 'bar_chart' : 'table_view'} />
             </IconButton>
           )}
         </div>

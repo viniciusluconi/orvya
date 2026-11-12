@@ -17,7 +17,7 @@ export function NoticeBanner({ notice, onDismiss, dismissing = false, preview = 
       className="flex w-full min-w-0 items-center justify-center gap-2 px-3"
       style={{ height: NOTICE_BANNER_HEIGHT, fontSize: notice.fontSize, color: notice.textColor, backgroundColor: notice.backgroundColor }}
     >
-      {notice.icon && <Icon name={notice.icon} size={18} className="shrink-0" aria-hidden />}
+      {notice.icon && <Icon name={notice.icon} size="md" className="shrink-0" aria-hidden />}
       <span className="min-w-0 overflow-x-auto whitespace-nowrap leading-6" tabIndex={0} title={notice.text}>
         {notice.text || (preview ? 'Seu aviso aparecerá aqui.' : '')}
       </span>
@@ -32,7 +32,7 @@ export function NoticeBanner({ notice, onDismiss, dismissing = false, preview = 
       {notice.dismissible && (
         <button type="button" aria-label="Fechar aviso" disabled={dismissing || preview} onClick={onDismiss}
           className="ml-1 flex size-8 shrink-0 items-center justify-center rounded text-inherit hover:bg-black/10 focus-visible:outline-2 focus-visible:outline-current disabled:opacity-50">
-          <Icon name="close" size={18} aria-hidden />
+          <Icon name="close" size="sm" aria-hidden />
         </button>
       )}
     </div>

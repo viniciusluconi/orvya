@@ -119,7 +119,7 @@ export default function PublicationsPage() {
   const bulkActions = [
     ...(status === 'RECEIVED'
       ? [
-          { label: 'Adicionar atividades', icon: <Icon name="add_task" size={16} />, onClick: () => setActivitiesQueue([...selected]) },
+          { label: 'Adicionar atividades', icon: <Icon name="add_task" />, onClick: () => setActivitiesQueue([...selected]) },
           { label: 'Concluir', onClick: () => runBulk('complete') },
           { label: 'Dispensar', onClick: async () => (await confirmDiscard(selected.length)) && runBulk('discard') },
         ]
@@ -166,11 +166,11 @@ export default function PublicationsPage() {
         title="Publicações"
         actions={
           <>
-            <Button variant="outline" icon={<Icon name="upload_file" size={16} />} onClick={() => setImporting(true)} disabled={perms.readOnly}>
+            <Button variant="outline" icon={<Icon name="upload_file" />} onClick={() => setImporting(true)} disabled={perms.readOnly}>
               Importar
             </Button>
             <IconButton label="Configurar publicações" onClick={() => navigate('/app/publications/settings')}>
-              <Icon name="settings" size={18} />
+              <Icon name="settings" />
             </IconButton>
           </>
         }
@@ -361,7 +361,7 @@ function PublicationListItem({
             {p.journal && <span className="muted">{p.journal}</span>}
             {p.cnjFormatted && (
               <span className="inline-flex flex-wrap items-center gap-0.5 tabular-nums">
-                <Icon name="gavel" size={14} aria-hidden /> {p.cnjFormatted}
+                <Icon name="gavel" size="xs" aria-hidden /> {p.cnjFormatted}
               </span>
             )}
             <Badge tone={p.status === 'RECEIVED' ? 'info' : p.status === 'ASSIGNED' ? 'success' : 'neutral'}>{PUBLICATION_STATUS_LABEL[p.status]}</Badge>
@@ -371,19 +371,19 @@ function PublicationListItem({
             {p.status === 'RECEIVED' && (
               <>
                 <IconButton label={p.matter ? `Concluir no processo ${p.matter.label}` : 'Concluir'} variant="ghost" size="icon-sm" onClick={onComplete} disabled={disabled}>
-                  <Icon name="done_outline" size={20} />
+                  <Icon name="done_outline" />
                 </IconButton>
                 <IconButton label="Adicionar atividade" variant="ghost" size="icon-sm" onClick={onAddActivity} disabled={disabled}>
-                  <Icon name="calendar_add_on" size={20} />
+                  <Icon name="calendar_add_on" />
                 </IconButton>
                 <IconButton label="Dispensar" variant="ghost" size="icon-sm" onClick={onDiscard} disabled={disabled}>
-                  <Icon name="check_indeterminate_small" size={20} />
+                  <Icon name="check_indeterminate_small" />
                 </IconButton>
               </>
             )}
             {p.status === 'REJECTED' && (
               <IconButton label="Restaurar" variant="ghost" size="icon-sm" onClick={onRestore} disabled={disabled}>
-                <Icon name="restart_alt" size={20} />
+                <Icon name="restart_alt" />
               </IconButton>
             )}
             {p.status !== 'ASSIGNED' && (
@@ -391,10 +391,10 @@ function PublicationListItem({
                 align="end"
                 trigger={(tp) => (
                   <IconButton label="Mais ações" variant="ghost" size="icon-sm" disabled={disabled} {...tp}>
-                    <Icon name="more_vert" size={20} />
+                    <Icon name="more_vert" />
                   </IconButton>
                 )}
-                items={[{ label: 'Não é do escritório (excluir)', icon: <Icon name="delete" size={16} />, danger: true, onClick: onNotOurs }]}
+                items={[{ label: 'Não é do escritório (excluir)', icon: <Icon name="delete" />, danger: true, onClick: onNotOurs }]}
               />
             )}
           </div>

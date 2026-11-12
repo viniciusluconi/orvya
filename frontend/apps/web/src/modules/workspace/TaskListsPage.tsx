@@ -91,10 +91,10 @@ export default function TaskListsPage() {
                       <Field label="Nome da lista" error={editError}><TextInput aria-label="Nome da lista" maxLength={60} value={editing.name} invalid={!!editError} onChange={(e) => { setEditError(null); setEditing({ ...editing, name: e.target.value }); }} onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); setEditing(null); } if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.closest('li')?.querySelector<HTMLButtonElement>('[aria-label="Salvar"]')?.click(); } }} /></Field>
                       <div className="list-actions">
                         <IconButton label="Salvar" disabled={action.isPending} variant="ghost" onClick={() => editing.name.trim() && run(async () => { await api.put(`/task-lists/${l.id}`, { name: editing.name.trim() }); setEditing(null); }, 'Lista renomeada.', 'Renomeando lista…')} size="icon-sm">
-                          <Icon name="done_outline" size={16} />
+                          <Icon name="done_outline" />
                         </IconButton>
                         <IconButton label="Cancelar" variant="ghost" onClick={() => setEditing(null)} size="icon-sm">
-                          <Icon name="close" size={16} />
+                          <Icon name="close" />
                         </IconButton>
                       </div>
                     </div>
@@ -111,15 +111,15 @@ export default function TaskListsPage() {
                   {!l.isDefault && (
                     <>
                       <IconButton label="Mover para cima" variant="ghost" disabled={action.isPending || custom[0]?.id === l.id} onClick={() => move(l, -1)} size="icon-sm">
-                        <Icon name="arrow_upward" size={16} />
+                        <Icon name="arrow_upward" />
                       </IconButton>
                       <IconButton label="Mover para baixo" variant="ghost" disabled={action.isPending || custom[custom.length - 1]?.id === l.id} onClick={() => move(l, 1)} size="icon-sm">
-                        <Icon name="arrow_downward" size={16} />
+                        <Icon name="arrow_downward" />
                       </IconButton>
                     </>
                   )}
                   <IconButton disabled={action.isPending} label="Renomear" variant="ghost" onClick={() => setEditing({ id: l.id, name: l.name })} size="icon-sm">
-                    <Icon name="edit" size={16} />
+                    <Icon name="edit" />
                   </IconButton>
                   {!l.isDefault && (
                     <IconButton
@@ -131,7 +131,7 @@ export default function TaskListsPage() {
                         if (ok) run(() => api.del(`/task-lists/${l.id}`), 'Lista excluída.', 'Excluindo lista…');
                       }} size="icon-sm"
                     >
-                      <Icon name="delete" size={16} />
+                      <Icon name="delete" />
                     </IconButton>
                   )}
                 </div>

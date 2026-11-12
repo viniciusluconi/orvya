@@ -56,7 +56,7 @@ export default function SupportPage() {
                     {art(g.art, 'h-auto w-full max-w-[240px] self-center')}
                     <h3 className="m-0 text-sm font-semibold">{g.title}</h3>
                     <p className="m-0 flex-1 text-sm text-muted-foreground">{g.tip}</p>
-                    <Button variant="link" size="sm" className="px-0" iconRight={<Icon name="arrow_forward" size={14} />} onClick={() => navigate(g.to)}>
+                    <Button variant="link" size="sm" className="px-0" iconRight={<Icon name="arrow_forward" />} onClick={() => navigate(g.to)}>
                       {g.action}
                     </Button>
                   </div>
@@ -75,7 +75,7 @@ export default function SupportPage() {
                 ) : (
                   <div className="flex w-full items-center gap-1">
                     <IconButton label="Vídeos anteriores" variant="ghost" onClick={() => scroll(-1)} size="icon-sm">
-                      <Icon name="chevron_left" size={20} />
+                      <Icon name="chevron_left" />
                     </IconButton>
                     <div className="flex min-w-0 flex-1 snap-x snap-mandatory gap-3 overflow-x-auto pb-1" ref={track}>
                       {videos.map((v, i) => (
@@ -89,14 +89,14 @@ export default function SupportPage() {
                             className="flex h-28 items-center justify-center rounded-md bg-border bg-cover bg-center bg-no-repeat text-primary-text group-hover/video:outline-2 group-hover/video:outline-[var(--accent)] group-hover/video:outline-solid"
                             style={v.thumbnail ? { backgroundImage: `url(${v.thumbnail})` } : undefined}
                           >
-                            <Icon name="play_circle" size={36} />
+                            <Icon name="play_circle" size="2xl" />
                           </span>
                           <span className="text-sm">{v.title}</span>
                         </ShadButton>
                       ))}
                     </div>
                     <IconButton label="Próximos vídeos" variant="ghost" onClick={() => scroll(1)} size="icon-sm">
-                      <Icon name="chevron_right" size={20} />
+                      <Icon name="chevron_right" />
                     </IconButton>
                   </div>
                 )}

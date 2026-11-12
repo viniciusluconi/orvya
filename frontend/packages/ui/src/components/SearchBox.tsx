@@ -1,9 +1,30 @@
-import { useRef, type InputHTMLAttributes } from 'react';
+import { useEffect, useRef, useState, type InputHTMLAttributes } from 'react';
 import { Search, X } from '@orvya/ui/icons';
 import { cn } from '@orvya/ui/lib/utils';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@orvya/ui/shadcn/input-group';
 
 export const SEARCH_PLACEHOLDER = 'Pesquise algo...';
+
+/** Espera depois da última tecla antes de aplicar a busca (o mesmo tempo do `useDebounced` das listas). */
+export const SEARCH_COMMIT_DELAY = 350;
+
+export type SearchBoxProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'> & {
+  /** Termo exibido. Com `onCommit`, é o termo aplicado (ex.: o da URL); o rascunho fica no próprio campo. */
+  value: string;
+  /** A cada tecla. */
+  onChange?: (value: string) => void;
+  inputLabel: string;
+  placeholder?: string;
+  onClear?: () => void;
+  /**
+   * Aplica o termo (filtros da URL, consultas à API): depois de `commitDelay` sem digitar, no Enter, ao sair do campo e
+   * ao limpar. O termo vai sem espaços nas pontas e vazio quando tem menos de `minLength` caracteres.
+   */
+  onCommit?: (value: string) => void;
+  /** Espera antes de aplicar; `0` aplica só no Enter, ao sair do campo e ao limpar. */
+  commitDelay?: number;
+  minLength?: number;
+};
 
 /**
  * Campo de busca das telas: sempre visível e com largura fixa (`--size-search-box-w`, 240 px), sem expandir, nas mesmas
@@ -11,23 +32,63 @@ export const SEARCH_PLACEHOLDER = 'Pesquise algo...';
  * termo digitado, "x" para limpar à direita. Escape limpa o termo; com o campo vazio, o Escape segue para o modal ou
  * painel em volta.
  */
-export function SearchBox({ value, onChange, onClear, inputLabel, placeholder = SEARCH_PLACEHOLDER, className, onKeyDown, disabled, ...inputProps }: Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'> & {
-  value: string;
-  onChange: (value: string) => void;
-  inputLabel: string;
-  placeholder?: string;
-  onClear?: () => void;
-}) {
+export function SearchBox({
+  value,
+  onChange,
+  onClear,
+  onCommit,
+  commitDelay = SEARCH_COMMIT_DELAY,
+  minLength = 0,
+  inputLabel,
+  placeholder = SEARCH_PLACEHOLDER,
+  className,
+  onKeyDown,
+  onBlur,
+  disabled,
+  ...inputProps
+}: SearchBoxProps) {
   const input = useRef<HTMLInputElement>(null);
+  const committing = !!onCommit;
+  const [draft, setDraft] = useState(value);
+  const applied = useRef(value);
+  const commitRef = useRef(onCommit);
+  commitRef.current = onCommit;
+  useEffect(() => {
+    setDraft(value);
+    applied.current = value;
+  }, [value]);
+  const current = committing ? draft : value;
+  const commit = (next: string) => {
+    const term = next.trim();
+    const result = term.length >= minLength ? term : '';
+    if (result === applied.current) return;
+    applied.current = result;
+    commitRef.current?.(result);
+  };
+  useEffect(() => {
+    if (!committing || !commitDelay || draft === value) return;
+    const timer = window.setTimeout(() => commit(draft), commitDelay);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft, committing, commitDelay]);
+  const change = (next: string) => {
+    if (committing) setDraft(next);
+    onChange?.(next);
+  };
   const clear = () => {
-    if (onClear) onClear();
-    else onChange('');
+    if (committing) {
+      setDraft('');
+      onChange?.('');
+      commit('');
+      onClear?.();
+    } else if (onClear) onClear();
+    else onChange?.('');
   };
   return (
     <div data-slot="search-box" className={cn('h-9 w-(--size-search-box-w) max-w-full flex-none', className)}>
       <InputGroup className="bg-field dark:bg-field">
         <InputGroupAddon>
-          <Search className="size-[18px]!" aria-hidden />
+          <Search className="size-5!" aria-hidden />
         </InputGroupAddon>
         <InputGroupInput
           {...inputProps}
@@ -35,19 +96,30 @@ export function SearchBox({ value, onChange, onClear, inputLabel, placeholder = 
           disabled={disabled}
           aria-label={inputLabel}
           placeholder={placeholder}
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
+          value={current}
+          onChange={(event) => change(event.target.value)}
+          onBlur={(event) => {
+            onBlur?.(event);
+            if (committing) commit(draft);
+          }}
           onKeyDown={(event) => {
             onKeyDown?.(event);
-            if (event.defaultPrevented || event.key !== 'Escape' || !value) return;
+            if (event.defaultPrevented) return;
+            if (committing && event.key === 'Enter') {
+              event.preventDefault();
+              commit(draft);
+              return;
+            }
+            if (event.key !== 'Escape' || !current) return;
             event.preventDefault();
             event.stopPropagation();
             clear();
           }}
         />
-        {value && (
+        {current && (
           <InputGroupAddon align="inline-end">
-            <InputGroupButton type="button" size="icon-xs" aria-label="Limpar busca" disabled={disabled} onClick={() => { clear(); input.current?.focus(); }}>
+            {/* O mousedown não tira o foco do campo: limpar não aplica antes o rascunho anterior. */}
+            <InputGroupButton type="button" size="icon-xs" aria-label="Limpar busca" disabled={disabled} onMouseDown={(event) => event.preventDefault()} onClick={() => { clear(); input.current?.focus(); }}>
               <X aria-hidden />
             </InputGroupButton>
           </InputGroupAddon>

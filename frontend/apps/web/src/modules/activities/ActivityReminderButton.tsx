@@ -18,8 +18,8 @@ export function ActivityReminderButton({ activity }: { activity: ActivityDetail 
         </Button>
       )}
       items={[
-        { label: 'WhatsApp Web', icon: <Icon name="travel_explore" size={16} />, onClick: () => open('web') },
-        { label: 'WhatsApp App (Windows)', icon: <Icon name="desktop_windows" size={16} />, onClick: () => open('app') },
+        { label: 'WhatsApp Web', icon: <Icon name="travel_explore" />, onClick: () => open('web') },
+        { label: 'WhatsApp App (Windows)', icon: <Icon name="desktop_windows" />, onClick: () => open('app') },
       ]}
     />
   );

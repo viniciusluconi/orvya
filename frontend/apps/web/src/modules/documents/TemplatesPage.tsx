@@ -75,7 +75,7 @@ function TemplateEditor({ template, onClose }: { template: DocumentTemplate | nu
           </Field>
         </FormStack>
         <aside aria-label="Variáveis">
-          <Card title="Variáveis" icon={<Icon name="data_object" size={16} />} variant="gray" compact className="overflow-y-auto">
+          <Card title="Variáveis" icon={<Icon name="data_object" />} variant="gray" compact className="overflow-y-auto">
           <p className="muted">Posicione o cursor no texto e clique na variável para inseri-la. Ela será preenchida ao gerar o documento.</p>
           {vars.isLoading && <Spinner />}
           {(vars.data ?? []).map((g) => (
@@ -158,7 +158,7 @@ export default function TemplatesPage() {
             ? (t) => (
                 <Dropdown
                   align="end"
-                  trigger={(p) => <Button variant="ghost" aria-label="Mais ações" title="Mais ações" {...p} size="icon-sm"><Icon name="more_vert" size={16} /></Button>}
+                  trigger={(p) => <Button variant="ghost" aria-label="Mais ações" title="Mais ações" {...p} size="icon-sm"><Icon name="more_vert" /></Button>}
                   items={[
                     { label: 'Editar', onClick: () => setEditing(t) },
                     { label: 'Baixar modelo', onClick: () => void toast.promise(api.download(`/document-templates/${t.id}/download`), { loading: 'Baixando modelo…', success: 'Modelo baixado.' }).catch(() => undefined) },

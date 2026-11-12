@@ -21,12 +21,17 @@
 
 /* Barras de filtros e ações compactas de listagem; checkboxes mantêm suas dimensões. */
 @layer utilities {
-  /* Setas de listas: 16 px, como os demais ícones dos controles de 36 px; para baixo fechadas e para cima abertas. */
+  /* Setas de listas: 18 px (--icon-sm), como os demais ícones junto do texto nos controles de 36 px, e 16 px (--icon-xs)
+     nos controles xs; para baixo fechadas e para cima abertas. */
   :is(button, [role='button'], [role='combobox'], summary, [data-slot='dropdown-menu-sub-trigger']) .app-icon:is([data-symbol='keyboard_arrow_down'], [data-symbol='keyboard_arrow_up']),
   .app-icon[data-slot='native-select-icon'] {
-    width: 16px;
-    height: 16px;
+    width: var(--icon-sm);
+    height: var(--icon-sm);
     flex-shrink: 0;
+  }
+  :is([data-size='xs'], [data-size='icon-xs']) .app-icon:is([data-symbol='keyboard_arrow_down'], [data-symbol='keyboard_arrow_up']) {
+    width: var(--icon-xs);
+    height: var(--icon-xs);
   }
 
   /* Filtros antes da pesquisa, com quebra somente quando faltar espaço. */
@@ -48,6 +53,12 @@
     background-color: var(--filter-hover);
   }
   .page-toolbar button[data-size="icon-sm"] { width: calc(var(--spacing) * 9); }
+  /* Celular: a pesquisa cresce até o fim da linha (ou ocupa uma linha só dela) e os filtros com largura fixa de desktop
+     (`style`) dividem as linhas por igual, em vez de ficarem empilhados com larguras soltas. */
+  @media (max-width: 639px) {
+    .page-toolbar > [data-slot="search-box"] { width: auto; flex: 1 1 12rem; }
+    .page-toolbar > [style*="width"] { flex: 1 1 9rem; }
+  }
 
   /* Ações de linha surgem com o mesmo fade e leve deslize em todas as listas (hover ou foco na linha). */
   .list-actions {
@@ -56,10 +67,15 @@
     transition-duration: 200ms;
     transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
   }
-  /* Quadrados para o fundo do hover ficar redondo; sem espaço entre eles. */
+  /* Quadrados para o fundo do hover ficar redondo; sem espaço entre eles. O ícone fica em 18 px (--icon-sm), a
+     proporção dos botões só de ícone (≈60%) na caixa menor das linhas. */
   .list-actions button[data-size="icon-sm"] {
     height: var(--space-8);
     width: var(--space-8);
+  }
+  .list-actions button[data-size="icon-sm"] .app-icon {
+    width: var(--icon-sm);
+    height: var(--icon-sm);
   }
 }
 

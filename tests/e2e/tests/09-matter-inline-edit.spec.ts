@@ -396,14 +396,14 @@ test('ícones da navegação e botão de copiar usam as proporções ajustadas',
   const copy = page.getByRole('button', { name: 'Copiar número CNJ', exact: true });
   await expect(copy).toHaveCSS('width', '16px');
   await expect(copy).toHaveCSS('height', '16px');
-  await expect(copy.locator('[data-symbol="content_copy"]')).toHaveCSS('width', '12px');
-  await expect(copy.locator('[data-symbol="content_copy"]')).toHaveCSS('height', '12px');
+  await expect(copy.locator('[data-symbol="content_copy"]')).toHaveCSS('width', '16px');
+  await expect(copy.locator('[data-symbol="content_copy"]')).toHaveCSS('height', '16px');
   // O caminho vem da rota (Área de trabalho > Processos > Processo), não do histórico da sessão.
   const separators = page.locator('[data-slot="breadcrumb"] li[role="presentation"] [data-symbol]');
   await expect(separators).toHaveCount(2);
   for (const icon of await separators.all()) {
-    await expect(icon).toHaveCSS('width', '18px');
-    await expect(icon).toHaveCSS('height', '18px');
+    await expect(icon).toHaveCSS('width', '16px');
+    await expect(icon).toHaveCSS('height', '16px');
   }
   await page.screenshot({ path: '/tmp/orvya-processo-atividades-icones.png', fullPage: true });
 });

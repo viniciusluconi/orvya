@@ -12,7 +12,7 @@ import {
 import { Button as ShadButton } from '@orvya/ui/shadcn/button';
 import { Skeleton } from '@orvya/ui/shadcn/skeleton';
 import { cn } from '@orvya/ui/lib/utils';
-import { Button } from './Button';
+import { Button, IconButton } from './Button';
 import { Checkbox, Select } from './Form';
 import { EmptyState } from './Layout';
 import { Icon } from './Icon';
@@ -55,7 +55,14 @@ export interface Column<T> {
   align?: 'left' | 'right';
   width?: number | string;
   sortable?: boolean;
+  /** Chave de ordenação enviada à API quando difere de `key` (implica `sortable`). */
+  sortKey?: string;
+  /** Esconde uma coluna secundária abaixo desta largura (as essenciais ficam sempre, inclusive no modo cartão). */
+  hideBelow?: 'md' | 'lg' | 'xl';
 }
+
+const HIDE_BELOW: Record<NonNullable<Column<unknown>['hideBelow']>, string> = { md: 'max-md:hidden!', lg: 'max-lg:hidden!', xl: 'max-xl:hidden!' };
+const sortKeyOf = <T,>(column: Column<T>) => column.sortKey ?? (column.sortable ? column.key : undefined);
 
 /**
  * Larguras padrão das colunas (referência: lista de Processos). A coluna principal fica com ~40%,
@@ -106,10 +113,37 @@ export interface TableProps<T> {
   sort?: { key: string; dir: 'asc' | 'desc' } | null;
   onSort?: (s: { key: string; dir: 'asc' | 'desc' }) => void;
   caption?: string;
+  /** Nome da linha na seleção ("Selecionar …"). */
   getRowLabel?: (row: T) => string;
+  /** Nome acessível da linha clicável (ex.: "Abrir revisão de Financeiro"). */
+  rowLabel?: (row: T) => string;
   rowHref?: (row: T) => string;
   linkColumnKey?: string;
   renderRowLink?: (row: T, children: ReactNode) => ReactNode;
+  /** Menu ⋮ da linha, sempre visível (no lugar de `actions`). */
+  rowMenu?: (row: T) => MenuItem[];
+  rowMenuLabel?: (row: T) => string;
+  /** Linha esmaecida (ex.: registro excluído). */
+  muted?: (row: T) => boolean;
+  /** Recarregando com a página anterior visível. */
+  refreshing?: boolean;
+}
+
+/** Menu ⋮ das linhas e dos cabeçalhos de detalhe: some quando nenhum item está disponível. */
+export function RowMenu({ items, label }: { items: MenuItem[]; label: string }) {
+  const visible = items.filter((item) => !item.hidden);
+  if (!visible.some((item) => !item.separator && !item.group)) return null;
+  return (
+    <Dropdown
+      align="end"
+      items={visible}
+      trigger={(props) => (
+        <IconButton label={label} {...props}>
+          <Icon name="more_vert" />
+        </IconButton>
+      )}
+    />
+  );
 }
 
 /* Abaixo de 1024px a tabela vira uma lista de cartões; o rótulo da coluna vem de `data-label`. */
@@ -118,8 +152,9 @@ const cardHeader = 'max-lg:absolute max-lg:size-px max-lg:overflow-hidden max-lg
 const cardBody = 'max-lg:block';
 const cardRow = 'max-lg:mb-4 max-lg:block max-lg:rounded-md max-lg:border max-lg:py-3 max-lg:last:border!';
 const cardCell = 'max-lg:flex max-lg:h-auto max-lg:justify-between max-lg:gap-4 max-lg:px-[var(--size-list-inset)] max-lg:py-2';
+/* O rótulo fica sempre à esquerda: nas colunas numéricas (`align: 'right'`) o `text-right` da célula vale só para o valor. */
 const cardLabel =
-  'max-lg:before:shrink-0 max-lg:before:grow-0 max-lg:before:basis-[35%] max-lg:before:text-xs max-lg:before:font-semibold max-lg:before:text-muted-foreground max-lg:before:content-[attr(data-label)] max-lg:before:[overflow-wrap:anywhere]';
+  'max-lg:before:shrink-0 max-lg:before:grow-0 max-lg:before:basis-[35%] max-lg:before:text-left max-lg:before:text-xs max-lg:before:font-semibold max-lg:before:text-muted-foreground max-lg:before:content-[attr(data-label)] max-lg:before:[overflow-wrap:anywhere]';
 
 /** Ações da linha aparecem no hover/foco; em telas de toque e no modo cartão ficam sempre visíveis. */
 const rowActions =
@@ -130,7 +165,14 @@ const rowActions =
   'pointer-coarse:pointer-events-auto pointer-coarse:translate-x-0 pointer-coarse:opacity-100 ' +
   '[@media(hover:none)]:pointer-events-auto [@media(hover:none)]:translate-x-0 [@media(hover:none)]:opacity-100';
 
-/** Tabela do design system (doc 02 §4.10): seleção, ações no hover, ordenação, skeleton e vazio. */
+/** Elementos interativos da linha: o clique neles (inclusive nos menus abertos a partir dela) não abre a linha. */
+const INTERACTIVE = 'a, button, input, select, textarea, label, details, summary, [role="button"], [role="checkbox"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="dialog"]';
+
+/**
+ * Tabela única do design system (doc 02 §4.10), usada em todas as listagens do aplicativo e do Super Admin: seleção,
+ * ações da linha (no hover ou o menu ⋮ sempre visível), ordenação, skeleton, vazio, erro e recarga com a página
+ * anterior visível. Abaixo de 1024 px vira uma lista de cartões.
+ */
 export function Table<T>({
   columns,
   rows,
@@ -152,19 +194,32 @@ export function Table<T>({
   onSort,
   caption,
   getRowLabel,
+  rowLabel,
   rowHref,
   linkColumnKey,
   renderRowLink,
+  rowMenu,
+  rowMenuLabel,
+  muted,
+  refreshing,
 }: TableProps<T>) {
   const allIds = rows.filter(row => !isRowSelectable || isRowSelectable(row)).map(rowKey);
   const selection = new Set(selected);
   const allChecked = allIds.length > 0 && allIds.every((id) => selection.has(id));
   const labels = columns.map((c) => c.label ?? (typeof c.header === 'string' ? c.header : ''));
+  const sortable = columns.filter((column) => !!sortKeyOf(column));
+  const trailing = !!actions || !!rowMenu;
   if (error) return <>{error}</>;
   return (
     // O contêiner da tabela rola só na horizontal: vazia no modo cartão, ela fica sem altura e o cabeçalho reservado aos
     // leitores de tela (1px) não pode transformá-la numa região rolável sem foco.
-    <div className="w-full min-w-0 [&>[data-slot=table-container]]:overflow-y-hidden" aria-busy={loading || undefined}>
+    <div
+      role={caption ? 'region' : undefined}
+      aria-label={caption}
+      data-slot="data-table"
+      className={cn('w-full min-w-0 transition-opacity [&>[data-slot=table-container]]:overflow-y-hidden', refreshing && 'opacity-60')}
+      aria-busy={loading || refreshing || undefined}
+    >
       {selectable && onSelectAllResults && !!selectionTotal && (
         <div className="mb-3 flex flex-wrap items-center gap-3 text-sm" aria-live="polite">
           <Button variant="link" size="sm" loading={selectingAllResults} disabled={loading || selected.length === selectionTotal} onClick={onSelectAllResults}>
@@ -176,8 +231,8 @@ export function Table<T>({
           </>}
         </div>
       )}
-      {onSort && columns.some((column) => column.sortable) && <div className="mb-4 hidden max-lg:flex">
-        <Select aria-label="Ordenar por" value={`${sort?.key ?? columns.find((column) => column.sortable)?.key}: ${sort?.dir ?? 'asc'}`} onChange={(event) => { const [key, dir] = event.target.value.split(': '); onSort({ key, dir: dir === 'desc' ? 'desc' : 'asc' }); }} options={columns.filter((column) => column.sortable).flatMap((column) => ['asc', 'desc'].map((dir) => ({ value: `${column.key}: ${dir}`, label: `${column.label ?? column.header} · ${dir === 'asc' ? 'Crescente' : 'Decrescente'}` })))} />
+      {onSort && sortable.length > 0 && <div className="mb-4 hidden max-lg:flex">
+        <Select aria-label="Ordenar por" value={`${sort?.key ?? sortKeyOf(sortable[0])}: ${sort?.dir ?? 'asc'}`} onChange={(event) => { const [key, dir] = event.target.value.split(': '); onSort({ key, dir: dir === 'desc' ? 'desc' : 'asc' }); }} options={sortable.flatMap((column) => ['asc', 'desc'].map((dir) => ({ value: `${sortKeyOf(column)}: ${dir}`, label: `${column.label ?? (typeof column.header === 'string' ? column.header : column.key)} · ${dir === 'asc' ? 'Crescente' : 'Decrescente'}` })))} />
       </div>}
       <ShadTable className={cn('border-collapse', cardTable)}>
         {caption && <TableCaption className="sr-only">{caption}</TableCaption>}
@@ -198,50 +253,52 @@ export function Table<T>({
                 />
               </TableHead>
             )}
-            {columns.map((c) => (
+            {columns.map((c) => {
+              const key = sortKeyOf(c);
+              const current = !!key && sort?.key === key;
+              return (
               <TableHead
                 scope="col"
                 key={c.key}
-                className={cn(c.align === 'right' && 'text-right')}
+                className={cn(c.align === 'right' && 'text-right', c.hideBelow && HIDE_BELOW[c.hideBelow])}
                 style={{ width: c.width }}
-                aria-sort={
-                  sort?.key === c.key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined
-                }
+                aria-sort={current ? (sort!.dir === 'asc' ? 'ascending' : 'descending') : undefined}
               >
-                {c.sortable && onSort ? (
+                {key && onSort ? (
                   <ShadButton
                     type="button"
                     variant="ghost"
                     size="sm"
                     className={cn('text-[13px] font-semibold text-foreground hover:text-foreground', c.align === 'right' ? '-mr-3' : '-ml-3')}
                     onClick={() =>
-                      onSort({ key: c.key, dir: sort?.key === c.key && sort.dir === 'asc' ? 'desc' : 'asc' })
+                      onSort({ key, dir: current && sort!.dir === 'asc' ? 'desc' : 'asc' })
                     }
                   >
                     {c.header}
-                    {sort?.key === c.key ? (
-                      sort.dir === 'asc' ? (
-                        <ArrowUpIcon className="size-3" />
+                    {current ? (
+                      sort!.dir === 'asc' ? (
+                        <ArrowUpIcon className="size-4" />
                       ) : (
-                        <ArrowDownIcon className="size-3" />
+                        <ArrowDownIcon className="size-4" />
                       )
                     ) : (
-                      <ArrowUpDownIcon className="size-3 text-muted-foreground" />
+                      <ArrowUpDownIcon className="size-4 text-muted-foreground" />
                     )}
                   </ShadButton>
                 ) : (
                   c.header
                 )}
               </TableHead>
-            ))}
-            {actions && <TableHead scope="col" aria-label="Ações" />}
+              );
+            })}
+            {trailing && <TableHead scope="col" aria-label="Ações" className={rowMenu ? 'w-12' : undefined} />}
           </TableRow>
         </TableHeader>
         <TableBody className={cardBody}>
           {loading
             ? Array.from({ length: 5 }, (_, i) => (
                 <TableRow key={i} className={cn("", cardRow)}>
-                  <TableCell colSpan={columns.length + (selectable ? 1 : 0) + (actions ? 1 : 0)} className="max-lg:block">
+                  <TableCell colSpan={columns.length + (selectable ? 1 : 0) + (trailing ? 1 : 0)} className="max-lg:block">
                     <Skeleton className="h-3.5 w-full" />
                   </TableCell>
                 </TableRow>
@@ -252,17 +309,14 @@ export function Table<T>({
                   <TableRow
                     key={id}
                     data-state={selection.has(id) ? 'selected' : undefined}
-                    className={cn("group/row", onRowClick && 'cursor-pointer', cardRow)}
+                    data-muted={muted?.(r) || undefined}
+                    className={cn("group/row", onRowClick && 'cursor-pointer', muted?.(r) && 'opacity-60', cardRow)}
                     tabIndex={onRowClick && !rowHref ? 0 : undefined}
+                    aria-label={onRowClick && rowLabel ? rowLabel(r) : undefined}
                     onClick={
                       onRowClick
                         ? (e) => {
-                            if (
-                              (e.target as Element).closest(
-                                'a, button, input, select, textarea, details, summary, [role="button"], [role="checkbox"]',
-                              )
-                            )
-                              return;
+                            if ((e.target as Element).closest(INTERACTIVE)) return;
                             onRowClick(r);
                           }
                         : undefined
@@ -295,7 +349,7 @@ export function Table<T>({
                       <TableCell
                         key={c.key}
                         data-label={labels[i]}
-                        className={cn('whitespace-normal', c.align === 'right' && 'text-right', cardCell, labels[i] && cardLabel)}
+                        className={cn('whitespace-normal', c.align === 'right' && 'text-right tabular-nums', cardCell, labels[i] && cardLabel, c.hideBelow && HIDE_BELOW[c.hideBelow])}
                       >
                         <div className={cn('min-w-0 [overflow-wrap:anywhere] max-lg:flex-1', c.align === 'right' && 'max-lg:text-right')}>
                           {rowHref && (linkColumnKey ? c.key === linkColumnKey : i === 0) ? (
@@ -312,9 +366,11 @@ export function Table<T>({
                         </div>
                       </TableCell>
                     ))}
-                    {actions && (
-                      <TableCell className={cn('overflow-hidden', cardCell, 'max-lg:justify-end')} onClick={(e) => e.stopPropagation()}>
-                        <div className={actionsVisibility === 'always' ? 'list-actions flex justify-end gap-0' : rowActions}>{actions(r)}</div>
+                    {trailing && (
+                      <TableCell className={cn('overflow-hidden', cardCell, 'max-lg:justify-end', rowMenu && 'w-12')} onClick={(e) => e.stopPropagation()}>
+                        {actions
+                          ? <div className={actionsVisibility === 'always' ? 'list-actions flex justify-end gap-0' : rowActions}>{actions(r)}</div>
+                          : <div className="list-actions flex justify-end">{rowMenu && <RowMenu items={rowMenu(r)} label={rowMenuLabel ? rowMenuLabel(r) : 'Ações'} />}</div>}
                       </TableCell>
                     )}
                   </TableRow>
@@ -381,7 +437,7 @@ export function BulkBar({
                   variant="outline"
                   size="sm"
                   className="bg-background"
-                  iconRight={<Icon name="keyboard_arrow_down" size={14} />}
+                  iconRight={<Icon name="keyboard_arrow_down" />}
                   disabled={disabled || selectingAll}
                   {...p}
                 >
@@ -393,7 +449,7 @@ export function BulkBar({
           )}
           {children}
           <Button variant="ghost" size="icon-sm" aria-label="Limpar seleção" title="Limpar seleção" className="ml-auto" disabled={disabled || selectingAll} onClick={onClear}>
-            <Icon name="close" size={16} />
+            <Icon name="close" />
           </Button>
         </div>
       </div>

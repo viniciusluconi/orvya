@@ -1,4 +1,4 @@
-/* Preset shadcn b1ZzrZtU8 com ícones Lucide 1.72.0 e a identidade visual Orvya v1.0: Inter Variable e Outfit Variable. */
+/* Preset shadcn b1ZzrZtU8 com ícones Material Symbols Rounded e a identidade visual Orvya v1.0: Inter Variable e Outfit Variable. */
 @layer theme, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/preflight.css' layer(base);
@@ -304,7 +304,7 @@
   --list-row-selected: var(--identity-mist);
   --action-hover: var(--identity-line-subtle);
   --muted-foreground: var(--identity-graphite);
-  /* Bruma: superfícies, cartões e seleção (itens de menu em foco e itens ativos). */
+  /* Bruma: superfícies, cartões e seleção (itens ativos). Hover e foco dos itens de menu usam o cinza de --muted. */
   --accent: var(--identity-mist);
   --accent-foreground: var(--identity-navy);
   /* Status: só na interface do produto, sempre junto de um texto ou ícone. */

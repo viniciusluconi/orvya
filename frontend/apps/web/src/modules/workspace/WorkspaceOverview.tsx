@@ -32,7 +32,7 @@ function MetricCard({ label, description, value, to, alert, dangerHover, loading
         {loading ? <strong className={placeholder} aria-hidden /> : <strong className={cn('text-lg leading-7 font-normal tabular-nums', alert && value ? 'text-destructive' : 'text-foreground', hoverColor)}>{value?.toLocaleString('pt-BR') ?? '—'}</strong>}
         <span className={cn('min-w-0 text-sm text-foreground', hoverColor)}>{label}</span>
       </span>
-      {to && <Icon name="chevron_right" size={16} className={cn('shrink-0 self-center text-muted-foreground', hoverColor)} aria-hidden />}
+      {to && <Icon name="chevron_right" size="sm" className={cn('shrink-0 self-center text-muted-foreground', hoverColor)} aria-hidden />}
     </>
   );
   // Linhas sem divisórias; o hover destaca apenas o número, o texto e o ícone.
@@ -47,7 +47,7 @@ function SummaryBlock({ title, help, children }: { title: string; help: string; 
   return (
     <Panel as="section" className="relative flex min-w-0 flex-col p-3" aria-label={title}>
       <h2 className="m-0 truncate pr-7 text-sm font-semibold text-black dark:text-foreground">{title}</h2>
-      <IconButton label={help} variant="ghost" size="icon-xs" className="absolute top-2.5 right-2.5 text-muted-foreground hover:bg-transparent dark:hover:bg-transparent"><Icon name="info" size={16} /></IconButton>
+      <IconButton label={help} variant="ghost" size="icon-xs" className="absolute top-2.5 right-2.5 text-muted-foreground hover:bg-transparent dark:hover:bg-transparent"><Icon name="info" /></IconButton>
       <div className="flex flex-col">{children}</div>
     </Panel>
   );
@@ -116,7 +116,7 @@ export function WorkspaceOverview({ children }: { children?: ReactNode }) {
         <Panel className="flex h-87 w-full max-w-[280px] flex-col items-center justify-start border-none pt-0 pb-2 [&_.rdp-root]:pt-0 [&_[role=status]]:text-base [&_[role=status]]:font-normal [&_.rdp-button_previous:hover]:bg-transparent! [&_.rdp-button_next:hover]:bg-transparent! [&_.rdp-chevron]:size-4.5 [&_.rdp-today_button]:size-8 [&_.rdp-today_button]:min-w-8">
           <MiniCalendar size="lg" value={today} counts={calendar.data?.days} showMonthCount={false} onMonthChange={setMonth} onSelect={(date) => navigate(`/app/calendar?view=week&date=${date}`)} />
           <Link to="/app/calendar" className="flex items-center gap-1 self-end px-3 py-1 text-xs text-muted-foreground hover:text-foreground">
-            Mostrar agenda completa <Icon name="chevron_right" size={16} />
+            Mostrar agenda completa <Icon name="chevron_right" size="xs" />
           </Link>
         </Panel>
       </aside>

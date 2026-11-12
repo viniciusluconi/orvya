@@ -101,7 +101,7 @@ export function ChargesOverview({ className }: { className?: string }) {
         </div>
         {!noAccount && (
           <IconButton label={showValues ? 'Ocultar valores em reais' : 'Mostrar valores em reais'} variant="ghost" size="icon-sm" className="text-muted-foreground" aria-pressed={showValues} onClick={() => setShowValues((visible) => !visible)}>
-            <Icon name={showValues ? 'visibility' : 'visibility_off'} size={18} />
+            <Icon name={showValues ? 'visibility' : 'visibility_off'} />
           </IconButton>
         )}
         {charges && !noAccount && (

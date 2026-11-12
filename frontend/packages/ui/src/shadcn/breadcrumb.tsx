@@ -82,7 +82,7 @@ function BreadcrumbSeparator({
       {...props}
     >
       {children ?? (
-        <ChevronRightIcon size={18} />
+        <ChevronRightIcon size="xs" />
       )}
     </li>
   )
@@ -98,7 +98,7 @@ function BreadcrumbEllipsis({
       role="presentation"
       aria-hidden="true"
       className={cn(
-        "flex size-4 items-center justify-center [&>svg]:size-3.5",
+        "flex size-4 items-center justify-center [&>:is(svg,[data-symbol])]:size-4",
         className
       )}
       {...props}

@@ -1,4 +1,4 @@
-import { Disclosure } from '@orvya/ui';
+import { CodeBlock, Disclosure } from '@orvya/ui';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
@@ -83,7 +83,7 @@ export function ImportModal({ onClose, onDone }: { onClose: () => void; onDone: 
           </Field>
         )}
         <Disclosure title="Ver exemplo de CSV">
-          <pre className="m-0 max-h-[180px] overflow-auto rounded-md bg-muted p-2 text-sm whitespace-pre-wrap">{EXAMPLE}</pre>
+          <CodeBlock wrap label="Exemplo de CSV" className="max-h-45">{EXAMPLE}</CodeBlock>
         </Disclosure>
         {errors.length > 0 && (
           <div>

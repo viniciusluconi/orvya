@@ -1,5 +1,5 @@
 /** Grupos exportados em dist/layout.css: o frontend importa somente estas medidas; cores, fontes e raios vêm do tema shadcn. */
-export const isLayoutToken = (name) => /^(space|size|control-h|z|transition|breakpoint|border)-/.test(name);
+export const isLayoutToken = (name) => /^(space|size|icon|control-h|z|transition|breakpoint|border)-/.test(name);
 
 /** Mantém os nomes públicos: grupos semânticos prefixados e paleta sem prefixo. */
 export function flattenTokens(tokens) {

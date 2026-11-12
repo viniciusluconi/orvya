@@ -1,9 +1,11 @@
-/* Ícones Lucide 1.72.0 (licença ISC) em SVG. A caixa segue --icon-size (ou utilitários size-*); o desenho ocupa a caixa,
-   centralizado, com o traço proporcional ao tamanho. */
+/* Ícones Material Symbols Rounded (FILL 0, peso 400, GRAD 0, tamanho óptico 24; licença Apache 2.0) em SVG embutido.
+   A caixa segue --icon-size, um degrau da escala de tokens (--icon-xs 16 px, --icon-sm 18 px, --icon-md 20 px,
+   --icon-lg 24 px, --icon-xl 32 px, --icon-2xl 40 px) vindo de `size` ou do contexto; sem nenhum dos dois, 18 px, o
+   tamanho junto de texto de 14 px. Utilitários size-* no ícone ou no contêiner também valem. */
 .app-icon {
   display: inline-flex;
-  width: var(--icon-size, 24px);
-  height: var(--icon-size, 24px);
+  width: var(--icon-size, var(--icon-sm, 18px));
+  height: var(--icon-size, var(--icon-sm, 18px));
   flex-shrink: 0;
   align-items: center;
   justify-content: center;

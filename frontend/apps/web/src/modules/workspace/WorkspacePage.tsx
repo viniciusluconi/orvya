@@ -108,10 +108,10 @@ export default function WorkspacePage() {
         align="end"
         trigger={(tp) => (
           <IconButton variant="filter" label="Ordenação" className={toolbarIcon} {...tp}>
-            <Icon name="sort" size={16} />
+            <Icon name="sort" />
           </IconButton>
         )}
-        items={SORTS.map((o) => ({ label: o.label, icon: sort === o.value ? <Icon name="check" size={16} /> : undefined, onClick: () => setSort(o.value) }))}
+        items={SORTS.map((o) => ({ label: o.label, icon: sort === o.value ? <Icon name="check" /> : undefined, onClick: () => setSort(o.value) }))}
       />
     </div>
   );
@@ -145,16 +145,16 @@ export default function WorkspacePage() {
             <div className="page-toolbar mb-4">
               <Dropdown
                 trigger={(tp) => (
-                  <Button variant="filter" iconRight={<Icon name="keyboard_arrow_down" size={20} />} {...tp}>
+                  <Button variant="filter" iconRight={<Icon name="keyboard_arrow_down" />} {...tp}>
                     {listLabel}
                   </Button>
                 )}
                 items={[
-                  { label: 'Atividades de hoje', icon: !listId && !trash ? <Icon name="check" size={16} /> : undefined, onClick: () => setList(null) },
-                  ...(lists.data ?? []).map((l) => ({ label: `${l.name}${l.openCount ? ` (${l.openCount})` : ''}`, icon: listId === l.id ? <Icon name="check" size={16} /> : undefined, onClick: () => setList(l.id) })),
+                  { label: 'Atividades de hoje', icon: !listId && !trash ? <Icon name="check" /> : undefined, onClick: () => setList(null) },
+                  ...(lists.data ?? []).map((l) => ({ label: `${l.name}${l.openCount ? ` (${l.openCount})` : ''}`, icon: listId === l.id ? <Icon name="check" /> : undefined, onClick: () => setList(l.id) })),
                   { separator: true },
                   { label: 'Gerenciar listas', onClick: () => navigate(listId ? `/app/workspace/lists/${listId}` : '/app/workspace/lists') },
-                  { label: 'Lixeira', icon: <Icon name="delete" size={16} />, onClick: () => setList(null, true) },
+                  { label: 'Lixeira', icon: <Icon name="delete" />, onClick: () => setList(null, true) },
                 ]}
               />
               {!trash && toolbar}
@@ -183,7 +183,7 @@ export default function WorkspacePage() {
                 {done.length > 0 && (
                   <div className="mt-4">
                     <ShadButton variant="ghost" className={doneToggle} aria-expanded={showDone} onClick={() => setShowDone((v) => !v)}>
-                      <Icon name="keyboard_arrow_down" size={20} /> Concluídas ({done.length})
+                      <Icon name="keyboard_arrow_down" /> Concluídas ({done.length})
                     </ShadButton>
                     {showDone && <ActivityList plain items={done} onOpen={openActivity} />}
                   </div>
@@ -191,7 +191,7 @@ export default function WorkspacePage() {
                 {canceled.length > 0 && (
                   <div className="mt-4">
                     <ShadButton variant="ghost" className={doneToggle} aria-expanded={showCanceled} onClick={() => setShowCanceled((value) => !value)}>
-                      <Icon name="keyboard_arrow_down" size={20} /> Canceladas ({canceled.length})
+                      <Icon name="keyboard_arrow_down" /> Canceladas ({canceled.length})
                     </ShadButton>
                     {showCanceled && <ActivityList plain items={canceled} onOpen={openActivity} />}
                   </div>
@@ -240,7 +240,7 @@ function TrashList({ items, loading, onRestore }: { items: (Activity & { purgeAt
                 </div>
               </div>
               {!perms.readOnly && (
-                <Button variant="link" size="sm" icon={<Icon name="restart_alt" size={14} />} aria-label={`Restaurar ${a.title}`} onClick={() => onRestore(a.id)}>
+                <Button variant="link" size="sm" icon={<Icon name="restart_alt" />} aria-label={`Restaurar ${a.title}`} onClick={() => onRestore(a.id)}>
                   Restaurar
                 </Button>
               )}

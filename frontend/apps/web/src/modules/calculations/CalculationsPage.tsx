@@ -63,7 +63,7 @@ export default function CalculationsPage() {
   const moduleEmpty = !query.isLoading && !query.isError && grand.data?.total === 0;
   const add = () => navigate(`/app/calculos/novo?${new URLSearchParams(Object.entries(links).filter(([, v]) => v) as [string, string][])}`);
   const addButton = (
-    <Button icon={<Icon name="add" size={20} />} disabled={perms.readOnly} onClick={add}>
+    <Button icon={<Icon name="add" />} disabled={perms.readOnly} onClick={add}>
       Adicionar cálculo
     </Button>
   );
@@ -111,7 +111,7 @@ export default function CalculationsPage() {
                 trigger={(p) => (
                   <Button variant="filter" type="button" {...p}>
                     {STATUS_OPTS.find((o) => o.value === status)?.label}
-                    <Icon name="keyboard_arrow_down" size={14} />
+                    <Icon name="keyboard_arrow_down" />
                   </Button>
                 )}
                 items={STATUS_OPTS.map((o) => ({ label: o.label, onClick: () => setParam('status', o.value) }))}
@@ -123,7 +123,7 @@ export default function CalculationsPage() {
           <div className={filtering ? 'mt-5 mb-3 flex flex-wrap items-center gap-2 text-sm text-muted-foreground' : 'mt-5'}>
             {filtering && (
               <>
-                <Icon name="format_list_bulleted" size={16} aria-hidden />
+                <Icon name="format_list_bulleted" size="sm" aria-hidden />
                 <span>{total} de {grandTotal} cálculos</span>
               </>
             )}

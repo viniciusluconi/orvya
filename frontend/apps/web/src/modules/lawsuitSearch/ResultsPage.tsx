@@ -108,21 +108,24 @@ export default function ResultsPage() {
         title="Resultado de buscas de processos"
         subtitle={links ? 'O monitoramento consulta novos andamentos em segundo plano. Os processos vinculados continuam disponíveis mesmo quando a fonte de dados falha.' : undefined}
         actions={perms.feature('lawsuitSearch') && (
-          <Button onClick={newSearch} disabled={!canCreate} icon={<Icon name="search" size={20} />}>
+          <Button onClick={newSearch} disabled={!canCreate} icon={<Icon name="search" />}>
             Buscar processos
           </Button>
         )}
       />
-      <div className="stack-sm">
+      <div>
+        {/* Mesmos espaços das outras páginas: 20 px entre as abas e o conteúdo e 16 px entre filtros, contagem e lista. */}
         <Tabs<ResultsTab>
           idPrefix={TABS}
           variant="line"
+          className="mb-5"
           ariaLabel="Resultados de buscas de processos"
           value={tab}
           onChange={value => setSp(previous => { const copy = new URLSearchParams(previous); copy.set('tab', value); copy.delete('search'); copy.delete(`${SEARCH_KEY[0]}.page`); return copy; }, { replace: true })}
           items={TAB_ITEMS}
         />
         <TabPanel idPrefix={TABS} value={tab}>
+          <div className="stack-sm">
           <SearchField
             inputLabel={links ? 'Pesquisar vínculos pelo número CNJ' : 'Pesquisar buscas pelo número CNJ ou pela OAB'}
             value={text}
@@ -181,7 +184,7 @@ export default function ResultsPage() {
             ]}
             actions={(search) => (
               <>
-                <IconButton label="Abrir resultado" aria-label={`Abrir resultado de ${searchTitle(search)}`} variant="ghost" size="icon-sm" onClick={() => open(search.id)}><Icon name="visibility" size={20} /></IconButton>
+                <IconButton label="Abrir resultado" aria-label={`Abrir resultado de ${searchTitle(search)}`} variant="ghost" size="icon-sm" onClick={() => open(search.id)}><Icon name="visibility" /></IconButton>
                 {search.status === 'FAILED' && (
                   <IconButton
                     label={isLink(search) ? 'Tentar sincronizar novamente' : 'Tentar novamente'}
@@ -190,7 +193,7 @@ export default function ResultsPage() {
                     disabled={!canCreate || search.canRetry === false || retry.isPending}
                     onClick={() => retry.mutate(search.id)}
                   >
-                    <Icon name="refresh" size={20} />
+                    <Icon name="refresh" />
                   </IconButton>
                 )}
                 <SearchControls search={search} canCreate={canCreate} compact onRemoved={() => { if (selectedId === search.id) open(null); }} />
@@ -198,6 +201,7 @@ export default function ResultsPage() {
             )}
           />
           <Pagination {...pagination} />
+          </div>
         </TabPanel>
       </div>
       {selectedId && <SearchResultModal key={selectedId} id={selectedId} canCreate={canCreate} onClose={() => open(null)} />}

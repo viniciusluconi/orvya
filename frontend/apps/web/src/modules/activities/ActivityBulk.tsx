@@ -115,15 +115,15 @@ export function ActivityBulkScope({ items, children }: { items: Activity[]; chil
         onClear={() => setSelected([])}
         disabled={run.isPending || !!action}
         actions={[
-          { label: 'Concluir', icon: <Icon name="done_outline" size={16} />, disabled: !hasOpen, onClick: complete },
-          { label: 'Reabrir', icon: <Icon name="undo" size={16} />, disabled: !hasClosed, onClick: reopen },
+          { label: 'Concluir', icon: <Icon name="done_outline" />, disabled: !hasOpen, onClick: complete },
+          { label: 'Reabrir', icon: <Icon name="undo" />, disabled: !hasClosed, onClick: reopen },
           { separator: true },
-          { label: 'Alterar responsável', icon: <Icon name="person_edit" size={16} />, onClick: () => open('RESPONSIBLE') },
-          { label: 'Reagendar', icon: <Icon name="calendar_month" size={16} />, onClick: () => open('RESCHEDULE') },
-          { label: 'Alterar prioridade', icon: <Icon name="flag" size={16} />, onClick: () => open('PRIORITY') },
+          { label: 'Alterar responsável', icon: <Icon name="person_edit" />, onClick: () => open('RESPONSIBLE') },
+          { label: 'Reagendar', icon: <Icon name="calendar_month" />, onClick: () => open('RESCHEDULE') },
+          { label: 'Alterar prioridade', icon: <Icon name="flag" />, onClick: () => open('PRIORITY') },
 
           { separator: true },
-          { label: 'Excluir', icon: <Icon name="delete" size={16} />, danger: true, onClick: () => void remove() },
+          { label: 'Excluir', icon: <Icon name="delete" />, danger: true, onClick: () => void remove() },
         ]}
       />
       {children}

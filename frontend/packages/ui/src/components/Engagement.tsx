@@ -82,7 +82,7 @@ export function Coachmark({
           onCloseAutoFocus={(event) => event.preventDefault()}
         >
         <div className="mb-2 flex items-center gap-2 font-normal">
-          <Lightbulb aria-hidden className="size-4 shrink-0 text-primary-foreground" />
+          <Lightbulb aria-hidden className="size-4.5 shrink-0 text-primary-foreground" />
           {title}
         </div>
         <div className="leading-relaxed text-primary-foreground">{children}</div>
@@ -169,7 +169,7 @@ export function ChecklistWidget({
                 const body = (
                   <>
                     {st.done ? (
-                      <CheckCircle2 aria-hidden className="text-primary-text" />
+                      <CheckCircle2 aria-hidden filled className="text-primary-text" />
                     ) : (
                       <Circle aria-hidden className="text-muted-foreground" />
                     )}
@@ -184,7 +184,7 @@ export function ChecklistWidget({
                         {body}
                       </Button>
                     ) : (
-                      <div className="flex items-center gap-2 px-4 py-2 text-sm [&_:is(svg,[data-symbol])]:size-4 [&_:is(svg,[data-symbol])]:shrink-0">{body}</div>
+                      <div className="flex items-center gap-2 px-4 py-2 text-sm [&_:is(svg,[data-symbol])]:size-4.5 [&_:is(svg,[data-symbol])]:shrink-0">{body}</div>
                     )}
                   </li>
                 );

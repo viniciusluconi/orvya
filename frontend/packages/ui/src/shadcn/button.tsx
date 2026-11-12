@@ -4,7 +4,9 @@ import { cn } from "cn"
 import { Slot } from "radix-ui"
 
 // Botões da identidade Orvya, sem tamanho "default": o compacto (sm) é o padrão, com 36 px de altura, 10 px de padding
-// lateral e 4 px de raio nos quatro cantos; xs com 31 px e 7 px, lg com 40 px. Só ícone: icon-sm (36 px) é o padrão.
+// lateral e 6 px de raio nos quatro cantos (--radius-control-*); xs com 31 px e 7 px, lg com 40 px. Só ícone: icon-sm
+// (36 px) é o padrão. Ícones pela escala --icon-*: 18 px junto do texto de 14 px (16 px no xs, de texto 12 px) e, nos
+// botões só de ícone, 20 px no icon-sm, 18 px no icon-xs e 24 px no icon-lg (≈55–60% do botão).
 // Ações principais em Azul Profundo com texto branco (5,8:1).
 
 const buttonVariants = cva(
@@ -26,13 +28,13 @@ const buttonVariants = cva(
         link: "text-primary-text hover:text-primary-text-hover",
       },
       size: {
-        xs: "h-7.75 gap-1 rounded-control-sm px-1.75 text-xs [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-3.5",
-        sm: "h-9 gap-1 px-2.5 text-sm [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4",
-        lg: "h-10 gap-1 px-2.5 text-sm has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4",
-        // Botões só com ícone: o glifo acompanha o botão (≈55%), mesmo quando o ícone traz size próprio.
-        "icon-xs": "size-7.75 rounded-control-sm [&_:is(svg,[data-symbol])]:size-4",
-        "icon-sm": "size-9 [&_:is(svg,[data-symbol])]:size-4.5",
-        "icon-lg": "size-10 [&_:is(svg,[data-symbol])]:size-5.5",
+        xs: "h-7.75 gap-1 rounded-control-sm px-1.75 text-xs [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4",
+        sm: "h-9 gap-1 px-2.5 text-sm [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4.5",
+        lg: "h-10 gap-1 px-2.5 text-sm has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4.5",
+        // Botões só com ícone: o glifo acompanha o botão (≈55–60%), mesmo quando o ícone traz size próprio.
+        "icon-xs": "size-7.75 rounded-control-sm [&_:is(svg,[data-symbol])]:size-4.5",
+        "icon-sm": "size-9 [&_:is(svg,[data-symbol])]:size-5",
+        "icon-lg": "size-10 [&_:is(svg,[data-symbol])]:size-6",
       },
     },
     defaultVariants: {

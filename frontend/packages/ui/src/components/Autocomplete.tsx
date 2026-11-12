@@ -150,12 +150,12 @@ export function Autocomplete({ value, onChange, load, placeholder, creatable, on
         invalid={invalid}
         disabled={disabled || creating}
         placeholder={placeholder}
-        icon={<ChevronDownIcon className="size-4!" aria-hidden />}
+        icon={<ChevronDownIcon className="size-4.5!" aria-hidden />}
         iconLabel={open ? 'Fechar opções' : 'Mostrar opções'}
         onIconClick={() => { input.current?.focus(); setOpen((current) => !current); }}
         trailingActions={value && !disabled ? (
           <InputGroupButton size="icon-xs" aria-label="Limpar seleção" disabled={creating} onClick={() => { restoreFocus.current = true; setQ(''); setOpen(false); onChange(null); }}>
-            <XIcon className="size-4" aria-hidden />
+            <XIcon aria-hidden />
           </InputGroupButton>
         ) : undefined}
         onClick={() => setOpen(true)}

@@ -80,9 +80,9 @@ export default function CashFlowTab() {
     <div className="stack-sm">
       <div className={financialFilterBar} style={{ justifyContent: 'space-between' }}>
         <div className="inline-flex items-center gap-1 text-sm font-normal [&_strong]:min-w-40 [&_strong]:text-center [&_strong]:[font-weight:inherit]">
-          <IconButton label="Ano anterior" onClick={() => setYear(year - 1)}><Icon name="chevron_left" size={18} /></IconButton>
+          <IconButton label="Ano anterior" onClick={() => setYear(year - 1)}><Icon name="chevron_left" /></IconButton>
           <strong>Fluxo de caixa de {year}</strong>
-          <IconButton label="Próximo ano" onClick={() => setYear(year + 1)}><Icon name="chevron_right" size={18} /></IconButton>
+          <IconButton label="Próximo ano" onClick={() => setYear(year + 1)}><Icon name="chevron_right" /></IconButton>
         </div>
         <div className="row">
           <div style={{ width: 220 }}>
@@ -98,8 +98,8 @@ export default function CashFlowTab() {
       ) : (
         <>
           <div className="row" style={{ justifyContent: 'space-between' }}>
-            <Button variant="link" size="sm" icon={<Icon name="chevron_left" size={14} />} disabled={start === 0} onClick={() => setStart(Math.max(0, start - 1))}>Meses anteriores</Button>
-            <Button variant="link" size="sm" iconRight={<Icon name="chevron_right" size={14} />} disabled={start >= 12 - WINDOW} onClick={() => setStart(Math.min(12 - WINDOW, start + 1))}>Próximos meses</Button>
+            <Button variant="link" size="sm" icon={<Icon name="chevron_left" />} disabled={start === 0} onClick={() => setStart(Math.max(0, start - 1))}>Meses anteriores</Button>
+            <Button variant="link" size="sm" iconRight={<Icon name="chevron_right" />} disabled={start >= 12 - WINDOW} onClick={() => setStart(Math.min(12 - WINDOW, start + 1))}>Próximos meses</Button>
           </div>
           <SurfaceCard className="overflow-x-auto">
             <TableSurface compact caption={`Fluxo de caixa de ${year}`} className={cfTable}>

@@ -35,7 +35,7 @@ export default function PortalMatterPage() {
   const navigate = useNavigate();
   const q = useQuery({ queryKey: ['portal', 'matter', id], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<Detail>(`/portal/matters/${id}`, undefined, { signal }), retry: false });
   const back = (
-    <Button variant="link" size="sm" icon={<Icon name="arrow_back" size={14} />} onClick={() => navigate('/portal')}>
+    <Button variant="link" size="sm" icon={<Icon name="arrow_back" />} onClick={() => navigate('/portal')}>
       Meus processos
     </Button>
   );
@@ -82,7 +82,7 @@ export default function PortalMatterPage() {
               ]}
             />
           </Card>
-          <Card title="Próximas audiências" icon={<Icon name="calendar_month" size={16} />}>
+          <Card title="Próximas audiências" icon={<Icon name="calendar_month" />}>
             {d.hearings.length === 0 ? (
               <EmptyState compact illustration="calendar" title="Nenhuma audiência agendada." />
             ) : (
@@ -106,7 +106,7 @@ export default function PortalMatterPage() {
                 {d.documents.map((doc) => (
                   <li key={doc.id} className={timelineItem}>
                     <a href={`/api/v1/portal/documents/${doc.id}/download`} target="_blank" rel="noopener noreferrer" className="row">
-                      {doc.kind === 'LINK' ? <Icon name="open_in_new" size={14} aria-hidden /> : <Icon name="download" size={14} aria-hidden />}
+                      {doc.kind === 'LINK' ? <Icon name="open_in_new" size="xs" aria-hidden /> : <Icon name="download" size="xs" aria-hidden />}
                       {doc.description}
                     </a>
                     <div className={muted}>{date(doc.createdAt)}</div>

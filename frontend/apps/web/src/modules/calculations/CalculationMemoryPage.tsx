@@ -47,14 +47,14 @@ export default function CalculationMemoryPage() {
         subtitle={detail.data.input.description || undefined}
         actions={
           <>
-            <Button variant="outline" icon={<Icon name="edit" size={18} />} onClick={edit}>
+            <Button variant="outline" icon={<Icon name="edit" />} onClick={edit}>
               Editar cálculo
             </Button>
             {sheet && (
               <>
                 <Button
                   variant="outline"
-                  icon={<Icon name="description" size={18} />}
+                  icon={<Icon name="description" />}
                   disabled={busy || perms.readOnly}
                   onClick={() =>
                     run('Salvando PDF em Documentos…', async () => {
@@ -66,7 +66,7 @@ export default function CalculationMemoryPage() {
                 >
                   Salvar em Documentos
                 </Button>
-                <Button icon={<Icon name="download" size={18} />} loading={busy} onClick={() => run('Gerando PDF do cálculo…', async () => { await api.download(`/calculations/${id}/pdf`); return 'PDF baixado.'; })}>
+                <Button icon={<Icon name="download" />} loading={busy} onClick={() => run('Gerando PDF do cálculo…', async () => { await api.download(`/calculations/${id}/pdf`); return 'PDF baixado.'; })}>
                   Baixar PDF
                 </Button>
               </>

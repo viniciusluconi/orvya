@@ -1,5 +1,6 @@
 import { TableHeader as MatrixHeader, TableRow as MatrixRow, TableHead as MatrixHead, TableBody as MatrixBody, TableCell as MatrixCell } from '@orvya/ui/shadcn/table';
 import { useEffect, useRef, useState } from 'react';
+import { cn } from '@orvya/ui/lib/utils';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -85,6 +86,10 @@ const MAX_ITEMS = 480;
 
 /** Opções de cada grupo de campos, abaixo deles. */
 const checks = 'flex flex-wrap items-center gap-x-6 gap-y-3';
+/** Parcela em cartão no celular: duas colunas, com o tipo subindo para o lado dos juros (`dense`). */
+const itemCard = 'max-md:grid max-md:grid-flow-row-dense max-md:grid-cols-2 max-md:gap-x-3 max-md:gap-y-2 max-md:rounded-md max-md:border! max-md:border-border max-md:p-3';
+/** Campo da parcela no cartão, com o nome da coluna como rótulo visível acima. */
+const itemCell = 'max-md:block max-md:min-w-0 max-md:p-0! max-md:whitespace-normal max-md:before:mb-1 max-md:before:block max-md:before:text-xs max-md:before:font-semibold max-md:before:text-muted-foreground max-md:before:content-[attr(data-label)]';
 
 type Detail = {
   id: string;
@@ -263,15 +268,15 @@ export default function CalculationPage() {
           id && (
             <>
               <IconButton label="Duplicar" disabled={busy || perms.readOnly} onClick={duplicate}>
-                <Icon name="content_copy" size={18} />
+                <Icon name="content_copy" />
               </IconButton>
               {editable && (
                 <IconButton label="Excluir" disabled={busy} onClick={remove}>
-                  <Icon name="delete" size={18} />
+                  <Icon name="delete" />
                 </IconButton>
               )}
               {detail.data?.lastResult && (
-                <Button variant="outline" icon={<Icon name="receipt_long" size={18} />} onClick={() => navigate(`/app/calculos/${id}/memoria`)}>
+                <Button variant="outline" icon={<Icon name="receipt_long" />} onClick={() => navigate(`/app/calculos/${id}/memoria`)}>
                   Ver memória de cálculo
                 </Button>
               )}
@@ -552,7 +557,8 @@ function InstallmentsCard({ input, change }: SectionProps) {
   return (
     <Card title="Parcelas, pagamentos e custas" meta="Use valores negativos para pagamentos e abatimentos. Custas recebem apenas correção monetária.">
       <div className="max-w-full overflow-auto">
-        <TableSurface compact className="[&_input]:min-w-[140px] [&_select]:min-w-[140px]" caption="Parcelas do cálculo">
+        {/* No celular cada parcela vira um cartão com os campos em duas colunas (a grade de ~990 px rolava na horizontal). */}
+        <TableSurface compact className="md:[&_input]:min-w-[140px] md:[&_select]:min-w-[140px] max-md:block max-md:[&_tbody]:grid max-md:[&_tbody]:gap-3 max-md:[&_thead]:sr-only" caption="Parcelas do cálculo">
           <MatrixHeader>
             <MatrixRow>
               <MatrixHead>Data</MatrixHead>
@@ -567,17 +573,17 @@ function InstallmentsCard({ input, change }: SectionProps) {
           </MatrixHeader>
           <MatrixBody>
             {items.map((it, n) => (
-              <MatrixRow key={n}>
-                <MatrixCell>
+              <MatrixRow key={n} className={itemCard}>
+                <MatrixCell data-label="Data" className={itemCell}>
                   <DateInput aria-label={`Data da parcela ${n + 1}`} value={it.date} onChange={(value) => changeItem(n, { date: value })} />
                 </MatrixCell>
-                <MatrixCell>
+                <MatrixCell data-label="Valor" className={itemCell}>
                   <MoneyInput aria-label={`Valor da parcela ${n + 1}`} allowNegative value={it.value} onChange={(value) => changeItem(n, { value })} />
                 </MatrixCell>
-                <MatrixCell>
+                <MatrixCell data-label="Juros a partir de" className={itemCell}>
                   <DateInput aria-label={`Juros da parcela ${n + 1}`} value={it.interestFrom} onChange={(value) => changeItem(n, { interestFrom: value })} />
                 </MatrixCell>
-                <MatrixCell>
+                <MatrixCell data-label="Descrição" className={cn(itemCell, 'max-md:col-span-2')}>
                   <TextInput
                     aria-label={`Descrição da parcela ${n + 1}`}
                     maxLength={50}
@@ -585,7 +591,7 @@ function InstallmentsCard({ input, change }: SectionProps) {
                     onChange={(e) => changeItem(n, { description: e.target.value })}
                   />
                 </MatrixCell>
-                <MatrixCell>
+                <MatrixCell data-label="Tipo" className={itemCell}>
                   <Select
                     aria-label={`Tipo da parcela ${n + 1}`}
                     value={it.kind}
@@ -593,13 +599,13 @@ function InstallmentsCard({ input, change }: SectionProps) {
                     options={ITEM_KINDS}
                   />
                 </MatrixCell>
-                <MatrixCell>
+                <MatrixCell className="max-md:col-span-2 max-md:flex max-md:justify-end max-md:p-0!">
                   <IconButton
                     label={`Remover parcela ${n + 1}`}
                     disabled={items.length === 1}
                     onClick={() => change({ items: items.filter((_, i) => i !== n) })}
                   >
-                    <Icon name="delete" size={18} />
+                    <Icon name="delete" />
                   </IconButton>
                 </MatrixCell>
               </MatrixRow>

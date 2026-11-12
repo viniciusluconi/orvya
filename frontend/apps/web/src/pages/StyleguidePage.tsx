@@ -1,13 +1,18 @@
 import { Bar, BarChart, CartesianGrid, XAxis } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@orvya/ui/shadcn/chart';
-import { Tooltip, COLUMN_WIDTH, ILLUSTRATIONS, type IllustrationName } from '@orvya/ui';
+import { Tooltip, COLUMN_WIDTH, ICON_SIZES, ILLUSTRATIONS, type IconSize, type IllustrationName } from '@orvya/ui';
 import { TabPanel } from '@orvya/ui';
 import { AddButton } from '@/components/AddButton';
 import { useState } from 'react';
-import { Icon, AddLink, Autocomplete, Avatar, Badge, Banner, BulkBar, Button, Card, Checkbox, ChecklistWidget, Chip, Counter, DateInput, DescriptionList, Dropdown, EmptyState, ErrorState, ProgressBar, SearchField, MultiSelectFilter, Field, FileDrop, FormRow, IconButton, Illustration, Kpi, KpiRow, MaskedInput, MiniCalendar, Modal, MoneyInput, PageHeader, RadioGroup, RepeatableRows, RichTextEditor, Segmented, Select, Skeleton, Spinner, Switch, Table, Tabs, Textarea, TextInput, useConfirm, useToast, Pagination, type AcOption, type IconName } from '@orvya/ui';
+import { Icon, AddLink, Autocomplete, Avatar, BackLink, Badge, Banner, BulkBar, Button, Card, Checkbox, ChecklistWidget, Chip, CodeBlock, Counter, DateInput, DescriptionList, Dropdown, EmptyState, EntityIcon, ErrorState, FilterButton, FilterChips, FormModal, ProgressBar, SearchBox, SearchField, MultiSelectFilter, Field, FileDrop, FormRow, IconButton, Illustration, Kpi, KpiRow, MaskedInput, MiniCalendar, Modal, MoneyInput, PageHeader, RadioGroup, RepeatableRows, RichTextEditor, RowMenu, Segmented, Select, Skeleton, Spinner, StatusDot, Switch, Table, Tabs, Textarea, TextInput, useConfirm, useToast, Pagination, type AcOption, type FilterGroup, type IconName } from '@orvya/ui';
+import { Building2 } from '@orvya/ui/icons';
 
 const OPTIONS: AcOption[] = ['Mercado Bom Preço Ltda.', 'Maria Aparecida Souza', 'João Pereira Lima', 'Construtora Horizonte S.A.'].map((label, i) => ({ id: String(i), label, sublabel: i % 2 ? 'Cliente' : null }));
 const ICONS: IconName[] = ['add', 'edit', 'delete', 'search', 'calendar_month', 'person', 'description', 'folder', 'tune', 'stars_2', 'timer', 'check_circle'];
+const FILTER_GROUPS: FilterGroup[] = [
+  { key: 'status', title: 'Situação', allLabel: 'Todas as situações', options: [{ value: 'ACTIVE', label: 'Ativos', count: 12 }, { value: 'TRIAL', label: 'Em avaliação', count: 3 }] },
+  { key: 'plan', title: 'Plano', multiple: true, options: [{ value: 'SMART', label: 'Smart' }, { value: 'PRO', label: 'Pro' }] },
+];
 
 /** Styleguide (/dev/styleguide): todos os componentes de packages/ui e seus estados (doc 02 §7.2). */
 export default function StyleguidePage() {
@@ -30,43 +35,91 @@ export default function StyleguidePage() {
   const [filters, setFilters] = useState<string[]>([]);
   const [drawer, setDrawer] = useState(false);
   const [important, setImportant] = useState(false);
+  const [committed, setCommitted] = useState('');
+  const [listFilters, setListFilters] = useState<Record<string, string>>({ status: 'ACTIVE' });
+  const [form, setForm] = useState<'center' | 'drawer' | null>(null);
   return (
     <div style={{ padding: "var(--space-9)", maxWidth: 1200, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: "var(--space-9)" }}>
-      <PageHeader title="Styleguide Orvya" subtitle="Componentes do design system (packages/ui)" actions={<IconButton label="Atualizar"><Icon name="refresh" size={18} /></IconButton>} />
+      <PageHeader title="Styleguide Orvya" subtitle="Componentes do design system (packages/ui)" actions={<IconButton label="Atualizar"><Icon name="refresh" /></IconButton>} />
+
+      {/* Cabeçalho de resumo das páginas de detalhe (o mesmo PageHeader, com `media`). */}
+      <PageHeader
+        back={<BackLink to="/dev/styleguide" label="Contas e usuários" />}
+        media={<EntityIcon size="lg"><Building2 /></EntityIcon>}
+        title="Silva Advocacia"
+        badges={<><Badge tone="success">Ativo</Badge><Badge tone="info">Smart · mensal</Badge></>}
+        subtitle="contato@silva.example · cliente desde 01/11/2026"
+        alert="Exemplo de situação que pede atenção."
+        actions={<><Button variant="outline">Editar</Button><RowMenu label="Mais ações" items={[{ label: 'Suspender' }, { separator: true }, { label: 'Excluir', danger: true }]} /></>}
+      />
 
       <Card title="Busca e filtros reutilizáveis">
-        <SearchField inputLabel="Pesquisar exemplos" value={search} onChange={(value) => setSearch(value)} actions={<MultiSelectFilter label="Categorias" value={filters} options={[{ value: 'a', label: 'Categoria A' }, { value: 'b', label: 'Categoria B' }]} onChange={setFilters} />} />
+        <div className="stack-sm">
+          <div className="page-toolbar">
+            <FilterButton title="Filtros de exemplo" groups={FILTER_GROUPS} value={listFilters} onApply={setListFilters} />
+            <SearchBox type="search" inputLabel="Busca aplicada ao parar de digitar" value={committed} onCommit={setCommitted} minLength={2} />
+            <span className="text-sm text-muted-foreground">Termo aplicado: {committed || '—'}</span>
+          </div>
+          <FilterChips groups={FILTER_GROUPS} value={listFilters} onRemove={(key) => setListFilters((current) => ({ ...current, [key]: '' }))} />
+          <SearchField inputLabel="Pesquisar exemplos" value={search} onChange={(value) => setSearch(value)} actions={<MultiSelectFilter label="Categorias" value={filters} options={[{ value: 'a', label: 'Categoria A' }, { value: 'b', label: 'Categoria B' }]} onChange={setFilters} />} />
+        </div>
       </Card>
       <Card title="Estados e drawer">
         <div className="stack-sm">
           <ProgressBar label="Armazenamento usado" value={65} />
           <ErrorState description="Exemplo de falha recuperável." onRetry={() => toast.info('Nova tentativa solicitada.')} />
-          <Button variant="outline" onClick={() => setDrawer(true)}>Abrir drawer</Button>
+          <div className="row">
+            <Button variant="outline" onClick={() => setDrawer(true)}>Abrir drawer</Button>
+            <Button variant="outline" onClick={() => setForm('center')}>Formulário em modal</Button>
+            <Button variant="outline" onClick={() => setForm('drawer')}>Formulário em gaveta</Button>
+          </div>
+          <CodeBlock label="Exemplo de JSON">{JSON.stringify({ status: 'ACTIVE', plano: 'Smart' }, null, 2)}</CodeBlock>
+          <CodeBlock variant="terminal" label="Exemplo de registro">{'[03:00] Conferência iniciada\n[03:02] 128 cobranças verificadas'}</CodeBlock>
         </div>
       </Card>
-      <Modal open={drawer} placement="drawer" title="Detalhes" onClose={() => setDrawer(false)}><Field label="Nome"><TextInput /></Field></Modal>
+      <Modal open={drawer} placement="drawer" size="narrow" title="Detalhes" onClose={() => setDrawer(false)}><Field label="Nome"><TextInput /></Field></Modal>
+      <FormModal open={!!form} placement={form ?? 'center'} size={form === 'drawer' ? 'medium' : undefined} title="Novo escritório" confirmLabel="Criar escritório" onClose={() => setForm(null)} onConfirm={() => { toast.success('Exemplo enviado.'); setForm(null); }}>
+        <Field label="Nome" required><TextInput name="name" /></Field>
+      </FormModal>
       <Card title="Botões">
         <div className="row">
-          <Button icon={<Icon name="add" size={16} />}>Adicionar primeira tarefa</Button>
+          <Button icon={<Icon name="add" />}>Adicionar primeira tarefa</Button>
           <Button variant="default" size="sm">Contratar</Button>
           <Button variant="outline">Adicionar tarefa</Button>
-          <Button variant="outline" iconRight={<Icon name="keyboard_arrow_down" size={14} />}>Por semana</Button>
+          <Button variant="outline" iconRight={<Icon name="keyboard_arrow_down" />}>Por semana</Button>
           <Button variant="link">Salvar</Button>
           <Button variant="link">Cancelar</Button>
           <Button variant="destructive">Excluir mesmo assim</Button>
           <Button variant="secondary">Secundário</Button>
           <Button loading>Salvando</Button>
           <Button disabled>Desabilitado</Button>
-          <IconButton label="Mais ações"><Icon name="more_vert" size={18} /></IconButton>
+          <IconButton label="Mais ações"><Icon name="more_vert" /></IconButton>
           <AddButton label="Adicionar tarefa" />
         </div>
       </Card>
 
-      <Card title="Ícones — Lucide 1.72.0">
+      <Card title="Ícones — Material Symbols Rounded">
         <div className="row" role="list" aria-label="Exemplos de ícones">
           {ICONS.map((name) => (
             <Tooltip key={name} content={name}><span role="listitem" tabIndex={0}><Icon name={name} /></span></Tooltip>
           ))}
+        </div>
+        {/* Escala única (tokens --icon-*): o degrau vem do papel do ícone, não da tela. */}
+        <div role="group" aria-label="Escala de ícones" className="mt-5 flex flex-wrap items-end gap-6">
+          {(Object.entries(ICON_SIZES) as [IconSize, number][]).map(([step, px]) => (
+            <span key={step} className="flex flex-col items-center gap-1 text-xs text-muted-foreground">
+              <Icon name="calendar_month" size={step} className="text-foreground" />
+              {step} · {px} px
+            </span>
+          ))}
+        </div>
+        {/* Status preenchidos na cor do tom; o item ativo do menu troca o contorno pelo preenchido. */}
+        <div role="group" aria-label="Status e seleção" className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+          <span className="inline-flex items-center gap-1.5"><Icon name="check_circle" filled size="md" className="text-success" />Em dia</span>
+          <span className="inline-flex items-center gap-1.5"><Icon name="warning" filled size="md" className="text-warning" />Atenção</span>
+          <span className="inline-flex items-center gap-1.5"><Icon name="error" filled size="md" className="text-destructive" />Atrasado</span>
+          <span className="inline-flex items-center gap-1.5"><Icon name="info" filled size="md" className="text-primary-text" />Informação</span>
+          <span className="inline-flex items-center gap-1.5"><Icon name="folder" size="md" /><Icon name="folder" filled size="md" className="text-primary-text" />Item inativo e ativo</span>
         </div>
         <div className="row" style={{ marginTop: 'var(--space-5)' }}>
           <IconButton label="Marcar como importante" aria-pressed={important} onClick={() => setImportant((value) => !value)}>
@@ -122,7 +175,7 @@ export default function StyleguidePage() {
       </Card>
 
       <Card title="Abas, chips e badges">
-        <Tabs idPrefix="tabs-styleguidepage-1" value={tab} onChange={setTab} items={[{ key: 'a', label: 'Resumo' }, { key: 'b', label: 'Atividades' }, { key: 'c', label: 'Histórico' }]} /><TabPanel idPrefix="tabs-styleguidepage-1" value={tab}>
+        <Tabs idPrefix="tabs-styleguidepage-1" value={tab} onChange={setTab} items={[{ key: 'a', label: 'Resumo' }, { key: 'b', label: 'Atividades', icon: <Icon name="description" />, count: 1234, status: { tone: 'warning', label: '3 atividades atrasadas' } }, { key: 'c', label: 'Histórico' }]} /><TabPanel idPrefix="tabs-styleguidepage-1" value={tab}>
         <div className="row" style={{ marginTop: "var(--space-5)" }}>
           <Chip filter onRemove={() => undefined}>Responsável: Eu</Chip>
           <Badge tone="success">Ativo</Badge>
@@ -135,6 +188,18 @@ export default function StyleguidePage() {
           <Avatar name="Ana Lima" />
           <AddLink onClick={() => undefined}>Adicionar cliente</AddLink>
         </div>
+        <div className="row" style={{ marginTop: "var(--space-5)" }}>
+          <Badge tone="warning">Em avaliação</Badge>
+          <Badge tone="danger">Suspenso</Badge>
+          <Badge tone="info">Plano Smart</Badge>
+          <span className="row"><StatusDot tone="success" />Funcionando</span>
+          <span className="row"><StatusDot tone="warning" />Atenção</span>
+          <span className="row"><StatusDot tone="danger" />Com falha</span>
+          <span className="row"><StatusDot tone="off" />Desligado</span>
+          <EntityIcon size="sm"><Building2 /></EntityIcon>
+          <EntityIcon><Building2 /></EntityIcon>
+          <EntityIcon active={false}><Building2 /></EntityIcon>
+        </div>
       </TabPanel></Card>
 
       <div className="grid-2">
@@ -144,9 +209,17 @@ export default function StyleguidePage() {
             <Kpi label="Atrasadas" value="2" tone="danger" />
             <Kpi label="Recebido" value="R$ 1.250,00" tone="success" />
           </KpiRow>
+          <KpiRow label="Indicadores de exemplo" className="mt-4">
+            <Kpi label="Receita mensal" tone="accent" value="R$ 12.400,00" hint="+8% no mês" to="/dev/styleguide" />
+            <Kpi label="Em avaliação" tone="warning" value="3" hint="1 termina em 7 dias" icon={<Icon name="timer" />} />
+            <Kpi label="Carregando" value="" loading />
+          </KpiRow>
         </Card>
         <Card title="Lista de definição">
           <DescriptionList items={[['Valor da causa', 'R$ 15.800,00'], ['Distribuído em', '15/09/2026'], ['Juízo', '1ª Vara Cível / Foro Central']]} />
+        </Card>
+        <Card title="Resumo em linhas (flush)" flush>
+          <DescriptionList inline divided items={[['Versão em execução', '1.0.3'], ['Ambiente', 'produção'], ['Modo de manutenção', 'Desligado']]} />
         </Card>
       </div>
 
@@ -164,11 +237,16 @@ export default function StyleguidePage() {
       <Card title="Tabela">
         <BulkBar count={sel.length} total={2} onSelectAll={() => setSel(['1', '2'])} onClear={() => setSel([])} actions={[{ label: 'Exemplo de ação em lote', onClick: () => toast.info('Ação de demonstração.') }]} />
         <Table
+          caption="Contatos de exemplo"
           selectable
           selected={sel}
           onSelectedChange={setSel}
           rowKey={(r) => r.id}
+          getRowLabel={(r) => r.name}
           rows={[{ id: '1', name: 'Maria Souza', phone: '(11) 98888-7777' }, { id: '2', name: 'Construtora Horizonte', phone: '' }]}
+          muted={(r) => !r.phone}
+          rowMenuLabel={(r) => `Ações para ${r.name}`}
+          rowMenu={() => [{ label: 'Editar' }, { separator: true }, { label: 'Excluir', danger: true }]}
           columns={[{ key: 'name', header: 'Nome', render: (r) => r.name, sortable: true }, { key: 'phone', header: 'Telefone', width: COLUMN_WIDTH.code, render: (r) => r.phone || <span className="muted">Nenhum telefone</span> }]}
         />
         <Pagination page={1} pageSize={30} total={134} onPage={() => undefined} onPageSize={() => undefined} />
@@ -186,7 +264,7 @@ export default function StyleguidePage() {
           <Button variant="outline" onClick={() => confirm({ title: 'Deseja excluir este processo?', message: 'Esta ação não pode ser desfeita.', confirmLabel: 'Excluir mesmo assim', danger: true })}>Confirmação</Button>
           <Button variant="outline" onClick={() => confirm({ title: 'Excluir escritório?', typeToConfirm: 'Silva & Associados', danger: true, confirmLabel: 'Excluir' })}>Digite para confirmar</Button>
           <Button variant="outline" onClick={() => setModal(true)}>Modal de tarefa</Button>
-          <Dropdown trigger={(p) => <Button variant="outline" iconRight={<Icon name="keyboard_arrow_down" size={14} />} {...p}>Menu</Button>} items={[{ label: 'Editar' }, { label: 'Editar quadro', disabled: true }, { separator: true }, { label: 'Excluir', danger: true }]} />
+          <Dropdown trigger={(p) => <Button variant="outline" iconRight={<Icon name="keyboard_arrow_down" />} {...p}>Menu</Button>} items={[{ label: 'Editar' }, { label: 'Editar quadro', disabled: true }, { separator: true }, { label: 'Excluir', danger: true }]} />
         </div>
         <div style={{ marginTop: "var(--space-5)" }} className="stack-sm">
           <Banner action={<Button>Conhecer planos</Button>}>Módulo exclusivo dos planos pagos, mas você pode testar agora.</Banner>
@@ -197,7 +275,7 @@ export default function StyleguidePage() {
       </Card>
 
       <Card title="Estado vazio">
-        <EmptyState illustration="tasks" title="Comece adicionando suas atividades" description="Organize o seu dia a dia e o da sua equipe." action={<Button icon={<Icon name="add" size={16} />}>Adicionar atividade</Button>} learnMore={<a href="#saiba">Saiba mais sobre a Área de trabalho</a>} />
+        <EmptyState illustration="tasks" title="Comece adicionando suas atividades" description="Organize o seu dia a dia e o da sua equipe." action={<Button icon={<Icon name="add" />}>Adicionar atividade</Button>} learnMore={<a href="#saiba">Saiba mais sobre a Área de trabalho</a>} />
         {/* Todas as ilustrações, com o nome usado em `illustration`. */}
         <div data-testid="illustration-gallery" className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-6">
           {(Object.keys(ILLUSTRATIONS) as IllustrationName[]).map((n) => (

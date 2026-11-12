@@ -97,12 +97,12 @@ function Categories() {
                       className="-my-1"
                       onClick={() => toggle(c.id)}
                     >
-                      <Icon name="keyboard_arrow_down" size={20} />
+                      <Icon name="keyboard_arrow_down" />
                     </IconButton>
                   ) : <span className="size-7 shrink-0" aria-hidden />)}
                   <span className="inline-block size-2.5 shrink-0 rounded-full" style={{ background: c.color }} aria-hidden />
                   {c.name}
-                  {c.isSystem && <Icon name="lock" size={12} aria-label="Categoria do sistema" />}
+                  {c.isSystem && <Icon name="lock" size="xs" aria-label="Categoria do sistema" />}
                 </span>
               );
             },
@@ -113,10 +113,10 @@ function Categories() {
         actionsVisibility="always"
         actions={(c) => (
           <>
-            <IconButton label="Editar" variant="ghost" onClick={() => setEditing(c)} size="icon-sm"><Icon name="edit" size={16} /></IconButton>
+            <IconButton label="Editar" variant="ghost" onClick={() => setEditing(c)} size="icon-sm"><Icon name="edit" /></IconButton>
             {!c.isSystem && (
               <IconButton label="Excluir" variant="ghost" onClick={async () => (await confirm({ title: `Excluir a categoria "${c.name}"?`, message: 'Categorias com lançamentos não podem ser excluídas; desative-as.', danger: true, confirmLabel: 'Excluir' })) && remove.mutate(c.id)} size="icon-sm">
-                <Icon name="delete" size={16} />
+                <Icon name="delete" />
               </IconButton>
             )}
           </>
@@ -216,8 +216,8 @@ function CostCenters() {
         actionsVisibility="always"
         actions={(c) => (
           <>
-            <IconButton label="Editar" variant="ghost" onClick={() => setEditing(c)} size="icon-sm"><Icon name="edit" size={16} /></IconButton>
-            <IconButton label="Excluir" variant="ghost" onClick={async () => (await confirm({ title: `Excluir o centro de custo "${c.name}"?`, danger: true, confirmLabel: 'Excluir' })) && remove.mutate(c.id)} size="icon-sm"><Icon name="delete" size={16} /></IconButton>
+            <IconButton label="Editar" variant="ghost" onClick={() => setEditing(c)} size="icon-sm"><Icon name="edit" /></IconButton>
+            <IconButton label="Excluir" variant="ghost" onClick={async () => (await confirm({ title: `Excluir o centro de custo "${c.name}"?`, danger: true, confirmLabel: 'Excluir' })) && remove.mutate(c.id)} size="icon-sm"><Icon name="delete" /></IconButton>
           </>
         )}
         empty={<EmptyState compact illustration="settings" title="Nenhum centro de custo cadastrado" />}
@@ -321,10 +321,10 @@ function Accounts() {
         actionsVisibility="always"
         actions={(a) => (
           <>
-            <IconButton label="Editar" variant="ghost" onClick={() => setEditing(a)} size="icon-sm"><Icon name="edit" size={16} /></IconButton>
+            <IconButton label="Editar" variant="ghost" onClick={() => setEditing(a)} size="icon-sm"><Icon name="edit" /></IconButton>
             {!a.isDefault && (
               <IconButton label="Excluir" variant="ghost" onClick={async () => (await confirm({ title: `Excluir a conta "${a.name}"?`, message: 'Contas com lançamentos não podem ser excluídas; desative-as.', danger: true, confirmLabel: 'Excluir' })) && remove.mutate(a.id)} size="icon-sm">
-                <Icon name="delete" size={16} />
+                <Icon name="delete" />
               </IconButton>
             )}
           </>

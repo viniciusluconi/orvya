@@ -88,7 +88,7 @@ export function MultiSelectFilter({
       >
         {icon}
         {summary}
-        <ChevronDownIcon className="size-4!" aria-hidden="true" />
+        <ChevronDownIcon className="size-4.5!" aria-hidden="true" />
       </Button>
       <Popover variant="filter" anchor={anchor} id={id} open={open} onClose={close} trapFocus role="dialog" label={title}>
         {immediate ? (

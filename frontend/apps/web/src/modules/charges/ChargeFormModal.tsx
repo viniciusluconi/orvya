@@ -169,10 +169,10 @@ export function ChargeFormModal({ accountId, charge, template, onClose, onSaved,
 
         <Heading>Juros e multa</Heading>
         <FormRow>
-          <Field label="Juros ao mês" error={errors.interestPct} htmlFor="ch-interest" labelExtra={<IconButton label="Percentual de juros cobrado por mês de atraso, aplicado proporcionalmente aos dias." variant="ghost" size="icon-xs"><Icon name="info" size={14} /></IconButton>}>
+          <Field label="Juros ao mês" error={errors.interestPct} htmlFor="ch-interest" labelExtra={<IconButton label="Percentual de juros cobrado por mês de atraso, aplicado proporcionalmente aos dias." variant="ghost" size="icon-xs"><Icon name="info" /></IconButton>}>
             <PercentInput id="ch-interest" disabled={locked} value={interest} onChange={(v) => (clear('interestPct'), setInterest(v))} invalid={!!errors.interestPct} />
           </Field>
-          <Field label="Multa por atraso" htmlFor="ch-fine-type" labelExtra={<IconButton label="Valor cobrado uma única vez após o vencimento." variant="ghost" size="icon-xs"><Icon name="info" size={14} /></IconButton>}>
+          <Field label="Multa por atraso" htmlFor="ch-fine-type" labelExtra={<IconButton label="Valor cobrado uma única vez após o vencimento." variant="ghost" size="icon-xs"><Icon name="info" /></IconButton>}>
             <Select id="ch-fine-type" disabled={locked} value={fineType} onChange={(e) => (clear('fine.value'), setFineType(e.target.value))} options={caps.fixedFine ? ADJUST_TYPES : ADJUST_TYPES.filter((t) => t.value === 'PERCENTAGE')} />
           </Field>
           <Field label="Valor percentual da multa" error={fineType === 'PERCENTAGE' ? errors['fine.value'] : undefined} htmlFor="ch-fine-pct">
@@ -186,7 +186,7 @@ export function ChargeFormModal({ accountId, charge, template, onClose, onSaved,
         <Heading>Desconto</Heading>
         {carnet && <p className="m-0 text-sm text-muted-foreground">O carnê não aceita desconto para pagamento antecipado.</p>}
         <FormRow>
-          <Field label="Desconto" htmlFor="ch-disc-type" labelExtra={<IconButton label="Desconto concedido para pagamento até o prazo escolhido." variant="ghost" size="icon-xs"><Icon name="info" size={14} /></IconButton>}>
+          <Field label="Desconto" htmlFor="ch-disc-type" labelExtra={<IconButton label="Desconto concedido para pagamento até o prazo escolhido." variant="ghost" size="icon-xs"><Icon name="info" /></IconButton>}>
             <Select id="ch-disc-type" disabled={locked || carnet} value={discountType} onChange={(e) => (clear('discount.value'), setDiscountType(e.target.value))} options={ADJUST_TYPES} />
           </Field>
           <div className="max-md:hidden" />
@@ -196,7 +196,7 @@ export function ChargeFormModal({ accountId, charge, template, onClose, onSaved,
           <Field label="Valor fixo do desconto" error={discountType === 'FIXED' ? errors['discount.value'] : undefined} htmlFor="ch-disc-fixed">
             <MoneyInput id="ch-disc-fixed" value={discountType === 'FIXED' ? discount : '0'} onChange={(v) => (clear('discount.value'), setDiscount(v))} disabled={locked || carnet || discountType !== 'FIXED'} invalid={discountType === 'FIXED' && !!errors['discount.value']} />
           </Field>
-          <Field label="Prazo máximo do desconto" htmlFor="ch-disc-days" labelExtra={<IconButton label="Até quando o desconto vale, contado a partir do vencimento." variant="ghost" size="icon-xs"><Icon name="info" size={14} /></IconButton>}>
+          <Field label="Prazo máximo do desconto" htmlFor="ch-disc-days" labelExtra={<IconButton label="Até quando o desconto vale, contado a partir do vencimento." variant="ghost" size="icon-xs"><Icon name="info" /></IconButton>}>
             <Select id="ch-disc-days" value={discountDays} onChange={(e) => setDiscountDays(e.target.value)} options={DISCOUNT_DAYS} disabled={locked || carnet || !num(discount)} />
           </Field>
         </FormRow>
@@ -217,7 +217,7 @@ export function ChargeFormModal({ accountId, charge, template, onClose, onSaved,
           {caps.postalService && (
             <div className="flex items-center gap-1">
               <Checkbox checked={postal} onCheckedChange={(v) => setPostal(v === true)} label={<>Quero enviar esta cobrança via <strong>Correios</strong></>} />
-              <IconButton label={`O ${providerName} imprime e envia o boleto pelos Correios ao endereço do cliente, mediante tarifa. O cadastro do cliente precisa ter endereço completo.`} variant="ghost" size="icon-xs"><Icon name="help" size={14} /></IconButton>
+              <IconButton label={`O ${providerName} imprime e envia o boleto pelos Correios ao endereço do cliente, mediante tarifa. O cadastro do cliente precisa ter endereço completo.`} variant="ghost" size="icon-xs"><Icon name="help" /></IconButton>
             </div>
           )}
         </div>

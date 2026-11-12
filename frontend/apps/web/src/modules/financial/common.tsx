@@ -25,9 +25,9 @@ export const monthBounds = (ym: string) => {
 export function MonthNav({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
     <div className="inline-flex items-center gap-1 text-sm font-normal [&_strong]:min-w-40 [&_strong]:text-center [&_strong]:[font-weight:inherit]">
-      <IconButton label="Mês anterior" onClick={() => onChange(shiftMonth(value, -1))}><Icon name="chevron_left" size={18} /></IconButton>
+      <IconButton label="Mês anterior" onClick={() => onChange(shiftMonth(value, -1))}><Icon name="chevron_left" /></IconButton>
       <strong aria-live="polite">{monthLabel(value)}</strong>
-      <IconButton label="Próximo mês" onClick={() => onChange(shiftMonth(value, 1))}><Icon name="chevron_right" size={18} /></IconButton>
+      <IconButton label="Próximo mês" onClick={() => onChange(shiftMonth(value, 1))}><Icon name="chevron_right" /></IconButton>
     </div>
   );
 }

@@ -130,17 +130,17 @@ export function HearingSuggestionBadges({ origin, suggestions, onSelect }: { ori
               aria-label={`Sugestão: ${label}`}
               title={low ? 'Sugestão com baixa confiança: confira a data no andamento.' : undefined}
               onClick={() => onSelect ? onSelect(suggestion) : action.open(origin, suggestion)}>
-              <Icon name="event_available" size={14} className="shrink-0" aria-hidden />
+              <Icon name="event_available" size="xs" className="shrink-0" aria-hidden />
               <span>{label}</span>
             </button>
             <span className="flex items-center gap-0.5 border-l border-primary/20 py-0.5 pl-0.5 pr-1">
               <button type="button" className={thumb} disabled={busy} aria-pressed={suggestion.feedback === 'UP'}
                 aria-label="Sugestão correta" title="Sugestão correta" onClick={() => void feedback.vote(suggestion, 'UP')}>
-                <Icon name={suggestion.feedback === 'UP' ? 'thumb_up_filled' : 'thumb_up'} size={13} aria-hidden />
+                <Icon name={suggestion.feedback === 'UP' ? 'thumb_up_filled' : 'thumb_up'} size="xs" aria-hidden />
               </button>
               <button type="button" className={thumb} disabled={busy} aria-pressed={suggestion.feedback === 'DOWN'}
                 aria-label="Sugestão incorreta" title="Sugestão incorreta" onClick={() => void feedback.vote(suggestion, 'DOWN')}>
-                <Icon name={suggestion.feedback === 'DOWN' ? 'thumb_down_filled' : 'thumb_down'} size={13} aria-hidden />
+                <Icon name={suggestion.feedback === 'DOWN' ? 'thumb_down_filled' : 'thumb_down'} size="xs" aria-hidden />
               </button>
             </span>
           </div>

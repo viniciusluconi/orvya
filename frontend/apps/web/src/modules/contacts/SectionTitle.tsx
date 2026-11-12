@@ -4,7 +4,7 @@ import { SymbolIcon, type SemanticIconName } from '@orvya/ui/icons';
 export function SectionIcon({ icon }: { icon: SemanticIconName }) {
   return (
     <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
-      <SymbolIcon name={icon} size={18} />
+      <SymbolIcon name={icon} size="sm" />
     </span>
   );
 }

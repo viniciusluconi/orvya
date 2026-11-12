@@ -31,8 +31,8 @@ export function SearchControls({ search, canCreate, compact, onRemoved }: { sear
     const disabled = action.isPending || perms.readOnly || !canManageSearch(search) || (operation !== 'remove' && !canCreate);
     const onClick = () => operation === 'remove' ? void remove() : action.mutate(operation);
     return compact
-      ? <IconButton label={label} variant="ghost" size="icon-sm" disabled={disabled} onClick={onClick}><Icon name={icon} size={20} /></IconButton>
-      : <Button variant="outline" icon={<Icon name={icon} size={18} />} disabled={disabled} onClick={onClick}>{label}</Button>;
+      ? <IconButton label={label} variant="ghost" size="icon-sm" disabled={disabled} onClick={onClick}><Icon name={icon} /></IconButton>
+      : <Button variant="outline" icon={<Icon name={icon} />} disabled={disabled} onClick={onClick}>{label}</Button>;
   };
   if (search.mode === 'LINK') return null;
   return <div className="inline-flex flex-wrap items-center gap-1">

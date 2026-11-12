@@ -1,10 +1,10 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { RouterProvider } from 'react-router-dom';
+import { Link, RouterProvider } from 'react-router-dom';
 import { QueryClientProvider } from '@tanstack/react-query';
 import './styles/shadcn.css';
 import './styles/global.css';
-import { FeedbackProvider, draftRegistry } from '@orvya/ui';
+import { FeedbackProvider, LinkProvider, draftRegistry } from '@orvya/ui';
 import { errorMessage, setApiHandlers } from './lib/api';
 import { createAppQueryClient } from './lib/queryClient';
 import { router } from './app/router';
@@ -56,7 +56,10 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
       <FeedbackProvider errorMessage={errorMessage}>
-        <RouterProvider router={router} />
+        {/* Links do design system (voltar, indicadores, abas) navegam pelo roteador, sem recarregar a página. */}
+        <LinkProvider component={Link}>
+          <RouterProvider router={router} />
+        </LinkProvider>
       </FeedbackProvider>
     </QueryClientProvider>
   </React.StrictMode>,

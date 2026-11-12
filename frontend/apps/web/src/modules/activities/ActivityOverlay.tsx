@@ -242,9 +242,9 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
     const p = a.permissions;
     if (a.type === 'RECORD')
       return (
-        <div role="toolbar" aria-label="Ações do registro" className="grid w-full grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end">
-          <Button variant="outline" className="sm:mr-auto" icon={<Icon name="delete" size={16} />} disabled={!p.canDelete} onClick={remove}>Excluir</Button>
-          <Button variant="default" icon={<Icon name="edit" size={16} />} disabled={!p.canEdit} onClick={() => quickAdd('RECORD', { editId: a.id })}>Editar</Button>
+        <div role="toolbar" aria-label="Ações do registro" className="grid w-full grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end [&>:last-child:nth-child(odd)]:col-span-2">
+          <Button variant="outline" className="sm:mr-auto" icon={<Icon name="delete" />} disabled={!p.canDelete} onClick={remove}>Excluir</Button>
+          <Button variant="default" icon={<Icon name="edit" />} disabled={!p.canEdit} onClick={() => quickAdd('RECORD', { editId: a.id })}>Editar</Button>
         </div>
       );
     // Concluída ou cancelada: a ação é reabrir (a API devolve as duas para OPEN), como na lista de atividades.
@@ -255,12 +255,12 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
       if (input) onClose();
     };
     return (
-      <div role="toolbar" aria-label="Ações da atividade" className="grid w-full grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end">
-        <Button variant="outline" className="sm:mr-auto" icon={<Icon name="delete" size={16} />} disabled={!p.canDelete} onClick={remove}>Excluir</Button>
+      <div role="toolbar" aria-label="Ações da atividade" className="grid w-full grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end [&>:last-child:nth-child(odd)]:col-span-2">
+        <Button variant="outline" className="sm:mr-auto" icon={<Icon name="delete" />} disabled={!p.canDelete} onClick={remove}>Excluir</Button>
         <ActivityReminderButton activity={a} />
-        <Button variant="outline" icon={<Icon name="edit" size={16} />} disabled={!p.canEdit} onClick={() => quickAdd(a.type, { editId: a.id })}>Editar</Button>
-        {!done && <Button variant="outline" icon={<Icon name="close" size={16} />} disabled={!p.canComplete || run.isPending} onClick={() => void cancelCurrent(a)}>{`Cancelar ${TYPE_NOUN[a.type].noun}`}</Button>}
-        <Button variant="default" icon={<Icon name={done ? 'undo' : 'check'} size={16} />} disabled={!p.canComplete || run.isPending} onClick={() => void toggleDone()}>
+        <Button variant="outline" icon={<Icon name="edit" />} disabled={!p.canEdit} onClick={() => quickAdd(a.type, { editId: a.id })}>Editar</Button>
+        {!done && <Button variant="outline" icon={<Icon name="close" />} disabled={!p.canComplete || run.isPending} onClick={() => void cancelCurrent(a)}>{`Cancelar ${TYPE_NOUN[a.type].noun}`}</Button>}
+        <Button variant="default" icon={<Icon name={done ? 'undo' : 'check'} />} disabled={!p.canComplete || run.isPending} onClick={() => void toggleDone()}>
           {done ? 'Reabrir' : 'Concluir'}
         </Button>
       </div>
@@ -273,7 +273,7 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
                 align="end"
                 trigger={(tp) => (
                   <Button variant="ghost" aria-label="Mais ações" title="Mais ações" {...tp} size="icon-sm">
-                    <Icon name="more_vert" size={18} />
+                    <Icon name="more_vert" />
                   </Button>
                 )}
                 items={[
@@ -283,7 +283,7 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
             )}
   </> : undefined;
   const headerExtra = a && (a.recurrenceRule || a.breadcrumbs.length > 0) ? <div className="flex min-w-0 flex-col gap-1 text-sm text-muted-foreground">
-    {a.recurrenceRule && <span className="flex items-center gap-2"><Icon name="repeat" size={14} aria-label={RECURRENCE_LABEL[a.recurrenceRule as keyof typeof RECURRENCE_LABEL]} /></span>}
+    {a.recurrenceRule && <span className="flex items-center gap-2"><Icon name="repeat" size="xs" aria-label={RECURRENCE_LABEL[a.recurrenceRule as keyof typeof RECURRENCE_LABEL]} /></span>}
           {a.breadcrumbs.length > 0 && (
             <nav className="flex flex-wrap gap-x-2 gap-y-1 text-sm text-muted-foreground" aria-label="Vínculos">
               {a.breadcrumbs.map((b) => (
@@ -330,10 +330,10 @@ export function ScheduleButton({ value, onPick, compact, label }: { value: strin
     <>
       {compact ? (
         <IconButton ref={ref} label="Reagendar" onClick={() => setOpen((o) => !o)} size="icon-sm">
-          <Icon name="calendar_month" size={16} />
+          <Icon name="calendar_month" />
         </IconButton>
       ) : (
-        <Button ref={ref} variant="secondary" className={editableValueClass} aria-label={label ? "Reagendar" : "Agendar"} iconRight={<Icon name="calendar_month" size={16} />} onClick={() => setOpen((o) => !o)}>
+        <Button ref={ref} variant="secondary" className={editableValueClass} aria-label={label ? "Reagendar" : "Agendar"} iconRight={<Icon name="calendar_month" />} onClick={() => setOpen((o) => !o)}>
           {label ?? 'Agendar'}
         </Button>
       )}
@@ -372,10 +372,10 @@ export function ResponsibleEditor({ id, teamId, label, meId, onChange, disabled,
         disabled={disabled || members.isLoading}
         aria-label={icon ? `Alterar responsável (atual: ${label})` : compact ? `Trocar responsável ${avatarInitials(label, id === meId)} (atual: ${label})` : `Responsável: ${label}`}
       >
-        {icon && <Icon name="person_edit" size={16} />}
+        {icon && <Icon name="person_edit" />}
         {compact && !icon && <Avatar name={label} me={id === meId} decorative />}
         {!compact && label}
-        {!compact && !disabled && <Icon name="keyboard_arrow_down" size={14} />}
+        {!compact && !disabled && <Icon name="keyboard_arrow_down" />}
       </ShadButton></Tooltip>
     )} items={[
       ...(teamOptions.length ? [{ group: 'Usuários' }] : []),
@@ -387,7 +387,7 @@ export function ResponsibleEditor({ id, teamId, label, meId, onChange, disabled,
       ...(teamOptions.length ? [{ group: 'Equipes' }] : []),
       ...teamOptions.map((team) => ({
         label: `${team.name}${team.id === teamId ? ' · atual' : ''}`,
-        icon: <Icon name="group" size={16} />,
+        icon: <Icon name="group" />,
         disabled: team.id === teamId,
         onClick: () => onChange({ responsibleTeamId: team.id }),
       })),
@@ -396,17 +396,17 @@ export function ResponsibleEditor({ id, teamId, label, meId, onChange, disabled,
 }
 
 function PriorityEditor({ value, onChange, disabled }: { value: number; onChange: (v: number) => void; disabled?: boolean }) {
-  if (disabled) return <span className="inline-flex items-center gap-1"><PriorityFlag value={value} size={16} />{PRIORITY_LABEL[value] ?? PRIORITY_LABEL[0]}</span>;
+  if (disabled) return <span className="inline-flex items-center gap-1"><PriorityFlag value={value} size="sm" />{PRIORITY_LABEL[value] ?? PRIORITY_LABEL[0]}</span>;
   return (
     <Dropdown
       trigger={(tp) => (
         <ShadButton variant="secondary" {...tp} className={editableValueClass}>
-          <PriorityFlag value={value} size={16} />
+          <PriorityFlag value={value} size="sm" />
           {PRIORITY_LABEL[value] ?? PRIORITY_LABEL[0]}
-          <Icon name="keyboard_arrow_down" size={14} />
+          <Icon name="keyboard_arrow_down" />
         </ShadButton>
       )}
-      items={PRIORITY_LEVELS.map((v) => ({ label: PRIORITY_LABEL[v], icon: <PriorityFlag value={v} size={16} />, onClick: () => onChange(v), disabled: v === value }))}
+      items={PRIORITY_LEVELS.map((v) => ({ label: PRIORITY_LABEL[v], icon: <PriorityFlag value={v} size="sm" />, onClick: () => onChange(v), disabled: v === value }))}
     />
   );
 }
@@ -417,14 +417,14 @@ function SubActivities({ a, onOpen, onAddTask, onAddChecklist, onAddWorkflow, on
     <Dropdown
       align="end"
       trigger={(tp) => (
-        <Button variant="outline" size="sm" iconRight={<Icon name="keyboard_arrow_down" size={14} />} {...tp}>
+        <Button variant="outline" size="sm" iconRight={<Icon name="keyboard_arrow_down" />} {...tp}>
           Adicionar tarefa
         </Button>
       )}
       items={[
-        { label: 'Adicionar tarefa', icon: <Icon name="add" size={16} />, onClick: onAddTask },
-        { label: 'Adicionar checklist', icon: <Icon name="checklist" size={16} />, onClick: onAddChecklist },
-        { label: 'Adicionar workflows', icon: <Icon name="repeat" size={16} />, onClick: onAddWorkflow },
+        { label: 'Adicionar tarefa', icon: <Icon name="add" />, onClick: onAddTask },
+        { label: 'Adicionar checklist', icon: <Icon name="checklist" />, onClick: onAddChecklist },
+        { label: 'Adicionar workflows', icon: <Icon name="repeat" />, onClick: onAddWorkflow },
       ]}
     />
   );
@@ -450,7 +450,7 @@ function SubActivities({ a, onOpen, onAddTask, onAddChecklist, onAddWorkflow, on
           <span className={cn(c.overdue && c.status === 'OPEN' ? 'font-normal text-destructive' : 'muted', 'text-sm')}>{whenLabel(c)}</span>
           <div className="ml-auto flex flex-none items-center justify-end gap-0 [--list-action-compact:var(--space-2)]">
             <IconButton label={`${c.status !== 'OPEN' ? 'Reabrir' : 'Concluir'} ${c.title}`} variant="ghost" className="completion-action" disabled={!c.permissions.canComplete} onClick={() => onToggle(c.id, c.status !== 'OPEN')} size="icon-sm">
-              <Icon name="done_outline" size={16} className={c.status === 'DONE' ? 'text-success' : undefined} />
+              <Icon name="done_outline" className={c.status === 'DONE' ? 'text-success' : undefined} />
             </IconButton>
           </div>
           <ActivityResult activity={c} className="basis-full" />
@@ -489,7 +489,7 @@ function Checklists({ a, creating, setCreating }: { a: ActivityDetail; creating:
     <div className="stack-sm">
       {can && !creating && (
         <div className="row" style={{ justifyContent: 'flex-end' }}>
-          <Button variant="outline" size="sm" icon={<Icon name="add" size={14} />} onClick={() => setCreating(true)}>
+          <Button variant="outline" size="sm" icon={<Icon name="add" />} onClick={() => setCreating(true)}>
             Adicionar checklist
           </Button>
         </div>
@@ -551,7 +551,7 @@ function ChecklistCard({ activityId, c, can, onChanged, onDelete }: { activityId
         <span className="muted text-sm">{doneCount} de {c.items.length}</span>
         {can && (
           <IconButton label="Excluir checklist" variant="ghost" onClick={onDelete} size="icon-sm">
-            <Icon name="delete" size={16} />
+            <Icon name="delete" />
           </IconButton>
         )}
       </div>
@@ -575,7 +575,7 @@ function ChecklistCard({ activityId, c, can, onChanged, onDelete }: { activityId
           <span className="spacer" />
           {can && (
             <IconButton label="Remover item" aria-label={`Remover item ${i.text}`} variant="ghost" disabled={pending} onClick={() => save(c.items.filter((x) => x.id !== i.id))} size="icon-sm">
-              <Icon name="close" size={14} />
+              <Icon name="close" />
             </IconButton>
           )}
         </div>

@@ -229,7 +229,7 @@ function DocumentEditor({ kind: rawKind, context, onClose }: QuickAddProps) {
             <FileDrop files={files} onChange={(f) => (clear('files'), setFiles(f))} {...UPLOAD_LIMITS} label="Carregar documento — arraste os arquivos aqui ou clique para selecionar" />
           </Field>
         ) : (
-          <Field label="Substituir arquivo"><p className="row" style={{ margin: 0 }}><Icon name="description" size={16} /> {existing.data?.fileName}</p><FileDrop files={files} multiple={false} maxSize={UPLOAD_MAX_FILE_BYTES} onChange={setFiles} label="Arraste o novo arquivo aqui ou clique para substituir" /></Field>
+          <Field label="Substituir arquivo"><p className="row" style={{ margin: 0 }}><Icon name="description" size="sm" /> {existing.data?.fileName}</p><FileDrop files={files} multiple={false} maxSize={UPLOAD_MAX_FILE_BYTES} onChange={setFiles} label="Arraste o novo arquivo aqui ou clique para substituir" /></Field>
         )}
         {descField()}
         {linkFields}
@@ -297,10 +297,10 @@ function DocumentEditor({ kind: rawKind, context, onClose }: QuickAddProps) {
     footer = (
       <>
         {!editId && !savedId && (
-          <Button variant="outline" className="sm:mr-auto" icon={<Icon name="arrow_back" size={14} />} disabled={persisting} onClick={() => setStep(1)}>Voltar</Button>
+          <Button variant="outline" className="sm:mr-auto" icon={<Icon name="arrow_back" />} disabled={persisting} onClick={() => setStep(1)}>Voltar</Button>
         )}
-        <Button variant="outline" icon={<Icon name="download" size={14} />} disabled={persisting} onClick={() => download.mutate('pdf')} loading={download.isPending && download.variables === 'pdf'}>Baixar PDF</Button>
-        <Button variant="outline" icon={<Icon name="download" size={14} />} disabled={persisting} onClick={() => download.mutate('docx')} loading={download.isPending && download.variables === 'docx'}>Baixar DOCX</Button>
+        <Button variant="outline" icon={<Icon name="download" />} disabled={persisting} onClick={() => download.mutate('pdf')} loading={download.isPending && download.variables === 'pdf'}>Baixar PDF</Button>
+        <Button variant="outline" icon={<Icon name="download" />} disabled={persisting} onClick={() => download.mutate('docx')} loading={download.isPending && download.variables === 'docx'}>Baixar DOCX</Button>
         <Button variant="outline" onClick={requestClose}>Cancelar</Button>
         <Button variant="default" disabled={persisting} onClick={() => saveStandard.mutate()} loading={saveStandard.isPending}>Salvar</Button>
       </>

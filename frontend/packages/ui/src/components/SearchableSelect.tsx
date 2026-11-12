@@ -140,7 +140,7 @@ export const SearchableSelect = forwardRef<HTMLSelectElement, SearchableSelectPr
         value={selected && selected.value !== '' ? selected.label : ''}
         readOnly
         placeholder={placeholder ?? 'Selecione'}
-        icon={<ChevronDownIcon className="size-4!" aria-hidden="true" />}
+        icon={<ChevronDownIcon className="size-4.5!" aria-hidden="true" />}
         iconLabel={open ? 'Fechar opções' : 'Mostrar opções'}
         onIconClick={disabled ? undefined : () => { show(!open); input.current?.focus(); }}
         onClick={() => { if (!open) show(true); }}
@@ -165,7 +165,7 @@ export const SearchableSelect = forwardRef<HTMLSelectElement, SearchableSelectPr
               data-field-create=""
               className="cursor-pointer rounded-none bg-accent text-accent-foreground data-selected:bg-muted data-selected:text-accent-foreground [&_:is(svg,[data-symbol])]:text-accent-foreground!"
               onMouseDown={(event) => event.preventDefault()} onSelect={() => void create()}>
-              <PlusIcon className="size-3.5!" aria-hidden="true" />
+              <PlusIcon className="size-4.5!" aria-hidden="true" />
               <span className="min-w-0 break-words">{creating ? 'Cadastrando…' : <>{createLabel}{!items.length && query.trim() ? <> “{query.trim()}”</> : null}</>}</span>
             </CommandItem></div>}
           </CommandList>

@@ -160,9 +160,9 @@ export default function DocumentsPage() {
         <AddActionButton text="Novo documento" {...p} />
       )}
       items={[
-        { label: 'Documento (arquivo)', icon: <Icon name="description" size={16} />, onClick: () => quickAdd('DOCUMENT_FILE') },
-        { label: 'Link', icon: <Icon name="link" size={16} />, onClick: () => quickAdd('DOCUMENT_LINK') },
-        { label: 'Gerar documento', icon: <Icon name="edit_document" size={16} />, onClick: () => quickAdd('DOCUMENT_STANDARD') },
+        { label: 'Documento (arquivo)', icon: <Icon name="description" />, onClick: () => quickAdd('DOCUMENT_FILE') },
+        { label: 'Link', icon: <Icon name="link" />, onClick: () => quickAdd('DOCUMENT_LINK') },
+        { label: 'Gerar documento', icon: <Icon name="edit_document" />, onClick: () => quickAdd('DOCUMENT_STANDARD') },
       ]}
     />
   );
@@ -175,7 +175,7 @@ export default function DocumentsPage() {
         title="Documentos"
         actions={
           <>
-            <Button variant="outline" icon={<Icon name="dashboard_customize" size={16} />} onClick={() => navigate('/app/documents/templates')}>
+            <Button variant="outline" icon={<Icon name="dashboard_customize" />} onClick={() => navigate('/app/documents/templates')}>
               Modelos de documentos
             </Button>
             {addMenu}
@@ -232,13 +232,13 @@ export default function DocumentsPage() {
             selectingAll={allResults.loading}
             disabled={batch.isPending || downloading || perms.readOnly}
             actions={[
-              { label: 'Baixar arquivos', icon: <Icon name="download" size={16} />, onClick: () => void downloadSelected() },
-              { label: 'Alterar responsável', icon: <Icon name="person" size={16} />, onClick: () => { setBatchResponsible(''); setResponsibleModal(true); } },
+              { label: 'Baixar arquivos', icon: <Icon name="download" />, onClick: () => void downloadSelected() },
+              { label: 'Alterar responsável', icon: <Icon name="person" />, onClick: () => { setBatchResponsible(''); setResponsibleModal(true); } },
 
-              { label: 'Compartilhar com clientes', icon: <Icon name="share" size={16} />, onClick: () => batch.mutate('SHARE') },
-              { label: 'Ocultar dos clientes', icon: <Icon name="visibility_off" size={16} />, onClick: () => batch.mutate('UNSHARE') },
+              { label: 'Compartilhar com clientes', icon: <Icon name="share" />, onClick: () => batch.mutate('SHARE') },
+              { label: 'Ocultar dos clientes', icon: <Icon name="visibility_off" />, onClick: () => batch.mutate('UNSHARE') },
               { separator: true },
-              { label: 'Excluir', icon: <Icon name="delete" size={16} />, danger: true, onClick: async () => { if (await confirm({ title: `Excluir ${selected.length} documento(s)?`, message: 'Os documentos selecionados serão excluídos. Esta ação não pode ser desfeita.', danger: true, confirmLabel: 'Excluir' })) batch.mutate('DELETE'); } },
+              { label: 'Excluir', icon: <Icon name="delete" />, danger: true, onClick: async () => { if (await confirm({ title: `Excluir ${selected.length} documento(s)?`, message: 'Os documentos selecionados serão excluídos. Esta ação não pode ser desfeita.', danger: true, confirmLabel: 'Excluir' })) batch.mutate('DELETE'); } },
             ]}
           />
           <DocumentList

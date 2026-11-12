@@ -55,7 +55,7 @@ export default function SecurityTab() {
           <Button
             variant="destructive"
             size="sm"
-            icon={<Icon name="logout" size={14} />}
+            icon={<Icon name="logout" />}
             disabled={rows.filter((r) => !r.current).length === 0}
             loading={logoutAll.isPending}
             onClick={async () => {

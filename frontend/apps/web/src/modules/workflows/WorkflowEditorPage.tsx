@@ -172,7 +172,7 @@ export default function WorkflowEditorPage() {
             title="Atividades"
             action={
               !editing && (
-                <Button variant="outline" size="sm" icon={<Icon name="add" size={14} />} onClick={() => setEditing(emptyStep())}>
+                <Button variant="outline" size="sm" icon={<Icon name="add" />} onClick={() => setEditing(emptyStep())}>
                   Adicionar atividade
                 </Button>
               )
@@ -247,7 +247,7 @@ function SortableStep({ st, index, date, error, responsibleName, onEdit, onRemov
   return (
     <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={cn('flex items-center gap-2 rounded-md border border-border bg-background p-3', isDragging && 'relative z-[1] opacity-90 shadow-none', error && 'border-destructive')}>
       <ShadButton variant="ghost" size="icon-xs" className="cursor-grab" aria-label={`Reordenar atividade ${index + 1}`} {...attributes} {...listeners}>
-        <Icon name="drag_indicator" size={16} />
+        <Icon name="drag_indicator" />
       </ShadButton>
       <span className="inline-flex size-6 flex-none items-center justify-center rounded-full bg-accent text-sm font-normal text-primary-text">{index + 1}</span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -259,10 +259,10 @@ function SortableStep({ st, index, date, error, responsibleName, onEdit, onRemov
       {date && <Tooltip content="Data simulada"><span className="rounded-sm bg-accent px-2 py-0.5 text-sm font-normal text-primary-text">{date.split('-').reverse().join('/')}</span></Tooltip>}
       <div className="list-actions">
         <IconButton label="Editar atividade" variant="ghost" onClick={onEdit} size="icon-sm">
-          <Icon name="edit" size={16} />
+          <Icon name="edit" />
         </IconButton>
         <IconButton label="Remover atividade" variant="ghost" onClick={onRemove} size="icon-sm">
-          <Icon name="delete" size={16} />
+          <Icon name="delete" />
         </IconButton>
       </div>
     </li>

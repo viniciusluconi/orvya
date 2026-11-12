@@ -29,7 +29,7 @@ export type EditMatterGroup = (group: MatterEditGroup) => void;
 /** Ação dos cards: texto curto ("Editar"/"Adicionar"); o nome completo fica no rótulo acessível e na dica. */
 /** Ação de adicionar dentro das abas, no mesmo estilo de "Editar". Aceita as props do gatilho de um Dropdown. */
 export function AddAction({ children, ...props }: ComponentProps<typeof Button>) {
-  return <Button variant="ghost" size="sm" icon={<Icon name="add" size={16} />} {...props}>{children}</Button>;
+  return <Button variant="ghost" size="sm" icon={<Icon name="add" />} {...props}>{children}</Button>;
 }
 
 export function SectionAction({
@@ -47,7 +47,7 @@ export function SectionAction({
     <Button
       variant="ghost"
       size="sm"
-      icon={<Icon name={icon} size={16} />}
+      icon={<Icon name={icon} />}
       aria-label={label}
       title={label}
       onClick={onClick}
@@ -181,7 +181,7 @@ export function MatterDataCard({ matter: m, onEdit }: { matter: MatterDetail; on
         className="mt-3 h-auto p-0"
         aria-expanded={open}
         aria-controls={open ? detailsId : undefined}
-        iconRight={<Icon name={open ? 'keyboard_arrow_up' : 'keyboard_arrow_down'} size={16} />}
+        iconRight={<Icon name={open ? 'keyboard_arrow_up' : 'keyboard_arrow_down'} />}
         onClick={toggle}
       >
         {open ? 'Menos detalhes' : 'Mais detalhes'}

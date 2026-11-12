@@ -67,7 +67,7 @@ export default function OfficeTab() {
         title="Dados do escritório"
         action={
           <IconButton label="Editar dados do escritório" variant="ghost" onClick={() => setEditOffice(true)} disabled={!o} size="icon-sm">
-            <Icon name="edit" size={16} />
+            <Icon name="edit" />
           </IconButton>
         }
       >
@@ -94,7 +94,7 @@ export default function OfficeTab() {
         title="Dados do faturamento"
         action={
           <IconButton label="Editar dados do faturamento" variant="ghost" onClick={() => setEditBilling(true)} disabled={!b} size="icon-sm">
-            <Icon name="edit" size={16} />
+            <Icon name="edit" />
           </IconButton>
         }
       >

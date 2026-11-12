@@ -42,13 +42,13 @@ export function ChargesSummary({
           <Dropdown
             align="end"
             trigger={(p) => (
-              <Button variant="outline" icon={<Icon name="calendar_today" size={16} />} iconRight={<Icon name="keyboard_arrow_down" size={14} />} {...p}>
+              <Button variant="outline" icon={<Icon name="calendar_today" />} iconRight={<Icon name="keyboard_arrow_down" />} {...p}>
                 {PERIOD_LABEL[filters.period]}
               </Button>
             )}
             items={(Object.keys(PERIOD_LABEL) as ChargePeriod[]).map((period) => ({
               label: PERIOD_LABEL[period],
-              icon: <Icon name={period === filters.period ? 'check' : 'radio_button_unchecked'} size={16} />,
+              icon: <Icon name={period === filters.period ? 'check' : 'radio_button_unchecked'} />,
               onClick: () => onFilters({ ...filters, period }),
             }))}
           />
@@ -78,7 +78,7 @@ function GroupCard({ group, data, onOpen }: { group: ChargeGroup; data: ChargeSu
     <section className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-card p-4" aria-label={CHARGE_GROUP_LABEL[group]}>
       <div className="flex items-start justify-between gap-2">
         <h4 className="m-0 text-sm font-semibold">{CHARGE_GROUP_LABEL[group]}</h4>
-        <IconButton label={GROUP_HELP[group]} variant="ghost" size="icon-xs"><Icon name="info" size={16} /></IconButton>
+        <IconButton label={GROUP_HELP[group]} variant="ghost" size="icon-xs"><Icon name="info" /></IconButton>
       </div>
       <div>
         <div className={cn('text-2xl font-semibold tabular-nums', tone.text)}>{formatBRL(data.value)}</div>
@@ -91,14 +91,14 @@ function GroupCard({ group, data, onOpen }: { group: ChargeGroup; data: ChargeSu
       />
       <div className={cn('flex flex-col', !empty && tone.text)}>
         <button type="button" className={link} disabled={empty} onClick={onOpen}>
-          <Icon name="person" size={16} />
+          <Icon name="person" size="sm" />
           <span className="flex-1">{plural(data.customers, 'cliente', 'clientes')}</span>
-          <Icon name="chevron_right" size={16} />
+          <Icon name="chevron_right" size="sm" />
         </button>
         <button type="button" className={link} disabled={empty} onClick={onOpen}>
-          <Icon name="receipt_long" size={16} />
+          <Icon name="receipt_long" size="sm" />
           <span className="flex-1">{plural(data.count, 'cobrança', 'cobranças')}</span>
-          <Icon name="chevron_right" size={16} />
+          <Icon name="chevron_right" size="sm" />
         </button>
       </div>
     </section>

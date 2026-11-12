@@ -181,14 +181,14 @@ function UsersPane() {
         actions={(r) => (
           <>
             <IconButton label="Editar" variant="ghost" onClick={() => setModal(r)} size="icon-sm">
-              <Icon name="edit" size={16} />
+              <Icon name="edit" />
             </IconButton>
             {!r.isMe && <IconButton label="Excluir usuário" size="icon-sm" disabled={remove.isPending} onClick={async () => {
               if (await confirm({ title: 'Excluir usuário do escritório', message: `Excluir o vínculo de ${r.name} agora? O acesso será encerrado imediatamente. Os registros serão mantidos e as responsabilidades serão transferidas para um administrador. O acesso a outros escritórios será preservado.`, confirmLabel: 'Excluir usuário', danger: true })) remove.mutate(r.id);
-            }}><Icon name="delete" size={16} /></IconButton>}
+            }}><Icon name="delete" /></IconButton>}
             {(r.status === 'INVITED' || r.inviteCancelled) && (
               <IconButton loading={resend.isPending && resend.variables === r.id} label="Reenviar convite" variant="ghost" onClick={() => resend.mutate(r.id)} size="icon-sm">
-                <Icon name="send" size={16} />
+                <Icon name="send" />
               </IconButton>
             )}
             {r.status !== 'INACTIVE' && !r.isMe && (
@@ -200,12 +200,12 @@ function UsersPane() {
                     status.mutate({ id: r.id, status: 'INACTIVE' });
                 }} size="icon-sm"
               >
-                <Icon name="person_cancel" size={16} />
+                <Icon name="person_cancel" />
               </IconButton>
             )}
             {r.status === 'INACTIVE' && !r.inviteCancelled && (
               <IconButton label="Reativar" variant="ghost" onClick={() => status.mutate({ id: r.id, status: 'ACTIVE' })} size="icon-sm">
-                <Icon name="person_check" size={16} />
+                <Icon name="person_check" />
               </IconButton>
             )}
           </>
@@ -391,7 +391,7 @@ function ClientsPane() {
           <>
             {(r.status === 'INVITED' || r.inviteCancelled) && (
               <IconButton loading={resend.isPending && resend.variables === r.id} label="Reenviar convite" variant="ghost" onClick={() => resend.mutate(r.id)} size="icon-sm">
-                <Icon name="send" size={16} />
+                <Icon name="send" />
               </IconButton>
             )}
             {r.status !== 'INACTIVE' ? (
@@ -403,11 +403,11 @@ function ClientsPane() {
                     status.mutate({ id: r.id, status: 'INACTIVE' });
                 }} size="icon-sm"
               >
-                <Icon name="person_cancel" size={16} />
+                <Icon name="person_cancel" />
               </IconButton>
             ) : (
               <IconButton loading={status.isPending && status.variables?.id === r.id} label="Reativar acesso" variant="ghost" onClick={() => status.mutate({ id: r.id, status: 'ACTIVE' })} size="icon-sm">
-                <Icon name="person_check" size={16} />
+                <Icon name="person_check" />
               </IconButton>
             )}
           </>

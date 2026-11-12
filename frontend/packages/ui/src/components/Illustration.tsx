@@ -1,7 +1,8 @@
 import {
   BadgeDollarSign, Banknote, Bell, Calculator, ChartColumn, CircleAlert, CircleCheck, CirclePlay, Contact, Download, FileText, Folder,
   Funnel, History, Inbox, Landmark, ListChecks, Lock, MessageSquareText, MessagesSquare, Monitor, Newspaper, Paperclip, ReceiptText,
-  Search, Server, Settings, ShieldCheck, Sparkles, SquareKanban, Tag, Users, Wallet, Workflow, CalendarDays, CircleHelp, type AppIcon,
+  Search, Server, Settings, ShieldCheck, Sparkles, SquareKanban, Tag, Users, Wallet, Workflow, CalendarDays, CircleHelp, ICON_SIZES,
+  type AppIcon, type IconSize,
 } from '@orvya/ui/icons';
 import { IllustrationArt, type IllustrationName } from './illustrations';
 import {
@@ -57,14 +58,21 @@ const symbols: Record<IllustrationName, AppIcon> = {
   videos: CirclePlay,
 };
 
+/** Maior degrau da escala de ícones que cabe em `size` (a partir de 16 px, o menor legível). */
+function iconStep(size: number): IconSize {
+  const steps = Object.entries(ICON_SIZES) as [IconSize, number][];
+  return steps.reduce<IconSize>((best, [step, px]) => (px <= size ? step : best), 'xs');
+}
+
 /**
  * Ilustração do lugar (estados vazios, suporte, avisos): cena própria em SVG, igual para todas as pessoas, nas cores da
- * paleta e do tema. Altura `size` e largura 1,5 × `size`; até 40 px vira o ícone correspondente.
+ * paleta e do tema. Altura `size` e largura 1,5 × `size`; até 40 px vira o ícone correspondente, no maior degrau da
+ * escala de ícones que cabe na altura.
  */
 export function Illustration({ name, size = 160 }: { name: IllustrationName; size?: number }) {
   if (size > 40) return <IllustrationArt name={name} width={Math.round(size * 1.5)} height={size} />;
   const Glyph = symbols[name] ?? symbols.empty;
-  return <Glyph aria-hidden size={Math.min(size, 32)} />;
+  return <Glyph aria-hidden size={iconStep(size)} />;
 }
 
 /**

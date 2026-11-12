@@ -31,15 +31,15 @@ const emptyTitle = (tab: TabKey, status: ReadStatus) => {
 };
 
 const ICON: Record<AlertCategory, ReactNode> = {
-  PUBLICATION: <Icon name="description" size={18} />,
-  MOVEMENT: <Icon name="trending_up" size={18} />,
-  LAWSUIT: <Icon name="folder" size={18} />,
-  TASK: <Icon name="checklist" size={18} />,
-  CALENDAR: <Icon name="calendar_month" size={18} />,
-  FINANCIAL: <Icon name="paid" size={18} />,
-  CUSTOMER_PORTAL: <Icon name="group" size={18} />,
-  INTEGRATION: <Icon name="power" size={18} />,
-  OTHER: <Icon name="notifications" size={18} />,
+  PUBLICATION: <Icon name="description" size="md" />,
+  MOVEMENT: <Icon name="trending_up" size="md" />,
+  LAWSUIT: <Icon name="folder" size="md" />,
+  TASK: <Icon name="checklist" size="md" />,
+  CALENDAR: <Icon name="calendar_month" size="md" />,
+  FINANCIAL: <Icon name="paid" size="md" />,
+  CUSTOMER_PORTAL: <Icon name="group" size="md" />,
+  INTEGRATION: <Icon name="power" size="md" />,
+  OTHER: <Icon name="notifications" size="md" />,
 };
 const ORDER: AlertCategory[] = ['PUBLICATION', 'MOVEMENT', 'LAWSUIT', 'TASK', 'CALENDAR', 'FINANCIAL', 'CUSTOMER_PORTAL', 'INTEGRATION', 'OTHER'];
 
@@ -109,11 +109,11 @@ export default function AlertsPage() {
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <Segmented<ReadStatus> ariaLabel="Filtrar por leitura" value={status} onChange={setStatus} options={[{ value: 'UNREAD', label: 'Não lidas' }, { value: 'READ', label: 'Lidas' }]} />
         {status === 'UNREAD' ? (
-          <Button variant="secondary" icon={<Icon name="done_outline" size={16} />} disabled={!q.data?.total || busy} onClick={() => run(() => api.post('/alerts/read-all', tabFilter), 'Notificações marcadas como lidas.', 'Marcando notificações como lidas…')}>
+          <Button variant="secondary" icon={<Icon name="done_outline" />} disabled={!q.data?.total || busy} onClick={() => run(() => api.post('/alerts/read-all', tabFilter), 'Notificações marcadas como lidas.', 'Marcando notificações como lidas…')}>
             Marcar todas como lidas
           </Button>
         ) : (
-          <Button variant="secondary" icon={<Icon name="mail" size={16} />} disabled={!q.data?.total || busy} onClick={() => run(() => api.post('/alerts/unread-all', tabFilter), 'Notificações marcadas como não lidas.', 'Marcando notificações como não lidas…')}>
+          <Button variant="secondary" icon={<Icon name="mail" />} disabled={!q.data?.total || busy} onClick={() => run(() => api.post('/alerts/unread-all', tabFilter), 'Notificações marcadas como não lidas.', 'Marcando notificações como não lidas…')}>
             Marcar todas como não lidas
           </Button>
         )}
@@ -128,9 +128,10 @@ export default function AlertsPage() {
           <div className="mb-3">{selection.pageCheckbox}</div>
           <ul className="m-0 list-none border-t border-border p-0">
             {items.map((a) => (
-              <li key={a.id} data-unread={!a.readAt || undefined} className={cn('group/alert flex min-h-[var(--size-table-row-h)] min-w-0 items-start gap-3 border-b border-border px-[var(--size-list-inset)] py-3 hover:bg-list-hover', !a.readAt && 'bg-list-selected')}>
+              <li key={a.id} data-unread={!a.readAt || undefined} className={cn('group/alert flex min-h-[var(--size-table-row-h)] min-w-0 items-start gap-3 border-b border-border px-[var(--size-list-inset)] py-3 hover:bg-list-hover max-sm:px-3', !a.readAt && 'bg-list-selected')}>
                 <div className="pt-2"><Checkbox aria-label={`Selecionar ${a.title}`} checked={selection.selected.includes(a.id)} disabled={selection.busy} onCheckedChange={checked => selection.toggle(a, checked === true)} /></div>
-                <span className="inline-flex size-9 flex-none items-center justify-center rounded-full bg-muted text-muted-foreground group-data-[unread]/alert:bg-accent group-data-[unread]/alert:text-primary-text" aria-hidden>{ICON[a.category] ?? ICON.OTHER}</span>
+                {/* Ícone só decorativo (a categoria aparece no texto): no celular sai para o texto ganhar largura. */}
+                <span className="inline-flex size-9 flex-none items-center justify-center rounded-full bg-muted text-muted-foreground group-data-[unread]/alert:bg-accent group-data-[unread]/alert:text-primary-text max-sm:hidden" aria-hidden>{ICON[a.category] ?? ICON.OTHER}</span>
                 <div className="min-w-0 flex-1">
                 <ShadButton variant="ghost" className="h-auto w-full min-w-0 flex-1 flex-col items-stretch justify-start gap-1 px-1 py-0 text-left whitespace-normal hover:bg-transparent" onClick={() => openAlert(a)}>
                   <span className="inline-flex min-w-0 flex-wrap items-center gap-2 text-sm [overflow-wrap:anywhere] text-foreground group-data-[unread]/alert:font-semibold">
@@ -147,10 +148,10 @@ export default function AlertsPage() {
                 </div>
                 <div className="list-actions pointer-events-none flex-none translate-x-2 opacity-0 group-hover/alert:pointer-events-auto group-hover/alert:translate-x-0 group-hover/alert:opacity-100 group-focus-within/alert:pointer-events-auto group-focus-within/alert:translate-x-0 group-focus-within/alert:opacity-100 max-md:pointer-events-auto max-md:translate-x-0 max-md:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:translate-x-0 pointer-coarse:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:translate-x-0 [@media(hover:none)]:opacity-100">
                   <IconButton label={a.important ? 'Remover dos importantes' : 'Marcar como importante'} variant="ghost" disabled={busy} onClick={() => run(() => api.patch(`/alerts/${a.id}/important`, { important: !a.important }))} size="icon-sm">
-                    <Icon name="priority_high" size={16} className={a.important ? 'text-destructive' : undefined} />
+                    <Icon name="priority_high" className={a.important ? 'text-destructive' : undefined} />
                   </IconButton>
                    <IconButton label={a.readAt ? 'Marcar como não lida' : 'Marcar como lida'} variant="ghost" disabled={busy} onClick={() => run(() => api.post(`/alerts/${a.id}/${a.readAt ? 'unread' : 'read'}`, { createdAt: a.createdAt }))} size="icon-sm">
-                    {a.readAt ? <Icon name="mail" size={16} /> : <Icon name="drafts" size={16} />}
+                    {a.readAt ? <Icon name="mail" /> : <Icon name="drafts" />}
                   </IconButton>
                 </div>
               </li>

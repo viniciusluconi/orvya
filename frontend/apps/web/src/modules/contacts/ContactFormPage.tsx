@@ -611,7 +611,7 @@ function AccordionSection({ title, icon, submitCount, children }: { title: strin
           <CollapsibleTrigger className="group/section flex w-full items-center gap-2.5 rounded-md text-left text-base font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/30">
             <SectionIcon icon={icon} />
             <span className="min-w-0 flex-1">{title}</span>
-            <ChevronDownIcon size={18} className="shrink-0 text-muted-foreground transition-transform group-hover/section:text-foreground group-data-[state=open]/section:rotate-180 motion-reduce:transition-none" />
+            <ChevronDownIcon size="sm" className="shrink-0 text-muted-foreground transition-transform group-hover/section:text-foreground group-data-[state=open]/section:rotate-180 motion-reduce:transition-none" />
           </CollapsibleTrigger>
         </h2>
         <CollapsibleContent ref={content} forceMount className="flex flex-col gap-4 data-[state=closed]:hidden">

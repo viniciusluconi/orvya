@@ -9,7 +9,7 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePagedQuery } from '@/lib/usePagedQuery';
-import { Icon, Badge, EmptyState, IconButton, Pagination, Select, Sub, TableCount, useConfirm, useToast, COLUMN_WIDTH } from '@orvya/ui';
+import { Icon, Badge, EmptyState, FilterButton, FilterChips, IconButton, Pagination, Sub, TableCount, useConfirm, useToast, COLUMN_WIDTH, type FilterGroup } from '@orvya/ui';
 import { formatBRL } from '@orvya/shared';
 import { useQuickAdd } from '@/app/quickAdd';
 import { api, errorMessage } from '@/lib/api';
@@ -58,6 +58,22 @@ export default function EntriesTab() {
     queryFn: (page, signal) => api.get<EntriesPage>('/financial/entries', { ...filters, ...page }, { signal }),
   });
   const refresh = () => qc.invalidateQueries({ queryKey: ['financial'] });
+  // Os filtros da página num só botão (`FilterButton`), aplicados juntos e mostrados como etiquetas removíveis.
+  const filterGroups: FilterGroup[] = [
+    { key: 'accountId', title: 'Conta', allLabel: 'Todas as contas', options: (accounts.data ?? []).map((a) => ({ value: a.id, label: a.name })) },
+    { key: 'categoryId', title: 'Categoria', allLabel: 'Todas as categorias', options: (categories.data?.items ?? []).flatMap((c) => [{ value: c.id, label: c.name }, ...(c.children ?? []).map((k) => ({ value: k.id, label: `${c.name} › ${k.name}` }))]) },
+    { key: 'costCenterId', title: 'Centro de custo', allLabel: 'Todos os centros de custo', options: (centers.data ?? []).map((c) => ({ value: c.id, label: c.name })) },
+    { key: 'direction', title: 'Tipo', allLabel: 'Entradas e saídas', options: [{ value: 'IN', label: 'Entradas' }, { value: 'OUT', label: 'Saídas' }] },
+    { key: 'status', title: 'Situação', allLabel: 'Todas as situações', options: [{ value: 'pending', label: 'A receber / a pagar' }, { value: 'overdue', label: 'Vencidas' }, { value: 'settled', label: 'Recebidas / pagas' }] },
+  ];
+  const filterValues = { accountId, categoryId, costCenterId, direction, status };
+  const applyFilters = (next: Record<string, string | undefined>) => {
+    setAccountId(next.accountId ?? '');
+    setCategoryId(next.categoryId ?? '');
+    setCostCenterId(next.costCenterId ?? '');
+    setDirection(next.direction ?? '');
+    setStatus(next.status ?? '');
+  };
 
   const settle = useMutation({
     mutationFn: (v: { id: string; date: string; accountId: string | null }) => api.post(`/financial/entries/${v.id}/settle`, { date: v.date, accountId: v.accountId }),
@@ -108,13 +124,10 @@ export default function EntriesTab() {
     <div className="stack-sm">
       <div className={financialFilterBar}>
         <MonthNav value={month} onChange={setMonth} />
-        <Select aria-label="Conta" value={accountId} onChange={(e) => setAccountId(e.target.value)} options={[{ value: '', label: 'Todas as contas' }, ...(accounts.data ?? []).map((a) => ({ value: a.id, label: a.name }))]} />
-        <Select aria-label="Categoria" value={categoryId} onChange={(e) => setCategoryId(e.target.value)} options={[{ value: '', label: 'Todas as categorias' }, ...(categories.data?.items ?? []).flatMap((c) => [{ value: c.id, label: c.name }, ...(c.children ?? []).map((k) => ({ value: k.id, label: `   ${k.name}` }))])]} />
-        <Select aria-label="Centro de custo" value={costCenterId} onChange={(e) => setCostCenterId(e.target.value)} options={[{ value: '', label: 'Todos os centros de custo' }, ...(centers.data ?? []).map((c) => ({ value: c.id, label: c.name }))]} />
-        <Select aria-label="Tipo" value={direction} onChange={(e) => setDirection(e.target.value)} options={[{ value: '', label: 'Entradas e saídas' }, { value: 'IN', label: 'Entradas' }, { value: 'OUT', label: 'Saídas' }]} />
-        <Select aria-label="Situação" value={status} onChange={(e) => setStatus(e.target.value)} options={[{ value: '', label: 'Todas as situações' }, { value: 'pending', label: 'A receber / a pagar' }, { value: 'overdue', label: 'Vencidas' }, { value: 'settled', label: 'Recebidas / pagas' }]} />
+        <FilterButton title="Filtros dos lançamentos" groups={filterGroups} value={filterValues} onApply={applyFilters} />
         <SearchBox inputLabel="Buscar lançamentos" value={q} onChange={(value) => setQ(value)} />
       </div>
+      <FilterChips groups={filterGroups} value={filterValues} onRemove={(key) => applyFilters({ ...filterValues, [key]: '' })} />
       {first && (
         <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 sm:grid-cols-2 lg:grid-cols-4" aria-label="Totais do período">
           {accounts.isError ? (
@@ -172,12 +185,12 @@ export default function EntriesTab() {
           { key: 'due', header: 'Vencimento', width: COLUMN_WIDTH.date, render: (e) => <>{date(e.dueDate)}{e.settled && e.settledAt && e.settledAt !== e.dueDate && <Sub>{e.direction === 'IN' ? 'Recebida' : 'Paga'} em {date(e.settledAt)}</Sub>}</> },
           {
             key: 'desc',
-            header: 'Descrição', 
+            header: 'Descrição',
             render: (e) => (
               <>
                 <span className="row" style={{ gap: 'var(--space-2)' }}>
-                  {e.isTransfer && <Icon name="swap_horiz" size={14} aria-label="Transferência" />}
-                  {e.recurrenceGroupId && <Icon name="repeat" size={14} aria-label="Lançamento mensal" />}
+                  {e.isTransfer && <Icon name="swap_horiz" size="xs" aria-label="Transferência" />}
+                  {e.recurrenceGroupId && <Icon name="repeat" size="xs" aria-label="Lançamento mensal" />}
                   {e.description}
                 </span>
                 <Sub>{[e.bill ? `Fatura nº ${e.bill.number}` : null, e.documentNumber ? `Doc. ${e.documentNumber}` : null, e.costCenter?.name].filter(Boolean).join(' · ')}</Sub>
@@ -201,11 +214,11 @@ export default function EntriesTab() {
         ]}
         actions={(e) => (
           <>
-            {chargeFromRecord(e) && <IconButton label="Ver cobrança" variant="ghost" onClick={() => setCharge(chargeFromRecord(e))} size="icon-sm"><Icon name="receipt_long" size={16} /></IconButton>}
-            {!e.isTransfer && !e.settled && <IconButton label={e.direction === 'IN' ? 'Marcar como recebida' : 'Marcar como paga'} variant="ghost" className="completion-action" onClick={() => setSettling(e)} size="icon-sm"><Icon name="done_outline" size={16} /></IconButton>}
-            {!e.isTransfer && e.settled && <IconButton label="Desfazer baixa" variant="ghost" onClick={async () => { if (await confirm({ title: 'Desfazer baixa deste lançamento?', message: 'O lançamento voltará a ficar em aberto. O saldo da conta será recalculado; esta ação não estorna um pagamento no provedor.', confirmLabel: 'Desfazer baixa' })) unsettle.mutate(e.id); }} size="icon-sm"><Icon name="restart_alt" size={16} /></IconButton>}
-            {!e.isTransfer && <IconButton label="Editar" variant="ghost" onClick={() => quickAdd(e.direction === 'IN' ? 'FINANCIAL_IN' : 'FINANCIAL_OUT', { editId: e.id })} size="icon-sm"><Icon name="edit" size={16} /></IconButton>}
-            <IconButton label="Excluir" variant="ghost" onClick={() => askDelete(e)} size="icon-sm"><Icon name="delete" size={16} /></IconButton>
+            {chargeFromRecord(e) && <IconButton label="Ver cobrança" variant="ghost" onClick={() => setCharge(chargeFromRecord(e))} size="icon-sm"><Icon name="receipt_long" /></IconButton>}
+            {!e.isTransfer && !e.settled && <IconButton label={e.direction === 'IN' ? 'Marcar como recebida' : 'Marcar como paga'} variant="ghost" className="completion-action" onClick={() => setSettling(e)} size="icon-sm"><Icon name="done_outline" /></IconButton>}
+            {!e.isTransfer && e.settled && <IconButton label="Desfazer baixa" variant="ghost" onClick={async () => { if (await confirm({ title: 'Desfazer baixa deste lançamento?', message: 'O lançamento voltará a ficar em aberto. O saldo da conta será recalculado; esta ação não estorna um pagamento no provedor.', confirmLabel: 'Desfazer baixa' })) unsettle.mutate(e.id); }} size="icon-sm"><Icon name="restart_alt" /></IconButton>}
+            {!e.isTransfer && <IconButton label="Editar" variant="ghost" onClick={() => quickAdd(e.direction === 'IN' ? 'FINANCIAL_IN' : 'FINANCIAL_OUT', { editId: e.id })} size="icon-sm"><Icon name="edit" /></IconButton>}
+            <IconButton label="Excluir" variant="ghost" onClick={() => askDelete(e)} size="icon-sm"><Icon name="delete" /></IconButton>
           </>
         )}
         empty={<EmptyState compact illustration="filter" title="Nenhum lançamento encontrado" description="Verifique os filtros selecionados." />}
@@ -227,4 +240,3 @@ export default function EntriesTab() {
     </div>
   );
 }
-

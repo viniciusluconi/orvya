@@ -59,8 +59,8 @@ export function MatterRelationships({
               <Button
                 variant="ghost"
                 size="sm"
-                icon={<Icon name="add" size={16} />}
-                iconRight={<Icon name="keyboard_arrow_down" size={14} />}
+                icon={<Icon name="add" />}
+                iconRight={<Icon name="keyboard_arrow_down" />}
                 aria-label="Adicionar processo relacionado"
                 {...p}
               >

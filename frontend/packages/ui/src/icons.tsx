@@ -1,27 +1,50 @@
 import { forwardRef, type CSSProperties, type HTMLAttributes } from 'react';
 import { cn } from './lib/utils';
-import { FILLED_ICONS, ICON_STROKE, ICON_STROKE_BY_NAME, LUCIDE_ICONS, type SemanticIconName } from './lucide-map';
-export type { SemanticIconName };
-export interface AppIconProps extends Omit<HTMLAttributes<HTMLSpanElement>, 'children'> {
-  size?: number | string;
-  /** Estado selecionado: o mesmo desenho preenchido (ex.: estrela). */
+import { MATERIAL_SYMBOLS, MATERIAL_SYMBOLS_FILLED, type MaterialSymbolName } from './material-symbols';
+/** Nome de um símbolo do catálogo do app (Material Symbols Rounded). */
+export type SemanticIconName = MaterialSymbolName;
+/**
+ * Escala única dos ícones, pelos tokens `--icon-*` (packages/tokens), escolhida pelo papel do ícone:
+ * - `xs` 16 px: junto de texto de 12–13 px (badges, legendas, metadados, ordenação de tabela, botões xs);
+ * - `sm` 18 px: junto de texto de 14 px (botões com texto, menus, campos, abas, linhas de lista); é o padrão;
+ * - `md` 20 px: ícone sozinho (botões só de ícone, menu lateral, cabeçalho), a lupa que identifica os campos de busca e
+ *   o status de avisos e toasts;
+ * - `lg` 24 px: destaque (blocos de recurso de 40 px, botões icon-lg, menu lateral recuado);
+ * - `xl` 32 px e `2xl` 40 px: ilustrações mínimas e estados vazios compactos.
+ * O catálogo usa o tamanho óptico 24, o padrão do Material, de glifo e traço encorpados; abaixo de 16 px o desenho perde
+ * a leitura, por isso não há degrau menor.
+ */
+export const ICON_SIZES = { xs: 16, sm: 18, md: 20, lg: 24, xl: 32, '2xl': 40 } as const;
+export type IconSize = keyof typeof ICON_SIZES;
+// Sem `color`: o atributo HTML não pinta o SVG (a cor vem de currentColor, por classe como text-muted-foreground).
+export interface AppIconProps extends Omit<HTMLAttributes<HTMLSpanElement>, 'children' | 'color'> {
+  /**
+   * Degrau da escala. Sem `size`, o ícone segue o contexto (botões, menus, campos e o menu lateral definem o tamanho dos
+   * seus ícones) ou usa `sm`; `100%` preenche um contêiner já dimensionado.
+   */
+  size?: IconSize | '100%';
+  /** Variante preenchida (FILL 1) do mesmo símbolo: estado selecionado (estrela, item ativo do menu) e ícones de status. */
   filled?: boolean;
-  /** Traço na grade de 24; o padrão é ICON_STROKE (1,75). Use valores maiores só em ícones muito pequenos. */
-  strokeWidth?: number;
 }
 
-const missingIcons = new Set<string>();
+const warned = new Set<string>();
+function warnOnce(message: string) {
+  if (warned.has(message)) return;
+  warned.add(message);
+  console.warn(message);
+}
 /**
- * Ícones Lucide 1.72.0 em SVG (sem fonte nem CDN). A caixa segue `size` (ou utilitários size-*), o desenho ocupa a caixa
- * centralizado e o traço acompanha o tamanho.
+ * Material Symbols Rounded (FILL 0, peso 400, GRAD 0, tamanho óptico 24) em SVG embutido, sem fonte nem CDN. A caixa
+ * segue `size`, o contexto ou utilitários size-*, e o desenho, na grade de 960, ocupa a caixa em currentColor.
  */
 export const SymbolIcon = forwardRef<HTMLSpanElement, AppIconProps & { name: SemanticIconName }>(function SymbolIcon(
-  { name, size = 24, filled = false, strokeWidth = ICON_STROKE_BY_NAME[name] ?? ICON_STROKE, className, style, ...props }, ref,
+  { name, size, filled = false, className, style, ...props }, ref,
 ) {
-  const known = Object.hasOwn(LUCIDE_ICONS, name);
-  const Glyph = known ? LUCIDE_ICONS[name] : LUCIDE_ICONS.help;
-  if (!known && !missingIcons.has(name)) { missingIcons.add(name); console.warn(`Ícone não cadastrado: ${name}`); }
-  const solid = filled || FILLED_ICONS.has(name);
+  const known = Object.hasOwn(MATERIAL_SYMBOLS, name);
+  if (!known) warnOnce(`Ícone não cadastrado: ${name}`);
+  const symbol: MaterialSymbolName = known ? name : 'help';
+  const solid = filled ? MATERIAL_SYMBOLS_FILLED[symbol] : undefined;
+  if (filled && !solid) warnOnce(`Ícone sem variante preenchida: ${name}`);
   const labelled = !!(props['aria-label'] || props['aria-labelledby']);
   return <span
     data-slot="icon"
@@ -29,13 +52,15 @@ export const SymbolIcon = forwardRef<HTMLSpanElement, AppIconProps & { name: Sem
     ref={ref}
     data-symbol={name}
     data-icon-missing={!known || undefined}
-    data-filled={solid || undefined}
+    data-filled={!!solid || undefined}
     role={props.role ?? (labelled ? 'img' : undefined)}
     aria-hidden={props['aria-hidden'] ?? ((!labelled && !props.role) || undefined)}
     className={cn('app-icon', className)}
-    style={{ '--icon-size': typeof size === 'number' ? `${size}px` : size, ...style } as CSSProperties}
+    style={size ? { '--icon-size': size === '100%' ? size : `var(--icon-${size})`, ...style } as CSSProperties : style}
   >
-    <Glyph aria-hidden focusable="false" strokeWidth={strokeWidth} fill={solid ? 'currentColor' : 'none'} />
+    <svg viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" focusable="false">
+      <path d={solid ?? MATERIAL_SYMBOLS[symbol]} />
+    </svg>
   </span>;
 });
 function icon(name: SemanticIconName) {
@@ -175,7 +200,7 @@ export const List = icon('format_list_bulleted');
 export const ListChecks = icon('checklist');
 export const ListOrdered = icon('format_list_numbered');
 export const ListPlus = icon('add_task');
-export const LoaderCircle = icon('autorenew');
+export const LoaderCircle = icon('progress_activity');
 export const Lock = icon('lock');
 export const LockIcon = icon('lock');
 export const LogIn = icon('login');

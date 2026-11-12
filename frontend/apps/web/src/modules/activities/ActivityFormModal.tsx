@@ -438,7 +438,7 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
                     label="Data"
                     labelExtra={
                       <Tooltip content="A tarefa aparecerá na agenda nesta data. Sem data, fica apenas na sua lista."><span tabIndex={0} className="inline-flex cursor-help text-primary-text">
-                        <Icon name="info" size={14} aria-label="Ajuda sobre a data" />
+                        <Icon name="info" size="xs" aria-label="Ajuda sobre a data" />
                       </span></Tooltip>
                     }
                     error={err('dueDate')}
@@ -517,13 +517,13 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
                   <span className="spacer" />
                   {recurrenceRule ? (
                     <span className="inline-flex items-center gap-1 text-sm text-foreground">
-                      <Icon name="repeat" size={14} /> {RECURRENCE_LABEL[recurrenceRule as keyof typeof RECURRENCE_LABEL]}
+                      <Icon name="repeat" size="xs" /> {RECURRENCE_LABEL[recurrenceRule as keyof typeof RECURRENCE_LABEL]}
                       {recurrenceUntil ? ` até ${recurrenceUntil.split('-').reverse().join('/')}` : ''}
                       <ShadButton type="button" variant="link" className={cn(linkSmClass, 'm-0 ml-1')} onClick={() => setRecurrenceOpen(true)}>
                         Alterar
                       </ShadButton>
                       <ShadButton type="button" variant="ghost" size="icon-xs" className="" aria-label="Remover recorrência" onClick={() => { setValue('recurrenceRule', '', { shouldDirty: true }); setValue('recurrenceUntil', null); }}>
-                        <Icon name="close" size={14} />
+                        <Icon name="close" />
                       </ShadButton>
                     </span>
                   ) : (

@@ -8,7 +8,7 @@ import { cn } from "cn"
  * oklch o `--card` acromático (`oklch(1 0 0)`) entra com matiz 0 e puxa o azul para rosa.
  */
 const alertVariants = cva(
-  "group/alert relative grid w-full gap-0.5 rounded-lg border px-4 py-3 text-left text-sm has-data-[slot=alert-action]:relative has-data-[slot=alert-action]:pr-18 has-[>:is(svg,[data-symbol])]:grid-cols-[auto_1fr] has-[>:is(svg,[data-symbol])]:gap-x-3 *:[:is(svg,[data-symbol])]:row-span-2 *:[:is(svg,[data-symbol])]:translate-y-0.5 *:[:is(svg,[data-symbol]):not([class*='size-'])]:size-4",
+  "group/alert relative grid w-full gap-0.5 rounded-lg border px-4 py-3 text-left text-sm has-data-[slot=alert-action]:relative has-data-[slot=alert-action]:pr-18 has-[>:is(svg,[data-symbol])]:grid-cols-[auto_1fr] has-[>:is(svg,[data-symbol])]:gap-x-3 *:[:is(svg,[data-symbol])]:row-span-2 *:[:is(svg,[data-symbol]):not([class*='size-'])]:size-5",
   {
     variants: {
       variant: {

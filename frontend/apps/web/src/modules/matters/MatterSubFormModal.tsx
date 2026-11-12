@@ -179,7 +179,7 @@ function InstanceModal({ kind, matterId, onClose, onSaved }: { kind: 'APPEAL' | 
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--space-3)' }}>
           {title}
           <Tooltip content="Recursos e desdobramentos ficam vinculados ao processo principal e aparecem no card “Recursos e desdobramentos”."><span style={{ display: 'inline-flex' }}>
-            <Icon name="info" size={18} aria-label="Informação" />
+            <Icon name="info" size="sm" className="text-muted-foreground" aria-label="Informação" />
           </span></Tooltip>
         </span>
       }
@@ -221,7 +221,7 @@ function InstanceModal({ kind, matterId, onClose, onSaved }: { kind: 'APPEAL' | 
             ) : (
               <Banner>
                 <span style={{ display: 'inline-flex', gap: 'var(--space-3)', alignItems: 'center' }}>
-                  <Icon name="info" size={16} aria-hidden />
+                  <Icon name="info" size="sm" aria-hidden />
                   <span>
                     A consulta não consome vagas. Monitorar outro CNJ utiliza uma vaga; o mesmo CNJ compartilha a vaga existente.
                   </span>

@@ -138,7 +138,7 @@ export default function ConsultationDetailPage() {
           </div>
         </div>
         <div className={detailActions}>
-          <Dropdown align="end" trigger={(p) => <IconButton label="Mais ações" {...p}><Icon name="more_vert" size={18} /></IconButton>} items={menu} />
+          <Dropdown align="end" trigger={(p) => <IconButton label="Mais ações" {...p}><Icon name="more_vert" /></IconButton>} items={menu} />
           <Dropdown align="end" trigger={(p) => <AddButton label="Adicionar ao atendimento" {...p} />} items={plus} />
         </div>
       </div>
@@ -185,12 +185,12 @@ export default function ConsultationDetailPage() {
                 <div className={timelineActions}>
                   {n.permissions.canEdit && editing?.id !== n.id && (
                     <IconButton label="Editar registro" variant="ghost" disabled={busy || perms.readOnly} onClick={() => void editGuard.close(() => { editGuard.hydrate(); setEditing({ id: n.id, html: n.contentHtml }); })} size="icon-sm">
-                      <Icon name="edit" size={16} />
+                      <Icon name="edit" />
                     </IconButton>
                   )}
                   {n.permissions.canDelete && c.notes.length > 1 && (
                     <IconButton label="Excluir registro" variant="ghost" disabled={busy || perms.readOnly} onClick={() => removeNote(n)} size="icon-sm">
-                      <Icon name="delete" size={16} />
+                      <Icon name="delete" />
                     </IconButton>
                   )}
                 </div>

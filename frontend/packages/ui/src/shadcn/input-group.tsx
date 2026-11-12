@@ -23,7 +23,7 @@ function InputGroup({ className, ...props }: React.ComponentProps<"div">) {
 }
 
 const inputGroupAddonVariants = cva(
-  "flex h-auto cursor-text items-center justify-center gap-1 py-2 text-sm font-normal text-muted-foreground select-none [&_[data-slot=icon][data-symbol=search]]:size-[18px]! group-data-[disabled=true]/input-group:opacity-50 **:data-[slot=kbd]:rounded-[calc(var(--radius-sm)-2px)] **:data-[slot=kbd]:bg-muted-foreground/10 **:data-[slot=kbd]:px-1 **:data-[slot=kbd]:text-xs [&>:is(svg,[data-symbol]):not([class*='size-'])]:size-4",
+  "flex h-auto cursor-text items-center justify-center gap-1 py-2 text-sm font-normal text-muted-foreground select-none [&_[data-slot=icon][data-symbol=search]]:size-5! group-data-[disabled=true]/input-group:opacity-50 **:data-[slot=kbd]:rounded-[calc(var(--radius-sm)-2px)] **:data-[slot=kbd]:bg-muted-foreground/10 **:data-[slot=kbd]:px-1 **:data-[slot=kbd]:text-xs [&>:is(svg,[data-symbol]):not([class*='size-'])]:size-5",
   {
     variants: {
       align: {
@@ -70,10 +70,13 @@ const inputGroupButtonVariants = cva(
   {
     variants: {
       size: {
-        xs: "h-7.75 gap-1 rounded-[max(0px,calc(var(--radius-control-sm)-2px))] px-1.75 [&>:is(svg,[data-symbol]):not([class*='size-'])]:size-3",
+        xs: "h-7.75 gap-1 rounded-[max(0px,calc(var(--radius-control-sm)-2px))] px-1.75 [&>:is(svg,[data-symbol]):not([class*='size-'])]:size-4",
         sm: "h-9 gap-1",
-        "icon-xs": "size-7.75 p-0 has-[>:is(svg,[data-symbol])]:p-0 [&>:is(svg,[data-symbol]):not([class*='size-'])]:size-4!",
-        "icon-sm": "size-9 p-0 has-[>:is(svg,[data-symbol])]:p-0 [&>:is(svg,[data-symbol]):not([class*='size-'])]:size-4.5!",
+        // Ações dentro do campo (limpar, calendário, mostrar senha) em 18 px (--icon-sm); o ícone à esquerda, que
+        // identifica o campo (a lupa), fica em 20 px (--icon-md). Em Grafite, como os demais ícones de apoio; o hover e o
+        // menu aberto escurecem para Marinho.
+        "icon-xs": "size-7.75 p-0 text-muted-foreground hover:text-foreground aria-expanded:text-foreground has-[>:is(svg,[data-symbol])]:p-0 [&>:is(svg,[data-symbol]):not([class*='size-'])]:size-4.5!",
+        "icon-sm": "size-9 p-0 text-muted-foreground hover:text-foreground aria-expanded:text-foreground has-[>:is(svg,[data-symbol])]:p-0 [&>:is(svg,[data-symbol]):not([class*='size-'])]:size-4.5!",
       },
     },
     defaultVariants: {
@@ -105,7 +108,7 @@ function InputGroupText({ className, ...props }: React.ComponentProps<"span">) {
   return (
     <span
       className={cn(
-        "flex items-center gap-2 text-sm text-muted-foreground [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4",
+        "flex items-center gap-2 text-sm text-muted-foreground [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4.5",
         className
       )}
       {...props}

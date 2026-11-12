@@ -95,13 +95,13 @@ export function BoardModal({ board, onClose, onSaved }: { board?: KanbanBoard; o
                 <Checkbox label="Conclui a atividade" checked={c.done} onCheckedChange={(checked) => setCols((x) => x.map((y, j) => (j === i ? { ...y, done: (checked === true) } : y)))} />
                 {(isAdmin || !c.id) && (
                   <IconButton label={`Remover coluna ${i + 1}`} variant="ghost" onClick={() => setCols((x) => x.filter((_, j) => j !== i))} size="icon-sm">
-                    <Icon name="delete" size={16} />
+                    <Icon name="delete" />
                   </IconButton>
                 )}
               </div>
             ))}
           </div>
-          <Button variant="link" size="sm" icon={<Icon name="add" size={14} />} onClick={() => setCols((x) => [...x, { name: '', position: String(Math.max(0, ...x.map((y) => Number(y.position) || 0)) + 1), done: false }])} disabled={cols.length >= 20}>
+          <Button variant="link" size="sm" icon={<Icon name="add" />} onClick={() => setCols((x) => [...x, { name: '', position: String(Math.max(0, ...x.map((y) => Number(y.position) || 0)) + 1), done: false }])} disabled={cols.length >= 20}>
             Nova coluna
           </Button>
         </div>

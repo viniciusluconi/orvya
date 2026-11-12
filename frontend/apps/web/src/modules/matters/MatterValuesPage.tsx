@@ -452,7 +452,7 @@ export default function MatterValuesPage({
                       onClick={() => setModal({ demand: d })}
                       size="icon-sm"
                     >
-                      <Icon name="edit" size={16} />
+                      <Icon name="edit" />
                     </IconButton>
                     <IconButton
                       label="Excluir valor"
@@ -460,7 +460,7 @@ export default function MatterValuesPage({
                       onClick={() => remove(d)}
                       size="icon-sm"
                     >
-                      <Icon name="delete" size={16} />
+                      <Icon name="delete" />
                     </IconButton>
                   </>
                 )

@@ -104,19 +104,19 @@ export function ActivityList({ items, onOpen, plain, borderless }: { items: Acti
         <div className="flex items-center gap-0.5 max-md:self-start">
           {isRecord ? (
             <>
-              <span className={cn(control, 'inline-flex items-center justify-center text-muted-foreground')}><Icon name="description" size={20} className="size-5" aria-hidden /></span>
+              <span className={cn(control, 'inline-flex items-center justify-center text-muted-foreground')}><Icon name="description" size="md" aria-hidden /></span>
               <span aria-hidden className={cn(control, 'invisible inline-flex items-center justify-center')}><PriorityFlag value={0} className="size-5" /></span>
             </>
           ) : (<>
           <IconButton label={completionLabel} data-completion-action={showReopen ? 'reopen' : 'complete'} variant="ghost" size="icon-sm" className={cn(control, 'size-5', showReopen ? reopenHover : completionHover, 'completion-action cursor-pointer', completion && 'disabled:opacity-100')} aria-pressed={checked} disabled={!perm.canComplete || act.isPending} onClick={(event) => { void transitionActivity(a, event.currentTarget.closest('li')?.getBoundingClientRect().height ?? 56); }}>
             {showReopen
-              ? <Icon name="restart_alt" size={14} className="size-3.5! self-center text-neutral-500" data-activity-completion="" />
-              : <Icon name="done_outline" size={14} className={cn('size-3.5! self-center', !completion && 'opacity-0 group-hover/button:opacity-100 group-focus-visible/button:opacity-100')} data-activity-completion="" />}
+              ? <Icon name="restart_alt" className="size-3.5! self-center text-neutral-500" data-activity-completion="" />
+              : <Icon name="done_outline" className={cn('size-3.5! self-center', !completion && 'opacity-0 group-hover/button:opacity-100 group-focus-visible/button:opacity-100')} data-activity-completion="" />}
           </IconButton>
           <Dropdown
             items={PRIORITY_LEVELS.map((level) => ({
               label: priorityText(level),
-              icon: <PriorityFlag value={level} size={16} />,
+              icon: <PriorityFlag value={level} size="sm" />,
               onClick: () => changePriority(a, level),
             }))}
             trigger={(tp) => (
@@ -151,7 +151,7 @@ export function ActivityList({ items, onOpen, plain, borderless }: { items: Acti
                 <ScheduleButton compact value={activityDay(a)} onPick={(date) => act.mutate(() => api.post(`/activities/${a.id}/reschedule`, { preset: 'DATE', date }))} />
                 </>}
                 <IconButton label="Editar" aria-label={`Editar ${a.title}`} variant="ghost" onClick={() => quickAdd(a.type, { editId: a.id })} size="icon-sm">
-                  <Icon name="edit" size={16} />
+                  <Icon name="edit" />
                 </IconButton>
               </>
             )}

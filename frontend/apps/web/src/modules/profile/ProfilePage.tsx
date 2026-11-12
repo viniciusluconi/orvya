@@ -142,7 +142,7 @@ function IdentificationTab() {
                     upload.isPending && 'opacity-100',
                   )}
                 >
-                  {upload.isPending ? <Spinner role={undefined} aria-label={undefined} className="size-6" /> : <Icon name="photo_camera" size={24} />}
+                  {upload.isPending ? <Spinner role={undefined} aria-label={undefined} className="size-6" /> : <Icon name="photo_camera" size="lg" />}
                 </span>
               </button>
             </Tooltip>
@@ -410,7 +410,7 @@ function CalendarTab() {
           <div className="stack-sm">
             <div className="flex items-center gap-2 max-md:flex-col max-md:items-stretch [&>:first-child]:flex-1">
               <TextInput value={ical.data?.url ?? ''} readOnly aria-label="Link do feed iCal" onFocus={(e) => e.target.select()} />
-              <Button icon={<Icon name="content_copy" size={16} />} disabled={!ical.data?.url} onClick={copy}>
+              <Button icon={<Icon name="content_copy" />} disabled={!ical.data?.url} onClick={copy}>
                 Copiar
               </Button>
             </div>
@@ -422,7 +422,7 @@ function CalendarTab() {
               <Button
                 variant="link"
                 size="sm"
-                icon={<Icon name="refresh" size={14} />}
+                icon={<Icon name="refresh" />}
                 loading={rotate.isPending}
                 onClick={async () => {
                   if (await confirm({ title: 'Gerar novo link', message: 'O link atual deixará de funcionar e será necessário assinar novamente nos seus calendários.', confirmLabel: 'Gerar novo link' })) rotate.mutate();
@@ -503,7 +503,7 @@ function SecurityTab() {
             <Button
               variant="outline"
               size="sm"
-              icon={<Icon name="logout" size={14} />}
+              icon={<Icon name="logout" />}
               onClick={async () => {
                 if (await confirm({ title: 'Encerrar outras sessões', message: `Encerrar ${others.length} sessão(ões) em outros dispositivos?`, confirmLabel: 'Encerrar', danger: true })) revoke.mutate(others.map((x) => x.id));
               }}
@@ -520,7 +520,7 @@ function SecurityTab() {
             {(q.data ?? []).map((x) => (
               <div key={x.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-3 last:border-b-0">
                 <div className="row">
-                  <Icon name="desktop_windows" size={20} color="var(--muted-foreground)" />
+                  <Icon name="desktop_windows" size="md" className="text-muted-foreground" />
                   <div>
                     <div>
                       {describeUserAgent(x.userAgent)} {x.current && <Badge tone="success">Sessão atual</Badge>}

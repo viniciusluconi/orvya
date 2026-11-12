@@ -66,7 +66,7 @@ export default function ConsultationsListPage() {
           illustration="consultations"
           title="Agilize e organize seus atendimentos"
           description="Registre conversas com seus clientes, adicione documentos e crie atividades de forma descomplicada."
-          action={<Button icon={<Icon name="add" size={16} />} onClick={add}>Adicionar atendimento</Button>}
+          action={<Button icon={<Icon name="add" />} onClick={add}>Adicionar atendimento</Button>}
           learnMore={<a href="/app/support">Saiba mais sobre o módulo de atendimentos</a>}
         />
       </>
@@ -91,7 +91,7 @@ export default function ConsultationsListPage() {
               trigger={(p) => (
                 <Button variant="filter" type="button"  {...p}>
                   {STATUS.find((x) => x.value === status)?.label}
-                  <Icon name="keyboard_arrow_down" size={14} />
+                  <Icon name="keyboard_arrow_down" />
                 </Button>
               )}
               items={STATUS.map((x) => ({ label: x.label, onClick: () => setStatus(x.value) }))}

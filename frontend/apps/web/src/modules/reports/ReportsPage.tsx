@@ -62,7 +62,7 @@ export default function ReportsPage() {
     <ReportSelector type={type} reports={reports}>
       <section aria-labelledby="rp-title" className="min-w-0 rounded-lg border border-border bg-card">
         <div className="flex items-start gap-3 border-b border-border p-4 md:p-5">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary-text"><Icon name={report.icon} size={22} /></span>
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary-text"><Icon name={report.icon} size="lg" /></span>
           <div className="min-w-0">
             <h2 id="rp-title" className="m-0 text-base font-semibold">{report.label}</h2>
             <p className="mb-0 mt-1 text-sm text-muted-foreground">{report.description}</p>
@@ -74,7 +74,7 @@ export default function ReportsPage() {
             <ReportFilters key={`${type}:${resetVersion[type] ?? 0}`} type={type} value={draft} onChange={value => setDrafts(old => ({ ...old, [type]: value }))} labels={lookupLabels} onLabel={(id, label) => setLookupLabels(old => ({ ...old, [id]: label }))} />
             {badRange && <p role="alert" className="m-0 text-sm text-destructive">A data inicial deve ser anterior ou igual à data final.</p>}
             <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
-              <Button type="submit" variant={dirty ? 'default' : 'outline'} disabled={busy || badRange || !!draftSelection || !dirty} icon={<Icon name="filter_alt" size={16} />}>Aplicar filtros</Button>
+              <Button type="submit" variant={dirty ? 'default' : 'outline'} disabled={busy || badRange || !!draftSelection || !dirty} icon={<Icon name="filter_alt" />}>Aplicar filtros</Button>
               <Button type="button" variant="ghost" disabled={busy || (!dirty && customized === 0)} onClick={reset}>Restaurar padrão</Button>
               {customized > 0 && <span className="text-xs text-muted-foreground sm:ml-auto">{customized} {customized === 1 ? 'filtro personalizado' : 'filtros personalizados'}</span>}
             </div>
@@ -83,7 +83,7 @@ export default function ReportsPage() {
         <div className="space-y-4 rounded-b-lg border-t border-border bg-muted/30 p-4 md:p-5">
           <div role="status" aria-live="polite" aria-atomic="true" className="min-w-0">
             {dirty || selection ? <div className="flex items-start gap-2 text-sm">
-              <Icon name="info" size={18} className="mt-0.5 shrink-0 text-muted-foreground" />
+              <Icon name="info" size="md" className="shrink-0 text-muted-foreground" />
               <div><p className="m-0 font-normal">{dirty ? 'Alterações pendentes' : 'Selecione os dados do relatório'}</p><p id="rp-export-hint" className="mb-0 mt-1 text-muted-foreground">{dirty ? pendingMessage : selection}</p></div>
             </div> : count.isFetching ? <Spinner label="Consultando quantidade" /> : count.isError ? null : count.data?.count === 0 ? <div>
               <p className="m-0 font-normal">Nenhum registro encontrado</p><p id="rp-export-hint" className="mb-0 mt-1 text-sm text-muted-foreground">Revise os filtros para encontrar registros.</p>
@@ -94,8 +94,8 @@ export default function ReportsPage() {
           </div>
           {!dirty && !selection && count.isError && <ErrorCard error={count.error} onRetry={() => count.refetch()} />}
           <div className="flex flex-wrap gap-2">
-            <Button disabled={disabled} loading={busy} aria-describedby={dirty || selection || count.data?.count === 0 ? 'rp-export-hint' : undefined} icon={<Icon name="description" size={18} />} onClick={() => void generate('pdf')}>Gerar PDF</Button>
-            {target && <Button variant="outline" disabled={disabled} icon={<Icon name="download" size={18} />} onClick={() => void generate('data')}>{target.name.endsWith('.csv') ? 'Exportar CSV' : 'Exportar planilha'}</Button>}
+            <Button disabled={disabled} loading={busy} aria-describedby={dirty || selection || count.data?.count === 0 ? 'rp-export-hint' : undefined} icon={<Icon name="description" />} onClick={() => void generate('pdf')}>Gerar PDF</Button>
+            {target && <Button variant="outline" disabled={disabled} icon={<Icon name="download" />} onClick={() => void generate('data')}>{target.name.endsWith('.csv') ? 'Exportar CSV' : 'Exportar planilha'}</Button>}
           </div>
         </div>
       </section>

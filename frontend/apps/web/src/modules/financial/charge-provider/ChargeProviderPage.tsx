@@ -439,12 +439,12 @@ export default function ChargeProviderPage() {
             {test &&
               (test.ok ? (
                 <span className="row">
-                  <Icon name="check_circle" size={16} /> {efi ? 'Conectado — credenciais válidas' : `Conectado — Wallet ${test.walletId ?? '—'}`}
+                  <Icon name="check_circle" size="sm" /> {efi ? 'Conectado — credenciais válidas' : `Conectado — Wallet ${test.walletId ?? '—'}`}
                   {test.balance !== undefined && test.balance !== null && <span className="muted">· saldo disponível {formatBRL(test.balance)}</span>}
                 </span>
               ) : (
                 <span className="row">
-                  <Icon name="cancel" size={16} /> {test.error ?? 'Falha na conexão.'}
+                  <Icon name="cancel" size="sm" /> {test.error ?? 'Falha na conexão.'}
                 </span>
               ))}
           </div>
@@ -473,7 +473,7 @@ export default function ChargeProviderPage() {
             <p style={{ marginTop: 0 }}>O Orvya cadastra automaticamente o webhook na sua conta Asaas para receber as baixas de boletos e PIX.</p>
             <div className="row" style={{ flexWrap: 'nowrap' }}>
               <code style={{ wordBreak: 'break-all', padding: 'var(--space-3)', flex: 1 }}>{data.webhookUrl}</code>
-              <Button variant="outline" size="sm" icon={<Icon name="content_copy" size={14} />} onClick={() => copy(data.webhookUrl, toast)}>
+              <Button variant="outline" size="sm" icon={<Icon name="content_copy" />} onClick={() => copy(data.webhookUrl, toast)}>
                 Copiar
               </Button>
             </div>

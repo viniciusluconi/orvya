@@ -51,7 +51,7 @@ export default function PortalMattersPage() {
                 </div>
                 <div className="row">
                   <Badge tone={m.status === 'ACTIVE' ? 'success' : 'neutral'}>{MATTER_STATUS_LABEL[m.status]}</Badge>
-                  <Icon name="chevron_right" size={18} aria-hidden />
+                  <Icon name="chevron_right" size="sm" className="text-muted-foreground" aria-hidden />
                 </div>
               </Link>
             </Card>

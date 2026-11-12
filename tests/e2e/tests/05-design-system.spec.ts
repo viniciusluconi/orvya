@@ -1,10 +1,10 @@
 import { auditA11y } from './a11y';
 import { expect, test } from '@playwright/test';
 
-test('ícones Lucide 1.72.0: SVG local, sem fonte de ícones, tamanhos e estado de seleção', async ({ page }) => {
+test('ícones Material Symbols Rounded: SVG local, sem fonte de ícones, tamanhos e estado de seleção', async ({ page }) => {
   const fonts: string[] = [];
   page.on('request', (request) => {
-    if (request.resourceType() === 'font' && /(?:fontawesome|fa-(?:solid|regular|brands))/.test(request.url())) fonts.push(request.url());
+    if (request.resourceType() === 'font' && /(?:fontawesome|fa-(?:solid|regular|brands)|material-?symbols)/i.test(request.url())) fonts.push(request.url());
   });
   await page.goto('/dev/styleguide');
   const examples = page.getByRole('list', { name: 'Exemplos de ícones' });
@@ -13,7 +13,7 @@ test('ícones Lucide 1.72.0: SVG local, sem fonte de ícones, tamanhos e estado 
     await examples.locator('[data-slot="icon"]').evaluateAll((icons) =>
       icons.every((icon) => {
         const box = icon.getBoundingClientRect();
-        const svg = icon.querySelector(':scope > svg.lucide')?.getBoundingClientRect();
+        const svg = icon.querySelector(':scope > svg[viewBox="0 -960 960 960"]')?.getBoundingClientRect();
         return box.width > 0 && !!svg && svg.width === box.width && svg.height === box.height && icon.getAttribute('aria-hidden') === 'true';
       }),
     ),

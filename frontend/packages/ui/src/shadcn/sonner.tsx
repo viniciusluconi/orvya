@@ -11,22 +11,24 @@ const Toaster = ({ toastOptions, ...props }: ToasterProps) => {
       theme={documentTheme()}
       className="toaster group"
       icons={{
+        // Status em 20 px (--icon-md), a altura da linha do texto, e preenchidos (FILL 1): a forma cheia identifica o
+        // tipo do aviso de relance; o fechar segue os ícones junto de texto (18 px).
         success: (
-          <CircleCheckIcon className="size-4" />
+          <CircleCheckIcon filled className="size-5" />
         ),
         info: (
-          <InfoIcon className="size-4" />
+          <InfoIcon filled className="size-5" />
         ),
         warning: (
-          <TriangleAlertIcon className="size-4" />
+          <TriangleAlertIcon filled className="size-5" />
         ),
         error: (
-          <CircleX className="size-4" />
+          <CircleX filled className="size-5" />
         ),
         loading: (
-          <LoaderCircle className="size-4 animate-spin" />
+          <LoaderCircle className="size-5 animate-spin" />
         ),
-        close: <XIcon size={16} />,
+        close: <XIcon size="sm" />,
       }}
       style={
         {

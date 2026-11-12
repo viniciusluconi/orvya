@@ -24,7 +24,7 @@ export default function WorkflowsListPage() {
   const canManage = perms.can('admin.access') && !perms.readOnly;
   const q = useQuery({ queryKey: ['workflows'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<WorkflowRow[]>('/workflows', undefined, { signal }) });
   const create = canManage && (
-    <Button icon={<Icon name="add" size={16} />} onClick={() => navigate('/app/workflows/new')}>
+    <Button icon={<Icon name="add" />} onClick={() => navigate('/app/workflows/new')}>
       Criar workflow
     </Button>
   );
@@ -72,10 +72,10 @@ export default function WorkflowsListPage() {
         actions={canManage ? (r) => (
           <>
             <IconButton label="Editar" variant="ghost" onClick={() => navigate(`/app/workflows/${r.id}`)} size="icon-sm">
-              <Icon name="edit" size={16} />
+              <Icon name="edit" />
             </IconButton>
             <IconButton label="Excluir" variant="ghost" onClick={() => remove(r)} size="icon-sm">
-              <Icon name="delete" size={16} />
+              <Icon name="delete" />
             </IconButton>
           </>
         ) : undefined}

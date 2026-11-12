@@ -10,7 +10,7 @@ function CopyLine({ value, label }: { value: string; label: string }) {
     <span className="row" style={{ gap: 'var(--space-2)', alignItems: 'flex-start' }}>
       <code style={{ wordBreak: 'break-all', flex: 1 }}>{value}</code>
       <IconButton label={`Copiar ${label}`} variant="ghost" onClick={() => copyText(value, toast, `${label} copiado.`)} size="icon-sm">
-        <Icon name="content_copy" size={16} />
+        <Icon name="content_copy" />
       </IconButton>
     </span>
   );
@@ -31,12 +31,12 @@ export function ChargeInfo({ c }: { c: Pick<ChargeResult, 'invoiceUrl' | 'bankSl
       <DescriptionList upper items={items} />
       <div className="row">
         {c.bankSlipUrl && (
-          <Button variant="outline" size="sm" icon={<Icon name="download" size={14} />} onClick={() => window.open(c.bankSlipUrl!, '_blank', 'noopener')}>
+          <Button variant="outline" size="sm" icon={<Icon name="download" />} onClick={() => window.open(c.bankSlipUrl!, '_blank', 'noopener')}>
             Baixar boleto
           </Button>
         )}
         {c.invoiceUrl && (
-          <Button variant="outline" size="sm" icon={<Icon name="open_in_new" size={14} />} onClick={() => window.open(c.invoiceUrl!, '_blank', 'noopener')}>
+          <Button variant="outline" size="sm" icon={<Icon name="open_in_new" />} onClick={() => window.open(c.invoiceUrl!, '_blank', 'noopener')}>
             Abrir fatura
           </Button>
         )}

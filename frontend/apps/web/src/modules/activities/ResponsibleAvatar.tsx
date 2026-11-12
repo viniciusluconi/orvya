@@ -8,7 +8,7 @@ export function ResponsibleAvatar({ activity, name, meId, size }: { activity: Pi
   const label = `Equipe ${activity.responsibleTeam.name}`;
   return (
     <Tooltip content={label}><ShadAvatar size={size} role="img" aria-label={label}>
-      <AvatarFallback><Icon name="group" size={size === 'sm' ? 14 : 18} /></AvatarFallback>
+      <AvatarFallback><Icon name="group" size={size === 'sm' ? 'xs' : 'sm'} /></AvatarFallback>
     </ShadAvatar></Tooltip>
   );
 }

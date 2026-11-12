@@ -22,10 +22,10 @@ export function ReportMultiSelect({ label, value, options, onChange }: {
 export function MoreFilters({ children, count }: { children: ReactNode; count: number }) {
   return <details className="group/more rounded-lg border border-border">
     <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg bg-border px-4 py-3 text-sm font-normal outline-none hover:bg-border focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-      <Icon name="tune" size={18} />
+      <Icon name="tune" size="sm" />
       Mais filtros
       {count > 0 && <span className="rounded-md bg-primary/10 px-2 py-0.5 text-xs text-primary-text">{count} {count === 1 ? 'ativo' : 'ativos'}</span>}
-      <Icon name="keyboard_arrow_down" size={18} className="ml-auto" />
+      <Icon name="keyboard_arrow_down" size="sm" className="ml-auto" />
     </summary>
     <div className="border-t border-border p-4"><FilterFields>{children}</FilterFields></div>
   </details>;

@@ -256,7 +256,7 @@ function EntryForm({ direction: initialDirection, context, onClose }: { directio
           </FormRow>
           {isIn && account && !account.chargeEnabled && (
             <p className="row muted" style={{ margin: 0 }}>
-              <Icon name="warning" size={14} /> Credencie esta conta para emitir boletos nas <Link to="/app/financial/settings?section=accounts">configurações de contas</Link>.
+              <Icon name="warning" size="xs" /> Credencie esta conta para emitir boletos nas <Link to="/app/financial/settings?section=accounts">configurações de contas</Link>.
             </p>
           )}
           {!editId && <Checkbox label="Repetir lançamento mensalmente" checked={recurring} onCheckedChange={(checked) => setRecurring((checked === true))} />}

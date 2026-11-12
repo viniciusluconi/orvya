@@ -249,7 +249,7 @@ function MovementActions({
           align="end"
           trigger={(p) => (
             <IconButton label="Criar atividade a partir do andamento" size="icon-sm" {...p}>
-              <Icon name="add_task" size={18} />
+              <Icon name="add_task" />
             </IconButton>
           )}
           items={kinds.map((kind) => ({
@@ -263,7 +263,7 @@ function MovementActions({
           align="end"
           trigger={(p) => (
             <IconButton label="Mais ações do andamento" size="icon-sm" {...p}>
-              <Icon name="more_vert" size={18} />
+              <Icon name="more_vert" />
             </IconButton>
           )}
           items={manage}
@@ -449,7 +449,7 @@ function MovementActivityLinks({ movement }: { movement: Movement }) {
     const label = [activity.title, activity.startAt && dateTime(activity.startAt), activity.status !== 'OPEN' && ACTIVITY_STATUS_LABEL[activity.status]].filter(Boolean).join(' · ');
     return (
       <Link key={activity.id} to={{ search: next.toString() }} preventScrollReset className="mt-1.5 flex w-fit max-w-full items-center gap-1.5 text-xs font-normal">
-        <Icon name="event_available" size={14} className="shrink-0" aria-hidden />
+        <Icon name="event_available" size="xs" className="shrink-0" aria-hidden />
         <span>{label}</span>
       </Link>
     );

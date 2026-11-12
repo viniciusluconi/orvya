@@ -202,14 +202,14 @@ export default function KanbanPage() {
             CRM
             <Dropdown
               trigger={(tp) => (
-                <Button variant="outline" className="hidden" iconRight={<Icon name="keyboard_arrow_down" size={14} />} {...tp}>
+                <Button variant="outline" className="hidden" iconRight={<Icon name="keyboard_arrow_down" />} {...tp}>
                   {board?.isDefault ? "CRM padrão" : board?.name ?? 'Quadro'}
                 </Button>
               )}
               items={[
-                ...(boards.data ?? []).map((b) => ({ label: b.isDefault ? "CRM padrão" : b.name, icon: b.id === board?.id ? <Icon name="check" size={16} /> : undefined, onClick: () => selectBoard(b.id) })),
+                ...(boards.data ?? []).map((b) => ({ label: b.isDefault ? "CRM padrão" : b.name, icon: b.id === board?.id ? <Icon name="check" /> : undefined, onClick: () => selectBoard(b.id) })),
                 { separator: true },
-                { label: 'Novo quadro CRM', disabled: !writable, icon: <Icon name="add" size={16} />, onClick: () => setModal({}) },
+                { label: 'Novo quadro CRM', disabled: !writable, icon: <Icon name="add" />, onClick: () => setModal({}) },
               ]}
             />
           </span>
@@ -220,7 +220,7 @@ export default function KanbanPage() {
               align="end"
               trigger={(tp) => (
                 <Button variant="outline" size="icon-sm" className={toolbarButton} aria-label="Opções do quadro CRM" title="Opções do quadro CRM" {...tp}>
-                  <Icon name="more_vert" size={18} />
+                  <Icon name="more_vert" />
                 </Button>
               )}
               items={[
@@ -245,7 +245,7 @@ export default function KanbanPage() {
 
       <div className="page-toolbar mb-4">
         <MultiSelectFilter
-          icon={<Icon name="person" size={18} />}
+          icon={<Icon name="person" />}
           label="Responsável"
           title="Responsáveis"
           options={members.filter((x) => x.status === 'ACTIVE').map((x) => ({ value: x.userId, label: x.userId === me.user.id ? `${x.name} (eu)` : x.name }))}
@@ -254,7 +254,7 @@ export default function KanbanPage() {
         />
         <Dropdown
           trigger={(tp) => (
-            <Button variant="filter" iconRight={<Icon name="keyboard_arrow_down" size={20} />} {...tp}>
+            <Button variant="filter" iconRight={<Icon name="keyboard_arrow_down" />} {...tp}>
               {period === 'MONTH' ? 'Este mês' : period === 'WEEK' ? 'Esta semana' : 'Todo o período'}
             </Button>
           )}
@@ -267,11 +267,11 @@ export default function KanbanPage() {
         {period === 'MONTH' && (
           <span className="inline-flex h-[var(--control-h-md)] items-center gap-0.5 rounded-md border border-input px-0.5">
             <IconButton label="Mês anterior" variant="ghost" onClick={() => shiftMonth(-1)} size="icon-sm">
-              <Icon name="chevron_left" size={16} />
+              <Icon name="chevron_left" />
             </IconButton>
             <span className="min-w-[var(--size-icon-button)] text-center text-sm font-normal">{MONTHS[m - 1]}/{y}</span>
             <IconButton label="Próximo mês" variant="ghost" onClick={() => shiftMonth(1)} size="icon-sm">
-              <Icon name="chevron_right" size={16} />
+              <Icon name="chevron_right" />
             </IconButton>
           </span>
         )}
@@ -283,7 +283,7 @@ export default function KanbanPage() {
           onChange={(v) => setTypes((v.length ? v : [...ACTIVITY_TYPES]) as ActivityType[])}
         />
         <SearchField inputLabel="Pesquisar cartões" value={q} onChange={(value) => setQ(value)} onClear={() => setQ('')} />
-        {hasFilters && <Button variant="link" icon={<Icon name="filter_alt_off" size={16} />} onClick={clearFilters} className="text-left whitespace-normal">Limpar filtros</Button>}
+        {hasFilters && <Button variant="link" icon={<Icon name="filter_alt_off" />} onClick={clearFilters} className="text-left whitespace-normal">Limpar filtros</Button>}
       </div>
 
       {!!boards.data?.length && (
@@ -291,7 +291,7 @@ export default function KanbanPage() {
           <div className="min-w-0 flex-1 overflow-x-auto pt-1 [&_[data-slot=tabs-list]]:border-b-0">
             <Tabs idPrefix="tabs-kanbanpage-1" small ariaLabel="Quadros CRM" value={board?.id ?? ''} onChange={selectBoard} items={boards.data.map((b) => ({ key: b.id, label: b.name }))} />
           </div>
-          {writable && <Button variant="link" size="sm" icon={<Icon name="add" size={16} />} onClick={() => setModal({})} className="text-left whitespace-normal">Novo quadro CRM</Button>}
+          {writable && <Button variant="link" size="sm" icon={<Icon name="add" />} onClick={() => setModal({})} className="text-left whitespace-normal">Novo quadro CRM</Button>}
         </div>
       )}
       <TabPanel idPrefix="tabs-kanbanpage-1" value={board?.id ?? ''}>
@@ -309,7 +309,7 @@ export default function KanbanPage() {
               ))}
             </div>
           </div>
-          <p className="mt-3 mb-0 flex items-center gap-1 text-sm text-muted-foreground"><Icon name="drag_indicator" size={16} /> Arraste os cartões entre etapas. Pelo teclado, selecione o cartão e pressione Espaço para movê-lo com as setas.</p>
+          <p className="mt-3 mb-0 flex items-center gap-1 text-sm text-muted-foreground"><Icon name="drag_indicator" size="sm" /> Arraste os cartões entre etapas. Pelo teclado, selecione o cartão e pressione Espaço para movê-lo com as setas.</p>
           <DragOverlay>{active ? <Card a={active} name={name} meId={me.user.id} overlay /> : null}</DragOverlay>
         </DndContext>
         </ActivityBulkScope>
@@ -351,7 +351,7 @@ function Column({ board, col, filters, canAdd, writable, moving, onAdd, onEdit, 
   const { setNodeRef, isOver } = useDroppable({ id: col.id, data: { type: 'column' }, disabled: !writable || moving });
   const addMenu = (
     <Dropdown
-      trigger={(tp) => <Button variant="outline" className="hidden" block size="sm" disabled={!canAdd} icon={<Icon name="add" size={16} />} iconRight={<Icon name="keyboard_arrow_down" size={14} />} aria-label={`Nova atividade em ${col.name}`} {...tp}>Nova atividade</Button>}
+      trigger={(tp) => <Button variant="outline" className="hidden" block size="sm" disabled={!canAdd} icon={<Icon name="add" />} iconRight={<Icon name="keyboard_arrow_down" />} aria-label={`Nova atividade em ${col.name}`} {...tp}>Nova atividade</Button>}
       items={ACTIVITY_TYPES.map((type) => ({ label: ACTIVITY_TYPE_LABEL[type], hidden: !perms.canCreateActivity(type), onClick: () => onAdd(type) }))}
     />
   );
@@ -362,7 +362,7 @@ function Column({ board, col, filters, canAdd, writable, moving, onAdd, onEdit, 
         {total !== undefined ? <Counter value={total} /> : <span className="muted">—</span>}
         <Dropdown
           align="end"
-          trigger={(tp) => <IconButton variant="ghost" label={`Opções da coluna ${col.name}`} {...tp} size="icon-sm"><Icon name="more_vert" size={16} /></IconButton>}
+          trigger={(tp) => <IconButton variant="ghost" label={`Opções da coluna ${col.name}`} {...tp} size="icon-sm"><Icon name="more_vert" /></IconButton>}
           items={[
             { label: 'Nova atividade', disabled: !canAdd, onClick: () => onAdd(ACTIVITY_TYPES.find((type) => perms.canCreateActivity(type))!) },
             { label: 'Editar etapas do quadro', disabled: !writable || board.isDefault, onClick: onEdit },
@@ -430,18 +430,18 @@ function Card({ a, name, meId, overlay }: { a: Activity; name: (id: string) => s
           {selection && !overlay && <Checkbox className="mt-0.5 [&_[role=checkbox]]:text-foreground" aria-label={`Selecionar ${a.title}`} checked={selection.isSelected(a.id)} onCheckedChange={checked => selection.toggle(a.id, checked === true)} />}
           <ShadButton variant="link" data-card-title className={cn("h-auto min-w-0 flex-1 shrink justify-start px-0 py-0 text-left text-sm leading-[1.4] font-semibold whitespace-normal text-foreground no-underline [overflow-wrap:anywhere] hover:text-primary-text hover:no-underline", a.overdue && "text-destructive hover:text-destructive", done && "line-through")} onClick={open}>{a.title}</ShadButton>
         </div>
-        {a.matter && <div className={cn(cardMatter, a.overdue && 'text-destructive')}><Icon name="group" size={14} aria-label="Partes" /><span>{a.matter.title}</span></div>}
-        {a.matter?.cnjNumber && <div className={cn(cardMatter, 'tabular-nums', a.overdue && 'text-destructive')}><Icon name="folder_open" size={14} aria-label="Número do processo" /><span>{formatCnj(a.matter.cnjNumber)}</span></div>}
-        {!a.matter && a.consultation && <div className={cn(cardMatter, a.overdue && 'text-destructive')}><Icon name="forum" size={14} /><span>{a.consultation.subject}</span></div>}
-        <div className={cn(cardMatter, a.overdue && 'font-normal text-destructive')}><Icon name="calendar_today" size={14} /><span>{whenLabel(a) || 'Sem data definida'}</span></div>
+        {a.matter && <div className={cn(cardMatter, a.overdue && 'text-destructive')}><Icon name="group" size="xs" aria-label="Partes" /><span>{a.matter.title}</span></div>}
+        {a.matter?.cnjNumber && <div className={cn(cardMatter, 'tabular-nums', a.overdue && 'text-destructive')}><Icon name="folder_open" size="xs" aria-label="Número do processo" /><span>{formatCnj(a.matter.cnjNumber)}</span></div>}
+        {!a.matter && a.consultation && <div className={cn(cardMatter, a.overdue && 'text-destructive')}><Icon name="forum" size="xs" /><span>{a.consultation.subject}</span></div>}
+        <div className={cn(cardMatter, a.overdue && 'font-normal text-destructive')}><Icon name="calendar_today" size="xs" /><span>{whenLabel(a) || 'Sem data definida'}</span></div>
       </div>
       <footer className="flex items-center gap-1 border-t border-border px-3 py-1 [&_button]:size-[var(--control-h-sm)] [&_button]:text-foreground">
         <ResponsibleAvatar size="sm" activity={a} name={name} meId={meId} />
         <span className="spacer" />
-        {a.commentCount > 0 && <span className="inline-flex items-center gap-0.5 text-sm text-muted-foreground" aria-label={`${a.commentCount} comentário(s)`}><Icon name="comment" size={14} />{a.commentCount}</span>}
-        {!perms.readOnly && a.permissions?.canEdit && perms.canCreateActivity('TASK') && <IconButton variant="ghost" label={`Adicionar subtarefa em ${a.title}`} onClick={() => quickAdd('TASK', { ...context, parentActivityId: a.id })} size="icon-sm"><Icon name="add_task" size={16} /></IconButton>}
-        {!perms.readOnly && a.matter && <IconButton variant="ghost" label={`Gerar documento para ${a.matter.title}`} onClick={() => quickAdd('DOCUMENT_STANDARD', context)} size="icon-sm"><Icon name="description" size={16} /></IconButton>}
-        <IconButton variant="ghost" label={`Abrir detalhes de ${a.title}`} onClick={open} size="icon-sm"><Icon name="open_in_new" size={16} /></IconButton>
+        {a.commentCount > 0 && <span className="inline-flex items-center gap-0.5 text-sm text-muted-foreground" aria-label={`${a.commentCount} comentário(s)`}><Icon name="comment" size="xs" />{a.commentCount}</span>}
+        {!perms.readOnly && a.permissions?.canEdit && perms.canCreateActivity('TASK') && <IconButton variant="ghost" label={`Adicionar subtarefa em ${a.title}`} onClick={() => quickAdd('TASK', { ...context, parentActivityId: a.id })} size="icon-sm"><Icon name="add_task" /></IconButton>}
+        {!perms.readOnly && a.matter && <IconButton variant="ghost" label={`Gerar documento para ${a.matter.title}`} onClick={() => quickAdd('DOCUMENT_STANDARD', context)} size="icon-sm"><Icon name="description" /></IconButton>}
+        <IconButton variant="ghost" label={`Abrir detalhes de ${a.title}`} onClick={open} size="icon-sm"><Icon name="open_in_new" /></IconButton>
       </footer>
       <ActivityResult activity={a} className="px-4 pb-3" />
     </ActivityCard></article>

@@ -19,6 +19,7 @@ export * from './components/Illustration';
 export * from './components/Table';
 export * from './components/RichText';
 export * from './components/Engagement';
+export * from './components/RouteLink';
 export * from './masks';
 export { useOverlayFocus } from './components/overlays';
 export { useModalNavigation } from './components/modal-navigation';
@@ -28,4 +29,5 @@ export { useDraftGuard, draftRegistry } from './components/drafts';
 
 export { FormErrorSummary } from './components/FormErrorSummary';
 
-export { FILLED_ICONS, ICON_STROKE, LUCIDE_ICONS, type SemanticIconName } from './lucide-map';
+export { MATERIAL_SYMBOLS, MATERIAL_SYMBOLS_FILLED, MATERIAL_SYMBOLS_SOURCE, type MaterialSymbolName } from './material-symbols';
+export { ICON_SIZES, type IconSize, type SemanticIconName } from './icons';

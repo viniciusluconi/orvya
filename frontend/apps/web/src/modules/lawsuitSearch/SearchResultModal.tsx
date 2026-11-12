@@ -288,7 +288,7 @@ function SearchDetail({ search, results, canCreate, pagination }: { search: Laws
         total={importable}
         onSelectAll={canCreate ? () => setPick({ all: true, ids: new Set() }) : undefined}
         disabled={importBusy}
-        actions={[{ label: 'Importar selecionados', icon: <Icon name="download" size={20} />, disabled: !canCreate, onClick: () => void runImportBatch() }]}
+        actions={[{ label: 'Importar selecionados', icon: <Icon name="download" />, disabled: !canCreate, onClick: () => void runImportBatch() }]}
       >
         {pick.all && pick.ids.size === 0 && <span className="text-muted-foreground">Todos os {importable} processos a importar estão selecionados, inclusive os das outras páginas.</span>}
       </BulkBar>

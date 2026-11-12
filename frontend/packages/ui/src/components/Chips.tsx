@@ -77,6 +77,60 @@ export function Badge({
   );
 }
 
+/** Tons da bolinha de situação: os mesmos do Badge, mais `off` (desligado, sem cor). */
+export type StatusTone = BadgeTone | 'off';
+
+const DOT: Record<StatusTone, string> = {
+  success: 'bg-success',
+  warning: 'bg-warning',
+  caution: 'bg-warning',
+  danger: 'bg-destructive',
+  info: 'bg-primary-action',
+  primary: 'bg-primary-action',
+  neutral: 'bg-muted-foreground',
+  off: 'bg-input',
+};
+
+/**
+ * Bolinha de situação (serviços, integrações, abas). Nunca sozinha: o texto equivalente fica ao lado ou em `label`,
+ * lido pelos leitores de tela.
+ */
+export function StatusDot({ tone, label, className }: { tone: StatusTone; label?: string; className?: string }) {
+  return (
+    <span
+      data-slot="status-dot"
+      data-tone={tone}
+      role={label ? 'img' : undefined}
+      aria-label={label}
+      aria-hidden={label ? undefined : true}
+      className={cn('inline-block size-2 shrink-0 rounded-full', DOT[tone], className)}
+    />
+  );
+}
+
+/**
+ * Círculo com o ícone que identifica a entidade da linha ou do cabeçalho (escritório, plano, integração, contato).
+ * Decorativo: o nome da entidade fica no texto ao lado. `active={false}` usa o cinza (registro inativo ou excluído).
+ */
+export function EntityIcon({ children, size = 'md', active = true, className }: { children: ReactNode; size?: 'sm' | 'md' | 'lg'; active?: boolean; className?: string }) {
+  return (
+    <span
+      aria-hidden
+      data-slot="entity-icon"
+      className={cn(
+        'flex shrink-0 items-center justify-center rounded-full',
+        size === 'sm' && 'size-7 [&_:is(svg,[data-symbol])]:size-4',
+        size === 'md' && 'size-9 [&_:is(svg,[data-symbol])]:size-5',
+        size === 'lg' && 'size-14 [&_:is(svg,[data-symbol])]:size-8',
+        active ? 'bg-primary-soft text-primary-soft-foreground' : 'bg-muted text-muted-foreground',
+        className,
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
 export function Counter({ value, red, className }: { value: number; red?: boolean; className?: string }) {
   return (
     <ShadBadge
@@ -103,12 +157,14 @@ export function Avatar({
   me?: boolean;
   decorative?: boolean;
   src?: string;
-  size?: 'sm' | 'default' | 'lg';
+  /** `xl` (56 px) é o do cabeçalho de resumo das páginas de detalhe. */
+  size?: 'sm' | 'default' | 'lg' | 'xl';
 }) {
   const initials = avatarInitials(name, me);
   return (
     <Tooltip content={name ?? undefined}><ShadAvatar
-      size={size}
+      size={size === 'xl' ? 'lg' : size}
+      className={size === 'xl' ? 'size-14 data-[size=lg]:size-14 [&_[data-slot=avatar-fallback]]:text-lg' : undefined}
       role={decorative ? undefined : 'img'}
       aria-label={decorative ? undefined : (name ?? (me ? 'Eu' : 'Usuário'))}
       aria-hidden={decorative || undefined}

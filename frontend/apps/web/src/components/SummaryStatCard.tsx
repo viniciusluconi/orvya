@@ -46,7 +46,7 @@ export function SummaryStatCard({ title, shortTitle, help, value, detail, label,
       {/* A ajuda fica fora do link: o HTML não permite botão dentro de link. */}
       <Panel className="relative h-full border-none bg-muted/60">
         {to ? <Link to={to} {...bodyProps}>{content}</Link> : <div {...bodyProps}>{content}</div>}
-        <IconButton label={help} variant="ghost" size="icon-xs" className="absolute top-2.5 right-2.5 text-muted-foreground hover:bg-transparent dark:hover:bg-transparent"><Icon name="info" size={16} /></IconButton>
+        <IconButton label={help} variant="ghost" size="icon-xs" className="absolute top-2.5 right-2.5 text-muted-foreground hover:bg-transparent dark:hover:bg-transparent"><Icon name="info" /></IconButton>
       </Panel>
     </li>
   );
