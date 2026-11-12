@@ -1,5 +1,27 @@
 # Histórico de versões
 
+## [1.0.5] — 11/11/2026
+
+### Notas da revisão
+
+A versão 1.0.5 troca o link de acesso enviado por e-mail pelo código de acesso por SMS. Depois de informar o e-mail, o usuário escolhe entre receber um código de seis dígitos por SMS, válido por 10 minutos e para um único acesso, ou entrar com a senha. O código vai só para o celular confirmado da conta, e trocar o número invalida o código já enviado.
+
+Com o SMS+ desligado, a tela oferece apenas a senha ou o Google. Links antigos recebidos por e-mail deixam de abrir sessão.
+
+Na IA do Super Admin, os textos da versão e os commits organizados pela IA usam no máximo o esforço alto e têm prazo maior, para não estourar o tempo do executor. Não há migrations nesta versão.
+
+### Alterações realizadas
+
+- Substituição do link de acesso por e-mail pelo código de acesso de seis dígitos por SMS, válido por 10 minutos e para um único acesso
+- Envio do código de acesso apenas para o celular confirmado da conta, com invalidação do código já enviado quando o celular é trocado
+- Nova tela de login com escolha entre receber código por SMS ou acessar com senha, e reenvio do código após a contagem
+- Acesso apenas pela senha ou pelo Google quando o SMS+ está desligado, com aviso de acesso por código indisponível
+- Remoção dos links antigos de acesso do endereço da página, sem abrir sessão
+- Registro do método de login por código SMS na auditoria e confirmação do e-mail apenas pelo link antigo
+- Limite de esforço alto e prazo maior para os textos da versão e os commits organizados pela IA, com orientação no painel da Anthropic
+- Registro das notas da versão 1.0.4 no CHANGELOG
+- Atualização da documentação do módulo de acesso e dos testes automatizados para o código por SMS
+
 ## [1.0.4] — 11/11/2026
 
 ### Notas da revisão
