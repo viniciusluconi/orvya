@@ -94,6 +94,35 @@ export const isSearchPending = (search: LawsuitSearch) =>
   !isSuspended(search) && !isPaused(search) &&
   (!!search.autoImportPending || LAWSUIT_MONITOR_PENDING_STATUSES.includes(search.status) || search.monitoringStatus === 'PENDING');
 
+export type SearchActivity = 'running' | 'found' | 'partial' | 'failed' | null;
+
+/** Janela das buscas concluídas que colorem o indicador do cabeçalho. */
+const ACTIVITY_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Situação das buscas para o indicador do botão Resultados de buscas, no cabeçalho: em andamento (alguma busca na fila,
+ * em execução ou importando), ou, entre as concluídas nas últimas 24 horas, encontradas, encontradas e com falhas ou só
+ * com falhas. Sincronizações de monitoramento (links) não contam. Usa a mesma lista da tela de resultados.
+ */
+export function searchActivity(items: LawsuitSearch[], now = Date.now()): SearchActivity {
+  const searches = items.filter((s) => !isLink(s));
+  if (searches.some(isSearchPending)) return 'running';
+  const recent = searches.filter((s) => now - new Date(s.finishedAt ?? s.createdAt).getTime() <= ACTIVITY_WINDOW_MS);
+  const found = recent.some((s) => s.status === 'FOUND' || s.status === 'LINKED');
+  const failed = recent.some((s) => s.status === 'FAILED');
+  return found && failed ? 'partial' : found ? 'found' : failed ? 'failed' : null;
+}
+
+export function useSearchActivity(enabled: boolean) {
+  const q = useQuery({
+    queryKey: [...SEARCH_KEY, 'activity'],
+    queryFn: ({ signal }) => api.get<{ items: LawsuitSearch[] }>('/lawsuit-monitors', { limit: 30 }, { signal }),
+    enabled,
+    refetchInterval: (query) => (query.state.data?.items.some(isSearchPending) ? 5000 : 60_000),
+  });
+  return q.data ? searchActivity(q.data.items) : null;
+}
+
 /** Nome da busca: o número, a inscrição ou o processo vinculado. */
 export const searchTitle = (search: LawsuitSearch) =>
   search.cnjFormatted ?? (search.oabNumber ? `OAB ${search.oabNumber}/${search.oabUf}` : search.matterTitle ?? 'Busca de processos');
