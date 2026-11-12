@@ -113,6 +113,7 @@ final class MailTemplates
             'password.reset' => ['category' => 'Segurança da conta', 'preheader' => 'Redefina sua senha com um link de uso único, válido por 1 hora.', 'reason' => self::ACCOUNT_REASON, 'note' => self::PERSONAL_LINK],
             'login-code' => ['category' => 'Segurança da conta', 'preheader' => 'Seu link temporário para acessar o Orvya.', 'reason' => 'Você recebeu esta mensagem porque foi solicitado um link de acesso ao Orvya para este endereço.'],
             'signup-verification' => ['category' => 'Segurança da conta', 'preheader' => 'Confirme seu endereço de e-mail para continuar o cadastro.', 'reason' => 'Você recebeu esta mensagem porque este endereço foi informado em uma solicitação de cadastro no Orvya.'],
+            'phone.changed' => ['category' => 'Segurança da conta', 'preheader' => 'Confira a alteração do celular que recebe os códigos da sua conta.', 'reason' => self::ACCOUNT_REASON, 'note' => 'Se não reconhece esta alteração, redefina sua senha e entre em contato com o suporte em suporte@orvya.net. Não envie sua senha.'],
             'user.email.changed' => ['category' => 'Segurança da conta', 'preheader' => 'Confira a alteração do endereço usado para acessar sua conta.', 'reason' => self::ACCOUNT_REASON, 'note' => 'Se não reconhece esta alteração, entre em contato imediatamente com o suporte em suporte@orvya.net. Não envie sua senha.'],
             'membership.invite' => ['category' => 'Convite de acesso', 'preheader' => 'Um escritório convidou você para trabalhar no Orvya.', 'reason' => 'Você recebeu esta mensagem porque um administrador informou este e-mail em um convite para um escritório no Orvya.', 'note' => self::INVITATION_NOTE],
             'portal.invite' => ['category' => 'Convite de acesso', 'preheader' => 'Um escritório liberou um convite para o Portal do Cliente.', 'reason' => 'Você recebeu esta mensagem porque um escritório informou este e-mail para convidar você ao Portal do Cliente.', 'note' => self::INVITATION_NOTE],
@@ -162,7 +163,7 @@ final class MailTemplates
     {
         $t = self::theme();
 
-        return '<p style="margin:24px 0;padding:20px 12px;background:'.$t['subtle'].';border-radius:10px 3px 10px 10px;text-align:center;font-family:'.$t['fontHeading'].';font-size:32px;line-height:40px;font-weight:600;letter-spacing:6px;color:'.$t['subtleText'].'"><strong style="font-weight:600">'.self::escapeHtml($code).'</strong></p>';
+        return '<p style="margin:24px 0;padding:20px 12px;background:'.$t['subtle'].';border-radius:10px;text-align:center;font-family:'.$t['fontHeading'].';font-size:32px;line-height:40px;font-weight:600;letter-spacing:6px;color:'.$t['subtleText'].'"><strong style="font-weight:600">'.self::escapeHtml($code).'</strong></p>';
     }
 
     /**
@@ -214,14 +215,14 @@ final class MailTemplates
         $access = '<p style="margin:0">Por segurança, o Orvya nunca pede sua senha por e-mail. Em caso de dúvida, acesse <a href="'.$app.'" style="'.$inlineLink.'">'.$site.'</a> e entre na sua conta. '.$help.'</p>';
         if ($cta) {
             $url = $e(self::safeActionUrl($cta['url']));
-            $radius = 'border-radius:10px 3px 10px 10px';
+            $radius = 'border-radius:6px';
             $action = '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0 0"><tr><td bgcolor="'.$t['action'].'" style="background-color:'.$t['action'].';'.$radius.';mso-padding-alt:12px 22px"><a class="email-action" href="'.$url.'" style="display:inline-block;padding:12px 22px;background-color:'.$t['action'].';border:1px solid '.$t['action'].';'.$radius.';color:'.$t['actionText'].';font-family:'.$t['font'].';font-size:15px;line-height:22px;font-weight:600;text-decoration:none;mso-padding-alt:0"><!--[if mso]><i style="mso-font-width:180%;mso-text-raise:18pt" hidden>&emsp;</i><![endif]-->'.$e($cta['label']).'<!--[if mso]><i style="mso-font-width:180%" hidden>&emsp;&#8203;</i><![endif]--></a></td></tr></table>';
             $access = '<p style="margin:0">Por segurança, o Orvya nunca pede sua senha por e-mail. '.$help.'</p>'."\n"
                 .'<p class="email-fallback" style="margin:8px 0 0">Se o botão não funcionar, copie e cole este endereço no navegador:<br><a href="'.$url.'" style="color:'.$t['link'].';word-break:break-all;overflow-wrap:anywhere">'.$url.'</a></p>';
         }
         // A saudação ("Olá, Ana.") abre a mensagem em semibold, como no template.
         $body = preg_replace('/^<p>(Olá\b[^<]*)<\/p>/u', '<p class="email-greeting" style="margin:0 0 16px;font-size:16px;line-height:26px;font-weight:600;color:'.$t['text'].'">$1</p>', $bodyHtml, 1) ?? $bodyHtml;
-        $note = ! empty($info['note']) ? '<p style="margin:24px 0 0;padding:14px 18px;background:'.$t['subtle'].';border-radius:10px 3px 10px 10px;font-size:13px;line-height:20px;color:'.$t['subtleText'].'">'.$e($info['note']).'</p>' : '';
+        $note = ! empty($info['note']) ? '<p style="margin:24px 0 0;padding:14px 18px;background:'.$t['subtle'].';border-radius:10px;font-size:13px;line-height:20px;color:'.$t['subtleText'].'">'.$e($info['note']).'</p>' : '';
         $links = ['<a href="'.$app.'" style="'.$footerLink.'">'.$site.'</a>'];
         if (! empty($info['preferences'])) {
             $links[] = '<a href="'.$app.'/app/profile/notifications" style="'.$footerLink.'">Preferências de notificação</a>';

@@ -27,8 +27,6 @@ const out = (file, data) => {
 };
 const png = async (file, svg, width, height) => out(file, await sharp(Buffer.from(svg), { density: 72 * 8 }).resize(width, height, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png({ compressionLevel: 9, palette: false }).toBuffer());
 
-/** Retângulo com o canto superior direito menor, como a abertura do símbolo (raios da identidade). */
-const notched = (size, r, notch, fill) => `<path fill="${fill}" d="M${r} 0H${size - notch}A${notch} ${notch} 0 0 1 ${size} ${notch}V${size - r}A${r} ${r} 0 0 1 ${size - r} ${size}H${r}A${r} ${r} 0 0 1 0 ${size - r}V${r}A${r} ${r} 0 0 1 ${r} 0Z"/>`;
 
 /** Ícones dos modelos de e-mail: traço de 1,8 em grade de 24, como no template base da identidade. */
 const ICONS = {
@@ -65,11 +63,11 @@ const stroke = (color, width = 1.8) => `fill="none" stroke="${color}" stroke-wid
   out('frontend/apps/web/public/brand/orvya-symbol-white.svg', strip(symbolWhite));
 
   // E-mails: PNG em 2x. Logo horizontal de 132 px, símbolo de 20 px no rodapé, ícone do modelo em quadro Céu de 48 px
-  // (ícone em Marinho) e cadeado de 18 px em Azul Profundo no aviso de segurança.
+  // com o mesmo raio nos quatro cantos (ícone em Marinho) e cadeado de 18 px em Azul Profundo no aviso de segurança.
   await png('backend/resources/orvya/brand/orvya-logo.png', strip(logo), 264, 77);
   await png('backend/resources/orvya/brand/orvya-symbol.png', strip(symbol), 40, 40);
   for (const [name, icon] of Object.entries(ICONS)) {
-    const tile = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="96" height="96">${notched(48, 14, 4, SKY)}<g transform="translate(12 12)" ${stroke(NAVY)}>${icon}</g></svg>`;
+    const tile = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="96" height="96"><rect width="48" height="48" rx="14" fill="${SKY}"/><g transform="translate(12 12)" ${stroke(NAVY)}>${icon}</g></svg>`;
     await png(`backend/resources/orvya/brand/email/${name}.png`, tile, 96, 96);
   }
   await png('backend/resources/orvya/brand/email/security.png', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="36" height="36"><g ${stroke(DEEP)}>${ICONS.lock}</g></svg>`, 36, 36);
