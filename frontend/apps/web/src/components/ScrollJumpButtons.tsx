@@ -53,7 +53,8 @@ export function ScrollJumpButtons() {
   // O botão oculto só fica invisível, para o outro não mudar de lugar.
   const circle = 'size-9 rounded-full shadow-none print:hidden [&_:is(svg,[data-symbol])]:size-6';
   return (
-    <div data-scroll-jump className="fixed right-4 bottom-14 z-40 flex flex-col gap-2">
+    // No celular só o "ir ao topo", rente ao canto (acima da área segura): o par de botões cobria as ações dos cartões.
+    <div data-scroll-jump className="fixed right-4 bottom-14 z-40 flex flex-col gap-2 max-md:bottom-[calc(1rem+env(safe-area-inset-bottom))]">
       <Button
         type="button"
         size="icon-sm"
@@ -61,16 +62,16 @@ export function ScrollJumpButtons() {
         className={cn(circle, !edges.top && 'invisible')}
         onClick={() => window.scrollTo({ top: 0, behavior: behavior() })}
       >
-        <Icon name="keyboard_arrow_up" size={24} />
+        <Icon name="keyboard_arrow_up" />
       </Button>
       <Button
         type="button"
         size="icon-sm"
         aria-label="Ir para o final"
-        className={cn(circle, !edges.bottom && 'invisible')}
+        className={cn(circle, 'max-md:hidden', !edges.bottom && 'invisible')}
         onClick={() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: behavior() })}
       >
-        <Icon name="keyboard_arrow_down" size={24} />
+        <Icon name="keyboard_arrow_down" />
       </Button>
     </div>
   );

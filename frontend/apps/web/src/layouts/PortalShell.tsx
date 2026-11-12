@@ -55,11 +55,13 @@ export function PortalShell() {
   return (
     <div className="flex min-h-svh flex-col">
       <a className="skip-link" href="#conteudo">Pular para o conteúdo</a>
-      <header className="sticky top-0 z-40 border-b border-border bg-background">
-        <div className="mx-auto flex min-h-(--size-header-h) max-w-[1100px] flex-wrap items-center gap-3 px-4 py-2 md:gap-6 md:px-6">
+      {/* No celular o cabeçalho rola com a página e fica compacto: logo e menu do usuário na primeira linha, o escritório
+          abaixo e a navegação numa faixa só, com rolagem horizontal. A partir de 768px ele volta a ficar preso ao topo. */}
+      <header className="z-40 border-b border-border bg-background md:sticky md:top-0">
+        <div className="mx-auto flex min-h-(--size-header-h) max-w-[1100px] flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 md:gap-6 md:px-6">
           <Logo width={HEADER_LOGO_WIDTH} />
-          {info.data?.office && <span className="text-sm text-muted-foreground md:border-l md:border-border md:pl-4">Portal do Cliente · {info.data.office.name}</span>}
-          <nav aria-label="Portal do cliente" className="flex flex-wrap gap-1 rounded-lg bg-muted p-1 max-md:order-last max-md:w-full">
+          {info.data?.office && <span className="text-sm text-muted-foreground max-md:order-1 max-md:basis-full md:border-l md:border-border md:pl-4">Portal do Cliente · {info.data.office.name}</span>}
+          <nav aria-label="Portal do cliente" className="flex flex-wrap gap-1 rounded-lg bg-muted p-1 max-md:order-2 max-md:w-full max-md:flex-nowrap max-md:overflow-x-auto max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden max-md:[&>*]:shrink-0">
             {links.map(([to, label]) => (
               <Button key={to} asChild variant="ghost" size="sm" className="aria-[current=page]:bg-background aria-[current=page]:font-semibold aria-[current=page]:text-foreground">
                 <NavLink to={to} end={to === '/portal'}>{label}</NavLink>
