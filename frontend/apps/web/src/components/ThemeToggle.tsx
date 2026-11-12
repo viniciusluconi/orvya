@@ -1,22 +1,34 @@
 import { useSyncExternalStore } from 'react';
-import { IconButton } from '@orvya/ui';
+import { Icon, Tooltip } from '@orvya/ui';
+import { cn } from '@orvya/ui/lib/utils';
 import { getAppTheme, setAppTheme, subscribeAppTheme } from '@/lib/theme';
 
-/** Preferência comum ao app e ao Super Admin, preservada ao navegar e recarregar. */
-export function ThemeToggle() {
+/**
+ * Interruptor de tema em pílula, comum ao app e ao Super Admin, com a preferência preservada ao navegar e recarregar.
+ * 36 × 18 px com o botão de 14 px, menor que o glifo de 20 px dos botões só de ícone do cabeçalho (pedido do
+ * responsável). O sol e a lua ficam em 14 px, abaixo do menor degrau da escala (16 px), por exceção deste controle.
+ * No claro, trilho cinza (o `--switch-off` dos interruptores, 3,7:1 com o fundo e com o sol branco), botão branco à
+ * esquerda e o sol à direita; no escuro, trilho Marinho claro com contorno sutil, a lua à esquerda e o botão à direita.
+ * `role="switch"` com nome fixo: o estado vai em `aria-checked`, e a dica diz o que o clique faz.
+ */
+export function ThemeToggle({ className }: { className?: string }) {
   const theme = useSyncExternalStore(subscribeAppTheme, getAppTheme, () => 'light');
   const dark = theme === 'dark';
   return (
-    <IconButton
-      label={dark ? 'Ativar modo claro' : 'Ativar modo escuro'}
-      variant="ghost"
-      size="icon-sm"
-      className="shrink-0 rounded-full"
-      onClick={() => setAppTheme(dark ? 'light' : 'dark')}
-    >
-      <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        {dark ? <><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" /></> : <path d="M20.9 13.1A9 9 0 0 1 10.9 3.1 9 9 0 1 0 20.9 13.1Z" />}
-      </svg>
-    </IconButton>
+    <Tooltip content={dark ? 'Ativar modo claro' : 'Ativar modo escuro'}>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={dark}
+        aria-label="Modo escuro"
+        data-slot="theme-switch"
+        onClick={() => setAppTheme(dark ? 'light' : 'dark')}
+        className={cn('relative mx-1 h-4.5 w-9 shrink-0 rounded-full bg-switch-off transition-colors duration-200 motion-reduce:transition-none dark:bg-muted dark:ring-1 dark:ring-white/20 dark:ring-inset', className)}
+      >
+        <Icon name="light_mode" className={cn('absolute top-0.5 right-1 size-3.5! text-white transition-opacity duration-200 motion-reduce:transition-none', dark && 'opacity-0')} />
+        <Icon name="dark_mode" className={cn('absolute top-0.5 left-1 size-3.5! text-white transition-opacity duration-200 motion-reduce:transition-none', !dark && 'opacity-0')} />
+        <span aria-hidden data-slot="theme-switch-thumb" className={cn('absolute top-0.5 left-0.5 size-3.5 rounded-full bg-white transition-transform duration-200 ease-out motion-reduce:transition-none', dark && 'translate-x-4.5')} />
+      </button>
+    </Tooltip>
   );
 }

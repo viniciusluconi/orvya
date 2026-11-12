@@ -1,0 +1,125 @@
+import { Link, useLocation } from 'react-router-dom';
+import { Icon } from '@orvya/ui';
+import { Button } from '@orvya/ui/shadcn/button';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@orvya/ui/shadcn/tooltip';
+import { cn } from '@orvya/ui/lib/utils';
+import { useMe, usePerms, type Me } from '@/lib/auth';
+
+/** Aviso do rodapé do menu: o teste grátis (verde) ou a assinatura que pede ação (âmbar, o tom de atenção). */
+export interface PlanNotice {
+  tone: 'trial' | 'attention';
+  title: string;
+  detail?: string;
+  action?: { label: string; to: string };
+}
+
+const PLAN_PATH = '/app/plan';
+
+/** Texto do período de teste: os dias em destaque e o complemento na linha de baixo. */
+export function trialText(daysLeft: number | null): { title: string; detail?: string } {
+  if (daysLeft === null) return { title: 'Teste grátis' };
+  if (daysLeft <= 0) return { title: 'Teste grátis encerrado', detail: 'Contrate um plano para continuar' };
+  return { title: `${daysLeft} ${daysLeft === 1 ? 'dia restante' : 'dias restantes'}`, detail: 'do seu teste grátis' };
+}
+
+/** Assinatura fora do teste que não está ativa, com a ação da página do plano (sem assinatura: contratar). */
+const SUBSCRIPTION_NOTICE: Record<string, { title: string; detail: string; label: string }> = {
+  PENDING_PAYMENT: { title: 'Pagamento pendente', detail: 'Conclua a contratação do plano', label: 'Concluir pagamento' },
+  PAST_DUE: { title: 'Fatura vencida', detail: 'Regularize para manter o acesso', label: 'Regularizar' },
+  SUSPENDED: { title: 'Assinatura suspensa', detail: 'Regularize para voltar a editar', label: 'Regularizar' },
+  CANCELED: { title: 'Assinatura cancelada', detail: 'Contrate um plano para voltar a editar', label: 'Contratar' },
+};
+const NO_PLAN = { title: 'Nenhum plano ativo', detail: 'Contrate um plano para continuar', label: 'Contratar' };
+
+/**
+ * O que o fim do menu mostra. No teste grátis, os dias restantes para toda a equipe e o Contratar só para quem gerencia
+ * o plano. Fora do teste, a assinatura que não está ativa, só para quem gerencia o plano (como era o Contratar do
+ * cabeçalho). Nas telas do plano o botão sai, e o aviso da assinatura também: a própria página já o explica.
+ */
+export function planNotice(tenant: Me['tenant'], canManage: boolean, inPlanFlow: boolean): PlanNotice | null {
+  if (!tenant) return null;
+  if (tenant.status === 'TRIAL') {
+    return { tone: 'trial', ...trialText(tenant.trialDaysLeft), action: canManage && !inPlanFlow ? { label: 'Contratar', to: PLAN_PATH } : undefined };
+  }
+  if (tenant.subscriptionStatus === 'ACTIVE' || !canManage || inPlanFlow) return null;
+  const { label, ...text } = SUBSCRIPTION_NOTICE[tenant.subscriptionStatus ?? ''] ?? NO_PLAN;
+  return { tone: 'attention', ...text, action: { label, to: PLAN_PATH } };
+}
+
+/*
+ * Cor de status translúcida (misturada ao fundo do menu, como nos avisos), legível nos dois temas. Teste: texto no verde
+ * dos badges no claro (5,8:1) e no verde de status no escuro (5,5:1); botão verde, escuro com texto branco no claro
+ * (6,7:1) e claro com texto Marinho no escuro (5,4:1). Atenção: o mesmo desenho em âmbar (texto 5,5:1 nos dois temas)
+ * com o botão primário, como nos avisos de atenção do app.
+ */
+const TONES = {
+  trial: {
+    surface: 'border-success/25 bg-success/10',
+    text: 'text-success-soft-foreground dark:text-success',
+    icon: 'text-success',
+    button: 'bg-green-700 hover:bg-green-800 active:bg-green-800 dark:bg-green-400 dark:hover:bg-green-300 dark:active:bg-green-300',
+  },
+  attention: {
+    surface: 'border-warning/30 bg-warning/10',
+    text: 'text-warning-soft-foreground dark:text-warning',
+    icon: 'text-warning',
+    button: undefined,
+  },
+} as const;
+
+/**
+ * Card do fim do menu lateral, com o ícone de atenção e a ação levando ao plano. No menu recuado vira um ícone de
+ * 48 × 40 px, como os itens, com o texto na dica e o mesmo destino do botão.
+ */
+export function PlanCard({ tone, title, detail, action }: PlanNotice) {
+  const style = TONES[tone];
+  // Na dica e no nome acessível: o complemento continua a frase ("12 dias restantes do seu teste grátis") ou, com
+  // maiúscula, é outra frase ("Fatura vencida. Regularize…").
+  const summary = !detail ? title : /^\p{Lu}/u.test(detail) ? `${title}. ${detail}` : `${title} ${detail}`;
+  const named = action ? `${summary}. ${action.label}` : summary;
+  const compactClass = cn('mx-auto mt-2 mb-3 hidden h-10 w-12 shrink-0 items-center justify-center rounded-sm border group-data-[collapsible=icon]:flex', style.surface, style.icon);
+  return (
+    <>
+      <div data-slot="plan-card" data-tone={tone} className={cn('mx-2 mt-2 mb-1 grid shrink-0 gap-3 rounded-lg border p-3 group-data-[collapsible=icon]:hidden', style.surface)}>
+        <p className={cn('flex gap-2 text-sm', style.text)}>
+          <Icon name="warning" filled size="md" className={style.icon} />
+          <span className="grid min-w-0 text-balance">
+            <span className="font-semibold">{title}</span>
+            {detail && <> <span>{detail}</span></>}
+          </span>
+        </p>
+        {action && (
+          <Button asChild className={cn('w-full', style.button)}>
+            <Link to={action.to}>{action.label}</Link>
+          </Button>
+        )}
+      </div>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          {action ? (
+            <Link to={action.to} data-slot="plan-compact" className={cn(compactClass, tone === 'trial' ? 'hover:bg-success/15' : 'hover:bg-warning/15')}>
+              <Icon name="warning" filled size="lg" />
+              <span className="sr-only">{named}</span>
+            </Link>
+          ) : (
+            // Sem destino, o foco pelo teclado ainda abre a dica (o texto também fica para leitores de tela).
+            <span data-slot="plan-compact" tabIndex={0} className={compactClass}>
+              <Icon name="warning" filled size="lg" />
+              <span className="sr-only">{summary}</span>
+            </span>
+          )}
+        </TooltipTrigger>
+        <TooltipContent side="right" className="max-w-64">{named}</TooltipContent>
+      </Tooltip>
+    </>
+  );
+}
+
+/** Card do escritório atual (teste grátis ou assinatura que pede ação). */
+export function OfficePlanCard() {
+  const me = useMe();
+  const perms = usePerms();
+  const { pathname } = useLocation();
+  const notice = planNotice(me.tenant, perms.can('plan.manage'), pathname.startsWith(PLAN_PATH));
+  return notice && <PlanCard {...notice} />;
+}

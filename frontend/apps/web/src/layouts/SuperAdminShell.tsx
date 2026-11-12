@@ -16,6 +16,7 @@ import { api, errorMessage } from '@/lib/api';
 import { useMe, useSignOut } from '@/lib/auth';
 import { money } from '@/lib/format';
 import { ShellMenuTrigger, ShellProvider, ShellSidebar } from './ShellSidebar';
+import { navIcon } from './navIcons';
 import { isNavItemActive, visibleNav, type AdminNavItem } from './superAdminNav';
 
 interface SearchResults {
@@ -47,16 +48,21 @@ function useAdminSearchSource(): HeaderSearchSource {
   };
 }
 
-/** Mesmo campo de pesquisa do aplicativo; em telas pequenas abre em janela. */
+/** Mesmo campo de pesquisa do aplicativo, no meio do cabeçalho a partir de 768px. */
 function AdminSearch() {
+  const source = useAdminSearchSource();
+  return <div className="hidden min-w-0 flex-1 justify-start md:flex"><HeaderSearch source={source} className="relative" /></div>;
+}
+
+/** Em telas pequenas a pesquisa vira um botão junto às ações da direita e abre em janela. */
+function AdminMobileSearch() {
   const source = useAdminSearchSource();
   const { pathname, search } = useLocation();
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [pathname, search]);
   return (
     <>
-      <div className="hidden min-w-0 flex-1 justify-start md:flex"><HeaderSearch source={source} className="relative" /></div>
-      <Button variant="ghost" size="icon-sm" aria-label="Pesquisar" className="ml-auto md:hidden" onClick={() => setOpen(true)}><SearchIcon aria-hidden /></Button>
+      <Button variant="ghost" size="icon-sm" aria-label="Pesquisar" className="rounded-full md:hidden" onClick={() => setOpen(true)}><SearchIcon aria-hidden /></Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent aria-describedby={undefined}>
           <DialogHeader><DialogTitle>Pesquisar no painel</DialogTitle></DialogHeader>
@@ -77,12 +83,12 @@ function NavRow({ item }: { item: AdminNavItem }) {
         asChild
         isActive={active}
         className={cn(
-          'h-auto gap-3 rounded-sm px-3 py-2.5 text-sm text-sa-sidebar-foreground transition-colors hover:bg-sa-sidebar-hover hover:text-primary-foreground [&>:is(svg,[data-symbol])]:size-4.5!',
+          'h-auto gap-3 rounded-sm px-3 py-2.5 text-sm text-sa-sidebar-foreground transition-colors hover:bg-sa-sidebar-hover hover:text-primary-foreground [&>:is(svg,[data-symbol])]:size-5! group-data-[collapsible=icon]:[&>:is(svg,[data-symbol])]:size-6!',
           'data-[active=true]:bg-sa-sidebar-hover data-[active=true]:font-semibold data-[active=true]:text-sa-sidebar-active',
         )}
       >
         <NavLink to={item.to} end={item.end} aria-current={active ? 'page' : undefined}>
-          {item.icon}
+          {navIcon(item.icon, active)}
           <span>{item.label}</span>
         </NavLink>
       </SidebarMenuButton>
@@ -106,7 +112,7 @@ function UserMenu() {
             <AvatarFallback aria-hidden className="bg-primary-soft text-xs font-semibold text-primary-soft-foreground">{avatarInitials(me.user.name)}</AvatarFallback>
           </Avatar>
           <span className="max-w-40 truncate max-sm:hidden">{me.user.name}</span>
-          <ChevronDownIcon aria-hidden className="size-4" />
+          <ChevronDownIcon aria-hidden className="size-4.5" />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-56">
@@ -158,7 +164,7 @@ function SuperAdminContent() {
   return (
     <>
       <a className="skip-link" href="#conteudo">Pular para o conteúdo</a>
-      <header className={cn('fixed inset-x-0 top-0 z-40 flex h-(--shell-header-h) items-center gap-3 border-b border-border bg-background px-4 md:gap-4 md:px-8 lg:left-(--shell-sidebar-width)', !sidebarOpen && 'lg:pl-2')}>
+      <header className={cn('fixed inset-x-0 top-0 z-40 flex h-(--shell-header-h) items-center gap-3 border-b border-border bg-background px-4 md:gap-4 md:px-8 lg:left-(--shell-sidebar-width)')}>
         <div className={cn('flex shrink-0 items-center gap-2', sidebarOpen && 'lg:hidden')}>
           <ShellMenuTrigger controls="admin-navigation" />
           {/* Barra superior clara: logo SuperAdmin horizontal em cor, no mínimo da marca (32 px de altura); no celular, o símbolo. */}
@@ -168,7 +174,8 @@ function SuperAdminContent() {
           </NavLink>
         </div>
         <AdminSearch />
-        <div className="ml-auto flex shrink-0 items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
+          <AdminMobileSearch />
           <ThemeToggle />
           <UserMenu />
         </div>
@@ -205,7 +212,7 @@ function SidebarFooterInfo() {
     <div className="px-2 pb-3">
       {me.memberships.length > 0 && (
         <button type="button" onClick={() => navigate('/app/workspace')} className="mx-1 mb-1 flex w-[calc(100%-0.5rem)] items-center gap-2 rounded-sm px-3 py-2 text-sm text-sa-sidebar-foreground hover:bg-sa-sidebar-hover hover:text-primary-foreground">
-          <ArrowLeft size={18} aria-hidden />Voltar ao app
+          <ArrowLeft size="md" aria-hidden />Voltar ao app
         </button>
       )}
       {me.appVersion && <p className="m-0 px-4 text-[11px] text-sa-sidebar-muted">Versão {me.appVersion}</p>}

@@ -5,10 +5,9 @@ import { useGlobalNotice } from '@/components/GlobalNoticeBanner';
 import { lazy, Suspense, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
-  BellIcon, BriefcaseIcon, CalendarDaysIcon, CheckIcon, ChevronDownIcon,
-  CreditCardIcon, DocsIcon, EllipsisIcon, CloudDownloadIcon, InfoIcon, LifeBuoyIcon, LockIcon, LogOutIcon,
-  MessageSquareTextIcon, PlusIcon, SettingsIcon, ShieldIcon,
-  SquareKanbanIcon, UserIcon,
+  BellIcon, BriefcaseIcon, CheckIcon, ChevronDownIcon,
+  CreditCardIcon, EllipsisIcon, InfoIcon, LifeBuoyIcon, LockIcon, LogOutIcon,
+  MessageSquareTextIcon, PlusIcon, ShieldIcon, UserIcon,
 } from '@orvya/ui/icons';
 import { Counter, Icon, HEADER_LOGO_WIDTH, Logo, draftRegistry, useConfirm, useToast } from '@orvya/ui';
 import { useQuery } from '@tanstack/react-query';
@@ -28,6 +27,8 @@ import { useSidebar, SidebarGroup, SidebarInset, SidebarMenu, SidebarMenuButton,
 import { Tooltip, TooltipContent, TooltipTrigger } from '@orvya/ui/shadcn/tooltip';
 import { HeaderSearch } from '@/components/HeaderSearch';
 import { useAlertCounts } from '@/modules/alerts/useAlertCounts';
+import { useFolderCounts, useOdsignEnabled } from '@/modules/odsign/api';
+import { useSearchActivity, type SearchActivity } from '@/modules/lawsuitSearch/api';
 import { useLiveEvents } from '@/modules/alerts/live';
 import { NavigationBreadcrumb } from '@/components/NavigationBreadcrumb';
 import { api, errorMessage } from '@/lib/api';
@@ -35,6 +36,8 @@ import { dateTime } from '@/lib/format';
 import { useMe, usePerms, useRefreshMe, useSignOut } from '@/lib/auth';
 import { useQuickAdd } from '@/app/quickAdd';
 import { ShellMenuTrigger, ShellProvider, ShellSidebar } from './ShellSidebar';
+import { OfficePlanCard } from './PlanCard';
+import { APP_NAV_ICONS, navIcon } from './navIcons';
 import { CompletionPromptProvider } from '../modules/activities/ActivityCompletion';
 
 const loadComments = () => import('../modules/activities/CommentsPanel');
@@ -60,8 +63,19 @@ interface NavItem {
   match?: string;
 }
 
-// O glifo da fonte ocupa ~86% da caixa de 21px; o SVG preenche a caixa e usa 18px para igualar o tamanho visual.
+// Botões só de ícone do cabeçalho: ícone de 20 px (icon-sm) em Marinho, como os demais botões só de ícone.
 const headerIconButtonClass = 'ml-0! shrink-0 rounded-full';
+
+/**
+ * Indicador de Resultados de buscas: azul pulsando com buscas em andamento; entre as concluídas nas últimas 24 horas,
+ * verde (encontradas), amarelo (encontradas e com falhas) e vermelho (com falha). A situação também vai no nome do botão.
+ */
+const SEARCH_ACTIVITY: Record<NonNullable<SearchActivity>, { dot: string; label: string }> = {
+  running: { dot: 'bg-primary-action', label: 'buscas em andamento' },
+  found: { dot: 'bg-success', label: 'processos encontrados' },
+  partial: { dot: 'bg-warning', label: 'processos encontrados e buscas com falha' },
+  failed: { dot: 'bg-destructive', label: 'buscas com falha' },
+};
 
 /** Botão de ícone do cabeçalho, com dica visual e desenhos de tamanho visual equivalente. */
 function HeaderIconButton({ label, className, ...props }: { label: string } & ComponentProps<typeof Button>) {
@@ -75,8 +89,13 @@ function HeaderIconButton({ label, className, ...props }: { label: string } & Co
   );
 }
 
-/** Itens do menu no estilo do Super Admin, sobre fundo branco: hover e ativo em Bruma, ativo em Azul Profundo e semibold. */
-const navigationButtonClass = 'h-auto gap-3 rounded-sm px-3 py-2.5 text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground [&>:is(svg,[data-symbol])]:size-4.5! data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-primary-text';
+/**
+ * Itens do menu no estilo do Super Admin, sobre fundo branco: hover e ativo em Bruma, ativo em Azul Profundo e semibold.
+ * Ícones de 20 px (--icon-md) na cor do rótulo (ícone e texto formam uma peça só; em cinza, o ícone parecia apagado) e,
+ * no item ativo, preenchidos (`navIcon`). No menu recuado o ícone é o único sinal do destino e sobe para 24 px
+ * (--icon-lg), num alvo de 48 × 40 px (sidebar.tsx).
+ */
+const navigationButtonClass = 'relative h-auto gap-3 rounded-sm px-3 py-2.5 text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground [&>:is(svg,[data-symbol])]:size-5! group-data-[collapsible=icon]:[&>:is(svg,[data-symbol])]:size-6! data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-primary-text';
 
 function MainNavigation() {
   const perms = usePerms();
@@ -90,22 +109,27 @@ function MainNavigation() {
     enabled: perms.feature('publications') && perms.can('publications.access'),
     refetchInterval: 5 * 60_000,
   });
+  const odsignEnabled = useOdsignEnabled();
+  const odsignCounts = useFolderCounts(odsignEnabled);
   const items: NavItem[] = [
-    { to: '/app/workspace', label: 'Área de trabalho', icon: <Icon name="space_dashboard" /> },
-    { to: '/app/crm', label: 'CRM', icon: <SquareKanbanIcon />, hidden: !perms.feature('kanban') },
+    { to: '/app/workspace', label: 'Área de trabalho', icon: <Icon name={APP_NAV_ICONS.workspace} /> },
+    { to: '/app/crm', label: 'CRM', icon: <Icon name={APP_NAV_ICONS.crm} />, hidden: !perms.feature('kanban') },
     // Item simples: abre a agenda em lista e fica ativo em qualquer visão da agenda.
-    { to: '/app/calendar?view=list', label: 'Agenda', icon: <CalendarDaysIcon /> },
-    { to: '/app/contacts', label: 'Contatos', icon: <UserIcon /> },
-    { to: '/app/matters', label: 'Processos', icon: <Icon name="folder" /> },
-    { to: perms.can('financial.access') ? '/app/financial/entries' : '/app/financial/honoraries', label: 'Financeiro', icon: <Icon name="paid" />, hidden: !perms.can('financial.access') && !perms.can('honoraries.access'), match: '/app/financial' },
-    { to: '/app/charges', label: 'Cobranças', icon: <Icon name="hand_coins" />, hidden: !perms.can('financial.access') },
-    { to: '/app/calculos', label: 'Cálculos', icon: <Icon name="calculate" /> },
-    { to: '/app/documents', label: 'Documentos', icon: <DocsIcon /> },
-    { to: '/app/publications', label: 'Publicações', icon: <Icon name="inbox" />, hidden: !perms.feature('publications'), count: publicationCounts.data?.RECEIVED },
+    { to: '/app/calendar?view=list', label: 'Agenda', icon: <Icon name={APP_NAV_ICONS.calendar} /> },
+    { to: '/app/contacts', label: 'Contatos', icon: <Icon name={APP_NAV_ICONS.contacts} /> },
+    { to: '/app/matters', label: 'Processos', icon: <Icon name={APP_NAV_ICONS.matters} /> },
+    { to: perms.can('financial.access') ? '/app/financial/entries' : '/app/financial/honoraries', label: 'Financeiro', icon: <Icon name={APP_NAV_ICONS.financial} />, hidden: !perms.can('financial.access') && !perms.can('honoraries.access'), match: '/app/financial' },
+    { to: '/app/charges', label: 'Cobranças', icon: <Icon name={APP_NAV_ICONS.charges} />, hidden: !perms.can('financial.access') },
+    { to: '/app/calculos', label: 'Cálculos', icon: <Icon name={APP_NAV_ICONS.calculations} /> },
+    { to: '/app/documents', label: 'Documentos', icon: <Icon name={APP_NAV_ICONS.documents} /> },
+    // Assinatura eletrônica pela conta ODSign do escritório; o contador é "Ação necessária" (envelopes à espera da assinatura do usuário do token).
+    { to: '/app/odsign', label: 'ODSign', icon: <Icon name={APP_NAV_ICONS.odsign} />, hidden: !odsignEnabled, count: odsignCounts.data?.action, countLabel: 'aguardando assinatura' },
+    { to: '/app/publications', label: 'Publicações', icon: <Icon name={APP_NAV_ICONS.publications} />, hidden: !perms.feature('publications'), count: publicationCounts.data?.RECEIVED },
   ];
   const secondary: NavItem[] = [
-    { to: '/app/reports', label: 'Relatórios', icon: <Icon name="description" /> },
-    { to: '/app/config', label: 'Configurações', icon: <SettingsIcon />, hidden: !perms.can('admin.access') },
+    // Relatórios com o gráfico, e não o documento: Documentos já usa a folha, e os dois ficam lado a lado no menu.
+    { to: '/app/reports', label: 'Relatórios', icon: <Icon name={APP_NAV_ICONS.reports} /> },
+    { to: '/app/config', label: 'Configurações', icon: <Icon name={APP_NAV_ICONS.settings} />, hidden: !perms.can('admin.access') },
   ];
   const isActive = (i: NavItem, child = false) => {
     const [to, search] = i.to.split('?');
@@ -118,12 +142,13 @@ function MainNavigation() {
   const renderGroup = (i: NavItem) => {
     const children = i.children!.filter((child) => !child.hidden);
     if (!children.length) return null;
+    const active = isActive(i) || children.some((child) => isActive(child, true));
     return (
       <Collapsible key={i.to} asChild open={expandedGroup === i.to} onOpenChange={(open) => setExpandedGroup(open ? i.to : null)} className="group/nav-section">
         <SidebarMenuItem>
           <CollapsibleTrigger asChild>
-            <SidebarMenuButton tooltip={i.label} className={navigationButtonClass} isActive={isActive(i) || children.some((child) => isActive(child, true))}>
-              {i.icon}
+            <SidebarMenuButton tooltip={i.label} className={navigationButtonClass} isActive={active}>
+              {navIcon(i.icon, active)}
               <span className="min-w-0 flex-1 truncate text-sm">{i.label}</span>
               <ChevronDownIcon className="ml-auto group-data-[collapsible=icon]:hidden" />
             </SidebarMenuButton>
@@ -150,7 +175,7 @@ function MainNavigation() {
       <SidebarMenuItem key={i.to}>
         <SidebarMenuButton tooltip={i.label} asChild className={navigationButtonClass} isActive={isActive(i)}>
           <NavLink to={i.to} aria-current={isActive(i) ? 'page' : 'false'}>
-            {i.icon}
+            {navIcon(i.icon, isActive(i))}
             <span className="min-w-0 flex-1 truncate text-sm">{i.label}</span>
             {!!i.count && (
               <span className="ml-auto shrink-0 group-data-[collapsible=icon]:hidden">
@@ -158,10 +183,17 @@ function MainNavigation() {
                 <span className="sr-only"> {i.countLabel ?? 'a tratar'}</span>
               </span>
             )}
+            {/* Recuado, o contador vira um selo sobre o ícone, como o do sino no cabeçalho, em vez de sumir. */}
+            {!!i.count && (
+              <span data-slot="nav-badge" className="pointer-events-none absolute top-0.5 right-0.5 hidden group-data-[collapsible=icon]:block">
+                <Counter value={i.count} red />
+                <span className="sr-only"> {i.countLabel ?? 'a tratar'}</span>
+              </span>
+            )}
             {i.info && (
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <span data-slot="nav-info" className="flex shrink-0 [&>:is(svg,[data-symbol])]:size-3.5">
+                  <span data-slot="nav-info" className="flex shrink-0 [&>:is(svg,[data-symbol])]:size-4">
                     <InfoIcon aria-hidden />
                     <span className="sr-only"> {i.info}</span>
                   </span>
@@ -174,7 +206,7 @@ function MainNavigation() {
       </SidebarMenuItem>
     );
   return (
-    <ShellSidebar id="main-navigation" label="Menu principal" footer={<AppSidebarVersion />}>
+    <ShellSidebar id="main-navigation" label="Menu principal" notice={<OfficePlanCard />} footer={<AppSidebarVersion />}>
       <SidebarGroup className="px-2 py-0">
         <SidebarMenu className="gap-0.5">{[...items, ...secondary].map(render)}</SidebarMenu>
       </SidebarGroup>
@@ -188,8 +220,8 @@ function Header() {
   const { open: sidebarOpen } = useSidebar();
   const me = useMe();
   const perms = usePerms();
+  const searchActivityState = useSearchActivity(perms.feature('lawsuitSearch'));
   const location = useLocation();
-  const inPlanFlow = location.pathname.startsWith('/app/plan');
   const navigate = useNavigate();
   const quickAdd = useQuickAdd();
   const toast = useToast();
@@ -197,7 +229,6 @@ function Header() {
   const [comments, setComments] = useState(false);
   const commentsBtn = useRef<HTMLButtonElement>(null);
   const unread = useAlertCounts().data?.unread ?? 0;
-  const isTrial = me.tenant?.status === 'TRIAL';
   const signOut = useSignOut();
   const confirm = useConfirm();
   const [mobileSearch, setMobileSearch] = useState(false);
@@ -217,7 +248,7 @@ function Header() {
     }
   };
   return (
-    <header className={cn("fixed inset-x-0 top-(--shell-top-offset) z-40 flex h-(--shell-header-h) items-center gap-3 max-[400px]:gap-2 border-b border-border bg-background px-4 md:px-6 lg:left-(--shell-sidebar-width) lg:gap-6", !sidebarOpen && "lg:pl-2")}>
+    <header className={cn("fixed inset-x-0 top-(--shell-top-offset) z-40 flex h-(--shell-header-h) items-center gap-3 max-[400px]:gap-2 border-b border-border bg-background px-4 md:px-6 lg:left-(--shell-sidebar-width) lg:gap-6")}>
       <div className={cn("flex shrink-0 items-center gap-2", sidebarOpen && "lg:hidden")}>
       <ShellMenuTrigger controls="main-navigation" />
       <NavLink to="/app/workspace" data-slot="logo-link" className={cn("flex h-9 w-20 shrink-0 items-center justify-center sm:w-30", sidebarOpen ? "lg:hidden" : "lg:w-20 lg:translate-y-0.5")} aria-label="Orvya — Área de trabalho">
@@ -227,19 +258,8 @@ function Header() {
       <div className="hidden min-w-0 flex-1 justify-start md:flex">
         <HeaderSearch key={me.tenant?.id} className="relative" />
       </div>
+      {/* Dias do teste grátis e o Contratar (ou a assinatura que pede ação) ficam no card do fim do menu (OfficePlanCard). */}
       <div className="ml-auto flex shrink-0 items-center gap-x-0">
-        {isTrial && me.tenant?.trialDaysLeft !== null && (
-          <span className="w-23 text-center text-sm leading-tight whitespace-nowrap text-success max-md:hidden">
-            {me.tenant?.trialDaysLeft} dias
-            <br />
-            restantes
-          </span>
-        )}
-        {!inPlanFlow && perms.can('plan.manage') && (isTrial || me.tenant?.subscriptionStatus !== 'ACTIVE') && (
-          <Button size="sm" onClick={() => navigate('/app/plan')} className="bg-green-700 hover:bg-green-800 max-md:hidden">
-            Contratar
-          </Button>
-        )}
         <div className="md:hidden">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -253,8 +273,20 @@ function Header() {
         </div>
         <ThemeToggle />
         {perms.feature('lawsuitSearch') && (
-          <HeaderIconButton size="icon-sm" label="Resultados de buscas" className="max-md:hidden hover:bg-action-hover!" onClick={() => navigate('/app/lawsuit-search/results')}>
-            <CloudDownloadIcon />
+          <HeaderIconButton size="icon-sm" label={searchActivityState ? `Resultados de buscas · ${SEARCH_ACTIVITY[searchActivityState].label}` : 'Resultados de buscas'} className="relative max-md:hidden hover:bg-action-hover!" onClick={() => navigate('/app/lawsuit-search/results')}>
+            <Icon name="quick_reference_all" />
+            {searchActivityState && (
+              <span aria-hidden data-slot="search-activity" data-state={searchActivityState} className="pointer-events-none absolute top-1 right-1 flex size-2.5">
+                {/* Em andamento: dois halos defasados e o ponto pulsando, para chamar a atenção. */}
+                {searchActivityState === 'running' && (
+                  <>
+                    <span className="absolute -inset-1 inline-flex animate-ping rounded-full bg-primary-action motion-reduce:animate-none" />
+                    <span className="absolute -inset-0.5 inline-flex animate-ping rounded-full bg-primary-action opacity-60 [animation-delay:500ms] motion-reduce:animate-none" />
+                  </>
+                )}
+                <span className={cn('relative inline-flex size-2.5 rounded-full ring-2 ring-background', SEARCH_ACTIVITY[searchActivityState].dot, searchActivityState === 'running' && 'animate-pulse motion-reduce:animate-none')} />
+              </span>
+            )}
           </HeaderIconButton>
         )}
         <HeaderIconButton
@@ -276,7 +308,7 @@ function Header() {
             <Button type="button" variant="default" className="group/add-header mr-3 ml-2! shrink-0" aria-label="Adicionar" title={perms.readOnly ? 'Escritório em modo somente leitura' : 'Adicionar'} disabled={perms.readOnly}>
               <PlusIcon />
               <span className="max-[400px]:sr-only">Adicionar</span>
-              <ChevronDownIcon className="size-5 max-md:hidden" />
+              <ChevronDownIcon className="max-md:hidden" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
@@ -294,14 +326,14 @@ function Header() {
         </DropdownMenu>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon-sm" className="group/profile ml-0! h-9 w-auto gap-1 rounded-full px-0.5 hover:bg-muted! aria-expanded:bg-muted [&_:is(svg,[data-symbol])]:size-5">
+            <Button variant="ghost" size="icon-sm" className="group/profile ml-0! h-9 w-auto gap-1 rounded-full px-0.5 hover:bg-muted! aria-expanded:bg-muted">
               <Avatar className="size-8">
                 {me.user.hasPhoto && <AvatarImage src="/api/v1/me/photo" alt="" />}
                 <AvatarFallback aria-hidden className="size-8 self-center bg-primary-soft text-xs font-semibold leading-normal text-primary-soft-foreground">{initials(me.user.name)}</AvatarFallback>
               </Avatar>
               {/* Nome vindo do conteúdo, sem aria-label (WCAG 2.5.3): as iniciais são só decorativas. */}
               <span className="sr-only">{displayName}</span>
-              <ChevronDownIcon className="size-5 max-md:hidden" />
+              <ChevronDownIcon className="max-md:hidden" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-56">
@@ -362,8 +394,8 @@ function TopBanners() {
   return (
     <>
       {me.impersonation && (
-        <Alert role="note" variant="warning" className="mb-4 flex flex-wrap items-center justify-between">
-          <div className="grid min-w-0 flex-1 gap-1">
+        <Alert role="note" variant="warning" className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="grid min-w-0 flex-[1_1_16rem] gap-1">
             <AlertTitle className="line-clamp-none">
               {`Você está acessando "${me.tenant?.name}" como Super Admin${me.impersonation.mode === 'READ_ONLY' ? ' (somente leitura)' : ''}`}
             </AlertTitle>
@@ -393,8 +425,8 @@ function TopBanners() {
         </Alert>
       )}
       {me.tenant?.readOnly && !me.impersonation && (
-        <Alert role="note" variant="warning" className="mb-4 flex flex-wrap items-center justify-between">
-          <div className="grid min-w-0 flex-1 gap-1">
+        <Alert role="note" variant="warning" className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="grid min-w-0 flex-[1_1_16rem] gap-1">
             <AlertTitle className="line-clamp-none">Escritório em modo somente leitura</AlertTitle>
             <AlertDescription className="">
               {me.tenant.status === 'TRIAL' ? 'O período de teste terminou. Contrate um plano para continuar usando o Orvya.' : 'A assinatura está suspensa ou cancelada. Regularize o pagamento para voltar a editar.'}

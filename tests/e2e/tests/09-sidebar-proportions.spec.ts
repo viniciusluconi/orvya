@@ -130,7 +130,7 @@ for (const kind of ['office', 'admin'] as const) {
       expect(measures.padding).toBeGreaterThanOrEqual(12);
       expect(measures.iconGap).toBeGreaterThanOrEqual(8);
       expect(measures.itemGap).toBeGreaterThanOrEqual(4);
-      expect(measures.iconSize).toBe(18);
+      expect(measures.iconSize).toBe(20);
       expect(measures.overflow).toBe(false);
       expect(measures.contained).toBe(true);
       await first.focus();
@@ -141,7 +141,7 @@ for (const kind of ['office', 'admin'] as const) {
         await expect(search).toHaveCSS('width', '280px');
         await search.hover();
         await expect(search).toHaveCSS('width', '480px');
-        await expect(search.locator('[data-symbol="search"]')).toHaveCSS('width', '18px');
+        await expect(search.locator('[data-symbol="search"]')).toHaveCSS('width', '20px');
         // A busca começa à esquerda do espaço disponível no cabeçalho.
         const searchBox = await search.boundingBox();
         const slotBox = await search.locator('..').boundingBox();
@@ -160,6 +160,20 @@ for (const kind of ['office', 'admin'] as const) {
         await page.keyboard.press('Escape');
       }
       await page.screenshot({ path: info.outputPath(`sidebar-${kind}-${width}.png`) });
+      if (width >= 1024) {
+        // Menu recuado: 72 px, alvos de 48 × 40 px na mesma altura do expandido e ícones de 24 px; lembrado ao recarregar.
+        const expandedTop = (await first.boundingBox())!.y;
+        await nav.getByRole('button', { name: 'Recolher menu', exact: true }).click();
+        await expect(page.locator('[data-slot="sidebar-container"]')).toHaveCSS('width', '72px');
+        await expect(first).toHaveCSS('width', '48px');
+        await expect(first).toHaveCSS('height', '40px');
+        await expect(first.locator('[data-symbol]').first()).toHaveCSS('width', '24px');
+        expect(Math.abs((await first.boundingBox())!.y - expandedTop)).toBeLessThanOrEqual(1);
+        await page.screenshot({ path: info.outputPath(`sidebar-${kind}-${width}-recuado.png`) });
+        await page.reload();
+        await nav.getByRole('button', { name: 'Expandir menu', exact: true }).click();
+        await expect(nav.getByRole('button', { name: 'Recolher menu', exact: true })).toBeVisible();
+      }
       if (width < 1024) {
         const expectClosed = async () => {
           if (width < 768) await expect(nav).not.toBeVisible();
