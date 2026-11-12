@@ -70,6 +70,7 @@ class HealthTest extends TestCase
             $r = $this->consulta('/public/settings')->assertOk();
             $this->assertTrue($r->json('signupEnabled'));
             $this->assertFalse($r->json('googleLoginEnabled'));
+            $this->assertFalse($r->json('smsVerificationEnabled'));
             $this->assertArrayHasKey('offer', $r->json());
             $this->assertSame('https://ajuda.orvya.com.br', $r->json('support.helpCenter'));
             $settings->set(GoogleOidcService::GOOGLE_SETTING_KEY, ['enabled' => true, 'clientId' => 'x.apps.googleusercontent.com', 'clientSecretEnc' => Crypto::encrypt('segredo')]);

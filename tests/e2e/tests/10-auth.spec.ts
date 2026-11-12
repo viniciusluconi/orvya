@@ -136,13 +136,12 @@ test.describe('F-02 convite e recuperação de senha', () => {
     await expect(inv.getByText('A senha deve ter pelo menos 6 caracteres.')).toBeVisible();
     await inv.locator('#password').fill(PASSWORD);
     await inv.locator('#confirm').fill(PASSWORD);
-    await inv.getByRole('checkbox', { name: 'Feminino', exact: true }).check();
     await inv.getByRole('button', { name: 'Aceitar convite' }).click();
     await expect(inv).toHaveURL(/\/app\/workspace/);
     const me = await (await inv.request.get('/api/v1/auth/me')).json();
     expect(me.tenant.name).toBe('Silva & Associados');
     expect(me.membership.profile).toBe('SUPERVISED_LAWYER');
-    expect(me.user.gender).toBe('FEMALE');
+    expect(me.user).not.toHaveProperty('gender');
     expect(me.membership.isAdmin).toBe(false);
     // Convite é de uso único
     expect((await inv.request.get(`/api/v1/auth${new URL(link, BASE).pathname}`)).status()).toBe(422);

@@ -1,5 +1,5 @@
 /** Visão geral das integrações (GET /superadmin/integrations/overview). */
-export type IntegrationKey = 'asaas' | 'office-charges' | 'smtp' | 'storage' | 'google' | 'courts' | 'indices' | 'anthropic' | 'github';
+export type IntegrationKey = 'asaas' | 'office-charges' | 'smtp' | 'storage' | 'google' | 'sms' | 'courts' | 'indices' | 'anthropic' | 'github';
 export type IntegrationState = 'active' | 'error' | 'untested' | 'off' | 'env' | 'simulated' | 'partial';
 
 export interface IntegrationSummary {

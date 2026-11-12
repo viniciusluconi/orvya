@@ -15,6 +15,7 @@ use App\Core\Database\Model;
  * @property string $payloadEnc
  * @property string $codeHash
  * @property int $attempts
+ * @property string $channel
  * @property \Illuminate\Support\Carbon $expiresAt
  * @property \Illuminate\Support\Carbon $sentAt
  * @property \Illuminate\Support\Carbon $createdAt

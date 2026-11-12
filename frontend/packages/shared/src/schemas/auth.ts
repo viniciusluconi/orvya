@@ -1,9 +1,8 @@
 import { z } from 'zod';
 import { email } from './common';
-import { USER_GENDERS, UFS } from '../enums';
+import { UFS } from '../enums';
 import { oabNumberSchema } from './lawsuit-search';
 
-export const userGenderSchema = z.enum(USER_GENDERS, { error: 'Selecione masculino ou feminino.' });
 
 export const loginSchema = z.object({
   email,
@@ -26,10 +25,36 @@ export const loginLinkVerifySchema = z.object({
 export type LoginCodeChallenge = { token: string; email: string; expiresAt: string; resendAt: string };
 
 
-export const forgotPasswordSchema = z.object({ email });
+/** DDDs em uso no Brasil seguidos do nono dígito (o mesmo padrão de App\Core\Support\Phone no backend). */
+export const MOBILE_PHONE_PATTERN = /^(1[1-9]|2[12478]|3[1-578]|4[1-9]|5[1345]|6[1-9]|7[134579]|8[1-9]|9[1-9])9\d{8}$/;
+/** Dígitos digitados ou colados, sem o DDI +55 nem o zero de operadora (como a máscara de telefone). */
+export const mobilePhoneDigits = (value: string) => {
+  const d = (value ?? '').replace(/\D/g, '').replace(/^0+/, '');
+  return d.length > 11 && d.startsWith('55') ? d.slice(2) : d;
+};
+/** Celular com DDD, com ou sem máscara; sai só com os 11 dígitos. Obrigatório no cadastro (SMS+). */
+export const mobilePhoneSchema = z
+  .string({ error: 'Informe seu celular.' })
+  .trim()
+  .min(1, 'Informe seu celular.')
+  .transform(mobilePhoneDigits)
+  .pipe(z.string().regex(MOBILE_PHONE_PATTERN, 'Informe um celular válido com DDD, como (45) 99999-9999.'));
+
+export const forgotPasswordSchema = z.object({ email, channel: z.enum(['EMAIL', 'SMS']).optional() });
+export type PasswordResetChannel = 'EMAIL' | 'SMS';
+export type PasswordResetChallenge = { token: string; channel: PasswordResetChannel; expiresAt: string; resendAt: string };
 export const resetPasswordSchema = z.object({ token: z.string().min(10), password: z.string().min(6, 'A senha deve ter pelo menos 6 caracteres.') });
+/** Recuperação pela tela: token do pedido (forgot-password) e código do e-mail ou do SMS. */
+export const resetPasswordCodeSchema = z.object({
+  token: z.string().min(32).max(128),
+  code: z.string().regex(/^\d{6}$/, 'Informe o código de seis dígitos.'),
+  password: z.string().min(6, 'A senha deve ter pelo menos 6 caracteres.'),
+});
+/** Confirmar ou trocar o celular logado; trocar um celular já confirmado pede a senha atual. */
+export const phoneCodeSchema = z.object({ phone: mobilePhoneSchema, password: z.string().max(200).optional() });
+export const phoneVerifySchema = z.object({ code: z.string().regex(/^\d{6}$/, 'Informe o código de seis dígitos.') });
+export type PhoneChallenge = { phone: string; expiresAt: string; resendAt: string };
 export const acceptInviteSchema = z.object({
-  gender: userGenderSchema,
   token: z.string().min(10),
   name: z.string().trim().min(2, 'Informe seu nome.'),
   password: z.string().min(6, 'A senha deve ter pelo menos 6 caracteres.'),
@@ -62,17 +87,17 @@ export const signupAttributionSchema = z.object({
   other: z.string().trim().max(300, 'Use até 300 caracteres.').default(''),
 }).refine((v) => !v.sources.includes('OTHER') || v.other.length >= 2, { path: ['other'], message: 'Conte como conheceu o Orvya.' });
 export const signupDetailsSchema = z.object({
-  gender: userGenderSchema.optional(),
   officeName: z.string().trim().max(120).optional(),
   name: z.string().trim().min(2, 'Informe seu nome.').max(120),
   email,
+  phone: mobilePhoneSchema,
   password: z.string().min(6, 'A senha deve ter pelo menos 6 caracteres.').max(200),
 });
 export const signupSchema = signupDetailsSchema.extend({ attribution: signupAttributionSchema.optional() });
 export type SignupInput = z.infer<typeof signupSchema>;
 export const signupChallengeSchema = z.object({ token: z.string().min(32).max(128) });
 export const signupVerifySchema = signupChallengeSchema.extend({ code: z.string().regex(/^\d{6}$/, 'Informe o código de seis dígitos.') });
-export const signupResendSchema = signupChallengeSchema.extend({ email: email.optional() });
+export const signupResendSchema = signupChallengeSchema.extend({ email: email.optional(), phone: mobilePhoneSchema.optional() });
 export const welcomeOabSchema = z.object({
   oabNumber: oabNumberSchema,
   oabUf: z.enum(UFS, { error: 'Selecione o estado.' }),
@@ -84,8 +109,7 @@ export const googleStartSchema = z.object({
   next: z.string().max(512).optional(),
   remember: z.string().max(5).optional(),
   invite: z.string().max(200).optional(),
-  gender: userGenderSchema.optional(),
-}).refine((value) => value.purpose !== 'INVITE' || !!value.gender, { path: ['gender'], message: 'Selecione masculino ou feminino.' });
+});
 /** Conectar/desconectar a conta Google em Meu perfil exige a senha atual. */
 export const googlePasswordSchema = z.object({ password: z.string().min(1, 'Informe sua senha atual.').max(200) });
 /** Popup/One Tap do Google Identity Services: estado vinculado ao navegador e credencial assinada. */
@@ -95,9 +119,9 @@ export const googleIdentityStartSchema = z.object({
 });
 export const googleIdentityCredentialSchema = z.object({ credential: z.string().min(1).max(16384) });
 export const googleSignupDetailsSchema = z.object({
-  gender: userGenderSchema.optional(),
   officeName: z.string().trim().max(120).optional(),
   name: z.string().trim().min(2, 'Informe seu nome.').max(120),
+  phone: mobilePhoneSchema,
 });
 
 export const googleSignupSchema = googleSignupDetailsSchema.extend({ attribution: signupAttributionSchema.optional() });

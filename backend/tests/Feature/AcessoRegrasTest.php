@@ -8,7 +8,7 @@ use App\Core\Shared\Schemas\Auth;
 use App\Core\Shared\Uploads;
 use Tests\TestCase;
 
-/** Regras de packages/shared usadas no acesso: política de senha, gênero nos cadastros, avisos e limites de envio. */
+/** Regras de packages/shared usadas no acesso: política de senha, gênero (removido) nos cadastros, avisos e limites de envio. */
 class AcessoRegrasTest extends TestCase
 {
     private const IDENTIDADE = ['officeName' => 'Escritório', 'name' => 'Pessoa', 'email' => 'pessoa@example.com', 'password' => 'Senha-Segura-2026!', 'token' => 'convite-de-teste', 'attribution' => ['sources' => ['GOOGLE']]];
@@ -23,31 +23,35 @@ class AcessoRegrasTest extends TestCase
         $this->assertNull(Password::passwordProblem('aaaaaa'));
     }
 
-    public function test_convite_exige_uma_escolha_valida_de_genero(): void
+    public function test_convite_nao_pede_genero_e_descarta_o_da_tela_antiga(): void
     {
         $schema = Auth::acceptInvite();
-        $this->assertFalse($schema->safeParse(self::IDENTIDADE)['success']);
-        foreach (['MALE', 'FEMALE'] as $gender) {
-            $this->assertTrue($schema->safeParse(self::IDENTIDADE + ['gender' => $gender])['success']);
-        }
-        foreach (['', null, ['MALE', 'FEMALE'], 'UNKNOWN'] as $gender) {
-            $this->assertFalse($schema->safeParse(self::IDENTIDADE + ['gender' => $gender])['success']);
+        $this->assertTrue($schema->safeParse(self::IDENTIDADE)['success']);
+        // O gênero do usuário foi removido: o valor que a tela antiga ainda envie, válido ou não, sai do dado validado.
+        foreach (['MALE', 'FEMALE', '', null, ['MALE', 'FEMALE'], 'UNKNOWN'] as $gender) {
+            $result = $schema->safeParse(self::IDENTIDADE + ['gender' => $gender]);
+            $this->assertTrue($result['success']);
+            $this->assertArrayNotHasKey('gender', $result['data']);
         }
     }
 
-    public function test_convite_por_google_tambem_exige_escolha_sem_alterar_o_login_normal(): void
+    public function test_convite_por_google_nao_pede_genero_sem_alterar_o_login_normal(): void
     {
         $schema = Auth::googleStart();
         $this->assertTrue($schema->safeParse(['purpose' => 'LOGIN'])['success']);
-        $this->assertFalse($schema->safeParse(['purpose' => 'INVITE', 'invite' => 'token'])['success']);
-        $this->assertTrue($schema->safeParse(['purpose' => 'INVITE', 'invite' => 'token', 'gender' => 'FEMALE'])['success']);
+        $this->assertTrue($schema->safeParse(['purpose' => 'INVITE', 'invite' => 'token'])['success']);
+        $legacy = $schema->safeParse(['purpose' => 'INVITE', 'invite' => 'token', 'gender' => 'UNKNOWN']);
+        $this->assertTrue($legacy['success']);
+        $this->assertSame(['purpose' => 'INVITE', 'invite' => 'token'], $legacy['data']);
     }
 
     public function test_cadastro_permite_complementos_ausentes(): void
     {
         foreach ([Auth::signup(), Auth::googleSignup()] as $schema) {
             $this->assertTrue($schema->safeParse(['name' => 'Pessoa', 'email' => 'pessoa@example.com', 'password' => 'Senha-Segura-2026!'])['success']);
-            $this->assertFalse($schema->safeParse(self::IDENTIDADE + ['gender' => 'UNKNOWN'])['success']);
+            $legacy = $schema->safeParse(self::IDENTIDADE + ['gender' => 'UNKNOWN']);
+            $this->assertTrue($legacy['success']);
+            $this->assertArrayNotHasKey('gender', $legacy['data']);
         }
     }
 

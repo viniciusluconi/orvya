@@ -41,7 +41,7 @@ class SignupTest extends TestCase
     /** @return array<string, mixed> */
     private function iniciar(array $extra = []): array
     {
-        $input = $extra + ['name' => 'Pessoa Nova', 'officeName' => 'Novo escritório '.self::uid(), 'email' => 'verificacao-'.self::uid().'@teste.local', 'gender' => 'FEMALE', 'password' => 'Senha-Bem-Segura-2026!', 'attribution' => ['sources' => ['INSTAGRAM', 'REFERRAL', 'OTHER'], 'other' => 'Podcast jurídico']];
+        $input = $extra + ['name' => 'Pessoa Nova', 'officeName' => 'Novo escritório '.self::uid(), 'email' => 'verificacao-'.self::uid().'@teste.local', 'phone' => '(45) 99999-1234', 'password' => 'Senha-Bem-Segura-2026!', 'attribution' => ['sources' => ['INSTAGRAM', 'REFERRAL', 'OTHER'], 'other' => 'Podcast jurídico']];
         $agent = AcessoAgent::guest($this);
         $response = $agent->post('/auth/signup', $input);
         $response->assertStatus(201);
@@ -54,7 +54,9 @@ class SignupTest extends TestCase
         ['agent' => $agent, 'input' => $input, 'token' => $token, 'response' => $response] = $this->iniciar();
         $keys = array_keys($response->json());
         sort($keys);
-        $this->assertSame(['email', 'expiresAt', 'resendAt', 'token'], $keys);
+        $this->assertSame(['channel', 'email', 'expiresAt', 'phone', 'resendAt', 'token'], $keys);
+        // SMS+ desligado: o código segue por e-mail e o celular (obrigatório) fica para confirmar quando o SMS+ for ligado.
+        $this->assertSame(['EMAIL', '45999991234'], [$response->json('channel'), $response->json('phone')]);
         $agent->get('/auth/me')->assertStatus(401);
         $this->assertNull(User::admin()->where('email', $input['email'])->first());
         $this->assertNull(Tenant::admin()->where('name', $input['officeName'])->first());
@@ -66,11 +68,14 @@ class SignupTest extends TestCase
         $result->assertOk()->assertJsonPath('redirectTo', '/app/workspace');
         $this->assertArrayNotHasKey('conversions', $result->json());
         $me = $agent->get('/auth/me')->assertOk()->json();
-        $this->assertSame([$input['email'], 'FEMALE', true], [$me['user']['email'], $me['user']['gender'], $me['user']['welcomeOabPending']]);
+        $this->assertSame([$input['email'], true], [$me['user']['email'], $me['user']['welcomeOabPending']]);
         $this->assertSame('COORDINATOR', $me['membership']['profile']);
         $this->assertSame('TRIAL', $me['tenant']['status']);
         $user = User::admin()->where('email', $input['email'])->firstOrFail();
         $this->assertNotNull($user->emailVerifiedAt);
+        $this->assertSame('45999991234', $user->phone);
+        $this->assertNull($user->phoneVerifiedAt);
+        $this->assertFalse($me['phoneVerificationRequired']);
         $this->assertSame($input['attribution']['sources'], $user->signupSources);
         $this->assertSame('Podcast jurídico', $user->signupSourceOther);
         $this->assertStringStartsWith('$argon2id$', $user->passwordHash);
@@ -119,11 +124,12 @@ class SignupTest extends TestCase
         $agent->get('/auth/me')->assertStatus(401);
     }
 
-    public function test_cadastro_aceita_genero_complementar_e_persiste_na_sessao(): void
+    /** O gênero do usuário foi removido; a tela antiga ainda o envia durante a troca de versão. */
+    public function test_cadastro_descarta_o_genero_enviado_pela_tela_antiga(): void
     {
-        foreach (['MALE', 'FEMALE'] as $gender) {
+        foreach (['MALE', 'FEMALE', 'OUTRO', null] as $gender) {
             $this->limparLimites();
-            $input = ['officeName' => 'Escritório '.self::uid(), 'name' => 'Pessoa', 'email' => 'cadastro-'.self::uid().'@teste.local', 'password' => 'Senha-Cadastro-Segura-2026!'];
+            $input = ['officeName' => 'Escritório '.self::uid(), 'name' => 'Pessoa', 'email' => 'cadastro-'.self::uid().'@teste.local', 'phone' => '45999991234', 'password' => 'Senha-Cadastro-Segura-2026!'];
             $agent = AcessoAgent::guest($this);
             $agent->post('/auth/signup', $input)->assertStatus(201);
             $agent->get('/auth/me')->assertStatus(401);
@@ -131,9 +137,19 @@ class SignupTest extends TestCase
             $created->assertStatus(201);
             $agent->post('/auth/signup/verify', ['token' => $created->json('token'), 'code' => $this->codigoEnviado($input['email'], 'signup-verification')])->assertOk();
             $me = $agent->get('/auth/me')->assertOk();
-            $this->assertSame($gender, $me->json('user.gender'));
+            $this->assertArrayNotHasKey('gender', $me->json('user'));
             $this->assertSame('COORDINATOR', $me->json('membership.profile'));
         }
+        // Pré-cadastro gravado antes da troca, com o gênero no pacote cifrado: a confirmação cria a conta sem ele.
+        $this->limparLimites();
+        ['agent' => $agent, 'input' => $input, 'token' => $token] = $this->iniciar();
+        $tokenHash = Crypto::sha256($token);
+        $payload = json_decode(Crypto::decrypt(PendingSignup::admin()->where('tokenHash', $tokenHash)->value('payloadEnc')), true);
+        $payload['user']['gender'] = 'FEMALE';
+        PendingSignup::admin()->where('tokenHash', $tokenHash)->update(['payloadEnc' => Crypto::encrypt(json_encode($payload))]);
+        $agent->post('/auth/signup/verify', ['token' => $token, 'code' => $this->codigoEnviado($input['email'], 'signup-verification')])->assertOk();
+        $this->assertArrayNotHasKey('gender', $agent->get('/auth/me')->assertOk()->json('user'));
+        $this->assertArrayNotHasKey('gender', User::admin()->where('email', $input['email'])->firstOrFail()->getAttributes());
     }
 
     public function test_validacoes_de_cadastro(): void
@@ -147,14 +163,19 @@ class SignupTest extends TestCase
         $this->assertSame('A senha deve ter pelo menos 6 caracteres.', $fields['password']);
         $o = $guest->post('/auth/signup', ['name' => 'Pessoa', 'email' => 'a'.self::uid().'@teste.local', 'password' => 'Senha-2026!', 'attribution' => ['sources' => ['OTHER'], 'other' => 'x']]);
         $o->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'attribution.other');
-        $g = $guest->post('/auth/signup', ['name' => 'Pessoa', 'email' => 'a'.self::uid().'@teste.local', 'password' => 'Senha-2026!', 'gender' => 'OUTRO']);
-        $g->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.message', 'Selecione masculino ou feminino.');
+        // Celular obrigatório no cadastro (SMS+), com DDD e nono dígito.
+        $semCelular = $guest->post('/auth/signup', ['name' => 'Pessoa', 'email' => 'a'.self::uid().'@teste.local', 'password' => 'Senha-2026!']);
+        $semCelular->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'phone')->assertJsonPath('error.details.fieldErrors.0.message', 'Informe seu celular.');
+        foreach (['4533334444', '(10) 99999-1234', '459999912345'] as $phone) {
+            $guest->post('/auth/signup', ['name' => 'Pessoa', 'email' => 'a'.self::uid().'@teste.local', 'phone' => $phone, 'password' => 'Senha-2026!'])
+                ->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.message', 'Informe um celular válido com DDD, como (45) 99999-9999.');
+        }
     }
 
     public function test_email_existente_e_convidado_nao_aceito_assumindo_identidade(): void
     {
         ['email' => $email] = $this->escritorio();
-        AcessoAgent::guest($this)->post('/auth/signup', ['name' => 'Pessoa', 'email' => $email, 'password' => 'Senha-2026!'])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.message', 'Este e-mail já possui cadastro. Entre com sua senha.');
+        AcessoAgent::guest($this)->post('/auth/signup', ['name' => 'Pessoa', 'email' => $email, 'phone' => '45999991234', 'password' => 'Senha-2026!'])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.message', 'Este e-mail já possui cadastro. Entre com sua senha.');
 
         // Pré-registro por convite de terceiro: o e-mail comprovado no cadastro assume a identidade e os convites seguem pendentes.
         $office = $this->escritorio();

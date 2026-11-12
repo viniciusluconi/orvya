@@ -1,6 +1,4 @@
 import { useEditorGuard } from '@/lib/useEditorGuard';
-import { GenderField } from '@/components/GenderField';
-import type { UserGender } from '@orvya/shared';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import { useId, useState, type ComponentProps, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -23,7 +21,7 @@ import { FormField } from './formParts';
 
 // Wizard de instalação (doc 05 §2.2): nada é persistido até "Concluir instalação".
 interface InstallData {
-  admin: { name: string; email: string; password: string; passwordConfirm: string; gender?: UserGender };
+  admin: { name: string; email: string; password: string; passwordConfirm: string };
   tenant: { name: string; document: string; planCode: string; cycle: 'MONTHLY' | 'YEARLY'; complimentary: boolean };
   membership: { canAccessFinancial: boolean; canAccessHonoraries: boolean };
   settings: {
@@ -207,7 +205,6 @@ export default function InstallPage() {
           <FormField id="a-email" label="E-mail" required error={err('email')}>
             {(control) => <Input type="email" value={d.admin.email} onChange={(e) => set('admin', { email: e.target.value })} {...control} />}
           </FormField>
-          <GenderField value={d.admin.gender} onChange={(gender) => set('admin', { gender })} error={err('gender')} />
           <Row>
             <FormField id="a-pw" label="Senha" required error={err('password')} hint="Mínimo de 6 caracteres.">
               {(control) => <PasswordInput autoComplete="new-password" value={d.admin.password} onChange={(e) => set('admin', { password: e.target.value })} {...control} />}

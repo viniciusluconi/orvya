@@ -21,6 +21,19 @@ export interface Integrations {
   storage: StorageView;
   opsAgent: { url: string; configured: boolean };
   google: { source: 'env' | 'db' | null; enabled: boolean; active: boolean; clientId: string | null; secretMasked: string | null; redirectUri: string; javascriptOrigin: string; scopes: string[]; lastTest: { ok: boolean; at: string; error?: string } | null };
+  /** SMS+: códigos por SMS do cadastro, do acesso e da recuperação de senha. */
+  sms: {
+    configured: boolean;
+    enabled: boolean;
+    active: boolean;
+    environment: 'SANDBOX' | 'PRODUCTION' | null;
+    tokenMasked: string | null;
+    webhookTokenMasked: string | null;
+    webhookUrl: string;
+    updatedAt: string | null;
+    lastTest: { ok: boolean; at: string; error?: string; balance?: number | null; smsAvailable?: number | null } | null;
+    lastWebhookAt: string | null;
+  };
 }
 /** Destino dos arquivos: MinIO da instalação (.env) ou a conexão Amazon S3 salva no Super Admin. */
 export interface StorageView {

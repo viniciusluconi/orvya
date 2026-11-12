@@ -45,19 +45,16 @@ enum RecurrenceCycle {
   YEARLY
 }
 
-enum UserGender {
-  MALE
-  FEMALE
-}
-
 model User {
   debtCalculations DebtCalculation[]
   id                      String          @id @default(cuid())
   email                   String          @unique
   name                    String
   nickname                String?
-  gender                  UserGender?
   emailVerifiedAt         DateTime?
+  /// Celular (DDD + número, só dígitos), confirmado por SMS quando o SMS+ está ligado.
+  phone                   String?
+  phoneVerifiedAt         DateTime?
   signupSources           String[]        @default([])
   signupSourceOther       String?
   welcomeOabPending       Boolean         @default(true)
@@ -150,9 +147,46 @@ model PasswordResetToken {
   id        String    @id @default(cuid())
   userId    String
   tokenHash String    @unique
+  /// Pedido feito pela tela: o navegador guarda o token do pedido e confirma com o código (HMAC) enviado no canal.
+  requestTokenHash String? @unique
+  codeHash  String?
+  /// Canal do código: EMAIL (com o link junto) ou SMS (celular confirmado).
+  channel   String    @default("EMAIL")
+  attempts  Int       @default(0)
   expiresAt DateTime
   usedAt    DateTime?
   createdAt DateTime  @default(now())
+}
+
+/// Confirmação do celular de quem já está logado (exigida com o SMS+ ligado); o código fica só como HMAC.
+model PhoneVerification {
+  id         String    @id @default(cuid())
+  userId     String
+  phone      String
+  codeHash   String
+  attempts   Int       @default(0)
+  expiresAt  DateTime
+  sentAt     DateTime  @default(now())
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([userId, createdAt])
+}
+
+/// SMS enviados pelo SMS+, sem o texto (que leva o código); o status de entrega chega pelo webhook.
+model SmsMessage {
+  /// Também é o identificador externo enviado ao SMS+ (`externalid` no webhook).
+  id         String   @id @default(cuid())
+  purpose    String
+  userId     String?
+  phoneLast4 String?
+  providerId String?
+  status     String
+  error      String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([createdAt])
 }
 
 /// Código de login de uso único; credenciais e código são armazenados apenas como HMAC.
@@ -184,6 +218,8 @@ model PendingSignup {
   payloadEnc  String
   codeHash    String
   attempts    Int      @default(0)
+  /// Canal do código: EMAIL ou SMS (com o SMS+ ligado, o cadastro é confirmado pelo celular).
+  channel     String   @default("EMAIL")
   expiresAt   DateTime
   sentAt      DateTime @default(now())
   createdAt   DateTime @default(now())
@@ -804,6 +840,7 @@ model Team {
   name       String
   members    TeamMember[]
   activities Activity[]
+  matters    Matter[]
   createdAt  DateTime     @default(now())
 
   @@index([tenantId])
@@ -946,6 +983,12 @@ enum Visibility {
   TEAM
 }
 
+enum MatterPartyPole {
+  ACTIVE
+  PASSIVE
+  THIRD
+}
+
 model Folder {
   id       String   @id @default(cuid())
   tenantId String
@@ -981,7 +1024,9 @@ model Matter {
   claimValue      Decimal?         @db.Decimal(14, 2)
   convictionValue Decimal?         @db.Decimal(14, 2)
   distributedAt   DateTime?        @db.Date
-  responsibleId   String
+  responsibleId   String?
+  /// Equipe responsável, no lugar de um usuário (exatamente um dos dois, como nas atividades).
+  responsibleTeamId String?
   createdById     String
   visibility      Visibility       @default(PUBLIC)
   teamId          String?
@@ -998,6 +1043,7 @@ model Matter {
   updatedAt       DateTime         @updatedAt
   deletedAt       DateTime?
   folder          Folder?          @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  responsibleTeam Team?            @relation(fields: [responsibleTeamId], references: [id], onDelete: Restrict)
   parentMatter    Matter?          @relation("Apensos", fields: [parentMatterId], references: [id], onDelete: SetNull)
   attached        Matter[]         @relation("Apensos")
   parties         MatterParty[]
@@ -1017,6 +1063,7 @@ model Matter {
   @@index([tenantId, status])
   @@unique([tenantId, recordNumber])
   @@index([tenantId, lastMovementAt])
+  @@index([tenantId, responsibleTeamId, status])
 }
 
 model MatterParty {
@@ -1025,6 +1072,8 @@ model MatterParty {
   matterId     String
   contactId    String
   roleId       String?
+  /// Polo da parte no processo; nulo nos registros antigos sem qualificação de polo conhecida.
+  pole         MatterPartyPole?
   isClient     Boolean @default(false)
   isMainClient Boolean @default(false)
   matter       Matter  @relation(fields: [matterId], references: [id], onDelete: Cascade)

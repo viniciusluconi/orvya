@@ -1,5 +1,7 @@
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
+import { masks } from '@orvya/ui';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@orvya/ui/shadcn/field';
+import { Input } from '@orvya/ui/shadcn/input';
 
 /** Atributos de acessibilidade que o campo repassa ao controle. */
 export interface ControlProps {
@@ -39,4 +41,9 @@ export function FormField({
       {error ? <FieldError id={`${id}-error`}>{error}</FieldError> : hint ? <FieldDescription id={`${id}-hint`} className="m-0">{hint}</FieldDescription> : null}
     </Field>
   );
+}
+
+/** Celular com máscara "(45) 99999-9999" enquanto se digita ou cola; o schema (`mobilePhoneSchema`) envia só os dígitos. */
+export function PhoneInput({ value, onChange, ...rest }: Omit<ComponentProps<typeof Input>, 'value' | 'onChange' | 'type'> & { value: string | undefined; onChange: (value: string) => void }) {
+  return <Input type="tel" inputMode="tel" autoComplete="tel-national" placeholder="(45) 99999-9999" {...rest} value={masks.phone(value ?? '')} onChange={(event) => onChange(masks.phone(event.target.value))} />;
 }

@@ -313,6 +313,26 @@ final class Schemas
         ]);
     }
 
+    /** SMS+: token da API e token do webhook (vazios mantêm os salvos). */
+    public static function smsSettings(): Schema
+    {
+        return Z::object([
+            'enabled' => Z::boolean(),
+            'apiToken' => Z::string()->trim()->max(300)->optional()->nullable(),
+            'webhookToken' => Z::string()->trim()->max(255)->optional()->nullable()
+                ->refine(static fn ($v) => ! Js::truthy($v) || (strlen((string) $v) >= 16 && ! preg_match('/\s/', (string) $v)), 'Use ao menos 16 caracteres, sem espaços.'),
+        ]);
+    }
+
+    /** Teste do SMS+: o celular é opcional e, quando informado, recebe um SMS de teste. */
+    public static function smsTest(): Schema
+    {
+        return Z::object([
+            'phone' => Z::string()->trim()->optional()->nullable()
+                ->refine(static fn ($v) => ! Js::truthy($v) || preg_match('/^\d{10,11}$/', (string) preg_replace('/\D/', '', (string) $v)) === 1, 'Informe o celular com DDD.'),
+        ]);
+    }
+
     public static function asaasPlatform(): Schema
     {
         return Z::object([

@@ -17,7 +17,7 @@ REVOKE INSERT, UPDATE, DELETE ON "Plan", "PlanPrice", "PlanAddon", "FeatureFlag"
 REVOKE ALL ON "Server", "ServerMetric", "OpsOperation", "OpsAlertRule", "OpsAlertEvent", "OpsHttpCheck", "OpsHttpCheckResult", "OpsStack", "ReconciliationRun", "ReconciliationItem", "PlatformMetricSnapshot", "WebhookEvent" FROM orvya_app;
 -- Identidade, autenticação, auditoria e cobrança de plataforma usam caminhos administrativos
 -- autorizados. Não são dados globais públicos e não devem ser acessíveis pelo pool de escritório.
-REVOKE ALL ON "Session", "PasswordResetToken", "LoginChallenge", "PendingSignup", "UserPreference", "Subscription", "PlatformInvoice", "OutboundMessage", "GlobalSetting", "FeatureFlag", "InstallationState", "_prisma_migrations" FROM orvya_app;
+REVOKE ALL ON "Session", "PasswordResetToken", "LoginChallenge", "PendingSignup", "PhoneVerification", "SmsMessage", "UserPreference", "Subscription", "PlatformInvoice", "OutboundMessage", "GlobalSetting", "FeatureFlag", "InstallationState", "_prisma_migrations" FROM orvya_app;
 REVOKE ALL ON "PlatformNotice", "PlatformNoticeDismissal" FROM orvya_app;
 -- Cupons são geridos pela plataforma; o pool de runtime do escritório não tem acesso.
 REVOKE ALL ON "Coupon", "CouponRedemption" FROM orvya_app;

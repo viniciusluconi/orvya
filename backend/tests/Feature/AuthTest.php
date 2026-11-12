@@ -79,8 +79,10 @@ class AuthTest extends TestCase
         ['agent' => $agent, 'user' => $user, 'tenant' => $tenant] = $this->escritorio();
         $tenant->update(['status' => 'TRIAL', 'trialEndsAt' => Carbon::now()->addDays(3)->addHour()]);
         $body = $agent->get('/auth/me')->assertOk()->json();
-        $this->assertEqualsCanonicalizing(['sessionKind', 'user', 'tenant', 'membership', 'memberships', 'impersonation', 'plan', 'features', 'preferences', 'appVersion'], array_keys($body));
-        $this->assertEqualsCanonicalizing(['id', 'name', 'nickname', 'gender', 'email', 'welcomeOabPending', 'platformRole', 'platformAreas', 'isPrimarySuperAdmin', 'hasPhoto', 'google'], array_keys($body['user']));
+        $this->assertEqualsCanonicalizing(['sessionKind', 'user', 'tenant', 'membership', 'memberships', 'impersonation', 'plan', 'features', 'preferences', 'appVersion', 'phoneVerificationRequired'], array_keys($body));
+        $this->assertEqualsCanonicalizing(['id', 'name', 'nickname', 'email', 'welcomeOabPending', 'platformRole', 'platformAreas', 'isPrimarySuperAdmin', 'hasPhoto', 'hasPassword', 'phone', 'phoneVerifiedAt', 'google'], array_keys($body['user']));
+        $this->assertFalse($body['phoneVerificationRequired']);
+        $this->assertSame([true, null, null], [$body['user']['hasPassword'], $body['user']['phone'], $body['user']['phoneVerifiedAt']]);
         $this->assertSame('APP', $body['sessionKind']);
         $this->assertSame(['CLIENTS', 'BILLING', 'PLATFORM', 'OPERATIONS'], $body['user']['platformAreas']);
         $this->assertFalse($body['user']['isPrimarySuperAdmin']);
@@ -247,14 +249,14 @@ class AuthTest extends TestCase
         ['token' => $token, 'membership' => $membership] = $this->conviteDe($office['tenant']->id, $subject['user']->id);
         $guest = AcessoAgent::guest($this);
         for ($i = 0; $i < 10; $i++) {
-            $guest->post('/auth/accept-invite', ['token' => $token, 'name' => 'Pessoa', 'password' => "senha-errada-$i", 'gender' => 'FEMALE'])->assertStatus(422);
+            $guest->post('/auth/accept-invite', ['token' => $token, 'name' => 'Pessoa', 'password' => "senha-errada-$i"])->assertStatus(422);
         }
-        $guest->post('/auth/accept-invite', ['token' => $token, 'name' => 'Pessoa', 'password' => self::PASSWORD, 'gender' => 'FEMALE'])->assertStatus(429);
+        $guest->post('/auth/accept-invite', ['token' => $token, 'name' => 'Pessoa', 'password' => self::PASSWORD])->assertStatus(429);
         $guest->get('/auth/me')->assertStatus(401);
         $this->assertSame('INVITED', Membership::admin()->find($membership->id)->status);
         $subject['agent']->get('/auth/me')->assertOk()->assertJsonPath('tenant.id', $subject['tenant']->id);
         $this->hashes()->reset('invite:password:user:'.$subject['user']->id);
-        $guest->post('/auth/accept-invite', ['token' => $token, 'name' => 'Pessoa', 'password' => self::PASSWORD, 'gender' => 'FEMALE'])->assertOk();
+        $guest->post('/auth/accept-invite', ['token' => $token, 'name' => 'Pessoa', 'password' => self::PASSWORD])->assertOk();
         $guest->get('/auth/me')->assertJsonPath('tenant.id', $office['tenant']->id);
     }
 
@@ -265,17 +267,35 @@ class AuthTest extends TestCase
         $owner->post('/office/members', ['name' => 'Ana Convidada', 'email' => $email, 'profile' => 'SUPERVISED_LAWYER', 'canAccessFinancial' => true])->assertStatus(201);
         $token = $this->tokenDeConvite($email);
         $info = AcessoAgent::guest($this)->get("/auth/invite/$token")->assertOk();
-        $this->assertSame(['email' => $email, 'name' => 'Ana Convidada', 'gender' => null, 'tenantName' => $tenant->name, 'hasPassword' => false, 'requiresGoogle' => false, 'portal' => false], $info->json());
+        $this->assertSame(['email' => $email, 'name' => 'Ana Convidada', 'tenantName' => $tenant->name, 'hasPassword' => false, 'requiresGoogle' => false, 'portal' => false], $info->json());
         $guest = AcessoAgent::guest($this);
-        $guest->post('/auth/accept-invite', ['token' => $token, 'name' => 'Ana Convidada', 'password' => 'Senha-Convidada-2026!'])->assertStatus(422);
-        $guest->post('/auth/accept-invite', ['token' => $token, 'name' => 'Ana Convidada', 'password' => 'Senha-Convidada-2026!', 'gender' => 'FEMALE'])->assertOk()->assertJsonPath('redirectTo', '/app/workspace');
+        $guest->post('/auth/accept-invite', ['token' => $token, 'name' => 'Ana Convidada', 'password' => 'Senha-Convidada-2026!'])->assertOk()->assertJsonPath('redirectTo', '/app/workspace');
         $me = $guest->get('/auth/me')->assertOk();
-        $this->assertSame('FEMALE', $me->json('user.gender'));
         $this->assertSame($tenant->id, $me->json('tenant.id'));
         $this->assertSame('SUPERVISED_LAWYER', $me->json('membership.profile'));
         $this->assertTrue($me->json('membership.canAccessFinancial'));
         AcessoAgent::guest($this)->get("/auth/invite/$token")->assertStatus(422)->assertJsonPath('error.code', 'TOKEN_INVALID');
-        AcessoAgent::guest($this)->post('/auth/accept-invite', ['token' => $token, 'name' => 'Ana', 'password' => 'Senha-Convidada-2026!', 'gender' => 'FEMALE'])->assertStatus(422);
+        AcessoAgent::guest($this)->post('/auth/accept-invite', ['token' => $token, 'name' => 'Ana', 'password' => 'Senha-Convidada-2026!'])->assertStatus(422);
+    }
+
+    /** O gênero do usuário foi removido; a tela antiga ainda o envia no aceite durante a troca de versão. */
+    public function test_aceite_de_convite_descarta_o_genero_enviado_pela_tela_antiga(): void
+    {
+        ['agent' => $owner, 'tenant' => $tenant] = $this->escritorio();
+        $email = 'legado-'.self::uid().'@teste.local';
+        $owner->post('/office/members', ['name' => 'Ana Convidada', 'email' => $email, 'profile' => 'COLLABORATOR'])->assertStatus(201);
+        $guest = AcessoAgent::guest($this);
+        $guest->post('/auth/accept-invite', ['token' => $this->tokenDeConvite($email), 'name' => 'Ana Convidada', 'password' => 'Senha-Convidada-2026!', 'gender' => 'FEMALE'])->assertOk();
+        $me = $guest->get('/auth/me')->assertOk();
+        $this->assertSame($tenant->id, $me->json('tenant.id'));
+        $this->assertArrayNotHasKey('gender', $me->json('user'));
+        // Conta que já tem senha, com valor que nem era aceito antes: o aceite segue e nada é gravado no usuário.
+        $subject = $this->escritorio();
+        ['token' => $token] = $this->conviteDe($tenant->id, $subject['user']->id);
+        $invited = AcessoAgent::guest($this);
+        $invited->post('/auth/accept-invite', ['token' => $token, 'name' => 'Pessoa', 'password' => self::PASSWORD, 'gender' => 'OUTRO'])->assertOk();
+        $this->assertSame($tenant->id, $invited->get('/auth/me')->assertOk()->json('tenant.id'));
+        $this->assertArrayNotHasKey('gender', User::admin()->findOrFail($subject['user']->id)->getAttributes());
     }
 
     public function test_redefinir_senha_revoga_sessoes_gira_ical_e_libera_o_ip(): void
@@ -315,11 +335,20 @@ class AuthTest extends TestCase
     {
         ['email' => $email] = $this->escritorio();
         $guest = AcessoAgent::guest($this);
-        $guest->post('/auth/forgot-password', ['email' => $email])->assertStatus(204);
-        $guest->post('/auth/forgot-password', ['email' => 'ninguem-'.self::uid().'@teste.local'])->assertStatus(204);
+        $known = $guest->post('/auth/forgot-password', ['email' => $email])->assertOk();
+        $unknown = $guest->post('/auth/forgot-password', ['email' => 'ninguem-'.self::uid().'@teste.local'])->assertOk();
+        // Mesmo formato com ou sem conta: token do pedido, canal e prazos.
+        foreach ([$known, $unknown] as $r) {
+            $keys = array_keys($r->json());
+            sort($keys);
+            $this->assertSame(['channel', 'expiresAt', 'resendAt', 'token'], $keys);
+            $this->assertSame('EMAIL', $r->json('channel'));
+        }
         $mail = $this->ultimoEmail($email, 'password.reset');
         $this->assertStringContainsString('/reset-password/', (string) $mail->payload['html']);
         $this->assertSame('Redefinição de senha — Orvya', $mail->subject);
+        // Um minuto entre pedidos do mesmo e-mail e canal.
+        $guest->post('/auth/forgot-password', ['email' => $email])->assertStatus(429)->assertJsonPath('error.code', 'RESET_RESEND_WAIT');
     }
 
     public function test_troca_de_senha_revoga_as_demais_sessoes(): void
@@ -649,7 +678,7 @@ class AuthTest extends TestCase
             }
         });
         $guest = AcessoAgent::guest($this);
-        $r = $guest->post('/auth/accept-invite', ['token' => $token, 'name' => 'Pessoa', 'password' => self::PASSWORD, 'gender' => 'FEMALE']);
+        $r = $guest->post('/auth/accept-invite', ['token' => $token, 'name' => 'Pessoa', 'password' => self::PASSWORD]);
         $this->assertSame(422, $r->status());
         $guest->get('/auth/me')->assertStatus(401);
         $this->assertSame('INVITED', Membership::admin()->find($membership->id)->status);

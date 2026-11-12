@@ -2,6 +2,7 @@
 
 namespace App\Modules\Auth;
 
+use App\Core\Http\Attributes\AllowPendingPhone;
 use App\Core\Http\Attributes\AllowReadOnly;
 use App\Core\Http\Attributes\AnySession;
 use App\Core\Http\Attributes\DuringInstall;
@@ -15,7 +16,7 @@ use Illuminate\Http\Request;
 /** Autenticação e sessão (auth.controller.ts). */
 class AuthController extends Controller
 {
-    public function __construct(private AuthService $auth, private SessionService $sessions) {}
+    public function __construct(private AuthService $auth, private SessionService $sessions, private PhoneVerificationService $phones) {}
 
     /** A tela /install também precisa do token CSRF (double-submit) antes de a instalação existir. */
     #[PublicRoute]
@@ -70,9 +71,31 @@ class AuthController extends Controller
 
     #[NoTenant]
     #[AnySession]
+    #[AllowPendingPhone]
     public function me()
     {
         return $this->auth->me();
+    }
+
+    /** Envia o código por SMS para confirmar (ou trocar) o celular de quem está logado. */
+    #[NoTenant]
+    #[AllowPendingPhone]
+    #[AllowReadOnly]
+    #[HttpCode(200)]
+    public function phoneCode()
+    {
+        $b = $this->body(Schemas::phoneCode());
+
+        return $this->phones->start($b['phone'], $b['password'] ?? null);
+    }
+
+    #[NoTenant]
+    #[AllowPendingPhone]
+    #[AllowReadOnly]
+    #[HttpCode(200)]
+    public function phoneVerify()
+    {
+        return $this->phones->confirm($this->body(Schemas::phoneVerify())['code']);
     }
 
     #[NoTenant]
@@ -83,11 +106,14 @@ class AuthController extends Controller
         $this->auth->switchTenant($this->body(Schemas::switchTenant())['tenantId']);
     }
 
+    /** Devolve o token do pedido, com o mesmo formato exista a conta ou não; o código segue por e-mail ou SMS. */
     #[PublicRoute]
-    #[HttpCode(204)]
+    #[HttpCode(200)]
     public function forgot(Request $request)
     {
-        $this->auth->forgotPassword($request, $this->body(Schemas::forgotPassword())['email']);
+        $body = $this->body(Schemas::forgotPassword());
+
+        return $this->auth->forgotPassword($request, $body['email'], $body['channel'] ?? 'EMAIL');
     }
 
     #[PublicRoute]
@@ -96,6 +122,14 @@ class AuthController extends Controller
     {
         $body = $this->body(Schemas::resetPassword());
         $this->auth->resetPassword($request, $body['token'], $body['password']);
+    }
+
+    #[PublicRoute]
+    #[HttpCode(204)]
+    public function resetWithCode(Request $request)
+    {
+        $body = $this->body(Schemas::resetPasswordCode());
+        $this->auth->resetPasswordWithCode($request, $body['token'], $body['code'], $body['password']);
     }
 
     #[PublicRoute]
@@ -110,7 +144,7 @@ class AuthController extends Controller
     {
         $b = $this->body(Schemas::acceptInvite());
 
-        return $this->auth->acceptInvite($request, $b['token'], $b['name'], $b['password'], $b['gender']);
+        return $this->auth->acceptInvite($request, $b['token'], $b['name'], $b['password']);
     }
 
     #[PublicRoute]
@@ -135,7 +169,7 @@ class AuthController extends Controller
     {
         $b = $this->body(Schemas::signupResend());
 
-        return $this->auth->resendSignup($request, $b['token'], $b['email'] ?? null);
+        return $this->auth->resendSignup($request, $b['token'], $b['email'] ?? null, $b['phone'] ?? null);
     }
 
     #[NoTenant]

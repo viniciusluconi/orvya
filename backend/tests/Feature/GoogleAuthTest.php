@@ -22,6 +22,7 @@ use Tests\TestCase;
 class GoogleAuthTest extends TestCase
 {
     use AcessoFixtures;
+    use SmsMaisFixtures;
 
     private const CLIENT_ID = 'orvya-teste.apps.googleusercontent.com';
 
@@ -370,15 +371,19 @@ class GoogleAuthTest extends TestCase
         [$location] = $this->concluir($agent, $this->iniciar($agent));
         $this->assertSame('/signup?google=1&aviso=sem-conta', substr($location, strlen('http://localhost:5173')));
         $agent->get('/auth/google/signup')->assertOk()->assertExactJson(['email' => $email, 'name' => 'Pessoa Google']);
-        $r = $agent->post('/auth/google/signup', ['officeName' => 'Escritório '.self::uid(), 'name' => 'Pessoa Google', 'gender' => 'FEMALE', 'attribution' => ['sources' => ['GOOGLE'], 'other' => '']]);
+        // Celular obrigatório também no cadastro com Google.
+        $agent->post('/auth/google/signup', ['officeName' => 'Escritório '.self::uid(), 'name' => 'Pessoa Google', 'attribution' => ['sources' => ['GOOGLE'], 'other' => '']])
+            ->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'phone');
+        $r = $agent->post('/auth/google/signup', ['officeName' => 'Escritório '.self::uid(), 'name' => 'Pessoa Google', 'phone' => '(45) 99999-1234', 'attribution' => ['sources' => ['GOOGLE'], 'other' => '']]);
         $r->assertStatus(201)->assertJsonPath('redirectTo', '/app/workspace');
+        $this->assertSame(['45999991234', null], [User::admin()->where('email', $email)->value('phone'), User::admin()->where('email', $email)->value('phoneVerifiedAt')]);
         $this->assertArrayNotHasKey('conversions', $r->json());
         $me = $agent->get('/auth/me')->assertOk();
         $this->assertSame($email, $me->json('user.email'));
-        $this->assertSame('FEMALE', $me->json('user.gender'));
+        $this->assertArrayNotHasKey('gender', $me->json('user'));
         $this->assertSame('TRIAL', $me->json('tenant.status'));
         // O cookie da identidade pendente é de uso único.
-        $agent->post('/auth/google/signup', ['officeName' => 'Outro', 'name' => 'Pessoa', 'gender' => 'FEMALE', 'attribution' => ['sources' => ['GOOGLE'], 'other' => '']])->assertStatus(422)->assertJsonPath('error.code', 'GOOGLE_SIGNUP_EXPIRED');
+        $agent->post('/auth/google/signup', ['officeName' => 'Outro', 'name' => 'Pessoa', 'attribution' => ['sources' => ['GOOGLE'], 'other' => '']])->assertStatus(422)->assertJsonPath('error.code', 'GOOGLE_SIGNUP_EXPIRED');
         // A senha aleatória não permite entrar por e-mail e senha.
         AcessoAgent::guest($this)->login($email, 'qualquer-senha-123')->assertStatus(401);
         // Novo login com Google entra direto.
@@ -469,7 +474,7 @@ class GoogleAuthTest extends TestCase
 
         $this->simularGoogle($this->baseClaims('g-'.self::uid(), 'outra-'.self::uid().'@gmail.com'));
         $agent = AcessoAgent::guest($this);
-        $url = $this->iniciar($agent, "purpose=INVITE&gender=FEMALE&invite=$token");
+        $url = $this->iniciar($agent, "purpose=INVITE&invite=$token");
         parse_str((string) parse_url($url, PHP_URL_QUERY), $g);
         $this->assertSame($email, $g['login_hint']);
         [$refused, $back] = $this->concluir($agent, $url);
@@ -480,15 +485,47 @@ class GoogleAuthTest extends TestCase
         $sub = 'g-'.self::uid();
         $this->simularGoogle($this->baseClaims($sub, $email));
         $agent = AcessoAgent::guest($this);
-        $url = $this->iniciar($agent, "purpose=INVITE&gender=FEMALE&invite=$token");
+        $url = $this->iniciar($agent, "purpose=INVITE&invite=$token");
         [$loc] = $this->concluir($agent, $url);
         $this->assertSame('/app/workspace', parse_url($loc, PHP_URL_PATH));
         $this->assertSame('ACTIVE', Membership::admin()->where('userId', $invited->id)->value('status'));
         $this->assertSame($sub, User::admin()->find($invited->id)->googleSub);
-        $agent->get('/auth/me')->assertJsonPath('user.gender', 'FEMALE')->assertJsonPath('tenant.id', $owner['tenant']->id);
+        $me = $agent->get('/auth/me')->assertJsonPath('tenant.id', $owner['tenant']->id);
+        $this->assertArrayNotHasKey('gender', $me->json('user'));
 
         $a2 = AcessoAgent::guest($this);
-        $this->assertSame("http://localhost:5173/invite/$token?erroGoogle=convite-invalido", $this->iniciar($a2, "purpose=INVITE&gender=FEMALE&invite=$token"));
+        $this->assertSame("http://localhost:5173/invite/$token?erroGoogle=convite-invalido", $this->iniciar($a2, "purpose=INVITE&invite=$token"));
+    }
+
+    /** Com o SMS+ ligado, o cadastro com Google também confirma o celular por SMS antes de criar o escritório. */
+    public function test_cadastro_com_google_e_sms_ligado_confirma_o_celular_antes_do_escritorio(): void
+    {
+        // Antes do Google: o stub do SMS+ precisa responder primeiro (o do Google devolve 404 para o resto).
+        $this->isolarSms();
+        try {
+            $this->ligarSms();
+            $email = 'sms-google-'.self::uid().'@gmail.com';
+            $sub = 'g-'.self::uid();
+            $this->simularGoogle($this->baseClaims($sub, $email));
+            $agent = AcessoAgent::guest($this);
+            $this->concluir($agent, $this->iniciar($agent, 'purpose=SIGNUP'));
+            $phone = self::celular();
+            $r = $agent->post('/auth/google/signup', ['officeName' => 'Escritório '.self::uid(), 'name' => 'Pessoa Google', 'phone' => $phone, 'attribution' => ['sources' => ['GOOGLE'], 'other' => '']]);
+            $r->assertStatus(201)->assertJsonPath('channel', 'SMS')->assertJsonPath('phone', $phone)->assertJsonPath('email', $email);
+            $this->assertNull(User::admin()->where('email', $email)->first());
+            $this->assertSame('55'.$phone, $this->ultimoSms()['to']);
+            // O e-mail vem do Google e não pode ser trocado no reenvio.
+            \App\Models\PendingSignup::admin()->where('tokenHash', Crypto::sha256($r->json('token')))->update(['sentAt' => Carbon::now()->subSeconds(61)]);
+            $agent->post('/auth/signup/resend', ['token' => $r->json('token'), 'email' => 'outro-'.self::uid().'@gmail.com'])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'email');
+            $agent->post('/auth/signup/verify', ['token' => $r->json('token'), 'code' => $this->codigoSms()])->assertOk()->assertJsonPath('redirectTo', '/app/workspace');
+            $user = User::admin()->where('email', $email)->firstOrFail();
+            $this->assertSame([$sub, $phone], [$user->googleSub, $user->phone]);
+            $this->assertNotNull($user->phoneVerifiedAt);
+            $this->assertNotNull($user->emailVerifiedAt);
+            $agent->get('/auth/me')->assertOk()->assertJsonPath('phoneVerificationRequired', false);
+        } finally {
+            $this->encerrarSms();
+        }
     }
 
     public function test_convite_de_outro_escritorio_nao_permite_definir_senha_da_conta_google(): void
@@ -499,7 +536,7 @@ class GoogleAuthTest extends TestCase
         $owner = AcessoAgent::guest($this);
         [$loc] = $this->concluir($owner, $this->iniciar($owner, 'purpose=SIGNUP'));
         $this->assertSame('/signup', parse_url($loc, PHP_URL_PATH));
-        $owner->post('/auth/google/signup', ['officeName' => 'Escritório A '.self::uid(), 'name' => 'Pessoa Google', 'gender' => 'FEMALE', 'attribution' => ['sources' => ['GOOGLE'], 'other' => '']])->assertStatus(201);
+        $owner->post('/auth/google/signup', ['officeName' => 'Escritório A '.self::uid(), 'name' => 'Pessoa Google', 'phone' => '45999991234', 'attribution' => ['sources' => ['GOOGLE'], 'other' => '']])->assertStatus(201);
         $meBefore = $owner->get('/auth/me')->json();
         $userBefore = User::admin()->find($meBefore['user']['id']);
         $this->assertNull($userBefore->passwordChangedAt);
@@ -510,18 +547,46 @@ class GoogleAuthTest extends TestCase
         $invitation->assertStatus(201);
         $token = $this->tokenDeConvite($email);
         $attacker = AcessoAgent::guest($this);
-        $attacker->post('/auth/accept-invite', ['token' => $token, 'name' => 'Intruso', 'password' => 'Outra-Senha-Segura-2026!', 'gender' => 'MALE'])->assertStatus(422)->assertJsonPath('error.code', 'GOOGLE_SIGNIN_REQUIRED');
+        $attacker->post('/auth/accept-invite', ['token' => $token, 'name' => 'Intruso', 'password' => 'Outra-Senha-Segura-2026!'])->assertStatus(422)->assertJsonPath('error.code', 'GOOGLE_SIGNIN_REQUIRED');
         $attacker->get('/auth/me')->assertStatus(401);
         $this->assertSame($userBefore->passwordHash, User::admin()->find($userBefore->id)->passwordHash);
         $this->assertSame('INVITED', Membership::admin()->find($invitation->json('id'))->status);
         $attacker->get("/auth/invite/$token")->assertJsonPath('requiresGoogle', true);
 
         // A identidade Google legítima aceita B; a conta mantém acesso independente a A.
-        [$accepted] = $this->concluir($owner, $this->iniciar($owner, "purpose=INVITE&gender=FEMALE&invite=$token"));
+        [$accepted] = $this->concluir($owner, $this->iniciar($owner, "purpose=INVITE&invite=$token"));
         $this->assertSame('/app/workspace', parse_url($accepted, PHP_URL_PATH));
         $owner->get('/auth/me')->assertJsonPath('tenant.id', $b['tenant']->id);
         $owner->post('/auth/switch-tenant', ['tenantId' => $meBefore['tenant']['id']])->assertStatus(204);
         $owner->get('/auth/me')->assertJsonPath('tenant.id', $meBefore['tenant']['id']);
+    }
+
+    /** O gênero do usuário foi removido; a tela antiga ainda o envia no início do convite e no cadastro com Google. */
+    public function test_genero_enviado_pela_tela_antiga_e_descartado_no_google(): void
+    {
+        $owner = $this->escritorio();
+        $email = 'convidado-'.self::uid().'@gmail.com';
+        $invited = User::admin()->create(['email' => $email, 'name' => 'Convidado', 'passwordHash' => 'x']);
+        ['token' => $token] = $this->conviteDe($owner['tenant']->id, $invited->id);
+        $this->simularGoogle($this->baseClaims('g-'.self::uid(), $email));
+        $agent = AcessoAgent::guest($this);
+        // Nem um valor que antes era recusado faz o início voltar com erro: segue para o Google com o e-mail do convite.
+        $url = $this->iniciar($agent, "purpose=INVITE&gender=OUTRO&invite=$token");
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $g);
+        $this->assertSame($email, $g['login_hint']);
+        [$loc] = $this->concluir($agent, $url);
+        $this->assertSame('/app/workspace', parse_url($loc, PHP_URL_PATH));
+        $this->assertSame('ACTIVE', Membership::admin()->where('userId', $invited->id)->value('status'));
+        $this->assertArrayNotHasKey('gender', $agent->get('/auth/me')->assertOk()->json('user'));
+
+        $signupEmail = 'novo-'.self::uid().'@gmail.com';
+        $this->simularGoogle($this->baseClaims('g-'.self::uid(), $signupEmail));
+        $a2 = AcessoAgent::guest($this);
+        [$l2] = $this->concluir($a2, $this->iniciar($a2, 'purpose=SIGNUP&gender=FEMALE'));
+        $this->assertSame('/signup', parse_url($l2, PHP_URL_PATH));
+        $a2->post('/auth/google/signup', ['officeName' => 'Escritório '.self::uid(), 'name' => 'Pessoa Google', 'phone' => '45999991234', 'gender' => 'FEMALE', 'attribution' => ['sources' => ['GOOGLE'], 'other' => '']])->assertStatus(201);
+        $this->assertArrayNotHasKey('gender', $a2->get('/auth/me')->assertOk()->json('user'));
+        $this->assertArrayNotHasKey('gender', User::admin()->where('email', $signupEmail)->firstOrFail()->getAttributes());
     }
 
     public function test_vinculo_desativado_nao_abre_sessao_sem_escritorio_ativo(): void

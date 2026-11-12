@@ -10,6 +10,10 @@ use App\Core\Database\Model;
  * @property string $id
  * @property string $userId
  * @property string $tokenHash
+ * @property string|null $requestTokenHash
+ * @property string|null $codeHash
+ * @property string $channel
+ * @property int $attempts
  * @property \Illuminate\Support\Carbon $expiresAt
  * @property \Illuminate\Support\Carbon|null $usedAt
  * @property \Illuminate\Support\Carbon $createdAt
@@ -25,6 +29,7 @@ class PasswordResetToken extends Model
     const UPDATED_AT = null;
 
     protected $casts = [
+        'attempts' => 'integer',
         'expiresAt' => 'datetime',
         'usedAt' => 'datetime',
         'createdAt' => 'datetime',

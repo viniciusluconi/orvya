@@ -13,7 +13,7 @@ import { ReviewDrawer } from '../features/ReviewDrawer';
 import { StartReviewButton } from '../features/ReviewsTab';
 import type { ReviewCatalog } from '../features/reviewTypes';
 import { copyActive, useIntegrationTest, type Integrations } from './shared';
-import { AccountsTab, AsaasTab, EmailTab, GoogleTab, StorageTab } from './tabs';
+import { AccountsTab, AsaasTab, EmailTab, GoogleTab, SmsTab, StorageTab } from './tabs';
 import { MailOutbox } from './MailOutbox';
 import { AnthropicPanel } from './AnthropicPanel';
 import { GitHubPanel } from './GitHubPanel';
@@ -26,6 +26,7 @@ const PRECEDENCE: Partial<Record<IntegrationKey, string>> = {
   smtp: 'O servidor de e-mail definido no servidor (SMTP_HOST) tem prioridade; o painel vale quando ele está vazio. Envios usam a configuração efetiva a cada mensagem, inclusive nos workers.',
   storage: 'A conexão Amazon S3 salva no painel tem prioridade sobre o MinIO da instalação. A troca vale para os próximos arquivos; os existentes são copiados em segundo plano.',
   google: 'O cliente OAuth definido no servidor (GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET) tem prioridade; o do painel vale quando o servidor não define os dois.',
+  sms: 'Configurado só no painel. Ligado, todo usuário do aplicativo precisa cadastrar e confirmar o celular por SMS no cadastro, no convite ou no próximo acesso, e a recuperação de senha passa a oferecer o código por SMS. Superadministradores não precisam confirmar.',
   'office-charges': 'Cada escritório conecta a própria conta (Asaas ou Efí) no aplicativo, com credenciais cifradas por conta. O painel só acompanha.',
   anthropic: 'Credenciais definidas no servidor (ANTHROPIC_API_KEY ou CLAUDE_CODE_OAUTH_TOKEN) têm prioridade; modelo, esforço e modo vêm do painel. Usada só pelas revisões do Super Admin.',
   github: 'O token definido no servidor (GITHUB_TOKEN) tem prioridade sobre o salvo no painel. Usado só nas operações de Git que um administrador pede.',
@@ -44,6 +45,7 @@ function LegacyIntegration({ k }: { k: IntegrationKey }) {
   const storageTest = useIntegrationTest('/superadmin/integrations/storage/test');
   const smtpTest = useIntegrationTest('/superadmin/integrations/smtp/test', 'Enviando e-mail de teste…');
   const googleTest = useIntegrationTest('/superadmin/integrations/google/test');
+  const smsTest = useIntegrationTest('/superadmin/integrations/sms/test');
   const [copyTracking, setCopyTracking] = useState<OperationTracking | null>(null);
   const storageCopy = useMutation({
     mutationFn: () => api.post('/superadmin/integrations/storage/copy'),
@@ -76,6 +78,7 @@ function LegacyIntegration({ k }: { k: IntegrationKey }) {
       {k === 'smtp' && <><EmailTab smtp={d.smtp} test={smtpTest} defaultRecipient={me.user.email} /><section aria-label="Mensagens"><h2 className="mt-0 mb-3 text-base font-semibold">Mensagens enviadas</h2><MailOutbox /></section></>}
       {k === 'storage' && <StorageTab storage={d.storage} test={storageTest} copying={storageCopy.isPending} onCopy={() => storageCopy.mutate()} />}
       {k === 'google' && <GoogleTab google={d.google} test={googleTest} />}
+      {k === 'sms' && <SmsTab sms={d.sms} test={smsTest} defaultPhone={me.user.phone ?? ''} />}
     </div>
   );
 }
@@ -117,14 +120,14 @@ export default function IntegrationDetailPage() {
         alert={item.lastTest && !item.lastTest.ok ? item.lastTest.error ?? 'O último teste não passou.' : item.state === 'error' ? item.detail ?? undefined : undefined}
         actions={<>
           {item.toggle && perms.canWrite && <Switch checked={item.toggle.enabled} disabled={toggle.isPending} label="Ativa no painel" onChange={(enabled) => toggle.mutate({ key: k, enabled })} />}
-          {item.testable && !['asaas', 'smtp', 'storage', 'google'].includes(k) && <Button variant="outline" loading={test.isPending} onClick={() => test.mutate(k)}>Testar conexão</Button>}
-          {target && <StartReviewButton target={target} catalog={reviews.data} onStarted={setReview} size="default" />}
+          {item.testable && !['asaas', 'smtp', 'storage', 'google', 'sms'].includes(k) && <Button variant="outline" loading={test.isPending} onClick={() => test.mutate(k)}>Testar conexão</Button>}
+          {target && <StartReviewButton target={target} catalog={reviews.data} onStarted={setReview} />}
           {target?.lastReview && <Button variant="ghost" onClick={() => setReview(target.lastReview!.id)}>Ver revisão</Button>}
         </>}
       />
       <div className="grid items-start gap-6 xl:grid-cols-3">
         <div className="min-w-0 xl:col-span-2">
-          {['asaas', 'office-charges', 'smtp', 'storage', 'google'].includes(k) && <LegacyIntegration k={k} />}
+          {['asaas', 'office-charges', 'smtp', 'storage', 'google', 'sms'].includes(k) && <LegacyIntegration k={k} />}
           {k === 'anthropic' && <AnthropicPanel />}
           {k === 'github' && <GitHubPanel />}
         </div>

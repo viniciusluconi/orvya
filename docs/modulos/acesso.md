@@ -54,7 +54,7 @@ Cada arquivo foi executado sozinho, por caminho (`php artisan test tests/Feature
 | `tests/Feature/OfficeTest.php` | 28 | 259 | Dados, faturamento, membros, portal, equipes, exclusão de vínculo, limpezas (arquivos, cota, auditoria atômica), sessões |
 | `tests/Feature/InstallTest.php` | 14 | 132 | Token, cookie assinado, etapas, conclusão, SMTP, Asaas (com o `AsaasClient` real: saldo, Asaas fora, chave recusada), primeiro Super Admin |
 | `tests/Feature/HealthTest.php` | 7 | 34 | Saúde, `readyz` com dependência fora e manutenção, configurações públicas, jobs |
-| `tests/Feature/AcessoRegrasTest.php` | 7 | 35 | Política de senha, gênero nos cadastros, avisos, limites de envio |
+| `tests/Feature/AcessoRegrasTest.php` | 7 | 35 | Política de senha, gênero (removido) nos cadastros, avisos, limites de envio |
 
 Apoio: `AcessoAgent` guarda cookies por sessão (como `request.agent`) e `AcessoFixtures` monta escritórios provisionados. Os substitutos de teste de Subscription, Plans e Asaas (`AcessoDoubles.php`) foram apagados: as classes reais atendem os fluxos de acesso. `tests/TestCase.php` e `tests/ApiClient.php` não foram alterados.
 
@@ -80,6 +80,7 @@ Execução em paralelo com outras suítes: `GoogleAuthTest` grava `auth.google` 
 - **Preferências.** No merge de `notificationPrefs` e `widgetsConfig`, objeto vazio e lista vazia são tratados como iguais (o JSON decodificado em PHP não os distingue).
 - **Correção em `app/Core/Services/RateLimitService.php`.** O `hit` aplicava o prefixo do Redis à chave do `EVAL`, que o phpredis já prefixa; `reset` e `resetPrefix` não encontravam o contador e o login certo não zerava as tentativas.
 - **Alteração em `app/Core/Console/SetupCommand.php`.** Depois dos seeders, chama `InstallService::ensureToken(false)` para imprimir o token de instalação, como a subida da API fazia.
+- **Gênero do usuário removido (11/2026).** Por decisão do responsável, a escolha de gênero saiu do cadastro e do convite (com senha e com Google), da instalação e de Meu perfil; `/auth/me`, `/auth/invite/:token` e `/me/profile` não devolvem mais `gender`, e o convite pelo Google não volta mais com `genero-obrigatorio`. A migration `2026_11_12_320000_remove_user_gender` apaga a coluna `User.gender` e o tipo `UserGender`, sem arquivar os valores. O `gender` que uma tela antiga ainda envie é descartado sem erro (os objetos não usam `strict()`), inclusive no pré-cadastro gravado antes da troca de versão. As divergências com o zod original estão em `tests/Fixtures/zod-parity/accepted.json`. O gênero do contato não muda.
 
 ## Pendências
 

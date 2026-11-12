@@ -14,7 +14,7 @@ use App\Core\Services\GoogleOidcService;
 use App\Core\Services\RateLimitService;
 use App\Core\Services\SessionService;
 use App\Core\Services\SettingsService;
-use App\Core\Shared\Enums;
+use App\Core\Services\SmsMaisService;
 use App\Core\Support\Crypto;
 use App\Core\Support\Js;
 use App\Models\Session;
@@ -56,6 +56,7 @@ class GoogleAuthService
         private SettingsService $settings,
         private RateLimitService $rate,
         private AuditService $audit,
+        private SmsMaisService $sms,
     ) {}
 
     /**
@@ -204,9 +205,6 @@ class GoogleAuthService
                 if (! Js::truthy($q['invite'] ?? null)) {
                     throw new GoogleFlowError('convite-invalido');
                 }
-                if (! Js::truthy($q['gender'] ?? null) || ! in_array($q['gender'], Enums::USER_GENDERS, true)) {
-                    throw new GoogleFlowError('genero-obrigatorio');
-                }
                 $loginHint = $this->auth->usableInvite($q['invite'])->user->email;
             }
 
@@ -215,7 +213,6 @@ class GoogleAuthService
                 'next' => $st['next'],
                 'remember' => ($q['remember'] ?? null) === '1' || ($q['remember'] ?? null) === 'true',
                 'invite' => $q['invite'] ?? null,
-                'gender' => $q['gender'] ?? null,
             ], $loginHint);
         } catch (Throwable $e) {
             return $this->appUrl(self::errorPath($st, $this->codeOf($e)));
@@ -356,9 +353,6 @@ class GoogleAuthService
      */
     private function acceptInvite(Request $req, array $st, array $identity): string
     {
-        if (! Js::truthy($st['gender'] ?? null) || ! in_array($st['gender'], Enums::USER_GENDERS, true)) {
-            throw new GoogleFlowError('genero-obrigatorio');
-        }
         $m = $this->auth->usableInvite($st['invite'] ?? '');
         if (mb_strtolower($m->user->email, 'UTF-8') !== $identity['email']) {
             throw new GoogleFlowError('convite-email');
@@ -370,7 +364,7 @@ class GoogleAuthService
         if ($other && $other->id !== $m->userId) {
             throw new GoogleFlowError('conta-ligada');
         }
-        $data = ['gender' => $st['gender'], 'googleSub' => $identity['sub'], 'googleEmail' => $identity['email'], 'googleLinkedAt' => $m->user->googleLinkedAt ?? Carbon::now()];
+        $data = ['googleSub' => $identity['sub'], 'googleEmail' => $identity['email'], 'googleLinkedAt' => $m->user->googleLinkedAt ?? Carbon::now()];
         $r = $this->auth->activateInvite($req, $m, $data, static function () use ($m, $identity) {
             // O e-mail do convidado pode ter mudado entre o início e o retorno.
             $fresh = User::admin()->findOrFail($m->userId, ['email', 'isActive']);
@@ -463,13 +457,21 @@ class GoogleAuthService
         return ['email' => $p['email'], 'name' => $p['name']];
     }
 
-    /** Conclui o cadastro com a identidade e o e-mail já verificados pelo Google. */
+    /**
+     * Conclui o cadastro com a identidade e o e-mail já verificados pelo Google. O celular é obrigatório: com o SMS+
+     * ligado, o escritório só é criado depois do código do SMS (devolve o desafio de /auth/signup/verify).
+     *
+     * @return array<string, mixed>
+     */
     public function signup(Request $req, array $input): array
     {
         $this->auth->assertSignupOpen($req);
         $p = $this->pendingSignup($req);
         if (! $p) {
             throw Errors::rule('GOOGLE_SIGNUP_EXPIRED', 'A confirmação do Google expirou. Clique em "Continuar com Google" novamente.');
+        }
+        if (! Js::truthy($input['phone'] ?? null)) {
+            throw Errors::field('phone', 'Informe seu celular.');
         }
         $taken = User::admin()->where('email', $p['email'])->orWhere('googleSub', $p['sub'])->first();
         if ($taken && ! $this->auth->isUnclaimedInvitee($taken)) {
@@ -480,7 +482,10 @@ class GoogleAuthService
         $officeName = Js::truthy($input['officeName'] ?? null) ? Js::trim($input['officeName']) : '';
         $name = Js::truthy($input['name'] ?? null) ? $input['name'] : $p['name'];
         $sources = $input['attribution']['sources'] ?? [];
-        $user = ['email' => $p['email'], 'name' => $input['name']] + (array_key_exists('gender', $input) ? ['gender' => $input['gender']] : []) + [
+        $user = [
+            'email' => $p['email'],
+            'name' => $input['name'],
+            'phone' => $input['phone'],
             'passwordHash' => $passwordHash,
             'signupSources' => $sources,
             'signupSourceOther' => isset($input['attribution']) && in_array('OTHER', $sources, true) ? $input['attribution']['other'] : null,
@@ -488,10 +493,11 @@ class GoogleAuthService
             'googleEmail' => $p['email'],
             'googleLinkedAt' => Carbon::now(),
         ];
-        $r = $this->auth->completeGoogleOfficeSignup($req, [
+        $office = [
             'officeName' => $officeName !== '' ? $officeName : mb_substr('Escritório de '.$name, 0, 120),
             'user' => $user,
-        ]);
+        ];
+        $r = $this->sms->enabled() ? $this->auth->beginOfficeSignup($office, 'SMS') : $this->auth->completeGoogleOfficeSignup($req, $office);
         $this->clearCookie(self::GOOGLE_SIGNUP_COOKIE);
 
         return $r;

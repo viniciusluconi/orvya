@@ -112,5 +112,3 @@ export const UFS = [
   'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO',
 ] as const;
 
-export const USER_GENDERS = ['MALE', 'FEMALE'] as const;
-export type UserGender = (typeof USER_GENDERS)[number];

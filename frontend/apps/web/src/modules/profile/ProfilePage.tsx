@@ -5,15 +5,17 @@ import { useDraftGuard } from '@orvya/ui';
 import { copyText } from '@/lib/clipboard';
 import { ErrorCard } from '@/components/ErrorCard';
 import type { z } from 'zod';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { RemoteUpdateNotice } from '@/components/RemoteUpdateNotice';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
-  Icon, Badge, Banner, Button, Card, Checkbox, Field, FormRow, PageHeader, RadioGroup, Select, Skeleton, Tabs, TextInput, useConfirm, useToast,
+  Icon, Badge, Banner, Button, Card, Checkbox, Field, FormRow, IconButton, PageHeader, RadioGroup, Select, Skeleton, Tabs, TextInput, Tooltip, masks, useConfirm, useToast,
 } from '@orvya/ui';
+import { Spinner } from '@orvya/ui/shadcn/spinner';
+import { cn } from '@orvya/ui/lib/utils';
 import { emailPrefEnabled, profileSchema, TIMEZONE_OPTIONS, type ProfileInput } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { ME_KEY, useMe, useRefreshMe } from '@/lib/auth';
@@ -22,8 +24,8 @@ import { applyApiErrors, onInvalid } from '@/lib/forms';
 import { runBulkItems } from '@/lib/bulkSelection';
 import { GoogleLinkCard } from './GoogleLinkCard';
 import { PasswordModal } from './PasswordModal';
+import { PhoneModal } from './PhoneModal';
 import { describeUserAgent } from './ua';
-import { GenderField } from '@/components/GenderField';
 
 type TabKey = 'identification' | 'notifications' | 'calendar' | 'security';
 const TABS: { key: TabKey; label: string }[] = [
@@ -58,9 +60,14 @@ function IdentificationTab() {
   const confirm = useConfirm();
   const refreshMe = useRefreshMe();
   const [pw, setPw] = useState(false);
+  const [phoneOpen, setPhoneOpen] = useState(false);
+  // A troca do celular depende do SMS+ ligado (o código chega por SMS).
+  const sms = useQuery({ queryKey: ['public', 'settings'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<{ smsVerificationEnabled?: boolean }>('/public/settings', undefined, { signal }), retry: false });
+  const phoneVerified = !!(me.user.phone && me.user.phoneVerifiedAt);
   const [photoV, setPhotoV] = useState(Date.now());
   const fileRef = useRef<HTMLInputElement>(null);
-  const { register, handleSubmit, reset, setError, formState, watch, setValue } = useForm<z.input<typeof profileSchema>, unknown, ProfileInput>({ resolver: zodResolver(profileSchema), defaultValues: { name: me.user.name, nickname: me.user.nickname ?? '', gender: me.user.gender } });
+  const photoHintId = useId();
+  const { register, handleSubmit, reset, setError, formState } = useForm<z.input<typeof profileSchema>, unknown, ProfileInput>({ resolver: zodResolver(profileSchema), defaultValues: { name: me.user.name, nickname: me.user.nickname ?? '' } });
   const save = useMutation({
     mutationFn: (v: ProfileInput) => api.put('/me/profile', v),
     onMutate: () => toast.loading('Salvando perfil…'),
@@ -97,55 +104,77 @@ function IdentificationTab() {
   });
   const profileDraft = useDraftGuard(formState.isDirty, save.isPending);
   // Só reage a mudança real do perfil: ao abrir, os valores já vieram em `defaultValues` e o reset apagaria o que foi digitado.
-  const synced = useRef(`${me.user.name}|${me.user.nickname}|${me.user.gender}`);
+  const synced = useRef(`${me.user.name}|${me.user.nickname}`);
   useEffect(() => {
-    const current = `${me.user.name}|${me.user.nickname}|${me.user.gender}`;
+    const current = `${me.user.name}|${me.user.nickname}`;
     if (current === synced.current) return;
     synced.current = current;
-    if (!formState.isDirty) reset({ name: me.user.name, nickname: me.user.nickname ?? '', gender: me.user.gender });
-  }, [me.user.name, me.user.nickname, me.user.gender, reset]);
+    if (!formState.isDirty) reset({ name: me.user.name, nickname: me.user.nickname ?? '' });
+  }, [me.user.name, me.user.nickname, reset]);
   const e = formState.errors;
   const initials = me.user.name.split(' ').filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase();
+  const photoLabel = me.user.hasPhoto ? 'Alterar foto' : 'Enviar foto';
   return (
+    <>
     <form className="stack" onSubmit={handleSubmit((v) => save.mutate(v), onInvalid(toast))}>
       <Card title="Foto do perfil">
         <div className="flex flex-wrap items-center gap-5">
-          <Avatar className="size-[90px]" aria-hidden>
-            {me.user.hasPhoto && <AvatarImage src={`/api/v1/me/photo?v=${photoV}`} alt="" className="object-cover" />}
-            <AvatarFallback className="text-[34px] font-normal">{initials}</AvatarFallback>
-          </Avatar>
-          <div className="row">
-            <FileInput
-              ref={fileRef}
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              hidden
-              onChange={(ev) => {
-                const f = ev.target.files?.[0];
-                if (f && (!f.type.startsWith('image/') || f.size > 5 * 1024 * 1024)) toast.error('Escolha uma imagem de até 5 MB.'); else if (f) upload.mutate(f);
-                ev.target.value = '';
-              }}
-            />
-            <Button variant="outline" icon={<Icon name="photo_camera" size={16} />} loading={upload.isPending} onClick={() => fileRef.current?.click()}>
-              {me.user.hasPhoto ? 'Alterar foto' : 'Enviar foto'}
-            </Button>
+          {/* O avatar é o próprio botão de envio: a câmera aparece no hover (e no foco); o "x" no canto remove a foto. */}
+          <div className="relative size-[90px] shrink-0">
+            <Tooltip content={photoLabel}>
+              <button
+                type="button"
+                aria-label={photoLabel}
+                aria-describedby={photoHintId}
+                aria-busy={upload.isPending || undefined}
+                disabled={upload.isPending}
+                onClick={() => fileRef.current?.click()}
+                className="group/photo relative block size-full rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:cursor-progress"
+              >
+                <Avatar className="size-[90px]" aria-hidden>
+                  {me.user.hasPhoto && <AvatarImage src={`/api/v1/me/photo?v=${photoV}`} alt="" className="object-cover" />}
+                  <AvatarFallback className="text-[34px] font-normal">{initials}</AvatarFallback>
+                </Avatar>
+                <span
+                  aria-hidden
+                  className={cn(
+                    'absolute inset-0 flex items-center justify-center rounded-full bg-black/55 text-white opacity-0 transition-opacity group-hover/photo:opacity-100 group-focus-visible/photo:opacity-100 motion-reduce:transition-none',
+                    upload.isPending && 'opacity-100',
+                  )}
+                >
+                  {upload.isPending ? <Spinner role={undefined} aria-label={undefined} className="size-6" /> : <Icon name="photo_camera" size={24} />}
+                </span>
+              </button>
+            </Tooltip>
             {me.user.hasPhoto && (
-              <Button
-                variant="link"
-                icon={<Icon name="delete" size={16} />}
+              <IconButton
+                label="Remover foto"
+                variant="default"
+                icon={<Icon name="close" />}
+                loading={removePhoto.isPending}
+                className="absolute right-0 bottom-0 size-7 rounded-full bg-black text-white ring-2 ring-card hover:bg-black/85 active:bg-black/85 dark:bg-white dark:text-black dark:hover:bg-white/85 dark:active:bg-white/85 [&_:is(svg,[data-symbol])]:size-4"
                 onClick={async () => {
                   if (await confirm({ title: 'Remover foto', message: 'Deseja remover a foto do perfil?', confirmLabel: 'Remover', danger: true })) removePhoto.mutate();
                 }}
-              >
-                Remover
-              </Button>
+              />
             )}
-            <span className="muted" >JPG, PNG ou WEBP de até 5 MB.</span>
           </div>
+          <FileInput
+            ref={fileRef}
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            hidden
+            onChange={(ev) => {
+              const f = ev.target.files?.[0];
+              if (f && (!f.type.startsWith('image/') || f.size > 5 * 1024 * 1024)) toast.error('Escolha uma imagem de até 5 MB.'); else if (f) upload.mutate(f);
+              ev.target.value = '';
+            }}
+          />
+          <span id={photoHintId} className="muted">JPG, PNG ou WEBP de até 5 MB.</span>
         </div>
       </Card>
       <Card title="Informações pessoais" footer={<>
-        <Button disabled={save.isPending} variant="outline" onClick={() => profileDraft.close(() => reset({ name: me.user.name, nickname: me.user.nickname ?? '', gender: me.user.gender }))}>
+        <Button disabled={save.isPending} variant="outline" onClick={() => profileDraft.close(() => reset({ name: me.user.name, nickname: me.user.nickname ?? '' }))}>
           Cancelar
         </Button>
         <Button type="submit" loading={save.isPending}>
@@ -158,7 +187,6 @@ function IdentificationTab() {
           </Field>
           <input type="hidden" id="p-nick" {...register('nickname')} />
         </FormRow>
-        <GenderField value={watch('gender')} onChange={(gender) => setValue('gender', gender, { shouldValidate: true, shouldDirty: true })} error={e.gender?.message} required={false} />
       </Card>
       <Card title="Conta">
         <FormRow>
@@ -173,10 +201,26 @@ function IdentificationTab() {
             </div>
           </Field>
         </FormRow>
+        <FormRow>
+          <Field label="Celular" hint={sms.data?.smsVerificationEnabled ? 'Recebe por SMS os códigos de acesso e de recuperação de senha.' : 'A confirmação e a troca do celular ficam disponíveis quando o envio de SMS estiver ativo.'}>
+            <div className="flex flex-wrap items-center gap-2">
+              <span>{me.user.phone ? masks.phone(me.user.phone) : 'Não informado'}</span>
+              {me.user.phone && <Badge tone={phoneVerified ? 'success' : 'warning'}>{phoneVerified ? 'Confirmado' : 'Não confirmado'}</Badge>}
+              {sms.data?.smsVerificationEnabled && !me.impersonation && (
+                <Button variant="link" onClick={() => setPhoneOpen(true)}>
+                  {phoneVerified ? 'Alterar celular' : 'Confirmar celular'}
+                </Button>
+              )}
+            </div>
+          </Field>
+        </FormRow>
       </Card>
 
       {pw && <PasswordModal onClose={() => setPw(false)} />}
     </form>
+    {/* Fora do formulário do perfil: o envio do modal (portal) não pode subir até o "Salvar" do perfil. */}
+    {phoneOpen && <PhoneModal onClose={() => setPhoneOpen(false)} />}
+    </>
   );
 }
 

@@ -8,6 +8,7 @@ export {
   HardDrive as CloudIcon,
   KeyRound as KeyRoundIcon,
   Mail as MailIcon,
+  MessageSquare as MessageSquareIcon,
   Merge as GithubIcon,
   Sparkles,
   Wallet as WalletIcon,

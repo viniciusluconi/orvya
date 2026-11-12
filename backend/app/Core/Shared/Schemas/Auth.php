@@ -4,10 +4,19 @@ namespace App\Core\Shared\Schemas;
 
 use App\Core\Shared\Enums;
 use App\Core\Support\Js;
+use App\Core\Support\Phone;
 use App\Core\Validation\Schema;
 use App\Core\Validation\Z;
 
-/** Validação de autenticação, cadastro e Login com Google (packages/shared/src/schemas/auth.ts). */
+/**
+ * Validação de autenticação, cadastro e Login com Google (packages/shared/src/schemas/auth.ts).
+ * O gênero do usuário foi removido (11/2026): o `gender` que um cliente antigo ainda envie é descartado como qualquer
+ * chave desconhecida (objetos sem `strict()`), sem recusar o pedido.
+ *
+ * Celular (SMS+, 11/2026): obrigatório no cadastro (`phone` em signup e googleSignup). Aqui o campo é opcional para
+ * manter o contrato dos schemas originais (tests/Fixtures/zod-parity) e a exigência fica no AuthService/GoogleAuthService;
+ * o schema da SPA já o exige. `forgotPassword.channel` também é opcional (sem ele, e-mail).
+ */
 class Auth
 {
     public const SIGNUP_SOURCE_LABELS = [
@@ -22,11 +31,6 @@ class Auth
         'EVENTS' => 'Eventos jurídicos',
         'OTHER' => 'Outros',
     ];
-
-    public static function userGender(): Schema
-    {
-        return Z::enum(Enums::USER_GENDERS, 'Selecione masculino ou feminino.');
-    }
 
     /** Número da OAB (schemas/lawsuit-search.ts), usado pelas boas-vindas. */
     public static function oabNumber(): Schema
@@ -70,7 +74,36 @@ class Auth
 
     public static function forgotPassword(): Schema
     {
-        return Z::object(['email' => Common::email()]);
+        return Z::object(['email' => Common::email(), 'channel' => Z::enum(['EMAIL', 'SMS'])->optional()]);
+    }
+
+    /** Recuperação pela tela: o token do pedido (devolvido por forgot-password) e o código do e-mail ou do SMS. */
+    public static function resetPasswordCode(): Schema
+    {
+        return Z::object([
+            'token' => Z::string()->min(32)->max(128),
+            'code' => Z::string()->regex('/^\d{6}$/D', 'Informe o código de seis dígitos.'),
+            'password' => Z::string()->min(6, 'A senha deve ter pelo menos 6 caracteres.'),
+        ]);
+    }
+
+    /** Celular com DDD, com ou sem máscara, +55 ou zero de operadora; sai só com os 11 dígitos. */
+    public static function mobilePhone(): Schema
+    {
+        return Z::string('Informe seu celular.')->trim()->min(1, 'Informe seu celular.')
+            ->transform(static fn ($v) => Phone::digits((string) $v))
+            ->pipe(Z::string()->regex(Phone::MOBILE_PATTERN, 'Informe um celular válido com DDD, como (45) 99999-9999.'));
+    }
+
+    /** Confirmar ou trocar o celular logado; trocar um celular já confirmado pede a senha atual. */
+    public static function phoneCode(): Schema
+    {
+        return Z::object(['phone' => self::mobilePhone(), 'password' => Z::string()->max(200)->optional()]);
+    }
+
+    public static function phoneVerify(): Schema
+    {
+        return Z::object(['code' => Z::string()->regex('/^\d{6}$/D', 'Informe o código de seis dígitos.')]);
     }
 
     public static function resetPassword(): Schema
@@ -84,7 +117,6 @@ class Auth
     public static function acceptInvite(): Schema
     {
         return Z::object([
-            'gender' => self::userGender(),
             'token' => Z::string()->min(10),
             'name' => Z::string()->trim()->min(2, 'Informe seu nome.'),
             'password' => Z::string()->min(6, 'A senha deve ter pelo menos 6 caracteres.'),
@@ -118,10 +150,10 @@ class Auth
     public static function signupDetails(): Schema
     {
         return Z::object([
-            'gender' => self::userGender()->optional(),
             'officeName' => Z::string()->trim()->max(120)->optional(),
             'name' => Z::string()->trim()->min(2, 'Informe seu nome.')->max(120),
             'email' => Common::email(),
+            'phone' => self::mobilePhone()->optional(),
             'password' => Z::string()->min(6, 'A senha deve ter pelo menos 6 caracteres.')->max(200),
         ]);
     }
@@ -143,7 +175,7 @@ class Auth
 
     public static function signupResend(): Schema
     {
-        return self::signupChallenge()->extend(['email' => Common::email()->optional()]);
+        return self::signupChallenge()->extend(['email' => Common::email()->optional(), 'phone' => self::mobilePhone()->optional()]);
     }
 
     public static function welcomeOab(): Schema
@@ -162,8 +194,7 @@ class Auth
             'next' => Z::string()->max(512)->optional(),
             'remember' => Z::string()->max(5)->optional(),
             'invite' => Z::string()->max(200)->optional(),
-            'gender' => self::userGender()->optional(),
-        ])->refine(static fn ($v) => $v['purpose'] !== 'INVITE' || Js::truthy($v['gender'] ?? null), ['path' => ['gender'], 'message' => 'Selecione masculino ou feminino.']);
+        ]);
     }
 
     /** Conectar ou desconectar a conta Google em Meu perfil exige a senha atual. */
@@ -189,9 +220,9 @@ class Auth
     public static function googleSignupDetails(): Schema
     {
         return Z::object([
-            'gender' => self::userGender()->optional(),
             'officeName' => Z::string()->trim()->max(120)->optional(),
             'name' => Z::string()->trim()->min(2, 'Informe seu nome.')->max(120),
+            'phone' => self::mobilePhone()->optional(),
         ]);
     }
 

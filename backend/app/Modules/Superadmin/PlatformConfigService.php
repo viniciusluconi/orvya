@@ -13,6 +13,7 @@ use App\Core\Services\MailService;
 use App\Core\Services\MailTemplates;
 use App\Core\Services\RateLimitService;
 use App\Core\Services\SettingsService;
+use App\Core\Services\SmsMaisService;
 use App\Core\Services\StorageService;
 use App\Core\Shared\Permissions;
 use App\Core\Support\Crypto;
@@ -51,6 +52,7 @@ class PlatformConfigService
         private MailService $mail,
         private StorageService $storage,
         private GoogleOidcService $google,
+        private SmsMaisService $sms,
         private JobsService $jobs,
         private TenantLifecycleService $lifecycle,
         private RateLimitService $rate,
@@ -556,6 +558,114 @@ class PlatformConfigService
         return $r;
     }
 
+    // ------------------------------------------------------------------ SMS+ (confirmação do celular por SMS)
+    private function smsView(): array
+    {
+        $s = $this->sms->stored();
+        $key = SmsMaisService::SETTING_KEY;
+
+        return [
+            'configured' => ! empty($s['apiTokenEnc']),
+            'enabled' => ! empty($s['enabled']),
+            'active' => $this->sms->enabled(),
+            'environment' => SmsMaisService::environment($this->sms->storedToken()),
+            'tokenMasked' => ! empty($s['apiTokenEnc']) ? '••••'.($s['tokenLast4'] ?? '') : null,
+            'webhookTokenMasked' => ! empty($s['webhookTokenEnc']) ? '••••'.($s['webhookLast4'] ?? '') : null,
+            'webhookUrl' => config('orvya.app_url').'/api/v1/webhooks/smsmais',
+            'updatedAt' => $this->row($key)?->updatedAt,
+            'lastTest' => $this->row("$key.lastTest")?->value,
+            'lastWebhookAt' => $this->row("$key.lastWebhook")?->value['at'] ?? null,
+        ];
+    }
+
+    /** Salva os tokens do SMS+; ligar exige um token aceito pelo SMS+ (o saldo é consultado na hora). */
+    public function saveSms(array $input): array
+    {
+        $this->rate->hit('sa:sensitive:'.Ctx::get()->userId, 10, 600);
+        $cur = $this->sms->stored();
+        $token = Js::truthy($input['apiToken'] ?? null) ? Js::trim((string) $input['apiToken']) : null;
+        $webhook = Js::truthy($input['webhookToken'] ?? null) ? Js::trim((string) $input['webhookToken']) : null;
+        if (! $token && empty($cur['apiTokenEnc'])) {
+            throw Errors::field('apiToken', 'Informe o token da API do SMS+.');
+        }
+        if (! $webhook && empty($cur['webhookTokenEnc'])) {
+            throw Errors::field('webhookToken', 'Informe o token do webhook (o mesmo cadastrado no painel do SMS+).');
+        }
+        if ($input['enabled']) {
+            $t = $this->sms->testCredentials($token ?? $this->sms->storedToken());
+            if (! $t['ok']) {
+                throw Errors::field('apiToken', $t['error'] ?? 'O SMS+ não aceitou o token.');
+            }
+        }
+        $key = SmsMaisService::SETTING_KEY;
+        $value = [
+            'enabled' => (bool) $input['enabled'],
+            'apiTokenEnc' => $token ? Crypto::encrypt($token) : ($cur['apiTokenEnc'] ?? null),
+            'tokenLast4' => $token ? substr($token, -4) : ($cur['tokenLast4'] ?? null),
+            'webhookTokenEnc' => $webhook ? Crypto::encrypt($webhook) : ($cur['webhookTokenEnc'] ?? null),
+            'webhookLast4' => $webhook ? substr($webhook, -4) : ($cur['webhookLast4'] ?? null),
+        ];
+        $this->settings->set($key, $value, Ctx::get()->userId);
+        $this->audit->log(['action' => 'integration.update', 'entity' => 'GlobalSetting', 'entityId' => $key, 'tenantId' => null,
+            'before' => ['enabled' => (bool) ($cur['enabled'] ?? false)],
+            'after' => ['enabled' => $value['enabled']] + ($token ? ['apiToken' => '[REDACTED]'] : []) + ($webhook ? ['webhookToken' => '[REDACTED]'] : [])]);
+
+        return $this->smsView();
+    }
+
+    public function removeSms(): array
+    {
+        $cur = $this->sms->stored();
+        $key = SmsMaisService::SETTING_KEY;
+        GlobalSetting::admin()->whereIn('key', ["$key.lastTest", "$key.lastWebhook"])->delete();
+        $this->settings->set($key, new \stdClass, Ctx::get()->userId);
+        $this->audit->log(['action' => 'integration.update', 'entity' => 'GlobalSetting', 'entityId' => $key, 'tenantId' => null, 'before' => ['enabled' => (bool) ($cur['enabled'] ?? false)], 'after' => ['enabled' => false]]);
+
+        return $this->smsView();
+    }
+
+    /** Liga ou desliga o SMS+ sem apagar os tokens. Ligado, a confirmação do celular passa a ser exigida. */
+    public function setSmsEnabled(bool $enabled): array
+    {
+        $cur = $this->sms->stored();
+        if ($enabled && (empty($cur['apiTokenEnc']) || empty($cur['webhookTokenEnc']))) {
+            throw Errors::rule('SMS_NOT_CONFIGURED', 'Informe o token da API e o token do webhook antes de ligar o SMS+.');
+        }
+        if ($enabled) {
+            $t = $this->sms->testCredentials($this->sms->storedToken());
+            if (! $t['ok']) {
+                throw Errors::rule($t['code'] ?? 'SMS_FAILED', $t['error'] ?? 'O SMS+ não aceitou o token.');
+            }
+        }
+        $key = SmsMaisService::SETTING_KEY;
+        $this->settings->set($key, array_merge($cur, ['enabled' => $enabled]), Ctx::get()->userId);
+        $this->audit->log(['action' => 'integration.toggle', 'entity' => 'GlobalSetting', 'entityId' => $key, 'tenantId' => null, 'before' => ['enabled' => (bool) ($cur['enabled'] ?? false)], 'after' => ['enabled' => $enabled]]);
+
+        return $this->smsView();
+    }
+
+    /** Testa o token salvo (saldo) e, com um celular informado, envia um SMS de teste. */
+    public function testSms(?string $phone): array
+    {
+        $token = $this->sms->storedToken();
+        if (! $token) {
+            return ['ok' => false, 'error' => 'SMS+ não configurado.', 'code' => 'SMS_NOT_CONFIGURED'];
+        }
+        $r = $this->sms->testCredentials($token);
+        if ($r['ok'] && Js::truthy($phone)) {
+            $this->rate->hit('sa:sms-test:'.Ctx::get()->userId, 5, 600);
+            $sent = $this->sms->send((string) $phone, 'Orvya: SMS de teste da integracao SMS+ enviado em '.Carbon::now('America/Sao_Paulo')->format('d/m/Y H:i').'.', 'test-'.Crypto::token(12), $token);
+            $r += ['testSms' => $sent['ok'] ? ['ok' => true] : ['ok' => false, 'error' => $sent['error'] ?? null]];
+            if (! $sent['ok']) {
+                $r['ok'] = false;
+                $r['error'] = $sent['error'] ?? 'O SMS de teste não foi enviado.';
+            }
+        }
+        $this->settings->set(SmsMaisService::SETTING_KEY.'.lastTest', ['ok' => $r['ok'], 'at' => self::nowIso()] + ($r['ok'] ? ['balance' => $r['balance'] ?? null, 'smsAvailable' => $r['smsAvailable'] ?? null] : ['error' => $r['error'] ?? null]));
+
+        return $r;
+    }
+
     // ------------------------------------------------------------------ Asaas da plataforma
 
     public function integrations(): array
@@ -582,6 +692,7 @@ class PlatformConfigService
             'smtp' => array_merge(['configured' => (bool) $smtp['value'], 'source' => $smtp['source']], $smtp['value'] ?? [], ['lastTest' => $lastSmtp]),
             'storage' => array_merge($this->storageView(), ['usedBytes' => (string) (Tenant::admin()->sum('storageUsedBytes') ?: 0)]),
             'google' => $this->googleView(),
+            'sms' => $this->smsView(),
         ];
     }
 

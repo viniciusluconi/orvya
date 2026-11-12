@@ -100,7 +100,7 @@ class AcessoConcorrenciaTest extends TestCase
     {
         $email = 'corrida-'.self::uid().'@teste.local';
         $guest = AcessoAgent::guest($this);
-        $created = $guest->post('/auth/signup', ['name' => 'Pessoa Concorrente', 'officeName' => 'Escritório da corrida '.self::uid(), 'email' => $email, 'gender' => 'FEMALE', 'password' => 'Senha-Bem-Segura-2026!', 'attribution' => ['sources' => ['OTHER'], 'other' => 'Teste']]);
+        $created = $guest->post('/auth/signup', ['name' => 'Pessoa Concorrente', 'officeName' => 'Escritório da corrida '.self::uid(), 'email' => $email, 'phone' => '45999991234', 'password' => 'Senha-Bem-Segura-2026!', 'attribution' => ['sources' => ['OTHER'], 'other' => 'Teste']]);
         $created->assertStatus(201);
         $token = (string) $created->json('token');
         $code = $this->codigoEnviado($email, 'signup-verification');

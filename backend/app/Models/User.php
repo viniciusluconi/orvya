@@ -14,8 +14,9 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property string $email
  * @property string $name
  * @property string|null $nickname
- * @property string|null $gender
  * @property \Illuminate\Support\Carbon|null $emailVerifiedAt
+ * @property string|null $phone
+ * @property \Illuminate\Support\Carbon|null $phoneVerifiedAt
  * @property array $signupSources
  * @property string|null $signupSourceOther
  * @property bool $welcomeOabPending
@@ -49,6 +50,7 @@ class User extends Model
 
     protected $casts = [
         'emailVerifiedAt' => 'datetime',
+        'phoneVerifiedAt' => 'datetime',
         'signupSources' => PgArray::class,
         'welcomeOabPending' => 'boolean',
         'platformAreas' => PgArray::class,

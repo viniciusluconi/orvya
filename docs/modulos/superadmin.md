@@ -79,7 +79,7 @@ voltaram no modelo do OdSign, sem SSH: agentes no servidor disparados pelo syste
   decisão, onde ela é aplicada (no servidor, só na interface ou sem efeito hoje) e as exceções por escritório. A
   resolução continua a do aplicativo: **exceção do escritório e, sem exceção, o padrão global** para as chaves; o plano
   vale para os direitos comerciais (`Plan.features`). Habilitar uma funcionalidade não concede acesso: as permissões
-  por perfil continuam valendo. Aba Revisões: revisão por IA de cada módulo (ver [revisões](revisoes/README.md)).
+  por perfil continuam valendo. Aba Revisões: revisão por IA de cada módulo, das integrações e do design system do app e do Super Admin (ver [revisões](revisoes/README.md)).
 - **Integrações:** visão geral com a situação, a fonte efetiva da configuração (servidor, painel, simulado), o último
   teste e as ações (testar, ligar e desligar quando a integração permite); a configuração fica no detalhe de cada uma.
   Itens: Asaas da plataforma, cobranças dos escritórios (Asaas e Efí, cada escritório com as próprias credenciais), e-mail

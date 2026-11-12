@@ -1,11 +1,11 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Badge, Banner, Button, DescriptionList, Disclosure, Field, TextInput, useToast } from '@orvya/ui';
+import { Badge, Banner, Button, DescriptionList, Disclosure, Field, MaskedInput, TextInput, useToast } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { bytes, dateTime } from '@/lib/format';
 import { ActionModal, StatusBadge, useSaPerms } from '../../ui';
-import { AsaasModal, GoogleModal, SmtpModal, StorageModal, TenantsAccountsModal } from './modals';
+import { AsaasModal, GoogleModal, SmsModal, SmtpModal, StorageModal, TenantsAccountsModal } from './modals';
 import { COPY_STATUS_LABEL, copyActive, IntegrationCard, Seal, testSeal, type IntegrationTest, type Integrations, type StorageView } from './shared';
 
 type Row = [ReactNode, ReactNode];
@@ -265,3 +265,57 @@ export function GoogleTab({ google, test }: { google: Integrations['google']; te
   );
 }
 
+
+const money = (value: number | null | undefined) => (value == null ? null : value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
+
+/** SMS+: códigos por SMS do cadastro, do acesso e da recuperação de senha. */
+export function SmsTab({ sms, test, defaultPhone }: { sms: Integrations['sms']; test: IntegrationTest; defaultPhone: string }) {
+  const perms = useSaPerms();
+  const [modal, setModal] = useState<'edit' | 'remove' | 'test' | null>(null);
+  const [phone, setPhone] = useState(defaultPhone);
+  const remove = useRemoval('/superadmin/integrations/sms', 'Removendo o SMS+…', 'SMS+ desligado e tokens removidos.', () => setModal(null));
+  const seal = sms.active ? testSeal(test, sms.lastTest ? (sms.lastTest.ok ? 'verified' : 'error') : 'ok') : 'off';
+  const last = sms.lastTest;
+  return (
+    <>
+      <IntegrationCard
+        title="SMS+"
+        seal={<Seal label={!sms.active && sms.configured ? 'Desligado' : undefined} state={seal} />}
+        actions={
+          <>
+            {perms.canWrite && <Button size="sm" onClick={() => setModal('edit')}>Configurar</Button>}
+            {sms.configured && perms.canWrite && <Button size="sm" variant="outline" loading={test.pending} onClick={() => test.run({})}>Testar conexão</Button>}
+            {sms.configured && perms.canWrite && <Button size="sm" variant="outline" onClick={() => setModal('test')}>Enviar SMS de teste</Button>}
+            {perms.canWrite && sms.configured && <Button size="sm" variant="link" onClick={() => setModal('remove')}>Remover</Button>}
+          </>
+        }
+      >
+        {sms.active && <Banner tone="info">Ligado: o cadastro é confirmado pelo código do SMS, quem ainda não confirmou o celular precisa confirmar no próximo acesso (inclusive convidados) e a recuperação de senha oferece o código por SMS. Superadministradores e o Portal do Cliente não são bloqueados.</Banner>}
+        <DescriptionList items={[
+          ['Situação', sms.active ? 'Ligado' : sms.configured ? 'Desligado' : 'Não configurado'],
+          ['Ambiente', sms.environment === 'SANDBOX' ? 'Homologação (token sbx_)' : sms.environment === 'PRODUCTION' ? 'Produção' : '—'],
+          ['Saldo no último teste', last?.ok && last.balance != null ? `${money(last.balance)}${last.smsAvailable != null ? ` (≈ ${last.smsAvailable} SMS)` : ''}` : '—'],
+          ['Último teste', lastTestLabel(last)],
+          ['Último retorno do webhook', sms.lastWebhookAt ? dateTime(sms.lastWebhookAt) : '—'],
+        ]} />
+        <Disclosure title="Dados técnicos da configuração no SMS+">
+          <DescriptionList items={[
+            ['Token da API', sms.tokenMasked ?? '—'],
+            ['Token do webhook', sms.webhookTokenMasked ?? '—'],
+            ['Endereço do webhook', code(sms.webhookUrl)],
+          ]} />
+        </Disclosure>
+      </IntegrationCard>
+      {modal === 'edit' && <SmsModal current={sms} onClose={() => setModal(null)} />}
+      <ActionModal open={modal === 'test'} onClose={() => setModal(null)} title="Enviar SMS de teste" confirmLabel="Enviar" loading={test.pending} disabled={phone.replace(/\D/g, '').length < 10} onConfirm={() => { test.run({ phone }); setModal(null); }}>
+        <p className="m-0">Consulta o saldo e envia um SMS de teste para o celular informado (é cobrado pelo SMS+ em produção).</p>
+        <Field label="Celular" htmlFor="sms-test-phone">
+          <MaskedInput id="sms-test-phone" mask="phone" value={phone} onChange={setPhone} placeholder="(00) 00000-0000" />
+        </Field>
+      </ActionModal>
+      <ActionModal open={modal === 'remove'} onClose={() => setModal(null)} title="Remover o SMS+?" risk="danger" confirmLabel="Remover" loading={remove.isPending} onConfirm={() => remove.mutate()}>
+        <p className="m-0">Os códigos deixam de ser enviados por SMS: a confirmação do celular deixa de ser exigida, o cadastro volta a ser confirmado por e-mail e a recuperação de senha passa a usar só o e-mail.</p>
+      </ActionModal>
+    </>
+  );
+}

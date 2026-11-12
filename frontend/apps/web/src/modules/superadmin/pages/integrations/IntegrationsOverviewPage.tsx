@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useToast, type MenuItem } from '@orvya/ui';
-import { BanknoteIcon, CalculatorIcon, CircleAlertIcon, CircleCheckIcon, CloudIcon, GavelIcon, GithubIcon, KeyRoundIcon, MailIcon, Sparkles, WalletIcon } from './icons';
+import { BanknoteIcon, CalculatorIcon, CircleAlertIcon, CircleCheckIcon, CloudIcon, GavelIcon, GithubIcon, KeyRoundIcon, MailIcon, MessageSquareIcon, Sparkles, WalletIcon } from './icons';
 import { api, errorMessage } from '@/lib/api';
 import { dateTime, relative } from '@/lib/format';
 import { useSaPerms } from '../../ui';
@@ -19,6 +19,7 @@ export const INTEGRATION_ICON: Record<IntegrationKey, ReactNode> = {
   smtp: <MailIcon />,
   storage: <CloudIcon />,
   google: <KeyRoundIcon />,
+  sms: <MessageSquareIcon />,
   courts: <GavelIcon />,
   indices: <CalculatorIcon />,
   anthropic: <Sparkles />,

@@ -3,9 +3,8 @@ import { setTimeZone } from './format';
 import { AuthCtx } from './authContext';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useContext, useEffect, useLayoutEffect, useSyncExternalStore, type ReactNode } from 'react';
-import { Permissions, type ActivityType, type MemberCtx, type OfficeAction, type PlatformArea, type UserGender } from '@orvya/shared';
-import { ErrorState, IllustrationProvider, Spinner } from '@orvya/ui';
-import { illustrationsFor } from './illustrations';
+import { Permissions, type ActivityType, type MemberCtx, type OfficeAction, type PlatformArea } from '@orvya/shared';
+import { ErrorState, Spinner } from '@orvya/ui';
 import { api, ApiError } from './api';
 import { Banner, Button, Modal, draftRegistry, useConfirm } from '@orvya/ui';
 import { identityOf, sessionContext } from './sessionContext';
@@ -13,7 +12,16 @@ import { disableGoogleAutoSelect } from './googleIdentity';
 
 export interface Me {
   sessionKind: 'APP' | 'PORTAL';
-  user: { id: string; name: string; nickname: string | null; gender: UserGender | null; email: string; welcomeOabPending?: boolean; platformRole: 'NONE' | 'SUPPORT' | 'SUPER_ADMIN'; platformAreas: PlatformArea[]; isPrimarySuperAdmin: boolean; hasPhoto: boolean; google?: { email: string | null; linkedAt: string | null } | null };
+  user: {
+    id: string; name: string; nickname: string | null; email: string; welcomeOabPending?: boolean; platformRole: 'NONE' | 'SUPPORT' | 'SUPER_ADMIN'; platformAreas: PlatformArea[]; isPrimarySuperAdmin: boolean; hasPhoto: boolean;
+    /** Conta com senha própria (contas só do Google não têm). */
+    hasPassword?: boolean;
+    /** Celular só com dígitos (DDD + número) e a data da confirmação por SMS. */
+    phone?: string | null; phoneVerifiedAt?: string | null;
+    google?: { email: string | null; linkedAt: string | null } | null;
+  };
+  /** SMS+ ligado e celular ainda não confirmado: a área autenticada abre a confirmação antes de qualquer tela. */
+  phoneVerificationRequired?: boolean;
   tenant: { id: string; name: string; status: string; trialEndsAt: string | null; trialDaysLeft: number | null; readOnly: boolean; subscriptionStatus: string | null } | null;
   membership: MemberCtx | null;
   memberships: { tenantId: string; tenantName: string; tenantStatus: string }[];
@@ -96,7 +104,7 @@ export function AuthProvider({ children, fallback }: { children: ReactNode; fall
   if (isError && !data) return <ErrorState title="Não foi possível verificar sua sessão." description="Confira a conexão e tente novamente." onRetry={() => void refetch()} />;
   if (!data) { setTimeZone(null); return <>{fallback}</>; }
   setTimeZone(data.preferences?.timezone);
-  return <AuthCtx.Provider value={data}><IllustrationProvider assets={illustrationsFor(data.user.gender)}><CalendarTimeZone.Provider value={data.preferences?.timezone || 'America/Sao_Paulo'}><div className={notice ? 'hidden' : 'contents'} inert={!!notice}>{children}</div>
+  return <AuthCtx.Provider value={data}><CalendarTimeZone.Provider value={data.preferences?.timezone || 'America/Sao_Paulo'}><div className={notice ? 'hidden' : 'contents'} inert={!!notice}>{children}</div>
     <Modal open={!!notice} dismissible={false} onClose={() => undefined} title={notice === 'expired' ? 'Entre novamente para recuperar sua edição' : 'O contexto da sessão mudou'} footer={<>
       {notice === 'expired' && <Button asChild><a href="/login" target="_blank" rel="noopener noreferrer">Entrar em outra aba</a></Button>}
       <Button variant="outline" loading={isFetching} onClick={() => void refetch()}>Verificar sessão</Button>
@@ -105,7 +113,7 @@ export function AuthProvider({ children, fallback }: { children: ReactNode; fall
       {isError && <Banner tone="danger">Não foi possível conferir a sessão. Verifique a conexão e tente novamente. A edição continua na memória desta aba.</Banner>}
       <p>As operações desta aba estão bloqueadas. Alterações não salvas permanecem temporariamente na memória desta aba.</p>
       <p>Para recuperá-las, volte à mesma conta e ao escritório {data.tenant?.name ?? 'original'} em outra aba e verifique a sessão. Para usar o novo contexto, atualize e confirme o descarte. Recarregar ou fechar esta aba perde o rascunho.</p>
-    </Modal></CalendarTimeZone.Provider></IllustrationProvider></AuthCtx.Provider>;
+    </Modal></CalendarTimeZone.Provider></AuthCtx.Provider>;
 }
 
 export function useMe(): Me {

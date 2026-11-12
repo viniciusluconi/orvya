@@ -66,6 +66,4 @@ final class Enums
     public const DEMAND_CHARGE_TYPE_LABEL = [1 => 'Original', 2 => 'Corrigido'];
 
     public const UFS = ['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'];
-
-    public const USER_GENDERS = ['MALE', 'FEMALE'];
 }
