@@ -1,0 +1,1052 @@
+<?php
+
+namespace App\Modules\Odsign;
+
+use App\Core\Context\Ctx;
+use App\Core\Database\Db;
+use App\Core\Errors\AppError;
+use App\Core\Errors\Errors;
+use App\Core\Http\Http;
+use App\Core\Http\UploadFile;
+use App\Core\Services\AuditService;
+use App\Core\Services\StorageService;
+use App\Core\Support\Js;
+use App\Models\Contact;
+use App\Models\Document;
+use App\Models\Matter;
+use App\Models\OdsignConnection;
+use App\Models\OdsignEnvelope;
+use App\Models\User;
+use App\Modules\Activities\ActivityUtils;
+use App\Modules\Alerts\AlertsService;
+use App\Modules\Documents\DocumentEngine;
+use App\Modules\Documents\Files;
+use App\Modules\Tenants\PlanLimitsService;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
+use Symfony\Component\HttpFoundation\Response;
+use Throwable;
+
+/**
+ * Envelopes do ODSign no Orvya: espelho local da conta (lista com busca, filtros e pastas como no app do ODSign),
+ * criação com documentos enviados ou já guardados no Orvya, envio, reenvio, anulação, trilha de auditoria, downloads
+ * e os vínculos do Orvya (contato, processo e o documento em que o PDF assinado foi arquivado).
+ *
+ * O espelho é atualizado pela abertura dos detalhes (sempre do ODSign), pelos webhooks e pela conferência periódica
+ * (`GET /envelopes?from_date=...`), como recomenda o checklist de produção do ODSign.
+ */
+class OdsignEnvelopesService
+{
+    /** Páginas por conferência: incremental (a cada 30 min) e importação completa (na conexão). */
+    private const SYNC_PAGES = 10;
+
+    private const FULL_SYNC_PAGES = 100;
+
+    /** Sobreposição da conferência incremental, para alterações gravadas no mesmo instante da anterior. */
+    private const SYNC_OVERLAP_MINUTES = 10;
+
+    private const DOWNLOAD_SUFFIX = [
+        'signed' => ['-assinado.pdf', Http::PDF], 'original' => ['-original.pdf', Http::PDF], 'final' => ['-final.pdf', Http::PDF],
+        'certificate' => ['-certificado.pdf', Http::PDF], 'package' => ['-trilha-completa.zip', 'application/zip'],
+        'timestamp' => ['-carimbo-do-tempo.tsr', 'application/timestamp-reply'],
+    ];
+
+    public function __construct(
+        private OdsignConnectionService $connections,
+        private AuditService $audit,
+        private StorageService $storage,
+    ) {}
+
+    // ---------- Datas e normalização ----------
+
+    private static function date(mixed $value): ?Carbon
+    {
+        if (! is_string($value) || $value === '') {
+            return null;
+        }
+        try {
+            return Carbon::parse($value)->utc();
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    private static function iso(mixed $value): ?string
+    {
+        $date = $value instanceof Carbon ? $value : self::date($value);
+
+        return $date?->copy()->utc()->format('Y-m-d\TH:i:s.v\Z');
+    }
+
+    /** Nome de arquivo a partir do assunto, como o app do ODSign (assunto + sufixo do tipo). */
+    private static function fileBase(string $subject): string
+    {
+        $base = (string) preg_replace('/[\\\\\/:*?"<>|]+/u', ' ', $subject);
+        $base = trim((string) preg_replace('/\s+/u', ' ', $base));
+        $base = mb_substr($base, 0, 100);
+
+        return $base !== '' ? $base : 'envelope';
+    }
+
+    /** Quem precisa agir: assinatura obrigatória ou presencial e apenas visualização. */
+    private static function actsOn(array $recipient): bool
+    {
+        return in_array($recipient['type'] ?? 'signer', ['signer', 'in_person_signer', 'viewer'], true);
+    }
+
+    /**
+     * Destinatários guardados no espelho (para "Para:", a busca por e-mail e o vínculo de contatos), sem o CPF/CNPJ
+     * informado pelo signatário, que só aparece nos detalhes abertos direto do ODSign.
+     *
+     * @param  list<array<string, mixed>>  $recipients
+     * @param  array<int, string>  $contactIds  contato do Orvya por posição (criação pelo Orvya)
+     * @return list<array<string, mixed>>
+     */
+    private static function mirrorRecipients(array $recipients, array $contactIds = [], array $previous = []): array
+    {
+        $byId = [];
+        foreach ($previous as $p) {
+            if (isset($p['id'], $p['contactId'])) {
+                $byId[$p['id']] = $p['contactId'];
+            }
+        }
+        $out = [];
+        foreach (array_values($recipients) as $i => $r) {
+            if (! is_array($r)) {
+                continue;
+            }
+            $out[] = [
+                'id' => $r['id'] ?? null, 'type' => $r['type'] ?? 'signer', 'name' => (string) ($r['name'] ?? ''), 'email' => $r['email'] ?? null,
+                'phone' => $r['phone'] ?? null, 'channel' => $r['channel'] ?? null, 'authMethod' => $r['auth_method'] ?? null,
+                'status' => $r['status'] ?? null, 'routingOrder' => (int) ($r['routing_order'] ?? ($i + 1)),
+                'signedAt' => $r['signed_at'] ?? null, 'declinedAt' => $r['declined_at'] ?? null,
+                'contactId' => $contactIds[$i] ?? (isset($r['id']) ? ($byId[$r['id']] ?? null) : null),
+            ];
+        }
+
+        return $out;
+    }
+
+    /** @param array<string, mixed> $d detalhe (`GET /envelopes/{id}`) @return array<string, mixed> */
+    private static function detailColumns(array $d, array $contactIds = [], array $previous = []): array
+    {
+        $recipients = array_values(array_filter((array) ($d['recipients'] ?? []), 'is_array'));
+        $actors = array_values(array_filter($recipients, self::actsOn(...)));
+        $done = array_filter($actors, static fn ($r) => in_array($r['status'] ?? null, ['signed', 'completed'], true));
+        $status = (string) ($d['status'] ?? 'created');
+        $senderEmail = is_array($d['sender'] ?? null) ? strtolower((string) ($d['sender']['email'] ?? '')) : '';
+        $waiting = null;
+        if (in_array($status, ['sent', 'delivered'], true)) {
+            $current = (int) ($d['current_routing_order'] ?? 1);
+            $signingOrder = (bool) ($d['signing_order_enabled'] ?? false);
+            foreach ($actors as $r) {
+                $pending = in_array($r['status'] ?? null, ['created', 'sent', 'delivered'], true);
+                if ($pending && (! $signingOrder || (int) ($r['routing_order'] ?? 1) === $current)) {
+                    $waiting = $senderEmail !== '' && strtolower((string) ($r['email'] ?? '')) === $senderEmail ? 'me' : (string) ($r['name'] ?? '');
+                    break;
+                }
+            }
+        }
+
+        return [
+            'subject' => (string) ($d['subject'] ?? ''),
+            'status' => $status,
+            'statusLabel' => $d['status_label'] ?? null,
+            'senderName' => is_array($d['sender'] ?? null) ? ($d['sender']['name'] ?? null) : null,
+            'recipients' => self::mirrorRecipients($recipients, $contactIds, $previous),
+            'recipientsText' => implode(', ', array_map(static fn ($r) => (string) ($r['name'] ?? ''), $recipients)),
+            'progress' => $status === 'completed' ? 100 : ($actors ? (int) round(count($done) * 100 / count($actors)) : 0),
+            'waitingFor' => $waiting,
+            'originalSha256' => $d['original_sha256'] ?? null,
+            'finalSha256' => $d['final_sha256'] ?? null,
+            'sentAt' => self::date($d['sent_at'] ?? null),
+            'completedAt' => self::date($d['completed_at'] ?? null),
+            'voidedAt' => self::date($d['voided_at'] ?? null),
+            'declinedAt' => self::date($d['declined_at'] ?? null),
+            'expiresAt' => self::date($d['expires_at'] ?? null),
+            'odsignUpdatedAt' => self::date($d['updated_at'] ?? null),
+            'detail' => $d,
+            'lastSyncedAt' => Carbon::now(),
+        ];
+    }
+
+    /** @param array<string, mixed> $s item da listagem (`GET /envelopes`) @return array<string, mixed> */
+    private static function summaryColumns(array $s): array
+    {
+        return [
+            'subject' => (string) ($s['subject'] ?? ''),
+            'status' => (string) ($s['status'] ?? 'created'),
+            'statusLabel' => $s['status_label'] ?? null,
+            'senderName' => is_string($s['sender'] ?? null) ? $s['sender'] : null,
+            'recipientsText' => is_string($s['recipients'] ?? null) ? $s['recipients'] : '',
+            'progress' => max(0, min(100, (int) ($s['progress'] ?? 0))),
+            'waitingFor' => is_string($s['waiting_for'] ?? null) ? $s['waiting_for'] : null,
+            'expiresAt' => self::date($s['expires_at'] ?? null),
+            'odsignUpdatedAt' => self::date($s['updated_at'] ?? null),
+        ];
+    }
+
+    // ---------- Espelho ----------
+
+    /**
+     * Grava o detalhe vindo do ODSign. Vínculos (`$links`) só entram na criação pelo Orvya; nas atualizações, os
+     * vínculos já gravados continuam.
+     *
+     * @param  array<string, mixed>  $detail
+     * @param  array<string, mixed>  $links  origin, createdById, contactId, matterId, autoArchive, recipientContactIds
+     */
+    public function upsertDetail(array $detail, array $links = []): OdsignEnvelope
+    {
+        $odsignId = (string) ($detail['id'] ?? '');
+        if ($odsignId === '') {
+            throw OdsignClient::unavailable();
+        }
+        $existing = OdsignEnvelope::query()->where('odsignId', $odsignId)->first();
+        $columns = self::detailColumns($detail, $links['recipientContactIds'] ?? [], $existing ? (array) $existing->recipients : []);
+        if ($existing) {
+            $update = $columns;
+            foreach (['contactId', 'matterId', 'autoArchive', 'origin', 'createdById'] as $key) {
+                if (array_key_exists($key, $links) && ($existing->{$key} === null || $key === 'origin')) {
+                    $update[$key] = $links[$key];
+                }
+            }
+            $existing->update($update);
+
+            return $existing;
+        }
+
+        return OdsignEnvelope::upsertOne(
+            ['tenantId' => Ctx::tenantId(), 'odsignId' => $odsignId],
+            $columns + [
+                'origin' => $links['origin'] ?? 'ODSIGN', 'createdById' => $links['createdById'] ?? null, 'contactId' => $links['contactId'] ?? null,
+                'matterId' => $links['matterId'] ?? null, 'autoArchive' => $links['autoArchive'] ?? null,
+            ],
+            $columns,
+        );
+    }
+
+    /** Item da listagem: não sobrescreve um detalhe mais novo, gravado por webhook ou pela abertura dos detalhes. */
+    private function upsertSummary(array $summary): ?string
+    {
+        $odsignId = (string) ($summary['id'] ?? '');
+        if ($odsignId === '' || ! empty($summary['deleted'])) {
+            return null;
+        }
+        $columns = self::summaryColumns($summary);
+        $existing = OdsignEnvelope::query()->where('odsignId', $odsignId)->first(['id', 'odsignUpdatedAt', 'status']);
+        if ($existing) {
+            $incoming = $columns['odsignUpdatedAt'];
+            if ($existing->odsignUpdatedAt && $incoming && $existing->odsignUpdatedAt->greaterThan($incoming)) {
+                return 'kept';
+            }
+            OdsignEnvelope::query()->where('id', $existing->id)->update($columns + ['updatedAt' => Carbon::now()]);
+
+            return 'updated';
+        }
+        OdsignEnvelope::upsertOne(['tenantId' => Ctx::tenantId(), 'odsignId' => $odsignId], $columns + ['origin' => 'ODSIGN'], $columns);
+
+        return 'imported';
+    }
+
+    /**
+     * Conferência com o ODSign: `GET /envelopes?from_date=...` desde a última alteração já vista (ou tudo, na importação
+     * completa), página a página, em ordem da alteração mais recente.
+     *
+     * @return array{imported: int, updated: int, pages: int}
+     */
+    public function sync(bool $full = false): array
+    {
+        $connection = $this->connections->require();
+        $from = ! $full && $connection->syncedUntil ? $connection->syncedUntil->copy()->subMinutes(self::SYNC_OVERLAP_MINUTES)->utc()->format('Y-m-d\TH:i:sP') : null;
+        $counts = ['imported' => 0, 'updated' => 0, 'pages' => 0];
+        $newest = $connection->syncedUntil;
+        $limit = $full ? self::FULL_SYNC_PAGES : self::SYNC_PAGES;
+        for ($page = 1; $page <= $limit; $page++) {
+            $result = $this->connections->call($connection, static fn (OdsignClient $c) => $c->listEnvelopes(['per_page' => 100, 'page' => $page, 'from_date' => $from]));
+            $counts['pages']++;
+            foreach ($result['data'] as $item) {
+                $outcome = $this->upsertSummary($item);
+                if ($outcome === 'imported' || $outcome === 'updated') {
+                    $counts[$outcome]++;
+                }
+                $updated = self::date($item['updated_at'] ?? null);
+                if ($updated && (! $newest || $updated->greaterThan($newest))) {
+                    $newest = $updated;
+                }
+            }
+            if ($page >= (int) ($result['meta']['last_page'] ?? 1) || $result['data'] === []) {
+                break;
+            }
+        }
+        OdsignConnection::query()->where('id', $connection->id)->update(['lastSyncAt' => Carbon::now(), 'syncedUntil' => $newest]);
+
+        return $counts;
+    }
+
+    /** Conferência de todos os escritórios conectados (cron), cada um no próprio contexto e sem travar os demais. */
+    public function syncAll(): void
+    {
+        foreach (OdsignConnection::admin()->where('status', 'ACTIVE')->get(['tenantId']) as $row) {
+            try {
+                Ctx::runAsTenant($row->tenantId, fn () => $this->sync());
+            } catch (Throwable $e) {
+                Log::warning("[ODSign] Conferência do escritório {$row->tenantId} falhou: {$e->getMessage()}");
+            }
+        }
+    }
+
+    // ---------- Lista ----------
+
+    private function find(string $id): OdsignEnvelope
+    {
+        return OdsignEnvelope::query()->where('id', $id)->first() ?? throw Errors::notFound('Envelope não encontrado.', 'ODSIGN_ENVELOPE_NOT_FOUND');
+    }
+
+    /** @param array<string, mixed> $q */
+    private function filtered(array $q): Builder
+    {
+        $query = OdsignEnvelope::query();
+        $now = Carbon::now();
+        match ($q['folder'] ?? 'all') {
+            'action' => $query->where('waitingFor', 'me')->whereIn('status', ['sent', 'delivered']),
+            'drafts' => $query->where('status', 'created'),
+            'progress' => $query->whereIn('status', OdsignCatalog::IN_PROGRESS),
+            'completed' => $query->where('status', 'completed'),
+            'expiring' => $query->whereIn('status', OdsignCatalog::IN_PROGRESS)->whereNotNull('expiresAt')->whereBetween('expiresAt', [$now, $now->copy()->addDays(7)]),
+            'closed' => $query->whereIn('status', OdsignCatalog::CLOSED),
+            default => null,
+        };
+        if (! empty($q['status'])) {
+            $query->whereIn('status', $q['status']);
+        }
+        $since = match ($q['period'] ?? '6m') {
+            '1d' => $now->copy()->subDay(), '7d' => $now->copy()->subDays(7), '30d' => $now->copy()->subDays(30),
+            '6m' => $now->copy()->subMonths(6), '12m' => $now->copy()->subMonths(12), default => null,
+        };
+        if ($since) {
+            $query->whereRaw('COALESCE("odsignUpdatedAt", "updatedAt") >= ?', [$since]);
+        }
+        if (($q['sender'] ?? 'all') === 'mine') {
+            $query->where('createdById', Ctx::userId());
+        }
+        if (Js::truthy($q['contactId'] ?? null)) {
+            $contactId = $q['contactId'];
+            $query->where(static fn ($w) => $w->where('contactId', $contactId)->orWhereRaw('"recipients" @> ?::jsonb', [json_encode([['contactId' => $contactId]])]));
+        }
+        if (Js::truthy($q['matterId'] ?? null)) {
+            $query->where('matterId', $q['matterId']);
+        }
+        if (Js::truthy($q['q'] ?? null)) {
+            $term = '%'.Db::likeEscape(trim((string) $q['q'])).'%';
+            $exact = trim((string) $q['q']);
+            $query->where(static fn ($w) => $w->where('subject', 'ilike', $term)->orWhere('recipientsText', 'ilike', $term)
+                ->orWhereRaw('"recipients"::text ILIKE ?', [$term])->orWhere('odsignId', $exact));
+        }
+
+        return $query;
+    }
+
+    /** @param array<string, mixed> $q @return array{items: list<array<string, mixed>>, nextCursor: ?string, total: int} */
+    public function list(array $q): array
+    {
+        $offset = Js::truthy($q['cursor'] ?? null) && ctype_digit((string) $q['cursor']) ? (int) $q['cursor'] : (int) ($q['offset'] ?? 0);
+        $limit = (int) ($q['limit'] ?? 30);
+        $query = $this->filtered($q);
+        $total = (clone $query)->count();
+        $dir = ($q['dir'] ?? 'desc') === 'asc' ? 'asc' : 'desc';
+        match ($q['sort'] ?? 'updated') {
+            'subject' => $query->orderByRaw('lower("subject") '.$dir),
+            'status' => $query->orderBy('status', $dir),
+            default => $query->orderByRaw('COALESCE("odsignUpdatedAt", "updatedAt") '.$dir),
+        };
+        $rows = $query->orderBy('id')->offset($offset)->limit($limit)->get()->all();
+
+        return ['items' => $this->decorate($rows), 'nextCursor' => $offset + $limit < $total ? (string) ($offset + $limit) : null, 'total' => $total];
+    }
+
+    /** Exportação da lista filtrada em CSV (como o Exportar CSV do app do ODSign), até 5.000 envelopes. */
+    public function exportCsv(array $q): Response
+    {
+        $rows = $this->filtered($q)->orderByRaw('COALESCE("odsignUpdatedAt", "updatedAt") DESC')->orderBy('id')->limit(5000)->get()->all();
+        $out = fopen('php://temp', 'r+');
+        fwrite($out, "\xEF\xBB\xBF");
+        fputcsv($out, ['Assunto', 'Estado', 'Destinatários', 'Aguardando', 'Progresso (%)', 'Remetente', 'Contato', 'Processo', 'Última alteração', 'Concluído em', 'Expira em', 'Identificador ODSign'], ';', '"', '');
+        foreach ($this->decorate($rows) as $r) {
+            fputcsv($out, [
+                $r['subject'], $r['statusLabel'], $r['recipientsText'], $r['waitingFor'] === 'me' ? 'Você' : (string) $r['waitingFor'], (string) $r['progress'],
+                (string) $r['senderName'], $r['contact']['name'] ?? '', $r['matter']['title'] ?? '', self::brDate($r['updatedAt']), self::brDate($r['completedAt']),
+                self::brDate($r['expiresAt']), $r['odsignId'],
+            ], ';', '"', '');
+        }
+        rewind($out);
+        $csv = (string) stream_get_contents($out);
+        fclose($out);
+
+        return Http::sendFile($csv, 'envelopes-odsign-'.Http::stamp().'.csv', Http::CSV);
+    }
+
+    private static function brDate(?string $iso): string
+    {
+        return $iso ? Carbon::parse($iso)->setTimezone('America/Sao_Paulo')->format('d/m/Y H:i') : '';
+    }
+
+    /** Contadores das pastas (sem o filtro de período), como os números ao lado das pastas do app do ODSign. */
+    public function counts(): array
+    {
+        $now = Carbon::now();
+        $base = static fn () => OdsignEnvelope::query();
+
+        return [
+            'all' => $base()->count(),
+            'action' => $base()->where('waitingFor', 'me')->whereIn('status', ['sent', 'delivered'])->count(),
+            'drafts' => $base()->where('status', 'created')->count(),
+            'progress' => $base()->whereIn('status', OdsignCatalog::IN_PROGRESS)->count(),
+            'completed' => $base()->where('status', 'completed')->count(),
+            'expiring' => $base()->whereIn('status', OdsignCatalog::IN_PROGRESS)->whereNotNull('expiresAt')->whereBetween('expiresAt', [$now, $now->copy()->addDays(7)])->count(),
+            'closed' => $base()->whereIn('status', OdsignCatalog::CLOSED)->count(),
+        ];
+    }
+
+    /** @param list<OdsignEnvelope> $rows @return list<array<string, mixed>> */
+    private function decorate(array $rows): array
+    {
+        $ids = static fn (string $col) => array_values(array_unique(array_filter(array_map(static fn ($r) => $r->{$col}, $rows), Js::truthy(...))));
+        $contacts = ($c = $ids('contactId')) ? Contact::query()->whereIn('id', $c)->get(['id', 'name'])->keyBy('id') : collect();
+        $matters = ($m = $ids('matterId')) ? Matter::query()->whereIn('id', $m)->where(ActivityUtils::visibleMatterWhere(Ctx::member()))->get(['id', 'title', 'cnjNumber'])->keyBy('id') : collect();
+        $users = ($u = $ids('createdById')) ? User::query()->whereIn('id', $u)->get(['id', 'name'])->keyBy('id') : collect();
+
+        return array_map(static function (OdsignEnvelope $e) use ($contacts, $matters, $users) {
+            $contact = $e->contactId ? $contacts->get($e->contactId) : null;
+            $matter = $e->matterId ? $matters->get($e->matterId) : null;
+
+            return [
+                'id' => $e->id,
+                'odsignId' => $e->odsignId,
+                'subject' => $e->subject,
+                'status' => $e->status,
+                'statusLabel' => OdsignCatalog::statusLabel($e->status, $e->statusLabel),
+                'progress' => $e->progress,
+                'waitingFor' => $e->waitingFor,
+                'recipientsText' => $e->recipientsText,
+                'senderName' => $e->senderName,
+                'origin' => $e->origin,
+                'createdBy' => $e->createdById ? ['id' => $e->createdById, 'name' => $users->get($e->createdById)?->name] : null,
+                'contact' => $contact ? ['id' => $contact->id, 'name' => $contact->name] : null,
+                'matter' => $matter ? ['id' => $matter->id, 'title' => $matter->title, 'cnjNumber' => $matter->cnjNumber] : null,
+                'matterRestricted' => $e->matterId !== null && ! $matter,
+                'signedDocumentId' => $e->signedDocumentId,
+                'expiresAt' => self::iso($e->expiresAt),
+                'completedAt' => self::iso($e->completedAt),
+                'updatedAt' => self::iso($e->odsignUpdatedAt ?? $e->updatedAt),
+            ];
+        }, $rows);
+    }
+
+    // ---------- Detalhes ----------
+
+    /** Ações disponíveis, pelas mesmas regras do app do ODSign (só em curso para reenviar e anular). */
+    private static function actions(OdsignEnvelope $e, bool $connected): array
+    {
+        $inProgress = in_array($e->status, ['sent', 'delivered'], true);
+
+        return [
+            'send' => $connected && $e->status === 'created',
+            'resend' => $connected && $inProgress,
+            'void' => $connected && in_array($e->status, OdsignCatalog::IN_PROGRESS, true),
+            'download' => $connected && $e->status === 'completed',
+            'archive' => $connected && $e->status === 'completed',
+            'sign' => $inProgress && $e->waitingFor === 'me',
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function view(OdsignEnvelope $e, bool $stale = false, ?string $staleReason = null): array
+    {
+        $d = is_array($e->detail) ? $e->detail : [];
+        $connected = $this->connections->connection() !== null;
+        $base = $this->decorate([$e])[0];
+        $document = $e->signedDocumentId ? Document::query()->where('id', $e->signedDocumentId)->whereNull('deletedAt')->first(['id', 'description', 'fileName']) : null;
+        $mirror = [];
+        foreach ((array) $e->recipients as $r) {
+            if (isset($r['id'])) {
+                $mirror[$r['id']] = $r;
+            }
+        }
+        $contactIds = array_values(array_unique(array_filter(array_map(static fn ($r) => $r['contactId'] ?? null, (array) $e->recipients))));
+        $contacts = $contactIds ? Contact::query()->whereIn('id', $contactIds)->get(['id', 'name'])->keyBy('id') : collect();
+        $current = (int) ($d['current_routing_order'] ?? 1);
+        $signingOrder = (bool) ($d['signing_order_enabled'] ?? false);
+        $recipients = $d !== [] ? array_values(array_filter((array) ($d['recipients'] ?? []), 'is_array')) : array_map(static fn ($r) => [
+            'id' => $r['id'] ?? null, 'type' => $r['type'] ?? 'signer', 'name' => $r['name'] ?? '', 'email' => $r['email'] ?? null, 'phone' => $r['phone'] ?? null,
+            'channel' => $r['channel'] ?? null, 'auth_method' => $r['authMethod'] ?? null, 'status' => $r['status'] ?? null, 'routing_order' => $r['routingOrder'] ?? 1,
+            'signed_at' => $r['signedAt'] ?? null, 'declined_at' => $r['declinedAt'] ?? null,
+        ], (array) $e->recipients);
+        $proof = static fn ($p) => is_array($p) ? [
+            'status' => $p['status'] ?? null, 'issued' => (bool) ($p['issued'] ?? false), 'issuedAt' => $p['issued_at'] ?? null, 'lastError' => $p['last_error'] ?? null,
+            'nextAttemptAt' => $p['next_attempt_at'] ?? null, 'authority' => $p['authority'] ?? null, 'issuerName' => $p['issuer_name'] ?? null, 'serial' => $p['serial'] ?? null,
+        ] : null;
+
+        return $base + [
+            'message' => $d['message'] ?? null,
+            'editable' => (bool) ($d['editable'] ?? $e->status === 'created'),
+            'signingOrder' => $signingOrder,
+            'currentRoutingOrder' => $current,
+            'sender' => is_array($d['sender'] ?? null) ? ['name' => $d['sender']['name'] ?? null, 'email' => $d['sender']['email'] ?? null] : ['name' => $e->senderName, 'email' => null],
+            'folder' => $d['folder'] ?? null,
+            'voidReason' => $d['void_reason'] ?? null,
+            'reminders' => ['enabled' => (bool) ($d['reminder_enabled'] ?? false), 'delayDays' => $d['reminder_delay_days'] ?? null, 'frequencyDays' => $d['reminder_frequency_days'] ?? null],
+            'expiration' => ['enabled' => (bool) ($d['expire_enabled'] ?? false), 'afterDays' => $d['expire_after_days'] ?? null, 'warnDays' => $d['expire_warn_days'] ?? null],
+            'originalSha256' => $e->originalSha256,
+            'finalSha256' => $e->finalSha256,
+            'hasFinal' => (bool) ($d['has_final'] ?? $e->status === 'completed'),
+            'hasCertificate' => (bool) ($d['has_certificate'] ?? false),
+            'proofs' => ['timestamp' => $proof($d['proofs']['timestamp'] ?? null), 'seal' => $proof($d['proofs']['seal'] ?? null), 'package' => (bool) ($d['proofs']['package'] ?? false)],
+            'createdAt' => self::iso($d['created_at'] ?? $e->createdAt),
+            'sentAt' => self::iso($e->sentAt),
+            'voidedAt' => self::iso($e->voidedAt),
+            'declinedAt' => self::iso($e->declinedAt),
+            'documents' => array_values(array_map(static fn ($doc) => [
+                'id' => $doc['id'] ?? null, 'name' => (string) ($doc['name'] ?? ''), 'order' => $doc['order'] ?? null, 'pages' => $doc['pages'] ?? null, 'size' => $doc['size'] ?? null,
+            ], array_filter((array) ($d['documents'] ?? []), 'is_array'))),
+            'recipients' => array_map(static function ($r) use ($mirror, $contacts, $current, $signingOrder, $e) {
+                $status = $r['status'] ?? null;
+                $type = $r['type'] ?? 'signer';
+                $contactId = isset($r['id']) ? ($mirror[$r['id']]['contactId'] ?? null) : null;
+                $contact = $contactId ? $contacts->get($contactId) : null;
+
+                return [
+                    'id' => $r['id'] ?? null, 'type' => $type, 'typeLabel' => $r['type_label'] ?? (OdsignCatalog::RECIPIENT_TYPE_LABEL[$type] ?? $type),
+                    'roleName' => $r['role_name'] ?? null, 'name' => (string) ($r['name'] ?? ''), 'email' => $r['email'] ?? null, 'phone' => $r['phone'] ?? null,
+                    'channel' => $r['channel'] ?? null, 'authMethod' => $r['auth_method'] ?? null,
+                    'authLabel' => $r['auth_label'] ?? (isset($r['auth_method']) ? (OdsignCatalog::AUTH_METHOD_LABEL[$r['auth_method']] ?? $r['auth_method']) : null),
+                    'requireTaxId' => $r['require_tax_id'] ?? null, 'taxId' => $r['tax_id'] ?? null, 'hasAccessCode' => (bool) ($r['has_access_code'] ?? false),
+                    'whatsappAuth' => (bool) ($r['whatsapp_auth'] ?? false), 'smsAuth' => (bool) ($r['sms_auth'] ?? false), 'privateMessage' => $r['private_message'] ?? null,
+                    'colorIndex' => $r['color_index'] ?? null, 'routingOrder' => (int) ($r['routing_order'] ?? 1),
+                    'status' => $status, 'statusLabel' => $r['status_label'] ?? (OdsignCatalog::RECIPIENT_STATUS_LABEL[$status ?? ''] ?? $status),
+                    'current' => in_array($e->status, ['sent', 'delivered'], true) && in_array($status, ['sent', 'delivered'], true) && (! $signingOrder || (int) ($r['routing_order'] ?? 1) === $current),
+                    'sentAt' => $r['sent_at'] ?? null, 'deliveredAt' => $r['delivered_at'] ?? null, 'signedAt' => $r['signed_at'] ?? null,
+                    'declinedAt' => $r['declined_at'] ?? null, 'declineReason' => $r['decline_reason'] ?? null,
+                    'contact' => $contact ? ['id' => $contact->id, 'name' => $contact->name] : null,
+                ];
+            }, $recipients),
+            'fields' => array_values(array_filter((array) ($d['fields'] ?? []), 'is_array')),
+            'signedDocument' => $document ? ['id' => $document->id, 'description' => $document->description, 'fileName' => $document->fileName] : null,
+            'autoArchive' => $e->autoArchive ?? ($this->connections->connection()?->autoArchive ?? true),
+            'autoArchiveOverride' => $e->autoArchive,
+            'actions' => self::actions($e, $connected),
+            'appUrl' => OdsignConnectionService::appUrl($e->odsignId),
+            'stale' => $stale,
+            'staleReason' => $staleReason,
+            'lastSyncedAt' => self::iso($e->lastSyncedAt),
+        ];
+    }
+
+    /** Detalhes sempre conferidos no ODSign; sem resposta, mostra a última versão sincronizada, com o aviso. */
+    public function get(string $id): array
+    {
+        $e = $this->find($id);
+        $connection = $this->connections->connection();
+        if (! $connection) {
+            return $this->view($e, true, 'A conta ODSign foi desconectada: estes são os dados da última sincronização.');
+        }
+        try {
+            $detail = $this->connections->call($connection, static fn (OdsignClient $c) => $c->getEnvelope($e->odsignId));
+            $e = $this->upsertDetail($detail);
+        } catch (AppError $error) {
+            $reason = $error->errorCode === 'ODSIGN_NOT_FOUND' ? 'O envelope não foi encontrado na conta ODSign conectada.' : $error->getMessage();
+
+            return $this->view($e, true, $reason);
+        }
+
+        return $this->view($e);
+    }
+
+    // ---------- Criação ----------
+
+    /** Confere contato e processo no escritório (processo visível para quem vincula). */
+    private function assertLinks(?string $contactId, ?string $matterId): void
+    {
+        if ($contactId !== null && ! Contact::query()->where('id', $contactId)->whereNull('deletedAt')->exists()) {
+            throw Errors::field('contactId', 'Contato não encontrado.');
+        }
+        if ($matterId !== null && ! Matter::query()->where('id', $matterId)->whereNull('deletedAt')->where(ActivityUtils::visibleMatterWhere(Ctx::member()))->exists()) {
+            throw Errors::field('matterId', 'Processo não encontrado.');
+        }
+    }
+
+    private static function extension(string $name): string
+    {
+        return strtolower(pathinfo($name, PATHINFO_EXTENSION));
+    }
+
+    /**
+     * Arquivos do envelope na ordem da tela: `upload:<n>` (arquivo enviado agora) e `document:<id>` (documento do Orvya;
+     * o documento padrão sai em PDF, como no download).
+     *
+     * @param  list<string>  $order
+     * @param  list<UploadFile>  $uploads
+     * @return list<array{contents: string, filename: string, mime: string}>
+     */
+    private function collectFiles(array $order, array $uploads): array
+    {
+        if ($order === []) {
+            $order = array_map(static fn ($i) => "upload:$i", array_keys($uploads));
+        }
+        if (count($order) < 1 || count($order) > OdsignCatalog::FILES_MAX) {
+            throw Errors::field('documents', 'Adicione de 1 a 10 documentos.');
+        }
+        $files = [];
+        foreach ($order as $i => $ref) {
+            if (preg_match('/^upload:(\d+)$/D', $ref, $m)) {
+                $upload = $uploads[(int) $m[1]] ?? throw Errors::field("documents.$i", 'Arquivo não recebido. Carregue o arquivo de novo.');
+                $name = Files::fixFileName($upload->originalname);
+                $files[] = ['contents' => $upload->buffer, 'filename' => $name, 'mime' => Files::detectContentType($upload->buffer, $upload->mimetype, $name), 'size' => $upload->size, 'index' => $i];
+
+                continue;
+            }
+            if (preg_match('/^odsign:([A-Za-z0-9_-]+)$/D', $ref, $m)) {
+                $files[] = $this->envelopeOriginal($m[1], $i);
+
+                continue;
+            }
+            if (! preg_match('/^document:([A-Za-z0-9_-]+)$/D', $ref, $m)) {
+                throw Errors::field("documents.$i", 'Documento inválido.');
+            }
+            $files[] = $this->orvyaDocument($m[1], $i);
+        }
+        foreach ($files as $file) {
+            if (! in_array(self::extension($file['filename']), OdsignCatalog::FILE_EXTENSIONS, true)) {
+                throw Errors::field("documents.{$file['index']}", "\"{$file['filename']}\": envie PDF, imagem (JPG ou PNG), DOC ou DOCX.");
+            }
+            if ($file['size'] > OdsignCatalog::FILE_MAX_BYTES) {
+                throw Errors::field("documents.{$file['index']}", "\"{$file['filename']}\" passa de 25 MB, o limite do ODSign por arquivo.");
+            }
+        }
+
+        return array_map(static fn ($f) => ['contents' => $f['contents'], 'filename' => $f['filename'], 'mime' => $f['mime']], $files);
+    }
+
+    /** @return array{contents: string, filename: string, mime: string, size: int, index: int} */
+    private function orvyaDocument(string $id, int $index): array
+    {
+        // Mesma visibilidade da lista de documentos (processos restritos incluídos).
+        $doc = Document::query()->where('id', $id)->whereNull('deletedAt')->where(ActivityUtils::visibleDocumentWhere(Ctx::member()))->first();
+        if (! $doc) {
+            throw Errors::field("documents.$index", 'Documento do Orvya não encontrado.');
+        }
+        if ($doc->kind === 'LINK') {
+            throw Errors::field("documents.$index", "\"{$doc->description}\" é um link: escolha um documento com arquivo.");
+        }
+        if ($doc->kind === 'STANDARD' && ! Js::truthy($doc->storageKey)) {
+            $pdf = app(DocumentEngine::class)->htmlToPdf($doc->contentHtml ?? '', $doc->description);
+
+            return ['contents' => $pdf, 'filename' => self::fileBase($doc->description).'.pdf', 'mime' => Http::PDF, 'size' => strlen($pdf), 'index' => $index];
+        }
+        try {
+            $buffer = $this->storage->getBuffer((string) $doc->storageKey);
+        } catch (Throwable) {
+            throw Errors::field("documents.$index", "O arquivo de \"{$doc->description}\" não foi encontrado no armazenamento.");
+        }
+        $name = $doc->fileName ?: self::fileBase($doc->description);
+
+        return ['contents' => $buffer, 'filename' => $name, 'mime' => $doc->mimeType ?: Files::detectContentType($buffer, null, $name), 'size' => strlen($buffer), 'index' => $index];
+    }
+
+    /**
+     * Documento original de um envelope concluído, para copiar o envelope com os mesmos arquivos (antes da conclusão,
+     * o ODSign não libera nenhum arquivo pela API).
+     *
+     * @return array{contents: string, filename: string, mime: string, size: int, index: int}
+     */
+    private function envelopeOriginal(string $id, int $index): array
+    {
+        $e = OdsignEnvelope::query()->where('id', $id)->first();
+        if (! $e) {
+            throw Errors::field("documents.$index", 'Envelope não encontrado.');
+        }
+        if ($e->status !== 'completed') {
+            // O espelho pode estar atrás do ODSign (conclusão ainda sem webhook): confere o estado antes de recusar.
+            try {
+                $e = $this->upsertDetail($this->connections->call($this->connections->require(), static fn (OdsignClient $c) => $c->getEnvelope($e->odsignId)));
+            } catch (AppError) {
+                // Sem resposta do ODSign: vale o estado do espelho.
+            }
+        }
+        if ($e->status !== 'completed') {
+            throw Errors::field("documents.$index", 'O ODSign só libera o documento original de envelopes concluídos. Carregue o arquivo de novo.');
+        }
+        $file = $this->fetchFile($e, 'original');
+
+        return ['contents' => $file['body'], 'filename' => self::fileBase($e->subject).'.pdf', 'mime' => Http::PDF, 'size' => strlen($file['body']), 'index' => $index];
+    }
+
+    /** Campos do multipart da API do ODSign (booleanos como `1`/`0`). @return list<array{name: string, contents: string}> */
+    private static function multipartFields(array $input): array
+    {
+        $fields = [];
+        $add = static function (string $name, mixed $value) use (&$fields): void {
+            if ($value === null) {
+                return;
+            }
+            $fields[] = ['name' => $name, 'contents' => is_bool($value) ? ($value ? '1' : '0') : (string) $value];
+        };
+        $add('subject', $input['subject']);
+        $add('message', $input['message'] ?? null);
+        $add('signing_order', (bool) $input['signingOrder']);
+        foreach ($input['recipients'] as $i => $r) {
+            $p = "recipients[$i]";
+            $signs = in_array($r['type'], OdsignCatalog::SIGNER_TYPES, true);
+            $add("{$p}[name]", $r['name']);
+            $add("{$p}[email]", $r['email']);
+            $add("{$p}[type]", $r['type']);
+            $add("{$p}[channel]", $r['channel']);
+            $add("{$p}[phone]", Schemas::phoneNeeded($r) ? ($r['phone'] ?? null) : null);
+            if ($input['signingOrder']) {
+                $add("{$p}[routing_order]", $r['routingOrder'] ?? ($i + 1));
+            }
+            if ($signs) {
+                $add("{$p}[auth_method]", $r['authMethod'] ?? null);
+                $add("{$p}[require_tax_id]", (bool) $r['requireTaxId']);
+            }
+            if ($signs && $r['whatsappAuth']) {
+                $add("{$p}[whatsapp_auth]", true);
+            }
+            if ($signs && $r['smsAuth']) {
+                $add("{$p}[sms_auth]", true);
+            }
+        }
+        foreach ($input['fields'] as $i => $f) {
+            $p = "fields[$i]";
+            $add("{$p}[recipient_index]", $f['recipientIndex']);
+            $add("{$p}[document_index]", $f['documentIndex']);
+            $add("{$p}[type]", $f['type']);
+            $add("{$p}[page]", $f['page']);
+            $add("{$p}[x]", $f['x']);
+            $add("{$p}[y]", $f['y']);
+            $add("{$p}[width]", $f['width'] ?? null);
+            $add("{$p}[height]", $f['height'] ?? null);
+            $add("{$p}[required]", (bool) $f['required']);
+        }
+        $add('send', (bool) $input['send']);
+
+        return $fields;
+    }
+
+    /** Caminho do erro do ODSign no formulário do Orvya (`recipients.1.auth_method` → `recipients.1.authMethod`). */
+    private static function formPath(string $path): string
+    {
+        $parts = explode('.', $path);
+        if (($parts[0] ?? '') === 'files') {
+            $parts[0] = 'documents';
+        }
+
+        return implode('.', array_map(static fn ($p) => lcfirst(str_replace(' ', '', ucwords(str_replace('_', ' ', $p)))), $parts));
+    }
+
+    /**
+     * Cria o envelope no ODSign e grava o espelho com os vínculos do Orvya. Com envio e pendências, o ODSign responde
+     * `422` e guarda o envelope como rascunho: o Orvya localiza esse rascunho (assunto igual, criado agora), grava os
+     * vínculos e devolve `draftId` junto das pendências, para a pessoa corrigir sem duplicar.
+     *
+     * @param  array<string, mixed>  $input
+     * @param  list<UploadFile>  $uploads
+     */
+    public function create(array $input, array $uploads): array
+    {
+        $connection = $this->connections->require();
+        $contactId = $input['contactId'] ?? null;
+        foreach ($input['recipients'] as $r) {
+            $contactId ??= $r['contactId'] ?? null;
+        }
+        $this->assertLinks($contactId, $input['matterId'] ?? null);
+        $recipientContacts = array_values(array_unique(array_filter(array_map(static fn ($r) => $r['contactId'] ?? null, $input['recipients']))));
+        if ($recipientContacts && Contact::query()->whereIn('id', $recipientContacts)->whereNull('deletedAt')->count() !== count($recipientContacts)) {
+            throw Errors::field('recipients', 'Um dos contatos escolhidos não foi encontrado.');
+        }
+        $files = $this->collectFiles($input['documents'] ?? [], $uploads);
+        foreach ($input['fields'] as $i => $f) {
+            if ($f['documentIndex'] >= count($files)) {
+                throw Errors::field("fields.$i.documentIndex", 'Documento inexistente.');
+            }
+        }
+        $links = [
+            'origin' => 'ORVYA', 'createdById' => Ctx::userId(), 'contactId' => $contactId, 'matterId' => $input['matterId'] ?? null,
+            'autoArchive' => $input['autoArchive'] ?? null,
+            'recipientContactIds' => array_map(static fn ($r) => $r['contactId'] ?? null, $input['recipients']),
+        ];
+        $startedAt = Carbon::now()->subSeconds(5);
+        try {
+            $detail = $this->connections->call($connection, static fn (OdsignClient $c) => $c->createEnvelope(self::multipartFields($input), $files));
+        } catch (AppError $error) {
+            if ($error->errorCode !== 'ODSIGN_VALIDATION') {
+                throw $error;
+            }
+            $fieldErrors = array_map(static fn ($f) => ['path' => self::formPath($f['path']), 'message' => $f['message']], (array) ($error->details['fieldErrors'] ?? []));
+            $draft = $input['send'] && array_filter($fieldErrors, static fn ($f) => $f['path'] === 'envelope') ? $this->adoptDraft($connection, $input['subject'], $startedAt, $links) : null;
+            throw new AppError(422, 'ODSIGN_VALIDATION', $error->getMessage(), ['fieldErrors' => $fieldErrors, 'draftId' => $draft?->id]);
+        }
+        $envelope = $this->upsertDetail($detail, $links);
+        $this->audit->log(['action' => 'odsign.envelope.create', 'entity' => 'OdsignEnvelope', 'entityId' => $envelope->id, 'after' => [
+            'odsignId' => $envelope->odsignId, 'subject' => $envelope->subject, 'status' => $envelope->status, 'sent' => (bool) $input['send'],
+            'recipients' => count($input['recipients']), 'documents' => count($files), 'contactId' => $envelope->contactId, 'matterId' => $envelope->matterId,
+        ]]);
+
+        return $this->view($envelope);
+    }
+
+    /** Rascunho que o ODSign guardou numa criação com pendências (o `422` não traz o identificador). */
+    private function adoptDraft(OdsignConnection $connection, string $subject, Carbon $since, array $links): ?OdsignEnvelope
+    {
+        try {
+            $page = $this->connections->call($connection, static fn (OdsignClient $c) => $c->listEnvelopes(['status' => 'created', 'per_page' => 20, 'from_date' => $since->copy()->utc()->format('Y-m-d\TH:i:sP')]));
+            foreach ($page['data'] as $item) {
+                if (($item['subject'] ?? null) === $subject && ! OdsignEnvelope::query()->where('odsignId', (string) ($item['id'] ?? ''))->exists()) {
+                    $detail = $this->connections->call($connection, static fn (OdsignClient $c) => $c->getEnvelope((string) $item['id']));
+
+                    return $this->upsertDetail($detail, $links);
+                }
+            }
+        } catch (Throwable $e) {
+            Log::info('[ODSign] Rascunho com pendências não localizado: '.$e->getMessage());
+        }
+
+        return null;
+    }
+
+    // ---------- Ações ----------
+
+    public function send(string $id): array
+    {
+        $e = $this->find($id);
+        $connection = $this->connections->require();
+        $detail = $this->connections->call($connection, static fn (OdsignClient $c) => $c->send($e->odsignId));
+        $e = $this->upsertDetail($detail);
+        $this->audit->log(['action' => 'odsign.envelope.send', 'entity' => 'OdsignEnvelope', 'entityId' => $e->id, 'after' => ['status' => $e->status]]);
+
+        return $this->view($e);
+    }
+
+    public function resend(string $id): array
+    {
+        $e = $this->find($id);
+        $connection = $this->connections->require();
+        $message = $this->connections->call($connection, static fn (OdsignClient $c) => $c->resend($e->odsignId));
+        $this->audit->log(['action' => 'odsign.envelope.resend', 'entity' => 'OdsignEnvelope', 'entityId' => $e->id]);
+        try {
+            $e = $this->upsertDetail($this->connections->call($connection, static fn (OdsignClient $c) => $c->getEnvelope($e->odsignId)));
+        } catch (AppError) {
+            // O reenvio já saiu; a atualização do espelho fica para o próximo webhook.
+        }
+
+        return $this->view($e) + ['notice' => $message === 'Reenviado.' ? 'Envelope reenviado aos destinatários.' : $message];
+    }
+
+    public function void(string $id, string $reason): array
+    {
+        $e = $this->find($id);
+        $connection = $this->connections->require();
+        $detail = $this->connections->call($connection, static fn (OdsignClient $c) => $c->void($e->odsignId, $reason));
+        $e = $this->upsertDetail($detail);
+        $this->audit->log(['action' => 'odsign.envelope.void', 'entity' => 'OdsignEnvelope', 'entityId' => $e->id, 'reason' => $reason]);
+
+        return $this->view($e);
+    }
+
+    /** Trilha de auditoria do ODSign, em ordem cronológica. */
+    public function events(string $id): array
+    {
+        $e = $this->find($id);
+        $connection = $this->connections->require();
+        $events = $this->connections->call($connection, static fn (OdsignClient $c) => $c->auditEvents($e->odsignId));
+
+        return ['items' => array_map(static fn ($ev) => [
+            'id' => $ev['id'] ?? null, 'action' => $ev['action'] ?? null, 'actionLabel' => $ev['action_label'] ?? null, 'description' => $ev['description'] ?? null,
+            'actorName' => $ev['actor_name'] ?? null, 'actorEmail' => $ev['actor_email'] ?? null, 'source' => $ev['source'] ?? null, 'ip' => $ev['ip'] ?? null,
+            'envelopeStatus' => $ev['envelope_status'] ?? null, 'documentSha256' => $ev['document_sha256'] ?? null, 'createdAt' => $ev['created_at'] ?? null,
+        ], $events)];
+    }
+
+    /** @return array{body: string, name: string, mime: string} */
+    private function fetchFile(OdsignEnvelope $e, string $kind): array
+    {
+        $connection = $this->connections->require();
+        $file = $this->connections->call($connection, static fn (OdsignClient $c) => $c->download($e->odsignId, $kind));
+        [$suffix, $mime] = self::DOWNLOAD_SUFFIX[$kind];
+        $name = $file['fileName'] ?? self::fileBase($e->subject).$suffix;
+        // O tipo sai do `kind`, nunca da resposta: o arquivo é servido na origem do Orvya.
+        if (self::extension($name) !== ltrim((string) strrchr($suffix, '.'), '.')) {
+            $name = self::fileBase($e->subject).$suffix;
+        }
+
+        return ['body' => $file['body'], 'name' => $name, 'mime' => $mime];
+    }
+
+    public function download(string $id, string $kind): Response
+    {
+        $e = $this->find($id);
+        $file = $this->fetchFile($e, $kind);
+        $this->audit->log(['action' => 'odsign.envelope.download', 'entity' => 'OdsignEnvelope', 'entityId' => $e->id, 'after' => ['kind' => $kind]]);
+
+        return Http::sendFile($file['body'], $file['name'], $file['mime']);
+    }
+
+    /** @param array{contactId?: ?string, matterId?: ?string, autoArchive?: ?bool} $input */
+    public function link(string $id, array $input): array
+    {
+        $e = $this->find($id);
+        $this->assertLinks(array_key_exists('contactId', $input) ? $input['contactId'] : null, array_key_exists('matterId', $input) ? $input['matterId'] : null);
+        $before = ['contactId' => $e->contactId, 'matterId' => $e->matterId, 'autoArchive' => $e->autoArchive];
+        $update = array_intersect_key($input, array_flip(['contactId', 'matterId', 'autoArchive']));
+        if ($update !== []) {
+            $e->update($update);
+            $this->audit->log(['action' => 'odsign.envelope.link', 'entity' => 'OdsignEnvelope', 'entityId' => $e->id, 'before' => $before, 'after' => $update]);
+        }
+
+        return $this->view($e);
+    }
+
+    /**
+     * Guarda o documento assinado (ou a trilha completa) nos documentos do Orvya, vinculado ao contato e ao processo do
+     * envelope. O registro entra como os demais documentos: conta no armazenamento do plano e respeita os vínculos.
+     *
+     * @param  array{kind?: string, description?: ?string}  $input
+     */
+    public function archive(string $id, array $input = []): array
+    {
+        $e = $this->find($id);
+        if ($e->status !== 'completed') {
+            throw Errors::conflict('ODSIGN_NOT_COMPLETED', 'O documento assinado fica disponível quando todos concluírem o envelope.');
+        }
+        $existing = $e->signedDocumentId ? Document::query()->where('id', $e->signedDocumentId)->whereNull('deletedAt')->first(['id']) : null;
+        if ($existing) {
+            throw Errors::conflict('ODSIGN_ALREADY_ARCHIVED', 'O documento assinado deste envelope já está nos documentos do Orvya.', ['documentId' => $existing->id]);
+        }
+        $document = $this->storeSigned($e, $input['kind'] ?? 'signed', $input['description'] ?? null, Ctx::userId());
+        $this->audit->log(['action' => 'odsign.envelope.archive', 'entity' => 'OdsignEnvelope', 'entityId' => $e->id, 'after' => ['documentId' => $document->id, 'kind' => $input['kind'] ?? 'signed']]);
+
+        return ['document' => ['id' => $document->id, 'description' => $document->description, 'fileName' => $document->fileName], 'envelope' => $this->view($e->refresh())];
+    }
+
+    /** Baixa do ODSign e grava como documento do Orvya (o mesmo caminho dos arquivos enviados em Documentos). */
+    private function storeSigned(OdsignEnvelope $e, string $kind, ?string $description, string $userId): Document
+    {
+        $file = $this->fetchFile($e, $kind);
+        $size = strlen($file['body']);
+        $limits = app(PlanLimitsService::class);
+        $limits->reserveStorage($size);
+        $tenantId = Ctx::tenantId();
+        $name = Files::fixFileName($file['name']);
+        $key = $this->storage->key($tenantId, 'documents', $name);
+        try {
+            $this->storage->put($key, $file['body'], $file['mime']);
+            $document = Db::tx(function () use ($e, $key, $name, $file, $size, $description, $userId, $tenantId) {
+                $document = Document::query()->create([
+                    'tenantId' => $tenantId, 'kind' => 'FILE', 'description' => mb_substr($description ?? 'Assinado: '.$e->subject, 0, 200),
+                    'storageKey' => $key, 'fileName' => $name, 'mimeType' => $file['mime'], 'sizeBytes' => $size,
+                    'matterId' => $e->matterId, 'contactId' => $e->contactId, 'responsibleId' => $e->createdById ?? $userId, 'createdById' => $userId,
+                    'shareWithClient' => false,
+                ]);
+                OdsignEnvelope::query()->where('id', $e->id)->update(['signedDocumentId' => $document->id, 'updatedAt' => Carbon::now()]);
+
+                return $document;
+            });
+        } catch (Throwable $error) {
+            try {
+                $this->storage->remove($key);
+            } catch (Throwable) {
+                Log::error('[ODSign] Não foi possível limpar o arquivo após falha ao arquivar o documento assinado.');
+            }
+            $limits->addStorage(-$size);
+            throw $error;
+        }
+
+        return $document;
+    }
+
+    // ---------- Webhooks ----------
+
+    /**
+     * Processa um evento recebido: atualiza o envelope pelo detalhe do ODSign (a ordem de chegada não é garantida, e o
+     * detalhe é sempre o estado atual) e, na conclusão ou na recusa, avisa quem criou o envelope pelo Orvya. Na
+     * conclusão, arquiva o PDF assinado quando o envelope tem contato ou processo e o arquivamento está ligado.
+     */
+    public function handleEvent(string $event, string $odsignId): string
+    {
+        $connection = OdsignConnection::query()->first();
+        if (! $connection) {
+            return 'IGNORED';
+        }
+        try {
+            $detail = $this->connections->call($connection, static fn (OdsignClient $c) => $c->getEnvelope($odsignId));
+        } catch (AppError $error) {
+            if (in_array($error->errorCode, ['ODSIGN_NOT_FOUND', 'ODSIGN_FORBIDDEN'], true)) {
+                return 'IGNORED';
+            }
+            throw $error;
+        }
+        $known = OdsignEnvelope::query()->where('odsignId', $odsignId)->first(['id', 'status']);
+        $e = $this->upsertDetail($detail);
+        $justCompleted = $e->status === 'completed' && $known?->status !== 'completed';
+        if ($event === 'envelope.completed' || $justCompleted) {
+            $this->afterCompleted($e, $connection);
+        } elseif ($event === 'envelope.declined' && $e->createdById) {
+            $this->notify($e, 'Envelope recusado: '.$e->subject, $this->declineReason($e));
+        }
+
+        return 'PROCESSED';
+    }
+
+    private function declineReason(OdsignEnvelope $e): ?string
+    {
+        foreach ((array) (is_array($e->detail) ? ($e->detail['recipients'] ?? []) : []) as $r) {
+            if (is_array($r) && ($r['status'] ?? null) === 'declined') {
+                return trim(($r['name'] ?? 'Um destinatário').' recusou'.(Js::truthy($r['decline_reason'] ?? null) ? ': '.$r['decline_reason'] : '.'));
+            }
+        }
+
+        return null;
+    }
+
+    private function afterCompleted(OdsignEnvelope $e, OdsignConnection $connection): void
+    {
+        $archive = $e->autoArchive ?? $connection->autoArchive;
+        $body = 'O documento assinado está pronto para baixar.';
+        $owner = $e->createdById ?? $connection->createdById;
+        if ($archive && ($e->contactId || $e->matterId) && ! $e->signedDocumentId && $owner) {
+            try {
+                $this->storeSigned($e, 'signed', null, $owner);
+                $body = 'O documento assinado foi guardado nos documentos do Orvya'.($e->matterId ? ', no processo vinculado.' : ', no contato vinculado.');
+            } catch (Throwable $error) {
+                Log::warning("[ODSign] Arquivamento automático do envelope {$e->id} falhou: {$error->getMessage()}");
+                $body = 'Não foi possível guardar o documento assinado nos documentos do Orvya ('.($error instanceof AppError ? $error->getMessage() : 'falha temporária').'). Use "Salvar nos documentos" no envelope.';
+            }
+        }
+        if ($e->createdById) {
+            $this->notify($e, 'Envelope concluído: '.$e->subject, $body);
+        }
+    }
+
+    private function notify(OdsignEnvelope $e, string $title, ?string $body): void
+    {
+        try {
+            app(AlertsService::class)->notify($e->createdById, ['category' => 'DOCUMENT', 'title' => mb_substr($title, 0, 200), 'body' => $body, 'link' => "/app/odsign/envelopes/{$e->id}"]);
+        } catch (Throwable $error) {
+            Log::warning("[ODSign] Aviso do envelope {$e->id} não criado: {$error->getMessage()}");
+        }
+    }
+
+    /** Estado vindo no próprio webhook, gravado na hora (antes do processamento em fila) para a lista refletir o evento. */
+    public function applyWebhookStatus(array $envelope): void
+    {
+        $odsignId = (string) ($envelope['id'] ?? '');
+        $status = $envelope['status'] ?? null;
+        if ($odsignId === '' || ! in_array($status, OdsignCatalog::STATUSES, true)) {
+            return;
+        }
+        OdsignEnvelope::query()->where('odsignId', $odsignId)->update(array_filter([
+            'status' => $status, 'statusLabel' => null, 'finalSha256' => $envelope['final_sha256'] ?? null,
+            'completedAt' => self::date($envelope['completed_at'] ?? null), 'updatedAt' => Carbon::now(),
+        ], static fn ($v, $k) => $v !== null || $k === 'statusLabel', ARRAY_FILTER_USE_BOTH));
+    }
+}

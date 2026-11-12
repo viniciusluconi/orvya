@@ -39,6 +39,12 @@ return [
         'webhook_token' => env('ASAAS_WEBHOOK_TOKEN') ?: null,
     ],
 
+    // ODSign (assinatura eletrônica): cada escritório conecta a própria conta com um token `ods_...`.
+    'odsign' => [
+        'api_url' => rtrim((string) env('ODSIGN_API_URL', 'https://app.odsign.com.br/api/v1'), '/'),
+        'app_url' => rtrim((string) env('ODSIGN_APP_URL', 'https://app.odsign.com.br'), '/'),
+    ],
+
     'google' => [
         'client_id' => env('GOOGLE_CLIENT_ID') ?: null,
         'client_secret' => env('GOOGLE_CLIENT_SECRET') ?: null,

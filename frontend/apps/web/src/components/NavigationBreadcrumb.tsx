@@ -7,7 +7,7 @@ const SECTIONS: Record<string, string> = {
   matters: 'Processos', publications: 'Publicações', financial: 'Financeiro', charges: 'Cobranças', billing: 'Honorários',
   calculos: 'Cálculos', documents: 'Documentos', dashboards: 'Business intelligence',
   alerts: 'Notificações', search: 'Pesquisa', support: 'Suporte', config: 'Configurações', profile: 'Meu perfil', plan: 'Plano e uso',
-  workflows: 'Workflows', integrations: 'Integrações',
+  workflows: 'Workflows', integrations: 'Integrações', odsign: 'ODSign',
 };
 const PAGES: Record<string, string> = {
   'workspace/lists': 'Gerenciar listas', 'contacts/new': 'Adicionar contato', 'contacts/merge': 'Unificar contatos',
@@ -24,13 +24,14 @@ const PAGES: Record<string, string> = {
   'profile/notifications': 'Notificações', 'dashboards/strategic': 'Gestão estratégica', 'dashboards/personal': 'Estatísticas pessoais',
   'dashboards/overview': 'Visão geral', 'dashboards/activities': 'Atividades',
   'dashboards/financial': 'Financeiro', 'lawsuit-search/results': 'Resultados de buscas',
+  'odsign/new': 'Configurar envelope', 'odsign/settings': 'Configurações', 'odsign/envelopes': 'Envelopes',
 };
 const TABS: Record<string, string> = {
   data: 'Dados', contacts: 'Contatos', activities: 'Atividades', documents: 'Documentos', financial: 'Financeiro',
   consultations: 'Atendimentos', history: 'Histórico', notes: 'Registros', values: 'Valores', edit: 'Editar',
   editar: 'Editar', memoria: 'Memória de cálculo', enviado: 'Enviado', tasks: 'Tarefas', events: 'Eventos',
   deadlines: 'Prazos', hearings: 'Audiências', honoraries: 'Honorários', expenses: 'Despesas',
-  'charge-provider': 'Provedor de cobranças', asaas: 'Provedor de cobranças',
+  'charge-provider': 'Provedor de cobranças', asaas: 'Provedor de cobranças', signatures: 'Assinaturas',
 };
 type Crumb = { path: string; title: string };
 const normalize = (title: string) => /^gest[aã]o\s+crm$/i.test(title.trim()) ? 'CRM' : title.trim();

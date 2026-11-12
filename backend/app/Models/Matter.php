@@ -165,4 +165,9 @@ class Matter extends Model
     {
         return $this->hasMany(Document::class, 'restrictedMatterId', 'id');
     }
+
+    public function odsignEnvelopes(): HasMany
+    {
+        return $this->hasMany(OdsignEnvelope::class, 'matterId', 'id');
+    }
 }

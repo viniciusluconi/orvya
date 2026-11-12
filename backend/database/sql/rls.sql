@@ -594,6 +594,16 @@ DROP POLICY IF EXISTS tenant_isolation ON "DebtCalculationResult";
 CREATE POLICY tenant_isolation ON "DebtCalculationResult" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
 REVOKE UPDATE ON "DebtCalculationResult" FROM orvya_app;
 
+-- Integração ODSign: conexão da conta (segredos cifrados) e espelho dos envelopes, por escritório.
+ALTER TABLE "OdsignConnection" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "OdsignConnection" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "OdsignConnection";
+CREATE POLICY tenant_isolation ON "OdsignConnection" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+ALTER TABLE "OdsignEnvelope" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "OdsignEnvelope" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "OdsignEnvelope";
+CREATE POLICY tenant_isolation ON "OdsignEnvelope" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+
 -- PostgreSQL gerenciado: acesso administrativo por política específica do papel,
 -- sem exigir BYPASSRLS. O papel de runtime continua sujeito ao isolamento.
 DO $$

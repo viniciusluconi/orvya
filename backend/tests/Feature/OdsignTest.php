@@ -1,0 +1,434 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Core\Support\Crypto;
+use App\Models\Alert;
+use App\Models\Contact;
+use App\Models\Document;
+use App\Models\FeatureFlag;
+use App\Models\Matter;
+use App\Models\OdsignConnection;
+use App\Models\OdsignEnvelope;
+use App\Models\Tenant;
+use App\Models\User;
+use App\Models\WebhookEvent;
+use App\Modules\Odsign\OdsignWebhooksService;
+use Illuminate\Support\Carbon;
+use Illuminate\Testing\TestResponse;
+use Tests\ApiClient;
+use Tests\TestCase;
+
+/**
+ * Integração com o ODSign (docs/modulos/odsign.md): conexão da conta, envelopes criados pelo Orvya com todas as formas
+ * de autenticação, ações (enviar, reenviar, anular), trilha, downloads, vínculos com contato e processo, arquivamento do
+ * PDF assinado e webhooks com o `X-Signature`. A API do ODSign é o `OdsignFake`: nenhuma chamada sai para o ODSign.
+ */
+class OdsignTest extends TestCase
+{
+    private const SECRET = 'whsec_SegredoDoWebhookDeTeste123';
+
+    private OdsignFake $fake;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->fake = new OdsignFake;
+        $this->fake->install();
+    }
+
+    /** @return array{client: ApiClient, user: User, tenant: Tenant, email: string} */
+    private function connected(): array
+    {
+        $o = $this->createTenantWithOwner();
+        $o['client']->put('/odsign/connection', ['apiToken' => OdsignFake::TOKEN, 'webhookSecret' => self::SECRET])->assertOk();
+
+        return $o;
+    }
+
+    private function contact(string $tenantId, string $name = 'Maria Souza'): Contact
+    {
+        return Contact::admin()->create(['tenantId' => $tenantId, 'kind' => 'PERSON', 'name' => $name.' '.self::uid(), 'createdById' => 'sistema', 'emails' => [['type' => 'PERSONAL', 'address' => 'maria@exemplo.com.br']]]);
+    }
+
+    private function envelopePayload(array $overrides = []): array
+    {
+        return array_replace([
+            'subject' => 'Contrato '.self::uid().' - Prestação de serviços',
+            'message' => 'Olá! Segue o contrato para assinatura.',
+            'signingOrder' => false,
+            'send' => true,
+            'documents' => ['upload:0'],
+            'recipients' => [
+                ['name' => 'Maria Souza', 'email' => 'maria@exemplo.com.br', 'type' => 'signer', 'channel' => 'whatsapp', 'phone' => '11987654321', 'authMethod' => 'whatsapp', 'requireTaxId' => true],
+                ['name' => 'João Lima', 'email' => 'joao@exemplo.com.br', 'type' => 'cc', 'channel' => 'email'],
+            ],
+        ], $overrides);
+    }
+
+    private function create(ApiClient $client, array $payload, string $file = "%PDF-1.7\n%%EOF", string $name = 'contrato.pdf'): TestResponse
+    {
+        return $client->upload('/odsign/envelopes', 'files', $file, $name, ['payload' => json_encode($payload)]);
+    }
+
+    private function webhook(string $url, array $body, ?string $secret = self::SECRET, ?string $event = null): TestResponse
+    {
+        $raw = json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $path = (string) parse_url($url, PHP_URL_PATH);
+
+        return $this->call('POST', $path, [], [], [], array_filter([
+            'CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json', 'HTTP_X_EVENT' => $event ?? ($body['event'] ?? ''),
+            'HTTP_X_SIGNATURE' => $secret !== null ? hash_hmac('sha256', $raw, $secret) : null,
+        ]), $raw);
+    }
+
+    public function test_conexao_confere_o_token_no_odsign_e_so_administrador_gerencia(): void
+    {
+        $o = $this->createTenantWithOwner();
+        $member = $this->addMember($o['tenant']->id, 'AUTONOMOUS_LAWYER');
+        $o['client']->get('/odsign/connection')->assertOk()->assertJsonPath('connected', false)->assertJsonPath('canManage', true);
+        $member['client']->put('/odsign/connection', ['apiToken' => OdsignFake::TOKEN])->assertStatus(403);
+        $o['client']->put('/odsign/connection', ['apiToken' => 'abc'])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'apiToken');
+        $o['client']->put('/odsign/connection', ['apiToken' => 'ods_TokenQueOOdsignRecusa0123456789'])->assertStatus(422)
+            ->assertJsonPath('error.details.fieldErrors.0.path', 'apiToken');
+        $this->assertSame(0, OdsignConnection::admin()->where('tenantId', $o['tenant']->id)->count());
+
+        $this->fake->seed();
+        $res = $o['client']->put('/odsign/connection', ['apiToken' => OdsignFake::TOKEN, 'webhookSecret' => self::SECRET])->assertOk()
+            ->assertJsonPath('connected', true)->assertJsonPath('status', 'ACTIVE')->assertJsonPath('tokenLast4', substr(OdsignFake::TOKEN, -4))
+            ->assertJsonPath('webhookSecretConfigured', true)->assertJsonPath('accountTotal', 1);
+        $this->assertStringContainsString('/api/v1/webhooks/odsign/tenant/'.$o['tenant']->id.'/', (string) $res->json('webhookUrl'));
+        $this->assertStringNotContainsString(OdsignFake::TOKEN, $res->getContent());
+        $this->assertStringNotContainsString(self::SECRET, $res->getContent());
+        $row = OdsignConnection::admin()->where('tenantId', $o['tenant']->id)->firstOrFail();
+        $this->assertSame(OdsignFake::TOKEN, Crypto::decrypt($row->apiTokenEnc));
+        $this->assertSame('Bearer '.OdsignFake::TOKEN, $this->fake->last('GET', '/envelopes')['auth']);
+
+        // Membros veem se está conectada, sem os detalhes da conexão.
+        $member['client']->get('/odsign/connection')->assertOk()->assertJsonPath('connected', true)->assertJsonPath('canManage', false)->assertJsonMissingPath('webhookUrl');
+
+        $url = $res->json('webhookUrl');
+        $rotated = $o['client']->post('/odsign/connection/webhook-url')->assertOk()->json('webhookUrl');
+        $this->assertNotSame($url, $rotated);
+        $o['client']->post('/odsign/connection/test')->assertOk()->assertJsonPath('message', 'Conexão confirmada: o token alcança 1 envelope.');
+        $o['client']->del('/odsign/connection')->assertNoContent();
+        $o['client']->get('/odsign/connection')->assertOk()->assertJsonPath('connected', false);
+    }
+
+    public function test_cria_e_envia_envelope_com_forma_de_envio_autenticacao_e_vinculos(): void
+    {
+        $o = $this->connected();
+        $contact = $this->contact($o['tenant']->id);
+        $payload = $this->envelopePayload(['contactId' => $contact->id, 'signingOrder' => true]);
+        $payload['recipients'][0]['routingOrder'] = 1;
+        $payload['recipients'][1]['routingOrder'] = 2;
+        $res = $this->create($o['client'], $payload)->assertCreated()
+            ->assertJsonPath('status', 'sent')->assertJsonPath('origin', 'ORVYA')->assertJsonPath('contact.id', $contact->id)
+            ->assertJsonPath('signingOrder', true)->assertJsonPath('recipients.0.authMethod', 'whatsapp')->assertJsonPath('actions.resend', true);
+        $sent = $this->fake->last('POST', '/envelopes');
+        $this->assertSame([
+            'subject' => $payload['subject'], 'message' => 'Olá! Segue o contrato para assinatura.', 'signing_order' => '1',
+            'recipients[0][name]' => 'Maria Souza', 'recipients[0][email]' => 'maria@exemplo.com.br', 'recipients[0][type]' => 'signer',
+            'recipients[0][channel]' => 'whatsapp', 'recipients[0][phone]' => '11987654321', 'recipients[0][routing_order]' => '1',
+            'recipients[0][auth_method]' => 'whatsapp', 'recipients[0][require_tax_id]' => '1',
+            'recipients[1][name]' => 'João Lima', 'recipients[1][email]' => 'joao@exemplo.com.br', 'recipients[1][type]' => 'cc',
+            'recipients[1][channel]' => 'email', 'recipients[1][routing_order]' => '2', 'send' => '1',
+        ], $sent['fields']);
+        $this->assertSame([['name' => 'files[]', 'filename' => 'contrato.pdf', 'size' => 14]], $sent['files']);
+        $envelope = OdsignEnvelope::admin()->findOrFail($res->json('id'));
+        $this->assertSame([$o['tenant']->id, 'ORVYA', $o['user']->id, $contact->id], [$envelope->tenantId, $envelope->origin, $envelope->createdById, $envelope->contactId]);
+        $this->assertSame('Maria Souza, João Lima', $envelope->recipientsText);
+
+        // Rascunho (sem envio): não sai para ninguém; o envio depois usa POST /envelopes/{id}/send.
+        $draft = $this->create($o['client'], $this->envelopePayload(['send' => false]))->assertCreated()->assertJsonPath('status', 'created')->assertJsonPath('actions.send', true);
+        $o['client']->post('/odsign/envelopes/'.$draft->json('id').'/send')->assertOk()->assertJsonPath('status', 'sent');
+        $o['client']->post('/odsign/envelopes/'.$draft->json('id').'/send')->assertStatus(422)->assertJsonPath('error.code', 'ODSIGN_VALIDATION')
+            ->assertJsonPath('error.message', 'Este envelope já foi enviado.');
+    }
+
+    public function test_valida_as_regras_de_cada_forma_de_autenticacao_antes_de_chamar_o_odsign(): void
+    {
+        $o = $this->connected();
+        $cases = [
+            ['recipients.0.phone', ['name' => 'Ana', 'email' => 'ana@x.com.br', 'channel' => 'email', 'authMethod' => 'sms']],
+            ['recipients.0.authMethod', ['name' => 'Ana', 'email' => 'ana@x.com.br', 'channel' => 'sms', 'phone' => '11987654321', 'authMethod' => 'email']],
+            ['recipients.0.authMethod', ['name' => 'Ana', 'email' => 'ana@x.com.br', 'channel' => 'email']],
+            ['recipients.0.phone', ['name' => 'Ana', 'email' => 'ana@x.com.br', 'channel' => 'whatsapp', 'authMethod' => 'link']],
+            ['recipients.0.phone', ['name' => 'Ana', 'email' => 'ana@x.com.br', 'channel' => 'sms', 'phone' => '123', 'authMethod' => 'link']],
+            ['recipients.0.email', ['name' => 'Ana', 'email' => 'ana', 'channel' => 'email', 'authMethod' => 'link']],
+        ];
+        $before = count($this->fake->requests);
+        foreach ($cases as [$path, $recipient]) {
+            $res = $this->create($o['client'], $this->envelopePayload(['recipients' => [$recipient]]))->assertStatus(422);
+            $this->assertContains($path, array_column($res->json('error.details.fieldErrors'), 'path'), json_encode($recipient));
+        }
+        $this->assertCount($before, $this->fake->requests);
+
+        // Todas as formas aceitas pela API, inclusive o documento pessoal e a selfie; cópia e visualização não levam forma.
+        $methods = ['link', 'signature', 'email', 'sms', 'whatsapp', 'document', 'selfie'];
+        $recipients = array_map(static fn ($m, $i) => ['name' => "Pessoa $i", 'email' => "p$i@x.com.br", 'channel' => 'email', 'phone' => in_array($m, ['sms', 'whatsapp'], true) ? '+351912345678' : null, 'authMethod' => $m], $methods, array_keys($methods));
+        $recipients[] = ['name' => 'Visualizador', 'email' => 'v@x.com.br', 'type' => 'viewer', 'channel' => 'email', 'authMethod' => 'link'];
+        $this->create($o['client'], $this->envelopePayload(['recipients' => $recipients]))->assertCreated();
+        $fields = $this->fake->last('POST', '/envelopes')['fields'];
+        foreach ($methods as $i => $m) {
+            $this->assertSame($m, $fields["recipients[$i][auth_method]"]);
+        }
+        $this->assertSame('+351912345678', $fields['recipients[3][phone]']);
+
+        // Com o celular, o ODSign também manda o convite pelo WhatsApp: só segue quando a forma de envio ou de autenticação o usa.
+        $this->create($o['client'], $this->envelopePayload(['recipients' => [['name' => 'Ana', 'email' => 'ana@x.com.br', 'channel' => 'email', 'phone' => '123', 'authMethod' => 'link']]]))->assertCreated();
+        $this->assertArrayNotHasKey('recipients[0][phone]', $this->fake->last('POST', '/envelopes')['fields']);
+        $this->assertArrayNotHasKey('recipients[7][auth_method]', $fields);
+
+        // Sem forma de autenticação, o signatário assina pelos campos posicionados (precisa de um campo de assinatura).
+        $this->create($o['client'], $this->envelopePayload(['recipients' => [['name' => 'Ana', 'email' => 'ana@x.com.br', 'channel' => 'email']], 'fields' => [
+            ['recipientIndex' => 0, 'type' => 'signature', 'page' => 1, 'x' => 72, 'y' => 740],
+            ['recipientIndex' => 0, 'type' => 'date_signed', 'page' => 1, 'x' => 220, 'y' => 760, 'required' => false],
+        ]]))->assertCreated();
+        $fields = $this->fake->last('POST', '/envelopes')['fields'];
+        $this->assertSame(['signature', '72', '740', '1', '0', '0'], [$fields['fields[0][type]'], $fields['fields[0][x]'], $fields['fields[0][y]'], $fields['fields[0][page]'], $fields['fields[0][document_index]'], $fields['fields[1][required]']]);
+        $this->create($o['client'], $this->envelopePayload(['fields' => [['recipientIndex' => 0, 'documentIndex' => 3, 'type' => 'signature', 'page' => 1, 'x' => 1, 'y' => 1]]]))
+            ->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'fields.0.documentIndex');
+        $this->create($o['client'], $this->envelopePayload(), 'MZ', 'programa.exe')->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'documents.0');
+    }
+
+    public function test_pendencia_no_envio_guarda_o_rascunho_com_os_vinculos(): void
+    {
+        $o = $this->connected();
+        $this->fake->pendingOnSend = 'O limite mensal de envelopes do seu plano foi atingido.';
+        $payload = $this->envelopePayload();
+        $res = $this->create($o['client'], $payload)->assertStatus(422)->assertJsonPath('error.code', 'ODSIGN_VALIDATION')
+            ->assertJsonPath('error.details.fieldErrors.0.path', 'envelope')->assertJsonPath('error.message', 'O limite mensal de envelopes do seu plano foi atingido.');
+        $draft = OdsignEnvelope::admin()->findOrFail($res->json('error.details.draftId'));
+        $this->assertSame(['created', 'ORVYA', $o['user']->id, $payload['subject']], [$draft->status, $draft->origin, $draft->createdById, $draft->subject]);
+    }
+
+    public function test_lista_espelhada_com_pastas_busca_periodo_e_contadores(): void
+    {
+        $o = $this->connected();
+        $sign = $this->fake->seed(['subject' => 'Procuração '.self::uid(), 'recipients' => [['name' => 'Ana Prado', 'email' => 'ana@escritorio.com.br', 'status' => 'sent']]]);
+        $done = $this->fake->seed(['subject' => 'Acordo '.self::uid()]);
+        $this->fake->complete($done['id']);
+        $old = $this->fake->seed(['subject' => 'Antigo '.self::uid(), 'status' => 'voided', 'status_label' => 'Anulado', 'updated_at' => gmdate('Y-m-d\TH:i:s+00:00', time() - 400 * 86400)]);
+        $o['client']->post('/odsign/sync')->assertOk()->assertJsonPath('imported', 3);
+
+        $o['client']->get('/odsign/envelopes')->assertOk()->assertJsonPath('total', 2);
+        $o['client']->get('/odsign/envelopes?period=all')->assertOk()->assertJsonPath('total', 3);
+        $o['client']->get('/odsign/envelopes?folder=action')->assertOk()->assertJsonPath('total', 1)->assertJsonPath('items.0.subject', $sign['subject'])->assertJsonPath('items.0.waitingFor', 'me');
+        $o['client']->get('/odsign/envelopes?folder=completed')->assertOk()->assertJsonPath('total', 1)->assertJsonPath('items.0.progress', 100)->assertJsonPath('items.0.statusLabel', 'Concluído');
+        $o['client']->get('/odsign/envelopes?period=all&folder=closed')->assertOk()->assertJsonPath('items.0.id', OdsignEnvelope::admin()->where('odsignId', $old['id'])->value('id'));
+        $o['client']->get('/odsign/envelopes?q='.urlencode('acordo'))->assertOk()->assertJsonPath('total', 1);
+        $o['client']->get('/odsign/envelopes?q='.$done['id'])->assertOk()->assertJsonPath('total', 1);
+        $o['client']->get('/odsign/envelopes?status=completed,voided&period=all')->assertOk()->assertJsonPath('total', 2);
+        $o['client']->get('/odsign/envelopes?sort=subject&dir=asc&period=all')->assertOk()->assertJsonPath('items.0.subject', $done['subject']);
+        $o['client']->get('/odsign/envelopes?limit=1&period=all')->assertOk()->assertJsonPath('nextCursor', '1')->assertJsonCount(1, 'items');
+        $o['client']->get('/odsign/envelopes/counts')->assertOk()->assertJson(['all' => 3, 'action' => 1, 'completed' => 1, 'closed' => 1, 'drafts' => 0]);
+
+        // Conferência incremental: só o que mudou desde a última alteração vista (com sobreposição).
+        $o['client']->post('/odsign/sync')->assertOk();
+        $this->assertNotNull($this->fake->last('GET', '/envelopes')['query']['from_date'] ?? null);
+    }
+
+    public function test_detalhes_conferidos_no_odsign_e_ultima_versao_quando_fora_do_ar(): void
+    {
+        $o = $this->connected();
+        $res = $this->create($o['client'], $this->envelopePayload())->assertCreated();
+        $id = $res->json('id');
+        $odsignId = $res->json('odsignId');
+        $this->fake->envelopes[$odsignId]['recipients'][0]['status'] = 'delivered';
+        $this->fake->envelopes[$odsignId]['status'] = 'delivered';
+        $o['client']->get("/odsign/envelopes/$id")->assertOk()->assertJsonPath('stale', false)->assertJsonPath('status', 'delivered')
+            ->assertJsonPath('recipients.0.current', true)->assertJsonPath('appUrl', 'https://app.odsign.com.br/envelopes/'.$odsignId);
+        // Sem resposta do ODSign nas três tentativas: mostra a última versão sincronizada, com o aviso.
+        $this->fake->failNext["GET /envelopes/$odsignId"] = ['status' => 503, 'times' => 3];
+        $o['client']->get("/odsign/envelopes/$id")->assertOk()->assertJsonPath('stale', true)->assertJsonPath('status', 'delivered')
+            ->assertJsonPath('staleReason', 'O ODSign não respondeu. Tente novamente em instantes.');
+
+        // Token revogado no ODSign: 502 (não 401, que encerraria a sessão do Orvya) e conexão marcada como inválida.
+        OdsignConnection::admin()->where('tenantId', $o['tenant']->id)->update(['apiTokenEnc' => Crypto::encrypt('ods_TokenRevogadoNoOdsign000000000000')]);
+        $o['client']->post("/odsign/envelopes/$id/resend")->assertStatus(502)->assertJsonPath('error.code', 'ODSIGN_UNAUTHORIZED');
+        $this->assertSame('INVALID', OdsignConnection::admin()->where('tenantId', $o['tenant']->id)->value('status'));
+        $o['client']->get("/odsign/envelopes/$id")->assertOk()->assertJsonPath('stale', true);
+    }
+
+    public function test_reenviar_anular_trilha_e_downloads_pelo_orvya(): void
+    {
+        $o = $this->connected();
+        $res = $this->create($o['client'], $this->envelopePayload())->assertCreated();
+        $id = $res->json('id');
+        $odsignId = $res->json('odsignId');
+        $o['client']->post("/odsign/envelopes/$id/resend")->assertOk()->assertJsonPath('notice', 'Envelope reenviado aos destinatários.');
+        $o['client']->get("/odsign/envelopes/$id/events")->assertOk()->assertJsonPath('items.1.actionLabel', 'Convite enviado')->assertJsonPath('items.1.source', 'api');
+        $o['client']->get("/odsign/envelopes/$id/documents/signed")->assertStatus(404)->assertJsonPath('error.message', 'Documento ainda não concluído.');
+        $o['client']->get("/odsign/envelopes/$id/documents/outro")->assertStatus(422);
+
+        $this->fake->complete($odsignId);
+        $file = $o['client']->get("/odsign/envelopes/$id/documents/signed")->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF-1.7', $file->getContent());
+        $this->assertStringContainsString(rawurlencode('-signed.pdf'), (string) $file->headers->get('Content-Disposition'));
+        $zip = $o['client']->get("/odsign/envelopes/$id/documents/package")->assertOk()->assertHeader('Content-Type', 'application/zip');
+        $this->assertSame("package-$odsignId", $zip->getContent());
+
+        // Copiar um envelope concluído leva o documento original dele; antes da conclusão, o ODSign não libera o arquivo.
+        $this->create($o['client'], $this->envelopePayload(['documents' => ["odsign:$id"]]))->assertCreated();
+        $copied = $this->fake->last('POST', '/envelopes')['files'];
+        $this->assertCount(1, $copied);
+        $this->assertStringEndsWith('.pdf', $copied[0]['filename']);
+        $pending = $this->create($o['client'], $this->envelopePayload())->assertCreated()->json('id');
+        $this->create($o['client'], $this->envelopePayload(['documents' => ["odsign:$pending"]]))->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'documents.0');
+
+        // Exportar CSV: a lista filtrada, com o assunto e o estado como no app.
+        $csv = $o['client']->get('/odsign/envelopes/export?period=all&folder=completed')->assertOk()->assertHeader('Content-Type', 'text/csv; charset=utf-8');
+        $this->assertStringContainsString('Assunto;Estado;Destinatários', $csv->getContent());
+        $this->assertStringContainsString('Concluído', $csv->getContent());
+        $this->assertStringNotContainsString('Em curso', $csv->getContent());
+        $o['client']->post("/odsign/envelopes/$id/void", ['reason' => 'Valores revisados.'])->assertStatus(422)->assertJsonPath('error.message', 'Só é possível anular envelopes em curso.');
+
+        $other = $this->create($o['client'], $this->envelopePayload())->assertCreated()->json('id');
+        $o['client']->post("/odsign/envelopes/$other/void", ['reason' => ''])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'reason');
+        $o['client']->post("/odsign/envelopes/$other/void", ['reason' => 'Valores revisados; um novo contrato será enviado.'])->assertOk()
+            ->assertJsonPath('status', 'voided')->assertJsonPath('voidReason', 'Valores revisados; um novo contrato será enviado.')->assertJsonPath('actions.resend', false);
+    }
+
+    public function test_vincula_contato_e_processo_e_arquiva_o_pdf_assinado_nos_documentos(): void
+    {
+        $o = $this->connected();
+        $contact = $this->contact($o['tenant']->id);
+        $matterId = Matter::admin()->create(['tenantId' => $o['tenant']->id, 'type' => 'LAWSUIT', 'title' => 'Ação de cobrança '.self::uid(), 'responsibleId' => $o['user']->id, 'createdById' => $o['user']->id])->id;
+        $res = $this->create($o['client'], $this->envelopePayload())->assertCreated();
+        $id = $res->json('id');
+        $o['client']->patch("/odsign/envelopes/$id", ['contactId' => 'inexistente'])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'contactId');
+        $o['client']->patch("/odsign/envelopes/$id", ['contactId' => $contact->id, 'matterId' => $matterId])->assertOk()
+            ->assertJsonPath('contact.id', $contact->id)->assertJsonPath('matter.id', $matterId);
+        $o['client']->get('/odsign/envelopes?contactId='.$contact->id)->assertOk()->assertJsonPath('total', 1);
+        $o['client']->get('/odsign/envelopes?matterId='.$matterId)->assertOk()->assertJsonPath('total', 1);
+        $o['client']->post("/odsign/envelopes/$id/archive")->assertStatus(409)->assertJsonPath('error.code', 'ODSIGN_NOT_COMPLETED');
+
+        $this->fake->complete($res->json('odsignId'));
+        $o['client']->get("/odsign/envelopes/$id")->assertOk()->assertJsonPath('status', 'completed');
+        $archived = $o['client']->post("/odsign/envelopes/$id/archive")->assertCreated();
+        $doc = Document::admin()->findOrFail($archived->json('document.id'));
+        $this->assertSame([$contact->id, $matterId, 'FILE', 'application/pdf'], [$doc->contactId, $doc->matterId, $doc->kind, $doc->mimeType]);
+        $this->assertStringStartsWith('Assinado: Contrato', $doc->description);
+        $o['client']->get('/documents/'.$doc->id)->assertOk();
+        $o['client']->post("/odsign/envelopes/$id/archive")->assertStatus(409)->assertJsonPath('error.code', 'ODSIGN_ALREADY_ARCHIVED');
+        $o['client']->patch("/odsign/envelopes/$id", ['contactId' => null])->assertOk()->assertJsonPath('contact', null);
+    }
+
+    public function test_documento_do_orvya_vai_como_arquivo_do_envelope(): void
+    {
+        $o = $this->connected();
+        $docId = $o['client']->upload('/documents', 'files', "%PDF-1.7\nprocuracao\n%%EOF", 'procuracao.pdf', ['description' => 'Procuração'])->assertCreated()->json('0.id');
+        $payload = $this->envelopePayload(['documents' => ['document:'.$docId]]);
+        $o['client']->post('/odsign/envelopes', [])->assertStatus(422);
+        $res = $o['client']->upload('/odsign/envelopes', 'other', 'x', 'x.pdf', ['payload' => json_encode($payload)]);
+        $res->assertStatus(400);
+        $this->create($o['client'], ['documents' => ['document:'.$docId, 'upload:0']] + $payload)->assertCreated();
+        $files = $this->fake->last('POST', '/envelopes')['files'];
+        $this->assertSame(['procuracao.pdf', 'contrato.pdf'], array_column($files, 'filename'));
+        $intruder = $this->createTenantWithOwner();
+        $intruder['client']->put('/odsign/connection', ['apiToken' => OdsignFake::TOKEN])->assertOk();
+        $this->create($intruder['client'], ['documents' => ['document:'.$docId]] + $payload)->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'documents.0');
+    }
+
+    public function test_webhook_confere_token_e_assinatura_e_processa_o_evento(): void
+    {
+        $o = $this->connected();
+        $contact = $this->contact($o['tenant']->id);
+        $res = $this->create($o['client'], $this->envelopePayload(['contactId' => $contact->id]))->assertCreated();
+        $id = $res->json('id');
+        $odsignId = $res->json('odsignId');
+        $url = $o['client']->get('/odsign/connection')->json('webhookUrl');
+        $ping = ['event' => 'test.ping', 'sent_at' => gmdate('Y-m-d\TH:i:s+00:00')];
+
+        $this->webhook(str_replace('/tenant/'.$o['tenant']->id.'/', '/tenant/'.$o['tenant']->id.'/x', $url), $ping)->assertStatus(401)->assertJsonPath('error.code', 'WEBHOOK_UNAUTHORIZED');
+        $this->webhook($url, $ping, 'whsec_outroSegredo')->assertStatus(401)->assertJsonPath('error.code', 'WEBHOOK_SIGNATURE_INVALID');
+        $this->webhook($url, $ping, null)->assertStatus(401)->assertJsonPath('error.code', 'WEBHOOK_SIGNATURE_INVALID');
+        $this->webhook($url, $ping)->assertOk()->assertJsonPath('received', true);
+        $this->assertSame('test.ping', OdsignConnection::admin()->where('tenantId', $o['tenant']->id)->value('lastWebhookEvent'));
+
+        $this->fake->complete($odsignId);
+        $event = ['event' => 'envelope.completed', 'sent_at' => gmdate('Y-m-d\TH:i:s+00:00'), 'envelope' => [
+            'id' => $odsignId, 'subject' => 'Contrato de prestação', 'status' => 'completed', 'sent_at' => gmdate('Y-m-d\TH:i:s+00:00'),
+            'completed_at' => gmdate('Y-m-d\TH:i:s+00:00'), 'final_sha256' => $this->fake->envelopes[$odsignId]['final_sha256'],
+        ], 'recipient' => null];
+        $this->webhook($url, $event)->assertOk()->assertJsonPath('received', true);
+        $this->webhook($url, $event)->assertOk()->assertJsonPath('duplicate', true);
+        // A recepção já grava o estado do corpo; o processamento em fila confere o detalhe no ODSign.
+        $this->assertSame('completed', OdsignEnvelope::admin()->findOrFail($id)->status);
+        $evt = WebhookEvent::admin()->where('provider', 'ODSIGN')->where('tenantId', $o['tenant']->id)->where('eventType', 'envelope.completed')->firstOrFail();
+        $this->assertSame('PROCESSED', app(OdsignWebhooksService::class)->process($evt->id));
+        $this->assertSame('PROCESSED', WebhookEvent::admin()->findOrFail($evt->id)->status);
+        $this->assertSame('SKIPPED', app(OdsignWebhooksService::class)->process($evt->id));
+
+        // Concluído com contato vinculado: o PDF assinado vai para os documentos do contato e quem criou é avisado.
+        $envelope = OdsignEnvelope::admin()->findOrFail($id);
+        $this->assertNotNull($envelope->signedDocumentId);
+        $this->assertSame($contact->id, Document::admin()->findOrFail($envelope->signedDocumentId)->contactId);
+        $alert = Alert::admin()->where('tenantId', $o['tenant']->id)->where('userId', $o['user']->id)->where('link', "/app/odsign/envelopes/$id")->firstOrFail();
+        $this->assertStringStartsWith('Envelope concluído:', $alert->title);
+        $this->assertStringContainsString('documentos do Orvya', (string) $alert->body);
+
+        // Envelope criado direto no ODSign chega pelo webhook e entra no espelho.
+        $outside = $this->fake->seed(['subject' => 'Criado no app do ODSign']);
+        $this->webhook($url, ['event' => 'recipient.sent', 'sent_at' => gmdate('Y-m-d\TH:i:s+00:00'), 'envelope' => ['id' => $outside['id'], 'status' => 'sent'], 'recipient' => ['id' => 1, 'name' => 'Maria', 'status' => 'sent', 'routing_order' => 1]])->assertOk();
+        $evt = WebhookEvent::admin()->where('provider', 'ODSIGN')->where('tenantId', $o['tenant']->id)->where('eventType', 'recipient.sent')->firstOrFail();
+        app(OdsignWebhooksService::class)->process($evt->id);
+        $this->assertSame('ODSIGN', OdsignEnvelope::admin()->where('tenantId', $o['tenant']->id)->where('odsignId', $outside['id'])->value('origin'));
+    }
+
+    public function test_webhook_sem_segredo_cadastrado_e_escritorio_desconhecido(): void
+    {
+        $o = $this->createTenantWithOwner();
+        $o['client']->put('/odsign/connection', ['apiToken' => OdsignFake::TOKEN])->assertOk()->assertJsonPath('webhookSecretConfigured', false);
+        $url = $o['client']->get('/odsign/connection')->json('webhookUrl');
+        $this->webhook($url, ['event' => 'test.ping', 'sent_at' => gmdate('c')])->assertStatus(401)->assertJsonPath('error.code', 'WEBHOOK_SECRET_MISSING');
+        $this->webhook('https://x/api/v1/webhooks/odsign/tenant/inexistente/abc', ['event' => 'test.ping'])->assertOk()->assertJsonPath('ignored', true);
+        $o['client']->put('/odsign/connection', ['webhookSecret' => self::SECRET])->assertOk()->assertJsonPath('webhookSecretConfigured', true);
+        $this->webhook($url, ['event' => 'test.ping', 'sent_at' => gmdate('c')])->assertOk();
+        $o['client']->put('/odsign/connection', ['clearWebhookSecret' => true])->assertOk()->assertJsonPath('webhookSecretConfigured', false);
+    }
+
+    public function test_isolamento_entre_escritorios_permissoes_e_funcionalidade_desligada(): void
+    {
+        $o = $this->connected();
+        $id = $this->create($o['client'], $this->envelopePayload())->assertCreated()->json('id');
+        $other = $this->connected();
+        $other['client']->get("/odsign/envelopes/$id")->assertStatus(404);
+        $other['client']->post("/odsign/envelopes/$id/resend")->assertStatus(404);
+        $other['client']->get('/odsign/envelopes')->assertOk()->assertJsonPath('total', 0);
+
+        // Colaborador usa o módulo (envia e acompanha), mas não mexe na conexão.
+        $collaborator = $this->addMember($o['tenant']->id, 'COLLABORATOR');
+        $collaborator['client']->get("/odsign/envelopes/$id")->assertOk();
+        $this->create($collaborator['client'], $this->envelopePayload())->assertCreated();
+        $collaborator['client']->post('/odsign/connection/test')->assertStatus(403);
+        $collaborator['client']->get('/odsign/envelopes?sender=mine')->assertOk()->assertJsonPath('total', 1);
+
+        $flag = FeatureFlag::admin()->find('odsign');
+        $previous = $flag?->only(['enabledGlobal', 'tenantOverrides']);
+        FeatureFlag::admin()->updateOrInsert(['key' => 'odsign'], ['enabledGlobal' => true, 'tenantOverrides' => json_encode([$o['tenant']->id => false]), 'description' => 'ODSign', 'updatedAt' => Carbon::now()]);
+        try {
+            $o['client']->get('/odsign/envelopes')->assertStatus(403)->assertJsonPath('error.code', 'FEATURE_DISABLED');
+            $o['client']->get('/auth/me')->assertOk()->assertJsonPath('features.odsign', false);
+            $other['client']->get('/auth/me')->assertOk()->assertJsonPath('features.odsign', true);
+        } finally {
+            if ($previous === null) {
+                FeatureFlag::admin()->where('key', 'odsign')->delete();
+            } else {
+                FeatureFlag::admin()->where('key', 'odsign')->update(['enabledGlobal' => $previous['enabledGlobal'], 'tenantOverrides' => json_encode($previous['tenantOverrides'])]);
+            }
+        }
+    }
+
+    public function test_sem_conexao_responde_409_e_detalhe_fica_disponivel_da_ultima_sincronizacao(): void
+    {
+        $o = $this->createTenantWithOwner();
+        $this->create($o['client'], $this->envelopePayload())->assertStatus(409)->assertJsonPath('error.code', 'ODSIGN_NOT_CONNECTED');
+        $o['client']->put('/odsign/connection', ['apiToken' => OdsignFake::TOKEN])->assertOk();
+        $id = $this->create($o['client'], $this->envelopePayload())->assertCreated()->json('id');
+        $o['client']->del('/odsign/connection')->assertNoContent();
+        $o['client']->get("/odsign/envelopes/$id")->assertOk()->assertJsonPath('stale', true)->assertJsonPath('actions.resend', false);
+        $o['client']->post("/odsign/envelopes/$id/resend")->assertStatus(409);
+    }
+}

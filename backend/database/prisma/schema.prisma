@@ -945,6 +945,7 @@ model Contact {
   expenses          Expense[]
   bills             Bill[]
   entries           FinancialEntry[]
+  odsignEnvelopes   OdsignEnvelope[]
 
   @@index([tenantId, name])
 }
@@ -1059,6 +1060,7 @@ model Matter {
   restrictedActivities    Activity[]     @relation("ActivityRestriction")
   restrictedConsultations Consultation[] @relation("ConsultationRestriction")
   restrictedDocuments     Document[]     @relation("DocumentRestriction")
+  odsignEnvelopes         OdsignEnvelope[]
 
   @@index([tenantId, status])
   @@unique([tenantId, recordNumber])
@@ -1422,6 +1424,7 @@ model Document {
   matter             Matter?             @relation(fields: [matterId], references: [id], onDelete: SetNull)
   restrictedMatter   Matter?             @relation("DocumentRestriction", fields: [restrictedMatterId], references: [id], onDelete: Restrict)
   consultation       Consultation?       @relation(fields: [consultationId], references: [id], onDelete: SetNull)
+  odsignEnvelopes    OdsignEnvelope[]
 
   @@index([tenantId, createdAt, id])
   @@index([tenantId, matterId])
@@ -2574,4 +2577,75 @@ model AppRelease {
   requestedBy     User?     @relation(fields: [requestedById], references: [id], onDelete: SetNull)
 
   @@index([createdAt])
+}
+
+/// Conta ODSign conectada pelo escritório (assinatura eletrônica). Token da API e segredo do webhook cifrados (Crypto v1).
+model OdsignConnection {
+  id               String    @id @default(cuid())
+  tenantId         String    @unique
+  apiTokenEnc      String
+  apiTokenLast4    String
+  webhookSecretEnc String?
+  /// Token da URL do webhook: cifrado para exibir de novo e em sha256 para a conferência na recepção.
+  webhookTokenEnc  String
+  webhookTokenHash String
+  status           String    @default("ACTIVE")
+  accountTotal     Int?
+  /// Arquiva o PDF assinado nos documentos do Orvya quando o envelope vinculado é concluído.
+  autoArchive      Boolean   @default(true)
+  lastCheckedAt    DateTime?
+  lastError        String?
+  lastWebhookAt    DateTime?
+  lastWebhookEvent String?
+  lastSyncAt       DateTime?
+  /// Data de alteração mais recente já sincronizada (próximo `from_date` da conferência).
+  syncedUntil      DateTime?
+  createdById      String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+}
+
+/// Envelope da conta ODSign do escritório, espelhado pelos webhooks e pela conferência periódica.
+model OdsignEnvelope {
+  id               String    @id @default(cuid())
+  tenantId         String
+  /// Identificador do envelope no ODSign (UUID).
+  odsignId         String
+  subject          String
+  status           String
+  statusLabel      String?
+  senderName       String?
+  recipientsText   String    @default("")
+  recipients       Json      @default("[]")
+  progress         Int       @default(0)
+  waitingFor       String?
+  /// ORVYA (criado pelo Orvya) ou ODSIGN (importado da conta).
+  origin           String    @default("ODSIGN")
+  contactId        String?
+  matterId         String?
+  signedDocumentId String?
+  /// Sobrepõe o arquivamento automático da conexão (nulo: segue a conexão).
+  autoArchive      Boolean?
+  createdById      String?
+  originalSha256   String?
+  finalSha256      String?
+  sentAt           DateTime?
+  completedAt      DateTime?
+  voidedAt         DateTime?
+  declinedAt       DateTime?
+  expiresAt        DateTime?
+  odsignUpdatedAt  DateTime?
+  detail           Json?
+  lastSyncedAt     DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  contact          Contact?  @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  matter           Matter?   @relation(fields: [matterId], references: [id], onDelete: SetNull)
+  signedDocument   Document? @relation(fields: [signedDocumentId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, odsignId])
+  @@index([tenantId, odsignUpdatedAt])
+  @@index([tenantId, status])
+  @@index([tenantId, contactId])
+  @@index([tenantId, matterId])
 }

@@ -110,4 +110,9 @@ class Contact extends Model
     {
         return $this->hasMany(FinancialEntry::class, 'counterpartId', 'id');
     }
+
+    public function odsignEnvelopes(): HasMany
+    {
+        return $this->hasMany(OdsignEnvelope::class, 'contactId', 'id');
+    }
 }

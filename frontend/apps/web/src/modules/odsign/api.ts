@@ -1,0 +1,212 @@
+import { useQuery } from '@tanstack/react-query';
+import { api } from '@/lib/api';
+import { useMe } from '@/lib/auth';
+
+/** Integração com o ODSign (assinatura eletrônica): tipos do espelho de envelopes e da conexão (backend `Modules/Odsign`). */
+
+export type EnvelopeStatus = 'created' | 'sent' | 'delivered' | 'correct' | 'completed' | 'declined' | 'voided' | 'expired';
+export type RecipientType = 'signer' | 'in_person_signer' | 'viewer' | 'cc';
+export type Channel = 'email' | 'whatsapp' | 'sms';
+export type AuthMethod = 'link' | 'signature' | 'email' | 'sms' | 'whatsapp' | 'document' | 'selfie';
+export type DocumentKind = 'signed' | 'original' | 'package' | 'final' | 'certificate' | 'timestamp';
+export type Folder = 'all' | 'action' | 'drafts' | 'progress' | 'completed' | 'expiring' | 'closed';
+export type FieldType = 'signature' | 'initials' | 'date_signed' | 'name' | 'email' | 'company' | 'title' | 'text' | 'number' | 'checkbox' | 'note';
+
+export interface OdsignConnection {
+  connected: boolean;
+  status: 'ACTIVE' | 'INVALID' | null;
+  canManage: boolean;
+  appUrl: string;
+  autoArchive: boolean;
+  lastSyncAt: string | null;
+  lastWebhookAt: string | null;
+  webhookSecretConfigured: boolean;
+  /** Só para administradores. */
+  tokenLast4?: string;
+  webhookUrl?: string;
+  lastWebhookEvent?: string | null;
+  lastCheckedAt?: string | null;
+  lastError?: string | null;
+  accountTotal?: number | null;
+  connectedAt?: string;
+  message?: string;
+}
+
+export interface LinkRef { id: string; name: string }
+export interface MatterRef { id: string; title: string; cnjNumber?: string | null }
+
+export interface EnvelopeItem {
+  id: string;
+  odsignId: string;
+  subject: string;
+  status: EnvelopeStatus;
+  statusLabel: string;
+  progress: number;
+  /** Nome de quem está na vez, `me` quando é o usuário do token no ODSign, ou nulo fora de curso. */
+  waitingFor: string | null;
+  recipientsText: string;
+  senderName: string | null;
+  origin: 'ORVYA' | 'ODSIGN';
+  createdBy: { id: string; name: string | null } | null;
+  contact: LinkRef | null;
+  matter: MatterRef | null;
+  matterRestricted: boolean;
+  signedDocumentId: string | null;
+  expiresAt: string | null;
+  completedAt: string | null;
+  updatedAt: string;
+}
+
+export interface EnvelopeRecipient {
+  id: number | null;
+  type: RecipientType;
+  typeLabel: string;
+  roleName: string | null;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  channel: Channel | null;
+  authMethod: AuthMethod | null;
+  authLabel: string | null;
+  requireTaxId: boolean | null;
+  taxId: string | null;
+  hasAccessCode: boolean;
+  whatsappAuth: boolean;
+  smsAuth: boolean;
+  privateMessage: string | null;
+  colorIndex: number | null;
+  routingOrder: number;
+  status: string | null;
+  statusLabel: string | null;
+  current: boolean;
+  sentAt: string | null;
+  deliveredAt: string | null;
+  signedAt: string | null;
+  declinedAt: string | null;
+  declineReason: string | null;
+  contact: LinkRef | null;
+}
+
+export interface Proof {
+  status: 'pending' | 'issued' | 'failed' | null;
+  issued: boolean;
+  issuedAt: string | null;
+  lastError: string | null;
+  nextAttemptAt: string | null;
+  authority: string | null;
+  issuerName: string | null;
+  serial: string | null;
+}
+
+export interface EnvelopeDetail extends EnvelopeItem {
+  message: string | null;
+  editable: boolean;
+  signingOrder: boolean;
+  currentRoutingOrder: number;
+  sender: { name: string | null; email: string | null };
+  folder: string | null;
+  voidReason: string | null;
+  reminders: { enabled: boolean; delayDays: number | null; frequencyDays: number | null };
+  expiration: { enabled: boolean; afterDays: number | null; warnDays: number | null };
+  originalSha256: string | null;
+  finalSha256: string | null;
+  hasFinal: boolean;
+  hasCertificate: boolean;
+  proofs: { timestamp: Proof | null; seal: Proof | null; package: boolean };
+  createdAt: string | null;
+  sentAt: string | null;
+  voidedAt: string | null;
+  declinedAt: string | null;
+  documents: { id: number | null; name: string; order: number | null; pages: number | null; size: number | null }[];
+  recipients: EnvelopeRecipient[];
+  fields: unknown[];
+  signedDocument: { id: string; description: string; fileName: string | null } | null;
+  autoArchive: boolean;
+  autoArchiveOverride: boolean | null;
+  actions: { send: boolean; resend: boolean; void: boolean; download: boolean; archive: boolean; sign: boolean };
+  appUrl: string;
+  stale: boolean;
+  staleReason: string | null;
+  lastSyncedAt: string | null;
+  notice?: string;
+}
+
+export interface AuditEvent {
+  id: number | null;
+  action: string | null;
+  actionLabel: string | null;
+  description: string | null;
+  actorName: string | null;
+  actorEmail: string | null;
+  source: 'web' | 'api' | 'sistema' | null;
+  ip: string | null;
+  envelopeStatus: string | null;
+  documentSha256: string | null;
+  createdAt: string | null;
+}
+
+export type FolderCounts = Record<Folder, number>;
+
+/** Destinatário montado na tela de envio (o mesmo formato que a API do Orvya valida). */
+export interface RecipientDraft {
+  key: string;
+  name: string;
+  email: string;
+  type: RecipientType;
+  routingOrder: number | null;
+  channel: Channel;
+  phone: string;
+  authMethod: AuthMethod | '';
+  requireTaxId: boolean;
+  whatsappAuth: boolean;
+  smsAuth: boolean;
+  contactId: string | null;
+}
+
+export interface FieldDraft {
+  key: string;
+  recipientIndex: number;
+  documentIndex: number;
+  type: FieldType;
+  page: number;
+  x: number;
+  y: number;
+  width: number | null;
+  height: number | null;
+  required: boolean;
+}
+
+export const ODSIGN_KEY = ['odsign'] as const;
+export const CONNECTION_KEY = ['odsign', 'connection'] as const;
+
+/**
+ * O módulo só aparece quando a API informa `features.odsign === true`: a chave vem do backend com o módulo (uma API
+ * anterior não a envia, e `perms.feature` trataria a ausência como ligada).
+ */
+export function useOdsignEnabled() {
+  return useMe().features?.odsign === true;
+}
+
+export function useOdsignConnection(enabled = true) {
+  return useQuery({
+    queryKey: CONNECTION_KEY,
+    queryFn: ({ signal }) => api.get<OdsignConnection>('/odsign/connection', undefined, { signal }),
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
+export function useFolderCounts(enabled = true) {
+  return useQuery({
+    queryKey: ['odsign', 'counts'],
+    queryFn: ({ signal }) => api.get<FolderCounts>('/odsign/envelopes/counts', undefined, { signal }),
+    enabled,
+    refetchInterval: 5 * 60_000,
+  });
+}
+
+export const envelopePath = (id: string) => `/app/odsign/envelopes/${id}`;
+
+/** Baixa um arquivo do envelope concluído pelo Orvya (o token do ODSign nunca vai ao navegador). */
+export const downloadEnvelopeFile = (id: string, kind: DocumentKind, fallback = 'documento.pdf') =>
+  api.download(`/odsign/envelopes/${id}/documents/${kind}`, undefined, fallback);

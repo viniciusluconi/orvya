@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Core\Database\Casts\BigIntString;
 use App\Core\Database\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Tabela "Document". Gerado por scripts/tools/generate-models.mjs a partir de schema.prisma; não editar.
@@ -64,5 +65,10 @@ class Document extends Model
     public function consultation(): BelongsTo
     {
         return $this->belongsTo(Consultation::class, 'consultationId', 'id');
+    }
+
+    public function odsignEnvelopes(): HasMany
+    {
+        return $this->hasMany(OdsignEnvelope::class, 'signedDocumentId', 'id');
     }
 }

@@ -42,6 +42,7 @@ Código original: 765 rotas em 53 controllers, 126 models, 70 migrations, 67 job
 | Financeiro | financial, billing, charges, asaas, efi | ver `docs/modulos` |
 | Planos | subscription, plans, coupons | ver `docs/modulos` |
 | Assinatura digital (removida) | signatures | [descontinuados](modulos/descontinuados.md) |
+| Assinatura eletrônica pelo ODSign (novo, sem equivalente no original) | — | [odsign](modulos/odsign.md) |
 | Cálculos | calculations | ver `docs/modulos` |
 | Administração | superadmin (ops removido em 11/2026) | [superadmin](modulos/superadmin.md), [operação](modulos/operacao.md), [revisões por IA](modulos/revisoes/README.md) |
 | Portal do cliente | portal | ver `docs/modulos` |
@@ -74,7 +75,7 @@ Prefixo `/api/v1`, mesmos métodos e formatos: sessão por cookie opaco `orvya_s
 
 ## 9. Integrações
 
-Asaas, Efí Bank (cobranças e Pix), Google (login), SMTP, S3 compatível, fontes judiciais (Comunica CNJ, DataJud, JUS.BR, tribunais), provedor de CAPTCHA configurável no painel, Banco Central, IBGE, IPEA e B3 (índices econômicos), Anthropic (revisões por IA do Super Admin, pela API ou pelo Claude Code) e GitHub (estado do repositório, commit e envio por ação explícita do administrador). O agente de operações e o terminal SSH do Super Admin foram removidos. No ambiente local não há credenciais: Asaas opera em modo simulado e as demais integrações ficam desconectadas.
+Asaas, Efí Bank (cobranças e Pix), ODSign (assinatura eletrônica, com a conta e o token de cada escritório), Google (login), SMTP, S3 compatível, fontes judiciais (Comunica CNJ, DataJud, JUS.BR, tribunais), provedor de CAPTCHA configurável no painel, Banco Central, IBGE, IPEA e B3 (índices econômicos), Anthropic (revisões por IA do Super Admin, pela API ou pelo Claude Code) e GitHub (estado do repositório, commit e envio por ação explícita do administrador). O agente de operações e o terminal SSH do Super Admin foram removidos. No ambiente local não há credenciais: Asaas opera em modo simulado e as demais integrações ficam desconectadas.
 
 ## 10. Organização
 

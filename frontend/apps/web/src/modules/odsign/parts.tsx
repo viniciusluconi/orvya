@@ -1,0 +1,200 @@
+import { useEffect, useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  Autocomplete, Banner, Button, Field, FormStack, Icon, Modal, ProgressBar, RadioGroup, Switch, Textarea, useToast, type AcOption,
+} from '@orvya/ui';
+import { api, errorMessage } from '@/lib/api';
+import { suggest } from '@/lib/lookups';
+import { date, time } from '@/lib/format';
+import type { EnvelopeDetail, EnvelopeItem, EnvelopeStatus } from './api';
+import { ODSIGN_KEY } from './api';
+import { STATUS_ICON, STATUS_ICON_CLASS, STATUS_LABEL, VOID_REASONS } from './labels';
+
+export const inProgress = (status: EnvelopeStatus) => status === 'sent' || status === 'delivered';
+
+/** Texto de quem está na vez, como a coluna Estado do app do ODSign. */
+export function waitingText(e: Pick<EnvelopeItem, 'waitingFor'>) {
+  if (e.waitingFor === 'me') return 'É necessário assinar';
+  return e.waitingFor ? `Aguardando ${e.waitingFor}` : 'Aguardando os destinatários';
+}
+
+/** Estado do envelope: em curso, barra de progresso e quem está na vez; nos demais, ícone e rótulo. */
+export function StatusCell({ e }: { e: Pick<EnvelopeItem, 'status' | 'statusLabel' | 'progress' | 'waitingFor'> }) {
+  if (inProgress(e.status)) {
+    const label = waitingText(e);
+    return (
+      <div className="flex min-w-40 max-w-80 flex-col gap-1.5">
+        <div className="flex">
+          <ProgressBar value={Math.max(4, e.progress)} label={`Progresso das assinaturas: ${e.progress}%`} />
+        </div>
+        <span className={e.waitingFor === 'me' ? 'font-medium text-primary-text' : undefined}>{label}</span>
+      </div>
+    );
+  }
+  const label = e.statusLabel || STATUS_LABEL[e.status] || e.status;
+  // Concluído e recusado com o ícone preenchido (status), como o app do ODSign; os demais, contornados.
+  if (e.status === 'completed') return <span className="inline-flex items-center gap-2"><Icon name="check_circle" filled className="text-success" aria-hidden />{label}</span>;
+  if (e.status === 'declined') return <span className="inline-flex items-center gap-2"><Icon name="cancel" filled className="text-destructive" aria-hidden />{label}</span>;
+  const icon = STATUS_ICON[e.status];
+  return (
+    <span className="inline-flex items-center gap-2">
+      {icon && <Icon name={icon} className={STATUS_ICON_CLASS[e.status]} aria-hidden />}
+      {label}
+    </span>
+  );
+}
+
+/** Data e hora em duas linhas, como a coluna Última alteração do app do ODSign. */
+export function DateTimeCell({ value }: { value: string | null }) {
+  if (!value) return <span className="text-muted-foreground">—</span>;
+  return (
+    <span className="flex flex-col tabular-nums">
+      <span>{date(value)}</span>
+      <span className="text-xs text-muted-foreground">{time(value)}</span>
+    </span>
+  );
+}
+
+/** Anulação (motivos do app do ODSign ou outro, até 200 caracteres). Não dá para desfazer. */
+export function VoidModal({ envelope, onClose, onVoided }: { envelope: Pick<EnvelopeItem, 'id' | 'subject'> | null; onClose: () => void; onVoided?: (e: EnvelopeDetail) => void }) {
+  const toast = useToast();
+  const qc = useQueryClient();
+  const [choice, setChoice] = useState<string>(VOID_REASONS[0]);
+  const [other, setOther] = useState('');
+  const [error, setError] = useState('');
+  useEffect(() => { setChoice(VOID_REASONS[0]); setOther(''); setError(''); }, [envelope?.id]);
+  const reason = choice === 'other' ? other.trim() : choice;
+  const mutation = useMutation({
+    mutationFn: () => api.post<EnvelopeDetail>(`/odsign/envelopes/${envelope!.id}/void`, { reason }),
+    onSuccess: (data) => {
+      toast.success('Envelope anulado. Os destinatários já avisados recebem a notificação com o motivo.');
+      qc.invalidateQueries({ queryKey: ODSIGN_KEY });
+      onVoided?.(data);
+      onClose();
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  return (
+    <Modal
+      open={!!envelope}
+      onClose={onClose}
+      title="Anular envelope"
+      smallTitle
+      width={560}
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose}>Cancelar</Button>
+          <Button
+            variant="destructive"
+            loading={mutation.isPending}
+            onClick={() => {
+              if (!reason) return setError('Descreva o motivo da anulação.');
+              if (reason.length > 200) return setError('Use até 200 caracteres.');
+              mutation.mutate();
+            }}
+          >
+            Anular
+          </Button>
+        </>
+      }
+    >
+      <FormStack>
+        <p className="m-0 text-sm text-muted-foreground">
+          “{envelope?.subject}” passa a Anulado e todos os links de assinatura deixam de funcionar. A anulação não pode ser desfeita: para enviar de novo, copie o envelope.
+        </p>
+        <Field label="Motivo da anulação" required error={choice !== 'other' ? undefined : error}>
+          <RadioGroup
+            name="void-reason"
+            vertical
+            value={choice}
+            onChange={(v) => { setChoice(v); setError(''); }}
+            options={[...VOID_REASONS.map((r) => ({ value: r, label: r })), { value: 'other', label: 'Outro motivo' }]}
+          />
+        </Field>
+        {choice === 'other' && (
+          <Field label="Descreva o motivo" required error={error} counter={{ value: other.length, max: 200 }}>
+            <Textarea value={other} maxLength={200} rows={3} onChange={(e) => { setOther(e.target.value); setError(''); }} />
+          </Field>
+        )}
+      </FormStack>
+    </Modal>
+  );
+}
+
+/** Vínculos do envelope no Orvya: contato, processo e o arquivamento automático do PDF assinado. */
+export function LinkModal({ envelope, onClose, onSaved }: { envelope: EnvelopeDetail | null; onClose: () => void; onSaved?: (e: EnvelopeDetail) => void }) {
+  const toast = useToast();
+  const qc = useQueryClient();
+  const [contact, setContact] = useState<AcOption | null>(null);
+  const [matter, setMatter] = useState<AcOption | null>(null);
+  const [autoArchive, setAutoArchive] = useState(true);
+  useEffect(() => {
+    if (!envelope) return;
+    setContact(envelope.contact ? { id: envelope.contact.id, label: envelope.contact.name } : null);
+    setMatter(envelope.matter ? { id: envelope.matter.id, label: envelope.matter.title } : null);
+    setAutoArchive(envelope.autoArchive);
+  }, [envelope]);
+  const mutation = useMutation({
+    mutationFn: () => api.patch<EnvelopeDetail>(`/odsign/envelopes/${envelope!.id}`, {
+      contactId: contact?.id ?? null,
+      matterId: envelope!.matterRestricted && !matter ? undefined : matter?.id ?? null,
+      autoArchive,
+    }),
+    onSuccess: (data) => {
+      toast.success('Vínculos do envelope atualizados.');
+      qc.invalidateQueries({ queryKey: ODSIGN_KEY });
+      onSaved?.(data);
+      onClose();
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  return (
+    <Modal
+      open={!!envelope}
+      onClose={onClose}
+      title="Vincular no Orvya"
+      smallTitle
+      width={560}
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose}>Cancelar</Button>
+          <Button loading={mutation.isPending} onClick={() => mutation.mutate()}>Salvar vínculos</Button>
+        </>
+      }
+    >
+      <FormStack>
+        <Field label="Contato" hint="O envelope aparece na aba Assinaturas do contato.">
+          <Autocomplete aria-label="Contato" value={contact} onChange={setContact} load={suggest('contact')} placeholder="Buscar contato" />
+        </Field>
+        <Field label="Processo ou caso" hint={envelope?.matterRestricted ? 'O envelope está vinculado a um processo que você não pode ver; ele continua vinculado.' : undefined}>
+          <Autocomplete aria-label="Processo ou caso" value={matter} onChange={setMatter} load={suggest('matter')} placeholder="Buscar processo" />
+        </Field>
+        <Switch
+          checked={autoArchive}
+          onChange={setAutoArchive}
+          label="Guardar o documento assinado nos documentos do Orvya quando o envelope for concluído"
+        />
+        {envelope?.signedDocument && (
+          <Banner tone="success" title="Documento assinado já guardado">
+            {envelope.signedDocument.description}
+          </Banner>
+        )}
+      </FormStack>
+    </Modal>
+  );
+}
+
+/** Abre o envelope no app do ODSign (assinar, corrigir, salvar como modelo e o que a API não faz). */
+export function openInOdsign(url: string) {
+  const tab = window.open(url, '_blank', 'noopener,noreferrer');
+  if (tab) tab.opener = null;
+}
+
+export function OdsignAppLink({ url, children = 'Abrir no ODSign' }: { url: string; children?: string }) {
+  return (
+    <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary-text hover:underline">
+      {children}
+      <Icon name="open_in_new" size="xs" aria-hidden />
+    </a>
+  );
+}

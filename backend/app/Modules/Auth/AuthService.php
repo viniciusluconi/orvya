@@ -481,6 +481,9 @@ class AuthService
             $overrides = is_array($flag->tenantOverrides) ? $flag->tenantOverrides : [];
             $features[$flag->key] = $c->tenantId && array_key_exists($c->tenantId, $overrides) ? $overrides[$c->tenantId] : $flag->enabledGlobal;
         }
+        // ODSign: ligado sem chave cadastrada. A chave sai sempre, e a SPA só mostra o módulo quando ela vem `true`
+        // (uma API anterior ao módulo não a envia).
+        $features['odsign'] ??= true;
         $isPrimary = $install?->firstSuperAdminId === $user->id;
         $preferences = $user->preferences?->toArray();
         if ($preferences !== null && $c->impersonatedBy) {

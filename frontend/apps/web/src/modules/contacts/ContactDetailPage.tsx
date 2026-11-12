@@ -19,6 +19,8 @@ import { usePerms } from '@/lib/auth';
 import { date, dateTime, money } from '@/lib/format';
 import { useQuickAdd } from '@/app/quickAdd';
 import { addressLabel, CONTACT_TABS, docLabel, emailTypeLabel, phoneLabel, type Contact, type ContactSummary, type ContactTab } from './types';
+import { ContactSignaturesTab } from '@/modules/odsign/ContactSignaturesTab';
+import { useOdsignEnabled } from '@/modules/odsign/api';
 
 const label = (rec: Record<string, string>, v?: string | null) => (v ? rec[v] ?? v : null);
 const join = (...v: (string | null | undefined)[]) => v.filter(Boolean).join(' · ') || null;
@@ -48,6 +50,7 @@ export default function ContactDetailPage() {
   const qc = useQueryClient();
   const perms = usePerms();
   const quickAdd = useQuickAdd();
+  const odsignEnabled = useOdsignEnabled();
   const contact = useQuery({ queryKey: ['contacts', 'detail', id], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<Contact>(`/contacts/${id}`, undefined, { signal }), retry: false });
   const summary = useQuery({ queryKey: ['contacts', 'summary', id], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<ContactSummary>(`/contacts/${id}/summary`, undefined, { signal }), enabled: !!contact.data });
 
@@ -92,7 +95,7 @@ export default function ContactDetailPage() {
               <Dropdown
                 align="end"
                 trigger={(p) => (
-                  <Button variant="outline" icon={<Icon name="add" size={16} />} iconRight={<Icon name="keyboard_arrow_down" size={14} />} {...p}>
+                  <Button variant="outline" icon={<Icon name="add" />} iconRight={<Icon name="keyboard_arrow_down" />} {...p}>
                     Adicionar ao contato
                   </Button>
                 )}
@@ -107,7 +110,7 @@ export default function ContactDetailPage() {
               />
               {c.canEdit && (
                 <IconButton label="Editar contato" onClick={() => navigate(`/app/contacts/${id}/edit`)}>
-                  <Icon name="edit" size={18} />
+                  <Icon name="edit" />
                 </IconButton>
               )}
               {c.canDelete && (
@@ -117,7 +120,7 @@ export default function ContactDetailPage() {
                     if (await confirm({ title: 'Excluir contato', message: `Confirma a exclusão do contato ${c.name}?`, confirmLabel: 'Excluir', danger: true })) del.mutate();
                   }}
                 >
-                  <Icon name="delete" size={18} />
+                  <Icon name="delete" />
                 </IconButton>
               )}
             </>
@@ -134,6 +137,7 @@ export default function ContactDetailPage() {
           { key: 'expenses', label: <>Despesas{count(sm?.counts.expenses)}</>, hidden: !canMoney },
           { key: 'honoraries', label: <>Honorários{count(sm?.counts.honoraries)}</>, hidden: !canMoney },
           { key: 'notifications', label: <>Notificações{count(sm?.counts.notifications)}</> },
+          { key: 'signatures', label: 'Assinaturas', hidden: !odsignEnabled },
         ]}
       />
       <div className="flex flex-col gap-5 pt-6">
@@ -144,6 +148,7 @@ export default function ContactDetailPage() {
         {tab === 'expenses' && canMoney && <ExpensesTab id={id} sm={sm} onAdd={() => quickAdd('EXPENSE', ctx)} />}
         {tab === 'honoraries' && canMoney && <HonorariesTab id={id} sm={sm} onAdd={() => quickAdd('HONORARY', ctx)} />}
         {tab === 'notifications' && <NotificationsTab c={c} onChange={refresh} />}
+        {tab === 'signatures' && odsignEnabled && <ContactSignaturesTab contactId={id} />}
       </div>
     </>
   );
@@ -249,7 +254,7 @@ function DataTab({ c }: { c: Contact }) {
 
 const AddBar = ({ onAdd, label }: { onAdd: () => void; label: string }) => (
   <div className="row" style={{ justifyContent: 'flex-end' }}>
-    <Button variant="outline" icon={<Icon name="add" size={16} />} onClick={onAdd}>
+    <Button variant="outline" icon={<Icon name="add" />} onClick={onAdd}>
       {label}
     </Button>
   </div>
@@ -274,11 +279,11 @@ function DocumentsTab({ id, onAdd }: { id: string; onAdd: () => void }) {
         actions={(r) =>
           r.url ? (
             <IconButton label="Abrir link" variant="ghost" onClick={() => window.open(r.url!, '_blank', 'noopener')} size="icon-sm">
-              <Icon name="open_in_new" size={16} />
+              <Icon name="open_in_new" />
             </IconButton>
           ) : (
             <IconButton label="Abrir documento" variant="ghost" onClick={() => window.open(`/app/documents?open=${r.id}`, '_self')} size="icon-sm">
-              <Icon name="open_in_new" size={16} />
+              <Icon name="open_in_new" />
             </IconButton>
           )
         }
@@ -352,7 +357,7 @@ function ExpensesTab({ id, sm, onAdd }: { id: string; sm?: ContactSummary; onAdd
       <div className="row">
         <Tabs idPrefix="tabs-contactdetailpage-2" small value={sub} onChange={setSub} ariaLabel="Adiantamentos ou despesas" items={[{ key: 'ADVANCE', label: 'Adiantamentos' }, { key: 'CLIENT_EXPENSE', label: 'Despesas' }]} />
         <span className="spacer" />
-        <Button variant="outline" icon={<Icon name="add" size={16} />} onClick={onAdd}>
+        <Button variant="outline" icon={<Icon name="add" />} onClick={onAdd}>
           Adicionar despesa
         </Button>
       </div><TabPanel idPrefix="tabs-contactdetailpage-2" value={sub}>
@@ -478,7 +483,7 @@ function NotificationsTab({ c, onChange }: { c: Contact; onChange: () => void })
               if (await confirm({ title: 'Remover notificação', message: `Deixar de enviar "${CONTACT_NOTIFICATION_TYPE_LABEL[r.type as keyof typeof CONTACT_NOTIFICATION_TYPE_LABEL] ?? r.type}" para ${r.email}?`, confirmLabel: 'Remover', danger: true })) del.mutate(r.id);
             }} size="icon-sm"
           >
-            <Icon name="delete" size={16} />
+            <Icon name="delete" />
           </IconButton>
         )}
         empty={<EmptyState compact illustration="notifications" title="Nenhuma notificação cadastrada" description="Adicione uma notificação para manter o cliente informado." />}
