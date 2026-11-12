@@ -45,7 +45,9 @@ class GitRepository
     {
         // Sem hooks nem fsmonitor do repositório: nada versionado ou configurado ali roda com as permissões do executor.
         $base = ['git', '-c', 'safe.directory=*', '-c', 'core.quotePath=false', '-c', 'credential.helper=', '-c', 'core.hooksPath=/dev/null', '-c', 'core.fsmonitor=false'];
-        $env = ['GIT_TERMINAL_PROMPT' => '0', 'LC_ALL' => 'C', 'GIT_ASKPASS' => 'echo', 'SSH_ASKPASS' => 'echo'];
+        // GIT_OPTIONAL_LOCKS=0: consultas (status) não regravam o índice. O laço do executor lê o repositório enquanto a
+        // tarefa de commit roda em outro processo, e um index.lock opcional faria o "git add" dela falhar.
+        $env = ['GIT_TERMINAL_PROMPT' => '0', 'LC_ALL' => 'C', 'GIT_ASKPASS' => 'echo', 'SSH_ASKPASS' => 'echo', 'GIT_OPTIONAL_LOCKS' => '0'];
         if ($auth && $this->token) {
             // Pelo ambiente (git >= 2.31), não por "-c": a linha de comando aparece no `ps` e na mensagem de tempo limite.
             $env += ['GIT_CONFIG_COUNT' => '1', 'GIT_CONFIG_KEY_0' => 'http.extraHeader', 'GIT_CONFIG_VALUE_0' => 'Authorization: Basic '.base64_encode('x-access-token:'.$this->token)];
