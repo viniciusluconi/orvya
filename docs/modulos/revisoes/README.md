@@ -1,9 +1,16 @@
 # Revisões por IA (Super Admin › Funcionalidades › Revisões)
 
-A revisão por IA lê o código de um módulo ou de uma integração do Orvya, corrige o que encontrar, roda as
-verificações do projeto e registra a integridade neste diretório (`docs/modulos/revisoes/<alvo>.md`). Porte do
+A revisão por IA lê o código de um módulo, de uma integração ou do design system do Orvya, corrige o que encontrar,
+roda as verificações do projeto e registra a integridade neste diretório (`docs/modulos/revisoes/<alvo>.md`). Porte do
 mecanismo do OdSign, adaptado à estrutura do Orvya (raiz do repositório com `backend/`, `frontend/`, `services/`,
 `tests/` e `docs/`; a raiz do Laravel é `backend/`).
+
+O alvo **Design system e componentes compartilhados** (`design-system`, tipo `design`, bloco próprio no topo da aba
+Revisões) cobre a interface inteira — aplicativo, Super Admin e telas públicas: tokens, componentes de `packages/ui` e
+do kit do Super Admin, padrões de UI e UX e a [identidade visual](../../identidade-visual/README.md). Nele, consolidar
+componentes duplicados entre os módulos é o próprio objetivo (um só componente por função, todos os usos migrados e as
+cópias apagadas), sem mudar regras de negócio, contratos da API nem o backend. O catálogo e as orientações ficam em
+`ReviewCatalog::DESIGN`; as instruções próprias do tipo, em `ReviewAgent::systemPrompt`.
 
 Este arquivo, o módulo `backend/app/Modules/Reviews/`, `backend/config/reviews.php`, os testes em
 `backend/tests/Feature/Reviews/` e as telas de revisão, Anthropic e GitHub são **somente leitura** para as revisões.

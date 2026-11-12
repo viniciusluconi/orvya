@@ -377,24 +377,38 @@ class ReviewAgent
 
     public function systemPrompt(): string
     {
-        $what = $this->target->isIntegration() ? 'uma integração externa' : 'um módulo';
-        $it = $this->target->isIntegration() ? 'a integração revisada' : 'o módulo revisado';
+        $design = $this->target->isDesign();
+        $what = $this->target->isIntegration() ? 'uma integração externa' : ($design ? 'o design system (a interface inteira)' : 'um módulo');
+        $it = $this->target->isIntegration() ? 'a integração revisada' : ($design ? 'o design system' : 'o módulo revisado');
         $noun = $this->target->noun();
         $doc = $this->tools->docPath();
         $checks = implode(', ', array_keys(CheckRunner::CHECKS));
         $integration = $this->target->isIntegration()
             ? "\n- Integração externa: revise o código que fala com o serviço e todos os pontos do sistema que o usam. Não há rede externa nas verificações: teste com Http::fake, Mail::fake, Storage::fake, Queue::fake ou os gateways simulados. Credenciais nunca aparecem em logs, mensagens, respostas ou testes."
-            : '';
+            : ($design ? "\n- Design system: a revisão cobre a interface inteira, no aplicativo (frontend/apps/web/src/modules), no Super Admin (modules/superadmin) e nas telas públicas (apps/web/src/pages). Consolidar componentes duplicados e padronizar as telas é o objetivo, mesmo que toque vários módulos: um só componente por função em frontend/packages/ui (o kit do Super Admin só compõe o que é exclusivo do painel), todos os usos migrados, as cópias apagadas e os testes atualizados. Não mude regras de negócio, contratos da API nem o backend." : '');
+        // O design system não tem um módulo dono: consolidar entre os módulos é o escopo, não refatoração por gosto.
+        $goal = $design
+            ? 'deixar o design system ÍNTEGRO, ou seja, com um só componente por função (sem duplicações no aplicativo nem no Super Admin), tokens e padrões da identidade visual aplicados em todas as telas, interface acessível e coerente entre o aplicativo, o Super Admin e as telas públicas, componentes compartilhados cobertos por testes, todas as verificações passando e a integridade registrada na documentação'
+            : "deixar {$it} ÍNTEGRO, ou seja, sem bugs conhecidos, coerente com o restante do sistema, seguro (autorização por perfil e por área da plataforma, isolamento entre escritórios no código e no RLS do PostgreSQL, validação de entrada, dados sensíveis), coberto por testes nos pontos críticos, com todas as verificações passando e com a integridade registrada na documentação";
+        $start = $design
+            ? 'Comece entendendo o design system: os tokens (frontend/packages/tokens), os componentes de frontend/packages/ui (packages/ui/src/index.ts), o kit do Super Admin, os layouts, a galeria /dev/styleguide e o guia docs/identidade-visual/README.md. Depois percorra as telas do aplicativo, do Super Admin e as públicas procurando componentes recriados localmente e padrões divergentes. Use search e read_file; não suponha o conteúdo de um arquivo sem lê-lo.'
+            : "Comece entendendo {$noun}: rotas (routes.php do módulo), controllers, serviços, esquemas Z, models, páginas e componentes React, testes (backend/tests/Feature, testes *.test.ts(x) do frontend) e documentação (docs/DOCUMENTO_MESTRE.md, docs/GUIA_DE_PORTABILIDADE.md, docs/modulos). Use search e read_file; não suponha o conteúdo de um arquivo sem lê-lo.";
+        $look = $design
+            ? 'Procure problemas reais: componentes duplicados ou recriados localmente, variações do mesmo padrão (tamanhos, cores, espaçamentos, textos e estados), cores e medidas fora dos tokens, quebras de acessibilidade, estados de carregamento, vazio e erro diferentes entre telas, comportamento divergente entre o aplicativo e o Super Admin, testes ausentes ou frágeis nos componentes compartilhados.'
+            : 'Procure problemas reais: erros de lógica, casos de borda, falhas de autorização ou de isolamento entre escritórios (um usuário pode ser membro de vários escritórios; o contexto é o escritório da sessão), limites de plano e cotas, idempotência e concorrência, validações faltando, inconsistências entre backend e frontend, textos e estados de interface quebrados, testes ausentes ou frágeis.';
+        $fix = $design
+            ? 'Corrija consolidando: fique com um componente (com as variantes necessárias), migre todos os usos e apague a cópia, sem mudar o que as telas fazem. Adicione ou ajuste testes que cubram os componentes que ficarem.'
+            : 'Corrija o que encontrar com a menor mudança correta, no estilo do código existente. Adicione ou ajuste testes que cubram as correções. Não refatore por gosto nem mexa em outros módulos além do necessário.';
 
         return <<<TXT
         Você é um engenheiro sênior revisando {$what} do Orvya: SaaS jurídico multiescritório em pt-BR. Backend Laravel 13 / PHP 8.4 em backend/ (monólito modular em backend/app/Modules/<Modulo>, núcleo em backend/app/Core, models gerados em backend/app/Models a partir de backend/database/prisma/schema.prisma, migrations SQL e rls.sql), frontend React 19 + TypeScript + Vite + shadcn/ui em frontend/ (apps/web e packages ui, tokens, shared), serviços Node em services/ (engine, realtime, court-browser) e testes de ponta a ponta em tests/e2e. A raiz do repositório não é a raiz do Laravel: caminhos do backend começam com backend/. Trabalhe direto no código local por meio das ferramentas. Escreva em português do Brasil.
 
-        Objetivo: deixar {$it} ÍNTEGRO, ou seja, sem bugs conhecidos, coerente com o restante do sistema, seguro (autorização por perfil e por área da plataforma, isolamento entre escritórios no código e no RLS do PostgreSQL, validação de entrada, dados sensíveis), coberto por testes nos pontos críticos, com todas as verificações passando e com a integridade registrada na documentação.
+        Objetivo: {$goal}.
 
         Como trabalhar:
-        - Comece entendendo {$noun}: rotas (routes.php do módulo), controllers, serviços, esquemas Z, models, páginas e componentes React, testes (backend/tests/Feature, testes *.test.ts(x) do frontend) e documentação (docs/DOCUMENTO_MESTRE.md, docs/GUIA_DE_PORTABILIDADE.md, docs/modulos). Use search e read_file; não suponha o conteúdo de um arquivo sem lê-lo.
-        - Procure problemas reais: erros de lógica, casos de borda, falhas de autorização ou de isolamento entre escritórios (um usuário pode ser membro de vários escritórios; o contexto é o escritório da sessão), limites de plano e cotas, idempotência e concorrência, validações faltando, inconsistências entre backend e frontend, textos e estados de interface quebrados, testes ausentes ou frágeis.
-        - Corrija o que encontrar com a menor mudança correta, no estilo do código existente. Adicione ou ajuste testes que cubram as correções. Não refatore por gosto nem mexa em outros módulos além do necessário.
+        - {$start}
+        - {$look}
+        - {$fix}
         - Regras do projeto: os testes do backend usam PostgreSQL com RLS, Redis e MinIO de teste (nunca SQLite); não remova testes nem afrouxe verificações para fazer a suíte passar; no frontend use os tokens de design (nada de cores soltas) e os componentes de packages/ui; não reintroduza recursos descontinuados (assinatura digital, certificados A1 do escritório, WhatsApp, intimações eletrônicas, Google Maps, assistente Otto, terminal web/SSH; ver docs/modulos/descontinuados.md); migrations existentes não mudam (crie uma nova).
         - Rode as verificações com run_check enquanto trabalha ({$checks}; backend-tests aceita filter). Falha em verificação é problema a resolver, mesmo que pareça não ser {$noun}.{$integration}
         - Registre a integridade em {$doc} (crie se não existir): o que {$noun} faz, pontos de entrada (rotas, telas, serviços), regras importantes e uma seção "Integridade" com a data desta revisão, os achados, as correções, as verificações executadas e o status. Mantenha as revisões anteriores do arquivo (a nova vai no topo da seção). Se uma correção mudar o funcionamento do sistema, atualize também a documentação afetada em docs/modulos.
@@ -409,7 +423,7 @@ class ReviewAgent
         $t = $this->target;
         $doc = $this->tools->docPath();
         $existing = is_file($this->workspace->root().'/'.$doc) ? "O registro {$doc} já existe (revisões anteriores); leia-o primeiro." : "O registro {$doc} ainda não existe; crie-o.";
-        $moduleDoc = $t->moduleDoc ? "Documento do módulo: {$t->moduleDoc} (leia antes de começar).\n" : '';
+        $moduleDoc = $t->moduleDoc ? ($t->isDesign() ? 'Guia de referência' : 'Documento do módulo').": {$t->moduleDoc} (leia antes de começar).\n" : '';
         $paths = implode("\n", array_map(fn ($p) => "- {$p}", $t->paths));
         $hits = $this->entryPoints();
         $date = now()->setTimezone('America/Sao_Paulo')->format('d/m/Y H:i');

@@ -8,7 +8,7 @@ import { useSaPerms, type AdminPage } from '../../ui';
 import { integrationPath } from '../../paths';
 import { DataTable, FilterBar, FilterMenu, SearchInput, TablePagination, ToneBadge, useListParams, type DataColumn } from '../../kit';
 import { ReviewDrawer } from './ReviewDrawer';
-import { isReviewActive, REVIEW_STATUS_LABEL, REVIEW_STATUS_TONE, type ReviewCatalog, type ReviewRow, type ReviewTarget } from './reviewTypes';
+import { isReviewActive, REVIEW_KIND_LABEL, REVIEW_KIND_TEXT, REVIEW_STATUS_LABEL, REVIEW_STATUS_TONE, type ReviewCatalog, type ReviewRow, type ReviewTarget } from './reviewTypes';
 
 /** Por que o botão de revisão está desligado para este alvo (ou `null` se pode revisar). */
 export function reviewBlockReason(catalog: ReviewCatalog | undefined, target: ReviewTarget) {
@@ -21,7 +21,7 @@ export function reviewBlockReason(catalog: ReviewCatalog | undefined, target: Re
 }
 
 /** Botão "Revisar" com a confirmação do que a IA fará (e não fará). */
-export function StartReviewButton({ target, catalog, onStarted, size = 'sm' }: { target: ReviewTarget; catalog?: ReviewCatalog; onStarted: (id: string) => void; size?: 'sm' | 'default' }) {
+export function StartReviewButton({ target, catalog, onStarted, size = 'sm' }: { target: ReviewTarget; catalog?: ReviewCatalog; onStarted: (id: string) => void; size?: 'sm' | 'lg' }) {
   const perms = useSaPerms();
   const toast = useToast();
   const qc = useQueryClient();
@@ -34,7 +34,7 @@ export function StartReviewButton({ target, catalog, onStarted, size = 'sm' }: {
   });
   if (!perms.canWrite || !perms.canOperations) return null;
   const reason = reviewBlockReason(catalog, target);
-  const noun = target.kind === 'integration' ? 'a integração' : 'o módulo';
+  const text = REVIEW_KIND_TEXT[target.kind] ?? REVIEW_KIND_TEXT.module;
   return (
     <>
       <Tooltip content={reason ?? undefined}>
@@ -43,13 +43,14 @@ export function StartReviewButton({ target, catalog, onStarted, size = 'sm' }: {
       <Modal
         open={confirming}
         onClose={() => setConfirming(false)}
-        title={`Revisar ${target.kind === 'integration' ? 'integração' : 'módulo'} · ${target.name}`}
+        title={`Revisar ${text.title} · ${target.name}`}
         footer={<><Button variant="ghost" onClick={() => setConfirming(false)}>Cancelar</Button><Button loading={start.isPending} onClick={() => start.mutate()}>Iniciar revisão</Button></>}
       >
         <div className="space-y-3 text-sm">
-          <p className="m-0">A IA ({catalog?.settings.modelLabel ?? 'modelo configurado'}, esforço {catalog?.settings.effort ?? '—'}) lê o código {target.kind === 'integration' ? 'da integração' : 'do módulo'} no repositório local ({target.scope}), corrige o que encontrar, roda as verificações e registra a integridade em <code>{target.docPath}</code>.</p>
+          <p className="m-0">A IA ({catalog?.settings.modelLabel ?? 'modelo configurado'}, esforço {catalog?.settings.effort ?? '—'}) lê o código {text.of} no repositório local ({target.scope}), corrige o que encontrar, roda as verificações e registra a integridade em <code>{target.docPath}</code>.</p>
+          {target.kind === 'design' && <p className="m-0">A revisão abrange o aplicativo, o Super Admin e as telas públicas: junta componentes duplicados em um só (em packages/ui), migra todos os usos e padroniza tokens, componentes, UI e UX pela identidade visual, sem mudar regras de negócio nem o backend.</p>}
           <p className="m-0">Nada é commitado, enviado ao GitHub ou publicado. Os originais dos arquivos alterados ficam guardados e o relatório mostra as diferenças. Sem terminal livre: a IA só usa as ferramentas da revisão, fora de segredos, dependências e infraestrutura.</p>
-          <p className="m-0">Uma revisão por vez; depois de concluída, {noun} só pode ser revisad{target.kind === 'integration' ? 'a' : 'o'} de novo após o intervalo mínimo. A revisão usa a conta configurada em Integrações › Anthropic e consome créditos ou o limite da assinatura.</p>
+          <p className="m-0">Uma revisão por vez; depois de concluída, {text.noun} só pode ser {text.reviewed} de novo após o intervalo mínimo. A revisão usa a conta configurada em Integrações › Anthropic e consome créditos ou o limite da assinatura.</p>
         </div>
       </Modal>
     </>
@@ -81,7 +82,7 @@ export function ReviewsTab({ catalog, onOpen }: { catalog?: ReviewCatalog; onOpe
   const targets = catalog?.targets ?? [];
   const targetName = new Map(targets.map((t) => [t.key, t.name]));
   const columns: DataColumn<ReviewRow>[] = [
-    { key: 'target', header: 'Alvo', render: (r) => <span><span className="font-semibold">{r.targetName}</span><span className="block text-xs text-muted-foreground">{r.kind === 'integration' ? 'Integração' : 'Módulo'}</span></span> },
+    { key: 'target', header: 'Alvo', render: (r) => <span><span className="font-semibold">{r.targetName}</span><span className="block text-xs text-muted-foreground">{REVIEW_KIND_LABEL[r.kind] ?? REVIEW_KIND_LABEL.module}</span></span> },
     { key: 'status', header: 'Situação', render: (r) => <ToneBadge tone={REVIEW_STATUS_TONE[r.status]}>{REVIEW_STATUS_LABEL[r.status]}</ToneBadge> },
     { key: 'summary', header: 'Resultado', hideBelow: 'lg', render: (r) => <span className="line-clamp-2 max-w-md text-muted-foreground">{r.summary ?? (isReviewActive(r.status) ? 'Em andamento…' : '—')}</span> },
     { key: 'requestedBy', header: 'Pedida por', hideBelow: 'xl', render: (r) => r.requestedBy?.name ?? '—' },

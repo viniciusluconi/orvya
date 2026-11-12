@@ -3,9 +3,10 @@
 namespace App\Modules\Reviews\Review;
 
 /**
- * Alvos revisáveis pela IA: os módulos funcionais do Orvya (agrupados como em docs/modulos) e as integrações externas
- * com código próprio. Ficam de fora a Anthropic e o GitHub: são o próprio mecanismo de revisão e operações de Git, e
- * esse código é somente leitura nas revisões. O registro de integridade de cada alvo fica em docs/modulos/revisoes/.
+ * Alvos revisáveis pela IA: os módulos funcionais do Orvya (agrupados como em docs/modulos), o design system (a
+ * interface inteira: aplicativo, Super Admin e telas públicas) e as integrações externas com código próprio. Ficam de
+ * fora a Anthropic e o GitHub: são o próprio mecanismo de revisão e operações de Git, e esse código é somente leitura
+ * nas revisões. O registro de integridade de cada alvo fica em docs/modulos/revisoes/.
  */
 final class ReviewCatalog
 {
@@ -173,6 +174,41 @@ final class ReviewCatalog
     ];
 
     /**
+     * Design system (tipo "design"): a camada de interface inteira, sem um módulo dono. Aqui consolidar componentes
+     * duplicados entre os módulos e padronizar as telas é o próprio objetivo da revisão (ver ReviewAgent::systemPrompt).
+     *
+     * @var array<string, array{name: string, scope: string, doc: ?string, paths: list<string>, terms: list<string>, guidance: string}>
+     */
+    public const DESIGN = [
+        'design-system' => [
+            'name' => 'Design system e componentes compartilhados',
+            'scope' => 'tokens de design, componentes compartilhados (packages/ui e o kit do Super Admin), padrões de UI e UX e identidade visual no aplicativo, no Super Admin e nas telas públicas',
+            'doc' => 'docs/identidade-visual/README.md',
+            'paths' => [
+                'frontend/packages/tokens', 'frontend/packages/ui/src', 'frontend/apps/web/src/styles', 'frontend/apps/web/src/components',
+                'frontend/apps/web/src/layouts', 'frontend/apps/web/src/modules/superadmin/kit', 'frontend/apps/web/src/modules/superadmin/ui.tsx',
+                'frontend/apps/web/src/modules', 'frontend/apps/web/src/pages', 'frontend/apps/web/src/pages/StyleguidePage.tsx',
+            ],
+            'terms' => [
+                'export function PageHeader', 'export function AdminPageHeader', 'export function DetailHeader', 'export function Card', 'export function AdminCard',
+                'export function EmptyState', 'export function AdminEmpty', 'export function Badge', 'export function ToneBadge', 'export function StatusBadge',
+                'export function SearchBox', 'export function SearchInput', 'export function FilterSearchInput', 'export function FilterPanel', 'export function FilterBar',
+                'export function Modal', 'export function ActionModal', 'export function Drawer', 'export function DataTable', 'export function AdminTable',
+                'export function Tabs', 'export function PageTabs', 'export function StatCard',
+            ],
+            'guidance' => <<<'TXT'
+            - Um só componente por função, usado igual no aplicativo, no Super Admin e nas telas públicas: o que é de uso geral fica em frontend/packages/ui (exportado por packages/ui/src/index.ts); o kit do Super Admin (modules/superadmin/kit e modules/superadmin/ui.tsx) guarda só composições exclusivas do painel, montadas sobre packages/ui. Nenhum módulo reimplementa botão, campo, máscara, data, busca, filtro, tabela, paginação, badge, cartão, modal, gaveta, abas, cabeçalho de página ou estado vazio, de carregamento e de erro.
+            - Duplicações a consolidar (confirme no código antes): PageHeader × AdminPageHeader/DetailHeader, Card × AdminCard/KeyValues, EmptyState × AdminEmpty, Badge/StatusBadge × ToneBadge/StatusDot, SearchBox × SearchInput/FilterSearchInput, FilterPanel × FilterBar/FilterMenu, Modal/useConfirm × ActionModal, Drawer do kit × as gavetas e modais de packages/ui, DataTable do kit × AdminTable × as tabelas das listagens do app, Tabs × PageTabs. Fique com um componente (com as variantes necessárias), migre todos os usos no app e no Super Admin, apague a cópia e ajuste os testes que dependiam dela.
+            - Tokens: cores, raios, sombras, tipografia e espaçamentos só pelos tokens (frontend/packages/tokens/tokens.json → identity.css e apps/web/src/styles/shadcn.css); nada de hex, rgb ou classe de cor fora da paleta (o lint de tokens precisa passar) e temas claro e escuro equivalentes.
+            - Identidade visual v1.0 (docs/identidade-visual/README.md): botões e campos compactos de 36 px com raio de 6 px, superfícies com 10 px, badges em pílula com o fundo suave do status, ícones Lucide de 16 px (18 px nos botões só de ícone), cabeçalhos de tabela em 13 px semibold sem caixa alta, Outfit nos títulos (font-heading) e Inter no corpo.
+            - Padrões já decididos, a manter em todas as telas: um único Checkbox (o tamanho das listas e tabelas); barras de busca das páginas com 240 px fixos e as cores da busca do cabeçalho, que é a única que expande no hover e fixa ao clicar; os filtros de uma página reunidos em um só botão (FilterPanel); máscaras de R$, telefone, CEP, CPF e CNPJ por MoneyInput e MaskedInput; seções opcionais de formulários longos em accordion recuado; ações de linha, paginação e estados de carregamento, vazio e erro iguais em todas as listagens.
+            - UX e acessibilidade: o nome acessível contém o rótulo visível, foco visível e navegação por teclado, contraste AA, telas responsivas sem rolagem horizontal; textos em pt-BR consistentes (o mesmo verbo para a mesma ação, confirmação nas ações destrutivas, erros nos campos e no toast como applyApiErrors).
+            - Só a camada de interface do frontend: não mude regras de negócio, contratos da API nem o backend. Mudou a API de um componente compartilhado, atualize todas as chamadas no mesmo passo; a galeria /dev/styleguide (StyleguidePage) mostra os componentes que ficarem.
+            TXT,
+        ],
+    ];
+
+    /**
      * Integrações com código próprio (a chave da revisão é "integration.<chave>").
      *
      * @var array<string, array{name: string, scope: string, doc: ?string, paths: list<string>, terms: list<string>, guidance: string}>
@@ -270,6 +306,9 @@ final class ReviewCatalog
 
             return $def ? self::target($key, 'integration', $def, self::DOC_DIR."/integracao-{$short}.md") : null;
         }
+        if (isset(self::DESIGN[$key])) {
+            return self::target($key, 'design', self::DESIGN[$key], self::DOC_DIR."/{$key}.md");
+        }
         $def = self::MODULES[$key] ?? null;
 
         return $def ? self::target($key, 'module', $def, self::DOC_DIR."/{$key}.md") : null;
@@ -285,7 +324,7 @@ final class ReviewCatalog
     public static function all(): array
     {
         $out = [];
-        foreach (array_keys(self::MODULES) as $key) {
+        foreach ([...array_keys(self::DESIGN), ...array_keys(self::MODULES)] as $key) {
             $out[] = self::find($key);
         }
         foreach (array_keys(self::INTEGRATIONS) as $key) {

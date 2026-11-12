@@ -21,9 +21,21 @@ export const REVIEW_STATUS_TONE: Record<ReviewStatus, 'accent' | 'success' | 'da
 
 export const isReviewActive = (status?: ReviewStatus | null) => status === 'QUEUED' || status === 'RUNNING';
 
+/** Módulo do Orvya, integração externa ou o design system (a interface inteira: aplicativo, Super Admin e telas públicas). */
+export type ReviewKind = 'module' | 'integration' | 'design';
+
+export const REVIEW_KIND_LABEL: Record<ReviewKind, string> = { module: 'Módulo', integration: 'Integração', design: 'Design system' };
+
+/** Textos de cada tipo: "o módulo", "do módulo", "revisado"… */
+export const REVIEW_KIND_TEXT: Record<ReviewKind, { noun: string; of: string; reviewed: string; title: string }> = {
+  module: { noun: 'o módulo', of: 'do módulo', reviewed: 'revisado', title: 'módulo' },
+  integration: { noun: 'a integração', of: 'da integração', reviewed: 'revisada', title: 'integração' },
+  design: { noun: 'o design system', of: 'do design system', reviewed: 'revisado', title: 'design system' },
+};
+
 export interface ReviewTarget {
   key: string;
-  kind: 'module' | 'integration';
+  kind: ReviewKind;
   name: string;
   scope: string;
   docPath: string;
@@ -43,7 +55,7 @@ export interface ReviewRow {
   id: string;
   targetKey: string;
   targetName: string;
-  kind: 'module' | 'integration';
+  kind: ReviewKind;
   status: ReviewStatus;
   summary: string | null;
   requestedBy: { id: string; name: string } | null;

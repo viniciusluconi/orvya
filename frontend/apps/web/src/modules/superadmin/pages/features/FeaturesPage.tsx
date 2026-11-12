@@ -11,11 +11,26 @@ import { officePath, plansPath } from '../../paths';
 import { AdminPageHeader, ClearFilters, DataTable, Drawer, FilterBar, FilterMenu, Footnote, IconCircle, PageTabs, SearchInput, StatCard, StatGrid, ToneBadge, useUrlTab, type DataColumn } from '../../kit';
 import { ReviewDrawer } from './ReviewDrawer';
 import { ReviewBlockers, ReviewsTab, StartReviewButton } from './ReviewsTab';
-import { REVIEW_STATUS_LABEL, REVIEW_STATUS_TONE, type ReviewCatalog } from './reviewTypes';
+import { REVIEW_KIND_LABEL, REVIEW_STATUS_LABEL, REVIEW_STATUS_TONE, type ReviewCatalog, type ReviewTarget } from './reviewTypes';
 import type { CatalogFeature, FeatureCatalog, UnknownFlag } from './types';
 
 const TABS = ['catalog', 'reviews'] as const;
 type Tab = (typeof TABS)[number];
+
+/** Cartão de um alvo de revisão: nome, tipo e escopo, situação da última revisão e o botão de revisar. */
+function ReviewTargetCard({ target, catalog, onOpen }: { target: ReviewTarget; catalog?: ReviewCatalog; onOpen: (id: string) => void }) {
+  const last = target.lastReview;
+  return (
+    <li className="flex min-w-0 items-start justify-between gap-3 rounded-lg border border-border px-4 py-3">
+      <div className="min-w-0">
+        <p className="m-0 font-semibold">{target.name}</p>
+        <p className="m-0 truncate text-xs text-muted-foreground">{REVIEW_KIND_LABEL[target.kind] ?? REVIEW_KIND_LABEL.module} · {target.scope}</p>
+        <div className="mt-1">{last ? <button type="button" onClick={() => onOpen(last.id)}><ToneBadge tone={REVIEW_STATUS_TONE[last.status]}>{REVIEW_STATUS_LABEL[last.status]}</ToneBadge></button> : <span className="text-xs text-muted-foreground">Nunca revisado</span>}</div>
+      </div>
+      <StartReviewButton target={target} catalog={catalog} onStarted={onOpen} />
+    </li>
+  );
+}
 
 /** Exceções por escritório de uma funcionalidade controlada por chave: listar, incluir e remover. */
 function OverridesDrawer({ feature, onClose }: { feature: CatalogFeature | null; onClose: () => void }) {
@@ -155,6 +170,7 @@ export default function FeaturesPage() {
   const onGlobal = flagItems.filter((f) => f.enabledGlobal).length;
   const exceptions = items.reduce((sum, f) => sum + f.overrides.length, 0);
   const modules = (reviews.data?.targets ?? []).filter((t) => t.kind === 'module');
+  const designTargets = (reviews.data?.targets ?? []).filter((t) => t.kind === 'design');
   const healthy = modules.filter((t) => t.lastReview?.status === 'INTEGRO').length;
   const columns: DataColumn<CatalogFeature>[] = [
     {
@@ -276,19 +292,19 @@ export default function FeaturesPage() {
       ) : (
         <>
           <ReviewBlockers catalog={reviews.data} />
+          {designTargets.length > 0 && (
+            <section aria-label="Design system" className="mb-8">
+              <h2 className="mt-0 mb-1 text-base font-semibold">Design system</h2>
+              <p className="mt-0 mb-3 text-sm text-muted-foreground">Componentes compartilhados, tokens, UI e UX do aplicativo, do Super Admin e das telas públicas: sem componentes duplicados e com um só padrão em todas as telas.</p>
+              <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0">
+                {designTargets.map((t) => <ReviewTargetCard key={t.key} target={t} catalog={reviews.data} onOpen={setReview} />)}
+              </ul>
+            </section>
+          )}
           <section aria-label="Módulos e integrações" className="mb-8">
             <h2 className="mt-0 mb-3 text-base font-semibold">Módulos e integrações</h2>
             <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0 md:grid-cols-2 xl:grid-cols-3">
-              {(reviews.data?.targets ?? []).map((t) => (
-                <li key={t.key} className="flex min-w-0 items-start justify-between gap-3 rounded-lg border border-border px-4 py-3">
-                  <div className="min-w-0">
-                    <p className="m-0 font-semibold">{t.name}</p>
-                    <p className="m-0 truncate text-xs text-muted-foreground">{t.kind === 'integration' ? 'Integração' : 'Módulo'} · {t.scope}</p>
-                    <div className="mt-1">{t.lastReview ? <button type="button" onClick={() => setReview(t.lastReview!.id)}><ToneBadge tone={REVIEW_STATUS_TONE[t.lastReview.status]}>{REVIEW_STATUS_LABEL[t.lastReview.status]}</ToneBadge></button> : <span className="text-xs text-muted-foreground">Nunca revisado</span>}</div>
-                  </div>
-                  <StartReviewButton target={t} catalog={reviews.data} onStarted={setReview} />
-                </li>
-              ))}
+              {(reviews.data?.targets ?? []).filter((t) => t.kind !== 'design').map((t) => <ReviewTargetCard key={t.key} target={t} catalog={reviews.data} onOpen={setReview} />)}
             </ul>
           </section>
           <h2 className="mt-0 mb-3 text-base font-semibold">Histórico</h2>

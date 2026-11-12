@@ -7,7 +7,7 @@ import { api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { ErrorCard, useSaPerms } from '../../ui';
 import { Drawer, ToneBadge } from '../../kit';
-import { isReviewActive, REVIEW_STATUS_LABEL, REVIEW_STATUS_TONE, type ReviewDetail } from './reviewTypes';
+import { isReviewActive, REVIEW_KIND_TEXT, REVIEW_STATUS_LABEL, REVIEW_STATUS_TONE, type ReviewDetail } from './reviewTypes';
 
 const SEVERITY: Record<string, ['danger' | 'warning' | 'muted', string]> = { alta: ['danger', 'Alta'], media: ['warning', 'Média'], baixa: ['muted', 'Baixa'] };
 const number = (value: number) => value.toLocaleString('pt-BR');
@@ -114,7 +114,7 @@ export function ReviewDrawer({ reviewId, onClose }: { reviewId: string | null; o
         <div className="space-y-6 text-sm">
           <div className="flex flex-wrap items-center gap-2" role="status">
             <ToneBadge tone={REVIEW_STATUS_TONE[r.status]}>{REVIEW_STATUS_LABEL[r.status]}</ToneBadge>
-            {active && <span className="text-muted-foreground">{r.cancelRequested ? 'Cancelando…' : r.status === 'QUEUED' ? 'Aguardando o executor de revisões' : `A IA está revisando ${r.kind === 'integration' ? 'a integração' : 'o módulo'}`}</span>}
+            {active && <span className="text-muted-foreground">{r.cancelRequested ? 'Cancelando…' : r.status === 'QUEUED' ? 'Aguardando o executor de revisões' : `A IA está revisando ${(REVIEW_KIND_TEXT[r.kind] ?? REVIEW_KIND_TEXT.module).noun}`}</span>}
             {!active && r.availableAt && <span className="text-muted-foreground">Nova revisão a partir de {dateTime(r.availableAt)}</span>}
           </div>
           <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">

@@ -3,8 +3,9 @@
 namespace App\Modules\Reviews\Review;
 
 /**
- * O que uma revisão revisa: um módulo do Orvya ou uma integração externa (chave "integration.<chave>"), com o escopo
- * do prompt, os pontos de partida e o arquivo do registro de integridade. A execução é a mesma para os dois tipos.
+ * O que uma revisão revisa: um módulo do Orvya, o design system (tipo "design") ou uma integração externa (chave
+ * "integration.<chave>"), com o escopo do prompt, os pontos de partida e o arquivo do registro de integridade. A
+ * execução é a mesma para os três tipos; muda só o que se pede à IA.
  */
 final class ReviewTarget
 {
@@ -31,10 +32,20 @@ final class ReviewTarget
         return $this->kind === 'integration';
     }
 
-    /** "o módulo" / "a integração", para os textos. */
+    /** A interface inteira (aplicativo, Super Admin e telas públicas), sem um módulo dono. */
+    public function isDesign(): bool
+    {
+        return $this->kind === 'design';
+    }
+
+    /** "o módulo" / "a integração" / "o design system", para os textos. */
     public function noun(): string
     {
-        return $this->isIntegration() ? 'a integração' : 'o módulo';
+        return match ($this->kind) {
+            'integration' => 'a integração',
+            'design' => 'o design system',
+            default => 'o módulo',
+        };
     }
 
     /** "íntegro" / "íntegra". */
