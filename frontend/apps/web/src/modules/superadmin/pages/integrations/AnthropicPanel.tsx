@@ -75,7 +75,7 @@ export function AnthropicPanel() {
             <Field label="Modelo" required error={errors.model}>
               <Select aria-label="Modelo" disabled={ro} value={model} onChange={(e) => setModel(e.target.value)} options={c.models.map((m) => ({ value: m.id, label: m.label }))} />
             </Field>
-            <Field label="Esforço" required error={errors.effort} hint="As revisões usam no mínimo o esforço alto.">
+            <Field label="Esforço" required error={errors.effort} hint="As revisões usam no mínimo o esforço alto. Textos da versão e commits pela IA usam no máximo o alto, para responder em poucos minutos.">
               <Select aria-label="Esforço" disabled={ro} value={effort} onChange={(e) => setEffort(e.target.value)} options={efforts.map((e) => ({ value: e.id, label: e.label }))} />
             </Field>
           </div>

@@ -136,6 +136,18 @@ class AnthropicService
         return is_string($model) && isset(self::MODELS[$model]) ? $model : self::DEFAULT_MODEL;
     }
 
+    /**
+     * Esforço das tarefas curtas (textos da versão e commits organizados pela IA): o configurado, até "alto". O máximo
+     * vale para as revisões; nessas tarefas só deixava a resposta lenta a ponto de estourar o prazo do executor.
+     */
+    public function taskEffort(): string
+    {
+        $order = array_keys(self::EFFORTS);
+        $effort = $this->effort();
+
+        return array_search($effort, $order, true) > array_search(self::DEFAULT_EFFORT, $order, true) ? self::DEFAULT_EFFORT : $effort;
+    }
+
     /** Esforço salvo, desde que o modelo o aceite. */
     public function effort(): string
     {
@@ -279,8 +291,9 @@ class AnthropicService
         if (! $this->enabled()) {
             throw new RuntimeException('A integração com a Anthropic está desligada em Integrações › Anthropic.');
         }
+        // Tarefas curtas (textos da versão e commits): esforço até "alto" e folga no prazo do Claude Code.
         if ($this->mode() === 'claude_code') {
-            return $this->cli()->run($system, $prompt, $this->model(), $this->effort(), $format['schema'] ?? null, $maxTokens > 16000 ? 900 : 300);
+            return $this->cli()->run($system, $prompt, $this->model(), $this->taskEffort(), $format['schema'] ?? null, $maxTokens > 16000 ? 1200 : 600);
         }
 
         $params = [
@@ -288,7 +301,7 @@ class AnthropicService
             'messages' => [['role' => 'user', 'content' => $prompt]],
             'model' => $this->model(),
             'system' => $system,
-            'outputConfig' => ['effort' => $this->effort()] + ($format ? ['format' => $format] : []),
+            'outputConfig' => ['effort' => $this->taskEffort()] + ($format ? ['format' => $format] : []),
         ] + ($this->supportsFallback() ? ['fallbacks' => 'default', 'betas' => [self::FALLBACK_BETA]] : []);
         // Respostas longas vão por streaming para não estourar o tempo limite HTTP.
         if ($maxTokens > 16000) {
