@@ -73,7 +73,7 @@ describe('Atendimento › Mensagens automáticas', () => {
     expect(account.getByText('Dias de atraso da régua: 1 e 5.')).toBeTruthy();
     expect(account.getByText('30 dias: 12 enviadas · 9 lidas · 3 com resposta · 1 com falha')).toBeTruthy();
     expect(account.getByRole('link', { name: /Criar o modelo orvya_welcome/ }).getAttribute('href')).toBe('/superadmin/integrations/whatsapp?tab=templates');
-    fireEvent.click(account.getByRole('button', { name: 'Ver a mensagem' }));
+    fireEvent.click(account.getAllByRole('button', { name: 'Ver a mensagem' })[0]);
     expect(await dialog.findByLabelText('Prévia da mensagem no WhatsApp')).toBeTruthy();
     expect(within(dialog.getByRole('region', { name: 'Relacionamento e marketing' })).getByText(/A Meta cobra cada mensagem de Marketing/)).toBeTruthy();
     expect(dialog.getByText('Aceites no app').nextSibling?.textContent).toBe('42 números com os avisos da conta · 7 com novidades');

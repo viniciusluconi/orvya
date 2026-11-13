@@ -167,7 +167,7 @@ export function OutreachDrawer({ canEdit, onClose, onOpenConversation }: { canEd
   };
 
   return (
-    <FormModal open placement="drawer" size="large" onClose={onClose} title="Mensagens automáticas" confirmLabel="Salvar" loading={saving} disabled={!canEdit || !form} onConfirm={() => void save()}>
+    <FormModal open placement="drawer" size="medium" onClose={onClose} title="Mensagens automáticas" confirmLabel="Salvar" loading={saving} disabled={!canEdit || !form} onConfirm={() => void save()}>
       {view.isLoading && <Spinner />}
       {view.isError && <Banner tone="danger">{errorMessage(view.error)}</Banner>}
       {v && form && status && (

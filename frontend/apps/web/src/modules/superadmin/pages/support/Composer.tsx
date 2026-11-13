@@ -233,7 +233,9 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       )}
 
       <input ref={picker} type="file" className="hidden" accept={accept} aria-hidden tabIndex={-1} onChange={(e) => { const file = e.target.files?.[0]; if (file) attach(file); e.target.value = ''; }} />
-      {/* Borda (e não ring): o foco dentro da caixa tira as sombras (global.css), e o erro precisa continuar visível. */}
+      {/* Borda (e não ring): o foco dentro da caixa tira as sombras (global.css), e o erro precisa continuar visível. O campo
+          não tem contorno próprio: o outline-none é importante porque o contorno global de :focus-visible fica fora das
+          camadas do Tailwind e venceria, desenhando um quadrado dentro da caixa arredondada. */}
       <div className={cn('flex items-end gap-1 rounded-[24px] border bg-card px-2 py-1.5 shadow-sm', problem ? 'border-destructive' : 'border-transparent')}>
         <button type="button" data-attach-toggle aria-label="Anexar" title="Anexar" aria-expanded={menuOpen}
           onClick={() => { setMenuOpen((v) => !v); setEmojiOpen(false); }}
@@ -260,7 +262,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
           onChange={(e) => change(e.target.value)}
           onKeyDown={onKeyDown}
           onPaste={(e) => { const file = e.clipboardData?.files?.[0]; if (!file) return; e.preventDefault(); attach(file); }}
-          className="max-h-36 min-h-9 min-w-0 flex-1 resize-none border-0 bg-transparent px-2 py-2 text-sm leading-5 text-foreground outline-none [field-sizing:content] placeholder:text-muted-foreground"
+          className="max-h-36 min-h-9 min-w-0 flex-1 resize-none border-0 bg-transparent px-2 py-2 text-sm leading-5 text-foreground outline-none! [field-sizing:content] placeholder:text-muted-foreground"
         />
         <button type="submit" aria-label="Enviar" disabled={!text.trim() || busy === 'send'}
           className={cn('flex size-9 shrink-0 items-center justify-center rounded-full transition-colors', text.trim() ? 'bg-button-primary text-primary-foreground hover:bg-button-primary-hover' : 'text-muted-foreground')}>
