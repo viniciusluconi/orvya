@@ -32,7 +32,7 @@ export const invoiceBillingTypeLabel = (invoiceType: string | null | undefined, 
 };
 
 export const SUBSCRIPTION_STATUS_LABEL: Record<string, string> = {
-  TRIAL: 'Trial',
+  TRIAL: 'Teste grátis',
   PENDING_PAYMENT: 'Aguardando pagamento',
   ACTIVE: 'Ativa',
   PAST_DUE: 'Inadimplente',

@@ -26,7 +26,7 @@ final class Schemas
     public const BILLING_TYPE_LABEL = ['PIX' => 'PIX', 'BOLETO' => 'Boleto', 'CREDIT_CARD' => 'Cartão de crédito'];
 
     public const SUBSCRIPTION_STATUS_LABEL = [
-        'TRIAL' => 'Trial', 'PENDING_PAYMENT' => 'Aguardando pagamento', 'ACTIVE' => 'Ativa', 'PAST_DUE' => 'Inadimplente',
+        'TRIAL' => 'Teste grátis', 'PENDING_PAYMENT' => 'Aguardando pagamento', 'ACTIVE' => 'Ativa', 'PAST_DUE' => 'Inadimplente',
         'SUSPENDED' => 'Suspensa', 'CANCELED' => 'Cancelada',
     ];
 

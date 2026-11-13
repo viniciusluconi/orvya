@@ -66,7 +66,7 @@ export function PaymentMethods({
               </span>
               <span
                 id={`${id}-${method.value}-hint`}
-                className={cn('mt-1 block text-xs leading-4', selected ? 'text-foreground/75' : 'text-muted-foreground')}
+                className={cn('mt-1 block text-xs leading-4', selected ? 'text-ink-neutral/75' : 'text-muted-foreground')}
               >
                 {method.hint}
               </span>

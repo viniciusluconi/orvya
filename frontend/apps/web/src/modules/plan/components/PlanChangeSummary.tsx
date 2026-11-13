@@ -24,7 +24,7 @@ export function PlanChangeSummary({ quote }: { quote: PlanChangePreview }) {
           <p className="mt-2 font-semibold">{quote.next.planName}</p>
           <p className="mt-1 text-sm tabular-nums">
             {money(quote.next.price)}
-            <span className="text-foreground/75">/{cycle(quote.next.cycle)}</span>
+            <span className="text-ink-neutral/75">/{cycle(quote.next.cycle)}</span>
           </p>
         </div>
       </div>

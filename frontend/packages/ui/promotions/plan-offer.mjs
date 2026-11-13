@@ -19,8 +19,15 @@ export function planOffer(prices, cycle, now = Date.now()) {
   };
 }
 
-/** Prazo da promoção: `promoEndsAt` é exclusivo, então mostra o último instante válido. */
+/**
+ * Prazo da promoção por extenso, como no site (Pricing.tsx): `promoEndsAt` é exclusivo, então mostra o último minuto
+ * válido, no fuso da oferta; o de São Paulo aparece como "horário de Brasília".
+ */
 export function promotionDeadline(price, timezone = 'America/Sao_Paulo') {
-  if (!price?.promoEndsAt || !Number.isFinite(Date.parse(price.promoEndsAt))) return '';
-  return `Até ${new Date(Date.parse(price.promoEndsAt) - 1).toLocaleString('pt-BR', { timeZone: timezone })} (${timezone}).`;
+  const end = price?.promoEndsAt ? Date.parse(price.promoEndsAt) : NaN;
+  if (!Number.isFinite(end)) return '';
+  const last = new Date(end - 1);
+  const day = last.toLocaleDateString('pt-BR', { timeZone: timezone, day: '2-digit', month: '2-digit', year: 'numeric' });
+  const time = last.toLocaleTimeString('pt-BR', { timeZone: timezone, hour: '2-digit', minute: '2-digit' }).replace(':', 'h');
+  return `Promoção válida até ${day}, às ${time} (${timezone === 'America/Sao_Paulo' ? 'horário de Brasília' : timezone}).`;
 }

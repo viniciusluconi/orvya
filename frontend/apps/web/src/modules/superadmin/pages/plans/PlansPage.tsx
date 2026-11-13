@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Button, PageHeader, Tabs } from '@orvya/ui';
-import { Eye, LayersIcon, PlusIcon, SlidersHorizontalIcon, Tag } from '@orvya/ui/icons';
+import { ExternalLink, Eye, LayersIcon, PlusIcon, SlidersHorizontalIcon, Tag } from '@orvya/ui/icons';
 import { api } from '@/lib/api';
 import { useSaPerms, type AdminPage } from '../../ui';
 import type { PlanAdmin } from '../../billing/shared';
@@ -12,6 +12,7 @@ import { CouponsTab } from './CouponsTab';
 import { AddonsTab } from './AddonsTab';
 import { FunctionsTab } from './PlanFunctions';
 import { PlanFormDrawer } from './PlanFormDrawer';
+import { siteHref } from '@/site/origins';
 
 const TABS = ['plans', 'functions', 'coupons', 'addons'] as const;
 type Tab = (typeof TABS)[number];
@@ -37,6 +38,8 @@ export default function PlansPage() {
         title="Planos"
         actions={<>
           {tab === 'plans' && <Button variant="outline" icon={<Eye />} onClick={() => setPreview(true)}>Ver página de planos</Button>}
+          {/* A página Planos e preços do site lê o mesmo catálogo (planos ativos e públicos, na ordem desta lista). */}
+          {tab === 'plans' && <Button variant="outline" asChild><a href={siteHref('/planos')} target="_blank" rel="noopener noreferrer"><ExternalLink />Abrir no site</a></Button>}
           {perms.canBilling && tab !== 'coupons' && tab !== 'functions' && <Button icon={<PlusIcon />} onClick={() => setEditing('new')}>Novo plano</Button>}
           {perms.canBilling && tab === 'coupons' && <Button icon={<PlusIcon />} onClick={() => setParams((previous) => { const next = new URLSearchParams(previous); next.set('new', 'coupon'); return next; }, { replace: true })}>Novo cupom</Button>}
         </>}

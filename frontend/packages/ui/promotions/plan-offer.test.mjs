@@ -42,7 +42,9 @@ test('promoção expira no limite exclusivo e rejeita datas inválidas', () => {
   assert.equal(planOffer(p, 'MONTHLY', end).total, 100);
   assert.equal(planOffer({ MONTHLY: { ...p.MONTHLY, promoEndsAt: 'invalid' } }, 'MONTHLY', end).total, 100);
 });
-test('prazo mostra o último instante válido no fuso do escritório', () => {
-  assert.equal(promotionDeadline(prices.MONTHLY), 'Até 28/02/2027, 23:59:59 (America/Sao_Paulo).');
+test('prazo mostra o último minuto válido no fuso da oferta, como no site', () => {
+  assert.equal(promotionDeadline(prices.MONTHLY), 'Promoção válida até 28/02/2027, às 23h59 (horário de Brasília).');
+  assert.equal(promotionDeadline(prices.MONTHLY, 'America/Manaus'), 'Promoção válida até 28/02/2027, às 22h59 (America/Manaus).');
   assert.equal(promotionDeadline({ value: '1' }), '');
+  assert.equal(promotionDeadline({ value: '1', promoEndsAt: 'inválida' }), '');
 });

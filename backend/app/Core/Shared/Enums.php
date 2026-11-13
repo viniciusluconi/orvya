@@ -52,7 +52,7 @@ final class Enums
 
     public const VISIBILITY_LABEL = ['PUBLIC' => 'Público', 'PRIVATE' => 'Privado', 'TEAM' => 'Equipe'];
 
-    public const TENANT_STATUS_LABEL = ['TRIAL' => 'Trial', 'ACTIVE' => 'Ativo', 'PAST_DUE' => 'Inadimplente', 'SUSPENDED' => 'Suspenso', 'CANCELED' => 'Cancelado'];
+    public const TENANT_STATUS_LABEL = ['TRIAL' => 'Teste grátis', 'ACTIVE' => 'Ativo', 'PAST_DUE' => 'Inadimplente', 'SUSPENDED' => 'Suspenso', 'CANCELED' => 'Cancelado'];
 
     public const ALERT_CATEGORIES = ['PUBLICATION', 'MOVEMENT', 'LAWSUIT', 'TASK', 'CALENDAR', 'FINANCIAL', 'CUSTOMER_PORTAL', 'INTEGRATION', 'OTHER'];
 
