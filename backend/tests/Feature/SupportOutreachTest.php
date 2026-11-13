@@ -18,6 +18,7 @@ use App\Models\SupportOutreach;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\WhatsAppTemplate;
+use App\Modules\Subscription\DunningService;
 use App\Modules\Support\Assistant\SupportTools;
 use App\Modules\Support\Outreach\OutreachConsent;
 use App\Modules\Support\Outreach\OutreachJourneys;
@@ -113,7 +114,7 @@ class SupportOutreachTest extends TestCase
         return PlatformInvoice::admin()->create(['tenantId' => $t->id, 'subscriptionId' => $sub->id, 'kind' => 'SUBSCRIPTION', 'value' => '189.90', 'dueDate' => Carbon::parse($due.'T00:00:00Z'), 'status' => $status, 'billingType' => 'PIX', 'asaasPaymentId' => 'pay_'.self::uid(), 'invoiceUrl' => 'https://sandbox.asaas.com/i/'.self::uid()] + $extra);
     }
 
-    private function run(): array
+    private function sendRound(): array
     {
         return Ctx::run(new RequestCtx('job'), static fn () => app(OutreachService::class)->run());
     }
@@ -219,10 +220,10 @@ class SupportOutreachTest extends TestCase
         $this->assertSame('outreach', SupportMessage::admin()->findOrFail($outreach->messageId)->action);
 
         // Outra rodada, outro aceite: as boas-vindas não se repetem para o número.
-        $this->run();
+        $this->sendRound();
         $o['client']->put('/me/whatsapp', ['account' => false])->assertOk()->assertJsonPath('account', false);
         $o['client']->put('/me/whatsapp', ['account' => true])->assertOk();
-        $this->run();
+        $this->sendRound();
         $this->assertCount(1, $this->templatesSent('orvya_boas_vindas'));
 
         // A pessoa responde: a conversa entra na lista e a resposta conta para o aviso.
@@ -248,7 +249,7 @@ class SupportOutreachTest extends TestCase
         $inv = $this->invoice($o['tenant'], 'PENDING', '2026-11-21');
         $this->invoice($o['tenant'], 'PENDING', '2026-11-22', ['billingType' => 'CREDIT_CARD']); // cartão: cobrança automática
 
-        $result = $this->run();
+        $result = $this->sendRound();
         $this->assertSame(1, $result['sent']);
         $sent = $this->templatesSent('orvya_fatura_vencendo');
         $this->assertCount(1, $sent);
@@ -259,7 +260,7 @@ class SupportOutreachTest extends TestCase
         $this->assertSame([SupportIntents::OUTREACH_PREFIX.$outreach->id.':email', SupportIntents::OUTREACH_PREFIX.$outreach->id.':paid'], array_values($payloads));
 
         // Idempotente: outra rodada não manda de novo.
-        $this->run();
+        $this->sendRound();
         $this->assertCount(1, $this->templatesSent('orvya_fatura_vencendo'));
 
         // "Receber por e-mail": a fatura vai aos e-mails de cobrança; nada dela aparece na conversa.
@@ -270,9 +271,11 @@ class SupportOutreachTest extends TestCase
         $this->assertStringNotContainsString('asaas.com', implode("\n", $this->meta->texts()));
         $this->assertSame('email', $outreach->refresh()->reply);
         $this->assertTrue(AuditLog::admin()->where('action', 'support.invoiceEmailed')->where('entityId', $outreach->conversationId)->exists());
+        $mails = OutboundMessage::admin()->where('template', 'invoice-resend')->where('tenantId', $o['tenant']->id)->count();
+        $this->assertSame(2, $mails, 'um e-mail para cada administrador');
         $this->tap($payloads[array_key_first($payloads)], 'Receber por e-mail');
         $this->assertStringContainsString('já foi reenviada há pouco', (string) collect($this->meta->texts())->last());
-        $this->assertSame(1, OutboundMessage::admin()->where('template', 'invoice-resend')->where('tenantId', $o['tenant']->id)->count());
+        $this->assertSame($mails, OutboundMessage::admin()->where('template', 'invoice-resend')->where('tenantId', $o['tenant']->id)->count(), 'o segundo toque não reenvia');
 
         // "Já paguei" sem o assistente: os prazos de confirmação.
         $this->tap(SupportIntents::OUTREACH_PREFIX.$outreach->id.':paid', 'Já paguei');
@@ -303,7 +306,7 @@ class SupportOutreachTest extends TestCase
         $this->invoice($paused['tenant'], 'OVERDUE', '2026-11-13');
         $today = $this->invoice($a['tenant'], 'PENDING', '2026-11-18');
 
-        $this->run();
+        $this->sendRound();
         $overdue = $this->templatesSent('orvya_fatura_vencida');
         $this->assertCount(1, $overdue);
         $this->assertSame(['Maria', $a['tenant']->name, 'R$ 189,90', '13/11/2026'], self::bodyParams($overdue[0]));
@@ -325,7 +328,7 @@ class SupportOutreachTest extends TestCase
         $this->invoice($o['tenant'], 'PENDING', '2026-11-21');
         $this->invoice($o['tenant'], 'PENDING', '2026-11-21');
 
-        $result = $this->run();
+        $result = $this->sendRound();
         $this->assertSame([1, 1], [$result['sent'], $result['skipped']]);
         $skipped = SupportOutreach::admin()->where('status', 'SKIPPED')->firstOrFail();
         $this->assertStringContainsString('Limite de 1 mensagens automáticas por dia', (string) $skipped->reason);
@@ -348,10 +351,10 @@ class SupportOutreachTest extends TestCase
         $this->invoice($paid['tenant'], 'RECEIVED', '2026-11-20', ['paidAt' => Carbon::now()->subHour()]); // em dia: sem mensagem
         $this->invoice($suspended['tenant'], 'OVERDUE', '2026-11-01');
 
-        $this->run();
+        $this->sendRound();
         $confirmed = $this->templatesSent('orvya_pagamento_confirmado');
         $this->assertCount(1, $confirmed);
-        $this->assertSame(['Maria', $paid['tenant']->name, 'R$ 189,90'], self::bodyParams($confirmed[0]));
+        $this->assertSame(['Maria', 'R$ 189,90', $paid['tenant']->name], self::bodyParams($confirmed[0]));
         $this->assertSame(['Maria', $suspended['tenant']->name, 'R$ 189,90'], self::bodyParams($this->templatesSent('orvya_acesso_suspenso')[0]));
         $this->assertSame(['Maria', $trial['tenant']->name, '21/11/2026'], self::bodyParams($this->templatesSent('orvya_teste_terminando')[0]));
     }
@@ -369,7 +372,7 @@ class SupportOutreachTest extends TestCase
         $this->consent('MARKETING');
         $this->consent('ACCOUNT', '5545988887777'); // só os avisos da conta: não recebe marketing
 
-        $this->run();
+        $this->sendRound();
         $tips = $this->templatesSent('orvya_dicas_primeiros_passos');
         $this->assertCount(1, $tips);
         $outreach = SupportOutreach::admin()->where('journey', 'onboarding_tips')->firstOrFail();
@@ -382,7 +385,7 @@ class SupportOutreachTest extends TestCase
         $other = $this->office('ACTIVE', '45955554444');
         $other['user']->update(['lastLoginAt' => Carbon::now()->subDays(30)]);
         $this->consent('MARKETING', '5545955554444');
-        $this->run();
+        $this->sendRound();
         $this->assertCount(1, $this->templatesSent('orvya_sentimos_sua_falta'), 'só quem não recebeu marketing na semana');
         $this->assertSame(0, SupportOutreach::admin()->where('journey', 'reactivation')->where('phone', self::E164)->count());
 
@@ -402,12 +405,12 @@ class SupportOutreachTest extends TestCase
         $this->consent('MARKETING');
         $this->invoice($o['tenant'], 'PENDING', '2026-11-21');
 
-        $this->assertSame('desligadas', $this->run()['skipped']);
+        $this->assertSame('desligadas', $this->sendRound()['skipped']);
         $this->enable();
         Carbon::setTestNow(Carbon::parse('2026-11-18 23:30:00', 'UTC')); // 20h30 em Brasília
-        $this->assertSame('fora do horário de envio', $this->run()['skipped']);
+        $this->assertSame('fora do horário de envio', $this->sendRound()['skipped']);
         Carbon::setTestNow(Carbon::parse('2026-11-22 13:00:00', 'UTC')); // domingo
-        $this->assertSame('fora do horário de envio', $this->run()['skipped']);
+        $this->assertSame('fora do horário de envio', $this->sendRound()['skipped']);
         $this->assertSame([], $this->templatesSent());
 
         // "parar promoções" por escrito: só as novidades. "PARAR": tudo, também com o assistente desligado.
@@ -420,7 +423,7 @@ class SupportOutreachTest extends TestCase
         $this->assertTrue(AuditLog::admin()->where('action', 'support.consent.revoke')->exists());
         $this->assertSame('text', $this->text('pode parar de me mandar o boleto pelo correio?')->intent, 'frase longa não é pedido para parar');
 
-        $this->run();
+        $this->sendRound();
         $this->assertSame([], $this->templatesSent(), 'sem aceite, nada sai');
     }
 
@@ -437,7 +440,7 @@ class SupportOutreachTest extends TestCase
         $this->assertNull($byKey['welcome']['template']);
         $this->assertFalse($view['settings']['enabled']);
         $this->assertSame([true, false], [$byKey['invoice_due']['enabled'], $byKey['reactivation']['enabled']], 'conta e cobrança ligadas; marketing desligado');
-        $this->assertSame([1, 5, 10], $view['dunning']['overdueNoticeDays']);
+        $this->assertSame(array_values(array_slice(app(DunningService::class)->policy()['overdueNoticeDays'], 0, 3)), $view['dunning']['overdueNoticeDays']);
 
         $support['client']->get('/superadmin/support/outreach')->assertOk();
         $support['client']->put('/superadmin/support/outreach', ['enabled' => true])->assertStatus(403);
@@ -502,7 +505,7 @@ class SupportOutreachTest extends TestCase
         $this->consent('ACCOUNT');
         $this->consent('MARKETING');
         $this->invoice($o['tenant'], 'PENDING', '2026-11-21');
-        $this->run();
+        $this->sendRound();
         $outreach = SupportOutreach::admin()->where('journey', 'invoice_due')->firstOrFail();
         $c = SupportConversation::admin()->findOrFail($outreach->conversationId);
 

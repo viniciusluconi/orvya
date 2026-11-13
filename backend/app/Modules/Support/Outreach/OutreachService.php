@@ -721,6 +721,7 @@ class OutreachService
 
             return 'Não consegui reenviar a fatura agora. Ela continua disponível em Plano e assinatura, no aplicativo; se preferir, responda aqui para falar com a equipe.';
         }
+
         return 'Pronto: enviamos a fatura para os e-mails de cobrança do escritório. Pode levar alguns minutos para chegar.';
     }
 
