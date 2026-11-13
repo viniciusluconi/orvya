@@ -5,7 +5,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { FeedbackProvider } from '@orvya/ui';
 import { api, ApiError } from '@/lib/api';
 import { routes } from '../routes';
-import { TenantActionModal, type TenantDetail } from './TenantActionModal';
+import { date } from '@/lib/format';
+import { TenantActionModal, type TenantDetail, type TenantModal } from './TenantActionModal';
 
 const clients: QueryClient[] = [];
 afterEach(() => { cleanup(); clients.splice(0).forEach(client => client.clear()); vi.restoreAllMocks(); });
@@ -18,7 +19,7 @@ function Offices() {
   return <p>Lista de escritórios em {location.pathname}{location.search}</p>;
 }
 
-function renderModal(modal: 'delete' | 'edit', tenant: TenantDetail, onClose = vi.fn()) {
+function renderModal(modal: TenantModal, tenant: TenantDetail, onClose = vi.fn()) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   clients.push(client);
   render(<QueryClientProvider client={client}><FeedbackProvider><MemoryRouter initialEntries={['/superadmin/accounts/offices/office']}><Routes>
@@ -64,4 +65,52 @@ it('edita os dados do escritório na gaveta e mostra o erro do identificador já
   fireEvent.click(within(drawer).getByRole('button', { name: 'Salvar alterações' }));
   await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
   expect(patch).toHaveBeenLastCalledWith('/superadmin/tenants/office', expect.objectContaining({ name: 'Silva Advocacia', slug: 'silva-advocacia', email: 'contato@silva.example.test', address: { city: 'Campinas' } }));
+});
+
+const DAY = 86_400_000;
+const inTrial = (endsInDays: number) => ({
+  id: 'office', name: 'Silva Advocacia', status: 'TRIAL', suspendedReason: null, trialEndsAt: new Date(Date.now() + endsInDays * DAY).toISOString(),
+  subscription: { plan: { name: 'Profissional', code: 'PROFISSIONAL' }, cycle: 'MONTHLY' },
+}) as unknown as TenantDetail;
+
+it('estende o teste grátis em andamento somando os dias ao fim atual', async () => {
+  const post = vi.spyOn(api, 'post').mockResolvedValue({});
+  const tenant = inTrial(3);
+  const onClose = renderModal('trial', tenant);
+  const dialog = screen.getByRole('dialog', { name: 'Estender teste grátis · Silva Advocacia' });
+  expect(within(dialog).getByText(/^Em andamento até .* \(3 dias\)$/)).toBeTruthy();
+  expect(within(dialog).getByText('Profissional')).toBeTruthy();
+  fireEvent.click(within(dialog).getByRole('radio', { name: '15 dias' }));
+  expect(within(dialog).getByRole('status').textContent).toBe(`Novo fim do teste: ${date(new Date(new Date(tenant.trialEndsAt!).getTime() + 15 * DAY).toISOString())}.`);
+  expect(within(dialog).getByRole('button', { name: 'Encerrar teste agora' })).toBeTruthy();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Estender teste' }));
+  await waitFor(() => expect(post).toHaveBeenCalledWith('/superadmin/tenants/office/trial-extension', { days: 15, reason: null }));
+  await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+  expect(await screen.findByText('Teste grátis estendido.')).toBeTruthy();
+});
+
+it('renova o teste grátis encerrado contando os dias a partir de hoje', async () => {
+  const post = vi.spyOn(api, 'post').mockResolvedValue({});
+  renderModal('trial', inTrial(-2));
+  const dialog = screen.getByRole('dialog', { name: 'Renovar teste grátis · Silva Advocacia' });
+  expect(within(dialog).getByText(/^Encerrado em /)).toBeTruthy();
+  expect(within(dialog).queryByRole('button', { name: 'Encerrar teste agora' })).toBeNull();
+  expect(within(dialog).getByRole('radiogroup', { name: 'Dias do novo teste' })).toBeTruthy();
+  fireEvent.click(within(dialog).getByRole('radio', { name: 'Outro' }));
+  const days = within(dialog).getByLabelText(/Quantos dias/);
+  fireEvent.change(days, { target: { value: '120' } });
+  expect(within(dialog).getByText('Informe de 1 a 90 dias.')).toBeTruthy();
+  expect(within(dialog).getByRole('button', { name: 'Renovar teste' })).toHaveProperty('disabled', true);
+  fireEvent.change(days, { target: { value: '45' } });
+  expect(within(dialog).getByRole('status').textContent).toBe(`Novo fim do teste: ${date(new Date(Date.now() + 45 * DAY).toISOString())} — o escritório volta a usar normalmente.`);
+  fireEvent.change(within(dialog).getByRole('textbox', { name: 'Motivo' }), { target: { value: 'Pedido do cliente' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Renovar teste' }));
+  await waitFor(() => expect(post).toHaveBeenCalledWith('/superadmin/tenants/office/trial-extension', { days: 45, reason: 'Pedido do cliente' }));
+  expect(await screen.findByText('Teste grátis renovado.')).toBeTruthy();
+});
+
+it('renova também o escritório suspenso pelo fim do teste grátis', () => {
+  renderModal('trial', { ...inTrial(-10), status: 'SUSPENDED', suspendedReason: 'TRIAL_EXPIRED' } as TenantDetail);
+  const dialog = screen.getByRole('dialog', { name: 'Renovar teste grátis · Silva Advocacia' });
+  expect(within(dialog).getByRole('status').textContent).toBe(`Novo fim do teste: ${date(new Date(Date.now() + 7 * DAY).toISOString())} — o escritório volta a usar normalmente.`);
 });

@@ -1708,8 +1708,8 @@ class SubscriptionService
                             $this->lifecycle->transition($t->id, 'ACTIVE', 'TRIAL_FALLBACK');
                         } else {
                             $this->lifecycle->notifyTenantAdmins(
-                                $t->id, 'trial-expired', 'Sua avaliação terminou — Orvya', 'Seu período de avaliação terminou',
-                                '<p>O período de avaliação do escritório <strong>'.$this->lifecycle->esc($t->name).'</strong> terminou.</p><p>Acesse a gestão do plano para conferir as opções de contratação e as condições de acesso. Para esclarecer a conservação dos dados ou solicitar uma exportação, fale com o suporte.</p>',
+                                $t->id, 'trial-expired', 'Seu teste grátis terminou — Orvya', 'Seu teste grátis terminou',
+                                '<p>O teste grátis do escritório <strong>'.$this->lifecycle->esc($t->name).'</strong> terminou.</p><p>Acesse a gestão do plano para conferir as opções de contratação e as condições de acesso. Para esclarecer a conservação dos dados ou solicitar uma exportação, fale com o suporte.</p>',
                                 ['label' => 'Consultar planos', 'url' => $this->lifecycle->planUrl()],
                                 new NotificationTransaction($afterCommit, "trial-expired:{$t->id}:".self::iso($current->trialEndsAt)),
                             );

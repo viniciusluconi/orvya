@@ -9,7 +9,7 @@ export function getTenantActions(t: { status: string; deletedAt?: string | null;
   return {
     edit: can(alive),
     changePlan: commercial(can(alive && !pending && !subscription?.cancelAt && !!(t.subscription ?? t.plan), 'Conclua a contratação pendente ou desfaça o cancelamento antes de trocar o plano.')),
-    trial: commercial(can(alive && (t.status === 'TRIAL' || (t.status === 'SUSPENDED' && t.suspendedReason === 'TRIAL_EXPIRED')), 'Dias de teste só podem ser concedidos durante o teste ou após suspensão por término do teste.')),
+    trial: commercial(can(alive && (t.status === 'TRIAL' || (t.status === 'SUSPENDED' && t.suspendedReason === 'TRIAL_EXPIRED')), 'Só escritórios em teste grátis, ou com o teste grátis encerrado, podem receber mais dias de teste.')),
     suspend: can(alive && ['TRIAL', 'ACTIVE', 'PAST_DUE'].includes(t.status)),
     reactivate: commercial(can(alive && ['SUSPENDED', 'CANCELED'].includes(t.status))),
     cancel: commercial(can(alive && !pending && !subscription?.cancelAt && ['TRIAL', 'ACTIVE', 'PAST_DUE', 'SUSPENDED'].includes(t.status))),

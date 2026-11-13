@@ -534,7 +534,7 @@ class TenantsAdminService
     {
         $t = $this->find($id);
         if ($t->status !== 'TRIAL' || $t->deletedAt) {
-            throw Errors::conflict('INVALID_TENANT_STATE', 'Somente escritórios em trial podem ter o trial encerrado.');
+            throw Errors::conflict('INVALID_TENANT_STATE', 'Somente escritórios em teste grátis podem ter o teste encerrado.');
         }
         $before = $t->trialEndsAt;
         $trialEndsAt = Carbon::now()->subSecond();
@@ -557,11 +557,13 @@ class TenantsAdminService
         $t = $this->find($id);
         $ok = $t->status === 'TRIAL' || ($t->status === 'SUSPENDED' && $t->suspendedReason === 'TRIAL_EXPIRED');
         if (! $ok || $t->deletedAt) {
-            throw Errors::conflict('INVALID_TENANT_STATE', 'Somente escritórios em trial (ou suspensos por fim do trial) podem receber dias de trial.');
+            throw Errors::conflict('INVALID_TENANT_STATE', 'Somente escritórios em teste grátis, ou com o teste grátis encerrado, podem receber mais dias de teste.');
         }
         $status = $t->status;
         $before = $t->trialEndsAt;
-        $base = $before && $before->gt(Carbon::now()) ? $before : Carbon::now();
+        // Em andamento, os dias somam ao fim atual (estender); encerrado, contam a partir de agora (renovar).
+        $running = $status === 'TRIAL' && $before && $before->gt(Carbon::now());
+        $base = $running ? $before : Carbon::now();
         $trialEndsAt = $base->copy()->addDays((int) $input['days']);
         Db::adminTx(function () use ($t, $id, $status, $before, $trialEndsAt, $input) {
             $t->update(['trialEndsAt' => $trialEndsAt]);
@@ -572,7 +574,8 @@ class TenantsAdminService
             $this->audit->log(['action' => 'tenant.trial.extend', 'entity' => 'Tenant', 'entityId' => $id, 'tenantId' => $id, 'before' => ['trialEndsAt' => $before, 'status' => $status], 'after' => ['trialEndsAt' => $trialEndsAt, 'days' => $input['days']], 'reason' => $input['reason'] ?? null]);
         });
         try {
-            $this->lifecycle->notifyTenantAdmins($id, 'trial-extended', 'Seu período de teste foi estendido — Orvya', 'Período de teste estendido', '<p>A avaliação do escritório <strong>'.MailTemplates::escapeHtml($t->name).'</strong> foi prorrogada até <strong>'.SuperadminUtil::brDate($trialEndsAt).'</strong>.</p><p>Consulte a gestão do plano para conferir as condições da avaliação e as opções de contratação.</p>');
+            $done = $running ? 'estendido' : 'renovado';
+            $this->lifecycle->notifyTenantAdmins($id, 'trial-extended', "Seu teste grátis foi $done — Orvya", 'Teste grátis '.$done, '<p>O teste grátis do escritório <strong>'.MailTemplates::escapeHtml($t->name).'</strong> foi '.$done.' até <strong>'.SuperadminUtil::brDate($trialEndsAt).'</strong>.</p><p>Consulte a gestão do plano para conferir as condições do teste e as opções de contratação.</p>');
         } catch (Throwable $e) {
             Log::warning('Extensão gravada; aviso pendente: '.get_class($e));
         }

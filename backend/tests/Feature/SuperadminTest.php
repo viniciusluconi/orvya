@@ -73,7 +73,7 @@ class SuperadminTest extends TestCase
         $sa = $this->createSuperAdmin();
         $slug = 'escritorio-'.self::uid();
         $email = 'titular-'.self::uid().'@teste.local';
-        $r = $sa['client']->post('/superadmin/tenants', ['name' => 'Oliveira Advocacia', 'slug' => $slug, 'planCode' => 'SMART', 'cycle' => 'MONTHLY', 'initialState' => ['mode' => 'TRIAL', 'trialDays' => 12], 'owner' => ['mode' => 'INVITE', 'name' => 'Carlos Oliveira', 'email' => $email]]);
+        $r = $sa['client']->post('/superadmin/tenants', ['name' => 'Oliveira Advocacia', 'slug' => $slug, 'planCode' => 'PROFISSIONAL', 'cycle' => 'MONTHLY', 'initialState' => ['mode' => 'TRIAL', 'trialDays' => 12], 'owner' => ['mode' => 'INVITE', 'name' => 'Carlos Oliveira', 'email' => $email]]);
         $this->assertSame(201, $r->status(), $r->getContent());
         $this->assertSame('TRIAL', $r->json('status'));
         $this->assertSame($slug, $r->json('slug'));
@@ -82,7 +82,7 @@ class SuperadminTest extends TestCase
         $this->assertGreaterThan(10, FinancialCategory::admin()->where('tenantId', $id)->count());
         $this->assertSame('INVITED', Membership::admin()->where('tenantId', $id)->firstOrFail()->status);
         $this->assertSame(1, OutboundMessage::admin()->where('to', $email)->where('template', 'membership.invite')->count());
-        $dup = $sa['client']->post('/superadmin/tenants', ['name' => 'Outro', 'slug' => $slug, 'planCode' => 'SMART', 'cycle' => 'MONTHLY', 'initialState' => ['mode' => 'COMPLIMENTARY'], 'owner' => ['mode' => 'EXISTING', 'email' => $email]]);
+        $dup = $sa['client']->post('/superadmin/tenants', ['name' => 'Outro', 'slug' => $slug, 'planCode' => 'PROFISSIONAL', 'cycle' => 'MONTHLY', 'initialState' => ['mode' => 'COMPLIMENTARY'], 'owner' => ['mode' => 'EXISTING', 'email' => $email]]);
         $this->assertSame(409, $dup->status());
         $this->assertSame('SLUG_TAKEN', $dup->json('error.code'));
         $this->assertSame(1, AuditLog::admin()->where('action', 'tenant.create')->where('entityId', $id)->count());
@@ -93,7 +93,7 @@ class SuperadminTest extends TestCase
         $sa = $this->createSuperAdmin();
         $t = $this->createTenantWithOwner();
         $id = $t['tenant']->id;
-        Subscription::admin()->firstOrCreate(['tenantId' => $id], ['planId' => Plan::admin()->where('code', 'SMART')->value('id'), 'cycle' => 'MONTHLY', 'status' => 'TRIAL']);
+        Subscription::admin()->firstOrCreate(['tenantId' => $id], ['planId' => Plan::admin()->where('code', 'PROFISSIONAL')->value('id'), 'cycle' => 'MONTHLY', 'status' => 'TRIAL']);
         $this->assertSame('INVALID_TENANT_STATE', $sa['client']->post("/superadmin/tenants/$id/trial-extension", ['days' => 5])->json('error.code'));
         $ends = Carbon::now()->addDays(3)->startOfSecond();
         Tenant::admin()->where('id', $id)->update(['status' => 'TRIAL', 'trialEndsAt' => $ends]);
@@ -104,6 +104,26 @@ class SuperadminTest extends TestCase
         $this->assertSame(200, $lim->status(), $lim->getContent());
         $this->assertSame(8, $lim->json('effectiveLimits.maxUsers'));
         $this->assertSame('CUSTOM', $sa['client']->get("/superadmin/tenants/$id")->json('limitSources.maxUsers'));
+        $this->assertSame('Seu teste grátis foi estendido — Orvya', OutboundMessage::admin()->where('tenantId', $id)->where('template', 'trial-extended')->value('subject'));
+    }
+
+    public function test_renova_teste_gratis_encerrado_contando_de_hoje(): void
+    {
+        $sa = $this->createSuperAdmin();
+        $t = $this->createTenantWithOwner();
+        $id = $t['tenant']->id;
+        Subscription::admin()->firstOrCreate(['tenantId' => $id], ['planId' => Plan::admin()->where('code', 'PROFISSIONAL')->value('id'), 'cycle' => 'MONTHLY', 'status' => 'TRIAL']);
+        Tenant::admin()->where('id', $id)->update(['status' => 'TRIAL', 'trialEndsAt' => Carbon::now()->subDays(4)]);
+        $this->assertSame('TENANT_READ_ONLY', $t['client']->post('/contacts', ['name' => 'x-'.self::uid()])->json('error.code'));
+        $now = time();
+        $r = $sa['client']->post("/superadmin/tenants/$id/trial-extension", ['days' => 10, 'reason' => 'Nova rodada de testes']);
+        $this->assertSame(200, $r->status(), $r->getContent());
+        $this->assertSame('TRIAL', $r->json('status'));
+        // Encerrado, os dias contam a partir de agora (e não do fim antigo) e o escritório volta a gravar.
+        $this->assertEqualsWithDelta($now + 10 * 86400, Carbon::parse($r->json('trialEndsAt'))->getTimestamp(), 5);
+        $this->assertEqualsWithDelta($now + 10 * 86400, Subscription::admin()->where('tenantId', $id)->firstOrFail()->currentPeriodEnd->getTimestamp(), 5);
+        $t['client']->post('/contacts', ['kind' => 'PERSON', 'name' => 'Depois da renovação'])->assertStatus(201);
+        $this->assertSame('Seu teste grátis foi renovado — Orvya', OutboundMessage::admin()->where('tenantId', $id)->where('template', 'trial-extended')->value('subject'));
     }
 
     public function test_suspender_bloqueia_somente_leitura_e_reativa(): void
@@ -111,7 +131,7 @@ class SuperadminTest extends TestCase
         $sa = $this->createSuperAdmin();
         $t = $this->createTenantWithOwner();
         $id = $t['tenant']->id;
-        Subscription::admin()->create(['tenantId' => $id, 'planId' => Plan::admin()->where('code', 'SMART')->value('id'), 'cycle' => 'MONTHLY', 'status' => 'ACTIVE']);
+        Subscription::admin()->create(['tenantId' => $id, 'planId' => Plan::admin()->where('code', 'PROFISSIONAL')->value('id'), 'cycle' => 'MONTHLY', 'status' => 'ACTIVE']);
         $col = $this->addMember($id, 'COLLABORATOR');
         $s = $sa['client']->post("/superadmin/tenants/$id/suspend", ['reason' => 'ABUSE', 'detail' => 'Uso indevido', 'notify' => true]);
         $this->assertSame(200, $s->status(), $s->getContent());

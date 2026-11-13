@@ -16,11 +16,26 @@ export function usePlanOptions() {
   };
 }
 
+type TrialInfo = { status: string; trialEndsAt?: string | null; suspendedReason?: string | null };
+
+/**
+ * Teste grátis do escritório: em andamento (até o fim) ou encerrado — em teste com a data vencida (somente consulta) ou
+ * suspenso pelo fim do teste. Nos dois casos, novos dias de teste podem ser concedidos (o servidor aplica a mesma regra).
+ */
+export function trialState(t: TrialInfo): 'running' | 'finished' | null {
+  if (t.status === 'SUSPENDED' && t.suspendedReason === 'TRIAL_EXPIRED') return 'finished';
+  if (t.status !== 'TRIAL') return null;
+  return t.trialEndsAt && new Date(t.trialEndsAt) <= new Date() ? 'finished' : 'running';
+}
+
+/** Rótulo da ação de teste grátis: estender o que está em andamento ou renovar o que já terminou. */
+export const trialActionLabel = (t: TrialInfo) => (trialState(t) === 'finished' ? 'Renovar teste grátis' : 'Estender teste grátis');
+
 export function TenantStatusBadge({ t }: { t: { status: string; deletedAt?: string | null; purgedAt?: string | null; trialEndsAt?: string | null } }) {
   if (t.deletedAt) return <StatusBadge status="DELETED" strike label={t.purgedAt ? 'Excluído' : 'Exclusão pendente'} />;
   if (t.status === 'TRIAL') {
-    const expired = !!t.trialEndsAt && new Date(t.trialEndsAt) <= new Date();
-    return <StatusBadge status={expired ? 'OVERDUE' : 'TRIAL'} label={expired ? 'Avaliação encerrada — somente consulta' : 'Em avaliação'} />;
+    const expired = trialState(t) === 'finished';
+    return <StatusBadge status={expired ? 'OVERDUE' : 'TRIAL'} label={expired ? 'Teste grátis encerrado — somente consulta' : 'Em teste grátis'} />;
   }
   return <StatusBadge status={t.status} />;
 }

@@ -3,12 +3,13 @@ import { ChangePlanModal as SharedChangePlanModal } from '../billing/ChangePlanM
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { Button, Checkbox, Field, FormModal, FormRow, MaskedInput, RadioGroup, Select, TextInput, Textarea, useToast, type ToastId } from '@orvya/ui';
+import { Button, Checkbox, DescriptionList, Field, FormModal, FormRow, MaskedInput, RadioGroup, Select, TextInput, Textarea, useToast, type ToastId } from '@orvya/ui';
 import { formatCpfCnpj, SUSPEND_REASON_LABEL } from '@orvya/shared';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { date } from '@/lib/format';
 import { useOperationToast, type AdminPage, type OperationTracking } from '../ui';
 import { CYCLE_OPTIONS } from '../format';
+import { trialActionLabel, trialState } from './tenant';
 
 // Modais das ações sobre o escritório (doc 05 §4.2.4–§4.2.5).
 
@@ -237,37 +238,72 @@ function ChangePlanModal({ t, onClose }: { t: TenantDetail; onClose: () => void 
   return <SharedChangePlanModal endpoint={`/superadmin/tenants/${t.id}/change-plan`} current={{ tenantId: t.id, planCode: t.subscription?.plan.code, cycle: t.subscription?.cycle, customPrice: t.subscription?.customPrice }} onClose={onClose} onDone={() => { void qc.invalidateQueries({ queryKey: ['sa'] }); }} />;
 }
 
+const TRIAL_CHOICES = ['7', '15', '30'];
+const DAY_MS = 86_400_000;
+
+/**
+ * Teste grátis: estende o teste em andamento (os dias somam ao fim atual) ou renova o que já terminou (os dias contam a
+ * partir de hoje, e o escritório volta a usar normalmente). Escolhas rápidas de 7, 15 ou 30 dias, ou outro número até
+ * 90, com a nova data de fim calculada pela mesma regra do servidor. Durante o teste, também é possível encerrá-lo.
+ */
 function TrialModal({ t, onClose }: { t: TenantDetail; onClose: () => void }) {
-  const [days, setDays] = useState('7');
+  const state = trialState(t);
+  const finished = state === 'finished';
+  const [choice, setChoice] = useState('7');
+  const [custom, setCustom] = useState('');
   const [reason, setReason] = useState('');
-  const m = useTenantMutation(() => api.post(`/superadmin/tenants/${t.id}/trial-extension`, { days: Number(days), reason: reason || null }), 'Prorrogando avaliação…', 'Avaliação prorrogada.', onClose);
+  const days = choice === 'other' ? Number(custom) : Number(choice);
+  const valid = Number.isInteger(days) && days >= 1 && days <= 90;
+  const label = trialActionLabel(t);
+  const m = useTenantMutation(() => api.post(`/superadmin/tenants/${t.id}/trial-extension`, { days, reason: reason || null }), finished ? 'Renovando o teste grátis…' : 'Estendendo o teste grátis…', finished ? 'Teste grátis renovado.' : 'Teste grátis estendido.', onClose);
   const [reviewEnd, setReviewEnd] = useState(false);
-  const end = useTenantMutation(() => api.post(`/superadmin/tenants/${t.id}/trial-end`, { reason: reason || null }), 'Encerrando período de teste…', 'Período de teste encerrado. O acesso segue as regras da assinatura.', onClose);
-  if (reviewEnd) return <FormModal open onClose={() => setReviewEnd(false)} title={`Encerrar período de teste de ${t.name}?`} danger confirmLabel="Encerrar período de teste" onConfirm={() => end.mutate(undefined)} loading={end.isPending}>
-    <p className="m-0">O término do teste será antecipado. Administradores podem regularizar a assinatura; o acesso dos demais usuários segue as regras do escritório. Uma oferta gratuita ao fim da avaliação, quando configurada, pode ser aplicada posteriormente.</p>
+  const end = useTenantMutation(() => api.post(`/superadmin/tenants/${t.id}/trial-end`, { reason: reason || null }), 'Encerrando o teste grátis…', 'Teste grátis encerrado. O acesso segue as regras da assinatura.', onClose);
+  if (reviewEnd) return <FormModal open onClose={() => setReviewEnd(false)} title={`Encerrar o teste grátis de ${t.name}?`} danger confirmLabel="Encerrar teste grátis" onConfirm={() => end.mutate(undefined)} loading={end.isPending}>
+    <p className="m-0">O fim do teste é antecipado para agora. Administradores podem contratar um plano; o acesso dos demais usuários segue as regras do escritório.</p>
     <Field label="Motivo"><TextInput value={reason} onChange={(event) => setReason(event.target.value)} /></Field>
   </FormModal>;
+  const current = t.trialEndsAt ? new Date(t.trialEndsAt) : null;
+  // Mesma regra do servidor: em andamento, soma ao fim atual; encerrado, conta a partir de agora.
+  const base = state === 'running' && current ? current : new Date();
+  const nextEnd = valid ? new Date(base.getTime() + days * DAY_MS) : null;
+  const left = current && !finished ? Math.max(0, Math.ceil((current.getTime() - Date.now()) / DAY_MS)) : 0;
   return (
     <FormModal
       open
       onClose={onClose}
-      title="Prorrogar avaliação?"
-      confirmLabel="Conceder"
+      title={`${label} · ${t.name}`}
+      confirmLabel={finished ? 'Renovar teste' : 'Estender teste'}
       onConfirm={() => m.mutate(undefined)}
       loading={m.isPending}
-      disabled={!(Number(days) >= 1 && Number(days) <= 90)}
+      disabled={!valid}
       footerStart={
-        t.status === 'TRIAL' && (
+        state === 'running' && (
           <Button variant="outline" disabled={m.isPending} onClick={() => setReviewEnd(true)}>
-            Encerrar período de teste
+            Encerrar teste agora
           </Button>
         )
       }
     >
-      <p className="m-0">O fim da avaliação atual é {date(t.trialEndsAt) || '—'}. Os dias são somados a partir de hoje ou do fim atual, o que for maior.</p>
-      <Field label="Dias (1–90)" required htmlFor="tr-days">
-        <TextInput id="tr-days" type="number" min={1} max={90} value={days} onChange={(e) => setDays(e.target.value)} style={{ width: 120 }} />
+      <DescriptionList inline divided items={[
+        ['Teste grátis', finished ? <span key="s" className="text-destructive">Encerrado{current ? ` em ${date(current.toISOString())}` : ''}</span> : `Em andamento até ${date(t.trialEndsAt) || '—'} (${left} ${left === 1 ? 'dia' : 'dias'})`],
+        ['Plano do teste', t.subscription ? t.subscription.plan.name : '—'],
+      ]} />
+      <Field label={finished ? 'Dias do novo teste' : 'Dias a mais'} required>
+        <RadioGroup
+          ariaLabel={finished ? 'Dias do novo teste' : 'Dias a mais'}
+          value={choice}
+          onChange={setChoice}
+          options={[...TRIAL_CHOICES.map((value) => ({ value, label: `${value} dias` })), { value: 'other', label: 'Outro' }]}
+        />
       </Field>
+      {choice === 'other' && (
+        <Field label="Quantos dias (1 a 90)" htmlFor="tr-days" error={custom && !valid ? 'Informe de 1 a 90 dias.' : undefined}>
+          <TextInput id="tr-days" type="number" min={1} max={90} value={custom} onChange={(e) => setCustom(e.target.value)} className="w-32" />
+        </Field>
+      )}
+      <p className="m-0 text-sm" role="status">
+        {nextEnd ? <>Novo fim do teste: <strong>{date(nextEnd.toISOString())}</strong>{finished ? ' — o escritório volta a usar normalmente.' : '.'}</> : 'Escolha os dias para ver o novo fim do teste.'}
+      </p>
       <Field label="Motivo" htmlFor="tr-reason">
         <TextInput id="tr-reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
       </Field>

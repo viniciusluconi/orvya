@@ -124,8 +124,8 @@ final class MailTemplates
             'export.done' => ['reason' => 'Você recebeu esta mensagem porque solicitou uma exportação de dados no painel de administração do Orvya.', 'note' => 'A exportação pode conter dados pessoais e informações confidenciais. Baixe em um dispositivo protegido e compartilhe somente com pessoas autorizadas.'] + $office('Sua exportação está pronta para consulta no painel autorizado.'),
             'discontinued.notice' => ['note' => 'Peça a exportação somente pelo canal oficial (suporte@orvya.net). O Orvya não solicita senhas, códigos ou arquivos de certificado por e-mail.'] + $office('Peça a exportação dos registros de recursos descontinuados dentro do prazo.'),
             'tenant-suspended' => $office('Consulte as orientações para regularizar o acesso ao escritório.'),
-            'trial-extended' => $office('Confira a nova data de encerramento da avaliação.'),
-            'trial-expired' => $office('A avaliação terminou. Consulte as opções de contratação.'),
+            'trial-extended' => $office('Confira a nova data de fim do teste grátis.'),
+            'trial-expired' => $office('O teste grátis terminou. Consulte as opções de contratação.'),
             'admin-checkout' => $billing('Confira a cobrança para ativar sua assinatura.'),
             'invoice-created' => $billing('Uma fatura da sua assinatura está disponível.'),
             'invoice-resend' => $billing('Confira o valor e o vencimento antes de pagar.'),
@@ -158,7 +158,7 @@ final class MailTemplates
         return $value;
     }
 
-    /** Código em destaque (sem botão): Outfit, como os números grandes da identidade, sobre Bruma. */
+    /** Código em destaque (sem botão): na fonte dos títulos, como os números grandes da identidade, sobre Bruma. */
     public static function mailCode(string $code): string
     {
         $t = self::theme();
@@ -185,8 +185,8 @@ final class MailTemplates
     /**
      * Template base da identidade visual: um único layout para todos os e-mails. Cada modelo troca só o ícone, os textos
      * e o botão; cabeçalho, segurança e rodapé não mudam. 600 px, HTML tabular com estilos inline (Outlook, Gmail e
-     * telas estreitas), sem fontes remotas nem rastreamento: Outfit nos títulos e Inter nos textos, com Segoe UI,
-     * Helvetica e Arial como reserva. Imagens em PNG 2x, embutidas por Content-ID.
+     * telas estreitas), sem fontes remotas nem rastreamento: Museo Sans quando instalada, com Segoe UI, Helvetica e Arial
+     * como reserva. Imagens em PNG 2x, embutidas por Content-ID.
      *
      * 1. Cabeçalho: logo horizontal de 132 px com link para a plataforma.
      * 2. Destaque sobre Marinho: ícone do modelo, título, frase de apoio e botão principal em Céu com texto Marinho.
