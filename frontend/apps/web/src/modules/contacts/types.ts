@@ -32,6 +32,8 @@ export interface ContactDocuments {
   cnh?: { number?: string | null; category?: string | null; expiresAt?: string | null } | null;
   passport?: { number?: string | null; type?: string | null; issuer?: string | null; authority?: string | null; expiresAt?: string | null } | null;
   reservist?: { number?: string | null; kind?: string | null; category?: string | null } | null;
+  /** Inscrição estadual (pessoa jurídica). */
+  stateRegistration?: string | null;
 }
 
 export interface ContactListItem {

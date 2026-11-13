@@ -81,6 +81,8 @@ export const contactDocumentsSchema = z
     cnh: sub({ number: optStr, category: optStr, expiresAt: optIsoDate }),
     passport: sub({ number: optStr, type: optStr, issuer: optStr, authority: optStr, expiresAt: optIsoDate }),
     reservist: sub({ number: optStr, kind: optStr, category: optStr }),
+    /** Inscrição estadual da pessoa jurídica (variável ${IE_pessoa} dos modelos). */
+    stateRegistration: optStr,
   })
   .partial()
   .default({});

@@ -40,6 +40,17 @@ class ContactsTest extends TestCase
         $this->assertArrayNotHasKey('createdById', $list->json('items.0'));
     }
 
+    public function test_inscricao_estadual_da_pessoa_juridica_e_gravada(): void
+    {
+        ['client' => $c] = $this->createTenantWithOwner();
+        $created = $c->post('/contacts', ['name' => 'Beta Comércio Ltda', 'kind' => 'COMPANY', 'documents' => ['cnpj' => '11.222.333/0001-81', 'stateRegistration' => ' 110.042.490.114 ']]);
+        $created->assertStatus(201);
+        $this->assertSame('110.042.490.114', $created->json('documents.stateRegistration'));
+        $id = $created->json('id');
+        $c->put("/contacts/$id", ['name' => 'Beta Comércio Ltda', 'kind' => 'COMPANY', 'documents' => ['cnpj' => '11222333000181', 'stateRegistration' => '']])->assertOk();
+        $this->assertNull($c->get("/contacts/$id")->json('documents.stateRegistration'));
+    }
+
     public function test_validacao_devolve_field_errors_no_envelope_unico(): void
     {
         ['client' => $c] = $this->createTenantWithOwner();

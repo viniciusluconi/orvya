@@ -20,4 +20,6 @@
 
 ## Pendências
 
-Nenhuma pendência aberta. A exportação no teto de 20.000 contatos (recusa acima com `EXPORT_LIMIT_EXCEEDED`, como o original) passou a ler os contatos em blocos e gravar a planilha em streaming (`Core/Support/XlsxStream`): pico de 13 MB, antes 315 MB (§11 da revisão funcional; `ContactsTest::test_exportacao_no_teto_cabe_com_folga_na_memoria`).
+- **Mesclar contatos não move os envelopes do ODSign (13/11/2026, para decisão).** *Comportamento atual:* `ContactsService::merge` leva para o contato mantido partes de processo, financeiro, documentos, cobranças, cálculos, atendimentos e acessos, mas não `OdsignEnvelope.contactId`: os envelopes do contato mesclado somem da aba **Assinaturas** do contato mantido (continuam no ODSign e na lista de envelopes). *Próximo passo:* o responsável decide se os envelopes acompanham a mesclagem (uma linha no `merge`, com teste) ou ficam com o contato original como registro histórico; a recomendação é movê-los, como os documentos.
+
+Sem outra pendência aberta. A exportação no teto de 20.000 contatos (recusa acima com `EXPORT_LIMIT_EXCEEDED`, como o original) passou a ler os contatos em blocos e gravar a planilha em streaming (`Core/Support/XlsxStream`): pico de 13 MB, antes 315 MB (§11 da revisão funcional; `ContactsTest::test_exportacao_no_teto_cabe_com_folga_na_memoria`).

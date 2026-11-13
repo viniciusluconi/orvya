@@ -23,6 +23,7 @@ import { ContactSignaturesTab } from '@/modules/odsign/ContactSignaturesTab';
 import { useOdsignEnabled } from '@/modules/odsign/api';
 import { ContactChargesTab } from '@/modules/charges/ContactChargesTab';
 import { useContactChargesEnabled } from '@/modules/charges/api';
+import { previewDocument } from '@/modules/documents/openDocument';
 
 const label = (rec: Record<string, string>, v?: string | null) => (v ? rec[v] ?? v : null);
 const join = (...v: (string | null | undefined)[]) => v.filter(Boolean).join(' · ') || null;
@@ -186,6 +187,7 @@ function DataTab({ c }: { c: Contact }) {
     : [
         ['Nome fantasia', c.nickname],
         ['CNPJ', docLabel(d)],
+        ['Inscrição estadual', d.stateRegistration],
         ['Atividade econômica', c.economicActivity],
         ['Código', c.code],
         ['Origem', c.origin],
@@ -269,6 +271,13 @@ const AddBar = ({ onAdd, label }: { onAdd: () => void; label: string }) => (
 interface DocRow { id: string; kind: string; description: string; fileName: string | null; url: string | null; createdAt: string; responsibleName: string | null }
 function DocumentsTab({ id, onAdd }: { id: string; onAdd: () => void }) {
   const q = useRelated<DocRow>(id, 'documents');
+  const toast = useToast();
+  // Mesmo comportamento da aba Documentos do processo: PDF abre em nova aba; os demais arquivos são baixados.
+  const open = (r: DocRow) =>
+    void toast.promise(previewDocument(r), {
+      loading: 'Abrindo documento…',
+      success: (result) => ((result as { status?: string } | undefined)?.status === 'opened' ? 'Documento aberto em uma nova aba.' : 'Documento baixado.'),
+    }).catch(() => undefined);
   return (
     <>
       <AddBar onAdd={onAdd} label="Adicionar documento" />
@@ -288,7 +297,7 @@ function DocumentsTab({ id, onAdd }: { id: string; onAdd: () => void }) {
               <Icon name="open_in_new" />
             </IconButton>
           ) : (
-            <IconButton label="Abrir documento" variant="ghost" onClick={() => window.open(`/app/documents?open=${r.id}`, '_self')} size="icon-sm">
+            <IconButton label="Abrir documento" variant="ghost" onClick={() => open(r)} size="icon-sm">
               <Icon name="open_in_new" />
             </IconButton>
           )

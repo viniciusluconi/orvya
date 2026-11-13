@@ -4,6 +4,8 @@ namespace App\Modules\Documents;
 
 use App\Core\Context\Ctx;
 use App\Core\Errors\Errors;
+use App\Core\Shared\Enums;
+use App\Core\Shared\Matters;
 use App\Core\Shared\Money;
 use App\Core\Shared\Validators;
 use App\Core\Support\Js;
@@ -18,6 +20,7 @@ use App\Models\Team;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Modules\Activities\ActivityUtils;
+use App\Modules\Contacts\Schemas as ContactSchemas;
 use Illuminate\Support\Carbon;
 
 /** Valores das variáveis dos modelos .docx: adaptação dos dados aos cadastros e permissões (docx-values.ts). */
@@ -125,7 +128,7 @@ final class DocxValues
             $set([
                 'Nome_pessoa' => $person->name,
                 'Nome_fantasia_pessoa' => $person->nickname,
-                'Tratamento_pessoa' => $person->treatment,
+                'Tratamento_pessoa' => ContactSchemas::CONTACT_TREATMENT_LABEL[$person->treatment ?? ''] ?? $person->treatment,
                 'Data_nasc_pessoa' => self::date($person->birthDate),
                 'Estado_civil_pessoa' => self::CIVIL[$person->maritalStatus ?? ''] ?? $person->maritalStatus,
                 'Nacionalidade_pessoa' => $person->nationality,
@@ -151,7 +154,8 @@ final class DocxValues
                 'RG_pessoa' => $doc('rg'),
                 'CTPS_pessoa' => $doc('ctps'),
                 'PIS_pessoa' => $doc('pis'),
-                'Titulo_eleitor_pessoa' => $doc('voterId'),
+                // O cadastro grava o título em `voter.number`; `voterId` era a chave antiga, que o formulário nunca gravou.
+                'Titulo_eleitor_pessoa' => Js::truthy($doc('voter')) ? $doc('voter') : $doc('voterId'),
                 'CNH_pessoa' => $doc('cnh'),
                 'IE_pessoa' => $doc('stateRegistration'),
             ]);
@@ -165,13 +169,17 @@ final class DocxValues
             $court = Js::truthy($matter->courtId) ? Court::admin()->find($matter->courtId) : null;
             $role = StakeholderRole::admin()->where(static fn ($q) => $q->whereNull('tenantId')->orWhere('tenantId', $tenantId))->pluck('name', 'id')->all();
             $roleOf = static fn ($party) => $role[$party->roleId ?? ''] ?? '';
-            $withRole = static fn (string $pattern) => $matter->parties->filter(static fn ($party) => preg_match($pattern, $roleOf($party)))->values();
             $contacts = static fn ($parties) => $parties->map(static fn ($party) => $party->contact->name)->all();
             $roles = static fn ($parties) => array_values(array_unique(array_filter($parties->map($roleOf)->all(), Js::truthy(...))));
-            $active = $withRole('/autor|requerente|reclamante|exequente|impetrante|ativo/iu');
-            $passive = $withRole('/réu|reu|requerido|reclamado|executado|impetrado|passivo/iu');
+            // Polo de cada parte: o escolhido no cadastro ou, sem ele, o da qualificação, com a mesma lista do título do
+            // processo (Matters::matterPartyPole e a função matter_party_pole do banco: Apelante/Apelado, Requerida etc.).
+            $poleOf = static fn ($party) => $party->pole ?? Matters::matterPartyPole($roleOf($party));
+            $inPole = static fn (string $pole) => $matter->parties->filter(static fn ($party) => $poleOf($party) === $pole)->values();
+            $active = $inPole('ACTIVE');
+            $passive = $inPole('PASSIVE');
+            $thirds = $matter->parties->filter(static fn ($party) => $poleOf($party) === 'THIRD' || ($party->pole === null && preg_match('/terceiro|interessado/iu', $roleOf($party))))->values();
             $set([
-                'Ficha_processo' => $matter->recordNumber,
+                'Ficha_processo' => Matters::formatMatterRecordNumber($matter->recordNumber),
                 'Titulo_processo' => $matter->title,
                 'Tipo_processo' => $matter->type === 'LAWSUIT' ? 'Processo' : 'Caso',
                 'Numero_processo' => Js::truthy($matter->cnjNumber) ? Validators::formatCnj($matter->cnjNumber) : '',
@@ -179,7 +187,7 @@ final class DocxValues
                 'Juizo_processo' => $matter->courtDivision,
                 'Classe_processo' => $matter->actionType,
                 'Assunto_processo' => $matter->subject,
-                'Grau_processo' => $matter->instance,
+                'Grau_processo' => Js::truthy($matter->instance) ? (Enums::INSTANCE_LABEL[$matter->instance] ?? $matter->instance) : '',
                 'Valor_causa_processo' => $matter->claimValue === null ? '' : Money::formatBRL($matter->claimValue),
                 'Data_distribuicao_processo' => self::date($matter->distributedAt),
                 'Responsavel_processo' => $owner,
@@ -187,7 +195,7 @@ final class DocxValues
                 'Polo_passivo' => self::names($contacts($passive)),
                 'Qualificacao_polo_ativo' => self::names($roles($active)),
                 'Qualificacao_polo_passivo' => self::names($roles($passive)),
-                'Terceiros_interessados' => self::names($contacts($withRole('/terceiro|interessado/iu'))),
+                'Terceiros_interessados' => self::names($contacts($thirds)),
             ]);
         }
 

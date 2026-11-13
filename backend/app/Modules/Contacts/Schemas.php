@@ -18,6 +18,9 @@ final class Schemas
         'MOBILE_PERSONAL' => 'Celular pessoal', 'PHONE_PERSONAL' => 'Telefone pessoal', 'WHATSAPP' => 'WhatsApp', 'OTHER' => 'Outro',
     ];
 
+    /** Tratamento por extenso (CONTACT_TREATMENT_LABEL de packages/shared/src/schemas/contacts.ts), usado nos modelos. */
+    public const CONTACT_TREATMENT_LABEL = ['SR' => 'Sr.', 'SRA' => 'Sra.', 'DR' => 'Dr.', 'DRA' => 'Dra.', 'EXMO' => 'Exmo.', 'EXMA' => 'Exma.', 'MM' => 'MM.'];
+
     private static function required(): Schema
     {
         return Z::string()->trim()->min(1, 'Obrigatório');
@@ -50,6 +53,8 @@ final class Schemas
             'cnh' => self::sub(['number' => $str, 'category' => $str, 'expiresAt' => $date]),
             'passport' => self::sub(['number' => $str, 'type' => $str, 'issuer' => $str, 'authority' => $str, 'expiresAt' => $date]),
             'reservist' => self::sub(['number' => $str, 'kind' => $str, 'category' => $str]),
+            // Inscrição estadual da pessoa jurídica (variável ${IE_pessoa} dos modelos).
+            'stateRegistration' => $str,
         ])->partial()->default([]);
     }
 

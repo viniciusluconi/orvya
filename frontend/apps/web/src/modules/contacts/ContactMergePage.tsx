@@ -141,7 +141,7 @@ export default function ContactMergePage() {
             loading={merge.isPending}
             onClick={async () => {
               const keep = contacts.find((c) => c.id === keepId);
-              if (await confirm({ title: 'Mesclar contatos', message: `Os ${contacts.length} contatos serão unificados em "${keep?.name}". Esta ação não pode ser desfeita.`, confirmLabel: 'Mesclar', danger: true })) merge.mutate();
+              if (await confirm({ title: 'Mesclar contatos', message: `Os ${contacts.length} contatos serão mesclados em "${keep?.name}". Esta ação não pode ser desfeita.`, confirmLabel: 'Mesclar', danger: true })) merge.mutate();
             }}
           >
             Mesclar contatos

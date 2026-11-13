@@ -17,6 +17,7 @@ import {
 } from '@orvya/shared';
 import { api } from '@/lib/api';
 import { applyApiErrors, fieldError } from '@/lib/forms';
+import { useBackendSince } from '@/lib/lookups';
 import type { Address, Contact } from './types';
 import { SectionIcon, SectionTitle } from './SectionTitle';
 import { ChevronDownIcon, type SemanticIconName } from '@orvya/ui/icons';
@@ -180,6 +181,8 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
   const kind = watch('kind');
   const isDeceased = watch('isDeceased');
   const pf = kind === 'PERSON';
+  // A inscrição estadual só é gravada pela API a partir da 1.1.4; antes dela o campo ficaria sem efeito.
+  const stateRegistration = useBackendSince('1.1.4');
 
   useEffect(() => {
     if (existing.data && !formState.isDirty) {
@@ -327,10 +330,15 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
                 </Field>
                 {profileField}
                 {docField}
+                {stateRegistration && (
+                  <Field label="Inscrição estadual" htmlFor="c-ie" className={COL[3]}>
+                    <TextInput id="c-ie" {...register('documents.stateRegistration')} placeholder="Ou ISENTO" />
+                  </Field>
+                )}
                 <Field label="Atividade econômica" htmlFor="c-cnae" hint="Código CNAE" className={COL[3]}>
                   <TextInput id="c-cnae" {...register('economicActivity')} />
                 </Field>
-                <Field label="Código" htmlFor="c-code" hint="Código interno" className={COL[2]}>
+                <Field label="Código" htmlFor="c-code" hint="Código interno" className={stateRegistration ? COL[3] : COL[2]}>
                   <TextInput id="c-code" {...register('code')} />
                 </Field>
                 <Field label="Origem" htmlFor="c-origin" className={COL[4]}>
