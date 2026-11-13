@@ -1,17 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, MessageSquareText, TriangleAlertIcon } from '@orvya/ui/icons';
+import { ArrowLeft, MessageSquareText } from '@orvya/ui/icons';
 import { loginSchema, loginCodeRequestSchema, loginCodeVerifySchema, type LoginCodeChallenge } from '@orvya/shared';
-import { Button, PasswordInput, useToast } from '@orvya/ui';
-import { Alert, AlertDescription } from '@orvya/ui/shadcn/alert';
-import { Checkbox } from '@orvya/ui/shadcn/checkbox';
-import { Field, FieldError, FieldGroup, FieldLabel, FieldSeparator } from '@orvya/ui/shadcn/field';
-import { Input } from '@orvya/ui/shadcn/input';
+import { Banner, Button, Checkbox, Field, FormStack, PasswordInput, TextInput, useToast } from '@orvya/ui';
+import { FieldError } from '@orvya/ui/shadcn/field';
 import { api, ApiError } from '@/lib/api';
 import { useRefreshMe } from '@/lib/auth';
 import { publicStyles as s, PublicLayout } from '@/layouts/PublicLayout';
 import { GoogleErrorBanner } from '@/components/GoogleSignIn';
 import { GoogleIdentityButton } from '@/components/GoogleIdentityButton';
+import { OrSeparator } from './AccountLayout';
 import { navigationEmail, usePublicSettings } from './publicSettings';
 
 /** Mesmo contrato de destino interno de google-auth.service.ts; as rotas verificam o acesso. */
@@ -112,12 +110,7 @@ export default function LoginPage() {
       setError(e instanceof ApiError ? e.message : 'Não foi possível entrar. Tente novamente.');
     } finally { setBusy(null); }
   };
-  const rememberField = (
-    <Field orientation="horizontal" className="w-auto">
-      <Checkbox id="remember" checked={remember} onCheckedChange={(checked) => setRemember(checked === true)} disabled={!!busy} />
-      <FieldLabel htmlFor="remember" className="font-normal">Manter conectado</FieldLabel>
-    </Field>
-  );
+  const rememberField = <Checkbox id="remember" label="Manter conectado" checked={remember} onCheckedChange={(checked) => setRemember(checked === true)} disabled={!!busy} />;
   // Mesma borda do botão oficial do Google, que fica logo abaixo.
   const providerButton = 'auth-password-button border-(--auth-provider-border) disabled:text-foreground/50 disabled:opacity-100';
   const passwordProblem = invalid.password || error;
@@ -125,24 +118,20 @@ export default function LoginPage() {
   return (
     <PublicLayout below={pub?.signupEnabled ? <>Primeira vez aqui? <Link to="/signup" className={s.link}>Cadastre-se grátis</Link></> : undefined}>
       <h1 className={mode === 'code' ? s.title : 'sr-only'}>{mode === 'code' ? 'Código de acesso' : 'Acessar Orvya'}</h1>
-      {params.get('expired') && <Alert variant="warning"><TriangleAlertIcon /><AlertDescription>Sua sessão expirou. Entre novamente.</AlertDescription></Alert>}
+      {params.get('expired') && <Banner tone="warning">Sua sessão expirou. Entre novamente.</Banner>}
       <GoogleErrorBanner />
       {mode === 'password' ? <>
         <form onSubmit={submitPassword} noValidate aria-label="Entrar no Orvya">
-          <FieldGroup className="gap-5">
-            <Field data-invalid={!!invalid.email || undefined}>
-              <FieldLabel htmlFor="email">E-mail</FieldLabel>
-              <Input ref={emailInput} id="email" type="email" autoComplete="username" placeholder="nome@exemplo.com.br" required value={email} disabled={!!busy}
-                aria-invalid={!!invalid.email || undefined} aria-describedby={invalid.email ? 'email-error' : undefined}
+          <FormStack className="gap-5">
+            <Field htmlFor="email" label="E-mail" error={invalid.email}>
+              <TextInput ref={emailInput} id="email" type="email" autoComplete="username" placeholder="nome@exemplo.com.br" required value={email} disabled={!!busy}
                 onChange={(e) => { setEmail(e.target.value); setError(''); setInvalid((current) => ({ ...current, email: undefined })); }} />
-              {invalid.email && <FieldError id="email-error">{invalid.email}</FieldError>}
             </Field>
-            <Field data-invalid={!!passwordProblem || undefined}>
-              <FieldLabel htmlFor="password">Senha</FieldLabel>
+            <Field htmlFor="password" label="Senha" error={invalid.password}>
+              {/* A recusa da API (e-mail ou senha errados) fica abaixo do formulário, ligada à senha. */}
               <PasswordInput ref={passwordInput} id="password" autoComplete="current-password" autoFocus={!!arrivedEmail} placeholder="Digite sua senha" value={password} disabled={!!busy}
-                aria-invalid={!!passwordProblem || undefined} aria-describedby={invalid.password ? 'password-error' : error ? 'login-error' : undefined}
+                invalid={!!passwordProblem} aria-describedby={!invalid.password && error ? 'login-error' : undefined}
                 onChange={(e) => { setPassword(e.target.value); setError(''); setInvalid((current) => ({ ...current, password: undefined })); }} />
-              {invalid.password && <FieldError id="password-error">{invalid.password}</FieldError>}
             </Field>
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
               {rememberField}
@@ -150,10 +139,10 @@ export default function LoginPage() {
             </div>
             {error && <FieldError id="login-error" role="alert">{error}</FieldError>}
             <Button type="submit" size="lg" block loading={busy === 'password'} disabled={!!busy}>Entrar</Button>
-          </FieldGroup>
+          </FormStack>
         </form>
         {(smsEnabled || googleEnabled) && <>
-          <FieldSeparator className="my-0">OU</FieldSeparator>
+          <OrSeparator />
           <div className="flex flex-col gap-3">
             {smsEnabled && <Button size="lg" variant="outline" block className={providerButton} icon={<MessageSquareText />} loading={busy === 'sms'} disabled={!!busy} onClick={() => void sendCode()}>Receber código por SMS</Button>}
             {googleEnabled && <GoogleIdentityButton next={params.get('next') || '/app'} remember={remember} />}
@@ -162,15 +151,13 @@ export default function LoginPage() {
       </> : <>
         <p className={s.text}>Se a conta tiver celular confirmado, enviamos um código de seis dígitos por SMS. Ele vale por 10 minutos e para um único acesso.</p>
         <form onSubmit={submitCode} noValidate aria-label="Entrar com código por SMS">
-          <FieldGroup className="gap-5">
-            <Field>
-              <FieldLabel htmlFor="email">E-mail</FieldLabel>
-              <Input id="email" type="email" autoComplete="username" value={email} readOnly disabled={!!busy} />
+          <FormStack className="gap-5">
+            <Field htmlFor="email" label="E-mail">
+              <TextInput id="email" type="email" autoComplete="username" value={email} readOnly disabled={!!busy} />
             </Field>
-            <Field data-invalid={!!error || undefined}>
-              <FieldLabel htmlFor="code">Código de acesso</FieldLabel>
-              <Input id="code" type="text" inputMode="numeric" autoComplete="one-time-code" autoFocus maxLength={6} placeholder="Digite os seis dígitos" value={code} disabled={!!busy || expired}
-                onChange={(e) => { setCode(e.target.value.replace(/\D/g, '').slice(0, 6)); setError(''); }} aria-invalid={!!error || undefined} aria-describedby="code-help login-error" />
+            <Field htmlFor="code" label="Código de acesso">
+              <TextInput id="code" type="text" inputMode="numeric" autoComplete="one-time-code" autoFocus maxLength={6} placeholder="Digite os seis dígitos" value={code} disabled={!!busy || expired}
+                onChange={(e) => { setCode(e.target.value.replace(/\D/g, '').slice(0, 6)); setError(''); }} invalid={!!error} aria-describedby="code-help login-error" />
             </Field>
             <p id="code-help" className={s.text} role="status">{expired ? 'O código expirou. Solicite um novo código.' : resendIn > 0 ? <>Não recebeu o SMS? Tente reenviar em <strong>{resendIn}s</strong>.</> : 'Não recebeu o SMS? Você já pode solicitar um novo envio.'}</p>
             {rememberField}
@@ -180,7 +167,7 @@ export default function LoginPage() {
               <Button type="submit" size="lg" loading={busy === 'code'} disabled={!!busy || code.length !== 6 || expired}>Entrar</Button>
             </div>
             <Button variant="link" className={s.link} loading={busy === 'sms'} disabled={!!busy || resendIn > 0} onClick={() => void sendCode()}>Reenviar código</Button>
-          </FieldGroup>
+          </FormStack>
         </form>
       </>}
       <p className={s.legal}>Ao entrar você concorda com os <a href="/termos" target="_blank" rel="noreferrer">Termos de Uso</a> e a <a href="/privacidade" target="_blank" rel="noreferrer">Política de Privacidade</a>.</p>

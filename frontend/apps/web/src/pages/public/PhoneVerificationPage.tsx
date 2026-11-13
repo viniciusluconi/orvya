@@ -1,12 +1,9 @@
 import { useRef, useState } from 'react';
 import { mobilePhoneSchema, type PhoneChallenge } from '@orvya/shared';
-import { masks, useToast } from '@orvya/ui';
-import { Button } from '@orvya/ui/shadcn/button';
-import { Spinner } from '@orvya/ui/shadcn/spinner';
+import { Button, Field, MaskedInput, masks, useToast } from '@orvya/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useMe, useRefreshMe, useSignOut } from '@/lib/auth';
 import { publicStyles as s, PublicLayout } from '@/layouts/PublicLayout';
-import { FormField, PhoneInput } from './formParts';
 import { useCodeTimer } from '@/lib/useCodeTimer';
 import { CodeInput } from './SignupSteps';
 
@@ -48,10 +45,10 @@ function PhoneNumberStep({ phone, onPhone, onChallenge }: { phone: string; onPho
     finally { lock.current = false; setBusy(false); }
   }}>
     <p className={s.text}>Para continuar no Orvya, confirme o número do seu celular. Enviaremos um código de seis dígitos por SMS. O celular também poderá ser usado para recuperar sua senha.</p>
-    <FormField id="gate-phone" label="Celular" required error={error || undefined} hint="Com DDD, como (45) 99999-9999.">
-      {(control) => <PhoneInput {...control} autoFocus value={phone} disabled={busy} onChange={(value) => { onPhone(value); setError(''); }} />}
-    </FormField>
-    <Button type="submit" disabled={busy} aria-busy={busy || undefined}>{busy && <Spinner aria-hidden="true" />}Enviar código por SMS</Button>
+    <Field htmlFor="gate-phone" label="Celular" required error={error || undefined} hint="Com DDD, como (45) 99999-9999.">
+      <MaskedInput id="gate-phone" mask="phone" type="tel" autoComplete="tel-national" placeholder="(45) 99999-9999" autoFocus value={phone} disabled={busy} onChange={(value) => { onPhone(value); setError(''); }} />
+    </Field>
+    <Button type="submit" loading={busy}>Enviar código por SMS</Button>
   </form>;
 }
 
@@ -82,7 +79,7 @@ function PhoneCodeStep({ challenge, onChallenge, onEditPhone }: { challenge: Pho
     <CodeInput id="gate-code" hint={expired ? 'O código expirou. Solicite um novo abaixo.' : 'O código é válido por 10 minutos.'} value={code} disabled={busy} onChange={(value) => { setCode(value); setError(''); }} />
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {notice && <p role="status" className="text-sm text-muted-foreground">{notice}</p>}
-    <Button type="submit" disabled={busy || expired} aria-busy={busy || undefined}>{busy && <Spinner aria-hidden="true" />}Confirmar celular</Button>
+    <Button type="submit" loading={busy} disabled={expired}>Confirmar celular</Button>
     {wait > 0 && <p className="text-center text-sm text-muted-foreground">Novo envio disponível em {wait}s.</p>}
     <div className="flex flex-wrap justify-center gap-2">
       <Button type="button" variant="ghost" disabled={busy || wait > 0} onClick={() => void run(async () => {

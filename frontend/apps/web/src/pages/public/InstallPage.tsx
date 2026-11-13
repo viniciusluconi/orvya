@@ -1,23 +1,11 @@
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useSingleFlight } from '@/lib/useSingleFlight';
-import { useId, useState, type ComponentProps, type ReactNode } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { InfoIcon, TriangleAlertIcon } from '@orvya/ui/icons';
-import { masks, PasswordInput, useToast, type ToastId } from '@orvya/ui';
-import { Alert, AlertDescription } from '@orvya/ui/shadcn/alert';
-import { Button } from '@orvya/ui/shadcn/button';
-import { Checkbox } from '@orvya/ui/shadcn/checkbox';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@orvya/ui/shadcn/dialog';
-import { Field, FieldLabel, FieldLegend, FieldSet } from '@orvya/ui/shadcn/field';
-import { Input } from '@orvya/ui/shadcn/input';
-import { NativeSelect, NativeSelectOption } from '@orvya/ui/shadcn/native-select';
-import { Progress } from '@orvya/ui/shadcn/progress';
-import { RadioGroup, RadioGroupItem } from '@orvya/ui/shadcn/radio-group';
-import { Spinner } from '@orvya/ui/shadcn/spinner';
+import { Banner, Button, Checkbox, Field, FormRow, MaskedInput, Modal, PasswordInput, ProgressBar, RadioGroup, Select, TextInput, useToast, type ToastId } from '@orvya/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useRefreshMe } from '@/lib/auth';
 import { publicStyles as s, PublicLayout } from '@/layouts/PublicLayout';
-import { FormField } from './formParts';
 
 // Wizard de instalação (doc 05 §2.2): nada é persistido até "Concluir instalação".
 interface InstallData {
@@ -38,46 +26,11 @@ interface InstallContext {
 }
 
 const STEPS = ['Token', 'Super Admin', 'Escritório', 'Vínculo', 'Configurações', 'Revisão'];
-
-/** Linha de campos lado a lado que empilha no celular. */
-function Row({ cols = 2, children }: { cols?: 2 | 3; children: ReactNode }) {
-  return <div className={cols === 3 ? 'grid gap-4 sm:grid-cols-3' : 'grid gap-4 sm:grid-cols-2'}>{children}</div>;
-}
-
-/** Caixa de seleção controlada com rótulo clicável. */
-function CheckField({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
-  const id = useId();
-  return (
-    <Field orientation="horizontal">
-      <Checkbox id={id} checked={checked} onCheckedChange={(value) => onChange(value === true)} />
-      <FieldLabel htmlFor={id} className="font-normal">{label}</FieldLabel>
-    </Field>
-  );
-}
-
-/** Grupo de opções exclusivas. */
-function RadioField<T extends string>({ value, onChange, options, labelledBy }: { value: T; onChange: (value: T) => void; options: { value: T; label: string }[]; labelledBy?: string }) {
-  const id = useId();
-  return (
-    <RadioGroup value={value} onValueChange={(v) => onChange(v as T)} aria-labelledby={labelledBy} className="flex flex-wrap gap-x-6 gap-y-3">
-      {options.map((o) => (
-        <Field key={o.value} orientation="horizontal" className="w-auto">
-          <RadioGroupItem id={`${id}-${o.value}`} value={o.value} />
-          <FieldLabel htmlFor={`${id}-${o.value}`} className="font-normal">{o.label}</FieldLabel>
-        </Field>
-      ))}
-    </RadioGroup>
-  );
-}
-
-function BusyButton({ busy, children, ...props }: { busy: boolean; children: ReactNode } & ComponentProps<typeof Button>) {
-  return (
-    <Button {...props} disabled={busy || props.disabled} aria-busy={busy || undefined}>
-      {busy && <Spinner aria-hidden="true" />}
-      {children}
-    </Button>
-  );
-}
+const SMTP_SECURITY: { value: InstallData['settings']['smtp']['security']; label: string }[] = [
+  { value: 'STARTTLS', label: 'STARTTLS' },
+  { value: 'TLS', label: 'TLS' },
+  { value: 'NONE', label: 'Nenhuma' },
+];
 
 export default function InstallPage() {
   const navigate = useNavigate();
@@ -180,13 +133,12 @@ export default function InstallPage() {
     } finally { setAsaasBusy(false); }
   });
   const progress = Math.round(((step + 1) / STEPS.length) * 100);
-  const smtpTestButton = <BusyButton size="sm" variant="outline" busy={smtpBusy} onClick={smtpTest}>Enviar e-mail de teste</BusyButton>;
+  const smtpTestButton = <Button variant="outline" loading={smtpBusy} onClick={smtpTest}>Enviar e-mail de teste</Button>;
 
   return (
     <PublicLayout wide>
       <div className="flex flex-col gap-2">
-        {/* O `Progress` do shadcn não repassa `value` ao Radix; os atributos ARIA vão explícitos. */}
-        <Progress value={progress} aria-label="Passos da instalação" aria-valuenow={progress} aria-valuetext={`Etapa ${step + 1} de ${STEPS.length}: ${STEPS[step]}`} />
+        <ProgressBar value={progress} label="Passos da instalação" valueText={`Etapa ${step + 1} de ${STEPS.length}: ${STEPS[step]}`} />
         <p role="status" className="m-0 text-sm text-muted-foreground">Etapa {step + 1} de {STEPS.length}: {STEPS[step]}</p>
       </div>
       <h1 data-slot="install-step-title" className={`${s.title} outline-none`}>{['Instalação do Orvya', 'Super Admin principal', 'Primeiro escritório', 'Vínculo', 'Configurações básicas', 'Revisão'][step]}</h1>
@@ -194,146 +146,125 @@ export default function InstallPage() {
       {step === 0 && (
         <>
           <p className={s.text}>Informe o token de instalação exibido no log do container da API.</p>
-          <FormField id="token" label="Token de instalação" required error={err('token')}>
-            {(control) => <Input type="password" value={token} onChange={(e) => setToken(e.target.value)} {...control} />}
-          </FormField>
+          <Field htmlFor="token" label="Token de instalação" required error={err('token')}>
+            <TextInput id="token" type="password" value={token} onChange={(e) => setToken(e.target.value)} />
+          </Field>
         </>
       )}
 
       {step === 1 && (
         <>
-          <FormField id="a-name" label="Nome" required error={err('name')}>
-            {(control) => <Input value={d.admin.name} onChange={(e) => set('admin', { name: e.target.value })} {...control} />}
-          </FormField>
-          <FormField id="a-email" label="E-mail" required error={err('email')}>
-            {(control) => <Input type="email" value={d.admin.email} onChange={(e) => set('admin', { email: e.target.value })} {...control} />}
-          </FormField>
-          <Row>
-            <FormField id="a-pw" label="Senha" required error={err('password')} hint="Mínimo de 6 caracteres.">
-              {(control) => <PasswordInput autoComplete="new-password" value={d.admin.password} onChange={(e) => set('admin', { password: e.target.value })} {...control} />}
-            </FormField>
-            <FormField id="a-pw2" label="Confirmar senha" required error={err('passwordConfirm')}>
-              {(control) => <PasswordInput autoComplete="new-password" value={d.admin.passwordConfirm} onChange={(e) => set('admin', { passwordConfirm: e.target.value })} {...control} />}
-            </FormField>
-          </Row>
+          <Field htmlFor="a-name" label="Nome" required error={err('name')}>
+            <TextInput id="a-name" value={d.admin.name} onChange={(e) => set('admin', { name: e.target.value })} />
+          </Field>
+          <Field htmlFor="a-email" label="E-mail" required error={err('email')}>
+            <TextInput id="a-email" type="email" value={d.admin.email} onChange={(e) => set('admin', { email: e.target.value })} />
+          </Field>
+          <FormRow>
+            <Field htmlFor="a-pw" label="Senha" required error={err('password')} hint="Mínimo de 6 caracteres.">
+              <PasswordInput id="a-pw" autoComplete="new-password" value={d.admin.password} onChange={(e) => set('admin', { password: e.target.value })} />
+            </Field>
+            <Field htmlFor="a-pw2" label="Confirmar senha" required error={err('passwordConfirm')}>
+              <PasswordInput id="a-pw2" autoComplete="new-password" value={d.admin.passwordConfirm} onChange={(e) => set('admin', { passwordConfirm: e.target.value })} />
+            </Field>
+          </FormRow>
         </>
       )}
 
       {step === 2 && (
         <>
-          <FormField id="t-name" label="Nome do escritório" required error={err('name')}>
-            {(control) => <Input value={d.tenant.name} onChange={(e) => set('tenant', { name: e.target.value })} {...control} />}
-          </FormField>
-          <Row>
-            <FormField id="t-doc" label="CPF/CNPJ" error={err('document')}>
-              {(control) => <Input inputMode="numeric" value={d.tenant.document} onChange={(e) => set('tenant', { document: masks.cpfCnpj(e.target.value) })} {...control} />}
-            </FormField>
-            <FormField id="t-plan" label="Plano" required error={err('planCode')}>
-              {(control) => (
-                <NativeSelect className="w-full" value={d.tenant.planCode} onChange={(e) => set('tenant', { planCode: e.target.value })} {...control}>
-                  {(ctx?.plans ?? []).map((p) => <NativeSelectOption key={p.code} value={p.code}>{p.name}</NativeSelectOption>)}
-                </NativeSelect>
-              )}
-            </FormField>
-          </Row>
-          <FieldSet className="m-0 min-w-0 gap-3 p-0">
-            <FieldLegend variant="label" className="mb-0 p-0">Ciclo</FieldLegend>
-            <RadioField value={d.tenant.cycle} onChange={(v) => set('tenant', { cycle: v })} options={[{ value: 'MONTHLY', label: 'Mensal' }, { value: 'YEARLY', label: 'Anual' }]} />
-          </FieldSet>
-          <CheckField label="Escritório da casa — sem cobrança" checked={d.tenant.complimentary} onChange={(v) => set('tenant', { complimentary: v })} />
+          <Field htmlFor="t-name" label="Nome do escritório" required error={err('name')}>
+            <TextInput id="t-name" value={d.tenant.name} onChange={(e) => set('tenant', { name: e.target.value })} />
+          </Field>
+          <FormRow>
+            <Field htmlFor="t-doc" label="CPF/CNPJ" error={err('document')}>
+              <MaskedInput id="t-doc" mask="cpfCnpj" value={d.tenant.document} onChange={(value) => set('tenant', { document: value })} />
+            </Field>
+            <Field htmlFor="t-plan" label="Plano" required error={err('planCode')}>
+              <Select id="t-plan" value={d.tenant.planCode} onChange={(e) => set('tenant', { planCode: e.target.value })} options={(ctx?.plans ?? []).map((p) => ({ value: p.code, label: p.name }))} />
+            </Field>
+          </FormRow>
+          <Field label="Ciclo">
+            <RadioGroup value={d.tenant.cycle} onChange={(cycle) => set('tenant', { cycle })} options={[{ value: 'MONTHLY', label: 'Mensal' }, { value: 'YEARLY', label: 'Anual' }]} />
+          </Field>
+          <Checkbox label="Escritório da casa — sem cobrança" checked={d.tenant.complimentary} onCheckedChange={(checked) => set('tenant', { complimentary: checked === true })} />
         </>
       )}
 
       {step === 3 && (
         <>
-          <Alert role="note">
-            <InfoIcon />
-            <AlertDescription className="">
-              <p className="m-0">Você será <strong>Coordenador</strong> e <strong>Administrador do sistema</strong> deste escritório e continuará com acesso global de Super Admin.</p>
-            </AlertDescription>
-          </Alert>
-          <CheckField label="Acesso ao módulo financeiro" checked={d.membership.canAccessFinancial} onChange={(v) => set('membership', { canAccessFinancial: v })} />
-          <CheckField label="Acesso aos honorários fora do financeiro" checked={d.membership.canAccessHonoraries} onChange={(v) => set('membership', { canAccessHonoraries: v })} />
+          <Banner tone="info">
+            Você será <strong>Coordenador</strong> e <strong>Administrador do sistema</strong> deste escritório e continuará com acesso global de Super Admin.
+          </Banner>
+          <Checkbox label="Acesso ao módulo financeiro" checked={d.membership.canAccessFinancial} onCheckedChange={(checked) => set('membership', { canAccessFinancial: checked === true })} />
+          <Checkbox label="Acesso aos honorários fora do financeiro" checked={d.membership.canAccessHonoraries} onCheckedChange={(checked) => set('membership', { canAccessHonoraries: checked === true })} />
         </>
       )}
 
       {step === 4 && (
         <>
-          <FormField id="s-url" label="URL do app" required error={err('appUrl')}>
-            {(control) => <Input value={d.settings.appUrl} onChange={(e) => set('settings', { appUrl: e.target.value })} {...control} />}
-          </FormField>
+          <Field htmlFor="s-url" label="URL do app" required error={err('appUrl')}>
+            <TextInput id="s-url" value={d.settings.appUrl} onChange={(e) => set('settings', { appUrl: e.target.value })} />
+          </Field>
           <h2 className="mt-2 mb-0 font-heading text-lg font-semibold">E-mail (SMTP)</h2>
           {ctx?.smtpFromEnv ? (
-            <Alert role="note">
-              <InfoIcon />
-              <AlertDescription className="">
-                <p className="m-0">Definido por variável de ambiente: <strong>{ctx.smtpFromEnv.host}:{ctx.smtpFromEnv.port}</strong> ({ctx.smtpFromEnv.fromEmail}).</p>
-                <div className="mt-2">{smtpTestButton}</div>
-              </AlertDescription>
-            </Alert>
+            <Banner tone="info" action={smtpTestButton}>
+              Definido por variável de ambiente: <strong>{ctx.smtpFromEnv.host}:{ctx.smtpFromEnv.port}</strong> ({ctx.smtpFromEnv.fromEmail}).
+            </Banner>
           ) : (
             <>
-              <CheckField label="Configurar depois" checked={d.settings.smtp.skip} onChange={(v) => smtp({ skip: v })} />
+              <Checkbox label="Configurar depois" checked={d.settings.smtp.skip} onCheckedChange={(checked) => smtp({ skip: checked === true })} />
               {d.settings.smtp.skip ? (
-                <Alert role="note" variant="warning">
-                  <TriangleAlertIcon />
-                  <AlertDescription>Sem SMTP não será possível enviar convites e redefinições de senha.</AlertDescription>
-                </Alert>
+                <Banner tone="warning">Sem SMTP não será possível enviar convites e redefinições de senha.</Banner>
               ) : (
                 <>
-                  <Row cols={3}>
-                    <FormField id="s-smtp-host" label="Servidor" required error={err('smtp.host')}>
-                      {(control) => <Input value={d.settings.smtp.host} onChange={(e) => smtp({ host: e.target.value })} {...control} />}
-                    </FormField>
-                    <FormField id="s-smtp-port" label="Porta" required>
-                      {(control) => <Input type="number" value={d.settings.smtp.port} onChange={(e) => smtp({ port: Number(e.target.value) })} {...control} />}
-                    </FormField>
-                    <FormField id="s-smtp-security" label="Segurança">
-                      {(control) => (
-                        <NativeSelect className="w-full" value={d.settings.smtp.security} onChange={(e) => smtp({ security: e.target.value as InstallData['settings']['smtp']['security'] })} {...control}>
-                          <NativeSelectOption value="STARTTLS">STARTTLS</NativeSelectOption>
-                          <NativeSelectOption value="TLS">TLS</NativeSelectOption>
-                          <NativeSelectOption value="NONE">Nenhuma</NativeSelectOption>
-                        </NativeSelect>
-                      )}
-                    </FormField>
-                  </Row>
-                  <Row>
-                    <FormField id="s-smtp-user" label="Usuário">
-                      {(control) => <Input value={d.settings.smtp.user} onChange={(e) => smtp({ user: e.target.value })} {...control} />}
-                    </FormField>
-                    <FormField id="s-smtp-password" label="Senha">
-                      {(control) => <Input type="password" value={d.settings.smtp.password} onChange={(e) => smtp({ password: e.target.value })} {...control} />}
-                    </FormField>
-                  </Row>
-                  <Row>
-                    <FormField id="s-smtp-from-name" label="Nome do remetente" required>
-                      {(control) => <Input value={d.settings.smtp.fromName} onChange={(e) => smtp({ fromName: e.target.value })} {...control} />}
-                    </FormField>
-                    <FormField id="s-smtp-from-email" label="E-mail do remetente" required error={err('smtp.fromEmail')}>
-                      {(control) => <Input value={d.settings.smtp.fromEmail} onChange={(e) => smtp({ fromEmail: e.target.value })} {...control} />}
-                    </FormField>
-                  </Row>
+                  <FormRow cols={3}>
+                    <Field htmlFor="s-smtp-host" label="Servidor" required error={err('smtp.host')}>
+                      <TextInput id="s-smtp-host" value={d.settings.smtp.host} onChange={(e) => smtp({ host: e.target.value })} />
+                    </Field>
+                    <Field htmlFor="s-smtp-port" label="Porta" required>
+                      <TextInput id="s-smtp-port" type="number" value={d.settings.smtp.port} onChange={(e) => smtp({ port: Number(e.target.value) })} />
+                    </Field>
+                    <Field htmlFor="s-smtp-security" label="Segurança">
+                      <Select id="s-smtp-security" value={d.settings.smtp.security} onChange={(e) => smtp({ security: e.target.value as InstallData['settings']['smtp']['security'] })} options={SMTP_SECURITY} />
+                    </Field>
+                  </FormRow>
+                  <FormRow>
+                    <Field htmlFor="s-smtp-user" label="Usuário">
+                      <TextInput id="s-smtp-user" value={d.settings.smtp.user} onChange={(e) => smtp({ user: e.target.value })} />
+                    </Field>
+                    <Field htmlFor="s-smtp-password" label="Senha">
+                      <TextInput id="s-smtp-password" type="password" value={d.settings.smtp.password} onChange={(e) => smtp({ password: e.target.value })} />
+                    </Field>
+                  </FormRow>
+                  <FormRow>
+                    <Field htmlFor="s-smtp-from-name" label="Nome do remetente" required>
+                      <TextInput id="s-smtp-from-name" value={d.settings.smtp.fromName} onChange={(e) => smtp({ fromName: e.target.value })} />
+                    </Field>
+                    <Field htmlFor="s-smtp-from-email" label="E-mail do remetente" required error={err('smtp.fromEmail')}>
+                      <TextInput id="s-smtp-from-email" value={d.settings.smtp.fromEmail} onChange={(e) => smtp({ fromEmail: e.target.value })} />
+                    </Field>
+                  </FormRow>
                   <div>{smtpTestButton}</div>
                 </>
               )}
             </>
           )}
-          <h2 id="install-asaas" className="mt-2 mb-0 font-heading text-lg font-semibold">Cobrança da plataforma — Asaas (opcional)</h2>
-          <RadioField
-            labelledBy="install-asaas"
+          <h2 className="mt-2 mb-0 font-heading text-lg font-semibold">Cobrança da plataforma — Asaas (opcional)</h2>
+          <RadioGroup
+            ariaLabel="Cobrança da plataforma — Asaas"
             value={d.settings.asaas.environment}
-            onChange={(v) => asaas({ environment: v })}
+            onChange={(environment) => asaas({ environment })}
             options={[{ value: 'NONE', label: 'Não configurar agora' }, { value: 'SANDBOX', label: 'Sandbox' }, { value: 'PRODUCTION', label: 'Produção' }]}
           />
           {d.settings.asaas.environment !== 'NONE' && (
             <>
-              <FormField id="s-asaas-key" label="Chave de API" required={!ctx?.asaasFromEnv} error={err('asaas.apiKey')} hint={ctx?.asaasFromEnv ? 'Definida por variável de ambiente.' : undefined}>
-                {(control) => <Input type="password" value={d.settings.asaas.apiKey} disabled={!!ctx?.asaasFromEnv} onChange={(e) => asaas({ apiKey: e.target.value })} {...control} />}
-              </FormField>
-              <CheckField label="Registrar webhook automaticamente" checked={d.settings.asaas.registerWebhook} onChange={(v) => asaas({ registerWebhook: v })} />
+              <Field htmlFor="s-asaas-key" label="Chave de API" required={!ctx?.asaasFromEnv} error={err('asaas.apiKey')} hint={ctx?.asaasFromEnv ? 'Definida por variável de ambiente.' : undefined}>
+                <TextInput id="s-asaas-key" type="password" value={d.settings.asaas.apiKey} disabled={!!ctx?.asaasFromEnv} onChange={(e) => asaas({ apiKey: e.target.value })} />
+              </Field>
+              <Checkbox label="Registrar webhook automaticamente" checked={d.settings.asaas.registerWebhook} onCheckedChange={(checked) => asaas({ registerWebhook: checked === true })} />
               <div>
-                <BusyButton size="sm" variant="outline" busy={asaasBusy} onClick={asaasTest}>Testar conexão</BusyButton>
+                <Button variant="outline" loading={asaasBusy} onClick={asaasTest}>Testar conexão</Button>
               </div>
             </>
           )}
@@ -343,7 +274,7 @@ export default function InstallPage() {
       {step === 5 && (
         <div className="rounded-lg bg-muted p-4">
           <dl className="m-0 grid grid-cols-1 gap-x-4 gap-y-2 text-sm sm:grid-cols-[180px_1fr]">
-            <dt className="text-muted-foreground">Super Admin <Button size="sm" variant="link" className="" onClick={() => setStep(1)}>Editar</Button></dt>
+            <dt className="text-muted-foreground">Super Admin <Button variant="link" onClick={() => setStep(1)}>Editar</Button></dt>
             <dd className="m-0">{d.admin.name} ({d.admin.email})</dd>
             <dt className="text-muted-foreground">Escritório</dt>
             <dd className="m-0">{d.tenant.name} — plano {d.tenant.planCode} ({d.tenant.cycle === 'MONTHLY' ? 'mensal' : 'anual'}){d.tenant.complimentary ? ', sem cobrança' : ', em teste'}</dd>
@@ -364,18 +295,14 @@ export default function InstallPage() {
           Voltar
         </Button>
         {step < 5 ? (
-          <BusyButton busy={busy} onClick={next}>Continuar</BusyButton>
+          <Button loading={busy} onClick={next}>Continuar</Button>
         ) : (
-          <BusyButton busy={busy} onClick={complete}>Concluir instalação</BusyButton>
+          <Button loading={busy} onClick={complete}>Concluir instalação</Button>
         )}
       </div>
-      <Dialog open={!!smtpError} onOpenChange={(open) => { if (!open) setSmtpError(null); }}>
-        <DialogContent aria-describedby={undefined} className="sm:max-w-[560px]">
-          <DialogHeader><DialogTitle className="text-destructive">Falha no teste de SMTP</DialogTitle></DialogHeader>
-          <p className="m-0 text-sm [overflow-wrap:anywhere]">{smtpError}</p>
-          <DialogFooter><Button onClick={() => setSmtpError(null)}>Entendi</Button></DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <Modal open={!!smtpError} onClose={() => setSmtpError(null)} title="Falha no teste de SMTP" width={560} footer={<Button onClick={() => setSmtpError(null)}>Entendi</Button>}>
+        <p className="m-0 text-sm [overflow-wrap:anywhere]">{smtpError}</p>
+      </Modal>
     </PublicLayout>
   );
 }

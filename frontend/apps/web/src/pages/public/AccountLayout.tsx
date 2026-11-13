@@ -1,8 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { CircleAlertIcon } from '@orvya/ui/icons';
 import { HEADER_LOGO_WIDTH, Logo } from '@orvya/ui';
-import { Alert, AlertDescription } from '@orvya/ui/shadcn/alert';
 import { FieldSeparator } from '@orvya/ui/shadcn/field';
 import { cn } from '@orvya/ui/lib/utils';
 import { PublicVersion } from '@/layouts/PublicLayout';
@@ -56,17 +54,7 @@ export function StepCount({ current, total }: { current: number; total: number }
   );
 }
 
-/** Separador "OU" entre a forma principal e as alternativas, como no login. */
+/** Separador "OU" entre a forma principal e as alternativas, o mesmo no login, no cadastro, na senha e no convite. */
 export function OrSeparator() {
   return <FieldSeparator className="my-0">OU</FieldSeparator>;
-}
-
-/** Falha que não pertence a um campo (envio do SMS, limite de tentativas, convite inválido). */
-export function ErrorNotice({ children }: { children: ReactNode }) {
-  return (
-    <Alert role="note" variant="destructive">
-      <CircleAlertIcon />
-      <AlertDescription>{children}</AlertDescription>
-    </Alert>
-  );
 }

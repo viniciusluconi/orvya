@@ -101,7 +101,7 @@ export function AuthProvider({ children, fallback }: { children: ReactNode; fall
   }, [data, dataUpdatedAt, isFetching]);
   useEffect(() => sessionContext.listen(() => { void qc.invalidateQueries({ queryKey: ME_KEY }); }), [qc]);
   if (isLoading) return <Spinner className="min-h-svh" />;
-  if (isError && !data) return <ErrorState title="Não foi possível verificar sua sessão." description="Confira a conexão e tente novamente." onRetry={() => void refetch()} />;
+  if (isError && !data) return <div className="flex min-h-svh items-center justify-center p-6"><ErrorState className="max-w-[var(--size-empty-copy-w)]" title="Não foi possível verificar sua sessão." description="Confira a conexão e tente novamente." onRetry={() => void refetch()} /></div>;
   if (!data) { setTimeZone(null); return <>{fallback}</>; }
   setTimeZone(data.preferences?.timezone);
   return <AuthCtx.Provider value={data}><CalendarTimeZone.Provider value={data.preferences?.timezone || 'America/Sao_Paulo'}><div className={notice ? 'hidden' : 'contents'} inert={!!notice}>{children}</div>

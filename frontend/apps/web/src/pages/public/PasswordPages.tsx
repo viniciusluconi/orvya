@@ -6,36 +6,20 @@ import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import { ArrowRight, Mail, MessageSquareText } from '@orvya/ui/icons';
 import { email as emailSchema, type PasswordResetChallenge, type PasswordResetChannel } from '@orvya/shared';
-import { Button as AppButton, PasswordInput, useToast } from '@orvya/ui';
-import { Alert, AlertDescription } from '@orvya/ui/shadcn/alert';
-import { Button } from '@orvya/ui/shadcn/button';
-import { FieldGroup } from '@orvya/ui/shadcn/field';
-import { Input } from '@orvya/ui/shadcn/input';
-import { Spinner } from '@orvya/ui/shadcn/spinner';
+import { Banner, Button as AppButton, Field, FormStack, PasswordInput, Spinner, TextInput, useToast } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useRefreshMe } from '@/lib/auth';
 import { applyApiErrors } from '@/lib/forms';
 import { publicStyles as s, PublicLayout } from '@/layouts/PublicLayout';
-import { GoogleButton, GoogleErrorBanner, OrDivider } from '@/components/GoogleSignIn';
-import { FormField } from './formParts';
+import { GoogleButton, GoogleErrorBanner } from '@/components/GoogleSignIn';
 import { useCodeTimer } from '@/lib/useCodeTimer';
-import { accountStyles as a, AccountPage, ErrorNotice, OrSeparator, StepCount } from './AccountLayout';
+import { accountStyles as a, AccountPage, OrSeparator, StepCount } from './AccountLayout';
 import { CodeInput } from './SignupSteps';
 import { navigationEmail, usePublicSettings } from './publicSettings';
 
-/** Botão de envio com indicador de carregamento (mesmo padrão do LoginPage). */
-function SubmitButton({ busy, children }: { busy: boolean; children: string }) {
-  return (
-    <Button type="submit" className="w-full" disabled={busy} aria-busy={busy || undefined}>
-      {busy && <Spinner aria-hidden="true" />}
-      {children}
-    </Button>
-  );
-}
-
 function LoadingPage() {
-  return <PublicLayout><div className="flex items-center justify-center"><Spinner className="size-6" /></div></PublicLayout>;
+  return <PublicLayout><Spinner /></PublicLayout>;
 }
 
 const pwSchema = z.object({ password: z.string().min(6, 'A senha deve ter pelo menos 6 caracteres.'), confirm: z.string() }).refine((v) => v.password === v.confirm, { path: ['confirm'], message: 'As senhas não conferem.' });
@@ -111,9 +95,9 @@ function ForgotRequestStep({ initialEmail, smsEnabled, onRequest }: { initialEma
         {smsEnabled ? 'Informe o e-mail da sua conta e escolha onde receber o código para criar uma nova senha.' : 'Informe o e-mail da sua conta. Enviaremos um código e um link para você criar uma nova senha.'}
       </StepHeading>
       <form noValidate className="flex flex-col gap-5" onSubmit={(event) => { event.preventDefault(); void send('EMAIL'); }}>
-        <FormField id="email" label="E-mail" required error={error}>
-          {(control) => <Input {...control} ref={input} type="email" autoComplete="email" autoFocus placeholder="nome@exemplo.com.br" value={value} disabled={!!busy} onChange={(event) => { setValue(event.target.value); setError(''); }} />}
-        </FormField>
+        <Field htmlFor="email" label="E-mail" required error={error}>
+          <TextInput id="email" ref={input} type="email" autoComplete="email" autoFocus placeholder="nome@exemplo.com.br" value={value} disabled={!!busy} onChange={(event) => { setValue(event.target.value); setError(''); }} />
+        </Field>
         <AppButton type="submit" size="lg" block icon={<Mail />} loading={busy === 'EMAIL'} disabled={!!busy}>Enviar código por e-mail</AppButton>
         {smsEnabled && <>
           <OrSeparator />
@@ -159,14 +143,11 @@ function ResetCodeStep({ request, smsEnabled, code, error, onCode, onRequest, on
   return (
     <AccountPage aside={signInAside}>
       <StepHeading step={2} title="Digite o código" />
-      <Alert>
-        {sms ? <MessageSquareText /> : <Mail />}
-        <AlertDescription>
-          {sms
-            ? <span>Se a conta de <strong className="break-words">{request.email}</strong> tiver celular confirmado, enviamos um código de seis dígitos por SMS. Se não receber em alguns minutos, peça o código por e-mail.</span>
-            : <span>Se <strong className="break-words">{request.email}</strong> estiver cadastrado, enviamos um código de seis dígitos e um link para criar a nova senha. Verifique também a caixa de spam.</span>}
-        </AlertDescription>
-      </Alert>
+      <Banner tone="info" icon={sms ? <MessageSquareText className="size-5 text-primary-text" /> : <Mail className="size-5 text-primary-text" />}>
+        {sms
+          ? <span>Se a conta de <strong className="break-words">{request.email}</strong> tiver celular confirmado, enviamos um código de seis dígitos por SMS. Se não receber em alguns minutos, peça o código por e-mail.</span>
+          : <span>Se <strong className="break-words">{request.email}</strong> estiver cadastrado, enviamos um código de seis dígitos e um link para criar a nova senha. Verifique também a caixa de spam.</span>}
+      </Banner>
       <form noValidate className="flex flex-col gap-5" onSubmit={next}>
         <CodeInput id="reset-code" label="Código" autoFocus error={error || missing || undefined} value={code} disabled={resending}
           hint={expired ? 'O código expirou. Peça um novo abaixo.' : sms ? 'O código é válido por 15 minutos.' : 'O código é válido por 1 hora.'}
@@ -212,12 +193,12 @@ function NewPasswordStep({ request, code, draft, onBack, onCodeRejected }: {
           }
         })}
       >
-        <FormField id="password" label="Nova senha" required error={formState.errors.password?.message} hint="Mínimo de 6 caracteres.">
-          {(controlProps) => <PasswordInput autoComplete="new-password" autoFocus disabled={formState.isSubmitting} {...controlProps} {...register('password')} />}
-        </FormField>
-        <FormField id="confirm" label="Confirmar senha" required error={formState.errors.confirm?.message}>
-          {(controlProps) => <PasswordInput autoComplete="new-password" disabled={formState.isSubmitting} {...controlProps} {...register('confirm')} />}
-        </FormField>
+        <Field htmlFor="password" label="Nova senha" required error={formState.errors.password?.message} hint="Mínimo de 6 caracteres.">
+          <PasswordInput id="password" autoComplete="new-password" autoFocus disabled={formState.isSubmitting} {...register('password')} />
+        </Field>
+        <Field htmlFor="confirm" label="Confirmar senha" required error={formState.errors.confirm?.message}>
+          <PasswordInput id="confirm" autoComplete="new-password" disabled={formState.isSubmitting} {...register('confirm')} />
+        </Field>
         <AppButton type="submit" size="lg" block loading={formState.isSubmitting}>Salvar nova senha</AppButton>
       </form>
       <AppButton variant="link" className={cn(a.textAction, 'self-center')} disabled={formState.isSubmitting} onClick={() => onBack(getValues())}>Voltar ao código</AppButton>
@@ -247,12 +228,12 @@ export function ResetPasswordPage() {
           }
         })}
       >
-        <FormField id="password" label="Nova senha" required error={formState.errors.password?.message} hint="Mínimo de 6 caracteres.">
-          {(control) => <PasswordInput autoComplete="new-password" autoFocus disabled={formState.isSubmitting} {...control} {...register('password')} />}
-        </FormField>
-        <FormField id="confirm" label="Confirmar senha" required error={formState.errors.confirm?.message}>
-          {(control) => <PasswordInput autoComplete="new-password" disabled={formState.isSubmitting} {...control} {...register('confirm')} />}
-        </FormField>
+        <Field htmlFor="password" label="Nova senha" required error={formState.errors.password?.message} hint="Mínimo de 6 caracteres.">
+          <PasswordInput id="password" autoComplete="new-password" autoFocus disabled={formState.isSubmitting} {...register('password')} />
+        </Field>
+        <Field htmlFor="confirm" label="Confirmar senha" required error={formState.errors.confirm?.message}>
+          <PasswordInput id="confirm" autoComplete="new-password" disabled={formState.isSubmitting} {...register('confirm')} />
+        </Field>
         <AppButton type="submit" size="lg" block loading={formState.isSubmitting}>Salvar senha</AppButton>
       </form>
       <p className={a.centerLink}><Link to="/forgot-password">Pedir um novo código</Link></p>
@@ -273,7 +254,7 @@ export function AcceptInvitePage() {
   if (info.error)
     return (
       <PublicLayout below={<Link to="/login">Ir para o login</Link>}>
-        <ErrorNotice>{info.error instanceof ApiError ? info.error.message : 'Convite inválido.'}</ErrorNotice>
+        <Banner tone="danger">{info.error instanceof ApiError ? info.error.message : 'Convite inválido.'}</Banner>
       </PublicLayout>
     );
   return (
@@ -286,7 +267,7 @@ export function AcceptInvitePage() {
       {pub.data?.googleLoginEnabled && (
         <>
           <GoogleButton purpose="INVITE" invite={token} label="Aceitar com Google" />
-          {!info.data!.requiresGoogle && <OrDivider />}
+          {!info.data!.requiresGoogle && <OrSeparator />}
         </>
       )}
       {info.data!.requiresGoogle ? (
@@ -304,20 +285,20 @@ export function AcceptInvitePage() {
             }
           })}
         >
-          <FieldGroup className="gap-5">
-            <FormField id="name" label="Nome" required error={formState.errors.name?.message}>
-              {(control) => <Input {...control} {...register('name')} disabled={info.data!.hasPassword} />}
-            </FormField>
-            <FormField id="password" label="Senha" required error={formState.errors.password?.message}>
-              {(control) => <PasswordInput autoComplete={info.data!.hasPassword ? 'current-password' : 'new-password'} {...control} {...register('password')} />}
-            </FormField>
+          <FormStack className="gap-5">
+            <Field htmlFor="name" label="Nome" required error={formState.errors.name?.message}>
+              <TextInput id="name" {...register('name')} disabled={info.data!.hasPassword} />
+            </Field>
+            <Field htmlFor="password" label="Senha" required error={formState.errors.password?.message}>
+              <PasswordInput id="password" autoComplete={info.data!.hasPassword ? 'current-password' : 'new-password'} {...register('password')} />
+            </Field>
             {!info.data!.hasPassword && (
-              <FormField id="confirm" label="Confirmar senha" required error={formState.errors.confirm?.message}>
-                {(control) => <PasswordInput autoComplete="new-password" {...control} {...register('confirm')} />}
-              </FormField>
+              <Field htmlFor="confirm" label="Confirmar senha" required error={formState.errors.confirm?.message}>
+                <PasswordInput id="confirm" autoComplete="new-password" {...register('confirm')} />
+              </Field>
             )}
-            <SubmitButton busy={formState.isSubmitting}>Aceitar convite</SubmitButton>
-          </FieldGroup>
+            <AppButton type="submit" block loading={formState.isSubmitting}>Aceitar convite</AppButton>
+          </FormStack>
         </form>
       )}
     </PublicLayout>

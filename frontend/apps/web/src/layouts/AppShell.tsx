@@ -9,13 +9,12 @@ import {
   CreditCardIcon, EllipsisIcon, InfoIcon, LifeBuoyIcon, LockIcon, LogOutIcon,
   MessageSquareTextIcon, PlusIcon, ShieldIcon, UserIcon,
 } from '@orvya/ui/icons';
-import { Counter, Icon, HEADER_LOGO_WIDTH, Logo, draftRegistry, useConfirm, useToast } from '@orvya/ui';
+import { Banner, Counter, Icon, HEADER_LOGO_WIDTH, Logo, draftRegistry, useConfirm, useToast } from '@orvya/ui';
 import { useQuery } from '@tanstack/react-query';
 import { BackgroundJobsHost } from '@/components/BackgroundJobsHost';
 import { ScrollJumpButtons } from '@/components/ScrollJumpButtons';
 import { cn } from '@orvya/ui/lib/utils';
 import { ACTIVITY_TYPES } from '@orvya/shared';
-import { Alert, AlertDescription, AlertTitle } from '@orvya/ui/shadcn/alert';
 import { Avatar, AvatarFallback, AvatarImage } from '@orvya/ui/shadcn/avatar';
 import { Button } from '@orvya/ui/shadcn/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@orvya/ui/shadcn/collapsible';
@@ -419,16 +418,11 @@ function TopBanners() {
   return (
     <>
       {me.impersonation && (
-        <Alert role="note" variant="warning" className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="grid min-w-0 flex-[1_1_16rem] gap-1">
-            <AlertTitle className="line-clamp-none">
-              {`Você está acessando "${me.tenant?.name}" como Super Admin${me.impersonation.mode === 'READ_ONLY' ? ' (somente leitura)' : ''}`}
-            </AlertTitle>
-            <AlertDescription className="">
-              Todas as ações são registradas na auditoria. Sessão expira em {dateTime(me.impersonation.endsAt)}.
-            </AlertDescription>
-          </div>
-          <Button
+        <Banner
+          tone="warning"
+          className="mb-4"
+          title={`Você está acessando "${me.tenant?.name}" como Super Admin${me.impersonation.mode === 'READ_ONLY' ? ' (somente leitura)' : ''}`}
+          action={<Button
             size="sm"
             onClick={async () => {
               if (!(await draftRegistry.requestExit(confirm))) return;
@@ -446,19 +440,20 @@ function TopBanners() {
             }}
           >
             Voltar ao painel
-          </Button>
-        </Alert>
+          </Button>}
+        >
+          Todas as ações são registradas na auditoria. Sessão expira em {dateTime(me.impersonation.endsAt)}.
+        </Banner>
       )}
       {me.tenant?.readOnly && !me.impersonation && (
-        <Alert role="note" variant="warning" className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="grid min-w-0 flex-[1_1_16rem] gap-1">
-            <AlertTitle className="line-clamp-none">Escritório em modo somente leitura</AlertTitle>
-            <AlertDescription className="">
-              {me.tenant.status === 'TRIAL' ? 'O período de teste terminou. Contrate um plano para continuar usando o Orvya.' : 'A assinatura está suspensa ou cancelada. Regularize o pagamento para voltar a editar.'}
-            </AlertDescription>
-          </div>
-          <Button size="sm" onClick={() => navigate('/app/plan')}>Regularizar assinatura</Button>
-        </Alert>
+        <Banner
+          tone="warning"
+          className="mb-4"
+          title="Escritório em modo somente leitura"
+          action={<Button size="sm" onClick={() => navigate('/app/plan')}>Regularizar assinatura</Button>}
+        >
+          {me.tenant.status === 'TRIAL' ? 'O período de teste terminou. Contrate um plano para continuar usando o Orvya.' : 'A assinatura está suspensa ou cancelada. Regularize o pagamento para voltar a editar.'}
+        </Banner>
       )}
     </>
   );

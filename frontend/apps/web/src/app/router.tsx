@@ -2,7 +2,7 @@ import { NavigationCoordinator } from './NavigationCoordinator';
 import { RecoveryBoundary } from '@/components/RecoveryBoundary';
 import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { createBrowserRouter, Navigate, Outlet, useLocation, type RouteObject } from 'react-router-dom';
-import { Banner, Button, Spinner, useToast } from '@orvya/ui';
+import { Banner, Button, ErrorState, Spinner, useToast } from '@orvya/ui';
 import { errorMessage } from '@/lib/api';
 import { hasPlatformArea, platformAreasAnyForPage, platformAreasForPage, platformHome } from '@orvya/shared';
 import { AuthProvider, sessionExpired, useMe, useSignOut } from '@/lib/auth';
@@ -56,7 +56,7 @@ const Pw = {
 const S = ({ children }: { children: ReactNode }) => <Suspense fallback={<Spinner className="min-h-svh" />}>{children}</Suspense>;
 
 function RouteError() {
-  return <div role="alert" className="stack"><p>Não foi possível abrir esta página.</p><Button onClick={() => window.location.reload()}>Recarregar aplicativo</Button></div>;
+  return <ErrorState title="Não foi possível abrir esta página." description="Recarregue para tentar novamente; o endereço será mantido." actions={<Button size="sm" onClick={() => window.location.reload()}>Recarregar aplicativo</Button>} />;
 }
 
 function RedirectToLogin() {

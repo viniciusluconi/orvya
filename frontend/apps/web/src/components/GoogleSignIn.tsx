@@ -1,9 +1,7 @@
 import { useRef, useState, type MouseEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { CircleAlertIcon } from '@orvya/ui/icons';
-import { Alert, AlertDescription } from '@orvya/ui/shadcn/alert';
+import { Banner } from '@orvya/ui';
 import { Button } from '@orvya/ui/shadcn/button';
-import { FieldSeparator } from '@orvya/ui/shadcn/field';
 import { cn } from '@orvya/ui/lib/utils';
 import './GoogleSignIn.css';
 
@@ -32,12 +30,7 @@ export const googleErrorMessage = (code: string) => GOOGLE_ERRORS[code] ?? GOOGL
 export function GoogleErrorBanner() {
   const [params] = useSearchParams();
   const code = params.get('erroGoogle');
-  return code ? (
-    <Alert variant="destructive">
-      <CircleAlertIcon />
-      <AlertDescription>{googleErrorMessage(code)}</AlertDescription>
-    </Alert>
-  ) : null;
+  return code ? <Banner tone="danger">{googleErrorMessage(code)}</Banner> : null;
 }
 
 /** Logotipo "G" do Google (cores oficiais), exigido pelas diretrizes de marca do botão. */
@@ -83,11 +76,5 @@ export function GoogleButton({ purpose = 'LOGIN', label = 'Fazer login com o Goo
         <span className="gsi-material-button-contents">{content}</span>
       </span>
     </a>
-  );
-}
-
-export function OrDivider() {
-  return (
-    <FieldSeparator className="my-0">ou</FieldSeparator>
   );
 }

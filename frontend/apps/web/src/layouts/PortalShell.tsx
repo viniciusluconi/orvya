@@ -3,12 +3,10 @@ import { RecoveryBoundary } from '@/components/RecoveryBoundary';
 import { Suspense } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Navigate, NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { ChevronDownIcon, LockIcon, LogOutIcon, UserIcon } from '@orvya/ui/icons';
-import { HEADER_LOGO_WIDTH, Logo, useToast } from '@orvya/ui';
+import { ChevronDownIcon, LogOutIcon, UserIcon } from '@orvya/ui/icons';
+import { EmptyState, HEADER_LOGO_WIDTH, Logo, Spinner, useToast } from '@orvya/ui';
 import { Button } from '@orvya/ui/shadcn/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@orvya/ui/shadcn/dropdown-menu';
-import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@orvya/ui/shadcn/empty';
-import { Spinner } from '@orvya/ui/shadcn/spinner';
 import { api, errorMessage } from '@/lib/api';
 import { useMe, useSignOut } from '@/lib/auth';
 
@@ -35,14 +33,13 @@ export function PortalShell() {
     if (me.user.platformRole !== 'NONE') return <Navigate to="/superadmin" replace />;
     return (
       <main className={MAIN}>
-        <Empty>
-          <EmptyHeader>
-            <EmptyMedia variant="icon"><LockIcon /></EmptyMedia>
-            <EmptyTitle><h1 data-slot="empty-heading" className="m-0 font-heading text-lg font-semibold outline-none">Acesso não disponível</h1></EmptyTitle>
-            <EmptyDescription>Sua conta não possui acesso ativo a um escritório ou ao Portal do Cliente.</EmptyDescription>
-          </EmptyHeader>
-          <EmptyContent><Button onClick={logout}>Sair</Button></EmptyContent>
-        </Empty>
+        <EmptyState
+          level={1}
+          illustration="lock"
+          title="Acesso não disponível"
+          description="Sua conta não possui acesso ativo a um escritório ou ao Portal do Cliente."
+          action={<Button onClick={logout}>Sair</Button>}
+        />
       </main>
     );
   }
@@ -85,7 +82,7 @@ export function PortalShell() {
         </div>
       </header>
       <main className={MAIN} id="conteudo">
-        <Suspense fallback={<Spinner className="mx-auto size-6" />}>
+        <Suspense fallback={<Spinner />}>
           <RecoveryBoundary><Outlet /></RecoveryBoundary>
         </Suspense>
       </main>

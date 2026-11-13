@@ -4,23 +4,22 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
-import { ArrowRight, LogIn, TriangleAlertIcon } from '@orvya/ui/icons';
+import { ArrowRight, LogIn } from '@orvya/ui/icons';
 import { email as emailSchema, googleSignupDetailsSchema, mobilePhoneSchema, signupDetailsSchema } from '@orvya/shared';
-import { Button, masks, PasswordInput } from '@orvya/ui';
-import { Alert, AlertDescription } from '@orvya/ui/shadcn/alert';
-import { Input } from '@orvya/ui/shadcn/input';
-import { Spinner } from '@orvya/ui/shadcn/spinner';
+import { Banner, Button, Field, MaskedInput, masks, PasswordInput, Spinner, TextInput } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useRefreshMe } from '@/lib/auth';
 import { applyApiErrors } from '@/lib/forms';
 import { useCodeTimer } from '@/lib/useCodeTimer';
 import { GoogleButton, GoogleErrorBanner } from '@/components/GoogleSignIn';
-import { accountStyles as a, AccountPage, ErrorNotice, OrSeparator, StepCount } from './AccountLayout';
+import { accountStyles as a, AccountPage, OrSeparator, StepCount } from './AccountLayout';
 import { CodeAside, DetailsAside, SignupStage } from './SignupScene';
 import { CodeInput, readSignupChallenge, saveSignupChallenge, type SignupChallenge } from './SignupSteps';
-import { FormField, PhoneInput } from './formParts';
 import { trialLine, usePublicSettings, type PublicSettings } from './publicSettings';
+
+/** Celular da própria pessoa (cadastro e correção): teclado de telefone, preenchimento automático e o exemplo com DDD. */
+const ownPhone = { type: 'tel', autoComplete: 'tel-national', placeholder: '(45) 99999-9999' } as const;
 
 /** Nome e celular já digitados: voltam preenchidos quando a pessoa retorna à etapa de dados. */
 type Details = { name: string; phone: string };
@@ -110,9 +109,9 @@ function EmailStep({ initial, rejected, settings, onNext }: { initial: string; r
       </div>
       <GoogleErrorBanner />
       <form noValidate onSubmit={submit} aria-label="Começar o cadastro" className="flex flex-col gap-5">
-        <FormField id="signup-email" label="E-mail" required error={error}>
-          {(control) => <Input {...control} ref={input} type="email" autoComplete="email" autoFocus placeholder="nome@exemplo.com.br" value={value} onChange={(event) => { setValue(event.target.value); setError(''); }} />}
-        </FormField>
+        <Field htmlFor="signup-email" label="E-mail" required error={error}>
+          <TextInput id="signup-email" ref={input} type="email" autoComplete="email" autoFocus placeholder="nome@exemplo.com.br" value={value} onChange={(event) => { setValue(event.target.value); setError(''); }} />
+        </Field>
         <Button type="submit" size="lg" block>Começar agora</Button>
       </form>
       {settings.data?.googleLoginEnabled && <>
@@ -181,18 +180,18 @@ function DetailsStep({ email, initial, smsEnabled, offer, onBack, onPending, onE
           }
         })(event).finally(() => { lock.current = false; });
       }}>
-        <FormField id="name" label="Seu nome" required error={formState.errors.name?.message}>
-          {(control) => <Input autoComplete="name" autoFocus disabled={formState.isSubmitting} {...control} {...register('name')} />}
-        </FormField>
+        <Field htmlFor="name" label="Seu nome" required error={formState.errors.name?.message}>
+          <TextInput id="name" autoComplete="name" autoFocus disabled={formState.isSubmitting} {...register('name')} />
+        </Field>
         <Controller control={control} name="phone" render={({ field, fieldState }) => (
-          <FormField id="phone" label="Celular" required hint={phoneHint(smsEnabled)} error={fieldState.error?.message}>
-            {(controlProps) => <PhoneInput {...controlProps} ref={field.ref} name={field.name} onBlur={field.onBlur} value={field.value} disabled={formState.isSubmitting} onChange={field.onChange} />}
-          </FormField>
+          <Field htmlFor="phone" label="Celular" required hint={phoneHint(smsEnabled)} error={fieldState.error?.message}>
+            <MaskedInput id="phone" mask="phone" {...ownPhone} ref={field.ref} name={field.name} onBlur={field.onBlur} value={field.value ?? ''} disabled={formState.isSubmitting} onChange={field.onChange} />
+          </Field>
         )} />
-        <FormField id="password" label="Crie uma senha" required hint="Mínimo de 6 caracteres." error={formState.errors.password?.message}>
-          {(control) => <PasswordInput autoComplete="new-password" disabled={formState.isSubmitting} {...control} {...register('password')} />}
-        </FormField>
-        {failure && <ErrorNotice>{failure}</ErrorNotice>}
+        <Field htmlFor="password" label="Crie uma senha" required hint="Mínimo de 6 caracteres." error={formState.errors.password?.message}>
+          <PasswordInput id="password" autoComplete="new-password" disabled={formState.isSubmitting} {...register('password')} />
+        </Field>
+        {failure && <Banner tone="danger">{failure}</Banner>}
         <Button type="submit" size="lg" block loading={formState.isSubmitting} iconRight={<ArrowRight />}>Próximo</Button>
       </form>
       <p className={a.note}>E-mail da conta: <strong className="break-words text-foreground">{email}</strong></p>
@@ -260,10 +259,10 @@ function CodeStep({ pending, name, onPending, onRestart }: { pending: SignupChal
       </div>
       <form noValidate className="flex flex-col gap-5" onSubmit={confirm}>
         {editing ? (sms
-          ? <FormField id="signup-phone" label="Celular correto" required>{(control) => <PhoneInput {...control} autoFocus value={phone} disabled={busy} onChange={setPhone} />}</FormField>
-          : <FormField id="signup-email" label="E-mail correto" required>
-            {(control) => <Input {...control} type="email" autoComplete="email" autoFocus value={email} disabled={busy} onChange={(event) => setEmail(event.target.value)} />}
-          </FormField>)
+          ? <Field htmlFor="signup-phone" label="Celular correto" required><MaskedInput id="signup-phone" mask="phone" {...ownPhone} autoFocus value={phone} disabled={busy} onChange={setPhone} /></Field>
+          : <Field htmlFor="signup-email" label="E-mail correto" required>
+            <TextInput id="signup-email" type="email" autoComplete="email" autoFocus value={email} disabled={busy} onChange={(event) => setEmail(event.target.value)} />
+          </Field>)
           : <CodeInput autoFocus hint={expired ? 'O código expirou. Solicite um novo abaixo.' : 'O código vale por 15 minutos.'} value={code} disabled={busy} onChange={(value) => { setCode(value); setError(''); }} />}
         {error && <p role="alert" className="m-0 text-sm text-destructive">{error}</p>}
         {notice && <p role="status" className="m-0 text-sm text-muted-foreground">{notice}</p>}
@@ -298,11 +297,11 @@ function GoogleDetailsStep({ notice, smsEnabled, offer, onPending, onRestart }: 
     resolver: zodResolver(googleSignupDetailsSchema), defaultValues: { name: '', phone: '' },
   });
   useEffect(() => { if (info.data?.name) setValue('name', info.data.name); }, [info.data?.name, setValue]);
-  if (info.isLoading) return <AccountPage><div className="flex justify-center py-10"><Spinner className="size-6" /></div></AccountPage>;
+  if (info.isLoading) return <AccountPage><Spinner /></AccountPage>;
   if (info.error) {
     return (
       <AccountPage aside={signInAside}>
-        <ErrorNotice>{errorMessage(info.error)}</ErrorNotice>
+        <Banner tone="danger">{errorMessage(info.error)}</Banner>
         <Button asChild size="lg" variant="outline" block><Link to="/signup">Voltar ao cadastro</Link></Button>
       </AccountPage>
     );
@@ -326,15 +325,15 @@ function GoogleDetailsStep({ notice, smsEnabled, offer, onPending, onRestart }: 
           } catch (error) { applyApiErrors(error, setError, { error: setFailure }); }
         })(event).finally(() => { lock.current = false; });
       }}>
-        <FormField id="name" label="Seu nome" required error={formState.errors.name?.message}>
-          {(control) => <Input autoComplete="name" disabled={formState.isSubmitting} {...control} {...register('name')} />}
-        </FormField>
+        <Field htmlFor="name" label="Seu nome" required error={formState.errors.name?.message}>
+          <TextInput id="name" autoComplete="name" disabled={formState.isSubmitting} {...register('name')} />
+        </Field>
         <Controller control={control} name="phone" render={({ field, fieldState }) => (
-          <FormField id="phone" label="Celular" required hint={phoneHint(smsEnabled)} error={fieldState.error?.message}>
-            {(controlProps) => <PhoneInput {...controlProps} ref={field.ref} name={field.name} onBlur={field.onBlur} value={field.value} disabled={formState.isSubmitting} onChange={field.onChange} />}
-          </FormField>
+          <Field htmlFor="phone" label="Celular" required hint={phoneHint(smsEnabled)} error={fieldState.error?.message}>
+            <MaskedInput id="phone" mask="phone" {...ownPhone} ref={field.ref} name={field.name} onBlur={field.onBlur} value={field.value ?? ''} disabled={formState.isSubmitting} onChange={field.onChange} />
+          </Field>
         )} />
-        {failure && <ErrorNotice>{failure}</ErrorNotice>}
+        {failure && <Banner tone="danger">{failure}</Banner>}
         <Button type="submit" size="lg" block loading={formState.isSubmitting} iconRight={smsEnabled ? <ArrowRight /> : undefined}>{smsEnabled ? 'Próximo' : 'Criar conta e acessar'}</Button>
       </form>
       <p className={a.note}>E-mail confirmado pelo Google: <strong className="break-words text-foreground">{info.data?.email}</strong></p>
@@ -350,10 +349,7 @@ function SignupClosed() {
   return (
     <AccountPage aside={signInAside}>
       <h1 className={cn(a.title, 'text-center')}>Crie sua conta no Orvya</h1>
-      <Alert variant="warning">
-        <TriangleAlertIcon />
-        <AlertDescription>O cadastro de novos escritórios está indisponível no momento. Tente de novo mais tarde ou fale com o suporte.</AlertDescription>
-      </Alert>
+      <Banner tone="warning">O cadastro de novos escritórios está indisponível no momento. Tente de novo mais tarde ou fale com o suporte.</Banner>
       <Button asChild size="lg" variant="outline" block><Link to="/login">Entrar</Link></Button>
     </AccountPage>
   );
