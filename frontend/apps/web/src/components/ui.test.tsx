@@ -63,14 +63,16 @@ describe('ações e campos de senha compartilhados', () => {
 });
 
 describe('campo de busca', () => {
-  it('fica sempre visível com 240px, sem botão de expandir, nas cores da pesquisa do cabeçalho', () => {
+  it('fica sempre visível com 240px, sem botão de expandir e, como a pesquisa do cabeçalho, sem fundo em nenhum estado', () => {
     const { container } = render(<SearchBox value="" onChange={vi.fn()} inputLabel="Pesquisar registros" />);
     expect(screen.queryByRole('button', { name: 'Pesquisar' })).toBeNull();
     expect(screen.getByRole('textbox', { name: 'Pesquisar registros' })).toBeTruthy();
     expect(container.querySelector('[data-slot="search-box"]')?.classList.contains('w-(--size-search-box-w)')).toBe(true);
     const group = container.querySelector('[data-slot="input-group"]')!;
-    for (const className of ['bg-field', 'dark:bg-field', 'border-input']) expect(group.classList.contains(className)).toBe(true);
-    for (const className of ['bg-border', 'border-border', 'bg-background', 'dark:bg-muted']) expect(group.classList.contains(className)).toBe(false);
+    // Só a borda, em cinza claro, marca a barra: sem fundo em repouso, no hover ou no foco (nem o de campo, nem o do tema escuro).
+    for (const className of ['bg-transparent', 'dark:bg-transparent', 'border-search-border']) expect(group.classList.contains(className)).toBe(true);
+    for (const className of ['bg-field', 'dark:bg-field', 'bg-border', 'border-border', 'border-input', 'bg-background', 'dark:bg-muted']) expect(group.classList.contains(className)).toBe(false);
+    expect([...group.classList].some((className) => /^(hover|focus-within|has-\[.*\]):bg-/.test(className))).toBe(false);
     // Sem termo não há o que limpar.
     expect(screen.queryByRole('button', { name: 'Limpar busca' })).toBeNull();
   });

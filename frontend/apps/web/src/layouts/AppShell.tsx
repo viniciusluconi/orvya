@@ -5,11 +5,11 @@ import { useGlobalNotice } from '@/components/GlobalNoticeBanner';
 import { lazy, Suspense, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
-  BellIcon, BriefcaseIcon, CheckIcon, ChevronDownIcon,
+  BellIcon, BookOpen, BriefcaseIcon, CheckIcon, ChevronDownIcon,
   CreditCardIcon, EllipsisIcon, InfoIcon, LifeBuoyIcon, LockIcon, LogOutIcon,
   MessageSquareTextIcon, PlusIcon, ShieldIcon, UserIcon,
 } from '@orvya/ui/icons';
-import { Banner, Counter, Icon, HEADER_LOGO_WIDTH, Logo, draftRegistry, useConfirm, useToast } from '@orvya/ui';
+import { Banner, Counter, Icon, HEADER_LOGO_OFFSET, HEADER_LOGO_WIDTH, Logo, draftRegistry, useConfirm, useToast } from '@orvya/ui';
 import { useQuery } from '@tanstack/react-query';
 import { BackgroundJobsHost } from '@/components/BackgroundJobsHost';
 import { ScrollJumpButtons } from '@/components/ScrollJumpButtons';
@@ -97,7 +97,7 @@ function HeaderIconButton({ label, className, ...props }: { label: string } & Co
  * no item ativo, preenchidos (`navIcon`). No menu recuado o ícone é o único sinal do destino e sobe para 24 px
  * (--icon-lg), num alvo de 48 × 40 px (sidebar.tsx).
  */
-const navigationButtonClass = 'relative h-auto gap-3 rounded-sm px-3 py-2.5 text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground [&>:is(svg,[data-symbol])]:size-5! group-data-[collapsible=icon]:[&>:is(svg,[data-symbol])]:size-6! data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-primary-text';
+const navigationButtonClass = 'relative h-auto gap-3 rounded-sm px-3 py-2.5 text-sm font-medium text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground [&>:is(svg,[data-symbol])]:size-5! group-data-[collapsible=icon]:[&>:is(svg,[data-symbol])]:size-6! data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-primary-text';
 
 /**
  * Item do ODSign nas cores da marca, como o menu do próprio ODSign: sem fundo em repouso e, no hover e no ativo, o fundo
@@ -126,6 +126,7 @@ function MainNavigation() {
     // Item simples: abre a agenda em lista e fica ativo em qualquer visão da agenda.
     { to: '/app/calendar?view=list', label: 'Agenda', icon: <Icon name={APP_NAV_ICONS.calendar} /> },
     { to: '/app/contacts', label: 'Contatos', icon: <Icon name={APP_NAV_ICONS.contacts} /> },
+    { to: '/app/consultations', label: 'Atendimentos', icon: <Icon name={APP_NAV_ICONS.consultations} /> },
     { to: '/app/matters', label: 'Processos', icon: <Icon name={APP_NAV_ICONS.matters} /> },
     { to: perms.can('financial.access') ? '/app/financial/entries' : '/app/financial/honoraries', label: 'Financeiro', icon: <Icon name={APP_NAV_ICONS.financial} />, hidden: !perms.can('financial.access') && !perms.can('honoraries.access'), match: '/app/financial' },
     { to: '/app/charges', label: 'Cobranças', icon: <Icon name={APP_NAV_ICONS.charges} />, hidden: !perms.can('financial.access') },
@@ -174,7 +175,7 @@ function MainNavigation() {
             <SidebarMenuSub className="mx-0 translate-x-0 border-l-0 px-0">
               {children.map((child) => (
                 <SidebarMenuSubItem key={child.to}>
-                  <SidebarMenuSubButton asChild className="h-auto translate-x-0 rounded-sm py-2 pl-10.5 text-sm hover:bg-sidebar-accent data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-primary-text" isActive={isActive(child, true)}>
+                  <SidebarMenuSubButton asChild className="h-auto translate-x-0 rounded-sm py-2 pl-10.5 text-sm font-medium hover:bg-sidebar-accent data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-primary-text" isActive={isActive(child, true)}>
                     <NavLink to={child.to} className={() => undefined} aria-current={isActive(child, true) ? 'page' : 'false'}>
                       <span>{child.label}</span>
                     </NavLink>
@@ -275,7 +276,7 @@ function Header() {
     <header className={cn("fixed inset-x-0 top-(--shell-top-offset) z-40 flex h-(--shell-header-h) items-center gap-3 max-[400px]:gap-2 border-b border-border bg-background px-4 md:px-6 lg:left-(--shell-sidebar-width) lg:gap-6")}>
       <div className={cn("flex shrink-0 items-center gap-2", sidebarOpen && "lg:hidden")}>
       <ShellMenuTrigger controls="main-navigation" />
-      <NavLink to="/app/workspace" data-slot="logo-link" className={cn("flex h-9 w-20 shrink-0 items-center justify-center sm:w-30", sidebarOpen ? "lg:hidden" : "lg:w-20 lg:translate-y-0.5")} aria-label="Orvya — Área de trabalho">
+      <NavLink to="/app/workspace" data-slot="logo-link" className={cn("flex h-9 w-20 shrink-0 items-center justify-center sm:w-[130px]", HEADER_LOGO_OFFSET, sidebarOpen && "lg:hidden")} aria-label="Orvya — Área de trabalho">
         <Logo width={HEADER_LOGO_WIDTH} />
       </NavLink>
       </div>
@@ -365,6 +366,7 @@ function Header() {
             <DropdownMenuItem onSelect={() => navigate('/app/profile/security')}><LockIcon />Segurança</DropdownMenuItem>
             {perms.can('plan.manage') && <DropdownMenuItem onSelect={() => navigate('/app/plan')}><CreditCardIcon />Plano de uso</DropdownMenuItem>}
             <DropdownMenuItem onSelect={() => navigate('/app/support')}><LifeBuoyIcon />Suporte</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => navigate('/ajuda')}><BookOpen />Central de ajuda</DropdownMenuItem>
             {me.user.platformRole !== 'NONE' && !me.impersonation && <DropdownMenuItem onSelect={() => navigate('/superadmin')}><ShieldIcon />Painel Super Admin</DropdownMenuItem>}
             {me.memberships.length > 1 && (
               <>

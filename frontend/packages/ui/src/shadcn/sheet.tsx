@@ -1,5 +1,6 @@
 import { ModalNavigationProvider, useModalNavigation, useModalPresentation } from '../components/modal-navigation'
 import { focusPanelOnOpen } from '../components/overlays'
+import { slideIn, slideOut } from '../components/drawer-slide'
 import { XIcon } from "@orvya/ui/icons"
 "use client"
 
@@ -58,21 +59,37 @@ function SheetOverlay({
   )
 }
 
+function assignRef<T>(ref: React.Ref<T> | undefined, value: T | null) {
+  if (typeof ref === "function") ref(value)
+  else if (ref) ref.current = value
+}
+
 function SheetContent({
   className,
   children,
   side = "right",
   showCloseButton = true,
+  ref,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
   side?: "top" | "right" | "bottom" | "left"
   showCloseButton?: boolean
 }) {
   const presentation = useModalPresentation()
+  // Gaveta da direita: entra deslizando da direita e sai de volta para ela (`drawer-slide.ts`), sobre a página sem
+  // escurecer. O fundo transparente continua lá para fechar no clique fora e travar a rolagem da página.
+  const right = side === "right"
+  const slideRef = React.useCallback((node: HTMLDivElement | null) => {
+    assignRef(ref, node)
+    if (!node || !right) return
+    slideIn(node)
+    return () => { assignRef(ref, null); slideOut(node) }
+  }, [ref, right])
   return (
     <SheetPortal>
-      <SheetOverlay />
+      <SheetOverlay className={right ? "bg-transparent" : undefined} />
       <SheetPrimitive.Content
+        ref={slideRef}
         data-slot="sheet-content"
         data-side={side}
         className={cn(

@@ -10,7 +10,7 @@ const SECTIONS: Record<string, string> = {
   workflows: 'Workflows', integrations: 'Integrações', odsign: 'ODSign',
 };
 const PAGES: Record<string, string> = {
-  'workspace/lists': 'Gerenciar listas', 'contacts/new': 'Adicionar contato', 'contacts/merge': 'Unificar contatos',
+  'workspace/lists': 'Gerenciar listas', 'contacts/new': 'Adicionar contato', 'contacts/merge': 'Mesclar contatos',
   'matters/new': 'Adicionar processo', 'matters/history': 'Andamentos', 'calculos/novo': 'Adicionar cálculo',
   'documents/new': 'Adicionar documento', 'documents/generate': 'Gerar documento',
   'documents/templates': 'Modelos de documento', 'publications/settings': 'Configurar publicações',
@@ -21,14 +21,15 @@ const PAGES: Record<string, string> = {
   'config/integrations': 'Integrações', 'config/plan': 'Plano e uso',
   'config/templates': 'Modelos de documento', 'config/workflows': 'Workflows',
   'profile/identification': 'Identificação', 'profile/security': 'Segurança', 'profile/preferences': 'Preferências',
-  'profile/notifications': 'Notificações', 'dashboards/strategic': 'Gestão estratégica', 'dashboards/personal': 'Estatísticas pessoais',
+  'profile/notifications': 'Notificações', 'profile/calendar': 'Agenda', 'dashboards/strategic': 'Gestão estratégica', 'dashboards/personal': 'Estatísticas pessoais',
   'dashboards/overview': 'Visão geral', 'dashboards/activities': 'Atividades',
   'dashboards/financial': 'Financeiro', 'lawsuit-search/results': 'Resultados de buscas',
   'odsign/new': 'Configurar envelope', 'odsign/settings': 'Configurações', 'odsign/envelopes': 'Envelopes',
   'integrations/odsign': 'ODSign', 'integrations/cobrancas': 'Cobranças', 'integrations/agenda': 'Agenda no calendário', 'integrations/google': 'Conta Google',
 };
+// Abas no caminho (ficha do contato, financeiro): o nome é o da aba, para não repetir o h1 (o nome do contato).
 const TABS: Record<string, string> = {
-  data: 'Dados', contacts: 'Contatos', activities: 'Atividades', documents: 'Documentos', financial: 'Financeiro',
+  data: 'Cadastro', contacts: 'Contatos', matters: 'Processos', charges: 'Cobranças', notifications: 'Notificações', activities: 'Atividades', documents: 'Documentos', financial: 'Financeiro',
   consultations: 'Atendimentos', history: 'Histórico', notes: 'Registros', values: 'Valores', edit: 'Editar',
   editar: 'Editar', memoria: 'Memória de cálculo', enviado: 'Enviado', tasks: 'Tarefas', events: 'Eventos',
   deadlines: 'Prazos', hearings: 'Audiências', honoraries: 'Honorários', expenses: 'Despesas',
@@ -47,7 +48,9 @@ export function NavigationBreadcrumb() {
     let frame = 0;
     const read = () => {
       frame = 0;
-      const title = [...root.querySelectorAll('h1')].find(node => !node.closest('[role="dialog"], [role="alertdialog"]'))?.textContent?.replace(/\s+/g, ' ').trim();
+      // `data-breadcrumb-skip`: cabeçalho repetido de uma seção (o "Configurações" das abas de outros módulos), que não
+      // nomeia a página atual.
+      const title = [...root.querySelectorAll('h1')].find(node => !node.closest('[role="dialog"], [role="alertdialog"], [data-breadcrumb-skip]'))?.textContent?.replace(/\s+/g, ' ').trim();
       setHeading(previous => {
         const next = title ? normalize(title) : '';
         return previous?.path === pathname && previous.title === next ? previous : { path: pathname, title: next };

@@ -86,7 +86,8 @@ export function SearchBox({
   };
   return (
     <div data-slot="search-box" className={cn('h-9 w-(--size-search-box-w) max-w-full flex-none', className)}>
-      <InputGroup className="bg-field dark:bg-field">
+      {/* Sem fundo em nenhum estado (repouso, hover e foco): só a borda, em cinza claro, marca a barra. */}
+      <InputGroup className="border-search-border bg-transparent dark:bg-transparent">
         <InputGroupAddon>
           <Search className="size-5!" aria-hidden />
         </InputGroupAddon>

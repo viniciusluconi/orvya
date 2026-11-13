@@ -151,7 +151,9 @@ export function RichTextView({ html, className }: { html?: string | null; classN
   return <div data-slot="rich-text-view" className={cn(prose, className)} dangerouslySetInnerHTML={{ __html: html ?? '' }} />;
 }
 
-const fmtSize = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.ceil(n / 1024)} KB`);
+const sizeNumber = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
+/** Tamanho em KB ou MB com vírgula decimal e sem ",0" (25 MB, 2,5 MB). */
+const fmtSize = (n: number) => (n > 1048576 ? `${sizeNumber.format(n / 1048576)} MB` : `${Math.ceil(n / 1024)} KB`);
 
 /** Lista de arquivos com remoção acima da caixa tracejada de arrastar e soltar com botão central de envio (doc 02 §4.2). */
 export function FileDrop({ files, onChange, multiple = true, accept, maxSize, maxFiles, maxTotalSize, label = 'Arraste o arquivo aqui ou clique para carregar', buttonLabel = multiple ? 'Enviar documentos' : 'Enviar documento', hideList = false }: { files: File[]; onChange: (f: File[]) => void; multiple?: boolean; accept?: string; maxSize?: number; maxFiles?: number; maxTotalSize?: number; label?: string; buttonLabel?: string; /** A tela mostra os arquivos na própria lista. */ hideList?: boolean }) {

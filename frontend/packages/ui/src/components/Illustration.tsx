@@ -76,10 +76,14 @@ export function Illustration({ name, size = 160 }: { name: IllustrationName; siz
 }
 
 /**
- * Largura do logotipo nos cabeçalhos (igual em todas as páginas), como na aplicação de produto da identidade visual.
- * O mínimo da marca é 96 px no horizontal e 16 px no símbolo.
+ * Largura do logotipo nos cabeçalhos do site, da central de ajuda, do app, do portal e das telas de acesso (o Super
+ * Admin usa o próprio logo): 130 px, com a altura proporcional (≈ 38 px; o `Logo` calcula pela proporção e nunca
+ * estica). Nos cabeçalhos ele desce 4 px (`HEADER_LOGO_OFFSET`) para alinhar com os itens da barra. O mínimo da marca
+ * é 96 px no horizontal e 16 px no símbolo.
  */
-export const HEADER_LOGO_WIDTH = 104;
+export const HEADER_LOGO_WIDTH = 130;
+/** Deslocamento do logotipo nos cabeçalhos: 4 px para baixo. */
+export const HEADER_LOGO_OFFSET = 'translate-y-[4px]';
 
 /**
  * Versões aprovadas (Identidade visual › Versões): `theme` é o Azul Orvya sobre fundos claros e o negativo (branco) no

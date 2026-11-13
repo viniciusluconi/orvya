@@ -286,7 +286,7 @@ export const Checkbox = forwardRef<
   const id = rest.id ?? autoId;
   const aria = useFieldControl(rest);
   return (
-    <div className={cn('flex items-center gap-2', className)}>
+    <div data-slot="checkbox-field" className={cn('flex items-center gap-2', className)}>
       <CheckboxRoot {...aria} {...rest} aria-labelledby={rest['aria-labelledby'] ?? (label ? undefined : aria['aria-labelledby'])} id={id} ref={ref} disabled={disabled} checked={indeterminate ? 'indeterminate' : checked} />
       {label && <Label htmlFor={id} className="cursor-pointer font-normal leading-snug peer-disabled:cursor-not-allowed peer-disabled:opacity-50">{label}</Label>}
     </div>
@@ -340,6 +340,7 @@ export function RadioGroup<V extends string>({
       onValueChange={(next) => onChange(next as V)}
       disabled={disabled}
       className={cn('flex flex-wrap', vertical ? 'flex-col gap-3' : 'gap-x-6 gap-y-3')}
+      data-layout={vertical ? 'vertical' : 'inline'}
       aria-label={ariaLabel}
       {...aria}
     >
@@ -410,7 +411,7 @@ export function Segmented<V extends string>({
           aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
           disabled={o.disabled}
-          className="segmented-option inline-flex h-full shrink-0 items-center justify-center gap-1.5 rounded-control-md border border-transparent px-2.5 py-1 text-sm font-normal whitespace-nowrap text-foreground/75 transition-all outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-pressed:bg-background aria-pressed:text-foreground dark:text-muted-foreground dark:hover:text-foreground dark:aria-pressed:border-input dark:aria-pressed:bg-input/30 dark:aria-pressed:text-foreground"
+          className="segmented-option inline-flex h-full shrink-0 items-center justify-center gap-1.5 rounded-control-md border border-transparent px-2.5 py-1 text-sm font-normal whitespace-nowrap text-ink-neutral/75 transition-all outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-pressed:bg-background aria-pressed:text-foreground dark:text-muted-foreground dark:hover:text-foreground dark:aria-pressed:border-input dark:aria-pressed:bg-input/30 dark:aria-pressed:text-foreground"
         >
           {o.label}
         </button>

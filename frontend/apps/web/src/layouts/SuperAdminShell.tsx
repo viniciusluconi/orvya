@@ -85,7 +85,7 @@ function NavRow({ item, count = 0, countLabel }: { item: AdminNavItem; count?: n
         asChild
         isActive={active}
         className={cn(
-          'relative h-auto gap-3 rounded-sm px-3 py-2.5 text-sm text-sa-sidebar-foreground transition-colors hover:bg-sa-sidebar-hover hover:text-primary-foreground [&>:is(svg,[data-symbol])]:size-5! group-data-[collapsible=icon]:[&>:is(svg,[data-symbol])]:size-6!',
+          'relative h-auto gap-3 rounded-sm px-3 py-2.5 text-sm font-medium text-sa-sidebar-foreground transition-colors hover:bg-sa-sidebar-hover hover:text-primary-foreground [&>:is(svg,[data-symbol])]:size-5! group-data-[collapsible=icon]:[&>:is(svg,[data-symbol])]:size-6!',
           'data-[active=true]:bg-sa-sidebar-hover data-[active=true]:font-semibold data-[active=true]:text-sa-sidebar-active',
         )}
       >
@@ -156,7 +156,8 @@ function UserMenu() {
 
 /**
  * Shell do painel global: menu lateral simples e escuro com os destinos (sem títulos de seção), cabeçalho com a
- * pesquisa e o menu do usuário, e o título de cada página dentro do conteúdo.
+ * pesquisa e o menu do usuário, e o título de cada página dentro do conteúdo. A página que marca a raiz com
+ * `data-full-bleed` (o Atendimento) ocupa a área toda do conteúdo, sem o espaçamento.
  */
 export function SuperAdminShell() {
   // As cores do menu escuro valem só com o painel montado, inclusive na gaveta do celular (fora deste nó).
@@ -217,7 +218,7 @@ function SuperAdminContent() {
             </SidebarGroupContent>
           </SidebarGroup>
         </ShellSidebar>
-        <SidebarInset id="conteudo" className="min-w-0 bg-background p-4 text-foreground md:p-8">
+        <SidebarInset id="conteudo" className="min-w-0 bg-background p-4 text-foreground md:p-8 has-[>[data-full-bleed]]:p-0">
           <RecoveryBoundary><Outlet /></RecoveryBoundary>
         </SidebarInset>
       </div>
@@ -232,7 +233,7 @@ function SidebarFooterInfo() {
   return (
     <div className="px-2 pb-3">
       {me.memberships.length > 0 && (
-        <button type="button" onClick={() => navigate('/app/workspace')} className="mx-1 mb-1 flex w-[calc(100%-0.5rem)] items-center gap-2 rounded-sm px-3 py-2 text-sm text-sa-sidebar-foreground hover:bg-sa-sidebar-hover hover:text-primary-foreground">
+        <button type="button" onClick={() => navigate('/app/workspace')} className="mx-1 mb-1 flex w-[calc(100%-0.5rem)] items-center gap-2 rounded-sm px-3 py-2 text-sm font-medium text-sa-sidebar-foreground hover:bg-sa-sidebar-hover hover:text-primary-foreground">
           <ArrowLeft size="md" aria-hidden />Voltar ao app
         </button>
       )}

@@ -39,6 +39,13 @@ export interface ModalProps {
 
 const DRAWER_WIDTH = { narrow: 'var(--size-sa-drawer-w)', medium: 'var(--size-sa-drawer-w-wide)' } as const;
 
+/**
+ * Cabeçalho da gaveta na altura do cabeçalho do shell em que ela abre (55 px no aplicativo, 64 px no Super Admin), com o
+ * título e as ações no meio: a divisória da gaveta continua a linha do cabeçalho da página. Título longo quebra e o
+ * cabeçalho cresce; o texto de apoio (`description`) vai para o topo do corpo.
+ */
+const DRAWER_HEADER = 'min-h-(--size-header-h) items-center py-2 [[data-shell=superadmin]_&]:min-h-(--size-sa-header-h)';
+
 /** Dialog e Sheet usam integralmente o visual do preset; este adaptador só mantém os contratos de formulário. */
 export function Modal({ open, onClose, requestClose, title, description, headerExtra, headerActions, footer, children, width: widthProp, size, accent, smallTitle, unpadded, dividers = true, placement = 'center', labelledBy, ariaLabel, role = 'dialog', dismissible = true }: ModalProps) {
   const width = widthProp ?? (size && placement === 'drawer' ? DRAWER_WIDTH[size] : undefined);
@@ -87,20 +94,24 @@ export function Modal({ open, onClose, requestClose, title, description, headerE
           void close('backdrop');
         }}
       >
-        <Header className={cn("flex min-w-0 shrink-0 flex-row items-start justify-between gap-3 p-4 text-left sm:pl-6", dividers && "border-b")}>
+        <Header className={cn("flex min-w-0 shrink-0 flex-row items-start justify-between gap-3 p-4 text-left sm:pl-6", dividers && "border-b", drawer && DRAWER_HEADER)}>
           <div className="min-w-0 flex-[1_1_12rem] self-center space-y-2">
             <Title className={cn('leading-snug [overflow-wrap:anywhere]', !title && 'sr-only', smallTitle && 'text-base')}>{title ?? ariaLabel ?? 'Detalhes'}</Title>
-            {description && <Description>{description}</Description>}
+            {description && !drawer && <Description>{description}</Description>}
             {headerExtra && <div className="flex flex-wrap items-center gap-2">{headerExtra}</div>}
           </div>
-          {/* Ações do cabeçalho e o "x" na mesma linha, com caixas de 36 px e ícones de 20 px: o "x" fica a 16 px do topo e
-              da lateral direita (24 px até o desenho), centralizado com as demais ações. */}
+          {/* Ações do cabeçalho e o "x" na mesma linha, com caixas de 36 px e ícones de 20 px, centralizados com as demais
+              ações: o "x" fica a 16 px da lateral direita (24 px até o desenho) e, no modal, a 16 px do topo; na gaveta,
+              no meio da altura do cabeçalho. */}
           <div data-slot="modal-header-actions" className="ml-auto flex min-h-9 max-w-full shrink-0 items-center justify-end gap-2 [&_:is(svg,[data-symbol])]:size-5!">
             {headerActions}
             {dismissible && <Button type="button" variant="ghost" size="icon-sm" className={closeButtonClass} aria-label="Fechar" onClick={() => void close('close-button')}><XIcon className="size-5!" /></Button>}
           </div>
         </Header>
-        <div ref={body} tabIndex={-1} data-slot="modal-body" className={cn('min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-4 outline-none sm:p-6 [overflow-wrap:anywhere] [&>*]:min-w-0 [&>*]:max-w-full', unpadded && 'p-0 sm:p-0')}>{children}</div>
+        <div ref={body} tabIndex={-1} data-slot="modal-body" className={cn('min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-4 outline-none sm:p-6 [overflow-wrap:anywhere] [&>*]:min-w-0 [&>*]:max-w-full', unpadded && 'p-0 sm:p-0')}>
+          {drawer && description && <Description className="m-0 mb-4">{description}</Description>}
+          {children}
+        </div>
         {footer && <Footer className={cn("shrink-0 flex-row flex-wrap items-center justify-end gap-2 px-4 py-4 sm:px-6 [&>*]:min-w-0 [&>*]:max-w-full max-sm:[&>button]:flex-1", dividers && "border-t")}>{footer}</Footer>}
       </Content>
     </Root>

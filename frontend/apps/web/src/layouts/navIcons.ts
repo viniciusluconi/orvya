@@ -10,6 +10,7 @@ export const APP_NAV_ICONS = {
   crm: 'view_kanban',
   calendar: 'calendar_month',
   contacts: 'person',
+  consultations: 'support_agent',
   matters: 'folder',
   financial: 'paid',
   charges: 'hand_coins',
