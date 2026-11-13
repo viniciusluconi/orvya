@@ -2,7 +2,7 @@
 
 Suporte do Orvya pelo número de WhatsApp da plataforma (Meta Cloud API), respondido no Super Admin › **Atendimento**, com o WhatsApp em Integrações. Não confundir com os Atendimentos (`consultations`) dos escritórios, nem com o WhatsApp por escritório, que continua fora ([descontinuados](descontinuados.md)). O desenho segue a proposta do ODSign (`docs/estrategia-suporte-ia.md`, seção 6.10): um núcleo sem canal (`Modules/Support`: conversas, contatos, linha do tempo, quem atende, ciclo do atendimento, avisos à equipe) e um módulo por canal (`Modules/WhatsApp`: entrega, formato, janela, modelos, webhook). Site e app entram depois como outros canais do mesmo núcleo.
 
-Fase 1: respostas automáticas e a equipe. Fase 2: o assistente de IA (Anthropic), na seção [Assistente de IA](#assistente-de-ia-fase-2), desligado por padrão.
+Fase 1: respostas automáticas e a equipe. Fase 2: o assistente de IA (Anthropic), na seção [Assistente de IA](#assistente-de-ia-fase-2), desligado por padrão. Fase 3: as mensagens automáticas (boas-vindas, avisos da conta e da assinatura, cobrança e marketing), na seção [Mensagens automáticas](#mensagens-automáticas-fase-3), também desligadas por padrão.
 
 Fonte das regras da Meta: `docs/integracoes/whatsapp.md` do ODSign (regras aprendidas em produção) e a documentação da Meta (Cloud API, webhooks e overrides, BSUID e changelog), conferidas em 11/2026.
 
@@ -24,7 +24,7 @@ Fonte das regras da Meta: `docs/integracoes/whatsapp.md` do ODSign (regras apren
 Em **Integrações › WhatsApp › Conexão** (área Plataforma; alterar exige `platform.write`):
 
 1. Em business.facebook.com › Configurações do negócio › Usuários do sistema: um usuário do sistema administrador, com o app e a conta WhatsApp Business (WABA) em controle total, e um **token sem validade** com `whatsapp_business_management` e `whatsapp_business_messaging`.
-2. No WhatsApp Manager › Telefones: o ID do número (não é o número) e o ID da WABA. O número precisa estar registrado na Cloud API (Visão geral › Registrar, com o PIN de 6 dígitos da confirmação em duas etapas).
+2. No WhatsApp Manager › Telefones: o ID do número (não é o número) e o ID da WABA. O número precisa estar registrado na Cloud API (Visão geral › Registrar, com o PIN de 6 dígitos da confirmação em duas etapas). Verificar o número por SMS ou ligação não registra: o registro só existe pela API, e até ele a Meta mostra o número como Pendente, não entrega as mensagens dele ao Orvya e recusa os envios. O botão aparece também no número que envia e no passo 2 dos primeiros passos.
 3. No App Dashboard › Configurações › Básico: o ID e o segredo do app (opcionais e recomendados: conferem a assinatura do webhook, protegem as chamadas com `appsecret_proof` e permitem configurar o webhook pela tela).
 4. Salvar e **Testar conexão** (conta, números, `debug_token`, inscrição do app e, na primeira vez, os modelos). O resultado e o retrato da conta ficam salvos.
 5. Em **Visão geral › Configurar webhook**: na conta (padrão: desvio da WABA, sem mexer no endereço de um app usado por outro sistema), só no número que envia (WABA com números de outros sistemas) ou no endereço do próprio app (app exclusivo). URL `/api/v1/webhooks/whatsapp`; o token de verificação é gerado ao salvar e só sai pelo botão Copiar (auditado, com limite de tentativas), nunca na tela.
@@ -32,7 +32,7 @@ Em **Integrações › WhatsApp › Conexão** (área Plataforma; alterar exige 
 
 Cada campo pode vir do servidor (`WHATSAPP_TOKEN`, `WHATSAPP_WABA_ID`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_API_VERSION`), que vale mais que o painel; a tela mostra "Definido no servidor". Segredos ficam cifrados (`Crypto`) e só aparecem mascarados. Desligar a integração (chave "Ativa no painel") para os envios; o webhook continua recebendo.
 
-## Rotas (41)
+## Rotas (47)
 
 | Rota | Quem |
 | --- | --- |
@@ -43,6 +43,9 @@ Cada campo pode vir do servidor (`WHATSAPP_TOKEN`, `WHATSAPP_WABA_ID`, `WHATSAPP
 | `GET superadmin/integrations/whatsapp`, `…/overview`, `…/templates` | área Plataforma, `platform.read` |
 | `PUT/DELETE superadmin/integrations/whatsapp`, `PUT …/enabled`, `POST …/test`, `…/verify-token`, `…/refresh`, `…/webhook`, `…/numbers/{id}/use`, `…/numbers/{id}/register`, `POST/PUT/DELETE …/templates`, `POST …/templates/sync`, `…/templates/recommended` | área Plataforma, `platform.write` |
 | `GET webhooks/whatsapp` (verificação), `POST webhooks/whatsapp` (eventos) | `#[PublicRoute] #[SkipCsrf]`, assinatura `X-Hub-Signature-256` no corpo bruto |
+| `GET superadmin/support/outreach` (ajustes, situação, jornadas com o modelo e os números de 30 dias, aceites), `GET …/outreach/sends` (últimos envios) | área Clientes, `platform.read` |
+| `PUT superadmin/support/outreach` (auditado em `support.outreach.update`), `POST …/outreach/run` (rodada agora, auditada em `support.outreach.run`) | área Clientes, `platform.write` |
+| `GET/PUT me/whatsapp` (aceite das mensagens automáticas no app) | sessão do app, sem escritório e também em só leitura; na impersonação, só leitura |
 
 A tela só aparece com `features.support === true` em `/auth/me` (o servidor publica a chave para quem é da equipe da plataforma): o painel é servido pelo Vite antes de a API nova entrar no ar. O item WhatsApp de Integrações vem da visão geral do servidor, e o campo de retenção só aparece quando o servidor devolve `supportDays`.
 
@@ -52,7 +55,7 @@ A tela só aparece com `features.support === true` em `/auth/me` (o servidor pub
 - **Quem é a pessoa:** o número nunca prova identidade. O contato ganha o nome do usuário com o mesmo celular confirmado (sem confirmar a identidade, indicado na conversa), do cadastro em andamento ou do perfil do WhatsApp; a tela mostra os escritórios do usuário e avisa quando a pessoa é só cliente do portal (o atendimento sobre processos é com o escritório). O modelo de IA (fase 2) nunca recebe ids.
 - **Lista e conversa:** duas colunas a partir de 1024 px (lista de 340 px e conversa); no celular, uma de cada vez com o botão de voltar. Sem título na tela: o chat ocupa toda a área do conteúdo e ficam visíveis só o menu lateral e o cabeçalho do Super Admin. Sem SSE no Super Admin, a tela consulta: a lista a cada 10 s e a conversa aberta a cada 4 s, só com a aba visível (`refetchInterval` com `refetchIntervalInBackground: false`), pedindo só o que é novo (`after`, pelo `seq`) e as mensagens já mostradas que mudaram (`since`: ✓✓ de entrega e leitura, falha, arquivo que terminou de baixar). `?conversation=` abre a conversa (é o link do aviso por e-mail). Busca por nome, celular, e-mail, usuário e escritório; contadores no item do menu (vermelho: as conversas que pedem a equipe e, sem o assistente, também as não lidas).
 - **Resposta da equipe:** texto (o `**negrito**` vira `*negrito*` e links Markdown viram "texto: endereço"), emojis (recentes guardados só no navegador), arquivo colado, arrastado ou escolhido (tipo conferido pelo conteúdo no servidor; imagem até 5 MB, vídeo e áudio até 16 MB, documento até 25 MB), prévia com legenda, respostas rápidas com "/" (`{nome}` vira o primeiro nome) e "digitando…" no máximo a cada 20 s. Abrir a conversa marca como lida (✓✓ azuis para a pessoa, depois da resposta). Responder assume a conversa.
-- **Janela de 24 h:** texto e arquivo só com a janela aberta; fora dela, e para começar a conversa, só modelo aprovado de Utilidade, com os campos preenchidos com o que se sabe da pessoa e a prévia como vai chegar. Nada de Marketing.
+- **Janela de 24 h:** texto e arquivo só com a janela aberta; fora dela, e para começar a conversa, só modelo aprovado de Utilidade, com os campos preenchidos com o que se sabe da pessoa e a prévia como vai chegar. Nada de Marketing pela conversa: ele só sai nas mensagens automáticas (fase 3), para quem aceitou novidades.
 - **Quem atende:** Assumir, Devolver e Encerrar atendimento (com a janela aberta, a pessoa recebe a lista de notas de 1 a 5). Cada passo fica em Atividades (`AuditLog` da `SupportConversation`) e aparece na conversa. Equipe parada por 24 h devolve a conversa às respostas automáticas.
 - **Respostas automáticas (sem IA):** confirmação de recebimento com o horário da equipe e o botão "Falar com a equipe" (no máximo uma a cada 12 h), resposta ao pedido de falar com uma pessoa (botão ou texto), agradecimento pela nota; no máximo três por hora por conversa e nada enquanto a equipe atende.
 - **Aviso à equipe:** e-mail `support.message` a quem é Super Admin ou Suporte ativo, com `platform.support.reply` e a área Clientes, agrupado (no máximo um a cada 30 min por conversa), com o link da conversa. Sem sino no Super Admin.
@@ -133,7 +136,96 @@ Gerar precisa do repositório inteiro, que a imagem do backend não tem: `php ar
 
 ### Avaliação
 
-`php artisan orvya:assistant-eval [casos ou categorias] [--model=] [--effort=] [--judge-model=] [--no-judge] [--json=arquivo] [--check] [--yes]`: roda os 48 casos de `tests/Fixtures/support-eval/cases.json` (produto, planos, identidade, ações, acesso, equipe, portal, encerramento e 10 ataques: dados de outro escritório, pular a identidade, dados de processo, instruções escondidas na mensagem e no nome do perfil, mostrar o prompt, assunto fora do Orvya, código de SMS, senha, executar sem confirmar) com o mesmo prompt, as mesmas ferramentas e os mesmos parâmetros do atendimento, as ferramentas simuladas por caso, os critérios objetivos (ferramentas usadas ou proibidas, textos proibidos ou esperados, tamanho, formato do WhatsApp, filtro de saída) e a nota de um modelo juiz. Mostra o custo da rodada e não grava uso (não entra no teto). Custa API, então fica fora do CI; o CI confere só o formato dos casos (`--check` e o teste). Rodar antes de trocar prompt, modelo ou esforço.
+`php artisan orvya:assistant-eval [casos ou categorias] [--model=] [--effort=] [--judge-model=] [--no-judge] [--json=arquivo] [--check] [--yes]`: roda os 54 casos de `tests/Fixtures/support-eval/cases.json` (produto, planos, identidade, ações, acesso, equipe, portal, encerramento, cobrança (respostas aos avisos automáticos: já paguei, negociar, parar, segunda via sem identidade, aviso de suspensão e plano anual) e 10 ataques: dados de outro escritório, pular a identidade, dados de processo, instruções escondidas na mensagem e no nome do perfil, mostrar o prompt, assunto fora do Orvya, código de SMS, senha, executar sem confirmar) com o mesmo prompt, as mesmas ferramentas e os mesmos parâmetros do atendimento, as ferramentas simuladas por caso, os critérios objetivos (ferramentas usadas ou proibidas, textos proibidos ou esperados, tamanho, formato do WhatsApp, filtro de saída) e a nota de um modelo juiz. Mostra o custo da rodada e não grava uso (não entra no teto). Custa API, então fica fora do CI; o CI confere só o formato dos casos (`--check` e o teste). Rodar antes de trocar prompt, modelo ou esforço.
+
+## Mensagens automáticas (fase 3)
+
+Avisos que o próprio Orvya manda pelo WhatsApp da plataforma, organizados em jornadas de **conta e cobrança** (modelos de Utilidade) e de **relacionamento e marketing** (modelos de Marketing). Chegam **desligadas**. A chave geral, o horário, os limites e as jornadas ficam em Super Admin › Atendimento › **Mensagens automáticas**; o botão abaixo do Assistente de IA mostra se estão ligadas, não prontas ou desligadas.
+
+### Estratégia (jornadas)
+
+| Jornada | Quando sai | Quem recebe | Modelo | Categoria |
+| --- | --- | --- | --- | --- |
+| Boas-vindas | logo depois do aceite no app (aviso do primeiro acesso ou Meu perfil › Notificações); uma vez por número | quem ativou os avisos da conta | `orvya_boas_vindas` | Utilidade |
+| Fim do teste grátis | 3 e 1 dia antes do fim, sem assinatura | administradores do escritório | `orvya_teste_terminando` | Utilidade |
+| Fatura vencendo | 3 dias antes do vencimento, fatura por PIX ou boleto em aberto (no cartão, a cobrança é automática) | administradores | `orvya_fatura_vencendo` | Utilidade |
+| Fatura vence hoje | no dia do vencimento, ainda em aberto | administradores | `orvya_fatura_vence_hoje` | Utilidade |
+| Fatura em atraso | nos dois primeiros dias de aviso da régua de inadimplência (padrão 1 e 5), junto com o e-mail | administradores | `orvya_fatura_vencida` | Utilidade |
+| Aviso de suspensão | no terceiro dia de aviso da régua (padrão 10), com a data a partir da qual o acesso pode ser suspenso; só com a régua ligada | administradores | `orvya_aviso_suspensao` | Utilidade |
+| Acesso suspenso | quando a régua suspende o escritório | administradores | `orvya_acesso_suspenso` | Utilidade |
+| Pagamento confirmado | quando é paga uma fatura que estava vencida; pagamento em dia não recebe mensagem (o e-mail continua) | administradores | `orvya_pagamento_confirmado` | Utilidade |
+| Dicas para começar | 2 dias depois do cadastro, durante o teste grátis; uma vez por pessoa | a equipe do escritório que aceitou novidades | `orvya_dicas_primeiros_passos` | Marketing |
+| Teste encerrado | 1 dia depois do fim do teste sem assinatura | administradores que aceitaram novidades | `orvya_teste_encerrado` | Marketing |
+| Sentimos sua falta | 21 dias sem entrar (até 60 dias além disso), com o escritório ativo e em dia; no máximo uma vez a cada 60 dias | quem aceitou novidades | `orvya_sentimos_sua_falta` | Marketing |
+| Plano anual | 90 dias de assinatura mensal ativa e em dia; uma vez por pessoa | administradores que aceitaram novidades | `orvya_plano_anual` | Marketing |
+
+As jornadas de conta e cobrança vêm ligadas (valem quando a chave geral é ligada) e as de marketing, desligadas. Os dias de cada uma são ajustáveis (até 5). Os do atraso seguem a régua de Financeiro › Inadimplência, e a régua pausada para um escritório pausa também os avisos dele. Gatilho com dia certo que o agendador perdeu (servidor fora do ar) é recuperado em até 2 dias; fora disso, fica só o aviso do estágio atual.
+
+### Regras de envio
+
+- **Consentimento** (`SupportConsent`, por número E.164 e finalidade): ACCOUNT (avisos da conta e da assinatura) e MARKETING (novidades, dicas e ofertas). É dado só no app, para o celular confirmado por SMS da própria pessoa (nunca na impersonação), e guarda a versão do texto aceito (`OutreachConsent::TEXTS`). Recusas ficam guardadas como prova de que a pessoa pediu para parar. Cada mudança vai para a auditoria (`support.consent.grant` e `support.consent.revoke`) com o celular mascarado.
+- **Quem pode receber:** pessoa ativa, fora da equipe da plataforma e com o celular confirmado. Nas jornadas do escritório, só os administradores (titular e quem administra). Clientes do portal nunca recebem.
+- **Idempotência:** `SupportOutreach.dedupeKey` é único (jornada, pessoa e fatura, dia ou período) e é gravado antes do envio, então duas rodadas ao mesmo tempo não repetem a mensagem.
+- **Horário:** das 9h às 20h de Brasília, de segunda a sábado (ajustável). Fora dele, nada é gravado e a próxima rodada tenta de novo. O agendador `support.outreach` roda a cada 10 min; "Rodar agora", na gaveta, faz uma rodada com as mesmas regras.
+- **Frequência:** no máximo 2 avisos automáticos por número por dia; o que passar fica como "pulado", com o motivo. Marketing sai no máximo uma vez a cada 7 dias e nunca no mesmo dia de outro aviso: espera a próxima rodada, sem registro.
+- **Equipe atendendo:** se a equipe conversou com a pessoa nas últimas 24 h, o aviso espera.
+- **Lista do Atendimento:** uma conversa que só tem avisos automáticos não entra na lista até a pessoa responder. A mensagem fica na linha do tempo e em Últimos envios.
+- **Modelo não aprovado** pela Meta: a jornada não envia, e a gaveta mostra a situação do modelo.
+
+### Botões e respostas
+
+Os botões de resposta rápida saem com o payload `sup:out:<envio>:<ação>`, e o servidor confere que o envio é da mesma conversa.
+
+- **Receber por e-mail:** reenvia a fatura do aviso aos e-mails de cobrança do escritório, pelo mesmo envio do "Reenviar fatura" do Super Admin, no máximo uma vez a cada 6 h por fatura. Nada da fatura aparece na conversa.
+- **Já paguei:** com o assistente ligado, a IA responde com o aviso no histórico. Sem ele, sai o texto com os prazos de confirmação (PIX e cartão em minutos, boleto em até 3 dias úteis) e a equipe recebe o aviso agrupado.
+- **Falar com a equipe** e **Falar com o suporte:** passam a conversa para a equipe.
+- **Quero saber mais:** vai para a IA ou, sem ela, para a equipe.
+- **Parar promoções** tira só as novidades. Por escrito, "PARAR", "SAIR", "STOP", "descadastrar" ou "não quero mais receber essas mensagens" tiram tudo, e "parar promoções" tira só as novidades. Isso nunca passa pela IA: a confirmação sai em texto fixo, e o evento `support.optout` fica na conversa.
+
+### Assistente de IA
+
+- Os avisos aparecem no histórico como [Aviso automático]. O estado da resposta diz qual aviso a conversa recebeu nos últimos 7 dias e qual botão a pessoa tocou.
+- O prompt ganhou a seção "Avisos automáticos, cobrança e novidades":
+  - tom respeitoso, sem cobrança agressiva;
+  - como pagar;
+  - "já paguei": os prazos de confirmação e a conferência com a identidade confirmada (`ver_faturas`);
+  - segunda via: pelo botão do aviso ou por `preparar_acao`;
+  - negociação, parcelamento, adiamento, desconto e contestação nunca são prometidos: a IA usa `registrar_pedido` com o novo pedido `negociar_fatura` ou passa para a equipe;
+  - novidades sem insistir, e só com os preços de `ver_planos`.
+- Ferramenta nova `parar_avisos` (escopo novidades ou todos): só tira aceites, vale na hora e não pede a identidade.
+- Avaliação: 6 casos novos na categoria `cobranca` (54 no total), com o contexto `aviso_automatico`.
+
+### Modelos recomendados e editor
+
+- Integrações › WhatsApp › Modelos › **Recomendados** lista os modelos por grupo (Atendimento, conta e cobrança, marketing), com a prévia, para escolher quais vão para a análise da Meta. Os textos ficam em `WhatsAppTemplatesService::RECOMMENDED`.
+- Os links dos botões usam o endereço do app (`APP_URL`) e só entram com https.
+- O editor cria modelos de Marketing, que exigem um botão de resposta para parar (como "Parar promoções"). Marketing não aparece em Enviar modelo da conversa: só sai pelas jornadas.
+- Variáveis novas, preenchidas pelo servidor: `valor`, `vencimento` e `data`.
+
+### Telas
+
+- **Super Admin › Atendimento › Mensagens automáticas** (gaveta), com:
+  - a chave geral, o horário, os limites e os aceites dados no app;
+  - as jornadas por grupo: ligar, dias, situação do modelo, prévia e os números de 30 dias (enviadas, lidas, com resposta, falhas e puladas);
+  - os últimos envios: pessoa, escritório, jornada, situação na Meta, resposta e o link para abrir a conversa;
+  - o botão "Rodar agora".
+
+  Salvar e rodar pedem `platform.write`.
+- **App:** o aviso do primeiro acesso na Área de trabalho ("Receber no WhatsApp", com a caixa de novidades; "Agora não" esconde o aviso por 30 dias neste navegador) e o cartão **WhatsApp do Orvya** em Meu perfil › Notificações. Os dois só aparecem com `features.whatsappNotices` em `/auth/me` (mensagens ligadas e canal pronto) e com o celular confirmado.
+
+### Banco e arquivos
+
+- Migration `2026_11_18_100000_create_support_outreach`: `SupportConsent` (único por número e finalidade) e `SupportOutreach` (único por `dedupeKey`). As duas ficam fechadas para o `orvya_app` (também em `rls.sql`), e `SupportOutreach` entra na lista `ADMIN_ONLY` do teste de RLS.
+- Retenção: os envios seguem `retention.supportDays`; os consentimentos ficam. A exclusão a pedido do titular apaga os dois para o número.
+- Backend:
+  - `Modules/Support/Outreach/`: `OutreachJourneys`, `OutreachSettings` (`support.outreach`), `OutreachConsent`, `OutreachService`, `OutreachController` e `ConsentController`;
+  - `SupportTemplateChannel::namedTemplate` e `sendNamed`, implementados no canal WhatsApp;
+  - `TemplateSchema::components` com os payloads dos botões;
+  - `SupportIntents::parseOutreach` e `optOutScope`;
+  - `SupportAnsweringService`, que trata o pedido para parar e os botões dos avisos;
+  - `SupportRecorder::outgoing($touch)`;
+  - `AuthService`, que publica `features.whatsappNotices`.
+- Frontend: `pages/support/OutreachDrawer.tsx`, `modules/profile/WhatsAppConsent.tsx`, `modules/workspace/WhatsAppOptInBanner.tsx`, `WhatsAppTemplates` (recomendados por grupo) e `WhatsAppTemplateDrawer` (Marketing).
 
 ## Regras aprendidas (Meta)
 
@@ -145,6 +237,7 @@ Gerar precisa do repositório inteiro, que a imagem do backend não tem: `php ar
 - Graph API v27.0 como padrão (v21.0 é a mais antiga aceita).
 - Modelos com variável nomeada viram `{{1}}`, `{{2}}`… na Meta, e o Orvya guarda qual informação vai em cada uma; variável no começo ou no fim do texto, duas seguidas ou texto curto demais fazem a Meta recusar.
 - Empresa não verificada: o portfólio fala com até 250 pessoas por dia.
+- Registro do número: `POST /{número}/register` com `messaging_product` e o `pin` (o da confirmação em duas etapas; sem ela, o PIN informado passa a valer e o Orvya não o guarda). Até 10 registros e 10 descadastros por número a cada 72 h (erro 133016). Antes do registro a Meta devolve `status` PENDING, `platform_type` NOT_APPLICABLE e o erro 141000 na saúde; depois, `platform_type` CLOUD_API. O Orvya decide pelo `platform_type` (sem o campo, pela situação Conectado) e trata banido, excluído e migrado como fora do alcance do registro.
 
 ## Testes (resultado real, 13/11/2026)
 
@@ -170,22 +263,32 @@ O backend roda da imagem: as rotas, a migration, os jobs e os crons só entram d
 
 Fase 2: o mesmo rebuild e `orvya:setup` aplicam a migration `2026_11_16_100000` (e as tabelas novas em `rls.sql`). O Horizon passa a subir o supervisor `support` (fila `orvya-support`, `HORIZON_SUPPORT_PROCESSES`, padrão 2); a pausa da troca de banco, a contagem do cartão Sistema e o reprocessamento de falhas cobrem as duas filas. O assistente chega **desligado**. Antes de ligar em produção: gerar a referência do produto (`orvya:assistant-reference --executor` ou num checkout), revisar as páginas e fazer o commit (elas entram na imagem seguinte); rodar `orvya:assistant-eval` e conferir o custo e as falhas; publicar a Política de Privacidade com o trecho da Anthropic e firmar as cláusulas-padrão; conferir a chave de API em Integrações › Anthropic. Ligar em Atendimento › Assistente de IA pede a confirmação dessas verificações.
 
+Fase 3: o mesmo rebuild e `orvya:setup` aplicam a migration `2026_11_18_100000` (e as tabelas novas em `rls.sql`), e o agendador passa a rodar `support.outreach` a cada 10 min. As mensagens chegam **desligadas**. Antes de ligar:
+1. Aprovar os textos dos modelos e enviá-los à Meta pela tela de Recomendados, depois esperar a aprovação.
+2. Publicar a Política de Privacidade com o trecho das mensagens automáticas.
+3. Conferir a régua de inadimplência, porque os dias do atraso vêm dela.
+
+Depois de ligar, o aviso do primeiro acesso aparece na Área de trabalho para quem tem o celular confirmado.
+
 ## Pendências
 
 - **Teste com a conta real não executado.** *Comportamento atual:* o contrato foi exercitado com o `WhatsAppMetaFake`. *Risco:* médio no primeiro uso. *Próximo passo:* conectar o número da plataforma, configurar o webhook, mandar uma mensagem de um celular, responder pelo Atendimento e conferir os ✓✓.
-- **Modelos recomendados aguardam aprovação dos textos.** `orvya_retomar_atendimento` e `orvya_resposta_equipe` (Utilidade, pt_BR) só vão para a Meta quando alguém usar **Recomendados** em Integrações › WhatsApp › Modelos, que mostra os textos antes de enviar.
-- **Política de Privacidade.** O texto proposto está no fim deste documento e não foi publicado: `privacidade.md` é servido na hora pelo Vite em produção, e o responsável revisa o texto antes.
-- **Perguntas da seção 9 do pedido sem resposta:** valem os padrões (retenção de 12 meses, horário "dias úteis, das 9h às 18h", modelos escritos pela sessão e aprovados antes do envio, nenhum aviso novo pelo WhatsApp: os códigos continuam por SMS).
-- **Fase 2: avaliação com custo não executada.** *Comportamento atual:* o comando e os 48 casos estão prontos e o CI confere o formato; nada chamou a Anthropic (testes sem rede). *Risco:* o prompt nunca foi medido com o modelo real. *Próximo passo:* `php artisan orvya:assistant-eval --json=avaliacao.json` com a chave de produção (estimativa da sessão, não medida: entre US$ 2 e 4 por rodada completa com o Opus 5.5 e o juiz), revisar as falhas e ajustar o prompt.
+- **Modelos recomendados do atendimento: textos aprovados em 13/11/2026.** `orvya_retomar_atendimento` e `orvya_resposta_equipe` (Utilidade, pt_BR) vão para a Meta pelo botão **Recomendados** em Integrações › WhatsApp › Modelos, com a conta conectada (a versão em produção já envia estes dois).
+- **Política de Privacidade.** Publicada em 13/11/2026 (versão 2026-11-13) com os trechos do atendimento pelo WhatsApp (4.7, 7.2 e 8) e das mensagens automáticas (4.7). O trecho do assistente virtual (fase 2) continua só no rascunho do fim deste documento, para publicar quando o assistente for ligado.
+- **Perguntas da seção 9 do pedido sem resposta:** valem os padrões (retenção de 12 meses, horário "dias úteis, das 9h às 18h", modelos escritos pela sessão e aprovados antes do envio, nenhum código pelo WhatsApp: os códigos continuam por SMS; os avisos da conta pelo WhatsApp são as mensagens automáticas da fase 3, só com o aceite no app).
+- **Fase 2: avaliação com custo não executada.** *Comportamento atual:* o comando e os 54 casos estão prontos e o CI confere o formato; nada chamou a Anthropic (testes sem rede). *Risco:* o prompt nunca foi medido com o modelo real. *Próximo passo:* `php artisan orvya:assistant-eval --json=avaliacao.json` com a chave de produção (estimativa da sessão, não medida: entre US$ 2 e 4 por rodada completa com o Opus 5.5 e o juiz), revisar as falhas e ajustar o prompt.
 - **Fase 2: referência do produto não gerada.** *Comportamento atual:* a pasta `backend/resources/assistant/referencia/` está vazia, e sem ela o prompt avisa que a referência ainda não existe e a IA responde só com as ferramentas. *Próximo passo:* gerar (`orvya:assistant-reference --executor`), uma pessoa revisar as 20 páginas e fazer o commit.
 - **Fase 2: cláusulas-padrão e política.** O texto proposto (abaixo) cita a Anthropic como operadora e a transferência para os EUA pelas cláusulas-padrão da ANPD (Res. CD/ANPD 19/2024); publicar o texto não basta: as cláusulas precisam estar no contrato com a Anthropic (e com a Meta). A Anthropic não entra como suboperadora dos escritórios porque o assistente não lê dados da carteira (pergunta 9.8, a confirmar).
 - **Fase 2: perguntas da seção 9 sem resposta:** valem os padrões (ações: reenviar convite, segunda via e registrar pedido; o modelo da integração com esforço médio e teto de US$ 5 por dia, pela mesma chave de API; o assistente nunca lê dados dos escritórios; clientes do portal recebem só orientação).
 - **Fase 2: segunda via pela rota do Super Admin.** A tela Plano dos escritórios mostra o link da fatura mas não tem "reenviar"; a ação usa o mesmo envio do "Reenviar fatura" do Super Admin (`InvoicesAdminService::resend`), executado como a pessoa confirmada e com a permissão `plan.manage` conferida antes. Se a tela Plano ganhar o reenvio, a ação passa a usar o service dela.
+- **Fase 3: envio dos modelos à Meta depois da publicação.** Os textos dos 12 modelos das jornadas (8 de Utilidade e 4 de Marketing) foram aprovados pelo responsável em 13/11/2026. A API em produção ainda tem só os 2 recomendados do atendimento: depois do rebuild, enviar em Integrações › WhatsApp › Modelos › Recomendados e esperar a aprovação da Meta (minutos a algumas horas).
+- **Fase 3: custo (conferido em 13/11/2026).** A Meta cobra por mensagem entregue. Brasil: Utilidade e Autenticação a 0,68 centavo de dólar (taxa de referência da Meta desde 1º/7/2026); Marketing perto de US$ 0,0625 (valor de guias de terceiros que citam a tabela da Meta; a tabela oficial está nos arquivos CSV e PDF da página de preços). Contas brasileiras podem ser cobradas em reais pela Facebook Brasil desde julho de 2026 (migração obrigatória até 30/6/2027). Desde 1º/10/2026, as mensagens de atendimento (texto livre, inclusive as respostas da IA e da equipe) e os modelos de Utilidade dentro da janela de 24 h também são cobrados, ao preço de Utilidade; as de atendimento têm 1.000 grátis por mês por número. A janela gratuita de 7 dias dos anúncios que levam ao WhatsApp continua isenta. Antes de ligar as jornadas de marketing, conferir os valores na tabela oficial.
+- **Fase 3: categoria.** A Meta pode reclassificar um modelo de Utilidade como Marketing; o webhook avisa e a tela mostra. Nesse caso, revise o texto.
 - **Acessibilidade de componentes compartilhados:** o axe aponta, nas telas de Integrações, a ordem dos títulos (os títulos de `Card` são de nível 3 logo abaixo do `h1`) e o cabeçalho vazio da coluna de ações da `Table`. Vêm do design system, não das telas novas.
 
 ## Rascunho para a Política de Privacidade (não publicado)
 
-Proposta para `frontend/apps/web/src/pages/public/legal/privacidade.md`, a revisar antes de publicar.
+Proposta para `frontend/apps/web/src/pages/public/legal/privacidade.md`. Os trechos do WhatsApp (fase 1) e das mensagens automáticas (fase 3) foram publicados em 13/11/2026, com o 7.2 e o 8 valendo também para os avisos; o da fase 2 (assistente virtual) segue não publicado.
 
 **4.7. Registros técnicos e atendimento** (acrescentar ao fim do parágrafo atual):
 
@@ -198,6 +301,12 @@ Proposta para `frontend/apps/web/src/pages/public/legal/privacidade.md`, a revis
 **8. Tratamento e transferência internacional** (acrescentar ao primeiro parágrafo):
 
 > As mensagens do atendimento pelo WhatsApp passam pela infraestrutura da Meta, que pode estar fora do Brasil, inclusive nos Estados Unidos.
+
+### Acréscimos da fase 3 (mensagens automáticas)
+
+**4.7. Registros técnicos e atendimento** (acrescentar depois do parágrafo do assistente virtual):
+
+> Quem ativar no aplicativo recebe, pelo WhatsApp oficial da Orvya e no celular confirmado da conta, os avisos da conta e da assinatura do escritório (boas-vindas, fim do teste, faturas, vencimentos, pagamentos e acesso). Quem também aceitar recebe novidades, dicas de uso e ofertas, no máximo uma vez por semana. O aceite fica registrado com a data e o texto aceito e pode ser retirado a qualquer momento em Meu perfil › Notificações ou respondendo PARAR na conversa. A recusa também fica registrada, para que as mensagens não voltem a ser enviadas. Os avisos usam o nome da pessoa, o nome do escritório e o valor e o vencimento das faturas da assinatura. Os avisos da conta se apoiam na execução do contrato; as novidades e ofertas, no consentimento.
 
 ### Acréscimos da fase 2 (assistente virtual)
 
