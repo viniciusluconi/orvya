@@ -44,7 +44,8 @@ export function MatterActivitiesTab({
       },
       { replace: true },
     );
-  const status = params.get('activityStatus') ?? 'OPEN';
+  // Abre com todas as situações (em aberto, vencidas, concluídas e canceladas) visíveis.
+  const status = params.get('activityStatus') ?? 'ALL';
   const term = params.get('activityQ') ?? '';
   const q = useDebounced(term);
   const type = params.get('activityType') ?? '';
@@ -84,11 +85,11 @@ export function MatterActivitiesTab({
           value={status}
           onChange={(e) => set('activityStatus', e.target.value)}
           options={[
+            { value: 'ALL', label: 'Todas' },
             { value: 'OPEN', label: 'Em aberto' },
             { value: 'OVERDUE', label: 'Vencidas' },
             { value: 'DONE', label: 'Concluídas' },
             { value: 'CANCELED', label: 'Canceladas' },
-            { value: 'ALL', label: 'Todas' },
           ]}
         />
         <Select
