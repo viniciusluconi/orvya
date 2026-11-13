@@ -10,13 +10,14 @@ export const REVIEW_STATUS_LABEL: Record<ReviewStatus, string> = {
   CANCELED: 'Cancelada',
 };
 
-export const REVIEW_STATUS_TONE: Record<ReviewStatus, 'accent' | 'success' | 'danger' | 'muted' | 'warning'> = {
-  QUEUED: 'muted',
-  RUNNING: 'accent',
+/** Tom do selo (`Badge`) de cada situação da revisão. */
+export const REVIEW_STATUS_TONE: Record<ReviewStatus, 'info' | 'success' | 'danger' | 'neutral'> = {
+  QUEUED: 'neutral',
+  RUNNING: 'info',
   INTEGRO: 'success',
   NAO_INTEGRO: 'danger',
   ERROR: 'danger',
-  CANCELED: 'muted',
+  CANCELED: 'neutral',
 };
 
 export const isReviewActive = (status?: ReviewStatus | null) => status === 'QUEUED' || status === 'RUNNING';
@@ -25,6 +26,13 @@ export const isReviewActive = (status?: ReviewStatus | null) => status === 'QUEU
 export type ReviewKind = 'module' | 'integration' | 'design';
 
 export const REVIEW_KIND_LABEL: Record<ReviewKind, string> = { module: 'Módulo', integration: 'Integração', design: 'Design system' };
+
+/** Seções da aba Alvos, na ordem da página. */
+export const REVIEW_KINDS: { kind: ReviewKind; label: string }[] = [
+  { kind: 'design', label: 'Design system' },
+  { kind: 'module', label: 'Módulos' },
+  { kind: 'integration', label: 'Integrações' },
+];
 
 /** Textos de cada tipo: "o módulo", "do módulo", "revisado"… */
 export const REVIEW_KIND_TEXT: Record<ReviewKind, { noun: string; of: string; reviewed: string; title: string }> = {
@@ -79,4 +87,25 @@ export interface ReviewDetail extends ReviewRow {
   heartbeatAt: string | null;
   availableAt: string | null;
   docPath: string;
+}
+
+/**
+ * Situação de um alvo pela última revisão (filtro da aba Alvos): precisa de atenção (não íntegro ou erro), em andamento
+ * (na fila ou revisando), sem revisão concluída (nunca revisado ou cancelada) ou íntegro.
+ */
+export type TargetSituation = 'attention' | 'active' | 'pending' | 'healthy';
+
+export const TARGET_SITUATIONS: { value: TargetSituation; label: string }[] = [
+  { value: 'attention', label: 'Precisam de atenção' },
+  { value: 'active', label: 'Em andamento' },
+  { value: 'pending', label: 'Sem revisão concluída' },
+  { value: 'healthy', label: 'Íntegros' },
+];
+
+export function targetSituation(target: Pick<ReviewTarget, 'lastReview'>): TargetSituation {
+  const status = target.lastReview?.status;
+  if (status === 'QUEUED' || status === 'RUNNING') return 'active';
+  if (status === 'NAO_INTEGRO' || status === 'ERROR') return 'attention';
+  if (status === 'INTEGRO') return 'healthy';
+  return 'pending';
 }

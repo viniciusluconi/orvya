@@ -73,7 +73,7 @@ export const INSTANCE_LABEL: Record<Instance, string> = {
 export const VISIBILITY_LABEL = { PUBLIC: 'Público', PRIVATE: 'Privado', TEAM: 'Equipe' } as const;
 
 export const TENANT_STATUS_LABEL = {
-  TRIAL: 'Trial',
+  TRIAL: 'Teste grátis',
   ACTIVE: 'Ativo',
   PAST_DUE: 'Inadimplente',
   SUSPENDED: 'Suspenso',

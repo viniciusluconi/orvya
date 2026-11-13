@@ -1,36 +1,14 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Autocomplete, Badge, Button, EmptyState, EntityIcon, Field, FilterButton, FormModal, Kpi, KpiRow, Modal, PageHeader, SearchBox, Switch, Table, Tabs, TextInput, Toolbar, useConfirm, useToast, type AcOption, type Column } from '@orvya/ui';
-import { ShieldCheckIcon, SlidersHorizontalIcon, Sparkles } from '@orvya/ui/icons';
+import { Autocomplete, Badge, Button, EmptyState, EntityIcon, Field, FilterButton, FormModal, Modal, PageHeader, SearchBox, Switch, Table, TextInput, Toolbar, useConfirm, useToast, type AcOption, type Column } from '@orvya/ui';
+import { ShieldCheckIcon, SlidersHorizontalIcon } from '@orvya/ui/icons';
+import { PLAN_FUNCTIONS } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
-import { dateTime } from '@/lib/format';
 import { ErrorCard, useSaPerms } from '../../ui';
 import { loadTenants } from '../../components/lookups';
 import { officePath, plansPath } from '../../paths';
-import { Footnote, ToneBadge, useUrlTab } from '../../kit';
-import { ReviewDrawer } from './ReviewDrawer';
-import { ReviewBlockers, ReviewsTab, StartReviewButton } from './ReviewsTab';
-import { REVIEW_KIND_LABEL, REVIEW_STATUS_LABEL, REVIEW_STATUS_TONE, type ReviewCatalog, type ReviewTarget } from './reviewTypes';
 import type { CatalogFeature, FeatureCatalog, UnknownFlag } from './types';
-
-const TABS = ['catalog', 'reviews'] as const;
-type Tab = (typeof TABS)[number];
-
-/** Cartão de um alvo de revisão: nome, tipo e escopo, situação da última revisão e o botão de revisar. */
-function ReviewTargetCard({ target, catalog, onOpen }: { target: ReviewTarget; catalog?: ReviewCatalog; onOpen: (id: string) => void }) {
-  const last = target.lastReview;
-  return (
-    <li className="flex min-w-0 items-start justify-between gap-3 rounded-lg border border-border px-4 py-3">
-      <div className="min-w-0">
-        <p className="m-0 font-semibold">{target.name}</p>
-        <p className="m-0 truncate text-xs text-muted-foreground">{REVIEW_KIND_LABEL[target.kind] ?? REVIEW_KIND_LABEL.module} · {target.scope}</p>
-        <div className="mt-1">{last ? <button type="button" onClick={() => onOpen(last.id)}><ToneBadge tone={REVIEW_STATUS_TONE[last.status]}>{REVIEW_STATUS_LABEL[last.status]}</ToneBadge></button> : <span className="text-xs text-muted-foreground">Nunca revisado</span>}</div>
-      </div>
-      <StartReviewButton target={target} catalog={catalog} onStarted={onOpen} />
-    </li>
-  );
-}
 
 /** Exceções por escritório de uma funcionalidade controlada por chave: listar, incluir e remover. */
 function OverridesDrawer({ feature, onClose }: { feature: CatalogFeature | null; onClose: () => void }) {
@@ -133,26 +111,19 @@ function CreateFlagModal({ onClose }: { onClose: () => void }) {
 }
 
 /**
- * Funcionalidades: o que o Orvya oferece aos escritórios, como cada uma é decidida (padrão global, plano ou exceção
- * do escritório) e a revisão por IA de cada módulo. Ligar uma funcionalidade não concede acesso a ninguém.
+ * Funcionalidades: o que o Orvya oferece aos escritórios e como cada uma é decidida (padrão global, plano ou exceção do
+ * escritório). Ligar uma funcionalidade não concede acesso a ninguém: o acesso continua nas permissões de cada pessoa.
  */
 export default function FeaturesPage() {
   const perms = useSaPerms();
   const toast = useToast();
   const confirm = useConfirm();
   const qc = useQueryClient();
-  const [tab, setTab] = useUrlTab<Tab>(TABS, 'catalog', ['q', 'situation', 'status', 'target']);
   const [overrides, setOverrides] = useState<string | null>(null);
-  const [review, setReview] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [q, setQ] = useState('');
   const [situation, setSituation] = useState('');
   const catalog = useQuery({ queryKey: ['sa', 'features', 'catalog'], queryFn: ({ signal }) => api.get<FeatureCatalog>('/superadmin/features', undefined, { signal }) });
-  const reviews = useQuery({
-    queryKey: ['sa', 'reviews', 'catalog'],
-    queryFn: ({ signal }) => api.get<ReviewCatalog>('/superadmin/reviews/catalog', undefined, { signal }),
-    refetchInterval: (query) => (query.state.data?.running ? 10_000 : false),
-  });
   const toggle = useMutation({
     mutationFn: ({ key, enabledGlobal }: { key: string; enabledGlobal: boolean }) => api.patch(`/superadmin/feature-flags/${encodeURIComponent(key)}`, { enabledGlobal }),
     onMutate: (v) => toast.loading(v.enabledGlobal ? 'Ligando no padrão global…' : 'Desligando no padrão global…'),
@@ -160,18 +131,11 @@ export default function FeaturesPage() {
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
   });
   const items = catalog.data?.items ?? [];
-  const reviewTargets = new Map((reviews.data?.targets ?? []).map((t) => [t.key, t]));
   const filtered = useMemo(() => {
     const term = q.trim().toLocaleLowerCase('pt-BR');
     return items.filter((f) => (!term || `${f.label} ${f.key} ${f.description}`.toLocaleLowerCase('pt-BR').includes(term))
       && (!situation || (situation === 'overrides' ? f.overrides.length > 0 : situation === 'on' ? f.enabledGlobal !== false : f.enabledGlobal === false)));
   }, [items, q, situation]);
-  const flagItems = items.filter((f) => f.control === 'flag');
-  const onGlobal = flagItems.filter((f) => f.enabledGlobal).length;
-  const exceptions = items.reduce((sum, f) => sum + f.overrides.length, 0);
-  const modules = (reviews.data?.targets ?? []).filter((t) => t.kind === 'module');
-  const designTargets = (reviews.data?.targets ?? []).filter((t) => t.kind === 'design');
-  const healthy = modules.filter((t) => t.lastReview?.status === 'INTEGRO').length;
   const columns: Column<CatalogFeature>[] = [
     {
       key: 'feature', header: 'Funcionalidade',
@@ -211,11 +175,13 @@ export default function FeaturesPage() {
     {
       key: 'plans', header: 'Planos',
       render: (f) => {
+        // Onboarding, portal do cliente e faturamento não são funções vendidas por plano: a marcação não muda nada.
+        if (!PLAN_FUNCTIONS.some((fn) => fn.key === f.key)) return <span className="text-muted-foreground">Não depende do plano</span>;
         const included = f.plans.filter((p) => p.included === true).length;
         const excluded = f.plans.filter((p) => p.included === false).length;
         if (!included && !excluded) return <span className="text-muted-foreground">Nenhum plano define</span>;
         return (
-          <Link to={plansPath('plans')} className="text-sm text-foreground no-underline hover:underline">
+          <Link to={plansPath('functions')} className="text-sm text-foreground no-underline hover:underline">
             Incluída em {included} de {catalog.data?.plansTotal ?? f.plans.length}
             {excluded > 0 && <span className="block text-xs text-muted-foreground">{excluded} plano(s) não incluem</span>}
           </Link>
@@ -228,20 +194,6 @@ export default function FeaturesPage() {
         ? <button type="button" className="text-sm text-primary-text hover:underline" onClick={() => setOverrides(f.key)}>{f.overrides.length} escritório(s)</button>
         : <span className="text-muted-foreground">—</span>,
     },
-    {
-      key: 'review', header: 'Revisão por IA',
-      render: (f) => {
-        const target = f.reviewKey ? reviewTargets.get(f.reviewKey) : undefined;
-        if (!target) return <span className="text-muted-foreground">—</span>;
-        const last = target.lastReview;
-        return (
-          <div className="flex flex-wrap items-center gap-2">
-            {last ? <button type="button" onClick={() => setReview(last.id)}><ToneBadge tone={REVIEW_STATUS_TONE[last.status]}>{REVIEW_STATUS_LABEL[last.status]}</ToneBadge></button> : <span className="text-xs text-muted-foreground">Nunca revisado</span>}
-            <StartReviewButton target={target} catalog={reviews.data} onStarted={setReview} />
-          </div>
-        );
-      },
-    },
   ];
   const overridesFeature = items.find((f) => f.key === overrides) ?? null;
   return (
@@ -249,75 +201,29 @@ export default function FeaturesPage() {
       <PageHeader
         title="Funcionalidades"
         subtitle="O que cada escritório recebe e por quê. Funcionalidade ligada não dá acesso: o acesso continua nas permissões de cada pessoa."
-        actions={tab === 'catalog' && perms.canWrite ? <Button variant="outline" onClick={() => setCreating(true)}>Nova chave</Button> : undefined}
+        actions={perms.canWrite ? <Button variant="outline" onClick={() => setCreating(true)}>Nova chave</Button> : undefined}
       />
-      <KpiRow label="Indicadores" className="mb-6">
-        <Kpi label="Ligadas no padrão global" loading={catalog.isLoading} tone="accent" value={`${onGlobal} de ${flagItems.length}`} hint="funcionalidades controladas por chave" />
-        <Kpi label="Definidas pelo plano" loading={catalog.isLoading} value={items.filter((f) => f.control === 'plan').length} hint="direitos comerciais de cada plano" to={plansPath('plans')} />
-        <Kpi label="Exceções por escritório" loading={catalog.isLoading} value={exceptions} hint="regras próprias acima do plano e do padrão" />
-        <Kpi label="Módulos íntegros" loading={reviews.isLoading} tone={modules.length && healthy === modules.length ? 'success' : 'default'} value={`${healthy} de ${modules.length}`} hint={reviews.data?.running ? 'revisão em andamento' : 'pela última revisão por IA'} to="/superadmin/features?tab=reviews" icon={<Sparkles />} />
-      </KpiRow>
-      <Tabs<Tab>
-        ariaLabel="Funcionalidades"
-        className="mb-5"
-        value={tab}
-        onChange={setTab}
-        items={[
-          { key: 'catalog', label: 'Catálogo', icon: <SlidersHorizontalIcon />, count: items.length || undefined },
-          { key: 'reviews', label: 'Revisões por IA', icon: <Sparkles />, status: reviews.data?.running ? { tone: 'info', label: 'Revisão em andamento' } : null },
-        ]}
+      <Toolbar>
+        <FilterButton
+          title="Filtros do catálogo"
+          groups={[{ key: 'situation', title: 'Situação', allLabel: 'Todas', options: [{ value: 'on', label: 'Ligadas no padrão' }, { value: 'off', label: 'Desligadas no padrão' }, { value: 'overrides', label: 'Com exceções' }] }]}
+          value={{ situation }}
+          onApply={(next) => setSituation(next.situation ?? '')}
+        />
+        <SearchBox type="search" autoComplete="off" inputLabel="Nome ou chave" placeholder="Nome ou chave" value={q} onCommit={setQ} minLength={1} />
+        {(!!q || !!situation) && <Button variant="link" size="sm" onClick={() => { setQ(''); setSituation(''); }}>Limpar filtros</Button>}
+      </Toolbar>
+      <Table
+        caption="Catálogo de funcionalidades"
+        columns={columns}
+        rows={filtered}
+        rowKey={(f) => f.key}
+        loading={catalog.isLoading}
+        error={catalog.isError && !catalog.data ? <ErrorCard error={catalog.error} onRetry={catalog.refetch} /> : undefined}
+        empty={<EmptyState compact illustration="filter" title="Nenhuma funcionalidade encontrada" description="Ajuste a busca ou o filtro." />}
       />
-      {tab === 'catalog' ? (
-        <>
-          <Toolbar>
-            <FilterButton
-              title="Filtros do catálogo"
-              groups={[{ key: 'situation', title: 'Situação', allLabel: 'Todas', options: [{ value: 'on', label: 'Ligadas no padrão' }, { value: 'off', label: 'Desligadas no padrão' }, { value: 'overrides', label: 'Com exceções' }] }]}
-              value={{ situation }}
-              onApply={(next) => setSituation(next.situation ?? '')}
-            />
-            <SearchBox type="search" autoComplete="off" inputLabel="Nome ou chave" placeholder="Nome ou chave" value={q} onCommit={setQ} minLength={1} />
-            {(!!q || !!situation) && <Button variant="link" size="sm" onClick={() => { setQ(''); setSituation(''); }}>Limpar filtros</Button>}
-          </Toolbar>
-          <Table
-            caption="Catálogo de funcionalidades"
-            columns={columns}
-            rows={filtered}
-            rowKey={(f) => f.key}
-            loading={catalog.isLoading}
-            error={catalog.isError && !catalog.data ? <ErrorCard error={catalog.error} onRetry={catalog.refetch} /> : undefined}
-            empty={<EmptyState compact illustration="filter" title="Nenhuma funcionalidade encontrada" description="Ajuste a busca ou o filtro." />}
-          />
-          <Footnote>
-            A coluna “Como é decidida” mostra a regra que o aplicativo aplica hoje: nas funcionalidades por chave, a exceção do escritório e, sem ela, o padrão global; nos direitos do plano, o plano do escritório. Quando um plano marca algo que a regra não usa, a divergência aparece na própria regra.
-            {catalog.data?.items.some((f) => f.updatedAt) && ` Última alteração em ${dateTime(catalog.data.items.map((f) => f.updatedAt).filter(Boolean).sort().at(-1))}.`}
-          </Footnote>
-          {catalog.data && <UnknownFlags flags={catalog.data.unknown} />}
-        </>
-      ) : (
-        <>
-          <ReviewBlockers catalog={reviews.data} />
-          {designTargets.length > 0 && (
-            <section aria-label="Design system" className="mb-8">
-              <h2 className="mt-0 mb-1 text-base font-semibold">Design system</h2>
-              <p className="mt-0 mb-3 text-sm text-muted-foreground">Componentes compartilhados, tokens, UI e UX do aplicativo, do Super Admin e das telas públicas: sem componentes duplicados e com um só padrão em todas as telas.</p>
-              <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0">
-                {designTargets.map((t) => <ReviewTargetCard key={t.key} target={t} catalog={reviews.data} onOpen={setReview} />)}
-              </ul>
-            </section>
-          )}
-          <section aria-label="Módulos e integrações" className="mb-8">
-            <h2 className="mt-0 mb-3 text-base font-semibold">Módulos e integrações</h2>
-            <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0 md:grid-cols-2 xl:grid-cols-3">
-              {(reviews.data?.targets ?? []).filter((t) => t.kind !== 'design').map((t) => <ReviewTargetCard key={t.key} target={t} catalog={reviews.data} onOpen={setReview} />)}
-            </ul>
-          </section>
-          <h2 className="mt-0 mb-3 text-base font-semibold">Histórico</h2>
-          <ReviewsTab catalog={reviews.data} onOpen={setReview} />
-        </>
-      )}
+      {catalog.data && <UnknownFlags flags={catalog.data.unknown} />}
       <OverridesDrawer feature={overridesFeature} onClose={() => setOverrides(null)} />
-      <ReviewDrawer reviewId={review} onClose={() => setReview(null)} />
       {creating && <CreateFlagModal onClose={() => setCreating(false)} />}
     </>
   );

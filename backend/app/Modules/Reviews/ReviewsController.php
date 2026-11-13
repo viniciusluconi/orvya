@@ -8,7 +8,7 @@ use App\Core\Http\Attributes\RequirePlatformAreas;
 use App\Core\Http\Controller;
 use App\Modules\Reviews\Review\ModuleReviewService;
 
-/** Revisões por IA (Funcionalidades › Revisões e Integrações): catálogo, fila, histórico, detalhe, diff e cancelamento. */
+/** Revisões por IA (área própria do menu do Super Admin): catálogo, fila, histórico, detalhe, diff e cancelamento. */
 #[RequirePlatformAreas('OPERATIONS')]
 class ReviewsController extends Controller
 {

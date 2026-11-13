@@ -1,14 +1,12 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Banner, Button, Modal, Tooltip, useToast } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
-import { dateTime, relative } from '@/lib/format';
-import { useSaPerms, type AdminPage } from '../../ui';
+import { dateTime } from '@/lib/format';
+import { useSaPerms } from '../../ui';
 import { integrationPath } from '../../paths';
-import { DataTable, FilterBar, FilterMenu, SearchInput, TablePagination, ToneBadge, useListParams, type DataColumn } from '../../kit';
-import { ReviewDrawer } from './ReviewDrawer';
-import { isReviewActive, REVIEW_KIND_LABEL, REVIEW_KIND_TEXT, REVIEW_STATUS_LABEL, REVIEW_STATUS_TONE, type ReviewCatalog, type ReviewRow, type ReviewTarget } from './reviewTypes';
+import { REVIEW_KIND_TEXT, type ReviewCatalog, type ReviewRow, type ReviewTarget } from './reviewTypes';
 
 /** Por que o botão de revisão está desligado para este alvo (ou `null` se pode revisar). */
 export function reviewBlockReason(catalog: ReviewCatalog | undefined, target: ReviewTarget) {
@@ -69,48 +67,3 @@ export function ReviewBlockers({ catalog }: { catalog?: ReviewCatalog }) {
     </div>
   );
 }
-
-/** Revisões por IA: alvos (módulos e integrações do Orvya), pré-requisitos e o histórico completo. */
-export function ReviewsTab({ catalog, onOpen }: { catalog?: ReviewCatalog; onOpen: (id: string) => void }) {
-  const list = useListParams(['q', 'status', 'target'] as const);
-  const history = useQuery({
-    queryKey: ['sa', 'reviews', 'list', list.apiQuery],
-    queryFn: ({ signal }) => api.get<AdminPage<ReviewRow>>('/superadmin/reviews', list.apiQuery, { signal }),
-    placeholderData: keepPreviousData,
-    refetchInterval: catalog?.running ? 10_000 : false,
-  });
-  const targets = catalog?.targets ?? [];
-  const targetName = new Map(targets.map((t) => [t.key, t.name]));
-  const columns: DataColumn<ReviewRow>[] = [
-    { key: 'target', header: 'Alvo', render: (r) => <span><span className="font-semibold">{r.targetName}</span><span className="block text-xs text-muted-foreground">{REVIEW_KIND_LABEL[r.kind] ?? REVIEW_KIND_LABEL.module}</span></span> },
-    { key: 'status', header: 'Situação', render: (r) => <ToneBadge tone={REVIEW_STATUS_TONE[r.status]}>{REVIEW_STATUS_LABEL[r.status]}</ToneBadge> },
-    { key: 'summary', header: 'Resultado', hideBelow: 'lg', render: (r) => <span className="line-clamp-2 max-w-md text-muted-foreground">{r.summary ?? (isReviewActive(r.status) ? 'Em andamento…' : '—')}</span> },
-    { key: 'requestedBy', header: 'Pedida por', hideBelow: 'xl', render: (r) => r.requestedBy?.name ?? '—' },
-    { key: 'queuedAt', header: 'Quando', render: (r) => <span className="whitespace-nowrap text-muted-foreground" title={dateTime(r.queuedAt)}>{relative(r.queuedAt)}</span> },
-  ];
-  return (
-    <>
-      <FilterBar>
-        <SearchInput value={list.filters.q} placeholder="Resultado da revisão" onChange={(value) => list.setFilter({ q: value })} />
-        <FilterMenu label="Situação" value={list.filters.status} placeholder="Todas as situações" allLabel="Todas as situações" options={Object.entries(REVIEW_STATUS_LABEL).map(([value, label]) => ({ value, label }))} onChange={(value) => list.setFilter({ status: value })} />
-        <FilterMenu label="Alvo" value={list.filters.target} placeholder="Todos os alvos" allLabel="Todos os alvos" options={targets.map((t) => ({ value: t.key, label: t.name }))} onChange={(value) => list.setFilter({ target: value })} />
-      </FilterBar>
-      <DataTable
-        caption="Histórico de revisões"
-        columns={columns}
-        rows={history.data?.data}
-        rowKey={(r) => r.id}
-        loading={history.isLoading}
-        refreshing={history.isPlaceholderData}
-        error={history.error}
-        onRetry={history.refetch}
-        onRowClick={(r) => onOpen(r.id)}
-        rowLabel={(r) => `Abrir revisão de ${targetName.get(r.targetKey) ?? r.targetName}`}
-        empty={list.hasFilters ? { title: 'Nenhuma revisão encontrada', description: 'Ajuste os filtros.' } : { title: 'Nenhuma revisão feita ainda', description: 'Revise um módulo no catálogo ou uma integração em Integrações.' }}
-      />
-      {history.data && <TablePagination page={history.data.page} pageSize={history.data.pageSize} total={history.data.total} onPage={list.setPage} onPageSize={list.setPageSize} />}
-    </>
-  );
-}
-
-export { ReviewDrawer };

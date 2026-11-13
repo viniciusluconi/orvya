@@ -104,7 +104,7 @@ class ModuleReviewService
         return ModuleReview::admin()->whereIn('status', self::ACTIVE)->first();
     }
 
-    /** Catálogo para Funcionalidades e Integrações: alvos com a última revisão, pré-requisitos e a revisão ativa. */
+    /** Catálogo da área Revisões por IA: alvos com a última revisão, pré-requisitos e a revisão ativa. */
     public function catalog(): array
     {
         $this->reapStale();

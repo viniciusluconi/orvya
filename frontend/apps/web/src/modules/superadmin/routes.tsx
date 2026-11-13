@@ -1,9 +1,9 @@
 import { lazy } from 'react';
 import { Navigate, useLocation, useParams, type RouteObject } from 'react-router-dom';
-import { accountsPath, billingPath, featuresPath, integrationPath, invoicePath, officePath, plansPath, settingsPath, type OfficeTab, type UserTab, userPath } from './paths';
+import { accountsPath, billingPath, featuresPath, integrationPath, invoicePath, officePath, plansPath, reviewsPath, settingsPath, type OfficeTab, type UserTab, userPath } from './paths';
 
-// Rotas do painel Super Admin (relativas a /superadmin): nove áreas, detalhes em páginas próprias e redirecionamentos
-// dos endereços anteriores para o destino consolidado (docs/modulos/superadmin.md, "Mapa das telas").
+// Rotas do painel Super Admin (relativas a /superadmin): dez áreas, detalhes em páginas próprias e redirecionamentos
+// dos endereços anteriores para o destino consolidado (docs/modulos/superadmin.md, "Telas antigas → novas").
 const P = {
   Dashboard: lazy(() => import('./pages/DashboardPage')),
   Accounts: lazy(() => import('./pages/accounts/AccountsPage')),
@@ -13,6 +13,7 @@ const P = {
   Billing: lazy(() => import('./pages/billing/BillingPage')),
   InvoiceDetail: lazy(() => import('./pages/InvoiceDetailPage')),
   Features: lazy(() => import('./pages/features/FeaturesPage')),
+  Reviews: lazy(() => import('./pages/reviews/ReviewsPage')),
   Integrations: lazy(() => import('./pages/integrations/IntegrationsOverviewPage')),
   IntegrationDetail: lazy(() => import('./pages/integrations/IntegrationDetailPage')),
   Team: lazy(() => import('./pages/team/TeamPage')),
@@ -45,6 +46,19 @@ function Redirect({ to }: { to: string | ((params: Record<string, string | undef
   return <Navigate to={`${path}${text ? `?${text}` : ''}${location.hash}`} replace />;
 }
 
+/** As revisões por IA saíram de Funcionalidades (`?tab=reviews`) para uma área própria do menu. */
+function FeaturesOrReviews() {
+  const { search, hash } = useLocation();
+  const params = new URLSearchParams(search);
+  if (params.get('tab') !== 'reviews') return <P.Features />;
+  params.delete('tab');
+  // Os filtros da antiga aba eram os do histórico (busca, situação, alvo e página).
+  const history = ['q', 'status', 'target', 'page'].some((key) => params.has(key));
+  const target = new URL(reviewsPath(history ? 'history' : undefined), 'http://x');
+  params.forEach((value, key) => target.searchParams.set(key, value));
+  return <Navigate to={`${target.pathname}${target.search}${hash}`} replace />;
+}
+
 const OFFICE_TABS: Record<string, OfficeTab> = { overview: 'overview', users: 'members', billing: 'billing', limits: 'plan', integrations: 'integrations', audit: 'activity', exports: 'exports' };
 const USER_TABS: Record<string, UserTab> = { tenants: 'tenants', sessions: 'sessions', audit: 'audit' };
 const SEARCH_SOURCES = new Set(['jusbr', 'datajud', 'djen', 'lista-diaria', '2captcha', 'credenciais', 'cobertura', 'tribunais']);
@@ -57,7 +71,8 @@ export const routes: RouteObject[] = [
   { path: 'plans', element: <P.Plans /> },
   { path: 'billing', element: <P.Billing /> },
   { path: 'billing/invoices/:id', element: <P.InvoiceDetail /> },
-  { path: 'features', element: <P.Features /> },
+  { path: 'features', element: <FeaturesOrReviews /> },
+  { path: 'reviews', element: <P.Reviews /> },
   { path: 'integrations', element: <P.Integrations /> },
   { path: 'integrations/courts', element: <Search.Layout />, children: [
     { index: true, element: <Search.Overview /> },
@@ -93,7 +108,7 @@ export const routes: RouteObject[] = [
   { path: 'billing/reconciliation', element: <Redirect to={billingPath('reconciliation')} /> },
   { path: 'billing/webhooks', element: <Redirect to={billingPath('reconciliation', { section: 'webhooks' })} /> },
   { path: 'billing/metrics', element: <Redirect to={billingPath('results')} /> },
-  { path: 'feature-flags', element: <Redirect to={featuresPath('catalog')} /> },
+  { path: 'feature-flags', element: <Redirect to={featuresPath()} /> },
   { path: 'notices', element: <Redirect to={settingsPath('communication')} /> },
   { path: 'audit', element: <Redirect to="/superadmin/activity" /> },
   { path: 'api-buscas', element: <Redirect to={integrationPath('courts')} /> },

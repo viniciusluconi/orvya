@@ -150,7 +150,7 @@ export function platformAreasForPage(pathname: string): readonly PlatformArea[] 
   const [page = '', sub = ''] = pathname.replace(/^\/superadmin\/?/, '').split('/');
   if (!page || page === 'profile' || page === 'settings') return [];
   if (page === 'integrations') return sub ? INTEGRATION_AREA[sub] ?? ['PLATFORM'] : [];
-  if (['features', 'api-buscas', 'feature-flags'].includes(page)) return ['OPERATIONS'];
+  if (['features', 'reviews', 'api-buscas', 'feature-flags'].includes(page)) return ['OPERATIONS'];
   if (['accounts', 'tenants', 'users', 'team', 'admins', 'limits'].includes(page)) return ['CLIENTS'];
   if (['plans', 'coupons', 'subscriptions', 'invoices', 'dunning', 'billing'].includes(page)) return ['BILLING'];
   if (['activity', 'notices', 'audit'].includes(page)) return ['PLATFORM'];

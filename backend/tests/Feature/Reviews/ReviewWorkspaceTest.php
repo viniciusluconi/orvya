@@ -72,7 +72,7 @@ class ReviewWorkspaceTest extends TestCase
     {
         $root = $this->makeRepo();
         $ws = $this->workspace($root);
-        foreach (['infra/docker/backend.Dockerfile', 'scripts/checks.sh', '.github/workflows/ci.yml', 'backend/composer.json', 'backend/composer.lock', 'frontend/package.json', 'frontend/apps/web/tsconfig.json', 'backend/phpunit.xml', 'backend/app/Modules/Reviews/ReviewsModule.php', 'backend/app/Modules/Reviews/Novo.php', 'docs/modulos/revisoes/README.md', 'docker-compose.yml', '.gitignore'] as $path) {
+        foreach (['infra/docker/backend.Dockerfile', 'scripts/checks.sh', '.github/workflows/ci.yml', 'backend/composer.json', 'backend/composer.lock', 'frontend/package.json', 'frontend/apps/web/tsconfig.json', 'backend/phpunit.xml', 'backend/app/Modules/Reviews/ReviewsModule.php', 'backend/app/Modules/Reviews/Novo.php', 'docs/modulos/revisoes/README.md', 'docker-compose.yml', '.gitignore', 'frontend/apps/web/src/modules/superadmin/pages/reviews/ReviewsPage.tsx', 'frontend/apps/web/src/modules/superadmin/pages/reviews/Novo.tsx', 'frontend/apps/web/src/modules/superadmin/pages/integrations/GitHubPanel.tsx'] as $path) {
             $this->refused(fn () => $ws->write($path, 'alterado'), 'somente leitura');
         }
         $this->assertStringContainsString('FROM php', $ws->read('infra/docker/backend.Dockerfile'));

@@ -40,7 +40,7 @@ function renderShell(path = '/superadmin') {
 }
 
 const menu = () => within(screen.getByRole('navigation', { name: 'Menu do Super Admin' }));
-const DESTINATIONS = ['Painel', 'Contas e usuários', 'Planos', 'Cobranças', 'Funcionalidades', 'Integrações', 'Equipe Superadmin', 'Atividades', 'Configurações'];
+const DESTINATIONS = ['Painel', 'Contas e usuários', 'Planos', 'Cobranças', 'Funcionalidades', 'Integrações', 'Revisões por IA', 'Equipe Superadmin', 'Atividades', 'Configurações'];
 const REMOVED = ['Saúde do sistema', 'Servidores', 'Docker', 'Terminal de comandos', 'Banco de dados', 'Alertas', 'Suporte por IA'];
 
 describe('menu do Super Admin', () => {
@@ -49,7 +49,7 @@ describe('menu do Super Admin', () => {
     renderShell();
     const nav = menu();
     for (const name of ['Painel', 'Planos', 'Cobranças']) expect(nav.getByRole('link', { name }), name).toBeTruthy();
-    for (const name of ['Contas e usuários', 'Funcionalidades', 'Integrações', 'Equipe Superadmin', 'Atividades', 'Configurações', ...REMOVED]) expect(nav.queryByRole('link', { name }), name).toBeNull();
+    for (const name of ['Contas e usuários', 'Funcionalidades', 'Integrações', 'Revisões por IA', 'Equipe Superadmin', 'Atividades', 'Configurações', ...REMOVED]) expect(nav.queryByRole('link', { name }), name).toBeNull();
   });
 
   it('padrão mantém o menu completo mesmo com uma lista de áreas inconsistente', () => {
@@ -57,10 +57,13 @@ describe('menu do Super Admin', () => {
     auth.primary = true;
     renderShell();
     const nav = menu();
-    // Os nove destinos e o logotipo; as páginas retiradas (servidores, terminal, banco, assistente) não voltam.
+    // Os dez destinos e o logotipo; as páginas retiradas (servidores, terminal, banco, assistente) não voltam.
     expect(nav.getAllByRole('link')).toHaveLength(DESTINATIONS.length + 1);
     for (const name of DESTINATIONS) expect(nav.getByRole('link', { name }), name).toBeTruthy();
     for (const name of REMOVED) expect(nav.queryByRole('link', { name }), name).toBeNull();
+    // Lista única, sem títulos de seção dividindo os destinos.
+    expect(nav.queryByRole('group')).toBeNull();
+    for (const title of ['Comercial', 'Plataforma', 'Administração']) expect(nav.queryByText(title), title).toBeNull();
   });
 
   it('destaca o destino nas páginas de detalhe da área', () => {

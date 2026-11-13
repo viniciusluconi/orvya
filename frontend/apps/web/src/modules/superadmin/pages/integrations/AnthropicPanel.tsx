@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Banner, Button, Field, PasswordInput, RadioGroup, Select, Skeleton, useConfirm, useToast } from '@orvya/ui';
+import { Banner, Button, Card, DescriptionList, Field, PasswordInput, RadioGroup, Select, Skeleton, useConfirm, useToast } from '@orvya/ui';
 import { ApiError, api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { ErrorCard, useSaPerms } from '../../ui';
-import { AdminCard, KeyValues } from '../../kit';
 import { executorTaskText } from './executor';
 import type { AnthropicConfig } from './types';
 
@@ -57,7 +56,14 @@ export function AnthropicPanel() {
           {c.executor.available ? 'O executor de revisões está ativo, mas não encontrou a linha de comando do Claude Code.' : 'O executor de revisões não está em execução. Suba o serviço reviewer (perfil review do Docker Compose).'}
         </Banner>
       )}
-      <AdminCard title="Credenciais e modelo">
+      <Card title="Execução" flush>
+        <DescriptionList inline divided items={[
+          ['Executor de revisões', !c.executor.available ? 'Fora do ar' : c.executor.task ? `Ativo · ${executorTaskText(c.executor.task)}` : `Ativo${c.executor.checkedAt ? ` · visto ${dateTime(c.executor.checkedAt)}` : ''}`],
+          ['Claude Code no executor', c.executor.claudeCli ?? 'Não instalado'],
+          ...(c.lastTest?.ok && c.lastTest.detail ? [['Último teste', `${c.lastTest.detail} · ${dateTime(c.lastTest.at)}`] as [string, string]] : []),
+        ]} />
+      </Card>
+      <Card title="Credenciais e modelo">
         <form className="space-y-5" onSubmit={(event) => { event.preventDefault(); if (!ro) save.mutate(); }}>
           <Field label="Modo de acesso" required>
             <RadioGroup vertical value={mode} disabled={ro} onChange={(value) => setMode(value as 'api' | 'claude_code')} options={c.modes.map((m) => ({ value: m.id, label: `${m.label} — ${m.description}` }))} />
@@ -80,24 +86,15 @@ export function AnthropicPanel() {
             </Field>
           </div>
           {!ro && (
-            <div className="flex flex-wrap gap-2 border-t border-border pt-4">
-              <Button type="submit" loading={save.isPending}>Salvar</Button>
+            <div className="form-actions">
               {(c.apiKeyMasked || c.oauthTokenMasked) && !keySource && !tokenSource && (
-                <Button variant="ghost" disabled={remove.isPending} onClick={async () => { if (await confirm({ title: 'Remover as credenciais da Anthropic?', message: 'As revisões por IA ficam indisponíveis até uma nova chave ou token ser salvo.', confirmLabel: 'Remover', danger: true })) remove.mutate(); }}>Remover credenciais</Button>
+                <Button variant="destructive" disabled={remove.isPending} onClick={async () => { if (await confirm({ title: 'Remover as credenciais da Anthropic?', message: 'As revisões por IA ficam indisponíveis até uma nova chave ou token ser salvo.', confirmLabel: 'Remover', danger: true })) remove.mutate(); }}>Remover credenciais</Button>
               )}
+              <Button type="submit" loading={save.isPending}>Salvar</Button>
             </div>
           )}
-          <p className="m-0 text-xs text-muted-foreground">Segredos ficam cifrados e aparecem mascarados. Nenhuma credencial é enviada ao navegador.</p>
         </form>
-      </AdminCard>
-      <AdminCard title="Execução" flush>
-        <KeyValues divided items={[
-          ['Executor de revisões', !c.executor.available ? 'Fora do ar' : c.executor.task ? `Ativo · ${executorTaskText(c.executor.task)}` : `Ativo${c.executor.checkedAt ? ` · visto ${dateTime(c.executor.checkedAt)}` : ''}`],
-          ['Claude Code no executor', c.executor.claudeCli ?? 'Não instalado'],
-          ['Último teste', c.lastTest ? `${c.lastTest.ok ? 'Aprovado' : 'Falhou'} · ${dateTime(c.lastTest.at)}${c.lastTest.detail ? ` · ${c.lastTest.detail}` : ''}` : 'Nunca testada'],
-          ...(c.lastTest && !c.lastTest.ok && c.lastTest.error ? [['Mensagem', c.lastTest.error] as [string, string]] : []),
-        ]} />
-      </AdminCard>
+      </Card>
     </div>
   );
 }

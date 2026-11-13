@@ -36,7 +36,7 @@ class ReviewWorkspace
     public const READ_ONLY_PREFIXES = [
         'infra/', 'scripts/', '.github/', 'review/', 'docker-compose',
         'backend/app/Modules/Reviews/', 'backend/config/reviews.php', 'backend/tests/Feature/Reviews/', 'backend/bootstrap/', 'backend/artisan',
-        'frontend/apps/web/src/modules/superadmin/pages/features/Review', 'frontend/apps/web/src/modules/superadmin/pages/features/reviewTypes',
+        'frontend/apps/web/src/modules/superadmin/pages/reviews/',
         'frontend/apps/web/src/modules/superadmin/pages/integrations/AnthropicPanel', 'frontend/apps/web/src/modules/superadmin/pages/integrations/GitHubPanel',
         'frontend/packages/tokens/lint-hex.mjs', 'docs/modulos/revisoes/README.md',
     ];

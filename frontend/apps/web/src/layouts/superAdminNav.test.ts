@@ -10,8 +10,8 @@ const item = (label: string) => ADMIN_NAV.find((entry) => entry.label === label)
 const combinations = PLATFORM_AREAS.reduce<PlatformArea[][]>((all, area) => [...all, ...all.map((set) => [...set, area])], [[]]);
 
 describe('menu do Super Admin', () => {
-  it('tem os nove destinos do painel, na ordem combinada', () => {
-    expect(ADMIN_NAV.map((entry) => entry.label)).toEqual(['Painel', 'Contas e usuários', 'Planos', 'Cobranças', 'Funcionalidades', 'Integrações', 'Equipe Superadmin', 'Atividades', 'Configurações']);
+  it('tem os dez destinos do painel, na ordem combinada', () => {
+    expect(ADMIN_NAV.map((entry) => entry.label)).toEqual(['Painel', 'Contas e usuários', 'Planos', 'Cobranças', 'Funcionalidades', 'Integrações', 'Revisões por IA', 'Equipe Superadmin', 'Atividades', 'Configurações']);
     expect(new Set(ADMIN_NAV.map((entry) => entry.to)).size).toBe(ADMIN_NAV.length);
   });
 
@@ -23,7 +23,7 @@ describe('menu do Super Admin', () => {
     expect(labels(user(['CLIENTS']))).toEqual(['Painel', 'Contas e usuários', 'Equipe Superadmin']);
     expect(labels(user(['BILLING']))).toEqual(['Painel', 'Planos', 'Cobranças']);
     expect(labels(user(['PLATFORM']))).toEqual(['Painel', 'Integrações', 'Atividades', 'Configurações']);
-    expect(labels(user(['OPERATIONS']))).toEqual(['Painel', 'Funcionalidades', 'Integrações', 'Configurações']);
+    expect(labels(user(['OPERATIONS']))).toEqual(['Painel', 'Funcionalidades', 'Integrações', 'Revisões por IA', 'Configurações']);
     expect(labels(user([]))).toEqual(['Painel']);
     expect(labels(full)).toEqual(ADMIN_NAV.map((entry) => entry.label));
   });
@@ -63,6 +63,8 @@ describe('menu do Super Admin', () => {
     expect(isNavItemActive(accounts, '/superadmin/accountsx')).toBe(false);
     expect(isNavItemActive(item('Integrações'), '/superadmin/integrations/courts/tribunais/tjsp')).toBe(true);
     expect(isNavItemActive(item('Cobranças'), '/superadmin/billing/invoices/i1')).toBe(true);
+    expect(isNavItemActive(item('Revisões por IA'), '/superadmin/reviews')).toBe(true);
+    expect(isNavItemActive(item('Funcionalidades'), '/superadmin/reviews')).toBe(false);
     const home = item('Painel');
     expect(isNavItemActive(home, '/superadmin')).toBe(true);
     expect(isNavItemActive(home, '/superadmin/')).toBe(true);
@@ -74,6 +76,11 @@ describe('menu do Super Admin', () => {
     expect(labels(full, 'webhook')).toEqual(['Cobranças']);
     expect(labels(full, 'auditoria')).toEqual(['Atividades']);
     expect(labels(full, 'anthropic')).toEqual(['Integrações']);
+    expect(labels(full, 'íntegro')).toEqual(['Revisões por IA']);
+    expect(labels(full, 'commit')).toEqual(['Revisões por IA']);
+    expect(labels(full, 'multa')).toEqual(['Cobranças']);
+    expect(labels(full, 'central de ajuda')).toEqual(['Configurações']);
+    expect(labels(user(['BILLING']), 'revis')).toEqual([]);
     expect(labels(full, 'configuracoes')).toEqual(['Configurações']);
     expect(labels(full, '  CUPONS ')).toEqual(['Planos']);
     expect(labels(user(['BILLING']), 'cupons')).toEqual(['Planos']);

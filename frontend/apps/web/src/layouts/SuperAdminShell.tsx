@@ -141,8 +141,8 @@ function UserMenu() {
 }
 
 /**
- * Shell do painel global: menu lateral simples e escuro com os nove destinos, cabeçalho com a pesquisa e o menu do
- * usuário, e o título de cada página dentro do conteúdo.
+ * Shell do painel global: menu lateral simples e escuro com os dez destinos (sem títulos de seção), cabeçalho com a
+ * pesquisa e o menu do usuário, e o título de cada página dentro do conteúdo.
  */
 export function SuperAdminShell() {
   // As cores do menu escuro valem só com o painel montado, inclusive na gaveta do celular (fora deste nó).

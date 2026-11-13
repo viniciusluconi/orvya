@@ -1,23 +1,24 @@
-# Revisões por IA (Super Admin › Funcionalidades › Revisões)
+# Revisões por IA (Super Admin › Revisões por IA)
 
 A revisão por IA lê o código de um módulo, de uma integração ou do design system do Orvya, corrige o que encontrar,
 roda as verificações do projeto e registra a integridade neste diretório (`docs/modulos/revisoes/<alvo>.md`). Porte do
 mecanismo do OdSign, adaptado à estrutura do Orvya (raiz do repositório com `backend/`, `frontend/`, `services/`,
 `tests/` e `docs/`; a raiz do Laravel é `backend/`).
 
-O alvo **Design system e componentes compartilhados** (`design-system`, tipo `design`, bloco próprio no topo da aba
-Revisões) cobre a interface inteira — aplicativo, Super Admin e telas públicas: tokens, componentes de `packages/ui` e
+O alvo **Design system e componentes compartilhados** (`design-system`, tipo `design`, seção própria no topo da aba
+Alvos) cobre a interface inteira — aplicativo, Super Admin e telas públicas: tokens, componentes de `packages/ui` e
 do kit do Super Admin, padrões de UI e UX e a [identidade visual](../../identidade-visual/README.md). Nele, consolidar
 componentes duplicados entre os módulos é o próprio objetivo (um só componente por função, todos os usos migrados e as
 cópias apagadas), sem mudar regras de negócio, contratos da API nem o backend. O catálogo e as orientações ficam em
 `ReviewCatalog::DESIGN`; as instruções próprias do tipo, em `ReviewAgent::systemPrompt`.
 
 Este arquivo, o módulo `backend/app/Modules/Reviews/`, `backend/config/reviews.php`, os testes em
-`backend/tests/Feature/Reviews/` e as telas de revisão, Anthropic e GitHub são **somente leitura** para as revisões.
+`backend/tests/Feature/Reviews/` e as telas de revisão (`frontend/apps/web/src/modules/superadmin/pages/reviews/`), Anthropic e GitHub são **somente leitura** para as revisões.
 
 ## Como funciona
 
-1. Um Super Admin com acesso à área Operação escolhe o alvo e confirma (Funcionalidades › Revisões ou Integrações).
+1. Um Super Admin com acesso à área Operação escolhe o alvo e confirma (Revisões por IA › Alvos, área própria do
+   menu, com os alvos divididos em design system, módulos e integrações e filtros de situação e de tipo).
    A API (`POST /superadmin/reviews`) confere os pré-requisitos, o intervalo mínimo do alvo e põe a revisão na fila.
    **Uma revisão por vez:** o índice único parcial `ModuleReview_single_active_key` recusa uma segunda revisão na fila
    ou em andamento, mesmo com pedidos simultâneos (409).
@@ -42,7 +43,8 @@ Este arquivo, o módulo `backend/app/Modules/Reviews/`, `backend/config/reviews.
    Depois de concluída, o mesmo alvo só pode ser revisado de novo após 60 minutos (erro e cancelamento não contam).
 
 Nada é commitado, enviado, mesclado ou publicado pela revisão. Os originais de cada arquivo alterado ficam na pasta de
-estado do executor (`REVIEW_STATE_DIR`), e o relatório mostra a lista de arquivos e o diff de cada um.
+estado do executor (`REVIEW_STATE_DIR`), e o relatório mostra a lista de arquivos e o diff de cada um. O commit e o
+envio, por ação explícita de quem tem escrita na área Operação, ficam em Revisões por IA › Repositório.
 
 ## Proteções da área de trabalho (`ReviewWorkspace`)
 
@@ -88,9 +90,10 @@ qualquer commit.
   `CLAUDE_CODE_OAUTH_TOKEN` no servidor têm prioridade. Ligar e desligar não apaga a configuração.
 - O uso de tokens de cada revisão (entrada, cache, saída e passos) fica no histórico.
 
-## GitHub (Integrações › GitHub)
+## GitHub (Integrações › GitHub e Revisões por IA › Repositório)
 
-Token cifrado em `integrations.github` (`GITHUB_TOKEN` no servidor tem prioridade), enviado só no cabeçalho da
+A integração guarda só a conexão; o estado do repositório, o commit e o envio ficam em Revisões por IA › Repositório
+(e na troca de versão do Painel). Token cifrado em `integrations.github` (`GITHUB_TOKEN` no servidor tem prioridade), enviado só no cabeçalho da
 requisição pelo ambiente do processo. Operações, sempre por ação explícita e registradas em Atividades: estado do
 repositório (leitura), commit (com a mensagem informada ou agrupado pela IA) e envio sem força (integra o remoto por
 merge, com conflitos resolvidos pela IA e validados; qualquer falha desfaz o merge). Commit e envio exigem escrita

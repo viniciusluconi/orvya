@@ -57,8 +57,9 @@ describe('relatório da revisão por IA', () => {
     expect(within(dialog).getByText('12 passos · 1.600 tokens de entrada (500 do cache) · 200 de saída')).toBeTruthy();
     expect(within(dialog).getByText('Lint').parentElement!.textContent).toContain('falhou');
     expect(within(within(dialog).getByRole('log', { name: 'Registro da revisão' })).getByText('IA: lendo o módulo')).toBeTruthy();
-    // Revisão concluída não tem o que cancelar.
+    // Revisão concluída não tem o que cancelar; o commit das alterações fica a um clique, no repositório.
     expect(within(dialog).queryByRole('button', { name: 'Cancelar revisão' })).toBeNull();
+    expect(within(dialog).getByRole('link', { name: 'Revisões › Repositório' }).getAttribute('href')).toBe('/superadmin/reviews?tab=repository');
   });
 
   it('abre as diferenças de cada arquivo alterado', async () => {

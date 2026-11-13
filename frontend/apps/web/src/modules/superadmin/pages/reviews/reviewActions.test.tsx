@@ -6,7 +6,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FeedbackProvider } from '@orvya/ui';
 import { api } from '@/lib/api';
 import { dateTime } from '@/lib/format';
-import { ReviewBlockers, reviewBlockReason, ReviewsTab, StartReviewButton } from './ReviewsTab';
+import { ReviewBlockers, reviewBlockReason, StartReviewButton } from './reviewActions';
+import { HistoryTab } from './HistoryTab';
 import type { ReviewCatalog, ReviewRow, ReviewTarget } from './reviewTypes';
 
 const auth = vi.hoisted(() => ({ role: 'SUPER_ADMIN', areas: ['OPERATIONS'] as string[] }));
@@ -122,15 +123,15 @@ describe('histórico de revisões', () => {
 
   it('mostra o histórico vazio com a orientação de onde começar', async () => {
     vi.spyOn(api, 'get').mockResolvedValue({ data: [], page: 1, pageSize: 30, total: 0 });
-    wrap(<ReviewsTab catalog={CATALOG} onOpen={vi.fn()} />);
+    wrap(<HistoryTab catalog={CATALOG} onOpen={vi.fn()} />);
     expect(await screen.findByText('Nenhuma revisão feita ainda')).toBeTruthy();
-    expect(screen.getByText('Revise um módulo no catálogo ou uma integração em Integrações.')).toBeTruthy();
+    expect(screen.getByText('Escolha um alvo na aba Alvos e use Revisar.')).toBeTruthy();
   });
 
   it('abre o relatório pela linha, com o clique ou o teclado', async () => {
     const get = vi.spyOn(api, 'get').mockResolvedValue({ data: [row('r1'), row('r2', { status: 'NAO_INTEGRO', summary: 'Dois achados pendentes.' })], page: 1, pageSize: 30, total: 2 });
     const onOpen = vi.fn();
-    wrap(<ReviewsTab catalog={CATALOG} onOpen={onOpen} />);
+    wrap(<HistoryTab catalog={CATALOG} onOpen={onOpen} />);
     expect(get).toHaveBeenCalledWith('/superadmin/reviews', { page: '1', pageSize: '30' }, expect.anything());
     const rows = await screen.findAllByRole('row', { name: 'Abrir revisão de Financeiro' });
     expect(within(rows[1]).getByText('Não íntegro')).toBeTruthy();

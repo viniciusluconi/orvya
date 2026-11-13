@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Skeleton, Spinner, useConfirm, useToast } from '@orvya/ui';
+import { Badge, Button, Modal, Skeleton, Spinner, useConfirm, useToast } from '@orvya/ui';
 import { CircleCheck, CircleX, FileText } from '@orvya/ui/icons';
 import { cn } from '@orvya/ui/lib/utils';
 import { api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { ErrorCard, useSaPerms } from '../../ui';
-import { Drawer, ToneBadge } from '../../kit';
+import { reviewsPath } from '../../paths';
 import { isReviewActive, REVIEW_KIND_TEXT, REVIEW_STATUS_LABEL, REVIEW_STATUS_TONE, type ReviewDetail } from './reviewTypes';
 
-const SEVERITY: Record<string, ['danger' | 'warning' | 'muted', string]> = { alta: ['danger', 'Alta'], media: ['warning', 'Média'], baixa: ['muted', 'Baixa'] };
+const SEVERITY: Record<string, ['danger' | 'warning' | 'neutral', string]> = { alta: ['danger', 'Alta'], media: ['warning', 'Média'], baixa: ['neutral', 'Baixa'] };
 const number = (value: number) => value.toLocaleString('pt-BR');
 
 /** Linhas do registro: `[HH:MM:SS] texto`, com marcas para a fala da IA, chamadas de ferramenta e resultados. */
@@ -101,10 +102,11 @@ export function ReviewDrawer({ reviewId, onClose }: { reviewId: string | null; o
   const active = isReviewActive(r?.status);
   const usage = r?.usage;
   return (
-    <Drawer
+    <Modal
       open={!!reviewId}
       onClose={onClose}
-      wide
+      placement="drawer"
+      size="medium"
       title={r ? `Revisão · ${r.targetName}` : 'Revisão'}
       footer={active && perms.canWrite && r && !r.cancelRequested ? (
         <Button variant="outline" loading={cancel.isPending} onClick={async () => { if (await confirm({ title: 'Cancelar esta revisão?', message: 'A IA para no próximo passo. As alterações feitas até aqui continuam no código local, com os originais guardados para comparação.', confirmLabel: 'Cancelar revisão', danger: true })) cancel.mutate(); }}>Cancelar revisão</Button>
@@ -113,7 +115,7 @@ export function ReviewDrawer({ reviewId, onClose }: { reviewId: string | null; o
       {q.isError ? <ErrorCard error={q.error} onRetry={q.refetch} title="Não foi possível carregar a revisão." /> : !r ? <Spinner label="Carregando…" /> : (
         <div className="space-y-6 text-sm">
           <div className="flex flex-wrap items-center gap-2" role="status">
-            <ToneBadge tone={REVIEW_STATUS_TONE[r.status]}>{REVIEW_STATUS_LABEL[r.status]}</ToneBadge>
+            <Badge tone={REVIEW_STATUS_TONE[r.status]}>{REVIEW_STATUS_LABEL[r.status]}</Badge>
             {active && <span className="text-muted-foreground">{r.cancelRequested ? 'Cancelando…' : r.status === 'QUEUED' ? 'Aguardando o executor de revisões' : `A IA está revisando ${(REVIEW_KIND_TEXT[r.kind] ?? REVIEW_KIND_TEXT.module).noun}`}</span>}
             {!active && r.availableAt && <span className="text-muted-foreground">Nova revisão a partir de {dateTime(r.availableAt)}</span>}
           </div>
@@ -133,8 +135,8 @@ export function ReviewDrawer({ reviewId, onClose }: { reviewId: string | null; o
                 {r.findings.map((f, index) => (
                   <li key={index} className="space-y-1 px-4 py-3">
                     <div className="flex flex-wrap items-center gap-2">
-                      <ToneBadge tone={SEVERITY[f.severity]?.[0] ?? 'muted'}>{SEVERITY[f.severity]?.[1] ?? f.severity}</ToneBadge>
-                      <ToneBadge tone={f.fixed ? 'success' : 'warning'}>{f.fixed ? 'Corrigido' : 'Pendente'}</ToneBadge>
+                      <Badge tone={SEVERITY[f.severity]?.[0] ?? 'neutral'}>{SEVERITY[f.severity]?.[1] ?? f.severity}</Badge>
+                      <Badge tone={f.fixed ? 'success' : 'warning'}>{f.fixed ? 'Corrigido' : 'Pendente'}</Badge>
                       <span className="font-semibold">{f.title}</span>
                     </div>
                     {f.file && <p className="m-0 font-mono text-xs text-muted-foreground">{f.file}</p>}
@@ -171,7 +173,7 @@ export function ReviewDrawer({ reviewId, onClose }: { reviewId: string | null; o
                 ))}
               </ul>
             )}
-            <p className="mt-2 mb-0 text-xs text-muted-foreground">Nada foi commitado nem publicado. Revise as alterações e use Integrações › GitHub para commitar, se for o caso.</p>
+            <p className="mt-2 mb-0 text-xs text-muted-foreground">Nada foi commitado nem publicado. Depois de conferir as alterações, faça o commit em <Link to={reviewsPath('repository')} onClick={onClose}>Revisões › Repositório</Link>.</p>
           </section>
           <section>
             <h3 className="mt-0 mb-2 text-sm font-semibold">Registro</h3>
@@ -179,6 +181,6 @@ export function ReviewDrawer({ reviewId, onClose }: { reviewId: string | null; o
           </section>
         </div>
       )}
-    </Drawer>
+    </Modal>
   );
 }
