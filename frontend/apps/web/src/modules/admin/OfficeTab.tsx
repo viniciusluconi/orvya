@@ -1,7 +1,8 @@
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useDraftGuard } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
-import { useState, useId } from 'react';
+import { useRef, useState, useId } from 'react';
+import { Input as FileInput } from '@orvya/ui/shadcn/input';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -10,7 +11,7 @@ import {
 } from '@orvya/ui';
 import { billingSettingsSchema, formatBRL, formatCpfCnpj, officeSchema, onlyDigits, UFS } from '@orvya/shared';
 import type { z } from 'zod';
-import { api, errorMessage } from '@/lib/api';
+import { api, ApiError, errorMessage } from '@/lib/api';
 import { useRefreshMe } from '@/lib/auth';
 import { applyApiErrors, fieldError, onInvalid } from '@/lib/forms';
 
@@ -26,6 +27,8 @@ interface Office {
   address: { zipCode?: string; street?: string; number?: string; district?: string; complement?: string | null; city?: string; state?: string; country?: string } | null;
   /** Pode vir nulo em escritórios criados sem áreas de atuação. */
   practiceAreas: string[] | null;
+  /** Logotipo enviado (${Logo_escritório}). A API anterior à 1.1.4 não envia o campo, e o cartão do logotipo não aparece. */
+  hasLogo?: boolean;
 }
 interface Billing {
   nextInvoiceNumber: number;
@@ -38,7 +41,85 @@ interface Billing {
 const addressText = (a: Office['address']) =>
   a && a.street ? [`${a.street}${a.number ? `, ${a.number}` : ''}${a.complement ? ` - ${a.complement}` : ''}`, a.district, [a.city, a.state].filter(Boolean).join('/'), a.zipCode ? `CEP ${a.zipCode}` : ''].filter(Boolean).join(' · ') : null;
 
-/** Admin › Escritório: dados do escritório, dados do faturamento e manutenção de conta. */
+const LOGO_MAX_BYTES = 1024 * 1024;
+
+/** Logotipo do escritório: entra no lugar de ${Logo_escritório} nos modelos em Word. */
+function OfficeLogoCard({ hasLogo }: { hasLogo: boolean }) {
+  const toast = useToast();
+  const confirm = useConfirm();
+  const qc = useQueryClient();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const hintId = useId();
+  const [version, setVersion] = useState(() => Date.now());
+  const upload = useMutation({
+    mutationFn: (file: File) => {
+      const body = new FormData();
+      body.append('file', file);
+      return api.upload('/office/logo', body);
+    },
+    onMutate: () => toast.loading('Enviando logotipo…'),
+    onSuccess: (_r, _v, id) => {
+      toast.success('Logotipo atualizado.', { id });
+      setVersion(Date.now());
+      qc.invalidateQueries({ queryKey: ['office'] });
+    },
+    // A mensagem do servidor vem no campo `file` (formato ou tamanho da imagem).
+    onError: (e, _v, id) => toast.error(e instanceof ApiError ? e.fieldErrors.file ?? errorMessage(e) : errorMessage(e), { id }),
+  });
+  const remove = useMutation({
+    mutationFn: () => api.del('/office/logo'),
+    onMutate: () => toast.loading('Removendo logotipo…'),
+    onSuccess: (_r, _v, id) => {
+      toast.success('Logotipo removido.', { id });
+      qc.invalidateQueries({ queryKey: ['office'] });
+    },
+    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+  });
+  return (
+    <Card title="Logotipo" meta="Aparece no lugar da variável ${Logo_escritório} dos modelos em Word, com até 6 cm de largura e 2 cm de altura.">
+      <div className="flex flex-wrap items-center gap-4">
+        {hasLogo ? (
+          <img src={`/api/v1/office/logo?v=${version}`} alt="Logotipo do escritório" className="max-h-16 max-w-60 rounded-md border border-border bg-white object-contain p-2" />
+        ) : (
+          <span className="text-sm text-muted-foreground">Nenhum logotipo enviado.</span>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" icon={<Icon name="upload" />} loading={upload.isPending} aria-describedby={hintId} onClick={() => fileRef.current?.click()}>
+            {hasLogo ? 'Trocar logotipo' : 'Enviar logotipo'}
+          </Button>
+          {hasLogo && (
+            <Button
+              variant="outline"
+              icon={<Icon name="delete" />}
+              loading={remove.isPending}
+              onClick={async () => {
+                if (await confirm({ title: 'Remover logotipo', message: 'Os documentos gerados daqui em diante saem sem o logotipo no lugar de ${Logo_escritório}. Os documentos já gerados não mudam.', confirmLabel: 'Remover', danger: true })) remove.mutate();
+              }}
+            >
+              Remover
+            </Button>
+          )}
+        </div>
+      </div>
+      <FileInput
+        ref={fileRef}
+        type="file"
+        accept="image/png,image/jpeg,image/gif"
+        hidden
+        aria-label="Arquivo do logotipo"
+        onChange={(ev) => {
+          const file = ev.target.files?.[0];
+          if (file && (!/^image\/(png|jpeg|gif)$/.test(file.type) || file.size > LOGO_MAX_BYTES)) toast.error('Escolha uma imagem PNG, JPG ou GIF de até 1 MB.');
+          else if (file) upload.mutate(file);
+          ev.target.value = '';
+        }}
+      />
+      <p id={hintId} className="muted mt-3 mb-0">PNG, JPG ou GIF de até 1 MB. Prefira fundo transparente ou branco.</p>
+    </Card>
+  );
+}
+
+/** Admin › Escritório: dados do escritório, logotipo, dados do faturamento e manutenção de conta. */
 export default function OfficeTab() {
   const toast = useToast();
   const confirm = useConfirm();
@@ -90,6 +171,7 @@ export default function OfficeTab() {
           />
         )}
       </Card>
+      {typeof o?.hasLogo === 'boolean' && <OfficeLogoCard hasLogo={o.hasLogo} />}
       <Card
         title="Dados do faturamento"
         action={

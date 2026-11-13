@@ -1,0 +1,47 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
+import { FeedbackProvider } from '@orvya/ui';
+import { afterEach, expect, it, vi } from 'vitest';
+import { api, ApiError } from '@/lib/api';
+import OfficeTab from './OfficeTab';
+
+vi.mock('@/lib/auth', () => ({ useRefreshMe: () => vi.fn() }));
+const clients: QueryClient[] = [];
+afterEach(() => { cleanup(); clients.splice(0).forEach((client) => client.clear()); vi.restoreAllMocks(); });
+
+function open(logo?: boolean) {
+  const office = { id: 't1', name: 'Silva Advogados', document: null, oabNumber: null, ccm: null, email: null, phone: null, website: null, address: null, practiceAreas: [], ...(logo === undefined ? {} : { hasLogo: logo }) };
+  vi.spyOn(api, 'get').mockImplementation(async (path) => (path === '/office' ? office : { nextInvoiceNumber: 1, serviceType: null, notes: null, taxes: [], simplesNacional: false }) as never);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  clients.push(client);
+  render(<QueryClientProvider client={client}><MemoryRouter><FeedbackProvider><OfficeTab /></FeedbackProvider></MemoryRouter></QueryClientProvider>);
+}
+
+it('com a API anterior (sem hasLogo), o cartão do logotipo não aparece', async () => {
+  open();
+  await screen.findByText('Silva Advogados');
+  expect(screen.queryByRole('heading', { name: 'Logotipo' })).toBeNull();
+});
+
+it('envia o logotipo e mostra o motivo quando o servidor recusa a imagem', async () => {
+  open(false);
+  expect(await screen.findByText('Nenhum logotipo enviado.')).toBeTruthy();
+  const upload = vi.spyOn(api, 'upload').mockRejectedValueOnce(new ApiError(422, 'VALIDATION_ERROR', 'Revise os campos indicados', { fieldErrors: [{ path: 'file', message: 'Formato inválido. Envie uma imagem PNG, JPG ou GIF.' }] }));
+  const file = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'logo.png', { type: 'image/png' });
+  fireEvent.change(screen.getByLabelText('Arquivo do logotipo'), { target: { files: [file] } });
+  await waitFor(() => expect(upload).toHaveBeenCalledWith('/office/logo', expect.any(FormData)));
+  expect(await screen.findByText('Formato inválido. Envie uma imagem PNG, JPG ou GIF.')).toBeTruthy();
+  expect(screen.queryByText('Revise os campos indicados')).toBeNull();
+});
+
+it('com logotipo, mostra a imagem e remove depois de confirmar', async () => {
+  open(true);
+  expect((await screen.findByRole('img', { name: 'Logotipo do escritório' })).getAttribute('src')).toMatch(/^\/api\/v1\/office\/logo\?v=\d+$/);
+  const remove = vi.spyOn(api, 'del').mockResolvedValue(undefined as never);
+  fireEvent.click(screen.getByRole('button', { name: 'Remover' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Remover logotipo' });
+  expect(remove).not.toHaveBeenCalled();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Remover' }));
+  await waitFor(() => expect(remove).toHaveBeenCalledWith('/office/logo'));
+});

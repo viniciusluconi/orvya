@@ -41,6 +41,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property string|null $deletionReason
  * @property \Illuminate\Support\Carbon|null $purgeScheduledAt
  * @property \Illuminate\Support\Carbon|null $purgedAt
+ * @property string|null $logoKey
  */
 class Tenant extends Model
 {

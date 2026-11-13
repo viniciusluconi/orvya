@@ -5,6 +5,9 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('office', [O::class, 'get']);
 Route::put('office', [O::class, 'update']);
+Route::get('office/logo', [O::class, 'logo']);
+Route::post('office/logo', [O::class, 'postLogo']);
+Route::delete('office/logo', [O::class, 'removeLogo']);
 Route::get('office/billing-settings', [O::class, 'billing']);
 Route::put('office/billing-settings', [O::class, 'updateBilling']);
 Route::get('office/usage', [O::class, 'usage']);

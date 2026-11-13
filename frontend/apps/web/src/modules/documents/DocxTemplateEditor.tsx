@@ -3,7 +3,7 @@ import { useId, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, Card, Field, FileDrop, FormRow, FormStack, Icon, Modal, Section, Spinner, TextInput, useToast } from '@orvya/ui';
 import { DOCUMENT_VARIABLE_GROUPS, docxTemplateSchema, variableToken, type TemplateCustomVariable } from '@orvya/shared';
-import { api, errorMessage } from '@/lib/api';
+import { api, ApiError, errorMessage } from '@/lib/api';
 import { copyText } from '@/lib/clipboard';
 import { useFormErrors } from '@/lib/forms';
 import type { DocumentTemplate } from './types';
@@ -36,7 +36,14 @@ export default function DocxTemplateEditor({ template, onClose }: { template: Do
       setVariables(result.custom.map(name => ({ name, label: variables.find(v => v.name === name)?.label ?? '' })));
       if (!title) setTitle(next.name.replace(/\.docx$/i, ''));
       if (!fileName) setFileName(next.name.replace(/\.docx$/i, ''));
-    } catch (e) { if (ticket === inspection.current) { setFileError(errorMessage(e)); apiError(e); } }
+    } catch (e) {
+      // O motivo vem no campo `file` (arquivo que não é .docx, variáveis demais…); "Revise os campos indicados" sozinho não diz qual é.
+      if (ticket === inspection.current) {
+        const reason = e instanceof ApiError ? e.fieldErrors.file : undefined;
+        setFileError(reason ?? errorMessage(e));
+        if (reason) toast.error(reason); else apiError(e);
+      }
+    }
     finally { if (ticket === inspection.current) setInspecting(false); }
   };
   const save = useMutation({
@@ -53,7 +60,13 @@ export default function DocxTemplateEditor({ template, onClose }: { template: Do
       return true;
     },
     onSuccess: result => { if (!result) return; qc.invalidateQueries({ queryKey: ['documents', 'templates'] }); toast.success('Modelo salvo.', { id: toastId }); editor.commit(); onClose(); },
-    onError: (e) => apiError(e, toastId),
+    onError: (e) => {
+      const fields = e instanceof ApiError && e.code === 'VALIDATION_ERROR' ? e.fieldErrors : {};
+      if (fields.file) setFileError(fields.file);
+      // Só o arquivo foi recusado: o aviso traz o motivo, e não apenas "Revise os campos indicados".
+      if (fields.file && Object.keys(fields).length === 1) toast.error(fields.file, { id: toastId });
+      else apiError(e, toastId);
+    },
   });
   const editor = useEditorGuard({ title, fileName, variables, file }, save.isPending || inspecting);
   const close = () => editor.close(onClose);

@@ -43,7 +43,8 @@ export function AdminTabs({ active }: { active: AdminTabKey }) {
   if (!perms.can('admin.access')) return null;
   return (
     <>
-      <PageHeader title="Configurações" />
+      {/* A trilha nomeia a página pelo h1 dela (ex.: "Novo workflow"), e não por este cabeçalho comum. */}
+      <div data-breadcrumb-skip className="contents"><PageHeader title="Configurações" /></div>
       <div className="mb-5 overflow-x-auto">
         <Tabs<AdminTabKey>
           value={active}

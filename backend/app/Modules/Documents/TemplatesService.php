@@ -21,10 +21,12 @@ use App\Models\Matter;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Modules\Activities\ActivityUtils;
+use App\Modules\Office\OfficeLogo;
 use App\Modules\Tenants\PlanLimitsService;
 use Aws\S3\Exception\S3Exception;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
@@ -315,7 +317,7 @@ class TemplatesService
         $pdf = $input['format'] === 'PDF';
         if (Js::truthy($template->storageKey)) {
             $source = $this->docx($template->storageKey);
-            $buffer = $this->engine->fillDocx($source, $values);
+            $buffer = $this->engine->fillDocx($source, $values, $this->officeLogo());
             if ($pdf) {
                 $buffer = $this->engine->docxToPdf($buffer);
             }
@@ -326,6 +328,31 @@ class TemplatesService
         $base = preg_replace('/[\\\\\/:*?"<>|]/u', '_', (string) preg_replace('/\.(docx|pdf)$/iDu', '', $title));
 
         return ['buffer' => $buffer, 'title' => $title, 'fileName' => $base.'.'.strtolower($input['format']), 'mimeType' => $pdf ? Http::PDF : Http::DOCX];
+    }
+
+    /**
+     * Logotipo do escritório para ${Logo_escritório}. Vai em toda geração de modelo em Word (o serviço só o usa se o
+     * modelo tiver a variável, que pode vir partida em trechos do Word). Falha ao ler o arquivo deixa a variável em
+     * branco, sem impedir o documento.
+     *
+     * @return array{bytes: string, extension: 'png'|'jpeg'|'gif'}|null
+     */
+    private function officeLogo(): ?array
+    {
+        $key = Tenant::admin()->where('id', Ctx::tenantId())->value('logoKey');
+        if (! Js::truthy($key)) {
+            return null;
+        }
+        try {
+            $bytes = $this->storage->getBuffer($key);
+        } catch (Throwable $e) {
+            Log::warning('Logotipo do escritório '.Ctx::tenantId().' indisponível ao gerar documento: '.$e->getMessage());
+
+            return null;
+        }
+        $extension = OfficeLogo::format($bytes);
+
+        return $extension === null ? null : ['bytes' => $bytes, 'extension' => $extension];
     }
 
     public function variables(): array

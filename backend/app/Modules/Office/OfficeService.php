@@ -5,6 +5,7 @@ namespace App\Modules\Office;
 use App\Core\Context\Ctx;
 use App\Core\Database\Db;
 use App\Core\Errors\Errors;
+use App\Core\Http\UploadFile;
 use App\Core\Services\AuditService;
 use App\Core\Services\SessionService;
 use App\Core\Services\StorageService;
@@ -35,6 +36,7 @@ use App\Models\Transfer;
 use App\Modules\Tenants\PlanLimitsService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
+use Psr\Http\Message\StreamInterface;
 use Throwable;
 
 /** Administração do escritório: dados, faturamento, uso do plano, manutenção e segurança. */
@@ -57,6 +59,68 @@ class OfficeService
         }
 
         return $t;
+    }
+
+    /** Dados do escritório para a tela, com a indicação do logotipo (a chave do arquivo não sai da API). @return array<string, mixed> */
+    public function view(): array
+    {
+        $t = Tenant::admin()->where('id', Ctx::tenantId())->first([...self::OFFICE_FIELDS, 'logoKey']);
+        if (! $t) {
+            throw Errors::notFound();
+        }
+        $out = $t->toArray();
+        unset($out['logoKey']);
+
+        return $out + ['hasLogo' => Js::truthy($t->logoKey)];
+    }
+
+    /** Troca o logotipo; o arquivo anterior sai do armazenamento. Não conta no espaço do plano, como a foto do perfil. @return array{hasLogo: true} */
+    public function setLogo(?UploadFile $file): array
+    {
+        if (! $file) {
+            throw Errors::field('file', 'Selecione uma imagem.');
+        }
+        if ($file->size > OfficeLogo::MAX_BYTES) {
+            throw Errors::field('file', 'A imagem deve ter no máximo 1 MB.');
+        }
+        $format = OfficeLogo::format($file->buffer);
+        if ($format === null) {
+            throw Errors::field('file', 'Formato inválido. Envie uma imagem PNG, JPG ou GIF.');
+        }
+        $tenantId = Ctx::tenantId();
+        $key = $this->storage->key($tenantId, 'office-logo', "logo.$format");
+        $this->storage->put($key, $file->buffer, OfficeLogo::MIME[$format]);
+        $previous = Tenant::admin()->where('id', $tenantId)->value('logoKey');
+        Tenant::admin()->where('id', $tenantId)->update(['logoKey' => $key]);
+        if (Js::truthy($previous)) {
+            $this->removeObjects([$previous]);
+        }
+        $this->audit->log(['action' => 'office.logo.update', 'entity' => 'Tenant', 'entityId' => $tenantId]);
+
+        return ['hasLogo' => true];
+    }
+
+    public function removeLogo(): void
+    {
+        $tenantId = Ctx::tenantId();
+        $previous = Tenant::admin()->where('id', $tenantId)->value('logoKey');
+        if (! Js::truthy($previous)) {
+            return;
+        }
+        Tenant::admin()->where('id', $tenantId)->update(['logoKey' => null]);
+        $this->removeObjects([$previous]);
+        $this->audit->log(['action' => 'office.logo.remove', 'entity' => 'Tenant', 'entityId' => $tenantId]);
+    }
+
+    /** @return array{body: StreamInterface, contentType: ?string, size: ?int} */
+    public function logo(): array
+    {
+        $key = Tenant::admin()->where('id', Ctx::tenantId())->value('logoKey');
+        if (! Js::truthy($key)) {
+            throw Errors::notFound('Logotipo não encontrado.');
+        }
+
+        return $this->storage->get($key);
     }
 
     public function update(array $input): Tenant

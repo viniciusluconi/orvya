@@ -336,7 +336,7 @@ class DocumentsDocxTest extends TestCase
             'Rua_pessoa' => 'Av. B', 'Numero_pessoa' => '20', 'Complemento_pessoa' => '', 'Cidade_pessoa' => 'Santos', 'CEP_pessoa' => '11000-000',
             'CPF/CNPJ_pessoa' => '11.222.333/0001-81', 'RG_pessoa' => '12.345', 'PIS_pessoa' => '999', 'CNH_pessoa' => '',
             // A ficha e o título são mantidos pelo banco (numeração e título a partir das partes).
-            'Ficha_processo' => (string) $matter->fresh()->recordNumber, 'Titulo_processo' => $matter->fresh()->title, 'Tipo_processo' => 'Processo', 'Numero_processo' => '0001234-56.2026.8.26.0100', 'Juizo_processo' => '2ª Vara Cível',
+            'Ficha_processo' => str_pad((string) $matter->fresh()->recordNumber, 4, '0', STR_PAD_LEFT), 'Titulo_processo' => $matter->fresh()->title, 'Tipo_processo' => 'Processo', 'Numero_processo' => '0001234-56.2026.8.26.0100', 'Juizo_processo' => '2ª Vara Cível',
             'Data_distribuicao_processo' => '04/03/2026', 'Responsavel_processo' => $user->name, 'Tribunal_processo' => '',
             'Polo_ativo' => 'Empresa Alfa e Carlos Lima', 'Polo_passivo' => 'Beta Ltda', 'Qualificacao_polo_ativo' => 'Autor e Requerente', 'Qualificacao_polo_passivo' => 'Réu', 'Terceiros_interessados' => '',
             'Assunto_atendimento' => 'Consulta inicial', 'Pessoas_atendidas' => 'Empresa Alfa e Carlos Lima', 'Primeiro_registro_atendimento' => 'Primeiro relato',
@@ -353,6 +353,77 @@ class DocumentsDocxTest extends TestCase
         // Vínculo inexistente ou responsável de fora do escritório é recusado no campo.
         $c->post('/document-templates/generated-title', ['contactId' => 'inexistente'] + $input)->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0', ['path' => 'contactId', 'message' => 'Pessoa não encontrada']);
         $c->post('/document-templates/generated-title', ['responsibleId' => 'inexistente'] + $input)->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.message', 'Responsável não encontrado');
+    }
+
+    public function test_rotulos_titulo_de_eleitor_inscricao_estadual_ficha_e_polos(): void
+    {
+        $this->fakeEngine();
+        ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $t = $tenant->id;
+        $company = Contact::admin()->create(['tenantId' => $t, 'name' => 'Alfa Comércio Ltda', 'kind' => 'COMPANY', 'treatment' => 'DRA', 'createdById' => $user->id,
+            'documents' => ['cnpj' => '11222333000181', 'voter' => ['number' => '1234 5678 9012', 'zone' => '12', 'section' => '34'], 'stateRegistration' => '110.042.490.114']]);
+        $matter = Matter::admin()->create(['tenantId' => $t, 'type' => 'LAWSUIT', 'title' => 'Recurso', 'instance' => 'SECOND', 'responsibleId' => $user->id, 'createdById' => $user->id]);
+        $party = function (string $name, string $roleName, ?string $pole = null) use ($t, $user, $matter) {
+            $contact = Contact::admin()->create(['tenantId' => $t, 'name' => $name, 'kind' => 'PERSON', 'createdById' => $user->id]);
+            $roleId = StakeholderRole::admin()->create(['tenantId' => $t, 'name' => $roleName])->id;
+            MatterParty::admin()->create(['tenantId' => $t, 'matterId' => $matter->id, 'contactId' => $contact->id, 'roleId' => $roleId, 'pole' => $pole]);
+        };
+        $party('Ana Lima', 'Apelante');                    // lista ampla do banco: polo ativo
+        $party('Bruno Reis', 'Agravado');                  // polo passivo
+        $party('Carla Dias', 'Requerida');                 // no feminino, também passivo
+        $party('Davi Melo', 'Litisconsorte', 'ACTIVE');    // o polo gravado na parte vale mais que a qualificação
+        $party('Eva Rocha', 'Assistente', 'THIRD');        // terceiro pelo polo
+        $template = $c->upload('/document-templates/docx', 'file', self::docx(self::TEXT), 'acordo.docx', self::FIELDS)->json('id');
+        $c->post('/documents/generated', ['templateId' => $template, 'title' => 'Peça', 'contactId' => $company->id, 'matterId' => $matter->id, 'responsibleId' => $user->id])->assertStatus(201);
+        $v = $this->sent('/docx/fill')[0]['values'];
+        $this->assertSame('Dra.', $v['Tratamento_pessoa']);
+        $this->assertSame('1234 5678 9012', $v['Titulo_eleitor_pessoa']);
+        $this->assertSame('110.042.490.114', $v['IE_pessoa']);
+        $this->assertSame('2º Grau', $v['Grau_processo']);
+        $this->assertMatchesRegularExpression('/^\d{4}$/', $v['Ficha_processo']);
+        $this->assertSame((int) $matter->fresh()->recordNumber, (int) $v['Ficha_processo']);
+        $this->assertSame('Ana Lima e Davi Melo', $v['Polo_ativo']);
+        $this->assertSame('Apelante e Litisconsorte', $v['Qualificacao_polo_ativo']);
+        $this->assertSame('Bruno Reis e Carla Dias', $v['Polo_passivo']);
+        $this->assertSame('Agravado e Requerida', $v['Qualificacao_polo_passivo']);
+        $this->assertSame('Eva Rocha', $v['Terceiros_interessados']);
+    }
+
+    public function test_logotipo_do_escritorio_vai_para_o_preenchimento_e_pode_ser_removido(): void
+    {
+        $this->fakeEngine();
+        ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=');
+        $this->assertFalse($c->get('/office')->assertOk()->json('hasLogo'));
+        $c->get('/office/logo')->assertStatus(404);
+        // O formato vem da assinatura do arquivo: texto com nome .png é recusado no campo do arquivo.
+        $c->upload('/office/logo', 'file', 'não é uma imagem', 'logo.png')->assertStatus(422)
+            ->assertJsonPath('error.details.fieldErrors.0', ['path' => 'file', 'message' => 'Formato inválido. Envie uma imagem PNG, JPG ou GIF.']);
+        $c->upload('/office/logo', 'file', $png, 'logo.png')->assertOk()->assertJsonPath('hasLogo', true);
+        $office = $c->get('/office')->assertOk()->json();
+        $this->assertTrue($office['hasLogo']);
+        $this->assertArrayNotHasKey('logoKey', $office);
+        $logo = $c->get('/office/logo')->assertOk();
+        $this->assertStringContainsString('image/png', $logo->headers->get('Content-Type'));
+        $this->assertSame($png, $logo->streamedContent());
+        $this->assertSame(1, AuditLog::admin()->where('tenantId', $tenant->id)->where('action', 'office.logo.update')->count());
+        // A edição dos dados do escritório devolve o mesmo formato de `GET /office`.
+        $this->assertTrue($c->put('/office', ['name' => 'Escritório com logo', 'practiceAreas' => []])->assertOk()->json('hasLogo'));
+
+        $template = $c->upload('/document-templates/docx', 'file', self::docx(self::TEXT), 'acordo.docx', self::FIELDS)->json('id');
+        $c->post('/documents/generated', ['templateId' => $template, 'title' => 'Com logotipo', 'responsibleId' => $user->id])->assertStatus(201);
+        $this->assertSame(['base64' => base64_encode($png), 'extension' => 'png'], $this->sent('/docx/fill')[0]['logo']);
+
+        // Só a administração do escritório troca ou remove o logotipo.
+        $member = $this->addMember($tenant->id, 'COLLABORATOR');
+        $member['client']->upload('/office/logo', 'file', $png, 'logo.png')->assertStatus(403);
+        $member['client']->del('/office/logo')->assertStatus(403);
+
+        $c->del('/office/logo')->assertStatus(204);
+        $this->assertFalse($c->get('/office')->json('hasLogo'));
+        $c->get('/office/logo')->assertStatus(404);
+        $c->post('/documents/generated', ['templateId' => $template, 'title' => 'Sem logotipo', 'responsibleId' => $user->id])->assertStatus(201);
+        $this->assertArrayNotHasKey('logo', $this->sent('/docx/fill')[1]);
     }
 
     public function test_servico_de_processamento_fora_do_ar(): void

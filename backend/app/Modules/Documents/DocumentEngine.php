@@ -20,13 +20,19 @@ class DocumentEngine
     }
 
     /**
-     * O original preenche sempre sem logotipo (`async () => null`).
+     * Preenche o modelo; com `$logo`, o serviço insere a imagem no lugar de ${Logo_escritório} (se o modelo a usar).
      *
      * @param  array<string, string>  $values  vai como objeto: nome de variável própria pode ser numérico
+     * @param  array{bytes: string, extension: 'png'|'jpeg'|'gif'}|null  $logo
      */
-    public function fillDocx(string $template, array $values): string
+    public function fillDocx(string $template, array $values, ?array $logo = null): string
     {
-        return $this->engine->binary('/v1/documents/docx/fill', ['templateBase64' => base64_encode($template), 'values' => (object) $values]);
+        $body = ['templateBase64' => base64_encode($template), 'values' => (object) $values];
+        if ($logo !== null) {
+            $body['logo'] = ['base64' => base64_encode($logo['bytes']), 'extension' => $logo['extension']];
+        }
+
+        return $this->engine->binary('/v1/documents/docx/fill', $body);
     }
 
     public function docxToPdf(string $bytes): string

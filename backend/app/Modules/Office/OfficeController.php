@@ -6,11 +6,14 @@ use App\Core\Http\Attributes\AllowReadOnly;
 use App\Core\Http\Attributes\HttpCode;
 use App\Core\Http\Attributes\RequireOffice;
 use App\Core\Http\Controller;
+use App\Modules\Me\StreamsPhoto;
 
 /** Administração do escritório. Todas as rotas exigem a flag de administrador. */
 #[RequireOffice('admin.access')]
 class OfficeController extends Controller
 {
+    use StreamsPhoto;
+
     public function __construct(
         private OfficeService $office,
         private MembersService $members,
@@ -19,12 +22,33 @@ class OfficeController extends Controller
 
     public function get()
     {
-        return $this->office->get();
+        return $this->office->view();
     }
 
     public function update()
     {
-        return $this->office->update($this->body(Schemas::office()));
+        $this->office->update($this->body(Schemas::office()));
+
+        return $this->office->view();
+    }
+
+    // ---- Logotipo (${Logo_escritório} dos modelos) ----
+
+    #[HttpCode(200)]
+    public function postLogo()
+    {
+        return $this->office->setLogo($this->uploaded('file', OfficeLogo::MAX_BYTES));
+    }
+
+    #[HttpCode(204)]
+    public function removeLogo()
+    {
+        $this->office->removeLogo();
+    }
+
+    public function logo()
+    {
+        return $this->photoResponse($this->office->logo());
     }
 
     public function billing()

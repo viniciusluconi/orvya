@@ -70,6 +70,15 @@ Todos os casos de `documents.api`, `documents-docx.api`, `publications.api` e `p
 - Data inválida como `31/02` no texto da publicação avança para março, como o `new Date` do V8.
 - `createLink`, `createFromTemplate` e `update` de documento não geram auditoria.
 
+## Alterações posteriores ao porte (13/11/2026)
+
+A partir dos artigos da central de ajuda (`site/help/artigos/documentos/variaveis-dos-modelos.md`):
+
+- **Logotipo do escritório.** Configurações › Escritório › **Logotipo** envia, troca e remove a imagem (PNG, JPEG ou GIF de até 1 MB, formato conferido pela assinatura do arquivo; `GET`/`POST`/`DELETE /office/logo`, só administradores). A chave fica em `Tenant.logoKey` (migration `2026_11_17_100000_office_logo`), o arquivo em `tenants/<id>/office-logo/`, fora da cota de armazenamento (como a foto do perfil). `TemplatesService::generate` envia a imagem ao serviço em toda geração de modelo Word (`DocumentEngine::fillDocx`, campo `logo` de `/v1/documents/docx/fill`, que o engine 1.1.3 já aceitava) e o `${Logo_escritório}` deixa de sair em branco. `GET /office` passou a trazer `hasLogo`; sem ele (API anterior), a tela não mostra o cartão.
+- **Variáveis.** `${Titulo_eleitor_pessoa}` lê `documents.voter.number` (o que o formulário grava; `voterId` fica como reserva); `${IE_pessoa}` tem campo próprio, **Inscrição estadual** na pessoa jurídica (`documents.stateRegistration`, schemas PHP e Zod; o campo aparece a partir da API 1.1.4); `${Tratamento_pessoa}` sai por extenso (Sr., Dra.…) e `${Grau_processo}` com o rótulo (1º Grau…); `${Ficha_processo}` com os quatro dígitos da tela (0012); os polos usam o polo gravado na parte (`MatterParty.pole`) ou, sem ele, `Matters::matterPartyPole`, a mesma lista ampla da função `matter_party_pole` do banco (Apelante/Apelado, Agravante/Agravado, Requerida…), e terceiros incluem o polo `THIRD`.
+- **PDF do cálculo salvo em Documentos** com a data no formato brasileiro: descrição "Cálculo - 01/10/2026" e arquivo "Cálculo - 01-10-2026.pdf" (antes 2026-10-01).
+- **Erros do arquivo .docx** e da planilha de contatos mostram o motivo do servidor (campo `file`) no aviso, e não só "Revise os campos indicados".
+
 ## Pendências
 
 Situação conferida em 10/11/2026. Resolvido e retirado desta lista: o cron `searchApi.publications` (`0 */2 * * *`) está registrado em `Modules/SearchApi/SearchApiModule.php` e coberto em `SearchApiGatewayTest` (padrão do cron e entrega dos alertas); `MonitorsService::import` chama `PublicationLink::linkPublicationsToMatters` depois de criar o processo (novo `MonitorsTest::test_importar_vincula_as_publicacoes_ja_recebidas_do_numero_so_no_escritorio`, que falha sem a chamada); o seed de publicações foi portado em `database/seeders/Demo/DemoPublications.php` (o seed `rich` do demo grava 120 publicações, buscas em diários e buscas automáticas). Também retirado: a busca textual com `%` e `_` literais, coberta em `DocumentsTest::test_busca_trata_porcentagem_e_sublinhado_como_texto` (§14 da revisão funcional).
