@@ -95,7 +95,7 @@ class AuthTest extends TestCase
         $this->assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/', $body['tenant']['trialEndsAt']);
         $this->assertSame(['tenantId' => $tenant->id, 'tenantName' => $tenant->name, 'tenantStatus' => 'TRIAL'], $body['memberships'][0]);
         $this->assertNull($body['impersonation']);
-        $this->assertSame('VIP', $body['plan']['limits']['planCode']);
+        $this->assertSame('INTERNO', $body['plan']['limits']['planCode']);
         $this->assertSame(1, $body['plan']['usage']['users']);
         $this->assertTrue($body['features']['kanban']);
         $this->assertArrayNotHasKey('whatsapp', $body['features']);

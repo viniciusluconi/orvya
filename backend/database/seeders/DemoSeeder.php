@@ -11,6 +11,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Models\UserPreference;
 use App\Modules\Auth\AuthService;
+use App\Modules\Plans\CommercialOffer;
 use App\Modules\Tenants\TenantsService;
 use Database\Seeders\Demo\DemoActivities;
 use Database\Seeders\Demo\DemoBilling;
@@ -108,8 +109,9 @@ class DemoSeeder extends Seeder
             $coordinator = self::ensureUser("coordenador@{$office['slug']}.demo", $index === 0 ? 'Carla Mendes' : 'Marcos Oliveira', $passwordHash);
             $tenant = Tenant::admin()->where('name', $office['name'])->whereNull('deletedAt')->first();
             if (! $tenant) {
+                // O primeiro escritório (o do Super Admin) usa o plano Interno; o segundo testa o plano da avaliação do cadastro.
                 $tenant = $tenants->createStandalone([
-                    'name' => $office['name'], 'document' => $office['document'], 'planCode' => $index === 0 ? 'VIP' : 'SMART',
+                    'name' => $office['name'], 'document' => $office['document'], 'planCode' => $index === 0 ? 'INTERNO' : CommercialOffer::DEFAULT_TRIAL_PLAN_CODE,
                     'complimentary' => $index === 0, 'trial' => $index === 1, 'owner' => ['userId' => $coordinator->id],
                 ]);
             } elseif (! self::isMember($tenant->id, $coordinator->id)) {

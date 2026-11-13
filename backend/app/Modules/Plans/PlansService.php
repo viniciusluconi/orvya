@@ -411,7 +411,7 @@ class PlansService
         }
         $signup = GlobalSetting::admin()->find('signup.trialPlanCode');
         $billing = GlobalSetting::admin()->find('billing.general');
-        $signupCode = $signup?->value ?? 'VIP';
+        $signupCode = $signup?->value ?? CommercialOffer::DEFAULT_TRIAL_PLAN_CODE;
         $billingValue = $billing?->value;
         $fallbackCode = is_array($billingValue) ? ($billingValue['trialFallbackPlanCode'] ?? null) : null;
         if (($signupCode === $current->code || $fallbackCode === $current->code) && (($input['isActive'] ?? null) === false || $codeChanges)) {

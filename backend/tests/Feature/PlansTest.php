@@ -49,11 +49,12 @@ class PlansTest extends TestCase
     {
         $sa = $this->createSuperAdmin();
         $rows = collect($sa['client']->get('/superadmin/plans')->json());
-        foreach (['LIGHT_1GB', 'UP', 'SMART', 'COMPANY', 'VIP', 'VIP_3K', 'VIP_5K', 'VIP_10K', 'VIP_20K', 'VIP_40K', 'VIP_45K', 'VIP_50K'] as $code) {
+        foreach (['ESSENCIAL', 'PROFISSIONAL', 'BUSINESS', 'ENTERPRISE', 'INTERNO'] as $code) {
             $this->assertTrue($rows->contains('code', $code), $code);
         }
-        $company = $rows->firstWhere('code', 'COMPANY');
-        $this->assertSame('8268.00', collect($company['prices'])->firstWhere('cycle', 'YEARLY')['value']);
+        $business = $rows->firstWhere('code', 'BUSINESS');
+        $this->assertSame('5028.00', collect($business['prices'])->firstWhere('cycle', 'YEARLY')['value']);
+        $this->assertFalse($rows->firstWhere('code', 'INTERNO')['isPublic']);
     }
 
     public function test_crud_com_codigo_unico_e_validacao(): void

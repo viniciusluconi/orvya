@@ -174,7 +174,7 @@ export async function ensureE2EUsers(sa: Api, browser: Browser): Promise<E2EUser
   const ownerEmail = `e2e30-owner-${id}@e2e.test`;
   const memberEmail = `e2e30-member-${id}@e2e.test`;
   const res = await sa.post('/superadmin/tenants', {
-    name: `E2E30 Base ${id}`, slug: `e2e30-base-${id}`, document: '', email: '', phone: '', planCode: 'SMART', cycle: 'MONTHLY',
+    name: `E2E30 Base ${id}`, slug: `e2e30-base-${id}`, document: '', email: '', phone: '', planCode: 'BUSINESS', cycle: 'MONTHLY',
     initialState: { mode: 'COMPLIMENTARY', trialDays: null }, owner: { mode: 'INVITE', name: `Titular E2E ${id}`, email: ownerEmail, userId: null }, internalNotes: 'base da suíte E2E 30',
   });
   expect(res.status(), await res.text()).toBe(201);
@@ -197,7 +197,7 @@ export async function createTenant(sa: Api, browser: Browser, opts: { planCode?:
   const id = uid();
   const name = `${opts.prefix ?? 'E2E30'} Escritório ${id}`;
   const res = await sa.post('/superadmin/tenants', {
-    name, slug: `e2e30-${id}`, document: opts.document ?? '', email: opts.email ?? '', phone: '', planCode: opts.planCode ?? 'SMART', cycle: 'MONTHLY',
+    name, slug: `e2e30-${id}`, document: opts.document ?? '', email: opts.email ?? '', phone: '', planCode: opts.planCode ?? 'BUSINESS', cycle: 'MONTHLY',
     initialState: { mode: opts.mode ?? 'TRIAL', trialDays: opts.mode === 'COMPLIMENTARY' ? null : opts.trialDays ?? 10 },
     owner: { mode: 'EXISTING', userId: users.owner.id, email: users.owner.email, name: null }, internalNotes: 'criado pela suíte E2E 30',
   });

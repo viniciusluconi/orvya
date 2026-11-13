@@ -41,7 +41,7 @@ class SuperadminDashboardTest extends TestCase
     /** @param array<string, mixed> $values */
     private function subscription(array $values): void
     {
-        $t = $this->escritorio('SMART');
+        $t = $this->escritorio('PROFISSIONAL');
         Tenant::admin()->where('id', $t['tenant']->id)->update(['status' => $values['tenantStatus'] ?? 'ACTIVE']);
         unset($values['tenantStatus']);
         Subscription::admin()->where('tenantId', $t['tenant']->id)->update($values + ['isComplimentary' => false, 'contractedPrice' => null]);
@@ -67,7 +67,7 @@ class SuperadminDashboardTest extends TestCase
         // Fora do MRR: cortesia, cancelada e escritório excluído.
         $this->subscription(['status' => 'ACTIVE', 'cycle' => 'MONTHLY', 'customPrice' => '999.00', 'isComplimentary' => true]);
         $this->subscription(['status' => 'CANCELED', 'cycle' => 'MONTHLY', 'customPrice' => '888.00', 'tenantStatus' => 'CANCELED']);
-        $deleted = $this->escritorio('SMART');
+        $deleted = $this->escritorio('PROFISSIONAL');
         Subscription::admin()->where('tenantId', $deleted['tenant']->id)->update(['status' => 'ACTIVE', 'cycle' => 'MONTHLY', 'customPrice' => '777.00', 'isComplimentary' => false]);
         Tenant::admin()->where('id', $deleted['tenant']->id)->update(['deletedAt' => Carbon::now()]);
 

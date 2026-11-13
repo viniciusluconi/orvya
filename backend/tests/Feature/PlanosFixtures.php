@@ -89,7 +89,7 @@ trait PlanosFixtures
     protected array $cliente = ['name' => 'Escritório Cobrança', 'cpfCnpj' => '52998224725', 'email' => 'financeiro@cobranca.teste'];
 
     /** @return array{client: ApiClient, user: User, tenant: Tenant, email: string} */
-    protected function escritorio(string $planCode = 'VIP', array $opts = []): array
+    protected function escritorio(string $planCode = 'INTERNO', array $opts = []): array
     {
         $email = 'owner-'.self::uid().'@teste.local';
         $user = User::admin()->create(['email' => $email, 'name' => 'Titular '.self::uid(), 'passwordHash' => password_hash(self::PASSWORD, PASSWORD_BCRYPT, ['cost' => 4]), 'passwordChangedAt' => Carbon::now()]);
@@ -108,7 +108,7 @@ trait PlanosFixtures
         return Tenant::admin()->findOrFail($t['tenant']->id);
     }
 
-    protected function trial(string $planCode = 'VIP'): array
+    protected function trial(string $planCode = 'INTERNO'): array
     {
         $t = $this->escritorio($planCode);
         $this->tenantRow($t)->update(['status' => 'TRIAL', 'trialEndsAt' => Carbon::now()->addDays(10)]);
@@ -117,13 +117,13 @@ trait PlanosFixtures
         return $t;
     }
 
-    protected function corpo(string $planCode = 'SMART', string $cycle = 'MONTHLY', string $billingType = 'PIX'): array
+    protected function corpo(string $planCode = 'PROFISSIONAL', string $cycle = 'MONTHLY', string $billingType = 'PIX'): array
     {
         return ['planCode' => $planCode, 'cycle' => $cycle, 'billingType' => $billingType, 'customer' => $this->cliente];
     }
 
     /** Contrata e paga a 1ª fatura (simulado): assinatura e escritório ACTIVE. */
-    protected function ativo(string $planCode = 'SMART', string $cycle = 'MONTHLY', string $billingType = 'PIX'): array
+    protected function ativo(string $planCode = 'PROFISSIONAL', string $cycle = 'MONTHLY', string $billingType = 'PIX'): array
     {
         $t = $this->trial();
         $co = $t['client']->post('/subscription/checkout', $this->corpo($planCode, $cycle, $billingType));

@@ -26,7 +26,7 @@ test.beforeAll(async ({ browser }) => {
   test.setTimeout(300_000);
   sa = await as(browser, U.sa);
   expect((await sa.api.json('/superadmin/billing/asaas/webhook-status')).mode, 'A suíte financeira exige pagamentos simulados.').toBe('SIMULATED');
-  T = await createTenant(sa.api, browser, { prefix: 'E2E30 AS', planCode: 'SMART', trialDays: 7 });
+  T = await createTenant(sa.api, browser, { prefix: 'E2E30 AS', planCode: 'PROFISSIONAL', trialDays: 7 });
   owner = await inTenant(browser, T.users.owner.email, T.id);
 });
 test.afterAll(async () => {
@@ -53,15 +53,17 @@ test('F-20 Oliveira (TRIAL) mostra "N dias restantes" e CONTRATAR; página de pl
   await expect(o.page.getByRole('heading', { name: 'Escolha o seu plano' })).toBeVisible();
   await expect(o.page.getByText(/Você está testando o plano/)).toBeVisible();
   await expect(o.page.getByText(`Restam ${n} ${n === 1 ? 'dia' : 'dias'} de teste`, { exact: false })).toBeVisible();
-  for (const name of ['Up', 'Smart', 'Company']) await expect(o.page.getByRole('article', { name: `Plano ${name}`, exact: true })).toBeVisible();
-  await expect(o.page.getByRole('article', { name: 'Plano Smart', exact: true }).getByRole('link', { name: 'Contratar', exact: true })).toBeVisible();
+  for (const name of ['Essencial', 'Profissional', 'Business', 'Enterprise']) await expect(o.page.getByRole('article', { name: `Plano ${name}`, exact: true })).toBeVisible();
+  // O plano Interno do primeiro escritório não é oferecido aos escritórios.
+  await expect(o.page.getByRole('article', { name: 'Plano Interno', exact: true })).toHaveCount(0);
+  await expect(o.page.getByRole('article', { name: 'Plano Profissional', exact: true }).getByRole('link', { name: 'Contratar', exact: true })).toBeVisible();
   await o.ctx.close();
 });
 
 test('AS-2/3 contratação em trial (simulada) → Super Admin simula pagamento → escritório ACTIVE', async () => {
   const p = owner.page;
   await p.goto('/app/plan');
-  await p.getByRole('article', { name: 'Plano Smart', exact: true }).getByRole('link', { name: 'Contratar', exact: true }).click();
+  await p.getByRole('article', { name: 'Plano Profissional', exact: true }).getByRole('link', { name: 'Contratar', exact: true }).click();
   await expect(p).toHaveURL(/\/app\/plan\/checkout/);
   await expect(p.getByRole('heading', { name: 'Dados de cobrança', exact: true })).toBeVisible();
   await p.locator('#co-name').fill(T.name);
@@ -155,19 +157,19 @@ test('AS gestão: PIX, upgrade, downgrade, forma de pagamento, cancelamento e re
   await expect(pixDialog).not.toBeVisible();
   await expect(pix).toBeFocused();
 
-  await page.getByRole('article', { name: 'Plano Company', exact: true }).getByRole('button', { name: 'Fazer upgrade para Company', exact: true }).click();
-  const upgrade = page.getByRole('dialog', { name: 'Mudar para o plano Company', exact: true });
+  await page.getByRole('article', { name: 'Plano Business', exact: true }).getByRole('button', { name: 'Fazer upgrade para Business', exact: true }).click();
+  const upgrade = page.getByRole('dialog', { name: 'Mudar para o plano Business', exact: true });
   await expect(upgrade.getByText('Mudança com efeito imediato', { exact: true })).toBeVisible();
   expect((await auditA11y(page, info, 'alterar-plano', (builder) => builder.include('[role="dialog"]'))).unexpected).toEqual([]);
   await upgrade.getByRole('button', { name: 'Confirmar mudança', exact: true }).click();
-  await expect.poll(async () => (await owner.api.json('/subscription')).subscription.plan.code).toBe('COMPANY');
+  await expect.poll(async () => (await owner.api.json('/subscription')).subscription.plan.code).toBe('BUSINESS');
   await expect(upgrade).not.toBeVisible();
 
-  await page.getByRole('article', { name: 'Plano Smart', exact: true }).getByRole('button', { name: 'Mudar para Smart', exact: true }).click();
-  const downgrade = page.getByRole('dialog', { name: 'Mudar para o plano Smart', exact: true });
+  await page.getByRole('article', { name: 'Plano Profissional', exact: true }).getByRole('button', { name: 'Mudar para Profissional', exact: true }).click();
+  const downgrade = page.getByRole('dialog', { name: 'Mudar para o plano Profissional', exact: true });
   await expect(downgrade.getByText('Mudança na próxima renovação', { exact: true })).toBeVisible();
   await downgrade.getByRole('button', { name: 'Confirmar mudança', exact: true }).click();
-  await expect.poll(async () => (await owner.api.json('/subscription')).subscription.pendingPlan?.code).toBe('SMART');
+  await expect.poll(async () => (await owner.api.json('/subscription')).subscription.pendingPlan?.code).toBe('PROFISSIONAL');
   await page.getByRole('button', { name: 'Cancelar mudança', exact: true }).click();
   await expect.poll(async () => (await owner.api.json('/subscription')).subscription.pendingPlan).toBeNull();
 

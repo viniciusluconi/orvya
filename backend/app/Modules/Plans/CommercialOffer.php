@@ -8,6 +8,9 @@ use App\Models\Plan;
 /** Oferta comercial divulgada (plans/commercial-offer.ts). */
 final class CommercialOffer
 {
+    /** Plano da avaliação gratuita quando `signup.trialPlanCode` não está gravado (o semeado no catálogo inicial). */
+    public const DEFAULT_TRIAL_PLAN_CODE = 'PROFISSIONAL';
+
     /**
      * Mesmas configurações e o mesmo plano de avaliação do provisionamento do escritório; a política de avaliação
      * anunciada não vem do cadastro de cada plano. Lê pela conexão administrativa (dentro de `Db::adminTx`, a mesma transação).
@@ -18,7 +21,7 @@ final class CommercialOffer
     {
         $settings = GlobalSetting::admin()->whereIn('key', ['signup.enabled', 'signup.trialEnabled', 'signup.trialDays', 'signup.trialPlanCode'])->get()->pluck('value', 'key')->all();
         $code = $settings['signup.trialPlanCode'] ?? null;
-        $plan = Plan::admin()->where('code', is_string($code) ? $code : 'VIP')->first();
+        $plan = Plan::admin()->where('code', is_string($code) ? $code : self::DEFAULT_TRIAL_PLAN_CODE)->first();
         $signupEnabled = ($settings['signup.enabled'] ?? null) === true;
         $days = $settings['signup.trialDays'] ?? null;
         $trialDays = is_int($days) || is_float($days) ? $days : ($plan?->trialDays ?? 0);

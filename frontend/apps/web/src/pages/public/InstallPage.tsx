@@ -91,7 +91,8 @@ export default function InstallPage() {
   const [smtpError, setSmtpError] = useState<string | null>(null);
   const [d, setD] = useState<InstallData>({
     admin: { name: '', email: '', password: '', passwordConfirm: '' },
-    tenant: { name: '', document: '', planCode: 'VIP', cycle: 'MONTHLY', complimentary: true },
+    // O escritório do primeiro administrador usa o plano Interno do catálogo inicial.
+    tenant: { name: '', document: '', planCode: 'INTERNO', cycle: 'MONTHLY', complimentary: true },
     membership: { canAccessFinancial: true, canAccessHonoraries: true },
     settings: {
       appUrl: window.location.origin,
@@ -125,6 +126,8 @@ export default function InstallPage() {
         await api.post('/install/verify-token', { token });
         const c = await api.get<InstallContext>('/install/context');
         setCtx(c);
+        // Catálogo sem o plano Interno: o estado acompanha a primeira opção que o seletor mostra.
+        setD((x) => (c.plans.some((p) => p.code === x.tenant.planCode) ? x : { ...x, tenant: { ...x.tenant, planCode: c.plans[0]?.code ?? '' } }));
         set('settings', { appUrl: c.appUrl || window.location.origin });
       } else if (step >= 1 && step <= 4) {
         const payload = [null, d.admin, { ...d.tenant, document: d.tenant.document || null }, d.membership, d.settings][step];

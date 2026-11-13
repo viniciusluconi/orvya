@@ -14,7 +14,9 @@ use App\Models\Plan;
 use App\Models\PlanAddon;
 use App\Models\PlanPrice;
 use App\Models\StakeholderRole;
+use App\Modules\Plans\CommercialOffer;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Carbon;
 
 /**
  * Seed global idempotente: órgãos, qualificações em pares, feriados nacionais 2024–2030, planos, flags e configurações.
@@ -24,28 +26,48 @@ class GlobalSeeder extends Seeder
 {
     private const GB = 1024 ** 3;
 
-    /** Catálogo de demonstração (configurável pelo Super Admin). [código, nome, usuários, GB, processos monitorados, nomes publicação, mensal, anual] */
-    private const PLANS = [
-        ['LIGHT_1GB', 'Light', 1, 1, 40, 0, 0, 0],
-        ['UP', 'Up', 2, 10, 150, 1, 249, 2508],
-        ['SMART', 'Smart', 5, 20, 500, 3, 439, 4548],
-        ['COMPANY', 'Company', 10, 30, 1000, 5, 769, 8268],
-        ['VIP', 'VIP', 30, 50, 2000, 10, 1379, 14988],
-        ['VIP_3K', 'VIP 3K', 30, 75, 3000, 15, 1989, 21468],
-        ['VIP_5K', 'VIP 5K', 30, 100, 5000, 20, 2509, 27108],
-        ['VIP_10K', 'VIP 10K', 30, 200, 10000, 30, 3439, 37141],
-        ['VIP_20K', 'VIP 20K', 40, 200, 20000, 40, 5649, 61068],
-        ['VIP_40K', 'VIP 40K', 50, 200, 40000, 45, 7859, 86763],
-        ['VIP_45K', 'VIP 45K', 60, 500, 45000, 50, 10889, 120215],
-        ['VIP_50K', 'VIP 50K', 70, 500, 50000, 60, 13549, 149581],
-    ];
+    /** Fim da Black November 2026 (30/11, 23h59 de Brasília): validade das promoções publicadas em orvya.net/planos. */
+    private const BLACK_NOVEMBER_END = '2026-12-01T03:00:00.000Z';
 
-    private const AUDIENCE = [
-        'LIGHT_1GB' => 'Para começar a organizar seu escritório',
-        'UP' => 'Para advogados autônomos',
-        'SMART' => 'Para escritórios em crescimento',
-        'COMPANY' => 'Para escritórios estruturados',
-        'VIP' => 'Para escritórios com grande volume',
+    private const FEATURES = ['kanban' => true, 'onboarding' => true, 'calculations' => true, 'publications' => true, 'lawsuitSearch' => true, 'customerPortal' => true];
+
+    /**
+     * Catálogo inicial de todo banco novo (configurável depois pelo Super Admin): os planos publicados em orvya.net/planos
+     * e o plano Interno, fora do catálogo público, do primeiro escritório (limites, recursos e preços do antigo VIP 3K).
+     * Assinatura digital e WhatsApp foram descontinuados e não entram nos recursos. Preços: [ciclo => [tabela, promoção]].
+     */
+    private const PLANS = [
+        [
+            'code' => 'ESSENCIAL', 'name' => 'Essencial', 'audience' => 'Para advogados autônomos e profissionais que estão começando.', 'highlightTag' => null,
+            'isPublic' => true, 'trialDays' => 7, 'maxUsers' => 1, 'storageGb' => 5, 'monitoredLawsuits' => 150, 'publicationNames' => 1,
+            'features' => self::FEATURES + ['billing' => true, 'financial' => true],
+            'prices' => ['MONTHLY' => ['119.00', '95.20'], 'YEARLY' => ['1428.00', '714.00']], 'addons' => [],
+        ],
+        [
+            'code' => 'PROFISSIONAL', 'name' => 'Profissional', 'audience' => 'Para profissionais e pequenos escritórios que precisam de mais recursos.', 'highlightTag' => 'MAIS ESCOLHIDO',
+            'isPublic' => true, 'trialDays' => 7, 'maxUsers' => 3, 'storageGb' => 10, 'monitoredLawsuits' => 400, 'publicationNames' => 2,
+            'features' => self::FEATURES,
+            'prices' => ['MONTHLY' => ['219.00', '175.20'], 'YEARLY' => ['2628.00', '1314.00']], 'addons' => [],
+        ],
+        [
+            'code' => 'BUSINESS', 'name' => 'Business', 'audience' => 'Para escritórios em crescimento, com equipes e operações mais complexas.', 'highlightTag' => null,
+            'isPublic' => true, 'trialDays' => 7, 'maxUsers' => 10, 'storageGb' => 15, 'monitoredLawsuits' => 1500, 'publicationNames' => 5,
+            'features' => self::FEATURES,
+            'prices' => ['MONTHLY' => ['419.00', '335.20'], 'YEARLY' => ['5028.00', '2514.00']], 'addons' => [],
+        ],
+        [
+            'code' => 'ENTERPRISE', 'name' => 'Enterprise', 'audience' => 'Para grandes escritórios e operações jurídicas de maior porte.', 'highlightTag' => null,
+            'isPublic' => true, 'trialDays' => 7, 'maxUsers' => 20, 'storageGb' => 30, 'monitoredLawsuits' => 3000, 'publicationNames' => 10,
+            'features' => self::FEATURES,
+            'prices' => ['MONTHLY' => ['1098.00', '878.40'], 'YEARLY' => ['13176.00', '6588.00']], 'addons' => [],
+        ],
+        [
+            'code' => 'INTERNO', 'name' => 'Interno', 'audience' => null, 'highlightTag' => null,
+            'isPublic' => false, 'trialDays' => 10, 'maxUsers' => 30, 'storageGb' => 75, 'monitoredLawsuits' => 3000, 'publicationNames' => 15,
+            'features' => ['financial' => true, 'kanban' => true, 'workflows' => true, 'publications' => true, 'customerPortal' => true, 'billing' => true],
+            'prices' => ['MONTHLY' => ['1989.00', null], 'YEARLY' => ['21468.00', null]],
+            'addons' => [['type' => 'EXTRA_USER', 'included' => 0, 'maxQuantity' => 20, 'unitPrice' => '59.00']],
+        ],
     ];
 
     private const FLAGS = [
@@ -128,7 +150,7 @@ class GlobalSeeder extends Seeder
     {
         return [
             ['signup.enabled', false],
-            ['signup.trialPlanCode', 'VIP'],
+            ['signup.trialPlanCode', CommercialOffer::DEFAULT_TRIAL_PLAN_CODE],
             ['support.links', ['helpCenter' => 'https://ajuda.orvya.com.br', 'suggestions' => 'https://ideias.orvya.com.br', 'videos' => []]],
             ['billing.dunning', ['reminderDays' => [1, 5], 'suspendAfterDays' => 15, 'cancelAfterDays' => 60]],
             ['billing.general', ['prorationEnabled' => true, 'defaultBillingType' => 'PIX', 'fine' => 2, 'interest' => 1]],
@@ -165,26 +187,9 @@ class GlobalSeeder extends Seeder
             Holiday::insertRows($rows, 'admin');
         }
 
-        // O catálogo pertence à instalação; atualizações não recriam planos e preços removidos.
-        $initialPlans = Plan::admin()->count() === 0 ? self::PLANS : [];
-        foreach ($initialPlans as $i => [$code, $name, $users, $gb, $credits, $pubs, $monthly, $yearly]) {
-            $features = ['financial' => $monthly > 0, 'kanban' => true, 'workflows' => true, 'publications' => $pubs > 0, 'customerPortal' => $monthly > 0, 'billing' => true];
-            $plan = Plan::upsertOne(['code' => $code], [
-                'name' => $name, 'sortOrder' => $i, 'maxUsers' => $users, 'storageBytes' => $gb * self::GB, 'monitoredLawsuits' => $credits, 'publicationNames' => $pubs,
-                'features' => $features, 'audience' => self::AUDIENCE[$code] ?? null,
-                'highlightTag' => $code === 'SMART' ? 'Mais escolhido pelos escritórios' : null, 'isPublic' => true, 'trialDays' => 10,
-            ], [], 'admin');
-            if (PlanPrice::admin()->where('planId', $plan->id)->count() === 0) {
-                PlanPrice::insertRows([
-                    ['planId' => $plan->id, 'cycle' => 'MONTHLY', 'value' => (string) $monthly],
-                    ['planId' => $plan->id, 'cycle' => 'YEARLY', 'value' => (string) $yearly],
-                ], 'admin');
-                if ($monthly > 0) {
-                    PlanAddon::insertRows([
-                        ['planId' => $plan->id, 'type' => 'EXTRA_USER', 'included' => 0, 'maxQuantity' => 20, 'unitPrice' => '59.00'],
-                    ], 'admin');
-                }
-            }
+        // O catálogo pertence à instalação: só o banco sem planos recebe o inicial; atualizações não recriam planos e preços removidos.
+        if (Plan::admin()->count() === 0) {
+            self::createPlans();
         }
 
         foreach (self::FLAGS as [$key, $description, $enabled]) {
@@ -194,5 +199,28 @@ class GlobalSeeder extends Seeder
             GlobalSetting::upsertOne(['key' => $key], ['value' => $value], [], 'admin');
         }
         InstallationState::upsertOne(['id' => 1], [], [], 'admin');
+    }
+
+    /** Cria, pela conexão administrativa, os planos do catálogo inicial cujo código ainda não existe, com preços e add-ons. */
+    public static function createPlans(): void
+    {
+        foreach (self::PLANS as $i => $p) {
+            if (Plan::admin()->where('code', $p['code'])->exists()) {
+                continue;
+            }
+            $plan = Plan::upsertOne(['code' => $p['code']], [
+                'name' => $p['name'], 'audience' => $p['audience'], 'highlightTag' => $p['highlightTag'], 'isPublic' => $p['isPublic'], 'sortOrder' => $i,
+                'trialDays' => $p['trialDays'], 'maxUsers' => $p['maxUsers'], 'storageBytes' => $p['storageGb'] * self::GB,
+                'monitoredLawsuits' => $p['monitoredLawsuits'], 'publicationNames' => $p['publicationNames'], 'features' => $p['features'],
+            ], [], 'admin');
+            $prices = [];
+            foreach ($p['prices'] as $cycle => [$value, $promo]) {
+                $prices[] = ['planId' => $plan->id, 'cycle' => $cycle, 'value' => $value, 'promoValue' => $promo, 'promoEndsAt' => $promo === null ? null : Carbon::parse(self::BLACK_NOVEMBER_END)];
+            }
+            PlanPrice::insertRows($prices, 'admin');
+            if ($p['addons'] !== []) {
+                PlanAddon::insertRows(array_map(static fn (array $a) => ['planId' => $plan->id] + $a, $p['addons']), 'admin');
+            }
+        }
     }
 }

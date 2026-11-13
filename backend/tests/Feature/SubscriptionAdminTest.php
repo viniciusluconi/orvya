@@ -71,7 +71,7 @@ class SubscriptionAdminTest extends TestCase
     {
         $t = $this->ativo();
         $sa = $t['sa']['client'];
-        $sa->post("/superadmin/invoices/{$t['first']}/refund", ['value' => '439.01', 'reason' => 'Acima'])->assertStatus(422);
+        $sa->post("/superadmin/invoices/{$t['first']}/refund", ['value' => '219.01', 'reason' => 'Acima'])->assertStatus(422);
         $sa->post("/superadmin/invoices/{$t['first']}/refund", ['value' => '0.00', 'reason' => 'Zero'])->assertStatus(422);
         $partial = $sa->post("/superadmin/invoices/{$t['first']}/refund", ['value' => '139.00', 'reason' => 'Parcial']);
         $partial->assertOk();
@@ -79,7 +79,7 @@ class SubscriptionAdminTest extends TestCase
         $full = $sa->post("/superadmin/invoices/{$t['first']}/refund", ['reason' => 'Restante']);
         $full->assertOk();
         $this->assertSame('REFUNDED', $full->json('status'));
-        $this->assertSame('439.00', $full->json('refundedValue'));
+        $this->assertSame('219.00', $full->json('refundedValue'));
     }
 
     public function test_troca_de_plano_pelo_admin_agenda_e_cancela_agendamento(): void
@@ -87,14 +87,14 @@ class SubscriptionAdminTest extends TestCase
         $t = $this->ativo();
         $sa = $t['sa']['client'];
         $id = $this->sub($t)->id;
-        $body = ['planCode' => 'UP', 'cycle' => 'MONTHLY', 'when' => 'NEXT_RENEWAL'];
+        $body = ['planCode' => 'ESSENCIAL', 'cycle' => 'MONTHLY', 'when' => 'NEXT_RENEWAL'];
         $preview = $sa->post("/superadmin/subscriptions/$id/change-plan/preview", $body);
         $preview->assertOk();
         $this->assertSame('NEXT_RENEWAL', $preview->json('when'));
         $ok = $sa->post("/superadmin/subscriptions/$id/change-plan", $body + ['quoteToken' => $preview->json('quoteToken')]);
         $ok->assertOk();
         $this->assertTrue($ok->json('scheduled'));
-        $this->assertSame('UP', $ok->json('subscription.pendingPlan.code'));
+        $this->assertSame('ESSENCIAL', $ok->json('subscription.pendingPlan.code'));
         $del = $sa->del("/superadmin/subscriptions/$id/scheduled-change");
         $del->assertOk();
         $this->assertNull($del->json('pendingPlan'));
@@ -115,10 +115,10 @@ class SubscriptionAdminTest extends TestCase
         $this->assertSame('CANCELED', $canceled->json('status'));
         $this->assertSame('CANCELED', $this->tenantRow($t)->status);
         $this->assertSame('ALREADY_CANCELED', $sa->post("/superadmin/subscriptions/$id/cancel", ['when' => 'NOW', 'reason' => 'x'])->json('error.code'));
-        $reactivated = $sa->post("/superadmin/subscriptions/$id/reactivate", ['planCode' => 'UP', 'cycle' => 'MONTHLY']);
+        $reactivated = $sa->post("/superadmin/subscriptions/$id/reactivate", ['planCode' => 'ESSENCIAL', 'cycle' => 'MONTHLY']);
         $reactivated->assertOk();
         $this->assertSame('ACTIVE', $reactivated->json('status'));
-        $this->assertSame('UP', $reactivated->json('plan.code'));
+        $this->assertSame('ESSENCIAL', $reactivated->json('plan.code'));
         $this->assertSame('ACTIVE', $this->tenantRow($t)->status);
     }
 
@@ -132,9 +132,9 @@ class SubscriptionAdminTest extends TestCase
 
         $p = $this->trial();
         $sub = $this->sub($p)->id;
-        $preview = $sa->post("/superadmin/subscriptions/$sub/checkout/preview", ['planCode' => 'SMART', 'cycle' => 'MONTHLY']);
+        $preview = $sa->post("/superadmin/subscriptions/$sub/checkout/preview", ['planCode' => 'PROFISSIONAL', 'cycle' => 'MONTHLY']);
         $preview->assertOk();
-        $this->assertSame('439.00', $preview->json('value'));
+        $this->assertSame('219.00', $preview->json('value'));
         $co = $sa->post("/superadmin/subscriptions/$sub/checkout", $this->corpo());
         $co->assertOk();
         $this->assertTrue($co->json('emailQueued'));

@@ -64,7 +64,7 @@ class InstallTest extends TestCase
 
         return $overrides + [
             'admin' => ['name' => 'Super Admin', 'email' => $email, 'password' => 'Senha-Instalacao-2026!', 'passwordConfirm' => 'Senha-Instalacao-2026!'],
-            'tenant' => ['name' => 'Escritório da Instalação', 'document' => '11.222.333/0001-81', 'planCode' => 'VIP', 'cycle' => 'YEARLY', 'complimentary' => true],
+            'tenant' => ['name' => 'Escritório da Instalação', 'document' => '11.222.333/0001-81', 'planCode' => 'INTERNO', 'cycle' => 'YEARLY', 'complimentary' => true],
             'membership' => ['canAccessFinancial' => true, 'canAccessHonoraries' => false],
             'settings' => ['appUrl' => 'https://orvya.exemplo.com.br', 'smtp' => ['skip' => true], 'asaas' => ['environment' => 'NONE']],
         ];
@@ -140,9 +140,9 @@ class InstallTest extends TestCase
         $g->post('/install/validate', ['step' => 1, 'data' => ['name' => 'Ana', 'email' => 'nova-'.self::uid().'@teste.local', 'password' => 'Senha-2026!', 'passwordConfirm' => 'Senha-2026!']])->assertOk()->assertExactJson(['ok' => true]);
         // O gênero do usuário foi removido: o que a tela antiga ainda envie é descartado, mesmo com valor inválido.
         $g->post('/install/validate', ['step' => 1, 'data' => ['gender' => 'OUTRO', 'name' => 'Ana', 'email' => 'nova-'.self::uid().'@teste.local', 'password' => 'Senha-2026!', 'passwordConfirm' => 'Senha-2026!']])->assertOk()->assertExactJson(['ok' => true]);
-        $g->post('/install/validate', ['step' => 2, 'data' => ['name' => 'Escritório', 'document' => '123', 'planCode' => 'VIP']])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'document');
+        $g->post('/install/validate', ['step' => 2, 'data' => ['name' => 'Escritório', 'document' => '123', 'planCode' => 'INTERNO']])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'document');
         $g->post('/install/validate', ['step' => 2, 'data' => ['name' => 'Escritório', 'planCode' => 'NAO_EXISTE']])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'planCode');
-        $g->post('/install/validate', ['step' => 2, 'data' => ['name' => 'Escritório', 'document' => '11.222.333/0001-81', 'planCode' => 'VIP']])->assertOk();
+        $g->post('/install/validate', ['step' => 2, 'data' => ['name' => 'Escritório', 'document' => '11.222.333/0001-81', 'planCode' => 'INTERNO']])->assertOk();
         $g->post('/install/validate', ['step' => 3, 'data' => []])->assertOk();
         $g->post('/install/validate', ['step' => 4, 'data' => ['appUrl' => 'http://exemplo.com', 'smtp' => ['skip' => true], 'asaas' => ['environment' => 'NONE']]])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.message', 'Use https (exceto localhost).');
         $g->post('/install/validate', ['step' => 4, 'data' => ['appUrl' => 'http://localhost:8088', 'smtp' => ['skip' => true], 'asaas' => ['environment' => 'NONE']]])->assertOk();

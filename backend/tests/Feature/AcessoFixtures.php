@@ -25,7 +25,7 @@ trait AcessoFixtures
         UserPreference::admin()->create(AuthService::defaultPreferences($user->id));
         $tenant = app(TenantsService::class)->createStandalone([
             'name' => $opts['name'] ?? 'Escritório '.self::uid(),
-            'planCode' => $opts['planCode'] ?? 'VIP',
+            'planCode' => $opts['planCode'] ?? 'INTERNO',
             'complimentary' => $opts['complimentary'] ?? true,
             'owner' => ['userId' => $user->id],
         ]);

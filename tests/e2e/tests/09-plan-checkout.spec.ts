@@ -9,10 +9,10 @@ test.skip(
 
 const brl = (value: number) => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }).replace(/\s/u, ' ');
 
-/** Preço anual vigente do Smart no catálogo: a promoção cadastrada vale até `promoEndsAt`, então o valor não é fixo. */
-async function smartYearly(api: Api) {
+/** Preço anual vigente do Profissional no catálogo: a promoção cadastrada vale até `promoEndsAt`, então o valor não é fixo. */
+async function profissionalYearly(api: Api) {
   const plans: { code: string; prices: Record<string, { value: string; promoValue: string | null; promoEndsAt: string | null }> }[] = await api.json('/plans');
-  const price = plans.find((plan) => plan.code === 'SMART')!.prices.YEARLY;
+  const price = plans.find((plan) => plan.code === 'PROFISSIONAL')!.prices.YEARLY;
   const list = Number(price.value);
   const promo = price.promoValue != null && (!price.promoEndsAt || Date.parse(price.promoEndsAt) > Date.now()) ? Number(price.promoValue) : list;
   return { total: brl(promo), savings: brl(list - promo), promotion: promo < list };
@@ -25,20 +25,20 @@ test('planos e checkout responsivos, com valores reais do catálogo e sem overfl
   try {
     const subscription = await owner.api.json('/subscription');
     expect(subscription.mode).toBe('SIMULATED');
-    const yearly = await smartYearly(owner.api);
+    const yearly = await profissionalYearly(owner.api);
     for (const width of [1366, 768, 375]) {
       await owner.page.setViewportSize({ width, height: 900 });
       await owner.page.goto('/app/plan');
-      const smart = owner.page.getByRole('article', { name: 'Plano Smart', exact: true });
-      await expect(smart).toBeVisible();
+      const profissional = owner.page.getByRole('article', { name: 'Plano Profissional', exact: true });
+      await expect(profissional).toBeVisible();
       await owner.page.getByRole('button', { name: /^Anual/ }).click();
-      await expect(smart.getByText(`${yearly.total} cobrados por ano`)).toBeVisible();
-      if (yearly.promotion) await expect(smart.getByText(`${yearly.savings} de economia por ano`)).toBeVisible();
+      await expect(profissional.getByText(`${yearly.total} cobrados por ano`)).toBeVisible();
+      if (yearly.promotion) await expect(profissional.getByText(`${yearly.savings} de economia por ano`)).toBeVisible();
       expect(await owner.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await owner.page.evaluate(() => document.fonts.ready);
       await owner.page.screenshot({ path: info.outputPath(`planos-${width}.png`) });
-      await smart.getByRole('link', { name: 'Contratar', exact: true }).click();
-      await expect(owner.page).toHaveURL(/\/app\/plan\/checkout\?plan=SMART&cycle=YEARLY/);
+      await profissional.getByRole('link', { name: 'Contratar', exact: true }).click();
+      await expect(owner.page).toHaveURL(/\/app\/plan\/checkout\?plan=PROFISSIONAL&cycle=YEARLY/);
       await expect(owner.page.getByRole('button', { name: /^Pagar R\$/ })).toBeEnabled();
       await expect(
         owner.page.getByLabel('Resumo do pedido').getByText(yearly.total, { exact: true }).first(),
@@ -63,7 +63,7 @@ test('validação, cartão digitado no Orvya e proteção dos dados ao sair do c
     if (new URL(request.url()).pathname === '/api/v1/subscription/checkout') submissions++;
   });
   try {
-    await page.goto('/app/plan/checkout?plan=SMART&cycle=MONTHLY');
+    await page.goto('/app/plan/checkout?plan=PROFISSIONAL&cycle=MONTHLY');
     const pay = page.getByRole('button', { name: /^Pagar R\$/ });
     await expect(pay).toBeEnabled();
     // Dados de cobrança completos aparecem resumidos; "Alterar" abre os campos.
@@ -106,7 +106,7 @@ test('falha na prévia bloqueia a contratação e permite recuperar os valores',
         json: { error: { code: 'UPSTREAM_ERROR', message: 'Provedor temporariamente indisponível.' } },
       }),
     );
-    await owner.page.goto('/app/plan/checkout?plan=SMART&cycle=MONTHLY');
+    await owner.page.goto('/app/plan/checkout?plan=PROFISSIONAL&cycle=MONTHLY');
     await expect(owner.page.getByText('Não foi possível confirmar os valores.')).toBeVisible();
     await expect(owner.page.getByRole('button', { name: /^Pagar/ })).toBeDisabled();
     await owner.page.unroute('**/api/v1/subscription/checkout/preview');
@@ -134,7 +134,7 @@ test('contratação sem fatura imediata permanece pendente e impede envio duplic
         },
       });
     });
-    await owner.page.goto('/app/plan/checkout?plan=SMART&cycle=MONTHLY');
+    await owner.page.goto('/app/plan/checkout?plan=PROFISSIONAL&cycle=MONTHLY');
     const edit = owner.page.getByRole('button', { name: 'Alterar', exact: true });
     if (await edit.isVisible()) await edit.click();
     await owner.page.locator('#co-name').fill('Escritório de teste');
@@ -162,9 +162,9 @@ test('planos, assinaturas e faturas no painel administrativo usam os componentes
     await admin.page.goto('/superadmin/plans');
     await admin.page.getByRole('button', { name: 'Ver página de planos', exact: true }).click();
     const preview = admin.page.getByRole('dialog', { name: 'Pré-visualização — Escolha o seu plano', exact: true });
-    await expect(preview.getByRole('article', { name: 'Plano Smart', exact: true })).toBeVisible();
+    await expect(preview.getByRole('article', { name: 'Plano Profissional', exact: true })).toBeVisible();
     await preview.getByRole('button', { name: /^Anual/ }).click();
-    await expect(preview.getByText(`${(await smartYearly(admin.api)).total} cobrados por ano`)).toBeVisible();
+    await expect(preview.getByText(`${(await profissionalYearly(admin.api)).total} cobrados por ano`)).toBeVisible();
     await admin.page.screenshot({ path: info.outputPath('admin-planos.png') });
     await preview.getByRole('button', { name: 'Fechar', exact: true }).click();
     // Assinaturas e faturas são abas da página Cobranças (`?tab=`).

@@ -138,7 +138,7 @@ class WebhooksReviewTest extends TestCase
     public function test_plataforma_confirmado_depois_recebido_um_unico_email_e_exclusao_tardia_ignorada(): void
     {
         $t = $this->trial();
-        $co = $t['client']->post('/subscription/checkout', $this->corpo('SMART', 'MONTHLY', 'CREDIT_CARD'));
+        $co = $t['client']->post('/subscription/checkout', $this->corpo('PROFISSIONAL', 'MONTHLY', 'CREDIT_CARD'));
         $co->assertOk();
         $invId = $co->json('invoice.id');
         $sa = $this->createSuperAdmin();
@@ -232,7 +232,7 @@ class WebhooksReviewTest extends TestCase
     public function test_plataforma_confirmado_atrasado_depois_de_recebido_e_obsoleto(): void
     {
         $t = $this->trial();
-        $co = $t['client']->post('/subscription/checkout', $this->corpo('SMART', 'MONTHLY', 'PIX'));
+        $co = $t['client']->post('/subscription/checkout', $this->corpo('PROFISSIONAL', 'MONTHLY', 'PIX'));
         $co->assertOk();
         $invId = $co->json('invoice.id');
         $sa = $this->createSuperAdmin();

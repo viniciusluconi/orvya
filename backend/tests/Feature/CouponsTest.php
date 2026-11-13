@@ -38,8 +38,8 @@ class CouponsTest extends TestCase
         $sa = $this->createSuperAdmin();
         $coupon = $this->cupom($sa);
         $t = $this->trialMes();
-        $base = $t['client']->post('/subscription/checkout/preview', ['planCode' => 'SMART', 'cycle' => 'MONTHLY']);
-        $preview = $t['client']->post('/subscription/checkout/preview', ['planCode' => 'SMART', 'cycle' => 'MONTHLY', 'couponCode' => strtolower($coupon['code'])]);
+        $base = $t['client']->post('/subscription/checkout/preview', ['planCode' => 'PROFISSIONAL', 'cycle' => 'MONTHLY']);
+        $preview = $t['client']->post('/subscription/checkout/preview', ['planCode' => 'PROFISSIONAL', 'cycle' => 'MONTHLY', 'couponCode' => strtolower($coupon['code'])]);
         $preview->assertOk();
         $expected = number_format(BillingUtil::cents($base->json('value')) * 80 / 10000, 2, '.', '');
         $this->assertSame($expected, $preview->json('value'));
@@ -54,7 +54,7 @@ class CouponsTest extends TestCase
         $this->assertSame(1, CouponRedemption::admin()->where('couponId', $coupon['id'])->where('tenantId', $t['tenant']->id)->count());
 
         $this->sub($t)->update(['status' => 'CANCELED', 'customPrice' => null, 'asaasSubscriptionId' => null]);
-        $t['client']->post('/subscription/checkout/preview', ['planCode' => 'SMART', 'cycle' => 'MONTHLY', 'couponCode' => $coupon['code']])->assertStatus(422);
+        $t['client']->post('/subscription/checkout/preview', ['planCode' => 'PROFISSIONAL', 'cycle' => 'MONTHLY', 'couponCode' => $coupon['code']])->assertStatus(422);
     }
 
     public function test_desistir_devolve_uso_e_preco_anterior(): void
@@ -64,7 +64,7 @@ class CouponsTest extends TestCase
         $t = $this->trialMes();
         $t['client']->post('/subscription/checkout', array_merge($this->corpo(), ['couponCode' => $coupon['code']]))->assertOk();
         $blocked = $this->trialMes();
-        $preview = ['planCode' => 'SMART', 'cycle' => 'MONTHLY', 'couponCode' => $coupon['code']];
+        $preview = ['planCode' => 'PROFISSIONAL', 'cycle' => 'MONTHLY', 'couponCode' => $coupon['code']];
         $blocked['client']->post('/subscription/checkout/preview', $preview)->assertStatus(422);
         $t['client']->del('/subscription/checkout')->assertOk();
         $this->assertSame(0, Coupon::admin()->findOrFail($coupon['id'])->redeemedCount);
@@ -76,8 +76,8 @@ class CouponsTest extends TestCase
     {
         $sa = $this->createSuperAdmin();
         $t = $this->trialMes();
-        $post = fn (string $code, string $cycle = 'MONTHLY') => $t['client']->post('/subscription/checkout/preview', ['planCode' => 'SMART', 'cycle' => $cycle, 'couponCode' => $code]);
-        $post($this->cupom($sa, ['planCodes' => ['VIP']])['code'])->assertStatus(422);
+        $post = fn (string $code, string $cycle = 'MONTHLY') => $t['client']->post('/subscription/checkout/preview', ['planCode' => 'PROFISSIONAL', 'cycle' => $cycle, 'couponCode' => $code]);
+        $post($this->cupom($sa, ['planCodes' => ['ENTERPRISE']])['code'])->assertStatus(422);
         $post($this->cupom($sa, ['cycles' => ['YEARLY']])['code'])->assertStatus(422);
         $post($this->cupom($sa, ['validUntil' => Carbon::now()->subSecond()->toIso8601ZuluString()])['code'])->assertStatus(422);
         $post($this->cupom($sa, ['discountType' => 'FIXED', 'discountValue' => 99999])['code'])->assertStatus(422);
@@ -88,11 +88,11 @@ class CouponsTest extends TestCase
     public function test_editar_um_campo_preserva_as_demais_condicoes(): void
     {
         $sa = $this->createSuperAdmin();
-        $coupon = $this->cupom($sa, ['planCodes' => ['SMART'], 'cycles' => ['MONTHLY'], 'maxRedemptions' => 7]);
+        $coupon = $this->cupom($sa, ['planCodes' => ['PROFISSIONAL'], 'cycles' => ['MONTHLY'], 'maxRedemptions' => 7]);
         $r = $sa['client']->patch("/superadmin/coupons/{$coupon['id']}", ['isActive' => false]);
         $r->assertOk();
         $this->assertFalse($r->json('isActive'));
-        $this->assertSame(['SMART'], $r->json('planCodes'));
+        $this->assertSame(['PROFISSIONAL'], $r->json('planCodes'));
         $this->assertSame(['MONTHLY'], $r->json('cycles'));
         $this->assertSame(7, $r->json('maxRedemptions'));
     }

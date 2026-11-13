@@ -100,7 +100,7 @@ class OfficeTest extends TestCase
         $r = $client->get('/office/usage')->assertOk();
         $this->assertSame(1, $r->json('seats.used'));
         $this->assertSame($r->json('seats.max') - 1, $r->json('seats.available'));
-        $this->assertSame('VIP', $r->json('limits.planCode'));
+        $this->assertSame('INTERNO', $r->json('limits.planCode'));
     }
 
     public function test_convida_reenvia_aceita_e_entra_com_o_perfil_escolhido(): void

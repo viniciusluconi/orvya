@@ -58,10 +58,10 @@ class SubscriptionTest extends TestCase
     {
         $t = $this->ativo();
         $before = PlatformInvoice::admin()->where('tenantId', $t['tenant']->id)->count();
-        $params = ['planCode' => 'COMPANY', 'cycle' => 'MONTHLY'];
+        $params = ['planCode' => 'BUSINESS', 'cycle' => 'MONTHLY'];
         $preview = $t['client']->post('/subscription/change-plan/preview', $params);
         $preview->assertOk();
-        $this->assertSame('SMART', $preview->json('current.planCode'));
+        $this->assertSame('PROFISSIONAL', $preview->json('current.planCode'));
         $this->assertGreaterThan(0, (float) $preview->json('prorationAmount'));
         $this->assertSame($before, PlatformInvoice::admin()->where('tenantId', $t['tenant']->id)->count());
         $stale = $t['client']->post('/subscription/change-plan', $params + ['quoteToken' => str_repeat('0', 64)]);
@@ -76,9 +76,11 @@ class SubscriptionTest extends TestCase
     {
         $r = $this->call('GET', '/api/v1/plans', [], [], [], ['HTTP_ACCEPT' => 'application/json']);
         $r->assertOk();
-        $smart = collect($r->json())->firstWhere('code', 'SMART');
-        $this->assertSame('439.00', $smart['prices']['MONTHLY']['value']);
-        $this->assertSame('Mais escolhido pelos escritórios', $smart['highlightTag']);
+        $profissional = collect($r->json())->firstWhere('code', 'PROFISSIONAL');
+        $this->assertSame('219.00', $profissional['prices']['MONTHLY']['value']);
+        $this->assertSame('MAIS ESCOLHIDO', $profissional['highlightTag']);
+        // O plano Interno do primeiro escritório fica fora do catálogo público.
+        $this->assertNull(collect($r->json())->firstWhere('code', 'INTERNO'));
     }
 
     public function test_checkout_cria_assinatura_e_devolve_url(): void
@@ -137,12 +139,12 @@ class SubscriptionTest extends TestCase
     {
         $t = $this->trial();
         $other = $this->trial();
-        $body = $this->corpo('SMART', 'YEARLY');
+        $body = $this->corpo('PROFISSIONAL', 'YEARLY');
         $preview = $t['client']->post('/subscription/checkout/preview', $body);
         $preview->assertOk();
-        $this->assertSame('SMART', $preview->json('planCode'));
+        $this->assertSame('PROFISSIONAL', $preview->json('planCode'));
         $this->assertSame('YEARLY', $preview->json('cycle'));
-        $this->assertSame('4548.00', $preview->json('value'));
+        $this->assertSame('2628.00', $preview->json('value'));
         $this->assertSame('SIMULATED', $preview->json('mode'));
         $this->assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2}$/', $preview->json('dueDate'));
         $this->assertSame(0, PlatformInvoice::admin()->where('tenantId', $t['tenant']->id)->count());
@@ -172,7 +174,7 @@ class SubscriptionTest extends TestCase
         $this->assertSame($first->json('invoice.id'), $repeated->json('invoice.id'));
         $this->assertSame($first->json('subscription.id'), $repeated->json('subscription.id'));
         $this->assertSame(1, PlatformInvoice::admin()->where('tenantId', $t['tenant']->id)->count());
-        $different = $t['client']->post('/subscription/checkout', $this->corpo('COMPANY'));
+        $different = $t['client']->post('/subscription/checkout', $this->corpo('BUSINESS'));
         $different->assertStatus(409);
         $this->assertSame('CHECKOUT_PENDING', $different->json('error.code'));
         $this->assertSame(1, PlatformInvoice::admin()->where('tenantId', $t['tenant']->id)->count());
@@ -193,9 +195,9 @@ class SubscriptionTest extends TestCase
         $this->assertSame('CANCELED', PlatformInvoice::admin()->findOrFail($co->json('invoice.id'))->status);
         $this->assertTrue($this->gateway()->getSubscription($remoteId)['deleted']);
         $this->assertSame('NO_PENDING_CHECKOUT', $t['client']->del('/subscription/checkout')->json('error.code'));
-        $other = $t['client']->post('/subscription/checkout', $this->corpo('COMPANY', 'YEARLY', 'BOLETO'));
+        $other = $t['client']->post('/subscription/checkout', $this->corpo('BUSINESS', 'YEARLY', 'BOLETO'));
         $other->assertOk();
-        $this->assertSame('COMPANY', $other->json('subscription.plan.code'));
+        $this->assertSame('BUSINESS', $other->json('subscription.plan.code'));
         $sa = $this->createSuperAdmin();
         $discard = $sa['client']->post("/superadmin/subscriptions/{$pending->id}/abandon-checkout");
         $discard->assertOk();
@@ -206,7 +208,7 @@ class SubscriptionTest extends TestCase
     {
         $free = $this->planoFixture('FREE', '0.00');
         $free->update(['isPublic' => true]);
-        $t = $this->escritorio('SMART');
+        $t = $this->escritorio('PROFISSIONAL');
         $start = Carbon::now()->subDays(5);
         $end = Carbon::now()->addDays(25)->startOfSecond();
         $this->tenantRow($t)->update(['status' => 'ACTIVE', 'trialEndsAt' => null]);
@@ -228,7 +230,7 @@ class SubscriptionTest extends TestCase
     {
         $t = $this->trial();
         $other = $this->trial();
-        $co = $t['client']->post('/subscription/checkout', $this->corpo('SMART', 'MONTHLY', 'BOLETO'));
+        $co = $t['client']->post('/subscription/checkout', $this->corpo('PROFISSIONAL', 'MONTHLY', 'BOLETO'));
         $co->assertOk();
         $id = $co->json('invoice.id');
         $slip = $t['client']->get("/subscription/invoices/$id/boleto");
@@ -299,40 +301,40 @@ class SubscriptionTest extends TestCase
 
     public function test_pro_rata_em_centavos_e_limites_valem_na_hora(): void
     {
-        $this->assertSame(165.0, B::proration(769, 439, 15, 30));
-        $this->assertSame(-165.0, B::proration(439, 769, 15, 30));
+        $this->assertSame(100.0, B::proration(419, 219, 15, 30));
+        $this->assertSame(-100.0, B::proration(219, 419, 15, 30));
         // Empates exatos vão para o par, sem ruído de ponto flutuante.
         $this->assertSame(0.12, B::proration(0.25, 0, 1, 2));
         $this->assertSame(0.38, B::proration(0.75, 0, 1, 2));
         $t = $this->ativo();
         $today = B::todaySP();
         $this->sub($t)->update(['currentPeriodStart' => B::dateOf(B::addDaysIso($today, -15)), 'currentPeriodEnd' => B::dateOf(B::addDaysIso($today, 15))]);
-        $r = $t['client']->post('/subscription/change-plan', ['planCode' => 'COMPANY', 'cycle' => 'MONTHLY']);
+        $r = $t['client']->post('/subscription/change-plan', ['planCode' => 'BUSINESS', 'cycle' => 'MONTHLY']);
         $r->assertOk();
         $this->assertFalse($r->json('scheduled'));
-        $this->assertSame('165.00', $r->json('prorationInvoice.value'));
+        $this->assertSame('100.00', $r->json('prorationInvoice.value'));
         $this->assertSame('PRORATION', $r->json('prorationInvoice.kind'));
         $me = $t['client']->get('/subscription');
-        $this->assertSame('COMPANY', $me->json('subscription.plan.code'));
+        $this->assertSame('BUSINESS', $me->json('subscription.plan.code'));
         $this->assertSame(10, $me->json('limits.maxUsers'));
     }
 
     public function test_downgrade_acima_do_limite_agenda_e_job_aplica(): void
     {
-        $t = $this->ativo('COMPANY');
+        $t = $this->ativo('BUSINESS');
         for ($i = 0; $i < 2; $i++) {
             $this->addMember($t['tenant']->id, 'COLLABORATOR');
         }
-        $preview = $t['client']->post('/subscription/change-plan/preview', ['planCode' => 'UP', 'cycle' => 'MONTHLY']);
+        $preview = $t['client']->post('/subscription/change-plan/preview', ['planCode' => 'ESSENCIAL', 'cycle' => 'MONTHLY']);
         $preview->assertOk();
         $this->assertSame('maxUsers', $preview->json('excess.0.key'));
-        $ok = $t['client']->post('/subscription/change-plan', ['planCode' => 'UP', 'cycle' => 'MONTHLY', 'quoteToken' => $preview->json('quoteToken')]);
+        $ok = $t['client']->post('/subscription/change-plan', ['planCode' => 'ESSENCIAL', 'cycle' => 'MONTHLY', 'quoteToken' => $preview->json('quoteToken')]);
         $ok->assertOk();
         $this->assertTrue($ok->json('scheduled'));
         $this->sub($t)->update(['pendingChangeAt' => Carbon::now()->subSecond()]);
         app(SubscriptionService::class)->applyScheduled();
         $sub = Subscription::admin()->with('plan')->where('tenantId', $t['tenant']->id)->firstOrFail();
-        $this->assertSame('UP', $sub->plan->code);
+        $this->assertSame('ESSENCIAL', $sub->plan->code);
         $this->assertNull($sub->pendingPlanId);
     }
 
@@ -394,7 +396,7 @@ class SubscriptionTest extends TestCase
     public function test_conciliacao_corrige_pagamento_sem_webhook(): void
     {
         $t = $this->trial();
-        $co = $t['client']->post('/subscription/checkout', $this->corpo('SMART', 'MONTHLY', 'BOLETO'));
+        $co = $t['client']->post('/subscription/checkout', $this->corpo('PROFISSIONAL', 'MONTHLY', 'BOLETO'));
         $inv = PlatformInvoice::admin()->findOrFail($co->json('invoice.id'));
         $this->gateway()->mutateSilently($inv->asaasPaymentId, ['status' => 'RECEIVED', 'paymentDate' => substr(Carbon::now()->toIso8601ZuluString(), 0, 10)]);
         ReconciliationRun::admin()->where('status', 'RUNNING')->update(['status' => 'FAILED', 'finishedAt' => Carbon::now()]);
@@ -417,13 +419,13 @@ class SubscriptionTest extends TestCase
         $this->assertSame('100.00', $r->json('refundedValue'));
         $this->assertSame('RECEIVED', $r->json('status'));
         $next = PlatformInvoice::admin()->where('tenantId', $t['tenant']->id)->where('status', 'PENDING')->firstOrFail();
-        $cash = $sa->post("/superadmin/invoices/{$next->id}/receive-in-cash", ['paymentDate' => B::todaySP(), 'value' => '439.00']);
+        $cash = $sa->post("/superadmin/invoices/{$next->id}/receive-in-cash", ['paymentDate' => B::todaySP(), 'value' => '219.00']);
         $cash->assertOk();
         $this->assertSame('RECEIVED_IN_CASH', $cash->json('status'));
         $undo = $sa->post("/superadmin/invoices/{$next->id}/undo-receive-in-cash");
         $this->assertContains($undo->json('status'), ['PENDING', 'OVERDUE']);
         $this->assertGreaterThan(0, count($sa->get("/superadmin/invoices/{$next->id}")->json('timeline')));
-        $b = $this->ativo('SMART', 'MONTHLY', 'BOLETO');
+        $b = $this->ativo('PROFISSIONAL', 'MONTHLY', 'BOLETO');
         $rb = $b['sa']['client']->post("/superadmin/invoices/{$b['first']}/refund", ['reason' => 'Teste']);
         $rb->assertStatus(409);
         $this->assertSame('REFUND_NOT_SUPPORTED', $rb->json('error.code'));
@@ -435,12 +437,12 @@ class SubscriptionTest extends TestCase
     public function test_metricas_mrr_mensal_e_anual_com_snapshot(): void
     {
         $metrics = app(MetricsService::class);
-        $a = $this->ativo('SMART', 'MONTHLY');
-        $b = $this->ativo('COMPANY', 'YEARLY');
+        $a = $this->ativo('PROFISSIONAL', 'MONTHLY');
+        $b = $this->ativo('BUSINESS', 'YEARLY');
         $ids = [$a['tenant']->id, $b['tenant']->id];
         $rows = array_values(array_filter($metrics->paying(), static fn ($p) => in_array($p['tenantId'], $ids, true)));
-        $this->assertSame(1128.0, array_sum(array_column($rows, 'monthly')));
-        $this->assertSame(689.0, B::monthlyValue(['customPrice' => null, 'cycle' => 'YEARLY'], ['prices' => [['cycle' => 'YEARLY', 'value' => '8268', 'promoValue' => null]]]));
+        $this->assertSame(638.0, array_sum(array_column($rows, 'monthly')));
+        $this->assertSame(419.0, B::monthlyValue(['customPrice' => null, 'cycle' => 'YEARLY'], ['prices' => [['cycle' => 'YEARLY', 'value' => '5028', 'promoValue' => null]]]));
         $snap = $metrics->snapshot();
         $this->assertNotNull($snap->mrr);
         $sa = $this->createSuperAdmin()['client'];
@@ -468,7 +470,7 @@ class SubscriptionTest extends TestCase
         $inv = $sa->get("/superadmin/invoices?tenantId={$t['tenant']->id}&status=PAID");
         $inv->assertOk();
         $this->assertSame(1, $inv->json('total'));
-        $this->assertSame('439.00', $inv->json('totals.paid'));
+        $this->assertSame('219.00', $inv->json('totals.paid'));
         $sa->get('/superadmin/subscriptions/export.csv')->assertOk();
         $sa->get('/superadmin/invoices/export.csv')->assertOk();
         $runs = $sa->get('/superadmin/billing/reconciliation/runs');

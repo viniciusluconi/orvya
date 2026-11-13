@@ -52,7 +52,7 @@ class SubscriptionCardPaymentTest extends TestCase
     private function contratacao(string $billingType = 'CREDIT_CARD'): array
     {
         $t = $this->trial();
-        $co = $t['client']->post('/subscription/checkout', $this->corpo('SMART', 'MONTHLY', $billingType));
+        $co = $t['client']->post('/subscription/checkout', $this->corpo('PROFISSIONAL', 'MONTHLY', $billingType));
         $co->assertOk();
         $this->assertNotNull($co->json('invoice.id'));
 

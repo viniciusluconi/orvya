@@ -172,9 +172,10 @@ class DevelopmentSeeder extends Seeder
 
         $states = ['ACTIVE', 'ACTIVE', 'TRIAL', 'PAST_DUE', 'SUSPENDED', 'CANCELED'];
         $names = ['Almeida Direito Empresarial', 'Costa & Ramos Advogados', 'Prado Consultoria Jurídica', 'Menezes Advocacia', 'Barros e Teixeira', 'Ferreira Sociedade de Advogados'];
-        $plans = Plan::admin()->whereIn('code', ['UP', 'SMART', 'COMPANY', 'VIP'])->orderBy('sortOrder')->get()->all();
+        $plans = Plan::admin()->with('prices')->whereIn('code', ['ESSENCIAL', 'PROFISSIONAL', 'BUSINESS', 'ENTERPRISE'])->orderBy('sortOrder')->get()->all();
         foreach ($states as $i => $status) {
             $plan = $plans[$i % count($plans)];
+            $monthly = (float) $plan->prices->firstWhere('cycle', 'MONTHLY')->value;
             $tenant = Tenant::upsertOne(['slug' => 'dev-cenario-'.($i + 1)], [
                 'name' => $names[$i], 'status' => $status, 'practiceAreas' => ['Cível'], 'createdAt' => $at(-180 + $i * 23),
                 'trialEndsAt' => $status === 'TRIAL' ? $at(7) : null, 'suspendedAt' => $status === 'SUSPENDED' ? $at(-4) : null,
@@ -189,7 +190,7 @@ class DevelopmentSeeder extends Seeder
                 $ref = "dev-{$tenant->id}-$month";
                 PlatformInvoice::upsertOne(['externalReference' => $ref], [
                     'subscriptionId' => $subscription->id, 'tenantId' => $tenant->id, 'description' => "Mensalidade {$plan->name} — exemplo fictício",
-                    'value' => (string) (249 + $i * 180), 'netValue' => (string) (245 + $i * 180), 'status' => $paid ? 'RECEIVED' : ($month === 4 ? 'OVERDUE' : 'PENDING'),
+                    'value' => number_format($monthly, 2, '.', ''), 'netValue' => number_format($monthly - 4, 2, '.', ''), 'status' => $paid ? 'RECEIVED' : ($month === 4 ? 'OVERDUE' : 'PENDING'),
                     'billingType' => 'PIX', 'dueDate' => $at(-150 + $month * 30), 'paidAt' => $paid ? $at(-149 + $month * 30) : null, 'createdAt' => $at(-160 + $month * 30),
                 ], [], 'admin');
             }
@@ -197,10 +198,10 @@ class DevelopmentSeeder extends Seeder
         $snapshots = [];
         for ($i = 0; $i < 180; $i++) {
             $snapshots[] = [
-                'date' => $today->copy()->subDays(179 - $i), 'mrr' => (string) (4300 + $i * 24), 'payingTenants' => 3 + intdiv($i, 40), 'trialTenants' => 1 + ($i % 3), 'pastDueTenants' => 1, 'suspendedTenants' => 1,
-                'canceledInDay' => $i % 43 === 0 ? 1 : 0, 'newTenants' => $i % 25 === 0 ? 1 : 0, 'newMrr' => $i % 25 === 0 ? '439' : '0', 'expansionMrr' => $i % 31 === 0 ? '180' : '0',
-                'contractionMrr' => $i % 39 === 0 ? '100' : '0', 'churnedMrr' => $i % 43 === 0 ? '249' : '0', 'receivedValue' => (string) (200 + ($i % 9) * 110), 'overdueValue' => (string) (100 + ($i % 4) * 90),
-                'byPlan' => ['SMART' => ['mrr' => '1756', 'received' => '439', 'count' => 4], 'VIP' => ['mrr' => (string) (2544 + $i * 24), 'received' => '1379', 'count' => 3]],
+                'date' => $today->copy()->subDays(179 - $i), 'mrr' => (string) (4170 + $i * 24), 'payingTenants' => 3 + intdiv($i, 40), 'trialTenants' => 1 + ($i % 3), 'pastDueTenants' => 1, 'suspendedTenants' => 1,
+                'canceledInDay' => $i % 43 === 0 ? 1 : 0, 'newTenants' => $i % 25 === 0 ? 1 : 0, 'newMrr' => $i % 25 === 0 ? '219' : '0', 'expansionMrr' => $i % 31 === 0 ? '200' : '0',
+                'contractionMrr' => $i % 39 === 0 ? '100' : '0', 'churnedMrr' => $i % 43 === 0 ? '119' : '0', 'receivedValue' => (string) (200 + ($i % 9) * 110), 'overdueValue' => (string) (100 + ($i % 4) * 90),
+                'byPlan' => ['PROFISSIONAL' => ['mrr' => '876', 'received' => '219', 'count' => 4], 'ENTERPRISE' => ['mrr' => (string) (3294 + $i * 24), 'received' => '1098', 'count' => 3]],
             ];
         }
         PlatformMetricSnapshot::insertRows($snapshots, 'admin', true);

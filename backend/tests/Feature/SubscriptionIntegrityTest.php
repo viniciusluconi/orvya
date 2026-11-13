@@ -95,7 +95,7 @@ class SubscriptionIntegrityTest extends TestCase
     public function test_troca_de_plano_nao_contorna_checkout(): void
     {
         $t = $this->trialMes();
-        $input = ['planCode' => 'COMPANY', 'cycle' => 'MONTHLY'];
+        $input = ['planCode' => 'BUSINESS', 'cycle' => 'MONTHLY'];
         $this->assertSame('CHECKOUT_REQUIRED', $t['client']->post('/subscription/change-plan', $input)->json('error.code'));
         $this->sub($t)->update(['status' => 'ACTIVE', 'contractedPrice' => '0.00']);
         $this->assertSame('CHECKOUT_REQUIRED', $t['client']->post('/subscription/change-plan', $input)->json('error.code'));
@@ -161,26 +161,26 @@ class SubscriptionIntegrityTest extends TestCase
         $canceled = $t['client']->post('/subscription/cancel', ['reason' => 'Trocar a contratação']);
         $canceled->assertOk();
         $this->assertSame('CANCELED', $canceled->json('status'));
-        $t['client']->post('/subscription/checkout', $this->corpo('COMPANY'))->assertOk();
+        $t['client']->post('/subscription/checkout', $this->corpo('BUSINESS'))->assertOk();
     }
 
     public function test_anual_para_mensal_fica_na_renovacao(): void
     {
-        $t = $this->ativo('SMART', 'YEARLY');
-        $input = ['planCode' => 'COMPANY', 'cycle' => 'MONTHLY'];
+        $t = $this->ativo('PROFISSIONAL', 'YEARLY');
+        $input = ['planCode' => 'BUSINESS', 'cycle' => 'MONTHLY'];
         $preview = $t['client']->post('/subscription/change-plan/preview', $input);
         $this->assertSame('NEXT_RENEWAL', $preview->json('when'));
         $changed = $t['client']->post('/subscription/change-plan', $input + ['quoteToken' => $preview->json('quoteToken')]);
         $changed->assertOk();
         $this->assertSame('YEARLY', $changed->json('subscription.cycle'));
         $this->assertNull($changed->json('prorationInvoice'));
-        $this->assertEquals(769, $this->pendenteRemoto($t)['value']);
+        $this->assertEquals(419, $this->pendenteRemoto($t)['value']);
     }
 
     public function test_mensal_para_anual_tem_previa_estavel_e_renovacao_no_ano_seguinte(): void
     {
         $t = $this->ativo();
-        $input = ['planCode' => 'SMART', 'cycle' => 'YEARLY'];
+        $input = ['planCode' => 'PROFISSIONAL', 'cycle' => 'YEARLY'];
         $preview = $t['client']->post('/subscription/change-plan/preview', $input);
         $repeated = $t['client']->post('/subscription/change-plan/preview', $input);
         $this->assertSame($preview->json('quoteToken'), $repeated->json('quoteToken'));
@@ -197,9 +197,9 @@ class SubscriptionIntegrityTest extends TestCase
     {
         $t = $this->ativo();
         FalhaSimulatedGateway::$falhas['updateSubscription'] = self::falhaTemporaria();
-        $input = ['planCode' => 'COMPANY', 'cycle' => 'MONTHLY'];
+        $input = ['planCode' => 'BUSINESS', 'cycle' => 'MONTHLY'];
         $t['client']->post('/subscription/change-plan', $input)->assertStatus(502);
-        $this->assertSame('SMART', $t['client']->get('/subscription')->json('subscription.plan.code'));
+        $this->assertSame('PROFISSIONAL', $t['client']->get('/subscription')->json('subscription.plan.code'));
         $inv = PlatformInvoice::admin()->where('tenantId', $t['tenant']->id)->where('kind', 'PRORATION')->firstOrFail();
         $remote = $this->gateway()->getSubscription($this->sub($t)->asaasSubscriptionId);
         app(WebhooksService::class)->ingest(['scope' => 'PLATFORM', 'payload' => ['id' => 'evt_'.self::uid(), 'event' => 'SUBSCRIPTION_UPDATED', 'subscription' => $remote]], ['inline' => 'await']);
@@ -217,9 +217,9 @@ class SubscriptionIntegrityTest extends TestCase
         $old = $gw->createPayment(['customer' => $s->asaasCustomerId, 'billingType' => 'PIX', 'value' => 123, 'dueDate' => '2026-01-10', 'externalReference' => "old-debt:{$s->id}"]);
         PlatformInvoice::admin()->create(['subscriptionId' => $s->id, 'tenantId' => $s->tenantId, 'asaasPaymentId' => $old['id'], 'status' => 'OVERDUE', 'value' => 123, 'dueDate' => B::dateOf($old['dueDate']), 'kind' => 'SUBSCRIPTION']);
         $next = $this->pendenteRemoto($t);
-        $t['client']->post('/subscription/change-plan', ['planCode' => 'COMPANY', 'cycle' => 'MONTHLY'])->assertOk();
-        $this->assertEquals(769, $gw->getPayment($next['id'])['value']);
-        $this->assertSame('769.00', B::fixed2(PlatformInvoice::admin()->where('asaasPaymentId', $next['id'])->firstOrFail()->value));
+        $t['client']->post('/subscription/change-plan', ['planCode' => 'BUSINESS', 'cycle' => 'MONTHLY'])->assertOk();
+        $this->assertEquals(419, $gw->getPayment($next['id'])['value']);
+        $this->assertSame('419.00', B::fixed2(PlatformInvoice::admin()->where('asaasPaymentId', $next['id'])->firstOrFail()->value));
         $this->assertEquals(123, $gw->getPayment($old['id'])['value']);
     }
 
@@ -231,7 +231,7 @@ class SubscriptionIntegrityTest extends TestCase
         $svc->changePlan($t['tenant']->id, ['planCode' => $plan->code, 'cycle' => 'MONTHLY', 'when' => 'NOW_NO_CHARGE'], 'ADMIN');
         app(PlansService::class)->update($plan->id, ['prices' => [['cycle' => 'MONTHLY', 'value' => '950.00']]]);
         $this->assertSame('900.00', $t['client']->get('/subscription')->json('subscription.value'));
-        $svc->changePlan($t['tenant']->id, ['planCode' => 'COMPANY', 'cycle' => 'MONTHLY', 'when' => 'NEXT_RENEWAL', 'customPrice' => '600.00'], 'ADMIN');
+        $svc->changePlan($t['tenant']->id, ['planCode' => 'BUSINESS', 'cycle' => 'MONTHLY', 'when' => 'NEXT_RENEWAL', 'customPrice' => '600.00'], 'ADMIN');
         $current = $t['client']->get('/subscription')->json('subscription');
         $this->assertSame('900.00', $current['value']);
         $this->assertNull($current['customPrice']);
