@@ -1,5 +1,42 @@
 # Histórico de versões
 
+## [1.2.1] — 13/11/2026
+
+### Notas da revisão
+
+A versão 1.2.1 traz o site público e a central de ajuda na raiz do domínio, com recursos, soluções, planos e artigos com busca. Também traz as mensagens automáticas pelo WhatsApp do Orvya: avisos de conta e cobrança e novidades, com aceite em Meu perfil, saída pela conversa e limites de frequência, em Super Admin › Atendimento.
+
+Os modelos em Word passam a usar o logotipo do escritório e têm variáveis corrigidas. O portal ganha Outros documentos, os avisos em lote respeitam as preferências de notificação e a interface adota Outfit e Inter.
+
+Há duas migrations novas. Atualize o nginx (site na raiz e sessão por CORS) e aprove na Meta os modelos recomendados antes de ligar as jornadas.
+
+### Alterações realizadas
+
+- Novo site público na raiz do domínio, com páginas de recursos, soluções e planos, que reconhece a sessão aberta no aplicativo
+- Nova central de ajuda com artigos organizados por categoria e busca nos textos
+- Novas mensagens automáticas pelo WhatsApp do Orvya em Super Admin › Atendimento › Mensagens automáticas, com chave geral, horário de envio, limites, jornadas, situação dos modelos na Meta, números de 30 dias, últimos envios e rodada imediata
+- Jornadas de conta e cobrança: boas-vindas, fim do teste grátis, fatura vencendo, fatura vence hoje, fatura em atraso, aviso de suspensão, acesso suspenso e pagamento confirmado
+- Jornadas de relacionamento e marketing, desligadas por padrão, para quem aceitou novidades: dicas para começar, teste encerrado, sentimos sua falta e plano anual
+- Aceite das mensagens automáticas em Meu perfil › Notificações e no aviso da área de trabalho, para o celular confirmado, com boas-vindas logo após ativar
+- Saída das mensagens pela conversa respondendo PARAR, pelo botão do aviso, pelo assistente ou pela equipe, com registro da recusa na auditoria
+- Limite diário de mensagens automáticas por número, intervalo mínimo entre mensagens de marketing, envio único por gatilho e espera enquanto a equipe atende a conversa
+- Botões de resposta rápida nos avisos: Já paguei, Receber por e-mail com reenvio da fatura aos e-mails de cobrança, Quero saber mais e falar com a equipe
+- Assistente do Atendimento passa a entender as respostas aos avisos automáticos, a desligar avisos a pedido e a registrar pedidos de negociação de fatura em atraso
+- Modelos recomendados de Utilidade e Marketing para as jornadas na integração WhatsApp
+- Conversas que só têm avisos automáticos ficam fora da lista do Atendimento até a pessoa responder
+- Novo logotipo do escritório em Configurações › Escritório (PNG, JPG ou GIF de até 1 MB), usado no lugar de ${Logo_escritório} nos modelos em Word, sem impedir a geração quando o arquivo não pode ser lido
+- Novo campo de inscrição estadual no cadastro de contatos e correção das variáveis dos modelos em Word: tratamento e grau por extenso, título de eleitor, ficha com zeros e polos das partes
+- Nova seção Outros documentos no portal do cliente para os documentos compartilhados fora dos processos dele, e menu Novidades exibido só quando há comunicado
+- Preferência própria para tarefas atrasadas, com e-mail opcional, e respeito à preferência Financeiro nos avisos de fatura vencida e de honorário no êxito
+- Data no formato brasileiro no nome do PDF do cálculo e na descrição do documento salvo
+- Troca do rótulo Trial por Teste grátis na situação dos escritórios e das assinaturas
+- Troca da fonte Museo Sans por Outfit nos títulos e Inter nos textos, também nos e-mails e nos PDFs, e cinzas da identidade sem o tom azulado
+- Animação de deslize comum às gavetas e ajustes nos componentes compartilhados, no cabeçalho, na trilha de navegação e nos menus laterais
+- Correções de campos e listagens em atividades, importação de contatos, financeiro, processos, integrações e suporte
+- Atualização da configuração do nginx e dos cabeçalhos de segurança para servir o site na raiz e compartilhar a sessão por CORS
+- Registro das notas da versão 1.1.3 no CHANGELOG e documentação do site, dos documentos, das notificações, dos planos e do atendimento pelo WhatsApp
+- Atualização dos testes automatizados das mensagens automáticas, do portal, dos modelos em Word, dos cálculos, dos contatos, das atividades e do financeiro
+
 ## [1.1.3] — 13/11/2026
 
 ### Notas da revisão
