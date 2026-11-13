@@ -1,4 +1,5 @@
 import { SearchBox } from '@orvya/ui';
+import { Link } from 'react-router-dom';
 import { collectNumberedResults, runIdBatches } from '@/lib/bulkSelection';
 import { useAllResultsSelection } from '@/lib/useAllResultsSelection';
 import { ErrorCard } from '@/components/ErrorCard';
@@ -17,6 +18,7 @@ import { ChargeFormModal } from './ChargeFormModal';
 import { carnetStatusBadge, chargeStatusBadge, EfiDetailModal, useChargeActions, type EfiView, type ReplicateTemplate } from './efi/EfiDetailModal';
 import { openExternal, whatsAppLink } from './efi/api';
 import { InvoiceModal } from './InvoiceModal';
+import { LinkContactModal } from './LinkContactModal';
 import { LinkEntryModal } from './LinkEntryModal';
 
 export interface ListFilters {
@@ -27,11 +29,18 @@ export interface ListFilters {
   source: ChargeSource | '';
 }
 export const EMPTY_LIST_FILTERS: ListFilters = { status: '', billingType: '', period: 'all', source: '' };
-type SortKey = 'name' | 'value' | 'description' | 'billingType' | 'dueDate';
+type SortKey = 'name' | 'value' | 'description' | 'billingType' | 'dueDate' | 'created';
+type Sort = { key: SortKey; dir: 'asc' | 'desc' };
 
 const STATUS_ICON: Record<ChargeGroup, 'check_circle' | 'schedule' | 'error'> = { RECEIVED: 'check_circle', CONFIRMED: 'check_circle', PENDING: 'schedule', OVERDUE: 'error' };
 const STATUS_COLOR: Record<ChargeGroup, string> = { RECEIVED: 'text-success', CONFIRMED: 'text-primary-text', PENDING: 'text-warning', OVERDUE: 'text-destructive' };
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** Nome do cliente; vinculado a um contato, abre o cadastro (sem abrir o detalhe da linha). */
+function CustomerName({ r }: { r: ChargeRow }) {
+  if (!r.contactId) return <>{r.customerName}</>;
+  return <Link to={`/app/contacts/${r.contactId}/data`} className="text-foreground no-underline hover:underline" onClick={(e) => e.stopPropagation()}>{r.customerName}</Link>;
+}
 
 /** Bloco 2 — Listagem das cobranças: busca, filtros, ações em lote e ações por cobrança. A emissão (`creating`) é controlada pela página, que tem o botão no cabeçalho. */
 export function ChargesList({ accountId, filters, onFilters, creating, setCreating }: { accountId: string; filters: ListFilters; onFilters: (f: ListFilters) => void; creating: boolean; setCreating: (creating: boolean) => void }) {
@@ -41,7 +50,7 @@ export function ChargesList({ accountId, filters, onFilters, creating, setCreati
   const qc = useQueryClient();
   const [q, setQ] = useState('');
   const dq = useDebounced(q);
-  const [sort, setSort] = useState<{ key: SortKey; dir: 'asc' | 'desc' }>({ key: 'dueDate', dir: 'desc' });
+  const [userSort, setUserSort] = useState<Sort | null>(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(30);
   const [selected, setSelected] = useState<string[]>([]);
@@ -50,10 +59,15 @@ export function ChargesList({ accountId, filters, onFilters, creating, setCreati
   const [editing, setEditing] = useState<ChargeRow | null>(null);
   const [invoicing, setInvoicing] = useState<ChargeRow | null>(null);
   const [linking, setLinking] = useState<ChargeRow | null>(null);
+  const [linkingContact, setLinkingContact] = useState<ChargeRow | null>(null);
   const fresh = useRef(false);
   // NFS-e só quando o provedor da conta emite nota fiscal.
-  const providerInfo = useChargeProvider(accountId).data;
+  const provider = useChargeProvider(accountId);
+  const providerInfo = provider.data;
   const caps = providerInfo?.capabilities;
+  // Emissão ordenável (padrão: mais recente primeiro) quando a API publicada já aceita a ordenação; antes, vencimento.
+  const byCreated = !!providerInfo?.listSorts?.includes('created');
+  const sort: Sort = userSort ?? (byCreated ? { key: 'created', dir: 'desc' } : { key: 'dueDate', dir: 'desc' });
   // Efí: listagem e painel de detalhe no padrão da Efí (carnê agrupado, menu de ações, modal); Asaas segue a tabela atual.
   const efi = providerInfo?.provider === 'EFI';
   const [detail, setDetail] = useState<EfiView | null>(null);
@@ -76,6 +90,8 @@ export function ChargesList({ accountId, filters, onFilters, creating, setCreati
       fresh.current = false;
       return api.get<ChargesPage>('/financial/charges', { ...query, page, pageSize, fresh: f ? 'true' : undefined }, { signal });
     },
+    // Espera o provedor da conta: ele decide a ordenação padrão e a tabela (Efí ou Asaas), sem buscar duas vezes.
+    enabled: !provider.isLoading,
     placeholderData: keepPreviousData,
   });
   const rows = list.data?.items ?? [];
@@ -193,12 +209,24 @@ export function ChargesList({ accountId, filters, onFilters, creating, setCreati
   };
 
   const openDetail = (r: ChargeRow) => setDetail(r.kind === 'CARNET' && r.carnet ? { type: 'carnet', id: r.carnet.id } : { type: 'charge', id: r.id });
+  // Vínculo com o cadastro de contatos (pagador × contatos com o mesmo CPF/CNPJ, duplicidade e cadastro do pagador),
+  // quando a API publicada já o oferece (`contactLinks`).
+  const contactLinks = !!providerInfo?.contactLinks;
+  const unlinked = (r: ChargeRow) => contactLinks && !r.contactId;
+  const contactLabel = (r: ChargeRow) => (r.contactId ? 'Trocar o contato vinculado' : 'Vincular ao cadastro de contatos');
+  const contactItem = (r: ChargeRow) => ({ label: contactLabel(r), icon: <Icon name="person" />, hidden: perms.readOnly || !contactLinks, onClick: () => setLinkingContact(r) });
   const efiColumns = [
-    { key: 'name', header: 'Cliente', sortable: true, render: (r: ChargeRow) => <span className="min-w-0">{r.customerName}{r.origin ? <Sub>{r.origin === 'bill' ? 'Gerada por fatura' : 'Gerada por lançamento'}</Sub> : r.source === 'PROVIDER' && <Sub>Emitida fora do Orvya</Sub>}</span> },
+    {
+      key: 'name', header: 'Cliente', sortable: true,
+      render: (r: ChargeRow) => {
+        const notes = [r.origin ? (r.origin === 'bill' ? 'Gerada por fatura' : 'Gerada por lançamento') : r.source === 'PROVIDER' ? 'Emitida fora do Orvya' : null, unlinked(r) ? 'Sem contato vinculado' : null].filter(Boolean);
+        return <span className="min-w-0"><CustomerName r={r} />{notes.length > 0 && <Sub>{notes.join(' · ')}</Sub>}</span>;
+      },
+    },
     { key: 'status', header: 'Status', width: COLUMN_WIDTH.status, render: (r: ChargeRow) => (r.kind === 'CARNET' ? carnetStatusBadge(r.status, r.statusLabel) : chargeStatusBadge(r)) },
     { key: 'parcel', header: 'Parcela', width: COLUMN_WIDTH.short, render: (r: ChargeRow) => (r.carnet ? `${r.carnet.paid}/${r.carnet.parcels}` : '—') },
     { key: 'dueDate', header: 'Próx. venc.', width: COLUMN_WIDTH.date, sortable: true, render: (r: ChargeRow) => <span className="whitespace-nowrap">{date(r.dueDate)}</span> },
-    { key: 'created', header: 'Emissão', width: COLUMN_WIDTH.date, render: (r: ChargeRow) => <span className="whitespace-nowrap">{date(r.dateCreated)}</span> },
+    { key: 'created', header: 'Emissão', width: COLUMN_WIDTH.date, sortable: byCreated, render: (r: ChargeRow) => <span className="whitespace-nowrap">{date(r.dateCreated)}</span> },
     { key: 'value', header: 'Valor', width: COLUMN_WIDTH.money, sortable: true, render: (r: ChargeRow) => <span className="whitespace-nowrap tabular-nums">{formatBRL(r.value)}</span> },
     { key: 'number', header: 'Nº', width: COLUMN_WIDTH.short, render: (r: ChargeRow) => <span className="text-muted-foreground">{r.carnet ? r.carnet.id : r.id}</span> },
   ];
@@ -208,7 +236,7 @@ export function ChargesList({ accountId, filters, onFilters, creating, setCreati
       const link = r.source === 'PROVIDER' && !r.installment && (r.removable || r.group === 'RECEIVED' || r.group === 'CONFIRMED')
         ? [{ label: 'Vincular a lançamento', icon: <Icon name="link" />, onClick: () => setLinking(r) }]
         : [];
-      return [...items.slice(0, 4), { label: 'Imprimir', icon: <Icon name="print" />, disabled: !r.printable, onClick: () => boletos([r], 'print') }, ...link, ...items.slice(4)];
+      return [...items.slice(0, 4), { label: 'Imprimir', icon: <Icon name="print" />, disabled: !r.printable, onClick: () => boletos([r], 'print') }, ...link, contactItem(r), ...items.slice(4)];
     }
     const share = `Olá! Segue o carnê de pagamento (${formatBRL(r.value)}): ${r.invoiceUrl ?? ''}`;
     return [
@@ -216,6 +244,7 @@ export function ChargesList({ accountId, filters, onFilters, creating, setCreati
       { label: 'Detalhar', icon: <Icon name="search" />, onClick: () => openDetail(r) },
       { label: 'Baixar PDF', icon: <Icon name="description" />, disabled: !r.printable, onClick: () => boletos([r], 'download') },
       { label: 'Imprimir', icon: <Icon name="print" />, disabled: !r.printable, onClick: () => boletos([r], 'print') },
+      contactItem(r),
       { separator: true },
       { label: 'Replicar carnê', icon: <Icon name="content_copy" />, onClick: () => (setTemplate({ billingType: 'CARNET', value: r.value, installmentCount: r.carnet!.parcels, description: r.description }), setCreating(true)) },
       { label: 'Cancelar carnê', icon: <Icon name="cancel" />, danger: true, hidden: !r.removable, onClick: () => askRemove([r]) },
@@ -290,7 +319,7 @@ export function ChargesList({ accountId, filters, onFilters, creating, setCreati
           loading={list.isLoading || list.isPlaceholderData}
           error={list.isError ? <ErrorCard error={list.error} onRetry={() => list.refetch()} /> : undefined}
           sort={sort}
-          onSort={(s) => setSort({ key: s.key as SortKey, dir: s.dir })}
+          onSort={(s) => setUserSort({ key: s.key as SortKey, dir: s.dir })}
           getRowLabel={(r) => `${r.customerName}, ${formatBRL(r.value)}, vencimento ${date(r.dueDate)}`}
           onRowClick={efi ? openDetail : undefined}
           columns={efi ? efiColumns : [
@@ -299,7 +328,7 @@ export function ChargesList({ accountId, filters, onFilters, creating, setCreati
               render: (r) => (
                 <span className="flex items-start gap-2">
                   <Icon name="person" size="sm" className={cn('mt-0.5 shrink-0', r.group ? STATUS_COLOR[r.group] : 'text-muted-foreground')} />
-                  <span className="min-w-0">{r.customerName}{r.customerEmail && <Sub>{r.customerEmail}</Sub>}</span>
+                  <span className="min-w-0"><CustomerName r={r} />{(r.customerEmail || unlinked(r)) && <Sub>{[r.customerEmail, unlinked(r) ? 'Sem contato vinculado' : null].filter(Boolean).join(' · ')}</Sub>}</span>
                 </span>
               ),
             },
@@ -324,6 +353,8 @@ export function ChargesList({ accountId, filters, onFilters, creating, setCreati
                 </span>
               ),
             },
+            // Emissão da cobrança (no parcelamento, a mesma em todas as parcelas do acordo), como na listagem da Efí.
+            { key: 'created', header: 'Emissão', width: COLUMN_WIDTH.date, sortable: byCreated, hideBelow: 'lg', render: (r) => <span className="whitespace-nowrap">{date(r.dateCreated)}</span> },
           ]}
           actions={(r) => efi ? (
             <Dropdown align="end" items={efiMenu(r)} trigger={(p) => (
@@ -331,6 +362,11 @@ export function ChargesList({ accountId, filters, onFilters, creating, setCreati
             )} />
           ) : (
             <>
+              {!perms.readOnly && contactLinks && (
+                <IconButton label={contactLabel(r)} variant="ghost" size="icon-sm" onClick={() => setLinkingContact(r)}>
+                  <Icon name="person" />
+                </IconButton>
+              )}
               {invoices && <IconButton
                 label={r.invoice ? `Nota fiscal: ${r.invoice.number ? `nº ${r.invoice.number}` : r.invoice.status === 'SCHEDULED' ? 'agendada' : 'ver situação'}` : 'Emitir nota fiscal'}
                 variant="ghost" size="icon-sm" onClick={() => setInvoicing(r)}
@@ -380,6 +416,7 @@ export function ChargesList({ accountId, filters, onFilters, creating, setCreati
       {editing && <ChargeFormModal accountId={accountId} charge={editing} onClose={() => setEditing(null)} />}
       {invoicing && <InvoiceModal accountId={accountId} charge={invoicing} onClose={() => setInvoicing(null)} />}
       {linking && <LinkEntryModal accountId={accountId} charge={linking} onClose={() => setLinking(null)} />}
+      <LinkContactModal accountId={accountId} charge={linkingContact} onClose={() => setLinkingContact(null)} />
       {detail && (
         <EfiDetailModal
           accountId={accountId}

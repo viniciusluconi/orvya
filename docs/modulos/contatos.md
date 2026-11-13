@@ -16,6 +16,8 @@
 
 **Telas:** conferidas no navegador em 10/11/2026 (Playwright, demo): lista, novo, mesclar, detalhe e edição, para os quatro perfis do Silva e o coordenador do Oliveira, sem erro de console nem resposta 4xx/5xx; um contato `REV-` foi criado pela tela (201).
 
+**Aba Cobranças (12/11/2026):** com acesso ao financeiro e ao menos uma conta de cobrança credenciada, o detalhe do contato tem a aba Cobranças, depois de Honorários, com as cobranças vinculadas a ele em todas as contas (Asaas e Efí), inclusive as emitidas fora do Orvya depois de vinculadas em Cobranças › Vincular ao cadastro de contatos. A duplicidade de CPF/CNPJ que impede o vínculo automático aparece nesse modal, com o atalho para mesclar os contatos (ver `docs/modulos/asaas.md`).
+
 ## Pendências
 
 Nenhuma pendência aberta. A exportação no teto de 20.000 contatos (recusa acima com `EXPORT_LIMIT_EXCEEDED`, como o original) passou a ler os contatos em blocos e gravar a planilha em streaming (`Core/Support/XlsxStream`): pico de 13 MB, antes 315 MB (§11 da revisão funcional; `ContactsTest::test_exportacao_no_teto_cabe_com_folga_na_memoria`).

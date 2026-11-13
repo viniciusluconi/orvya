@@ -21,6 +21,8 @@ import { useQuickAdd } from '@/app/quickAdd';
 import { addressLabel, CONTACT_TABS, docLabel, emailTypeLabel, phoneLabel, type Contact, type ContactSummary, type ContactTab } from './types';
 import { ContactSignaturesTab } from '@/modules/odsign/ContactSignaturesTab';
 import { useOdsignEnabled } from '@/modules/odsign/api';
+import { ContactChargesTab } from '@/modules/charges/ContactChargesTab';
+import { useContactChargesEnabled } from '@/modules/charges/api';
 
 const label = (rec: Record<string, string>, v?: string | null) => (v ? rec[v] ?? v : null);
 const join = (...v: (string | null | undefined)[]) => v.filter(Boolean).join(' · ') || null;
@@ -51,6 +53,8 @@ export default function ContactDetailPage() {
   const perms = usePerms();
   const quickAdd = useQuickAdd();
   const odsignEnabled = useOdsignEnabled();
+  // Cobranças (Asaas e Efí) ficam com quem acessa o financeiro, como o módulo Cobranças, e só com conta credenciada.
+  const canCharges = useContactChargesEnabled(perms.can('financial.access')) && perms.can('financial.access');
   const contact = useQuery({ queryKey: ['contacts', 'detail', id], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<Contact>(`/contacts/${id}`, undefined, { signal }), retry: false });
   const summary = useQuery({ queryKey: ['contacts', 'summary', id], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<ContactSummary>(`/contacts/${id}/summary`, undefined, { signal }), enabled: !!contact.data });
 
@@ -136,6 +140,7 @@ export default function ContactDetailPage() {
           { key: 'matters', label: <>Processos{count(sm?.counts.matters)}</> },
           { key: 'expenses', label: <>Despesas{count(sm?.counts.expenses)}</>, hidden: !canMoney },
           { key: 'honoraries', label: <>Honorários{count(sm?.counts.honoraries)}</>, hidden: !canMoney },
+          { key: 'charges', label: 'Cobranças', hidden: !canCharges },
           { key: 'notifications', label: <>Notificações{count(sm?.counts.notifications)}</> },
           { key: 'signatures', label: 'Assinaturas', hidden: !odsignEnabled },
         ]}
@@ -147,6 +152,7 @@ export default function ContactDetailPage() {
         {tab === 'matters' && <MattersTab id={id} onAdd={() => quickAdd('MATTER', ctx)} />}
         {tab === 'expenses' && canMoney && <ExpensesTab id={id} sm={sm} onAdd={() => quickAdd('EXPENSE', ctx)} />}
         {tab === 'honoraries' && canMoney && <HonorariesTab id={id} sm={sm} onAdd={() => quickAdd('HONORARY', ctx)} />}
+        {tab === 'charges' && canCharges && <ContactChargesTab contactId={id} />}
         {tab === 'notifications' && <NotificationsTab c={c} onChange={refresh} />}
         {tab === 'signatures' && odsignEnabled && <ContactSignaturesTab contactId={id} />}
       </div>

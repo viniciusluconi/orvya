@@ -53,6 +53,14 @@ const noSpaces = (v: string) => (/\s/.test(v) ? 'Não pode conter espaços.' : n
 
 export default function ChargeProviderPage() {
   const { id = '' } = useParams();
+  return <ChargeProviderSettings accountId={id} />;
+}
+
+/**
+ * Credenciamento de uma conta financeira. `embedded` tira o cabeçalho da página: em Configurações › Integrações o
+ * painel já mostra o título e a escolha da conta.
+ */
+export function ChargeProviderSettings({ accountId: id, embedded = false }: { accountId: string; embedded?: boolean }) {
   const toast = useToast();
   const confirm = useConfirm();
   const qc = useQueryClient();
@@ -182,7 +190,7 @@ export default function ChargeProviderPage() {
   if (q.isLoading)
     return (
       <>
-        <PageHeader title="Credenciamento de cobranças" />
+        {!embedded && <PageHeader title="Credenciamento de cobranças" />}
         <Card>
           <Skeleton count={6} />
         </Card>
@@ -191,7 +199,7 @@ export default function ChargeProviderPage() {
   if (q.isError || !data)
     return (
       <>
-        <PageHeader title="Credenciamento de cobranças" />
+        {!embedded && <PageHeader title="Credenciamento de cobranças" />}
         <Banner tone="danger" title="Não foi possível carregar a conta." action={<Button size="sm" onClick={() => q.refetch()}>Tentar novamente</Button>}>
           {errorMessage(q.error)}
         </Banner>
@@ -287,8 +295,9 @@ export default function ChargeProviderPage() {
   );
 
   return (
-    <div className="stack page-form">
-      <PageHeader title={`Credenciamento ${label}`} subtitle={`Conta financeira: ${data.accountName}`} />
+    // Embutido, alinha à esquerda com o título do painel (a página centraliza o formulário).
+    <div className={embedded ? 'stack w-full max-w-[var(--size-form-w)]' : 'stack page-form'}>
+      {!embedded && <PageHeader title={`Credenciamento ${label}`} subtitle={`Conta financeira: ${data.accountName}`} />}
 
       {data.enabled && !replacing && (
         <Card

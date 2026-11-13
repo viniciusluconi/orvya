@@ -72,6 +72,29 @@ class TenantChargesController extends Controller
         return $this->svc->linkEntry($id, $this->body(Schemas::chargeLink()));
     }
 
+    // --- vínculo com o cadastro de contatos ---
+
+    public function contactCandidates(string $id)
+    {
+        return $this->svc->contactCandidates($id, $this->query(Schemas::accountQuery())['accountId']);
+    }
+
+    #[HttpCode(200)]
+    public function linkContact(string $id)
+    {
+        return $this->svc->linkContact($id, $this->body(Schemas::chargeContact()));
+    }
+
+    public function createContact(string $id)
+    {
+        return $this->svc->createContact($id, $this->body(Schemas::accountQuery())['accountId']);
+    }
+
+    public function byContact(string $contactId)
+    {
+        return $this->svc->byContact($contactId);
+    }
+
     public function create()
     {
         return $this->svc->create($this->body(Schemas::tenantCharge()));

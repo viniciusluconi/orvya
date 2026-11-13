@@ -99,5 +99,5 @@ export const addressLabel = (a: Address) =>
     .filter(Boolean)
     .join(' · ');
 
-export const CONTACT_TABS = ['data', 'documents', 'consultations', 'matters', 'expenses', 'honoraries', 'notifications', 'signatures'] as const;
+export const CONTACT_TABS = ['data', 'documents', 'consultations', 'matters', 'expenses', 'honoraries', 'charges', 'notifications', 'signatures'] as const;
 export type ContactTab = (typeof CONTACT_TABS)[number];

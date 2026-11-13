@@ -40,6 +40,11 @@ Route::get('financial/charges/municipal-services', [C::class, 'municipalServices
 Route::get('financial/charges/sync', [C::class, 'syncStatus']);
 Route::post('financial/charges/sync', [C::class, 'sync']);
 Route::post('financial/charges/{id}/link-entry', [C::class, 'linkEntry']);
+// Cobranças × cadastro de contatos: pagador e contatos com o mesmo CPF/CNPJ, vínculo, cadastro do pagador e a aba do contato.
+Route::get('financial/charges/contacts/{contactId}', [C::class, 'byContact']);
+Route::get('financial/charges/{id}/contact', [C::class, 'contactCandidates']);
+Route::post('financial/charges/{id}/contact', [C::class, 'linkContact']);
+Route::post('financial/charges/{id}/contact/new', [C::class, 'createContact']);
 Route::post('financial/charges', [C::class, 'create']);
 Route::post('financial/charges/bulk-delete', [C::class, 'removeMany']);
 Route::get('financial/charges/carnets/{carnetId}', [C::class, 'carnet']);

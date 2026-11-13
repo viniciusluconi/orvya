@@ -12,6 +12,9 @@ final class Schemas
 {
     public const CHARGE_PROVIDERS = ['ASAAS', 'EFI'];
 
+    /** Ordenações da listagem de cobranças; `created` é a data de emissão (carnês e parcelamentos pela primeira parcela). */
+    public const CHARGE_LIST_SORTS = ['name', 'value', 'description', 'billingType', 'dueDate', 'created'];
+
     public const CHARGE_PROVIDER_LABEL = ['ASAAS' => 'Asaas', 'EFI' => 'Efí Bank'];
 
     public const ASAAS_ENVIRONMENTS = ['SANDBOX', 'PRODUCTION', 'SIMULATED'];
@@ -223,7 +226,7 @@ final class Schemas
         return Z::object(array_merge(self::chargeQueryBase(), [
             'status' => self::enumOrBlank([...self::CHARGE_GROUPS, 'OTHER']),
             'q' => self::optText(120),
-            'sort' => Z::enum(['name', 'value', 'description', 'billingType', 'dueDate'])->default('dueDate'),
+            'sort' => Z::enum(self::CHARGE_LIST_SORTS)->default('dueDate'),
             'dir' => Z::enum(['asc', 'desc'])->default('desc'),
             'page' => Z::coerceNumber()->int()->min(1)->default(1),
             'pageSize' => Z::coerceNumber()->int()->min(1)->max(100)->default(20),
@@ -269,6 +272,15 @@ final class Schemas
         return Z::object([
             'accountId' => Z::string()->min(1),
             'entryId' => Z::string('Selecione o lançamento.')->min(1, 'Selecione o lançamento.'),
+        ]);
+    }
+
+    /** Vínculo da cobrança (ou do carnê, `carnet:<id>`) com um contato do Orvya. */
+    public static function chargeContact(): Schema
+    {
+        return Z::object([
+            'accountId' => Z::string()->min(1),
+            'contactId' => Z::string('Selecione o contato.')->min(1, 'Selecione o contato.'),
         ]);
     }
 

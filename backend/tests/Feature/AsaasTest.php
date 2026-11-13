@@ -66,17 +66,23 @@ class AsaasTest extends TestCase
 
     // ---------------------------------------------------------------- rotas e registro
 
-    public function test_as_54_rotas_estao_registradas_com_os_decorators_do_original(): void
+    public function test_as_54_rotas_do_original_e_as_4_do_vinculo_com_contatos_estao_registradas_com_os_decorators(): void
     {
         $routes = array_values(array_filter(iterator_to_array(Route::getRoutes()->getIterator()), static fn ($r) => str_starts_with((string) $r->getActionName(), 'App\\Modules\\Asaas\\')));
-        $this->assertCount(54, $routes);
+        // 54 do original + 4 do vínculo das cobranças com o cadastro de contatos (12/11/2026).
+        $this->assertCount(58, $routes);
         $byController = [];
         foreach ($routes as $r) {
             $byController[explode('@', $r->getActionName())[0]][] = $r;
         }
         $this->assertCount(3, $byController[AsaasWebhooksController::class]);
         $this->assertCount(28, $byController[TenantAsaasController::class]);
-        $this->assertCount(23, $byController[TenantChargesController::class]);
+        $this->assertCount(27, $byController[TenantChargesController::class]);
+        $contact = array_map(static fn ($r) => implode('|', $r->methods()).' '.preg_replace('#^.*?financial/#', 'financial/', $r->uri()), array_filter($byController[TenantChargesController::class], static fn ($r) => str_contains($r->uri(), 'contact')));
+        $this->assertEqualsCanonicalizing([
+            'GET|HEAD financial/charges/contacts/{contactId}', 'GET|HEAD financial/charges/{id}/contact',
+            'POST financial/charges/{id}/contact', 'POST financial/charges/{id}/contact/new',
+        ], array_values($contact));
         $hook = new ReflectionClass(AsaasWebhooksController::class);
         $this->assertNotEmpty($hook->getAttributes(PublicRoute::class));
         $this->assertNotEmpty($hook->getAttributes(SkipCsrf::class));

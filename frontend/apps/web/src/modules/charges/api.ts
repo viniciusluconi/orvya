@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ChargeAccountSettings, ChargeGroup } from '@orvya/shared';
 import { api } from '@/lib/api';
-import type { Account } from '@/modules/financial/api';
+import { useAccounts, type Account } from '@/modules/financial/api';
 
 // Tipos da aba Financeiro › Cobranças (espelho das cobranças no provedor credenciado na conta).
 
@@ -30,6 +30,10 @@ export interface ChargeProviderInfo {
   provider: 'ASAAS' | 'EFI' | null;
   settings: ChargeAccountSettings;
   capabilities: ChargeCapabilities | null;
+  /** Ordenações aceitas pela listagem (`created` = emissão). Ausente numa API anterior, que só ordena por vencimento. */
+  listSorts?: string[];
+  /** Vincular contato e a aba Cobranças do contato existem nesta API (ausente numa anterior). */
+  contactLinks?: boolean;
 }
 
 /** Provedor, padrões e recursos da conta (mesma consulta da página de credenciamento). */
@@ -123,6 +127,26 @@ export interface ChargesPage {
   page: number;
   pageSize: number;
 }
+
+/** Pagador da cobrança e os contatos com o mesmo CPF/CNPJ (`duplicate`: mais de um). */
+export interface ChargeContactCandidates {
+  payer: { name: string | null; document: string | null; email: string | null };
+  linked: { id: string; name: string } | null;
+  candidates: { id: string; name: string; kind: 'PERSON' | 'COMPANY'; email: string | null }[];
+  duplicate: boolean;
+}
+export interface ChargeContactLinked {
+  contact: { id: string; name: string };
+  /** Cobranças que passaram ao contato (na Efí, as do mesmo pagador; no Asaas, as do cliente do provedor). */
+  linked: number;
+  created?: boolean;
+}
+
+/** Aba Cobranças do contato: cobranças de todas as contas credenciadas; a conta com falha volta com `error`. */
+export interface ContactCharges {
+  items: (ChargeRow & { accountId: string; accountName: string })[];
+  accounts: { id: string; name: string; provider: string; error?: string }[];
+}
 export interface ChargeInvoiceView {
   invoice: { id: string; status: string; statusDescription: string | null; number: string | null; pdfUrl: string | null; xmlUrl: string | null; effectiveDate: string | null; value: number | null } | null;
   canIssue: boolean;
@@ -159,3 +183,13 @@ export function periodRange(p: ChargePeriod, today: string): { from?: string; to
 
 /** Contas financeiras credenciadas num provedor de cobrança — a aba Cobranças só existe quando há ao menos uma. */
 export const chargeAccounts = (accounts: Account[] | undefined) => (accounts ?? []).filter((a) => a.chargeEnabled && a.isActive);
+
+/**
+ * Aba Cobranças do contato: só com conta credenciada e quando a API publicada já tem o vínculo com contatos
+ * (`contactLinks` no provedor da conta); antes disso a rota não existe.
+ */
+export function useContactChargesEnabled(enabled: boolean) {
+  const accounts = useAccounts(enabled);
+  const first = chargeAccounts(accounts.data)[0];
+  return !!useChargeProvider(enabled && first ? first.id : '').data?.contactLinks;
+}

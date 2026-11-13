@@ -9,6 +9,7 @@ use App\Core\Support\Js;
 use App\Models\Contact;
 use App\Models\FinancialAccount;
 use App\Models\ProviderCharge;
+use App\Models\ProviderCustomerLink;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Redis;
@@ -196,8 +197,16 @@ class ProviderChargeMirrorService
                 $needContact[$customer($p)] = true;
             }
         }
-        $contacts = $this->contactsByDocument($tenantId, array_map('strval', array_keys($needContact)));
+        $docs = array_map('strval', array_keys($needContact));
         $provider = ChargeProviderRegistry::providerOf($account);
+        // A escolha feita em Vincular contato para o CPF/CNPJ vale antes da busca pelo documento: resolve a duplicidade.
+        $chosen = $docs === [] ? [] : ProviderCustomerLink::admin()->where('tenantId', $tenantId)->where('accountId', $accountId)->where('provider', $provider)
+            ->whereIn('externalCustomerId', $docs)->pluck('contactId', 'externalCustomerId')->all();
+        if ($chosen !== []) {
+            $alive = Contact::admin()->where('tenantId', $tenantId)->whereIn('id', array_values($chosen))->whereNull('deletedAt')->pluck('id')->flip();
+            $chosen = array_filter($chosen, static fn ($id) => isset($alive[$id]));
+        }
+        $contacts = $chosen + $this->contactsByDocument($tenantId, array_values(array_diff($docs, array_map('strval', array_keys($chosen)))));
         $now = Carbon::now();
         $written = 0;
         foreach ($payments as $p) {

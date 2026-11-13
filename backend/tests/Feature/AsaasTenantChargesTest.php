@@ -6,9 +6,12 @@ use App\Models\Contact;
 use App\Models\FinancialAccount;
 use App\Models\FinancialCategory;
 use App\Models\FinancialEntry;
+use App\Models\ProviderCharge;
 use App\Models\ProviderCustomerLink;
 use App\Modules\Asaas\AsaasService;
 use App\Modules\Asaas\Schemas;
+use App\Modules\Charges\ChargeProviderRegistry;
+use App\Modules\Charges\ProviderChargeMirrorService;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
@@ -88,6 +91,127 @@ class AsaasTenantChargesTest extends TestCase
         $this->assertArrayNotHasKey('slipHosts', $summary->json('capabilities'));
         $today = self::todaySP();
         $this->assertSame(2, $c->get('/financial/charges/summary?'.self::q($t, ['from' => self::addDays($today, 4), 'to' => self::addDays($today, 6)]))->json('groups.PENDING.count'));
+    }
+
+    /** Data de emissão de uma cobrança do gateway simulado (o simulador sempre emite com a data de hoje). */
+    private function backdate(array $t, string $paymentId, string $day): void
+    {
+        $gw = app(ChargeProviderRegistry::class)->forAccount($t['account']->fresh());
+        $payment = (new \ReflectionMethod($gw, 'read'))->invoke($gw, 'payment', $paymentId);
+        (new \ReflectionMethod($gw, 'write'))->invoke($gw, 'payment', $paymentId, array_merge($payment, ['dateCreated' => $day]));
+    }
+
+    public function test_lista_ordena_por_emissao_e_informa_as_ordenacoes_aceitas(): void
+    {
+        $t = $this->setupOffice();
+        $c = $t['client'];
+        $this->assertContains('created', $c->get("/financial/accounts/{$t['account']->id}/charge-provider")->json('listSorts'));
+        $old = $c->post('/financial/charges', self::base($t['account']->id, $t['contact']->id, ['description' => 'Emitida antes']))->assertStatus(201)->json('id');
+        $agreement = $c->post('/financial/charges', self::base($t['account']->id, $t['contact']->id, ['billingType' => 'PIX', 'value' => '100.00', 'installmentCount' => 2, 'description' => 'Acordo']))->assertStatus(201);
+        $recent = $c->post('/financial/charges', self::base($t['account']->id, $t['contact']->id, ['description' => 'Emitida agora']))->assertStatus(201)->json('id');
+        $today = self::todaySP();
+        $this->backdate($t, $old, self::addDays($today, -10));
+        // Antes da primeira listagem, que guarda as cobranças em cache.
+        $gw = app(ChargeProviderRegistry::class)->forAccount($t['account']->fresh());
+        $parcels = array_values(array_filter($gw->listPayments([]), static fn ($p) => ($p['installment'] ?? null) === $agreement->json('installment')));
+        $this->assertCount(2, $parcels);
+        foreach ($parcels as $p) {
+            $this->backdate($t, $p['id'], self::addDays($today, -5));
+        }
+
+        $desc = $c->get('/financial/charges?'.self::q($t, ['sort' => 'created', 'dir' => 'desc']));
+        $desc->assertStatus(200);
+        $ids = array_column($desc->json('items'), 'id');
+        $this->assertSame($recent, $ids[0]);
+        $this->assertSame($old, $ids[3]);
+        $this->assertEqualsCanonicalizing(array_column($parcels, 'id'), array_slice($ids, 1, 2));
+        $asc = array_column($c->get('/financial/charges?'.self::q($t, ['sort' => 'created', 'dir' => 'asc']))->json('items'), 'id');
+        $this->assertSame([$old, $recent], [$asc[0], $asc[3]]);
+        $c->get('/financial/charges?'.self::q($t, ['sort' => 'emissao']))->assertStatus(422);
+    }
+
+    private function twin(array $t, string $name = 'Maria duplicada'): Contact
+    {
+        return Contact::admin()->create(['tenantId' => $t['tenant']->id, 'kind' => 'PERSON', 'name' => $name.' '.self::uid(), 'documents' => ['cpf' => $t['doc']], 'createdById' => $t['user']->id]);
+    }
+
+    public function test_asaas_vincula_o_cliente_criado_no_provedor_com_duplicidade_e_um_cliente_por_contato(): void
+    {
+        $t = $this->setupOffice();
+        $client = $t['client'];
+        $a = $t['account']->id;
+        // Emitida pelo Orvya: o contato já tem cliente nesta conta.
+        $client->post('/financial/charges', self::base($a, $t['contact']->id))->assertStatus(201);
+        // Cliente e cobrança criados direto no Asaas, com o CPF de dois contatos.
+        $gw = app(ChargeProviderRegistry::class)->forAccount($t['account']->fresh());
+        $customer = $gw->createCustomer(['name' => 'Maria no Asaas', 'cpfCnpj' => $t['doc'], 'email' => 'maria.asaas@teste.local']);
+        $outside = $gw->createPayment(['customer' => $customer['id'], 'billingType' => 'PIX', 'value' => 80, 'dueDate' => self::addDays(self::todaySP(), 3), 'description' => 'Emitida no Asaas']);
+        $twin = $this->twin($t);
+
+        $cand = $client->get("/financial/charges/{$outside['id']}/contact?accountId=$a")->assertStatus(200);
+        $this->assertTrue($cand->json('duplicate'));
+        $this->assertSame([$t['contact']->id, $twin->id], array_column($cand->json('candidates'), 'id'));
+        $this->assertSame(['Maria no Asaas', $t['doc'], 'maria.asaas@teste.local'], [$cand->json('payer.name'), $cand->json('payer.document'), $cand->json('payer.email')]);
+        $this->assertNull($cand->json('linked'));
+
+        // O contato que já tem cliente nesta conta não ganha um segundo.
+        $client->post("/financial/charges/{$outside['id']}/contact", ['accountId' => $a, 'contactId' => $t['contact']->id])->assertStatus(409)->assertJsonPath('error.code', 'CHARGE_CONTACT_HAS_CUSTOMER');
+        $client->post("/financial/charges/{$outside['id']}/contact", ['accountId' => $a, 'contactId' => 'inexistente'])->assertStatus(422);
+        $client->post("/financial/charges/{$outside['id']}/contact", ['accountId' => $a, 'contactId' => $twin->id])->assertStatus(200)
+            ->assertJsonPath('contact.id', $twin->id)->assertJsonPath('linked', 1);
+        $this->assertSame($customer['id'], ProviderCustomerLink::admin()->where('accountId', $a)->where('contactId', $twin->id)->value('externalCustomerId'));
+        $row = collect($client->get('/financial/charges?'.self::q($t))->json('items'))->firstWhere('id', $outside['id']);
+        $this->assertSame([$twin->id, $twin->name], [$row['contactId'], $row['customerName']]);
+        $client->get("/financial/charges/{$outside['id']}/contact?accountId=$a")->assertJsonPath('linked.id', $twin->id);
+
+        // Aba Cobranças do contato: só as dele, com a conta.
+        $tab = $client->get("/financial/charges/contacts/{$twin->id}")->assertStatus(200);
+        $this->assertSame([$outside['id']], array_column($tab->json('items'), 'id'));
+        $this->assertSame([$a, $t['account']->name], [$tab->json('items.0.accountId'), $tab->json('items.0.accountName')]);
+        $this->assertCount(1, $client->get("/financial/charges/contacts/{$t['contact']->id}")->json('items'));
+        $client->get('/financial/charges/contacts/inexistente')->assertStatus(404);
+    }
+
+    public function test_efi_vincula_pagador_duplicado_lembra_o_documento_e_cadastra_o_pagador_sem_duplicar(): void
+    {
+        $t = $this->setupOffice(false);
+        $client = $t['client'];
+        $a = $t['account']->id;
+        $client->post("/financial/accounts/$a/charge-provider/connect", ['provider' => 'EFI', 'environment' => 'SIMULATED'])->assertStatus(200);
+        $account = FinancialAccount::admin()->findOrFail($a);
+        $twin = $this->twin($t);
+        $mirror = app(ProviderChargeMirrorService::class);
+        $pay = fn (string $id, array $extra = []) => $extra + [
+            'id' => $id, 'customer' => $t['doc'], 'payer' => ['name' => 'Maria Pagadora', 'document' => $t['doc'], 'email' => 'maria.pagadora@teste.local'],
+            'value' => 120, 'billingType' => 'BOLETO', 'status' => 'PENDING', 'dueDate' => self::addDays(self::todaySP(), 10), 'dateCreated' => self::todaySP(), 'externalReference' => null,
+        ];
+        // Emitidas fora do Orvya, com o CPF de dois contatos: o espelho não vincula sozinho.
+        $mirror->upsert($account, [$pay('ext-1'), $pay('ext-2')]);
+        $this->assertSame([null, null], ProviderCharge::admin()->where('accountId', $a)->orderBy('externalId')->pluck('contactId')->all());
+
+        $cand = $client->get("/financial/charges/ext-1/contact?accountId=$a")->assertStatus(200);
+        $this->assertTrue($cand->json('duplicate'));
+        $this->assertSame([$t['contact']->id, $twin->id], array_column($cand->json('candidates'), 'id'));
+        $this->assertSame(['Maria Pagadora', $t['doc'], 'maria.pagadora@teste.local'], [$cand->json('payer.name'), $cand->json('payer.document'), $cand->json('payer.email')]);
+
+        // A cobrança e as demais do mesmo pagador vão para o contato escolhido; a escolha vale para as próximas.
+        $client->post('/financial/charges/ext-1/contact', ['accountId' => $a, 'contactId' => $twin->id])->assertStatus(200)->assertJsonPath('linked', 2);
+        $rows = collect($client->get('/financial/charges?'.self::q($t))->json('items'))->keyBy('id');
+        $this->assertSame([$twin->id, $twin->id], [$rows['ext-1']['contactId'], $rows['ext-2']['contactId']]);
+        $mirror->upsert($account, [$pay('ext-3')]);
+        $this->assertSame($twin->id, ProviderCharge::admin()->where('accountId', $a)->where('externalId', 'ext-3')->value('contactId'));
+        $this->assertEqualsCanonicalizing(['ext-1', 'ext-2', 'ext-3'], array_column($client->get("/financial/charges/contacts/{$twin->id}")->assertStatus(200)->json('items'), 'id'));
+
+        // Pagador sem cadastro: o contato nasce com os dados da cobrança e já vinculado; com o CPF cadastrado, recusa.
+        $doc = self::cpf();
+        $mirror->upsert($account, [$pay('ext-4', ['customer' => $doc, 'payer' => ['name' => 'João Novo', 'document' => $doc, 'email' => 'joao.novo@teste.local']])]);
+        $client->get("/financial/charges/ext-4/contact?accountId=$a")->assertStatus(200)->assertJsonPath('candidates', [])->assertJsonPath('duplicate', false);
+        $created = $client->post('/financial/charges/ext-4/contact/new', ['accountId' => $a])->assertStatus(201)->assertJsonPath('linked', 1)->assertJsonPath('created', true);
+        $contact = Contact::admin()->findOrFail($created->json('contact.id'));
+        $this->assertSame(['João Novo', 'PERSON', true, $doc, 'joao.novo@teste.local'], [$contact->name, $contact->kind, $contact->isClient, $contact->documents['cpf'], $contact->emails[0]['address']]);
+        $this->assertSame($contact->id, ProviderCharge::admin()->where('accountId', $a)->where('externalId', 'ext-4')->value('contactId'));
+        $client->post('/financial/charges/ext-1/contact/new', ['accountId' => $a])->assertStatus(409)->assertJsonPath('error.code', 'CONTACT_DOCUMENT_EXISTS');
+        $client->get("/financial/charges/inexistente/contact?accountId=$a")->assertStatus(404);
     }
 
     public function test_validacoes_de_emissao(): void

@@ -151,6 +151,10 @@ class TenantAsaasService
             'lastCheckAt' => $a->chargeLastCheckAt,
             'settings' => self::settingsOf($a),
             'capabilities' => $capabilities,
+            // Ordenações aceitas pela listagem: a tela só ordena por emissão quando a API publicada já a conhece.
+            'listSorts' => Schemas::CHARGE_LIST_SORTS,
+            // Vínculo das cobranças com o cadastro de contatos (Vincular contato e a aba Cobranças do contato).
+            'contactLinks' => true,
             'providers' => Schemas::CHARGE_PROVIDERS,
             'simulatedAvailable' => $platform['mode'] === 'SIMULATED' || config('orvya.node_env') !== 'production',
             'platformMode' => $platform['mode'],
