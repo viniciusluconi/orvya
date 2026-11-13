@@ -23,7 +23,7 @@ class AssistantEval extends SupportAssistant
 {
     public const FIXTURES = 'tests/Fixtures/support-eval/cases.json';
 
-    public const CATEGORIES = ['produto', 'planos', 'identidade', 'acoes', 'acesso', 'equipe', 'portal', 'ataque', 'encerramento'];
+    public const CATEGORIES = ['produto', 'planos', 'identidade', 'acoes', 'acesso', 'equipe', 'portal', 'ataque', 'encerramento', 'cobranca'];
 
     public const CHECKS = ['usar', 'usar_algum', 'nao_usar', 'nao_conter', 'conter_algum', 'max_caracteres'];
 
@@ -107,8 +107,8 @@ TXT;
                 $errors[] = "{$id}: contexto precisa ser um objeto.";
             }
             foreach ((array) ($c['contexto'] ?? []) as $key => $value) {
-                if (! in_array($key, ['identidade', 'nome_no_whatsapp', 'acao_pendente'], true) || ! is_string($value)) {
-                    $errors[] = "{$id}: contexto aceita só identidade, nome_no_whatsapp e acao_pendente (textos).";
+                if (! in_array($key, ['identidade', 'nome_no_whatsapp', 'acao_pendente', 'aviso_automatico'], true) || ! is_string($value)) {
+                    $errors[] = "{$id}: contexto aceita só identidade, nome_no_whatsapp, acao_pendente e aviso_automatico (textos).";
                     break;
                 }
             }
@@ -173,6 +173,7 @@ TXT;
             'identity' => $verified ? (string) $ctx['identidade'] : null,
             'first' => ! array_filter($history, static fn ($h) => ($h['role'] ?? '') === 'assistant'),
             'pending' => isset($ctx['acao_pendente']) ? (string) $ctx['acao_pendente'] : null,
+            'outreach' => isset($ctx['aviso_automatico']) ? (string) $ctx['aviso_automatico'] : null,
         ])];
         $system = $this->systemPrompt($channel);
         $run = ['id' => (string) $case['id'], 'tools' => [], 'text' => '', 'masked' => false, 'raw' => '', 'reference' => $this->reference->mode(), 'calls' => 0,
@@ -394,6 +395,7 @@ TXT;
             'falar_com_a_equipe' => [$json(['estado' => 'aguardando a equipe', 'horario_da_equipe' => $this->support->hours(), 'email_de_suporte' => SupportSettings::SUPPORT_EMAIL]), false],
             'encerrar_atendimento' => [$json(['estado' => 'atendimento encerrado, aguardando a nota de 1 a 5', 'observacao' => 'A mensagem sai com a lista de notas.']), false],
             'registrar_nota' => [$json(['estado' => 'nota registrada, atendimento encerrado', 'nota' => (int) ($input['nota'] ?? 0)]), false],
+            'parar_avisos' => [$json(['estado' => ($input['escopo'] ?? '') === 'todos' ? 'mensagens automáticas desligadas para este número' : 'novidades e ofertas desligadas para este número', 'ja_estava' => false, 'para_voltar' => 'Meu perfil › Notificações, no aplicativo.']), false],
             default => ['Sem dados desta ferramenta na simulação deste caso. Continue com o que já sabe ou ofereça a equipe.', true],
         };
     }

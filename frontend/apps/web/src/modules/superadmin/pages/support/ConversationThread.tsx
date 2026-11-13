@@ -17,12 +17,10 @@ interface ThreadProps {
   me: string;
   busy: ThreadBusy;
   loadingOlder: boolean;
-  full: boolean;
   replies: QuickReply[];
   /** Assistente de IA respondendo: o selo do atendimento automático diz "Assistente de IA". */
   assistantActive?: boolean;
   onBack: () => void;
-  onFullscreen: () => void;
   onOlder: () => void;
   onSend: (text: string) => Promise<boolean>;
   onMedia: (file: File, caption: string) => Promise<string | null>;
@@ -46,7 +44,7 @@ const AUTHOR_ICON: Record<OutItem['author'], IconName> = { TEAM: 'support_agent'
  * Arquivo arrastado para a conversa vai para a caixa de mensagem.
  */
 export function ConversationThread(props: ThreadProps) {
-  const { thread, me, busy, loadingOlder, full, replies } = props;
+  const { thread, me, busy, loadingOlder, replies } = props;
   const c = thread.conversation;
   const perms = useSaPerms();
   const canReply = perms.canSupportReply;
@@ -158,7 +156,6 @@ export function ConversationThread(props: ThreadProps) {
           ? <Button size="sm" loading={busy === 'take'} onClick={props.onTake}><Icon name="support_agent" aria-hidden />Assumir conversa</Button>
           : <Button size="sm" variant="outline" loading={busy === 'release'} onClick={props.onRelease}><Icon name="undo" aria-hidden />Devolver</Button>)}
         <RowMenu items={menu} label={`Mais ações para ${c.title}`} />
-        <IconButton label={full ? 'Sair da tela cheia' : 'Tela cheia'} onClick={props.onFullscreen}><Icon name={full ? 'fullscreen_exit' : 'fullscreen'} aria-hidden /></IconButton>
       </header>
 
       <div className="flex flex-wrap gap-x-5 gap-y-1 border-b border-border px-4 py-2 text-xs text-muted-foreground">

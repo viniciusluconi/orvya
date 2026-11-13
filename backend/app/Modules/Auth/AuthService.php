@@ -34,6 +34,7 @@ use App\Models\User;
 use App\Models\UserPreference;
 use App\Modules\Plans\CommercialOffer;
 use App\Modules\Subscription\BillingUtil;
+use App\Modules\Support\Outreach\OutreachSettings;
 use App\Modules\Tenants\PlanLimitsService;
 use App\Modules\Tenants\TenantProvisioningService;
 use App\Modules\Tenants\TenantsService;
@@ -497,6 +498,11 @@ class AuthService
         // então uma API anterior ao módulo não exibe o item.
         if ($user->platformRole !== 'NONE') {
             $features['support'] = true;
+        }
+        // Mensagens automáticas pelo WhatsApp do Orvya: o app mostra o aceite (perfil e aviso do primeiro acesso) só com
+        // elas ligadas e o canal pronto; uma API anterior não envia a chave e nada aparece.
+        if ($user->platformRole === 'NONE' && ($session?->kind ?? 'APP') === 'APP' && app(OutreachSettings::class)->active()) {
+            $features['whatsappNotices'] = true;
         }
         $isPrimary = $install?->firstSuperAdminId === $user->id;
         $preferences = $user->preferences?->toArray();

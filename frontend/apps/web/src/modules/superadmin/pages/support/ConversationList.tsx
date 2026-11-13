@@ -1,6 +1,7 @@
 import { Avatar, Badge, Button, EmptyState, Icon, IconButton, SearchBox, Spinner } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { assistantState } from './AssistantDrawer';
+import { outreachState } from './OutreachDrawer';
 import { avatarName, listWhen, modeBadge, type AssistantStatus, type SupportRow } from './types';
 
 interface ListProps {
@@ -18,6 +19,8 @@ interface ListProps {
   ready: boolean;
   /** Situação do assistente de IA (sem a fase 2 no servidor, o botão não aparece). */
   assistant?: AssistantStatus;
+  /** Mensagens automáticas (sem a fase 3 no servidor, o botão não aparece). */
+  outreach?: { enabled: boolean; active: boolean };
   onSearch: (q: string) => void;
   onMore: () => void;
   onOpen: (id: string) => void;
@@ -25,6 +28,7 @@ interface ListProps {
   onReplies: () => void;
   onSettings: () => void;
   onAssistant: () => void;
+  onOutreach?: () => void;
 }
 
 /**
@@ -32,8 +36,9 @@ interface ListProps {
  * (nome, celular, e-mail, usuário ou escritório), e em cada linha a pessoa, a última mensagem, a hora, as não lidas,
  * quem atende e a nota do último atendimento. A conversa aberta fica destacada.
  */
-export function ConversationList({ rows, more, loading, fetching, failed, q, openId, opening, me, canReply, ready, assistant, onSearch, onMore, onOpen, onNew, onReplies, onSettings, onAssistant }: ListProps) {
+export function ConversationList({ rows, more, loading, fetching, failed, q, openId, opening, me, canReply, ready, assistant, outreach, onSearch, onMore, onOpen, onNew, onReplies, onSettings, onAssistant, onOutreach }: ListProps) {
   const state = assistantState(assistant);
+  const sending = outreachState(outreach);
   return (
     <>
       <div className="flex items-center gap-1 px-4 pt-3">
@@ -42,13 +47,22 @@ export function ConversationList({ rows, more, loading, fetching, failed, q, ope
         <IconButton label="Respostas rápidas" title="Respostas rápidas" onClick={onReplies}><Icon name="bolt" aria-hidden /></IconButton>
         <IconButton label="Ajustes do atendimento" title="Ajustes do atendimento" onClick={onSettings}><Icon name="settings" aria-hidden /></IconButton>
       </div>
-      {assistant && (
-        <div className="px-4 pt-2">
-          <button type="button" onClick={onAssistant} className="flex w-full items-center gap-2 rounded-md border border-foreground/10 px-3 py-2 text-left text-sm hover:bg-muted/60">
-            <Icon name="auto_awesome" size="sm" className={state.tone === 'success' ? 'text-primary-text' : 'text-muted-foreground'} aria-hidden />
-            <span className="min-w-0 flex-1 truncate">Assistente de IA</span>
-            <Badge tone={state.tone}>{state.label}</Badge>
-          </button>
+      {(assistant || outreach) && (
+        <div className="flex flex-col gap-2 px-4 pt-2">
+          {assistant && (
+            <button type="button" onClick={onAssistant} className="flex w-full items-center gap-2 rounded-md border border-ink-neutral/10 px-3 py-2 text-left text-sm hover:bg-muted/60">
+              <Icon name="auto_awesome" size="sm" className={state.tone === 'success' ? 'text-primary-text' : 'text-muted-foreground'} aria-hidden />
+              <span className="min-w-0 flex-1 truncate">Assistente de IA</span>
+              <Badge tone={state.tone}>{state.label}</Badge>
+            </button>
+          )}
+          {outreach && onOutreach && (
+            <button type="button" onClick={onOutreach} className="flex w-full items-center gap-2 rounded-md border border-ink-neutral/10 px-3 py-2 text-left text-sm hover:bg-muted/60">
+              <Icon name="send" size="sm" className={sending.tone === 'success' ? 'text-primary-text' : 'text-muted-foreground'} aria-hidden />
+              <span className="min-w-0 flex-1 truncate">Mensagens automáticas</span>
+              <Badge tone={sending.tone}>{sending.label}</Badge>
+            </button>
+          )}
         </div>
       )}
       <div className="px-4 pt-3 pb-2">

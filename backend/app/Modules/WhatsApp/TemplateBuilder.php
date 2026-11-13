@@ -3,24 +3,25 @@
 namespace App\Modules\WhatsApp;
 
 use App\Models\WhatsAppTemplate;
+use App\Modules\Support\Outreach\OutreachJourneys;
 
 /**
  * Monta o corpo de criação e edição de modelo (POST /{waba}/message_templates e POST /{template-id}) a partir do
  * formulário do painel (porte do ODSign).
  *
- * - Utilidade: cabeçalho de texto opcional (até 1 variável), corpo (até 20 variáveis), rodapé opcional e até 3 botões
- *   (resposta rápida ou link fixo em https). No editor as variáveis têm nome ({{nome}}); na Meta viram parâmetros
- *   numerados ({{1}}, {{2}}…), e a correspondência fica guardada no modelo (coluna `variables`).
+ * - Utilidade e Marketing: cabeçalho de texto opcional (até 1 variável), corpo (até 20 variáveis), rodapé opcional e
+ *   até 3 botões (resposta rápida ou link fixo em https). No editor as variáveis têm nome ({{nome}}); na Meta viram
+ *   parâmetros numerados ({{1}}, {{2}}…), e a correspondência fica guardada no modelo (coluna `variables`). Marketing
+ *   pede um botão de resposta para a pessoa parar de receber ("Parar promoções") e só sai para quem aceitou novidades.
  * - Autenticação: texto padrão da Meta ("{{1}} é seu código de verificação."), aviso de segurança opcional, validade
  *   do código no rodapé e o botão "Copiar código". Os códigos do Orvya continuam pelo SMS+: o modelo só é criado.
- * - Marketing fica de fora: o Orvya não tem aceite de marketing.
  */
 final class TemplateBuilder
 {
     public const LANGUAGES = ['pt_BR' => 'Português (Brasil)', 'en_US' => 'Inglês (EUA)', 'es' => 'Espanhol'];
 
     /** Categorias que o painel cria. */
-    public const CATEGORIES = ['UTILITY', 'AUTHENTICATION'];
+    public const CATEGORIES = ['UTILITY', 'MARKETING', 'AUTHENTICATION'];
 
     /** reply: resposta rápida; url: link fixo (https). */
     public const BUTTON_TYPES = ['reply', 'url'];
@@ -35,7 +36,7 @@ final class TemplateBuilder
      */
     public static function problems(array $data): array
     {
-        if (($data['category'] ?? '') !== 'UTILITY') {
+        if (! in_array($data['category'] ?? '', ['UTILITY', 'MARKETING'], true)) {
             return [];
         }
         $errors = [];
@@ -57,6 +58,10 @@ final class TemplateBuilder
                     break;
                 }
             }
+        }
+        $stop = array_filter($buttons, static fn ($b) => $b['type'] === 'reply' && OutreachJourneys::buttonAction($b['text']) === 'stop');
+        if (! isset($errors['buttons']) && ($data['category'] ?? '') === 'MARKETING' && ! $stop) {
+            $errors['buttons'] = 'Modelos de Marketing precisam de um botão de resposta para a pessoa parar de receber (ex.: Parar promoções).';
         }
         $known = array_keys(array_filter(TemplateSchema::VARIABLES, static fn ($v, $k) => $k !== 'codigo', ARRAY_FILTER_USE_BOTH));
         foreach (['header' => 1, 'body' => 20] as $field => $max) {
@@ -225,7 +230,7 @@ final class TemplateBuilder
                 'header' => '', 'body' => '', 'footer' => '', 'buttons' => [],
             ];
         }
-        if ($t->category !== 'UTILITY') {
+        if (! in_array($t->category, ['UTILITY', 'MARKETING'], true)) {
             return null;
         }
         $hint = is_array($t->variables) ? $t->variables : [];

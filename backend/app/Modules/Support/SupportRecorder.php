@@ -44,15 +44,18 @@ class SupportRecorder
 
     /**
      * Mensagem enviada (texto, arquivo, botões ou modelo), gravada antes da chamada ao provedor: o canal completa com
-     * o resultado (situação, identificador e erro).
+     * o resultado (situação, identificador e erro). `$touch` false: a mensagem não mexe no resumo da lista (aviso
+     * automático para quem nunca escreveu: a conversa só aparece na lista quando a pessoa responder).
      *
      * @param  array<string, mixed>  $attributes
      */
-    public function outgoing(SupportConversation $c, array $attributes): SupportMessage
+    public function outgoing(SupportConversation $c, array $attributes, bool $touch = true): SupportMessage
     {
         $m = SupportMessage::admin()->create(['conversationId' => $c->id, 'direction' => 'OUT', 'status' => 'queued'] + $attributes);
-        $now = Carbon::now();
-        SupportConversation::admin()->where('id', $c->id)->update(['lastMessageAt' => $now, 'lastDirection' => 'OUT', 'lastPreview' => self::preview($m), 'updatedAt' => $now]);
+        if ($touch) {
+            $now = Carbon::now();
+            SupportConversation::admin()->where('id', $c->id)->update(['lastMessageAt' => $now, 'lastDirection' => 'OUT', 'lastPreview' => self::preview($m), 'updatedAt' => $now]);
+        }
 
         return $m;
     }

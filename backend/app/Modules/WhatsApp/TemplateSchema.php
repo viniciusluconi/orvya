@@ -17,6 +17,10 @@ final class TemplateSchema
         'escritorio' => ['label' => 'Escritório', 'example' => 'Silva Advogados'],
         'plano' => ['label' => 'Plano', 'example' => 'Profissional'],
         'remetente' => ['label' => 'Quem envia (equipe)', 'example' => 'Ana'],
+        // Mensagens automáticas (avisos da assinatura): preenchidas pelo servidor.
+        'valor' => ['label' => 'Valor da fatura', 'example' => 'R$ 189,90'],
+        'vencimento' => ['label' => 'Vencimento da fatura', 'example' => '20/11/2026'],
+        'data' => ['label' => 'Data (fim do teste ou suspensão)', 'example' => '25/11/2026'],
         'codigo' => ['label' => 'Código de verificação', 'example' => '483920'],
     ];
 
@@ -157,12 +161,14 @@ final class TemplateSchema
     }
 
     /**
-     * Components do envio (POST /{phone-number-id}/messages, type=template), com um valor por parâmetro.
+     * Components do envio (POST /{phone-number-id}/messages, type=template), com um valor por parâmetro e, nas mensagens
+     * automáticas, o payload de cada botão de resposta rápida (sem ele, a Meta devolve o texto do botão).
      *
      * @param  array<string, string>  $values  chave do parâmetro => valor
+     * @param  array<int, string>  $quickReplies  índice do botão => payload
      * @return list<array<string, mixed>>
      */
-    public static function components(WhatsAppTemplate $t, array $values): array
+    public static function components(WhatsAppTemplate $t, array $values, array $quickReplies = []): array
     {
         $named = strtoupper((string) $t->parameterFormat) === 'NAMED';
         $groups = ['header' => [], 'body' => []];
@@ -185,6 +191,12 @@ final class TemplateSchema
             }
             $groups[$p['component']][] = $param;
         }
+        foreach (array_values((array) (self::component($t, 'BUTTONS')['buttons'] ?? [])) as $i => $b) {
+            if (is_array($b) && strtoupper((string) ($b['type'] ?? '')) === 'QUICK_REPLY' && isset($quickReplies[$i]) && $quickReplies[$i] !== '') {
+                $buttons[] = ['type' => 'button', 'sub_type' => 'quick_reply', 'index' => (string) $i, 'parameters' => [['type' => 'payload', 'payload' => mb_substr($quickReplies[$i], 0, 256)]]];
+            }
+        }
+        usort($buttons, static fn ($a, $b) => (int) $a['index'] <=> (int) $b['index']);
         $out = [];
         foreach (['header', 'body'] as $type) {
             if ($groups[$type]) {

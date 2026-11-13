@@ -115,9 +115,9 @@ class WhatsAppChannel implements SupportTemplateChannel
     // ---------------------------------------------------------------- envio
 
     /** @param  array{author: string, senderId?: string|null, action: string}  $meta */
-    private function record(SupportConversation $c, array $meta, array $attributes): SupportMessage
+    private function record(SupportConversation $c, array $meta, array $attributes, bool $touch = true): SupportMessage
     {
-        return $this->recorder->outgoing($c, ['author' => $meta['author'], 'senderId' => $meta['senderId'] ?? null, 'action' => $meta['action'], 'phoneNumberId' => $c->phoneNumberId] + $attributes);
+        return $this->recorder->outgoing($c, ['author' => $meta['author'], 'senderId' => $meta['senderId'] ?? null, 'action' => $meta['action'], 'phoneNumberId' => $c->phoneNumberId] + $attributes, $touch);
     }
 
     /** @param  array<string, mixed>  $res  resposta do envio: {contacts: [{wa_id|user_id}], messages: [{id, message_status?}]} */
@@ -337,6 +337,71 @@ class WhatsAppChannel implements SupportTemplateChannel
         return $m;
     }
 
+    // ---------------------------------------------------------------- mensagens automáticas
+
+    public function namedTemplate(string $name): ?array
+    {
+        $t = WhatsAppTemplate::admin()->where('name', $name)->where('language', 'pt_BR')->where('status', '!=', 'DELETED')->first();
+        if (! $t) {
+            return null;
+        }
+        $buttons = [];
+        foreach (array_values((array) (TemplateSchema::component($t, 'BUTTONS')['buttons'] ?? [])) as $i => $b) {
+            if (is_array($b)) {
+                $buttons[] = ['index' => $i, 'type' => strtoupper((string) ($b['type'] ?? '')), 'text' => (string) ($b['text'] ?? '')];
+            }
+        }
+
+        return [
+            'id' => $t->id,
+            'name' => $t->name,
+            'status' => $t->status,
+            'statusLabel' => TemplateSchema::STATUS_LABELS[$t->status] ?? $t->status,
+            'category' => $t->category,
+            'categoryLabel' => TemplateSchema::CATEGORY_LABELS[$t->category] ?? $t->category,
+            'buttons' => $buttons,
+            'preview' => TemplateSchema::preview($t),
+        ];
+    }
+
+    /**
+     * Aviso automático: o modelo aprovado pelo nome, com cada parâmetro preenchido pela variável que ele representa
+     * (a correspondência guardada ao criar o modelo) e os payloads dos botões de resposta rápida. Para quem nunca
+     * escreveu, a mensagem não mexe no resumo da lista (a conversa aparece quando a pessoa responder).
+     */
+    public function sendNamed(SupportConversation $c, string $name, array $variables, array $payloads, array $meta): SupportMessage
+    {
+        $t = WhatsAppTemplate::admin()->where('name', $name)->where('language', 'pt_BR')->where('status', 'APPROVED')->first();
+        if (! $t || ! in_array($t->category, ['UTILITY', 'MARKETING'], true)) {
+            throw Errors::rule('WHATSAPP_TEMPLATE_NOT_APPROVED', "O modelo {$name} não está aprovado pela Meta.");
+        }
+        if ($why = $this->blocked($c, $t)) {
+            throw Errors::rule('WHATSAPP_TEMPLATE_BLOCKED', $why);
+        }
+        $guess = TemplateSchema::guess($t);
+        $filled = [];
+        foreach (self::fields($t) as $p) {
+            if ($p['component'] === 'button') {
+                continue; // link com variável: os modelos das mensagens automáticas usam links fixos
+            }
+            $variable = $guess[$p['key']] ?? null;
+            $value = $variable !== null ? trim((string) ($variables[$variable] ?? '')) : '';
+            if ($value === '') {
+                throw Errors::rule('WHATSAPP_TEMPLATE_FIELDS', "O modelo {$name} tem um campo que a mensagem automática não preenche ({$p['label']}).");
+            }
+            $filled[$p['key']] = $value;
+        }
+        $m = $this->record($c, $meta, ['type' => 'template', 'templateName' => $t->name, 'templateLanguage' => $t->language, 'body' => TemplateSchema::render($t, $filled)], $c->lastInboundAt !== null);
+        $client = $this->settings->client();
+        try {
+            $this->accepted($m, $client, $client->sendTemplate((string) self::target($c), $t->name, $t->language, TemplateSchema::components($t, $filled, $payloads), 'orvya:'.$m->id, $c->phoneNumberId));
+        } catch (MetaApiException $e) {
+            $this->failed($m, $e->getMessage(), $e->metaCode !== null ? (string) $e->metaCode : null);
+        }
+
+        return $m;
+    }
+
     // ---------------------------------------------------------------- lida, digitando e arquivos
 
     public function markRead(SupportConversation $c, bool $typing = false): void
@@ -412,13 +477,14 @@ class WhatsAppChannel implements SupportTemplateChannel
 
     public function history(SupportConversation $c, int $limit = 40): array
     {
-        $rows = SupportMessage::admin()->where('conversationId', $c->id)->orderByDesc('seq')->limit($limit)->get(['direction', 'author', 'type', 'body', 'createdAt']);
+        $rows = SupportMessage::admin()->where('conversationId', $c->id)->orderByDesc('seq')->limit($limit)->get(['direction', 'author', 'action', 'type', 'body', 'createdAt']);
 
         return $rows->reverse()->values()->map(static fn (SupportMessage $m) => [
             'role' => $m->direction === 'IN' ? 'user' : 'assistant',
             'text' => match (true) {
                 $m->direction === 'IN' && ! $m->body && isset(SupportMedia::TYPE_LABELS[$m->type]) => '['.SupportMedia::TYPE_LABELS[$m->type].']',
                 $m->direction === 'OUT' && $m->author === 'TEAM' => '[Equipe] '.$m->body,
+                $m->direction === 'OUT' && $m->author === 'SYSTEM' && $m->action === 'outreach' => '[Aviso automático] '.$m->body,
                 $m->direction === 'OUT' && $m->author === 'SYSTEM' => '[Resposta automática] '.$m->body,
                 default => (string) $m->body,
             },

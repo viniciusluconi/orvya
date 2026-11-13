@@ -96,6 +96,45 @@ final class Schemas
         ]);
     }
 
+    /** Mensagens automáticas (Super Admin): chave geral, horário, limites e, por jornada, ligada e os dias. */
+    public static function outreach(): Schema
+    {
+        $journeys = [];
+        foreach (Outreach\OutreachJourneys::JOURNEYS as $key => $j) {
+            $journeys[$key] = Z::object([
+                'enabled' => Z::boolean()->optional(),
+                'days' => Z::array(Z::coerceNumber()->int()->min(1, 'Use dias a partir de 1.')->max($j['daysMax'] ?? 30, 'Use até '.($j['daysMax'] ?? 30).' dias.'))->max(5, 'Use até 5 dias.')->optional()->nullable(),
+            ])->optional();
+        }
+
+        return Z::object([
+            'enabled' => Z::boolean()->optional(),
+            'startHour' => Z::coerceNumber()->int()->min(0)->max(23, 'Use uma hora de 0 a 23.')->optional(),
+            'endHour' => Z::coerceNumber()->int()->min(1)->max(24, 'Use uma hora de 1 a 24.')->optional(),
+            'sundays' => Z::boolean()->optional(),
+            'dailyLimit' => Z::coerceNumber()->int()->min(1, 'Use pelo menos 1 mensagem por dia.')->max(5, 'Use até 5 mensagens por dia.')->optional(),
+            'marketingEveryDays' => Z::coerceNumber()->int()->min(3, 'Use pelo menos 3 dias entre as mensagens de marketing.')->max(60, 'Use até 60 dias.')->optional(),
+            'journeys' => Z::object($journeys)->optional(),
+        ])->refine(static fn ($v) => ! isset($v['startHour'], $v['endHour']) || $v['endHour'] > $v['startHour'], ['path' => ['endHour'], 'message' => 'O fim do horário precisa ser depois do começo.']);
+    }
+
+    public static function outreachSends(): Schema
+    {
+        return Z::object([
+            'journey' => Z::enum(array_keys(Outreach\OutreachJourneys::JOURNEYS), 'Jornada desconhecida.')->optional(),
+            'limit' => Z::coerceNumber()->int()->min(10)->max(200)->default(50),
+        ]);
+    }
+
+    /** Aceite das mensagens automáticas no app (true: aceita; false: recusa). */
+    public static function consent(): Schema
+    {
+        return Z::object([
+            'account' => Z::boolean()->optional()->nullable(),
+            'marketing' => Z::boolean()->optional()->nullable(),
+        ]);
+    }
+
     public static function deleteContact(): Schema
     {
         return Z::object(['reason' => Z::string()->trim()->max(300)->optional()->nullable()]);

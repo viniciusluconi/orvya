@@ -15,6 +15,7 @@ use App\Modules\WhatsApp\MetaClient;
 use App\Modules\WhatsApp\TemplateBuilder;
 use App\Modules\WhatsApp\TemplateSchema;
 use App\Modules\WhatsApp\WhatsAppSettings;
+use App\Modules\WhatsApp\WhatsAppTemplatesService;
 use Illuminate\Support\Facades\DB as Database;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
@@ -395,7 +396,8 @@ class WhatsAppIntegrationTest extends TestCase
         WhatsAppMetaFake::configure();
         $sa = $this->createSuperAdmin();
         $name = 'orvya_teste_'.self::uid();
-        $sa['client']->post('/superadmin/integrations/whatsapp/templates', ['name' => $name, 'language' => 'pt_BR', 'category' => 'MARKETING', 'body' => 'Olá, tudo bem por aí?'])->assertStatus(422);
+        // Marketing sem o botão para parar não passa.
+        $sa['client']->post('/superadmin/integrations/whatsapp/templates', ['name' => $name, 'language' => 'pt_BR', 'category' => 'MARKETING', 'body' => 'Olá, tudo bem por aí?'])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'buttons');
         $sa['client']->post('/superadmin/integrations/whatsapp/templates', ['name' => $name, 'language' => 'pt_BR', 'category' => 'UTILITY', 'body' => '{{nome}}, oi'])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'body');
         $created = $sa['client']->post('/superadmin/integrations/whatsapp/templates', ['name' => $name, 'language' => 'pt_BR', 'category' => 'UTILITY', 'body' => 'Olá, {{nome}}! Retomamos o seu atendimento no Orvya.'])->assertCreated();
         $this->assertSame(['PENDING', 'Em análise'], [$created->json('status'), $created->json('statusLabel')]);
@@ -424,9 +426,10 @@ class WhatsAppIntegrationTest extends TestCase
         $disabled = WhatsAppTemplate::admin()->create(['name' => 'orvya_off_'.self::uid(), 'language' => 'pt_BR', 'category' => 'UTILITY', 'status' => 'DISABLED', 'components' => []]);
         $sa['client']->del("/superadmin/integrations/whatsapp/templates/{$disabled->id}")->assertStatus(422);
 
-        // Recomendados: os dois textos do atendimento vão para análise (e não são criados de novo).
+        // Recomendados: os textos do atendimento e das mensagens automáticas vão para análise (e não são criados de novo).
         $recommended = $sa['client']->post('/superadmin/integrations/whatsapp/templates/recommended')->assertOk();
-        $this->assertSame(['orvya_retomar_atendimento', 'orvya_resposta_equipe'], $recommended->json('created'));
+        $this->assertSame(array_keys(WhatsAppTemplatesService::RECOMMENDED), $recommended->json('created'));
+        $this->assertSame([], $recommended->json('errors'));
         $this->assertSame([], $sa['client']->post('/superadmin/integrations/whatsapp/templates/recommended')->json('created'));
         $this->assertTrue(collect($recommended->json('recommended'))->every(static fn ($r) => $r['exists']));
         $this->assertTrue(AuditLog::admin()->where('action', 'whatsapp.template.delete')->where('entityId', $synced->id)->exists());

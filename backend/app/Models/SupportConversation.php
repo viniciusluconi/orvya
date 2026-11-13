@@ -96,4 +96,9 @@ class SupportConversation extends Model
     {
         return $this->hasMany(SupportAiCall::class, 'conversationId', 'id');
     }
+
+    public function outreach(): HasMany
+    {
+        return $this->hasMany(SupportOutreach::class, 'conversationId', 'id');
+    }
 }

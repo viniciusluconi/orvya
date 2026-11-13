@@ -20,6 +20,7 @@ use App\Modules\Auth\AuthService;
 use App\Modules\Plans\PlansService;
 use App\Modules\Subscription\BillingUtil;
 use App\Modules\Superadmin\OverviewService;
+use App\Modules\Support\Outreach\OutreachService;
 use App\Modules\Support\Reference\ProductReference;
 use App\Modules\Support\SupportConversationsService;
 use App\Modules\Support\SupportEvents;
@@ -42,7 +43,8 @@ use Throwable;
  *
  * Nunca existe ferramenta que leia processos, contatos, atendimentos, documentos, publicações, cálculos, agenda,
  * financeiro do escritório ou conteúdo do portal: são dados dos escritórios, protegidos por sigilo profissional. O
- * assistente trata só de conta, uso, plano e cobrança da plataforma, e de como usar o produto.
+ * assistente trata só de conta, uso, plano e cobrança da plataforma, e de como usar o produto. `parar_avisos` só tira
+ * aceites (nunca dá): a pessoa pede para parar as mensagens automáticas e não precisa confirmar a identidade.
  */
 class SupportTools
 {
@@ -98,7 +100,7 @@ class SupportTools
             ['name' => 'ver_faturas', 'description' => 'Faturas da assinatura do escritório (em aberto e as pagas recentes), com o link de pagamento e um id (f1, f2…). Só para quem administra o escritório; pede a identidade confirmada.', 'schema' => $object(['escritorio' => $office])],
             ['name' => 'diagnosticar_acesso', 'description' => 'Por que a pessoa não consegue entrar ou não vê algo: convite pendente ou vencido, acesso inativo, escritório suspenso ou só leitura, celular por confirmar, bloqueio temporário por tentativas, conta criada com o Google. Sem a identidade confirmada, volta só a orientação geral.', 'schema' => $object(['escritorio' => $office])],
             ['name' => 'falar_com_a_equipe', 'description' => 'Passa a conversa para a equipe do Orvya (a pessoa pediu claramente, ou está muito frustrada e aceitou). Depois, diga o horário da equipe e o e-mail de suporte, sem insistir em resolver.', 'schema' => $object(['motivo' => ['type' => 'string', 'description' => 'Uma frase com o assunto, para a equipe.']], ['motivo'])],
-            ['name' => 'preparar_acao', 'description' => 'Prepara uma ação para a pessoa confirmar pelo botão Confirmar (ou respondendo "sim"). Tipos: reenviar_convite (alvo: convite c1… de ver_conta; administrador), segunda_via_fatura (alvo: fatura f1… de ver_faturas; administrador) e registrar_pedido (pedido: cancelar_plano, trocar_plano, reembolso, excluir_escritorio ou lgpd; a equipe executa). Pede a identidade confirmada há menos de 1 hora. Nada acontece antes da confirmação.', 'schema' => $object([
+            ['name' => 'preparar_acao', 'description' => 'Prepara uma ação para a pessoa confirmar pelo botão Confirmar (ou respondendo "sim"). Tipos: reenviar_convite (alvo: convite c1… de ver_conta; administrador), segunda_via_fatura (alvo: fatura f1… de ver_faturas; administrador) e registrar_pedido (pedido: cancelar_plano, trocar_plano, reembolso, excluir_escritorio, negociar_fatura ou lgpd; a equipe executa). Pede a identidade confirmada há menos de 1 hora. Nada acontece antes da confirmação.', 'schema' => $object([
                 'tipo' => ['type' => 'string', 'enum' => ['reenviar_convite', 'segunda_via_fatura', 'registrar_pedido']],
                 'escritorio' => $office,
                 'alvo' => ['type' => 'string', 'description' => 'Id do convite (c1…) ou da fatura (f1…).'],
@@ -107,6 +109,7 @@ class SupportTools
             ], ['tipo'])],
             ['name' => 'encerrar_atendimento', 'description' => 'Use quando a pessoa disser que não precisa de mais nada ou que pode encerrar. Na mesma resposta, despeça-se e peça uma nota de 1 a 5 para o atendimento.', 'schema' => $object()],
             ['name' => 'registrar_nota', 'description' => 'Registra a nota de 1 a 5 que a pessoa deu ao atendimento (também quando vem dentro de uma frase), com o comentário, se houver.', 'schema' => $object(['nota' => ['type' => 'integer', 'description' => 'De 1 a 5.'], 'comentario' => ['type' => 'string', 'description' => 'O que a pessoa comentou junto com a nota (opcional).']], ['nota'])],
+            ['name' => 'parar_avisos', 'description' => 'A pessoa pediu para não receber mais as mensagens automáticas do Orvya neste número: só as novidades e ofertas (escopo novidades) ou também os avisos da conta e da assinatura (escopo todos). Vale na hora, sem confirmar a identidade. Use só quando ela pedir claramente.', 'schema' => $object(['escopo' => ['type' => 'string', 'enum' => ['novidades', 'todos'], 'description' => 'novidades: só marketing; todos: também os avisos da conta e das faturas.']], ['escopo'])],
         ];
     }
 
@@ -136,6 +139,7 @@ class SupportTools
                 'preparar_acao' => $this->prepare($s('tipo'), $s('escritorio'), $s('alvo'), $s('pedido'), $s('detalhes')),
                 'encerrar_atendimento' => $this->closing(),
                 'registrar_nota' => $this->rating((int) ($input['nota'] ?? 0), $s('comentario')),
+                'parar_avisos' => $this->stopNotices($s('escopo')),
                 default => throw new RuntimeException("Ferramenta desconhecida: {$name}."),
             };
 
@@ -583,6 +587,21 @@ class SupportTools
         $this->closing = true;
 
         return ['estado' => 'atendimento encerrado, aguardando a nota de 1 a 5', 'observacao' => 'A mensagem sai com a lista de notas.'];
+    }
+
+    /** @return array<string, mixed> */
+    protected function stopNotices(string $scope): array
+    {
+        $marketingOnly = $scope !== 'todos';
+        $changed = app(OutreachService::class)->optOut($this->c, $marketingOnly);
+        $this->events->log($this->c, 'support.optout', ['escopo' => $marketingOnly ? 'MARKETING' : 'ALL']);
+
+        return [
+            'estado' => $marketingOnly ? 'novidades e ofertas desligadas para este número' : 'mensagens automáticas desligadas para este número',
+            'ja_estava' => $changed === [],
+            'para_voltar' => 'Meu perfil › Notificações, no aplicativo.',
+            'observacao' => $marketingOnly ? 'Os avisos da conta e das faturas continuam, se estiverem ativos.' : 'A conversa com o suporte continua normalmente.',
+        ];
     }
 
     /** @return array<string, mixed> */

@@ -10,6 +10,7 @@ use App\Models\AuditLog;
 use App\Models\SupportConversation;
 use App\Models\SupportMessage;
 use App\Models\User;
+use App\Modules\Support\Outreach\OutreachService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -101,7 +102,22 @@ class SupportConversationsService
 
             return $m;
         }
-        $m->update(['intent' => SupportIntents::isHandoff($m->body, $replyId) ? 'handoff' : 'text']);
+        // Avisos automáticos: o botão do aviso (o envio é conferido na resposta) ou o pedido para parar de receber.
+        $outreach = SupportIntents::parseOutreach($replyId);
+        $optOut = $outreach ? $outreach[1] === 'stop' : SupportIntents::optOutScope($m->body) !== null;
+        $intent = match (true) {
+            $optOut => 'optout',
+            $outreach !== null && $outreach[1] === 'team' => 'handoff',
+            $outreach !== null && in_array($outreach[1], ['email', 'paid', 'more'], true) => 'outreach',
+            default => SupportIntents::isHandoff($m->body, $replyId) ? 'handoff' : 'text',
+        };
+        $m->update(['intent' => $intent]);
+        try {
+            $service = app(OutreachService::class);
+            $service->noteReply($c, $outreach ? $service->find($c, $outreach[0]) : null, $outreach[1] ?? ($optOut ? 'stop' : 'text'));
+        } catch (Throwable $e) {
+            Log::info('Atendimento: resposta ao aviso automático não registrada', ['message' => $m->id, 'error' => $e->getMessage()]);
+        }
         if ($c->closedAt || ! $c->openedAt) {
             $this->open($c);
         }

@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Badge, Banner, Button, DescriptionList, EmptyState, Icon, Modal, SearchBox, Segmented, Table, Toolbar, useConfirm, useToast, type Column } from '@orvya/ui';
+import { Badge, Banner, Button, Checkbox, DescriptionList, EmptyState, Icon, Modal, SearchBox, Segmented, Table, Toolbar, useConfirm, useToast, type Column } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { dateTime, relative } from '@/lib/format';
 import { useSaPerms } from '../../../ui';
 import { WaPreview } from '../../support/wa';
-import { QUALITY, TEMPLATE_TONE, type TemplateCatalog, type WhatsAppTemplateRow } from './types';
+import { QUALITY, TEMPLATE_TONE, type RecommendedTemplate, type TemplateCatalog, type WhatsAppTemplateRow } from './types';
 import { WhatsAppTemplateDrawer, type TemplateDrawerMode } from './WhatsAppTemplateDrawer';
 
 const KEY = ['sa', 'integrations', 'whatsapp', 'templates'];
@@ -27,6 +27,7 @@ export function WhatsAppTemplates({ catalog, configured }: { catalog: TemplateCa
   const [viewing, setViewing] = useState<WhatsAppTemplateRow | null>(null);
   const [editor, setEditor] = useState<{ mode: TemplateDrawerMode; source: WhatsAppTemplateRow | null } | null>(null);
   const [recommendedOpen, setRecommendedOpen] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
   const ro = !perms.canWrite;
   const saved = (data: TemplateCatalog) => { qc.setQueryData(KEY, data); void qc.invalidateQueries({ queryKey: ['sa', 'integrations', 'overview'] }); };
 
@@ -37,7 +38,7 @@ export function WhatsAppTemplates({ catalog, configured }: { catalog: TemplateCa
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
   });
   const recommended = useMutation({
-    mutationFn: () => api.post<TemplateCatalog & { created: string[]; errors: string[] }>('/superadmin/integrations/whatsapp/templates/recommended'),
+    mutationFn: (names: string[]) => api.post<TemplateCatalog & { created: string[]; errors: string[] }>('/superadmin/integrations/whatsapp/templates/recommended', { names }),
     onMutate: () => toast.loading('Enviando os modelos para a análise da Meta…'),
     onSuccess: (data, _v, id) => {
       saved(data);
@@ -76,6 +77,20 @@ export function WhatsAppTemplates({ catalog, configured }: { catalog: TemplateCa
     return live.filter((t) => (view === 'all' || GROUPS[view].includes(t.status)) && (!term || t.name.includes(term) || t.preview.body.toLowerCase().includes(term)));
   }, [live, q, view]);
   const missing = catalog.recommended.filter((r) => !r.exists);
+  const examples = Object.fromEntries(catalog.variables.map((v) => [v.key, v.example]));
+  const fill = (text: string) => text.replace(/\{\{\s*([a-z0-9_]+)\s*\}\}/gi, (m, k: string) => examples[k] ?? m);
+  // Recomendados por grupo, na ordem do servidor (atendimento, conta e cobrança, marketing).
+  const groups: { key: string; label: string; items: RecommendedTemplate[] }[] = [];
+  for (const r of missing) {
+    const key = r.group ?? 'support';
+    let g = groups.find((x) => x.key === key);
+    if (!g) {
+      g = { key, label: r.groupLabel ?? 'Atendimento (a equipe envia)', items: [] };
+      groups.push(g);
+    }
+    g.items.push(r);
+  }
+  const toggle = (name: string, on: boolean) => setPicked((p) => (on ? [...new Set([...p, name])] : p.filter((n) => n !== name)));
 
   const columns: Column<WhatsAppTemplateRow>[] = [
     {
@@ -113,7 +128,7 @@ export function WhatsAppTemplates({ catalog, configured }: { catalog: TemplateCa
         {!ro && (
           <span className="ml-auto flex flex-wrap gap-2">
             <Button variant="outline" loading={sync.isPending} disabled={!configured} onClick={() => sync.mutate()}><Icon name="refresh" aria-hidden />Sincronizar</Button>
-            {missing.length > 0 && <Button variant="outline" disabled={!configured} onClick={() => setRecommendedOpen(true)}><Icon name="auto_awesome" aria-hidden />Recomendados ({missing.length})</Button>}
+            {missing.length > 0 && <Button variant="outline" disabled={!configured} onClick={() => { setPicked(missing.map((r) => r.name)); setRecommendedOpen(true); }}><Icon name="auto_awesome" aria-hidden />Recomendados ({missing.length})</Button>}
             <Button disabled={!configured} onClick={() => setEditor({ mode: 'create', source: null })}><Icon name="add" aria-hidden />Novo modelo</Button>
           </span>
         )}
@@ -169,7 +184,7 @@ export function WhatsAppTemplates({ catalog, configured }: { catalog: TemplateCa
             <WaPreview preview={viewing.preview} auth={viewing.category === 'AUTHENTICATION'} />
             <DescriptionList items={[
               ...(viewing.parameters.length ? [['Parâmetros', viewing.parameters.map((p) => p.label).join(', ')] as [string, string]] : []),
-              ['No Atendimento', viewing.sendable ? 'Disponível em Enviar modelo' : viewing.category === 'UTILITY' ? 'Disponível depois de aprovado' : 'Não (só Utilidade)'],
+              ['No Atendimento', viewing.sendable ? 'Disponível em Enviar modelo' : viewing.category === 'UTILITY' ? 'Disponível depois de aprovado' : viewing.category === 'MARKETING' ? 'Não: Marketing só sai nas mensagens automáticas' : 'Não (só Utilidade)'],
               ...(viewing.metaId ? [['ID na Meta', viewing.metaId] as [string, string]] : []),
               ['Atualizado', viewing.updatedAt ? dateTime(viewing.updatedAt) : '—'],
             ]} />
@@ -181,21 +196,31 @@ export function WhatsAppTemplates({ catalog, configured }: { catalog: TemplateCa
       <Modal
         open={recommendedOpen}
         onClose={() => setRecommendedOpen(false)}
-        title="Criar os modelos recomendados?"
+        placement="drawer"
+        size="medium"
+        title="Modelos recomendados"
         footer={(
           <>
             <Button variant="outline" onClick={() => setRecommendedOpen(false)} disabled={recommended.isPending}>Cancelar</Button>
-            <Button loading={recommended.isPending} onClick={() => recommended.mutate()}>Enviar para análise</Button>
+            <Button loading={recommended.isPending} disabled={!picked.length} onClick={() => recommended.mutate(picked)}>{picked.length === 1 ? 'Enviar 1 para análise' : `Enviar ${picked.length} para análise`}</Button>
           </>
         )}
       >
-        <div className="flex flex-col gap-4">
-          <p className="m-0 text-sm text-muted-foreground">Os textos abaixo vão para a análise da Meta como modelos de Utilidade em português. Depois de aprovados, aparecem em Enviar modelo no Atendimento.</p>
-          {missing.map((r) => (
-            <div key={r.name} className="flex flex-col gap-2">
-              <p className="m-0 text-sm font-medium">{r.label} <span className="font-normal text-muted-foreground">· {r.name}</span></p>
-              <WaPreview compact preview={{ header: null, body: r.body.replace(/\{\{nome\}\}/g, 'Maria'), footer: r.footer, buttons: r.buttons.map((text) => ({ type: 'QUICK_REPLY', text })) }} />
-            </div>
+        <div className="flex flex-col gap-6">
+          <p className="m-0 text-sm text-muted-foreground">Os textos abaixo vão para a análise da Meta em português. Escolha quais enviar: os do Atendimento aparecem em Enviar modelo; os das mensagens automáticas são usados pelas jornadas em Atendimento › Mensagens automáticas. Os de Marketing só saem para quem aceitou novidades, e a Meta cobra cada mensagem.</p>
+          {groups.map((g) => (
+            <section key={g.key} aria-label={g.label} className="flex flex-col gap-4">
+              <h3 className="m-0 text-sm font-semibold">{g.label}</h3>
+              {g.items.map((r) => (
+                <div key={r.name} className="flex flex-col gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Checkbox label={`${r.label} · ${r.name}`} checked={picked.includes(r.name)} onCheckedChange={(on) => toggle(r.name, on === true)} />
+                    <Badge tone={r.category === 'MARKETING' ? 'warning' : 'neutral'}>{r.categoryLabel ?? (r.category === 'MARKETING' ? 'Marketing' : 'Utilidade')}</Badge>
+                  </div>
+                  <WaPreview compact preview={{ header: null, body: fill(r.body), footer: r.footer, buttons: (r.buttonList ?? r.buttons.map((text) => ({ type: 'reply' as const, text }))).map((b) => ({ type: b.type === 'url' ? 'URL' : 'QUICK_REPLY', text: b.text })) }} />
+                </div>
+              ))}
+            </section>
           ))}
         </div>
       </Modal>

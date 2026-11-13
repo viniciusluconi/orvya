@@ -11,18 +11,27 @@ use Throwable;
 
 /**
  * Modelos de mensagem da conta WhatsApp Business (porte do ODSign): sincronização com a Meta (de hora em hora e pelos
- * eventos do webhook), criação, edição, duplicação, exclusão (na Meta, sem desfazer) e os modelos recomendados para o
- * atendimento. Marketing fica de fora: o Orvya não tem aceite de marketing.
+ * eventos do webhook), criação, edição, duplicação, exclusão (na Meta, sem desfazer) e os modelos recomendados: os do
+ * atendimento (a equipe envia) e os das mensagens automáticas (Super Admin › Atendimento › Mensagens automáticas). Os
+ * de Marketing só saem para quem aceitou novidades (OutreachConsent) e sempre com o botão para parar.
  */
 class WhatsAppTemplatesService
 {
+    /** Rodapé dos avisos automáticos (sem variável, até 60 caracteres). */
+    public const FOOTER_NOTICES = 'Responda PARAR para não receber estes avisos.';
+
     /**
-     * Modelos recomendados para o atendimento (Utilidade, pt_BR, com a marca *Orvya*). Os textos passam pela
-     * aprovação do responsável antes de irem para a análise da Meta (botão "Criar modelos recomendados").
+     * Modelos recomendados (pt_BR, com a marca *Orvya*): os do atendimento (a equipe envia para começar ou retomar a
+     * conversa) e os das mensagens automáticas, um por jornada (OutreachJourneys). Os textos passam pela aprovação do
+     * responsável antes de irem para a análise da Meta (Integrações › WhatsApp › Modelos › Recomendados). Nos links,
+     * `{app}` vira o endereço do aplicativo na criação.
+     *
+     * @var array<string, array{label: string, group: string, journey?: string, category: string, body: string, footer: string, buttons: list<array{type: string, text: string, url?: string}>}>
      */
     public const RECOMMENDED = [
         'orvya_retomar_atendimento' => [
             'label' => 'Retomar o atendimento depois das 24 h',
+            'group' => 'support',
             'category' => 'UTILITY',
             'body' => 'Olá, {{nome}}! Aqui é a equipe de suporte do *Orvya*. Estamos retomando o seu atendimento por aqui. Responda esta mensagem para continuar a conversa.',
             'footer' => 'Suporte Orvya · suporte@orvya.net',
@@ -30,12 +39,135 @@ class WhatsAppTemplatesService
         ],
         'orvya_resposta_equipe' => [
             'label' => 'Avisar que a equipe respondeu',
+            'group' => 'support',
             'category' => 'UTILITY',
             'body' => 'Olá, {{nome}}! A equipe do *Orvya* respondeu ao seu pedido de suporte. Responda esta mensagem para ver a resposta e continuar o atendimento.',
             'footer' => 'Suporte Orvya · suporte@orvya.net',
             'buttons' => [['type' => 'reply', 'text' => 'Ver a resposta']],
         ],
+        'orvya_boas_vindas' => [
+            'label' => 'Boas-vindas ao WhatsApp do Orvya',
+            'group' => 'account', 'journey' => 'welcome',
+            'category' => 'UTILITY',
+            'body' => 'Olá, {{nome}}! Aqui é o *Orvya*. A partir de agora, você recebe por aqui os avisos da sua conta no escritório {{escritorio}}: faturas, vencimentos, pagamentos e acesso. Se precisar de ajuda com o Orvya, é só responder esta mensagem.',
+            'footer' => self::FOOTER_NOTICES,
+            'buttons' => [['type' => 'url', 'text' => 'Abrir o Orvya', 'url' => '{app}/app'], ['type' => 'reply', 'text' => 'Falar com o suporte']],
+        ],
+        'orvya_teste_terminando' => [
+            'label' => 'Fim do teste grátis',
+            'group' => 'account', 'journey' => 'trial_ending',
+            'category' => 'UTILITY',
+            'body' => 'Olá, {{nome}}! O teste grátis do *Orvya* no escritório {{escritorio}} termina em {{data}}. Para continuar usando sem interrupção, um administrador escolhe o plano em Plano e assinatura. Se tiver dúvidas, responda esta mensagem.',
+            'footer' => self::FOOTER_NOTICES,
+            'buttons' => [['type' => 'url', 'text' => 'Ver os planos', 'url' => '{app}/app/plan'], ['type' => 'reply', 'text' => 'Falar com a equipe']],
+        ],
+        'orvya_fatura_vencendo' => [
+            'label' => 'Fatura vencendo',
+            'group' => 'account', 'journey' => 'invoice_due',
+            'category' => 'UTILITY',
+            'body' => 'Olá, {{nome}}! Lembrete do *Orvya*: a fatura da assinatura do escritório {{escritorio}}, no valor de {{valor}}, vence em {{vencimento}}. Você pode pagar por PIX ou boleto em Plano e assinatura. Se já pagou, desconsidere esta mensagem.',
+            'footer' => self::FOOTER_NOTICES,
+            'buttons' => [['type' => 'url', 'text' => 'Abrir Plano e faturas', 'url' => '{app}/app/plan'], ['type' => 'reply', 'text' => 'Receber por e-mail'], ['type' => 'reply', 'text' => 'Já paguei']],
+        ],
+        'orvya_fatura_vence_hoje' => [
+            'label' => 'Fatura vence hoje',
+            'group' => 'account', 'journey' => 'invoice_due_today',
+            'category' => 'UTILITY',
+            'body' => 'Olá, {{nome}}! A fatura da assinatura do *Orvya* do escritório {{escritorio}}, no valor de {{valor}}, vence hoje. Pelo PIX, a confirmação sai em poucos minutos. Se já pagou, desconsidere esta mensagem.',
+            'footer' => self::FOOTER_NOTICES,
+            'buttons' => [['type' => 'url', 'text' => 'Abrir Plano e faturas', 'url' => '{app}/app/plan'], ['type' => 'reply', 'text' => 'Receber por e-mail'], ['type' => 'reply', 'text' => 'Já paguei']],
+        ],
+        'orvya_fatura_vencida' => [
+            'label' => 'Fatura em atraso',
+            'group' => 'account', 'journey' => 'invoice_overdue',
+            'category' => 'UTILITY',
+            'body' => 'Olá, {{nome}}. A fatura da assinatura do *Orvya* do escritório {{escritorio}}, no valor de {{valor}}, venceu em {{vencimento}} e ainda aparece em aberto. Para evitar restrições no acesso, regularize em Plano e assinatura. Se já pagou, toque em Já paguei.',
+            'footer' => self::FOOTER_NOTICES,
+            'buttons' => [['type' => 'url', 'text' => 'Abrir Plano e faturas', 'url' => '{app}/app/plan'], ['type' => 'reply', 'text' => 'Receber por e-mail'], ['type' => 'reply', 'text' => 'Já paguei']],
+        ],
+        'orvya_aviso_suspensao' => [
+            'label' => 'Aviso de suspensão',
+            'group' => 'account', 'journey' => 'suspension_warning',
+            'category' => 'UTILITY',
+            'body' => 'Olá, {{nome}}. A fatura da assinatura do *Orvya* do escritório {{escritorio}}, de {{valor}}, está vencida desde {{vencimento}}. Sem o pagamento, o acesso do escritório pode ser suspenso a partir de {{data}}. Regularize em Plano e assinatura ou responda para falar com a equipe.',
+            'footer' => self::FOOTER_NOTICES,
+            'buttons' => [['type' => 'url', 'text' => 'Abrir Plano e faturas', 'url' => '{app}/app/plan'], ['type' => 'reply', 'text' => 'Receber por e-mail'], ['type' => 'reply', 'text' => 'Falar com a equipe']],
+        ],
+        'orvya_acesso_suspenso' => [
+            'label' => 'Acesso suspenso',
+            'group' => 'account', 'journey' => 'suspended',
+            'category' => 'UTILITY',
+            'body' => 'Olá, {{nome}}. O acesso do escritório {{escritorio}} ao *Orvya* foi suspenso porque a fatura de {{valor}} segue em aberto. Os dados continuam guardados, e o acesso volta assim que o pagamento for confirmado. Um administrador consegue pagar em Plano e assinatura.',
+            'footer' => self::FOOTER_NOTICES,
+            'buttons' => [['type' => 'url', 'text' => 'Abrir Plano e faturas', 'url' => '{app}/app/plan'], ['type' => 'reply', 'text' => 'Receber por e-mail'], ['type' => 'reply', 'text' => 'Falar com a equipe']],
+        ],
+        'orvya_pagamento_confirmado' => [
+            'label' => 'Pagamento confirmado',
+            'group' => 'account', 'journey' => 'payment_confirmed',
+            'category' => 'UTILITY',
+            'body' => 'Olá, {{nome}}! Recebemos o pagamento de {{valor}} da assinatura do *Orvya* do escritório {{escritorio}}. Obrigado! A fatura já aparece como paga em Plano e assinatura.',
+            'footer' => self::FOOTER_NOTICES,
+            'buttons' => [['type' => 'url', 'text' => 'Abrir o Orvya', 'url' => '{app}/app']],
+        ],
+        'orvya_dicas_primeiros_passos' => [
+            'label' => 'Dicas para começar',
+            'group' => 'marketing', 'journey' => 'onboarding_tips',
+            'category' => 'MARKETING',
+            'body' => 'Olá, {{nome}}! Três passos que fazem diferença no começo do teste grátis do *Orvya*: cadastre ou busque seus processos, ative o monitoramento das publicações e convide a equipe do escritório {{escritorio}}. A central de ajuda mostra cada passo.',
+            'footer' => 'Novidades do Orvya',
+            'buttons' => [['type' => 'url', 'text' => 'Abrir a central de ajuda', 'url' => '{app}/ajuda'], ['type' => 'reply', 'text' => 'Parar promoções']],
+        ],
+        'orvya_teste_encerrado' => [
+            'label' => 'Teste encerrado',
+            'group' => 'marketing', 'journey' => 'trial_offer',
+            'category' => 'MARKETING',
+            'body' => 'Olá, {{nome}}! O teste grátis do escritório {{escritorio}} no *Orvya* terminou, e os dados continuam guardados. Escolha um plano para voltar de onde parou: processos, prazos, publicações e financeiro no mesmo lugar.',
+            'footer' => 'Novidades do Orvya',
+            'buttons' => [['type' => 'url', 'text' => 'Ver os planos', 'url' => '{app}/app/plan'], ['type' => 'reply', 'text' => 'Quero saber mais'], ['type' => 'reply', 'text' => 'Parar promoções']],
+        ],
+        'orvya_sentimos_sua_falta' => [
+            'label' => 'Sentimos sua falta',
+            'group' => 'marketing', 'journey' => 'reactivation',
+            'category' => 'MARKETING',
+            'body' => 'Olá, {{nome}}! Faz um tempo que você não entra no *Orvya*. Os processos, prazos e publicações do escritório {{escritorio}} continuam atualizados por lá, e a central de ajuda tem guias rápidos para retomar.',
+            'footer' => 'Novidades do Orvya',
+            'buttons' => [['type' => 'url', 'text' => 'Abrir o Orvya', 'url' => '{app}/app'], ['type' => 'reply', 'text' => 'Quero saber mais'], ['type' => 'reply', 'text' => 'Parar promoções']],
+        ],
+        'orvya_plano_anual' => [
+            'label' => 'Plano anual',
+            'group' => 'marketing', 'journey' => 'annual_plan',
+            'category' => 'MARKETING',
+            'body' => 'Olá, {{nome}}! O escritório {{escritorio}} usa o *Orvya* no plano mensal. No plano anual, você paga menos do que em 12 meses do mensal e mantém o valor pelo ano todo. Os valores atualizados estão em Plano e assinatura.',
+            'footer' => 'Novidades do Orvya',
+            'buttons' => [['type' => 'url', 'text' => 'Ver os planos', 'url' => '{app}/app/plan'], ['type' => 'reply', 'text' => 'Quero saber mais'], ['type' => 'reply', 'text' => 'Parar promoções']],
+        ],
     ];
+
+    public const RECOMMENDED_GROUPS = ['support' => 'Atendimento (a equipe envia)', 'account' => 'Mensagens automáticas: conta e cobrança', 'marketing' => 'Mensagens automáticas: relacionamento e marketing'];
+
+    /**
+     * Botões do recomendado com o endereço do aplicativo no lugar de `{app}`. Sem endereço https (desenvolvimento e
+     * testes), os botões de link saem: a Meta só aceita https.
+     *
+     * @param  list<array{type: string, text: string, url?: string}>  $buttons
+     * @return list<array{type: string, text: string, url?: string}>
+     */
+    public static function recommendedButtons(array $buttons): array
+    {
+        $app = rtrim((string) config('orvya.app_url'), '/');
+        $out = [];
+        foreach ($buttons as $b) {
+            if (isset($b['url'])) {
+                $b['url'] = str_replace('{app}', $app, $b['url']);
+                if (! str_starts_with($b['url'], 'https://')) {
+                    continue;
+                }
+            }
+            $out[] = $b;
+        }
+
+        return $out;
+    }
 
     public function __construct(private WhatsAppSettings $settings, private AuditService $audit) {}
 
@@ -85,7 +217,13 @@ class WhatsAppTemplatesService
             'languages' => array_map(static fn ($v, $l) => ['value' => $v, 'label' => $l], array_keys(TemplateBuilder::LANGUAGES), TemplateBuilder::LANGUAGES),
             'categories' => array_map(static fn ($c) => ['value' => $c, 'label' => TemplateSchema::CATEGORY_LABELS[$c]], TemplateBuilder::CATEGORIES),
             'variables' => array_values(array_map(static fn ($k, $v) => ['key' => $k] + $v, array_keys(TemplateSchema::VARIABLES), TemplateSchema::VARIABLES)),
-            'recommended' => array_values(array_map(static fn ($name, $r) => ['name' => $name, 'label' => $r['label'], 'category' => $r['category'], 'body' => $r['body'], 'footer' => $r['footer'], 'buttons' => array_column($r['buttons'], 'text'), 'exists' => in_array($name, $existing, true)], array_keys(self::RECOMMENDED), self::RECOMMENDED)),
+            'recommended' => array_values(array_map(static fn ($name, $r) => [
+                'name' => $name, 'label' => $r['label'], 'group' => $r['group'], 'groupLabel' => self::RECOMMENDED_GROUPS[$r['group']], 'journey' => $r['journey'] ?? null,
+                'category' => $r['category'], 'categoryLabel' => TemplateSchema::CATEGORY_LABELS[$r['category']], 'body' => $r['body'], 'footer' => $r['footer'],
+                // `buttons` fica como a lista de textos (telas anteriores); `buttonList` traz o tipo e o link.
+                'buttons' => array_column(self::recommendedButtons($r['buttons']), 'text'), 'buttonList' => self::recommendedButtons($r['buttons']),
+                'exists' => in_array($name, $existing, true),
+            ], array_keys(self::RECOMMENDED), self::RECOMMENDED)),
             'syncedAt' => $this->settings->snapshot()['templatesSyncedAt'] ?? null,
         ];
     }
@@ -151,7 +289,7 @@ class WhatsAppTemplatesService
     public function create(array $data, ?string $by = null): WhatsAppTemplate
     {
         if (! in_array($data['category'] ?? '', TemplateBuilder::CATEGORIES, true)) {
-            throw Errors::field('category', 'Escolha Utilidade ou Autenticação: o Orvya não cria modelos de Marketing.');
+            throw Errors::field('category', 'Escolha Utilidade, Marketing ou Autenticação.');
         }
         if (WhatsAppTemplate::admin()->where('name', $data['name'])->where('language', $data['language'])->where('status', '!=', 'DELETED')->exists()) {
             throw Errors::field('name', 'Já existe um modelo com este nome neste idioma.');
@@ -193,7 +331,7 @@ class WhatsAppTemplatesService
         if (! $t->metaId) {
             throw Errors::rule('WHATSAPP_TEMPLATE_NO_ID', 'Este modelo ainda não tem ID na Meta: sincronize antes de editar.');
         }
-        $data = ['name' => $t->name, 'language' => $t->language, 'category' => $t->category === 'AUTHENTICATION' ? 'AUTHENTICATION' : 'UTILITY'] + $data;
+        $data = ['name' => $t->name, 'language' => $t->language, 'category' => in_array($t->category, TemplateBuilder::CATEGORIES, true) ? $t->category : 'UTILITY'] + $data;
         $this->assertValid($data);
         $built = TemplateBuilder::build($data);
         $payload = ['components' => $built['payload']['components']] + array_intersect_key($built['payload'], ['message_send_ttl_seconds' => true]);
@@ -231,20 +369,22 @@ class WhatsAppTemplatesService
     }
 
     /**
-     * Cria os recomendados que faltam (pt_BR). Os textos ficam em RECOMMENDED e vão para a análise da Meta.
+     * Cria os recomendados que faltam (pt_BR), todos ou só os escolhidos na tela. Os textos ficam em RECOMMENDED e vão
+     * para a análise da Meta.
      *
+     * @param  list<string>|null  $names
      * @return array{created: list<string>, errors: list<string>}
      */
-    public function createRecommended(?string $by = null): array
+    public function createRecommended(?string $by = null, ?array $names = null): array
     {
         $created = [];
         $errors = [];
         foreach (self::RECOMMENDED as $name => $r) {
-            if (WhatsAppTemplate::admin()->where('name', $name)->where('language', 'pt_BR')->where('status', '!=', 'DELETED')->exists()) {
+            if (($names !== null && ! in_array($name, $names, true)) || WhatsAppTemplate::admin()->where('name', $name)->where('language', 'pt_BR')->where('status', '!=', 'DELETED')->exists()) {
                 continue;
             }
             try {
-                $this->create(['name' => $name, 'language' => 'pt_BR', 'category' => $r['category'], 'body' => $r['body'], 'footer' => $r['footer'], 'buttons' => $r['buttons']], $by);
+                $this->create(['name' => $name, 'language' => 'pt_BR', 'category' => $r['category'], 'body' => $r['body'], 'footer' => $r['footer'], 'buttons' => self::recommendedButtons($r['buttons'])], $by);
                 $created[] = $name;
             } catch (Throwable $e) {
                 $errors[] = $name.': '.$e->getMessage();

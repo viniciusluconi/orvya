@@ -40,6 +40,12 @@ final class Schemas
         return Z::object(['pin' => Z::string('Informe o PIN.')->trim()->regex('/^\d{6}$/D', 'O PIN tem 6 dígitos.')]);
     }
 
+    /** Recomendados escolhidos na tela (sem a lista: todos os que faltam). */
+    public static function recommended(): Schema
+    {
+        return Z::object(['names' => Z::array(Z::enum(array_keys(WhatsAppTemplatesService::RECOMMENDED), 'Modelo recomendado desconhecido.'))->max(50)->optional()->nullable()]);
+    }
+
     /** Formulário do editor de modelos (as regras da Meta ficam em TemplateBuilder::problems). */
     public static function template(bool $editing = false): Schema
     {
@@ -48,7 +54,7 @@ final class Schemas
         return Z::object([
             'name' => $required(Z::string('Informe o nome.')->trim()->min(1, 'Informe o nome.')->max(512)->regex('/^[a-z0-9_]+$/D', 'Use só letras minúsculas, números e _ (ex.: retomar_atendimento).')),
             'language' => $required(Z::enum(array_keys(TemplateBuilder::LANGUAGES), 'Escolha o idioma.')),
-            'category' => $required(Z::enum(TemplateBuilder::CATEGORIES, 'Escolha Utilidade ou Autenticação.')),
+            'category' => $required(Z::enum(TemplateBuilder::CATEGORIES, 'Escolha Utilidade, Marketing ou Autenticação.')),
             'header' => Z::string()->trim()->max(60, 'O cabeçalho aceita até 60 caracteres.')->optional()->nullable(),
             'body' => Z::string()->trim()->max(1024, 'O texto aceita até 1.024 caracteres.')->optional()->nullable(),
             'footer' => Z::string()->trim()->max(60, 'O rodapé aceita até 60 caracteres.')->optional()->nullable(),

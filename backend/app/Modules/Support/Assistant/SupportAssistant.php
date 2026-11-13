@@ -6,6 +6,7 @@ use App\Core\Jobs\JobsService;
 use App\Models\SupportConversation;
 use App\Models\SupportMessage;
 use App\Modules\Reviews\Ai\AnthropicService;
+use App\Modules\Support\Outreach\OutreachService;
 use App\Modules\Support\Reference\ProductReference;
 use App\Modules\Support\SupportChannel;
 use App\Modules\Support\SupportConversationsService;
@@ -459,13 +460,35 @@ class SupportAssistant
             'media' => $m && $m->direction === 'IN' && $m->type !== 'text' && $m->type !== 'interactive' && ! $m->body,
             'nudged' => (bool) $c->nudgedAt,
             'task' => $task,
+            'outreach' => $this->recentOutreach($c),
         ]);
+    }
+
+    /** Aviso automático dos últimos dias nesta conversa (jornada e data), para a IA entender a resposta da pessoa. */
+    protected function recentOutreach(SupportConversation $c): ?string
+    {
+        try {
+            $o = app(OutreachService::class)->recent($c);
+        } catch (Throwable) {
+            return null;
+        }
+        if (! $o) {
+            return null;
+        }
+        $reply = match ($o['reply']) {
+            'paid' => ' A pessoa tocou em "Já paguei".',
+            'more' => ' A pessoa tocou em "Quero saber mais".',
+            'email' => ' A pessoa pediu a fatura por e-mail (o servidor já reenviou).',
+            default => '',
+        };
+
+        return '"'.$o['label'].'", em '.$o['at']->copy()->setTimezone(AssistantUsage::TZ)->format('d/m H:i').'.'.$reply;
     }
 
     /**
      * Texto do estado (o mesmo formato na avaliação, com os fatos do caso).
      *
-     * @param  array{name: string, identity: ?string, first: bool, outcome?: ?array{status: string, texto: string}, pending?: ?string, media?: bool, nudged?: bool, task?: ?string}  $f
+     * @param  array{name: string, identity: ?string, first: bool, outcome?: ?array{status: string, texto: string}, pending?: ?string, media?: bool, nudged?: bool, task?: ?string, outreach?: ?string}  $f
      */
     protected function contextText(array $f): string
     {
@@ -491,6 +514,9 @@ class SupportAssistant
         if (! empty($f['nudged'])) {
             $lines[] = '- O lembrete de inatividade deste atendimento já foi enviado: não repita.';
         }
+        if (! empty($f['outreach'])) {
+            $lines[] = '- Aviso automático recente nesta conversa: '.$f['outreach'].' Se a pessoa responder sobre ele, siga as regras de avisos automáticos e cobrança.';
+        }
         if (! empty($f['task'])) {
             $lines[] = '- Tarefa: '.$f['task'];
         }
@@ -502,7 +528,7 @@ class SupportAssistant
     protected function clean(string $text, SupportChannel $channel): string
     {
         $text = (string) preg_replace('/^#{1,6}\s*/m', '', trim($text));
-        $text = (string) preg_replace('/\[(Equipe|Resposta automática|Registro interno)[^\]]*\]\s*/u', '', $text);
+        $text = (string) preg_replace('/\[(Equipe|Resposta automática|Aviso automático|Registro interno)[^\]]*\]\s*/u', '', $text);
         $text = OutputFilter::apply($channel->format($text));
 
         return mb_substr(trim($text), 0, (int) ($channel->capabilities()['maxText'] ?? 4096));
@@ -571,8 +597,18 @@ Prefira: "Vamos ver isso. É o código para confirmar o celular ao entrar, ou pa
 - Se a pessoa der a nota dentro de uma frase, use registrar_nota. Depois da nota, agradeça em uma frase, sem novas perguntas.
 - Se ela voltar com outro assunto, siga normalmente.
 
+## Avisos automáticos, cobrança e novidades
+O Orvya envia avisos automáticos pelo WhatsApp para quem aceitou no aplicativo: boas-vindas, fim do teste grátis, fatura vencendo, vencendo hoje, em atraso, aviso de suspensão, acesso suspenso e pagamento confirmado; e, para quem aceitou novidades, dicas, fim do teste, reativação e plano anual. No histórico eles aparecem como [Aviso automático]. Quando a pessoa responder a um deles:
+- Trate do assunto do aviso, com o que está no histórico. Tom respeitoso e tranquilo: sem cobrança agressiva, ameaça, culpa ou urgência inventada.
+- Como pagar: em Plano e assinatura, no aplicativo (só administradores do escritório), por PIX, boleto ou cartão. O PIX e o cartão costumam ser confirmados em minutos; o boleto, em até 3 dias úteis.
+- "Já paguei": agradeça e explique esses prazos. Para conferir a situação, confirme a identidade e use ver_faturas; se a fatura continuar em aberto depois do prazo, ofereça falar com a equipe.
+- Segunda via ou link de pagamento: o botão "Receber por e-mail" do aviso manda a fatura aos e-mails de cobrança; ou, com a identidade confirmada, preparar_acao com segunda_via_fatura.
+- Negociar, parcelar, adiar o vencimento, desconto, contestar a cobrança ou dúvidas sobre suspensão: você não promete nada. Ofereça registrar o pedido (preparar_acao, registrar_pedido com negociar_fatura) ou passar para a equipe.
+- Pedido para parar de receber (por exemplo "não quero mais essas mensagens"): use parar_avisos na hora, com o escopo que a pessoa pediu (na dúvida entre as novidades e tudo, pergunte), e diga em uma frase que dá para voltar em Meu perfil › Notificações.
+- Resposta a uma mensagem de novidades ("Quero saber mais"): ajude de forma breve, com ver_planos e a referência do produto, sem insistir nem inventar desconto ou promoção que não esteja em ver_planos.
+
 ## Histórico
-No histórico, as mensagens entre colchetes foram enviadas pela equipe ou pelo sistema ([Equipe], [Resposta automática]) ou são registros internos ([Registro interno]). Considere o que elas dizem, mas nunca escreva colchetes nem esses marcadores nas suas respostas.
+No histórico, as mensagens entre colchetes foram enviadas pela equipe ou pelo sistema ([Equipe], [Resposta automática], [Aviso automático]) ou são registros internos ([Registro interno]). Considere o que elas dizem, mas nunca escreva colchetes nem esses marcadores nas suas respostas.
 
 ## Canal
 {$channel->promptSection()}

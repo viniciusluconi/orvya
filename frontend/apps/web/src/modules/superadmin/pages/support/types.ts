@@ -141,6 +141,8 @@ export interface SupportList {
   channel: { ready: boolean; reason: string | null };
   /** Situação do assistente de IA (sem a fase 2 no servidor, não vem). */
   assistant?: AssistantStatus;
+  /** Mensagens automáticas ligadas e prontas (sem a fase 3 no servidor, não vem). */
+  outreach?: { enabled: boolean; active: boolean };
 }
 
 export type AssistantEffort = 'low' | 'medium' | 'high';
@@ -269,3 +271,58 @@ export const avatarName = (title: string) => (firstName(title) ? title : null);
 
 /** Endereço do arquivo da mensagem (rota da API com a sessão do painel). */
 export const fileUrl = (url: string, download = false) => `/api/v1${url}${download ? '?download=1' : ''}`;
+
+// ---------------------------------------------------------------- mensagens automáticas (jornadas)
+
+export interface OutreachStats { sent: number; delivered: number; read: number; replied: number; failed: number; skipped: number }
+
+export interface OutreachJourney {
+  key: string;
+  label: string;
+  group: 'account' | 'marketing';
+  purpose: 'ACCOUNT' | 'MARKETING';
+  category: 'UTILITY' | 'MARKETING';
+  description: string;
+  audience: string;
+  enabled: boolean;
+  /** Dias da jornada (antes do vencimento, depois do cadastro…); null quando ela não tem dias. */
+  days: number[] | null;
+  defaultDays: number[] | null;
+  daysLabel: string | null;
+  daysMax: number | null;
+  templateName: string;
+  /** Modelo na conta (null: ainda não criado). */
+  template: { status: string; statusLabel: string; category: string; categoryLabel: string; preview: { header: string | null; media: string | null; body: string; footer: string | null; buttons: { type: string; text: string; url?: string }[] } } | null;
+  stats: OutreachStats;
+}
+
+export interface OutreachSettingsDto { enabled: boolean; startHour: number; endHour: number; sundays: boolean; dailyLimit: number; marketingEveryDays: number }
+
+export interface OutreachView {
+  settings: OutreachSettingsDto;
+  status: { enabled: boolean; ready: boolean; issues: string[]; active: boolean; inWindow: boolean; window: string };
+  groups: { key: 'account' | 'marketing'; label: string }[];
+  journeys: OutreachJourney[];
+  consents: { account: number; marketing: number };
+  dunning: { enabled: boolean; overdueNoticeDays: number[]; suspendAfterDays: number };
+  defaults: Omit<OutreachSettingsDto, 'enabled'>;
+  texts: Record<'ACCOUNT' | 'MARKETING', { label: string; text: string }>;
+}
+
+export type OutreachSendStatus = 'sent' | 'delivered' | 'read' | 'failed' | 'skipped';
+
+export interface OutreachSend {
+  id: string;
+  journey: string;
+  journeyLabel: string;
+  category: 'UTILITY' | 'MARKETING';
+  at: string;
+  person: string | null;
+  phone: string;
+  tenant: string | null;
+  status: OutreachSendStatus;
+  reason: string | null;
+  reply: 'email' | 'paid' | 'team' | 'stop' | 'more' | 'text' | 'reply' | null;
+  repliedAt: string | null;
+  conversationId: string | null;
+}

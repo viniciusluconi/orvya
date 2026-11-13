@@ -27,6 +27,7 @@ import { GoogleLinkCard } from './GoogleLinkCard';
 import { PasswordModal } from './PasswordModal';
 import { PhoneModal } from './PhoneModal';
 import { describeUserAgent } from './ua';
+import { WhatsAppConsentCard } from './WhatsAppConsent';
 
 type TabKey = 'identification' | 'notifications' | 'calendar' | 'security';
 const TABS: { key: TabKey; label: string }[] = [
@@ -270,8 +271,7 @@ const PREFS: Pref[] = [
   },
   { key: 'events', label: 'Eventos da agenda', hint: 'Eventos, audiências e prazos dos quais você participa.', ...channel(['events', 'hearings', 'deadlines']) },
   { key: 'publications', label: 'Publicações', ...channel(['publications'], true) },
-  { key: 'financial', label: 'Financeiro', ...toggle('financial') },
-  { key: 'archived', label: 'Processos baixados na justiça', ...toggle('archived') },
+  { key: 'financial', label: 'Financeiro', hint: 'Faturas vencidas e honorários de êxito a cobrar quando o processo é encerrado.', ...toggle('financial') },
   { key: 'billPaid', label: 'Pagamentos de boletos', ...toggle('billPaid', 'Receber notificações quando boletos emitidos forem pagos') },
   // Vem ligada: todos recebem os envelopes do escritório, inclusive os enviados por outra pessoa ou direto no ODSign.
   { key: 'odsign', label: 'Assinaturas eletrônicas (ODSign)', hint: 'Envelopes concluídos, recusados, anulados ou expirados, de todo o escritório.', ...toggle('odsign') },
@@ -286,8 +286,9 @@ const PREFS: Pref[] = [
     read: (p) => p.dailyDigest ?? 'BUSINESS_DAYS',
     write: (v) => ({ dailyDigest: v }),
   },
-  { key: 'overdueTasks', label: 'Tarefas atrasadas', ...channel(['overdueTasks']) },
+  { key: 'overdueTasks', label: 'Tarefas atrasadas', hint: 'Resumo diário, às 7h, das atividades em aberto que já venceram.', ...channel(['overdueTasks']) },
   { key: 'tasks', label: 'Tarefas delegadas', hint: 'Quando alguém delegar uma tarefa para você.', ...channel(['tasks']) },
+  { key: 'comments', label: 'Comentários nas atividades', hint: 'Novos comentários nas atividades em que você é responsável, autor ou envolvido, e menções a você.', ...toggle('comments') },
 ];
 
 const deepMerge = (a: Prefs, b: Prefs): Prefs => {
@@ -353,7 +354,7 @@ function NotificationsTab() {
           ))}
         </div>
       </Card>
-
+      <WhatsAppConsentCard />
     </>
   );
 }

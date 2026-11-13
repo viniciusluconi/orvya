@@ -312,6 +312,7 @@ model Tenant {
   deletionReason     String?
   purgeScheduledAt   DateTime?
   purgedAt           DateTime?
+  logoKey            String?
   memberships        Membership[]
   subscription       Subscription?
   couponRedemptions  CouponRedemption[]
@@ -2725,6 +2726,7 @@ model SupportConversation {
   verifications     SupportVerification[]
   actions           SupportAction[]
   aiCalls           SupportAiCall[]
+  outreach          SupportOutreach[]
 
   @@unique([channel, channelKey])
   @@index([contactId])
@@ -2866,4 +2868,58 @@ model SupportAiCall {
 
   @@index([createdAt])
   @@index([conversationId])
+}
+
+/// Aceite (ou recusa) de receber mensagens automáticas no WhatsApp do Orvya, por número e finalidade. Recusas ficam
+/// guardadas: são a prova de que a pessoa pediu para parar.
+model SupportConsent {
+  id          String   @id @default(cuid())
+  /// E.164 só com dígitos (5545999991234), como em SupportContact.phone.
+  phone       String
+  /// ACCOUNT (avisos da conta e da assinatura) ou MARKETING (novidades, dicas e ofertas).
+  purpose     String
+  granted     Boolean
+  /// APP (perfil ou aviso do primeiro acesso), WHATSAPP (a pessoa pediu na conversa) ou TEAM.
+  source      String
+  /// Quem deu ou tirou o aceite pelo app.
+  userId      String?
+  /// Versão do texto que a pessoa aceitou (OutreachConsent::TEXTS).
+  textVersion String?
+  changedAt   DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([phone, purpose])
+  @@index([userId])
+}
+
+/// Uma mensagem automática (jornada): enviada, que falhou ou pulada pelo limite de frequência. `dedupeKey` é o gatilho
+/// (jornada, pessoa e fatura ou dia): o mesmo aviso nunca sai duas vezes. Sem o texto: ele fica na conversa.
+model SupportOutreach {
+  id             String               @id @default(cuid())
+  journey        String
+  /// UTILITY ou MARKETING (categoria do modelo na Meta).
+  category       String
+  dedupeKey      String               @unique
+  phone          String
+  userId         String?
+  tenantId       String?
+  invoiceId      String?
+  conversationId String?
+  messageId      String?
+  templateName   String?
+  /// SENT, FAILED ou SKIPPED.
+  status         String
+  reason         String?
+  /// Botão ou resposta da pessoa: email, paid, team, stop, more ou text.
+  reply          String?
+  repliedAt      DateTime?
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+  conversation   SupportConversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+
+  @@index([journey, createdAt])
+  @@index([phone, createdAt])
+  @@index([conversationId, createdAt])
+  @@index([createdAt])
 }

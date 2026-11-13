@@ -10,7 +10,8 @@ export type TemplateDrawerMode = 'create' | 'edit' | 'duplicate';
 
 const FOOTER = 'Suporte Orvya · suporte@orvya.net';
 const CATEGORIES = [
-  { value: 'UTILITY', label: 'Utilidade', icon: 'chat_bubble', description: 'Começar uma conversa ou retomar o atendimento depois de 24 h.' },
+  { value: 'UTILITY', label: 'Utilidade', icon: 'chat_bubble', description: 'Avisos da conta, da assinatura ou do atendimento: começar uma conversa, retomar depois de 24 h, faturas.' },
+  { value: 'MARKETING', label: 'Marketing', icon: 'campaign', description: 'Novidades, dicas e ofertas: só para quem aceitou novidades, com o botão para parar.' },
   { value: 'AUTHENTICATION', label: 'Autenticação', icon: 'key', description: 'Código de verificação com o texto padrão da Meta (o Orvya envia códigos por SMS).' },
 ] as const;
 
@@ -19,8 +20,9 @@ const slug = (v: string) => v.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCa
 
 /**
  * Criar, duplicar ou editar um modelo. No texto as variáveis aparecem com nome ({{nome}}); ao enviar para a Meta viram
- * {{1}}, {{2}}… e o Orvya lembra qual informação vai em cada uma. Utilidade aceita cabeçalho de texto e até 3 botões
- * (resposta rápida ou link fixo https); Autenticação usa o texto padrão da Meta. Marketing o Orvya não cria.
+ * {{1}}, {{2}}… e o Orvya lembra qual informação vai em cada uma. Utilidade e Marketing aceitam cabeçalho de texto e
+ * até 3 botões (resposta rápida ou link fixo https), e Marketing pede o botão para parar ("Parar promoções");
+ * Autenticação usa o texto padrão da Meta.
  */
 export function WhatsAppTemplateDrawer({ mode, source, catalog, onClose, onSaved }: { mode: TemplateDrawerMode; source: WhatsAppTemplateRow | null; catalog: TemplateCatalog; onClose: () => void; onSaved: (row: WhatsAppTemplateRow) => void }) {
   const toast = useToast();
@@ -132,7 +134,7 @@ export function WhatsAppTemplateDrawer({ mode, source, catalog, onClose, onSaved
 
         <fieldset className="m-0 border-0 p-0">
           <legend className="mb-2 text-sm font-medium">Categoria</legend>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Categoria">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Categoria">
             {CATEGORIES.map((c) => (
               <button
                 key={c.value}
@@ -220,7 +222,11 @@ export function WhatsAppTemplateDrawer({ mode, source, catalog, onClose, onSaved
               {buttonError && <p className="m-0 text-xs text-destructive">{buttonError}</p>}
               <Button size="sm" variant="outline" className="self-start" disabled={form.buttons.length >= 3} onClick={() => set({ buttons: [...form.buttons, { type: 'reply', text: '' }] })}><Icon name="add" aria-hidden />Adicionar botão</Button>
             </div>
-            <p className="m-0 text-xs text-muted-foreground">Utilidade é para avisos sobre o atendimento ou a conta. Texto promocional faz a Meta classificar como Marketing, que o Orvya não envia.</p>
+            <p className="m-0 text-xs text-muted-foreground">
+              {form.category === 'MARKETING'
+                ? 'Marketing só sai nas mensagens automáticas, para quem aceitou novidades, e precisa de um botão de resposta para parar (ex.: Parar promoções). A Meta cobra cada mensagem.'
+                : 'Utilidade é para avisos sobre o atendimento, a conta ou a assinatura. Texto promocional faz a Meta classificar como Marketing.'}
+            </p>
           </>
         )}
       </div>

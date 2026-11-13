@@ -23,7 +23,7 @@ class RlsCoberturaTest extends TestCase
      */
     private const ADMIN_ONLY = [
         'CouponRedemption', 'OutboundMessage', 'PlatformInvoice', 'PublicCollectionUse', 'PublicLookupEvent',
-        'ReconciliationItem', 'Session', 'Subscription', 'SupportAction', 'WebhookEvent',
+        'ReconciliationItem', 'Session', 'Subscription', 'SupportAction', 'SupportOutreach', 'WebhookEvent',
     ];
 
     /** Catálogos com linhas globais ("tenantId" nulo) legíveis por todos os escritórios. */
@@ -118,15 +118,15 @@ class RlsCoberturaTest extends TestCase
     }
 
     /**
-     * Tabelas de plataforma sem "tenantId" com dados de pessoas (atendimento do suporte do Orvya, WhatsApp e o
-     * assistente: códigos de identidade, ações e uso da IA): nenhum privilégio para o runtime dos escritórios, inclusive
-     * na sequência do `seq`; só o papel administrativo acessa.
+     * Tabelas de plataforma com dados de pessoas (atendimento do suporte do Orvya, WhatsApp, o assistente: códigos de
+     * identidade, ações e uso da IA; e as mensagens automáticas: consentimentos e envios): nenhum privilégio para o
+     * runtime dos escritórios, inclusive na sequência do `seq`; só o papel administrativo acessa.
      */
     public function test_tabelas_do_atendimento_ficam_fechadas_para_o_runtime(): void
     {
         $role = self::runtimeRole();
         $admin = (string) config('database.connections.admin.username');
-        foreach (['SupportContact', 'SupportConversation', 'SupportMessage', 'WhatsAppTemplate', 'SupportVerification', 'SupportAction', 'SupportAiCall'] as $table) {
+        foreach (['SupportContact', 'SupportConversation', 'SupportMessage', 'WhatsAppTemplate', 'SupportVerification', 'SupportAction', 'SupportAiCall', 'SupportConsent', 'SupportOutreach'] as $table) {
             foreach (['SELECT', 'INSERT', 'UPDATE', 'DELETE'] as $privilege) {
                 $this->assertFalse((bool) Database::connection('owner')->selectOne('SELECT has_table_privilege(?, ?, ?) AS ok', [$role, "public.\"$table\"", $privilege])->ok, "$role $privilege $table");
                 $this->assertTrue((bool) Database::connection('owner')->selectOne('SELECT has_table_privilege(?, ?, ?) AS ok', [$admin, "public.\"$table\"", $privilege])->ok, "$admin $privilege $table");

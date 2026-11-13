@@ -8,7 +8,8 @@ use App\Models\User;
 
 /**
  * Canal com modelos de mensagem aprovados (WhatsApp): começam a conversa com um número e retomam depois da janela de
- * atendimento. A gaveta da tela lista os modelos com os campos já preenchidos com o que se sabe da pessoa.
+ * atendimento. A gaveta da tela lista os modelos com os campos já preenchidos com o que se sabe da pessoa; as
+ * mensagens automáticas (Outreach) enviam pelo nome do modelo.
  */
 interface SupportTemplateChannel extends SupportChannel
 {
@@ -34,4 +35,23 @@ interface SupportTemplateChannel extends SupportChannel
      * @param  array{author: string, senderId?: string|null, action: string}  $meta
      */
     public function sendTemplate(SupportConversation $c, string $templateId, array $values, array $meta): SupportMessage;
+
+    /**
+     * Modelo em português pelo nome, para as mensagens automáticas e a tela delas: situação, categoria, botões (com o
+     * índice) e a prévia com os exemplos. Null: não existe (ou foi excluído).
+     *
+     * @return array{id: string, name: string, status: string, statusLabel: string, category: string, categoryLabel: string, buttons: list<array{index: int, type: string, text: string}>, preview: array<string, mixed>}|null
+     */
+    public function namedTemplate(string $name): ?array;
+
+    /**
+     * Mensagem automática: modelo aprovado (Utilidade ou Marketing) pelo nome, com os valores por variável (nome,
+     * escritorio, valor, vencimento, data) e o payload de cada botão de resposta rápida (índice => payload). Lança
+     * AppError (422) quando o modelo não está aprovado ou falta um valor.
+     *
+     * @param  array<string, string>  $variables
+     * @param  array<int, string>  $payloads
+     * @param  array{author: string, senderId?: string|null, action: string}  $meta
+     */
+    public function sendNamed(SupportConversation $c, string $name, array $variables, array $payloads, array $meta): SupportMessage;
 }

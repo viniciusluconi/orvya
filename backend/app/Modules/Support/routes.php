@@ -1,5 +1,7 @@
 <?php
 
+use App\Modules\Support\Outreach\ConsentController as C;
+use App\Modules\Support\Outreach\OutreachController as O;
 use App\Modules\Support\SupportController as S;
 use Illuminate\Support\Facades\Route;
 
@@ -27,4 +29,12 @@ Route::prefix('superadmin/support')->group(function () {
     Route::put('settings', [S::class, 'saveSettings']);
     Route::get('assistant', [S::class, 'assistantView']);
     Route::put('assistant', [S::class, 'saveAssistant']);
+    Route::get('outreach', [O::class, 'view']);
+    Route::put('outreach', [O::class, 'save']);
+    Route::get('outreach/sends', [O::class, 'sends']);
+    Route::post('outreach/run', [O::class, 'run']);
 });
+
+// Aceite das mensagens automáticas pelo WhatsApp do Orvya (Meu perfil › Notificações e o aviso do primeiro acesso).
+Route::get('me/whatsapp', [C::class, 'view']);
+Route::put('me/whatsapp', [C::class, 'save']);

@@ -74,6 +74,7 @@ class SupportController extends Controller
         $q = $this->query(Schemas::listQuery());
 
         $whatsapp = $this->channels->has('WHATSAPP') ? $this->channels->get('WHATSAPP') : null;
+        $outreach = app(Outreach\OutreachSettings::class);
 
         return $this->timeline->listing(self::me(), (string) ($q['q'] ?? ''), (int) $q['limit']) + [
             'quickReplies' => $this->settings->quickReplies(),
@@ -81,6 +82,8 @@ class SupportController extends Controller
             // Nova conversa e envio dependem do canal: a tela explica quando o WhatsApp não está pronto.
             'channel' => ['ready' => $whatsapp?->ready() ?? false, 'reason' => $whatsapp ? $whatsapp->unavailableReason() : 'Conecte o WhatsApp em Integrações.'],
             'assistant' => $this->assistant->status(),
+            // Mensagens automáticas: o botão da lista mostra se estão ligadas (uma API anterior não envia a chave).
+            'outreach' => ['enabled' => $outreach->enabled(), 'active' => $outreach->active()],
         ];
     }
 

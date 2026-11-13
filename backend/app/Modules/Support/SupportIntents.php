@@ -10,6 +10,9 @@ use Illuminate\Support\Str;
  * - `handoff`: a pessoa pede atendimento humano ("atendente", "falar com alguém", "humano", "pessoa") ou toca no botão
  *   "Falar com a equipe" (id TEAM_BUTTON).
  * - `rating`: nota de 1 a 5 do atendimento ("5", "nota 4", "4/5", "5 estrelas", as estrelas ou a linha da lista).
+ * - `optout`: pedido para parar as mensagens automáticas ("PARAR", "SAIR", "não quero receber", "parar promoções") ou o
+ *   botão de parar de um aviso de marketing.
+ * - `outreach`: botão de um aviso automático (receber a fatura por e-mail, já paguei, quero saber mais).
  * - `text`: o resto.
  *
  * Os ids dos botões e da lista são curtos e opacos; o servidor confere cada um antes de agir.
@@ -22,6 +25,12 @@ final class SupportIntents
 
     /** Botões da ação preparada pelo assistente: `sup:act:<id da ação>:ok` ou `:no` (o servidor confere a ação). */
     public const ACTION_PREFIX = 'sup:act:';
+
+    /**
+     * Botões de resposta rápida dos avisos automáticos: `sup:out:<id do envio>:<ação>` (email, paid, team, stop, more
+     * ou reply). O servidor confere que o envio é desta conversa antes de agir.
+     */
+    public const OUTREACH_PREFIX = 'sup:out:';
 
     /** Tipos que não pedem resposta: entram na linha do tempo, em silêncio. */
     public const SILENT = ['reaction', 'system', 'unsupported', 'ephemeral', 'request_welcome', 'unknown'];
@@ -96,6 +105,33 @@ final class SupportIntents
         $t = trim((string) preg_replace('/[\s!.,;:]+/u', ' ', Str::lower(Str::ascii((string) $text))));
 
         return $t !== '' && mb_strlen($t) <= 40 ? $t : null;
+    }
+
+    /** @return array{0: string, 1: string}|null id do envio e a ação do botão do aviso automático */
+    public static function parseOutreach(?string $replyId): ?array
+    {
+        if ($replyId === null || ! preg_match('/^'.preg_quote(self::OUTREACH_PREFIX, '/').'([a-z0-9]{10,40}):(email|paid|team|stop|more|reply)$/D', $replyId, $m)) {
+            return null;
+        }
+
+        return [$m[1], $m[2]];
+    }
+
+    /**
+     * Pedido para parar as mensagens automáticas, em mensagem curta: ALL ("PARAR", "SAIR", "STOP", "descadastrar",
+     * "não quero mais receber essas mensagens") ou MARKETING ("parar promoções", "sem ofertas"). Null: não é pedido.
+     */
+    public static function optOutScope(?string $text): ?string
+    {
+        $t = self::short($text);
+        if ($t === null) {
+            return null;
+        }
+        if (preg_match('/^(parar|pare|sair|stop|descadastrar|me descadastra|me descadastre|cancelar avisos|parar avisos|parar mensagens|parar de receber|nao quero (mais )?receber( mensagens| avisos| essas mensagens| estas mensagens)?( mais)?|nao me mande mais( mensagens)?)$/u', $t)) {
+            return 'ALL';
+        }
+
+        return preg_match('/^(parar|sem|nao quero( mais)?) (promocoes|promocao|ofertas|novidades|marketing)$/u', $t) ? 'MARKETING' : null;
     }
 
     /** "Sim" curto para confirmar a ação pendente (conferido pelo servidor, sem o modelo). */

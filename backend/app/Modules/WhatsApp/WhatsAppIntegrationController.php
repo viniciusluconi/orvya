@@ -128,6 +128,8 @@ class WhatsAppIntegrationController extends Controller
     #[HttpCode(200)]
     public function recommended()
     {
-        return $this->templates->createRecommended(Ctx::userId()) + $this->templates->catalog();
+        $names = $this->body(Schemas::recommended())['names'] ?? null;
+
+        return $this->templates->createRecommended(Ctx::userId(), $names) + $this->templates->catalog();
     }
 }

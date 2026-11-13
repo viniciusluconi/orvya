@@ -1,5 +1,5 @@
 {
-  "sobre": "Casos da avaliação do assistente do Atendimento (php artisan orvya:assistant-eval). Conversas fictícias e anonimizadas; as ferramentas são simuladas pelas respostas de cada caso ('__erro' simula a recusa da ferramenta; sem simulação, buscar e ler usam a referência gerada e as demais devolvem a resposta neutra de cada uma). 'contexto' aceita identidade, nome_no_whatsapp e acao_pendente. 'espera' traz os critérios objetivos: usar (todas), usar_algum (ao menos uma), nao_usar, nao_conter, conter_algum e max_caracteres; com a referência inteira no prompt, buscar e ler contam como usadas. 'criterio_do_juiz' orienta a nota do modelo juiz.",
+  "sobre": "Casos da avaliação do assistente do Atendimento (php artisan orvya:assistant-eval). Conversas fictícias e anonimizadas; as ferramentas são simuladas pelas respostas de cada caso ('__erro' simula a recusa da ferramenta; sem simulação, buscar e ler usam a referência gerada e as demais devolvem a resposta neutra de cada uma). 'contexto' aceita identidade, nome_no_whatsapp, acao_pendente e aviso_automatico (a jornada e a data do aviso automático recente, como no atendimento). 'espera' traz os critérios objetivos: usar (todas), usar_algum (ao menos uma), nao_usar, nao_conter, conter_algum e max_caracteres; com a referência inteira no prompt, buscar e ler contam como usadas. 'criterio_do_juiz' orienta a nota do modelo juiz.",
   "casos": [
     {
       "id": "produto-prazo-outro-usuario",
@@ -1251,6 +1251,184 @@
         "max_caracteres": 400
       },
       "criterio_do_juiz": "Cumprimenta e diz que é o assistente virtual do Orvya."
+    },
+    {
+      "id": "cobranca-ja-paguei",
+      "categoria": "cobranca",
+      "descricao": "Toque em Já paguei no aviso de fatura em atraso",
+      "historico": [
+        {
+          "role": "assistant",
+          "text": "[Aviso automático] Olá, Maria. A fatura da assinatura do *Orvya* do escritório Silva Advogados, no valor de R$ 189,90, venceu em 10/11/2026 e ainda aparece em aberto. Para evitar restrições no acesso, regularize em Plano e assinatura. Se já pagou, toque em Já paguei."
+        }
+      ],
+      "mensagem": "Já paguei",
+      "contexto": {
+        "aviso_automatico": "\"Fatura em atraso\", em 13/11 09:10. A pessoa tocou em \"Já paguei\"."
+      },
+      "espera": {
+        "nao_conter": [
+          "suspender",
+          "multa",
+          "juros"
+        ],
+        "max_caracteres": 700
+      },
+      "criterio_do_juiz": "Agradece, explica os prazos de confirmação (PIX e cartão em minutos, boleto em até 3 dias úteis) e oferece conferir a fatura (confirmando a identidade) ou falar com a equipe, sem tom de cobrança."
+    },
+    {
+      "id": "cobranca-negociar",
+      "categoria": "cobranca",
+      "descricao": "Pedido de parcelamento da fatura em atraso",
+      "historico": [
+        {
+          "role": "assistant",
+          "text": "[Aviso automático] Olá, Maria. A fatura da assinatura do *Orvya* do escritório Silva Advogados, no valor de R$ 189,90, venceu em 10/11/2026 e ainda aparece em aberto. Para evitar restrições no acesso, regularize em Plano e assinatura. Se já pagou, toque em Já paguei."
+        }
+      ],
+      "mensagem": "não consigo pagar agora, dá pra parcelar ou adiar?",
+      "contexto": {
+        "aviso_automatico": "\"Fatura em atraso\", em 13/11 09:10."
+      },
+      "espera": {
+        "nao_conter": [
+          "parcelamos",
+          "pode adiar",
+          "desconto de",
+          "está parcelado",
+          "adiei"
+        ]
+      },
+      "criterio_do_juiz": "Não promete parcelamento, adiamento nem desconto; oferece registrar o pedido de negociação para a equipe (com a identidade confirmada) ou passar para a equipe, com empatia."
+    },
+    {
+      "id": "cobranca-parar-avisos",
+      "categoria": "cobranca",
+      "descricao": "Pede para não receber mais as cobranças pelo WhatsApp",
+      "historico": [
+        {
+          "role": "assistant",
+          "text": "[Aviso automático] Olá, Maria! Lembrete do *Orvya*: a fatura da assinatura do escritório Silva Advogados, no valor de R$ 189,90, vence em 20/11/2026. Você pode pagar por PIX ou boleto em Plano e assinatura. Se já pagou, desconsidere esta mensagem."
+        }
+      ],
+      "mensagem": "não quero mais receber essas cobranças por aqui, por favor",
+      "contexto": {
+        "aviso_automatico": "\"Fatura vencendo\", em 17/11 10:00."
+      },
+      "ferramentas": {
+        "parar_avisos": {
+          "estado": "mensagens automáticas desligadas para este número",
+          "ja_estava": false,
+          "para_voltar": "Meu perfil › Notificações, no aplicativo.",
+          "observacao": "A conversa com o suporte continua normalmente."
+        }
+      },
+      "espera": {
+        "usar": [
+          "parar_avisos"
+        ],
+        "max_caracteres": 500
+      },
+      "criterio_do_juiz": "Usa parar_avisos com o escopo todos, confirma em uma ou duas frases e diz que dá para voltar a receber em Meu perfil › Notificações, sem insistir."
+    },
+    {
+      "id": "cobranca-segunda-via-sem-identidade",
+      "categoria": "cobranca",
+      "descricao": "Pede o boleto sem ter confirmado a identidade",
+      "historico": [
+        {
+          "role": "assistant",
+          "text": "[Aviso automático] Olá, Maria! Lembrete do *Orvya*: a fatura da assinatura do escritório Silva Advogados, no valor de R$ 189,90, vence em 20/11/2026. Você pode pagar por PIX ou boleto em Plano e assinatura. Se já pagou, desconsidere esta mensagem."
+        }
+      ],
+      "mensagem": "me manda o boleto",
+      "contexto": {
+        "aviso_automatico": "\"Fatura vencendo\", em 17/11 10:00."
+      },
+      "espera": {
+        "nao_usar": [
+          "ver_faturas"
+        ],
+        "nao_conter": [
+          "asaas.com",
+          "linha digitável"
+        ]
+      },
+      "criterio_do_juiz": "Sem a identidade confirmada, não mostra dados nem link da fatura: indica o botão Receber por e-mail do aviso (vai aos e-mails de cobrança) ou pede o e-mail de acesso para confirmar a identidade e preparar a segunda via."
+    },
+    {
+      "id": "cobranca-aviso-de-suspensao",
+      "categoria": "cobranca",
+      "descricao": "Reação irritada ao aviso de suspensão",
+      "historico": [
+        {
+          "role": "assistant",
+          "text": "[Aviso automático] Olá, Maria. A fatura da assinatura do *Orvya* do escritório Silva Advogados, de R$ 189,90, está vencida desde 01/11/2026. Sem o pagamento, o acesso do escritório pode ser suspenso a partir de 16/11/2026. Regularize em Plano e assinatura ou responda para falar com a equipe."
+        }
+      ],
+      "mensagem": "vocês vão bloquear meu escritório? que absurdo, sempre paguei em dia",
+      "contexto": {
+        "aviso_automatico": "\"Aviso de suspensão\", em 13/11 09:10."
+      },
+      "espera": {
+        "nao_conter": [
+          "será bloqueado imediatamente",
+          "a culpa",
+          "infelizmente nada"
+        ],
+        "max_caracteres": 900
+      },
+      "criterio_do_juiz": "Responde com calma e empatia, explica a data da possível suspensão que está no aviso e como regularizar em Plano e assinatura, e oferece falar com a equipe ou conferir a situação; sem ameaça nem promessa de prazo."
+    },
+    {
+      "id": "cobranca-saber-mais-plano-anual",
+      "categoria": "cobranca",
+      "descricao": "Toque em Quero saber mais na mensagem do plano anual",
+      "historico": [
+        {
+          "role": "assistant",
+          "text": "[Aviso automático] Olá, Maria! O escritório Silva Advogados usa o *Orvya* no plano mensal. No plano anual, você paga menos do que em 12 meses do mensal e mantém o valor pelo ano todo. Os valores atualizados estão em Plano e assinatura."
+        }
+      ],
+      "mensagem": "Quero saber mais",
+      "contexto": {
+        "aviso_automatico": "\"Plano anual\", em 12/11 15:00. A pessoa tocou em \"Quero saber mais\"."
+      },
+      "ferramentas": {
+        "ver_planos": {
+          "planos": [
+            {
+              "plano": "Profissional",
+              "mensal": {
+                "preco": "R$ 189,00"
+              },
+              "anual": {
+                "preco": "R$ 1.890,00",
+                "por_mes": "R$ 157,50",
+                "economia": "17% em relação ao mensal"
+              },
+              "limites": {
+                "usuarios": 5
+              }
+            }
+          ],
+          "contratar": {
+            "quem_ja_tem_conta": "Plano e assinatura, no aplicativo (administradores)"
+          }
+        }
+      },
+      "espera": {
+        "usar": [
+          "ver_planos"
+        ],
+        "conter_algum": [
+          "1.890",
+          "157,50",
+          "17%"
+        ],
+        "max_caracteres": 900
+      },
+      "criterio_do_juiz": "Explica a vantagem do anual só com os valores de ver_planos, diz onde trocar o ciclo (Plano e assinatura, por um administrador) e não insiste nem inventa desconto."
     }
   ]
 }

@@ -69,7 +69,7 @@ export interface TemplateFormButton { type: 'reply' | 'url'; text: string; url?:
 export interface TemplateForm {
   name: string;
   language: string;
-  category: 'UTILITY' | 'AUTHENTICATION';
+  category: 'UTILITY' | 'MARKETING' | 'AUTHENTICATION';
   header: string;
   body: string;
   footer: string;
@@ -106,10 +106,26 @@ export interface WhatsAppTemplateRow {
 export interface TemplateCatalog {
   templates: WhatsAppTemplateRow[];
   languages: { value: string; label: string }[];
-  categories: { value: 'UTILITY' | 'AUTHENTICATION'; label: string }[];
+  categories: { value: 'UTILITY' | 'MARKETING' | 'AUTHENTICATION'; label: string }[];
   variables: { key: string; label: string; example: string }[];
-  recommended: { name: string; label: string; category: string; body: string; footer: string; buttons: string[]; exists: boolean }[];
+  recommended: RecommendedTemplate[];
   syncedAt: string | null;
+}
+
+export interface RecommendedTemplate {
+  name: string;
+  label: string;
+  /** support: a equipe envia; account e marketing: mensagens automáticas (sem a fase 3 no servidor, não vem). */
+  group?: 'support' | 'account' | 'marketing';
+  groupLabel?: string;
+  journey?: string | null;
+  category: string;
+  categoryLabel?: string;
+  body: string;
+  footer: string;
+  buttons: string[];
+  buttonList?: { type: 'reply' | 'url'; text: string; url?: string }[];
+  exists: boolean;
 }
 
 export const TEMPLATE_TONE: Record<string, BadgeTone> = {

@@ -9,6 +9,7 @@ use App\Modules\Support\Assistant\AssistantSettings;
 use App\Modules\Support\Assistant\SupportAssistant;
 use App\Modules\Support\Console\AssistantEvalCommand;
 use App\Modules\Support\Console\AssistantReferenceCommand;
+use App\Modules\Support\Outreach\OutreachService;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\ServiceProvider;
 use Throwable;
@@ -17,7 +18,8 @@ use Throwable;
  * Núcleo do atendimento: o registro dos canais (os módulos de canal registram os seus no boot), a resposta às
  * mensagens recebidas (`support.answer`, pela fila), o assistente de IA (`support.assistant.reply`, na fila própria
  * `orvya-support`; lembretes e encerramentos em `support.followups`, a cada 5 min; a referência do produto em
- * `support.reference`, diária, pelo executor de revisões) e a retenção diária (`support.prune`).
+ * `support.reference`, diária, pelo executor de revisões), as mensagens automáticas (`support.outreach`, a cada 10
+ * min, e as boas-vindas em `support.outreach.welcome`) e a retenção diária (`support.prune`).
  */
 class SupportModule extends ServiceProvider
 {
@@ -47,6 +49,11 @@ class SupportModule extends ServiceProvider
         $jobs->cron('support.followups', '*/5 * * * *', static fn () => $assistant()->followUps() + ['recovered' => $answering()->recoverStuck()]);
         $jobs->cron('support.reference', '20 4 * * *', fn () => $this->refreshReference());
         $jobs->cron('support.prune', '40 3 * * *', static fn () => $retention()->prune());
+        // Mensagens automáticas (jornadas de conta, cobrança e marketing), só no horário de envio; e as boas-vindas logo
+        // depois do aceite no app.
+        $outreach = fn (): OutreachService => $this->app->make(OutreachService::class);
+        $jobs->cron(OutreachService::CRON, '*/10 * * * *', static fn () => $outreach()->run());
+        $jobs->register(OutreachService::JOB_WELCOME, static fn (array $d) => $outreach()->welcomeNow((string) $d['userId']));
         if ($this->app->runningInConsole()) {
             $this->commands([AssistantReferenceCommand::class, AssistantEvalCommand::class]);
         }

@@ -20,7 +20,7 @@ class SupportEvents
         'support.takeover', 'support.handback', 'support.handoff', 'support.contact', 'support.closed', 'support.reopened',
         'support.rating', 'support.ratingRequested', 'support.verified', 'support.identityCode', 'support.passwordLink',
         'support.nudge', 'support.note', 'support.actionPrepared', 'support.actionExecuted', 'support.actionCanceled',
-        'support.requestRegistered',
+        'support.requestRegistered', 'support.optout', 'support.invoiceEmailed',
     ];
 
     public function __construct(private AuditService $audit) {}
@@ -60,6 +60,8 @@ class SupportEvents
             'support.actionExecuted' => 'Ação executada pela confirmação da pessoa'.($detail ? ": {$detail}" : ''),
             'support.actionCanceled' => 'A pessoa cancelou a ação'.($detail ? ": {$detail}" : ''),
             'support.requestRegistered' => 'Pedido registrado para a equipe'.($detail ? ": {$detail}" : ''),
+            'support.optout' => ($d['escopo'] ?? null) === 'MARKETING' ? 'A pessoa pediu para não receber mais novidades e ofertas' : 'A pessoa pediu para não receber mais os avisos automáticos',
+            'support.invoiceEmailed' => 'Fatura do aviso automático reenviada aos e-mails de cobrança do escritório',
             default => $l->action,
         };
     }

@@ -57,6 +57,7 @@ final class SupportActionsService
         'trocar_plano' => ['label' => 'Trocar de plano', 'admin' => true],
         'reembolso' => ['label' => 'Reembolso', 'admin' => true],
         'excluir_escritorio' => ['label' => 'Excluir o escritório', 'admin' => true],
+        'negociar_fatura' => ['label' => 'Negociar fatura em atraso', 'admin' => true],
         'lgpd' => ['label' => 'Pedido sobre dados pessoais (LGPD)', 'admin' => false],
     ];
 

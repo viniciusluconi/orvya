@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
-import { EmptyState, Field, FormModal, PageHeader, Spinner, Textarea, useConfirm, useToast } from '@orvya/ui';
+import { EmptyState, Field, FormModal, Spinner, Textarea, useConfirm, useToast } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { ApiError, api, errorMessage, qs } from '@/lib/api';
 import { useMe } from '@/lib/auth';
 import NotFoundPage from '@/pages/NotFoundPage';
 import { useSaPerms } from '../../ui';
 import { AssistantDrawer } from './AssistantDrawer';
+import { OutreachDrawer } from './OutreachDrawer';
 import { ConversationList } from './ConversationList';
 import { ConversationThread, type ThreadBusy } from './ConversationThread';
 import { NewConversation } from './NewConversation';
@@ -58,10 +59,11 @@ type Action =
   | { kind: 'close' };
 
 /**
- * Super Admin › Atendimento: as conversas do WhatsApp do Orvya. Duas colunas a partir de `lg` (lista e conversa); no
- * celular, uma de cada vez, com o botão de voltar. Sem SSE no painel, a tela consulta: a lista a cada 10 s e a conversa
- * aberta a cada 4 s, só com a aba visível, pedindo só o que é novo. `?conversation=` abre a conversa (link do aviso por
- * e-mail). Tela cheia opcional, que o Esc recolhe.
+ * Super Admin › Atendimento: as conversas do WhatsApp do Orvya. O chat ocupa a área toda do conteúdo, sem título
+ * visível nem espaçamento (`data-full-bleed`): ficam só o menu lateral e o cabeçalho do painel. Duas colunas a partir de
+ * `lg` (lista e conversa); no celular, uma de cada vez, com o botão de voltar. Sem SSE no painel, a tela consulta: a
+ * lista a cada 10 s e a conversa aberta a cada 4 s, só com a aba visível, pedindo só o que é novo. `?conversation=` abre
+ * a conversa (link do aviso por e-mail).
  */
 export default function SupportRoute() {
   const me = useMe();
@@ -83,8 +85,7 @@ function SupportPage() {
   const [opening, setOpening] = useState<string | null>(null);
   const [busy, setBusy] = useState<ThreadBusy>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
-  const [full, setFull] = useState(false);
-  const [drawer, setDrawer] = useState<'template' | 'replies' | 'settings' | 'assistant' | 'delete' | null>(null);
+  const [drawer, setDrawer] = useState<'template' | 'replies' | 'settings' | 'assistant' | 'outreach' | 'delete' | null>(null);
   const [reason, setReason] = useState('');
   const [deleting, setDeleting] = useState(false);
   const current = useRef<string | null>(null);
@@ -144,7 +145,6 @@ function SupportPage() {
   const back = () => {
     current.current = null;
     setThread(null);
-    setFull(false);
     setUrl(null);
   };
 
@@ -283,21 +283,6 @@ function SupportPage() {
     queryClient.setQueriesData<SupportList>({ queryKey: ['sa', 'support', 'list'] }, (old) => old && { ...old, quickReplies: replies });
   };
 
-  // Tela cheia: cobre a janela toda; o Esc recolhe (menos com um modal, menu ou lista aberta por cima).
-  useEffect(() => {
-    if (!full) return;
-    document.documentElement.classList.add('overflow-hidden');
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]')) return;
-      setFull(false);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      document.documentElement.classList.remove('overflow-hidden');
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [full]);
-
   const data = list.data;
   const rows = (data?.conversations ?? []).map((r) => (r.id === threadId && thread ? { ...r, ...thread.conversation, unread: 0 } : r));
   const replies = data?.quickReplies ?? [];
@@ -305,9 +290,10 @@ function SupportPage() {
   const assistant = data?.assistant;
 
   return (
-    <div className="flex h-[calc(100dvh-var(--shell-header-h)-2rem)] min-h-[520px] flex-col md:h-[calc(100dvh-var(--shell-header-h)-4rem)]">
-      <PageHeader title="Atendimento" subtitle="Conversas do WhatsApp do Orvya: atendimento automático e a equipe." />
-      <div className={cn('grid min-h-0 flex-1 grid-cols-1 grid-rows-1 overflow-hidden bg-card lg:grid-cols-[340px_1fr]', full ? 'fixed inset-0 z-40' : 'rounded-lg border border-foreground/10')}>
+    <div data-full-bleed className="flex h-[calc(100dvh-var(--shell-header-h))] min-h-[520px] flex-col">
+      {/* Sem título na tela: o `h1` fica só para o leitor de tela. */}
+      <h1 className="sr-only">Atendimento</h1>
+      <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-1 overflow-hidden bg-card lg:grid-cols-[340px_1fr]">
         <aside aria-label="Lista de conversas" className={cn('min-h-0 flex-col border-border lg:flex lg:border-r', thread || opening ? 'hidden' : 'flex')}>
           {panel === 'new'
             ? <NewConversation onBack={() => setPanel('list')} onOpen={(id) => void open(id)} onOpened={opened} />
@@ -325,6 +311,7 @@ function SupportPage() {
                 canReply={perms.canSupportReply}
                 ready={ready}
                 assistant={assistant}
+                outreach={data?.outreach}
                 onSearch={(value) => { setLimit(PAGE); setQ(value); }}
                 onMore={() => setLimit((l) => l + PAGE)}
                 onOpen={(id) => void open(id)}
@@ -332,6 +319,7 @@ function SupportPage() {
                 onReplies={() => setDrawer('replies')}
                 onSettings={() => setDrawer('settings')}
                 onAssistant={() => setDrawer('assistant')}
+                onOutreach={() => setDrawer('outreach')}
               />
             )}
         </aside>
@@ -342,11 +330,9 @@ function SupportPage() {
               me={perms.userId}
               busy={busy}
               loadingOlder={loadingOlder}
-              full={full}
               replies={replies}
               assistantActive={!!assistant?.active}
               onBack={back}
-              onFullscreen={() => setFull((f) => !f)}
               onOlder={() => void older()}
               onSend={async (text) => (await act({ kind: 'send', text })) === null}
               onMedia={(file, caption) => act({ kind: 'media', file, caption })}
@@ -373,6 +359,7 @@ function SupportPage() {
       {drawer === 'replies' && <QuickRepliesDrawer replies={replies} canEdit={perms.canSupportReply} onClose={() => setDrawer(null)} onSaved={savedReplies} />}
       {drawer === 'settings' && <SettingsDrawer canEdit={perms.canWrite} onClose={() => setDrawer(null)} />}
       {drawer === 'assistant' && <AssistantDrawer canEdit={perms.canWrite} onClose={() => setDrawer(null)} />}
+      {drawer === 'outreach' && <OutreachDrawer canEdit={perms.canWrite} onClose={() => setDrawer(null)} onOpenConversation={(id) => { setDrawer(null); void open(id); }} />}
       <FormModal
         open={drawer === 'delete' && !!thread?.conversation.contact}
         onClose={() => setDrawer(null)}

@@ -9,6 +9,8 @@ use App\Modules\Support\Assistant\AssistantSettings;
 use App\Modules\Support\Assistant\AssistantUsage;
 use App\Modules\Support\Assistant\SupportActionsService;
 use App\Modules\Support\Assistant\SupportAssistant;
+use App\Modules\Support\Outreach\OutreachJourneys;
+use App\Modules\Support\Outreach\OutreachService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 
@@ -37,7 +39,7 @@ class SupportAnsweringService
     public const AUTO_PER_HOUR = 3;
 
     /** Mensagens automáticas em resposta a quem escreve (contam no limite por hora). */
-    public const AUTO_ACTIONS = ['auto_reply', 'handoff_reply', 'rating_thanks', 'action_reply'];
+    public const AUTO_ACTIONS = ['auto_reply', 'handoff_reply', 'rating_thanks', 'action_reply', 'optout_reply', 'outreach_reply'];
 
     public function __construct(
         private SupportConversationsService $conversations,
@@ -48,6 +50,8 @@ class SupportAnsweringService
         private AssistantSettings $assistantSettings,
         private AssistantUsage $usage,
         private SettingsService $globals,
+        private OutreachService $outreach,
+        private SupportEvents $events,
     ) {}
 
     public static function ackText(string $hours): string
@@ -101,6 +105,12 @@ class SupportAnsweringService
     private function decide(SupportConversation $c, SupportMessage $m): string
     {
         $channel = $this->conversations->channel($c);
+        if ($m->intent === 'optout') {
+            return $this->optOut($c, $channel, $m);
+        }
+        if ($m->intent === 'outreach' && ($result = $this->outreachReply($c, $channel, $m)) !== null) {
+            return $result;
+        }
         if ($m->intent === 'handoff') {
             $switched = $this->conversations->handoff($c, 'A pessoa pediu para falar com a equipe');
             $c->refresh();
@@ -151,6 +161,79 @@ class SupportAnsweringService
         }
 
         return $this->ack($c, $channel, $m);
+    }
+
+    /**
+     * Pedido para parar as mensagens automáticas: grava a recusa do número (também com a equipe atendendo) e confirma.
+     * O botão de parar de um aviso de marketing tira só as novidades; "PARAR" por escrito tira tudo, menos "parar
+     * promoções".
+     */
+    private function optOut(SupportConversation $c, SupportChannel $channel, SupportMessage $m): string
+    {
+        $reply = SupportIntents::parseOutreach(self::replyId($m));
+        if ($reply) {
+            $o = $this->outreach->find($c, $reply[0]);
+            $marketingOnly = ! $o || $o->category === 'MARKETING';
+        } else {
+            $marketingOnly = SupportIntents::optOutScope($m->body) === 'MARKETING';
+        }
+        $this->outreach->optOut($c, $marketingOnly);
+        $this->events->log($c, 'support.optout', ['escopo' => $marketingOnly ? 'MARKETING' : 'ALL']);
+        $this->auto($c, $channel, $marketingOnly ? OutreachService::OPTOUT_MARKETING_TEXT : OutreachService::OPTOUT_ALL_TEXT, 'optout_reply');
+
+        return 'OPTOUT';
+    }
+
+    /**
+     * Botão de um aviso automático. "Receber por e-mail" reenvia a fatura aos e-mails de cobrança (também com a equipe
+     * atendendo). Com a equipe, o resto segue para ela; "Já paguei" e "Quero saber mais" vão para a IA, quando ativa,
+     * com o aviso no histórico. Sem a IA: "Já paguei" recebe os prazos de confirmação e "Quero saber mais" passa para a
+     * equipe. Null: segue como mensagem comum.
+     */
+    private function outreachReply(SupportConversation $c, SupportChannel $channel, SupportMessage $m): ?string
+    {
+        $reply = SupportIntents::parseOutreach(self::replyId($m));
+        if (! $reply) {
+            return null;
+        }
+        $o = $this->outreach->find($c, $reply[0]);
+        if ($reply[1] === 'email') {
+            $text = $this->outreach->emailInvoice($c, $o);
+            if (str_starts_with($text, 'Pronto')) {
+                $this->events->log($c, 'support.invoiceEmailed');
+            }
+            $this->auto($c, $channel, $text, 'outreach_reply');
+
+            return 'OUTREACH';
+        }
+        if ($c->mode === 'HUMAN') {
+            if (! $c->assignedToId) {
+                $this->notifier->notify($c, $m);
+            }
+
+            return 'TEAM';
+        }
+        if ($this->assistant->active()) {
+            $this->assistant->enqueue($m);
+
+            return 'AI';
+        }
+        if ($reply[1] === 'paid') {
+            $this->auto($c, $channel, OutreachService::PAID_TEXT, 'outreach_reply');
+            $this->notifier->notify($c, $m);
+
+            return 'OUTREACH';
+        }
+        $switched = $this->conversations->handoff($c, 'Quer saber mais'.($o ? ': '.OutreachJourneys::label($o->journey) : ''));
+        $this->auto($c, $channel, self::handoffText($this->settings->hours()), 'handoff_reply');
+        $this->notifier->notify($c, $m, $switched, 'handoff');
+
+        return 'HANDOFF';
+    }
+
+    private static function replyId(SupportMessage $m): ?string
+    {
+        return is_array($m->interactive) && isset($m->interactive['id']) && is_string($m->interactive['id']) ? $m->interactive['id'] : null;
     }
 
     /** Confirmação automática (no máximo uma a cada ACK_HOURS) e aviso agrupado à equipe. */

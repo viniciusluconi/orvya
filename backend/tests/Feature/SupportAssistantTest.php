@@ -618,7 +618,7 @@ class SupportAssistantTest extends TestCase
 
     public function test_nenhuma_ferramenta_le_dados_dos_escritorios_e_o_nome_do_perfil_e_so_um_nome(): void
     {
-        $this->assertSame(['buscar', 'ler', 'ver_planos', 'situacao_da_plataforma', 'enviar_link_senha', 'enviar_codigo_identidade', 'confirmar_identidade', 'ver_escritorios', 'ver_conta', 'ver_faturas', 'diagnosticar_acesso', 'falar_com_a_equipe', 'preparar_acao', 'encerrar_atendimento', 'registrar_nota'], array_column(SupportTools::definitions(), 'name'));
+        $this->assertSame(['buscar', 'ler', 'ver_planos', 'situacao_da_plataforma', 'enviar_link_senha', 'enviar_codigo_identidade', 'confirmar_identidade', 'ver_escritorios', 'ver_conta', 'ver_faturas', 'diagnosticar_acesso', 'falar_com_a_equipe', 'preparar_acao', 'encerrar_atendimento', 'registrar_nota', 'parar_avisos'], array_column(SupportTools::definitions(), 'name'));
         // Os arquivos do assistente só usam os models da conta, do plano e do próprio atendimento.
         $allowed = ['Membership', 'Plan', 'PlatformInvoice', 'SupportAction', 'SupportAiCall', 'SupportContact', 'SupportConversation', 'SupportMessage', 'SupportVerification', 'TeamMember', 'Tenant', 'User', 'AuditLog'];
         foreach (glob(app_path('Modules/Support/Assistant/*.php')) as $file) {
