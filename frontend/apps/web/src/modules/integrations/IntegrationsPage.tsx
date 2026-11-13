@@ -141,7 +141,7 @@ export default function IntegrationsPage() {
           </Panel>
         )}
         {active === 'agenda' && (
-          <Panel title="Agenda no seu calendário" description="Veja suas atividades no Google Agenda, Outlook ou Apple Calendar pelo feed iCal. A sincronização é somente leitura e o tempo de atualização depende do aplicativo. Vale só para a sua conta.">
+          <Panel title="Agenda no seu calendário" description="Veja seus eventos, audiências e prazos no Google Agenda, Outlook ou Apple Calendar pelo feed iCal. As tarefas não entram no feed. A sincronização é somente leitura e o tempo de atualização depende do aplicativo. Vale só para a sua conta.">
             <CalendarTab />
           </Panel>
         )}

@@ -2,7 +2,10 @@ import { mergeMatterEdit, type MatterEditField } from './matterEditing';
 export type { MatterEditField } from './matterEditing';
 import { FormErrorSummary } from '@orvya/ui';
 import { useEditorGuard } from '@/lib/useEditorGuard';
-import { useEffect, useRef, useState } from 'react';
+import { cn } from '@orvya/ui/lib/utils';
+import type { SemanticIconName } from '@orvya/ui/icons';
+import { SectionIcon } from '../contacts/SectionTitle';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Controller, useFieldArray, useForm } from 'react-hook-form';
@@ -65,16 +68,37 @@ interface PartyUI {
   isMainClient?: boolean;
 }
 
-/* Grade de 12 colunas do cadastro; abaixo de 56rem de largura útil os campos ficam empilhados. */
-const COL_SPAN = {
-  2: '@4xl/matter:col-span-2',
-  3: '@4xl/matter:col-span-3',
-  4: '@4xl/matter:col-span-4',
-  5: '@4xl/matter:col-span-5',
-  6: '@4xl/matter:col-span-6',
-  8: '@4xl/matter:col-span-8',
-  12: '@4xl/matter:col-span-12',
+/*
+ * Linhas do bloco "Dados do processo", com as colunas na medida de cada campo a partir de 56rem de largura útil (abaixo
+ * disso os campos ficam empilhados): o número do processo com o CNJ e o "Buscar dados" lado a lado, instância,
+ * distribuição e valores estreitos; tribunal, juízo, link e os textos dividem o resto da largura. Na primeira linha a
+ * sobra fica no fim, sem esticar nenhum campo.
+ */
+const ROW = 'grid grid-cols-1 items-start gap-x-4 gap-y-4';
+const ROWS = {
+  identification: '@4xl/matter:grid-cols-[max-content_minmax(0,26rem)_9rem_10.5rem]',
+  court: '@4xl/matter:grid-cols-[minmax(0,4fr)_minmax(0,5fr)_minmax(0,3fr)]',
+  values: '@4xl/matter:grid-cols-[12rem_12rem_minmax(0,1fr)]',
+  texts: '@4xl/matter:grid-cols-2',
+  owner: '@4xl/matter:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]',
 } as const;
+
+/** Bloco do cadastro completo, como as seções do contato: título com ícone sobre a divisória e os campos abaixo. */
+function FormBlock({ title, icon, required, children }: { title: string; icon: SemanticIconName; required?: boolean; children: ReactNode }) {
+  const titleId = useId();
+  return (
+    <section aria-labelledby={titleId} className="flex min-w-0 flex-col gap-4">
+      <div className="border-b border-border pb-2">
+        <h2 id={titleId} className="m-0 flex items-center gap-2.5 text-base font-semibold text-foreground">
+          <SectionIcon icon={icon} />
+          {title}
+          {required && <span className="-ml-1.5 text-destructive" aria-hidden>*</span>}
+        </h2>
+      </div>
+      {children}
+    </section>
+  );
+}
 
 /** Polos editáveis no cadastro; terceiros só aparecem quando a busca no tribunal os traz. */
 const POLES = ['ACTIVE', 'PASSIVE'] as const;
@@ -475,8 +499,6 @@ export default function MatterFormPage({
   const responsibleValue = responsible && !responsible.label
     ? { ...responsible, label: members.find((m) => m.userId === responsible.id)?.name ?? 'Responsável' }
     : responsible;
-  // No cadastro completo os campos ocupam uma grade de 12 colunas; na edição de um campo, ficam empilhados.
-  const span = (n: keyof typeof COL_SPAN) => (editable ? undefined : COL_SPAN[n]);
 
   const renderParty = ({ i, p }: { i: number; p: PartyUI }, n: number, removable: boolean) => {
     const where = `${n} do ${POLE_NAME[p.pole]}`;
@@ -555,6 +577,228 @@ export default function MatterFormPage({
     );
   };
 
+  // Campos do cadastro, cada um só quando entra: os judiciais ficam fora do extrajudicial e, na edição de alguns campos,
+  // só os pedidos aparecem.
+  const lawsuit = !isCase;
+  const typeField = show('type') && (
+    <Field label="Tipo de processo" required error={fieldError(errors, 'type')}>
+      <RadioGroup
+        value={type}
+        options={MATTER_TYPES.map((value) => ({ value, label: MATTER_TYPE_LABEL[value] }))}
+        onChange={async (value) => {
+          if (
+            editing &&
+            value === 'CASE' &&
+            type !== 'CASE' &&
+            !(await confirm({
+              title: 'Alterar para extrajudicial?',
+              message:
+                'Ao salvar, o número CNJ, o link no tribunal, a distribuição e os valores judiciais serão removidos. As partes, atividades e documentos serão mantidos.',
+              confirmLabel: 'Alterar tipo',
+            }))
+          )
+            return;
+          setType(value as 'LAWSUIT' | 'CASE');
+        }}
+      />
+    </Field>
+  );
+  const cnjField = lawsuit && show('cnjNumber') && (
+    <Field label="Número do processo" error={fieldError(errors, 'cnjNumber')} htmlFor="m-cnj">
+      {/* O número CNJ precisa de ~240 px: em telas estreitas o "Buscar dados" desce para a linha de baixo. */}
+      <div className="flex flex-wrap items-start gap-2">
+        <div className="min-w-[min(100%,15rem)] flex-1">
+          <Controller
+            control={control}
+            name="cnjNumber"
+            render={({ field }) => (
+              <MaskedInput
+                id="m-cnj"
+                mask="cnj"
+                placeholder="0000000-00.0000.0.00.0000"
+                invalid={!!errors.cnjNumber}
+                value={field.value ?? ''}
+                onChange={field.onChange}
+              />
+            )}
+          />
+        </div>
+        {!editable && perms.feature('lawsuitSearch') && (
+          <Button
+            variant="outline"
+            loading={lookup.isPending}
+            disabled={perms.readOnly || !values.cnjNumber?.trim()}
+            onClick={lookupByNumber}
+            icon={<Icon name="auto_awesome" className="text-primary-text" aria-hidden />}
+          >
+            {lookup.isPending ? 'Buscando…' : 'Buscar dados'}
+          </Button>
+        )}
+      </div>
+    </Field>
+  );
+  const instanceField = lawsuit && show('instance') && (
+    <Field label="Instância" htmlFor="m-inst">
+      <Select
+        id="m-inst"
+        options={INSTANCES.map((i) => ({ value: i, label: INSTANCE_LABEL[i] }))}
+        {...register('instance')}
+      />
+    </Field>
+  );
+  const distributedField = lawsuit && show('distributedAt') && (
+    <Field label="Distribuído em" error={fieldError(errors, 'distributedAt')}>
+      <Controller
+        control={control}
+        name="distributedAt"
+        render={({ field }) => (
+          <DateInput aria-label="Distribuído em" value={field.value as string | null} onChange={field.onChange} />
+        )}
+      />
+    </Field>
+  );
+  const courtField = lawsuit && show('courtId') && (
+    <Field label="Tribunal" error={fieldError(errors, 'courtId')}>
+      <Autocomplete
+        aria-label="Tribunal"
+        placeholder="Selecione o tribunal"
+        value={court}
+        load={suggest('court')}
+        onChange={(o) => {
+          setCourt(o);
+          setValue('courtId', o?.id ?? null);
+        }}
+      />
+    </Field>
+  );
+  const divisionField = lawsuit && show('courtDivision') && (
+    <Field label="Juízo" htmlFor="m-court">
+      <TextInput id="m-court" placeholder="Ex.: 2ª Vara Cível / Foro Central" {...register('courtDivision')} />
+    </Field>
+  );
+  const actionField = lawsuit && show('actionType') && (
+    <Field label="Ação">
+      <Controller
+        control={control}
+        name="actionType"
+        render={({ field }) => (
+          <Autocomplete
+            aria-label="Ação"
+            placeholder="Tipo de ação"
+            creatable
+            value={field.value ? { id: field.value, label: field.value } : null}
+            load={suggest('action-type')}
+            onChange={(o) => field.onChange(o?.label ?? null)}
+          />
+        )}
+      />
+    </Field>
+  );
+  const claimField = lawsuit && show('claimValue') && (
+    <Field label="Valor da causa" error={fieldError(errors, 'claimValue')}>
+      <Controller
+        control={control}
+        name="claimValue"
+        render={({ field }) => (
+          <MoneyInput aria-label="Valor da causa" value={field.value as string | null} onChange={field.onChange} />
+        )}
+      />
+    </Field>
+  );
+  const convictionField = lawsuit && show('convictionValue') && (
+    <Field label="Valor da condenação" error={fieldError(errors, 'convictionValue')}>
+      <Controller
+        control={control}
+        name="convictionValue"
+        render={({ field }) => (
+          <MoneyInput aria-label="Valor da condenação" value={field.value as string | null} onChange={field.onChange} />
+        )}
+      />
+    </Field>
+  );
+  const urlField = lawsuit && show('tribunalUrl') && (
+    <Field label="Link no tribunal" error={fieldError(errors, 'tribunalUrl')} htmlFor="m-url">
+      <TextInput id="m-url" placeholder="https://" invalid={!!errors.tribunalUrl} {...register('tribunalUrl')} />
+    </Field>
+  );
+  // Polos lado a lado só com ~500 px para cada um (nome, qualificação, cliente e ações sem cortar); abaixo, empilhados.
+  const poles = (stacked: boolean) => (
+    <div className={stacked ? 'flex flex-col gap-5' : 'grid grid-cols-1 gap-x-6 gap-y-5 @5xl/matter:grid-cols-2'}>
+      {POLES.map(poleGroup)}
+      {thirdParties.length > 0 && poleGroup('THIRD')}
+    </div>
+  );
+  const subjectField = show('subject') && (
+    <Field label={isCase ? 'Descrição' : 'Objeto'} htmlFor="m-subject">
+      <Textarea
+        id="m-subject"
+        rows={2}
+        placeholder={isCase ? 'Descreva o processo extrajudicial' : 'Descreva o objeto da ação'}
+        {...register('subject')}
+      />
+    </Field>
+  );
+  const notesField = show('notes') && (
+    <Field label="Observações" htmlFor="m-notes">
+      <Textarea id="m-notes" rows={2} {...register('notes')} />
+    </Field>
+  );
+  const responsibleField = show('responsibleId') && (
+    <Field label="Responsável" required error={fieldError(errors, 'responsibleId')} htmlFor="m-resp">
+      <Autocomplete
+        id="m-resp"
+        aria-label="Responsável"
+        invalid={!!errors.responsibleId}
+        value={responsibleValue}
+        load={suggest('responsible')}
+        placeholder="Usuário ou equipe"
+        onChange={(option) => {
+          setResponsible(option);
+          const options = { shouldDirty: true, shouldValidate: formState.isSubmitted };
+          // Responsável: usuário OU equipe (as sugestões de equipe vêm com `kind: 'TEAM'`).
+          setValue('responsibleId', option && option.kind !== 'TEAM' ? option.id : null, options);
+          setValue('responsibleTeamId', option?.kind === 'TEAM' ? option.id : null, options);
+        }}
+      />
+    </Field>
+  );
+  const visibilityField = show('visibility') && (
+    <Field label="Acesso" error={fieldError(errors, 'teamId')}>
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+        <Controller
+          control={control}
+          name="visibility"
+          render={({ field }) => (
+            <RadioGroup
+              value={field.value}
+              onChange={field.onChange}
+              options={[
+                { value: 'PUBLIC', label: 'Todos do escritório' },
+                { value: 'PRIVATE', label: 'Acesso privado' },
+                { value: 'TEAM', label: 'Equipe selecionada' },
+              ]}
+            />
+          )}
+        />
+        {visibility === 'TEAM' && (
+          <div className="w-full max-w-xs min-w-0">
+            <Autocomplete
+              aria-label="Equipe"
+              placeholder="Selecione a equipe"
+              invalid={!!errors.teamId}
+              value={team}
+              load={suggest('team')}
+              onChange={(o) => {
+                setTeam(o);
+                setValue('teamId', o?.id ?? null);
+              }}
+            />
+          </div>
+        )}
+      </div>
+    </Field>
+  );
+
   return (
     <>
       {!inline && <PageHeader title={title} />}
@@ -583,242 +827,67 @@ export default function MatterFormPage({
       >
         <FormErrorSummary errors={formState.errors} />
         <fieldset disabled={formState.isSubmitting} className="m-0 min-w-0 border-0 p-0">
-          <FormStack className={editable ? undefined : 'grid grid-cols-1 gap-x-4 gap-y-4 @4xl/matter:grid-cols-12'}>
-            {show('type') && (
-              <Field label="Tipo de processo" required error={fieldError(errors, 'type')} className={span(3)}>
-                <RadioGroup
-                  value={type}
-                  options={MATTER_TYPES.map((value) => ({ value, label: MATTER_TYPE_LABEL[value] }))}
-                  onChange={async (value) => {
-                    if (
-                      editing &&
-                      value === 'CASE' &&
-                      type !== 'CASE' &&
-                      !(await confirm({
-                        title: 'Alterar para extrajudicial?',
-                        message:
-                          'Ao salvar, o número CNJ, o link no tribunal, a distribuição e os valores judiciais serão removidos. As partes, atividades e documentos serão mantidos.',
-                        confirmLabel: 'Alterar tipo',
-                      }))
-                    )
-                      return;
-                    setType(value as 'LAWSUIT' | 'CASE');
-                  }}
-                />
-              </Field>
-            )}
-
-            {!isCase && (
-              <>
-                {show('cnjNumber') && (
-                  <Field
-                    label="Número do processo"
-                    error={fieldError(errors, 'cnjNumber')}
-                    htmlFor="m-cnj"
-                    className={span(5)}
-                  >
-                    {/* O número CNJ precisa de ~240 px: em telas estreitas o "Buscar dados" desce para a linha de baixo. */}
-                    <div className="flex flex-wrap items-start gap-2">
-                      <div className="min-w-[min(100%,15rem)] flex-1">
-                        <Controller
-                          control={control}
-                          name="cnjNumber"
-                          render={({ field }) => (
-                            <MaskedInput
-                              id="m-cnj"
-                              mask="cnj"
-                              placeholder="0000000-00.0000.0.00.0000"
-                              invalid={!!errors.cnjNumber}
-                              value={field.value ?? ''}
-                              onChange={field.onChange}
-                            />
-                          )}
-                        />
-                      </div>
-                      {!editable && perms.feature('lawsuitSearch') && (
-                        <Button
-                          variant="outline"
-                          loading={lookup.isPending}
-                          disabled={perms.readOnly || !values.cnjNumber?.trim()}
-                          onClick={lookupByNumber}
-                          icon={<Icon name="auto_awesome" className="text-primary-text" aria-hidden />}
-                        >
-                          {lookup.isPending ? 'Buscando…' : 'Buscar dados'}
-                        </Button>
-                      )}
-                    </div>
-                  </Field>
-                )}
-                {show('instance') && (
-                  <Field label="Instância" htmlFor="m-inst" className={span(2)}>
-                    <Select
-                      id="m-inst"
-                      options={INSTANCES.map((i) => ({ value: i, label: INSTANCE_LABEL[i] }))}
-                      {...register('instance')}
-                    />
-                  </Field>
-                )}
-                {show('distributedAt') && (
-                  <Field label="Distribuído em" error={fieldError(errors, 'distributedAt')} className={span(2)}>
-                    <Controller
-                      control={control}
-                      name="distributedAt"
-                      render={({ field }) => (
-                        <DateInput aria-label="Distribuído em" value={field.value as string | null} onChange={field.onChange} />
-                      )}
-                    />
-                  </Field>
-                )}
-                {show('courtId') && (
-                  <Field label="Tribunal" error={fieldError(errors, 'courtId')} className={span(4)}>
-                    <Autocomplete
-                      aria-label="Tribunal"
-                      placeholder="Selecione o tribunal"
-                      value={court}
-                      load={suggest('court')}
-                      onChange={(o) => {
-                        setCourt(o);
-                        setValue('courtId', o?.id ?? null);
-                      }}
-                    />
-                  </Field>
-                )}
-                {show('courtDivision') && (
-                  <Field label="Juízo" htmlFor="m-court" className={span(5)}>
-                    <TextInput id="m-court" placeholder="Ex.: 2ª Vara Cível / Foro Central" {...register('courtDivision')} />
-                  </Field>
-                )}
-                {show('actionType') && (
-                  <Field label="Ação" className={span(3)}>
-                    <Controller
-                      control={control}
-                      name="actionType"
-                      render={({ field }) => (
-                        <Autocomplete
-                          aria-label="Ação"
-                          placeholder="Tipo de ação"
-                          creatable
-                          value={field.value ? { id: field.value, label: field.value } : null}
-                          load={suggest('action-type')}
-                          onChange={(o) => field.onChange(o?.label ?? null)}
-                        />
-                      )}
-                    />
-                  </Field>
-                )}
-                {show('claimValue') && (
-                  <Field label="Valor da causa" error={fieldError(errors, 'claimValue')} className={span(3)}>
-                    <Controller
-                      control={control}
-                      name="claimValue"
-                      render={({ field }) => (
-                        <MoneyInput aria-label="Valor da causa" value={field.value as string | null} onChange={field.onChange} />
-                      )}
-                    />
-                  </Field>
-                )}
-                {show('convictionValue') && (
-                  <Field label="Valor da condenação" error={fieldError(errors, 'convictionValue')} className={span(3)}>
-                    <Controller
-                      control={control}
-                      name="convictionValue"
-                      render={({ field }) => (
-                        <MoneyInput aria-label="Valor da condenação" value={field.value as string | null} onChange={field.onChange} />
-                      )}
-                    />
-                  </Field>
-                )}
-                {show('tribunalUrl') && (
-                  <Field label="Link no tribunal" error={fieldError(errors, 'tribunalUrl')} htmlFor="m-url" className={span(6)}>
-                    <TextInput id="m-url" placeholder="https://" invalid={!!errors.tribunalUrl} {...register('tribunalUrl')} />
-                  </Field>
-                )}
-              </>
-            )}
-
-            {show('parties') && (
-              <Field label="Partes" required error={fieldError(errors, 'parties')} className={span(12)}>
-                <div className={editable ? 'flex flex-col gap-5' : 'grid grid-cols-1 gap-x-6 gap-y-5 @4xl/matter:grid-cols-2'}>
-                  {POLES.map(poleGroup)}
-                  {thirdParties.length > 0 && poleGroup('THIRD')}
+          {editable ? (
+            // Edição de alguns campos (gaveta do detalhe): empilhados, na ordem do cadastro.
+            <FormStack>
+              {typeField}
+              {cnjField}
+              {instanceField}
+              {distributedField}
+              {courtField}
+              {divisionField}
+              {actionField}
+              {claimField}
+              {convictionField}
+              {urlField}
+              {show('parties') && (
+                <Field label="Partes" required error={fieldError(errors, 'parties')}>
+                  {poles(true)}
+                </Field>
+              )}
+              {subjectField}
+              {notesField}
+              {responsibleField}
+              {visibilityField}
+            </FormStack>
+          ) : (
+            // Cadastro completo: os dados do processo em cima e as partes embaixo, antes dos botões.
+            <FormStack className="gap-8">
+              <FormBlock title="Dados do processo" icon="folder">
+                <div className={cn(ROW, ROWS.identification)}>
+                  {typeField}
+                  {cnjField}
+                  {instanceField}
+                  {distributedField}
                 </div>
-              </Field>
-            )}
-
-            {show('subject') && (
-              <Field label={isCase ? 'Descrição' : 'Objeto'} htmlFor="m-subject" className={span(6)}>
-                <Textarea
-                  id="m-subject"
-                  rows={2}
-                  placeholder={isCase ? 'Descreva o processo extrajudicial' : 'Descreva o objeto da ação'}
-                  {...register('subject')}
-                />
-              </Field>
-            )}
-
-            {show('notes') && (
-              <Field label="Observações" htmlFor="m-notes" className={span(6)}>
-                <Textarea id="m-notes" rows={2} {...register('notes')} />
-              </Field>
-            )}
-
-            {show('responsibleId') && (
-              <Field label="Responsável" required error={fieldError(errors, 'responsibleId')} htmlFor="m-resp" className={span(4)}>
-                <Autocomplete
-                  id="m-resp"
-                  aria-label="Responsável"
-                  invalid={!!errors.responsibleId}
-                  value={responsibleValue}
-                  load={suggest('responsible')}
-                  placeholder="Usuário ou equipe"
-                  onChange={(option) => {
-                    setResponsible(option);
-                    const options = { shouldDirty: true, shouldValidate: formState.isSubmitted };
-                    // Responsável: usuário OU equipe (as sugestões de equipe vêm com `kind: 'TEAM'`).
-                    setValue('responsibleId', option && option.kind !== 'TEAM' ? option.id : null, options);
-                    setValue('responsibleTeamId', option?.kind === 'TEAM' ? option.id : null, options);
-                  }}
-                />
-              </Field>
-            )}
-
-            {show('visibility') && (
-              <Field label="Acesso" error={fieldError(errors, 'teamId')} className={span(8)}>
-                <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-                  <Controller
-                    control={control}
-                    name="visibility"
-                    render={({ field }) => (
-                      <RadioGroup
-                        value={field.value}
-                        onChange={field.onChange}
-                        options={[
-                          { value: 'PUBLIC', label: 'Todos do escritório' },
-                          { value: 'PRIVATE', label: 'Acesso privado' },
-                          { value: 'TEAM', label: 'Equipe selecionada' },
-                        ]}
-                      />
-                    )}
-                  />
-                  {visibility === 'TEAM' && (
-                    <div className="w-full max-w-xs min-w-0">
-                      <Autocomplete
-                        aria-label="Equipe"
-                        placeholder="Selecione a equipe"
-                        invalid={!!errors.teamId}
-                        value={team}
-                        load={suggest('team')}
-                        onChange={(o) => {
-                          setTeam(o);
-                          setValue('teamId', o?.id ?? null);
-                        }}
-                      />
-                    </div>
-                  )}
+                {lawsuit && (
+                  <div className={cn(ROW, ROWS.court)}>
+                    {courtField}
+                    {divisionField}
+                    {actionField}
+                  </div>
+                )}
+                {lawsuit && (
+                  <div className={cn(ROW, ROWS.values)}>
+                    {claimField}
+                    {convictionField}
+                    {urlField}
+                  </div>
+                )}
+                <div className={cn(ROW, ROWS.texts)}>
+                  {subjectField}
+                  {notesField}
                 </div>
-              </Field>
-            )}
-          </FormStack>
+                <div className={cn(ROW, ROWS.owner)}>
+                  {responsibleField}
+                  {visibilityField}
+                </div>
+              </FormBlock>
+              <FormBlock title="Partes" icon="group" required>
+                <Field error={fieldError(errors, 'parties')}>{poles(false)}</Field>
+              </FormBlock>
+            </FormStack>
+          )}
         </fieldset>
         {!hideActions && (
           <div className="form-actions">

@@ -366,7 +366,8 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
           id="af-board"
           {...register('kanbanBoardId', { onChange: () => setValue('kanbanColumnId', '') })}
           placeholder="Nenhum"
-          options={(boards.data ?? []).map((b) => ({ value: b.id, label: b.name }))}
+          // "Nenhum" também é uma opção da lista: tira a atividade do CRM depois de escolher um quadro.
+          options={[{ value: '', label: 'Nenhum' }, ...(boards.data ?? []).map((b) => ({ value: b.id, label: b.name }))]}
         />
       </Field>
       <Field label="Coluna do CRM" required={!!boardId} error={err('kanbanColumnId')} htmlFor="af-col">

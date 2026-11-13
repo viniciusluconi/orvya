@@ -4,7 +4,7 @@ import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Icon, Autocomplete, Banner, Button, DateInput, Field, FormRow, FormStack, MaskedInput, Modal, Select, Tabs, TimeInput, useToast, RichTextEditor, type AcOption } from '@orvya/ui';
+import { Icon, Autocomplete, Banner, Button, Checkbox, DateInput, Field, FormRow, FormStack, MaskedInput, Modal, Select, Tabs, TimeInput, useToast, RichTextEditor, type AcOption } from '@orvya/ui';
 import { COURT_SEARCH_TYPE_LABEL, COURT_SEARCH_TYPES, INSTANCE_LABEL, INSTANCES, type Instance } from '@orvya/shared';
 import type { QuickAddProps } from '@/app/quickAdd';
 import { api, ApiError } from '@/lib/api';
@@ -16,7 +16,7 @@ import { instanceLabel, type MatterInstanceRow, type Movement } from './types';
 
 const VALIDATION = 'Revise os campos indicados';
 
-/** Modal "Andamento manual" (doc 01 §3.8): rich text, responsável, data e hora. */
+/** Modal "Andamento manual" (doc 01 §3.8): rich text, responsável, data e hora, e o compartilhamento com o cliente no portal. */
 export function MovementModal({ matterId, matterLabel, movement, onClose, onSaved }: { matterId?: string; matterLabel?: string; movement?: Movement; onClose: () => void; onSaved?: (m: Movement) => void }) {
   const me = useMe();
   const toast = useToast();
@@ -28,11 +28,13 @@ export function MovementModal({ matterId, matterLabel, movement, onClose, onSave
   const [responsibleId, setResponsibleId] = useState(movement?.responsibleId ?? me.user.id);
   const [day, setDay] = useState<string | null>(initial.date);
   const [time, setTime] = useState(initial.time);
+  // Editar preserva a escolha gravada: o corpo sem o campo valia como "não compartilhar" e tirava o andamento do portal.
+  const [shareWithClient, setShareWithClient] = useState(movement?.shareWithClient ?? false);
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
 
-  const editor = useEditorGuard({ matter, html, responsibleId, day, time }, busy);
+  const editor = useEditorGuard({ matter, html, responsibleId, day, time, shareWithClient }, busy);
   const requestClose = () => editor.close(onClose);
   const flight = useSingleFlight();
   const save = () => flight(async () => {
@@ -46,7 +48,7 @@ export function MovementModal({ matterId, matterLabel, movement, onClose, onSave
     setBusy(true);
     const toastId = toast.loading(movement ? 'Salvando andamento…' : 'Adicionando andamento…');
     try {
-      const body = { contentHtml: html, responsibleId, date: day, time: time || null, instanceId: movement?.instanceId ?? null };
+      const body = { contentHtml: html, responsibleId, date: day, time: time || null, instanceId: movement?.instanceId ?? null, shareWithClient };
       const saved = movement
         ? await api.put<Movement>(`/matters/${matter!.id}/movements/${movement.id}`, body)
         : await api.post<Movement>(`/matters/${matter!.id}/movements`, body);
@@ -96,6 +98,9 @@ export function MovementModal({ matterId, matterLabel, movement, onClose, onSave
             <TimeInput aria-label="Hora" value={time} onChange={setTime} invalid={!!errors.time} />
           </Field>
         </FormRow>
+        <Field hint="Os clientes do processo com acesso ao Portal do Cliente passam a ver este andamento. Compartilhar exige poder editar o processo." error={errors.shareWithClient}>
+          <Checkbox label="Compartilhar com o cliente no portal" checked={shareWithClient} onCheckedChange={(checked) => setShareWithClient(checked === true)} />
+        </Field>
       </FormStack>
     </Modal>
   );

@@ -15,7 +15,7 @@ import { useQuickAdd } from '@/app/quickAdd';
 import { api, errorMessage } from '@/lib/api';
 import { date, todayIso } from '@/lib/format';
 import { ENTRY_STATUS_LABEL, useAccounts, useCategories, useCostCenters, type ChargeResult, type Entry, type EntriesPage } from './api';
-import { ChargeResultModal, chargeFromRecord } from './ChargeResult';
+import { ChargeResultModal, chargeFromRecord, chargeStatusLabel } from './ChargeResult';
 import { DeleteScopeDialog, MonthNav, monthBounds, SettleDialog } from './common';
 import { AddEntryMenu } from './FinancialPage';
 import { SummaryStatCard } from '@/components/SummaryStatCard';
@@ -207,7 +207,7 @@ export default function EntriesTab() {
             render: (e) => (
               <span className="row" style={{ gap: 'var(--space-2)' }}>
                 <Badge tone={TONE[e.status]}>{ENTRY_STATUS_LABEL[e.status][e.direction]}</Badge>
-                {e.chargeStatus && <Badge tone="info">Boleto: {e.chargeStatus}</Badge>}
+                {e.chargeStatus && <Badge tone="info">Boleto: {chargeStatusLabel(e.chargeStatus)}</Badge>}
               </span>
             ),
           },

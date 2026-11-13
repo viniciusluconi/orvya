@@ -12,7 +12,7 @@ import { usePerms } from '@/lib/auth';
 import { date, todayIso } from '@/lib/format';
 import { STATUS_TONE, type Expense, type Honorary } from '../billing/shared';
 import type { Bill, BillDetail, BillTaxes, ChargeResult, ToBillRow } from './api';
-import { ChargeInfo, ChargeResultModal, chargeFromRecord } from './ChargeResult';
+import { ChargeInfo, ChargeResultModal, chargeFromRecord, chargeStatusLabel } from './ChargeResult';
 import { MonthNav, SettleDialog } from './common';
 
 /** Situação das faturas emitidas, no botão único de filtros. */
@@ -291,7 +291,7 @@ function IssuedBills({ openId, onOpen, onCloseDetail }: { openId: string | null;
           { key: 'paid', header: 'Pagamento', width: COLUMN_WIDTH.date, render: (b) => (b.paidAt ? date(b.paidAt) : '—') },
           { key: 'client', header: 'Cliente', render: (b) => b.client.name },
           { key: 'value', header: 'Valor', width: COLUMN_WIDTH.money, align: 'right', render: (b) => <>{formatBRL(b.netValue)}{b.netValue !== b.grossValue && <Sub>bruto {formatBRL(b.grossValue)}</Sub>}</> },
-          { key: 'status', header: 'Situação', width: COLUMN_WIDTH.status, render: (b) => <span className="row" style={{ gap: 'var(--space-2)' }}><Badge tone={STATUS_TONE[b.status] ?? 'neutral'}>{BILL_STATUS_LABEL[b.status]}</Badge>{b.chargeStatus && <Badge tone="info">Cobrança: {b.chargeStatus}</Badge>}</span> },
+          { key: 'status', header: 'Situação', width: COLUMN_WIDTH.status, render: (b) => <span className="row" style={{ gap: 'var(--space-2)' }}><Badge tone={STATUS_TONE[b.status] ?? 'neutral'}>{BILL_STATUS_LABEL[b.status]}</Badge>{b.chargeStatus && <Badge tone="info">Cobrança: {chargeStatusLabel(b.chargeStatus)}</Badge>}</span> },
         ]}
         empty={<EmptyState compact illustration="invoice" title="Nenhuma fatura emitida neste mês" description="Gere faturas a partir da aba A faturar." />}
       />

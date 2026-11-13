@@ -2,7 +2,7 @@ import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Banner, Button, FileDrop, Modal, Textarea, Field, useToast } from '@orvya/ui';
-import { api, errorMessage } from '@/lib/api';
+import { api, ApiError, errorMessage } from '@/lib/api';
 
 const TEMPLATE = 'nome,tipo,cliente,cpf_cnpj,email,telefone\nMaria Souza,PF,sim,123.456.789-09,maria@exemplo.com.br,(11) 98888-7777\nEmpresa Exemplo Ltda.,PJ,não,,contato@exemplo.com.br,(11) 3333-4444\n';
 
@@ -35,7 +35,8 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
       else if (r.created) toast.warning(`${r.created} contato(s) importado(s). ${rejectedLines} linha(s) não importada(s).`, { id, description: 'Corrija as linhas rejeitadas e reimporte.' });
       else toast.error(`Nenhum contato foi importado. ${rejectedLines} linha(s) rejeitada(s).`, { id, description: 'Corrija as linhas rejeitadas e reimporte.' });
     },
-    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+    // A planilha recusada inteira (cabeçalho, linhas demais, aspas abertas) traz o motivo no campo `file`.
+    onError: (e, _v, id) => toast.error(e instanceof ApiError ? e.fieldErrors.file ?? errorMessage(e) : errorMessage(e), { id }),
   });
   const editor = useEditorGuard({ files: files.map(file => file.name), rejected }, m.isPending);
   const requestClose = () => editor.close(onClose);

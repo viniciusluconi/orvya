@@ -17,7 +17,7 @@ function CopyLine({ value, label }: { value: string; label: string }) {
 }
 
 /** Situação do provedor em português; códigos de remoção não estão no mapa compartilhado. */
-const chargeStatusLabel = (status: string) => CHARGE_STATUS_LABEL[status] ?? ({ CANCELED: 'Cancelada', DELETED: 'Removida' } as Record<string, string>)[status] ?? status;
+export const chargeStatusLabel = (status: string) => CHARGE_STATUS_LABEL[status] ?? ({ CANCELED: 'Cancelada', DELETED: 'Removida' } as Record<string, string>)[status] ?? status;
 
 /** Dados de uma cobrança (boleto/PIX) já emitida no provedor da conta. */
 export function ChargeInfo({ c }: { c: Pick<ChargeResult, 'invoiceUrl' | 'bankSlipUrl' | 'identificationField' | 'pix' | 'status'> }) {

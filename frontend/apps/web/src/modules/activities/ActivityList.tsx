@@ -19,10 +19,12 @@ import { cn } from '@orvya/ui/lib/utils';
 
 /** Concluir e prioridade usam uma área de 28 px. */
 const control = 'size-7 rounded-full p-0';
-/** Concluir usa fundo cinza padrão, com borda e ícone verdes no hover/foco. */
-const completionHover = 'border-neutral-600 dark:border-neutral-400 hover:bg-action-hover hover:border-green-600 focus-visible:bg-action-hover focus-visible:border-green-600 dark:hover:bg-action-hover dark:focus-visible:bg-action-hover';
-/** Reabrir: borda e ícone cinza médio; hover/foco em azul primário sobre o fundo padrão. */
-const reopenHover = 'border-neutral-500 text-neutral-500 hover:bg-action-hover hover:border-primary-action focus-visible:bg-action-hover focus-visible:border-primary-action dark:hover:bg-action-hover dark:focus-visible:bg-action-hover';
+/**
+ * Concluir: o círculo do tamanho da estrela de prioridade ao lado (ícone de 20 px), sem check dentro. No hover e no foco
+ * aparece um quadrado de 24 px com cantos de 6 px e fundo cinza claro, sem borda, pouco maior que o círculo, e o círculo
+ * fica verde; reabrir mostra o ícone, que fica azul (as cores do hover vêm do CSS de `.completion-action`).
+ */
+const completionBox = 'size-6 rounded-sm border-transparent bg-transparent p-0 hover:bg-action-hover focus-visible:bg-action-hover dark:hover:bg-action-hover dark:focus-visible:bg-action-hover';
 const textSmBold = 'text-sm font-normal text-muted-foreground max-md:col-start-2';
 /** Esconde os participantes quando as ações aparecem por cima (ou ao lado, em telas pequenas e de toque). */
 const avatarsUnderActions = 'transition-opacity duration-200 group-hover/row:pointer-events-none group-hover/row:opacity-0 group-focus-within/row:pointer-events-none group-focus-within/row:opacity-0 max-md:hidden pointer-coarse:hidden [@media(hover:none)]:hidden';
@@ -101,17 +103,17 @@ export function ActivityList({ items, onOpen, plain, borderless }: { items: Acti
     const isRecord = a.type === 'RECORD';
     return (
       <li key={a.id} data-completion={completion?.phase} aria-busy={!!completion || undefined} style={completion ? { '--completion-row-height': `${completion.height}px` } as CSSProperties : undefined} className={cn('group/row grid min-h-[var(--size-table-row-h)] grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 border-b border-border px-2 py-3 focus-within:bg-list-hover hover:bg-list-hover md:grid-cols-[auto_minmax(0,1fr)_100px_140px] md:gap-2 md:py-2 min-[1101px]:grid-cols-[auto_minmax(0,1fr)_130px_160px]', completion && 'activity-completing', reopening && 'activity-reopening', completion?.phase === 'leaving' && 'activity-leaving', borderless && 'border-b-0', !completion && returningActivities.has(a.id) && 'activity-returning')}>
-        <div className="flex items-center gap-0.5 max-md:self-start">
+        <div className="flex items-center gap-1 max-md:self-start">
           {isRecord ? (
             <>
-              <span className={cn(control, 'inline-flex items-center justify-center text-muted-foreground')}><Icon name="description" size="md" aria-hidden /></span>
+              <span className="inline-flex size-6 items-center justify-center text-muted-foreground"><Icon name="description" size="md" aria-hidden /></span>
               <span aria-hidden className={cn(control, 'invisible inline-flex items-center justify-center')}><PriorityFlag value={0} className="size-5" /></span>
             </>
           ) : (<>
-          <IconButton label={completionLabel} data-completion-action={showReopen ? 'reopen' : 'complete'} variant="ghost" size="icon-sm" className={cn(control, 'size-5', showReopen ? reopenHover : completionHover, 'completion-action cursor-pointer', completion && 'disabled:opacity-100')} aria-pressed={checked} disabled={!perm.canComplete || act.isPending} onClick={(event) => { void transitionActivity(a, event.currentTarget.closest('li')?.getBoundingClientRect().height ?? 56); }}>
+          <IconButton label={completionLabel} data-completion-action={showReopen ? 'reopen' : 'complete'} variant="ghost" size="icon-sm" className={cn(completionBox, 'completion-action cursor-pointer', completion && 'disabled:opacity-100')} aria-pressed={checked} disabled={!perm.canComplete || act.isPending} onClick={(event) => { void transitionActivity(a, event.currentTarget.closest('li')?.getBoundingClientRect().height ?? 56); }}>
             {showReopen
-              ? <Icon name="restart_alt" className="size-3.5! self-center text-neutral-500" data-activity-completion="" />
-              : <Icon name="done_outline" className={cn('size-3.5! self-center', !completion && 'opacity-0 group-hover/button:opacity-100 group-focus-visible/button:opacity-100')} data-activity-completion="" />}
+              ? <Icon name="restart_alt" className="size-5! self-center text-neutral-500" data-activity-completion="" />
+              : <Icon name="radio_button_unchecked" className={cn('size-5! self-center', checked ? 'text-success' : 'text-neutral-500')} data-activity-completion="" />}
           </IconButton>
           <Dropdown
             items={PRIORITY_LEVELS.map((level) => ({

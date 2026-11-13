@@ -210,3 +210,25 @@ it('edita os anexos imediatamente sem salvar ou perder as observações da ativi
   fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
   await waitFor(() => expect(put).toHaveBeenCalledWith('/activities/task-files?scope=this', expect.objectContaining({ description: 'Observações ainda não salvas' }), { 'If-Match': '7' }));
 });
+
+it('o quadro do CRM tem a opção "Nenhum", que tira do CRM a atividade que entrou no quadro padrão', async () => {
+  const get = vi.mocked(api.get).getMockImplementation()!;
+  vi.mocked(api.get).mockImplementation(async (url, ...rest) => url === '/kanban/boards'
+    ? [{ id: 'board', name: 'CRM padrão', columns: [{ id: 'todo', name: 'A Fazer', mapsToStatus: 'OPEN' }, { id: 'done', name: 'Concluído', mapsToStatus: 'DONE' }] }] as never
+    : get(url, ...rest));
+  open('TASK');
+  const title = screen.getByRole('combobox', { name: 'Título da tarefa' });
+  await waitFor(() => expect((title as HTMLSelectElement).disabled).toBe(false));
+  fireEvent.click(title);
+  fireEvent.click(screen.getByRole('option', { name: 'Título cadastrado' }));
+  // A atividade nova entra em "A Fazer" do quadro padrão.
+  const board = screen.getByRole('combobox', { name: 'Quadro do CRM' }) as HTMLInputElement;
+  await waitFor(() => expect(board.value).toBe('CRM padrão'));
+  fireEvent.click(board);
+  fireEvent.click(screen.getByRole('option', { name: 'Nenhum' }));
+  // Sem quadro, o campo volta a mostrar "Nenhum" como marcador.
+  await waitFor(() => expect(board.value).toBe(''));
+  expect(board.placeholder).toBe('Nenhum');
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith('/activities', expect.objectContaining({ kanbanBoardId: null, kanbanColumnId: null })));
+});

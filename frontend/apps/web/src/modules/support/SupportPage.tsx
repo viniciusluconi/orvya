@@ -47,6 +47,13 @@ export default function SupportPage() {
             <h2 id="support-hero" className="m-0 font-heading text-xl font-semibold">Olá, {firstName}! Como podemos ajudar?</h2>
           </section>
 
+          <Card
+            title="Central de ajuda"
+            action={<Button iconRight={<Icon name="arrow_forward" />} onClick={() => navigate('/ajuda')}>Abrir a central de ajuda</Button>}
+          >
+            <p className="m-0 text-sm text-muted-foreground">Guias passo a passo de todas as funcionalidades do Orvya, com busca por assunto, problemas comuns e as mensagens que aparecem na tela.</p>
+          </Card>
+
           <section aria-labelledby="support-guides" className="flex flex-col gap-3">
             <h2 id="support-guides" className="m-0 text-base font-semibold">Comece por aqui</h2>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
