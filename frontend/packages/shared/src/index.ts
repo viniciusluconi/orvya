@@ -14,4 +14,5 @@ export * from './documentVariables';
 export * from './notices';
 export * from './court-hearings';
 export * from './planPricing';
+export * from './planFunctions';
 export * from './uploads';

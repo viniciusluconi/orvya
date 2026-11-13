@@ -7,9 +7,9 @@ use App\Core\Errors\Errors;
 use App\Core\Http\Attributes\HttpCode;
 use App\Core\Http\Attributes\RequireOffice;
 use App\Core\Http\Controller;
+use App\Core\Services\FeatureAccess;
 use App\Core\Shared\Schemas\Auth;
 use App\Core\Support\Js;
-use App\Models\FeatureFlag;
 use Illuminate\Http\Request;
 
 /** Busca automática de processos e monitoramento (monitors.controller.ts). */
@@ -17,15 +17,10 @@ class MonitorsController extends Controller
 {
     public function __construct(private MonitorsService $svc) {}
 
+    /** Mesma resolução de /auth/me (FeatureAccess): exceção do escritório; sem ela, a chave global e o plano. */
     private function ensureFlag(): void
     {
-        $tenantId = Ctx::tenantId();
-        $flag = FeatureFlag::admin()->find('lawsuitSearch');
-        if (! $flag) {
-            return;
-        }
-        $overrides = is_array($flag->tenantOverrides) ? $flag->tenantOverrides : [];
-        if (! (array_key_exists($tenantId, $overrides) ? Js::truthy($overrides[$tenantId]) : $flag->enabledGlobal)) {
+        if (! FeatureAccess::enabled('lawsuitSearch', Ctx::tenantId())) {
             throw Errors::forbidden('A busca automática de processos está desativada para o seu escritório.', 'FEATURE_DISABLED');
         }
     }

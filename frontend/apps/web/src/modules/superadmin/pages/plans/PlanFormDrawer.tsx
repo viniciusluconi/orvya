@@ -1,12 +1,11 @@
 import { FormErrorSummary } from '@orvya/ui';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import { useDraftGuard, Modal } from '@orvya/ui';
-import { crmText } from '@/lib/crm';
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Controller, useFieldArray, useForm, type FieldPath } from 'react-hook-form';
-import { Icon, AddLink, Button, Card, Checkbox, Disclosure, Field, FormRow, IconButton, MoneyInput, Select, Skeleton, Textarea, TextInput, useToast } from '@orvya/ui';
+import { Icon, AddLink, Button, Card, Disclosure, Field, FormRow, IconButton, MoneyInput, Select, Skeleton, Textarea, TextInput, useToast } from '@orvya/ui';
 import { ADDON_LABEL, ADDON_TYPES, planInputSchema, effectivePlanPromo } from '@orvya/shared';
 import { api, ApiError } from '@/lib/api';
 import { money } from '@/lib/format';
@@ -14,6 +13,7 @@ import { applyApiErrors } from '@/lib/forms';
 import { ErrorCard, useOperationToast, useSaPerms, type OperationTracking } from '../../ui';
 import { annualInfo, type PlanAdmin } from '../../billing/shared';
 import { officePath } from '../../paths';
+import { PlanFunctionsField } from './PlanFunctions';
 
 // Formulário de plano — doc 05 §4.5.
 
@@ -126,7 +126,6 @@ export function PlanFormDrawer({ planId, onClose, onCreated }: { planId: string;
     },
     onError: (e, _v, toastId) => applyApiErrors(e, null, toast, toastId),
   });
-  const flags = useQuery({ queryKey: ['sa', 'options', 'flags'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<{ key: string; description: string | null }[]>('/superadmin/options/feature-flags', undefined, { signal }) });
   const form = useForm<FormValues>({ defaultValues: EMPTY });
   const { register, control, handleSubmit, reset, setError, clearErrors, formState, watch } = form;
   const addons = useFieldArray({ control, name: 'addons' });
@@ -192,14 +191,6 @@ export function PlanFormDrawer({ planId, onClose, onCreated }: { planId: string;
     if (plan.data && plan.data.subscribers > 0 && priceKey(plan.data.prices) !== priceKey(toPayload(v).prices as any)) setPriceReview(structuredClone(v));
     else void run(() => save.mutateAsync({ v, applyPriceToExisting: false }).catch(() => undefined));
   };
-
-  const featureKeys = useMemo(() => {
-    const keys = new Map<string, string | null>([['calculations', 'Cálculos de débitos, juros e correção monetária']]);
-    for (const f of flags.data ?? []) if (['calculations', 'financial', 'documents'].includes(f.key)) keys.set(f.key, f.description);
-    for (const k of Object.keys(watch('features') ?? {})) if (!keys.has(k)) keys.set(k, null);
-    return [...keys.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [flags.data, plan.data]);
 
   const close = () => { if (!save.isPending) void draft.close(onClose); };
   const shell = (body: React.ReactNode, footer?: React.ReactNode) => (
@@ -350,37 +341,7 @@ export function PlanFormDrawer({ planId, onClose, onCreated }: { planId: string;
           </div>
         </Card>
       </Disclosure>
-      <Card title="Recursos incluídos" meta="Recursos disponíveis aos escritórios que contratam este plano.">
-          {flags.isError ? (
-            <ErrorCard error={flags.error} onRetry={flags.refetch} />
-          ) : flags.isLoading ? (
-            <Skeleton count={4} />
-          ) : (
-            <Controller
-              control={control}
-              name="features"
-              render={({ field }) => (
-                <div className="stack-sm">
-                  {featureKeys.length === 0 && <p className="muted">Nenhum recurso cadastrado.</p>}
-                  {featureKeys.map(([key, desc]) => (
-                    <Checkbox
-                      key={key}
-                      disabled={ro}
-                      checked={!!field.value?.[key]}
-                      onCheckedChange={(checked) => field.onChange({ ...(field.value ?? {}), [key]: (checked === true) })}
-                      label={
-                        <span>
-                          <strong>{{ calculations: 'Cálculos', financial: 'Gestão financeira', documents: 'Documentos' }[key] ?? crmText(key.replace(/[._]/g, ' '))}</strong>
-                          {desc ? ` — ${crmText(desc)}` : ''}
-                        </span>
-                      }
-                    />
-                  ))}
-                </div>
-              )}
-            />
-          )}
-      </Card>
+      <Controller control={control} name="features" render={({ field }) => <PlanFunctionsField value={field.value ?? {}} onChange={field.onChange} disabled={ro} />} />
 
       <Modal open={!!priceReview} title="Revisar alteração de preço" onClose={() => setPriceReview(null)} footer={<>
         <Button variant="outline" onClick={() => setPriceReview(null)}>Cancelar</Button>

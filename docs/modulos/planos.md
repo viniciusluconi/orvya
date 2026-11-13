@@ -62,6 +62,44 @@ O controller de aquisição tem 8 rotas. O inventário lista 4 porque não captu
 
 `tests/Feature/PlanosFixtures.php` contém as fixtures e o gateway simulado com falha programada (`FalhaSimulatedGateway`, `AsaasServiceComFalha`). Eles substituem os `vi.spyOn(SimulatedAsaasGateway.prototype, ...)` do original e só são usados nos testes.
 
+## Catálogo inicial (orvya.net/planos)
+
+Decisão do responsável pelo projeto (12/11/2026): todo banco novo (desenvolvimento, testes e instalação de produção) recebe exatamente os planos publicados em `orvya.net/planos` (o site lê `orvya.net/planos.json`), mais o plano **Interno** do primeiro administrador e do seu escritório. O catálogo fica em `GlobalSeeder::PLANS` e só entra num banco sem planos; depois disso pertence ao Super Admin.
+
+| Código | Nome | Usuários | Espaço | Processos monitorados | Nomes de publicação | Mensal | Anual | Público |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `ESSENCIAL` | Essencial | 1 | 5 GB | 150 | 1 | R$ 119,00 | R$ 1.428,00 | sim |
+| `PROFISSIONAL` | Profissional ("MAIS ESCOLHIDO") | 3 | 10 GB | 400 | 2 | R$ 219,00 | R$ 2.628,00 | sim |
+| `BUSINESS` | Business | 10 | 15 GB | 1.500 | 5 | R$ 419,00 | R$ 5.028,00 | sim |
+| `ENTERPRISE` | Enterprise | 20 | 30 GB | 3.000 | 10 | R$ 1.098,00 | R$ 13.176,00 | sim |
+| `INTERNO` | Interno | 30 | 75 GB | 3.000 | 15 | R$ 1.989,00 | R$ 21.468,00 | não |
+
+- Os quatro planos do site vêm com o público-alvo, o destaque, os 7 dias de avaliação, os recursos e a promoção da Black November publicados (20% no mensal e 50% no anual, até 30/11/2026 às 23h59 de Brasília, `promoEndsAt` 2026-12-01T03:00Z). Vencida a data, a promoção deixa de valer sozinha; o Super Admin pode limpá-la em Planos. Os planos do site não têm add-ons.
+- Recursos: só o Essencial marca `financial` e `billing`, como no `planos.json`. Aqui `financial` sem marcação conta como não incluído, o que hoje só mostra o aviso de "Módulo exclusivo dos planos pagos" nas abas avançadas do Financeiro durante a avaliação. `signatures` e `whatsapp` (e os campos `maxSignatureSends`, `whatsappEnabled`) ficam fora: foram descontinuados ([descontinuados](descontinuados.md)).
+- O Interno repete os limites, recursos, preços, avaliação e o add-on de usuário extra do antigo VIP 3K, que o escritório "Orvya Digital" usava, e fica fora do catálogo público (`isPublic: false`): não aparece em `/plans`, no cadastro nem na troca de plano pelo escritório. A instalação (`/install`) já sugere o Interno para o primeiro escritório; o seed de desenvolvimento usa o Interno no "Silva & Associados" (o escritório do Super Admin) e o Profissional na avaliação do "Oliveira Advocacia".
+- A avaliação do cadastro usa o Profissional (`signup.trialPlanCode`, também o padrão de `CommercialOffer::DEFAULT_TRIAL_PLAN_CODE` quando a configuração falta), com os 7 dias do plano.
+- `orvya:test-db` cria num `orvya_test` antigo os planos do catálogo que faltarem e aponta a avaliação para o Profissional; os testes usam os planos pelo código (o Interno como escritório cortesia padrão das fixtures).
+
+## Funções por plano e teste grátis (Super Admin)
+
+Decisão do responsável pelo projeto (12/11/2026): as funções disponíveis em cada plano são escolhidas no Super Admin
+(Planos › **Funções**, e o card **Funções do plano** na gaveta), numa lista curta e agrupada (`PLAN_FUNCTION_GROUPS` em
+`packages/shared/src/planFunctions.ts`). A marcação continua em `Plan.features` (`PATCH /superadmin/plans/:id` com
+`features`); as chaves fora da lista (`billing`, `customerPortal`, `onboarding`) são preservadas ao salvar.
+
+- **Direitos do plano** (`financial`, `calculations`, `documents`): como antes, valem direto do plano; sem marcação,
+  `calculations` e `documents` ficam incluídos e `financial` não.
+- **Módulos** (`lawsuitSearch`, `publications`, `kanban`, `workflows`, `odsign`): `Core\Services\FeatureAccess` decide
+  em `/auth/me`, na API do ODSign, na busca automática de processos e no Super Admin — a exceção do escritório
+  (Funcionalidades) vale quando existe; sem ela, o módulo precisa estar ligado na chave global (sem chave cadastrada,
+  ligado) e não pode estar marcado `false` no plano. O plano só tira módulos: não liga o que está desligado para
+  todos. Antes, a marcação do plano não entrava nessa decisão; o catálogo inicial só marca `true`, então nada muda
+  para os planos existentes até alguém tirar uma função.
+- **Teste grátis:** `POST /superadmin/tenants/:id/trial-extension` (`days` de 1 a 90) estende o teste em andamento (soma
+  ao fim atual) ou renova o encerrado — em teste com a data vencida (somente leitura) ou suspenso por fim do teste —
+  contando a partir de agora e devolvendo o escritório ao teste. A assinatura em teste acompanha a nova data
+  (`currentPeriodEnd`), e o e-mail `trial-extended` diz se o teste foi estendido ou renovado.
+
 ## Checkout dentro do Orvya (cartão, Pix e boleto)
 
 Decisão do responsável pelo projeto (12/11/2026): a contratação acontece numa página só (`/app/plan/checkout`), no padrão dos checkouts de SaaS, e nenhuma forma de pagamento leva para a página do Asaas. A tela tem os dados de cobrança (resumidos quando completos, com "Alterar"), a escolha entre cartão, Pix e boleto em blocos, o botão de pagar e o resumo do pedido com o ciclo, a economia do anual em relação ao mensal, o total de hoje, a renovação e o que o plano inclui.

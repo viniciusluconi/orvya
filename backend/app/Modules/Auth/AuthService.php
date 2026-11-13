@@ -9,6 +9,7 @@ use App\Core\Errors\Errors;
 use App\Core\Http\Controller;
 use App\Core\Http\ResponseCookies;
 use App\Core\Services\AuditService;
+use App\Core\Services\FeatureAccess;
 use App\Core\Services\MailService;
 use App\Core\Services\MailTemplates;
 use App\Core\Services\RateLimitService;
@@ -31,6 +32,7 @@ use App\Models\Session;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\UserPreference;
+use App\Modules\Plans\CommercialOffer;
 use App\Modules\Subscription\BillingUtil;
 use App\Modules\Tenants\PlanLimitsService;
 use App\Modules\Tenants\TenantProvisioningService;
@@ -476,10 +478,17 @@ class AuthService
             ];
             $plan = $this->limits->summaries([$office])[$office->id];
         }
+        // Exceção do escritório; sem ela, a chave global e o plano (FeatureAccess). Módulo sem chave cadastrada só sai
+        // quando o plano o tira: ausente, a SPA trata como ligado.
+        $planFeatures = (array) ($office?->subscription?->plan?->features ?? []);
         $features = [];
         foreach ($flags as $flag) {
-            $overrides = is_array($flag->tenantOverrides) ? $flag->tenantOverrides : [];
-            $features[$flag->key] = $c->tenantId && array_key_exists($c->tenantId, $overrides) ? $overrides[$c->tenantId] : $flag->enabledGlobal;
+            $features[$flag->key] = FeatureAccess::resolve($flag->key, $flag, $c->tenantId, $planFeatures);
+        }
+        foreach (FeatureAccess::PLAN_MODULES as $key) {
+            if (! array_key_exists($key, $features) && FeatureAccess::excludedByPlan($key, $planFeatures)) {
+                $features[$key] = false;
+            }
         }
         // ODSign: ligado sem chave cadastrada. A chave sai sempre, e a SPA só mostra o módulo quando ela vem `true`
         // (uma API anterior ao módulo não a envia).
@@ -1212,7 +1221,7 @@ class AuthService
      */
     private function provisionOffice(array $input, ?string $claimedUserId = null): array
     {
-        $planCode = $this->settings->get('signup.trialPlanCode', 'VIP');
+        $planCode = $this->settings->get('signup.trialPlanCode', CommercialOffer::DEFAULT_TRIAL_PLAN_CODE);
         if ($claimedUserId) {
             $user = User::admin()->findOrFail($claimedUserId);
             $user->update($input['user']);

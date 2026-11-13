@@ -90,7 +90,8 @@ class OverviewService
 
     public function flagOptions(): mixed
     {
-        return FeatureFlag::admin()->orderBy('key', 'asc')->get(['key', 'description']);
+        // `enabledGlobal`: Planos › Funções avisa quando o módulo está desligado para todos (o plano não o liga).
+        return FeatureFlag::admin()->orderBy('key', 'asc')->get(['key', 'description', 'enabledGlobal']);
     }
 
     public function tenantOptions(?string $q = null): array

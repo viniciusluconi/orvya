@@ -9,8 +9,7 @@ use App\Core\Http\Attributes\HttpCode;
 use App\Core\Http\Attributes\RequireOffice;
 use App\Core\Http\Controller;
 use App\Core\Http\UploadFile;
-use App\Core\Support\Js;
-use App\Models\FeatureFlag;
+use App\Core\Services\FeatureAccess;
 use Illuminate\Http\Request;
 
 /**
@@ -21,16 +20,10 @@ class OdsignController extends Controller
 {
     public function __construct(private OdsignConnectionService $connections, private OdsignEnvelopesService $envelopes) {}
 
-    /** Mesma resolução de /auth/me: exceção do escritório e, sem ela, o padrão global; sem chave, ligada. */
+    /** Mesma resolução de /auth/me (FeatureAccess): exceção do escritório; sem ela, a chave global e o plano. */
     private function ensureEnabled(): void
     {
-        $flag = FeatureFlag::admin()->find('odsign');
-        if (! $flag) {
-            return;
-        }
-        $tenantId = Ctx::tenantId();
-        $overrides = is_array($flag->tenantOverrides) ? $flag->tenantOverrides : [];
-        if (! (array_key_exists($tenantId, $overrides) ? Js::truthy($overrides[$tenantId]) : $flag->enabledGlobal)) {
+        if (! FeatureAccess::enabled('odsign', Ctx::tenantId())) {
             throw Errors::forbidden('A integração com o ODSign está desativada para o seu escritório.', 'FEATURE_DISABLED');
         }
     }

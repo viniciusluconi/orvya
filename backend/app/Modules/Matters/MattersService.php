@@ -11,6 +11,7 @@ use App\Core\Jobs\JobHandle;
 use App\Core\Jobs\JobsService;
 use App\Core\Services\AuditService;
 use App\Core\Services\EventsService;
+use App\Core\Services\FeatureAccess;
 use App\Core\Shared\Dates;
 use App\Core\Shared\Enums;
 use App\Core\Shared\Matters;
@@ -26,7 +27,6 @@ use App\Models\Court;
 use App\Models\Demand;
 use App\Models\Document;
 use App\Models\Expense;
-use App\Models\FeatureFlag;
 use App\Models\FinancialEntry;
 use App\Models\Honorary;
 use App\Models\InstallationState;
@@ -80,16 +80,10 @@ class MattersService
         }
     }
 
-    /** Feature flag efetiva para o escritório (override por escritório > global), como em `core/features.ts`. */
+    /** Módulo ligado para o escritório: exceção do escritório; sem ela, a chave global e o plano (FeatureAccess). */
     private function featureOn(string $key, string $tenantId): bool
     {
-        $flag = FeatureFlag::admin()->find($key);
-        if (! $flag) {
-            return true;
-        }
-        $overrides = is_array($flag->tenantOverrides) ? $flag->tenantOverrides : [];
-
-        return array_key_exists($tenantId, $overrides) ? Js::truthy($overrides[$tenantId]) : $flag->enabledGlobal;
+        return FeatureAccess::enabled($key, $tenantId);
     }
 
     /** Valor da capa com duas casas, como `new Prisma.Decimal(v).toFixed(2)`. Valores inválidos da fonte não são preenchidos. */

@@ -8,6 +8,7 @@ use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
 use App\Core\Jobs\JobsService;
 use App\Core\Services\AuditService;
+use App\Core\Services\FeatureAccess;
 use App\Core\Services\GoogleOidcService;
 use App\Core\Services\MailService;
 use App\Core\Services\MailTemplates;
@@ -26,13 +27,13 @@ use App\Models\FeatureFlag;
 use App\Models\FinancialAccount;
 use App\Models\GlobalSetting;
 use App\Models\Plan;
-use App\Models\Subscription;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\WebhookEvent;
 use App\Modules\Asaas\AsaasClient;
 use App\Modules\Asaas\AsaasService;
 use App\Modules\Charges\ChargeProviderRegistry;
+use App\Modules\Plans\CommercialOffer;
 use App\Modules\Subscription\BillingUtil;
 use App\Modules\Subscription\TenantLifecycleService;
 use Illuminate\Support\Carbon;
@@ -93,7 +94,7 @@ class PlatformConfigService
     {
         return [
             'app.general' => ['schema' => Z::object(['platformName' => Z::string()->trim()->min(1)->max(60), 'appUrl' => self::url(), 'supportEmail' => Z::string()->email('E-mail inválido.')->optional()->nullable()->or(self::blank()), 'helpCenterUrl' => self::optUrl(), 'timezone' => Z::string()->default('America/Sao_Paulo')]), 'defaults' => ['platformName' => 'Orvya', 'supportEmail' => null, 'helpCenterUrl' => null, 'timezone' => 'America/Sao_Paulo']],
-            'signup' => ['schema' => Z::object(['enabled' => Z::boolean(), 'trialPlanCode' => Z::string()->min(1), 'trialDays' => Z::coerceNumber()->int()->min(1)->max(365)->optional(), 'trialEnabled' => Z::boolean()->optional(), 'trialFallbackPlanCode' => Z::string()->nullable()->optional()]), 'defaults' => ['enabled' => false, 'trialPlanCode' => 'VIP', 'trialDays' => 10]],
+            'signup' => ['schema' => Z::object(['enabled' => Z::boolean(), 'trialPlanCode' => Z::string()->min(1), 'trialDays' => Z::coerceNumber()->int()->min(1)->max(365)->optional(), 'trialEnabled' => Z::boolean()->optional(), 'trialFallbackPlanCode' => Z::string()->nullable()->optional()]), 'defaults' => ['enabled' => false, 'trialPlanCode' => CommercialOffer::DEFAULT_TRIAL_PLAN_CODE, 'trialDays' => 10]],
             'support.links' => ['schema' => Z::object(['helpCenter' => self::optUrl(), 'suggestions' => self::optUrl(), 'videos' => Z::array(Z::object(['title' => Z::string()->trim()->min(1), 'url' => self::url()]))->default([])])->passthrough(), 'defaults' => ['helpCenter' => null, 'suggestions' => null, 'videos' => []]],
             'billing.general' => ['schema' => Z::object(['firstDueDays' => Z::coerceNumber()->int()->min(0)->max(30), 'minProrationValue' => Z::coerceNumber()->min(0), 'trialFallbackPlanCode' => Z::string()->nullable()->optional(), 'sendInvoiceEmails' => Z::boolean(), 'asaasNotifyPayer' => Z::boolean(), 'fine' => Z::coerceNumber()->min(0)->max(10), 'interest' => Z::coerceNumber()->min(0)->max(10)])->passthrough(), 'defaults' => ['firstDueDays' => 1, 'minProrationValue' => 5, 'trialFallbackPlanCode' => null, 'sendInvoiceEmails' => true, 'asaasNotifyPayer' => false, 'fine' => 2, 'interest' => 1]],
             'billing.webhookIps' => ['schema' => Z::object(['asaas' => Z::array(self::cidr())->max(100)->default([]), 'efi' => Z::array(self::cidr())->max(100)->default([])]), 'defaults' => ['asaas' => [], 'efi' => []]],
@@ -136,7 +137,7 @@ class PlatformConfigService
             $days = $this->row('signup.trialDays');
             $trialEnabled = $this->row('signup.trialEnabled');
             $billing = (array) ($this->row('billing.general')?->value ?? []);
-            $code = $plan?->value ?? 'VIP';
+            $code = $plan?->value ?? CommercialOffer::DEFAULT_TRIAL_PLAN_CODE;
 
             return ['value' => ['enabled' => $en?->value ?? false, 'trialPlanCode' => $code, 'trialEnabled' => $trialEnabled?->value ?? true, 'trialFallbackPlanCode' => $billing['trialFallbackPlanCode'] ?? null, 'trialDays' => $days?->value ?? Plan::admin()->where('code', $code)->value('trialDays') ?? 10], 'source' => $en || $plan ? 'db' : 'default', 'updatedAt' => $en?->updatedAt, 'updatedBy' => $en?->updatedBy];
         }
@@ -940,18 +941,9 @@ class PlatformConfigService
     }
 
     /** Resolução: override do escritório → plano → global. */
+    /** Mesma resolução do aplicativo (FeatureAccess): exceção do escritório; sem ela, a chave global e o plano. */
     public function isEnabled(string $tenantId, string $key): bool
     {
-        $f = FeatureFlag::admin()->where('key', $key)->first();
-        $ov = (array) ($f?->tenantOverrides ?? []);
-        if (array_key_exists($tenantId, $ov)) {
-            return (bool) $ov[$tenantId];
-        }
-        $features = (array) (Subscription::admin()->with('plan:id,features')->where('tenantId', $tenantId)->first()?->plan?->features ?? []);
-        if (array_key_exists($key, $features)) {
-            return (bool) $features[$key];
-        }
-
-        return (bool) ($f?->enabledGlobal ?? false);
+        return FeatureAccess::enabled($key, $tenantId);
     }
 }
