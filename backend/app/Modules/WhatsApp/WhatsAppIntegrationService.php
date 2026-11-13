@@ -38,6 +38,24 @@ class WhatsAppIntegrationService
         return $last4 ? '••••'.$last4 : null;
     }
 
+    /**
+     * Falta registrar o número na Cloud API (POST /{número}/register com o PIN): verificado, mas sem o registro a Meta
+     * não entrega ao Orvya as mensagens enviadas para ele nem aceita os envios (situação PENDING, erro 141000 na saúde).
+     * A Meta só informa `platform_type` CLOUD_API depois do registro; sem o campo, vale a situação. Banido, excluído ou
+     * migrado para outra conta não se resolve registrando.
+     *
+     * @param  array<string, mixed>  $n  número como a Meta devolve
+     */
+    public static function needsRegistration(array $n): bool
+    {
+        $status = $n['status'] ?? null;
+        if (in_array($status, ['BANNED', 'DELETED', 'MIGRATED'], true)) {
+            return false;
+        }
+
+        return is_string($n['platform_type'] ?? null) ? $n['platform_type'] !== 'CLOUD_API' : $status !== 'CONNECTED';
+    }
+
     /** @return array<string, mixed> configuração para a aba Conexão (segredos só mascarados) */
     public function get(): array
     {
@@ -189,7 +207,12 @@ class WhatsAppIntegrationService
             $status = is_string($number['status'] ?? null) ? $number['status'] : '';
             $detail = 'Conectado: '.(is_string($snapshot['waba']['name'] ?? null) ? $snapshot['waba']['name'] : 'conta WhatsApp Business').' · '
                 .trim(((string) ($number['verified_name'] ?? '')).' '.((string) ($number['display_phone_number'] ?? '')))
-                .($status !== '' && $status !== 'CONNECTED' ? " (situação do número: {$status})" : '').'.';
+                .match (true) {
+                    // As credenciais valem; sem o registro, nada chega ao Atendimento.
+                    self::needsRegistration($number) => '. Falta registrar o número na Cloud API (Visão geral › Registrar): sem isso, as mensagens não chegam ao Atendimento',
+                    $status !== '' && $status !== 'CONNECTED' => " (situação do número: {$status})",
+                    default => '',
+                }.'.';
             $result = ['ok' => true, 'detail' => $detail];
         } catch (MetaApiException $e) {
             $result = ['ok' => false, 'error' => $client->hide($e->getMessage())];
@@ -255,6 +278,7 @@ class WhatsAppIntegrationService
             'accountMode' => $n['account_mode'] ?? null,
             'healthStatus' => is_array($n['health_status'] ?? null) ? ($n['health_status']['can_send_message'] ?? null) : null,
             'webhookOverride' => is_array($n['webhook_configuration'] ?? null) ? ($n['webhook_configuration']['phone_number'] ?? $n['webhook_configuration']['override_callback_uri'] ?? null) : null,
+            'needsRegistration' => self::needsRegistration($n),
             'inUse' => (string) ($n['id'] ?? '') === (string) $using,
         ], array_values(array_filter((array) ($snapshot['numbers'] ?? []), 'is_array')));
         $waba = is_array($snapshot['waba'] ?? null) ? $snapshot['waba'] : null;
@@ -310,7 +334,7 @@ class WhatsAppIntegrationService
             'steps' => [
                 'credentials' => $this->settings->configured(),
                 'tested' => (bool) (($this->globals->get(WhatsAppSettings::LAST_TEST)['ok'] ?? false)),
-                'connected' => collect($numbers)->contains(static fn ($n) => $n['inUse'] && $n['status'] === 'CONNECTED'),
+                'connected' => collect($numbers)->contains(static fn ($n) => $n['inUse'] && $n['status'] === 'CONNECTED' && ! $n['needsRegistration']),
                 'webhook' => $webhook['lastAt'] !== null,
                 'templates' => $templates->where('status', 'APPROVED')->where('category', 'UTILITY')->count() > 0,
             ],

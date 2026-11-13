@@ -144,7 +144,7 @@ final class WhatsAppMetaFake
             $method === 'DELETE' && $p === '/'.self::WABA.'/message_templates' => $this->deleteTemplate($query),
             $method === 'POST' && (bool) preg_match('#^/(\d+)/messages$#', $p) => $this->message($data),
             $method === 'POST' && (bool) preg_match('#^/(\d+)/media$#', $p) => $this->json(['id' => 'media-up-'.(++$this->uploads)]),
-            $method === 'POST' && (bool) preg_match('#^/(\d+)/register$#', $p) => $this->json(['success' => true]),
+            $method === 'POST' && (bool) preg_match('#^/(\d+)/register$#', $p, $m) => $this->register($m[1]),
             $method === 'POST' && (bool) preg_match('#^/(\d+)$#', $p) => $this->json(['success' => true]),
             $method === 'GET' && (bool) preg_match('#^/(\d{4,})$#', $p, $m) && $this->template($m[1]) !== null => $this->json($this->template($m[1])),
             $method === 'GET' && (bool) preg_match('#^/([\w.-]+)$#', $p, $m) && isset($this->media[$m[1]]) => $this->json(['url' => 'https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid='.$m[1], 'mime_type' => 'image/jpeg', 'file_size' => strlen($this->media[$m[1]]), 'id' => $m[1]]),
@@ -170,6 +170,18 @@ final class WhatsAppMetaFake
         }
 
         return $this->json(['messaging_product' => 'whatsapp', 'contacts' => [$contact], 'messages' => [['id' => "wamid.OUT{$n}"]]]);
+    }
+
+    /** Registro na Cloud API: o número passa a CLOUD_API e Conectado, como a Meta mostra depois do registro. */
+    private function register(string $id): mixed
+    {
+        foreach ($this->numbers as $i => $n) {
+            if ($n['id'] === $id) {
+                $this->numbers[$i] = ['platform_type' => 'CLOUD_API', 'status' => 'CONNECTED'] + $n;
+            }
+        }
+
+        return $this->json(['success' => true]);
     }
 
     private function createTemplate(array $data): mixed

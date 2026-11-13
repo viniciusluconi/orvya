@@ -32,6 +32,8 @@ export interface WhatsAppNumber {
   accountMode: string | null;
   healthStatus: string | null;
   webhookOverride: string | null;
+  /** Falta o registro na Cloud API (com o PIN). Uma API anterior não envia: vale a situação diferente de Conectado. */
+  needsRegistration?: boolean;
   inUse: boolean;
 }
 

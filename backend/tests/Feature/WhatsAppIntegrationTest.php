@@ -14,6 +14,7 @@ use App\Modules\WhatsApp\MetaApiException;
 use App\Modules\WhatsApp\MetaClient;
 use App\Modules\WhatsApp\TemplateBuilder;
 use App\Modules\WhatsApp\TemplateSchema;
+use App\Modules\WhatsApp\WhatsAppIntegrationService;
 use App\Modules\WhatsApp\WhatsAppSettings;
 use App\Modules\WhatsApp\WhatsAppTemplatesService;
 use Illuminate\Support\Facades\DB as Database;
@@ -268,6 +269,39 @@ class WhatsAppIntegrationTest extends TestCase
         $sa['client']->post('/superadmin/integrations/whatsapp/numbers/999000111/register', ['pin' => '12'])->assertStatus(422);
         $sa['client']->post('/superadmin/integrations/whatsapp/numbers/999000111/register', ['pin' => '123456'])->assertOk();
         $this->assertSame(['messaging_product' => 'whatsapp', 'pin' => '123456'], $this->meta->calls('POST', '/999000111/register')[0]['data']);
+    }
+
+    public function test_numero_que_envia_verificado_sem_registro_na_cloud_api_fica_pendente_ate_registrar_com_o_pin(): void
+    {
+        WhatsAppMetaFake::configure();
+        // Verificado por SMS, mas sem o POST /register: a Meta mostra PENDING e platform_type NOT_APPLICABLE.
+        $this->meta->numbers[0] = ['status' => 'PENDING', 'platform_type' => 'NOT_APPLICABLE'] + $this->meta->numbers[0];
+        $sa = $this->createSuperAdmin();
+        $test = $sa['client']->post('/superadmin/integrations/whatsapp/test')->assertOk();
+        $this->assertTrue($test->json('ok'), 'as credenciais valem; o que falta é o registro');
+        $this->assertSame('Conectado: Orvya Digital · Orvya +55 45 3333-0000. Falta registrar o número na Cloud API (Visão geral › Registrar): sem isso, as mensagens não chegam ao Atendimento.', $test->json('detail'));
+        $overview = $sa['client']->get('/superadmin/integrations/whatsapp/overview')->assertOk();
+        $this->assertSame([true, true], array_column($overview->json('numbers'), 'needsRegistration'));
+        $this->assertFalse($overview->json('steps.connected'));
+        $item = collect($sa['client']->get('/superadmin/integrations/overview')->assertOk()->json('items'))->firstWhere('key', 'whatsapp');
+        $this->assertSame(['partial', 'Falta registrar o número'], [$item['state'], $item['stateLabel']]);
+
+        // PIN errado: a explicação vai no campo do PIN e nada muda.
+        $this->meta->failNext['POST /v27.0/'.WhatsAppMetaFake::PHONE_ID.'/register'][] = ['status' => 400, 'body' => ['error' => ['message' => 'Two step verification PIN Mismatch', 'code' => 133005]]];
+        $wrong = $sa['client']->post('/superadmin/integrations/whatsapp/numbers/'.WhatsAppMetaFake::PHONE_ID.'/register', ['pin' => '000000'])->assertStatus(422);
+        $this->assertSame('pin', $wrong->json('error.details.fieldErrors.0.path'));
+        $this->assertStringContainsString('PIN incorreto', (string) $wrong->json('error.details.fieldErrors.0.message'));
+        $this->assertSame(0, AuditLog::admin()->where('action', 'whatsapp.number.register')->where('actorId', $sa['user']->id)->count());
+
+        $registered = $sa['client']->post('/superadmin/integrations/whatsapp/numbers/'.WhatsAppMetaFake::PHONE_ID.'/register', ['pin' => '123456'])->assertOk();
+        $this->assertSame([false, true], array_column($registered->json('numbers'), 'needsRegistration'), 'lê o número de novo na Meta');
+        $this->assertTrue($registered->json('steps.connected'));
+        $this->assertSame(1, AuditLog::admin()->where('action', 'whatsapp.number.register')->where('actorId', $sa['user']->id)->count());
+        $item = collect($sa['client']->get('/superadmin/integrations/overview')->assertOk()->json('items'))->firstWhere('key', 'whatsapp');
+        $this->assertSame('active', $item['state']);
+
+        // Banido não se resolve registrando.
+        $this->assertFalse(WhatsAppIntegrationService::needsRegistration(['status' => 'BANNED', 'platform_type' => 'NOT_APPLICABLE']));
     }
 
     // ---------------------------------------------------------------- webhook

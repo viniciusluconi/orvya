@@ -43,10 +43,10 @@ const OVERVIEW: WhatsAppOverview = {
   steps: { credentials: true, tested: true, connected: true, webhook: false, templates: false },
 };
 
-function renderPanel(tab: 'overview' | 'connection' = 'connection') {
+function renderPanel(tab: 'overview' | 'connection' = 'connection', overview: WhatsAppOverview = OVERVIEW) {
   vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
     if (url === '/superadmin/integrations/whatsapp') return CONFIG as never;
-    if (url === '/superadmin/integrations/whatsapp/overview') return OVERVIEW as never;
+    if (url === '/superadmin/integrations/whatsapp/overview') return overview as never;
     throw new Error(`consulta inesperada: ${url}`);
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -91,5 +91,24 @@ describe('Integrações › WhatsApp', () => {
     const post = vi.spyOn(api, 'post').mockResolvedValue({ ...OVERVIEW, numbers: OVERVIEW.numbers.map((n) => ({ ...n, inUse: n.id === '777000111' })) });
     fireEvent.click(screen.getByRole('button', { name: 'Usar este' }));
     await waitFor(() => expect(post).toHaveBeenCalledWith('/superadmin/integrations/whatsapp/numbers/777000111/use'));
+  });
+
+  it('visão geral: registra com o PIN o número que envia quando a Meta mostra pendente', async () => {
+    // Sem needsRegistration (API anterior): vale a situação diferente de Conectado.
+    renderPanel('overview', { ...OVERVIEW, numbers: OVERVIEW.numbers.map((n) => (n.inUse ? { ...n, status: 'PENDING' } : n)), steps: { ...OVERVIEW.steps, connected: false } });
+    expect(await screen.findByText('2. Registrar o número na Cloud API')).toBeTruthy();
+    expect(screen.getByText('Falta registrar na Cloud API')).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Registrar' })).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar o número' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    const confirm = dialog.getByRole<HTMLButtonElement>('button', { name: 'Registrar' });
+    expect(confirm.disabled).toBe(true);
+    fireEvent.change(dialog.getByLabelText('PIN'), { target: { value: '12a3456' } });
+    expect(confirm.disabled).toBe(false);
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ ...OVERVIEW, numbers: OVERVIEW.numbers.map((n) => ({ ...n, needsRegistration: false })) });
+    fireEvent.click(confirm);
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/superadmin/integrations/whatsapp/numbers/444555666/register', { pin: '123456' }));
+    expect(await screen.findByText('Número registrado na Cloud API: as mensagens enviadas para ele chegam ao Atendimento.')).toBeTruthy();
+    expect(screen.queryByText('Falta registrar na Cloud API')).toBeNull();
   });
 });

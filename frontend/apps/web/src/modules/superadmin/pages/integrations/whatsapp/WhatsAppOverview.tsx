@@ -32,6 +32,11 @@ function accountItems(o: Overview): [ReactNode, ReactNode][] {
   return items;
 }
 
+/** Verificado, mas sem o registro na Cloud API: a Meta não entrega ao Orvya as mensagens enviadas para o número. */
+function needsRegistration(n: WhatsAppNumber): boolean {
+  return n.needsRegistration ?? (!!n.status && n.status !== 'CONNECTED');
+}
+
 /**
  * Visão geral do WhatsApp da plataforma: os primeiros passos, os números da conta (qual envia, situação, qualidade e
  * limite), a conta WhatsApp Business (verificação da empresa, saúde, limite) e o webhook (último evento, falhas e a
@@ -64,16 +69,31 @@ export function WhatsAppOverview({ overview: o, onTab }: { overview: Overview; o
     onError: (e) => toast.error(errorMessage(e)),
   });
   const register = useMutation({
-    mutationFn: () => api.post<Overview>(`/superadmin/integrations/whatsapp/numbers/${registering?.id ?? ''}/register`, { pin }),
+    mutationFn: (n: WhatsAppNumber) => api.post<Overview>(`/superadmin/integrations/whatsapp/numbers/${n.id}/register`, { pin }),
     onMutate: () => setPinError(undefined),
-    onSuccess: (data) => { done(data); setRegistering(null); setPin(''); toast.success('Número registrado na Cloud API.'); },
+    onSuccess: (data, n) => {
+      done(data);
+      setRegistering(null);
+      setPin('');
+      // A Meta pode levar alguns minutos para mostrar o número como Conectado.
+      const now = data.numbers.find((x) => x.id === n.id);
+      toast.success(now && !needsRegistration(now) ? 'Número registrado na Cloud API: as mensagens enviadas para ele chegam ao Atendimento.' : 'Registro enviado à Meta. A situação do número pode levar alguns minutos para mudar: use Atualizar.');
+    },
     onError: (e) => { if (e instanceof ApiError && e.fieldErrors.pin) setPinError(e.fieldErrors.pin); else toast.error(errorMessage(e)); },
   });
+  const openRegister = (n: WhatsAppNumber) => { setPin(''); setPinError(undefined); setRegistering(n); };
   const ro = !perms.canWrite;
+  const inUse = o.numbers.find((n) => n.inUse) ?? null;
+  const unregistered = inUse && needsRegistration(inUse) ? inUse : null;
 
   const steps: { title: string; text: string; done: boolean; action?: { label: string; run: () => void; loading?: boolean } }[] = [
     { title: 'Conectar a conta da Meta', text: 'Token do usuário do sistema, conta WhatsApp Business e o número que envia.', done: o.steps.credentials && o.steps.tested, action: { label: 'Abrir a conexão', run: () => onTab('connection') } },
-    { title: 'Número conectado na Cloud API', text: 'O número escolhido precisa estar com a situação Conectado.', done: o.steps.connected },
+    {
+      title: 'Registrar o número na Cloud API',
+      text: unregistered ? 'O número foi verificado, mas não está registrado: até registrar, a Meta não entrega ao Orvya as mensagens enviadas para ele e o Atendimento não consegue responder.' : 'O número escolhido precisa estar registrado e com a situação Conectado.',
+      done: o.steps.connected,
+      action: unregistered && !ro ? { label: 'Registrar o número', run: () => openRegister(unregistered) } : undefined,
+    },
     { title: 'Receber os eventos (webhook)', text: 'Mensagens recebidas, entrega, leitura e aprovação dos modelos chegam na hora.', done: o.steps.webhook, action: ro ? undefined : { label: 'Configurar webhook', run: () => webhook.mutate({ mode }), loading: webhook.isPending } },
     { title: 'Ter um modelo de utilidade aprovado', text: 'É com ele que a equipe começa uma conversa ou retoma depois de 24 h.', done: o.steps.templates, action: { label: 'Abrir os modelos', run: () => onTab('templates') } },
   ];
@@ -88,19 +108,26 @@ export function WhatsAppOverview({ overview: o, onTab }: { overview: Overview; o
         </span>
       ),
     },
-    { key: 'status', header: 'Situação', render: (n) => <span><Badge tone={NUMBER_STATUS[n.status ?? '']?.tone ?? 'neutral'}>{NUMBER_STATUS[n.status ?? '']?.label ?? n.status ?? '—'}</Badge>{n.healthStatus === 'LIMITED' && <span className="mt-1 block text-xs text-warning-soft-foreground">Envio limitado pela Meta</span>}</span> },
+    {
+      key: 'status', header: 'Situação',
+      render: (n) => {
+        const note = needsRegistration(n) ? 'Falta registrar na Cloud API' : n.healthStatus === 'LIMITED' ? 'Envio limitado pela Meta' : null;
+        return <span><Badge tone={NUMBER_STATUS[n.status ?? '']?.tone ?? 'neutral'}>{NUMBER_STATUS[n.status ?? '']?.label ?? n.status ?? '—'}</Badge>{note && <span className="mt-1 block text-xs text-warning-soft-foreground">{note}</span>}</span>;
+      },
+    },
     { key: 'quality', header: 'Qualidade', hideBelow: 'md', render: (n) => <Badge tone={QUALITY[n.qualityRating ?? 'UNKNOWN']?.tone ?? 'neutral'}>{QUALITY[n.qualityRating ?? 'UNKNOWN']?.label ?? n.qualityRating}</Badge> },
     { key: 'limit', header: 'Limite de envio', hideBelow: 'lg', render: (n) => <span className="text-xs whitespace-nowrap text-muted-foreground">{tierLabel(n.messagingLimit)}</span> },
     {
       key: 'use', header: <span className="sr-only">Uso</span>, label: 'Uso', align: 'right',
-      render: (n) => n.inUse
-        ? <Badge tone="primary">Envia as mensagens</Badge>
-        : ro ? null : n.status && n.status !== 'CONNECTED'
-          ? <Button size="sm" variant="outline" onClick={() => { setPin(''); setPinError(undefined); setRegistering(n); }}>Registrar</Button>
-          : <Button size="sm" variant="ghost" loading={use.isPending && use.variables?.id === n.id} onClick={() => use.mutate(n)}>Usar este</Button>,
+      render: (n) => {
+        // O número que envia também pode estar sem o registro: é o caso mais comum logo depois de conectar.
+        const registerButton = !ro && needsRegistration(n) && <Button size="sm" variant="outline" onClick={() => openRegister(n)}>Registrar</Button>;
+        if (n.inUse) return <span className="inline-flex flex-wrap items-center justify-end gap-2"><Badge tone="primary">Envia as mensagens</Badge>{registerButton}</span>;
+        if (ro) return null;
+        return registerButton || <Button size="sm" variant="ghost" loading={use.isPending && use.variables?.id === n.id} onClick={() => use.mutate(n)}>Usar este</Button>;
+      },
     },
   ];
-  const inUse = o.numbers.find((n) => n.inUse) ?? null;
   const a = o.account;
 
   return (
@@ -137,7 +164,7 @@ export function WhatsAppOverview({ overview: o, onTab }: { overview: Overview; o
         <Card
           title="Números da conta"
           flush
-          className="xl:col-span-2"
+          wrapperClassName="xl:col-span-2"
           action={(
             <span className="flex items-center gap-2 text-xs text-muted-foreground">
               {o.snapshot.fetchedAt && <span title={dateTime(o.snapshot.fetchedAt)}>atualizado {relative(o.snapshot.fetchedAt)}{o.snapshot.stale ? ' · há mudanças na Meta' : ''}</span>}
@@ -199,11 +226,11 @@ export function WhatsAppOverview({ overview: o, onTab }: { overview: Overview; o
         confirmLabel="Registrar"
         loading={register.isPending}
         disabled={!/^\d{6}$/.test(pin)}
-        onConfirm={() => register.mutate()}
+        onConfirm={() => { if (registering) register.mutate(registering); }}
       >
         <div className="flex flex-col gap-3">
-          <p className="m-0 text-sm text-muted-foreground">Registra o número na Cloud API. Informe o PIN de 6 dígitos da confirmação em duas etapas do número (se ainda não houver, este passa a ser o PIN). A Meta aceita 10 tentativas a cada 72 h.</p>
-          <Field label="PIN" htmlFor="wa-pin" error={pinError}>
+          <p className="m-0 text-sm text-muted-foreground">Registra o número na Cloud API da Meta. Só depois disso as mensagens enviadas para ele chegam ao Atendimento e as respostas da equipe saem por ele.</p>
+          <Field label="PIN" htmlFor="wa-pin" error={pinError} hint="PIN de 6 dígitos da confirmação em duas etapas do número. Se ainda não houver, este passa a ser o PIN: anote-o, porque o Orvya não o guarda. A Meta aceita 10 tentativas a cada 72 h.">
             <TextInput id="wa-pin" value={pin} inputMode="numeric" maxLength={6} autoComplete="off" onChange={(e) => setPin(e.target.value.replace(/\D+/g, ''))} />
           </Field>
         </div>

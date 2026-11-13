@@ -230,16 +230,20 @@ class IntegrationsOverviewService
     private function whatsapp(): array
     {
         $w = app(WhatsAppIntegrationService::class)->get();
+        $number = app(WhatsAppSettings::class)->number($w['fields']['phoneNumberId']['value'] ?? null);
         if (! $w['configured']) {
             [$state, $label] = ['off', 'Não configurado'];
         } elseif (! $w['enabled']) {
             [$state, $label] = ['off', 'Desligado'];
         } else {
             [$state, $label] = self::byTest($w['lastTest']);
+            // Conexão testada, mas o número não está na Cloud API: as mensagens não chegam ao Atendimento.
+            if ($state === 'active' && $number && WhatsAppIntegrationService::needsRegistration($number)) {
+                [$state, $label] = ['partial', 'Falta registrar o número'];
+            }
         }
         $sources = array_filter(array_column($w['fields'], 'source'));
         $source = $sources === [] ? null : (in_array('db', $sources, true) ? 'db' : 'env');
-        $number = app(WhatsAppSettings::class)->number($w['fields']['phoneNumberId']['value'] ?? null);
         $detail = $number ? trim(((string) ($number['verified_name'] ?? '')).' '.((string) ($number['display_phone_number'] ?? ''))) : null;
 
         return self::item('whatsapp', ...self::NAMES['whatsapp'], state: $state, stateLabel: $label, detail: $detail ?: null, source: $source, sourceLabel: match ($source) {
