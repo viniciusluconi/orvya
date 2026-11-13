@@ -10,6 +10,7 @@ import { PublicLayout } from '@/layouts/PublicLayout';
 import { AppShell } from '@/layouts/AppShell';
 import { SuperAdminShell } from '@/layouts/SuperAdminShell';
 import { PortalShell } from '@/layouts/PortalShell';
+import { siteNotFoundRoute, siteRoutes } from '@/site/routes';
 import { QuickAddProvider } from './quickAdd';
 import { routes as workspace } from '@/modules/workspace/routes';
 import { routes as kanban } from '@/modules/kanban/routes';
@@ -125,14 +126,6 @@ function RequirePlatform() {
   return <SuperAdminShell />;
 }
 
-function Home() {
-  const me = useMe();
-  if (me.sessionKind === 'PORTAL') return <Navigate to="/portal" replace />;
-  if (me.tenant) return <Navigate to="/app/workspace" replace />;
-  if (me.user.platformRole !== 'NONE') return <Navigate to="/superadmin" replace />;
-  return <Navigate to="/portal" replace />;
-}
-
 const appRoutes: RouteObject[] = [
   { index: true, element: <Navigate to="workspace" replace /> },
   ...workspace, ...kanban, ...calendar, ...workflows, ...contacts, ...consultations, ...matters, ...lawsuitSearch, ...publications,
@@ -150,14 +143,17 @@ export const router = createBrowserRouter([{ element: <NavigationCoordinator />,
   { path: '/signup', element: <S><Pw.Signup /></S> },
   { path: '/install', element: <S><InstallPage /></S> },
   { path: '/dev/styleguide', element: <S>{import.meta.env.DEV ? <StyleguidePage /> : <NotFoundPage />}</S> },
+  // Website público e central de ajuda (raiz do domínio, /planos, /recursos, /ajuda…): sem exigir sessão, com o avatar de
+  // quem já entrou no app no cabeçalho. A antiga raiz autenticada redirecionava para a área de cada um; agora o "Acessar
+  // o Orvya" do cabeçalho do site faz esse papel.
+  ...siteRoutes,
   {
     element: <Authed />,
     children: [
-      { path: '/', element: <Home /> },
       { path: '/app', element: <RequireTenant />, children: appRoutes },
       { path: '/superadmin', element: <RequirePlatform />, children: superadmin },
       { path: '/portal', element: <PortalShell />, children: portal },
     ],
   },
-  { path: '*', element: <S><PublicLayout><NotFoundPage /></PublicLayout></S> },
+  siteNotFoundRoute,
 ]}]);

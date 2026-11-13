@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { HEADER_LOGO_WIDTH, Logo } from '@orvya/ui';
+import { HEADER_LOGO_OFFSET, HEADER_LOGO_WIDTH, Logo } from '@orvya/ui';
 import { FieldSeparator } from '@orvya/ui/shadcn/field';
 import { cn } from '@orvya/ui/lib/utils';
 import { PublicVersion } from '@/layouts/PublicLayout';
@@ -14,7 +14,7 @@ export function AccountPage({ aside, children, version, wide }: { aside?: ReactN
   return (
     <div className="flex min-h-svh flex-col bg-background text-foreground">
       <header className="flex h-16 shrink-0 items-center justify-between gap-4 border-b border-border px-4 sm:px-8">
-        <Link to="/login" aria-label="Orvya: ir para o login" className="shrink-0 rounded-md">
+        <Link to="/login" aria-label="Orvya: ir para o login" className={cn('shrink-0 rounded-md', HEADER_LOGO_OFFSET)}>
           <Logo width={HEADER_LOGO_WIDTH} />
         </Link>
         {aside && <p className={cn('m-0 text-right text-sm text-muted-foreground', linkStyles)}>{aside}</p>}

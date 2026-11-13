@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Badge, HEADER_LOGO_WIDTH, Logo, LogoSymbol, StatusDot } from '@orvya/ui';
+import { Badge, HEADER_LOGO_OFFSET, HEADER_LOGO_WIDTH, Logo, LogoSymbol, StatusDot } from '@orvya/ui';
 import { CalendarDays, CreditCard, Folder, Mail } from '@orvya/ui/icons';
 import { cn } from '@orvya/ui/lib/utils';
 import { trialLine, type PublicSettings } from './publicSettings';
@@ -25,7 +25,7 @@ function SignupBackdrop({ name }: { name?: string }) {
     <div aria-hidden="true" inert className="pointer-events-none fixed inset-0 overflow-hidden select-none" data-slot="signup-backdrop">
       <div className="flex h-full scale-105 blur-[6px]">
         <div className="hidden w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar md:flex">
-          <div className="flex h-16 items-center px-5"><Logo width={HEADER_LOGO_WIDTH} /></div>
+          <div className="flex h-16 items-center px-5"><span className={HEADER_LOGO_OFFSET}><Logo width={HEADER_LOGO_WIDTH} /></span></div>
           <div className="flex flex-col gap-1 px-3">
             {NAV.map((width, index) => (
               <div key={index} className={cn('flex items-center gap-3 rounded-md px-3 py-2.5', index === 0 && 'bg-sidebar-accent')}>

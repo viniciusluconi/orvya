@@ -28,7 +28,7 @@ O primeiro início cria `.env` com segredos locais aleatórios, constrói as ima
 
 | Endereço | Conteúdo |
 | --- | --- |
-| http://localhost:8088 | Aplicativo (escritório em `/app`, Super Admin em `/superadmin`, portal em `/portal`) |
+| http://localhost:8088 | Site público na raiz (`/`, `/planos`, `/recursos`…) e central de ajuda em `/ajuda`; aplicativo em `/app`, Super Admin em `/superadmin`, portal em `/portal` ([site](docs/modulos/site.md)) |
 | http://localhost:8088/horizon | Painel das filas (sessão de Super Admin com área Operação) |
 | http://localhost:18025 | Mailpit: todos os e-mails enviados (convites, códigos, redefinições) |
 | http://localhost:19001 | Console do MinIO (usuário `orvya`, senha `S3_SECRET_KEY` do `.env`) |
@@ -129,7 +129,8 @@ WSS no mesmo domínio da página, sem publicar a porta 5173. Alterações em `fr
 aparecem imediatamente; alterações no backend exigem reconstruir sua imagem.
 Os modelos do proxy HTTPS do servidor estão em `infra/nginx/host-orvya.conf`
 (site) e `infra/nginx/host-proxy.conf` (snippet `orvya-proxy.conf`). Instale o certificado
-antes de habilitá-los. A raiz de `app` abre `/app`; a de `admin`, `/superadmin`.
+antes de habilitá-los. A raiz de `app` abre `/app`; a de `admin`, `/superadmin`; `orvyadigital.com.br` serve o site público
+(`www` redireciona), que lê a sessão do app por CORS ([site](docs/modulos/site.md#publicação-produção-13112026)).
 Defina `SMTP_HOST=` para configurar o provedor real pelo painel; se a variável for
 omitida, o ambiente local continua usando o Mailpit.
 

@@ -112,7 +112,7 @@ export default function LoginPage() {
   };
   const rememberField = <Checkbox id="remember" label="Manter conectado" checked={remember} onCheckedChange={(checked) => setRemember(checked === true)} disabled={!!busy} />;
   // Mesma borda do botão oficial do Google, que fica logo abaixo.
-  const providerButton = 'auth-password-button border-(--auth-provider-border) disabled:text-foreground/50 disabled:opacity-100';
+  const providerButton = 'auth-password-button border-(--auth-provider-border) disabled:text-ink-neutral/50 disabled:opacity-100';
   const passwordProblem = invalid.password || error;
 
   return (
