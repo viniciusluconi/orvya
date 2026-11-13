@@ -75,6 +75,27 @@ class PortalTest extends TestCase
         $this->assertIsArray($portal->get('/portal/news')->json());
     }
 
+    public function test_documentos_fora_dos_processos_do_cliente_aparecem_na_lista_do_portal(): void
+    {
+        ['portal' => $portal, 'owner' => $owner, 'm1' => $m1, 'm2' => $m2, 'clientA' => $a] = $this->setUpPortal();
+        $t = $owner['tenant']->id;
+        $u = $owner['user']->id;
+        $other = Contact::admin()->create(['tenantId' => $t, 'kind' => 'PERSON', 'name' => 'Outro '.self::uid(), 'createdById' => $u]);
+        $doc = static fn (string $description, array $links, bool $share = true) => Document::admin()->create(['tenantId' => $t, 'kind' => 'LINK', 'description' => $description, 'url' => 'https://exemplo.com.br/'.self::uid(), 'shareWithClient' => $share, 'responsibleId' => $u, 'createdById' => $u] + $links)->id;
+        $contactOnly = $doc('Contrato de honorários', ['contactId' => $a->id]);
+        $doc('Rascunho interno', ['contactId' => $a->id], false);
+        $doc('Petição do processo', ['contactId' => $a->id, 'matterId' => $m1->id]); // já aparece no cartão do processo
+        $otherMatter = $doc('Laudo de outro processo', ['contactId' => $a->id, 'matterId' => $m2->id]); // processo em que A não é cliente
+        $doc('Documento de outra pessoa', ['contactId' => $other->id]);
+        $list = $portal->get('/portal/documents');
+        $list->assertOk();
+        $this->assertEqualsCanonicalizing([$contactOnly, $otherMatter], array_column($list->json(), 'id'));
+        $this->assertSame('Contrato de honorários', collect($list->json())->firstWhere('id', $contactOnly)['description']);
+        $this->assertSame(302, $portal->get("/portal/documents/$contactOnly/download")->status());
+        // Sessão do app não usa as rotas do portal.
+        $owner['client']->get('/portal/documents')->assertStatus(404);
+    }
+
     public function test_documento_padrao_sem_arquivo_vira_pdf(): void
     {
         ['portal' => $portal, 'owner' => $owner, 'm1' => $m1] = $this->setUpPortal();

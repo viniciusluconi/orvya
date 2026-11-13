@@ -4,7 +4,7 @@ import { Suspense } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Navigate, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { ChevronDownIcon, LogOutIcon, UserIcon } from '@orvya/ui/icons';
-import { EmptyState, HEADER_LOGO_WIDTH, Logo, Spinner, useToast } from '@orvya/ui';
+import { EmptyState, HEADER_LOGO_OFFSET, HEADER_LOGO_WIDTH, Logo, Spinner, useToast } from '@orvya/ui';
 import { Button } from '@orvya/ui/shadcn/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@orvya/ui/shadcn/dropdown-menu';
 import { api, errorMessage } from '@/lib/api';
@@ -21,6 +21,8 @@ export function PortalShell() {
   const toast = useToast();
   const isPortal = me.sessionKind === 'PORTAL';
   const info = useQuery({ queryKey: ['portal', 'me'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<{ office: { name: string } | null; contact: { name: string } }>('/portal/me', undefined, { signal }), enabled: isPortal, retry: false });
+  // Novidades só entra no menu quando há comunicado publicado: ainda não há tela para escrevê-los, e a aba ficaria sempre vazia.
+  const news = useQuery({ queryKey: ['portal', 'news'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<unknown[]>('/portal/news', undefined, { signal }), enabled: isPortal, retry: false, staleTime: 300_000 });
   const logout = async () => {
     try {
       if (!(await draftRegistry.requestExit(confirm))) return;
@@ -46,7 +48,7 @@ export function PortalShell() {
   const links: [string, string][] = [
     ['/portal', 'Meus processos'],
     ['/portal/payments', 'Pagamentos'],
-    ['/portal/news', 'Novidades'],
+    ...(news.data?.length ? [['/portal/news', 'Novidades'] as [string, string]] : []),
     ['/portal/profile', 'Meu perfil'],
   ];
   return (
@@ -56,7 +58,7 @@ export function PortalShell() {
           abaixo e a navegação numa faixa só, com rolagem horizontal. A partir de 768px ele volta a ficar preso ao topo. */}
       <header className="z-40 border-b border-border bg-background md:sticky md:top-0">
         <div className="mx-auto flex min-h-(--size-header-h) max-w-[1100px] flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 md:gap-6 md:px-6">
-          <Logo width={HEADER_LOGO_WIDTH} />
+          <span className={`shrink-0 ${HEADER_LOGO_OFFSET}`}><Logo width={HEADER_LOGO_WIDTH} /></span>
           {info.data?.office && <span className="text-sm text-muted-foreground max-md:order-1 max-md:basis-full md:border-l md:border-border md:pl-4">Portal do Cliente · {info.data.office.name}</span>}
           <nav aria-label="Portal do cliente" className="flex flex-wrap gap-1 rounded-lg bg-muted p-1 max-md:order-2 max-md:w-full max-md:flex-nowrap max-md:overflow-x-auto max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden max-md:[&>*]:shrink-0">
             {links.map(([to, label]) => (

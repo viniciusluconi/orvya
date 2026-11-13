@@ -119,6 +119,24 @@ class PortalService
         ];
     }
 
+    /**
+     * Documentos compartilhados com o cliente que não aparecem na página de um processo: os ligados ao contato (sozinho
+     * ou com um atendimento) e os de um processo em que ele não é cliente. Os demais ficam no cartão do processo.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function documents(): array
+    {
+        $contactId = $this->contactId();
+        $clientMatters = Matter::query()->where($this->clientMatter())->pluck('id')->all();
+        $rows = Document::query()->where('contactId', $contactId)->where('shareWithClient', true)->whereNull('deletedAt')
+            ->where(static fn ($q) => $q->whereNull('matterId')->orWhereNotIn('matterId', $clientMatters))
+            ->orderByDesc('createdAt')->limit(200)
+            ->get(['id', 'kind', 'description', 'fileName', 'mimeType', 'sizeBytes', 'url', 'createdAt']);
+
+        return $rows->map(static fn ($d) => [...$d->toArray(), 'sizeBytes' => $d->sizeBytes !== null ? (int) $d->sizeBytes : null])->all();
+    }
+
     public function invoices(): array
     {
         $rows = Bill::query()->where('clientId', $this->contactId())->where('status', '!=', 'CANCELED')->orderByDesc('dueDate')->orderByDesc('number')

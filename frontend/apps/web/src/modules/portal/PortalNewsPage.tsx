@@ -14,7 +14,7 @@ export default function PortalNewsPage() {
       {q.isError ? <ErrorCard error={q.error} onRetry={() => q.refetch()} /> : q.isLoading ? (
         <Skeleton count={3} height={64} />
       ) : !q.data?.length ? (
-        <EmptyState illustration="notifications" title="Nenhuma novidade no momento" description="Quando o escritório publicar comunicados, eles aparecerão aqui." />
+        <EmptyState illustration="notifications" title="Nenhuma novidade no momento" description="Os comunicados do Portal do Cliente aparecem aqui quando forem publicados." />
       ) : (
         <div className="flex flex-col gap-3">
           {q.data.map((n) => (

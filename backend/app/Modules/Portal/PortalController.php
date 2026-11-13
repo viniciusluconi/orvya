@@ -26,6 +26,11 @@ class PortalController extends Controller
         return $this->svc->matter($id);
     }
 
+    public function documents()
+    {
+        return $this->svc->documents();
+    }
+
     public function invoices()
     {
         return $this->svc->invoices();

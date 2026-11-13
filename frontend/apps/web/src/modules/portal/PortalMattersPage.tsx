@@ -5,6 +5,7 @@ import { formatMatterCourt, MATTER_STATUS_LABEL, MATTER_TYPE_LABEL } from '@orvy
 import { Icon, Badge, Card, EmptyState, PageHeader, Skeleton } from '@orvya/ui';
 import { api } from '@/lib/api';
 import { date } from '@/lib/format';
+import { useBackendSince } from '@/lib/lookups';
 
 interface PortalMatter {
   id: string;
@@ -21,7 +22,34 @@ interface PortalMatter {
   sharedMovements: number;
 }
 
-/** Portal: Meus processos. */
+interface PortalDocument { id: string; kind: string; description: string; createdAt: string }
+
+/**
+ * Documentos compartilhados fora de um processo (ligados só ao cadastro do cliente ou a um atendimento). Os dos processos
+ * ficam na página de cada processo. A rota existe a partir da API 1.1.4; antes dela o cartão não aparece.
+ */
+function OtherDocuments() {
+  const available = useBackendSince('1.1.4');
+  const q = useQuery({ queryKey: ['portal', 'documents'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<PortalDocument[]>('/portal/documents', undefined, { signal }), enabled: available, retry: false });
+  if (!q.data?.length) return null;
+  return (
+    <Card title="Outros documentos" meta="Compartilhados pelo escritório sem ligação com um processo." wrapperClassName="mt-6">
+      <ul className="m-0 flex list-none flex-col gap-4 p-0">
+        {q.data.map((doc) => (
+          <li key={doc.id} className="border-l-3 border-accent pl-3">
+            <a href={`/api/v1/portal/documents/${doc.id}/download`} target="_blank" rel="noopener noreferrer" className="row">
+              {doc.kind === 'LINK' ? <Icon name="open_in_new" size="xs" aria-hidden /> : <Icon name="download" size="xs" aria-hidden />}
+              {doc.description}
+            </a>
+            <div className="text-sm text-muted-foreground">{date(doc.createdAt)}</div>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+/** Portal: Meus processos, com os documentos compartilhados fora dos processos. */
 export default function PortalMattersPage() {
   const q = useQuery({ queryKey: ['portal', 'matters'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<PortalMatter[]>('/portal/matters', undefined, { signal }) });
   return (
@@ -58,6 +86,7 @@ export default function PortalMattersPage() {
           ))}
         </div>
       )}
+      <OtherDocuments />
     </>
   );
 }
