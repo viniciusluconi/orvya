@@ -6,7 +6,8 @@ test.describe.configure({ mode: 'serial' });
 const run = uid();
 let tenantId: string, subscriptionId: string, planId: string, planCode: string, commercialId: string;
 
-const MENU = ['Painel', 'Contas e usuários', 'Planos', 'Cobranças', 'Funcionalidades', 'Integrações', 'Revisões por IA', 'Equipe Superadmin', 'Atividades', 'Configurações'];
+// O Atendimento entra com `features.support` do servidor (versão com o módulo de suporte pelo WhatsApp).
+const MENU = ['Painel', 'Contas e usuários', 'Atendimento', 'Planos', 'Cobranças', 'Funcionalidades', 'Integrações', 'Revisões por IA', 'Equipe Superadmin', 'Atividades', 'Configurações'];
 
 test.beforeAll(async ({ browser }) => {
   const session = await as(browser, U.sa, PW, { fresh: true });
@@ -30,7 +31,7 @@ test.afterAll(async () => {
   await context?.close();
 });
 
-test('dez destinos no menu, numa lista única, sem o grupo recolhido de operação técnica', async () => {
+test('onze destinos no menu, numa lista única, sem o grupo recolhido de operação técnica', async () => {
   await page.goto('/superadmin');
   await expect(page.getByRole('heading', { level: 1, name: 'Painel' })).toBeVisible();
   const nav = page.getByRole('navigation', { name: 'Menu do Super Admin' });
@@ -135,7 +136,7 @@ test('perfil comercial tem início útil e recebe bloqueio real ao acessar a ope
     const nav = commercial.getByRole('navigation', { name: 'Menu do Super Admin' });
     for (const name of ['Painel', 'Contas e usuários', 'Planos', 'Cobranças']) await expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
     // Operação técnica e plataforma (funcionalidades, integrações, revisões, atividades e configurações) ficam fora do menu.
-    for (const name of ['Funcionalidades', 'Integrações', 'Revisões por IA', 'Atividades', 'Configurações']) await expect(nav.getByRole('link', { name, exact: true })).toHaveCount(0);
+    for (const name of ['Atendimento', 'Funcionalidades', 'Integrações', 'Revisões por IA', 'Atividades', 'Configurações']) await expect(nav.getByRole('link', { name, exact: true })).toHaveCount(0);
     for (const path of ['/superadmin/integrations', '/superadmin/api-buscas', '/superadmin/features']) expect((await limited.request.get(`/api/v1${path}`)).status(), path).toBe(403);
     await commercial.goto('/superadmin/integrations/courts');
     await expect(commercial.getByText('Página não encontrada')).toBeVisible();

@@ -107,27 +107,35 @@ test('filtros combinam (atribuição + tipos + status) e o vazio mostra a mensag
   // Padrão é a visão completa (todas as pessoas): a tarefa delegada a outro aparece
   await expect(cal().getByText(T.delegated, { exact: true })).toBeVisible();
 
+  // Os filtros da agenda ficam num só botão ("Filtrar", com a contagem), como nas listagens.
+  const filters = page.getByRole('button', { name: /^Filtrar/ });
+  const panel = page.getByRole('dialog', { name: 'Filtros da agenda' });
+  // A situação padrão (a concluir) aparece como etiqueta do filtro em vigor.
+  await expect(page.getByText('Situação: A concluir', { exact: true })).toBeVisible();
+
   // Só eu, somente como "Responsável" → a delegada some
-  await page.getByRole('button', { name: 'Todas as pessoas' }).click();
-  await page.getByRole('button', { name: 'Desmarcar as outras' }).click();
-  await page.getByRole('checkbox', { name: 'Envolvidos' }).uncheck();
-  await page.getByRole('checkbox', { name: 'Quem criou' }).uncheck();
-  await page.getByRole('button', { name: 'Aplicar' }).click();
+  await filters.click();
+  await panel.getByRole('button', { name: 'Desmarcar as outras' }).click();
+  await panel.getByRole('checkbox', { name: 'Envolvidos' }).uncheck();
+  await panel.getByRole('checkbox', { name: 'Quem criou' }).uncheck();
+  await panel.getByRole('button', { name: 'Aplicar' }).click();
+  await expect(page.getByText('Pessoas: minhas atribuições', { exact: true })).toBeVisible();
   await expect(cal().getByText(T.delegated, { exact: true })).toHaveCount(0);
   await expect(cal().getByText(T.task, { exact: true })).toBeVisible();
 
-  // Atividades a concluir (padrão): só Prazos
-  await page.getByRole('button', { name: 'Atividades a concluir' }).click();
-  for (const n of ['Tarefas', 'Eventos', 'Audiências']) await page.getByRole('checkbox', { name: n, exact: true }).uncheck();
-  await page.getByRole('button', { name: 'Aplicar' }).click();
+  // A concluir (padrão): só Prazos
+  await filters.click();
+  for (const n of ['Tarefas', 'Eventos', 'Audiências']) await panel.getByRole('checkbox', { name: n, exact: true }).uncheck();
+  await panel.getByRole('button', { name: 'Aplicar' }).click();
+  await expect(page.getByText('Exibir: Prazos', { exact: true })).toBeVisible();
   await expect(cal().getByText(T.deadline, { exact: true })).toBeVisible();
   await expect(cal().getByText(T.event, { exact: true })).toHaveCount(0);
   await expect(cal().getByText(T.task, { exact: true })).toHaveCount(0);
 
   // Status Concluídas → nada → mensagem de vazio
-  await page.getByRole('button', { name: /^Atividades \(/ }).click();
-  await page.getByRole('radio', { name: 'Concluídas' }).check();
-  await page.getByRole('button', { name: 'Aplicar' }).click();
+  await filters.click();
+  await panel.getByRole('radio', { name: 'Concluídas' }).check();
+  await panel.getByRole('button', { name: 'Aplicar' }).click();
   await expect(cal().getByText(T.deadline, { exact: true })).toHaveCount(0);
 
   // Conclui o prazo → aparece em "Concluídas"

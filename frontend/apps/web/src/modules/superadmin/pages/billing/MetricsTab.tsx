@@ -6,7 +6,6 @@ import { Banner, Card, Kpi, KpiRow, Select, Skeleton, TextInput, Toolbar } from 
 import { formatBRL } from '@orvya/shared';
 import { api } from '@/lib/api';
 import { CsvButton, ErrorCard, useQueryFilters } from '../../ui';
-import { FilterItem } from '../../billing/shared';
 import { monthLabel, pct } from '../../format';
 
 // Resultados financeiros — doc 06 §A.9.8 e §A.10.
@@ -86,29 +85,26 @@ export function MetricsTab() {
 
   return (
     <>
-      <Toolbar className="mb-4 items-end">
-        <FilterItem label="Período" width={200}>
-          <Select
-            aria-label="Período"
-            value={f.values.period}
-            onChange={(e) => f.set({ period: e.target.value })}
-            options={[
-              { value: 'month', label: 'Mês atual' },
-              { value: '3', label: 'Últimos 3 meses' },
-              { value: '6', label: 'Últimos 6 meses' },
-              { value: '12', label: 'Últimos 12 meses' },
-              { value: 'custom', label: 'Escolher período' },
-            ]}
-          />
-        </FilterItem>
+      {/* Período do relatório (não é filtro de lista): o mesmo seletor de período das Consultas judiciais. */}
+      <Toolbar>
+        <Select
+          aria-label="Período"
+          value={f.values.period}
+          onChange={(e) => f.set({ period: e.target.value })}
+          options={[
+            { value: 'month', label: 'Mês atual' },
+            { value: '3', label: 'Últimos 3 meses' },
+            { value: '6', label: 'Últimos 6 meses' },
+            { value: '12', label: 'Últimos 12 meses' },
+            { value: 'custom', label: 'Escolher período' },
+          ]}
+        />
         {f.values.period === 'custom' && (
           <>
-            <FilterItem label="De (mês)" width={160}>
-              <TextInput aria-label="Mês inicial" type="month" value={f.values.from} onChange={(e) => f.set({ from: e.target.value })} />
-            </FilterItem>
-            <FilterItem label="Até (mês)" width={160}>
-              <TextInput aria-label="Mês final" type="month" value={f.values.to} onChange={(e) => f.set({ to: e.target.value })} />
-            </FilterItem>
+            <span aria-hidden className="text-sm text-muted-foreground">de</span>
+            <TextInput aria-label="Mês inicial" type="month" className="w-40" value={f.values.from} onChange={(e) => f.set({ from: e.target.value })} />
+            <span aria-hidden className="text-sm text-muted-foreground">até</span>
+            <TextInput aria-label="Mês final" type="month" className="w-40" value={f.values.to} onChange={(e) => f.set({ to: e.target.value })} />
           </>
         )}
         {r && <div className="ml-auto"><CsvButton path="/superadmin/billing/metrics/export.csv" query={r} name="resultados" /></div>}

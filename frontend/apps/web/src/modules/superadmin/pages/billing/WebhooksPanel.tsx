@@ -1,11 +1,11 @@
 import { Tooltip, COLUMN_WIDTH } from '@orvya/ui';
 import { useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Icon, Button, Card, CodeBlock, DateInput, DescriptionList, Disclosure, Modal, Pagination, Select, Skeleton, Table, Toolbar, useConfirm, useToast, type ToastResult } from '@orvya/ui';
+import { Icon, activeFilters, Button, Card, Chip, CodeBlock, DateInput, DescriptionList, Disclosure, FilterButton, FilterChips, FilterSection, Modal, Pagination, Select, Skeleton, Table, Toolbar, useConfirm, useToast, type FilterGroup, type ToastResult } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
-import { dateTime, relative } from '@/lib/format';
+import { date, dateTime, relative } from '@/lib/format';
 import { adminListing, apiQuery, ErrorCard, StatusBadge, TenantLink, useOperationToast, useQueryFilters, useSaPerms, type AdminPage, type OperationTracking } from '../../ui';
-import { FilterItem, WEBHOOK_EVENT_OPTIONS, webhookEventLabel } from '../../billing/shared';
+import { WEBHOOK_EVENT_OPTIONS, webhookEventLabel } from '../../billing/shared';
 
 // Notificações de pagamento (webhooks do provedor) — doc 06 §A.9.5.
 
@@ -35,6 +35,29 @@ interface Health {
 const DEFAULTS = { scope: '', tenantId: '', eventType: '', status: '', from: '', to: '', eventId: '' };
 const STATUSES = ['RECEIVED', 'PROCESSED', 'IGNORED', 'IGNORED_STALE', 'FAILED'];
 const STATUS_LABEL: Record<string, string> = { RECEIVED: 'Recebido', PROCESSED: 'Processado', IGNORED: 'Ignorado', IGNORED_STALE: 'Ignorado (fora de ordem)', FAILED: 'Falhou' };
+const GROUPS: FilterGroup[] = [
+  { key: 'scope', title: 'Origem', allLabel: 'Todas as origens', options: [{ value: 'PLATFORM', label: 'Plataforma' }, { value: 'TENANT', label: 'Escritório' }] },
+  { key: 'status', title: 'Situação', allLabel: 'Todas as situações', options: STATUSES.map((s) => ({ value: s, label: STATUS_LABEL[s] })) },
+];
+const FIELD_KEYS = ['eventType', 'from', 'to'] as const;
+const periodText = (from?: string, to?: string) => (from && to ? `${date(from)} a ${date(to)}` : from ? `a partir de ${date(from)}` : to ? `até ${date(to)}` : '');
+
+/** Evento (lista longa, num seletor) e período de recebimento no painel único de filtros. */
+function webhookFields(draft: Record<string, string>, set: (patch: Record<string, string>) => void) {
+  return (
+    <>
+      <FilterSection title="Evento">
+        <Select aria-label="Evento" placeholder="Todos os eventos" value={draft.eventType} onChange={(e) => set({ eventType: e.target.value })} options={WEBHOOK_EVENT_OPTIONS} />
+      </FilterSection>
+      <FilterSection title="Recebimento">
+        <div className="grid grid-cols-2 gap-2">
+          <DateInput aria-label="Recebidas a partir de" placeholder="De" value={draft.from || null} onChange={(v) => set({ from: v ?? '' })} />
+          <DateInput aria-label="Recebidas até" placeholder="Até" value={draft.to || null} onChange={(v) => set({ to: v ?? '' })} />
+        </div>
+      </FilterSection>
+    </>
+  );
+}
 
 /** Notificações de pagamento recebidas dos provedores, com falhas para reprocessar. */
 export function WebhooksPanel() {
@@ -101,6 +124,8 @@ export function WebhooksPanel() {
   });
 
   const h = health.data;
+  const received = periodText(f.values.from, f.values.to);
+  const applied = activeFilters(GROUPS, f.values).length + [f.values.eventType, received].filter(Boolean).length;
   return (
     <>
       {perms.canBilling && <div className="mb-4 flex justify-end"><Button
@@ -147,24 +172,14 @@ export function WebhooksPanel() {
         ) : null}
       </Card>
       <div className="h-5" />
-      <Toolbar className="items-end">
-        <FilterItem label="Origem" width={150}>
-          <Select aria-label="Origem" placeholder="Todas" value={f.values.scope} onChange={(e) => f.set({ scope: e.target.value })} options={[{ value: 'PLATFORM', label: 'Plataforma' }, { value: 'TENANT', label: 'Escritório' }]} />
-        </FilterItem>
-        <FilterItem label="Evento" width={240}>
-          <Select aria-label="Evento" placeholder="Todos" value={f.values.eventType} onChange={(e) => f.set({ eventType: e.target.value })} options={WEBHOOK_EVENT_OPTIONS} />
-        </FilterItem>
-        <FilterItem label="Status">
-          <Select aria-label="Status" placeholder="Todos" value={f.values.status} onChange={(e) => f.set({ status: e.target.value })} options={STATUSES.map((s) => ({ value: s, label: STATUS_LABEL[s] }))} />
-        </FilterItem>
-        <FilterItem label="De" width={150}>
-          <DateInput value={f.values.from || null} onChange={(v) => f.set({ from: v })} placeholder="dd/mm/aaaa" />
-        </FilterItem>
-        <FilterItem label="Até" width={150}>
-          <DateInput value={f.values.to || null} onChange={(v) => f.set({ to: v })} placeholder="dd/mm/aaaa" />
-        </FilterItem>
-        {f.hasFilters && <Button variant="link" onClick={f.clear}>Limpar filtros</Button>}
+      <Toolbar>
+        <FilterButton title="Filtros das notificações" groups={GROUPS} fields={webhookFields} fieldKeys={FIELD_KEYS} value={f.values} count={applied} onApply={(next) => f.set(next)} />
+        {f.hasFilters && <Button variant="link" size="sm" onClick={f.clear}>Limpar filtros</Button>}
       </Toolbar>
+      <FilterChips className="-mt-2 mb-4" groups={GROUPS} value={f.values} onRemove={(key) => f.set({ [key]: null })}>
+        {f.values.eventType && <Chip filter onRemove={() => f.set({ eventType: null })}>{`Evento: ${webhookEventLabel(f.values.eventType)}`}</Chip>}
+        {received && <Chip filter onRemove={() => f.set({ from: null, to: null })}>{`Recebimento: ${received}`}</Chip>}
+      </FilterChips>
       <Table<Evt>
         caption="Notificações de pagamento"
         {...listing.table}

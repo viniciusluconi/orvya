@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  Autocomplete, Banner, Button, COLUMN_WIDTH, EmptyState, Icon, IconButton, MultiSelectFilter, PageHeader, Pagination, RowMenu,
-  SearchField, SecondarySidebar, Select, Spinner, Sub, TableCount, Tooltip, useToast, type AcOption, type TabItem,
+  activeFilters, Autocomplete, Banner, Button, Chip, COLUMN_WIDTH, EmptyState, FilterButton, FilterChips, FilterSection, Icon, IconButton, PageHeader, Pagination, RowMenu,
+  SearchField, SecondarySidebar, Spinner, Sub, TableCount, Tooltip, useToast, type AcOption, type FilterGroup, type TabItem,
 } from '@orvya/ui';
 import { BulkTable } from '@/components/BulkTable';
 import { ErrorCard } from '@/components/ErrorCard';
@@ -22,6 +22,28 @@ import { NotConnected } from './NotConnected';
 
 type Sort = { key: string; dir: 'asc' | 'desc' };
 const FOLDER_KEYS = FOLDERS.map((f) => f.key);
+
+/** Filtros dos envelopes num só botão: última alteração, remetente e estado (vários). */
+const ENVELOPE_GROUPS: FilterGroup[] = [
+  { key: 'period', title: 'Última alteração', options: PERIOD_OPTIONS.map((o) => (o.value === 'all' ? { ...o, value: '' } : o)) },
+  { key: 'sender', title: 'Remetente', options: [{ value: '', label: 'Todos os remetentes' }, { value: 'mine', label: 'Enviados por mim' }] },
+  { key: 'status', title: 'Estado', multiple: true, options: STATUS_FILTER_OPTIONS },
+];
+/** Contato e processo vinculados: o código e o nome (para a etiqueta) no mesmo rascunho do painel. */
+const LINK_FIELDS = ['contactId', 'contactLabel', 'matterId', 'matterLabel'] as const;
+
+function envelopeFields(draft: Record<string, string>, set: (patch: Record<string, string>) => void) {
+  return (
+    <>
+      <FilterSection title="Contato">
+        <Autocomplete aria-label="Filtrar por contato" placeholder="Todos os contatos" value={draft.contactId ? { id: draft.contactId, label: draft.contactLabel } : null} onChange={(o) => set({ contactId: o?.id ?? '', contactLabel: o?.label ?? '' })} load={suggest('contact')} />
+      </FilterSection>
+      <FilterSection title="Processo">
+        <Autocomplete aria-label="Filtrar por processo" placeholder="Todos os processos" value={draft.matterId ? { id: draft.matterId, label: draft.matterLabel } : null} onChange={(o) => set({ matterId: o?.id ?? '', matterLabel: o?.label ?? '' })} load={suggest('matter')} />
+      </FilterSection>
+    </>
+  );
+}
 
 /**
  * ODSign › Envelopes: o espelho da conta ODSign do escritório, no formato da lista do app do ODSign (pastas, busca,
@@ -80,6 +102,11 @@ export default function EnvelopesPage() {
   }, [importing, qc]);
 
   const clearFilters = () => { setQ(''); setPeriod('6m'); setSender('all'); setStatuses([]); setContact(null); setMatter(null); };
+  // Rascunho do painel único: "Qualquer data" e "Todos os remetentes" são as opções que limpam o grupo.
+  const filterValue = {
+    period: period === 'all' ? '' : period, sender: sender === 'all' ? '' : sender, status: statuses.join(','),
+    contactId: contact?.id ?? '', contactLabel: contact?.label ?? '', matterId: matter?.id ?? '', matterLabel: matter?.label ?? '',
+  };
   const folderLabel = FOLDERS.find((f) => f.key === folder)!.label;
   const items: TabItem<Folder>[] = FOLDERS.map((f) => ({
     key: f.key,
@@ -141,23 +168,21 @@ export default function EnvelopesPage() {
           onClear={() => setQ('')}
           filters={
             <>
-              <div style={{ width: 190 }}>
-                <Select aria-label="Período da última alteração" value={period} onChange={(e) => setPeriod(e.target.value)} options={PERIOD_OPTIONS} />
-              </div>
-              <div style={{ width: 190 }}>
-                <Select aria-label="Remetente" value={sender} onChange={(e) => setSender(e.target.value as 'all' | 'mine')} options={[{ value: 'all', label: 'Todos os remetentes' }, { value: 'mine', label: 'Enviados por mim' }]} />
-              </div>
-              <MultiSelectFilter label="Estado" value={statuses} onChange={setStatuses} options={STATUS_FILTER_OPTIONS} />
-              <div style={{ width: 220 }}>
-                <Autocomplete aria-label="Filtrar por contato" value={contact} onChange={setContact} load={suggest('contact')} placeholder="Filtrar por contato" />
-              </div>
-              <div style={{ width: 240 }}>
-                <Autocomplete aria-label="Filtrar por processo" value={matter} onChange={setMatter} load={suggest('matter')} placeholder="Filtrar por processo" />
-              </div>
+              <FilterButton title="Filtros dos envelopes" groups={ENVELOPE_GROUPS} fields={envelopeFields} fieldKeys={LINK_FIELDS} value={filterValue} count={activeFilters(ENVELOPE_GROUPS, filterValue).length + [contact, matter].filter(Boolean).length} onApply={(next) => {
+                setPeriod(next.period || 'all');
+                setSender(next.sender === 'mine' ? 'mine' : 'all');
+                setStatuses(next.status ? next.status.split(',') : []);
+                setContact(next.contactId ? { id: next.contactId, label: next.contactLabel } : null);
+                setMatter(next.matterId ? { id: next.matterId, label: next.matterLabel } : null);
+              }} />
               {hasFilters && <Button variant="link" size="sm" onClick={clearFilters}>Limpar filtros</Button>}
             </>
           }
         />
+        <FilterChips groups={ENVELOPE_GROUPS} value={filterValue} onRemove={(key) => (key === 'period' ? setPeriod('all') : key === 'sender' ? setSender('all') : setStatuses([]))}>
+          {contact && <Chip filter onRemove={() => setContact(null)}>{`Contato: ${contact.label}`}</Chip>}
+          {matter && <Chip filter onRemove={() => setMatter(null)}>{`Processo: ${matter.label}`}</Chip>}
+        </FilterChips>
         <TableCount>
           {total} {total === 1 ? 'envelope' : 'envelopes'}
           {connection.data?.lastSyncAt && <span className="text-muted-foreground"> · conferido no ODSign {relative(connection.data.lastSyncAt)}</span>}

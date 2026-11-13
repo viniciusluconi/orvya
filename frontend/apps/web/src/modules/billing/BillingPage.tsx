@@ -1,5 +1,4 @@
-import { SearchBox } from '@orvya/ui';
-import { financialFilterBar } from '../financial/common';
+import { FilterButton, FilterChips, SearchBox, type FilterGroup } from '@orvya/ui';
 import { collectCursorResults } from '@/lib/bulkSelection';
 import { BulkTable as Table } from '@/components/BulkTable';
 import { Link } from 'react-router-dom';
@@ -9,7 +8,7 @@ import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePagedQuery } from '@/lib/usePagedQuery';
-import { Icon, Badge, Button, Card, Dropdown, EmptyState, IconButton, Kpi, KpiRow, PageHeader, Pagination, Segmented, Select, Sub, TableCount, Tabs, useConfirm, useToast, type Column, COLUMN_WIDTH } from '@orvya/ui';
+import { Icon, Badge, Button, Card, Dropdown, EmptyState, IconButton, Kpi, KpiRow, PageHeader, Pagination, Segmented, Sub, TableCount, Tabs, useConfirm, useToast, type Column, COLUMN_WIDTH } from '@orvya/ui';
 import { EXPENSE_STATUS_LABEL, formatBRL, HONORARY_STATUS_LABEL } from '@orvya/shared';
 import { useQuickAdd, type QuickAddKind } from '@/app/quickAdd';
 import { api, errorMessage } from '@/lib/api';
@@ -115,13 +114,15 @@ function useRemove(path: string, loading: string, message: string) {
   });
 }
 
-function Filters({ q, setQ, status, setStatus, options }: { q: string; setQ: (v: string) => void; status: string; setStatus: (v: string) => void; options: Record<string, string> }) {
+function Filters({ q, setQ, status, setStatus, options, title }: { q: string; setQ: (v: string) => void; status: string; setStatus: (v: string) => void; options: Record<string, string>; title: string }) {
+  const groups: FilterGroup[] = [{ key: 'status', title: 'Status', allLabel: 'Todos os status', options: Object.entries(options).map(([value, label]) => ({ value, label })) }];
   return (
-    <div className={financialFilterBar}>
-      <div style={{ width: 200 }}>
-        <Select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)} options={[{ value: '', label: 'Todos os status' }, ...Object.entries(options).map(([value, label]) => ({ value, label }))]} />
+    <div>
+      <div className="page-toolbar">
+        <FilterButton title={title} groups={groups} value={{ status }} onApply={(next) => setStatus(next.status ?? '')} />
+        <SearchBox inputLabel="Buscar" value={q} onChange={(value) => setQ(value)} />
       </div>
-      <SearchBox inputLabel="Buscar" value={q} onChange={(value) => setQ(value)} />
+      <FilterChips className="mt-2" groups={groups} value={{ status }} onRemove={() => setStatus('')} />
     </div>
   );
 }
@@ -154,7 +155,7 @@ function HonorariesTab({ summary }: { summary?: BillingSummary }) {
           <Kpi label="Total a faturar (líquido)" value={formatBRL(summary?.honoraries.toBillNet)} />
         </KpiRow>
       </Card>
-      <Filters q={q} setQ={setQ} status={status} setStatus={setStatus} options={HONORARY_STATUS_LABEL} />
+      <Filters title="Filtros dos honorários" q={q} setQ={setQ} status={status} setStatus={setStatus} options={HONORARY_STATUS_LABEL} />
       <TableCount>{total} honorário(s)</TableCount>
       <Table
         selectionScope={{ dq, status }}
@@ -211,7 +212,7 @@ function ExpensesTab({ summary }: { summary?: BillingSummary }) {
           </KpiRow>
         )}
       </Card>
-      <Filters q={q} setQ={setQ} status={status} setStatus={setStatus} options={kind === 'ADVANCE' ? { ADVANCED: 'Adiantado' } : { TO_REIMBURSE: 'A reembolsar', BILLED: 'Faturada', REIMBURSED: 'Reembolsada' }} />
+      <Filters title={kind === 'ADVANCE' ? 'Filtros dos adiantamentos' : 'Filtros das despesas'} q={q} setQ={setQ} status={status} setStatus={setStatus} options={kind === 'ADVANCE' ? { ADVANCED: 'Adiantado' } : { TO_REIMBURSE: 'A reembolsar', BILLED: 'Faturada', REIMBURSED: 'Reembolsada' }} />
       <TableCount>{total} {kind === 'ADVANCE' ? 'adiantamento(s)' : 'despesa(s)'}</TableCount>
       <Table
         selectionScope={{ dq, status, kind }}

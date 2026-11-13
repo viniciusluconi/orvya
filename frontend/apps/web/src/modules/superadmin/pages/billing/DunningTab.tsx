@@ -3,11 +3,10 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { billingPath, officePath } from '../../paths';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Field, FormModal, Pagination, Select, Table, TextInput, Textarea, Toolbar, useToast } from '@orvya/ui';
+import { Button, Field, FilterButton, FilterChips, FormModal, Pagination, Table, TextInput, Textarea, Toolbar, useToast, type FilterGroup } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { date, dateTime, money } from '@/lib/format';
 import { adminListing, apiQuery, StatusBadge, TenantLink, useQueryFilters, useSaPerms, type AdminPage } from '../../ui';
-import { FilterItem } from '../../billing/shared';
 import { usePlanOptions } from '../../components/tenant';
 
 // Inadimplência — doc 06 §A.8 e §A.9.6.
@@ -27,6 +26,7 @@ interface Row {
 }
 const DEFAULTS = { stage: '', overdueRange: '', plan: '' };
 const STAGES = ['Sem pendência', '1º aviso', '2º aviso', 'Aviso de suspensão', 'Suspenso', 'Cancelado'];
+const OVERDUE_RANGES = ['1-5', '6-15', '16-30', '31-60', '60+'].map((v) => ({ value: v, label: v === '60+' ? 'Mais de 60 dias' : `${v.replace('-', ' a ')} dias` }));
 
 /** Inadimplência: escritórios com pagamento em atraso e o que fazer com cada um. As regras ficam na aba Regras. */
 export function DunningTab() {
@@ -44,6 +44,11 @@ export function DunningTab() {
   const [suspend, setSuspend] = useState<Row | null>(null);
   const refresh = () => qc.invalidateQueries({ queryKey: ['sa', 'dunning'] });
   const listing = adminListing(q, f, { title: 'Nenhum escritório inadimplente no momento.', illustration: 'alerts-ok' });
+  const groups: FilterGroup[] = [
+    { key: 'stage', title: 'Etapa da cobrança', allLabel: 'Todas as etapas', options: STAGES.map((label, i) => ({ value: String(i), label })) },
+    { key: 'overdueRange', title: 'Dias de atraso', allLabel: 'Qualquer atraso', options: OVERDUE_RANGES },
+    { key: 'plan', title: 'Plano', allLabel: plans.isError ? 'Todos (não foi possível carregar os planos)' : 'Todos os planos', options: plans.options.map((p) => ({ value: p.value, label: p.label })) },
+  ];
 
   const reactivate = useMutation({
     mutationFn: (r: Row) => api.post(`/superadmin/tenants/${r.tenant.id}/reactivate`, { graceDays: Number(graceDays) }),
@@ -58,24 +63,11 @@ export function DunningTab() {
 
   return (
     <>
-      <Toolbar className="items-end">
-        <FilterItem label="Etapa">
-          <Select aria-label="Etapa" placeholder="Todas" value={f.values.stage} onChange={(e) => f.set({ stage: e.target.value })} options={STAGES.map((label, i) => ({ value: String(i), label }))} />
-        </FilterItem>
-        <FilterItem label="Dias de atraso">
-          <Select
-            aria-label="Dias de atraso"
-            placeholder="Todos"
-            value={f.values.overdueRange}
-            onChange={(e) => f.set({ overdueRange: e.target.value })}
-            options={['1-5', '6-15', '16-30', '31-60', '60+'].map((v) => ({ value: v, label: v === '60+' ? 'Mais de 60' : `${v.replace('-', ' a ')} dias` }))}
-          />
-        </FilterItem>
-        <FilterItem label="Plano">
-          <Select aria-label="Plano" placeholder={plans.placeholder} disabled={plans.isError} value={f.values.plan} onChange={(e) => f.set({ plan: e.target.value })} options={plans.options} />
-        </FilterItem>
-        {f.hasFilters && <Button variant="link" onClick={() => f.set({ stage: null, overdueRange: null, plan: null })}>Limpar filtros</Button>}
+      <Toolbar>
+        <FilterButton title="Filtros da inadimplência" groups={groups} value={f.values} onApply={(next) => f.set(next)} />
+        {f.hasFilters && <Button variant="link" size="sm" onClick={f.clear}>Limpar filtros</Button>}
       </Toolbar>
+      <FilterChips className="-mt-2 mb-4" groups={groups} value={f.values} onRemove={(key) => f.set({ [key]: null })} />
       <Table<Row>
         caption="Escritórios inadimplentes"
         {...listing.table}
@@ -93,7 +85,7 @@ export function DunningTab() {
         rowMenuLabel={(r) => `Ações para ${r.tenant.name}`}
         rowMenu={(r) => [
           { label: 'Abrir escritório', onClick: () => navigate(officePath(r.tenant.id)), hidden: !perms.canClients },
-          { label: 'Selecionar cobrança para reenviar', onClick: () => navigate(billingPath('invoices', { tenantId: r.tenant.id, status: 'OVERDUE' })), hidden: !perms.canBilling },
+          { label: 'Selecionar cobrança para reenviar', onClick: () => navigate(billingPath('invoices', { tenantId: r.tenant.id, tenantLabel: r.tenant.name, status: 'OVERDUE' })), hidden: !perms.canBilling },
           { label: 'Pausar cobrança automática', onClick: () => setPause(r), hidden: !perms.canBilling },
           { label: 'Suspender agora', onClick: () => setSuspend(r), hidden: !perms.canWrite || !perms.canClients || r.tenant.status === 'SUSPENDED', danger: true },
           { label: 'Reativar com carência', onClick: () => { setGraceDays('7'); setReactivation(r); }, hidden: !perms.canBilling || r.tenant.status !== 'SUSPENDED' },

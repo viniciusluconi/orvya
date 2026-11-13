@@ -3,14 +3,14 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { officePath } from '../../paths';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Icon, Button, Checkbox, Field, FormModal, Pagination, RadioGroup, SearchBox, Select, Sub, Table, Toolbar, useToast, COLUMN_WIDTH } from '@orvya/ui';
+import { Icon, Button, Checkbox, Chip, Field, FilterButton, FilterChips, FilterSection, FormModal, Pagination, RadioGroup, SearchBox, Select, Sub, Table, Toolbar, useToast, COLUMN_WIDTH, type FilterGroup } from '@orvya/ui';
 import { copyText } from '@/lib/clipboard';
 import { planBillingType, SUBSCRIPTION_STATUS_LABEL } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { date, money } from '@/lib/format';
 import { adminListing, apiQuery, CsvButton, StatusBadge, TenantLink, useQueryFilters, useSaPerms, type AdminPage } from '../../ui';
 import { ChangePlanModal } from '../../billing/ChangePlanModal';
-import { BILLING_TYPE_OPTIONS, billingTypeLabel, FilterItem } from '../../billing/shared';
+import { BILLING_TYPE_OPTIONS, billingTypeLabel } from '../../billing/shared';
 import { usePlanOptions } from '../../components/tenant';
 import { CYCLE_OPTIONS, cycleLabel } from '../../format';
 
@@ -37,6 +37,17 @@ interface SubRow {
 
 const DEFAULTS = { status: '', plan: '', cycle: '', billingType: '', scheduled: '', complimentary: '', q: '' };
 type Act = 'plan' | 'billingType' | 'cancel' | 'reactivate' | 'sync' | 'unschedule' | 'abandon';
+/** Marcações do painel além dos grupos ("1" quando marcadas). */
+const FIELD_KEYS = ['scheduled', 'complimentary'] as const;
+const FLAG_LABEL: Record<(typeof FIELD_KEYS)[number], string> = { scheduled: 'Com mudança agendada', complimentary: 'Cortesia' };
+
+function subscriptionFields(draft: Record<string, string>, set: (patch: Record<string, string>) => void) {
+  return (
+    <FilterSection title="Mostrar só">
+      {FIELD_KEYS.map((key) => <Checkbox key={key} label={FLAG_LABEL[key]} checked={draft[key] === '1'} onCheckedChange={(checked) => set({ [key]: checked === true ? '1' : '' })} />)}
+    </FilterSection>
+  );
+}
 
 /** Assinaturas comerciais dos escritórios: plano, ciclo, valor, situação e mudanças agendadas. */
 export function SubscriptionsTab() {
@@ -51,28 +62,24 @@ export function SubscriptionsTab() {
   const [act, setAct] = useState<{ s: SubRow; a: Act } | null>(null);
   const refresh = () => qc.invalidateQueries({ queryKey: ['sa', 'subscriptions'] });
   const listing = adminListing(q, f, { title: 'Nenhuma assinatura encontrada.' });
+  const groups: FilterGroup[] = [
+    { key: 'status', title: 'Situação', allLabel: 'Todas as situações', options: Object.entries(SUBSCRIPTION_STATUS_LABEL).map(([value, label]) => ({ value, label })) },
+    { key: 'plan', title: 'Plano', allLabel: plans.isError ? 'Todos (não foi possível carregar os planos)' : 'Todos os planos', options: plans.options.map((p) => ({ value: p.value, label: p.label })) },
+    { key: 'cycle', title: 'Ciclo', allLabel: 'Todos os ciclos', options: CYCLE_OPTIONS },
+    { key: 'billingType', title: 'Forma de pagamento', allLabel: 'Todas as formas', options: BILLING_TYPE_OPTIONS },
+  ];
 
   return (
     <>
-      <Toolbar className="mb-4 items-end">
-        <FilterItem label="Status">
-          <Select aria-label="Status" placeholder="Todos" value={f.values.status} onChange={(e) => f.set({ status: e.target.value })} options={Object.entries(SUBSCRIPTION_STATUS_LABEL).map(([value, label]) => ({ value, label }))} />
-        </FilterItem>
-        <FilterItem label="Plano">
-          <Select aria-label="Plano" placeholder={plans.placeholder} disabled={plans.isError} value={f.values.plan} onChange={(e) => f.set({ plan: e.target.value })} options={plans.options} />
-        </FilterItem>
-        <FilterItem label="Ciclo" width={130}>
-          <Select aria-label="Ciclo" placeholder="Todos" value={f.values.cycle} onChange={(e) => f.set({ cycle: e.target.value })} options={CYCLE_OPTIONS} />
-        </FilterItem>
-        <FilterItem label="Forma">
-          <Select aria-label="Forma de pagamento" placeholder="Todas" value={f.values.billingType} onChange={(e) => f.set({ billingType: e.target.value })} options={BILLING_TYPE_OPTIONS} />
-        </FilterItem>
-        <Checkbox label="Com mudança agendada" checked={f.values.scheduled === '1'} onCheckedChange={(checked) => f.set({ scheduled: (checked === true) ? '1' : null })} />
-        <Checkbox label="Cortesia" checked={f.values.complimentary === '1'} onCheckedChange={(checked) => f.set({ complimentary: (checked === true) ? '1' : null })} />
+      <Toolbar>
+        <FilterButton title="Filtros das assinaturas" groups={groups} fields={subscriptionFields} fieldKeys={FIELD_KEYS} value={f.values} onApply={(next) => f.set(next)} />
         <SearchBox type="search" inputLabel="Buscar assinaturas" value={f.values.q} onCommit={(value) => f.set({ q: value })} />
-        {f.hasFilters && <Button variant="link" onClick={f.clear}>Limpar filtros</Button>}
+        {f.hasFilters && <Button variant="link" size="sm" onClick={f.clear}>Limpar filtros</Button>}
         <div className="ml-auto"><CsvButton path="/superadmin/subscriptions/export.csv" query={query} name="assinaturas" /></div>
       </Toolbar>
+      <FilterChips className="-mt-2 mb-4" groups={groups} value={f.values} onRemove={(key) => f.set({ [key]: null })}>
+        {FIELD_KEYS.filter((key) => f.values[key] === '1').map((key) => <Chip key={key} filter onRemove={() => f.set({ [key]: null })}>{FLAG_LABEL[key]}</Chip>)}
+      </FilterChips>
       <Table<SubRow>
         caption="Assinaturas"
         {...listing.table}

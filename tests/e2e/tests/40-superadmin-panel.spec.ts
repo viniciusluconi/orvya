@@ -6,7 +6,8 @@ import { applyFilter, as, deleteTenant, pageTab, PW, U, uid } from './30-helpers
 // removidos. Não chama serviços pagos: sem Anthropic configurada, a área de revisões mostra os pré-requisitos.
 test.describe.configure({ mode: 'serial' });
 
-const MENU = ['Painel', 'Contas e usuários', 'Planos', 'Cobranças', 'Funcionalidades', 'Integrações', 'Revisões por IA', 'Equipe Superadmin', 'Atividades', 'Configurações'];
+// O Atendimento entra com `features.support` do servidor (versão com o módulo de suporte pelo WhatsApp).
+const MENU = ['Painel', 'Contas e usuários', 'Atendimento', 'Planos', 'Cobranças', 'Funcionalidades', 'Integrações', 'Revisões por IA', 'Equipe Superadmin', 'Atividades', 'Configurações'];
 
 let sa: Awaited<ReturnType<typeof as>>;
 let T: { id: string; name: string };
@@ -40,7 +41,7 @@ test.afterAll(async () => {
   await sa?.ctx.close();
 });
 
-test('menu lateral com as dez áreas, cabeçalho e painel sem itens removidos', async () => {
+test('menu lateral com as onze áreas, cabeçalho e painel sem itens removidos', async () => {
   const page = sa.page;
   await page.goto('/superadmin');
   await expect(page.getByRole('heading', { level: 1, name: 'Painel' })).toBeVisible();
@@ -51,6 +52,23 @@ test('menu lateral com as dez áreas, cabeçalho e painel sem itens removidos', 
   }
   await expect(page.getByText(/em breve/i)).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Serviços' })).toBeVisible();
+});
+
+test('atendimento: lista, ajustes em gaveta e a integração WhatsApp com as três abas, sem chamar a Meta', async () => {
+  const page = sa.page;
+  await page.goto('/superadmin/support');
+  await expect(page.getByRole('heading', { level: 1, name: 'Atendimento' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Conversas' })).toBeVisible();
+  await page.getByRole('button', { name: 'Ajustes do atendimento' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Ajustes do atendimento' });
+  await expect(drawer.getByRole('textbox', { name: 'Horário da equipe' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(drawer).toHaveCount(0);
+  await page.goto('/superadmin/integrations/whatsapp?tab=connection');
+  await expect(page.getByRole('heading', { level: 1, name: 'WhatsApp' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Credenciais da Meta' })).toBeVisible();
+  await pageTab(page, 'Seções do WhatsApp', 'Modelos').click();
+  await expect(page).toHaveURL(/tab=templates/);
 });
 
 test('contas: busca, filtro, ordenação e aba na URL e gaveta de criação com foco e Escape', async () => {
@@ -219,8 +237,8 @@ test('administrador só de Cobrança vê só o que pode, também na API', async 
     watch(billing.page);
     await billing.page.goto('/superadmin');
     for (const visible of ['Painel', 'Planos', 'Cobranças']) await expect(billing.page.getByRole('link', { name: visible, exact: true }).first()).toBeVisible();
-    for (const hidden of ['Contas e usuários', 'Funcionalidades', 'Revisões por IA', 'Equipe Superadmin', 'Atividades']) await expect(billing.page.getByRole('link', { name: hidden, exact: true })).toHaveCount(0);
-    for (const forbidden of ['/superadmin/accounts/stats', '/superadmin/features', '/superadmin/reviews/catalog', '/superadmin/audit-logs', '/superadmin/integrations/anthropic']) {
+    for (const hidden of ['Contas e usuários', 'Atendimento', 'Funcionalidades', 'Revisões por IA', 'Equipe Superadmin', 'Atividades']) await expect(billing.page.getByRole('link', { name: hidden, exact: true })).toHaveCount(0);
+    for (const forbidden of ['/superadmin/accounts/stats', '/superadmin/features', '/superadmin/reviews/catalog', '/superadmin/audit-logs', '/superadmin/integrations/anthropic', '/superadmin/support/conversations', '/superadmin/integrations/whatsapp']) {
       expect((await billing.api.get(forbidden)).status(), forbidden).toBe(403);
     }
     expect((await billing.api.get('/superadmin/billing/summary')).status()).toBe(200);

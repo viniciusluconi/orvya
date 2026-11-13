@@ -5,12 +5,11 @@ import { ErrorCard } from '@/components/ErrorCard';
 import { Fragment, useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { Icon, Button, IconButton, Select, Spinner } from '@orvya/ui';
+import { Icon, Button, FilterButton, FilterChips, PeriodNav, Spinner, type FilterGroup } from '@orvya/ui';
 import { formatBRL } from '@orvya/shared';
 import { api } from '@/lib/api';
 import { todayIso } from '@/lib/format';
 import { useAccounts, useCostCenters } from './api';
-import { financialFilterBar } from './common';
 
 /** Tabela do fluxo de caixa: primeira coluna fixa na rolagem horizontal; linhas de seção e de total. */
 const cfTable =
@@ -64,6 +63,10 @@ export default function CashFlowTab() {
   const params = { year, accountIds: accountId || undefined, costCenterIds: costCenterId || undefined };
   const cf = useQuery({ queryKey: ['financial', 'cash-flow', params], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<CashFlow>('/financial/cash-flow', params, { signal }) });
   const d = cf.data;
+  const groups: FilterGroup[] = [
+    { key: 'accountId', title: 'Conta', allLabel: 'Todas as contas', options: (accounts.data ?? []).map((a) => ({ value: a.id, label: a.name })) },
+    { key: 'costCenterId', title: 'Centro de custo', allLabel: 'Todos os centros de custo', options: (centers.data ?? []).map((c) => ({ value: c.id, label: c.name })) },
+  ];
   const months = d ? d.months.slice(start, start + WINDOW) : [];
   // Colunas: passado → realizado; atual → realizado e previsto; futuro → previsto.
   const cols = months.flatMap((m) => (m.kind === 'current' ? [{ m, f: 'realized' as const }, { m, f: 'forecast' as const }] : [{ m, f: m.kind === 'past' ? ('realized' as const) : ('forecast' as const) }]));
@@ -78,20 +81,12 @@ export default function CashFlowTab() {
     });
   return (
     <div className="stack-sm">
-      <div className={financialFilterBar} style={{ justifyContent: 'space-between' }}>
-        <div className="inline-flex items-center gap-1 text-sm font-normal [&_strong]:min-w-40 [&_strong]:text-center [&_strong]:[font-weight:inherit]">
-          <IconButton label="Ano anterior" onClick={() => setYear(year - 1)}><Icon name="chevron_left" /></IconButton>
-          <strong>Fluxo de caixa de {year}</strong>
-          <IconButton label="Próximo ano" onClick={() => setYear(year + 1)}><Icon name="chevron_right" /></IconButton>
+      <div>
+        <div className="page-toolbar">
+          <PeriodNav label={`Fluxo de caixa de ${year}`} previousLabel="Ano anterior" nextLabel="Próximo ano" onPrevious={() => setYear(year - 1)} onNext={() => setYear(year + 1)} />
+          <FilterButton title="Filtros do fluxo de caixa" groups={groups} value={{ accountId, costCenterId }} onApply={(next) => { setAccountId(next.accountId ?? ''); setCostCenterId(next.costCenterId ?? ''); }} />
         </div>
-        <div className="row">
-          <div style={{ width: 220 }}>
-            <Select aria-label="Conta" value={accountId} onChange={(e) => setAccountId(e.target.value)} options={[{ value: '', label: 'Todas as contas' }, ...(accounts.data ?? []).map((a) => ({ value: a.id, label: a.name }))]} />
-          </div>
-          <div style={{ width: 220 }}>
-            <Select aria-label="Centro de custo" value={costCenterId} onChange={(e) => setCostCenterId(e.target.value)} options={[{ value: '', label: 'Todos os centros de custo' }, ...(centers.data ?? []).map((c) => ({ value: c.id, label: c.name }))]} />
-          </div>
-        </div>
+        <FilterChips className="mt-2" groups={groups} value={{ accountId, costCenterId }} onRemove={(key) => (key === 'accountId' ? setAccountId('') : setCostCenterId(''))} />
       </div>
       {cf.isError ? <ErrorCard error={cf.error} onRetry={() => cf.refetch()} /> : !d ? (
         <Spinner />

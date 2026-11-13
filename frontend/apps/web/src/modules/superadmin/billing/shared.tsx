@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { copyText } from '@/lib/clipboard';
-import { Icon, Button, Field, IconButton, useToast } from '@orvya/ui';
+import { Icon, Button, IconButton, useToast } from '@orvya/ui';
 import { BILLING_TYPE_LABEL, invoiceBillingTypeLabel } from '@orvya/shared';
 
 // Tipos e utilitários das telas de cobrança do Super Admin (doc 06 §A.9).
@@ -119,15 +119,6 @@ export function CopyButton({ text, label = 'Copiar', asButton, size = 'sm' }: { 
     <IconButton label={label} onClick={copy}>
       {done ? <Icon name="check" /> : <Icon name="content_copy" />}
     </IconButton>
-  );
-}
-
-export function FilterItem({ label, children, width = 180 }: { label: string; children: ReactNode; width?: number | string }) {
-  return (
-    // No celular os filtros se distribuem dois por linha, ocupando a largura toda (sem larguras soltas de desktop).
-    <div className="max-w-full max-sm:flex-[1_1_9rem]" style={{ width }}>
-      <Field label={label}>{children}</Field>
-    </div>
   );
 }
 

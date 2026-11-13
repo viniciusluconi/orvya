@@ -15,10 +15,12 @@ import {
   Icon,
   Button,
   Checkbox,
+  Chip,
   Dropdown,
   EmptyState,
   SearchBox,
   FilterButton,
+  FilterChips,
   FilterPanel,
   FilterSection,
   IconButton,
@@ -184,8 +186,9 @@ export default function CalendarPage() {
     : `${MONTHS[Number(date.slice(5, 7)) - 1]} de ${date.slice(0, 4)}`;
 
   const addItems = ACTIVITY_TYPES.map((t) => ({ label: ACTIVITY_TYPE_LABEL[t], onClick: () => quickAdd(t, { date }), hidden: !perms.canCreateActivity(t) }));
-  const peopleLabel = !people.length ? 'Todas as pessoas' : people.length === 1 && people[0] === me.user.id ? 'Minhas atribuições' : 'Atribuições';
-  const typeLabel = types.length === 4 && status === 'ALL' ? 'Todas as atividades' : types.length === 4 && status === 'OPEN' ? 'Atividades a concluir' : `Atividades (${types.length < 4 ? types.map((t) => ACTIVITY_TYPE_LABEL[t]).join(', ') : 'todas'}${status !== 'ALL' ? ` · ${ACTIVITY_STATUS_LABEL[status as keyof typeof ACTIVITY_STATUS_LABEL]}` : ''})`;
+  const activeMembers = members.filter((m) => m.status === 'ACTIVE');
+  const peopleLabel = people.length === 1 && people[0] === me.user.id ? 'minhas atribuições' : people.map((id) => (id === me.user.id ? 'eu' : members.find((m) => m.userId === id)?.name ?? 'pessoa removida')).join(', ');
+  const typeLabel = types.map((t) => TYPE_PLURAL[t]).join(', ');
 
   if (anyQ.data && anyQ.data.total === 0)
     return (
@@ -236,8 +239,14 @@ export default function CalendarPage() {
           onChange={(v) => setParam({ view: v, status: null })}
           options={(Object.keys(VIEW_LABEL) as View[]).map((v) => ({ value: v, label: VIEW_LABEL[v] }))}
         />
-        <PeopleFilter members={members.filter((m) => m.status === 'ACTIVE')} meId={me.user.id} label={peopleLabel} people={people} roles={roles} onApply={(people, roles) => setParam({ filters: JSON.stringify({ ...applied, people, roles }) })} />
-        <TypeFilter label={typeLabel} types={types} status={status} onApply={(types, status) => setParam({ filters: JSON.stringify({ ...applied, types, status }), status: null })} />
+        <FilterButton title="Filtros da agenda" panelClassName="max-h-[min(760px,88vh)]" count={[people.length > 0, types.length < ACTIVITY_TYPES.length, status !== 'ALL'].filter(Boolean).length}>
+          {(close) => <CalendarFiltersPanel members={activeMembers} meId={me.user.id} value={{ people, roles, types, status }} onCancel={close} onApply={(next) => {
+            // Mudar tipos ou situação sai da visão "atrasadas"; mudar só as pessoas a mantém.
+            const narrowed = next.status !== status || next.types.join() !== types.join();
+            setParam({ filters: JSON.stringify({ ...applied, ...next }), ...(narrowed ? { status: null } : {}) });
+            close();
+          }} />}
+        </FilterButton>
         <SearchBox inputLabel="Pesquisar atividade" value={q} onChange={setQ} />
         {overdueMode && (
           <Button variant="link" size="sm" onClick={() => setParam({ status: null })}>
@@ -245,6 +254,11 @@ export default function CalendarPage() {
           </Button>
         )}
       </div>
+      <FilterChips className="-mt-2 mb-4">
+        {people.length > 0 && <Chip filter onRemove={() => setParam({ filters: JSON.stringify({ ...applied, people: [], roles: defaults.roles }) })}>{`Pessoas: ${peopleLabel}`}</Chip>}
+        {types.length < ACTIVITY_TYPES.length && <Chip filter onRemove={() => setParam({ filters: JSON.stringify({ ...applied, types: [...ACTIVITY_TYPES] }), status: null })}>{`Exibir: ${typeLabel}`}</Chip>}
+        {status !== 'ALL' && <Chip filter onRemove={() => setParam({ filters: JSON.stringify({ ...applied, status: 'ALL' }), status: null })}>{`Situação: ${STATUS_LABEL[status] ?? status}`}</Chip>}
+      </FilterChips>
 
       <section aria-label="Calendário"><CalendarCard className={cn('min-w-0 gap-0 overflow-hidden rounded-none border-0 pt-0 shadow-none ring-0', view === 'list' && 'py-0')} aria-label="Calendário">
           <header className="mb-0 flex py-3">
@@ -275,61 +289,44 @@ export default function CalendarPage() {
   );
 }
 
-/** Filtro de pessoas da agenda: o mesmo `FilterButton` das listagens, com o resumo da escolha no botão. */
-function PeopleFilter({ members, meId, label, people, roles, onApply }: { members: { userId: string; name: string }[]; meId: string; label: string; people: string[]; roles: string[]; onApply: (p: string[], r: string[]) => void }) {
-  return (
-    <FilterButton label={label} title="Filtrar por pessoas">
-      {(close) => <PeoplePanel members={members} meId={meId} people={people} roles={roles} onCancel={close} onApply={(p, r) => { onApply(p, r); close(); }} />}
-    </FilterButton>
-  );
-}
+const ROLES = ['RESPONSIBLE', 'PARTICIPANT', 'CREATOR'];
+const TYPE_PLURAL: Record<ActivityType, string> = { TASK: 'Tarefas', EVENT: 'Eventos', DEADLINE: 'Prazos', HEARING: 'Audiências' };
+const STATUS_OPTIONS = [{ value: 'OPEN', label: 'A concluir' }, { value: 'DONE', label: 'Concluídas' }, { value: 'CANCELED', label: 'Canceladas' }, { value: 'ALL', label: 'Todas' }];
+const STATUS_LABEL: Record<string, string> = Object.fromEntries(STATUS_OPTIONS.map((o) => [o.value, o.label]));
 
-function PeoplePanel({ members, meId, people, roles, onApply, onCancel }: { members: { userId: string; name: string }[]; meId: string; people: string[]; roles: string[]; onApply: (p: string[], r: string[]) => void; onCancel: () => void }) {
-  const [p, setP] = useState(people);
-  const [r, setR] = useState(roles);
+interface CalendarFilters { people: string[]; roles: string[]; types: ActivityType[]; status: string }
+
+/** Painel único dos filtros da agenda: atribuição, pessoas, tipos e situação, aplicados juntos (o mesmo `FilterButton` das listagens). */
+function CalendarFiltersPanel({ members, meId, value, onApply, onCancel }: { members: { userId: string; name: string }[]; meId: string; value: CalendarFilters; onApply: (next: CalendarFilters) => void; onCancel: () => void }) {
+  const [p, setP] = useState(value.people);
+  const [r, setR] = useState(value.roles);
+  const [t, setT] = useState(value.types);
+  const [st, setSt] = useState(value.status);
   const toggle = <T,>(arr: T[], v: T, on: boolean) => (on ? [...arr, v] : arr.filter((x) => x !== v));
   return (
-        <FilterPanel onCancel={onCancel} onApply={() => onApply(p, r.length ? r : ['RESPONSIBLE', 'PARTICIPANT', 'CREATOR'])}>
-          <FilterSection title="Atribuição">
-            <Checkbox label="Responsáveis" checked={r.includes('RESPONSIBLE')} onCheckedChange={(checked) => setR(toggle(r, 'RESPONSIBLE', (checked === true)))} />
-            <Checkbox label="Envolvidos" checked={r.includes('PARTICIPANT')} onCheckedChange={(checked) => setR(toggle(r, 'PARTICIPANT', (checked === true)))} />
-            <Checkbox label="Quem criou" checked={r.includes('CREATOR')} onCheckedChange={(checked) => setR(toggle(r, 'CREATOR', (checked === true)))} />
-          </FilterSection>
-          <FilterSection title="Pessoas" action={<Button variant="link" type="button"  onClick={() => setP([meId])} className="text-left whitespace-normal">Desmarcar as outras</Button>}>
-            <div className="flex max-h-60 min-w-60 flex-col gap-2 overflow-y-auto">
-              <Checkbox label="Todas as pessoas" checked={!p.length} onCheckedChange={(checked) => setP((checked === true) ? [] : [meId])} />
-              {members.map((m) => (
-                <Checkbox key={m.userId} label={m.userId === meId ? `${m.name} (eu)` : m.name} checked={p.includes(m.userId)} onCheckedChange={(checked) => setP(toggle(p, m.userId, (checked === true)))} />
-              ))}
-            </div>
-          </FilterSection>
-        </FilterPanel>
-  );
-}
-
-/** Filtro de tipos e situação da agenda, no mesmo `FilterButton`. */
-function TypeFilter({ label, types, status, onApply }: { label: string; types: ActivityType[]; status: string; onApply: (t: ActivityType[], s: string) => void }) {
-  return (
-    <FilterButton label={label} title="Filtrar por tipo e situação">
-      {(close) => <TypePanel types={types} status={status} onCancel={close} onApply={(t, s) => { onApply(t, s); close(); }} />}
-    </FilterButton>
-  );
-}
-
-function TypePanel({ types, status, onApply, onCancel }: { types: ActivityType[]; status: string; onApply: (t: ActivityType[], s: string) => void; onCancel: () => void }) {
-  const [t, setT] = useState(types);
-  const [st, setSt] = useState(status);
-  return (
-        <FilterPanel onCancel={onCancel} onApply={() => onApply(t.length ? t : [...ACTIVITY_TYPES], st)}>
-          <FilterSection title="Exibir">
-            {ACTIVITY_TYPES.map((x) => (
-              <Checkbox key={x} label={{ TASK: 'Tarefas', EVENT: 'Eventos', DEADLINE: 'Prazos', HEARING: 'Audiências' }[x]} checked={t.includes(x)} onCheckedChange={(checked) => setT((checked === true) ? [...t, x] : t.filter((y) => y !== x))} />
-            ))}
-          </FilterSection>
-          <FilterSection title="Status">
-            <RadioGroup vertical value={st} onChange={setSt} options={[{ value: 'OPEN', label: 'A concluir' }, { value: 'DONE', label: 'Concluídas' }, { value: 'CANCELED', label: 'Canceladas' }, { value: 'ALL', label: 'Todas' }]} />
-          </FilterSection>
-        </FilterPanel>
+    <FilterPanel onCancel={onCancel} onApply={() => onApply({ people: p, roles: r.length ? r : ROLES, types: t.length ? t : [...ACTIVITY_TYPES], status: st })}>
+      <FilterSection title="Atribuição">
+        <Checkbox label="Responsáveis" checked={r.includes('RESPONSIBLE')} onCheckedChange={(checked) => setR(toggle(r, 'RESPONSIBLE', (checked === true)))} />
+        <Checkbox label="Envolvidos" checked={r.includes('PARTICIPANT')} onCheckedChange={(checked) => setR(toggle(r, 'PARTICIPANT', (checked === true)))} />
+        <Checkbox label="Quem criou" checked={r.includes('CREATOR')} onCheckedChange={(checked) => setR(toggle(r, 'CREATOR', (checked === true)))} />
+      </FilterSection>
+      <FilterSection title="Pessoas" action={<Button variant="link" type="button" onClick={() => setP([meId])} className="text-left whitespace-normal">Desmarcar as outras</Button>}>
+        <div className="flex max-h-60 min-w-60 flex-col gap-2 overflow-y-auto">
+          <Checkbox label="Todas as pessoas" checked={!p.length} onCheckedChange={(checked) => setP((checked === true) ? [] : [meId])} />
+          {members.map((m) => (
+            <Checkbox key={m.userId} label={m.userId === meId ? `${m.name} (eu)` : m.name} checked={p.includes(m.userId)} onCheckedChange={(checked) => setP(toggle(p, m.userId, (checked === true)))} />
+          ))}
+        </div>
+      </FilterSection>
+      <FilterSection title="Exibir">
+        {ACTIVITY_TYPES.map((x) => (
+          <Checkbox key={x} label={TYPE_PLURAL[x]} checked={t.includes(x)} onCheckedChange={(checked) => setT((checked === true) ? [...t, x] : t.filter((y) => y !== x))} />
+        ))}
+      </FilterSection>
+      <FilterSection title="Status">
+        <RadioGroup ariaLabel="Status" vertical value={st} onChange={setSt} options={STATUS_OPTIONS} />
+      </FilterSection>
+    </FilterPanel>
   );
 }
 
@@ -649,7 +646,7 @@ function ListView({ items, onOpen }: { items: Activity[]; onOpen: (id: string) =
   const groups = new Map<string, Activity[]>();
   for (const a of pageItems) groups.set(a.dueDate ?? 'sem-data', [...(groups.get(a.dueDate ?? 'sem-data') ?? []), a]);
   return (
-    <div className="flex flex-col [&_.transition-opacity_[class~='group/avatar']]:border-2 [&_.transition-opacity_[class~='group/avatar']]:border-white [&_.transition-opacity_[class~='group/avatar']]:font-normal [&_.size-8_[data-slot=avatar-fallback]]:text-xs!">
+    <div className="flex flex-col [&_.transition-opacity_[class~='group/avatar']]:border-2 [&_.transition-opacity_[class~='group/avatar']]:border-background [&_.transition-opacity_[class~='group/avatar']]:font-normal [&_.size-8_[data-slot=avatar-fallback]]:text-xs!">
       {[...groups.entries()].map(([day, list]) => (
         <section key={day}>
           <h3 className="m-0 py-4 text-sm font-normal! text-muted-foreground first-letter:uppercase">{day === 'sem-data' ? 'Sem data' : `${DOW[dow(day)]}, ${longDate(day)}`}</h3>

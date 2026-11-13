@@ -32,7 +32,8 @@ import {
   Counter,
   Badge,
   EmptyState,
-  MultiSelectFilter,
+  FilterButton,
+  FilterChips,
   SearchField,
   Tabs,
   Dropdown,
@@ -41,6 +42,7 @@ import {
   Skeleton,
   useConfirm,
   useToast,
+  type FilterGroup,
 } from '@orvya/ui';
 import { useQuickAdd } from '@/app/quickAdd';
 import { completeActivity, useCompletionPrompt } from '@/modules/activities/ActivityCompletion';
@@ -107,6 +109,22 @@ export default function KanbanPage() {
   });
   const hasFilters = period !== 'ALL' || people.length > 0 || types.length < ACTIVITY_TYPES.length || !!q;
   const clearFilters = () => { setPeriod('ALL'); setPeople([]); setTypes([...ACTIVITY_TYPES]);  setQ(''); };
+  // Filtros do quadro num só botão: sem tipo marcado valem todos, e "Todo o período" é o padrão.
+  const filterGroups: FilterGroup[] = [
+    { key: 'people', title: 'Responsáveis', multiple: true, options: members.filter((x) => x.status === 'ACTIVE').map((x) => ({ value: x.userId, label: x.userId === me.user.id ? `${x.name} (eu)` : x.name })) },
+    { key: 'period', title: 'Período', options: [{ value: '', label: 'Todo o período' }, { value: 'WEEK', label: 'Esta semana' }, { value: 'MONTH', label: 'Este mês' }] },
+    { key: 'types', title: 'Tipos', multiple: true, options: ACTIVITY_TYPES.map((t) => ({ value: t, label: ACTIVITY_TYPE_LABEL[t] })) },
+  ];
+  const filterValue = { people: people.join(','), period: period === 'ALL' ? '' : period, types: types.length < ACTIVITY_TYPES.length ? types.join(',') : '' };
+  const applyFilters = (next: Record<string, string>) => {
+    const nextPeriod = (next.period || 'ALL') as Period;
+    // Ao escolher "Este mês", o quadro abre no mês atual; quem já navegava pelos meses continua no mês escolhido.
+    if (nextPeriod === 'MONTH' && period !== 'MONTH') setMonth(todaySp().slice(0, 7));
+    setPeriod(nextPeriod);
+    setPeople(next.people ? next.people.split(',') : []);
+    const chosen = (next.types ? next.types.split(',') : []) as ActivityType[];
+    setTypes(chosen.length ? chosen : [...ACTIVITY_TYPES]);
+  };
 
   const range = useMemo(() => {
     if (period === 'ALL') return {};
@@ -244,26 +262,7 @@ export default function KanbanPage() {
       />
 
       <div className="page-toolbar mb-4">
-        <MultiSelectFilter
-          icon={<Icon name="person" />}
-          label="Responsável"
-          title="Responsáveis"
-          options={members.filter((x) => x.status === 'ACTIVE').map((x) => ({ value: x.userId, label: x.userId === me.user.id ? `${x.name} (eu)` : x.name }))}
-          value={people}
-          onChange={setPeople}
-        />
-        <Dropdown
-          trigger={(tp) => (
-            <Button variant="filter" iconRight={<Icon name="keyboard_arrow_down" />} {...tp}>
-              {period === 'MONTH' ? 'Este mês' : period === 'WEEK' ? 'Esta semana' : 'Todo o período'}
-            </Button>
-          )}
-          items={[
-            { label: 'Este mês', onClick: () => { setPeriod('MONTH'); setMonth(todaySp().slice(0, 7)); } },
-            { label: 'Esta semana', onClick: () => setPeriod('WEEK') },
-            { label: 'Todo o período', onClick: () => setPeriod('ALL') },
-          ]}
-        />
+        <FilterButton title="Filtros do CRM" groups={filterGroups} value={filterValue} onApply={applyFilters} />
         {period === 'MONTH' && (
           <span className="inline-flex h-[var(--control-h-md)] items-center gap-0.5 rounded-md border border-input px-0.5">
             <IconButton label="Mês anterior" variant="ghost" onClick={() => shiftMonth(-1)} size="icon-sm">
@@ -275,16 +274,10 @@ export default function KanbanPage() {
             </IconButton>
           </span>
         )}
-        <MultiSelectFilter
-          label="Tipos"
-          title="Tipos"
-          options={ACTIVITY_TYPES.map((t) => ({ value: t, label: ACTIVITY_TYPE_LABEL[t] }))}
-          value={types}
-          onChange={(v) => setTypes((v.length ? v : [...ACTIVITY_TYPES]) as ActivityType[])}
-        />
         <SearchField inputLabel="Pesquisar cartões" value={q} onChange={(value) => setQ(value)} onClear={() => setQ('')} />
         {hasFilters && <Button variant="link" icon={<Icon name="filter_alt_off" />} onClick={clearFilters} className="text-left whitespace-normal">Limpar filtros</Button>}
       </div>
+      <FilterChips className="-mt-2 mb-4" groups={filterGroups} value={filterValue} onRemove={(key) => applyFilters({ ...filterValue, [key]: '' })} />
 
       {!!boards.data?.length && (
         <div className="flex flex-col items-stretch gap-0 border-b border-border md:flex-row md:items-center md:gap-3 [&>button]:shrink-0 [&>button]:self-start [&>button]:max-md:mb-2 md:[&>button]:self-auto">

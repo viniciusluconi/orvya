@@ -34,6 +34,8 @@ export function useSaPerms() {
     canBilling: hasPlatformArea(me.user, 'BILLING') && hasPlatformPermission(r, 'platform.billing.write', me.user),
     canManageAdmins: hasPlatformPermission(r, 'platform.superadmins.manage', me.user),
     canImpersonateRW: hasPlatformPermission(r, 'platform.impersonate', me.user),
+    /** Responder no Atendimento (assumir, devolver, enviar, salvar contato e respostas rápidas). */
+    canSupportReply: hasPlatformPermission(r, 'platform.support.reply', me.user),
     canDeleteTenants: hasPlatformPermission(r, 'platform.tenants.delete', me.user),
   };
 }

@@ -1,28 +1,74 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { z } from 'zod';
-import { Icon, Autocomplete, Banner, Button, DateInput, Disclosure, Dropdown, Field, FormModal, IconButton, Kpi, KpiRow, MoneyInput, Pagination, SearchBox, Select, Sub, Table, Textarea, Toolbar, useToast, type AcOption, COLUMN_WIDTH } from '@orvya/ui';
+import { Icon, activeFilters, Autocomplete, Banner, Button, Chip, DateInput, Dropdown, Field, FilterButton, FilterChips, FilterSection, FormModal, IconButton, Kpi, KpiRow, MoneyInput, Pagination, SearchBox, Select, Sub, Table, Textarea, Toolbar, useToast, type AcOption, type FilterGroup, COLUMN_WIDTH } from '@orvya/ui';
 import { DEFAULT_BILLING_TYPE, INVOICE_KIND_LABEL, INVOICE_STATUS_LABEL, invoiceCreateSchema } from '@orvya/shared';
 import { api, ApiError } from '@/lib/api';
 import { date, money, todayIso } from '@/lib/format';
 import { applyApiErrors, onInvalid } from '@/lib/forms';
 import { adminListing, apiQuery, CsvButton, StatusBadge, TenantLink, useQueryFilters, useSaPerms, type AdminPage } from '../../ui';
 import { InvoiceActionModal, invoiceMenu, type InvoiceAction } from '../../billing/InvoiceActions';
-import { BILLING_TYPE_OPTIONS, billingTypeLabel, INVOICE_BILLING_TYPE_OPTIONS, CopyButton, FilterItem, type Invoice } from '../../billing/shared';
+import { BILLING_TYPE_OPTIONS, billingTypeLabel, INVOICE_BILLING_TYPE_OPTIONS, CopyButton, OPEN_STATUSES, PAID_STATUSES, type Invoice } from '../../billing/shared';
 import { loadTenants } from '../../components/lookups';
 import { invoicePath } from '../../paths';
 
 // Cobranças da plataforma (provedor de pagamentos) — doc 06 §A.9.2.
 
-const DEFAULTS = { status: '', tenantId: '', billingType: '', kind: '', dueFrom: '', dueTo: '', paidFrom: '', paidTo: '', q: '' };
-const SHORTCUTS: [string, string][] = [
-  ['Em aberto', 'PENDING,AWAITING_RISK_ANALYSIS,OVERDUE'],
-  ['Vencidas', 'OVERDUE'],
-  ['Pagas', 'CONFIRMED,RECEIVED,RECEIVED_IN_CASH'],
+const DEFAULTS = { status: '', tenantId: '', tenantLabel: '', billingType: '', kind: '', dueFrom: '', dueTo: '', paidFrom: '', paidTo: '', q: '' };
+/** Campos do painel além dos grupos: escritório (com o nome para a etiqueta) e os períodos de vencimento e pagamento. */
+const FIELD_KEYS = ['tenantId', 'tenantLabel', 'dueFrom', 'dueTo', 'paidFrom', 'paidTo'] as const;
+
+/** Situações de uma vez (as antigas "Em aberto" e "Pagas") e cada situação do provedor. */
+const STATUS_GROUP: FilterGroup = {
+  key: 'status',
+  title: 'Situação',
+  allLabel: 'Todas as situações',
+  options: [
+    { value: OPEN_STATUSES.join(','), label: 'Em aberto, em análise ou vencidas' },
+    { value: PAID_STATUSES.join(','), label: 'Pagas (confirmadas ou recebidas)' },
+    ...Object.entries(INVOICE_STATUS_LABEL).map(([value, label]) => ({ value, label })),
+  ],
+};
+const GROUPS: FilterGroup[] = [
+  STATUS_GROUP,
+  { key: 'billingType', title: 'Forma de pagamento', allLabel: 'Todas as formas', options: INVOICE_BILLING_TYPE_OPTIONS },
+  { key: 'kind', title: 'Tipo', allLabel: 'Todos os tipos', options: Object.entries(INVOICE_KIND_LABEL).map(([value, label]) => ({ value, label })) },
 ];
+
+/** "de 01/11/2026 até 30/11/2026", "a partir de …" ou "até …" (vazio sem datas). */
+const periodText = (from?: string, to?: string) => (from && to ? `${date(from)} a ${date(to)}` : from ? `a partir de ${date(from)}` : to ? `até ${date(to)}` : '');
+
+/** Escritório e períodos no painel único de filtros das cobranças. */
+function invoiceFields(draft: Record<string, string>, set: (patch: Record<string, string>) => void) {
+  return (
+    <>
+      <FilterSection title="Escritório">
+        <Autocomplete
+          aria-label="Escritório"
+          placeholder="Todos"
+          value={draft.tenantId ? { id: draft.tenantId, label: draft.tenantLabel || 'Escritório selecionado' } : null}
+          onChange={(o) => set({ tenantId: o?.id ?? '', tenantLabel: o?.label ?? '' })}
+          load={loadTenants}
+        />
+      </FilterSection>
+      <FilterSection title="Vencimento">
+        <div className="grid grid-cols-2 gap-2">
+          <DateInput aria-label="Vencimento a partir de" placeholder="De" value={draft.dueFrom || null} onChange={(v) => set({ dueFrom: v ?? '' })} />
+          <DateInput aria-label="Vencimento até" placeholder="Até" value={draft.dueTo || null} onChange={(v) => set({ dueTo: v ?? '' })} />
+        </div>
+      </FilterSection>
+      <FilterSection title="Pagamento">
+        <div className="grid grid-cols-2 gap-2">
+          <DateInput aria-label="Pagamento a partir de" placeholder="De" value={draft.paidFrom || null} onChange={(v) => set({ paidFrom: v ?? '' })} />
+          <DateInput aria-label="Pagamento até" placeholder="Até" value={draft.paidTo || null} onChange={(v) => set({ paidTo: v ?? '' })} />
+        </div>
+      </FilterSection>
+    </>
+  );
+}
 
 type InvoicePage = AdminPage<Invoice> & { totals?: { gross: string; paid: string; open: string }; mode?: string };
 
@@ -35,73 +81,34 @@ export function InvoicesTab() {
   const [params, setParams] = useSearchParams();
   const creating = params.get('new') === 'invoice';
   const setCreating = (open: boolean) => setParams((previous) => { const next = new URLSearchParams(previous); if (open) next.set('new', 'invoice'); else next.delete('new'); return next; }, { replace: true });
-  const query = apiQuery({ ...f.values });
+  // O nome do escritório só serve à etiqueta do filtro; a API recebe o código.
+  const { tenantLabel, ...filters } = f.values;
+  const query = apiQuery(filters);
   const q = useQuery({ queryKey: ['sa', 'invoices', query], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<InvoicePage>('/superadmin/invoices', query, { signal }), placeholderData: keepPreviousData });
   const status = useQuery({ queryKey: ['sa', 'asaas-status'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<{ mode: string }>('/superadmin/billing/asaas/webhook-status', undefined, { signal }), staleTime: 60_000, retry: false });
   const mode = q.data?.mode ?? status.data?.mode;
-  const [tenantOpt, setTenantOpt] = useState<AcOption | null>(null);
 
-  const statusOptions = useMemo(() => Object.entries(INVOICE_STATUS_LABEL).map(([value, label]) => ({ value, label })), []);
   const t = q.data?.totals;
   const listing = adminListing(q, f, { title: 'Nenhuma cobrança emitida ainda.', illustration: 'invoice' });
+  const due = periodText(f.values.dueFrom, f.values.dueTo);
+  const paid = periodText(f.values.paidFrom, f.values.paidTo);
+  const applied = activeFilters(GROUPS, f.values).length + [f.values.tenantId, due, paid].filter(Boolean).length;
 
   return (
     <>
       {mode === 'SIMULATED' && <Banner tone="info" title="Ambiente de testes">Os pagamentos são fictícios e servem para conferir os fluxos.</Banner>}
       {mode === 'DISCONNECTED' && <Banner tone="warning" title="Cobrança desconectada">Reconecte o Asaas da plataforma em Integrações para emitir novas cobranças. O histórico está preservado.</Banner>}
-      <div className="row mb-4">
-        {SHORTCUTS.map(([label, v]) => (
-          <Button key={label} size="sm" aria-pressed={f.values.status === v} variant={f.values.status === v ? 'default' : 'outline'} onClick={() => f.set({ status: f.values.status === v ? null : v })}>
-            {label}
-          </Button>
-        ))}
-      </div>
-      <Toolbar className="items-end">
-        <FilterItem label="Status">
-          <Select aria-label="Status" placeholder="Todos" value={SHORTCUTS.some(([, v]) => v === f.values.status) ? '' : f.values.status} onChange={(e) => f.set({ status: e.target.value })} options={statusOptions} />
-        </FilterItem>
-        <FilterItem label="Escritório" width={220}>
-          <Autocomplete
-            aria-label="Escritório"
-            value={tenantOpt ?? (f.values.tenantId ? { id: f.values.tenantId, label: 'Escritório selecionado' } : null)}
-            onChange={(o) => {
-              setTenantOpt(o);
-              f.set({ tenantId: o?.id ?? null });
-            }}
-            load={loadTenants}
-            placeholder="Todos"
-          />
-        </FilterItem>
-        <FilterItem label="Forma">
-          <Select aria-label="Forma" placeholder="Todas" value={f.values.billingType} onChange={(e) => f.set({ billingType: e.target.value })} options={INVOICE_BILLING_TYPE_OPTIONS} />
-        </FilterItem>
-        <FilterItem label="Tipo" width={150}>
-          <Select aria-label="Tipo" placeholder="Todos" value={f.values.kind} onChange={(e) => f.set({ kind: e.target.value })} options={Object.entries(INVOICE_KIND_LABEL).map(([value, label]) => ({ value, label }))} />
-        </FilterItem>
+      <Toolbar>
+        <FilterButton title="Filtros das cobranças" groups={GROUPS} fields={invoiceFields} fieldKeys={FIELD_KEYS} value={f.values} count={applied} onApply={(next) => f.set(next)} />
         <SearchBox type="search" inputLabel="Buscar cobranças" value={f.values.q} onCommit={(value) => f.set({ q: value })} />
-        {f.hasFilters && (
-          <Button variant="link" onClick={() => { setTenantOpt(null); f.clear(); }}>
-            Limpar filtros
-          </Button>
-        )}
+        {f.hasFilters && <Button variant="link" size="sm" onClick={f.clear}>Limpar filtros</Button>}
         <div className="ml-auto"><CsvButton path="/superadmin/invoices/export.csv" query={query} name="cobrancas" /></div>
       </Toolbar>
-      <Disclosure keepMounted defaultOpen={!!(f.values.dueFrom || f.values.dueTo || f.values.paidFrom || f.values.paidTo)} title="Filtrar por período" className="mb-4">
-        <Toolbar className="mb-0 items-end">
-          <FilterItem label="Vencimento de" width={150}>
-            <DateInput value={f.values.dueFrom || null} onChange={(v) => f.set({ dueFrom: v })} placeholder="dd/mm/aaaa" />
-          </FilterItem>
-          <FilterItem label="até" width={150}>
-            <DateInput value={f.values.dueTo || null} onChange={(v) => f.set({ dueTo: v })} placeholder="dd/mm/aaaa" />
-          </FilterItem>
-          <FilterItem label="Pago de" width={150}>
-            <DateInput value={f.values.paidFrom || null} onChange={(v) => f.set({ paidFrom: v })} placeholder="dd/mm/aaaa" />
-          </FilterItem>
-          <FilterItem label="até" width={150}>
-            <DateInput value={f.values.paidTo || null} onChange={(v) => f.set({ paidTo: v })} placeholder="dd/mm/aaaa" />
-          </FilterItem>
-        </Toolbar>
-      </Disclosure>
+      <FilterChips className="-mt-2 mb-4" groups={GROUPS} value={f.values} onRemove={(key) => f.set({ [key]: null })}>
+        {f.values.tenantId && <Chip filter onRemove={() => f.set({ tenantId: null, tenantLabel: null })}>{`Escritório: ${tenantLabel || 'escritório selecionado'}`}</Chip>}
+        {due && <Chip filter onRemove={() => f.set({ dueFrom: null, dueTo: null })}>{`Vencimento: ${due}`}</Chip>}
+        {paid && <Chip filter onRemove={() => f.set({ paidFrom: null, paidTo: null })}>{`Pagamento: ${paid}`}</Chip>}
+      </FilterChips>
       {t && (
         <KpiRow label="Totais das cobranças filtradas" className="mb-5">
           <Kpi label="Total bruto" value={money(t.gross)} />

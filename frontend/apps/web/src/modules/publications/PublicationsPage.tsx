@@ -6,7 +6,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePagedQuery } from '@/lib/usePagedQuery';
 import { Link, useNavigate } from 'react-router-dom';
 import { PUBLICATION_STATUS_LABEL } from '@orvya/shared';
-import { Icon, Badge, BulkBar, Checkbox, Counter, Banner, Button, Dropdown, EmptyState, IconButton, PageHeader, Pagination, Select, Skeleton, Tabs, Toolbar, useConfirm, useToast } from '@orvya/ui';
+import { Icon, Badge, BulkBar, Checkbox, Counter, Banner, Button, Dropdown, EmptyState, FilterButton, FilterChips, IconButton, PageHeader, Pagination, Skeleton, Tabs, Toolbar, useConfirm, useToast, type FilterGroup } from '@orvya/ui';
+import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
 import { collectCursorResults } from '@/lib/bulkSelection';
 import { useAllResultsSelection } from '@/lib/useAllResultsSelection';
@@ -35,6 +36,8 @@ const PERIODS = [
   { value: '90d', label: 'Últimos 90 dias' },
   { value: '365d', label: 'Últimos 12 meses' },
 ];
+/** Período no botão único de filtros; "Todo o período" é a opção que limpa o grupo. */
+const PERIOD_GROUPS: FilterGroup[] = [{ key: 'period', title: 'Período', options: PERIODS.map((p) => (p.value === 'all' ? { ...p, value: '' } : p)) }];
 
 /** Publicações — tratamento (doc 01 §3.11): Recebidas → Concluídas | Dispensadas; as que não são do escritório saem do app. */
 export default function PublicationsPage() {
@@ -45,7 +48,6 @@ export default function PublicationsPage() {
   const toast = useToast();
   const confirm = useConfirm();
   const [status, setStatus] = useUrlState<Status>('status', 'RECEIVED', (value): value is Status => ['RECEIVED', 'ASSIGNED', 'REJECTED'].includes(value));
-  const [q, setQ] = useState(new URLSearchParams(window.location.search).get('q') ?? '');
   const [term, setTerm] = useUrlState('q', '');
   const [period, setPeriod] = useUrlState('period', 'all', (value): value is string => PERIODS.some(period => period.value === value));
   const [assign, setAssign] = useState<Publication | null>(null);
@@ -53,7 +55,6 @@ export default function PublicationsPage() {
   const [selected, setSelected] = useState<string[]>([]);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [activitiesQueue, setActivitiesQueue] = useState<string[]>([]);
-  useEffect(() => setQ(term), [term]);
   const canAccess = perms.can('publications.access');
   const noPlan = (me.plan?.limits.publicationNames ?? 0) === 0;
 
@@ -209,23 +210,15 @@ export default function PublicationsPage() {
             }))}
           /><TabPanel idPrefix="tabs-publicationspage-1" value={status}>
           <Toolbar>
-            <form
-              className="page-toolbar-group"
-              onSubmit={(e) => {
-                e.preventDefault();
-                setTerm(q.trim());
-              }}
-            >
-              <div style={{ width: 200 }}>
-                <Select aria-label="Período" options={PERIODS} value={period} onChange={(e) => setPeriod(e.target.value)} />
-              </div>
-              <SearchBox inputLabel="Pesquisar publicações" value={q} onChange={(value) => setQ(value)} onClear={() => { setQ(''); setTerm(''); }} />
-            </form>
+            <FilterButton title="Filtros das publicações" groups={PERIOD_GROUPS} value={{ period: period === 'all' ? '' : period }} onApply={(next) => setPeriod(next.period || 'all')} />
+            {/* A busca vale ao parar de digitar, no Enter, ao sair do campo e ao limpar, como nas demais listagens. */}
+            <SearchBox inputLabel="Pesquisar publicações" value={term} onCommit={setTerm} />
           </Toolbar>
+          <FilterChips className="-mt-2 mb-2" groups={PERIOD_GROUPS} value={{ period: period === 'all' ? '' : period }} onRemove={() => setPeriod('all')} />
           {list.isLoading ? (
             <Skeleton count={3} height={120} />
           ) : list.isError ? (
-            <EmptyState compact illustration="error" title="Não foi possível carregar as publicações" description={errorMessage(list.error)} action={<Button variant="outline" onClick={() => list.refetch()}>Tentar novamente</Button>} />
+            <ErrorCard title="Não foi possível carregar as publicações" error={list.error} onRetry={() => list.refetch()} />
           ) : items.length === 0 ? (
             term || period !== 'all' ? (
               <EmptyState compact illustration="filter" title="Nenhuma publicação encontrada" description="Verifique os filtros selecionados." />

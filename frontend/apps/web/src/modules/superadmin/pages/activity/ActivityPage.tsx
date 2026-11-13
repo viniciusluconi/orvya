@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Autocomplete, Avatar, Badge, Button, Chip, Disclosure, EmptyState, Field, FilterButton, FilterChips, FilterPanel, FilterSection, PageHeader, Pagination, RadioGroup, Table, TextInput, Toolbar, type Column, type FilterGroup } from '@orvya/ui';
+import { Autocomplete, Avatar, Badge, Button, Chip, Disclosure, EmptyState, Field, FilterButton, FilterChips, FilterSection, PageHeader, Pagination, Table, TextInput, Toolbar, type Column, type FilterGroup } from '@orvya/ui';
 import { api } from '@/lib/api';
 import { dateTime, relative } from '@/lib/format';
 import { CsvButton, ErrorCard, type AdminPage } from '../../ui';
@@ -42,7 +42,6 @@ function periodRange(period: string) {
 }
 
 const FILTERS = ['period', 'action', 'actorId', 'actorLabel', 'tenantId', 'tenantLabel', 'origin', 'entity', 'entityId'] as const;
-type Filters = Record<(typeof FILTERS)[number], string>;
 
 /** Grupos de escolha única do painel de filtros (o período padrão, 7 dias, não vai para a URL). */
 const GROUPS: FilterGroup[] = [
@@ -51,27 +50,20 @@ const GROUPS: FilterGroup[] = [
   { key: 'origin', title: 'Origem', allLabel: 'Todas as origens', options: [{ value: 'platform', label: 'Só do painel' }, { value: 'impersonation', label: 'Só acessos de atendimento' }] },
 ];
 
-/** Painel único dos filtros das atividades: período, área, origem, pessoa e escritório, aplicados juntos. */
-function ActivityFilters({ value, onApply, onCancel }: { value: Filters; onApply: (next: Partial<Record<keyof Filters, string | null>>) => void; onCancel: () => void }) {
-  const [draft, setDraft] = useState(value);
-  const set = (patch: Partial<Filters>) => setDraft((current) => ({ ...current, ...patch }));
+/** Campos do painel além dos grupos: pessoa e escritório (com o nome guardado para a etiqueta do filtro). */
+const PERSON_FIELDS = ['actorId', 'actorLabel', 'tenantId', 'tenantLabel'] as const;
+
+/** Pessoa e escritório no painel único dos filtros, junto com período, área e origem. */
+function activityFields(draft: Record<string, string>, set: (patch: Record<string, string>) => void) {
   return (
-    <FilterPanel onCancel={onCancel} onApply={() => onApply({ period: draft.period, action: draft.action, origin: draft.origin, actorId: draft.actorId, actorLabel: draft.actorLabel, tenantId: draft.tenantId, tenantLabel: draft.tenantLabel })}>
-      {GROUPS.map((group) => {
-        const options = group.options.some((option) => option.value === '') ? group.options : [{ value: '', label: group.allLabel ?? 'Todos' }, ...group.options];
-        return (
-          <FilterSection key={group.key} title={group.title}>
-            <RadioGroup ariaLabel={group.title} vertical value={draft[group.key as keyof Filters] ?? ''} options={options} onChange={(next) => set({ [group.key]: next })} />
-          </FilterSection>
-        );
-      })}
+    <>
       <FilterSection title="Pessoa">
         <Autocomplete aria-label="Pessoa" placeholder="Digite ao menos 2 letras" minChars={2} value={draft.actorId ? { id: draft.actorId, label: draft.actorLabel || draft.actorId } : null} onChange={(o) => set({ actorId: o?.id ?? '', actorLabel: o?.label ?? '' })} load={loadUsers} />
       </FilterSection>
       <FilterSection title="Escritório">
         <Autocomplete aria-label="Escritório" placeholder="Digite ao menos 2 letras" minChars={2} value={draft.tenantId ? { id: draft.tenantId, label: draft.tenantLabel || draft.tenantId } : null} onChange={(o) => set({ tenantId: o?.id ?? '', tenantLabel: o?.label ?? '' })} load={loadTenants} />
       </FilterSection>
-    </FilterPanel>
+    </>
   );
 }
 
@@ -128,9 +120,15 @@ export default function ActivityPage() {
         actions={<CsvButton path="/superadmin/audit-logs/export.csv" query={query} name="atividades" />}
       />
       <Toolbar>
-        <FilterButton title="Filtros das atividades" count={[f.period, f.action, f.origin, f.actorId, f.tenantId].filter(Boolean).length}>
-          {(close) => <ActivityFilters value={f} onCancel={close} onApply={(next) => { list.setFilter(next); close(); }} />}
-        </FilterButton>
+        <FilterButton
+          title="Filtros das atividades"
+          groups={GROUPS}
+          fields={activityFields}
+          fieldKeys={PERSON_FIELDS}
+          value={f}
+          count={[f.period, f.action, f.origin, f.actorId, f.tenantId].filter(Boolean).length}
+          onApply={(next) => list.setFilter(next)}
+        />
         {list.hasFilters && <Button variant="link" size="sm" onClick={() => { setEntity(''); setEntityId(''); list.clear(); }}>Limpar filtros</Button>}
       </Toolbar>
       <FilterChips className="-mt-2 mb-4" groups={GROUPS} value={f} onRemove={(key) => list.setFilter({ [key]: null })}>

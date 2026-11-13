@@ -52,13 +52,14 @@ const office = [
   'integrations',
   'support',
 ].map((path) => `/app/${path}`);
-// Painel reorganizado: as dez áreas do menu, as abas (`?tab=`) e as gavetas de criação (`?new=`/`?edit=`). Os detalhes
+// Painel reorganizado: as onze áreas do menu, as abas (`?tab=`) e as gavetas de criação (`?new=`/`?edit=`). Os detalhes
 // de escritório, usuário, plano e fatura entram a partir dos primeiros registros da API.
 const admin = [
   '',
   'accounts',
   'accounts?tab=users',
   'accounts?new=office',
+  'support',
   'plans',
   'plans?tab=coupons',
   'plans?tab=addons',
@@ -76,7 +77,7 @@ const admin = [
   'reviews?tab=history',
   'reviews?tab=repository',
   'integrations',
-  ...['asaas', 'office-charges', 'smtp', 'storage', 'google', 'anthropic', 'github', 'indices'].map((key) => `integrations/${key}`),
+  ...['asaas', 'office-charges', 'smtp', 'storage', 'google', 'anthropic', 'github', 'indices', 'whatsapp', 'whatsapp?tab=connection', 'whatsapp?tab=templates'].map((key) => `integrations/${key}`),
   ...['', '/cobertura', '/jusbr', '/datajud', '/djen', '/lista-diaria', '/2captcha', '/credenciais', '/tribunais/tjsp'].map((sub) => `integrations/courts${sub}`),
   'team',
   'activity',

@@ -1,11 +1,11 @@
-import { SearchBox } from '@orvya/ui';
+import { FilterButton, FilterChips, SearchBox, Toolbar, type FilterGroup } from '@orvya/ui';
 import { BulkTable as Table } from '@/components/BulkTable';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Icon, Badge, BulkBar, Button, Card, DateInput, EmptyState, Field, Modal, Segmented, Select, Spinner, Sub, TableCount, Textarea, useConfirm, useToast, COLUMN_WIDTH } from '@orvya/ui';
+import { Icon, Badge, BulkBar, Button, Card, DateInput, EmptyState, Field, Modal, Segmented, Spinner, Sub, TableCount, Textarea, useConfirm, useToast, COLUMN_WIDTH } from '@orvya/ui';
 import { BILL_STATUS_LABEL, formatBRL } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
@@ -13,7 +13,10 @@ import { date, todayIso } from '@/lib/format';
 import { STATUS_TONE, type Expense, type Honorary } from '../billing/shared';
 import type { Bill, BillDetail, BillTaxes, ChargeResult, ToBillRow } from './api';
 import { ChargeInfo, ChargeResultModal, chargeFromRecord } from './ChargeResult';
-import { MonthNav, SettleDialog, financialFilterBar } from './common';
+import { MonthNav, SettleDialog } from './common';
+
+/** Situação das faturas emitidas, no botão único de filtros. */
+const BILL_GROUPS: FilterGroup[] = [{ key: 'status', title: 'Situação', allLabel: 'Todas as situações', options: Object.entries(BILL_STATUS_LABEL).map(([value, label]) => ({ value, label })) }];
 
 interface ToBillClient {
   client: { id: string; name: string; kind: string; simplesNacional: boolean };
@@ -250,15 +253,12 @@ function IssuedBills({ openId, onOpen, onCloseDetail }: { openId: string | null;
   const rows = (list.data?.items ?? []).filter((b) => !q || b.client.name.toLowerCase().includes(q.toLowerCase()) || String(b.number) === q.trim());
   return (
     <>
-      <div className={financialFilterBar}>
+      <Toolbar>
         <MonthNav value={month} onChange={setMonth} />
-        <div className="page-toolbar-group">
-          <div style={{ width: 180 }}>
-            <Select aria-label="Situação" value={status} onChange={(e) => setStatus(e.target.value)} options={[{ value: '', label: 'Todas as situações' }, ...Object.entries(BILL_STATUS_LABEL).map(([value, label]) => ({ value, label }))]} />
-          </div>
-          <SearchBox inputLabel="Buscar faturas" value={q} onChange={(value) => setQ(value)} />
-        </div>
-      </div>
+        <FilterButton title="Filtros das faturas" groups={BILL_GROUPS} value={{ status }} onApply={(next) => setStatus(next.status ?? '')} />
+        <SearchBox inputLabel="Buscar faturas" value={q} onChange={(value) => setQ(value)} />
+      </Toolbar>
+      <FilterChips className="-mt-2 mb-4" groups={BILL_GROUPS} value={{ status }} onRemove={() => setStatus('')} />
       <TableCount>
         {list.data?.count ?? 0} fatura(s) emitida(s){list.data ? ` · líquido ${formatBRL(list.data.totals.net)} · pago ${formatBRL(list.data.totals.paid)}` : ''}
       </TableCount>

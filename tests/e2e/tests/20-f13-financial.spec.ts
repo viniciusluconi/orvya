@@ -144,7 +144,9 @@ test.describe('F-13 Financeiro', () => {
     const y = Number(today().slice(0, 4));
     const mi = Number(today().slice(5, 7)) - 1;
     const MONTHS = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
-    await expect(page.locator('strong').filter({ hasText: `Fluxo de caixa de ${y}` })).toBeVisible();
+    // O ano fica no navegador de período do design system, entre "Ano anterior" e "Próximo ano".
+    const period = page.locator('[data-slot="period-nav"]');
+    await expect(period.filter({ hasText: `Fluxo de caixa de ${y}` })).toBeVisible();
     const table = page.getByRole('table', { name: `Fluxo de caixa de ${y}` });
     await expect(table).toBeVisible();
     const heads = (await table.locator('thead th').allTextContents()).map((t) => t.replace(/(Realizado|Previsto)/, ' $1').replace(/\s+/g, ' ').trim());
@@ -159,13 +161,13 @@ test.describe('F-13 Financeiro', () => {
     for (const r of ['Saldo anterior', 'Entradas', 'Saídas', 'Saldo do período', 'Saldo final']) await expect(table.getByRole('cell', { name: r, exact: true }).first()).toBeVisible();
 
     await page.getByRole('button', { name: 'Ano anterior' }).click();
-    await expect(page.locator('strong').filter({ hasText: `Fluxo de caixa de ${y - 1}` })).toBeVisible();
+    await expect(period.filter({ hasText: `Fluxo de caixa de ${y - 1}` })).toBeVisible();
     await expect(page.getByRole('table', { name: `Fluxo de caixa de ${y - 1}` })).toBeVisible();
     const prev = (await page.getByRole('table', { name: `Fluxo de caixa de ${y - 1}` }).locator('thead th').allTextContents()).map((t) => t.replace(/(Realizado|Previsto)/, ' $1').replace(/\s+/g, ' ').trim());
     expect(prev.slice(1)).toEqual(['Agosto Realizado', 'Setembro Realizado', 'Outubro Realizado', 'Novembro Realizado', 'Dezembro Realizado']);
     await page.getByRole('button', { name: 'Próximo ano' }).click();
     await page.getByRole('button', { name: 'Próximo ano' }).click();
-    await expect(page.locator('strong').filter({ hasText: `Fluxo de caixa de ${y + 1}` })).toBeVisible();
+    await expect(period.filter({ hasText: `Fluxo de caixa de ${y + 1}` })).toBeVisible();
     await expect(page.getByRole('table', { name: `Fluxo de caixa de ${y + 1}` })).toBeVisible();
     const next = (await page.getByRole('table', { name: `Fluxo de caixa de ${y + 1}` }).locator('thead th').allTextContents()).map((t) => t.replace(/(Realizado|Previsto)/, ' $1').replace(/\s+/g, ' ').trim());
     expect(next.slice(1)).toEqual(['Janeiro Previsto', 'Fevereiro Previsto', 'Março Previsto', 'Abril Previsto', 'Maio Previsto']);

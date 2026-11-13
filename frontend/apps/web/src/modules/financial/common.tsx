@@ -1,15 +1,12 @@
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import { useState } from 'react';
-import { Icon, Button, DateInput, Field, IconButton, Modal, RadioGroup, Select } from '@orvya/ui';
+import { Button, DateInput, Field, Modal, PeriodNav, RadioGroup, Select } from '@orvya/ui';
 import { todayIso } from '@/lib/format';
 import { useAccounts } from './api';
 import { EntryAttachments } from './EntryAttachments';
 
 const MONTHS = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
-
-/** Filtros financeiros usam o mesmo fundo dos botões de filtro do aplicativo. */
-export const financialFilterBar = 'page-toolbar';
 
 export const monthLabel = (ym: string) => `${MONTHS[Number(ym.slice(5, 7)) - 1]} de ${ym.slice(0, 4)}`;
 export const shiftMonth = (ym: string, n: number) => {
@@ -22,14 +19,9 @@ export const monthBounds = (ym: string) => {
   return { from: `${ym}-01`, to: `${ym}-${String(last).padStart(2, '0')}` };
 };
 
+/** Mês da lista ("aaaa-mm") no navegador de período do design system. */
 export function MonthNav({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  return (
-    <div className="inline-flex items-center gap-1 text-sm font-normal [&_strong]:min-w-40 [&_strong]:text-center [&_strong]:[font-weight:inherit]">
-      <IconButton label="Mês anterior" onClick={() => onChange(shiftMonth(value, -1))}><Icon name="chevron_left" /></IconButton>
-      <strong aria-live="polite">{monthLabel(value)}</strong>
-      <IconButton label="Próximo mês" onClick={() => onChange(shiftMonth(value, 1))}><Icon name="chevron_right" /></IconButton>
-    </div>
-  );
+  return <PeriodNav label={monthLabel(value)} previousLabel="Mês anterior" nextLabel="Próximo mês" onPrevious={() => onChange(shiftMonth(value, -1))} onNext={() => onChange(shiftMonth(value, 1))} />;
 }
 
 /** Diálogo de baixa (data + conta). */

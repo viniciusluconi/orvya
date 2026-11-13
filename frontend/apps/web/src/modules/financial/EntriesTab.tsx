@@ -16,7 +16,7 @@ import { api, errorMessage } from '@/lib/api';
 import { date, todayIso } from '@/lib/format';
 import { ENTRY_STATUS_LABEL, useAccounts, useCategories, useCostCenters, type ChargeResult, type Entry, type EntriesPage } from './api';
 import { ChargeResultModal, chargeFromRecord } from './ChargeResult';
-import { DeleteScopeDialog, MonthNav, monthBounds, SettleDialog, financialFilterBar } from './common';
+import { DeleteScopeDialog, MonthNav, monthBounds, SettleDialog } from './common';
 import { AddEntryMenu } from './FinancialPage';
 import { SummaryStatCard } from '@/components/SummaryStatCard';
 import { financialTotals } from './FinancialTotalRing';
@@ -122,7 +122,7 @@ export default function EntriesTab() {
 
   return (
     <div className="stack-sm">
-      <div className={financialFilterBar}>
+      <div className="page-toolbar">
         <MonthNav value={month} onChange={setMonth} />
         <FilterButton title="Filtros dos lançamentos" groups={filterGroups} value={filterValues} onApply={applyFilters} />
         <SearchBox inputLabel="Buscar lançamentos" value={q} onChange={(value) => setQ(value)} />
