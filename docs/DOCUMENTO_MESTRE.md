@@ -4,7 +4,7 @@ Reconstrução tecnológica do Orvya original (NestJS, Prisma, BullMQ) em Larave
 
 ## 1. Visão geral
 
-SaaS jurídico multiescritório em pt-BR: processos e casos, contatos, atendimentos, atividades e prazos, agenda, CRM, documentos, publicações, buscas e monitoramento processual, cálculos jurídicos, relatórios, financeiro, faturamento e cobranças (Asaas e Efí Bank), portal do cliente, painel Super Admin, assinaturas da plataforma e central de ajuda (o website institucional, o assistente Otto, a assinatura digital de documentos, os certificados A1 do escritório, o WhatsApp e as intimações eletrônicas individuais foram removidos; ver seção 3 e [descontinuados](modulos/descontinuados.md)).
+SaaS jurídico multiescritório em pt-BR: processos e casos, contatos, atendimentos, atividades e prazos, agenda, CRM, documentos, publicações, buscas e monitoramento processual, cálculos jurídicos, relatórios, financeiro, faturamento e cobranças (Asaas e Efí Bank), portal do cliente, painel Super Admin (com o Atendimento do suporte do Orvya pelo WhatsApp da plataforma), assinaturas da plataforma e central de ajuda (o website institucional, o assistente Otto, a assinatura digital de documentos, os certificados A1 do escritório, o WhatsApp por escritório e as intimações eletrônicas individuais foram removidos; ver seção 3 e [descontinuados](modulos/descontinuados.md)).
 
 ## 2. Arquitetura
 
@@ -45,9 +45,10 @@ Código original: 765 rotas em 53 controllers, 126 models, 70 migrations, 67 job
 | Assinatura eletrônica pelo ODSign (novo, sem equivalente no original) | — | [odsign](modulos/odsign.md) |
 | Cálculos | calculations | ver `docs/modulos` |
 | Administração | superadmin (ops removido em 11/2026) | [superadmin](modulos/superadmin.md), [operação](modulos/operacao.md), [revisões por IA](modulos/revisoes/README.md) |
+| Atendimento do suporte pelo WhatsApp da plataforma, com o assistente de IA da fase 2 (novo, sem equivalente no original) | — (`Modules/Support`, `Modules/Support/Assistant` e `Modules/WhatsApp`) | [atendimento pelo WhatsApp](modulos/atendimento-whatsapp.md) |
 | Portal do cliente | portal | ver `docs/modulos` |
 
-**Removido:** o módulo `assistant` (assistente de IA Otto: chat do site, suporte por IA em `/app/support` e sua administração no Super Admin) não foi migrado e foi retirado por completo, por decisão do responsável pelo projeto: rotas, tabelas e tipos (migration `2026_11_10_000000_remove_ai_assistant`), campos de cupom e de escritório usados só por ele, templates de e-mail, rotas do nginx, o chat do website e os schemas compartilhados. O atendimento passa a ser por e-mail (suporte@orvya.net).
+**Removido:** o módulo `assistant` (assistente de IA Otto: chat do site, suporte por IA em `/app/support` e sua administração no Super Admin) não foi migrado e foi retirado por completo, por decisão do responsável pelo projeto: rotas, tabelas e tipos (migration `2026_11_10_000000_remove_ai_assistant`), campos de cupom e de escritório usados só por ele, templates de e-mail, rotas do nginx, o chat do website e os schemas compartilhados. O atendimento passou a ser por e-mail (suporte@orvya.net) e, em 11/2026, também pelo WhatsApp da plataforma, respondido pela equipe em Super Admin › Atendimento ([atendimento pelo WhatsApp](modulos/atendimento-whatsapp.md)): núcleo sem canal (`Modules/Support`) e canal (`Modules/WhatsApp`, Meta Cloud API), com respostas automáticas na fase 1 e, na fase 2, um assistente de IA novo (não é o Otto): desligado por padrão, só pela chave de API da Anthropic, sem acesso a dados dos escritórios, com ações só depois da confirmação da pessoa, fila própria no Horizon (`orvya-support`) e teto diário de gasto.
 
 **Removido:** o website institucional (`website/`, serviço `website` do compose, porta 81 do nginx, `WEBSITE_PORT`, `WEBSITE_URL` e os testes e capturas do site) foi retirado por completo, por decisão do responsável pelo projeto. Também saiu a campanha Black November 2026 por completo: faixa e contagem regressiva, painel do login, selos dos cards, botão do Super Admin e os preços promocionais que o seed criava. O preço promocional genérico dos planos (`promoValue` e `promoEndsAt`) continua, com a lógica em `packages/ui/promotions/plan-offer.mjs`.
 
@@ -75,7 +76,7 @@ Prefixo `/api/v1`, mesmos métodos e formatos: sessão por cookie opaco `orvya_s
 
 ## 9. Integrações
 
-Asaas, Efí Bank (cobranças e Pix), ODSign (assinatura eletrônica, com a conta e o token de cada escritório), Google (login), SMTP, S3 compatível, fontes judiciais (Comunica CNJ, DataJud, JUS.BR, tribunais), provedor de CAPTCHA configurável no painel, Banco Central, IBGE, IPEA e B3 (índices econômicos), Anthropic (revisões por IA do Super Admin, pela API ou pelo Claude Code) e GitHub (estado do repositório, commit e envio por ação explícita do administrador). O agente de operações e o terminal SSH do Super Admin foram removidos. No ambiente local não há credenciais: Asaas opera em modo simulado e as demais integrações ficam desconectadas.
+Asaas, Efí Bank (cobranças e Pix), ODSign (assinatura eletrônica, com a conta e o token de cada escritório), WhatsApp da plataforma (Meta Cloud API: o Atendimento do suporte do Orvya, com webhook próprio em `/api/v1/webhooks/whatsapp`; não há WhatsApp por escritório), Google (login), SMTP, S3 compatível, fontes judiciais (Comunica CNJ, DataJud, JUS.BR, tribunais), provedor de CAPTCHA configurável no painel, Banco Central, IBGE, IPEA e B3 (índices econômicos), Anthropic (revisões por IA do Super Admin, pela API ou pelo Claude Code) e GitHub (estado do repositório, commit e envio por ação explícita do administrador). O agente de operações e o terminal SSH do Super Admin foram removidos. No ambiente local não há credenciais: Asaas opera em modo simulado e as demais integrações ficam desconectadas.
 
 ## 10. Organização
 

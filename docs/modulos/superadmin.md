@@ -28,12 +28,15 @@ Resultados, e o relatório de cobertura das buscas judiciais, na última aba del
 ## Menu e áreas
 
 O menu lateral é uma lista única, sem títulos de seção (`ADMIN_NAV` em `layouts/superAdminNav.tsx`), na ordem do
-trabalho: o Painel, os destinos comerciais, os da plataforma e os da administração do painel.
+trabalho: o Painel, os de clientes (com o Atendimento), os destinos comerciais, os da plataforma e os da administração
+do painel. O item Atendimento só aparece com `features.support` em `/auth/me` e mostra, em vermelho, as conversas que
+pedem a equipe (`GET /superadmin/support/conversations/counts`, a cada 30 s com a aba visível).
 
 | Menu | Caminho | Área exigida (servidor) |
 | --- | --- | --- |
 | Painel | `/superadmin` | qualquer área (cartões conforme a área) |
 | Contas e usuários | `/superadmin/accounts?tab=offices\|users` | Clientes |
+| Atendimento | `/superadmin/support?conversation=` (só com `features.support`) | Clientes; responder exige `platform.support.reply` |
 | Planos | `/superadmin/plans?tab=plans\|functions\|coupons\|addons` | Cobrança |
 | Cobranças | `/superadmin/billing?tab=invoices\|subscriptions\|dunning\|reconciliation\|rules\|results` | Cobrança |
 | Funcionalidades | `/superadmin/features` | Operação |
@@ -122,6 +125,14 @@ voltaram no modelo do OdSign, sem SSH: agentes no servidor disparados pelo syste
   cobranças que os escritórios fazem aos próprios clientes ficam em Integrações › Cobranças dos escritórios. O
   processamento automático, a idempotência, as novas tentativas e as regras financeiras continuam as do módulo
   Subscription.
+- **Atendimento:** o suporte do Orvya pelo WhatsApp da plataforma: lista de conversas e conversa aberta, atualizadas
+  por consulta (10 s e 4 s), resposta da equipe (texto, emojis, arquivos, respostas rápidas e modelos aprovados fora
+  da janela de 24 h), assumir, devolver e encerrar com o pedido de nota, nova conversa pela agenda, ajustes (horário
+  da equipe) e exclusão a pedido do titular. O botão **Assistente de IA**, acima da busca, mostra a situação do
+  assistente (ligado, não pronto, pausado até amanhã ou desligado) e abre a gaveta com os ajustes (ligar, modelo,
+  esforço, teto diário e orientações da equipe; `platform.write`), o que falta para ficar pronto, os números e os
+  custos dos últimos 30 dias e a referência do produto. Detalhes em [atendimento pelo WhatsApp](atendimento-whatsapp.md). O
+  preset Suporte da Equipe Superadmin responde no Atendimento (`platform.support.reply`), sem outras escritas.
 - **Funcionalidades:** catálogo no lugar de "Recursos em teste": para cada funcionalidade, a situação, de onde vem a
   decisão, onde ela é aplicada (no servidor, só na interface ou sem efeito hoje) e as exceções por escritório. A
   resolução é a do aplicativo (`FeatureAccess`): **exceção do escritório; sem exceção, a chave global e o plano** para
@@ -140,8 +151,8 @@ voltaram no modelo do OdSign, sem SSH: agentes no servidor disparados pelo syste
   teste e as ações (testar, ligar e desligar quando a integração permite); a configuração fica no detalhe de cada uma.
   Itens: Asaas da plataforma, cobranças dos escritórios (Asaas e Efí, cada escritório com as próprias credenciais), e-mail
   (com a caixa de saída), armazenamento S3, Login com Google, buscas judiciais (JUS.BR, DataJud, DJEN, lista diária,
-  conectores e CAPTCHA, com o relatório de cobertura por último), índices de cálculo, Anthropic e GitHub (só a conexão;
-  o repositório fica em Revisões por IA). A precedência de configuração de cada integração não mudou (por exemplo,
+  conectores e CAPTCHA, com o relatório de cobertura por último), índices de cálculo, WhatsApp da plataforma (Visão
+  geral, Conexão e Modelos; área Plataforma), Anthropic e GitHub (só a conexão; o repositório fica em Revisões por IA). A precedência de configuração de cada integração não mudou (por exemplo,
   `ASAAS_API_KEY`, `SMTP_HOST` e `GOOGLE_CLIENT_ID` no servidor continuam valendo sobre o painel), e o cartão de cada
   integração indica quando a configuração vem do servidor. **Padrão das telas (12/11/2026):** a situação fica só no
   cabeçalho da página; abaixo, cartões com os dados em linhas com divisória e as ações no rodapé — "Configuração" em
@@ -156,7 +167,7 @@ voltaram no modelo do OdSign, sem SSH: agentes no servidor disparados pelo syste
 - **Atividades:** autor, ação, alvo, data e alterações; o detalhe abre sob demanda, sem segredos (credenciais e tokens
   chegam ocultos da auditoria), com exportação CSV.
 - **Configurações:** **Geral** (contato da plataforma, cadastro e teste grátis), **Comunicação** (avisos e
-  faixas aos escritórios e os vídeos da Central de ajuda), **Segurança** (e retenção dos dados), **Manutenção** e
+  faixas aos escritórios e os vídeos da Central de ajuda), **Segurança** (e retenção dos dados, inclusive a das conversas do Atendimento), **Manutenção** e
   **Servidor** (área Operação): detalhes da VPS (nome do host, sistema, kernel, processador, IPs, DNS e tempo ligado),
   alteração do nome do host e dos servidores DNS pelo agente do servidor e a lista dos pedidos com o log. As regras de
   cobrança ficam em Cobranças › Regras.
@@ -173,6 +184,11 @@ voltaram no modelo do OdSign, sem SSH: agentes no servidor disparados pelo syste
 | `PUT /superadmin/integrations/google/enabled` | Plataforma, `platform.write` |
 | `GET/POST /superadmin/reviews`, `GET /superadmin/reviews/catalog`, `GET /superadmin/reviews/{id}`, `GET …/{id}/diff`, `POST …/{id}/cancel` | Operação; iniciar e cancelar exigem `platform.ops.write` |
 | `GET/PUT/DELETE /superadmin/integrations/anthropic`, `PUT …/enabled`, `POST …/test` | Operação; alterar exige `platform.ops.write` |
+| `GET /superadmin/support/…` (conversas, contadores, conversa, arquivos, modelos, agenda, respostas rápidas, ajustes) | Clientes, `platform.read` |
+| `POST/PUT /superadmin/support/…` (abrir, mensagem, arquivo, modelo, assumir, devolver, encerrar, digitando, contato, respostas rápidas) | Clientes, `platform.support.reply` |
+| `GET /superadmin/support/assistant` | Clientes, `platform.read` |
+| `PUT /superadmin/support/settings`, `PUT /superadmin/support/assistant`, `DELETE /superadmin/support/contacts/{id}` | Clientes, `platform.write` |
+| `GET/PUT/DELETE /superadmin/integrations/whatsapp`, `…/overview`, `…/templates`, `PUT …/enabled`, `POST …/test`, `…/verify-token`, `…/refresh`, `…/webhook`, `…/numbers/{id}/use\|register`, `…/templates…` | Plataforma; alterar exige `platform.write` |
 | `GET/PUT/DELETE /superadmin/integrations/github`, `PUT …/enabled`, `POST …/test`, `POST/GET …/github/tasks` | Operação; commit e envio exigem `platform.ops.write` |
 | `GET /superadmin/system`, `GET …/system/resources`, `GET …/system/releases/status`, `GET …/system/releases/notes/{id}`, `GET …/system/vps` | Operação, `platform.ops.read` |
 | `POST /superadmin/system/actions/{action}`, `DELETE …/system/errors`, `POST …/system/releases`, `POST …/system/releases/{id}/cancel`, `POST …/system/releases/notes`, `POST …/system/vps/hostname`, `POST …/system/vps/dns` | Operação, `platform.ops.write` |
@@ -220,8 +236,8 @@ Filtros novos em `GET /superadmin/tenants`: `deleted=only`, `ids` (exportação 
 
 ## Recursos descontinuados
 
-Continuam fora do painel e do código: assinatura digital (envelopes, PAdES), certificados A1 do escritório, WhatsApp,
-intimações eletrônicas individuais, Google Maps e o terminal web/SSH. Continuam: `arquivo_descontinuado` e suas
+Continuam fora do painel e do código: assinatura digital (envelopes, PAdES), certificados A1 do escritório, WhatsApp
+por escritório (o da plataforma voltou para o Atendimento), intimações eletrônicas individuais, Google Maps e o terminal web/SSH. Continuam: `arquivo_descontinuado` e suas
 proteções, o aviso e o prazo de exportação, as exportações no detalhe do escritório, a imutabilidade dos documentos
 assinados, os certificados técnicos da Efí, o certificado JUS.BR/PJe da plataforma, as publicações (DIARIO/DJEN) e as
 assinaturas comerciais. Ver [descontinuados](descontinuados.md).
@@ -232,10 +248,13 @@ Backend (`backend/tests/Feature`): `SuperadminTest`, `SuperadminAccessTest`, `Su
 `SuperadminPanelTest` (indicadores, lotes, equipe, cobranças, funcionalidades e integrações), `SuperadminSystemTest`
 (uso do servidor, ações, últimos erros, troca de versão com o agente, VPS e notas geradas), `SubscriptionAdminTest` e
 `Reviews/*` (área de trabalho, agente, servidor MCP e Claude Code, API das revisões, Anthropic e GitHub, operações de
-Git com repositório real em pastas temporárias). Frontend (`frontend/apps/web/src/modules/superadmin`): testes das
+Git com repositório real em pastas temporárias), `SupportChatTest` e `WhatsAppIntegrationTest` (Atendimento e
+Integrações › WhatsApp, com a Meta simulada em `WhatsAppMetaFake`), `SupportAssistantTest` e `SupportAssistantInviteTest`
+(assistente de IA, com o modelo roteirizado e a Anthropic sem rede). Frontend (`frontend/apps/web/src/modules/superadmin`): testes das
 telas (entre eles `pages/reviews/ReviewsPage.test.tsx`, com a divisão dos alvos, os filtros, a revisão em andamento,
 os pré-requisitos e o repositório, e `pages/billing/BillingPage.test.tsx`, com a aba Regras), das rotas e dos
-redirecionamentos (`routes.test.tsx`), do menu (`src/layouts/superAdminNav.test.ts` e `SuperAdminShell.test.tsx`), das listagens montadas com `Table`/`Pagination`/`SearchBox`/`BulkBar` e `useListParams`
+redirecionamentos (`routes.test.tsx`), do Atendimento (`pages/support/SupportPage.test.tsx` e `AssistantDrawer.test.tsx`) e do WhatsApp
+(`pages/integrations/whatsapp/WhatsAppPanel.test.tsx`), do menu (`src/layouts/superAdminNav.test.ts` e `SuperAdminShell.test.tsx`), das listagens montadas com `Table`/`Pagination`/`SearchBox`/`BulkBar` e `useListParams`
 (`kit/listing.test.tsx`), das abas com `useUrlTab` (`kit/tabs.test.tsx`) e, em `src/components/formModal.test.tsx`, da
 gaveta e do `FormModal`.
 Ponta a ponta (`tests/e2e/tests`): `40-superadmin-panel` (menu, listas com busca,

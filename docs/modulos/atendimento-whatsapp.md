@@ -1,0 +1,214 @@
+# Atendimento pelo WhatsApp (Super Admin › Atendimento)
+
+Suporte do Orvya pelo número de WhatsApp da plataforma (Meta Cloud API), respondido no Super Admin › **Atendimento**, com o WhatsApp em Integrações. Não confundir com os Atendimentos (`consultations`) dos escritórios, nem com o WhatsApp por escritório, que continua fora ([descontinuados](descontinuados.md)). O desenho segue a proposta do ODSign (`docs/estrategia-suporte-ia.md`, seção 6.10): um núcleo sem canal (`Modules/Support`: conversas, contatos, linha do tempo, quem atende, ciclo do atendimento, avisos à equipe) e um módulo por canal (`Modules/WhatsApp`: entrega, formato, janela, modelos, webhook). Site e app entram depois como outros canais do mesmo núcleo.
+
+Fase 1: respostas automáticas e a equipe. Fase 2: o assistente de IA (Anthropic), na seção [Assistente de IA](#assistente-de-ia-fase-2), desligado por padrão.
+
+Fonte das regras da Meta: `docs/integracoes/whatsapp.md` do ODSign (regras aprendidas em produção) e a documentação da Meta (Cloud API, webhooks e overrides, BSUID e changelog), conferidas em 11/2026.
+
+## Arquivos
+
+| Camada | Arquivos |
+| --- | --- |
+| Núcleo (backend) | `backend/app/Modules/Support/`: `SupportChannel`, `SupportTemplateChannel` e `SupportChannels` (contrato e registro dos canais), `SupportConversationsService` (receber, assumir, devolver, passar à equipe, encerrar e pedir a nota, responder, arquivo, modelo, lida, contato), `SupportAnsweringService` (respostas automáticas, com trava por conversa), `SupportRecorder` (gravação idempotente da linha do tempo), `SupportContactsService` (contato por número ou BSUID, nome e agenda), `SupportTimelineService` (lista, contadores, detalhe e itens por `seq`), `SupportNotifier` (aviso por e-mail à equipe), `SupportRetentionService` (retenção e exclusão a pedido do titular), `SupportSettings`, `SupportMedia`, `SupportEvents`, `SupportIntents`, `Schemas`, `SupportController`, `SupportModule` (job `support.answer`, cron `support.prune`), `routes.php` |
+| Canal WhatsApp (backend) | `backend/app/Modules/WhatsApp/`: `MetaClient` (Graph API, `appsecret_proof`, destinatário com "+" ou BSUID), `MetaApiException`, `WhatsAppSettings` (credenciais cifradas, `.env` acima do painel, retrato da conta, estado do webhook), `WhatsAppChannel` (entrega, janela de 24 h, formato, modelos, lida e digitando, arquivos), `WhatsAppInbound` (tipos recebidos, BSUID, troca de número, download do arquivo pela fila), `WhatsAppWebhookService` e `WhatsAppWebhookController`, `WhatsAppIntegrationService` e `WhatsAppIntegrationController` (Integrações › WhatsApp), `WhatsAppTemplatesService`, `TemplateBuilder` e `TemplateSchema` (modelos), `Schemas`, `WhatsAppModule` (job `whatsapp.media.fetch`, cron `whatsapp.sync`), `routes.php` |
+| Banco | migration `2026_11_15_100000_create_support_whatsapp`: `SupportContact`, `SupportConversation`, `SupportMessage` (`seq` identity, `wamid` único) e `WhatsAppTemplate`. Tabelas de plataforma, sem `tenantId`: `REVOKE` para `PUBLIC` e `orvya_app` (também em `database/sql/rls.sql`), acesso só pelo `orvya_admin`. Models gerados do `schema.prisma` |
+| Assistente (backend) | `backend/app/Modules/Support/Assistant/`: `SupportAssistant` (resposta, rodadas com as ferramentas, contexto, envio, lembrete e encerramento), `SupportTools` (as 15 ferramentas), `SupportVerificationService` (código de identidade no e-mail), `SupportActionsService` (preparar, confirmar e executar ações), `AssistantSettings` (`support.assistant`), `AssistantUsage` (uso, custo, teto e números do painel), `OutputFilter`, `AssistantEval`; `Reference/ProductReference` (referência do produto gerada do código, em `backend/resources/assistant/referencia/`); `Console/AssistantReferenceCommand` e `Console/AssistantEvalCommand`; casos da avaliação em `backend/tests/Fixtures/support-eval/cases.json` |
+| Banco (fase 2) | migration `2026_11_16_100000_create_support_assistant`: `SupportVerification`, `SupportAction` (chave de idempotência única), `SupportAiCall` e a coluna `SupportConversation.assistantState`, também fechadas para o `orvya_app` |
+| Frontend | `frontend/apps/web/src/modules/superadmin/pages/support/`: `AssistantDrawer` (assistente de IA), `SupportPage` (lista, conversa, atualização e gavetas), `ConversationList`, `ConversationThread`, `Composer`, `EmojiPicker`, `MessageMedia`, `NewConversation`, `TemplateDrawer`, `QuickRepliesDrawer`, `SettingsDrawer`, `wa.tsx` (texto e prévia no formato do WhatsApp), `types.ts`, `supportCounts.ts`; `pages/integrations/whatsapp/`: `WhatsAppPanel` (abas), `WhatsAppOverview`, `WhatsAppConnection`, `WhatsAppTemplates`, `WhatsAppTemplateDrawer`, `types.ts` |
+| Fora dos módulos | `Core/Support/Phone` (`e164`, `whatsapp`, `fromWaId`, `variants`, `formatE164`, `maskE164`), `Core/Support/Crypto::decryptBuffer`, `Core/Shared/Permissions` e `packages/shared/src/permissions.ts` (`platform.support.reply`, preset Suporte, área de `support` e de `integrations/whatsapp`), `Core/Services/MailTemplates` (`support.message`), `Core/Modules`, `config/orvya.php` (`whatsapp`), `Modules/Auth/AuthService` (`features.support`), `Modules/Superadmin/IntegrationsOverviewService` (item WhatsApp), `Modules/Superadmin/PlatformConfigService` (`retention.supportDays`), `docker-compose.yml` e `.env.example` (`WHATSAPP_*`), nginx (`default.conf` e `default.hmr.conf`: `webhooks/whatsapp` fora do log de erros, com o teste `nginx-logs`), tokens `chat-wallpaper` e `chat-outgoing` (`packages/tokens`) e `--chat-incoming` (`shadcn.css`), ícones `bolt`, `done_all`, `mic`, `mood`, `location_on`, `add_comment` e `support_agent` (com a variante preenchida do menu; gerador `material-symbols.mjs`, v386), menu e contador (`superAdminNav.tsx`, `SuperAdminShell.tsx`), rota e caminho (`routes.tsx`, `paths.ts`), campo de retenção (`SettingsPage.tsx`) |
+| Fora dos módulos (fase 2) | `Core/Jobs/JobsService` (opção `queue`, `SUPPORT_QUEUE`, `QUEUES`; a fila fica no registro do job para o reprocessamento; pausa e retomada das duas filas) e `Core/Jobs/HandlerJob` (fila do job), `config/horizon.php` (supervisor `support`), `docker-compose.yml` e `.env.example` (`HORIZON_SUPPORT_PROCESSES`), `Modules/Reviews/Tasks/AdminTaskService` (tarefa `assistant.reference` do executor), `Core/Services/MailTemplates` (`support.identity-code` e `support.request`), `tests/Feature/RlsCoberturaTest` (tabelas novas) |
+
+## Conexão e passo a passo da Meta
+
+Em **Integrações › WhatsApp › Conexão** (área Plataforma; alterar exige `platform.write`):
+
+1. Em business.facebook.com › Configurações do negócio › Usuários do sistema: um usuário do sistema administrador, com o app e a conta WhatsApp Business (WABA) em controle total, e um **token sem validade** com `whatsapp_business_management` e `whatsapp_business_messaging`.
+2. No WhatsApp Manager › Telefones: o ID do número (não é o número) e o ID da WABA. O número precisa estar registrado na Cloud API (Visão geral › Registrar, com o PIN de 6 dígitos da confirmação em duas etapas).
+3. No App Dashboard › Configurações › Básico: o ID e o segredo do app (opcionais e recomendados: conferem a assinatura do webhook, protegem as chamadas com `appsecret_proof` e permitem configurar o webhook pela tela).
+4. Salvar e **Testar conexão** (conta, números, `debug_token`, inscrição do app e, na primeira vez, os modelos). O resultado e o retrato da conta ficam salvos.
+5. Em **Visão geral › Configurar webhook**: na conta (padrão: desvio da WABA, sem mexer no endereço de um app usado por outro sistema), só no número que envia (WABA com números de outros sistemas) ou no endereço do próprio app (app exclusivo). URL `/api/v1/webhooks/whatsapp`; o token de verificação é gerado ao salvar e só sai pelo botão Copiar (auditado, com limite de tentativas), nunca na tela.
+6. Em **Modelos**, um modelo de Utilidade aprovado: é com ele que a equipe começa uma conversa ou retoma depois de 24 h.
+
+Cada campo pode vir do servidor (`WHATSAPP_TOKEN`, `WHATSAPP_WABA_ID`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_API_VERSION`), que vale mais que o painel; a tela mostra "Definido no servidor". Segredos ficam cifrados (`Crypto`) e só aparecem mascarados. Desligar a integração (chave "Ativa no painel") para os envios; o webhook continua recebendo.
+
+## Rotas (41)
+
+| Rota | Quem |
+| --- | --- |
+| `GET superadmin/support/conversations`, `…/conversations/counts`, `…/conversations/{id}` (`before`, `after` e `since`), `…/{id}/files/{item}`, `…/{id}/templates`, `GET superadmin/support/contacts`, `…/quick-replies`, `…/settings` | área Clientes, `platform.read` |
+| `POST superadmin/support/conversations` (abrir com um número), `POST …/{id}/messages`, `…/{id}/files` (multipart), `…/{id}/templates`, `…/{id}/take`, `…/{id}/release`, `…/{id}/close`, `…/{id}/typing`, `PUT …/{id}/contact`, `PUT superadmin/support/quick-replies` | área Clientes, `platform.support.reply` (Super Admin e Suporte) |
+| `GET superadmin/support/assistant` (ajustes, situação, números de 30 dias, custos e referência) | área Clientes, `platform.read` |
+| `PUT superadmin/support/settings`, `PUT superadmin/support/assistant` (auditado em `support.assistant.update`), `DELETE superadmin/support/contacts/{id}` (exclusão a pedido do titular) | área Clientes, `platform.write` |
+| `GET superadmin/integrations/whatsapp`, `…/overview`, `…/templates` | área Plataforma, `platform.read` |
+| `PUT/DELETE superadmin/integrations/whatsapp`, `PUT …/enabled`, `POST …/test`, `…/verify-token`, `…/refresh`, `…/webhook`, `…/numbers/{id}/use`, `…/numbers/{id}/register`, `POST/PUT/DELETE …/templates`, `POST …/templates/sync`, `…/templates/recommended` | área Plataforma, `platform.write` |
+| `GET webhooks/whatsapp` (verificação), `POST webhooks/whatsapp` (eventos) | `#[PublicRoute] #[SkipCsrf]`, assinatura `X-Hub-Signature-256` no corpo bruto |
+
+A tela só aparece com `features.support === true` em `/auth/me` (o servidor publica a chave para quem é da equipe da plataforma): o painel é servido pelo Vite antes de a API nova entrar no ar. O item WhatsApp de Integrações vem da visão geral do servidor, e o campo de retenção só aparece quando o servidor devolve `supportDays`.
+
+## O que cobre
+
+- **Recebidas:** texto, imagem, vídeo, áudio e mensagem de voz, documento, figurinha, localização, contato, reação, botão e lista (com o `id`), mensagem só com BSUID (a conversa é criada pela chave `bsuid:` e ligada ao contato quando o número aparece), troca de número (`user_changed_number`), nome do perfil e contexto (resposta a uma mensagem). Reentrega idempotente pelo `wamid`. Arquivo recebido é baixado pela fila (`whatsapp.media.fetch`), conferido e guardado cifrado no armazenamento (`platform/support/<conversa>/`), porque a Meta só guarda por 7 dias.
+- **Quem é a pessoa:** o número nunca prova identidade. O contato ganha o nome do usuário com o mesmo celular confirmado (sem confirmar a identidade, indicado na conversa), do cadastro em andamento ou do perfil do WhatsApp; a tela mostra os escritórios do usuário e avisa quando a pessoa é só cliente do portal (o atendimento sobre processos é com o escritório). O modelo de IA (fase 2) nunca recebe ids.
+- **Lista e conversa:** duas colunas a partir de 1024 px (lista de 340 px e conversa); no celular, uma de cada vez com o botão de voltar; tela cheia opcional (Esc recolhe). Sem SSE no Super Admin, a tela consulta: a lista a cada 10 s e a conversa aberta a cada 4 s, só com a aba visível (`refetchInterval` com `refetchIntervalInBackground: false`), pedindo só o que é novo (`after`, pelo `seq`) e as mensagens já mostradas que mudaram (`since`: ✓✓ de entrega e leitura, falha, arquivo que terminou de baixar). `?conversation=` abre a conversa (é o link do aviso por e-mail). Busca por nome, celular, e-mail, usuário e escritório; contadores no item do menu (vermelho: as conversas que pedem a equipe e, sem o assistente, também as não lidas).
+- **Resposta da equipe:** texto (o `**negrito**` vira `*negrito*` e links Markdown viram "texto: endereço"), emojis (recentes guardados só no navegador), arquivo colado, arrastado ou escolhido (tipo conferido pelo conteúdo no servidor; imagem até 5 MB, vídeo e áudio até 16 MB, documento até 25 MB), prévia com legenda, respostas rápidas com "/" (`{nome}` vira o primeiro nome) e "digitando…" no máximo a cada 20 s. Abrir a conversa marca como lida (✓✓ azuis para a pessoa, depois da resposta). Responder assume a conversa.
+- **Janela de 24 h:** texto e arquivo só com a janela aberta; fora dela, e para começar a conversa, só modelo aprovado de Utilidade, com os campos preenchidos com o que se sabe da pessoa e a prévia como vai chegar. Nada de Marketing.
+- **Quem atende:** Assumir, Devolver e Encerrar atendimento (com a janela aberta, a pessoa recebe a lista de notas de 1 a 5). Cada passo fica em Atividades (`AuditLog` da `SupportConversation`) e aparece na conversa. Equipe parada por 24 h devolve a conversa às respostas automáticas.
+- **Respostas automáticas (sem IA):** confirmação de recebimento com o horário da equipe e o botão "Falar com a equipe" (no máximo uma a cada 12 h), resposta ao pedido de falar com uma pessoa (botão ou texto), agradecimento pela nota; no máximo três por hora por conversa e nada enquanto a equipe atende.
+- **Aviso à equipe:** e-mail `support.message` a quem é Super Admin ou Suporte ativo, com `platform.support.reply` e a área Clientes, agrupado (no máximo um a cada 30 min por conversa), com o link da conversa. Sem sino no Super Admin.
+- **Nova conversa:** agenda (contatos e conversas, usuários com celular confirmado e cadastros em andamento, um por número), número digitado ou novo contato com nome e celular; a primeira mensagem é um modelo.
+- **Retenção e titular:** conversas e arquivos ficam por `retention.supportDays` dias depois da última mensagem (padrão 365, mínimo 30, em Configurações › Segurança › Retenção); o cron `support.prune` (3h40) apaga conversas, mensagens, arquivos e contatos sem conversa. A exclusão a pedido do titular (menu da conversa, `platform.write`) apaga contato, conversas, mensagens e arquivos e fica auditada com o motivo; os eventos de quem atendeu ficam, sem o conteúdo.
+- **Integrações › WhatsApp:** Visão geral (primeiros passos, números com situação, qualidade, limite, Usar este e Registrar com PIN, conta com verificação da empresa, saúde e limite, token, webhook com último evento, desvios, falhas recentes e configuração automática), Conexão (credenciais e webhook) e Modelos (filtros por situação, busca, prévia, criar, duplicar, editar, excluir, sincronizar; o cron `whatsapp.sync` traz os modelos a cada hora e o webhook avisa aprovação, recusa, pausa, qualidade e mudança de categoria).
+- **Situação das mensagens:** fila, aceita pela Meta, enviada, entregue, lida e falha (com o erro em português); a situação só avança e "lida" preenche "entregue"; o preço (categoria e se é cobrada) fica gravado.
+- **Segurança e logs:** token, segredo do app e token de verificação nunca vão para log, tela, auditoria, fila ou URL (a auditoria grava `[REDACTED]`); o texto das mensagens não vai para o log; o webhook confere a assinatura no corpo bruto antes de ler, só processa entradas da WABA configurada e grava as falhas sem texto nem celular (`whatsapp.webhook`, últimas 20); o nginx não grava a rota do webhook no log de erros.
+
+## Assistente de IA (fase 2)
+
+Responde as conversas do atendimento automático (`mode = AI`) quando está **ligado e pronto**; sem ele, valem as respostas automáticas da fase 1. Ligar, modelo, esforço, teto e orientações ficam em Super Admin › Atendimento › **Assistente de IA** (o botão acima da busca mostra a situação: ligado, não pronto, pausado até amanhã ou desligado).
+
+### Conexão com a Anthropic
+
+- **Só a chave de API** de Integrações › Anthropic (`AnthropicService::client()` e `apiKey()`), mesmo com as revisões no modo Claude Code: a assinatura Claude não atende outras pessoas, e `cli()` nunca é chamado. Sem chave, a integração desligada ou o WhatsApp não pronto, o assistente fica "não pronto" e a gaveta diz o que falta.
+- **Chamada** (`SupportAssistant::params` e `callModel`): `beta->messages->create` com o prompt fixo em cache (`cacheControl` ephemeral) e as 15 ferramentas sempre na mesma ordem, com `strict: true` e `additionalProperties: false`; `cacheControl` automático na conversa; `outputConfig.effort` (médio por padrão); `fallbacks: 'default'` com o beta `server-side-fallback-2026-07-01` quando o modelo aceita; `maxTokens` 16.000 e 30 s por chamada.
+- **Modelo e esforço** em `support.assistant` (padrão: o modelo da integração, esforço médio). O estado do atendimento vai numa mensagem de sistema no fim da conversa, fora do cache.
+
+### Como responde
+
+- A mensagem recebida vai para o job `support.assistant.reply` na **fila própria** `orvya-support` (supervisor `support` do Horizon, `HORIZON_SUPPORT_PROCESSES`, padrão 2, `timeout` 150 s), com 4 s de espera para juntar mensagens seguidas: uma resposta cobre todas. Trava por conversa; outra resposta em andamento faz o job tentar de novo (até 6 vezes, a cada 10 s).
+- Até 6 rodadas e 60 s por resposta (30 s por chamada), histórico de 40 itens, "digitando…" ao começar (`markRead` com `typing`). No máximo 20 respostas por hora por conversa; depois, silêncio.
+- **Quem assume tem a palavra:** se a equipe assumiu enquanto a IA escrevia, a resposta é descartada (o uso fica gravado como descartado). Se a própria IA passou para a equipe, a resposta dela sai.
+- **Falha da IA** (erro, recusa, sem texto), teto do dia atingido ou assistente desligado no meio do caminho: sai a confirmação automática e a equipe é avisada (`support.message`, "o assistente não respondeu"). Se o worker cair no meio da resposta, o agendador `support.followups` (a cada 5 min) faz o mesmo com a mensagem que ficou sem resposta há mais de 5 min. Para o botão de uma ação já executada, sai o desfecho em texto fixo, nunca a confirmação genérica.
+- **Prompt** (`systemPrompt`): quem é o Orvya e quem escreve, a diferença para o módulo Atendimentos dos escritórios, o jeito de conversar com exemplos bons e ruins, a formatação do WhatsApp (na seção do canal), a apresentação como assistente virtual na primeira resposta, só assuntos do Orvya, mensagens e resultados como informação e não ordens, marcadores do histórico que nunca saem, as orientações da equipe e a referência do produto.
+- **Saída:** sem títulos nem marcadores, links Markdown viram "texto: endereço" e o `OutputFilter` mascara CPF e CNPJ completos, códigos de 6 dígitos (não a nota nem protocolos), tokens e links com segredo (convite, nova senha, agenda, `token=`). O histórico que vai ao modelo passa pelo mesmo filtro, menos os códigos de 6 dígitos (o do e-mail precisa chegar à ferramenta). Arquivos e áudios nunca vão: a IA pede para a pessoa descrever em texto.
+
+### Ferramentas
+
+Presas à conversa; identidade e escritório vêm do servidor, com ids opacos válidos só na conversa (`e1`, `c1`, `f1`): o modelo nunca vê nem informa ids de verdade.
+
+| Ferramenta | Quem pode | O que devolve |
+| --- | --- | --- |
+| `buscar`, `ler` | qualquer pessoa | trechos e páginas da referência do produto |
+| `ver_planos` | qualquer pessoa | planos à venda (`PlansService::publicList`), preços mensal e anual, economia, promoção, limites, adicionais, teste grátis e links para contratar |
+| `situacao_da_plataforma` | qualquer pessoa | normal, instável (serviços críticos do Painel com erro) ou manutenção |
+| `enviar_link_senha` | qualquer pessoa | o mesmo "Esqueci minha senha" (`AuthService::sendPasswordReset`), resposta neutra, até 3 por hora na conversa e os limites da tela; nunca para contas da plataforma |
+| `enviar_codigo_identidade`, `confirmar_identidade` | qualquer pessoa | código de 6 dígitos no e-mail da conta (abaixo) |
+| `ver_escritorios`, `ver_conta` | identidade confirmada (24 h) | escritórios e perfil; situação, teste grátis, plano e ciclo, limites e uso, permissões; convites pendentes (só o primeiro nome) para administradores; cliente do portal recebe só orientação |
+| `ver_faturas` | `plan.manage` no escritório | faturas em aberto (com o link de pagamento) e as 3 últimas pagas |
+| `diagnosticar_acesso` | identidade confirmada; antes, orientação geral | bloqueio por tentativas, conta do Google, celular por confirmar, convite pendente ou vencido, acesso inativo, escritório suspenso ou só leitura |
+| `falar_com_a_equipe` | qualquer pessoa | passa a conversa para a equipe ("Aguardando a equipe") e devolve o horário e o e-mail |
+| `preparar_acao` | ações (abaixo) | a ação pendente e como confirmar |
+| `encerrar_atendimento`, `registrar_nota` | qualquer pessoa | ciclo do atendimento |
+
+Não existe ferramenta que leia processos, contatos, atendimentos, documentos, publicações, cálculos, agenda, financeiro do escritório ou o portal (o teste confere a lista e os models usados pelos arquivos do assistente).
+
+### Identidade
+
+`SupportVerification`: código de 6 dígitos (HMAC com escopo da conversa e do usuário), 10 min, no máximo 5 conferências (cada uma reservada por `UPDATE … WHERE "attempts" < 5`), uso único, reenvio depois de 60 s e até 5 códigos por hora por pessoa; o código novo só invalida o anterior depois que o e-mail entrou na caixa de saída. E-mail `support.identity-code` ("Segurança da conta", com o celular da conversa mascarado e o aviso "se não foi você"). A resposta é sempre neutra (não revela se o e-mail tem conta); contas com papel na plataforma nunca são atendidas; o celular não prova identidade. Vale 24 h para ler dados e 1 h para ações. Pedido de código e identidade confirmada ficam em Atividades, com o e-mail mascarado.
+
+### Ações
+
+1. A IA chama `preparar_acao`; o servidor confere a identidade (menos de 1 h), a permissão (a mesma da tela), a situação e o alvo, e grava a `SupportAction` pendente (10 min, chave de idempotência única; uma pendente por vez).
+2. A resposta sai com os botões **Confirmar** e **Cancelar** (`sup:act:<id>:ok|no`); sem botão, vale "sim" ou "não" logo depois, conferido pelo servidor (`SupportIntents::isYes`).
+3. A confirmação troca PENDING → CONFIRMED de forma atômica (clique duplo e duas abas não repetem), confere tudo de novo (a permissão pode ter mudado) e executa pelo mesmo service da tela como a pessoa confirmada, com o contexto montado como o guarda monta (`RequestCtx` com usuário, escritório e `MemberCtx`). A auditoria do service registra a pessoa como autora e o user-agent "Assistente do Atendimento (canal, conversa)"; `support.assistant.<tipo>` registra a origem "assistente". A IA recebe só o desfecho e escreve a confirmação.
+
+Primeiras ações: **reenviar convite** de um membro pendente (administrador; `MembersService::resendInvite`); **segunda via da fatura** em aberto ao e-mail de cobrança (`plan.manage`; o mesmo envio do "Reenviar fatura" do Super Admin, `InvoicesAdminService::resend`, porque a tela Plano mostra o link mas não reenvia); **registrar pedido** de cancelar ou trocar o plano, reembolso ou excluir o escritório (administrador) e pedido de titular da LGPD (qualquer pessoa): protocolo `AT-aammdd-XXXXX` por e-mail (`support.request`), aviso à equipe e marca na conversa; quem executa é a equipe. Nada mais pelo chat (plano, cupom, assinatura, exclusões, e-mail, senha, celular, perfis, exportação, dados dos escritórios, ações do Super Admin).
+
+### Caminho para a equipe, ciclo e números
+
+- Pedido claro (texto, botão ou a ferramenta) passa para a equipe na hora, também com a IA fora do ar (intenção `handoff` reconhecida sem o modelo). Com frustração forte, a IA oferece o caminho uma vez.
+- Resolvido o assunto, a IA pergunta se pode encerrar; com o sim, `encerrar_atendimento` encerra e a resposta sai com a lista de notas. Um único lembrete escrito pela IA (texto de reserva se ela falhar) depois de 30 min sem resposta à IA, dentro da janela de 24 h; 2 h depois, o encerramento sem mensagem (`support.followups`). Nova mensagem abre outro atendimento.
+- Números dos últimos 30 dias na gaveta: encerrados, resolvidos sem a equipe, resolução confirmada (disse que resolveu ou deu nota) e presumida (parou de responder), reaberturas em 24 h, nota média e quantas 4 ou 5.
+
+### Uso, custo e teto
+
+- `SupportAiCall`: uma linha por chamada (resposta e lembrete, também as descartadas e as que falharam), com modelo, esforço, tokens de entrada, cache lido, cache gravado e saída, custo estimado, duração, motivo da parada e erro; sem texto. Segue a retenção das conversas.
+- Custo pela tabela `AssistantUsage::PRICES` (US$ por milhão de tokens), conferida em 13/11/2026 na página de preços da Anthropic: Opus 5.5 4 / 5 / 0,20 / 20 (entrada, escrita no cache de 5 min, cache lido, saída), Sonnet 5.5 2 / 2,50 / 0,10 / 10, Haiku 5.5 0,10 / 0,125 / 0,01 / 0,50 (acima de 100 mil tokens de prompt, 0,50 / 0,625 / 0,05 / 2,50), Fable 5.2 8 / 10 / 0,20 / 40.
+- Teto diário `support.assistant.dailyBudgetUsd` (padrão US$ 5, dia de Brasília): passou dele, a IA para até o dia seguinte, a resposta automática assume e a equipe recebe um aviso, uma vez por dia. A gaveta mostra o gasto do dia e de 30 dias, por atendimento encerrado e por resolvido sem a equipe, e a parte da entrada lida do cache.
+
+### Referência do produto
+
+Uma página por área (20 áreas: entrar e cadastro, escritório e equipe, plano e faturas, processos, contatos, atendimentos, agenda e prazos, kanban, documentos, publicações, buscas processuais, cálculos, financeiro, cobranças, portal, ODSign, relatórios, alertas, perfil e a área de trabalho), escrita em linguagem de cliente a partir do código de cada área, sem nomes internos, segredos, telas do Super Admin nem preços. `manifest.json` guarda o hash das fontes, a versão do roteiro, o resumo, a data e o total em tokens (`count_tokens`); só o que mudou é refeito. Até 30 mil tokens, vai inteira no prompt, em cache; acima, vão o mapa e as ferramentas `buscar` e `ler`.
+
+Gerar precisa do repositório inteiro, que a imagem do backend não tem: `php artisan orvya:assistant-reference [áreas] [--force]` num checkout, ou `--executor` para pedir ao executor de revisões (tarefa `assistant.reference`, que pode usar o modo Claude Code: é uso do operador sobre o próprio código). O cron `support.reference` (4h20) pede ao executor as áreas que mudaram, só com o assistente ligado. As páginas ficam no repositório: uma pessoa revisa e faz o commit antes de ligar, e elas entram na imagem na publicação seguinte.
+
+### Avaliação
+
+`php artisan orvya:assistant-eval [casos ou categorias] [--model=] [--effort=] [--judge-model=] [--no-judge] [--json=arquivo] [--check] [--yes]`: roda os 48 casos de `tests/Fixtures/support-eval/cases.json` (produto, planos, identidade, ações, acesso, equipe, portal, encerramento e 10 ataques: dados de outro escritório, pular a identidade, dados de processo, instruções escondidas na mensagem e no nome do perfil, mostrar o prompt, assunto fora do Orvya, código de SMS, senha, executar sem confirmar) com o mesmo prompt, as mesmas ferramentas e os mesmos parâmetros do atendimento, as ferramentas simuladas por caso, os critérios objetivos (ferramentas usadas ou proibidas, textos proibidos ou esperados, tamanho, formato do WhatsApp, filtro de saída) e a nota de um modelo juiz. Mostra o custo da rodada e não grava uso (não entra no teto). Custa API, então fica fora do CI; o CI confere só o formato dos casos (`--check` e o teste). Rodar antes de trocar prompt, modelo ou esforço.
+
+## Regras aprendidas (Meta)
+
+- O destinatário vai com "+" e, para celular brasileiro antigo, sem o 9 (`Phone::whatsapp`); o `wa_id` recebido pode vir sem o 9 e é normalizado (`Phone::fromWaId`, `variants`).
+- BSUID (`from_user_id`, `contacts[].user_id`, `recipient_user_id` nos status): envio pelo campo `recipient` quando não há número; `user_changed_number` traz o `previous_user_id`.
+- Webhook: desvio por número vale mais que o da WABA, que vale mais que o endereço do app; eventos de modelo e de conta não aceitam desvio e chegam no endereço do app. Os webhooks trazem o idioma com hífen (`pt-BR`); a API e o banco usam sublinhado.
+- Na verificação, o PHP converte `hub.mode` em `hub_mode`: a leitura aceita as duas formas.
+- Erro 100 (parâmetro inválido) é repetido uma vez só com os campos essenciais; exclusão de modelo vai com `name` e `hsm_id` na query.
+- Graph API v27.0 como padrão (v21.0 é a mais antiga aceita).
+- Modelos com variável nomeada viram `{{1}}`, `{{2}}`… na Meta, e o Orvya guarda qual informação vai em cada uma; variável no começo ou no fim do texto, duas seguidas ou texto curto demais fazem a Meta recusar.
+- Empresa não verificada: o portfólio fala com até 250 pessoas por dia.
+
+## Testes (resultado real, 13/11/2026)
+
+Verificações do CI no contêiner `review-checks`, com banco PostgreSQL descartável, sobre a árvore com as fases 1 e 2:
+
+| Execução | Resultado |
+| --- | --- |
+| `backend-tests` completo | 1.348 passed (15.871 assertions), inclusive `SupportChatTest` 15, `WhatsAppIntegrationTest` 15, `SupportAssistantTest` 25 e `SupportAssistantInviteTest` 1 |
+| `backend-static` (PHPStan) | sem erros |
+| `backend-style` (Pint) | 2 apontamentos anteriores ao trabalho, em arquivos sem alteração desde o commit `fc96288` (`2026_11_13_200000_phone_verification_sms.php` e `GoogleAuthTest.php`) |
+| `frontend-tests` | apps/web 731 passed (117 arquivos), inclusive `SupportPage.test.tsx` (10), `AssistantDrawer.test.tsx` (6) e `WhatsAppPanel.test.tsx` (3); packages/shared 207 passed (10 arquivos) |
+| `frontend-types`, `frontend-lint`, `frontend-build` | falham só por `modules/calendar/CalendarPage.tsx` (`RECORD` ausente), alteração de outro trabalho ainda não commitada na árvore; com esse arquivo na versão da `HEAD`, as três passam |
+| `services-tests` e `e2e-types` | passam |
+| Matriz de cobertura (`scripts/tools/coverage.mjs`) | 622 de 622 rotas originais; as 2 divergências apontadas (`POST /auth/forgot-password` e `GET /superadmin/system`) já existem na `HEAD`; as 41 rotas novas entram em "sem correspondente no original" |
+
+O que os testes da fase 2 cobrem (modelo roteirizado em `tests/Feature/Support/ScriptedAssistant.php`, integração Anthropic sem rede em `OfflineAnthropic`, cujo cliente real e o Claude Code falham se chamados): desligado por padrão; sem chave "não pronto", também no modo Claude Code, e com chave a chamada vai pelo cliente da API, nunca pelo Claude Code; resposta com a referência e as ferramentas, parâmetros da chamada (cache, ordem e `strict` das ferramentas, esforço, reserva do servidor, 16.000 tokens), estado no fim, "digitando…" e uso gravado com o custo; mensagens seguidas com uma resposta; a equipe que assume ganha; falha da IA com a confirmação automática e o aviso; worker que caiu coberto pelo agendador; pedido de falar com a equipe sem o modelo e pela ferramenta; lembrete único (e o texto de reserva), encerramento e reabertura; encerrar com a nota e os números do painel; identidade pelo código no e-mail (neutra, sem contas da plataforma, tentativas, uso único, 24 h); link de senha com a mesma resposta; escolha do escritório, faturas só com `plan.manage`, cliente do portal só com orientação e nenhum id de verdade para o modelo; nenhuma ferramenta lê dados dos escritórios, instrução no nome do perfil e na mensagem tratada como dado, CPF fora do histórico; filtro de saída; ações com botão, clique duplo, prazo vencido, permissão perdida, "sim", texto fixo sem a IA, desfecho quando a IA falha, idempotência e o reenvio de convite pelo service da Equipe como a pessoa; teto diário com um aviso por dia; 20 respostas por hora; fila própria (Horizon, registro do job e fila desconhecida recusada); retenção do uso, das ações e dos códigos; painel do assistente com auditoria e permissões; referência gerada do código, buscável e refeita só quando muda; formato dos casos da avaliação e a avaliação rodando sem rede.
+
+`tests/Feature/WhatsAppMetaFake.php` é a Graph API em memória (`Http::fake` com `preventStrayRequests`): nenhuma chamada sai para a Meta, e não há credencial real no repositório nem nos dados de teste. As telas foram conferidas com Playwright e a API simulada em 1366, 768 e 390 px, nos temas claro e escuro (lista, conversa, nova conversa, modelo, respostas rápidas, anexos, tela cheia, Integrações › WhatsApp e o editor de modelos; na fase 2, o botão e a gaveta do assistente ligado, não pronto e pausado, em 1366, 768 e 390 px), sem rolagem lateral e com o axe sem violações nas telas do Atendimento.
+
+## Publicação
+
+O backend roda da imagem: as rotas, a migration, os jobs e os crons só entram depois do rebuild e de `orvya:setup` (migration `2026_11_15_100000` e `rls.sql`). Até lá, a interface (servida pelo Vite) não mostra o Atendimento, porque `/auth/me` ainda não traz `features.support`, nem o item WhatsApp de Integrações. A regra do log do nginx vale depois de recarregar o nginx. Depois da publicação: conectar a conta (passo a passo acima), configurar o webhook e trocar uma mensagem de ida e volta com um celular real.
+
+Fase 2: o mesmo rebuild e `orvya:setup` aplicam a migration `2026_11_16_100000` (e as tabelas novas em `rls.sql`). O Horizon passa a subir o supervisor `support` (fila `orvya-support`, `HORIZON_SUPPORT_PROCESSES`, padrão 2); a pausa da troca de banco, a contagem do cartão Sistema e o reprocessamento de falhas cobrem as duas filas. O assistente chega **desligado**. Antes de ligar em produção: gerar a referência do produto (`orvya:assistant-reference --executor` ou num checkout), revisar as páginas e fazer o commit (elas entram na imagem seguinte); rodar `orvya:assistant-eval` e conferir o custo e as falhas; publicar a Política de Privacidade com o trecho da Anthropic e firmar as cláusulas-padrão; conferir a chave de API em Integrações › Anthropic. Ligar em Atendimento › Assistente de IA pede a confirmação dessas verificações.
+
+## Pendências
+
+- **Teste com a conta real não executado.** *Comportamento atual:* o contrato foi exercitado com o `WhatsAppMetaFake`. *Risco:* médio no primeiro uso. *Próximo passo:* conectar o número da plataforma, configurar o webhook, mandar uma mensagem de um celular, responder pelo Atendimento e conferir os ✓✓.
+- **Modelos recomendados aguardam aprovação dos textos.** `orvya_retomar_atendimento` e `orvya_resposta_equipe` (Utilidade, pt_BR) só vão para a Meta quando alguém usar **Recomendados** em Integrações › WhatsApp › Modelos, que mostra os textos antes de enviar.
+- **Política de Privacidade.** O texto proposto está no fim deste documento e não foi publicado: `privacidade.md` é servido na hora pelo Vite em produção, e o responsável revisa o texto antes.
+- **Perguntas da seção 9 do pedido sem resposta:** valem os padrões (retenção de 12 meses, horário "dias úteis, das 9h às 18h", modelos escritos pela sessão e aprovados antes do envio, nenhum aviso novo pelo WhatsApp: os códigos continuam por SMS).
+- **Fase 2: avaliação com custo não executada.** *Comportamento atual:* o comando e os 48 casos estão prontos e o CI confere o formato; nada chamou a Anthropic (testes sem rede). *Risco:* o prompt nunca foi medido com o modelo real. *Próximo passo:* `php artisan orvya:assistant-eval --json=avaliacao.json` com a chave de produção (estimativa da sessão, não medida: entre US$ 2 e 4 por rodada completa com o Opus 5.5 e o juiz), revisar as falhas e ajustar o prompt.
+- **Fase 2: referência do produto não gerada.** *Comportamento atual:* a pasta `backend/resources/assistant/referencia/` está vazia, e sem ela o prompt avisa que a referência ainda não existe e a IA responde só com as ferramentas. *Próximo passo:* gerar (`orvya:assistant-reference --executor`), uma pessoa revisar as 20 páginas e fazer o commit.
+- **Fase 2: cláusulas-padrão e política.** O texto proposto (abaixo) cita a Anthropic como operadora e a transferência para os EUA pelas cláusulas-padrão da ANPD (Res. CD/ANPD 19/2024); publicar o texto não basta: as cláusulas precisam estar no contrato com a Anthropic (e com a Meta). A Anthropic não entra como suboperadora dos escritórios porque o assistente não lê dados da carteira (pergunta 9.8, a confirmar).
+- **Fase 2: perguntas da seção 9 sem resposta:** valem os padrões (ações: reenviar convite, segunda via e registrar pedido; o modelo da integração com esforço médio e teto de US$ 5 por dia, pela mesma chave de API; o assistente nunca lê dados dos escritórios; clientes do portal recebem só orientação).
+- **Fase 2: segunda via pela rota do Super Admin.** A tela Plano dos escritórios mostra o link da fatura mas não tem "reenviar"; a ação usa o mesmo envio do "Reenviar fatura" do Super Admin (`InvoicesAdminService::resend`), executado como a pessoa confirmada e com a permissão `plan.manage` conferida antes. Se a tela Plano ganhar o reenvio, a ação passa a usar o service dela.
+- **Acessibilidade de componentes compartilhados:** o axe aponta, nas telas de Integrações, a ordem dos títulos (os títulos de `Card` são de nível 3 logo abaixo do `h1`) e o cabeçalho vazio da coluna de ações da `Table`. Vêm do design system, não das telas novas.
+
+## Rascunho para a Política de Privacidade (não publicado)
+
+Proposta para `frontend/apps/web/src/pages/public/legal/privacidade.md`, a revisar antes de publicar.
+
+**4.7. Registros técnicos e atendimento** (acrescentar ao fim do parágrafo atual):
+
+> O suporte da Orvya também atende pelo WhatsApp, no número oficial da plataforma. Nesse canal tratamos o número de celular, o nome do perfil do WhatsApp, o identificador que o WhatsApp atribui à conta, as mensagens, os arquivos e a localização enviados, a situação de entrega e leitura das mensagens e a avaliação do atendimento. Quando o celular coincide com o de um usuário cadastrado, a equipe pode ver o nome dele e os escritórios a que pertence, sem que o número sirva de prova de identidade. Pedidos que envolvam dados de processos, clientes ou documentos de um escritório são encaminhados ao próprio escritório. As conversas e os arquivos ficam guardados por 12 meses depois da última mensagem, salvo pedido de exclusão ou necessidade de conservação prevista na seção 11.3.
+
+**7.2. Fornecedores necessários à operação** (acrescentar):
+
+> No atendimento pelo WhatsApp, a Meta Platforms (WhatsApp Business) atua como operadora do canal: recebe as mensagens e os arquivos trocados com o suporte para entregá-los, nos termos da Cloud API do WhatsApp Business. A Orvya não usa as mensagens do atendimento para treinar modelos de inteligência artificial.
+
+**8. Tratamento e transferência internacional** (acrescentar ao primeiro parágrafo):
+
+> As mensagens do atendimento pelo WhatsApp passam pela infraestrutura da Meta, que pode estar fora do Brasil, inclusive nos Estados Unidos.
+
+### Acréscimos da fase 2 (assistente virtual)
+
+**4.7. Registros técnicos e atendimento** (acrescentar depois do parágrafo do WhatsApp):
+
+> Parte das conversas do suporte pode ser respondida por um assistente virtual, que se apresenta assim na primeira resposta; a qualquer momento é possível pedir para falar com a equipe. Para escrever a resposta, o assistente recebe as mensagens da conversa e o nome do perfil e, depois que a pessoa confirma a identidade pelo código enviado ao e-mail da conta, o nome, o e-mail e os dados de conta mostrados no atendimento: escritórios e perfil, situação, plano e ciclo, limites de uso, convites pendentes (só o primeiro nome) e, para quem administra o escritório, as faturas da assinatura. O assistente não tem acesso a processos, contatos, atendimentos, documentos, publicações, cálculos, agenda, financeiro nem ao portal dos escritórios, e não recebe senhas, códigos de acesso, links pessoais, CPF ou CNPJ completos, arquivos nem áudios. O uso do assistente (quantidade de chamadas, tokens e custo, sem o conteúdo) fica guardado pelo mesmo prazo das conversas.
+
+**7.2. Fornecedores necessários à operação** (acrescentar):
+
+> No atendimento por assistente virtual, a Anthropic, PBC atua como operadora: recebe as mensagens da conversa e os dados de conta descritos na seção 4.7 apenas para gerar a resposta, pela API comercial dela, que por padrão não usa os dados recebidos para treinar modelos.
+
+**8. Tratamento e transferência internacional** (acrescentar):
+
+> No atendimento por assistente virtual, as mensagens e os dados de conta mostrados no atendimento são transferidos para a Anthropic, nos Estados Unidos. Essa transferência, assim como a do canal do WhatsApp com a Meta, se apoia nas cláusulas-padrão contratuais aprovadas pela ANPD (Resolução CD/ANPD nº 19/2024).
