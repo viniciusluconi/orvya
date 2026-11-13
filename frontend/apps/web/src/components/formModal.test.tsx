@@ -42,12 +42,15 @@ describe('gaveta', () => {
     // Largura padronizada das gavetas estreitas.
     expect((dialog as HTMLElement).style.width).toBe('var(--size-sa-drawer-w)');
     await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+    // O "Fechar" fica no cabeçalho e abre o ciclo de Tab; a ação do rodapé o encerra. Entre os dois quem move o foco é o
+    // navegador (o jsdom não simula); a gaveta só intercepta o Tab nas pontas, levando o foco à outra ponta.
     const close = within(dialog).getByRole('button', { name: 'Fechar' });
-    act(() => close.focus());
-    fireEvent.keyDown(close, { key: 'Tab' });
-    expect(document.activeElement).toBe(within(dialog).getByRole('textbox', { name: 'Observação' }));
-    fireEvent.keyDown(document.activeElement!, { key: 'Tab', shiftKey: true });
+    const footerAction = within(dialog).getByRole('button', { name: 'Abrir escritório' });
+    act(() => footerAction.focus());
+    fireEvent.keyDown(footerAction, { key: 'Tab' });
     expect(document.activeElement).toBe(close);
+    fireEvent.keyDown(close, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(footerAction);
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledOnce();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

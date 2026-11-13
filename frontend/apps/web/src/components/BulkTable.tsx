@@ -7,9 +7,12 @@ import { runBulkItems } from '@/lib/bulkSelection';
 export interface RecordBulkAction<T> {
   label: string;
   run: (row: T) => Promise<unknown>;
-  prepare?: () => Promise<((row: T) => Promise<unknown>) | null>;
+  /** Pede o que falta antes de aplicar (data, motivo…), com os registros escolhidos; `null` cancela a ação. */
+  prepare?: (rows: T[]) => Promise<((row: T) => Promise<unknown>) | null>;
   when?: (row: T) => boolean;
   danger?: boolean;
+  /** O `prepare` já confirma (um modal com o motivo, por exemplo): sem a confirmação genérica antes dele. */
+  confirmInPrepare?: boolean;
   operationKey?: (row: T) => string;
   concurrency?: number;
   confirmation?: string;
@@ -60,8 +63,8 @@ export function useRecordSelection<T>({ rows, rowKey, actions, scope, onComplete
       const current = new Map([...selectedRows, ...rows.map(row => [rowKey(row), row] as const)]);
       const chosen = selected.map(id => current.get(id)!).filter(row => !action.when || action.when(row));
       if (!chosen.length) return;
-      if ((action.danger || action.confirmation) && !await confirm({ title: `${action.label}: ${chosen.length} registro(s)?`, message: action.confirmation ?? 'A ação será aplicada somente aos registros selecionados. Esta operação não pode ser desfeita.', danger: action.danger, confirmLabel: action.label })) return;
-      const execute = action.prepare ? await action.prepare() : action.run;
+      if ((action.danger || action.confirmation) && !action.confirmInPrepare && !await confirm({ title: `${action.label}: ${chosen.length} registro(s)?`, message: action.confirmation ?? 'A ação será aplicada somente aos registros selecionados. Esta operação não pode ser desfeita.', danger: action.danger, confirmLabel: action.label })) return;
+      const execute = action.prepare ? await action.prepare(chosen) : action.run;
       if (!execute) return;
       const notice = toast.loading(`${action.label}… 0 de ${chosen.length}`);
       const keyOf = action.operationKey ?? rowKey;

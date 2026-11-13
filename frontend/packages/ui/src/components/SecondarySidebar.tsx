@@ -8,6 +8,7 @@ const ITEM = 'secondary-nav-item flex h-auto w-full shrink-0 items-center gap-3 
 /**
  * Navegação secundária: coluna de seções à esquerda do conteúdo, separada por um divisor vertical.
  * Abaixo de `md` vira uma faixa horizontal rolável acima do conteúdo. Com `renderLink`, os itens são links de rota.
+ * Itens com `group` ganham o rótulo do grupo antes do primeiro deles (só na coluna).
  */
 export function SecondarySidebar<K extends string>({
   items,
@@ -32,16 +33,22 @@ export function SecondarySidebar<K extends string>({
         aria-label={ariaLabel}
         className="flex shrink-0 gap-0.5 overflow-x-auto [scrollbar-width:none] md:w-60 md:flex-col md:self-stretch md:overflow-visible md:border-r md:border-border md:pr-5 [&::-webkit-scrollbar]:hidden"
       >
-        {items.filter((item) => !item.hidden).map((item) => {
+        {items.filter((item) => !item.hidden).map((item, index, visible) => {
           const active = item.key === value;
           const className = cn(ITEM, active && 'bg-accent font-semibold text-primary-text');
-          return renderLink ? (
-            <Fragment key={item.key}>{renderLink(item, { className, 'aria-current': active ? 'page' : undefined })}</Fragment>
-          ) : (
-            <button key={item.key} type="button" className={className} aria-current={active || undefined} onClick={() => onChange?.(item.key)}>
-              {item.label}
-              {item.badge}
-            </button>
+          const group = item.group && item.group !== visible[index - 1]?.group
+            ? <span className="hidden px-3 pt-4 pb-1 text-xs font-semibold text-muted-foreground first:pt-0 md:block">{item.group}</span>
+            : null;
+          return (
+            <Fragment key={item.key}>
+              {group}
+              {renderLink ? renderLink(item, { className, 'aria-current': active ? 'page' : undefined }) : (
+                <button type="button" className={className} aria-current={active || undefined} onClick={() => onChange?.(item.key)}>
+                  {item.label}
+                  {item.badge}
+                </button>
+              )}
+            </Fragment>
           );
         })}
       </nav>

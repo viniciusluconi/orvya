@@ -67,7 +67,7 @@ test.describe('F-15 Busca automática de processos', () => {
     const created = await call('post', '/superadmin/tenants', {
       name,
       document: cnpj(),
-      planCode: 'LIGHT_1GB',
+      planCode: 'ESSENCIAL',
       cycle: 'MONTHLY',
       initialState: { mode: 'COMPLIMENTARY' },
       owner: { mode: 'EXISTING', email: U.sa.email },

@@ -32,7 +32,7 @@ const linkStyles = '[&_a]:font-medium [&_a]:text-primary-text [&_a]:underline-of
 
 /** Classes compartilhadas pelas telas de conta. */
 export const accountStyles = {
-  /** Título da etapa, em Outfit. */
+  /** Título da etapa (font-heading). */
   title: 'm-0 font-heading text-2xl font-semibold tracking-tight text-balance sm:text-3xl',
   /** Texto de apoio logo abaixo do título. */
   lead: 'm-0 text-base leading-relaxed text-muted-foreground',

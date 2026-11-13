@@ -52,7 +52,7 @@ const office = [
   'integrations',
   'support',
 ].map((path) => `/app/${path}`);
-// Painel reorganizado: as nove áreas do menu, as abas (`?tab=`) e as gavetas de criação (`?new=`/`?edit=`). Os detalhes
+// Painel reorganizado: as dez áreas do menu, as abas (`?tab=`) e as gavetas de criação (`?new=`/`?edit=`). Os detalhes
 // de escritório, usuário, plano e fatura entram a partir dos primeiros registros da API.
 const admin = [
   '',
@@ -69,15 +69,18 @@ const admin = [
   'billing?tab=reconciliation',
   'billing?tab=reconciliation&section=items',
   'billing?tab=reconciliation&section=webhooks',
+  'billing?tab=rules',
   'billing?tab=results',
   'features',
-  'features?tab=reviews',
+  'reviews',
+  'reviews?tab=history',
+  'reviews?tab=repository',
   'integrations',
   ...['asaas', 'office-charges', 'smtp', 'storage', 'google', 'anthropic', 'github', 'indices'].map((key) => `integrations/${key}`),
   ...['', '/cobertura', '/jusbr', '/datajud', '/djen', '/lista-diaria', '/2captcha', '/credenciais', '/tribunais/tjsp'].map((sub) => `integrations/courts${sub}`),
   'team',
   'activity',
-  ...['identity', 'signup', 'security', 'communication', 'maintenance'].map((tab) => `settings?tab=${tab}`),
+  ...['general', 'communication', 'security', 'maintenance'].map((tab) => `settings?tab=${tab}`),
   'profile',
 ].map((path) => `/superadmin/${path}`);
 const portal = ['/portal', '/portal/payments', '/portal/news', '/portal/profile'];

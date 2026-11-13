@@ -1,12 +1,11 @@
-import { TableHeader as MatrixHeader, TableRow as MatrixRow, TableHead as MatrixHead, TableBody as MatrixBody, TableCell as MatrixCell } from '@orvya/ui/shadcn/table';
-import { TableSurface } from '@orvya/ui';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Card, Disclosure, EmptyState, Field, FileDrop, PageHeader, Select, Skeleton, Spinner, Table, TextInput, useToast, COLUMN_WIDTH } from '@orvya/ui';
+import { BackLink, Badge, Button, Card, Disclosure, EmptyState, Field, FileDrop, FormRow, PageHeader, Pagination, Select, Skeleton, Table, TextInput, useToast, COLUMN_WIDTH, type BadgeTone, type Column } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
-import { dateTime } from '@/lib/format';
+import { date, dateTime } from '@/lib/format';
 import { useSaPerms } from '@/modules/superadmin/ui';
+import { integrationPath } from '@/modules/superadmin/paths';
 type Job = {
   id: string;
   indexCode: string;
@@ -37,8 +36,12 @@ const labels: Record<string, string> = {
   REVISED: 'Revisado',
   FAILED: 'Falhou',
 };
+const tones: Record<string, BadgeTone> = { RUNNING: 'info', NO_CHANGE: 'neutral', UPDATED: 'success', REVISED: 'success', FAILED: 'danger' };
+const PAGE = 25;
 type EconomicSeries = { code: string; count: number; firstMonth: string | null; lastMonth: string | null };
 type ImportResult = { imported: number; codes: string[]; errors: { line: number; message: string }[] };
+
+const JobStatus = ({ status }: { status: string }) => <Badge tone={tones[status] ?? 'neutral'}>{labels[status] ?? status}</Badge>;
 
 /** Séries usadas na correção monetária de valores dos processos, carregadas por planilha. */
 function EconomicIndexes() {
@@ -65,14 +68,14 @@ function EconomicIndexes() {
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
   });
   return (
-    <Card title="Índices de correção monetária" meta="Usados para atualizar os valores dos processos. Envie uma planilha CSV com as colunas indice;competencia;valor (ex.: IPCA;2026-01;0,45).">
-      <div className="stack-sm">
+    <Card title="Índices de correção monetária" meta="Atualizam os valores dos processos. Planilha CSV com as colunas indice;competencia;valor (ex.: IPCA;2026-01;0,45).">
+      <div className="space-y-4">
         {q.isError ? <ErrorCard error={q.error} onRetry={q.refetch} /> : !q.data ? <Skeleton count={3} /> : (
           <Table
             caption="Índices de correção monetária"
             columns={[
-              { key: 'code', header: 'Índice', render: (r: EconomicSeries) => r.code },
-              { key: 'count', header: 'Valores', width: COLUMN_WIDTH.number, align: 'right', render: (r: EconomicSeries) => r.count },
+              { key: 'code', header: 'Índice', render: (r: EconomicSeries) => <span className="font-semibold">{r.code}</span> },
+              { key: 'count', header: 'Valores', width: COLUMN_WIDTH.number, align: 'right', render: (r: EconomicSeries) => r.count.toLocaleString('pt-BR') },
               { key: 'first', header: 'Desde', width: COLUMN_WIDTH.short, render: (r: EconomicSeries) => r.firstMonth ?? '—' },
               { key: 'last', header: 'Até', width: COLUMN_WIDTH.short, render: (r: EconomicSeries) => r.lastMonth ?? '—' },
             ]}
@@ -82,10 +85,10 @@ function EconomicIndexes() {
           />
         )}
         {perms.canWrite && (
-          <div className="stack-sm">
+          <>
             <FileDrop files={files} onChange={setFiles} multiple={false} accept=".csv,text/csv" maxSize={5 * 1024 * 1024} buttonLabel="Selecionar planilha" label="Arraste a planilha CSV aqui ou clique para selecionar" />
-            <div><Button disabled={!files.length} loading={upload.isPending} onClick={() => upload.mutate()}>Importar planilha</Button></div>
-          </div>
+            <div className="flex justify-end"><Button disabled={!files.length} loading={upload.isPending} onClick={() => upload.mutate()}>Importar planilha</Button></div>
+          </>
         )}
         {rejected.length > 0 && (
           <Disclosure title={`${rejected.length} ${rejected.length === 1 ? 'linha não importada' : 'linhas não importadas'}`}>
@@ -97,29 +100,27 @@ function EconomicIndexes() {
   );
 }
 
+/**
+ * Índices dos cálculos (Integrações › Índices): séries de cada fonte com a cobertura e a última execução, o cadastro
+ * manual do IPC-FIPE, os índices de correção por planilha e o histórico das sincronizações.
+ */
 export default function IndicesPage() {
-  const qc = useQueryClient(),
-    toast = useToast(),
-    perms = useSaPerms();
-  const [busy, setBusy] = useState(false),
-    [code, setCode] = useState(''),
-    [offset, setOffset] = useState(0),
-    [competence, setCompetence] = useState(''),
-    [value, setValue] = useState('');
+  const qc = useQueryClient();
+  const toast = useToast();
+  const perms = useSaPerms();
+  const [busy, setBusy] = useState(false);
+  const [code, setCode] = useState('');
+  const [offset, setOffset] = useState(0);
+  const [competence, setCompetence] = useState('');
+  const [value, setValue] = useState('');
   const list = useQuery({
     queryKey: ['sa-calculation-indices'],
-    queryFn: ({ signal }) =>
-      api.get<{ items: Index[] }>('/superadmin/calculation-indices', undefined, { signal }),
+    queryFn: ({ signal }) => api.get<{ items: Index[] }>('/superadmin/calculation-indices', undefined, { signal }),
     refetchInterval: 10000,
   });
   const jobs = useQuery({
     queryKey: ['sa-calculation-jobs', code, offset],
-    queryFn: ({ signal }) =>
-      api.get<{ items: Job[]; total: number }>(
-        '/superadmin/calculation-indices/jobs',
-        { code, offset },
-        { signal },
-      ),
+    queryFn: ({ signal }) => api.get<{ items: Job[]; total: number }>('/superadmin/calculation-indices/jobs', { code, offset }, { signal }),
     refetchInterval: 10000,
   });
   const action = async (fn: () => Promise<unknown>, message: string, loading: string) => {
@@ -135,191 +136,112 @@ export default function IndicesPage() {
     }
   };
   const canWrite = perms.canWrite;
+  const series: Column<Index>[] = [
+    { key: 'index', header: 'Índice', render: (i) => <span className="block lg:min-w-48"><span className="block font-semibold">{i.label}</span><span className="block text-xs text-muted-foreground">{i.code}</span></span> },
+    { key: 'source', header: 'Fonte', render: (i) => <span className="block">{i.source.name}{i.derivedFrom && <span className="block text-xs text-muted-foreground">derivado de {i.derivedFrom}</span>}</span> },
+    {
+      key: 'coverage', header: 'Cobertura',
+      render: (i) => (i.coveredThrough
+        ? <span className="whitespace-nowrap">{date(i.firstDate)} a {date(i.coveredThrough)}</span>
+        : <span className="text-muted-foreground">{i.code === 'IPC_IBGE' ? 'Carga histórica indisponível na origem' : 'Carga inicial pendente'}</span>),
+    },
+    { key: 'version', header: 'Versão', width: COLUMN_WIDTH.number, align: 'right', render: (i) => i.seriesVersion },
+    {
+      key: 'last', header: 'Última execução',
+      render: (i) => (i.lastJob
+        ? <span className="block"><JobStatus status={i.lastJob.status} />{i.lastJob.error && <span role="status" className="mt-0.5 block text-xs text-destructive">{i.lastJob.error}</span>}</span>
+        : '—'),
+    },
+  ];
+  const history: Column<Job>[] = [
+    { key: 'start', header: 'Início', width: COLUMN_WIDTH.dateTime, render: (j) => <span className="whitespace-nowrap">{dateTime(j.startedAt)}</span> },
+    { key: 'index', header: 'Índice', width: COLUMN_WIDTH.short, render: (j) => j.indexCode },
+    { key: 'status', header: 'Situação', width: COLUMN_WIDTH.status, render: (j) => <JobStatus status={j.status} /> },
+    { key: 'rows', header: 'Inserções / revisões', width: 168, align: 'right', render: (j) => `${j.rowsInserted.toLocaleString('pt-BR')} / ${j.rowsRevised.toLocaleString('pt-BR')}` },
+    { key: 'detail', header: 'Detalhes', render: (j) => j.error ?? '—' },
+  ];
   return (
-    <div className="grid min-w-0 gap-3">
+    <>
       <PageHeader
+        back={<BackLink to={integrationPath()} label="Integrações" />}
         title="Índices dos cálculos"
-        subtitle="Fontes, cobertura histórica e atualizações automáticas."
+        subtitle="Atualização diária às 06h; CDI e SELIC também às 09h30 e 18h (horário de Brasília). A carga histórica inicial roda em segundo plano."
         actions={
           <Button
             disabled={!canWrite || busy}
-            onClick={() =>
-              action(
-                () => api.post('/superadmin/calculation-indices/sync'),
-                'Atualização solicitada. Acompanhe o histórico.',
-                'Solicitando a atualização de todos os índices…',
-              )
-            }
+            onClick={() => action(() => api.post('/superadmin/calculation-indices/sync'), 'Atualização solicitada. Acompanhe o histórico.', 'Solicitando a atualização de todos os índices…')}
           >
             Atualizar todas
           </Button>
         }
       />
-      <p>
-        Atualização às 06h; CDI e SELIC diários também às 09h30 e 18h (horário de Brasília). A carga histórica
-        inicial acontece automaticamente, em segundo plano.
-      </p>
-      <Card>
-        {list.isPending ? (
-          <Spinner />
-        ) : list.error ? (
-          <ErrorCard error={list.error} onRetry={() => list.refetch()} />
-        ) : (
-          <div className="max-w-full overflow-auto">
-            <TableSurface compact className="[&_select]:min-w-[140px] [&_input]:min-w-[140px] [&_th]:bg-muted" caption="Séries de índices">
-              <MatrixHeader>
-                <MatrixRow>
-                  <MatrixHead>Índice</MatrixHead>
-                  <MatrixHead>Fonte</MatrixHead>
-                  <MatrixHead>Cobertura</MatrixHead>
-                  <MatrixHead>Versão</MatrixHead>
-                  <MatrixHead>Última execução</MatrixHead>
-                  <MatrixHead>Ação</MatrixHead>
-                </MatrixRow>
-              </MatrixHeader>
-              <MatrixBody>
-                {list.data?.items.map((i) => (
-                  <MatrixRow key={i.code}>
-                    <MatrixCell>{i.label}</MatrixCell>
-                    <MatrixCell>
-                      {i.source.name}
-                      {i.derivedFrom ? ` · derivado de ${i.derivedFrom}` : ''}
-                    </MatrixCell>
-                    <MatrixCell>
-                      {i.coveredThrough
-                        ? `${i.firstDate.slice(0, 10)} a ${i.coveredThrough.slice(0, 10)}`
-                        : i.code === 'IPC_IBGE'
-                          ? 'Carga histórica indisponível na origem'
-                          : 'Carga inicial pendente'}
-                    </MatrixCell>
-                    <MatrixCell>{i.seriesVersion}</MatrixCell>
-                    <MatrixCell>
-                      {i.lastJob ? (
-                        <>
-                          {labels[i.lastJob.status]}
-                          {i.lastJob.error && <p role="status">{i.lastJob.error}</p>}
-                        </>
-                      ) : (
-                        '—'
-                      )}
-                    </MatrixCell>
-                    <MatrixCell>
-                      {(i.autoSync || i.derivedFrom) && (
-                        <Button
-                          variant="outline"
-                          disabled={!canWrite || busy}
-                          onClick={() =>
-                            action(
-                              () => api.post(`/superadmin/calculation-indices/${i.code}/sync`),
-                              'Atualização solicitada.',
-                              `Solicitando a atualização de ${i.label}…`,
-                            )
-                          }
-                        >
-                          Atualizar
-                        </Button>
-                      )}
-                    </MatrixCell>
-                  </MatrixRow>
-                ))}
-              </MatrixBody>
-            </TableSurface>
-          </div>
-        )}
-      </Card>
-      <Card title="IPC-FIPE — cadastro manual">
-        <p>
-          Cadastre a competência seguinte à última disponível. A informação será registrada com origem manual.
-        </p>
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] items-center gap-3">
-          <Field label="Competência" htmlFor="index-month">
-            <TextInput
-              type="month"
-              id="index-month"
-              value={competence}
-              onChange={(e) => setCompetence(e.target.value)}
+      <div className="stack">
+        <Card title="Séries" flush>
+          {list.isError ? (
+            <div className="px-5"><ErrorCard error={list.error} onRetry={() => list.refetch()} /></div>
+          ) : (
+            <Table
+              caption="Séries de índices"
+              columns={series}
+              rows={list.data?.items ?? []}
+              rowKey={(i) => i.code}
+              loading={list.isPending}
+              actionsVisibility="always"
+              actions={(i) => ((i.autoSync || i.derivedFrom) && canWrite ? (
+                <Button variant="outline" size="sm" disabled={busy} onClick={() => action(() => api.post(`/superadmin/calculation-indices/${i.code}/sync`), 'Atualização solicitada.', `Solicitando a atualização de ${i.label}…`)}>
+                  Atualizar
+                </Button>
+              ) : null)}
+              empty={<EmptyState compact illustration="chart" title="Nenhuma série cadastrada." />}
             />
-          </Field>
-          <Field label="Variação (%)" htmlFor="index-value">
-            <TextInput
-              type="number"
-              step="0.0001"
-              min={-30}
-              max={30}
-              id="index-value"
-              value={value}
-              onChange={(e) => setValue(e.target.value)}
+          )}
+        </Card>
+        <Card title="IPC-FIPE — cadastro manual" meta="Cadastre a competência seguinte à última disponível; a origem fica registrada como manual.">
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void action(() => api.post('/superadmin/calculation-indices/IPC_FIPE/values', { competence, value }), 'Competência cadastrada.', 'Cadastrando competência…');
+            }}
+          >
+            <FormRow cols={2}>
+              <Field label="Competência" htmlFor="index-month">
+                <TextInput type="month" id="index-month" value={competence} disabled={!canWrite} onChange={(e) => setCompetence(e.target.value)} />
+              </Field>
+              <Field label="Variação (%)" htmlFor="index-value">
+                <TextInput type="number" step="0.0001" min={-30} max={30} id="index-value" value={value} disabled={!canWrite} onChange={(e) => setValue(e.target.value)} />
+              </Field>
+            </FormRow>
+            {canWrite && (
+              <div className="form-actions">
+                <Button type="submit" disabled={busy || !competence || !value}>Cadastrar competência</Button>
+              </div>
+            )}
+          </form>
+        </Card>
+        {perms.canPlatform && <EconomicIndexes />}
+        <Card
+          title="Histórico de sincronizações"
+          flush
+          action={(
+            <Select
+              aria-label="Filtrar histórico por índice"
+              style={{ width: 'auto' }}
+              value={code}
+              onChange={(e) => { setCode(e.target.value); setOffset(0); }}
+              options={[{ value: '', label: 'Todos os índices' }, ...(list.data?.items ?? []).map((i) => ({ value: i.code, label: i.label }))]}
             />
-          </Field>
-          <Button
-            disabled={!canWrite || busy || !competence || !value}
-            onClick={() =>
-              action(
-                () => api.post('/superadmin/calculation-indices/IPC_FIPE/values', { competence, value }),
-                'Competência cadastrada.',
-                'Cadastrando competência…',
-              )
-            }
-          >
-            Cadastrar competência
-          </Button>
-        </div>
-      </Card>
-      {perms.canPlatform && <EconomicIndexes />}
-      <Card title="Histórico de sincronizações">
-        <Select
-          aria-label="Filtrar histórico por índice"
-          value={code}
-          onChange={(e) => {
-            setCode(e.target.value);
-            setOffset(0);
-          }}
-          options={[
-            { value: '', label: 'Todos os índices' },
-            ...(list.data?.items ?? []).map((i) => ({ value: i.code, label: i.label })),
-          ]}
-        />
-        {jobs.error && <ErrorCard error={jobs.error} onRetry={() => jobs.refetch()} />}
-        <div className="max-w-full overflow-auto">
-          <TableSurface compact className="[&_select]:min-w-[140px] [&_input]:min-w-[140px] [&_th]:bg-muted" caption="Histórico de sincronizações">
-            <MatrixHeader>
-              <MatrixRow>
-                <MatrixHead>Início</MatrixHead>
-                <MatrixHead>Índice</MatrixHead>
-                <MatrixHead>Situação</MatrixHead>
-                <MatrixHead>Inserções / revisões</MatrixHead>
-                <MatrixHead>Detalhes</MatrixHead>
-              </MatrixRow>
-            </MatrixHeader>
-            <MatrixBody>
-              {jobs.data?.items.map((j) => (
-                <MatrixRow key={j.id}>
-                  <MatrixCell>{dateTime(j.startedAt)}</MatrixCell>
-                  <MatrixCell>{j.indexCode}</MatrixCell>
-                  <MatrixCell>{labels[j.status]}</MatrixCell>
-                  <MatrixCell>
-                    {j.rowsInserted} / {j.rowsRevised}
-                  </MatrixCell>
-                  <MatrixCell>{j.error ?? '—'}</MatrixCell>
-                </MatrixRow>
-              ))}
-            </MatrixBody>
-          </TableSurface>
-        </div>
-        <div className="my-2 flex flex-wrap items-center gap-2 [&>input]:max-w-[120px]">
-          <Button variant="outline" disabled={!offset} onClick={() => setOffset(Math.max(0, offset - 25))}>
-            Anterior
-          </Button>
-          <span>{jobs.data?.total ?? 0} execuções</span>
-          <Button
-            variant="outline"
-            disabled={offset + 25 >= (jobs.data?.total ?? 0)}
-            onClick={() => setOffset(offset + 25)}
-          >
-            Próxima
-          </Button>
-        </div>
-      </Card>
-    </div>
+          )}
+        >
+          {jobs.isError ? (
+            <div className="px-5"><ErrorCard error={jobs.error} onRetry={() => jobs.refetch()} /></div>
+          ) : (
+            <>
+              <Table caption="Histórico de sincronizações" columns={history} rows={jobs.data?.items ?? []} rowKey={(j) => j.id} loading={jobs.isPending} empty={<EmptyState compact illustration="history" title="Nenhuma sincronização registrada." />} />
+              <div className="px-5"><Pagination page={Math.floor(offset / PAGE) + 1} pageSize={PAGE} total={jobs.data?.total ?? 0} onPage={(page) => setOffset((page - 1) * PAGE)} /></div>
+            </>
+          )}
+        </Card>
+      </div>
+    </>
   );
 }

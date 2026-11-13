@@ -22,6 +22,7 @@ import { ME_KEY, useMe, useRefreshMe } from '@/lib/auth';
 import { dateTime, relative } from '@/lib/format';
 import { applyApiErrors, onInvalid } from '@/lib/forms';
 import { runBulkItems } from '@/lib/bulkSelection';
+import { useOdsignEnabled } from '@/modules/odsign/api';
 import { GoogleLinkCard } from './GoogleLinkCard';
 import { PasswordModal } from './PasswordModal';
 import { PhoneModal } from './PhoneModal';
@@ -272,6 +273,8 @@ const PREFS: Pref[] = [
   { key: 'financial', label: 'Financeiro', ...toggle('financial') },
   { key: 'archived', label: 'Processos baixados na justiça', ...toggle('archived') },
   { key: 'billPaid', label: 'Pagamentos de boletos', ...toggle('billPaid', 'Receber notificações quando boletos emitidos forem pagos') },
+  // Vem ligada: todos recebem os envelopes do escritório, inclusive os enviados por outra pessoa ou direto no ODSign.
+  { key: 'odsign', label: 'Assinaturas eletrônicas (ODSign)', hint: 'Envelopes concluídos, recusados, anulados ou expirados, de todo o escritório.', ...toggle('odsign') },
   {
     key: 'dailyDigest',
     label: 'Compromissos do dia (agenda)',
@@ -302,6 +305,8 @@ interface PreferencesDto {
 function NotificationsTab() {
   const toast = useToast();
   const qc = useQueryClient();
+  const odsignEnabled = useOdsignEnabled();
+  const prefs = PREFS.filter((p) => p.key !== 'odsign' || odsignEnabled);
   const q = useQuery({ queryKey: ['me', 'preferences'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<PreferencesDto>('/me/preferences', undefined, { signal }) });
   const [draft, setDraft] = useState<Prefs | null>(null);
   useEffect(() => {
@@ -334,7 +339,7 @@ function NotificationsTab() {
       </>}>
         <RemoteUpdateNotice visible={editor.remoteChanged} onReview={() => void editor.close(() => { editor.hydrate(); setDraft(q.data?.notificationPrefs ?? {}); })} />
         <div className="flex flex-col">
-          {PREFS.map((p) => (
+          {prefs.map((p) => (
             <div key={p.key} className="grid grid-cols-[260px_minmax(0,1fr)] gap-5 border-b border-border py-4 last:border-b-0 max-md:grid-cols-1 max-md:gap-2">
               <div className="font-normal">
                 {p.label}
@@ -354,7 +359,8 @@ function NotificationsTab() {
 }
 
 // ---------------- Agenda ----------------
-function CalendarTab() {
+/** Fuso horário e feed iCal da agenda: no Meu perfil e em Configurações › Integrações. */
+export function CalendarTab() {
   const toast = useToast();
   const confirm = useConfirm();
   const qc = useQueryClient();

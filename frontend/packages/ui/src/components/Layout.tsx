@@ -31,6 +31,8 @@ export interface TabItem<K extends string = string> {
   /** Com `to`, a aba é um link de rota própria (as abas da barra viram uma navegação). */
   to?: string;
   hidden?: boolean;
+  /** Grupo do item no menu secundário (`SecondarySidebar`): o rótulo aparece antes do primeiro item do grupo. */
+  group?: string;
 }
 
 /** Conteúdo padrão de uma aba: ícone, rótulo, contador e situação. */
@@ -163,7 +165,7 @@ export const KPI_TONE_TEXT: Record<KpiTone, string> = {
 };
 
 /**
- * Indicador: card compacto com rótulo, valor em destaque (Outfit) e detalhe. Com `to`, o card inteiro leva à listagem
+ * Indicador: card compacto com rótulo, valor em destaque (font-heading) e detalhe. Com `to`, o card inteiro leva à listagem
  * já filtrada pelo indicador (seta à direita do rótulo).
  */
 export function Kpi({
@@ -322,7 +324,7 @@ export function Banner({
 }
 
 /**
- * Cabeçalho único das páginas (aplicativo, Super Admin e portal): título `h1` em Outfit, subtítulo, ações à direita e,
+ * Cabeçalho único das páginas (aplicativo, Super Admin e portal): título `h1` em font-heading, subtítulo, ações à direita e,
  * acima, o link de volta (`BackLink`). Com `media`, vira o resumo das páginas de detalhe: avatar ou ícone, nome,
  * selos (`badges`), linha de dados (`subtitle`), situação que exige atenção (`alert`) e as ações, numa superfície.
  */
