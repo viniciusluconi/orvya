@@ -1,4 +1,4 @@
-/* Preset shadcn b1ZzrZtU8 com ícones Material Symbols Rounded e a identidade visual Orvya v1.0: Inter Variable e Outfit Variable. */
+/* Preset shadcn b1ZzrZtU8 com ícones Material Symbols Rounded e a identidade visual Orvya v1.0, em Museo Sans. */
 @layer theme, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/preflight.css' layer(base);
@@ -6,10 +6,17 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@orvya/tokens/identity.css";
-/* Inter: textos, interface e dados. Outfit: títulos, destaques e números grandes (Google Fonts, licença OFL). */
-@import "@fontsource-variable/inter";
-@import "@fontsource-variable/inter/wght-italic.css";
-@import "@fontsource-variable/outfit";
+/*
+ * Museo Sans em todo o Orvya (textos, interface, dados, títulos e números), servida pelo próprio app (CSP font-src 'self').
+ * A escala de pesos da interface continua 400/500/600 e aponta para os cortes da marca: 400 (texto) → Museo 300,
+ * 500 (destaques, legendas e ações sem fundo) → Museo 500 e 600 (títulos, botões e números) → Museo 700.
+ */
+@font-face { font-family: 'Museo Sans'; src: url('../assets/fonts/museo-sans/MuseoSans-300.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Museo Sans'; src: url('../assets/fonts/museo-sans/MuseoSans-300-Italic.woff2') format('woff2'); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: 'Museo Sans'; src: url('../assets/fonts/museo-sans/MuseoSans-500.woff2') format('woff2'); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Museo Sans'; src: url('../assets/fonts/museo-sans/MuseoSans-500-Italic.woff2') format('woff2'); font-weight: 500; font-style: italic; font-display: swap; }
+@font-face { font-family: 'Museo Sans'; src: url('../assets/fonts/museo-sans/MuseoSans-700.woff2') format('woff2'); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Museo Sans'; src: url('../assets/fonts/museo-sans/MuseoSans-700-Italic.woff2') format('woff2'); font-weight: 600; font-style: italic; font-display: swap; }
 
 @import "../../../../packages/ui/icons.css" layer(components);
 @import "../../../../packages/ui/illustrations.css" layer(components);
@@ -351,11 +358,15 @@
   --sidebar-accent-foreground: var(--identity-navy);
   --sidebar-border: var(--divider);
   --sidebar-ring: var(--ring);
+  /* ODSign, integração com marca própria: o símbolo no ultramar oficial e, no menu, o fundo lavanda da marca no
+     hover e no item ativo (no lugar da Bruma dos demais itens). */
+  --odsign: var(--identity-odsign);
+  --odsign-soft: var(--identity-odsign-soft);
 }
 
 @theme inline {
   --font-sans: var(--identity-font-family);
-  /* Títulos, destaques e números grandes em Outfit. */
+  /* Títulos, destaques e números grandes (Museo Sans, como o texto). */
   --font-heading: var(--identity-font-family-heading);
   --radius-xs: 4px;
   --radius-sm: 6px;
@@ -460,6 +471,8 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+  --color-odsign: var(--odsign);
+  --color-odsign-soft: var(--odsign-soft);
   --color-sa-sidebar: var(--sa-sidebar);
   --color-sa-sidebar-foreground: var(--sa-sidebar-foreground);
   --color-sa-sidebar-muted: var(--sa-sidebar-muted);
@@ -478,12 +491,12 @@
   body {
     @apply bg-background text-foreground;
   }
-  /* Inter em textos, interface e dados, com algarismos tabulares (valores, datas e números de processo alinhados). */
+  /* Museo Sans em textos, interface e dados, com algarismos tabulares quando a fonte oferece (valores e datas alinhados). */
   html {
     @apply font-sans;
     font-variant-numeric: tabular-nums;
   }
-  /* Títulos e destaques em Outfit (classe font-heading), com o espaçamento de -1% da escala tipográfica da marca. */
+  /* Títulos e destaques (classe font-heading), com o espaçamento de -1% da escala tipográfica da marca. */
   :where(.font-heading) {
     letter-spacing: -0.01em;
   }
@@ -582,6 +595,9 @@
   --sidebar-accent-foreground: oklch(1 0 0);
   --sidebar-border: var(--border);
   --sidebar-ring: var(--ring);
+  /* O ultramar puro some no Marinho (2,2:1): clareado com branco, o símbolo passa de 5:1; o fundo é o ultramar a 28%. */
+  --odsign: color-mix(in srgb, var(--identity-odsign) 55%, oklch(1 0 0));
+  --odsign-soft: color-mix(in srgb, var(--identity-odsign) 28%, var(--sidebar));
 }
 
 /*

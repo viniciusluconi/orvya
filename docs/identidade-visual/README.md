@@ -19,10 +19,20 @@ A fonte única é [`frontend/packages/tokens/tokens.json`](../../frontend/packag
 
 ## Tipografia
 
-- **Outfit** (Google Fonts, OFL): títulos, destaques e números grandes. No app, a classe `font-heading` (PageHeader, títulos de card, modal, painel e estado vazio, KPIs).
-- **Inter**: textos, interface e dados, com algarismos tabulares (aplicados no `html`).
-- Escala: Display 56/64 (Outfit 600, −2%), Título 32/40 (Outfit 600, −1%), Subtítulo 20/28 (Outfit 500), Corpo 16/26 (Inter 400), Legenda 13/20 (Inter 500). A interface usa 14 px no corpo; os pesos são 400, 500 e 600.
-- As fontes são servidas pelo próprio app (`@fontsource-variable/inter` e `@fontsource-variable/outfit`), sem Google Fonts em tempo de execução (CSP `font-src 'self'`). Os e-mails não carregam fontes remotas: usam Outfit e Inter quando instaladas, com Segoe UI, Helvetica e Arial como reserva.
+- **Museo Sans** (exljbris, a mesma fonte da identidade do ODSign) em toda a interface: textos, dados, títulos,
+  destaques e números grandes. A classe `font-heading` (PageHeader, títulos de card, modal, painel e estado vazio, KPIs)
+  continua marcando os títulos, agora na mesma família.
+- Pesos da interface: 400, 500 e 600 (o teste `font-weights.test.ts` recusa outros). Eles apontam para os cortes da
+  marca: **400 → Museo 300** (textos), **500 → Museo 500** (subtítulos, legendas e ações sem fundo) e **600 → Museo 700**
+  (títulos, botões, badges e números). Os itálicos seguem a mesma escala.
+- Escala: Display 56/64 (600, −2%), Título 32/40 (600, −1%), Subtítulo 20/28 (500), Corpo 16/26 (400), Legenda 13/20
+  (500). A interface usa 14 px no corpo, com algarismos tabulares no `html` quando a fonte os oferece.
+- Os arquivos WOFF2 ficam em `frontend/apps/web/src/assets/fonts/museo-sans/` e são servidos pelo próprio app
+  (`@font-face` no topo de `apps/web/src/styles/shadcn.css`), sem fontes remotas (CSP `font-src 'self'`). Os PDFs do
+  engine embutem os TTF equivalentes (`services/engine/public/fonts`). Os e-mails não carregam fontes remotas: usam a
+  Museo Sans quando instalada, com Segoe UI, Helvetica e Arial como reserva.
+- Licença: a Museo Sans é da exljbris; o uso na web (`@font-face`) e nos PDFs depende da licença dos arquivos
+  fornecidos para a marca.
 
 ## Logo e símbolo
 
@@ -35,11 +45,11 @@ A fonte única é [`frontend/packages/tokens/tokens.json`](../../frontend/packag
 
 Botões e filtros no tamanho compacto (sm, o padrão; não há tamanho "default"): 36 px de altura, 10 px de padding lateral e 6 px de raio nos quatro cantos, em regular (400) (xs com 31 px e 7 px, lg com 40 px); botão primário em Azul Profundo; campos com 36 px de altura e 6 px de raio; superfícies com 10 px; badges em pílula de 12 px semibold com o fundo suave do status; avatares em Bruma com as iniciais em Azul Profundo; ícones conforme a seção [Ícones](#ícones); cabeçalhos de tabela em 13 px semibold, sem caixa alta, e divisórias `#EDF1F4` entre linhas. O tema escuro usa Marinho de fundo, logo negativo, links em Céu e botões em Céu com texto Marinho. O tema é escolhido no cabeçalho por um interruptor em pílula de 36 × 18 px, discreto ao lado dos botões só de ícone, com o botão branco de 14 px e o sol e a lua em 14 px (exceção à escala de ícones, que começa em 16 px): no claro, trilho cinza (`--switch-off`) com o sol à direita; no escuro, trilho Marinho claro com a lua à esquerda. As telas públicas (login, cadastro, senha, convite e instalação) têm o painel da marca em Marinho, com logo negativo e o símbolo em Céu.
 
-**Menu lateral**: expandido com 260 px, itens de 40 px de altura (ícone de 20 px na cor do rótulo) e 2 px entre eles; recuado com 72 px (`--size-sidebar-w-collapsed`), alvos de 48 × 40 px com o mesmo canto de 6 px do item expandido, ícones de 24 px e 12 px de respiro de cada lado. O topo do menu mantém a altura nos dois estados, com o botão de recolher ou expandir na altura do cabeçalho, e por isso cada item fica no mesmo lugar ao recolher. O item ativo tem o fundo de seleção (Bruma no escritório, Marinho claro no Super Admin) e o ícone preenchido; no recuado, o nome aparece na dica ao passar o mouse e os contadores viram selo sobre o ícone. A escolha entre expandido e recuado fica salva no navegador. No teste grátis, o fim do menu (acima da versão) traz um card translúcido no verde de status, com o ícone de atenção preenchido, os dias restantes em verde e o botão verde Contratar (para quem gerencia o plano). Fora do teste, quem gerencia o plano vê no mesmo lugar, em âmbar e com o botão primário, a assinatura que pede ação: pagamento pendente, fatura vencida, assinatura suspensa ou cancelada, ou nenhum plano ativo. O cabeçalho não tem mais o Contratar. Recuado, o card vira um ícone de 48 × 40 px com o texto na dica.
+**Menu lateral**: expandido com 260 px, itens de 40 px de altura (ícone de 20 px na cor do rótulo) e 2 px entre eles; recuado com 72 px (`--size-sidebar-w-collapsed`), alvos de 48 × 40 px com o mesmo canto de 6 px do item expandido, ícones de 24 px e 12 px de respiro de cada lado. O topo do menu mantém a altura nos dois estados, com o botão de recolher ou expandir na altura do cabeçalho, e por isso cada item fica no mesmo lugar ao recolher. O item ativo tem o fundo de seleção (Bruma no escritório, Marinho claro no Super Admin) e o ícone preenchido. A exceção é o ODSign, integração com marca própria: fica no fim do menu, abaixo de Configurações e depois de uma divisória (`--sidebar-border`), com o símbolo no ultramar oficial `#2F4BE3` (clareado no tema escuro) e, no hover e no ativo, o fundo lavanda `#E9EEFF` da marca no lugar da Bruma, com o rótulo em Marinho (tokens `identity-odsign` e `identity-odsign-soft`). No recuado, o nome aparece na dica ao passar o mouse e os contadores viram selo sobre o ícone. A escolha entre expandido e recuado fica salva no navegador. No teste grátis, o fim do menu (acima da versão) traz um card translúcido no verde de status, com o ícone de atenção preenchido, os dias restantes em verde e o botão verde Contratar (para quem gerencia o plano). Fora do teste, quem gerencia o plano vê no mesmo lugar, em âmbar e com o botão primário, a assinatura que pede ação: pagamento pendente, fatura vencida, assinatura suspensa ou cancelada, ou nenhum plano ativo. O cabeçalho não tem mais o Contratar. Recuado, o card vira um ícone de 48 × 40 px com o texto na dica.
 
 ## Ícones
 
-- **Estilo**: Material Symbols **Rounded**, peso 400, GRAD 0 e tamanho óptico 24 (o padrão do Material), em SVG embutido ([`material-symbols.ts`](../../frontend/packages/ui/src/material-symbols.ts), gerado por [`scripts/material-symbols.mjs`](../../frontend/packages/ui/scripts/material-symbols.mjs)), sem fonte nem CDN. O Rounded tem cantos e terminais arredondados, a mesma construção do logo (traço monolinear com cantos suaves), dos controles de 6 px, das superfícies de 10 px e da Outfit; o Sharp, de cantos vivos, contrastava com tudo isso. O opsz 20 foi descartado: nos 16–20 px da interface ele deixa o glifo menor e o traço mais fino, e os ícones pareciam apagados.
+- **Estilo**: Material Symbols **Rounded**, peso 400, GRAD 0 e tamanho óptico 24 (o padrão do Material), em SVG embutido ([`material-symbols.ts`](../../frontend/packages/ui/src/material-symbols.ts), gerado por [`scripts/material-symbols.mjs`](../../frontend/packages/ui/scripts/material-symbols.mjs)), sem fonte nem CDN. O Rounded tem cantos e terminais arredondados, a mesma construção do logo (traço monolinear com cantos suaves), dos controles de 6 px, das superfícies de 10 px e da Museo Sans; o Sharp, de cantos vivos, contrastava com tudo isso. O opsz 20 foi descartado: nos 16–20 px da interface ele deixa o glifo menor e o traço mais fino, e os ícones pareciam apagados.
 
 **Escala** (tokens `--icon-*`, prop `size` do `Icon`), escolhida pelo papel do ícone e não pela tela:
 
@@ -53,7 +63,7 @@ Botões e filtros no tamanho compacto (sm, o padrão; não há tamanho "default"
 
 Não há degrau abaixo de 16 px: menor que isso o desenho perde a leitura. Botões, menus, campos, abas, badges e o menu lateral já dimensionam os ícones que recebem, então dentro deles não se passa `size`; o TypeScript só aceita os degraus da escala.
 
-- **Cor**: ícone com rótulo usa a cor do rótulo (botões, menu lateral, menus, abas, links); botões só de ícone ficam em Marinho; ícones dentro dos campos (lupa, setas, calendário, limpar) ficam em Grafite; ícones de apoio ao lado de texto secundário herdam o Grafite do texto; status usam os tokens de status (`text-success`, `text-warning`, `text-destructive`, `text-primary-text` para informação). Cor só por classe (`text-*`): o atributo `color` não pinta o SVG e não é aceito.
+- **Cor**: ícone com rótulo usa a cor do rótulo (botões, menu lateral, menus, abas, links), exceto o símbolo do ODSign, no ultramar da marca; botões só de ícone ficam em Marinho; ícones dentro dos campos (lupa, setas, calendário, limpar) ficam em Grafite; ícones de apoio ao lado de texto secundário herdam o Grafite do texto; status usam os tokens de status (`text-success`, `text-warning`, `text-destructive`, `text-primary-text` para informação). Cor só por classe (`text-*`): o atributo `color` não pinta o SVG e não é aceito.
 - **Preenchimento (FILL 1)**: o item ativo do menu lateral troca o contorno pelo ícone preenchido (`navIcon`), assim o destino atual não depende só do azul; os ícones de status (avisos, toasts, resumo de erros, etapas do checkout) são preenchidos; alternadores marcados (estrela de prioridade, avaliação) também. A estrela sem prioridade fica em Grafite, e a marcada, dourada.
 - Cada destino do menu tem um desenho próprio (Relatórios usa o gráfico, e não a folha de Documentos). A galeria, a escala e os estados ficam em `/dev/styleguide`.
 
@@ -68,7 +78,7 @@ Não há degrau abaixo de 16 px: menor que isso o desenho perde a leitura. Botõ
 Um único layout para todos os e-mails ([`MailTemplates.php`](../../backend/app/Core/Services/MailTemplates.php)), com 600 px:
 
 1. Cabeçalho: logo horizontal de 132 px com link para a plataforma.
-2. Destaque sobre Marinho: ícone do modelo (quadro Céu de 48 px), título em Outfit, frase de apoio (o preheader) e botão em Céu com texto Marinho.
+2. Destaque sobre Marinho: ícone do modelo (quadro Céu de 48 px), título em semibold, frase de apoio (o preheader) e botão em Céu com texto Marinho.
 3. Mensagem: saudação em semibold, texto do modelo e quadro de detalhes ou código em Bruma.
 4. Segurança: "Por segurança, o Orvya nunca pede sua senha por e-mail", o endereço do botão como alternativa e o suporte.
 5. Rodapé: símbolo, "Copyright © {ano} Orvya Digital Ltda.", endereço, motivo do envio, LGPD e links (plataforma, preferências de notificação quando houver, Política de Privacidade e Termos de Uso).

@@ -19,6 +19,8 @@ Porte de `packages/shared/src/calc` (motor) e `apps/api/src/modules/calculations
 
 O motor em `app/Core/Shared/Calc` veio do agente anterior; foi conferido arquivo a arquivo contra o TypeScript e pelos testes abaixo, sem alteração.
 
+**PDF da planilha** (`services/engine/src/modules/calculations/pdf.ts`, desde 12/11/2026 no design system): A4 retrato com o logo, o título em Outfit SemiBold sem caixa alta e a descrição em Grafite; os parâmetros do cálculo num painel no fundo de campo (`identity-field`, cantos de 6 pt), rótulo em Grafite e valor em Marinho; a tabela em Inter com algarismos tabulares e o sinal de menos tipográfico, cabeçalho sem caixa alta em até duas linhas, números alinhados à direita, divisórias `identity-line-subtle` e a linha Totais (que ocupa Nº e Descrição) no fundo de campo; larguras calculadas pelo conteúdo (números e datas numa linha; descrição e período dos juros com o que sobra); o resumo à direita com os subtotais em Marinho e o total geral em Bruma; as notas (parcelas a vencer, data do cálculo e cobertura dos índices) e o rodapé "Gerado por … no Orvya · Página X de Y" em todas as páginas. As fontes ficam em `services/engine/public/fonts` (Inter 4.1 e Outfit, SIL Open Font License 1.1, com as licenças ao lado) e são registradas por `core/fonts.ts`; sem os arquivos, o PDF cai na Helvetica. A mudança vale depois do rebuild da imagem do engine.
+
 ## Rotas (18)
 
 `/api/v1/calculations`: `GET /`, `GET /indices`, `POST /compute`, `POST /pdf`, `POST /`, `GET /{id}`, `PUT /{id}`, `DELETE /{id}`, `POST /{id}/run`, `POST /{id}/duplicate`, `GET /{id}/pdf`, `POST /{id}/save-pdf`.
