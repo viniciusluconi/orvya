@@ -22,6 +22,15 @@ class JobsService
 {
     public const QUEUE = 'orvya';
 
+    /**
+     * Fila própria das respostas do assistente do Atendimento (supervisor `support` do Horizon): uma resposta ocupa um
+     * worker por até um minuto e não pode atrasar e-mails e crons da fila principal.
+     */
+    public const SUPPORT_QUEUE = 'orvya-support';
+
+    /** Filas consumidas pelo Horizon (pausa da manutenção de banco). */
+    public const QUEUES = [self::QUEUE, self::SUPPORT_QUEUE];
+
     public const CRON_TZ = 'America/Sao_Paulo';
 
     /** Retenção por idade dos jobs agendados: 1 hora concluídos, 1 dia falhos. */
@@ -61,7 +70,8 @@ class JobsService
 
     /**
      * Enfileira um job. O escritório e o usuário do contexto vão junto em `__tenantId` e `__userId`.
-     * Opções: jobId (deduplica), attempts, backoff, delay (ms), removeOnComplete, removeOnFail, timeout (s).
+     * Opções: jobId (deduplica), attempts, backoff, delay (ms), removeOnComplete, removeOnFail, timeout (s) e queue
+     * (uma de QUEUES; sem ela, a fila principal).
      *
      * @param  array<string, mixed>  $data
      * @param  array<string, mixed>  $opts
@@ -73,6 +83,9 @@ class JobsService
         $data['__tenantId'] = $data['__tenantId'] ?? $c->tenantId;
         $data['__userId'] = $c->userId;
         $options = array_merge(self::DEFAULT_OPTS, $opts);
+        if (isset($options['queue']) && ! in_array($options['queue'], self::QUEUES, true)) {
+            throw new RuntimeException('Fila desconhecida: '.$options['queue']);
+        }
 
         return $this->dispatch($name, $data, $options);
     }
@@ -169,7 +182,8 @@ LUA;
     /** @param array<string, mixed> $options @return array<string, mixed> */
     private function publicOpts(array $options): array
     {
-        return array_intersect_key($options, array_flip(['attempts', 'jobId', 'delay']));
+        // A fila fica no registro: o reprocessamento de falhas devolve o job à mesma fila.
+        return array_intersect_key($options, array_flip(['attempts', 'jobId', 'delay', 'queue', 'timeout']));
     }
 
     private static function key(string $id): string
@@ -356,12 +370,16 @@ LUA;
     public function pause(): void
     {
         Redis::connection()->set('jobs:paused', '1');
-        Queue::pause('redis', self::QUEUE);
+        foreach (self::QUEUES as $queue) {
+            Queue::pause('redis', $queue);
+        }
     }
 
     public function resume(): void
     {
         Redis::connection()->del('jobs:paused');
-        Queue::resume('redis', self::QUEUE);
+        foreach (self::QUEUES as $queue) {
+            Queue::resume('redis', $queue);
+        }
     }
 }

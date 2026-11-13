@@ -31,7 +31,7 @@ class HandlerJob implements ShouldQueue
     ) {
         $this->tries = max(1, (int) ($opts['attempts'] ?? 1));
         $this->timeout = (int) ($opts['timeout'] ?? 1800);
-        $this->onQueue(JobsService::QUEUE);
+        $this->onQueue(in_array($opts['queue'] ?? null, JobsService::QUEUES, true) ? $opts['queue'] : JobsService::QUEUE);
     }
 
     /** @return list<int> atrasos em segundos entre as tentativas */

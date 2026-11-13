@@ -9,7 +9,7 @@ return [
     'use' => 'horizon',
     'prefix' => env('HORIZON_PREFIX', Str::slug((string) env('APP_NAME', 'orvya'), '_').'_horizon:'),
     'middleware' => [],
-    'waits' => ['redis:orvya' => 60],
+    'waits' => ['redis:orvya' => 60, 'redis:orvya-support' => 30],
     'trim' => [
         'recent' => 60,
         'pending' => 60,
@@ -40,10 +40,24 @@ return [
             'timeout' => 3500,
             'nice' => 0,
         ],
+        // Respostas do assistente do Atendimento (job de até 120 s): fila própria para não atrasar e-mails e crons.
+        'support' => [
+            'connection' => 'redis',
+            'queue' => ['orvya-support'],
+            'balance' => false,
+            'minProcesses' => (int) env('HORIZON_SUPPORT_PROCESSES', 2),
+            'maxProcesses' => (int) env('HORIZON_SUPPORT_PROCESSES', 2),
+            'maxTime' => 3600,
+            'maxJobs' => 500,
+            'memory' => 256,
+            'tries' => 0,
+            'timeout' => 150,
+            'nice' => 0,
+        ],
     ],
     'environments' => [
-        'production' => ['orvya' => []],
-        'local' => ['orvya' => []],
-        'testing' => ['orvya' => []],
+        'production' => ['orvya' => [], 'support' => []],
+        'local' => ['orvya' => [], 'support' => []],
+        'testing' => ['orvya' => [], 'support' => []],
     ],
 ];
