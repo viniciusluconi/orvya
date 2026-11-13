@@ -366,3 +366,16 @@
   margin-inline: 0;
 }
 
+
+/*
+ * Sem o zoom automático do iPhone ao tocar num campo: o Safari do iOS aproxima a tela quando o campo focado tem fonte
+ * menor que 16 px. No celular e nos aparelhos de toque, campos de texto, listas de seleção e editores usam 16 px; os
+ * que já são maiores (código de confirmação, busca em destaque do site) não diminuem. Fora das camadas do Tailwind e
+ * com especificidade (0,3,0), vence o text-sm/text-xs dos componentes e o CSS próprio do site. O zoom de pinça continua
+ * livre: o viewport não usa maximum-scale.
+ */
+@media (max-width: 767px), (pointer: coarse) {
+  :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], [type='button'], [type='submit'], [type='reset'], [type='image'], [type='hidden']), textarea, select, [contenteditable]:not([contenteditable='false'])):not(.text-lg, .text-xl, .text-2xl, .text-3xl, .text-4xl) {
+    font-size: 16px;
+  }
+}
