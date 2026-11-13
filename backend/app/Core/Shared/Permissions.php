@@ -15,12 +15,13 @@ final class Permissions
     public const PLATFORM_AREA_LABEL = ['CLIENTS' => 'Clientes', 'BILLING' => 'Cobrança', 'PLATFORM' => 'Plataforma', 'OPERATIONS' => 'Operação'];
 
     public const PLATFORM_ROLE_PERMISSIONS = [
-        'SUPER_ADMIN' => ['platform.read', 'platform.write', 'platform.superadmins.manage', 'platform.billing.write', 'platform.impersonate', 'platform.impersonate.readonly', 'platform.ops.read', 'platform.ops.write', 'platform.tenants.delete'],
-        'SUPPORT' => ['platform.read', 'platform.impersonate.readonly', 'platform.ops.read'],
+        'SUPER_ADMIN' => ['platform.read', 'platform.write', 'platform.superadmins.manage', 'platform.billing.write', 'platform.impersonate', 'platform.impersonate.readonly', 'platform.ops.read', 'platform.ops.write', 'platform.tenants.delete', 'platform.support.reply'],
+        // Suporte só lê o painel, mas responde no Atendimento (conversas do suporte do Orvya pelo WhatsApp).
+        'SUPPORT' => ['platform.read', 'platform.impersonate.readonly', 'platform.ops.read', 'platform.support.reply'],
     ];
 
     public const PLATFORM_ACCESS_PRESETS = [
-        'SUPPORT' => ['label' => 'Atendimento', 'description' => 'Consulta de clientes e acesso de atendimento somente para leitura.', 'role' => 'SUPPORT', 'areas' => ['CLIENTS']],
+        'SUPPORT' => ['label' => 'Atendimento', 'description' => 'Consulta de clientes, respostas no Atendimento do suporte e acesso aos escritórios somente para leitura.', 'role' => 'SUPPORT', 'areas' => ['CLIENTS']],
         'COMMERCIAL' => ['label' => 'Comercial e cobrança', 'description' => 'Clientes, condições comerciais, planos e cobranças.', 'role' => 'SUPER_ADMIN', 'areas' => ['CLIENTS', 'BILLING']],
         'MANAGEMENT' => ['label' => 'Gestão', 'description' => 'Operação comercial, integrações da plataforma, atividades e configurações.', 'role' => 'SUPER_ADMIN', 'areas' => ['CLIENTS', 'BILLING', 'PLATFORM']],
         'TECHNICAL' => ['label' => 'Operação técnica', 'description' => 'Funcionalidades, revisões por IA, buscas judiciais, índices, Anthropic e GitHub.', 'role' => 'SUPER_ADMIN', 'areas' => ['OPERATIONS']],
@@ -204,7 +205,7 @@ final class Permissions
             'platform.billing.write' => self::hasPlatformArea($access, 'BILLING'),
             'platform.superadmins.manage' => self::hasFullPlatformAccess($access),
             'platform.ops.read', 'platform.ops.write' => self::hasPlatformArea($access, 'OPERATIONS'),
-            'platform.impersonate', 'platform.impersonate.readonly', 'platform.tenants.delete' => self::hasPlatformArea($access, 'CLIENTS'),
+            'platform.impersonate', 'platform.impersonate.readonly', 'platform.tenants.delete', 'platform.support.reply' => self::hasPlatformArea($access, 'CLIENTS'),
             default => true,
         };
     }

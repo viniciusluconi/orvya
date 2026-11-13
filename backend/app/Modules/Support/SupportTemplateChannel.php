@@ -1,0 +1,37 @@
+<?php
+
+namespace App\Modules\Support;
+
+use App\Models\SupportConversation;
+use App\Models\SupportMessage;
+use App\Models\User;
+
+/**
+ * Canal com modelos de mensagem aprovados (WhatsApp): começam a conversa com um número e retomam depois da janela de
+ * atendimento. A gaveta da tela lista os modelos com os campos já preenchidos com o que se sabe da pessoa.
+ */
+interface SupportTemplateChannel extends SupportChannel
+{
+    /**
+     * Modelos que a equipe pode enviar nesta conversa, com os campos e a prévia.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function templatesFor(SupportConversation $c, User $by): array;
+
+    /**
+     * Confere o modelo e os valores antes de a equipe assumir a conversa (modelo aprovado, campos preenchidos). Lança
+     * AppError (422) com o motivo para a tela.
+     *
+     * @param  array<string, string>  $values
+     */
+    public function checkTemplate(SupportConversation $c, string $templateId, array $values): void;
+
+    /**
+     * Envia um modelo aprovado com um valor por parâmetro. Lança AppError (422) com o motivo para a tela.
+     *
+     * @param  array<string, string>  $values
+     * @param  array{author: string, senderId?: string|null, action: string}  $meta
+     */
+    public function sendTemplate(SupportConversation $c, string $templateId, array $values, array $meta): SupportMessage;
+}

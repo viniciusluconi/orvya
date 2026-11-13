@@ -18,6 +18,7 @@ use App\Modules\Reviews\Git\GitHubService;
 use App\Modules\Reviews\Git\GitRepository;
 use App\Modules\Superadmin\System\ReleaseNotesGenerator;
 use App\Modules\Superadmin\System\ReleaseService;
+use App\Modules\Support\Reference\ProductReference;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Throwable;
@@ -30,7 +31,7 @@ use Throwable;
  */
 class AdminTaskService
 {
-    public const KINDS = ['git.status', 'git.commit', 'git.push', 'github.test', 'anthropic.test', 'release.notes'];
+    public const KINDS = ['git.status', 'git.commit', 'git.push', 'github.test', 'anthropic.test', 'release.notes', 'assistant.reference'];
 
     /** Tarefas que alteram o repositório. */
     public const WRITES = ['git.commit', 'git.push'];
@@ -63,7 +64,7 @@ class AdminTaskService
         if (in_array($kind, self::WRITES, true) && ModuleReview::admin()->whereIn('status', ['QUEUED', 'RUNNING'])->exists()) {
             throw Errors::conflict('REVIEW_ACTIVE', 'Há uma revisão por IA na fila ou em andamento. Aguarde terminar para commitar ou enviar.');
         }
-        if ($kind === 'release.notes' && ! $this->ai->usable()) {
+        if (in_array($kind, ['release.notes', 'assistant.reference'], true) && ! $this->ai->usable()) {
             throw Errors::rule('ANTHROPIC_UNAVAILABLE', 'Configure e ligue a integração com a Anthropic em Integrações para gerar os textos.');
         }
         if (str_starts_with($kind, 'git.') && $kind !== 'git.status' && ! $this->github->enabled()) {
@@ -187,6 +188,7 @@ class AdminTaskService
             'github.test' => $this->testGitHub($repo),
             'anthropic.test' => $this->testClaudeCode(),
             'release.notes' => $this->releaseNotes($repo, $input),
+            'assistant.reference' => $this->assistantReference($repo, $input),
             default => throw new \RuntimeException('Operação desconhecida.'),
         };
     }
@@ -232,6 +234,21 @@ class AdminTaskService
         ]);
 
         return ['kind' => $kind, 'text' => $text, 'model' => $this->ai->modelLabel(), 'message' => $kind === 'notes' ? 'Notas da revisão geradas.' : 'Alterações realizadas geradas.'];
+    }
+
+    /**
+     * Referência do produto do assistente do Atendimento, gerada do código do repositório (só as áreas que mudaram,
+     * ou as pedidas). As páginas ficam no repositório, para revisar e commitar.
+     *
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
+    protected function assistantReference(GitRepository $repo, array $input): array
+    {
+        $areas = array_values(array_filter((array) ($input['areas'] ?? []), 'is_string')) ?: null;
+        $done = ProductReference::forRoot($repo->path())->build($this->ai, $areas, (bool) ($input['force'] ?? false));
+
+        return ['areas' => $done, 'message' => $done ? 'Referência do produto atualizada: '.implode(', ', $done).'.' : 'Referência do produto em dia.'];
     }
 
     /** @return array<string, mixed> */

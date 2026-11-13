@@ -11,7 +11,7 @@ use Tests\TestCase;
 /** apps/api/test/superadmin-access.api.test.ts (só rotas deste módulo: as de plans/ops/billing ficam com seus módulos). */
 class SuperadminAccessTest extends TestCase
 {
-    private const PAGES = ['CLIENTS' => ['tenants', 'users', 'admins', 'limits', 'accounts/stats'], 'BILLING' => [], 'PLATFORM' => ['audit-logs', 'integrations', 'integrations/smtp/messages'], 'OPERATIONS' => ['feature-flags', 'features', 'reviews/catalog', 'reviews', 'integrations/anthropic', 'integrations/github']];
+    private const PAGES = ['CLIENTS' => ['tenants', 'users', 'admins', 'limits', 'accounts/stats', 'support/conversations', 'support/conversations/counts', 'support/contacts', 'support/quick-replies', 'support/settings'], 'BILLING' => [], 'PLATFORM' => ['audit-logs', 'integrations', 'integrations/smtp/messages', 'integrations/whatsapp', 'integrations/whatsapp/overview', 'integrations/whatsapp/templates'], 'OPERATIONS' => ['feature-flags', 'features', 'reviews/catalog', 'reviews', 'integrations/anthropic', 'integrations/github']];
 
     public function test_area_permite_a_propria_e_bloqueia_as_demais(): void
     {

@@ -493,6 +493,11 @@ class AuthService
         // ODSign: ligado sem chave cadastrada. A chave sai sempre, e a SPA só mostra o módulo quando ela vem `true`
         // (uma API anterior ao módulo não a envia).
         $features['odsign'] ??= true;
+        // Atendimento do suporte do Orvya (Super Admin › Atendimento): a SPA só mostra o menu quando a chave vem `true`,
+        // então uma API anterior ao módulo não exibe o item.
+        if ($user->platformRole !== 'NONE') {
+            $features['support'] = true;
+        }
         $isPrimary = $install?->firstSuperAdminId === $user->id;
         $preferences = $user->preferences?->toArray();
         if ($preferences !== null && $c->impersonatedBy) {

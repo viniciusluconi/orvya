@@ -137,7 +137,7 @@ class SuperadminPanelTest extends TestCase
         $r = $platform['client']->get('/superadmin/integrations/overview');
         $this->assertSame(200, $r->status(), $r->getContent());
         $keys = array_column($r->json('items'), 'key');
-        $this->assertSame(['asaas', 'office-charges', 'smtp', 'storage', 'google', 'sms'], $keys);
+        $this->assertSame(['asaas', 'office-charges', 'smtp', 'storage', 'google', 'sms', 'whatsapp'], $keys);
         $asaas = collect($r->json('items'))->firstWhere('key', 'asaas');
         $this->assertSame('simulated', $asaas['state']);
         $this->assertSame('integration.asaas', $asaas['reviewKey']);
@@ -146,7 +146,7 @@ class SuperadminPanelTest extends TestCase
         $ops = $this->createSuperAdmin('SUPER_ADMIN', ['OPERATIONS']);
         $opsKeys = array_column($ops['client']->get('/superadmin/integrations/overview')->json('items'), 'key');
         $this->assertSame(['courts', 'indices', 'anthropic', 'github'], $opsKeys);
-        $this->assertSame(10, count($this->createSuperAdmin()['client']->get('/superadmin/integrations/overview')->json('items')));
+        $this->assertSame(11, count($this->createSuperAdmin()['client']->get('/superadmin/integrations/overview')->json('items')));
         $this->assertSame(422, $platform['client']->put('/superadmin/integrations/google/enabled', ['enabled' => true])->status());
     }
 }

@@ -10,6 +10,8 @@ use App\Models\OutboundMessage;
 use App\Modules\Calculations\CalculationIndicesService;
 use App\Modules\Reviews\AiIntegrationsService;
 use App\Modules\SearchApi\SearchApiService;
+use App\Modules\WhatsApp\WhatsAppIntegrationService;
+use App\Modules\WhatsApp\WhatsAppSettings;
 use Illuminate\Support\Carbon;
 use Throwable;
 
@@ -23,7 +25,7 @@ class IntegrationsOverviewService
 {
     /** Integração => área do painel. */
     public const AREA = [
-        'asaas' => 'PLATFORM', 'office-charges' => 'PLATFORM', 'smtp' => 'PLATFORM', 'storage' => 'PLATFORM', 'google' => 'PLATFORM', 'sms' => 'PLATFORM',
+        'asaas' => 'PLATFORM', 'office-charges' => 'PLATFORM', 'smtp' => 'PLATFORM', 'storage' => 'PLATFORM', 'google' => 'PLATFORM', 'sms' => 'PLATFORM', 'whatsapp' => 'PLATFORM',
         'courts' => 'OPERATIONS', 'indices' => 'OPERATIONS', 'anthropic' => 'OPERATIONS', 'github' => 'OPERATIONS',
     ];
 
@@ -45,6 +47,7 @@ class IntegrationsOverviewService
                 'storage' => $this->storage($platform),
                 'google' => $this->google($platform),
                 'sms' => $this->sms($platform),
+                'whatsapp' => $this->whatsapp(),
                 'courts' => $this->courts(),
                 'indices' => $this->indices(),
                 'anthropic' => $this->anthropic(),
@@ -63,6 +66,7 @@ class IntegrationsOverviewService
         'storage' => ['Armazenamento', 'Bucket S3 compatível dos arquivos e documentos.'],
         'google' => ['Login com Google', 'Entrada e cadastro com a conta Google.'],
         'sms' => ['SMS+', 'Códigos por SMS que confirmam o celular no cadastro e no acesso, e recuperam a senha.'],
+        'whatsapp' => ['WhatsApp', 'Atendimento pelo WhatsApp da plataforma (Cloud API da Meta).'],
         'courts' => ['Buscas judiciais', 'JUS.BR, DataJud, DJEN, lista diária, conectores dos tribunais e CAPTCHA.'],
         'indices' => ['Índices de cálculo', 'Banco Central, IBGE, IPEA e B3 para os cálculos jurídicos.'],
         'anthropic' => ['Anthropic', 'IA das revisões de módulos e integrações e das mensagens de commit.'],
@@ -221,6 +225,26 @@ class IntegrationsOverviewService
         $env = $s['environment'] === 'SANDBOX' ? 'Homologação (token sbx_)' : ($s['environment'] === 'PRODUCTION' ? 'Produção' : null);
 
         return self::item('sms', ...self::NAMES['sms'], state: $state, stateLabel: $label, detail: $env, source: $s['configured'] ? 'db' : null, sourceLabel: $s['configured'] ? 'Painel' : 'Não configurado', lastTest: $s['lastTest'] ?? null, testable: $s['configured'], toggle: $s['configured'] ? ['enabled' => $s['enabled']] : null, reviewKey: null);
+    }
+
+    private function whatsapp(): array
+    {
+        $w = app(WhatsAppIntegrationService::class)->get();
+        if (! $w['configured']) {
+            [$state, $label] = ['off', 'Não configurado'];
+        } elseif (! $w['enabled']) {
+            [$state, $label] = ['off', 'Desligado'];
+        } else {
+            [$state, $label] = self::byTest($w['lastTest']);
+        }
+        $sources = array_filter(array_column($w['fields'], 'source'));
+        $source = $sources === [] ? null : (in_array('db', $sources, true) ? 'db' : 'env');
+        $number = app(WhatsAppSettings::class)->number($w['fields']['phoneNumberId']['value'] ?? null);
+        $detail = $number ? trim(((string) ($number['verified_name'] ?? '')).' '.((string) ($number['display_phone_number'] ?? ''))) : null;
+
+        return self::item('whatsapp', ...self::NAMES['whatsapp'], state: $state, stateLabel: $label, detail: $detail ?: null, source: $source, sourceLabel: match ($source) {
+            'env' => 'Servidor (WHATSAPP_*)', 'db' => in_array('env', $sources, true) ? 'Painel e servidor' : 'Painel', default => 'Não configurado'
+        }, lastTest: $w['lastTest'], testable: $w['configured'], toggle: $w['configured'] ? ['enabled' => $w['enabled']] : null, reviewKey: null);
     }
 
     private function courts(): array

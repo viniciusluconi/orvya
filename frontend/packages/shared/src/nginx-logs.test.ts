@@ -7,6 +7,8 @@ const nginxDir = join(__dirname, '../../../../infra/nginx');
 const CONFIGS = ['default.conf', 'default.hmr.conf'];
 const SECRET_PATHS = ['/reset-password/', '/invite/', '/api/v1/ical/', '/api/v1/webhooks/efi/tenant/', '/api/v1/webhooks/odsign/tenant/', '/api/v1/auth/invite/'];
 
+const format = (config: string) => /^log_format orvya_safe (.+);$/m.exec(config)?.[1] ?? '';
+
 describe.each(CONFIGS)('logs do nginx em %s', (name) => {
   const config = readFileSync(join(nginxDir, name), 'utf8');
 
@@ -35,6 +37,15 @@ describe.each(CONFIGS)('logs do nginx em %s', (name) => {
     expect(location, path).toBeDefined();
     // As rotas da API seguem para o mesmo PHP-FPM de /api/.
     if (path.startsWith('/api/')) expect(location?.body).toContain('set $php app:9000;');
+  });
+
+  // A verificação do webhook do WhatsApp leva o token na query (hub.verify_token): o access_log grava só o caminho,
+  // mas o error_log gravaria a linha da requisição inteira.
+  it('não grava a verificação do webhook do WhatsApp no error_log', () => {
+    const location = silent.find(({ re }) => re.test('/api/v1/webhooks/whatsapp'));
+    expect(location).toBeDefined();
+    expect(location?.body).toContain('set $php app:9000;');
+    expect(format(config)).not.toMatch(/\$(args|query_string|request_uri)\b/);
   });
 
   it('mantém no error_log as rotas sem token', () => {

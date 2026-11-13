@@ -1,0 +1,274 @@
+<?php
+
+namespace App\Modules\Support;
+
+use App\Core\Services\SettingsService;
+use App\Models\SupportConversation;
+use App\Models\SupportMessage;
+use App\Modules\Support\Assistant\AssistantSettings;
+use App\Modules\Support\Assistant\AssistantUsage;
+use App\Modules\Support\Assistant\SupportActionsService;
+use App\Modules\Support\Assistant\SupportAssistant;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
+
+/**
+ * Resposta a uma mensagem recebida (job `support.answer`, pela fila, porque o webhook precisa responder rápido) e o
+ * aviso à equipe.
+ *
+ * - "Falar com a equipe" (botão ou pedido claro, também sem IA e com a IA fora do ar): a conversa vai para a equipe sem
+ *   ninguém atribuído ("Aguardando a equipe"), a equipe recebe o aviso e a pessoa recebe o horário, com
+ *   suporte@orvya.net como alternativa.
+ * - Com a equipe atendendo, nada automático sai; aguardando a equipe, só o aviso agrupado.
+ * - Botão Confirmar/Cancelar de uma ação do assistente (ou o "sim" logo depois): o servidor confere e executa
+ *   (SupportActionsService); a IA escreve a confirmação ou, sem ela, sai o desfecho em texto fixo.
+ * - Assistente de IA ativo: a resposta vai para a fila própria (SupportAssistant), com a espera que junta mensagens
+ *   seguidas. Se a IA falhar, estiver no teto do dia ou desligada no meio do caminho, `fallback` manda a confirmação
+ *   automática (ou o desfecho da ação confirmada) e avisa a equipe (o teto avisa a equipe uma vez por dia). Se o worker
+ *   cair no meio da resposta, `recoverStuck` (a cada 5 min) faz o mesmo com a mensagem que ficou sem resposta.
+ * - Sem a IA: confirmação no máximo uma vez a cada ACK_HOURS por conversa (com o botão "Falar com a equipe") e aviso
+ *   agrupado à equipe.
+ * - Por conversa, no máximo AUTO_PER_HOUR mensagens automáticas por hora, contra robôs em loop.
+ */
+class SupportAnsweringService
+{
+    public const ACK_HOURS = 12;
+
+    public const AUTO_PER_HOUR = 3;
+
+    /** Mensagens automáticas em resposta a quem escreve (contam no limite por hora). */
+    public const AUTO_ACTIONS = ['auto_reply', 'handoff_reply', 'rating_thanks', 'action_reply'];
+
+    public function __construct(
+        private SupportConversationsService $conversations,
+        private SupportNotifier $notifier,
+        private SupportSettings $settings,
+        private SupportAssistant $assistant,
+        private SupportActionsService $actions,
+        private AssistantSettings $assistantSettings,
+        private AssistantUsage $usage,
+        private SettingsService $globals,
+    ) {}
+
+    public static function ackText(string $hours): string
+    {
+        return "Recebemos a sua mensagem. A equipe do *Orvya* responde por aqui em {$hours}.";
+    }
+
+    public static function handoffText(string $hours): string
+    {
+        return "Certo, a sua conversa foi passada para a equipe do *Orvya*. Ela responde por aqui em {$hours}. Se preferir, escreva para ".SupportSettings::SUPPORT_EMAIL.'.';
+    }
+
+    public const RATING_THANKS = 'Obrigado pela avaliação!';
+
+    /** Mensagem no atendimento automático sem resposta há este tempo: o worker caiu ou estourou o prazo. */
+    public const STUCK_MINUTES = 5;
+
+    /** Desfechos em que a mensagem ainda espera a resposta da IA (não marca como respondida aqui). */
+    private const WAITING_AI = ['AI', 'ACTION_AI'];
+
+    /** @return string desfecho (para o registro do job) */
+    public function answer(string $messageId): string
+    {
+        $m = SupportMessage::admin()->where('id', $messageId)->first();
+        if (! $m || $m->direction !== 'IN' || $m->answered) {
+            return 'SKIPPED';
+        }
+
+        // Uma resposta por vez em cada conversa: mensagens seguidas não disparam respostas em paralelo.
+        return Cache::lock('support:answer:'.$m->conversationId, 90)->block(30, function () use ($m) {
+            $m->refresh();
+            if ($m->answered) {
+                return 'SKIPPED';
+            }
+            $c = $this->conversations->find($m->conversationId);
+            $result = $this->decide($c, $m);
+            if (! in_array($result, self::WAITING_AI, true)) {
+                $this->markAnswered($c, $m);
+            }
+
+            return $result;
+        });
+    }
+
+    private function markAnswered(SupportConversation $c, SupportMessage $m): void
+    {
+        $m->update(['answered' => true]);
+        SupportConversation::admin()->where('id', $c->id)->where(static fn ($q) => $q->whereNull('answeredSeq')->orWhere('answeredSeq', '<', $m->seq))->update(['answeredSeq' => $m->seq]);
+    }
+
+    private function decide(SupportConversation $c, SupportMessage $m): string
+    {
+        $channel = $this->conversations->channel($c);
+        if ($m->intent === 'handoff') {
+            $switched = $this->conversations->handoff($c, 'A pessoa pediu para falar com a equipe');
+            $c->refresh();
+            if (! $switched && $c->assignedToId) {
+                return 'TEAM'; // alguém da equipe já atende: a mensagem segue para ela
+            }
+            if ($switched || ! $this->recent($c, 'handoff_reply', self::ACK_HOURS)) {
+                $this->auto($c, $channel, self::handoffText($this->settings->hours()), 'handoff_reply');
+            }
+            $this->notifier->notify($c, $m, $switched, 'handoff');
+
+            return 'HANDOFF';
+        }
+        if ($c->mode === 'HUMAN') {
+            if (! $c->assignedToId) {
+                $this->notifier->notify($c, $m);
+            }
+
+            return 'TEAM';
+        }
+        if ($m->intent === 'rating') {
+            $this->auto($c, $channel, self::RATING_THANKS, 'rating_thanks');
+
+            return 'RATING';
+        }
+        if ($m->intent === 'action') {
+            $reply = is_array($m->interactive) && isset($m->interactive['id']) && is_string($m->interactive['id']) ? SupportIntents::parseAction($m->interactive['id']) : null;
+            $pending = $reply ? null : $this->actions->pending($c);
+            $outcome = $reply
+                ? $this->actions->confirm($c, $reply[0], $reply[1])
+                : ($pending ? $this->actions->confirm($c, $pending->id, SupportIntents::isYes($m->body)) : ['status' => 'NOT_FOUND', 'texto' => 'Não há ação esperando confirmação nesta conversa.']);
+            if ($this->assistant->active()) {
+                $this->assistant->enqueue($m, $outcome);
+
+                return 'ACTION_AI';
+            }
+            $this->auto($c, $channel, $outcome['texto'], 'action_reply');
+
+            return 'ACTION';
+        }
+        if ($this->assistant->active()) {
+            $this->assistant->enqueue($m);
+
+            return 'AI';
+        }
+        if ($this->assistantSettings->get()['enabled'] && ! $this->assistantSettings->issues() && $this->assistantSettings->overBudget()) {
+            $this->budgetNotice();
+        }
+
+        return $this->ack($c, $channel, $m);
+    }
+
+    /** Confirmação automática (no máximo uma a cada ACK_HOURS) e aviso agrupado à equipe. */
+    private function ack(SupportConversation $c, SupportChannel $channel, SupportMessage $m, string $reason = 'message'): string
+    {
+        if (! $this->recent($c, 'auto_reply', self::ACK_HOURS)) {
+            $buttons = $channel->capabilities()['buttons'] ? ['type' => 'button', 'buttons' => [['id' => SupportIntents::TEAM_BUTTON, 'title' => 'Falar com a equipe']]] : null;
+            $this->auto($c, $channel, self::ackText($this->settings->hours()), 'auto_reply', $buttons);
+        }
+        $this->notifier->notify($c, $m, $reason === 'ai_failed', $reason);
+
+        return 'AUTO';
+    }
+
+    /**
+     * A IA não respondeu (falha, teto do dia ou desligada no meio do caminho): sai a confirmação automática (ou, para o
+     * botão de uma ação, o desfecho dela em texto fixo), a equipe é avisada e a mensagem fica como respondida. Chamado
+     * pelo job do assistente e por `recoverStuck`.
+     *
+     * @param  array{status: string, texto: string}|null  $outcome  desfecho da ação que a pessoa confirmou
+     */
+    public function fallback(string $messageId, string $why, ?array $outcome = null): string
+    {
+        $m = SupportMessage::admin()->where('id', $messageId)->first();
+        if (! $m || $m->direction !== 'IN') {
+            return 'SKIPPED';
+        }
+
+        return Cache::lock('support:answer:'.$m->conversationId, 90)->block(30, function () use ($m, $why, $outcome) {
+            $m->refresh();
+            $c = $this->conversations->find($m->conversationId);
+            if ($m->answered || ($c->answeredSeq !== null && (int) $c->answeredSeq >= (int) $m->seq) || $c->mode !== 'AI') {
+                return 'SKIPPED';
+            }
+            if ($why === 'PAUSED') {
+                $this->budgetNotice();
+            }
+            $channel = $this->conversations->channel($c);
+            if ($outcome && isset($outcome['texto'])) {
+                $this->auto($c, $channel, (string) $outcome['texto'], 'action_reply');
+                $result = 'ACTION';
+            } else {
+                $result = $this->ack($c, $channel, $m, $why === 'FAILED' ? 'ai_failed' : 'message');
+            }
+            $this->markAnswered($c, $m);
+
+            return $result;
+        });
+    }
+
+    /**
+     * Rede de segurança (agendador a cada 5 min): a mensagem do atendimento automático que ficou sem resposta (o worker
+     * caiu ou estourou o prazo no meio da resposta) recebe a confirmação automática, e a equipe é avisada. Pula a
+     * conversa em que a IA ainda está escrevendo.
+     *
+     * @return int mensagens respondidas assim
+     */
+    public function recoverStuck(): int
+    {
+        $stuck = SupportMessage::admin()->where('direction', 'IN')->where('answered', false)->whereNotNull('intent')
+            ->whereBetween('createdAt', [Carbon::now()->subDay(), Carbon::now()->subMinutes(self::STUCK_MINUTES)])
+            ->whereHas('conversation', static fn ($q) => $q->where('mode', 'AI'))
+            ->orderByDesc('seq')->limit(100)->get(['id', 'conversationId', 'seq']);
+        $n = 0;
+        foreach ($stuck->unique('conversationId') as $m) {
+            $lock = Cache::lock('support:assistant:'.$m->conversationId, SupportAssistant::DEADLINE_SECONDS + 60);
+            if (! $lock->get()) {
+                continue;
+            }
+            try {
+                if ($this->fallback($m->id, 'FAILED') !== 'SKIPPED') {
+                    $n++;
+                    SupportMessage::admin()->where('conversationId', $m->conversationId)->where('direction', 'IN')->where('seq', '<', $m->seq)->where('answered', false)->update(['answered' => true]);
+                }
+            } finally {
+                $lock->release();
+            }
+        }
+
+        return $n;
+    }
+
+    /** Teto diário do assistente atingido: um aviso por dia à equipe. */
+    private function budgetNotice(): void
+    {
+        $today = Carbon::now(AssistantUsage::TZ)->format('Y-m-d');
+        if ($this->globals->get(AssistantSettings::BUDGET_NOTICE) === $today) {
+            return;
+        }
+        $this->globals->set(AssistantSettings::BUDGET_NOTICE, $today);
+        $this->notifier->assistantPaused($this->assistantSettings->dailyBudget(), $this->usage->spentToday());
+    }
+
+    /** Já saiu uma mensagem automática desta ação na conversa nas últimas $hours horas. */
+    private function recent(SupportConversation $c, string $action, int $hours): bool
+    {
+        return SupportMessage::admin()->where('conversationId', $c->id)->where('direction', 'OUT')->where('action', $action)
+            ->where('status', '!=', 'failed')->where('createdAt', '>=', Carbon::now()->subHours($hours))->exists();
+    }
+
+    /**
+     * Mensagem automática (autor SYSTEM), com o limite por hora e só quando o canal deixa (janela aberta, ligado).
+     *
+     * @param  array{type: 'button'|'list', buttons?: list<array{id: string, title: string}>}|null  $interactive
+     */
+    private function auto(SupportConversation $c, SupportChannel $channel, string $text, string $action, ?array $interactive = null): ?SupportMessage
+    {
+        if (! $channel->ready() || $channel->replyBlocked($c)) {
+            return null;
+        }
+        // Só as respostas a mensagens recebidas contam (o pedido de nota é da equipe).
+        $lastHour = SupportMessage::admin()->where('conversationId', $c->id)->where('direction', 'OUT')->where('author', 'SYSTEM')
+            ->whereIn('action', self::AUTO_ACTIONS)->where('createdAt', '>=', Carbon::now()->subHour())->count();
+        if ($lastHour >= self::AUTO_PER_HOUR) {
+            return null;
+        }
+        $meta = ['author' => 'SYSTEM', 'senderId' => null, 'action' => $action];
+
+        return $interactive ? $channel->sendInteractive($c, $channel->format($text), $interactive, $meta) : $channel->sendText($c, $channel->format($text), $meta);
+    }
+}

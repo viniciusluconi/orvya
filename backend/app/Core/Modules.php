@@ -9,7 +9,7 @@ final class Modules
         'Reports', 'Calculations', 'Tenants', 'Health', 'Install', 'Auth', 'Office', 'Me', 'Contacts', 'Search',
         'Matters', 'Consultations', 'Activities', 'Kanban', 'Workflows', 'Alerts', 'Ical', 'Workspace', 'Documents', 'Billing',
         'Financial', 'Superadmin', 'Plans', 'Coupons', 'Subscription', 'Asaas', 'Efi', 'Charges', 'Publications', 'Monitors',
-        'SearchApi', 'Dashboards', 'Portal', 'Reviews', 'Odsign',
+        'SearchApi', 'Dashboards', 'Portal', 'Reviews', 'Odsign', 'Support', 'WhatsApp',
     ];
 
     /** @return list<string> */

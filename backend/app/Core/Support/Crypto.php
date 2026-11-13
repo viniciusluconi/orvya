@@ -49,6 +49,24 @@ final class Crypto
         return $iv.$tag.$cipher;
     }
 
+    /** Conteúdo cifrado por `encryptBuffer` (iv de 12 bytes, tag de 16 e a cifra); tenta também a chave anterior. */
+    public static function decryptBuffer(string $payload): string
+    {
+        if (strlen($payload) < 28) {
+            throw new RuntimeException('Falha ao decifrar arquivo');
+        }
+        $iv = substr($payload, 0, 12);
+        $tag = substr($payload, 12, 16);
+        $cipher = substr($payload, 28);
+        foreach (array_filter([config('orvya.encryption_key'), config('orvya.encryption_key_previous')]) as $key) {
+            $plain = openssl_decrypt($cipher, 'aes-256-gcm', self::key((string) $key), OPENSSL_RAW_DATA, $iv, $tag);
+            if ($plain !== false) {
+                return $plain;
+            }
+        }
+        throw new RuntimeException('Falha ao decifrar arquivo');
+    }
+
     public static function sha256(string $value): string
     {
         return hash('sha256', $value);

@@ -50,6 +50,18 @@ return [
         'client_secret' => env('GOOGLE_CLIENT_SECRET') ?: null,
     ],
 
+    // WhatsApp da plataforma (Cloud API da Meta), atendido em Super Admin › Atendimento. Em branco, valem as credenciais
+    // salvas em Super Admin › Integrações › WhatsApp; cada variável definida aqui vale mais que o campo do painel.
+    'whatsapp' => [
+        'token' => env('WHATSAPP_TOKEN') ?: null,
+        'waba_id' => env('WHATSAPP_WABA_ID') ?: null,
+        'phone_number_id' => env('WHATSAPP_PHONE_NUMBER_ID') ?: null,
+        'app_id' => env('WHATSAPP_APP_ID') ?: null,
+        'app_secret' => env('WHATSAPP_APP_SECRET') ?: null,
+        'verify_token' => env('WHATSAPP_VERIFY_TOKEN') ?: null,
+        'api_version' => env('WHATSAPP_API_VERSION') ?: null,
+    ],
+
     'court_browser_url' => env('COURT_BROWSER_URL', 'http://court-browser:3200'),
 
     // Serviço especializado em Node: documentos, PDFs e conectores judiciais.

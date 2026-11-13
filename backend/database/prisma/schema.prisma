@@ -2649,3 +2649,221 @@ model OdsignEnvelope {
   @@index([tenantId, contactId])
   @@index([tenantId, matterId])
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Atendimento da plataforma (Super Admin › Atendimento) e canal WhatsApp (Cloud API da Meta). Tabelas de plataforma,
+// sem tenantId: fechadas para o papel de runtime (rls.sql) e sem nenhum dado dos escritórios.
+
+/// Pessoa atendida pelo suporte do Orvya, a mesma em todos os canais. `userLink` PHONE_MATCH é só uma pista (mesmo
+/// celular de um usuário); a identidade só vale confirmada (VERIFIED).
+model SupportContact {
+  id            String                @id @default(cuid())
+  name          String?
+  /// MANUAL (salvo pela equipe), USER, SIGNUP (cadastro em andamento) ou WHATSAPP (perfil).
+  nameSource    String?
+  /// Nome do perfil no WhatsApp (mostrado como "~nome" quando é outro).
+  profileName   String?
+  email         String?
+  /// E.164 só com dígitos (5545999991234); celular brasileiro com o 9.
+  phone         String?               @unique
+  waId          String?
+  /// Identificador do usuário no portfólio de negócios da Meta (`user_id` do webhook).
+  bsuid         String?               @unique
+  username      String?
+  userId        String?
+  userLink      String?
+  firstSeenAt   DateTime?
+  lastSeenAt    DateTime?
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+  conversations SupportConversation[]
+
+  @@index([userId])
+}
+
+/// Conversa de um canal com uma pessoa. `channelKey`: `wa:<número no formato da Cloud API>` ou `bsuid:<BSUID>`.
+model SupportConversation {
+  id                String           @id @default(cuid())
+  /// WHATSAPP (agora); SITE e APP reservados.
+  channel           String
+  channelKey        String
+  contactId         String
+  /// Número da plataforma que recebeu a última mensagem (as respostas saem por ele).
+  phoneNumberId     String?
+  /// AI (IA ou respostas automáticas) ou HUMAN (equipe; assignedToId vazio = aguardando a equipe).
+  mode              String           @default("AI")
+  assignedToId      String?
+  handoffReason     String?
+  handoffAt         DateTime?
+  verifiedUserId    String?
+  verifiedAt        DateTime?
+  /// Última mensagem da pessoa: abre a janela de 24 h do WhatsApp.
+  lastInboundAt     DateTime?
+  lastMessageAt     DateTime?
+  lastPreview       String?
+  lastDirection     String?
+  unread            Int              @default(0)
+  /// Última mensagem recebida já respondida (seq).
+  answeredSeq       BigInt?
+  /// Último aviso por e-mail à equipe (agrupa os avisos enquanto ninguém responde).
+  teamNotifiedAt    DateTime?
+  openedAt          DateTime?
+  nudgedAt          DateTime?
+  ratingRequestedAt DateTime?
+  closedAt          DateTime?
+  rating            Int?
+  ratingComment     String?
+  typingUntil       DateTime?
+  visitorTokenHash  String?          @unique
+  origin            Json?
+  /// Assistente de IA: escritórios listados nesta conversa (ids opacos) e o escolhido.
+  assistantState    Json?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  contact           SupportContact   @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  messages          SupportMessage[]
+  verifications     SupportVerification[]
+  actions           SupportAction[]
+  aiCalls           SupportAiCall[]
+
+  @@unique([channel, channelKey])
+  @@index([contactId])
+  @@index([lastMessageAt])
+  @@index([mode, assignedToId])
+}
+
+/// Linha do tempo do atendimento (todos os canais). `seq` dá a ordem: o id cuid não é sequencial. `body` é o texto
+/// como a pessoa recebeu ou escreveu, com códigos e links pessoais mascarados.
+model SupportMessage {
+  id               String              @id @default(cuid())
+  seq              BigInt              @unique @default(autoincrement())
+  conversationId   String
+  /// IN (da pessoa) ou OUT.
+  direction        String
+  /// CONTACT, AI, TEAM ou SYSTEM (respostas automáticas).
+  author           String
+  senderId         String?
+  /// chat_reply, chat_template, chat_ai, auto_reply, handoff_reply, rating_request...
+  action           String?
+  type             String              @default("text")
+  body             String?
+  media            Json?
+  interactive      Json?
+  templateName     String?
+  templateLanguage String?
+  intent           String?
+  contextWamid     String?
+  wamid            String?             @unique
+  waId             String?
+  bsuid            String?
+  phoneNumberId    String?
+  status           String?
+  errorCode        String?
+  error            String?
+  pricingCategory  String?
+  pricingType      String?
+  billable         Boolean?
+  sentAt           DateTime?
+  deliveredAt      DateTime?
+  readAt           DateTime?
+  failedAt         DateTime?
+  answered         Boolean             @default(false)
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+  conversation     SupportConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, seq])
+  @@index([createdAt])
+}
+
+/// Modelo de mensagem da conta WhatsApp Business, sincronizado com a Meta.
+model WhatsAppTemplate {
+  id              String    @id @default(cuid())
+  metaId          String?   @unique
+  name            String
+  language        String
+  category        String    @default("UTILITY")
+  status          String    @default("PENDING")
+  parameterFormat String?
+  components      Json      @default("[]")
+  /// Correspondência parâmetro => variável do editor ({{1}} => nome).
+  variables       Json?
+  quality         String?
+  rejectedReason  String?
+  statusDetail    String?
+  createdById     String?
+  syncedAt        DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([name, language])
+}
+
+/// Código de 6 dígitos enviado ao e-mail da conta para confirmar a identidade no Atendimento (HMAC com escopo).
+model SupportVerification {
+  id             String              @id @default(cuid())
+  conversationId String
+  userId         String
+  codeHash       String
+  attempts       Int                 @default(0)
+  expiresAt      DateTime
+  sentAt         DateTime?
+  consumedAt     DateTime?
+  createdAt      DateTime            @default(now())
+  conversation   SupportConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@index([userId, createdAt])
+}
+
+/// Ação preparada pelo assistente: só roda com o clique ou o "sim" conferido pelo servidor, uma vez só.
+model SupportAction {
+  id             String              @id @default(cuid())
+  conversationId String
+  /// resend_invite, invoice_copy ou register_request.
+  type           String
+  /// Alvo opaco (vínculo, fatura ou o tipo do pedido).
+  target         String?
+  summary        String
+  userId         String
+  tenantId       String?
+  channel        String
+  /// PENDING, CONFIRMED, EXECUTED, CANCELED, EXPIRED ou FAILED.
+  status         String              @default("PENDING")
+  expiresAt      DateTime
+  idempotencyKey String              @unique
+  result         Json?
+  confirmedAt    DateTime?
+  executedAt     DateTime?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+  conversation   SupportConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, status])
+}
+
+/// Uma chamada ao modelo do assistente: tokens, custo estimado em dólar, duração e desfecho (sem o texto).
+model SupportAiCall {
+  id               String               @id @default(cuid())
+  conversationId   String?
+  messageId        String?
+  /// reply ou nudge.
+  purpose          String               @default("reply")
+  model            String
+  effort           String?
+  inputTokens      Int                  @default(0)
+  cacheReadTokens  Int                  @default(0)
+  cacheWriteTokens Int                  @default(0)
+  outputTokens     Int                  @default(0)
+  costUsd          Decimal              @default(0) @db.Decimal(12, 6)
+  durationMs       Int                  @default(0)
+  stopReason       String?
+  error            String?
+  /// A equipe assumiu enquanto a IA escrevia: a resposta foi descartada.
+  discarded        Boolean              @default(false)
+  createdAt        DateTime             @default(now())
+  conversation     SupportConversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([conversationId])
+}

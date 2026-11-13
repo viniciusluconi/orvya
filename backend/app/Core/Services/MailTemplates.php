@@ -114,6 +114,8 @@ final class MailTemplates
             'login-code' => ['category' => 'Segurança da conta', 'preheader' => 'Seu link temporário para acessar o Orvya.', 'reason' => 'Você recebeu esta mensagem porque foi solicitado um link de acesso ao Orvya para este endereço.'],
             'signup-verification' => ['category' => 'Segurança da conta', 'preheader' => 'Confirme seu endereço de e-mail para continuar o cadastro.', 'reason' => 'Você recebeu esta mensagem porque este endereço foi informado em uma solicitação de cadastro no Orvya.'],
             'phone.changed' => ['category' => 'Segurança da conta', 'preheader' => 'Confira a alteração do celular que recebe os códigos da sua conta.', 'reason' => self::ACCOUNT_REASON, 'note' => 'Se não reconhece esta alteração, redefina sua senha e entre em contato com o suporte em suporte@orvya.net. Não envie sua senha.'],
+            'support.identity-code' => ['category' => 'Segurança da conta', 'preheader' => 'Seu código para confirmar a identidade no atendimento do Orvya.', 'reason' => 'Você recebeu esta mensagem porque este e-mail foi informado no atendimento do Orvya pelo WhatsApp para confirmar a identidade.', 'note' => 'O código é pessoal: informe somente na conversa do atendimento. A equipe do Orvya nunca pede a sua senha.'],
+            'support.request' => ['category' => 'Segurança da conta', 'preheader' => 'O protocolo do pedido que você fez no atendimento do Orvya.', 'reason' => 'Você recebeu esta mensagem porque um pedido foi registrado em seu nome no atendimento do Orvya pelo WhatsApp, depois da confirmação da sua identidade.'],
             'user.email.changed' => ['category' => 'Segurança da conta', 'preheader' => 'Confira a alteração do endereço usado para acessar sua conta.', 'reason' => self::ACCOUNT_REASON, 'note' => 'Se não reconhece esta alteração, entre em contato imediatamente com o suporte em suporte@orvya.net. Não envie sua senha.'],
             'membership.invite' => ['category' => 'Convite de acesso', 'preheader' => 'Um escritório convidou você para trabalhar no Orvya.', 'reason' => 'Você recebeu esta mensagem porque um administrador informou este e-mail em um convite para um escritório no Orvya.', 'note' => self::INVITATION_NOTE],
             'portal.invite' => ['category' => 'Convite de acesso', 'preheader' => 'Um escritório liberou um convite para o Portal do Cliente.', 'reason' => 'Você recebeu esta mensagem porque um escritório informou este e-mail para convidar você ao Portal do Cliente.', 'note' => self::INVITATION_NOTE],
@@ -145,6 +147,7 @@ final class MailTemplates
             'invoice-refund' => $operation('Um estorno parcial foi registrado para conferência.'),
             'invoice-alert' => $operation('Uma fatura exige conferência na administração da plataforma.'),
             'subscription-mismatch' => $operation('Confira a situação da assinatura e a conciliação com o provedor.'),
+            'support.message' => $operation('Uma pessoa escreveu para o suporte do Orvya pelo WhatsApp.'),
         ];
     }
 
