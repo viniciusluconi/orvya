@@ -1,5 +1,41 @@
 # Histórico de versões
 
+## [1.1.2] — 12/11/2026
+
+### Notas da revisão
+
+A versão 1.1.2 permite escolher no Super Admin as funções de cada plano, com uma só regra de acesso: exceção do escritório, chave global e plano, que só retira módulos. As revisões por IA ganham área própria, e o painel deixa de mostrar indicadores e cartões informativos. "Teste grátis" substitui avaliação e trial, e renovar um teste encerrado conta os dias a partir de hoje.
+
+Nos escritórios, envelopes ODSign finalizados avisam toda a equipe. As cobranças podem ser vinculadas a contatos e ordenadas por emissão, e a aba Atividades do processo abre em Todas. A Museo Sans passa a ser a fonte da interface, dos e-mails e dos PDFs.
+
+Não há migration nova. O novo catálogo de planos vale só para bancos novos e os títulos padrão só para escritórios novos. Publique o engine junto, por causa das fontes dos PDFs.
+
+### Alterações realizadas
+
+- Escolha das funções de cada plano em Super Admin › Planos › Funções, com aviso quando o módulo está desligado para todos; o plano só retira busca de processos, publicações, kanban, fluxos de trabalho e ODSign
+- Regra única de acesso aos módulos (exceção do escritório, chave global e plano) no login, no ODSign, na busca de processos e no catálogo de Funcionalidades, que passa a mostrar quando o plano retira a funcionalidade
+- Nova área Revisões por IA no Super Admin, separada de Funcionalidades, com abas de alvos, histórico e repositório, e commit e envio ao GitHub em Revisões por IA › Repositório
+- Remoção das faixas de indicadores, notas de rodapé e cartões apenas informativos do painel do Super Admin, com as contagens úteis levadas para as abas e os filtros
+- Aviso a todo o escritório quando um envelope ODSign é concluído, recusado, anulado ou expirado, uma única vez por situação, também quando a mudança chega pela conferência automática e respeitando quem desligou esses avisos
+- Contador de avisos de envelopes não vistos no menu, zerado ao abrir os detalhes do envelope, e ODSign no fim do menu com as cores da marca
+- Ações em lote na lista de envelopes e card de envelopes concluídos na Área de trabalho
+- Vínculo de cobranças ao cadastro de contatos, com o pagador, os contatos de mesmo CPF/CNPJ e a opção de vincular a um contato existente ou cadastrar o pagador como contato
+- Nova aba Cobranças no contato, com as cobranças dele em todas as contas, da emissão mais recente para a mais antiga
+- Escolha do contato na Efí aplicada às demais cobranças e às próximas do mesmo CPF/CNPJ, resolvendo a duplicidade, e no Asaas um único cliente por contato em cada conta
+- Ordenação da lista de cobranças por data de emissão
+- Renovação de teste grátis já encerrado com os dias contados a partir de hoje, e e-mail ao escritório informando se o teste foi estendido ou renovado
+- Padronização do termo "teste grátis" no lugar de "avaliação" e "trial" em e-mails, mensagens de erro e ações do Super Admin
+- Novo catálogo inicial de planos para bancos novos, com Essencial, Profissional, Business e Enterprise de orvya.net/planos, promoção válida até 30/11/2026 e plano Interno para o primeiro escritório
+- Profissional como plano padrão do teste grátis do cadastro
+- Criação das tabelas de títulos padrão de tarefas, eventos, prazos e audiências para todo escritório novo
+- Adoção da Museo Sans na interface, nos e-mails e nos PDFs gerados, com a fonte servida pelo próprio Orvya no lugar de Inter e Outfit
+- Abertura da aba Atividades do processo na situação Todas, mantendo a situação indicada nos links que a especificam
+- Ajuste das menções nos comentários das atividades
+- Ajustes em componentes compartilhados da interface
+- Registro das notas da versão 1.1.1 no CHANGELOG
+- Atualização da documentação de planos, Super Admin, revisões por IA, ODSign, Asaas, contatos, processos e identidade visual
+- Atualização dos testes automatizados de planos, cobranças, ODSign, teste grátis, revisões por IA, menções e Super Admin
+
 ## [1.1.1] — 12/11/2026
 
 ### Notas da revisão
