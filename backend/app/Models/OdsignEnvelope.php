@@ -36,6 +36,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property \Illuminate\Support\Carbon|null $odsignUpdatedAt
  * @property mixed|null $detail
  * @property \Illuminate\Support\Carbon|null $lastSyncedAt
+ * @property \Illuminate\Support\Carbon|null $deletedAt
+ * @property string|null $deletedById
  * @property \Illuminate\Support\Carbon $createdAt
  * @property \Illuminate\Support\Carbon $updatedAt
  */
@@ -63,6 +65,7 @@ class OdsignEnvelope extends Model
         'odsignUpdatedAt' => 'datetime',
         'detail' => JsonValue::class,
         'lastSyncedAt' => 'datetime',
+        'deletedAt' => 'datetime',
         'createdAt' => 'datetime',
         'updatedAt' => 'datetime',
     ];

@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Icon, useToast, type IconName, type MenuItem } from '@orvya/ui';
+import { Icon, useConfirm, useToast, type IconName, type MenuItem } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import type { RecordBulkAction } from '@/components/BulkTable';
@@ -26,10 +26,12 @@ export interface PrimaryAction {
 /**
  * Ações de um envelope, as mesmas da lista e dos detalhes do app do ODSign: botão principal conforme a situação
  * (Enviar no rascunho, Assinar quando é a vez do usuário do token, Reenviar em curso, Baixar concluído, Copiar nos
- * demais) e o menu Mais ações. O que a API não faz (corrigir, salvar como modelo) abre o envelope no ODSign.
+ * demais) e o menu Mais ações. O que a API não faz (corrigir, salvar como modelo) abre o envelope no ODSign. Excluir vale
+ * só para o envelope anulado e só no Orvya: a API do ODSign não exclui, e lá ele continua na conta, anulado.
  */
-export function useEnvelopeActions({ connected, onChanged }: { connected: boolean; onChanged?: (e: EnvelopeDetail) => void }) {
+export function useEnvelopeActions({ connected, onChanged, onDeleted }: { connected: boolean; onChanged?: (e: EnvelopeDetail) => void; onDeleted?: () => void }) {
   const toast = useToast();
+  const confirm = useConfirm();
   const qc = useQueryClient();
   const navigate = useNavigate();
   const perms = usePerms();
@@ -91,6 +93,26 @@ export function useEnvelopeActions({ connected, onChanged }: { connected: boolea
     }
   };
 
+  const remove = async (e: EnvelopeItem) => {
+    const ok = await confirm({
+      title: 'Excluir o envelope anulado?',
+      message: `"${e.subject}" sai da lista de assinaturas eletrônicas do Orvya, dos contatos e dos processos vinculados.`,
+      warning: 'O ODSign não exclui envelopes pela integração: na conta ODSign, ele continua na pasta de anulados.',
+      confirmLabel: 'Excluir envelope',
+      danger: true,
+    });
+    if (!ok) return;
+    const id = toast.loading('Excluindo o envelope…');
+    try {
+      await api.del(`/odsign/envelopes/${e.id}`);
+      toast.success('Envelope excluído do Orvya.', { id });
+      qc.invalidateQueries({ queryKey: ODSIGN_KEY });
+      onDeleted?.();
+    } catch (error) {
+      toast.error(errorMessage(error), { id });
+    }
+  };
+
   const primary = (e: EnvelopeItem): PrimaryAction | null => {
     if (e.status === 'created') return writable ? { label: 'Enviar', icon: 'send', run: () => void send(e) } : null;
     if (inProgress(e.status) && e.waitingFor === 'me') return { label: 'Assinar', icon: 'signature', run: () => openInOdsign(appUrl(e)) };
@@ -112,6 +134,8 @@ export function useEnvelopeActions({ connected, onChanged }: { connected: boolea
     { label: 'Abrir no ODSign', icon: <Icon name="open_in_new" />, onClick: () => openInOdsign(appUrl(e)) },
     { separator: true, hidden: !writable || !(inProgress(e.status) || e.status === 'correct') },
     { label: 'Anular', icon: <Icon name="block" />, danger: true, onClick: () => setVoiding(e), hidden: !writable || !(inProgress(e.status) || e.status === 'correct') },
+    { separator: true, hidden: perms.readOnly || e.status !== 'voided' },
+    { label: 'Excluir', icon: <Icon name="delete" />, danger: true, onClick: () => void remove(e), hidden: perms.readOnly || e.status !== 'voided' },
   ];
 
   /**
@@ -140,6 +164,10 @@ export function useEnvelopeActions({ connected, onChanged }: { connected: boolea
         return reason ? (e) => api.post(`/odsign/envelopes/${e.id}/void`, { reason }) : null;
       },
     },
+    {
+      label: 'Excluir envelopes anulados', danger: true, when: (e) => !perms.readOnly && e.status === 'voided', run: (e) => api.del(`/odsign/envelopes/${e.id}`),
+      confirmation: 'Os envelopes anulados saem do Orvya. Na conta ODSign, eles continuam na pasta de anulados: o ODSign não exclui pela integração.',
+    },
   ];
 
   const dialogs: ReactNode = (
@@ -151,5 +179,5 @@ export function useEnvelopeActions({ connected, onChanged }: { connected: boolea
     </>
   );
 
-  return { primary, menu, bulk, dialogs, resend, send, download, archive, copy, openLink, void: setVoiding };
+  return { primary, menu, bulk, dialogs, resend, send, download, archive, copy, openLink, remove, void: setVoiding };
 }

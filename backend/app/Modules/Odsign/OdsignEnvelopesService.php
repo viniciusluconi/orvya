@@ -315,13 +315,13 @@ class OdsignEnvelopesService
 
     private function find(string $id): OdsignEnvelope
     {
-        return OdsignEnvelope::query()->where('id', $id)->first() ?? throw Errors::notFound('Envelope não encontrado.', 'ODSIGN_ENVELOPE_NOT_FOUND');
+        return OdsignEnvelope::query()->where('id', $id)->whereNull('deletedAt')->first() ?? throw Errors::notFound('Envelope não encontrado.', 'ODSIGN_ENVELOPE_NOT_FOUND');
     }
 
     /** @param array<string, mixed> $q */
     private function filtered(array $q): Builder
     {
-        $query = OdsignEnvelope::query();
+        $query = OdsignEnvelope::query()->whereNull('deletedAt');
         $now = Carbon::now();
         match ($q['folder'] ?? 'all') {
             'action' => $query->where('waitingFor', 'me')->whereIn('status', ['sent', 'delivered']),
@@ -410,7 +410,7 @@ class OdsignEnvelopesService
     public function counts(): array
     {
         $now = Carbon::now();
-        $base = static fn () => OdsignEnvelope::query();
+        $base = static fn () => OdsignEnvelope::query()->whereNull('deletedAt');
 
         return [
             'all' => $base()->count(),
@@ -890,6 +890,20 @@ class OdsignEnvelopesService
         $this->audit->log(['action' => 'odsign.envelope.void', 'entity' => 'OdsignEnvelope', 'entityId' => $e->id, 'reason' => $reason]);
 
         return $this->view($e);
+    }
+
+    /**
+     * Exclui do Orvya um envelope anulado. A API do ODSign não exclui envelopes: lá ele continua na conta, anulado, e
+     * aqui sai das listas, dos contadores e dos detalhes. A linha fica marcada para a conferência não importar de novo.
+     */
+    public function delete(string $id): void
+    {
+        $e = $this->find($id);
+        if ($e->status !== 'voided') {
+            throw Errors::rule('ODSIGN_DELETE_NOT_VOIDED', 'Só envelopes anulados podem ser excluídos. Anule o envelope antes de excluir.');
+        }
+        $e->update(['deletedAt' => Carbon::now(), 'deletedById' => Ctx::userId()]);
+        $this->audit->log(['action' => 'odsign.envelope.delete', 'entity' => 'OdsignEnvelope', 'entityId' => $e->id, 'before' => ['subject' => $e->subject, 'status' => $e->status]]);
     }
 
     /** Trilha de auditoria do ODSign, em ordem cronológica. */

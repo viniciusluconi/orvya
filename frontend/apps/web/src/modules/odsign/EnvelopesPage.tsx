@@ -211,7 +211,7 @@ export default function EnvelopesPage() {
               key: 'subject', header: 'Nome', sortable: true, width: COLUMN_WIDTH.primary,
               render: (e) => (
                 <>
-                  <Link to={envelopePath(e.id)} className="text-base text-foreground no-underline hover:underline" onClick={(ev) => ev.stopPropagation()}>{e.subject}</Link>
+                  <Link to={envelopePath(e.id)} className="font-normal text-foreground no-underline underline-offset-2 hover:text-foreground hover:underline" onClick={(ev) => ev.stopPropagation()}>{e.subject}</Link>
                   <Sub>
                     {e.recipientsText ? `Para: ${e.recipientsText}` : 'Sem destinatários'}
                     {(e.contact || e.matter) && (

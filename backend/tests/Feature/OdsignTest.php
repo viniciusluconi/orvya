@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Core\Support\Crypto;
 use App\Models\Alert;
+use App\Models\AuditLog;
 use App\Models\Contact;
 use App\Models\Document;
 use App\Models\FeatureFlag;
@@ -288,6 +289,18 @@ class OdsignTest extends TestCase
         $o['client']->post("/odsign/envelopes/$other/void", ['reason' => ''])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'reason');
         $o['client']->post("/odsign/envelopes/$other/void", ['reason' => 'Valores revisados; um novo contrato será enviado.'])->assertOk()
             ->assertJsonPath('status', 'voided')->assertJsonPath('voidReason', 'Valores revisados; um novo contrato será enviado.')->assertJsonPath('actions.resend', false);
+
+        // Excluir: só anulado, e só no Orvya (a API do ODSign não exclui). Sai da lista, dos contadores e dos detalhes, e a
+        // conferência com o ODSign não traz de volta.
+        $o['client']->del("/odsign/envelopes/$pending")->assertStatus(422)->assertJsonPath('error.code', 'ODSIGN_DELETE_NOT_VOIDED');
+        $before = $o['client']->get('/odsign/envelopes/counts')->json('all');
+        $o['client']->del("/odsign/envelopes/$other")->assertOk();
+        $this->assertSame($before - 1, $o['client']->get('/odsign/envelopes/counts')->json('all'));
+        $this->assertNotContains($other, array_column($o['client']->get('/odsign/envelopes?period=all')->json('items'), 'id'));
+        $o['client']->get("/odsign/envelopes/$other")->assertNotFound();
+        $o['client']->post('/odsign/sync')->assertOk();
+        $this->assertNotContains($other, array_column($o['client']->get('/odsign/envelopes?period=all')->json('items'), 'id'));
+        $this->assertTrue(AuditLog::admin()->where('action', 'odsign.envelope.delete')->where('entityId', $other)->exists());
     }
 
     public function test_vincula_contato_e_processo_e_arquiva_o_pdf_assinado_nos_documentos(): void

@@ -2638,6 +2638,10 @@ model OdsignEnvelope {
   odsignUpdatedAt  DateTime?
   detail           Json?
   lastSyncedAt     DateTime?
+  /// Envelope anulado excluído no Orvya (o ODSign não exclui pela API): fora das listas, a linha fica para a
+  /// conferência não importar de novo.
+  deletedAt        DateTime?
+  deletedById      String?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
   contact          Contact?  @relation(fields: [contactId], references: [id], onDelete: SetNull)

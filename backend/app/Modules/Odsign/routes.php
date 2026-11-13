@@ -20,6 +20,7 @@ Route::patch('odsign/envelopes/{id}', [O::class, 'link']);
 Route::post('odsign/envelopes/{id}/send', [O::class, 'send']);
 Route::post('odsign/envelopes/{id}/resend', [O::class, 'resend']);
 Route::post('odsign/envelopes/{id}/void', [O::class, 'void']);
+Route::delete('odsign/envelopes/{id}', [O::class, 'remove']);
 Route::get('odsign/envelopes/{id}/events', [O::class, 'events']);
 Route::get('odsign/envelopes/{id}/documents/{kind}', [O::class, 'download']);
 Route::post('odsign/envelopes/{id}/archive', [O::class, 'archive']);

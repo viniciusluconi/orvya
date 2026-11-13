@@ -1,16 +1,15 @@
 import { useState, type ReactNode } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Avatar, BackLink, Badge, Banner, BulkBar, Button, Card, COLUMN_WIDTH, DescriptionList, EmptyState, Icon, IconButton, PageHeader, RowMenu,
-  Spinner, Table, TabPanel, Tabs, Tooltip, useToast, type BadgeTone,
+  Avatar, Badge, Banner, BulkBar, Button, COLUMN_WIDTH, DescriptionList, EmptyState, Icon, IconButton, PageHeader, RowMenu,
+  Spinner, Table, TabPanel, Tabs, useToast, type BadgeTone,
 } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { FileTypeIcon } from '@/components/FileTypeIcon';
 import { api } from '@/lib/api';
 import { copyText } from '@/lib/clipboard';
 import { bytes, date, dateTime, time } from '@/lib/format';
-import { usePerms } from '@/lib/auth';
 import { downloadEnvelopeFile, useOdsignConnection, type AuditEvent, type EnvelopeDetail, type EnvelopeRecipient, type Proof } from './api';
 import { AUTH_METHOD_ICON, authMethod, CHANNEL_ICON, channel, DOWNLOADS, formatPhone, SOURCE_LABEL, STATUS_LABEL, STATUS_TONE } from './labels';
 import { DateTimeCell, inProgress, OdsignAppLink, waitingText } from './parts';
@@ -39,7 +38,11 @@ function recipientStatus(r: EnvelopeRecipient): { text: string; tone: BadgeTone 
   }
 }
 
-function RecipientRow({ r, e }: { r: EnvelopeRecipient; e: EnvelopeDetail }) {
+/**
+ * Destinatário com o contato vinculado e, na linha do contato do envelope (ou na primeira, sem ele entre os
+ * destinatários), o processo vinculado e o documento assinado guardado no Orvya.
+ */
+function RecipientRow({ r, e, links }: { r: EnvelopeRecipient; e: EnvelopeDetail; links: boolean }) {
   const status = recipientStatus(r);
   const method = authMethod(r.authMethod);
   const via = channel(r.channel);
@@ -79,6 +82,18 @@ function RecipientRow({ r, e }: { r: EnvelopeRecipient; e: EnvelopeDetail }) {
           <span className="flex items-center gap-1.5 text-xs">
             <Icon name="person" size="xs" aria-hidden />
             <Link to={`/app/contacts/${r.contact.id}/data`} className="text-primary-text hover:underline">{r.contact.name}</Link>
+          </span>
+        )}
+        {links && (e.matter || e.matterRestricted) && (
+          <span className="flex items-center gap-1.5 text-xs">
+            <Icon name="folder" size="xs" aria-hidden />
+            {e.matter ? <Link to={`/app/matters/${e.matter.id}`} className="text-primary-text hover:underline">{e.matter.title}</Link> : <span className="text-muted-foreground">Processo restrito</span>}
+          </span>
+        )}
+        {links && e.signedDocument && (
+          <span className="flex items-center gap-1.5 text-xs">
+            <Icon name="description" size="xs" aria-hidden />
+            <Link to={`/app/documents/${e.signedDocument.id}/edit`} className="text-primary-text hover:underline">{e.signedDocument.description}</Link>
           </span>
         )}
       </div>
@@ -217,14 +232,14 @@ export default function EnvelopeDetailPage() {
   const [params, setParams] = useSearchParams();
   const toast = useToast();
   const qc = useQueryClient();
-  const perms = usePerms();
   const connection = useOdsignConnection();
   const connected = !!connection.data?.connected;
   const tab: Tab = TABS.includes(params.get('aba') as Tab) ? (params.get('aba') as Tab) : 'destinatarios';
   const setTab = (next: Tab) => setParams((p) => { const n = new URLSearchParams(p); if (next === 'destinatarios') n.delete('aba'); else n.set('aba', next); return n; }, { replace: true });
   const key = ['odsign', 'envelope', id];
   const query = useQuery({ queryKey: key, queryFn: ({ signal }) => api.get<EnvelopeDetail>(`/odsign/envelopes/${id}`, undefined, { signal }) });
-  const actions = useEnvelopeActions({ connected, onChanged: (data) => qc.setQueryData(key, data) });
+  const navigate = useNavigate();
+  const actions = useEnvelopeActions({ connected, onChanged: (data) => qc.setQueryData(key, data), onDeleted: () => navigate('/app/odsign') });
 
   if (query.isLoading) return <Spinner />;
   if (query.isError || !query.data) return <ErrorCard error={query.error} onRetry={() => query.refetch()} />;
@@ -233,11 +248,12 @@ export default function EnvelopeDetailPage() {
   const main = actions.primary(e);
   const declined = e.recipients.find((r) => r.status === 'declined');
   const docName = e.documents[0]?.name ?? e.subject;
+  // Processo e documento assinado aparecem junto do contato vinculado ao envelope; sem ele entre os destinatários, no primeiro.
+  const linksAt = Math.max(0, e.contact ? e.recipients.findIndex((r) => r.contact?.id === e.contact?.id) : 0);
 
   return (
     <>
       <PageHeader
-        back={<BackLink to="/app/odsign" label="Envelopes" />}
         title={e.subject}
         badges={<Badge tone={head.tone}>{head.text}</Badge>}
         subtitle={
@@ -282,7 +298,7 @@ export default function EnvelopeDetailPage() {
             <TabPanel idPrefix="odsign-envelope" value={tab}>
               {tab === 'destinatarios' && (
                 <ul className="m-0 flex list-none flex-col divide-y divide-border p-0">
-                  {e.recipients.map((r, i) => <RecipientRow key={r.id ?? i} r={r} e={e} />)}
+                  {e.recipients.map((r, i) => <RecipientRow key={r.id ?? i} r={r} e={e} links={i === linksAt} />)}
                 </ul>
               )}
               {tab === 'detalhes' && <DetailsTab e={e} />}
@@ -290,7 +306,7 @@ export default function EnvelopeDetailPage() {
             </TabPanel>
           </div>
 
-          <aside className="flex flex-col gap-6" aria-label="Documentos, provas e vínculos">
+          <aside className="flex flex-col gap-6" aria-label="Documentos">
             <section aria-label="Documentos" className="flex flex-col gap-3">
               <h2 className="m-0 font-heading text-lg font-semibold">Documentos</h2>
               {e.status === 'completed' && connected ? (
@@ -324,41 +340,6 @@ export default function EnvelopeDetailPage() {
               )}
             </section>
 
-            {e.status === 'completed' && (
-              <section aria-label="Provas" className="flex flex-col gap-2">
-                <h2 className="m-0 font-heading text-lg font-semibold">Provas</h2>
-                <div className="flex items-center justify-between gap-2 text-sm"><span>Carimbo FreeTSA</span><ProofBadge proof={e.proofs.timestamp} /></div>
-                <div className="flex items-center justify-between gap-2 text-sm"><span>Selo ICP-Brasil</span><ProofBadge proof={e.proofs.seal} /></div>
-                <Button variant="link" className="self-start px-0" onClick={() => setTab('detalhes')}>Ver detalhes</Button>
-              </section>
-            )}
-
-            <Card title="No Orvya" compact action={!perms.readOnly ? <Button variant="link" size="sm" onClick={() => void actions.openLink(e)}>Vincular</Button> : undefined}>
-              <dl className="m-0 flex flex-col gap-3 text-sm">
-                <div className="flex flex-col gap-0.5">
-                  <dt className="text-xs text-muted-foreground">Contato</dt>
-                  <dd className="m-0">{e.contact ? <Link to={`/app/contacts/${e.contact.id}/data`} className="text-primary-text hover:underline">{e.contact.name}</Link> : 'Nenhum'}</dd>
-                </div>
-                <div className="flex flex-col gap-0.5">
-                  <dt className="text-xs text-muted-foreground">Processo ou caso</dt>
-                  <dd className="m-0">{e.matter ? <Link to={`/app/matters/${e.matter.id}`} className="text-primary-text hover:underline">{e.matter.title}</Link> : e.matterRestricted ? 'Processo restrito' : 'Nenhum'}</dd>
-                </div>
-                <div className="flex flex-col gap-0.5">
-                  <dt className="text-xs text-muted-foreground">Documento assinado no Orvya</dt>
-                  <dd className="m-0">
-                    {e.signedDocument ? (
-                      <Link to={`/app/documents/${e.signedDocument.id}/edit`} className="text-primary-text hover:underline">{e.signedDocument.description}</Link>
-                    ) : e.status === 'completed' ? (
-                      <Button variant="outline" size="xs" icon={<Icon name="archive" />} disabled={!connected || perms.readOnly} onClick={() => void actions.archive(e)}>Salvar nos documentos</Button>
-                    ) : (
-                      <Tooltip content="Com um contato ou um processo vinculado, o documento assinado é guardado neles na conclusão.">
-                        <span className="text-muted-foreground">{e.autoArchive ? 'Guardado automaticamente na conclusão' : 'Guardar manualmente na conclusão'}</span>
-                      </Tooltip>
-                    )}
-                  </dd>
-                </div>
-              </dl>
-            </Card>
           </aside>
         </div>
       </div>
