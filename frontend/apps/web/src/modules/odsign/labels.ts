@@ -1,4 +1,4 @@
-import type { IconName } from '@orvya/ui';
+import type { BadgeTone, IconName } from '@orvya/ui';
 import type { AuthMethod, Channel, DocumentKind, EnvelopeStatus, FieldType, Folder, RecipientType } from './api';
 
 /** Rótulos e textos de apoio iguais aos do app do ODSign (central de ajuda: docs.odsign.com.br). */
@@ -8,12 +8,14 @@ export const STATUS_LABEL: Record<EnvelopeStatus, string> = {
   completed: 'Concluído', declined: 'Recusado', voided: 'Anulado', expired: 'Expirado',
 };
 
-/** Ícone do estado nos envelopes fora de curso (em curso, a coluna mostra a barra de progresso; concluído e recusado
- * usam o ícone preenchido, direto na célula). */
-export const STATUS_ICON: Partial<Record<EnvelopeStatus, IconName>> = { voided: 'block', expired: 'schedule', created: 'drafts', correct: 'edit' };
+/** Ícone (preenchido) do selo de estado nos envelopes fora de curso; em curso, a coluna mostra a barra de progresso. */
+export const STATUS_ICON: Partial<Record<EnvelopeStatus, IconName>> = {
+  completed: 'check_circle', declined: 'cancel', voided: 'block', expired: 'schedule', created: 'edit_document', correct: 'edit',
+};
 
-export const STATUS_ICON_CLASS: Partial<Record<EnvelopeStatus, string>> = {
-  voided: 'text-foreground', expired: 'text-warning', created: 'text-muted-foreground', correct: 'text-warning',
+/** Tom do selo de estado, o mesmo na coluna Estado da lista e no topo dos detalhes do envelope. */
+export const STATUS_TONE: Record<EnvelopeStatus, BadgeTone> = {
+  created: 'neutral', sent: 'info', delivered: 'info', correct: 'warning', completed: 'success', declined: 'danger', voided: 'neutral', expired: 'warning',
 };
 
 export const FOLDERS: { key: Folder; label: string }[] = [

@@ -8,7 +8,9 @@ import { api } from '@/lib/api';
 import { addDaysIso, todayIso } from '@/lib/format';
 import { cn } from '@orvya/ui/lib/utils';
 import { useMe, usePerms } from '@/lib/auth';
+import { useFolderCounts, useOdsignEnabled } from '@/modules/odsign/api';
 import { ChargesOverview } from './ChargesOverview';
+import { useCompletedEnvelopes } from './useCompletedEnvelopes';
 
 const placeholder = 'inline-block h-4 w-6 animate-pulse rounded-sm bg-border align-middle';
 
@@ -75,6 +77,10 @@ export function WorkspaceOverview({ children }: { children?: ReactNode }) {
     queryKey: ['workspace', 'calendar', month],
     queryFn: ({ signal }: { signal: AbortSignal }) => api.get<WorkspaceCalendar>('/workspace/calendar', { month }, { signal }),
   });
+  // Assinaturas eletrônicas (ODSign), quando o módulo está ligado para o escritório.
+  const odsign = useOdsignEnabled();
+  const envelopeCounts = useFolderCounts(odsign);
+  const completed = useCompletedEnvelopes(odsign);
   const s = summary.data;
   const loading = summary.isLoading;
   // Links para as listas de processos já filtradas.
@@ -108,6 +114,23 @@ export function WorkspaceOverview({ children }: { children?: ReactNode }) {
                 value={s?.matters.withoutMovements60dActive} to={matters('ACTIVE', { kind: 'NO_MOVEMENT', from: addDaysIso(today, -60), to: today })}
               />
             </SummaryBlock>
+            {odsign && (
+              // Rótulos curtos como os dos cards ao lado: com "Envelopes" em cada linha, quebravam em telas de 1366 a 1536 px.
+              <SummaryBlock title="Assinaturas eletrônicas" help="Envelopes do ODSign em curso e concluídos hoje e nesta semana (de domingo a sábado).">
+                <MetricCard
+                  loading={envelopeCounts.isLoading} label="Em curso" description="Envelopes em curso: enviados e aguardando a assinatura dos destinatários"
+                  value={envelopeCounts.data?.progress} to="/app/odsign?pasta=progress"
+                />
+                <MetricCard
+                  loading={completed.isLoading} label="Concluídos hoje" description="Envelopes concluídos hoje, com todas as assinaturas"
+                  value={completed.data?.today} to="/app/odsign?pasta=completed"
+                />
+                <MetricCard
+                  loading={completed.isLoading} label="Concluídos na semana" description="Envelopes concluídos essa semana (desde domingo)"
+                  value={completed.data?.week} to="/app/odsign?pasta=completed"
+                />
+              </SummaryBlock>
+            )}
           </div>
         )}
         {charges && <ChargesOverview />}

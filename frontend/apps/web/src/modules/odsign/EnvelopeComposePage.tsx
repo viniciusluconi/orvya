@@ -37,9 +37,17 @@ export const newRecipient = (patch: Partial<RecipientDraft> = {}): RecipientDraf
   requireTaxId: true, whatsappAuth: false, smsAuth: false, contactId: null, ...patch,
 });
 
-/** Seção recolhível da tela Configurar envelope (título grande e a seta à direita, como no app do ODSign). */
-function ComposeSection({ title, children, defaultOpen = true, description }: { title: string; children: ReactNode; defaultOpen?: boolean; description?: string }) {
-  const [open, setOpen] = useState(defaultOpen);
+/**
+ * Seção recolhível da tela Configurar envelope (título grande e a seta à direita, como no app do ODSign). Com erro de
+ * validação (`invalid`), a seção recolhida abre no mesmo render, para o campo aparecer e entrar no resumo de erros.
+ */
+function ComposeSection({ title, children, defaultOpen = true, description, invalid = false }: { title: string; children: ReactNode; defaultOpen?: boolean; description?: string; invalid?: boolean }) {
+  const [open, setOpen] = useState(defaultOpen || invalid);
+  const [wasInvalid, setWasInvalid] = useState(invalid);
+  if (invalid !== wasInvalid) {
+    setWasInvalid(invalid);
+    if (invalid) setOpen(true);
+  }
   return (
     <Collapsible open={open} onOpenChange={setOpen} asChild>
       <section aria-label={title} className="border-b border-border pb-6 last:border-b-0">
@@ -58,11 +66,23 @@ function ComposeSection({ title, children, defaultOpen = true, description }: { 
   );
 }
 
-/** Documentos do Orvya para incluir no envelope (arquivos e documentos padrão, que vão em PDF). */
-function OrvyaDocumentsModal({ open, onClose, onPick }: { open: boolean; onClose: () => void; onPick: (doc: { id: string; name: string; size: number | null }) => void }) {
+type PickedDoc = { id: string; name: string; size: number | null };
+
+/**
+ * Documentos do Orvya para incluir no envelope (arquivos e documentos padrão, que vão em PDF): Adicionar inclui um; as
+ * caixas de seleção juntam vários, mesmo de buscas diferentes, para incluí-los de uma vez.
+ */
+function OrvyaDocumentsModal({ open, onClose, onPick }: { open: boolean; onClose: () => void; onPick: (docs: PickedDoc[]) => void }) {
   const [rows, setRows] = useState<{ id: string; description: string; fileName: string | null; sizeBytes: number | null; kind: string }[]>([]);
   const [q, setQ] = useState('');
   const [loading, setLoading] = useState(false);
+  const [picked, setPicked] = useState<Map<string, PickedDoc>>(() => new Map());
+  useEffect(() => { if (open) setPicked(new Map()); }, [open]);
+  const toggle = (doc: PickedDoc, checked: boolean) => setPicked((current) => {
+    const next = new Map(current);
+    if (checked) next.set(doc.id, doc); else next.delete(doc.id);
+    return next;
+  });
   useEffect(() => {
     if (!open) return;
     const controller = new AbortController();
@@ -76,7 +96,21 @@ function OrvyaDocumentsModal({ open, onClose, onPick }: { open: boolean; onClose
     return () => { clearTimeout(timer); controller.abort(); };
   }, [open, q]);
   return (
-    <Modal open={open} onClose={onClose} title="Documentos do Orvya" smallTitle width={640} footer={<Button variant="outline" onClick={onClose}>Fechar</Button>}>
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Documentos do Orvya"
+      smallTitle
+      width={640}
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose}>Fechar</Button>
+          <Button disabled={!picked.size} onClick={() => { onPick([...picked.values()]); onClose(); }}>
+            {picked.size ? `Adicionar selecionados (${picked.size})` : 'Adicionar selecionados'}
+          </Button>
+        </>
+      }
+    >
       <div className="flex flex-col gap-3">
         <TextInput aria-label="Buscar documentos" placeholder="Buscar pela descrição ou pelo nome do arquivo" value={q} onChange={(e) => setQ(e.target.value)} icon={<Icon name="search" />} />
         {loading ? <Spinner label="Buscando documentos…" /> : rows.length === 0 ? (
@@ -86,14 +120,16 @@ function OrvyaDocumentsModal({ open, onClose, onPick }: { open: boolean; onClose
             {rows.map((d) => {
               const name = d.fileName ?? `${d.description}.pdf`;
               const allowed = EXTENSIONS.includes(ext(name));
+              const doc = { id: d.id, name, size: d.sizeBytes };
               return (
                 <li key={d.id} className="flex items-center gap-3 py-2">
+                  <Checkbox aria-label={`Selecionar ${d.description}`} checked={picked.has(d.id)} disabled={!allowed} onCheckedChange={(c) => toggle(doc, c === true)} />
                   <FileTypeIcon fileName={name} />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate">{d.description}</span>
                     <span className="truncate text-xs text-muted-foreground">{name}{d.sizeBytes ? ` · ${bytes(d.sizeBytes)}` : ''}{allowed ? '' : ' · formato não aceito pelo ODSign'}</span>
                   </span>
-                  <Button variant="outline" size="xs" disabled={!allowed} onClick={() => onPick({ id: d.id, name, size: d.sizeBytes })}>Adicionar</Button>
+                  <Button variant="outline" size="xs" disabled={!allowed} onClick={() => onPick([doc])}>Adicionar</Button>
                 </li>
               );
             })}
@@ -378,6 +414,8 @@ export default function EnvelopeComposePage() {
     setDragging(false);
     if (event.dataTransfer.files.length) addFiles(event.dataTransfer.files);
   };
+  /** Algum erro nos campos da seção (`documents`, `recipients.0.email`…): a seção recolhida abre para mostrá-lo. */
+  const errorIn = (...fields: string[]) => Object.keys(errors).some((k) => fields.some((f) => k === f || k.startsWith(`${f}.`)));
 
   return (
     <form
@@ -402,7 +440,7 @@ export default function EnvelopeComposePage() {
         {prefill.copiedFrom && <Banner tone="info" title={`Cópia de “${prefill.copiedFrom}”`}>Confira os destinatários e a mensagem antes de enviar. {prefill.docsNote}</Banner>}
         {errors.envelope && <Banner tone="danger" title="Não foi possível enviar">{errors.envelope}</Banner>}
 
-        <ComposeSection title="Adicionar documentos">
+        <ComposeSection title="Adicionar documentos" invalid={errorIn('documents')}>
           <div
             onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
             onDragLeave={() => setDragging(false)}
@@ -447,7 +485,7 @@ export default function EnvelopeComposePage() {
           )}
         </ComposeSection>
 
-        <ComposeSection title="Adicionar destinatários">
+        <ComposeSection title="Adicionar destinatários" invalid={errorIn('recipients')}>
           <div className="mb-4 flex flex-wrap gap-x-6 gap-y-2">
             <Checkbox checked={soleSigner} onCheckedChange={(c) => toggleSoleSigner(c === true)} label="Sou o único signatário" />
             <Checkbox checked={signingOrder} disabled={soleSigner} onCheckedChange={(c) => { touch(); setSigningOrder(c === true); }} label="Definir a ordem de assinatura" />
@@ -480,18 +518,9 @@ export default function EnvelopeComposePage() {
           </div>
         </ComposeSection>
 
-        <ComposeSection title="Adicionar mensagem">
-          <div className="flex flex-col gap-4">
-            <Field label="Assunto" required error={errors.subject} counter={{ value: subject.length, max: 100 }} hint="Vai no convite. Inclua o número do contrato ou do processo para encontrá-lo depois.">
-              <TextInput value={subject} maxLength={100} onChange={(e) => { setSubject(e.target.value); setSubjectTouched(true); }} />
-            </Field>
-            <Field label="Mensagem" error={errors.message} counter={{ value: message.length, max: 10000 }} hint="Mensagem para todos os destinatários, no convite e na tela de assinatura.">
-              <Textarea value={message} maxLength={10000} rows={4} placeholder="Olá! Segue o documento para assinatura." onChange={(e) => setMessage(e.target.value)} />
-            </Field>
-          </div>
-        </ComposeSection>
-
-        <ComposeSection title="Vincular no Orvya" description="O envelope aparece no contato e no processo, e o documento assinado pode ser guardado neles.">
+        {/* Ordem e estado inicial: documentos, destinatários e vínculos abertos; mensagem e campos recolhidos (o assunto já
+            vem do primeiro documento). */}
+        <ComposeSection title="Vincular no Orvya" description="O envelope aparece no contato e no processo, e o documento assinado pode ser guardado neles." invalid={errorIn('contactId', 'matterId')}>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <Field label="Contato" error={errors.contactId}>
               <Autocomplete aria-label="Contato" value={contact} onChange={(v) => { touch(); setContact(v); }} load={suggest('contact')} placeholder="Buscar contato" />
@@ -505,7 +534,18 @@ export default function EnvelopeComposePage() {
           </div>
         </ComposeSection>
 
-        <ComposeSection title="Campos no documento" description="Opcional: assinatura, iniciais, data e outros campos posicionados nas páginas." defaultOpen={fields.length > 0}>
+        <ComposeSection title="Adicionar mensagem" defaultOpen={false} invalid={errorIn('subject', 'message')}>
+          <div className="flex flex-col gap-4">
+            <Field label="Assunto" required error={errors.subject} counter={{ value: subject.length, max: 100 }} hint="Vai no convite. Inclua o número do contrato ou do processo para encontrá-lo depois.">
+              <TextInput value={subject} maxLength={100} onChange={(e) => { setSubject(e.target.value); setSubjectTouched(true); }} />
+            </Field>
+            <Field label="Mensagem" error={errors.message} counter={{ value: message.length, max: 10000 }} hint="Mensagem para todos os destinatários, no convite e na tela de assinatura.">
+              <Textarea value={message} maxLength={10000} rows={4} placeholder="Olá! Segue o documento para assinatura." onChange={(e) => setMessage(e.target.value)} />
+            </Field>
+          </div>
+        </ComposeSection>
+
+        <ComposeSection title="Campos no documento" description="Opcional: assinatura, iniciais, data e outros campos posicionados nas páginas." defaultOpen={false} invalid={errorIn('fields')}>
           <FieldsEditor fields={fields} setFields={(f) => { touch(); setFields(f); }} recipients={recipients} docs={docs} errors={errors} />
         </ComposeSection>
 
@@ -517,13 +557,20 @@ export default function EnvelopeComposePage() {
       <OrvyaDocumentsModal
         open={pickingDocs}
         onClose={() => setPickingDocs(false)}
-        onPick={(d) => {
-          if (docs.some((x) => x.source === 'document' && x.id === d.id)) return toast.info('Esse documento já está no envelope.');
-          if (docs.length >= 10) return toast.error('Um envelope aceita até 10 documentos.');
+        onPick={(picked) => {
+          const fresh = picked.filter((d) => !docs.some((x) => x.source === 'document' && x.id === d.id));
+          if (!fresh.length) return toast.info(picked.length === 1 ? 'Esse documento já está no envelope.' : 'Esses documentos já estão no envelope.');
+          const room = 10 - docs.length;
+          if (room <= 0) return toast.error('Um envelope aceita até 10 documentos.');
+          const added = fresh.slice(0, room);
           touch();
           setErrors(({ documents: _d, ...rest }) => rest);
-          setDocs([...docs, { key: key(), source: 'document', ...d }]);
-          toast.success('Documento adicionado ao envelope.');
+          setDocs([...docs, ...added.map((d) => ({ key: key(), source: 'document' as const, ...d }))]);
+          const left = fresh.length - added.length;
+          toast.success(
+            added.length === 1 ? 'Documento adicionado ao envelope.' : `${added.length} documentos adicionados ao envelope.`,
+            left ? { description: `Um envelope aceita até 10 documentos: ${left === 1 ? '1 ficou' : `${left} ficaram`} de fora.` } : undefined,
+          );
         }}
       />
     </form>

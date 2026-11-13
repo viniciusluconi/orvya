@@ -14,7 +14,14 @@ export function useLiveEvents(onEvent?: (type: string, data: any) => void) {
   useEffect(() => {
     if (typeof EventSource === 'undefined') return;
     const handler = (type: string, data: unknown) => {
-      if (type.startsWith('alert.') || type === 'ready') qc.invalidateQueries({ queryKey: ['alerts'] });
+      if (type.startsWith('alert.') || type === 'ready') {
+        qc.invalidateQueries({ queryKey: ['alerts'] });
+        // O contador do item ODSign do menu são avisos de envelopes não lidos: muda com cada aviso criado ou lido.
+        qc.invalidateQueries({ queryKey: ['odsign', 'counts'] });
+      }
+      if (type === 'alert.created' && data && typeof data === 'object' && 'link' in data && typeof data.link === 'string' && data.link.startsWith('/app/odsign/')) {
+        qc.invalidateQueries({ queryKey: ['odsign'] });
+      }
       if (type === 'alert.created' && data && typeof data === 'object' && 'matterId' in data && typeof data.matterId === 'string') {
         qc.invalidateQueries({ queryKey: ['matters'] });
         qc.invalidateQueries({ queryKey: ['movements'] });

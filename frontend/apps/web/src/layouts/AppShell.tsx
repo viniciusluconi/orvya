@@ -23,11 +23,12 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@orvya/ui/shad
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@orvya/ui/shadcn/dropdown-menu';
-import { useSidebar, SidebarGroup, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem } from '@orvya/ui/shadcn/sidebar';
+import { useSidebar, SidebarGroup, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem, SidebarSeparator } from '@orvya/ui/shadcn/sidebar';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@orvya/ui/shadcn/tooltip';
 import { HeaderSearch } from '@/components/HeaderSearch';
 import { useAlertCounts } from '@/modules/alerts/useAlertCounts';
 import { useFolderCounts, useOdsignEnabled } from '@/modules/odsign/api';
+import { OdsignSymbol } from '@/modules/odsign/OdsignSymbol';
 import { useSearchActivity, type SearchActivity } from '@/modules/lawsuitSearch/api';
 import { useLiveEvents } from '@/modules/alerts/live';
 import { NavigationBreadcrumb } from '@/components/NavigationBreadcrumb';
@@ -61,6 +62,8 @@ interface NavItem {
   exclude?: string;
   /** Caminho que destaca o item (padrão: o de `to`, sem a consulta). */
   match?: string;
+  /** Classes somadas às do botão (ex.: as cores da marca no item do ODSign). */
+  className?: string;
 }
 
 // Botões só de ícone do cabeçalho: ícone de 20 px (icon-sm) em Marinho, como os demais botões só de ícone.
@@ -97,6 +100,13 @@ function HeaderIconButton({ label, className, ...props }: { label: string } & Co
  */
 const navigationButtonClass = 'relative h-auto gap-3 rounded-sm px-3 py-2.5 text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground [&>:is(svg,[data-symbol])]:size-5! group-data-[collapsible=icon]:[&>:is(svg,[data-symbol])]:size-6! data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-primary-text';
 
+/**
+ * Item do ODSign nas cores da marca, como o menu do próprio ODSign: sem fundo em repouso e, no hover e no ativo, o fundo
+ * lavanda da marca no lugar da Bruma, com o rótulo em Marinho (o símbolo já vem no ultramar oficial, em `OdsignSymbol`).
+ * O ativo segue em semibold, como os demais.
+ */
+const odsignButtonClass = 'hover:bg-odsign-soft active:bg-odsign-soft data-active:bg-odsign-soft data-[active=true]:bg-odsign-soft data-[active=true]:text-sidebar-foreground';
+
 function MainNavigation() {
   const perms = usePerms();
   useLiveEvents();
@@ -122,8 +132,6 @@ function MainNavigation() {
     { to: '/app/charges', label: 'Cobranças', icon: <Icon name={APP_NAV_ICONS.charges} />, hidden: !perms.can('financial.access') },
     { to: '/app/calculos', label: 'Cálculos', icon: <Icon name={APP_NAV_ICONS.calculations} /> },
     { to: '/app/documents', label: 'Documentos', icon: <Icon name={APP_NAV_ICONS.documents} /> },
-    // Assinatura eletrônica pela conta ODSign do escritório; o contador é "Ação necessária" (envelopes à espera da assinatura do usuário do token).
-    { to: '/app/odsign', label: 'ODSign', icon: <Icon name={APP_NAV_ICONS.odsign} />, hidden: !odsignEnabled, count: odsignCounts.data?.action, countLabel: 'aguardando assinatura' },
     { to: '/app/publications', label: 'Publicações', icon: <Icon name={APP_NAV_ICONS.publications} />, hidden: !perms.feature('publications'), count: publicationCounts.data?.RECEIVED },
   ];
   const secondary: NavItem[] = [
@@ -131,6 +139,16 @@ function MainNavigation() {
     { to: '/app/reports', label: 'Relatórios', icon: <Icon name={APP_NAV_ICONS.reports} /> },
     { to: '/app/config', label: 'Configurações', icon: <Icon name={APP_NAV_ICONS.settings} />, hidden: !perms.can('admin.access') },
   ];
+  // Assinatura eletrônica pela conta ODSign do escritório, no fim do menu e depois de uma divisória, nas cores da marca. O
+  // contador são os envelopes concluídos, recusados, anulados ou expirados que a pessoa ainda não abriu (some ao abrir
+  // cada um); uma API anterior não envia `unseen`, e então segue "Ação necessária" (à espera do usuário do token).
+  const odsignUnseen = odsignCounts.data?.unseen;
+  const odsign: NavItem = {
+    to: '/app/odsign', label: 'ODSign', icon: <OdsignSymbol />, hidden: !odsignEnabled, className: odsignButtonClass,
+    ...(odsignUnseen === undefined
+      ? { count: odsignCounts.data?.action, countLabel: 'aguardando assinatura' }
+      : { count: odsignUnseen, countLabel: odsignUnseen === 1 ? 'envelope com novidade' : 'envelopes com novidade' }),
+  };
   const isActive = (i: NavItem, child = false) => {
     const [to, search] = i.to.split('?');
     const path = i.match ?? to;
@@ -173,7 +191,7 @@ function MainNavigation() {
   const render = (i: NavItem) =>
     i.hidden ? null : i.children ? renderGroup(i) : (
       <SidebarMenuItem key={i.to}>
-        <SidebarMenuButton tooltip={i.label} asChild className={navigationButtonClass} isActive={isActive(i)}>
+        <SidebarMenuButton tooltip={i.label} asChild className={cn(navigationButtonClass, i.className)} isActive={isActive(i)}>
           <NavLink to={i.to} aria-current={isActive(i) ? 'page' : 'false'}>
             {navIcon(i.icon, isActive(i))}
             <span className="min-w-0 flex-1 truncate text-sm">{i.label}</span>
@@ -209,6 +227,13 @@ function MainNavigation() {
     <ShellSidebar id="main-navigation" label="Menu principal" notice={<OfficePlanCard />} footer={<AppSidebarVersion />}>
       <SidebarGroup className="px-2 py-0">
         <SidebarMenu className="gap-0.5">{[...items, ...secondary].map(render)}</SidebarMenu>
+        {!odsign.hidden && (
+          <>
+            {/* Da altura do ícone até a mesma folga do outro lado: no recuado, um traço curto centrado sob os ícones. */}
+            <SidebarSeparator className="mx-3 my-2 data-horizontal:w-auto" />
+            <SidebarMenu className="gap-0.5">{render(odsign)}</SidebarMenu>
+          </>
+        )}
       </SidebarGroup>
     </ShellSidebar>
   );

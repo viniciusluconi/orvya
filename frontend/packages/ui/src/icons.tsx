@@ -155,6 +155,7 @@ export const EyeIcon = icon('visibility');
 export const EyeOff = icon('visibility_off');
 export const EyeOffIcon = icon('visibility_off');
 export const FilePen = icon('edit_note');
+export const FileCheck = icon('fact_check');
 export const FileText = icon('description');
 export const FileTextIcon = icon('description');
 export const DocsIcon = icon('description');

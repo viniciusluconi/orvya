@@ -1,8 +1,8 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Avatar, BackLink, Badge, Banner, Button, Card, COLUMN_WIDTH, DescriptionList, EmptyState, Icon, IconButton, PageHeader, RowMenu,
+  Avatar, BackLink, Badge, Banner, BulkBar, Button, Card, COLUMN_WIDTH, DescriptionList, EmptyState, Icon, IconButton, PageHeader, RowMenu,
   Spinner, Table, TabPanel, Tabs, Tooltip, useToast, type BadgeTone,
 } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
@@ -12,7 +12,7 @@ import { copyText } from '@/lib/clipboard';
 import { bytes, date, dateTime, time } from '@/lib/format';
 import { usePerms } from '@/lib/auth';
 import { downloadEnvelopeFile, useOdsignConnection, type AuditEvent, type EnvelopeDetail, type EnvelopeRecipient, type Proof } from './api';
-import { AUTH_METHOD_ICON, authMethod, CHANNEL_ICON, channel, DOWNLOADS, formatPhone, SOURCE_LABEL, STATUS_LABEL } from './labels';
+import { AUTH_METHOD_ICON, authMethod, CHANNEL_ICON, channel, DOWNLOADS, formatPhone, SOURCE_LABEL, STATUS_LABEL, STATUS_TONE } from './labels';
 import { DateTimeCell, inProgress, OdsignAppLink, waitingText } from './parts';
 import { useEnvelopeActions } from './useEnvelopeActions';
 
@@ -24,8 +24,7 @@ const stamp = (iso: string | null) => (iso ? `${date(iso)} | ${time(iso)}` : '')
 /** Situação do envelope no topo dos detalhes, como "Aguardando outras pessoas" do app do ODSign. */
 function headline(e: EnvelopeDetail): { text: string; tone: BadgeTone } {
   if (inProgress(e.status)) return { text: e.waitingFor === 'me' ? 'É necessário assinar' : 'Aguardando outras pessoas', tone: 'info' };
-  const tones: Record<string, BadgeTone> = { completed: 'success', declined: 'danger', voided: 'neutral', expired: 'warning', created: 'neutral', correct: 'warning' };
-  return { text: e.statusLabel || STATUS_LABEL[e.status], tone: tones[e.status] ?? 'neutral' };
+  return { text: e.statusLabel || STATUS_LABEL[e.status], tone: STATUS_TONE[e.status] ?? 'neutral' };
 }
 
 /** Situação de cada destinatário, com a data, como a aba Destinatários do app do ODSign. */
@@ -94,23 +93,69 @@ function ProofBadge({ proof }: { proof: Proof | null }) {
   return proof.status === 'failed' ? <Badge tone="danger">Falhou</Badge> : <Badge tone="warning">Pendente</Badge>;
 }
 
+const eventKey = (ev: AuditEvent) => String(ev.id ?? `${ev.action}-${ev.createdAt}`);
+/** Colunas do evento em texto, na ordem da tabela (cópia e CSV). */
+const eventCells = (ev: AuditEvent) => [
+  ev.createdAt ? dateTime(ev.createdAt) : '', ev.actionLabel ?? ev.action ?? '', ev.description ?? '', ev.actorName ?? '', ev.actorEmail ?? '',
+  SOURCE_LABEL[ev.source ?? ''] ?? ev.source ?? '', ev.ip ?? '',
+];
+/** Célula de CSV (`;`, como a exportação de envelopes), sem abrir fórmula na planilha. */
+const csvCell = (value: string) => {
+  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  return /[";\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+};
+
 function HistoryTab({ e }: { e: EnvelopeDetail }) {
+  const toast = useToast();
   const events = useQuery({
     queryKey: ['odsign', 'events', e.id],
     queryFn: ({ signal }) => api.get<{ items: AuditEvent[] }>(`/odsign/envelopes/${e.id}/events`, undefined, { signal }),
   });
+  const rows = events.data?.items ?? [];
+  const [selected, setSelected] = useState<string[]>([]);
+  // A trilha de auditoria não muda pelo Orvya: em lote, os eventos escolhidos são copiados ou exportados.
+  const chosen = rows.filter((ev) => selected.includes(eventKey(ev)));
+  const copyEvents = () => void copyText(
+    chosen.map((ev) => eventCells(ev).filter(Boolean).join(' · ')).join('\n'), toast, chosen.length === 1 ? 'Evento copiado.' : `${chosen.length} eventos copiados.`,
+  );
+  const exportEvents = () => {
+    const header = ['Data e hora', 'Ação', 'Atividade', 'Usuário', 'E-mail', 'Origem', 'IP'];
+    const csv = `﻿${[header, ...chosen.map(eventCells)].map((cells) => cells.map(csvCell).join(';')).join('\r\n')}`;
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `historico-envelope-${e.odsignId}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    toast.success('CSV baixado.');
+  };
   return (
     <div className="flex flex-col gap-3">
       <p className="m-0 text-sm text-muted-foreground">Trilha de auditoria do ODSign: cada ação no envelope, com data, hora, origem e IP. É o mesmo log da trilha de assinaturas do documento assinado.</p>
+      <BulkBar
+        count={chosen.length}
+        onClear={() => setSelected([])}
+        actions={[
+          { label: 'Copiar eventos', icon: <Icon name="content_copy" />, onClick: copyEvents },
+          { label: 'Exportar CSV', icon: <Icon name="download" />, onClick: exportEvents },
+        ]}
+      />
       <Table<AuditEvent>
         caption="Histórico do envelope"
-        rows={events.data?.items ?? []}
-        rowKey={(ev) => String(ev.id ?? `${ev.action}-${ev.createdAt}`)}
+        rows={rows}
+        rowKey={eventKey}
+        getRowLabel={(ev) => [ev.createdAt ? dateTime(ev.createdAt) : '', ev.actionLabel ?? ev.action ?? 'evento'].filter(Boolean).join(' · ')}
+        selectable={!events.isLoading && rows.length > 0}
+        selected={selected}
+        onSelectedChange={setSelected}
         loading={events.isLoading}
         error={events.isError ? <ErrorCard error={events.error} onRetry={() => events.refetch()} /> : undefined}
         columns={[
           { key: 'at', header: 'Data e hora', width: COLUMN_WIDTH.dateTime, render: (ev) => <DateTimeCell value={ev.createdAt} /> },
-          { key: 'action', header: 'Ação', width: 168, render: (ev) => ev.actionLabel ?? ev.action },
+          // Ação mais estreita: a caixa de seleção não pode tirar espaço da Atividade.
+          { key: 'action', header: 'Ação', width: 128, render: (ev) => ev.actionLabel ?? ev.action },
           { key: 'description', header: 'Atividade', render: (ev) => ev.description },
           { key: 'actor', header: 'Usuário', width: COLUMN_WIDTH.person, render: (ev) => <span className="flex flex-col"><span>{ev.actorName}</span>{ev.actorEmail && <span className="text-xs text-muted-foreground">{ev.actorEmail}</span>}</span> },
           { key: 'source', header: 'Origem e IP', width: 168, hideBelow: 'lg', render: (ev) => <span className="flex flex-col"><span>{SOURCE_LABEL[ev.source ?? ''] ?? ev.source}</span>{ev.ip && <span className="text-xs text-muted-foreground tabular-nums">{ev.ip}</span>}</span> },

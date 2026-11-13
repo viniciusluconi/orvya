@@ -3,11 +3,13 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Autocomplete, Banner, Button, COLUMN_WIDTH, EmptyState, Icon, IconButton, MultiSelectFilter, PageHeader, Pagination, RowMenu,
-  SearchField, SecondarySidebar, Select, Spinner, Sub, Table, TableCount, Tooltip, useToast, type AcOption, type TabItem,
+  SearchField, SecondarySidebar, Select, Spinner, Sub, TableCount, Tooltip, useToast, type AcOption, type TabItem,
 } from '@orvya/ui';
+import { BulkTable } from '@/components/BulkTable';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
+import { collectCursorResults } from '@/lib/bulkSelection';
 import { suggest } from '@/lib/lookups';
 import { useDebounced } from '@/lib/useDebounced';
 import { usePagedQuery } from '@/lib/usePagedQuery';
@@ -104,10 +106,14 @@ export default function EnvelopesPage() {
         subtitle="Envelopes de assinatura eletrônica da conta ODSign do escritório."
         actions={
           <>
-            <Button variant="outline" icon={<Icon name="refresh" />} loading={sync.isPending} onClick={() => sync.mutate()}>Atualizar</Button>
-            <Button variant="outline" icon={<Icon name="download" />} onClick={() => toast.promise(api.download('/odsign/envelopes/export', filters, 'envelopes.csv'), { loading: 'Gerando o CSV…', success: 'CSV baixado.' }).catch(() => undefined)}>
-              Exportar CSV
-            </Button>
+            {/* Só ícone, como a engrenagem das configurações; o nome fica na dica e no leitor de tela. */}
+            <IconButton label="Atualizar" variant="outline" icon={<Icon name="refresh" />} loading={sync.isPending} onClick={() => sync.mutate()} />
+            <IconButton
+              label="Exportar CSV"
+              variant="outline"
+              icon={<Icon name="download" />}
+              onClick={() => toast.promise(api.download('/odsign/envelopes/export', filters, 'envelopes.csv'), { loading: 'Gerando o CSV…', success: 'CSV baixado.' }).catch(() => undefined)}
+            />
             {connection.data?.canManage && (
               <IconButton label="Configurações do ODSign" variant="outline" onClick={() => navigate('/app/odsign/settings')}><Icon name="settings" /></IconButton>
             )}
@@ -156,10 +162,17 @@ export default function EnvelopesPage() {
           {total} {total === 1 ? 'envelope' : 'envelopes'}
           {connection.data?.lastSyncAt && <span className="text-muted-foreground"> · conferido no ODSign {relative(connection.data.lastSyncAt)}</span>}
         </TableCount>
-        <Table<EnvelopeItem>
+        <BulkTable<EnvelopeItem>
           caption={folderLabel}
           rows={rows}
           rowKey={(e) => e.id}
+          // Caixa de seleção em cada linha e as ações em lote; trocar de pasta ou de filtro limpa a seleção.
+          getRowLabel={(e) => e.subject}
+          bulkActions={actions.bulk}
+          selectionScope={{ folder, q: dq, period, sender, statuses, contactId: contact?.id, matterId: matter?.id }}
+          selectionTotal={total}
+          loadAll={(signal) => collectCursorResults((cursor) => api.get<{ items: EnvelopeItem[]; nextCursor: string | null }>('/odsign/envelopes', { ...filters, cursor, limit: 100 }, { signal }), signal)}
+          onBulkComplete={() => qc.invalidateQueries({ queryKey: ODSIGN_KEY })}
           loading={list.isLoading}
           refreshing={list.isFetching && !list.isLoading}
           error={list.isError ? <ErrorCard error={list.error} onRetry={() => list.refetch()} /> : undefined}

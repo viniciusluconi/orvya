@@ -1,11 +1,13 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import { Banner, Button, COLUMN_WIDTH, EmptyState, Icon, Sub, Table } from '@orvya/ui';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Banner, Button, COLUMN_WIDTH, EmptyState, Icon, Sub } from '@orvya/ui';
+import { BulkTable } from '@/components/BulkTable';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
-import { envelopePath, useOdsignConnection, type EnvelopeItem } from './api';
+import { envelopePath, ODSIGN_KEY, useOdsignConnection, type EnvelopeItem } from './api';
 import { DateTimeCell, StatusCell } from './parts';
+import { useEnvelopeActions } from './useEnvelopeActions';
 
 /**
  * Aba Assinaturas do contato: envelopes do ODSign vinculados a ele (como contato do envelope ou de um destinatário),
@@ -13,6 +15,7 @@ import { DateTimeCell, StatusCell } from './parts';
  */
 export function ContactSignaturesTab({ contactId }: { contactId: string }) {
   const navigate = useNavigate();
+  const qc = useQueryClient();
   const perms = usePerms();
   const connection = useOdsignConnection();
   const list = useQuery({
@@ -20,6 +23,7 @@ export function ContactSignaturesTab({ contactId }: { contactId: string }) {
     queryFn: ({ signal }) => api.get<{ items: EnvelopeItem[]; total: number }>('/odsign/envelopes', { contactId, period: 'all', limit: 100 }, { signal }),
   });
   const connected = !!connection.data?.connected;
+  const actions = useEnvelopeActions({ connected });
   const send = (
     <Button icon={<Icon name="send" />} disabled={!connected || perms.readOnly} title={!connected ? 'Conecte a conta ODSign do escritório' : undefined} onClick={() => navigate(`/app/odsign/new?contato=${encodeURIComponent(contactId)}`)}>
       Enviar para assinatura
@@ -36,10 +40,15 @@ export function ContactSignaturesTab({ contactId }: { contactId: string }) {
           {connection.data?.canManage ? <>Conecte em <Link to="/app/odsign/settings">ODSign › Configurações</Link> para enviar documentos para assinatura.</> : 'Peça a um administrador do escritório para conectar a conta ODSign.'}
         </Banner>
       )}
-      <Table<EnvelopeItem>
+      <BulkTable<EnvelopeItem>
         caption="Envelopes do contato"
         rows={list.data?.items ?? []}
         rowKey={(e) => e.id}
+        // As mesmas ações em lote da lista do ODSign.
+        getRowLabel={(e) => e.subject}
+        bulkActions={actions.bulk}
+        selectionScope={contactId}
+        onBulkComplete={() => qc.invalidateQueries({ queryKey: ODSIGN_KEY })}
         loading={list.isLoading}
         error={list.isError ? <ErrorCard error={list.error} onRetry={() => list.refetch()} /> : undefined}
         onRowClick={(e) => navigate(envelopePath(e.id))}
@@ -52,6 +61,7 @@ export function ContactSignaturesTab({ contactId }: { contactId: string }) {
         ]}
         empty={<EmptyState compact illustration="documents" title="Nenhum envelope vinculado" description="Os documentos enviados para assinatura com este contato aparecem aqui." action={connected ? send : undefined} />}
       />
+      {actions.dialogs}
     </div>
   );
 }

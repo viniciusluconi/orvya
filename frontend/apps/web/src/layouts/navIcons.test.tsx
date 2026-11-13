@@ -1,6 +1,7 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Icon, ICONS, MATERIAL_SYMBOLS_FILLED } from '@orvya/ui';
+import { OdsignSymbol } from '@/modules/odsign/OdsignSymbol';
 import { APP_NAV_ICONS, navIcon } from './navIcons';
 import { ADMIN_NAV } from './superAdminNav';
 
@@ -24,6 +25,17 @@ describe('ícones do menu lateral', () => {
     const { container } = render(<>{ADMIN_NAV.map(({ to, icon }) => <span key={to}>{icon}</span>)}</>);
     const symbols = [...container.querySelectorAll<HTMLElement>('[data-symbol]')].map((element) => element.dataset.symbol);
     expect(new Set(symbols).size).toBe(symbols.length);
+  });
+
+  it('o ODSign usa o símbolo da marca no ultramar oficial, sem levar o filled do item ativo para o HTML', () => {
+    const { container } = render(<>{navIcon(<OdsignSymbol />, true)}{navIcon(<OdsignSymbol />, false)}</>);
+    const symbols = [...container.querySelectorAll<HTMLElement>('[data-symbol="odsign"]')];
+    expect(symbols).toHaveLength(2);
+    for (const symbol of symbols) {
+      expect([...symbol.classList]).toEqual(expect.arrayContaining(['app-icon', 'text-odsign']));
+      expect(symbol.hasAttribute('filled')).toBe(false);
+      expect(symbol.querySelector('svg')?.getAttribute('fill')).toBe('currentColor');
+    }
   });
 
   it('mantém outros conteúdos intactos', () => {

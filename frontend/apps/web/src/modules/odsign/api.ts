@@ -145,7 +145,8 @@ export interface AuditEvent {
   createdAt: string | null;
 }
 
-export type FolderCounts = Record<Folder, number>;
+/** Contadores das pastas e `unseen`: avisos de envelopes (concluído, recusado, anulado, expirado) que a pessoa não abriu. */
+export type FolderCounts = Record<Folder, number> & { unseen?: number };
 
 /** Destinatário montado na tela de envio (o mesmo formato que a API do Orvya valida). */
 export interface RecipientDraft {

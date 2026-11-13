@@ -377,6 +377,65 @@ class OdsignTest extends TestCase
         $this->assertSame('ODSIGN', OdsignEnvelope::admin()->where('tenantId', $o['tenant']->id)->where('odsignId', $outside['id'])->value('origin'));
     }
 
+    /** Processa o último webhook recebido com o evento, como o job da fila faria. */
+    private function processLast(string $tenantId, string $event): void
+    {
+        $evt = WebhookEvent::admin()->where('provider', 'ODSIGN')->where('tenantId', $tenantId)->where('eventType', $event)->orderByDesc('receivedAt')->firstOrFail();
+        $this->assertSame('PROCESSED', app(OdsignWebhooksService::class)->process($evt->id));
+    }
+
+    public function test_avisa_todo_o_escritorio_uma_vez_e_conta_os_nao_vistos_ate_abrir_o_envelope(): void
+    {
+        $o = $this->connected();
+        $tenantId = $o['tenant']->id;
+        $colleague = $this->addMember($tenantId, 'AUTONOMOUS_LAWYER');
+        $optedOut = $this->addMember($tenantId, 'COLLABORATOR');
+        $optedOut['client']->put('/me/preferences', ['notificationPrefs' => ['inApp' => ['odsign' => false]]])->assertOk();
+        $url = $o['client']->get('/odsign/connection')->json('webhookUrl');
+        $now = static fn () => gmdate('Y-m-d\TH:i:s+00:00');
+        $users = fn (string $id) => Alert::admin()->where('tenantId', $tenantId)->where('link', "/app/odsign/envelopes/$id")->orderBy('userId')->pluck('userId')->all();
+        $everyone = collect([$o['user']->id, $colleague['user']->id])->sort()->values()->all();
+
+        // Criado direto no app do ODSign (sem autor no Orvya): a importação não avisa.
+        $outside = $this->fake->seed(['subject' => 'Criado no app '.self::uid()]);
+        $o['client']->post('/odsign/sync')->assertOk()->assertJsonPath('imported', 1);
+        $id = OdsignEnvelope::admin()->where('tenantId', $tenantId)->where('odsignId', $outside['id'])->value('id');
+        $this->assertSame([], $users($id));
+
+        // Concluído: todos os usuários ativos são avisados (menos quem desligou), uma vez, mesmo com a conferência repetindo.
+        $this->fake->complete($outside['id']);
+        $this->webhook($url, ['event' => 'envelope.completed', 'sent_at' => $now(), 'envelope' => ['id' => $outside['id'], 'status' => 'completed', 'completed_at' => $now()], 'recipient' => null])->assertOk();
+        $this->processLast($tenantId, 'envelope.completed');
+        $o['client']->post('/odsign/sync')->assertOk();
+        $this->assertSame($everyone, $users($id));
+        $this->assertStringStartsWith('Envelope concluído: Criado no app', Alert::admin()->where('userId', $colleague['user']->id)->where('link', "/app/odsign/envelopes/$id")->value('title'));
+
+        // Contador do menu: não vistos de cada pessoa, até ela abrir o envelope.
+        $colleague['client']->get('/odsign/envelopes/counts')->assertOk()->assertJsonPath('unseen', 1);
+        $colleague['client']->get("/odsign/envelopes/$id")->assertOk();
+        $colleague['client']->get('/odsign/envelopes/counts')->assertOk()->assertJsonPath('unseen', 0);
+        $o['client']->get('/odsign/envelopes/counts')->assertOk()->assertJsonPath('unseen', 1);
+
+        // Anulado pelo webhook, com o motivo no aviso.
+        $created = $this->create($o['client'], $this->envelopePayload())->assertCreated();
+        $voided = $created->json('id');
+        $this->fake->envelopes[$created->json('odsignId')] = array_replace($this->fake->envelopes[$created->json('odsignId')], ['status' => 'voided', 'status_label' => 'Anulado', 'void_reason' => 'Documento errado', 'voided_at' => $now(), 'updated_at' => $now()]);
+        $this->webhook($url, ['event' => 'envelope.voided', 'sent_at' => $now(), 'envelope' => ['id' => $created->json('odsignId'), 'status' => 'voided'], 'recipient' => null])->assertOk();
+        $this->processLast($tenantId, 'envelope.voided');
+        $this->assertSame($everyone, $users($voided));
+        $this->assertSame('Motivo da anulação: Documento errado', Alert::admin()->where('userId', $colleague['user']->id)->where('link', "/app/odsign/envelopes/$voided")->value('body'));
+
+        // Expirado sem webhook: a conferência periódica vê a mudança e avisa.
+        $expiring = $this->fake->seed(['subject' => 'Prazo '.self::uid()]);
+        $o['client']->post('/odsign/sync')->assertOk();
+        $expired = OdsignEnvelope::admin()->where('tenantId', $tenantId)->where('odsignId', $expiring['id'])->value('id');
+        $this->fake->envelopes[$expiring['id']] = array_replace($this->fake->envelopes[$expiring['id']], ['status' => 'expired', 'status_label' => 'Expirado', 'updated_at' => $now()]);
+        $o['client']->post('/odsign/sync')->assertOk();
+        $this->assertSame($everyone, $users($expired));
+        $colleague['client']->get('/odsign/envelopes/counts')->assertOk()->assertJsonPath('unseen', 2);
+        $this->assertSame(0, Alert::admin()->where('userId', $optedOut['user']->id)->count());
+    }
+
     public function test_webhook_sem_segredo_cadastrado_e_escritorio_desconhecido(): void
     {
         $o = $this->createTenantWithOwner();

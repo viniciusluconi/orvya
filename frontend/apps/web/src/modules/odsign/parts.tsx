@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  Autocomplete, Banner, Button, Field, FormStack, Icon, Modal, ProgressBar, RadioGroup, Switch, Textarea, useToast, type AcOption,
+  Autocomplete, Badge, Banner, Button, Field, FormStack, Icon, Modal, ProgressBar, RadioGroup, Switch, Textarea, useToast, type AcOption,
 } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { suggest } from '@/lib/lookups';
 import { date, time } from '@/lib/format';
 import type { EnvelopeDetail, EnvelopeItem, EnvelopeStatus } from './api';
 import { ODSIGN_KEY } from './api';
-import { STATUS_ICON, STATUS_ICON_CLASS, STATUS_LABEL, VOID_REASONS } from './labels';
+import { STATUS_ICON, STATUS_LABEL, STATUS_TONE, VOID_REASONS } from './labels';
 
 export const inProgress = (status: EnvelopeStatus) => status === 'sent' || status === 'delivered';
 
@@ -18,7 +18,10 @@ export function waitingText(e: Pick<EnvelopeItem, 'waitingFor'>) {
   return e.waitingFor ? `Aguardando ${e.waitingFor}` : 'Aguardando os destinatários';
 }
 
-/** Estado do envelope: em curso, barra de progresso e quem está na vez; nos demais, ícone e rótulo. */
+/**
+ * Estado do envelope: em curso, barra de progresso e quem está na vez; nos demais, o selo do estado no fundo suave do
+ * status, com o ícone preenchido na cor do rótulo (Concluído em verde, Rascunho em cinza, como o app do ODSign).
+ */
 export function StatusCell({ e }: { e: Pick<EnvelopeItem, 'status' | 'statusLabel' | 'progress' | 'waitingFor'> }) {
   if (inProgress(e.status)) {
     const label = waitingText(e);
@@ -32,15 +35,11 @@ export function StatusCell({ e }: { e: Pick<EnvelopeItem, 'status' | 'statusLabe
     );
   }
   const label = e.statusLabel || STATUS_LABEL[e.status] || e.status;
-  // Concluído e recusado com o ícone preenchido (status), como o app do ODSign; os demais, contornados.
-  if (e.status === 'completed') return <span className="inline-flex items-center gap-2"><Icon name="check_circle" filled className="text-success" aria-hidden />{label}</span>;
-  if (e.status === 'declined') return <span className="inline-flex items-center gap-2"><Icon name="cancel" filled className="text-destructive" aria-hidden />{label}</span>;
-  const icon = STATUS_ICON[e.status];
   return (
-    <span className="inline-flex items-center gap-2">
-      {icon && <Icon name={icon} className={STATUS_ICON_CLASS[e.status]} aria-hidden />}
+    <Badge tone={STATUS_TONE[e.status] ?? 'neutral'} className="pl-1.5">
+      <Icon name={STATUS_ICON[e.status] ?? 'info'} filled aria-hidden />
       {label}
-    </span>
+    </Badge>
   );
 }
 

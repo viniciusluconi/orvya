@@ -30,6 +30,21 @@ function Step({ n, children }: { n: number; children: ReactNode }) {
 
 /** ODSign › Configurações: conexão da conta do escritório (administradores), webhook e preferências da integração. */
 export default function OdsignSettingsPage() {
+  const connection = useOdsignConnection();
+  return (
+    <>
+      <PageHeader
+        title="Configurações do ODSign"
+        subtitle={connection.data?.canManage === false ? undefined : 'Conecte a conta ODSign do escritório para enviar documentos para assinatura e receber os eventos em tempo real.'}
+        back={<BackLink to="/app/odsign" label="ODSign" />}
+      />
+      <OdsignSettings />
+    </>
+  );
+}
+
+/** Conta, webhook e preferências do ODSign, sem cabeçalho: na página do módulo e em Configurações › Integrações. */
+export function OdsignSettings() {
   const toast = useToast();
   const confirm = useConfirm();
   const navigate = useNavigate();
@@ -84,16 +99,12 @@ export default function OdsignSettingsPage() {
   if (connection.isLoading) return <Spinner />;
   if (connection.isError || !connection.data) return <ErrorCard error={connection.error} onRetry={() => connection.refetch()} />;
   const c = connection.data;
-  const back = <BackLink to="/app/odsign" label="ODSign" />;
 
   if (!c.canManage) {
     return (
-      <>
-        <PageHeader title="Configurações do ODSign" back={back} />
-        <Banner tone="info" title="Só administradores do escritório configuram a integração">
-          {c.connected ? 'A conta ODSign do escritório está conectada.' : 'Peça a um administrador para conectar a conta ODSign do escritório.'}
-        </Banner>
-      </>
+      <Banner tone="info" title="Só administradores do escritório configuram a integração">
+        {c.connected ? 'A conta ODSign do escritório está conectada.' : 'Peça a um administrador para conectar a conta ODSign do escritório.'}
+      </Banner>
     );
   }
 
@@ -102,8 +113,6 @@ export default function OdsignSettingsPage() {
     : c.status === 'INVALID' ? <Badge tone="danger">Token recusado pelo ODSign</Badge> : <Badge tone="success">Conectada</Badge>;
 
   return (
-    <>
-      <PageHeader title="Configurações do ODSign" subtitle="Conecte a conta ODSign do escritório para enviar documentos para assinatura e receber os eventos em tempo real." back={back} />
       <div className="flex max-w-[960px] flex-col gap-6">
         <Card title="Conta ODSign" icon={<Icon name="key" size="lg" />} action={status}>
           <FormStack>
@@ -213,6 +222,5 @@ export default function OdsignSettingsPage() {
           </Card>
         )}
       </div>
-    </>
   );
 }

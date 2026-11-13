@@ -25,6 +25,7 @@ const PAGES: Record<string, string> = {
   'dashboards/overview': 'Visão geral', 'dashboards/activities': 'Atividades',
   'dashboards/financial': 'Financeiro', 'lawsuit-search/results': 'Resultados de buscas',
   'odsign/new': 'Configurar envelope', 'odsign/settings': 'Configurações', 'odsign/envelopes': 'Envelopes',
+  'integrations/odsign': 'ODSign', 'integrations/cobrancas': 'Cobranças', 'integrations/agenda': 'Agenda no calendário', 'integrations/google': 'Conta Google',
 };
 const TABS: Record<string, string> = {
   data: 'Dados', contacts: 'Contatos', activities: 'Atividades', documents: 'Documentos', financial: 'Financeiro',

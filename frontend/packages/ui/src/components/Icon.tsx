@@ -69,6 +69,7 @@ export const ICONS = {
   edit: 'edit',
   edit_document: 'edit_document',
   error: 'error',
+  fact_check: 'fact_check',
   event_available: 'event_available',
   filter_alt: 'filter_alt',
   filter_alt_off: 'filter_alt_off',

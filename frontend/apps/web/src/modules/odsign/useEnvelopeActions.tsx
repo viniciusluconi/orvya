@@ -4,10 +4,18 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Icon, useToast, type IconName, type MenuItem } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
+import type { RecordBulkAction } from '@/components/BulkTable';
 import { downloadEnvelopeFile, envelopePath, ODSIGN_KEY, type EnvelopeDetail, type EnvelopeItem } from './api';
+import { BulkLinkModal, BulkVoidModal, type BulkLinkValue, type BulkPrompt } from './BulkDialogs';
 import { inProgress, LinkModal, openInOdsign, VoidModal } from './parts';
 
 const appUrl = (e: EnvelopeItem) => (e as Partial<EnvelopeDetail>).appUrl ?? `https://app.odsign.com.br/envelopes/${encodeURIComponent(e.odsignId)}`;
+
+let promptSeq = 0;
+/** Abre o modal da ação em lote e espera a resposta (`null` quando a pessoa cancela). */
+const ask = <V,>(set: (prompt: BulkPrompt<V> | null) => void, count: number) =>
+  new Promise<V | null>((resolve) => set({ id: ++promptSeq, count, finish: (value) => { set(null); resolve(value); } }));
+const needsPrompt = () => Promise.reject(new Error('Ação em lote sem os dados pedidos no modal.'));
 
 export interface PrimaryAction {
   label: string;
@@ -27,6 +35,8 @@ export function useEnvelopeActions({ connected, onChanged }: { connected: boolea
   const perms = usePerms();
   const [voiding, setVoiding] = useState<EnvelopeItem | null>(null);
   const [linking, setLinking] = useState<EnvelopeDetail | null>(null);
+  const [bulkVoid, setBulkVoid] = useState<BulkPrompt<string> | null>(null);
+  const [bulkLink, setBulkLink] = useState<BulkPrompt<BulkLinkValue> | null>(null);
   const writable = connected && !perms.readOnly;
 
   const refresh = (data?: EnvelopeDetail) => {
@@ -104,12 +114,42 @@ export function useEnvelopeActions({ connected, onChanged }: { connected: boolea
     { label: 'Anular', icon: <Icon name="block" />, danger: true, onClick: () => setVoiding(e), hidden: !writable || !(inProgress(e.status) || e.status === 'correct') },
   ];
 
+  /**
+   * Ações em lote das listas de envelopes: as mesmas do menu de cada linha, com as mesmas condições (o envelope que não
+   * se aplica fica selecionado e é ignorado). Anular e vincular pedem o motivo ou o vínculo uma vez, para todos.
+   */
+  const bulk: RecordBulkAction<EnvelopeItem>[] = [
+    { label: 'Enviar rascunhos', when: (e) => writable && e.status === 'created', run: (e) => api.post(`/odsign/envelopes/${e.id}/send`) },
+    { label: 'Reenviar convites', when: (e) => writable && inProgress(e.status), run: (e) => api.post(`/odsign/envelopes/${e.id}/resend`) },
+    { label: 'Baixar documentos assinados', when: (e) => connected && e.status === 'completed', concurrency: 1, run: (e) => downloadEnvelopeFile(e.id, 'signed') },
+    {
+      label: 'Salvar nos documentos do Orvya', when: (e) => writable && e.status === 'completed' && !e.signedDocumentId,
+      run: (e) => api.post(`/odsign/envelopes/${e.id}/archive`, {}),
+    },
+    {
+      label: 'Vincular contato ou processo', when: () => !perms.readOnly, run: needsPrompt,
+      prepare: async (rows) => {
+        const links = await ask(setBulkLink, rows.length);
+        return links ? (e) => api.patch(`/odsign/envelopes/${e.id}`, links) : null;
+      },
+    },
+    {
+      label: 'Anular envelopes', danger: true, confirmInPrepare: true, when: (e) => writable && (inProgress(e.status) || e.status === 'correct'), run: needsPrompt,
+      prepare: async (rows) => {
+        const reason = await ask(setBulkVoid, rows.length);
+        return reason ? (e) => api.post(`/odsign/envelopes/${e.id}/void`, { reason }) : null;
+      },
+    },
+  ];
+
   const dialogs: ReactNode = (
     <>
       <VoidModal envelope={voiding} onClose={() => setVoiding(null)} onVoided={(data) => refresh(data)} />
       <LinkModal envelope={linking} onClose={() => setLinking(null)} onSaved={(data) => refresh(data)} />
+      <BulkVoidModal prompt={bulkVoid} />
+      <BulkLinkModal prompt={bulkLink} />
     </>
   );
 
-  return { primary, menu, dialogs, resend, send, download, archive, copy, openLink, void: setVoiding };
+  return { primary, menu, bulk, dialogs, resend, send, download, archive, copy, openLink, void: setVoiding };
 }

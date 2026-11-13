@@ -9,11 +9,14 @@ use App\Core\Errors\Errors;
 use App\Core\Http\Http;
 use App\Core\Http\UploadFile;
 use App\Core\Services\AuditService;
+use App\Core\Services\EventsService;
 use App\Core\Services\StorageService;
 use App\Core\Support\Js;
+use App\Models\Alert;
 use App\Models\Contact;
 use App\Models\Document;
 use App\Models\Matter;
+use App\Models\Membership;
 use App\Models\OdsignConnection;
 use App\Models\OdsignEnvelope;
 use App\Models\User;
@@ -45,6 +48,14 @@ class OdsignEnvelopesService
 
     /** Sobreposição da conferência incremental, para alterações gravadas no mesmo instante da anterior. */
     private const SYNC_OVERLAP_MINUTES = 10;
+
+    /** Situações avisadas a todo o escritório (preferência `odsign`), com o início do título do aviso. */
+    private const STATUS_NOTICE = [
+        'completed' => 'Envelope concluído', 'declined' => 'Envelope recusado', 'voided' => 'Envelope anulado', 'expired' => 'Envelope expirado',
+    ];
+
+    /** Avisos dos envelopes apontam para os detalhes; o contador do menu conta os não lidos com este início de link. */
+    private const NOTICE_LINK = '/app/odsign/envelopes/';
 
     private const DOWNLOAD_SUFFIX = [
         'signed' => ['-assinado.pdf', Http::PDF], 'original' => ['-original.pdf', Http::PDF], 'final' => ['-final.pdf', Http::PDF],
@@ -241,6 +252,10 @@ class OdsignEnvelopesService
                 return 'kept';
             }
             OdsignEnvelope::query()->where('id', $existing->id)->update($columns + ['updatedAt' => Carbon::now()]);
+            // Mudança vista só pela conferência (webhook perdido ou não configurado): avisa como o webhook avisaria.
+            if (($columns['status'] ?? null) !== $existing->status && ($fresh = OdsignEnvelope::query()->find($existing->id))) {
+                $this->noticeStatusChange($fresh, $existing->status);
+            }
 
             return 'updated';
         }
@@ -405,6 +420,8 @@ class OdsignEnvelopesService
             'completed' => $base()->where('status', 'completed')->count(),
             'expiring' => $base()->whereIn('status', OdsignCatalog::IN_PROGRESS)->whereNotNull('expiresAt')->whereBetween('expiresAt', [$now, $now->copy()->addDays(7)])->count(),
             'closed' => $base()->whereIn('status', OdsignCatalog::CLOSED)->count(),
+            // Contador do menu: avisos de envelopes (concluído, recusado…) que a pessoa ainda não abriu.
+            'unseen' => Ctx::userId() ? Alert::query()->where('userId', Ctx::userId())->whereNull('readAt')->where('link', 'like', self::NOTICE_LINK.'%')->count() : 0,
         ];
     }
 
@@ -548,18 +565,40 @@ class OdsignEnvelopesService
         $e = $this->find($id);
         $connection = $this->connections->connection();
         if (! $connection) {
+            $this->markSeen($e);
+
             return $this->view($e, true, 'A conta ODSign foi desconectada: estes são os dados da última sincronização.');
         }
         try {
+            $before = $e->status;
             $detail = $this->connections->call($connection, static fn (OdsignClient $c) => $c->getEnvelope($e->odsignId));
             $e = $this->upsertDetail($detail);
+            $this->noticeStatusChange($e, $before);
         } catch (AppError $error) {
             $reason = $error->errorCode === 'ODSIGN_NOT_FOUND' ? 'O envelope não foi encontrado na conta ODSign conectada.' : $error->getMessage();
+            $this->markSeen($e);
 
             return $this->view($e, true, $reason);
         }
+        $this->markSeen($e);
 
         return $this->view($e);
+    }
+
+    /**
+     * Abrir os detalhes conta como ver os avisos do envelope: os não lidos de quem abriu viram lidos, e o contador do
+     * menu e o sino se atualizam pelo evento em tempo real.
+     */
+    private function markSeen(OdsignEnvelope $e): void
+    {
+        $userId = Ctx::userId();
+        if (! $userId) {
+            return;
+        }
+        $read = Alert::query()->where('userId', $userId)->whereNull('readAt')->where('link', self::NOTICE_LINK.$e->id)->update(['readAt' => Carbon::now()]);
+        if ($read > 0) {
+            app(EventsService::class)->publish($userId, 'alert.read', []);
+        }
     }
 
     // ---------- Criação ----------
@@ -968,7 +1007,7 @@ class OdsignEnvelopesService
 
     /**
      * Processa um evento recebido: atualiza o envelope pelo detalhe do ODSign (a ordem de chegada não é garantida, e o
-     * detalhe é sempre o estado atual) e, na conclusão ou na recusa, avisa quem criou o envelope pelo Orvya. Na
+     * detalhe é sempre o estado atual) e, na conclusão, recusa, anulação ou expiração, avisa todo o escritório. Na
      * conclusão, arquiva o PDF assinado quando o envelope tem contato ou processo e o arquivamento está ligado.
      */
     public function handleEvent(string $event, string $odsignId): string
@@ -990,8 +1029,11 @@ class OdsignEnvelopesService
         $justCompleted = $e->status === 'completed' && $known?->status !== 'completed';
         if ($event === 'envelope.completed' || $justCompleted) {
             $this->afterCompleted($e, $connection);
-        } elseif ($event === 'envelope.declined' && $e->createdById) {
-            $this->notify($e, 'Envelope recusado: '.$e->subject, $this->declineReason($e));
+        } elseif ($event === 'envelope.declined' || $event === 'envelope.voided') {
+            // A situação pode já ter sido gravada na chegada do webhook (applyWebhookStatus): aqui o evento é que decide.
+            $this->notifyAll($e, $event === 'envelope.declined' ? 'declined' : 'voided');
+        } else {
+            $this->noticeStatusChange($e, $known?->status);
         }
 
         return 'PROCESSED';
@@ -1022,15 +1064,52 @@ class OdsignEnvelopesService
                 $body = 'Não foi possível guardar o documento assinado nos documentos do Orvya ('.($error instanceof AppError ? $error->getMessage() : 'falha temporária').'). Use "Salvar nos documentos" no envelope.';
             }
         }
-        if ($e->createdById) {
-            $this->notify($e, 'Envelope concluído: '.$e->subject, $body);
+        $this->notifyAll($e, 'completed', $body);
+    }
+
+    /** Mudança de situação vista pela conferência ou pela abertura dos detalhes: avisa as situações finais (não a importação). */
+    private function noticeStatusChange(OdsignEnvelope $e, ?string $before): void
+    {
+        if ($before !== null && $before !== $e->status && isset(self::STATUS_NOTICE[$e->status])) {
+            $this->notifyAll($e, $e->status);
         }
     }
 
-    private function notify(OdsignEnvelope $e, string $title, ?string $body): void
+    private function noticeBody(OdsignEnvelope $e, string $status): ?string
     {
+        $reason = is_array($e->detail) ? ($e->detail['void_reason'] ?? null) : null;
+
+        return match ($status) {
+            'completed' => 'O documento assinado está pronto para baixar.',
+            'declined' => $this->declineReason($e) ?? 'Um destinatário recusou o envelope.',
+            'voided' => Js::truthy($reason) ? "Motivo da anulação: $reason" : 'O envelope foi anulado e os links de assinatura deixaram de funcionar.',
+            'expired' => 'O prazo do envelope terminou antes de todos concluírem.',
+            default => null,
+        };
+    }
+
+    /**
+     * Avisa todos os usuários ativos do escritório, e não só quem enviou (categoria Documentos, preferência `odsign`, que
+     * vem ligada). Um aviso por envelope e situação: o webhook repetido, a conferência e a abertura dos detalhes não
+     * avisam de novo.
+     */
+    private function notifyAll(OdsignEnvelope $e, string $status, ?string $body = null): void
+    {
+        $prefix = self::STATUS_NOTICE[$status] ?? null;
+        if ($prefix === null) {
+            return;
+        }
         try {
-            app(AlertsService::class)->notify($e->createdById, ['category' => 'DOCUMENT', 'title' => mb_substr($title, 0, 200), 'body' => $body, 'link' => "/app/odsign/envelopes/{$e->id}"]);
+            $tenantId = $e->tenantId ?? Ctx::tenantId();
+            $link = self::NOTICE_LINK.$e->id;
+            if (Alert::admin()->where('tenantId', $tenantId)->where('link', $link)->where('title', 'like', "$prefix:%")->exists()) {
+                return;
+            }
+            $users = Membership::admin()->where('tenantId', $tenantId)->where('status', 'ACTIVE')->where('isCustomerPortal', false)->pluck('userId')->all();
+            app(AlertsService::class)->notify($users, [
+                'tenantId' => $tenantId, 'category' => 'DOCUMENT', 'title' => mb_substr("$prefix: {$e->subject}", 0, 200),
+                'body' => $body ?? $this->noticeBody($e, $status), 'link' => $link, 'prefKey' => 'odsign',
+            ]);
         } catch (Throwable $error) {
             Log::warning("[ODSign] Aviso do envelope {$e->id} não criado: {$error->getMessage()}");
         }
