@@ -64,6 +64,25 @@ class AlertsService
         return $this->createNotifications($userIds, $input, $connection, $afterCommit);
     }
 
+    /**
+     * Destinatários que não desligaram `$prefKey` na área de notificações (Meu perfil › Notificações), para os avisos
+     * gravados em lote, fora de `notify`.
+     *
+     * @param  list<string>  $userIds
+     * @return list<string>
+     */
+    public static function withInApp(array $userIds, string $prefKey): array
+    {
+        if ($userIds === []) {
+            return [];
+        }
+        $off = UserPreference::admin()->whereIn('userId', $userIds)->get(['userId', 'notificationPrefs'])
+            ->reject(static fn (UserPreference $p) => NotificationPrefs::inAppEnabled($p->notificationPrefs, $prefKey))
+            ->pluck('userId')->flip();
+
+        return array_values(array_filter($userIds, static fn ($id) => ! isset($off[$id])));
+    }
+
     /** @param list<string>|string $userIds @param array<string, mixed> $input */
     public function notify(array|string $userIds, array $input): int
     {

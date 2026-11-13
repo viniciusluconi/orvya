@@ -154,7 +154,10 @@ class ActivityJobsService
                     'title' => 'Tarefas atrasadas',
                     'body' => $n === 1 ? 'Você possui 1 atividade atrasada.' : "Você possui $n atividades atrasadas.",
                     'link' => '/app/calendar?status=OVERDUE&view=list',
-                    'prefKey' => 'tasks',
+                    // Preferência própria (Meu perfil › Notificações › Tarefas atrasadas), e não a de tarefas delegadas.
+                    // O e-mail só sai para quem escolheu recebê-lo (NotificationPrefs::EMAIL_OPT_IN_KEYS).
+                    'prefKey' => 'overdueTasks',
+                    'email' => true,
                 ]);
                 $notified++;
             }

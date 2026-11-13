@@ -44,6 +44,7 @@ use App\Models\TeamMember;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Modules\Activities\ActivityUtils;
+use App\Modules\Alerts\AlertsService;
 use App\Modules\Publications\PublicationLink;
 use App\Modules\Tenants\PlanLimitsService;
 use Closure;
@@ -561,7 +562,7 @@ class MattersService
         if ($status === 'CLOSED') {
             $honoraries = Honorary::query()->where('matterId', $id)->where('alertOnClose', true)->whereNull('deletedAt')->get();
             if ($honoraries->isNotEmpty()) {
-                $this->createAlerts(array_values(array_unique($honoraries->pluck('responsibleId')->all())), ['category' => 'FINANCIAL', 'title' => "Processo encerrado: {$m->title}", 'body' => 'Há honorário com % no êxito a ser cobrado.', 'link' => "/app/matters/$id"], $m);
+                $this->createAlerts(array_values(array_unique($honoraries->pluck('responsibleId')->all())), ['category' => 'FINANCIAL', 'title' => "Processo encerrado: {$m->title}", 'body' => 'Há honorário com % no êxito a ser cobrado.', 'link' => "/app/matters/$id", 'prefKey' => 'financial'], $m);
             }
         }
 
@@ -879,7 +880,7 @@ class MattersService
      * atividade ou honorário não ganha acesso ao processo restrito, e o título iria no aviso.
      *
      * @param  list<string>  $candidates
-     * @param  array{category: string, title: string, body?: ?string, link?: ?string, important?: bool}  $a
+     * @param  array{category: string, title: string, body?: ?string, link?: ?string, important?: bool, prefKey?: string}  $a  `prefKey`: preferência de Meu perfil › Notificações que pode desligar o aviso
      */
     public function createAlerts(array $candidates, array $a, mixed $matter): void
     {
@@ -897,6 +898,9 @@ class MattersService
             if (Permissions::canViewMatter(MemberCtx::from($member, isset($inTeam[$member->userId]) ? [$teamId] : []), $matter)) {
                 $userIds[] = $member->userId;
             }
+        }
+        if (Js::truthy($a['prefKey'] ?? null)) {
+            $userIds = AlertsService::withInApp($userIds, $a['prefKey']);
         }
         if ($userIds === []) {
             return;

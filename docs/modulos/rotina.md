@@ -98,7 +98,9 @@ Situação conferida em 10/11/2026. Resolvido e retirado desta lista: os relató
 
 Corrigidos com aprovação em 10/11/2026 (§11 da revisão funcional): comentário com menção em registro (categoria `TASK`, comentário e avisos no mesmo commit), encaixe automático em "A Fazer" em `POST /activities` sem os campos de kanban, `dueDate` da audiência e do evento criados ao tratar publicação (com migration para as antigas) e a tela de integrações pedindo contas a quem não tem acesso financeiro.
 
-Nenhuma pendência aberta neste módulo.
+Em 13/11/2026, a partir dos artigos da central de ajuda, as preferências de Meu perfil › Notificações passaram a valer: **Tarefas atrasadas** tem chave própria (`overdueTasks`, antes o aviso diário seguia `tasks`) e o e-mail do resumo só sai para quem escolhe (`NotificationPrefs::EMAIL_OPT_IN_KEYS`, como `movements`); **Financeiro** (`financial`) desliga os avisos de fatura vencida (`BillsService`) e de honorário de êxito a cobrar no encerramento do processo (`MattersService::createAlerts`, novo `prefKey`), pelo filtro `AlertsService::withInApp` dos avisos gravados em lote; o aviso do certificado da Efí, marcado como importante, continua chegando aos administradores; **Comentários nas atividades** ganhou a opção na tela (a chave `comments` já era respeitada). A opção "Processos baixados na justiça" (`archived`) saiu da tela: não existe aviso de processo baixado.
+
+- **Aviso de processo baixado (13/11/2026, para decisão).** *Comportamento atual:* não há detecção de baixa ou arquivamento definitivo nos andamentos; a preferência `archived` existia só na tela e foi retirada. *Próximo passo:* o responsável decide se vale criar o aviso (regra de quais movimentos contam como baixa, por tribunal) e, com ele, devolver a opção.
 
 ## Arquivos fora do escopo
 

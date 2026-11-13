@@ -23,6 +23,7 @@ use App\Models\Honorary;
 use App\Models\Membership;
 use App\Models\OfficeBillingSettings;
 use App\Models\Tenant;
+use App\Modules\Alerts\AlertsService;
 use App\Modules\Billing\BillingUtil;
 use Collator;
 use DateTimeInterface;
@@ -528,6 +529,8 @@ class BillsService
                 Ctx::runAsTenant($tenantId, function () use ($tenantId, $bills) {
                     Bill::query()->whereIn('id', $bills->pluck('id')->all())->where('status', 'OPEN')->update(['status' => 'OVERDUE']);
                     $users = Membership::admin()->where('tenantId', $tenantId)->where('status', 'ACTIVE')->where('canAccessFinancial', true)->where('isCustomerPortal', false)->pluck('userId')->all();
+                    // Quem desligou "Financeiro" em Meu perfil › Notificações não recebe o aviso de fatura vencida.
+                    $users = AlertsService::withInApp($users, 'financial');
                     if ($users === []) {
                         return;
                     }

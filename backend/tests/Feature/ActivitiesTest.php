@@ -411,6 +411,27 @@ class ActivitiesTest extends TestCase
         $this->assertSame('Você foi envolvido em uma atividade', $b->get('/alerts')->json('items.0.title'));
     }
 
+    public function test_tarefas_atrasadas_seguem_a_propria_preferencia_e_o_email_e_opcional(): void
+    {
+        ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $jobs = $this->jobs();
+        $c->post('/activities', $this->catalogTitle($c, 'TASK', 'Atrasada') + ['taskListId' => $this->defaultList($c), 'responsibleId' => $user->id, 'dueDate' => $this->addDays($this->spToday(), -2)])->assertStatus(201);
+        $alerts = static fn () => Alert::admin()->where('tenantId', $tenant->id)->where('userId', $user->id)->where('title', 'Tarefas atrasadas')->count();
+        $mails = static fn () => OutboundMessage::admin()->where('tenantId', $tenant->id)->where('to', $user->email)->where('template', 'alert.task')->count();
+        $sent = $mails();
+        // Desligar "Tarefas delegadas" não cala o resumo diário, e o e-mail dele só sai para quem escolhe.
+        $c->put('/me/preferences', ['notificationPrefs' => ['inApp' => ['tasks' => false]]])->assertOk();
+        $jobs->runNow('activities.overdue', ['tenantId' => $tenant->id]);
+        $this->assertSame([1, $sent], [$alerts(), $mails()]);
+        $c->put('/me/preferences', ['notificationPrefs' => ['email' => ['overdueTasks' => true]]])->assertOk();
+        $jobs->runNow('activities.overdue', ['tenantId' => $tenant->id]);
+        $this->assertSame([2, $sent + 1], [$alerts(), $mails()]);
+        // "Não receber nem por email nem na área de notificações".
+        $c->put('/me/preferences', ['notificationPrefs' => ['inApp' => ['overdueTasks' => false], 'email' => ['overdueTasks' => false]]])->assertOk();
+        $jobs->runNow('activities.overdue', ['tenantId' => $tenant->id]);
+        $this->assertSame([2, $sent + 1], [$alerts(), $mails()]);
+    }
+
     public function test_crons_atrasadas_alertas_com_relogio_simulado_e_purga(): void
     {
         ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();

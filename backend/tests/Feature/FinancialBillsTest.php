@@ -225,6 +225,9 @@ class FinancialBillsTest extends TestCase
         $s = $this->billable();
         ['user' => $fin] = $this->addMember($s['tenant']->id, 'AUTONOMOUS_LAWYER', ['canAccessFinancial' => true]);
         ['user' => $plain] = $this->addMember($s['tenant']->id, 'AUTONOMOUS_LAWYER');
+        // Com "Financeiro" desligado em Meu perfil › Notificações, o aviso de fatura vencida não chega.
+        ['user' => $quiet, 'client' => $quietClient] = $this->addMember($s['tenant']->id, 'AUTONOMOUS_LAWYER', ['canAccessFinancial' => true]);
+        $quietClient->put('/me/preferences', ['notificationPrefs' => ['inApp' => ['financial' => false]]])->assertOk();
         $bill = $s['client']->post('/financial/bills', ['clientId' => $s['contact']->id, 'honoraryIds' => [$s['hons'][0]['id']], 'dueDate' => BillingUtil::addMonthsIso(self::today(), -1)])->json();
         $notDue = $s['client']->post('/financial/bills', ['clientId' => $s['contact']->id, 'honoraryIds' => [$s['hons'][1]['id']], 'dueDate' => self::today()])->json();
         $result = Ctx::runAsTenant($s['tenant']->id, fn () => app(BillsService::class)->markOverdue());
@@ -239,6 +242,7 @@ class FinancialBillsTest extends TestCase
         $this->assertSame("{$s['contact']->name} — R$\u{00A0}938,50", $alert->body);
         $this->assertSame(1, Alert::admin()->where('userId', $s['user']->id)->where('category', 'FINANCIAL')->count());
         $this->assertSame(0, Alert::admin()->where('userId', $plain->id)->count());
+        $this->assertSame(0, Alert::admin()->where('userId', $quiet->id)->where('category', 'FINANCIAL')->count());
         // Reabrir uma fatura paga com vencimento passado volta para Vencida.
         $s['client']->post("/financial/bills/{$bill['id']}/mark-paid", ['date' => self::today()])->assertJsonPath('status', 'PAID');
         $s['client']->post("/financial/bills/{$bill['id']}/reopen")->assertJsonPath('status', 'OVERDUE');
