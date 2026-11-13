@@ -1,5 +1,43 @@
 # Histórico de versões
 
+## [1.1.3] — 13/11/2026
+
+### Notas da revisão
+
+A versão 1.1.3 traz o Atendimento do suporte do Orvya pelo WhatsApp da plataforma (Cloud API da Meta), em Super Admin › Atendimento. A área reúne conversas, modelos de mensagem e retenção configurável. Um assistente de IA opcional, desligado por padrão, usa a chave de API da Anthropic e tem teto diário de gasto. O perfil Atendimento passa a responder às conversas.
+
+No aplicativo e no Super Admin, os filtros das listagens viram um botão único com etiquetas, e avisos e erros ganham visual padronizado.
+
+Há duas migrations novas. Configure o WhatsApp em Integrações › WhatsApp ou pelas variáveis WHATSAPP_*. Publique o Horizon com a nova fila orvya-support (HORIZON_SUPPORT_PROCESSES) e atualize a configuração do nginx.
+
+### Alterações realizadas
+
+- Novo Atendimento em Super Admin › Atendimento, para o suporte do Orvya responder pelo WhatsApp da plataforma (Cloud API da Meta), com conversas, nova conversa, envio de mídia, emojis, respostas rápidas e modelos de mensagem
+- Item Atendimento no menu do Super Admin com o contador das conversas que pedem a equipe
+- Nova integração WhatsApp em Integrações › WhatsApp, com conexão do número, recebimento de mensagens pela Meta, criação e sincronização de modelos e situação no resumo de integrações
+- Assistente de IA opcional no Atendimento, desligado por padrão, que usa só a chave de API da Anthropic, com escolha de modelo e esforço, instruções próprias e teto diário de gasto em dólar
+- Confirmação de identidade no Atendimento por código de 6 dígitos enviado ao e-mail da conta antes de mostrar dados da conta
+- Ações do assistente confirmadas pela pessoa com botões: reenvio de convite, segunda via de fatura e registro de pedidos para a equipe com protocolo enviado por e-mail
+- Passagem da conversa para a equipe quando a pessoa pede, quando a IA falha ou quando o teto do dia é atingido, com resposta automática e aviso à equipe por e-mail
+- Descarte da resposta da IA quando a equipe assume a conversa enquanto ela escreve, e limite de respostas por hora em cada conversa
+- Lembrete único após 30 minutos sem resposta da pessoa, encerramento automático do atendimento parado e pedido de nota de 1 a 5
+- Ocultação automática de CPF, CNPJ, códigos, links pessoais e tokens nas respostas do assistente
+- Painel do assistente com custo estimado, gasto do dia, atendimentos resolvidos sem a equipe, reaberturas e média das notas dos últimos 30 dias
+- Geração da referência do produto usada pelo assistente em Revisões por IA, a partir do código do repositório
+- Comando de avaliação do assistente com casos de teste, critérios objetivos e nota de um modelo juiz, sem entrar no gasto do dia
+- Nova permissão de resposta no Atendimento para Super Admin e para o perfil Atendimento, que passa a responder às conversas
+- Retenção configurável das conversas do Atendimento em Super Admin › Configurações
+- Novos e-mails do código de identidade, do protocolo do pedido e do aviso de nova mensagem à equipe
+- Aceite de números de outros países no Atendimento, com o formato do WhatsApp para celulares brasileiros
+- Tabelas do Atendimento e do WhatsApp restritas à plataforma e fechadas para os escritórios
+- Fila própria orvya-support no Horizon para as respostas do assistente, sem atrasar e-mails e rotinas, com pausa da manutenção e reprocessamento de falhas em todas as filas
+- Unificação dos filtros das listagens em um botão único com etiquetas no aplicativo e no Super Admin
+- Padronização de avisos e estados de erro nos layouts, nas páginas públicas e nas telas de falha
+- Isolamento das cores oficiais do Pix e das bandeiras de cartão, e uso da cor da identidade no resumo de cobranças
+- Ajustes em componentes compartilhados de filtros, navegação por período e popovers, e na configuração do nginx
+- Registro das notas da versão 1.1.2 no CHANGELOG e documentação do atendimento pelo WhatsApp, do Super Admin e da matriz de cobertura
+- Atualização dos testes automatizados do Atendimento, do assistente, da integração WhatsApp, das permissões e do Super Admin
+
 ## [1.1.2] — 12/11/2026
 
 ### Notas da revisão
