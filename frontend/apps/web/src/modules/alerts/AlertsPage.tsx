@@ -7,7 +7,7 @@ import { ErrorCard } from '@/components/ErrorCard';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { usePagedQuery } from '@/lib/usePagedQuery';
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, useState } from 'react';
 import { ALERT_CATEGORY_LABEL, type AlertCategory } from '@orvya/shared';
 import { Checkbox, Icon, Button, Counter, EmptyState, IconButton, PageHeader, Pagination, Segmented, Skeleton, Tabs, useToast } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
@@ -20,6 +20,7 @@ import { useAlertCounts } from './useAlertCounts';
 import { HearingSuggestions } from './HearingSuggestions';
 import { formatAlertText } from './alertPresentation';
 import { AlertContext } from './AlertContext';
+import { ALERT_ICON } from './alertIcons';
 
 type TabKey = 'IMPORTANT' | 'ALL' | AlertCategory;
 type ReadStatus = 'UNREAD' | 'READ';
@@ -30,17 +31,6 @@ const emptyTitle = (tab: TabKey, status: ReadStatus) => {
   return `Nenhuma notificação ${STATUS_LABEL[status]}${tab === 'ALL' ? '' : ' nesta categoria'}`;
 };
 
-const ICON: Record<AlertCategory, ReactNode> = {
-  PUBLICATION: <Icon name="description" size="md" />,
-  MOVEMENT: <Icon name="trending_up" size="md" />,
-  LAWSUIT: <Icon name="folder" size="md" />,
-  TASK: <Icon name="checklist" size="md" />,
-  CALENDAR: <Icon name="calendar_month" size="md" />,
-  FINANCIAL: <Icon name="paid" size="md" />,
-  CUSTOMER_PORTAL: <Icon name="group" size="md" />,
-  INTEGRATION: <Icon name="power" size="md" />,
-  OTHER: <Icon name="notifications" size="md" />,
-};
 const ORDER: AlertCategory[] = ['PUBLICATION', 'MOVEMENT', 'LAWSUIT', 'TASK', 'CALENDAR', 'FINANCIAL', 'CUSTOMER_PORTAL', 'INTEGRATION', 'OTHER'];
 
 /** Notificações (doc 01 §3.18): abas por categoria, marcar como lida/importante, atualização em tempo real (SSE). */
@@ -131,7 +121,7 @@ export default function AlertsPage() {
               <li key={a.id} data-unread={!a.readAt || undefined} className={cn('group/alert flex min-h-[var(--size-table-row-h)] min-w-0 items-start gap-3 border-b border-border px-[var(--size-list-inset)] py-3 hover:bg-list-hover max-sm:px-3', !a.readAt && 'bg-list-selected')}>
                 <div className="pt-2"><Checkbox aria-label={`Selecionar ${a.title}`} checked={selection.selected.includes(a.id)} disabled={selection.busy} onCheckedChange={checked => selection.toggle(a, checked === true)} /></div>
                 {/* Ícone só decorativo (a categoria aparece no texto): no celular sai para o texto ganhar largura. */}
-                <span className="inline-flex size-9 flex-none items-center justify-center rounded-full bg-muted text-muted-foreground group-data-[unread]/alert:bg-accent group-data-[unread]/alert:text-primary-text max-sm:hidden" aria-hidden>{ICON[a.category] ?? ICON.OTHER}</span>
+                <span className="inline-flex size-9 flex-none items-center justify-center rounded-full bg-muted text-muted-foreground group-data-[unread]/alert:bg-accent group-data-[unread]/alert:text-primary-text max-sm:hidden" aria-hidden><Icon name={ALERT_ICON[a.category] ?? ALERT_ICON.OTHER} size="md" /></span>
                 <div className="min-w-0 flex-1">
                 <ShadButton variant="ghost" className="h-auto w-full min-w-0 flex-1 flex-col items-stretch justify-start gap-1 px-1 py-0 text-left whitespace-normal hover:bg-transparent" onClick={() => openAlert(a)}>
                   <span className="inline-flex min-w-0 flex-wrap items-center gap-2 text-sm [overflow-wrap:anywhere] text-foreground group-data-[unread]/alert:font-semibold">

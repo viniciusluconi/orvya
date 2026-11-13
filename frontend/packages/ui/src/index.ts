@@ -10,6 +10,8 @@ export * from './components/Autocomplete';
 export * from './components/SearchableSelect';
 export * from './components/Chips';
 export * from './components/Modal';
+// Tempos e curvas das gavetas da direita, para outros painéis que deslizam no mesmo ritmo (o painel do sino).
+export { DRAWER_SLIDE } from './components/drawer-slide';
 export * from './components/Feedback';
 export * from './components/Tooltip';
 export * from './components/Layout';
