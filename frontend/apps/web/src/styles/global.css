@@ -196,11 +196,11 @@
 [data-sonner-toast][data-type='loading'] { --toast-type-bg: var(--identity-graphite); }
 [data-sonner-toaster] [data-sonner-toast]:is([data-type='success'], [data-type='error'], [data-type='warning'], [data-type='info'], [data-type='loading']) {
   --normal-bg: var(--toast-type-bg);
-  --normal-bg-hover: color-mix(in oklab, var(--toast-type-bg), black 15%);
+  --normal-bg-hover: color-mix(in oklab, var(--toast-type-bg), var(--modal-overlay) 15%);
   --normal-border: var(--toast-type-bg);
-  --normal-border-hover: color-mix(in oklab, var(--toast-type-bg), black 15%);
-  --normal-text: white;
-  & [data-description] { color: white; }
+  --normal-border-hover: color-mix(in oklab, var(--toast-type-bg), var(--modal-overlay) 15%);
+  --normal-text: var(--identity-primary-foreground);
+  & [data-description] { color: var(--identity-primary-foreground); }
 }
 /* Sobre modais e drawers (o Radix desliga os cliques fora da camada aberta), os avisos continuam clicáveis. */
 [data-sonner-toaster] [data-sonner-toast] { pointer-events: auto; box-shadow: none !important; }
@@ -211,7 +211,7 @@
 #root .bn-button:hover,
 #root .bn-pricing-intro::after,
 #root .bn-plan-card { box-shadow: none; }
-[data-sonner-toaster] [data-sonner-toast][data-type='loading'] [data-icon] { color: white; }
+[data-sonner-toaster] [data-sonner-toast][data-type='loading'] [data-icon] { color: var(--identity-primary-foreground); }
 /* Botão de fechar à direita, centralizado na altura do toast; o texto reserva espaço para ele. */
 [data-sonner-toaster] [data-sonner-toast][data-styled='true']:has([data-close-button]) { padding-inline-end: 3rem; }
 [data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-close-button][data-close-button] {
@@ -236,7 +236,7 @@
   --tw-ring-offset-shadow: 0 0 transparent !important;
 }
 
-/* Listes de champs : recherche fixe, lignes séparées et sélection bleue. */
+/* Listas de opções dos campos: busca fixa, linhas separadas e seleção em azul. */
 [data-field-options] { border-radius: 0; padding: 0; }
 .field-options-search { padding: 5px; background: var(--popover); }
 .field-options-search input {

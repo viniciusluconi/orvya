@@ -291,7 +291,9 @@
   --button-primary-hover: var(--primary-hover);
   --button-primary-active: var(--primary-active);
   /* Sobreposição dos modais, diálogos e painéis: preto puro (o `black` do Tailwind aponta para o Marinho). */
-  --modal-overlay: #000000;
+  --modal-overlay: var(--identity-overlay);
+  /* Menus e painéis de filtro flutuantes: a mesma sombra curta nos dois temas, no preto do véu dos modais. */
+  --menu-shadow: drop-shadow(0 0 1px color-mix(in srgb, var(--modal-overlay) 25%, transparent)) drop-shadow(0 2px 5px color-mix(in srgb, var(--modal-overlay) 14%, transparent));
   --primary-soft: var(--identity-primary-soft);
   --primary-soft-foreground: var(--identity-primary-soft-foreground);
   --primary-soft-border: var(--identity-primary-soft-border);
@@ -322,7 +324,7 @@
   --warning-soft: var(--identity-warning-soft);
   --warning-soft-foreground: var(--identity-warning-text);
   /* Estrela de prioridade das atividades: dourado vivo. */
-  --priority-gold: #F5B000;
+  --priority-gold: var(--identity-priority-gold);
   --destructive: var(--identity-danger);
   --destructive-soft: var(--identity-danger-soft);
   --destructive-soft-foreground: var(--identity-danger-text);
@@ -362,6 +364,10 @@
      hover e no item ativo (no lugar da Bruma dos demais itens). */
   --odsign: var(--identity-odsign);
   --odsign-soft: var(--identity-odsign-soft);
+  /* Atendimento (Super Admin): conversa no estilo do WhatsApp para computador, fundo liso e balões claros. */
+  --chat-wallpaper: var(--identity-chat-wallpaper);
+  --chat-outgoing: var(--identity-chat-outgoing);
+  --chat-incoming: var(--card);
 }
 
 @theme inline {
@@ -473,6 +479,9 @@
   --color-sidebar-ring: var(--sidebar-ring);
   --color-odsign: var(--odsign);
   --color-odsign-soft: var(--odsign-soft);
+  --color-chat-wallpaper: var(--chat-wallpaper);
+  --color-chat-outgoing: var(--chat-outgoing);
+  --color-chat-incoming: var(--chat-incoming);
   --color-sa-sidebar: var(--sa-sidebar);
   --color-sa-sidebar-foreground: var(--sa-sidebar-foreground);
   --color-sa-sidebar-muted: var(--sa-sidebar-muted);
@@ -565,7 +574,7 @@
   --warning: var(--identity-amber-300);
   --warning-soft: color-mix(in srgb, var(--identity-warning) 26%, var(--card));
   --warning-soft-foreground: var(--identity-amber-200);
-  --priority-gold: #FFC21A;
+  --priority-gold: var(--identity-priority-gold-dark);
   --destructive: var(--identity-red-300);
   --destructive-soft: color-mix(in srgb, var(--identity-danger) 26%, var(--card));
   --destructive-soft-foreground: var(--identity-red-200);
@@ -598,6 +607,9 @@
   /* O ultramar puro some no Marinho (2,2:1): clareado com branco, o símbolo passa de 5:1; o fundo é o ultramar a 28%. */
   --odsign: color-mix(in srgb, var(--identity-odsign) 55%, oklch(1 0 0));
   --odsign-soft: color-mix(in srgb, var(--identity-odsign) 28%, var(--sidebar));
+  --chat-wallpaper: color-mix(in srgb, var(--identity-navy) 82%, oklch(0 0 0));
+  --chat-outgoing: color-mix(in srgb, var(--identity-success) 32%, var(--card));
+  --chat-incoming: var(--card);
 }
 
 /*

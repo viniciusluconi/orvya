@@ -164,7 +164,8 @@ export function Popover({
           matchWidth && 'w-(--radix-popover-trigger-width) min-w-(--radix-popover-trigger-width)',
           className,
           variant === 'search' && 'rounded-none [&>[data-slot=command]]:rounded-none',
-          variant === 'filter' && 'overflow-visible rounded-none ring-0 shadow-none [filter:drop-shadow(0_0_1px_rgb(0_0_0/25%))_drop-shadow(0_2px_5px_rgb(0_0_0/14%))]',
+          // Mesma sombra dos menus (`--menu-shadow`), que contorna também a seta do painel.
+          variant === 'filter' && 'overflow-visible rounded-none ring-0 shadow-none [filter:var(--menu-shadow)]',
         )}
         // Combobox e listas mantêm o foco no campo; diálogos (`trapFocus`) usam o ciclo de foco compartilhado.
         onOpenAutoFocus={(event) => { event.preventDefault(); initialFocus?.current?.focus({ preventScroll: true }); }}
@@ -389,17 +390,17 @@ export function activeFilters(groups: FilterGroup[], value: Record<string, strin
 
 /**
  * Etiquetas removíveis dos filtros aplicados, abaixo da barra de busca (logo abaixo de uma `Toolbar`, use
- * `className="-mt-2 mb-4"`). `children` acrescenta etiquetas de filtros que não estão no painel (ex.: o escritório
- * escolhido em outra tela), no mesmo formato (`Chip filter`).
+ * `className="-mt-2 mb-4"`). `children` acrescenta etiquetas de filtros que não são grupos do painel (pessoa,
+ * escritório, período), no mesmo formato (`Chip filter`); sem `groups`, só as de `children` aparecem.
  */
-export function FilterChips({ groups, value, onRemove, className, children }: { groups: FilterGroup[]; value: Record<string, string | undefined>; onRemove: (key: string) => void; className?: string; children?: ReactNode }) {
+export function FilterChips({ groups = [], value = {}, onRemove, className, children }: { groups?: FilterGroup[]; value?: Record<string, string | undefined>; onRemove?: (key: string) => void; className?: string; children?: ReactNode }) {
   const active = activeFilters(groups, value);
   const extra = Array.isArray(children) ? children.some(Boolean) : !!children;
   if (!active.length && !extra) return null;
   return (
     <div data-slot="filter-chips" className={cn('flex flex-wrap gap-2', className)}>
       {children}
-      {active.map((filter) => <Chip key={filter.key} filter onRemove={() => onRemove(filter.key)}>{filter.label}</Chip>)}
+      {active.map((filter) => <Chip key={filter.key} filter onRemove={onRemove ? () => onRemove(filter.key) : undefined}>{filter.label}</Chip>)}
     </div>
   );
 }
@@ -414,24 +415,32 @@ export interface FilterButtonProps {
   /** Grupos do painel padrão (escolha única ou várias), aplicados juntos em "Aplicar". */
   groups?: FilterGroup[];
   value?: Record<string, string | undefined>;
-  /** Recebe todos os grupos de uma vez, ao clicar em Aplicar. */
+  /** Recebe os grupos e os campos de uma vez, ao clicar em Aplicar. */
   onApply?: (next: Record<string, string>) => void;
-  /** Painel próprio (ex.: período, pessoas), no lugar dos grupos: normalmente um `FilterPanel`; `close` fecha o popover. */
+  /**
+   * Campos próprios do painel padrão (pessoa, escritório, período), abaixo dos grupos e no mesmo rascunho: `set` muda o
+   * rascunho e tudo vale junto em "Aplicar". As chaves desses campos vão em `fieldKeys`.
+   */
+  fields?: (draft: Record<string, string>, set: (patch: Record<string, string>) => void) => ReactNode;
+  /** Chaves usadas por `fields`: entram no rascunho e, preenchidas, contam no "Filtrar (n)". */
+  fieldKeys?: readonly string[];
+  /** Painel próprio, no lugar do padrão: normalmente um `FilterPanel`; `close` fecha o popover. */
   children?: (close: () => void) => ReactNode;
-  /** Filtros aplicados no painel próprio, para o "Filtrar (n)" (com `groups`, a contagem é automática). */
+  /** Filtros aplicados, para o "Filtrar (n)"; sem `count`, a contagem vem dos grupos e dos `fieldKeys` preenchidos. */
   count?: number;
 }
 
 /**
- * Filtros de uma página reunidos num só botão: abre o painel (`FilterPanel`) com os grupos e aplica tudo junto em
- * "Aplicar"; "Cancelar" descarta o rascunho. O foco fica preso no painel e volta ao botão ao fechar.
+ * Filtros de uma página reunidos num só botão: abre o painel (`FilterPanel`) com os grupos e os campos próprios e aplica
+ * tudo junto em "Aplicar"; "Cancelar" descarta o rascunho. O foco fica preso no painel e volta ao botão ao fechar.
  */
-export function FilterButton({ label = 'Filtrar', title, className, panelClassName, groups, value = {}, onApply, children, count }: FilterButtonProps) {
+export function FilterButton({ label = 'Filtrar', title, className, panelClassName, groups, value = {}, onApply, fields, fieldKeys = [], children, count }: FilterButtonProps) {
   const anchor = useRef<HTMLButtonElement>(null);
   const id = useId();
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
-  const applied = groups ? activeFilters(groups, value).length : (count ?? 0);
+  const standard = !!groups || !!fields;
+  const applied = count ?? (standard ? activeFilters(groups ?? [], value).length + fieldKeys.filter((key) => !!value[key]).length : 0);
   return (
     <>
       <FilterTrigger
@@ -444,49 +453,59 @@ export function FilterButton({ label = 'Filtrar', title, className, panelClassNa
         onClick={() => setOpen((current) => !current)}
       />
       <Popover variant="filter" anchor={anchor} id={id} open={open} onClose={close} trapFocus role="dialog" label={title ?? label} className={panelClassName}>
-        {groups
-          ? <FilterGroupsPanel groups={groups} value={value} onCancel={close} onApply={(next) => { onApply?.(next); close(); }} />
+        {standard
+          ? <FilterGroupsPanel groups={groups ?? []} value={value} fields={fields} fieldKeys={fieldKeys} onCancel={close} onApply={(next) => { onApply?.(next); close(); }} />
           : children?.(close)}
       </Popover>
     </>
   );
 }
 
-function FilterGroupsPanel({ groups, value, onCancel, onApply }: { groups: FilterGroup[]; value: Record<string, string | undefined>; onCancel: () => void; onApply: (next: Record<string, string>) => void }) {
-  const [draft, setDraft] = useState<Record<string, string>>(() => Object.fromEntries(groups.map((group) => [group.key, value[group.key] ?? ''])));
-  const set = (key: string, next: string) => setDraft((current) => ({ ...current, [key]: next }));
+function FilterGroupsPanel({ groups, value, fields, fieldKeys, onCancel, onApply }: {
+  groups: FilterGroup[];
+  value: Record<string, string | undefined>;
+  fields?: FilterButtonProps['fields'];
+  fieldKeys: readonly string[];
+  onCancel: () => void;
+  onApply: (next: Record<string, string>) => void;
+}) {
+  const [draft, setDraft] = useState<Record<string, string>>(() => Object.fromEntries([...groups.map((group) => group.key), ...fieldKeys].map((key) => [key, value[key] ?? ''])));
+  const set = (patch: Record<string, string>) => setDraft((current) => ({ ...current, ...patch }));
   return (
     <FilterPanel onCancel={onCancel} onApply={() => onApply(draft)}>
-      {groups.map((group) => {
-        if (group.multiple) {
-          const chosen = (draft[group.key] ?? '').split(',').filter(Boolean);
-          return (
-            <FilterSection
-              key={group.key}
-              title={group.title}
-              action={chosen.length ? <Button type="button" variant="link" size="sm" onClick={() => set(group.key, '')}>Limpar</Button> : undefined}
-            >
-              <div role="group" aria-label={group.title} className="flex max-h-60 flex-col gap-2 overflow-y-auto">
-                {group.options.map((option) => (
-                  <Checkbox
-                    key={option.value}
-                    label={describeOption(option)}
-                    checked={chosen.includes(option.value)}
-                    onCheckedChange={(checked) => set(group.key, (checked === true ? [...chosen, option.value] : chosen.filter((item) => item !== option.value)).join(','))}
-                  />
-                ))}
-              </div>
-            </FilterSection>
-          );
-        }
-        const options = group.options.some((option) => option.value === '') ? group.options : [{ value: '', label: group.allLabel ?? 'Todos' }, ...group.options];
-        return (
-          <FilterSection key={group.key} title={group.title}>
-            <RadioGroup ariaLabel={group.title} vertical value={draft[group.key] ?? ''} options={options.map((option) => ({ value: option.value, label: describeOption(option) }))} onChange={(next) => set(group.key, next)} />
-          </FilterSection>
-        );
-      })}
+      {groups.map((group) => <FilterGroupSection key={group.key} group={group} value={draft[group.key] ?? ''} onChange={(next) => set({ [group.key]: next })} />)}
+      {fields?.(draft, set)}
     </FilterPanel>
+  );
+}
+
+/** Um grupo do painel de filtros: rádios (escolha única, com a opção que limpa o grupo) ou caixas (várias, separadas por vírgula). */
+export function FilterGroupSection({ group, value, onChange }: { group: FilterGroup; value: string; onChange: (next: string) => void }) {
+  if (group.multiple) {
+    const chosen = value.split(',').filter(Boolean);
+    return (
+      <FilterSection
+        title={group.title}
+        action={chosen.length ? <Button type="button" variant="link" size="sm" onClick={() => onChange('')}>Limpar</Button> : undefined}
+      >
+        <div role="group" aria-label={group.title} className="flex max-h-60 flex-col gap-2 overflow-y-auto">
+          {group.options.map((option) => (
+            <Checkbox
+              key={option.value}
+              label={describeOption(option)}
+              checked={chosen.includes(option.value)}
+              onCheckedChange={(checked) => onChange((checked === true ? [...chosen, option.value] : chosen.filter((item) => item !== option.value)).join(','))}
+            />
+          ))}
+        </div>
+      </FilterSection>
+    );
+  }
+  const options = group.options.some((option) => option.value === '') ? group.options : [{ value: '', label: group.allLabel ?? 'Todos' }, ...group.options];
+  return (
+    <FilterSection title={group.title}>
+      <RadioGroup ariaLabel={group.title} vertical value={value} options={options.map((option) => ({ value: option.value, label: describeOption(option) }))} onChange={onChange} />
+    </FilterSection>
   );
 }
 

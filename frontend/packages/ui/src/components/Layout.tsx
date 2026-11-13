@@ -3,6 +3,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@orvya/ui/s
 import { ChevronDownIcon } from '@orvya/ui/icons';
 import { useId, type HTMLAttributes, type ReactNode } from 'react';
 import { StatusDot, type StatusTone } from './Chips';
+import { IconButton } from './Button';
 import { RouteLink } from './RouteLink';
 import { ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon, CircleCheckIcon, InfoIcon, RefreshCwIcon, TriangleAlertIcon } from '@orvya/ui/icons';
 import { cn } from '@orvya/ui/lib/utils';
@@ -223,7 +224,10 @@ export const KpiRow = ({ children, label, className }: { children: ReactNode; la
   return <div data-slot="kpi-row" className={grid}>{children}</div>;
 };
 
-/** Estado vazio educativo: ilustração + título + texto + CTA + "Saiba mais" (doc 02 §4.12). */
+/**
+ * Estado vazio educativo: ilustração + título + texto + CTA + "Saiba mais" (doc 02 §4.12). `level={1}` é a página
+ * inteira (página não encontrada, acesso indisponível): o título vira o `h1` que recebe o foco ao navegar.
+ */
 export function EmptyState({
   title,
   description,
@@ -232,6 +236,7 @@ export function EmptyState({
   illustration = 'empty',
   hideIllustration,
   compact,
+  level = 2,
 }: {
   title: ReactNode;
   description?: ReactNode;
@@ -240,16 +245,24 @@ export function EmptyState({
   illustration?: IllustrationName | null;
   hideIllustration?: boolean;
   compact?: boolean;
+  level?: 1 | 2;
 }) {
   return (
-    <Empty className={cn(compact && "")}>
+    <Empty>
       <EmptyHeader className="max-w-[var(--size-empty-copy-w)]">
+        {/* Grade de 3:2 da identidade: 240×160 nas páginas e 120×80 no modo compacto (abas, cartões e listas). */}
         {!hideIllustration && <EmptyMedia>
           <Illustration name={illustration ?? 'empty'} size={compact ? 80 : 160} />
         </EmptyMedia>}
-        <EmptyTitle role="heading" aria-level={2} className={cn(!compact && "")}>
-          {title}
-        </EmptyTitle>
+        {level === 1 ? (
+          <EmptyTitle>
+            <h1 data-slot="empty-heading" className="m-0 font-heading text-lg font-semibold outline-none">{title}</h1>
+          </EmptyTitle>
+        ) : (
+          <EmptyTitle role="heading" aria-level={2}>
+            {title}
+          </EmptyTitle>
+        )}
         {description && <EmptyDescription>{description}</EmptyDescription>}
       </EmptyHeader>
       {(action || learnMore) && (
@@ -417,34 +430,78 @@ export const Toolbar = ({ children, className, ...props }: HTMLAttributes<HTMLDi
   </div>
 );
 
-/** Falha recuperável. O aplicativo fornece a mensagem, sem acoplar o DS ao cliente HTTP. */
+/**
+ * Navegação de período com setas (mês, semana), a mesma na agenda, no CRM e no financeiro: o período fica entre os
+ * botões só de ícone "Anterior" e "Próximo" (nomes ajustáveis, ex.: "Mês anterior") e é anunciado ao mudar.
+ */
+export function PeriodNav({
+  label,
+  onPrevious,
+  onNext,
+  previousLabel = 'Anterior',
+  nextLabel = 'Próximo',
+  disabled,
+  className,
+}: {
+  label: ReactNode;
+  onPrevious: () => void;
+  onNext: () => void;
+  previousLabel?: string;
+  nextLabel?: string;
+  disabled?: boolean;
+  className?: string;
+}) {
+  return (
+    <div data-slot="period-nav" className={cn('inline-flex max-w-full items-center gap-1', className)}>
+      <IconButton label={previousLabel} disabled={disabled} onClick={onPrevious}><ChevronLeftIcon /></IconButton>
+      <span aria-live="polite" className="min-w-40 text-center text-sm text-foreground tabular-nums">{label}</span>
+      <IconButton label={nextLabel} disabled={disabled} onClick={onNext}><ChevronRightIcon /></IconButton>
+    </div>
+  );
+}
+
+/**
+ * Falha recuperável, a mesma em todas as telas (listas, cartões, modais, gavetas e áreas inteiras, no aplicativo, no
+ * Super Admin e nas telas públicas): aviso no tom de erro com o ícone de status preenchido, o título, o motivo, a
+ * referência para o suporte e "Tentar novamente". O aplicativo fornece a mensagem (o `ErrorCard` traduz os erros da
+ * API), sem acoplar o design system ao cliente HTTP. `actions` acrescenta ações próprias (ex.: "Recarregar aplicativo").
+ */
 export function ErrorState({
   title = 'Não foi possível carregar os dados.',
   description,
+  reference,
   onRetry,
+  actions,
+  className,
 }: {
   title?: string;
   description?: ReactNode;
+  /** Código que o suporte usa para localizar a falha (ex.: o `requestId` da API). */
+  reference?: string | null;
   onRetry?: () => void;
+  actions?: ReactNode;
+  className?: string;
 }) {
   return (
-    <Empty role="alert" className="[overflow-wrap:anywhere]">
-      <EmptyHeader>
-        <EmptyMedia variant="icon" className="text-destructive">
-          <CircleAlertIcon aria-hidden filled />
-        </EmptyMedia>
-        <EmptyTitle className="">{title}</EmptyTitle>
-        {description && <EmptyDescription>{description}</EmptyDescription>}
-      </EmptyHeader>
-      {onRetry && (
-        <EmptyContent>
-          <Button type="button" variant="outline" size="sm" onClick={onRetry}>
-            <RefreshCwIcon aria-hidden />
-            Tentar novamente
-          </Button>
-        </EmptyContent>
-      )}
-    </Empty>
+    <Alert variant="destructive" data-slot="error-state" className={className}>
+      <CircleAlertIcon aria-hidden filled />
+      <AlertTitle className="line-clamp-none">{title}</AlertTitle>
+      <AlertDescription className="[overflow-wrap:anywhere]">
+        {typeof description === 'string' ? <p className="m-0">{description}</p> : description}
+        {reference && <small className="block text-xs">Referência para o suporte: {reference}</small>}
+        {(onRetry || actions) && (
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            {onRetry && (
+              <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+                <RefreshCwIcon aria-hidden />
+                Tentar novamente
+              </Button>
+            )}
+            {actions}
+          </div>
+        )}
+      </AlertDescription>
+    </Alert>
   );
 }
 
@@ -460,6 +517,7 @@ export function ProgressBar({
   className,
   showLabel = false,
   showValue = false,
+  valueText,
 }: {
   value: number;
   label: string;
@@ -469,9 +527,11 @@ export function ProgressBar({
   showLabel?: boolean;
   /** Mostra o percentual arredondado acima da barra, à direita. */
   showValue?: boolean;
+  /** Valor lido pelos leitores de tela no lugar do percentual (ex.: "Etapa 2 de 6: Super Admin"). */
+  valueText?: string;
 }) {
   const percent = Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : 0;
-  const bar = <ProgressBarTrack percent={percent} label={label} tone={tone} className={className} />;
+  const bar = <ProgressBarTrack percent={percent} label={label} tone={tone} className={className} valueText={valueText} />;
   if (!showLabel && !showValue) return bar;
   return (
     <div data-slot="progress-bar" className="min-w-0 flex-1">
@@ -484,7 +544,7 @@ export function ProgressBar({
   );
 }
 
-function ProgressBarTrack({ percent, label, tone, className }: { percent: number; label: string; tone: 'primary' | 'success' | 'warning' | 'danger'; className?: string }) {
+function ProgressBarTrack({ percent, label, tone, className, valueText }: { percent: number; label: string; tone: 'primary' | 'success' | 'warning' | 'danger'; className?: string; valueText?: string }) {
   // O `Progress` do shadcn usa `value` só no indicador; o valor acessível é repassado ao Radix explicitamente.
   return (
     <Progress
@@ -492,6 +552,7 @@ function ProgressBarTrack({ percent, label, tone, className }: { percent: number
       data-tone={tone}
       aria-label={label}
       aria-valuenow={percent}
+      aria-valuetext={valueText}
       className={cn('min-w-0 flex-1', {
         '[&_[data-slot=progress-indicator]]:bg-emerald-600 dark:[&_[data-slot=progress-indicator]]:bg-emerald-400': tone === 'success',
         '[&_[data-slot=progress-indicator]]:bg-amber-500 dark:[&_[data-slot=progress-indicator]]:bg-amber-400': tone === 'warning',
