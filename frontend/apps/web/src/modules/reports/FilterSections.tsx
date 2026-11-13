@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Chip, DateInput, Field, Icon, MultiSelectFilter, Select } from '@orvya/ui';
+import { Badge, Chip, DateInput, Disclosure, Field, MultiSelectFilter, Select } from '@orvya/ui';
 import { date } from '@/lib/format';
 import { matchingPreset, PERIOD_PRESETS, presetRange, type PeriodPreset } from './filterUtils';
 
@@ -19,16 +19,20 @@ export function ReportMultiSelect({ label, value, options, onChange }: {
   </Field>;
 }
 
+/**
+ * Filtros adicionais recolhíveis, no componente compartilhado `Disclosure` (o mesmo das gavetas e formulários do
+ * aplicativo). Fica montado quando recolhido, para os campos guardarem o valor; a contagem mostra os ativos mesmo
+ * fechado.
+ */
 export function MoreFilters({ children, count }: { children: ReactNode; count: number }) {
-  return <details className="group/more rounded-lg border border-border">
-    <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg bg-border px-4 py-3 text-sm font-normal outline-none hover:bg-border focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-      <Icon name="tune" size="sm" />
-      Mais filtros
-      {count > 0 && <span className="rounded-md bg-primary/10 px-2 py-0.5 text-xs text-primary-text">{count} {count === 1 ? 'ativo' : 'ativos'}</span>}
-      <Icon name="keyboard_arrow_down" size="sm" className="ml-auto" />
-    </summary>
-    <div className="border-t border-border p-4"><FilterFields>{children}</FilterFields></div>
-  </details>;
+  return (
+    <Disclosure
+      keepMounted
+      title={<>Mais filtros{count > 0 && <Badge tone="primary" className="ml-1">{count} {count === 1 ? 'ativo' : 'ativos'}</Badge>}</>}
+    >
+      <FilterFields>{children}</FilterFields>
+    </Disclosure>
+  );
 }
 
 export function ReportPeriod({ value, onChange, label = 'Período', hint }: {

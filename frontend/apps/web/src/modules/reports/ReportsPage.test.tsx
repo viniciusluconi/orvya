@@ -143,7 +143,7 @@ it('seleciona e remove opções sem uma segunda confirmação no popover', async
 
 it('indica filtros adicionais ativos mesmo com o grupo recolhido', async () => {
   open(); await screen.findByText('47');
-  const more = screen.getByText('Mais filtros', { selector: 'summary' });
+  const more = screen.getByRole('button', { name: /Mais filtros/ });
   fireEvent.click(more);
   fireEvent.change(screen.getByRole('combobox', { name: 'Prioridade' }), { target: { value: '3' } });
   fireEvent.click(more);
