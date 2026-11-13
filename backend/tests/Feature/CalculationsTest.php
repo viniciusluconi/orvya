@@ -104,6 +104,7 @@ class CalculationsTest extends TestCase
         $this->assertSame(201, $unsaved->getStatusCode());
         $this->assertStringContainsString('application/pdf', $unsaved->headers->get('content-type'));
         $this->assertStringContainsString('filename*=UTF-8', $unsaved->headers->get('content-disposition'));
+        $this->assertStringContainsString('01-10-2026.pdf', $unsaved->headers->get('content-disposition'));
 
         $dup = $c->post("/calculations/$id/duplicate");
         $this->assertSame(201, $dup->status());
@@ -197,6 +198,9 @@ class CalculationsTest extends TestCase
         $this->assertSame(201, $r->status(), $r->getContent());
         $doc = Document::admin()->where('tenantId', $tenantId)->findOrFail($r->json('documentId'));
         $this->assertSame('application/pdf', $doc->mimeType);
+        // Data de atualização no formato brasileiro na descrição e no nome do arquivo (sem a barra, que não vale em arquivo).
+        $this->assertSame('Cálculo integrado - 01/10/2026', $doc->description);
+        $this->assertSame('Cálculo integrado - 01-10-2026.pdf', $doc->fileName);
         $this->assertStringStartsWith("tenants/$tenantId/", $doc->storageKey);
         $this->assertSame((int) $doc->sizeBytes, (int) Tenant::admin()->findOrFail($tenantId)->storageUsedBytes - $before);
         $this->assertSame(404, $this->b['client']->get('/documents/'.$doc->id)->status());

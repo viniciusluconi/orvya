@@ -15,6 +15,7 @@ use App\Core\Shared\Calc\Engine\Dec;
 use App\Core\Shared\Calc\Engine\Types;
 use App\Core\Shared\Calc\Engine\Validate;
 use App\Core\Shared\Calc\Engine\ValidationFailed;
+use App\Core\Shared\Calc\Presentation\Format;
 use App\Core\Shared\Calc\Presentation\Messages;
 use App\Core\Shared\Calc\Presentation\Sheet;
 use App\Core\Support\Js;
@@ -419,8 +420,10 @@ class CalculationsService
             'sheet' => Sheet::buildSheet($response['input'], $response['result'], $response['computedAt']),
             'user' => Ctx::get()->userName ?? 'Usuário',
         ]);
-        $description = Js::truthy($response['input']['description']) ? $response['input']['description'] : 'Calculo';
-        $name = mb_substr(preg_replace('/[^\p{L}\p{N} _-]/u', '', $description), 0, 120).' - '.$response['input']['updateDate'].'.pdf';
+        $description = Js::truthy($response['input']['description']) ? $response['input']['description'] : 'Cálculo';
+        // Data no formato brasileiro, com hífens: a barra não vale em nome de arquivo (ex.: "Cálculo - 01-10-2026.pdf").
+        $date = str_replace('/', '-', Format::formatDate(substr((string) $response['input']['updateDate'], 0, 10)));
+        $name = mb_substr(preg_replace('/[^\p{L}\p{N} _-]/u', '', $description), 0, 120).' - '.$date.'.pdf';
 
         return ['bytes' => $bytes, 'name' => $name];
     }
@@ -454,7 +457,7 @@ class CalculationsService
                 $doc = Document::admin()->create([
                     'tenantId' => $tenantId,
                     'kind' => 'FILE',
-                    'description' => (Js::truthy($row->description) ? $row->description : 'Cálculo de débitos').' - '.Dates::dbDateToKey($row->updateDate),
+                    'description' => (Js::truthy($row->description) ? $row->description : 'Cálculo de débitos').' - '.Format::formatDate(Dates::dbDateToKey($row->updateDate)),
                     'storageKey' => $key,
                     'fileName' => $file['name'],
                     'mimeType' => 'application/pdf',

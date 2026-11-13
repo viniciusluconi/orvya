@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { combineDateTime, date, hhmmToMinutes, isCivilDate, setTimeZone, splitDateTime } from './format';
+import { bytes, combineDateTime, date, hhmmToMinutes, isCivilDate, setTimeZone, splitDateTime } from './format';
 afterEach(() => setTimeZone(null));
 describe('datas civis, instantes e duração', () => {
   it.each(['America/Sao_Paulo', 'America/Manaus', 'Europe/Lisbon'])('preserva o horário civil no roundtrip em %s', (zone) => {
@@ -26,5 +26,14 @@ describe('datas civis, instantes e duração', () => {
     expect(hhmmToMinutes('00:99')).toBeNaN();
     expect(hhmmToMinutes('01:39')).toBe(99);
     expect(() => combineDateTime('31/02/2026', '09:00')).toThrow();
+  });
+});
+
+describe('tamanho de arquivo', () => {
+  it('usa vírgula decimal e não mostra ",0"', () => {
+    expect(bytes(25 * 1024 ** 2)).toBe('25 MB');
+    expect(bytes(2.5 * 1024 ** 2)).toBe('2,5 MB');
+    expect(bytes(1.25 * 1024 ** 3)).toBe('1,3 GB');
+    expect(bytes(1536)).toBe('2 KB');
   });
 });

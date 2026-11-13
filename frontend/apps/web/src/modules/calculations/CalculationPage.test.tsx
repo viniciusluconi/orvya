@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FeedbackProvider } from '@orvya/ui';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import CalculationPage from './CalculationPage';
 
 vi.mock('@/lib/auth', async (original) => ({
@@ -73,5 +73,31 @@ describe('componentes compartilhados do formulário', () => {
     expect((screen.getByRole('button', { name: 'Remover parcela 1' }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Adicionar parcela' }));
     expect((screen.getByRole('button', { name: 'Remover parcela 2' }) as HTMLButtonElement).disabled).toBe(false);
+  });
+});
+
+describe('textos do servidor e datas', () => {
+  it('mostra a cobertura da série em dd/mm/aaaa', async () => {
+    renderPage();
+    const select = await screen.findByLabelText('Índice de correção');
+    await screen.findByRole('option', { name: 'IPCA (IBGE)' });
+    fireEvent.change(select, { target: { value: 'IPCA' } });
+    expect(await screen.findByText('Série disponível até 30/09/2026')).toBeTruthy();
+    expect(screen.queryByText(/2026-09-30/)).toBeNull();
+  });
+
+  it('não repete "Parcela N" quando a mensagem do servidor já começa por ele', async () => {
+    renderPage();
+    vi.spyOn(api, 'post').mockRejectedValue(new ApiError(422, 'CALCULATION_INVALID', 'Confira os dados do cálculo.', {
+      errors: [
+        { code: 'INVALID_ITEM_DATE', seq: 1, message: 'Parcela 1: data inválida (31/02/2026).' },
+        { code: 'INVALID_NUMBER', seq: 12, message: 'Parcela 12 – Valor: valor numérico inválido.' },
+        { code: 'OTHER', seq: 3, message: 'valor fora do intervalo.' },
+      ],
+    }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Salvar rascunho' }));
+    const banner = await screen.findByText(/Parcela 1: data inválida/);
+    expect(banner.textContent).toBe('Parcela 1: data inválida (31/02/2026).\nParcela 12 – Valor: valor numérico inválido.\nParcela 3: valor fora do intervalo.');
+    expect(screen.queryByText(/Parcela 1: Parcela 1/)).toBeNull();
   });
 });

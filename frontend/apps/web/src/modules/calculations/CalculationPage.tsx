@@ -41,6 +41,7 @@ import { INDEX_LABELS } from '@orvya/shared/calc/presentation/messages';
 import { plusMonthsClamped } from '@orvya/shared/calc/engine/local-date';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, ApiError, errorMessage } from '@/lib/api';
+import { date } from '@/lib/format';
 import { suggest } from '@/lib/lookups';
 import { usePerms } from '@/lib/auth';
 import { useEditorGuard } from '@/lib/useEditorGuard';
@@ -194,8 +195,9 @@ export default function CalculationPage() {
         e instanceof ApiError
           ? (e.details?.errors as { message: string; seq?: number }[] | undefined)
           : undefined;
-      // Os erros de cada parcela ficam junto ao formulário; o aviso informa a falha da ação.
-      if (errors?.length) setError(errors.map((e) => `${e.seq ? `Parcela ${e.seq}: ` : ''}${e.message}`).join('\n'));
+      // Os erros de cada parcela ficam junto ao formulário; o aviso informa a falha da ação. A mensagem do servidor já
+      // começa por "Parcela N" quando o erro é de uma parcela: o número só entra quando ela não o traz.
+      if (errors?.length) setError(errors.map((e) => (e.seq && /^Parcela (\d+)/.exec(e.message)?.[1] !== String(e.seq) ? `Parcela ${e.seq}: ${e.message}` : e.message)).join('\n'));
       toast.error(errorMessage(e), { id: toastId });
     } finally {
       setBusy(false);
@@ -338,7 +340,7 @@ function CalculationDataCard({ input, change, matter, onMatterChange, contact, o
       : selected?.available === false
         ? (selected.unavailableReason ?? undefined)
         : selected?.coveredThrough
-          ? `Série disponível até ${selected.coveredThrough}`
+          ? `Série disponível até ${date(selected.coveredThrough)}`
           : 'Série ainda sem cobertura. Consulte a atualização no painel.';
   const indexOptions = INDEX_CODES.map((value) => {
     // Índice sem fonte (IPC-IBGE): indisponível na escolha; um cálculo que já o usa continua exibindo-o.

@@ -98,4 +98,6 @@ export const hhmmToMinutes = (v: string) => {
   const [h, m] = v.split(':').map(Number);
   return h * 60 + m;
 };
-export const bytes = (n: number) => (n >= 1024 ** 3 ? `${(n / 1024 ** 3).toFixed(1)} GB` : n >= 1024 ** 2 ? `${(n / 1024 ** 2).toFixed(1)} MB` : `${Math.ceil(n / 1024)} KB`);
+const sizeNumber = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
+/** Tamanho de arquivo em KB, MB ou GB com vírgula decimal e sem ",0" (25 MB, 2,5 MB). */
+export const bytes = (n: number) => (n >= 1024 ** 3 ? `${sizeNumber.format(n / 1024 ** 3)} GB` : n >= 1024 ** 2 ? `${sizeNumber.format(n / 1024 ** 2)} MB` : `${Math.ceil(n / 1024)} KB`);
