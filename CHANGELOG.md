@@ -1,5 +1,42 @@
 # Histórico de versões
 
+## [1.1.1] — 12/11/2026
+
+### Notas da revisão
+
+A versão 1.1.1 traz a integração de assinatura eletrônica com o ODSign. Cada escritório conecta a própria conta por token, cria e envia envelopes, acompanha o andamento e baixa os arquivos assinados ou os guarda no Orvya. O pagamento da fatura do plano agora é feito numa página única, com cartão, Pix e boleto, sem sair do Orvya. Os dados do cartão seguem só para o Asaas.
+
+Login, cadastro e recuperação de senha foram reorganizados em etapas. O menu lateral, os ícones e o painel do Super Admin ganharam novo visual, e o Painel deixa de mostrar os indicadores comerciais.
+
+Há migration nova para o ODSign e ajuste na configuração do nginx. O módulo vem ligado por padrão e pode ser desligado em Funcionalidades.
+
+### Alterações realizadas
+
+- Nova integração de assinatura eletrônica com o ODSign, com conexão da conta do escritório por token, envio de envelopes, acompanhamento do andamento e download dos arquivos
+- Lista de envelopes com pastas, busca, filtros por período, remetente, contato e processo, contadores e exportação em CSV
+- Criação de envelopes com arquivos enviados na hora ou documentos já guardados no Orvya, com destinatários, ordem de assinatura, formas de autenticação e campos posicionados
+- Reenvio, anulação com motivo, trilha de auditoria e vínculo do envelope a contato e processo
+- Arquivamento do documento assinado nos documentos do Orvya, manual ou automático na conclusão, com aviso a quem criou o envelope na conclusão ou na recusa
+- Atualização dos envelopes por webhooks assinados e por conferência automática a cada 30 minutos, com importação completa ao conectar a conta
+- Aba de assinaturas no contato e opção de desligar o módulo ODSign por escritório em Funcionalidades
+- Pagamento da fatura do plano com cartão dentro do Orvya, em página única com cartão, Pix e boleto, sem redirecionar para o Asaas
+- Envio dos dados do cartão direto ao Asaas, sem gravação nem registro em log, com limite de tentativas e bloqueio enquanto uma resposta inconclusiva é verificada
+- Descarte do token do cartão nos eventos recebidos por webhook do Asaas
+- Cadastro reorganizado em três etapas (e-mail, dados e código), com o Orvya desfocado ao fundo, e recuperação de senha no mesmo modelo
+- Login com e-mail e senha juntos e opções de SMS e Google abaixo do separador, e Termos e Política de Privacidade com o cabeçalho do cadastro
+- Novo menu lateral recolhível para 72 px, com botão no topo, preferência lembrada e ícone preenchido no item ativo
+- Card do teste grátis ou da assinatura pendente movido para o fim do menu e remoção do botão Contratar do cabeçalho
+- Interruptor de tema em formato de pílula e indicador da situação das buscas de processos no cabeçalho
+- Migração dos ícones para Material Symbols Rounded embutidos, sem fonte externa, com escala padronizada de tamanhos
+- Painel do Super Admin com os componentes do design system em todas as telas
+- Remoção dos indicadores e cartões comerciais do Painel do Super Admin, mantendo a situação dos serviços e o cartão Sistema
+- Cabeçalho do portal do cliente compacto no celular, rolando com a página, e apenas o botão de voltar ao topo, sem cobrir as ações dos cartões
+- Navegação dos links do design system pelo roteador da aplicação
+- Atualização da configuração do nginx
+- Registro das notas da versão 1.0.5 no CHANGELOG
+- Atualização da documentação dos módulos de acesso, planos, Super Admin e ODSign
+- Atualização dos testes automatizados de cadastro, login, checkout, ODSign, design system e Super Admin
+
 ## [1.0.5] — 11/11/2026
 
 ### Notas da revisão
