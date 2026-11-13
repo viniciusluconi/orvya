@@ -73,7 +73,7 @@ export function ChargesSummary({
 function GroupCard({ group, data, onOpen }: { group: ChargeGroup; data: ChargeSummary['groups'][ChargeGroup]; onOpen: () => void }) {
   const tone = GROUP_TONE[group];
   const empty = data.count === 0;
-  const link = 'flex w-full items-center gap-2 rounded-sm py-1 text-left text-sm disabled:cursor-default disabled:text-muted-foreground disabled:opacity-60 transition-colors enabled:hover:[color:color-mix(in_oklch,currentColor_72%,white)] focus-visible:outline-2 focus-visible:outline-ring';
+  const link = 'flex w-full items-center gap-2 rounded-sm py-1 text-left text-sm disabled:cursor-default disabled:text-muted-foreground disabled:opacity-60 transition-colors enabled:hover:[color:color-mix(in_oklch,currentColor_72%,var(--identity-primary-foreground))] focus-visible:outline-2 focus-visible:outline-ring';
   return (
     <section className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-card p-4" aria-label={CHARGE_GROUP_LABEL[group]}>
       <div className="flex items-start justify-between gap-2">
