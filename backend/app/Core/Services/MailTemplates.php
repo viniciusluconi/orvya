@@ -188,8 +188,8 @@ final class MailTemplates
     /**
      * Template base da identidade visual: um único layout para todos os e-mails. Cada modelo troca só o ícone, os textos
      * e o botão; cabeçalho, segurança e rodapé não mudam. 600 px, HTML tabular com estilos inline (Outlook, Gmail e
-     * telas estreitas), sem fontes remotas nem rastreamento: Museo Sans quando instalada, com Segoe UI, Helvetica e Arial
-     * como reserva. Imagens em PNG 2x, embutidas por Content-ID.
+     * telas estreitas), sem fontes remotas nem rastreamento: Outfit nos títulos e Inter nos textos, com Segoe UI,
+     * Helvetica e Arial como reserva. Imagens em PNG 2x, embutidas por Content-ID.
      *
      * 1. Cabeçalho: logo horizontal de 132 px com link para a plataforma.
      * 2. Destaque sobre Marinho: ícone do modelo, título, frase de apoio e botão principal em Céu com texto Marinho.

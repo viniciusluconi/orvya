@@ -4,9 +4,9 @@ import { brandFonts } from '../../core/fonts';
 import { tokenValues } from '../../core/tokens';
 import type { ColumnKey, Sheet, SheetColumn } from '@orvya/shared/calc/presentation/sheet';
 
-// Planilha de débitos em A4 retrato no design system do Orvya (docs/identidade-visual): Museo Sans (700 no título e nos destaques, 300 no texto)
-// com algarismos tabulares, Marinho e Grafite, painel dos parâmetros no fundo de campo, tabela com o cabeçalho sem caixa
-// alta, bordas #DCE4EA e divisórias #EDF1F4, números à direita, resumo à direita com o total em Bruma e rodapé paginado.
+// Planilha de débitos em A4 retrato no design system do Orvya (docs/identidade-visual): Outfit SemiBold no título, Inter no
+// texto (SemiBold nos destaques) com algarismos tabulares, Marinho e Grafite, painel dos parâmetros no fundo de campo, tabela com o cabeçalho sem caixa
+// alta, bordas #E3E3E3 e divisórias #F0F0F0, números à direita, resumo à direita com o total em Bruma e rodapé paginado.
 
 const C = {
   text: tokenValues['color-text'],
@@ -48,7 +48,7 @@ export function renderCalculationPdf(sheet: Sheet, user: string): Promise<Buffer
     doc.on('error', reject);
 
     const F = brandFonts(doc);
-    // Com a Museo Sans, negativos com o sinal de menos tipográfico (alinha com os algarismos tabulares); a Helvetica usa WinAnsi,
+    // Com a Inter, negativos com o sinal de menos tipográfico (alinha com os algarismos tabulares); a Helvetica usa WinAnsi,
     // que não o tem.
     const plain = (s: string) => (F.unicode ? s.replace(/(^|\s)-(?=\d)/g, '$1−') : s.replace(/−/g, '-'));
     const numeric = F.unicode ? (['tnum'] as PDFKit.Mixins.OpenTypeFeatures[]) : undefined;

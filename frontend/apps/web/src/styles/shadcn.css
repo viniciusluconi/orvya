@@ -1,4 +1,4 @@
-/* Preset shadcn b1ZzrZtU8 com ícones Material Symbols Rounded e a identidade visual Orvya v1.0, em Museo Sans. */
+/* Preset shadcn b1ZzrZtU8 com ícones Material Symbols Rounded e a identidade visual Orvya v1.0: Inter Variable e Outfit Variable. */
 @layer theme, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/preflight.css' layer(base);
@@ -7,16 +7,13 @@
 @import "shadcn/tailwind.css";
 @import "@orvya/tokens/identity.css";
 /*
- * Museo Sans em todo o Orvya (textos, interface, dados, títulos e números), servida pelo próprio app (CSP font-src 'self').
- * A escala de pesos da interface continua 400/500/600 e aponta para os cortes da marca: 400 (texto) → Museo 300,
- * 500 (destaques, legendas e ações sem fundo) → Museo 500 e 600 (títulos, botões e números) → Museo 700.
+ * Inter: textos, interface e dados, Regular 400 no corpo e Medium 500 nas legendas. Outfit: títulos, destaques e números
+ * grandes, SemiBold 600 em display e títulos e Medium 500 em subtítulos (Google Fonts, licença OFL). Servidas pelo
+ * próprio app (CSP font-src 'self').
  */
-@font-face { font-family: 'Museo Sans'; src: url('../assets/fonts/museo-sans/MuseoSans-300.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
-@font-face { font-family: 'Museo Sans'; src: url('../assets/fonts/museo-sans/MuseoSans-300-Italic.woff2') format('woff2'); font-weight: 400; font-style: italic; font-display: swap; }
-@font-face { font-family: 'Museo Sans'; src: url('../assets/fonts/museo-sans/MuseoSans-500.woff2') format('woff2'); font-weight: 500; font-style: normal; font-display: swap; }
-@font-face { font-family: 'Museo Sans'; src: url('../assets/fonts/museo-sans/MuseoSans-500-Italic.woff2') format('woff2'); font-weight: 500; font-style: italic; font-display: swap; }
-@font-face { font-family: 'Museo Sans'; src: url('../assets/fonts/museo-sans/MuseoSans-700.woff2') format('woff2'); font-weight: 600; font-style: normal; font-display: swap; }
-@font-face { font-family: 'Museo Sans'; src: url('../assets/fonts/museo-sans/MuseoSans-700-Italic.woff2') format('woff2'); font-weight: 600; font-style: italic; font-display: swap; }
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/inter/wght-italic.css";
+@import "@fontsource-variable/outfit";
 
 @import "../../../../packages/ui/icons.css" layer(components);
 @import "../../../../packages/ui/illustrations.css" layer(components);
@@ -275,6 +272,9 @@
   --radius: 10px;
   --background: oklch(1 0 0);
   --foreground: var(--identity-navy);
+  /* Base neutra das bordas, contornos e textos atenuados por transparência: cinza com a luminosidade do Marinho, sem o
+     tom azulado que o Marinho com transparência deixaria. No tema escuro é o próprio texto (branco). */
+  --ink-neutral: var(--identity-gray-ink);
   --card: oklch(1 0 0);
   --card-foreground: var(--identity-navy);
   --popover: oklch(1 0 0);
@@ -305,10 +305,14 @@
   --secondary: var(--identity-line-subtle);
   --secondary-foreground: var(--identity-navy);
   --muted: var(--identity-line-subtle);
-  /* Campos de pesquisa e filtros: fundo claro de campo (identity-field) com a borda da identidade. */
+  /* Fundo claro de campo (identity-field), a classe bg-field; pesquisas e filtros ficam sem fundo. */
   --field: var(--identity-field);
-  --filter-background: var(--field);
-  --filter-hover: var(--identity-line-subtle);
+  /* Botões de filtro e barras de pesquisa sem fundo em repouso, com a borda em cinza claro neutro (sem o tom azulado). */
+  --filter-background: transparent;
+  --filter-border: var(--identity-gray-line);
+  --search-border: var(--identity-gray-line);
+  /* Hover e aberto dos botões de filtro em cinza claro neutro, sem o tom azulado da Bruma e das linhas. */
+  --filter-hover: var(--identity-gray-light);
   --list-row-hover: var(--identity-field);
   --list-row-selected: var(--identity-mist);
   --action-hover: var(--identity-line-subtle);
@@ -356,7 +360,8 @@
   --sidebar-foreground: var(--identity-navy);
   --sidebar-primary: var(--primary-action);
   --sidebar-primary-foreground: var(--primary-foreground);
-  --sidebar-accent: var(--identity-mist);
+  /* Item ativo e hover do menu lateral claro: cinza claro neutro (o menu escuro do Super Admin segue em Marinho claro). */
+  --sidebar-accent: var(--identity-gray-light);
   --sidebar-accent-foreground: var(--identity-navy);
   --sidebar-border: var(--divider);
   --sidebar-ring: var(--ring);
@@ -372,7 +377,7 @@
 
 @theme inline {
   --font-sans: var(--identity-font-family);
-  /* Títulos, destaques e números grandes (Museo Sans, como o texto). */
+  /* Títulos, destaques e números grandes em Outfit. */
   --font-heading: var(--identity-font-family-heading);
   --radius-xs: 4px;
   --radius-sm: 6px;
@@ -447,6 +452,9 @@
   --color-field: var(--field);
   --color-filter: var(--filter-background);
   --color-filter-hover: var(--filter-hover);
+  --color-filter-border: var(--filter-border);
+  --color-ink-neutral: var(--ink-neutral);
+  --color-search-border: var(--search-border);
   --color-list-hover: var(--list-row-hover);
   --color-list-selected: var(--list-row-selected);
   --color-action-hover: var(--action-hover);
@@ -500,12 +508,12 @@
   body {
     @apply bg-background text-foreground;
   }
-  /* Museo Sans em textos, interface e dados, com algarismos tabulares quando a fonte oferece (valores e datas alinhados). */
+  /* Inter em textos, interface e dados, com algarismos tabulares (valores, datas e números de processo alinhados). */
   html {
     @apply font-sans;
     font-variant-numeric: tabular-nums;
   }
-  /* Títulos e destaques (classe font-heading), com o espaçamento de -1% da escala tipográfica da marca. */
+  /* Títulos e destaques em Outfit (classe font-heading), com o espaçamento de -1% da escala tipográfica da marca. */
   :where(.font-heading) {
     letter-spacing: -0.01em;
   }
@@ -534,6 +542,7 @@
 .dark {
   --background: var(--identity-navy);
   --foreground: oklch(1 0 0);
+  --ink-neutral: var(--foreground);
   --card: var(--identity-navy-surface);
   --card-foreground: oklch(1 0 0);
   --popover: var(--identity-navy-surface);
@@ -560,7 +569,9 @@
   --secondary-foreground: oklch(1 0 0);
   --muted: var(--identity-navy-subtle);
   --field: var(--identity-navy-surface);
-  --filter-background: var(--muted);
+  --filter-background: transparent;
+  --filter-border: var(--border);
+  --search-border: var(--input);
   --filter-hover: color-mix(in oklch, var(--muted), var(--foreground) 8%);
   --list-row-hover: var(--identity-navy-subtle);
   --list-row-selected: var(--primary-soft);

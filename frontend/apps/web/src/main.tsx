@@ -12,6 +12,7 @@ import { clearSessionData, sessionExpired } from './lib/auth';
 import { sessionContext } from './lib/sessionContext';
 import { initializeAppTheme, syncAppThemeRoute } from './lib/theme';
 import { installFocusIntent } from './lib/focusIntent';
+import { isSitePath } from './site/paths';
 
 initializeAppTheme();
 installFocusIntent();
@@ -20,6 +21,8 @@ const queryClient = createAppQueryClient();
 
 /** Título fixo da aba, com o nome escrito como na marca: `Orvya` no aplicativo e `Orvya SuperAdmin` no painel. */
 function updateDocumentTitle() {
+  // Site público e central de ajuda: cada página define o próprio título (SEO).
+  if (isSitePath(window.location.pathname)) return;
   const title = window.location.pathname.startsWith('/superadmin') ? 'Orvya SuperAdmin' : 'Orvya';
   if (document.title !== title) document.title = title;
 }

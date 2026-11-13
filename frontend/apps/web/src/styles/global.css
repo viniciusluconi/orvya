@@ -44,7 +44,7 @@
   .page-toolbar :is(button[data-size]:not([data-size="icon-xs"], [data-size="xs"]), [data-slot="native-select"], [data-slot="input-group"]) { height: calc(var(--spacing) * 9); }
   .page-toolbar [data-slot="native-select"],
   .page-toolbar [data-slot="button"][data-variant="outline"] {
-    border-color: var(--border);
+    border-color: var(--filter-border);
     background-color: var(--filter-background);
     color: var(--foreground);
   }
@@ -81,6 +81,16 @@
 
 /* Utilitários de layout da aplicação. */
 @layer components {
+  /*
+   * Opções na linha dos campos: rádios em linha ou uma caixa sozinha dentro de um Field (ou num invólucro com rádios em
+   * linha) ocupam a altura dos controles (36 px), com as opções no centro, alinhadas com os campos ao lado. Listas
+   * verticais e caixas dentro de outros contêineres (tabelas, filtros) não mudam.
+   */
+  [data-slot='field'] > :is([data-slot='radio-group'][data-layout='inline'], [data-slot='checkbox-field'], :has(> [data-slot='radio-group'][data-layout='inline'])) {
+    min-height: calc(var(--spacing) * 9);
+    align-items: center;
+    align-content: center;
+  }
   /* A barra ocupa espaço gradualmente e empurra a lista, inclusive quando as ações quebram linha. */
   .bulk-bar-reveal {
     display: grid;
@@ -349,7 +359,7 @@
 
 /* Ícone e texto mantêm o mesmo espaçamento em todos os botões do app; todos em regular (400). */
 [data-slot='button'] { column-gap: 4px; font-weight: 400; }
-/* Cabeçalhos de listas e tabelas: Museo Sans 13 px em semibold (600), inclusive nas colunas ordenáveis (botões fantasma). */
+/* Cabeçalhos de listas e tabelas: Inter 13 px em semibold (600), inclusive nas colunas ordenáveis (botões fantasma). */
 [data-slot='table-head'] :is([data-slot='button'], button) { font-family: var(--font-sans); font-weight: 600; }
 /* Chevrons usam apenas o gap do botão, sem margem extra ou automática. */
 [data-slot='button'] > :is([data-symbol='keyboard_arrow_down'], [data-symbol='keyboard_arrow_up'], [data-symbol='chevron_left'], [data-symbol='chevron_right']) {

@@ -10,10 +10,11 @@ export interface BrandFaces {
 }
 
 /**
- * Museo Sans da identidade visual, em public/fonts: o corte 300 no texto e o 700 nos destaques e títulos, a mesma escala
- * do app (400 → 300 e 600 → 700). Cobre o sinal de menos tipográfico, travessões, §, º e os acentos do português.
+ * Fontes da identidade visual, em public/fonts (licença OFL ao lado): Inter Regular 400 no texto e SemiBold 600 nos
+ * destaques e cabeçalhos da tabela, e Outfit SemiBold 600 no título, a mesma escala do app. Cobrem o sinal de menos
+ * tipográfico, travessões, §, º e os acentos do português, e a Inter tem algarismos tabulares (`tnum`).
  */
-const FILES = { regular: 'MuseoSans-300.ttf', semibold: 'MuseoSans-700.ttf', heading: 'MuseoSans-700.ttf' } as const;
+const FILES = { regular: 'Inter-Regular.ttf', semibold: 'Inter-SemiBold.ttf', heading: 'Outfit-SemiBold.ttf' } as const;
 
 /**
  * Registra as fontes do design system no documento. Sem os arquivos (ambiente sem public/fonts), cai na Helvetica, que
@@ -24,7 +25,8 @@ export function brandFonts(doc: PDFKit.PDFDocument): BrandFaces {
   if (!Object.values(FILES).every((file) => existsSync(join(dir, file)))) {
     return { regular: 'Helvetica', semibold: 'Helvetica-Bold', heading: 'Helvetica-Bold', unicode: false };
   }
-  doc.registerFont('MuseoSans', join(dir, FILES.regular));
-  doc.registerFont('MuseoSans-Bold', join(dir, FILES.semibold));
-  return { regular: 'MuseoSans', semibold: 'MuseoSans-Bold', heading: 'MuseoSans-Bold', unicode: true };
+  doc.registerFont('Inter', join(dir, FILES.regular));
+  doc.registerFont('Inter-SemiBold', join(dir, FILES.semibold));
+  doc.registerFont('Outfit-SemiBold', join(dir, FILES.heading));
+  return { regular: 'Inter', semibold: 'Inter-SemiBold', heading: 'Outfit-SemiBold', unicode: true };
 }

@@ -24,8 +24,10 @@ test('todos os aliases do catálogo resolvem, com as cores da identidade visual 
   assert.equal(values['identity-primary-action'], '#006BA4');
   assert.equal(values['color-text'], '#0B2236');
   assert.equal(values['identity-sky'], '#6CC6F2');
-  assert.equal(values['identity-mist'], '#EBF5FB');
-  assert.equal(values['color-text-muted'], '#56626E');
+  // Bruma em cinza neutro, com a luminosidade do azul claro #EBF5FB anterior.
+  assert.equal(values['identity-mist'], '#F3F3F3');
+  // Grafite neutro (sem o tom azulado), com a luminosidade do #56626E anterior.
+  assert.equal(values['color-text-muted'], '#606060');
   assert.deepEqual([values['color-success'], values['color-warning'], values['color-danger']], ['#067D4D', '#A35C00', '#BA3630']);
   assert.equal(values['sa-action'], values['color-primary']);
   assert.equal(values['color-activity-task'], '#007EBD');

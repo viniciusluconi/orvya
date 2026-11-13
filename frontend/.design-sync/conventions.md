@@ -16,7 +16,7 @@ const { FeedbackProvider, useToast, useConfirm } = window.OrvyaUI;
 ## Identidade visual (v1.0)
 
 - **Cores**: Azul Orvya `--identity-primary` (logo, ícones, gráficos), Azul Profundo nos botões primários (`bg-button-primary`, Céu no tema escuro), nos links e nos controles ativos (`bg-primary-action`, `text-primary-text`), Marinho no texto (`text-foreground`) e nos fundos escuros, Céu nos destaques sobre Marinho, Bruma nas superfícies e seleção (`bg-primary-soft`, `bg-accent`) e Grafite no texto secundário (`text-muted-foreground`). Status só com texto ou ícone: `bg-success-soft text-success-soft-foreground` (e `warning`, `destructive`).
-- **Tipografia**: Museo Sans em toda a interface (já aplicada; `font-heading` nos títulos de PageHeader, card e modal). Pesos 400, 500 e 600, que usam os cortes 300, 500 e 700 da fonte.
+- **Tipografia**: Inter no corpo (já aplicada) e Outfit nos títulos com `font-heading` (PageHeader, títulos de card e modal já usam). Pesos 400, 500 e 600.
 - **Forma**: botões, filtros e campos com 36 px de altura (o tamanho compacto `sm` é o padrão do `Button`; não há `size="default"` nem `size="icon"`: use `icon-sm`) e 6 px de raio nos quatro cantos, com 10 px de padding lateral nos botões e filtros (xs 31 px e 7 px; lg 40 px); superfícies com 10 px; badges em pílula.
 - **Marca**: `Logo` (versões `theme`, `white`, `sky`, `navy`), `LogoSymbol` e `SuperAdminLogo` (`stacked`, `tone="negative"`). Nunca recrie o logo com texto, não o gire nem aplique sombra.
 

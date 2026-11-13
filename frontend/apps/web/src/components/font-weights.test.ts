@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * Escala de pesos da identidade visual: 400 no corpo, 500 em subtítulos, legendas e ações sem fundo, e 600 em títulos,
- * botões e destaques (Museo Sans: 400 usa o corte 300, 500 o 500 e 600 o 700). Qualquer outro peso em classes, CSS ou
- * estilos inline quebra o padrão.
+ * botões e destaques (Inter e Outfit). Qualquer outro peso em classes, CSS ou estilos inline quebra o padrão.
  */
 const sources: Record<string, string> = {
   ...import.meta.glob<string>(['/src/**/*.{ts,tsx,css}', '!/src/**/*.test.{ts,tsx}'], { query: '?raw', import: 'default', eager: true }),
