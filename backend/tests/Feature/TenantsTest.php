@@ -6,6 +6,7 @@ use App\Core\Context\Ctx;
 use App\Core\Database\Db;
 use App\Core\Errors\AppError;
 use App\Core\Shared\Validators;
+use App\Models\ActivityTitleItem;
 use App\Models\AuditLog;
 use App\Models\CostCenter;
 use App\Models\FinancialAccount;
@@ -23,6 +24,7 @@ use App\Models\Subscription;
 use App\Models\TaskList;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Modules\Activities\TaskTitle;
 use App\Modules\Tenants\PlanLimitsService;
 use App\Modules\Tenants\TenantProvisioningService;
 use App\Modules\Tenants\TenantsService;
@@ -41,7 +43,7 @@ class TenantsTest extends TestCase
 
     private function criar(array $input = []): Tenant
     {
-        return app(TenantsService::class)->createStandalone($input + ['name' => 'Escritório '.self::uid(), 'planCode' => 'VIP', 'complimentary' => true, 'owner' => ['userId' => $this->dono()->id]]);
+        return app(TenantsService::class)->createStandalone($input + ['name' => 'Escritório '.self::uid(), 'planCode' => 'INTERNO', 'complimentary' => true, 'owner' => ['userId' => $this->dono()->id]]);
     }
 
     public function test_slug_sem_acentos_e_com_fallback(): void
@@ -89,6 +91,18 @@ class TenantsTest extends TestCase
         $billing = OfficeBillingSettings::admin()->where('tenantId', $tenant->id)->firstOrFail();
         $this->assertSame(1, $billing->nextInvoiceNumber);
         $this->assertCount(2, $billing->taxes);
+
+        // Tabelas de títulos padrão (as do escritório "Orvya Digital"), sem observação padrão.
+        $titles = ActivityTitleItem::admin()->where('tenantId', $tenant->id)->orderBy('name')->get();
+        $this->assertSame([
+            'DEADLINE' => ['Alegações finais', 'Contestação', 'Cumprimento de determinação', 'Defesa prévia', 'Embargos de declaração', 'Impugnação à contestação', 'Manifestação', 'Petição', 'Recurso de apelação', 'Resposta à acusação', 'Réplica'],
+            'EVENT' => ['Atendimento presencial', 'Reunião', 'Videoconferência'],
+            'HEARING' => ['Audiência Preliminar', 'Audiência Una', 'Audiência de Conciliação', 'Audiência de Instrução', 'Audiência de Instrução e Julgamento', 'Audiência de Mediação'],
+            'TASK' => ['Aguardar decurso de prazo', 'Atendimento', 'Citação', 'Cópia do Processo', 'Diligências', 'Enviar mensagem', 'Solicitar documentos'],
+        ], $titles->groupBy('type')->sortKeys()->map(static fn ($group) => $group->pluck('name')->sort(static fn ($a, $b) => strcmp($a, $b))->values()->all())->all());
+        $this->assertSame([null], $titles->pluck('defaultDescription')->unique()->values()->all());
+        // O título de tarefa registrado pelos fluxos automáticos reaproveita o padrão com o mesmo nome.
+        $this->assertSame($titles->firstWhere('name', 'Atendimento')->id, TaskTitle::registerTaskTitle($tenant->id, ' atendimento ', 'admin')['titleItemId']);
     }
 
     public function test_avaliacao_e_plano_invalido(): void
@@ -133,7 +147,7 @@ class TenantsTest extends TestCase
         $tenant = $this->criar();
         $service = app(PlanLimitsService::class);
         $l = $service->limits($tenant->id);
-        $this->assertSame(['VIP', 'VIP', 30, 53687091200, 2000, 10], [$l['planCode'], $l['planName'], $l['maxUsers'], $l['storageBytes'], $l['monitoredLawsuits'], $l['publicationNames']]);
+        $this->assertSame(['INTERNO', 'Interno', 30, 80530636800, 3000, 15], [$l['planCode'], $l['planName'], $l['maxUsers'], $l['storageBytes'], $l['monitoredLawsuits'], $l['publicationNames']]);
         $tenant->update(['customLimits' => [
             'maxUsers' => ['value' => 3],
             'monitoredLawsuits' => ['value' => 4.9, 'expiresAt' => Carbon::now()->addDay()->toIso8601String()],
@@ -142,7 +156,7 @@ class TenantsTest extends TestCase
         $l = $service->limits($tenant->id);
         $this->assertSame(3, $l['maxUsers']);
         $this->assertSame(4, $l['monitoredLawsuits']);
-        $this->assertSame(10, $l['publicationNames']);
+        $this->assertSame(15, $l['publicationNames']);
     }
 
     public function test_limites_sem_assinatura_usam_padroes(): void
@@ -346,7 +360,7 @@ class TenantsTest extends TestCase
         Db::tx(fn () => $service->deactivateMonitoring($a->id));
         $this->assertSame(['limit' => 1, 'active' => 1, 'suspended' => 0, 'available' => 0], $service->monitoringQuotaView($tenant->id));
         $tenant->update(['customLimits' => ['monitoredLawsuits' => ['value' => 0, 'expiresAt' => '2020-01-01T00:00:00Z']]]);
-        $this->assertSame(2000, $service->monitoringQuota($tenant->id)['limit']);
+        $this->assertSame(3000, $service->monitoringQuota($tenant->id)['limit']);
     }
 
     public function test_outro_escritorio_nao_ativa_nem_desliga_o_monitoramento(): void

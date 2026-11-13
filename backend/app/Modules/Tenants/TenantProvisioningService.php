@@ -3,6 +3,7 @@
 namespace App\Modules\Tenants;
 
 use App\Core\Shared\Money;
+use App\Models\ActivityTitleItem;
 use App\Models\CostCenter;
 use App\Models\FinancialAccount;
 use App\Models\FinancialCategory;
@@ -29,8 +30,31 @@ class TenantProvisioningService
         ['name' => 'Suprimentos escritório', 'color' => '#FF9960'], ['name' => 'Tarifas Bancárias', 'color' => '#6563CF'], ['name' => 'Taxa assistencial', 'color' => '#2E60FF'],
     ];
 
+    /**
+     * Tabelas de títulos (Configurações › Tabelas) com que todo escritório começa: as do escritório "Orvya Digital"
+     * em 12/11/2026, sem observação padrão. Depois de criadas, pertencem ao escritório.
+     */
+    public const ACTIVITY_TITLES = [
+        'TASK' => ['Aguardar decurso de prazo', 'Atendimento', 'Citação', 'Cópia do Processo', 'Diligências', 'Enviar mensagem', 'Solicitar documentos'],
+        'EVENT' => ['Atendimento presencial', 'Reunião', 'Videoconferência'],
+        'DEADLINE' => [
+            'Alegações finais', 'Contestação', 'Cumprimento de determinação', 'Defesa prévia', 'Embargos de declaração', 'Impugnação à contestação',
+            'Manifestação', 'Petição', 'Recurso de apelação', 'Resposta à acusação', 'Réplica',
+        ],
+        'HEARING' => [
+            'Audiência Preliminar', 'Audiência Una', 'Audiência de Conciliação', 'Audiência de Instrução', 'Audiência de Instrução e Julgamento', 'Audiência de Mediação',
+        ],
+    ];
+
     public function provision(string $tenantId, string $ownerUserId): void
     {
+        $titles = [];
+        foreach (self::ACTIVITY_TITLES as $type => $names) {
+            foreach ($names as $name) {
+                $titles[] = ['tenantId' => $tenantId, 'type' => $type, 'name' => $name, 'defaultDescription' => null];
+            }
+        }
+        ActivityTitleItem::insertRows($titles, 'admin');
         foreach (self::CATEGORIES as $c) {
             $parent = FinancialCategory::admin()->create([
                 'tenantId' => $tenantId, 'name' => $c['name'], 'color' => $c['color'], 'defaultFor' => $c['defaultFor'] ?? null,
