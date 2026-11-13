@@ -24,6 +24,8 @@ interface FieldDef {
   type: FieldType;
   hint?: string;
   placeholder?: string;
+  /** Campo novo: só aparece quando o servidor já devolve a chave (o painel é publicado antes da API nova). */
+  whenServerHas?: boolean;
 }
 interface Section {
   key: string;
@@ -99,6 +101,7 @@ const SECTIONS: Section[] = [
       { name: 'auditDays', label: 'Histórico de alterações (dias, 180–3650)', type: 'number' },
       { name: 'webhookDays', label: 'Notificações de pagamento (dias)', type: 'number' },
       { name: 'exportDays', label: 'Exportações (dias)', type: 'number' },
+      { name: 'supportDays', label: 'Conversas do Atendimento, com os arquivos (dias depois da última mensagem, 30–3650)', type: 'number', whenServerHas: true },
     ],
   },
   {
@@ -149,13 +152,15 @@ function SettingCard({ section, item, plans }: { section: Section; item?: Settin
   const confirm = useConfirm();
   const qc = useQueryClient();
   const env = item?.source === 'env';
-  const init = () => Object.fromEntries(section.fields.map((f) => [f.name, toForm(f, item?.value?.[f.name])]));
+  const served = item?.value ?? {};
+  const fields = section.fields.filter((f) => !f.whenServerHas || f.name in served);
+  const init = () => Object.fromEntries(fields.map((f) => [f.name, toForm(f, item?.value?.[f.name])]));
   const [state, setState] = useState<Record<string, unknown>>(init);
   useEffect(() => { if (!editor.dirty) { editor.hydrate(); setState(init()); } }, [item]); // eslint-disable-line react-hooks/exhaustive-deps
   const m = useMutation({
     mutationFn: () => {
       const value: Record<string, unknown> = { ...(item?.value ?? {}) };
-      for (const f of section.fields) value[f.name] = fromForm(f, state[f.name]);
+      for (const f of fields) value[f.name] = fromForm(f, state[f.name]);
       return api.put(`/superadmin/settings/${encodeURIComponent(section.key)}`, { value });
     },
     onMutate: () => toast.loading('Salvando configuração…'),
@@ -194,7 +199,7 @@ function SettingCard({ section, item, plans }: { section: Section; item?: Settin
         }}
       >
         <FormRow>
-          {section.fields.map((f) => {
+          {fields.map((f) => {
             const id = `${section.key}-${f.name}`;
             const { hint } = f;
             if (f.type === 'bool')

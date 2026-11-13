@@ -13,6 +13,7 @@ import { AccountsTab, AsaasTab, EmailTab, GoogleTab, SmsTab, StorageTab } from '
 import { MailOutbox } from './MailOutbox';
 import { AnthropicPanel } from './AnthropicPanel';
 import { GitHubPanel } from './GitHubPanel';
+import { WhatsAppPanel } from './whatsapp/WhatsAppPanel';
 import { INTEGRATION_ICON, useConnectionTest, useIntegrationToggle } from './IntegrationsOverviewPage';
 import { STATE_TONE, type IntegrationKey, type IntegrationSummary } from './types';
 
@@ -99,6 +100,7 @@ export default function IntegrationDetailPage() {
       {['asaas', 'office-charges', 'smtp', 'storage', 'google', 'sms'].includes(k) && <LegacyIntegration k={k} />}
       {k === 'anthropic' && <AnthropicPanel />}
       {k === 'github' && <GitHubPanel />}
+      {k === 'whatsapp' && <WhatsAppPanel />}
     </>
   );
 }

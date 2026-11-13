@@ -7,12 +7,13 @@ import { PLATFORM_AREAS } from '@orvya/shared';
 import { api } from '@/lib/api';
 import { SuperAdminShell } from './SuperAdminShell';
 
-const auth = vi.hoisted(() => ({ areas: [] as string[], primary: false, memberships: [] as { tenantId: string }[] }));
+const auth = vi.hoisted(() => ({ areas: [] as string[], primary: false, memberships: [] as { tenantId: string }[], features: {} as Record<string, boolean> }));
 vi.mock('@/lib/auth', () => ({
   useMe: () => ({
     user: { id: 'actor', name: 'Administrador', email: 'admin@example.test', hasPhoto: false, platformRole: 'SUPER_ADMIN', platformAreas: auth.areas, isPrimarySuperAdmin: auth.primary },
     tenant: null,
     memberships: auth.memberships,
+    features: auth.features,
     appVersion: '2026.11.3',
   }),
   useSignOut: () => vi.fn(),
@@ -26,6 +27,7 @@ afterEach(() => {
   auth.areas = [];
   auth.primary = false;
   auth.memberships = [];
+  auth.features = {};
 });
 
 function Location() {
@@ -64,6 +66,25 @@ describe('menu do Super Admin', () => {
     // Lista única, sem títulos de seção dividindo os destinos.
     expect(nav.queryByRole('group')).toBeNull();
     for (const title of ['Comercial', 'Plataforma', 'Administração']) expect(nav.queryByText(title), title).toBeNull();
+  });
+
+  it('mostra o Atendimento só com a chave do servidor, com o contador das conversas que pedem a equipe', async () => {
+    auth.areas = ['CLIENTS'];
+    const get = vi.spyOn(api, 'get').mockImplementation(async (path: string) => {
+      if (path === '/superadmin/support/conversations/counts') return { waiting: 1, mine: 0, unread: 2, attention: 3 } as never;
+      throw new Error(`consulta inesperada: ${path}`);
+    });
+    renderShell();
+    expect(menu().queryByRole('link', { name: /Atendimento/ })).toBeNull();
+    expect(get).not.toHaveBeenCalled();
+    cleanup();
+
+    auth.features = { support: true };
+    renderShell();
+    const link = menu().getByRole('link', { name: /^Atendimento/ });
+    expect(link.getAttribute('href')).toBe('/superadmin/support');
+    await waitFor(() => expect(within(link).getAllByText('3').length).toBeGreaterThan(0));
+    expect(within(link).getAllByText('conversas pedem a equipe').length).toBeGreaterThan(0);
   });
 
   it('destaca o destino nas páginas de detalhe da área', () => {

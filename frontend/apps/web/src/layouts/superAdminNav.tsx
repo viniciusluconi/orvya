@@ -1,5 +1,5 @@
 import type { JSX } from 'react';
-import { Building2Icon, FileCheck, HistoryIcon, LayoutDashboardIcon, LayersIcon, PlugIcon, ReceiptTextIcon, SettingsIcon, ShieldCheckIcon, SlidersHorizontalIcon } from '@orvya/ui/icons';
+import { Building2Icon, FileCheck, HistoryIcon, LayoutDashboardIcon, LayersIcon, PlugIcon, ReceiptTextIcon, SettingsIcon, ShieldCheckIcon, SlidersHorizontalIcon, SupportAgentIcon } from '@orvya/ui/icons';
 import { hasPlatformArea, hasPlatformPermission, platformAreasForPage, type PlatformAccess, type PlatformArea, type PlatformPermission } from '@orvya/shared';
 
 /**
@@ -15,19 +15,22 @@ export interface AdminNavItem {
   perm?: PlatformPermission;
   /** Basta uma destas áreas (a página mostra só as seções que a API liberar). */
   areasAny?: PlatformArea[];
+  /** Só aparece com esta chave ligada em `features` do /auth/me (o servidor publica quando a tela já existe nele). */
+  feature?: string;
   end?: boolean;
 }
 
 const SA = '/superadmin';
 
-/** Dez destinos, numa lista única sem títulos: o Painel, os comerciais, os da plataforma e os da administração do painel. */
+/** Onze destinos, numa lista única sem títulos: o Painel, os de clientes, os comerciais, os da plataforma e os da administração do painel. */
 export const ADMIN_NAV: AdminNavItem[] = [
   { to: SA, label: 'Painel', icon: <LayoutDashboardIcon />, end: true, keywords: 'início visão geral serviços sistema versão erros servidor' },
   { to: `${SA}/accounts`, label: 'Contas e usuários', icon: <Building2Icon />, keywords: 'escritórios clientes contas usuários pessoas sessões membros exportações limites uso teste grátis estender renovar' },
+  { to: `${SA}/support`, label: 'Atendimento', icon: <SupportAgentIcon />, feature: 'support', keywords: 'suporte whatsapp conversas mensagens chat ajuda respostas rápidas modelos' },
   { to: `${SA}/plans`, label: 'Planos', icon: <LayersIcon />, keywords: 'preços ciclos cupons descontos adicionais limites promoções funções recursos incluídos' },
   { to: `${SA}/billing`, label: 'Cobranças', icon: <ReceiptTextIcon />, keywords: 'faturas boletos pix assinaturas inadimplência conciliação conferência webhooks notificações de pagamento regras multa juros resultados receita' },
   { to: `${SA}/features`, label: 'Funcionalidades', icon: <SlidersHorizontalIcon />, keywords: 'recursos liberação exceções chaves padrão global' },
-  { to: `${SA}/integrations`, label: 'Integrações', icon: <PlugIcon />, areasAny: ['PLATFORM', 'OPERATIONS'], keywords: 'asaas efí e-mail smtp armazenamento s3 google sms consultas judiciais jusbr datajud djen captcha índices anthropic github' },
+  { to: `${SA}/integrations`, label: 'Integrações', icon: <PlugIcon />, areasAny: ['PLATFORM', 'OPERATIONS'], keywords: 'asaas efí e-mail smtp armazenamento s3 google sms whatsapp meta consultas judiciais jusbr datajud djen captcha índices anthropic github' },
   { to: `${SA}/reviews`, label: 'Revisões por IA', icon: <FileCheck />, keywords: 'revisão ia íntegro integridade módulos design system código commit repositório git' },
   { to: `${SA}/team`, label: 'Equipe Superadmin', icon: <ShieldCheckIcon />, keywords: 'administradores acessos permissões áreas suporte' },
   { to: `${SA}/activity`, label: 'Atividades', icon: <HistoryIcon />, keywords: 'auditoria histórico alterações quem alterou log' },
@@ -46,10 +49,13 @@ export function canOpen(user: AdminUser, destination: Pick<AdminNavItem, 'to' | 
     && (!destination.perm || hasPlatformPermission(user.platformRole, destination.perm, user));
 }
 
-/** Itens do menu visíveis para o usuário; com `search`, só os que correspondem ao termo. */
-export function visibleNav(user: AdminUser, search = ''): AdminNavItem[] {
+/**
+ * Itens do menu visíveis para o usuário; com `search`, só os que correspondem ao termo. Item com `feature` só aparece
+ * com a chave ligada (`true`) em `features`: sem ela, o servidor ainda não tem a tela.
+ */
+export function visibleNav(user: AdminUser, search = '', features: Record<string, boolean> = {}): AdminNavItem[] {
   const term = normalize(search.trim());
-  return ADMIN_NAV.filter((item) => canOpen(user, item) && (!term || normalize(`${item.label} ${item.keywords ?? ''}`).includes(term)));
+  return ADMIN_NAV.filter((item) => canOpen(user, item) && (!item.feature || features[item.feature] === true) && (!term || normalize(`${item.label} ${item.keywords ?? ''}`).includes(term)));
 }
 
 /** O item do menu corresponde à página atual (inclusive detalhes e abas). */

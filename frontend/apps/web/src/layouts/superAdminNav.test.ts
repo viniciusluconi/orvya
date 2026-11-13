@@ -4,14 +4,16 @@ import { ADMIN_NAV, canOpen, isNavItemActive, visibleNav } from './superAdminNav
 
 const user = (areas: PlatformArea[], extra: { platformRole?: string; isPrimarySuperAdmin?: boolean } = {}) => ({ platformRole: 'SUPER_ADMIN', platformAreas: areas, isPrimarySuperAdmin: false, ...extra });
 const full = user([...PLATFORM_AREAS]);
-const labels = (who: ReturnType<typeof user>, search = '') => visibleNav(who, search).map((item) => item.label);
+// O Atendimento só aparece com `features.support` do /auth/me; as contas abaixo já têm a chave ligada.
+const FEATURES = { support: true };
+const labels = (who: ReturnType<typeof user>, search = '', features: Record<string, boolean> = FEATURES) => visibleNav(who, search, features).map((item) => item.label);
 const item = (label: string) => ADMIN_NAV.find((entry) => entry.label === label)!;
 /** Todas as combinações de áreas (inclusive nenhuma). */
 const combinations = PLATFORM_AREAS.reduce<PlatformArea[][]>((all, area) => [...all, ...all.map((set) => [...set, area])], [[]]);
 
 describe('menu do Super Admin', () => {
-  it('tem os dez destinos do painel, na ordem combinada', () => {
-    expect(ADMIN_NAV.map((entry) => entry.label)).toEqual(['Painel', 'Contas e usuários', 'Planos', 'Cobranças', 'Funcionalidades', 'Integrações', 'Revisões por IA', 'Equipe Superadmin', 'Atividades', 'Configurações']);
+  it('tem os onze destinos do painel, na ordem combinada', () => {
+    expect(ADMIN_NAV.map((entry) => entry.label)).toEqual(['Painel', 'Contas e usuários', 'Atendimento', 'Planos', 'Cobranças', 'Funcionalidades', 'Integrações', 'Revisões por IA', 'Equipe Superadmin', 'Atividades', 'Configurações']);
     expect(new Set(ADMIN_NAV.map((entry) => entry.to)).size).toBe(ADMIN_NAV.length);
   });
 
@@ -20,7 +22,7 @@ describe('menu do Super Admin', () => {
   });
 
   it('mostra a cada área só as páginas dela', () => {
-    expect(labels(user(['CLIENTS']))).toEqual(['Painel', 'Contas e usuários', 'Equipe Superadmin']);
+    expect(labels(user(['CLIENTS']))).toEqual(['Painel', 'Contas e usuários', 'Atendimento', 'Equipe Superadmin']);
     expect(labels(user(['BILLING']))).toEqual(['Painel', 'Planos', 'Cobranças']);
     expect(labels(user(['PLATFORM']))).toEqual(['Painel', 'Integrações', 'Atividades', 'Configurações']);
     expect(labels(user(['OPERATIONS']))).toEqual(['Painel', 'Funcionalidades', 'Integrações', 'Revisões por IA', 'Configurações']);
@@ -32,8 +34,16 @@ describe('menu do Super Admin', () => {
     expect(labels(user(['CLIENTS'], { isPrimarySuperAdmin: true }))).toEqual(ADMIN_NAV.map((entry) => entry.label));
   });
 
-  it('o suporte (somente leitura) vê as mesmas páginas das áreas liberadas', () => {
-    expect(labels(user(['CLIENTS'], { platformRole: 'SUPPORT' }))).toEqual(['Painel', 'Contas e usuários', 'Equipe Superadmin']);
+  it('o suporte vê as mesmas páginas das áreas liberadas, inclusive o Atendimento', () => {
+    expect(labels(user(['CLIENTS'], { platformRole: 'SUPPORT' }))).toEqual(['Painel', 'Contas e usuários', 'Atendimento', 'Equipe Superadmin']);
+  });
+
+  it('o Atendimento só aparece com a chave do servidor (o painel é servido antes de a API nova entrar no ar)', () => {
+    expect(labels(full, '', {})).not.toContain('Atendimento');
+    expect(labels(full, '', { support: false })).not.toContain('Atendimento');
+    expect(labels(full, 'whatsapp', {})).toEqual(['Integrações']);
+    expect(labels(full, 'whatsapp')).toEqual(['Atendimento', 'Integrações']);
+    expect(labels(user(['PLATFORM']), 'conversas')).toEqual([]);
   });
 
   it('libera Configurações e Integrações para Plataforma ou Operação', () => {
@@ -48,7 +58,7 @@ describe('menu do Super Admin', () => {
   it('o menu nunca oferece uma página que a guarda de rota recusaria', () => {
     for (const areas of combinations) {
       const who = user(areas);
-      for (const entry of visibleNav(who)) {
+      for (const entry of visibleNav(who, '', FEATURES)) {
         const anyOf = platformAreasAnyForPage(entry.to);
         const guard = platformAreasForPage(entry.to).every((area) => hasPlatformArea(who, area)) && (!anyOf || anyOf.some((area) => hasPlatformArea(who, area)));
         expect(guard, `${entry.to} com ${areas.join(',') || 'nenhuma área'}`).toBe(true);
@@ -64,6 +74,7 @@ describe('menu do Super Admin', () => {
     expect(isNavItemActive(item('Integrações'), '/superadmin/integrations/courts/tribunais/tjsp')).toBe(true);
     expect(isNavItemActive(item('Cobranças'), '/superadmin/billing/invoices/i1')).toBe(true);
     expect(isNavItemActive(item('Revisões por IA'), '/superadmin/reviews')).toBe(true);
+    expect(isNavItemActive(item('Atendimento'), '/superadmin/support')).toBe(true);
     expect(isNavItemActive(item('Funcionalidades'), '/superadmin/reviews')).toBe(false);
     const home = item('Painel');
     expect(isNavItemActive(home, '/superadmin')).toBe(true);

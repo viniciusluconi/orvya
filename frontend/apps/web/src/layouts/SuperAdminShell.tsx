@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { avatarInitials, draftRegistry, LogoSymbol, SuperAdminLogo, useConfirm, useToast, useToastPosition } from '@orvya/ui';
+import { avatarInitials, Counter, draftRegistry, LogoSymbol, SuperAdminLogo, useConfirm, useToast, useToastPosition } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { ArrowLeft, ChevronDownIcon, LogOutIcon, SearchIcon, UserIcon } from '@orvya/ui/icons';
 import { Avatar, AvatarFallback, AvatarImage } from '@orvya/ui/shadcn/avatar';
@@ -8,13 +8,14 @@ import { Button } from '@orvya/ui/shadcn/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@orvya/ui/shadcn/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@orvya/ui/shadcn/dropdown-menu';
 import { useSidebar, SidebarGroup, SidebarGroupContent, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@orvya/ui/shadcn/sidebar';
-import { hasFullPlatformAccess, INVOICE_STATUS_LABEL, platformHome, TENANT_STATUS_LABEL } from '@orvya/shared';
+import { hasFullPlatformAccess, hasPlatformArea, INVOICE_STATUS_LABEL, platformHome, TENANT_STATUS_LABEL } from '@orvya/shared';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { HeaderSearch, type HeaderSearchSource } from '@/components/HeaderSearch';
 import { RecoveryBoundary } from '@/components/RecoveryBoundary';
 import { api, errorMessage } from '@/lib/api';
 import { useMe, useSignOut } from '@/lib/auth';
 import { money } from '@/lib/format';
+import { useSupportCounts } from '@/modules/superadmin/pages/support/supportCounts';
 import { ShellMenuTrigger, ShellProvider, ShellSidebar } from './ShellSidebar';
 import { navIcon } from './navIcons';
 import { isNavItemActive, visibleNav, type AdminNavItem } from './superAdminNav';
@@ -34,7 +35,7 @@ function useAdminSearchSource(): HeaderSearchSource {
     hint: full ? 'Digite para buscar escritórios, usuários, cobranças e páginas do painel.' : 'Digite o nome de uma página do painel.',
     icons: { page: 'link', tenant: 'account_balance', user: 'person', invoice: 'receipt_long' },
     search: async (term, signal) => {
-      const pages = visibleNav(me.user, term).slice(0, 6)
+      const pages = visibleNav(me.user, term, me.features).slice(0, 6)
         .map((item) => ({ id: item.to, type: 'page', typeLabel: 'Página', title: item.label, subtitle: null, link: item.to }));
       if (!full) return pages;
       const data = await api.get<SearchResults>('/superadmin/search', { q: term }, { signal });
@@ -73,7 +74,8 @@ function AdminMobileSearch() {
   );
 }
 
-function NavRow({ item }: { item: AdminNavItem }) {
+/** Item do menu; `count` é o contador vermelho do que pede a equipe (no menu recolhido, um selo sobre o ícone). */
+function NavRow({ item, count = 0, countLabel }: { item: AdminNavItem; count?: number; countLabel?: string }) {
   const { pathname } = useLocation();
   const active = isNavItemActive(item, pathname);
   return (
@@ -83,13 +85,25 @@ function NavRow({ item }: { item: AdminNavItem }) {
         asChild
         isActive={active}
         className={cn(
-          'h-auto gap-3 rounded-sm px-3 py-2.5 text-sm text-sa-sidebar-foreground transition-colors hover:bg-sa-sidebar-hover hover:text-primary-foreground [&>:is(svg,[data-symbol])]:size-5! group-data-[collapsible=icon]:[&>:is(svg,[data-symbol])]:size-6!',
+          'relative h-auto gap-3 rounded-sm px-3 py-2.5 text-sm text-sa-sidebar-foreground transition-colors hover:bg-sa-sidebar-hover hover:text-primary-foreground [&>:is(svg,[data-symbol])]:size-5! group-data-[collapsible=icon]:[&>:is(svg,[data-symbol])]:size-6!',
           'data-[active=true]:bg-sa-sidebar-hover data-[active=true]:font-semibold data-[active=true]:text-sa-sidebar-active',
         )}
       >
         <NavLink to={item.to} end={item.end} aria-current={active ? 'page' : undefined}>
           {navIcon(item.icon, active)}
-          <span>{item.label}</span>
+          <span className="min-w-0 flex-1 truncate">{item.label}</span>
+          {count > 0 && (
+            <span className="ml-auto shrink-0 group-data-[collapsible=icon]:hidden">
+              <Counter value={count} red />
+              <span className="sr-only"> {countLabel}</span>
+            </span>
+          )}
+          {count > 0 && (
+            <span data-slot="nav-badge" className="pointer-events-none absolute top-0.5 right-0.5 hidden group-data-[collapsible=icon]:block">
+              <Counter value={count} red />
+              <span className="sr-only"> {countLabel}</span>
+            </span>
+          )}
         </NavLink>
       </SidebarMenuButton>
     </SidebarMenuItem>
@@ -141,7 +155,7 @@ function UserMenu() {
 }
 
 /**
- * Shell do painel global: menu lateral simples e escuro com os dez destinos (sem títulos de seção), cabeçalho com a
+ * Shell do painel global: menu lateral simples e escuro com os destinos (sem títulos de seção), cabeçalho com a
  * pesquisa e o menu do usuário, e o título de cada página dentro do conteúdo.
  */
 export function SuperAdminShell() {
@@ -159,8 +173,11 @@ export function SuperAdminShell() {
 function SuperAdminContent() {
   const { open: sidebarOpen } = useSidebar();
   const me = useMe();
-  const items = visibleNav(me.user);
+  const items = visibleNav(me.user, '', me.features);
   const home = platformHome(me.user);
+  // Atendimento: o menu mostra as conversas que pedem a equipe (sem o assistente, também as não lidas).
+  const support = useSupportCounts(me.features?.support === true && hasPlatformArea(me.user, 'CLIENTS'));
+  const attention = support.data?.attention ?? 0;
   return (
     <>
       <a className="skip-link" href="#conteudo">Pular para o conteúdo</a>
@@ -192,7 +209,11 @@ function SuperAdminContent() {
         >
           <SidebarGroup className="px-2 py-0">
             <SidebarGroupContent>
-              <SidebarMenu className="gap-0.5">{items.map((item) => <NavRow key={item.to} item={item} />)}</SidebarMenu>
+              <SidebarMenu className="gap-0.5">
+                {items.map((item) => item.to === '/superadmin/support'
+                  ? <NavRow key={item.to} item={item} count={attention} countLabel={attention === 1 ? 'conversa pede a equipe' : 'conversas pedem a equipe'} />
+                  : <NavRow key={item.to} item={item} />)}
+              </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
         </ShellSidebar>

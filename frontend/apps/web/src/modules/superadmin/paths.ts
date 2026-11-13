@@ -25,6 +25,8 @@ export const billingPath = (tab?: BillingTab, query?: Record<string, string | un
 export const invoicePath = (id: string) => `${SA}/billing/invoices/${id}`;
 export const integrationPath = (key?: string) => (key ? `${SA}/integrations/${key}` : `${SA}/integrations`);
 export const activityPath = (query?: Record<string, string | undefined | null>) => withQuery(`${SA}/activity`, query);
+/** Atendimento; com `conversation`, abre a conversa (é o link do aviso por e-mail à equipe). */
+export const supportPath = (conversation?: string | null) => withQuery(`${SA}/support`, { conversation });
 export const settingsPath = (tab?: string) => withQuery(`${SA}/settings`, { tab });
 export const featuresPath = (query?: Record<string, string | undefined | null>) => withQuery(`${SA}/features`, query);
 /** Revisões por IA: alvos (padrão), histórico e repositório (commit e envio das alterações). */

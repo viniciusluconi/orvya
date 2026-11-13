@@ -151,7 +151,7 @@ export function platformAreasForPage(pathname: string): readonly PlatformArea[] 
   if (!page || page === 'profile' || page === 'settings') return [];
   if (page === 'integrations') return sub ? INTEGRATION_AREA[sub] ?? ['PLATFORM'] : [];
   if (['features', 'reviews', 'api-buscas', 'feature-flags'].includes(page)) return ['OPERATIONS'];
-  if (['accounts', 'tenants', 'users', 'team', 'admins', 'limits'].includes(page)) return ['CLIENTS'];
+  if (['accounts', 'tenants', 'users', 'team', 'admins', 'limits', 'support'].includes(page)) return ['CLIENTS'];
   if (['plans', 'coupons', 'subscriptions', 'invoices', 'dunning', 'billing'].includes(page)) return ['BILLING'];
   if (['activity', 'notices', 'audit'].includes(page)) return ['PLATFORM'];
   if (page === 'system') return ['OPERATIONS'];
@@ -160,7 +160,7 @@ export function platformAreasForPage(pathname: string): readonly PlatformArea[] 
 
 /** Área de cada integração (detalhe): operação técnica para consultas judiciais, índices, IA e GitHub. */
 const INTEGRATION_AREA: Record<string, readonly PlatformArea[]> = {
-  asaas: ['PLATFORM'], 'office-charges': ['PLATFORM'], smtp: ['PLATFORM'], storage: ['PLATFORM'], google: ['PLATFORM'],
+  asaas: ['PLATFORM'], 'office-charges': ['PLATFORM'], smtp: ['PLATFORM'], storage: ['PLATFORM'], google: ['PLATFORM'], sms: ['PLATFORM'], whatsapp: ['PLATFORM'],
   courts: ['OPERATIONS'], indices: ['OPERATIONS'], anthropic: ['OPERATIONS'], github: ['OPERATIONS'],
 };
 
@@ -186,7 +186,9 @@ export type PlatformPermission =
   | 'platform.impersonate.readonly'
   | 'platform.ops.read'
   | 'platform.ops.write'
-  | 'platform.tenants.delete';
+  | 'platform.tenants.delete'
+  /** Responder no Atendimento (suporte do Orvya pelo WhatsApp): assumir, devolver, enviar e editar respostas rápidas. */
+  | 'platform.support.reply';
 
 export const PLATFORM_ROLE_PERMISSIONS: Record<'SUPER_ADMIN' | 'SUPPORT', PlatformPermission[]> = {
   SUPER_ADMIN: [
@@ -199,8 +201,10 @@ export const PLATFORM_ROLE_PERMISSIONS: Record<'SUPER_ADMIN' | 'SUPPORT', Platfo
     'platform.ops.read',
     'platform.ops.write',
     'platform.tenants.delete',
+    'platform.support.reply',
   ],
-  SUPPORT: ['platform.read', 'platform.impersonate.readonly', 'platform.ops.read'],
+  // Suporte só lê o painel, mas responde no Atendimento.
+  SUPPORT: ['platform.read', 'platform.impersonate.readonly', 'platform.ops.read', 'platform.support.reply'],
 };
 
 export function hasPlatformPermission(role: string | null | undefined, p: PlatformPermission, access?: PlatformAccess): boolean {
@@ -210,13 +214,13 @@ export function hasPlatformPermission(role: string | null | undefined, p: Platfo
   if (p === 'platform.billing.write') return hasPlatformArea(access, 'BILLING');
   if (p === 'platform.superadmins.manage') return hasFullPlatformAccess(access);
   if (p === 'platform.ops.read' || p === 'platform.ops.write') return hasPlatformArea(access, 'OPERATIONS');
-  if (p === 'platform.impersonate' || p === 'platform.impersonate.readonly' || p === 'platform.tenants.delete') return hasPlatformArea(access, 'CLIENTS');
+  if (p === 'platform.impersonate' || p === 'platform.impersonate.readonly' || p === 'platform.tenants.delete' || p === 'platform.support.reply') return hasPlatformArea(access, 'CLIENTS');
   return true;
 }
 
 /** Presets reutilizam as capacidades existentes, sem transformar Suporte em escrita. */
 export const PLATFORM_ACCESS_PRESETS = {
-  SUPPORT: { label: 'Atendimento', description: 'Consulta de clientes e acesso de atendimento somente para leitura.', role: 'SUPPORT', areas: ['CLIENTS'] },
+  SUPPORT: { label: 'Atendimento', description: 'Consulta de clientes, respostas no Atendimento do suporte e acesso aos escritórios somente para leitura.', role: 'SUPPORT', areas: ['CLIENTS'] },
   COMMERCIAL: { label: 'Comercial e cobrança', description: 'Clientes, condições comerciais, planos e cobranças.', role: 'SUPER_ADMIN', areas: ['CLIENTS', 'BILLING'] },
   MANAGEMENT: { label: 'Gestão', description: 'Operação comercial, integrações da plataforma, atividades e configurações.', role: 'SUPER_ADMIN', areas: ['CLIENTS', 'BILLING', 'PLATFORM'] },
   TECHNICAL: { label: 'Operação técnica', description: 'Funcionalidades, revisões por IA, buscas judiciais, índices, Anthropic e GitHub.', role: 'SUPER_ADMIN', areas: ['OPERATIONS'] },

@@ -195,6 +195,8 @@ export const LayoutDashboardIcon = icon('space_dashboard');
 export const LayoutTemplate = icon('dashboard_customize');
 export const LifeBuoy = icon('support');
 export const LifeBuoyIcon = icon('support');
+/** Atendimento do suporte do Orvya (Super Admin › Atendimento). */
+export const SupportAgentIcon = icon('support_agent');
 export const Lightbulb = icon('lightbulb');
 export const Link = icon('link');
 export const List = icon('format_list_bulleted');

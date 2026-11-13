@@ -9,6 +9,7 @@ export {
   KeyRound as KeyRoundIcon,
   Mail as MailIcon,
   MessageSquare as MessageSquareIcon,
+  MessagesSquare as MessagesSquareIcon,
   Merge as GithubIcon,
   Sparkles,
   Wallet as WalletIcon,

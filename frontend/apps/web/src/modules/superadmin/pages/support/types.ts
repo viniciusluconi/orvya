@@ -1,0 +1,271 @@
+// Tipos da API do Atendimento (Super Admin › Atendimento, GET/POST /superadmin/support/...).
+import type { BadgeTone } from '@orvya/ui';
+
+export type SupportMode = 'AI' | 'HUMAN';
+export type MediaType = 'image' | 'video' | 'audio' | 'document';
+
+export interface SupportCounts {
+  /** Com a equipe, sem ninguém atribuído. */
+  waiting: number;
+  mine: number;
+  unread: number;
+  /** O que o item do menu mostra: sem o assistente, também as conversas com mensagem não lida. */
+  attention: number;
+}
+
+export interface SupportRow {
+  id: string;
+  channel: 'WHATSAPP' | 'SITE' | 'APP';
+  title: string;
+  phone: string | null;
+  username: string | null;
+  preview: string | null;
+  direction: 'IN' | 'OUT' | null;
+  lastMessageAt: string | null;
+  unread: number;
+  mode: SupportMode;
+  waiting: boolean;
+  assignee: { id: string; name: string } | null;
+  windowOpen: boolean;
+  verified: boolean;
+  /** Escritórios do usuário com o mesmo celular (pista, sem confirmar a identidade). */
+  tenants: string[];
+  /** Quem é só cliente do portal desses escritórios. */
+  portal: string[];
+  rating: number | null;
+  closed: boolean;
+  hasInbound: boolean;
+}
+
+export interface MediaRule { label: string; maxMb: number; accept: string }
+
+export interface SupportDetail extends SupportRow {
+  contact: {
+    id: string;
+    name: string | null;
+    nameSource: 'MANUAL' | 'USER' | 'SIGNUP' | 'WHATSAPP' | null;
+    saved: string | null;
+    profileName: string | null;
+    number: string | null;
+    phone: string | null;
+    bsuid: string | null;
+    username: string | null;
+    email: string | null;
+  } | null;
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    active: boolean;
+    phoneVerified: boolean;
+    link: 'PHONE_MATCH' | 'VERIFIED' | null;
+    tenants: { id: string; name: string | null; status: string | null; profile: string; isAdmin: boolean; portal: boolean }[];
+  } | null;
+  verifiedUser: { id: string; name: string; email: string; at: string } | null;
+  windowEndsAt: string | null;
+  handoffReason: string | null;
+  handoffAt: string | null;
+  openedAt: string | null;
+  closedAt: string | null;
+  awaitingRating: boolean;
+  ratingComment: string | null;
+  channelReady: boolean;
+  channelReason: string | null;
+  replyBlocked: string | null;
+  capabilities: { windowHours: number | null; templates: boolean; buttons: boolean; media: Record<MediaType, MediaRule>; maxText: number };
+}
+
+export interface ItemMedia {
+  type: MediaType | 'sticker' | 'location';
+  mime?: string | null;
+  name?: string | null;
+  size?: number | null;
+  voice?: boolean;
+  url: string | null;
+  error?: string | null;
+}
+
+interface ItemBase { key: string; at: string; seq: string }
+
+export interface InItem extends ItemBase {
+  kind: 'in';
+  id: string;
+  type: string;
+  typeLabel: string | null;
+  text: string | null;
+  media: ItemMedia | null;
+  interactive: { id: string | null; title: string | null } | null;
+  intent: string | null;
+}
+
+export interface OutItem extends ItemBase {
+  kind: 'out';
+  id: string;
+  type: string;
+  typeLabel: string | null;
+  text: string | null;
+  media: ItemMedia | null;
+  author: 'TEAM' | 'AI' | 'SYSTEM';
+  label: string;
+  template: string | null;
+  interactive: { type: 'button' | 'list'; buttons?: { id: string; title: string }[]; button?: string; rows?: { id: string; title: string; description?: string }[] } | null;
+  status: 'queued' | 'accepted' | 'sent' | 'delivered' | 'read' | 'failed' | null;
+  statusLabel: string | null;
+  error: string | null;
+  pricing: { category: string | null; billable: boolean | null } | null;
+}
+
+export interface EventItem extends ItemBase { kind: 'event'; action: string; text: string }
+
+export type SupportItem = InItem | OutItem | EventItem;
+
+export interface SupportThread {
+  conversation: SupportDetail;
+  counts: SupportCounts;
+  items: SupportItem[];
+  hasMore: boolean;
+  /** Mandar de volta na próxima atualização (`after` + `since`): traz as mensagens já mostradas que mudaram. */
+  since?: string;
+  /** Só com `after` e `since`: mensagens já mostradas que mudaram (✓✓, falha, arquivo que terminou de baixar). */
+  updates?: (InItem | OutItem)[];
+}
+
+export interface QuickReply { shortcut: string; text: string }
+
+export interface SupportList {
+  conversations: SupportRow[];
+  more: boolean;
+  counts: SupportCounts;
+  quickReplies: QuickReply[];
+  hours: string;
+  channel: { ready: boolean; reason: string | null };
+  /** Situação do assistente de IA (sem a fase 2 no servidor, não vem). */
+  assistant?: AssistantStatus;
+}
+
+export type AssistantEffort = 'low' | 'medium' | 'high';
+
+export interface AssistantStatus {
+  enabled: boolean;
+  /** Chave de API, integração ligada e WhatsApp pronto. */
+  ready: boolean;
+  issues: string[];
+  /** Ligado e pronto, mas com o teto do dia atingido. */
+  paused: boolean;
+  active: boolean;
+  model: string;
+  modelLabel: string;
+  effort: AssistantEffort;
+  dailyBudgetUsd: number;
+  spentToday: number;
+}
+
+export interface AssistantStats {
+  days: number;
+  today: number;
+  cost: number;
+  calls: number;
+  discarded: number;
+  errors: number;
+  cacheReadShare: number | null;
+  closed: number;
+  resolvedWithoutTeam: number;
+  resolutionConfirmed: number;
+  resolutionPresumed: number;
+  reopened: number;
+  ratingAverage: number | null;
+  ratings: number;
+  ratingsHigh: number;
+  costPerClosed: number | null;
+  costPerResolved: number | null;
+  pricesCheckedAt: string;
+}
+
+export interface AssistantView {
+  settings: { enabled: boolean; model: string | null; effort: AssistantEffort; dailyBudgetUsd: number; instructions: string };
+  status: AssistantStatus;
+  stats: AssistantStats;
+  reference: { pages: number; areas: number; generatedAt: string | null; tokens: number | null; mode: 'none' | 'inline' | 'map'; promptVersion: number };
+  integrationModel: string;
+  models: { id: string; label: string; efforts: AssistantEffort[] }[];
+  efforts: { id: AssistantEffort; label: string }[];
+  defaults: { effort: AssistantEffort; dailyBudgetUsd: number };
+  maxInstructions: number;
+  pricesCheckedAt: string;
+}
+
+export interface AgendaContact {
+  number: string | null;
+  bsuid: string | null;
+  phone: string | null;
+  name: string;
+  detail: string;
+  source: 'MANUAL' | 'USER' | 'SIGNUP' | 'WHATSAPP';
+  conversationId: string | null;
+}
+
+export interface Agenda { contacts: AgendaContact[]; more: boolean; typed: { number: string; phone: string } | null }
+
+export interface TemplateField { key: string; component: 'header' | 'body' | 'button'; label: string; hint: string; value: string }
+
+export interface PreviewButton { type: string; text: string; url?: string }
+
+export interface TemplatePreview { header: string | null; media?: string | null; body: string; footer: string | null; buttons: PreviewButton[] }
+
+export interface SendableTemplate {
+  id: string;
+  name: string;
+  language: string;
+  category: string;
+  categoryLabel: string;
+  preview: TemplatePreview;
+  fields: TemplateField[];
+  blocked: string | null;
+}
+
+export interface SupportSettings { hours: string; defaultHours: string; retentionDays: number; supportEmail: string }
+
+/** Selo de quem atende, como na lista do Atendimento. */
+export function modeBadge(c: Pick<SupportRow, 'mode' | 'assignee' | 'waiting'>, me: string, assistantActive = false): { label: string; tone: BadgeTone } {
+  if (c.mode === 'AI') return assistantActive ? { label: 'Assistente de IA', tone: 'primary' } : { label: 'Automático', tone: 'neutral' };
+  if (!c.assignee) return { label: 'Aguardando a equipe', tone: 'warning' };
+  return c.assignee.id === me ? { label: 'Com você', tone: 'success' } : { label: `Equipe: ${c.assignee.name}`, tone: 'info' };
+}
+
+const TZ = 'America/Sao_Paulo';
+const DAY = new Intl.DateTimeFormat('pt-BR', { timeZone: TZ, day: '2-digit', month: '2-digit', year: 'numeric' });
+const WEEKDAY = new Intl.DateTimeFormat('pt-BR', { timeZone: TZ, weekday: 'long' });
+const TIME = new Intl.DateTimeFormat('pt-BR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' });
+
+/** Dia como o WhatsApp mostra: "Hoje", "Ontem", o dia da semana até 6 dias atrás e, antes disso, a data. */
+export function chatDay(iso: string | null | undefined, now: Date = new Date()): string {
+  if (!iso) return '';
+  const date = DAY.format(new Date(iso));
+  const ago = Array.from({ length: 7 }, (_, n) => DAY.format(new Date(now.getTime() - n * 86400000))).indexOf(date);
+  if (ago === 0) return 'Hoje';
+  if (ago === 1) return 'Ontem';
+  if (ago > 1) {
+    const weekday = WEEKDAY.format(new Date(iso));
+    return weekday.charAt(0).toUpperCase() + weekday.slice(1);
+  }
+  return date;
+}
+
+export const chatTime = (iso: string | null | undefined) => (iso ? TIME.format(new Date(iso)) : '');
+export const sameDay = (a: string | null | undefined, b: string | null | undefined) => !!a && !!b && DAY.format(new Date(a)) === DAY.format(new Date(b));
+
+/** Hora para hoje; antes, "Ontem", o dia da semana ou a data (lista de conversas). */
+export const listWhen = (iso: string | null | undefined) => (chatDay(iso) === 'Hoje' ? chatTime(iso) : chatDay(iso));
+
+/** Primeiro nome para as respostas rápidas ({nome}): nunca o número nem o nome de usuário. */
+export function firstName(title: string): string | null {
+  const t = title.trim();
+  if (!t || t.startsWith('+') || t.startsWith('@') || t === 'Sem número') return null;
+  return t.split(/\s+/)[0] ?? null;
+}
+
+/** Nome para as iniciais do avatar: sem nome (só o número ou o usuário), o avatar genérico. */
+export const avatarName = (title: string) => (firstName(title) ? title : null);
+
+/** Endereço do arquivo da mensagem (rota da API com a sessão do painel). */
+export const fileUrl = (url: string, download = false) => `/api/v1${url}${download ? '?download=1' : ''}`;

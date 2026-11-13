@@ -9,6 +9,7 @@ export const EXECUTOR_TASK_LABEL: Record<string, string> = {
   'github.test': 'teste do GitHub',
   'anthropic.test': 'teste do Claude Code',
   'release.notes': 'textos da versão',
+  'assistant.reference': 'referência do produto do assistente',
 };
 
 /** "commit em andamento desde 11/11/2026 21:25". */

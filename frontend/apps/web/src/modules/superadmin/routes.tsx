@@ -2,13 +2,14 @@ import { lazy } from 'react';
 import { Navigate, useLocation, useParams, type RouteObject } from 'react-router-dom';
 import { accountsPath, billingPath, featuresPath, integrationPath, invoicePath, officePath, plansPath, reviewsPath, settingsPath, type OfficeTab, type UserTab, userPath } from './paths';
 
-// Rotas do painel Super Admin (relativas a /superadmin): dez áreas, detalhes em páginas próprias e redirecionamentos
+// Rotas do painel Super Admin (relativas a /superadmin): onze áreas, detalhes em páginas próprias e redirecionamentos
 // dos endereços anteriores para o destino consolidado (docs/modulos/superadmin.md, "Telas antigas → novas").
 const P = {
   Dashboard: lazy(() => import('./pages/DashboardPage')),
   Accounts: lazy(() => import('./pages/accounts/AccountsPage')),
   OfficeDetail: lazy(() => import('./pages/accounts/OfficeDetailPage')),
   UserDetail: lazy(() => import('./pages/UserDetailPage')),
+  Support: lazy(() => import('./pages/support/SupportPage')),
   Plans: lazy(() => import('./pages/plans/PlansPage')),
   Billing: lazy(() => import('./pages/billing/BillingPage')),
   InvoiceDetail: lazy(() => import('./pages/InvoiceDetailPage')),
@@ -68,6 +69,7 @@ export const routes: RouteObject[] = [
   { path: 'accounts', element: <P.Accounts /> },
   { path: 'accounts/offices/:id', element: <P.OfficeDetail /> },
   { path: 'accounts/users/:id', element: <P.UserDetail /> },
+  { path: 'support', element: <P.Support /> },
   { path: 'plans', element: <P.Plans /> },
   { path: 'billing', element: <P.Billing /> },
   { path: 'billing/invoices/:id', element: <P.InvoiceDetail /> },

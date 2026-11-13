@@ -16,6 +16,18 @@ describe('permissões por área do Super Admin', () => {
     expect(hasPlatformPermission('SUPER_ADMIN', 'platform.impersonate', { platformAreas: ['OPERATIONS'] })).toBe(false);
   });
 
+  it('Atendimento: responder é do Super Admin e do Suporte, na área Clientes', () => {
+    const clients = { platformAreas: ['CLIENTS' as const] };
+    expect(hasPlatformPermission('SUPER_ADMIN', 'platform.support.reply', clients)).toBe(true);
+    expect(hasPlatformPermission('SUPPORT', 'platform.support.reply', clients)).toBe(true);
+    expect(hasPlatformPermission('SUPPORT', 'platform.support.reply', { platformAreas: ['BILLING'] })).toBe(false);
+    expect(hasPlatformPermission('NONE', 'platform.support.reply', clients)).toBe(false);
+    // Os ajustes e a exclusão a pedido do titular continuam pedindo escrita.
+    expect(hasPlatformPermission('SUPPORT', 'platform.write', clients)).toBe(false);
+    expect(platformAreasForPage('/superadmin/support')).toEqual(['CLIENTS']);
+    expect(platformAreasForPage('/superadmin/integrations/whatsapp')).toEqual(['PLATFORM']);
+  });
+
   it('define destino inicial permitido e protege dashboard e subrotas', () => {
     expect(platformHome({ platformAreas: ['BILLING'] })).toBe('/superadmin');
     expect(platformHome({ platformAreas: ['OPERATIONS'] })).toBe('/superadmin');
