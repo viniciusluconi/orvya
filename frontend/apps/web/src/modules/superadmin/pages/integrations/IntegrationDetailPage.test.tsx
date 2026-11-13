@@ -31,7 +31,6 @@ function renderPage(path: string, data: { overview?: IntegrationSummary[]; integ
   vi.spyOn(api, 'get').mockImplementation(async (url) => {
     if (url === '/superadmin/integrations/overview') return { items: data.overview ?? OVERVIEW } as never;
     if (url === '/superadmin/integrations') return (data.integrations ?? fixtures.integrations) as never;
-    if (url === '/superadmin/reviews/catalog') return { targets: [], blockers: [], running: null, settings: { mode: 'api', model: 'modelo', modelLabel: 'Modelo', effort: 'high' } } as never;
     throw new Error(`GET inesperado: ${url}`);
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -40,18 +39,25 @@ function renderPage(path: string, data: { overview?: IntegrationSummary[]; integ
 }
 
 describe('detalhe da integração', () => {
-  it('abre a integração indicada no endereço, com a situação e a regra de precedência', async () => {
+  it('abre a integração indicada no endereço, com a situação e a configuração na largura toda', async () => {
     renderPage('/superadmin/integrations/storage');
-    await screen.findByRole('heading', { level: 3, name: 'Armazenamento de arquivos' });
+    await screen.findByRole('heading', { level: 3, name: 'Configuração' });
     expect(screen.getByRole('heading', { level: 1, name: 'Armazenamento' })).toBeTruthy();
+    // O bucket aparece direto nas linhas do cartão, sem detalhe escondido.
+    expect(screen.getByText('orvya-documentos')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Asaas (plataforma)' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Integrações' }).getAttribute('href')).toBe('/superadmin/integrations');
-    expect(within(screen.getByRole('region', { name: 'Como funciona' })).getByText(/A conexão Amazon S3 salva no painel tem prioridade/)).toBeTruthy();
+    // Os cartões só informativos ("Saúde da conexão", "Como funciona") saíram: a situação fica no cabeçalho.
+    expect(screen.queryByRole('region', { name: 'Como funciona' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Saúde da conexão' })).toBeNull();
     cleanup();
     renderPage('/superadmin/integrations/google');
-    await screen.findByRole('heading', { level: 3, name: 'Login com Google' });
-    expect(screen.queryByRole('heading', { name: 'Armazenamento de arquivos' })).toBeNull();
-    expect(screen.getByText('Não configurado', { selector: '[data-slot="badge"]' }).getAttribute('data-tone')).toBe('danger');
+    await screen.findByRole('heading', { level: 3, name: 'Configuração' });
+    expect(screen.getByRole('heading', { level: 1, name: 'Login com Google' })).toBeTruthy();
+    expect(screen.queryByText('orvya-documentos')).toBeNull();
+    // A situação fica numa só fonte (o selo do cabeçalho); o cartão não repete outro selo.
+    expect(screen.getAllByText('Desligada', { selector: '[data-slot="badge"]' })).toHaveLength(1);
+    expect(screen.getByText('Não configurado')).toBeTruthy();
   });
 
   it('endereço de integração desconhecida mostra a página não encontrada', async () => {
@@ -59,29 +65,28 @@ describe('detalhe da integração', () => {
     expect(await screen.findByRole('heading', { name: 'Página não encontrada' })).toBeTruthy();
   });
 
-  it('mostra o resultado do teste no cartão da integração e no mesmo aviso', async () => {
+  it('mostra o resultado do teste no mesmo aviso, sem selo repetido no cartão', async () => {
     const post = vi.spyOn(api, 'post').mockResolvedValue({ ok: true });
     renderPage('/superadmin/integrations/storage');
-    await screen.findByRole('heading', { level: 3, name: 'Armazenamento de arquivos' });
+    await screen.findByRole('heading', { level: 3, name: 'Configuração' });
     // O cartão tem o próprio teste; o cabeçalho não duplica o botão.
     expect(screen.queryByRole('button', { name: 'Testar conexão' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Testar' }));
-    await screen.findByText('Conexão verificada');
-    expect(post).toHaveBeenCalledWith('/superadmin/integrations/storage/test', undefined);
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/superadmin/integrations/storage/test', undefined));
     // O desfecho substitui o aviso "processando" do mesmo teste.
     await waitFor(() => expect(document.querySelector('[data-sonner-toast][data-type="success"]')?.textContent).toContain('Teste concluído com sucesso.'));
     expect(document.querySelector('[data-sonner-toast][data-type="loading"]')).toBeNull();
-    expect(screen.getByText('Conexão verificada').getAttribute('data-tone')).toBe('success');
+    expect(screen.queryByText('Conexão verificada')).toBeNull();
   });
 
   it('mantém os comandos de alteração ocultos para suporte', async () => {
     auth.role = 'SUPPORT';
     renderPage('/superadmin/integrations/storage');
-    await screen.findByRole('heading', { level: 3, name: 'Armazenamento de arquivos' });
+    await screen.findByRole('heading', { level: 3, name: 'Configuração' });
     for (const name of ['Alterar Amazon S3', 'Voltar ao MinIO', 'Copiar arquivos do MinIO', 'Testar']) expect(screen.queryByRole('button', { name }), name).toBeNull();
     cleanup();
     renderPage('/superadmin/integrations/google', CONFIGURED_GOOGLE);
-    await screen.findByRole('heading', { level: 3, name: 'Login com Google' });
+    await screen.findByRole('heading', { level: 3, name: 'Configuração' });
     expect(screen.queryByRole('switch', { name: 'Ativa no painel' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Configurar' })).toBeNull();
   });
@@ -89,7 +94,7 @@ describe('detalhe da integração', () => {
   it('liga a integração pelo cabeçalho e destaca a falha do último teste', async () => {
     const put = vi.spyOn(api, 'put').mockResolvedValue({});
     renderPage('/superadmin/integrations/google', CONFIGURED_GOOGLE);
-    await screen.findByRole('heading', { level: 3, name: 'Login com Google' });
+    await screen.findByRole('heading', { level: 3, name: 'Configuração' });
     const summaryCard = screen.getByRole('region', { name: 'Resumo' });
     expect(within(summaryCard).getByText('Credenciais recusadas pelo Google.')).toBeTruthy();
     const toggle = within(summaryCard).getByRole('switch', { name: 'Ativa no painel' });

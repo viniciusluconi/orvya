@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react';
-import { Card } from '@orvya/ui';
-import { StatusBadge, useTestAction } from '../../ui';
+import { Children, Fragment, isValidElement, type ReactNode } from 'react';
+import { Card, DescriptionList } from '@orvya/ui';
+import { useTestAction } from '../../ui';
 
 // Tipos e partes comuns às abas de Integrações.
 
@@ -19,7 +19,6 @@ export interface Integrations {
   efiTenants?: TenantProviderStats;
   smtp: { configured: boolean; source: 'env' | 'db' | null; host: string | null; port: number | null; security: string | null; user: string | null; fromName: string | null; fromEmail: string | null; passwordSet: boolean };
   storage: StorageView;
-  opsAgent: { url: string; configured: boolean };
   google: { source: 'env' | 'db' | null; enabled: boolean; active: boolean; clientId: string | null; secretMasked: string | null; redirectUri: string; javascriptOrigin: string; scopes: string[]; lastTest: { ok: boolean; at: string; error?: string } | null };
   /** SMS+: códigos por SMS do cadastro, do acesso e da recuperação de senha. */
   sms: {
@@ -59,23 +58,25 @@ export const COPY_STATUS_LABEL: Record<NonNullable<StorageView['copy']>['status'
 export const copyActive = (c: StorageView['copy']) => c?.status === 'QUEUED' || c?.status === 'RUNNING';
 export type TestResult = { ok: boolean; error?: string; code?: string; walletId?: string; info?: unknown };
 
-export function Seal({ state, label }: { state: 'ok' | 'verified' | 'off' | 'error' | 'sim'; label?: string }) {
-  const map = { ok: ['UNKNOWN', 'Configurado · teste pendente'], verified: ['ACTIVE', 'Conexão verificada'], off: ['DISABLED', 'Não configurado'], error: ['FAILED', 'Falha na integração'], sim: ['UNKNOWN', 'Modo de testes'] } as const;
-  return <StatusBadge status={map[state][0]} kind="generic" label={label ?? map[state][1]} />;
-}
+/** Filhos que vão aparecer de fato (sem vazios), abrindo fragmentos: um rodapé só com ações ocultas não ocupa espaço. */
+const visible = (node: ReactNode): ReactNode[] => Children.toArray(node).flatMap((child) => (isValidElement<{ children?: ReactNode }>(child) && child.type === Fragment ? visible(child.props.children) : [child]));
 
-export function IntegrationCard({ title, seal, children, actions }: { title: string; seal: ReactNode; children: ReactNode; actions?: ReactNode }) {
+/**
+ * Cartão de configuração de uma integração, no mesmo padrão das Consultas judiciais: avisos que pedem ação no topo, os
+ * dados em linhas com divisória (de borda a borda) e as ações no rodapé. A situação fica só no cabeçalho da página.
+ */
+export function IntegrationCard({ title = 'Configuração', rows, children, actions }: { title?: string; rows: [ReactNode, ReactNode][]; children?: ReactNode; actions?: ReactNode }) {
+  const notices = visible(children);
+  const buttons = visible(actions);
   return (
-    <Card title={title} action={seal}>
-      <div className="stack-sm">
-        <div className="stack-sm">{children}</div>
-        {actions && <div className="flex flex-wrap items-center gap-2 border-t pt-4">{actions}</div>}
-      </div>
+    <Card title={title} flush footer={buttons.length ? <div className="flex w-full flex-wrap items-center gap-2">{buttons}</div> : undefined}>
+      {notices.length > 0 && <div className="space-y-3 px-5 pb-4">{notices}</div>}
+      <DescriptionList inline divided items={rows} />
     </Card>
   );
 }
 
-/** Teste de integração: andamento e desfecho no mesmo aviso; o selo do cartão guarda o último resultado. */
+/** Teste de integração: andamento e desfecho no mesmo aviso; o cabeçalho da página mostra o último resultado gravado. */
 export function useIntegrationTest(path: string, loading?: string) {
   return useTestAction<TestResult, unknown>(path, {
     loading,
@@ -83,6 +84,3 @@ export function useIntegrationTest(path: string, loading?: string) {
   });
 }
 export type IntegrationTest = ReturnType<typeof useIntegrationTest>;
-
-/** Selo a partir do teste feito nesta visita; sem teste, vale o `fallback`. */
-export const testSeal = (test: IntegrationTest, fallback: 'ok' | 'verified' | 'error' = 'ok') => (test.error || test.result?.ok === false ? 'error' : test.result ? 'verified' : fallback);

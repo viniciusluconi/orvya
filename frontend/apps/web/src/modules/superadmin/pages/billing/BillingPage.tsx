@@ -1,16 +1,16 @@
-import { Link } from 'react-router-dom';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Banner, Button, Kpi, KpiRow, PageHeader, Tabs } from '@orvya/ui';
-import { CircleAlertIcon, PlusIcon, ReceiptTextIcon, Repeat, TriangleAlertIcon } from '@orvya/ui/icons';
+import { Banner, Button, PageHeader, Tabs } from '@orvya/ui';
+import { PlusIcon, ReceiptTextIcon, Repeat, SlidersHorizontalIcon, TriangleAlertIcon } from '@orvya/ui/icons';
 import { api } from '@/lib/api';
-import { money } from '@/lib/format';
 import { useSaPerms } from '../../ui';
-import { billingPath, integrationPath } from '../../paths';
+import { billingPath, integrationPath, type BillingTab } from '../../paths';
 import { useUrlTab } from '../../kit';
 import { InvoicesTab } from './InvoicesTab';
 import { SubscriptionsTab } from './SubscriptionsTab';
 import { DunningTab } from './DunningTab';
 import { ReconciliationTab } from './ReconciliationTab';
+import { RulesTab } from './RulesTab';
 import { MetricsTab } from './MetricsTab';
 
 export interface BillingSummary {
@@ -29,20 +29,22 @@ export interface BillingSummary {
   webhookFailed: number;
 }
 
-const TABS = ['invoices', 'subscriptions', 'dunning', 'reconciliation', 'results'] as const;
-type Tab = (typeof TABS)[number];
+const TABS: readonly BillingTab[] = ['invoices', 'subscriptions', 'dunning', 'reconciliation', 'rules', 'results'];
 
 /**
- * Cobranças da plataforma: faturas, assinaturas comerciais, inadimplência e a conferência com o provedor. As
- * cobranças que cada escritório faz aos próprios clientes não aparecem aqui (ficam no detalhe do escritório).
+ * Cobranças da plataforma: faturas, assinaturas comerciais, inadimplência, a conferência com o provedor, as regras de
+ * cobrança e os resultados. As cobranças que cada escritório faz aos próprios clientes não aparecem aqui (ficam no
+ * detalhe do escritório). No topo, só o que pede ação: provedor desconectado, divergências e notificações com falha.
  */
 export default function BillingPage() {
   const perms = useSaPerms();
-  const [tab, setTab] = useUrlTab<Tab>(TABS, 'invoices', ['status', 'tenantId', 'billingType', 'kind', 'dueFrom', 'dueTo', 'paidFrom', 'paidTo', 'q', 'plan', 'cycle', 'scheduled', 'complimentary', 'stage', 'overdueRange', 'section', 'runId', 'type', 'eventId', 'new', 'sort', 'pageSize', 'period', 'from', 'to']);
+  const [params] = useSearchParams();
+  const [tab, setTab] = useUrlTab<BillingTab>(TABS, 'invoices', ['status', 'tenantId', 'billingType', 'kind', 'dueFrom', 'dueTo', 'paidFrom', 'paidTo', 'q', 'plan', 'cycle', 'scheduled', 'complimentary', 'stage', 'overdueRange', 'section', 'runId', 'type', 'eventId', 'new', 'sort', 'pageSize', 'period', 'from', 'to']);
   const summary = useQuery({ queryKey: ['sa', 'billing', 'summary'], queryFn: ({ signal }) => api.get<BillingSummary>('/superadmin/billing/summary', undefined, { signal }), refetchInterval: 60_000 });
   const s = summary.data;
-  const loading = summary.isLoading;
   const action = (s?.reconciliationOpen ?? 0) + (s?.webhookFailed ?? 0);
+  // As regras de cobrança saíram de Inadimplência (`?tab=dunning&section=policy`) para uma aba própria.
+  if (params.get('tab') === 'dunning' && params.get('section') === 'policy') return <Navigate to={billingPath('rules')} replace />;
   return (
     <>
       <PageHeader
@@ -63,13 +65,7 @@ export default function BillingPage() {
       {s && s.webhookFailed > 0 && (
         <div className="mb-3"><Banner tone="danger" title={`${s.webhookFailed} notificação(ões) de pagamento com falha`}>Pagamentos podem não ter sido registrados. <Link to={billingPath('reconciliation', { section: 'webhooks', status: 'FAILED' })}>Ver e processar novamente</Link>.</Banner></div>
       )}
-      <KpiRow label="Indicadores" className="mb-6">
-        <Kpi label="Receita mensal recorrente" loading={loading} tone="accent" value={s ? money(s.mrr) : '—'} hint={s ? `${s.payingSubscriptions} assinatura(s) pagante(s) · ${s.complimentary} cortesia(s)` : undefined} to={billingPath('subscriptions')} />
-        <Kpi label="Recebido no mês" loading={loading} tone="success" value={s ? money(s.receivedMonth) : '—'} hint={s ? `${s.receivedCount} pagamento(s)` : undefined} to={billingPath('invoices', { status: 'CONFIRMED,RECEIVED,RECEIVED_IN_CASH' })} />
-        <Kpi label="A receber" loading={loading} value={s ? money(s.openValue) : '—'} hint={s ? `${s.openCount} cobrança(s) em aberto` : undefined} to={billingPath('invoices', { status: 'PENDING,AWAITING_RISK_ANALYSIS' })} />
-        <Kpi label="Vencidas" loading={loading} tone={s?.overdueCount ? 'danger' : 'default'} icon={s?.overdueCount ? <CircleAlertIcon filled /> : undefined} value={s ? money(s.overdueValue) : '—'} hint={s ? `${s.overdueCount} cobrança(s) · ${s.delinquentTenants} escritório(s)` : undefined} to={billingPath('invoices', { status: 'OVERDUE' })} />
-      </KpiRow>
-      <Tabs<Tab>
+      <Tabs<BillingTab>
         ariaLabel="Cobranças"
         className="mb-5"
         value={tab}
@@ -79,6 +75,7 @@ export default function BillingPage() {
           { key: 'subscriptions', label: 'Assinaturas', icon: <Repeat /> },
           { key: 'dunning', label: 'Inadimplência', status: s ? { tone: s.delinquentTenants ? 'warning' : 'success', label: s.delinquentTenants ? `${s.delinquentTenants} escritório(s) em atraso` : 'Nenhum escritório em atraso' } : null },
           { key: 'reconciliation', label: 'Conferência', icon: action ? <TriangleAlertIcon filled /> : undefined, status: s ? { tone: action ? 'danger' : 'success', label: action ? 'Há itens que pedem ação' : 'Sem pendências' } : null },
+          { key: 'rules', label: 'Regras', icon: <SlidersHorizontalIcon /> },
           { key: 'results', label: 'Resultados' },
         ]}
       />
@@ -86,6 +83,7 @@ export default function BillingPage() {
       {tab === 'subscriptions' && <SubscriptionsTab />}
       {tab === 'dunning' && <DunningTab />}
       {tab === 'reconciliation' && <ReconciliationTab />}
+      {tab === 'rules' && <RulesTab />}
       {tab === 'results' && <MetricsTab />}
     </>
   );

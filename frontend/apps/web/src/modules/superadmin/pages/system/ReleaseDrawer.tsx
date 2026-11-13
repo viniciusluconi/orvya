@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Banner, Button, Field, FormModal, Skeleton, TextInput, Textarea, useToast } from '@orvya/ui';
 import { ApiError, api, errorMessage } from '@/lib/api';
-import { GitOperations } from '../integrations/GitHubPanel';
+import { GitOperations } from '../reviews/git';
 import type { AdminTask, GitHubConfig } from '../integrations/types';
 import type { Release, SystemPanelData } from './types';
 

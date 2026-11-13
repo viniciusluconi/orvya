@@ -1,15 +1,16 @@
 import { useState } from 'react';
 import { searchApiCaptchaUpdateSchema } from '@orvya/shared';
 import { useQueryFilters } from '../ui';
-import { Card, DescriptionList, Pagination, Table, type Column, COLUMN_WIDTH } from '@orvya/ui';
+import { Card, EmptyState, Pagination, Table, type Column, COLUMN_WIDTH } from '@orvya/ui';
 import {
   PeriodSelect,
   QueryState,
   RemoveButton,
   SettingsForm,
   Status,
+  StatusCard,
   TestButton,
-  TestLine,
+  testRow,
   usd,
   useData,
   when,
@@ -56,41 +57,40 @@ export default function CaptchaPage() {
   const solves = useData<Page<Solve>>('/captcha/solves', { page, pageSize: 30 });
   const d = q.data;
   const columns: Column<Solve>[] = [
-    { key: 'at', header: 'Quando', width: COLUMN_WIDTH.dateTime, render: (r) => when(r.createdAt) },
+    { key: 'at', header: 'Quando', width: COLUMN_WIDTH.dateTime, render: (r) => <span className="whitespace-nowrap">{when(r.createdAt)}</span> },
     { key: 'court', header: 'Tribunal', render: (r) => r.court ?? '—' },
     { key: 'kind', header: 'Desafio', width: COLUMN_WIDTH.short, render: (r) => r.kind },
     { key: 'status', header: 'Situação', width: COLUMN_WIDTH.status, render: (r) => <Status value={r.status} /> },
-    { key: 'cost', header: 'Custo (US$)', width: COLUMN_WIDTH.money, render: (r) => (r.costUsd == null ? 'A conferir' : usd(r.costUsd, 5)) },
+    { key: 'cost', header: 'Custo (US$)', width: COLUMN_WIDTH.money, align: 'right', render: (r) => (r.costUsd == null ? 'A conferir' : usd(r.costUsd, 5)) },
     { key: 'message', header: 'Detalhe', render: (r) => r.message ?? '—' },
   ];
   return (
     <QueryState query={q}>
       {d && (
         <>
-          <Card title="2Captcha" action={<PeriodSelect value={period} onChange={setPeriod} />}>
-            <p>
-              <Status value={d.status} /> · {d.message}
-            </p>
-            <DescriptionList
-              items={[
-                ['Chave', d.maskedKey],
-                ['Saldo (US$)', d.balance != null ? usd(d.balance) : d.balanceError ?? 'Sem leitura de saldo'],
-                ['Gasto hoje (US$)', usd(d.budget.spentTodayUsd)],
-                ['Gasto no mês (US$)', usd(d.budget.spentMonthUsd)],
-                ['Resolvidos', d.stats.solved],
-                ['Falhas e recusas', d.stats.failed],
-                ['Recusados pelo tribunal', d.stats.rejected],
-                ['Custo no período (US$)', usd(d.stats.costUsd)],
-                ['Último uso', when(d.lastUsedAt)],
-              ]}
-            />
-            <TestLine value={d.lastTest} />
-            <p>
-              <a href="https://2captcha.com/" target="_blank" rel="noreferrer">
-                Abrir 2Captcha
-              </a>
-            </p>
-          </Card>
+          <StatusCard
+            title="2Captcha"
+            description={d.message}
+            action={<PeriodSelect value={period} onChange={setPeriod} />}
+            link={{ href: 'https://2captcha.com/', label: 'Abrir 2Captcha' }}
+            rows={[
+              ['Situação', <Status key="s" value={d.status} />],
+              ['Chave', d.maskedKey],
+              ['Saldo (US$)', d.balance != null ? usd(d.balance) : d.balanceError ?? 'Sem leitura de saldo'],
+              ['Gasto hoje (US$)', usd(d.budget.spentTodayUsd)],
+              ['Gasto no mês (US$)', usd(d.budget.spentMonthUsd)],
+              ['Resolvidos no período', d.stats.solved.toLocaleString('pt-BR')],
+              ['Falhas e recusas no período', d.stats.failed.toLocaleString('pt-BR')],
+              ['Recusados pelo tribunal no período', d.stats.rejected.toLocaleString('pt-BR')],
+              ['Custo no período (US$)', usd(d.stats.costUsd)],
+              ['Último uso', when(d.lastUsedAt)],
+              testRow(d.lastTest),
+            ]}
+            actions={<>
+              <TestButton path="/captcha/test" label="Conferir chave e saldo" />
+              <RemoveButton path="/captcha" />
+            </>}
+          />
           <Card title="Configurações e orçamento">
             <SettingsForm
               path="/captcha"
@@ -105,36 +105,23 @@ export default function CaptchaPage() {
               }}
               fields={[
                 { name: 'enabled', label: 'Integração ligada', type: 'checkbox' },
-                {
-                  name: 'apiKey',
-                  label: 'Chave da API',
-                  type: 'password',
-                  hint: 'Em branco, mantém a chave atual.',
-                },
-                { name: 'dailyBudgetUsd', label: 'Orçamento diário (US$)', type: 'number' },
+                { name: 'apiKey', label: 'Chave da API', type: 'password', hint: 'Em branco, mantém a chave atual.' },
+                { name: 'dailyBudgetUsd', label: 'Orçamento diário (US$)', type: 'number', hint: 'Gasto da plataforma; inclui as tarefas pendentes e, acima dele, novas resoluções esperam.' },
                 { name: 'monthlyBudgetUsd', label: 'Orçamento mensal (US$)', type: 'number' },
                 {
                   name: 'enrichmentShare',
                   label: 'Orçamento para enriquecimento (%)',
                   type: 'percent',
-                  hint: 'Percentual do orçamento reservado ao enriquecimento de processos.',
+                  hint: 'Parte do orçamento reservada ao enriquecimento de processos.',
                 },
                 { name: 'lowBalanceUsd', label: 'Alerta de saldo abaixo de (US$)', type: 'number' },
               ]}
             />
-            <p>
-              O gasto é da plataforma. A reserva inclui tarefas pendentes e impede novas resoluções acima do
-              orçamento.
-            </p>
-            <div className="row">
-              <TestButton path="/captcha/test" label="Conferir chave e saldo" />
-              <RemoveButton path="/captcha" />
-            </div>
           </Card>
-          <Card title="Histórico de resoluções">
+          <Card title="Histórico de resoluções" meta="Todas as datas; o período escolhido vale só para os números da situação." flush>
             <QueryState query={solves}>
-              <p className="muted">Histórico de resoluções: todas as datas. O período acima aplica-se somente aos indicadores.</p><Table caption="Histórico de resoluções" columns={columns} rows={solves.data?.items ?? []} rowKey={(r) => r.id} />
-              <Pagination page={page} pageSize={30} total={solves.data?.total ?? 0} onPage={setPage} />
+              <Table caption="Histórico de resoluções" columns={columns} rows={solves.data?.items ?? []} rowKey={(r) => r.id} empty={<EmptyState compact illustration="history" title="Nenhuma resolução registrada." />} />
+              <div className="px-5"><Pagination page={page} pageSize={30} total={solves.data?.total ?? 0} onPage={setPage} /></div>
             </QueryState>
           </Card>
         </>

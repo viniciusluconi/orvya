@@ -52,8 +52,8 @@ describe('Equipe Superadmin', () => {
     expect(within(root).queryByRole('button', { name: 'Permissões' })).toBeNull();
     expect(screen.getAllByRole('button', { name: 'Permissões' })).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Adicionar membro' })).toBeTruthy();
-    // Quem tem a área Plataforma vê os acessos de atendimento dos últimos 30 dias.
-    expect(await within(screen.getByRole('link', { name: /Acessos de atendimento em 30 dias/ })).findByText('4')).toBeTruthy();
+    // Sem indicadores: os acessos de atendimento ficam no filtro de Atividades.
+    expect(screen.queryByRole('link', { name: /Acessos de atendimento em 30 dias/ })).toBeNull();
   });
 
   it('salva uma mudança só de áreas e exige ao menos uma seleção', async () => {
@@ -110,7 +110,8 @@ describe('Equipe Superadmin', () => {
     expect(screen.queryByRole('button', { name: 'Adicionar membro' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Permissões' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Revogar acesso' })).toBeNull();
-    // Sem a área Plataforma, o indicador de atendimentos não consulta o histórico.
+    // A página é só a equipe: sem indicadores, ela não consulta o histórico de atividades.
     expect(api.get).not.toHaveBeenCalledWith('/superadmin/audit-logs', expect.anything(), expect.anything());
+    expect(screen.queryByRole('region', { name: 'Indicadores' })).toBeNull();
   });
 });

@@ -1,12 +1,17 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
 import { Button, Card, DescriptionList, Disclosure, EmptyState, Pagination, Skeleton, Table, useToast, type Column, COLUMN_WIDTH } from '@orvya/ui';
-import { INVOICE_KIND_LABEL, invoiceBillingTypeLabel } from '@orvya/shared';
+import { BILLING_TYPE_LABEL, INVOICE_KIND_LABEL, invoiceBillingTypeLabel } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { date, money } from '@/lib/format';
 import { ErrorCard, StatusBadge, useSaPerms, type AdminPage } from '../../ui';
 import type { TenantDetail } from '../../components/TenantActionModal';
+import { cycleLabel } from '../../format';
+import { invoicePath } from '../../paths';
+
+type Row = [ReactNode, ReactNode];
 
 interface InvoiceRow {
   id: string;
@@ -21,6 +26,10 @@ interface InvoiceRow {
   asaasPaymentId: string | null;
 }
 
+/**
+ * Assinatura e faturas do escritório (cobrança da plataforma): o que pede ação (emissão pendente, cancelamento
+ * agendado), a assinatura completa num só cartão e as faturas, que abrem o detalhe da fatura.
+ */
 export function BillingTab({ t }: { t: TenantDetail }) {
   const navigate = useNavigate();
   const perms = useSaPerms();
@@ -42,18 +51,25 @@ export function BillingTab({ t }: { t: TenantDetail }) {
     <div className="stack">
       {s?.status === 'PENDING_PAYMENT' && <Card title={s.asaasSubscriptionId ? 'Aguardando pagamento' : 'Cobrança pendente de emissão'}><p>Revise CPF/CNPJ e contato em Editar cadastro. Verifique a mesma contratação para concluir a emissão.</p>{perms.canBilling && <Button loading={operation.isPending} onClick={() => operation.mutate('retry-checkout')}>Corrigir dados e verificar emissão</Button>}</Card>}
       {s?.cancelAt && s.status !== 'CANCELED' && <Card title={`Cancelamento agendado para ${date(s.cancelAt)}`}><p>O acesso continua conforme as condições contratadas até essa data.</p>{perms.canBilling && <Button loading={operation.isPending} onClick={() => operation.mutate('reactivate')}>Desfazer agendamento</Button>}</Card>}
-      <Card title="Resumo da assinatura">
+      <Card title="Assinatura">
         {s ? (
           <div className="stack-sm">
             <DescriptionList items={[
-              ['Plano', `${s.plan.name} (${s.plan.code})`],
+              ['Plano', `${s.plan.name} (${s.plan.code}) · ${cycleLabel(s.cycle).toLowerCase()}`],
               ['Pagamento', <StatusBadge status={s.status} kind="subscription" />],
               ['Valor', s.isComplimentary ? 'Cortesia' : money(s.value ?? 0)],
-              ['Valor negociado atual', s.customPrice ? money(s.customPrice) : '—'],
+              ...(s.customPrice ? [['Valor negociado atual', money(s.customPrice)] as Row] : []),
+              ['Forma de pagamento', s.billingType ? BILLING_TYPE_LABEL[s.billingType as keyof typeof BILLING_TYPE_LABEL] ?? s.billingType : '—'],
               ['Período atual', s.currentPeriodStart ? `${date(s.currentPeriodStart)} – ${date(s.currentPeriodEnd)}` : '—'],
+              ['Próximo vencimento', date(t.billingSummary?.nextDueAt ?? s.currentPeriodEnd) || '—'],
+              ...(t.billingSummary?.overdueDays ? [['Pagamento vencido', `${money(t.billingSummary.overdueValue)} em atraso há ${t.billingSummary.overdueDays} dias`] as Row] : []),
+              ...(t.status === 'TRIAL' ? [['Teste grátis até', date(t.trialEndsAt)] as Row] : []),
+              ...(s.pendingPlan ? [['Mudança agendada', `${s.pendingPlan.code} em ${date(s.pendingChangeAt)}`] as Row] : []),
+              ...(t.dunningPausedUntil ? [['Cobrança automática pausada até', date(t.dunningPausedUntil)] as Row] : []),
             ]} />
             <Disclosure title="Informações do provedor">
               <DescriptionList items={[
+                ['Situação no provedor', s.asaasStatus ?? '—'],
                 ['Cliente no provedor', s.asaasCustomerId ?? '—'],
                 ['Assinatura no provedor', s.asaasSubscriptionId ?? '—'],
                 ['Etapa da cobrança automática', String(s.dunningStage ?? 0)],
@@ -73,7 +89,7 @@ export function BillingTab({ t }: { t: TenantDetail }) {
           <EmptyState compact illustration="invoice" title="Nenhuma fatura emitida para este escritório." />
         ) : (
           <>
-            <Table caption={`Faturas de ${t.name}`} columns={cols} rows={q.data.data} rowKey={(i) => i.id} onRowClick={perms.canBillingRead ? (i) => navigate(`/superadmin/invoices/${i.id}`) : undefined} />
+            <Table caption={`Faturas de ${t.name}`} columns={cols} rows={q.data.data} rowKey={(i) => i.id} onRowClick={perms.canBillingRead ? (i) => navigate(invoicePath(i.id)) : undefined} />
             <Pagination page={page} pageSize={q.data.pageSize} total={q.data.total} onPage={setPage} />
           </>
         )}

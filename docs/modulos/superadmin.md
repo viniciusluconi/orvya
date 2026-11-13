@@ -1,41 +1,54 @@
 # Módulo Super Admin
 
 Painel de administração da plataforma em `/superadmin`, reorganizado em 11/2026 com o painel do OdSign como
-referência visual, funcional e de organização (menu lateral simples, cabeçalho com o menu da pessoa, título e ações
-no conteúdo, fundo branco e tabelas leves, até quatro indicadores por lista, busca e filtros compactos, abas na URL,
-paginação e ordenação, criação e edição em gavetas laterais — com os avisos no canto inferior esquerdo, sem cobrir o
-rodapé da gaveta — e detalhes completos em página própria). O backend,
+referência visual, funcional e de organização (menu lateral simples, numa lista única sem títulos de seção, cabeçalho com o menu da pessoa, título e ações
+no conteúdo, fundo branco e tabelas leves, busca e filtros compactos, abas na URL, paginação e ordenação, criação e
+edição em gavetas laterais — com os avisos no canto inferior esquerdo, sem cobrir o rodapé da gaveta — e detalhes
+completos em página própria). O backend,
 os contratos, a autenticação, as permissões, o isolamento por escritório (RLS) e as regras financeiras continuam os
 do Orvya; o painel é React, no mesmo aplicativo.
 
 Desde a revisão do design system de 11/11/2026, o painel usa **os mesmos componentes do aplicativo**, de
-`@orvya/ui`: `PageHeader` (com a variante de resumo nos detalhes), `Kpi`/`KpiRow` nos indicadores, `Tabs` nas abas
-(`?tab=` por `useUrlTab`), `Table` + `Pagination` (a paginação aparece com mais de 30 itens) + `BulkBar` nas
-listagens, um só botão **Filtrar** (`FilterButton`) com as etiquetas dos filtros aplicados (`FilterChips`), `SearchBox`
-que aplica a busca ao parar de digitar, no Enter ou ao sair do campo, e `FormModal` nas confirmações com campos e nas
-gavetas de cadastro. O kit (`modules/superadmin/kit`) guarda só o que é do painel: `useListParams`, `useUrlTab`,
-`Footnote` e adaptadores de compatibilidade (sem marcação própria) para as telas somente leitura do mecanismo de
-revisão; detalhes em [revisões › design system](revisoes/design-system.md).
+`@orvya/ui`: `PageHeader` (com a variante de resumo nos detalhes), `Tabs` nas abas (`?tab=` por `useUrlTab`), `Table` +
+`Pagination` (a paginação aparece com mais de 30 itens) + `BulkBar` nas listagens, um só botão **Filtrar**
+(`FilterButton`, com a contagem de cada opção quando a API a informa) com as etiquetas dos filtros aplicados
+(`FilterChips`), `SearchBox` que aplica a busca ao parar de digitar, no Enter ou ao sair do campo, e `FormModal` nas
+confirmações com campos e nas gavetas de cadastro. O kit (`modules/superadmin/kit`) guarda só o que é do painel:
+`useListParams` e `useUrlTab`. Os adaptadores de compatibilidade e o `Footnote` foram apagados em 12/11/2026, quando as
+telas das revisões, da Anthropic e do GitHub passaram a usar `@orvya/ui` direto.
+
+**Princípio da organização (12/11/2026):** tudo no painel é funcional e objetivo. Saíram as faixas de indicadores do
+topo das listas (Contas, Planos, Cobranças, Funcionalidades, Integrações, Equipe e Atividades), as notas de rodapé e os
+cartões só informativos ("Saúde da conexão", "Como funciona", a pré-visualização da régua de cobrança, "Uso e limites",
+"Últimos eventos" e a assinatura repetida no detalhe do escritório). As contagens que ajudam a agir ficam nas abas e nas
+opções dos filtros; no topo de cada página ficam só os avisos que pedem ação (provedor desconectado, divergências,
+notificações com falha, pré-requisitos e revisão em andamento). Os resultados financeiros continuam em Cobranças ›
+Resultados, e o relatório de cobertura das buscas judiciais, na última aba delas.
 
 ## Menu e áreas
+
+O menu lateral é uma lista única, sem títulos de seção (`ADMIN_NAV` em `layouts/superAdminNav.tsx`), na ordem do
+trabalho: o Painel, os destinos comerciais, os da plataforma e os da administração do painel.
 
 | Menu | Caminho | Área exigida (servidor) |
 | --- | --- | --- |
 | Painel | `/superadmin` | qualquer área (cartões conforme a área) |
 | Contas e usuários | `/superadmin/accounts?tab=offices\|users` | Clientes |
-| Planos | `/superadmin/plans?tab=plans\|coupons\|addons` | Cobrança |
-| Cobranças | `/superadmin/billing?tab=invoices\|subscriptions\|dunning\|reconciliation\|results` | Cobrança |
-| Funcionalidades | `/superadmin/features?tab=catalog\|reviews` | Operação |
+| Planos | `/superadmin/plans?tab=plans\|functions\|coupons\|addons` | Cobrança |
+| Cobranças | `/superadmin/billing?tab=invoices\|subscriptions\|dunning\|reconciliation\|rules\|results` | Cobrança |
+| Funcionalidades | `/superadmin/features` | Operação |
 | Integrações | `/superadmin/integrations`, `/superadmin/integrations/:chave` | Plataforma ou Operação, por integração |
+| Revisões por IA | `/superadmin/reviews?tab=targets\|history\|repository` | Operação |
 | Equipe Superadmin | `/superadmin/team` | acesso total para gerenciar |
 | Atividades | `/superadmin/activity` | Plataforma |
-| Configurações | `/superadmin/settings?tab=identity\|signup\|security\|communication\|maintenance` | conforme a seção |
+| Configurações | `/superadmin/settings?tab=general\|communication\|security\|maintenance\|server` | conforme a seção |
 
 O menu e os atalhos seguem `platformAreasForPage`/`platformAreasAnyForPage` (`frontend/packages/shared/src/permissions.ts`),
 mas a autorização é sempre do servidor (`RequirePlatform` e `RequirePlatformAreas` em cada rota).
 
-Detalhes em página própria: escritório (`/superadmin/accounts/offices/:id?tab=overview|members|plan|billing|integrations|activity|exports`),
-usuário (`/superadmin/accounts/users/:id`) e fatura (`/superadmin/billing/invoices/:id`).
+Detalhes em página própria: escritório (`/superadmin/accounts/offices/:id?tab=overview|members|plan|billing|integrations|activity|exports`,
+abas Cadastro, Membros, Plano e limites, Assinatura e faturas, Contas de cobrança, Atividades e Exportações), usuário
+(`/superadmin/accounts/users/:id`) e fatura (`/superadmin/billing/invoices/:id`).
 
 ## Telas antigas → novas
 
@@ -52,6 +65,9 @@ As URLs antigas redirecionam (com a querystring preservada) para a tela nova:
 | `/superadmin/billing/reconciliation`, `/billing/webhooks` | Cobranças › Conferência (notificações com falha na mesma aba) |
 | `/superadmin/billing/metrics` | Cobranças › Resultados |
 | `/superadmin/feature-flags` ("Recursos em teste") | Funcionalidades |
+| `/superadmin/features?tab=reviews` (Funcionalidades › Revisões por IA) | Revisões por IA (com os filtros do histórico, `?tab=history`) |
+| `/superadmin/billing?tab=dunning&section=policy` (Inadimplência › Regras de cobrança) e `/superadmin/settings?tab=billing` | Cobranças › Regras |
+| `/superadmin/settings?tab=identity`, `?tab=signup` e `?tab=support` | Configurações › Geral (contato, cadastro e teste grátis) e › Comunicação (Central de ajuda) |
 | `/superadmin/notices` | Configurações › Comunicação (avisos e faixas) |
 | `/superadmin/audit` | Atividades |
 | `/superadmin/api-buscas/*` | Integrações › Buscas judiciais (`/superadmin/integrations/courts/...`) |
@@ -75,38 +91,75 @@ voltaram no modelo do OdSign, sem SSH: agentes no servidor disparados pelo syste
   ações — limpar cache, reiniciar workers, reprocessar tarefas com falha — e **Alterar versão**), com o histórico de
   versões logo abaixo dele, e os últimos erros logo abaixo do cartão Serviços.
 - **Contas e usuários:** abas Escritórios e Usuários, busca, filtros (situação, plano, ciclo, papel, escritório),
-  ordenação, paginação e ações em lote autorizadas (suspender, reativar, prorrogar avaliação e encerrar sessões;
+  ordenação, paginação e ações em lote autorizadas (suspender, reativar, estender ou renovar o teste grátis e encerrar sessões;
   usuários: encerrar sessões, desbloquear e enviar redefinição de senha). Cada item do lote passa pelas mesmas regras e
   permissões da ação individual, e o resultado mostra o motivo de cada falha. Um usuário continua podendo pertencer a
-  vários escritórios (sem `account_id`). O detalhe do escritório reúne visão geral, membros, plano e limites,
-  cobrança, integrações do escritório, funcionalidades efetivas, atividades e exportações; suspensão, reativação,
-  avaliação, restauração, encerramento de sessões e acesso para atendimento (impersonação, com o modo somente leitura e
-  as restrições) seguem as regras existentes.
-- **Planos:** planos (preços, ciclos e limites legais), cupons e adicionais na mesma área; criação e edição em gaveta.
+  vários escritórios (sem `account_id`). As contagens de cada situação ficam nas opções do filtro e nas abas. O
+  detalhe do escritório tem cada informação num lugar só: Cadastro (dados e observações internas), Membros, Plano e
+  limites (uso e limites com a exceção de capacidade e as funcionalidades efetivas, com as exceções do escritório),
+  Assinatura e faturas (o que pede ação, a assinatura completa e as faturas), Contas de cobrança (Asaas e Efí do
+  próprio escritório), Atividades e Exportações; suspensão, reativação, teste grátis, restauração, encerramento de
+  sessões e acesso para atendimento (impersonação, com o modo somente leitura e as restrições) seguem as regras
+  existentes. **Teste grátis:** no topo do escritório, **Estender teste grátis** (em andamento: os dias somam ao fim
+  atual, com a opção de encerrar o teste agora) ou **Renovar teste grátis** (encerrado, inclusive o escritório suspenso
+  pelo fim do teste: os dias contam a partir de hoje e o escritório volta a gravar). Escolhas rápidas de 7, 15 ou 30
+  dias ou outro número de 1 a 90, com a nova data de fim antes de confirmar; o e-mail aos administradores diz se o
+  teste foi estendido ou renovado. Na lista, a mesma ação fica no menu de cada linha e no lote.
+- **Planos:** planos (preços, ciclos e limites legais), **Funções**, cupons e adicionais na mesma área; criação e
+  edição em gaveta. As funções vendidas por plano (`PLAN_FUNCTION_GROUPS` em `@orvya/shared`) ficam em grupos —
+  Processos e publicações, Rotina e atendimento, Cálculos, Financeiro e Assinatura eletrônica — com um interruptor
+  cada: na gaveta do plano (card **Funções do plano**, com "Incluir todas" e "Tirar todas") e na aba **Funções**, uma
+  tabela por grupo com os planos ativos lado a lado (à venda primeiro, internos por último), em que cada interruptor
+  grava na hora. Sem marcação, vale o padrão da função (só o Financeiro completo fica de fora). Para os módulos
+  (busca automática, publicações, CRM, workflows e ODSign), a regra é a de `Core\Services\FeatureAccess`: a exceção do
+  escritório decide; sem ela, o módulo precisa estar ligado na chave global e no plano — o plano tira o módulo dos
+  escritórios dele, mas não liga o que está desligado para todos (a função aparece como "Desligada para todos").
   Sem cotas de envelopes ou WhatsApp.
-- **Cobranças:** faturas, assinaturas comerciais, inadimplência, conferência com o provedor (divergências e
-  notificações com falha, com reprocessamento) e resultados. O resumo do topo é só da plataforma — as cobranças que os
-  escritórios fazem aos próprios clientes ficam em Integrações › Cobranças dos escritórios. O processamento
-  automático, a idempotência, as novas tentativas e as regras financeiras continuam as do módulo Subscription.
+- **Cobranças:** faturas, assinaturas comerciais, inadimplência (só a lista dos escritórios em atraso, com as ações),
+  conferência com o provedor (divergências e notificações com falha, com reprocessamento), **Regras** (cobrança
+  automática — avisos, suspensão e cancelamento por atraso —, vencimento, multa e juros, conferência automática e a
+  origem aceita das notificações) e resultados. No topo, só os avisos que pedem ação. Tudo aqui é da plataforma — as
+  cobranças que os escritórios fazem aos próprios clientes ficam em Integrações › Cobranças dos escritórios. O
+  processamento automático, a idempotência, as novas tentativas e as regras financeiras continuam as do módulo
+  Subscription.
 - **Funcionalidades:** catálogo no lugar de "Recursos em teste": para cada funcionalidade, a situação, de onde vem a
   decisão, onde ela é aplicada (no servidor, só na interface ou sem efeito hoje) e as exceções por escritório. A
-  resolução continua a do aplicativo: **exceção do escritório e, sem exceção, o padrão global** para as chaves; o plano
-  vale para os direitos comerciais (`Plan.features`). Habilitar uma funcionalidade não concede acesso: as permissões
-  por perfil continuam valendo. Aba Revisões: revisão por IA de cada módulo, das integrações e do design system do app e do Super Admin (ver [revisões](revisoes/README.md)).
+  resolução é a do aplicativo (`FeatureAccess`): **exceção do escritório; sem exceção, a chave global e o plano** para
+  os módulos vendidos por plano, e só a chave global para os demais (onboarding, portal do cliente); os direitos
+  comerciais seguem `Plan.features`. A coluna Planos leva a Planos › Funções. Habilitar uma funcionalidade não concede
+  acesso: as permissões por perfil continuam valendo. As revisões por IA saíram daqui para uma área própria do menu.
+- **Revisões por IA:** revisão por IA de cada módulo, das integrações e do design system (ver
+  [revisões](revisoes/README.md)). Aba **Alvos**: os alvos divididos pela função (design system, módulos e integrações),
+  cada seção com o que pede ação primeiro (não íntegro ou erro, em andamento, sem revisão concluída e íntegros),
+  filtros de situação e de tipo com a contagem de cada opção, busca por nome ou escopo e, em cada linha, **Revisar** e
+  **Relatório**. Aba **Histórico**: todas as revisões, com filtros de situação e alvo. Aba **Repositório**: as
+  alterações que as revisões deixaram no código local, com o estado do repositório (leitura para toda a área Operação),
+  o commit e o envio ao GitHub (só com escrita), que saíram de Integrações › GitHub. Acima das abas, os pré-requisitos
+  que faltam e a revisão em andamento, com o atalho para acompanhar o relatório ao vivo.
 - **Integrações:** visão geral com a situação, a fonte efetiva da configuração (servidor, painel, simulado), o último
   teste e as ações (testar, ligar e desligar quando a integração permite); a configuração fica no detalhe de cada uma.
   Itens: Asaas da plataforma, cobranças dos escritórios (Asaas e Efí, cada escritório com as próprias credenciais), e-mail
   (com a caixa de saída), armazenamento S3, Login com Google, buscas judiciais (JUS.BR, DataJud, DJEN, lista diária,
-  conectores e CAPTCHA), índices de cálculo, Anthropic e GitHub. A precedência de configuração de cada integração não
-  mudou (por exemplo, `ASAAS_API_KEY`, `SMTP_HOST` e `GOOGLE_CLIENT_ID` no servidor continuam valendo sobre o painel).
+  conectores e CAPTCHA, com o relatório de cobertura por último), índices de cálculo, Anthropic e GitHub (só a conexão;
+  o repositório fica em Revisões por IA). A precedência de configuração de cada integração não mudou (por exemplo,
+  `ASAAS_API_KEY`, `SMTP_HOST` e `GOOGLE_CLIENT_ID` no servidor continuam valendo sobre o painel), e o cartão de cada
+  integração indica quando a configuração vem do servidor. **Padrão das telas (12/11/2026):** a situação fica só no
+  cabeçalho da página; abaixo, cartões com os dados em linhas com divisória e as ações no rodapé — "Configuração" em
+  cada integração (`IntegrationCard`) e, nas Consultas judiciais, o cartão de situação de cada fonte ou tribunal
+  (`StatusCard`: situação, identificação, último uso e último teste, com testar, reiniciar e remover no rodapé),
+  seguido do cartão de configuração (`SettingsForm`: marcações em linha própria, campos em duas colunas e Salvar à
+  direita) e dos cartões de uso e de histórico, sem cartão dentro de cartão. Remoções usam o botão destrutivo suave.
+  Índices (Integrações › Índices) segue o mesmo padrão, com a paginação e as tabelas do design system.
 - **Equipe Superadmin:** papéis (Super Admin, Suporte), áreas e perfis de acesso. Ninguém altera nem remove o próprio
   acesso, o Super Admin principal é protegido, o último Super Admin não pode ser removido e só quem tem acesso total
   gerencia a equipe (sem escalada de privilégio).
 - **Atividades:** autor, ação, alvo, data e alterações; o detalhe abre sob demanda, sem segredos (credenciais e tokens
   chegam ocultos da auditoria), com exportação CSV.
-- **Configurações:** identidade, cadastro e avaliação, segurança, comunicação (avisos e faixas), manutenção e
+- **Configurações:** **Geral** (contato da plataforma, cadastro e teste grátis), **Comunicação** (avisos e
+  faixas aos escritórios e os vídeos da Central de ajuda), **Segurança** (e retenção dos dados), **Manutenção** e
   **Servidor** (área Operação): detalhes da VPS (nome do host, sistema, kernel, processador, IPs, DNS e tempo ligado),
-  alteração do nome do host e dos servidores DNS pelo agente do servidor e a lista dos pedidos com o log.
+  alteração do nome do host e dos servidores DNS pelo agente do servidor e a lista dos pedidos com o log. As regras de
+  cobrança ficam em Cobranças › Regras.
 
 ## Rotas novas da API
 
@@ -180,8 +233,11 @@ Backend (`backend/tests/Feature`): `SuperadminTest`, `SuperadminAccessTest`, `Su
 (uso do servidor, ações, últimos erros, troca de versão com o agente, VPS e notas geradas), `SubscriptionAdminTest` e
 `Reviews/*` (área de trabalho, agente, servidor MCP e Claude Code, API das revisões, Anthropic e GitHub, operações de
 Git com repositório real em pastas temporárias). Frontend (`frontend/apps/web/src/modules/superadmin`): testes das
-telas, das listagens montadas com `Table`/`Pagination`/`SearchBox`/`BulkBar` e `useListParams` (`kit/listing.test.tsx`),
-das abas com `useUrlTab` (`kit/tabs.test.tsx`) e, em `src/components/formModal.test.tsx`, da gaveta e do `FormModal`.
+telas (entre eles `pages/reviews/ReviewsPage.test.tsx`, com a divisão dos alvos, os filtros, a revisão em andamento,
+os pré-requisitos e o repositório, e `pages/billing/BillingPage.test.tsx`, com a aba Regras), das rotas e dos
+redirecionamentos (`routes.test.tsx`), do menu (`src/layouts/superAdminNav.test.ts` e `SuperAdminShell.test.tsx`), das listagens montadas com `Table`/`Pagination`/`SearchBox`/`BulkBar` e `useListParams`
+(`kit/listing.test.tsx`), das abas com `useUrlTab` (`kit/tabs.test.tsx`) e, em `src/components/formModal.test.tsx`, da
+gaveta e do `FormModal`.
 Ponta a ponta (`tests/e2e/tests`): `40-superadmin-panel` (menu, listas com busca,
 filtros, paginação e ordenação, gavetas, abas na URL, redirecionamentos das URLs antigas, permissões por área,
 impersonação e revisões; é o que o CI roda), `35-superadmin-review` (perfis e bloqueios reais), `30-superadmin` e

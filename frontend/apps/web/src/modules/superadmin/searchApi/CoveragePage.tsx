@@ -1,7 +1,6 @@
-import { SearchBox } from '@orvya/ui';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Banner, Card, DescriptionList, Pagination, Table, type Column, COLUMN_WIDTH } from '@orvya/ui';
+import { Banner, Card, DescriptionList, EmptyState, Pagination, SearchBox, Table, type Column, COLUMN_WIDTH } from '@orvya/ui';
 import { BASE, QueryState, useData } from './common';
 type Metric = { value: number; sample: number } | null;
 type Court = {
@@ -50,7 +49,7 @@ export default function CoveragePage() {
       key: 'court',
       header: 'Tribunal', 
       render: (r) => (
-        <Link to={`${BASE}/tribunais/${r.court.toLowerCase().replace('_', '-')}`}>{r.label}</Link>
+        <Link to={`${BASE}/tribunais/${r.court.toLowerCase().replace('_', '-')}`} className="font-semibold text-foreground no-underline hover:underline">{r.label}</Link>
       ),
     },
     { key: 'enabled', header: 'Ligado', width: COLUMN_WIDTH.short, render: (r) => (r.enabled ? 'Sim' : 'Não') },
@@ -80,14 +79,14 @@ export default function CoveragePage() {
   ];
   const monthly: Column<Monthly>[] = [
     { key: 'court', header: 'Tribunal', render: (r) => r.court },
-    { key: 'events', header: 'Consultas', width: COLUMN_WIDTH.number, render: (r) => r.events },
+    { key: 'events', header: 'Consultas', width: COLUMN_WIDTH.number, align: 'right', render: (r) => r.events.toLocaleString('pt-BR') },
     {
       key: 'success',
-      header: 'Sucesso', width: COLUMN_WIDTH.number,
-      render: (r) => (r.successRatio === null ? '—' : `${(r.successRatio * 100).toFixed(1)}%`),
+      header: 'Sucesso', width: COLUMN_WIDTH.number, align: 'right',
+      render: (r) => (r.successRatio === null ? '—' : `${(r.successRatio * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`),
     },
-    { key: 'http', header: 'Requisições', width: COLUMN_WIDTH.number, render: (r) => r.http },
-    { key: 'cost', header: 'Custo (US$)', width: COLUMN_WIDTH.money, render: (r) => r.captcha.toFixed(4) },
+    { key: 'http', header: 'Requisições', width: COLUMN_WIDTH.number, align: 'right', render: (r) => r.http.toLocaleString('pt-BR') },
+    { key: 'cost', header: 'Custo (US$)', width: COLUMN_WIDTH.money, align: 'right', render: (r) => r.captcha.toLocaleString('pt-BR', { minimumFractionDigits: 4, maximumFractionDigits: 4 }) },
   ];
   return (
     <QueryState query={q}>
@@ -98,36 +97,39 @@ export default function CoveragePage() {
               {w.message}
             </Banner>
           ))}
-          <Card title="Indicadores das buscas">
+          <Card title="Indicadores das buscas" flush>
             <DescriptionList
+              inline
+              divided
               items={Object.entries(d.indicators).map(([key, value]) => [
                 indicators[key] ?? key,
-                value ? `${value.value.toFixed(2)} · amostra ${value.sample}` : 'Sem medição',
+                value ? `${value.value.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} · amostra ${value.sample.toLocaleString('pt-BR')}` : 'Sem medição',
               ])}
             />
           </Card>
-          <Card title="Matriz de capacidades">
-            <SearchBox inputLabel="Buscar tribunal" value={search} onChange={(value) => {
-                  setSearch(value);
-                  setPage(1);
-                }} />
-            <Table caption="Matriz de capacidades" columns={columns} rows={rows.slice((page - 1) * pageSize, page * pageSize)} rowKey={(r) => r.court} />
-            <Pagination page={page} pageSize={pageSize} total={rows.length} onPage={setPage} onPageSize={(size) => { setPageSize(size); setPage(1); }} />
+          <Card
+            title="Matriz de capacidades"
+            flush
+            action={<SearchBox inputLabel="Buscar tribunal" placeholder="Buscar tribunal" value={search} onChange={(value) => { setSearch(value); setPage(1); }} />}
+          >
+            <Table caption="Matriz de capacidades" columns={columns} rows={rows.slice((page - 1) * pageSize, page * pageSize)} rowKey={(r) => r.court} empty={<EmptyState compact illustration="filter" title="Nenhum tribunal encontrado." />} />
+            <div className="px-5"><Pagination page={page} pageSize={pageSize} total={rows.length} onPage={setPage} onPageSize={(size) => { setPageSize(size); setPage(1); }} /></div>
           </Card>
-          <Card title="Custo e resultado dos últimos 30 dias">
-            <Table caption="Custo e resultado por tribunal" columns={monthly} rows={d.monthly} rowKey={(r) => r.court} />
+          <Card title="Custo e resultado dos últimos 30 dias" flush>
+            <Table caption="Custo e resultado por tribunal" columns={monthly} rows={d.monthly} rowKey={(r) => r.court} empty={<EmptyState compact illustration="history" title="Sem consultas nos últimos 30 dias." />} />
           </Card>
-          <Card title="Medições dos últimos 30 dias">
+          <Card title="Medições dos últimos 30 dias" flush>
             <Table
               caption="Medições dos últimos 30 dias"
               columns={[
-                { key: 'day', header: 'Dia', width: COLUMN_WIDTH.date, render: (r) => r.day },
+                { key: 'day', header: 'Dia', width: COLUMN_WIDTH.date, render: (r) => r.day.split('-').reverse().join('/') },
                 { key: 'metric', header: 'Indicador', render: (r) => indicators[r.metric] ?? r.metric },
-                { key: 'value', header: 'Valor', width: COLUMN_WIDTH.money, render: (r) => r.value.toFixed(2) },
-                { key: 'sample', header: 'Amostra', width: COLUMN_WIDTH.number, render: (r) => r.sample },
+                { key: 'value', header: 'Valor', width: COLUMN_WIDTH.money, align: 'right', render: (r) => r.value.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) },
+                { key: 'sample', header: 'Amostra', width: COLUMN_WIDTH.number, align: 'right', render: (r) => r.sample.toLocaleString('pt-BR') },
               ]}
               rows={d.series}
               rowKey={(r) => `${r.day}:${r.metric}`}
+              empty={<EmptyState compact illustration="history" title="Sem medições nos últimos 30 dias." />}
             />
           </Card>
         </>

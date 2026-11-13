@@ -1,20 +1,12 @@
-import { FinancialSettings } from '../settings/SettingsPage';
-import { TabPanel, COLUMN_WIDTH } from '@orvya/ui';
-import { useEditorGuard } from '@/lib/useEditorGuard';
-import { useEffect, useState } from 'react';
+import { COLUMN_WIDTH } from '@orvya/ui';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { billingPath, officePath } from '../../paths';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Controller, useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import type { z } from 'zod';
-import { Button, Card, Field, FormModal, Kpi, KpiRow, Pagination, Select, Skeleton, Switch, Table, Tabs, TextInput, Textarea, Toolbar, useToast } from '@orvya/ui';
-import { cn } from '@orvya/ui/lib/utils';
-import { dunningPolicySchema, type DunningPolicy } from '@orvya/shared';
+import { Button, Field, FormModal, Pagination, Select, Table, TextInput, Textarea, Toolbar, useToast } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { date, dateTime, money } from '@/lib/format';
-import { applyApiErrors, onInvalid } from '@/lib/forms';
-import { adminListing, apiQuery, ErrorCard, StatusBadge, TenantLink, useQueryFilters, useSaPerms, type AdminPage } from '../../ui';
+import { adminListing, apiQuery, StatusBadge, TenantLink, useQueryFilters, useSaPerms, type AdminPage } from '../../ui';
 import { FilterItem } from '../../billing/shared';
 import { usePlanOptions } from '../../components/tenant';
 
@@ -33,44 +25,23 @@ interface Row {
   pausedUntil: string | null;
   lastContactAt: string | null;
 }
-type DunningPage = AdminPage<Row> & { kpis?: { overdueTotal: string; pastDueTenants: number; suspendedDelinquency: number; recovered30d: string } };
-
-const DEFAULTS = { stage: '', overdueRange: '', plan: '', section: '' };
+const DEFAULTS = { stage: '', overdueRange: '', plan: '' };
 const STAGES = ['Sem pendência', '1º aviso', '2º aviso', 'Aviso de suspensão', 'Suspenso', 'Cancelado'];
 
-/** Inadimplência: escritórios com pagamento em atraso e as regras da cobrança automática. */
+/** Inadimplência: escritórios com pagamento em atraso e o que fazer com cada um. As regras ficam na aba Regras. */
 export function DunningTab() {
   const f = useQueryFilters(DEFAULTS);
-  const tab = f.values.section === 'policy' ? 'policy' : 'list';
-  return (
-    <>
-            <Tabs idPrefix="tabs-dunningpage-1"
-        value={tab}
-        onChange={(k) => f.set({ section: k === 'policy' ? 'policy' : null })}
-        items={[
-          { key: 'list', label: 'Escritórios inadimplentes' },
-          { key: 'policy', label: 'Regras de cobrança' },
-        ]}
-      /><TabPanel idPrefix="tabs-dunningpage-1" value={tab}>
-      <div className="mt-5">{tab === 'list' ? <DunningList f={f} /> : <div className="stack"><PolicyForm /><FinancialSettings /></div>}</div>
-    </TabPanel></>
-  );
-}
-
-function DunningList({ f }: { f: ReturnType<typeof useQueryFilters<typeof DEFAULTS>> }) {
   const perms = useSaPerms();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const toast = useToast();
-  const { section: _section, ...rest } = f.values;
-  const query = apiQuery(rest);
-  const q = useQuery({ queryKey: ['sa', 'dunning', query], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<DunningPage>('/superadmin/dunning', query, { signal }), placeholderData: keepPreviousData });
+  const query = apiQuery(f.values);
+  const q = useQuery({ queryKey: ['sa', 'dunning', query], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<AdminPage<Row>>('/superadmin/dunning', query, { signal }), placeholderData: keepPreviousData });
   const plans = usePlanOptions();
   const [pause, setPause] = useState<Row | null>(null);
   const [reactivation, setReactivation] = useState<Row | null>(null);
   const [graceDays, setGraceDays] = useState('7');
   const [suspend, setSuspend] = useState<Row | null>(null);
-  const k = q.data?.kpis;
   const refresh = () => qc.invalidateQueries({ queryKey: ['sa', 'dunning'] });
   const listing = adminListing(q, f, { title: 'Nenhum escritório inadimplente no momento.', illustration: 'alerts-ok' });
 
@@ -87,18 +58,6 @@ function DunningList({ f }: { f: ReturnType<typeof useQueryFilters<typeof DEFAUL
 
   return (
     <>
-      {k ? (
-        <div className="mb-5">
-          <KpiRow>
-            <Kpi label="Valor vencido total" value={money(k.overdueTotal)} tone="danger" />
-            <Kpi label="Escritórios inadimplentes" value={k.pastDueTenants} />
-            <Kpi label="Suspensos por inadimplência" value={k.suspendedDelinquency} />
-            <Kpi label="Recuperado (30 dias)" value={money(k.recovered30d)} tone="success" />
-          </KpiRow>
-        </div>
-      ) : !q.isError && (
-        <div className="mb-5"><Skeleton height={72} /></div>
-      )}
       <Toolbar className="items-end">
         <FilterItem label="Etapa">
           <Select aria-label="Etapa" placeholder="Todas" value={f.values.stage} onChange={(e) => f.set({ stage: e.target.value })} options={STAGES.map((label, i) => ({ value: String(i), label }))} />
@@ -201,98 +160,4 @@ function SuspendModal({ row, onClose, onDone }: { row: Row; onClose: () => void;
       </Field>
     </FormModal>
   );
-}
-
-type PolicyValues = z.input<typeof dunningPolicySchema>;
-const toList = (s: string) => s.split(/[,;\s]+/).filter(Boolean).map(Number);
-
-function PolicyForm() {
-  const toast = useToast();
-  const perms = useSaPerms();
-  const qc = useQueryClient();
-  const q = useQuery({ queryKey: ['sa', 'dunning', 'policy'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<DunningPolicy>('/superadmin/dunning/policy', undefined, { signal }) });
-  const form = useForm<PolicyValues>({ resolver: zodResolver(dunningPolicySchema) });
-  const [after, setAfter] = useState('');
-  useEffect(() => {
-    if (q.data && !editor.dirty) {
-      editor.hydrate();
-      form.reset(q.data);
-      setAfter(q.data.overdueNoticeDays.join(', '));
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q.data]);
-  const m = useMutation({
-    mutationFn: (v: unknown) => api.put('/superadmin/dunning/policy', v),
-    onMutate: () => toast.loading('Salvando regras de cobrança…'),
-    onSuccess: (_r, _v, id) => {
-      editor.commit();
-      toast.success('Regras de cobrança salvas.', { id });
-      qc.invalidateQueries({ queryKey: ['sa', 'dunning', 'policy'] });
-    },
-    onError: (e, _v, id) => applyApiErrors(e, form.setError, toast, id),
-  });
-  const editor = useEditorGuard({ values: form.watch(), after }, m.isPending);
-  if (q.isError) return <ErrorCard error={q.error} onRetry={q.refetch} />;
-  if (!q.data) return <Card><Skeleton count={6} /></Card>;
-  const w = form.watch();
-  const e = form.formState.errors;
-  const ro = !perms.canBilling;
-  const timeline: [number, string][] = ([
-    ...toList(after).filter(Number.isFinite).map((d, i) => [d, `E-mail de fatura vencida (${i + 1}º aviso)`] as [number, string]),
-    [Number(w.suspendAfterDays ?? 15), 'Suspensão do escritório (inadimplência)'] as [number, string],
-    ...(Number(w.cancelAfterDays ?? 0) > 0 ? ([[Number(w.cancelAfterDays), 'Cancelamento da assinatura']] as [number, string][]) : []),
-  ] as [number, string][]).sort((a, b) => a[0] - b[0]);
-
-  return (
-    <div className="grid-main-side">
-      <Card title="Cobrança automática">
-        <form
-          className="stack-sm"
-          onSubmit={form.handleSubmit(
-            (v) => m.mutate(v),
-            onInvalid(toast),
-          )}
-        >
-          <Controller control={form.control} name="enabled" render={({ field }) => <Switch checked={!!field.value} disabled={ro} onChange={field.onChange} label="Cobrança automática ativa" />} />
-          <p className="muted">Lembretes antes do vencimento são enviados pelo chat e configurados em Suporte por IA → Suporte do aplicativo.</p>
-          <DaySchedule label="Avisar após o vencimento" values={toList(after)} suffix="dias de atraso" disabled={ro} error={e.overdueNoticeDays?.message} onChange={days => { setAfter(days.join(', ')); form.setValue('overdueNoticeDays', days, { shouldDirty: true }); }} />
-          <p className="muted">Uma cobrança não paga é considerada vencida após a data de vencimento. Os avisos e as medidas abaixo seguem os dias de atraso.</p>
-          <div className="grid-2">
-            <Field label="Suspender após (dias)" error={e.suspendAfterDays?.message}>
-              <TextInput aria-label="Suspender após" type="number" min={1} max={90} disabled={ro} {...form.register('suspendAfterDays')} />
-            </Field>
-            <Field label="Cancelar após (dias, 0 = nunca)" error={e.cancelAfterDays?.message}>
-              <TextInput aria-label="Cancelar após" type="number" min={0} disabled={ro} {...form.register('cancelAfterDays')} />
-            </Field>
-          </div>
-          <Controller control={form.control} name="notifyAllAdmins" render={({ field }) => <Switch checked={!!field.value} disabled={ro} onChange={field.onChange} label="Notificar todos os administradores do escritório" />} />
-          <Controller control={form.control} name="skipComplimentary" render={({ field }) => <Switch checked={!!field.value} disabled={ro} onChange={field.onChange} label="Ignorar cortesias" />} />
-          {!ro && (
-            <div className="form-actions">
-              <Button variant="outline" disabled={m.isPending} onClick={() => editor.close(() => { editor.hydrate(); form.reset(q.data); setAfter(q.data!.overdueNoticeDays.join(', ')); })}>Cancelar</Button>
-              <Button type="submit" loading={m.isPending}>
-                Salvar regras
-              </Button>
-            </div>
-          )}
-        </form>
-      </Card>
-      <Card title="Como ficará a cobrança">
-        <ol className="m-0 flex list-none flex-col gap-3 p-0">
-          <li className="pl-4">
-            <strong>Dia do vencimento</strong> — vencimento da fatura
-          </li>
-          {timeline.map(([d, label], i) => (
-            <li key={i} className={cn('border-l-[3px] pl-4', label.startsWith('Suspensão') || label.startsWith('Cancelamento') ? 'border-l-destructive' : 'border-l-muted-foreground')}>
-              <strong>{d === 0 ? 'No vencimento' : `${d} ${d === 1 ? 'dia' : 'dias'} após o vencimento`}</strong> — {label}
-            </li>
-          ))}
-        </ol>
-      </Card>
-    </div>
-  );
-}
-
-function DaySchedule({ label, values, suffix, disabled, error, onChange }: { label: string; values: number[]; suffix: string; disabled: boolean; error?: string; onChange: (values: number[]) => void }) {
-  return <Field label={label} error={error}><div className="stack-sm">{values.map((value, i) => <div className="row" key={i}><TextInput aria-label={`${label} ${i + 1}`} type="number" min={0} max={90} disabled={disabled} value={String(value)} onChange={e => onChange(values.map((current, j) => j === i ? Number(e.target.value) : current))} /><span>{suffix}</span>{!disabled && <Button variant="outline" onClick={() => onChange(values.filter((_, j) => i !== j))}>Remover aviso</Button>}</div>)}{!disabled && <Button variant="link" onClick={() => onChange([...values, Math.min(90, (values.length ? Math.max(...values) : 0) + 1)])}>Adicionar aviso</Button>}</div></Field>;
 }

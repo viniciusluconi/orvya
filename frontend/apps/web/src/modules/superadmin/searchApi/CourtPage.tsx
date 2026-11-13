@@ -2,15 +2,17 @@ import { useQueryFilters } from '../ui';
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { searchApiAccountUpdateSchema, searchApiCourtUpdateSchema } from '@orvya/shared';
-import { Card, DescriptionList, Pagination, Table, type Column, COLUMN_WIDTH } from '@orvya/ui';
+import { BackLink, Card, EmptyState, Pagination, Table, type Column, COLUMN_WIDTH } from '@orvya/ui';
 import {
+  BASE,
   PeriodSelect,
   QueryState,
   RemoveButton,
   SettingsForm,
   Status,
+  StatusCard,
   TestButton,
-  TestLine,
+  testRow,
   usd,
   useData,
   when,
@@ -114,157 +116,116 @@ function Court({ slug }: { slug: string }) {
   const events = useData<Page<Event>>(`/courts/${slug}/events`, { page, pageSize: 30 });
   const d = q.data;
   const columns: Column<Event>[] = [
-    { key: 'date', header: 'Quando', width: COLUMN_WIDTH.dateTime, render: (r) => when(r.createdAt) },
-    { key: 'number', header: 'Processo', render: (r) => r.number ?? '—' },
+    { key: 'date', header: 'Quando', width: COLUMN_WIDTH.dateTime, render: (r) => <span className="whitespace-nowrap">{when(r.createdAt)}</span> },
+    { key: 'number', header: 'Processo', render: (r) => (r.number ? <span className="whitespace-nowrap font-mono text-xs">{r.number}</span> : '—') },
     {
       key: 'kind',
-      header: 'Finalidade', width: COLUMN_WIDTH.short,
-      render: (r) =>
-        ({ LOOKUP: 'Busca', TEST: 'Teste', MONITORING: 'Monitoramento', ENRICHMENT: 'Enriquecimento' })[
-          r.kind
-        ] ?? r.kind,
+      header: 'Finalidade', width: 140,
+      render: (r) => (
+        <span className="whitespace-nowrap">
+          {({ LOOKUP: 'Busca', TEST: 'Teste', MONITORING: 'Monitoramento', ENRICHMENT: 'Enriquecimento' } as Record<string, string>)[r.kind] ?? r.kind}
+        </span>
+      ),
     },
-    { key: 'grade', header: 'Grau', width: COLUMN_WIDTH.short, render: (r) => r.grade },
+    { key: 'grade', header: 'Grau', width: COLUMN_WIDTH.number, render: (r) => r.grade },
     { key: 'outcome', header: 'Resultado', width: COLUMN_WIDTH.status, render: (r) => <Status value={r.outcome} /> },
     { key: 'message', header: 'Detalhe', render: (r) => r.message ?? '—' },
-    { key: 'duration', header: 'Duração', width: COLUMN_WIDTH.number, render: (r) => `${(r.durationMs / 1000).toFixed(1)} s` },
-    { key: 'captcha', header: 'CAPTCHA', width: COLUMN_WIDTH.short, render: (r) => r.captcha },
-    {
-      key: 'fallback',
-      header: 'Alternativa JUS.BR',
-      render: (r) => (r.fallback ? <Status value={r.fallback} /> : '—'),
-    },
+    { key: 'duration', header: 'Duração', width: COLUMN_WIDTH.number, align: 'right', render: (r) => `${(r.durationMs / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} s` },
+    { key: 'captcha', header: 'CAPTCHA', width: COLUMN_WIDTH.short, hideBelow: 'xl', render: (r) => r.captcha },
+    { key: 'fallback', header: 'Alternativa JUS.BR', hideBelow: 'xl', render: (r) => (r.fallback ? <Status value={r.fallback} /> : '—') },
   ];
   return (
-    <QueryState query={q}>
-      {d && (
-        <>
-          <Card title={d.label} meta={d.name} action={<PeriodSelect value={period} onChange={setPeriod} />}>
-            <p>
-              <Status value={d.status} /> · {d.message}
-            </p>
-            <p>
-              {d.systemLabel} ·{' '}
-              <a href={d.portalUrl} target="_blank" rel="noreferrer">
-                Abrir portal oficial
-              </a>
-            </p>
-            <DescriptionList
-              items={[
-                ['Sucesso', d.stats.success],
-                ['Não encontrado', d.stats.notFound],
-                ['Erros', d.stats.errors],
-                ['Consultas hoje', d.today],
-                ['Escritórios atendidos', d.stats.officesServed],
-                ['Consultas reaproveitadas', d.stats.duplicatesAvoided],
-                ['CAPTCHAs evitados', d.stats.captchaAvoided],
-                ['Custo (US$)', d.stats.costUsd == null ? 'Sem custo informado' : usd(d.stats.costUsd, 4)],
+    <>
+      <BackLink to={BASE} label="Tribunais" />
+      <QueryState query={q}>
+        {d && (
+          <>
+            <StatusCard
+              title={d.label}
+              description={`${d.name} · ${d.systemLabel}`}
+              action={<PeriodSelect value={period} onChange={setPeriod} />}
+              link={{ href: d.portalUrl, label: 'Portal oficial' }}
+              rows={[
+                ['Situação', <span key="s" className="inline-flex flex-wrap items-center justify-end gap-2"><Status value={d.status} /><span className="text-muted-foreground">{d.message}</span></span>],
+                ['Consultas hoje', d.today.toLocaleString('pt-BR')],
+                ['Sucesso no período', d.stats.success.toLocaleString('pt-BR')],
+                ['Não encontrado no período', d.stats.notFound.toLocaleString('pt-BR')],
+                ['Erros no período', <span key="e" className={d.stats.errors ? 'text-destructive' : undefined}>{d.stats.errors.toLocaleString('pt-BR')}</span>],
+                ['Escritórios atendidos', d.stats.officesServed.toLocaleString('pt-BR')],
+                ['Consultas reaproveitadas', d.stats.duplicatesAvoided.toLocaleString('pt-BR')],
+                ['CAPTCHAs evitados', d.stats.captchaAvoided.toLocaleString('pt-BR')],
+                ['Custo no período (US$)', d.stats.costUsd == null ? 'Sem custo informado' : usd(d.stats.costUsd, 4)],
                 ['Pausa até', when(d.limiter.pausedUntil)],
-                ['Consultas bloqueadas por falhas até', when(d.limiter.circuitOpenUntil)],
+                ['Bloqueio por falhas até', when(d.limiter.circuitOpenUntil)],
+                testRow(d.lastTest),
               ]}
+              // Um teste por instância (grau): portal, autenticação e a consulta pelo número de referência, quando definido.
+              actions={d.grades.map((g) => (
+                <TestButton key={g.grade} path={`/courts/${slug}/test`} label={`Testar ${g.label} (${g.systems.map((x) => x.label).join(', ')})`} body={{ grade: g.grade }} />
+              ))}
             />
-            <TestLine value={d.lastTest} />
-          </Card>
-          <Card title="Configurações do conector">
-            <SettingsForm
-              path={`/courts/${slug}`}
-              schema={searchApiCourtUpdateSchema}
-              values={Object.fromEntries(
-                Object.entries({ ...d.config, enabled: d.enabled, captchaTermsAccepted: false }).filter(
-                  ([key]) =>
-                    [...fields.map((f) => f.name), 'captchaTokenReuse', 'captchaTokenMaxUses'].includes(key),
-                ),
-              )}
-              fields={[
-                ...fields,
-                ...(d.usesCaptchaToken
-                  ? [
-                      {
-                        name: 'captchaTokenReuse',
-                        label: 'Reaproveitar token de CAPTCHA aceito',
-                        type: 'checkbox' as const,
-                      },
-                      {
-                        name: 'captchaTokenMaxUses',
-                        label: 'Máximo de usos do token',
-                        type: 'number' as const,
-                      },
-                    ]
-                  : []),
-              ]}
-            />
-          </Card>
-          <Card title="Testar as instâncias">
-            <p>
-              O teste verifica o portal, a autenticação e a consulta pelo número de referência quando ele está
-              definido.
-            </p>
-            {d.grades.map((g) => (
-              <div key={g.grade} className="stack">
-                <p>
-                  {g.label}: {g.systems.map((s) => s.label).join(', ')}
-                </p>
-                <TestButton
-                  path={`/courts/${slug}/test`}
-                  label={`Testar ${g.label}`}
-                  body={{ grade: g.grade }}
-                />
-              </div>
-            ))}
-          </Card>
-          {d.account && (
-            <Card id="acesso-com-conta" title="Acesso com conta">
-              <p>
-                Identificação: {d.account.username ?? 'Não configurada'} ·{' '}
-                {d.account.hasTotp ? 'Com TOTP' : 'Sem TOTP'}
-              </p>
-              {d.account.refused && <p>{d.account.refused}</p>}
-              <DescriptionList
-                items={[
-                  ['Sessão iniciada', when(d.account.loggedAt)],
-                  ['Último uso da conta', when(d.account.lastUsedAt)],
-                  ['Última tentativa de login', when(d.account.lastLoginAttemptAt)],
-                ]}
-              />
+            <Card title="Configurações do conector">
               <SettingsForm
-                schema={searchApiAccountUpdateSchema}
-                path={`/courts/${slug}/account`}
-                values={{ useAccount: d.account.useAccount, username: '', password: '', totpSecret: '' }}
+                path={`/courts/${slug}`}
+                schema={searchApiCourtUpdateSchema}
+                values={Object.fromEntries(
+                  Object.entries({ ...d.config, enabled: d.enabled, captchaTermsAccepted: false }).filter(
+                    ([key]) =>
+                      [...fields.map((f) => f.name), 'captchaTokenReuse', 'captchaTokenMaxUses'].includes(key),
+                  ),
+                )}
                 fields={[
-                  { name: 'useAccount', label: 'Consultar com a conta da plataforma', type: 'checkbox' },
-                  {
-                    name: 'username',
-                    label: 'Usuário ou CPF/CNPJ',
-                    hint: 'Em branco, mantém a identificação atual.',
-                  },
-                  {
-                    name: 'password',
-                    label: 'Senha da conta',
-                    type: 'password',
-                    hint: 'Em branco, mantém a atual.',
-                  },
-                  {
-                    name: 'totpSecret',
-                    label: 'Chave do autenticador (TOTP)',
-                    type: 'password',
-                    hint: 'Copiada do aplicativo autenticador ou do QR code.',
-                  },
+                  ...fields,
+                  ...(d.usesCaptchaToken
+                    ? [
+                        { name: 'captchaTokenReuse', label: 'Reaproveitar token de CAPTCHA aceito', type: 'checkbox' as const },
+                        { name: 'captchaTokenMaxUses', label: 'Máximo de usos do token', type: 'number' as const },
+                      ]
+                    : []),
                 ]}
               />
-              <div className="row">
-                <TestButton path={`/courts/${slug}/account/test`} label="Testar acesso com conta" />
-                <RemoveButton path={`/courts/${slug}/account`} label="Remover conta" />
-              </div>
             </Card>
-          )}
-          <Card title="Histórico de consultas">
-            <QueryState query={events}>
-              <Table caption="Histórico de consultas" columns={columns} rows={events.data?.items ?? []} rowKey={(r) => r.id} />
-              <Pagination page={page} pageSize={30} total={events.data?.total ?? 0} onPage={setPage} />
-            </QueryState>
-          </Card>
-        </>
-      )}
-    </QueryState>
+            {d.account && (
+              <>
+                <StatusCard
+                  title="Acesso com conta"
+                  description={d.account.refused ?? undefined}
+                  rows={[
+                    ['Identificação', `${d.account.username ?? 'Não configurada'} · ${d.account.hasTotp ? 'com TOTP' : 'sem TOTP'}`],
+                    ['Sessão iniciada', when(d.account.loggedAt)],
+                    ['Último uso da conta', when(d.account.lastUsedAt)],
+                    ['Última tentativa de login', when(d.account.lastLoginAttemptAt)],
+                    testRow(d.account.lastTest),
+                  ]}
+                  actions={<>
+                    <TestButton path={`/courts/${slug}/account/test`} label="Testar acesso com conta" />
+                    <RemoveButton path={`/courts/${slug}/account`} label="Remover conta" />
+                  </>}
+                />
+                <Card id="acesso-com-conta" title="Configuração da conta">
+                  <SettingsForm
+                    schema={searchApiAccountUpdateSchema}
+                    path={`/courts/${slug}/account`}
+                    values={{ useAccount: d.account.useAccount, username: '', password: '', totpSecret: '' }}
+                    fields={[
+                      { name: 'useAccount', label: 'Consultar com a conta da plataforma', type: 'checkbox' },
+                      { name: 'username', label: 'Usuário ou CPF/CNPJ', hint: 'Em branco, mantém a identificação atual.' },
+                      { name: 'password', label: 'Senha da conta', type: 'password', hint: 'Em branco, mantém a atual.' },
+                      { name: 'totpSecret', label: 'Chave do autenticador (TOTP)', type: 'password', hint: 'Copiada do aplicativo autenticador ou do QR code.' },
+                    ]}
+                  />
+                </Card>
+              </>
+            )}
+            <Card title="Histórico de consultas" flush>
+              <QueryState query={events}>
+                <Table caption="Histórico de consultas" columns={columns} rows={events.data?.items ?? []} rowKey={(r) => r.id} empty={<EmptyState compact illustration="history" title="Nenhuma consulta registrada." />} />
+                <div className="px-5"><Pagination page={page} pageSize={30} total={events.data?.total ?? 0} onPage={setPage} /></div>
+              </QueryState>
+            </Card>
+          </>
+        )}
+      </QueryState>
+    </>
   );
 }

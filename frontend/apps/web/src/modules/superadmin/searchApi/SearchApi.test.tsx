@@ -192,7 +192,7 @@ it('exibe apenas a identidade mascarada da lista consolidada', async () => {
   expect(api.get).toHaveBeenCalledWith('/superadmin/api-buscas/credentials', {}, expect.anything());
   expect(screen.getByText('Não verificado')).toBeTruthy();
   // O endereço vem da API (formato antigo); a rota antiga redireciona para Integrações › Consultas judiciais.
-  expect(screen.getByRole('link', { name: 'Abrir configuração' }).getAttribute('href')).toBe(
+  expect(screen.getByRole('link', { name: 'Configurar' }).getAttribute('href')).toBe(
     '/superadmin/api-buscas/datajud',
   );
 });

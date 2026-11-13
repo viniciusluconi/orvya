@@ -39,7 +39,7 @@ it('F07: conta somente de cobrança vê escritório como texto e não recebe aç
   const client = mount(<SubscriptionsTab />);
   await screen.findByText('Escritório autorizado');
   expect(screen.queryByRole('link', { name: 'Escritório autorizado' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Ações' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Ações para Escritório autorizado' }));
   expect(screen.queryByRole('menuitem', { name: 'Abrir escritório' })).toBeNull();
   client.clear();
 });

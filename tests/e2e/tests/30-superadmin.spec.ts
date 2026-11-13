@@ -64,7 +64,7 @@ test('SA contas: busca e filtro de situação na URL e EXPORTAR CSV com as linha
   await expect(p).toHaveURL(/[?&]q=/);
   await expect(p.getByRole('link', { name: T.name })).toBeVisible();
   await expect(p.getByRole('link', { name: 'Silva & Associados' })).toHaveCount(0);
-  // filtro de situação (no botão único "Filtrar") — "Ativos" exclui o escritório em avaliação; "Em avaliação" o mantém
+  // filtro de situação (no botão único "Filtrar") — "Ativos" exclui o escritório em teste grátis; "Em teste grátis" o mantém
   await applyFilter(p, 'Filtros dos escritórios', /^Ativos/);
   await expect(p).toHaveURL(/status=ACTIVE/);
   await expect(p.getByText('Nenhum escritório encontrado', { exact: true })).toBeVisible();
@@ -79,7 +79,7 @@ test('SA contas: busca e filtro de situação na URL e EXPORTAR CSV com as linha
   expect(lines[1]).toContain(T.name);
 });
 
-test('SA-12/13 criar escritório pela gaveta (slug duplicado → erro no campo; criado em avaliação)', async () => {
+test('SA-12/13 criar escritório pela gaveta (slug duplicado → erro no campo; criado em teste grátis)', async () => {
   const p = sa.page;
   const id = uid();
   const name = `E2E30 UI Escritório ${id}`;
@@ -90,9 +90,9 @@ test('SA-12/13 criar escritório pela gaveta (slug duplicado → erro no campo; 
   await drawer.locator('#t-name').fill(name);
   await drawer.getByLabel('E-mail do responsável', { exact: false }).fill(`e2e30-ui-${id}@e2e.test`);
   await drawer.getByLabel('Nome do responsável', { exact: false }).fill(`Titular UI ${id}`);
-  await drawer.getByRole('combobox', { name: 'Plano', exact: false }).selectOption('SMART');
+  await drawer.getByRole('combobox', { name: 'Plano', exact: false }).selectOption('PROFISSIONAL');
   // O identificador é opcional, fica nos dados adicionais e o servidor o gera quando vazio.
-  await drawer.getByText('Dados adicionais e exceção de avaliação', { exact: true }).click();
+  await drawer.getByText('Dados adicionais e exceção do teste grátis', { exact: true }).click();
   const slug = drawer.getByLabel('Identificador dos links (opcional)', { exact: true });
   await expect(slug).toHaveValue('');
   await slug.fill('silva-associados');
@@ -106,7 +106,7 @@ test('SA-12/13 criar escritório pela gaveta (slug duplicado → erro no campo; 
   await drawer.getByRole('button', { name: 'Criar escritório' }).click();
   await expect(p).toHaveURL(/\/superadmin\/accounts\/offices\/[a-z0-9]+$/);
   await expect(p.getByRole('heading', { level: 1, name })).toBeVisible();
-  await expect(p.locator('main').getByText('Em avaliação', { exact: true }).first()).toBeVisible();
+  await expect(p.locator('main').getByText('Em teste grátis', { exact: true }).first()).toBeVisible();
   const tid = new URL(p.url()).pathname.split('/').pop()!;
   created.push({ id: tid, name });
   const d = await sa.api.json(`/superadmin/tenants/${tid}`);
@@ -246,9 +246,9 @@ test('SA planos: criar (interno) pela gaveta, editar, excluir; plano com assinan
   await p.getByRole('menuitem', { name: 'Excluir' }).click();
   await p.getByRole('dialog', { name: /^Excluir o plano/ }).getByRole('button', { name: 'Excluir', exact: true }).click();
   await expect(p.locator('tr', { hasText: code })).toHaveCount(0);
-  // plano com assinantes (SMART) não pode ser excluído
-  const smart = (await sa.api.json('/superadmin/plans')).find((x: any) => x.code === 'SMART');
-  const del = await sa.api.del(`/superadmin/plans/${smart.id}`);
+  // plano com assinantes (PROFISSIONAL) não pode ser excluído
+  const profissional = (await sa.api.json('/superadmin/plans')).find((x: any) => x.code === 'PROFISSIONAL');
+  const del = await sa.api.del(`/superadmin/plans/${profissional.id}`);
   expect(del.status()).toBe(409);
 });
 

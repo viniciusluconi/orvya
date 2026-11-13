@@ -1,15 +1,11 @@
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Avatar, Badge, Button, Checkbox, Disclosure, EmptyState, Field, FormModal, Kpi, KpiRow, PageHeader, RadioGroup, Select, Table, TextInput, useConfirm, useToast, type Column, type ToastId } from '@orvya/ui';
-import { useQuery as useAuditQuery } from '@tanstack/react-query';
-import { ShieldCheckIcon } from '@orvya/ui/icons';
+import { Avatar, Badge, Button, Checkbox, Disclosure, EmptyState, Field, FormModal, PageHeader, RadioGroup, Select, Table, TextInput, useConfirm, useToast, type Column, type ToastId } from '@orvya/ui';
 import { PLATFORM_ACCESS_PRESETS, PLATFORM_AREAS, PLATFORM_AREA_LABEL, PLATFORM_ROLE_LABEL, type PlatformArea } from '@orvya/shared';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { useMe, useRefreshMe } from '@/lib/auth';
 import { ErrorCard, useSaPerms } from '../../ui';
-import { activityPath } from '../../paths';
-import { Footnote } from '../../kit';
 
 interface AdminRow {
   id: string;
@@ -50,13 +46,7 @@ export default function TeamPage() {
     },
     onError: (e, _v, id) => toast.error(lastAdminMsg(e), { id }),
   });
-  const audit = useAuditQuery({
-    queryKey: ['sa', 'audit-logs', 'impersonations-30d'],
-    queryFn: ({ signal }) => api.get<{ total: number }>('/superadmin/audit-logs', { action: 'tenant.impersonate.start', from: new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10), to: new Date().toISOString().slice(0, 10), pageSize: '20' }, { signal }),
-    enabled: perms.canPlatform,
-  });
   const rows = q.data ?? [];
-  const active7d = rows.filter((a) => a.lastLoginAt && Date.now() - new Date(a.lastLoginAt).getTime() <= 7 * 86400000).length;
   const columns: Column<AdminRow>[] = [
     {
       key: 'member', header: 'Membro',
@@ -102,11 +92,6 @@ export default function TeamPage() {
         subtitle="Quem pode entrar neste painel e o que cada pessoa pode fazer."
         actions={perms.canManageAdmins ? <Button onClick={() => setAdd(true)}>Adicionar membro</Button> : undefined}
       />
-      <KpiRow label="Indicadores" className="mb-6">
-        <Kpi label="Membros da equipe" loading={q.isLoading} tone="accent" icon={<ShieldCheckIcon />} value={rows.length} hint={`${rows.filter((a) => a.platformRole === 'SUPPORT').length} de suporte (somente leitura)`} />
-        <Kpi label="Ativos em 7 dias" loading={q.isLoading} value={active7d} hint={`de ${rows.length} membro(s)`} />
-        <Kpi label="Acessos de atendimento em 30 dias" loading={audit.isLoading} value={perms.canPlatform ? audit.data?.total ?? '—' : '—'} hint="entradas como escritório" to={perms.canPlatform ? activityPath({ period: '30d', action: 'tenant.impersonate' }) : undefined} />
-      </KpiRow>
       <Table
         caption="Equipe Superadmin"
         columns={columns}
@@ -118,7 +103,6 @@ export default function TeamPage() {
         actions={(a) => perms.canManageAdmins && !a.isPrimary ? <Button size="sm" variant="outline" onClick={() => setEdit(a)}>Permissões</Button> : null}
         empty={<EmptyState compact illustration="team" title="Nenhum membro além do administrador padrão" description="Adicione pessoas da equipe com o perfil de acesso de cada uma." />}
       />
-      <Footnote>O superadministrador padrão, criado na instalação, sempre tem acesso total e não pode ser alterado nem removido. Só quem tem acesso total gerencia a equipe; o último Super Admin ativo não pode ser rebaixado nem removido, e ninguém remove o próprio acesso.</Footnote>
       {add && <AddAdminModal onClose={() => setAdd(false)} onDone={(toastId) => { setAdd(false); after('Acesso de plataforma concedido.', toastId); }} />}
       {edit && <EditRoleModal a={edit} self={edit.id === me.user.id} removing={del.isPending} onRemove={() => del.mutate(edit)} onClose={() => setEdit(null)} onDone={(toastId) => { const id = edit.id; setEdit(null); after('Acesso atualizado.', toastId, id); }} />}
     </>

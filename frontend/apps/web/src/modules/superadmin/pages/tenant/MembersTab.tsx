@@ -6,7 +6,7 @@ import { AddButton } from '@/components/AddButton';
 import { api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { ErrorCard, StatusBadge, useSaPerms, type AdminPage } from '../../ui';
-import type { MemberRow, TenantDetail } from '../../components/TenantFormModal';
+import type { MemberRow, TenantDetail } from '../../components/TenantActionModal';
 import { PROFILE_LABEL } from '../../format';
 
 export function MembersTab({ t }: { t: TenantDetail }) {

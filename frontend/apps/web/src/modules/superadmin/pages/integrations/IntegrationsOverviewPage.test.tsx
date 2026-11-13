@@ -34,7 +34,6 @@ function Location() { const location = useLocation(); return <output aria-label=
 function renderPage() {
   vi.spyOn(api, 'get').mockImplementation(async (url) => {
     if (url === '/superadmin/integrations/overview') return { items: ITEMS } as never;
-    if (url === '/superadmin/reviews/catalog') return { targets: [], blockers: [], running: null, settings: { mode: 'api', model: 'modelo', modelLabel: 'Modelo', effort: 'high' } } as never;
     throw new Error(`GET inesperado: ${url}`);
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -52,9 +51,10 @@ describe('visão geral das integrações', () => {
     expect(within(github).getByText('Falhou')).toBeTruthy();
     expect(within(await row('E-mail')).getByText('Servidor (SMTP_HOST)')).toBeTruthy();
     expect(within(await row('Anthropic')).getByText('Nunca testada')).toBeTruthy();
-    const indicators = within(screen.getByRole('region', { name: 'Indicadores' }));
-    expect(indicators.getByText('2 de 4')).toBeTruthy();
-    expect(indicators.getByText('abra a integração para ver a mensagem')).toBeTruthy();
+    // Sem blocos só informativos: nem indicadores, nem notas, nem a revisão por IA (que tem área própria no menu).
+    expect(screen.queryByRole('region', { name: 'Indicadores' })).toBeNull();
+    expect(screen.queryByRole('columnheader', { name: 'Revisão por IA' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Revisar integrações' })).toBeNull();
     fireEvent.click(within(await row('Armazenamento')).getByRole('link'));
     expect(screen.getByLabelText('Endereço').textContent).toBe('/superadmin/integrations/storage');
   });

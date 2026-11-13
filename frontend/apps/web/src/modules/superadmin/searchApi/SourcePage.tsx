@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { searchApiSourceUpdateSchema, type SearchApiSource } from '@orvya/shared';
-import { Banner, Button, Card, DescriptionList, Table, useConfirm, useToast, type Column, COLUMN_WIDTH } from '@orvya/ui';
+import { Badge, Button, Card, DescriptionList, EmptyState, Table, useConfirm, useToast, type Column, COLUMN_WIDTH } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { useOperationToast, useSaPerms, type OperationTracking } from '../ui';
 import {
@@ -11,8 +11,9 @@ import {
   QueryState,
   RemoveButton,
   SettingsForm,
+  StatusCard,
   TestButton,
-  TestLine,
+  testRow,
   useData,
   when,
   type FormField,
@@ -30,7 +31,7 @@ const sources: Record<string, { kind: SearchApiSource; title: string; descriptio
     kind: 'DATAJUD',
     title: 'DataJud',
     description:
-      'API pública do CNJ para complementar a capa e o histórico. Os dados podem estar atrasados e não incluem as partes.',
+      'API pública do CNJ que complementa a capa e o histórico (sem as partes). Os dados podem estar atrasados: a data da carga não comprova a atualização dos andamentos.',
     docs: 'https://datajud-wiki.cnj.jus.br/api-publica/',
   },
   djen: {
@@ -209,39 +210,79 @@ function SourceContent({ slug }: { slug: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jobId, job.isError]);
   const columns: Column<Run>[] = [
-    { key: 'day', header: 'Dia', width: COLUMN_WIDTH.date, render: (r) => r.day.slice(0, 10) },
+    { key: 'day', header: 'Dia', width: COLUMN_WIDTH.date, render: (r) => r.day.slice(0, 10).split('-').reverse().join('/') },
     {
       key: 'status',
       header: 'Situação', width: COLUMN_WIDTH.status,
-      render: (r) => (r.status === 'DONE' ? 'Concluída' : r.status === 'FAILED' ? 'Falhou' : 'Em execução'),
+      render: (r) => <Badge tone={r.status === 'DONE' ? 'success' : r.status === 'FAILED' ? 'danger' : 'info'}>{r.status === 'DONE' ? 'Concluída' : r.status === 'FAILED' ? 'Falhou' : 'Em execução'}</Badge>,
     },
-    { key: 'records', header: 'Registros', width: COLUMN_WIDTH.number, render: (r) => r.records },
-    { key: 'matched', header: 'Monitorados encontrados', width: COLUMN_WIDTH.number, render: (r) => r.matched },
+    { key: 'records', header: 'Registros', width: COLUMN_WIDTH.number, align: 'right', render: (r) => r.records.toLocaleString('pt-BR') },
+    { key: 'matched', header: 'Monitorados encontrados', width: 180, align: 'right', render: (r) => r.matched.toLocaleString('pt-BR') },
     { key: 'error', header: 'Detalhe', render: (r) => r.error ?? '—' },
   ];
+  const fields: FormField[] = source.kind === 'JUSBR'
+    ? jusbrFields
+    : source.kind === 'DATAJUD'
+      ? [
+          { name: 'enabled', label: 'Integração ligada', type: 'checkbox' },
+          {
+            name: 'apiKey',
+            label: 'Chave pública do DataJud',
+            type: 'password',
+            hint: q.data?.secrets.apiKey?.configured ? 'Em branco, mantém a chave atual.' : 'Copie a chave vigente na wiki oficial.',
+          },
+        ]
+      : [
+          { name: 'enabled', label: 'Rotina ligada', type: 'checkbox' },
+          {
+            name: 'extraHosts',
+            label: 'Endereços adicionais dos arquivos',
+            type: 'hosts',
+            hint: 'Só para casos raros. Separe por vírgula; os domínios oficiais já são permitidos.',
+          },
+        ];
   return (
-    <Card title={source.title}>
-      <p>{source.description}</p>
-      <p>
-        <a href={source.docs} target="_blank" rel="noreferrer">
-          Documentação oficial
-        </a>
-      </p>
-      <QueryState query={q}>
-        {q.data && (
-          <>
-            <DescriptionList
-              items={[
-                [
-                  'Situação',
-                  q.data.configured ? (q.data.enabled ? 'Ligada' : 'Desligada') : 'Não configurada',
-                ],
-                ['Identificação', q.data.identity ?? q.data.secrets.apiKey?.masked],
-                ['Último uso', when(q.data.lastUsedAt)],
-              ]}
-            />
-            <TestLine value={q.data.lastTest} />
-            {source.kind !== 'DJEN' && (
+    <QueryState query={q}>
+      {q.data && (
+        <>
+          <StatusCard
+            title={source.title}
+            description={source.description}
+            link={{ href: source.docs, label: 'Documentação oficial' }}
+            rows={[
+              ['Situação', <Badge key="s" tone={!q.data.configured ? 'warning' : q.data.enabled ? 'success' : 'neutral'}>{q.data.configured ? (q.data.enabled ? 'Ligada' : 'Desligada') : 'Não configurada'}</Badge>],
+              ...(source.kind === 'DJEN' || source.kind === 'CNJ_DAILY_LIST' ? [] : [['Identificação', q.data.identity ?? q.data.secrets.apiKey?.masked] as [string, string | null | undefined]]),
+              ['Último uso', when(q.data.lastUsedAt)],
+              testRow(q.data.lastTest),
+            ]}
+            actions={<>
+              <TestButton path={`/sources/${source.kind}/test`} />
+              {p.canWrite && ['DJEN', 'JUSBR'].includes(source.kind) && (
+                <Button variant="outline" loading={restart.isPending} onClick={async () => { if (await confirm({ title: `Reiniciar ${source.title}?`, message: 'O cliente será reiniciado; leituras em andamento podem ser interrompidas.', confirmLabel: 'Reiniciar' })) restart.mutate(); }}>
+                  Reiniciar serviço
+                </Button>
+              )}
+              {['JUSBR', 'DATAJUD'].includes(source.kind) && <RemoveButton path={`/sources/${source.kind}`} />}
+            </>}
+          />
+          {source.kind === 'JUSBR' && (
+            <Card title="Uso agora" flush>
+              <DescriptionList
+                inline
+                divided
+                items={[
+                  ['Consultas hoje', (q.data.info?.usage.today ?? 0).toLocaleString('pt-BR')],
+                  ['Escritórios atendidos', (q.data.info?.usage.offices ?? 0).toLocaleString('pt-BR')],
+                  ['Intervalo global', q.data.usage ? `${(q.data.usage.intervalMs / 1000).toLocaleString('pt-BR')} s` : 'Sem consultas'],
+                  ['Consultas em andamento', q.data.usage?.inFlight ?? 0],
+                  ['Pausa até', when(q.data.usage?.pausedUntil)],
+                  ['Bloqueio por falhas até', when(q.data.usage?.circuitOpenUntil)],
+                ]}
+              />
+            </Card>
+          )}
+          {source.kind !== 'DJEN' && (
+            <Card title="Configuração">
               <SettingsForm
                 path={`/sources/${source.kind}`}
                 schema={searchApiSourceUpdateSchema}
@@ -265,95 +306,26 @@ function SourceContent({ slug }: { slug: string }) {
                       ? { enabled: q.data.enabled, apiKey: '' }
                       : { enabled: q.data.enabled, extraHosts: q.data.config.extraHosts ?? [] }
                 }
-                fields={
-                  source.kind === 'JUSBR'
-                    ? jusbrFields
-                    : source.kind === 'DATAJUD'
-                      ? [
-                          { name: 'enabled', label: 'Integração ligada', type: 'checkbox' },
-                          {
-                            name: 'apiKey',
-                            label: 'Chave pública do DataJud',
-                            type: 'password',
-                            hint: q.data.secrets.apiKey?.configured
-                              ? 'Em branco, mantém a chave atual.'
-                              : 'Copie a chave vigente na wiki oficial.',
-                          },
-                        ]
-                      : [
-                          { name: 'enabled', label: 'Rotina ligada', type: 'checkbox' },
-                          {
-                            name: 'extraHosts',
-                            label: 'Endereços adicionais dos arquivos',
-                            type: 'hosts',
-                            hint: 'Só para casos raros. Separe por vírgula; os domínios oficiais já são permitidos.',
-                          },
-                        ]
-                }
+                fields={fields}
               />
-            )}
-            <div className="row">
-              <TestButton path={`/sources/${source.kind}/test`} />
-              {p.canWrite && ['DJEN', 'JUSBR'].includes(source.kind) && (
-                <Button variant="secondary" loading={restart.isPending} onClick={async () => { if (await confirm({ title: `Reiniciar ${source.title}?`, message: 'O cliente será reiniciado; leituras em andamento podem ser interrompidas.', confirmLabel: 'Reiniciar' })) restart.mutate(); }}>
-                  Reiniciar serviço
+            </Card>
+          )}
+          {source.kind === 'CNJ_DAILY_LIST' && (
+            <Card
+              title="Histórico de leituras"
+              flush
+              meta={jobId ? <span role="status">Execução: {JOB_STATE[job.data?.state ?? 'waiting'] ?? job.data?.state}{job.data?.failedReason ? ` · ${job.data.failedReason}` : ''}</span> : undefined}
+              action={p.canWrite && (
+                <Button variant="outline" size="sm" loading={run.isPending} disabled={!q.data.enabled} onClick={() => run.mutate()}>
+                  Executar leitura agora
                 </Button>
               )}
-              {['JUSBR', 'DATAJUD'].includes(source.kind) && (
-                <RemoveButton path={`/sources/${source.kind}`} />
-              )}
-            </div>
-            {source.kind === 'JUSBR' && (
-              <Card title="Uso agora">
-                <DescriptionList
-                  items={[
-                    ['Consultas hoje', q.data.info?.usage.today ?? 0],
-                    ['Escritórios atendidos', q.data.info?.usage.offices ?? 0],
-                    [
-                      'Intervalo global',
-                      q.data.usage ? `${q.data.usage.intervalMs / 1000} s` : 'Sem consultas',
-                    ],
-                    ['Consultas em andamento', q.data.usage?.inFlight ?? 0],
-                    ['Pausa até', when(q.data.usage?.pausedUntil)],
-                    ['Consultas bloqueadas por falhas até', when(q.data.usage?.circuitOpenUntil)],
-                  ]}
-                />
-              </Card>
-            )}
-            {source.kind === 'DATAJUD' && (
-              <Banner tone="gray">
-                Os dados do DataJud complementam lacunas. A data da carga não comprova atualização dos
-                andamentos.
-              </Banner>
-            )}
-            {source.kind === 'CNJ_DAILY_LIST' && (
-              <Card
-                title="Histórico de leituras"
-                action={
-                  p.canWrite && (
-                    <Button
-                      variant="secondary"
-                      loading={run.isPending}
-                      disabled={!q.data.enabled}
-                      onClick={() => run.mutate()}
-                    >
-                      Executar leitura agora
-                    </Button>
-                  )
-                }
-              >
-                {jobId && (
-                  <p role="status">
-                    Execução: {JOB_STATE[job.data?.state ?? 'waiting'] ?? job.data?.state}
-                    {job.data?.failedReason ? ` · ${job.data.failedReason}` : ''}
-                  </p>
-                )}
-                <Table caption="Histórico de leituras" columns={columns} rows={q.data.runs} rowKey={(r) => r.day} />
-              </Card>
-            )}
-          </>
-        )}
-      </QueryState>
-    </Card>
+            >
+              <Table caption="Histórico de leituras" columns={columns} rows={q.data.runs} rowKey={(r) => r.day} empty={<EmptyState compact illustration="history" title="Nenhuma leitura registrada." />} />
+            </Card>
+          )}
+        </>
+      )}
+    </QueryState>
   );
 }

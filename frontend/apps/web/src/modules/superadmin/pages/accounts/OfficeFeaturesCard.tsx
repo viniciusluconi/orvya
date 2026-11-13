@@ -25,11 +25,7 @@ export function OfficeFeaturesCard({ tenantId }: { tenantId: string }) {
   });
   if (!perms.canOperations) return null;
   return (
-    <Card
-      title="Funcionalidades do escritório"
-      flush
-      footer={<p className="m-0 text-xs text-muted-foreground">Funcionalidade ligada não dá acesso por si: o que cada pessoa pode fazer continua definido pelo perfil e pelas permissões no escritório.</p>}
-    >
+    <Card title="Funcionalidades do escritório" flush>
       {q.isError ? <div className="px-5"><ErrorCard error={q.error} onRetry={q.refetch} /></div> : !q.data ? <div className="px-5"><Skeleton count={4} /></div> : (
         <ul className="m-0 list-none divide-y divide-border p-0">
           {q.data.map((f) => (

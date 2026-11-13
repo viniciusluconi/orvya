@@ -1,15 +1,12 @@
 import { useMemo, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Autocomplete, Avatar, Badge, Button, Chip, Disclosure, EmptyState, Field, FilterButton, FilterChips, FilterPanel, FilterSection, Kpi, KpiRow, PageHeader, Pagination, RadioGroup, Table, TextInput, Toolbar, type Column, type FilterGroup } from '@orvya/ui';
+import { Autocomplete, Avatar, Badge, Button, Chip, Disclosure, EmptyState, Field, FilterButton, FilterChips, FilterPanel, FilterSection, PageHeader, Pagination, RadioGroup, Table, TextInput, Toolbar, type Column, type FilterGroup } from '@orvya/ui';
 import { api } from '@/lib/api';
 import { dateTime, relative } from '@/lib/format';
 import { CsvButton, ErrorCard, type AdminPage } from '../../ui';
 import { AuditDetailModal, type AuditItem } from '../../components/shared';
 import { loadTenants, loadUsers } from '../../components/lookups';
-import { activityPath } from '../../paths';
 import { useListParams } from '../../kit';
-
-interface ActivityStats { today: number; last7d: number; people30d: number; deletions7d: number; impersonations30d: number }
 
 const AREAS = [
   { value: 'tenant.', label: 'Escritórios' },
@@ -100,8 +97,6 @@ export default function ActivityPage() {
     return out;
   }, [f, list.page, list.pageSize]);
   const q = useQuery({ queryKey: ['sa', 'audit-logs', query], queryFn: ({ signal }) => api.get<AdminPage<AuditItem>>('/superadmin/audit-logs', query, { signal }), placeholderData: keepPreviousData });
-  const stats = useQuery({ queryKey: ['sa', 'audit-logs', 'stats'], queryFn: ({ signal }) => api.get<ActivityStats>('/superadmin/audit-logs/stats', undefined, { signal }), staleTime: 30_000 });
-  const s = stats.data;
   const columns: Column<AuditItem>[] = [
     { key: 'when', header: 'Quando', render: (r) => <span className="whitespace-nowrap">{relative(r.createdAt)}<span className="block text-xs text-muted-foreground">{dateTime(r.createdAt)}</span></span> },
     {
@@ -132,12 +127,6 @@ export default function ActivityPage() {
         subtitle="Quem fez o quê no painel e nos escritórios, com as alterações de cada registro."
         actions={<CsvButton path="/superadmin/audit-logs/export.csv" query={query} name="atividades" />}
       />
-      <KpiRow label="Indicadores" className="mb-6">
-        <Kpi label="Eventos hoje" loading={stats.isLoading} tone="accent" value={s?.today ?? '—'} hint={s ? `${s.last7d} nos últimos 7 dias` : undefined} to={activityPath({ period: 'today' })} />
-        <Kpi label="Pessoas ativas" loading={stats.isLoading} value={s?.people30d ?? '—'} hint="com alterações nos últimos 30 dias" />
-        <Kpi label="Exclusões em 7 dias" loading={stats.isLoading} tone={s?.deletions7d ? 'danger' : 'default'} value={s?.deletions7d ?? '—'} hint="registros excluídos" />
-        <Kpi label="Acessos de atendimento em 30 dias" loading={stats.isLoading} tone={s?.impersonations30d ? 'warning' : 'default'} value={s?.impersonations30d ?? '—'} hint="entradas como escritório" to={activityPath({ period: '30d', action: 'tenant.impersonate' })} />
-      </KpiRow>
       <Toolbar>
         <FilterButton title="Filtros das atividades" count={[f.period, f.action, f.origin, f.actorId, f.tenantId].filter(Boolean).length}>
           {(close) => <ActivityFilters value={f} onCancel={close} onApply={(next) => { list.setFilter(next); close(); }} />}

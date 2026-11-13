@@ -7,7 +7,7 @@ import { api } from '@/lib/api';
 import { date, money } from '@/lib/format';
 import { CsvButton, ErrorCard, useSaPerms, type AdminPage } from '../../ui';
 import { fmtLimit, ImpersonateModal } from '../../components/shared';
-import { TenantStatusBadge, usePlanOptions } from '../../components/tenant';
+import { TenantStatusBadge, trialActionLabel, trialState, usePlanOptions } from '../../components/tenant';
 import { getTenantActions } from '../../components/tenantActions';
 import { CYCLE_OPTIONS, cycleLabel } from '../../format';
 import { officePath } from '../../paths';
@@ -68,8 +68,8 @@ export function OfficesTab({ stats, onCreate }: { stats?: AccountsStats; onCreat
   const o = stats?.offices;
   const statusOptions = [
     { value: 'ACTIVE', label: 'Ativos', count: o?.active },
-    { value: 'TRIAL', label: 'Em avaliação', count: o?.trial },
-    { value: 'trialExpiring', label: 'Avaliação termina em 7 dias', count: o?.trialExpiring7d },
+    { value: 'TRIAL', label: 'Em teste grátis', count: o?.trial },
+    { value: 'trialExpiring', label: 'Teste termina em 7 dias', count: o?.trialExpiring7d },
     { value: 'PENDING_PAYMENT', label: 'Aguardando pagamento', count: o?.pendingPayment },
     { value: 'delinquent', label: 'Inadimplentes', count: o?.delinquent },
     { value: 'SUSPENDED', label: 'Suspensos', count: o?.suspended },
@@ -85,7 +85,7 @@ export function OfficesTab({ stats, onCreate }: { stats?: AccountsStats; onCreat
       { label: 'Acessar para atendimento', onClick: () => setImpersonate({ id: row.id, name: row.name }), hidden: !!row.deletedAt || !perms.canClients },
       { separator: true },
       { label: 'Alterar plano', onClick: () => go(row, 'changePlan'), ...a.changePlan },
-      { label: 'Prorrogar avaliação', onClick: () => go(row, 'trial'), ...a.trial },
+      { label: trialActionLabel(row), onClick: () => go(row, 'trial'), ...a.trial },
       { label: 'Suspender', onClick: () => go(row, 'suspend'), ...a.suspend },
       { label: 'Reativar', onClick: () => go(row, 'reactivate'), ...a.reactivate },
       { label: 'Exportar dados', onClick: () => go(row, 'export'), ...a.export },
@@ -127,7 +127,7 @@ export function OfficesTab({ stats, onCreate }: { stats?: AccountsStats; onCreat
     { key: 'storage', header: 'Armazenamento', sortKey: 'storage', align: 'right', hideBelow: 'lg', render: (t) => <span className="whitespace-nowrap">{fmtLimit('storageBytes', t.usage.storageUsedBytes)} de {fmtLimit('storageBytes', t.usage.storageBytes)}</span> },
     { key: 'mrr', header: 'Receita mensal', sortKey: 'mrr', align: 'right', hideBelow: 'lg', render: (t) => money(t.mrr) },
     { key: 'status', header: 'Situação', sortKey: 'status', render: (t) => <TenantStatusBadge t={t} /> },
-    { key: 'nextDate', header: 'Fim da avaliação', sortKey: 'nextDate', hideBelow: 'xl', render: (t) => <span className="whitespace-nowrap">{date(t.trialEndsAt) || '—'}</span> },
+    { key: 'nextDate', header: 'Fim do teste', sortKey: 'nextDate', hideBelow: 'xl', render: (t) => <span className="whitespace-nowrap">{date(t.trialEndsAt) || '—'}</span> },
     { key: 'createdAt', header: 'Cliente desde', sortKey: 'createdAt', render: (t) => <span className="whitespace-nowrap">{date(t.createdAt)}</span> },
   ];
   const canBulk = perms.canWrite || perms.canBilling;
@@ -143,7 +143,7 @@ export function OfficesTab({ stats, onCreate }: { stats?: AccountsStats; onCreat
       </Toolbar>
       <FilterChips className="-mt-2 mb-4" groups={filterGroups} value={list.filters} onRemove={(key) => { setSelected([]); list.setFilter({ [key]: null }); }} />
       <BulkBar count={selected.length} onClear={() => setSelected([])}>
-        {perms.canBilling && <Button size="sm" variant="outline" onClick={() => setBulk('trial-extension')} disabled={!selectedRows.some((row) => row.status === 'TRIAL')}>Prorrogar avaliação</Button>}
+        {perms.canBilling && <Button size="sm" variant="outline" onClick={() => setBulk('trial-extension')} disabled={!selectedRows.some((row) => trialState(row) !== null)}>Estender teste grátis</Button>}
         {perms.canWrite && <Button size="sm" variant="outline" onClick={() => setBulk('suspend')}>Suspender</Button>}
         {perms.canBilling && <Button size="sm" variant="outline" onClick={() => setBulk('reactivate')}>Reativar</Button>}
         {perms.canWrite && <Button size="sm" variant="outline" onClick={() => setBulk('revoke-sessions')}>Encerrar sessões</Button>}

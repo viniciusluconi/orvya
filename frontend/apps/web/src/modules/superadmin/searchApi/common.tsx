@@ -6,10 +6,11 @@ import { useForm, Controller, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { z } from 'zod';
 import {
-  Banner,
   Badge,
   Button,
+  Card,
   Checkbox,
+  DescriptionList,
   Field,
   FormRow,
   MaskedInput,
@@ -19,6 +20,7 @@ import {
   useConfirm,
   useToast,
 } from '@orvya/ui';
+import { ExternalLink } from '@orvya/ui/icons';
 import { api, errorMessage } from '@/lib/api';
 import { applyApiErrors, onInvalid } from '@/lib/forms';
 import { dateTime } from '@/lib/format';
@@ -83,11 +85,12 @@ const LABELS: Record<string, string> = {
   DONE: 'Concluída',
   RUNNING: 'Em execução',
 };
-export const Status = ({ value }: { value: string }) => (
-  <Badge tone={['ERROR', 'PROBLEM', 'FAILED', 'REFUSED'].includes(value) ? 'danger' : value === 'WORKING' || value === 'SUCCESS' ? 'success' : 'neutral'}>
-    {LABELS[value] ?? value}
-  </Badge>
-);
+const STATUS_TONE: Record<string, 'success' | 'warning' | 'danger'> = {
+  WORKING: 'success', SUCCESS: 'success', SOLVED: 'success', DONE: 'success',
+  UNSTABLE: 'warning', PENDING: 'warning', NOT_CONFIGURED: 'warning',
+  ERROR: 'danger', PROBLEM: 'danger', FAILED: 'danger', REFUSED: 'danger', REJECTED: 'danger',
+};
+export const Status = ({ value }: { value: string }) => <Badge tone={STATUS_TONE[value] ?? 'neutral'}>{LABELS[value] ?? value}</Badge>;
 export function PeriodSelect({ value, onChange }: { value: Period; onChange: (p: Period) => void }) {
   return (
     <Select
@@ -104,22 +107,58 @@ export function PeriodSelect({ value, onChange }: { value: Period; onChange: (p:
     />
   );
 }
-/** Último teste gravado (registro persistente da integração, não o andamento de uma ação). */
-export function TestLine({ value }: { value?: Test }) {
-  if (!value) return null;
+/** Linha "Último teste" dos cartões de situação: data e mensagem gravadas (vermelho quando falhou). */
+export function testRow(value?: Test): [ReactNode, ReactNode] {
+  return ['Último teste', value ? <span className={value.ok ? undefined : 'text-destructive'}>{when(value.at)} · {value.message}</span> : 'Nunca testado'];
+}
+
+/**
+ * Cartão de situação de uma fonte, conector ou serviço: título, descrição curta, link oficial, os dados em linhas com
+ * divisória (de borda a borda) e, no rodapé, as ações (testar, reiniciar, remover). Mesmo padrão em todas as abas.
+ */
+export function StatusCard({ title, description, link, action, rows, actions, children }: {
+  title: string;
+  description?: ReactNode;
+  link?: { href: string; label: string };
+  action?: ReactNode;
+  rows: [ReactNode, ReactNode][];
+  actions?: ReactNode;
+  children?: ReactNode;
+}) {
+  const hasActions = Array.isArray(actions) ? actions.some(Boolean) : !!actions;
   return (
-    <Banner tone={value.ok ? 'gray' : 'danger'} title={value.ok ? 'Último teste concluído' : 'Último teste com falha'}>
-      <p>
-        {when(value.at)} · {value.message}
-      </p>
-    </Banner>
+    <Card
+      title={title}
+      meta={description}
+      flush
+      action={(action || link) && (
+        <>
+          {action}
+          {link && (
+            <Button variant="link" size="sm" asChild>
+              <a href={link.href} target="_blank" rel="noreferrer">{link.label}<ExternalLink aria-hidden /></a>
+            </Button>
+          )}
+        </>
+      )}
+      footer={hasActions ? <Actions>{actions}</Actions> : undefined}
+    >
+      <DescriptionList inline divided items={rows} />
+      {children && <div className="space-y-3 px-5 pt-4">{children}</div>}
+    </Card>
   );
 }
+
+/** Linha de ações dos cartões (rodapé): botões lado a lado; o detalhe de um teste recém-feito desce para a linha de baixo. */
+export function Actions({ children }: { children: ReactNode }) {
+  return <div className="flex w-full flex-wrap items-center gap-2">{children}</div>;
+}
+
 /** Etapas do teste recém-executado: diagnóstico neutro; o desfecho do teste vem no toast. */
 function TestSteps({ steps }: { steps?: TestResult['steps'] }) {
   if (!steps?.length) return null;
   return (
-    <ul className="m-0 list-none p-0 text-sm" aria-label="Etapas do teste">
+    <ul className="m-0 basis-full list-none space-y-0.5 p-0 pt-1 text-sm text-muted-foreground" aria-label="Etapas do teste">
       {steps.map((s) => (
         <li key={s.label}>
           {s.ok ? '✓' : '×'} {s.label}: {s.message}
@@ -144,14 +183,14 @@ export function TestButton({
     onDone: () => void qc.invalidateQueries({ queryKey: KEY }),
   });
   return (
-    <div className="stack">
+    <>
       {p.canWrite && (
-        <Button variant="secondary" loading={test.pending} onClick={() => test.run(body)}>
+        <Button variant="outline" loading={test.pending} onClick={() => test.run(body)}>
           {label}
         </Button>
       )}
       <TestSteps steps={test.result?.steps} />
-    </div>
+    </>
   );
 }
 export function RemoveButton({ path, label = 'Remover credenciais' }: { path: string; label?: string }) {
@@ -170,7 +209,7 @@ export function RemoveButton({ path, label = 'Remover credenciais' }: { path: st
   });
   return p.canWrite ? (
     <Button
-      variant="link"
+      variant="destructive"
       loading={m.isPending}
       onClick={async () => {
         if (
@@ -240,7 +279,7 @@ export function SettingsForm({
   });
   const draft = useDraftGuard(form.formState.isDirty, mutation.isPending);
   return (
-    <form className="stack" onSubmit={form.handleSubmit((v) => mutation.mutate(v), onInvalid(toast))}>
+    <form onSubmit={form.handleSubmit((v) => mutation.mutate(v), onInvalid(toast))}>
       <fieldset disabled={!perms.canWrite || mutation.isPending} className="m-0 min-w-0 border-0 p-0">
         <FormRow cols={2}>
           {fields
@@ -248,6 +287,8 @@ export function SettingsForm({
             .map((f) => (
               <Field
                 key={f.name}
+                // Marcações ocupam a linha toda: não ficam desalinhadas ao lado de um campo com rótulo.
+                className={f.type === 'checkbox' ? 'md:col-span-2' : undefined}
                 label={f.type === 'checkbox' ? undefined : f.label}
                 hint={f.hint}
                 error={form.formState.errors[f.name]?.message}
@@ -317,7 +358,8 @@ export function SettingsForm({
         </FormRow>
       </fieldset>
       {perms.canWrite && (
-        <div>
+        <div className="form-actions">
+          {form.formState.isDirty && <Button variant="outline" disabled={mutation.isPending} onClick={() => form.reset(values)}>Descartar</Button>}
           <Button type="submit" loading={mutation.isPending}>
             {saveLabel}
           </Button>

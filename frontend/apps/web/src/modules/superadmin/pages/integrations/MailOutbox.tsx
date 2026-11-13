@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, COLUMN_WIDTH, FilterButton, Kpi, KpiRow, Pagination, SearchBox, Sub, Table, Toolbar, useToast, type Column, type FilterGroup } from '@orvya/ui';
+import { Button, COLUMN_WIDTH, FilterButton, Pagination, SearchBox, Sub, Table, Toolbar, useToast, type Column, type FilterGroup } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { adminListing, apiQuery, StatusBadge, TenantLink, useQueryFilters, useSaPerms, type AdminPage } from '../../ui';
@@ -27,7 +27,6 @@ const STATUS: Record<string, { label: string; badge: string }> = {
 };
 const FILTERS = { status: '', q: '' };
 const KEEP = ['tab', 'section'] as const;
-const FILTER_GROUPS: FilterGroup[] = [{ key: 'status', title: 'Situação', allLabel: 'Todas', options: Object.entries(STATUS).map(([value, item]) => ({ value, label: item.label })) }];
 
 /** E-mails enviados pela plataforma (sem o conteúdo), com reenvio dos que falharam. */
 export function MailOutbox() {
@@ -53,8 +52,8 @@ export function MailOutbox() {
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
   });
   const columns: Column<MailRow>[] = [
-    { key: 'date', header: 'Data', width: COLUMN_WIDTH.dateTime, render: (row) => dateTime(row.createdAt) },
-    { key: 'to', header: 'Destinatário', render: (row) => <>{row.to}{row.tenant && <Sub><TenantLink tenant={row.tenant} /></Sub>}</> },
+    { key: 'date', header: 'Data', width: COLUMN_WIDTH.dateTime, render: (row) => <span className="whitespace-nowrap">{dateTime(row.createdAt)}</span> },
+    { key: 'to', header: 'Destinatário', render: (row) => <span className="block lg:min-w-56">{row.to}{row.tenant && <Sub><TenantLink tenant={row.tenant} /></Sub>}</span> },
     { key: 'subject', header: 'Assunto', render: (row) => row.subject || row.template },
     {
       key: 'status', header: 'Situação', width: COLUMN_WIDTH.status,
@@ -64,31 +63,29 @@ export function MailOutbox() {
     { key: 'attempts', header: 'Tentativas', width: COLUMN_WIDTH.number, align: 'right', render: (row) => row.attempts },
   ];
   const summary = q.data?.summary;
+  // O que pede ação (e-mails com falha, que podem ser reenviados) aparece na própria opção do filtro.
+  const counts: Record<string, number | undefined> = { FAILED: summary?.failed };
+  const filterGroups: FilterGroup[] = [{ key: 'status', title: 'Situação', allLabel: 'Todas', options: Object.entries(STATUS).map(([value, item]) => ({ value, label: item.label, count: counts[value] })) }];
   const listing = adminListing(q, f, { title: 'Nenhum e-mail encontrado.', illustration: 'inbox' });
+  // Dentro do cartão "Mensagens enviadas" (sem respiro lateral): a barra e a paginação recuperam o recuo do cartão.
   return (
-    <div className="stack">
-      {summary && (
-        <KpiRow>
-          <Kpi label="Com falha" value={summary.failed} tone={summary.failed ? 'danger' : undefined} hint="Podem ser reenviados nesta lista." />
-          <Kpi label="Aguardando envio" value={summary.pending} />
-        </KpiRow>
-      )}
-      <div>
+    <>
+      <div className="px-5">
         <Toolbar>
-          <FilterButton title="Filtros dos e-mails" groups={FILTER_GROUPS} value={f.values} onApply={(next) => f.set(next)} />
-          <SearchBox type="search" inputLabel="Buscar por destinatário ou assunto" value={f.values.q} onCommit={(value) => f.set({ q: value })} />
+          <FilterButton title="Filtros dos e-mails" groups={filterGroups} value={f.values} onApply={(next) => f.set(next)} />
+          <SearchBox type="search" inputLabel="Buscar por destinatário ou assunto" placeholder="Destinatário ou assunto" value={f.values.q} onCommit={(value) => f.set({ q: value })} />
           {f.hasFilters && <Button variant="link" size="sm" onClick={f.clear}>Limpar filtros</Button>}
         </Toolbar>
-        <Table<MailRow>
-          caption="E-mails enviados pela plataforma"
-          {...listing.table}
-          rowKey={(row) => row.id}
-          columns={columns}
-          actionsVisibility="always"
-          actions={(row) => (canWrite && row.status === 'FAILED' ? <Button size="sm" variant="outline" disabled={retry.isPending} onClick={() => retry.mutate(row.id)}>Reenviar</Button> : null)}
-        />
-        {listing.pagination && <Pagination {...listing.pagination} />}
       </div>
-    </div>
+      <Table<MailRow>
+        caption="E-mails enviados pela plataforma"
+        {...listing.table}
+        rowKey={(row) => row.id}
+        columns={columns}
+        actionsVisibility="always"
+        actions={(row) => (canWrite && row.status === 'FAILED' ? <Button size="sm" variant="outline" disabled={retry.isPending} onClick={() => retry.mutate(row.id)}>Reenviar</Button> : null)}
+      />
+      {listing.pagination && <div className="px-5"><Pagination {...listing.pagination} /></div>}
+    </>
   );
 }

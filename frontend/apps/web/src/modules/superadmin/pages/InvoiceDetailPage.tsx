@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { cn } from '@orvya/ui/lib/utils';
 import { useQuery } from '@tanstack/react-query';
-import { Icon, Banner, Button, Card, DescriptionList, Kpi, KpiRow, PageHeader, Skeleton } from '@orvya/ui';
+import { Icon, Banner, Button, Card, DescriptionList, PageHeader, Skeleton } from '@orvya/ui';
 import { INVOICE_KIND_LABEL, SUBSCRIPTION_STATUS_LABEL } from '@orvya/shared';
 import { api } from '@/lib/api';
 import { date, dateTime, money } from '@/lib/format';
@@ -60,6 +60,7 @@ export default function InvoiceDetailPage() {
             <StatusBadge kind="invoice" status={inv.status} />
             {inv.simulated && <StatusBadge kind="generic" status="QUEUED" label="Modo de testes" />}
             {inv.tenant && <TenantLink tenant={inv.tenant} />}
+            <span>{money(inv.value)} · vence em {date(inv.dueDate)}</span>
           </span>
         }
         back={back}
@@ -73,11 +74,6 @@ export default function InvoiceDetailPage() {
       />
 
       {inv.failureReason && <Banner tone={inv.issuanceStatus === 'FAILED' ? 'warning' : 'info'} title={inv.issuanceStatus === 'FAILED' ? 'Emissão não concluída' : 'Emissão em verificação'}>{inv.failureReason}</Banner>}
-      <KpiRow>
-        <Kpi label="Valor da fatura" value={money(inv.value)} />
-        <Kpi label="Vencimento" value={date(inv.dueDate)} />
-        <Kpi label="Forma de pagamento" value={billingTypeLabel(inv.billingType)} />
-      </KpiRow>
 
       {b && (
         <Card title="Ações">

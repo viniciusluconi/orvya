@@ -5,7 +5,6 @@ import { api } from '@/lib/api';
 import { money } from '@/lib/format';
 import type { PlanAdmin } from '../../billing/shared';
 import { ErrorCard } from '../../ui';
-import { Footnote } from '../../kit';
 
 /**
  * Adicionais de cada plano (usuário e armazenamento extras): quanto vem incluído, o máximo contratável e o preço
@@ -42,7 +41,6 @@ export function AddonsTab({ onOpen }: { onOpen: (id: string) => void }) {
         error={q.isError && !q.data ? <ErrorCard error={q.error} onRetry={q.refetch} /> : undefined}
         empty={<EmptyState compact illustration="plans" title="Nenhum plano cadastrado" description="Os adicionais são definidos em cada plano." />}
       />
-      <Footnote>Escritórios contratam adicionais dentro do limite do plano; alterar o preço vale para as próximas contratações, como nos planos.</Footnote>
     </>
   );
 }

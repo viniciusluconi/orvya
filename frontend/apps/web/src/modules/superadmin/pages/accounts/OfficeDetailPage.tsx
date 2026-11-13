@@ -11,7 +11,7 @@ import { AdminCheckoutModal } from '../../billing/AdminCheckoutModal';
 import { getTenantActions } from '../../components/tenantActions';
 import { AuditList, ImpersonateModal, LimitsModal } from '../../components/shared';
 import { TenantActionModal, useExportTracker, type TenantDetail, type TenantModal } from '../../components/TenantActionModal';
-import { TenantStatusBadge } from '../../components/tenant';
+import { TenantStatusBadge, trialActionLabel } from '../../components/tenant';
 import { cycleLabel } from '../../format';
 import { accountsPath, type OfficeTab } from '../../paths';
 import { useUrlTab } from '../../kit';
@@ -26,7 +26,7 @@ import { OfficeFeaturesCard } from './OfficeFeaturesCard';
 const TABS: readonly OfficeTab[] = ['overview', 'members', 'plan', 'billing', 'integrations', 'activity', 'exports'];
 const MODALS: TenantModal[] = ['edit', 'changePlan', 'trial', 'suspend', 'reactivate', 'cancel', 'transfer', 'revokeSessions', 'export', 'delete', 'restore'];
 
-/** Detalhe do escritório: visão geral, membros, plano e limites, cobranças, integrações, atividades e exportações. */
+/** Detalhe do escritório: cadastro, membros, plano e limites, assinatura e faturas, contas de cobrança, atividades e exportações. */
 export default function OfficeDetailPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
@@ -63,7 +63,7 @@ export default function OfficeDetailPage() {
   const a = getTenantActions(t, perms);
   const menu = [
     { label: 'Alterar plano', onClick: () => setModal('changePlan'), ...a.changePlan },
-    { label: 'Prorrogar avaliação', onClick: () => setModal('trial'), ...a.trial },
+    { label: trialActionLabel(t), onClick: () => setModal('trial'), ...a.trial },
     { label: 'Conceder exceção de capacidade', onClick: () => setLimits(true), hidden: deleted || !perms.canBilling },
     { label: 'Cancelar assinatura', onClick: () => setModal('cancel'), ...a.cancel },
     { separator: true },
@@ -103,6 +103,7 @@ export default function OfficeDetailPage() {
         actions={<>
           {!deleted && perms.canClients && <Button variant="outline" icon={<LogIn />} onClick={() => setImpersonate(true)}>Acessar para atendimento</Button>}
           {!a.edit.hidden && <Button variant="outline" icon={<Pencil />} disabled={a.edit.disabled} onClick={() => setModal('edit')}>Editar</Button>}
+          {!a.trial.hidden && !a.trial.disabled && <Button variant="outline" onClick={() => setModal('trial')}>{trialActionLabel(t)}</Button>}
           {perms.canBilling && !deleted && s?.status === 'TRIAL' && <Button onClick={() => setCheckout(true)}>Enviar contratação</Button>}
           {(perms.canWrite || perms.canBilling) && <RowMenu items={menu} label="Mais ações" />}
         </>}
@@ -113,11 +114,11 @@ export default function OfficeDetailPage() {
         value={tab}
         onChange={setTab}
         items={[
-          { key: 'overview', label: 'Visão geral' },
+          { key: 'overview', label: 'Cadastro' },
           { key: 'members', label: 'Membros', count: t.activeMembers },
           { key: 'plan', label: 'Plano e limites' },
-          { key: 'billing', label: 'Cobranças' },
-          { key: 'integrations', label: 'Integrações' },
+          { key: 'billing', label: 'Assinatura e faturas' },
+          { key: 'integrations', label: 'Contas de cobrança' },
           { key: 'activity', label: 'Atividades' },
           { key: 'exports', label: 'Exportações' },
         ]}
@@ -130,18 +131,8 @@ export default function OfficeDetailPage() {
           <OfficeFeaturesCard tenantId={t.id} />
         </div>
       )}
-      {tab === 'billing' && (
-        <>
-          <p className="mt-0 mb-4 text-sm text-muted-foreground">Assinatura do Orvya e cobranças da plataforma a este escritório. As cobranças que o escritório emite aos próprios clientes ficam em Integrações.</p>
-          <BillingTab t={t} />
-        </>
-      )}
-      {tab === 'integrations' && (
-        <>
-          <p className="mt-0 mb-4 text-sm text-muted-foreground">Contas que o escritório conectou (Asaas ou Efí) para cobrar os próprios clientes. Credenciais ficam com o escritório e aparecem mascaradas.</p>
-          <IntegrationsTab id={t.id} />
-        </>
-      )}
+      {tab === 'billing' && <BillingTab t={t} />}
+      {tab === 'integrations' && <IntegrationsTab id={t.id} />}
       {tab === 'activity' && <AuditList path={`/superadmin/tenants/${t.id}/audit`} withTenant={false} />}
       {tab === 'exports' && <ExportsTab t={t} onRequest={() => setModal('export')} />}
       {checkout && s && <AdminCheckoutModal subscriptionId={s.id} tenant={{ name: t.name, document: t.document, email: t.email ?? t.owner?.email ?? null }} currentPlan={s.plan.code} currentBillingType={s.billingType} onClose={() => setCheckout(false)} onDone={() => { void qc.invalidateQueries({ queryKey: ['sa', 'tenant', t.id] }); }} />}

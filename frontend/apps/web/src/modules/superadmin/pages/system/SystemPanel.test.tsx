@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FeedbackProvider } from '@orvya/ui';
 import { api } from '@/lib/api';
 import { ReleaseHistory, SystemCard, SystemPanel } from './SystemPanel';
-import { GitOperations } from '../integrations/GitHubPanel';
+import { GitOperations } from '../reviews/git';
 import type { GitHubConfig } from '../integrations/types';
 import type { SystemPanelData } from './types';
 

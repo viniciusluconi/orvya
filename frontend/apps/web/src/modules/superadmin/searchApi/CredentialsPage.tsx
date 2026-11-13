@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Card, EmptyState, Table, type Column, COLUMN_WIDTH } from '@orvya/ui';
+import { Button, Card, EmptyState, Table, type Column, COLUMN_WIDTH } from '@orvya/ui';
 import { QueryState, Status, useData, when, type Test } from './common';
 type Credential = {
   key: string;
@@ -23,58 +23,65 @@ export default function CredentialsPage() {
       key: 'name',
       header: 'Credencial',
       render: (r) => (
-        <>
-          <strong>{r.label}</strong>
-          <div>{r.kind}</div>
-        </>
+        <span className="block lg:min-w-48">
+          <span className="block font-semibold">{r.label}</span>
+          <span className="block text-xs text-muted-foreground">{r.kind}</span>
+        </span>
       ),
     },
     {
       key: 'status',
       header: 'Situação', width: COLUMN_WIDTH.status,
       render: (r) => (
-        <>
+        <span className="block">
           <Status value={r.status} />
-          {r.detail && <div>{r.detail}</div>}
-        </>
+          {r.detail && <span className="mt-0.5 block text-xs text-muted-foreground">{r.detail}</span>}
+        </span>
       ),
     },
     {
       key: 'identity',
-      header: 'Identificação', width: COLUMN_WIDTH.short,
+      header: 'Identificação',
       render: (r) => (
-        <>
-          {r.identity ?? '—'}
-          {r.secondFactor !== null && <div>{r.secondFactor ? 'Com TOTP' : 'Sem TOTP'}</div>}
-          {r.expiresAt && <div>Válida até {r.expiresAt}</div>}
-        </>
+        <span className="block">
+          <span className="block">{r.identity ?? '—'}</span>
+          {(r.secondFactor !== null || r.expiresAt) && (
+            <span className="block text-xs text-muted-foreground">
+              {[r.secondFactor === null ? null : r.secondFactor ? 'Com TOTP' : 'Sem TOTP', r.expiresAt ? `Válida até ${r.expiresAt}` : null].filter(Boolean).join(' · ')}
+            </span>
+          )}
+        </span>
       ),
     },
-    { key: 'used', header: 'Usada por', render: (r) => r.usedBy.join(', ') },
+    { key: 'used', header: 'Usada por', hideBelow: 'lg', render: (r) => r.usedBy.join(', ') },
     {
       key: 'test',
-      header: 'Último teste', width: COLUMN_WIDTH.dateTime,
+      header: 'Último teste', width: 180,
       render: (r) =>
         r.lastTest ? (
-          <span data-tooltip={r.lastTest.message}>
-            {when(r.lastTest.at)} · {r.lastTest.ok ? 'Funcionou' : 'Falhou'}
+          <span className="block" title={r.lastTest.message}>
+            <span className={r.lastTest.ok ? 'block' : 'block text-destructive'}>{r.lastTest.ok ? 'Funcionou' : 'Falhou'}</span>
+            <span className="block whitespace-nowrap text-xs text-muted-foreground">{when(r.lastTest.at)}</span>
           </span>
         ) : (
-          'Nunca testada'
+          <span className="text-muted-foreground">Nunca testada</span>
         ),
     },
-    { key: 'last', header: 'Último uso', width: COLUMN_WIDTH.dateTime, render: (r) => when(r.lastUsedAt) },
-    { key: 'changed', header: 'Trocada em', width: COLUMN_WIDTH.date, render: (r) => when(r.changedAt) },
-    { key: 'edit', header: 'Configurar', width: COLUMN_WIDTH.short, render: (r) => <Link to={r.editHref}>Abrir configuração</Link> },
+    { key: 'last', header: 'Último uso', width: COLUMN_WIDTH.dateTime, hideBelow: 'xl', render: (r) => <span className="whitespace-nowrap">{when(r.lastUsedAt)}</span> },
+    { key: 'changed', header: 'Trocada em', width: COLUMN_WIDTH.dateTime, hideBelow: 'xl', render: (r) => <span className="whitespace-nowrap">{when(r.changedAt)}</span> },
   ];
   return (
-    <Card title="Credenciais da plataforma">
-      <p>
-        Contas e chaves usadas pelas buscas de todos os escritórios. A tabela mostra identificação mascarada,
-        situação e datas. Senhas, certificados e chaves não são exibidos.
-      </p>
+    <Card title="Credenciais da plataforma" flush>
       <QueryState query={q}>
-        <Table caption="Credenciais da plataforma" columns={columns} rows={q.data?.items ?? []} rowKey={(r) => r.key} empty={<EmptyState compact illustration="integrations" title="Nenhuma credencial cadastrada." />} />
+        <Table
+          caption="Credenciais da plataforma"
+          columns={columns}
+          rows={q.data?.items ?? []}
+          rowKey={(r) => r.key}
+          actionsVisibility="always"
+          actions={(r) => <Button variant="outline" size="sm" asChild><Link to={r.editHref} className="no-underline">Configurar</Link></Button>}
+          empty={<EmptyState compact illustration="integrations" title="Nenhuma credencial cadastrada." />}
+        />
       </QueryState>
     </Card>
   );

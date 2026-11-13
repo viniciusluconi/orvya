@@ -41,22 +41,25 @@ describe('configurações do Super Admin', () => {
   it('organiza as seções em abas e não traz as regras de cobrança', async () => {
     renderPage();
     await screen.findByRole('textbox', { name: EMAIL });
-    expect(tabs().getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Identidade', 'Cadastro e avaliação', 'Segurança', 'Comunicação', 'Manutenção', 'Servidor']);
-    expect(selected('Identidade')).toBe('true');
-    // Multa, juros e vencimentos ficam em Cobranças › Inadimplência.
+    expect(tabs().getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Geral', 'Comunicação', 'Segurança', 'Manutenção', 'Servidor']);
+    expect(selected('Geral')).toBe('true');
+    // Contato e cadastro ficam juntos na aba Geral.
+    expect(screen.getByRole('heading', { name: 'Cadastro e teste grátis' })).toBeTruthy();
+    // Multa, juros e vencimentos ficam em Cobranças › Regras, a um clique do subtítulo.
     expect(screen.queryByRole('textbox', { name: 'Dias até o 1º vencimento' })).toBeNull();
     expect(screen.queryByRole('textbox', { name: 'Multa por atraso (%)' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Cobranças › Regras' }).getAttribute('href')).toBe('/superadmin/billing?tab=rules');
   });
 
   it('preserva alterações ao trocar de aba e ainda confirma a saída da página', async () => {
     const router = renderPage();
     fireEvent.change(await screen.findByRole('textbox', { name: EMAIL }), { target: { value: 'rascunho@example.test' } });
-    fireEvent.click(tabs().getByRole('tab', { name: 'Cadastro e avaliação' }));
+    fireEvent.click(tabs().getByRole('tab', { name: 'Segurança' }));
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(router.state.location.search).toBe('?tab=signup');
-    expect(selected('Cadastro e avaliação')).toBe('true');
+    expect(router.state.location.search).toBe('?tab=security');
+    expect(selected('Segurança')).toBe('true');
     expect(screen.queryByRole('textbox', { name: EMAIL })).toBeNull();
-    fireEvent.click(tabs().getByRole('tab', { name: 'Identidade' }));
+    fireEvent.click(tabs().getByRole('tab', { name: 'Geral' }));
     expect(screen.getByRole('textbox', { name: EMAIL })).toHaveProperty('value', 'rascunho@example.test');
     fireEvent.click(screen.getByRole('link', { name: 'Outra página' }));
     await screen.findByRole('dialog', { name: 'Descartar alterações?' });
@@ -70,24 +73,27 @@ describe('configurações do Super Admin', () => {
     await screen.findByRole('textbox', { name: 'Histórico de alterações (dias, 180–3650)' });
     expect(selected('Segurança')).toBe('true');
     expect(screen.queryByRole('textbox', { name: EMAIL })).toBeNull();
-    cleanup();
-    renderPage('/superadmin/settings?tab=general');
-    await screen.findByRole('textbox', { name: EMAIL });
-    expect(selected('Identidade')).toBe('true');
+    for (const old of ['identity', 'signup']) {
+      cleanup();
+      renderPage(`/superadmin/settings?tab=${old}`);
+      await screen.findByRole('textbox', { name: EMAIL });
+      expect(selected('Geral'), old).toBe('true');
+    }
   });
 
-  it('abre os avisos aos escritórios na aba Comunicação', async () => {
-    renderPage('/superadmin/settings?tab=communication');
+  it('reúne na aba Comunicação os avisos aos escritórios e os vídeos da Central de ajuda', async () => {
+    renderPage('/superadmin/settings?tab=support');
     const region = await screen.findByRole('region', { name: 'Comunicação' });
     expect(await within(region).findByRole('button', { name: 'Novo aviso' })).toBeTruthy();
     expect(await within(region).findByText('Nenhum aviso cadastrado.')).toBeTruthy();
+    expect(within(region).getByRole('heading', { name: 'Central de ajuda' })).toBeTruthy();
     expect(selected('Comunicação')).toBe('true');
   });
 
-  it('leva o endereço antigo das regras de cobrança para Cobranças › Inadimplência', async () => {
+  it('leva o endereço antigo das regras de cobrança para Cobranças › Regras', async () => {
     const router = renderPage('/superadmin/settings?tab=billing');
     await screen.findByText('Cobranças aberta');
-    expect(`${router.state.location.pathname}${router.state.location.search}`).toBe('/superadmin/billing?tab=dunning&section=policy');
+    expect(`${router.state.location.pathname}${router.state.location.search}`).toBe('/superadmin/billing?tab=rules');
   });
 
   it('mostra só as seções liberadas pela API e avisa quando não há nenhuma', async () => {

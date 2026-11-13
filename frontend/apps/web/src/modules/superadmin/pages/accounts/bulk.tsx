@@ -30,7 +30,7 @@ export type OfficeBulk = 'suspend' | 'reactivate' | 'trial-extension' | 'revoke-
 const TITLES: Record<OfficeBulk, string> = {
   suspend: 'Suspender escritórios',
   reactivate: 'Reativar escritórios',
-  'trial-extension': 'Prorrogar avaliação',
+  'trial-extension': 'Estender teste grátis',
   'revoke-sessions': 'Encerrar sessões',
 };
 
@@ -60,7 +60,7 @@ export function OfficeBulkModal({ action, ids, onClose, onDone }: { action: Offi
       <p className="m-0">
         {action === 'suspend' && 'Os escritórios selecionados ficam em modo somente leitura para os administradores; os demais membros perdem o acesso.'}
         {action === 'reactivate' && 'Os escritórios selecionados voltam a ter acesso normal. Os que não estiverem suspensos ou cancelados são ignorados.'}
-        {action === 'trial-extension' && 'Somente escritórios em avaliação são prorrogados; os demais aparecem como falha no resultado.'}
+        {action === 'trial-extension' && 'Vale para escritórios em teste grátis, em andamento ou já encerrado (o encerrado volta a usar a partir de hoje); os demais aparecem como falha no resultado.'}
         {action === 'revoke-sessions' && 'Todas as pessoas dos escritórios selecionados precisarão entrar novamente.'}
       </p>
       {action === 'suspend' && (
