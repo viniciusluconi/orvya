@@ -2,8 +2,8 @@ import { cloneElement, isValidElement, type ReactNode } from 'react';
 import type { IconName } from '@orvya/ui';
 
 /**
- * Ícones do menu principal do escritório; o item ativo mostra a variante preenchida de cada um (`navIcon`). O ODSign fica
- * fora: usa o símbolo da própria marca (`OdsignSymbol`), sempre cheio.
+ * Ícones do menu principal do escritório; o item ativo mostra a variante preenchida de cada um (`navIcon`). Assinaturas
+ * eletrônicas (pela conta ODSign do escritório) usa um ícone comum, como os demais itens.
  */
 export const APP_NAV_ICONS = {
   workspace: 'space_dashboard',
@@ -19,6 +19,7 @@ export const APP_NAV_ICONS = {
   publications: 'inbox',
   reports: 'analytics',
   settings: 'settings',
+  signatures: 'signature',
 } as const satisfies Record<string, IconName>;
 
 /**

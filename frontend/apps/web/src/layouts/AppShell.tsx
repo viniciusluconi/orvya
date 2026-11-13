@@ -2,7 +2,7 @@ import { ThemeToggle } from '@/components/ThemeToggle';
 import { sessionContext } from '@/lib/sessionContext';
 import { RecoveryBoundary } from '@/components/RecoveryBoundary';
 import { useGlobalNotice } from '@/components/GlobalNoticeBanner';
-import { lazy, Suspense, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   BellIcon, BookOpen, BriefcaseIcon, CheckIcon, ChevronDownIcon,
@@ -22,12 +22,13 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@orvya/ui/shad
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@orvya/ui/shadcn/dropdown-menu';
-import { useSidebar, SidebarGroup, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem, SidebarSeparator } from '@orvya/ui/shadcn/sidebar';
+import { useSidebar, SidebarGroup, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem } from '@orvya/ui/shadcn/sidebar';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@orvya/ui/shadcn/tooltip';
 import { HeaderSearch } from '@/components/HeaderSearch';
 import { useAlertCounts } from '@/modules/alerts/useAlertCounts';
+import { NOTIFICATIONS_PANEL_ID, NotificationsPanel, type NotificationsTab } from '@/modules/alerts/NotificationsPanel';
+import { useHearingSuggestionAction } from '@/modules/alerts/HearingSuggestions';
 import { useFolderCounts, useOdsignEnabled } from '@/modules/odsign/api';
-import { OdsignSymbol } from '@/modules/odsign/OdsignSymbol';
 import { useSearchActivity, type SearchActivity } from '@/modules/lawsuitSearch/api';
 import { useLiveEvents } from '@/modules/alerts/live';
 import { NavigationBreadcrumb } from '@/components/NavigationBreadcrumb';
@@ -99,13 +100,6 @@ function HeaderIconButton({ label, className, ...props }: { label: string } & Co
  */
 const navigationButtonClass = 'relative h-auto gap-3 rounded-sm px-3 py-2.5 text-sm font-medium text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground [&>:is(svg,[data-symbol])]:size-5! group-data-[collapsible=icon]:[&>:is(svg,[data-symbol])]:size-6! data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-primary-text';
 
-/**
- * Item do ODSign nas cores da marca, como o menu do próprio ODSign: sem fundo em repouso e, no hover e no ativo, o fundo
- * lavanda da marca no lugar da Bruma, com o rótulo em Marinho (o símbolo já vem no ultramar oficial, em `OdsignSymbol`).
- * O ativo segue em semibold, como os demais.
- */
-const odsignButtonClass = 'hover:bg-odsign-soft active:bg-odsign-soft data-active:bg-odsign-soft data-[active=true]:bg-odsign-soft data-[active=true]:text-sidebar-foreground';
-
 function MainNavigation() {
   const perms = usePerms();
   useLiveEvents();
@@ -120,8 +114,20 @@ function MainNavigation() {
   });
   const odsignEnabled = useOdsignEnabled();
   const odsignCounts = useFolderCounts(odsignEnabled);
+  // Assinaturas eletrônicas (pela conta ODSign do escritório), logo abaixo da Área de trabalho, com o ícone e as cores dos
+  // demais itens. O contador são os envelopes concluídos, recusados, anulados ou expirados que a pessoa ainda não abriu
+  // (some ao abrir cada um); uma API anterior não envia `unseen`, e então segue "Ação necessária" (à espera do usuário do
+  // token).
+  const odsignUnseen = odsignCounts.data?.unseen;
+  const odsign: NavItem = {
+    to: '/app/odsign', label: 'Assinaturas eletrônicas', icon: <Icon name={APP_NAV_ICONS.signatures} />, hidden: !odsignEnabled,
+    ...(odsignUnseen === undefined
+      ? { count: odsignCounts.data?.action, countLabel: 'aguardando assinatura' }
+      : { count: odsignUnseen, countLabel: odsignUnseen === 1 ? 'envelope com novidade' : 'envelopes com novidade' }),
+  };
   const items: NavItem[] = [
     { to: '/app/workspace', label: 'Área de trabalho', icon: <Icon name={APP_NAV_ICONS.workspace} /> },
+    odsign,
     { to: '/app/crm', label: 'CRM', icon: <Icon name={APP_NAV_ICONS.crm} />, hidden: !perms.feature('kanban') },
     // Item simples: abre a agenda em lista e fica ativo em qualquer visão da agenda.
     { to: '/app/calendar?view=list', label: 'Agenda', icon: <Icon name={APP_NAV_ICONS.calendar} /> },
@@ -139,16 +145,6 @@ function MainNavigation() {
     { to: '/app/reports', label: 'Relatórios', icon: <Icon name={APP_NAV_ICONS.reports} /> },
     { to: '/app/config', label: 'Configurações', icon: <Icon name={APP_NAV_ICONS.settings} />, hidden: !perms.can('admin.access') },
   ];
-  // Assinatura eletrônica pela conta ODSign do escritório, no fim do menu e depois de uma divisória, nas cores da marca. O
-  // contador são os envelopes concluídos, recusados, anulados ou expirados que a pessoa ainda não abriu (some ao abrir
-  // cada um); uma API anterior não envia `unseen`, e então segue "Ação necessária" (à espera do usuário do token).
-  const odsignUnseen = odsignCounts.data?.unseen;
-  const odsign: NavItem = {
-    to: '/app/odsign', label: 'ODSign', icon: <OdsignSymbol />, hidden: !odsignEnabled, className: odsignButtonClass,
-    ...(odsignUnseen === undefined
-      ? { count: odsignCounts.data?.action, countLabel: 'aguardando assinatura' }
-      : { count: odsignUnseen, countLabel: odsignUnseen === 1 ? 'envelope com novidade' : 'envelopes com novidade' }),
-  };
   const isActive = (i: NavItem, child = false) => {
     const [to, search] = i.to.split('?');
     const path = i.match ?? to;
@@ -227,13 +223,6 @@ function MainNavigation() {
     <ShellSidebar id="main-navigation" label="Menu principal" notice={<OfficePlanCard />} footer={<AppSidebarVersion />}>
       <SidebarGroup className="px-2 py-0">
         <SidebarMenu className="gap-0.5">{[...items, ...secondary].map(render)}</SidebarMenu>
-        {!odsign.hidden && (
-          <>
-            {/* Da altura do ícone até a mesma folga do outro lado: no recuado, um traço curto centrado sob os ícones. */}
-            <SidebarSeparator className="mx-3 my-2 data-horizontal:w-auto" />
-            <SidebarMenu className="gap-0.5">{render(odsign)}</SidebarMenu>
-          </>
-        )}
       </SidebarGroup>
     </ShellSidebar>
   );
@@ -254,6 +243,18 @@ function Header() {
   const [comments, setComments] = useState(false);
   const commentsBtn = useRef<HTMLButtonElement>(null);
   const unread = useAlertCounts().data?.unread ?? 0;
+  // Sino: abre o painel de notificações à direita (a página completa fica no rodapé dele).
+  const bell = useRef<HTMLButtonElement>(null);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [notificationsTab, setNotificationsTab] = useState<NotificationsTab>('UNREAD');
+  const hearing = useHearingSuggestionAction();
+  const closeNotifications = useCallback((opts?: { restoreFocus?: boolean }) => {
+    setNotificationsOpen(false);
+    if (opts?.restoreFocus) bell.current?.focus();
+  }, []);
+  useEffect(() => {
+    setNotificationsOpen(false);
+  }, [location.pathname]);
   const signOut = useSignOut();
   const confirm = useConfirm();
   const [mobileSearch, setMobileSearch] = useState(false);
@@ -315,12 +316,16 @@ function Header() {
           </HeaderIconButton>
         )}
         <HeaderIconButton
+          ref={bell}
           size="icon-sm"
           label="Notificações"
           aria-label={unread ? `Notificações ${unread} ${unread === 1 ? 'não lida' : 'não lidas'}` : 'Notificações'}
           aria-current={location.pathname.startsWith('/app/alerts') ? 'page' : undefined}
-          className="relative hover:bg-action-hover!"
-          onClick={() => navigate('/app/alerts')}
+          aria-haspopup="dialog"
+          aria-expanded={notificationsOpen}
+          aria-controls={notificationsOpen ? NOTIFICATIONS_PANEL_ID : undefined}
+          className={cn('relative hover:bg-action-hover!', notificationsOpen && 'bg-action-hover')}
+          onClick={() => setNotificationsOpen((v) => !v)}
         >
           <BellIcon />
           {unread > 0 && <Counter value={unread} red className="pointer-events-none absolute -top-0.5 -right-0.5" />}
@@ -407,6 +412,18 @@ function Header() {
       <Suspense fallback={null}>
         {comments && <CommentsPanel anchor={commentsBtn} onClose={() => setComments(false)} />}
       </Suspense>
+      <NotificationsPanel
+        open={notificationsOpen}
+        onClose={closeNotifications}
+        tab={notificationsTab}
+        onTab={setNotificationsTab}
+        anchor={bell}
+        onHearingSuggestion={(alert, suggestion) => {
+          closeNotifications();
+          hearing.open(alert, suggestion);
+        }}
+      />
+      {hearing.element}
     </header>
   );
 }
