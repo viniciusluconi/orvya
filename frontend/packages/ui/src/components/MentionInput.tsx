@@ -1,11 +1,14 @@
 import { useCommandList } from '@orvya/ui/hooks/use-command-list';
 import { Command, CommandItem, CommandList } from '@orvya/ui/shadcn/command';
-import { InputGroup, InputGroupAddon } from '@orvya/ui/shadcn/input-group';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { InputGroup, InputGroupAddon, InputGroupButton } from '@orvya/ui/shadcn/input-group';
+import { Spinner } from '@orvya/ui/shadcn/spinner';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { EditorContent, Node, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
+import { Icon } from './Icon';
 import { Popover } from './Popover';
+import { Tooltip } from './Tooltip';
 import { useToast } from './Feedback';
 import { cn } from '@orvya/ui/lib/utils';
 
@@ -22,23 +25,34 @@ const mention = Node.create({
   renderText: ({ node }) => `@${node.attrs.label}`,
 });
 
-/** Comentário em texto simples com menções atômicas e seleção pelo teclado. */
-export function MentionInput({ value, onChange, options, disabled, loading, failed, maxLength = 5000, ariaLabel = 'Comentário', placeholder = 'Escreva um comentário' }: {
+/**
+ * Barra de comentário de uma linha, em texto simples, com menções atômicas e seleção pelo teclado. Com `onSubmit`, o
+ * botão de enviar fica embutido no fim da barra e o Enter envia; Shift+Enter quebra a linha, e a barra cresce com o
+ * texto até seis linhas antes de rolar.
+ */
+export function MentionInput({ value, onChange, options, disabled, loading, failed, maxLength = 5000, ariaLabel = 'Comentário', placeholder = 'Digite @ para mencionar', onSubmit, submitLabel = 'Comentar', submitting }: {
   value: string; onChange: (text: string, mentions: string[]) => void; options: MentionOption[];
   disabled?: boolean; loading?: boolean; failed?: boolean; maxLength?: number; ariaLabel?: string; placeholder?: string;
+  /** Envio pelo Enter e pelo botão embutido. Sem ele a barra não tem botão e o Enter quebra a linha. */
+  onSubmit?: () => void; submitLabel?: string; submitting?: boolean;
 }) {
   const toast = useToast();
   const anchor = useRef<HTMLDivElement>(null);
-  const hintId = useId();
   const [focused, setFocused] = useState(false);
   const [active, setActive] = useState(0);
   const [dismissed, setDismissed] = useState('');
   const keydown = useRef<(event: KeyboardEvent) => boolean>(() => false);
+  const refocus = useRef(false);
   const editor = useEditor({
     immediatelyRender: false, shouldRerenderOnTransaction: true,
     extensions: [StarterKit.configure({ heading: false, blockquote: false, code: false, codeBlock: false, bold: false, italic: false, strike: false, bulletList: false, orderedList: false, listItem: false, horizontalRule: false, link: false, underline: false }), mention, Placeholder.configure({ placeholder })],
     editorProps: {
-      attributes: { role: 'textbox', 'aria-label': ariaLabel, 'aria-multiline': 'true', 'aria-describedby': hintId, 'data-slot': 'input-group-control' },
+      // O placeholder visível é um pseudo-elemento; o leitor de tela recebe o mesmo texto enquanto a barra está vazia.
+      attributes: (state) => ({
+        role: 'textbox', 'aria-label': ariaLabel, 'aria-multiline': 'true', 'data-slot': 'input-group-control',
+        ...(onSubmit ? { enterkeyhint: 'send' } : {}),
+        ...(state.doc.childCount === 1 && !state.doc.firstChild?.content.size ? { 'aria-placeholder': placeholder } : {}),
+      }),
       handleKeyDown: (_view, event) => keydown.current(event),
       handlePaste: (view, event) => {
         const text = event.clipboardData?.getData('text/plain');
@@ -61,13 +75,25 @@ export function MentionInput({ value, onChange, options, disabled, loading, fail
     if (!editor || editor.isDestroyed || value === editor.getText({ blockSeparator: '\n' })) return;
     editor.commands.setContent({ type: 'doc', content: value.split('\n').map((line) => ({ type: 'paragraph', content: line ? [{ type: 'text', text: line }] : [] })) }, { emitUpdate: false });
   }, [editor, value]);
-  useEffect(() => { editor?.setEditable(!disabled); }, [editor, disabled]);
+  const busy = !!disabled || !!submitting;
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    editor.setEditable(!busy);
+    if (busy || !refocus.current) return;
+    refocus.current = false;
+    // Durante o envio a barra fica somente leitura e perde o foco, que a camada (o diálogo) guarda no próprio contêiner.
+    // Ao terminar, o foco volta para a barra, a menos que a pessoa o tenha levado para outro controle.
+    const current = document.activeElement;
+    const bar = anchor.current;
+    if (bar && (!current || current.contains(bar) || bar.contains(current))) editor.commands.focus('end');
+  }, [editor, busy]);
   const selection = editor?.state.selection;
-  const before = selection?.empty ? selection.$from.parent.textBetween(0, selection.$from.parentOffset, '', '\ufffc') : '';
+  // A quebra de linha (Shift+Enter) conta como espaço: um @ no começo da linha também abre as sugestões.
+  const before = selection?.empty ? selection.$from.parent.textBetween(0, selection.$from.parentOffset, '', (leaf) => leaf.type.name === 'hardBreak' ? '\n' : '\ufffc') : '';
   const start = before.lastIndexOf('@');
   const query = start >= 0 ? before.slice(start + 1) : '';
   const signature = `${selection?.from}:${query}`;
-  const open = focused && !disabled && start >= 0 && (start === 0 || /\s|[([{]/.test(before[start - 1])) && query.length <= 60 && !/[^\p{L}\p{M}\p{N} ._-]/u.test(query) && dismissed !== signature;
+  const open = focused && !busy && start >= 0 && (start === 0 || /\s|[([{]/.test(before[start - 1])) && query.length <= 60 && !/[^\p{L}\p{M}\p{N} ._-]/u.test(query) && dismissed !== signature;
   const matches = open ? options.filter((option) => normalized(option.label).includes(normalized(query))).slice(0, 8) : [];
   useEffect(() => { setActive(0); }, [signature]);
   const { listId, activeId, ref: commandListRef } = useCommandList(active, signature + ':' + matches.map((option) => option.id).join(','));
@@ -87,32 +113,64 @@ export function MentionInput({ value, onChange, options, disabled, loading, fail
       { type: 'personMention', attrs: { id: option.id, label: option.label } }, { type: 'text', text: ' ' },
     ]).run();
   };
+  const canSubmit = !!onSubmit && !busy && !!value.trim();
+  const submit = () => {
+    if (!onSubmit || !canSubmit) return;
+    refocus.current = true;
+    onSubmit();
+  };
   keydown.current = (event) => {
-    if (!open || event.isComposing) return false;
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      event.preventDefault();
-      setActive((index) => event.key === 'ArrowDown' ? Math.max(0, Math.min(index + 1, matches.length - 1)) : Math.max(index - 1, 0));
-      return true;
+    if (event.isComposing) return false;
+    if (open) {
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        setActive((index) => event.key === 'ArrowDown' ? Math.max(0, Math.min(index + 1, matches.length - 1)) : Math.max(index - 1, 0));
+        return true;
+      }
+      if ((event.key === 'Enter' || event.key === 'Tab') && matches.length) { event.preventDefault(); choose(active); return true; }
+      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setDismissed(signature); return true; }
     }
-    if ((event.key === 'Enter' || event.key === 'Tab') && matches.length) { event.preventDefault(); choose(active); return true; }
-    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setDismissed(signature); return true; }
+    // Enter envia (e, com a barra vazia, não cria linha); Shift+Enter segue para a quebra de linha do StarterKit.
+    if (onSubmit && event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); submit(); return true; }
     return false;
   };
   return (
-    <div ref={anchor} data-slot="mention-input" className="flex flex-col gap-1.5">
+    <div ref={anchor} data-slot="mention-input" className="min-w-0">
       <InputGroup
         data-slot="mention-input-control"
         data-disabled={disabled || undefined}
         className={cn(
-          "min-w-0 items-start data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 [&>[data-tiptap-content]]:w-full",
+          // Uma linha de 36 px, como os demais campos; quando o texto cresce, o botão acompanha a última linha.
+          "h-auto min-h-9 min-w-0 items-end data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50",
           // O foco aparece no contorno do grupo, como nos demais campos, e não como borda na linha de digitação.
           "[&_.tiptap]:outline-none has-[.tiptap:focus-visible]:ring-2 has-[.tiptap:focus-visible]:ring-ring/30",
-          "[&_.tiptap]:overflow-y-auto [&_.tiptap]:whitespace-pre-wrap [&_.tiptap]:[overflow-wrap:anywhere] [&_p]:m-0",
-          "[&_p.is-editor-empty:first-child]:before:pointer-events-none [&_p.is-editor-empty:first-child]:before:float-left [&_p.is-editor-empty:first-child]:before:content-[attr(data-placeholder)]",
+          // Linhas de 20 px com 7 px acima e abaixo; com mais de seis linhas (134 px) o texto rola.
+          "[&_.tiptap]:max-h-33.5 [&_.tiptap]:overflow-y-auto [&_.tiptap]:py-1.75 [&_.tiptap]:pl-3 [&_.tiptap]:text-sm [&_.tiptap]:whitespace-pre-wrap [&_.tiptap]:[overflow-wrap:anywhere] [&_p]:m-0",
+          onSubmit ? "[&_.tiptap]:pr-1.5" : "[&_.tiptap]:pr-3",
+          "[&_p.is-editor-empty:first-child]:before:pointer-events-none [&_p.is-editor-empty:first-child]:before:float-left [&_p.is-editor-empty:first-child]:before:h-0 [&_p.is-editor-empty:first-child]:before:text-muted-foreground [&_p.is-editor-empty:first-child]:before:content-[attr(data-placeholder)]",
         )}
       >
-        <EditorContent editor={editor} data-tiptap-content className="min-h-16 p-2" />
-        <InputGroupAddon align="block-end"><span id={hintId}>Digite @ para mencionar uma pessoa.</span></InputGroupAddon>
+        <EditorContent editor={editor} data-tiptap-content className="min-w-0 flex-1 self-stretch" />
+        {onSubmit && (
+          // Sem o py-2 do complemento, que deixaria a barra com 49 px: o botão de 31 px fica centrado na linha de 34 px.
+          <InputGroupAddon align="inline-end" className="h-8.5 py-0">
+            <Tooltip content={submitLabel}>
+              <InputGroupButton
+                size="icon-xs"
+                aria-label={submitLabel}
+                aria-busy={submitting || undefined}
+                disabled={!canSubmit}
+                // Ação principal da barra: em Azul Profundo (Céu no tema escuro), e não no Grafite das ações de campo.
+                className="text-primary-text hover:text-primary-text-hover"
+                // O mousedown não tira o foco da barra.
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={submit}
+              >
+                {submitting ? <Spinner role={undefined} aria-label={undefined} aria-hidden /> : <Icon name="send" />}
+              </InputGroupButton>
+            </Tooltip>
+          </InputGroupAddon>
+        )}
       </InputGroup>
       <Popover variant="search" anchor={anchor} open={open} onClose={() => setDismissed(signature)} matchWidth>
         <Command shouldFilter={false} value={String(active)} onValueChange={(value) => setActive(Number(value))}><CommandList ref={commandListRef} id={listId} aria-label="Pessoas para mencionar" className="max-h-[min(300px,var(--size-popover-max-h))] overflow-x-auto py-1">

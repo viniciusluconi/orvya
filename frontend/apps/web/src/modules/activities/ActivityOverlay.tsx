@@ -653,13 +653,8 @@ function Comments({ activityId }: { activityId: string }) {
           </div>
         </div>
       ))}
-      <div className="flex max-w-full min-w-0 flex-col gap-2 border-t border-input pt-3 [&>*]:max-w-full [&>*]:min-w-0">
-        <CommentInput value={text} disabled={sending} onChange={(value, ids) => { setText(value); setMentions(ids); }} />
-        <div className="row" style={{ justifyContent: 'flex-end' }}>
-          <Button onClick={send} loading={sending} disabled={!text.trim()}>
-            Comentar
-          </Button>
-        </div>
+      <div className="max-w-full min-w-0 border-t border-input pt-3">
+        <CommentInput value={text} sending={sending} onSubmit={send} onChange={(value, ids) => { setText(value); setMentions(ids); }} />
       </div>
     </div>
   );

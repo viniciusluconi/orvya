@@ -80,7 +80,7 @@ test('atividade permite agendar por ícone, trocar responsável sem busca e come
   await page.route(`**/api/v1/activities/${activity.id}/comments`, (route) => {
     if (route.request().method() === 'POST') {
       sent = route.request().postDataJSON();
-      const record = { ...sent, id: 'comment-preview', activityId: activity.id, authorName: 'Pessoa de teste', authorId: null, kind: 'MANUAL', createdAt: new Date().toISOString() };
+      const record = { ...sent, id: `comment-preview-${comments.length}`, activityId: activity.id, authorName: 'Pessoa de teste', authorId: null, kind: 'MANUAL', createdAt: new Date().toISOString() };
       comments.push(record);
       return route.fulfill({ json: record });
     }
@@ -100,6 +100,14 @@ test('atividade permite agendar por ícone, trocar responsável sem busca e come
   await dialog.getByRole('tab', { name: /^Comentários/ }).click();
   await expect(dialog.getByText('Mencionar pessoas', { exact: true })).toHaveCount(0);
   const input = dialog.getByRole('textbox', { name: 'Comentário', exact: true });
+  // Barra de uma linha, com o placeholder curto e o botão de enviar (só ícone) embutido nela.
+  const bar = dialog.locator('[data-slot="mention-input-control"]');
+  const send = bar.getByRole('button', { name: 'Comentar', exact: true });
+  await expect(input).toHaveAttribute('aria-placeholder', 'Digite @ para mencionar');
+  await expect(dialog.getByText('Digite @ para mencionar uma pessoa.', { exact: true })).toHaveCount(0);
+  expect((await bar.boundingBox())?.height).toBe(36);
+  await expect(send).toHaveText('');
+  await expect(send).toBeDisabled();
   await input.fill(`Olá @${person.name.split(' ')[0]}`);
   const suggestions = page.getByRole('listbox', { name: 'Pessoas para mencionar' });
   await expect(suggestions.getByRole('option').filter({ hasText: person.name })).toBeVisible();
@@ -119,12 +127,22 @@ test('atividade permite agendar por ícone, trocar responsável sem busca e come
   await expect(dialog).toBeVisible();
   await input.fill(`Pode revisar, @${person.name.split(' ')[0]}`);
   await suggestions.getByRole('option').filter({ hasText: person.name }).click();
-  await dialog.getByRole('button', { name: 'Comentar', exact: true }).click();
+  await expect(send).toBeEnabled();
+  await send.click();
   await expect.poll(() => sent?.mentions).toEqual([person.userId]);
   expect(sent?.text).toContain(`@${person.name}`);
   await expect(input).toHaveText('');
+  await expect(input).toBeFocused();
   const posted = dialog.getByText(`@${person.name}`, { exact: true });
   await expect(posted).toHaveCSS('font-weight', '400');
   await expect(posted).toHaveCSS('border-radius', '6px');
+  // Enter envia; Shift+Enter só quebra a linha (um envio antes do Enter mudaria o texto e a contagem).
+  await input.fill('Primeira linha');
+  await input.press('Shift+Enter');
+  await input.pressSequentially('segunda linha');
+  await input.press('Enter');
+  await expect.poll(() => sent?.text).toBe('Primeira linha\nsegunda linha');
+  expect(comments).toHaveLength(2);
+  await expect(input).toHaveText('');
   await page.screenshot({ path: info.outputPath('comment-mention.png') });
 });
