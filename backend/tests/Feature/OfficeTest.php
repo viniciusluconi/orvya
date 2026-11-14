@@ -173,6 +173,40 @@ class OfficeTest extends TestCase
         $a['agent']->post("/office/members/{$bMembers[0]['id']}/resend-invite")->assertStatus(404);
     }
 
+    public function test_administrador_nao_desativa_o_proprio_acesso(): void
+    {
+        ['agent' => $client, 'tenant' => $tenant] = $this->escritorio();
+        $co = $this->membro($tenant->id, 'COORDINATOR', ['isAdmin' => true]);
+        $mine = collect($co['agent']->get('/office/members')->json())->firstWhere('userId', $co['user']->id);
+        $this->assertTrue($mine['isMe']);
+        $co['agent']->patch("/office/members/{$mine['id']}", ['status' => 'INACTIVE'])->assertStatus(422)->assertJsonPath('error.code', 'SELF_DEACTIVATE');
+        // A rota dos clientes do portal passa pela mesma regra.
+        $co['agent']->patch("/office/portal-clients/{$mine['id']}", ['status' => 'INACTIVE'])->assertStatus(422)->assertJsonPath('error.code', 'SELF_DEACTIVATE');
+        $this->assertSame('ACTIVE', Membership::admin()->find($mine['id'])->status);
+        $co['agent']->get('/auth/me')->assertOk();
+        // Os demais ajustes do próprio vínculo seguem permitidos, e outro administrador desativa normalmente.
+        $co['agent']->patch("/office/members/{$mine['id']}", ['canAccessFinancial' => true])->assertOk()->assertJsonPath('canAccessFinancial', true);
+        $client->patch("/office/members/{$mine['id']}", ['status' => 'INACTIVE'])->assertOk()->assertJsonPath('status', 'INACTIVE');
+        $co['agent']->get('/auth/me')->assertStatus(401);
+    }
+
+    public function test_ultimo_admin_nao_conta_administrador_com_a_conta_desativada(): void
+    {
+        ['tenant' => $tenant, 'user' => $owner] = $this->escritorio();
+        Tenant::admin()->where('id', $tenant->id)->update(['ownerUserId' => null]);
+        // O outro administrador existe no escritório, mas a conta dele foi desativada na plataforma: não consegue entrar.
+        User::admin()->where('id', $owner->id)->update(['isActive' => false]);
+        $co = $this->membro($tenant->id, 'COORDINATOR', ['isAdmin' => true]);
+        $mine = collect($co['agent']->get('/office/members')->json())->firstWhere('userId', $co['user']->id);
+        foreach ([['isAdmin' => false], ['profile' => 'COLLABORATOR']] as $body) {
+            $co['agent']->patch("/office/members/{$mine['id']}", $body)->assertStatus(422)->assertJsonPath('error.code', 'LAST_ADMIN');
+        }
+        $this->assertTrue(Membership::admin()->find($mine['id'])->isAdmin);
+        // Com a conta reativada, ele volta a contar e o rebaixamento passa.
+        User::admin()->where('id', $owner->id)->update(['isActive' => true]);
+        $co['agent']->patch("/office/members/{$mine['id']}", ['isAdmin' => false])->assertOk()->assertJsonPath('isAdmin', false);
+    }
+
     public function test_coadministrador_nao_desativa_nem_rebaixa_o_titular(): void
     {
         ['agent' => $client, 'tenant' => $tenant, 'user' => $user] = $this->escritorio();
@@ -360,6 +394,29 @@ class OfficeTest extends TestCase
         $this->assertSame(0, Team::admin()->where('tenantId', $tenant->id)->count());
     }
 
+    public function test_equipe_com_membro_desativado_segue_editavel(): void
+    {
+        ['agent' => $client, 'tenant' => $tenant, 'user' => $user] = $this->escritorio();
+        $saiu = $this->membro($tenant->id, 'SUPERVISED_LAWYER');
+        $novo = $this->membro($tenant->id, 'COLLABORATOR');
+        $team = $client->post('/office/teams', ['name' => 'Equipe '.self::uid(), 'memberIds' => [$user->id, $saiu['user']->id]])->assertStatus(201)->json('id');
+        $saiuId = Membership::admin()->where('tenantId', $tenant->id)->where('userId', $saiu['user']->id)->value('id');
+        $client->patch("/office/members/$saiuId", ['status' => 'INACTIVE'])->assertOk();
+        // A desativação não tira a pessoa da equipe, e a tela devolve os envolvidos como estão: renomear continua possível.
+        $nome = 'Equipe renomeada '.self::uid();
+        $u = $client->put("/office/teams/$team", ['name' => $nome, 'memberIds' => [$user->id, $saiu['user']->id]]);
+        $u->assertOk()->assertJsonPath('name', $nome);
+        $this->assertEqualsCanonicalizing([$user->id, $saiu['user']->id], array_column($u->json('members'), 'userId'));
+        // Quem entra precisa estar ativo ou convidado: o desativado não entra em outra equipe.
+        $client->post('/office/teams', ['name' => 'Outra '.self::uid(), 'memberIds' => [$saiu['user']->id]])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'memberIds');
+        $client->put("/office/teams/$team", ['name' => $nome, 'memberIds' => [$user->id, $novo['user']->id]])->assertOk();
+        // Retirado, ele não volta pela edição enquanto estiver desativado; usuário de outro escritório segue recusado.
+        $client->put("/office/teams/$team", ['name' => $nome, 'memberIds' => [$user->id, $saiu['user']->id]])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'memberIds');
+        $other = $this->escritorio();
+        $client->put("/office/teams/$team", ['name' => $nome, 'memberIds' => [$user->id, $other['user']->id]])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'memberIds');
+        $this->assertEqualsCanonicalizing([$user->id, $novo['user']->id], array_column($client->get("/office/teams/$team")->json('members'), 'userId'));
+    }
+
     public function test_equipe_com_atividade_em_aberto_nao_e_excluida(): void
     {
         ['agent' => $client, 'tenant' => $tenant, 'user' => $user] = $this->escritorio();
@@ -516,6 +573,32 @@ class OfficeTest extends TestCase
         app(SessionService::class)->revokeAllForUser($late['user']->id, $keptId);
         $late['agent']->get('/auth/me')->assertOk();
         $extra->get('/auth/me')->assertStatus(401);
+    }
+
+    /**
+     * A sessão é da pessoa: a de um membro parada em outro escritório voltaria para cá pela troca de escritório, sem
+     * novo login. "Encerrar todas" também a encerra; quem não tem vínculo ativo aqui não é afetado.
+     */
+    public function test_encerrar_todas_alcanca_o_membro_parado_em_outro_escritorio(): void
+    {
+        ['agent' => $admin, 'tenant' => $tenant] = $this->escritorio();
+        $outro = $this->escritorio();
+        $multi = $this->membro($tenant->id, 'AUTONOMOUS_LAWYER');
+        Membership::admin()->create(['tenantId' => $outro['tenant']->id, 'userId' => $multi['user']->id, 'profile' => 'COLLABORATOR', 'status' => 'ACTIVE', 'acceptedAt' => Carbon::now()]);
+        $multi['agent']->post('/auth/switch-tenant', ['tenantId' => $outro['tenant']->id])->assertStatus(204);
+        // Desativado aqui e ativo no outro escritório: não volta para cá pela troca e segue conectado lá.
+        $exMembro = $this->membro($outro['tenant']->id, 'COLLABORATOR');
+        Membership::admin()->create(['tenantId' => $tenant->id, 'userId' => $exMembro['user']->id, 'profile' => 'COLLABORATOR', 'status' => 'INACTIVE', 'acceptedAt' => Carbon::now()]);
+        $this->assertCount(1, $admin->get('/office/security/sessions')->json());
+
+        $admin->post('/office/security/logout-all')->assertOk()->assertJsonPath('revoked', 1);
+        $multi['agent']->get('/auth/me')->assertStatus(401);
+        $multi['agent']->post('/auth/switch-tenant', ['tenantId' => $tenant->id])->assertStatus(401);
+        $exMembro['agent']->get('/auth/me')->assertOk()->assertJsonPath('tenant.id', $outro['tenant']->id);
+        $outro['agent']->get('/auth/me')->assertOk();
+        $admin->get('/auth/me')->assertOk();
+        // A pessoa entra de novo normalmente.
+        AcessoAgent::guest($this)->login($multi['email'])->assertOk();
     }
 
     public function test_escritorio_somente_leitura_ainda_permite_encerrar_sessoes(): void

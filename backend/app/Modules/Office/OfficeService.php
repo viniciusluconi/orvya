@@ -322,12 +322,21 @@ class OfficeService
         ])->all();
     }
 
+    /**
+     * Encerra as sessões do escritório, exceto a de quem pediu. A sessão é da pessoa, não do escritório: a de um membro
+     * ativo parada em outro escritório (ou no painel) volta para cá pela troca de escritório sem novo login, então também
+     * sai. Quem não tem vínculo ativo aqui não é afetado, e a sessão do portal não troca de escritório.
+     */
     public function logoutAll(): array
     {
         $c = Ctx::get();
 
         return Db::adminTx(function () use ($c) {
-            $query = Session::admin()->where('tenantId', $c->tenantId)->whereNull('revokedAt')->whereNull('impersonatedBy');
+            $tenantId = $c->tenantId;
+            $members = Membership::admin()->select('userId')->where('tenantId', $tenantId)->where('status', 'ACTIVE')->where('isCustomerPortal', false);
+            $query = Session::admin()->whereNull('revokedAt')->whereNull('impersonatedBy')
+                ->where(static fn ($q) => $q->where('tenantId', $tenantId)
+                    ->orWhere(static fn ($elsewhere) => $elsewhere->where('kind', 'APP')->where('expiresAt', '>', Carbon::now())->whereIn('userId', $members)));
             if ($c->sessionId) {
                 $query->where('id', '!=', $c->sessionId);
             }

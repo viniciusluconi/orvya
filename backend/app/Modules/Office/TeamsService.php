@@ -61,7 +61,13 @@ class TeamsService
         throw Errors::notFound('Equipe não encontrada.');
     }
 
-    /** @return list<string> */
+    /**
+     * Quem entra na equipe precisa estar ativo ou convidado. Quem já é da equipe e foi desativado continua nela (a
+     * desativação não tira ninguém das equipes, e a reativação devolve o acesso por equipe): sem isso, a equipe não
+     * poderia mais ser renomeada nem editada sem retirar a pessoa.
+     *
+     * @return list<string>
+     */
     private function validate(array $input, ?string $exceptId = null): array
     {
         $dup = Team::query()->where('name', 'ilike', Db::likeEscape($input['name']));
@@ -72,7 +78,9 @@ class TeamsService
             throw Errors::field('name', 'Já existe uma equipe com este nome.');
         }
         $ids = array_values(array_unique($input['memberIds']));
-        $valid = Membership::query()->whereIn('userId', $ids)->where('isCustomerPortal', false)->whereIn('status', ['ACTIVE', 'INVITED'])->count();
+        $current = $exceptId ? TeamMember::query()->where('teamId', $exceptId)->pluck('userId')->all() : [];
+        $valid = Membership::query()->whereIn('userId', $ids)->where('isCustomerPortal', false)
+            ->where(static fn ($q) => $q->whereIn('status', ['ACTIVE', 'INVITED'])->orWhereIn('userId', $current))->count();
         if ($valid !== count($ids)) {
             throw Errors::field('memberIds', 'Selecione apenas usuários do escritório.');
         }

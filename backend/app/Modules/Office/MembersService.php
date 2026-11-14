@@ -298,6 +298,10 @@ class MembersService
                 $isAdmin = false;
             }
             $status = $input['status'] ?? $current->status;
+            // Como na exclusão (SELF_DELETE): quem desativaria o próprio acesso pede a outro administrador.
+            if ($status === 'INACTIVE' && $current->status !== 'INACTIVE' && $current->userId === Ctx::userId()) {
+                throw Errors::rule('SELF_DEACTIVATE', 'Peça a outro administrador para desativar seu acesso.');
+            }
             // ACTIVE só nasce do aceite: nem convite pendente nem convite cancelado viram vínculo por aqui.
             if ($status === 'ACTIVE' && $current->status === 'INVITED') {
                 throw Errors::rule('INVITE_PENDING', 'O usuário ficará ativo ao aceitar o convite.');
@@ -308,9 +312,12 @@ class MembersService
             if ($status === 'ACTIVE' && $current->status !== 'ACTIVE' && ! $current->isCustomerPortal) {
                 $this->assertSeat();
             }
-            // Não permitir remover o último administrador ativo.
+            // Não permitir remover o último administrador ativo. Como na exclusão (MemberRemoval), só conta quem ainda
+            // consegue entrar: conta global desativada não administra o escritório. A conexão administrativa lê
+            // `User.isActive`, que o papel do escritório não enxerga; o bloqueio acima serializa as duas.
             if ($current->isAdmin && $current->status === 'ACTIVE' && (! $isAdmin || $status !== 'ACTIVE')) {
-                $others = Membership::query()->where('tenantId', $m->tenantId)->where('isAdmin', true)->where('status', 'ACTIVE')->where('isCustomerPortal', false)->where('id', '!=', $id)->count();
+                $others = Membership::admin()->where('tenantId', $m->tenantId)->where('isAdmin', true)->where('status', 'ACTIVE')->where('isCustomerPortal', false)->where('id', '!=', $id)
+                    ->whereHas('user', static fn ($u) => $u->where('isActive', true))->count();
                 if ($others === 0) {
                     throw Errors::rule('LAST_ADMIN', 'O escritório precisa de pelo menos um administrador ativo.');
                 }
