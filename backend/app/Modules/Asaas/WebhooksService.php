@@ -70,6 +70,19 @@ class WebhooksService
         }
     }
 
+    /** Id da cobrança (ou da assinatura) do evento, só quando é texto. */
+    private static function refOf(array $p): ?string
+    {
+        foreach (['payment', 'subscription'] as $key) {
+            $id = is_array($p[$key] ?? null) ? ($p[$key]['id'] ?? null) : null;
+            if (is_string($id) || is_int($id)) {
+                return (string) $id;
+            }
+        }
+
+        return null;
+    }
+
     private static function stamp(?int $ms = null): string
     {
         return Carbon::createFromTimestampMsUTC($ms ?? Js::now())->format(self::STAMP);
@@ -90,7 +103,8 @@ class WebhooksService
     public function ingest(array $input, array $opts = ['inline' => true]): array
     {
         $p = is_array($input['payload'] ?? null) ? $input['payload'] : [];
-        if (! Js::truthy($p['id'] ?? null) || ! Js::truthy($p['event'] ?? null)) {
+        // `id` e `event` textuais: lista ou objeto no lugar viraria "Array" (ou erro 500) na chave de idempotência.
+        if (! Js::truthy($p['id'] ?? null) || ! Js::truthy($p['event'] ?? null) || ! (is_string($p['id']) || is_int($p['id'])) || ! is_string($p['event'])) {
             throw new AppError(400, 'INVALID_PAYLOAD', 'Evento inválido.');
         }
         // Dados de cartão ficam só no Asaas: o token (enviado quando a tokenização está ativa) nunca é gravado com o evento.
@@ -118,7 +132,7 @@ class WebhooksService
                 'status' => $invalidAccount ? 'IGNORED' : 'RECEIVED',
                 'error' => $invalidAccount ? 'Conta inexistente ou fora do escritório.' : null,
                 'eventCreatedAt' => self::parseAsaasDate($p['dateCreated'] ?? null) ?? Carbon::now(),
-                'paymentRef' => $p['payment']['id'] ?? $p['subscription']['id'] ?? null,
+                'paymentRef' => self::refOf($p),
             ]);
         } catch (UniqueConstraintViolationException) {
             return ['duplicate' => true, 'id' => null];

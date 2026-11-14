@@ -383,10 +383,18 @@ class SubscriptionService
     {
         $bg = $this->billingGeneral();
         $payload = $this->customerPayload($customer, $s->tenantId, (bool) $bg['asaasNotifyPayer']);
-        if (Js::truthy($s->asaasCustomerId)) {
-            $gw->updateCustomer($s->asaasCustomerId, $payload);
+        // Cliente gravado em outro ambiente (ex.: `sim_cus_…` depois de conectar a chave real) ou removido no Asaas:
+        // cria outro na conta atual em vez de travar a contratação com "Registro não encontrado".
+        if (Js::truthy($s->asaasCustomerId) && AsaasService::sameEnvironment($gw, $s->asaasCustomerId)) {
+            try {
+                $gw->updateCustomer($s->asaasCustomerId, $payload);
 
-            return $s->asaasCustomerId;
+                return $s->asaasCustomerId;
+            } catch (AppError $e) {
+                if ($e->status !== 404) {
+                    throw $e;
+                }
+            }
         }
 
         return (string) B::arr($gw->createCustomer($payload))['id'];

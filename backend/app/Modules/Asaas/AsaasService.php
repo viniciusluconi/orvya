@@ -2,6 +2,7 @@
 
 namespace App\Modules\Asaas;
 
+use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
 use App\Core\Services\SettingsService;
 use App\Core\Support\Crypto;
@@ -32,6 +33,24 @@ class AsaasService
     }
 
     /**
+     * URL e ambiente da chave do servidor (ASAAS_API_KEY). Com ASAAS_API_URL vazia, o ambiente vem do prefixo da
+     * chave (`$aact_prod_` → produção; as demais, Sandbox), em vez de mandar as requisições para um endereço vazio.
+     *
+     * @return array{0: string, 1: string}
+     */
+    private static function serverTarget(string $key): array
+    {
+        $url = trim((string) config('orvya.asaas.api_url'));
+        if ($url === '') {
+            $env = str_starts_with($key, '$aact_prod_') ? 'PRODUCTION' : 'SANDBOX';
+
+            return [AsaasClient::ASAAS_URLS[$env], $env];
+        }
+
+        return [$url, AsaasClient::environmentOfUrl($url)];
+    }
+
+    /**
      * Precedência: env ASAAS_API_KEY > GlobalSetting billing.asaas > modo simulado.
      *
      * @return array{mode: string, source: ?string, environment: ?string, baseUrl: ?string, keyLast4: ?string, webhookId: ?string, tokenConfigured: bool}
@@ -39,12 +58,11 @@ class AsaasService
     public function platformConfig(): array
     {
         $key = config('orvya.asaas.api_key');
-        $url = (string) config('orvya.asaas.api_url');
         $s = $this->platformSetting();
         $webhookId = $s['webhookId'] ?? null;
         $tokenConfigured = Js::truthy(config('orvya.asaas.webhook_token')) || Js::truthy($s['webhookTokenEnc'] ?? null);
         if (Js::truthy($key)) {
-            $env = AsaasClient::environmentOfUrl($url);
+            [$url, $env] = self::serverTarget((string) $key);
 
             return ['mode' => $env, 'source' => 'env', 'environment' => $env, 'baseUrl' => $url, 'keyLast4' => mb_substr((string) $key, -4), 'webhookId' => $webhookId, 'tokenConfigured' => $tokenConfigured];
         }
@@ -71,9 +89,15 @@ class AsaasService
     {
         $key = config('orvya.asaas.api_key');
         if (Js::truthy($key)) {
-            $url = (string) config('orvya.asaas.api_url');
+            [$url, $env] = self::serverTarget((string) $key);
+            // Chave de um ambiente com a URL do outro: o Asaas só responderia "chave inválida", sem dizer a causa.
+            try {
+                AsaasClient::checkKeyEnvironment((string) $key, $env);
+            } catch (AppError) {
+                throw Errors::conflict('ASAAS_ENV_MISMATCH', 'A chave do Asaas definida no servidor (ASAAS_API_KEY) não é do ambiente de ASAAS_API_URL ('.($env === 'SANDBOX' ? 'Sandbox' : 'Produção').'). Ajuste as variáveis do servidor.');
+            }
 
-            return $this->forReference(new RealAsaasGateway(new AsaasClient((string) $key, $url), AsaasClient::environmentOfUrl($url)), $reference);
+            return $this->forReference(new RealAsaasGateway(new AsaasClient((string) $key, $url), $env), $reference);
         }
         $s = $this->platformSetting();
         if ($this->hasStoredKey($s)) {
@@ -85,9 +109,15 @@ class AsaasService
         return $this->forReference($this->simulatedPlatform(), $reference);
     }
 
+    /** Identificador (cliente, assinatura ou cobrança) do mesmo ambiente do gateway: `sim_…` só existe no simulado. */
+    public static function sameEnvironment(AsaasGateway $gateway, string $id): bool
+    {
+        return ($gateway->mode === 'SIMULATED') === str_starts_with($id, 'sim_');
+    }
+
     private function forReference(AsaasGateway $gateway, ?string $reference): AsaasGateway
     {
-        if (Js::truthy($reference) && ($gateway->mode === 'SIMULATED') !== str_starts_with($reference, 'sim_')) {
+        if (Js::truthy($reference) && ! self::sameEnvironment($gateway, (string) $reference)) {
             throw Errors::conflict('BILLING_ENVIRONMENT_MISMATCH', 'A cobrança pertence a outro ambiente. Reconecte a integração correspondente para atualizar o registro; o histórico foi preservado.');
         }
 

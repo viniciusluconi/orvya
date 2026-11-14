@@ -14,6 +14,7 @@ use App\Models\ReconciliationRun;
 use App\Models\Subscription;
 use App\Models\Tenant;
 use App\Models\WebhookEvent;
+use App\Modules\Asaas\AsaasService;
 use App\Modules\Subscription\BillingUtil as B;
 use ArrayObject;
 use Illuminate\Support\Carbon;
@@ -60,10 +61,14 @@ class BillingEventsService
     private function dispatch(WebhookEvent $evt): string
     {
         $payload = is_array($evt->payload) ? $evt->payload : [];
-        if (Js::truthy($payload['payment'] ?? null)) {
+        // Evento fora da lista assinada no webhook da plataforma: ignorado antes de qualquer efeito (nem a fatura é criada).
+        if (! in_array($evt->eventType, AsaasService::PLATFORM_WEBHOOK_EVENTS, true)) {
+            return 'IGNORED';
+        }
+        if (is_array($payload['payment'] ?? null) && Js::truthy($payload['payment'])) {
             return $this->handlePayment($evt, $payload['payment']);
         }
-        if (Js::truthy($payload['subscription'] ?? null)) {
+        if (is_array($payload['subscription'] ?? null) && Js::truthy($payload['subscription'])) {
             return $this->handleSubscription($evt, $payload['subscription']);
         }
 

@@ -269,7 +269,8 @@ class InvoicesAdminService
             }
             $gw = $this->asaas()->platform();
             $customerId = $sub->asaasCustomerId;
-            if (! Js::truthy($customerId)) {
+            // Cliente de outro ambiente (`sim_cus_…` com a chave real, ou o contrário) não existe nesta conta: cria outro.
+            if (! Js::truthy($customerId) || ! AsaasService::sameEnvironment($gw, (string) $customerId)) {
                 $t = Tenant::admin()->findOrFail($input['tenantId']);
                 $bc = is_array($sub->billingCustomer) ? $sub->billingCustomer : [];
                 $doc = $t->document ?? ($bc['cpfCnpj'] ?? null);
