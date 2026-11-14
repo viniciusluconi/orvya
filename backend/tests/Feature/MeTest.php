@@ -149,6 +149,12 @@ class MeTest extends TestCase
         $mesmo = $inTenant($tenant->id, static fn () => $service->onboarding());
         $this->assertNotEmpty($mesmo['state']['contacts']['create']);
         $this->assertSame(['coach.contacts'], $mesmo['helpTipsSeen']);
+        // A resposta de um passo concluído tem o formato de GET /me/onboarding: só as dicas do escritório, sem prefixo.
+        $passoOutro = $inTenant($other['tenant']->id, static fn () => $service->completeOnboardingStep('kanban', 'move-card'));
+        $this->assertSame([], $passoOutro['helpTipsSeen']);
+        $this->assertArrayNotHasKey('contacts', $passoOutro['state']);
+        $passoMesmo = $inTenant($tenant->id, static fn () => $service->completeOnboardingStep('kanban', 'move-card'));
+        $this->assertSame(['coach.contacts'], $passoMesmo['helpTipsSeen']);
     }
 
     /**

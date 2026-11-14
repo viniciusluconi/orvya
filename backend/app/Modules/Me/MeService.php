@@ -223,16 +223,23 @@ class MeService
         });
     }
 
+    /** Dicas dispensadas no escritório do contexto, sem o prefixo: as dos outros escritórios do usuário não saem. @return list<string> */
+    private static function tenantTips(UserPreference $p, string $tenantId): array
+    {
+        $prefix = "v2:$tenantId:";
+        $own = array_values(array_filter($p->helpTipsSeen, static fn ($t) => str_starts_with($t, $prefix)));
+
+        return array_map(static fn ($t) => substr($t, strlen($prefix)), $own);
+    }
+
     /** @return array{state: mixed, helpTipsSeen: list<string>} */
     public function onboarding(): array
     {
         $tenantId = self::activeTenantId();
         $p = $this->preferences();
         $state = is_array($p->onboardingState) ? $p->onboardingState : [];
-        $prefix = "v2:$tenantId:";
-        $own = array_values(array_filter($p->helpTipsSeen, static fn ($t) => str_starts_with($t, $prefix)));
 
-        return ['state' => $state['v2'][$tenantId] ?? new stdClass, 'helpTipsSeen' => array_map(static fn ($t) => substr($t, strlen($prefix)), $own)];
+        return ['state' => $state['v2'][$tenantId] ?? new stdClass, 'helpTipsSeen' => self::tenantTips($p, $tenantId)];
     }
 
     /** @return array{state: mixed, helpTipsSeen: list<string>} */
@@ -253,7 +260,8 @@ class MeService
             $v2 = is_array($root['v2'] ?? null) ? $root['v2'] : [];
             $p->update(['onboardingState' => array_merge($root, ['v2' => array_merge($v2, [$tenantId => $next])])]);
 
-            return ['state' => $next, 'helpTipsSeen' => $p->helpTipsSeen];
+            // Mesmo formato de GET /me/onboarding: só as dicas deste escritório.
+            return ['state' => $next, 'helpTipsSeen' => self::tenantTips($p, $tenantId)];
         });
     }
 
