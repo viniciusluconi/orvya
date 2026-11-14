@@ -642,6 +642,19 @@ class GoogleAuthTest extends TestCase
         $owner['agent']->get('/auth/me')->assertOk();
     }
 
+    /** Conectar o Google confere a senha com o mesmo limite da troca de senha: uma rota não reabre o que a outra gastou. */
+    public function test_conectar_o_google_divide_o_limite_de_conferencia_de_senha(): void
+    {
+        $owner = $this->escritorio();
+        for ($i = 0; $i < 10; $i++) {
+            $owner['agent']->put('/auth/password', ['currentPassword' => 'errada-errada', 'newPassword' => 'Nova-Senha-2026!', 'confirm' => 'Nova-Senha-2026!'])->assertStatus(422);
+        }
+        $owner['agent']->post('/auth/google/link', ['password' => self::PASSWORD])->assertStatus(429);
+        $this->assertArrayNotHasKey(GoogleAuthService::OAUTH_COOKIE, $owner['agent']->cookies);
+        app(RateLimitService::class)->reset('pwcheck:user:'.$owner['user']->id);
+        $owner['agent']->post('/auth/google/link', ['password' => self::PASSWORD])->assertOk()->assertJsonStructure(['url']);
+    }
+
     public function test_senha_em_conta_sem_senha_definida_orienta_redefinicao(): void
     {
         $owner = $this->escritorio();

@@ -231,6 +231,8 @@ class GoogleAuthService
         if (! $creds) {
             throw Errors::rule('GOOGLE_DISABLED', 'O Login com Google não está habilitado.');
         }
+        // Mesma chave da troca de senha, do celular e da desconexão: somadas, as rotas não viram um oráculo maior.
+        $this->auth->limitPasswordCheck($c->userId);
         $user = User::admin()->findOrFail($c->userId);
         if (! AuthService::verifyPassword($user->passwordHash, $password)) {
             throw Errors::field('password', 'Senha incorreta.');
