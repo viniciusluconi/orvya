@@ -239,7 +239,9 @@ class SmsMaisTest extends TestCase
         $guest->post('/auth/reset-password/code', ['token' => $r->json('token'), 'code' => $code, 'password' => $nova])->assertStatus(204);
         $agent->get('/auth/me')->assertStatus(401);
         AcessoAgent::guest($this)->login($email, $nova)->assertOk();
-        $guest->post('/auth/reset-password/code', ['token' => $r->json('token'), 'code' => $code, 'password' => 'Outra-Senha-2026!'])->assertStatus(422)->assertJsonPath('error.code', 'RESET_CODE_EXPIRED');
+        // Código de uso único: o pedido já usado recusa até o código certo, sem trocar a senha de novo.
+        $guest->post('/auth/reset-password/code', ['token' => $r->json('token'), 'code' => $code, 'password' => 'Outra-Senha-2026!'])->assertStatus(422)->assertJsonPath('error.code', 'RESET_CODE_INVALID');
+        AcessoAgent::guest($this)->login($email, $nova)->assertOk();
         $this->assertSame('SMS', AuditLog::admin()->where('entityId', $user->id)->where('action', 'auth.password.reset')->firstOrFail()->after['channel']);
 
         // Pelo e-mail, o mesmo pedido traz o código (e o link de sempre).
@@ -266,7 +268,13 @@ class SmsMaisTest extends TestCase
             $this->assertSame(['channel', 'expiresAt', 'resendAt', 'token'], $keys);
         }
         $this->assertSame([], $this->smsEnviados());
-        $guest->post('/auth/reset-password/code', ['token' => $semConta->json('token'), 'code' => '123456', 'password' => 'Senha-2026!'])->assertStatus(422)->assertJsonPath('error.code', 'RESET_CODE_EXPIRED');
+        // A conferência do código também não revela a conta: sem pedido gravado, a recusa é a mesma do código errado.
+        $recusa = static fn ($response) => [$response->status(), $response->json('error.code'), $response->json('error.message')];
+        $esperada = [422, 'RESET_CODE_INVALID', 'Código inválido ou expirado. Confira os seis dígitos ou solicite um novo código.'];
+        foreach ([$semConta, $semCelular] as $sem) {
+            $this->assertSame($esperada, $recusa($guest->post('/auth/reset-password/code', ['token' => $sem->json('token'), 'code' => '123456', 'password' => 'Senha-2026!'])));
+        }
+        $this->assertSame($esperada, $recusa($guest->post('/auth/reset-password/code', ['token' => str_repeat('x', 43), 'code' => '123456', 'password' => 'Senha-2026!'])));
 
         User::admin()->where('id', $user->id)->update(['phone' => self::celular(), 'phoneVerifiedAt' => Carbon::now()]);
         $guest->post('/auth/forgot-password', ['email' => $email, 'channel' => 'SMS'])->assertStatus(429)->assertJsonPath('error.code', 'RESET_RESEND_WAIT');
@@ -274,10 +282,13 @@ class SmsMaisTest extends TestCase
         $r = $guest->post('/auth/forgot-password', ['email' => $email, 'channel' => 'SMS'])->assertOk();
         $code = $this->codigoSms();
         for ($i = 0; $i < 5; $i++) {
-            $guest->post('/auth/reset-password/code', ['token' => $r->json('token'), 'code' => self::outroCodigo($code), 'password' => 'Senha-Nova-2026!'])->assertStatus(422)->assertJsonPath('error.code', 'RESET_CODE_INVALID');
+            $this->assertSame($esperada, $recusa($guest->post('/auth/reset-password/code', ['token' => $r->json('token'), 'code' => self::outroCodigo($code), 'password' => 'Senha-Nova-2026!'])));
         }
-        $guest->post('/auth/reset-password/code', ['token' => $r->json('token'), 'code' => $code, 'password' => 'Senha-Nova-2026!'])->assertStatus(422)->assertJsonPath('error.code', 'RESET_CODE_LOCKED');
+        // Depois de cinco erros, nem o código certo troca a senha, e a recusa continua a mesma.
+        $this->assertSame($esperada, $recusa($guest->post('/auth/reset-password/code', ['token' => $r->json('token'), 'code' => $code, 'password' => 'Senha-Nova-2026!'])));
         $this->assertSame(5, PasswordResetToken::admin()->where('requestTokenHash', Crypto::sha256($r->json('token')))->value('attempts'));
+        $this->assertNull(PasswordResetToken::admin()->where('requestTokenHash', Crypto::sha256($r->json('token')))->value('usedAt'));
         AcessoAgent::guest($this)->login($email)->assertOk();
+        AcessoAgent::guest($this)->login($email, 'Senha-Nova-2026!')->assertStatus(401);
     }
 }

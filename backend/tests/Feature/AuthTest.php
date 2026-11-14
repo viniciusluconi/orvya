@@ -11,6 +11,7 @@ use App\Models\Membership;
 use App\Models\PasswordResetToken;
 use App\Models\Session;
 use App\Models\TaskList;
+use App\Models\Tenant;
 use App\Models\User;
 use App\Models\UserPreference;
 use App\Modules\Auth\AuthService;
@@ -488,6 +489,38 @@ class AuthTest extends TestCase
         $extra->get('/auth/me')->assertStatus(401);
         $agent->get('/auth/sessions')->assertOk()->assertJsonCount(1);
         $agent->del('/auth/sessions/naoexiste')->assertStatus(404)->assertJsonPath('error.message', 'Sessão não encontrada.');
+    }
+
+    /**
+     * Quem não administra fica bloqueado no escritório em modo somente leitura (TENANT_BLOCKED), e a tela de bloqueio só
+     * oferece "Sair". Se o novo login voltasse ao último escritório usado, a pessoa nunca chegaria aos outros.
+     */
+    public function test_login_nao_prende_quem_nao_administra_no_escritorio_bloqueado(): void
+    {
+        $a = $this->escritorio();
+        $b = $this->escritorio();
+        $m = $this->membro($a['tenant']->id, 'COLLABORATOR');
+        Membership::admin()->create(['tenantId' => $b['tenant']->id, 'userId' => $m['user']->id, 'profile' => 'COLLABORATOR', 'status' => 'ACTIVE', 'acceptedAt' => Carbon::now()]);
+        // O titular de A também participa de B, mas administra A: continua entrando em A, em modo somente leitura.
+        Membership::admin()->create(['tenantId' => $b['tenant']->id, 'userId' => $a['user']->id, 'profile' => 'COLLABORATOR', 'status' => 'ACTIVE', 'acceptedAt' => Carbon::now()]);
+        User::admin()->whereIn('id', [$m['user']->id, $a['user']->id])->update(['lastTenantId' => $a['tenant']->id]);
+        Tenant::admin()->where('id', $a['tenant']->id)->update(['status' => 'TRIAL', 'trialEndsAt' => Carbon::now()->subDay()]);
+        $m['agent']->get('/contacts')->assertStatus(403)->assertJsonPath('error.code', 'TENANT_BLOCKED');
+
+        $guest = AcessoAgent::guest($this);
+        $guest->login($m['email'])->assertOk()->assertJsonPath('redirectTo', '/app/workspace');
+        $guest->get('/auth/me')->assertOk()->assertJsonPath('tenant.id', $b['tenant']->id);
+        $guest->get('/contacts')->assertOk();
+        $owner = AcessoAgent::guest($this);
+        $owner->login($a['email'])->assertOk();
+        $owner->get('/auth/me')->assertOk()->assertJsonPath('tenant.id', $a['tenant']->id)->assertJsonPath('tenant.readOnly', true);
+
+        // Sem outro escritório disponível, o bloqueado continua sendo o escolhido: a tela de bloqueio orienta a pessoa.
+        Membership::admin()->where('tenantId', $b['tenant']->id)->where('userId', $m['user']->id)->update(['status' => 'INACTIVE']);
+        $again = AcessoAgent::guest($this);
+        $again->login($m['email'])->assertOk();
+        $again->get('/auth/me')->assertOk()->assertJsonPath('tenant.id', $a['tenant']->id)->assertJsonPath('tenant.readOnly', true);
+        $again->get('/contacts')->assertStatus(403)->assertJsonPath('error.code', 'TENANT_BLOCKED');
     }
 
     public function test_acesso_por_portal_e_painel_e_bloqueio_sem_vinculo(): void

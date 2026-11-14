@@ -227,8 +227,8 @@ class PhoneVerificationService
     public static function codeError(string $error): AppError
     {
         return new AppError(422, $error, match ($error) {
-            'PHONE_CODE_INVALID', 'SIGNUP_CODE_INVALID', 'RESET_CODE_INVALID' => 'Código incorreto. Confira os seis dígitos.',
-            'PHONE_CODE_LOCKED', 'SIGNUP_CODE_LOCKED', 'RESET_CODE_LOCKED' => 'Limite de tentativas atingido. Solicite um novo código.',
+            'PHONE_CODE_INVALID', 'SIGNUP_CODE_INVALID' => 'Código incorreto. Confira os seis dígitos.',
+            'PHONE_CODE_LOCKED', 'SIGNUP_CODE_LOCKED' => 'Limite de tentativas atingido. Solicite um novo código.',
             default => 'O código expirou. Solicite um novo código.',
         });
     }

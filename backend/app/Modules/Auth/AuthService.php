@@ -80,6 +80,9 @@ class AuthService
 
     private const PHONE_REQUIRED = 'Informe seu celular.';
 
+    /** Recusa única do código da recuperação: inexistente, usado, vencido, bloqueado ou errado respondem igual. */
+    private const RESET_CODE_INVALID = 'Código inválido ou expirado. Confira os seis dígitos ou solicite um novo código.';
+
     /** Código da recuperação pela tela: o e-mail também leva o link (1 hora); o SMS vale 15 minutos. */
     private const RESET_EMAIL_TTL_MS = 3600000;
 
@@ -444,12 +447,20 @@ class AuthService
         return ['redirectTo' => $result['kind'] === 'PORTAL' ? '/portal' : ($result['tenantId'] ? '/app/workspace' : '/superadmin')];
     }
 
+    /**
+     * Escritório da nova sessão: o último usado, se ainda estiver disponível. Escritório em modo somente leitura (teste
+     * encerrado, suspenso ou cancelado) bloqueia quem não é administrador (AuthGuard, TENANT_BLOCKED) e a tela de
+     * bloqueio só oferece "Sair": ele só é escolhido quando não há outro, senão a pessoa voltaria sempre a ele.
+     */
     public function pickTenant(string $userId, ?string $preferred = null): ?string
     {
         $memberships = Membership::admin()->where('userId', $userId)->where('status', 'ACTIVE')->where('isCustomerPortal', false)
-            ->whereHas('tenant', static fn ($q) => $q->whereNull('deletedAt'))->orderBy('createdAt')->get();
+            ->whereHas('tenant', static fn ($q) => $q->whereNull('deletedAt'))->with('tenant:id,status,trialEndsAt')->orderBy('createdAt')->get();
+        $now = Carbon::now();
+        $usable = $memberships->filter(static fn (Membership $m) => $m->isAdmin || ! ($m->tenant->status === 'SUSPENDED' || $m->tenant->status === 'CANCELED'
+            || ($m->tenant->status === 'TRIAL' && $m->tenant->trialEndsAt && $m->tenant->trialEndsAt->lt($now))));
 
-        return ($memberships->firstWhere('tenantId', $preferred) ?? $memberships->first())?->tenantId;
+        return ($usable->firstWhere('tenantId', $preferred) ?? $usable->first() ?? $memberships->firstWhere('tenantId', $preferred) ?? $memberships->first())?->tenantId;
     }
 
     /** Payload de /auth/me: o contrato consumido pela SPA (`Me`, em apps/web/src/lib/auth.tsx). */
@@ -651,34 +662,38 @@ class AuthService
         $this->completePasswordReset($req, $row, $password, $invalid);
     }
 
-    /** Recuperação pela tela: token do pedido + código de seis dígitos (cinco tentativas por pedido). */
+    /**
+     * Recuperação pela tela: token do pedido + código de seis dígitos (cinco tentativas por pedido).
+     *
+     * Conta inexistente, desativada ou sem celular confirmado não gera pedido (`sendPasswordReset`): toda recusa sai
+     * com o mesmo código e a mesma mensagem, como no código de acesso, para que a conferência do código não revele
+     * se o e-mail tem conta. O prazo de cada código a tela já conhece pela resposta de `forgot-password`.
+     */
     public function resetPasswordWithCode(Request $req, string $requestToken, string $code, string $password): void
     {
         $requestHash = Crypto::sha256($requestToken);
         $this->rate->hit('reset-code:ip:'.$req->ip(), 40, 600);
         $this->rate->hit("reset-code:$requestHash", 10, 600);
+        $invalid = static fn () => new AppError(422, 'RESET_CODE_INVALID', self::RESET_CODE_INVALID);
         $row = Db::adminTx(function () use ($requestHash, $code) {
             Db::admin()->select('SELECT "id" FROM "PasswordResetToken" WHERE "requestTokenHash" = ? FOR UPDATE', [$requestHash]);
             $row = PasswordResetToken::admin()->where('requestTokenHash', $requestHash)->first();
-            if (! $row || $row->usedAt || ! $row->codeHash || $row->expiresAt->getTimestampMs() <= Js::now()) {
-                return 'RESET_CODE_EXPIRED';
-            }
-            if ($row->attempts >= PhoneVerificationService::MAX_ATTEMPTS) {
-                return 'RESET_CODE_LOCKED';
+            if (! $row || $row->usedAt || ! $row->codeHash || $row->expiresAt->getTimestampMs() <= Js::now() || $row->attempts >= PhoneVerificationService::MAX_ATTEMPTS) {
+                return null;
             }
             if (! Crypto::safeEqual($row->codeHash, $this->verificationHash("reset:$requestHash", $code))) {
                 // Retorna sem lançar para que a tentativa seja confirmada no banco.
                 PasswordResetToken::admin()->where('id', $row->id)->update(['attempts' => Database::raw('"attempts" + 1')]);
 
-                return 'RESET_CODE_INVALID';
+                return null;
             }
 
             return $row;
         });
-        if (is_string($row)) {
-            throw PhoneVerificationService::codeError($row);
+        if (! $row) {
+            throw $invalid();
         }
-        $this->completePasswordReset($req, $row, $password, static fn () => Errors::rule('RESET_CODE_EXPIRED', 'O código expirou. Solicite um novo código.'));
+        $this->completePasswordReset($req, $row, $password, $invalid);
     }
 
     /** @param  Closure(): AppError  $invalid */

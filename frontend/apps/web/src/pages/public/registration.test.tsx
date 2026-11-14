@@ -282,12 +282,14 @@ it('código recusado ao salvar volta à etapa do código com o aviso, sem perder
   await screen.findByRole('heading', { name: 'Criar nova senha' });
   fireEvent.change(screen.getByLabelText(/^Nova senha/), { target: { value: 'Senha-Nova-2026!' } });
   fireEvent.change(screen.getByLabelText(/Confirmar senha/), { target: { value: 'Senha-Nova-2026!' } });
-  vi.mocked(api.post).mockRejectedValueOnce(new ApiError(422, 'RESET_CODE_INVALID', 'Código incorreto. Confira os seis dígitos.'));
+  // A API responde a mesma recusa para código errado, vencido, usado ou de e-mail sem conta (não revela a conta).
+  const recusa = 'Código inválido ou expirado. Confira os seis dígitos ou solicite um novo código.';
+  vi.mocked(api.post).mockRejectedValueOnce(new ApiError(422, 'RESET_CODE_INVALID', recusa));
   fireEvent.click(screen.getByRole('button', { name: 'Salvar nova senha' }));
   await screen.findByRole('heading', { name: 'Digite o código' });
-  expect(screen.getByText('Código incorreto. Confira os seis dígitos.')).toBeTruthy();
+  expect(screen.getByText(recusa)).toBeTruthy();
   fireEvent.change(screen.getByLabelText(/^Código/), { target: { value: '222222' } });
-  expect(screen.queryByText('Código incorreto. Confira os seis dígitos.')).toBeNull();
+  expect(screen.queryByText(recusa)).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
   await screen.findByRole('heading', { name: 'Criar nova senha' });
   expect((screen.getByLabelText(/^Nova senha/) as HTMLInputElement).value).toBe('Senha-Nova-2026!');
