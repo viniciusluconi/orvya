@@ -5,12 +5,14 @@ import { Controller, useForm, type UseFormReturn } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { z } from 'zod';
 import {
+  Badge,
   Banner,
   Button,
   Card,
   Field,
   FormErrorSummary,
   FormRow,
+  FormSection,
   Icon,
   MaskedInput,
   PageHeader,
@@ -19,7 +21,6 @@ import {
   TextInput,
   useToast,
 } from '@orvya/ui';
-import { Badge } from '@orvya/ui/shadcn/badge';
 import { cn } from '@orvya/ui/lib/utils';
 import {
   checkoutSchema,
@@ -568,11 +569,11 @@ function Checkout({
       <Card>
         <div className="space-y-5">
           <div>
-            <p className="m-0 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Resumo do pedido</p>
+            <p className="m-0 text-xs font-semibold text-muted-foreground">Resumo do pedido</p>
             <div className="mt-3 flex items-start justify-between gap-3">
               <h2 className="m-0 font-heading text-lg font-semibold leading-6">Plano {planName}</h2>
               {plan?.highlightTag && (
-                <Badge variant="secondary" className="max-w-[50%] whitespace-normal bg-primary/10 text-primary-text">
+                <Badge tone="info" className="h-auto max-w-[50%] whitespace-normal">
                   {plan.highlightTag}
                 </Badge>
               )}
@@ -943,11 +944,9 @@ function BillingDetails({
         <Field label="E-mail para as faturas" required htmlFor="co-email" error={errs?.email?.message}>
           <TextInput id="co-email" type="email" autoComplete="email" {...register('customer.email')} invalid={!!errs?.email} />
         </Field>
-        <details open={addressOpen} onToggle={(e) => setAddressOpen(e.currentTarget.open)} className="border-t pt-4">
-          <summary className="cursor-pointer rounded-sm text-sm font-semibold focus-visible:outline-2 focus-visible:outline-ring">
-            Endereço de cobrança <span className="font-normal text-muted-foreground">(opcional)</span>
-          </summary>
-          <div className="mt-4 space-y-4">
+        {/* Seção opcional dos formulários longos: o accordion do design system, recolhido até haver erro no endereço. */}
+        <FormSection collapsible keepMounted open={addressOpen} onOpenChange={setAddressOpen} title="Endereço de cobrança (opcional)" className="pt-2">
+          <div className="space-y-4">
             <FormRow>
               <Field label="CEP" htmlFor="co-cep" hint={cepState || 'Preencha para buscar o endereço.'} error={errs?.postalCode?.message}>
                 <Controller
@@ -1000,7 +999,7 @@ function BillingDetails({
               </Field>
             </FormRow>
           </div>
-        </details>
+        </FormSection>
       </fieldset>
     </Card>
   );

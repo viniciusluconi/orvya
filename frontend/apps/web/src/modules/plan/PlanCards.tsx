@@ -1,9 +1,8 @@
 import { planOffer, promotionDeadline } from '../../../../../packages/ui/promotions/plan-offer.mjs';
 import { usePlanPriceVersion } from './usePlanPriceVersion';
 import { Card as PlanCard, CardContent, CardFooter, CardHeader } from '@orvya/ui/shadcn/card';
-import { Badge as PlanBadge } from '@orvya/ui/shadcn/badge';
 import type { ReactNode } from 'react';
-import { Icon } from '@orvya/ui';
+import { Badge, Icon } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { ADDON_LABEL, formatBRL } from '@orvya/shared';
 
@@ -12,9 +11,9 @@ import { ADDON_LABEL, formatBRL } from '@orvya/shared';
 /** Grade de cards (planos e complementos). */
 export const planCardsGrid =
   'grid grid-cols-[repeat(auto-fit,minmax(min(270px,100%),1fr))] items-stretch gap-5';
-/** Preço em destaque; o `<small>` interno traz a unidade. */
+/** Preço em destaque (número grande, em font-heading); o `<small>` interno traz a unidade, no corpo em Inter. */
 export const planPrice =
-  'text-3xl font-semibold tabular-nums text-foreground [&_small]:ml-1 [&_small]:text-sm [&_small]:font-normal [&_small]:tracking-normal [&_small]:text-muted-foreground';
+  'font-heading text-3xl font-semibold tabular-nums text-foreground [&_small]:ml-1 [&_small]:font-sans [&_small]:text-sm [&_small]:font-normal [&_small]:tracking-normal [&_small]:text-muted-foreground';
 
 export interface PlanCardData {
   offer?: { timezone?: string };
@@ -94,17 +93,14 @@ export function PlanCards({
                 {anyBadge && (
                   <div className="flex min-h-6 flex-wrap items-center gap-2">
                     {current ? (
-                      <PlanBadge variant="secondary">
+                      <Badge tone="neutral">
                         <Icon name="check_circle" />
                         Plano atual
-                      </PlanBadge>
+                      </Badge>
                     ) : p.highlightTag ? (
-                      <PlanBadge
-                        variant="secondary"
-                        className="max-w-full whitespace-normal bg-primary/10 text-primary-text"
-                      >
+                      <Badge tone="info" className="h-auto max-w-full whitespace-normal">
                         {p.highlightTag}
-                      </PlanBadge>
+                      </Badge>
                     ) : null}
                   </div>
                 )}
@@ -148,7 +144,7 @@ export function PlanCards({
               </CardHeader>
               <CardContent className="flex flex-1 flex-col gap-5">
                 <div className="border-t pt-5">
-                  <p className="mb-3 text-xs font-normal uppercase text-muted-foreground">
+                  <p className="mb-3 text-xs font-semibold text-muted-foreground">
                     Incluído no plano
                   </p>
                   <ul className="m-0 flex list-none flex-col gap-3 p-0 text-sm">
