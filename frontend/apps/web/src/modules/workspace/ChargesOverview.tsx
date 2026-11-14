@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { Banner, Icon, IconButton, RadioGroup, Tabs } from '@orvya/ui';
+import { Banner, Icon, IconButton, Kpi, KpiRow, RadioGroup, Tabs } from '@orvya/ui';
 import { CHARGE_GROUP_LABEL, CHARGE_GROUPS, formatBRL } from '@orvya/shared';
 import { api } from '@/lib/api';
 import { ErrorCard } from '@/components/ErrorCard';
@@ -11,8 +11,7 @@ import { usePerms } from '@/lib/auth';
 import { useAccounts, type EntriesPage } from '../financial/api';
 import { chargeAccounts, type ChargeSummary } from '@/modules/charges/api';
 import { GROUP_HELP, GROUP_TONE } from '@/modules/charges/chargeGroups';
-import { SummaryStatCard as StatCard } from '@/components/SummaryStatCard';
-import { financialTotals } from '../financial/FinancialTotalRing';
+import { financialTotals } from '../financial/financialTotals';
 
 type Period = 'DAY' | 'WEEK' | 'MONTH';
 type View = 'FINANCIAL' | 'CHARGES';
@@ -23,7 +22,6 @@ const HIDDEN_VALUE = 'R$ ••••••';
 const lancamentos = (n: number) => `${n} ${n === 1 ? 'lançamento' : 'lançamentos'}`;
 const cobrancas = (n: number) => `${n} ${n === 1 ? 'cobrança' : 'cobranças'}`;
 const contas = (n: number) => `${n} ${n === 1 ? 'conta' : 'contas'}`;
-const STAT_GRID = 'm-0 grid list-none grid-cols-1 gap-4 p-0 @md:grid-cols-2 @3xl:grid-cols-4';
 
 /** Intervalo de vencimento do período, com a semana de domingo a sábado como na agenda. */
 function range(period: Period, today: string) {
@@ -92,7 +90,7 @@ export function ChargesOverview({ className }: { className?: string }) {
   const target = (accounts.data ?? []).filter((a) => a.isActive).sort((a, b) => Number(b.isDefault) - Number(a.isDefault))[0];
   const canCredential = perms.can('admin.access') && !perms.readOnly;
   return (
-    <section className={cn('@container flex min-w-0 flex-col gap-2', className)} aria-label={title} aria-busy={loading}>
+    <section className={cn('flex min-w-0 flex-col gap-2', className)} aria-label={title} aria-busy={loading}>
       <h2 className="sr-only">{title}</h2>
       {/* Alternância e privacidade à esquerda; o período, quando existe, à direita. */}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -135,53 +133,50 @@ export function ChargesOverview({ className }: { className?: string }) {
           }}
         />
       ) : !charges ? (
-        // Mesmos totais de Financeiro > Lançamentos, um card para cada.
-        <ul className={STAT_GRID} aria-label="Totais do período">
-          <StatCard
-            title="Saldo"
+        // Mesmos totais de Financeiro > Lançamentos, um indicador para cada.
+        <KpiRow label="Totais do período">
+          <Kpi
+            label="Saldo"
             help="Saldo atual das contas financeiras ativas e o previsto com os lançamentos em aberto."
             value={showValues ? formatBRL(balance) : HIDDEN_VALUE}
-            detail={showValues ? `${formatBRL(forecast)} previsto` : contas(activeAccounts.length)}
-            label={`Saldo: ${contas(activeAccounts.length)}, ${showValues ? formatBRL(balance) : 'valor oculto'}`}
-            textClass={balance < 0 ? 'text-destructive' : GROUP_TONE.CONFIRMED.text}
+            hint={showValues ? `${formatBRL(forecast)} previsto` : contas(activeAccounts.length)}
+            srLabel={`Saldo: ${contas(activeAccounts.length)}, ${showValues ? formatBRL(balance) : 'valor oculto'}`}
+            tone={balance < 0 ? 'danger' : GROUP_TONE.CONFIRMED.tone}
             to="/app/financial/settings?section=accounts"
             loading={loading}
           />
           {financialTotals(totals).map((t) => (
-            <StatCard
+            <Kpi
               key={t.label}
-              title={t.label}
+              label={t.label}
               help={t.help}
               value={showValues ? formatBRL(t.value) : HIDDEN_VALUE}
-              detail={lancamentos(t.count)}
-              label={`${t.label}: ${lancamentos(t.count)}, ${showValues ? formatBRL(t.value) : 'valor oculto'}`}
+              hint={lancamentos(t.count)}
+              srLabel={`${t.label}: ${lancamentos(t.count)}, ${showValues ? formatBRL(t.value) : 'valor oculto'}`}
               share={t.total ? t.count / t.total : 0}
-              color={t.color}
-              textClass={t.textClass}
+              tone={t.tone}
               to="/app/financial/entries"
               loading={loading}
             />
           ))}
-        </ul>
+        </KpiRow>
       ) : (
-        <ul className={STAT_GRID} aria-label="Situação das cobranças">
+        <KpiRow label="Situação das cobranças">
           {groups.map(({ group, count, value, net }) => (
-            <StatCard
+            <Kpi
               key={group}
-              title={CHARGE_GROUP_LABEL[group]}
-              shortTitle={group === 'PENDING' ? 'Aguardando' : undefined}
+              label={CHARGE_GROUP_LABEL[group]}
               help={GROUP_HELP[group]}
               value={showValues ? formatBRL(value) : HIDDEN_VALUE}
-              detail={showValues ? `${formatBRL(net)} líquido` : cobrancas(count)}
-              label={`${CHARGE_GROUP_LABEL[group]}: ${cobrancas(count)}, ${showValues ? formatBRL(value) : 'valor oculto'}`}
+              hint={showValues ? `${formatBRL(net)} líquido` : cobrancas(count)}
+              srLabel={`${CHARGE_GROUP_LABEL[group]}: ${cobrancas(count)}, ${showValues ? formatBRL(value) : 'valor oculto'}`}
               share={totalValue ? value / totalValue : 0}
-              color={GROUP_TONE[group].fill}
-              textClass={GROUP_TONE[group].text}
+              tone={GROUP_TONE[group].tone}
               to="/app/charges"
               loading={loading}
             />
           ))}
-        </ul>
+        </KpiRow>
       )}
     </section>
   );

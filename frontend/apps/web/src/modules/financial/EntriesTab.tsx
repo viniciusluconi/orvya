@@ -9,7 +9,7 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePagedQuery } from '@/lib/usePagedQuery';
-import { Icon, Badge, EmptyState, FilterButton, FilterChips, IconButton, Pagination, Sub, TableCount, useConfirm, useToast, COLUMN_WIDTH, type FilterGroup } from '@orvya/ui';
+import { Icon, Badge, EmptyState, FilterButton, FilterChips, IconButton, Kpi, KpiRow, Pagination, Sub, TableCount, useConfirm, useToast, COLUMN_WIDTH, type FilterGroup } from '@orvya/ui';
 import { formatBRL } from '@orvya/shared';
 import { useQuickAdd } from '@/app/quickAdd';
 import { api, errorMessage } from '@/lib/api';
@@ -18,8 +18,7 @@ import { ENTRY_STATUS_LABEL, useAccounts, useCategories, useCostCenters, type Ch
 import { ChargeResultModal, chargeFromRecord, chargeStatusLabel } from './ChargeResult';
 import { DeleteScopeDialog, MonthNav, monthBounds, SettleDialog } from './common';
 import { AddEntryMenu } from './FinancialPage';
-import { SummaryStatCard } from '@/components/SummaryStatCard';
-import { financialTotals } from './FinancialTotalRing';
+import { financialTotals } from './financialTotals';
 
 const TONE = { settled: 'success', pending: 'warning', overdue: 'danger' } as const;
 
@@ -129,34 +128,34 @@ export default function EntriesTab() {
       </div>
       <FilterChips groups={filterGroups} value={filterValues} onRemove={(key) => applyFilters({ ...filterValues, [key]: '' })} />
       {first && (
-        <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 sm:grid-cols-2 lg:grid-cols-4" aria-label="Totais do período">
+        <KpiRow label="Totais do período">
           {accounts.isError ? (
-            <li className="min-w-0"><ErrorCard title="Não foi possível carregar o saldo." error={accounts.error} onRetry={() => void accounts.refetch()} /></li>
-          ) : <SummaryStatCard
-            title="Saldo"
-            help="Saldo atual das contas financeiras ativas selecionadas e o previsto com os lançamentos em aberto, independentemente do mês e dos demais filtros."
-            value={formatBRL(balance)}
-            detail={`${formatBRL(forecast)} previsto`}
-            label={`Saldo: ${balanceAccounts.length} ${balanceAccounts.length === 1 ? 'conta' : 'contas'}, ${formatBRL(balance)}`}
-            textClass={balance < 0 ? 'text-destructive' : 'text-primary-text'}
-            to="/app/financial/settings?section=accounts"
-            loading={accounts.isLoading}
-          />}
+            <ErrorCard title="Não foi possível carregar o saldo." error={accounts.error} onRetry={() => void accounts.refetch()} />
+          ) : (
+            <Kpi
+              label="Saldo"
+              help="Saldo atual das contas financeiras ativas selecionadas e o previsto com os lançamentos em aberto, independentemente do mês e dos demais filtros."
+              value={formatBRL(balance)}
+              hint={`${formatBRL(forecast)} previsto`}
+              srLabel={`Saldo: ${balanceAccounts.length} ${balanceAccounts.length === 1 ? 'conta' : 'contas'}, ${formatBRL(balance)}`}
+              tone={balance < 0 ? 'danger' : 'accent'}
+              to="/app/financial/settings?section=accounts"
+              loading={accounts.isLoading}
+            />
+          )}
           {financialTotals(first.totals).map((t) => (
-            <SummaryStatCard
+            <Kpi
               key={t.label}
-              title={t.label}
+              label={t.label}
               help={t.help}
               value={formatBRL(t.value)}
-              detail={`${t.count} ${t.count === 1 ? 'lançamento' : 'lançamentos'}`}
-              label={`${t.label}: ${t.count} ${t.count === 1 ? 'lançamento' : 'lançamentos'}, ${formatBRL(t.value)}`}
+              hint={`${t.count} ${t.count === 1 ? 'lançamento' : 'lançamentos'}`}
+              srLabel={`${t.label}: ${t.count} ${t.count === 1 ? 'lançamento' : 'lançamentos'}, ${formatBRL(t.value)}`}
               share={t.total ? t.count / t.total : 0}
-              color={t.color}
-              textClass={t.textClass}
-              loading={false}
+              tone={t.tone}
             />
           ))}
-        </ul>
+        </KpiRow>
       )}
       <TableCount>{first?.total ?? 0} lançamento(s)</TableCount>
       <Table

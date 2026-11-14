@@ -1,9 +1,8 @@
 import { ErrorCard } from '@/components/ErrorCard';
 import { useQuery } from '@tanstack/react-query';
 import { Bar, BarChart, Cell, LabelList, XAxis, YAxis } from 'recharts';
-import { Button, Card, Dropdown, Icon, IconButton, ProgressBar, Skeleton, Switch } from '@orvya/ui';
+import { Button, Card, Dropdown, Icon, Kpi, KpiRow, Switch } from '@orvya/ui';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@orvya/ui/shadcn/chart';
-import { cn } from '@orvya/ui/lib/utils';
 import { CHARGE_GROUP_LABEL, CHARGE_GROUPS, formatBRL, type ChargeGroup } from '@orvya/shared';
 import { api } from '@/lib/api';
 import { axis } from '../dashboards/charts';
@@ -58,50 +57,35 @@ export function ChargesSummary({
       {summary.isError ? (
         <ErrorCard error={summary.error} onRetry={() => summary.refetch()} />
       ) : !data ? (
-        <div className="grid grid-cols-4 gap-4 max-xl:grid-cols-2 max-sm:grid-cols-1">{CHARGE_GROUPS.map((g) => <Skeleton key={g} height={168} />)}</div>
+        <KpiRow>{CHARGE_GROUPS.map((g) => <Kpi key={g} label={CHARGE_GROUP_LABEL[g]} value="" loading />)}</KpiRow>
       ) : filters.chart ? (
         <SummaryChart data={data} onOpenGroup={onOpenGroup} />
       ) : (
-        <div className="grid grid-cols-4 gap-4 max-xl:grid-cols-2 max-sm:grid-cols-1">
-          {CHARGE_GROUPS.map((g) => <GroupCard key={g} group={g} data={data.groups[g]} onOpen={() => onOpenGroup(g)} />)}
-        </div>
+        <KpiRow>
+          {CHARGE_GROUPS.map((g) => <GroupKpi key={g} group={g} data={data.groups[g]} onOpen={() => onOpenGroup(g)} />)}
+        </KpiRow>
       )}
     </Card>
   );
 }
 
-function GroupCard({ group, data, onOpen }: { group: ChargeGroup; data: ChargeSummary['groups'][ChargeGroup]; onOpen: () => void }) {
-  const tone = GROUP_TONE[group];
-  const empty = data.count === 0;
-  const link = 'flex w-full items-center gap-2 rounded-sm py-1 text-left text-sm disabled:cursor-default disabled:text-muted-foreground disabled:opacity-60 transition-colors enabled:hover:[color:color-mix(in_oklch,currentColor_72%,var(--identity-primary-foreground))] focus-visible:outline-2 focus-visible:outline-ring';
+/** Indicador de uma situação: valor, líquido, clientes e cobranças, e a participação no valor do período; abre a lista do grupo. */
+function GroupKpi({ group, data, onOpen }: { group: ChargeGroup; data: ChargeSummary['groups'][ChargeGroup]; onOpen: () => void }) {
+  const label = CHARGE_GROUP_LABEL[group];
+  const customers = plural(data.customers, 'cliente', 'clientes');
+  const charges = plural(data.count, 'cobrança', 'cobranças');
   return (
-    <section className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-card p-4" aria-label={CHARGE_GROUP_LABEL[group]}>
-      <div className="flex items-start justify-between gap-2">
-        <h4 className="m-0 text-sm font-semibold">{CHARGE_GROUP_LABEL[group]}</h4>
-        <IconButton label={GROUP_HELP[group]} variant="ghost" size="icon-xs"><Icon name="info" /></IconButton>
-      </div>
-      <div>
-        <div className={cn('text-2xl font-semibold tabular-nums', tone.text)}>{formatBRL(data.value)}</div>
-        <div className="text-xs text-muted-foreground tabular-nums">{formatBRL(data.netValue)} líquido</div>
-      </div>
-      <ProgressBar
-        value={data.share * 100}
-        label={`${CHARGE_GROUP_LABEL[group]}: ${Math.round(data.share * 100)}% do valor do período`}
-        className={cn('h-3 flex-none', tone.bar, empty && 'bg-[repeating-linear-gradient(135deg,var(--muted)_0_6px,var(--border)_6px_12px)]')}
-      />
-      <div className={cn('flex flex-col', !empty && tone.text)}>
-        <button type="button" className={link} disabled={empty} onClick={onOpen}>
-          <Icon name="person" size="sm" />
-          <span className="flex-1">{plural(data.customers, 'cliente', 'clientes')}</span>
-          <Icon name="chevron_right" size="sm" />
-        </button>
-        <button type="button" className={link} disabled={empty} onClick={onOpen}>
-          <Icon name="receipt_long" size="sm" />
-          <span className="flex-1">{plural(data.count, 'cobrança', 'cobranças')}</span>
-          <Icon name="chevron_right" size="sm" />
-        </button>
-      </div>
-    </section>
+    <Kpi
+      label={label}
+      help={GROUP_HELP[group]}
+      value={formatBRL(data.value)}
+      hint={`${formatBRL(data.netValue)} líquido · ${customers} · ${charges}`}
+      srLabel={`${label}: ${charges} de ${customers}, ${formatBRL(data.value)} (${formatBRL(data.netValue)} líquido), ${Math.round(data.share * 100)}% do valor do período`}
+      share={data.share}
+      tone={GROUP_TONE[group].tone}
+      onClick={onOpen}
+      disabled={data.count === 0}
+    />
   );
 }
 
