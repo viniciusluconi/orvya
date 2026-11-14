@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { avatarInitials, Counter, draftRegistry, LogoSymbol, SuperAdminLogo, useConfirm, useToast, useToastPosition } from '@orvya/ui';
+import { Avatar, Counter, draftRegistry, LogoSymbol, SuperAdminLogo, useConfirm, useToast, useToastPosition } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { ArrowLeft, ChevronDownIcon, LogOutIcon, SearchIcon, UserIcon } from '@orvya/ui/icons';
-import { Avatar, AvatarFallback, AvatarImage } from '@orvya/ui/shadcn/avatar';
 import { Button } from '@orvya/ui/shadcn/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@orvya/ui/shadcn/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@orvya/ui/shadcn/dropdown-menu';
@@ -121,10 +120,7 @@ function UserMenu() {
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <button type="button" aria-label={`Perfil de ${me.user.name}`} className="flex items-center gap-2 rounded-full py-1 pr-2 pl-1 text-sm text-muted-foreground hover:bg-muted aria-expanded:bg-muted">
-          <Avatar className="size-8">
-            {me.user.hasPhoto && <AvatarImage src="/api/v1/me/photo" alt="" />}
-            <AvatarFallback aria-hidden className="bg-primary-soft text-xs font-semibold text-primary-soft-foreground">{avatarInitials(me.user.name)}</AvatarFallback>
-          </Avatar>
+          <Avatar name={me.user.name} src={me.user.hasPhoto ? '/api/v1/me/photo' : undefined} decorative tooltip={false} className="size-8" fallbackClassName="text-xs" />
           <span className="max-w-40 truncate max-sm:hidden">{me.user.name}</span>
           <ChevronDownIcon aria-hidden className="size-4.5" />
         </button>

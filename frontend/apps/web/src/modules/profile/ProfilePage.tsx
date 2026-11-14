@@ -1,5 +1,4 @@
 import { Input as FileInput } from '@orvya/ui/shadcn/input';
-import { Avatar, AvatarFallback, AvatarImage } from '@orvya/ui/shadcn/avatar';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useDraftGuard } from '@orvya/ui';
 import { copyText } from '@/lib/clipboard';
@@ -12,7 +11,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
-  Icon, Badge, Banner, Button, Card, Checkbox, Field, FormRow, IconButton, PageHeader, RadioGroup, Select, Skeleton, Tabs, TextInput, Tooltip, masks, useConfirm, useToast,
+  Icon, Avatar, Badge, Banner, Button, Card, Checkbox, Field, FormRow, IconButton, PageHeader, RadioGroup, Select, Skeleton, Tabs, TextInput, Tooltip, masks, useConfirm, useToast,
 } from '@orvya/ui';
 import { Spinner } from '@orvya/ui/shadcn/spinner';
 import { cn } from '@orvya/ui/lib/utils';
@@ -44,7 +43,7 @@ export default function ProfilePage() {
   return (
     <>
       <PageHeader title="Meu perfil" />
-      <Tabs<TabKey> value={tab as TabKey} items={TABS} ariaLabel="Seções do perfil" renderLink={(item, props) => <Link {...props} to={`/app/profile/${item.key}`}>{item.label}</Link>} />
+      <Tabs<TabKey> value={tab as TabKey} items={TABS} ariaLabel="Seções do perfil" renderLink={(item, props, content) => <Link {...props} to={`/app/profile/${item.key}`}>{content}</Link>} />
       <div className="flex max-w-[880px] flex-col gap-6 pt-5">
         {tab === 'identification' && <IdentificationTab />}
         {tab === 'notifications' && <NotificationsTab />}
@@ -114,7 +113,6 @@ function IdentificationTab() {
     if (!formState.isDirty) reset({ name: me.user.name, nickname: me.user.nickname ?? '' });
   }, [me.user.name, me.user.nickname, reset]);
   const e = formState.errors;
-  const initials = me.user.name.split(' ').filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase();
   const photoLabel = me.user.hasPhoto ? 'Alterar foto' : 'Enviar foto';
   return (
     <>
@@ -133,10 +131,7 @@ function IdentificationTab() {
                 onClick={() => fileRef.current?.click()}
                 className="group/photo relative block size-full rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:cursor-progress"
               >
-                <Avatar className="size-[90px]" aria-hidden>
-                  {me.user.hasPhoto && <AvatarImage src={`/api/v1/me/photo?v=${photoV}`} alt="" className="object-cover" />}
-                  <AvatarFallback className="text-[34px] font-normal">{initials}</AvatarFallback>
-                </Avatar>
+                <Avatar name={me.user.name} src={me.user.hasPhoto ? `/api/v1/me/photo?v=${photoV}` : undefined} decorative tooltip={false} className="size-[90px]" fallbackClassName="text-[34px]" />
                 <span
                   aria-hidden
                   className={cn(

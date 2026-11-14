@@ -9,13 +9,12 @@ import {
   CreditCardIcon, EllipsisIcon, InfoIcon, LifeBuoyIcon, LockIcon, LogOutIcon,
   MessageSquareTextIcon, PlusIcon, ShieldIcon, UserIcon,
 } from '@orvya/ui/icons';
-import { Banner, Counter, Icon, HEADER_LOGO_OFFSET, HEADER_LOGO_WIDTH, Logo, draftRegistry, useConfirm, useToast } from '@orvya/ui';
+import { Avatar, Banner, Counter, Icon, HEADER_LOGO_OFFSET, HEADER_LOGO_WIDTH, Logo, draftRegistry, useConfirm, useToast } from '@orvya/ui';
 import { useQuery } from '@tanstack/react-query';
 import { BackgroundJobsHost } from '@/components/BackgroundJobsHost';
 import { ScrollJumpButtons } from '@/components/ScrollJumpButtons';
 import { cn } from '@orvya/ui/lib/utils';
 import { ACTIVITY_TYPES } from '@orvya/shared';
-import { Avatar, AvatarFallback, AvatarImage } from '@orvya/ui/shadcn/avatar';
 import { Button } from '@orvya/ui/shadcn/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@orvya/ui/shadcn/collapsible';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@orvya/ui/shadcn/dialog';
@@ -228,8 +227,6 @@ function MainNavigation() {
   );
 }
 
-const initials = (name: string) => name.trim().split(/\s+/).filter(Boolean).map((part) => part[0]).filter((_, index, all) => index === 0 || index === all.length - 1).join('').toUpperCase();
-
 function Header() {
   const { open: sidebarOpen } = useSidebar();
   const me = useMe();
@@ -357,10 +354,7 @@ function Header() {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon-sm" className="group/profile ml-0! h-9 w-auto gap-1 rounded-full px-0.5 hover:bg-muted! aria-expanded:bg-muted">
-              <Avatar className="size-8">
-                {me.user.hasPhoto && <AvatarImage src="/api/v1/me/photo" alt="" />}
-                <AvatarFallback aria-hidden className="size-8 self-center bg-primary-soft text-xs font-semibold leading-normal text-primary-soft-foreground">{initials(me.user.name)}</AvatarFallback>
-              </Avatar>
+              <Avatar name={me.user.name} src={me.user.hasPhoto ? '/api/v1/me/photo' : undefined} decorative tooltip={false} className="size-8" fallbackClassName="size-8 self-center text-xs leading-normal" />
               {/* Nome vindo do conteúdo, sem aria-label (WCAG 2.5.3): as iniciais são só decorativas. */}
               <span className="sr-only">{displayName}</span>
               <ChevronDownIcon className="max-md:hidden" />

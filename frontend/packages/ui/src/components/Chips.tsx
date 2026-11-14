@@ -18,7 +18,7 @@ export function Chip({
   return (
     <ShadBadge
       variant="secondary"
-      className={cn('max-w-full', filter && 'tabular-nums', onRemove && "")}
+      className={cn('max-w-full', filter && 'tabular-nums')}
     >
       <span className="truncate">{children}</span>
       {onRemove && (
@@ -26,7 +26,6 @@ export function Chip({
           type="button"
           variant="ghost"
           size="icon-xs"
-          className=""
           aria-label={typeof children === 'string' ? `Remover ${children}` : 'Remover seleção'}
           onClick={onRemove}
         >
@@ -146,12 +145,21 @@ export function Counter({ value, red, className }: { value: number; red?: boolea
   );
 }
 
+/**
+ * Avatar único do aplicativo, do Super Admin e do site: a foto (`src`) ou as iniciais em Azul Profundo sobre a Bruma.
+ * `icon` troca as iniciais por um ícone (ex.: equipe). Sem `decorative`, é uma imagem com o nome; com `decorative`, o
+ * nome já está no texto ao lado. `tooltip={false}` dispensa a dica com o nome (cabeçalho e menus, onde o nome aparece).
+ */
 export function Avatar({
   name,
   me,
   decorative,
   src,
   size,
+  icon,
+  tooltip = true,
+  className,
+  fallbackClassName,
 }: {
   name?: string | null;
   me?: boolean;
@@ -159,22 +167,34 @@ export function Avatar({
   src?: string;
   /** `xl` (56 px) é o do cabeçalho de resumo das páginas de detalhe. */
   size?: 'sm' | 'default' | 'lg' | 'xl';
+  icon?: ReactNode;
+  tooltip?: boolean;
+  /** Classes da caixa do avatar (ex.: o tamanho da foto do perfil). */
+  className?: string;
+  /** Classes das iniciais (ex.: o corpo do texto num avatar maior). */
+  fallbackClassName?: string;
 }) {
-  const initials = avatarInitials(name, me);
   return (
-    <Tooltip content={name ?? undefined}><ShadAvatar
+    <Tooltip content={tooltip ? name ?? undefined : undefined}><ShadAvatar
       size={size === 'xl' ? 'lg' : size}
-      className={size === 'xl' ? 'size-14 data-[size=lg]:size-14 [&_[data-slot=avatar-fallback]]:text-lg' : undefined}
+      className={cn(size === 'xl' && 'size-14 data-[size=lg]:size-14 [&_[data-slot=avatar-fallback]]:text-lg', className)}
       role={decorative ? undefined : 'img'}
       aria-label={decorative ? undefined : (name ?? (me ? 'Eu' : 'Usuário'))}
       aria-hidden={decorative || undefined}
     >
       {src && <AvatarImage src={src} alt="" className="object-cover" />}
-      <AvatarFallback >{initials}</AvatarFallback>
+      <AvatarFallback className={fallbackClassName}>{icon ?? avatarInitials(name, me)}</AvatarFallback>
     </ShadAvatar></Tooltip>
   );
 }
 
+/**
+ * Iniciais do avatar, as mesmas em todas as telas: a primeira letra do primeiro e do último nome, em maiúsculas
+ * ("Maria da Silva" → "MS"; "Ana" → "A"); `me` mostra "EU" e, sem nome, "?".
+ */
 export function avatarInitials(name?: string | null, me?: boolean): string {
-  return me ? 'EU' : (name ?? '?').split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('');
+  if (me) return 'EU';
+  const parts = (name ?? '').trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return '?';
+  return `${parts[0][0]}${parts.length > 1 ? parts[parts.length - 1][0] : ''}`.toLocaleUpperCase('pt-BR');
 }
