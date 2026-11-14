@@ -126,7 +126,8 @@ test('F-18 usuários: convidar NOVO, reenviar convite, aceitar pelo e-mail, alte
   const ip = await inv.newPage();
   await ip.goto(link);
   await expect(ip.getByRole('heading', { name: new RegExp(`Bem-vindo\\(a\\) ao ${T.name}`) })).toBeVisible();
-  await ip.getByRole('checkbox', { name: 'Feminino' }).check();
+  // O gênero do usuário saiu do aceite do convite (11/2026).
+  await expect(ip.getByRole('checkbox', { name: 'Feminino', exact: true })).toHaveCount(0);
   await ip.locator('#password').fill(NEW_PW);
   await ip.locator('#confirm').fill(NEW_PW);
   await ip.getByRole('button', { name: 'Aceitar convite' }).click();

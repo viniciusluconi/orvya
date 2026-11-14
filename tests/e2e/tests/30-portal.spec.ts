@@ -47,7 +47,8 @@ test('F-23 cliente convidado acessa o portal e vê só os próprios processos, a
   await pp.locator('#name').fill(`Cliente Portal ${id}`);
   await pp.locator('#password').fill(NEW_PW);
   await pp.locator('#confirm').fill(NEW_PW);
-  await pp.getByRole('checkbox', { name: 'Feminino', exact: true }).check();
+  // O gênero do usuário saiu do aceite do convite (11/2026).
+  await expect(pp.getByRole('checkbox', { name: 'Feminino', exact: true })).toHaveCount(0);
   await pp.getByRole('button', { name: 'Aceitar convite' }).click();
   await pp.waitForURL(/\/portal/);
   await expect(pp.getByRole('heading', { name: 'Meus processos' })).toBeVisible();
