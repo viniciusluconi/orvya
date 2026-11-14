@@ -31,7 +31,7 @@ export default function SearchApiLayout() {
           ariaLabel="Seções das consultas judiciais"
           items={LINKS}
           value={active}
-          renderLink={(item, props) => <NavLink end to={BASE + (item.key ? `/${item.key}` : '')} {...props}>{item.label}</NavLink>}
+          renderLink={(item, props, content) => <NavLink end to={BASE + (item.key ? `/${item.key}` : '')} {...props}>{content}</NavLink>}
         />
       </div>
       <div className="stack">

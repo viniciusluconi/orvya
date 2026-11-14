@@ -1,7 +1,7 @@
 import { NavigationMenu, NavigationMenuItem, NavigationMenuLink, NavigationMenuList } from '@orvya/ui/shadcn/navigation-menu';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@orvya/ui/shadcn/collapsible';
-import { ChevronDownIcon } from '@orvya/ui/icons';
-import { useId, type HTMLAttributes, type ReactNode } from 'react';
+import { ChevronDownIcon, SymbolIcon, type SemanticIconName } from '@orvya/ui/icons';
+import { Children, Fragment, isValidElement, useId, useLayoutEffect, useRef, useState, type HTMLAttributes, type ReactNode } from 'react';
 import { StatusDot, type StatusTone } from './Chips';
 import { IconButton } from './Button';
 import { RouteLink } from './RouteLink';
@@ -36,28 +36,34 @@ export interface TabItem<K extends string = string> {
   group?: string;
 }
 
-/** Conteúdo padrão de uma aba: ícone, rótulo, contador e situação. */
-function TabContent<K extends string>({ item }: { item: TabItem<K> }) {
+/**
+ * Conteúdo padrão de uma aba (`Tabs` e `SecondarySidebar`): ícone, rótulo, contador e situação. O contador é visual: o
+ * nome da aba continua o rótulo (e a situação, que tem nome próprio), igual no aplicativo e no Super Admin.
+ */
+export function TabContent<K extends string>({ item }: { item: TabItem<K> }) {
   return (
     <>
       {item.icon && <span aria-hidden className="flex shrink-0 [&_:is(svg,[data-symbol])]:size-4.5">{item.icon}</span>}
       {item.label}
-      {item.count !== undefined && <span data-slot="tab-count" className="rounded-full bg-muted px-2 py-0.5 text-xs font-normal tabular-nums text-foreground">{item.count.toLocaleString('pt-BR')}</span>}
+      {item.count !== undefined && <span data-slot="tab-count" aria-hidden className="rounded-full bg-muted px-2 py-0.5 text-xs font-normal tabular-nums text-foreground">{item.count.toLocaleString('pt-BR')}</span>}
       {item.status && <StatusDot tone={item.status.tone} label={item.status.label} />}
       {item.badge}
     </>
   );
 }
 
+/** Link de rota de uma aba ou item do menu secundário; `content` é o conteúdo padrão (`TabContent`) do item. */
+export type TabLinkRenderer<K extends string> = (item: TabItem<K>, props: { className: string; 'aria-current'?: 'page' }, content: ReactNode) => ReactNode;
+
 /**
  * Abas do shadcn com ativação manual: setas, Home e End movem o foco; clique, Enter ou Espaço abrem o painel.
- * Com `renderLink` (ou itens com `to`), as abas viram links de rota dentro de uma navegação com a mesma aparência.
+ * Com `renderLink` (ou itens com `to`), as abas viram links de rota dentro de uma navegação com a mesma aparência; o
+ * link recebe o conteúdo padrão da aba (`content`), com contador e situação.
  */
 export function Tabs<K extends string>({
   items,
   value,
   onChange,
-  small: _small,
   ariaLabel,
   idPrefix,
   renderLink: customLink,
@@ -68,16 +74,15 @@ export function Tabs<K extends string>({
   value: K;
   onChange?: (k: K) => void;
   idPrefix?: string;
-  renderLink?: (item: TabItem<K>, props: { className: string; 'aria-current'?: 'page' }) => ReactNode;
-  small?: boolean;
+  renderLink?: TabLinkRenderer<K>;
   ariaLabel?: string;
   variant?: 'default' | 'line';
   className?: string;
 }) {
   const visible = items.filter((item) => !item.hidden);
-  const renderLink = customLink ?? (visible.some((item) => item.to)
-    ? (item: TabItem<K>, props: { className: string; 'aria-current'?: 'page' }) => (
-      <RouteLink to={item.to ?? '#'} {...props} className="inline-flex items-center gap-2 no-underline"><TabContent item={item} /></RouteLink>
+  const renderLink: TabLinkRenderer<K> | undefined = customLink ?? (visible.some((item) => item.to)
+    ? (item, props, content) => (
+      <RouteLink to={item.to ?? '#'} {...props} className="inline-flex items-center gap-2 no-underline">{content}</RouteLink>
     )
     : undefined);
   if (renderLink) {
@@ -88,7 +93,7 @@ export function Tabs<K extends string>({
             // Abas não encolhem nem quebram linha: com muitas abas, a barra rola na horizontal.
             <NavigationMenuItem key={item.key} className="shrink-0">
               <NavigationMenuLink asChild active={value === item.key} className={cn('whitespace-nowrap', variant === 'line' && 'relative h-9 rounded-none px-2.5 py-2 hover:bg-transparent focus:bg-transparent aria-[current=page]:bg-transparent aria-[current=page]:hover:bg-transparent aria-[current=page]:focus:bg-transparent after:absolute after:inset-x-0 after:bottom-0 after:h-1 after:bg-primary-action after:opacity-0 after:transition-opacity aria-[current=page]:after:opacity-100')}>
-                {renderLink(item, { className: '', 'aria-current': value === item.key ? 'page' : undefined })}
+                {renderLink(item, { className: '', 'aria-current': value === item.key ? 'page' : undefined }, <TabContent item={item} />)}
               </NavigationMenuLink>
             </NavigationMenuItem>
           ))}
@@ -124,14 +129,23 @@ export function TabPanel({ idPrefix, value, children }: { idPrefix: string; valu
   );
 }
 
+/** Filhos que aparecem de fato (sem vazios), abrindo fragmentos: um rodapé só com ações ocultas não ocupa espaço. */
+function visibleNodes(node: ReactNode): ReactNode[] {
+  return Children.toArray(node).flatMap((child) => (isValidElement<{ children?: ReactNode }>(child) && child.type === Fragment ? visibleNodes(child.props.children) : [child]));
+}
+
 /**
  * Card do shadcn. A raiz continua `<section>` (os testes E2E localizam cards assim), nomeada pelo título (região
  * acessível); cabeçalho, conteúdo e rodapé usam as primitivas. `flush` tira o respiro lateral do conteúdo para listas
- * e linhas de chave e valor que vão de borda a borda.
+ * e linhas de chave e valor que vão de borda a borda. `rows` é o cartão de dados (situação ou configuração de uma
+ * integração, fonte ou serviço): as linhas de chave e valor com divisória, de borda a borda, e o conteúdo (`children`)
+ * acima delas, para os avisos que pedem ação. O rodapé (`footer`, as ações) só aparece quando tem algo visível.
  */
-export function Card({ title, icon, action, meta, children, compact, flush, className, wrapperClassName, id, footer }: {
+export function Card({ title, icon, action, meta, children, compact, flush, rows, className, wrapperClassName, id, footer }: {
   title?: ReactNode; icon?: ReactNode; action?: ReactNode; meta?: ReactNode;
-  children?: ReactNode; variant?: 'shadow' | 'gray'; compact?: boolean; flush?: boolean;
+  children?: ReactNode; compact?: boolean; flush?: boolean;
+  /** Linhas de chave e valor do cartão de dados (`DescriptionList` em linha, com divisória). */
+  rows?: [ReactNode, ReactNode][];
   /** Classes da superfície do cartão. */
   className?: string;
   /** Classes da `<section>` externa, para posicionar o cartão num grid (ex.: `xl:col-span-2`). */
@@ -139,6 +153,8 @@ export function Card({ title, icon, action, meta, children, compact, flush, clas
   id?: string; footer?: ReactNode;
 }) {
   const titleId = useId();
+  const notices = rows ? visibleNodes(children) : [];
+  const actions = visibleNodes(footer);
   return (
     <section id={id} className={cn('min-w-0', wrapperClassName)} aria-labelledby={title ? titleId : undefined}>
       <CardRoot size={compact ? 'sm' : 'default'} className={className}>
@@ -147,8 +163,13 @@ export function Card({ title, icon, action, meta, children, compact, flush, clas
           {meta && <CardDescription className="order-last basis-full">{meta}</CardDescription>}
           {action && <CardAction className="ml-auto flex max-w-full flex-wrap items-center gap-2">{action}</CardAction>}
         </CardHeader>}
-        {children !== undefined && children !== null && <CardContent className={cn(flush && 'px-0')}>{children}</CardContent>}
-        {footer && <CardFooter>{footer}</CardFooter>}
+        {rows ? (
+          <CardContent className="px-0">
+            {notices.length > 0 && <div data-slot="card-notices" className="space-y-3 px-(--card-spacing) pb-4">{notices}</div>}
+            <DescriptionList inline divided items={rows} />
+          </CardContent>
+        ) : children !== undefined && children !== null && <CardContent className={cn(flush && 'px-0')}>{children}</CardContent>}
+        {actions.length > 0 && <CardFooter className="flex-wrap gap-2">{actions}</CardFooter>}
       </CardRoot>
     </section>
   );
@@ -165,9 +186,24 @@ export const KPI_TONE_TEXT: Record<KpiTone, string> = {
   danger: 'text-destructive',
 };
 
+/** Tom da barra de participação de cada indicador (a escala de status da `ProgressBar`). */
+const KPI_TONE_BAR: Record<KpiTone, 'primary' | 'success' | 'warning' | 'danger'> = {
+  default: 'primary',
+  accent: 'primary',
+  success: 'success',
+  warning: 'warning',
+  danger: 'danger',
+};
+
+/** Superfície clicável do indicador (link ou botão): o cartão inteiro reage ao hover e mostra o foco do teclado. */
+const KPI_ACTION = 'block h-full w-full min-w-0 rounded-lg text-left text-foreground no-underline outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-60 [&>[data-slot=card]]:transition-shadow hover:not-disabled:[&>[data-slot=card]]:ring-ink-neutral/20';
+
 /**
- * Indicador: card compacto com rótulo, valor em destaque (font-heading) e detalhe. Com `to`, o card inteiro leva à listagem
- * já filtrada pelo indicador (seta à direita do rótulo).
+ * Indicador único do aplicativo e do Super Admin: cartão compacto com rótulo, valor em destaque (font-heading, no tom do
+ * indicador) e detalhe. `share` acrescenta a barra da participação no total, no mesmo tom; `help` põe o ⓘ com a
+ * explicação, fora do link (o HTML não aceita botão dentro de link). Com `to`, o cartão inteiro leva à listagem já
+ * filtrada; com `onClick`, abre o detalhe na própria tela (seta à direita do rótulo nos dois casos). `srLabel` é o texto
+ * lido no lugar do conteúdo visual (ex.: "Saldo: 2 contas, valor oculto" quando os valores estão escondidos).
  */
 export function Kpi({
   label,
@@ -177,6 +213,11 @@ export function Kpi({
   icon,
   loading,
   to,
+  onClick,
+  disabled,
+  help,
+  share,
+  srLabel,
 }: {
   label: string;
   value: ReactNode;
@@ -187,34 +228,59 @@ export function Kpi({
   icon?: ReactNode;
   loading?: boolean;
   to?: string;
+  /** Ação do cartão inteiro na própria tela (no lugar de `to`). */
+  onClick?: () => void;
+  /** Com `onClick`: indicador sem ação (ex.: nada no grupo). */
+  disabled?: boolean;
+  /** Explicação do indicador, no ⓘ ao lado do rótulo. */
+  help?: string;
+  /** Participação no total, de 0 a 1: barra abaixo do valor. */
+  share?: number;
+  /** Texto lido por tecnologia assistiva no lugar do conteúdo visual. */
+  srLabel?: string;
 }) {
+  const action = !!to || !!onClick;
+  const hidden = srLabel ? true : undefined;
   const body = (
     <CardHeader className="gap-1">
+      {srLabel && <span className="sr-only">{srLabel}</span>}
       {/* `min-w-0`: item da grade do cabeçalho; sem ele o rótulo longo estica a coluna e é cortado pela borda do cartão
           em vez de ganhar reticências (cartões estreitos no tablet e no desktop com quatro por linha). */}
-      <CardDescription className="flex min-w-0 items-center justify-between gap-2">
+      <CardDescription aria-hidden={hidden} className={cn('flex min-w-0 items-center justify-between gap-2', help && 'pr-7')}>
         <span className="min-w-0 truncate" title={label}>{label}</span>
-        {to && <ChevronRightIcon aria-hidden className="size-4.5 shrink-0" />}
+        {action && <ChevronRightIcon aria-hidden className="size-4.5 shrink-0" />}
       </CardDescription>
       {loading ? (
         <SkeletonBlock className="h-7 w-24" />
       ) : (
-        <div data-slot="kpi-value" className={cn('flex min-w-0 items-center justify-between gap-3 font-heading text-xl font-semibold tabular-nums', KPI_TONE_TEXT[tone])}>
+        <div data-slot="kpi-value" aria-hidden={hidden} className={cn('flex min-w-0 items-center justify-between gap-3 font-heading text-xl font-semibold tabular-nums', KPI_TONE_TEXT[tone])}>
           <span className="min-w-0 [overflow-wrap:anywhere]">{value}</span>
           {icon && <span aria-hidden className="flex shrink-0 [&_:is(svg,[data-symbol])]:size-6">{icon}</span>}
         </div>
       )}
-      {hint && !loading && <p data-slot="kpi-hint" className="m-0 text-xs text-muted-foreground">{hint}</p>}
+      {hint && !loading && <p data-slot="kpi-hint" aria-hidden={hidden} className="m-0 text-xs text-muted-foreground">{hint}</p>}
+      {share !== undefined && (
+        <div data-slot="kpi-share" aria-hidden={hidden} className="mt-2">
+          <ProgressBar value={loading ? 0 : share * 100} label={label} tone={KPI_TONE_BAR[tone]} className="h-1.5 flex-none" />
+        </div>
+      )}
     </CardHeader>
   );
-  if (to) {
-    return (
-      <RouteLink to={to} data-slot="kpi" className="block min-w-0 rounded-lg text-foreground no-underline outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&>[data-slot=card]]:transition-shadow hover:[&>[data-slot=card]]:ring-ink-neutral/20">
-        <CardRoot size="sm" className="h-full">{body}</CardRoot>
-      </RouteLink>
-    );
-  }
-  return <CardRoot size="sm" data-kpi="">{body}</CardRoot>;
+  const card = <CardRoot size="sm" data-kpi="" className="h-full">{body}</CardRoot>;
+  const surface = to ? (
+    <RouteLink to={to} data-slot="kpi" className={KPI_ACTION}>{card}</RouteLink>
+  ) : onClick ? (
+    <button type="button" data-slot="kpi" disabled={disabled} className={KPI_ACTION} onClick={onClick}>{card}</button>
+  ) : card;
+  if (!help) return surface;
+  return (
+    <div data-slot="kpi-help" className="relative min-w-0">
+      {surface}
+      <IconButton label={help} size="icon-xs" className="absolute top-2.5 right-2.5 text-muted-foreground hover:bg-transparent dark:hover:bg-transparent">
+        <InfoIcon />
+      </IconButton>
+    </div>
+  );
 }
 
 /** Linha de indicadores; com `label`, vira uma região nomeada (ex.: "Indicadores"). */
@@ -778,6 +844,118 @@ export function Pagination({
         </PaginationContent>
       </div>
     </PaginationRoot>
+  );
+}
+
+/**
+ * Seção dos formulários longos (cadastros de contato e de processo, envelope do ODSign, dados de cobrança do checkout):
+ * título em font-heading com o ícone em fundo cinza, sobre a divisória, e os campos abaixo. `collapsible` é o accordion
+ * das seções opcionais, recolhido ao abrir o formulário (ou aberto, com `defaultOpen`), com o cabeçalho como gatilho
+ * dentro do título (`h2 > button`). `keepMounted` mantém os campos montados, ocultos, para preservarem o valor e o
+ * controle de rascunho; `invalid` abre a seção enquanto houver erro nela (ex.: erros do servidor) e `revealInvalid`, que
+ * muda a cada tentativa de salvar (ex.: `submitCount`), abre a seção montada que tiver campo inválido.
+ */
+export function FormSection({
+  title,
+  icon,
+  description,
+  required,
+  children,
+  collapsible,
+  defaultOpen = false,
+  open: openProp,
+  onOpenChange,
+  keepMounted,
+  invalid,
+  revealInvalid,
+  className,
+}: {
+  title: string;
+  icon?: SemanticIconName;
+  /** Texto de apoio abaixo do título. */
+  description?: ReactNode;
+  /** Seção obrigatória: "*" vermelho ao lado do título. */
+  required?: boolean;
+  children: ReactNode;
+  collapsible?: boolean;
+  defaultOpen?: boolean;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  keepMounted?: boolean;
+  invalid?: boolean;
+  revealInvalid?: unknown;
+  className?: string;
+}) {
+  const titleId = useId();
+  const descriptionId = useId();
+  const content = useRef<HTMLDivElement>(null);
+  const [own, setOwn] = useState(defaultOpen || !!invalid);
+  // Erro novo na seção recolhida: abre no mesmo render, para o campo aparecer e entrar no resumo de erros.
+  const [seenInvalid, setSeenInvalid] = useState(!!invalid);
+  if (!!invalid !== seenInvalid) {
+    setSeenInvalid(!!invalid);
+    if (invalid) setOwn(true);
+  }
+  const open = openProp ?? own;
+  const change = (next: boolean) => {
+    setOwn(next);
+    onOpenChange?.(next);
+  };
+  useLayoutEffect(() => {
+    if (collapsible && content.current?.querySelector('[aria-invalid="true"]')) change(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [revealInvalid]);
+  const heading = (
+    <>
+      {icon && (
+        <span aria-hidden className="inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+          <SymbolIcon name={icon} size="sm" />
+        </span>
+      )}
+      <span className="min-w-0 flex-1">
+        {title}
+        {required && <span className="ml-0.5 text-destructive" aria-hidden>*</span>}
+      </span>
+    </>
+  );
+  const titleClass = 'm-0 flex min-w-0 items-center gap-2.5 font-heading text-base font-semibold text-foreground';
+  const describe = description && <p id={descriptionId} className="m-0 mt-1 text-sm text-muted-foreground">{description}</p>;
+  if (!collapsible) {
+    return (
+      <section data-slot="form-section" aria-labelledby={titleId} className={cn('flex min-w-0 flex-col gap-4', className)}>
+        <div className="border-b border-border pb-2">
+          <h2 id={titleId} className={titleClass}>{heading}</h2>
+          {describe}
+        </div>
+        {children}
+      </section>
+    );
+  }
+  return (
+    <Collapsible asChild open={open} onOpenChange={change}>
+      <section data-slot="form-section" aria-labelledby={titleId} className={cn('flex min-w-0 flex-col gap-4', className)}>
+        <div className="border-b border-border pb-2">
+          <h2 id={titleId} className="m-0">
+            <CollapsibleTrigger
+              aria-describedby={description ? descriptionId : undefined}
+              className={cn(titleClass, 'group/section w-full rounded-md text-left outline-none')}
+            >
+              {heading}
+              <ChevronDownIcon size="sm" aria-hidden className="shrink-0 text-muted-foreground transition-transform group-hover/section:text-foreground group-data-[state=open]/section:rotate-180 motion-reduce:transition-none" />
+            </CollapsibleTrigger>
+          </h2>
+          {describe}
+        </div>
+        <CollapsibleContent
+          ref={content}
+          forceMount={keepMounted ? true : undefined}
+          hidden={keepMounted ? !open : undefined}
+          className="flex min-w-0 flex-col gap-4"
+        >
+          {children}
+        </CollapsibleContent>
+      </section>
+    </Collapsible>
   );
 }
 

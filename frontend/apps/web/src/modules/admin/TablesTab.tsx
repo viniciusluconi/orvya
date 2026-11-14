@@ -17,7 +17,7 @@ export default function TablesTab() {
   const params = useParams();
   const type = ACTIVITY_TITLE_TYPES.find((kind) => SLUGS[kind] === params['*']) ?? 'EVENT';
   return (
-    <SecondarySidebar<ActivityTitleType> value={type} renderLink={(item, props) => <Link to={`/app/config/tables/${SLUGS[item.key]}`} {...props}>{item.label}{item.badge}</Link>} ariaLabel="Tabelas de títulos"
+    <SecondarySidebar<ActivityTitleType> value={type} renderLink={(item, props, content) => <Link to={`/app/config/tables/${SLUGS[item.key]}`} {...props}>{content}</Link>} ariaLabel="Tabelas de títulos"
       items={ACTIVITY_TITLE_TYPES.map((key) => ({ key, label: LABELS[key] }))}>
       <TitleItemsTable key={type} type={type} />
     </SecondarySidebar>

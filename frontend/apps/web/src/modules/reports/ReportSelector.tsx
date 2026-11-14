@@ -10,7 +10,7 @@ export function ReportSelector({ type, reports, children }: { type: ReportType; 
       value={type}
       items={items}
       ariaLabel="Tipos de relatório"
-      renderLink={(item, props) => <Link to={`?tab=${item.key}`} {...props}>{item.label}</Link>}
+      renderLink={(item, props, content) => <Link to={`?tab=${item.key}`} {...props}>{content}</Link>}
     >
       {children}
     </SecondarySidebar>

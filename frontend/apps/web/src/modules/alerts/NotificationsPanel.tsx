@@ -172,12 +172,11 @@ export function NotificationsPanel({ open, onClose, tab, onTab, anchor, onHearin
         role="dialog"
         aria-modal="false"
         aria-label="Notificações"
-        className="pointer-events-auto flex h-full min-h-0 flex-col border-l border-border bg-background shadow-[-8px_0_24px_-12px_rgb(0_0_0/0.18)]"
+        className="pointer-events-auto flex h-full min-h-0 flex-col border-l border-border bg-background"
       >
         <div className="flex items-center gap-1 border-b border-border pr-2">
           <Tabs<NotificationsTab>
             idPrefix={NOTIFICATIONS_PANEL_ID}
-            small
             ariaLabel="Notificações"
             value={tab}
             onChange={onTab}

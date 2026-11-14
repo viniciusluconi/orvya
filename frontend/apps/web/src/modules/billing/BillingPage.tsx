@@ -78,7 +78,7 @@ function BillingPage({ embedded }: { embedded: boolean }) {
         />
       ) : (
         <>
-          <Tabs items={TABS} value={tab} renderLink={(item, props) => <Link to={`/app/financial/honoraries/${item.key}`} {...props}>{item.label}{item.badge}</Link>} ariaLabel="Honorários" />
+          <Tabs items={TABS} value={tab} renderLink={(item, props, content) => <Link to={`/app/financial/honoraries/${item.key}`} {...props}>{content}</Link>} ariaLabel="Honorários" />
           <div className="stack" style={{ marginTop: 'var(--space-6)' }}>
             {tab === 'honoraries' && <HonorariesTab summary={s} />}
             {tab === 'expenses' && <ExpensesTab summary={s} />}

@@ -282,7 +282,7 @@ export default function KanbanPage() {
       {!!boards.data?.length && (
         <div className="flex flex-col items-stretch gap-0 border-b border-border md:flex-row md:items-center md:gap-3 [&>button]:shrink-0 [&>button]:self-start [&>button]:max-md:mb-2 md:[&>button]:self-auto">
           <div className="min-w-0 flex-1 overflow-x-auto pt-1 [&_[data-slot=tabs-list]]:border-b-0">
-            <Tabs idPrefix="tabs-kanbanpage-1" small ariaLabel="Quadros CRM" value={board?.id ?? ''} onChange={selectBoard} items={boards.data.map((b) => ({ key: b.id, label: b.name }))} />
+            <Tabs idPrefix="tabs-kanbanpage-1" ariaLabel="Quadros CRM" value={board?.id ?? ''} onChange={selectBoard} items={boards.data.map((b) => ({ key: b.id, label: b.name }))} />
           </div>
           {writable && <Button variant="link" size="sm" icon={<Icon name="add" />} onClick={() => setModal({})} className="text-left whitespace-normal">Novo quadro CRM</Button>}
         </div>

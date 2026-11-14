@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Button, EmptyState, Field, Icon, PageHeader, SecondarySidebar, Select, Skeleton, StatusDot, type StatusTone, type TabItem } from '@orvya/ui';
+import { Button, EmptyState, Field, Icon, PageHeader, SecondarySidebar, Select, Skeleton, type StatusTone, type TabItem } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api } from '@/lib/api';
 import { useMe, usePerms } from '@/lib/auth';
@@ -110,12 +110,12 @@ export default function IntegrationsPage() {
     agenda: null,
     google: google ? { tone: 'success', label: 'Conectada' } : null,
   };
-  const dot = (key: Item) => { const s = status[key]; return s ? <StatusDot tone={s.tone} label={s.label} className="ml-auto" /> : undefined; };
+  // A situação de cada conexão ao lado do nome: a mesma bolinha das abas (`status`), com o texto para leitores de tela.
   const items: TabItem<Item>[] = [
-    { key: 'odsign', label: 'ODSign', group: OFFICE, hidden: !odsignEnabled, badge: dot('odsign') },
-    { key: 'cobrancas', label: 'Cobranças', group: OFFICE, hidden: !canFinance, badge: dot('cobrancas') },
+    { key: 'odsign', label: 'ODSign', group: OFFICE, hidden: !odsignEnabled, status: status.odsign },
+    { key: 'cobrancas', label: 'Cobranças', group: OFFICE, hidden: !canFinance, status: status.cobrancas },
     { key: 'agenda', label: 'Agenda no calendário', group: PERSONAL },
-    { key: 'google', label: 'Conta Google', group: PERSONAL, hidden: !showGoogle, badge: dot('google') },
+    { key: 'google', label: 'Conta Google', group: PERSONAL, hidden: !showGoogle, status: status.google },
   ];
   const visible = items.filter((entry) => !entry.hidden);
   const active = visible.find((entry) => entry.key === item)?.key ?? visible[0].key;
@@ -128,7 +128,7 @@ export default function IntegrationsPage() {
         ariaLabel="Integrações"
         items={items}
         value={active}
-        renderLink={(entry, props) => <Link to={`/app/integrations/${entry.key}`} {...props}>{entry.label}{entry.badge}</Link>}
+        renderLink={(entry, props, content) => <Link to={`/app/integrations/${entry.key}`} {...props}>{content}</Link>}
       >
         {active === 'odsign' && (
           <Panel title="ODSign (assinatura eletrônica)" description="Envie documentos para assinatura com todas as formas de envio e de autenticação do ODSign, acompanhe cada destinatário, baixe o documento assinado e vincule os envelopes aos contatos e processos. Vale para toda a equipe.">

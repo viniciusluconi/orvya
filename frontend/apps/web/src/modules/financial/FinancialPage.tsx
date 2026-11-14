@@ -67,7 +67,7 @@ export default function FinancialPage() {
           </Banner>
         </div>
       )}
-      <Tabs items={tabs} value={tab} renderLink={(item, props) => <Link to={`/app/financial/${item.key}`} {...props}>{item.label}{item.badge}</Link>} ariaLabel="Financeiro" />
+      <Tabs items={tabs} value={tab} renderLink={(item, props, content) => <Link to={`/app/financial/${item.key}`} {...props}>{content}</Link>} ariaLabel="Financeiro" />
       <div style={{ marginTop: 'var(--space-6)' }}>
         <Suspense fallback={<Spinner />}>
           {tab === 'entries' && <EntriesTab />}

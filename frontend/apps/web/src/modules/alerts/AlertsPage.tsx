@@ -85,7 +85,6 @@ export default function AlertsPage() {
       />
       <div className="mb-4 overflow-x-auto">
         <Tabs<TabKey> idPrefix="tabs-alertspage-1"
-          small
           ariaLabel="Categorias de notificações"
           value={tab}
           onChange={setTab}

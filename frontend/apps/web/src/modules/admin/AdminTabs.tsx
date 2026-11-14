@@ -48,9 +48,9 @@ export function AdminTabs({ active }: { active: AdminTabKey }) {
       <div className="mb-5 overflow-x-auto">
         <Tabs<AdminTabKey>
           value={active}
-          renderLink={(item, props) => (
+          renderLink={(item, props, content) => (
             <Link {...props} to={ADMIN_TAB_LINKS[item.key] ?? `/app/config/${item.key}`}>
-              {item.label}
+              {content}
             </Link>
           )}
           items={items}

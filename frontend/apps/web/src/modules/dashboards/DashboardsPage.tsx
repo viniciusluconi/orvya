@@ -51,7 +51,7 @@ export default function DashboardsPage() {
       <PageHeader title="Business Intelligence" actions={<PageActionLink to="/app/dashboards/activities" icon="chart_area">Análise de atividades</PageActionLink>} />
       <div className="stack-sm">
         <Tabs<Tab>
-          value={tab as Tab} renderLink={(item, props) => <Link to={`/app/dashboards/${item.key}`} {...props}>{item.label}{item.badge}</Link>}
+          value={tab as Tab} renderLink={(item, props, content) => <Link to={`/app/dashboards/${item.key}`} {...props}>{content}</Link>}
           items={[
             { key: 'overview', label: 'Visão geral' },
             { key: 'strategic', label: 'Gestão estratégica' },

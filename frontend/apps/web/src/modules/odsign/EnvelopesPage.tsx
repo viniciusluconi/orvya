@@ -108,12 +108,11 @@ export default function EnvelopesPage() {
     contactId: contact?.id ?? '', contactLabel: contact?.label ?? '', matterId: matter?.id ?? '', matterLabel: matter?.label ?? '',
   };
   const folderLabel = FOLDERS.find((f) => f.key === folder)!.label;
+  // O contador das pastas é o mesmo das abas e dos itens do menu secundário (`count`).
   const items: TabItem<Folder>[] = FOLDERS.map((f) => ({
     key: f.key,
     label: f.label,
-    badge: ['action', 'drafts', 'expiring'].includes(f.key) && counts.data?.[f.key]
-      ? <span className="ml-auto rounded-full bg-muted px-2 py-0.5 text-xs tabular-nums text-foreground">{counts.data[f.key]}</span>
-      : undefined,
+    count: ['action', 'drafts', 'expiring'].includes(f.key) && counts.data?.[f.key] ? counts.data[f.key] : undefined,
   }));
 
   if (connection.isLoading) return <Spinner />;
