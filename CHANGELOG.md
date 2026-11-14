@@ -1,5 +1,40 @@
 # Histórico de versões
 
+## [1.2.4] — 14/11/2026
+
+### Notas da revisão
+
+A versão 1.2.4 corrige a integração do Asaas da plataforma e padroniza telas do app e do Super Admin. Com ASAAS_API_URL vazia, o ambiente vem do prefixo da chave. Chave e URL de ambientes diferentes são recusadas com ASAAS_ENV_MISMATCH, visível no teste de conexão. Eventos fora da lista assinada são ignorados sem criar fatura. A contratação e a fatura avulsa criam novo cliente quando o gravado é de outro ambiente ou, na contratação, foi removido no Asaas.
+
+Avatares, indicadores do Financeiro e das Cobranças, cabeçalhos de processo e atendimento, seções de formulários e contadores das abas passam a seguir o mesmo padrão.
+
+Não há migrações nem configurações novas. Antes de publicar, confira se ASAAS_API_KEY e ASAAS_API_URL são do mesmo ambiente.
+
+### Alterações realizadas
+
+- Correção do ambiente da chave do Asaas definida no servidor: com ASAAS_API_URL vazia, o ambiente passa a vir do prefixo da chave, em vez de as requisições irem para um endereço vazio
+- Recusa da chave do servidor quando ela não é do mesmo ambiente de ASAAS_API_URL, com o erro ASAAS_ENV_MISMATCH antes de qualquer chamada ao Asaas, sem expor a chave e visível no teste de conexão do Super Admin
+- Correção do webhook do Asaas da plataforma: eventos fora da lista assinada passam a ser ignorados sem efeito, sem criar fatura pendente
+- Criação de novo cliente no Asaas na contratação, na reativação e na fatura avulsa do Super Admin quando o cliente gravado é de outro ambiente (simulado × real), em vez de travar com "Registro não encontrado"
+- Criação de novo cliente na contratação quando o cliente gravado foi removido no Asaas, mantendo visíveis os demais erros do Asaas para quem contrata
+- Resposta 400 (evento inválido) para eventos do webhook com identificador ou tipo que não são texto, em vez de erro interno 500
+- Unificação do avatar no app, no Super Admin e no site, com as mesmas iniciais (primeiro e último nome) em todas as telas e o ícone de grupo para atividades de equipe
+- Padronização dos totais de Financeiro › Lançamentos, da Área de trabalho e do resumo de Cobranças com o mesmo indicador, que mostra valor, detalhe, participação no total e cor conforme a situação
+- Resumo de Cobranças com valor líquido, clientes e cobranças no próprio indicador, que abre a lista da situação e fica desativado quando não há cobranças
+- Padronização dos cartões de situação nas telas do Super Admin (Integrações, Sistema, VPS e API de busca) com o cartão em linhas e rodapé
+- Cabeçalho padrão nas telas de detalhe de processo e de atendimento, com selos de situação ao lado do título e o cliente principal no subtítulo
+- Padronização das seções dos formulários de contato, processo e envelope do ODSign, com seções opcionais recolhíveis que abrem sozinhas quando há campo inválido ao salvar
+- Visualização do cadastro do contato com as mesmas seções do formulário e rótulos sem caixa alta
+- Padronização dos contadores das abas de contato e de processo e da situação das conexões no menu da página de Integrações
+- Padronização dos selos nas telas de plano e seção de endereço de cobrança recolhível no checkout
+- Ações em texto, como "Usar CNPJ" e "Usar CPF" no cadastro de contato, passam a usar o botão em formato de link do padrão visual
+- Inclusão do plural "Registros" no filtro de tipos da agenda
+- Botão Cancelar do cadastro completo de processo sempre com contorno
+- Remoção da sombra lateral do painel de notificações e da opção de abas pequenas, que não tinha efeito
+- Painel de variáveis dos editores de modelos de documento sem o fundo cinza
+- Inclusão de testes automatizados da integração Asaas da plataforma e atualização da documentação do módulo com o registro da revisão
+- Ajustes internos de tipos do site e do teste de login com Google
+
 ## [1.2.3] — 14/11/2026
 
 ### Notas da revisão
