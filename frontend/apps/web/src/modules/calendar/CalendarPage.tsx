@@ -290,7 +290,7 @@ export default function CalendarPage() {
 }
 
 const ROLES = ['RESPONSIBLE', 'PARTICIPANT', 'CREATOR'];
-const TYPE_PLURAL: Record<ActivityType, string> = { TASK: 'Tarefas', EVENT: 'Eventos', DEADLINE: 'Prazos', HEARING: 'Audiências' };
+const TYPE_PLURAL: Record<ActivityType, string> = { TASK: 'Tarefas', EVENT: 'Eventos', DEADLINE: 'Prazos', HEARING: 'Audiências', RECORD: 'Registros' };
 const STATUS_OPTIONS = [{ value: 'OPEN', label: 'A concluir' }, { value: 'DONE', label: 'Concluídas' }, { value: 'CANCELED', label: 'Canceladas' }, { value: 'ALL', label: 'Todas' }];
 const STATUS_LABEL: Record<string, string> = Object.fromEntries(STATUS_OPTIONS.map((o) => [o.value, o.label]));
 
