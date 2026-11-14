@@ -191,7 +191,7 @@ export default function FeaturesPage() {
     {
       key: 'overrides', header: 'Exceções', align: 'right',
       render: (f) => f.control === 'flag'
-        ? <button type="button" className="text-sm text-primary-text hover:underline" onClick={() => setOverrides(f.key)}>{f.overrides.length} escritório(s)</button>
+        ? <Button variant="link" size="inline" onClick={() => setOverrides(f.key)}>{f.overrides.length} escritório(s)</Button>
         : <span className="text-muted-foreground">—</span>,
     },
   ];

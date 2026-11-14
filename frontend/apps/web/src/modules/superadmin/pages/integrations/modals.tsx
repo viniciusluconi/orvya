@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CHARGE_PROVIDER_LABEL, chargeEnvironmentLabel } from '@orvya/shared';
-import { Checkbox, DescriptionList, Disclosure, EmptyState, Field, FormModal, FormRow, Modal, Pagination, RadioGroup, Select, Skeleton, Table, TextInput, useToast, type Column, COLUMN_WIDTH } from '@orvya/ui';
+import { Button, Checkbox, DescriptionList, Disclosure, EmptyState, Field, FormModal, FormRow, Modal, Pagination, RadioGroup, Select, Skeleton, Table, TextInput, useToast, type Column, COLUMN_WIDTH } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { date, dateTime } from '@/lib/format';
 import { ErrorCard, TenantLink, type AdminPage } from '../../ui';
@@ -305,7 +305,7 @@ export function SmsModal({ current, onClose }: { current: Integrations['sms']; o
         htmlFor="sms-webhook-token"
         error={webhookOk ? null : 'Use ao menos 16 caracteres, sem espaços.'}
         hint={current.webhookTokenMasked ? `Atual: ${current.webhookTokenMasked}. Deixe em branco para manter.` : 'O SMS+ envia este token em Authorization: Bearer; copie-o antes de salvar.'}
-        labelExtra={<button type="button" className="text-xs text-primary-text hover:underline" onClick={() => setWebhookToken(randomWebhookToken())}>Gerar token</button>}
+        labelExtra={<Button variant="link" size="inline" className="text-xs" onClick={() => setWebhookToken(randomWebhookToken())}>Gerar token</Button>}
       >
         <TextInput id="sms-webhook-token" autoComplete="off" value={webhookToken} onChange={(e) => setWebhookToken(e.target.value)} invalid={!webhookOk} />
       </Field>

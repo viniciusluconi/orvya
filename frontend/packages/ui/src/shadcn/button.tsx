@@ -31,6 +31,9 @@ const buttonVariants = cva(
         xs: "h-7.75 gap-1 rounded-control-sm px-1.75 text-xs [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4",
         sm: "h-9 gap-1 px-2.5 text-sm [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4.5",
         lg: "h-10 gap-1 px-2.5 text-sm has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4.5",
+        // Ação em texto, na linha do conteúdo (ao lado do rótulo de um campo, numa frase, num cartão): sem a altura dos
+        // controles nem o respiro lateral, quebrando linha como o texto em volta. Use com a variante `link`.
+        inline: "h-auto gap-1 rounded-sm p-0 text-left whitespace-normal [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4.5",
         // Botões só com ícone: o glifo acompanha o botão (≈55–60%), mesmo quando o ícone traz size próprio.
         "icon-xs": "size-7.75 rounded-control-sm [&_:is(svg,[data-symbol])]:size-4.5",
         "icon-sm": "size-9 [&_:is(svg,[data-symbol])]:size-5",
