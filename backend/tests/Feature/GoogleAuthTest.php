@@ -7,6 +7,7 @@ use App\Core\Services\RateLimitService;
 use App\Core\Services\SettingsService;
 use App\Core\Support\Crypto;
 use App\Models\Membership;
+use App\Models\PendingSignup;
 use App\Models\Session;
 use App\Models\User;
 use App\Modules\Auth\GoogleAuthService;
@@ -515,7 +516,7 @@ class GoogleAuthTest extends TestCase
             $this->assertNull(User::admin()->where('email', $email)->first());
             $this->assertSame('55'.$phone, $this->ultimoSms()['to']);
             // O e-mail vem do Google e não pode ser trocado no reenvio.
-            \App\Models\PendingSignup::admin()->where('tokenHash', Crypto::sha256($r->json('token')))->update(['sentAt' => Carbon::now()->subSeconds(61)]);
+            PendingSignup::admin()->where('tokenHash', Crypto::sha256($r->json('token')))->update(['sentAt' => Carbon::now()->subSeconds(61)]);
             $agent->post('/auth/signup/resend', ['token' => $r->json('token'), 'email' => 'outro-'.self::uid().'@gmail.com'])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'email');
             $agent->post('/auth/signup/verify', ['token' => $r->json('token'), 'code' => $this->codigoSms()])->assertOk()->assertJsonPath('redirectTo', '/app/workspace');
             $user = User::admin()->where('email', $email)->firstOrFail();
