@@ -75,7 +75,7 @@ function TemplateEditor({ template, onClose }: { template: DocumentTemplate | nu
           </Field>
         </FormStack>
         <aside aria-label="Variáveis">
-          <Card title="Variáveis" icon={<Icon name="data_object" />} variant="gray" compact className="overflow-y-auto">
+          <Card title="Variáveis" icon={<Icon name="data_object" />} compact className="overflow-y-auto">
           <p className="muted">Posicione o cursor no texto e clique na variável para inseri-la. Ela será preenchida ao gerar o documento.</p>
           {vars.isLoading && <Spinner />}
           {(vars.data ?? []).map((g) => (

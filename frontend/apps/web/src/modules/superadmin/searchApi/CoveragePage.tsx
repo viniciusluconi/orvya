@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Banner, Card, DescriptionList, EmptyState, Pagination, SearchBox, Table, type Column, COLUMN_WIDTH } from '@orvya/ui';
+import { Banner, Card, EmptyState, Pagination, SearchBox, Table, type Column, COLUMN_WIDTH } from '@orvya/ui';
 import { BASE, QueryState, useData } from './common';
 type Metric = { value: number; sample: number } | null;
 type Court = {
@@ -97,16 +97,13 @@ export default function CoveragePage() {
               {w.message}
             </Banner>
           ))}
-          <Card title="Indicadores das buscas" flush>
-            <DescriptionList
-              inline
-              divided
-              items={Object.entries(d.indicators).map(([key, value]) => [
-                indicators[key] ?? key,
-                value ? `${value.value.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} · amostra ${value.sample.toLocaleString('pt-BR')}` : 'Sem medição',
-              ])}
-            />
-          </Card>
+          <Card
+            title="Indicadores das buscas"
+            rows={Object.entries(d.indicators).map(([key, value]) => [
+              indicators[key] ?? key,
+              value ? `${value.value.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} · amostra ${value.sample.toLocaleString('pt-BR')}` : 'Sem medição',
+            ])}
+          />
           <Card
             title="Matriz de capacidades"
             flush

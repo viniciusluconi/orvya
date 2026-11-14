@@ -2,16 +2,16 @@ import { useEffect, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { searchApiSourceUpdateSchema, type SearchApiSource } from '@orvya/shared';
-import { Badge, Button, Card, DescriptionList, EmptyState, Table, useConfirm, useToast, type Column, COLUMN_WIDTH } from '@orvya/ui';
+import { Badge, Button, Card, EmptyState, Table, useConfirm, useToast, type Column, COLUMN_WIDTH } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { useOperationToast, useSaPerms, type OperationTracking } from '../ui';
 import {
   API_BASE,
   KEY,
+  OfficialLink,
   QueryState,
   RemoveButton,
   SettingsForm,
-  StatusCard,
   TestButton,
   testRow,
   useData,
@@ -245,17 +245,17 @@ function SourceContent({ slug }: { slug: string }) {
     <QueryState query={q}>
       {q.data && (
         <>
-          <StatusCard
+          <Card
             title={source.title}
-            description={source.description}
-            link={{ href: source.docs, label: 'Documentação oficial' }}
+            meta={source.description}
+            action={<OfficialLink href={source.docs} label="Documentação oficial" />}
             rows={[
               ['Situação', <Badge key="s" tone={!q.data.configured ? 'warning' : q.data.enabled ? 'success' : 'neutral'}>{q.data.configured ? (q.data.enabled ? 'Ligada' : 'Desligada') : 'Não configurada'}</Badge>],
               ...(source.kind === 'DJEN' || source.kind === 'CNJ_DAILY_LIST' ? [] : [['Identificação', q.data.identity ?? q.data.secrets.apiKey?.masked] as [string, string | null | undefined]]),
               ['Último uso', when(q.data.lastUsedAt)],
               testRow(q.data.lastTest),
             ]}
-            actions={<>
+            footer={<>
               <TestButton path={`/sources/${source.kind}/test`} />
               {p.canWrite && ['DJEN', 'JUSBR'].includes(source.kind) && (
                 <Button variant="outline" loading={restart.isPending} onClick={async () => { if (await confirm({ title: `Reiniciar ${source.title}?`, message: 'O cliente será reiniciado; leituras em andamento podem ser interrompidas.', confirmLabel: 'Reiniciar' })) restart.mutate(); }}>
@@ -266,20 +266,17 @@ function SourceContent({ slug }: { slug: string }) {
             </>}
           />
           {source.kind === 'JUSBR' && (
-            <Card title="Uso agora" flush>
-              <DescriptionList
-                inline
-                divided
-                items={[
-                  ['Consultas hoje', (q.data.info?.usage.today ?? 0).toLocaleString('pt-BR')],
-                  ['Escritórios atendidos', (q.data.info?.usage.offices ?? 0).toLocaleString('pt-BR')],
-                  ['Intervalo global', q.data.usage ? `${(q.data.usage.intervalMs / 1000).toLocaleString('pt-BR')} s` : 'Sem consultas'],
-                  ['Consultas em andamento', q.data.usage?.inFlight ?? 0],
-                  ['Pausa até', when(q.data.usage?.pausedUntil)],
-                  ['Bloqueio por falhas até', when(q.data.usage?.circuitOpenUntil)],
-                ]}
-              />
-            </Card>
+            <Card
+              title="Uso agora"
+              rows={[
+                ['Consultas hoje', (q.data.info?.usage.today ?? 0).toLocaleString('pt-BR')],
+                ['Escritórios atendidos', (q.data.info?.usage.offices ?? 0).toLocaleString('pt-BR')],
+                ['Intervalo global', q.data.usage ? `${(q.data.usage.intervalMs / 1000).toLocaleString('pt-BR')} s` : 'Sem consultas'],
+                ['Consultas em andamento', q.data.usage?.inFlight ?? 0],
+                ['Pausa até', when(q.data.usage?.pausedUntil)],
+                ['Bloqueio por falhas até', when(q.data.usage?.circuitOpenUntil)],
+              ]}
+            />
           )}
           {source.kind !== 'DJEN' && (
             <Card title="Configuração">

@@ -84,7 +84,7 @@ export default function DocxTemplateEditor({ template, onClose }: { template: Do
         {variables.length > 0 && <Section title="Variáveis próprias"><FormStack><p className="muted">Dê um título a cada variável. Estes campos serão preenchidos ao gerar o documento.</p>{variables.map((v, i) => <Field key={v.name} label={variableToken(v.name)} htmlFor={`tpl-custom-${i}`} required error={errors[`customVariables.${i}.label`] || errors.customVariables}><TextInput id={`tpl-custom-${i}`} value={v.label} maxLength={80} onChange={e => setVariables(current => current.map((x, j) => j === i ? { ...x, label: e.target.value } : x))} /></Field>)}</FormStack></Section>}
       </FormStack>
       <aside aria-label="Variáveis disponíveis">
-        <Card title="Variáveis disponíveis" icon={<Icon name="data_object" />} variant="gray" compact className="overflow-y-auto">
+        <Card title="Variáveis disponíveis" icon={<Icon name="data_object" />} compact className="overflow-y-auto">
           <p className="muted">Clique para copiar e cole no Word ou no nome do arquivo. Para criar um campo próprio, escreva, por exemplo, {'${Valor_acordado}'} no Word.</p>
           {DOCUMENT_VARIABLE_GROUPS.map(g => <Section key={g.title} title={g.title}>{g.variables.map(v => <Button key={v.name} variant="link" size="sm" block title={v.hint || variableToken(v.name)} className="h-auto min-h-8 justify-start py-1 text-left whitespace-normal" onClick={() => copyText(variableToken(v.name), toast, 'Variável copiada.')}>{v.label}</Button>)}</Section>)}
         </Card>

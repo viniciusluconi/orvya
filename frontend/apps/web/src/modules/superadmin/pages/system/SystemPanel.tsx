@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge, Banner, Button, Card, CodeBlock, DescriptionList, Dropdown, Skeleton, useConfirm, useToast, type BadgeTone } from '@orvya/ui';
+import { Badge, Banner, Button, Card, CodeBlock, Dropdown, Skeleton, useConfirm, useToast, type BadgeTone } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { ChevronDown } from '@orvya/ui/icons';
 import { api, errorMessage } from '@/lib/api';
@@ -56,7 +56,7 @@ function ActiveRelease({ release, onFinished, onCancel, canWrite }: { release: R
       <p className="m-0">
         <strong>{r.previousVersion ?? '—'} → {r.version}</strong> · {r.statusLabel}
         {offline && <span className="text-warning"> · aplicativo reiniciando, aguardando voltar…</span>}
-        {r.status === 'PENDING' && canWrite && <button type="button" className="ml-2 text-primary-text underline-offset-2 hover:underline" onClick={onCancel}>Cancelar pedido</button>}
+        {r.status === 'PENDING' && canWrite && <Button variant="link" size="inline" className="ml-2" onClick={onCancel}>Cancelar pedido</Button>}
       </p>
       {r.log && <LogBox log={r.log} />}
     </div>
@@ -111,7 +111,6 @@ export function SystemCard() {
     <>
       <Card
         title="Sistema"
-        flush
         action={canWrite ? (
           <div className="flex flex-wrap items-center gap-2">
             <Dropdown
@@ -122,24 +121,20 @@ export function SystemCard() {
             <Button size="sm" disabled={!!d.active} onClick={() => setReleaseOpen(true)}>Alterar versão</Button>
           </div>
         ) : undefined}
-      >
-        {(!d.deployAgent || d.active) && (
-          <div className="space-y-3 border-b border-border p-5">
-            {!d.deployAgent && (
-              <Banner tone="warning" title="Agente de troca de versão não instalado">
-                No servidor, rode uma vez como root, na pasta da instalação: <code>sudo scripts/install-host-agents.sh</code>. Sem ele, os pedidos de versão ficam aguardando.
-              </Banner>
-            )}
-            {d.active && <ActiveRelease key={d.active.id} release={d.active} canWrite={canWrite} onFinished={refresh} onCancel={() => cancel.mutate(d.active!.id)} />}
-          </div>
-        )}
-        <DescriptionList inline divided items={[
+        rows={[
           ['Versão em execução', <strong key="v">{d.version.current}</strong>],
           ['Commit', d.version.gitSha ? <code key="c" className="text-xs">{d.version.gitSha}</code> : '—'],
           ['Ambiente', d.version.environment + (d.version.debug ? ' · depuração ligada' : '')],
           ['Laravel / PHP', `${d.version.laravel} / ${d.version.php}`],
           ['Servidor', <Link key="s" to={settingsPath('server')} className="text-primary-text">Detalhes da VPS</Link>],
-        ]} />
+        ]}
+      >
+        {!d.deployAgent && (
+          <Banner tone="warning" title="Agente de troca de versão não instalado">
+            No servidor, rode uma vez como root, na pasta da instalação: <code>sudo scripts/install-host-agents.sh</code>. Sem ele, os pedidos de versão ficam aguardando.
+          </Banner>
+        )}
+        {d.active && <ActiveRelease key={d.active.id} release={d.active} canWrite={canWrite} onFinished={refresh} onCancel={() => cancel.mutate(d.active!.id)} />}
       </Card>
       {releaseOpen && <ReleaseDrawer data={d} onClose={() => setReleaseOpen(false)} onRequested={() => { setReleaseOpen(false); refresh(); }} />}
     </>

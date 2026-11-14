@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { searchApiCaptchaUpdateSchema } from '@orvya/shared';
-import { useQueryFilters } from '../ui';
+import { ErrorCard, useQueryFilters } from '../ui';
 import { Card, EmptyState, Pagination, Table, type Column, COLUMN_WIDTH } from '@orvya/ui';
 import {
+  OfficialLink,
   PeriodSelect,
   QueryState,
   RemoveButton,
   SettingsForm,
   Status,
-  StatusCard,
   TestButton,
   testRow,
   usd,
@@ -68,11 +68,10 @@ export default function CaptchaPage() {
     <QueryState query={q}>
       {d && (
         <>
-          <StatusCard
+          <Card
             title="2Captcha"
-            description={d.message}
-            action={<PeriodSelect value={period} onChange={setPeriod} />}
-            link={{ href: 'https://2captcha.com/', label: 'Abrir 2Captcha' }}
+            meta={d.message}
+            action={<><PeriodSelect value={period} onChange={setPeriod} /><OfficialLink href="https://2captcha.com/" label="Abrir 2Captcha" /></>}
             rows={[
               ['Situação', <Status key="s" value={d.status} />],
               ['Chave', d.maskedKey],
@@ -86,7 +85,7 @@ export default function CaptchaPage() {
               ['Último uso', when(d.lastUsedAt)],
               testRow(d.lastTest),
             ]}
-            actions={<>
+            footer={<>
               <TestButton path="/captcha/test" label="Conferir chave e saldo" />
               <RemoveButton path="/captcha" />
             </>}
@@ -119,10 +118,16 @@ export default function CaptchaPage() {
             />
           </Card>
           <Card title="Histórico de resoluções" meta="Todas as datas; o período escolhido vale só para os números da situação." flush>
-            <QueryState query={solves}>
-              <Table caption="Histórico de resoluções" columns={columns} rows={solves.data?.items ?? []} rowKey={(r) => r.id} empty={<EmptyState compact illustration="history" title="Nenhuma resolução registrada." />} />
-              <div className="px-5"><Pagination page={page} pageSize={30} total={solves.data?.total ?? 0} onPage={setPage} /></div>
-            </QueryState>
+            <Table
+              caption="Histórico de resoluções"
+              columns={columns}
+              rows={solves.data?.items ?? []}
+              rowKey={(r) => r.id}
+              loading={!solves.data && !solves.isError}
+              error={solves.isError && !solves.data ? <ErrorCard error={solves.error} onRetry={() => solves.refetch()} /> : undefined}
+              empty={<EmptyState compact illustration="history" title="Nenhuma resolução registrada." />}
+            />
+            <div className="px-5"><Pagination page={page} pageSize={30} total={solves.data?.total ?? 0} onPage={setPage} /></div>
           </Card>
         </>
       )}

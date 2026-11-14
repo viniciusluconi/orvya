@@ -1,13 +1,13 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Badge, Banner, Button, Field, FormModal, MaskedInput, TextInput, useToast } from '@orvya/ui';
+import { Badge, Banner, Button, Card, Field, FormModal, MaskedInput, TextInput, useToast } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { bytes, dateTime } from '@/lib/format';
 import { StatusBadge, useSaPerms } from '../../ui';
 import { billingPath } from '../../paths';
 import { AsaasModal, GoogleModal, SmsModal, SmtpModal, StorageModal, TenantsAccountsModal } from './modals';
-import { COPY_STATUS_LABEL, copyActive, IntegrationCard, type IntegrationTest, type Integrations, type StorageView } from './shared';
+import { COPY_STATUS_LABEL, copyActive, type IntegrationTest, type Integrations, type StorageView } from './shared';
 
 type Row = [ReactNode, ReactNode];
 const code = (value: string | null | undefined) => (value ? <code className="text-xs break-all">{value}</code> : '—');
@@ -47,7 +47,8 @@ export function AsaasTab({ a, test }: { a: Integrations['asaas']; test: Integrat
   const sim = a.mode === 'SIMULATED';
   return (
     <>
-      <IntegrationCard
+      <Card
+        title="Configuração"
         rows={[
           ['Ambiente', sim ? 'Testes com pagamentos fictícios' : a.mode === 'DISCONNECTED' ? 'Desconectado' : a.mode === 'SANDBOX' ? 'Testes do Asaas' : 'Produção'],
           ['Chave', a.source === 'env' ? 'Definida no servidor (ASAAS_API_KEY)' : a.keyMasked ?? '—'],
@@ -58,7 +59,7 @@ export function AsaasTab({ a, test }: { a: Integrations['asaas']; test: Integrat
           ['Última notificação', a.lastEventAt ? dateTime(a.lastEventAt) : '—'],
           ['Notificações com falha (24h)', <span key="f" className={a.failed24h ? 'text-destructive' : undefined}>{a.failed24h}</span>],
         ]}
-        actions={
+        footer={
           <>
             {perms.canBilling && a.source !== 'env' && <Button onClick={() => setModal('edit')}>Configurar</Button>}
             {!sim && a.mode !== 'DISCONNECTED' && <Button variant="outline" loading={test.pending} onClick={() => test.run(undefined)}>Testar conexão</Button>}
@@ -75,7 +76,7 @@ export function AsaasTab({ a, test }: { a: Integrations['asaas']; test: Integrat
         {a.mode === 'DISCONNECTED' && <Banner tone="warning" title="Cobrança não configurada">Novas emissões estão indisponíveis até a reconexão. O histórico financeiro e os vínculos anteriores estão preservados.</Banner>}
         {a.status === 'INCOMPLETE' && <Banner tone="warning" title="Notificações de pagamento pendentes">{a.webhookError ?? 'A chave está válida, mas falta concluir as notificações automáticas.'}</Banner>}
         {sim && <Banner tone="warning" title="Cobranças em modo de testes">Configure uma chave para emitir cobranças reais. Neste modo, os pagamentos são fictícios.</Banner>}
-      </IntegrationCard>
+      </Card>
       {modal === 'edit' && <AsaasModal current={a} onClose={() => setModal(null)} />}
       <FormModal open={modal === 'remove'} onClose={() => setModal(null)} title="Remover chave Asaas da plataforma?" danger confirmLabel="Remover" loading={remove.isPending} onConfirm={() => remove.mutate()}>
         <p className="m-0">Novas emissões ficam indisponíveis até a reconexão. Assinaturas, cobranças anteriores e notificações já configuradas são preservadas.</p>
@@ -91,17 +92,17 @@ export function AccountsTab({ d }: { d: Integrations }) {
   return (
     <>
       <div className="grid items-start gap-6 lg:grid-cols-2">
-        <IntegrationCard
+        <Card
           title="Asaas (escritórios)"
           rows={[
             ['Contas credenciadas', asaas.accounts],
             ['Com erro nas notificações', <span key="e" className={asaas.withError ? 'text-destructive' : undefined}>{asaas.withError}</span>],
             ['Última notificação', asaas.lastEventAt ? dateTime(asaas.lastEventAt) : '—'],
           ]}
-          actions={<Button variant="outline" onClick={() => setProvider('ASAAS')}>Ver contas</Button>}
+          footer={<Button variant="outline" onClick={() => setProvider('ASAAS')}>Ver contas</Button>}
         />
         {efi && (
-          <IntegrationCard
+          <Card
             title="Efí Bank (escritórios)"
             rows={[
               ['Contas credenciadas', efi.accounts],
@@ -110,7 +111,7 @@ export function AccountsTab({ d }: { d: Integrations }) {
               ['Com certificado (saldo e extrato)', efi.certificates ?? 0],
               ['Certificado vencendo em 30 dias', efi.certificatesExpiring ? <Badge key="c" tone="warning">{efi.certificatesExpiring} precisam de renovação</Badge> : 'Nenhum'],
             ]}
-            actions={<Button variant="outline" onClick={() => setProvider('EFI')}>Ver contas</Button>}
+            footer={<Button variant="outline" onClick={() => setProvider('EFI')}>Ver contas</Button>}
           />
         )}
       </div>
@@ -125,7 +126,8 @@ export function EmailTab({ smtp, test, defaultRecipient }: { smtp: Integrations[
   const [to, setTo] = useState(defaultRecipient);
   return (
     <>
-      <IntegrationCard
+      <Card
+        title="Configuração"
         rows={[
           ['Remetente', smtp.fromEmail ? `${smtp.fromName ?? ''} <${smtp.fromEmail}>`.trim() : '—'],
           ['Servidor de envio', smtp.host ? `${smtp.host}:${smtp.port ?? ''}` : '—'],
@@ -134,7 +136,7 @@ export function EmailTab({ smtp, test, defaultRecipient }: { smtp: Integrations[
           ['Senha', smtp.passwordSet ? 'Configurada' : 'Não configurada'],
           ['Origem', smtp.source === 'env' ? 'Servidor (SMTP_HOST)' : smtp.configured ? 'Painel' : '—'],
         ]}
-        actions={
+        footer={
           <>
             {perms.canWrite && smtp.source !== 'env' && <Button onClick={() => setModal('edit')}>Configurar</Button>}
             {perms.canWrite && smtp.configured && <Button variant="outline" onClick={() => setModal('test')}>Enviar teste</Button>}
@@ -142,7 +144,7 @@ export function EmailTab({ smtp, test, defaultRecipient }: { smtp: Integrations[
         }
       >
         {!smtp.configured && <Banner tone="warning" title="E-mail não configurado">Convites e redefinições de senha não podem ser enviados até a configuração.</Banner>}
-      </IntegrationCard>
+      </Card>
       {modal === 'edit' && <SmtpModal current={smtp} onClose={() => setModal(null)} />}
       <FormModal open={modal === 'test'} onClose={() => setModal(null)} title="Enviar e-mail de teste" confirmLabel="Enviar" loading={test.pending} onConfirm={() => test.run({ to }, { onSuccess: (r) => { if (r.ok) setModal(null); } })} disabled={!to}>
         <Field label="Destinatário" required htmlFor="smtp-to">
@@ -162,7 +164,8 @@ export function StorageTab({ storage, test, onCopy, copying }: { storage: Storag
   const copy = storage.copy;
   return (
     <>
-      <IntegrationCard
+      <Card
+        title="Configuração"
         rows={[
           ['Onde os arquivos ficam', storage.provider === 'S3' ? 'Amazon S3' : 'Servidor da instalação (MinIO)'],
           ['Uso total', bytes(Number(storage.usedBytes))],
@@ -172,7 +175,7 @@ export function StorageTab({ storage, test, onCopy, copying }: { storage: Storag
           ...(external ? [['Access Key ID', code(storage.accessKeyId)], ['Secret Access Key', storage.secretMasked ?? '—']] as Row[] : []),
           ...(copy ? [['Cópia do MinIO', <span key="c" className="inline-flex flex-wrap items-center justify-end gap-2"><StatusBadge status={copy.status} kind="generic" label={COPY_STATUS_LABEL[copy.status]} /><span>{copy.copied} copiados, {copy.skipped} já existentes{copy.failed ? <span className="text-destructive">, {copy.failed} com falha</span> : null}{copy.finishedAt ? ` · ${dateTime(copy.finishedAt)}` : null}</span></span>] as Row] : []),
         ]}
-        actions={
+        footer={
           <>
             {canEdit && <Button onClick={() => setModal('edit')}>{external ? 'Alterar Amazon S3' : 'Conectar Amazon S3'}</Button>}
             {perms.canWrite && <Button variant="outline" loading={test.pending} onClick={() => test.run(undefined)}>Testar</Button>}
@@ -182,7 +185,7 @@ export function StorageTab({ storage, test, onCopy, copying }: { storage: Storag
         }
       >
         {!!copy?.errors?.length && <Banner tone="danger" title="Arquivos que não foram copiados"><pre className="m-0 whitespace-pre-wrap text-xs">{copy.errors.slice(0, 5).join('\n')}</pre></Banner>}
-      </IntegrationCard>
+      </Card>
       {modal === 'edit' && <StorageModal current={storage} onClose={() => setModal(null)} />}
       <FormModal open={modal === 'remove'} onClose={() => setModal(null)} title="Voltar ao MinIO da instalação?" danger confirmLabel="Voltar ao MinIO" loading={remove.isPending} onConfirm={() => remove.mutate()}>
         <p className="m-0">Novos arquivos voltam a ser gravados no MinIO. Os arquivos enviados enquanto o Amazon S3 estava conectado continuam só no bucket {storage.bucket} e deixam de abrir até serem copiados de volta.</p>
@@ -197,7 +200,8 @@ export function GoogleTab({ google, test }: { google: Integrations['google']; te
   const remove = useRemoval('/superadmin/integrations/google', 'Removendo Login com Google…', 'Login com Google desativado e credenciais removidas.', () => setModal(null));
   return (
     <>
-      <IntegrationCard
+      <Card
+        title="Configuração"
         rows={[
           ['Situação', google.active ? 'Ativo na tela de login' : google.clientId ? 'Desativado' : 'Não configurado'],
           ['Último teste', lastTestLabel(google.lastTest)],
@@ -208,7 +212,7 @@ export function GoogleTab({ google, test }: { google: Integrations['google']; te
           ['Origem JavaScript', code(google.javascriptOrigin)],
           ['Escopos', google.scopes.join(', ')],
         ]}
-        actions={
+        footer={
           <>
             {perms.canWrite && google.source !== 'env' && <Button onClick={() => setModal('edit')}>Configurar</Button>}
             {google.clientId && <Button variant="outline" loading={test.pending} onClick={() => test.run(undefined)}>Testar credenciais</Button>}
@@ -236,7 +240,8 @@ export function SmsTab({ sms, test, defaultPhone }: { sms: Integrations['sms']; 
   const last = sms.lastTest;
   return (
     <>
-      <IntegrationCard
+      <Card
+        title="Configuração"
         rows={[
           ['Situação', sms.active ? 'Ligado' : sms.configured ? 'Desligado' : 'Não configurado'],
           ['Ambiente', sms.environment === 'SANDBOX' ? 'Homologação (token sbx_)' : sms.environment === 'PRODUCTION' ? 'Produção' : '—'],
@@ -247,7 +252,7 @@ export function SmsTab({ sms, test, defaultPhone }: { sms: Integrations['sms']; 
           ['Token do webhook', sms.webhookTokenMasked ?? '—'],
           ['Endereço do webhook', code(sms.webhookUrl)],
         ]}
-        actions={
+        footer={
           <>
             {perms.canWrite && <Button onClick={() => setModal('edit')}>Configurar</Button>}
             {sms.configured && perms.canWrite && <Button variant="outline" loading={test.pending} onClick={() => test.run({})}>Testar conexão</Button>}

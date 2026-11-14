@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge, Banner, Button, Card, CodeBlock, DescriptionList, Field, Skeleton, TextInput, useConfirm, useToast, type BadgeTone } from '@orvya/ui';
+import { Badge, Banner, Button, Card, CodeBlock, Field, Skeleton, TextInput, useConfirm, useToast, type BadgeTone } from '@orvya/ui';
 import { ApiError, api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { ErrorCard, useSaPerms } from '../../ui';
@@ -59,18 +59,16 @@ export function VpsPanel() {
         </Banner>
       )}
       {!v.hostMounted && <Banner tone="info">Sem as montagens do servidor no contêiner (docker-compose.yml), os dados abaixo são os do contêiner.</Banner>}
-      <Card title="Detalhes da VPS" flush>
-        <DescriptionList inline divided items={[
-          ['Nome do host', v.hostname ?? '—'],
-          ['Sistema', v.os ?? '—'],
-          ['Kernel', v.kernel ?? '—'],
-          ['Processador', v.cpu ? `${v.cpu}${v.cores ? ` · ${v.cores} vCPU${v.cores > 1 ? 's' : ''}` : ''}` : '—'],
-          ['IPv4 público', v.ipv4 ?? '—'],
-          ['IPv6', v.ipv6 ?? '—'],
-          ['Servidores DNS', v.dns.length ? v.dns.join(', ') : '—'],
-          ['Ligado há', uptime(v.uptimeSeconds)],
-        ]} />
-      </Card>
+      <Card title="Detalhes da VPS" rows={[
+        ['Nome do host', v.hostname ?? '—'],
+        ['Sistema', v.os ?? '—'],
+        ['Kernel', v.kernel ?? '—'],
+        ['Processador', v.cpu ? `${v.cpu}${v.cores ? ` · ${v.cores} vCPU${v.cores > 1 ? 's' : ''}` : ''}` : '—'],
+        ['IPv4 público', v.ipv4 ?? '—'],
+        ['IPv6', v.ipv6 ?? '—'],
+        ['Servidores DNS', v.dns.length ? v.dns.join(', ') : '—'],
+        ['Ligado há', uptime(v.uptimeSeconds)],
+      ]} />
 
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <Card title="Nome do host">

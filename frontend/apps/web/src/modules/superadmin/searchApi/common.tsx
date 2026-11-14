@@ -8,9 +8,7 @@ import type { z } from 'zod';
 import {
   Badge,
   Button,
-  Card,
   Checkbox,
-  DescriptionList,
   Field,
   FormRow,
   MaskedInput,
@@ -112,46 +110,13 @@ export function testRow(value?: Test): [ReactNode, ReactNode] {
   return ['Último teste', value ? <span className={value.ok ? undefined : 'text-destructive'}>{when(value.at)} · {value.message}</span> : 'Nunca testado'];
 }
 
-/**
- * Cartão de situação de uma fonte, conector ou serviço: título, descrição curta, link oficial, os dados em linhas com
- * divisória (de borda a borda) e, no rodapé, as ações (testar, reiniciar, remover). Mesmo padrão em todas as abas.
- */
-export function StatusCard({ title, description, link, action, rows, actions, children }: {
-  title: string;
-  description?: ReactNode;
-  link?: { href: string; label: string };
-  action?: ReactNode;
-  rows: [ReactNode, ReactNode][];
-  actions?: ReactNode;
-  children?: ReactNode;
-}) {
-  const hasActions = Array.isArray(actions) ? actions.some(Boolean) : !!actions;
+/** Link do portal ou da documentação oficial, no cabeçalho dos cartões de situação (`Card` com `rows`); abre em nova aba. */
+export function OfficialLink({ href, label }: { href: string; label: string }) {
   return (
-    <Card
-      title={title}
-      meta={description}
-      flush
-      action={(action || link) && (
-        <>
-          {action}
-          {link && (
-            <Button variant="link" size="sm" asChild>
-              <a href={link.href} target="_blank" rel="noreferrer">{link.label}<ExternalLink aria-hidden /></a>
-            </Button>
-          )}
-        </>
-      )}
-      footer={hasActions ? <Actions>{actions}</Actions> : undefined}
-    >
-      <DescriptionList inline divided items={rows} />
-      {children && <div className="space-y-3 px-5 pt-4">{children}</div>}
-    </Card>
+    <Button variant="link" size="sm" asChild>
+      <a href={href} target="_blank" rel="noreferrer">{label}<ExternalLink aria-hidden /></a>
+    </Button>
   );
-}
-
-/** Linha de ações dos cartões (rodapé): botões lado a lado; o detalhe de um teste recém-feito desce para a linha de baixo. */
-export function Actions({ children }: { children: ReactNode }) {
-  return <div className="flex w-full flex-wrap items-center gap-2">{children}</div>;
 }
 
 /** Etapas do teste recém-executado: diagnóstico neutro; o desfecho do teste vem no toast. */

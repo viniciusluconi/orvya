@@ -1,5 +1,3 @@
-import { Children, Fragment, isValidElement, type ReactNode } from 'react';
-import { Card, DescriptionList } from '@orvya/ui';
 import { useTestAction } from '../../ui';
 
 // Tipos e partes comuns às abas de Integrações.
@@ -57,24 +55,6 @@ export const COPY_STATUS_LABEL: Record<NonNullable<StorageView['copy']>['status'
 };
 export const copyActive = (c: StorageView['copy']) => c?.status === 'QUEUED' || c?.status === 'RUNNING';
 export type TestResult = { ok: boolean; error?: string; code?: string; walletId?: string; info?: unknown };
-
-/** Filhos que vão aparecer de fato (sem vazios), abrindo fragmentos: um rodapé só com ações ocultas não ocupa espaço. */
-const visible = (node: ReactNode): ReactNode[] => Children.toArray(node).flatMap((child) => (isValidElement<{ children?: ReactNode }>(child) && child.type === Fragment ? visible(child.props.children) : [child]));
-
-/**
- * Cartão de configuração de uma integração, no mesmo padrão das Consultas judiciais: avisos que pedem ação no topo, os
- * dados em linhas com divisória (de borda a borda) e as ações no rodapé. A situação fica só no cabeçalho da página.
- */
-export function IntegrationCard({ title = 'Configuração', rows, children, actions }: { title?: string; rows: [ReactNode, ReactNode][]; children?: ReactNode; actions?: ReactNode }) {
-  const notices = visible(children);
-  const buttons = visible(actions);
-  return (
-    <Card title={title} flush footer={buttons.length ? <div className="flex w-full flex-wrap items-center gap-2">{buttons}</div> : undefined}>
-      {notices.length > 0 && <div className="space-y-3 px-5 pb-4">{notices}</div>}
-      <DescriptionList inline divided items={rows} />
-    </Card>
-  );
-}
 
 /** Teste de integração: andamento e desfecho no mesmo aviso; o cabeçalho da página mostra o último resultado gravado. */
 export function useIntegrationTest(path: string, loading?: string) {

@@ -1,16 +1,16 @@
-import { useQueryFilters } from '../ui';
+import { ErrorCard, useQueryFilters } from '../ui';
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { searchApiAccountUpdateSchema, searchApiCourtUpdateSchema } from '@orvya/shared';
 import { BackLink, Card, EmptyState, Pagination, Table, type Column, COLUMN_WIDTH } from '@orvya/ui';
 import {
   BASE,
+  OfficialLink,
   PeriodSelect,
   QueryState,
   RemoveButton,
   SettingsForm,
   Status,
-  StatusCard,
   TestButton,
   testRow,
   usd,
@@ -140,11 +140,10 @@ function Court({ slug }: { slug: string }) {
       <QueryState query={q}>
         {d && (
           <>
-            <StatusCard
+            <Card
               title={d.label}
-              description={`${d.name} · ${d.systemLabel}`}
-              action={<PeriodSelect value={period} onChange={setPeriod} />}
-              link={{ href: d.portalUrl, label: 'Portal oficial' }}
+              meta={`${d.name} · ${d.systemLabel}`}
+              action={<><PeriodSelect value={period} onChange={setPeriod} /><OfficialLink href={d.portalUrl} label="Portal oficial" /></>}
               rows={[
                 ['Situação', <span key="s" className="inline-flex flex-wrap items-center justify-end gap-2"><Status value={d.status} /><span className="text-muted-foreground">{d.message}</span></span>],
                 ['Consultas hoje', d.today.toLocaleString('pt-BR')],
@@ -160,7 +159,7 @@ function Court({ slug }: { slug: string }) {
                 testRow(d.lastTest),
               ]}
               // Um teste por instância (grau): portal, autenticação e a consulta pelo número de referência, quando definido.
-              actions={d.grades.map((g) => (
+              footer={d.grades.map((g) => (
                 <TestButton key={g.grade} path={`/courts/${slug}/test`} label={`Testar ${g.label} (${g.systems.map((x) => x.label).join(', ')})`} body={{ grade: g.grade }} />
               ))}
             />
@@ -187,9 +186,9 @@ function Court({ slug }: { slug: string }) {
             </Card>
             {d.account && (
               <>
-                <StatusCard
+                <Card
                   title="Acesso com conta"
-                  description={d.account.refused ?? undefined}
+                  meta={d.account.refused ?? undefined}
                   rows={[
                     ['Identificação', `${d.account.username ?? 'Não configurada'} · ${d.account.hasTotp ? 'com TOTP' : 'sem TOTP'}`],
                     ['Sessão iniciada', when(d.account.loggedAt)],
@@ -197,7 +196,7 @@ function Court({ slug }: { slug: string }) {
                     ['Última tentativa de login', when(d.account.lastLoginAttemptAt)],
                     testRow(d.account.lastTest),
                   ]}
-                  actions={<>
+                  footer={<>
                     <TestButton path={`/courts/${slug}/account/test`} label="Testar acesso com conta" />
                     <RemoveButton path={`/courts/${slug}/account`} label="Remover conta" />
                   </>}
@@ -218,10 +217,16 @@ function Court({ slug }: { slug: string }) {
               </>
             )}
             <Card title="Histórico de consultas" flush>
-              <QueryState query={events}>
-                <Table caption="Histórico de consultas" columns={columns} rows={events.data?.items ?? []} rowKey={(r) => r.id} empty={<EmptyState compact illustration="history" title="Nenhuma consulta registrada." />} />
-                <div className="px-5"><Pagination page={page} pageSize={30} total={events.data?.total ?? 0} onPage={setPage} /></div>
-              </QueryState>
+              <Table
+                caption="Histórico de consultas"
+                columns={columns}
+                rows={events.data?.items ?? []}
+                rowKey={(r) => r.id}
+                loading={!events.data && !events.isError}
+                error={events.isError && !events.data ? <ErrorCard error={events.error} onRetry={() => events.refetch()} /> : undefined}
+                empty={<EmptyState compact illustration="history" title="Nenhuma consulta registrada." />}
+              />
+              <div className="px-5"><Pagination page={page} pageSize={30} total={events.data?.total ?? 0} onPage={setPage} /></div>
             </Card>
           </>
         )}
