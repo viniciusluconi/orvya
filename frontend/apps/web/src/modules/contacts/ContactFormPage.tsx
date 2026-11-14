@@ -4,13 +4,13 @@ import { Card as SurfaceCard } from '@orvya/ui/shadcn/card';
 import { FormErrorSummary } from '@orvya/ui';
 import { useDraftGuard } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm, type FieldErrors } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
-  Button, Checkbox, DateInput, Field, MaskedInput, Modal, PageHeader, RadioGroup, RepeatableRows, Segmented, Select, Spinner, Textarea, TextInput, useToast,
+  Button, Checkbox, DateInput, Field, FormSection, MaskedInput, Modal, PageHeader, RadioGroup, RepeatableRows, Segmented, Select, Spinner, Textarea, TextInput, useToast,
 } from '@orvya/ui';
 import {
   CONTACT_EMAIL_TYPE_LABEL, CONTACT_PHONE_TYPE_LABEL, CONTACT_TREATMENT_LABEL, MARITAL_STATUS_LABEL, UFS, contactSchema, onlyDigits, type ContactFormValues,
@@ -19,9 +19,6 @@ import { api } from '@/lib/api';
 import { applyApiErrors, fieldError } from '@/lib/forms';
 import { useBackendSince } from '@/lib/lookups';
 import type { Address, Contact } from './types';
-import { SectionIcon, SectionTitle } from './SectionTitle';
-import { ChevronDownIcon, type SemanticIconName } from '@orvya/ui/icons';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@orvya/ui/shadcn/collapsible';
 import { cn } from '@orvya/ui/lib/utils';
 
 /*
@@ -235,7 +232,7 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
       label="CPF"
       error={err('documents.cpf')}
       className={COL[3]}
-      labelExtra={pf && <button type="button" className="text-xs text-primary-text hover:underline" onClick={() => setDocKind('CNPJ')}>Usar CNPJ</button>}
+      labelExtra={pf && <Button variant="link" size="inline" className="text-xs" onClick={() => setDocKind('CNPJ')}>Usar CNPJ</Button>}
     >
       <Controller control={control} name="documents.cpf" render={({ field }) => <MaskedInput mask="cpf" aria-label="CPF" value={field.value ?? ''} onChange={field.onChange} placeholder="000.000.000-00" invalid={!!err('documents.cpf')} />} />
     </Field>
@@ -244,7 +241,7 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
       label="CNPJ"
       error={err('documents.cnpj')}
       className={COL[3]}
-      labelExtra={pf && <button type="button" className="text-xs text-primary-text hover:underline" onClick={() => setDocKind('CPF')}>Usar CPF</button>}
+      labelExtra={pf && <Button variant="link" size="inline" className="text-xs" onClick={() => setDocKind('CPF')}>Usar CPF</Button>}
     >
       <Controller control={control} name="documents.cnpj" render={({ field }) => <MaskedInput mask="cnpj" aria-label="CNPJ" value={field.value ?? ''} onChange={field.onChange} placeholder="00.000.000/0000-00" invalid={!!err('documents.cnpj')} />} />
     </Field>
@@ -293,7 +290,7 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
           </div>
 
           <div className="flex flex-col gap-8">
-          <Section title="Identificação" icon="badge">
+          <FormSection title="Identificação" icon="badge">
             {pf ? (
               <div className={grid12}>
                 <Field label="Nome" required htmlFor="c-name" error={err('name')} className={COL[6]}>
@@ -349,9 +346,9 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
                 </div>
               </div>
             )}
-          </Section>
+          </FormSection>
 
-          <Section title="Contato" icon="call">
+          <FormSection title="Contato" icon="call">
             {!pf && (
               <div className={grid12}>
                 <Field label="Pessoa de contato" htmlFor="c-cperson" className={COL[6]}>
@@ -439,9 +436,9 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
               />
             </section>
             </div>
-          </Section>
+          </FormSection>
 
-          <Section title="Endereços" icon="location_on">
+          <FormSection title="Endereços" icon="location_on">
             <Controller
               control={control}
               name="addresses"
@@ -455,10 +452,12 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
                 />
               )}
             />
-          </Section>
+          </FormSection>
 
+          {/* Seções opcionais: accordion recolhido ao abrir, com os campos montados (ocultos) para preservarem o valor e o
+              controle de rascunho; cada tentativa de salvar abre a seção que tiver campo inválido. */}
           {pf && (
-            <AccordionSection title="Dados complementares" icon="person" submitCount={submitCount}>
+            <FormSection collapsible keepMounted revealInvalid={submitCount} title="Dados complementares" icon="person">
               <div className={grid12}>
                 <Field label="Nome do pai" htmlFor="c-father" className={COL[6]}>
                   <TextInput id="c-father" {...register('fatherName')} />
@@ -501,11 +500,11 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
                   )}
                 </div>
               </div>
-            </AccordionSection>
+            </FormSection>
           )}
 
           {pf && (
-            <AccordionSection title="Outros documentos" icon="description" submitCount={submitCount}>
+            <FormSection collapsible keepMounted revealInvalid={submitCount} title="Outros documentos" icon="description">
               <div className={cn(grid12, 'gap-y-6')}>
                 <DocBlock title="CTPS" className={COL[6]} cols="@xl/contact:grid-cols-[minmax(0,1fr)_100px_minmax(0,1fr)_90px]">
                   <Field label="Número"><TextInput aria-label="CTPS número" {...register('documents.ctps.number')} /></Field>
@@ -539,10 +538,10 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
                   <Field label="Vencimento"><Controller control={control} name="documents.passport.expiresAt" render={({ field }) => <DateInput aria-label="Passaporte vencimento" value={field.value ?? null} onChange={field.onChange} />} /></Field>
                 </DocBlock>
               </div>
-            </AccordionSection>
+            </FormSection>
           )}
 
-          <AccordionSection title="Conta bancária" icon="account_balance" submitCount={submitCount}>
+          <FormSection collapsible keepMounted revealInvalid={submitCount} title="Conta bancária" icon="account_balance">
             <Controller
               control={control}
               name="bankAccount.type"
@@ -571,13 +570,13 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
                 <TextInput id="c-pix" {...register('bankAccount.pix')} />
               </Field>
             </div>
-          </AccordionSection>
+          </FormSection>
 
-          <AccordionSection title="Comentários" icon="comment" submitCount={submitCount}>
+          <FormSection collapsible keepMounted revealInvalid={submitCount} title="Comentários" icon="comment">
             <Field error={err('comments')}>
               <Textarea id="c-comments" aria-label="Comentários" rows={4} {...register('comments')} />
             </Field>
-          </AccordionSection>
+          </FormSection>
           </div>
 
           <div className="form-actions">
@@ -589,44 +588,6 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
             </Button>
           </div>
         </fieldset></form>
-  );
-}
-
-function Section({ title, icon, children }: { title: string; icon: SemanticIconName; children: ReactNode }) {
-  return (
-    <section className="flex flex-col gap-4">
-      <div className="border-b border-border pb-2"><SectionTitle icon={icon}>{title}</SectionTitle></div>
-      {children}
-    </section>
-  );
-}
-
-/**
- * Seção em accordion, sempre recolhida ao abrir o formulário. O cabeçalho é o gatilho e o conteúdo continua montado
- * (oculto) para que os campos preservem o valor e participem do controle de rascunho. Cada tentativa de salvar
- * expande a seção que tiver campo inválido, para que o erro fique à vista.
- */
-function AccordionSection({ title, icon, submitCount, children }: { title: string; icon: SemanticIconName; submitCount: number; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const content = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    if (content.current?.querySelector('[aria-invalid="true"]')) setOpen(true);
-  }, [submitCount]);
-  return (
-    <Collapsible asChild open={open} onOpenChange={setOpen}>
-      <section className="flex flex-col gap-4">
-        <h2 className="m-0 border-b border-border pb-2">
-          <CollapsibleTrigger className="group/section flex w-full items-center gap-2.5 rounded-md text-left text-base font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/30">
-            <SectionIcon icon={icon} />
-            <span className="min-w-0 flex-1">{title}</span>
-            <ChevronDownIcon size="sm" className="shrink-0 text-muted-foreground transition-transform group-hover/section:text-foreground group-data-[state=open]/section:rotate-180 motion-reduce:transition-none" />
-          </CollapsibleTrigger>
-        </h2>
-        <CollapsibleContent ref={content} forceMount className="flex flex-col gap-4 data-[state=closed]:hidden">
-          {children}
-        </CollapsibleContent>
-      </section>
-    </Collapsible>
   );
 }
 

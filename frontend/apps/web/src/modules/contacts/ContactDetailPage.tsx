@@ -1,6 +1,4 @@
 import { TabPanel, COLUMN_WIDTH } from '@orvya/ui';
-import { SectionTitle } from './SectionTitle';
-import type { SemanticIconName } from '@orvya/ui/icons';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import { ErrorCard } from '@/components/ErrorCard';
@@ -8,7 +6,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Icon, Badge, Button, Chip, DescriptionList, Dropdown, EmptyState, Field, IconButton, Kpi, KpiRow, Modal, PageHeader, Select, Spinner, Sub, Table, Tabs, TextInput,
+  Icon, Badge, Button, Chip, DescriptionList, Dropdown, EmptyState, Field, FormSection, IconButton, Kpi, KpiRow, Modal, PageHeader, Select, Spinner, Sub, Table, Tabs, TextInput,
   useConfirm, useToast,
 } from '@orvya/ui';
 import {
@@ -24,6 +22,7 @@ import { useOdsignEnabled } from '@/modules/odsign/api';
 import { ContactChargesTab } from '@/modules/charges/ContactChargesTab';
 import { useContactChargesEnabled } from '@/modules/charges/api';
 import { previewDocument } from '@/modules/documents/openDocument';
+import type { DocumentItem } from '@/modules/documents/types';
 
 const label = (rec: Record<string, string>, v?: string | null) => (v ? rec[v] ?? v : null);
 const join = (...v: (string | null | undefined)[]) => v.filter(Boolean).join(' · ') || null;
@@ -82,7 +81,8 @@ export default function ContactDetailPage() {
   };
   const ctx = { contactId: c.id, contactLabel: c.name, onSaved: refresh };
   const canMoney = perms.can('honoraries.access');
-  const count = (n?: number | null) => (n ? <span className="muted"> ({n})</span> : null);
+  // Contador das abas (o mesmo das demais abas do app): só aparece com itens.
+  const count = (n?: number | null) => n || undefined;
 
   return (
     <>
@@ -132,17 +132,17 @@ export default function ContactDetailPage() {
           }
         />
       <Tabs<ContactTab>
-        value={tab as ContactTab} renderLink={(item, props) => <Link to={`/app/contacts/${id}/${item.key}`} {...props}>{item.label}{item.badge}</Link>}
+        value={tab as ContactTab} renderLink={(item, props, content) => <Link to={`/app/contacts/${id}/${item.key}`} {...props}>{content}</Link>}
         ariaLabel="Abas do contato"
         items={[
           { key: 'data', label: 'Cadastro' },
-          { key: 'documents', label: <>Documentos{count(sm?.counts.documents)}</> },
-          { key: 'consultations', label: <>Atendimentos{count(sm?.counts.consultations)}</> },
-          { key: 'matters', label: <>Processos{count(sm?.counts.matters)}</> },
-          { key: 'expenses', label: <>Despesas{count(sm?.counts.expenses)}</>, hidden: !canMoney },
-          { key: 'honoraries', label: <>Honorários{count(sm?.counts.honoraries)}</>, hidden: !canMoney },
+          { key: 'documents', label: 'Documentos', count: count(sm?.counts.documents) },
+          { key: 'consultations', label: 'Atendimentos', count: count(sm?.counts.consultations) },
+          { key: 'matters', label: 'Processos', count: count(sm?.counts.matters) },
+          { key: 'expenses', label: 'Despesas', count: count(sm?.counts.expenses), hidden: !canMoney },
+          { key: 'honoraries', label: 'Honorários', count: count(sm?.counts.honoraries), hidden: !canMoney },
           { key: 'charges', label: 'Cobranças', hidden: !canCharges },
-          { key: 'notifications', label: <>Notificações{count(sm?.counts.notifications)}</> },
+          { key: 'notifications', label: 'Notificações', count: count(sm?.counts.notifications) },
           { key: 'signatures', label: 'Assinaturas', hidden: !odsignEnabled },
         ]}
       />
@@ -158,15 +158,6 @@ export default function ContactDetailPage() {
         {tab === 'signatures' && odsignEnabled && <ContactSignaturesTab contactId={id} />}
       </div>
     </>
-  );
-}
-
-function Block({ title, icon, children }: { title: string; icon: SemanticIconName; children: ReactNode }) {
-  return (
-    <section className="mb-6">
-      <div className="mb-3"><SectionTitle icon={icon}>{title}</SectionTitle></div>
-      {children}
-    </section>
   );
 }
 
@@ -220,27 +211,27 @@ function DataTab({ c }: { c: Contact }) {
     ['Certidão reservista', join(d.reservist?.number, d.reservist?.kind, d.reservist?.category)],
     ['Passaporte', join(d.passport?.number, d.passport?.type, d.passport?.issuer, d.passport?.authority, d.passport?.expiresAt ? `vence em ${date(d.passport.expiresAt)}` : null)],
   ];
+  // As mesmas seções do formulário (`FormSection`), com título e ícone sobre a divisória.
   return (
-    <div>
-      <Block title="Identificação" icon="badge">
-        <DescriptionList upper items={identity} />
-      </Block>
-      <Block title="Contato" icon="call">
-        <DescriptionList upper items={contactItems} />
-      </Block>
+    <div className="flex flex-col gap-6">
+      <FormSection title="Identificação" icon="badge">
+        <DescriptionList items={identity} />
+      </FormSection>
+      <FormSection title="Contato" icon="call">
+        <DescriptionList items={contactItems} />
+      </FormSection>
       {pf && (
-        <Block title="Dados complementares" icon="person">
-          <DescriptionList upper items={additional} />
-        </Block>
+        <FormSection title="Dados complementares" icon="person">
+          <DescriptionList items={additional} />
+        </FormSection>
       )}
       {pf && (
-        <Block title="Outros documentos" icon="description">
-          <DescriptionList upper items={otherDocs} />
-        </Block>
+        <FormSection title="Outros documentos" icon="description">
+          <DescriptionList items={otherDocs} />
+        </FormSection>
       )}
-      <Block title="Conta bancária" icon="account_balance">
+      <FormSection title="Conta bancária" icon="account_balance">
         <DescriptionList
-          upper
           items={[
             ['Conta bancária', ba.type === 'SAVINGS' ? 'Conta poupança' : ba.type === 'CHECKING' ? 'Conta corrente' : null],
             ['Banco', ba.bank],
@@ -249,13 +240,13 @@ function DataTab({ c }: { c: Contact }) {
             ['Chave PIX', ba.pix],
           ]}
         />
-      </Block>
+      </FormSection>
       {c.comments && (
-        <Block title="Comentários" icon="comment">
+        <FormSection title="Comentários" icon="comment">
           <p className="m-0 whitespace-pre-wrap">{c.comments}</p>
-        </Block>
+        </FormSection>
       )}
-      {c.createdByName && <p className="muted">Cadastrado por {c.createdByName}.</p>}
+      {c.createdByName && <p className="m-0 muted">Cadastrado por {c.createdByName}.</p>}
     </div>
   );
 }
@@ -268,7 +259,7 @@ const AddBar = ({ onAdd, label }: { onAdd: () => void; label: string }) => (
   </div>
 );
 
-interface DocRow { id: string; kind: string; description: string; fileName: string | null; url: string | null; createdAt: string; responsibleName: string | null }
+interface DocRow { id: string; kind: DocumentItem['kind']; description: string; fileName: string | null; url: string | null; createdAt: string; responsibleName: string | null }
 function DocumentsTab({ id, onAdd }: { id: string; onAdd: () => void }) {
   const q = useRelated<DocRow>(id, 'documents');
   const toast = useToast();
@@ -370,7 +361,7 @@ function ExpensesTab({ id, sm, onAdd }: { id: string; sm?: ContactSummary; onAdd
         <Kpi label="Saldo" value={money(sm?.expenses?.balance ?? 0)} tone={Number(sm?.expenses?.balance ?? 0) < 0 ? 'danger' : 'success'} />
       </KpiRow>
       <div className="row">
-        <Tabs idPrefix="tabs-contactdetailpage-2" small value={sub} onChange={setSub} ariaLabel="Adiantamentos ou despesas" items={[{ key: 'ADVANCE', label: 'Adiantamentos' }, { key: 'CLIENT_EXPENSE', label: 'Despesas' }]} />
+        <Tabs idPrefix="tabs-contactdetailpage-2" value={sub} onChange={setSub} ariaLabel="Adiantamentos ou despesas" items={[{ key: 'ADVANCE', label: 'Adiantamentos' }, { key: 'CLIENT_EXPENSE', label: 'Despesas' }]} />
         <span className="spacer" />
         <Button variant="outline" icon={<Icon name="add" />} onClick={onAdd}>
           Adicionar despesa

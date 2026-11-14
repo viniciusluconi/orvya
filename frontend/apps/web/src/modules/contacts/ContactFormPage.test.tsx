@@ -82,7 +82,8 @@ it.each([['1.1.3', false], ['1.1.4', true], ['1.2.0', true]] as const)('inscriç
     return;
   }
   fireEvent.change(await screen.findByLabelText('Inscrição estadual'), { target: { value: '110.042.490.114' } });
-  fireEvent.change(screen.getByLabelText('Empresa'), { target: { value: 'Beta Ltda' } });
+  // O rótulo do campo obrigatório termina com o "*" (oculto do leitor de tela, mas presente no texto do rótulo).
+  fireEvent.change(screen.getByLabelText(/^Empresa\*?$/), { target: { value: 'Beta Ltda' } });
   fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
   await waitFor(() => expect(post).toHaveBeenCalledWith('/contacts', expect.objectContaining({ documents: expect.objectContaining({ stateRegistration: '110.042.490.114' }) }), undefined, expect.anything()));
   client.clear();

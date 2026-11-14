@@ -127,7 +127,8 @@ describe('ODSign › Configurar envelope', () => {
     const send = (await screen.findAllByRole('button', { name: 'Enviar para assinatura' }))[0];
     const sections = ['Adicionar documentos', 'Adicionar destinatários', 'Vincular no Orvya', 'Adicionar mensagem', 'Campos no documento'];
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent).filter((t) => sections.includes(t ?? ''))).toEqual(sections);
-    const expanded = (name: string) => screen.getByRole('heading', { level: 2, name }).closest('button')?.getAttribute('aria-expanded');
+    // O gatilho de cada seção fica dentro do título (`h2 > button`), como no accordion do cadastro de contato.
+    const expanded = (name: string) => within(screen.getByRole('heading', { level: 2, name })).getByRole('button').getAttribute('aria-expanded');
     expect(sections.map(expanded)).toEqual(['true', 'true', 'true', 'false', 'false']);
     expect(screen.queryByRole('textbox', { name: /Assunto/ })).toBeNull();
 

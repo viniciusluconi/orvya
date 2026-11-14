@@ -3,9 +3,7 @@ export type { MatterEditField } from './matterEditing';
 import { FormErrorSummary } from '@orvya/ui';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { cn } from '@orvya/ui/lib/utils';
-import type { SemanticIconName } from '@orvya/ui/icons';
-import { SectionIcon } from '../contacts/SectionTitle';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Controller, useFieldArray, useForm } from 'react-hook-form';
@@ -20,6 +18,7 @@ import {
   Checkbox,
   DateInput,
   Field,
+  FormSection,
   FormStack,
   MaskedInput,
   MoneyInput,
@@ -82,23 +81,6 @@ const ROWS = {
   texts: '@4xl/matter:grid-cols-2',
   owner: '@4xl/matter:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]',
 } as const;
-
-/** Bloco do cadastro completo, como as seções do contato: título com ícone sobre a divisória e os campos abaixo. */
-function FormBlock({ title, icon, required, children }: { title: string; icon: SemanticIconName; required?: boolean; children: ReactNode }) {
-  const titleId = useId();
-  return (
-    <section aria-labelledby={titleId} className="flex min-w-0 flex-col gap-4">
-      <div className="border-b border-border pb-2">
-        <h2 id={titleId} className="m-0 flex items-center gap-2.5 text-base font-semibold text-foreground">
-          <SectionIcon icon={icon} />
-          {title}
-          {required && <span className="-ml-1.5 text-destructive" aria-hidden>*</span>}
-        </h2>
-      </div>
-      {children}
-    </section>
-  );
-}
 
 /** Polos editáveis no cadastro; terceiros só aparecem quando a busca no tribunal os traz. */
 const POLES = ['ACTIVE', 'PASSIVE'] as const;
@@ -853,7 +835,7 @@ export default function MatterFormPage({
           ) : (
             // Cadastro completo: os dados do processo em cima e as partes embaixo, antes dos botões.
             <FormStack className="gap-8">
-              <FormBlock title="Dados do processo" icon="folder">
+              <FormSection title="Dados do processo" icon="folder">
                 <div className={cn(ROW, ROWS.identification)}>
                   {typeField}
                   {cnjField}
@@ -882,17 +864,17 @@ export default function MatterFormPage({
                   {responsibleField}
                   {visibilityField}
                 </div>
-              </FormBlock>
-              <FormBlock title="Partes" icon="group" required>
+              </FormSection>
+              <FormSection title="Partes" icon="group" required>
                 <Field error={fieldError(errors, 'parties')}>{poles(false)}</Field>
-              </FormBlock>
+              </FormSection>
             </FormStack>
           )}
         </fieldset>
         {!hideActions && (
           <div className="form-actions">
             <Button
-              variant={inline ? 'outline' : 'link'}
+              variant="outline"
               disabled={formState.isSubmitting}
               onClick={() => editor.close(() => (onCancel ? onCancel() : navigate(-1)))}
             >

@@ -1,11 +1,10 @@
-import { useEffect, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  Autocomplete, BackLink, Banner, Button, Checkbox, Field, FormErrorSummary, Icon, IconButton, Modal, PageHeader, Select, Spinner,
+  Autocomplete, BackLink, Banner, Button, Checkbox, EmptyState, Field, FormErrorSummary, FormSection, Icon, IconButton, Modal, PageHeader, SearchBox, Select, Spinner,
   Switch, TextInput, Textarea, useDraftGuard, useToast, type AcOption,
 } from '@orvya/ui';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@orvya/ui/shadcn/collapsible';
 import { UPLOAD_MAX_TOTAL_BYTES } from '@orvya/shared';
 import { FileTypeIcon } from '@/components/FileTypeIcon';
 import { ErrorCard } from '@/components/ErrorCard';
@@ -36,35 +35,6 @@ export const newRecipient = (patch: Partial<RecipientDraft> = {}): RecipientDraf
   key: key(), name: '', email: '', type: 'signer', routingOrder: null, channel: 'email', phone: '', authMethod: 'signature',
   requireTaxId: true, whatsappAuth: false, smsAuth: false, contactId: null, ...patch,
 });
-
-/**
- * Seção recolhível da tela Configurar envelope (título grande e a seta à direita, como no app do ODSign). Com erro de
- * validação (`invalid`), a seção recolhida abre no mesmo render, para o campo aparecer e entrar no resumo de erros.
- */
-function ComposeSection({ title, children, defaultOpen = true, description, invalid = false }: { title: string; children: ReactNode; defaultOpen?: boolean; description?: string; invalid?: boolean }) {
-  const [open, setOpen] = useState(defaultOpen || invalid);
-  const [wasInvalid, setWasInvalid] = useState(invalid);
-  if (invalid !== wasInvalid) {
-    setWasInvalid(invalid);
-    if (invalid) setOpen(true);
-  }
-  return (
-    <Collapsible open={open} onOpenChange={setOpen} asChild>
-      <section aria-label={title} className="border-b border-border pb-6 last:border-b-0">
-        <CollapsibleTrigger asChild>
-          <button type="button" className="flex w-full cursor-pointer items-center justify-between gap-4 bg-transparent py-2 text-left text-foreground">
-            <span className="flex flex-col">
-              <h2 className="m-0 font-heading text-2xl font-normal">{title}</h2>
-              {description && <span className="text-sm text-muted-foreground">{description}</span>}
-            </span>
-            <Icon name="keyboard_arrow_down" size="md" className={open ? 'rotate-180 transition-transform' : 'transition-transform'} aria-hidden />
-          </button>
-        </CollapsibleTrigger>
-        <CollapsibleContent className="pt-4">{children}</CollapsibleContent>
-      </section>
-    </Collapsible>
-  );
-}
 
 type PickedDoc = { id: string; name: string; size: number | null };
 
@@ -112,9 +82,9 @@ function OrvyaDocumentsModal({ open, onClose, onPick }: { open: boolean; onClose
       }
     >
       <div className="flex flex-col gap-3">
-        <TextInput aria-label="Buscar documentos" placeholder="Buscar pela descrição ou pelo nome do arquivo" value={q} onChange={(e) => setQ(e.target.value)} icon={<Icon name="search" />} />
+        <SearchBox inputLabel="Buscar documentos" placeholder="Descrição ou nome do arquivo" value={q} onChange={setQ} />
         {loading ? <Spinner label="Buscando documentos…" /> : rows.length === 0 ? (
-          <p className="m-0 text-sm text-muted-foreground">Nenhum documento com arquivo encontrado.</p>
+          <EmptyState compact illustration={q ? 'search' : 'documents'} title="Nenhum documento com arquivo encontrado" description={q ? 'Tente outra descrição ou outro nome de arquivo.' : undefined} />
         ) : (
           <ul className="m-0 flex list-none flex-col divide-y divide-border p-0">
             {rows.map((d) => {
@@ -440,7 +410,7 @@ export default function EnvelopeComposePage() {
         {prefill.copiedFrom && <Banner tone="info" title={`Cópia de “${prefill.copiedFrom}”`}>Confira os destinatários e a mensagem antes de enviar. {prefill.docsNote}</Banner>}
         {errors.envelope && <Banner tone="danger" title="Não foi possível enviar">{errors.envelope}</Banner>}
 
-        <ComposeSection title="Adicionar documentos" invalid={errorIn('documents')}>
+        <FormSection collapsible defaultOpen title="Adicionar documentos" invalid={errorIn('documents')}>
           <div
             onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
             onDragLeave={() => setDragging(false)}
@@ -483,9 +453,9 @@ export default function EnvelopeComposePage() {
               Os arquivos carregados somam {bytes(uploadBytes)}; o limite por envio é de {bytes(UPLOAD_MAX_TOTAL_BYTES)}. Guarde os maiores em Documentos e escolha-os nos documentos do Orvya.
             </Banner>
           )}
-        </ComposeSection>
+        </FormSection>
 
-        <ComposeSection title="Adicionar destinatários" invalid={errorIn('recipients')}>
+        <FormSection collapsible defaultOpen title="Adicionar destinatários" invalid={errorIn('recipients')}>
           <div className="mb-4 flex flex-wrap gap-x-6 gap-y-2">
             <Checkbox checked={soleSigner} onCheckedChange={(c) => toggleSoleSigner(c === true)} label="Sou o único signatário" />
             <Checkbox checked={signingOrder} disabled={soleSigner} onCheckedChange={(c) => { touch(); setSigningOrder(c === true); }} label="Definir a ordem de assinatura" />
@@ -516,11 +486,11 @@ export default function EnvelopeComposePage() {
               Lembretes e validade seguem os padrões da conta no ODSign (Configurações › Conta › Padrões dos envelopes).
             </span>
           </div>
-        </ComposeSection>
+        </FormSection>
 
         {/* Ordem e estado inicial: documentos, destinatários e vínculos abertos; mensagem e campos recolhidos (o assunto já
             vem do primeiro documento). */}
-        <ComposeSection title="Vincular no Orvya" description="O envelope aparece no contato e no processo, e o documento assinado pode ser guardado neles." invalid={errorIn('contactId', 'matterId')}>
+        <FormSection collapsible defaultOpen title="Vincular no Orvya" description="O envelope aparece no contato e no processo, e o documento assinado pode ser guardado neles." invalid={errorIn('contactId', 'matterId')}>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <Field label="Contato" error={errors.contactId}>
               <Autocomplete aria-label="Contato" value={contact} onChange={(v) => { touch(); setContact(v); }} load={suggest('contact')} placeholder="Buscar contato" />
@@ -532,9 +502,9 @@ export default function EnvelopeComposePage() {
           <div className="mt-4">
             <Switch checked={autoArchive ?? true} onChange={(v) => { touch(); setAutoArchive(v); }} label="Quando o envelope for concluído, guardar o documento assinado nos documentos do contato ou do processo" />
           </div>
-        </ComposeSection>
+        </FormSection>
 
-        <ComposeSection title="Adicionar mensagem" defaultOpen={false} invalid={errorIn('subject', 'message')}>
+        <FormSection collapsible title="Adicionar mensagem" invalid={errorIn('subject', 'message')}>
           <div className="flex flex-col gap-4">
             <Field label="Assunto" required error={errors.subject} counter={{ value: subject.length, max: 100 }} hint="Vai no convite. Inclua o número do contrato ou do processo para encontrá-lo depois.">
               <TextInput value={subject} maxLength={100} onChange={(e) => { setSubject(e.target.value); setSubjectTouched(true); }} />
@@ -543,11 +513,11 @@ export default function EnvelopeComposePage() {
               <Textarea value={message} maxLength={10000} rows={4} placeholder="Olá! Segue o documento para assinatura." onChange={(e) => setMessage(e.target.value)} />
             </Field>
           </div>
-        </ComposeSection>
+        </FormSection>
 
-        <ComposeSection title="Campos no documento" description="Opcional: assinatura, iniciais, data e outros campos posicionados nas páginas." defaultOpen={false} invalid={errorIn('fields')}>
+        <FormSection collapsible title="Campos no documento" description="Opcional: assinatura, iniciais, data e outros campos posicionados nas páginas." invalid={errorIn('fields')}>
           <FieldsEditor fields={fields} setFields={(f) => { touch(); setFields(f); }} recipients={recipients} docs={docs} errors={errors} />
-        </ComposeSection>
+        </FormSection>
 
         <div className="flex flex-wrap justify-end gap-2 pb-6">
           <Button variant="outline" icon={<Icon name="drafts" />} loading={submitting === 'draft'} disabled={!!submitting || perms.readOnly} onClick={() => void submit(false)}>Salvar rascunho</Button>
