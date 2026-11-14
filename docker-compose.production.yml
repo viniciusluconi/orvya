@@ -1,0 +1,57 @@
+# Produção em app.orvya.net: sobreposição usada pelo COMPOSE_FILE do .env
+# (COMPOSE_FILE=docker-compose.yml:docker-compose.production.yml).
+# - Logs com rotação (o Docker deste servidor não tem rotação global).
+# - Postgres com os parâmetros da produção anterior (infra/docker-compose.local.yml do Orvya original).
+# - Limites de memória que protegem o banco, como na produção anterior.
+# - Mailpit desligado (o SMTP real vem do painel, com SMTP_HOST= vazio no .env) e console do MinIO não publicado.
+x-logging: &bounded-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  postgres:
+    logging: *bounded-logging
+    # Sem mem_limit de propósito: conter os demais serviços protege o banco, e matá-lo por OOM é pior.
+    stop_grace_period: 60s
+    shm_size: 1g
+    command:
+      - postgres
+      - -c
+      - shared_buffers=1GB
+      - -c
+      - effective_cache_size=4GB
+      - -c
+      - work_mem=16MB
+      - -c
+      - maintenance_work_mem=256MB
+      - -c
+      - max_connections=200
+  redis:
+    logging: *bounded-logging
+  minio:
+    logging: *bounded-logging
+    ports: !reset []
+  mailpit:
+    profiles: [mailpit]
+    logging: *bounded-logging
+  setup:
+    logging: *bounded-logging
+  app:
+    logging: *bounded-logging
+    mem_limit: 4g
+  horizon:
+    logging: *bounded-logging
+    mem_limit: 3g
+  scheduler:
+    logging: *bounded-logging
+    mem_limit: 1g
+  nginx:
+    logging: *bounded-logging
+  realtime:
+    logging: *bounded-logging
+  engine:
+    logging: *bounded-logging
+  court-browser:
+    logging: *bounded-logging
