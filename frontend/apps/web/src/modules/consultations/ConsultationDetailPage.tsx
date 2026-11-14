@@ -6,13 +6,13 @@ import { useSingleFlight } from '@/lib/useSingleFlight';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Icon, IconButton, Badge, Button, Card, Dropdown, EmptyState, Illustration, RichTextEditor, RichTextView, Spinner, useConfirm, useToast, type MenuItem } from '@orvya/ui';
+import { Icon, IconButton, Badge, Button, Card, Dropdown, EmptyState, Illustration, PageHeader, RichTextEditor, RichTextView, Spinner, useConfirm, useToast, type MenuItem } from '@orvya/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { dateTime } from '@/lib/format';
 import { useQuickAdd, type QuickAddKind } from '@/app/quickAdd';
 import type { ConsultationDetail, ConsultationNote } from './types';
-import { cardIcon, detailActions, detailHead, detailHeadMain, detailMeta, detailTitle, timeline, timelineActions, timelineBody, timelineDate, timelineItem, timelineMeta } from '@/modules/matters/styles';
+import { cardIcon, timeline, timelineActions, timelineBody, timelineDate, timelineItem, timelineMeta } from '@/modules/matters/styles';
 
 import { AddButton } from '@/components/AddButton';
 /** Detalhe do atendimento: linha do tempo de registros, encerrar, transformar em processo, imprimir. */
@@ -111,10 +111,11 @@ export default function ConsultationDetailPage() {
 
   return (
     <>
-      <div className={detailHead}>
-        <div className={detailHeadMain}>
-          <h1 className={detailTitle}>{c.subject}</h1>
-          <div className={detailMeta}>
+      <PageHeader
+        title={c.subject}
+        badges={<Badge tone={c.status === 'ACTIVE' ? 'success' : 'neutral'}>{c.status === 'ACTIVE' ? 'Ativo' : 'Encerrado'}</Badge>}
+        subtitle={
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span>Atendimento</span>
             <span>
               {c.clients.length > 1 ? 'Clientes' : 'Cliente'}:{' '}
@@ -125,23 +126,21 @@ export default function ConsultationDetailPage() {
                 </span>
               ))}
             </span>
-            <span className="row" style={{ gap: 'var(--space-2)' }}>
-              Status: <Badge tone={c.status === 'ACTIVE' ? 'success' : 'neutral'}>{c.status === 'ACTIVE' ? 'Ativo' : 'Encerrado'}</Badge>
-            </span>
             {c.matter && (
               <span>
                 Processo: <Link to={`/app/matters/${c.matter.id}`}>{c.matter.title}</Link>
               </span>
             )}
             <span>Responsável: {c.responsibleName ?? '—'}</span>
-
-          </div>
-        </div>
-        <div className={detailActions}>
-          <Dropdown align="end" trigger={(p) => <IconButton label="Mais ações" {...p}><Icon name="more_vert" /></IconButton>} items={menu} />
-          <Dropdown align="end" trigger={(p) => <AddButton label="Adicionar ao atendimento" {...p} />} items={plus} />
-        </div>
-      </div>
+          </span>
+        }
+        actions={
+          <>
+            <Dropdown align="end" trigger={(p) => <IconButton label="Mais ações" {...p}><Icon name="more_vert" /></IconButton>} items={menu} />
+            <Dropdown align="end" trigger={(p) => <AddButton label="Adicionar ao atendimento" {...p} />} items={plus} />
+          </>
+        }
+      />
 
       <Card
         title="Registros do atendimento"

@@ -18,6 +18,7 @@ import {
   EmptyState,
   Field,
   Modal,
+  PageHeader,
   Select,
   useConfirm,
   useToast,
@@ -392,19 +393,23 @@ export default function MatterDetailPage() {
 
   return (
     <>
-      <div ref={headerRef} className="mb-4 space-y-3">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          {/* Base de 20rem: no celular as ações descem para a linha de baixo em vez de espremer o título. */}
-          <div className="min-w-0 flex-[1_1_20rem]">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <h1 className="m-0 font-heading text-xl font-semibold leading-snug [overflow-wrap:anywhere]">{m.title}</h1>
+      {/* O cabeçalho único das páginas; a referência mede quando ele sai da tela (ações na barra das seções). */}
+      <div ref={headerRef}>
+        <PageHeader
+          className="mb-4"
+          title={m.title}
+          badges={
+            <>
               <Badge tone={m.status === 'ACTIVE' ? 'success' : 'neutral'}>
                 {m.status === 'ACTIVE' ? 'Ativo' : 'Encerrado'}
               </Badge>
               {m.isImportant && <Badge tone="danger">Importante</Badge>}
-            </div>
+            </>
+          }
+          subtitle={
+            <>
             {/* Identificação na ordem da capa dos tribunais: número, tribunal, classe (ação) e ficha. */}
-            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
               {m.cnjFormatted && (
                 <span className="inline-flex items-center gap-1">
                   <span className="tabular-nums">{m.cnjFormatted}</span>
@@ -440,9 +445,21 @@ export default function MatterDetailPage() {
               {!isCase && <MonitorIcon monitored={m.isMonitored} status={m.monitorStatus} />}
               {m.actionType && <span>{m.actionType}</span>}
               <span>Ficha {m.recordNumber}</span>
-            </div>
-          </div>
-          <div className="flex max-w-full flex-wrap gap-2">
+            </span>
+            {mainClient && (
+              <dl className="m-0 mt-2 flex flex-wrap gap-x-6 gap-y-1 text-sm text-foreground">
+                <div className="flex min-w-0 gap-1.5">
+                  <dt className="text-muted-foreground">Cliente:</dt>
+                  <dd className="m-0 min-w-0 [overflow-wrap:anywhere]">
+                    <Link to={`/app/contacts/${mainClient.contactId}`}>{mainClient.contactName}</Link>
+                  </dd>
+                </div>
+              </dl>
+            )}
+            </>
+          }
+          actions={
+          <>
             {!perms.readOnly && (
               <Button variant="outline" icon={<Icon name="edit_document" />} onClick={() => add('DOCUMENT_STANDARD')}>
                 Gerar documento
@@ -474,18 +491,9 @@ export default function MatterDetailPage() {
               )}
               items={menu}
             />
-          </div>
-        </div>
-        {mainClient && (
-          <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
-            <div className="flex min-w-0 gap-1.5">
-              <dt className="text-muted-foreground">Cliente:</dt>
-              <dd className="m-0 min-w-0 [overflow-wrap:anywhere]">
-                <Link to={`/app/contacts/${mainClient.contactId}`}>{mainClient.contactName}</Link>
-              </dd>
-            </div>
-          </dl>
-        )}
+          </>
+          }
+        />
       </div>
       <div ref={sectionBar} className="sticky top-[var(--shell-header-h)] z-10 mb-5 min-w-0 bg-background py-2">
         <div className="md:hidden">
@@ -503,25 +511,13 @@ export default function MatterDetailPage() {
           <div className="min-w-0 flex-1">
             <Tabs
               ariaLabel="Seções do processo"
-              items={SECTIONS}
+              // O contador das abas é o mesmo do design system: visual, com o nome da aba só no rótulo.
+              items={SECTIONS.map((section) => ({ ...section, count: counts[section.key] || undefined }))}
               value={tab}
-              renderLink={(item, props) => {
+              renderLink={(item, props, content) => {
                 const next = new URLSearchParams(sp);
                 next.set('tab', item.key);
-                return (
-                  <Link to={`?${next}`} {...props}>
-                    {item.label}
-                    {/* O total é visual: o nome da aba continua só o rótulo para leitores de tela e testes. */}
-                    {count(item.key) && (
-                      <span
-                        aria-hidden
-                        className="ml-1.5 rounded-full bg-muted px-1.5 py-px text-xs font-normal tabular-nums text-muted-foreground"
-                      >
-                        {count(item.key)}
-                      </span>
-                    )}
-                  </Link>
-                );
+                return <Link to={`?${next}`} {...props}>{content}</Link>;
               }}
             />
           </div>

@@ -1,11 +1,5 @@
-/* Processos — classes Tailwind compartilhadas pelas telas do módulo (e por Atendimentos). */
-
-/** Cabeçalho do detalhe: título + metadados à esquerda, ações à direita. */
-export const detailHead = 'mb-5 flex flex-wrap items-start justify-between gap-5 max-md:flex-col';
-export const detailHeadMain = 'min-w-[min(280px,100%)] flex-1 [overflow-wrap:anywhere]';
-export const detailTitle = 'mt-0 mb-3 text-base font-normal';
-export const detailMeta = 'flex flex-col gap-1 text-sm text-foreground';
-export const detailActions = 'flex max-w-full flex-wrap gap-2 icon-actions';
+/* Processos — classes Tailwind compartilhadas pelas telas do módulo (e por Atendimentos). O cabeçalho dos detalhes é o
+   `PageHeader` de packages/ui, o mesmo de todas as páginas. */
 
 /** Card de tabela nas abas do processo: sem moldura, com o título e a tabela alinhados à página. */
 export const flatCard = 'rounded-none py-0 shadow-none ring-0 [&>[data-slot=card-content]]:px-0 [&>[data-slot=card-header]]:px-0';
