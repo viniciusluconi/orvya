@@ -1,5 +1,43 @@
 # Histórico de versões
 
+## [1.2.2] — 14/11/2026
+
+### Notas da revisão
+
+A versão 1.2.2 traz o atendimento pelo WhatsApp da plataforma no Super Admin, com assistente de IA e mensagens automáticas de conta, cobrança e marketing com aceite e opt-out. Inclui ainda o painel de notificações no sino, o site público com central de ajuda e as fontes Outfit e Inter.
+
+Nos escritórios: logotipo e inscrição estadual nos modelos em Word, outros documentos no portal, exclusão de envelopes ODSign anulados, avisos que respeitam as preferências e correção do download de IPCA, INPC e IPCA-15.
+
+Na publicação: rodar as migrações das novas tabelas de plataforma, apontar os domínios para orvya.net e usar a nova sobreposição do Docker Compose de produção. O atendimento vem desligado; registre o número na Cloud API com o PIN.
+
+### Alterações realizadas
+
+- Atendimento do suporte pelo WhatsApp da plataforma no Super Admin, com conversas, contatos, modelos e assistente de IA, desligado por padrão e com a nova permissão platform.support.reply
+- Telas do Atendimento no Super Admin: item no menu com contador das conversas que pedem a equipe, compositor, gaveta do assistente de IA, retenção nas configurações e painel Integrações › WhatsApp
+- Mensagens automáticas pelo WhatsApp nas jornadas de conta, cobrança e marketing, com aceite no app, opt-out pela conversa, limites de frequência e modelos recomendados de Utilidade e Marketing
+- Interpretação pelo assistente das respostas aos avisos automáticos, com registro dos pedidos de negociação
+- Exigência do registro do número do WhatsApp na Cloud API: número verificado sem registro fica Pendente, com orientação sobre o PIN e explicação dos erros 133xxx da Meta
+- Site público e central de ajuda na raiz do domínio, com páginas de recursos, soluções e planos, busca nos artigos e leitura da sessão do app
+- Painel de notificações no sino do cabeçalho, com abas Importantes, Não lidas e Lidas e ícones de categoria iguais aos da página de notificações
+- Correção do download dos índices IPCA, INPC e IPCA-15, que era bloqueado pelo firewall do SIDRA do IBGE
+- Exclusão no Orvya de envelopes ODSign anulados, que saem das listas, contadores e detalhes e não voltam na conferência
+- Exibição do processo e do documento assinado no detalhe do envelope ODSign, junto do contato
+- Logotipo do escritório nos modelos em Word pela variável ${Logo_escritório}, sem impedir a geração em caso de falha na leitura do arquivo
+- Inscrição estadual nos modelos em Word e correção das variáveis de tratamento e grau por extenso, título de eleitor, ficha com zeros e polos das partes
+- Seção Outros documentos no portal do cliente para documentos fora dos processos dele, e Novidades no menu só quando há comunicado
+- Preferências de notificação respeitadas nos avisos em lote, com preferência própria para tarefas atrasadas e e-mail opcional, e avisos financeiros sob a preferência Financeiro
+- Troca da fonte Museo Sans por Outfit nos títulos e Inter no corpo, no app e nos PDFs, com cinzas da identidade sem tom azulado
+- Correções de campos e listagens em atividades, importação de contatos, financeiro, processos, integrações e suporte
+- Configuração de produção do Docker Compose com rotação de logs, ajustes e limites de memória do Postgres, Mailpit desligado e console do MinIO sem publicação
+- Atualização dos domínios públicos do site e do app para orvya.net, com ajustes no nginx e nos cabeçalhos de segurança
+- Atualização da política de privacidade com o atendimento e os avisos pelo WhatsApp, aceite e recusa, a Meta como operadora e a transferência internacional
+- Mudança de Assinaturas eletrônicas para logo abaixo da Área de trabalho no menu, com ícone comum no lugar do símbolo do ODSign
+- Rótulo Teste grátis no lugar de Trial nos planos e assinaturas
+- Data no formato brasileiro no nome do arquivo e na descrição do PDF do cálculo
+- Fim do zoom automático do iPhone ao focar campos no celular
+- Animação de deslize comum às gavetas e ajustes em componentes, cabeçalho, trilha de navegação, menus laterais, filtros dos relatórios e campo do Atendimento
+- Documentação do atendimento pelo WhatsApp e das mensagens automáticas, com ajustes nos testes do suporte
+
 ## [1.2.1] — 13/11/2026
 
 ### Notas da revisão
