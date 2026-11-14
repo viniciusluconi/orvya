@@ -150,13 +150,24 @@ class OdsignController extends Controller
         return $this->envelopes->void($id, $this->body(Schemas::voidBody())['reason']);
     }
 
-    /** Exclui do Orvya um envelope anulado (o ODSign não exclui pela API). */
+    /**
+     * Exclui o envelope do Orvya (o ODSign não exclui pela API): fora de curso, direto; em curso, com `reason` no corpo,
+     * o envelope é anulado no ODSign antes.
+     */
     public function remove(string $id)
     {
         $this->ensureEnabled();
-        $this->envelopes->delete($id);
 
-        return ['ok' => true];
+        return $this->envelopes->delete($id, $this->body(Schemas::deleteBody())['reason'] ?? null);
+    }
+
+    /** Volta da pasta Excluídos para as listas. */
+    #[HttpCode(200)]
+    public function restore(string $id)
+    {
+        $this->ensureEnabled();
+
+        return $this->envelopes->restore($id);
     }
 
     public function events(string $id)

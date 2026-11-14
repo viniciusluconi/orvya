@@ -1,6 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Banner, Button, COLUMN_WIDTH, EmptyState, Icon, Sub } from '@orvya/ui';
+import { Banner, Button, COLUMN_WIDTH, EmptyState, Icon, RowMenu, Sub } from '@orvya/ui';
 import { BulkTable } from '@/components/BulkTable';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api } from '@/lib/api';
@@ -11,7 +11,8 @@ import { useEnvelopeActions } from './useEnvelopeActions';
 
 /**
  * Aba Assinaturas do contato: envelopes do ODSign vinculados a ele (como contato do envelope ou de um destinatário),
- * com o atalho para enviar um documento para assinatura já preenchido com o contato.
+ * com o atalho para enviar um documento para assinatura já preenchido com o contato, o menu Mais ações de cada envelope
+ * (o mesmo da lista do ODSign, com anular e excluir) e as ações em lote.
  */
 export function ContactSignaturesTab({ contactId }: { contactId: string }) {
   const navigate = useNavigate();
@@ -53,6 +54,8 @@ export function ContactSignaturesTab({ contactId }: { contactId: string }) {
         error={list.isError ? <ErrorCard error={list.error} onRetry={() => list.refetch()} /> : undefined}
         onRowClick={(e) => navigate(envelopePath(e.id))}
         rowLabel={(e) => `Abrir envelope ${e.subject}`}
+        actionsVisibility="always"
+        actions={(e) => <RowMenu items={actions.menu(e)} label={`Mais ações de ${e.subject}`} />}
         columns={[
           { key: 'subject', header: 'Nome', width: COLUMN_WIDTH.primary, render: (e) => <><span>{e.subject}</span><Sub>{e.recipientsText ? `Para: ${e.recipientsText}` : ''}</Sub></> },
           { key: 'status', header: 'Estado', render: (e) => <StatusCell e={e} /> },

@@ -10,8 +10,8 @@ use App\Core\Validation\Z;
 /** Validação do módulo ODSign: as mesmas regras da API deles, conferidas antes de chamar o ODSign. */
 final class Schemas
 {
-    /** Pastas da lista, como no menu de envelopes do app do ODSign. */
-    public const FOLDERS = ['all', 'action', 'drafts', 'progress', 'completed', 'expiring', 'closed'];
+    /** Pastas da lista, como no menu de envelopes do app do ODSign (`deleted` é a Eliminados de lá). */
+    public const FOLDERS = ['all', 'action', 'drafts', 'progress', 'completed', 'expiring', 'closed', 'deleted'];
 
     /** Período da última alteração (filtro de data do app; o padrão é "Últimos 6 meses"). */
     public const PERIODS = ['1d', '7d', '30d', '6m', '12m', 'all'];
@@ -162,6 +162,14 @@ final class Schemas
     {
         return Z::object([
             'reason' => Z::string('Informe o motivo da anulação.')->trim()->min(1, 'Informe o motivo da anulação.')->max(200, 'Use até 200 caracteres.'),
+        ]);
+    }
+
+    /** Exclusão do Orvya: o envelope em curso é anulado antes, com o motivo (o mesmo da anulação, mostrado aos destinatários). */
+    public static function deleteBody(): Schema
+    {
+        return Z::object([
+            'reason' => Z::string()->trim()->max(200, 'Use até 200 caracteres.')->optional()->nullable()->transform(static fn ($v) => Js::truthy($v) ? $v : null),
         ]);
     }
 

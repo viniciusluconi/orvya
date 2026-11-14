@@ -22,6 +22,15 @@ final class OdsignCatalog
     /** Encerrados sem conclusão. */
     public const CLOSED = ['declined', 'voided', 'expired'];
 
+    /**
+     * Pode sair da lista (o Eliminar do app do ODSign): rascunho, concluído, recusado, anulado e expirado. Em curso ou a
+     * corrigir, só depois de anular, como no app.
+     */
+    public static function deletable(?string $status): bool
+    {
+        return ! in_array($status, self::IN_PROGRESS, true);
+    }
+
     public const RECIPIENT_TYPES = ['signer', 'in_person_signer', 'viewer', 'cc'];
 
     public const RECIPIENT_TYPE_LABEL = [

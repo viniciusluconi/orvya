@@ -29,6 +29,8 @@ const ENVELOPE_GROUPS: FilterGroup[] = [
   { key: 'sender', title: 'Remetente', options: [{ value: '', label: 'Todos os remetentes' }, { value: 'mine', label: 'Enviados por mim' }] },
   { key: 'status', title: 'Estado', multiple: true, options: STATUS_FILTER_OPTIONS },
 ];
+/** Na pasta Excluídos, o período é o da exclusão. */
+const DELETED_GROUPS: FilterGroup[] = ENVELOPE_GROUPS.map((g) => (g.key === 'period' ? { ...g, title: 'Data da exclusão' } : g));
 /** Contato e processo vinculados: o código e o nome (para a etiqueta) no mesmo rascunho do painel. */
 const LINK_FIELDS = ['contactId', 'contactLabel', 'matterId', 'matterLabel'] as const;
 
@@ -108,6 +110,7 @@ export default function EnvelopesPage() {
     contactId: contact?.id ?? '', contactLabel: contact?.label ?? '', matterId: matter?.id ?? '', matterLabel: matter?.label ?? '',
   };
   const folderLabel = FOLDERS.find((f) => f.key === folder)!.label;
+  const groups = folder === 'deleted' ? DELETED_GROUPS : ENVELOPE_GROUPS;
   // O contador das pastas é o mesmo das abas e dos itens do menu secundário (`count`).
   const items: TabItem<Folder>[] = FOLDERS.map((f) => ({
     key: f.key,
@@ -167,7 +170,7 @@ export default function EnvelopesPage() {
           onClear={() => setQ('')}
           filters={
             <>
-              <FilterButton title="Filtros dos envelopes" groups={ENVELOPE_GROUPS} fields={envelopeFields} fieldKeys={LINK_FIELDS} value={filterValue} count={activeFilters(ENVELOPE_GROUPS, filterValue).length + [contact, matter].filter(Boolean).length} onApply={(next) => {
+              <FilterButton title="Filtros dos envelopes" groups={groups} fields={envelopeFields} fieldKeys={LINK_FIELDS} value={filterValue} count={activeFilters(groups, filterValue).length + [contact, matter].filter(Boolean).length} onApply={(next) => {
                 setPeriod(next.period || 'all');
                 setSender(next.sender === 'mine' ? 'mine' : 'all');
                 setStatuses(next.status ? next.status.split(',') : []);
@@ -178,7 +181,7 @@ export default function EnvelopesPage() {
             </>
           }
         />
-        <FilterChips groups={ENVELOPE_GROUPS} value={filterValue} onRemove={(key) => (key === 'period' ? setPeriod('all') : key === 'sender' ? setSender('all') : setStatuses([]))}>
+        <FilterChips groups={groups} value={filterValue} onRemove={(key) => (key === 'period' ? setPeriod('all') : key === 'sender' ? setSender('all') : setStatuses([]))}>
           {contact && <Chip filter onRemove={() => setContact(null)}>{`Contato: ${contact.label}`}</Chip>}
           {matter && <Chip filter onRemove={() => setMatter(null)}>{`Processo: ${matter.label}`}</Chip>}
         </FilterChips>
@@ -219,12 +222,21 @@ export default function EnvelopesPage() {
                         {[e.contact?.name, e.matter?.title].filter(Boolean).join(' · ')}
                       </span>
                     )}
+                    {e.deletedBy?.name && (
+                      <span className="ml-2 inline-flex items-center gap-1">
+                        <Icon name="delete" size="xs" aria-hidden />
+                        {`Excluído por ${e.deletedBy.name}`}
+                      </span>
+                    )}
                   </Sub>
                 </>
               ),
             },
             { key: 'status', header: 'Estado', sortable: true, render: (e) => <StatusCell e={e} /> },
-            { key: 'updated', header: 'Última alteração', sortable: true, width: COLUMN_WIDTH.dateTime, render: (e) => <DateTimeCell value={e.updatedAt} /> },
+            // Na pasta Excluídos, a data (e a ordem) é a da exclusão.
+            folder === 'deleted'
+              ? { key: 'updated', header: 'Excluído em', sortable: true, width: COLUMN_WIDTH.dateTime, render: (e) => <DateTimeCell value={e.deletedAt ?? null} /> }
+              : { key: 'updated', header: 'Última alteração', sortable: true, width: COLUMN_WIDTH.dateTime, render: (e) => <DateTimeCell value={e.updatedAt} /> },
           ]}
           actions={(e) => {
             const main = actions.primary(e);
@@ -240,7 +252,9 @@ export default function EnvelopesPage() {
             );
           }}
           empty={
-            hasFilters || folder !== 'all'
+            folder === 'deleted' && !hasFilters
+              ? <EmptyState compact illustration="documents" title="Nenhum envelope excluído" description="Os envelopes excluídos do Orvya ficam aqui e voltam para as pastas com Restaurar. A data é a da exclusão e começa em Últimos 6 meses: troque para Qualquer data para ver os mais antigos." />
+              : hasFilters || folder !== 'all'
               ? <EmptyState compact illustration="filter" title="Nenhum envelope encontrado" description="Confira a pasta e os filtros. A data começa em Últimos 6 meses: troque para Qualquer data para ver os antigos." />
               : <EmptyState compact illustration="documents" title="Nenhum envelope ainda" description="Envie um documento para assinatura: os envelopes enviados pelo Orvya e os da conta ODSign aparecem aqui." action={newEnvelope} />
           }

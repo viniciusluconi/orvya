@@ -290,17 +290,111 @@ class OdsignTest extends TestCase
         $o['client']->post("/odsign/envelopes/$other/void", ['reason' => 'Valores revisados; um novo contrato será enviado.'])->assertOk()
             ->assertJsonPath('status', 'voided')->assertJsonPath('voidReason', 'Valores revisados; um novo contrato será enviado.')->assertJsonPath('actions.resend', false);
 
-        // Excluir: só anulado, e só no Orvya (a API do ODSign não exclui). Sai da lista, dos contadores e dos detalhes, e a
-        // conferência com o ODSign não traz de volta.
-        $o['client']->del("/odsign/envelopes/$pending")->assertStatus(422)->assertJsonPath('error.code', 'ODSIGN_DELETE_NOT_VOIDED');
+        // Excluir, só no Orvya (a API do ODSign não exclui): em curso, só anulando antes; o anulado sai das listas e dos
+        // contadores, e a conferência com o ODSign não traz de volta. Os demais casos estão no teste da exclusão.
+        $o['client']->del("/odsign/envelopes/$pending")->assertStatus(422)->assertJsonPath('error.code', 'ODSIGN_DELETE_IN_PROGRESS');
         $before = $o['client']->get('/odsign/envelopes/counts')->json('all');
-        $o['client']->del("/odsign/envelopes/$other")->assertOk();
+        $o['client']->del("/odsign/envelopes/$other")->assertOk()->assertJsonPath('voided', false);
         $this->assertSame($before - 1, $o['client']->get('/odsign/envelopes/counts')->json('all'));
         $this->assertNotContains($other, array_column($o['client']->get('/odsign/envelopes?period=all')->json('items'), 'id'));
-        $o['client']->get("/odsign/envelopes/$other")->assertNotFound();
         $o['client']->post('/odsign/sync')->assertOk();
         $this->assertNotContains($other, array_column($o['client']->get('/odsign/envelopes?period=all')->json('items'), 'id'));
         $this->assertTrue(AuditLog::admin()->where('action', 'odsign.envelope.delete')->where('entityId', $other)->exists());
+    }
+
+    public function test_exclui_como_o_eliminar_do_odsign_anula_antes_o_envelope_em_curso_e_restaura_pela_pasta_excluidos(): void
+    {
+        $o = $this->connected();
+        $tenantId = $o['tenant']->id;
+        $ids = fn (string $query = 'period=all') => array_column($o['client']->get("/odsign/envelopes?$query")->assertOk()->json('items'), 'id');
+        $url = $o['client']->get('/odsign/connection')->json('webhookUrl');
+        $now = static fn (int $plus = 0) => gmdate('Y-m-d\TH:i:s+00:00', time() + $plus);
+
+        // Na pasta Excluídos, o período é o da exclusão: o envelope antigo excluído agora entra nos últimos 6 meses.
+        $old = $this->fake->seed(['subject' => 'Antigo '.self::uid(), 'status' => 'expired', 'status_label' => 'Expirado', 'updated_at' => $now(-400 * 86400)]);
+        $o['client']->post('/odsign/sync')->assertOk()->assertJsonPath('imported', 1);
+        $oldId = OdsignEnvelope::admin()->where('tenantId', $tenantId)->where('odsignId', $old['id'])->value('id');
+        $this->assertNotContains($oldId, $ids('folder=all'));
+        $o['client']->del("/odsign/envelopes/$oldId")->assertOk();
+        $this->assertSame([$oldId], $ids('folder=deleted'));
+
+        // Rascunho: sai direto, sem chamar o ODSign (lá ele continua em Rascunhos), e vai para a pasta Excluídos.
+        $draft = $this->create($o['client'], $this->envelopePayload(['send' => false]))->assertCreated()->assertJsonPath('status', 'created')->assertJsonPath('actions.delete', true);
+        $draftId = $draft->json('id');
+        $calls = count($this->fake->requests);
+        $o['client']->del("/odsign/envelopes/$draftId")->assertOk()->assertJson(['ok' => true, 'voided' => false, 'notice' => null]);
+        $this->assertCount($calls, $this->fake->requests);
+        $this->assertNotContains($draftId, $ids());
+        $o['client']->get('/odsign/envelopes?folder=deleted')->assertOk()->assertJsonPath('total', 2)->assertJsonPath('items.0.id', $draftId)
+            ->assertJsonPath('items.0.deletedBy.id', $o['user']->id)->assertJsonPath('items.0.deletedBy.name', $o['user']->name);
+        $o['client']->get('/odsign/envelopes/counts')->assertOk()->assertJson(['all' => 0, 'drafts' => 0, 'deleted' => 2]);
+        // Os detalhes, com Restaurar, continuam abertos; as ações que mudam o envelope, não.
+        $detail = $o['client']->get("/odsign/envelopes/$draftId")->assertOk()->assertJsonPath('actions.restore', true)->assertJsonPath('actions.send', false)->assertJsonPath('actions.delete', false);
+        $this->assertNotNull($detail->json('deletedAt'));
+        $o['client']->post("/odsign/envelopes/$draftId/send")->assertNotFound();
+        $o['client']->del("/odsign/envelopes/$draftId")->assertNotFound();
+        // A conferência não traz de volta enquanto nada muda no ODSign.
+        $o['client']->post('/odsign/sync')->assertOk();
+        $this->assertNotContains($draftId, $ids());
+
+        // Restaurar (também o Desfazer do aviso): volta para as pastas; repetir não muda nada.
+        $o['client']->post("/odsign/envelopes/$draftId/restore")->assertOk()->assertJsonPath('deletedAt', null)->assertJsonPath('actions.send', true);
+        $o['client']->post("/odsign/envelopes/$draftId/restore")->assertOk();
+        $this->assertContains($draftId, $ids());
+        $o['client']->get('/odsign/envelopes/counts')->assertOk()->assertJson(['drafts' => 1, 'deleted' => 1]);
+        $this->assertSame(1, AuditLog::admin()->where('action', 'odsign.envelope.restore')->where('entityId', $draftId)->count());
+
+        // Em curso: sem o motivo, recusa; "Anular e excluir" anula no ODSign antes de tirar do Orvya.
+        $sent = $this->create($o['client'], $this->envelopePayload())->assertCreated();
+        [$sentId, $sentOdsign] = [$sent->json('id'), $sent->json('odsignId')];
+        $o['client']->del("/odsign/envelopes/$sentId")->assertStatus(422)->assertJsonPath('error.code', 'ODSIGN_DELETE_IN_PROGRESS');
+        $o['client']->del("/odsign/envelopes/$sentId", ['reason' => '  '])->assertStatus(422)->assertJsonPath('error.code', 'ODSIGN_DELETE_IN_PROGRESS');
+        $o['client']->del("/odsign/envelopes/$sentId", ['reason' => str_repeat('a', 201)])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'reason');
+        $this->assertSame('sent', $this->fake->envelopes[$sentOdsign]['status']);
+        $o['client']->del("/odsign/envelopes/$sentId", ['reason' => 'Valores revisados.'])->assertOk()->assertJson(['voided' => true, 'notice' => null]);
+        $this->assertSame('voided', $this->fake->envelopes[$sentOdsign]['status']);
+        $this->assertSame('Valores revisados.', $this->fake->last('POST', "/envelopes/$sentOdsign/void")['fields']['reason']);
+        $this->assertContains($sentId, $ids('folder=deleted'));
+        $this->assertSame('voided', OdsignEnvelope::admin()->findOrFail($sentId)->status);
+        // O webhook da anulação chega depois: não avisa ninguém nem traz o envelope de volta.
+        $this->webhook($url, ['event' => 'envelope.voided', 'sent_at' => $now(), 'envelope' => ['id' => $sentOdsign, 'status' => 'voided'], 'recipient' => null])->assertOk();
+        $this->processLast($tenantId, 'envelope.voided');
+        $this->assertNotNull(OdsignEnvelope::admin()->findOrFail($sentId)->deletedAt);
+        $this->assertSame(0, Alert::admin()->where('tenantId', $tenantId)->where('link', "/app/odsign/envelopes/$sentId")->count());
+
+        // Concluído, com aviso ainda não visto: sai do Orvya e os avisos dele contam como lidos para todos.
+        $colleague = $this->addMember($tenantId, 'AUTONOMOUS_LAWYER');
+        $done = $this->fake->seed(['subject' => 'Acordo '.self::uid()]);
+        $o['client']->post('/odsign/sync')->assertOk();
+        $doneId = OdsignEnvelope::admin()->where('tenantId', $tenantId)->where('odsignId', $done['id'])->value('id');
+        $this->fake->complete($done['id']);
+        $this->webhook($url, ['event' => 'envelope.completed', 'sent_at' => $now(), 'envelope' => ['id' => $done['id'], 'status' => 'completed'], 'recipient' => null])->assertOk();
+        $this->processLast($tenantId, 'envelope.completed');
+        $colleague['client']->get('/odsign/envelopes/counts')->assertOk()->assertJsonPath('unseen', 1);
+        $colleague['client']->del("/odsign/envelopes/$doneId")->assertOk();
+        $colleague['client']->get('/odsign/envelopes/counts')->assertOk()->assertJsonPath('unseen', 0);
+        $o['client']->get('/odsign/envelopes/counts')->assertOk()->assertJsonPath('unseen', 0);
+        $this->assertSame($colleague['user']->id, OdsignEnvelope::admin()->findOrFail($doneId)->deletedById);
+        // Downloads e histórico do envelope excluído continuam, como os do envelope eliminado no ODSign.
+        $o['client']->get("/odsign/envelopes/$doneId/documents/signed")->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $o['client']->get("/odsign/envelopes/$doneId/events")->assertOk()->assertJsonCount(2, 'items');
+        $o['client']->post("/odsign/envelopes/$doneId/archive", [])->assertNotFound();
+
+        // Rascunho excluído e depois enviado pelo app do ODSign: volta para as pastas, porque alguém voltou a usá-lo.
+        $o['client']->del("/odsign/envelopes/$draftId")->assertOk();
+        $draftOdsign = $draft->json('odsignId');
+        $this->fake->envelopes[$draftOdsign] = array_replace($this->fake->envelopes[$draftOdsign], ['status' => 'sent', 'status_label' => 'Em curso', 'sent_at' => $now(60), 'updated_at' => $now(60)]);
+        $o['client']->post('/odsign/sync')->assertOk();
+        $this->assertContains($draftId, $ids());
+        $this->assertSame('sent', OdsignEnvelope::admin()->findOrFail($draftId)->status);
+
+        // Fora da conta conectada (eliminado no ODSign ou de outra conta): os detalhes avisam e a cópia sai só do Orvya.
+        $gone = $this->create($o['client'], $this->envelopePayload())->assertCreated();
+        unset($this->fake->envelopes[$gone->json('odsignId')]);
+        $o['client']->get('/odsign/envelopes/'.$gone->json('id'))->assertOk()->assertJsonPath('stale', true)->assertJsonPath('missing', true);
+        $o['client']->del('/odsign/envelopes/'.$gone->json('id'), ['reason' => 'Envelope de outra conta.'])->assertOk()->assertJsonPath('voided', false)
+            ->assertJsonPath('notice', 'O envelope não foi encontrado na conta ODSign conectada e saiu só do Orvya, sem ser anulado.');
+        $this->assertContains($gone->json('id'), $ids('folder=deleted'));
     }
 
     public function test_vincula_contato_e_processo_e_arquiva_o_pdf_assinado_nos_documentos(): void
@@ -468,6 +562,8 @@ class OdsignTest extends TestCase
         $other = $this->connected();
         $other['client']->get("/odsign/envelopes/$id")->assertStatus(404);
         $other['client']->post("/odsign/envelopes/$id/resend")->assertStatus(404);
+        $other['client']->del("/odsign/envelopes/$id", ['reason' => 'Outro escritório.'])->assertStatus(404);
+        $other['client']->post("/odsign/envelopes/$id/restore")->assertStatus(404);
         $other['client']->get('/odsign/envelopes')->assertOk()->assertJsonPath('total', 0);
 
         // Colaborador usa o módulo (envia e acompanha), mas não mexe na conexão.
@@ -500,7 +596,10 @@ class OdsignTest extends TestCase
         $o['client']->put('/odsign/connection', ['apiToken' => OdsignFake::TOKEN])->assertOk();
         $id = $this->create($o['client'], $this->envelopePayload())->assertCreated()->json('id');
         $o['client']->del('/odsign/connection')->assertNoContent();
-        $o['client']->get("/odsign/envelopes/$id")->assertOk()->assertJsonPath('stale', true)->assertJsonPath('actions.resend', false);
+        $o['client']->get("/odsign/envelopes/$id")->assertOk()->assertJsonPath('stale', true)->assertJsonPath('actions.resend', false)->assertJsonPath('actions.delete', false);
         $o['client']->post("/odsign/envelopes/$id/resend")->assertStatus(409);
+        // Em curso, excluir anula antes no ODSign: sem a conta, não sai do Orvya.
+        $o['client']->del("/odsign/envelopes/$id", ['reason' => 'Valores revisados.'])->assertStatus(409);
+        $this->assertNull(OdsignEnvelope::admin()->findOrFail($id)->deletedAt);
     }
 }

@@ -9,7 +9,8 @@ export type RecipientType = 'signer' | 'in_person_signer' | 'viewer' | 'cc';
 export type Channel = 'email' | 'whatsapp' | 'sms';
 export type AuthMethod = 'link' | 'signature' | 'email' | 'sms' | 'whatsapp' | 'document' | 'selfie';
 export type DocumentKind = 'signed' | 'original' | 'package' | 'final' | 'certificate' | 'timestamp';
-export type Folder = 'all' | 'action' | 'drafts' | 'progress' | 'completed' | 'expiring' | 'closed';
+/** Pastas da lista, como as do app do ODSign; `deleted` (Excluídos) guarda os envelopes que saíram do Orvya. */
+export type Folder = 'all' | 'action' | 'drafts' | 'progress' | 'completed' | 'expiring' | 'closed' | 'deleted';
 export type FieldType = 'signature' | 'initials' | 'date_signed' | 'name' | 'email' | 'company' | 'title' | 'text' | 'number' | 'checkbox' | 'note';
 
 export interface OdsignConnection {
@@ -55,6 +56,16 @@ export interface EnvelopeItem {
   expiresAt: string | null;
   completedAt: string | null;
   updatedAt: string;
+  /** Excluído do Orvya (pasta Excluídos): quando e por quem. Na conta ODSign, o envelope continua como está. */
+  deletedAt?: string | null;
+  deletedBy?: { id: string; name: string | null } | null;
+}
+
+/** Resposta da exclusão: `voided` quando o envelope em curso foi anulado no ODSign antes de sair do Orvya. */
+export interface EnvelopeDeleteResult {
+  ok: true;
+  voided: boolean;
+  notice: string | null;
 }
 
 export interface EnvelopeRecipient {
@@ -123,10 +134,12 @@ export interface EnvelopeDetail extends EnvelopeItem {
   signedDocument: { id: string; description: string; fileName: string | null } | null;
   autoArchive: boolean;
   autoArchiveOverride: boolean | null;
-  actions: { send: boolean; resend: boolean; void: boolean; download: boolean; archive: boolean; sign: boolean };
+  actions: { send: boolean; resend: boolean; void: boolean; download: boolean; archive: boolean; sign: boolean; delete?: boolean; restore?: boolean };
   appUrl: string;
   stale: boolean;
   staleReason: string | null;
+  /** O ODSign respondeu que o envelope não existe na conta conectada (eliminado lá ou de outra conta). */
+  missing?: boolean;
   lastSyncedAt: string | null;
   notice?: string;
 }
@@ -145,8 +158,11 @@ export interface AuditEvent {
   createdAt: string | null;
 }
 
-/** Contadores das pastas e `unseen`: avisos de envelopes (concluído, recusado, anulado, expirado) que a pessoa não abriu. */
-export type FolderCounts = Record<Folder, number> & { unseen?: number };
+/**
+ * Contadores das pastas, `deleted` (Excluídos) e `unseen`: avisos de envelopes (concluído, recusado, anulado, expirado)
+ * que a pessoa não abriu.
+ */
+export type FolderCounts = Record<Exclude<Folder, 'deleted'>, number> & { deleted?: number; unseen?: number };
 
 /** Destinatário montado na tela de envio (o mesmo formato que a API do Orvya valida). */
 export interface RecipientDraft {

@@ -53,7 +53,7 @@ Nenhum.
 - `POST /auth/forgot-password: status: 204 → 200`
 - `GET /superadmin/system: platform: "platform.read" → "platform.ops.read"`
 
-## Rotas sem correspondente no original (115)
+## Rotas sem correspondente no original (117)
 
 - `POST /auth/phone/code → Auth\AuthController@phoneCode`
 - `POST /auth/phone/verify → Auth\AuthController@phoneVerify`
@@ -125,6 +125,8 @@ Nenhum.
 - `POST /odsign/envelopes/{id}/send → Odsign\OdsignController@send`
 - `POST /odsign/envelopes/{id}/resend → Odsign\OdsignController@resend`
 - `POST /odsign/envelopes/{id}/void → Odsign\OdsignController@void`
+- `DELETE /odsign/envelopes/{id} → Odsign\OdsignController@remove`
+- `POST /odsign/envelopes/{id}/restore → Odsign\OdsignController@restore`
 - `GET /odsign/envelopes/{id}/events → Odsign\OdsignController@events`
 - `GET /odsign/envelopes/{id}/documents/{kind} → Odsign\OdsignController@download`
 - `POST /odsign/envelopes/{id}/archive → Odsign\OdsignController@archive`

@@ -6,11 +6,17 @@ import {
 import { api, errorMessage } from '@/lib/api';
 import { suggest } from '@/lib/lookups';
 import { date, time } from '@/lib/format';
-import type { EnvelopeDetail, EnvelopeItem, EnvelopeStatus } from './api';
+import type { EnvelopeDeleteResult, EnvelopeDetail, EnvelopeItem, EnvelopeStatus } from './api';
 import { ODSIGN_KEY } from './api';
 import { STATUS_ICON, STATUS_LABEL, STATUS_TONE, VOID_REASONS } from './labels';
 
 export const inProgress = (status: EnvelopeStatus) => status === 'sent' || status === 'delivered';
+
+/**
+ * Em curso ou a corrigir: dá para anular e, para sair do Orvya, precisa ser anulado antes (como o Eliminar do app do
+ * ODSign, que vale para rascunho, concluído, recusado, anulado e expirado).
+ */
+export const voidable = (status: EnvelopeStatus) => inProgress(status) || status === 'correct';
 
 /** Texto de quem está na vez, como a coluna Estado do app do ODSign. */
 export function waitingText(e: Pick<EnvelopeItem, 'waitingFor'>) {
@@ -54,8 +60,17 @@ export function DateTimeCell({ value }: { value: string | null }) {
   );
 }
 
-/** Anulação (motivos do app do ODSign ou outro, até 200 caracteres). Não dá para desfazer. */
-export function VoidModal({ envelope, onClose, onVoided }: { envelope: Pick<EnvelopeItem, 'id' | 'subject'> | null; onClose: () => void; onVoided?: (e: EnvelopeDetail) => void }) {
+/**
+ * Anulação (motivos do app do ODSign ou outro, até 200 caracteres). Não dá para desfazer. Com `remove` ("Anular e
+ * excluir"), o envelope em curso é anulado no ODSign e, em seguida, sai do Orvya para a pasta Excluídos.
+ */
+export function VoidModal({ envelope, remove = false, onClose, onVoided, onDeleted }: {
+  envelope: Pick<EnvelopeItem, 'id' | 'subject'> | null;
+  remove?: boolean;
+  onClose: () => void;
+  onVoided?: (e: EnvelopeDetail) => void;
+  onDeleted?: () => void;
+}) {
   const toast = useToast();
   const qc = useQueryClient();
   const [choice, setChoice] = useState<string>(VOID_REASONS[0]);
@@ -64,11 +79,22 @@ export function VoidModal({ envelope, onClose, onVoided }: { envelope: Pick<Enve
   useEffect(() => { setChoice(VOID_REASONS[0]); setOther(''); setError(''); }, [envelope?.id]);
   const reason = choice === 'other' ? other.trim() : choice;
   const mutation = useMutation({
-    mutationFn: () => api.post<EnvelopeDetail>(`/odsign/envelopes/${envelope!.id}/void`, { reason }),
-    onSuccess: (data) => {
-      toast.success('Envelope anulado. Os destinatários já avisados recebem a notificação com o motivo.');
+    mutationFn: async (): Promise<{ detail?: EnvelopeDetail; removed?: EnvelopeDeleteResult }> => {
+      if (!remove) return { detail: await api.post<EnvelopeDetail>(`/odsign/envelopes/${envelope!.id}/void`, { reason }) };
+      return { removed: await api.del<EnvelopeDeleteResult>(`/odsign/envelopes/${envelope!.id}`, { reason }) };
+    },
+    onSuccess: ({ detail, removed }) => {
       qc.invalidateQueries({ queryKey: ODSIGN_KEY });
-      onVoided?.(data);
+      if (removed) {
+        // Sem "Desfazer": a anulação não volta atrás; o envelope anulado pode voltar para a lista pela pasta Excluídos.
+        toast.success(removed.voided ? 'Envelope anulado e excluído do Orvya.' : 'Envelope excluído do Orvya.', {
+          description: removed.notice ?? 'Os destinatários já avisados recebem a notificação com o motivo. O envelope fica na pasta Excluídos.',
+        });
+        onDeleted?.();
+      } else {
+        toast.success('Envelope anulado. Os destinatários já avisados recebem a notificação com o motivo.');
+        if (detail) onVoided?.(detail);
+      }
       onClose();
     },
     onError: (e) => toast.error(errorMessage(e)),
@@ -77,7 +103,7 @@ export function VoidModal({ envelope, onClose, onVoided }: { envelope: Pick<Enve
     <Modal
       open={!!envelope}
       onClose={onClose}
-      title="Anular envelope"
+      title={remove ? 'Anular e excluir envelope' : 'Anular envelope'}
       smallTitle
       width={560}
       footer={
@@ -92,15 +118,23 @@ export function VoidModal({ envelope, onClose, onVoided }: { envelope: Pick<Enve
               mutation.mutate();
             }}
           >
-            Anular
+            {remove ? 'Anular e excluir' : 'Anular'}
           </Button>
         </>
       }
     >
       <FormStack>
-        <p className="m-0 text-sm text-muted-foreground">
-          “{envelope?.subject}” passa a Anulado e todos os links de assinatura deixam de funcionar. A anulação não pode ser desfeita: para enviar de novo, copie o envelope.
-        </p>
+        {remove ? (
+          <p className="m-0 text-sm text-muted-foreground">
+            “{envelope?.subject}” está em curso: para sair do Orvya, ele é anulado antes no ODSign. Todos os links de assinatura deixam de funcionar e quem
+            já recebeu o convite é avisado, com o motivo. A anulação não pode ser desfeita. Depois, o envelope vai para a pasta Excluídos, de onde pode
+            voltar para a lista, anulado.
+          </p>
+        ) : (
+          <p className="m-0 text-sm text-muted-foreground">
+            “{envelope?.subject}” passa a Anulado e todos os links de assinatura deixam de funcionar. A anulação não pode ser desfeita: para enviar de novo, copie o envelope.
+          </p>
+        )}
         <Field label="Motivo da anulação" required error={choice !== 'other' ? undefined : error}>
           <RadioGroup
             name="void-reason"

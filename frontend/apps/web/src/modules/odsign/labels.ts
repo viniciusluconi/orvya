@@ -26,6 +26,8 @@ export const FOLDERS: { key: Folder; label: string }[] = [
   { key: 'completed', label: 'Concluídos' },
   { key: 'expiring', label: 'Expiram em breve' },
   { key: 'closed', label: 'Recusados e anulados' },
+  // Como a Eliminados do app do ODSign, só que no Orvya: o envelope excluído aqui continua como está na conta ODSign.
+  { key: 'deleted', label: 'Excluídos' },
 ];
 
 export const STATUS_FILTER_OPTIONS: { value: EnvelopeStatus; label: string }[] = [

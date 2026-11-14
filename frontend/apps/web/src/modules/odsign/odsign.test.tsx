@@ -110,6 +110,9 @@ describe('ODSign › Envelopes', () => {
     expect((await item('Reenviar convites')).getAttribute('aria-disabled')).not.toBe('true');
     expect((await item('Enviar rascunhos')).getAttribute('aria-disabled')).toBe('true');
     expect((await item('Baixar documentos assinados')).getAttribute('aria-disabled')).toBe('true');
+    // Excluir em lote deixa de fora os envelopes em curso (anule antes), como o Eliminar em lote do ODSign.
+    expect((await item('Excluir envelopes')).getAttribute('aria-disabled')).toBe('true');
+    expect((await item('Restaurar envelopes')).getAttribute('aria-disabled')).toBe('true');
     fireEvent.click(await item('Anular envelopes'));
 
     const dialog = await screen.findByRole('dialog', { name: 'Anular 2 envelopes' });
@@ -117,6 +120,71 @@ describe('ODSign › Envelopes', () => {
     await waitFor(() => expect(post.mock.calls.filter(([path]) => String(path).endsWith('/void'))).toHaveLength(2));
     expect(post).toHaveBeenCalledWith('/odsign/envelopes/e1/void', { reason: VOID_REASONS[0] });
     expect(post).toHaveBeenCalledWith('/odsign/envelopes/e2/void', { reason: VOID_REASONS[0] });
+  });
+});
+
+describe('ODSign › Excluir e restaurar', () => {
+  const listApi = (rows: EnvelopeItem[]) => vi.spyOn(api, 'get').mockImplementation(async (path) => {
+    if (path === '/odsign/connection') return connection() as never;
+    if (path === '/odsign/envelopes/counts') return { all: rows.length, action: 0, drafts: 1, progress: 1, completed: 0, expiring: 0, closed: 0, deleted: 0 } as never;
+    if (path === '/odsign/envelopes') return { items: rows, nextCursor: null, total: rows.length } as never;
+    throw new Error(path);
+  });
+
+  it('rascunho sai com Excluir, depois de confirmar, e volta pelo Desfazer do aviso', async () => {
+    listApi([envelope({ id: 'e2', subject: 'Assine: Minuta.pdf', status: 'created', statusLabel: 'Rascunho', waitingFor: null })]);
+    const del = vi.spyOn(api, 'del').mockResolvedValue({ ok: true, voided: false, notice: null } as never);
+    const post = vi.spyOn(api, 'post').mockResolvedValue(envelope({ id: 'e2', status: 'created' }) as never);
+    renderAt('/app/odsign', [{ path: '/app/odsign', element: <EnvelopesPage /> }]);
+    const table = await screen.findByRole('table', { name: 'Todos os envelopes' });
+    fireEvent.click(await within(table).findByRole('button', { name: 'Mais ações de Assine: Minuta.pdf' }));
+    // O ODSign só anula envelopes em curso: no rascunho, o menu tem só Excluir.
+    expect(screen.queryByRole('menuitem', { name: 'Anular' })).toBeNull();
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Excluir' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Excluir o rascunho?' });
+    expect(within(confirm).getByText(/continua em Rascunhos/)).toBeTruthy();
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Excluir' }));
+    await waitFor(() => expect(del).toHaveBeenCalledWith('/odsign/envelopes/e2'));
+    expect(await screen.findByText('Envelope excluído do Orvya.')).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: 'Desfazer' }));
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/odsign/envelopes/e2/restore'));
+  });
+
+  it('em curso, "Anular e excluir" pede o motivo e anula no ODSign antes de tirar do Orvya', async () => {
+    listApi([envelope({ id: 'e1', subject: 'Assine: Contrato.pdf' })]);
+    const del = vi.spyOn(api, 'del').mockResolvedValue({ ok: true, voided: true, notice: null } as never);
+    renderAt('/app/odsign', [{ path: '/app/odsign', element: <EnvelopesPage /> }]);
+    const table = await screen.findByRole('table', { name: 'Todos os envelopes' });
+    fireEvent.click(await within(table).findByRole('button', { name: 'Mais ações de Assine: Contrato.pdf' }));
+    expect(await screen.findByRole('menuitem', { name: 'Anular' })).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: 'Excluir' })).toBeNull();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Anular e excluir' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Anular e excluir envelope' });
+    expect(within(dialog).getByText(/para sair do Orvya, ele é anulado antes no ODSign/)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('radio', { name: VOID_REASONS[1] }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Anular e excluir' }));
+    await waitFor(() => expect(del).toHaveBeenCalledWith('/odsign/envelopes/e1', { reason: VOID_REASONS[1] }));
+    expect(await screen.findByText('Envelope anulado e excluído do Orvya.')).toBeTruthy();
+  });
+
+  it('na pasta Excluídos, a data é a da exclusão e o envelope volta com Restaurar, no botão e no menu', async () => {
+    const get = listApi([envelope({
+      id: 'e9', subject: 'Assine: Antigo.pdf', status: 'voided', statusLabel: 'Anulado', waitingFor: null,
+      deletedAt: '2026-11-14T10:00:00.000Z', deletedBy: { id: 'u1', name: 'Ana Prado' },
+    })]);
+    const post = vi.spyOn(api, 'post').mockResolvedValue(envelope({ id: 'e9', status: 'voided' }) as never);
+    renderAt('/app/odsign?pasta=deleted', [{ path: '/app/odsign', element: <EnvelopesPage /> }]);
+    const table = await screen.findByRole('table', { name: 'Excluídos' });
+    expect(get.mock.calls.some(([path, query]) => path === '/odsign/envelopes' && (query as Record<string, unknown>)?.folder === 'deleted')).toBe(true);
+    expect(await within(table).findByText('Excluído por Ana Prado')).toBeTruthy();
+    expect(within(table).getByText('Excluído em')).toBeTruthy();
+    expect(within(table).queryByRole('button', { name: 'Copiar' })).toBeNull();
+    fireEvent.click(within(table).getByRole('button', { name: 'Mais ações de Assine: Antigo.pdf' }));
+    for (const name of ['Excluir', 'Copiar', 'Vincular contato ou processo']) expect(screen.queryByRole('menuitem', { name })).toBeNull();
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Restaurar' }));
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/odsign/envelopes/e9/restore'));
+    fireEvent.click(within(table).getByRole('button', { name: 'Restaurar' }));
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
   });
 });
 

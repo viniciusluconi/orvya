@@ -255,7 +255,7 @@ export default function EnvelopeDetailPage() {
     <>
       <PageHeader
         title={e.subject}
-        badges={<Badge tone={head.tone}>{head.text}</Badge>}
+        badges={<><Badge tone={head.tone}>{head.text}</Badge>{e.deletedAt && <Badge tone="neutral">Excluído do Orvya</Badge>}</>}
         subtitle={
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span>De: <span className="text-primary-text">{e.sender.name ?? e.senderName ?? '—'}</span></span>
@@ -275,11 +275,33 @@ export default function EnvelopeDetailPage() {
         }
       />
       <div className="flex flex-col gap-4">
-        {e.stale && <Banner tone="warning" title="Mostrando a última versão sincronizada">{e.staleReason}{e.lastSyncedAt ? ` Sincronizado em ${dateTime(e.lastSyncedAt)}.` : ''}</Banner>}
-        {e.status === 'voided' && <Banner tone="gray" title="Envelope anulado">{e.voidReason ?? 'Os links de assinatura deixaram de funcionar.'} Para enviar de novo, use Copiar.</Banner>}
+        {e.deletedAt && (
+          <Banner tone="gray" title="Envelope excluído do Orvya">
+            {`Excluído em ${dateTime(e.deletedAt)}${e.deletedBy?.name ? ` por ${e.deletedBy.name}` : ''}. Ele fica na pasta Excluídos, fora das demais pastas, do contato e do processo, até ser restaurado. Na conta ODSign, o envelope continua como está.`}
+          </Banner>
+        )}
+        {e.stale && (
+          <Banner
+            tone="warning"
+            title="Mostrando a última versão sincronizada"
+            // Eliminado no ODSign (ou de outra conta): o Orvya só pode tirar a própria cópia da lista.
+            action={e.missing && actions.canDelete(e) ? <Button size="sm" variant="outline" onClick={() => void actions.remove(e)}>Excluir do Orvya</Button> : undefined}
+          >
+            {e.staleReason}{e.lastSyncedAt ? ` Sincronizado em ${dateTime(e.lastSyncedAt)}.` : ''}
+          </Banner>
+        )}
+        {e.status === 'voided' && <Banner tone="gray" title="Envelope anulado">{e.voidReason ?? 'Os links de assinatura deixaram de funcionar.'} Para enviar de novo, use Copiar{actions.canDelete(e) ? '; para tirar da lista, Excluir em Mais ações.' : '.'}</Banner>}
         {e.status === 'declined' && <Banner tone="danger" title="Envelope recusado">{declined ? `${declined.name} recusou${declined.declineReason ? `: ${declined.declineReason}` : '.'}` : 'Um destinatário recusou e o envelope foi encerrado.'}</Banner>}
         {e.status === 'correct' && <Banner tone="warning" title="Envelope em correção">Ninguém assina até as correções serem enviadas pelo app do ODSign. <OdsignAppLink url={e.appUrl}>Continuar a correção</OdsignAppLink></Banner>}
-        {e.status === 'created' && <Banner tone="info" title="Rascunho no ODSign">O rascunho não saiu para ninguém e não conta no limite mensal. Envie por aqui ou complete no app do ODSign. <OdsignAppLink url={e.appUrl}>Editar no ODSign</OdsignAppLink></Banner>}
+        {e.status === 'created' && !e.deletedAt && (
+          <Banner
+            tone="info"
+            title="Rascunho no ODSign"
+            action={actions.canDelete(e) && !e.missing ? <Button size="sm" variant="outline" onClick={() => void actions.remove(e)}>Excluir rascunho</Button> : undefined}
+          >
+            O rascunho não saiu para ninguém e não conta no limite mensal. Envie por aqui ou complete no app do ODSign. <OdsignAppLink url={e.appUrl}>Editar no ODSign</OdsignAppLink>
+          </Banner>
+        )}
         {inProgress(e.status) && e.waitingFor && <p className="m-0 text-sm text-muted-foreground">{waitingText(e)} · {e.progress}% concluído</p>}
 
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">

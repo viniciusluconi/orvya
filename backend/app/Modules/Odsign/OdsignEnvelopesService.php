@@ -33,8 +33,9 @@ use Throwable;
 
 /**
  * Envelopes do ODSign no Orvya: espelho local da conta (lista com busca, filtros e pastas como no app do ODSign),
- * criação com documentos enviados ou já guardados no Orvya, envio, reenvio, anulação, trilha de auditoria, downloads
- * e os vínculos do Orvya (contato, processo e o documento em que o PDF assinado foi arquivado).
+ * criação com documentos enviados ou já guardados no Orvya, envio, reenvio, anulação, exclusão e restauração (só no
+ * Orvya: a API do ODSign não exclui), trilha de auditoria, downloads e os vínculos do Orvya (contato, processo e o
+ * documento em que o PDF assinado foi arquivado).
  *
  * O espelho é atualizado pela abertura dos detalhes (sempre do ODSign), pelos webhooks e pela conferência periódica
  * (`GET /envelopes?from_date=...`), como recomenda o checklist de produção do ODSign.
@@ -216,7 +217,7 @@ class OdsignEnvelopesService
         $existing = OdsignEnvelope::query()->where('odsignId', $odsignId)->first();
         $columns = self::detailColumns($detail, $links['recipientContactIds'] ?? [], $existing ? (array) $existing->recipients : []);
         if ($existing) {
-            $update = $columns;
+            $update = $columns + (self::revived($existing, $columns['status'], $columns['odsignUpdatedAt']) ? ['deletedAt' => null, 'deletedById' => null] : []);
             foreach (['contactId', 'matterId', 'autoArchive', 'origin', 'createdById'] as $key) {
                 if (array_key_exists($key, $links) && ($existing->{$key} === null || $key === 'origin')) {
                     $update[$key] = $links[$key];
@@ -237,6 +238,17 @@ class OdsignEnvelopesService
         );
     }
 
+    /**
+     * Envelope excluído do Orvya que mudou de situação no ODSign depois da exclusão (um rascunho enviado pelo app do
+     * ODSign, por exemplo) volta para as listas: alguém voltou a usá-lo. A comparação com a data da exclusão evita que
+     * uma leitura feita antes de "Anular e excluir" traga de volta o envelope que acabou de sair.
+     */
+    private static function revived(OdsignEnvelope $existing, mixed $status, ?Carbon $updatedAt): bool
+    {
+        return $existing->deletedAt !== null && is_string($status) && $status !== $existing->status
+            && ($updatedAt === null || $updatedAt->greaterThan($existing->deletedAt));
+    }
+
     /** Item da listagem: não sobrescreve um detalhe mais novo, gravado por webhook ou pela abertura dos detalhes. */
     private function upsertSummary(array $summary): ?string
     {
@@ -245,13 +257,14 @@ class OdsignEnvelopesService
             return null;
         }
         $columns = self::summaryColumns($summary);
-        $existing = OdsignEnvelope::query()->where('odsignId', $odsignId)->first(['id', 'odsignUpdatedAt', 'status']);
+        $existing = OdsignEnvelope::query()->where('odsignId', $odsignId)->first(['id', 'odsignUpdatedAt', 'status', 'deletedAt']);
         if ($existing) {
             $incoming = $columns['odsignUpdatedAt'];
             if ($existing->odsignUpdatedAt && $incoming && $existing->odsignUpdatedAt->greaterThan($incoming)) {
                 return 'kept';
             }
-            OdsignEnvelope::query()->where('id', $existing->id)->update($columns + ['updatedAt' => Carbon::now()]);
+            $revive = self::revived($existing, $columns['status'], $incoming) ? ['deletedAt' => null, 'deletedById' => null] : [];
+            OdsignEnvelope::query()->where('id', $existing->id)->update($columns + $revive + ['updatedAt' => Carbon::now()]);
             // Mudança vista só pela conferência (webhook perdido ou não configurado): avisa como o webhook avisaria.
             if (($columns['status'] ?? null) !== $existing->status && ($fresh = OdsignEnvelope::query()->find($existing->id))) {
                 $this->noticeStatusChange($fresh, $existing->status);
@@ -313,15 +326,34 @@ class OdsignEnvelopesService
 
     // ---------- Lista ----------
 
+    /** Envelope fora da pasta Excluídos: as ações (enviar, anular, vincular…) só valem para ele. */
     private function find(string $id): OdsignEnvelope
     {
         return OdsignEnvelope::query()->where('id', $id)->whereNull('deletedAt')->first() ?? throw Errors::notFound('Envelope não encontrado.', 'ODSIGN_ENVELOPE_NOT_FOUND');
     }
 
+    /** Também o excluído do Orvya: detalhes, histórico e downloads continuam disponíveis, como no app do ODSign. */
+    private function findAny(string $id): OdsignEnvelope
+    {
+        return OdsignEnvelope::query()->where('id', $id)->first() ?? throw Errors::notFound('Envelope não encontrado.', 'ODSIGN_ENVELOPE_NOT_FOUND');
+    }
+
+    /**
+     * Data do período e da ordenação: a última alteração e, na pasta Excluídos, a da exclusão (o envelope antigo
+     * excluído agora aparece no período padrão, os últimos 6 meses).
+     *
+     * @param  array<string, mixed>  $q
+     */
+    private static function dateColumn(array $q): string
+    {
+        return ($q['folder'] ?? 'all') === 'deleted' ? '"deletedAt"' : 'COALESCE("odsignUpdatedAt", "updatedAt")';
+    }
+
     /** @param array<string, mixed> $q */
     private function filtered(array $q): Builder
     {
-        $query = OdsignEnvelope::query()->whereNull('deletedAt');
+        $query = OdsignEnvelope::query();
+        ($q['folder'] ?? 'all') === 'deleted' ? $query->whereNotNull('deletedAt') : $query->whereNull('deletedAt');
         $now = Carbon::now();
         match ($q['folder'] ?? 'all') {
             'action' => $query->where('waitingFor', 'me')->whereIn('status', ['sent', 'delivered']),
@@ -340,7 +372,7 @@ class OdsignEnvelopesService
             '6m' => $now->copy()->subMonths(6), '12m' => $now->copy()->subMonths(12), default => null,
         };
         if ($since) {
-            $query->whereRaw('COALESCE("odsignUpdatedAt", "updatedAt") >= ?', [$since]);
+            $query->whereRaw(self::dateColumn($q).' >= ?', [$since]);
         }
         if (($q['sender'] ?? 'all') === 'mine') {
             $query->where('createdById', Ctx::userId());
@@ -373,7 +405,7 @@ class OdsignEnvelopesService
         match ($q['sort'] ?? 'updated') {
             'subject' => $query->orderByRaw('lower("subject") '.$dir),
             'status' => $query->orderBy('status', $dir),
-            default => $query->orderByRaw('COALESCE("odsignUpdatedAt", "updatedAt") '.$dir),
+            default => $query->orderByRaw(self::dateColumn($q).' '.$dir),
         };
         $rows = $query->orderBy('id')->offset($offset)->limit($limit)->get()->all();
 
@@ -383,7 +415,7 @@ class OdsignEnvelopesService
     /** Exportação da lista filtrada em CSV (como o Exportar CSV do app do ODSign), até 5.000 envelopes. */
     public function exportCsv(array $q): Response
     {
-        $rows = $this->filtered($q)->orderByRaw('COALESCE("odsignUpdatedAt", "updatedAt") DESC')->orderBy('id')->limit(5000)->get()->all();
+        $rows = $this->filtered($q)->orderByRaw(self::dateColumn($q).' DESC')->orderBy('id')->limit(5000)->get()->all();
         $out = fopen('php://temp', 'r+');
         fwrite($out, "\xEF\xBB\xBF");
         fputcsv($out, ['Assunto', 'Estado', 'Destinatários', 'Aguardando', 'Progresso (%)', 'Remetente', 'Contato', 'Processo', 'Última alteração', 'Concluído em', 'Expira em', 'Identificador ODSign'], ';', '"', '');
@@ -420,6 +452,7 @@ class OdsignEnvelopesService
             'completed' => $base()->where('status', 'completed')->count(),
             'expiring' => $base()->whereIn('status', OdsignCatalog::IN_PROGRESS)->whereNotNull('expiresAt')->whereBetween('expiresAt', [$now, $now->copy()->addDays(7)])->count(),
             'closed' => $base()->whereIn('status', OdsignCatalog::CLOSED)->count(),
+            'deleted' => OdsignEnvelope::query()->whereNotNull('deletedAt')->count(),
             // Contador do menu: avisos de envelopes (concluído, recusado…) que a pessoa ainda não abriu.
             'unseen' => Ctx::userId() ? Alert::query()->where('userId', Ctx::userId())->whereNull('readAt')->where('link', 'like', self::NOTICE_LINK.'%')->count() : 0,
         ];
@@ -431,7 +464,7 @@ class OdsignEnvelopesService
         $ids = static fn (string $col) => array_values(array_unique(array_filter(array_map(static fn ($r) => $r->{$col}, $rows), Js::truthy(...))));
         $contacts = ($c = $ids('contactId')) ? Contact::query()->whereIn('id', $c)->get(['id', 'name'])->keyBy('id') : collect();
         $matters = ($m = $ids('matterId')) ? Matter::query()->whereIn('id', $m)->where(ActivityUtils::visibleMatterWhere(Ctx::member()))->get(['id', 'title', 'cnjNumber'])->keyBy('id') : collect();
-        $users = ($u = $ids('createdById')) ? User::query()->whereIn('id', $u)->get(['id', 'name'])->keyBy('id') : collect();
+        $users = ($u = array_values(array_unique([...$ids('createdById'), ...$ids('deletedById')]))) ? User::query()->whereIn('id', $u)->get(['id', 'name'])->keyBy('id') : collect();
 
         return array_map(static function (OdsignEnvelope $e) use ($contacts, $matters, $users) {
             $contact = $e->contactId ? $contacts->get($e->contactId) : null;
@@ -456,29 +489,42 @@ class OdsignEnvelopesService
                 'expiresAt' => self::iso($e->expiresAt),
                 'completedAt' => self::iso($e->completedAt),
                 'updatedAt' => self::iso($e->odsignUpdatedAt ?? $e->updatedAt),
+                // Na pasta Excluídos: quando e por quem saiu do Orvya.
+                'deletedAt' => self::iso($e->deletedAt),
+                'deletedBy' => $e->deletedById ? ['id' => $e->deletedById, 'name' => $users->get($e->deletedById)?->name] : null,
             ];
         }, $rows);
     }
 
     // ---------- Detalhes ----------
 
-    /** Ações disponíveis, pelas mesmas regras do app do ODSign (só em curso para reenviar e anular). */
+    /**
+     * Ações disponíveis, pelas mesmas regras do app do ODSign: só em curso para reenviar e anular; excluir fora de curso
+     * ou, em curso, anulando antes (o que pede a conta conectada). Na pasta Excluídos, só restaurar e os downloads.
+     */
     private static function actions(OdsignEnvelope $e, bool $connected): array
     {
+        $active = $e->deletedAt === null;
         $inProgress = in_array($e->status, ['sent', 'delivered'], true);
+        $voidable = in_array($e->status, OdsignCatalog::IN_PROGRESS, true);
 
         return [
-            'send' => $connected && $e->status === 'created',
-            'resend' => $connected && $inProgress,
-            'void' => $connected && in_array($e->status, OdsignCatalog::IN_PROGRESS, true),
+            'send' => $active && $connected && $e->status === 'created',
+            'resend' => $active && $connected && $inProgress,
+            'void' => $active && $connected && $voidable,
             'download' => $connected && $e->status === 'completed',
-            'archive' => $connected && $e->status === 'completed',
-            'sign' => $inProgress && $e->waitingFor === 'me',
+            'archive' => $active && $connected && $e->status === 'completed',
+            'sign' => $active && $inProgress && $e->waitingFor === 'me',
+            'delete' => $active && ($connected || ! $voidable),
+            'restore' => ! $active,
         ];
     }
 
-    /** @return array<string, mixed> */
-    private function view(OdsignEnvelope $e, bool $stale = false, ?string $staleReason = null): array
+    /**
+     * @param  bool  $missing  o ODSign respondeu que o envelope não existe na conta conectada (eliminado lá ou de outra conta)
+     * @return array<string, mixed>
+     */
+    private function view(OdsignEnvelope $e, bool $stale = false, ?string $staleReason = null, bool $missing = false): array
     {
         $d = is_array($e->detail) ? $e->detail : [];
         $connected = $this->connections->connection() !== null;
@@ -555,14 +601,18 @@ class OdsignEnvelopesService
             'appUrl' => OdsignConnectionService::appUrl($e->odsignId),
             'stale' => $stale,
             'staleReason' => $staleReason,
+            'missing' => $missing,
             'lastSyncedAt' => self::iso($e->lastSyncedAt),
         ];
     }
 
-    /** Detalhes sempre conferidos no ODSign; sem resposta, mostra a última versão sincronizada, com o aviso. */
+    /**
+     * Detalhes sempre conferidos no ODSign; sem resposta, mostra a última versão sincronizada, com o aviso. Vale também
+     * para o envelope da pasta Excluídos, que mostra de onde restaurar.
+     */
     public function get(string $id): array
     {
-        $e = $this->find($id);
+        $e = $this->findAny($id);
         $connection = $this->connections->connection();
         if (! $connection) {
             $this->markSeen($e);
@@ -575,10 +625,11 @@ class OdsignEnvelopesService
             $e = $this->upsertDetail($detail);
             $this->noticeStatusChange($e, $before);
         } catch (AppError $error) {
-            $reason = $error->errorCode === 'ODSIGN_NOT_FOUND' ? 'O envelope não foi encontrado na conta ODSign conectada.' : $error->getMessage();
+            $missing = $error->errorCode === 'ODSIGN_NOT_FOUND';
+            $reason = $missing ? 'O envelope não foi encontrado na conta ODSign conectada.' : $error->getMessage();
             $this->markSeen($e);
 
-            return $this->view($e, true, $reason);
+            return $this->view($e, true, $reason, $missing);
         }
         $this->markSeen($e);
 
@@ -883,33 +934,89 @@ class OdsignEnvelopesService
 
     public function void(string $id, string $reason): array
     {
-        $e = $this->find($id);
+        return $this->view($this->voidEnvelope($this->find($id), $reason));
+    }
+
+    /** Anula no ODSign (em curso ou a corrigir; o ODSign recusa os demais) e grava o envelope anulado. */
+    private function voidEnvelope(OdsignEnvelope $e, string $reason): OdsignEnvelope
+    {
         $connection = $this->connections->require();
         $detail = $this->connections->call($connection, static fn (OdsignClient $c) => $c->void($e->odsignId, $reason));
         $e = $this->upsertDetail($detail);
         $this->audit->log(['action' => 'odsign.envelope.void', 'entity' => 'OdsignEnvelope', 'entityId' => $e->id, 'reason' => $reason]);
 
+        return $e;
+    }
+
+    /**
+     * Exclui o envelope do Orvya, com as regras do Eliminar do app do ODSign: rascunho, concluído, recusado, anulado ou
+     * expirado saem direto; em curso ou a corrigir, o envelope é anulado antes no ODSign, com o motivo (sem ele, a
+     * exclusão é recusada). A API do ODSign não exclui envelopes: lá ele continua como está. Aqui ele vai para a pasta
+     * Excluídos (de onde pode ser restaurado), sai das demais pastas, dos contadores, do contato e do processo, os avisos
+     * dele contam como lidos e a conferência não o importa de novo.
+     *
+     * @return array{ok: true, voided: bool, notice: ?string}
+     */
+    public function delete(string $id, ?string $reason = null): array
+    {
+        $e = $this->find($id);
+        $voided = false;
+        $notice = null;
+        if (! OdsignCatalog::deletable($e->status)) {
+            if ($reason === null) {
+                throw Errors::rule('ODSIGN_DELETE_IN_PROGRESS', 'Envelopes em curso precisam ser anulados antes de sair do Orvya. Informe o motivo da anulação.');
+            }
+            try {
+                $e = $this->voidEnvelope($e, $reason);
+                $voided = true;
+            } catch (AppError $error) {
+                // Fora da conta conectada (eliminado lá ou de outra conta), não há o que anular: a cópia sai só do Orvya.
+                if ($error->errorCode !== 'ODSIGN_NOT_FOUND') {
+                    throw $error;
+                }
+                $notice = 'O envelope não foi encontrado na conta ODSign conectada e saiu só do Orvya, sem ser anulado.';
+            }
+        }
+        $e->update(['deletedAt' => Carbon::now(), 'deletedById' => Ctx::userId()]);
+        $this->markAllSeen($e);
+        $this->audit->log(['action' => 'odsign.envelope.delete', 'entity' => 'OdsignEnvelope', 'entityId' => $e->id, 'before' => ['subject' => $e->subject, 'status' => $e->status], 'after' => ['voided' => $voided]]);
+
+        return ['ok' => true, 'voided' => $voided, 'notice' => $notice];
+    }
+
+    /** Volta da pasta Excluídos para as listas (o Restaurar e o Desfazer do aviso da exclusão); repetir não muda nada. */
+    public function restore(string $id): array
+    {
+        $e = $this->findAny($id);
+        if ($e->deletedAt !== null) {
+            $e->update(['deletedAt' => null, 'deletedById' => null]);
+            $this->audit->log(['action' => 'odsign.envelope.restore', 'entity' => 'OdsignEnvelope', 'entityId' => $e->id, 'after' => ['subject' => $e->subject, 'status' => $e->status]]);
+        }
+
         return $this->view($e);
     }
 
     /**
-     * Exclui do Orvya um envelope anulado. A API do ODSign não exclui envelopes: lá ele continua na conta, anulado, e
-     * aqui sai das listas, dos contadores e dos detalhes. A linha fica marcada para a conferência não importar de novo.
+     * O envelope excluído deixa de ser novidade para o escritório: os avisos dele contam como lidos para todos, e o
+     * contador do menu e o sino de cada um diminuem na hora.
      */
-    public function delete(string $id): void
+    private function markAllSeen(OdsignEnvelope $e): void
     {
-        $e = $this->find($id);
-        if ($e->status !== 'voided') {
-            throw Errors::rule('ODSIGN_DELETE_NOT_VOIDED', 'Só envelopes anulados podem ser excluídos. Anule o envelope antes de excluir.');
+        $unread = static fn () => Alert::query()->whereNull('readAt')->where('link', self::NOTICE_LINK.$e->id);
+        $users = $unread()->distinct()->pluck('userId')->all();
+        if ($users === []) {
+            return;
         }
-        $e->update(['deletedAt' => Carbon::now(), 'deletedById' => Ctx::userId()]);
-        $this->audit->log(['action' => 'odsign.envelope.delete', 'entity' => 'OdsignEnvelope', 'entityId' => $e->id, 'before' => ['subject' => $e->subject, 'status' => $e->status]]);
+        $unread()->update(['readAt' => Carbon::now()]);
+        foreach ($users as $userId) {
+            app(EventsService::class)->publish((string) $userId, 'alert.read', []);
+        }
     }
 
-    /** Trilha de auditoria do ODSign, em ordem cronológica. */
+    /** Trilha de auditoria do ODSign, em ordem cronológica (também do envelope excluído do Orvya). */
     public function events(string $id): array
     {
-        $e = $this->find($id);
+        $e = $this->findAny($id);
         $connection = $this->connections->require();
         $events = $this->connections->call($connection, static fn (OdsignClient $c) => $c->auditEvents($e->odsignId));
 
@@ -935,9 +1042,10 @@ class OdsignEnvelopesService
         return ['body' => $file['body'], 'name' => $name, 'mime' => $mime];
     }
 
+    /** Arquivo do envelope concluído (também do excluído do Orvya, como os downloads do envelope eliminado no ODSign). */
     public function download(string $id, string $kind): Response
     {
-        $e = $this->find($id);
+        $e = $this->findAny($id);
         $file = $this->fetchFile($e, $kind);
         $this->audit->log(['action' => 'odsign.envelope.download', 'entity' => 'OdsignEnvelope', 'entityId' => $e->id, 'after' => ['kind' => $kind]]);
 
@@ -1066,6 +1174,10 @@ class OdsignEnvelopesService
 
     private function afterCompleted(OdsignEnvelope $e, OdsignConnection $connection): void
     {
+        // Excluído do Orvya (webhook repetido depois da exclusão): nem arquiva nem avisa.
+        if ($e->deletedAt !== null) {
+            return;
+        }
         $archive = $e->autoArchive ?? $connection->autoArchive;
         $body = 'O documento assinado está pronto para baixar.';
         $owner = $e->createdById ?? $connection->createdById;
@@ -1105,12 +1217,12 @@ class OdsignEnvelopesService
     /**
      * Avisa todos os usuários ativos do escritório, e não só quem enviou (categoria Documentos, preferência `odsign`, que
      * vem ligada). Um aviso por envelope e situação: o webhook repetido, a conferência e a abertura dos detalhes não
-     * avisam de novo.
+     * avisam de novo. O envelope excluído do Orvya não avisa (o webhook da anulação de "Anular e excluir" chega depois).
      */
     private function notifyAll(OdsignEnvelope $e, string $status, ?string $body = null): void
     {
         $prefix = self::STATUS_NOTICE[$status] ?? null;
-        if ($prefix === null) {
+        if ($prefix === null || $e->deletedAt !== null) {
             return;
         }
         try {
@@ -1129,7 +1241,10 @@ class OdsignEnvelopesService
         }
     }
 
-    /** Estado vindo no próprio webhook, gravado na hora (antes do processamento em fila) para a lista refletir o evento. */
+    /**
+     * Estado vindo no próprio webhook, gravado na hora (antes do processamento em fila) para a lista refletir o evento.
+     * O excluído do Orvya fica para o processamento, que confere o detalhe: um webhook atrasado não muda o estado dele.
+     */
     public function applyWebhookStatus(array $envelope): void
     {
         $odsignId = (string) ($envelope['id'] ?? '');
@@ -1137,7 +1252,7 @@ class OdsignEnvelopesService
         if ($odsignId === '' || ! in_array($status, OdsignCatalog::STATUSES, true)) {
             return;
         }
-        OdsignEnvelope::query()->where('odsignId', $odsignId)->update(array_filter([
+        OdsignEnvelope::query()->where('odsignId', $odsignId)->whereNull('deletedAt')->update(array_filter([
             'status' => $status, 'statusLabel' => null, 'finalSha256' => $envelope['final_sha256'] ?? null,
             'completedAt' => self::date($envelope['completed_at'] ?? null), 'updatedAt' => Carbon::now(),
         ], static fn ($v, $k) => $v !== null || $k === 'statusLabel', ARRAY_FILTER_USE_BOTH));
