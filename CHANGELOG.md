@@ -1,5 +1,20 @@
 # Histórico de versões
 
+## [1.2.3] — 14/11/2026
+
+### Notas da revisão
+
+A versão 1.2.3 apenas registra no histórico de versões as notas da 1.2.2. Elas descrevem o atendimento pelo WhatsApp no Super Admin, o painel de notificações, o site público e as correções nos escritórios.
+
+Não há mudança de funcionamento para os usuários. As telas, as permissões e os dados continuam iguais aos da 1.2.2.
+
+Na publicação, não há migrações nem configurações novas. Se a 1.2.2 ainda não foi aplicada no ambiente, siga as orientações registradas para ela: rodar as migrações das tabelas de plataforma, apontar os domínios para orvya.net e usar a nova sobreposição do Docker Compose de produção.
+
+### Alterações realizadas
+
+- Registro no histórico de versões das notas da 1.2.2, com o resumo da revisão, as orientações de publicação e a lista de alterações realizadas nela
+- Nenhuma mudança de funcionamento, telas, permissões ou dados em relação à 1.2.2
+
 ## [1.2.2] — 14/11/2026
 
 ### Notas da revisão
