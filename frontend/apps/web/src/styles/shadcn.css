@@ -384,7 +384,7 @@
   --radius-md: 8px;
   --radius-lg: var(--radius);
   --radius-xl: 12px;
-  /* Botões, campos e filtros: 4 px nos quatro cantos. */
+  /* Botões, campos e filtros: 6 px nos quatro cantos (superfícies: 10 px, --radius). */
   --radius-control-sm: 6px;
   --radius-control-md: 6px;
   --radius-control-lg: 6px;

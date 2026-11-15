@@ -628,7 +628,8 @@ function ProgressBarTrack({ percent, label, tone, className, valueText }: { perc
   );
 }
 
-export function Spinner({ label = 'Carregando...', className }: { label?: string; className?: string }) {
+/** Carregamento de uma área inteira; o rótulo segue a grafia dos avisos de andamento ("Carregando…", com reticências). */
+export function Spinner({ label = 'Carregando…', className }: { label?: string; className?: string }) {
   return (
     <div data-slot="loading" role="status" className={cn('flex w-full flex-col items-center justify-center gap-3 p-9 text-sm text-muted-foreground', className)}>
       {/* O rótulo visível nomeia o status; o ícone é só decorativo. */}

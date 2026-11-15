@@ -66,7 +66,8 @@ describe('campo de busca', () => {
   it('fica sempre visível com 240px, sem botão de expandir e, como a pesquisa do cabeçalho, sem fundo em nenhum estado', () => {
     const { container } = render(<SearchBox value="" onChange={vi.fn()} inputLabel="Pesquisar registros" />);
     expect(screen.queryByRole('button', { name: 'Pesquisar' })).toBeNull();
-    expect(screen.getByRole('textbox', { name: 'Pesquisar registros' })).toBeTruthy();
+    // Sempre um campo de busca (papel searchbox), sem a tela precisar informar o tipo.
+    expect(screen.getByRole('searchbox', { name: 'Pesquisar registros' }).getAttribute('type')).toBe('search');
     expect(container.querySelector('[data-slot="search-box"]')?.classList.contains('w-(--size-search-box-w)')).toBe(true);
     const group = container.querySelector('[data-slot="input-group"]')!;
     // Só a borda, em cinza claro, marca a barra: sem fundo em repouso, no hover ou no foco (nem o de campo, nem o do tema escuro).
@@ -84,7 +85,7 @@ describe('campo de busca', () => {
       return <form onSubmit={submit}><SearchBox value={query} onChange={setQuery} inputLabel="Pesquisar registros" /></form>;
     }
     render(<Search />);
-    const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Pesquisar registros' });
+    const input = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Pesquisar registros' });
     fireEvent.click(screen.getByRole('button', { name: 'Limpar busca' }));
     expect(input.value).toBe('');
     expect(document.activeElement).toBe(input);
@@ -99,7 +100,7 @@ describe('campo de busca', () => {
       return <div onKeyDown={(event) => outer(event.key)}><SearchBox value={query} onChange={setQuery} inputLabel="Pesquisar cartões" /></div>;
     }
     render(<Search />);
-    const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Pesquisar cartões' });
+    const input = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Pesquisar cartões' });
     fireEvent.keyDown(input, { key: 'Escape' });
     expect(input.value).toBe('');
     expect(outer).not.toHaveBeenCalled();
@@ -113,7 +114,7 @@ describe('campo de busca', () => {
     const clear = vi.fn();
     const change = vi.fn();
     render(<SearchBox value="contrato" onChange={change} inputLabel="Pesquisar registros" onKeyDown={keyDown} onBlur={blur} onClear={clear} />);
-    const input = screen.getByRole('textbox', { name: 'Pesquisar registros' });
+    const input = screen.getByRole('searchbox', { name: 'Pesquisar registros' });
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(keyDown).toHaveBeenCalledOnce();
     fireEvent.blur(input);
@@ -125,7 +126,7 @@ describe('campo de busca', () => {
 
   it('respeita o estado desabilitado', () => {
     render(<SearchBox value="processo" onChange={vi.fn()} inputLabel="Pesquisar registros" disabled />);
-    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Pesquisar registros' }).disabled).toBe(true);
+    expect(screen.getByRole<HTMLInputElement>('searchbox', { name: 'Pesquisar registros' }).disabled).toBe(true);
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Limpar busca' }).disabled).toBe(true);
   });
 });

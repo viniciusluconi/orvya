@@ -6,27 +6,37 @@ import { Button as ShadButton } from '@orvya/ui/shadcn/button';
 import { Avatar as ShadAvatar, AvatarFallback, AvatarImage } from '@orvya/ui/shadcn/avatar';
 import { cn } from '@orvya/ui/lib/utils';
 
+/**
+ * Etiqueta removível, a mesma dos filtros aplicados (`filter`), das seleções de campos e dos vínculos (ex.: o contato
+ * do Orvya ligado a um destinatário). O "x" se chama "Remover …" com o texto da etiqueta; `removeLabel` dá outro nome
+ * quando a ação é outra (ex.: "Desvincular o contato"). `icon` vai antes do texto, em 16 px.
+ */
 export function Chip({
   children,
   onRemove,
   filter,
+  removeLabel,
+  icon,
 }: {
   children: ReactNode;
   onRemove?: () => void;
   filter?: boolean;
+  removeLabel?: string;
+  icon?: ReactNode;
 }) {
   return (
     <ShadBadge
       variant="secondary"
       className={cn('max-w-full', filter && 'tabular-nums')}
     >
+      {icon}
       <span className="truncate">{children}</span>
       {onRemove && (
         <ShadButton
           type="button"
           variant="ghost"
           size="icon-xs"
-          aria-label={typeof children === 'string' ? `Remover ${children}` : 'Remover seleção'}
+          aria-label={removeLabel ?? (typeof children === 'string' ? `Remover ${children}` : 'Remover seleção')}
           onClick={onRemove}
         >
           <XIcon />

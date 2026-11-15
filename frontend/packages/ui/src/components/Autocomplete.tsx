@@ -183,7 +183,7 @@ export function Autocomplete({ value, onChange, load, placeholder, creatable, on
               )}
             </CommandItem>
           )}
-          {!total && <CommandItem disabled value="status" className="">{loading ? 'Carregando...' : failed ? 'Não foi possível carregar as opções.' : q.length < minChars ? 'Digite para pesquisar' : 'Nenhum resultado encontrado'}</CommandItem>}
+          {!total && <CommandItem disabled value="status" className="">{loading ? 'Carregando…' : failed ? 'Não foi possível carregar as opções.' : q.length < minChars ? 'Digite para pesquisar' : 'Nenhum resultado encontrado'}</CommandItem>}
         </CommandList></Command>
         {creating && <p role="status" className="px-3 pb-2 text-sm text-muted-foreground">Cadastrando opção…</p>}
         {createError && <p role="alert" className="px-3 pb-2 text-sm text-destructive">Não foi possível cadastrar a opção. Sua entrada foi preservada; tente novamente.</p>}

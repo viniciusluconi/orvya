@@ -3,7 +3,7 @@ import { Empty, EmptyDescription, EmptyHeader } from '@orvya/ui/shadcn/empty';
 import { Input } from '@orvya/ui/shadcn/input';
 import { Tooltip } from './Tooltip';
 import type React from 'react';
-import { Button } from './Button';
+import { Button, IconButton } from './Button';
 import { Field, TextInput } from './Form';
 import { Popover } from './Popover';
 import { useEffect, useRef, useState } from 'react';
@@ -51,7 +51,7 @@ const ALIGNMENTS: { value: Align; label: string; icon: React.JSX.Element }[] = [
 ];
 
 /** Editor rich text (doc 02 §4.2): negrito, itálico, sublinhado, cor, fundo, listas, links. Valor em HTML. */
-export function RichTextEditor({ value, onChange, placeholder = 'Digite seu texto aqui...', invalid, ariaLabel }: { value: string; onChange: (html: string) => void; placeholder?: string; invalid?: boolean; ariaLabel?: string }) {
+export function RichTextEditor({ value, onChange, placeholder = 'Digite seu texto aqui', invalid, ariaLabel }: { value: string; onChange: (html: string) => void; placeholder?: string; invalid?: boolean; ariaLabel?: string }) {
   const [linkOpen, setLinkOpen] = useState(false);
   const [linkUrl, setLinkUrl] = useState('');
   const [linkError, setLinkError] = useState('');
@@ -152,8 +152,8 @@ export function RichTextView({ html, className }: { html?: string | null; classN
 }
 
 const sizeNumber = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
-/** Tamanho em KB ou MB com vírgula decimal e sem ",0" (25 MB, 2,5 MB). */
-const fmtSize = (n: number) => (n > 1048576 ? `${sizeNumber.format(n / 1048576)} MB` : `${Math.ceil(n / 1024)} KB`);
+/** Tamanho em KB ou MB com vírgula decimal e sem ",0" (25 MB, 2,5 MB, 1 MB, e não 1024 KB). */
+const fmtSize = (n: number) => (n >= 1048576 ? `${sizeNumber.format(n / 1048576)} MB` : `${Math.ceil(n / 1024)} KB`);
 
 /** Lista de arquivos com remoção acima da caixa tracejada de arrastar e soltar com botão central de envio (doc 02 §4.2). */
 export function FileDrop({ files, onChange, multiple = true, accept, maxSize, maxFiles, maxTotalSize, label = 'Arraste o arquivo aqui ou clique para carregar', buttonLabel = multiple ? 'Enviar documentos' : 'Enviar documento', hideList = false }: { files: File[]; onChange: (f: File[]) => void; multiple?: boolean; accept?: string; maxSize?: number; maxFiles?: number; maxTotalSize?: number; label?: string; buttonLabel?: string; /** A tela mostra os arquivos na própria lista. */ hideList?: boolean }) {
@@ -187,9 +187,10 @@ export function FileDrop({ files, onChange, multiple = true, accept, maxSize, ma
               <span className="min-w-0 [overflow-wrap:anywhere]">
                 {f.name} <small className="text-xs text-muted-foreground">({fmtSize(f.size)})</small>
               </span>
-              <ShadcnButton type="button" variant="ghost" size="icon-sm" aria-label={`Remover ${f.name}`} className="" onClick={() => { onChange(files.filter((_, j) => j !== i)); input.current?.parentElement?.focus(); }}>
+              {/* Ação de linha só de ícone, a mesma das listas: nome e dica com o nome do arquivo. */}
+              <IconButton label={`Remover ${f.name}`} onClick={() => { onChange(files.filter((_, j) => j !== i)); input.current?.parentElement?.focus(); }}>
                 <Trash2 />
-              </ShadcnButton>
+              </IconButton>
             </li>
           ))}
         </ul>
@@ -214,8 +215,9 @@ export function FileDrop({ files, onChange, multiple = true, accept, maxSize, ma
         }}
       >
         <EmptyHeader><EmptyDescription>{label}</EmptyDescription></EmptyHeader>
-        {/* Apenas visual: a zona inteira já é o botão acessível, sem controles aninhados. */}
-        <span aria-hidden data-slot="button" className={buttonVariants()}>
+        {/* Só a aparência de botão: a zona inteira é o botão acessível, sem controles aninhados. O texto fica na leitura
+            para o nome da zona conter o rótulo visível do botão (WCAG 2.5.3, ex.: "Enviar documentos" por voz). */}
+        <span data-slot="button" className={buttonVariants()}>
           <Upload />
           {buttonLabel}
         </span>

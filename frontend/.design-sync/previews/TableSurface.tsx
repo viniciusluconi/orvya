@@ -2,9 +2,11 @@ import { TableSurface } from '@orvya/ui';
 
 // TableSurface owns the <table> + caption; header/body rows are plain table
 // elements styled like the DS's own table parts (the same classes @orvya/ui uses).
-const th = 'h-10 px-[var(--size-list-cell-padding)] first:pl-[var(--size-list-inset)] last:pr-[var(--size-list-inset)] text-left align-middle text-[11px] font-semibold whitespace-nowrap text-muted-foreground uppercase';
+// Cabeçalho como o TableHead do design system: Inter 13 px em semibold, na cor do texto e sem caixa alta.
+const th = 'h-10 px-[var(--size-list-cell-padding)] first:pl-[var(--size-list-inset)] last:pr-[var(--size-list-inset)] text-left align-middle font-sans text-[13px] font-semibold whitespace-nowrap text-foreground';
 const td = 'px-[var(--size-list-cell-padding)] py-2 first:pl-[var(--size-list-inset)] last:pr-[var(--size-list-inset)] align-middle whitespace-nowrap';
-const tr = 'border-b transition-colors hover:bg-list-hover';
+// Divisória suave entre as linhas (`--divider`), como o TableRow.
+const tr = 'border-b border-divider transition-colors hover:bg-list-hover';
 
 const LIMITS = [
   ['Usuários', '8', '10', 'Incluído no plano'],
@@ -14,7 +16,7 @@ const LIMITS = [
 
 export const Matrix = () => (
   <TableSurface compact caption="Limites do escritório">
-    <thead className="[&_tr]:border-b">
+    <thead className="[&_tr]:border-b [&_tr]:border-border">
       <tr className={tr}>{['Limite', 'Uso', 'Limite efetivo', 'Origem'].map((h) => <th key={h} scope="col" className={th}>{h}</th>)}</tr>
     </thead>
     <tbody className="[&_tr:last-child]:border-0">
@@ -27,7 +29,7 @@ export const Matrix = () => (
 
 export const CashFlow = () => (
   <TableSurface caption="Fluxo de caixa de 2026">
-    <thead className="[&_tr]:border-b">
+    <thead className="[&_tr]:border-b [&_tr]:border-border">
       <tr className={tr}>
         <th scope="col" className={th}>Descrição</th>
         {['Set', 'Out', 'Nov'].map((m) => <th key={m} scope="col" className={`${th} text-right`}>{m}</th>)}

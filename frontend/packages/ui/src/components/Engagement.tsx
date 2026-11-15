@@ -5,7 +5,7 @@ import { cn } from '@orvya/ui/lib/utils';
 import { Counter } from './Chips';
 import { Button } from '@orvya/ui/shadcn/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@orvya/ui/shadcn/card';
-import { Progress } from '@orvya/ui/shadcn/progress';
+import { ProgressBar } from './Layout';
 import { OVERLAY_LAYERS } from './overlays';
 
 /** Balão de ajuda com contorno pulsante ao redor de todo o alvo. */
@@ -144,7 +144,7 @@ export function ChecklistWidget({
         <Card
           role="dialog"
           aria-label={title}
-          className="fixed bottom-[68px] left-4 z-40 w-[260px] overflow-hidden rounded-[8px]"
+          className="fixed bottom-[68px] left-4 z-40 w-[260px] overflow-hidden"
         >
           <CardHeader className="">
             <div className="flex items-center justify-between gap-2">
@@ -156,12 +156,9 @@ export function ChecklistWidget({
             <div className="text-xs text-muted-foreground">
               {done} de {steps.length} concluídas
             </div>
-            <Progress
-              aria-label="Etapas concluídas"
-              aria-valuenow={percent}
-              value={percent}
-              className="mt-1 bg-accent [&>[data-slot=progress-indicator]]:bg-primary-action"
-            />
+            {/* A barra de progresso única do design system (nome e valor acessíveis). */}
+            <ProgressBar label="Etapas concluídas" value={percent} className="mt-1" />
+
           </CardHeader>
           <CardContent className="">
             <ul className="m-0 list-none p-0">

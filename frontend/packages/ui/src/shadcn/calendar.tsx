@@ -86,7 +86,7 @@ function Calendar({
           "font-semibold select-none",
           captionLayout === "label"
             ? "text-sm"
-            : "flex items-center gap-1 rounded-(--cell-radius) text-sm [&>:is(svg,[data-symbol])]:size-3.5 [&>:is(svg,[data-symbol])]:text-muted-foreground",
+            : "flex items-center gap-1 rounded-(--cell-radius) text-sm [&>:is(svg,[data-symbol])]:size-4 [&>:is(svg,[data-symbol])]:text-muted-foreground",
           defaultClassNames.caption_label
         ),
         month_grid: cn("w-full border-collapse", defaultClassNames.month_grid),

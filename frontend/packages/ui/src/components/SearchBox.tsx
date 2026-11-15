@@ -3,7 +3,8 @@ import { Search, X } from '@orvya/ui/icons';
 import { cn } from '@orvya/ui/lib/utils';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@orvya/ui/shadcn/input-group';
 
-export const SEARCH_PLACEHOLDER = 'Pesquise algo...';
+/** Texto de apoio padrão das buscas (o mesmo da pesquisa do cabeçalho), com a reticência tipográfica dos demais textos. */
+export const SEARCH_PLACEHOLDER = 'Pesquise algo…';
 
 /** Espera depois da última tecla antes de aplicar a busca (o mesmo tempo do `useDebounced` das listas). */
 export const SEARCH_COMMIT_DELAY = 350;
@@ -28,9 +29,10 @@ export type SearchBoxProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value'
 
 /**
  * Campo de busca das telas: sempre visível e com largura fixa (`--size-search-box-w`, 240 px), sem expandir, nas mesmas
- * cores da pesquisa global do cabeçalho (fundo `--field` e borda `--input`, nos dois temas). Lupa à esquerda e, com
- * termo digitado, "x" para limpar à direita. Escape limpa o termo; com o campo vazio, o Escape segue para o modal ou
- * painel em volta.
+ * cores da pesquisa global do cabeçalho (sem fundo em nenhum estado, só a borda `--search-border`, nos dois temas); só
+ * a pesquisa do cabeçalho expande. Lupa à esquerda e, com termo digitado, "x" para limpar à direita. Escape limpa o
+ * termo; com o campo vazio, o Escape segue para o modal ou painel em volta. É sempre um campo de busca (`type="search"`,
+ * papel `searchbox`), igual no aplicativo, no Super Admin e nas telas públicas, sem depender de cada tela informar.
  */
 export function SearchBox({
   value,
@@ -45,6 +47,7 @@ export function SearchBox({
   onKeyDown,
   onBlur,
   disabled,
+  type = 'search',
   ...inputProps
 }: SearchBoxProps) {
   const input = useRef<HTMLInputElement>(null);
@@ -94,6 +97,7 @@ export function SearchBox({
         <InputGroupInput
           {...inputProps}
           ref={input}
+          type={type}
           disabled={disabled}
           aria-label={inputLabel}
           placeholder={placeholder}

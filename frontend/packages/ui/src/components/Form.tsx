@@ -241,7 +241,7 @@ export function SearchField({
     >
       {filters}
       {actions}
-      <SearchBox type="search" {...props} inputLabel={inputLabel} onClear={onClear} />
+      <SearchBox {...props} inputLabel={inputLabel} onClear={onClear} />
     </div>
   );
 }
