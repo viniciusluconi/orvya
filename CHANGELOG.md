@@ -1,5 +1,43 @@
 # Histórico de versões
 
+## [1.2.6] — 15/11/2026
+
+### Notas da revisão
+
+A versão 1.2.6 faz a revisão por IA persistir até o alvo ficar íntegro. A IA não encerra mais como não íntegra: segue em novas sessões, tenta de novo após falhas passageiras e, se o executor reiniciar, volta à fila de onde parou. O Pint corrige o estilo antes da validação final, que roda numa única cópia do código. Se as verificações estiverem indisponíveis, a revisão termina como erro.
+
+As telas de Revisões por IA, Anthropic e GitHub deixam de ser somente leitura nas revisões. Só a revisão íntegra impõe intervalo até a próxima.
+
+Não há migrações. Há as novas variáveis REVIEW_MAX_SESSIONS, REVIEW_RETRY_SECONDS e REVIEW_CHECKS_WAIT_SECONDS, e REVIEW_MAX_MINUTES passa a 480 por padrão. O Compose constrói cada imagem num só serviço, o que evita a falha do BuildKit na troca de versão.
+
+### Alterações realizadas
+
+- Revisão por IA passa a persistir até o alvo ficar íntegro: a IA não consegue mais encerrar como não íntegra, e a opção "não íntegro" deixa de existir na conclusão
+- Continuação automática numa nova sessão da IA quando a sessão se esgota por limite de passos, pedidos para continuar, recusa ou erro, informando os arquivos já alterados, a situação do registro de integridade e as verificações que falharam
+- Novas tentativas com pausas crescentes em falhas passageiras da API ou do Claude Code, como sobrecarga, rede ou limite de requisições, e espera maior quando o limite de uso da assinatura é atingido
+- Retomada da revisão interrompida por reinício, nova versão ou queda do executor: ela volta à fila e continua de onde parou, com o mesmo prazo e até 5 retomadas
+- Revisões órfãs, sem processo e sem sinal de vida há 5 minutos, também voltam à fila
+- Encerramento sem íntegro passa a ocorrer só pelo sistema: cancelamento, prazo, limite de sessões, 8 falhas seguidas, erro de configuração (chave, token, créditos, instalação) ou verificações indisponíveis
+- Correção automática do estilo do backend pelo Pint antes da validação final, inclusive em migrations existentes e arquivos somente leitura, sem sobrescrever arquivos alterados durante a correção
+- Nova ferramenta de correção de estilo à disposição da IA durante a revisão
+- Validação final sobre uma única cópia do código, recusada quando o código muda fora da revisão durante a validação
+- Aviso, nas falhas da validação final, dos arquivos alterados por outra pessoa ou sessão e dos arquivos protegidos citados nos erros
+- Recusa de nova validação final quando nada mudou desde a última que falhou, liberada quando a verificação reprovada volta a passar
+- Falha de infraestrutura das verificações encerra a revisão como erro, depois de aguardar o contêiner de verificações voltar por até 15 minutos
+- Nova revisão de um alvo cuja revisão anterior terminou sem íntegro parte do resumo e das verificações que falharam nela
+- Telas do Super Admin de Revisões por IA, Anthropic e GitHub deixam de ser somente leitura nas revisões
+- Intervalo mínimo entre revisões do mesmo alvo passa a valer só depois de uma revisão íntegra
+- Resultado da última validação final gravado na revisão e visível no painel já durante a revisão, e uso de tokens somado entre sessões e retomadas
+- Sinal de vida mantido durante respostas longas da IA e pausas entre tentativas
+- Cancelamento na fila de uma revisão que ia ser retomada avisa que as alterações feitas continuam no código local
+- Novas configurações REVIEW_MAX_SESSIONS (padrão 8), REVIEW_RETRY_SECONDS (padrão 60) e REVIEW_CHECKS_WAIT_SECONDS (padrão 900), e REVIEW_MAX_MINUTES passa de 150 para 480 por padrão
+- Construção de cada imagem do Docker Compose por um só serviço, para evitar a falha do BuildKit na troca de versão, e repasse das novas variáveis ao serviço de revisão
+- Ajuste da ordem das importações na migration de verificação de telefone por SMS, sem mudar o SQL, para a verificação de estilo do backend voltar a passar
+- Pausas entre tentativas dos clientes HTTP do Asaas e da Efí zeradas nos testes, eliminando a espera de 15 s por conta de sandbox na conciliação noturna
+- Isolamento dos testes de conciliação de rodadas interrompidas, com o encerramento da conciliação deixada em andamento e a volta de billing.reconcile ao padrão
+- Inclusão de testes automatizados das revisões e atualização do README e da documentação dos módulos de revisões, Super Admin e acesso
+- Inclusão das notas da versão 1.2.5 no changelog
+
 ## [1.2.5] — 14/11/2026
 
 ### Notas da revisão
