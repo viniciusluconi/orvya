@@ -98,12 +98,13 @@ docker compose exec -e DB_DATABASE=orvya_test app php artisan orvya:test-db
 powershell -ExecutionPolicy Bypass -File scripts\orvya.ps1 test
 ```
 
-O primeiro prepara o banco `orvya_test` (o mesmo contêiner Postgres, banco separado) e o bucket `orvya-test-files` no MinIO, usado pelos testes de anexo; o comando recusa rodar sem `DB_DATABASE=orvya_test`. Os testes nunca truncam tabelas. Para rodar cada arquivo isolado, use `scripts/tools/run-tests.sh` dentro do contêiner.
+O primeiro prepara o banco `orvya_test` (o mesmo contêiner Postgres, banco separado) e o bucket `orvya-test-files` no MinIO, usado pelos testes de anexo; o comando recusa rodar sem `DB_DATABASE=orvya_test`. Os testes nunca truncam tabelas, então o banco só cresce: a partir de 256 MB (`--max-size`, em MB) o comando apaga e recria o `orvya_test` do zero antes do esquema, como o banco novo do CI, e `--recreate` força a recriação. No contêiner de verificações o banco fica num tmpfs de 1 GB, junto com o WAL; sem a recriação, chegou a 786 MB e a suíte parava com "No space left on device" (15/11/2026). Para rodar cada arquivo isolado, use `scripts/tools/run-tests.sh` dentro do contêiner.
 
-Como o banco acumula os dados de todas as rodadas, um teste não pode depender do que outro deixou:
+Como o banco acumula os dados das rodadas entre uma recriação e outra, um teste não pode depender do que outro deixou:
 
 - **Pausas entre tentativas:** `tests/TestCase.php` zera as pausas dos clientes HTTP com novas tentativas (`AsaasClient`, `EfiClient`, `EfiPixClient`); as tentativas continuam. Antes, a conciliação noturna do `EfiTelasTest` passava pelas contas de sandbox do Asaas de outros cenários e dormia 15 s em cada uma, cerca de 12 a 15 minutos por rodada e crescendo (14/11/2026).
 - **Rodada interrompida:** quem inicia uma conciliação primeiro encerra a que ficou em andamento e, quando depende da correção automática, volta `billing.reconcile` ao padrão. Uma verificação cancelada no meio do teste não muda a rodada seguinte.
+- **Fila no Redis:** o Redis de teste não é recriado e guarda os registros dos jobs de todas as rodadas (até 14 dias). Quem percorre os jobs não monta a lista inteira (`JobsService::counts` em lotes, `records` com limite), e o teste da contagem grava sob um prefixo próprio (`Revisao/JobsContagemTest`). Antes, a lista passava de 300 MB e o processo do PHPUnit morria no limite de memória, com "Premature end of PHP process" e sem outro erro na saída (15/11/2026).
 
 - **Paridade com o original:** `tests/Feature/ParidadeContratosTest.php` compara os schemas PHP com as respostas dos schemas zod originais e a validação de URL com o parser WHATWG do Node, sem precisar de Node no CI. As fixtures ficam em `tests/Fixtures/zod-parity` e são regeneradas com `python3 scripts/tools/zod-parity/generate.py`.
 - **Relay de tempo real:** `node --test services/realtime/test.mjs`.

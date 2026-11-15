@@ -396,7 +396,8 @@ class OverviewService
     {
         $this->queueOr404($name);
         $n = 0;
-        foreach (array_slice($this->jobs->records('failed'), 0, 1000) as $job) {
+        // Só os primeiros 1.000: a leitura para aí, sem carregar todas as falhas retidas (até 7 dias, com os dados).
+        foreach ($this->jobs->records('failed', 1000) as $job) {
             try {
                 $this->jobs->forget($job['id']);
                 $this->jobs->enqueue($job['name'], $job['data'] ?? [], array_merge($job['opts'] ?? [], ['jobId' => $job['id']]));

@@ -320,43 +320,77 @@ LUA;
         return $handler($data, $job);
     }
 
-    /** @return array{waiting: int, active: int, completed: int, failed: int, delayed: int} */
+    /**
+     * Conta por estado sem guardar os registros: o painel do Super Admin consulta isto a cada abertura, e a fila retém
+     * até 14 dias de jobs (com os dados de cada um). Guardar a lista inteira só para contar pesava centenas de MB.
+     *
+     * @return array{waiting: int, active: int, completed: int, failed: int, delayed: int}
+     */
     public function counts(): array
     {
         $states = ['waiting' => 0, 'active' => 0, 'completed' => 0, 'failed' => 0, 'delayed' => 0];
-        foreach ($this->records() as $job) {
+        $this->eachRecord(static function (array $job) use (&$states) {
             if (isset($states[$job['state'] ?? ''])) {
                 $states[$job['state']]++;
             }
-        }
+        });
 
         return $states;
     }
 
-    /** @return list<array<string, mixed>> */
-    public function records(?string $state = null): array
+    /**
+     * Registros do estado pedido (sem estado: todos), até `$limit`. Com limite, a leitura para assim que junta o
+     * bastante: o reprocessamento de falhas do Super Admin usa só os primeiros 1.000, e a fila retém até 7 dias de
+     * falhas, com os dados de cada job.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function records(?string $state = null, ?int $limit = null): array
+    {
+        $out = [];
+        if ($limit !== null && $limit <= 0) {
+            return $out;
+        }
+        $this->eachRecord(static function (array $job) use ($state, $limit, &$out) {
+            if ($state === null || ($job['state'] ?? '') === $state) {
+                $out[] = $job;
+            }
+
+            return $limit === null || count($out) < $limit;
+        });
+
+        return $out;
+    }
+
+    /**
+     * Percorre os registros `jobs:*` em lotes de 500 (SCAN e um MGET por lote), sem guardar os já visitados. O visitante
+     * devolve `false` para parar.
+     *
+     * @param  callable(array<string, mixed>): mixed  $visit
+     */
+    private function eachRecord(callable $visit): void
     {
         try {
             $client = Redis::connection()->client();
             $base = (string) $client->getOption(\Redis::OPT_PREFIX);
-            $out = [];
             $cursor = null;
             do {
                 $keys = $client->scan($cursor, $base.'jobs:*', 500);
+                $batch = [];
                 foreach (is_array($keys) ? $keys : [] as $key) {
                     $short = substr($key, strlen($base));
-                    if ($short === 'jobs:seq') {
-                        continue;
+                    if ($short !== 'jobs:seq') {
+                        $batch[] = $short;
                     }
-                    $raw = $client->get($short);
-                    $job = $raw ? json_decode($raw, true) : null;
-                    if (is_array($job) && ($state === null || ($job['state'] ?? '') === $state)) {
-                        $out[] = $job;
+                }
+                $values = $batch !== [] ? $client->mget($batch) : [];
+                foreach (is_array($values) ? $values : [] as $raw) {
+                    $job = is_string($raw) && $raw !== '' ? json_decode($raw, true) : null;
+                    if (is_array($job) && $visit($job) === false) {
+                        return;
                     }
                 }
             } while ($cursor !== 0 && $cursor !== null);
-
-            return $out;
         } catch (Throwable $e) {
             throw new AppError(503, 'SERVICE_UNAVAILABLE', 'Serviço temporariamente indisponível. Tente novamente em instantes.');
         }

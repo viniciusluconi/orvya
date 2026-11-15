@@ -25,7 +25,9 @@ Detalhes em [Super Admin › Operação](superadmin.md#operação).
 
 - **Saúde:** `GET /healthz`, `/livez`, `/readyz` (módulo Health) e os healthchecks do Compose.
 - **Filas e agendamentos:** `JobsService` (Redis + Horizon) e o despachante de crons; as tarefas com falha aparecem
-  nas pendências do Painel, com o reenfileiramento (`POST /superadmin/system/queues/{nome}/retry-failed`).
+  nas pendências do Painel, com o reenfileiramento (`POST /superadmin/system/queues/{nome}/retry-failed`, até 1.000
+  por vez). A contagem do Painel e o reenfileiramento percorrem os registros em lotes, sem carregar todas as falhas
+  retidas (até 7 dias, com os dados de cada job): antes, a lista inteira chegava a centenas de MB (15/11/2026).
 - **Seleção de banco:** `DatabaseControl::loadSelection()` continua em `bootstrap/app.php`, com `DatabaseRuntime`, o
   middleware `DatabaseMaintenance` e as barreiras em `PgConnection` e `JobsService`. O banco efetivamente selecionado
   em `DATABASE_CONTROL_DIR` vale na inicialização, nos workers e no agendador; o `phpunit.xml` aponta essa pasta para
