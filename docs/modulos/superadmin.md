@@ -210,7 +210,10 @@ Filtros novos em `GET /superadmin/tenants`: `deleted=only`, `ids` (exportação 
     reconstrói as imagens a partir do código da pasta da instalação (`docker compose build`, com `COMPOSE_FILE` e
     `COMPOSE_PROFILES` do `.env`), recria todos os contêineres (o `setup` aplica as migrations), espera
     `/api/v1/readyz` e acrescenta a entrada ao `CHANGELOG.md`. Em falha, volta à versão anterior (as imagens são
-    marcadas por versão). Uma troca por vez (índice único parcial); só se cancela antes de o agente começar. Ao
+    marcadas por versão). Cada imagem é construída por um só serviço do Compose (backend pelo `app`, engine pelo
+    `engine`); os demais a usam com `pull_policy: never`. Duas construções da mesma imagem em paralelo derrubaram a
+    troca para a 1.2.6 (14/11/2026: `image "orvya-php/engine:1.2.6": already exists`). Uma troca por vez (índice
+    único parcial); só se cancela antes de o agente começar. Ao
     concluir, a versão informada aos aplicativos (`app.version`) acompanha. As notas e as alterações podem ser geradas
     pela IA (tarefa `release.notes` do executor de revisões, que lê commits e diff desde a última versão concluída).
   - **Nome do host e DNS** (`scripts/host-agent.sh`): nome RFC 1123 em `/etc/hostname` e `/etc/hosts` e até 4

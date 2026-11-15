@@ -76,18 +76,29 @@ x-php-env: &php-env
   TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
   DEMO_PASSWORD: ${DEMO_PASSWORD:-Orvya-Dev-2026!}
 
+# Cada imagem é construída por um só serviço: duas construções da mesma imagem em paralelo fazem o BuildKit recusar a
+# segunda gravação ("image ... already exists"), o que derrubou a troca para a 1.2.6. A imagem do backend sai do serviço
+# app (x-backend); setup, horizon e scheduler usam a mesma imagem (x-backend-run), sem construir de novo nem buscar no
+# Docker Hub.
+x-backend-base: &backend-base
+  image: orvya-php/backend:${APP_VERSION:-1.0.2}
+  environment: *php-env
+  volumes:
+    - database-control:/var/lib/orvya/database
+  networks: [internal]
+
 x-backend: &backend
+  <<: *backend-base
   build:
     context: .
     dockerfile: infra/docker/backend.Dockerfile
     target: runtime
     args:
       COMPOSER_DEV: ${COMPOSER_DEV:-1}
-  image: orvya-php/backend:${APP_VERSION:-1.0.2}
-  environment: *php-env
-  volumes:
-    - database-control:/var/lib/orvya/database
-  networks: [internal]
+
+x-backend-run: &backend-run
+  <<: *backend-base
+  pull_policy: never
 
 services:
   postgres:
@@ -151,7 +162,7 @@ services:
 
   # Executa migrations, RLS e seeds uma vez a cada subida; os demais serviços do backend aguardam sua conclusão.
   setup:
-    <<: *backend
+    <<: *backend-run
     command: ["php", "artisan", "orvya:setup"]
     depends_on:
       postgres: { condition: service_healthy }
@@ -183,7 +194,7 @@ services:
       retries: 10
 
   horizon:
-    <<: *backend
+    <<: *backend-run
     restart: unless-stopped
     command: ["php", "artisan", "horizon"]
     stop_signal: SIGTERM
@@ -198,7 +209,7 @@ services:
       start_period: 30s
 
   scheduler:
-    <<: *backend
+    <<: *backend-run
     restart: unless-stopped
     command: ["php", "artisan", "schedule:work"]
     depends_on:
@@ -323,6 +334,8 @@ services:
       REVIEW_MAX_MINUTES: ${REVIEW_MAX_MINUTES:-480}
       REVIEW_MAX_TURNS: ${REVIEW_MAX_TURNS:-250}
       REVIEW_MAX_SESSIONS: ${REVIEW_MAX_SESSIONS:-8}
+      REVIEW_RETRY_SECONDS: ${REVIEW_RETRY_SECONDS:-60}
+      REVIEW_CHECKS_WAIT_SECONDS: ${REVIEW_CHECKS_WAIT_SECONDS:-900}
     volumes:
       - database-control:/var/lib/orvya/database
       - .:/workspace
@@ -389,10 +402,9 @@ services:
   # Engine (PDF, DOCX, relatórios) para os testes do backend que geram documentos de verdade.
   checks-engine:
     profiles: [review]
-    build:
-      context: .
-      dockerfile: infra/docker/engine.Dockerfile
+    # Mesma imagem do serviço engine, construída só por ele (ver x-backend-base).
     image: orvya-php/engine:${APP_VERSION:-1.0.2}
+    pull_policy: never
     restart: unless-stopped
     init: true
     environment:
