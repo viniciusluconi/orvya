@@ -76,11 +76,15 @@ class ReviewsApiTest extends TestCase
         $this->assertSame('CANCELED', $cancel->json('status'));
         $this->assertSame(422, $sa['client']->post("/superadmin/reviews/{$start->json('id')}/cancel")->status());
 
-        // Concluída há pouco, o mesmo alvo espera o intervalo; erro e cancelamento não bloqueiam.
+        // Íntegra há pouco, o mesmo alvo espera o intervalo; não íntegra, erro e cancelamento não bloqueiam (continua já).
         ModuleReview::admin()->create(['targetKey' => 'contatos', 'status' => 'INTEGRO', 'startedAt' => now()->subMinutes(20), 'finishedAt' => now()->subMinutes(10)]);
         $cooldown = $sa['client']->post('/superadmin/reviews', ['key' => 'contatos']);
         $this->assertSame(422, $cooldown->status());
         $this->assertSame('REVIEW_COOLDOWN', $cooldown->json('error.code'));
+        ModuleReview::admin()->create(['targetKey' => 'rotina', 'status' => 'NAO_INTEGRO', 'startedAt' => now()->subMinutes(20), 'finishedAt' => now()->subMinutes(10)]);
+        $continue = $sa['client']->post('/superadmin/reviews', ['key' => 'rotina']);
+        $this->assertSame(201, $continue->status(), $continue->getContent());
+        $this->assertSame('CANCELED', $sa['client']->post("/superadmin/reviews/{$continue->json('id')}/cancel")->json('status'));
         $again = $sa['client']->post('/superadmin/reviews', ['key' => 'processos']);
         $this->assertSame(201, $again->status(), $again->getContent());
 
@@ -115,6 +119,45 @@ class ReviewsApiTest extends TestCase
         $detail = $sa['client']->get("/superadmin/reviews/{$stale->id}");
         $this->assertSame('ERROR', $detail->json('status'));
         $this->assertStringContainsString('parou de responder', $detail->json('summary'));
+    }
+
+    public function test_revisao_interrompida_pelo_executor_volta_para_a_fila_e_continua(): void
+    {
+        $svc = app(ModuleReviewService::class);
+        $startedAt = now()->subMinutes(40)->startOfSecond();
+        $review = ModuleReview::admin()->create(['targetKey' => 'processos', 'status' => 'RUNNING', 'startedAt' => $startedAt, 'heartbeatAt' => now()->subMinutes(10), 'usage' => ['input' => 10, 'output' => 1, 'cacheRead' => 0, 'cacheWrite' => 0, 'turns' => 3]]);
+
+        $this->assertTrue($svc->requeue($review->id, 'O executor de revisões reiniciou durante a revisão.'));
+        $queued = ModuleReview::admin()->find($review->id);
+        $this->assertSame('QUEUED', $queued->status);
+        $this->assertNull($queued->finishedAt);
+        $this->assertSame(1, $queued->usage['resumes']);
+        $this->assertSame(3, $queued->usage['turns']);
+        $this->assertStringContainsString('voltou para a fila e continua de onde parou (retomada 1 de '.ModuleReviewService::MAX_RESUMES.')', (string) $queued->log);
+        // A retomada mantém o início e, com ele, o prazo.
+        $claimed = $svc->claimNext();
+        $this->assertSame($review->id, $claimed->id);
+        $this->assertSame('RUNNING', $claimed->status);
+        $this->assertEquals($startedAt, $claimed->startedAt);
+        // Só revisão em andamento volta para a fila.
+        $this->assertFalse($svc->requeue('inexistente', 'x'));
+
+        // Depois do limite de retomadas, encerra como erro, com as alterações preservadas.
+        ModuleReview::admin()->whereKey($review->id)->update(['usage' => json_encode(['turns' => 3, 'resumes' => ModuleReviewService::MAX_RESUMES])]);
+        $this->assertTrue($svc->requeue($review->id, 'O processo da revisão terminou inesperadamente (código 255).'));
+        $failed = ModuleReview::admin()->find($review->id);
+        $this->assertSame('ERROR', $failed->status);
+        $this->assertStringContainsString('retomada '.ModuleReviewService::MAX_RESUMES.' vezes', (string) $failed->summary);
+
+        // Com o cancelamento pedido, a interrupção conclui o cancelamento.
+        $canceling = ModuleReview::admin()->create(['targetKey' => 'rotina', 'status' => 'RUNNING', 'startedAt' => now(), 'heartbeatAt' => now(), 'cancelRequested' => true]);
+        $this->assertTrue($svc->requeue($canceling->id, 'O executor de revisões foi encerrado durante a revisão.'));
+        $this->assertSame('CANCELED', ModuleReview::admin()->find($canceling->id)->status);
+
+        // Fora do prazo, também não volta.
+        $late = ModuleReview::admin()->create(['targetKey' => 'rotina', 'status' => 'RUNNING', 'startedAt' => now()->subMinutes((int) config('reviews.max_minutes') + 5), 'heartbeatAt' => now()]);
+        $this->assertTrue($svc->requeue($late->id, 'O executor de revisões reiniciou durante a revisão.'));
+        $this->assertSame('ERROR', ModuleReview::admin()->find($late->id)->status);
     }
 
     public function test_diff_e_detalhe_vem_do_registro_da_revisao(): void

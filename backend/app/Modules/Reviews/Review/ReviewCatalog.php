@@ -5,8 +5,8 @@ namespace App\Modules\Reviews\Review;
 /**
  * Alvos revisáveis pela IA: os módulos funcionais do Orvya (agrupados como em docs/modulos), o design system (a
  * interface inteira: aplicativo, Super Admin e telas públicas) e as integrações externas com código próprio. Ficam de
- * fora a Anthropic e o GitHub: são o próprio mecanismo de revisão e operações de Git, e esse código é somente leitura
- * nas revisões. O registro de integridade de cada alvo fica em docs/modulos/revisoes/.
+ * fora a Anthropic e o GitHub: são o próprio mecanismo de revisão e operações de Git, cujo código no backend é somente
+ * leitura nas revisões. O registro de integridade de cada alvo fica em docs/modulos/revisoes/.
  */
 final class ReviewCatalog
 {
@@ -156,7 +156,7 @@ final class ReviewCatalog
             - Autorização no servidor por papel (SUPER_ADMIN, SUPPORT) e área (CLIENTS, BILLING, PLATFORM, OPERATIONS); a interface só reflete.
             - Equipe: sem perda do próprio acesso, sem remover o último Super Admin nem o principal, sem escalar privilégio.
             - Acesso como escritório (impersonação) auditado, com modo somente leitura e restrições preservadas.
-            - O mecanismo de revisão (Revisões por IA, Integrações › Anthropic e GitHub) é somente leitura nesta revisão.
+            - O mecanismo de revisão no backend (executor, ferramentas, verificações e testes dele) é somente leitura nesta revisão; as telas de Revisões por IA, Anthropic e GitHub seguem as regras das demais telas.
             TXT,
         ],
         'operacao' => [

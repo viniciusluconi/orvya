@@ -319,6 +319,10 @@ services:
       REVIEW_WORKSPACE: /workspace
       REVIEW_CHECKS_DIR: /var/lib/orvya/review-checks
       REVIEW_STATE_DIR: /var/lib/orvya/review-state
+      # Limites do sistema para a revisão persistir até ficar íntegra (backend/config/reviews.php).
+      REVIEW_MAX_MINUTES: ${REVIEW_MAX_MINUTES:-480}
+      REVIEW_MAX_TURNS: ${REVIEW_MAX_TURNS:-250}
+      REVIEW_MAX_SESSIONS: ${REVIEW_MAX_SESSIONS:-8}
     volumes:
       - database-control:/var/lib/orvya/database
       - .:/workspace

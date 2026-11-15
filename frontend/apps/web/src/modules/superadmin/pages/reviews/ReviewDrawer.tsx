@@ -25,7 +25,7 @@ function parseLog(log: string) {
       : text.startsWith('→') ? 'tool'
         : /^\s*✓/.test(text) ? 'ok'
           : /^\s*✗/.test(text) ? 'fail'
-            : /recusada|nova tentativa|^API:|^Claude Code: |^A IA parou|interrompida|tempo máximo/i.test(text) ? 'warn' : 'info';
+            : /recusada|nova tentativa|nova sessão|^Retomada|voltou para a fila|infraestrutura|^API:|^Claude Code: |^A IA parou|interrompida|tempo máximo/i.test(text) ? 'warn' : 'info';
     entries.push({ time: match ? match[1] : null, text, kind });
   }
   return entries;

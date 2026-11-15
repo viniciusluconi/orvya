@@ -48,7 +48,11 @@ class ReviewMcpAndCliTest extends TestCase
         $this->assertSame(-32700, $mcp->handleLine('{quebrado')['error']['code']);
 
         $names = array_column($mcp->handle(['id' => 5, 'method' => 'tools/list'])['result']['tools'], 'name');
-        $this->assertSame(['list_files', 'read_file', 'search', 'write_file', 'edit_file', 'delete_file', 'review_diff', 'run_check', 'finish'], $names);
+        $this->assertSame(['list_files', 'read_file', 'search', 'write_file', 'edit_file', 'delete_file', 'review_diff', 'run_check', 'fix_style', 'finish'], $names);
+        // Sem parâmetros, o esquema sai como objeto vazio ({}), não como lista.
+        $fix = collect($mcp->handle(['id' => 10, 'method' => 'tools/list'])['result']['tools'])->firstWhere('name', 'fix_style');
+        $this->assertSame('{"type":"object","properties":{},"required":[],"additionalProperties":false}', json_encode($fix['inputSchema']));
+        $this->assertSame(['integro'], collect($mcp->handle(['id' => 11, 'method' => 'tools/list'])['result']['tools'])->firstWhere('name', 'finish')['inputSchema']['properties']['status']['enum']);
 
         $read = $mcp->handle(['id' => 6, 'method' => 'tools/call', 'params' => ['name' => 'read_file', 'arguments' => ['path' => 'backend/app/Modules/Matters/MattersService.php']]]);
         $this->assertFalse($read['result']['isError']);
@@ -83,7 +87,7 @@ class ReviewMcpAndCliTest extends TestCase
         $lines = array_values(array_filter(explode("\n", (string) stream_get_contents($out))));
         $this->assertCount(2, $lines);
         $this->assertSame(0, json_decode($lines[0], true)['id']);
-        $this->assertCount(9, json_decode($lines[1], true)['result']['tools']);
+        $this->assertCount(10, json_decode($lines[1], true)['result']['tools']);
         ModuleReview::admin()->whereKey($review->id)->update(['status' => 'CANCELED', 'finishedAt' => now()]);
     }
 

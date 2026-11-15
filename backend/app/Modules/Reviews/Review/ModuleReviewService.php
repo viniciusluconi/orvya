@@ -18,14 +18,19 @@ use Illuminate\Support\Carbon;
 
 /**
  * Regras das revisões por IA: pré-requisitos, uma revisão por vez (garantida no banco pelo índice único parcial de
- * "ModuleReview"), intervalo mínimo por alvo depois de concluída, fila para o executor, cancelamento, sinal de vida e
- * a apresentação para o painel. Revisões nunca commitam, enviam nem publicam nada.
+ * "ModuleReview"), intervalo mínimo por alvo depois de concluída como íntegra, fila para o executor, retomada da
+ * revisão interrompida pelo executor, cancelamento, sinal de vida e a apresentação para o painel. Revisões nunca
+ * commitam, enviam nem publicam nada.
  */
 class ModuleReviewService
 {
     public const ACTIVE = ['QUEUED', 'RUNNING'];
 
-    public const COOLDOWN_STATUSES = ['INTEGRO', 'NAO_INTEGRO'];
+    /** Só a revisão íntegra impõe o intervalo: a que terminou sem concluir pode continuar numa nova revisão já. */
+    public const COOLDOWN_STATUSES = ['INTEGRO'];
+
+    /** Quantas vezes uma revisão interrompida pelo executor (reinício, nova versão, falha) volta para a fila. */
+    public const MAX_RESUMES = 5;
 
     public const STATUS_LABEL = [
         'QUEUED' => 'Na fila',
@@ -178,7 +183,8 @@ class ModuleReviewService
     {
         $review = ModuleReview::admin()->find($id) ?? throw Errors::notFound('Revisão não encontrada.');
         if ($review->status === 'QUEUED') {
-            $done = ModuleReview::admin()->whereKey($id)->where('status', 'QUEUED')->update(['status' => 'CANCELED', 'cancelRequested' => true, 'finishedAt' => now(), 'summary' => 'Revisão cancelada antes de começar.']);
+            $summary = $review->startedAt ? 'Revisão cancelada na fila, quando ia continuar. As alterações feitas até ali continuam no código local, com os originais guardados.' : 'Revisão cancelada antes de começar.';
+            $done = ModuleReview::admin()->whereKey($id)->where('status', 'QUEUED')->update(['status' => 'CANCELED', 'cancelRequested' => true, 'finishedAt' => now(), 'summary' => $summary]);
             if ($done) {
                 ReviewTools::appendLog($id, 'Cancelada na fila por '.(Ctx::get()->userName ?? 'um administrador').'.');
             }
@@ -216,11 +222,46 @@ class ModuleReviewService
         return (bool) $done;
     }
 
-    /** Executor: reserva a próxima revisão da fila (atômico). */
+    /**
+     * Revisão em andamento cujo processo parou por causa do executor (reinício, nova versão, falha do processo): volta
+     * para a fila e continua de onde parou, com as alterações e os originais guardados e o mesmo prazo. Com o
+     * cancelamento pedido, encerra como cancelada; depois de MAX_RESUMES retomadas ou fora do prazo, como erro.
+     */
+    public function requeue(string $id, string $why): bool
+    {
+        $r = ModuleReview::admin()->find($id, ['id', 'status', 'cancelRequested', 'startedAt', 'finishedAt', 'usage']);
+        if (! $r || $r->status !== 'RUNNING' || $r->finishedAt) {
+            return false;
+        }
+        $running = fn () => ModuleReview::admin()->whereKey($id)->where('status', 'RUNNING')->whereNull('finishedAt');
+        if ($r->cancelRequested) {
+            $done = $running()->update(['status' => 'CANCELED', 'finishedAt' => now(), 'summary' => ReviewAgent::CANCELED]);
+            if ($done) {
+                ReviewTools::appendLog($id, "{$why} O cancelamento pedido foi concluído.");
+            }
+
+            return (bool) $done;
+        }
+        $usage = is_array($r->usage) ? $r->usage : [];
+        $resumes = (int) ($usage['resumes'] ?? 0);
+        $deadline = Carbon::parse($r->startedAt ?? now())->addMinutes(ReviewAgent::maxMinutes());
+        if ($resumes >= self::MAX_RESUMES || $deadline->isPast()) {
+            return $this->abandon($id, $why.' '.($resumes >= self::MAX_RESUMES ? "A revisão já tinha sido retomada {$resumes} vezes" : 'O prazo da revisão terminou').'; as alterações feitas até ali continuam no código local, com os originais guardados, e uma nova revisão continua de onde esta parou.');
+        }
+        $usage['resumes'] = $resumes + 1;
+        $done = $running()->update(['status' => 'QUEUED', 'heartbeatAt' => now(), 'usage' => json_encode($usage)]);
+        if ($done) {
+            ReviewTools::appendLog($id, $why.' A revisão voltou para a fila e continua de onde parou (retomada '.($resumes + 1).' de '.self::MAX_RESUMES.').');
+        }
+
+        return (bool) $done;
+    }
+
+    /** Executor: reserva a próxima revisão da fila (atômico). A retomada mantém o início, e com ele o prazo. */
     public function claimNext(): ?ModuleReview
     {
         $row = Db::admin()->selectOne(<<<'SQL'
-            UPDATE "ModuleReview" SET "status" = 'RUNNING', "startedAt" = now(), "heartbeatAt" = now(), "updatedAt" = now()
+            UPDATE "ModuleReview" SET "status" = 'RUNNING', "startedAt" = COALESCE("startedAt", now()), "heartbeatAt" = now(), "updatedAt" = now()
             WHERE "id" = (SELECT "id" FROM "ModuleReview" WHERE "status" = 'QUEUED' AND "cancelRequested" = false ORDER BY "queuedAt" LIMIT 1 FOR UPDATE SKIP LOCKED)
             RETURNING "id"
             SQL);

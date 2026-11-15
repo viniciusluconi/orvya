@@ -13,11 +13,15 @@ use Throwable;
  * Anthropic ({@see ReviewAgent}) e o servidor MCP usado pelo Claude Code ({@see ReviewMcpServer}).
  *
  * Não há terminal, git de escrita nem comando livre: só leitura, busca e edição de arquivos dentro do repositório
- * ({@see ReviewWorkspace}), o diff da própria revisão e as verificações por nome fixo ({@see CheckRunner}).
+ * ({@see ReviewWorkspace}), o diff da própria revisão, as verificações por nome fixo e a correção automática do estilo
+ * do backend ({@see CheckRunner}).
  *
- * "finish" com "integro" só é aceito com o registro de integridade alterado nesta revisão e todas as verificações
- * obrigatórias aprovadas no código resultante; falha, cancelamento ou verificação não executada não contam como
- * sucesso. "nao_integro" é recusado algumas vezes (a IA deve continuar).
+ * A IA não encerra a revisão como "não íntegra": "finish" só aceita "integro", e só com o registro de integridade
+ * alterado nesta revisão e todas as verificações obrigatórias aprovadas numa única cópia do código, que não pode ter
+ * mudado fora da revisão durante a validação. Antes de validar, o Pint ajusta o estilo do backend (inclusive em
+ * arquivos que a IA não edita). Falha, cancelamento ou verificação não executada não contam como sucesso; falha de
+ * infraestrutura das verificações (que a IA não corrige) encerra a revisão como erro. Quem encerra sem "íntegro" é
+ * só o sistema: cancelamento, prazo ou o limite de sessões ({@see ReviewAgent}).
  *
  * No modo Claude Code o processo da revisão e o servidor MCP gravam a mesma revisão: o log é acrescentado direto no
  * banco e a conclusão vale só para o primeiro que concluir.
@@ -26,15 +30,11 @@ class ReviewTools
 {
     public const LOG_MAX = 300_000;
 
-    public const NAO_INTEGRO_RETRIES = 2;
-
     /** Uso de tokens gravado na revisão; null quando outro processo cuida dele (servidor MCP). */
     public ?array $usage = null;
 
-    /** @var array<string, array{ok: bool, output: string, seconds: int}> */
+    /** @var array<string, array{ok: bool, output: string, seconds: int, infra?: bool}> */
     protected array $lastChecks = [];
-
-    protected int $naoIntegroRefusals = 0;
 
     protected Carbon $deadline;
 
@@ -59,7 +59,8 @@ class ReviewTools
         $tool = fn (string $name, string $description, array $props, array $required) => [
             'name' => $name,
             'description' => $description,
-            'schema' => ['type' => 'object', 'properties' => $props, 'required' => $required, 'additionalProperties' => false],
+            // Sem parâmetros, "properties" precisa sair como objeto ({}) no JSON.
+            'schema' => ['type' => 'object', 'properties' => $props ?: new \stdClass, 'required' => $required, 'additionalProperties' => false],
         ];
         $path = ['type' => 'string', 'description' => 'Caminho relativo à raiz do repositório (ex.: backend/app/Modules/Matters/MattersService.php).'];
         $checks = implode('; ', array_map(fn ($k, $v) => "{$k} = {$v}", array_keys(CheckRunner::CHECKS), CheckRunner::CHECKS));
@@ -73,8 +74,9 @@ class ReviewTools
             $tool('delete_file', 'Remove um arquivo do repositório.', ['path' => $path], ['path']),
             $tool('review_diff', 'Mostra o diff das alterações feitas NESTA revisão (todas, ou só de um arquivo).', ['path' => $path], []),
             $tool('run_check', "Roda uma verificação do projeto (em contêiner próprio, com banco e serviços de teste) e devolve PASSOU/FALHOU com a saída. Opções: {$checks}.", ['check' => ['type' => 'string', 'enum' => array_keys(CheckRunner::CHECKS)], 'filter' => ['type' => 'string', 'description' => 'Só para backend-tests: filtro do PHPUnit (--filter), ex.: MattersTest.']], ['check']),
-            $tool('finish', 'Conclui a revisão. Com status "integro", o sistema confere o registro de integridade e roda todas as verificações obrigatórias antes de aceitar.', [
-                'status' => ['type' => 'string', 'enum' => ['integro', 'nao_integro']],
+            $tool('fix_style', 'Aplica em todo o backend as correções de estilo do Pint (as mesmas regras de backend-style), inclusive em migrations existentes e em arquivos somente leitura: o Pint só muda formatação. Devolve os arquivos ajustados. Use quando backend-style falhar.', [], []),
+            $tool('finish', 'Conclui a revisão como íntegra. O sistema confere o registro de integridade, ajusta o estilo do backend com o Pint e roda todas as verificações obrigatórias numa única cópia do código antes de aceitar; se algo falhar, devolve as falhas e a revisão continua. Não existe conclusão "não íntegro".', [
+                'status' => ['type' => 'string', 'enum' => ['integro']],
                 'summary' => ['type' => 'string', 'description' => 'Resumo final para o painel: o que foi verificado, o que foi corrigido e o status.'],
                 'findings' => ['type' => 'array', 'items' => ['type' => 'object', 'properties' => [
                     'title' => ['type' => 'string'],
@@ -121,6 +123,7 @@ class ReviewTools
                 'delete_file' => $this->changed($this->workspace->delete((string) $str('path'))),
                 'review_diff' => $this->workspace->diff($str('path', false)),
                 'run_check' => $this->runCheck((string) $str('check'), $str('filter', false)),
+                'fix_style' => $this->changed($this->fixStyle()),
                 'finish' => $this->tryFinish($input),
                 default => throw new RuntimeException("Ferramenta desconhecida: {$name}"),
             };
@@ -168,8 +171,87 @@ class ReviewTools
         $this->heartbeat();
         $r = $this->checks->run($check, $filter, fn () => $this->heartbeat(), fn () => $this->stopReason());
         $this->log('  '.($r['ok'] ? '✓' : '✗').' '.CheckRunner::CHECKS[$check].($filter ? " (filtro {$filter})" : '')." · {$r['seconds']} s");
+        if (! $r['ok'] && ! empty($r['infra'])) {
+            return "FALHOU por um problema de infraestrutura das verificações, não do código (a revisão não corrige isso; siga com o restante):\n".$r['output'];
+        }
+        // Passou de novo (completa) depois de falhar na validação final: o finish volta a validar mesmo sem mudança no
+        // código (falha passageira, como um teste instável ou uma edição paralela que já terminou).
+        $last = $r['ok'] && trim((string) $filter) === '' ? $this->workspace->state('validation') : null;
+        if (is_array($last) && in_array($check, (array) ($last['failed'] ?? []), true)) {
+            $last['failed'] = array_values(array_diff((array) $last['failed'], [$check]));
+            $this->workspace->saveState('validation', $last);
+        }
 
         return ($r['ok'] ? 'PASSOU' : 'FALHOU')."\n".$r['output'];
+    }
+
+    /** Ferramenta fix_style: o Pint ajusta o estilo do backend inteiro, inclusive arquivos que a IA não edita. */
+    protected function fixStyle(): string
+    {
+        $this->heartbeat();
+        $r = $this->checks->fixStyle(fn () => $this->heartbeat(), fn () => $this->stopReason());
+        if (! $r['ok']) {
+            $this->log("  ✗ Correção de estilo (Pint) · {$r['seconds']} s");
+
+            return 'FALHOU'.(! empty($r['infra']) ? ' por um problema de infraestrutura das verificações, não do código' : '')."\n".$r['output'];
+        }
+        [$applied, $stale] = $this->applyStyle($r['files']);
+        $this->log('  ✓ Correção de estilo (Pint): '.count($applied)." arquivo(s) ajustado(s) · {$r['seconds']} s");
+
+        return ($applied ? 'Estilo ajustado pelo Pint em '.count($applied)." arquivo(s):\n- ".implode("\n- ", $applied) : 'Nenhum arquivo do backend precisava de ajuste de estilo.')
+            .($stale ? "\nNão aplicado porque o arquivo mudou durante a correção (rode fix_style de novo):\n- ".implode("\n- ", $stale) : '');
+    }
+
+    /**
+     * @param  array<string, array{before: string, content: string}>  $files
+     * @return array{0: list<string>, 1: list<string>} [ajustados, não aplicados por terem mudado desde o pedido]
+     */
+    protected function applyStyle(array $files): array
+    {
+        $applied = [];
+        $stale = [];
+        foreach ($files as $path => $f) {
+            try {
+                $outcome = $this->workspace->formatted($path, $f['before'], $f['content']);
+            } catch (Throwable $e) {
+                $this->log('  ✗ '.mb_strimwidth($e->getMessage(), 0, 300, '…'));
+                $outcome = 'stale';
+            }
+            if ($outcome === 'applied') {
+                $applied[] = $path;
+            } elseif ($outcome === 'stale') {
+                $stale[] = $path;
+            }
+        }
+        $this->saveChanges();
+
+        return [$applied, $stale];
+    }
+
+    /** Antes da validação final: o Pint ajusta o estilo (se a correção não rodar, a validação segue e mostra a falha). */
+    protected function autoStyle(): void
+    {
+        $r = $this->checks->fixStyle(fn () => $this->heartbeat(), fn () => $this->stopReason());
+        if (! $r['ok']) {
+            $this->log('  Estilo do backend: a correção automática não rodou ('.mb_strimwidth(trim(preg_replace('/\s+/', ' ', $r['output']) ?? ''), 0, 200, '…').').');
+
+            return;
+        }
+        [$applied, $stale] = $this->applyStyle($r['files']);
+        if ($applied || $stale) {
+            $this->log('  Estilo do backend ajustado pelo Pint: '.($applied ? implode(', ', $applied) : 'nenhum arquivo').($stale ? '; não aplicado (arquivo mudou durante a correção): '.implode(', ', $stale) : '').'.');
+        }
+    }
+
+    /** Resposta a qualquer tentativa de encerrar sem "íntegro". */
+    protected function keepGoing(): string
+    {
+        $noun = $this->target->noun();
+
+        return "A revisão não termina como \"não íntegro\": ela continua até {$noun} ficar {$this->target->integro()}. Investigue a causa raiz do que falta e corrija. "
+            .'Estilo do backend sai com fix_style, inclusive em migrations existentes e arquivos somente leitura. Se um arquivo somente leitura falhar por causa das suas alterações, ajuste as alterações. '
+            .'Se uma falha vier de alteração feita fora desta revisão (outra pessoa ou sessão editando o repositório), rode a verificação de novo. '
+            .'Quando tudo estiver certo, chame finish com status "integro".';
     }
 
     /**
@@ -181,19 +263,13 @@ class ReviewTools
         $status = $input['status'] ?? null;
         $summary = trim((string) ($input['summary'] ?? ''));
         $findings = array_values(array_filter((array) ($input['findings'] ?? []), 'is_array'));
-        if (! in_array($status, ['integro', 'nao_integro'], true) || $summary === '') {
-            throw new RuntimeException('Informe status ("integro" ou "nao_integro") e summary.');
+        if ($status !== 'integro') {
+            $this->log('Conclusão "'.mb_strimwidth(is_scalar($status) ? (string) $status : '?', 0, 40, '…').'" recusada: a revisão só termina íntegra; a IA continua.');
+
+            return ['done' => false, 'message' => $this->keepGoing()];
         }
-
-        if ($status === 'nao_integro') {
-            if ($this->naoIntegroRefusals < self::NAO_INTEGRO_RETRIES) {
-                $this->naoIntegroRefusals++;
-                $this->log('Conclusão "não íntegro" recusada: a IA deve continuar a busca.');
-
-                return ['done' => false, 'message' => 'Conclusão "nao_integro" não aceita: a revisão deve continuar até '.$this->target->noun().' ficar '.$this->target->integro().'. Investigue a causa raiz do que falta, corrija e chame finish de novo. (Se for realmente impossível corrigir dentro do código, explique o motivo concreto no summary na próxima tentativa.)'];
-            }
-
-            return $this->concluded($this->finish('NAO_INTEGRO', $summary, $findings), 'Revisão encerrada como não íntegra.');
+        if ($summary === '') {
+            throw new RuntimeException('Informe status "integro" e summary.');
         }
 
         $doc = $this->docPath();
@@ -204,8 +280,22 @@ class ReviewTools
             return ['done' => false, 'message' => "Registro de integridade ausente: atualize {$doc} nesta revisão (data, achados, correções, verificações executadas e status) e chame finish de novo."];
         }
 
-        $this->log('Validação final: rodando todas as verificações obrigatórias…');
+        $this->log('Validação final: ajustando o estilo do backend e rodando todas as verificações obrigatórias numa cópia única do código…');
         $this->heartbeat();
+        $this->autoStyle();
+        if (($why = $this->stopReason()) !== null) {
+            $this->log("Validação final interrompida: {$why}.");
+
+            return ['done' => false, 'message' => "A validação final foi interrompida ({$why}). Não chame mais ferramentas."];
+        }
+        $before = $this->workspace->fingerprint();
+        $last = $this->workspace->state('validation');
+        if (is_array($last) && ($last['code'] ?? null) === self::code($before) && ! empty($last['failed'])) {
+            $this->log('Conclusão "íntegro" recusada: nada mudou desde a última validação final, que falhou.');
+
+            return ['done' => false, 'message' => 'Nada mudou no código desde a última validação final, que falhou em: '.implode(', ', (array) $last['failed']).'. Corrija essas falhas (run_check mostra os detalhes) e chame finish de novo.'];
+        }
+
         $this->lastChecks = $this->checks->all(
             fn () => $this->heartbeat(),
             fn () => $this->stopReason(),
@@ -216,20 +306,74 @@ class ReviewTools
 
             return ['done' => false, 'message' => "A validação final foi interrompida ({$why}). Não chame mais ferramentas."];
         }
+        $this->saveChecks();
+
+        $infra = array_filter($this->lastChecks, fn (array $r) => ! $r['ok'] && ! empty($r['infra']));
+        if ($infra) {
+            $check = (string) array_key_first($infra);
+            $this->log('Validação final impossível: falha de infraestrutura nas verificações ('.$check.').');
+            $recorded = $this->finish('ERROR', 'As verificações não puderam rodar por um problema de infraestrutura, que a revisão não corrige ('.CheckRunner::CHECKS[$check].'): '
+                .mb_strimwidth(trim($infra[$check]['output']), 0, 1500, '…').' As alterações feitas até aqui continuam no código local; depois de resolver, uma nova revisão continua de onde esta parou.', $findings);
+
+            return $this->concluded($recorded, 'Revisão encerrada: as verificações estão indisponíveis (infraestrutura). Não chame mais ferramentas.');
+        }
+
+        $after = $this->workspace->fingerprint();
+        $moved = ReviewWorkspace::differences($before, $after);
+        $failed = [];
         $problems = [];
+        $outputs = '';
         foreach (array_keys(CheckRunner::CHECKS) as $check) {
             $r = $this->lastChecks[$check] ?? null;
             if (! $r || ! $r['ok']) {
+                $failed[] = $check;
                 $problems[] = CheckRunner::CHECKS[$check].' FALHOU'.($r ? ":\n".mb_substr($r['output'], -6000) : ' (não executada).');
+                $outputs .= "\n".($r['output'] ?? '');
             }
         }
         if ($problems) {
-            $this->log('Conclusão "íntegro" recusada: '.count($problems).' pendência(s); a IA continua.');
+            $this->workspace->saveState('validation', ['code' => self::code($before), 'failed' => $failed, 'at' => now()->toIso8601String()]);
+            $hints = [];
+            if ($locked = $this->workspace->protectedMentioned($outputs, $after)) {
+                $hints[] = 'As falhas citam arquivos que esta revisão não altera: '.implode(', ', array_slice($locked, 0, 20)).'. Se vierem das suas alterações, ajuste as alterações; estilo do backend sai com fix_style.';
+            }
+            $foreign = array_values(array_diff($this->workspace->foreignChanges(), $moved));
+            if ($foreign) {
+                $hints[] = 'Arquivos alterados fora desta revisão desde o início dela (outra pessoa ou sessão editando o repositório): '.implode(', ', array_slice($foreign, 0, 30)).'. Se a falha vier deles, rode a verificação de novo mais tarde (podem estar em edição); se continuar, corrija como qualquer outra falha.';
+            }
+            if ($moved) {
+                $hints[] = 'Durante a validação, estes arquivos mudaram fora da revisão: '.implode(', ', array_slice($moved, 0, 30)).'.';
+            }
+            $this->log('Conclusão "íntegro" recusada: '.count($problems).' pendência(s) ('.implode(', ', $failed).'); a IA continua.');
 
-            return ['done' => false, 'message' => "Ainda não está {$this->target->integro()}. Corrija e chame finish de novo:\n\n".implode("\n\n", $problems)];
+            return ['done' => false, 'message' => "Ainda não está {$this->target->integro()}. Corrija e chame finish de novo:\n\n".implode("\n\n", $problems).($hints ? "\n\n".implode("\n\n", $hints) : '')];
         }
+        if ($moved) {
+            $this->log('Conclusão "íntegro" recusada: o código mudou fora da revisão durante a validação final.');
+
+            return ['done' => false, 'message' => 'Todas as verificações passaram, mas o código mudou durante a validação final por alterações feitas fora desta revisão (outra pessoa ou sessão editando o repositório): '
+                .implode(', ', array_slice($moved, 0, 30)).'. A validação não vale para o estado atual: confira se essas alterações afetam '.$this->target->noun().' e chame finish de novo.'];
+        }
+        $this->workspace->saveState('validation', null);
 
         return $this->concluded($this->finish('INTEGRO', $summary, $findings), 'Revisão concluída: '.$this->target->noun().' está '.$this->target->integro().'.');
+    }
+
+    /** @param  array<string, string>  $fingerprint */
+    protected static function code(array $fingerprint): string
+    {
+        return sha1((string) json_encode($fingerprint));
+    }
+
+    /** Resultado da última validação final, no painel (também durante a revisão) e para a próxima sessão da IA. */
+    protected function saveChecks(): void
+    {
+        ModuleReview::admin()->whereKey($this->review->getKey())->update(['checks' => $this->checksJson()]);
+    }
+
+    protected function checksJson(): string
+    {
+        return (string) json_encode(array_map(fn ($r) => ['ok' => $r['ok'], 'seconds' => $r['seconds'], 'output' => mb_substr($r['output'], -4000)], $this->lastChecks), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
     }
 
     /** @return array{done: bool, message: string} */
@@ -263,9 +407,12 @@ class ReviewTools
                 'detail' => mb_substr((string) ($f['detail'] ?? ''), 0, 2000),
             ], $findings), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE),
             'changedFiles' => json_encode($this->workspace->changeSummary(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE),
-            'checks' => json_encode(array_map(fn ($r) => ['ok' => $r['ok'], 'seconds' => $r['seconds'], 'output' => mb_substr($r['output'], -4000)], $this->lastChecks), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE),
             'heartbeatAt' => $now,
         ];
+        // Sem validação final neste processo (sessão nova, encerramento pelo sistema), fica a última gravada.
+        if ($this->lastChecks) {
+            $fields['checks'] = $this->checksJson();
+        }
         if ($this->usage !== null) {
             $fields['usage'] = json_encode($this->usage);
         }

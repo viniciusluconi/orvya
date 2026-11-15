@@ -30,13 +30,21 @@ return [
         'token' => env('GITHUB_TOKEN'),
     ],
 
-    // Intervalo mínimo entre revisões do mesmo alvo depois de concluída (íntegro ou não íntegro).
+    // Intervalo mínimo entre revisões do mesmo alvo depois de concluída como íntegra (a que terminou sem concluir pode
+    // continuar numa nova revisão na hora).
     'cooldown_minutes' => (int) env('REVIEW_COOLDOWN_MINUTES', 60),
     // Sem sinal de vida por esse tempo, a revisão em andamento é encerrada como erro.
     'stale_minutes' => (int) env('REVIEW_STALE_MINUTES', 30),
-    // Tempo máximo e passos máximos de uma revisão.
-    'max_minutes' => (int) env('REVIEW_MAX_MINUTES', 150),
+    // A IA não encerra a revisão como não íntegra: ela continua (pedidos para continuar, novas sessões, novas
+    // tentativas) até ficar íntegra. Estes são os limites do sistema: tempo máximo da revisão inteira (todas as sessões
+    // e retomadas), passos por sessão da IA e sessões por revisão.
+    'max_minutes' => (int) env('REVIEW_MAX_MINUTES', 480),
     'max_turns' => (int) env('REVIEW_MAX_TURNS', 250),
+    'max_sessions' => (int) env('REVIEW_MAX_SESSIONS', 8),
+    // Pausa base antes de tentar de novo depois de uma falha passageira da IA (segundos; cresce a cada tentativa).
+    'retry_seconds' => (int) env('REVIEW_RETRY_SECONDS', 60),
     // Tempo máximo de uma verificação (segundos), contado pelo executor enquanto espera o resultado.
     'check_timeout' => (int) env('REVIEW_CHECK_TIMEOUT', 3600),
+    // Quanto uma verificação espera o contêiner review-checks voltar (reinício, nova versão) antes de desistir (segundos).
+    'checks_wait_seconds' => (int) env('REVIEW_CHECKS_WAIT_SECONDS', 900),
 ];

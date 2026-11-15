@@ -72,11 +72,62 @@ class ReviewWorkspaceTest extends TestCase
     {
         $root = $this->makeRepo();
         $ws = $this->workspace($root);
-        foreach (['infra/docker/backend.Dockerfile', 'scripts/checks.sh', '.github/workflows/ci.yml', 'backend/composer.json', 'backend/composer.lock', 'frontend/package.json', 'frontend/apps/web/tsconfig.json', 'backend/phpunit.xml', 'backend/app/Modules/Reviews/ReviewsModule.php', 'backend/app/Modules/Reviews/Novo.php', 'docs/modulos/revisoes/README.md', 'docker-compose.yml', '.gitignore', 'frontend/apps/web/src/modules/superadmin/pages/reviews/ReviewsPage.tsx', 'frontend/apps/web/src/modules/superadmin/pages/reviews/Novo.tsx', 'frontend/apps/web/src/modules/superadmin/pages/integrations/GitHubPanel.tsx'] as $path) {
+        foreach (['infra/docker/backend.Dockerfile', 'scripts/checks.sh', '.github/workflows/ci.yml', 'backend/composer.json', 'backend/composer.lock', 'frontend/package.json', 'frontend/apps/web/tsconfig.json', 'backend/phpunit.xml', 'backend/app/Modules/Reviews/ReviewsModule.php', 'backend/app/Modules/Reviews/Novo.php', 'backend/tests/Feature/Reviews/NovoTest.php', 'backend/config/reviews.php', 'docs/modulos/revisoes/README.md', 'docker-compose.yml', '.gitignore'] as $path) {
             $this->refused(fn () => $ws->write($path, 'alterado'), 'somente leitura');
         }
         $this->assertStringContainsString('FROM php', $ws->read('infra/docker/backend.Dockerfile'));
         $this->assertSame("FROM php\n", file_get_contents("$root/infra/docker/backend.Dockerfile"));
+        // As telas do Super Admin acompanham o design system e as verificações como as demais.
+        foreach (['frontend/apps/web/src/modules/superadmin/pages/reviews/ReviewsPage.tsx', 'frontend/apps/web/src/modules/superadmin/pages/integrations/GitHubPanel.tsx', 'frontend/apps/web/src/modules/superadmin/pages/integrations/AnthropicPanel.tsx'] as $path) {
+            $this->assertStringContainsString('Arquivo gravado', $ws->write($path, "export {};\n"));
+        }
+    }
+
+    public function test_correcao_de_estilo_alcanca_arquivos_protegidos_so_no_backend_e_sem_sobrescrever_edicao_alheia(): void
+    {
+        $migration = 'backend/database/migrations/2026_01_01_000000_existente.php';
+        $root = $this->makeRepo();
+        $ws = $this->workspace($root);
+        $sha = fn (string $rel) => sha1_file("$root/$rel");
+
+        $this->assertSame('applied', $ws->formatted($migration, $sha($migration), "<?php\n\n// migration aplicada\n"));
+        $this->assertSame('applied', $ws->formatted('backend/app/Modules/Reviews/ReviewsModule.php', $sha('backend/app/Modules/Reviews/ReviewsModule.php'), "<?php\n\n// mecanismo de revisão\n"));
+        $this->assertSame('unchanged', $ws->formatted('backend/app/Modules/Matters/MattersService.php', $sha('backend/app/Modules/Matters/MattersService.php'), (string) file_get_contents("$root/backend/app/Modules/Matters/MattersService.php")));
+        // O arquivo mudou depois do pedido de correção: fica como está.
+        $this->assertSame('stale', $ws->formatted('backend/app/Modules/Matters/MattersService.php', sha1('conteúdo antigo'), "<?php\n"));
+        $this->assertStringContainsString('return 1;', (string) file_get_contents("$root/backend/app/Modules/Matters/MattersService.php"));
+        $this->refused(fn () => $ws->formatted('scripts/checks.sh', $sha('scripts/checks.sh'), 'exit 0'), 'só altera arquivos PHP do backend');
+        $this->refused(fn () => $ws->formatted('frontend/apps/web/src/App.tsx', $sha('frontend/apps/web/src/App.tsx'), 'x'), 'só altera arquivos PHP do backend');
+        $this->refused(fn () => $ws->formatted('backend/vendor/autoload.php', $sha('backend/vendor/autoload.php'), '<?php'), 'protegido');
+        $this->assertSame([$migration, 'backend/app/Modules/Reviews/ReviewsModule.php'], $ws->changedFiles());
+        // A IA continua sem editar esses arquivos diretamente.
+        $this->refused(fn () => $ws->edit($migration, 'aplicada', 'mudada'), 'migration nova');
+    }
+
+    public function test_impressao_mostra_alteracoes_feitas_fora_da_revisao_e_arquivos_protegidos_citados(): void
+    {
+        $root = $this->makeRepo();
+        $ws = $this->workspace($root);
+        $ws->recordBaseline();
+        $before = $ws->fingerprint();
+        $this->assertArrayHasKey('backend/app/Modules/Matters/MattersService.php', $before);
+        $this->assertArrayNotHasKey('.env', $before);
+        $this->assertArrayNotHasKey('backend/vendor/autoload.php', $before);
+
+        $ws->write('docs/modulos/revisoes/processos.md', "# Integridade\n");
+        file_put_contents("$root/docs/de-outra-pessoa.md", "x\n");
+        file_put_contents("$root/frontend/apps/web/src/App.tsx", "export const App = () => 1;\n");
+        $after = $ws->fingerprint();
+        $this->assertSame(['docs/de-outra-pessoa.md', 'docs/modulos/revisoes/processos.md', 'frontend/apps/web/src/App.tsx'], ReviewWorkspace::differences($before, $after));
+        // As alterações da própria revisão não contam como alheias.
+        $this->assertSame(['docs/de-outra-pessoa.md', 'frontend/apps/web/src/App.tsx'], $ws->foreignChanges());
+        // A impressão do início fica a mesma numa retomada.
+        $ws->recordBaseline();
+        $this->assertSame(['docs/de-outra-pessoa.md', 'frontend/apps/web/src/App.tsx'], $ws->foreignChanges());
+
+        $output = "FAIL  database/migrations/2026_01_01_000000_existente.php\n⨯ app/Modules/Reviews/ReviewsModule.php:3\nsrc/App.tsx(1,1): error TS2322\n./app/Modules/Matters/MattersService.php";
+        $this->assertSame(['backend/database/migrations/2026_01_01_000000_existente.php', 'backend/app/Modules/Reviews/ReviewsModule.php'], $ws->protectedMentioned($output));
+        $this->assertSame([], $ws->protectedMentioned('nenhum caminho aqui, só index.ts'));
     }
 
     public function test_migrations_existentes_nao_mudam_mas_uma_nova_pode_ser_criada_e_ajustada(): void

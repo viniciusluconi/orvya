@@ -22,11 +22,17 @@ use Throwable;
  * organizado pela IA ou uma revisão demora (antes, a tarefa rodava no laço e o painel dava o executor como fora do ar).
  * Não abre porta nem aceita comando externo: só lê as filas "ModuleReview" e "AdminTask", que o painel preenche com as
  * ações dos administradores.
+ *
+ * A revisão interrompida pelo executor (reinício, nova versão, processo que caiu) não vira erro: volta para a fila e
+ * continua de onde parou ({@see ModuleReviewService::requeue()}).
  */
 class ReviewsWorkerCommand extends Command
 {
     /** Teto de uma tarefa; as chamadas internas têm prazos menores (Git até 3 min, Claude Code até 15 min). */
     public const TASK_MAX_SECONDS = 45 * 60;
+
+    /** Revisão "em andamento" sem processo neste executor e sem sinal de vida há esse tempo: ficou órfã. */
+    public const ORPHAN_SECONDS = 300;
 
     protected $signature = 'orvya:reviews-worker {--once : Uma volta só} {--sleep=2 : Pausa entre as voltas (segundos)}';
 
@@ -57,7 +63,7 @@ class ReviewsWorkerCommand extends Command
         if (! $status->get()['available']) {
             $tasks->abandonRunning();
             foreach (ModuleReview::admin()->where('status', 'RUNNING')->pluck('id') as $id) {
-                $reviews->abandon($id, 'O executor de revisões reiniciou durante a revisão. As alterações feitas até ali continuam no código local, com os originais guardados.');
+                $reviews->requeue($id, 'O executor de revisões reiniciou durante a revisão.');
             }
         }
         $reviews->reapStale();
@@ -75,6 +81,7 @@ class ReviewsWorkerCommand extends Command
                     'claudeCli' => $claude, 'workspace' => $this->workspaceState($workspace), 'checks' => ['available' => $daemon['available'], 'checkedAt' => $daemon['checkedAt']],
                     'reviewId' => $this->childReview, 'task' => $this->task ? ['id' => $this->task['id'], 'kind' => $this->task['kind'], 'startedAt' => $this->task['startedAt']] : null,
                 ]);
+                $this->adoptOrphans($reviews);
                 $reviews->reapStale();
                 $this->watchChild($reviews);
                 $this->watchTask($tasks);
@@ -112,7 +119,7 @@ class ReviewsWorkerCommand extends Command
                 $this->watchChild($reviews);
             } else {
                 $this->child->stop(10);
-                $reviews->abandon((string) $this->childReview, 'O executor de revisões foi encerrado durante a revisão. As alterações feitas até ali continuam no código local, com os originais guardados.');
+                $reviews->requeue((string) $this->childReview, 'O executor de revisões foi encerrado durante a revisão (reinício ou nova versão).');
             }
         }
         $status->clear();
@@ -181,10 +188,27 @@ class ReviewsWorkerCommand extends Command
         $id = (string) $this->childReview;
         $this->child = null;
         $this->childReview = null;
-        // O processo da revisão terminou sem concluir (falha fatal, memória): encerra como erro, sem esperar o prazo.
+        // O processo da revisão terminou sem concluir (falha fatal, memória): volta para a fila e continua, sem esperar o
+        // prazo (depois de algumas retomadas, encerra como erro).
         $tail = trim(mb_substr($result->errorOutput(), -600));
-        $reviews->abandon($id, 'O processo da revisão terminou inesperadamente (código '.$result->exitCode().').'.($tail !== '' ? ' Detalhe: '.$tail : ''));
+        $reviews->requeue($id, 'O processo da revisão terminou inesperadamente (código '.$result->exitCode().').'.($tail !== '' ? ' Detalhe: '.$tail : ''));
         $this->line("Revisão {$id}: processo encerrado.");
+    }
+
+    /**
+     * Revisão "em andamento" que nenhum processo deste executor atende e sem sinal de vida há minutos (o executor
+     * anterior foi substituído antes de o painel dá-lo como fora do ar): volta para a fila e continua.
+     */
+    private function adoptOrphans(ModuleReviewService $reviews): void
+    {
+        $limit = now()->subSeconds(self::ORPHAN_SECONDS);
+        $ids = ModuleReview::admin()->where('status', 'RUNNING')->whereNull('finishedAt')
+            ->where(static fn ($q) => $q->where('heartbeatAt', '<', $limit)->orWhereNull('heartbeatAt'))->pluck('id');
+        foreach ($ids as $id) {
+            if ($id !== $this->childReview) {
+                $reviews->requeue((string) $id, 'A revisão ficou sem processo no executor (reinício ou falha).');
+            }
+        }
     }
 
     /** @return array{isRepo: bool, branch: ?string, problem: ?string} */

@@ -2,8 +2,9 @@
 # Verificações do Orvya, por nome fixo. Os mesmos comandos rodam no CI (.github/workflows/ci.yml) e no contêiner
 # review-checks, que atende as revisões por IA do Super Admin. Nenhuma verificação chama serviços externos pagos.
 #
-# Uso: scripts/checks.sh list | all | <verificação> [filtro]
-#   O filtro só vale para backend-tests (--filter do PHPUnit).
+# Uso: scripts/checks.sh list | all | fix backend-style | <verificação> [filtro]
+#   O filtro só vale para backend-tests (--filter do PHPUnit). "fix backend-style" aplica as correções do Pint (as
+#   mesmas regras que backend-style confere); é a única verificação com correção automática.
 #
 # Requisitos: dependências instaladas (backend/vendor, frontend/node_modules, services/*/node_modules,
 # tests/e2e/node_modules) e, para backend-tests, PostgreSQL com os papéis orvya, orvya_app e orvya_admin e o banco
@@ -83,8 +84,11 @@ case "${1:-}" in
       echo "::endgroup::"
     done
     if [ ${#failed[@]} -gt 0 ]; then echo "Falharam: ${failed[*]}" >&2; exit 1; fi ;;
+  fix)
+    if [ "${2:-}" != backend-style ]; then echo "Só backend-style tem correção automática." >&2; exit 2; fi
+    (cd "$ROOT/backend" && vendor/bin/pint --no-ansi) ;;
   '')
-    echo "Uso: scripts/checks.sh list | all | <verificação> [filtro]" >&2
+    echo "Uso: scripts/checks.sh list | all | fix backend-style | <verificação> [filtro]" >&2
     exit 2 ;;
   *)
     if [ -n "${2:-}" ] && [ "$1" != backend-tests ]; then echo "Somente backend-tests aceita filtro." >&2; exit 2; fi

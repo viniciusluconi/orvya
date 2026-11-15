@@ -5,11 +5,17 @@ namespace Tests\Feature\Reviews;
 use App\Models\ModuleReview;
 use App\Modules\Reviews\Review\ReviewAgent;
 
-/** Agente com respostas do modelo roteirizadas (cada item: lista de chamadas de ferramenta, ou texto). */
+/**
+ * Agente com respostas do modelo roteirizadas (cada item: lista de chamadas de ferramenta, texto ou uma exceção da
+ * chamada). Depois do roteiro, responde $default.
+ */
 class ScriptedAgent extends ReviewAgent
 {
-    /** @var list<array{tools?: list<array{name: string, input: array<string, mixed>}>, text?: string, stop?: string, before?: callable}> */
+    /** @var list<array{tools?: list<array{name: string, input: array<string, mixed>}>, text?: string, stop?: string, before?: callable, throw?: \Throwable}> */
     public array $script = [];
+
+    /** @var array{tools?: list<array{name: string, input: array<string, mixed>}>, text?: string, stop?: string, throw?: \Throwable}|null */
+    public ?array $default = null;
 
     public int $calls = 0;
 
@@ -19,10 +25,13 @@ class ScriptedAgent extends ReviewAgent
     protected function callModel(array $messages): array
     {
         $this->sent[] = $messages;
-        $step = $this->script[$this->calls] ?? ['text' => 'Pensando…'];
+        $step = $this->script[$this->calls] ?? $this->default ?? ['text' => 'Pensando…'];
         $this->calls++;
         if (isset($step['before'])) {
             ($step['before'])($this->review);
+        }
+        if (isset($step['throw'])) {
+            throw $step['throw'];
         }
         $tools = [];
         foreach ($step['tools'] ?? [] as $i => $call) {

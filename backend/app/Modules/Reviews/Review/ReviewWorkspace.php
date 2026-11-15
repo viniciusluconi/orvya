@@ -15,8 +15,13 @@ use RuntimeException;
  * - ocultos (nunca lidos nem alterados): .git, .env*, dependências (vendor, node_modules), backend/storage,
  *   backend/bootstrap/cache, chaves e credenciais locais, em qualquer nível;
  * - somente leitura: infraestrutura, scripts, workflows, dependências travadas, configuração das verificações e o
- *   próprio mecanismo de revisão; migrations existentes não mudam (uma correção vira migration nova);
+ *   próprio mecanismo de revisão (executor, ferramentas e testes dele); migrations existentes não mudam (uma correção
+ *   vira migration nova);
  * - escrita nunca passa por link simbólico, e nada sai da raiz.
+ *
+ * Única exceção às duas últimas regras: o resultado da correção automática de estilo ({@see formatted()}), que vem do
+ * Pint e só muda a formatação de arquivos PHP do backend. Assim uma falha de estilo num arquivo protegido nunca impede a
+ * revisão de concluir.
  */
 class ReviewWorkspace
 {
@@ -32,12 +37,13 @@ class ReviewWorkspace
     /** Exceções aos nomes ocultos (modelos sem segredos; continuam somente leitura). */
     public const VISIBLE_NAMES = ['.env.example'];
 
-    /** Prefixos somente leitura. */
+    /**
+     * Prefixos somente leitura. As telas do Super Admin (Revisões por IA, Anthropic e GitHub) não estão aqui: são
+     * interface comum, que não executa nem valida revisões, e precisam acompanhar o design system e as verificações.
+     */
     public const READ_ONLY_PREFIXES = [
         'infra/', 'scripts/', '.github/', 'review/', 'docker-compose',
         'backend/app/Modules/Reviews/', 'backend/config/reviews.php', 'backend/tests/Feature/Reviews/', 'backend/bootstrap/', 'backend/artisan',
-        'frontend/apps/web/src/modules/superadmin/pages/reviews/',
-        'frontend/apps/web/src/modules/superadmin/pages/integrations/AnthropicPanel', 'frontend/apps/web/src/modules/superadmin/pages/integrations/GitHubPanel',
         'frontend/packages/tokens/lint-hex.mjs', 'docs/modulos/revisoes/README.md',
     ];
 
@@ -374,6 +380,165 @@ class ReviewWorkspace
         File::delete($this->root.'/'.$rel);
 
         return "Arquivo removido: {$rel}";
+    }
+
+    /**
+     * Aplica o resultado da correção automática de estilo (Pint) num arquivo PHP do backend, inclusive somente leitura
+     * ou migration existente: o conteúdo vem do formatador, que só muda formatação, e não da IA. Continua recusando
+     * áreas ocultas, links e o que não for PHP do backend. $before é o sha1 do conteúdo que o formatador recebeu.
+     *
+     * @return 'applied'|'unchanged'|'stale' gravado, já igual, ou não gravado porque o arquivo mudou desde o pedido
+     */
+    public function formatted(string $path, string $before, string $content): string
+    {
+        $rel = $this->normalize($path);
+        if (! str_starts_with($rel, 'backend/') || ! str_ends_with($rel, '.php')) {
+            throw new RuntimeException("A correção de estilo só altera arquivos PHP do backend: {$rel}");
+        }
+        if ($this->crossesLink($rel)) {
+            throw new RuntimeException("O caminho {$rel} passa por um link simbólico: a revisão não altera arquivos por links.");
+        }
+        $file = $this->root.'/'.$rel;
+        if (! is_file($file)) {
+            return 'stale';
+        }
+        $current = (string) file_get_contents($file);
+        if (sha1($current) !== $before) {
+            return 'stale';
+        }
+        if ($current === $content) {
+            return 'unchanged';
+        }
+        if (str_contains($content, "\0") || ! mb_check_encoding($content, 'UTF-8')) {
+            throw new RuntimeException("Resultado inválido da correção de estilo: {$rel}");
+        }
+        $this->remember($rel);
+        file_put_contents($file, $content, LOCK_EX);
+
+        return 'applied';
+    }
+
+    /** O caminho (relativo, normalizado) pode ser alterado pela IA nesta revisão. */
+    public function canWrite(string $rel): bool
+    {
+        try {
+            $this->writable($rel);
+
+            return true;
+        } catch (RuntimeException) {
+            return false;
+        }
+    }
+
+    /**
+     * Impressão do repositório: sha1 de cada arquivo que a revisão enxerga (versionados e novos não ignorados, sem
+     * áreas ocultas nem links). Mostra alterações feitas fora da revisão, por outra pessoa ou sessão editando o mesmo
+     * repositório.
+     *
+     * @return array<string, string>
+     */
+    public function fingerprint(): array
+    {
+        $out = $this->git(['ls-files', '-z', '--cached', '--others', '--exclude-standard']);
+        $map = [];
+        foreach (array_unique(explode("\0", $out)) as $f) {
+            if ($f === '' || self::isHidden($f)) {
+                continue;
+            }
+            $path = $this->root.'/'.$f;
+            if (! is_link($path) && is_file($path)) {
+                $map[$f] = (string) sha1_file($path);
+            }
+        }
+        ksort($map);
+
+        return $map;
+    }
+
+    /**
+     * @param  array<string, string>  $a
+     * @param  array<string, string>  $b
+     * @return list<string> caminhos diferentes entre duas impressões
+     */
+    public static function differences(array $a, array $b): array
+    {
+        $paths = array_unique(array_merge(array_keys($a), array_keys($b)));
+        sort($paths);
+
+        return array_values(array_filter($paths, fn ($p) => ($a[$p] ?? null) !== ($b[$p] ?? null)));
+    }
+
+    /** Guarda a impressão do início da revisão (uma vez: a retomada mantém a do começo). */
+    public function recordBaseline(): void
+    {
+        if ($this->state('baseline') === null) {
+            $this->saveState('baseline', $this->fingerprint());
+        }
+    }
+
+    /** @return list<string> arquivos alterados fora desta revisão desde o início dela */
+    public function foreignChanges(): array
+    {
+        $baseline = $this->state('baseline');
+        if ($baseline === null) {
+            return [];
+        }
+
+        return array_values(array_diff(self::differences($baseline, $this->fingerprint()), array_keys($this->originals)));
+    }
+
+    /**
+     * Arquivos que a IA não pode alterar citados numa saída de verificação, pelo caminho completo ou pelo fim dele (as
+     * ferramentas imprimem a partir da pasta do pacote: database/migrations/…, src/modules/…).
+     *
+     * @param  array<string, string>|null  $files  impressão do repositório (para não recalcular)
+     * @return list<string>
+     */
+    public function protectedMentioned(string $output, ?array $files = null): array
+    {
+        preg_match_all('#[\w.@\[\]-]+(?:/[\w.@\[\]-]+)+\.[A-Za-z]{1,5}\b#u', $output, $m);
+        $tokens = array_unique($m[0]);
+        if (! $tokens) {
+            return [];
+        }
+        $paths = array_keys($files ?? $this->fingerprint());
+        $found = [];
+        foreach ($tokens as $token) {
+            $token = str_starts_with($token, './') ? substr($token, 2) : $token;
+            foreach ($paths as $path) {
+                if (($path === $token || str_ends_with($path, '/'.$token)) && ! $this->canWrite($path)) {
+                    $found[$path] = true;
+                }
+            }
+        }
+
+        return array_keys($found);
+    }
+
+    /**
+     * Estado da revisão guardado na pasta de estado (vale entre sessões da IA e retomadas).
+     *
+     * @return array<mixed>|null
+     */
+    public function state(string $name): ?array
+    {
+        $file = $this->stateDir.'/'.$name.'.json';
+        $data = is_file($file) ? json_decode((string) file_get_contents($file), true) : null;
+
+        return is_array($data) ? $data : null;
+    }
+
+    /** @param  array<mixed>|null  $data */
+    public function saveState(string $name, ?array $data): void
+    {
+        $file = $this->stateDir.'/'.$name.'.json';
+        if ($data === null) {
+            @unlink($file);
+
+            return;
+        }
+        File::ensureDirectoryExists($this->stateDir, 0700);
+        file_put_contents($file, (string) json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), LOCK_EX);
     }
 
     /** Diff unificado das alterações desta revisão; com $path, só daquele arquivo. */
