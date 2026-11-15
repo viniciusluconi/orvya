@@ -10,6 +10,9 @@ use App\Models\Session;
 use App\Models\TaskList;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Modules\Asaas\AsaasClient;
+use App\Modules\Efi\EfiClient;
+use App\Modules\Efi\EfiPixClient;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Carbon;
 
@@ -21,10 +24,33 @@ abstract class TestCase extends BaseTestCase
 {
     public const PASSWORD = 'Senha-Teste-Segura-2026';
 
+    /**
+     * Clientes HTTP com pausas entre as novas tentativas. Nos testes as pausas são zeradas (as tentativas continuam):
+     * como o banco não é limpo, um teste que percorre todas as contas de cobrança (a conciliação noturna) passava
+     * pelas contas de sandbox de outros cenários e dormia 15 s em cada uma. Quem precisa de outro valor define no
+     * próprio setUp.
+     */
+    private const RETRYING_CLIENTS = [AsaasClient::class, EfiClient::class, EfiPixClient::class];
+
+    /** @var array<class-string, list<int>> pausas de antes do teste, restauradas no fim */
+    private array $retryDelays = [];
+
     protected function setUp(): void
     {
         parent::setUp();
         Ctx::enter(new RequestCtx('test'));
+        foreach (self::RETRYING_CLIENTS as $client) {
+            $this->retryDelays[$client] = $client::$retryDelaysMs;
+            $client::$retryDelaysMs = array_fill(0, count($client::$retryDelaysMs), 0);
+        }
+    }
+
+    protected function tearDown(): void
+    {
+        foreach ($this->retryDelays as $client => $delays) {
+            $client::$retryDelaysMs = $delays;
+        }
+        parent::tearDown();
     }
 
     public static function uid(): string
