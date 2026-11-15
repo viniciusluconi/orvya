@@ -172,6 +172,22 @@ describe('pagamento dentro do checkout', () => {
     expect(screen.getByRole('list', { name: 'Bandeiras aceitas' })).toBeTruthy();
   });
 
+  it('mostra nos ciclos o desconto sobre o mensal normal quando os dois estão em promoção (50% e 20%, não 37%)', async () => {
+    const ends = '2099-12-01T03:00:00.000Z';
+    const promo = { ...plan, prices: { MONTHLY: { value: '119.00', promoValue: '95.20', promoEndsAt: ends }, YEARLY: { value: '1428.00', promoValue: '714.00', promoEndsAt: ends } } };
+    renderPage(
+      '/app/plan/checkout?plan=SMART&cycle=YEARLY',
+      (path, body) => (path === '/subscription/checkout/preview' && body.cycle === 'YEARLY' ? preview({ cycle: 'YEARLY', subtotal: '1428.00', discount: '714.00', value: '714.00' }) : undefined),
+      inApp,
+      (path) => (path === '/plans' ? [promo] : undefined),
+    );
+    const aside = await summary();
+    expect(within(aside).getByRole('button', { name: 'Anual −50%' }).getAttribute('aria-pressed')).toBe('true');
+    expect(within(aside).getByRole('button', { name: 'Mensal −20%' })).toBeTruthy();
+    expect(await within(aside).findByText('Desconto promocional')).toBeTruthy();
+    expect(within(aside).getByText('R$ 59,50/mês', { exact: false })).toBeTruthy();
+  });
+
   it('paga com o cartão digitado aqui: a contratação não leva o cartão, que vai só para o pagamento da fatura', async () => {
     const post = renderPage('/app/plan/checkout?plan=SMART&cycle=MONTHLY', (path) => {
       if (path === '/subscription/checkout') return { subscription: pendingSub('CREDIT_CARD'), invoice: firstInvoice, simulated: true };

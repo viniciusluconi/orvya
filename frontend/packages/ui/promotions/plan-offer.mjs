@@ -20,6 +20,27 @@ export function planOffer(prices, cycle, now = Date.now()) {
 }
 
 /**
+ * Desconto de um ciclo sobre o preço NORMAL do mensal (de tabela, sem promoção), que é como a pessoa compara os ciclos:
+ * no mensal, a promoção vigente; no anual, o total do ano contra 12 mensalidades normais, o que soma a promoção do anual
+ * e a diferença de tabela entre os ciclos. Comparar com o mensal promocional subestima o anual quando os dois ciclos têm
+ * promoção (R$ 714,00 contra 12 × R$ 95,20 dava 38%; contra 12 × R$ 119,00, o real, dá 50%). Sem mensal pago, a
+ * referência é o próprio anual de tabela. Percentual inteiro arredondado para baixo (nunca anuncia mais que o real),
+ * `savings` em reais no ciclo e `referencePerMonth` (o preço normal por mês, para o valor riscado), tudo em centavos.
+ */
+export function cycleDiscount(prices, cycle, now = Date.now()) {
+  const offer = planOffer(prices, cycle, now);
+  const monthly = planOffer(prices, 'MONTHLY', now);
+  const months = cycle === 'YEARLY' ? 12 : 1;
+  const reference = monthly.available && monthly.originalTotal > 0 ? Math.round(monthly.originalTotal * 100) * months : Math.round(offer.originalTotal * 100);
+  const saved = offer.available ? Math.max(0, reference - Math.round(offer.total * 100)) : 0;
+  return {
+    percent: saved > 0 ? Math.floor(saved * 100 / reference) : 0,
+    savings: saved / 100,
+    referencePerMonth: offer.available ? reference / 100 / months : 0,
+  };
+}
+
+/**
  * Prazo da promoção por extenso, como no site (Pricing.tsx): `promoEndsAt` é exclusivo, então mostra o último minuto
  * válido, no fuso da oferta; o de São Paulo aparece como "horário de Brasília".
  */

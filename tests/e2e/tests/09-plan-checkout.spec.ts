@@ -82,7 +82,7 @@ test('validação, cartão digitado no Orvya e proteção dos dados ao sair do c
     await expect(page.getByRole('list', { name: 'Bandeiras aceitas', exact: true })).toBeVisible();
     await number.fill('4539656048392220');
     await expect(number).toHaveValue('4539 6560 4839 2220');
-    await page.getByRole('link', { name: 'Voltar aos planos', exact: true }).click();
+    await page.getByRole('link', { name: 'Planos', exact: true }).click();
     const dialog = page
       .getByRole('alertdialog')
       .or(page.getByRole('dialog'))

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { planOffer, promotionDeadline } from './plan-offer.mjs';
+import { cycleDiscount, planOffer, promotionDeadline } from './plan-offer.mjs';
 
 const END = Date.parse('2027-03-01T03:00:00.000Z');
 const prices = {
@@ -41,6 +41,23 @@ test('promoção expira no limite exclusivo e rejeita datas inválidas', () => {
   assert.equal(planOffer(p, 'MONTHLY', end - 1).total, 73);
   assert.equal(planOffer(p, 'MONTHLY', end).total, 100);
   assert.equal(planOffer({ MONTHLY: { ...p.MONTHLY, promoEndsAt: 'invalid' } }, 'MONTHLY', end).total, 100);
+});
+test('desconto do ciclo compara com o mensal normal: 50% no anual e 20% no mensal, não 38%', () => {
+  assert.deepEqual(cycleDiscount(prices, 'YEARLY', END - 1), { percent: 50, savings: 714, referencePerMonth: 119 });
+  assert.deepEqual(cycleDiscount(prices, 'MONTHLY', END - 1), { percent: 20, savings: 23.8, referencePerMonth: 119 });
+  for (const cycle of ['MONTHLY', 'YEARLY']) assert.deepEqual(cycleDiscount(prices, cycle, END), { percent: 0, savings: 0, referencePerMonth: 119 });
+});
+test('desconto do anual soma a diferença de tabela entre os ciclos e arredonda para baixo', () => {
+  const table = { MONTHLY: { value: '100.00' }, YEARLY: { value: '1000.00' } };
+  assert.deepEqual(cycleDiscount(table, 'YEARLY'), { percent: 16, savings: 200, referencePerMonth: 100 });
+  assert.equal(cycleDiscount(table, 'MONTHLY').percent, 0);
+  assert.equal(cycleDiscount({ ...table, YEARLY: { value: '1000.00', promoValue: '750.00' } }, 'YEARLY').percent, 37);
+});
+test('sem mensal pago, o anual compara com o próprio preço de tabela; ciclo ausente não tem desconto', () => {
+  const promo = { value: '1000.00', promoValue: '750.00' };
+  assert.equal(cycleDiscount({ YEARLY: promo }, 'YEARLY').percent, 25);
+  assert.equal(cycleDiscount({ MONTHLY: { value: '0.00' }, YEARLY: promo }, 'YEARLY').percent, 25);
+  assert.deepEqual(cycleDiscount({ MONTHLY: { value: '100.00' } }, 'YEARLY'), { percent: 0, savings: 0, referencePerMonth: 0 });
 });
 test('prazo mostra o último minuto válido no fuso da oferta, como no site', () => {
   assert.equal(promotionDeadline(prices.MONTHLY), 'Promoção válida até 28/02/2027, às 23h59 (horário de Brasília).');

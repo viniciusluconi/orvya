@@ -5,6 +5,7 @@ import { Controller, useForm, type UseFormReturn } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { z } from 'zod';
 import {
+  BackLink,
   Badge,
   Banner,
   Button,
@@ -41,7 +42,7 @@ import { date, money } from '@/lib/format';
 import { applyApiErrors } from '@/lib/forms';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useSingleFlight } from '@/lib/useSingleFlight';
-import { limitLines, priceView, type Cycle, type PlanCardData } from './PlanCards';
+import { discountView, limitLines, priceView, type Cycle, type PlanCardData } from './PlanCards';
 import { usePlans, useSubscription, type PlanInvoice, type SubscriptionView } from './shared';
 import { usePlanPriceVersion } from './usePlanPriceVersion';
 import { AbandonCheckoutModal } from './components/AbandonCheckout';
@@ -94,20 +95,9 @@ const fromCheckout = (invoice: NonNullable<CheckoutResult['invoice']>): PlanInvo
   paidAt: null,
 });
 
+/** A volta aos planos é o `BackLink` acima do título, como nas demais páginas que saem de uma listagem ou área. */
 function CheckoutHeader({ cycle }: { cycle: Cycle }) {
-  return (
-    <PageHeader
-      title="Contratar plano"
-      actions={
-        <Button variant="ghost" asChild>
-          <Link to={`/app/plan?cycle=${cycle}`}>
-            <Icon name="arrow_back" />
-            Voltar aos planos
-          </Link>
-        </Button>
-      }
-    />
-  );
+  return <PageHeader title="Contratar plano" back={<BackLink to={`/app/plan?cycle=${cycle}`} label="Planos" />} />;
 }
 
 export default function CheckoutPage() {
@@ -485,8 +475,10 @@ function Checkout({
   const monthly = plan ? priceView(plan, 'MONTHLY') : null;
   const yearly = plan ? priceView(plan, 'YEARLY') : null;
   const bothCycles = !!monthly?.available && !!yearly?.available;
-  const yearlyPercent =
-    bothCycles && monthly!.total > 0 ? Math.floor(((monthly!.total * 12 - yearly!.total) / (monthly!.total * 12)) * 100) : 0;
+  // Selos dos ciclos sobre o mensal normal, como no website: contra o mensal promocional, o anual da Black November
+  // (R$ 714,00 contra 12 × R$ 95,20) aparecia com 37% em vez de 50%.
+  const yearlyPercent = plan && bothCycles ? discountView(plan, 'YEARLY').percent : 0;
+  const monthlyPercent = plan && bothCycles ? discountView(plan, 'MONTHLY').percent : 0;
   const unit = cycle === 'YEARLY' ? 'ano' : 'mês';
   const totalNumber = total !== null ? Number(total) : null;
   const vsMonthly =
@@ -587,7 +579,7 @@ function Checkout({
               onChange={changeCycle}
               options={[
                 { value: 'YEARLY', label: yearlyPercent > 0 ? `Anual −${yearlyPercent}%` : 'Anual', disabled: busy },
-                { value: 'MONTHLY', label: 'Mensal', disabled: busy },
+                { value: 'MONTHLY', label: monthlyPercent > 0 ? `Mensal −${monthlyPercent}%` : 'Mensal', disabled: busy },
               ]}
             />
           )}

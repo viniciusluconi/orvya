@@ -503,7 +503,7 @@ export default function PlanPage() {
             title="Não foi possível carregar os planos."
           />
         ) : list.length === 0 ? (
-          <EmptyState compact illustration="plans" title="Nenhum plano disponível no momento." />
+          <EmptyState compact illustration="plans" title="Nenhum plano disponível no momento" />
         ) : (
           <PlanCards
             plans={list}

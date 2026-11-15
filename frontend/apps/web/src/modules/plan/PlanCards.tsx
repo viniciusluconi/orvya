@@ -1,4 +1,4 @@
-import { planOffer, promotionDeadline } from '../../../../../packages/ui/promotions/plan-offer.mjs';
+import { cycleDiscount, planOffer, promotionDeadline } from '../../../../../packages/ui/promotions/plan-offer.mjs';
 import { usePlanPriceVersion } from './usePlanPriceVersion';
 import { Card as PlanCard, CardContent, CardFooter, CardHeader } from '@orvya/ui/shadcn/card';
 import type { ReactNode } from 'react';
@@ -41,9 +41,16 @@ export const gbOf = (b: string | number) => Number(b) / 1024 ** 3;
 const fmtGb = (b: string | number) => `${gbOf(b).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} GB`;
 
 /** Mesma referência de preço, desconto e arredondamento no app e no website. */
-export function priceView(plan: PlanCardData, cycle: Cycle) {
-  return planOffer(plan.prices, cycle);
+export function priceView(plan: PlanCardData, cycle: Cycle, now?: number) {
+  return planOffer(plan.prices, cycle, now);
 }
+
+/** Desconto do ciclo sobre o preço normal do mensal: os selos do website e do checkout ("Anual −50%", "Mensal −20%"). */
+export function discountView(plan: PlanCardData, cycle: Cycle, now?: number) {
+  return cycleDiscount(plan.prices, cycle, now);
+}
+
+export { promotionDeadline };
 
 export function limitLines(p: PlanCardData): string[] {
   const lines = [
