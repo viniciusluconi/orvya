@@ -269,6 +269,8 @@ class OfficeService
             $r['matters'] = $where(Matter::class)->delete();
             $where(Folder::class)->delete();
             Membership::admin()->where('tenantId', $tenantId)->where('isCustomerPortal', true)->update(['status' => 'INACTIVE', 'inviteTokenHash' => null, 'inviteExpiresAt' => null]);
+            // Como na desativação de um acesso: as sessões abertas no portal saem junto, sem esperar o vencimento.
+            SessionService::revokeSessions(Session::admin()->where('tenantId', $tenantId)->where('kind', 'PORTAL')->whereNull('revokedAt'));
             Membership::admin()->where('tenantId', $tenantId)->update(['contactId' => null]);
             FinancialAccount::admin()->where('tenantId', $tenantId)->update(['managerContactId' => null]);
             $r['contacts'] = $where(Contact::class)->delete();

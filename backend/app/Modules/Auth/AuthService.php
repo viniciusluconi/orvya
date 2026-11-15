@@ -479,16 +479,21 @@ class AuthService
         $plan = null;
         if ($office) {
             $daysLeft = $office->trialEndsAt ? max(0, (int) ceil(($office->trialEndsAt->getTimestampMs() - Js::now()) / 86400000)) : null;
-            $tenant = [
-                'id' => $office->id,
-                'name' => $office->name,
-                'status' => $office->status,
-                'trialEndsAt' => $office->trialEndsAt,
-                'trialDaysLeft' => $office->status === 'TRIAL' ? $daysLeft : null,
-                'readOnly' => $office->status === 'SUSPENDED' || $office->status === 'CANCELED' || ($office->status === 'TRIAL' && $daysLeft === 0),
-                'subscriptionStatus' => $office->subscription?->status,
-            ];
-            $plan = $this->limits->summaries([$office])[$office->id];
+            $readOnly = $office->status === 'SUSPENDED' || $office->status === 'CANCELED' || ($office->status === 'TRIAL' && $daysLeft === 0);
+            // O cliente do Portal não vê o plano, o consumo nem a assinatura do escritório com o Orvya: o portal só usa o
+            // escritório para a identidade da sessão (X-Orvya-Context).
+            $tenant = $session?->kind === 'PORTAL'
+                ? ['id' => $office->id, 'name' => $office->name, 'status' => null, 'trialEndsAt' => null, 'trialDaysLeft' => null, 'readOnly' => $readOnly, 'subscriptionStatus' => null]
+                : [
+                    'id' => $office->id,
+                    'name' => $office->name,
+                    'status' => $office->status,
+                    'trialEndsAt' => $office->trialEndsAt,
+                    'trialDaysLeft' => $office->status === 'TRIAL' ? $daysLeft : null,
+                    'readOnly' => $readOnly,
+                    'subscriptionStatus' => $office->subscription?->status,
+                ];
+            $plan = $session?->kind === 'PORTAL' ? null : $this->limits->summaries([$office])[$office->id];
         }
         // Exceção do escritório; sem ela, a chave global e o plano (FeatureAccess). Módulo sem chave cadastrada só sai
         // quando o plano o tira: ausente, a SPA trata como ligado.
@@ -811,9 +816,8 @@ class AuthService
             if ($check) {
                 $check();
             }
-            if ($userData) {
-                User::admin()->where('id', $m->userId)->update($userData);
-            }
+            // O aceite abre a sessão: conta como acesso ("Último acesso" do escritório e do painel).
+            User::admin()->where('id', $m->userId)->update(($userData ?? []) + ['lastLoginAt' => Carbon::now()]);
             if (! $m->isCustomerPortal) {
                 $this->provisioning->ensureUserDefaults($m->tenantId, $m->userId);
             }

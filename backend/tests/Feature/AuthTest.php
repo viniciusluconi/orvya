@@ -275,6 +275,8 @@ class AuthTest extends TestCase
         $this->assertSame($tenant->id, $me->json('tenant.id'));
         $this->assertSame('SUPERVISED_LAWYER', $me->json('membership.profile'));
         $this->assertTrue($me->json('membership.canAccessFinancial'));
+        // O aceite abre a sessão e conta como acesso: a lista do escritório já mostra o último acesso.
+        $this->assertNotNull(collect($owner->get('/office/members')->json())->firstWhere('email', $email)['lastLoginAt']);
         AcessoAgent::guest($this)->get("/auth/invite/$token")->assertStatus(422)->assertJsonPath('error.code', 'TOKEN_INVALID');
         AcessoAgent::guest($this)->post('/auth/accept-invite', ['token' => $token, 'name' => 'Ana', 'password' => 'Senha-Convidada-2026!'])->assertStatus(422);
     }
@@ -693,6 +695,9 @@ class AuthTest extends TestCase
         $me = $guest->get('/auth/me')->assertOk();
         $this->assertSame('PORTAL', $me->json('sessionKind'));
         $this->assertSame([], $me->json('memberships'));
+        // O cliente do escritório não vê o plano, o consumo nem a assinatura do escritório; o id mantém a identidade da sessão.
+        $this->assertNull($me->json('plan'));
+        $this->assertSame(['id' => $portal['tenant']->id, 'name' => $portal['tenant']->name, 'status' => null, 'trialEndsAt' => null, 'trialDaysLeft' => null, 'readOnly' => false, 'subscriptionStatus' => null], $me->json('tenant'));
         $guest->get('/contacts')->assertStatus(404);
     }
 

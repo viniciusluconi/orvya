@@ -166,6 +166,15 @@ class AuthGuard
             $this->applyTenant($session, $ctx, $meta, $mutating, $noTenant);
         }
 
+        // A sessão do portal só serve ao acesso do cliente a este escritório. Sem ele (acesso desativado, contato excluído,
+        // limpeza de conta, escritório excluído), ela é encerrada: aberta sem escritório, prenderia a tela no aviso de
+        // contexto alterado (o escritório da sessão não bate com o de /auth/me).
+        if ($session->kind === 'PORTAL' && ! $ctx->member) {
+            $this->sessions->revoke($session->id);
+            $this->sessions->clear();
+            throw Errors::unauthenticated();
+        }
+
         if (! $noTenant && ! $ctx->tenantId) {
             throw Errors::noTenant();
         }

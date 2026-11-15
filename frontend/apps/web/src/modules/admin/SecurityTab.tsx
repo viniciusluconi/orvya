@@ -56,7 +56,9 @@ export default function SecurityTab() {
             variant="destructive"
             size="sm"
             icon={<Icon name="logout" />}
-            disabled={rows.filter((r) => !r.current).length === 0}
+            // A lista só mostra as sessões abertas neste escritório, mas a ação também encerra as dos membros paradas em
+            // outro escritório (voltariam pela troca de escritório): não depende de haver outra sessão na lista.
+            disabled={!q.data}
             loading={logoutAll.isPending}
             onClick={async () => {
               if (await confirm({ title: 'Encerrar todas as sessões', message: 'Todos os usuários do escritório (exceto você nesta sessão) serão desconectados e precisarão entrar novamente.', confirmLabel: 'Encerrar todas', danger: true }))

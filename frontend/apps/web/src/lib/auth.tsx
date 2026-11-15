@@ -22,7 +22,8 @@ export interface Me {
   };
   /** SMS+ ligado e celular ainda não confirmado: a área autenticada abre a confirmação antes de qualquer tela. */
   phoneVerificationRequired?: boolean;
-  tenant: { id: string; name: string; status: string; trialEndsAt: string | null; trialDaysLeft: number | null; readOnly: boolean; subscriptionStatus: string | null } | null;
+  /** Na sessão do Portal do Cliente, `status`, o teste e a assinatura vêm nulos (e `plan` também): o cliente não vê o plano do escritório. */
+  tenant: { id: string; name: string; status: string | null; trialEndsAt: string | null; trialDaysLeft: number | null; readOnly: boolean; subscriptionStatus: string | null } | null;
   membership: MemberCtx | null;
   memberships: { tenantId: string; tenantName: string; tenantStatus: string }[];
   impersonation: { by: string; mode: 'READ_WRITE' | 'READ_ONLY'; endsAt: string; reason?: string } | null;

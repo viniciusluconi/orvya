@@ -80,10 +80,13 @@ class AutorizacaoReviewTest extends TestCase
         Membership::admin()->where('tenantId', $tenant->id)->where('userId', $member->userId)->update(['status' => 'INACTIVE']);
         $member->get('/contacts')->assertStatus(403)->assertJsonPath('error.code', 'NO_TENANT');
 
-        // Sessão de portal com vínculo de escritório: não vira portal nem escritório.
+        // Sessão de portal com vínculo de escritório: não vira portal nem escritório. Sem acesso ao portal, ela não serve
+        // para nada e é encerrada (antes, seguia aberta respondendo NO_TENANT).
         $portal = $this->clientFor($admin->userId, $tenant->id, 'PORTAL');
-        $portal->get('/portal/me')->assertStatus(403)->assertJsonPath('error.code', 'NO_TENANT');
         $portal->get('/contacts')->assertStatus(404);
+        $portal->get('/portal/me')->assertStatus(401)->assertJsonPath('error.code', 'UNAUTHENTICATED');
+        $portal->get('/auth/me')->assertStatus(401);
+        $admin->get('/contacts')->assertOk();
     }
 
     public function test_csrf_obrigatorio_em_mutacao(): void

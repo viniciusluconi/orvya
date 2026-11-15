@@ -46,11 +46,173 @@
   cancelado ou com o teste vencido fica somente leitura (mutação: 403 `TENANT_READ_ONLY`) e bloqueia quem não é
   administrador (403 `TENANT_BLOCKED`).
 - Convites: token sha256 de uso único, válido por 7 dias; o reenvio troca o token e o cancelamento o apaga; vaga do plano
-  conferida e gravada sob `pg_advisory_xact_lock("<tenantId>:memberships")`; o aceite é atômico e não muda perfil nem
-  permissões definidos pelo administrador. O escritório mantém um administrador ativo (com conta ativa), o titular não
-  perde o acesso e ninguém desativa nem exclui o próprio vínculo.
+  conferida e gravada sob `pg_advisory_xact_lock("<tenantId>:memberships")`; o aceite é atômico, conta como acesso
+  (`lastLoginAt`) e não muda perfil nem permissões definidos pelo administrador. O escritório mantém um administrador
+  ativo (com conta ativa), o titular não perde o acesso e ninguém desativa nem exclui o próprio vínculo.
+- Portal do Cliente: um acesso valendo por contato, e só de contato que existe. Convidar, reativar e reenviar conferem o
+  contato sob o mesmo bloqueio dos vínculos, lendo a linha com `FOR SHARE`, para que uma exclusão simultânea do contato
+  não passe no meio (`PORTAL_CONTACT_REMOVED`, `PORTAL_CONTACT_HAS_ACCESS`). Sessão do portal
+  sem acesso válido é encerrada pelo `AuthGuard` (401); a do aplicativo segue para a troca de escritório ou o painel. Na
+  sessão do portal, `/auth/me` não traz o plano nem a assinatura do escritório.
 
 ## Integridade
+
+### Revisão de 15/11/2026 16:40 (horário de Brasília)
+
+**Status: íntegro.** Esta entrada continua a revisão iniciada às 13:47 do mesmo dia. A sessão anterior parou no limite
+de passos, e a validação final dela reprovou só o `backend-tests`. O módulo foi revisto de novo por inteiro: rotas,
+`AuthGuard`, `SessionService`, `AuthService`, `MembersService`, `TeamsService`, `OfficeService`, `MeService`, instalação,
+escritórios e plano, telas de Configurações, Meu perfil e onboarding. Oito problemas do módulo foram corrigidos, com
+testes (itens 1 a 8).
+
+A falha da suíte do backend vinha de fora do módulo e tinha duas causas, ambas corrigidas (itens 9 e 10): a memória
+esgotada pela leitura da fila inteira de jobs e o banco de testes sem espaço. Depois das correções, as nove
+verificações passaram.
+
+Pendência anterior: a revisão de 14/11/2026 17:22 terminou como não íntegra só pelo `backend-style` da migration
+`2026_11_13_200000_phone_verification_sms.php` (ordem dos `use`). As duas linhas já estavam invertidas, sem mudança no
+SQL, e o `backend-style` passou no início desta revisão (717 arquivos). O código que ela deixou foi conferido de novo e
+segue nesta revisão.
+
+#### Achados
+
+1. **(média) Reativar ou reenviar um acesso do portal devolvia ao cliente os dados de um contato excluído.** Excluir o
+   contato desativa o acesso dele ao portal, mas **Reativar acesso** e **Reenviar convite** não conferiam o contato. O
+   cliente voltava a ver os processos em que o contato excluído continua como parte, as faturas e os documentos
+   compartilhados dele. Depois da limpeza de conta, o acesso voltava sem contato e o portal só mostrava erro. Pelo mesmo
+   caminho, um acesso antigo voltava a valer junto com o novo do mesmo contato (por exemplo, o e-mail trocado), e "um
+   acesso ao portal por contato" só era conferido no convite, fora do bloqueio dos vínculos (dois convites simultâneos
+   passavam juntos).
+2. **(média) Sessão do portal sem acesso ficava aberta e presa no aviso de contexto.** Quando o acesso era desativado sem
+   passar por Configurações › Acesso (exclusão do contato, limpeza de conta), a sessão seguia aberta com o escritório
+   gravado, mas `/auth/me` respondia sem escritório. A identidade da aba (`X-Orvya-Context`) deixava de bater com a do
+   servidor e o portal ficava no aviso "O contexto da sessão mudou", sem levar ao login.
+3. **(baixa) `/auth/me` entregava ao cliente do portal o plano do escritório.** Na sessão do portal vinham o plano, o
+   consumo (usuários, armazenamento, processos monitorados, nomes de publicações) e a situação da assinatura e do teste
+   do escritório com o Orvya (inclusive `PAST_DUE`). Nenhuma tela do portal usa esses dados.
+4. **(baixa) O aceite do convite não contava como acesso.** O aceite abre a sessão, mas não gravava `lastLoginAt`: o
+   cliente do portal que acabou de entrar aparecia como "Nunca acessou", e o painel contava a pessoa entre as que nunca
+   entraram (também na régua de reativação).
+5. **(baixa) "Encerrar todas as sessões" ficava desabilitado com só a própria sessão na lista**, embora a ação também
+   encerre as sessões dos membros paradas em outro escritório (risco registrado na revisão anterior).
+6. **(baixa) "Reativar acesso" aparecia em convite cancelado do portal.** A API recusa (`INVITE_NOT_ACCEPTED`); as ações
+   em lote e a lista de usuários já escondiam a opção.
+7. **(baixa) Nome de equipe repetido passava em pedidos simultâneos.** A conferência do nome (sem distinguir maiúsculas)
+   rodava fora da transação da gravação e não há índice único no banco: duas criações ou edições ao mesmo tempo com o
+   mesmo nome passavam juntas.
+8. **(baixa) A conferência do contato do portal não travava a linha.** Uma exclusão do contato simultânea à
+   reativação, ao reenvio ou ao convite passava entre a leitura do contato e a gravação do acesso. A exclusão desativa
+   os acessos do contato antes de a gravação terminar, e o acesso recém-gravado ficava valendo para o contato excluído.
+9. **(alta, verificação) A suíte do backend parava com "Premature end of PHP process".** Era o limite de memória do PHP
+   (384M), estourado sem outra mensagem: neste ambiente, um estouro provocado de propósito aparece só assim. O
+   `JobsService::counts` montava a lista de todos os registros de jobs do Redis só para contar, e o reprocessamento de
+   falhas do Super Admin (`OverviewService::retryFailed`) montava a lista de todas as falhas para usar as primeiras
+   1.000. O Redis de teste guarda os jobs de todas as rodadas, por até 14 dias. O painel derrubava o
+   `SuperadminDashboardTest`, e o `Revisao/JobsContagemTest`, criado pela sessão anterior, sozinho chegava a 357 MB de
+   pico. Em produção, o mesmo custo valia para cada abertura do painel do Super Admin e para cada reprocessamento.
+10. **(alta, ambiente de verificação) O banco de testes ficou sem espaço.** O `orvya:test-db` nunca recriava o
+    `orvya_test`, e os testes não apagam o que gravam. No contêiner de verificações, o banco fica num tmpfs de 1 GB,
+    junto com o WAL. Com 786 MB, a suíte passou a falhar em massa com `SQLSTATE[53100] ... No space left on device`
+    (Atendimento e outros), e depois nem o `orvya:rls` era aplicado. O banco grande também aumentava a memória dos
+    testes que leem o banco inteiro.
+11. **(baixa) Dois testes de diagnóstico deixados pela sessão anterior falhavam de propósito**
+    (`SubscriptionZzDiagnosticoTemporarioTest` e `ZzzDiagnosticoTemporarioTest`).
+
+#### Correções
+
+1. `MembersService::assertPortalContactAvailable`, sob `withMembersLock`, na reativação (`update` para `ACTIVE`, pelas
+   duas rotas) e no reenvio de acesso do portal: `PORTAL_CONTACT_REMOVED` ("O contato deste cliente foi excluído. Para
+   liberar o portal, convide o cliente a partir de um contato ativo.") para contato excluído ou ausente e
+   `PORTAL_CONTACT_HAS_ACCESS` ("Este contato já possui outro acesso ao portal. Desative o outro acesso antes.") para
+   outro acesso ativo ou convite pendente do mesmo contato. `invitePortalClient` passou para `withMembersLock` e repete
+   "Este contato já possui acesso ao portal." sob o bloqueio. Teste:
+   `OfficeTest::test_acesso_do_portal_nao_volta_para_contato_excluido_nem_duplica_o_cliente`.
+2. `AuthGuard`: sessão do portal sem vínculo de portal ativo (ou com o escritório excluído) é revogada e responde 401
+   `UNAUTHENTICATED`, o que leva a SPA ao login com o aviso de sessão expirada. `OfficeService::cleanupAccount` também
+   encerra as sessões do portal na hora. Testes: `OfficeTest::test_sessao_do_portal_sem_acesso_e_encerrada`,
+   `OfficeTest::test_limpeza_de_conta_encerra_as_sessoes_do_portal` e `AutorizacaoReviewTest` (a sessão de portal sem
+   vínculo de portal, que antes seguia aberta respondendo `NO_TENANT`, agora é encerrada; continua sem acesso a nada).
+3. `AuthService::me`: na sessão do portal, `plan` sai nulo e `tenant` só com `id`, `name` e `readOnly` (o `id` mantém a
+   identidade da sessão). O tipo `Me` da SPA (`lib/auth.tsx`) aceita `status` nulo. Teste:
+   `AuthTest::test_sessao_de_portal_acessa_auth_me_e_nao_entra_no_app`.
+4. `AuthService::activateInvite`: grava `lastLoginAt` junto com o aceite (senha ou Google). Testes:
+   `AuthTest::test_convite_para_usuario_novo_define_senha_e_entra` e o teste do item 1 (lista de clientes do portal).
+5. `SecurityTab`: o botão fica habilitado sempre que a lista carrega. Teste: `SecurityTab.test.tsx`.
+6. `AccessTab` (Clientes): **Reativar acesso** só para acesso desativado depois do aceite. Teste: `AccessTab.test.tsx`.
+7. `TeamsService::withTeamsLock`: criação e edição conferem o nome e gravam na mesma transação, sob
+   `pg_advisory_xact_lock("<tenantId>:teams")`. Teste com dois processos de verdade:
+   `AcessoConcorrenciaTest::test_equipes_simultaneas_com_o_mesmo_nome_criam_uma_so` (as duas criações esperam no
+   bloqueio; uma grava e a outra recebe 422 no campo `name`).
+8. `MembersService::lockActiveContact`: sob `withMembersLock`, o contato é lido com `FOR SHARE` na reativação e no
+   reenvio (`assertPortalContactAvailable`) e no convite (`invitePortalClient` repete a conferência sob o bloqueio). Ou
+   a exclusão espera a gravação e desativa o acesso gravado, ou a conferência espera a exclusão e recusa. Testes com
+   dois processos, em que o teste faz o papel da exclusão e trava a linha do contato:
+   `AcessoConcorrenciaTest::test_reativar_o_portal_durante_a_exclusao_do_contato_nao_devolve_o_acesso`
+   (`PORTAL_CONTACT_REMOVED`) e `::test_convite_do_portal_durante_a_exclusao_do_contato_e_recusado` (422 no campo
+   `contactId`, sem vínculo gravado). Sem a trava, a requisição não espera a linha e o harness reprova.
+9. `JobsService`: `counts()` percorre os registros em lotes (SCAN e MGET), sem guardar a lista, e
+   `records($state, $limit)` para de ler no limite. `OverviewService::retryFailed` usa `records('failed', 1000)`. O
+   `Revisao/JobsContagemTest` grava sob um prefixo próprio do Redis e confere as contagens exatas, os registros que não
+   são jobs (`jobs:seq`, `jobs:paused`, ilegível) e o limite.
+10. `orvya:test-db` (`TestDbCommand`) mostra o tamanho do banco a cada preparo. A partir de 256 MB (`--max-size`), ou
+    com `--recreate`, ele apaga e recria o `orvya_test` do zero antes do esquema, como o banco novo do CI: usa o banco
+    de manutenção `postgres` e `DROP DATABASE ... WITH (FORCE)`. Sem permissão para isso, avisa e segue com o banco
+    atual. Teste: `Unit/TestDbRecreateTest`. No contêiner de verificações, o banco de 786 MB foi recriado (16 MB) e,
+    depois de duas rodadas completas, estava com 99 MB (cerca de 40 MB por rodada).
+11. Os diagnósticos temporários, desta sessão e da anterior, foram apagados; `tests/TestCase.php` ficou igual ao
+    original.
+
+Documentação atualizada: `docs/modulos/acesso.md` (mudanças de funcionamento e a pendência do cadastro por SMS de e-mail
+já convidado), os artigos da central de ajuda `portal-do-cliente/dar-acesso-ao-portal` e
+`configuracoes/seguranca-do-escritorio`, o `README.md` (Testes: recriação do `orvya_test` e a fila no Redis), o
+`docs/modulos/operacao.md` (reenfileiramento de até 1.000 falhas) e o `docs/PROMPT_REVISAO_COMPLETA.md` (ambiente).
+
+#### Verificações executadas (15/11/2026)
+
+| Verificação | Resultado |
+| --- | --- |
+| `backend-style` | Passou: 719 arquivos |
+| `backend-static` | Passou |
+| `backend-tests` (completo) | Passou duas vezes depois das correções: 1406 testes (16626 asserções, 658 s) e, com a trava do contato, 1408 testes (16647 asserções, 658 s). Antes delas: parada por memória no `JobsContagemTest` (duas vezes) e no `SupportChatTest`, depois de 26 falhas por disco cheio; em seguida, o próprio `orvya:rls` falhou por falta de espaço. Na sessão das 13:47, uma rodada passou (1404 testes) e outra parou no `SuperadminDashboardTest`, pela mesma causa de memória |
+| `backend-tests` filtrado (`AcessoConcorrenciaTest`, `OfficeTest`, `TestDbRecreateTest`, `JobsContagemTest`, `SuperadminAccessTest`, `SuperadminSystemTest`, `SuperadminDashboardTest`; na sessão das 13:47, também `AuthTest`, `GoogleAuthTest`, `PortalTest`, `SmsMaisTest`, `InstallTest`, `AutorizacaoReviewTest`, `RealtimeTest`, `ContactsTest`) | Passou |
+| `frontend-types` | Passou |
+| `frontend-lint` | Passou: 650 arquivos nos tokens |
+| `frontend-tests` | Passou: 823 testes em 134 arquivos |
+| `frontend-build` | Passou |
+| `services-tests` | Passou: 91 testes do engine e 11 do realtime |
+| `e2e-types` | Passou |
+
+Medições de apoio (testes temporários, já apagados): com o banco novo, o processo do PHPUnit retém cerca de 175 MB no
+teste 100 e 305 MB no 1200, com pico de 317 MB, para o limite de 384M. O `JobsContagemTest` antigo, sozinho, terminava
+com 355 MB em uso.
+
+#### Riscos que continuam
+
+- Os testes de ponta a ponta completos (F-18, F-23 e o portal) rodam só no CI, com a aplicação no ar.
+- Com SMS, `forgot-password` e `login/code` respondem igual, mas demoram mais quando há envio. A decisão está em
+  `acesso.md`.
+- Com o SMS+ ligado, o e-mail que já recebeu convite (mesmo cancelado) não cria o próprio escritório pelo cadastro com
+  SMS (`SIGNUP_INVITED`); o caminho é o Google. Registrado para decisão em `acesso.md`.
+- A exclusão do contato (módulo Contatos) desativa o acesso do portal sem revogar as sessões na hora: elas caem na
+  próxima requisição, pelo `AuthGuard` (item 2).
+- Aceitar convite grava `lastLoginAt`, mas não `lastTenantId`: o próximo login abre o último escritório usado antes do
+  aceite. Ficou assim para não mudar o escritório de entrada usado pelos E2E.
+- Conta criada pelo Google não tem senha própria: **Alterar senha atual** responde "Senha atual incorreta."; o caminho é
+  "Esqueceu sua senha?" (descrito em `conta-e-perfil/alterar-senha`). Contas migradas também podem não ter
+  `passwordChangedAt`, então a mensagem não foi trocada.
+- O nome de equipe continua sem índice único no banco (a regra é da aplicação, agora sob bloqueio): uma gravação fora do
+  `TeamsService` não é barrada.
+- A margem de memória da suíte do backend é de cerca de 67 MB no pico, com o banco novo, e cai à medida que o banco
+  cresce até a recriação (256 MB, perto de seis rodadas completas). Se voltar a aparecer "Premature end of PHP process"
+  sem outro erro, é o limite de memória do PHP.
+- Para o responsável pela infraestrutura (somente leitura nesta revisão):
+  - No `checks-postgres`, o tmpfs de 1 GB guarda os dados e o WAL, com `max_wal_size` de 1 GB. Recriar o banco a
+    cada rodada (`orvya:test-db --recreate` no `scripts/checks.sh`), ou um tmpfs maior ou um `max_wal_size` menor,
+    tira o risco que a recriação por tamanho só reduz.
+  - O Redis de teste também não é recriado. Os registros de jobs vencem (até 14 dias), mas a lista `queues:orvya`
+    cresce sem consumidor.
+  - Os testes do reprocessamento de falhas (`SuperadminAccessTest`, `SuperadminSystemTest`) reenfileiram até 1.000
+    falhas de outras rodadas a cada execução.
 
 ### Revisão de 14/11/2026 15:54 (horário de Brasília)
 

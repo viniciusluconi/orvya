@@ -405,7 +405,8 @@ function ClientsPane() {
               >
                 <Icon name="person_cancel" />
               </IconButton>
-            ) : (
+            ) : !r.inviteCancelled && (
+              // Convite cancelado só volta pelo "Reenviar convite": a API recusa a reativação sem aceite.
               <IconButton loading={status.isPending && status.variables?.id === r.id} label="Reativar acesso" variant="ghost" onClick={() => status.mutate({ id: r.id, status: 'ACTIVE' })} size="icon-sm">
                 <Icon name="person_check" />
               </IconButton>

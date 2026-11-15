@@ -286,6 +286,72 @@ class OfficeTest extends TestCase
         $client->post('/office/portal-clients/'.$r->json('id').'/resend-invite')->assertOk();
     }
 
+    /**
+     * Um acesso ao portal por contato, e só de contato que ainda existe: excluir o contato desativa o acesso, e
+     * reativar ou reenviar não devolve ao cliente os processos, faturas e documentos dele nem duplica o acesso.
+     */
+    public function test_acesso_do_portal_nao_volta_para_contato_excluido_nem_duplica_o_cliente(): void
+    {
+        ['agent' => $client] = $this->escritorio();
+        $contact = $client->post('/contacts', ['kind' => 'PERSON', 'name' => 'Cliente Portal '.self::uid(), 'isClient' => true])->assertStatus(201)->json('id');
+        // Primeiro acesso: aceito pelo cliente e depois desativado pelo escritório.
+        $oldEmail = 'antigo-'.self::uid().'@teste.local';
+        $old = $client->post('/office/portal-clients', ['contactId' => $contact, 'email' => $oldEmail])->assertStatus(201)->json('id');
+        AcessoAgent::guest($this)->post('/auth/accept-invite', ['token' => $this->tokenDeConvite($oldEmail, 'portal.invite'), 'name' => 'Cliente', 'password' => 'Senha-Do-Portal-2026!'])->assertOk()->assertJsonPath('redirectTo', '/portal');
+        // O aceite já abre a sessão: a lista deixa de mostrar "Nunca acessou".
+        $this->assertNotNull(collect($client->get('/office/portal-clients')->json())->firstWhere('id', $old)['lastLoginAt']);
+        $client->patch("/office/portal-clients/$old", ['status' => 'INACTIVE'])->assertOk();
+
+        // Novo acesso para o mesmo contato, com outro e-mail: o antigo não volta a valer junto com ele.
+        $new = $client->post('/office/portal-clients', ['contactId' => $contact, 'email' => 'novo-'.self::uid().'@teste.local'])->assertStatus(201)->json('id');
+        foreach (["/office/portal-clients/$old", "/office/members/$old"] as $path) {
+            $client->patch($path, ['status' => 'ACTIVE'])->assertStatus(422)->assertJsonPath('error.code', 'PORTAL_CONTACT_HAS_ACCESS');
+        }
+        $this->assertSame('INACTIVE', Membership::admin()->find($old)->status);
+
+        // Cancelado o convite novo, o antigo volta; o convite cancelado, então, não é reenviado por cima dele.
+        $client->patch("/office/portal-clients/$new", ['status' => 'INACTIVE'])->assertOk();
+        $client->patch("/office/portal-clients/$old", ['status' => 'ACTIVE'])->assertOk()->assertJsonPath('status', 'ACTIVE');
+        $client->post("/office/portal-clients/$new/resend-invite")->assertStatus(422)->assertJsonPath('error.code', 'PORTAL_CONTACT_HAS_ACCESS');
+        $this->assertNull(Membership::admin()->find($new)->inviteTokenHash);
+        AcessoAgent::guest($this)->login($oldEmail, 'Senha-Do-Portal-2026!')->assertOk()->assertJsonPath('redirectTo', '/portal');
+
+        // Excluir o contato desativa o acesso; nem a reativação nem o reenvio o devolvem.
+        $client->del("/contacts/$contact")->assertStatus(204);
+        $this->assertSame('INACTIVE', Membership::admin()->find($old)->status);
+        $client->patch("/office/portal-clients/$old", ['status' => 'ACTIVE'])->assertStatus(422)->assertJsonPath('error.code', 'PORTAL_CONTACT_REMOVED');
+        $client->post("/office/portal-clients/$new/resend-invite")->assertStatus(422)->assertJsonPath('error.code', 'PORTAL_CONTACT_REMOVED');
+        $this->assertSame(['INACTIVE', 'INACTIVE'], [Membership::admin()->find($old)->status, Membership::admin()->find($new)->status]);
+        AcessoAgent::guest($this)->login($oldEmail, 'Senha-Do-Portal-2026!')->assertStatus(403)->assertJsonPath('error.code', 'NO_ACTIVE_MEMBERSHIP');
+    }
+
+    /**
+     * Sem o acesso do portal (aqui, pela exclusão do contato, que desativa o acesso sem passar pela tela de Acesso), a
+     * sessão aberta é encerrada. Antes, /auth/me respondia sem escritório e a aba do portal ficava presa no aviso de
+     * contexto alterado.
+     */
+    public function test_sessao_do_portal_sem_acesso_e_encerrada(): void
+    {
+        ['agent' => $client, 'tenant' => $tenant] = $this->escritorio();
+        $contact = $client->post('/contacts', ['kind' => 'PERSON', 'name' => 'Cliente Portal '.self::uid(), 'isClient' => true])->assertStatus(201)->json('id');
+        $email = 'portal-'.self::uid().'@teste.local';
+        $client->post('/office/portal-clients', ['contactId' => $contact, 'email' => $email])->assertStatus(201);
+        $first = AcessoAgent::guest($this);
+        $first->post('/auth/accept-invite', ['token' => $this->tokenDeConvite($email, 'portal.invite'), 'name' => 'Cliente', 'password' => 'Senha-Do-Portal-2026!'])->assertOk();
+        $second = AcessoAgent::guest($this);
+        $second->login($email, 'Senha-Do-Portal-2026!')->assertOk()->assertJsonPath('redirectTo', '/portal');
+        $identity = json_encode([$second->get('/auth/me')->json('user.id'), $tenant->id, 'PORTAL', null]);
+        $second->get('/portal/me', ['X-Orvya-Context' => $identity])->assertOk();
+        $sessions = [Crypto::sha256($first->cookies['orvya_sid']), Crypto::sha256($second->cookies['orvya_sid'])];
+
+        $client->del("/contacts/$contact")->assertStatus(204);
+        $first->get('/auth/me')->assertStatus(401);
+        $second->get('/portal/me', ['X-Orvya-Context' => $identity])->assertStatus(401);
+        $this->assertSame(0, Session::admin()->whereIn('id', $sessions)->whereNull('revokedAt')->count());
+        // A sessão do aplicativo de quem administra segue normal.
+        $client->get('/auth/me')->assertOk()->assertJsonPath('tenant.id', $tenant->id);
+    }
+
     public function test_exclusao_de_vinculo_com_sucessor_e_protecoes(): void
     {
         ['agent' => $client, 'tenant' => $tenant, 'user' => $owner] = $this->escritorio();
@@ -508,6 +574,22 @@ class OfficeTest extends TestCase
         $client->post('/office/maintenance/cleanup-account', ['confirm' => $tenant->name])->assertStatus(500);
         $this->assertNotNull(Document::admin()->find($doc->id));
         $this->assertSame(3, $storage->size($key));
+    }
+
+    /** A limpeza desativa os acessos do portal (os contatos saem): as sessões abertas no portal também, sem esperar o vencimento. */
+    public function test_limpeza_de_conta_encerra_as_sessoes_do_portal(): void
+    {
+        ['agent' => $client, 'tenant' => $tenant] = $this->escritorio();
+        $contact = $client->post('/contacts', ['kind' => 'PERSON', 'name' => 'Cliente Portal '.self::uid(), 'isClient' => true])->assertStatus(201)->json('id');
+        $email = 'portal-'.self::uid().'@teste.local';
+        $client->post('/office/portal-clients', ['contactId' => $contact, 'email' => $email])->assertStatus(201);
+        $portal = AcessoAgent::guest($this);
+        $portal->post('/auth/accept-invite', ['token' => $this->tokenDeConvite($email, 'portal.invite'), 'name' => 'Cliente', 'password' => 'Senha-Do-Portal-2026!'])->assertOk();
+        $portal->get('/portal/me')->assertOk();
+        $client->post('/office/maintenance/cleanup-account', ['confirm' => $tenant->name])->assertOk();
+        $portal->get('/auth/me')->assertStatus(401);
+        $this->assertSame(0, Session::admin()->where('tenantId', $tenant->id)->where('kind', 'PORTAL')->whereNull('revokedAt')->count());
+        $client->get('/auth/me')->assertOk();
     }
 
     public function test_limpeza_do_financeiro_leva_os_anexos_e_devolve_a_cota(): void

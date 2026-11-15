@@ -135,6 +135,32 @@ class MembersService
         return $this->withUsers(new Collection([$m]))->first();
     }
 
+    /**
+     * Contato ativo, lido com FOR SHARE até o fim da transação. A exclusão do contato grava `deletedAt` e depois
+     * desativa os acessos dele: com a linha compartilhada, ou a exclusão espera esta gravação (e desativa o acesso
+     * gravado aqui), ou esta leitura espera a exclusão e vê o contato excluído.
+     */
+    private static function lockActiveContact(?string $contactId): bool
+    {
+        return $contactId !== null && Contact::query()->where('id', $contactId)->whereNull('deletedAt')->sharedLock()->first(['id']) !== null;
+    }
+
+    /**
+     * Um acesso ao portal por contato, e só de contato que ainda existe. Excluir o contato (ou a limpeza de conta)
+     * desativa o acesso dele; reativar ou reenviar não pode devolver ao cliente os processos, faturas e documentos do
+     * contato excluído, nem deixar dois acessos valendo para o mesmo contato. Chamar sob `withMembersLock`.
+     */
+    private function assertPortalContactAvailable(Membership $m): void
+    {
+        if (! self::lockActiveContact($m->contactId)) {
+            throw Errors::rule('PORTAL_CONTACT_REMOVED', 'O contato deste cliente foi excluído. Para liberar o portal, convide o cliente a partir de um contato ativo.');
+        }
+        $other = Membership::query()->where('contactId', $m->contactId)->where('isCustomerPortal', true)->where('status', '!=', 'INACTIVE')->where('id', '!=', $m->id)->exists();
+        if ($other) {
+            throw Errors::rule('PORTAL_CONTACT_HAS_ACCESS', 'Este contato já possui outro acesso ao portal. Desative o outro acesso antes.');
+        }
+    }
+
     /** Vaga de usuário (limite `maxUsers` do plano). */
     private function assertSeat(): void
     {
@@ -268,6 +294,9 @@ class MembersService
             if ($current->status === 'INACTIVE' && ! $current->isCustomerPortal) {
                 $this->assertSeat();
             }
+            if ($current->isCustomerPortal) {
+                $this->assertPortalContactAvailable($current);
+            }
             $current->update(['status' => 'INVITED', 'inviteTokenHash' => $inv['inviteTokenHash'], 'inviteExpiresAt' => $inv['inviteExpiresAt']]);
             $this->audit->log(['action' => 'membership.invite.resend', 'entity' => 'Membership', 'entityId' => $id], 'pgsql');
         });
@@ -311,6 +340,9 @@ class MembersService
             }
             if ($status === 'ACTIVE' && $current->status !== 'ACTIVE' && ! $current->isCustomerPortal) {
                 $this->assertSeat();
+            }
+            if ($status === 'ACTIVE' && $current->status !== 'ACTIVE' && $current->isCustomerPortal) {
+                $this->assertPortalContactAvailable($current);
             }
             // Não permitir remover o último administrador ativo. Como na exclusão (MemberRemoval), só conta quem ainda
             // consegue entrar: conta global desativada não administra o escritório. A conexão administrativa lê
@@ -408,7 +440,15 @@ class MembersService
         }
         $user = $existingUser ?? $this->findOrCreateUser($input['email'], $contact->name);
         $inv = $this->newInvite();
-        $m = Db::tx(function () use ($tenantId, $user, $contact, $inv) {
+        $m = $this->withMembersLock(function () use ($tenantId, $user, $contact, $inv) {
+            // Repetidas sob o bloqueio: o contato excluído ao mesmo tempo não recebe convite, e dois convites simultâneos
+            // para o mesmo contato não passam juntos.
+            if (! self::lockActiveContact($contact->id)) {
+                throw Errors::field('contactId', 'Contato não encontrado.');
+            }
+            if (Membership::query()->where('contactId', $contact->id)->where('isCustomerPortal', true)->where('status', '!=', 'INACTIVE')->exists()) {
+                throw Errors::field('contactId', 'Este contato já possui acesso ao portal.');
+            }
             $row = Membership::query()->create([
                 'tenantId' => $tenantId,
                 'userId' => $user->id,

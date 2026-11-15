@@ -13,6 +13,7 @@ use App\Models\Membership;
 use App\Models\Team;
 use App\Models\TeamMember;
 use App\Models\User;
+use Closure;
 use Collator;
 
 /** Equipes (Admin › Equipe). */
@@ -88,11 +89,26 @@ class TeamsService
         return $ids;
     }
 
+    /**
+     * Nome único por escritório (não há índice no banco): a conferência e a gravação ficam na mesma transação, sob um
+     * bloqueio do escritório, para que duas criações ou edições simultâneas com o mesmo nome não passem juntas.
+     */
+    private function withTeamsLock(Closure $fn): mixed
+    {
+        $tenantId = Ctx::tenantId();
+
+        return Db::tx(static function () use ($fn, $tenantId) {
+            Db::app()->statement('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ["$tenantId:teams"]);
+
+            return $fn();
+        });
+    }
+
     public function create(array $input): array
     {
-        $ids = $this->validate($input);
         $tenantId = Ctx::tenantId();
-        $team = Db::tx(function () use ($tenantId, $input, $ids) {
+        $team = $this->withTeamsLock(function () use ($tenantId, $input) {
+            $ids = $this->validate($input);
             $t = Team::query()->create(['tenantId' => $tenantId, 'name' => $input['name']]);
             TeamMember::insertRows(array_map(static fn ($userId) => ['tenantId' => $tenantId, 'teamId' => $t->id, 'userId' => $userId], $ids));
             $this->audit->log(['action' => 'team.create', 'entity' => 'Team', 'entityId' => $t->id, 'after' => ['name' => $input['name'], 'memberIds' => $ids]], 'pgsql');
@@ -106,9 +122,9 @@ class TeamsService
     public function update(string $id, array $input): array
     {
         $before = $this->get($id);
-        $ids = $this->validate($input, $id);
         $tenantId = Ctx::tenantId();
-        Db::tx(function () use ($id, $tenantId, $input, $ids, $before) {
+        $this->withTeamsLock(function () use ($id, $tenantId, $input, $before) {
+            $ids = $this->validate($input, $id);
             Team::query()->where('id', $id)->firstOrFail()->update(['name' => $input['name']]);
             TeamMember::query()->where('tenantId', $tenantId)->where('teamId', $id)->delete();
             TeamMember::insertRows(array_map(static fn ($userId) => ['tenantId' => $tenantId, 'teamId' => $id, 'userId' => $userId], $ids));

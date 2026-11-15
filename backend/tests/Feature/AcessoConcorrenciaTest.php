@@ -2,13 +2,17 @@
 
 namespace Tests\Feature;
 
+use App\Core\Database\Db;
 use App\Core\Services\RateLimitService;
 use App\Core\Support\Crypto;
 use App\Models\Membership;
 use App\Models\PendingSignup;
 use App\Models\Session;
+use App\Models\Team;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Modules\Auth\AuthService;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 /**
@@ -148,5 +152,66 @@ class AcessoConcorrenciaTest extends TestCase
         $this->assertFalse(User::admin()->findOrFail($user->id)->isActive);
         // Nenhuma sessão do usuário desativado continua aberta.
         $this->assertSame(0, Session::admin()->where('userId', $user->id)->whereNull('revokedAt')->count());
+    }
+
+    public function test_equipes_simultaneas_com_o_mesmo_nome_criam_uma_so(): void
+    {
+        ['tenant' => $tenant, 'user' => $user] = $this->escritorio();
+        $client = $this->clientFor($user->id, $tenant->id);
+        $name = 'Equipe da corrida '.self::uid();
+        $create = fn (string $case) => $this->request($client, 'POST', '/office/teams', ['name' => $case === 'upper' ? mb_strtoupper($name) : $name, 'memberIds' => [$user->id]]);
+        // O teste segura o bloqueio das equipes do escritório: as duas criações (o nome não distingue maiúsculas) esperam
+        // nele, com a conferência do nome ainda por fazer.
+        $this->holdAdvisory($tenant->id.':teams');
+        $this->fire($create('lower'), lockType: 'advisory');
+        $this->fire($create('upper'), lockType: 'advisory');
+        $this->release();
+        $responses = $this->finish();
+        $this->assertSame([201, 422], self::statuses($responses), json_encode($responses));
+        $refused = array_values(array_filter($responses, static fn ($r) => $r['status'] === 422))[0];
+        $this->assertSame('name', $refused['body']['error']['details']['fieldErrors'][0]['path']);
+        $this->assertSame(1, Team::admin()->where('tenantId', $tenant->id)->where('name', 'ilike', $name)->count());
+    }
+
+    /** O teste faz o papel da exclusão do contato (ContactsService::remove): grava `deletedAt` e desativa os acessos dele. */
+    private function excluirContatoNaTransacaoDoTeste(string $contactId): void
+    {
+        Db::admin()->update('UPDATE "Contact" SET "deletedAt" = now() WHERE id = ?', [$contactId]);
+        Db::admin()->update('UPDATE "Membership" SET status = \'INACTIVE\', "inviteTokenHash" = NULL, "inviteExpiresAt" = NULL WHERE "contactId" = ? AND "isCustomerPortal"', [$contactId]);
+    }
+
+    public function test_reativar_o_portal_durante_a_exclusao_do_contato_nao_devolve_o_acesso(): void
+    {
+        ['tenant' => $tenant, 'user' => $user, 'agent' => $agent] = $this->escritorio();
+        $contact = $agent->post('/contacts', ['kind' => 'PERSON', 'name' => 'Cliente Portal '.self::uid(), 'isClient' => true])->assertStatus(201)->json('id');
+        $portal = User::admin()->create(['email' => 'portal-'.self::uid().'@teste.local', 'name' => 'Cliente '.self::uid(), 'passwordHash' => AuthService::hashPassword(self::PASSWORD), 'passwordChangedAt' => Carbon::now()]);
+        // Acesso aceito e depois desativado pelo escritório: a reativação é permitida enquanto o contato existe.
+        $access = Membership::admin()->create(['tenantId' => $tenant->id, 'userId' => $portal->id, 'profile' => 'COLLABORATOR', 'isCustomerPortal' => true, 'contactId' => $contact, 'status' => 'INACTIVE', 'acceptedAt' => Carbon::now()]);
+        $client = $this->clientFor($user->id, $tenant->id);
+        // A exclusão trava o contato; a reativação, que já pegou o bloqueio dos vínculos, espera a linha do contato.
+        $this->hold('SELECT id FROM "Contact" WHERE id = ? FOR UPDATE', [$contact]);
+        $this->fire($this->request($client, 'PATCH', "/office/portal-clients/{$access->id}", ['status' => 'ACTIVE']), lockType: 'transactionid');
+        $this->excluirContatoNaTransacaoDoTeste($contact);
+        $this->release();
+        [$reactivate] = $this->finish();
+        $this->assertSame(422, $reactivate['status'], json_encode($reactivate['body']));
+        $this->assertSame('PORTAL_CONTACT_REMOVED', $reactivate['body']['error']['code']);
+        $this->assertSame('INACTIVE', Membership::admin()->findOrFail($access->id)->status);
+    }
+
+    public function test_convite_do_portal_durante_a_exclusao_do_contato_e_recusado(): void
+    {
+        ['tenant' => $tenant, 'user' => $user, 'agent' => $agent] = $this->escritorio();
+        $contact = $agent->post('/contacts', ['kind' => 'PERSON', 'name' => 'Cliente Portal '.self::uid(), 'isClient' => true])->assertStatus(201)->json('id');
+        $client = $this->clientFor($user->id, $tenant->id);
+        // O convite confere o contato antes; sob o bloqueio dos vínculos, relê a linha e espera a exclusão em andamento.
+        $this->hold('SELECT id FROM "Contact" WHERE id = ? FOR UPDATE', [$contact]);
+        $this->fire($this->request($client, 'POST', '/office/portal-clients', ['contactId' => $contact, 'email' => 'portal-'.self::uid().'@teste.local']), lockType: 'transactionid');
+        $this->excluirContatoNaTransacaoDoTeste($contact);
+        $this->release();
+        [$invite] = $this->finish();
+        $this->assertSame(422, $invite['status'], json_encode($invite['body']));
+        $this->assertSame('contactId', $invite['body']['error']['details']['fieldErrors'][0]['path']);
+        $this->assertSame(0, Membership::admin()->where('tenantId', $tenant->id)->where('contactId', $contact)->count());
     }
 }
