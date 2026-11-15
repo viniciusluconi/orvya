@@ -52,7 +52,7 @@ docker run --rm --volumes-from orvya-php-web-dev-1 -w /repo/apps/web -e NODE_OPT
 
 Problemas de ambiente já conhecidos (não reporte como bug do app, só registre):
 - O bucket de testes `orvya-test-files` precisa existir no MinIO: `docker compose exec -T -e S3_BUCKET=orvya-test-files app php artisan tinker --execute='app(App\Core\Services\StorageService::class)->ensureBucket();'`.
-- `orvya:test-db` não recria o banco; `GlobalSeederTest` só passa em banco virgem porque outros testes criam planos (isolamento de teste — pode registrar como dívida de teste).
+- `orvya:test-db` só recria o banco do zero a partir de 256 MB (`--max-size`) ou com `--recreate`; entre as recriações os dados se acumulam, e `GlobalSeederTest` só passa em banco virgem porque outros testes criam planos (isolamento de teste — pode registrar como dívida de teste).
 - `phpstan` tem 12 erros pré-existentes e o projeto não passa no `pint --test`; só reporte o que for bug real.
 
 ## 2. Fase 1 — Mapa e linha de base
