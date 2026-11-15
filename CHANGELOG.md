@@ -1,5 +1,37 @@
 # Histórico de versões
 
+## [1.2.5] — 14/11/2026
+
+### Notas da revisão
+
+A versão 1.2.5 traz a exclusão e a restauração de envelopes do ODSign no Orvya e corrige pontos de acesso e segurança. Rascunhos e envelopes encerrados saem direto; os em curso usam "Anular e excluir". Os excluídos vão para a nova pasta Excluídos, de onde podem ser restaurados. Na conta ODSign, eles continuam como estão.
+
+Encerrar todas as sessões passa a alcançar membros parados em outro escritório. A recuperação por código não revela se o e-mail tem conta, e o login não prende quem não administra num escritório em somente leitura. Equipes com membro desativado seguem editáveis, e ninguém desativa o próprio acesso.
+
+Não há migrações nem configurações novas. Os códigos RESET_CODE_EXPIRED, RESET_CODE_LOCKED e ODSIGN_DELETE_NOT_VOIDED deixaram de existir.
+
+### Alterações realizadas
+
+- Exclusão de envelopes do ODSign no Orvya, com as regras do Eliminar do app: rascunho, concluído, recusado, anulado e expirado saem direto; em curso ou a corrigir, "Anular e excluir" pede o motivo e anula no ODSign antes de excluir
+- Nova pasta Excluídos na lista de envelopes, com filtro e ordenação pela data da exclusão, indicação de quem excluiu e contador próprio
+- Restauração de envelopes excluídos pelo botão principal, pelo menu, em lote na pasta Excluídos e pelo Desfazer do aviso da exclusão
+- Detalhes, histórico e downloads do envelope excluído continuam disponíveis, com aviso de quando e por quem ele foi excluído
+- Retorno automático às pastas do envelope excluído que muda de situação no ODSign depois da exclusão, como um rascunho enviado pelo app do ODSign
+- Envelope excluído deixa de gerar avisos e de ser arquivado automaticamente, e webhooks atrasados não mudam a situação dele
+- Avisos do envelope excluído passam a contar como lidos para todos do escritório, com atualização imediata do contador do menu e do sino
+- Envelope não encontrado na conta ODSign conectada passa a mostrar a opção "Excluir do Orvya", que tira só a cópia do Orvya, sem anular
+- Menu Mais ações em cada envelope da aba Assinaturas do contato, botão Excluir rascunho nos detalhes e exclusão em lote sem os envelopes em curso
+- Encerrar todas as sessões do escritório passa a encerrar também as sessões de membros ativos que estavam em outro escritório ou no painel
+- Recusa única na recuperação de senha por código, com a mesma mensagem para código errado, vencido, usado, bloqueado ou e-mail sem conta, sem revelar se o e-mail está cadastrado
+- Login deixa de abrir um escritório em somente leitura para quem não o administra quando há outro escritório disponível
+- Equipes com membro desativado continuam editáveis, e membros desativados não podem entrar em novas equipes
+- Bloqueio da desativação do próprio acesso, também pela tela de clientes do portal, com orientação para pedir a outro administrador
+- Verificação do último administrador do escritório passa a considerar só administradores com a conta ativa
+- Conexão com o Google passa a contar no mesmo limite de tentativas de senha da troca de senha e da desconexão
+- Conclusão de etapa do onboarding passa a devolver só as dicas do escritório atual
+- Atualização da central de ajuda sobre envelopes, equipes, usuários, segurança do escritório, troca de escritório, recuperação de senha e escritório somente leitura
+- Inclusão de testes automatizados, ajuste dos testes de ponta a ponta do aceite de convite sem gênero e atualização da documentação dos módulos de acesso e ODSign com o registro da revisão de integridade
+
 ## [1.2.4] — 14/11/2026
 
 ### Notas da revisão
