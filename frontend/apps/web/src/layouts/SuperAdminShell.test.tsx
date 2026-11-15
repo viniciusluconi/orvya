@@ -98,6 +98,10 @@ describe('menu do Super Admin', () => {
     auth.areas = ['PLATFORM'];
     renderShell();
     expect(menu().getByText('Versão 2026.11.3')).toBeTruthy();
+    // O botão da pessoa é o do aplicativo: o nome visível é o nome acessível, sem aria-label.
+    const profile = within(screen.getByRole('banner')).getByRole('button', { name: 'Administrador' });
+    expect(profile.hasAttribute('aria-label')).toBe(false);
+    expect(profile.getAttribute('aria-haspopup')).toBe('menu');
     expect(menu().queryByRole('button', { name: 'Voltar ao app' })).toBeNull();
     cleanup();
     auth.memberships = [{ tenantId: 't1' }];

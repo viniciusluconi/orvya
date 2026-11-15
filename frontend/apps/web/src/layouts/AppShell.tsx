@@ -9,7 +9,7 @@ import {
   CreditCardIcon, EllipsisIcon, InfoIcon, LifeBuoyIcon, LockIcon, LogOutIcon,
   MessageSquareTextIcon, PlusIcon, ShieldIcon, UserIcon,
 } from '@orvya/ui/icons';
-import { Avatar, Banner, Counter, Icon, HEADER_LOGO_OFFSET, HEADER_LOGO_WIDTH, Logo, draftRegistry, useConfirm, useToast } from '@orvya/ui';
+import { Banner, Counter, Icon, HEADER_LOGO_OFFSET, HEADER_LOGO_WIDTH, Logo, draftRegistry, useConfirm, useToast } from '@orvya/ui';
 import { useQuery } from '@tanstack/react-query';
 import { BackgroundJobsHost } from '@/components/BackgroundJobsHost';
 import { ScrollJumpButtons } from '@/components/ScrollJumpButtons';
@@ -36,6 +36,7 @@ import { dateTime } from '@/lib/format';
 import { useMe, usePerms, useRefreshMe, useSignOut } from '@/lib/auth';
 import { useQuickAdd } from '@/app/quickAdd';
 import { ShellMenuTrigger, ShellProvider, ShellSidebar } from './ShellSidebar';
+import { ShellProfileButton, ShellVersion } from './ShellUser';
 import { OfficePlanCard } from './PlanCard';
 import { APP_NAV_ICONS, navIcon } from './navIcons';
 import { CompletionPromptProvider } from '../modules/activities/ActivityCompletion';
@@ -353,12 +354,8 @@ function Header() {
         </DropdownMenu>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon-sm" className="group/profile ml-0! h-9 w-auto gap-1 rounded-full px-0.5 hover:bg-muted! aria-expanded:bg-muted">
-              <Avatar name={me.user.name} src={me.user.hasPhoto ? '/api/v1/me/photo' : undefined} decorative tooltip={false} className="size-8" fallbackClassName="size-8 self-center text-xs leading-normal" />
-              {/* Nome vindo do conteúdo, sem aria-label (WCAG 2.5.3): as iniciais são só decorativas. */}
-              <span className="sr-only">{displayName}</span>
-              <ChevronDownIcon className="max-md:hidden" />
-            </Button>
+            {/* Nome vindo do conteúdo, sem aria-label (WCAG 2.5.3): as iniciais são só decorativas. */}
+            <ShellProfileButton name={me.user.name} label={displayName} photo={me.user.hasPhoto ? '/api/v1/me/photo' : undefined} />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-56">
             <DropdownMenuItem onSelect={() => navigate('/app/profile')}><UserIcon />Meu perfil</DropdownMenuItem>
@@ -503,9 +500,7 @@ export function AppShell() {
   );
 }
 
-/** Versão definida no Super Admin, ancorada no rodapé da navegação lateral. */
+/** Versão definida no Super Admin, ancorada no rodapé da navegação lateral (a mesma do painel). */
 function AppSidebarVersion() {
-  const version = useMe().appVersion;
-  if (!version) return null;
-  return <footer data-app-footer className="px-4 py-3 text-center font-sans text-xs font-normal not-italic text-muted-foreground">Orvya Versão {version}</footer>;
+  return <ShellVersion version={useMe().appVersion} />;
 }

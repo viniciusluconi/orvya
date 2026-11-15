@@ -3,12 +3,13 @@ import { RecoveryBoundary } from '@/components/RecoveryBoundary';
 import { Suspense } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Navigate, NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { ChevronDownIcon, LogOutIcon, UserIcon } from '@orvya/ui/icons';
+import { LogOutIcon, UserIcon } from '@orvya/ui/icons';
 import { EmptyState, HEADER_LOGO_OFFSET, HEADER_LOGO_WIDTH, Logo, Spinner, useToast } from '@orvya/ui';
 import { Button } from '@orvya/ui/shadcn/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@orvya/ui/shadcn/dropdown-menu';
 import { api, errorMessage } from '@/lib/api';
 import { useMe, useSignOut } from '@/lib/auth';
+import { ShellProfileButton } from './ShellUser';
 
 const MAIN = 'mx-auto w-full max-w-[1100px] px-4 pt-5 pb-8 md:px-6 md:pt-6 md:pb-10';
 
@@ -70,10 +71,8 @@ export function PortalShell() {
           <span className="flex-1" />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="sm" className="min-w-0 max-w-[50vw]">
-                <span className="min-w-0 truncate">{me.user.name}</span>
-                <ChevronDownIcon />
-              </Button>
+              {/* O mesmo botão da pessoa do aplicativo e do Super Admin, com o nome visível ao lado das iniciais. */}
+              <ShellProfileButton name={me.user.name} showName />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-44">
               <DropdownMenuItem onSelect={() => navigate('/portal/profile')}><UserIcon />Meu perfil</DropdownMenuItem>

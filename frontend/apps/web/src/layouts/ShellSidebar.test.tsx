@@ -2,7 +2,9 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { Link, MemoryRouter } from 'react-router-dom';
 import { useState } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@orvya/ui/shadcn/dropdown-menu';
 import { ShellMenuTrigger, ShellProvider, ShellSidebar } from './ShellSidebar';
+import { ShellProfileButton, ShellVersion } from './ShellUser';
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); localStorage.clear(); });
 it('contém teclado e rolagem na gaveta de tablet e devolve o foco ao fechar', () => {
@@ -60,6 +62,38 @@ it('compacta a sidebar temporariamente e restaura a preferência anterior ao sai
   expect(document.querySelector('[data-slot="sidebar"]')?.getAttribute('data-collapsible')).toBe('icon');
   fireEvent.click(screen.getByRole('button', { name: 'Alternar CLI' }));
   expect(screen.getByRole('button', { name: 'Recolher menu' })).toBeTruthy();
+});
+
+it('o botão da pessoa é o mesmo nos dois shells: nome acessível do conteúdo, iniciais do nome completo e menu', () => {
+  const view = (showName?: boolean) => (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild><ShellProfileButton name="Maria da Silva" label="Mari" showName={showName} /></DropdownMenuTrigger>
+      <DropdownMenuContent><DropdownMenuItem>Meu perfil</DropdownMenuItem></DropdownMenuContent>
+    </DropdownMenu>
+  );
+  const { rerender } = render(view());
+  // Escritório: o apelido só para leitores de tela; as iniciais saem do nome completo e são decorativas.
+  const button = screen.getByRole('button', { name: 'Mari' });
+  expect(button.hasAttribute('aria-label')).toBe(false);
+  expect(button.getAttribute('aria-haspopup')).toBe('menu');
+  expect(button.textContent).toContain('MS');
+  expect(button.querySelector('.sr-only')?.textContent).toBe('Mari');
+  // Super Admin: o mesmo botão com o nome visível ao lado da foto (só no celular ele fica para leitores de tela).
+  rerender(view(true));
+  const label = screen.getByRole('button', { name: 'Mari' }).querySelector('span.truncate')!;
+  expect(label.classList.contains('sr-only')).toBe(false);
+  expect(label.classList.contains('max-sm:sr-only')).toBe(true);
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Mari' }), { key: 'Enter' });
+  expect(screen.getByRole('menuitem', { name: 'Meu perfil' })).toBeTruthy();
+});
+
+it('a versão em uso tem o mesmo texto no escritório e no Super Admin e some sem versão', () => {
+  const { container, rerender } = render(<ShellVersion version="2026.11.3" className="text-sa-sidebar-muted" />);
+  const version = screen.getByText('Versão 2026.11.3');
+  expect(version.className).toContain('text-xs');
+  expect(version.className).toContain('text-sa-sidebar-muted');
+  rerender(<ShellVersion version={null} />);
+  expect(container.innerHTML).toBe('');
 });
 
 it('no desktop, recolhe e expande pelo topo do próprio menu e lembra o menu recuado ao recarregar', () => {

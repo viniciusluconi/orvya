@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Avatar, Counter, draftRegistry, LogoSymbol, SuperAdminLogo, useConfirm, useToast, useToastPosition } from '@orvya/ui';
+import { Counter, draftRegistry, LogoSymbol, SuperAdminLogo, useConfirm, useToast, useToastPosition } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
-import { ArrowLeft, ChevronDownIcon, LogOutIcon, SearchIcon, UserIcon } from '@orvya/ui/icons';
+import { ArrowLeft, LogOutIcon, SearchIcon, UserIcon } from '@orvya/ui/icons';
 import { Button } from '@orvya/ui/shadcn/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@orvya/ui/shadcn/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@orvya/ui/shadcn/dropdown-menu';
@@ -16,6 +16,7 @@ import { useMe, useSignOut } from '@/lib/auth';
 import { money } from '@/lib/format';
 import { useSupportCounts } from '@/modules/superadmin/pages/support/supportCounts';
 import { ShellMenuTrigger, ShellProvider, ShellSidebar } from './ShellSidebar';
+import { ShellProfileButton, ShellVersion } from './ShellUser';
 import { navIcon } from './navIcons';
 import { isNavItemActive, visibleNav, type AdminNavItem } from './superAdminNav';
 
@@ -73,6 +74,9 @@ function AdminMobileSearch() {
   );
 }
 
+/** Item do menu escuro: 40 px de altura, rótulo em medium e ícone de 20 px (24 px no menu recuado). */
+const NAV_ROW = 'relative h-auto gap-3 rounded-sm px-3 py-2.5 text-sm font-medium text-sa-sidebar-foreground transition-colors hover:bg-sa-sidebar-hover hover:text-primary-foreground [&>:is(svg,[data-symbol])]:size-5! group-data-[collapsible=icon]:[&>:is(svg,[data-symbol])]:size-6!';
+
 /** Item do menu; `count` é o contador vermelho do que pede a equipe (no menu recolhido, um selo sobre o ícone). */
 function NavRow({ item, count = 0, countLabel }: { item: AdminNavItem; count?: number; countLabel?: string }) {
   const { pathname } = useLocation();
@@ -83,10 +87,7 @@ function NavRow({ item, count = 0, countLabel }: { item: AdminNavItem; count?: n
         tooltip={item.label}
         asChild
         isActive={active}
-        className={cn(
-          'relative h-auto gap-3 rounded-sm px-3 py-2.5 text-sm font-medium text-sa-sidebar-foreground transition-colors hover:bg-sa-sidebar-hover hover:text-primary-foreground [&>:is(svg,[data-symbol])]:size-5! group-data-[collapsible=icon]:[&>:is(svg,[data-symbol])]:size-6!',
-          'data-[active=true]:bg-sa-sidebar-hover data-[active=true]:font-semibold data-[active=true]:text-sa-sidebar-active',
-        )}
+        className={cn(NAV_ROW, 'data-[active=true]:bg-sa-sidebar-hover data-[active=true]:font-semibold data-[active=true]:text-sa-sidebar-active')}
       >
         <NavLink to={item.to} end={item.end} aria-current={active ? 'page' : undefined}>
           {navIcon(item.icon, active)}
@@ -119,11 +120,8 @@ function UserMenu() {
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
-        <button type="button" aria-label={`Perfil de ${me.user.name}`} className="flex items-center gap-2 rounded-full py-1 pr-2 pl-1 text-sm text-muted-foreground hover:bg-muted aria-expanded:bg-muted">
-          <Avatar name={me.user.name} src={me.user.hasPhoto ? '/api/v1/me/photo' : undefined} decorative tooltip={false} className="size-8" fallbackClassName="text-xs" />
-          <span className="max-w-40 truncate max-sm:hidden">{me.user.name}</span>
-          <ChevronDownIcon aria-hidden className="size-4.5" />
-        </button>
+        {/* O mesmo botão do aplicativo, com o nome visível ao lado da foto. */}
+        <ShellProfileButton name={me.user.name} photo={me.user.hasPhoto ? '/api/v1/me/photo' : undefined} showName />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-56">
         <DropdownMenuLabel className="font-normal">
@@ -228,12 +226,18 @@ function SidebarFooterInfo() {
   const navigate = useNavigate();
   return (
     <div className="px-2 pb-3">
+      {/* Mesmo item dos destinos do menu (SidebarMenuButton), com o ícone de voltar. */}
       {me.memberships.length > 0 && (
-        <button type="button" onClick={() => navigate('/app/workspace')} className="mx-1 mb-1 flex w-[calc(100%-0.5rem)] items-center gap-2 rounded-sm px-3 py-2 text-sm font-medium text-sa-sidebar-foreground hover:bg-sa-sidebar-hover hover:text-primary-foreground">
-          <ArrowLeft size="md" aria-hidden />Voltar ao app
-        </button>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton type="button" onClick={() => navigate('/app/workspace')} className={NAV_ROW}>
+              <ArrowLeft aria-hidden />
+              <span className="min-w-0 flex-1 truncate">Voltar ao app</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
       )}
-      {me.appVersion && <p className="m-0 px-4 text-[11px] text-sa-sidebar-muted">Versão {me.appVersion}</p>}
+      <ShellVersion version={me.appVersion} className="pb-0 text-sa-sidebar-muted" />
     </div>
   );
 }

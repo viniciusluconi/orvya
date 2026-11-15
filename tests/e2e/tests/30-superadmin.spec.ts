@@ -354,7 +354,8 @@ test('SA logout com falha preserva a sessão e informa o erro', async ({ browser
   try {
     await page.goto('/superadmin');
     await ctx.route('**/api/v1/auth/logout', route => route.fulfill({ status: 503, json: { error: { code: 'UPSTREAM_ERROR', message: 'Falha controlada ao encerrar sessão.' } } }));
-    await page.getByRole('button', { name: /^Perfil de / }).click();
+    // Botão da pessoa no cabeçalho (o mesmo do aplicativo): o nome acessível é o nome visível, ao lado da foto.
+    await page.getByRole('banner').locator('button[aria-haspopup="menu"]').filter({ has: page.locator('[data-slot="avatar"]') }).click();
     await page.getByRole('menuitem', { name: 'Sair', exact: true }).click();
     await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Falha controlada ao encerrar sessão.' })).toBeVisible();
     await expect(page).toHaveURL(/\/superadmin$/);
