@@ -70,7 +70,7 @@ function ToBillList({ onOpen }: { onOpen: (clientId: string) => void }) {
   const rows = (list.data?.items ?? []).filter((r) => !q || r.clientName.toLowerCase().includes(q.toLowerCase()));
   return (
     <>
-      <SearchBox inputLabel="Encontre um faturamento" value={q} onChange={(value) => setQ(value)} />
+      <SearchBox inputLabel="Buscar faturamentos" value={q} onChange={(value) => setQ(value)} />
       <TableCount>Mostrando {rows.length} cliente(s) com despesas e honorários a faturar</TableCount>
       <Table
         caption="A faturar"

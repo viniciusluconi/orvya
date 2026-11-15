@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Autocomplete, Button, EmptyState, Field, FormRow, FormStack, Modal, RadioGroup, Select, Spinner, TextInput, useToast } from '@orvya/ui';
 import { generatedDocumentSchema, hasTitleVariables, type TemplateCustomVariable } from '@orvya/shared';
-import { api, errorMessage } from '@/lib/api';
+import { api } from '@/lib/api';
 import { useFormErrors } from '@/lib/forms';
 import { suggest } from '@/lib/lookups';
 import type { QuickAddProps } from '@/app/quickAdd';
@@ -91,7 +91,7 @@ export default function GeneratedDocumentForm({ context, onClose }: QuickAddProp
           </Field>
         </FormRow>
         {!templates.data?.length && <EmptyState compact illustration="documents" title="Nenhum modelo cadastrado" description="Cadastre um modelo para começar a gerar documentos." action={<Link to="/app/documents/templates" onClick={onClose}>Cadastrar modelos</Link>} />}
-        {preview.isError && <p role="alert">Não foi possível atualizar o título: {errorMessage(preview.error)}</p>}
+        {preview.isError && <ErrorCard title="Não foi possível atualizar o título." error={preview.error} onRetry={() => void preview.refetch()} />}
       </FormStack>}
     </>}
   </Modal>;

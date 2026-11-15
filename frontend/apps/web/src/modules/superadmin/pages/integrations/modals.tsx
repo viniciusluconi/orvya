@@ -255,7 +255,7 @@ export function TenantsAccountsModal({ provider, onClose }: { provider: 'ASAAS' 
       ) : !q.data ? (
         <Skeleton count={4} />
       ) : q.data.total === 0 ? (
-        <EmptyState compact illustration="integrations" title="Nenhuma conta credenciada." />
+        <EmptyState compact illustration="integrations" title="Nenhuma conta credenciada" />
       ) : (
         <>
           <Table caption="Contas dos escritórios" columns={cols} rows={q.data.data} rowKey={(r) => r.accountId} />

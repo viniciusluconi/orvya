@@ -5,8 +5,8 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { usePagedQuery } from '@/lib/usePagedQuery';
 import {
-  Badge, Button, Dropdown, EmptyState, Icon, PageHeader, Pagination, SearchField, Sub,
-  type BadgeTone, type Column, COLUMN_WIDTH } from '@orvya/ui';
+  Badge, Button, EmptyState, FilterButton, FilterChips, Icon, PageHeader, Pagination, SearchField, Sub,
+  type BadgeTone, type Column, type FilterGroup, COLUMN_WIDTH } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
@@ -19,7 +19,10 @@ export const STATUS: Record<string, string> = {
   STALE: 'Índices revisados — recalcule',
 };
 const STATUS_TONE: Record<string, BadgeTone> = { DRAFT: 'neutral', COMPUTED: 'success', STALE: 'warning' };
-const STATUS_OPTS = [{ value: '', label: 'Todas as situações' }, ...Object.entries(STATUS).map(([value, label]) => ({ value, label }))];
+/** Filtro da lista, no botão único "Filtrar" das listagens (com a etiqueta removível do filtro aplicado). */
+const FILTER_GROUPS: FilterGroup[] = [
+  { key: 'status', title: 'Situação', allLabel: 'Todas as situações', options: Object.entries(STATUS).map(([value, label]) => ({ value, label })) },
+];
 
 type Item = {
   id: string;
@@ -105,19 +108,9 @@ export default function CalculationsPage() {
             onClear={() => updateQ('')}
             value={q}
             onChange={(value) => updateQ(value)}
-            filters={
-              <Dropdown
-                align="end"
-                trigger={(p) => (
-                  <Button variant="filter" type="button" {...p}>
-                    {STATUS_OPTS.find((o) => o.value === status)?.label}
-                    <Icon name="keyboard_arrow_down" />
-                  </Button>
-                )}
-                items={STATUS_OPTS.map((o) => ({ label: o.label, onClick: () => setParam('status', o.value) }))}
-              />
-            }
+            filters={<FilterButton title="Filtros dos cálculos" groups={FILTER_GROUPS} value={{ status }} onApply={(next) => setParam('status', next.status ?? '')} />}
           />
+          <FilterChips className="mt-2" groups={FILTER_GROUPS} value={{ status }} onRemove={() => setParam('status', '')} />
 
           {/* Contador só com busca/filtro ativo; o espaçamento acima da tabela se mantém. */}
           <div className={filtering ? 'mt-5 mb-3 flex flex-wrap items-center gap-2 text-sm text-muted-foreground' : 'mt-5'}>

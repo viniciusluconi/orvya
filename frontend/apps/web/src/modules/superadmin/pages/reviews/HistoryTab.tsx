@@ -35,7 +35,7 @@ export function HistoryTab({ catalog, onOpen }: { catalog?: ReviewCatalog; onOpe
     <>
       <Toolbar>
         <FilterButton title="Filtros do histórico" groups={groups} value={list.filters} onApply={(next) => list.setFilter({ status: next.status || null, target: next.target || null })} />
-        <SearchBox type="search" autoComplete="off" inputLabel="Resultado da revisão" placeholder="Resultado da revisão" value={list.filters.q} onCommit={(value) => list.setFilter({ q: value })} minLength={2} />
+        <SearchBox autoComplete="off" inputLabel="Resultado da revisão" placeholder="Resultado da revisão" value={list.filters.q} onCommit={(value) => list.setFilter({ q: value })} minLength={2} />
         {list.hasFilters && <Button variant="link" size="sm" onClick={list.clear}>Limpar filtros</Button>}
       </Toolbar>
       <FilterChips className="-mt-2 mb-4" groups={groups} value={list.filters} onRemove={(key) => list.setFilter({ [key]: null })} />

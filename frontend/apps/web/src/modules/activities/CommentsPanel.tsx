@@ -3,7 +3,7 @@ import type { RefObject } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ACTIVITY_TYPE_LABEL, type ActivityType } from '@orvya/shared';
-import { Avatar, EmptyState, Popover, Spinner } from '@orvya/ui';
+import { Avatar, Badge, EmptyState, Popover, Spinner } from '@orvya/ui';
 import { api } from '@/lib/api';
 import { relative } from '@/lib/format';
 import { Button as ShadButton } from '@orvya/ui/shadcn/button';
@@ -28,7 +28,7 @@ export default function CommentsPanel({ anchor, onClose }: { anchor: RefObject<H
     <Popover anchor={anchor} open onClose={onClose} align="end" role="dialog" label="Comentários recentes" className="overflow-hidden">
       <div className="flex max-h-[min(70vh,var(--radix-popover-content-available-height))] w-[380px] max-w-[calc(100vw-16px)] flex-col">
         <div className="flex shrink-0 items-center justify-between border-b border-input px-4 py-3">
-          <h2 className="m-0 text-base font-semibold!">Comentários</h2>
+          <h2 className="m-0 font-heading text-base font-semibold">Comentários</h2>
         </div>
         <div className="min-h-0 overflow-y-auto overscroll-contain">
           {q.isError && <ErrorCard error={q.error} onRetry={() => q.refetch()} />}
@@ -51,7 +51,7 @@ export default function CommentsPanel({ anchor, onClose }: { anchor: RefObject<H
                 <span className="flex min-w-0 flex-wrap items-baseline gap-2 text-sm [overflow-wrap:anywhere] text-muted-foreground [&>*]:min-w-0 [&>*]:max-w-full [&>b]:font-normal [&>b]:text-foreground">
                   <b>{c.authorName ?? 'Usuário'}</b>
                   <span>{relative(c.createdAt)}</span>
-                  {c.mentioned && <span className="inline-flex text-xs font-normal text-primary-text uppercase">mencionou você</span>}
+                  {c.mentioned && <Badge tone="info">Mencionou você</Badge>}
                 </span>
                 <span className="block overflow-hidden text-sm font-semibold text-ellipsis whitespace-nowrap text-foreground">
                   {ACTIVITY_TYPE_LABEL[c.activity.type]}: {c.activity.title}

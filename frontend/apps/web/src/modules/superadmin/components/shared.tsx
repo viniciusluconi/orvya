@@ -150,7 +150,7 @@ export function AuditList({ path, query, withTenant }: { path: string; query?: R
   const q = useQuery({ queryKey: ['sa', path, query, page, pageSize], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<AdminPage<AuditItem>>(path, { ...query, page, pageSize }, { signal }), placeholderData: keepPreviousData });
   if (q.isError) return <ErrorCard error={q.error} onRetry={q.refetch} />;
   if (!q.data) return <Skeleton count={6} height={20} />;
-  if (q.data.total === 0) return <EmptyState compact illustration="history" title="Nenhum registro no histórico." />;
+  if (q.data.total === 0) return <EmptyState compact illustration="history" title="Nenhum registro no histórico" />;
   return (
     <>
       <Table
@@ -161,7 +161,7 @@ export function AuditList({ path, query, withTenant }: { path: string; query?: R
         refreshing={q.isPlaceholderData}
         onRowClick={detailAllowed ? (r) => setOpen(r.id) : undefined}
         rowLabel={(r) => `Ver detalhes: ${r.summary ?? r.actionLabel ?? r.action}`}
-        empty={<EmptyState compact illustration="history" title="Nenhum registro no histórico." />}
+        empty={<EmptyState compact illustration="history" title="Nenhum registro no histórico" />}
       />
       <Pagination page={page} pageSize={pageSize} total={q.data.total} onPage={setPage} onPageSize={(size) => { setPageSize(size); setPage(1); }} />
       <AuditDetailModal id={open} path={tenantAudit ? path : undefined} onClose={() => setOpen(null)} />

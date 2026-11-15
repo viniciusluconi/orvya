@@ -148,7 +148,7 @@ test('evento recorrente "toda semana até 31/12" gera ocorrências semanais; "Es
   await d.getByLabel('Hora de início').fill('10:00');
   await d.getByLabel('Hora de término').fill('11:00');
   await d.getByLabel('Data de término').fill(br(start));
-  await d.getByRole('button', { name: '+ Adicionar recorrência' }).click();
+  await d.getByRole('button', { name: 'Adicionar recorrência' }).click();
   const rec = page.getByRole('dialog', { name: 'Recorrência do evento' });
   await rec.getByLabel('Repete').click();
   await page.getByRole('option', { name: 'Repetir toda semana', exact: true }).click();

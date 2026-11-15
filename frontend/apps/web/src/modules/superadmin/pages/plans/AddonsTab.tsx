@@ -13,7 +13,8 @@ import { ErrorCard } from '../../ui';
 export function AddonsTab({ onOpen }: { onOpen: (id: string) => void }) {
   const q = useQuery({ queryKey: ['sa', 'plans', 'list', {}], queryFn: ({ signal }) => api.get<PlanAdmin[]>('/superadmin/plans', {}, { signal }) });
   const columns: Column<PlanAdmin>[] = [
-    { key: 'plan', header: 'Plano', render: (p) => <button type="button" className="text-left font-semibold hover:underline" onClick={() => onOpen(p.id)}>{p.name}<span className="block text-xs font-normal text-muted-foreground">{!p.isActive ? 'Arquivado' : p.isPublic ? 'Vendendo' : 'Interno'}</span></button> },
+    // A linha inteira abre o plano (como nas demais listagens do painel); a célula só mostra o nome e a situação.
+    { key: 'plan', header: 'Plano', render: (p) => <span className="block"><span className="font-semibold">{p.name}</span><span className="block text-xs text-muted-foreground">{!p.isActive ? 'Arquivado' : p.isPublic ? 'Vendendo' : 'Interno'}</span></span> },
     ...ADDON_TYPES.map((type): Column<PlanAdmin> => ({
       key: type,
       header: ADDON_LABEL[type],
@@ -37,6 +38,8 @@ export function AddonsTab({ onOpen }: { onOpen: (id: string) => void }) {
         columns={columns}
         rows={q.data ?? []}
         rowKey={(p) => p.id}
+        onRowClick={(p) => onOpen(p.id)}
+        rowLabel={(p) => `Abrir o plano ${p.name}`}
         loading={q.isLoading}
         error={q.isError && !q.data ? <ErrorCard error={q.error} onRetry={q.refetch} /> : undefined}
         empty={<EmptyState compact illustration="plans" title="Nenhum plano cadastrado" description="Os adicionais são definidos em cada plano." />}

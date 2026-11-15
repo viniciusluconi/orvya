@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Banner, Button, Checkbox, COLUMN_WIDTH, DescriptionList, EmptyState, Field, FormModal, FormRow, Modal, MoneyInput, Pagination, SearchBox, Select, Skeleton, Switch, Table, TextInput, Toolbar, useConfirm, useToast } from '@orvya/ui';
+import { Badge, Banner, Button, Checkbox, COLUMN_WIDTH, DescriptionList, EmptyState, Field, FormModal, FormRow, Modal, MoneyInput, Pagination, SearchBox, Select, Skeleton, Switch, Table, TextInput, Toolbar, useConfirm, useToast, type BadgeTone } from '@orvya/ui';
 import { COUPON_DISCOUNT_TYPE_LABEL, COUPON_DISCOUNT_TYPES, COUPON_MAX_PERCENT, couponCreateSchema, couponUpdateSchema, type CouponDiscountType } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { dateTime, money } from '@/lib/format';
 import { useFormErrors } from '@/lib/forms';
-import { ErrorCard, StatusBadge, TenantLink, useSaPerms, type AdminPage } from '../../ui';
+import { ErrorCard, TenantLink, useSaPerms, type AdminPage } from '../../ui';
 import { useListParams } from '../../kit';
 import { cycleLabel, localDateTime } from '../../format';
 
@@ -37,13 +37,14 @@ interface CouponDetail extends Coupon {
 const discountLabel = (c: Pick<Coupon, 'discountType' | 'discountValue'>) => (c.discountType === 'PERCENT' ? `${Number(c.discountValue).toLocaleString('pt-BR')}%` : money(c.discountValue));
 const usageLabel = (c: Pick<Coupon, 'redeemedCount' | 'maxRedemptions'>) => (c.maxRedemptions === null ? `${c.redeemedCount} ${c.redeemedCount === 1 ? 'uso' : 'usos'}` : `${c.redeemedCount} de ${c.maxRedemptions}`);
 
-function couponState(c: Coupon) {
+/** Situação do cupom com o tom do Badge (as mesmas cores de antes, sem passar por códigos de status de outra entidade). */
+function couponState(c: Coupon): { tone: BadgeTone; label: string } {
   const now = Date.now();
-  if (!c.isActive) return { tone: 'DISABLED', label: 'Desativado' };
-  if (c.validFrom && Date.parse(c.validFrom) > now) return { tone: 'QUEUED', label: 'Agendado' };
-  if (c.validUntil && Date.parse(c.validUntil) <= now) return { tone: 'DELETED', label: 'Expirado' };
-  if (c.maxRedemptions !== null && c.redeemedCount >= c.maxRedemptions) return { tone: 'DELETED', label: 'Esgotado' };
-  return { tone: 'ACTIVE', label: 'Disponível' };
+  if (!c.isActive) return { tone: 'danger', label: 'Desativado' };
+  if (c.validFrom && Date.parse(c.validFrom) > now) return { tone: 'info', label: 'Agendado' };
+  if (c.validUntil && Date.parse(c.validUntil) <= now) return { tone: 'neutral', label: 'Expirado' };
+  if (c.maxRedemptions !== null && c.redeemedCount >= c.maxRedemptions) return { tone: 'neutral', label: 'Esgotado' };
+  return { tone: 'success', label: 'Disponível' };
 }
 
 const toIso = (value: string) => (value ? new Date(value).toISOString() : null);
@@ -171,10 +172,10 @@ function CouponUsage({ id, onClose }: { id: string; onClose: () => void }) {
                 { key: 'original', header: 'Valor original', width: COLUMN_WIDTH.money, align: 'right', render: (row) => money(row.originalValue) },
                 { key: 'final', header: 'Valor final', width: COLUMN_WIDTH.money, align: 'right', render: (row) => money(row.finalValue) },
                 { key: 'at', header: 'Data', width: COLUMN_WIDTH.dateTime, render: (row) => dateTime(row.createdAt) },
-                { key: 'state', header: 'Situação', width: COLUMN_WIDTH.status, render: (row) => <StatusBadge kind="generic" status={row.releasedAt ? 'DELETED' : 'ACTIVE'} label={row.releasedAt ? 'Devolvido' : 'Usado'} /> },
+                { key: 'state', header: 'Situação', width: COLUMN_WIDTH.status, render: (row) => <Badge tone={row.releasedAt ? 'neutral' : 'success'}>{row.releasedAt ? 'Devolvido' : 'Usado'}</Badge> },
               ]}
             />
-          ) : <EmptyState compact illustration="coupon" title="Este cupom ainda não foi usado." />}
+          ) : <EmptyState compact illustration="coupon" title="Este cupom ainda não foi usado" />}
         </div>
       )}
     </Modal>
@@ -212,7 +213,7 @@ export function CouponsTab() {
   return (
     <>
       <Toolbar>
-        <SearchBox type="search" autoComplete="off" inputLabel="Código ou descrição" placeholder="Código ou descrição" value={list.filters.q} minLength={2} onCommit={(value) => list.setFilter({ q: value })} />
+        <SearchBox autoComplete="off" inputLabel="Código ou descrição" placeholder="Código ou descrição" value={list.filters.q} minLength={2} onCommit={(value) => list.setFilter({ q: value })} />
         {list.hasFilters && <Button variant="link" size="sm" onClick={list.clear}>Limpar filtros</Button>}
       </Toolbar>
       <Table<Coupon>
@@ -223,16 +224,19 @@ export function CouponsTab() {
         refreshing={q.isPlaceholderData}
         error={q.isError && !q.data ? <ErrorCard error={q.error} onRetry={q.refetch} /> : undefined}
         empty={list.hasFilters
-          ? <EmptyState compact illustration="filter" title="Nenhum cupom encontrado" description="Ajuste a busca." />
+          ? <EmptyState compact illustration="filter" title="Nenhum cupom encontrado" description="Verifique os filtros selecionados." />
           : <EmptyState compact illustration="coupon" title="Nenhum cupom cadastrado" description="Cupons dão desconto na contratação de um plano, no checkout." action={perms.canBilling ? <Button onClick={() => setEditing('new')}>Novo cupom</Button> : undefined} />}
         columns={[
-          { key: 'code', header: 'Cupom', render: (row) => <button type="button" className="min-w-0 text-left" onClick={() => setUsage(row.id)}><span className="font-semibold hover:underline">{row.code}</span>{row.description && <span className="block break-words text-xs text-muted-foreground">{row.description}</span>}</button> },
+          { key: 'code', header: 'Cupom', render: (row) => <span className="block min-w-0"><span className="font-semibold">{row.code}</span>{row.description && <span className="block break-words text-xs text-muted-foreground">{row.description}</span>}</span> },
           { key: 'discount', header: 'Desconto', render: discountLabel },
           { key: 'plans', header: 'Planos', hideBelow: 'lg', render: (row) => row.planCodes.length ? row.planCodes.join(', ') : 'Todos' },
           { key: 'validity', header: 'Válido até', render: (row) => <span className="whitespace-nowrap">{row.validUntil ? dateTime(row.validUntil) : 'Sem prazo'}</span> },
           { key: 'usage', header: 'Usos', align: 'right', render: usageLabel },
-          { key: 'state', header: 'Situação', render: (row) => { const state = couponState(row); return <StatusBadge kind="generic" status={state.tone} label={state.label} />; } },
+          { key: 'state', header: 'Situação', render: (row) => { const state = couponState(row); return <Badge tone={state.tone}>{state.label}</Badge>; } },
         ]}
+        // A linha inteira abre os usos do cupom, como nas demais listagens do painel.
+        onRowClick={(row) => setUsage(row.id)}
+        rowLabel={(row) => `Ver usos do cupom ${row.code}`}
         rowMenuLabel={(row) => `Ações para ${row.code}`}
         rowMenu={(row) => [
           { label: 'Ver usos', onClick: () => setUsage(row.id) },

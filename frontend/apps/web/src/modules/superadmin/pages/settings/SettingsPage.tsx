@@ -288,7 +288,7 @@ export default function SettingsPage() {
   return (
     <>
       <PageHeader title="Configurações" subtitle={<>Contato, cadastro, comunicação, segurança, manutenção e servidor da plataforma.{perms.canBillingRead && <> As regras de cobrança ficam em <Link to={billingPath('rules')}>Cobranças › Regras</Link>.</>}</>} />
-      {q.data && !available.length && <EmptyState illustration="lock" title="Seu acesso não inclui configurações." description="Peça a um administrador com acesso à área de Plataforma ou de Operação." />}
+      {q.data && !available.length && <EmptyState illustration="lock" title="Seu acesso não inclui configurações" description="Peça a um administrador com acesso à área de Plataforma ou de Operação." />}
       {plansQ.isError && <div className="mb-4"><Banner tone="warning">Não foi possível carregar os planos. Os campos de plano ficam sem opções até a página ser atualizada.</Banner></div>}
       {available.length > 0 && <Tabs ariaLabel="Seções de configuração" className="mb-5" items={available} value={tab} onChange={key => setSearchParams(previous => {
         const next = new URLSearchParams(previous);

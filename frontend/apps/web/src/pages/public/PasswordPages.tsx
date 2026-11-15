@@ -13,6 +13,7 @@ import { useRefreshMe } from '@/lib/auth';
 import { applyApiErrors } from '@/lib/forms';
 import { publicStyles as s, PublicLayout } from '@/layouts/PublicLayout';
 import { GoogleButton, GoogleErrorBanner } from '@/components/GoogleSignIn';
+import { ErrorCard } from '@/components/ErrorCard';
 import { useCodeTimer } from '@/lib/useCodeTimer';
 import { accountStyles as a, AccountPage, OrSeparator, StepCount } from './AccountLayout';
 import { CodeInput } from './SignupSteps';
@@ -253,8 +254,10 @@ export function AcceptInvitePage() {
   if (info.isLoading) return <LoadingPage />;
   if (info.error)
     return (
+      // O estado de erro único do design system (o mesmo do aplicativo e do Super Admin): o motivo vem da API (ex.:
+      // convite expirado) ou da conexão, com a referência para o suporte.
       <PublicLayout below={<Link to="/login">Ir para o login</Link>}>
-        <Banner tone="danger">{info.error instanceof ApiError ? info.error.message : 'Convite inválido.'}</Banner>
+        <ErrorCard title="Não foi possível abrir o convite." error={info.error} />
       </PublicLayout>
     );
   return (

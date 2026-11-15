@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { activityTitleItemSchema, type ActivityTitleItem, type ActivityTitleType } from '@orvya/shared';
-import { Button, SearchableSelect, useToast } from '@orvya/ui';
+import { SearchableSelect, useToast } from '@orvya/ui';
+import { ErrorCard } from '@/components/ErrorCard';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { TitleItemModal } from './TitleItemModal';
 import { cacheTitleItem, titleItemsPath, useTitleItems } from './title-items';
@@ -63,7 +64,7 @@ export function ActivityTitleSelect({ type, value, onChange, onPendingChange, in
           ...(legacyTitle && !value ? [{ value: '__legacy__', label: `${legacyTitle} (título atual)`, disabled: true }] : []),
           ...(items.data ?? []).map((item) => ({ value: item.id, label: item.name })),
         ]} />
-      {items.isError && <div role="alert">Não foi possível carregar os títulos. <Button size="sm" variant="link" onClick={() => items.refetch()}>Tentar novamente</Button></div>}
+      {items.isError && <ErrorCard title="Não foi possível carregar os títulos." error={items.error} onRetry={() => void items.refetch()} />}
       {registering && <TitleItemModal type={type} initialName={initialName} onClose={() => setRegistering(false)} onSaved={onChange} />}
     </>
   );

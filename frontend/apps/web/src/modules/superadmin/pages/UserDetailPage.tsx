@@ -93,7 +93,7 @@ export default function UserDetailPage() {
     { key: 'a', header: 'Admin', width: COLUMN_WIDTH.short, render: (m) => yn(m.isAdmin) },
     { key: 'f', header: 'Financeiro', width: COLUMN_WIDTH.short, render: (m) => yn(m.canAccessFinancial) },
     { key: 'h', header: 'Honorários', width: COLUMN_WIDTH.short, render: (m) => yn(m.canAccessHonoraries) },
-    { key: 's', header: 'Status', width: COLUMN_WIDTH.status, render: (m) => <StatusBadge status={m.status} kind="generic" label={m.status === 'ACTIVE' ? 'Ativo' : undefined} /> },
+    { key: 's', header: 'Status', width: COLUMN_WIDTH.status, render: (m) => <StatusBadge status={m.status} kind="generic" /> },
     { key: 'o', header: 'Titular', width: COLUMN_WIDTH.person, render: (m) => yn(m.isOwner) },
   ];
   const sCols: Column<UserDetail['sessions'][number]>[] = [
@@ -102,7 +102,7 @@ export default function UserDetailPage() {
     { key: 'ip', header: 'IP', width: COLUMN_WIDTH.code, render: (s) => s.ip ?? '—' },
     { key: 'ua', header: 'Navegador', render: (s) => <Tooltip content={s.userAgent ?? ''}><span>{ua(s.userAgent)}</span></Tooltip> },
     { key: 't', header: 'Escritório ativo', render: (s) => s.tenantName ?? '—' },
-    { key: 'i', header: 'Acesso de atendimento', render: (s) => (s.impersonation ? <StatusBadge status="PAST_DUE" label="Em atendimento" /> : '—') },
+    { key: 'i', header: 'Acesso de atendimento', render: (s) => (s.impersonation ? <Badge tone="caution">Em atendimento</Badge> : '—') },
   ];
   return (
     <>
@@ -139,7 +139,7 @@ export default function UserDetailPage() {
             ]}
           /><TabPanel idPrefix="tabs-userdetailpage-1" value={tab}>
           <div className="mt-5">
-            {tab === 'tenants' && (d.memberships.length ? <Table caption="Escritórios do usuário" columns={mCols} rows={d.memberships} rowKey={(m) => m.id} /> : <EmptyState compact illustration="team" title="Sem vínculos com escritórios." />)}
+            {tab === 'tenants' && (d.memberships.length ? <Table caption="Escritórios do usuário" columns={mCols} rows={d.memberships} rowKey={(m) => m.id} /> : <EmptyState compact illustration="team" title="Sem vínculos com escritórios" />)}
             {tab === 'sessions' &&
               (d.sessions.length ? (
                 <Table
@@ -156,7 +156,7 @@ export default function UserDetailPage() {
                   }
                 />
               ) : (
-                <EmptyState compact illustration="devices" title="Nenhuma sessão ativa." />
+                <EmptyState compact illustration="devices" title="Nenhuma sessão ativa" />
               ))}
             {tab === 'audit' && <AuditList path={`/superadmin/users/${id}/audit`} withTenant />}
           </div>

@@ -179,7 +179,7 @@ export default function WorkflowEditorPage() {
             }
           >
             {errors.steps && <p className="money-out">{errors.steps}</p>}
-            {!steps.length && !editing && <EmptyState compact illustration="workflow" title="Nenhuma atividade." description="Clique em “Adicionar atividade” para montar o workflow." />}
+            {!steps.length && !editing && <EmptyState compact illustration="workflow" title="Nenhuma atividade" description="Clique em “Adicionar atividade” para montar o workflow." />}
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
               <SortableContext items={steps.map((x) => x.key)} strategy={verticalListSortingStrategy}>
                 <ol className="m-0 flex list-none flex-col gap-2 p-0">

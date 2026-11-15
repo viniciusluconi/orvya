@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Badge, Banner, EmptyState, Field, FormModal, Select, Spinner, TextInput } from '@orvya/ui';
 import { ApiError, api, errorMessage } from '@/lib/api';
+import { ErrorCard } from '@/components/ErrorCard';
 import type { SendableTemplate, SupportDetail, SupportThread, TemplatePreview } from './types';
 import { WaPreview } from './wa';
 
@@ -65,8 +66,8 @@ export function TemplateDrawer({ conversation, onClose, onSent }: { conversation
         <p className="m-0 text-sm text-muted-foreground">
           Para {who}. Mensagem aprovada pela Meta: é o que começa uma conversa e o que sai depois da janela de 24 h. Cada envio é cobrado pela Meta.
         </p>
-        {templates.isLoading && <Spinner label="Carregando os modelos..." />}
-        {templates.isError && <Banner tone="danger">{errorMessage(templates.error)}</Banner>}
+        {templates.isLoading && <Spinner label="Carregando os modelos…" />}
+        {templates.isError && <ErrorCard title="Não foi possível carregar os modelos." error={templates.error} onRetry={() => void templates.refetch()} />}
         {templates.isSuccess && !list.length && (
           <EmptyState compact illustration="documents" title="Nenhum modelo aprovado" description="Crie um modelo de utilidade em Integrações › WhatsApp › Modelos e aguarde a aprovação da Meta." />
         )}

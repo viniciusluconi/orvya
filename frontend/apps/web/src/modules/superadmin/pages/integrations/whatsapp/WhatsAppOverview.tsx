@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Badge, Banner, Button, Card, DescriptionList, Field, FormModal, Icon, IconButton, RadioGroup, Table, TextInput, useToast, type Column } from '@orvya/ui';
+import { Badge, Banner, Button, Card, DescriptionList, EmptyState, Field, FormModal, Icon, IconButton, RadioGroup, Table, TextInput, useToast, type Column } from '@orvya/ui';
 import { ApiError, api, errorMessage } from '@/lib/api';
 import { dateTime, relative } from '@/lib/format';
 import { useSaPerms } from '../../../ui';
@@ -133,7 +133,7 @@ export function WhatsAppOverview({ overview: o, onTab }: { overview: Overview; o
   return (
     <div className="flex flex-col gap-6">
       {o.snapshot.error && (
-        <Banner tone="danger" title="A Meta não respondeu como esperado" action={!ro && <Button size="sm" loading={refresh.isPending} onClick={() => refresh.mutate()}>Tentar de novo</Button>}>{o.snapshot.error}</Banner>
+        <Banner tone="danger" title="A Meta não respondeu como esperado" action={!ro && <Button size="sm" loading={refresh.isPending} onClick={() => refresh.mutate()}>Tentar novamente</Button>}>{o.snapshot.error}</Banner>
       )}
       {o.verificationPending && (
         <Banner tone="warning" title={`Verificação da empresa na Meta: ${(VERIFICATION[String(a?.businessVerification ?? '').toUpperCase()] ?? String(a?.businessVerification ?? '')).toLowerCase()}`}>
@@ -176,14 +176,14 @@ export function WhatsAppOverview({ overview: o, onTab }: { overview: Overview; o
             columns={columns}
             rows={o.numbers}
             rowKey={(n) => n.id}
-            empty={<p className="m-0 px-5 py-8 text-center text-sm text-muted-foreground">{o.configured ? 'Nenhum número lido ainda. Use Atualizar.' : 'Conecte a conta da Meta para ver os números.'}</p>}
+            empty={<EmptyState compact illustration="integrations" title={o.configured ? 'Nenhum número lido ainda' : 'Conta da Meta não conectada'} description={o.configured ? 'Use Atualizar para ler os números da conta.' : 'Conecte a conta da Meta para ver os números.'} />}
           />
           {o.configured && o.numbers.length > 0 && !inUse && <p className="m-0 flex items-center gap-2 border-t border-border px-5 py-3 text-xs text-destructive"><Icon name="error" size="xs" filled aria-hidden />O ID do número salvo não está nesta conta: escolha um número acima.</p>}
         </Card>
 
         <div className="flex flex-col gap-6">
           <Card title="Conta WhatsApp Business" flush>
-            {a ? <DescriptionList divided items={accountItems(o)} /> : <p className="m-0 px-5 py-4 text-sm text-muted-foreground">{o.configured ? 'Use Atualizar para ler a conta.' : 'Sem conexão.'}</p>}
+            {a ? <DescriptionList inline divided items={accountItems(o)} /> : <p className="m-0 px-5 py-4 text-sm text-muted-foreground">{o.configured ? 'Use Atualizar para ler a conta.' : 'Sem conexão.'}</p>}
           </Card>
 
           <Card title="Webhook">

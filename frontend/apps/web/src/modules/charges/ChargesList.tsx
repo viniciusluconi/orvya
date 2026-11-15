@@ -269,7 +269,7 @@ export function ChargesList({ accountId, filters, onFilters, creating, setCreati
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <SearchBox inputLabel="Procurar cobranças" value={q} onChange={(value) => setQ(value)} />
+            <SearchBox inputLabel="Buscar cobranças" value={q} onChange={(value) => setQ(value)} />
             <ListFiltersButton value={filters} onChange={onFilters} billingTypes={billingTypes} sources={efi} />
             {efi ? (
               <span className="flex items-center gap-1 text-sm text-muted-foreground">

@@ -79,7 +79,7 @@ test.describe('F-12 Faturamento → Fatura → Recebimento', () => {
     // Central "A faturar"
     await page.goto('/app/financial/bills');
     await page.getByRole('button', { name: 'A faturar' }).click();
-    await (await openPageSearch(page, 'Encontre um faturamento')).fill(`Cliente Fatura ${sfx}`);
+    await (await openPageSearch(page, 'Buscar faturamentos')).fill(`Cliente Fatura ${sfx}`);
     const row = page.getByRole('row').filter({ hasText: `Cliente Fatura ${sfx}` });
     await expect(row).toBeVisible();
     expect(await cellText(row, 1)).toMatch(brl('150,00'));

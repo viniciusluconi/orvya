@@ -1,4 +1,3 @@
-import { Tooltip } from '@orvya/ui';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import { useDraftGuard } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
@@ -16,7 +15,7 @@ import {
   type ActivityType,
   type ActivityTitleItem,
 } from '@orvya/shared';
-import { Icon, Autocomplete, Button, Checkbox, DateInput, Field, FormRow, FormStack, Modal, MultiAutocomplete, SearchableSelect, Spinner, TextInput, Textarea, TimeInput, useToast, type AcOption } from '@orvya/ui';
+import { Icon, IconButton, AddLink, Autocomplete, Button, Checkbox, DateInput, Field, FormRow, FormStack, Modal, MultiAutocomplete, SearchableSelect, Spinner, TextInput, Textarea, TimeInput, useToast, type AcOption } from '@orvya/ui';
 import type { QuickAddProps } from '@/app/quickAdd';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useMe } from '@/lib/auth';
@@ -438,9 +437,8 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
                   <Field
                     label="Data"
                     labelExtra={
-                      <Tooltip content="A tarefa aparecerá na agenda nesta data. Sem data, fica apenas na sua lista."><span tabIndex={0} className="inline-flex cursor-help text-primary-text">
-                        <Icon name="info" size="xs" aria-label="Ajuda sobre a data" />
-                      </span></Tooltip>
+                      // A mesma ajuda "ⓘ" dos demais campos (ex.: juros da cobrança): botão só de ícone com a explicação na dica.
+                      <IconButton label="A tarefa aparecerá na agenda nesta data. Sem data, fica apenas na sua lista." variant="ghost" size="icon-xs"><Icon name="info" /></IconButton>
                     }
                     error={err('dueDate')}
                   >
@@ -523,14 +521,13 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
                       <ShadButton type="button" variant="link" className={cn(linkSmClass, 'm-0 ml-1')} onClick={() => setRecurrenceOpen(true)}>
                         Alterar
                       </ShadButton>
-                      <ShadButton type="button" variant="ghost" size="icon-xs" className="" aria-label="Remover recorrência" onClick={() => { setValue('recurrenceRule', '', { shouldDirty: true }); setValue('recurrenceUntil', null); }}>
+                      <IconButton label="Remover recorrência" size="icon-xs" onClick={() => { setValue('recurrenceRule', '', { shouldDirty: true }); setValue('recurrenceUntil', null); }}>
                         <Icon name="close" />
-                      </ShadButton>
+                      </IconButton>
                     </span>
                   ) : (
-                    <ShadButton type="button" variant="link" className={linkSmClass} onClick={() => setRecurrenceOpen(true)}>
-                      + Adicionar recorrência
-                    </ShadButton>
+                    // O link "+ Adicionar …" do design system (ícone "+" e o verbo), o mesmo das linhas repetíveis.
+                    <AddLink onClick={() => setRecurrenceOpen(true)}>Adicionar recorrência</AddLink>
                   )}
                 </div>
                 <FormRow>

@@ -349,7 +349,7 @@ function SupportPage() {
           : (
             <div className={cn('items-center justify-center bg-background', opening ? 'flex' : 'hidden lg:flex')}>
               {opening
-                ? <Spinner label="Abrindo a conversa..." />
+                ? <Spinner label="Abrindo a conversa…" />
                 : <EmptyState compact illustration="consultations" title="Escolha uma conversa" description="Aqui ficam as mensagens trocadas com a pessoa, quem está atendendo e a resposta da equipe." />}
             </div>
           )}

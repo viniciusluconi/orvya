@@ -6,7 +6,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Icon, Badge, Button, Chip, DescriptionList, Dropdown, EmptyState, Field, FormSection, IconButton, Kpi, KpiRow, Modal, PageHeader, Select, Spinner, Sub, Table, Tabs, TextInput,
+  Icon, Badge, Button, DescriptionList, Dropdown, EmptyState, Field, FormSection, IconButton, Kpi, KpiRow, Modal, PageHeader, Select, Spinner, Sub, Table, Tabs, TextInput,
   useConfirm, useToast,
 } from '@orvya/ui';
 import {
@@ -88,10 +88,11 @@ export default function ContactDetailPage() {
     <>
       <PageHeader
           title={c.name}
+          // O perfil é um selo ao lado do nome (Badge), como a situação nas demais páginas de detalhe.
+          badges={<Badge tone={c.isClient ? 'info' : 'neutral'}>{c.isClient ? 'Cliente' : 'Contato'}</Badge>}
           subtitle={
             <div className="mt-1 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
               <span>Criado em {date(c.createdAt)}</span>
-              <Chip>TIPO: {c.isClient ? 'CLIENTE' : 'CONTATO'}</Chip>
               <span>{c.kind === 'PERSON' ? 'Pessoa física' : 'Pessoa jurídica'}</span>
             </div>
           }

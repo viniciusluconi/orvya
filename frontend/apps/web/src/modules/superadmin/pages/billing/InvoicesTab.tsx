@@ -4,7 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { z } from 'zod';
-import { Icon, activeFilters, Autocomplete, Banner, Button, Chip, DateInput, Dropdown, Field, FilterButton, FilterChips, FilterSection, FormModal, IconButton, Kpi, KpiRow, MoneyInput, Pagination, SearchBox, Select, Sub, Table, Textarea, Toolbar, useToast, type AcOption, type FilterGroup, COLUMN_WIDTH } from '@orvya/ui';
+import { Icon, activeFilters, Autocomplete, Badge, Banner, Button, Chip, DateInput, Dropdown, Field, FilterButton, FilterChips, FilterSection, FormModal, IconButton, Kpi, KpiRow, MoneyInput, Pagination, SearchBox, Select, Sub, Table, Textarea, Toolbar, useToast, type AcOption, type FilterGroup, COLUMN_WIDTH } from '@orvya/ui';
 import { DEFAULT_BILLING_TYPE, INVOICE_KIND_LABEL, INVOICE_STATUS_LABEL, invoiceCreateSchema } from '@orvya/shared';
 import { api, ApiError } from '@/lib/api';
 import { date, money, todayIso } from '@/lib/format';
@@ -89,7 +89,7 @@ export function InvoicesTab() {
   const mode = q.data?.mode ?? status.data?.mode;
 
   const t = q.data?.totals;
-  const listing = adminListing(q, f, { title: 'Nenhuma cobrança emitida ainda.', illustration: 'invoice' });
+  const listing = adminListing(q, f, { title: 'Nenhuma cobrança emitida ainda', illustration: 'invoice' });
   const due = periodText(f.values.dueFrom, f.values.dueTo);
   const paid = periodText(f.values.paidFrom, f.values.paidTo);
   const applied = activeFilters(GROUPS, f.values).length + [f.values.tenantId, due, paid].filter(Boolean).length;
@@ -100,7 +100,7 @@ export function InvoicesTab() {
       {mode === 'DISCONNECTED' && <Banner tone="warning" title="Cobrança desconectada">Reconecte o Asaas da plataforma em Integrações para emitir novas cobranças. O histórico está preservado.</Banner>}
       <Toolbar>
         <FilterButton title="Filtros das cobranças" groups={GROUPS} fields={invoiceFields} fieldKeys={FIELD_KEYS} value={f.values} count={applied} onApply={(next) => f.set(next)} />
-        <SearchBox type="search" inputLabel="Buscar cobranças" value={f.values.q} onCommit={(value) => f.set({ q: value })} />
+        <SearchBox inputLabel="Buscar cobranças" value={f.values.q} onCommit={(value) => f.set({ q: value })} />
         {f.hasFilters && <Button variant="link" size="sm" onClick={f.clear}>Limpar filtros</Button>}
         <div className="ml-auto"><CsvButton path="/superadmin/invoices/export.csv" query={query} name="cobrancas" /></div>
       </Toolbar>
@@ -134,7 +134,8 @@ export function InvoicesTab() {
                 {r.kind !== 'SUBSCRIPTION' && (
                   <>
                     {' '}
-                    <StatusBadge kind="generic" status="QUEUED" label={INVOICE_KIND_LABEL[r.kind]} />
+                    {/* O tipo da fatura (e não a situação): o selo com o tom direto, o mesmo da aba Cobrança do escritório. */}
+                    <Badge tone="info">{INVOICE_KIND_LABEL[r.kind] ?? r.kind}</Badge>
                   </>
                 )}
               </div>

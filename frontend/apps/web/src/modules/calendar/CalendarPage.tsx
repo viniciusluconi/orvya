@@ -641,7 +641,7 @@ function ListView({ items, onOpen }: { items: Activity[]; onOpen: (id: string) =
     if (size === DEFAULT_PAGE_SIZE) copy.delete('calendar.size'); else copy.set('calendar.size', String(size));
     return copy;
   }, { replace: true });
-  if (!items.length) return <EmptyState compact illustration="calendar" title="Nenhuma atividade encontrada." description="Verifique os filtros selecionados." />;
+  if (!items.length) return <EmptyState compact illustration="calendar" title="Nenhuma atividade encontrada" description="Verifique os filtros selecionados." />;
   const pageItems = items.slice((page - 1) * pageSize, page * pageSize);
   const groups = new Map<string, Activity[]>();
   for (const a of pageItems) groups.set(a.dueDate ?? 'sem-data', [...(groups.get(a.dueDate ?? 'sem-data') ?? []), a]);

@@ -224,7 +224,7 @@ function Court({ slug }: { slug: string }) {
                 rowKey={(r) => r.id}
                 loading={!events.data && !events.isError}
                 error={events.isError && !events.data ? <ErrorCard error={events.error} onRetry={() => events.refetch()} /> : undefined}
-                empty={<EmptyState compact illustration="history" title="Nenhuma consulta registrada." />}
+                empty={<EmptyState compact illustration="history" title="Nenhuma consulta registrada" />}
               />
               <div className="px-5"><Pagination page={page} pageSize={30} total={events.data?.total ?? 0} onPage={setPage} /></div>
             </Card>

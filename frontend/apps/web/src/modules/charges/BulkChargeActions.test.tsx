@@ -6,6 +6,7 @@ import { api } from '@/lib/api';
 import type { ChargeRow } from './api';
 import { BulkChargeActions, BulkChargeReview } from './BulkChargeActions';
 import { InvoiceModal } from './InvoiceModal';
+import { LinkEntryModal } from './LinkEntryModal';
 
 vi.mock('./ChargeFormModal', () => ({ ChargeFormModal: ({ charge, onSaved, onClose, review }: any) => <div>
   <p>{review.label}</p><p>{charge.value}</p>
@@ -55,12 +56,44 @@ it('revisa cada cobrança com seu valor próprio e só remove da seleção os it
   expect(processed).toHaveBeenCalledTimes(1);
 });
 
+/** Consulta sem novas tentativas: a falha aparece logo, como depois das tentativas da tela. */
+function openOnce(children: React.ReactNode) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } }); clients.push(client);
+  return render(<QueryClientProvider client={client}><FeedbackProvider>{children}</FeedbackProvider></QueryClientProvider>);
+}
+const entry = (id: string, value: string, extra = {}) => ({ id, description: `Honorários ${id}`, counterpart: { id: 'c', name: 'Ana Lima' }, dueDate: '2026-11-20', value, settled: false, billId: null, chargeExternalId: null, chargeStatus: null, ...extra });
+
+it('vincula a cobrança ao lançamento escolhido na lista de opções do design system, só com os compatíveis', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue({ items: [entry('e1', '100.00'), entry('e2', '250.00'), entry('e3', '100.00', { settled: true })], nextCursor: null, total: 3 });
+  const post = vi.spyOn(api, 'post').mockResolvedValue({});
+  const close = vi.fn();
+  openOnce(<LinkEntryModal accountId="account" charge={row('a', { dueDate: '2026-11-20' })} onClose={close} />);
+  const group = await screen.findByRole('radiogroup', { name: 'Lançamentos em aberto' });
+  // Só a entrada em aberto com o mesmo valor da cobrança.
+  expect(screen.getAllByRole('radio')).toHaveLength(1);
+  fireEvent.click(screen.getByRole('radio', { name: /^Honorários e1 · Ana Lima · vence 20\/11\/2026/ }));
+  expect(group).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Vincular' }));
+  await waitFor(() => expect(post).toHaveBeenCalledWith('/financial/charges/a/link-entry', { accountId: 'account', entryId: 'e1' }));
+  await waitFor(() => expect(close).toHaveBeenCalled());
+});
+
+it('com falha ao carregar os lançamentos, mostra o erro com "Tentar novamente" e não o vazio', async () => {
+  const get = vi.spyOn(api, 'get').mockRejectedValue(new Error('falha'));
+  openOnce(<LinkEntryModal accountId="account" charge={row('a', { dueDate: '2026-11-20' })} onClose={vi.fn()} />);
+  expect(await screen.findByText('Não foi possível carregar os lançamentos.')).toBeTruthy();
+  expect(screen.queryByText('Nenhum lançamento compatível')).toBeNull();
+  get.mockResolvedValue({ items: [], nextCursor: null, total: 0 });
+  fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+  expect(await screen.findByText('Nenhum lançamento compatível')).toBeTruthy();
+});
+
 it('explica quando uma nota fiscal não pode ser emitida e permite seguir para o próximo item', async () => {
   vi.spyOn(api, 'get').mockResolvedValue({ canIssue: false, invoice: null });
   const skip = vi.fn();
   open(<InvoiceModal accountId="account" charge={row('a')} onClose={vi.fn()} review={{ label: '1 de 2', onSkip: skip }} />);
   await screen.findByText('Esta cobrança não possui nota fiscal e não está disponível para emissão.');
-  expect(screen.queryByText('Carregando...')).toBeNull();
+  expect(screen.queryByText('Carregando…')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Próxima cobrança' }));
   expect(skip).toHaveBeenCalledTimes(1);
 });

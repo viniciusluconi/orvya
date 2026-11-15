@@ -265,7 +265,7 @@ function DocumentEditor({ kind: rawKind, context, onClose }: QuickAddProps) {
             id="doc-tpl"
             value={templateId}
             onChange={(e) => (clear('templateId'), setTemplateId(e.target.value))}
-            placeholder={templates.isLoading ? 'Carregando...' : 'Selecione o modelo'}
+            placeholder={templates.isLoading ? 'Carregando…' : 'Selecione o modelo'}
             options={(templates.data ?? []).map((t) => ({ value: t.id, label: t.title }))}
             invalid={!!errors.templateId}
           />

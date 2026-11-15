@@ -13,6 +13,7 @@ import { useRefreshMe } from '@/lib/auth';
 import { applyApiErrors } from '@/lib/forms';
 import { useCodeTimer } from '@/lib/useCodeTimer';
 import { GoogleButton, GoogleErrorBanner } from '@/components/GoogleSignIn';
+import { ErrorCard } from '@/components/ErrorCard';
 import { accountStyles as a, AccountPage, OrSeparator, StepCount } from './AccountLayout';
 import { CodeAside, DetailsAside, SignupStage } from './SignupScene';
 import { CodeInput, readSignupChallenge, saveSignupChallenge, type SignupChallenge } from './SignupSteps';
@@ -300,8 +301,9 @@ function GoogleDetailsStep({ notice, smsEnabled, offer, onPending, onRestart }: 
   if (info.isLoading) return <AccountPage><Spinner /></AccountPage>;
   if (info.error) {
     return (
+      // O estado de erro único do design system, com o motivo e a referência para o suporte.
       <AccountPage aside={signInAside}>
-        <Banner tone="danger">{errorMessage(info.error)}</Banner>
+        <ErrorCard title="Não foi possível continuar o cadastro com o Google." error={info.error} />
         <Button asChild size="lg" variant="outline" block><Link to="/signup">Voltar ao cadastro</Link></Button>
       </AccountPage>
     );

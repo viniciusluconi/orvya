@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Banner, DescriptionList, Field, FormModal, Spinner, TextInput, useToast } from '@orvya/ui';
+import { DescriptionList, Field, FormModal, Spinner, TextInput, useToast } from '@orvya/ui';
 import { Link } from 'react-router-dom';
 import { ApiError, api, errorMessage } from '@/lib/api';
+import { ErrorCard } from '@/components/ErrorCard';
 import { settingsPath } from '../../paths';
 import type { SupportSettings } from './types';
 import { WaText } from './wa';
@@ -46,7 +47,7 @@ export function SettingsDrawer({ canEdit, onClose }: { canEdit: boolean; onClose
   return (
     <FormModal open placement="drawer" size="narrow" onClose={onClose} title="Ajustes do atendimento" confirmLabel="Salvar" loading={saving} disabled={!canEdit || !settings.data} onConfirm={() => void save()}>
       {settings.isLoading && <Spinner />}
-      {settings.isError && <Banner tone="danger">{errorMessage(settings.error)}</Banner>}
+      {settings.isError && <ErrorCard title="Não foi possível carregar os ajustes." error={settings.error} onRetry={() => void settings.refetch()} />}
       {settings.data && (
         <div className="flex flex-col gap-5">
           <Field label="Horário da equipe" htmlFor="support-hours" error={error} hint={`Vazio usa o padrão: ${settings.data.defaultHours}.`}>

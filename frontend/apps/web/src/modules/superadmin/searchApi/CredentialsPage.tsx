@@ -80,7 +80,7 @@ export default function CredentialsPage() {
           rowKey={(r) => r.key}
           actionsVisibility="always"
           actions={(r) => <Button variant="outline" size="sm" asChild><Link to={r.editHref} className="no-underline">Configurar</Link></Button>}
-          empty={<EmptyState compact illustration="integrations" title="Nenhuma credencial cadastrada." />}
+          empty={<EmptyState compact illustration="integrations" title="Nenhuma credencial cadastrada" />}
         />
       </QueryState>
     </Card>

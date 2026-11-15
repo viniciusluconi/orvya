@@ -1,9 +1,8 @@
-import { SearchBox } from '@orvya/ui';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Banner, Button, EmptyState, Modal, Skeleton, useToast } from '@orvya/ui';
-import { cn } from '@orvya/ui/lib/utils';
+import { Banner, Button, EmptyState, Field, Modal, RadioGroup, SearchBox, Skeleton, useToast } from '@orvya/ui';
 import { formatBRL } from '@orvya/shared';
+import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
 import { date } from '@/lib/format';
 import { useDebounced } from '@/lib/useDebounced';
@@ -53,36 +52,33 @@ export function LinkEntryModal({ accountId, charge, onClose, onSaved, review }: 
       }
     >
       <div className="flex flex-col gap-4">
-        <div className="rounded-lg border bg-muted/40 p-3 text-sm">
-          <div className="font-normal">{charge.customerName}</div>
+        {/* O mesmo quadro de contexto do vínculo com contatos (LinkContactModal). */}
+        <div className="rounded-lg bg-muted px-4 py-3 text-sm">
+          <div className="font-normal [overflow-wrap:anywhere]">{charge.customerName}</div>
           <div className="text-muted-foreground">
             {formatBRL(charge.value)} · vencimento {date(charge.dueDate)} · Nº {charge.id}
           </div>
         </div>
         <Banner tone="info">A cobrança foi emitida fora do Orvya. Ao vincular, a Efí passa a avisar o Orvya das mudanças e o lançamento recebe a baixa quando o pagamento for confirmado.</Banner>
-        <SearchBox inputLabel="Procurar lançamento" value={q} onChange={(value) => setQ(value)} />
+        <SearchBox inputLabel="Buscar lançamento" value={q} onChange={(value) => setQ(value)} />
+        {/* Carregamento, erro e vazio nos estados únicos do design system; a escolha de um entre vários é o RadioGroup,
+            como no vínculo com o cadastro de contatos (LinkContactModal). */}
         {entries.isLoading ? (
           <Skeleton count={3} />
+        ) : entries.isError ? (
+          <ErrorCard title="Não foi possível carregar os lançamentos." error={entries.error} onRetry={() => void entries.refetch()} />
         ) : !options.length ? (
           <EmptyState compact illustration="money" title="Nenhum lançamento compatível" description={`Crie um lançamento de entrada em aberto nesta conta com o valor de ${formatBRL(charge.value)}.`} />
         ) : (
-          <ul className="m-0 flex max-h-80 list-none flex-col gap-1 overflow-y-auto p-0" role="listbox" aria-label="Lançamentos em aberto">
-            {options.map((e) => (
-              <li key={e.id} role="option" aria-selected={entryId === e.id}>
-                <button
-                  type="button"
-                  onClick={() => setEntryId(e.id)}
-                  className={cn('flex w-full items-center justify-between gap-3 rounded-md border px-3 py-2 text-left text-sm hover:bg-list-hover', entryId === e.id && 'border-primary bg-primary/5')}
-                >
-                  <span className="min-w-0">
-                    <span className="block truncate font-normal">{e.description}</span>
-                    <span className="block truncate text-muted-foreground">{e.counterpart?.name ?? 'Sem cliente'} · vence {date(e.dueDate)}</span>
-                  </span>
-                  <span className="shrink-0 tabular-nums">{formatBRL(e.value)}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
+          <Field label="Lançamentos em aberto">
+            <RadioGroup
+              name="charge-entry"
+              vertical
+              value={entryId}
+              onChange={setEntryId}
+              options={options.map((e) => ({ value: e.id, label: `${e.description} · ${e.counterpart?.name ?? 'Sem cliente'} · vence ${date(e.dueDate)} · ${formatBRL(e.value)}` }))}
+            />
+          </Field>
         )}
       </div>
     </Modal>

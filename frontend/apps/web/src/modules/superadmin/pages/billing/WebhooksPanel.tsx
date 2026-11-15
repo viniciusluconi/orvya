@@ -70,7 +70,7 @@ export function WebhooksPanel() {
   const query = apiQuery(rest);
   const q = useQuery({ queryKey: ['sa', 'webhooks', query], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<AdminPage<Evt>>('/superadmin/billing/webhook-events', query, { signal }), placeholderData: keepPreviousData, refetchInterval: query => query.state.data?.data.some(event => event.status === 'RECEIVED') ? 2000 : false });
   const health = useQuery({ queryKey: ['sa', 'asaas-status', 'webhook'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<Health>('/superadmin/billing/asaas/webhook-status', undefined, { signal }), retry: false });
-  const listing = adminListing(q, f, { title: 'Nenhuma notificação recebida ainda.', illustration: 'notifications' });
+  const listing = adminListing(q, f, { title: 'Nenhuma notificação recebida ainda', illustration: 'notifications' });
 
   // O reprocessamento devolve o evento já processado; se ainda estiver na fila, o mesmo aviso acompanha a situação.
   const [tracking, setTracking] = useState<OperationTracking | null>(null);

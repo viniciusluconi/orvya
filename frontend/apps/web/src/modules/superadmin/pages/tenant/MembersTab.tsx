@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Icon, Button, Checkbox, Dropdown, Field, FormModal, FormRow, Pagination, Select, Skeleton, Table, TextInput, useConfirm, useToast, type Column, COLUMN_WIDTH } from '@orvya/ui';
+import { Icon, Badge, Button, Checkbox, Dropdown, Field, FormModal, FormRow, Pagination, Select, Skeleton, Table, TextInput, useConfirm, useToast, type Column, COLUMN_WIDTH } from '@orvya/ui';
 import { AddButton } from '@/components/AddButton';
 import { api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
@@ -35,7 +35,8 @@ export function MembersTab({ t }: { t: TenantDetail }) {
       header: 'Nome/E-mail',
       render: (m) => (
         <div>
-          {m.name} {m.isOwner && <StatusBadge status="TRIAL" label="Titular" />}
+          {/* Papel, e não situação: o selo com o tom direto (o StatusBadge fica para as situações). */}
+          {m.name} {m.isOwner && <Badge tone="info">Titular</Badge>}
           <div className="muted" >
             {m.email}
           </div>
@@ -46,7 +47,7 @@ export function MembersTab({ t }: { t: TenantDetail }) {
     { key: 'admin', header: 'Admin', width: COLUMN_WIDTH.short, render: (m) => (m.isAdmin ? 'Sim' : 'Não') },
     { key: 'hon', header: 'Honorários', width: COLUMN_WIDTH.short, render: (m) => (m.canAccessHonoraries ? 'Sim' : 'Não') },
     { key: 'fin', header: 'Financeiro', width: COLUMN_WIDTH.short, render: (m) => (m.canAccessFinancial ? 'Sim' : 'Não') },
-    { key: 'status', header: 'Status', width: COLUMN_WIDTH.status, render: (m) => <StatusBadge status={m.status} kind="generic" label={m.status === 'ACTIVE' ? 'Ativo' : undefined} /> },
+    { key: 'status', header: 'Status', width: COLUMN_WIDTH.status, render: (m) => <StatusBadge status={m.status} kind="generic" /> },
     { key: 'last', header: 'Último login', width: COLUMN_WIDTH.dateTime, render: (m) => (m.lastLoginAt ? dateTime(m.lastLoginAt) : 'Nunca') },
   ];
   return (

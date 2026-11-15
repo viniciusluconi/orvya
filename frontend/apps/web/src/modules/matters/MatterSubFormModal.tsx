@@ -1,10 +1,9 @@
-import { Tooltip } from '@orvya/ui';
 import { TabPanel } from '@orvya/ui';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Icon, Autocomplete, Banner, Button, Checkbox, DateInput, Field, FormRow, FormStack, MaskedInput, Modal, Select, Tabs, TimeInput, useToast, RichTextEditor, type AcOption } from '@orvya/ui';
+import { Autocomplete, Banner, Button, Checkbox, DateInput, Field, FormRow, FormStack, MaskedInput, Modal, Select, Tabs, TimeInput, useToast, RichTextEditor, type AcOption } from '@orvya/ui';
 import { COURT_SEARCH_TYPE_LABEL, COURT_SEARCH_TYPES, INSTANCE_LABEL, INSTANCES, type Instance } from '@orvya/shared';
 import type { QuickAddProps } from '@/app/quickAdd';
 import { api, ApiError } from '@/lib/api';
@@ -180,14 +179,10 @@ function InstanceModal({ kind, matterId, onClose, onSaved }: { kind: 'APPEAL' | 
       open
       onClose={requestClose}
       width={730}
-      title={
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 'var(--space-3)' }}>
-          {title}
-          <Tooltip content="Recursos e desdobramentos ficam vinculados ao processo principal e aparecem no card “Recursos e desdobramentos”."><span style={{ display: 'inline-flex' }}>
-            <Icon name="info" size="sm" className="text-muted-foreground" aria-label="Informação" />
-          </span></Tooltip>
-        </span>
-      }
+      title={title}
+      // Texto de apoio do modal (visível e ligado ao diálogo), no lugar do ⓘ dentro do título, que só abria com o mouse
+      // e entrava no nome do diálogo.
+      description="Recursos e desdobramentos ficam vinculados ao processo principal e aparecem no card “Recursos e desdobramentos”."
       footer={
         <>
           <Button variant="outline" onClick={requestClose}>Cancelar</Button>
@@ -195,7 +190,7 @@ function InstanceModal({ kind, matterId, onClose, onSaved }: { kind: 'APPEAL' | 
         </>
       }
     >
-      <div style={{ marginBottom: 'var(--space-6)' }}>
+      <div className="mb-6">
         <Tabs<'AUTO' | 'MANUAL'> idPrefix="tabs-mattersubformmodal-1" ariaLabel="Modo" value={mode} onChange={setMode} items={[{ key: 'AUTO', label: 'Buscar automaticamente no tribunal' }, { key: 'MANUAL', label: 'Adicionar manualmente' }]} />
       </div><TabPanel idPrefix="tabs-mattersubformmodal-1" value={mode}>
       <FormStack>
@@ -208,13 +203,14 @@ function InstanceModal({ kind, matterId, onClose, onSaved }: { kind: 'APPEAL' | 
           <Select id="inst-inst" value={instance} invalid={!!errors.instance} onChange={(e) => setInstance(e.target.value)} options={instanceOpts} />
         </Field>
         <Field label="Tribunal" required error={errors.courtId}>
-          <Autocomplete aria-label="Tribunal" placeholder="Selecione um tribunal..." value={court} onChange={setCourt} load={suggest('court')} invalid={!!errors.courtId} />
+          <Autocomplete aria-label="Tribunal" placeholder="Selecione o tribunal" value={court} onChange={setCourt} load={suggest('court')} invalid={!!errors.courtId} />
         </Field>
-        <Field label="Monitoramento"><Select aria-label="Monitorar este recurso" value={monitor?'yes':'no'} onChange={e=>setMonitor(e.target.value==='yes')} options={[{value:'no',label:'Somente cadastrar'},{value:'yes',label:'Monitorar após cadastrar'}]}/></Field>
+        {/* Nomeado pelo rótulo visível ("Monitoramento"), como os demais campos (WCAG 2.5.3). */}
+        <Field label="Monitoramento" htmlFor="inst-monitor"><Select id="inst-monitor" value={monitor ? 'yes' : 'no'} onChange={(e) => setMonitor(e.target.value === 'yes')} options={[{ value: 'no', label: 'Somente cadastrar' }, { value: 'yes', label: 'Monitorar após cadastrar' }]} /></Field>
         {mode === 'AUTO' ? (
           <>
             <Field label="Tipo de pesquisa" required error={errors.searchType} htmlFor="inst-st">
-              <Select id="inst-st" value={searchType} invalid={!!errors.searchType} placeholder="Selecione um tipo de pesquisa..." onChange={(e) => setSearchType(e.target.value)} options={COURT_SEARCH_TYPES.map((t) => ({ value: t, label: COURT_SEARCH_TYPE_LABEL[t] }))} />
+              <Select id="inst-st" value={searchType} invalid={!!errors.searchType} placeholder="Selecione o tipo de pesquisa" onChange={(e) => setSearchType(e.target.value)} options={COURT_SEARCH_TYPES.map((t) => ({ value: t, label: COURT_SEARCH_TYPE_LABEL[t] }))} />
             </Field>
             {searchType === 'CNJ' && (
               <Field label="Número do processo" required error={errors.cnjNumber} htmlFor="inst-cnj">
@@ -224,14 +220,8 @@ function InstanceModal({ kind, matterId, onClose, onSaved }: { kind: 'APPEAL' | 
             {noSlots ? (
               <Banner tone="warning">Não há vagas para novos monitoramentos. Você pode consultar e cadastrar o recurso.</Banner>
             ) : (
-              <Banner>
-                <span style={{ display: 'inline-flex', gap: 'var(--space-3)', alignItems: 'center' }}>
-                  <Icon name="info" size="sm" aria-hidden />
-                  <span>
-                    A consulta não consome vagas. Monitorar outro CNJ utiliza uma vaga; o mesmo CNJ compartilha a vaga existente.
-                  </span>
-                </span>
-              </Banner>
+              // O Banner já traz o ícone do tom (informação): o texto vai direto, sem um segundo ícone.
+              <Banner>A consulta não consome vagas. Monitorar outro CNJ utiliza uma vaga; o mesmo CNJ compartilha a vaga existente.</Banner>
             )}
           </>
         ) : (

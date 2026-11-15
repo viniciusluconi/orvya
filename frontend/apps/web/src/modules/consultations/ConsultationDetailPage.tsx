@@ -151,7 +151,7 @@ export default function ConsultationDetailPage() {
         }
       >
         {!perms.readOnly && <div className="stack-sm" style={{ marginBottom: 'var(--space-5)' }}>
-          <RichTextEditor value={note} onChange={(v) => { setNote(v); if (noteErr) setNoteErr(false); }} invalid={noteErr} ariaLabel="Novo registro" placeholder="Registre a conversa ou reunião com o cliente..." />
+          <RichTextEditor value={note} onChange={(v) => { setNote(v); if (noteErr) setNoteErr(false); }} invalid={noteErr} ariaLabel="Novo registro" placeholder="Registre a conversa ou reunião com o cliente" />
           <div className="row" style={{ justifyContent: 'flex-end' }}>
             <Button loading={busy} onClick={addNote}>Adicionar registro</Button>
           </div>

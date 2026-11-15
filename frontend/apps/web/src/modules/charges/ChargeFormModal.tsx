@@ -19,7 +19,7 @@ const num = (v: string | null) => (v ? Number(v) : 0);
 const dec = (n: number | null | undefined) => (n ? Number(n).toFixed(2) : '0.00');
 
 function Heading({ children }: { children: string }) {
-  return <h3 className="mt-2 mb-0 text-base font-semibold">{children}</h3>;
+  return <h3 className="mt-2 mb-0 font-heading text-base font-semibold">{children}</h3>;
 }
 
 /** Adicionar/editar cobrança avulsa no provedor da conta: dados, juros e multa, desconto, descrição e opções de envio. */

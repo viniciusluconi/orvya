@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { cn } from '@orvya/ui/lib/utils';
 import { useQuery } from '@tanstack/react-query';
-import { Icon, Banner, Button, Card, DescriptionList, PageHeader, Skeleton } from '@orvya/ui';
+import { Icon, BackLink, Badge, Banner, Button, Card, DescriptionList, PageHeader, Skeleton } from '@orvya/ui';
 import { INVOICE_KIND_LABEL, SUBSCRIPTION_STATUS_LABEL } from '@orvya/shared';
 import { api } from '@/lib/api';
 import { date, dateTime, money } from '@/lib/format';
@@ -32,11 +32,8 @@ export default function InvoiceDetailPage() {
     queryFn: ({ signal }: { signal: AbortSignal }) => api.get<Detail>(`/superadmin/invoices/${id}`, undefined, { signal }),
     refetchInterval: (query) => query.state.data && OPEN_STATUSES.includes(query.state.data.invoice.status) ? 5000 : false,
   });
-  const back = (
-    <Link to={billingPath('invoices')} className="row mb-3">
-      <Icon name="arrow_back" size="xs" /> Cobranças
-    </Link>
-  );
+  // O link de volta do design system, o mesmo das demais páginas de detalhe do painel.
+  const back = <BackLink to={billingPath('invoices')} label="Cobranças" />;
   if (q.isError) return <><PageHeader title="Fatura" back={back} /><ErrorCard error={q.error} onRetry={q.refetch} /></>;
   if (!q.data)
     return (
@@ -58,7 +55,7 @@ export default function InvoiceDetailPage() {
         subtitle={
           <span className="row">
             <StatusBadge kind="invoice" status={inv.status} />
-            {inv.simulated && <StatusBadge kind="generic" status="QUEUED" label="Modo de testes" />}
+            {inv.simulated && <Badge tone="info">Modo de testes</Badge>}
             {inv.tenant && <TenantLink tenant={inv.tenant} />}
             <span>{money(inv.value)} · vence em {date(inv.dueDate)}</span>
           </span>
@@ -123,7 +120,7 @@ export default function InvoiceDetailPage() {
         </Card>
         <Card title="Linha do tempo">
           {timeline.length === 0 ? (
-            <EmptyState compact illustration="history" title="Nenhum evento registrado." />
+            <EmptyState compact illustration="history" title="Nenhum evento registrado" />
           ) : (
             <ol className="m-0 flex list-none flex-col gap-4 p-0">
               {timeline.map((t, i) => (

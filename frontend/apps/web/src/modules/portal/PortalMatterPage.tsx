@@ -1,8 +1,8 @@
 import { ErrorCard } from '@/components/ErrorCard';
 import { useQuery } from '@tanstack/react-query';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { MATTER_STATUS_LABEL, MATTER_TYPE_LABEL, MODALITY_LABEL } from '@orvya/shared';
-import { Icon, Badge, Button, Card, DescriptionList, EmptyState, PageHeader, RichTextView, Skeleton } from '@orvya/ui';
+import { Icon, BackLink, Badge, Card, DescriptionList, EmptyState, PageHeader, RichTextView, Skeleton } from '@orvya/ui';
 import { api, ApiError } from '@/lib/api';
 import { date, dateTime } from '@/lib/format';
 
@@ -32,19 +32,15 @@ interface Detail {
 /** Portal: detalhe do processo — andamentos compartilhados, próximas audiências e documentos. */
 export default function PortalMatterPage() {
   const { id } = useParams();
-  const navigate = useNavigate();
   const q = useQuery({ queryKey: ['portal', 'matter', id], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<Detail>(`/portal/matters/${id}`, undefined, { signal }), retry: false });
-  const back = (
-    <Button variant="link" size="sm" icon={<Icon name="arrow_back" />} onClick={() => navigate('/portal')}>
-      Meus processos
-    </Button>
-  );
+  // O link de volta do design system, o mesmo do aplicativo e do Super Admin (link de rota, e não botão).
+  const back = <BackLink to="/portal" label="Meus processos" />;
   if (q.isLoading) return <Skeleton count={5} height={48} />;
   if (q.isError)
     return (
       <>
         <PageHeader title="Processo" back={back} />
-        <ErrorCard onRetry={() => q.refetch()} error={q.error} title={q.error instanceof ApiError && q.error.status === 404 ? 'Processo não encontrado' : 'Não foi possível carregar o processo'} />
+        <ErrorCard onRetry={() => q.refetch()} error={q.error} title={q.error instanceof ApiError && q.error.status === 404 ? 'Processo não encontrado.' : 'Não foi possível carregar o processo.'} />
       </>
     );
   const d = q.data!;
@@ -84,7 +80,7 @@ export default function PortalMatterPage() {
           </Card>
           <Card title="Próximas audiências" icon={<Icon name="calendar_month" />}>
             {d.hearings.length === 0 ? (
-              <EmptyState compact illustration="calendar" title="Nenhuma audiência agendada." />
+              <EmptyState compact illustration="calendar" title="Nenhuma audiência agendada" />
             ) : (
               <ul className={timeline}>
                 {d.hearings.map((h) => (
@@ -100,7 +96,7 @@ export default function PortalMatterPage() {
           </Card>
           <Card title="Documentos">
             {d.documents.length === 0 ? (
-              <EmptyState compact illustration="documents" title="Nenhum documento compartilhado." />
+              <EmptyState compact illustration="documents" title="Nenhum documento compartilhado" />
             ) : (
               <ul className={timeline}>
                 {d.documents.map((doc) => (

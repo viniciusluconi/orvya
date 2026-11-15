@@ -85,7 +85,7 @@ describe('configurações do Super Admin', () => {
     renderPage('/superadmin/settings?tab=support');
     const region = await screen.findByRole('region', { name: 'Comunicação' });
     expect(await within(region).findByRole('button', { name: 'Novo aviso' })).toBeTruthy();
-    expect(await within(region).findByText('Nenhum aviso cadastrado.')).toBeTruthy();
+    expect(await within(region).findByText('Nenhum aviso cadastrado')).toBeTruthy();
     expect(within(region).getByRole('heading', { name: 'Central de ajuda' })).toBeTruthy();
     expect(selected('Comunicação')).toBe('true');
   });
@@ -99,7 +99,7 @@ describe('configurações do Super Admin', () => {
   it('mostra só as seções liberadas pela API e avisa quando não há nenhuma', async () => {
     me.current = { ...fixtures.me, user: { ...fixtures.me.user, platformAreas: ['BILLING'], isPrimarySuperAdmin: false } };
     renderPage('/superadmin/settings', { 'billing.general': fixtures.settings['billing.general'] });
-    expect(await screen.findByText('Seu acesso não inclui configurações.')).toBeTruthy();
+    expect(await screen.findByText('Seu acesso não inclui configurações')).toBeTruthy();
     expect(screen.queryByRole('tablist', { name: 'Seções de configuração' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Novo aviso' })).toBeNull();
   });

@@ -70,20 +70,20 @@ export function TargetsTab({ catalog, loading, onOpen }: { catalog?: ReviewCatal
     <>
       <Toolbar>
         <FilterButton title="Filtros dos alvos" groups={groups} value={list.filters} onApply={(next) => list.setFilter({ situation: next.situation || null, kind: next.kind || null })} />
-        <SearchBox type="search" autoComplete="off" inputLabel="Nome ou escopo" placeholder="Nome ou escopo" value={q} onCommit={(value) => list.setFilter({ q: value })} minLength={1} />
+        <SearchBox autoComplete="off" inputLabel="Nome ou escopo" placeholder="Nome ou escopo" value={q} onCommit={(value) => list.setFilter({ q: value })} minLength={1} />
         {list.hasFilters && <Button variant="link" size="sm" onClick={list.clear}>Limpar filtros</Button>}
       </Toolbar>
       <FilterChips className="-mt-2 mb-4" groups={groups} value={list.filters} onRemove={(key) => list.setFilter({ [key]: null })} />
       {loading ? (
         <Table<ReviewTarget> caption="Alvos das revisões" columns={columns} rows={[]} rowKey={(t) => t.key} loading />
       ) : !visible.length ? (
-        <EmptyState compact illustration="filter" title="Nenhum alvo encontrado" description="Ajuste a busca ou os filtros." action={list.hasFilters ? <Button variant="outline" onClick={list.clear}>Limpar filtros</Button> : undefined} />
+        <EmptyState compact illustration="filter" title="Nenhum alvo encontrado" description="Verifique os filtros selecionados." action={list.hasFilters ? <Button variant="outline" onClick={list.clear}>Limpar filtros</Button> : undefined} />
       ) : REVIEW_KINDS.map(({ kind: section, label }) => {
         const rows = visible.filter((t) => t.kind === section);
         if (!rows.length) return null;
         return (
           <section key={section} className="mb-8 last:mb-0">
-            <h2 className="mt-0 mb-3 text-base font-semibold">{label} <span className="font-normal text-muted-foreground">({rows.length})</span></h2>
+            <h2 className="mt-0 mb-3 font-heading text-base font-semibold">{label} <span className="font-normal text-muted-foreground">({rows.length})</span></h2>
             <Table<ReviewTarget> caption={label} columns={columns} rows={rows} rowKey={(t) => t.key} actions={actions} actionsVisibility="always" />
           </section>
         );

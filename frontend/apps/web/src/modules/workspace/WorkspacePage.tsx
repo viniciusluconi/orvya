@@ -6,7 +6,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { date, todayIso } from '@/lib/format';
 import { usePagedQuery } from '@/lib/usePagedQuery';
 import { ACTIVITY_TYPES, ACTIVITY_TYPE_LABEL } from '@orvya/shared';
-import { Icon, Avatar, Button, Checkbox, Dropdown, IconButton, Pagination, Skeleton, useToast } from '@orvya/ui';
+import { Icon, Avatar, Button, Checkbox, Dropdown, EmptyState, IconButton, Pagination, Skeleton, useToast } from '@orvya/ui';
 import { useQuickAdd } from '@/app/quickAdd';
 import { api, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
@@ -122,24 +122,30 @@ export default function WorkspacePage() {
     <div className="min-w-0">
       <section id="workspace-activities" tabIndex={-1} aria-label="Atividades" className="min-w-0">
         {empty && !trash ? (
-          <div className="flex flex-col items-center gap-4 px-4 py-10 text-center">
-            <h2 className="m-0 font-heading text-[length:var(--text-xl)] font-semibold!">Comece adicionando suas atividades</h2>
-            <ol className="m-0 flex max-w-[420px] flex-col gap-3 rounded-md bg-muted py-6 pr-6 pl-10 text-left text-sm font-normal text-foreground">
-              <li>Clique em “Adicionar atividade” e escolha tarefa, evento, prazo ou audiência</li>
-              <li>Preencha os campos</li>
-              <li>Se quiser, associe a um processo ou atendimento</li>
-              <li>Pronto! Sua atividade será criada e aparecerá na lista</li>
-            </ol>
-            {addActivity()}
-            <ShadButton variant="link" asChild className="">
-              <a href="/app/support" onClick={(e) => { e.preventDefault(); navigate('/app/support'); }}>
-                Saiba mais sobre a Área de trabalho
-              </a>
-            </ShadButton>
-            <div className="mt-2">
-              <Button variant="link" type="button"  onClick={() => setList(null, true)} className="text-left whitespace-normal">Ver lixeira</Button>
-            </div>
-          </div>
+          // Estado vazio do módulo no componente único (ilustração, título, passo a passo, ação e "Saiba mais").
+          <EmptyState
+            illustration="tasks"
+            title="Comece adicionando suas atividades"
+            description={
+              <ol className="m-0 mt-2 flex max-w-[420px] flex-col gap-3 rounded-md bg-muted py-6 pr-6 pl-10 text-left text-sm font-normal text-foreground">
+                <li>Clique em “Adicionar atividade” e escolha tarefa, evento, prazo ou audiência</li>
+                <li>Preencha os campos</li>
+                <li>Se quiser, associe a um processo ou atendimento</li>
+                <li>Pronto! Sua atividade será criada e aparecerá na lista</li>
+              </ol>
+            }
+            action={addActivity()}
+            learnMore={
+              <>
+                <ShadButton variant="link" asChild>
+                  <a href="/app/support" onClick={(e) => { e.preventDefault(); navigate('/app/support'); }}>
+                    Saiba mais sobre a Área de trabalho
+                  </a>
+                </ShadButton>
+                <Button variant="link" onClick={() => setList(null, true)} className="whitespace-normal">Ver lixeira</Button>
+              </>
+            }
+          />
         ) : (
           <>
             <div className="page-toolbar mb-4">

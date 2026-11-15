@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Banner, Button, Field, FormModal, Skeleton, TextInput, Textarea, useToast } from '@orvya/ui';
 import { ApiError, api, errorMessage } from '@/lib/api';
+import { ErrorCard } from '@/components/ErrorCard';
 import { GitOperations } from '../reviews/git';
 import type { AdminTask, GitHubConfig } from '../integrations/types';
 import type { Release, SystemPanelData } from './types';
@@ -95,7 +96,8 @@ export function ReleaseDrawer({ data, onClose, onRequested }: { data: SystemPane
         {!data.deployAgent && <Banner tone="danger" title="Agente de troca de versão não instalado">Rode <code>sudo scripts/install-host-agents.sh</code> no servidor. Sem ele, o pedido fica aguardando.</Banner>}
 
         <section aria-label="Código-fonte">
-          {github.isError ? <Banner tone="warning">Não foi possível ler a situação do repositório: {errorMessage(github.error)}</Banner>
+          {/* Falha ao ler o repositório: o estado de erro único, com "Tentar novamente", como nas demais áreas. */}
+          {github.isError ? <ErrorCard title="Não foi possível ler a situação do repositório." error={github.error} onRetry={() => void github.refetch()} />
             : !github.data ? <Skeleton height={120} />
             : <GitOperations config={github.data} title="Código-fonte" summary />}
           {!!repo?.pending && <p className="m-0 mt-2 text-xs text-warning">Há {repo.pending} alteração(ões) sem commit. Elas entram na versão mesmo assim (o build usa a pasta da instalação), mas ficam fora do histórico do Git.</p>}

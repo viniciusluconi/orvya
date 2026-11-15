@@ -218,7 +218,7 @@ export default function PublicationsPage() {
           {list.isLoading ? (
             <Skeleton count={3} height={120} />
           ) : list.isError ? (
-            <ErrorCard title="Não foi possível carregar as publicações" error={list.error} onRetry={() => list.refetch()} />
+            <ErrorCard title="Não foi possível carregar as publicações." error={list.error} onRetry={() => list.refetch()} />
           ) : items.length === 0 ? (
             term || period !== 'all' ? (
               <EmptyState compact illustration="filter" title="Nenhuma publicação encontrada" description="Verifique os filtros selecionados." />

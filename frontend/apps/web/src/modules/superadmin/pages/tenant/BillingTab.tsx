@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { Button, Card, DescriptionList, Disclosure, EmptyState, Pagination, Skeleton, Table, useToast, type Column, COLUMN_WIDTH } from '@orvya/ui';
+import { Badge, Button, Card, DescriptionList, Disclosure, EmptyState, Pagination, Skeleton, Table, useToast, type Column, COLUMN_WIDTH } from '@orvya/ui';
 import { BILLING_TYPE_LABEL, INVOICE_KIND_LABEL, invoiceBillingTypeLabel } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { date, money } from '@/lib/format';
@@ -41,7 +41,7 @@ export function BillingTab({ t }: { t: TenantDetail }) {
   const s = t.subscription;
   const cols: Column<InvoiceRow>[] = [
     { key: 'due', header: 'Vencimento', width: COLUMN_WIDTH.date, render: (i) => <span className={i.status === 'OVERDUE' ? 'text-destructive' : undefined}>{date(i.dueDate)}</span> },
-    { key: 'desc', header: 'Descrição', render: (i) => <span>{i.description ?? '—'} {i.kind !== 'SUBSCRIPTION' && <StatusBadge status="CANCELED" label={INVOICE_KIND_LABEL[i.kind] ?? i.kind} />}</span> },
+    { key: 'desc', header: 'Descrição', render: (i) => <span>{i.description ?? '—'} {i.kind !== 'SUBSCRIPTION' && <Badge tone="info">{INVOICE_KIND_LABEL[i.kind] ?? i.kind}</Badge>}</span> },
     { key: 'value', header: 'Valor', width: COLUMN_WIDTH.money, align: 'right', render: (i) => money(i.value) },
     { key: 'status', header: 'Status', width: COLUMN_WIDTH.status, render: (i) => <StatusBadge status={i.status} kind="invoice" /> },
     { key: 'type', header: 'Forma', width: COLUMN_WIDTH.short, render: (i) => invoiceBillingTypeLabel(i.billingType, s?.billingType) },
@@ -86,7 +86,7 @@ export function BillingTab({ t }: { t: TenantDetail }) {
         ) : !q.data ? (
           <Skeleton count={4} />
         ) : q.data.total === 0 ? (
-          <EmptyState compact illustration="invoice" title="Nenhuma fatura emitida para este escritório." />
+          <EmptyState compact illustration="invoice" title="Nenhuma fatura emitida para este escritório" />
         ) : (
           <>
             <Table caption={`Faturas de ${t.name}`} columns={cols} rows={q.data.data} rowKey={(i) => i.id} onRowClick={perms.canBillingRead ? (i) => navigate(invoicePath(i.id)) : undefined} />

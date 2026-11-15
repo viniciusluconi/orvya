@@ -118,6 +118,14 @@ describe('cupons no Super Admin (Planos › Cupons)', () => {
     await waitFor(() => expect(del).toHaveBeenCalledExactlyOnceWith('/superadmin/coupons/c2'));
   });
 
+  it('a linha inteira abre os usos do cupom, também pelo teclado (como as demais listagens)', async () => {
+    renderPage();
+    const row = await screen.findByRole('row', { name: 'Ver usos do cupom BEMVINDO' });
+    expect(row.getAttribute('tabindex')).toBe('0');
+    fireEvent.keyDown(row, { key: 'Enter' });
+    expect(await screen.findByRole('dialog', { name: 'Cupom BEMVINDO' })).toBeTruthy();
+  });
+
   it('mostra os usos e quem só consulta não altera', async () => {
     me.current = { ...fixtures.me, user: { ...fixtures.me.user, platformRole: 'SUPPORT', isPrimarySuperAdmin: false } };
     renderPage();

@@ -50,7 +50,7 @@ export default function PortalPaymentsPage() {
       {q.isLoading ? (
         <Skeleton count={3} height={48} />
       ) : q.isError ? (
-        <ErrorCard title="Não foi possível carregar suas faturas" error={q.error} onRetry={() => q.refetch()} />
+        <ErrorCard title="Não foi possível carregar suas faturas." error={q.error} onRetry={() => q.refetch()} />
       ) : !q.data?.length ? (
         <EmptyState illustration="invoice" title="Nenhuma fatura por aqui" description="As faturas emitidas pelo escritório para você aparecerão nesta página." />
       ) : (

@@ -61,7 +61,7 @@ export function SubscriptionsTab() {
   const toast = useToast();
   const [act, setAct] = useState<{ s: SubRow; a: Act } | null>(null);
   const refresh = () => qc.invalidateQueries({ queryKey: ['sa', 'subscriptions'] });
-  const listing = adminListing(q, f, { title: 'Nenhuma assinatura encontrada.' });
+  const listing = adminListing(q, f, { title: 'Nenhuma assinatura encontrada' });
   const groups: FilterGroup[] = [
     { key: 'status', title: 'Situação', allLabel: 'Todas as situações', options: Object.entries(SUBSCRIPTION_STATUS_LABEL).map(([value, label]) => ({ value, label })) },
     { key: 'plan', title: 'Plano', allLabel: plans.isError ? 'Todos (não foi possível carregar os planos)' : 'Todos os planos', options: plans.options.map((p) => ({ value: p.value, label: p.label })) },
@@ -73,7 +73,7 @@ export function SubscriptionsTab() {
     <>
       <Toolbar>
         <FilterButton title="Filtros das assinaturas" groups={groups} fields={subscriptionFields} fieldKeys={FIELD_KEYS} value={f.values} onApply={(next) => f.set(next)} />
-        <SearchBox type="search" inputLabel="Buscar assinaturas" value={f.values.q} onCommit={(value) => f.set({ q: value })} />
+        <SearchBox inputLabel="Buscar assinaturas" value={f.values.q} onCommit={(value) => f.set({ q: value })} />
         {f.hasFilters && <Button variant="link" size="sm" onClick={f.clear}>Limpar filtros</Button>}
         <div className="ml-auto"><CsvButton path="/superadmin/subscriptions/export.csv" query={query} name="assinaturas" /></div>
       </Toolbar>

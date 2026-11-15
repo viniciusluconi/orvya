@@ -43,7 +43,7 @@ export function DunningTab() {
   const [graceDays, setGraceDays] = useState('7');
   const [suspend, setSuspend] = useState<Row | null>(null);
   const refresh = () => qc.invalidateQueries({ queryKey: ['sa', 'dunning'] });
-  const listing = adminListing(q, f, { title: 'Nenhum escritório inadimplente no momento.', illustration: 'alerts-ok' });
+  const listing = adminListing(q, f, { title: 'Nenhum escritório inadimplente no momento', illustration: 'alerts-ok' });
   const groups: FilterGroup[] = [
     { key: 'stage', title: 'Etapa da cobrança', allLabel: 'Todas as etapas', options: STAGES.map((label, i) => ({ value: String(i), label })) },
     { key: 'overdueRange', title: 'Dias de atraso', allLabel: 'Qualquer atraso', options: OVERDUE_RANGES },

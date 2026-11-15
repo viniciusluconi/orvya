@@ -318,7 +318,7 @@ function SourceContent({ slug }: { slug: string }) {
                 </Button>
               )}
             >
-              <Table caption="Histórico de leituras" columns={columns} rows={q.data.runs} rowKey={(r) => r.day} empty={<EmptyState compact illustration="history" title="Nenhuma leitura registrada." />} />
+              <Table caption="Histórico de leituras" columns={columns} rows={q.data.runs} rowKey={(r) => r.day} empty={<EmptyState compact illustration="history" title="Nenhuma leitura registrada" />} />
             </Card>
           )}
         </>

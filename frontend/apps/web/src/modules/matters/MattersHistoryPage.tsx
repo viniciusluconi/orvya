@@ -41,7 +41,7 @@ export default function MattersHistoryPage() {
         actions={<AddButton label="Adicionar andamento" onClick={() => setAdding(true)} />}
       />
       <div className="row" style={{ marginBottom: 'var(--space-5)', gap: 'var(--space-5)' }}>
-        <SearchField inputLabel="Filtrar andamentos" value={term}
+        <SearchField inputLabel="Pesquisar andamentos" value={term}
               onChange={(value) => setTerm(value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && term.trim()) {

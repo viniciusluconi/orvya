@@ -125,7 +125,7 @@ export default function CaptchaPage() {
               rowKey={(r) => r.id}
               loading={!solves.data && !solves.isError}
               error={solves.isError && !solves.data ? <ErrorCard error={solves.error} onRetry={() => solves.refetch()} /> : undefined}
-              empty={<EmptyState compact illustration="history" title="Nenhuma resolução registrada." />}
+              empty={<EmptyState compact illustration="history" title="Nenhuma resolução registrada" />}
             />
             <div className="px-5"><Pagination page={page} pageSize={30} total={solves.data?.total ?? 0} onPage={setPage} /></div>
           </Card>

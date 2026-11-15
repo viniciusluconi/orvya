@@ -664,7 +664,7 @@ function History({ activityId }: { activityId: string }) {
   const q = useQuery({ queryKey: ['activity', activityId, 'history'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<CommentRow[]>(`/activities/${activityId}/history`, undefined, { signal }) });
   if (q.isError) return <ErrorCard error={q.error} onRetry={() => q.refetch()} />;
   if (q.isLoading) return <Spinner />;
-  if (!q.data?.length) return <EmptyState compact illustration="history" title="Nenhuma alteração registrada." />;
+  if (!q.data?.length) return <EmptyState compact illustration="history" title="Nenhuma alteração registrada" />;
   return (
     <ul className="m-0 flex list-none flex-col p-0">
       {q.data.map((h) => (

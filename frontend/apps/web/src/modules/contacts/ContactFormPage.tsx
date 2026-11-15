@@ -533,7 +533,7 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
                 <DocBlock title="Passaporte" className={COL[12]} cols="@xl/contact:grid-cols-[minmax(0,1fr)_120px_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.8fr)]">
                   <Field label="Número"><TextInput aria-label="Passaporte número" {...register('documents.passport.number')} /></Field>
                   <Field label="Tipo"><TextInput aria-label="Passaporte tipo" {...register('documents.passport.type')} /></Field>
-                  <Field label="País emissor"><TextInput aria-label="Passaporte emissor" {...register('documents.passport.issuer')} /></Field>
+                  <Field label="País emissor"><TextInput aria-label="Passaporte país emissor" {...register('documents.passport.issuer')} /></Field>
                   <Field label="Autoridade"><TextInput aria-label="Passaporte autoridade" {...register('documents.passport.authority')} /></Field>
                   <Field label="Vencimento"><Controller control={control} name="documents.passport.expiresAt" render={({ field }) => <DateInput aria-label="Passaporte vencimento" value={field.value ?? null} onChange={field.onChange} />} /></Field>
                 </DocBlock>

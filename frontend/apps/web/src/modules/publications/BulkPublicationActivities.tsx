@@ -18,6 +18,6 @@ export function BulkPublicationActivities({ ids, onProcessed, onClose }: { ids: 
     <Button variant="outline" onClick={onClose}>Fechar</Button>
     {query.isError && <Button onClick={next}>Pular publicação</Button>}
   </>}>
-    {query.isError ? <ErrorCard error={query.error} onRetry={() => query.refetch()} /> : <Spinner label="Carregando publicação..." />}
+    {query.isError ? <ErrorCard error={query.error} onRetry={() => query.refetch()} /> : <Spinner label="Carregando publicação…" />}
   </Modal>;
 }

@@ -46,7 +46,11 @@ test('menu lateral com as onze áreas, cabeçalho e painel sem itens removidos',
   await page.goto('/superadmin');
   await expect(page.getByRole('heading', { level: 1, name: 'Painel' })).toBeVisible();
   for (const item of MENU) await expect(page.getByRole('link', { name: item, exact: true }).first()).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Perfil de / })).toBeVisible();
+  // Botão da pessoa no cabeçalho (o mesmo do aplicativo): nome acessível vindo do conteúdo, sem aria-label (WCAG 2.5.3).
+  const profile = page.getByRole('banner').locator('button[aria-haspopup="menu"]').filter({ has: page.locator('[data-slot="avatar"]') });
+  await expect(profile).toBeVisible();
+  await expect(profile).not.toHaveAttribute('aria-label', /./);
+  await expect(profile).toHaveAccessibleName(/\S/);
   for (const removed of ['Servidores', 'Docker', 'Terminal', 'Banco de dados', 'Recursos em teste', 'WhatsApp', 'Assinatura digital']) {
     await expect(page.getByRole('link', { name: removed, exact: true })).toHaveCount(0);
   }

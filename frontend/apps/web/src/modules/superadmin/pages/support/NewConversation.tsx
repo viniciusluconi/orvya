@@ -92,7 +92,7 @@ export function NewConversation({ onBack, onOpen, onOpened }: { onBack: () => vo
           </li>
         ))}
         {data.more && <li className="p-3 text-center"><Button size="sm" variant="ghost" loading={agenda.isFetching} onClick={() => setLimit((l) => l + 40)}>Mostrar mais</Button></li>}
-        {agenda.isLoading && <li><Spinner label="Carregando a agenda..." /></li>}
+        {agenda.isLoading && <li><Spinner label="Carregando a agenda…" /></li>}
       </ul>
       {!agenda.isLoading && !data.contacts.length && !data.typed && (
         <EmptyState compact illustration={q ? 'search' : 'contacts'} title={q ? 'Ninguém com esse nome ou número' : 'Agenda vazia'} description="Digite o celular com DDD para conversar com um número novo, ou salve um novo contato." />

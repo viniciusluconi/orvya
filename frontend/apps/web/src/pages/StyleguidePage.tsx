@@ -4,7 +4,7 @@ import { Tooltip, COLUMN_WIDTH, ICON_SIZES, ILLUSTRATIONS, type IconSize, type I
 import { TabPanel } from '@orvya/ui';
 import { AddButton } from '@/components/AddButton';
 import { useState } from 'react';
-import { Icon, AddLink, Autocomplete, Avatar, BackLink, Badge, Banner, BulkBar, Button, Card, Checkbox, ChecklistWidget, Chip, CodeBlock, Counter, DateInput, DescriptionList, Dropdown, EmptyState, EntityIcon, ErrorState, FilterButton, FilterChips, FormModal, ProgressBar, SearchBox, SearchField, MultiSelectFilter, Field, FileDrop, FormRow, IconButton, Illustration, Kpi, KpiRow, MaskedInput, MiniCalendar, Modal, MoneyInput, PageHeader, RadioGroup, RepeatableRows, RichTextEditor, RowMenu, Segmented, Select, Skeleton, Spinner, StatusDot, Switch, Table, Tabs, Textarea, TextInput, useConfirm, useToast, Pagination, type AcOption, type FilterGroup, type IconName } from '@orvya/ui';
+import { Icon, AddLink, Autocomplete, Avatar, BackLink, Badge, Banner, BulkBar, Button, Card, Checkbox, ChecklistWidget, Chip, CodeBlock, Counter, DateInput, DescriptionList, Dropdown, EmptyState, EntityIcon, ErrorState, FilterButton, FilterChips, FormModal, FormSection, PeriodNav, ProgressBar, SearchBox, SearchField, MultiSelectFilter, Field, FileDrop, FormRow, IconButton, Illustration, Kpi, KpiRow, MaskedInput, MiniCalendar, Modal, MoneyInput, PageHeader, RadioGroup, RepeatableRows, RichTextEditor, RowMenu, Segmented, Select, Skeleton, Spinner, StatusDot, Switch, Table, Tabs, Textarea, TextInput, useConfirm, useToast, Pagination, type AcOption, type FilterGroup, type IconName } from '@orvya/ui';
 import { Building2 } from '@orvya/ui/icons';
 
 const OPTIONS: AcOption[] = ['Mercado Bom Preço Ltda.', 'Maria Aparecida Souza', 'João Pereira Lima', 'Construtora Horizonte S.A.'].map((label, i) => ({ id: String(i), label, sublabel: i % 2 ? 'Cliente' : null }));
@@ -57,11 +57,13 @@ export default function StyleguidePage() {
         <div className="stack-sm">
           <div className="page-toolbar">
             <FilterButton title="Filtros de exemplo" groups={FILTER_GROUPS} value={listFilters} onApply={setListFilters} />
-            <SearchBox type="search" inputLabel="Busca aplicada ao parar de digitar" value={committed} onCommit={setCommitted} minLength={2} />
+            <SearchBox inputLabel="Busca aplicada ao parar de digitar" value={committed} onCommit={setCommitted} minLength={2} />
             <span className="text-sm text-muted-foreground">Termo aplicado: {committed || '—'}</span>
           </div>
           <FilterChips groups={FILTER_GROUPS} value={listFilters} onRemove={(key) => setListFilters((current) => ({ ...current, [key]: '' }))} />
-          <SearchField inputLabel="Pesquisar exemplos" value={search} onChange={(value) => setSearch(value)} actions={<MultiSelectFilter label="Categorias" value={filters} options={[{ value: 'a', label: 'Categoria A' }, { value: 'b', label: 'Categoria B' }]} onChange={setFilters} />} />
+          {/* Barra das listagens: os filtros da página num só botão (FilterButton), antes da busca de 240 px. */}
+          <SearchField inputLabel="Pesquisar exemplos" value={search} onChange={(value) => setSearch(value)} filters={<FilterButton title="Filtros da listagem de exemplo" groups={FILTER_GROUPS} value={listFilters} onApply={setListFilters} />} />
+          <PeriodNav label="Novembro de 2026" previousLabel="Mês anterior" nextLabel="Próximo mês" onPrevious={() => undefined} onNext={() => undefined} />
         </div>
       </Card>
       <Card title="Estados e drawer">
@@ -122,8 +124,9 @@ export default function StyleguidePage() {
           <span className="inline-flex items-center gap-1.5"><Icon name="folder" size="md" /><Icon name="folder" filled size="md" className="text-primary-text" />Item inativo e ativo</span>
         </div>
         <div className="row" style={{ marginTop: 'var(--space-5)' }}>
+          {/* Alternador marcado: a estrela preenchida e dourada; sem prioridade, em Grafite. */}
           <IconButton label="Marcar como importante" aria-pressed={important} onClick={() => setImportant((value) => !value)}>
-            <Icon name="star" filled={important} className={important ? 'text-destructive' : undefined} />
+            <Icon name="star" filled={important} className={important ? 'text-priority-gold' : 'text-muted-foreground'} />
           </IconButton>
           <span>Alternar destaque</span>
           <Icon name="info" aria-label="Informação sobre os ícones" />
@@ -156,7 +159,18 @@ export default function StyleguidePage() {
           <Field label="Cliente (autocomplete creatable)">
             <Autocomplete value={ac} onChange={setAc} creatable load={async (q) => OPTIONS.filter((o) => o.label.toLowerCase().includes(q.toLowerCase()))} placeholder="Encontre um contato" />
           </Field>
+          {/* Seleção múltipla dentro de um painel ou formulário (como nos filtros dos relatórios), nunca como filtro solto. */}
+          <Field label="Categorias">
+            <MultiSelectFilter immediate className="w-full justify-between" label={filters.length ? `Selecionadas (${filters.length})` : 'Todas'} title="Categorias" value={filters} options={[{ value: 'a', label: 'Categoria A' }, { value: 'b', label: 'Categoria B' }]} onChange={setFilters} />
+          </Field>
         </FormRow>
+        {/* Seção opcional de formulário longo: accordion recuado, recolhido ao abrir. */}
+        <FormSection collapsible title="Dados complementares" icon="info" description="Opcional: preencha quando tiver as informações." className="mt-5">
+          <FormRow>
+            <Field label="Profissão"><TextInput /></Field>
+            <Field label="Nacionalidade"><TextInput /></Field>
+          </FormRow>
+        </FormSection>
         <div style={{ marginTop: "var(--space-5)" }} className="stack-sm">
           <Field label="Descrição">
             <Textarea placeholder="Digite a descrição da tarefa" />
@@ -178,6 +192,7 @@ export default function StyleguidePage() {
         <Tabs idPrefix="tabs-styleguidepage-1" value={tab} onChange={setTab} items={[{ key: 'a', label: 'Resumo' }, { key: 'b', label: 'Atividades', icon: <Icon name="description" />, count: 1234, status: { tone: 'warning', label: '3 atividades atrasadas' } }, { key: 'c', label: 'Histórico' }]} /><TabPanel idPrefix="tabs-styleguidepage-1" value={tab}>
         <div className="row" style={{ marginTop: "var(--space-5)" }}>
           <Chip filter onRemove={() => undefined}>Responsável: Eu</Chip>
+          <Chip icon={<Icon name="person" aria-hidden />} onRemove={() => undefined} removeLabel="Desvincular o contato">Contato do Orvya: Ana Lima</Chip>
           <Badge tone="success">Ativo</Badge>
           <Badge tone="neutral">Cliente principal</Badge>
           <Counter value={3} />

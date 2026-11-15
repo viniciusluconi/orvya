@@ -64,7 +64,8 @@ test.describe('F-08 Contatos', () => {
     await expect(page).toHaveURL(/\/app\/contacts\/[^/]+\/data$/);
     await expect(page.getByRole('heading', { name })).toBeVisible();
     await expect(page.getByText(/Criado em \d{2}\/\d{2}\/\d{4}/)).toBeVisible();
-    await expect(page.getByText('TIPO: CONTATO')).toBeVisible();
+    // O perfil é o selo (Badge) ao lado do nome, no cabeçalho da página.
+    await expect(page.locator('[data-slot="page-header"] [data-slot="badge"]').filter({ hasText: /^Contato$/ })).toBeVisible();
     const tabs = page.getByRole('navigation', { name: 'Abas do contato' }).getByRole('link');
     await expect(tabs).toHaveCount(8);
     for (const t of ['Cadastro', 'Documentos', 'Atendimentos', 'Processos', 'Despesas', 'Honorários', 'Notificações']) {
@@ -111,7 +112,7 @@ test.describe('F-08 Contatos', () => {
     await page.getByLabel('CNPJ', { exact: true }).fill(doc);
     await page.getByRole('button', { name: 'Salvar' }).click();
     await expectToastText(page, 'Contato salvo.');
-    await expect(page.getByText('TIPO: CLIENTE')).toBeVisible();
+    await expect(page.locator('[data-slot="page-header"] [data-slot="badge"]').filter({ hasText: /^Cliente$/ })).toBeVisible();
     await expect(page.getByText('Pessoa jurídica')).toBeVisible();
     const id = page.url().split('/').at(-2)!;
     const c = await api(page).get(`/contacts/${id}`);

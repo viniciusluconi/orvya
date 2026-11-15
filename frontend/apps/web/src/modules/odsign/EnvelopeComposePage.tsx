@@ -406,7 +406,7 @@ export default function EnvelopeComposePage() {
       />
       <div className="mx-auto flex w-full max-w-[1000px] flex-col gap-6">
         <FormErrorSummary errors={errors} />
-        {prefill.error ? <Banner tone="danger" title="Não foi possível carregar os dados para preencher o envelope">{errorMessage(prefill.error)}</Banner> : null}
+        {prefill.error ? <ErrorCard title="Não foi possível carregar os dados para preencher o envelope." error={prefill.error} /> : null}
         {prefill.copiedFrom && <Banner tone="info" title={`Cópia de “${prefill.copiedFrom}”`}>Confira os destinatários e a mensagem antes de enviar. {prefill.docsNote}</Banner>}
         {errors.envelope && <Banner tone="danger" title="Não foi possível enviar">{errors.envelope}</Banner>}
 
@@ -416,7 +416,7 @@ export default function EnvelopeComposePage() {
             onDragLeave={() => setDragging(false)}
             onDrop={onDrop}
             aria-invalid={!!errors.documents || undefined}
-            className={`flex flex-col items-center gap-3 rounded-xl border-2 border-dashed px-6 py-8 text-center transition-colors ${dragging ? 'border-primary-action bg-primary-soft' : errors.documents ? 'border-destructive bg-muted' : 'border-border bg-muted'}`}
+            className={`flex flex-col items-center gap-3 rounded-lg border border-dashed px-6 py-8 text-center transition-colors ${dragging ? 'border-primary-action bg-primary-soft' : errors.documents ? 'border-destructive bg-muted' : 'border-border bg-muted'}`}
           >
             <span aria-hidden className="flex size-12 items-center justify-center rounded-lg bg-background text-foreground"><Icon name="upload" size="lg" /></span>
             <p className="m-0 text-base">Arraste os arquivos aqui ou</p>
@@ -429,7 +429,7 @@ export default function EnvelopeComposePage() {
           </div>
           {errors.documents && <p role="alert" className="mt-2 mb-0 text-sm text-destructive">{errors.documents}</p>}
           {docs.length > 0 && (
-            <ul aria-label="Documentos do envelope" className="mt-4 mb-0 flex list-none flex-col divide-y divide-border rounded-xl border border-border p-0">
+            <ul aria-label="Documentos do envelope" className="mt-4 mb-0 flex list-none flex-col divide-y divide-border rounded-lg border border-border p-0">
               {docs.map((d, i) => (
                 <li key={d.key} className="flex items-center gap-3 px-4 py-3">
                   <FileTypeIcon fileName={d.name} />

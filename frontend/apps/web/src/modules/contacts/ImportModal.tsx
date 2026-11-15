@@ -77,7 +77,7 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
           {result.errors.length > 0 && (
             <>
               <Button variant="link" onClick={downloadRejected}>Baixar linhas rejeitadas</Button>
-              <Field label="Corrigir linhas rejeitadas (CSV)" hint="Somente estas linhas serão enviadas novamente. Os contatos já importados estão salvos."><Textarea aria-label="Linhas rejeitadas" rows={6} value={rejected} onChange={event => setRejected(event.target.value)} /></Field>
+              <Field label="Corrigir linhas rejeitadas (CSV)" hint="Somente estas linhas serão enviadas novamente. Os contatos já importados estão salvos."><Textarea rows={6} value={rejected} onChange={event => setRejected(event.target.value)} /></Field>
               <p>{result.errors.length} linha(s) não importada(s):</p>
               <ul className="m-0 max-h-[200px] overflow-auto pl-5 text-sm text-destructive">
                 {result.errors.map((e) => (

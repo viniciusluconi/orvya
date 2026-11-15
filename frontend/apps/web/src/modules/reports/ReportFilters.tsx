@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Autocomplete, Checkbox, Chip, Field, Select, TextInput, type AcOption } from '@orvya/ui';
 import { ACTIVITY_TYPE_LABEL, ACTIVITY_TYPES, CONTACT_NOTIFICATION_TYPE_LABEL, INSTANCE_LABEL, LAST_MOVEMENT_KIND_LABEL, MONITOR_STATUS_LABEL, CHARGE_BILLING_TYPE_LABEL, CHARGE_GROUP_LABEL } from '@orvya/shared';
 import { api } from '@/lib/api';
+import { ErrorCard } from '@/components/ErrorCard';
 import { suggest, useMembers, useTeams, type SuggestType } from '@/lib/lookups';
 import type { Account, CostCenter } from '@/modules/financial/api';
 import { type Filters, type ReportType } from './config';
@@ -116,7 +117,7 @@ function FinancialFilters({ type, value: f, onChange }: { type: ReportType; valu
       <Field label={type === 'statement' ? 'Conta Efí' : 'Conta de cobrança'} required htmlFor="rp-accountId">
         <Select id="rp-accountId" value={String(f.accountId ?? '')} disabled={accounts.isLoading} options={[{ value: '', label: accounts.isLoading ? 'Carregando contas…' : 'Selecione a conta' }, ...credentialed.map(a => ({ value: a.id, label: a.name }))]} onChange={event => patch('accountId', event.target.value)} />
         {accounts.isSuccess && !credentialed.length && <p className="m-0 text-xs text-muted-foreground">{type === 'statement' ? 'Nenhuma conta Efí habilitada. Configure uma conta no Financeiro.' : 'Nenhuma conta habilitada para cobranças. Configure uma conta no Financeiro.'}</p>}
-        {accounts.isError && <p role="alert" className="m-0 text-sm text-destructive">Não foi possível carregar as contas. <button type="button" className="underline" onClick={() => void accounts.refetch()}>Tentar novamente</button></p>}
+        {accounts.isError && <ErrorCard title="Não foi possível carregar as contas." error={accounts.error} onRetry={() => void accounts.refetch()} />}
       </Field>
       {type === 'charges' ? select('status', 'Situação', [...entries(CHARGE_GROUP_LABEL), { value: 'OTHER', label: 'Outras situações' }]) : select('direction', 'Tipo de movimentação', [{ value: 'IN', label: 'Entradas' }, { value: 'OUT', label: 'Saídas' }])}
     </FilterFields>

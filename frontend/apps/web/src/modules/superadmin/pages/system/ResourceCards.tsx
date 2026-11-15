@@ -1,5 +1,6 @@
 import { useId, useState, type PointerEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { Panel } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { api } from '@/lib/api';
 import type { Resources } from './types';
@@ -56,13 +57,14 @@ export function ResourceCard({ label, value, detail, points, format }: {
   };
   const hovered = hover !== null ? coords[hover] : null;
   return (
-    <div className="@container min-w-0 rounded-lg border border-border bg-background px-5 py-4">
+    // Superfície compartilhada dos cartões (Panel) e o valor em font-heading, como nos indicadores (Kpi).
+    <Panel className="@container min-w-0 px-5 py-4">
       <div className="flex items-baseline justify-between gap-2">
         <p className="m-0 truncate text-sm text-muted-foreground">{label}</p>
         {hovered && <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{clock(hovered.t)} · {isPercent ? `${num(hovered.v)}%` : format(hovered.v)}</span>}
       </div>
       <div className="mt-1 flex items-end justify-between gap-3">
-        <p className={cn('m-0 shrink-0 text-2xl font-semibold tabular-nums', tone)}>{display.n}<span className="ml-0.5 text-sm font-normal">{display.unit}</span></p>
+        <p className={cn('m-0 shrink-0 font-heading text-2xl font-semibold tabular-nums', tone)}>{display.n}<span className="ml-0.5 font-sans text-sm font-normal">{display.unit}</span></p>
         <div className={cn('relative h-10 min-w-0 flex-1', tone)}>
           {line && (
             <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-full w-full overflow-visible" role="img" aria-label={`Histórico de ${label.toLowerCase()}`} onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
@@ -80,7 +82,7 @@ export function ResourceCard({ label, value, detail, points, format }: {
         </div>
       </div>
       {detail && <p className="m-0 mt-1 truncate text-xs text-muted-foreground" title={detail}>{detail}</p>}
-    </div>
+    </Panel>
   );
 }
 

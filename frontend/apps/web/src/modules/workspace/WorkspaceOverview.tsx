@@ -28,7 +28,8 @@ interface Metric {
 
 /** Linha de uma métrica: número com o rótulo e chevron; a descrição fica na dica. */
 function MetricCard({ label, description, value, to, alert, dangerHover, loading }: Metric & { loading?: boolean }) {
-  const hoverColor = dangerHover ? 'group-hover/metric:text-destructive' : 'group-hover/metric:text-black dark:group-hover/metric:text-white';
+  // Cores só pelos tokens do tema: o texto em destaque é o `foreground` (Marinho no claro, branco no escuro).
+  const hoverColor = dangerHover ? 'group-hover/metric:text-destructive' : 'group-hover/metric:text-foreground';
   const body = (
     <>
       <span className="flex min-w-0 flex-1 items-baseline gap-2">
@@ -40,7 +41,7 @@ function MetricCard({ label, description, value, to, alert, dangerHover, loading
   );
   // Linhas sem divisórias; o hover destaca apenas o número, o texto e o ícone.
   const className = 'group/metric flex h-8 min-h-9 min-w-0 items-center gap-3 rounded-control-md py-2 pr-1 text-left no-underline';
-  return to && !loading ? <Link to={to} title={description} className={cn(className, rowLink, dangerHover ? 'hover:text-destructive' : 'hover:text-black dark:hover:text-white')}>{body}</Link> : <div className={className} title={description}>{body}</div>;
+  return to && !loading ? <Link to={to} title={description} className={cn(className, rowLink, dangerHover ? 'hover:text-destructive' : 'hover:text-foreground')}>{body}</Link> : <div className={className} title={description}>{body}</div>;
 }
 
 const rowLink = 'outline-none focus-visible:ring-2 focus-visible:ring-ring';
@@ -49,7 +50,7 @@ const rowLink = 'outline-none focus-visible:ring-2 focus-visible:ring-ring';
 function SummaryBlock({ title, help, children }: { title: string; help: string; children: ReactNode }) {
   return (
     <Panel as="section" className="relative flex min-w-0 flex-col p-3" aria-label={title}>
-      <h2 className="m-0 truncate pr-7 text-sm font-semibold text-black dark:text-foreground">{title}</h2>
+      <h2 className="m-0 truncate pr-7 font-heading text-sm font-semibold text-foreground">{title}</h2>
       <IconButton label={help} variant="ghost" size="icon-xs" className="absolute top-2.5 right-2.5 text-muted-foreground hover:bg-transparent dark:hover:bg-transparent"><Icon name="info" /></IconButton>
       <div className="flex flex-col">{children}</div>
     </Panel>

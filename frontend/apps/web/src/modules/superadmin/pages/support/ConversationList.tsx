@@ -1,4 +1,4 @@
-import { Avatar, Badge, Button, EmptyState, Icon, IconButton, SearchBox, Spinner } from '@orvya/ui';
+import { Avatar, Badge, Button, EmptyState, ErrorState, Icon, IconButton, SearchBox, Spinner } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { assistantState } from './AssistantDrawer';
 import { outreachState } from './OutreachDrawer';
@@ -42,7 +42,7 @@ export function ConversationList({ rows, more, loading, fetching, failed, q, ope
   return (
     <>
       <div className="flex items-center gap-1 px-4 pt-3">
-        <h2 className="m-0 flex-1 text-base font-semibold">Conversas</h2>
+        <h2 className="m-0 flex-1 font-heading text-base font-semibold">Conversas</h2>
         {canReply && <IconButton label="Nova conversa" title="Nova conversa" disabled={!ready} onClick={onNew}><Icon name="add_comment" aria-hidden /></IconButton>}
         <IconButton label="Respostas rápidas" title="Respostas rápidas" onClick={onReplies}><Icon name="bolt" aria-hidden /></IconButton>
         <IconButton label="Ajustes do atendimento" title="Ajustes do atendimento" onClick={onSettings}><Icon name="settings" aria-hidden /></IconButton>
@@ -68,7 +68,7 @@ export function ConversationList({ rows, more, loading, fetching, failed, q, ope
       <div className="px-4 pt-3 pb-2">
         <SearchBox value={q} onCommit={onSearch} inputLabel="Buscar conversas" placeholder="Nome, celular, e-mail ou escritório" className="w-full" />
       </div>
-      {loading ? <Spinner label="Carregando as conversas..." /> : (
+      {loading ? <Spinner label="Carregando as conversas…" /> : (
         <ul className="m-0 min-h-0 flex-1 list-none overflow-y-auto p-0 px-2 pb-2" aria-label="Conversas" aria-busy={fetching}>
           {rows.map((c) => {
             const badge = modeBadge(c, me, !!assistant?.active);
@@ -92,7 +92,7 @@ export function ConversationList({ rows, more, loading, fetching, failed, q, ope
                       <span className="truncate text-sm text-muted-foreground">{c.preview || c.phone || 'Sem mensagens'}</span>
                       {c.unread > 0
                         ? <span className="ml-auto flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-success-soft px-1.5 text-xs font-semibold text-success-soft-foreground" aria-label={`${c.unread} não ${c.unread === 1 ? 'lida' : 'lidas'}`}>{c.unread > 99 ? '99+' : c.unread}</span>
-                        : opening === c.id && <span className="ml-auto text-xs text-muted-foreground">Abrindo...</span>}
+                        : opening === c.id && <span className="ml-auto text-xs text-muted-foreground">Abrindo…</span>}
                     </span>
                     {c.hasInbound && (
                       <span className="mt-1 flex items-center gap-1.5">
@@ -111,12 +111,17 @@ export function ConversationList({ rows, more, loading, fetching, failed, q, ope
       )}
       {!loading && !rows.length && (
         <div className="flex flex-1 items-start justify-center px-4">
-          <EmptyState
-            compact
-            illustration={failed ? 'error' : q ? 'search' : 'consultations'}
-            title={failed ? 'Não foi possível carregar as conversas' : q ? 'Nenhuma conversa encontrada' : 'Nenhuma conversa ainda'}
-            description={failed ? 'A lista tenta de novo sozinha em alguns segundos.' : q ? 'Confira o nome, o celular ou o e-mail.' : ready ? 'Quando alguém escrever para o WhatsApp do Orvya, a conversa aparece aqui.' : 'Conecte o WhatsApp em Integrações para receber e responder as mensagens.'}
-          />
+          {/* Falha de carregamento no estado de erro único (a lista tenta de novo sozinha); vazio no EmptyState. */}
+          {failed ? (
+            <ErrorState title="Não foi possível carregar as conversas." description="A lista tenta de novo sozinha em alguns segundos." />
+          ) : (
+            <EmptyState
+              compact
+              illustration={q ? 'search' : 'consultations'}
+              title={q ? 'Nenhuma conversa encontrada' : 'Nenhuma conversa ainda'}
+              description={q ? 'Confira o nome, o celular ou o e-mail.' : ready ? 'Quando alguém escrever para o WhatsApp do Orvya, a conversa aparece aqui.' : 'Conecte o WhatsApp em Integrações para receber e responder as mensagens.'}
+            />
+          )}
         </div>
       )}
     </>

@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { Button, Field, Icon, Modal, Textarea, type IconName } from '@orvya/ui';
+import { Button, Dropdown, Field, Icon, IconButton, Modal, Textarea, type IconName } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { bytes } from '@/lib/format';
 import { EmojiPicker } from './EmojiPicker';
@@ -42,7 +42,6 @@ export function classify(file: File, media: Record<MediaType, MediaRule>): Media
 export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Composer({ conversationId, busy, replies, media, firstName, maxText, onSend, onMedia, onTemplate, onReplies, onTyping }, ref) {
   const [text, setText] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
-  const [menuOpen, setMenuOpen] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const [highlighted, setHighlighted] = useState(0);
@@ -52,7 +51,6 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   const [mediaError, setMediaError] = useState<string | null>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
-  const menu = useRef<HTMLDivElement>(null);
   const typedAt = useRef(0);
 
   const focus = () => textarea.current?.focus();
@@ -85,32 +83,11 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   useEffect(() => {
     setText('');
     setProblem(null);
-    setMenuOpen(false);
     setEmojiOpen(false);
     release();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conversationId]);
   useEffect(() => () => release(), []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Menu do "+": fecha ao clicar fora e com Esc.
-  useEffect(() => {
-    if (!menuOpen) return;
-    const onDoc = (e: MouseEvent) => {
-      const target = e.target as HTMLElement;
-      if (!menu.current?.contains(target) && !target.closest('[data-attach-toggle]')) setMenuOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      e.stopPropagation();
-      setMenuOpen(false);
-    };
-    document.addEventListener('mousedown', onDoc);
-    window.addEventListener('keydown', onKey, true);
-    return () => {
-      document.removeEventListener('mousedown', onDoc);
-      window.removeEventListener('keydown', onKey, true);
-    };
-  }, [menuOpen]);
 
   const slash = /^\/(\S*)$/.exec(text)?.[1];
   const suggestions = useMemo(() => (slash === undefined || dismissed ? [] : replies.filter((r) => r.shortcut.includes(slash.toLowerCase())).slice(0, 8)), [slash, dismissed, replies]);
@@ -174,7 +151,6 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     });
   };
   const choose = (kinds: MediaType[]) => {
-    setMenuOpen(false);
     setAccept(kinds.map((k) => media[k].accept).join(','));
     requestAnimationFrame(() => picker.current?.click());
   };
@@ -195,22 +171,12 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     { key: 'document', label: 'Documento', run: () => choose(['document']) },
     { key: 'media', label: 'Fotos e vídeos', run: () => choose(['image', 'video']) },
     { key: 'audio', label: 'Áudio', run: () => choose(['audio']) },
-    { key: 'template', label: 'Modelo de mensagem', run: () => { setMenuOpen(false); onTemplate(); } },
-    { key: 'replies', label: 'Respostas rápidas', hint: '/', run: () => { setMenuOpen(false); onReplies(); } },
+    { key: 'template', label: 'Modelo de mensagem', run: onTemplate },
+    { key: 'replies', label: 'Respostas rápidas', hint: '/', run: onReplies },
   ];
 
   return (
     <form className="relative" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-      {menuOpen && (
-        <div ref={menu} role="menu" aria-label="Anexar" className="absolute bottom-full left-0 z-20 mb-2 w-64 overflow-hidden rounded-md border border-border bg-popover py-1.5 text-popover-foreground shadow-lg">
-          {MENU.map((m) => (
-            <button key={m.label} type="button" role="menuitem" onClick={m.run} className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm hover:bg-muted">
-              <Icon name={MENU_ICON[m.key]} size="md" aria-hidden />{m.label}
-              {m.hint && <kbd title="Digite / na caixa de mensagem" className="ml-auto rounded-sm border border-border px-1.5 font-sans text-xs text-muted-foreground">{m.hint}</kbd>}
-            </button>
-          ))}
-        </div>
-      )}
       {emojiOpen && <EmojiPicker className="absolute bottom-full left-0 z-20 mb-2" onPick={insert} onClose={() => setEmojiOpen(false)} />}
       {suggestions.length > 0 && (
         // O foco fica na caixa de mensagem (setas, Enter e Tab escolhem); a opção destacada vai em aria-activedescendant.
@@ -237,16 +203,24 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
           não tem contorno próprio: o outline-none é importante porque o contorno global de :focus-visible fica fora das
           camadas do Tailwind e venceria, desenhando um quadrado dentro da caixa arredondada. */}
       <div className={cn('flex items-end gap-1 rounded-[24px] border bg-card px-2 py-1.5 shadow-sm', problem ? 'border-destructive' : 'border-transparent')}>
-        <button type="button" data-attach-toggle aria-label="Anexar" title="Anexar" aria-expanded={menuOpen}
-          onClick={() => { setMenuOpen((v) => !v); setEmojiOpen(false); }}
-          className={cn('flex size-9 shrink-0 items-center justify-center rounded-full text-foreground transition-transform duration-150 hover:bg-muted', menuOpen && 'rotate-45 bg-muted')}>
-          <Icon name="add" size="lg" aria-hidden />
-        </button>
-        <button type="button" data-emoji-toggle aria-label="Emojis" title="Emojis" aria-expanded={emojiOpen}
-          onClick={() => { setEmojiOpen((v) => !v); setMenuOpen(false); }}
-          className={cn('flex size-9 shrink-0 items-center justify-center rounded-full text-foreground hover:bg-muted', emojiOpen && 'bg-muted')}>
-          <Icon name="mood" size="lg" aria-hidden />
-        </button>
+        {/* Menu "Anexar" do design system (Dropdown): setas, Home/End, Esc devolve o foco ao "+", que gira aberto. */}
+        <Dropdown
+          items={MENU.map((m) => ({
+            icon: <Icon name={MENU_ICON[m.key]} aria-hidden />,
+            label: m.hint
+              ? <>{m.label}<kbd title="Digite / na caixa de mensagem" className="ml-auto rounded-sm border border-border px-1.5 font-sans text-xs text-muted-foreground">{m.hint}</kbd></>
+              : m.label,
+            onClick: m.run,
+          }))}
+          trigger={({ onClick, ...props }) => (
+            <IconButton label="Anexar" className="transition-transform duration-150 aria-expanded:rotate-45 motion-reduce:transition-none" onClick={() => { setEmojiOpen(false); onClick(); }} {...props}>
+              <Icon name="add" />
+            </IconButton>
+          )}
+        />
+        <IconButton label="Emojis" data-emoji-toggle aria-expanded={emojiOpen} onClick={() => setEmojiOpen((v) => !v)}>
+          <Icon name="mood" />
+        </IconButton>
         <textarea
           ref={textarea}
           value={text}
@@ -264,10 +238,10 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
           onPaste={(e) => { const file = e.clipboardData?.files?.[0]; if (!file) return; e.preventDefault(); attach(file); }}
           className="max-h-36 min-h-9 min-w-0 flex-1 resize-none border-0 bg-transparent px-2 py-2 text-sm leading-5 text-foreground outline-none! [field-sizing:content] placeholder:text-muted-foreground"
         />
-        <button type="submit" aria-label="Enviar" disabled={!text.trim() || busy === 'send'}
-          className={cn('flex size-9 shrink-0 items-center justify-center rounded-full transition-colors', text.trim() ? 'bg-button-primary text-primary-foreground hover:bg-button-primary-hover' : 'text-muted-foreground')}>
-          {busy === 'send' ? <Icon name="progress_activity" size="md" className="animate-spin" aria-label="Enviando" /> : <Icon name="send" size="md" aria-hidden />}
-        </button>
+        {/* Enviar: botão só de ícone, primário (redondo) quando há texto; enquanto envia, o carregamento do Button. */}
+        <IconButton type="submit" label="Enviar" variant={text.trim() ? 'default' : 'ghost'} className="rounded-full" loading={busy === 'send'} disabled={!text.trim()}>
+          {busy === 'send' ? null : <Icon name="send" />}
+        </IconButton>
       </div>
       {problem && <p id="support-composer-problem" role="alert" className="m-0 mt-1.5 px-3 text-xs text-destructive">{problem}</p>}
 

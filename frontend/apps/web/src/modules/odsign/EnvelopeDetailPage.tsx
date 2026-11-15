@@ -332,14 +332,14 @@ export default function EnvelopeDetailPage() {
             <section aria-label="Documentos" className="flex flex-col gap-3">
               <h2 className="m-0 font-heading text-lg font-semibold">Documentos</h2>
               {e.status === 'completed' && connected ? (
-                <ul className="m-0 flex list-none flex-col divide-y divide-border rounded-xl border border-border p-0">
+                <ul className="m-0 flex list-none flex-col divide-y divide-border rounded-lg border border-border p-0">
                   {DOWNLOADS.filter((d) => d.kind !== 'certificate' || e.hasCertificate || e.proofs.package).map((d) => (
                     <li key={d.kind} className="flex gap-3 p-3">
                       <Icon name="download" size="md" className="mt-0.5 text-muted-foreground" aria-hidden />
                       <span className="flex min-w-0 flex-col gap-0.5 text-sm">
-                        <button type="button" className="cursor-pointer self-start bg-transparent p-0 text-left text-primary-text hover:underline" onClick={() => void toast.promise(downloadEnvelopeFile(e.id, d.kind, `${e.subject}${d.suffix}`), { loading: 'Baixando do ODSign…', success: `${d.label} baixado.` }).catch(() => undefined)}>
+                        <Button variant="link" size="inline" className="self-start" onClick={() => void toast.promise(downloadEnvelopeFile(e.id, d.kind, `${e.subject}${d.suffix}`), { loading: 'Baixando do ODSign…', success: `${d.label} baixado.` }).catch(() => undefined)}>
                           {d.label}
-                        </button>
+                        </Button>
                         {(d.kind === 'signed' || d.kind === 'original') && <span className="flex items-center gap-1 text-xs font-medium"><FileTypeIcon fileName={docName} size="xs" />{docName}</span>}
                         <span className="text-xs text-muted-foreground">{d.hint}</span>
                       </span>
@@ -347,7 +347,7 @@ export default function EnvelopeDetailPage() {
                   ))}
                 </ul>
               ) : (
-                <div className="flex flex-col gap-2 rounded-xl border border-border p-3 text-sm">
+                <div className="flex flex-col gap-2 rounded-lg border border-border p-3 text-sm">
                   {e.documents.map((d, i) => (
                     <span key={d.id ?? i} className="flex items-center gap-2">
                       <FileTypeIcon fileName={d.name} size="sm" />

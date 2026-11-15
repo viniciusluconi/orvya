@@ -26,7 +26,7 @@ it('envia todas as opções do aviso e atualiza a prévia antes de salvar', asyn
   vi.spyOn(api, 'get').mockResolvedValue([]);
   const post = vi.spyOn(api, 'post').mockResolvedValue({ id: 'new-notice' });
   renderPanel();
-  expect(await screen.findByText('Nenhum aviso cadastrado.')).toBeTruthy();
+  expect(await screen.findByText('Nenhum aviso cadastrado')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Novo aviso' }));
   fireEvent.change(screen.getByLabelText(/Texto do aviso/), { target: { value: 'Novidades disponíveis' } });
   fireEvent.change(screen.getByLabelText('Tamanho da fonte'), { target: { value: '18' } });

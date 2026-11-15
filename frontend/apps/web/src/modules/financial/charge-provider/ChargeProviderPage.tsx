@@ -14,6 +14,7 @@ import { api, ApiError, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { dateTime } from '@/lib/format';
 import { applyApiErrors, onInvalid } from '@/lib/forms';
+import { ErrorCard } from '@/components/ErrorCard';
 import { EfiCertificateCard } from './EfiCertificateCard';
 
 // Credenciamento do provedor de cobrança da conta financeira: Asaas (chave de API, webhook da conta) ou
@@ -200,9 +201,7 @@ export function ChargeProviderSettings({ accountId: id, embedded = false }: { ac
     return (
       <>
         {!embedded && <PageHeader title="Credenciamento de cobranças" />}
-        <Banner tone="danger" title="Não foi possível carregar a conta." action={<Button size="sm" onClick={() => q.refetch()}>Tentar novamente</Button>}>
-          {errorMessage(q.error)}
-        </Banner>
+        <ErrorCard title="Não foi possível carregar a conta." error={q.error} onRetry={() => void q.refetch()} />
       </>
     );
 

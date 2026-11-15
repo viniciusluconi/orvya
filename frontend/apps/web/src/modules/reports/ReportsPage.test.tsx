@@ -202,5 +202,5 @@ it('não envia filtros ocultos da listagem no relatório completo de um processo
 
 /** A pesquisa fica sempre visível, no mesmo campo de busca da Agenda. */
 function reportSearch() {
-  return screen.getByRole('textbox', { name: 'Pesquisar' });
+  return screen.getByRole('searchbox', { name: 'Pesquisar' });
 }

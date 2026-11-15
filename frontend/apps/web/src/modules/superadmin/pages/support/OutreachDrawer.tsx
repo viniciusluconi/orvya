@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Badge, Banner, Button, DescriptionList, Field, FormModal, Icon, Select, Spinner, Switch, TextInput, useConfirm, useToast, type BadgeTone } from '@orvya/ui';
 import { ApiError, api, errorMessage } from '@/lib/api';
+import { ErrorCard } from '@/components/ErrorCard';
 import { integrationPath } from '../../paths';
 import type { OutreachJourney, OutreachSend, OutreachSendStatus, OutreachView } from './types';
 import { WaPreview } from './wa';
@@ -169,7 +170,7 @@ export function OutreachDrawer({ canEdit, onClose, onOpenConversation }: { canEd
   return (
     <FormModal open placement="drawer" size="medium" onClose={onClose} title="Mensagens automáticas" confirmLabel="Salvar" loading={saving} disabled={!canEdit || !form} onConfirm={() => void save()}>
       {view.isLoading && <Spinner />}
-      {view.isError && <Banner tone="danger">{errorMessage(view.error)}</Banner>}
+      {view.isError && <ErrorCard title="Não foi possível carregar as mensagens automáticas." error={view.error} onRetry={() => void view.refetch()} />}
       {v && form && status && (
         <div className="flex flex-col gap-6">
           {status.enabled && status.issues.length > 0 && (
@@ -246,7 +247,7 @@ export function OutreachDrawer({ canEdit, onClose, onOpenConversation }: { canEd
           <section aria-labelledby="outreach-sends" className="flex flex-col gap-3">
             <h3 id="outreach-sends" className="m-0 text-sm font-semibold">Últimos envios</h3>
             {sends.isLoading && <Spinner />}
-            {sends.isError && <Banner tone="danger">{errorMessage(sends.error)}</Banner>}
+            {sends.isError && <ErrorCard title="Não foi possível carregar os últimos envios." error={sends.error} onRetry={() => void sends.refetch()} />}
             {sends.data && !sends.data.sends.length && <p className="m-0 text-sm text-muted-foreground">Nenhuma mensagem automática enviada ainda.</p>}
             {sends.data && sends.data.sends.length > 0 && (
               <ul className="m-0 flex list-none flex-col divide-y divide-border p-0" aria-label="Últimos envios">

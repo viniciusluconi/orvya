@@ -58,7 +58,7 @@ export default function PortalMattersPage() {
       {q.isLoading ? (
         <Skeleton count={3} height={72} />
       ) : q.isError ? (
-        <ErrorCard title="Não foi possível carregar seus processos" error={q.error} onRetry={() => q.refetch()} />
+        <ErrorCard title="Não foi possível carregar seus processos." error={q.error} onRetry={() => q.refetch()} />
       ) : !q.data?.length ? (
         <EmptyState illustration="matters" title="Nenhum processo disponível" description="Quando o escritório vincular processos ao seu cadastro, eles aparecerão aqui." />
       ) : (

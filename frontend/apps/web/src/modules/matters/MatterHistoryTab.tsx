@@ -18,6 +18,7 @@ import {
   Select,
   Skeleton,
   TableCount,
+  type BadgeTone,
   type MenuItem,
 } from '@orvya/ui';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@orvya/ui/shadcn/table';
@@ -67,16 +68,17 @@ export function parseMovement(html: string) {
  * Destaque por tipo, com regra fixa sobre o nome do movimento (como o filtro "De decisão" do eproc e os
  * realces do Projudi): audiências, intimações e prazos, e decisões. O complemento não entra na regra.
  */
-const MOVEMENT_KINDS: { label: string; test: RegExp; skip?: RegExp; className: string }[] = [
-  { label: 'Audiência', test: /AUDIENCIA/, className: 'bg-violet-500/15 text-violet-700 dark:text-violet-300' },
-  { label: 'Intimação', test: /INTIMA|CITACAO|CITAD|NOTIFICA/, className: 'bg-amber-500/15 text-amber-800 dark:text-amber-300' },
-  { label: 'Prazo', test: /PRAZO/, className: 'bg-amber-500/15 text-amber-800 dark:text-amber-300' },
+/** Selo de cada tipo, no Badge do design system: o que corre prazo em âmbar, decisões em azul e audiências em cinza. */
+const MOVEMENT_KINDS: { label: string; test: RegExp; skip?: RegExp; tone: BadgeTone }[] = [
+  { label: 'Audiência', test: /AUDIENCIA/, tone: 'neutral' },
+  { label: 'Intimação', test: /INTIMA|CITACAO|CITAD|NOTIFICA/, tone: 'warning' },
+  { label: 'Prazo', test: /PRAZO/, tone: 'warning' },
   {
     label: 'Decisão',
     test: /SENTENCA|DECISAO|DESPACHO|ACORDAO|JULGAD|LIMINAR|TUTELA|HOMOLOG/,
     // "Conclusos para despacho", "remetidos para sentença": os autos só foram ao juiz.
     skip: /CONCLUS|REMETID|REMESSA|AGUARD/,
-    className: 'bg-primary/10 text-primary-text',
+    tone: 'info',
   },
 ];
 export function movementKind(title: string) {
@@ -177,11 +179,7 @@ function MovementText({
     <>
       {parsed.title && (
         <p className="m-0 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm font-semibold">
-          {kind && (
-            <span className={cn('rounded px-1.5 py-px text-[11px] font-normal uppercase', kind.className)}>
-              {kind.label}
-            </span>
-          )}
+          {kind && <Badge tone={kind.tone}>{kind.label}</Badge>}
           <span className="min-w-0">
             <Highlight text={parsed.title} term={term} />
           </span>

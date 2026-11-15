@@ -1,12 +1,12 @@
 import { BulkTable as Table } from '@/components/BulkTable';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Card, ColorInput, Disclosure, EmptyState, Field, FormModal, Icon, IconButton, Select, Skeleton, Switch, TextInput, Textarea, useToast, type Column, COLUMN_WIDTH } from '@orvya/ui';
+import { Badge, Card, ColorInput, Disclosure, EmptyState, Field, FormModal, Icon, IconButton, Select, Skeleton, Switch, TextInput, Textarea, useToast, type Column, COLUMN_WIDTH } from '@orvya/ui';
 import { NOTICE_DEFAULTS, NOTICE_ICONS, noticeInputSchema, type NoticeInput, type PlatformNotice } from '@orvya/shared';
 import { NoticeBanner } from '@/components/GlobalNoticeBanner';
 import { api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
-import { ErrorCard, StatusBadge, useSaPerms } from '../../ui';
+import { ErrorCard, useSaPerms } from '../../ui';
 import { localDateTime } from '../../format';
 
 import { AddButton } from '@/components/AddButton';
@@ -33,7 +33,7 @@ export function NoticesPanel() {
   });
   const columns: Column<PlatformNotice>[] = [
     { key: 'text', header: 'Aviso', render: item => <span className="block max-w-lg whitespace-normal break-words">{item.text}</span> },
-    { key: 'status', header: 'Situação', width: COLUMN_WIDTH.status, render: item => !item.enabled ? <StatusBadge kind="generic" status="DISABLED" label="Desativado" /> : Date.parse(item.expiresAt) <= Date.now() ? <StatusBadge kind="generic" status="DELETED" label="Expirado" /> : <StatusBadge kind="generic" status="ACTIVE" label="Ativo" /> },
+    { key: 'status', header: 'Situação', width: COLUMN_WIDTH.status, render: item => !item.enabled ? <Badge tone="danger">Desativado</Badge> : Date.parse(item.expiresAt) <= Date.now() ? <Badge tone="neutral">Expirado</Badge> : <Badge tone="success">Ativo</Badge> },
     { key: 'expiresAt', header: 'Válido até', width: COLUMN_WIDTH.date, render: item => dateTime(item.expiresAt) },
     { key: 'dismissible', header: 'Pode fechar', width: COLUMN_WIDTH.short, render: item => item.dismissible ? 'Sim' : 'Não' },
     { key: 'hasButton', header: 'Botão', width: COLUMN_WIDTH.short, render: item => item.hasButton ? item.buttonText : 'Sem botão' },
@@ -45,7 +45,7 @@ export function NoticesPanel() {
         {perms.canWrite && <AddButton label="Novo aviso" onClick={() => setEditing('new')} />}
       </div>
       {q.isError ? <ErrorCard error={q.error} onRetry={q.refetch} /> : !q.data ? <Card><Skeleton count={4} /></Card> : !q.data.length ? (
-        <Card><EmptyState compact illustration="inbox" title="Nenhum aviso cadastrado." description="Adicione um aviso para comunicar novidades, prazos e manutenções aos usuários." /></Card>
+        <Card><EmptyState compact illustration="inbox" title="Nenhum aviso cadastrado" description="Adicione um aviso para comunicar novidades, prazos e manutenções aos usuários." /></Card>
       ) : (
         <Table
           caption="Avisos da plataforma"

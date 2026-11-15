@@ -104,7 +104,7 @@ export function UsersTab({ stats }: { stats?: AccountsStats }) {
     <>
       <Toolbar>
         <FilterButton title="Filtros dos usuários" groups={filterGroups} value={list.filters} onApply={(next) => { setSelected([]); list.setFilter(next); }} />
-        <SearchBox type="search" autoComplete="off" inputLabel="Nome ou e-mail" placeholder="Nome ou e-mail" value={list.filters.q} minLength={2} onCommit={(value) => { setSelected([]); list.setFilter({ q: value }); }} />
+        <SearchBox autoComplete="off" inputLabel="Nome ou e-mail" placeholder="Nome ou e-mail" value={list.filters.q} minLength={2} onCommit={(value) => { setSelected([]); list.setFilter({ q: value }); }} />
         {list.hasFilters && <Button variant="link" size="sm" onClick={() => { setSelected([]); list.clear(); }}>Limpar filtros</Button>}
         <div className="ml-auto"><CsvButton path="/superadmin/users/export.csv" query={query} name="usuarios" /></div>
       </Toolbar>
@@ -133,7 +133,7 @@ export function UsersTab({ stats }: { stats?: AccountsStats }) {
         rowMenu={menu}
         rowMenuLabel={(row) => `Ações para ${row.name}`}
         empty={list.hasFilters
-          ? <EmptyState compact illustration="filter" title="Nenhum usuário encontrado" description="Ajuste a busca ou os filtros." />
+          ? <EmptyState compact illustration="filter" title="Nenhum usuário encontrado" description="Verifique os filtros selecionados." />
           : <EmptyState compact illustration="team" title="Nenhum usuário cadastrado" description="As pessoas aparecem aqui quando são convidadas para um escritório." action={<Link to={accountsPath('offices')}>Ver escritórios</Link>} />}
       />
       {q.data && <Pagination page={q.data.page} pageSize={q.data.pageSize} total={q.data.total} onPage={list.setPage} onPageSize={list.setPageSize} />}

@@ -134,7 +134,7 @@ function InvoiceForm({ accountId, charge, view, onClose, onSaved, review }: { ac
             <DateInput value={effectiveDate} onChange={(v) => (clear('effectiveDate'), setEffectiveDate(v))} invalid={!!errors.effectiveDate} aria-label="Data de emissão" />
           </Field>
         </FormRow>
-        <h3 className="mt-2 mb-0 text-base font-semibold">Impostos</h3>
+        <h3 className="mt-2 mb-0 font-heading text-base font-semibold">Impostos</h3>
         <Checkbox checked={retainIss} onCheckedChange={(v) => setRetainIss(v === true)} label="Reter ISS (o tomador recolhe o imposto)" />
         <FormRow cols={3}>
           {TAXES.map(([k, label]) => (

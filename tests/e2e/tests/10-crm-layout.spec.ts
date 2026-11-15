@@ -13,7 +13,7 @@ test('CRM: filtros, navegação entre quadros e layout responsivo', async ({ pag
   await expect(tabs).toBeVisible();
   const search = (await openPageSearch(page, 'Pesquisar cartões'));
   await search.fill('crm-sem-resultados-xyz');
-  await expect(page.getByText('Nenhuma atividade com estes filtros.').first()).toBeVisible();
+  await expect(page.getByText('Nenhuma atividade com estes filtros').first()).toBeVisible();
   await page.getByRole('button', { name: 'Limpar filtros', exact: true }).click();
   await expect(search).toHaveValue('');
   if (await tabs.getByRole('tab').count() > 1) {

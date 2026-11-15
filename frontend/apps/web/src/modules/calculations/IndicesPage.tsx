@@ -81,7 +81,7 @@ function EconomicIndexes() {
             ]}
             rows={q.data}
             rowKey={(r) => r.code}
-            empty={<EmptyState compact illustration="chart" title="Nenhum índice carregado." description="Envie a primeira planilha para disponibilizar a correção monetária." />}
+            empty={<EmptyState compact illustration="chart" title="Nenhum índice carregado" description="Envie a primeira planilha para disponibilizar a correção monetária." />}
           />
         )}
         {perms.canWrite && (
@@ -192,7 +192,7 @@ export default function IndicesPage() {
                   Atualizar
                 </Button>
               ) : null)}
-              empty={<EmptyState compact illustration="chart" title="Nenhuma série cadastrada." />}
+              empty={<EmptyState compact illustration="chart" title="Nenhuma série cadastrada" />}
             />
           )}
         </Card>
@@ -236,7 +236,7 @@ export default function IndicesPage() {
             <div className="px-5"><ErrorCard error={jobs.error} onRetry={() => jobs.refetch()} /></div>
           ) : (
             <>
-              <Table caption="Histórico de sincronizações" columns={history} rows={jobs.data?.items ?? []} rowKey={(j) => j.id} loading={jobs.isPending} empty={<EmptyState compact illustration="history" title="Nenhuma sincronização registrada." />} />
+              <Table caption="Histórico de sincronizações" columns={history} rows={jobs.data?.items ?? []} rowKey={(j) => j.id} loading={jobs.isPending} empty={<EmptyState compact illustration="history" title="Nenhuma sincronização registrada" />} />
               <div className="px-5"><Pagination page={Math.floor(offset / PAGE) + 1} pageSize={PAGE} total={jobs.data?.total ?? 0} onPage={(page) => setOffset((page - 1) * PAGE)} /></div>
             </>
           )}

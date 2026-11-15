@@ -142,7 +142,7 @@ function Runs({ f }: { f: ReturnType<typeof useQueryFilters<typeof DEFAULTS>> })
     placeholderData: keepPreviousData,
     refetchInterval: (qq) => (qq.state.data?.data.some((r) => r.status === 'RUNNING' || r.status === 'QUEUED') ? 3000 : false),
   });
-  const listing = adminListing(q, f, { title: 'Nenhuma conferência executada ainda.', illustration: 'history' });
+  const listing = adminListing(q, f, { title: 'Nenhuma conferência executada ainda', illustration: 'history' });
   return (
     <>
     <Table<Run>
@@ -177,7 +177,7 @@ function Items({ f }: { f: ReturnType<typeof useQueryFilters<typeof DEFAULTS>> }
   const q = useQuery({ queryKey: ['sa', 'recon', 'items', query], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<AdminPage<Item>>('/superadmin/billing/reconciliation/items', query, { signal }), placeholderData: keepPreviousData });
   const [ignore, setIgnore] = useState<Item | null>(null);
   const [note, setNote] = useState('');
-  const listing = adminListing(q, f, { title: 'Nenhuma divergência encontrada.', illustration: 'alerts-ok' });
+  const listing = adminListing(q, f, { title: 'Nenhuma divergência encontrada', illustration: 'alerts-ok' });
   const filters = { status: f.values.status === 'ALL' ? '' : f.values.status, type: f.values.type };
   const resolve = useMutation({
     mutationFn: (p: { id: string; action: 'APPLY_REMOTE' | 'IGNORE'; note?: string }) => api.post(`/superadmin/billing/reconciliation/items/${p.id}/resolve`, { action: p.action, note: p.note ?? null }),

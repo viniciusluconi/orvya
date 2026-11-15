@@ -8,7 +8,7 @@ export class RecoveryBoundary extends Component<{ children: ReactNode; onClose?:
     if (!this.state.failed) return this.props.children;
     return (
       <ErrorState
-        title="Não foi possível abrir esta área"
+        title="Não foi possível abrir esta área."
         description="Recarregue para tentar novamente. O endereço será mantido; alterações não salvas nesta área podem precisar ser refeitas."
         actions={<>
           <Button size="sm" onClick={() => window.location.reload()}>Recarregar aplicativo</Button>

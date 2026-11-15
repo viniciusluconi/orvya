@@ -137,7 +137,7 @@ export function OfficesTab({ stats, onCreate }: { stats?: AccountsStats; onCreat
     <>
       <Toolbar>
         <FilterButton title="Filtros dos escritórios" groups={filterGroups} value={list.filters} onApply={(next) => { setSelected([]); list.setFilter(next); }} />
-        <SearchBox type="search" autoComplete="off" inputLabel="Nome, CPF/CNPJ, identificador ou e-mail" placeholder="Nome, CPF/CNPJ, identificador ou e-mail" value={rest.q} minLength={2} onCommit={(value) => { setSelected([]); list.setFilter({ q: value }); }} />
+        <SearchBox autoComplete="off" inputLabel="Nome, CPF/CNPJ, identificador ou e-mail" placeholder="Nome, CPF/CNPJ, identificador ou e-mail" value={rest.q} minLength={2} onCommit={(value) => { setSelected([]); list.setFilter({ q: value }); }} />
         {list.hasFilters && <Button variant="link" size="sm" onClick={() => { setSelected([]); list.clear(); }}>Limpar filtros</Button>}
         <div className="ml-auto"><CsvButton path="/superadmin/tenants/export.csv" query={query} name="escritorios" /></div>
       </Toolbar>
@@ -168,7 +168,7 @@ export function OfficesTab({ stats, onCreate }: { stats?: AccountsStats; onCreat
         rowMenuLabel={(t) => `Ações para ${t.name}`}
         muted={(t) => !!t.deletedAt}
         empty={list.hasFilters
-          ? <EmptyState compact illustration="filter" title="Nenhum escritório encontrado" description="Ajuste a busca ou os filtros." />
+          ? <EmptyState compact illustration="filter" title="Nenhum escritório encontrado" description="Verifique os filtros selecionados." />
           : <EmptyState compact illustration="empty" title="Nenhum escritório cadastrado" description="Crie o primeiro escritório para começar." action={perms.canWrite ? <Button onClick={onCreate}>Novo escritório</Button> : undefined} />}
       />
       {q.data && <Pagination page={q.data.page} pageSize={q.data.pageSize} total={q.data.total} onPage={list.setPage} onPageSize={list.setPageSize} />}

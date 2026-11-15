@@ -58,7 +58,7 @@ function Listing({ total = 75, rows = OFFICES, error, onRetry, loading, ...props
         isRowSelectable={(o) => !o.deleted}
         getRowLabel={(o) => o.name}
         muted={(o) => !!o.deleted}
-        empty={<EmptyState compact illustration="filter" title="Nenhum escritório encontrado" description="Ajuste a busca ou os filtros." />}
+        empty={<EmptyState compact illustration="filter" title="Nenhum escritório encontrado" description="Verifique os filtros selecionados." />}
         {...props}
       />
       <Pagination page={list.page} pageSize={list.pageSize} total={total} onPage={list.setPage} onPageSize={list.setPageSize} />
@@ -227,7 +227,7 @@ describe('listagens do painel: estados', () => {
   it('mostra o estado vazio próprio no lugar das linhas', () => {
     renderListing('/superadmin/accounts', { rows: [] });
     expect(screen.getByRole('heading', { name: 'Nenhum escritório encontrado' })).toBeTruthy();
-    expect(screen.getByText('Ajuste a busca ou os filtros.')).toBeTruthy();
+    expect(screen.getByText('Verifique os filtros selecionados.')).toBeTruthy();
     // Só o cabeçalho da tabela continua (as colunas não mudam de lugar ao filtrar).
     expect(screen.getAllByRole('row')).toHaveLength(1);
   });

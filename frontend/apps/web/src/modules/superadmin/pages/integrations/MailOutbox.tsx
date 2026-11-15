@@ -1,8 +1,8 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, COLUMN_WIDTH, FilterButton, Pagination, SearchBox, Sub, Table, Toolbar, useToast, type Column, type FilterGroup } from '@orvya/ui';
+import { Badge, Button, COLUMN_WIDTH, FilterButton, Pagination, SearchBox, Sub, Table, Toolbar, useToast, type BadgeTone, type Column, type FilterGroup } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
-import { adminListing, apiQuery, StatusBadge, TenantLink, useQueryFilters, useSaPerms, type AdminPage } from '../../ui';
+import { adminListing, apiQuery, TenantLink, useQueryFilters, useSaPerms, type AdminPage } from '../../ui';
 
 interface MailRow {
   id: string;
@@ -18,12 +18,13 @@ interface MailRow {
 }
 type MailPage = AdminPage<MailRow> & { summary: { failed: number; pending: number } };
 
-const STATUS: Record<string, { label: string; badge: string }> = {
-  FAILED: { label: 'Falhou', badge: 'FAILED' },
-  QUEUED: { label: 'Na fila', badge: 'QUEUED' },
-  SENDING: { label: 'Enviando', badge: 'RUNNING' },
-  SENT: { label: 'Enviado', badge: 'ACTIVE' },
-  CANCELED: { label: 'Cancelado', badge: 'DISABLED' },
+/** Situação do e-mail: rótulo e o tom do Badge (as mesmas cores de antes, sem códigos de status de outras entidades). */
+const STATUS: Record<string, { label: string; tone: BadgeTone }> = {
+  FAILED: { label: 'Falhou', tone: 'danger' },
+  QUEUED: { label: 'Na fila', tone: 'info' },
+  SENDING: { label: 'Enviando', tone: 'info' },
+  SENT: { label: 'Enviado', tone: 'success' },
+  CANCELED: { label: 'Cancelado', tone: 'danger' },
 };
 const FILTERS = { status: '', q: '' };
 const KEEP = ['tab', 'section'] as const;
@@ -57,7 +58,7 @@ export function MailOutbox() {
     { key: 'subject', header: 'Assunto', render: (row) => row.subject || row.template },
     {
       key: 'status', header: 'Situação', width: COLUMN_WIDTH.status,
-      render: (row) => <StatusBadge kind="generic" status={STATUS[row.status]?.badge ?? row.status} label={STATUS[row.status]?.label ?? row.status} />,
+      render: (row) => <Badge tone={STATUS[row.status]?.tone ?? 'neutral'}>{STATUS[row.status]?.label ?? row.status}</Badge>,
     },
     { key: 'detail', header: 'Detalhe', render: (row) => (row.error ? <span className="small text-destructive" title={row.error}>{row.error}</span> : row.sentAt ? <span className="small muted">Enviado em {dateTime(row.sentAt)}</span> : <span className="small muted">—</span>) },
     { key: 'attempts', header: 'Tentativas', width: COLUMN_WIDTH.number, align: 'right', render: (row) => row.attempts },
@@ -66,14 +67,14 @@ export function MailOutbox() {
   // O que pede ação (e-mails com falha, que podem ser reenviados) aparece na própria opção do filtro.
   const counts: Record<string, number | undefined> = { FAILED: summary?.failed };
   const filterGroups: FilterGroup[] = [{ key: 'status', title: 'Situação', allLabel: 'Todas', options: Object.entries(STATUS).map(([value, item]) => ({ value, label: item.label, count: counts[value] })) }];
-  const listing = adminListing(q, f, { title: 'Nenhum e-mail encontrado.', illustration: 'inbox' });
+  const listing = adminListing(q, f, { title: 'Nenhum e-mail encontrado', illustration: 'inbox' });
   // Dentro do cartão "Mensagens enviadas" (sem respiro lateral): a barra e a paginação recuperam o recuo do cartão.
   return (
     <>
       <div className="px-5">
         <Toolbar>
           <FilterButton title="Filtros dos e-mails" groups={filterGroups} value={f.values} onApply={(next) => f.set(next)} />
-          <SearchBox type="search" inputLabel="Buscar por destinatário ou assunto" placeholder="Destinatário ou assunto" value={f.values.q} onCommit={(value) => f.set({ q: value })} />
+          <SearchBox inputLabel="Buscar por destinatário ou assunto" placeholder="Destinatário ou assunto" value={f.values.q} onCommit={(value) => f.set({ q: value })} />
           {f.hasFilters && <Button variant="link" size="sm" onClick={f.clear}>Limpar filtros</Button>}
         </Toolbar>
       </div>

@@ -372,7 +372,7 @@ function Column({ board, col, filters, canAdd, writable, moving, onAdd, onEdit, 
           {items.map((a) => <SortableCard key={a.id} a={a} columnId={col.id} name={name} meId={meId} disabled={!writable || moving || !a.permissions?.canEdit} />)}
         </SortableContext>
         {!q.isLoading && !q.isError && !items.length && (
-          <EmptyState compact hideIllustration title={hasFilters ? 'Nenhuma atividade com estes filtros.' : 'Nenhuma atividade nesta etapa.'} description={writable ? `Arraste um cartão para cá${canAdd ? ' ou adicione uma atividade.' : '.'}` : undefined} />
+          <EmptyState compact hideIllustration title={hasFilters ? 'Nenhuma atividade com estes filtros' : 'Nenhuma atividade nesta etapa'} description={writable ? `Arraste um cartão para cá${canAdd ? ' ou adicione uma atividade.' : '.'}` : undefined} />
         )}
         <Pagination {...pagination} className="justify-center [&>[role=status]]:basis-full [&>[role=status]]:text-center" />
       </div>
@@ -386,7 +386,7 @@ function SortableCard(props: { a: Activity; columnId: string; name: (id: string)
     // O card inteiro arrasta (fora dos controles; o título também arrasta). Pelo teclado: foco no card + Espaço.
     <div ref={setNodeRef} {...(!props.disabled ? { ...attributes, role: 'group', 'aria-roledescription': 'cartão arrastável' } : {})} aria-label={!props.disabled ? `Mover atividade ${props.a.title}` : undefined}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={cn('rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring/30', isDragging && 'rounded-md opacity-40 outline-2 outline-dashed outline-[var(--input)]')}
+      className={cn('rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring/30', isDragging && 'rounded-md opacity-40 outline-2 outline-dashed outline-[var(--input)]')}
       onPointerDown={(event) => {
         const control = (event.target as Element).closest('button, a, input');
         if (!control || control.hasAttribute('data-card-title')) listeners?.onPointerDown?.(event);

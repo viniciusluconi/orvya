@@ -100,7 +100,7 @@ export function PlansTab({ onOpen, preview, onPreviewClose }: { onOpen: (id: str
           value={{ situation: SITUATIONS.find(({ filter }) => filter.active === f.values.active && (filter.public ?? '') === f.values.public)?.value ?? '' }}
           onApply={(next) => f.set(SITUATIONS.find((option) => option.value === next.situation)?.filter ?? { active: null, public: null })}
         />
-        <SearchBox type="search" inputLabel="Buscar plano" value={f.values.q} onCommit={(value) => f.set({ q: value })} />
+        <SearchBox inputLabel="Buscar plano" value={f.values.q} onCommit={(value) => f.set({ q: value })} />
         {f.hasFilters && <Button variant="link" size="sm" onClick={f.clear}>Limpar filtros</Button>}
         {perms.canBilling && f.hasFilters && <span className="text-sm text-muted-foreground">Limpe os filtros para reordenar.</span>}
       </Toolbar>
@@ -112,9 +112,9 @@ export function PlansTab({ onOpen, preview, onPreviewClose }: { onOpen: (id: str
         </Card>
       ) : rows.length === 0 ? (
         f.hasFilters ? (
-          <EmptyState illustration="filter" title="Nenhum resultado para os filtros aplicados." action={<Button variant="outline" onClick={f.clear}>Limpar filtros</Button>} />
+          <EmptyState illustration="filter" title="Nenhum plano encontrado" description="Verifique os filtros selecionados." action={<Button variant="outline" onClick={f.clear}>Limpar filtros</Button>} />
         ) : (
-          <EmptyState illustration="plans" title="Nenhum plano cadastrado." action={perms.canBilling ? <AddButton label="Novo plano" onClick={() => onOpen('new')} /> : undefined} />
+          <EmptyState illustration="plans" title="Nenhum plano cadastrado" action={perms.canBilling ? <AddButton label="Novo plano" onClick={() => onOpen('new')} /> : undefined} />
         )
       ) : (
         <SurfaceCard className="overflow-x-auto">

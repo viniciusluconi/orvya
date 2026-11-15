@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Banner, DescriptionList, Field, FormModal, Select, Spinner, Switch, TextInput, Textarea, useConfirm, useToast } from '@orvya/ui';
 import { ApiError, api, errorMessage } from '@/lib/api';
+import { ErrorCard } from '@/components/ErrorCard';
 import type { AssistantEffort, AssistantView } from './types';
 
 export const ASSISTANT_KEY = ['sa', 'support', 'assistant'] as const;
@@ -100,7 +101,7 @@ export function AssistantDrawer({ canEdit, onClose }: { canEdit: boolean; onClos
   return (
     <FormModal open placement="drawer" size="medium" onClose={onClose} title="Assistente de IA" confirmLabel="Salvar" loading={saving} disabled={!canEdit || !form} onConfirm={() => void save()}>
       {view.isLoading && <Spinner />}
-      {view.isError && <Banner tone="danger">{errorMessage(view.error)}</Banner>}
+      {view.isError && <ErrorCard title="Não foi possível carregar o assistente." error={view.error} onRetry={() => void view.refetch()} />}
       {v && form && status && s && ref && (
         <div className="flex flex-col gap-6">
           {status.enabled && status.issues.length > 0 && (

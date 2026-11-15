@@ -6,8 +6,9 @@ import { Banner, Button, Card, EmptyState, Icon, PageHeader, Spinner, TableSurfa
 import type { CalculationInput } from '@orvya/shared/calc/engine/types';
 import type { ComputeResponse } from '@orvya/shared/calc/contracts';
 import { buildSheet } from '@orvya/shared/calc/presentation/sheet';
-import { api, errorMessage } from '@/lib/api';
+import { api } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
+import { ErrorCard } from '@/components/ErrorCard';
 
 type Detail = { id: string; status: string; input: CalculationInput; lastResult: ComputeResponse | null };
 
@@ -35,7 +36,7 @@ export default function CalculationMemoryPage() {
   };
 
   if (detail.isPending) return <Spinner />;
-  if (detail.error) return <Banner tone="danger">{errorMessage(detail.error)}</Banner>;
+  if (detail.error) return <ErrorCard title="Não foi possível carregar o cálculo." error={detail.error} onRetry={() => void detail.refetch()} />;
   const result = detail.data.lastResult;
   const sheet = result ? buildSheet(result.input, result.result, result.computedAt) : null;
   const edit = () => navigate(`/app/calculos/${id}`);

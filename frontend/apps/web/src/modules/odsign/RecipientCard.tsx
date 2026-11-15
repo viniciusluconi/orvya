@@ -1,6 +1,6 @@
 import { useRef, useState, type ComponentProps } from 'react';
 import {
-  Autocomplete, Checkbox, Disclosure, Field, Icon, IconButton, Popover, Select, TextInput, Tooltip, useToast, type AcOption, type IconName,
+  Autocomplete, Checkbox, Chip, Disclosure, Field, Icon, IconButton, Popover, Select, TextInput, Tooltip, useToast, type AcOption, type IconName,
 } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { api, errorMessage } from '@/lib/api';
@@ -81,9 +81,10 @@ export function RecipientCard({
   return (
     <section
       aria-label={`Destinatário ${index + 1}${value.name ? `: ${value.name}` : ''}`}
-      className="relative flex flex-col gap-4 rounded-xl border border-border bg-card py-5 pr-5 pl-6"
+      className="relative flex flex-col gap-4 rounded-lg border border-border bg-card py-5 pr-5 pl-6"
     >
-      <span aria-hidden className="absolute inset-y-0 left-0 w-1.5 rounded-l-xl" style={{ background: color }} />
+      {/* A faixa acompanha o raio da superfície (10 px, rounded-lg), sem sobrar no canto. */}
+      <span aria-hidden className="absolute inset-y-0 left-0 w-1.5 rounded-l-lg" style={{ background: color }} />
       {onRemove && (
         <IconButton label={`Remover destinatário ${index + 1}`} variant="ghost" size="icon-xs" className="absolute top-2 right-2" onClick={onRemove}>
           <Icon name="close" />
@@ -196,15 +197,10 @@ export function RecipientCard({
 
       {value.contactId && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-soft px-2.5 py-1 text-xs text-primary-soft-foreground">
-            <Icon name="person" size="xs" aria-hidden />
-            Contato do Orvya: {contactName ?? 'vinculado'}
-            {onUnlinkContact && (
-              <button type="button" className="ml-0.5 inline-flex cursor-pointer rounded-full text-primary-soft-foreground hover:text-foreground" aria-label="Desvincular o contato" onClick={onUnlinkContact}>
-                <Icon name="close" size="xs" />
-              </button>
-            )}
-          </span>
+          {/* A etiqueta removível do design system, com o "x" nomeado pela ação. */}
+          <Chip icon={<Icon name="person" aria-hidden />} onRemove={onUnlinkContact} removeLabel="Desvincular o contato">
+            {`Contato do Orvya: ${contactName ?? 'vinculado'}`}
+          </Chip>
         </div>
       )}
       {signer && (

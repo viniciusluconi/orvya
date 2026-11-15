@@ -125,6 +125,15 @@ function AdvancedFilters({
           )
         }
       >
+        {/* A situação fica no mesmo painel dos demais filtros (um só botão "Filtrar", como nos atendimentos). */}
+        <FilterSection title="Situação">
+          <RadioGroup
+            ariaLabel="Situação"
+            value={f.status}
+            onChange={(status) => setF({ ...f, status })}
+            options={STATUS_OPTS.map((o) => ({ value: o.value, label: o.label }))}
+          />
+        </FilterSection>
         <FilterSection title="Período">
           <div className={filterGrid}>
             <Select
@@ -547,6 +556,12 @@ export default function MattersListPage() {
   ];
 
   const filtering = chips.length > 0 || !!dq.trim() || filters.status !== 'ACTIVE';
+  // A situação padrão (Ativos) também é uma restrição em vigor: aparece como etiqueta e conta no "Filtrar (n)";
+  // removê-la mostra todos. Não entra em `filtering`, que decide o estado vazio do módulo.
+  const statusLabel = STATUS_OPTS.find((o) => o.value === filters.status)?.label;
+  const appliedChips = filters.status !== 'ALL' && statusLabel
+    ? [{ key: 'status', label: `Situação: ${statusLabel}`, clear: () => setFilters({ ...filters, status: 'ALL' }) }, ...chips]
+    : chips;
   const moduleEmpty = !query.isLoading && !query.isError && grandTotal === 0;
 
   return (
@@ -598,21 +613,8 @@ export default function MattersListPage() {
             onChange={(value) => updateQ(value)}
             filters={
               <>
-                <Dropdown
-                  align="end"
-                  trigger={(p) => (
-                    <Button variant="filter" type="button" {...p}>
-                      {STATUS_OPTS.find((o) => o.value === filters.status)?.label}
-                      <Icon name="keyboard_arrow_down" />
-                    </Button>
-                  )}
-                  items={STATUS_OPTS.map((o) => ({
-                    label: o.label,
-                    onClick: () => setFilters({ ...filters, status: o.value }),
-                  }))}
-                />
-                {/* Os demais filtros num só botão, com o mesmo gatilho e contador das outras listagens. */}
-                <FilterButton title="Filtros dos processos" count={chips.length} panelClassName="max-h-[min(760px,88vh)]">
+                {/* Todos os filtros num só botão, com o mesmo gatilho e contador das outras listagens. */}
+                <FilterButton title="Filtros dos processos" count={appliedChips.length} panelClassName="max-h-[min(760px,88vh)]">
                   {(close) => (
                     <AdvancedFilters
                       value={filters}
@@ -631,9 +633,9 @@ export default function MattersListPage() {
             }
 
           />
-          {chips.length > 0 && (
+          {appliedChips.length > 0 && (
             <div className={filterChips}>
-              {chips.map((c) => (
+              {appliedChips.map((c) => (
                 <Chip key={c.key} filter onRemove={c.clear}>
                   {c.label}
                 </Chip>

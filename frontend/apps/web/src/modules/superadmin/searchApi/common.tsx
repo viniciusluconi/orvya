@@ -1,5 +1,4 @@
 import { useDraftGuard } from '@orvya/ui';
-import { Input } from '@orvya/ui/shadcn/input';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm, Controller, type Resolver } from 'react-hook-form';
@@ -10,6 +9,7 @@ import {
   Button,
   Checkbox,
   Field,
+  FileDrop,
   FormRow,
   MaskedInput,
   Select,
@@ -277,26 +277,9 @@ export function SettingsForm({
                 ) : f.type === 'select' ? (
                   <Select {...form.register(f.name)} options={f.options ?? []} />
                 ) : f.type === 'file' ? (
-                  <Input
-                    type="file"
-                    accept=".pfx,.p12,application/x-pkcs12"
-                    aria-label={f.label}
-                    onChange={async (e) => {
-                      const file = e.target.files?.[0];
-                      if (!file) return;
-                      if (file.size > 1024 * 1024) {
-                        toast.error('O certificado deve ter até 1 MB.');
-                        return;
-                      }
-                      const reader = new FileReader();
-                      reader.onload = () =>
-                        form.setValue(f.name, String(reader.result).split(',')[1], {
-                          shouldDirty: true,
-                          shouldValidate: true,
-                        });
-                      reader.onerror = () => toast.error('Não foi possível ler o certificado.');
-                      reader.readAsDataURL(file);
-                    }}
+                  <CertificateDrop
+                    value={typeof current[f.name] === 'string' ? (current[f.name] as string) : ''}
+                    onChange={(base64) => form.setValue(f.name, base64, { shouldDirty: true, shouldValidate: true })}
                   />
                 ) : f.type === 'hosts' ? (
                   <Controller
@@ -331,6 +314,38 @@ export function SettingsForm({
         </div>
       )}
     </form>
+  );
+}
+
+/**
+ * Certificado das credenciais (.pfx ou .p12, até 1 MB) no `FileDrop` do design system, o mesmo envio de arquivo das demais
+ * telas: o formato e o tamanho são conferidos ao escolher ou arrastar, e o arquivo vai ao formulário em base64. Quando o
+ * formulário volta a ficar sem arquivo (ex.: depois de salvar), a lista do campo também esvazia.
+ */
+function CertificateDrop({ value, onChange }: { value: string; onChange: (base64: string) => void }) {
+  const toast = useToast();
+  const [files, setFiles] = useState<File[]>([]);
+  useEffect(() => {
+    if (!value) setFiles([]);
+  }, [value]);
+  return (
+    <FileDrop
+      files={files}
+      multiple={false}
+      accept=".pfx,.p12,application/x-pkcs12"
+      maxSize={1024 * 1024}
+      label="Arraste o certificado aqui ou clique para selecionar"
+      buttonLabel="Selecionar certificado"
+      onChange={(next) => {
+        setFiles(next);
+        const file = next[0];
+        if (!file) return onChange('');
+        const reader = new FileReader();
+        reader.onload = () => onChange(String(reader.result).split(',')[1] ?? '');
+        reader.onerror = () => toast.error('Não foi possível ler o certificado.');
+        reader.readAsDataURL(file);
+      }}
+    />
   );
 }
 

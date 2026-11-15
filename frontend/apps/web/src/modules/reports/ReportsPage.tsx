@@ -64,7 +64,7 @@ export default function ReportsPage() {
         <div className="flex items-start gap-3 border-b border-border p-4 md:p-5">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary-text"><Icon name={report.icon} size="lg" /></span>
           <div className="min-w-0">
-            <h2 id="rp-title" className="m-0 text-base font-semibold">{report.label}</h2>
+            <h2 id="rp-title" className="m-0 font-heading text-base font-semibold">{report.label}</h2>
             <p className="mb-0 mt-1 text-sm text-muted-foreground">{report.description}</p>
           </div>
         </div>

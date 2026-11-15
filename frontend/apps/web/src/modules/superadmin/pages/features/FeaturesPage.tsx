@@ -73,7 +73,7 @@ function UnknownFlags({ flags }: { flags: UnknownFlag[] }) {
   if (!flags.length) return null;
   return (
     <section aria-label="Chaves sem uso no código" className="mt-8">
-      <h2 className="mt-0 mb-1 text-base font-semibold">Chaves sem uso no código</h2>
+      <h2 className="mt-0 mb-1 font-heading text-base font-semibold">Chaves sem uso no código</h2>
       <p className="mt-0 mb-3 text-sm text-muted-foreground">Cadastradas no painel, mas nenhum módulo do Orvya as consulta: ligar ou desligar não muda o aplicativo.</p>
       <ul className="m-0 list-none divide-y divide-border rounded-md border border-border p-0">
         {flags.map((f) => (
@@ -210,7 +210,7 @@ export default function FeaturesPage() {
           value={{ situation }}
           onApply={(next) => setSituation(next.situation ?? '')}
         />
-        <SearchBox type="search" autoComplete="off" inputLabel="Nome ou chave" placeholder="Nome ou chave" value={q} onCommit={setQ} minLength={1} />
+        <SearchBox autoComplete="off" inputLabel="Nome ou chave" placeholder="Nome ou chave" value={q} onCommit={setQ} minLength={1} />
         {(!!q || !!situation) && <Button variant="link" size="sm" onClick={() => { setQ(''); setSituation(''); }}>Limpar filtros</Button>}
       </Toolbar>
       <Table
@@ -220,7 +220,7 @@ export default function FeaturesPage() {
         rowKey={(f) => f.key}
         loading={catalog.isLoading}
         error={catalog.isError && !catalog.data ? <ErrorCard error={catalog.error} onRetry={catalog.refetch} /> : undefined}
-        empty={<EmptyState compact illustration="filter" title="Nenhuma funcionalidade encontrada" description="Ajuste a busca ou o filtro." />}
+        empty={<EmptyState compact illustration="filter" title="Nenhuma funcionalidade encontrada" description="Verifique os filtros selecionados." />}
       />
       {catalog.data && <UnknownFlags flags={catalog.data.unknown} />}
       <OverridesDrawer feature={overridesFeature} onClose={() => setOverrides(null)} />

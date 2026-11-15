@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, DateInput, Dropdown, Field, Icon, IconButton, Modal, Skeleton, Table, Textarea, TextInput, useConfirm, useToast, type MenuItem, COLUMN_WIDTH } from '@orvya/ui';
+import { Badge, Button, DateInput, Dropdown, EmptyState, Field, Icon, IconButton, Modal, Skeleton, Table, Textarea, TextInput, useConfirm, useToast, type MenuItem, COLUMN_WIDTH } from '@orvya/ui';
 import { formatBRL, formatCpfCnpj } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { date, todayIso } from '@/lib/format';
@@ -34,7 +34,7 @@ const typeLabel = (r: ChargeRow) => (r.billingType === 'CREDIT_CARD' ? 'Link de 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="m-0 text-base font-semibold">{title}</h3>
+      <h3 className="m-0 font-heading text-base font-semibold">{title}</h3>
       {children}
     </section>
   );
@@ -51,7 +51,7 @@ function Summary({ items, value }: { items: [string, ReactNode][]; value: string
   return (
     <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border bg-muted/40 p-4">
       <div className="flex flex-wrap gap-8">{items.map(([l, v]) => <Info key={l} label={l}>{v}</Info>)}</div>
-      <div className="text-3xl font-semibold tabular-nums">{formatBRL(value)}</div>
+      <div className="font-heading text-3xl font-semibold tabular-nums">{formatBRL(value)}</div>
     </div>
   );
 }
@@ -81,7 +81,7 @@ function History({ rows }: { rows: HistoryEntry[] }) {
       <Table caption="Histórico" rowKey={(r) => `${r.at}-${r.message}`} rows={rows} columns={[
         { key: 'at', header: 'Data e hora', width: COLUMN_WIDTH.dateTime, render: (r) => <span className="whitespace-nowrap">{efiDateTime(r.at)}</span> },
         { key: 'msg', header: 'Ação', render: (r) => r.message },
-      ]} empty={<p className="m-0 text-sm text-muted-foreground">Sem eventos.</p>} />
+      ]} empty={<EmptyState compact illustration="history" title="Nenhum evento registrado" />} />
     </Section>
   );
 }

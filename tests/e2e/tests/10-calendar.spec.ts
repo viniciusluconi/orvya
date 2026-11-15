@@ -43,7 +43,7 @@ const themeColor = (variable: string) =>
   }, variable);
 
 async function search(term: string) {
-  const box = page.getByRole('textbox', { name: 'Pesquisar atividade' });
+  const box = page.getByRole('searchbox', { name: 'Pesquisar atividade' });
   await expect(cal()).toBeVisible();
   // A busca da Agenda fica sempre visível (campo de 240 px, sem expandir).
   await expect(box).toBeVisible();
