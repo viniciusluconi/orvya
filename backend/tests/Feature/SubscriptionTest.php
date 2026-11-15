@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Core\Context\Ctx;
+use App\Core\Services\SettingsService;
 use App\Models\OutboundMessage;
 use App\Models\PlanPrice;
 use App\Models\PlatformInvoice;
@@ -400,6 +401,8 @@ class SubscriptionTest extends TestCase
         $inv = PlatformInvoice::admin()->findOrFail($co->json('invoice.id'));
         $this->gateway()->mutateSilently($inv->asaasPaymentId, ['status' => 'RECEIVED', 'paymentDate' => substr(Carbon::now()->toIso8601ZuluString(), 0, 10)]);
         ReconciliationRun::admin()->where('status', 'RUNNING')->update(['status' => 'FAILED', 'finishedAt' => Carbon::now()]);
+        // A correção automática é o padrão; uma rodada interrompida do EfiTelasTest pode tê-la deixado desligada.
+        app(SettingsService::class)->remove('billing.reconcile');
         $run = app(ReconcileService::class)->start('PLATFORM');
         $this->assertSame('DONE', $run->status, (string) $run->error);
         $item = ReconciliationItem::admin()->where('runId', $run->id)->where('asaasPaymentId', $inv->asaasPaymentId)->first();

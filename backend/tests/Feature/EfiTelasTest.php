@@ -131,6 +131,10 @@ class EfiTelasTest extends TestCase
         // Pago na Efí sem que a notificação chegasse.
         $this->efi->transition($chargeId, 'paid', ['received_by_bank_at' => self::addDays(0), 'value' => 150000]);
         $items = fn (string $runId) => ReconciliationItem::admin()->where('runId', $runId)->where('tenantId', $t['tenant']->id)->get();
+        // Uma rodada interrompida (verificação cancelada) não muda este teste: a conciliação que ela deixou em andamento
+        // é encerrada, como nos demais testes que iniciam uma conciliação, e a correção automática volta ao padrão.
+        ReconciliationRun::admin()->where('status', 'RUNNING')->update(['status' => 'FAILED', 'finishedAt' => Carbon::now()]);
+        app(SettingsService::class)->remove('billing.reconcile');
 
         $run = app(ReconcileService::class)->run('TENANTS');
         $this->assertSame('DONE', $run->fresh()->status);
