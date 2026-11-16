@@ -1,5 +1,43 @@
 # Histórico de versões
 
+## [1.2.7] — 15/11/2026
+
+### Notas da revisão
+
+A versão 1.2.7 traz ao site a seção da Black November, em Planos e no início. Ela aparece enquanto houver promoção vigente em novembro e mostra o desconto por ciclo, a economia em reais e a contagem regressiva. Os selos de desconto do site e do checkout passam a comparar com o mensal normal, e o anual volta a mostrar 50% na Black November.
+
+O acesso ao portal não volta mais para contato excluído nem duplica o cliente. A sessão do portal sem acesso é encerrada, e o cliente não vê mais o plano do escritório. As telas seguem os estados e componentes do design system. O painel do Super Admin conta e reprocessa as falhas da fila em lotes.
+
+Não há migrações. O orvya:test-db ganha --max-size (256 MB) e --recreate para recriar o banco de testes.
+
+### Alterações realizadas
+
+- Nova seção da Black November no site, em Planos e no início, com o desconto de cada ciclo, o menor preço por mês, a contagem regressiva e o prazo, exibida só enquanto houver promoção vigente em novembro
+- Chamada no topo da página inicial levando a Planos durante a Black November
+- Cartões de planos do site com a economia em reais, o prazo da promoção e o percentual correto, atualizados no instante em que a promoção vence
+- Correção dos selos de desconto do site e do checkout, que passam a comparar com o preço normal do mensal: o anual volta a mostrar 50% na Black November em vez de 37%
+- Recusa da reativação e do reenvio de acesso ao portal para contato excluído, inclusive após a limpeza de conta, ou para contato que já tem outro acesso ativo ou convite pendente
+- Proteção do convite, da reativação e do reenvio de acesso ao portal contra a exclusão simultânea do contato e contra dois convites ao mesmo tempo para o mesmo contato
+- Encerramento da sessão do portal sem acesso válido, que passa a levar ao login em vez de ficar presa no aviso de contexto alterado
+- Encerramento imediato das sessões do portal na limpeza de conta
+- Remoção do plano, do consumo e da situação da assinatura do escritório dos dados enviados ao cliente do portal
+- Registro do último acesso no aceite do convite, com senha ou Google, e fim do "Nunca acessou" para quem acabou de entrar
+- Bloqueio de equipes com o mesmo nome criadas ou editadas ao mesmo tempo
+- Opção Encerrar todas as sessões sempre disponível em Configurações › Segurança, e Reativar acesso oculto para convite cancelado em Configurações › Acesso › Clientes
+- Contagem de tarefas da fila e reprocessamento de falhas no painel do Super Admin feitos em lotes, sem carregar a fila inteira na memória, com reprocessamento de até 1.000 falhas por vez
+- Exibição das falhas de carregamento com cartão de erro e "Tentar novamente", em vez de lista vazia ou texto solto, em vínculo de cobrança, documento gerado, convite, cadastro com Google e outras telas
+- Selos de papéis, tipos e rótulos com tom próprio, sem reaproveitar situações, e "Com erro" no lugar de "ERROR" nas integrações do escritório
+- Filtro de situação dos processos dentro do botão único Filtrar, rótulos de busca uniformes e campo de busca sempre identificado como busca
+- Escolha do lançamento ao vincular cobrança com opções navegáveis pelo teclado
+- Nomes acessíveis que incluem o rótulo visível em Monitoramento, País emissor, Corrigir linhas rejeitadas e na área de envio de arquivos, e ajudas "ⓘ" alcançáveis pelo teclado
+- Botão da pessoa e versão iguais no Aplicativo, no Portal e no Super Admin
+- Padronização de ações: Adicionar recorrência, link de volta "Planos" no checkout e envio do certificado das consultas judiciais pelo campo padrão de arquivos, com limite de 1 MB
+- Ajustes de textos (reticências, "Tentar novamente", limites em MB), raios, tipografia e bordas conforme a identidade visual, com prévias dos componentes atualizadas
+- Recriação automática do banco de testes a partir de 256 MB (--max-size) ou sob demanda (--recreate) no orvya:test-db
+- Atualização dos artigos da central de ajuda e dos testes de ponta a ponta com os novos textos das telas
+- Inclusão de testes automatizados e atualização do README e da documentação dos módulos de acesso, operação, planos, site e design system
+- Inclusão das notas da versão 1.2.6 no changelog
+
 ## [1.2.6] — 15/11/2026
 
 ### Notas da revisão
