@@ -76,7 +76,10 @@ final class Schemas
     {
         return Z::object([
             'name' => Z::string('Informe o nome.')->trim()->min(1, 'Informe o nome.')->max(150, 'Use até 150 caracteres.'),
-            'email' => Z::string('Informe um e-mail válido.')->trim()->toLowerCase()->min(1, 'Informe um e-mail válido.')->email('Informe um e-mail válido.'),
+            // Obrigatório só com envio por e-mail (conferido no envelope). Com WhatsApp ou SMS, vazio vira `null` e não segue para o ODSign.
+            'email' => Z::string('Informe um e-mail válido.')->trim()->toLowerCase()->optional()->nullable()
+                ->transform(static fn ($v) => Js::truthy($v) ? $v : null)
+                ->pipe(Z::string()->email('Informe um e-mail válido.')->nullable()),
             'type' => Z::enum(OdsignCatalog::RECIPIENT_TYPES, 'Escolha o que a pessoa faz no envelope.')->default('signer'),
             'routingOrder' => Z::coerceNumber()->int()->gte(1, 'A ordem começa em 1.')->lte(50)->optional()->nullable(),
             'channel' => Z::enum(OdsignCatalog::CHANNELS, 'Escolha a forma de envio.')->default('email'),
@@ -125,6 +128,9 @@ final class Schemas
         ])->superRefine(static function ($v, $ctx) {
             foreach ($v['recipients'] as $i => $r) {
                 $signs = in_array($r['type'], OdsignCatalog::SIGNER_TYPES, true);
+                if ($r['channel'] === 'email' && ($r['email'] ?? null) === null) {
+                    $ctx->addIssue(['path' => ['recipients', $i, 'email'], 'message' => 'Informe um e-mail válido.']);
+                }
                 $phone = self::phoneNeeded($r) ? ($r['phone'] ?? null) : null;
                 if ($phone !== null && ! self::phoneValid($phone)) {
                     $ctx->addIssue(['path' => ['recipients', $i, 'phone'], 'message' => 'Informe um celular válido com DDD.']);

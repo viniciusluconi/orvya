@@ -308,7 +308,9 @@ export default function EnvelopeComposePage() {
     recipients.forEach((r, i) => {
       const p = `recipients.${i}`;
       if (!r.name.trim()) out[`${p}.name`] = 'Informe o nome.';
-      if (!EMAIL.test(r.email.trim())) out[`${p}.email`] = 'Informe um e-mail válido.';
+      // O e-mail é obrigatório só com envio por e-mail; com WhatsApp ou SMS, se informado, precisa ser válido.
+      const email = r.email.trim();
+      if (email ? !EMAIL.test(email) : r.channel === 'email') out[`${p}.email`] = 'Informe um e-mail válido.';
       const phone = phoneNeeded(r) ? r.phone.trim() : '';
       const tokenByPhone = r.authMethod === 'sms' || r.authMethod === 'whatsapp';
       if (phone && !phoneValid(phone)) out[`${p}.phone`] = 'Informe um celular válido com DDD.';
@@ -340,7 +342,7 @@ export default function EnvelopeComposePage() {
       send,
       documents: docs.map((d) => (d.source === 'upload' ? `upload:${uploads.indexOf(d)}` : `${d.source}:${d.id}`)),
       recipients: recipients.map((r, i) => ({
-        name: r.name.trim(), email: r.email.trim(), type: r.type, channel: r.channel, phone: phoneNeeded(r) ? r.phone.trim() || null : null,
+        name: r.name.trim(), email: r.email.trim() || null, type: r.type, channel: r.channel, phone: phoneNeeded(r) ? r.phone.trim() || null : null,
         routingOrder: signingOrder ? r.routingOrder ?? i + 1 : null,
         authMethod: signs(r.type) && r.authMethod ? r.authMethod : null,
         requireTaxId: signs(r.type) && r.requireTaxId, whatsappAuth: signs(r.type) && r.whatsappAuth, smsAuth: signs(r.type) && r.smsAuth,

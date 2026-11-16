@@ -788,7 +788,7 @@ class OdsignEnvelopesService
             $p = "recipients[$i]";
             $signs = in_array($r['type'], OdsignCatalog::SIGNER_TYPES, true);
             $add("{$p}[name]", $r['name']);
-            $add("{$p}[email]", $r['email']);
+            $add("{$p}[email]", $r['email'] ?? null);
             $add("{$p}[type]", $r['type']);
             $add("{$p}[channel]", $r['channel']);
             $add("{$p}[phone]", Schemas::phoneNeeded($r) ? ($r['phone'] ?? null) : null);
@@ -872,9 +872,20 @@ class OdsignEnvelopesService
             if ($error->errorCode !== 'ODSIGN_VALIDATION') {
                 throw $error;
             }
-            $fieldErrors = array_map(static fn ($f) => ['path' => self::formPath($f['path']), 'message' => $f['message']], (array) ($error->details['fieldErrors'] ?? []));
+            $message = $error->getMessage();
+            $fieldErrors = [];
+            foreach ((array) ($error->details['fieldErrors'] ?? []) as $f) {
+                $path = self::formPath($f['path']);
+                // O Orvya dispensa o e-mail com WhatsApp ou SMS, mas a API v1 do ODSign ainda o exige de todos: a recusa
+                // (validação de formato, em inglês e sem rascunho) volta explicada no campo E-mail.
+                if (preg_match('/^recipients\.(\d+)\.email$/D', $path, $m) === 1 && ($input['recipients'][(int) $m[1]]['email'] ?? null) === null) {
+                    $f['message'] = 'Informe o e-mail: o ODSign ainda o exige, mesmo com envio por WhatsApp ou SMS.';
+                    $message = 'O ODSign ainda exige o e-mail de todos os destinatários, mesmo com envio por WhatsApp ou SMS.';
+                }
+                $fieldErrors[] = ['path' => $path, 'message' => $f['message']];
+            }
             $draft = $input['send'] && array_filter($fieldErrors, static fn ($f) => $f['path'] === 'envelope') ? $this->adoptDraft($connection, $input['subject'], $startedAt, $links) : null;
-            throw new AppError(422, 'ODSIGN_VALIDATION', $error->getMessage(), ['fieldErrors' => $fieldErrors, 'draftId' => $draft?->id]);
+            throw new AppError(422, 'ODSIGN_VALIDATION', $message, ['fieldErrors' => $fieldErrors, 'draftId' => $draft?->id]);
         }
         $envelope = $this->upsertDetail($detail, $links);
         $this->audit->log(['action' => 'odsign.envelope.create', 'entity' => 'OdsignEnvelope', 'entityId' => $envelope->id, 'after' => [

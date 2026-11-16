@@ -145,7 +145,7 @@ export function RecipientCard({
             </div>
           </Field>
           {value.channel !== 'email' && (
-            <Field label="E-mail" required error={e('email')} hint="O ODSign pede o e-mail de todos os destinatários, também de quem recebe pelo celular.">
+            <Field label="E-mail" error={e('email')} hint="Opcional com envio por WhatsApp ou SMS.">
               <TextInput type="email" inputMode="email" placeholder="nome@empresa.com.br" value={value.email} onChange={(ev) => onChange({ email: ev.target.value })} />
             </Field>
           )}

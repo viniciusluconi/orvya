@@ -157,6 +157,10 @@ class OdsignTest extends TestCase
             ['recipients.0.phone', ['name' => 'Ana', 'email' => 'ana@x.com.br', 'channel' => 'whatsapp', 'authMethod' => 'link']],
             ['recipients.0.phone', ['name' => 'Ana', 'email' => 'ana@x.com.br', 'channel' => 'sms', 'phone' => '123', 'authMethod' => 'link']],
             ['recipients.0.email', ['name' => 'Ana', 'email' => 'ana', 'channel' => 'email', 'authMethod' => 'link']],
+            // O e-mail é obrigatório com envio por e-mail; com WhatsApp ou SMS é opcional, mas, se vier, precisa ser válido.
+            ['recipients.0.email', ['name' => 'Ana', 'channel' => 'email', 'authMethod' => 'link']],
+            ['recipients.0.email', ['name' => 'Ana', 'email' => '  ', 'channel' => 'email', 'authMethod' => 'link']],
+            ['recipients.0.email', ['name' => 'Ana', 'email' => 'ana', 'channel' => 'whatsapp', 'phone' => '11987654321', 'authMethod' => 'link']],
         ];
         $before = count($this->fake->requests);
         foreach ($cases as [$path, $recipient]) {
@@ -191,6 +195,35 @@ class OdsignTest extends TestCase
         $this->create($o['client'], $this->envelopePayload(['fields' => [['recipientIndex' => 0, 'documentIndex' => 3, 'type' => 'signature', 'page' => 1, 'x' => 1, 'y' => 1]]]))
             ->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'fields.0.documentIndex');
         $this->create($o['client'], $this->envelopePayload(), 'MZ', 'programa.exe')->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'documents.0');
+    }
+
+    public function test_whatsapp_e_sms_dispensam_o_email_e_a_recusa_do_odsign_volta_explicada(): void
+    {
+        $o = $this->connected();
+        $payload = $this->envelopePayload(['recipients' => [
+            ['name' => 'Maria Souza', 'email' => ' ', 'type' => 'signer', 'channel' => 'whatsapp', 'phone' => '11987654321', 'authMethod' => 'whatsapp'],
+            ['name' => 'João Lima', 'type' => 'cc', 'channel' => 'sms', 'phone' => '11912345678'],
+        ]]);
+
+        // Com a API aceitando só o celular, o e-mail vazio ou ausente não segue para o ODSign.
+        $this->fake->emailRequired = false;
+        $this->create($o['client'], $payload)->assertCreated()->assertJsonPath('recipients.0.email', null)->assertJsonPath('recipients.1.email', null);
+        $fields = $this->fake->last('POST', '/envelopes')['fields'];
+        $this->assertArrayNotHasKey('recipients[0][email]', $fields);
+        $this->assertArrayNotHasKey('recipients[1][email]', $fields);
+        $this->assertSame(['whatsapp', '11987654321', 'sms', '11912345678'], [$fields['recipients[0][channel]'], $fields['recipients[0][phone]'], $fields['recipients[1][channel]'], $fields['recipients[1][phone]']]);
+
+        // A API v1 de hoje ainda exige o e-mail de todos: a recusa em inglês volta explicada no campo E-mail, sem rascunho.
+        $this->fake->emailRequired = true;
+        $before = OdsignEnvelope::admin()->count();
+        $res = $this->create($o['client'], $payload)->assertStatus(422)->assertJsonPath('error.code', 'ODSIGN_VALIDATION')
+            ->assertJsonPath('error.message', 'O ODSign ainda exige o e-mail de todos os destinatários, mesmo com envio por WhatsApp ou SMS.')
+            ->assertJsonPath('error.details.draftId', null);
+        $this->assertSame([
+            ['path' => 'recipients.0.email', 'message' => 'Informe o e-mail: o ODSign ainda o exige, mesmo com envio por WhatsApp ou SMS.'],
+            ['path' => 'recipients.1.email', 'message' => 'Informe o e-mail: o ODSign ainda o exige, mesmo com envio por WhatsApp ou SMS.'],
+        ], $res->json('error.details.fieldErrors'));
+        $this->assertSame($before, OdsignEnvelope::admin()->count());
     }
 
     public function test_pendencia_no_envio_guarda_o_rascunho_com_os_vinculos(): void

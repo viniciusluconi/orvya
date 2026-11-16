@@ -268,7 +268,38 @@ describe('ODSign › Configurar envelope', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/app/odsign/envelopes/novo'));
   });
 
-  it('token por e-mail só aparece com a forma de envio E-mail; com WhatsApp, pede também o e-mail exigido pelo ODSign', async () => {
+  it('com WhatsApp ou SMS, envia sem e-mail; com envio por e-mail, o e-mail continua obrigatório', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (path) => {
+      if (path === '/odsign/connection') return connection() as never;
+      throw new Error(path);
+    });
+    const upload = vi.spyOn(api, 'upload').mockResolvedValue({ id: 'novo' } as never);
+    renderAt('/app/odsign/new', [{ path: '/app/odsign/new', element: <EnvelopeComposePage /> }]);
+    const send = (await screen.findAllByRole('button', { name: 'Enviar para assinatura' }))[0];
+    const input = document.querySelector<HTMLInputElement>('input[type=file]')!;
+    fireEvent.change(input, { target: { files: [new File(['%PDF-1.7'], 'contrato.pdf', { type: 'application/pdf' })] } });
+    await screen.findByText('contrato.pdf');
+    fireEvent.change(screen.getByRole('textbox', { name: /Nome/ }), { target: { value: 'Maria Souza' } });
+    fireEvent.click(send);
+    expect(await screen.findByText('Informe um e-mail válido.')).toBeTruthy();
+    expect(upload).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Forma de envio' }), { target: { value: 'whatsapp' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Celular com DDD' }), { target: { value: '11987654321' } });
+    // Se informado, o e-mail ainda precisa ser válido.
+    fireEvent.change(screen.getByRole('textbox', { name: 'E-mail' }), { target: { value: 'maria' } });
+    fireEvent.click(send);
+    expect(await screen.findByText('Informe um e-mail válido.')).toBeTruthy();
+    expect(upload).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'E-mail' }), { target: { value: '' } });
+    fireEvent.click(send);
+    await waitFor(() => expect(upload).toHaveBeenCalledTimes(1));
+    const payload = JSON.parse(String((upload.mock.calls[0] as [string, FormData])[1].get('payload')));
+    expect(payload.recipients).toMatchObject([{ name: 'Maria Souza', email: null, channel: 'whatsapp', phone: '11987654321' }]);
+  });
+
+  it('token por e-mail só aparece com a forma de envio E-mail; com WhatsApp, o e-mail fica opcional', async () => {
     vi.spyOn(api, 'get').mockImplementation(async () => connection() as never);
     renderAt('/app/odsign/new', [{ path: '/app/odsign/new', element: <EnvelopeComposePage /> }]);
     const channel = await screen.findByRole('combobox', { name: 'Forma de envio' });
@@ -278,7 +309,8 @@ describe('ODSign › Configurar envelope', () => {
     expect(method.value).toBe('signature');
     expect(screen.getByRole<HTMLOptionElement>('option', { name: 'Token por e-mail (só com envio por e-mail)' }).disabled).toBe(true);
     expect(screen.getByRole('textbox', { name: 'Celular com DDD' })).toBeTruthy();
-    expect(screen.getByText(/O ODSign pede o e-mail de todos os destinatários/)).toBeTruthy();
+    expect(screen.getByText('Opcional com envio por WhatsApp ou SMS.')).toBeTruthy();
+    expect(screen.getByRole('textbox', { name: 'E-mail' }).getAttribute('aria-required')).toBeNull();
     for (const label of ['Link pessoal', 'Assinatura manuscrita', 'Token por SMS', 'Token pelo WhatsApp', 'Documento pessoal', 'Selfie com documento']) {
       expect(screen.getByRole('option', { name: label })).toBeTruthy();
     }

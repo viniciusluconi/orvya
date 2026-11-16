@@ -27,6 +27,9 @@ final class OdsignFake
     /** Pendências devolvidas no envio (`422` com `errors.envelope`), como "Escolha a forma de autenticação de...". */
     public ?string $pendingOnSend = null;
 
+    /** A API v1 exige `recipients[i][email]` de todos, mesmo com WhatsApp ou SMS; `false` simula a API que aceita só o celular. */
+    public bool $emailRequired = true;
+
     private int $nextRecipient = 2000;
 
     public function install(): void
@@ -249,6 +252,17 @@ final class OdsignFake
     {
         if ($files === []) {
             return Http::response(['message' => 'The files field is required.', 'errors' => ['files' => ['The files field is required.']]], 422);
+        }
+        $missing = [];
+        for ($i = 0; $this->emailRequired && isset($f["recipients[$i][name]"]); $i++) {
+            if (($f["recipients[$i][email]"] ?? '') === '') {
+                $missing["recipients.$i.email"] = ["The recipients.$i.email field is required."];
+            }
+        }
+        if ($missing !== []) {
+            $more = count($missing) - 1;
+
+            return Http::response(['message' => reset($missing)[0].($more > 0 ? " (and $more more ".($more === 1 ? 'error' : 'errors').')' : ''), 'errors' => $missing], 422);
         }
         $recipients = [];
         for ($i = 0; isset($f["recipients[$i][name]"]); $i++) {
