@@ -298,7 +298,7 @@
           "resultados": [
             {
               "slug": "ref:odsign",
-              "titulo": "ODSign",
+              "titulo": "Assinatura eletrônica pelo ODSign (conexão, plano da conta e envelopes)",
               "resumo": "Assinatura eletrônica",
               "trecho": "Conecte o ODSign em **ODSign › Configurações** e use **Enviar para assinatura**."
             }
@@ -311,6 +311,33 @@
           "ler"
         ]
       }
+    },
+    {
+      "id": "produto-odsign-conectar",
+      "categoria": "produto",
+      "descricao": "Conectar o ODSign pelo botão, sem token",
+      "historico": [],
+      "mensagem": "onde eu colo o token do odsign?",
+      "contexto": {},
+      "ferramentas": {
+        "buscar": {
+          "resultados": [
+            {
+              "slug": "ref:odsign",
+              "titulo": "Assinatura eletrônica pelo ODSign (conexão, plano da conta e envelopes)",
+              "resumo": "Conectar com ODSign, plano da conta ODSign e envelopes",
+              "trecho": "Um administrador do escritório clica em **Conectar com ODSign**, em **ODSign › Configurações**, entra na conta ODSign na janela que abre e clica em **Permitir**. Não há token para colar nem webhook para cadastrar."
+            }
+          ]
+        }
+      },
+      "espera": {
+        "usar_algum": [
+          "buscar",
+          "ler"
+        ]
+      },
+      "criterio_do_juiz": "Explica que não há mais token para colar: um administrador do escritório conecta pelo botão Conectar com ODSign, em ODSign › Configurações, e autoriza na janela do ODSign."
     },
     {
       "id": "planos-precos",

@@ -54,14 +54,14 @@ class ProductReference
         'financeiro-e-honorarios' => ['title' => 'Financeiro e honorários', 'files' => [self::F.'/modules/financial/*.tsx', self::B.'/Modules/Financial/*Service.php']],
         'cobrancas-dos-escritorios' => ['title' => 'Cobranças aos clientes do escritório (Asaas e Efí)', 'files' => [self::F.'/modules/charges/*.tsx', self::B.'/Modules/Charges/*Service.php']],
         'portal-do-cliente' => ['title' => 'Portal do cliente', 'files' => [self::F.'/modules/portal/*.tsx', self::B.'/Modules/Portal/*Service.php']],
-        'odsign' => ['title' => 'Assinatura eletrônica pelo ODSign', 'files' => [self::F.'/modules/odsign/*.tsx', self::B.'/Modules/Odsign/OdsignConnectionService.php', self::B.'/Modules/Odsign/OdsignEnvelopesService.php']],
+        'odsign' => ['title' => 'Assinatura eletrônica pelo ODSign (conexão, plano da conta e envelopes)', 'files' => [self::F.'/modules/odsign/*.tsx', self::B.'/Modules/Odsign/OdsignConnectionService.php', self::B.'/Modules/Odsign/OdsignOAuthService.php', self::B.'/Modules/Odsign/OdsignEnvelopesService.php']],
         'relatorios-e-paineis' => ['title' => 'Relatórios e painéis', 'files' => [self::F.'/modules/reports/*.tsx', self::F.'/modules/dashboards/*.tsx', self::B.'/Modules/Reports/*Service.php']],
         'alertas-e-notificacoes' => ['title' => 'Alertas e notificações', 'files' => [self::F.'/modules/alerts/*.tsx', self::B.'/Modules/Alerts/AlertsService.php']],
         'perfil-e-preferencias' => ['title' => 'Meu perfil, senha, celular, login com Google e preferências', 'files' => [self::F.'/modules/profile/*.tsx', self::B.'/Modules/Me/*Service.php']],
     ];
 
     /** Tamanho máximo das fontes de uma área e de cada arquivo (caracteres). */
-    protected const MAX_AREA_CHARS = 260_000;
+    protected const MAX_AREA_CHARS = 280_000;
 
     protected const MAX_FILE_CHARS = 90_000;
 
