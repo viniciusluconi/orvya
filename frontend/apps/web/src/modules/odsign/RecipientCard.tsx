@@ -1,12 +1,16 @@
 import { useRef, useState, type ComponentProps } from 'react';
 import {
-  Autocomplete, Checkbox, Chip, Disclosure, Field, Icon, IconButton, Popover, Select, TextInput, Tooltip, useToast, type AcOption, type IconName,
+  Autocomplete, Button, Checkbox, Chip, Disclosure, Field, Icon, IconButton, Popover, Select, TextInput, Tooltip, useToast, type AcOption, type IconName,
 } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { api, errorMessage } from '@/lib/api';
 import { suggest } from '@/lib/lookups';
-import type { AuthMethod, Channel, RecipientDraft, RecipientType } from './api';
-import { AUTH_METHOD_ICON, AUTH_METHOD_INFO, AUTH_METHODS, authMethod, CHANNEL_ICON, CHANNELS, RECIPIENT_COLORS, RECIPIENT_TYPES, signs } from './labels';
+import { planAvailability, type AuthMethod, type Channel, type OdsignPlan, type RecipientDraft, type RecipientType } from './api';
+import {
+  ATTACHMENT_SUGGESTIONS, AUTH_METHOD_ICON, AUTH_METHOD_INFO, AUTH_METHODS, authMethod, CHANNEL_ICON, CHANNELS, MAX_ATTACHMENT_REQUESTS, MAX_SIGN_AS, RECIPIENT_COLORS,
+  RECIPIENT_TYPES, SIGN_AS, SIGN_AS_ACTIONS, signs,
+} from './labels';
+import { OdsignAppLink } from './parts';
 
 /** Select nativo do Orvya com o ícone da opção escolhida à esquerda (como os campos de envio e autenticação do ODSign). */
 export function IconSelect({ icon, className, ...props }: { icon?: IconName } & ComponentProps<typeof Select>) {
@@ -50,8 +54,108 @@ function ContactFill({ onPick }: { onPick: (c: ContactDetail) => void }) {
 
 const MOBILE = ['MOBILE_BUSINESS', 'MOBILE_PERSONAL', 'WHATSAPP'];
 
+let attachmentSeq = 0;
+
+/**
+ * "Mais opções" de quem assina, como na tela Preparar do ODSign: papel (até 3 qualificações, ou uma ação), rubrica em
+ * todas as páginas e documentos pedidos (com a funcionalidade no plano do ODSign).
+ */
+function MoreOptions({ index, value, onChange, errors, plan }: { index: number; value: RecipientDraft; onChange: (patch: Partial<RecipientDraft>) => void; errors: Record<string, string>; plan: OdsignPlan | null }) {
+  const e = (field: string) => errors[`recipients.${index}.${field}`];
+  const action = value.signAs.some((code) => SIGN_AS_ACTIONS.includes(code));
+  const roles = value.signAs.length ? value.signAs : [''];
+  const setRole = (at: number, code: string) => {
+    const next = [...value.signAs];
+    if (!code) next.splice(at, 1);
+    else next[at] = code;
+    // Uma ação (aprovar, homologar, acusar recebimento) fica sozinha.
+    const clean = SIGN_AS_ACTIONS.includes(code) ? [code] : next.filter((c, i) => c && next.indexOf(c) === i);
+    onChange({ signAs: clean, ...(clean.includes('witness') ? { requireTaxId: true } : {}) });
+  };
+  const attachmentsAllowed = plan?.features?.signer_attachments !== false;
+  const requests = value.attachmentRequests;
+  const addRequest = (name = '') => onChange({ attachmentRequests: [...requests, { key: `a${++attachmentSeq}`, name, help: '', required: true }] });
+  const setRequest = (at: number, patch: Partial<RecipientDraft['attachmentRequests'][number]>) => onChange({ attachmentRequests: requests.map((a, i) => (i === at ? { ...a, ...patch } : a)) });
+  const unused = ATTACHMENT_SUGGESTIONS.filter((sg) => !requests.some((a) => a.name.trim().toLowerCase() === sg.toLowerCase()));
+  const summary = [value.signAs.length ? `${value.signAs.length} ${value.signAs.length === 1 ? 'papel' : 'papéis'}` : null, value.initials ? 'rubrica' : null, requests.length ? `${requests.length} ${requests.length === 1 ? 'documento pedido' : 'documentos pedidos'}` : null].filter(Boolean).join(' · ');
+
+  return (
+    <Disclosure title={summary ? `Mais opções (${summary})` : 'Mais opções'} className="text-sm">
+      <div className="flex flex-col gap-4 pt-2">
+        <Field label="Papel" error={e('signAs')} hint={value.signAs.includes('witness') ? 'Testemunha sempre informa o CPF antes de assinar.' : 'Como a pessoa assina (até 3, como parte e fiador). Aprovar, Homologar e Acusar recebimento ficam sozinhos.'}>
+          <div className="flex flex-col gap-2">
+            {roles.map((code, at) => (
+              <Select
+                key={at}
+                aria-label={at === 0 ? 'Papel' : `Papel ${at + 1}`}
+                value={code}
+                onChange={(ev) => setRole(at, ev.target.value)}
+                options={[
+                  { value: '', label: at === 0 ? 'Assinar' : 'Tirar este papel' },
+                  ...SIGN_AS.filter((r) => (at === 0 || !r.action) && (r.value === code || !value.signAs.includes(r.value))).map((r) => ({ value: r.value, label: r.label })),
+                ]}
+              />
+            ))}
+            {!action && value.signAs.length > 0 && value.signAs.length < MAX_SIGN_AS && (
+              <Button variant="ghost" size="sm" className="self-start" icon={<Icon name="add" />} onClick={() => onChange({ signAs: [...value.signAs, ''] })}>Outro papel</Button>
+            )}
+          </div>
+        </Field>
+        {value.signAs.includes('other') && (
+          <Field label="Nome do papel" required error={e('signAsLabel')}>
+            <TextInput value={value.signAsLabel} maxLength={60} placeholder="Ex.: Inventariante" onChange={(ev) => onChange({ signAsLabel: ev.target.value })} />
+          </Field>
+        )}
+        <div className="flex flex-col gap-1">
+          <Checkbox checked={value.initials} onCheckedChange={(c) => onChange({ initials: c === true })} label="Rubricar todas as páginas" />
+          <p className="m-0 pl-6 text-xs text-muted-foreground">As iniciais saem no canto de cada página do documento assinado.</p>
+        </div>
+        <div className="flex flex-col gap-2">
+          <p className="m-0 font-medium">Documentos pedidos</p>
+          {!attachmentsAllowed ? (
+            <p className="m-0 text-muted-foreground">
+              Indisponível no plano {plan?.plan.name ?? ''} do ODSign.{requests.length ? ' Os pedidos que vieram da cópia saem no envio.' : ''}{' '}
+              {plan?.links.plan && <OdsignAppLink url={plan.links.plan}>Ver o plano</OdsignAppLink>}
+            </p>
+          ) : (
+            <>
+              <p className="m-0 text-muted-foreground">A pessoa envia os documentos antes de assinar, em PDF, JPG ou PNG. Só você e os administradores da conta ODSign abrem os arquivos.</p>
+              {e('attachmentRequests') && <p className="m-0 text-destructive">{e('attachmentRequests')}</p>}
+              {requests.length < MAX_ATTACHMENT_REQUESTS && unused.length > 0 && (
+                <div className="flex flex-wrap gap-1.5" aria-label="Sugestões de documentos">
+                  {unused.map((sg) => <Button key={sg} variant="outline" size="sm" icon={<Icon name="add" />} onClick={() => addRequest(sg)}>{sg}</Button>)}
+                </div>
+              )}
+              {requests.map((a, at) => (
+                <div key={a.key} className="flex flex-col gap-2 rounded-md border border-border p-3">
+                  <div className="flex flex-wrap items-end gap-3">
+                    <Field label="Nome do documento" required error={e(`attachmentRequests.${at}.name`)} className="min-w-[12rem] flex-1">
+                      <TextInput value={a.name} maxLength={80} placeholder="Ex.: Comprovante de residência" onChange={(ev) => setRequest(at, { name: ev.target.value })} />
+                    </Field>
+                    <Checkbox checked={a.required} onCheckedChange={(c) => setRequest(at, { required: c === true })} label="Obrigatório" />
+                    <IconButton label={`Tirar ${a.name || 'este documento'}`} variant="ghost" size="icon-xs" onClick={() => onChange({ attachmentRequests: requests.filter((_, i) => i !== at) })}><Icon name="delete" /></IconButton>
+                  </div>
+                  <TextInput aria-label="Instrução para a pessoa" value={a.help} maxLength={200} placeholder="Instrução (opcional). Ex.: dos últimos 3 meses" onChange={(ev) => setRequest(at, { help: ev.target.value })} />
+                </div>
+              ))}
+              {requests.length < MAX_ATTACHMENT_REQUESTS && (
+                <Button variant="outline" size="sm" className="self-start" icon={<Icon name="attach_file" />} onClick={() => addRequest()}>{requests.length ? 'Outro documento' : 'Pedir documentos (RG, comprovante…)'}</Button>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    </Disclosure>
+  );
+}
+
+/** Texto da opção fora do plano do ODSign (o motivo vem da leitura do plano; quem decide é o ODSign no envio). */
+function planLabel(label: string, available: boolean | undefined, planName: string | null | undefined) {
+  return available === false ? `${label} (indisponível no plano${planName ? ` ${planName}` : ''} do ODSign)` : label;
+}
+
 export function RecipientCard({
-  index, value, onChange, onRemove, errors, signingOrder, locked, contactName, onUnlinkContact,
+  index, value, onChange, onRemove, errors, signingOrder, locked, contactName, onUnlinkContact, plan = null,
 }: {
   index: number;
   value: RecipientDraft;
@@ -63,6 +167,8 @@ export function RecipientCard({
   locked?: boolean;
   contactName?: string | null;
   onUnlinkContact?: () => void;
+  /** Plano da conta ODSign conectada: formas fora dele ficam desabilitadas, com o motivo. */
+  plan?: OdsignPlan | null;
 }) {
   const e = (field: string) => errors[`recipients.${index}.${field}`];
   const signer = signs(value.type);
@@ -135,7 +241,12 @@ export function RecipientCard({
                 value={value.channel}
                 disabled={locked}
                 onChange={(ev) => setChannel(ev.target.value as Channel)}
-                options={CHANNELS.map((c) => ({ value: c.value, label: c.label }))}
+                options={CHANNELS.map((c) => {
+                  const a = planAvailability(plan, 'channels', c.value);
+                  // A opção escolhida fica com o nome simples (o select fechado mostra o rótulo inteiro); o motivo aparece embaixo.
+                  const current = c.value === value.channel;
+                  return { value: c.value, label: current ? c.label : planLabel(c.label, a?.available, plan?.plan.name), disabled: a?.available === false && !current };
+                })}
               />
               {value.channel === 'email' ? (
                 <TextInput aria-label="E-mail" type="email" inputMode="email" placeholder="nome@empresa.com.br" value={value.email} disabled={locked} onChange={(ev) => onChange({ email: ev.target.value })} invalid={!!e('email')} />
@@ -150,6 +261,7 @@ export function RecipientCard({
             </Field>
           )}
           {value.channel !== 'email' && <p className="m-0 text-xs text-muted-foreground">Convite e lembretes pelo número da plataforma ODSign; contam na cota de mensagens do plano. Para outro país, comece com + e o código do país.</p>}
+          <PlanReason plan={plan} kind="channels" value={value.channel} />
         </div>
 
         {signer ? (
@@ -170,20 +282,26 @@ export function RecipientCard({
                 icon={value.authMethod ? AUTH_METHOD_ICON[value.authMethod] : undefined}
                 value={value.authMethod || 'signature'}
                 onChange={(ev) => onChange({ authMethod: ev.target.value as AuthMethod | '' })}
-                options={AUTH_METHODS.map((m) => ({
-                  value: m.value,
-                  label: m.value === 'email' && value.channel !== 'email' ? `${m.label} (só com envio por e-mail)` : m.label,
-                  disabled: m.value === 'email' && value.channel !== 'email',
-                }))}
+                options={AUTH_METHODS.map((m) => {
+                  const a = planAvailability(plan, 'auth_methods', m.value);
+                  const emailOnly = m.value === 'email' && value.channel !== 'email';
+                  return {
+                    value: m.value,
+                    label: emailOnly ? `${m.label} (só com envio por e-mail)` : m.value === value.authMethod ? m.label : planLabel(m.label, a?.available, plan?.plan.name),
+                    disabled: emailOnly || (a?.available === false && m.value !== value.authMethod),
+                  };
+                })}
               />
             </Field>
+            <PlanReason plan={plan} kind="auth_methods" value={value.authMethod} />
             {needsPhoneField && (
               <Field label={phoneLabel} required error={e('phone')} hint="Com DDD; para outro país, comece com + e o código do país.">
                 <TextInput type="tel" inputMode="tel" placeholder="(11) 98765-4321" value={value.phone} onChange={(ev) => onChange({ phone: ev.target.value })} />
               </Field>
             )}
             <Checkbox
-              checked={value.requireTaxId}
+              checked={value.requireTaxId || value.signAs.includes('witness')}
+              disabled={value.signAs.includes('witness')}
               onCheckedChange={(checked) => onChange({ requireTaxId: checked === true })}
               label="Pedir o CPF ou o CNPJ antes de assinar"
             />
@@ -203,6 +321,7 @@ export function RecipientCard({
           </Chip>
         </div>
       )}
+      {signer && <MoreOptions index={index} value={value} onChange={onChange} errors={errors} plan={plan} />}
       {signer && (
         <Disclosure title="Código para abrir o documento (opção antiga)" className="text-sm">
           <div className="flex flex-col gap-2 pt-2">
@@ -213,5 +332,17 @@ export function RecipientCard({
         </Disclosure>
       )}
     </section>
+  );
+}
+
+/** A forma escolhida está fora do plano do ODSign: o motivo e o link para o plano (o envio recusaria). */
+function PlanReason({ plan, kind, value }: { plan: OdsignPlan | null; kind: 'channels' | 'auth_methods'; value: string }) {
+  const a = value ? planAvailability(plan, kind, value) : undefined;
+  if (!a || a.available) return null;
+  return (
+    <p className="m-0 text-xs text-warning-soft-foreground">
+      {a.reason ?? `Indisponível no plano ${plan?.plan.name ?? ''} do ODSign.`}{' '}
+      {plan?.links.plan && <OdsignAppLink url={plan.links.plan}>Ver o plano no ODSign</OdsignAppLink>}
+    </p>
   );
 }

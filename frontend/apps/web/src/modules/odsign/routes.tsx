@@ -7,6 +7,7 @@ const EnvelopesPage = lazy(() => import('./EnvelopesPage'));
 const EnvelopeComposePage = lazy(() => import('./EnvelopeComposePage'));
 const EnvelopeDetailPage = lazy(() => import('./EnvelopeDetailPage'));
 const OdsignSettingsPage = lazy(() => import('./OdsignSettingsPage'));
+const OdsignConnectReturnPage = lazy(() => import('./OdsignConnectReturnPage'));
 
 /** O módulo só abre quando a API informa a funcionalidade `odsign` ligada para o escritório. */
 function Enabled({ children }: { children: ReactNode }) {
@@ -21,3 +22,9 @@ export const routes: RouteObject[] = [
   { path: 'odsign/envelopes/:id', element: <Enabled><EnvelopeDetailPage /></Enabled> },
   { path: 'odsign/settings', element: <Enabled><OdsignSettingsPage /></Enabled> },
 ];
+
+/**
+ * Volta da janela do "Conectar com ODSign": com sessão, mas fora do menu do app (a janela é pequena e fecha sozinha).
+ * Entra no roteador ao lado de /app (app/router.tsx).
+ */
+export const returnRoute: RouteObject = { path: '/app/odsign/conexao', element: <OdsignConnectReturnPage /> };

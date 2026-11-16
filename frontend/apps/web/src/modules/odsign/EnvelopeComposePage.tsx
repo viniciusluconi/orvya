@@ -12,14 +12,15 @@ import { ApiError, api, errorMessage } from '@/lib/api';
 import { useMe, usePerms } from '@/lib/auth';
 import { suggest } from '@/lib/lookups';
 import { bytes } from '@/lib/format';
-import { envelopePath, ODSIGN_KEY, useOdsignConnection, type EnvelopeDetail, type FieldDraft, type FieldType, type RecipientDraft } from './api';
+import { envelopePath, ODSIGN_KEY, useOdsignConnection, type EnvelopeDetail, type FieldDraft, type FieldType, type OdsignPlan, type RecipientDraft } from './api';
 import { FIELD_TYPES, phoneNeeded, phoneValid, signs } from './labels';
 import { RecipientCard } from './RecipientCard';
+import { ConnectionBanner } from './ConnectionBanner';
 import { NotConnected } from './NotConnected';
+import { PlanUsageHint } from './PlanUsageHint';
 
-const ACCEPT = '.pdf,.jpg,.jpeg,.png,.doc,.docx';
+/** Tipos aceitos pela API v1 do ODSign; o plano da conta pode restringir (sem a conversão, sem DOC e DOCX). */
 const EXTENSIONS = ['pdf', 'jpg', 'jpeg', 'png', 'doc', 'docx'];
-const FILE_MAX = 25 * 1024 * 1024;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 type DocItem =
@@ -31,9 +32,24 @@ let seq = 0;
 const key = () => `k${++seq}`;
 const ext = (name: string) => name.split('.').pop()?.toLowerCase() ?? '';
 
+/**
+ * Arquivos do envelope pelo plano do ODSign: tipos, quantidade e tamanho por arquivo da leitura do plano e, sem ela, os
+ * padrões da API v1 (10 arquivos de até 25 MB). Só orienta: quem decide no envio é o ODSign.
+ */
+function fileRules(plan: OdsignPlan | null | undefined) {
+  const caps = plan?.capabilities;
+  const extensions = caps?.file_types?.length ? caps.file_types.map((t) => t.toLowerCase()) : EXTENSIONS;
+  const has = (e: string) => extensions.includes(e);
+  const images = [has('jpg') || has('jpeg') ? 'JPG' : null, has('png') ? 'PNG' : null].filter(Boolean);
+  const words = [has('doc') ? 'DOC' : null, has('docx') ? 'DOCX' : null].filter(Boolean);
+  const label = [has('pdf') ? 'PDF' : null, images.length ? `imagens (${images.join(' ou ')})` : null, words.length ? words.join(' ou ') : null].filter(Boolean).join(', ');
+  const maxMb = caps?.max_file_mb ?? 25;
+  return { extensions, label, maxFiles: caps?.max_files ?? 10, maxMb, maxBytes: maxMb * 1024 * 1024, planName: plan?.plan.name ?? null };
+}
+
 export const newRecipient = (patch: Partial<RecipientDraft> = {}): RecipientDraft => ({
   key: key(), name: '', email: '', type: 'signer', routingOrder: null, channel: 'email', phone: '', authMethod: 'signature',
-  requireTaxId: true, whatsappAuth: false, smsAuth: false, contactId: null, ...patch,
+  requireTaxId: true, whatsappAuth: false, smsAuth: false, signAs: [], signAsLabel: '', initials: false, attachmentRequests: [], contactId: null, ...patch,
 });
 
 type PickedDoc = { id: string; name: string; size: number | null };
@@ -42,7 +58,7 @@ type PickedDoc = { id: string; name: string; size: number | null };
  * Documentos do Orvya para incluir no envelope (arquivos e documentos padrão, que vão em PDF): Adicionar inclui um; as
  * caixas de seleção juntam vários, mesmo de buscas diferentes, para incluí-los de uma vez.
  */
-function OrvyaDocumentsModal({ open, onClose, onPick }: { open: boolean; onClose: () => void; onPick: (docs: PickedDoc[]) => void }) {
+function OrvyaDocumentsModal({ open, onClose, onPick, extensions }: { open: boolean; onClose: () => void; onPick: (docs: PickedDoc[]) => void; extensions: string[] }) {
   const [rows, setRows] = useState<{ id: string; description: string; fileName: string | null; sizeBytes: number | null; kind: string }[]>([]);
   const [q, setQ] = useState('');
   const [loading, setLoading] = useState(false);
@@ -89,7 +105,7 @@ function OrvyaDocumentsModal({ open, onClose, onPick }: { open: boolean; onClose
           <ul className="m-0 flex list-none flex-col divide-y divide-border p-0">
             {rows.map((d) => {
               const name = d.fileName ?? `${d.description}.pdf`;
-              const allowed = EXTENSIONS.includes(ext(name));
+              const allowed = extensions.includes(ext(name));
               const doc = { id: d.id, name, size: d.sizeBytes };
               return (
                 <li key={d.id} className="flex items-center gap-3 py-2">
@@ -97,7 +113,7 @@ function OrvyaDocumentsModal({ open, onClose, onPick }: { open: boolean; onClose
                   <FileTypeIcon fileName={name} />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate">{d.description}</span>
-                    <span className="truncate text-xs text-muted-foreground">{name}{d.sizeBytes ? ` · ${bytes(d.sizeBytes)}` : ''}{allowed ? '' : ' · formato não aceito pelo ODSign'}</span>
+                    <span className="truncate text-xs text-muted-foreground">{name}{d.sizeBytes ? ` · ${bytes(d.sizeBytes)}` : ''}{allowed ? '' : EXTENSIONS.includes(ext(name)) ? ' · formato fora do plano do ODSign' : ' · formato não aceito pelo ODSign'}</span>
                   </span>
                   <Button variant="outline" size="xs" disabled={!allowed} onClick={() => onPick([doc])}>Adicionar</Button>
                 </li>
@@ -209,6 +225,8 @@ export default function EnvelopeComposePage() {
           return newRecipient({
             name: r.name, email: r.email ?? '', type: r.type, routingOrder: e.signingOrder ? r.routingOrder : null, channel: r.channel ?? 'email', phone,
             authMethod: signs(r.type) ? (r.authMethod ?? 'signature') : '', requireTaxId: r.requireTaxId ?? true, whatsappAuth: r.whatsappAuth, smsAuth: r.smsAuth,
+            signAs: r.signAs ?? [], signAsLabel: r.signAsLabel ?? '', initials: !!r.initials,
+            attachmentRequests: (r.attachmentRequests ?? []).map((a) => ({ key: key(), name: a.name, help: a.help ?? '', required: a.required })),
             contactId: r.contact?.id ?? null,
           });
         }));
@@ -250,24 +268,33 @@ export default function EnvelopeComposePage() {
 
   if (connection.isLoading || prefill.loading) return <Spinner />;
   if (connection.isError) return <ErrorCard error={connection.error} onRetry={() => connection.refetch()} />;
-  if (!connection.data?.connected) return <NotConnected canManage={!!connection.data?.canManage} />;
+  if (!connection.data?.connected) {
+    return connection.data?.status
+      ? <><BackLink to="/app/odsign" label="ODSign" /><ConnectionBanner connection={connection.data} /></>
+      : <NotConnected canManage={!!connection.data?.canManage} available={connection.data?.oauthAvailable !== false} />;
+  }
 
   const uploads = docs.filter((d): d is Extract<DocItem, { source: 'upload' }> => d.source === 'upload');
   const uploadBytes = uploads.reduce((sum, d) => sum + d.size, 0);
 
+  const rules = fileRules(connection.data.plan);
   const addFiles = (list: FileList | File[]) => {
     const files = Array.from(list);
     const rejected: string[] = [];
     const accepted: DocItem[] = [];
     for (const file of files) {
-      if (!EXTENSIONS.includes(ext(file.name))) rejected.push(`${file.name}: envie PDF, imagem (JPG ou PNG), DOC ou DOCX.`);
-      else if (file.size > FILE_MAX) rejected.push(`${file.name}: passa de 25 MB, o limite do ODSign por arquivo.`);
+      const type = ext(file.name);
+      if (!rules.extensions.includes(type)) {
+        rejected.push(EXTENSIONS.includes(type) && rules.planName
+          ? `${file.name}: o plano ${rules.planName} do ODSign não aceita ${type.toUpperCase()}. Envie ${rules.label}.`
+          : `${file.name}: envie ${rules.label}.`);
+      } else if (file.size > rules.maxBytes) rejected.push(`${file.name}: passa de ${rules.maxMb} MB, o limite do ODSign por arquivo.`);
       else accepted.push({ key: key(), source: 'upload', file, name: file.name, size: file.size });
     }
     setDocs((current) => {
       const next = [...current, ...accepted];
-      if (next.length > 10) rejected.push('Um envelope aceita até 10 documentos.');
-      return next.slice(0, 10);
+      if (next.length > rules.maxFiles) rejected.push(`Um envelope aceita até ${rules.maxFiles} documentos.`);
+      return next.slice(0, rules.maxFiles);
     });
     if (rejected.length) toast.error(rejected[0], { description: rejected.slice(1).join(' ') || undefined });
     if (accepted.length) { touch(); setErrors(({ documents: _d, ...rest }) => rest); }
@@ -320,6 +347,11 @@ export default function EnvelopeComposePage() {
         if (!r.authMethod && !hasSignatureField) out[`${p}.authMethod`] = 'Escolha a forma de autenticação.';
         if (r.authMethod === 'email' && r.channel !== 'email') out[`${p}.authMethod`] = 'O token por e-mail exige o e-mail como forma de envio.';
         if (!phone && (tokenByPhone || r.whatsappAuth || r.smsAuth) && !out[`${p}.phone`]) out[`${p}.phone`] = tokenByPhone ? 'Informe o celular que recebe o token.' : 'Informe o celular que recebe o código.';
+        // Papel, rubrica e documentos pedidos: as regras da tela Preparar do ODSign.
+        if (r.signAs.includes('other') && !r.signAsLabel.trim()) out[`${p}.signAsLabel`] = 'Informe o papel.';
+        const names = r.attachmentRequests.map((a) => a.name.trim().toLowerCase());
+        r.attachmentRequests.forEach((a, j) => { if (!a.name.trim()) out[`${p}.attachmentRequests.${j}.name`] = 'Informe o nome do documento.'; });
+        if (new Set(names).size !== names.length) out[`${p}.attachmentRequests`] = 'Cada documento pedido precisa de um nome diferente.';
       }
       if (signingOrder && r.routingOrder !== null && (r.routingOrder < 1 || r.routingOrder > 50)) out[`${p}.routingOrder`] = 'Use de 1 a 50.';
     });
@@ -345,7 +377,10 @@ export default function EnvelopeComposePage() {
         name: r.name.trim(), email: r.email.trim() || null, type: r.type, channel: r.channel, phone: phoneNeeded(r) ? r.phone.trim() || null : null,
         routingOrder: signingOrder ? r.routingOrder ?? i + 1 : null,
         authMethod: signs(r.type) && r.authMethod ? r.authMethod : null,
-        requireTaxId: signs(r.type) && r.requireTaxId, whatsappAuth: signs(r.type) && r.whatsappAuth, smsAuth: signs(r.type) && r.smsAuth,
+        requireTaxId: signs(r.type) && (r.requireTaxId || r.signAs.includes('witness')), whatsappAuth: signs(r.type) && r.whatsappAuth, smsAuth: signs(r.type) && r.smsAuth,
+        signAs: signs(r.type) ? r.signAs.filter(Boolean) : [], signAsLabel: signs(r.type) && r.signAs.includes('other') ? r.signAsLabel.trim() || null : null,
+        initials: signs(r.type) && r.initials,
+        attachmentRequests: signs(r.type) ? r.attachmentRequests.map((a) => ({ name: a.name.trim(), help: a.help.trim() || null, required: a.required })) : [],
         contactId: r.contactId,
       })),
       fields: fields.map(({ key: _key, ...f }) => f),
@@ -408,6 +443,8 @@ export default function EnvelopeComposePage() {
       />
       <div className="mx-auto flex w-full max-w-[1000px] flex-col gap-6">
         <FormErrorSummary errors={errors} />
+        <ConnectionBanner connection={connection.data} />
+        <PlanUsageHint plan={connection.data.plan} />
         {prefill.error ? <ErrorCard title="Não foi possível carregar os dados para preencher o envelope." error={prefill.error} /> : null}
         {prefill.copiedFrom && <Banner tone="info" title={`Cópia de “${prefill.copiedFrom}”`}>Confira os destinatários e a mensagem antes de enviar. {prefill.docsNote}</Banner>}
         {errors.envelope && <Banner tone="danger" title="Não foi possível enviar">{errors.envelope}</Banner>}
@@ -426,8 +463,8 @@ export default function EnvelopeComposePage() {
               <Button onClick={() => fileInput.current?.click()} icon={<Icon name="upload_file" />}>Carregar</Button>
               <Button variant="outline" icon={<Icon name="description" />} onClick={() => setPickingDocs(true)}>Escolher dos documentos do Orvya</Button>
             </div>
-            <p className="m-0 text-xs text-muted-foreground">PDF, imagens (JPG ou PNG), DOC ou DOCX · até 25 MB por arquivo e 10 documentos por envelope</p>
-            <input ref={fileInput} type="file" multiple accept={ACCEPT} className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => { if (e.target.files) addFiles(e.target.files); e.target.value = ''; }} />
+            <p className="m-0 text-xs text-muted-foreground">{rules.label} · até {rules.maxMb} MB por arquivo e {rules.maxFiles} documentos por envelope</p>
+            <input ref={fileInput} type="file" multiple accept={rules.extensions.map((e) => `.${e}`).join(',')} className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => { if (e.target.files) addFiles(e.target.files); e.target.value = ''; }} />
           </div>
           {errors.documents && <p role="alert" className="mt-2 mb-0 text-sm text-destructive">{errors.documents}</p>}
           {docs.length > 0 && (
@@ -475,6 +512,7 @@ export default function EnvelopeComposePage() {
                 contactName={r.contactId ? contactNames[r.contactId] : null}
                 onUnlinkContact={() => updateRecipient(i, { contactId: null })}
                 onChange={(patch, name) => updateRecipient(i, patch, name)}
+                plan={connection.data?.plan ?? null}
                 onRemove={recipients.length > 1 ? () => { touch(); setRecipients(recipients.filter((x) => x.key !== r.key)); setFields(fields.filter((f) => f.recipientIndex !== i).map((f) => (f.recipientIndex > i ? { ...f, recipientIndex: f.recipientIndex - 1 } : f))); } : undefined}
               />
             ))}
@@ -529,11 +567,12 @@ export default function EnvelopeComposePage() {
       <OrvyaDocumentsModal
         open={pickingDocs}
         onClose={() => setPickingDocs(false)}
+        extensions={rules.extensions}
         onPick={(picked) => {
           const fresh = picked.filter((d) => !docs.some((x) => x.source === 'document' && x.id === d.id));
           if (!fresh.length) return toast.info(picked.length === 1 ? 'Esse documento já está no envelope.' : 'Esses documentos já estão no envelope.');
-          const room = 10 - docs.length;
-          if (room <= 0) return toast.error('Um envelope aceita até 10 documentos.');
+          const room = rules.maxFiles - docs.length;
+          if (room <= 0) return toast.error(`Um envelope aceita até ${rules.maxFiles} documentos.`);
           const added = fresh.slice(0, room);
           touch();
           setErrors(({ documents: _d, ...rest }) => rest);
@@ -541,7 +580,7 @@ export default function EnvelopeComposePage() {
           const left = fresh.length - added.length;
           toast.success(
             added.length === 1 ? 'Documento adicionado ao envelope.' : `${added.length} documentos adicionados ao envelope.`,
-            left ? { description: `Um envelope aceita até 10 documentos: ${left === 1 ? '1 ficou' : `${left} ficaram`} de fora.` } : undefined,
+            left ? { description: `Um envelope aceita até ${rules.maxFiles} documentos: ${left === 1 ? '1 ficou' : `${left} ficaram`} de fora.` } : undefined,
           );
         }}
       />

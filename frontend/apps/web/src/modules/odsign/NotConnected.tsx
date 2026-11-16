@@ -1,9 +1,13 @@
-import { useNavigate } from 'react-router-dom';
-import { Button, EmptyState, Icon, PageHeader } from '@orvya/ui';
+import { EmptyState, PageHeader } from '@orvya/ui';
+import { OdsignConnectCta } from './ConnectButton';
+import { useOdsignConnect } from './useOdsignConnect';
 
-/** ODSign sem conta conectada: administradores seguem para a conexão; os demais sabem a quem pedir. */
-export function NotConnected({ canManage }: { canManage: boolean }) {
-  const navigate = useNavigate();
+/**
+ * Assinaturas eletrônicas sem conta conectada (lista, Configurar envelope e Configurações): o administrador conecta
+ * com o botão Conectar com ODSign (ou cria a conta no ODSign pela mesma janela); os demais sabem a quem pedir.
+ */
+export function NotConnected({ canManage, available = true }: { canManage: boolean; available?: boolean }) {
+  const connect = useOdsignConnect();
   return (
     <>
       <PageHeader title="ODSign" subtitle="Assinatura eletrônica de documentos com validade jurídica, pela conta ODSign do escritório." />
@@ -12,12 +16,13 @@ export function NotConnected({ canManage }: { canManage: boolean }) {
         title="Conecte a conta ODSign do escritório"
         description={
           canManage
-            ? 'Com o token da API do ODSign, a equipe envia documentos para assinatura pelo Orvya, com todas as formas de envio e de autenticação, acompanha cada destinatário, baixa o documento assinado e vincula os envelopes aos contatos e processos.'
-            : 'Um administrador do escritório precisa conectar a conta ODSign em Configurações › Integrações. Depois disso, você envia e acompanha os envelopes por aqui.'
+            ? 'A equipe envia documentos para assinatura pelo Orvya, com as formas de envio e de autenticação do seu plano do ODSign, acompanha cada destinatário, baixa o documento assinado e vincula os envelopes aos contatos e processos.'
+            : 'Peça a um administrador do escritório para conectar a conta ODSign. Depois disso, você envia e acompanha os envelopes por aqui.'
         }
-        action={canManage ? <Button icon={<Icon name="key" />} onClick={() => navigate('/app/odsign/settings')}>Conectar o ODSign</Button> : undefined}
-        learnMore={<a href="https://docs.odsign.com.br/integracoes" target="_blank" rel="noopener noreferrer">Como funciona a integração (central de ajuda do ODSign)</a>}
+        action={canManage ? <OdsignConnectCta start={(mode) => void connect.start(mode)} busy={connect.busy} available={available} /> : undefined}
+        learnMore={<a href="/ajuda/assinatura-eletronica/conectar-o-odsign">Como conectar o ODSign (central de ajuda)</a>}
       />
+      {connect.dialogs}
     </>
   );
 }

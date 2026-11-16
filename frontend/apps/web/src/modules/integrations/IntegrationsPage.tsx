@@ -105,7 +105,10 @@ export default function IntegrationsPage() {
   const credentialed = (accounts.data ?? []).some((a) => a.chargeEnabled);
   const pending = (accounts.data ?? []).some((a) => !a.chargeEnabled && a.chargeStatus === 'WEBHOOK_PENDING');
   const status: Record<Item, Status> = {
-    odsign: !odsign.data?.connected ? null : odsign.data.status === 'INVALID' ? { tone: 'danger', label: 'Token recusado pelo ODSign' } : { tone: 'success', label: 'Conectada' },
+    odsign: !odsign.data?.status ? null
+      : odsign.data.status === 'ACTIVE' ? { tone: 'success', label: 'Conectada' }
+        : odsign.data.status === 'ACCOUNT_INACTIVE' ? { tone: 'warning', label: 'Conta parada no ODSign' }
+          : { tone: 'danger', label: odsign.data.statusLabel ?? 'Reconexão necessária' },
     cobrancas: credentialed ? { tone: 'success', label: 'Conta credenciada' } : pending ? { tone: 'warning', label: 'Credenciamento pendente' } : null,
     agenda: null,
     google: google ? { tone: 'success', label: 'Conectada' } : null,

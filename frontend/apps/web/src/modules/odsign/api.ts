@@ -13,24 +13,58 @@ export type DocumentKind = 'signed' | 'original' | 'package' | 'final' | 'certif
 export type Folder = 'all' | 'action' | 'drafts' | 'progress' | 'completed' | 'expiring' | 'closed' | 'deleted';
 export type FieldType = 'signature' | 'initials' | 'date_signed' | 'name' | 'email' | 'company' | 'title' | 'text' | 'number' | 'checkbox' | 'note';
 
+/** Situação da conexão: conectada, para reconectar, conta parada no ODSign ou desfeita lá. */
+export type ConnectionStatus = 'ACTIVE' | 'RECONNECT_REQUIRED' | 'ACCOUNT_INACTIVE' | 'REVOKED';
+
+/** Forma de envio ou de autenticação com a disponibilidade no plano do ODSign e o motivo. */
+export interface Availability { key: string; label: string; available: boolean; reason: string | null }
+export interface PlanUsage { used: number; limit: number | null; remaining: number | null }
+
+/** Leitura de `GET /api/v1/account` do ODSign guardada na conexão: o plano, o uso do mês e as formas disponíveis. */
+export interface OdsignPlan {
+  plan: { id: number | null; name: string | null; cycle: string | null; free: boolean; status: string; status_label: string; until: string | null };
+  usage: Partial<Record<'envelopes' | 'whatsapp' | 'sms' | 'users', PlanUsage>>;
+  capabilities: { channels?: Availability[]; auth_methods?: Availability[]; file_types?: string[]; max_files?: number; max_file_mb?: number };
+  features: Partial<Record<'signer_attachments' | 'docx_conversion' | 'reminders' | 'templates' | 'access_code', boolean>>;
+  links: { plan?: string; connected_apps?: string };
+  fetchedAt: string | null;
+}
+
 export interface OdsignConnection {
   connected: boolean;
-  status: 'ACTIVE' | 'INVALID' | null;
+  status: ConnectionStatus | null;
+  statusLabel: string | null;
   canManage: boolean;
+  /** O aplicativo Orvya está configurado no Super Admin (o botão Conectar funciona). */
+  oauthAvailable: boolean;
   appUrl: string;
   autoArchive: boolean;
   lastSyncAt: string | null;
   lastWebhookAt: string | null;
-  webhookSecretConfigured: boolean;
+  account: { id: string | null; name: string } | null;
+  plan: OdsignPlan | null;
+  /** Por que a conexão parou (reconectar, conta parada, desfeita no ODSign). */
+  reason: string | null;
   /** Só para administradores. */
-  tokenLast4?: string;
-  webhookUrl?: string;
+  connectedAs?: { name: string; email: string | null; role: string | null; roleLabel: string | null } | null;
+  connectedBy?: { id: string; name: string } | null;
+  connectedAt?: string | null;
   lastWebhookEvent?: string | null;
   lastCheckedAt?: string | null;
   lastError?: string | null;
-  accountTotal?: number | null;
-  connectedAt?: string;
+  scopes?: string[];
   message?: string;
+  revokedOnOdsign?: boolean;
+}
+
+/** Tentativa do "Conectar com ODSign" (a tela espera por ela). */
+export interface OdsignAttempt {
+  id: string;
+  status: 'PENDING' | 'CONFIRM' | 'CONNECTED' | 'CANCELED' | 'FAILED';
+  mode: 'CONNECT' | 'SIGNUP' | 'SWITCH';
+  code: string | null;
+  message: string | null;
+  result: { accountName: string | null; planName: string | null; userName: string | null; previousAccountName?: string | null } | null;
 }
 
 export interface LinkRef { id: string; name: string }
@@ -95,6 +129,13 @@ export interface EnvelopeRecipient {
   signedAt: string | null;
   declinedAt: string | null;
   declineReason: string | null;
+  /** Papel na assinatura (códigos do ODSign), o rótulo de "Outro" e o texto pronto. */
+  signAs?: string[];
+  signAsLabel?: string | null;
+  signAsText?: string | null;
+  initials?: boolean;
+  initialedAt?: string | null;
+  attachmentRequests?: { name: string; help: string | null; required: boolean }[];
   contact: LinkRef | null;
 }
 
@@ -177,8 +218,15 @@ export interface RecipientDraft {
   requireTaxId: boolean;
   whatsappAuth: boolean;
   smsAuth: boolean;
+  /** Papel na assinatura (até 3), rubrica em todas as páginas e documentos pedidos a quem assina. */
+  signAs: string[];
+  signAsLabel: string;
+  initials: boolean;
+  attachmentRequests: AttachmentRequestDraft[];
   contactId: string | null;
 }
+
+export interface AttachmentRequestDraft { key: string; name: string; help: string; required: boolean }
 
 export interface FieldDraft {
   key: string;
@@ -204,13 +252,19 @@ export function useOdsignEnabled() {
   return useMe().features?.odsign === true;
 }
 
-export function useOdsignConnection(enabled = true) {
+/** Conexão do escritório. Com `refresh` (as configurações abertas), o backend relê o plano no ODSign, no máximo a cada 5 min. */
+export function useOdsignConnection(enabled = true, refresh = false) {
   return useQuery({
     queryKey: CONNECTION_KEY,
-    queryFn: ({ signal }) => api.get<OdsignConnection>('/odsign/connection', undefined, { signal }),
+    queryFn: ({ signal }) => api.get<OdsignConnection>('/odsign/connection', refresh ? { atualizar: '1' } : undefined, { signal }),
     enabled,
     staleTime: 60_000,
   });
+}
+
+/** Forma (canal ou autenticação) no plano do ODSign: `undefined` sem a leitura do plano (quem decide é o ODSign). */
+export function planAvailability(plan: OdsignPlan | null | undefined, kind: 'channels' | 'auth_methods', key: string): Availability | undefined {
+  return plan?.capabilities?.[kind]?.find((a) => a.key === key);
 }
 
 export function useFolderCounts(enabled = true) {

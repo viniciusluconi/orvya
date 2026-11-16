@@ -18,6 +18,7 @@ import { envelopePath, ODSIGN_KEY, useFolderCounts, useOdsignConnection, type En
 import { FOLDERS, PERIOD_OPTIONS, STATUS_FILTER_OPTIONS } from './labels';
 import { DateTimeCell, StatusCell } from './parts';
 import { useEnvelopeActions } from './useEnvelopeActions';
+import { ConnectionBanner } from './ConnectionBanner';
 import { NotConnected } from './NotConnected';
 
 type Sort = { key: string; dir: 'asc' | 'desc' };
@@ -60,9 +61,11 @@ export default function EnvelopesPage() {
   const [params, setParams] = useSearchParams();
   const connection = useOdsignConnection();
   const connected = !!connection.data?.connected;
+  // Com a conexão parada (reconectar, conta parada, desfeita no ODSign), o espelho continua: a lista abre com o aviso.
+  const hasMirror = connected || !!connection.data?.status;
   const folderParam = params.get('pasta') as Folder | null;
   const folder: Folder = folderParam && FOLDER_KEYS.includes(folderParam) ? folderParam : 'all';
-  const counts = useFolderCounts(connected);
+  const counts = useFolderCounts(hasMirror);
   const [q, setQ] = useState('');
   const [period, setPeriod] = useState('6m');
   const [sender, setSender] = useState<'all' | 'mine'>('all');
@@ -120,7 +123,7 @@ export default function EnvelopesPage() {
 
   if (connection.isLoading) return <Spinner />;
   if (connection.isError) return <ErrorCard error={connection.error} onRetry={() => connection.refetch()} />;
-  if (!connected) return <NotConnected canManage={!!connection.data?.canManage} />;
+  if (!hasMirror) return <NotConnected canManage={!!connection.data?.canManage} available={connection.data?.oauthAvailable !== false} />;
 
   const newEnvelope = (
     <Button icon={<Icon name="send" />} disabled={perms.readOnly} title={perms.readOnly ? 'Escritório em modo somente leitura' : undefined} onClick={() => navigate('/app/odsign/new')}>
@@ -132,7 +135,7 @@ export default function EnvelopesPage() {
     <>
       <PageHeader
         title="ODSign"
-        subtitle="Envelopes de assinatura eletrônica da conta ODSign do escritório."
+        subtitle={connection.data?.account ? `Envelopes da conta ODSign ${connection.data.account.name}.` : 'Envelopes de assinatura eletrônica da conta ODSign do escritório.'}
         actions={
           <>
             {/* Só ícone, como a engrenagem das configurações; o nome fica na dica e no leitor de tela. */}
@@ -150,14 +153,10 @@ export default function EnvelopesPage() {
           </>
         }
       />
-      {connection.data?.status === 'INVALID' && (
-        <Banner tone="danger" title="O ODSign recusou o token da integração" className="mb-4" action={connection.data.canManage ? <Button size="sm" onClick={() => navigate('/app/odsign/settings')}>Conectar novo token</Button> : undefined}>
-          {connection.data.canManage ? 'Envios e downloads estão parados até um novo token ser conectado.' : 'Envios e downloads estão parados. Peça a um administrador do escritório para conectar um novo token.'}
-        </Banner>
-      )}
+      <ConnectionBanner connection={connection.data} />
       {importing && (
         <Banner tone="progress" title="Importando os envelopes da conta ODSign" className="mb-4">
-          Os envelopes que o token alcança aparecem aqui em instantes. Os próximos chegam pelos webhooks e pela conferência a cada 30 minutos.
+          Os envelopes da conta aparecem aqui em instantes. Os próximos chegam na hora, pelos eventos do ODSign, e pela conferência a cada 30 minutos.
         </Banner>
       )}
       <SecondarySidebar ariaLabel="Pastas de envelopes" items={items} value={folder} onChange={(key) => setParams((p) => { const n = new URLSearchParams(p); if (key === 'all') n.delete('pasta'); else n.set('pasta', key); return n; })}>

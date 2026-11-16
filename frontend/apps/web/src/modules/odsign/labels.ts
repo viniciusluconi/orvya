@@ -141,3 +141,25 @@ export function formatPhone(phone: string | null) {
   }
   return phone.startsWith('+') ? phone : `+${d}`;
 }
+
+/** Papel na assinatura (`sign_as` do ODSign), na ordem da tela Preparar de lá; as ações ficam sozinhas. */
+export const SIGN_AS: { value: string; label: string; action?: boolean }[] = [
+  { value: 'party', label: 'Parte' }, { value: 'contractor', label: 'Contratante' }, { value: 'contractee', label: 'Contratada' },
+  { value: 'witness', label: 'Testemunha' }, { value: 'surety', label: 'Fiador' }, { value: 'guarantor', label: 'Avalista' },
+  { value: 'joint_debtor', label: 'Devedor solidário' }, { value: 'co_responsible', label: 'Responsável solidário' },
+  { value: 'lessor', label: 'Locador' }, { value: 'lessee', label: 'Locatário' }, { value: 'seller', label: 'Vendedor' }, { value: 'buyer', label: 'Comprador' },
+  { value: 'transferor', label: 'Cedente' }, { value: 'transferee', label: 'Cessionário' }, { value: 'service_provider', label: 'Prestador(a) de serviços' },
+  { value: 'employer', label: 'Empregador(a)' }, { value: 'employee', label: 'Empregado(a)' }, { value: 'legal_representative', label: 'Representante legal' },
+  { value: 'attorney', label: 'Procurador' }, { value: 'intervening', label: 'Interveniente' }, { value: 'consenting_intervenor', label: 'Interveniente anuente' },
+  { value: 'consenting', label: 'Anuente' }, { value: 'issuer', label: 'Emitente' }, { value: 'endorser', label: 'Endossante' }, { value: 'other', label: 'Outro' },
+  { value: 'approve', label: 'Aprovar', action: true }, { value: 'ratify', label: 'Homologar', action: true }, { value: 'receipt', label: 'Acusar recebimento', action: true },
+];
+export const MAX_SIGN_AS = 3;
+export const SIGN_AS_ACTIONS = SIGN_AS.filter((r) => r.action).map((r) => r.value);
+
+/** Documentos pedidos a quem assina: sugestões da tela Preparar do ODSign e o limite por pessoa. */
+export const ATTACHMENT_SUGGESTIONS = [
+  'RG ou CNH (frente e verso)', 'CPF', 'Comprovante de residência', 'Comprovante de renda', 'Certidão de casamento ou de nascimento',
+  'Carteira de trabalho', 'Contrato social ou estatuto', 'Cartão do CNPJ', 'Procuração',
+];
+export const MAX_ATTACHMENT_REQUESTS = 10;

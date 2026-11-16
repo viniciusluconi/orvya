@@ -33,7 +33,7 @@ import { routes as profile } from '@/modules/profile/routes';
 import { routes as plan } from '@/modules/plan/routes';
 import { routes as search } from '@/modules/search/routes';
 import { routes as integrations } from '@/modules/integrations/routes';
-import { routes as odsign } from '@/modules/odsign/routes';
+import { returnRoute as odsignReturn, routes as odsign } from '@/modules/odsign/routes';
 import { routes as superadmin } from '@/modules/superadmin/routes';
 import { routes as portal } from '@/modules/portal/routes';
 
@@ -150,6 +150,7 @@ export const router = createBrowserRouter([{ element: <NavigationCoordinator />,
   {
     element: <Authed />,
     children: [
+      odsignReturn,
       { path: '/app', element: <RequireTenant />, children: appRoutes },
       { path: '/superadmin', element: <RequirePlatform />, children: superadmin },
       { path: '/portal', element: <PortalShell />, children: portal },
