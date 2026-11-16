@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 // Neste repositório o nginx fica em infra/ na raiz, fora de frontend/ (no contêiner de testes, montado em /infra).
 const nginxDir = join(__dirname, '../../../../infra/nginx');
 const CONFIGS = ['default.conf', 'default.hmr.conf'];
-const SECRET_PATHS = ['/reset-password/', '/invite/', '/api/v1/ical/', '/api/v1/webhooks/efi/tenant/', '/api/v1/webhooks/odsign/tenant/', '/api/v1/auth/invite/'];
+const SECRET_PATHS = ['/reset-password/', '/invite/', '/api/v1/ical/', '/api/v1/webhooks/efi/tenant/', '/api/v1/auth/invite/'];
 
 const format = (config: string) => /^log_format orvya_safe (.+);$/m.exec(config)?.[1] ?? '';
 
@@ -48,7 +48,16 @@ describe.each(CONFIGS)('logs do nginx em %s', (name) => {
     expect(format(config)).not.toMatch(/\$(args|query_string|request_uri)\b/);
   });
 
+  // A volta do "Conectar com ODSign" leva o código de autorização e o state na query: fora do error_log, e o access_log
+  // grava só o caminho.
+  it('não grava a volta do ODSign (code e state) no error_log', () => {
+    const location = silent.find(({ re }) => re.test('/api/v1/odsign/oauth/callback'));
+    expect(location).toBeDefined();
+    expect(location?.body).toContain('set $php app:9000;');
+    expect(format(config)).not.toMatch(/\$(args|query_string|request_uri)\b/);
+  });
+
   it('mantém no error_log as rotas sem token', () => {
-    for (const uri of ['/api/v1/matters', '/login', '/']) expect(silent.some(({ re }) => re.test(uri)), uri).toBe(false);
+    for (const uri of ['/api/v1/matters', '/api/v1/odsign/envelopes', '/login', '/']) expect(silent.some(({ re }) => re.test(uri)), uri).toBe(false);
   });
 });
