@@ -10,7 +10,8 @@ use Illuminate\Support\Facades\Http;
 use Throwable;
 
 /**
- * Cliente da API REST v1 do ODSign (`https://app.odsign.com.br/api/v1`), com o token `ods_...` da conta do escritório.
+ * Cliente da API REST v1 do ODSign (`https://app.odsign.com.br/api/v1`), com o access token OAuth da conexão do
+ * escritório (OdsignConnectionService renova antes e repete uma vez depois de um `401`).
  *
  * Segue o checklist de produção da documentação deles: tempo limite generoso na criação (upload e conversão dos
  * arquivos), novas tentativas só em leituras com falha do lado deles ou sem resposta, nunca na criação (a API não tem
@@ -72,6 +73,12 @@ final class OdsignClient
         }
 
         return $this->data($response);
+    }
+
+    /** `GET /account`: conta, usuário, plano, limites e uso do mês e formas disponíveis. @return array<string, mixed> */
+    public function account(): array
+    {
+        return (array) ($this->read(fn () => $this->http(self::READ_TIMEOUT)->get($this->url('/account')))['data'] ?? []);
     }
 
     /** @return array<string, mixed> */
@@ -207,9 +214,14 @@ final class OdsignClient
         $message = is_array($json) && is_string($json['message'] ?? null) && trim($json['message']) !== '' ? trim($json['message']) : null;
         $status = $response->status();
 
+        $code = is_array($json) && is_string($json['code'] ?? null) ? $json['code'] : null;
+
         return match (true) {
-            $status === 401 => new AppError(502, 'ODSIGN_UNAUTHORIZED', 'O ODSign recusou o token da integração (revogado, de usuário bloqueado ou de conta suspensa). Um administrador do escritório precisa conectar um novo token em ODSign › Configurações.'),
-            $status === 403 => new AppError(403, 'ODSIGN_FORBIDDEN', $message ?? 'O usuário do token no ODSign não pode fazer esta operação.'),
+            // O 401 do ODSign (token vencido ou revogado) nunca chega como 401 à interface, que encerraria a sessão.
+            $status === 401 => new AppError(502, 'ODSIGN_UNAUTHORIZED', 'O ODSign recusou o acesso da integração. Um administrador do escritório precisa conectar de novo com o botão Conectar com ODSign.'),
+            // Conta ou usuário parados no ODSign: a conexão continua e volta sozinha quando a conta for reativada.
+            $status === 403 && in_array($code, ['inactive', 'awaiting_plan'], true) => new AppError(403, 'ODSIGN_ACCOUNT_INACTIVE', $message ?? 'A conta do ODSign está parada no momento.', ['code' => $code]),
+            $status === 403 => new AppError(403, 'ODSIGN_FORBIDDEN', $message ?? 'A conta conectada no ODSign não pode fazer esta operação.'),
             $status === 404 => new AppError(404, 'ODSIGN_NOT_FOUND', $message ?? 'Não encontrado no ODSign.'),
             $status === 422 => new AppError(422, 'ODSIGN_VALIDATION', $message ?? 'O ODSign recusou os dados enviados.', ['fieldErrors' => self::fieldErrors($json)]),
             $status === 429 => new AppError(429, 'ODSIGN_RATE_LIMITED', 'O ODSign limitou as requisições da conta por alguns instantes. Tente de novo em '.max(1, (int) ($response->header('Retry-After') ?: 30)).' s.'),

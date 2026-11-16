@@ -1,0 +1,11 @@
+{
+    "status": 401,
+    "headers": {
+        "Cache-Control": "no-cache, private",
+        "WWW-Authenticate": "Bearer error=\"invalid_token\"",
+        "Content-Type": "application/json"
+    },
+    "body": {
+        "message": "Não autenticado."
+    }
+}

@@ -1,0 +1,12 @@
+{
+    "status": 400,
+    "headers": {
+        "Cache-Control": "no-store, private",
+        "Pragma": "no-cache",
+        "Content-Type": "application/json"
+    },
+    "body": {
+        "error": "invalid_request",
+        "error_description": "Informe o code recebido na volta da autorização."
+    }
+}

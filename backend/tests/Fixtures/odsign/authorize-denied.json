@@ -1,0 +1,9 @@
+{
+    "redirect": "https://app.orvya.test/api/v1/odsign/oauth/callback?error=access_denied&error_description=A%20pessoa%20cancelou%20a%20conex%C3%A3o.&state=estado-do-orvya-123&iss=https%3A%2F%2Fapp.odsign.test",
+    "query": {
+        "error": "access_denied",
+        "error_description": "A pessoa cancelou a conexão.",
+        "state": "estado-do-orvya-123",
+        "iss": "https://app.odsign.test"
+    }
+}

@@ -80,6 +80,10 @@ Route::prefix('superadmin')->group(function () {
     Route::get('integrations/charges/tenants', [P::class, 'tenantChargeAccounts']);
     Route::put('integrations/smtp', [P::class, 'smtp']);
     Route::post('integrations/smtp/test', [P::class, 'smtpTest']);
+    Route::put('integrations/odsign/enabled', [P::class, 'odsignEnabled']);
+    Route::put('integrations/odsign', [P::class, 'saveOdsign']);
+    Route::delete('integrations/odsign', [P::class, 'removeOdsign']);
+    Route::post('integrations/odsign/test', [P::class, 'testOdsign']);
     Route::put('integrations/google', [P::class, 'saveGoogle']);
     Route::delete('integrations/google', [P::class, 'removeGoogle']);
     Route::post('integrations/google/test', [P::class, 'testGoogle']);

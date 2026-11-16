@@ -1,0 +1,13 @@
+{
+    "status": 401,
+    "headers": {
+        "Cache-Control": "no-store, private",
+        "Pragma": "no-cache",
+        "WWW-Authenticate": "Basic realm=\"ODSign\", charset=\"UTF-8\"",
+        "Content-Type": "application/json"
+    },
+    "body": {
+        "error": "invalid_client",
+        "error_description": "Aplicativo não autenticado: confira o client_id e o client_secret."
+    }
+}

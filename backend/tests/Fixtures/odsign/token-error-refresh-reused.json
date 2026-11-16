@@ -1,0 +1,12 @@
+{
+    "status": 400,
+    "headers": {
+        "Cache-Control": "no-store, private",
+        "Pragma": "no-cache",
+        "Content-Type": "application/json"
+    },
+    "body": {
+        "error": "invalid_grant",
+        "error_description": "Este refresh token já foi usado. Por segurança, a conexão foi desfeita: conecte de novo."
+    }
+}

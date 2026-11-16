@@ -1,0 +1,25 @@
+{
+    "url": "https://app.orvya.test/api/v1/webhooks/odsign",
+    "headers": {
+        "X-Event": "account.plan_changed",
+        "X-Signature": "e573644f9a8c937e4083b313379f99681d9947b3dc31bac10edcd9c465197dc4",
+        "X-Delivery": "6",
+        "X-Timestamp": "1794857517",
+        "Content-Type": "application/json"
+    },
+    "secret": "whsec_fixtureFixtureFixtureFixture01",
+    "raw": "{\"event\":\"account.plan_changed\",\"sent_at\":\"2026-11-16T19:31:57+00:00\",\"account\":{\"id\":1,\"plan\":\"Business\",\"status\":\"active\"},\"connection\":{\"id\":3,\"account_id\":1}}",
+    "body": {
+        "event": "account.plan_changed",
+        "sent_at": "2026-11-16T19:31:57+00:00",
+        "account": {
+            "id": 1,
+            "plan": "Business",
+            "status": "active"
+        },
+        "connection": {
+            "id": 3,
+            "account_id": 1
+        }
+    }
+}

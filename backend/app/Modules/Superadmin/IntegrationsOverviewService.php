@@ -25,7 +25,7 @@ class IntegrationsOverviewService
 {
     /** Integração => área do painel. */
     public const AREA = [
-        'asaas' => 'PLATFORM', 'office-charges' => 'PLATFORM', 'smtp' => 'PLATFORM', 'storage' => 'PLATFORM', 'google' => 'PLATFORM', 'sms' => 'PLATFORM', 'whatsapp' => 'PLATFORM',
+        'asaas' => 'PLATFORM', 'office-charges' => 'PLATFORM', 'smtp' => 'PLATFORM', 'storage' => 'PLATFORM', 'google' => 'PLATFORM', 'sms' => 'PLATFORM', 'whatsapp' => 'PLATFORM', 'odsign' => 'PLATFORM',
         'courts' => 'OPERATIONS', 'indices' => 'OPERATIONS', 'anthropic' => 'OPERATIONS', 'github' => 'OPERATIONS',
     ];
 
@@ -38,7 +38,7 @@ class IntegrationsOverviewService
         $access = ['platformAreas' => $c->platformAreas ?? [], 'isPrimarySuperAdmin' => (bool) $c->isPrimarySuperAdmin];
         $visible = array_keys(array_filter(self::AREA, static fn ($area) => $c->userId === null || Permissions::hasPlatformArea($access, $area)));
         $items = [];
-        $platform = array_intersect($visible, ['asaas', 'office-charges', 'smtp', 'storage', 'google', 'sms']) ? $this->safe(fn () => $this->cfg->integrations(), null) : null;
+        $platform = array_intersect($visible, ['asaas', 'office-charges', 'smtp', 'storage', 'google', 'sms', 'odsign']) ? $this->safe(fn () => $this->cfg->integrations(), null) : null;
         foreach ($visible as $key) {
             $item = $this->safe(fn () => match ($key) {
                 'asaas' => $this->asaas($platform),
@@ -48,6 +48,7 @@ class IntegrationsOverviewService
                 'google' => $this->google($platform),
                 'sms' => $this->sms($platform),
                 'whatsapp' => $this->whatsapp(),
+                'odsign' => $this->odsign($platform),
                 'courts' => $this->courts(),
                 'indices' => $this->indices(),
                 'anthropic' => $this->anthropic(),
@@ -67,6 +68,7 @@ class IntegrationsOverviewService
         'google' => ['Login com Google', 'Entrada e cadastro com a conta Google.'],
         'sms' => ['SMS+', 'Códigos por SMS que confirmam o celular no cadastro e no acesso, e recuperam a senha.'],
         'whatsapp' => ['WhatsApp', 'Atendimento pelo WhatsApp da plataforma (Cloud API da Meta).'],
+        'odsign' => ['ODSign', 'Aplicativo Orvya no ODSign: o botão Conectar com ODSign dos escritórios e os eventos em tempo real.'],
         'courts' => ['Buscas judiciais', 'JUS.BR, DataJud, DJEN, lista diária, conectores dos tribunais e CAPTCHA.'],
         'indices' => ['Índices de cálculo', 'Banco Central, IBGE, IPEA e B3 para os cálculos jurídicos.'],
         'anthropic' => ['Anthropic', 'IA das revisões de módulos e integrações e das mensagens de commit.'],
@@ -207,6 +209,28 @@ class IntegrationsOverviewService
         }
 
         return self::item('google', ...self::NAMES['google'], state: $state, stateLabel: $label, detail: $g['clientId'] ? 'Client ID '.mb_strimwidth((string) $g['clientId'], 0, 24, '…') : null, source: $g['source'], sourceLabel: $g['source'] === 'env' ? 'Servidor (GOOGLE_CLIENT_ID)' : ($g['source'] === 'db' ? 'Painel' : 'Não configurado'), lastTest: $g['lastTest'] ?? null, testable: (bool) $g['source'], toggle: $g['source'] === 'db' ? ['enabled' => (bool) $g['enabled']] : null, reviewKey: self::REVIEW['google']);
+    }
+
+    private function odsign(?array $p): ?array
+    {
+        if (! $p) {
+            return null;
+        }
+        $o = $p['odsign'];
+        if (! $o['source']) {
+            [$state, $label] = ['off', 'Não configurado'];
+        } elseif (! $o['enabled']) {
+            [$state, $label] = ['off', 'Desligado'];
+        } else {
+            [$state, $label] = self::byTest($o['lastTest'] ?? null);
+            if ($state === 'untested' && $o['source'] === 'env') {
+                [$state, $label] = ['env', 'Definido no servidor'];
+            }
+        }
+        $events = $o['events']['failed24h'] > 0 ? " · {$o['events']['failed24h']} eventos com falha em 24 h" : '';
+        $detail = $o['connections']['active'].' '.($o['connections']['active'] === 1 ? 'escritório conectado' : 'escritórios conectados').($o['connections']['reconnect'] ? " · {$o['connections']['reconnect']} para reconectar" : '').$events;
+
+        return self::item('odsign', ...self::NAMES['odsign'], state: $state, stateLabel: $label, detail: $detail, source: $o['source'], sourceLabel: $o['source'] === 'env' ? 'Servidor (ODSIGN_OAUTH_CLIENT_ID)' : ($o['source'] === 'db' ? 'Painel' : 'Não configurado'), lastTest: $o['lastTest'] ?? null, testable: (bool) $o['source'], toggle: $o['source'] === 'db' ? ['enabled' => (bool) $o['enabled']] : null, reviewKey: null);
     }
 
     private function sms(?array $p): ?array

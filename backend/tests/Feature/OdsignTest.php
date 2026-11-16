@@ -2,33 +2,43 @@
 
 namespace Tests\Feature;
 
+use App\Core\Context\Ctx;
+use App\Core\Jobs\HandlerJob;
+use App\Core\Jobs\JobsService;
 use App\Core\Support\Crypto;
 use App\Models\Alert;
 use App\Models\AuditLog;
 use App\Models\Contact;
 use App\Models\Document;
 use App\Models\FeatureFlag;
+use App\Models\GlobalSetting;
 use App\Models\Matter;
+use App\Models\Membership;
 use App\Models\OdsignConnection;
 use App\Models\OdsignEnvelope;
+use App\Models\OdsignOauthAttempt;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\WebhookEvent;
+use App\Modules\Odsign\OdsignConnectionService;
+use App\Modules\Odsign\OdsignEnvelopesService;
+use App\Modules\Odsign\OdsignPlatform;
 use App\Modules\Odsign\OdsignWebhooksService;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
 use Tests\ApiClient;
 use Tests\TestCase;
 
 /**
- * Integração com o ODSign (docs/modulos/odsign.md): conexão da conta, envelopes criados pelo Orvya com todas as formas
- * de autenticação, ações (enviar, reenviar, anular), trilha, downloads, vínculos com contato e processo, arquivamento do
- * PDF assinado e webhooks com o `X-Signature`. A API do ODSign é o `OdsignFake`: nenhuma chamada sai para o ODSign.
+ * Integração com o ODSign (docs/modulos/odsign.md): "Conectar com ODSign" (OAuth 2.0 com PKCE, retorno conferido e
+ * renovação do token), envelopes criados pelo Orvya com todas as formas de autenticação, papel, rubrica e documentos
+ * pedidos, ações (enviar, reenviar, anular), trilha, downloads, vínculos com contato e processo, arquivamento do PDF
+ * assinado e eventos do aplicativo com o `X-Signature`. O ODSign é o `OdsignFake`, com as respostas das fixtures reais
+ * do ODSign: nenhuma chamada sai para o ODSign.
  */
 class OdsignTest extends TestCase
 {
-    private const SECRET = 'whsec_SegredoDoWebhookDeTeste123';
-
     private OdsignFake $fake;
 
     protected function setUp(): void
@@ -42,9 +52,41 @@ class OdsignTest extends TestCase
     private function connected(): array
     {
         $o = $this->createTenantWithOwner();
-        $o['client']->put('/odsign/connection', ['apiToken' => OdsignFake::TOKEN, 'webhookSecret' => self::SECRET])->assertOk();
+        $this->connect($o)->assertRedirect(config('orvya.app_url').'/app/odsign/conexao?resultado=conectado&tentativa='.OdsignOauthAttempt::admin()->where('tenantId', $o['tenant']->id)->latest('createdAt')->value('id'));
 
         return $o;
+    }
+
+    /** "Conectar com ODSign" de ponta a ponta: início, a janela do ODSign (Permitir) e a volta ao Orvya. */
+    private function connect(array $o, string $mode = 'connect', array $query = []): TestResponse
+    {
+        $start = $o['client']->post('/odsign/oauth/start', ['mode' => $mode])->assertOk();
+
+        return $this->oauthReturn($o, $query + $this->fake->authorize($start->json('authorizeUrl')));
+    }
+
+    private function oauthReturn(array $o, array $query): TestResponse
+    {
+        return $o['client']->get('/odsign/oauth/callback?'.http_build_query($query));
+    }
+
+    /** Resultado da volta (`resultado` da página /app/odsign/conexao). */
+    private static function outcome(TestResponse $res): ?string
+    {
+        parse_str((string) parse_url((string) $res->headers->get('Location'), PHP_URL_QUERY), $q);
+
+        return $q['resultado'] ?? null;
+    }
+
+    /** O banco de testes guarda as configurações entre os testes: sem o aplicativo salvo no painel. */
+    private function clearPlatformSetting(): void
+    {
+        GlobalSetting::admin()->whereIn('key', [OdsignPlatform::SETTING_KEY, OdsignPlatform::SETTING_KEY.'.lastTest'])->delete();
+    }
+
+    private function row(Tenant $tenant): OdsignConnection
+    {
+        return OdsignConnection::admin()->where('tenantId', $tenant->id)->firstOrFail();
     }
 
     private function contact(string $tenantId, string $name = 'Maria Souza'): Contact
@@ -72,48 +114,258 @@ class OdsignTest extends TestCase
         return $client->upload('/odsign/envelopes', 'files', $file, $name, ['payload' => json_encode($payload)]);
     }
 
-    private function webhook(string $url, array $body, ?string $secret = self::SECRET, ?string $event = null): TestResponse
+    /**
+     * Evento do aplicativo para a conexão do escritório (`$tenantId`), assinado como o ODSign assina (o segredo dos
+     * eventos do aplicativo Orvya).
+     */
+    private function webhook(string $tenantId, array $body, ?string $secret = OdsignFake::EVENTS_SECRET, ?string $event = null): TestResponse
     {
+        $connection = OdsignConnection::admin()->where('tenantId', $tenantId)->value('odsignConnectionId');
+        $body['connection'] = ['id' => (int) $connection, 'account_id' => 1];
         $raw = json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-        $path = (string) parse_url($url, PHP_URL_PATH);
 
-        return $this->call('POST', $path, [], [], [], array_filter([
-            'CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json', 'HTTP_X_EVENT' => $event ?? ($body['event'] ?? ''),
+        return $this->call('POST', '/api/v1/webhooks/odsign', [], [], [], array_filter([
+            'CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json', 'HTTP_X_EVENT' => $event ?? ($body['event'] ?? ''), 'HTTP_X_DELIVERY' => '7',
             'HTTP_X_SIGNATURE' => $secret !== null ? hash_hmac('sha256', $raw, $secret) : null,
         ]), $raw);
     }
 
-    public function test_conexao_confere_o_token_no_odsign_e_so_administrador_gerencia(): void
+    /** Evento cru (fixture do ODSign), como chega. */
+    private function rawEvent(array $event): TestResponse
+    {
+        $server = ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json'];
+        foreach ($event['headers'] as $k => $v) {
+            $server['HTTP_'.strtoupper(str_replace('-', '_', $k))] = $v;
+        }
+
+        return $this->call('POST', '/api/v1/webhooks/odsign', [], [], [], $server, $event['raw']);
+    }
+
+    public function test_conectar_monta_o_pedido_com_pkce_e_so_administrador_conecta(): void
     {
         $o = $this->createTenantWithOwner();
         $member = $this->addMember($o['tenant']->id, 'AUTONOMOUS_LAWYER');
-        $o['client']->get('/odsign/connection')->assertOk()->assertJsonPath('connected', false)->assertJsonPath('canManage', true);
-        $member['client']->put('/odsign/connection', ['apiToken' => OdsignFake::TOKEN])->assertStatus(403);
-        $o['client']->put('/odsign/connection', ['apiToken' => 'abc'])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'apiToken');
-        $o['client']->put('/odsign/connection', ['apiToken' => 'ods_TokenQueOOdsignRecusa0123456789'])->assertStatus(422)
-            ->assertJsonPath('error.details.fieldErrors.0.path', 'apiToken');
-        $this->assertSame(0, OdsignConnection::admin()->where('tenantId', $o['tenant']->id)->count());
+        $o['client']->get('/odsign/connection')->assertOk()->assertJsonPath('connected', false)->assertJsonPath('canManage', true)->assertJsonPath('oauthAvailable', true);
+        $member['client']->post('/odsign/oauth/start', ['mode' => 'connect'])->assertStatus(403);
 
-        $this->fake->seed();
-        $res = $o['client']->put('/odsign/connection', ['apiToken' => OdsignFake::TOKEN, 'webhookSecret' => self::SECRET])->assertOk()
-            ->assertJsonPath('connected', true)->assertJsonPath('status', 'ACTIVE')->assertJsonPath('tokenLast4', substr(OdsignFake::TOKEN, -4))
-            ->assertJsonPath('webhookSecretConfigured', true)->assertJsonPath('accountTotal', 1);
-        $this->assertStringContainsString('/api/v1/webhooks/odsign/tenant/'.$o['tenant']->id.'/', (string) $res->json('webhookUrl'));
-        $this->assertStringNotContainsString(OdsignFake::TOKEN, $res->getContent());
-        $this->assertStringNotContainsString(self::SECRET, $res->getContent());
-        $row = OdsignConnection::admin()->where('tenantId', $o['tenant']->id)->firstOrFail();
-        $this->assertSame(OdsignFake::TOKEN, Crypto::decrypt($row->apiTokenEnc));
-        $this->assertSame('Bearer '.OdsignFake::TOKEN, $this->fake->last('GET', '/envelopes')['auth']);
+        $start = $o['client']->post('/odsign/oauth/start', ['mode' => 'connect'])->assertOk();
+        parse_str((string) parse_url($start->json('authorizeUrl'), PHP_URL_QUERY), $q);
+        $this->assertStringStartsWith(OdsignFake::APP.'/oauth/authorize?', $start->json('authorizeUrl'));
+        $this->assertSame(['code', OdsignFake::CLIENT_ID, OdsignPlatform::redirectUri(), 'account:read envelopes:read envelopes:write documents:read', 'S256', $o['email']],
+            [$q['response_type'], $q['client_id'], $q['redirect_uri'], $q['scope'], $q['code_challenge_method'], $q['login_hint']]);
+        $this->assertMatchesRegularExpression('/^[A-Za-z0-9_-]{43}$/', $q['code_challenge']);
+        $this->assertGreaterThanOrEqual(43, strlen($q['state']));
+        $attempt = OdsignOauthAttempt::admin()->findOrFail($start->json('attemptId'));
+        $this->assertSame(['PENDING', 'CONNECT', hash('sha256', $q['state'])], [$attempt->status, $attempt->mode, $attempt->stateHash]);
+        $this->assertStringNotContainsString($q['state'], json_encode($attempt->toArray()));
+        // Criar conta abre direto o cadastro do ODSign; Trocar de conta pede o login de novo.
+        parse_str((string) parse_url($o['client']->post('/odsign/oauth/start', ['mode' => 'signup'])->json('authorizeUrl'), PHP_URL_QUERY), $signup);
+        parse_str((string) parse_url($o['client']->post('/odsign/oauth/start', ['mode' => 'switch'])->json('authorizeUrl'), PHP_URL_QUERY), $switch);
+        $this->assertSame(['signup', 'login'], [$signup['screen_hint'] ?? null, $switch['prompt'] ?? null]);
+        $this->assertArrayNotHasKey('login_hint', $signup);
 
-        // Membros veem se está conectada, sem os detalhes da conexão.
-        $member['client']->get('/odsign/connection')->assertOk()->assertJsonPath('connected', true)->assertJsonPath('canManage', false)->assertJsonMissingPath('webhookUrl');
+        // Sem o aplicativo configurado no Super Admin, o botão fica indisponível.
+        $this->clearPlatformSetting();
+        config(['orvya.odsign.oauth.client_id' => null, 'orvya.odsign.oauth.client_secret' => null]);
+        $o['client']->post('/odsign/oauth/start', ['mode' => 'connect'])->assertStatus(422)->assertJsonPath('error.code', 'ODSIGN_OAUTH_UNAVAILABLE');
+        $o['client']->get('/odsign/connection')->assertOk()->assertJsonPath('oauthAvailable', false);
+    }
 
-        $url = $res->json('webhookUrl');
-        $rotated = $o['client']->post('/odsign/connection/webhook-url')->assertOk()->json('webhookUrl');
-        $this->assertNotSame($url, $rotated);
-        $o['client']->post('/odsign/connection/test')->assertOk()->assertJsonPath('message', 'Conexão confirmada: o token alcança 1 envelope.');
-        $o['client']->del('/odsign/connection')->assertNoContent();
-        $o['client']->get('/odsign/connection')->assertOk()->assertJsonPath('connected', false);
+    public function test_volta_conectada_grava_os_tokens_cifrados_o_plano_e_enfileira_a_importacao(): void
+    {
+        Queue::fake();
+        $o = $this->createTenantWithOwner();
+        $member = $this->addMember($o['tenant']->id, 'AUTONOMOUS_LAWYER');
+        $res = $this->connect($o);
+        $res->assertRedirect();
+        $this->assertSame('conectado', self::outcome($res));
+        // A página de retorno fala com quem abriu a janela: sem COOP, sem cache e sem Referer.
+        $this->assertSame(['unsafe-none', 'no-referrer'], [$res->headers->get('Cross-Origin-Opener-Policy'), $res->headers->get('Referrer-Policy')]);
+        $this->assertStringContainsString('no-store', (string) $res->headers->get('Cache-Control'));
+
+        $row = $this->row($o['tenant']);
+        $live = $this->fake->liveToken();
+        $this->assertSame([$live, 'ACTIVE', ['account:read', 'envelopes:read', 'envelopes:write', 'documents:read']], [Crypto::decrypt($row->accessTokenEnc), $row->status, $row->scopes]);
+        $this->assertStringStartsWith('odrt_', Crypto::decrypt($row->refreshTokenEnc));
+        $this->assertTrue($row->accessTokenExpiresAt->greaterThan(Carbon::now()->addMinutes(55)));
+        $this->assertSame(['Frutuoso e Luconi Advogados', 'Corporate', $o['user']->id], [$row->odsignAccountName, $row->plan['plan']['name'], $row->connectedById]);
+        $this->assertNotNull($row->odsignConnectionId);
+        $attempt = OdsignOauthAttempt::admin()->where('tenantId', $o['tenant']->id)->firstOrFail();
+        $this->assertSame(['CONNECTED', 'Frutuoso e Luconi Advogados', 'Corporate'], [$attempt->status, $attempt->result['accountName'], $attempt->result['planName']]);
+        $o['client']->get('/odsign/oauth/attempts/'.$attempt->id)->assertOk()->assertJsonPath('status', 'CONNECTED')->assertJsonPath('result.planName', 'Corporate');
+        $member['client']->get('/odsign/oauth/attempts/'.$attempt->id)->assertStatus(404);
+        // A importação completa dos envelopes da conta entrou na fila.
+        Queue::assertPushed(HandlerJob::class, fn (HandlerJob $job) => $job->jobName === 'odsign.sync' && ($job->data['full'] ?? false) === true);
+        $audit = AuditLog::admin()->where('action', 'odsign.connection.connect')->where('tenantId', $o['tenant']->id)->firstOrFail();
+        foreach ([Crypto::decrypt($row->accessTokenEnc), Crypto::decrypt($row->refreshTokenEnc)] as $secret) {
+            $this->assertStringNotContainsString($secret, json_encode($audit->toArray()));
+        }
+
+        // Situação: o plano para todos; quem conectou e como, só para administradores. Nenhum token sai.
+        $status = $o['client']->get('/odsign/connection')->assertOk()->assertJsonPath('connected', true)->assertJsonPath('status', 'ACTIVE')
+            ->assertJsonPath('account.name', 'Frutuoso e Luconi Advogados')->assertJsonPath('connectedAs.roleLabel', 'Administrador')
+            ->assertJsonPath('connectedBy.id', $o['user']->id)->assertJsonPath('plan.plan.name', 'Corporate');
+        $this->assertStringNotContainsString($live, $status->getContent());
+        $member['client']->get('/odsign/connection')->assertOk()->assertJsonPath('connected', true)->assertJsonPath('plan.plan.name', 'Corporate')->assertJsonMissingPath('connectedAs');
+        $this->assertSame('Bearer '.$live, $this->fake->last('GET', '/account')['auth']);
+    }
+
+    public function test_volta_recusada_por_state_validade_uso_sessao_escritorio_permissao_e_iss(): void
+    {
+        $o = $this->createTenantWithOwner();
+        $start = fn (array $who = []) => $this->fake->authorize(($who['client'] ?? $o['client'])->post('/odsign/oauth/start', ['mode' => 'connect'])->assertOk()->json('authorizeUrl'));
+        $this->assertSame('expirado', self::outcome($this->oauthReturn($o, ['state' => 'outro-state'] + $start())));
+        $this->assertSame('emissor', self::outcome($this->oauthReturn($o, ['iss' => 'https://atacante.test'] + $start())));
+        $this->assertSame('emissor', self::outcome($this->oauthReturn($o, array_diff_key($start(), ['iss' => 1]))));
+        $this->assertSame('cancelado', self::outcome($this->oauthReturn($o, ['error' => 'access_denied', 'state' => $start()['state'], 'iss' => OdsignFake::APP])));
+        $this->assertSame('recusado', self::outcome($this->oauthReturn($o, ['error' => 'invalid_scope', 'state' => $start()['state'], 'iss' => OdsignFake::APP])));
+
+        // Repetida: a primeira volta vale, a segunda não.
+        $q = $start();
+        $this->assertSame('conectado', self::outcome($this->oauthReturn($o, $q)));
+        $this->assertSame('expirado', self::outcome($this->oauthReturn($o, $q)));
+
+        // Vencida (mais de 10 min).
+        $q = $start();
+        $this->travel(11)->minutes();
+        $this->assertSame('expirado', self::outcome($this->oauthReturn($o, $q)));
+        $this->travelBack();
+
+        // Outra sessão do mesmo usuário e outra pessoa: recusadas.
+        $q = $start();
+        $this->assertSame('sessao', self::outcome($this->oauthReturn(['client' => $this->clientFor($o['user']->id, $o['tenant']->id)], $q)));
+        $q = $start();
+        $other = $this->createTenantWithOwner();
+        $this->assertSame('sessao', self::outcome($this->oauthReturn($other, $q)));
+
+        // Deixou de ser administrador entre o início e a volta.
+        $q = $start();
+        Membership::admin()->where('tenantId', $o['tenant']->id)->where('userId', $o['user']->id)->update(['isAdmin' => false]);
+        $this->assertSame('sem-permissao', self::outcome($this->oauthReturn($o, $q)));
+        Membership::admin()->where('tenantId', $o['tenant']->id)->where('userId', $o['user']->id)->update(['isAdmin' => true]);
+
+        // Código recusado na troca (vencido no ODSign).
+        $q = $start();
+        $this->fake->codes = [];
+        $this->assertSame('expirado', self::outcome($this->oauthReturn($o, $q)));
+        $this->assertSame(['CANCELED', 'FAILED'], OdsignOauthAttempt::admin()->where('tenantId', $o['tenant']->id)->whereIn('errorCode', ['cancelado', 'recusado'])->orderBy('status')->pluck('status')->all());
+    }
+
+    public function test_renova_o_token_vencendo_repete_depois_do_401_e_pede_reconexao_no_invalid_grant(): void
+    {
+        $o = $this->connected();
+        $row = $this->row($o['tenant']);
+        $first = Crypto::decrypt($row->accessTokenEnc);
+
+        // Faltando menos de 5 min: renova antes de chamar.
+        OdsignConnection::admin()->where('id', $row->id)->update(['accessTokenExpiresAt' => Carbon::now()->addMinutes(2)]);
+        $o['client']->post('/odsign/sync')->assertOk();
+        $second = Crypto::decrypt($this->row($o['tenant'])->accessTokenEnc);
+        $this->assertNotSame($first, $second);
+        $this->assertSame(1, $this->fake->refreshes);
+        $this->assertSame('Bearer '.$second, $this->fake->last('GET', '/envelopes')['auth']);
+
+        // 401 do ODSign com o token ainda "válido" no Orvya: uma renovação forçada e a mesma chamada de novo.
+        $this->fake->expireAccessTokens();
+        $o['client']->post('/odsign/sync')->assertOk();
+        $this->assertSame(2, $this->fake->refreshes);
+        $this->assertSame('ACTIVE', $this->row($o['tenant'])->status);
+
+        // Duas renovações ao mesmo tempo: quem chega depois da trava encontra o token já trocado e não renova de novo.
+        OdsignConnection::admin()->where('tenantId', $o['tenant']->id)->update(['accessTokenExpiresAt' => Carbon::now()->subMinute()]);
+        $stale = $this->row($o['tenant']);
+        $staleCopy = $this->row($o['tenant']);
+        $service = app(OdsignConnectionService::class);
+        $a = Ctx::runAsTenant($o['tenant']->id, fn () => $service->accessToken($stale));
+        $b = Ctx::runAsTenant($o['tenant']->id, fn () => $service->accessToken($staleCopy));
+        $this->assertSame($a, $b);
+        $this->assertSame(3, $this->fake->refreshes);
+
+        // invalid_grant (refresh token recusado): reconexão necessária, tokens apagados, aviso aos administradores.
+        OdsignConnection::admin()->where('id', $stale->id)->update(['accessTokenExpiresAt' => Carbon::now()->subMinute()]);
+        $this->fake->refreshTokens = [];
+        $o['client']->post('/odsign/sync')->assertStatus(409)->assertJsonPath('error.code', 'ODSIGN_RECONNECT_REQUIRED');
+        $row = $this->row($o['tenant']);
+        $this->assertSame(['RECONNECT_REQUIRED', null, null], [$row->status, $row->accessTokenEnc, $row->refreshTokenEnc]);
+        $alert = Alert::admin()->where('tenantId', $o['tenant']->id)->where('userId', $o['user']->id)->where('title', 'Reconecte o ODSign')->firstOrFail();
+        $this->assertSame('/app/odsign/settings', $alert->link);
+        $o['client']->get('/odsign/connection')->assertOk()->assertJsonPath('connected', false)->assertJsonPath('status', 'RECONNECT_REQUIRED')->assertJsonPath('statusLabel', 'Reconexão necessária');
+        // Reconectar volta a ACTIVE, com o espelho de antes.
+        $this->assertSame('conectado', self::outcome($this->connect($o)));
+        $this->assertSame('ACTIVE', $this->row($o['tenant'])->status);
+    }
+
+    public function test_conta_parada_no_odsign_vira_account_inactive_e_volta_sozinha(): void
+    {
+        $o = $this->connected();
+        $id = $this->create($o['client'], $this->envelopePayload())->assertCreated()->json('id');
+        $this->fake->accountStopped = 'awaiting_plan';
+        $res = $o['client']->post("/odsign/envelopes/$id/resend")->assertStatus(403)->assertJsonPath('error.code', 'ODSIGN_ACCOUNT_INACTIVE');
+        $this->assertStringContainsString('aguardando a contratação de um plano', (string) $res->json('error.message'));
+        $row = $this->row($o['tenant']);
+        $this->assertSame('ACCOUNT_INACTIVE', $row->status);
+        $this->assertNotNull($row->refreshTokenEnc, 'os tokens ficam');
+        $o['client']->get('/odsign/connection')->assertOk()->assertJsonPath('connected', true)->assertJsonPath('statusLabel', 'Conta parada no ODSign');
+        // A conferência periódica olha também a conta parada, para perceber a volta.
+        $this->fake->accountStopped = null;
+        app(OdsignEnvelopesService::class)->syncAll();
+        $this->assertSame('ACTIVE', $this->row($o['tenant'])->status);
+    }
+
+    public function test_desconectar_revoga_no_odsign_e_segue_mesmo_com_ele_fora_do_ar(): void
+    {
+        $o = $this->connected();
+        $member = $this->addMember($o['tenant']->id, 'AUTONOMOUS_LAWYER');
+        $id = $this->create($o['client'], $this->envelopePayload())->assertCreated()->json('id');
+        $member['client']->del('/odsign/connection')->assertStatus(403);
+        $refresh = Crypto::decrypt($this->row($o['tenant'])->refreshTokenEnc);
+        $o['client']->del('/odsign/connection')->assertOk()->assertJsonPath('connected', false)->assertJsonPath('revokedOnOdsign', true);
+        $this->assertContains($refresh, $this->fake->revokedTokens);
+        $row = $this->row($o['tenant']);
+        $this->assertSame(['DISCONNECTED', null, null, true], [$row->status, $row->accessTokenEnc, $row->refreshTokenEnc, $row->autoArchive]);
+        $this->assertSame(1, OdsignEnvelope::admin()->where('tenantId', $o['tenant']->id)->count(), 'o espelho fica');
+        $o['client']->get("/odsign/envelopes/$id")->assertOk()->assertJsonPath('stale', true);
+
+        // Com o ODSign fora do ar, a desconexão segue no Orvya.
+        $this->connect($o);
+        $this->fake->oauthDown = true;
+        $o['client']->del('/odsign/connection')->assertOk()->assertJsonPath('revokedOnOdsign', false)->assertJsonPath('connected', false);
+        $this->fake->oauthDown = false;
+    }
+
+    public function test_conexao_antiga_por_token_pede_reconexao_e_avisa_quando_a_conta_e_outra(): void
+    {
+        // Como a migration deixa a conexão por token: sem credenciais, RECONNECT_REQUIRED e o espelho de antes.
+        $o = $this->createTenantWithOwner();
+        $old = $this->fake->seed(['subject' => 'Envelope da conta antiga']);
+        OdsignConnection::admin()->create(['tenantId' => $o['tenant']->id, 'status' => 'RECONNECT_REQUIRED', 'autoArchive' => false, 'lastSyncAt' => Carbon::now()->subHour(), 'syncedUntil' => Carbon::now()->subHour(), 'createdById' => $o['user']->id,
+            'lastError' => 'A conexão por token da API saiu do Orvya. Conecte de novo com o botão Conectar com ODSign: os envelopes e os vínculos continuam.']);
+        OdsignEnvelope::admin()->create(['tenantId' => $o['tenant']->id, 'odsignId' => $old['id'], 'subject' => $old['subject'], 'status' => 'sent', 'origin' => 'ORVYA', 'recipientsText' => '', 'recipients' => []]);
+        $o['client']->get('/odsign/connection')->assertOk()->assertJsonPath('connected', false)->assertJsonPath('status', 'RECONNECT_REQUIRED')
+            ->assertJsonPath('reason', 'A conexão por token da API saiu do Orvya. Conecte de novo com o botão Conectar com ODSign: os envelopes e os vínculos continuam.');
+        $o['client']->post('/odsign/sync')->assertStatus(409)->assertJsonPath('error.code', 'ODSIGN_RECONNECT_REQUIRED');
+        $o['client']->get('/odsign/envelopes?period=all')->assertOk()->assertJsonPath('total', 1);
+
+        // Mesma conta (o envelope do espelho abre nela): conecta direto e mantém as preferências.
+        $this->assertSame('conectado', self::outcome($this->connect($o)));
+        $this->assertSame(['ACTIVE', false], [$this->row($o['tenant'])->status, $this->row($o['tenant'])->autoArchive]);
+
+        // Outra conta ODSign: antes de gravar, a confirmação; Cancelar revoga os tokens recebidos.
+        $this->fake->accountOverrides = ['account' => ['id' => 999, 'name' => 'Outra Conta']];
+        $res = $this->connect($o, 'switch');
+        $this->assertSame('confirmar', self::outcome($res));
+        parse_str((string) parse_url((string) $res->headers->get('Location'), PHP_URL_QUERY), $q);
+        $o['client']->get('/odsign/oauth/attempts/'.$q['tentativa'])->assertOk()->assertJsonPath('status', 'CONFIRM')
+            ->assertJsonPath('result.accountName', 'Outra Conta')->assertJsonPath('result.previousAccountName', 'Frutuoso e Luconi Advogados');
+        $this->assertSame('Frutuoso e Luconi Advogados', $this->row($o['tenant'])->odsignAccountName, 'nada muda antes de confirmar');
+        $revoked = count($this->fake->revokedTokens);
+        $o['client']->post('/odsign/oauth/attempts/'.$q['tentativa'].'/cancel')->assertOk()->assertJsonPath('status', 'CANCELED');
+        $this->assertCount($revoked + 1, $this->fake->revokedTokens);
+        // De novo, confirmando: a conexão passa para a outra conta.
+        $res = $this->connect($o, 'switch');
+        parse_str((string) parse_url((string) $res->headers->get('Location'), PHP_URL_QUERY), $q);
+        $o['client']->post('/odsign/oauth/attempts/'.$q['tentativa'].'/confirm')->assertOk()->assertJsonPath('status', 'CONNECTED');
+        $this->assertSame(['999', 'Outra Conta'], [$this->row($o['tenant'])->odsignAccountId, $this->row($o['tenant'])->odsignAccountName]);
     }
 
     public function test_cria_e_envia_envelope_com_forma_de_envio_autenticacao_e_vinculos(): void
@@ -278,10 +530,11 @@ class OdsignTest extends TestCase
         $o['client']->get("/odsign/envelopes/$id")->assertOk()->assertJsonPath('stale', true)->assertJsonPath('status', 'delivered')
             ->assertJsonPath('staleReason', 'O ODSign não respondeu. Tente novamente em instantes.');
 
-        // Token revogado no ODSign: 502 (não 401, que encerraria a sessão do Orvya) e conexão marcada como inválida.
-        OdsignConnection::admin()->where('tenantId', $o['tenant']->id)->update(['apiTokenEnc' => Crypto::encrypt('ods_TokenRevogadoNoOdsign000000000000')]);
-        $o['client']->post("/odsign/envelopes/$id/resend")->assertStatus(502)->assertJsonPath('error.code', 'ODSIGN_UNAUTHORIZED');
-        $this->assertSame('INVALID', OdsignConnection::admin()->where('tenantId', $o['tenant']->id)->value('status'));
+        // Conexão desfeita no ODSign (os tokens param de valer e a renovação é recusada): 409 de reconexão, nunca 401 (que
+        // encerraria a sessão do Orvya), e o detalhe mostra a última versão.
+        $this->fake->revokeConnection((int) $this->row($o['tenant'])->odsignConnectionId);
+        $o['client']->post("/odsign/envelopes/$id/resend")->assertStatus(409)->assertJsonPath('error.code', 'ODSIGN_RECONNECT_REQUIRED');
+        $this->assertSame('RECONNECT_REQUIRED', $this->row($o['tenant'])->status);
         $o['client']->get("/odsign/envelopes/$id")->assertOk()->assertJsonPath('stale', true);
     }
 
@@ -340,7 +593,7 @@ class OdsignTest extends TestCase
         $o = $this->connected();
         $tenantId = $o['tenant']->id;
         $ids = fn (string $query = 'period=all') => array_column($o['client']->get("/odsign/envelopes?$query")->assertOk()->json('items'), 'id');
-        $url = $o['client']->get('/odsign/connection')->json('webhookUrl');
+        $url = $o['tenant']->id;
         $now = static fn (int $plus = 0) => gmdate('Y-m-d\TH:i:s+00:00', time() + $plus);
 
         // Na pasta Excluídos, o período é o da exclusão: o envelope antigo excluído agora entra nos últimos 6 meses.
@@ -467,7 +720,7 @@ class OdsignTest extends TestCase
         $files = $this->fake->last('POST', '/envelopes')['files'];
         $this->assertSame(['procuracao.pdf', 'contrato.pdf'], array_column($files, 'filename'));
         $intruder = $this->createTenantWithOwner();
-        $intruder['client']->put('/odsign/connection', ['apiToken' => OdsignFake::TOKEN])->assertOk();
+        $this->connect($intruder);
         $this->create($intruder['client'], ['documents' => ['document:'.$docId]] + $payload)->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'documents.0');
     }
 
@@ -478,14 +731,16 @@ class OdsignTest extends TestCase
         $res = $this->create($o['client'], $this->envelopePayload(['contactId' => $contact->id]))->assertCreated();
         $id = $res->json('id');
         $odsignId = $res->json('odsignId');
-        $url = $o['client']->get('/odsign/connection')->json('webhookUrl');
-        $ping = ['event' => 'test.ping', 'sent_at' => gmdate('Y-m-d\TH:i:s+00:00')];
+        $url = $o['tenant']->id;
+        $sample = ['event' => 'recipient.delivered', 'sent_at' => gmdate('Y-m-d\TH:i:s+00:00'), 'envelope' => ['id' => $odsignId, 'status' => 'delivered'], 'recipient' => null];
 
-        $this->webhook(str_replace('/tenant/'.$o['tenant']->id.'/', '/tenant/'.$o['tenant']->id.'/x', $url), $ping)->assertStatus(401)->assertJsonPath('error.code', 'WEBHOOK_UNAUTHORIZED');
-        $this->webhook($url, $ping, 'whsec_outroSegredo')->assertStatus(401)->assertJsonPath('error.code', 'WEBHOOK_SIGNATURE_INVALID');
-        $this->webhook($url, $ping, null)->assertStatus(401)->assertJsonPath('error.code', 'WEBHOOK_SIGNATURE_INVALID');
-        $this->webhook($url, $ping)->assertOk()->assertJsonPath('received', true);
-        $this->assertSame('test.ping', OdsignConnection::admin()->where('tenantId', $o['tenant']->id)->value('lastWebhookEvent'));
+        // Assinatura com o segredo dos eventos do aplicativo (não há mais token na URL).
+        $this->webhook($url, $sample, 'whsec_outroSegredo')->assertStatus(401)->assertJsonPath('error.code', 'WEBHOOK_SIGNATURE_INVALID');
+        $this->webhook($url, $sample, null)->assertStatus(401)->assertJsonPath('error.code', 'WEBHOOK_SIGNATURE_INVALID');
+        $this->webhook($url, $sample)->assertOk()->assertJsonPath('received', true);
+        $this->assertSame('recipient.delivered', OdsignConnection::admin()->where('tenantId', $o['tenant']->id)->value('lastWebhookEvent'));
+        // A fixture real do ODSign, de uma conexão que este Orvya não conhece: 2xx com ignored, para o ODSign não repetir.
+        $this->rawEvent(OdsignFake::event('event-envelope-completed'))->assertOk()->assertJsonPath('ignored', true);
 
         $this->fake->complete($odsignId);
         $event = ['event' => 'envelope.completed', 'sent_at' => gmdate('Y-m-d\TH:i:s+00:00'), 'envelope' => [
@@ -531,7 +786,7 @@ class OdsignTest extends TestCase
         $colleague = $this->addMember($tenantId, 'AUTONOMOUS_LAWYER');
         $optedOut = $this->addMember($tenantId, 'COLLABORATOR');
         $optedOut['client']->put('/me/preferences', ['notificationPrefs' => ['inApp' => ['odsign' => false]]])->assertOk();
-        $url = $o['client']->get('/odsign/connection')->json('webhookUrl');
+        $url = $o['tenant']->id;
         $now = static fn () => gmdate('Y-m-d\TH:i:s+00:00');
         $users = fn (string $id) => Alert::admin()->where('tenantId', $tenantId)->where('link', "/app/odsign/envelopes/$id")->orderBy('userId')->pluck('userId')->all();
         $everyone = collect([$o['user']->id, $colleague['user']->id])->sort()->values()->all();
@@ -576,16 +831,35 @@ class OdsignTest extends TestCase
         $this->assertSame(0, Alert::admin()->where('userId', $optedOut['user']->id)->count());
     }
 
-    public function test_webhook_sem_segredo_cadastrado_e_escritorio_desconhecido(): void
+    public function test_eventos_da_conexao_revogada_mudanca_de_plano_e_segredo_ausente(): void
     {
-        $o = $this->createTenantWithOwner();
-        $o['client']->put('/odsign/connection', ['apiToken' => OdsignFake::TOKEN])->assertOk()->assertJsonPath('webhookSecretConfigured', false);
-        $url = $o['client']->get('/odsign/connection')->json('webhookUrl');
-        $this->webhook($url, ['event' => 'test.ping', 'sent_at' => gmdate('c')])->assertStatus(401)->assertJsonPath('error.code', 'WEBHOOK_SECRET_MISSING');
-        $this->webhook('https://x/api/v1/webhooks/odsign/tenant/inexistente/abc', ['event' => 'test.ping'])->assertOk()->assertJsonPath('ignored', true);
-        $o['client']->put('/odsign/connection', ['webhookSecret' => self::SECRET])->assertOk()->assertJsonPath('webhookSecretConfigured', true);
-        $this->webhook($url, ['event' => 'test.ping', 'sent_at' => gmdate('c')])->assertOk();
-        $o['client']->put('/odsign/connection', ['clearWebhookSecret' => true])->assertOk()->assertJsonPath('webhookSecretConfigured', false);
+        $o = $this->connected();
+        $row = $this->row($o['tenant']);
+        // account.plan_changed: relê a conta (o plano novo aparece na situação).
+        $this->fake->account = 'account-starter';
+        Queue::fake();
+        $this->webhook($o['tenant']->id, OdsignFake::fixture('event-account-plan-changed')['body'])->assertOk()->assertJsonPath('received', true);
+        $job = null;
+        Queue::assertPushed(HandlerJob::class, function (HandlerJob $j) use (&$job) {
+            return $j->jobName === 'odsign.account.refresh' && ($job = $j);
+        });
+        app(JobsService::class)->execute($job->jobId, $job->jobName, $job->data, 0, 3, []);
+        $this->assertSame('Starter', $this->row($o['tenant'])->plan['plan']['name']);
+
+        // connection.revoked: desconectada pelo ODSign, tokens apagados e aviso aos administradores.
+        $event = OdsignFake::event('event-connection-revoked', ['connection' => ['id' => (int) $row->odsignConnectionId]]);
+        $this->rawEvent($event)->assertOk()->assertJsonPath('received', true);
+        $row = $this->row($o['tenant']);
+        $this->assertSame(['REVOKED', null, null], [$row->status, $row->refreshTokenEnc, $row->odsignConnectionId]);
+        $this->assertTrue(Alert::admin()->where('tenantId', $o['tenant']->id)->where('title', 'A conexão com o ODSign foi desfeita no ODSign')->exists());
+        $o['client']->get('/odsign/connection')->assertOk()->assertJsonPath('connected', false)->assertJsonPath('statusLabel', 'Desconectada pelo ODSign');
+        // O mesmo evento de novo (ou de qualquer conexão desconhecida): ignorado.
+        $this->rawEvent($event)->assertOk()->assertJsonPath('ignored', true);
+
+        // Sem o segredo dos eventos configurado, nada é aceito.
+        $this->clearPlatformSetting();
+        config(['orvya.odsign.oauth.events_secret' => null, 'orvya.odsign.oauth.client_id' => null, 'orvya.odsign.oauth.client_secret' => null]);
+        $this->rawEvent($event)->assertStatus(503)->assertJsonPath('error.code', 'WEBHOOK_SECRET_MISSING');
     }
 
     public function test_isolamento_entre_escritorios_permissoes_e_funcionalidade_desligada(): void
@@ -626,13 +900,81 @@ class OdsignTest extends TestCase
     {
         $o = $this->createTenantWithOwner();
         $this->create($o['client'], $this->envelopePayload())->assertStatus(409)->assertJsonPath('error.code', 'ODSIGN_NOT_CONNECTED');
-        $o['client']->put('/odsign/connection', ['apiToken' => OdsignFake::TOKEN])->assertOk();
+        $this->connect($o);
         $id = $this->create($o['client'], $this->envelopePayload())->assertCreated()->json('id');
-        $o['client']->del('/odsign/connection')->assertNoContent();
+        $o['client']->del('/odsign/connection')->assertOk();
         $o['client']->get("/odsign/envelopes/$id")->assertOk()->assertJsonPath('stale', true)->assertJsonPath('actions.resend', false)->assertJsonPath('actions.delete', false);
         $o['client']->post("/odsign/envelopes/$id/resend")->assertStatus(409);
         // Em curso, excluir anula antes no ODSign: sem a conta, não sai do Orvya.
         $o['client']->del("/odsign/envelopes/$id", ['reason' => 'Valores revisados.'])->assertStatus(409);
         $this->assertNull(OdsignEnvelope::admin()->findOrFail($id)->deletedAt);
+    }
+
+    public function test_papel_rubrica_e_documentos_pedidos_seguem_para_o_odsign_e_voltam_no_detalhe(): void
+    {
+        $o = $this->connected();
+        $signer = ['type' => 'signer', 'channel' => 'email', 'authMethod' => 'link'];
+        $payload = $this->envelopePayload(['recipients' => [
+            ['name' => 'Maria Souza', 'email' => 'maria@exemplo.com.br', 'signAs' => ['contractor', 'surety'], 'initials' => true, 'attachmentRequests' => [
+                ['name' => 'RG ou CNH', 'help' => 'Frente e verso', 'required' => true], ['name' => 'Comprovante de residência', 'required' => false],
+            ]] + $signer,
+            ['name' => 'Pedro Lima', 'email' => 'pedro@exemplo.com.br', 'signAs' => ['witness']] + $signer,
+            ['name' => 'Ana Prado', 'email' => 'ana@exemplo.com.br', 'signAs' => ['other'], 'signAsLabel' => 'Inventariante'] + $signer,
+        ]]);
+        $res = $this->create($o['client'], $payload)->assertCreated();
+        $f = $this->fake->last('POST', '/envelopes')['fields'];
+        $this->assertSame(['contractor', 'surety', '1'], [$f['recipients[0][sign_as][]'], $f['recipients[0][sign_as][]#1'], $f['recipients[0][initials]']]);
+        $this->assertSame(['RG ou CNH', 'Frente e verso', '1', 'Comprovante de residência', '0'], [
+            $f['recipients[0][attachment_requests][0][name]'], $f['recipients[0][attachment_requests][0][help]'], $f['recipients[0][attachment_requests][0][required]'],
+            $f['recipients[0][attachment_requests][1][name]'], $f['recipients[0][attachment_requests][1][required]'],
+        ]);
+        // Testemunha sempre informa o CPF; "Outro" leva o nome do papel.
+        $this->assertSame(['witness', '1'], [$f['recipients[1][sign_as][]'], $f['recipients[1][require_tax_id]']]);
+        $this->assertSame(['other', 'Inventariante'], [$f['recipients[2][sign_as][]'], $f['recipients[2][sign_as_label]']]);
+        $this->assertArrayNotHasKey('recipients[1][initials]', $f);
+        $o['client']->get('/odsign/envelopes/'.$res->json('id'))->assertOk()
+            ->assertJsonPath('recipients.0.signAs', ['contractor', 'surety'])->assertJsonPath('recipients.0.initials', true)
+            ->assertJsonPath('recipients.0.attachmentRequests.1.name', 'Comprovante de residência')->assertJsonPath('recipients.0.attachmentRequests.1.required', false)
+            ->assertJsonPath('recipients.2.signAsLabel', 'Inventariante');
+
+        // As regras da tela Preparar do ODSign, conferidas antes de chamar.
+        $before = count($this->fake->requests);
+        foreach ([
+            ['recipients.0.signAs', ['signAs' => ['party', 'surety', 'seller', 'buyer']]],
+            ['recipients.0.signAs', ['signAs' => ['approve', 'party']]],
+            ['recipients.0.signAsLabel', ['signAs' => ['other']]],
+            ['recipients.0.attachmentRequests', ['attachmentRequests' => [['name' => 'RG'], ['name' => 'rg']]]],
+            ['recipients.0.attachmentRequests', ['attachmentRequests' => array_fill(0, 11, ['name' => 'Documento'])]],
+            ['recipients.0.attachmentRequests.0.name', ['attachmentRequests' => [['name' => ' ']]]],
+        ] as [$path, $extra]) {
+            $res = $this->create($o['client'], $this->envelopePayload(['recipients' => [['name' => 'Maria', 'email' => 'maria@exemplo.com.br'] + $extra + $signer]]))->assertStatus(422);
+            $this->assertContains($path, array_column($res->json('error.details.fieldErrors'), 'path'), json_encode($extra));
+        }
+        $this->assertCount($before, $this->fake->requests, 'nada chega ao ODSign');
+    }
+
+    public function test_super_admin_configura_o_aplicativo_do_odsign_sem_expor_segredos(): void
+    {
+        $this->clearPlatformSetting();
+        config(['orvya.odsign.oauth.client_id' => null, 'orvya.odsign.oauth.client_secret' => null, 'orvya.odsign.oauth.events_secret' => null]);
+        $sa = $this->createSuperAdmin();
+        $o = $this->createTenantWithOwner();
+        $o['client']->get('/odsign/connection')->assertOk()->assertJsonPath('oauthAvailable', false);
+        $sa['client']->put('/superadmin/integrations/odsign', ['enabled' => true, 'clientId' => OdsignFake::CLIENT_ID, 'clientSecret' => 'odcs_SegredoErrado0000000000000000000000'])->assertStatus(422)
+            ->assertJsonPath('error.details.fieldErrors.0.path', 'clientSecret');
+        $view = $sa['client']->put('/superadmin/integrations/odsign', ['enabled' => true, 'clientId' => OdsignFake::CLIENT_ID, 'clientSecret' => OdsignFake::CLIENT_SECRET, 'eventsSecret' => OdsignFake::EVENTS_SECRET])->assertOk()
+            ->assertJsonPath('source', 'db')->assertJsonPath('active', true)->assertJsonPath('redirectUri', OdsignPlatform::redirectUri())->assertJsonPath('eventsUrl', OdsignPlatform::eventsUrl());
+        $this->assertStringNotContainsString(OdsignFake::CLIENT_SECRET, $view->getContent());
+        $this->assertStringNotContainsString(OdsignFake::EVENTS_SECRET, $view->getContent());
+        $sa['client']->post('/superadmin/integrations/odsign/test')->assertOk()->assertJsonPath('ok', true);
+        $o['client']->get('/odsign/connection')->assertOk()->assertJsonPath('oauthAvailable', true);
+        $this->assertSame('conectado', self::outcome($this->connect($o)));
+        $item = collect($sa['client']->get('/superadmin/integrations/overview')->assertOk()->json('items'))->firstWhere('key', 'odsign');
+        $this->assertSame('Painel', $item['sourceLabel']);
+        $this->assertMatchesRegularExpression('/^\d+ escritórios? conectados?/u', (string) $item['detail']);
+        // A variável do servidor vale mais que o painel.
+        config(['orvya.odsign.oauth.client_id' => OdsignFake::CLIENT_ID, 'orvya.odsign.oauth.client_secret' => OdsignFake::CLIENT_SECRET]);
+        $sa['client']->put('/superadmin/integrations/odsign', ['enabled' => false, 'clientId' => OdsignFake::CLIENT_ID])->assertStatus(409)->assertJsonPath('error.code', 'SETTING_FROM_ENV');
+        $this->clearPlatformSetting();
     }
 }

@@ -1,0 +1,8 @@
+{
+    "query": {
+        "code": "<código de 48 caracteres>",
+        "state": "estado-do-orvya-123",
+        "iss": "https://app.odsign.test"
+    },
+    "code_pattern": "^[A-Za-z0-9]{48}$"
+}

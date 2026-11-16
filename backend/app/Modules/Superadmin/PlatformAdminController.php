@@ -8,6 +8,7 @@ use App\Core\Http\Attributes\RequirePlatformAreas;
 use App\Core\Http\Controller;
 use App\Core\Http\Http;
 use App\Core\Shared\Schemas\Common;
+use App\Modules\Odsign\OdsignPlatform;
 use Illuminate\Http\Request;
 
 /** Dashboard, configurações, integrações, flags, limites, auditoria e sistema. */
@@ -103,6 +104,31 @@ class PlatformAdminController extends Controller
     public function integrationsOverview()
     {
         return app(IntegrationsOverviewService::class)->overview();
+    }
+
+    #[RequirePlatform('platform.write')]
+    public function odsignEnabled()
+    {
+        return app(OdsignPlatform::class)->setEnabled($this->body(\App\Modules\Reviews\Schemas::enabled())['enabled']);
+    }
+
+    #[RequirePlatform('platform.write')]
+    public function saveOdsign()
+    {
+        return app(OdsignPlatform::class)->save($this->body(Schemas::odsignSettings()));
+    }
+
+    #[RequirePlatform('platform.write')]
+    public function removeOdsign()
+    {
+        return app(OdsignPlatform::class)->remove();
+    }
+
+    #[RequirePlatform('platform.read')]
+    #[HttpCode(200)]
+    public function testOdsign()
+    {
+        return app(OdsignPlatform::class)->test();
     }
 
     #[RequirePlatform('platform.write')]

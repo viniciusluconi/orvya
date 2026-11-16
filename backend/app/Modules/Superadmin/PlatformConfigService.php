@@ -33,6 +33,7 @@ use App\Models\WebhookEvent;
 use App\Modules\Asaas\AsaasClient;
 use App\Modules\Asaas\AsaasService;
 use App\Modules\Charges\ChargeProviderRegistry;
+use App\Modules\Odsign\OdsignPlatform;
 use App\Modules\Plans\CommercialOffer;
 use App\Modules\Subscription\BillingUtil;
 use App\Modules\Subscription\TenantLifecycleService;
@@ -694,6 +695,7 @@ class PlatformConfigService
             'smtp' => array_merge(['configured' => (bool) $smtp['value'], 'source' => $smtp['source']], $smtp['value'] ?? [], ['lastTest' => $lastSmtp]),
             'storage' => array_merge($this->storageView(), ['usedBytes' => (string) (Tenant::admin()->sum('storageUsedBytes') ?: 0)]),
             'google' => $this->googleView(),
+            'odsign' => app(OdsignPlatform::class)->view(),
             'sms' => $this->smsView(),
         ];
     }

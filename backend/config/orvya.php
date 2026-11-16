@@ -40,9 +40,20 @@ return [
     ],
 
     // ODSign (assinatura eletrônica): cada escritório conecta a própria conta com um token `ods_...`.
+    // ODSign (assinatura eletrônica): "Conectar com ODSign" pelo OAuth 2.0 com PKCE. O app_url é também o `iss` que
+    // o ODSign devolve na autorização. Credenciais do aplicativo Orvya no ODSign (`php artisan oauth:client` de lá): a
+    // variável vence o que está salvo em Super Admin › Integrações › ODSign.
     'odsign' => [
         'api_url' => rtrim((string) env('ODSIGN_API_URL', 'https://app.odsign.com.br/api/v1'), '/'),
         'app_url' => rtrim((string) env('ODSIGN_APP_URL', 'https://app.odsign.com.br'), '/'),
+        'authorize_path' => '/oauth/authorize',
+        'token_path' => '/oauth/token',
+        'revoke_path' => '/oauth/revoke',
+        'oauth' => [
+            'client_id' => env('ODSIGN_OAUTH_CLIENT_ID') ?: null,
+            'client_secret' => env('ODSIGN_OAUTH_CLIENT_SECRET') ?: null,
+            'events_secret' => env('ODSIGN_EVENTS_SECRET') ?: null,
+        ],
     ],
 
     'google' => [

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Core\Database\Casts\JsonValue;
 use App\Core\Database\Model;
 
 /**
@@ -9,11 +10,17 @@ use App\Core\Database\Model;
  *
  * @property string $id
  * @property string $tenantId
- * @property string $apiTokenEnc
- * @property string $apiTokenLast4
- * @property string|null $webhookSecretEnc
- * @property string $webhookTokenEnc
- * @property string $webhookTokenHash
+ * @property string|null $accessTokenEnc
+ * @property \Illuminate\Support\Carbon|null $accessTokenExpiresAt
+ * @property string|null $refreshTokenEnc
+ * @property mixed $scopes
+ * @property string|null $odsignConnectionId
+ * @property string|null $odsignAccountId
+ * @property string|null $odsignAccountName
+ * @property string|null $odsignUserName
+ * @property string|null $odsignUserEmail
+ * @property string|null $odsignUserRole
+ * @property mixed|null $plan
  * @property string $status
  * @property int|null $accountTotal
  * @property bool $autoArchive
@@ -23,7 +30,10 @@ use App\Core\Database\Model;
  * @property string|null $lastWebhookEvent
  * @property \Illuminate\Support\Carbon|null $lastSyncAt
  * @property \Illuminate\Support\Carbon|null $syncedUntil
+ * @property \Illuminate\Support\Carbon|null $lastRefreshAt
  * @property string|null $createdById
+ * @property string|null $connectedById
+ * @property \Illuminate\Support\Carbon|null $connectedAt
  * @property \Illuminate\Support\Carbon $createdAt
  * @property \Illuminate\Support\Carbon $updatedAt
  */
@@ -40,12 +50,17 @@ class OdsignConnection extends Model
     const UPDATED_AT = 'updatedAt';
 
     protected $casts = [
+        'accessTokenExpiresAt' => 'datetime',
+        'scopes' => JsonValue::class,
+        'plan' => JsonValue::class,
         'accountTotal' => 'integer',
         'autoArchive' => 'boolean',
         'lastCheckedAt' => 'datetime',
         'lastWebhookAt' => 'datetime',
         'lastSyncAt' => 'datetime',
         'syncedUntil' => 'datetime',
+        'lastRefreshAt' => 'datetime',
+        'connectedAt' => 'datetime',
         'createdAt' => 'datetime',
         'updatedAt' => 'datetime',
     ];

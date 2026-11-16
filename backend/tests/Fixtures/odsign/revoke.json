@@ -1,0 +1,9 @@
+{
+    "status": 200,
+    "headers": {
+        "Cache-Control": "no-store, private",
+        "Pragma": "no-cache",
+        "Content-Type": "application/json"
+    },
+    "body": []
+}

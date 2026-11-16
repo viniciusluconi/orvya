@@ -39,15 +39,19 @@ final class Schemas
         return str_starts_with($phone, '+') ? strlen($digits) >= 8 && strlen($digits) <= 15 : (strlen($digits) === 10 || strlen($digits) === 11 || (strlen($digits) >= 12 && strlen($digits) <= 13 && str_starts_with($digits, '55')));
     }
 
+    /** Preferências da conexão (o resto vem do ODSign pelo "Conectar com ODSign"). */
     public static function connection(): Schema
     {
         return Z::object([
-            'apiToken' => Z::string()->trim()->optional()->nullable()->transform(static fn ($v) => Js::truthy($v) ? $v : null)
-                ->refine(static fn ($v) => $v === null || (bool) preg_match('/^ods_[A-Za-z0-9_\-]{16,}$/D', $v), 'O token do ODSign começa com "ods_". Copie o valor completo em Configurações › API, aba Tokens.'),
-            'webhookSecret' => Z::string()->trim()->optional()->nullable()->transform(static fn ($v) => Js::truthy($v) ? $v : null)
-                ->refine(static fn ($v) => $v === null || (bool) preg_match('/^whsec_[A-Za-z0-9_\-]{8,}$/D', $v), 'O segredo do webhook começa com "whsec_". Copie o valor completo exibido ao criar o webhook no ODSign.'),
-            'clearWebhookSecret' => Z::boolean()->optional(),
             'autoArchive' => Z::boolean()->optional(),
+        ]);
+    }
+
+    /** Início do "Conectar com ODSign": conectar, criar conta no ODSign (cadastro direto) ou trocar de conta (login de novo). */
+    public static function oauthStart(): Schema
+    {
+        return Z::object([
+            'mode' => Z::enum(['connect', 'signup', 'switch'], 'Modo de conexão inválido.')->default('connect'),
         ]);
     }
 
@@ -88,6 +92,16 @@ final class Schemas
             'requireTaxId' => Z::boolean()->default(false),
             'whatsappAuth' => Z::boolean()->default(false),
             'smsAuth' => Z::boolean()->default(false),
+            // Papel na assinatura (`sign_as`, até 3; "Outro" com o rótulo), rubrica em todas as páginas e documentos
+            // pedidos a quem assina (até 10, com a funcionalidade `signer_attachments` no plano do ODSign).
+            'signAs' => Z::array(Z::enum(array_keys(OdsignCatalog::SIGN_AS), 'Papel inválido.'))->max(OdsignCatalog::MAX_SIGN_AS, 'Escolha até 3 papéis.')->default([]),
+            'signAsLabel' => Z::string()->trim()->max(OdsignCatalog::SIGN_AS_LABEL_MAX, 'Use até 60 caracteres.')->optional()->nullable()->transform(static fn ($v) => Js::truthy($v) ? $v : null),
+            'initials' => Z::boolean()->default(false),
+            'attachmentRequests' => Z::array(Z::object([
+                'name' => Z::string('Informe o nome do documento.')->trim()->min(1, 'Informe o nome do documento.')->max(OdsignCatalog::ATTACHMENT_NAME_MAX, 'Use até 80 caracteres.'),
+                'help' => Z::string()->trim()->max(OdsignCatalog::ATTACHMENT_HELP_MAX, 'Use até 200 caracteres.')->optional()->nullable()->transform(static fn ($v) => Js::truthy($v) ? $v : null),
+                'required' => Z::boolean()->default(true),
+            ]))->max(OdsignCatalog::ATTACHMENT_REQUESTS_MAX, 'Peça até 10 documentos.')->default([]),
             'contactId' => Common::optId(),
         ]);
     }
@@ -154,6 +168,18 @@ final class Schemas
                 }
                 if (($r['whatsappAuth'] || $r['smsAuth']) && $phone === null) {
                     $ctx->addIssue(['path' => ['recipients', $i, 'phone'], 'message' => 'Informe o celular que recebe o código para abrir o documento.']);
+                }
+                // Papel: as ações ficam sozinhas e "Outro" pede o nome do papel (as regras da tela Preparar do ODSign).
+                $signAs = $r['signAs'] ?? [];
+                if (count($signAs) > 1 && array_intersect($signAs, OdsignCatalog::SIGN_AS_ACTIONS)) {
+                    $ctx->addIssue(['path' => ['recipients', $i, 'signAs'], 'message' => 'Aprovar, Homologar e Acusar recebimento não se combinam com outros papéis.']);
+                }
+                if (in_array('other', $signAs, true) && ($r['signAsLabel'] ?? null) === null) {
+                    $ctx->addIssue(['path' => ['recipients', $i, 'signAsLabel'], 'message' => 'Informe o papel.']);
+                }
+                $names = array_map(static fn ($a) => mb_strtolower($a['name']), $r['attachmentRequests'] ?? []);
+                if (count($names) !== count(array_unique($names))) {
+                    $ctx->addIssue(['path' => ['recipients', $i, 'attachmentRequests'], 'message' => 'Cada documento pedido precisa de um nome diferente.']);
                 }
             }
             foreach ($v['fields'] as $i => $f) {

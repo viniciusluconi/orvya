@@ -1,0 +1,21 @@
+{
+    "url": "https://app.orvya.test/api/v1/webhooks/odsign",
+    "headers": {
+        "X-Event": "connection.revoked",
+        "X-Signature": "b2262a4575835769d4fc2059a7689529eae844aa4c68435e2a8fea2965c50006",
+        "X-Delivery": "7",
+        "X-Timestamp": "1794857517",
+        "Content-Type": "application/json"
+    },
+    "secret": "whsec_fixtureFixtureFixtureFixture01",
+    "raw": "{\"event\":\"connection.revoked\",\"sent_at\":\"2026-11-16T19:31:57+00:00\",\"reason\":\"admin\",\"connection\":{\"id\":3,\"account_id\":1}}",
+    "body": {
+        "event": "connection.revoked",
+        "sent_at": "2026-11-16T19:31:57+00:00",
+        "reason": "admin",
+        "connection": {
+            "id": 3,
+            "account_id": 1
+        }
+    }
+}

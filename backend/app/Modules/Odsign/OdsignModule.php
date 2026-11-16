@@ -5,7 +5,7 @@ namespace App\Modules\Odsign;
 use App\Core\Jobs\JobsService;
 use Illuminate\Support\ServiceProvider;
 
-/** Jobs do módulo ODSign: processamento dos webhooks, importação da conta e conferência periódica. */
+/** Jobs do módulo ODSign: eventos do aplicativo, importação da conta, releitura do plano e conferência periódica. */
 class OdsignModule extends ServiceProvider
 {
     public function boot(): void
@@ -16,6 +16,14 @@ class OdsignModule extends ServiceProvider
         $jobs->register('odsign.webhook.process', static fn (array $d) => $webhooks()->process((string) $d['id']));
         // Na conexão: importação completa dos envelopes que o token alcança (contexto do escritório que conectou).
         $jobs->register('odsign.sync', static fn (array $d) => $envelopes()->sync((bool) ($d['full'] ?? false)));
+        // account.plan_changed: relê o plano, os limites e as formas disponíveis da conta conectada.
+        $connections = fn (): OdsignConnectionService => $this->app->make(OdsignConnectionService::class);
+        $jobs->register('odsign.account.refresh', static function () use ($connections) {
+            $c = $connections()->connection();
+            if ($c && in_array($c->status, OdsignConnectionService::LIVE, true)) {
+                $connections()->refreshAccount($c, 0);
+            }
+        });
         // Conferência de hora em hora recomendada pelo ODSign, aqui a cada 30 minutos: recupera eventos perdidos.
         $jobs->cron('odsign.sync.all', '7,37 * * * *', static fn () => $envelopes()->syncAll());
     }

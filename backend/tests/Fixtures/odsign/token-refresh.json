@@ -1,0 +1,28 @@
+{
+    "status": 200,
+    "headers": {
+        "Cache-Control": "no-store, private",
+        "Pragma": "no-cache",
+        "Content-Type": "application/json"
+    },
+    "body": {
+        "access_token": "odat_tn33SWcahiny57ZLDcTxZNtqH1C4b48BCJiCytm7uSfNGZ7U",
+        "token_type": "Bearer",
+        "expires_in": 3600,
+        "refresh_token": "odrt_1shlPDgV3MeXLGQwPuZ14ARjG8taWx3BxgGxBDPg7HgHqoXF",
+        "scope": "account:read envelopes:read envelopes:write documents:read",
+        "connection": {
+            "id": 2,
+            "account": {
+                "id": 1,
+                "name": "Frutuoso e Luconi Advogados"
+            },
+            "user": {
+                "id": 1,
+                "name": "Vinicius Luconi",
+                "email": "vinicius@frutuoso.test",
+                "role": "admin"
+            }
+        }
+    }
+}

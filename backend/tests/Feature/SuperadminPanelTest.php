@@ -137,16 +137,20 @@ class SuperadminPanelTest extends TestCase
         $r = $platform['client']->get('/superadmin/integrations/overview');
         $this->assertSame(200, $r->status(), $r->getContent());
         $keys = array_column($r->json('items'), 'key');
-        $this->assertSame(['asaas', 'office-charges', 'smtp', 'storage', 'google', 'sms', 'whatsapp'], $keys);
+        $this->assertSame(['asaas', 'office-charges', 'smtp', 'storage', 'google', 'sms', 'whatsapp', 'odsign'], $keys);
         $asaas = collect($r->json('items'))->firstWhere('key', 'asaas');
         $this->assertSame('simulated', $asaas['state']);
         $this->assertSame('integration.asaas', $asaas['reviewKey']);
         $this->assertStringNotContainsString('orvya-synthetic-webhook-token', $r->getContent());
+        // ODSign: o aplicativo Orvya no ODSign (Conectar com ODSign), da área Plataforma.
+        $odsign = collect($r->json('items'))->firstWhere('key', 'odsign');
+        $this->assertSame('ODSign', $odsign['name']);
+        $this->assertContains($odsign['state'], ['off', 'env', 'untested', 'active', 'error']);
 
         $ops = $this->createSuperAdmin('SUPER_ADMIN', ['OPERATIONS']);
         $opsKeys = array_column($ops['client']->get('/superadmin/integrations/overview')->json('items'), 'key');
         $this->assertSame(['courts', 'indices', 'anthropic', 'github'], $opsKeys);
-        $this->assertSame(11, count($this->createSuperAdmin()['client']->get('/superadmin/integrations/overview')->json('items')));
+        $this->assertSame(12, count($this->createSuperAdmin()['client']->get('/superadmin/integrations/overview')->json('items')));
         $this->assertSame(422, $platform['client']->put('/superadmin/integrations/google/enabled', ['enabled' => true])->status());
     }
 }

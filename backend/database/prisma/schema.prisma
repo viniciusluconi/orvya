@@ -2582,28 +2582,64 @@ model AppRelease {
 
 /// Conta ODSign conectada pelo escritório (assinatura eletrônica). Token da API e segredo do webhook cifrados (Crypto v1).
 model OdsignConnection {
-  id               String    @id @default(cuid())
-  tenantId         String    @unique
-  apiTokenEnc      String
-  apiTokenLast4    String
-  webhookSecretEnc String?
-  /// Token da URL do webhook: cifrado para exibir de novo e em sha256 para a conferência na recepção.
-  webhookTokenEnc  String
-  webhookTokenHash String
-  status           String    @default("ACTIVE")
-  accountTotal     Int?
+  id                   String    @id @default(cuid())
+  tenantId             String    @unique
+  /// Access token OAuth do ODSign (1 h) e refresh token rotativo, cifrados com Crypto; nulos sem conexão.
+  accessTokenEnc       String?
+  accessTokenExpiresAt DateTime?
+  refreshTokenEnc      String?
+  scopes               Json      @default("[]")
+  /// Conexão no ODSign ("Aplicativos conectados"): os eventos do aplicativo chegam com ela.
+  odsignConnectionId   String?   @unique
+  odsignAccountId      String?
+  odsignAccountName    String?
+  odsignUserName       String?
+  odsignUserEmail      String?
+  odsignUserRole       String?
+  /// Leitura de GET /api/v1/account (plano, limites, uso e formas disponíveis), com `fetchedAt`.
+  plan                 Json?
+  /// ACTIVE, RECONNECT_REQUIRED, ACCOUNT_INACTIVE, REVOKED ou DISCONNECTED.
+  status               String    @default("ACTIVE")
+  accountTotal         Int?
   /// Arquiva o PDF assinado nos documentos do Orvya quando o envelope vinculado é concluído.
-  autoArchive      Boolean   @default(true)
-  lastCheckedAt    DateTime?
-  lastError        String?
-  lastWebhookAt    DateTime?
-  lastWebhookEvent String?
-  lastSyncAt       DateTime?
+  autoArchive          Boolean   @default(true)
+  lastCheckedAt        DateTime?
+  lastError            String?
+  lastWebhookAt        DateTime?
+  lastWebhookEvent     String?
+  lastSyncAt           DateTime?
   /// Data de alteração mais recente já sincronizada (próximo `from_date` da conferência).
-  syncedUntil      DateTime?
-  createdById      String?
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
+  syncedUntil          DateTime?
+  lastRefreshAt        DateTime?
+  createdById          String?
+  connectedById        String?
+  connectedAt          DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+}
+
+/// Tentativa de "Conectar com ODSign" (10 min): o state só em sha256, o code_verifier cifrado, quem começou e a situação.
+model OdsignOauthAttempt {
+  id          String    @id @default(cuid())
+  tenantId    String
+  userId      String
+  sessionId   String
+  stateHash   String    @unique
+  verifierEnc String
+  /// CONNECT, SIGNUP (Criar conta) ou SWITCH (Trocar de conta).
+  mode        String    @default("CONNECT")
+  /// PENDING, CONFIRM (outra conta ODSign: espera a confirmação), CONNECTED, CANCELED ou FAILED.
+  status      String    @default("PENDING")
+  errorCode   String?
+  result      Json?
+  /// Tokens recebidos à espera da confirmação (outra conta ODSign), cifrados.
+  pendingEnc  String?
+  usedAt      DateTime?
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([tenantId, createdAt])
 }
 
 /// Envelope da conta ODSign do escritório, espelhado pelos webhooks e pela conferência periódica.

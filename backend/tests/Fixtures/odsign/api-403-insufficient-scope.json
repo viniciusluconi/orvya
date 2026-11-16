@@ -1,0 +1,12 @@
+{
+    "status": 403,
+    "headers": {
+        "Cache-Control": "no-cache, private",
+        "WWW-Authenticate": "Bearer error=\"insufficient_scope\", scope=\"envelopes:write\"",
+        "Content-Type": "application/json"
+    },
+    "body": {
+        "message": "Este aplicativo não tem permissão para esta operação (escopo envelopes:write). Conecte de novo autorizando a permissão.",
+        "code": "insufficient_scope"
+    }
+}

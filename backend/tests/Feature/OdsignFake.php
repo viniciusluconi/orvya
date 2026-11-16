@@ -2,18 +2,33 @@
 
 namespace Tests\Feature;
 
+use App\Modules\Odsign\OdsignPlatform;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+use PHPUnit\Framework\Assert;
 
 /**
- * API v1 do ODSign em memória (contrato de https://docs.odsign.com.br/api/openapi.yaml): listagem, criação multipart,
- * detalhe, envio, reenvio, anulação, trilha de auditoria e downloads, por `Http::fake`. Nenhuma chamada sai para o ODSign.
+ * ODSign em memória (`Http::fake`): a API v1 (contrato de https://docs.odsign.com.br/api/openapi.yaml: listagem,
+ * criação multipart, detalhe, envio, reenviar, anular, trilha, downloads e a conta) e o servidor de autorização OAuth
+ * (`/oauth/token` com troca do código, PKCE S256 e rotação do refresh token, e `/oauth/revoke`). As respostas de token,
+ * conta, erros e eventos saem das fixtures reais gravadas pelo `OAuthFixturesTest` do ODSign (tests/Fixtures/odsign),
+ * para o simulado não divergir do ODSign de verdade. Nenhuma chamada sai para o ODSign.
  */
 final class OdsignFake
 {
-    public const TOKEN = 'ods_TesteTokenValido0123456789abcdefghijklmnopqrstuv';
-
     public const BASE = 'https://odsign-fake.test/api/v1';
+
+    /** Endereço do app do ODSign: os pontos do OAuth e o `iss` da volta (o padrão do config/orvya.php). */
+    public const APP = 'https://app.odsign.com.br';
+
+    public const CLIENT_ID = 'OrvyaClientIdDeTeste0123456789AB';
+
+    public const CLIENT_SECRET = 'odcs_SegredoDoAplicativoOrvyaDeTeste0123456789abcdef';
+
+    /** Segredo dos eventos das fixtures (o `OAuthFixturesTest` assina com ele). */
+    public const EVENTS_SECRET = 'whsec_fixtureFixtureFixtureFixture01';
 
     /** @var array<string, array<string, mixed>> envelopes pelo UUID */
     public array $envelopes = [];
@@ -32,11 +47,184 @@ final class OdsignFake
 
     private int $nextRecipient = 2000;
 
+    // ---------- OAuth ----------
+
+    /** @var array<string, array{challenge: string, redirect: string, scope: string}> códigos de autorização em aberto */
+    public array $codes = [];
+
+    /** @var array<string, array{connection: int, expires: int}> */
+    public array $accessTokens = [];
+
+    /** @var array<string, array{connection: int, used: bool}> */
+    public array $refreshTokens = [];
+
+    /** @var array<int, array{revoked: bool}> conexões ("Aplicativos conectados") */
+    public array $connections = [];
+
+    public int $nextConnection = 0;
+
+    /** Renovações aceitas (para conferir que dois pedidos ao mesmo tempo viram uma só). */
+    public int $refreshes = 0;
+
+    /** Fixture do `GET /account` e ajustes por cima dela. */
+    public string $account = 'account-corporate';
+
+    /** @var array<string, mixed> */
+    public array $accountOverrides = [];
+
+    /** Conta parada no ODSign (`inactive` ou `awaiting_plan`): a API responde 403 com o código. */
+    public ?string $accountStopped = null;
+
+    /** O servidor de autorização fora do ar (tempo esgotado). */
+    public bool $oauthDown = false;
+
+    /** @var list<string> tokens revogados pelo `/oauth/revoke` */
+    public array $revokedTokens = [];
+
+    /** @return array<string, mixed> */
+    public static function fixture(string $name): array
+    {
+        return json_decode((string) file_get_contents(base_path("tests/Fixtures/odsign/{$name}.json")), true, 512, JSON_THROW_ON_ERROR);
+    }
+
     public function install(): void
     {
-        config(['orvya.odsign.api_url' => self::BASE]);
+        // O banco de testes guarda as linhas entre os testes: cada simulado numera as conexões a partir de um ponto aleatório.
+        $this->nextConnection = random_int(1_000_000, 2_000_000_000);
+        config([
+            'orvya.odsign.api_url' => self::BASE, 'orvya.odsign.app_url' => self::APP,
+            'orvya.odsign.oauth.client_id' => self::CLIENT_ID, 'orvya.odsign.oauth.client_secret' => self::CLIENT_SECRET, 'orvya.odsign.oauth.events_secret' => self::EVENTS_SECRET,
+        ]);
         Http::preventStrayRequests();
-        Http::fake(['odsign-fake.test/*' => fn (Request $r) => $this->handle($r)]);
+        Http::fake([
+            'odsign-fake.test/*' => fn (Request $r) => $this->handle($r),
+            'app.odsign.com.br/oauth/*' => fn (Request $r) => $this->oauth($r),
+        ]);
+    }
+
+    /**
+     * A pessoa entra e clica em Permitir na janela do ODSign: confere o pedido como o `/oauth/authorize` de lá e devolve
+     * a consulta da volta (`code`, `state` e `iss`).
+     *
+     * @return array{code: string, state: string, iss: string}
+     */
+    public function authorize(string $authorizeUrl): array
+    {
+        parse_str((string) parse_url($authorizeUrl, PHP_URL_QUERY), $q);
+        Assert::assertStringStartsWith(self::APP.'/oauth/authorize?', $authorizeUrl);
+        Assert::assertSame([self::CLIENT_ID, 'code', OdsignPlatform::redirectUri(), 'S256'], [$q['client_id'] ?? null, $q['response_type'] ?? null, $q['redirect_uri'] ?? null, $q['code_challenge_method'] ?? null]);
+        $code = Str::random(48);
+        $this->codes[$code] = ['challenge' => (string) $q['code_challenge'], 'redirect' => (string) $q['redirect_uri'], 'scope' => (string) ($q['scope'] ?? '')];
+
+        return ['code' => $code, 'state' => (string) $q['state'], 'iss' => self::APP];
+    }
+
+    /** Todos os access tokens vencem agora (o próximo uso recebe `401`). */
+    public function expireAccessTokens(): void
+    {
+        foreach ($this->accessTokens as &$t) {
+            $t['expires'] = time() - 1;
+        }
+    }
+
+    /** A conexão foi desfeita no ODSign (Aplicativos conectados): os tokens dela param de valer. */
+    public function revokeConnection(int $id): void
+    {
+        $this->connections[$id]['revoked'] = true;
+    }
+
+    /**
+     * Evento do aplicativo como o ODSign entrega (fixture `event-*`): corpo exato e assinatura com o segredo dos eventos.
+     *
+     * @return array{raw: string, headers: array<string, string>}
+     */
+    public static function event(string $fixture, array $overrides = [], ?string $secret = self::EVENTS_SECRET): array
+    {
+        $f = self::fixture($fixture);
+        $body = array_replace_recursive($f['body'], $overrides);
+        $raw = json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        return ['raw' => $raw, 'headers' => array_filter(['X-Event' => $body['event'], 'X-Delivery' => $f['headers']['X-Delivery'], 'X-Timestamp' => $f['headers']['X-Timestamp'], 'X-Signature' => $secret !== null ? hash_hmac('sha256', $raw, $secret) : null])];
+    }
+
+    private function oauth(Request $r)
+    {
+        $this->requests[] = ['method' => $r->method(), 'path' => (string) parse_url($r->url(), PHP_URL_PATH), 'query' => [], 'fields' => (array) $r->data(), 'files' => [], 'auth' => 'basic'];
+        if ($this->oauthDown) {
+            throw new ConnectionException('cURL error 28: Operation timed out');
+        }
+        $basic = base64_decode(substr((string) ($r->header('Authorization')[0] ?? ''), 6), true) ?: '';
+        [$id, $secret] = array_map('rawurldecode', array_pad(explode(':', $basic, 2), 2, ''));
+        if ($id !== self::CLIENT_ID || $secret !== self::CLIENT_SECRET) {
+            $f = self::fixture('token-error-invalid-client');
+
+            return Http::response($f['body'], $f['status'], $f['headers']);
+        }
+        $d = (array) $r->data();
+        $path = (string) parse_url($r->url(), PHP_URL_PATH);
+        if ($path === '/oauth/revoke') {
+            $token = (string) ($d['token'] ?? '');
+            $this->revokedTokens[] = $token;
+            $connection = $this->refreshTokens[$token]['connection'] ?? $this->accessTokens[$token]['connection'] ?? null;
+            if ($connection !== null) {
+                $this->revokeConnection($connection);
+            }
+
+            return Http::response(self::fixture('revoke')['body'], 200, ['Cache-Control' => 'no-store']);
+        }
+        $invalid = fn (string $fixture) => Http::response(self::fixture($fixture)['body'], 400, ['Cache-Control' => 'no-store']);
+        if (($d['grant_type'] ?? null) === 'authorization_code') {
+            $code = $this->codes[(string) ($d['code'] ?? '')] ?? null;
+            $verifier = (string) ($d['code_verifier'] ?? '');
+            if (! $code || $code['redirect'] !== ($d['redirect_uri'] ?? null) || ! hash_equals($code['challenge'], rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '='))) {
+                return $invalid('token-error-code-reused');
+            }
+            unset($this->codes[(string) $d['code']]);
+            $connection = $this->nextConnection++;
+            $this->connections[$connection] = ['revoked' => false];
+
+            return Http::response($this->issue($connection, $code['scope']), 200, ['Cache-Control' => 'no-store', 'Pragma' => 'no-cache']);
+        }
+        if (($d['grant_type'] ?? null) === 'refresh_token') {
+            $token = $this->refreshTokens[(string) ($d['refresh_token'] ?? '')] ?? null;
+            if (! $token || $token['used'] || ($this->connections[$token['connection']]['revoked'] ?? true)) {
+                return $invalid('token-error-refresh-reused');
+            }
+            $this->refreshTokens[(string) $d['refresh_token']]['used'] = true;
+            $this->refreshes++;
+
+            return Http::response($this->issue($token['connection'], implode(' ', OdsignPlatform::SCOPES)), 200, ['Cache-Control' => 'no-store', 'Pragma' => 'no-cache']);
+        }
+
+        return $invalid('token-error-invalid-request');
+    }
+
+    /** Resposta do `/oauth/token` (fixture real) com tokens novos. */
+    private function issue(int $connection, string $scope): array
+    {
+        $body = self::fixture('token-authorization-code')['body'];
+        $access = 'odat_'.Str::random(48);
+        $refresh = 'odrt_'.Str::random(48);
+        $this->accessTokens[$access] = ['connection' => $connection, 'expires' => time() + 3600];
+        $this->refreshTokens[$refresh] = ['connection' => $connection, 'used' => false];
+        $body['access_token'] = $access;
+        $body['refresh_token'] = $refresh;
+        $body['scope'] = $scope;
+        $body['connection']['id'] = $connection;
+
+        return $body;
+    }
+
+    /** Access token vivo de uma conexão (para conferir o que o Orvya mandou). */
+    public function liveToken(): ?string
+    {
+        foreach (array_reverse($this->accessTokens, true) as $token => $t) {
+            if ($t['expires'] > time() && ! ($this->connections[$t['connection']]['revoked'] ?? true)) {
+                return $token;
+            }
+        }
+
+        return null;
     }
 
     private static function now(): string
@@ -139,15 +327,26 @@ final class OdsignFake
                 if (isset($part['filename'])) {
                     $files[] = ['name' => $part['name'], 'filename' => $part['filename'], 'size' => strlen((string) $part['contents'])];
                 } else {
-                    $fields[$part['name']] = (string) $part['contents'];
+                    // Campo repetido (sign_as[]): a primeira ocorrência no nome, as demais com "#n".
+                    $name = isset($fields[$part['name']]) ? $part['name'].'#'.count(array_filter(array_keys($fields), static fn ($k) => $k === $part['name'] || str_starts_with($k, $part['name'].'#'))) : $part['name'];
+                    $fields[$name] = (string) $part['contents'];
                 }
             }
         } elseif ($method !== 'GET') {
             $fields = (array) $r->data();
         }
         $this->requests[] = ['method' => $method, 'path' => $path, 'query' => self::query($r->url()), 'fields' => $fields, 'files' => $files, 'auth' => $r->header('Authorization')[0] ?? ''];
-        if (($r->header('Authorization')[0] ?? '') !== 'Bearer '.self::TOKEN) {
-            return Http::response(['message' => 'Não autenticado.'], 401);
+        $bearer = substr((string) ($r->header('Authorization')[0] ?? ''), 7);
+        $token = $this->accessTokens[$bearer] ?? null;
+        if (! $token || $token['expires'] <= time() || ($this->connections[$token['connection']]['revoked'] ?? true)) {
+            $f = self::fixture('api-401-invalid-token');
+
+            return Http::response($f['body'], $f['status'], $f['headers']);
+        }
+        if ($this->accountStopped !== null) {
+            $f = self::fixture($this->accountStopped === 'awaiting_plan' ? 'api-403-awaiting-plan' : 'api-403-inactive');
+
+            return Http::response($f['body'], $f['status'], $f['headers']);
         }
         $key = "$method $path";
         if (isset($this->failNext[$key])) {
@@ -161,6 +360,9 @@ final class OdsignFake
             return Http::response($fail['body'] ?? ['message' => 'Erro.'], $fail['status'], $fail['headers'] ?? []);
         }
         $headers = ['X-RateLimit-Limit' => '120', 'X-RateLimit-Remaining' => '119'];
+        if ($method === 'GET' && $path === '/account') {
+            return Http::response(['data' => array_replace_recursive(self::fixture($this->account)['body']['data'], $this->accountOverrides)], 200, $headers);
+        }
         if ($method === 'GET' && $path === '/envelopes') {
             $q = self::query($r->url());
             $items = array_values(array_filter($this->envelopes, static function ($e) use ($q) {
@@ -273,6 +475,8 @@ final class OdsignFake
                 'status' => 'created', 'status_label' => 'Aguardando a vez', 'phone' => isset($f["recipients[$i][phone]"]) ? '55'.preg_replace('/\D/', '', $f["recipients[$i][phone]"]) : null,
                 'channel' => $f["recipients[$i][channel]"] ?? 'email', 'whatsapp_auth' => ($f["recipients[$i][whatsapp_auth]"] ?? '0') === '1', 'sms_auth' => ($f["recipients[$i][sms_auth]"] ?? '0') === '1',
                 'auth_method' => $method, 'auth_label' => $method, 'require_tax_id' => ($f["recipients[$i][require_tax_id]"] ?? '0') === '1', 'tax_id' => null,
+                'sign_as' => self::list($f, "recipients[$i][sign_as][]"), 'sign_as_label' => $f["recipients[$i][sign_as_label]"] ?? null,
+                'initials' => ($f["recipients[$i][initials]"] ?? '0') === '1', 'attachment_requests' => self::attachmentRequests($f, $i),
                 'sent_at' => null, 'delivered_at' => null, 'signed_at' => null, 'declined_at' => null, 'decline_reason' => null,
             ];
         }
@@ -291,6 +495,23 @@ final class OdsignFake
         }
 
         return Http::response(['data' => $this->envelopes[$id]], 201);
+    }
+
+    /** Campo repetido do multipart (`sign_as[]`): o `fields` guarda o último; os demais vêm de `requests`. @return list<string> */
+    private static function list(array $f, string $name): array
+    {
+        return array_values(array_filter(array_map(static fn ($k) => $f[$k], array_filter(array_keys($f), static fn ($k) => $k === $name || str_starts_with($k, $name.'#')))));
+    }
+
+    /** @return list<array{id: string, name: string, help: ?string, required: bool}> */
+    private static function attachmentRequests(array $f, int $i): array
+    {
+        $out = [];
+        for ($j = 0; isset($f["recipients[$i][attachment_requests][$j][name]"]); $j++) {
+            $out[] = ['id' => 'req'.($j + 1), 'name' => $f["recipients[$i][attachment_requests][$j][name]"], 'help' => $f["recipients[$i][attachment_requests][$j][help]"] ?? null, 'required' => ($f["recipients[$i][attachment_requests][$j][required]"] ?? '1') === '1'];
+        }
+
+        return $out;
     }
 
     /** Última requisição para o caminho (e método). */

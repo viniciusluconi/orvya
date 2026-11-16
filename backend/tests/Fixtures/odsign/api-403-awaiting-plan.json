@@ -1,0 +1,11 @@
+{
+    "status": 403,
+    "headers": {
+        "Cache-Control": "no-cache, private",
+        "Content-Type": "application/json"
+    },
+    "body": {
+        "message": "A conta está aguardando a contratação de um plano no ODSign. Um administrador da conta precisa contratar um plano para voltar a usar a API.",
+        "code": "awaiting_plan"
+    }
+}

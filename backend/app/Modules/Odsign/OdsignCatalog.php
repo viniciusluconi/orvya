@@ -73,11 +73,46 @@ final class OdsignCatalog
         'final' => 'Contrato final', 'certificate' => 'Comprovante de conclusão', 'timestamp' => 'Carimbo do tempo (.tsr)',
     ];
 
-    /** Eventos de saída do ODSign tratados pelo Orvya; o `test.ping` do botão Testar só confirma a conexão. */
+    /** Eventos de envelope dos eventos do aplicativo tratados pelo Orvya (os mesmos dos webhooks do ODSign). */
     public const WEBHOOK_EVENTS = [
         'envelope.sent', 'envelope.delivered', 'envelope.completed', 'envelope.declined', 'envelope.voided',
         'recipient.sent', 'recipient.delivered', 'recipient.signed', 'recipient.declined',
     ];
+
+    /** Eventos da conexão: desfeita no ODSign e mudança de plano, limites ou situação da conta. */
+    public const CONNECTION_EVENTS = ['connection.revoked', 'account.plan_changed'];
+
+    /** Perfis de quem autorizou no ODSign (`User::ROLES` de lá). */
+    public const ODSIGN_ROLES = ['admin' => 'Administrador', 'sender' => 'Remetente', 'viewer' => 'Visualizador'];
+
+    /**
+     * Papel na assinatura (`recipients[i][sign_as][]`, `Recipient::SIGN_AS` do ODSign): até MAX_SIGN_AS que se somam;
+     * as ações (aprovar, homologar, acusar recebimento) ficam sozinhas. "Outro" leva o texto de `sign_as_label`.
+     */
+    public const SIGN_AS = [
+        'party' => 'Parte', 'contractor' => 'Contratante', 'contractee' => 'Contratada', 'witness' => 'Testemunha',
+        'surety' => 'Fiador', 'guarantor' => 'Avalista', 'joint_debtor' => 'Devedor solidário', 'co_responsible' => 'Responsável solidário',
+        'lessor' => 'Locador', 'lessee' => 'Locatário', 'seller' => 'Vendedor', 'buyer' => 'Comprador', 'transferor' => 'Cedente',
+        'transferee' => 'Cessionário', 'service_provider' => 'Prestador(a) de serviços', 'employer' => 'Empregador(a)',
+        'employee' => 'Empregado(a)', 'legal_representative' => 'Representante legal', 'attorney' => 'Procurador',
+        'intervening' => 'Interveniente', 'consenting_intervenor' => 'Interveniente anuente', 'consenting' => 'Anuente',
+        'issuer' => 'Emitente', 'endorser' => 'Endossante', 'other' => 'Outro',
+        'approve' => 'Aprovar', 'ratify' => 'Homologar', 'receipt' => 'Acusar recebimento',
+    ];
+
+    /** Papéis que são ações: ficam sozinhos e trocam o verbo da página de assinatura. */
+    public const SIGN_AS_ACTIONS = ['approve', 'ratify', 'receipt'];
+
+    public const MAX_SIGN_AS = 3;
+
+    public const SIGN_AS_LABEL_MAX = 60;
+
+    /** Documentos pedidos a quem assina (`attachment_requests`, funcionalidade `signer_attachments` do plano). */
+    public const ATTACHMENT_REQUESTS_MAX = 10;
+
+    public const ATTACHMENT_NAME_MAX = 80;
+
+    public const ATTACHMENT_HELP_MAX = 200;
 
     /** Arquivos aceitos na criação do envelope: PDF, JPG, PNG, DOC e DOCX, até 25 MB cada, de 1 a 10. */
     public const FILE_EXTENSIONS = ['pdf', 'jpg', 'jpeg', 'png', 'doc', 'docx'];

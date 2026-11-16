@@ -313,6 +313,19 @@ final class Schemas
         ]);
     }
 
+    /** Aplicativo Orvya no ODSign ("Conectar com ODSign"): segredos vazios mantêm os salvos. */
+    public static function odsignSettings(): Schema
+    {
+        return Z::object([
+            'enabled' => Z::boolean(),
+            'clientId' => Z::string()->trim()->max(64)->regex('/^[A-Za-z0-9]{20,64}$/D', 'Copie o client_id exibido pelo php artisan oauth:client do ODSign.'),
+            'clientSecret' => Z::string()->trim()->max(200)->optional()->nullable()
+                ->refine(static fn ($v) => $v === null || $v === '' || str_starts_with($v, 'odcs_'), 'O client_secret do ODSign começa com "odcs_".'),
+            'eventsSecret' => Z::string()->trim()->max(200)->optional()->nullable()
+                ->refine(static fn ($v) => $v === null || $v === '' || str_starts_with($v, 'whsec_'), 'O segredo dos eventos do aplicativo começa com "whsec_".'),
+        ]);
+    }
+
     /** SMS+: token da API e token do webhook (vazios mantêm os salvos). */
     public static function smsSettings(): Schema
     {

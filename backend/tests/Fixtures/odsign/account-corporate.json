@@ -1,0 +1,140 @@
+{
+    "status": 200,
+    "headers": {
+        "Cache-Control": "no-cache, private",
+        "Content-Type": "application/json"
+    },
+    "body": {
+        "data": {
+            "account": {
+                "id": 1,
+                "name": "Frutuoso e Luconi Advogados"
+            },
+            "user": {
+                "id": 1,
+                "name": "Vinicius Luconi",
+                "email": "vinicius@frutuoso.test",
+                "role": "admin",
+                "role_label": "Administrador"
+            },
+            "plan": {
+                "id": 8,
+                "name": "Corporate",
+                "cycle": "monthly",
+                "free": false,
+                "status": "active",
+                "status_label": "Ativo",
+                "until": null
+            },
+            "usage": {
+                "envelopes": {
+                    "used": 0,
+                    "limit": 300,
+                    "remaining": 300
+                },
+                "users": {
+                    "used": 1,
+                    "limit": null,
+                    "remaining": null
+                },
+                "whatsapp": {
+                    "used": 0,
+                    "limit": null,
+                    "remaining": null
+                },
+                "sms": {
+                    "used": 0,
+                    "limit": 0,
+                    "remaining": 0
+                }
+            },
+            "capabilities": {
+                "auth_methods": [
+                    {
+                        "key": "link",
+                        "label": "Link pessoal",
+                        "available": true,
+                        "reason": null
+                    },
+                    {
+                        "key": "signature",
+                        "label": "Assinatura manuscrita",
+                        "available": true,
+                        "reason": null
+                    },
+                    {
+                        "key": "email",
+                        "label": "Token por e-mail",
+                        "available": true,
+                        "reason": null
+                    },
+                    {
+                        "key": "sms",
+                        "label": "Token por SMS",
+                        "available": false,
+                        "reason": "O envio de códigos por SMS não está incluído no seu plano."
+                    },
+                    {
+                        "key": "whatsapp",
+                        "label": "Token pelo WhatsApp",
+                        "available": false,
+                        "reason": "O envio de códigos pelo WhatsApp ainda não foi ativado na plataforma."
+                    },
+                    {
+                        "key": "document",
+                        "label": "Documento pessoal",
+                        "available": true,
+                        "reason": null
+                    },
+                    {
+                        "key": "selfie",
+                        "label": "Selfie com documento",
+                        "available": true,
+                        "reason": null
+                    }
+                ],
+                "channels": [
+                    {
+                        "key": "email",
+                        "label": "E-mail",
+                        "available": true,
+                        "reason": null
+                    },
+                    {
+                        "key": "whatsapp",
+                        "label": "WhatsApp",
+                        "available": false,
+                        "reason": "O convite pelo WhatsApp ainda não foi ativado na plataforma."
+                    },
+                    {
+                        "key": "sms",
+                        "label": "SMS",
+                        "available": false,
+                        "reason": "O envio por SMS não está incluído no plano."
+                    }
+                ],
+                "file_types": [
+                    "pdf",
+                    "jpg",
+                    "jpeg",
+                    "png",
+                    "doc",
+                    "docx"
+                ],
+                "max_files": 10,
+                "max_file_mb": 25
+            },
+            "features": {
+                "signer_attachments": true,
+                "docx_conversion": true,
+                "reminders": true,
+                "templates": true,
+                "access_code": true
+            },
+            "links": {
+                "plan": "https://app.odsign.test/configuracoes/plano",
+                "connected_apps": "https://app.odsign.test/configuracoes/api?tab=aplicativos"
+            }
+        }
+    }
+}

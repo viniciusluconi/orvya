@@ -16,12 +16,15 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * Webhooks de saída do ODSign (https://docs.odsign.com.br/integracoes/webhooks).
+ * Eventos do aplicativo do ODSign ("Conectar com ODSign", docs.odsign.com.br/integracoes/aplicativos-conectados): uma
+ * URL só para todos os escritórios (`POST /api/v1/webhooks/odsign`), no lugar do webhook cadastrado à mão por conta.
  *
- * A URL leva o escritório e um token próprio (conferido em tempo constante contra o sha256 salvo); o corpo bruto é
- * conferido pelo `X-Signature` (HMAC-SHA256 com o segredo `whsec_...`, em hexadecimal minúsculo). O evento é gravado
- * em `WebhookEvent` (único por evento, envelope, destinatário e `sent_at`, porque a mesma entrega pode chegar mais de
- * uma vez) e processado em fila: a resposta 2xx sai em poucos segundos, como o ODSign pede.
+ * O corpo bruto é conferido pelo `X-Signature` (HMAC-SHA256 com o segredo dos eventos do aplicativo, em hexadecimal
+ * minúsculo); o escritório sai de `connection.id` (a conexão no ODSign), com o papel administrativo. Conexão
+ * desconhecida responde 2xx com `ignored`, para o ODSign não repetir. Os eventos de envelope são gravados em
+ * `WebhookEvent` (único por evento, envelope, destinatário e `sent_at`, porque a mesma entrega pode chegar mais de uma
+ * vez), o estado vai na hora e o resto em fila: a resposta 2xx sai em poucos segundos. `connection.revoked` desfaz a
+ * conexão e avisa os administradores; `account.plan_changed` relê a conta.
  */
 class OdsignWebhooksService
 {
@@ -29,41 +32,50 @@ class OdsignWebhooksService
 
     public const MAX_ATTEMPTS = 6;
 
-    public function __construct(private JobsService $jobs, private OdsignEnvelopesService $envelopes) {}
-
-    private static function tokenMatches(string $token, ?string $storedHash): bool
-    {
-        return $token !== '' && $storedHash !== null && $storedHash !== '' && Crypto::safeEqual($storedHash, Crypto::sha256($token));
-    }
+    public function __construct(private JobsService $jobs, private OdsignEnvelopesService $envelopes, private OdsignConnectionService $connections, private OdsignPlatform $platform) {}
 
     /** @return array<string, mixed> */
-    public function receive(string $tenantId, string $token, string $raw, string $signature, string $eventHeader): array
+    public function receive(string $raw, string $signature, string $eventHeader, string $deliveryHeader = ''): array
     {
-        $tenant = Tenant::admin()->where('id', $tenantId)->first(['id', 'deletedAt', 'purgedAt']);
-        if (! $tenant || $tenant->deletedAt || $tenant->purgedAt) {
-            Log::warning("[ODSignWebhooks] Evento para escritório inexistente ou excluído $tenantId");
-
-            return ['received' => true, 'ignored' => true];
-        }
-        $connection = OdsignConnection::admin()->where('tenantId', $tenantId)->first();
-        if (! $connection || ! self::tokenMatches($token, $connection->webhookTokenHash)) {
-            throw new AppError(401, 'WEBHOOK_UNAUTHORIZED', 'Token do webhook inválido.');
-        }
-        if ($connection->webhookSecretEnc === null) {
-            throw new AppError(401, 'WEBHOOK_SECRET_MISSING', 'Cadastre no Orvya o segredo do webhook (whsec_...) para receber os eventos.');
+        $secret = $this->platform->eventsSecret();
+        if ($secret === null || $secret === '') {
+            throw new AppError(503, 'WEBHOOK_SECRET_MISSING', 'Os eventos do ODSign ainda não estão configurados no Orvya.');
         }
         $signature = strtolower(trim($signature));
-        if (! preg_match('/^[0-9a-f]{64}$/D', $signature) || ! Crypto::safeEqual(Crypto::hmac(Crypto::decrypt($connection->webhookSecretEnc), $raw), $signature)) {
-            throw new AppError(401, 'WEBHOOK_SIGNATURE_INVALID', 'Assinatura do webhook inválida.');
+        if (! preg_match('/^[0-9a-f]{64}$/D', $signature) || ! Crypto::safeEqual(Crypto::hmac($secret, $raw), $signature)) {
+            throw new AppError(401, 'WEBHOOK_SIGNATURE_INVALID', 'Assinatura do evento inválida.');
         }
         $payload = json_decode($raw, true);
         if (! is_array($payload)) {
             throw new AppError(400, 'INVALID_PAYLOAD', 'Evento inválido.');
         }
         $event = is_string($payload['event'] ?? null) && $payload['event'] !== '' ? $payload['event'] : trim($eventHeader);
+        $connectionId = isset($payload['connection']['id']) ? (string) $payload['connection']['id'] : '';
+        $connection = $connectionId !== '' ? OdsignConnection::admin()->where('odsignConnectionId', $connectionId)->first() : null;
+        if (! $connection) {
+            Log::info("[ODSignWebhooks] Evento {$event} de conexão desconhecida ignorado.");
+
+            return ['received' => true, 'ignored' => true];
+        }
+        $tenantId = $connection->tenantId;
+        $tenant = Tenant::admin()->where('id', $tenantId)->first(['id', 'deletedAt', 'purgedAt']);
+        if (! $tenant || $tenant->deletedAt || $tenant->purgedAt) {
+            return ['received' => true, 'ignored' => true];
+        }
         $now = Carbon::now();
         OdsignConnection::admin()->where('id', $connection->id)->update(['lastWebhookAt' => $now, 'lastWebhookEvent' => mb_substr($event, 0, 60)]);
-        if ($event === 'test.ping') {
+        if ($event === 'connection.revoked') {
+            Ctx::runAsTenant($tenantId, fn () => $this->connections->revokedByOdsign($connection, is_string($payload['reason'] ?? null) ? $payload['reason'] : null));
+
+            return ['received' => true];
+        }
+        if ($event === 'account.plan_changed') {
+            try {
+                $this->jobs->enqueue('odsign.account.refresh', ['__tenantId' => $tenantId], ['jobId' => "odsign-account-{$tenantId}-".$now->getTimestamp(), 'attempts' => 3, 'backoff' => ['type' => 'exponential', 'delay' => 15000]]);
+            } catch (Throwable $e) {
+                Log::warning("[ODSignWebhooks] Releitura da conta não enfileirada: {$e->getMessage()}");
+            }
+
             return ['received' => true];
         }
         if (! in_array($event, OdsignCatalog::WEBHOOK_EVENTS, true)) {
@@ -86,7 +98,7 @@ class OdsignWebhooksService
                 'provider' => self::PROVIDER,
                 'externalId' => $tenantId.':'.Crypto::sha256("$event|$odsignId|$recipientId|$sentAt"),
                 'eventType' => $event,
-                'payload' => $payload,
+                'payload' => $payload + ($deliveryHeader !== '' ? ['delivery' => mb_substr($deliveryHeader, 0, 40)] : []),
                 'scope' => 'TENANT',
                 'tenantId' => $tenantId,
                 'status' => 'RECEIVED',

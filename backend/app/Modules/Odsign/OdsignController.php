@@ -6,14 +6,16 @@ use App\Core\Context\Ctx;
 use App\Core\Errors\Errors;
 use App\Core\Http\Attributes\AllowReadOnly;
 use App\Core\Http\Attributes\HttpCode;
+use App\Core\Http\Attributes\PublicRoute;
 use App\Core\Http\Attributes\RequireOffice;
 use App\Core\Http\Controller;
 use App\Core\Http\UploadFile;
 use App\Core\Services\FeatureAccess;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\RedirectResponse;
 
 /**
- * ODSign no escritório: conexão da conta (administradores) e envelopes (todos os membros do escritório).
+ * ODSign no escritório: conexão da conta pelo "Conectar com ODSign" (administradores) e envelopes (todos os membros).
  * A funcionalidade `odsign` (Super Admin › Funcionalidades) desliga o módulo para um escritório ou para todos.
  */
 class OdsignController extends Controller
@@ -28,46 +30,90 @@ class OdsignController extends Controller
         }
     }
 
-    public function connection()
+    /** `?atualizar=1` (as configurações abertas): relê o plano no ODSign, no máximo a cada 5 min. */
+    public function connection(Request $request)
     {
         $this->ensureEnabled();
 
-        return $this->connections->status();
+        return $this->connections->status($request->query('atualizar') === '1');
     }
 
+    /** Preferências da conexão (arquivamento automático). */
     #[RequireOffice('admin.access')]
     #[HttpCode(200)]
     public function saveConnection()
     {
         $this->ensureEnabled();
 
-        return $this->connections->save($this->body(Schemas::connection()));
+        return $this->connections->savePreferences($this->body(Schemas::connection()));
     }
 
+    /** "Atualizar dados": relê a conta, o plano e o uso no ODSign. */
     #[RequireOffice('admin.access')]
     #[HttpCode(200)]
     public function testConnection()
     {
         $this->ensureEnabled();
 
-        return $this->connections->test();
+        return $this->connections->refreshNow();
+    }
+
+    /** Desconecta: revoga no ODSign (se ele responder) e apaga as credenciais; envelopes, vínculos e preferências ficam. */
+    #[RequireOffice('admin.access')]
+    #[HttpCode(200)]
+    public function disconnect()
+    {
+        $this->ensureEnabled();
+
+        return $this->connections->disconnect();
+    }
+
+    /** "Conectar com ODSign": cria a tentativa e devolve o endereço da janela do ODSign. */
+    #[RequireOffice('admin.access')]
+    #[HttpCode(200)]
+    public function oauthStart(OdsignOAuthService $oauth)
+    {
+        $this->ensureEnabled();
+
+        return $oauth->start($this->body(Schemas::oauthStart()));
+    }
+
+    /**
+     * Volta da janela do ODSign (redirect_uri cadastrado). Rota pública: a sessão vem do cookie (Lax) e é conferida
+     * contra a tentativa. Sem COOP (`unsafe-none`), para a página de retorno ainda falar com quem abriu a janela.
+     */
+    #[PublicRoute]
+    public function oauthCallback(Request $request, OdsignOAuthService $oauth)
+    {
+        $path = $oauth->callback($request->query->all());
+
+        return new RedirectResponse(rtrim((string) config('orvya.app_url'), '/').$path, 302, [
+            'Cache-Control' => 'no-store', 'Referrer-Policy' => 'no-referrer', 'Cross-Origin-Opener-Policy' => 'unsafe-none',
+        ]);
+    }
+
+    public function oauthAttempt(OdsignOAuthService $oauth, string $id)
+    {
+        $this->ensureEnabled();
+
+        return $oauth->attempt($id);
     }
 
     #[RequireOffice('admin.access')]
     #[HttpCode(200)]
-    public function rotateWebhook()
+    public function oauthConfirm(OdsignOAuthService $oauth, string $id)
     {
         $this->ensureEnabled();
 
-        return $this->connections->rotateWebhookUrl();
+        return $oauth->confirm($id);
     }
 
-    #[RequireOffice('admin.access')]
-    #[HttpCode(204)]
-    public function disconnect()
+    #[HttpCode(200)]
+    public function oauthCancel(OdsignOAuthService $oauth, string $id)
     {
         $this->ensureEnabled();
-        $this->connections->disconnect();
+
+        return $oauth->cancel($id);
     }
 
     public function list()

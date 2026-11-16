@@ -312,12 +312,20 @@ class OdsignEnvelopesService
         return $counts;
     }
 
-    /** Conferência de todos os escritórios conectados (cron), cada um no próprio contexto e sem travar os demais. */
+    /**
+     * Conferência de todos os escritórios conectados (cron), cada um no próprio contexto e sem travar os demais. A conta
+     * parada no ODSign também entra, para perceber a volta; o plano é relido a cada hora.
+     */
     public function syncAll(): void
     {
-        foreach (OdsignConnection::admin()->where('status', 'ACTIVE')->get(['tenantId']) as $row) {
+        foreach (OdsignConnection::admin()->whereIn('status', OdsignConnectionService::LIVE)->whereNotNull('refreshTokenEnc')->get(['tenantId']) as $row) {
             try {
-                Ctx::runAsTenant($row->tenantId, fn () => $this->sync());
+                Ctx::runAsTenant($row->tenantId, function () {
+                    $this->sync();
+                    if ($connection = $this->connections->connection()) {
+                        $this->connections->refreshAccount($connection, OdsignConnectionService::PLAN_SYNC_SECONDS);
+                    }
+                });
             } catch (Throwable $e) {
                 Log::warning("[ODSign] Conferência do escritório {$row->tenantId} falhou: {$e->getMessage()}");
             }
@@ -527,7 +535,9 @@ class OdsignEnvelopesService
     private function view(OdsignEnvelope $e, bool $stale = false, ?string $staleReason = null, bool $missing = false): array
     {
         $d = is_array($e->detail) ? $e->detail : [];
-        $connected = $this->connections->connection() !== null;
+        // Ações que chamam o ODSign só com a conexão viva (desconectada ou para reconectar, só a consulta).
+        $live = $this->connections->connection();
+        $connected = $live !== null && in_array($live->status, OdsignConnectionService::LIVE, true) && $live->refreshTokenEnc !== null;
         $base = $this->decorate([$e])[0];
         $document = $e->signedDocumentId ? Document::query()->where('id', $e->signedDocumentId)->whereNull('deletedAt')->first(['id', 'description', 'fileName']) : null;
         $mirror = [];
@@ -590,6 +600,10 @@ class OdsignEnvelopesService
                     'current' => in_array($e->status, ['sent', 'delivered'], true) && in_array($status, ['sent', 'delivered'], true) && (! $signingOrder || (int) ($r['routing_order'] ?? 1) === $current),
                     'sentAt' => $r['sent_at'] ?? null, 'deliveredAt' => $r['delivered_at'] ?? null, 'signedAt' => $r['signed_at'] ?? null,
                     'declinedAt' => $r['declined_at'] ?? null, 'declineReason' => $r['decline_reason'] ?? null,
+                    // Papel na assinatura, rubrica e documentos pedidos, como o ODSign devolve no detalhe.
+                    'signAs' => array_values(array_filter((array) ($r['sign_as'] ?? []), 'is_string')), 'signAsLabel' => $r['sign_as_label'] ?? null,
+                    'signAsText' => $r['sign_as_text'] ?? null, 'initials' => (bool) ($r['initials'] ?? false), 'initialedAt' => $r['initialed_at'] ?? null,
+                    'attachmentRequests' => array_values(array_map(static fn ($a) => ['name' => (string) ($a['name'] ?? ''), 'help' => $a['help'] ?? null, 'required' => (bool) ($a['required'] ?? true)], array_filter((array) ($r['attachment_requests'] ?? []), 'is_array'))),
                     'contact' => $contact ? ['id' => $contact->id, 'name' => $contact->name] : null,
                 ];
             }, $recipients),
@@ -614,7 +628,7 @@ class OdsignEnvelopesService
     {
         $e = $this->findAny($id);
         $connection = $this->connections->connection();
-        if (! $connection) {
+        if (! $connection || $connection->status === 'DISCONNECTED') {
             $this->markSeen($e);
 
             return $this->view($e, true, 'A conta ODSign foi desconectada: estes são os dados da última sincronização.');
@@ -796,8 +810,22 @@ class OdsignEnvelopesService
                 $add("{$p}[routing_order]", $r['routingOrder'] ?? ($i + 1));
             }
             if ($signs) {
+                $signAs = array_values($r['signAs'] ?? []);
                 $add("{$p}[auth_method]", $r['authMethod'] ?? null);
-                $add("{$p}[require_tax_id]", (bool) $r['requireTaxId']);
+                // Testemunha sempre informa o CPF (regra do ODSign, que também a aplica).
+                $add("{$p}[require_tax_id]", (bool) $r['requireTaxId'] || in_array('witness', $signAs, true));
+                foreach ($signAs as $code) {
+                    $add("{$p}[sign_as][]", $code);
+                }
+                $add("{$p}[sign_as_label]", in_array('other', $signAs, true) ? ($r['signAsLabel'] ?? null) : null);
+                if (! empty($r['initials'])) {
+                    $add("{$p}[initials]", true);
+                }
+                foreach (array_values($r['attachmentRequests'] ?? []) as $j => $a) {
+                    $add("{$p}[attachment_requests][$j][name]", $a['name']);
+                    $add("{$p}[attachment_requests][$j][help]", $a['help'] ?? null);
+                    $add("{$p}[attachment_requests][$j][required]", (bool) ($a['required'] ?? true));
+                }
             }
             if ($signs && $r['whatsappAuth']) {
                 $add("{$p}[whatsapp_auth]", true);
@@ -884,7 +912,12 @@ class OdsignEnvelopesService
                 }
                 $fieldErrors[] = ['path' => $path, 'message' => $f['message']];
             }
-            $draft = $input['send'] && array_filter($fieldErrors, static fn ($f) => $f['path'] === 'envelope') ? $this->adoptDraft($connection, $input['subject'], $startedAt, $links) : null;
+            $pending = (bool) array_filter($fieldErrors, static fn ($f) => $f['path'] === 'envelope');
+            $draft = $input['send'] && $pending ? $this->adoptDraft($connection, $input['subject'], $startedAt, $links) : null;
+            // Pendência do envio (limite do mês, forma fora do plano): o plano pode ter mudado desde a última leitura.
+            if ($pending) {
+                $this->connections->refreshAccount($connection, 0);
+            }
             throw new AppError(422, 'ODSIGN_VALIDATION', $message, ['fieldErrors' => $fieldErrors, 'draftId' => $draft?->id]);
         }
         $envelope = $this->upsertDetail($detail, $links);
@@ -1146,7 +1179,7 @@ class OdsignEnvelopesService
     public function handleEvent(string $event, string $odsignId): string
     {
         $connection = OdsignConnection::query()->first();
-        if (! $connection) {
+        if (! $connection || ! in_array($connection->status, OdsignConnectionService::LIVE, true)) {
             return 'IGNORED';
         }
         try {
