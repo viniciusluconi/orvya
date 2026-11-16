@@ -103,4 +103,28 @@ describe('detalhe da integração', () => {
     await waitFor(() => expect(put).toHaveBeenCalledWith('/superadmin/integrations/google/enabled', { enabled: true }));
     await waitFor(() => expect(document.querySelector('[data-sonner-toast][data-type="success"]')?.textContent).toContain('Integração ligada.'));
   });
+
+  it('ODSign: mostra o aplicativo, os endereços do oauth:client e salva sem pedir de novo o segredo guardado', async () => {
+    const put = vi.spyOn(api, 'put').mockResolvedValue({});
+    const odsign = {
+      source: 'db', enabled: true, active: true, clientId: 'Ab12Cd34Ef56Gh78Ij90Kl12Mn34Op56', secretMasked: '••••a1b2', eventsSecretMasked: '••••c3d4',
+      redirectUri: 'https://app.orvya.test/api/v1/odsign/oauth/callback', eventsUrl: 'https://app.orvya.test/api/v1/webhooks/odsign', odsignUrl: 'https://app.odsign.test',
+      scopes: ['account:read', 'envelopes:read', 'envelopes:write', 'documents:read'], lastTest: null,
+      events: { lastReceivedAt: null, failed24h: 0 }, connections: { active: 3, reconnect: 1 },
+    };
+    renderPage('/superadmin/integrations/odsign', { overview: [summary('odsign', 'ODSign', { toggle: { enabled: true } })], integrations: { ...fixtures.integrations, odsign } });
+    await screen.findByRole('heading', { level: 3, name: 'Configuração' });
+    expect(screen.getByText('https://app.orvya.test/api/v1/odsign/oauth/callback')).toBeTruthy();
+    expect(screen.getByText('https://app.orvya.test/api/v1/webhooks/odsign')).toBeTruthy();
+    expect(screen.getByText('••••a1b2')).toBeTruthy();
+    expect(screen.getByText('account:read, envelopes:read, envelopes:write, documents:read')).toBeTruthy();
+    const offices = screen.getByRole('region', { name: 'Escritórios e eventos' });
+    expect(within(offices).getByText('3')).toBeTruthy();
+    expect(within(offices).getByText('Nenhum ainda')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Configurar' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Configurar o aplicativo do ODSign' });
+    expect(within(dialog).getByText(/php artisan oauth:client/)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(put).toHaveBeenCalledWith('/superadmin/integrations/odsign', { enabled: true, clientId: 'Ab12Cd34Ef56Gh78Ij90Kl12Mn34Op56', clientSecret: null, eventsSecret: null }));
+  });
 });

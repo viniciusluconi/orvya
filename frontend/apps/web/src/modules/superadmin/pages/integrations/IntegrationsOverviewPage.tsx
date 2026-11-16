@@ -1,3 +1,4 @@
+import { OdsignSymbol } from '@/modules/odsign/OdsignSymbol';
 import type { ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -17,6 +18,7 @@ export const INTEGRATION_ICON: Record<IntegrationKey, ReactNode> = {
   google: <KeyRoundIcon />,
   sms: <MessageSquareIcon />,
   whatsapp: <MessagesSquareIcon />,
+  odsign: <OdsignSymbol className="size-5" />,
   courts: <GavelIcon />,
   indices: <CalculatorIcon />,
   anthropic: <Sparkles />,

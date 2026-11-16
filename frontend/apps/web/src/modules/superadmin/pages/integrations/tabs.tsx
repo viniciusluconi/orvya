@@ -6,7 +6,7 @@ import { api, errorMessage } from '@/lib/api';
 import { bytes, dateTime } from '@/lib/format';
 import { StatusBadge, useSaPerms } from '../../ui';
 import { billingPath } from '../../paths';
-import { AsaasModal, GoogleModal, SmsModal, SmtpModal, StorageModal, TenantsAccountsModal } from './modals';
+import { AsaasModal, GoogleModal, OdsignModal, SmsModal, SmtpModal, StorageModal, TenantsAccountsModal } from './modals';
 import { COPY_STATUS_LABEL, copyActive, type IntegrationTest, type Integrations, type StorageView } from './shared';
 
 type Row = [ReactNode, ReactNode];
@@ -274,3 +274,49 @@ export function SmsTab({ sms, test, defaultPhone }: { sms: Integrations['sms']; 
     </>
   );
 }
+
+/** Aplicativo Orvya no ODSign ("Conectar com ODSign" dos escritórios): credenciais, endereços e a situação dos eventos. */
+export function OdsignTab({ odsign, test }: { odsign: Integrations['odsign']; test: IntegrationTest }) {
+  const perms = useSaPerms();
+  const [modal, setModal] = useState<'edit' | 'remove' | null>(null);
+  const remove = useRemoval('/superadmin/integrations/odsign', 'Removendo o aplicativo do ODSign…', 'Credenciais do ODSign removidas: o botão Conectar com ODSign fica indisponível.', () => setModal(null));
+  return (
+    <>
+      <Card
+        title="Configuração"
+        rows={[
+          ['Situação', odsign.active ? 'Ativo: os escritórios conectam pelo botão Conectar com ODSign' : odsign.clientId ? 'Desativado' : 'Não configurado'],
+          ['Último teste', lastTestLabel(odsign.lastTest)],
+          ['Origem', odsign.source === 'env' ? 'Servidor (ODSIGN_OAUTH_CLIENT_ID)' : odsign.clientId ? 'Painel' : '—'],
+          ['Client ID', code(odsign.clientId)],
+          ['Client Secret', odsign.secretMasked ?? '—'],
+          ['Segredo dos eventos', odsign.eventsSecretMasked ?? 'Não configurado: os eventos em tempo real são recusados'],
+          ['Endereço de retorno', code(odsign.redirectUri)],
+          ['URL dos eventos', code(odsign.eventsUrl)],
+          ['Escopos', odsign.scopes.join(', ')],
+        ]}
+        footer={
+          <>
+            {perms.canWrite && odsign.source !== 'env' && <Button onClick={() => setModal('edit')}>Configurar</Button>}
+            {odsign.clientId && <Button variant="outline" loading={test.pending} onClick={() => test.run(undefined)}>Testar credenciais</Button>}
+            {perms.canWrite && odsign.source === 'db' && <Button variant="destructive" onClick={() => setModal('remove')}>Remover</Button>}
+          </>
+        }
+      />
+      <Card
+        title="Escritórios e eventos"
+        rows={[
+          ['Escritórios conectados', String(odsign.connections.active)],
+          ['Para reconectar', String(odsign.connections.reconnect)],
+          ['Último evento recebido', odsign.events.lastReceivedAt ? dateTime(odsign.events.lastReceivedAt) : 'Nenhum ainda'],
+          ['Eventos com falha (24 h)', String(odsign.events.failed24h)],
+        ]}
+      />
+      {modal === 'edit' && <OdsignModal current={odsign} onClose={() => setModal(null)} />}
+      <FormModal open={modal === 'remove'} onClose={() => setModal(null)} title="Remover o aplicativo do ODSign?" danger confirmLabel="Remover" loading={remove.isPending} onConfirm={() => remove.mutate()}>
+        <p className="m-0">O botão Conectar com ODSign fica indisponível e as conexões dos escritórios param de renovar até as credenciais voltarem. Os envelopes espelhados continuam no Orvya.</p>
+      </FormModal>
+    </>
+  );
+}
+

@@ -217,6 +217,50 @@ export function GoogleModal({ current, onClose }: { current: Integrations['googl
 }
 
 
+/** Credenciais do aplicativo Orvya no ODSign, geradas pelo `php artisan oauth:client` de lá (os segredos aparecem uma vez). */
+export function OdsignModal({ current, onClose }: { current: Integrations['odsign']; onClose: () => void }) {
+  const toast = useToast();
+  const qc = useQueryClient();
+  const [enabled, setEnabled] = useState(current.clientId ? current.enabled : true);
+  const [clientId, setClientId] = useState(current.clientId ?? '');
+  const [clientSecret, setSecret] = useState('');
+  const [eventsSecret, setEventsSecret] = useState('');
+  const m = useMutation({
+    mutationFn: () => api.put('/superadmin/integrations/odsign', { enabled, clientId: clientId.trim(), clientSecret: clientSecret.trim() || null, eventsSecret: eventsSecret.trim() || null }),
+    onMutate: () => toast.loading('Salvando o aplicativo do ODSign…'),
+    onSuccess: (_r, _v, id) => {
+      toast.success('Aplicativo do ODSign salvo.', { id });
+      qc.invalidateQueries({ queryKey: ['sa', 'integrations'] });
+      onClose();
+    },
+    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+  });
+  const idOk = /^[A-Za-z0-9]{20,64}$/.test(clientId.trim());
+  return (
+    <FormModal open onClose={onClose} title="Configurar o aplicativo do ODSign" confirmLabel="Salvar" loading={m.isPending} onConfirm={() => m.mutate()} disabled={!idOk || (!current.secretMasked && !clientSecret.trim())} width={640}>
+      <p className="muted m-0">
+        No servidor do ODSign, a equipe cadastra o aplicativo Orvya com <code>php artisan oauth:client</code>, informando os endereços abaixo. O comando mostra o client_id, o client_secret e o segredo dos eventos uma única vez.
+      </p>
+      <DescriptionList items={[
+        ['Endereço de retorno (--redirect)', <code className="break-all">{current.redirectUri}</code>],
+        ['URL dos eventos (--events-url)', <code className="break-all">{current.eventsUrl}</code>],
+      ]} />
+      <Field label="Situação" required>
+        <RadioGroup value={enabled ? 'ON' : 'OFF'} onChange={(v) => setEnabled(v === 'ON')} options={[{ value: 'ON', label: 'Ativo para os escritórios' }, { value: 'OFF', label: 'Desativado' }]} />
+      </Field>
+      <Field label="Client ID" required htmlFor="ods-id" error={clientId && !idOk ? 'Copie o client_id exibido pelo php artisan oauth:client do ODSign.' : null}>
+        <TextInput id="ods-id" autoComplete="off" value={clientId} onChange={(e) => setClientId(e.target.value)} invalid={!!clientId && !idOk} />
+      </Field>
+      <Field label="Client Secret" required={!current.secretMasked} htmlFor="ods-secret" hint={current.secretMasked ? 'Deixe em branco para manter o atual.' : 'Começa com odcs_. Guardado cifrado; nunca é exibido novamente.'}>
+        <TextInput id="ods-secret" type="password" autoComplete="new-password" value={clientSecret} onChange={(e) => setSecret(e.target.value)} />
+      </Field>
+      <Field label="Segredo dos eventos do aplicativo" htmlFor="ods-events" hint={current.eventsSecretMasked ? 'Deixe em branco para manter o atual.' : 'Começa com whsec_. Confere a assinatura dos eventos em tempo real.'}>
+        <TextInput id="ods-events" type="password" autoComplete="new-password" value={eventsSecret} onChange={(e) => setEventsSecret(e.target.value)} />
+      </Field>
+    </FormModal>
+  );
+}
+
 interface AccountRow {
   tenant: { id: string; name: string };
   accountId: string;

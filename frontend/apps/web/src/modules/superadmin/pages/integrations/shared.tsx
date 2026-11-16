@@ -18,6 +18,11 @@ export interface Integrations {
   smtp: { configured: boolean; source: 'env' | 'db' | null; host: string | null; port: number | null; security: string | null; user: string | null; fromName: string | null; fromEmail: string | null; passwordSet: boolean };
   storage: StorageView;
   google: { source: 'env' | 'db' | null; enabled: boolean; active: boolean; clientId: string | null; secretMasked: string | null; redirectUri: string; javascriptOrigin: string; scopes: string[]; lastTest: { ok: boolean; at: string; error?: string } | null };
+  odsign: {
+    source: 'env' | 'db' | null; enabled: boolean; active: boolean; clientId: string | null; secretMasked: string | null; eventsSecretMasked: string | null;
+    redirectUri: string; eventsUrl: string; odsignUrl: string; scopes: string[]; lastTest: { ok: boolean; at: string; error?: string } | null;
+    events: { lastReceivedAt: string | null; failed24h: number }; connections: { active: number; reconnect: number };
+  };
   /** SMS+: códigos por SMS do cadastro, do acesso e da recuperação de senha. */
   sms: {
     configured: boolean;
