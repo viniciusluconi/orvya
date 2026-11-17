@@ -7,6 +7,14 @@ import { Avatar as ShadAvatar, AvatarFallback, AvatarImage } from '@orvya/ui/sha
 import { cn } from '@orvya/ui/lib/utils';
 
 /**
+ * "x" da etiqueta: círculo de 18 px com o ícone de 16 px (o degrau xs, junto do texto de 12 px), inteiro dentro dos 24 px
+ * da etiqueta, então o contorno de foco não é cortado. `data-icon="inline-end"` encurta o respiro da direita do Badge,
+ * que fica igual ao da esquerda. O hover escurece o círculo: o `bg-muted` do ghost é a mesma cor da etiqueta.
+ */
+const REMOVE_BUTTON =
+  'size-4.5 rounded-full [&_:is(svg,[data-symbol])]:size-4 hover:bg-[color-mix(in_oklch,var(--secondary),var(--ink-neutral)_10%)] dark:hover:bg-[color-mix(in_oklch,var(--secondary),var(--ink-neutral)_10%)]';
+
+/**
  * Etiqueta removível, a mesma dos filtros aplicados (`filter`), das seleções de campos e dos vínculos (ex.: o contato
  * do Orvya ligado a um destinatário). O "x" se chama "Remover …" com o texto da etiqueta; `removeLabel` dá outro nome
  * quando a ação é outra (ex.: "Desvincular o contato"). `icon` vai antes do texto, em 16 px.
@@ -36,6 +44,8 @@ export function Chip({
           type="button"
           variant="ghost"
           size="icon-xs"
+          data-icon="inline-end"
+          className={REMOVE_BUTTON}
           aria-label={removeLabel ?? (typeof children === 'string' ? `Remover ${children}` : 'Remover seleção')}
           onClick={onRemove}
         >
