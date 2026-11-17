@@ -24,7 +24,7 @@ export default function OdsignSettingsPage() {
       <PageHeader
         title="Configurações do ODSign"
         subtitle={connection.data?.canManage === false ? undefined : 'Conecte a conta ODSign do escritório para enviar documentos para assinatura e receber os eventos em tempo real.'}
-        back={<BackLink to="/app/odsign" label="ODSign" />}
+        back={<BackLink to="/app/odsign" label="Assinaturas eletrônicas" />}
       />
       <OdsignSettings />
     </>

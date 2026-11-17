@@ -38,7 +38,7 @@ export function ContactSignaturesTab({ contactId }: { contactId: string }) {
       </div>
       {connection.isSuccess && !connected && (
         <Banner tone="info" title="A conta ODSign do escritório não está conectada">
-          {connection.data?.canManage ? <>Conecte em <Link to="/app/odsign/settings">ODSign › Configurações</Link> para enviar documentos para assinatura.</> : 'Peça a um administrador do escritório para conectar a conta ODSign.'}
+          {connection.data?.canManage ? <>Conecte em <Link to="/app/odsign/settings">Configurações do ODSign</Link> para enviar documentos para assinatura.</> : 'Peça a um administrador do escritório para conectar a conta ODSign.'}
         </Banner>
       )}
       <BulkTable<EnvelopeItem>

@@ -7,7 +7,7 @@ const SECTIONS: Record<string, string> = {
   matters: 'Processos', publications: 'Publicações', financial: 'Financeiro', charges: 'Cobranças', billing: 'Honorários',
   calculos: 'Cálculos', documents: 'Documentos', dashboards: 'Business intelligence',
   alerts: 'Notificações', search: 'Pesquisa', support: 'Suporte', config: 'Configurações', profile: 'Meu perfil', plan: 'Plano e uso',
-  workflows: 'Workflows', integrations: 'Integrações', odsign: 'ODSign',
+  workflows: 'Workflows', integrations: 'Integrações', odsign: 'Assinaturas eletrônicas',
 };
 const PAGES: Record<string, string> = {
   'workspace/lists': 'Gerenciar listas', 'contacts/new': 'Adicionar contato', 'contacts/merge': 'Mesclar contatos',
@@ -24,7 +24,7 @@ const PAGES: Record<string, string> = {
   'profile/notifications': 'Notificações', 'profile/calendar': 'Agenda', 'dashboards/strategic': 'Gestão estratégica', 'dashboards/personal': 'Estatísticas pessoais',
   'dashboards/overview': 'Visão geral', 'dashboards/activities': 'Atividades',
   'dashboards/financial': 'Financeiro', 'lawsuit-search/results': 'Resultados de buscas',
-  'odsign/new': 'Configurar envelope', 'odsign/settings': 'Configurações', 'odsign/envelopes': 'Envelopes',
+  'odsign/new': 'Configurar envelope', 'odsign/settings': 'Configurações',
   'integrations/odsign': 'ODSign', 'integrations/cobrancas': 'Cobranças', 'integrations/agenda': 'Agenda no calendário', 'integrations/google': 'Conta Google',
 };
 // Abas no caminho (ficha do contato, financeiro): o nome é o da aba, para não repetir o h1 (o nome do contato).
@@ -77,13 +77,15 @@ export function NavigationBreadcrumb() {
   if (section !== 'workspace' && pathname !== '/app/documents/templates') add(`/app/${section}`, sectionTitle);
   const entitySections = ['contacts', 'matters', 'consultations', 'calculos', 'workflows'];
   const second = parts.slice(0, 2).join('/');
+  // Os detalhes do envelope ficam direto sob Assinaturas eletrônicas: /app/odsign/envelopes só redireciona para a lista.
+  const skipSecond = second === 'odsign/envelopes';
   if (parts.length > 1) {
     if (PAGES[second]) add(`/app/${second}`, PAGES[second]);
     else if (entitySections.includes(section)) {
       // Na aba do contato o h1 é o nome dele; na edição o h1 é "Editar contato" e o elo do contato fica genérico.
       const title = parts.length === 2 || (section === 'contacts' && parts[2] !== 'edit') ? currentTitle : '';
       add(`/app/${second}`, title || ({ contacts: 'Contato', matters: 'Processo', consultations: 'Atendimento', calculos: 'Cálculo', workflows: 'Workflow' }[section] ?? 'Detalhes'));
-    } else add(`/app/${second}`, currentTitle || TABS[parts[1]] || sectionTitle);
+    } else if (!skipSecond) add(`/app/${second}`, currentTitle || TABS[parts[1]] || sectionTitle);
     if (parts.length > 2 && second !== 'workspace/lists') add(pathname, TABS[parts.at(-1)!] || currentTitle || 'Detalhes');
   }
   // A página raiz é nomeada pelo módulo, evitando duplicar o mesmo h1 (ex.: Gestão CRM).

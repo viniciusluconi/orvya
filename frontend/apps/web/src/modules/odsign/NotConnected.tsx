@@ -10,7 +10,7 @@ export function NotConnected({ canManage, available = true }: { canManage: boole
   const connect = useOdsignConnect();
   return (
     <>
-      <PageHeader title="ODSign" subtitle="Assinatura eletrônica de documentos com validade jurídica, pela conta ODSign do escritório." />
+      <PageHeader title="Assinaturas eletrônicas" subtitle="Assinatura eletrônica de documentos com validade jurídica, pela conta ODSign do escritório." />
       <EmptyState
         illustration="integrations"
         title="Conecte a conta ODSign do escritório"

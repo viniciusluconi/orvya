@@ -32,3 +32,7 @@ it('Meu perfil › Agenda, sem repetir "Meu perfil"', async () => {
 it('mesclar contatos usa o mesmo nome da página', async () => {
   await expectTrail('/app/contacts/merge', <h1>Mesclar contatos</h1>, ['Área de trabalho', 'Contatos', 'Mesclar contatos']);
 });
+
+it('os detalhes do envelope ficam direto sob Assinaturas eletrônicas, sem o elo que só redireciona para a lista', async () => {
+  await expectTrail('/app/odsign/envelopes/e1', <h1>Acordo extrajudicial</h1>, ['Área de trabalho', 'Assinaturas eletrônicas', 'Acordo extrajudicial']);
+});
