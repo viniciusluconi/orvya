@@ -208,7 +208,17 @@ export interface AgendaContact {
 
 export interface Agenda { contacts: AgendaContact[]; more: boolean; typed: { number: string; phone: string } | null }
 
-export interface TemplateField { key: string; component: 'header' | 'body' | 'button'; label: string; hint: string; value: string }
+export interface TemplateField {
+  key: string;
+  component: 'header' | 'body' | 'button';
+  label: string;
+  hint: string;
+  value: string;
+  /** Informação do campo (nome, cupom…): a mesma em mais de um lugar aparece uma vez na tela. */
+  variable?: string | null;
+  /** url: final do link; copy_code: cupom do botão Copiar código. */
+  kind?: string | null;
+}
 
 export interface PreviewButton { type: string; text: string; url?: string }
 
@@ -223,6 +233,8 @@ export interface SendableTemplate {
   preview: TemplatePreview;
   fields: TemplateField[];
   blocked: string | null;
+  /** Cuidado antes de enviar (Marketing para quem não aceitou novidades no app); o envio continua liberado. */
+  notice?: string | null;
 }
 
 export interface SupportSettings { hours: string; defaultHours: string; retentionDays: number; supportEmail: string }

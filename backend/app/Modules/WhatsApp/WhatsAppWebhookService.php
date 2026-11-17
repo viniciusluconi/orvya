@@ -103,7 +103,8 @@ class WhatsAppWebhookService
             'message_template_quality_update' => $this->templates->qualityEvent($value),
             'template_category_update' => $this->templates->categoryEvent($value),
             'phone_number_quality_update', 'phone_number_name_update', 'account_update', 'account_review_update', 'business_capability_update' => $this->settings->snapshotChanged($field, $value),
-            // Sem marketing no Orvya: o "parar ofertas" do próprio WhatsApp não tem o que parar aqui.
+            // O "parar ofertas" do próprio WhatsApp (user_preferences) fica com a Meta: ela não entrega Marketing a quem
+            // parou por lá (erro 131050 na situação da mensagem).
             default => null,
         };
     }

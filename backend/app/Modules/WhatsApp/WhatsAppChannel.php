@@ -4,13 +4,16 @@ namespace App\Modules\WhatsApp;
 
 use App\Core\Errors\Errors;
 use App\Core\Support\Phone;
+use App\Models\AuditLog;
 use App\Models\Membership;
 use App\Models\SupportConversation;
 use App\Models\SupportMessage;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\WhatsAppTemplate;
+use App\Modules\Support\Outreach\OutreachConsent;
 use App\Modules\Support\SupportContactsService;
+use App\Modules\Support\SupportEvents;
 use App\Modules\Support\SupportMedia;
 use App\Modules\Support\SupportRecorder;
 use App\Modules\Support\SupportTemplateChannel;
@@ -32,10 +35,18 @@ class WhatsAppChannel implements SupportTemplateChannel
 
     public const MAX_TEXT = 4096;
 
+    /** Categorias que a equipe envia em Enviar modelo (Autenticação só leva códigos). */
+    public const TEAM_CATEGORIES = ['UTILITY', 'MARKETING'];
+
+    private const MARKETING_REFUSED = 'A pessoa pediu para não receber novidades e ofertas: modelos de Marketing não saem para ela.';
+
+    private const MARKETING_UNCONFIRMED = 'A pessoa não aceitou novidades e ofertas no app: envie só se ela pediu ou concordou em receber ofertas por aqui.';
+
     public function __construct(
         private WhatsAppSettings $settings,
         private SupportRecorder $recorder,
         private SupportMedia $media,
+        private OutreachConsent $consent,
     ) {}
 
     public function key(): string
@@ -220,12 +231,17 @@ class WhatsAppChannel implements SupportTemplateChannel
 
     // ---------------------------------------------------------------- modelos
 
-    /** Modelos aprovados de Utilidade (Autenticação só leva códigos; Marketing fica fora), com os campos e a prévia. */
+    /**
+     * Modelos aprovados de Utilidade e de Marketing, Utilidade primeiro, com os campos e a prévia. Marketing não sai
+     * para quem pediu para parar as novidades e, sem o aceite delas no app, vem com o aviso (`notice`).
+     */
     public function templatesFor(SupportConversation $c, User $by): array
     {
         $known = $this->known($c, $by);
         $out = [];
-        $templates = WhatsAppTemplate::admin()->where('status', 'APPROVED')->where('category', 'UTILITY')->orderBy('name')->orderBy('language')->get();
+        // orderByDesc('category'): UTILITY antes de MARKETING.
+        $templates = WhatsAppTemplate::admin()->where('status', 'APPROVED')->whereIn('category', self::TEAM_CATEGORIES)->orderByDesc('category')->orderBy('name')->orderBy('language')->get();
+        $marketing = $templates->contains('category', 'MARKETING') ? $this->marketingConsent($c) : null;
         foreach ($templates as $t) {
             $guess = TemplateSchema::guess($t);
             $fields = [];
@@ -235,11 +251,19 @@ class WhatsAppChannel implements SupportTemplateChannel
                     'key' => $p['key'],
                     'component' => $p['component'],
                     'label' => $variable && isset(TemplateSchema::VARIABLES[$variable]) ? TemplateSchema::VARIABLES[$variable]['label'] : $p['label'],
-                    'hint' => $p['component'] === 'button' ? 'Final do link do botão: '.str_replace('{{1}}', '…', (string) ($p['url'] ?? '')) : $p['label'],
+                    'hint' => match (true) {
+                        ($p['kind'] ?? null) === 'copy_code' => 'Vai no botão Copiar código (até '.TemplateBuilder::COUPON_MAX.' caracteres).',
+                        $p['component'] === 'button' => 'Final do link do botão: '.str_replace('{{1}}', '…', (string) ($p['url'] ?? '')),
+                        default => $p['label'],
+                    },
+                    // A tela mostra uma vez a informação repetida (o cupom no texto e no botão) e copia o valor.
+                    'variable' => $variable,
+                    'kind' => $p['kind'] ?? null,
                     'value' => $variable ? ($known[$variable] ?? '') : '',
                 ];
             }
             $header = TemplateSchema::component($t, 'HEADER');
+            $blocked = $this->blockedForTeam($c, $t, $marketing);
             $out[] = [
                 'id' => $t->id,
                 'name' => $t->name,
@@ -249,7 +273,8 @@ class WhatsAppChannel implements SupportTemplateChannel
                 // Texto com os {{…}} para a prévia preencher com o que a equipe digita, como vai chegar.
                 'preview' => ['header' => $header && strtoupper((string) ($header['format'] ?? 'TEXT')) === 'TEXT' ? (string) ($header['text'] ?? '') : null, 'body' => (string) (TemplateSchema::component($t, 'BODY')['text'] ?? '')] + array_intersect_key(TemplateSchema::preview($t), ['footer' => true, 'buttons' => true, 'media' => true]),
                 'fields' => $fields,
-                'blocked' => $this->blocked($c, $t),
+                'blocked' => $blocked,
+                'notice' => $blocked === null && $t->category === 'MARKETING' && $marketing === null ? self::MARKETING_UNCONFIRMED : null,
             ];
         }
 
@@ -272,6 +297,26 @@ class WhatsAppChannel implements SupportTemplateChannel
         return self::target($c) ? null : 'Conversa sem número nem identificador do WhatsApp.';
     }
 
+    /** Além do que impede qualquer envio, Marketing para quem pediu para parar as novidades. */
+    private function blockedForTeam(SupportConversation $c, WhatsAppTemplate $t, ?bool $marketing): ?string
+    {
+        return $this->blocked($c, $t) ?? ($t->category === 'MARKETING' && $marketing === false ? self::MARKETING_REFUSED : null);
+    }
+
+    /**
+     * Novidades e ofertas para o número da conversa: true (aceitou no app), false (pediu para parar) ou null (sem
+     * decisão). Sem número, só com o BSUID, o pedido para parar não fica no consentimento: vale o feito na conversa.
+     */
+    private function marketingConsent(SupportConversation $c): ?bool
+    {
+        $phone = $c->contact()->first()?->phone;
+        if ($phone) {
+            return $this->consent->state($phone)['MARKETING'];
+        }
+
+        return AuditLog::admin()->where('entity', SupportEvents::ENTITY)->where('entityId', $c->id)->where('action', 'support.optout')->exists() ? false : null;
+    }
+
     /** O que se sabe da pessoa para preencher os modelos: nome, escritório, plano e quem envia. @return array<string, string> */
     private function known(SupportConversation $c, User $by): array
     {
@@ -291,7 +336,7 @@ class WhatsAppChannel implements SupportTemplateChannel
     }
 
     /**
-     * Modelo aprovado de Utilidade, que a conversa pode receber, com todos os campos preenchidos.
+     * Modelo aprovado de Utilidade ou de Marketing, que a conversa pode receber, com todos os campos preenchidos.
      *
      * @param  array<string, string>  $values
      * @return array{0: WhatsAppTemplate, 1: array<string, string>}
@@ -299,10 +344,10 @@ class WhatsAppChannel implements SupportTemplateChannel
     private function prepare(SupportConversation $c, string $templateId, array $values): array
     {
         $t = WhatsAppTemplate::admin()->where('id', $templateId)->first();
-        if (! $t || $t->status !== 'APPROVED' || $t->category !== 'UTILITY') {
-            throw Errors::field('templateId', 'Escolha um modelo de Utilidade aprovado pela Meta.');
+        if (! $t || $t->status !== 'APPROVED' || ! in_array($t->category, self::TEAM_CATEGORIES, true)) {
+            throw Errors::field('templateId', 'Escolha um modelo de Utilidade ou de Marketing aprovado pela Meta.');
         }
-        if ($why = $this->blocked($c, $t)) {
+        if ($why = $this->blockedForTeam($c, $t, $t->category === 'MARKETING' ? $this->marketingConsent($c) : null)) {
             throw Errors::field('templateId', $why);
         }
         $filled = [];
@@ -310,6 +355,9 @@ class WhatsAppChannel implements SupportTemplateChannel
             $value = trim((string) ($values[$p['key']] ?? ''));
             if ($value === '') {
                 throw Errors::field('values', 'Preencha '.mb_strtolower($p['label']).'.');
+            }
+            if (($p['kind'] ?? null) === 'copy_code' && mb_strlen($value) > TemplateBuilder::COUPON_MAX) {
+                throw Errors::field('values', 'O código do cupom passa de '.TemplateBuilder::COUPON_MAX.' caracteres, o limite do botão Copiar código.');
             }
             $filled[$p['key']] = $value;
         }

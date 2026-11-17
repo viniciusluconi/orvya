@@ -14,7 +14,8 @@ use App\Models\User;
 interface SupportTemplateChannel extends SupportChannel
 {
     /**
-     * Modelos que a equipe pode enviar nesta conversa, com os campos e a prévia.
+     * Modelos que a equipe pode enviar nesta conversa, com os campos e a prévia, o motivo de não poder sair (`blocked`)
+     * e o cuidado antes de enviar (`notice`).
      *
      * @return list<array<string, mixed>>
      */

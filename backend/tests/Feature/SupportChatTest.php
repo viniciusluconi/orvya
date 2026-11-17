@@ -15,10 +15,13 @@ use App\Models\SupportContact;
 use App\Models\SupportConversation;
 use App\Models\SupportMessage;
 use App\Models\User;
+use App\Modules\Support\Outreach\OutreachConsent;
+use App\Modules\Support\Outreach\OutreachService;
 use App\Modules\Support\SupportConversationsService;
 use App\Modules\Support\SupportIntents;
 use App\Modules\Support\SupportRecorder;
 use App\Modules\Support\SupportSettings;
+use App\Modules\WhatsApp\TemplateBuilder;
 use App\Modules\WhatsApp\WhatsAppSettings;
 use App\Modules\WhatsApp\WhatsAppTemplatesService;
 use Illuminate\Support\Carbon;
@@ -353,7 +356,7 @@ class SupportChatTest extends TestCase
 
         $templates = collect($sa['client']->get("/superadmin/support/conversations/{$id}/templates")->assertOk()->json('templates'))->keyBy(static fn ($t) => str_starts_with($t['name'], 'orvya_retomar_') ? 'retomar' : $t['name']);
         $this->assertFalse($templates->has('orvya_codigo'), 'autenticação só leva códigos');
-        $this->assertFalse($templates->has('orvya_oferta'), 'sem marketing no Orvya');
+        $this->assertSame('Marketing', $templates['orvya_oferta']['categoryLabel'], 'Marketing também sai pela equipe');
         $this->assertNotNull($templates['orvya_com_imagem']['blocked']);
         $retomar = $templates['retomar'];
         $this->assertSame(['João', ''], array_column($retomar['fields'], 'value'), 'o nome do contato já vem preenchido');
@@ -367,6 +370,92 @@ class SupportChatTest extends TestCase
         $this->assertSame([['type' => 'text', 'text' => 'João'], ['type' => 'text', 'text' => 'Ana']], $call['template']['components'][0]['parameters']);
         $this->assertSame('orvya:'.$sent->id, $call['biz_opaque_callback_data']);
         $this->assertContains($id, array_column($sa['client']->get('/superadmin/support/conversations')->json('conversations'), 'id'), 'com a primeira mensagem, a conversa entra na lista');
+    }
+
+    public function test_modelo_de_marketing_pela_equipe_com_aviso_sem_aceite_e_bloqueado_para_quem_pediu_para_parar(): void
+    {
+        $refused = 'A pessoa pediu para não receber novidades e ofertas: modelos de Marketing não saem para ela.';
+        $retomar = 'orvya_retomar_'.self::uid();
+        app(WhatsAppTemplatesService::class)->upsert($this->meta->approvedTemplate($retomar, 'Olá, {{1}}! Responda para continuar o atendimento.'));
+        app(WhatsAppTemplatesService::class)->upsert(['id' => '7004', 'name' => 'orvya_oferta', 'language' => 'pt_BR', 'status' => 'APPROVED', 'category' => 'MARKETING', 'components' => [
+            ['type' => 'BODY', 'text' => 'Oi, {{1}}! Black November: 50% de desconto no plano anual do *Orvya*.'],
+            ['type' => 'BUTTONS', 'buttons' => [['type' => 'QUICK_REPLY', 'text' => 'Parar promoções']]],
+        ]]);
+        $sa = $this->createSuperAdmin();
+        $this->text('Oi');
+        $c = $this->conversation();
+        $phone = (string) $c->contact()->firstOrFail()->phone;
+        $list = fn (?SupportConversation $of = null) => collect($sa['client']->get('/superadmin/support/conversations/'.($of ?? $c)->id.'/templates')->assertOk()->json('templates'));
+        $send = fn (string $templateId) => $sa['client']->post("/superadmin/support/conversations/{$c->id}/templates", ['templateId' => $templateId, 'values' => [['key' => 'body.1', 'value' => 'Maria']]]);
+
+        // Sem decisão sobre novidades: vem depois dos de Utilidade, com o aviso, e sai.
+        $names = $list()->pluck('name')->all();
+        $this->assertLessThan(array_search('orvya_oferta', $names, true), array_search($retomar, $names, true), 'Utilidade antes de Marketing');
+        $offer = $list()->firstWhere('name', 'orvya_oferta');
+        $this->assertSame(['MARKETING', null], [$offer['category'], $offer['blocked']]);
+        $this->assertSame('A pessoa não aceitou novidades e ofertas no app: envie só se ela pediu ou concordou em receber ofertas por aqui.', $offer['notice']);
+        $this->assertNull($list()->firstWhere('name', $retomar)['notice'], 'o aviso é só do Marketing');
+        $send($offer['id'])->assertOk()->assertJsonPath('conversation.mode', 'HUMAN');
+        $sent = collect($this->meta->messages())->where('type', 'template')->last();
+        $this->assertSame(['orvya_oferta', [['type' => 'text', 'text' => 'Maria']]], [$sent['template']['name'], $sent['template']['components'][0]['parameters']]);
+
+        // "Parar promoções" do modelo enviado pela equipe (sem payload próprio): tira só as novidades, também com a equipe atendendo.
+        $tap = $this->inbound('wamid.STOP-'.self::uid(), ['type' => 'button', 'button' => ['payload' => 'Parar promoções', 'text' => 'Parar promoções']]);
+        $this->assertSame('optout', $tap->intent);
+        $this->answer($tap);
+        $this->assertSame(['ACCOUNT' => null, 'MARKETING' => false], app(OutreachConsent::class)->state($phone));
+        $this->assertSame(OutreachService::OPTOUT_MARKETING_TEXT, collect($this->meta->texts())->last());
+
+        // Pediu para parar: o de Marketing fica bloqueado e o servidor recusa; os de Utilidade continuam.
+        $offer = $list()->firstWhere('name', 'orvya_oferta');
+        $this->assertSame([$refused, null], [$offer['blocked'], $offer['notice']]);
+        $before = count($this->meta->messages());
+        $send($offer['id'])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'templateId')->assertJsonPath('error.details.fieldErrors.0.message', $refused);
+        $this->assertCount($before, $this->meta->messages(), 'nada vai para a Meta');
+        $send($list()->firstWhere('name', $retomar)['id'])->assertOk();
+
+        // Aceitou de novo no app: sai sem o aviso.
+        app(OutreachConsent::class)->set($phone, 'MARKETING', true, 'APP');
+        $offer = $list()->firstWhere('name', 'orvya_oferta');
+        $this->assertSame([null, null], [$offer['blocked'], $offer['notice']]);
+
+        // Só com o BSUID não há número para gravar a recusa: vale o pedido de parar feito na conversa.
+        $bsuid = 'BR.'.random_int(100000000, 999999999).'54321';
+        $this->inbound('wamid.B-'.self::uid(), ['type' => 'text', 'text' => ['body' => 'Oi'], 'from_user_id' => $bsuid], 'Maria', null, ['user_id' => $bsuid]);
+        $byBsuid = $this->conversation('bsuid:'.$bsuid);
+        $this->assertNotNull($list($byBsuid)->firstWhere('name', 'orvya_oferta')['notice']);
+        $this->answer($this->inbound('wamid.B-'.self::uid(), ['type' => 'text', 'text' => ['body' => 'Parar promoções'], 'from_user_id' => $bsuid], 'Maria', null, ['user_id' => $bsuid]));
+        $this->assertSame($refused, $list($byBsuid)->firstWhere('name', 'orvya_oferta')['blocked']);
+        $this->assertNull($list()->firstWhere('name', 'orvya_oferta')['blocked'], 'a conversa do número segue o consentimento dele');
+    }
+
+    public function test_modelo_de_campanha_pela_equipe_com_o_cupom_no_texto_e_no_copiar_codigo(): void
+    {
+        $r = WhatsAppTemplatesService::RECOMMENDED['orvya_campanha_cupom'];
+        $built = TemplateBuilder::build(['name' => 'orvya_campanha_cupom', 'language' => 'pt_BR', 'category' => 'MARKETING', 'header' => $r['header'], 'body' => $r['body'], 'footer' => $r['footer'], 'buttons' => WhatsAppTemplatesService::recommendedButtons($r['buttons'])]);
+        app(WhatsAppTemplatesService::class)->upsert(['id' => '7010', 'name' => 'orvya_campanha_cupom', 'language' => 'pt_BR', 'status' => 'APPROVED', 'category' => 'MARKETING', 'components' => $built['payload']['components']], null, $built['variables']);
+        $sa = $this->createSuperAdmin();
+        $this->text('Oi');
+        $c = $this->conversation();
+        $t = collect($sa['client']->get("/superadmin/support/conversations/{$c->id}/templates")->assertOk()->json('templates'))->firstWhere('name', 'orvya_campanha_cupom');
+        $fields = collect($t['fields'])->keyBy('key');
+        $this->assertSame(['header.1', 'body.1', 'body.2', 'body.3', 'body.4', 'body.5', 'button.0'], $fields->keys()->all());
+        $this->assertSame(['Nome da campanha', 'Código do cupom', 'cupom', 'cupom', 'copy_code'], [$fields['header.1']['label'], $fields['body.3']['label'], $fields['body.3']['variable'], $fields['button.0']['variable'], $fields['button.0']['kind']]);
+        $this->assertStringContainsString('Copiar código', $fields['button.0']['hint']);
+        $this->assertSame('Copiar código', collect($t['preview']['buttons'])->firstWhere('type', 'COPY_CODE')['text']);
+
+        $values = static fn (string $code) => collect(['header.1' => 'Black November', 'body.1' => 'Maria', 'body.2' => 'Silva Advogados', 'body.3' => $code, 'body.4' => '10% OFF extra no plano anual', 'body.5' => '30/11', 'button.0' => $code])
+            ->map(static fn ($v, $k) => ['key' => $k, 'value' => $v])->values()->all();
+        $send = fn (string $code) => $sa['client']->post("/superadmin/support/conversations/{$c->id}/templates", ['templateId' => $t['id'], 'values' => $values($code)]);
+        $before = count($this->meta->messages());
+        $send(str_repeat('A', 21))->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'values');
+        $this->assertCount($before, $this->meta->messages(), 'cupom acima do limite do botão não vai para a Meta');
+        $send('BLACK10')->assertOk();
+        $components = collect(collect($this->meta->messages())->where('type', 'template')->last()['template']['components']);
+        $this->assertSame([['type' => 'text', 'text' => 'Black November']], $components->firstWhere('type', 'header')['parameters']);
+        $copy = $components->firstWhere('sub_type', 'copy_code');
+        $this->assertSame(['0', [['type' => 'coupon_code', 'coupon_code' => 'BLACK10']]], [$copy['index'], $copy['parameters']]);
+        $this->assertStringContainsString('*BLACK10*', (string) SupportMessage::admin()->where('conversationId', $c->id)->where('templateName', 'orvya_campanha_cupom')->value('body'), 'o cupom aparece no histórico');
     }
 
     public function test_botao_falar_com_a_equipe_e_encerramento_com_a_lista_de_notas(): void
