@@ -103,6 +103,7 @@ export const ICONS = {
   info: 'info',
   ink_eraser: 'ink_eraser',
   ink_highlighter: 'ink_highlighter',
+  ink_pen: 'ink_pen',
   key: 'key',
   keyboard_arrow_down: 'keyboard_arrow_down',
   keyboard_arrow_up: 'keyboard_arrow_up',

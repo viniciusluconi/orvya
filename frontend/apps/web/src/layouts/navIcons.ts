@@ -19,7 +19,7 @@ export const APP_NAV_ICONS = {
   publications: 'inbox',
   reports: 'analytics',
   settings: 'settings',
-  signatures: 'signature',
+  signatures: 'ink_pen',
 } as const satisfies Record<string, IconName>;
 
 /**
