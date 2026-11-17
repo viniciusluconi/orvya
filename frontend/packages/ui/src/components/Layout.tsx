@@ -438,7 +438,7 @@ export function PageHeader({
         {back}
         {/* No celular o avatar e as ações dividem a primeira linha e o nome e os dados ocupam a largura toda abaixo
             (sem o menu ⋮ sozinho numa linha); a partir de 768px o resumo volta a ser uma linha só. */}
-        <section aria-label="Resumo" className="flex flex-wrap items-start gap-4 rounded-lg bg-card p-4 text-card-foreground ring-1 ring-ink-neutral/10 md:gap-5 md:p-6">
+        <section aria-label="Resumo" data-slot="page-header-summary" className="flex flex-wrap items-start gap-4 rounded-lg bg-card p-4 text-card-foreground ring-1 ring-ink-neutral/10 md:gap-5 md:p-6">
           {media}
           <div className="min-w-0 flex-1 basis-64 max-md:order-last max-md:basis-full">
             <div className="flex flex-wrap items-center gap-2">{heading}{badges}</div>

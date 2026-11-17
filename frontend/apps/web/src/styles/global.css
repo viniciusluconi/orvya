@@ -276,9 +276,11 @@
   background: var(--primary-action); color: var(--primary-foreground);
 }
 
-/* O foco usa contorno encostado no controle, sem os rings baseados em box-shadow. */
+/* O foco usa contorno encostado no controle, sem os rings baseados em box-shadow. A moldura dos cards e do resumo do
+   cabeçalho também é um ring (`ring-1`) e não sai quando o foco está num botão ou campo de dentro, como "Mais detalhes"
+   (o `:where` mantém a especificidade da regra). */
 :focus,
-:focus-within {
+:focus-within:not(:where([data-slot='card'], [data-slot='page-header-summary'])) {
   box-shadow: none;
   outline-offset: 0;
 }
