@@ -1,5 +1,31 @@
 # Histórico de versões
 
+## [1.2.12] — 17/11/2026
+
+### Notas da revisão
+
+A versão 1.2.12 traz para a página Notificações a mesma lista do painel do sino. As notificações ficam agrupadas em Hoje, Ontem e Anteriores, com a hora ao lado do título, a bolinha para marcar como lida ou não lida e o ponto de exclamação para importante. O que é marcado continua no lugar até trocar de aba, de filtro ou de página, e a caixa de seleção das ações em lote fica antes do ícone.
+
+Saem os botões flutuantes de ir ao topo e ao final. O botão de remover das etiquetas fica inteiro dentro delas, sem corte no contorno de foco. A moldura dos cards e do resumo do cabeçalho não some mais quando um botão interno recebe foco.
+
+Não há migrações nem configurações novas. Os artigos da central de ajuda já refletem as mudanças.
+
+### Alterações realizadas
+
+- Página Notificações com a mesma lista do painel do sino, agrupada em Hoje, Ontem e Anteriores, com o rótulo do grupo fixo abaixo do cabeçalho durante a rolagem
+- Hora curta ao lado do título das notificações da página, com a data e a hora completas na dica
+- Bolinha para marcar como lida ou não lida e ponto de exclamação para marcar como importante na página Notificações, como no painel do sino
+- Notificações marcadas pela bolinha ou pelo importante na página mantidas no lugar até trocar de aba, de filtro ou de página, com retorno ao estado anterior se a marcação falhar
+- Notificação sem link marcada como lida no lugar ao ser clicada na página Notificações
+- Lista da página mais compacta, com título, vínculo e texto em até duas linhas cada, e caixa de seleção das ações em lote antes do ícone
+- Remoção dos botões flutuantes de ir ao topo e ao final da página
+- Botão de remover das etiquetas em círculo dentro da etiqueta, sem corte no contorno de foco, com espaçamento igual dos dois lados e destaque próprio ao passar o mouse
+- Correção da moldura dos cards e do resumo do cabeçalho, que sumia quando um botão ou campo interno recebia foco
+- Atualização dos artigos da central de ajuda sobre notificações e sobre menu, busca e botão Adicionar, com nova captura do painel do sino
+- Atualização da documentação do design system sem os botões de ir ao topo e ao final
+- Inclusão de testes automatizados da página Notificações
+- Inclusão das notas da versão 1.2.11 no changelog
+
 ## [1.2.11] — 17/11/2026
 
 ### Notas da revisão
