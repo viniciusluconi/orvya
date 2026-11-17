@@ -66,7 +66,8 @@ export interface WhatsAppOverview {
 
 export type TemplateCategory = 'UTILITY' | 'AUTHENTICATION' | 'MARKETING';
 
-export interface TemplateFormButton { type: 'reply' | 'url'; text: string; url?: string }
+/** reply: resposta rápida; url: link fixo (https); copy_code: copia o cupom (só Marketing, texto fixo da Meta). */
+export interface TemplateFormButton { type: 'reply' | 'url' | 'copy_code'; text: string; url?: string }
 
 export interface TemplateForm {
   name: string;
@@ -117,16 +118,18 @@ export interface TemplateCatalog {
 export interface RecommendedTemplate {
   name: string;
   label: string;
-  /** support: a equipe envia; account e marketing: mensagens automáticas (sem a fase 3 no servidor, não vem). */
-  group?: 'support' | 'account' | 'marketing';
+  /** support e campaign: a equipe envia; account e marketing: mensagens automáticas (sem a fase 3 no servidor, não vem). */
+  group?: 'support' | 'account' | 'marketing' | 'campaign';
   groupLabel?: string;
   journey?: string | null;
   category: string;
   categoryLabel?: string;
+  /** Cabeçalho de texto (os de campanha levam o nome da campanha). */
+  header?: string | null;
   body: string;
   footer: string;
   buttons: string[];
-  buttonList?: { type: 'reply' | 'url'; text: string; url?: string }[];
+  buttonList?: { type: 'reply' | 'url' | 'copy_code'; text: string; url?: string }[];
   exists: boolean;
 }
 

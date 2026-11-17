@@ -11,18 +11,23 @@ export type TemplateDrawerMode = 'create' | 'edit' | 'duplicate';
 const FOOTER = 'Suporte Orvya · suporte@orvya.net';
 const CATEGORIES = [
   { value: 'UTILITY', label: 'Utilidade', icon: 'chat_bubble', description: 'Avisos da conta, da assinatura ou do atendimento: começar uma conversa, retomar depois de 24 h, faturas.' },
-  { value: 'MARKETING', label: 'Marketing', icon: 'campaign', description: 'Novidades, dicas e ofertas: só para quem aceitou novidades, com o botão para parar.' },
+  { value: 'MARKETING', label: 'Marketing', icon: 'campaign', description: 'Novidades, dicas e ofertas, com o botão para parar: nunca saem para quem parou, e as jornadas só enviam a quem aceitou novidades.' },
   { value: 'AUTHENTICATION', label: 'Autenticação', icon: 'key', description: 'Código de verificação com o texto padrão da Meta (o Orvya envia códigos por SMS).' },
 ] as const;
 
 /** Nome do modelo como a Meta exige: minúsculas, números e _. */
 const slug = (v: string) => v.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[\s-]+/g, '_').replace(/[^a-z0-9_]/g, '').slice(0, 512);
 
+/** Texto do botão Copiar código: a Meta não deixa mudar. */
+const COPY_CODE_TEXT = 'Copiar código';
+const BUTTON_TYPES = [{ value: 'reply', label: 'Resposta rápida' }, { value: 'url', label: 'Link (https)' }];
+const COPY_CODE_TYPE = { value: 'copy_code', label: 'Copiar código (cupom)' };
+
 /**
  * Criar, duplicar ou editar um modelo. No texto as variáveis aparecem com nome ({{nome}}); ao enviar para a Meta viram
  * {{1}}, {{2}}… e o Orvya lembra qual informação vai em cada uma. Utilidade e Marketing aceitam cabeçalho de texto e
- * até 3 botões (resposta rápida ou link fixo https), e Marketing pede o botão para parar ("Parar promoções");
- * Autenticação usa o texto padrão da Meta.
+ * até 3 botões (resposta rápida, link fixo https e, só no Marketing, um Copiar código com o cupom que a equipe digita
+ * no envio), e Marketing pede o botão para parar ("Parar promoções"); Autenticação usa o texto padrão da Meta.
  */
 export function WhatsAppTemplateDrawer({ mode, source, catalog, onClose, onSaved }: { mode: TemplateDrawerMode; source: WhatsAppTemplateRow | null; catalog: TemplateCatalog; onClose: () => void; onSaved: (row: WhatsAppTemplateRow) => void }) {
   const toast = useToast();
@@ -64,8 +69,10 @@ export function WhatsAppTemplateDrawer({ mode, source, catalog, onClose, onSaved
     });
   };
 
-  // Na ordem da Meta: links primeiro, respostas rápidas depois.
-  const ordered = [...form.buttons.filter((b) => b.type === 'url'), ...form.buttons.filter((b) => b.type === 'reply')];
+  // Na ordem da Meta: links e Copiar código primeiro, respostas rápidas depois.
+  const ordered = [...form.buttons.filter((b) => b.type !== 'reply'), ...form.buttons.filter((b) => b.type === 'reply')];
+  const marketing = form.category === 'MARKETING';
+  const codes = form.buttons.filter((b) => b.type === 'copy_code').length;
   const preview: TemplatePreview = auth
     ? {
       header: null,
@@ -73,7 +80,12 @@ export function WhatsAppTemplateDrawer({ mode, source, catalog, onClose, onSaved
       footer: `Expira em ${form.codeExpirationMinutes || 10} minutos.`,
       buttons: [{ type: 'OTP', text: form.buttonText || 'Copiar código' }],
     }
-    : { header: form.header ? fill(form.header) : null, body: fill(form.body), footer: form.footer || null, buttons: ordered.map((b) => ({ type: b.type === 'reply' ? 'QUICK_REPLY' : 'URL', text: b.text || 'Botão', url: b.url })) };
+    : {
+      header: form.header ? fill(form.header) : null,
+      body: fill(form.body),
+      footer: form.footer || null,
+      buttons: ordered.map((b) => (b.type === 'copy_code' ? { type: 'COPY_CODE', text: COPY_CODE_TEXT } : { type: b.type === 'reply' ? 'QUICK_REPLY' : 'URL', text: b.text || 'Botão', url: b.url })),
+    };
 
   /** As regras da Meta que o servidor confere, mostradas enquanto digita. */
   const bodyHint = (() => {
@@ -86,7 +98,9 @@ export function WhatsAppTemplateDrawer({ mode, source, catalog, onClose, onSaved
     return null;
   })();
   const buttonError = errors.buttons ?? Object.entries(errors).find(([k]) => k.startsWith('buttons.'))?.[1]
-    ?? (form.buttons.filter((b) => b.type === 'url').length > 2 ? 'A Meta aceita no máximo 2 botões de link.' : null);
+    ?? (form.buttons.filter((b) => b.type === 'url').length > 2 ? 'A Meta aceita no máximo 2 botões de link.'
+      : codes && !marketing ? 'O botão Copiar código só existe em modelos de Marketing.'
+        : codes > 1 ? 'A Meta aceita só 1 botão Copiar código por modelo.' : null);
 
   const submit = async () => {
     setSaving(true);
@@ -97,7 +111,7 @@ export function WhatsAppTemplateDrawer({ mode, source, catalog, onClose, onSaved
       header: auth ? '' : form.header,
       body: auth ? '' : form.body,
       footer: auth ? '' : form.footer,
-      buttons: auth ? [] : form.buttons.filter((b) => b.text.trim()).map((b) => ({ type: b.type, text: b.text.trim(), url: b.type === 'url' ? (b.url ?? '').trim() : null })),
+      buttons: auth ? [] : form.buttons.filter((b) => b.type === 'copy_code' || b.text.trim()).map((b) => ({ type: b.type, text: b.type === 'copy_code' ? COPY_CODE_TEXT : b.text.trim(), url: b.type === 'url' ? (b.url ?? '').trim() : null })),
       ...(auth ? { securityRecommendation: !!form.securityRecommendation, codeExpirationMinutes: form.codeExpirationMinutes || 10, buttonText: form.buttonText || 'Copiar código' } : {}),
     };
     try {
@@ -206,11 +220,24 @@ export function WhatsAppTemplateDrawer({ mode, source, catalog, onClose, onSaved
                 // Lista editada no lugar e enviada inteira: a posição identifica o botão enquanto a gaveta está aberta.
                 <div key={i} className="flex flex-wrap items-end gap-2">
                   <Field label="Tipo" htmlFor={`wa-button-type-${i}`} className="w-full sm:w-44">
-                    <Select id={`wa-button-type-${i}`} value={b.type} options={[{ value: 'reply', label: 'Resposta rápida' }, { value: 'url', label: 'Link (https)' }]} onChange={(e) => setButton(i, { type: e.target.value as TemplateFormButton['type'] })} />
+                    <Select
+                      id={`wa-button-type-${i}`}
+                      value={b.type}
+                      options={marketing || b.type === 'copy_code' ? [...BUTTON_TYPES, COPY_CODE_TYPE] : BUTTON_TYPES}
+                      onChange={(e) => {
+                        const type = e.target.value as TemplateFormButton['type'];
+                        // O Copiar código tem o texto da Meta; ao sair dele, o texto volta para a equipe escrever.
+                        setButton(i, type === 'copy_code' ? { type, text: COPY_CODE_TEXT, url: undefined } : { type, text: b.type === 'copy_code' ? '' : b.text });
+                      }}
+                    />
                   </Field>
-                  <Field label="Texto do botão" htmlFor={`wa-button-text-${i}`} className="min-w-40 flex-1">
-                    <TextInput id={`wa-button-text-${i}`} value={b.text} maxLength={25} onChange={(e) => setButton(i, { text: e.target.value })} />
-                  </Field>
+                  {b.type === 'copy_code' ? (
+                    <p className="m-0 min-w-40 flex-1 pb-2 text-xs text-muted-foreground">O botão aparece como "{COPY_CODE_TEXT}" e copia o cupom que a equipe digita em Enviar modelo (até 20 caracteres).</p>
+                  ) : (
+                    <Field label="Texto do botão" htmlFor={`wa-button-text-${i}`} className="min-w-40 flex-1">
+                      <TextInput id={`wa-button-text-${i}`} value={b.text} maxLength={25} onChange={(e) => setButton(i, { text: e.target.value })} />
+                    </Field>
+                  )}
                   {b.type === 'url' && (
                     <Field label="Endereço" htmlFor={`wa-button-url-${i}`} className="w-full">
                       <TextInput id={`wa-button-url-${i}`} value={b.url ?? ''} placeholder="https://orvya.net/ajuda" inputMode="url" onChange={(e) => setButton(i, { url: e.target.value })} />
@@ -223,9 +250,9 @@ export function WhatsAppTemplateDrawer({ mode, source, catalog, onClose, onSaved
               <Button size="sm" variant="outline" className="self-start" disabled={form.buttons.length >= 3} onClick={() => set({ buttons: [...form.buttons, { type: 'reply', text: '' }] })}><Icon name="add" aria-hidden />Adicionar botão</Button>
             </div>
             <p className="m-0 text-xs text-muted-foreground">
-              {form.category === 'MARKETING'
-                ? 'Marketing só sai nas mensagens automáticas, para quem aceitou novidades, e precisa de um botão de resposta para parar (ex.: Parar promoções). A Meta cobra cada mensagem.'
-                : 'Utilidade é para avisos sobre o atendimento, a conta ou a assinatura. Texto promocional faz a Meta classificar como Marketing.'}
+              {marketing
+                ? 'Marketing aparece em Enviar modelo, menos para quem pediu para parar, e as jornadas só o enviam a quem aceitou novidades. Precisa de um botão de resposta para parar (ex.: Parar promoções) e pode ter um Copiar código com o cupom. A Meta cobra cada mensagem.'
+                : 'Utilidade é para avisos sobre o atendimento, a conta ou a assinatura. Oferta, desconto ou cupom no texto fazem a Meta classificar como Marketing.'}
             </p>
           </>
         )}

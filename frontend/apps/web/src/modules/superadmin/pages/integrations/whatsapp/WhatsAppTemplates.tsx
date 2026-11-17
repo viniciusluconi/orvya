@@ -14,8 +14,8 @@ const GROUPS: Record<Exclude<View, 'all'>, string[]> = { approved: ['APPROVED'],
 
 /**
  * Modelos de mensagem da conta, sincronizados com a Meta: filtro por situação, busca, prévia, editar, duplicar e
- * excluir. O Atendimento usa só os de Utilidade aprovados (começar conversa e retomar depois de 24 h). A Meta avisa
- * pelo webhook quando aprova, recusa, pausa ou muda a categoria de um modelo.
+ * excluir. O Atendimento usa os de Utilidade e de Marketing aprovados (começar conversa, retomar depois de 24 h e as
+ * campanhas). A Meta avisa pelo webhook quando aprova, recusa, pausa ou muda a categoria de um modelo.
  */
 export function WhatsAppTemplates({ catalog, configured }: { catalog: TemplateCatalog; configured: boolean }) {
   const perms = useSaPerms();
@@ -79,7 +79,7 @@ export function WhatsAppTemplates({ catalog, configured }: { catalog: TemplateCa
   const missing = catalog.recommended.filter((r) => !r.exists);
   const examples = Object.fromEntries(catalog.variables.map((v) => [v.key, v.example]));
   const fill = (text: string) => text.replace(/\{\{\s*([a-z0-9_]+)\s*\}\}/gi, (m, k: string) => examples[k] ?? m);
-  // Recomendados por grupo, na ordem do servidor (atendimento, conta e cobrança, marketing).
+  // Recomendados por grupo, na ordem do servidor (atendimento, conta e cobrança, marketing, campanhas).
   const groups: { key: string; label: string; items: RecommendedTemplate[] }[] = [];
   for (const r of missing) {
     const key = r.group ?? 'support';
@@ -184,7 +184,7 @@ export function WhatsAppTemplates({ catalog, configured }: { catalog: TemplateCa
             <WaPreview preview={viewing.preview} auth={viewing.category === 'AUTHENTICATION'} />
             <DescriptionList items={[
               ...(viewing.parameters.length ? [['Parâmetros', viewing.parameters.map((p) => p.label).join(', ')] as [string, string]] : []),
-              ['No Atendimento', viewing.sendable ? 'Disponível em Enviar modelo' : viewing.category === 'UTILITY' ? 'Disponível depois de aprovado' : viewing.category === 'MARKETING' ? 'Não: Marketing só sai nas mensagens automáticas' : 'Não (só Utilidade)'],
+              ['No Atendimento', viewing.category === 'AUTHENTICATION' ? 'Não (só Utilidade e Marketing)' : !viewing.sendable ? 'Disponível depois de aprovado' : viewing.category === 'MARKETING' ? 'Disponível em Enviar modelo, menos para quem pediu para parar as ofertas' : 'Disponível em Enviar modelo'],
               ...(viewing.metaId ? [['ID na Meta', viewing.metaId] as [string, string]] : []),
               ['Atualizado', viewing.updatedAt ? dateTime(viewing.updatedAt) : '—'],
             ]} />
@@ -207,7 +207,7 @@ export function WhatsAppTemplates({ catalog, configured }: { catalog: TemplateCa
         )}
       >
         <div className="flex flex-col gap-6">
-          <p className="m-0 text-sm text-muted-foreground">Os textos abaixo vão para a análise da Meta em português. Escolha quais enviar: os do Atendimento aparecem em Enviar modelo; os das mensagens automáticas são usados pelas jornadas em Atendimento › Mensagens automáticas. Os de Marketing só saem para quem aceitou novidades, e a Meta cobra cada mensagem.</p>
+          <p className="m-0 text-sm text-muted-foreground">Os textos abaixo vão para a análise da Meta em português. Escolha quais enviar: os do Atendimento aparecem em Enviar modelo; os das mensagens automáticas são usados pelas jornadas em Atendimento › Mensagens automáticas. Os de Marketing também aparecem em Enviar modelo, menos para quem pediu para parar, e as jornadas só os enviam para quem aceitou novidades. A Meta cobra cada mensagem.</p>
           {groups.map((g) => (
             <section key={g.key} aria-label={g.label} className="flex flex-col gap-4">
               <h3 className="m-0 text-sm font-semibold">{g.label}</h3>
@@ -217,7 +217,7 @@ export function WhatsAppTemplates({ catalog, configured }: { catalog: TemplateCa
                     <Checkbox label={`${r.label} · ${r.name}`} checked={picked.includes(r.name)} onCheckedChange={(on) => toggle(r.name, on === true)} />
                     <Badge tone={r.category === 'MARKETING' ? 'warning' : 'neutral'}>{r.categoryLabel ?? (r.category === 'MARKETING' ? 'Marketing' : 'Utilidade')}</Badge>
                   </div>
-                  <WaPreview compact preview={{ header: null, body: fill(r.body), footer: r.footer, buttons: (r.buttonList ?? r.buttons.map((text) => ({ type: 'reply' as const, text }))).map((b) => ({ type: b.type === 'url' ? 'URL' : 'QUICK_REPLY', text: b.text })) }} />
+                  <WaPreview compact preview={{ header: r.header ? fill(r.header) : null, body: fill(r.body), footer: r.footer, buttons: (r.buttonList ?? r.buttons.map((text) => ({ type: 'reply' as const, text }))).map((b) => ({ type: b.type === 'url' ? 'URL' : b.type === 'copy_code' ? 'COPY_CODE' : 'QUICK_REPLY', text: b.text })) }} />
                 </div>
               ))}
             </section>

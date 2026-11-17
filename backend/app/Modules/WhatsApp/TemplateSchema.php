@@ -21,6 +21,12 @@ final class TemplateSchema
         'valor' => ['label' => 'Valor da fatura', 'example' => 'R$ 189,90'],
         'vencimento' => ['label' => 'Vencimento da fatura', 'example' => '20/11/2026'],
         'data' => ['label' => 'Data (fim do teste ou suspensão)', 'example' => '25/11/2026'],
+        // Campanhas (modelos de Marketing que a equipe envia): digitadas em Enviar modelo a cada campanha.
+        'campanha' => ['label' => 'Nome da campanha', 'example' => 'Black November'],
+        'oferta' => ['label' => 'Oferta da campanha', 'example' => '50% OFF no anual e 20% no mensal'],
+        'preco' => ['label' => 'Preço a partir de', 'example' => 'R$ 59,50/mês'],
+        'prazo' => ['label' => 'Fim da oferta', 'example' => '30/11'],
+        'cupom' => ['label' => 'Código do cupom', 'example' => 'BLACK10'],
         'codigo' => ['label' => 'Código de verificação', 'example' => '483920'],
     ];
 
@@ -103,7 +109,7 @@ final class TemplateSchema
                         default => null,
                     };
                     if ($kind) {
-                        $params[] = ['key' => "button.{$i}", 'component' => 'button', 'name' => (string) $i, 'index' => $i, 'kind' => $kind, 'label' => 'Botão "'.($b['text'] ?? ($kind === 'copy_code' ? 'Copiar código' : 'Link')).'"', 'url' => (string) ($b['url'] ?? '')];
+                        $params[] = ['key' => "button.{$i}", 'component' => 'button', 'name' => (string) $i, 'index' => $i, 'kind' => $kind, 'label' => 'Botão "'.($kind === 'copy_code' ? TemplateBuilder::COPY_CODE_TEXT : ($b['text'] ?? 'Link')).'"', 'url' => (string) ($b['url'] ?? '')];
                     }
                 }
             }
@@ -128,8 +134,14 @@ final class TemplateSchema
 
                 continue;
             }
-            if ($t->category === 'AUTHENTICATION' || ($p['kind'] ?? null) === 'copy_code') {
+            if ($t->category === 'AUTHENTICATION') {
                 $map[$p['key']] = 'codigo';
+
+                continue;
+            }
+            // Fora da autenticação, o botão Copiar código leva o cupom da campanha.
+            if (($p['kind'] ?? null) === 'copy_code') {
+                $map[$p['key']] = 'cupom';
 
                 continue;
             }
@@ -149,7 +161,9 @@ final class TemplateSchema
                 (bool) preg_match('/(escritorio|empresa|conta)$/', $before) => 'escritorio',
                 (bool) preg_match('/plano$/', $before) => 'plano',
                 (bool) preg_match('/(equipe|atendente|por)$/', $before) => 'remetente',
-                (bool) preg_match('/\b(codigo|code|token|otp)\b[^.!?]{0,60}$/', $before) => 'codigo',
+                (bool) preg_match('/\b(cupom|cupons|coupon)\b[^.!?]{0,60}$/', $before) => 'cupom',
+                // No Marketing, "código" é o do cupom (o de verificação só sai em Autenticação e fica mascarado).
+                (bool) preg_match('/\b(codigo|code|token|otp)\b[^.!?]{0,60}$/', $before) => $t->category === 'MARKETING' ? 'cupom' : 'codigo',
                 default => null,
             };
             if ($var) {
@@ -180,7 +194,7 @@ final class TemplateSchema
             $value = self::clean($values[$p['key']] ?? null, $p['component'] === 'button' ? 2000 : 500);
             if ($p['component'] === 'button') {
                 $buttons[] = ($p['kind'] ?? 'url') === 'copy_code' && $t->category !== 'AUTHENTICATION'
-                    ? ['type' => 'button', 'sub_type' => 'copy_code', 'index' => (string) $p['index'], 'parameters' => [['type' => 'coupon_code', 'coupon_code' => mb_substr($value, 0, 20)]]]
+                    ? ['type' => 'button', 'sub_type' => 'copy_code', 'index' => (string) $p['index'], 'parameters' => [['type' => 'coupon_code', 'coupon_code' => mb_substr($value, 0, TemplateBuilder::COUPON_MAX)]]]
                     : ['type' => 'button', 'sub_type' => 'url', 'index' => (string) $p['index'], 'parameters' => [['type' => 'text', 'text' => $value]]];
 
                 continue;
@@ -257,7 +271,9 @@ final class TemplateSchema
         $buttons = [];
         foreach ((array) (self::component($t, 'BUTTONS')['buttons'] ?? []) as $b) {
             if (is_array($b)) {
-                $buttons[] = ['type' => strtoupper((string) ($b['type'] ?? '')), 'text' => (string) ($b['text'] ?? '')] + (isset($b['url']) && is_string($b['url']) ? ['url' => $b['url']] : []);
+                $type = strtoupper((string) ($b['type'] ?? ''));
+                // A Meta guarda o Copiar código com o texto em inglês; o WhatsApp mostra "Copiar código".
+                $buttons[] = ['type' => $type, 'text' => $type === 'COPY_CODE' ? TemplateBuilder::COPY_CODE_TEXT : (string) ($b['text'] ?? '')] + (isset($b['url']) && is_string($b['url']) ? ['url' => $b['url']] : []);
             }
         }
         $body = (string) (self::component($t, 'BODY')['text'] ?? '');

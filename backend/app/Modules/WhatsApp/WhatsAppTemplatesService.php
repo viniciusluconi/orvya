@@ -12,21 +12,30 @@ use Throwable;
 /**
  * Modelos de mensagem da conta WhatsApp Business (porte do ODSign): sincronização com a Meta (de hora em hora e pelos
  * eventos do webhook), criação, edição, duplicação, exclusão (na Meta, sem desfazer) e os modelos recomendados: os do
- * atendimento (a equipe envia) e os das mensagens automáticas (Super Admin › Atendimento › Mensagens automáticas). Os
- * de Marketing só saem para quem aceitou novidades (OutreachConsent) e sempre com o botão para parar.
+ * atendimento e os de campanha (a equipe envia) e os das mensagens automáticas (Super Admin › Atendimento › Mensagens
+ * automáticas). Os
+ * de Marketing levam sempre o botão para parar: as jornadas só os enviam para quem aceitou novidades (OutreachConsent),
+ * e a equipe, em Enviar modelo, não os envia para quem pediu para parar.
  */
 class WhatsAppTemplatesService
 {
     /** Rodapé dos avisos automáticos (sem variável, até 60 caracteres). */
     public const FOOTER_NOTICES = 'Responda PARAR para não receber estes avisos.';
 
+    /** Rodapé dos modelos de campanha (sem variável, até 60 caracteres). */
+    public const FOOTER_CAMPAIGNS = 'Ofertas do Orvya · condições em orvya.net/planos';
+
+    /** Planos e preços no site: mostra a campanha vigente para quem ainda não tem conta e para quem já tem. */
+    private const SITE_PLANS = 'https://orvya.net/planos';
+
     /**
      * Modelos recomendados (pt_BR, com a marca *Orvya*): os do atendimento (a equipe envia para começar ou retomar a
-     * conversa) e os das mensagens automáticas, um por jornada (OutreachJourneys). Os textos passam pela aprovação do
-     * responsável antes de irem para a análise da Meta (Integrações › WhatsApp › Modelos › Recomendados). Nos links,
-     * `{app}` vira o endereço do aplicativo na criação.
+     * conversa), os das mensagens automáticas, um por jornada (OutreachJourneys), e os de campanha, que a equipe envia
+     * em qualquer campanha trocando só os valores (campanha, oferta, preço, prazo e cupom). Os textos passam pela
+     * aprovação do responsável antes de irem para a análise da Meta (Integrações › WhatsApp › Modelos › Recomendados);
+     * os de campanha foram aprovados em 17/11/2026. Nos links, `{app}` vira o endereço do aplicativo na criação.
      *
-     * @var array<string, array{label: string, group: string, journey?: string, category: string, body: string, footer: string, buttons: list<array{type: string, text: string, url?: string}>}>
+     * @var array<string, array{label: string, group: string, journey?: string, category: string, header?: string, body: string, footer: string, buttons: list<array{type: string, text: string, url?: string}>}>
      */
     public const RECOMMENDED = [
         'orvya_retomar_atendimento' => [
@@ -141,9 +150,73 @@ class WhatsAppTemplatesService
             'footer' => 'Novidades do Orvya',
             'buttons' => [['type' => 'url', 'text' => 'Ver os planos', 'url' => '{app}/app/plan'], ['type' => 'reply', 'text' => 'Quero saber mais'], ['type' => 'reply', 'text' => 'Parar promoções']],
         ],
+        // Campanhas: a equipe envia em Enviar modelo e digita a campanha, a oferta, o preço e o prazo (e o cupom).
+        'orvya_campanha_abertura' => [
+            'label' => 'Campanha: abertura',
+            'group' => 'campaign',
+            'category' => 'MARKETING',
+            'header' => '{{campanha}} no Orvya',
+            'body' => "🔥 Começou, {{nome}}!\n\nChegou a hora de organizar processos, prazos, publicações e o financeiro do escritório pagando menos.\n\n*Agora com {{oferta}}, a partir de {{preco}}!* 💙\n\nMas não deixe para depois: as condições especiais valem só até {{prazo}}, e depois os preços voltam ao normal.",
+            'footer' => self::FOOTER_CAMPAIGNS,
+            'buttons' => [['type' => 'url', 'text' => 'Garantir meu desconto', 'url' => self::SITE_PLANS], ['type' => 'reply', 'text' => 'Falar com a equipe'], ['type' => 'reply', 'text' => 'Parar promoções']],
+        ],
+        'orvya_campanha_plano' => [
+            'label' => 'Campanha: plano em destaque',
+            'group' => 'campaign',
+            'category' => 'MARKETING',
+            'header' => '{{campanha}} no Orvya',
+            'body' => "👀 Já viu tudo o que o plano *{{plano}}* faz pelo seu escritório?\n\n✅ Processos monitorados, com andamentos automáticos\n✅ Publicações do DJEN pelos nomes e OABs do escritório\n✅ Prazos e tarefas com responsável\n✅ Financeiro e honorários organizados\n🎁 Portal do cliente incluso!\n\n*E nesta campanha, você garante tudo isso a partir de {{preco}} no plano anual.*",
+            'footer' => self::FOOTER_CAMPAIGNS,
+            'buttons' => [['type' => 'url', 'text' => 'Aproveitar a oferta', 'url' => self::SITE_PLANS], ['type' => 'reply', 'text' => 'Falar com a equipe'], ['type' => 'reply', 'text' => 'Parar promoções']],
+        ],
+        'orvya_campanha_teste' => [
+            'label' => 'Campanha: quem está no teste grátis',
+            'group' => 'campaign',
+            'category' => 'MARKETING',
+            'header' => '{{campanha}} no Orvya',
+            'body' => "🚀 Olá, {{nome}}! Está gostando de testar o Orvya no escritório {{escritorio}}?\n\nNesta campanha, dá para continuar com tudo o que você já configurou pagando menos: *{{oferta}}, a partir de {{preco}}.*\n\nProcessos, prazos e publicações seguem do jeito que estão, sem recomeçar nada.\n\nÉ só escolher o plano até {{prazo}} em Plano e assinatura.",
+            'footer' => self::FOOTER_CAMPAIGNS,
+            'buttons' => [['type' => 'url', 'text' => 'Escolher meu plano', 'url' => '{app}/app/plan'], ['type' => 'reply', 'text' => 'Falar com a equipe'], ['type' => 'reply', 'text' => 'Parar promoções']],
+        ],
+        'orvya_campanha_anual' => [
+            'label' => 'Campanha: do mensal para o anual',
+            'group' => 'campaign',
+            'category' => 'MARKETING',
+            'header' => '{{campanha}} no Orvya',
+            'body' => "💡 Olá, {{nome}}! Que tal pagar menos pelo mesmo Orvya?\n\nHoje o escritório {{escritorio}} usa o plano *{{plano}}* no ciclo mensal. Nesta campanha, o mesmo plano no anual sai por *{{preco}}*:\n\n✅ Os mesmos recursos e limites de hoje\n✅ Um pagamento por ano, sem reajuste no meio do caminho\n✅ PIX, boleto ou cartão\n\nA condição vale até {{prazo}}, e a troca é feita em Plano e assinatura.",
+            'footer' => self::FOOTER_CAMPAIGNS,
+            'buttons' => [['type' => 'url', 'text' => 'Ver o plano anual', 'url' => '{app}/app/plan?cycle=YEARLY'], ['type' => 'reply', 'text' => 'Falar com a equipe'], ['type' => 'reply', 'text' => 'Parar promoções']],
+        ],
+        'orvya_campanha_volta' => [
+            'label' => 'Campanha: volte para o Orvya',
+            'group' => 'campaign',
+            'category' => 'MARKETING',
+            'header' => '{{campanha}} no Orvya',
+            'body' => "👋 Olá, {{nome}}! Os dados do escritório {{escritorio}} continuam guardados no Orvya.\n\nE esta campanha é um ótimo momento para voltar: *{{oferta}}, a partir de {{preco}}.*\n\nÉ só escolher o plano para retomar processos, prazos e publicações de onde parou.\n\nCondição válida até {{prazo}}. Estamos esperando por você!",
+            'footer' => self::FOOTER_CAMPAIGNS,
+            'buttons' => [['type' => 'url', 'text' => 'Voltar para o Orvya', 'url' => '{app}/app/plan'], ['type' => 'reply', 'text' => 'Falar com a equipe'], ['type' => 'reply', 'text' => 'Parar promoções']],
+        ],
+        'orvya_campanha_cupom' => [
+            'label' => 'Campanha: cupom de desconto',
+            'group' => 'campaign',
+            'category' => 'MARKETING',
+            'header' => '{{campanha}}: cupom para você',
+            'body' => "🎟️ Olá, {{nome}}! Separamos um cupom especial para o escritório {{escritorio}}.\n\nUse o código *{{cupom}}* na contratação e garanta *{{oferta}}*.\n\nÉ simples: copie o código no botão abaixo, escolha o plano, toque em \"Tem um cupom de desconto?\" e cole. O desconto vale enquanto o plano e o ciclo forem mantidos.\n\n⏳ Válido até {{prazo}}. Não deixe para a última hora!",
+            'footer' => self::FOOTER_CAMPAIGNS,
+            'buttons' => [['type' => 'copy_code', 'text' => TemplateBuilder::COPY_CODE_TEXT], ['type' => 'url', 'text' => 'Usar meu cupom', 'url' => '{app}/app/plan'], ['type' => 'reply', 'text' => 'Parar promoções']],
+        ],
+        'orvya_campanha_ultimos_dias' => [
+            'label' => 'Campanha: últimos dias',
+            'group' => 'campaign',
+            'category' => 'MARKETING',
+            'header' => 'Últimos dias: {{campanha}}',
+            'body' => "⏰ Está acabando, {{nome}}!\n\nAs condições especiais vão só até *{{prazo}}*. Depois disso, os planos do Orvya voltam ao preço normal.\n\n*Ainda dá tempo de garantir {{oferta}}, a partir de {{preco}}.* 🏃\n\nA contratação leva poucos minutos, por PIX, boleto ou cartão.",
+            'footer' => self::FOOTER_CAMPAIGNS,
+            'buttons' => [['type' => 'url', 'text' => 'Garantir antes do fim', 'url' => self::SITE_PLANS], ['type' => 'reply', 'text' => 'Falar com a equipe'], ['type' => 'reply', 'text' => 'Parar promoções']],
+        ],
     ];
 
-    public const RECOMMENDED_GROUPS = ['support' => 'Atendimento (a equipe envia)', 'account' => 'Mensagens automáticas: conta e cobrança', 'marketing' => 'Mensagens automáticas: relacionamento e marketing'];
+    public const RECOMMENDED_GROUPS = ['support' => 'Atendimento (a equipe envia)', 'account' => 'Mensagens automáticas: conta e cobrança', 'marketing' => 'Mensagens automáticas: relacionamento e marketing', 'campaign' => 'Campanhas e ofertas (a equipe envia)'];
 
     /**
      * Botões do recomendado com o endereço do aplicativo no lugar de `{app}`. Sem endereço https (desenvolvimento e
@@ -202,7 +275,7 @@ class WhatsAppTemplatesService
             'form' => $form,
             'editable' => $form !== null && in_array($t->status, ['APPROVED', 'REJECTED', 'PAUSED'], true),
             'deletable' => $t->status !== 'DISABLED',
-            'sendable' => $t->status === 'APPROVED' && $t->category === 'UTILITY',
+            'sendable' => $t->status === 'APPROVED' && in_array($t->category, WhatsAppChannel::TEAM_CATEGORIES, true),
             'updatedAt' => $t->syncedAt ?? $t->updatedAt,
         ];
     }
@@ -219,7 +292,7 @@ class WhatsAppTemplatesService
             'variables' => array_values(array_map(static fn ($k, $v) => ['key' => $k] + $v, array_keys(TemplateSchema::VARIABLES), TemplateSchema::VARIABLES)),
             'recommended' => array_values(array_map(static fn ($name, $r) => [
                 'name' => $name, 'label' => $r['label'], 'group' => $r['group'], 'groupLabel' => self::RECOMMENDED_GROUPS[$r['group']], 'journey' => $r['journey'] ?? null,
-                'category' => $r['category'], 'categoryLabel' => TemplateSchema::CATEGORY_LABELS[$r['category']], 'body' => $r['body'], 'footer' => $r['footer'],
+                'category' => $r['category'], 'categoryLabel' => TemplateSchema::CATEGORY_LABELS[$r['category']], 'header' => $r['header'] ?? null, 'body' => $r['body'], 'footer' => $r['footer'],
                 // `buttons` fica como a lista de textos (telas anteriores); `buttonList` traz o tipo e o link.
                 'buttons' => array_column(self::recommendedButtons($r['buttons']), 'text'), 'buttonList' => self::recommendedButtons($r['buttons']),
                 'exists' => in_array($name, $existing, true),
@@ -384,7 +457,7 @@ class WhatsAppTemplatesService
                 continue;
             }
             try {
-                $this->create(['name' => $name, 'language' => 'pt_BR', 'category' => $r['category'], 'body' => $r['body'], 'footer' => $r['footer'], 'buttons' => self::recommendedButtons($r['buttons'])], $by);
+                $this->create(['name' => $name, 'language' => 'pt_BR', 'category' => $r['category'], 'header' => $r['header'] ?? '', 'body' => $r['body'], 'footer' => $r['footer'], 'buttons' => self::recommendedButtons($r['buttons'])], $by);
                 $created[] = $name;
             } catch (Throwable $e) {
                 $errors[] = $name.': '.$e->getMessage();

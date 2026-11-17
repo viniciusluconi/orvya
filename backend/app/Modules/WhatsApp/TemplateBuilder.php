@@ -10,9 +10,10 @@ use App\Modules\Support\Outreach\OutreachJourneys;
  * formulário do painel (porte do ODSign).
  *
  * - Utilidade e Marketing: cabeçalho de texto opcional (até 1 variável), corpo (até 20 variáveis), rodapé opcional e
- *   até 3 botões (resposta rápida ou link fixo em https). No editor as variáveis têm nome ({{nome}}); na Meta viram
- *   parâmetros numerados ({{1}}, {{2}}…), e a correspondência fica guardada no modelo (coluna `variables`). Marketing
- *   pede um botão de resposta para a pessoa parar de receber ("Parar promoções") e só sai para quem aceitou novidades.
+ *   até 3 botões (resposta rápida, link fixo em https e, só no Marketing, um Copiar código com o cupom). No editor as
+ *   variáveis têm nome ({{nome}}); na Meta viram parâmetros numerados ({{1}}, {{2}}…), e a correspondência fica
+ *   guardada no modelo (coluna `variables`; o Copiar código fica como `button.<índice>` => cupom). Marketing pede um
+ *   botão de resposta para a pessoa parar de receber ("Parar promoções").
  * - Autenticação: texto padrão da Meta ("{{1}} é seu código de verificação."), aviso de segurança opcional, validade
  *   do código no rodapé e o botão "Copiar código". Os códigos do Orvya continuam pelo SMS+: o modelo só é criado.
  */
@@ -23,8 +24,14 @@ final class TemplateBuilder
     /** Categorias que o painel cria. */
     public const CATEGORIES = ['UTILITY', 'MARKETING', 'AUTHENTICATION'];
 
-    /** reply: resposta rápida; url: link fixo (https). */
-    public const BUTTON_TYPES = ['reply', 'url'];
+    /** reply: resposta rápida; url: link fixo (https); copy_code: copia o cupom (só Marketing, um por modelo). */
+    public const BUTTON_TYPES = ['reply', 'url', 'copy_code'];
+
+    /** Texto do Copiar código: a Meta não deixa mudar, e o WhatsApp mostra assim em português. */
+    public const COPY_CODE_TEXT = 'Copiar código';
+
+    /** Tamanho máximo do cupom no Copiar código (limite da Meta). */
+    public const COUPON_MAX = 20;
 
     public const CODE_TTL_MINUTES = 10;
 
@@ -45,10 +52,15 @@ final class TemplateBuilder
         }
         $buttons = self::buttons($data);
         $urls = array_filter($buttons, static fn ($b) => $b['type'] === 'url');
+        $codes = array_filter($buttons, static fn ($b) => $b['type'] === 'copy_code');
         if (count($buttons) > 3) {
             $errors['buttons'] = 'Use no máximo 3 botões: com mais, o WhatsApp esconde parte deles.';
         } elseif (count($urls) > 2) {
             $errors['buttons'] = 'A Meta aceita no máximo 2 botões de link.';
+        } elseif ($codes && ($data['category'] ?? '') !== 'MARKETING') {
+            $errors['buttons'] = 'O botão Copiar código só existe em modelos de Marketing.';
+        } elseif (count($codes) > 1) {
+            $errors['buttons'] = 'A Meta aceita só 1 botão Copiar código por modelo.';
         } elseif (count(array_unique(array_map(static fn ($b) => mb_strtolower($b['text']), $buttons))) < count($buttons)) {
             $errors['buttons'] = 'Cada botão precisa de um texto diferente.';
         } else {
@@ -154,7 +166,14 @@ final class TemplateBuilder
             $components[] = ['type' => 'FOOTER', 'text' => $footer];
         }
         $buttons = [];
-        foreach (self::buttons($data) as $b) {
+        foreach (self::buttons($data) as $i => $b) {
+            if ($b['type'] === 'copy_code') {
+                // O exemplo vai para a análise da Meta; no envio, o cupom digitado pela equipe.
+                $buttons[] = ['type' => 'COPY_CODE', 'example' => self::example('cupom')];
+                $variables["button.{$i}"] = 'cupom';
+
+                continue;
+            }
             $buttons[] = $b['type'] === 'reply' ? ['type' => 'QUICK_REPLY', 'text' => $b['text']] : ['type' => 'URL', 'text' => $b['text'], 'url' => $b['url']];
         }
         if ($buttons) {
@@ -165,8 +184,8 @@ final class TemplateBuilder
     }
 
     /**
-     * Botões do formulário na ordem da Meta: links primeiro, respostas rápidas depois (a Meta recusa os grupos
-     * misturados).
+     * Botões do formulário na ordem da Meta: links e Copiar código primeiro (na ordem do formulário), respostas rápidas
+     * depois (a Meta recusa os grupos misturados).
      *
      * @param  array<string, mixed>  $data
      * @return list<array{type: string, text: string, url: string}>
@@ -176,7 +195,7 @@ final class TemplateBuilder
         $list = [];
         foreach ((array) ($data['buttons'] ?? []) as $b) {
             $type = is_array($b) ? (string) ($b['type'] ?? '') : '';
-            $text = is_array($b) ? trim((string) ($b['text'] ?? '')) : '';
+            $text = $type === 'copy_code' ? self::COPY_CODE_TEXT : (is_array($b) ? trim((string) ($b['text'] ?? '')) : '');
             if (in_array($type, self::BUTTON_TYPES, true) && $text !== '') {
                 $list[] = ['type' => $type, 'text' => $text, 'url' => $type === 'url' ? trim((string) ($b['url'] ?? '')) : ''];
             }
@@ -247,12 +266,13 @@ final class TemplateBuilder
             $kind = match (true) {
                 $type === 'QUICK_REPLY' => 'reply',
                 $type === 'URL' && ! str_contains($url, '{{') => 'url',
+                $type === 'COPY_CODE' => 'copy_code',
                 default => null,
             };
             if (! $kind) {
                 return null;
             }
-            $buttons[] = ['type' => $kind, 'text' => (string) ($b['text'] ?? ''), 'url' => $kind === 'url' ? $url : ''];
+            $buttons[] = ['type' => $kind, 'text' => $kind === 'copy_code' ? self::COPY_CODE_TEXT : (string) ($b['text'] ?? ''), 'url' => $kind === 'url' ? $url : ''];
         }
         if (count($buttons) > 3) {
             return null;

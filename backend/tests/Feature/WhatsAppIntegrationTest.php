@@ -468,4 +468,60 @@ class WhatsAppIntegrationTest extends TestCase
         $this->assertTrue(collect($recommended->json('recommended'))->every(static fn ($r) => $r['exists']));
         $this->assertTrue(AuditLog::admin()->where('action', 'whatsapp.template.delete')->where('entityId', $synced->id)->exists());
     }
+
+    public function test_copiar_codigo_so_no_marketing_e_leva_o_cupom_da_campanha(): void
+    {
+        $data = ['name' => 'orvya_cupom', 'language' => 'pt_BR', 'category' => 'MARKETING', 'header' => '{{campanha}}: cupom para você', 'body' => 'Olá, {{nome}}! Use o código *{{cupom}}* e garanta {{oferta}} até {{prazo}} no Orvya.', 'buttons' => [['type' => 'reply', 'text' => 'Parar promoções'], ['type' => 'copy_code', 'text' => 'qualquer texto']]];
+        $this->assertSame([], TemplateBuilder::problems($data));
+        $built = TemplateBuilder::build($data);
+        $components = collect($built['payload']['components']);
+        $this->assertSame([['type' => 'COPY_CODE', 'example' => 'BLACK10'], ['type' => 'QUICK_REPLY', 'text' => 'Parar promoções']], $components->firstWhere('type', 'BUTTONS')['buttons'], 'Copiar código antes das respostas rápidas, com o exemplo do cupom');
+        $this->assertSame(['header.1' => 'campanha', 'body.1' => 'nome', 'body.2' => 'cupom', 'body.3' => 'oferta', 'body.4' => 'prazo', 'button.0' => 'cupom'], $built['variables']);
+        $this->assertSame(['Black November'], $components->firstWhere('type', 'HEADER')['example']['header_text']);
+        $this->assertArrayHasKey('buttons', TemplateBuilder::problems(['category' => 'UTILITY'] + $data), 'Copiar código só no Marketing');
+        $this->assertArrayHasKey('buttons', TemplateBuilder::problems(['buttons' => [...$data['buttons'], ['type' => 'copy_code', 'text' => 'Copiar código']]] + $data), 'um só por modelo');
+
+        // Como a Meta devolve (o texto do botão em inglês e sem a correspondência das variáveis): a tela mostra
+        // "Copiar código", o botão pede o cupom e o histórico não mascara o cupom (só o código de verificação).
+        $remote = $components->map(static fn ($c) => $c['type'] === 'BUTTONS' ? ['type' => 'BUTTONS', 'buttons' => [['type' => 'COPY_CODE', 'text' => 'Copy offer code', 'example' => ['BLACK10']], $c['buttons'][1]]] : $c)->all();
+        $t = new WhatsAppTemplate(['name' => 'orvya_cupom', 'language' => 'pt_BR', 'category' => 'MARKETING', 'status' => 'APPROVED', 'components' => $remote]);
+        $this->assertSame('cupom', TemplateSchema::guess($t)['button.0']);
+        $this->assertSame(['copy_code', 'Botão "Copiar código"'], [TemplateSchema::parameters($t)[5]['kind'], TemplateSchema::parameters($t)[5]['label']]);
+        $this->assertSame(['COPY_CODE', 'Copiar código'], [TemplateSchema::preview($t)['buttons'][0]['type'], TemplateSchema::preview($t)['buttons'][0]['text']]);
+        $values = ['header.1' => 'Black November', 'body.1' => 'Maria', 'body.2' => 'BLACK10', 'body.3' => '10% OFF', 'body.4' => '30/11', 'button.0' => 'BLACK10'.str_repeat('X', 30)];
+        $copy = collect(TemplateSchema::components($t, $values))->firstWhere('sub_type', 'copy_code');
+        $this->assertSame(['0', [['type' => 'coupon_code', 'coupon_code' => 'BLACK10'.str_repeat('X', 13)]]], [$copy['index'], $copy['parameters']], 'até 20 caracteres');
+        $this->assertStringContainsString('código *BLACK10*', TemplateSchema::render($t, $values));
+        $this->assertSame([['type' => 'copy_code', 'text' => 'Copiar código', 'url' => ''], ['type' => 'reply', 'text' => 'Parar promoções', 'url' => '']], TemplateBuilder::form($t)['buttons'], 'dá para duplicar e editar pelo painel');
+    }
+
+    public function test_recomendados_de_campanha_com_o_nome_da_campanha_no_cabecalho(): void
+    {
+        WhatsAppMetaFake::configure();
+        config(['orvya.app_url' => 'https://app.orvyadigital.com.br']);
+        $campaign = array_filter(WhatsAppTemplatesService::RECOMMENDED, static fn ($r) => $r['group'] === 'campaign');
+        $this->assertCount(7, $campaign);
+        foreach ($campaign as $name => $r) {
+            $data = ['name' => $name, 'language' => 'pt_BR', 'category' => $r['category'], 'header' => $r['header'], 'body' => $r['body'], 'footer' => $r['footer'], 'buttons' => WhatsAppTemplatesService::recommendedButtons($r['buttons'])];
+            $this->assertSame('MARKETING', $r['category'], 'oferta é Marketing pelas regras da Meta');
+            $this->assertSame([], TemplateBuilder::problems($data), "o recomendado {$name} segue as regras da Meta");
+            $this->assertStringContainsString('{{campanha}}', $r['header']);
+            $this->assertCount(3, $data['buttons'], 'com o endereço https, os 3 botões ficam');
+        }
+
+        $sa = $this->createSuperAdmin();
+        $catalog = $sa['client']->get('/superadmin/integrations/whatsapp/templates')->assertOk()->json();
+        $cupom = collect($catalog['recommended'])->firstWhere('name', 'orvya_campanha_cupom');
+        $this->assertSame(['campaign', 'Campanhas e ofertas (a equipe envia)', '{{campanha}}: cupom para você'], [$cupom['group'], $cupom['groupLabel'], $cupom['header']]);
+        $this->assertSame(['copy_code', 'url', 'reply'], array_column($cupom['buttonList'], 'type'));
+        $this->assertNull(collect($catalog['recommended'])->firstWhere('name', 'orvya_retomar_atendimento')['header']);
+        $this->assertSame(['campanha', 'oferta', 'preco', 'prazo', 'cupom'], array_values(array_intersect(array_column($catalog['variables'], 'key'), ['campanha', 'oferta', 'preco', 'prazo', 'cupom'])));
+
+        $sa['client']->post('/superadmin/integrations/whatsapp/templates/recommended', ['names' => ['orvya_campanha_cupom']])->assertOk()->assertJsonPath('created', ['orvya_campanha_cupom']);
+        $sent = collect($this->meta->calls('POST', '/message_templates'))->last()['data'];
+        $this->assertSame(['MARKETING', ['HEADER', 'BODY', 'FOOTER', 'BUTTONS']], [$sent['category'], array_column($sent['components'], 'type')]);
+        $this->assertSame('{{1}}: cupom para você', $sent['components'][0]['text']);
+        $this->assertSame(['COPY_CODE', 'URL', 'QUICK_REPLY'], array_column($sent['components'][3]['buttons'], 'type'));
+        $this->assertSame('cupom', WhatsAppTemplate::admin()->where('name', 'orvya_campanha_cupom')->firstOrFail()->variables['button.0']);
+    }
 }
