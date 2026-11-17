@@ -115,6 +115,21 @@ Os selos do período ("Anual −50%", "Mensal −20%") comparam com o preço nor
 - **Simulado e sandbox.** No modo simulado, `SimulatedAsaasGateway::payWithCreditCard` recusa os cartões de recusa do sandbox (`5184019740373151`, `4916561358240741`) e aprova os demais, gerando a cobrança do ciclo seguinte como "Simular pagamento".
 - A rota nova não faz parte do inventário do original (`docs/inventario/rotas.json`).
 
+## Ambiente das cobranças e simulação (revisão de 16/11/2026)
+
+Registro: [integração Asaas da plataforma](revisoes/integracao-asaas.md).
+
+- **Registros de outro ambiente.** Os ids `sim_…` só existem no modo simulado, e os demais só com a chave real.
+  - PIX e linha digitável de uma fatura de outro ambiente respondem `409 BILLING_ENVIRONMENT_MISMATCH`, como o cartão. Não há mais um PIX ou uma linha inventados pelo simulado.
+  - A contratação pendente de outro ambiente não é retomada: o checkout responde o mesmo 409 e orienta a desistir e contratar de novo.
+  - Desistir e cancelar (no fim do período ou imediato) seguem só no Orvya para a assinatura e as faturas que não existem na conta atual, sem chamar o Asaas, que responderia 404 e travaria o escritório.
+  - A sincronização da assinatura pelo Super Admin responde 409.
+- **Fatura vencida cancelada.** O `PAYMENT_DELETED` cancela a fatura em aberto, inclusive a vencida e a em análise, e só é obsoleto depois de paga, estornada ou contestada. Antes, a fatura vencida continuava "Vencida" depois do "Cancelar cobrança" do Super Admin, da exclusão no Asaas ou da conciliação, e a régua seguia contando com ela para suspender e cancelar o escritório. A régua só considera faturas vencidas: sem elas, não avança; reativar o escritório continua sendo uma ação do Super Admin.
+- **Linha digitável.** "Alterar vencimento" (Super Admin) descarta a linha guardada, porque o código de barras muda. A próxima consulta busca a linha nova no Asaas.
+- **Simulação no Sandbox.** O Sandbox do Asaas só confirma ou vence uma cobrança (`/sandbox/payment/{id}/confirm` e `overdue`).
+  - "Simular estorno" responde `409 SANDBOX_REFUND_UNSUPPORTED`. Antes, era enviado ao `confirm`.
+  - A tela só oferece "Simular estorno" no modo simulado do Orvya. No Sandbox, o estorno de PIX ou cartão é feito pelo "Estornar".
+
 ## Divergências e decisões
 
 - **Centavos em vez de `Number`** (REV-020, **decisão definitiva**, §16 da revisão funcional; no pro-rata mensal → anual, 46 divergências de ±R$ 0,01 em 43.904 combinações sintéticas, `review/webhooks/prorata_*`, e nenhuma com os preços do seed): o original calcula com ponto flutuante (`Math.round`, `roundHalfEven` com tolerância 1e-9). Aqui o cálculo é exato em inteiros (`Subscription/BillingUtil::proration` e `yearlyUpgradeCharge`). Nos casos de ruído de ponto flutuante o resultado pode diferir em R$ 0,01 do original, a favor do valor matematicamente correto. Exemplo da combinação sintética: troca de mensal de R$ 139,90 para anual de R$ 249,00 com 21 de 28 dias restantes; exato 249 − 139,90 × 21/28 = 144,075 → **144,08** aqui; em ponto flutuante o original chega a `144.07499999999998863` e cobra **144,07**. Outros casos: um percentual de cupom cujo produto em float cai em `x,xx4999…`, ou um empate de pro-rata fora da tolerância. A decisão fica: o original era inconsistente com o seu próprio arredondamento declarado. **Para reverter**, troque o corpo de `yearlyUpgradeCharge` por `round2(newPrice − currentPrice × daysRemaining / daysPeriod)` em float (`Math.round((n + Number.EPSILON) * 100) / 100` do `billing.util.ts`) e o de `proration` pelo `roundHalfEven` de float com tolerância 1e-9; `review/webhooks/prorata_php.php` confere o resultado contra a saída do original (`ts.csv`).
