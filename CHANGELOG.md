@@ -1,5 +1,33 @@
 # Histórico de versões
 
+## [1.2.13] — 17/11/2026
+
+### Notas da revisão
+
+A versão 1.2.13 faz a busca de boas-vindas por OAB monitorar os processos que cadastra, até o limite do plano, com aviso no quadro de acompanhamento quando as vagas acabam. Em Enviar modelo, o atendimento passa a usar modelos de Marketing, bloqueados para quem pediu para parar e com aviso quando falta o aceite de novidades. Também ganha o botão Copiar código e modelos recomendados de campanha.
+
+O ícone de Assinaturas no menu foi trocado.
+
+Não há migrações nem configurações novas. A central de ajuda já explica o novo monitoramento.
+
+### Alterações realizadas
+
+- Monitoramento automático dos processos cadastrados pela busca de boas-vindas por OAB, até o limite do plano, com processo já cadastrado mantendo o estado e CNJ inválido entrando sem monitoramento
+- Quadro de acompanhamento da busca de boas-vindas com os processos monitorados e aviso quando as vagas de monitoramento do plano se esgotam
+- Aviso de conclusão da busca de boas-vindas informando que os processos são monitorados até o limite do plano
+- Modelos de Marketing em Enviar modelo do atendimento, com os de Utilidade listados primeiro e mantidos como escolha inicial
+- Bloqueio dos modelos de Marketing para quem pediu para parar de receber novidades e aviso antes do envio quando falta o aceite de novidades no app
+- Preenchimento único da informação repetida no modelo, como o cupom que aparece no texto e no botão
+- Botão Copiar código nos modelos de Marketing, limitado a um por modelo e preenchido com o cupom digitado no envio, com até 20 caracteres
+- Modelos recomendados de campanha no grupo Campanhas e ofertas: abertura, plano em destaque, teste grátis, do mensal para o anual, volta ao Orvya, cupom de desconto e últimos dias, todos com o nome da campanha no cabeçalho
+- Novos campos de campanha nos modelos: nome da campanha, oferta, preço a partir de, fim da oferta e código do cupom
+- Explicação em português do erro 131050 da Meta, quando a pessoa pediu ao WhatsApp para não receber mensagens de marketing
+- Troca do ícone de Assinaturas no menu
+- Atualização dos artigos da central de ajuda sobre o monitoramento na busca de boas-vindas e o aviso de vagas esgotadas
+- Atualização da documentação do atendimento pelo WhatsApp com Marketing em Enviar modelo e os modelos de campanha, e da documentação do monitoramento
+- Inclusão de testes automatizados do monitoramento na busca de boas-vindas, de Enviar modelo e dos modelos do WhatsApp
+- Inclusão das notas da versão 1.2.12 no changelog
+
 ## [1.2.12] — 17/11/2026
 
 ### Notas da revisão
