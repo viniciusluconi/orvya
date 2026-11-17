@@ -20,9 +20,8 @@ const TABS: Tab[] = ['destinatarios', 'detalhes', 'historico'];
 /** Data e hora como nos selos do app do ODSign: 11/11/2026 | 15:10. */
 const stamp = (iso: string | null) => (iso ? `${date(iso)} | ${time(iso)}` : '');
 
-/** Situação do envelope no topo dos detalhes, como "Aguardando outras pessoas" do app do ODSign. */
+/** Situação do envelope no topo dos detalhes, no mesmo tom do selo da lista; em curso, quem está na vez vem logo abaixo. */
 function headline(e: EnvelopeDetail): { text: string; tone: BadgeTone } {
-  if (inProgress(e.status)) return { text: e.waitingFor === 'me' ? 'É necessário assinar' : 'Aguardando outras pessoas', tone: 'info' };
   return { text: e.statusLabel || STATUS_LABEL[e.status], tone: STATUS_TONE[e.status] ?? 'neutral' };
 }
 
@@ -65,7 +64,6 @@ function RecipientRow({ r, e, links }: { r: EnvelopeRecipient; e: EnvelopeDetail
           <span className="flex flex-wrap items-center gap-1.5">
             <Icon name={r.authMethod ? AUTH_METHOD_ICON[r.authMethod] : 'verified_user'} size="xs" aria-hidden />
             {r.authLabel ?? method?.label}
-            {(r.authMethod === 'document' || r.authMethod === 'selfie') && <OdsignAppLink url={e.appUrl}>Ver documento pessoal no ODSign</OdsignAppLink>}
             {r.authMethod && r.phone && r.channel === 'email' && (r.authMethod === 'sms' || r.authMethod === 'whatsapp') && <span className="text-muted-foreground">· {formatPhone(r.phone)}</span>}
           </span>
         )}
@@ -269,15 +267,15 @@ export default function EnvelopeDetailPage() {
         }
         actions={
           <>
-            {main && <Button variant={main.label === 'Assinar' ? 'default' : 'outline'} icon={<Icon name={main.icon} />} onClick={main.run}>{main.label}</Button>}
-            <RowMenu items={actions.menu(e, { details: true })} label="Mais ações" />
+            {main && <Button variant="outline" icon={<Icon name={main.icon} />} onClick={main.run}>{main.label}</Button>}
+            <RowMenu items={actions.menu(e, { details: true, withPrimary: true })} label="Mais ações" />
           </>
         }
       />
       <div className="flex flex-col gap-4">
         {e.deletedAt && (
           <Banner tone="gray" title="Envelope excluído do Orvya">
-            {`Excluído em ${dateTime(e.deletedAt)}${e.deletedBy?.name ? ` por ${e.deletedBy.name}` : ''}. Ele fica na pasta Excluídos, fora das demais pastas, do contato e do processo, até ser restaurado. Na conta ODSign, o envelope continua como está.`}
+            {`Excluído em ${dateTime(e.deletedAt)}${e.deletedBy?.name ? ` por ${e.deletedBy.name}` : ''}. Ele fica nos Excluídos, fora da lista, do contato e do processo, até ser restaurado. Na conta ODSign, o envelope continua como está.`}
           </Banner>
         )}
         {e.stale && (
@@ -292,14 +290,14 @@ export default function EnvelopeDetailPage() {
         )}
         {e.status === 'voided' && <Banner tone="gray" title="Envelope anulado">{e.voidReason ?? 'Os links de assinatura deixaram de funcionar.'} Para enviar de novo, use Copiar{actions.canDelete(e) ? '; para tirar da lista, Excluir em Mais ações.' : '.'}</Banner>}
         {e.status === 'declined' && <Banner tone="danger" title="Envelope recusado">{declined ? `${declined.name} recusou${declined.declineReason ? `: ${declined.declineReason}` : '.'}` : 'Um destinatário recusou e o envelope foi encerrado.'}</Banner>}
-        {e.status === 'correct' && <Banner tone="warning" title="Envelope em correção">Ninguém assina até as correções serem enviadas pelo app do ODSign. <OdsignAppLink url={e.appUrl}>Continuar a correção</OdsignAppLink></Banner>}
+        {e.status === 'correct' && <Banner tone="warning" title="Envelope em correção">A correção foi aberta na conta ODSign, e ninguém assina até ela ser enviada por lá. Para desistir do envio, use Anular, em Mais ações.</Banner>}
         {e.status === 'created' && !e.deletedAt && (
           <Banner
             tone="info"
             title="Rascunho no ODSign"
             action={actions.canDelete(e) && !e.missing ? <Button size="sm" variant="outline" onClick={() => void actions.remove(e)}>Excluir rascunho</Button> : undefined}
           >
-            O rascunho não saiu para ninguém e não conta no limite mensal. Envie por aqui ou complete no app do ODSign. <OdsignAppLink url={e.appUrl}>Editar no ODSign</OdsignAppLink>
+            O rascunho não saiu para ninguém e não conta no limite mensal. Use Enviar para mandá-lo aos destinatários ou exclua o que não for usar.
           </Banner>
         )}
         {inProgress(e.status) && e.waitingFor && <p className="m-0 text-sm text-muted-foreground">{waitingText(e)} · {e.progress}% concluído</p>}

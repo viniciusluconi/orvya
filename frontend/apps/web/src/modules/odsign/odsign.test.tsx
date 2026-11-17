@@ -4,10 +4,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FeedbackProvider } from '@orvya/ui';
-import { api } from '@/lib/api';
-import type { Availability, EnvelopeItem, OdsignAttempt, OdsignConnection, OdsignPlan, PlanUsage } from './api';
+import { api, ApiError } from '@/lib/api';
+import type { Availability, EnvelopeDetail, EnvelopeItem, OdsignAttempt, OdsignConnection, OdsignPlan, PlanUsage } from './api';
 import EnvelopesPage from './EnvelopesPage';
 import EnvelopeComposePage from './EnvelopeComposePage';
+import EnvelopeDetailPage from './EnvelopeDetailPage';
 import OdsignConnectReturnPage from './OdsignConnectReturnPage';
 import OdsignSettingsPage from './OdsignSettingsPage';
 import { VOID_REASONS } from './labels';
@@ -66,6 +67,26 @@ const envelope = (patch: Partial<EnvelopeItem>): EnvelopeItem => ({
   matterRestricted: false, signedDocumentId: null, expiresAt: null, completedAt: null, updatedAt: '2026-11-12T12:24:00.000Z', ...patch,
 });
 
+/** Detalhes como `GET odsign/envelopes/{id}` devolve, com um destinatário na vez. */
+const detail = (patch: Partial<EnvelopeDetail> = {}): EnvelopeDetail => ({
+  ...envelope({}),
+  message: null, editable: false, signingOrder: false, currentRoutingOrder: 1, sender: { name: 'Ana Prado', email: 'ana@escritorio.com.br' }, folder: null, voidReason: null,
+  reminders: { enabled: false, delayDays: null, frequencyDays: null }, expiration: { enabled: false, afterDays: null, warnDays: null },
+  originalSha256: null, finalSha256: null, hasFinal: false, hasCertificate: false, proofs: { timestamp: null, seal: null, package: false },
+  createdAt: '2026-11-12T12:00:00.000Z', sentAt: '2026-11-12T12:01:00.000Z', voidedAt: null, declinedAt: null,
+  documents: [{ id: 1, name: 'Contrato.pdf', order: 1, pages: 2, size: 120_000 }],
+  recipients: [{
+    id: 1, type: 'signer', typeLabel: 'Assinatura obrigatória', roleName: null, name: 'Erico Henrique', email: 'erico@exemplo.com.br', phone: null, channel: 'email',
+    authMethod: 'selfie', authLabel: 'Selfie com documento', requireTaxId: null, taxId: null, hasAccessCode: false, whatsappAuth: false, smsAuth: false, privateMessage: null,
+    colorIndex: 0, routingOrder: 1, status: 'sent', statusLabel: 'Enviado', current: true, sentAt: '2026-11-12T12:01:00.000Z', deliveredAt: null, signedAt: null,
+    declinedAt: null, declineReason: null, contact: null,
+  }],
+  fields: [], signedDocument: null, autoArchive: true, autoArchiveOverride: null,
+  actions: { send: false, resend: true, void: true, download: false, archive: false, sign: false },
+  appUrl: 'https://app.odsign.com.br/envelopes/01a1cc92-f28f-73b8-8dcc-f15232d31a3f', stale: false, staleReason: null, lastSyncedAt: null,
+  ...patch,
+});
+
 function renderAt(path: string, routes: { path: string; element: ReactNode }[]) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createMemoryRouter([...routes, { path: '/app/odsign/envelopes/:id', element: <p>Detalhes do envelope</p> }], { initialEntries: [path] });
@@ -77,7 +98,10 @@ beforeEach(() => { vi.stubGlobal('BroadcastChannel', FakeChannel); });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); FakeChannel.open = []; state.admin = true; });
 
 describe('ODSign › Envelopes', () => {
-  it('mostra a lista no formato do app do ODSign: estado com quem está na vez e o botão principal de cada situação', async () => {
+  const listQuery = (get: { mock: { calls: unknown[][] } }) =>
+    get.mock.calls.filter(([path]) => path === '/odsign/envelopes').at(-1)?.[1] as Record<string, unknown> | undefined;
+
+  it('mostra todos os envelopes numa lista só, sem pastas: quem está na vez, o botão de cada situação e o menu sem o app do ODSign', async () => {
     const rows = [
       envelope({ id: 'e1', subject: 'Assine: Detalhe do Pedido.pdf', recipientsText: 'Erico Henrique' }),
       envelope({ id: 'e2', subject: 'Assine: Redesim - CNPJ.pdf', status: 'completed', statusLabel: 'Concluído', progress: 100, waitingFor: null, recipientsText: 'Vinicius Luconi' }),
@@ -87,15 +111,25 @@ describe('ODSign › Envelopes', () => {
     ];
     const get = vi.spyOn(api, 'get').mockImplementation(async (path) => {
       if (path === '/odsign/connection') return connection() as never;
-      if (path === '/odsign/envelopes/counts') return { all: 4, action: 1, drafts: 0, progress: 2, completed: 1, expiring: 0, closed: 1 } as never;
+      if (path === '/odsign/envelopes/counts') return { all: 5, action: 1, drafts: 1, progress: 2, completed: 1, expiring: 0, closed: 1, deleted: 0 } as never;
       if (path === '/odsign/envelopes') return { items: rows, nextCursor: null, total: rows.length } as never;
       throw new Error(path);
     });
-    renderAt('/app/odsign', [{ path: '/app/odsign', element: <EnvelopesPage /> }]);
-    expect(await screen.findByRole('heading', { name: 'Todos os envelopes' })).toBeTruthy();
-    const table = await screen.findByRole('table', { name: 'Todos os envelopes' });
+    const router = renderAt('/app/odsign', [{ path: '/app/odsign', element: <EnvelopesPage /> }]);
+    // O título é o do item do menu; a página abre sempre em todos os envelopes, sem o menu de pastas nem recorte de data.
+    expect(await screen.findByRole('heading', { level: 1, name: 'Assinaturas eletrônicas' })).toBeTruthy();
+    const table = await screen.findByRole('table', { name: 'Envelopes' });
+    expect(screen.queryByRole('navigation', { name: 'Pastas de envelopes' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Filtrar' })).toBeTruthy();
+    expect(screen.queryByText(/Última alteração: /)).toBeNull();
+    expect(listQuery(get)).toMatchObject({ folder: 'all', period: 'all', sender: 'all', sort: 'updated', dir: 'desc' });
+    // A ordem padrão aparece no título da coluna.
+    expect(within(table).getByRole('columnheader', { name: /Última alteração/ }).getAttribute('aria-sort')).toBe('descending');
+
     expect(within(table).getByText('Aguardando Erico Henrique')).toBeTruthy();
-    expect(within(table).getByText('É necessário assinar')).toBeTruthy();
+    // Na vez do próprio remetente da conta ODSign, o nome dele, e não o "É necessário assinar" do app de lá.
+    expect(within(table).getByText('Aguardando Ana Prado')).toBeTruthy();
+    expect(within(table).queryByText('É necessário assinar')).toBeNull();
     // Fora de curso, o estado é um selo no tom do status, com o ícone preenchido (Concluído em verde, Rascunho em cinza).
     for (const [label, tone, symbol] of [['Concluído', 'success', 'check_circle'], ['Anulado', 'neutral', 'block'], ['Rascunho', 'neutral', 'edit_document']]) {
       const badge = within(table).getByText(label).closest<HTMLElement>('[data-slot="badge"]');
@@ -103,10 +137,70 @@ describe('ODSign › Envelopes', () => {
       expect(badge?.querySelector(`[data-symbol="${symbol}"]`)?.getAttribute('data-filled'), label).toBe('true');
     }
     expect(within(table).getByText('Para: Vinicius Luconi')).toBeTruthy();
-    for (const label of ['Reenviar', 'Baixar', 'Copiar', 'Assinar']) expect(within(table).getByRole('button', { name: label })).toBeTruthy();
-    const nav = screen.getByRole('navigation', { name: 'Pastas de envelopes' });
-    fireEvent.click(within(nav).getByRole('button', { name: /Concluídos/ }));
-    await waitFor(() => expect(get.mock.calls.some(([path, query]) => path === '/odsign/envelopes' && (query as Record<string, unknown>)?.folder === 'completed')).toBe(true));
+    // Em curso é sempre Reenviar, inclusive na vez do remetente: Assinar levava ao app do ODSign.
+    expect(within(table).getAllByRole('button', { name: 'Reenviar' })).toHaveLength(2);
+    for (const label of ['Baixar', 'Copiar', 'Enviar']) expect(within(table).getByRole('button', { name: label })).toBeTruthy();
+    expect(within(table).queryByRole('button', { name: 'Assinar' })).toBeNull();
+
+    // O menu não repete o botão da linha nem abre o envelope no app do ODSign.
+    fireEvent.click(within(table).getByRole('button', { name: 'Mais ações de Assine: Detalhe do Pedido.pdf' }));
+    for (const name of ['Abrir detalhes', 'Copiar', 'Vincular contato ou processo', 'Histórico', 'Anular', 'Anular e excluir']) expect(await screen.findByRole('menuitem', { name })).toBeTruthy();
+    for (const name of ['Reenviar', 'Abrir no ODSign', 'Corrigir no ODSign']) expect(screen.queryByRole('menuitem', { name }), name).toBeNull();
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+
+    // A situação faz o papel das pastas: escolhida no filtro, com o total de cada uma, vai para o endereço e vira etiqueta.
+    fireEvent.click(screen.getByRole('button', { name: 'Filtrar' }));
+    const panel = await screen.findByRole('dialog', { name: 'Filtros dos envelopes' });
+    for (const name of ['Todas (5)', 'Em curso (2)', 'Expiram em breve (0)', 'Rascunhos (1)', 'Recusados, anulados ou expirados (1)', 'Excluídos (0)']) {
+      expect(await within(panel).findByRole('radio', { name }), name).toBeTruthy();
+    }
+    // Só os filtros que importam: situação, enviados por mim e processo (sem período, estado em várias escolhas ou contato).
+    expect(within(panel).getByRole('checkbox', { name: 'Enviados por mim' })).toBeTruthy();
+    expect(within(panel).getByRole('combobox', { name: 'Filtrar por processo' })).toBeTruthy();
+    expect(within(panel).queryByRole('radiogroup', { name: 'Última alteração' })).toBeNull();
+    expect(within(panel).queryByRole('combobox', { name: 'Filtrar por contato' })).toBeNull();
+    fireEvent.click(within(panel).getByRole('radio', { name: 'Concluídos (1)' }));
+    fireEvent.click(within(panel).getByRole('button', { name: 'Aplicar' }));
+    await waitFor(() => expect(listQuery(get)).toMatchObject({ folder: 'completed', period: 'all' }));
+    expect(router.state.location.search).toBe('?situacao=completed');
+    expect(await screen.findByText('Situação: Concluídos')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Filtrar (1)' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Limpar filtros' }));
+    await waitFor(() => expect(listQuery(get)).toMatchObject({ folder: 'all' }));
+    expect(router.state.location.search).toBe('');
+  });
+
+  it('abre filtrada pelos atalhos da Área de trabalho, também com o endereço antigo das pastas', async () => {
+    const get = vi.spyOn(api, 'get').mockImplementation(async (path) => {
+      if (path === '/odsign/connection') return connection() as never;
+      if (path === '/odsign/envelopes/counts') return { all: 1, action: 0, drafts: 0, progress: 1, completed: 0, expiring: 0, closed: 0 } as never;
+      if (path === '/odsign/envelopes') return { items: [envelope({})], nextCursor: null, total: 1 } as never;
+      throw new Error(path);
+    });
+    const router = renderAt('/app/odsign?pasta=progress', [{ path: '/app/odsign', element: <EnvelopesPage /> }]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Remover Situação: Em curso' }));
+    expect(get.mock.calls.some(([path, query]) => path === '/odsign/envelopes' && (query as Record<string, unknown>)?.folder === 'progress')).toBe(true);
+    await waitFor(() => expect(listQuery(get)).toMatchObject({ folder: 'all' }));
+    expect(router.state.location.search).toBe('');
+  });
+
+  it('o envio do rascunho que falha oferece Copiar, pelo Orvya, no lugar de abrir o ODSign', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (path) => {
+      if (path === '/odsign/connection') return connection() as never;
+      if (path === '/odsign/envelopes/counts') return { all: 1, action: 0, drafts: 1, progress: 0, completed: 0, expiring: 0, closed: 0 } as never;
+      if (path === '/odsign/envelopes') return { items: [envelope({ id: 'e5', subject: 'Assine: Minuta.pdf', status: 'created', statusLabel: 'Rascunho', waitingFor: null })], nextCursor: null, total: 1 } as never;
+      throw new Error(path);
+    });
+    vi.spyOn(api, 'post').mockRejectedValue(new ApiError(422, 'ODSIGN_REJECTED', 'O ODSign recusou o envio: falta o campo de assinatura.'));
+    const router = renderAt('/app/odsign', [{ path: '/app/odsign', element: <EnvelopesPage /> }, { path: '/app/odsign/new', element: <p>Configurar envelope</p> }]);
+    const table = await screen.findByRole('table', { name: 'Envelopes' });
+    fireEvent.click(await within(table).findByRole('button', { name: 'Enviar' }));
+    expect(await screen.findByText('O ODSign recusou o envio: falta o campo de assinatura.')).toBeTruthy();
+    expect(screen.getByText(/copie o envelope, ajuste o que faltar e envie de novo/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Abrir no ODSign' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Copiar' }));
+    await waitFor(() => expect(`${router.state.location.pathname}${router.state.location.search}`).toBe('/app/odsign/new?copiar=e5'));
   });
 
   it('sem conta conectada, o administrador conecta com o botão Conectar com ODSign e os demais sabem a quem pedir', async () => {
@@ -140,7 +234,7 @@ describe('ODSign › Envelopes', () => {
     renderAt('/app/odsign', [{ path: '/app/odsign', element: <EnvelopesPage /> }]);
     // Os envelopes espelhados continuam na lista; o aviso fica no topo.
     expect(await screen.findByText('Reconecte o ODSign')).toBeTruthy();
-    expect(await screen.findByRole('table', { name: 'Todos os envelopes' })).toBeTruthy();
+    expect(await screen.findByRole('table', { name: 'Envelopes' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Conectar com ODSign' })).toBeTruthy();
     cleanup();
     listApi({ connected: false, status: 'RECONNECT_REQUIRED', statusLabel: 'Reconexão necessária', canManage: false });
@@ -176,7 +270,7 @@ describe('ODSign › Envelopes', () => {
     // Atualizar e Exportar CSV só com ícone, como a engrenagem: o nome fica na dica e no leitor de tela.
     for (const name of ['Atualizar', 'Exportar CSV', 'Configurações do ODSign']) expect((await screen.findByRole('button', { name })).textContent).toBe('');
 
-    const table = await screen.findByRole('table', { name: 'Todos os envelopes' });
+    const table = await screen.findByRole('table', { name: 'Envelopes' });
     fireEvent.click(within(table).getByRole('checkbox', { name: 'Selecionar Assine: Contrato A.pdf' }));
     fireEvent.click(within(table).getByRole('checkbox', { name: 'Selecionar Assine: Contrato B.pdf' }));
     const bar = await screen.findByRole('region', { name: 'Ações em lote' });
@@ -212,7 +306,7 @@ describe('ODSign › Excluir e restaurar', () => {
     const del = vi.spyOn(api, 'del').mockResolvedValue({ ok: true, voided: false, notice: null } as never);
     const post = vi.spyOn(api, 'post').mockResolvedValue(envelope({ id: 'e2', status: 'created' }) as never);
     renderAt('/app/odsign', [{ path: '/app/odsign', element: <EnvelopesPage /> }]);
-    const table = await screen.findByRole('table', { name: 'Todos os envelopes' });
+    const table = await screen.findByRole('table', { name: 'Envelopes' });
     fireEvent.click(await within(table).findByRole('button', { name: 'Mais ações de Assine: Minuta.pdf' }));
     // O ODSign só anula envelopes em curso: no rascunho, o menu tem só Excluir.
     expect(screen.queryByRole('menuitem', { name: 'Anular' })).toBeNull();
@@ -230,7 +324,7 @@ describe('ODSign › Excluir e restaurar', () => {
     listApi([envelope({ id: 'e1', subject: 'Assine: Contrato.pdf' })]);
     const del = vi.spyOn(api, 'del').mockResolvedValue({ ok: true, voided: true, notice: null } as never);
     renderAt('/app/odsign', [{ path: '/app/odsign', element: <EnvelopesPage /> }]);
-    const table = await screen.findByRole('table', { name: 'Todos os envelopes' });
+    const table = await screen.findByRole('table', { name: 'Envelopes' });
     fireEvent.click(await within(table).findByRole('button', { name: 'Mais ações de Assine: Contrato.pdf' }));
     expect(await screen.findByRole('menuitem', { name: 'Anular' })).toBeTruthy();
     expect(screen.queryByRole('menuitem', { name: 'Excluir' })).toBeNull();
@@ -243,24 +337,67 @@ describe('ODSign › Excluir e restaurar', () => {
     expect(await screen.findByText('Envelope anulado e excluído do Orvya.')).toBeTruthy();
   });
 
-  it('na pasta Excluídos, a data é a da exclusão e o envelope volta com Restaurar, no botão e no menu', async () => {
+  it('na situação Excluídos, a data é a da exclusão e o envelope volta com Restaurar, no botão da linha', async () => {
     const get = listApi([envelope({
       id: 'e9', subject: 'Assine: Antigo.pdf', status: 'voided', statusLabel: 'Anulado', waitingFor: null,
       deletedAt: '2026-11-14T10:00:00.000Z', deletedBy: { id: 'u1', name: 'Ana Prado' },
     })]);
     const post = vi.spyOn(api, 'post').mockResolvedValue(envelope({ id: 'e9', status: 'voided' }) as never);
-    renderAt('/app/odsign?pasta=deleted', [{ path: '/app/odsign', element: <EnvelopesPage /> }]);
-    const table = await screen.findByRole('table', { name: 'Excluídos' });
+    renderAt('/app/odsign?situacao=deleted', [{ path: '/app/odsign', element: <EnvelopesPage /> }]);
+    const table = await screen.findByRole('table', { name: 'Envelopes excluídos' });
+    expect(screen.getByText('Situação: Excluídos')).toBeTruthy();
     expect(get.mock.calls.some(([path, query]) => path === '/odsign/envelopes' && (query as Record<string, unknown>)?.folder === 'deleted')).toBe(true);
     expect(await within(table).findByText('Excluído por Ana Prado')).toBeTruthy();
     expect(within(table).getByText('Excluído em')).toBeTruthy();
     expect(within(table).queryByRole('button', { name: 'Copiar' })).toBeNull();
     fireEvent.click(within(table).getByRole('button', { name: 'Mais ações de Assine: Antigo.pdf' }));
-    for (const name of ['Excluir', 'Copiar', 'Vincular contato ou processo']) expect(screen.queryByRole('menuitem', { name })).toBeNull();
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Restaurar' }));
-    await waitFor(() => expect(post).toHaveBeenCalledWith('/odsign/envelopes/e9/restore'));
+    expect(await screen.findByRole('menuitem', { name: 'Histórico' })).toBeTruthy();
+    // Restaurar é o botão da linha: o menu não o repete, nem as ações que mudam o envelope.
+    for (const name of ['Restaurar', 'Excluir', 'Copiar', 'Vincular contato ou processo', 'Abrir no ODSign']) expect(screen.queryByRole('menuitem', { name }), name).toBeNull();
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
     fireEvent.click(within(table).getByRole('button', { name: 'Restaurar' }));
-    await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/odsign/envelopes/e9/restore'));
+  });
+});
+
+describe('ODSign › Detalhes do envelope', () => {
+  const show = (e: EnvelopeDetail) => {
+    vi.spyOn(api, 'get').mockImplementation(async (path) => {
+      if (path === '/odsign/connection') return connection() as never;
+      if (path === `/odsign/envelopes/${e.id}`) return e as never;
+      throw new Error(String(path));
+    });
+    return renderAt(`/app/odsign/envelopes/${e.id}`, [{ path: '/app/odsign/envelopes/:id', element: <EnvelopeDetailPage /> }]);
+  };
+
+  it('em curso na vez do remetente: Reenviar no lugar de Assinar e nada que abra o envelope no app do ODSign', async () => {
+    show(detail({ id: 'e4', subject: 'Assine: Procuração.pdf', waitingFor: 'me', progress: 50 }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Assine: Procuração.pdf' })).toBeTruthy();
+    expect(screen.getByText('Aguardando Ana Prado · 50% concluído')).toBeTruthy();
+    expect(screen.queryByText('É necessário assinar')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Reenviar' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Assinar' })).toBeNull();
+    // As fotos da selfie ficam no ODSign: a forma aparece, sem o link para lá.
+    expect(screen.getByText('Selfie com documento')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /no ODSign/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Mais ações' }));
+    for (const name of ['Copiar', 'Vincular contato ou processo', 'Histórico', 'Anular', 'Anular e excluir']) expect(await screen.findByRole('menuitem', { name })).toBeTruthy();
+    for (const name of ['Reenviar', 'Abrir detalhes', 'Abrir no ODSign', 'Corrigir no ODSign']) expect(screen.queryByRole('menuitem', { name }), name).toBeNull();
+  });
+
+  it('rascunho e envelope em correção explicam a situação sem mandar para o app do ODSign', async () => {
+    show(detail({ id: 'e5', status: 'created', statusLabel: 'Rascunho', waitingFor: null }));
+    expect(await screen.findByText('Rascunho no ODSign')).toBeTruthy();
+    expect(screen.getByText(/Use Enviar para mandá-lo aos destinatários/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Enviar' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Excluir rascunho' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Editar no ODSign' })).toBeNull();
+    cleanup();
+    show(detail({ id: 'e6', status: 'correct', statusLabel: 'A corrigir', waitingFor: null }));
+    expect(await screen.findByText('Envelope em correção')).toBeTruthy();
+    expect(screen.getByText(/ninguém assina até ela ser enviada por lá/)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Continuar a correção' })).toBeNull();
   });
 });
 
@@ -418,6 +555,13 @@ describe('ODSign › Plano no Configurar envelope', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Mais opções' }));
     expect(await screen.findByText(/Indisponível no plano Starter do ODSign\./)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Ver o plano' }).getAttribute('href')).toBe('https://app.odsign.test/settings/plan');
+    cleanup();
+    // Quem não administra a integração vê o uso e os motivos, sem os links para o plano no app do ODSign.
+    vi.spyOn(api, 'get').mockImplementation(async () => connection({ plan: starter, canManage: false }) as never);
+    renderAt('/app/odsign/new', [{ path: '/app/odsign/new', element: <EnvelopeComposePage /> }]);
+    expect(await screen.findByText('Plano Starter do ODSign: 3 de 5 envelopes no mês.')).toBeTruthy();
+    expect(option('Forma de envio', outside('WhatsApp')).disabled).toBe(true);
+    expect(screen.queryByRole('link', { name: /Ver o plano/ })).toBeNull();
   });
 
   it('sem envelopes restantes no mês, avisa que o ODSign recusa novos envios; sem conexão ativa, o formulário não abre', async () => {

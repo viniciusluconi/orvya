@@ -18,35 +18,20 @@ export const STATUS_TONE: Record<EnvelopeStatus, BadgeTone> = {
   created: 'neutral', sent: 'info', delivered: 'info', correct: 'warning', completed: 'success', declined: 'danger', voided: 'neutral', expired: 'warning',
 };
 
-export const FOLDERS: { key: Folder; label: string }[] = [
-  { key: 'all', label: 'Todos os envelopes' },
-  { key: 'action', label: 'Ação necessária' },
-  { key: 'drafts', label: 'Rascunhos' },
-  { key: 'progress', label: 'Em curso' },
-  { key: 'completed', label: 'Concluídos' },
-  { key: 'expiring', label: 'Expiram em breve' },
-  { key: 'closed', label: 'Recusados e anulados' },
-  // Como a Eliminados do app do ODSign, só que no Orvya: o envelope excluído aqui continua como está na conta ODSign.
-  { key: 'deleted', label: 'Excluídos' },
-];
+/** Situação escolhida no filtro da lista: o `folder` da API, sem Todos (filtro vazio) e sem Ação necessária. */
+export type Situation = Exclude<Folder, 'all' | 'action'>;
 
-export const STATUS_FILTER_OPTIONS: { value: EnvelopeStatus; label: string }[] = [
-  { value: 'sent', label: 'Em curso' },
-  { value: 'completed', label: 'Concluído' },
-  { value: 'declined', label: 'Recusado' },
-  { value: 'voided', label: 'Anulado' },
-  { value: 'expired', label: 'Expirado' },
-  { value: 'created', label: 'Rascunho' },
-  { value: 'correct', label: 'A corrigir' },
-];
-
-export const PERIOD_OPTIONS = [
-  { value: '1d', label: 'Últimas 24 horas' },
-  { value: '7d', label: 'Últimos 7 dias' },
-  { value: '30d', label: 'Últimos 30 dias' },
-  { value: '6m', label: 'Últimos 6 meses' },
-  { value: '12m', label: 'Últimos 12 meses' },
-  { value: 'all', label: 'Qualquer data' },
+/**
+ * Situações do filtro da lista, no lugar das pastas do app do ODSign: a página é sempre a lista de todos os envelopes,
+ * e a situação só filtra. Excluídos guarda os envelopes que saíram do Orvya (na conta ODSign, eles continuam como estão).
+ */
+export const SITUATIONS: { value: Situation; label: string }[] = [
+  { value: 'progress', label: 'Em curso' },
+  { value: 'expiring', label: 'Expiram em breve' },
+  { value: 'completed', label: 'Concluídos' },
+  { value: 'drafts', label: 'Rascunhos' },
+  { value: 'closed', label: 'Recusados, anulados ou expirados' },
+  { value: 'deleted', label: 'Excluídos' },
 ];
 
 export const RECIPIENT_TYPES: { value: RecipientType; label: string; hint: string }[] = [

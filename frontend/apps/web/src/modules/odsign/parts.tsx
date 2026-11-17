@@ -18,9 +18,12 @@ export const inProgress = (status: EnvelopeStatus) => status === 'sent' || statu
  */
 export const voidable = (status: EnvelopeStatus) => inProgress(status) || status === 'correct';
 
-/** Texto de quem está na vez, como a coluna Estado do app do ODSign. */
-export function waitingText(e: Pick<EnvelopeItem, 'waitingFor'>) {
-  if (e.waitingFor === 'me') return 'É necessário assinar';
+/**
+ * Texto de quem está na vez. `me` é o próprio remetente na conta ODSign (o "É necessário assinar" do app de lá): no Orvya,
+ * quem vê a lista nem sempre é essa pessoa, então aparece o nome dela, como nos demais.
+ */
+export function waitingText(e: Pick<EnvelopeItem, 'waitingFor' | 'senderName'>) {
+  if (e.waitingFor === 'me') return e.senderName ? `Aguardando ${e.senderName}` : 'Aguardando o remetente';
   return e.waitingFor ? `Aguardando ${e.waitingFor}` : 'Aguardando os destinatários';
 }
 
@@ -28,15 +31,14 @@ export function waitingText(e: Pick<EnvelopeItem, 'waitingFor'>) {
  * Estado do envelope: em curso, barra de progresso e quem está na vez; nos demais, o selo do estado no fundo suave do
  * status, com o ícone preenchido na cor do rótulo (Concluído em verde, Rascunho em cinza, como o app do ODSign).
  */
-export function StatusCell({ e }: { e: Pick<EnvelopeItem, 'status' | 'statusLabel' | 'progress' | 'waitingFor'> }) {
+export function StatusCell({ e }: { e: Pick<EnvelopeItem, 'status' | 'statusLabel' | 'progress' | 'waitingFor' | 'senderName'> }) {
   if (inProgress(e.status)) {
-    const label = waitingText(e);
     return (
       <div className="flex min-w-40 max-w-80 flex-col gap-1.5">
         <div className="flex">
           <ProgressBar value={Math.max(4, e.progress)} label={`Progresso das assinaturas: ${e.progress}%`} />
         </div>
-        <span className={e.waitingFor === 'me' ? 'font-medium text-primary-text' : undefined}>{label}</span>
+        <span>{waitingText(e)}</span>
       </div>
     );
   }
@@ -62,7 +64,7 @@ export function DateTimeCell({ value }: { value: string | null }) {
 
 /**
  * Anulação (motivos do app do ODSign ou outro, até 200 caracteres). Não dá para desfazer. Com `remove` ("Anular e
- * excluir"), o envelope em curso é anulado no ODSign e, em seguida, sai do Orvya para a pasta Excluídos.
+ * excluir"), o envelope em curso é anulado no ODSign e, em seguida, sai do Orvya para os Excluídos.
  */
 export function VoidModal({ envelope, remove = false, onClose, onVoided, onDeleted }: {
   envelope: Pick<EnvelopeItem, 'id' | 'subject'> | null;
@@ -86,9 +88,9 @@ export function VoidModal({ envelope, remove = false, onClose, onVoided, onDelet
     onSuccess: ({ detail, removed }) => {
       qc.invalidateQueries({ queryKey: ODSIGN_KEY });
       if (removed) {
-        // Sem "Desfazer": a anulação não volta atrás; o envelope anulado pode voltar para a lista pela pasta Excluídos.
+        // Sem "Desfazer": a anulação não volta atrás; o envelope anulado pode voltar para a lista pelos Excluídos.
         toast.success(removed.voided ? 'Envelope anulado e excluído do Orvya.' : 'Envelope excluído do Orvya.', {
-          description: removed.notice ?? 'Os destinatários já avisados recebem a notificação com o motivo. O envelope fica na pasta Excluídos.',
+          description: removed.notice ?? 'Os destinatários já avisados recebem a notificação com o motivo. O envelope fica nos Excluídos.',
         });
         onDeleted?.();
       } else {
@@ -127,7 +129,7 @@ export function VoidModal({ envelope, remove = false, onClose, onVoided, onDelet
         {remove ? (
           <p className="m-0 text-sm text-muted-foreground">
             “{envelope?.subject}” está em curso: para sair do Orvya, ele é anulado antes no ODSign. Todos os links de assinatura deixam de funcionar e quem
-            já recebeu o convite é avisado, com o motivo. A anulação não pode ser desfeita. Depois, o envelope vai para a pasta Excluídos, de onde pode
+            já recebeu o convite é avisado, com o motivo. A anulação não pode ser desfeita. Depois, o envelope vai para os Excluídos, de onde pode
             voltar para a lista, anulado.
           </p>
         ) : (
@@ -217,13 +219,12 @@ export function LinkModal({ envelope, onClose, onSaved }: { envelope: EnvelopeDe
   );
 }
 
-/** Abre o envelope no app do ODSign (assinar, corrigir, salvar como modelo e o que a API não faz). */
-export function openInOdsign(url: string) {
-  const tab = window.open(url, '_blank', 'noopener,noreferrer');
-  if (tab) tab.opener = null;
-}
-
-export function OdsignAppLink({ url, children = 'Abrir no ODSign' }: { url: string; children?: string }) {
+/**
+ * Link para uma página do ODSign numa nova aba. Só para o que dispensa a conta de lá (a verificação da autenticidade) ou
+ * para quem administra a conta (o plano): nem todos que usam o Orvya entram no app do ODSign, então os envelopes não
+ * levam para ele.
+ */
+export function OdsignAppLink({ url, children }: { url: string; children: string }) {
   return (
     <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary-text hover:underline">
       {children}

@@ -270,7 +270,7 @@ export default function EnvelopeComposePage() {
   if (connection.isError) return <ErrorCard error={connection.error} onRetry={() => connection.refetch()} />;
   if (!connection.data?.connected) {
     return connection.data?.status
-      ? <><BackLink to="/app/odsign" label="ODSign" /><ConnectionBanner connection={connection.data} /></>
+      ? <><BackLink to="/app/odsign" label="Assinaturas eletrônicas" /><ConnectionBanner connection={connection.data} /></>
       : <NotConnected canManage={!!connection.data?.canManage} available={connection.data?.oauthAvailable !== false} />;
   }
 
@@ -278,6 +278,8 @@ export default function EnvelopeComposePage() {
   const uploadBytes = uploads.reduce((sum, d) => sum + d.size, 0);
 
   const rules = fileRules(connection.data.plan);
+  // O link para o plano no app do ODSign fica só para quem administra a integração: os demais nem sempre entram lá.
+  const plan = connection.data.plan && !connection.data.canManage ? { ...connection.data.plan, links: {} } : connection.data.plan;
   const addFiles = (list: FileList | File[]) => {
     const files = Array.from(list);
     const rejected: string[] = [];
@@ -432,7 +434,7 @@ export default function EnvelopeComposePage() {
     >
       <PageHeader
         title="Configurar envelope"
-        back={<BackLink to="/app/odsign" label="Envelopes" />}
+        back={<BackLink to="/app/odsign" label="Assinaturas eletrônicas" />}
         actions={
           <>
             <Button variant="outline" onClick={() => void draft.close(() => navigate('/app/odsign'))}>Cancelar</Button>
@@ -444,7 +446,7 @@ export default function EnvelopeComposePage() {
       <div className="mx-auto flex w-full max-w-[1000px] flex-col gap-6">
         <FormErrorSummary errors={errors} />
         <ConnectionBanner connection={connection.data} />
-        <PlanUsageHint plan={connection.data.plan} />
+        <PlanUsageHint plan={plan} />
         {prefill.error ? <ErrorCard title="Não foi possível carregar os dados para preencher o envelope." error={prefill.error} /> : null}
         {prefill.copiedFrom && <Banner tone="info" title={`Cópia de “${prefill.copiedFrom}”`}>Confira os destinatários e a mensagem antes de enviar. {prefill.docsNote}</Banner>}
         {errors.envelope && <Banner tone="danger" title="Não foi possível enviar">{errors.envelope}</Banner>}
@@ -512,7 +514,7 @@ export default function EnvelopeComposePage() {
                 contactName={r.contactId ? contactNames[r.contactId] : null}
                 onUnlinkContact={() => updateRecipient(i, { contactId: null })}
                 onChange={(patch, name) => updateRecipient(i, patch, name)}
-                plan={connection.data?.plan ?? null}
+                plan={plan ?? null}
                 onRemove={recipients.length > 1 ? () => { touch(); setRecipients(recipients.filter((x) => x.key !== r.key)); setFields(fields.filter((f) => f.recipientIndex !== i).map((f) => (f.recipientIndex > i ? { ...f, recipientIndex: f.recipientIndex - 1 } : f))); } : undefined}
               />
             ))}

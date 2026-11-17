@@ -7,9 +7,7 @@ import { usePerms } from '@/lib/auth';
 import type { RecordBulkAction } from '@/components/BulkTable';
 import { downloadEnvelopeFile, envelopePath, ODSIGN_KEY, type EnvelopeDetail, type EnvelopeItem } from './api';
 import { BulkLinkModal, BulkVoidModal, type BulkLinkValue, type BulkPrompt } from './BulkDialogs';
-import { inProgress, LinkModal, openInOdsign, voidable, VoidModal } from './parts';
-
-const appUrl = (e: EnvelopeItem) => (e as Partial<EnvelopeDetail>).appUrl ?? `https://app.odsign.com.br/envelopes/${encodeURIComponent(e.odsignId)}`;
+import { inProgress, LinkModal, voidable, VoidModal } from './parts';
 
 let promptSeq = 0;
 /** Abre o modal da ação em lote e espera a resposta (`null` quando a pessoa cancela). */
@@ -17,7 +15,7 @@ const ask = <V,>(set: (prompt: BulkPrompt<V> | null) => void, count: number) =>
   new Promise<V | null>((resolve) => set({ id: ++promptSeq, count, finish: (value) => { set(null); resolve(value); } }));
 const needsPrompt = () => Promise.reject(new Error('Ação em lote sem os dados pedidos no modal.'));
 
-/** Fora da pasta Excluídos: só nele valem enviar, anular, vincular e as demais ações que mudam o envelope. */
+/** Fora dos excluídos: só nele valem enviar, anular, vincular e as demais ações que mudam o envelope. */
 const active = (e: EnvelopeItem) => !e.deletedAt;
 
 /**
@@ -25,7 +23,7 @@ const active = (e: EnvelopeItem) => !e.deletedAt;
  * envelopes pela integração.
  */
 function deleteCopy(e: EnvelopeItem): { title: string; message: string; warning: string } {
-  const message = `“${e.subject}” sai das pastas do Orvya, do contato e do processo vinculados e vai para a pasta Excluídos, de onde pode voltar.`;
+  const message = `“${e.subject}” sai da lista, do contato e do processo vinculados e vai para os Excluídos, de onde pode voltar.`;
   if (e.status === 'created') {
     return { title: 'Excluir o rascunho?', message, warning: 'Na conta ODSign, o rascunho continua em Rascunhos: ele não sai para ninguém nem conta no limite mensal. Para tirá-lo de lá, elimine-o no app do ODSign.' };
   }
@@ -37,20 +35,22 @@ function deleteCopy(e: EnvelopeItem): { title: string; message: string; warning:
 }
 
 export interface PrimaryAction {
+  /** A mesma ação no menu Mais ações, que não a repete quando o botão aparece ao lado (lista e detalhes). */
+  key: 'restore' | 'send' | 'resend' | 'download' | 'copy';
   label: string;
   icon: IconName;
   run: () => void;
 }
 
 /**
- * Ações de um envelope, as mesmas da lista e dos detalhes do app do ODSign: botão principal conforme a situação
- * (Enviar no rascunho, Assinar quando é a vez do usuário do token, Reenviar em curso, Baixar concluído, Copiar nos
- * demais, Restaurar na pasta Excluídos) e o menu Mais ações. O que a API não faz (corrigir, salvar como modelo) abre o
- * envelope no ODSign.
+ * Ações de um envelope na lista, nos detalhes e na aba Assinaturas do contato: botão principal conforme a situação
+ * (Enviar no rascunho, Reenviar em curso, Baixar concluído, Copiar nos demais, Restaurar nos excluídos) e o menu Mais
+ * ações. Tudo funciona pelo Orvya: nem todos que usam a integração entram no app do ODSign, então nada aqui abre o
+ * envelope lá (assinar, corrigir e editar rascunho ficam com quem tem a conta ODSign).
  *
  * Excluir segue o Eliminar do app do ODSign: rascunho, concluído, recusado, anulado e expirado saem direto; em curso ou a
  * corrigir, "Anular e excluir" anula antes, com o motivo. A exclusão é só no Orvya (a API do ODSign não exclui): o
- * envelope vai para a pasta Excluídos, de onde volta pelo Desfazer do aviso ou por Restaurar.
+ * envelope vai para os Excluídos, de onde volta pelo Desfazer do aviso ou por Restaurar.
  */
 export function useEnvelopeActions({ connected, onChanged, onDeleted }: { connected: boolean; onChanged?: (e: EnvelopeDetail) => void; onDeleted?: () => void }) {
   const toast = useToast();
@@ -94,6 +94,8 @@ export function useEnvelopeActions({ connected, onChanged, onDeleted }: { connec
     }
   };
 
+  const copy = (e: EnvelopeItem) => navigate(`/app/odsign/new?copiar=${encodeURIComponent(e.id)}`);
+
   const send = async (e: EnvelopeItem) => {
     const id = toast.loading('Enviando para assinatura…');
     try {
@@ -101,14 +103,17 @@ export function useEnvelopeActions({ connected, onChanged, onDeleted }: { connec
       toast.success('Envelope enviado para assinatura.', { id });
       refresh(data);
     } catch (error) {
-      toast.error(errorMessage(error), { id, description: 'Complete o rascunho no ODSign, se for o caso.', action: { label: 'Abrir no ODSign', onClick: () => openInOdsign(appUrl(e)) } });
+      // O rascunho não é editado pelo Orvya: para corrigir, a cópia abre o Configurar envelope com os mesmos dados.
+      toast.error(errorMessage(error), {
+        id,
+        description: 'Para corrigir o rascunho, copie o envelope, ajuste o que faltar e envie de novo.',
+        action: perms.readOnly ? undefined : { label: 'Copiar', onClick: () => copy(e) },
+      });
     }
   };
 
   const download = (e: EnvelopeItem, kind: 'signed' | 'original' | 'certificate' | 'package' = 'signed') =>
     toast.promise(downloadEnvelopeFile(e.id, kind), { loading: 'Baixando do ODSign…', success: 'Arquivo baixado.' }).catch(() => undefined);
-
-  const copy = (e: EnvelopeItem) => navigate(`/app/odsign/new?copiar=${encodeURIComponent(e.id)}`);
 
   const archive = async (e: EnvelopeItem) => {
     const id = toast.loading('Guardando o documento assinado no Orvya…');
@@ -134,7 +139,7 @@ export function useEnvelopeActions({ connected, onChanged, onDeleted }: { connec
     const id = toast.loading('Restaurando o envelope…');
     try {
       const data = await api.post<EnvelopeDetail>(`/odsign/envelopes/${e.id}/restore`);
-      toast.success('Envelope restaurado.', { id, description: 'Ele volta para as pastas, o contato e o processo vinculados.' });
+      toast.success('Envelope restaurado.', { id, description: 'Ele volta para a lista, o contato e o processo vinculados.' });
       refresh(data);
     } catch (error) {
       toast.error(errorMessage(error), { id });
@@ -148,7 +153,7 @@ export function useEnvelopeActions({ connected, onChanged, onDeleted }: { connec
     const id = toast.loading('Excluindo o envelope…');
     try {
       await api.del(`/odsign/envelopes/${e.id}`);
-      toast.success('Envelope excluído do Orvya.', { id, description: 'Ele fica na pasta Excluídos.', action: { label: 'Desfazer', onClick: () => void restore(e) } });
+      toast.success('Envelope excluído do Orvya.', { id, description: 'Para vê-lo de novo, filtre pela situação Excluídos.', action: { label: 'Desfazer', onClick: () => void restore(e) } });
       deleted();
     } catch (error) {
       toast.error(errorMessage(error), { id });
@@ -156,33 +161,34 @@ export function useEnvelopeActions({ connected, onChanged, onDeleted }: { connec
   };
 
   const primary = (e: EnvelopeItem): PrimaryAction | null => {
-    if (!active(e)) return perms.readOnly ? null : { label: 'Restaurar', icon: 'restart_alt', run: () => void restore(e) };
-    if (e.status === 'created') return writable ? { label: 'Enviar', icon: 'send', run: () => void send(e) } : null;
-    if (inProgress(e.status) && e.waitingFor === 'me') return { label: 'Assinar', icon: 'signature', run: () => openInOdsign(appUrl(e)) };
-    if (inProgress(e.status)) return writable ? { label: 'Reenviar', icon: 'send', run: () => void resend(e) } : null;
-    if (e.status === 'completed') return connected ? { label: 'Baixar', icon: 'download', run: () => void download(e) } : null;
-    return perms.readOnly ? null : { label: 'Copiar', icon: 'content_copy', run: () => copy(e) };
+    if (!active(e)) return perms.readOnly ? null : { key: 'restore', label: 'Restaurar', icon: 'restart_alt', run: () => void restore(e) };
+    if (e.status === 'created') return writable ? { key: 'send', label: 'Enviar', icon: 'send', run: () => void send(e) } : null;
+    if (inProgress(e.status)) return writable ? { key: 'resend', label: 'Reenviar', icon: 'send', run: () => void resend(e) } : null;
+    if (e.status === 'completed') return connected ? { key: 'download', label: 'Baixar', icon: 'download', run: () => void download(e) } : null;
+    return perms.readOnly ? null : { key: 'copy', label: 'Copiar', icon: 'content_copy', run: () => copy(e) };
   };
 
-  const menu = (e: EnvelopeItem, opts: { details?: boolean } = {}): MenuItem[] => {
+  /**
+   * Menu Mais ações. `details`: já nos detalhes (sem Abrir detalhes). `withPrimary`: o botão principal aparece ao lado,
+   * então o menu não repete a mesma ação (na aba Assinaturas do contato, só há o menu, com todas).
+   */
+  const menu = (e: EnvelopeItem, opts: { details?: boolean; withPrimary?: boolean } = {}): MenuItem[] => {
+    const shown = opts.withPrimary ? primary(e)?.key : undefined;
     const details: MenuItem = { label: 'Abrir detalhes', icon: <Icon name="open_in_new" />, onClick: () => navigate(envelopePath(e.id)), hidden: opts.details };
-    const downloadItem: MenuItem = { label: 'Baixar documento', icon: <Icon name="download" />, onClick: () => void download(e), hidden: !connected || e.status !== 'completed' };
+    const downloadItem: MenuItem = { label: 'Baixar documento', icon: <Icon name="download" />, onClick: () => void download(e), hidden: !connected || e.status !== 'completed' || shown === 'download' };
     const history: MenuItem = { label: 'Histórico', icon: <Icon name="history" />, onClick: () => navigate(`${envelopePath(e.id)}?aba=historico`) };
-    const odsign: MenuItem = { label: 'Abrir no ODSign', icon: <Icon name="open_in_new" />, onClick: () => openInOdsign(appUrl(e)) };
-    // Na pasta Excluídos, como no envelope eliminado do app do ODSign: restaurar, mais os downloads e o histórico.
-    if (!active(e)) return [details, { label: 'Restaurar', icon: <Icon name="restart_alt" />, onClick: () => void restore(e), hidden: perms.readOnly }, downloadItem, history, odsign];
+    // Nos excluídos, como no envelope eliminado do app do ODSign: restaurar, mais os downloads e o histórico.
+    if (!active(e)) return [details, { label: 'Restaurar', icon: <Icon name="restart_alt" />, onClick: () => void restore(e), hidden: perms.readOnly || shown === 'restore' }, downloadItem, history];
     const canVoid = writable && voidable(e.status);
     return [
       details,
-      { label: 'Enviar', icon: <Icon name="send" />, onClick: () => void send(e), hidden: !writable || e.status !== 'created' },
-      { label: 'Reenviar', icon: <Icon name="send" />, onClick: () => void resend(e), hidden: !writable || !inProgress(e.status) },
-      { label: 'Corrigir no ODSign', icon: <Icon name="edit" />, onClick: () => openInOdsign(appUrl(e)), hidden: !connected || !voidable(e.status) },
+      { label: 'Enviar', icon: <Icon name="send" />, onClick: () => void send(e), hidden: !writable || e.status !== 'created' || shown === 'send' },
+      { label: 'Reenviar', icon: <Icon name="send" />, onClick: () => void resend(e), hidden: !writable || !inProgress(e.status) || shown === 'resend' },
       downloadItem,
       { label: 'Salvar nos documentos do Orvya', icon: <Icon name="archive" />, onClick: () => void archive(e), hidden: !writable || e.status !== 'completed' || !!e.signedDocumentId },
-      { label: 'Copiar', icon: <Icon name="content_copy" />, onClick: () => copy(e), hidden: perms.readOnly },
+      { label: 'Copiar', icon: <Icon name="content_copy" />, onClick: () => copy(e), hidden: perms.readOnly || shown === 'copy' },
       { label: 'Vincular contato ou processo', icon: <Icon name="link" />, onClick: () => void openLink(e), hidden: perms.readOnly },
       history,
-      odsign,
       { separator: true, hidden: !canVoid && !canDelete(e) },
       { label: 'Anular', icon: <Icon name="block" />, danger: true, onClick: () => openVoid(e, false), hidden: !canVoid },
       { label: voidable(e.status) ? 'Anular e excluir' : 'Excluir', icon: <Icon name="delete" />, danger: true, onClick: () => void remove(e), hidden: !canDelete(e) },
@@ -218,7 +224,7 @@ export function useEnvelopeActions({ connected, onChanged, onDeleted }: { connec
     },
     {
       label: 'Excluir envelopes', danger: true, when: (e) => canDelete(e) && !voidable(e.status), run: (e) => api.del(`/odsign/envelopes/${e.id}`),
-      confirmation: 'Os envelopes saem das pastas do Orvya, dos contatos e dos processos e vão para a pasta Excluídos, de onde podem voltar. Na conta ODSign, eles continuam como estão: o ODSign não exclui envelopes pela integração. Envelopes em curso não são excluídos: anule antes.',
+      confirmation: 'Os envelopes saem da lista, dos contatos e dos processos e vão para os Excluídos, de onde podem voltar. Na conta ODSign, eles continuam como estão: o ODSign não exclui envelopes pela integração. Envelopes em curso não são excluídos: anule antes.',
     },
     { label: 'Restaurar envelopes', when: (e) => !perms.readOnly && !active(e), run: (e) => api.post(`/odsign/envelopes/${e.id}/restore`) },
   ];

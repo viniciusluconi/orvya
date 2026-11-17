@@ -9,7 +9,10 @@ export type RecipientType = 'signer' | 'in_person_signer' | 'viewer' | 'cc';
 export type Channel = 'email' | 'whatsapp' | 'sms';
 export type AuthMethod = 'link' | 'signature' | 'email' | 'sms' | 'whatsapp' | 'document' | 'selfie';
 export type DocumentKind = 'signed' | 'original' | 'package' | 'final' | 'certificate' | 'timestamp';
-/** Pastas da lista, como as do app do ODSign; `deleted` (Excluídos) guarda os envelopes que saíram do Orvya. */
+/**
+ * Recorte da lista (`folder` da API), como as pastas do app do ODSign; na tela, é a situação do filtro (`SITUATIONS`).
+ * `deleted` (Excluídos) guarda os envelopes que saíram do Orvya; `action` (à espera do remetente) segue só na API.
+ */
 export type Folder = 'all' | 'action' | 'drafts' | 'progress' | 'completed' | 'expiring' | 'closed' | 'deleted';
 export type FieldType = 'signature' | 'initials' | 'date_signed' | 'name' | 'email' | 'company' | 'title' | 'text' | 'number' | 'checkbox' | 'note';
 
@@ -90,7 +93,7 @@ export interface EnvelopeItem {
   expiresAt: string | null;
   completedAt: string | null;
   updatedAt: string;
-  /** Excluído do Orvya (pasta Excluídos): quando e por quem. Na conta ODSign, o envelope continua como está. */
+  /** Excluído do Orvya (situação Excluídos): quando e por quem. Na conta ODSign, o envelope continua como está. */
   deletedAt?: string | null;
   deletedBy?: { id: string; name: string | null } | null;
 }
@@ -200,7 +203,7 @@ export interface AuditEvent {
 }
 
 /**
- * Contadores das pastas, `deleted` (Excluídos) e `unseen`: avisos de envelopes (concluído, recusado, anulado, expirado)
+ * Contadores das situações, `deleted` (Excluídos) e `unseen`: avisos de envelopes (concluído, recusado, anulado, expirado)
  * que a pessoa não abriu.
  */
 export type FolderCounts = Record<Exclude<Folder, 'deleted'>, number> & { deleted?: number; unseen?: number };

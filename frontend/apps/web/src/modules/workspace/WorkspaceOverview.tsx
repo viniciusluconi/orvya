@@ -123,15 +123,15 @@ export function WorkspaceOverview({ children }: { children?: ReactNode }) {
               <SummaryBlock title="Assinaturas eletrônicas" help="Envelopes do ODSign em curso e concluídos hoje e nesta semana (de domingo a sábado).">
                 <MetricCard
                   loading={envelopeCounts.isLoading} label="Em curso" description="Envelopes em curso: enviados e aguardando a assinatura dos destinatários"
-                  value={envelopeCounts.data?.progress} to="/app/odsign?pasta=progress"
+                  value={envelopeCounts.data?.progress} to="/app/odsign?situacao=progress"
                 />
                 <MetricCard
                   loading={completed.isLoading} label="Concluídos hoje" description="Envelopes concluídos hoje, com todas as assinaturas"
-                  value={completed.data?.today} to="/app/odsign?pasta=completed"
+                  value={completed.data?.today} to="/app/odsign?situacao=completed"
                 />
                 <MetricCard
                   loading={completed.isLoading} label="Concluídos na semana" description="Envelopes concluídos essa semana (desde domingo)"
-                  value={completed.data?.week} to="/app/odsign?pasta=completed"
+                  value={completed.data?.week} to="/app/odsign?situacao=completed"
                 />
               </SummaryBlock>
             )}
