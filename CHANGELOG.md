@@ -1,5 +1,39 @@
 # Histórico de versões
 
+## [1.2.10] — 17/11/2026
+
+### Notas da revisão
+
+A versão 1.2.10 reúne os envelopes de assinatura eletrônica numa lista única, sem as pastas do app do ODSign. A seção, agora chamada Assinaturas eletrônicas, abre sempre com todos os envelopes, sem recorte de data. O botão Filtrar oferece a situação, com o total de cada uma e os Excluídos, além de Enviados por mim e o processo.
+
+As ações passam a ser feitas só pelo Orvya. Saem Assinar, Abrir no ODSign e Corrigir no ODSign, e o menu não repete o botão principal. Quem está na vez aparece pelo nome do remetente, e o link do plano fica só para quem administra a integração. O logotipo fica menor no menu lateral e no cabeçalho.
+
+Não há migrações, configurações novas nem mudança no backend. Os links antigos com ?pasta= continuam funcionando.
+
+### Alterações realizadas
+
+- Unificação dos envelopes numa lista única em Assinaturas eletrônicas, sem o menu de pastas e sempre com todos os envelopes, sem recorte de data
+- Filtro de situação no botão Filtrar (em curso, expiram em breve, concluídos, rascunhos, recusados, anulados ou expirados e Excluídos), com o total de cada uma, além de Enviados por mim e processo
+- Remoção dos filtros de período, de estado em várias escolhas e de contato, e da pasta Ação necessária
+- Situação registrada no endereço da página, com os links antigos de pastas aceitos e os atalhos da Área de trabalho abrindo a lista já filtrada
+- Ações dos envelopes feitas só pelo Orvya, sem Assinar, Abrir no ODSign, Corrigir no ODSign e os links Editar no ODSign, Continuar a correção e Ver documento pessoal no ODSign
+- Botão Reenviar nos envelopes em curso também na vez do remetente, com "Aguardando" e o nome dele no lugar de "É necessário assinar"
+- Opção Copiar no aviso de envio recusado do rascunho, no lugar de Abrir no ODSign
+- Menu Mais ações sem repetir o botão principal na lista e nos detalhes, com todas as ações mantidas na aba Assinaturas do contato
+- Novos textos dos avisos de rascunho e de envelope em correção nos detalhes, sem direcionar ao app do ODSign
+- Link do plano do ODSign no Configurar envelope visível só para quem administra a integração
+- Renomeação da seção ODSign para Assinaturas eletrônicas nos títulos, na trilha de navegação e nos links de volta
+- Trilha dos detalhes do envelope direto sob Assinaturas eletrônicas, sem o elo que só redirecionava para a lista
+- Total de envelopes acima da tabela com a hora da última conferência no ODSign e o botão Atualizar ao lado
+- Vínculos abaixo do assunto com ícones de processo e contato, sem repetir o contato que já é destinatário, e ícones alinhados quando o nome quebra no celular
+- Ordem padrão por última alteração indicada no título da coluna e no seletor de ordem do celular
+- Novas mensagens da lista vazia, com os botões Ver todos os envelopes e Limpar filtros, e aviso de exclusão indicando a situação Excluídos
+- Redução do logotipo para 112 px no menu lateral expandido e para 96 px no cabeçalho com o menu recuado ou em gaveta
+- Atualização dos artigos da central de ajuda e da página do site sobre assinaturas eletrônicas, com nova captura da lista de envelopes
+- Atualização da documentação do módulo ODSign e da identidade visual, com os tamanhos do logotipo na interface
+- Inclusão de testes automatizados da lista única, do filtro de situação, das ações sem o app do ODSign e da trilha de navegação
+- Inclusão das notas da versão 1.2.9 no changelog
+
 ## [1.2.9] — 17/11/2026
 
 ### Notas da revisão
