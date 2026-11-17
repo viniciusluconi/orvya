@@ -250,6 +250,16 @@ const toggle = (key: string, onLabel = RECEIVE.label): Pick<Pref, 'options' | 'r
   read: (p) => (p.inApp?.[key] === false ? 'OFF' : 'ON'),
   write: (v) => ({ inApp: { [key]: v === 'ON' } }),
 });
+// E-mails diários da agenda: só por e-mail, com a frequência escolhida (dias úteis por padrão, como no backend).
+const daily = (key: string): Pick<Pref, 'options' | 'read' | 'write'> => ({
+  options: [
+    { value: 'EVERY_DAY', label: 'Receber por email todos os dias' },
+    { value: 'BUSINESS_DAYS', label: 'Receber por email apenas em dias úteis' },
+    { value: 'NONE', label: 'Não receber' },
+  ],
+  read: (p) => p[key] ?? 'BUSINESS_DAYS',
+  write: (v) => ({ [key]: v }),
+});
 const PREFS: Pref[] = [
   {
     key: 'movements',
@@ -270,17 +280,8 @@ const PREFS: Pref[] = [
   { key: 'billPaid', label: 'Pagamentos de boletos', ...toggle('billPaid', 'Receber notificações quando boletos emitidos forem pagos') },
   // Vem ligada: todos recebem os envelopes do escritório, inclusive os enviados por outra pessoa ou direto no ODSign.
   { key: 'odsign', label: 'Assinaturas eletrônicas (ODSign)', hint: 'Envelopes concluídos, recusados, anulados ou expirados, de todo o escritório.', ...toggle('odsign') },
-  {
-    key: 'dailyDigest',
-    label: 'Compromissos do dia (agenda)',
-    options: [
-      { value: 'EVERY_DAY', label: 'Receber por email todos os dias' },
-      { value: 'BUSINESS_DAYS', label: 'Receber por email apenas em dias úteis' },
-      { value: 'NONE', label: 'Não receber' },
-    ],
-    read: (p) => p.dailyDigest ?? 'BUSINESS_DAYS',
-    write: (v) => ({ dailyDigest: v }),
-  },
+  { key: 'dailyDigest', label: 'Compromissos do dia (agenda)', hint: 'Resumo diário, às 7h, dos compromissos em aberto do dia, com os detalhes e as observações de cada um.', ...daily('dailyDigest') },
+  { key: 'dailyReport', label: 'Relatório do dia (agenda)', hint: 'Resumo diário, às 19h, das atividades do dia cumpridas, não cumpridas e pendentes.', ...daily('dailyReport') },
   { key: 'overdueTasks', label: 'Tarefas atrasadas', hint: 'Resumo diário, às 7h, das atividades em aberto que já venceram.', ...channel(['overdueTasks']) },
   { key: 'tasks', label: 'Tarefas delegadas', hint: 'Quando alguém delegar uma tarefa para você.', ...channel(['tasks']) },
   { key: 'comments', label: 'Comentários nas atividades', hint: 'Novos comentários nas atividades em que você é responsável, autor ou envolvido, e menções a você.', ...toggle('comments') },
