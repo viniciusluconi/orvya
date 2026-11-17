@@ -31,6 +31,14 @@ Jobs e crons (opções iguais às do original): `monitors.search` (`monitor-sear
 
 `searchApi.publications` (`SearchApiJobs::capturePublications`, desde 11/11/2026) grava a situação de cada pesquisa em diários: o engine devolve `synced` e `failed`; as que falharam ficam com `PublicationSearch.lastError`/`lastErrorAt` (aviso e selo "Falha na captura" em Configurar publicações) e as lidas voltam ao normal. Sem resposta do engine, todas as pesquisas que a rodada leria (ativas e fora da carência de 48 h) ficam marcadas e o erro segue para a fila. A falha não avança `lastSyncAt`: o período é lido de novo na rodada seguinte (com a releitura de 7 dias), sem perder publicações.
 
+## Busca de boas-vindas por OAB
+
+`POST lawsuit-monitors/welcome-oab` cria uma busca `OAB_BATCH` com `autoImport` (o único caminho que grava esse campo). Cada resultado elegível vira um `monitors.auto-import`, que chama `importResult(..., automatic: true)`.
+
+Desde 17/11/2026 essa importação liga o monitoramento dos processos que ela mesma cadastra, por `PlanLimitsService::activateMonitoring(..., automatic: true)`. Sem vaga no plano (limite efetivo, com o ajuste do Super Admin), o processo entra sem monitoramento e sem erro; as vagas ficam com as primeiras importações. O processo que já estava cadastrado no escritório é só vinculado à busca e mantém o monitoramento como estava, e um CNJ com dígito verificador inválido entra sem monitoramento (o `activateMonitoring` recusaria o número e derrubaria a importação). Os andamentos completos da importação contam como carga histórica (`MonitoringTarget.initialized`), como na importação manual com monitoramento, então a primeira coleta só avisa o que for novo. A transação reconcilia a cota antes do bloqueio da importação, na mesma ordem das demais ativações.
+
+`GET lawsuit-monitors/welcome-oab` devolve também `monitored` (processos importados pela busca que estão monitorados, sem os suspensos pela cota) e `monitoringFull` (há importados sem monitoramento e a cota não tem vaga). O quadro de acompanhamento do `WelcomeOabHost` mostra "N monitorado(s)" e, com `monitoringFull`, o aviso de que as vagas acabaram. Coberto por `MonitorsTest` (`test_boas_vindas_adiciona_e_monitora_os_processos_encontrados` e `test_boas_vindas_monitora_ate_o_limite_do_plano`) e por `WelcomeOabHost.test.tsx`.
+
 ## Publicações: regras do servidor
 
 - **Limite de nomes** (`publicationNames`): cadastro e ativação de pesquisa conferem o limite e gravam na mesma transação, sob `pg_advisory_xact_lock("<tenantId>:publication-names")` (`PublicationsService::withNamesLock`). Pedidos simultâneos no limite: um passa, o outro recebe 402 `PLAN_LIMIT_REACHED` (`PublicationsConcorrenciaTest`). Pesquisa inativa não ocupa vaga. O downgrade acima do limite é recusado em `SubscriptionService::limitExcess`.
@@ -57,6 +65,8 @@ Resultado real, um arquivo por vez (`php artisan test tests/Feature/<Arquivo>.ph
 `artisan route:list`: `lawsuit-monitors` 15, `superadmin/api-buscas` 24, `portal` 8.
 
 Em 11/11/2026 (revisão de integridade, `docs/modulos/revisoes/monitoramento.md`): `SearchApiGatewayTest` 12 aprovados, 154 asserções; `PublicationsTest` 17 e `PublicationsConcorrenciaTest` 2 (19 aprovados, 290 asserções); suíte completa do backend com 1240 aprovados.
+
+Em 17/11/2026 (monitoramento na busca de boas-vindas), no contêiner de verificações: `MonitorsTest` 30 aprovados, 165 asserções; `MonitorsCliTest`, `MonitorsConcorrenciaTest` e `SignupTest` 13 aprovados, 198 asserções; Pint e PHPStan sem apontamentos. No frontend, o Vitest de `modules/onboarding`, `modules/lawsuitSearch` e `site/help` teve 26 aprovados, com `tsc` e o lint de cores sem erros.
 
 ## Divergências e limites
 

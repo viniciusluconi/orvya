@@ -419,6 +419,51 @@ class MonitorsTest extends TestCase
         $this->assertSame('12345', $saved->oabNumber);
     }
 
+    public function test_boas_vindas_adiciona_e_monitora_os_processos_encontrados(): void
+    {
+        ['client' => $client, 'tenant' => $tenant, 'user' => $user] = $this->createTenantWithOwner();
+        User::admin()->where('id', $user->id)->update(['welcomeOabPending' => true]);
+        $id = $client->post('/lawsuit-monitors/welcome-oab', ['oabNumber' => '54321', 'oabUf' => 'SP'])->json('id');
+        Ctx::runAsTenant($tenant->id, fn () => $this->jobs()->runNow('monitors.search', ['id' => $id, 'attempt' => 0]), ['userId' => $user->id]);
+        $found = count(LawsuitMonitor::admin()->find($id)->result);
+        $this->assertGreaterThan(0, $found);
+        foreach (range(0, $found - 1) as $index) {
+            $this->jobs()->runNow('monitors.auto-import', $this->jobs()->find("monitor-auto-$id-0-$index")['data']);
+        }
+        $status = $client->get('/lawsuit-monitors/welcome-oab')->json('search');
+        $this->assertSame([$found, $found, false, false], [$status['imported'], $status['monitored'], $status['monitoringFull'], $status['pending']]);
+        $this->assertSame($found, Matter::admin()->where('tenantId', $tenant->id)->where('isMonitored', true)->count());
+        $alert = Alert::admin()->where('userId', $user->id)->where('title', 'Busca de processos concluída')->first();
+        $this->assertSame('Os processos elegíveis estão sendo adicionados ao escritório e monitorados até o limite do plano.', $alert->body);
+    }
+
+    /** Só o que a busca cadastra é monitorado, até a cota; o processo já cadastrado e o CNJ inválido entram sem monitoramento. */
+    public function test_boas_vindas_monitora_ate_o_limite_do_plano(): void
+    {
+        ['client' => $client, 'tenant' => $tenant, 'user' => $user] = $this->createTenantWithOwner();
+        Tenant::admin()->where('id', $tenant->id)->update(['customLimits' => json_encode(['monitoredLawsuits' => ['value' => 2]])]);
+        $known = Matter::admin()->create(['tenantId' => $tenant->id, 'type' => 'LAWSUIT', 'title' => 'Autor x Réu', 'cnjNumber' => self::number(), 'responsibleId' => $user->id, 'createdById' => $user->id]);
+        $other = self::number();
+        $invalid = substr($other, 0, 7).sprintf('%02d', ((int) substr($other, 7, 2) + 1) % 100).substr($other, 9);
+        $this->assertFalse(Validators::isValidCnj($invalid));
+        $cnjs = [$known->cnjNumber, $invalid, self::number(), self::number(), self::number()];
+        $complete = ['provenance' => ['source' => 'ODJUD', 'complete' => true], 'movements' => [self::HISTORY]];
+        $id = $this->seedFound($tenant->id, $user->id, array_map(fn ($n) => $this->lawsuit($n, $complete), $cnjs), ['autoImport' => true, 'autoImportPending' => true]);
+        foreach (array_keys($cnjs) as $index) {
+            $this->jobs()->runNow('monitors.auto-import', ['id' => $id, 'index' => $index, 'attempt' => 0, '__tenantId' => $tenant->id, '__userId' => $user->id]);
+        }
+        $matters = Matter::admin()->where('tenantId', $tenant->id)->whereIn('cnjNumber', $cnjs)->get()->keyBy('cnjNumber');
+        $this->assertSame([false, false, true, true, false], array_map(static fn ($n) => (bool) $matters[$n]->isMonitored, $cnjs));
+        $this->assertSame(0, MonitoringTarget::admin()->where('matterId', $known->id)->count());
+        // Os andamentos da importação já são a carga histórica: a primeira coleta só avisa o que for novo.
+        $this->assertSame(2, MonitoringTarget::admin()->where('tenantId', $tenant->id)->where('initialized', true)->count());
+        $saved = LawsuitMonitor::admin()->find($id);
+        $this->assertSame(['LINKED', false], [$saved->status, (bool) $saved->autoImportPending]);
+        $status = $client->get('/lawsuit-monitors/welcome-oab')->json('search');
+        $this->assertSame([5, 2, true], [$status['imported'], $status['monitored'], $status['monitoringFull']]);
+        $this->assertSame(0, $client->get('/lawsuit-monitors/credits')->json('remaining'));
+    }
+
     public function test_autoimportacao_registra_erro_na_ultima_tentativa(): void
     {
         ['client' => $client, 'tenant' => $tenant, 'user' => $user] = $this->createTenantWithOwner();

@@ -370,10 +370,16 @@ class MonitorsService
             return null;
         }
         $results = CourtLink::monitorResults($row->result);
+        $imported = count(array_filter($results, static fn ($i) => Js::truthy($i['importedMatterId'] ?? null)));
+        $matterIds = array_values(array_unique(array_filter(array_map(static fn ($i) => $i['importedMatterId'] ?? null, $results), Js::truthy(...))));
+        // O suspenso pela cota não conta: está fora das vagas do plano.
+        $monitored = $matterIds === [] ? 0 : Matter::query()->whereIn('id', $matterIds)->whereNull('deletedAt')->where('isMonitored', true)
+            ->where(static fn ($w) => $w->whereNull('monitorStatus')->orWhere('monitorStatus', '<>', 'SUSPENDED'))->count();
 
         return [
             'id' => $row->id, 'status' => $row->pausedAt ? 'PAUSED' : $row->status, 'pending' => ! $row->pausedAt && $row->autoImportPending,
-            'found' => count($results), 'imported' => count(array_filter($results, static fn ($i) => Js::truthy($i['importedMatterId'] ?? null))),
+            'found' => count($results), 'imported' => $imported, 'monitored' => $monitored,
+            'monitoringFull' => $monitored < $imported && $this->limits->monitoringQuotaView()['available'] === 0,
             'failed' => count(array_filter($results, static fn ($i) => Js::truthy($i['importError'] ?? null))), 'errorMessage' => $row->errorMessage,
         ];
     }
@@ -1001,7 +1007,7 @@ class MonitorsService
         }
         if ($saved) {
             $count = count(CourtLink::monitorResults($saved->result));
-            $this->notifyFinished($row, 'Busca de processos concluída', $saved->autoImport ? 'Os processos elegíveis estão sendo adicionados automaticamente ao escritório.' : ($count ? "$count processo(s) encontrado(s)." : 'Nenhum processo encontrado.'));
+            $this->notifyFinished($row, 'Busca de processos concluída', $saved->autoImport ? 'Os processos elegíveis estão sendo adicionados ao escritório e monitorados até o limite do plano.' : ($count ? "$count processo(s) encontrado(s)." : 'Nenhum processo encontrado.'));
 
             return ['status' => $saved->status, 'count' => $count];
         }
@@ -1089,9 +1095,13 @@ class MonitorsService
         }
 
         $monitorRequested = $monitor || Schemas::lawsuitSearchMonitorsOnImport($mon->mode);
+        // A busca de boas-vindas liga o monitoramento dos processos que ela cadastra, enquanto houver vaga no plano.
+        // Um processo já cadastrado fica como o escritório o deixou, e um CNJ inválido entra sem monitoramento.
+        $monitorCreated = $automatic && $mon->autoImport && Validators::isValidCnj($item['cnjNumber']);
         $notice = null;
-        $matter = Db::tx(function () use ($tenantId, $userId, $mon, $item, $resultIndex, $results, $resultCourt, $movements, $movementsPending, $lastAt, $monitorRequested, &$notice, &$existing, $visibility) {
-            if ($monitorRequested) {
+        $matter = Db::tx(function () use ($tenantId, $userId, $mon, $item, $resultIndex, $results, $resultCourt, $movements, $movementsPending, $lastAt, $monitorRequested, $monitorCreated, &$notice, &$existing, $visibility) {
+            // A cota vem antes do bloqueio da importação, na mesma ordem das demais ativações.
+            if ($monitorRequested || $monitorCreated) {
                 $this->limits->reconcileMonitoring($tenantId);
             }
             $this->advisoryLock($tenantId.':import:'.$item['cnjNumber']);
@@ -1124,7 +1134,7 @@ class MonitorsService
             } else {
                 $matterId = $this->createImportedMatter($tenantId, $userId, $item, $resultCourt, $lastAt);
             }
-            $monitoring = $monitorRequested
+            $monitoring = $monitorRequested || ($monitorCreated && ! $existing)
                 ? $this->limits->activateMonitoring(['matterId' => $matterId, 'cnjNumber' => $item['cnjNumber']], true)
                 : (bool) ($existing?->isMonitored ?? false);
             if ($monitoring) {

@@ -136,7 +136,7 @@ function AutoImportDetail({ search, results, canCreate, pagination }: { search: 
     onError: (error, _v, id) => toast.error(errorMessage(error), { id }),
   });
   const pending = isSearchPending(search);
-  const message = pending ? 'Os processos são adicionados automaticamente conforme ficam disponíveis. Você pode fechar esta janela e continuar trabalhando.'
+  const message = pending ? 'Os processos são adicionados automaticamente conforme ficam disponíveis e monitorados até o limite do plano. Você pode fechar esta janela e continuar trabalhando.'
     : search.importFailedCount ? 'Alguns processos ainda precisam ser adicionados. Os demais já estão no escritório.'
     : search.status === 'FAILED' ? 'A pesquisa foi interrompida. Os processos já adicionados foram preservados.'
     : search.status === 'NOT_FOUND' ? 'A busca foi concluída sem processos elegíveis para adicionar.'

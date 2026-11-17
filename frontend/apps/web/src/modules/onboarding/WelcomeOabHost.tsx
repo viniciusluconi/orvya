@@ -8,7 +8,7 @@ import { api, errorMessage } from '@/lib/api';
 import { useMe, usePerms, useRefreshMe } from '@/lib/auth';
 import { useDismissal } from '@/lib/dismissals';
 
-type Progress = { id: string; status: string; pending: boolean; found: number; imported: number; failed: number; errorMessage?: string | null };
+type Progress = { id: string; status: string; pending: boolean; found: number; imported: number; monitored?: number; monitoringFull?: boolean; failed: number; errorMessage?: string | null };
 
 export default function WelcomeOabHost() {
   const me = useMe();
@@ -74,7 +74,7 @@ function Welcome() {
             <Select id="welcome-oab-uf" value={oabUf} disabled={start.isPending} onChange={(event) => setOabUf(event.target.value)} options={UFS.map((uf) => ({ value: uf, label: uf }))} placeholder="UF" />
           </Field>
         </div>
-        <p className="text-xs text-muted-foreground">Os processos serão adicionados conforme forem encontrados, sem duplicar os já cadastrados. Você pode continuar usando o Orvya durante a busca.</p>
+        <p className="text-xs text-muted-foreground">Os processos serão adicionados conforme forem encontrados, sem duplicar os já cadastrados, e ficarão monitorados até o limite do seu plano. Você pode continuar usando o Orvya durante a busca.</p>
         <Button type="submit" loading={start.isPending}>Buscar meus processos</Button>
         <Button variant="ghost" disabled={start.isPending} onClick={() => setClosed(true)}>Agora não / Não possuo OAB</Button>
       </form>
@@ -84,7 +84,8 @@ function Welcome() {
     </div>}
     {progress && !progressHidden && <div role="status" aria-live="polite" className="fixed right-4 bottom-14 z-30 grid w-80 max-w-[calc(100vw-2rem)] gap-2 rounded-lg border bg-background p-4 shadow-none">
       <div className="flex items-center gap-2 text-sm font-normal">{searching && <Spinner />}{searching ? 'Adicionando seus processos' : progress.status === 'PAUSED' ? 'Busca pela OAB pausada' : progress.status === 'FAILED' ? 'A busca precisa de atenção' : 'Busca pela OAB concluída'}</div>
-      <p className="text-sm text-muted-foreground">{progress.imported} adicionado(s) · {progress.found} encontrado(s){progress.failed ? ` · ${progress.failed} pendente(s)` : ''}</p>
+      <p className="text-sm text-muted-foreground">{progress.imported} adicionado(s) · {progress.found} encontrado(s){progress.monitored ? ` · ${progress.monitored} monitorado(s)` : ''}{progress.failed ? ` · ${progress.failed} pendente(s)` : ''}</p>
+      {progress.monitoringFull && <p className="text-sm text-muted-foreground">Não há mais vagas de monitoramento no plano. Os demais processos ficam sem monitoramento.</p>}
       {progress.status === 'FAILED' && <p className="text-sm text-muted-foreground">{progress.errorMessage || 'Não foi possível concluir a pesquisa. Tente novamente nos resultados.'}</p>}
       {searching && <p className="text-xs text-muted-foreground">Pode continuar trabalhando. A busca segue em segundo plano.</p>}
       <div className="flex items-center justify-between gap-2">
