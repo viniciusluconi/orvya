@@ -65,14 +65,21 @@ class BillingEventsService
         if (! in_array($evt->eventType, AsaasService::PLATFORM_WEBHOOK_EVENTS, true)) {
             return 'IGNORED';
         }
+        // Sem id textual, `where('asaasPaymentId', null)` vira `IS NULL` e alcançaria a fatura (ou a assinatura) de outro escritório.
         if (is_array($payload['payment'] ?? null) && Js::truthy($payload['payment'])) {
-            return $this->handlePayment($evt, $payload['payment']);
+            return self::hasId($payload['payment']) ? $this->handlePayment($evt, $payload['payment']) : 'IGNORED';
         }
         if (is_array($payload['subscription'] ?? null) && Js::truthy($payload['subscription'])) {
-            return $this->handleSubscription($evt, $payload['subscription']);
+            return self::hasId($payload['subscription']) ? $this->handleSubscription($evt, $payload['subscription']) : 'IGNORED';
         }
 
         return 'IGNORED';
+    }
+
+    /** @param array<string, mixed> $object cobrança ou assinatura do evento */
+    private static function hasId(array $object): bool
+    {
+        return is_string($object['id'] ?? null) && $object['id'] !== '';
     }
 
     private function findSubscription(array $p, ?PlatformInvoice $inv): ?Subscription
@@ -190,9 +197,11 @@ class BillingEventsService
         $reset = in_array($event, ['PAYMENT_RESTORED', 'PAYMENT_REFUND_DENIED', 'PAYMENT_RECEIVED_IN_CASH_UNDONE', 'PAYMENT_REPROVED_BY_RISK_ANALYSIS', 'PAYMENT_CREDIT_CARD_CAPTURE_REFUSED'], true);
         $precTarget = B::PRECEDENCE[$target] ?? 0;
         $precCur = B::PRECEDENCE[$cur] ?? 0;
+        // A exclusão vale para a cobrança em aberto (pendente, vencida ou em análise) e é obsoleta depois de paga, estornada
+        // ou contestada. CANCELED não entra na precedência: por ela (0 < 1), a fatura vencida nunca era cancelada.
         $stale = ($invoice->lastEventAt && $evtAt->lt($invoice->lastEventAt) && $target !== 'CANCELED' && $precTarget <= $precCur && $event !== 'PAYMENT_RECEIVED_IN_CASH_UNDONE')
-            || ($target === 'CANCELED' && B::isPaid($cur))
-            || (! $reset && $precTarget < $precCur)
+            || ($target === 'CANCELED' && ! B::isOpen($cur) && $cur !== 'CANCELED')
+            || (! $reset && $target !== 'CANCELED' && $precTarget < $precCur)
             || ($cur === 'CANCELED' && in_array($target, ['PENDING', 'OVERDUE', 'AWAITING_RISK_ANALYSIS'], true) && $event !== 'PAYMENT_RESTORED');
         if ($stale) {
             return 'IGNORED_STALE';

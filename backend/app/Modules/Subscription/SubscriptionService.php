@@ -17,6 +17,7 @@ use App\Models\Plan;
 use App\Models\PlatformInvoice;
 use App\Models\Subscription;
 use App\Models\Tenant;
+use App\Modules\Asaas\AsaasGateway;
 use App\Modules\Asaas\AsaasService;
 use App\Modules\Asaas\TenantAsaasService;
 use App\Modules\Asaas\WebhooksService;
@@ -265,7 +266,8 @@ class SubscriptionService
             }
             $redis->del($cacheKey);
         }
-        $pix = B::arr($this->asaas()->platform()->pixQrCode($inv->asaasPaymentId));
+        // Fatura de outro ambiente (`sim_…` × real): 409 claro, em vez de um PIX fictício ou de "indisponível".
+        $pix = B::arr($this->asaas()->platform($inv->asaasPaymentId)->pixQrCode($inv->asaasPaymentId));
         if (! $pix) {
             throw Errors::upstream('PIX indisponível para esta fatura.');
         }
@@ -376,6 +378,12 @@ class SubscriptionService
             'externalReference' => $tenantId,
             'notificationDisabled' => ! $notify,
         ];
+    }
+
+    /** O id (assinatura ou cobrança) existe na conta do gateway: `sim_…` só no simulado; os demais, só com a chave real. */
+    private static function inEnvironment(?AsaasGateway $gw, ?string $id): bool
+    {
+        return $gw !== null && Js::truthy($id) && AsaasService::sameEnvironment($gw, (string) $id);
     }
 
     /** @param array<string, mixed> $customer */
@@ -562,6 +570,10 @@ class SubscriptionService
                 }
                 if (Js::truthy($s->asaasSubscriptionId)) {
                     $gw = $this->asaas()->platform();
+                    if (! AsaasService::sameEnvironment($gw, $s->asaasSubscriptionId)) {
+                        // Emitida em outro ambiente (ex.: `sim_sub_…` antes da chave real): não existe nesta conta do Asaas.
+                        throw Errors::conflict('BILLING_ENVIRONMENT_MISMATCH', 'Esta contratação foi emitida em outro ambiente de cobrança e não pode ser retomada. Desista dela e contrate o plano de novo.');
+                    }
                     foreach (B::arrList($gw->subscriptionPayments($s->asaasSubscriptionId)) as $p) {
                         $this->upsertInvoiceFromPayment($s, $p);
                         if (($p['status'] ?? null) !== 'PENDING') {
@@ -702,7 +714,9 @@ class SubscriptionService
             if ($gw) {
                 $s = $this->recoverIssuingSubscription($s, $gw);
             }
-            $remote = Js::truthy($s->asaasSubscriptionId) ? B::arrList($gw->subscriptionPayments($s->asaasSubscriptionId)) : [];
+            // Registros de outro ambiente (`sim_…` × real) não existem nesta conta: nada a consultar ou remover no provedor.
+            $here = static fn (?string $id) => self::inEnvironment($gw, $id);
+            $remote = $here($s->asaasSubscriptionId) ? B::arrList($gw->subscriptionPayments($s->asaasSubscriptionId)) : [];
             foreach ($remote as $p) {
                 if (B::isPaid($p['status'] ?? null)) {
                     $this->applyRemotePayment($p);
@@ -720,11 +734,11 @@ class SubscriptionService
             }
             $remoteIds = array_column($remote, 'id');
             foreach ($local as $inv) {
-                if (Js::truthy($inv->asaasPaymentId) && ! in_array($inv->asaasPaymentId, $remoteIds, true)) {
+                if ($here($inv->asaasPaymentId) && ! in_array($inv->asaasPaymentId, $remoteIds, true)) {
                     $gw->deletePayment($inv->asaasPaymentId);
                 }
             }
-            if (Js::truthy($s->asaasSubscriptionId)) {
+            if ($here($s->asaasSubscriptionId)) {
                 $gw->deleteSubscription($s->asaasSubscriptionId);
             }
 
@@ -781,7 +795,8 @@ class SubscriptionService
         }
         $identificationField = $inv->identificationField;
         if (! Js::truthy($identificationField)) {
-            $identificationField = B::arr($this->asaas()->platform()->identificationField($inv->asaasPaymentId))['identificationField'] ?? null;
+            // Só no ambiente da cobrança: o simulado inventaria uma linha para a cobrança real, e ela ficaria gravada.
+            $identificationField = B::arr($this->asaas()->platform($inv->asaasPaymentId)->identificationField($inv->asaasPaymentId))['identificationField'] ?? null;
             if (! Js::truthy($identificationField)) {
                 throw Errors::upstream('A linha digitável ainda não está disponível. Use o boleto em PDF ou tente novamente em instantes.');
             }
@@ -1266,7 +1281,8 @@ class SubscriptionService
                 $cancelAt = $s->status === 'PENDING_PAYMENT' ? $now
                     : ($s->currentPeriodEnd && $s->currentPeriodEnd->gt($now) ? $s->currentPeriodEnd
                         : ($s->status === 'TRIAL' && $s->tenant->trialEndsAt && $s->tenant->trialEndsAt->gt($now) ? $s->tenant->trialEndsAt : $now));
-                if (Js::truthy($s->asaasSubscriptionId)) {
+                // Assinatura de outro ambiente não existe nesta conta: o cancelamento segue só no Orvya.
+                if (self::inEnvironment($gw, $s->asaasSubscriptionId)) {
                     $gw->updateSubscription($s->asaasSubscriptionId, ['status' => 'INACTIVE']);
                     foreach (B::arrList($gw->subscriptionPayments($s->asaasSubscriptionId)) as $p) {
                         if (empty($p['deleted']) && strcmp((string) $p['dueDate'], B::isoOf($cancelAt)) >= 0 && in_array($p['status'] ?? null, ['PENDING', 'OVERDUE'], true)) {
@@ -1306,7 +1322,8 @@ class SubscriptionService
             }
         }
         $limit = B::isoOf($s->cancelAt) ?? B::todaySP();
-        if ($gw && Js::truthy($s->asaasSubscriptionId)) {
+        // Assinatura e cobranças de outro ambiente (`sim_…` × real) não existem nesta conta: só o registro local é cancelado.
+        if (self::inEnvironment($gw, $s->asaasSubscriptionId)) {
             foreach (B::arrList($gw->subscriptionPayments($s->asaasSubscriptionId)) as $p) {
                 if (empty($p['deleted']) && in_array($p['status'] ?? null, ['PENDING', 'OVERDUE'], true) && ($cancelDebts || strcmp((string) $p['dueDate'], $limit) >= 0)) {
                     $gw->deletePayment($p['id']);
@@ -1321,7 +1338,7 @@ class SubscriptionService
         }
         $open = $openQuery->get();
         foreach ($open as $inv) {
-            if (Js::truthy($inv->asaasPaymentId)) {
+            if (Js::truthy($inv->asaasPaymentId) && self::inEnvironment($platform(), $inv->asaasPaymentId)) {
                 $remote = B::arr($platform()->getPayment($inv->asaasPaymentId));
                 if ($remote && B::isPaid($remote['status'] ?? null)) {
                     $this->applyRemotePayment($remote);
@@ -1513,7 +1530,8 @@ class SubscriptionService
         if (! Js::truthy($s->asaasSubscriptionId)) {
             return $this->subscriptionView($s);
         }
-        $gw = $this->asaas()->platform();
+        // Assinatura de outro ambiente: 409 BILLING_ENVIRONMENT_MISMATCH em vez do 404 do Asaas.
+        $gw = $this->asaas()->platform($s->asaasSubscriptionId);
         $remote = B::arr($gw->getSubscription($s->asaasSubscriptionId));
         if (Js::truthy($remote['customer'] ?? null) && Js::truthy($s->asaasCustomerId) && $remote['customer'] !== $s->asaasCustomerId) {
             throw Errors::conflict('SUBSCRIPTION_SCOPE_MISMATCH', 'O provedor devolveu uma assinatura de outra conta.');

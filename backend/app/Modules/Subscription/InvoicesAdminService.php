@@ -455,7 +455,8 @@ class InvoicesAdminService
         $this->mustBeRemote($inv);
         $p = B::arr($this->asaas()->platform($inv->asaasPaymentId)->updatePayment($inv->asaasPaymentId, ['dueDate' => $dueDate]));
         $before = ['dueDate' => B::isoOf($inv->dueDate), 'status' => $inv->status];
-        PlatformInvoice::admin()->findOrFail($id)->update(['dueDate' => B::dateOf($dueDate)] + ($inv->status === 'OVERDUE' ? ['status' => 'PENDING'] : []));
+        // Outro vencimento muda o código de barras: a linha digitável guardada é descartada, como em upsertInvoiceFromPayment.
+        PlatformInvoice::admin()->findOrFail($id)->update(['dueDate' => B::dateOf($dueDate)] + ($inv->status === 'OVERDUE' ? ['status' => 'PENDING'] : []) + ($before['dueDate'] !== $dueDate ? ['identificationField' => null] : []));
         $this->audit->log(['action' => 'billing.invoice.due_date', 'entity' => 'PlatformInvoice', 'entityId' => $id, 'tenantId' => $inv->tenantId, 'before' => $before, 'after' => ['dueDate' => $dueDate, 'status' => $p['status'] ?? null]]);
 
         return $this->detail($id)['invoice'];
@@ -518,6 +519,10 @@ class InvoicesAdminService
         }
         if ($gw->mode !== 'SANDBOX') {
             throw new AppError(409, 'NOT_SANDBOX', 'Simulação disponível somente no modo simulado ou Sandbox.');
+        }
+        // O Sandbox do Asaas só confirma ou vence a cobrança: o estorno não tem simulação (antes, ia para o "confirmar").
+        if ($event === 'PAYMENT_REFUNDED') {
+            throw Errors::conflict('SANDBOX_REFUND_UNSUPPORTED', 'O Sandbox do Asaas não simula estorno. Use "Estornar" na fatura paga com PIX ou cartão.');
         }
         if ($event === 'PAYMENT_OVERDUE') {
             $gw->sandboxOverdue($inv->asaasPaymentId);

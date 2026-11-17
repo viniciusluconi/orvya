@@ -40,7 +40,8 @@ class AsaasService
      */
     private static function serverTarget(string $key): array
     {
-        $url = trim((string) config('orvya.asaas.api_url'));
+        // Sem a barra final: os caminhos começam por "/" e "…/v3//customers" não é o recurso do Asaas.
+        $url = rtrim(trim((string) config('orvya.asaas.api_url')), '/');
         if ($url === '') {
             $env = str_starts_with($key, '$aact_prod_') ? 'PRODUCTION' : 'SANDBOX';
 

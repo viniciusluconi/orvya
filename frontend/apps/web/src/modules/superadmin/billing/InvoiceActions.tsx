@@ -31,6 +31,11 @@ export function canSimulate(inv: Invoice, mode?: string) {
   return (inv.simulated && mode === 'SIMULATED') || (!inv.simulated && mode === 'SANDBOX');
 }
 
+/** O Sandbox do Asaas só confirma ou vence a cobrança: estorno simulado só existe no modo de testes do Orvya. */
+export function canSimulateRefund(inv: Invoice, mode?: string) {
+  return inv.simulated && mode === 'SIMULATED';
+}
+
 /** Itens do menu ⋮ conforme o status da fatura e as permissões. */
 export function invoiceMenu(inv: Invoice, open: (a: InvoiceAction) => void, opts: { canBilling: boolean; mode?: string }): MenuItem[] {
   const isOpen = OPEN_STATUSES.includes(inv.status) && !!inv.asaasPaymentId;
@@ -56,7 +61,7 @@ export function invoiceMenu(inv: Invoice, open: (a: InvoiceAction) => void, opts
     { group: 'Modo de testes', hidden: !b || !sim },
     { label: 'Simular pagamento', onClick: () => open('simulatePaid'), hidden: !b || !sim || !isOpen },
     { label: 'Simular vencimento', onClick: () => open('simulateOverdue'), hidden: !b || !sim || inv.status !== 'PENDING' },
-    { label: 'Simular estorno', onClick: () => open('simulateRefund'), hidden: !b || !sim || !isPaid },
+    { label: 'Simular estorno', onClick: () => open('simulateRefund'), hidden: !b || !canSimulateRefund(inv, opts.mode) || !isPaid },
     { separator: true, hidden: !b || !isOpen },
     { label: 'Cancelar cobrança', onClick: () => open('cancel'), hidden: !b || !isOpen, danger: true },
   ];

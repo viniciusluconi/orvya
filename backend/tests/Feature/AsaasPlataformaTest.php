@@ -6,13 +6,16 @@ use App\Core\Errors\AppError;
 use App\Models\AuditLog;
 use App\Models\Plan;
 use App\Models\PlatformInvoice;
+use App\Models\ReconciliationItem;
 use App\Models\Subscription;
 use App\Models\WebhookEvent;
 use App\Modules\Asaas\AsaasClient;
 use App\Modules\Asaas\AsaasService;
 use App\Modules\Asaas\RealAsaasGateway;
 use App\Modules\Asaas\WebhooksService;
+use App\Modules\Subscription\BillingUtil as B;
 use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -21,7 +24,9 @@ require_once __DIR__.'/PlanosFixtures.php';
 
 /**
  * Revisão da integração "Asaas da plataforma" (14/11/2026): chave do servidor × ambiente, eventos desconhecidos,
- * cliente de outro ambiente na contratação e validação do evento recebido. Nunca chama o Asaas real.
+ * cliente de outro ambiente na contratação e validação do evento recebido. Revisão de 16/11/2026: simulação no
+ * Sandbox, linha digitável depois de outro vencimento, PIX e boleto de outro ambiente, evento sem id da cobrança ou da
+ * assinatura e contratação pendente de outro ambiente. Nunca chama o Asaas real.
  */
 class AsaasPlataformaTest extends TestCase
 {
@@ -70,6 +75,20 @@ class AsaasPlataformaTest extends TestCase
 
         Http::assertSent(static fn (HttpRequest $q) => str_starts_with($q->url(), 'https://api.asaas.com/v3/') && $q->header('access_token')[0] === self::PROD_KEY);
         Http::assertNotSent(static fn (HttpRequest $q) => str_starts_with($q->url(), 'https://api-sandbox.asaas.com/') && $q->header('access_token')[0] === self::PROD_KEY);
+    }
+
+    public function test_url_do_servidor_com_barra_final_nao_duplica_a_barra_dos_caminhos(): void
+    {
+        Http::fake([
+            'api-sandbox.asaas.com/v3/finance/balance' => Http::response(['balance' => 1]),
+            'api-sandbox.asaas.com/v3/wallets/' => Http::response(['data' => [['id' => 'wal_hmlg']]]),
+        ]);
+        config(['orvya.asaas.api_key' => self::HMLG_KEY, 'orvya.asaas.api_url' => AsaasClient::ASAAS_URLS['SANDBOX'].'/ ']);
+        $asaas = app(AsaasService::class);
+        $this->assertSame(['SANDBOX', AsaasClient::ASAAS_URLS['SANDBOX']], [$asaas->platformConfig()['mode'], $asaas->platformConfig()['baseUrl']]);
+        $this->assertSame('wal_hmlg', $asaas->platform()->test()['walletId']);
+        Http::assertSent(static fn (HttpRequest $q) => $q->url() === 'https://api-sandbox.asaas.com/v3/finance/balance');
+        Http::assertNotSent(static fn (HttpRequest $q) => str_contains($q->url(), 'v3//'));
     }
 
     public function test_chave_do_servidor_de_outro_ambiente_e_recusada_antes_de_chamar_o_asaas_sem_expor_a_chave(): void
@@ -280,5 +299,218 @@ class AsaasPlataformaTest extends TestCase
         $this->assertStringNotContainsString('chave-do-servidor', $r->getContent());
         $this->assertSame($existing, $this->sub($t)->asaasCustomerId);
         Http::assertNotSent(static fn (HttpRequest $q) => $q->method() === 'POST');
+    }
+
+    // ---------------------------------------------------------------- revisão de 16/11/2026
+
+    /** @param array<string, mixed> $data */
+    private function invoiceOf(Subscription $sub, array $data): PlatformInvoice
+    {
+        return PlatformInvoice::admin()->create($data + [
+            'subscriptionId' => $sub->id, 'tenantId' => $sub->tenantId, 'kind' => 'SUBSCRIPTION', 'value' => '219.00',
+            'dueDate' => B::dateOf(self::isoIn(2)), 'status' => 'PENDING', 'billingType' => 'UNDEFINED',
+        ]);
+    }
+
+    private function sandboxKey(): void
+    {
+        config(['orvya.asaas.api_key' => self::HMLG_KEY, 'orvya.asaas.api_url' => AsaasClient::ASAAS_URLS['SANDBOX']]);
+    }
+
+    public function test_simular_estorno_no_sandbox_e_recusado_sem_confirmar_a_cobranca(): void
+    {
+        $sub = $this->sub($this->trial());
+        $paid = $this->invoiceOf($sub, ['status' => 'RECEIVED', 'billingType' => 'PIX', 'asaasPaymentId' => 'pay_rev_'.self::uid(), 'paidAt' => Carbon::now()]);
+        $open = $this->invoiceOf($sub, ['asaasPaymentId' => 'pay_rev_'.self::uid()]);
+        Http::fake(['api-sandbox.asaas.com/v3/sandbox/payment/*' => Http::response(['success' => true])]);
+        $this->sandboxKey();
+        $sa = $this->createSuperAdmin();
+
+        $r = $sa['client']->post("/superadmin/invoices/{$paid->id}/simulate", ['event' => 'PAYMENT_REFUNDED']);
+        $r->assertStatus(409);
+        $this->assertSame('SANDBOX_REFUND_UNSUPPORTED', $r->json('error.code'));
+        // Antes, o "estorno" ia para o endpoint de confirmação do Sandbox.
+        Http::assertNothingSent();
+        $this->assertSame('RECEIVED', PlatformInvoice::admin()->findOrFail($paid->id)->status);
+
+        // Pagamento e vencimento continuam nos endpoints do Sandbox.
+        $ok = $sa['client']->post("/superadmin/invoices/{$open->id}/simulate", ['event' => 'PAYMENT_RECEIVED']);
+        $ok->assertStatus(202);
+        $this->assertSame('SENT_TO_SANDBOX', $ok->json('status'));
+        Http::assertSent(static fn (HttpRequest $q) => $q->method() === 'POST' && str_ends_with($q->url(), "/v3/sandbox/payment/{$open->asaasPaymentId}/confirm"));
+        $sa['client']->post("/superadmin/invoices/{$open->id}/simulate", ['event' => 'PAYMENT_OVERDUE'])->assertStatus(202);
+        Http::assertSent(static fn (HttpRequest $q) => str_ends_with($q->url(), "/v3/sandbox/payment/{$open->asaasPaymentId}/overdue"));
+        Http::assertSentCount(2);
+    }
+
+    public function test_fatura_vencida_cancelada_fica_cancelada_e_a_paga_ou_estornada_nao(): void
+    {
+        $t = $this->ativo();
+        $sa = $t['sa']['client'];
+        $sub = $this->sub($t);
+        $next = PlatformInvoice::admin()->where('subscriptionId', $sub->id)->where('status', 'PENDING')->firstOrFail();
+        $sa->post("/superadmin/invoices/{$next->id}/simulate", ['event' => 'PAYMENT_OVERDUE'])->assertStatus(202);
+        $this->assertSame('OVERDUE', PlatformInvoice::admin()->findOrFail($next->id)->status);
+
+        // Antes, o PAYMENT_DELETED da fatura vencida ficava IGNORED_STALE: removida no Asaas, seguia "Vencida" para a régua.
+        $r = $sa->post("/superadmin/invoices/{$next->id}/cancel", ['reason' => 'Dívida perdoada']);
+        $r->assertOk();
+        $this->assertSame('CANCELED', $r->json('status'));
+        $this->assertNotNull(PlatformInvoice::admin()->findOrFail($next->id)->canceledAt);
+        $this->assertTrue($this->gateway()->getPayment($next->asaasPaymentId)['deleted']);
+        $this->assertSame('PROCESSED', WebhookEvent::admin()->where('paymentRef', $next->asaasPaymentId)->where('eventType', 'PAYMENT_DELETED')->firstOrFail()->status);
+        $this->assertSame(0, PlatformInvoice::admin()->where('subscriptionId', $sub->id)->where('status', 'OVERDUE')->count());
+
+        // Exclusão vinda do Asaas: a cobrança em análise é cancelada; a estornada (como a paga) não volta para cancelada.
+        $analysis = $this->invoiceOf($sub, ['status' => 'AWAITING_RISK_ANALYSIS', 'billingType' => 'CREDIT_CARD', 'asaasPaymentId' => 'pay_rev_'.self::uid()]);
+        $refunded = $this->invoiceOf($sub, ['status' => 'REFUNDED', 'billingType' => 'PIX', 'asaasPaymentId' => 'pay_rev_'.self::uid(), 'refundedValue' => '219.00']);
+        foreach ([[$analysis, 'PROCESSED', 'CANCELED'], [$refunded, 'IGNORED_STALE', 'REFUNDED']] as [$inv, $result, $status]) {
+            $deleted = $this->deliver('PAYMENT_DELETED', ['id' => $inv->asaasPaymentId, 'status' => 'DELETED', 'deleted' => true, 'value' => 219, 'billingType' => $inv->billingType, 'dueDate' => self::isoIn(2), 'subscription' => $sub->asaasSubscriptionId]);
+            $this->assertSame($result, WebhookEvent::admin()->findOrFail($deleted['id'])->status);
+            $this->assertSame($status, PlatformInvoice::admin()->findOrFail($inv->id)->status);
+        }
+    }
+
+    public function test_novo_vencimento_descarta_a_linha_digitavel_guardada(): void
+    {
+        $t = $this->trial();
+        $pid = 'pay_rev_'.self::uid();
+        $old = str_repeat('1', 47);
+        $new = str_repeat('2', 47);
+        $inv = $this->invoiceOf($this->sub($t), ['billingType' => 'BOLETO', 'asaasPaymentId' => $pid, 'identificationField' => $old, 'bankSlipUrl' => 'https://sandbox.asaas.com/b/pdf/rev']);
+        Http::fake(static function (HttpRequest $q) use ($pid, $new) {
+            $path = (string) parse_url($q->url(), PHP_URL_PATH);
+            if ($q->method() === 'PUT' && $path === "/v3/payments/$pid") {
+                return Http::response(['id' => $pid, 'status' => 'PENDING', 'value' => 219, 'billingType' => 'BOLETO', 'dueDate' => $q['dueDate']]);
+            }
+            if ($q->method() === 'GET' && $path === "/v3/payments/$pid/identificationField") {
+                return Http::response(['identificationField' => $new, 'nossoNumero' => '123', 'barCode' => str_repeat('2', 44)]);
+            }
+
+            return Http::response(['errors' => [['code' => 'unexpected', 'description' => $q->method().' '.$path]]], 400);
+        });
+        $this->sandboxKey();
+        $sa = $this->createSuperAdmin();
+
+        // O mesmo vencimento mantém a linha guardada.
+        $sa['client']->post("/superadmin/invoices/{$inv->id}/due-date", ['dueDate' => self::isoIn(2)])->assertOk();
+        $this->assertSame($old, PlatformInvoice::admin()->findOrFail($inv->id)->identificationField);
+
+        $due = self::isoIn(10);
+        $moved = $sa['client']->post("/superadmin/invoices/{$inv->id}/due-date", ['dueDate' => $due]);
+        $moved->assertOk();
+        $this->assertSame($due, substr((string) $moved->json('dueDate'), 0, 10));
+        $this->assertNull(PlatformInvoice::admin()->findOrFail($inv->id)->identificationField);
+
+        // O escritório recebe a linha nova do Asaas, não a do vencimento anterior.
+        $slip = $t['client']->get("/subscription/invoices/{$inv->id}/boleto");
+        $slip->assertOk();
+        $this->assertSame($new, $slip->json('identificationField'));
+        $this->assertSame($new, PlatformInvoice::admin()->findOrFail($inv->id)->identificationField);
+    }
+
+    public function test_pix_e_boleto_de_fatura_de_outro_ambiente_respondem_409_sem_dados_ficticios(): void
+    {
+        $t = $this->trial();
+        $sub = $this->sub($t);
+        $sim = $this->invoiceOf($sub, ['asaasPaymentId' => 'sim_pay_'.self::uid()]);
+        Http::fake();
+        $this->sandboxKey();
+        foreach (['pix', 'boleto'] as $kind) {
+            $r = $t['client']->get("/subscription/invoices/{$sim->id}/$kind");
+            $r->assertStatus(409);
+            $this->assertSame('BILLING_ENVIRONMENT_MISMATCH', $r->json('error.code'));
+        }
+        Http::assertNothingSent();
+
+        // No modo simulado, a cobrança real não ganha PIX nem linha digitável inventados (antes, a linha ficava gravada).
+        config(['orvya.asaas.api_key' => null]);
+        $real = $this->invoiceOf($sub, ['asaasPaymentId' => 'pay_rev_'.self::uid()]);
+        foreach (['pix', 'boleto'] as $kind) {
+            $r = $t['client']->get("/subscription/invoices/{$real->id}/$kind");
+            $r->assertStatus(409);
+            $this->assertSame('BILLING_ENVIRONMENT_MISMATCH', $r->json('error.code'));
+        }
+        $this->assertNull(PlatformInvoice::admin()->findOrFail($real->id)->identificationField);
+        // A fatura do próprio ambiente segue normal.
+        $same = $this->invoiceOf($sub, ['asaasPaymentId' => 'sim_pay_'.self::uid()]);
+        $t['client']->get("/subscription/invoices/{$same->id}/boleto")->assertOk();
+    }
+
+    public function test_evento_da_plataforma_sem_id_da_cobranca_ou_da_assinatura_e_ignorado(): void
+    {
+        $sub = $this->sub($this->trial());
+        // Fatura avulsa ainda sem id no provedor e assinatura sem id remoto: `where(..., null)` as alcançaria.
+        $pending = $this->invoiceOf($sub, ['kind' => 'MANUAL', 'externalReference' => 'inv:rev_'.self::uid(), 'billingType' => 'PIX']);
+        $this->assertNull($sub->asaasSubscriptionId);
+        $webhooks = app(WebhooksService::class);
+        $send = static fn (string $event, array $object) => $webhooks->ingest(['scope' => 'PLATFORM', 'payload' => ['id' => 'evt_rev_'.self::uid(), 'event' => $event, 'dateCreated' => '2026-11-16 10:00:00'] + $object], ['inline' => 'await']);
+        $payment = ['status' => 'RECEIVED', 'value' => 50, 'billingType' => 'PIX', 'dueDate' => self::isoIn(2), 'paymentDate' => self::isoIn(0), 'externalReference' => "sub:{$sub->id}"];
+        foreach ([['id' => null], [], ['id' => ['pay_x']], ['id' => '']] as $id) {
+            $r = $send('PAYMENT_RECEIVED', ['payment' => $id + $payment]);
+            $this->assertSame('IGNORED', WebhookEvent::admin()->findOrFail($r['id'])->status);
+        }
+        $this->assertSame('PENDING', PlatformInvoice::admin()->findOrFail($pending->id)->status);
+        $this->assertSame(0, PlatformInvoice::admin()->where('subscriptionId', $sub->id)->where('status', 'RECEIVED')->count());
+
+        foreach (['SUBSCRIPTION_INACTIVATED', 'SUBSCRIPTION_UPDATED'] as $event) {
+            $r = $send($event, ['subscription' => ['id' => null, 'status' => 'INACTIVE', 'externalReference' => "sub:{$sub->id}"]]);
+            $this->assertSame('IGNORED', WebhookEvent::admin()->findOrFail($r['id'])->status);
+        }
+        $this->assertSame($sub->asaasStatus, Subscription::admin()->findOrFail($sub->id)->asaasStatus);
+        $this->assertSame(0, ReconciliationItem::admin()->where('localRef', $sub->id)->count());
+    }
+
+    public function test_contratacao_pendente_do_simulado_nao_trava_depois_da_chave_real(): void
+    {
+        $t = $this->trial();
+        // Contratação iniciada no modo simulado e não paga.
+        $t['client']->post('/subscription/checkout', $this->corpo())->assertOk();
+        $sub = $this->sub($t);
+        $this->assertSame('PENDING_PAYMENT', $sub->status);
+        $this->assertStringStartsWith('sim_sub_', (string) $sub->asaasSubscriptionId);
+        $simInvoice = PlatformInvoice::admin()->where('subscriptionId', $sub->id)->firstOrFail();
+
+        // A chave real é conectada: os registros `sim_…` não existem nessa conta.
+        $ids = $this->fakeSandbox();
+        $resume = $t['client']->post('/subscription/checkout', $this->corpo());
+        $resume->assertStatus(409);
+        $this->assertSame('BILLING_ENVIRONMENT_MISMATCH', $resume->json('error.code'));
+        $abandon = $t['client']->del('/subscription/checkout');
+        $abandon->assertOk();
+        $this->assertSame('TRIAL', $abandon->json('status'));
+        $this->assertSame('CANCELED', PlatformInvoice::admin()->findOrFail($simInvoice->id)->status);
+        Http::assertNothingSent();
+
+        // A nova contratação nasce na conta real.
+        $t['client']->post('/subscription/checkout', $this->corpo())->assertOk();
+        $sub = $this->sub($t);
+        $this->assertSame([$ids['customer'], $ids['subscription'], 'PENDING_PAYMENT'], [$sub->asaasCustomerId, $sub->asaasSubscriptionId, $sub->status]);
+        Http::assertNotSent(static fn (HttpRequest $q) => str_contains($q->url(), 'sim_') || str_contains($q->body(), 'sim_'));
+    }
+
+    public function test_assinatura_ativa_do_simulado_e_cancelada_com_a_chave_real_sem_chamar_o_asaas(): void
+    {
+        $t = $this->ativo();
+        $sub = $this->sub($t);
+        $this->assertSame('ACTIVE', $sub->status);
+        $this->assertStringStartsWith('sim_sub_', (string) $sub->asaasSubscriptionId);
+        $next = PlatformInvoice::admin()->where('subscriptionId', $sub->id)->where('status', 'PENDING')->firstOrFail();
+        Http::fake();
+        $this->sandboxKey();
+        $sa = $t['sa']['client'];
+
+        $sync = $sa->post("/superadmin/subscriptions/{$sub->id}/sync");
+        $sync->assertStatus(409);
+        $this->assertSame('BILLING_ENVIRONMENT_MISMATCH', $sync->json('error.code'));
+        // O escritório agenda o cancelamento e o Super Admin o antecipa: nenhum dos dois fica preso no 404 do Asaas.
+        $scheduled = $t['client']->post('/subscription/cancel', ['reason' => 'Troca de ambiente']);
+        $scheduled->assertOk();
+        $this->assertNotNull($scheduled->json('cancelAt'));
+        $now = $sa->post("/superadmin/subscriptions/{$sub->id}/cancel", ['when' => 'NOW', 'reason' => 'Troca de ambiente']);
+        $now->assertOk();
+        $this->assertSame('CANCELED', $now->json('status'));
+        $this->assertSame('CANCELED', PlatformInvoice::admin()->findOrFail($next->id)->status);
+        Http::assertNothingSent();
     }
 }

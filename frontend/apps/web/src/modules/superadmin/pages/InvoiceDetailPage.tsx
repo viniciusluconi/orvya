@@ -9,7 +9,7 @@ import { INVOICE_KIND_LABEL, SUBSCRIPTION_STATUS_LABEL } from '@orvya/shared';
 import { api } from '@/lib/api';
 import { date, dateTime, money } from '@/lib/format';
 import { ErrorCard, StatusBadge, TenantLink, useSaPerms } from '../ui';
-import { canSimulate, InvoiceActionModal, type InvoiceAction } from '../billing/InvoiceActions';
+import { canSimulate, canSimulateRefund, InvoiceActionModal, type InvoiceAction } from '../billing/InvoiceActions';
 import { billingTypeLabel, CopyButton, OPEN_STATUSES, webhookEventLabel, type Invoice } from '../billing/shared';
 import { cycleLabel } from '../format';
 import { billingPath } from '../paths';
@@ -89,7 +89,7 @@ export default function InvoiceDetailPage() {
             <Button variant="outline" size="sm" onClick={() => setAct('sync')}>{inv.asaasPaymentId ? 'Atualizar situação' : 'Verificar emissão'}</Button>
             {sim && isOpen && <Button variant="default" size="sm" onClick={() => setAct('simulatePaid')}>Simular pagamento</Button>}
             {sim && inv.status === 'PENDING' && <Button variant="outline" size="sm" onClick={() => setAct('simulateOverdue')}>Simular vencimento</Button>}
-            {sim && ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH'].includes(inv.status) && <Button variant="outline" size="sm" onClick={() => setAct('simulateRefund')}>Simular estorno</Button>}
+            {canSimulateRefund(inv, mode) && ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH'].includes(inv.status) && <Button variant="outline" size="sm" onClick={() => setAct('simulateRefund')}>Simular estorno</Button>}
             {isOpen && <Button variant="destructive" size="sm" onClick={() => setAct('cancel')}>Cancelar cobrança</Button>}
           </div>
         </Card>
