@@ -7,7 +7,6 @@ use App\Core\Context\MemberCtx;
 use App\Core\Database\Db;
 use App\Core\Services\EventsService;
 use App\Core\Services\MailService;
-use App\Core\Services\MailTemplates;
 use App\Core\Shared\NotificationPrefs;
 use App\Core\Shared\Permissions;
 use App\Core\Support\Js;
@@ -31,7 +30,7 @@ use Throwable;
  */
 class AlertsService
 {
-    public function __construct(private EventsService $events, private MailService $mail) {}
+    public function __construct(private EventsService $events, private MailService $mail, private AlertMail $alertMail) {}
 
     /** Atualiza os avisos anteriores à separação de audiências, sem reenviar SSE ou e-mail. Roda ao fim de `orvya:setup` (AlertsModule). */
     public function onModuleInit(): void
@@ -148,6 +147,8 @@ class AlertsService
             $prefBy = UserPreference::on($identity)->whereIn('userId', $ids)->with('user:id,email,name,isActive')->get()->keyBy('userId');
             $created = 0;
             $prefKey = $input['prefKey'] ?? null;
+            // O que o e-mail reproduz é lido uma vez, no primeiro destinatário que o recebe.
+            $content = null;
             foreach ($ids as $userId) {
                 $p = $prefBy[$userId] ?? null;
                 $np = $p?->notificationPrefs;
@@ -188,7 +189,8 @@ class AlertsService
                     }
                 }
                 if (! empty($input['email']) && $p?->user?->isActive && Js::truthy($p->user->email) && (! Js::truthy($prefKey) || NotificationPrefs::emailPrefEnabled($np['email'] ?? null, $prefKey))) {
-                    $this->queueEmail($input, $userId, $p->user->email, $tenantId, $prefKey, $connection, $afterCommit);
+                    $mail = $this->alertEmail($input, $content, $members->firstWhere('userId', $userId), (string) $p->user->name, $tenantId, $db);
+                    $this->queueEmail($input, $mail, $userId, $p->user->email, $tenantId, $prefKey, $connection, $afterCommit);
                 }
             }
 
@@ -196,18 +198,47 @@ class AlertsService
         });
     }
 
-    /** @param array<string, mixed> $input @param list<callable>|null $afterCommit */
-    private function queueEmail(array $input, string $userId, string $email, string $tenantId, ?string $prefKey, ?string $connection, ?array &$afterCommit): void
+    /**
+     * A notificação completa e o registro a que ela se refere (`AlertMail`), conforme as permissões do destinatário. Se a
+     * montagem falhar, sai o e-mail anterior, só com o convite para abrir as notificações: o aviso não se perde e a
+     * transação de quem notificou (a coleta de andamentos, por exemplo) não é desfeita.
+     *
+     * @param  array<string, mixed>  $input
+     * @param  array<string, mixed>|null  $content  lido no primeiro destinatário e reaproveitado nos demais
+     * @return array{subject: string, html: string}
+     */
+    private function alertEmail(array $input, ?array &$content, ?object $member, string $name, string $tenantId, string $db): array
     {
-        $url = rtrim((string) config('orvya.app_url'), '/').'/app/alerts';
+        try {
+            // Savepoint: uma consulta com erro não invalida a transação de quem notificou.
+            return Database::connection($db)->transaction(function () use ($input, &$content, $member, $name, $tenantId, $db) {
+                $content ??= $this->alertMail->prepare($input, $tenantId, $db);
+
+                return $member ? $this->alertMail->render($content, $input, $name, $member, $tenantId, $db) : AlertMail::fallback($input);
+            });
+        } catch (Throwable $e) {
+            Log::warning('E-mail do aviso sem o conteúdo completo: '.$e->getMessage());
+        }
+
+        return AlertMail::fallback($input);
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     * @param  array{subject: string, html: string}  $mail
+     * @param  list<callable>|null  $afterCommit
+     */
+    private function queueEmail(array $input, array $mail, string $userId, string $email, string $tenantId, ?string $prefKey, ?string $connection, ?array &$afterCommit): void
+    {
         $category = strtolower($input['category']);
-        $emailTitle = MailTemplates::MAIL_ALERT_TITLES[$input['category']];
         $message = [
             'to' => $email,
-            'subject' => "$emailTitle — Orvya",
-            'html' => MailTemplates::mailTemplate("alert.$category", $emailTitle, '<p>Há uma atualização para você no Orvya.</p><p>Acesse sua central de notificações com sua conta para conferir os detalhes e as ações disponíveis. As informações são exibidas conforme suas permissões de acesso.</p>', ['label' => 'Ver notificações', 'url' => $url]),
+            'subject' => $mail['subject'],
+            'html' => $mail['html'],
             'template' => "alert.$category",
             'tenantId' => $tenantId,
+            // O e-mail reproduz o conteúdo: no envio, o MailService confere de novo o vínculo, o acesso e a preferência.
+            'authorization' => array_filter(['userId' => $userId, 'prefKey' => $prefKey, 'activityId' => $input['activityId'] ?? null], Js::truthy(...)),
         ];
         $dedupeKey = null;
         if (! empty($input['movement'])) {

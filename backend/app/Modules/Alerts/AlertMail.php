@@ -1,0 +1,693 @@
+<?php
+
+namespace App\Modules\Alerts;
+
+use App\Core\Context\MemberCtx;
+use App\Core\Services\MailTemplates;
+use App\Core\Shared\CourtHearings;
+use App\Core\Shared\Enums;
+use App\Core\Shared\Matters;
+use App\Core\Shared\Permissions;
+use App\Core\Shared\Validators;
+use App\Core\Support\Js;
+use App\Core\Support\Reports;
+use App\Models\Activity;
+use App\Models\ActivityParticipant;
+use App\Models\Consultation;
+use App\Models\Matter;
+use App\Models\MatterInstance;
+use App\Models\Movement;
+use App\Models\Publication;
+use App\Models\Team;
+use App\Models\TeamMember;
+use App\Models\Tenant;
+use App\Models\User;
+use App\Modules\Activities\ActivityUtils;
+use DateTimeInterface;
+use Illuminate\Support\Carbon;
+
+/**
+ * E-mails dos avisos com a notificação completa, como aparece no sino e na página Notificações (título, vínculo, texto,
+ * categoria e hora), seguida do registro a que ela se refere: os andamentos inteiros, as publicações com o texto
+ * integral, os dados e as observações da atividade ou a lista das atrasadas. Cada destinatário recebe só o que as
+ * permissões dele mostram no aplicativo. Textos longos entram recolhidos, com "Ver mais" (`MailTemplates::mailLongText`).
+ */
+final class AlertMail
+{
+    /**
+     * Teto do conteúdo variável (HTML, em bytes): com o layout, a mensagem fica abaixo dos 102 KB a partir dos quais o
+     * Gmail corta o e-mail. O que passar disso continua no Orvya, indicado no próprio e-mail.
+     */
+    private const CONTENT_BYTES = 70_000;
+
+    /** Andamentos ou publicações num e-mail; os demais ficam indicados, com o link para o Orvya. */
+    private const MAX_ITEMS = 20;
+
+    private const MAX_OVERDUE = 30;
+
+    /** Abaixo disto não cabe mais um registro com texto. */
+    private const MIN_ENTRY_BYTES = 1_500;
+
+    private const HEARING_EVENT = ['SCHEDULED' => 'Audiência agendada', 'RESCHEDULED' => 'Audiência redesignada', 'CANCELED' => 'Audiência cancelada'];
+
+    private const DETAILS_TITLE = ['TASK' => 'Detalhes da tarefa', 'EVENT' => 'Detalhes do evento', 'DEADLINE' => 'Detalhes do prazo', 'HEARING' => 'Detalhes da audiência', 'RECORD' => 'Detalhes do registro'];
+
+    private const OPEN_LABEL = ['TASK' => 'Abrir tarefa', 'EVENT' => 'Abrir evento', 'DEADLINE' => 'Abrir prazo', 'HEARING' => 'Abrir audiência', 'RECORD' => 'Abrir registro'];
+
+    private const CUT_NOTE = 'Texto resumido por ser longo demais para o e-mail. Leia a íntegra no Orvya.';
+
+    private const CLOSING = 'As informações refletem o Orvya no momento do envio. Abra o Orvya para conferir as atualizações e as ações disponíveis.';
+
+    /**
+     * O que o e-mail reproduz, lido uma vez para todos os destinatários do aviso, na conexão da transação em andamento:
+     * os andamentos da coleta e o aviso entram no mesmo commit.
+     *
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
+    public function prepare(array $input, string $tenantId, string $db): array
+    {
+        $content = ['tenantName' => (string) Tenant::admin()->where('id', $tenantId)->value('name'), 'at' => Carbon::now()];
+        if (! empty($input['movement'])) {
+            return $content + $this->movements($input['movement'], $tenantId, $db);
+        }
+        if (Js::truthy($input['activityId'] ?? null)) {
+            return $content + $this->activity((string) $input['activityId'], $tenantId, $db);
+        }
+        if (! empty($input['publicationIds'])) {
+            return $content + ['publications' => Publication::on($db)->where('tenantId', $tenantId)->whereIn('id', array_values($input['publicationIds']))
+                ->orderByDesc('publishedAt')->orderBy('id')->get(['id', 'publishedAt', 'journal', 'content', 'cnjNumber', 'matterId'])->all()];
+        }
+
+        return $content;
+    }
+
+    /**
+     * Mensagem de um destinatário: o cartão da notificação e o registro completo, conforme as permissões dele.
+     *
+     * @param  array<string, mixed>  $content  resultado de `prepare`
+     * @param  array<string, mixed>  $input
+     * @param  object  $member  vínculo do destinatário (Membership: userId, profile, isAdmin…)
+     * @return array{subject: string, html: string}
+     */
+    public function render(array $content, array $input, string $name, object $member, string $tenantId, string $db): array
+    {
+        $category = (string) $input['category'];
+        $title = self::cnj(mb_substr((string) $input['title'], 0, 300));
+        $body = Js::truthy($input['body'] ?? null) ? self::cnj((string) $input['body']) : null;
+        $link = $input['link'] ?? null;
+        $budget = self::CONTENT_BYTES;
+        $section = ['html' => '', 'context' => null, 'subject' => null, 'cta' => null, 'body' => true, 'preheader' => null];
+        if (array_key_exists('movements', $content)) {
+            $section = $this->movementSection($content, $budget) + $section;
+        } elseif (! empty($content['activity'])) {
+            $section = $this->activitySection($content['activity'], $budget) + $section;
+        } elseif (array_key_exists('publications', $content)) {
+            $section = $this->publicationSection($content['publications'], $member, $tenantId, $db, $budget) + $section;
+        } elseif (Js::truthy($input['overdueBefore'] ?? null)) {
+            $section = $this->overdueSection((string) $input['overdueBefore'], $member, $tenantId, $db, $budget) + $section;
+        }
+        $context = $section['context'];
+        $meta = (Enums::ALERT_CATEGORY_LABEL[$category] ?? Enums::ALERT_CATEGORY_LABEL['OTHER']).' · '.self::dateTime($content['at'] ?? Carbon::now());
+        $office = Js::truthy($content['tenantName'] ?? null) ? 'no escritório <strong>'.MailTemplates::escapeHtml($content['tenantName']).'</strong>' : 'no seu escritório';
+        // O texto do aviso de andamento não tem limite na gravação: no cartão, cabe no que sobra do e-mail.
+        $cardBody = $section['body'] && $body !== null ? self::fit($body, max(4_000, min($budget, 12_000)))[0] : null;
+        $html = '<p>Olá, '.MailTemplates::escapeHtml($name).".</p><p>Você tem uma nova notificação $office:</p>"
+            .MailTemplates::mailNotification(['title' => $title, 'context' => $context, 'body' => $cardBody, 'meta' => $meta])
+            .$section['html']
+            .'<p style="margin:24px 0 0">'.self::CLOSING.'</p>';
+        $cta = $section['cta'] ?? ['label' => self::link($link) !== null ? 'Abrir no Orvya' : 'Ver notificações'];
+        $subject = $title.(Js::truthy($section['subject']) && ! str_contains($title, (string) $section['subject']) ? ' · '.$section['subject'] : '');
+
+        return [
+            'subject' => self::limit($subject, 150).' — Orvya',
+            'html' => MailTemplates::mailTemplate(
+                'alert.'.strtolower($category),
+                MailTemplates::MAIL_ALERT_TITLES[$category] ?? MailTemplates::MAIL_ALERT_TITLES['OTHER'],
+                $html,
+                ['label' => $cta['label'], 'url' => self::url(self::link($link))],
+                ['preheader' => self::limit(self::oneLine($section['preheader'] ?? $context ?? $body ?? $title), 150)],
+            ),
+        ];
+    }
+
+    /**
+     * O e-mail anterior, só com o convite para abrir as notificações: reserva quando a montagem do conteúdo falha, para
+     * não perder o aviso nem desfazer a transação de quem notificou.
+     *
+     * @param  array<string, mixed>  $input
+     * @return array{subject: string, html: string}
+     */
+    public static function fallback(array $input): array
+    {
+        $category = (string) $input['category'];
+        $title = MailTemplates::MAIL_ALERT_TITLES[$category] ?? MailTemplates::MAIL_ALERT_TITLES['OTHER'];
+
+        return [
+            'subject' => "$title — Orvya",
+            'html' => MailTemplates::mailTemplate('alert.'.strtolower($category), $title, '<p>Há uma atualização para você no Orvya.</p><p>Acesse sua central de notificações com sua conta para conferir os detalhes e as ações disponíveis. As informações são exibidas conforme suas permissões de acesso.</p>', ['label' => 'Ver notificações', 'url' => self::url(null)]),
+        ];
+    }
+
+    /**
+     * Compromissos do resumo diário da agenda, cada um com horário, tipo, título, vínculo, responsável, envolvidos,
+     * local, sala virtual e observações. O que a pessoa não vê na Agenda (`$visible`) aparece só com o tipo e o horário.
+     *
+     * @param  iterable<Activity>  $activities  com `participantIds`
+     * @param  array{names: array<string, string>, teams: array<string, string>, matters: array<string, array<string, mixed>>, consultations: array<string, string>}  $lookups
+     * @param  list<string>  $visible
+     */
+    public static function agendaEntries(iterable $activities, array $lookups, array $visible): string
+    {
+        $budget = self::CONTENT_BYTES;
+        $visible = array_flip($visible);
+        $entries = [];
+        $omitted = 0;
+        foreach ($activities as $a) {
+            if ($budget < self::MIN_ENTRY_BYTES) {
+                $omitted++;
+
+                continue;
+            }
+            $time = $a->startAt && ! $a->allDay
+                ? self::time($a->startAt).($a->endAt ? ' – '.self::time($a->endAt) : '').' (horário de Brasília)'
+                : 'Dia inteiro ou sem horário definido';
+            $meta = (Enums::ACTIVITY_TYPE_LABEL[$a->type] ?? 'Atividade').' · '.$time;
+            if (! isset($visible[$a->id])) {
+                $entries[] = ['meta' => $meta, 'title' => 'Compromisso em processo restrito', 'footer' => ['Os detalhes aparecem para quem tem acesso ao processo ou ao atendimento.']];
+
+                continue;
+            }
+            [$text, $cut] = self::fit(self::description($a), $budget);
+            $entry = [
+                'meta' => $meta,
+                'title' => self::cnj((string) $a->title),
+                'html' => self::compactRows(self::activityRows($a, $lookups, ['responsible', 'participants', 'link', 'place'])),
+                'text' => $text,
+                'footer' => $cut ? [self::CUT_NOTE] : [],
+            ];
+            $budget -= strlen(MailTemplates::mailEntries([$entry]));
+            $entries[] = $entry;
+        }
+
+        return MailTemplates::mailEntries($entries).($omitted ? self::more($omitted, 'compromisso', 'compromissos', 'na agenda do Orvya') : '');
+    }
+
+    /** @param array{matterId: string, movementIds: list<string>} $movement @return array<string, mixed> */
+    private function movements(array $movement, string $tenantId, string $db): array
+    {
+        $matter = Matter::on($db)->where('id', $movement['matterId'])->where('tenantId', $tenantId)->first(['id', 'title', 'cnjNumber', 'recordNumber']);
+        $rows = Movement::on($db)->where('tenantId', $tenantId)->where('matterId', $movement['matterId'])->whereIn('id', $movement['movementIds'])
+            ->orderByDesc('occurredAt')->orderByDesc('createdAt')->orderByDesc('id')->get(['id', 'instanceId', 'occurredAt', 'contentHtml']);
+        $instanceIds = $rows->pluck('instanceId')->filter()->unique()->values()->all();
+        $instances = $instanceIds !== [] ? MatterInstance::on($db)->where('tenantId', $tenantId)->whereIn('id', $instanceIds)->get(['id', 'kind', 'instance'])->keyBy('id') : collect();
+
+        return [
+            'matter' => $matter ? self::matterInfo($matter) : null,
+            'movements' => $rows->map(static function (Movement $m) use ($instances): array {
+                $instance = $m->instanceId ? $instances->get($m->instanceId) : null;
+
+                return [
+                    'occurredAt' => $m->occurredAt,
+                    'contentHtml' => (string) $m->contentHtml,
+                    // Como o filtro de instâncias da ficha: "Recurso · 2º Grau".
+                    'instance' => $instance ? ($instance->kind === 'APPEAL' ? 'Recurso' : 'Desdobramento').' · '.(Enums::INSTANCE_LABEL[$instance->instance] ?? $instance->instance) : null,
+                ];
+            })->all(),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function activity(string $id, string $tenantId, string $db): array
+    {
+        $a = Activity::on($db)->where('id', $id)->where('tenantId', $tenantId)->whereNull('deletedAt')->first();
+        if (! $a) {
+            return [];
+        }
+        $participants = ActivityParticipant::on($db)->where('tenantId', $tenantId)->where('activityId', $a->id)->pluck('userId')->all();
+        $userIds = array_values(array_unique(array_filter([$a->responsibleId, $a->createdById, $a->completedById, ...$participants], Js::truthy(...))));
+        $matter = $a->matterId ? Matter::on($db)->where('id', $a->matterId)->where('tenantId', $tenantId)->first(['id', 'title', 'cnjNumber', 'recordNumber']) : null;
+
+        return ['activity' => [
+            'model' => $a,
+            'participants' => $participants,
+            'lookups' => [
+                'names' => $userIds !== [] ? User::admin()->whereIn('id', $userIds)->pluck('name', 'id')->all() : [],
+                'teams' => $a->responsibleTeamId ? Team::on($db)->where('tenantId', $tenantId)->where('id', $a->responsibleTeamId)->pluck('name', 'id')->all() : [],
+                'matters' => $matter ? [$matter->id => self::matterInfo($matter)] : [],
+                'consultations' => $a->consultationId ? Consultation::on($db)->where('tenantId', $tenantId)->where('id', $a->consultationId)->pluck('subject', 'id')->all() : [],
+            ],
+        ]];
+    }
+
+    /** @param array<string, mixed> $content @return array<string, mixed> */
+    private function movementSection(array $content, int &$budget): array
+    {
+        $matter = $content['matter'];
+        $movements = $content['movements'];
+        $count = count($movements);
+        $context = $matter ? self::join([$matter['cnj'], $matter['title']]) : null;
+        if ($count === 0) {
+            return ['context' => $context, 'subject' => $matter['title'] ?? null, 'cta' => ['label' => 'Ver andamentos']];
+        }
+        // O processo já está no vínculo do cartão; a seção traz cada andamento inteiro, do mais recente.
+        $html = MailTemplates::mailHeading($count > 1 ? "Andamentos recebidos ($count)" : 'Andamento recebido');
+        $budget -= strlen($html);
+        $entries = [];
+        $omitted = 0;
+        foreach ($movements as $i => $m) {
+            if ($i >= self::MAX_ITEMS || $budget < self::MIN_ENTRY_BYTES) {
+                $omitted = $count - $i;
+                break;
+            }
+            $parsed = self::parseMovement($m['contentHtml']);
+            [$text, $cut] = self::fit($parsed['body'], $budget);
+            $footer = [];
+            if ($parsed['by']) {
+                $footer[] = "Movimentado por: {$parsed['by']}";
+            }
+            // Só com data: "designação de audiência" sem data é sugestão a conferir na notificação, não uma audiência marcada.
+            $hearing = CourtHearings::detectCourtHearing($m['contentHtml']);
+            if ($hearing && $hearing['date']) {
+                $details = self::join([self::isoDate($hearing['date']), $hearing['time'], $hearing['modality'] ? (Enums::MODALITY_LABEL[$hearing['modality']] ?? null) : null]);
+                $footer[] = (self::HEARING_EVENT[$hearing['event']] ?? 'Audiência identificada').": $details. Abra a notificação no Orvya para atualizar a agenda.";
+            }
+            if ($cut) {
+                $footer[] = self::CUT_NOTE;
+            }
+            $entry = ['meta' => self::join([self::movementWhen($m['occurredAt']), $m['instance']]), 'title' => $parsed['title'] !== null ? self::cnj($parsed['title']) : null, 'text' => self::cnj($text), 'footer' => $footer];
+            $budget -= strlen(MailTemplates::mailEntries([$entry]));
+            $entries[] = $entry;
+        }
+        $html .= MailTemplates::mailEntries($entries).($omitted ? self::more($omitted, 'andamento', 'andamentos', 'na ficha do processo, no Orvya') : '');
+
+        return ['html' => $html, 'context' => $context, 'subject' => $matter['title'] ?? null, 'cta' => ['label' => 'Ver andamentos'], 'body' => false];
+    }
+
+    /** @param array{model: Activity, participants: list<string>, lookups: array<string, array<string, mixed>>} $data @return array<string, mixed> */
+    private function activitySection(array $data, int &$budget): array
+    {
+        $a = $data['model'];
+        $a->setAttribute('participantIds', $data['participants']);
+        $lookups = $data['lookups'];
+        $matter = $a->matterId ? ($lookups['matters'][$a->matterId] ?? null) : null;
+        $consultation = $a->consultationId ? ($lookups['consultations'][$a->consultationId] ?? null) : null;
+        // Mesmo vínculo da página Notificações: título da atividade, atendimento (sem processo), número e título do processo.
+        $context = self::join([self::cnj((string) $a->title), $matter ? null : $consultation, $matter['cnj'] ?? null, $matter['title'] ?? null]);
+        $rows = [
+            ['Tipo', MailTemplates::escapeHtml(Enums::ACTIVITY_TYPE_LABEL[$a->type] ?? 'Atividade')],
+            ['Título', MailTemplates::escapeHtml(self::cnj((string) $a->title))],
+            ['Data', MailTemplates::escapeHtml(self::activityWhen($a))],
+            ['Status', MailTemplates::escapeHtml(self::status($a))],
+            ...self::activityRows($a, $lookups, ['responsible', 'participants', 'priority', 'link', 'place', 'alert', 'result', 'createdBy']),
+        ];
+        $html = MailTemplates::mailHeading(self::DETAILS_TITLE[$a->type] ?? 'Detalhes da atividade').MailTemplates::mailDetailsHtml($rows);
+        $budget -= strlen($html);
+        [$text, $cut] = self::fit(self::description($a), $budget);
+        if ($text !== '') {
+            $t = MailTemplates::theme();
+            $html .= MailTemplates::mailHeading('Observações').'<div style="font-size:14px;line-height:22px;color:'.$t['body'].'">'.MailTemplates::mailLongText($text).'</div>'
+                .($cut ? '<p style="margin:8px 0 0;font-size:13px;line-height:20px;color:'.$t['muted'].'">'.self::CUT_NOTE.'</p>' : '');
+        }
+
+        return ['html' => $html, 'context' => $context, 'cta' => ['label' => self::OPEN_LABEL[$a->type] ?? 'Abrir atividade']];
+    }
+
+    /** @param list<Publication> $publications @return array<string, mixed> */
+    private function publicationSection(array $publications, object $member, string $tenantId, string $db, int &$budget): array
+    {
+        $ctx = self::memberCtx($member, $tenantId, $db);
+        // Colaborador não abre Publicações no aplicativo: recebe só o aviso.
+        if ($publications === [] || ! Permissions::can($ctx, 'publications.access')) {
+            return ['cta' => ['label' => 'Ver publicações']];
+        }
+        $matterIds = array_values(array_unique(array_filter(array_map(static fn (Publication $p) => $p->matterId, $publications), Js::truthy(...))));
+        $cnjs = array_values(array_unique(array_filter(array_map(static fn (Publication $p) => $p->cnjNumber, $publications), Js::truthy(...))));
+        // Processo oculto ao destinatário não aparece, como na tela de Publicações.
+        $matters = Matter::on($db)->where('tenantId', $tenantId)->where(ActivityUtils::visibleMatterWhere($ctx))
+            ->where(static fn ($w) => $w->whereIn('id', $matterIds)->orWhereIn('cnjNumber', $cnjs))->orderBy('id')->get(['id', 'title', 'cnjNumber', 'recordNumber']);
+        $byId = $matters->keyBy('id');
+        $byCnj = $matters->filter(static fn (Matter $m) => Js::truthy($m->cnjNumber))->keyBy('cnjNumber');
+        $count = count($publications);
+        $html = MailTemplates::mailHeading($count > 1 ? "Publicações recebidas ($count)" : 'Publicação recebida');
+        $budget -= strlen($html);
+        $entries = [];
+        $omitted = 0;
+        $single = null;
+        $labels = [];
+        foreach ($publications as $i => $p) {
+            if ($i >= self::MAX_ITEMS || $budget < self::MIN_ENTRY_BYTES) {
+                $omitted = $count - $i;
+                break;
+            }
+            $cnj = Js::truthy($p->cnjNumber) ? Validators::formatCnj($p->cnjNumber) : null;
+            $linked = Js::truthy($p->matterId) ? $byId->get($p->matterId) : null;
+            $suggested = ! $linked && Js::truthy($p->cnjNumber) ? $byCnj->get($p->cnjNumber) : null;
+            $matter = $linked ?? $suggested;
+            $single ??= ['cnj' => $cnj, 'matter' => $matter?->title];
+            // Prévia na caixa de entrada: o processo (ou o diário) de cada publicação, e não o texto fixo do aviso.
+            $labels[] = $matter?->title ?? ($cnj ? "Processo $cnj" : (Js::truthy($p->journal) ? (string) $p->journal : 'Publicação'));
+            $rows = $matter ? [[$linked ? 'Processo' : 'Processo com este número', MailTemplates::escapeHtml(implode(' - ', array_filter(['Ficha '.Matters::formatMatterRecordNumber((int) $matter->recordNumber), $matter->title])))]] : [];
+            [$text, $cut] = self::fit(self::plain((string) $p->content, false), $budget);
+            $entry = [
+                'meta' => self::join([self::civilDate($p->publishedAt), Js::truthy($p->journal) ? (string) $p->journal : null]),
+                'title' => $cnj ? "Processo $cnj" : null,
+                'html' => self::compactRows($rows),
+                'text' => $text !== '' ? $text : 'Conteúdo da publicação não informado.',
+                'footer' => $cut ? [self::CUT_NOTE] : [],
+            ];
+            $budget -= strlen(MailTemplates::mailEntries([$entry]));
+            $entries[] = $entry;
+        }
+        $html .= MailTemplates::mailEntries($entries).($omitted ? self::more($omitted, 'publicação', 'publicações', 'em Publicações, no Orvya') : '');
+
+        return [
+            'html' => $html,
+            'context' => $count === 1 && $single ? self::join([$single['cnj'], $single['matter']]) : null,
+            'subject' => $count === 1 ? ($single['matter'] ?? null) : null,
+            'cta' => ['label' => 'Ver publicações'],
+            'preheader' => ($count > 1 ? "$count publicações: " : '').implode(' · ', array_slice(array_values(array_unique($labels)), 0, 3)).(count(array_unique($labels)) > 3 ? '…' : ''),
+        ];
+    }
+
+    /** As atividades em aberto vencidas antes de `$before` sob a responsabilidade do destinatário, das mais antigas. @return array<string, mixed> */
+    private function overdueSection(string $before, object $member, string $tenantId, string $db, int &$budget): array
+    {
+        $ctx = self::memberCtx($member, $tenantId, $db);
+        $query = Activity::on($db)->where('tenantId', $tenantId)->whereNull('deletedAt')->where('status', 'OPEN')->where('dueDate', '<', $before)
+            // Como a contagem do aviso: o responsável direto ou, sem ele, os membros da equipe responsável.
+            ->where(static fn ($w) => $w->where('responsibleId', $ctx->userId)->orWhere(static fn ($t) => $t->whereNull('responsibleId')->whereIn('responsibleTeamId', $ctx->teamIds)))
+            ->where(ActivityUtils::visibleActivityWhere($ctx));
+        $total = (clone $query)->count();
+        if ($total === 0) {
+            return ['cta' => ['label' => 'Ver atividades atrasadas']];
+        }
+        $rows = $query->orderBy('dueDate')->orderBy('id')->limit(self::MAX_OVERDUE)->get(['id', 'type', 'title', 'dueDate', 'matterId', 'consultationId']);
+        $matterIds = $rows->pluck('matterId')->filter()->unique()->values()->all();
+        $matters = $matterIds !== [] ? Matter::on($db)->where('tenantId', $tenantId)->whereIn('id', $matterIds)->get(['id', 'title', 'cnjNumber', 'recordNumber'])->keyBy('id') : collect();
+        $consultationIds = $rows->pluck('consultationId')->filter()->unique()->values()->all();
+        $consultations = $consultationIds !== [] ? Consultation::on($db)->where('tenantId', $tenantId)->whereIn('id', $consultationIds)->pluck('subject', 'id')->all() : [];
+        $entries = [];
+        foreach ($rows as $a) {
+            $matter = $a->matterId && $matters->has($a->matterId) ? self::matterInfo($matters->get($a->matterId)) : null;
+            $entries[] = [
+                'meta' => (Enums::ACTIVITY_TYPE_LABEL[$a->type] ?? 'Atividade').' · venceu em '.Reports::fmtDate($a->dueDate),
+                'title' => self::cnj((string) $a->title),
+                'html' => self::compactRows(array_values(array_filter([
+                    $matter ? ['Processo', MailTemplates::escapeHtml(self::join([$matter['cnj'], $matter['title']]))] : null,
+                    ! $matter && $a->consultationId && isset($consultations[$a->consultationId]) ? ['Atendimento', MailTemplates::escapeHtml($consultations[$a->consultationId])] : null,
+                ]))),
+            ];
+        }
+        $html = MailTemplates::mailHeading("Atividades atrasadas ($total)").MailTemplates::mailEntries($entries)
+            .($total > count($entries) ? self::more($total - count($entries), 'atividade atrasada', 'atividades atrasadas', 'na Agenda do Orvya') : '');
+        $budget -= strlen($html);
+
+        return ['html' => $html, 'cta' => ['label' => 'Ver atividades atrasadas']];
+    }
+
+    /**
+     * Linhas de detalhe da atividade (valor em HTML), na ordem da ficha: responsável, envolvidos, prioridade, processo ou
+     * atendimento, local, fórum, sala virtual, alerta, resultado e autor.
+     *
+     * @param  array<string, array<string, mixed>>  $lookups
+     * @param  list<string>  $fields
+     * @return list<array{0: string, 1: string}>
+     */
+    private static function activityRows(Activity $a, array $lookups, array $fields): array
+    {
+        $e = MailTemplates::escapeHtml(...);
+        $names = $lookups['names'] ?? [];
+        $rows = [];
+        $want = array_flip($fields);
+        if (isset($want['responsible'])) {
+            $team = $a->responsibleTeamId ? ($lookups['teams'][$a->responsibleTeamId] ?? null) : null;
+            $responsible = $team !== null ? "Equipe $team" : ($a->responsibleId ? ($names[$a->responsibleId] ?? null) : null);
+            if ($responsible !== null) {
+                $rows[] = ['Responsável', $e($responsible)];
+            }
+        }
+        if (isset($want['participants'])) {
+            $participants = array_values(array_filter(array_map(static fn ($id) => $names[$id] ?? null, (array) ($a->getAttribute('participantIds') ?? []))));
+            if ($participants !== []) {
+                $rows[] = ['Envolvidos', $e(implode(', ', $participants))];
+            }
+        }
+        if (isset($want['priority']) && (int) $a->priority > 0) {
+            $rows[] = ['Prioridade', $e(Enums::PRIORITY_LABEL[(int) $a->priority] ?? (string) $a->priority)];
+        }
+        if (isset($want['link'])) {
+            $matter = $a->matterId ? ($lookups['matters'][$a->matterId] ?? null) : null;
+            $consultation = $a->consultationId ? ($lookups['consultations'][$a->consultationId] ?? null) : null;
+            if ($matter) {
+                $rows[] = ['Processo', $e(self::join([$matter['cnj'], $matter['title']]))];
+            }
+            if ($consultation !== null) {
+                $rows[] = ['Atendimento', $e($consultation)];
+            }
+        }
+        if (isset($want['place'])) {
+            $place = self::join([Js::truthy($a->location) ? (string) $a->location : null, $a->modality ? (Enums::MODALITY_LABEL[$a->modality] ?? null) : null]);
+            if ($place) {
+                $rows[] = ['Local', $e($place)];
+            }
+            $court = implode(' — ', array_filter([(string) $a->courthouse, (string) $a->courtRoom], Js::truthy(...)));
+            if ($court !== '') {
+                $rows[] = ['Fórum', $e($court)];
+            }
+            if (Js::truthy($a->meetingUrl)) {
+                $url = (string) $a->meetingUrl;
+                $safe = in_array(parse_url($url, PHP_URL_SCHEME), ['http', 'https'], true) && ! preg_match('/[\s"<>]/', $url);
+                $t = MailTemplates::theme();
+                $rows[] = ['Sala virtual', $safe ? '<a href="'.$e($url).'" style="color:'.$t['link'].';font-weight:600;text-decoration:underline;word-break:break-all;overflow-wrap:anywhere">Acessar sala virtual</a>' : $e($url)];
+            }
+        }
+        if (isset($want['alert']) && $a->alertAmount) {
+            $rows[] = ['Alerta', $e($a->alertAmount.' '.($a->alertUnit === 'HOURS' ? 'hora(s)' : 'dia(s)').' antes')];
+        }
+        if (isset($want['result']) && Js::truthy($a->completionResult) && $a->status !== 'OPEN') {
+            $rows[] = [$a->status === 'CANCELED' ? 'Motivo' : 'Resultado', $e((string) $a->completionResult)];
+        }
+        if (isset($want['createdBy']) && isset($names[$a->createdById])) {
+            $rows[] = ['Criado por', $e($names[$a->createdById])];
+        }
+
+        return $rows;
+    }
+
+    /** Detalhes curtos dentro de um registro: rótulo em Grafite e valor em Marinho, uma linha cada. @param list<array{0: string, 1: string}> $rows */
+    private static function compactRows(array $rows): string
+    {
+        $t = MailTemplates::theme();
+        $html = '';
+        foreach ($rows as [$label, $value]) {
+            $html .= '<p style="margin:0 0 6px;font-size:13px;line-height:20px;color:'.$t['muted'].'">'.MailTemplates::escapeHtml($label).': <span style="color:'.$t['text'].';font-weight:500">'.$value.'</span></p>';
+        }
+
+        return $html;
+    }
+
+    /**
+     * Título (o primeiro trecho em negrito, quando abre o texto), corpo e "Movimentado por", como a lista de andamentos
+     * da ficha do processo.
+     *
+     * @return array{title: string|null, body: string, by: string|null}
+     */
+    public static function parseMovement(string $html): array
+    {
+        $lines = array_values(array_filter(array_map('trim', explode("\n", self::plain($html, true))), static fn (string $line) => $line !== ''));
+        $by = null;
+        if ($lines !== [] && preg_match('/^movimentado por:\s*(.+)$/iu', $lines[count($lines) - 1], $match)) {
+            $by = trim($match[1]);
+            array_pop($lines);
+        }
+        $strong = preg_match('~<(strong|b)\b[^>]*>([\s\S]*?)</\1\s*>~i', $html, $found) ? trim(self::plain($found[2], true)) : '';
+        $title = $strong !== '' && ($lines[0] ?? null) === $strong ? array_shift($lines) : null;
+
+        return ['title' => $title, 'body' => implode("\n", $lines), 'by' => $by];
+    }
+
+    /**
+     * HTML do tribunal ou de uma importação em texto, com as quebras de linha da tela. Publicações em texto puro ficam
+     * como vieram, como na tela de Publicações.
+     */
+    private static function plain(string $value, bool $html): string
+    {
+        if ($html || preg_match('~</?(?:p|div|span|br|table|td|tr|ul|ol|li|h[1-6]|script|style)\b~i', $value)) {
+            $value = (string) preg_replace('~<(script|style|template)\b[^>]*>[\s\S]*?</\1\s*>~i', '', $value);
+            $value = (string) preg_replace('~<br\s*/?>~i', "\n", $value);
+            $value = (string) preg_replace('~</(?:p|div|tr|li|h[1-6])\s*>~i', "\n", $value);
+            $value = html_entity_decode(strip_tags($value), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        }
+
+        return MailTemplates::normalizeText($value);
+    }
+
+    private static function description(Activity $a): string
+    {
+        $text = (string) $a->description;
+
+        // Registro guarda HTML do editor; as demais atividades, o texto do campo Observações.
+        return $a->type === 'RECORD' ? self::plain($text, true) : MailTemplates::normalizeText($text);
+    }
+
+    /**
+     * Texto que cabe no que resta do e-mail, cortado no fim de uma palavra.
+     *
+     * @return array{0: string, 1: bool} texto e se houve corte
+     */
+    private static function fit(string $text, int $budget): array
+    {
+        // Margem para a marcação, o trecho do "Ver mais" e o escape do HTML.
+        $max = max(0, (int) (($budget - 1_200) / 1.15));
+        if (strlen($text) <= $max) {
+            return [$text, false];
+        }
+        $cut = mb_strcut($text, 0, $max, 'UTF-8');
+        $space = max((int) mb_strrpos($cut, ' '), (int) mb_strrpos($cut, "\n"));
+        if ($space > mb_strlen($cut) * 0.8) {
+            $cut = mb_substr($cut, 0, $space);
+        }
+
+        return [rtrim($cut, " \n\t,;:").'…', true];
+    }
+
+    private static function more(int $count, string $one, string $many, string $where): string
+    {
+        $t = MailTemplates::theme();
+        $text = $count === 1 ? "Mais 1 $one não coube neste e-mail. Veja $where." : "Mais $count $many não couberam neste e-mail. Veja $where.";
+
+        return '<p style="margin:16px 0 0;font-size:14px;line-height:22px;color:'.$t['muted'].'">'.MailTemplates::escapeHtml($text).'</p>';
+    }
+
+    private static function memberCtx(object $member, string $tenantId, string $db): MemberCtx
+    {
+        return MemberCtx::from($member, TeamMember::on($db)->where('tenantId', $tenantId)->where('userId', data_get($member, 'userId'))->pluck('teamId')->all());
+    }
+
+    /** @return array{id: string, title: string, cnj: string|null, record: string|null} */
+    private static function matterInfo(Matter $m): array
+    {
+        return [
+            'id' => $m->id,
+            'title' => (string) $m->title,
+            'cnj' => Js::truthy($m->cnjNumber) ? Validators::formatCnj($m->cnjNumber) : null,
+            'record' => $m->recordNumber !== null ? Matters::formatMatterRecordNumber((int) $m->recordNumber) : null,
+        ];
+    }
+
+    /** Dia e horário como na Agenda (`whenLabel`), no horário de Brasília. */
+    private static function activityWhen(Activity $a): string
+    {
+        $day = $a->dueDate ? Reports::fmtDate($a->dueDate) : ($a->startAt ? self::local($a->startAt)->format('d/m/Y') : '');
+        if ($day === '') {
+            return 'Sem data';
+        }
+        if ($a->startAt && ! $a->allDay) {
+            return "$day às ".self::time($a->startAt).($a->endAt ? ' – '.self::time($a->endAt) : '').' (horário de Brasília)';
+        }
+
+        return $day;
+    }
+
+    private static function status(Activity $a): string
+    {
+        if ($a->status === 'OPEN' && $a->dueDate && $a->dueDate->format('Y-m-d') < ActivityUtils::spToday()) {
+            return 'Atrasada';
+        }
+
+        return Enums::ACTIVITY_STATUS_LABEL[$a->status] ?? (string) $a->status;
+    }
+
+    private static function local(DateTimeInterface $at): Carbon
+    {
+        return Carbon::instance($at)->setTimezone('America/Sao_Paulo');
+    }
+
+    private static function time(DateTimeInterface $at): string
+    {
+        return self::local($at)->format('H:i');
+    }
+
+    private static function dateTime(DateTimeInterface $at): string
+    {
+        $local = self::local($at);
+
+        return $local->format('d/m/Y').' às '.$local->format('H:i');
+    }
+
+    /** Andamento sem horário informado pelo tribunal chega à meia-noite: só o dia, como na ficha. */
+    private static function movementWhen(?DateTimeInterface $at): ?string
+    {
+        if (! $at) {
+            return null;
+        }
+        $local = self::local($at);
+
+        return $local->format('H:i') === '00:00' ? $local->format('d/m/Y') : $local->format('d/m/Y').' às '.$local->format('H:i');
+    }
+
+    /** Data civil gravada à meia-noite UTC sem mudar de dia; demais instantes, no dia de Brasília (o `date` do app). */
+    private static function civilDate(?DateTimeInterface $at): ?string
+    {
+        if (! $at) {
+            return null;
+        }
+        $utc = Carbon::instance($at)->utc();
+
+        return $utc->format('H:i:s.u') === '00:00:00.000000' ? $utc->format('d/m/Y') : self::local($at)->format('d/m/Y');
+    }
+
+    private static function isoDate(string $date): string
+    {
+        return preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $date, $m) ? "$m[3]/$m[2]/$m[1]" : $date;
+    }
+
+    /** Números CNJ sem máscara no título ou no texto, formatados como na tela (`formatAlertText`). */
+    private static function cnj(string $text): string
+    {
+        return (string) preg_replace_callback('/\b\d{20}\b/', static fn (array $m) => Validators::formatCnj($m[0]), $text);
+    }
+
+    /** @param list<string|null> $parts */
+    private static function join(array $parts): ?string
+    {
+        $parts = array_values(array_unique(array_filter(array_map(static fn ($part) => is_string($part) ? trim($part) : null, $parts), static fn ($part) => $part !== null && $part !== '')));
+
+        return $parts !== [] ? implode(' · ', $parts) : null;
+    }
+
+    private static function oneLine(string $text): string
+    {
+        return trim((string) preg_replace('/\s+/u', ' ', $text));
+    }
+
+    private static function limit(string $text, int $max): string
+    {
+        $text = self::oneLine($text);
+        if (mb_strlen($text) <= $max) {
+            return $text;
+        }
+        $cut = mb_substr($text, 0, $max - 1);
+        $space = (int) mb_strrpos($cut, ' ');
+
+        return self::trimEnd($space > $max * 0.6 ? mb_substr($cut, 0, $space) : $cut).'…';
+    }
+
+    /** Pontuação e espaços no fim, com `/u`: o `rtrim` com travessão ou ponto médio cortaria bytes de letras como "Ó" e "À". */
+    private static function trimEnd(string $text): string
+    {
+        return (string) preg_replace('/[\s,;:.·–—-]+$/u', '', $text);
+    }
+
+    /** Destino do aviso dentro do aplicativo (`/app/...`), como o clique na notificação. */
+    private static function link(mixed $link): ?string
+    {
+        return is_string($link) && str_starts_with($link, '/app/') && ! preg_match('/[\s"<>\\\\]/', $link) ? $link : null;
+    }
+
+    private static function url(?string $path): string
+    {
+        return rtrim((string) config('orvya.app_url'), '/').($path ?? '/app/alerts');
+    }
+}

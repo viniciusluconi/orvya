@@ -2,6 +2,7 @@
 
 namespace App\Core\Services;
 
+use App\Core\Support\Js;
 use App\Core\Support\Sanitize;
 use InvalidArgumentException;
 
@@ -50,6 +51,29 @@ final class MailTemplates
         'FINANCIAL' => 'Atualização financeira', 'CUSTOMER_PORTAL' => 'Atualização no Portal do Cliente',
         'INTEGRATION' => 'Atualização de integração', 'OTHER' => 'Nova notificação disponível',
     ];
+
+    /** Os avisos e o resumo da agenda reproduzem dados do escritório: lembrete no quadro de nota do template. */
+    public const CONFIDENTIAL_NOTE = 'Esta mensagem reproduz informações do escritório, que podem estar protegidas por sigilo profissional. Não a encaminhe a quem não tem acesso a elas no Orvya.';
+
+    /** Texto mais longo que isto entra recolhido, com "Ver mais", onde o leitor de e-mail permite. */
+    public const COLLAPSE_AFTER = 700;
+
+    /** Trecho mostrado com o texto recolhido: o mesmo tamanho do "Ler publicação completa" da tela de Publicações. */
+    private const EXCERPT = 420;
+
+    /**
+     * "Ver mais" e "Ver menos" com `<details>`, sem script e sem depender de suporte: Apple Mail (macOS e iPhone), Samsung
+     * Email e Thunderbird recolhem e expandem; Gmail e Outlook trocam ou removem as tags `<details>` e `<summary>`, e o texto
+     * aparece inteiro. Por isso o trecho e os rótulos ficam no `<summary>` com `display:none` inline e só aparecem por estas
+     * regras, num bloco `<style>` à parte: quem descarta o bloco (o Gmail descarta o bloco inteiro quando estranha uma regra)
+     * não perde as regras responsivas do layout.
+     */
+    private const MORE_CSS = 'details.email-more>summary{display:block;list-style:none;cursor:pointer}'
+        .'details.email-more>summary::-webkit-details-marker{display:none}'
+        .'details.email-more>summary .email-more-excerpt{display:block!important}'
+        .'details.email-more>summary .email-more-open{display:inline-block!important}'
+        .'details.email-more[open]>summary .email-more-excerpt,details.email-more[open]>summary .email-more-open{display:none!important}'
+        .'details.email-more[open]>summary .email-more-close{display:inline-block!important}';
 
     /** @return array<string, string> */
     public static function theme(): array
@@ -139,7 +163,7 @@ final class MailTemplates
             'dunning-overdue-3' => $billing('A assinatura tem uma pendência que pode levar à suspensão.'),
             'dunning-suspended' => $billing('O acesso foi suspenso. Confira como regularizar a assinatura.'),
             'dunning-canceled' => $billing('Confira as orientações após o cancelamento da assinatura.'),
-            'alerts.dailyDigest' => ['category' => 'Notificações', 'icon' => 'calendar', 'preheader' => 'Confira o resumo dos seus compromissos na agenda.', 'reason' => 'Você recebeu este resumo conforme a frequência definida nas suas preferências de notificações.', 'preferences' => true],
+            'alerts.dailyDigest' => ['category' => 'Notificações', 'icon' => 'calendar', 'preheader' => 'Confira o resumo dos seus compromissos na agenda.', 'reason' => 'Você recebeu este resumo conforme a frequência definida nas suas preferências de notificações.', 'preferences' => true, 'note' => self::CONFIDENTIAL_NOTE],
             'ops.alert' => $operation('Confira o estado do alerta e os detalhes no painel de operação.'),
             'smtp.test' => ['category' => 'Operação da plataforma', 'preheader' => 'O envio de teste de e-mail foi concluído.', 'reason' => 'Você recebeu esta mensagem porque este endereço foi informado em um teste de envio solicitado na configuração do Orvya.'],
             'asaas.key.changed' => $operation('Uma credencial de integração da plataforma foi alterada.'),
@@ -176,13 +200,154 @@ final class MailTemplates
      */
     public static function mailDetails(array $rows): string
     {
+        return self::mailDetailsHtml(array_map(static fn (array $row) => [$row[0], self::escapeHtml($row[1])], $rows));
+    }
+
+    /**
+     * O mesmo quadro de `mailDetails`, com o valor já em HTML (link, quebra de linha), escapado por quem chama.
+     *
+     * @param  list<array{0: string, 1: string}>  $rows
+     */
+    public static function mailDetailsHtml(array $rows): string
+    {
         $t = self::theme();
         $cells = '';
         foreach ($rows as [$label, $value]) {
-            $cells .= '<tr><td width="120" style="width:120px;padding:5px 16px 5px 0;color:'.$t['muted'].';font-size:14px;line-height:22px;vertical-align:top">'.self::escapeHtml($label).'</td><td style="padding:5px 0;font-size:14px;line-height:22px;font-weight:500;color:'.$t['text'].';vertical-align:top;word-break:break-word">'.self::escapeHtml($value).'</td></tr>';
+            $cells .= '<tr><td width="120" style="width:120px;padding:5px 16px 5px 0;color:'.$t['muted'].';font-size:14px;line-height:22px;vertical-align:top">'.self::escapeHtml($label).'</td><td style="padding:5px 0;font-size:14px;line-height:22px;font-weight:500;color:'.$t['text'].';vertical-align:top;word-break:break-word">'.$value.'</td></tr>';
         }
 
         return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="'.$t['subtle'].'" style="margin:20px 0;background:'.$t['subtle'].';border-radius:8px;border-collapse:separate"><tr><td style="padding:13px 20px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">'.$cells.'</table></td></tr></table>';
+    }
+
+    /** Título de seção da mensagem: Outfit, como o título do destaque, em tamanho de subtítulo. */
+    public static function mailHeading(string $text): string
+    {
+        $t = self::theme();
+
+        return '<h2 style="margin:28px 0 12px;font-family:'.$t['fontHeading'].';font-size:18px;line-height:26px;font-weight:600;color:'.$t['text'].'">'.self::escapeHtml($text).'</h2>';
+    }
+
+    /**
+     * A notificação como aparece no sino e na página Notificações: título, vínculo (processo, atividade, contato), texto,
+     * categoria e hora, no quadro em Bruma dos detalhes.
+     *
+     * @param  array{title: string, context?: string|null, body?: string|null, meta?: string|null}  $n
+     */
+    public static function mailNotification(array $n): string
+    {
+        $t = self::theme();
+        $html = '<p style="margin:0;font-size:15px;line-height:22px;font-weight:600;color:'.$t['text'].'">'.self::escapeHtml($n['title']).'</p>';
+        if (! empty($n['context'])) {
+            $html .= '<p style="margin:4px 0 0;font-size:14px;line-height:22px;font-weight:500;color:'.$t['text'].'">'.self::escapeHtml($n['context']).'</p>';
+        }
+        if (! empty($n['body'])) {
+            $html .= '<div style="margin:8px 0 0;font-size:14px;line-height:22px;color:'.$t['body'].'">'.self::mailLongText($n['body']).'</div>';
+        }
+        if (! empty($n['meta'])) {
+            $html .= '<p style="margin:8px 0 0;font-size:13px;line-height:20px;color:'.$t['muted'].'">'.self::escapeHtml($n['meta']).'</p>';
+        }
+
+        return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="'.$t['subtle'].'" style="margin:20px 0;background:'.$t['subtle'].';border-radius:8px;border-collapse:separate"><tr><td style="padding:16px 20px;word-break:break-word">'.$html.'</td></tr></table>';
+    }
+
+    /**
+     * Registros em sequência (andamentos, publicações, atividades), separados por um fio: linha de apoio em Grafite,
+     * título em Marinho, quadro de detalhes, texto completo e linhas finais em Grafite.
+     *
+     * @param  list<array{meta?: string|null, title?: string|null, html?: string|null, text?: string|null, footer?: list<string>|string|null}>  $entries
+     */
+    public static function mailEntries(array $entries): string
+    {
+        $t = self::theme();
+        $entries = array_values($entries);
+        $last = count($entries) - 1;
+        $rows = '';
+        foreach ($entries as $i => $entry) {
+            $cell = '';
+            if (! empty($entry['meta'])) {
+                $cell .= '<p style="margin:0 0 4px;font-size:13px;line-height:20px;color:'.$t['muted'].'">'.self::escapeHtml($entry['meta']).'</p>';
+            }
+            if (! empty($entry['title'])) {
+                $cell .= '<p style="margin:0 0 6px;font-size:15px;line-height:22px;font-weight:600;color:'.$t['text'].'">'.self::escapeHtml($entry['title']).'</p>';
+            }
+            $cell .= $entry['html'] ?? '';
+            if (! empty($entry['text'])) {
+                $cell .= '<div style="font-size:14px;line-height:22px;color:'.$t['body'].'">'.self::mailLongText($entry['text']).'</div>';
+            }
+            $footer = array_values(array_filter((array) ($entry['footer'] ?? []), static fn ($line) => is_string($line) && $line !== ''));
+            if ($footer !== []) {
+                $cell .= '<p style="margin:8px 0 0;font-size:13px;line-height:20px;color:'.$t['muted'].'">'.implode('<br>', array_map(self::escapeHtml(...), $footer)).'</p>';
+            }
+            $padding = ($i === 0 ? '0' : '16px').' 0 '.($i === $last ? '0' : '16px');
+            $border = $i === 0 ? '' : 'border-top:1px solid '.$t['border'].';';
+            $rows .= '<tr><td style="'.$border.'padding:'.$padding.';vertical-align:top;word-break:break-word">'.$cell.'</td></tr>';
+        }
+
+        return $rows === '' ? '' : '<table role="presentation" width="100%" cellpadding="0" cellspacing="0">'.$rows.'</table>';
+    }
+
+    /** Quebras de linha, espaços no fim das linhas e linhas vazias seguidas como na tela; sem caracteres de controle. */
+    public static function normalizeText(string $text): string
+    {
+        $text = str_replace(["\r\n", "\r"], "\n", mb_scrub($text, 'UTF-8'));
+        $text = (string) preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', $text);
+        $text = (string) preg_replace('/[ \t]+\n/', "\n", $text);
+
+        return trim((string) preg_replace('/\n(?:[ \t]*\n)+/', "\n\n", $text));
+    }
+
+    /** Texto puro em parágrafos: a linha em branco separa parágrafos e a quebra simples vira `<br>`. */
+    public static function mailParagraphs(string $text): string
+    {
+        $parts = array_values(array_filter(explode("\n\n", self::normalizeText($text)), static fn (string $part) => trim($part) !== ''));
+        $last = count($parts) - 1;
+        $html = '';
+        foreach ($parts as $i => $part) {
+            $html .= '<p style="margin:'.($i === $last ? '0' : '0 0 12px').'">'.nl2br(self::escapeHtml($part), false).'</p>';
+        }
+
+        return $html;
+    }
+
+    /**
+     * Texto completo de uma publicação, de um andamento ou de uma observação. Acima de `COLLAPSE_AFTER` caracteres, entra
+     * recolhido, com o trecho inicial e "Ver mais", onde o leitor de e-mail aceita `<details>` (ver MORE_CSS); nos demais,
+     * aparece inteiro e sem o trecho repetido. O Outlook para Windows nem recebe o `<summary>` (comentário condicional).
+     */
+    public static function mailLongText(string $text, ?int $collapseAfter = null): string
+    {
+        $text = self::normalizeText($text);
+        if ($text === '') {
+            return '';
+        }
+        $full = self::mailParagraphs($text);
+        if (mb_strlen($text) <= ($collapseAfter ?? self::COLLAPSE_AFTER)) {
+            return $full;
+        }
+        $t = self::theme();
+        $hidden = 'display:none;mso-hide:all';
+        $label = 'color:'.$t['link'].';font-weight:600;text-decoration:underline';
+
+        return '<details class="email-more" style="margin:0;padding:0">'
+            .'<!--[if !mso]><!--><summary class="email-more-summary" style="margin:0;padding:0">'
+            .'<span class="email-more-excerpt" style="'.$hidden.'">'.nl2br(self::escapeHtml(self::excerpt($text)), false).'</span>'
+            .'<span class="email-more-open" style="'.$hidden.';margin:8px 0 0;'.$label.'">Ver mais</span>'
+            .'<span class="email-more-close" style="'.$hidden.';margin:0 0 8px;'.$label.'">Ver menos</span>'
+            .'</summary><!--<![endif]-->'
+            .'<div class="email-more-body">'.$full.'</div></details>';
+    }
+
+    /** Trecho do texto recolhido, terminado numa palavra inteira. */
+    private static function excerpt(string $text): string
+    {
+        $cut = mb_substr($text, 0, self::EXCERPT);
+        $space = max((int) mb_strrpos($cut, ' '), (int) mb_strrpos($cut, "\n"));
+        if ($space > self::EXCERPT * 0.6) {
+            $cut = mb_substr($cut, 0, $space);
+        }
+
+        // Com `/u`: o `rtrim` com travessões cortaria bytes de letras como "Ó" e "À".
+        return (string) preg_replace('/[\s,;:.–—-]+$/u', '', $cut).'…';
     }
 
     /**
@@ -242,11 +407,12 @@ final class MailTemplates
         $symbolCid = self::MAIL_SYMBOL_CID;
         $securityCid = self::MAIL_SECURITY_CID;
         $linkRow = implode(' &nbsp;·&nbsp; ', $links);
+        $moreCss = str_contains($body, 'class="email-more"') ? '<style>'.self::MORE_CSS.'</style>' : '';
 
         return <<<HTML
 <!doctype html>
 <html lang="pt-BR" xmlns="http://www.w3.org/1999/xhtml"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>{$e($title)} — Orvya</title>
-<style>body,table,td,a{-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%}table{border-collapse:collapse;mso-table-lspace:0pt;mso-table-rspace:0pt}img{border:0;outline:none;text-decoration:none}a{color:{$t['link']}}.email-action:hover{background-color:{$t['actionHover']}!important;border-color:{$t['actionHover']}!important;color:{$t['actionText']}!important}.email-copy p{margin:0 0 16px}.email-copy p:last-child{margin-bottom:0}.email-copy li{margin-bottom:8px}.email-copy strong{color:{$t['text']}}.email-copy a{color:{$t['link']};font-weight:600}@media screen and (max-width:620px){.email-outer{padding:20px 12px!important}.email-pad{padding:28px 24px!important}.email-title{font-size:24px!important;line-height:30px!important}}@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}</style></head>
+<style>body,table,td,a{-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%}table{border-collapse:collapse;mso-table-lspace:0pt;mso-table-rspace:0pt}img{border:0;outline:none;text-decoration:none}a{color:{$t['link']}}.email-action:hover{background-color:{$t['actionHover']}!important;border-color:{$t['actionHover']}!important;color:{$t['actionText']}!important}.email-copy p{margin:0 0 16px}.email-copy p:last-child{margin-bottom:0}.email-copy li{margin-bottom:8px}.email-copy strong{color:{$t['text']}}.email-copy a{color:{$t['link']};font-weight:600}@media screen and (max-width:620px){.email-outer{padding:20px 12px!important}.email-pad{padding:28px 24px!important}.email-title{font-size:24px!important;line-height:30px!important}}@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}</style>{$moreCss}</head>
 <body style="margin:0;padding:0;width:100%;background:{$t['background']};color:{$t['text']};font-family:{$t['font']}">
 <div data-preheader="true" style="display:none!important;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all" aria-hidden="true">{$e($info['preheader'])}</div>
 <div role="main" aria-label="Mensagem do Orvya">
@@ -279,14 +445,20 @@ final class MailTemplates
 HTML;
     }
 
-    /** @param array{label: string, url: string}|null $cta */
-    public static function mailTemplate(string $id, string $title, string $bodyHtml, ?array $cta = null): string
+    /**
+     * @param  array{label: string, url: string}|null  $cta
+     * @param  array{preheader?: string}  $overrides  frase de apoio do aviso (também a prévia na caixa de entrada)
+     */
+    public static function mailTemplate(string $id, string $title, string $bodyHtml, ?array $cta = null, array $overrides = []): string
     {
         $info = str_starts_with($id, 'alert.')
-            ? ['category' => 'Notificações', 'icon' => self::ALERT_ICONS[substr($id, 6)] ?? 'notification', 'preheader' => 'Há uma atualização para você no aplicativo. Acesse para conferir os detalhes.', 'reason' => 'Você recebeu este aviso por participar de um escritório e conforme suas preferências de notificações no Orvya.', 'preferences' => true]
+            ? ['category' => 'Notificações', 'icon' => self::ALERT_ICONS[strtoupper(substr($id, 6))] ?? 'notification', 'preheader' => 'Há uma atualização para você no aplicativo. Acesse para conferir os detalhes.', 'reason' => 'Você recebeu este aviso por participar de um escritório e conforme suas preferências de notificações no Orvya.', 'preferences' => true, 'note' => self::CONFIDENTIAL_NOTE]
             : (self::templates()[$id] ?? null);
         if (! $info) {
             throw new InvalidArgumentException("Template de e-mail não cadastrado: $id");
+        }
+        if (Js::truthy($overrides['preheader'] ?? null)) {
+            $info['preheader'] = (string) $overrides['preheader'];
         }
 
         return self::mailLayout($title, $bodyHtml, $cta, $info);
@@ -298,7 +470,11 @@ HTML;
         $prepared = preg_replace('/<head\b[^>]*>[\s\S]*?<\/head>/i', '', $html);
         $prepared = preg_replace('/<div data-preheader="true"[^>]*>[\s\S]*?<\/div>/i', '', $prepared);
         $prepared = preg_replace('/<p class="email-fallback"[^>]*>[\s\S]*?<\/p>/i', '', $prepared);
+        // O trecho e os rótulos de "Ver mais" repetiriam o começo do texto, que segue inteiro logo depois.
+        $prepared = preg_replace('/<summary\b[^>]*>[\s\S]*?<\/summary>/i', '', $prepared);
         $prepared = preg_replace('/<!--[\s\S]*?-->/', '', $prepared);
+        // Quebra de linha dentro do texto (nl2br) é uma linha, e não um parágrafo.
+        $prepared = preg_replace('/<br>\n/', "\n", $prepared);
         $prepared = preg_replace('/<img\b[^>]*alt="([^"]*)"[^>]*>/i', "$1\n", $prepared);
         $prepared = preg_replace('/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i', "$2\n$1\n", $prepared);
         $prepared = preg_replace('/<li\b[^>]*>/i', "\n• ", $prepared);

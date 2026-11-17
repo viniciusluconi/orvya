@@ -53,8 +53,11 @@ class ActivitiesIsolationTest extends TestCase
         $this->assertSame(1, $alerts->notify($user->id, $input));
         $sent = $messages()->get();
         $this->assertCount(1, $sent);
-        $this->assertSame('Atualização de tarefa — Orvya', $sent[0]->subject);
-        $this->assertStringNotContainsString($title, json_encode($sent[0]->payload));
+        // O e-mail reproduz a notificação só para quem tem o vínculo ativo, e o envio confere o acesso de novo.
+        $this->assertSame("$title — Orvya", $sent[0]->subject);
+        $this->assertStringContainsString($title, (string) $sent[0]->payload['html']);
+        $this->assertSame(['userId' => $user->id], $sent[0]->payload['authorization']);
+        $this->assertSame(0, OutboundMessage::admin()->where('to', $foreign->email)->where('subject', 'like', "%$title%")->count());
     }
 
     public function test_ical_agrega_somente_escritorios_autorizados_e_respeita_revogacao_e_rotacao_do_token(): void

@@ -79,7 +79,8 @@ class AlertsTest extends TestCase
         $pref = $this->userPreferences($user->id);
         $svc = $this->svc();
         $input = ['tenantId' => $tenant->id, 'category' => 'MOVEMENT', 'prefKey' => 'movements', 'email' => true, 'title' => 'Novo andamento recebido'];
-        $mails = static fn () => OutboundMessage::admin()->where('to', $user->email)->where('subject', 'like', '%andamento%')->count();
+        // O assunto passou a ser o título da notificação ("Com opção ligada"): a contagem segue o modelo do e-mail.
+        $mails = static fn () => OutboundMessage::admin()->where('to', $user->email)->where('template', 'alert.movement')->count();
         $this->assertFalse($pref->notificationPrefs['email']['movements']);
         $this->assertTrue($pref->notificationPrefs['email']['tasks']);
         $this->assertSame(1, $svc->notify($user->id, $input));

@@ -3,6 +3,7 @@
 namespace App\Modules\Activities;
 
 use App\Core\Context\Ctx;
+use App\Core\Context\MemberCtx;
 use App\Core\Database\Db;
 use App\Core\Services\AuditService;
 use App\Core\Services\MailService;
@@ -10,13 +11,19 @@ use App\Core\Services\MailTemplates;
 use App\Core\Services\StorageService;
 use App\Core\Shared\Dates;
 use App\Core\Shared\Enums;
+use App\Core\Shared\Validators;
 use App\Core\Support\Js;
 use App\Core\Support\Reports;
 use App\Models\Activity;
 use App\Models\ActivityAttachment;
+use App\Models\Consultation;
+use App\Models\Matter;
 use App\Models\Membership;
+use App\Models\Team;
 use App\Models\TeamMember;
 use App\Models\Tenant;
+use App\Models\User;
+use App\Modules\Alerts\AlertMail;
 use App\Modules\Alerts\AlertsService;
 use App\Modules\Tenants\PlanLimitsService;
 use Closure;
@@ -158,6 +165,8 @@ class ActivityJobsService
                     // O e-mail só sai para quem escolheu recebê-lo (NotificationPrefs::EMAIL_OPT_IN_KEYS).
                     'prefKey' => 'overdueTasks',
                     'email' => true,
+                    // O e-mail lista as atrasadas (AlertMail): as em aberto com data anterior a hoje.
+                    'overdueBefore' => $today->format('Y-m-d'),
                 ]);
                 $notified++;
             }
@@ -276,7 +285,12 @@ class ActivityJobsService
         return $claimed;
     }
 
-    /** E-mail "Compromissos do dia" conforme notificationPrefs.dailyDigest (ALL_DAYS | BUSINESS_DAYS | NEVER). */
+    /**
+     * E-mail "Compromissos do dia" conforme notificationPrefs.dailyDigest (ALL_DAYS | BUSINESS_DAYS | NEVER), com cada
+     * compromisso completo: horário, tipo, título, processo ou atendimento, responsável, envolvidos, local, sala virtual e
+     * observações (`AlertMail::agendaEntries`). Compromisso que a pessoa não vê na Agenda (processo restrito) continua
+     * contado, sem os detalhes.
+     */
     public function dailyDigest(Carbon $now, ?string $onlyTenant = null): array
     {
         $todayIso = ActivityUtils::spToday($now);
@@ -293,12 +307,14 @@ class ActivityJobsService
             }
             $byUser = [];
             foreach ($acts as $a) {
+                $a->setAttribute('participantIds', $a->participants->pluck('userId')->all());
                 foreach (array_unique([...self::responsibleOf($a), ...$a->participants->pluck('userId')->all()]) as $u) {
                     $byUser[$u][] = $a;
                 }
             }
             $members = Membership::admin()->where('tenantId', $tenantId)->where('status', 'ACTIVE')->whereIn('userId', array_keys($byUser))
                 ->with(['user:id,email,name,isActive', 'user.preferences'])->get();
+            $lookups = null;
             foreach ($members as $m) {
                 $prefs = $m->user->preferences?->notificationPrefs;
                 $pref = (is_array($prefs) ? ($prefs['dailyDigest'] ?? null) : null) ?? 'BUSINESS_DAYS';
@@ -309,21 +325,24 @@ class ActivityJobsService
                     continue;
                 }
                 $list = $byUser[$m->userId] ?? [];
-                $items = '';
-                foreach ($list as $a) {
-                    $at = $a->startAt && ! $a->allDay ? ' às '.mb_substr(Reports::fmtDateTime($a->startAt), -5).' (horário de Brasília)' : ' — dia inteiro ou sem horário definido';
-                    $items .= '<li><strong>'.MailTemplates::escapeHtml(Enums::ACTIVITY_TYPE_LABEL[$a->type])."</strong>$at</li>";
-                }
+                $lookups ??= $this->agendaLookups($tenantId, $acts);
+                $teams = TeamMember::admin()->where('tenantId', $tenantId)->where('userId', $m->userId)->pluck('teamId')->all();
+                $visible = Activity::admin()->where('tenantId', $tenantId)->whereIn('id', array_map(static fn (Activity $a) => $a->id, $list))
+                    ->where(ActivityUtils::visibleActivityWhere(MemberCtx::from($m, $teams)))->pluck('id')->all();
                 $count = count($list);
                 $date = Reports::fmtDate($today);
+                $titles = array_map(static fn (Activity $a) => $a->title, array_values(array_filter($list, static fn (Activity $a) => in_array($a->id, $visible, true))));
+                $summary = "Você tem $count compromisso".($count === 1 ? '' : 's').' hoje'.($titles !== [] ? ': '.implode(' · ', $titles) : '.');
                 // Reexecução do cron (job stalled, sobreposição) reencontra a mesma linha da outbox.
                 $out = $this->mail->persist([
                     'to' => $m->user->email,
                     'subject' => "Sua agenda de $date — Orvya",
-                    'html' => MailTemplates::mailTemplate('alerts.dailyDigest', 'Seus compromissos do dia', '<p>Olá, '.MailTemplates::escapeHtml($m->user->name).".</p><p>Você tem <strong>$count compromisso".($count === 1 ? '' : 's')."</strong> em <strong>$date</strong> no escritório <strong>".MailTemplates::escapeHtml($tenantName ?? 'seu escritório')."</strong>:</p><ul>$items</ul><p>Acesse a agenda para consultar títulos, participantes, locais e demais informações. Este resumo reflete a agenda no momento do envio; confira as atualizações no aplicativo.</p>", [
-                        'label' => 'Abrir agenda',
-                        'url' => rtrim((string) config('orvya.app_url'), '/').'/app/calendar',
-                    ]),
+                    'html' => MailTemplates::mailTemplate('alerts.dailyDigest', 'Seus compromissos do dia', '<p>Olá, '.MailTemplates::escapeHtml($m->user->name).".</p><p>Você tem <strong>$count compromisso".($count === 1 ? '' : 's')."</strong> em <strong>$date</strong> no escritório <strong>".MailTemplates::escapeHtml($tenantName ?? 'seu escritório').'</strong>:</p>'
+                        .AlertMail::agendaEntries($list, $lookups, $visible)
+                        .'<p style="margin:24px 0 0">Este resumo reflete a agenda no momento do envio; confira as atualizações no aplicativo.</p>', [
+                            'label' => 'Abrir agenda',
+                            'url' => rtrim((string) config('orvya.app_url'), '/').'/app/calendar',
+                        ], ['preheader' => mb_strlen($summary) > 150 ? mb_substr($summary, 0, 149).'…' : $summary]),
                     'template' => 'alerts.dailyDigest',
                     'tenantId' => $tenantId,
                 ], 'admin', "digest:$todayIso:$tenantId:{$m->userId}");
@@ -333,6 +352,37 @@ class ActivityJobsService
         });
 
         return ['sent' => $sent, 'failed' => $failed];
+    }
+
+    /**
+     * Nomes, equipes, processos e atendimentos dos compromissos do dia, lidos uma vez por escritório.
+     *
+     * @param  iterable<Activity>  $acts
+     * @return array{names: array<string, string>, teams: array<string, string>, matters: array<string, array<string, mixed>>, consultations: array<string, string>}
+     */
+    private function agendaLookups(string $tenantId, iterable $acts): array
+    {
+        $users = [];
+        $teams = [];
+        $matters = [];
+        $consultations = [];
+        foreach ($acts as $a) {
+            array_push($users, ...array_filter([$a->responsibleId, ...(array) $a->getAttribute('participantIds')]));
+            $teams[] = $a->responsibleTeamId;
+            $matters[] = $a->matterId;
+            $consultations[] = $a->consultationId;
+        }
+        $ids = static fn (array $list) => array_values(array_unique(array_filter($list, Js::truthy(...))));
+        $matterRows = $ids($matters) !== [] ? Matter::admin()->where('tenantId', $tenantId)->whereIn('id', $ids($matters))->get(['id', 'title', 'cnjNumber', 'recordNumber']) : collect();
+
+        return [
+            'names' => $ids($users) !== [] ? User::admin()->whereIn('id', $ids($users))->pluck('name', 'id')->all() : [],
+            'teams' => $ids($teams) !== [] ? Team::admin()->where('tenantId', $tenantId)->whereIn('id', $ids($teams))->pluck('name', 'id')->all() : [],
+            'matters' => $matterRows->mapWithKeys(static fn (Matter $m) => [$m->id => [
+                'id' => $m->id, 'title' => (string) $m->title, 'cnj' => Js::truthy($m->cnjNumber) ? Validators::formatCnj($m->cnjNumber) : null, 'record' => null,
+            ]])->all(),
+            'consultations' => $ids($consultations) !== [] ? Consultation::admin()->where('tenantId', $tenantId)->whereIn('id', $ids($consultations))->pluck('subject', 'id')->all() : [],
+        ];
     }
 
     /** Purga definitiva das atividades na lixeira há mais de 30 dias. */

@@ -3,6 +3,7 @@
 namespace App\Modules\Publications;
 
 use App\Core\Context\Ctx;
+use App\Core\Database\Cuid;
 use App\Core\Database\Db;
 use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
@@ -300,7 +301,8 @@ class PublicationsService
 
                 continue;
             }
-            $data[] = ['tenantId' => $tenantId, 'searchId' => $search?->id, 'source' => 'IMPORT', 'publishedAt' => $publishedAt, 'journal' => $r['data']['journal'], 'content' => $r['data']['content'], 'cnjNumber' => $r['data']['cnjNumber'], 'status' => 'RECEIVED'];
+            // O id sai daqui para o e-mail do aviso reproduzir as publicações importadas (AlertMail).
+            $data[] = ['id' => Cuid::generate(), 'tenantId' => $tenantId, 'searchId' => $search?->id, 'source' => 'IMPORT', 'publishedAt' => $publishedAt, 'journal' => $r['data']['journal'], 'content' => $r['data']['content'], 'cnjNumber' => $r['data']['cnjNumber'], 'status' => 'RECEIVED'];
         }
         if ($data === []) {
             throw Errors::rule('IMPORT_INVALID', 'Nenhuma publicação válida para importar.', ['errors' => $errors]);
@@ -319,6 +321,7 @@ class PublicationsService
             'body' => 'Acesse Publicações para tratar as publicações recebidas.',
             'link' => '/app/publications',
             'email' => true,
+            'publicationIds' => array_column($data, 'id'),
         ]);
         $this->audit->log(['action' => 'publication.import', 'entity' => 'Publication', 'after' => ['imported' => count($data), 'rejected' => count($errors)]]);
         $rejected = array_column($errors, 'line');

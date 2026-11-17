@@ -6,11 +6,13 @@ use App\Core\Context\MemberCtx;
 use App\Core\Jobs\JobsService;
 use App\Core\Shared\NotificationPrefs;
 use App\Core\Shared\Permissions;
+use App\Models\Activity;
 use App\Models\Matter;
 use App\Models\Membership;
 use App\Models\OutboundMessage;
 use App\Models\TeamMember;
 use App\Models\UserPreference;
+use App\Modules\Activities\ActivityUtils;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -75,7 +77,7 @@ class MailService
     /**
      * Só banco: pode participar do mesmo commit que o evento de domínio.
      *
-     * @param  array{to: string, subject: string, html: string, text?: string, template?: string, tenantId?: string|null, authorization?: array{userId: string, matterId: string, prefKey: string}}  $msg
+     * @param  array{to: string, subject: string, html: string, text?: string, template?: string, tenantId?: string|null, authorization?: array{userId: string, prefKey?: string|null, matterId?: string, activityId?: string}}  $msg
      */
     public function persist(array $msg, string $connection = 'admin', ?string $dedupeKey = null): OutboundMessage
     {
@@ -275,22 +277,44 @@ class MailService
         }
     }
 
-    /** @param array{userId: string, matterId: string, prefKey: string} $authorization */
+    /**
+     * Os e-mails dos avisos reproduzem o andamento, a publicação ou a atividade: no envio, o destinatário precisa ainda ter
+     * o vínculo ativo, o e-mail ligado na preferência e acesso ao registro (o acesso pode ter sido revogado depois de o
+     * aviso entrar na fila). Andamento (`matterId`) só sai para escritório em dia, como a coleta; atividade
+     * (`activityId`) precisa continuar visível a ele.
+     *
+     * @param  array{userId: string, prefKey?: string|null, matterId?: string, activityId?: string}  $authorization
+     */
     private function authorizedRecipient(OutboundMessage $row, array $authorization): bool
     {
         if (! $row->tenantId) {
             return false;
         }
         $tenantId = $row->tenantId;
-        ['userId' => $userId, 'matterId' => $matterId, 'prefKey' => $prefKey] = $authorization;
+        $userId = (string) $authorization['userId'];
+        $prefKey = $authorization['prefKey'] ?? null;
+        $matterId = $authorization['matterId'] ?? null;
+        $activityId = $authorization['activityId'] ?? null;
         $member = Membership::admin()->where('tenantId', $tenantId)->where('userId', $userId)->where('status', 'ACTIVE')->where('isCustomerPortal', false)
             ->whereHas('user', fn ($q) => $q->where('isActive', true)->where('email', $row->to))
-            ->whereHas('tenant', fn ($q) => $q->whereNull('deletedAt')->whereIn('status', ['ACTIVE', 'TRIAL']))
+            ->whereHas('tenant', fn ($q) => $q->whereNull('deletedAt')->when($matterId !== null, fn ($t) => $t->whereIn('status', ['ACTIVE', 'TRIAL'])))
             ->with('tenant:id,status,trialEndsAt')->first();
-        $matter = Matter::admin()->where('id', $matterId)->where('tenantId', $tenantId)->whereNull('deletedAt')->first();
         $preference = UserPreference::admin()->where('userId', $userId)->first(['notificationPrefs']);
         $prefs = is_array($preference?->notificationPrefs) ? ($preference->notificationPrefs['email'] ?? null) : null;
-        if (! $member || ! $matter || ! NotificationPrefs::emailPrefEnabled($prefs, $prefKey)) {
+        if (! $member || (is_string($prefKey) && $prefKey !== '' && ! NotificationPrefs::emailPrefEnabled($prefs, $prefKey))) {
+            return false;
+        }
+        if ($activityId !== null) {
+            $teams = TeamMember::admin()->where('tenantId', $tenantId)->where('userId', $userId)->pluck('teamId')->all();
+
+            return Activity::admin()->where('id', $activityId)->where('tenantId', $tenantId)->whereNull('deletedAt')
+                ->where(ActivityUtils::visibleActivityWhere(MemberCtx::from($member, $teams)))->exists();
+        }
+        if ($matterId === null) {
+            return true;
+        }
+        $matter = Matter::admin()->where('id', $matterId)->where('tenantId', $tenantId)->whereNull('deletedAt')->first();
+        if (! $matter) {
             return false;
         }
         if ($member->tenant->status === 'TRIAL' && $member->tenant->trialEndsAt && $member->tenant->trialEndsAt->lt(Carbon::now())) {
