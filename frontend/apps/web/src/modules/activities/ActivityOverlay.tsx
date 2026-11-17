@@ -60,9 +60,10 @@ export default function ActivityOverlayHost() {
   const loc = useLocation();
   const navigate = useNavigate();
   const toast = useToast();
-  // SSE global: atualiza contadores de alertas em tempo real e avisa sobre novos alertas.
+  // SSE global: atualiza contadores de alertas em tempo real e avisa sobre novos alertas. Os andamentos recebidos
+  // (o evento traz `matterId`) ficam só no sino e na página Notificações, sem aviso na tela.
   useLiveEvents((type, data) => {
-    if (type === 'alert.created' && data?.title && !window.location.pathname.startsWith('/app/alerts'))
+    if (type === 'alert.created' && data?.title && !data.matterId && !window.location.pathname.startsWith('/app/alerts'))
       toast.info(String(data.title), data.link ? { label: 'Ver', onClick: () => navigate(String(data.link)) } : undefined);
   });
   const id = new URLSearchParams(loc.search).get('activity');
