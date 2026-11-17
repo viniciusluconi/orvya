@@ -24,6 +24,8 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Modules\Activities\ActivityUtils;
 use DateTimeInterface;
+use DateTimeZone;
+use Exception;
 use Illuminate\Support\Carbon;
 
 /**
@@ -31,6 +33,7 @@ use Illuminate\Support\Carbon;
  * categoria e hora), seguida do registro a que ela se refere: os andamentos inteiros, as publicações com o texto
  * integral, os dados e as observações da atividade ou a lista das atrasadas. Cada destinatário recebe só o que as
  * permissões dele mostram no aplicativo. Textos longos entram recolhidos, com "Ver mais" (`MailTemplates::mailLongText`).
+ * Também monta os dois e-mails diários da agenda: Compromissos do dia, de manhã, e Relatório do dia, no fim da tarde.
  */
 final class AlertMail
 {
@@ -57,6 +60,25 @@ final class AlertMail
     private const CUT_NOTE = 'Texto resumido por ser longo demais para o e-mail. Leia a íntegra no Orvya.';
 
     private const CLOSING = 'As informações refletem o Orvya no momento do envio. Abra o Orvya para conferir as atualizações e as ações disponíveis.';
+
+    /** Fuso dos horários quando o perfil não escolhe outro (Meu perfil › Agenda). */
+    public const ZONE = 'America/Sao_Paulo';
+
+    /** Cidade no rótulo do horário, para os fusos do seletor da Agenda com relógio diferente do de Brasília. */
+    private const ZONE_CITY = [
+        'America/Cuiaba' => 'Cuiabá', 'America/Campo_Grande' => 'Campo Grande', 'America/Manaus' => 'Manaus', 'America/Porto_Velho' => 'Porto Velho',
+        'America/Boa_Vista' => 'Boa Vista', 'America/Rio_Branco' => 'Rio Branco', 'America/Noronha' => 'Fernando de Noronha',
+    ];
+
+    /**
+     * Seções do relatório do dia, pela situação da atividade na Agenda: título, singular e plural da contagem, explicação
+     * e o texto da seção vazia.
+     */
+    private const REPORT_SECTIONS = [
+        'DONE' => ['Cumpridas', 'cumprida', 'cumpridas', 'Concluídas, com quem concluiu, quando e o resultado. Entram também as de outros dias concluídas hoje.', 'Nenhuma atividade foi concluída hoje.'],
+        'CANCELED' => ['Não cumpridas', 'não cumprida', 'não cumpridas', 'Canceladas, com o motivo do cancelamento.', 'Nenhuma atividade de hoje foi cancelada.'],
+        'OPEN' => ['Pendentes', 'pendente', 'pendentes', 'Continuam a concluir. Sem conclusão até o fim do dia, passam a constar como atrasadas na Agenda.', 'Nenhuma atividade de hoje ficou a concluir.'],
+    ];
 
     /**
      * O que o e-mail reproduz, lido uma vez para todos os destinatários do aviso, na conexão da transação em andamento:
@@ -150,16 +172,99 @@ final class AlertMail
     }
 
     /**
-     * Compromissos do resumo diário da agenda, cada um com horário, tipo, título, vínculo, responsável, envolvidos,
-     * local, sala virtual e observações. O que a pessoa não vê na Agenda (`$visible`) aparece só com o tipo e o horário.
+     * E-mail "Compromissos do dia" (`alerts.dailyDigest`): os compromissos em aberto do dia, cada um completo
+     * (`agendaEntries`).
+     *
+     * @param  list<Activity>  $activities  com `participantIds`, na ordem da Agenda
+     * @param  array<string, mixed>  $lookups  ver `agendaEntries`
+     * @param  list<string>  $visible  atividades (e atividades principais) que a pessoa vê na Agenda
+     * @param  array{name: string, tenantName: string|null, day: string, zone: string}  $to
+     * @return array{subject: string, html: string}
+     */
+    public static function dailyDigest(array $activities, array $lookups, array $visible, array $to): array
+    {
+        $count = count($activities);
+        $date = self::isoDate($to['day']);
+        $seen = array_flip($visible);
+        $titles = array_map(static fn (Activity $a) => self::cnj((string) $a->title), array_values(array_filter($activities, static fn (Activity $a) => isset($seen[$a->id]))));
+        $summary = "Você tem $count compromisso".($count === 1 ? '' : 's').' hoje'.($titles !== [] ? ': '.implode(' · ', $titles) : '.');
+        $html = '<p>Olá, '.MailTemplates::escapeHtml($to['name']).".</p><p>Você tem <strong>$count compromisso".($count === 1 ? '' : 's')."</strong> em <strong>$date</strong> no escritório <strong>".MailTemplates::escapeHtml($to['tenantName'] ?? 'seu escritório').'</strong>:</p>'
+            .self::agendaEntries($activities, $lookups, $visible, ['zone' => $to['zone'], 'day' => $to['day']])
+            .'<p style="margin:24px 0 0">Este resumo reflete a agenda no momento do envio; confira as atualizações no aplicativo.</p>';
+
+        return [
+            'subject' => "Sua agenda de $date — Orvya",
+            'html' => MailTemplates::mailTemplate('alerts.dailyDigest', 'Seus compromissos do dia', $html, ['label' => 'Abrir agenda', 'url' => self::url('/app/calendar')], [
+                'preheader' => mb_strlen($summary) > 150 ? mb_substr($summary, 0, 149).'…' : $summary,
+            ]),
+        ];
+    }
+
+    /**
+     * E-mail "Relatório do dia" (`alerts.dailyReport`): o quadro com as contagens e as atividades do dia em três seções,
+     * pela situação na Agenda (`REPORT_SECTIONS`): cumpridas (concluídas, inclusive as de outros dias concluídas hoje),
+     * não cumpridas (canceladas) e pendentes (a concluir). Cada atividade vem completa, como no e-mail da manhã, com quem
+     * concluiu e quando, o resultado e o motivo do cancelamento. As seções dividem o mesmo limite de tamanho.
+     *
+     * @param  list<Activity>  $activities  com `participantIds`: as do dia na ordem da Agenda e, depois, as de outros dias concluídas hoje
+     * @param  array<string, mixed>  $lookups  ver `agendaEntries`
+     * @param  list<string>  $visible
+     * @param  array{name: string, tenantName: string|null, day: string, zone: string}  $to
+     * @return array{subject: string, html: string}
+     */
+    public static function dailyReport(array $activities, array $lookups, array $visible, array $to): array
+    {
+        $groups = array_fill_keys(array_keys(self::REPORT_SECTIONS), []);
+        foreach ($activities as $a) {
+            $groups[$a->status][] = $a;
+        }
+        $total = count($activities);
+        $date = self::isoDate($to['day']);
+        $budget = self::CONTENT_BYTES;
+        $sections = '';
+        $counts = [];
+        foreach (self::REPORT_SECTIONS as $status => [$heading, $one, $many, $intro, $empty]) {
+            $items = $groups[$status];
+            $n = count($items);
+            $counts[] = [$heading, $n, $n === 1 ? $one : $many];
+            $sections .= MailTemplates::mailHeading("$heading ($n)").self::note($n ? $intro : $empty)
+                .($n ? self::agendaEntries($items, $lookups, $visible, ['zone' => $to['zone'], 'day' => $to['day'], 'report' => true], $budget) : '');
+        }
+        $tally = implode(', ', array_map(static fn (array $c) => "$c[1] $c[2]", array_slice($counts, 0, -1))).' e '.$counts[2][1].' '.$counts[2][2];
+        $html = '<p>Olá, '.MailTemplates::escapeHtml($to['name']).'.</p><p>'
+            .($total === 1 ? 'Veja como ficou a sua <strong>atividade</strong>' : "Veja como ficaram as suas <strong>$total atividades</strong>")
+            ." de <strong>$date</strong> no escritório <strong>".MailTemplates::escapeHtml($to['tenantName'] ?? 'seu escritório').'</strong>:</p>'
+            .MailTemplates::mailDetails(array_map(static fn (array $c) => [$c[0], (string) $c[1]], $counts))
+            .$sections
+            .'<p style="margin:24px 0 0">Este relatório reflete a agenda no momento do envio; confira as atualizações no aplicativo.</p>';
+
+        return [
+            'subject' => "Relatório do dia $date — Orvya",
+            'html' => MailTemplates::mailTemplate('alerts.dailyReport', 'Seu relatório do dia', $html, ['label' => 'Abrir agenda', 'url' => self::url('/app/calendar')], [
+                'preheader' => "Atividades de $date: $tally.",
+            ]),
+        ];
+    }
+
+    /**
+     * Atividades dos e-mails diários da agenda, cada uma completa como na página da atividade: tipo e horário, título,
+     * responsável, envolvidos, prioridade, processo, atendimento e atividade principal, local, fórum, sala virtual,
+     * alerta, autor, observações e checklists; no relatório (`report`), também quem concluiu e quando, o resultado e o
+     * motivo do cancelamento. O que a pessoa não vê na Agenda (`$visible`) aparece só com o tipo e o horário. Os horários
+     * seguem o fuso do perfil (`zone`), como na Agenda; a atividade de outro dia que não o do e-mail (`day`) traz a data.
      *
      * @param  iterable<Activity>  $activities  com `participantIds`
-     * @param  array{names: array<string, string>, teams: array<string, string>, matters: array<string, array<string, mixed>>, consultations: array<string, string>}  $lookups
+     * @param  array{names: array<string, string>, teams: array<string, string>, matters: array<string, array<string, mixed>>, consultations: array<string, string>, parents?: array<string, array{title: string, type: string}>, checklists?: array<string, list<array{title: string, items: mixed}>>}  $lookups
      * @param  list<string>  $visible
+     * @param  array{zone?: string, day?: string, report?: bool}  $opts
+     * @param  int|null  $budget  bytes que restam para o conteúdo, divididos entre as seções do relatório
      */
-    public static function agendaEntries(iterable $activities, array $lookups, array $visible): string
+    public static function agendaEntries(iterable $activities, array $lookups, array $visible, array $opts = [], ?int &$budget = null): string
     {
-        $budget = self::CONTENT_BYTES;
+        $budget ??= self::CONTENT_BYTES;
+        $zone = $opts['zone'] ?? self::ZONE;
+        $report = ! empty($opts['report']);
+        [$one, $many, $restricted] = $report ? ['atividade', 'atividades', 'Atividade em processo restrito'] : ['compromisso', 'compromissos', 'Compromisso em processo restrito'];
         $visible = array_flip($visible);
         $entries = [];
         $omitted = 0;
@@ -169,28 +274,135 @@ final class AlertMail
 
                 continue;
             }
-            $time = $a->startAt && ! $a->allDay
-                ? self::time($a->startAt).($a->endAt ? ' – '.self::time($a->endAt) : '').' (horário de Brasília)'
-                : 'Dia inteiro ou sem horário definido';
-            $meta = (Enums::ACTIVITY_TYPE_LABEL[$a->type] ?? 'Atividade').' · '.$time;
-            if (! isset($visible[$a->id])) {
-                $entries[] = ['meta' => $meta, 'title' => 'Compromisso em processo restrito', 'footer' => ['Os detalhes aparecem para quem tem acesso ao processo ou ao atendimento.']];
-
-                continue;
-            }
-            [$text, $cut] = self::fit(self::description($a), $budget);
-            $entry = [
-                'meta' => $meta,
-                'title' => self::cnj((string) $a->title),
-                'html' => self::compactRows(self::activityRows($a, $lookups, ['responsible', 'participants', 'link', 'place'])),
-                'text' => $text,
-                'footer' => $cut ? [self::CUT_NOTE] : [],
-            ];
+            $meta = (Enums::ACTIVITY_TYPE_LABEL[$a->type] ?? 'Atividade').' · '.self::agendaWhen($a, $zone, $opts['day'] ?? null);
+            $entry = isset($visible[$a->id])
+                ? self::agendaEntry($a, $lookups, $visible, $meta, $zone, $report, $budget)
+                : ['meta' => $meta, 'title' => $restricted, 'footer' => ['Os detalhes aparecem para quem tem acesso ao processo ou ao atendimento.']];
             $budget -= strlen(MailTemplates::mailEntries([$entry]));
             $entries[] = $entry;
         }
 
-        return MailTemplates::mailEntries($entries).($omitted ? self::more($omitted, 'compromisso', 'compromissos', 'na agenda do Orvya') : '');
+        return MailTemplates::mailEntries($entries).($omitted ? self::more($omitted, $one, $many, 'na agenda do Orvya') : '');
+    }
+
+    /**
+     * Uma atividade na ordem da página da atividade: detalhes (no relatório, primeiro quem concluiu e quando),
+     * observações, resultado ou motivo do cancelamento e checklists. Os textos cabem no que resta do e-mail.
+     *
+     * @param  array<string, mixed>  $lookups
+     * @param  array<string, int>  $visible
+     * @return array<string, mixed>
+     */
+    private static function agendaEntry(Activity $a, array $lookups, array $visible, string $meta, string $zone, bool $report, int $budget): array
+    {
+        $rows = [];
+        if ($report && $a->status === 'DONE' && $a->completedAt) {
+            $by = $a->completedById ? ($lookups['names'][$a->completedById] ?? null) : null;
+            $rows[] = ['Concluída em', MailTemplates::escapeHtml(self::dateTime($a->completedAt, $zone).($by !== null ? ", por $by" : ''))];
+        }
+        // Atividade principal só quando a pessoa também a vê, como o vínculo da página da atividade.
+        $parent = $a->parentActivityId && isset($visible[$a->parentActivityId]) ? ($lookups['parents'][$a->parentActivityId] ?? null) : null;
+        array_push($rows, ...self::activityRows($a, ['parents' => $parent ? [$a->parentActivityId => $parent] : []] + $lookups, ['responsible', 'participants', 'priority', 'link', 'parent', 'place', 'alert', 'createdBy']));
+        $html = self::compactRows($rows);
+        $budget -= strlen($html);
+        [$text, $cut] = self::fit(self::description($a), $budget);
+        $budget -= (int) (strlen($text) * 1.15);
+        $after = '';
+        $result = $report && $a->status !== 'OPEN' ? MailTemplates::normalizeText((string) $a->completionResult) : '';
+        if ($result !== '') {
+            [$result, $resultCut] = self::fit($result, $budget);
+            $cut = $cut || $resultCut;
+            $budget -= (int) (strlen($result) * 1.15);
+            $after .= MailTemplates::mailBlockLabel($a->status === 'CANCELED' ? 'Motivo do cancelamento' : 'Resultado')
+                .'<div style="font-size:14px;line-height:22px;color:'.MailTemplates::theme()['body'].'">'.MailTemplates::mailLongText($result).'</div>';
+        }
+        $after .= self::checklists($lookups['checklists'][$a->id] ?? [], $budget);
+
+        return [
+            'meta' => $meta,
+            'title' => self::cnj((string) $a->title),
+            'html' => $html,
+            'text' => $text,
+            'textLabel' => 'Observações',
+            'after' => $after,
+            'footer' => $cut ? [self::CUT_NOTE] : [],
+        ];
+    }
+
+    /**
+     * Checklists como na aba Checklists da atividade: o título com o progresso ("2 de 5") e os itens, com os feitos
+     * marcados e riscados. Lista longa demais para o e-mail termina com a contagem do que ficou de fora.
+     *
+     * @param  list<array{title: string, items: mixed}>  $checklists
+     */
+    private static function checklists(array $checklists, int $budget): string
+    {
+        $t = MailTemplates::theme();
+        $e = MailTemplates::escapeHtml(...);
+        $html = '';
+        foreach ($checklists as $c) {
+            $items = array_values(array_filter(is_array($c['items']) ? $c['items'] : [], static fn ($i) => is_array($i) && trim((string) ($i['text'] ?? '')) !== ''));
+            $done = count(array_filter($items, static fn (array $i) => ! empty($i['done'])));
+            $html .= MailTemplates::mailBlockLabel("Checklist: {$c['title']} ($done de ".count($items).')');
+            foreach ($items as $k => $i) {
+                if (strlen($html) > $budget - self::MIN_ENTRY_BYTES) {
+                    $left = count($items) - $k;
+                    $html .= '<p style="margin:0 0 2px;font-size:13px;line-height:20px;color:'.$t['muted'].'">'.($left === 1 ? 'Mais 1 item no Orvya.' : "Mais $left itens no Orvya.").'</p>';
+                    break;
+                }
+                $html .= ! empty($i['done'])
+                    ? '<p style="margin:0 0 2px;font-size:14px;line-height:22px;color:'.$t['muted'].'">✓ <span style="text-decoration:line-through">'.$e((string) $i['text']).'</span></p>'
+                    : '<p style="margin:0 0 2px;font-size:14px;line-height:22px;color:'.$t['body'].'">○ '.$e((string) $i['text']).'</p>';
+            }
+        }
+
+        return $html;
+    }
+
+    /** Horário da atividade como na Agenda: só a hora no dia do e-mail; de outro dia, a data e a hora, se houver. */
+    private static function agendaWhen(Activity $a, string $zone, ?string $day): string
+    {
+        $time = $a->startAt && ! $a->allDay
+            ? self::time($a->startAt, $zone).($a->endAt ? ' – '.self::time($a->endAt, $zone) : '').' ('.self::zoneLabel($a->startAt, $zone).')'
+            : null;
+        $date = $a->dueDate?->format('Y-m-d');
+        if ($day === null || $date === $day) {
+            return $time ?? 'Dia inteiro ou sem horário definido';
+        }
+
+        return $date === null ? 'Sem data' : Reports::fmtDate($a->dueDate).($time !== null ? " às $time" : '');
+    }
+
+    /**
+     * Fuso do perfil (`UserPreference.timezone`), o mesmo em que a Agenda mostra os horários; sem ele ou com um nome
+     * inválido, o horário de Brasília.
+     */
+    public static function zone(?string $zone): string
+    {
+        if (! is_string($zone) || trim($zone) === '') {
+            return self::ZONE;
+        }
+        try {
+            return (new DateTimeZone(trim($zone)))->getName();
+        } catch (Exception) {
+            return self::ZONE;
+        }
+    }
+
+    /** "horário de Brasília" quando o relógio do fuso coincide com o de Brasília naquele instante; senão, a cidade. */
+    private static function zoneLabel(DateTimeInterface $at, string $zone): string
+    {
+        if (self::local($at, $zone)->getOffset() === self::local($at)->getOffset()) {
+            return 'horário de Brasília';
+        }
+
+        return isset(self::ZONE_CITY[$zone]) ? 'horário de '.self::ZONE_CITY[$zone] : "fuso $zone";
+    }
+
+    /** Explicação curta abaixo do título de uma seção, em Grafite. */
+    private static function note(string $text): string
+    {
+        return '<p style="margin:0 0 16px;font-size:14px;line-height:22px;color:'.MailTemplates::theme()['muted'].'">'.MailTemplates::escapeHtml($text).'</p>';
     }
 
     /** @param array{matterId: string, movementIds: list<string>} $movement @return array<string, mixed> */
@@ -408,7 +620,7 @@ final class AlertMail
 
     /**
      * Linhas de detalhe da atividade (valor em HTML), na ordem da ficha: responsável, envolvidos, prioridade, processo ou
-     * atendimento, local, fórum, sala virtual, alerta, resultado e autor.
+     * atendimento, atividade principal, local, fórum, sala virtual, alerta, resultado e autor.
      *
      * @param  array<string, array<string, mixed>>  $lookups
      * @param  list<string>  $fields
@@ -445,6 +657,10 @@ final class AlertMail
             if ($consultation !== null) {
                 $rows[] = ['Atendimento', $e($consultation)];
             }
+        }
+        if (isset($want['parent']) && $a->parentActivityId && isset($lookups['parents'][$a->parentActivityId])) {
+            $parent = $lookups['parents'][$a->parentActivityId];
+            $rows[] = ['Atividade principal', $e((Enums::ACTIVITY_TYPE_LABEL[$parent['type']] ?? 'Atividade').': '.self::cnj((string) $parent['title']))];
         }
         if (isset($want['place'])) {
             $place = self::join([Js::truthy($a->location) ? (string) $a->location : null, $a->modality ? (Enums::MODALITY_LABEL[$a->modality] ?? null) : null]);
@@ -599,19 +815,19 @@ final class AlertMail
         return Enums::ACTIVITY_STATUS_LABEL[$a->status] ?? (string) $a->status;
     }
 
-    private static function local(DateTimeInterface $at): Carbon
+    private static function local(DateTimeInterface $at, string $zone = self::ZONE): Carbon
     {
-        return Carbon::instance($at)->setTimezone('America/Sao_Paulo');
+        return Carbon::instance($at)->setTimezone($zone);
     }
 
-    private static function time(DateTimeInterface $at): string
+    private static function time(DateTimeInterface $at, string $zone = self::ZONE): string
     {
-        return self::local($at)->format('H:i');
+        return self::local($at, $zone)->format('H:i');
     }
 
-    private static function dateTime(DateTimeInterface $at): string
+    private static function dateTime(DateTimeInterface $at, string $zone = self::ZONE): string
     {
-        $local = self::local($at);
+        $local = self::local($at, $zone);
 
         return $local->format('d/m/Y').' às '.$local->format('H:i');
     }

@@ -85,6 +85,7 @@ trait ActivitiesHelpers
     {
         return UserPreference::admin()->create(['userId' => $userId, 'icalToken' => bin2hex(random_bytes(16)), 'notificationPrefs' => $notificationPrefs ?: [
             'dailyDigest' => 'BUSINESS_DAYS',
+            'dailyReport' => 'BUSINESS_DAYS',
             'email' => ['tasks' => true, 'deadlines' => true, 'hearings' => true, 'events' => true, 'publications' => true, 'movements' => false, 'financial' => true, 'comments' => true],
             'inApp' => ['tasks' => true, 'deadlines' => true, 'hearings' => true, 'events' => true, 'publications' => true, 'movements' => true, 'financial' => true, 'comments' => true],
         ], 'widgetsConfig' => new \stdClass, 'helpTipsSeen' => [], 'onboardingState' => new \stdClass]);

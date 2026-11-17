@@ -164,6 +164,7 @@ final class MailTemplates
             'dunning-suspended' => $billing('O acesso foi suspenso. Confira como regularizar a assinatura.'),
             'dunning-canceled' => $billing('Confira as orientações após o cancelamento da assinatura.'),
             'alerts.dailyDigest' => ['category' => 'Notificações', 'icon' => 'calendar', 'preheader' => 'Confira o resumo dos seus compromissos na agenda.', 'reason' => 'Você recebeu este resumo conforme a frequência definida nas suas preferências de notificações.', 'preferences' => true, 'note' => self::CONFIDENTIAL_NOTE],
+            'alerts.dailyReport' => ['category' => 'Notificações', 'icon' => 'task', 'preheader' => 'Confira como ficaram as suas atividades do dia.', 'reason' => 'Você recebeu este relatório conforme a frequência definida nas suas preferências de notificações.', 'preferences' => true, 'note' => self::CONFIDENTIAL_NOTE],
             'ops.alert' => $operation('Confira o estado do alerta e os detalhes no painel de operação.'),
             'smtp.test' => ['category' => 'Operação da plataforma', 'preheader' => 'O envio de teste de e-mail foi concluído.', 'reason' => 'Você recebeu esta mensagem porque este endereço foi informado em um teste de envio solicitado na configuração do Orvya.'],
             'asaas.key.changed' => $operation('Uma credencial de integração da plataforma foi alterada.'),
@@ -252,9 +253,10 @@ final class MailTemplates
 
     /**
      * Registros em sequência (andamentos, publicações, atividades), separados por um fio: linha de apoio em Grafite,
-     * título em Marinho, quadro de detalhes, texto completo e linhas finais em Grafite.
+     * título em Marinho, quadro de detalhes, texto completo (com o rótulo do bloco, como "Observações"), blocos
+     * seguintes já em HTML (`after`) e linhas finais em Grafite.
      *
-     * @param  list<array{meta?: string|null, title?: string|null, html?: string|null, text?: string|null, footer?: list<string>|string|null}>  $entries
+     * @param  list<array{meta?: string|null, title?: string|null, html?: string|null, text?: string|null, textLabel?: string|null, after?: string|null, footer?: list<string>|string|null}>  $entries
      */
     public static function mailEntries(array $entries): string
     {
@@ -272,8 +274,12 @@ final class MailTemplates
             }
             $cell .= $entry['html'] ?? '';
             if (! empty($entry['text'])) {
+                if (! empty($entry['textLabel'])) {
+                    $cell .= self::mailBlockLabel($entry['textLabel']);
+                }
                 $cell .= '<div style="font-size:14px;line-height:22px;color:'.$t['body'].'">'.self::mailLongText($entry['text']).'</div>';
             }
+            $cell .= $entry['after'] ?? '';
             $footer = array_values(array_filter((array) ($entry['footer'] ?? []), static fn ($line) => is_string($line) && $line !== ''));
             if ($footer !== []) {
                 $cell .= '<p style="margin:8px 0 0;font-size:13px;line-height:20px;color:'.$t['muted'].'">'.implode('<br>', array_map(self::escapeHtml(...), $footer)).'</p>';
@@ -284,6 +290,14 @@ final class MailTemplates
         }
 
         return $rows === '' ? '' : '<table role="presentation" width="100%" cellpadding="0" cellspacing="0">'.$rows.'</table>';
+    }
+
+    /** Rótulo de um bloco de texto dentro de um registro ("Observações", "Resultado"), em semibold, como na página da atividade. */
+    public static function mailBlockLabel(string $label): string
+    {
+        $t = self::theme();
+
+        return '<p style="margin:12px 0 4px;font-size:13px;line-height:20px;font-weight:600;color:'.$t['text'].'">'.self::escapeHtml($label).'</p>';
     }
 
     /** Quebras de linha, espaços no fim das linhas e linhas vazias seguidas como na tela; sem caracteres de controle. */
