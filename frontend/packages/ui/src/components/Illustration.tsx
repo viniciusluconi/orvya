@@ -76,12 +76,22 @@ export function Illustration({ name, size = 160 }: { name: IllustrationName; siz
 }
 
 /**
- * Largura do logotipo nos cabeçalhos do site, da central de ajuda, do app, do portal e das telas de acesso (o Super
- * Admin usa o próprio logo): 130 px, com a altura proporcional (≈ 38 px; o `Logo` calcula pela proporção e nunca
- * estica). Nos cabeçalhos ele desce 4 px (`HEADER_LOGO_OFFSET`) para alinhar com os itens da barra. O mínimo da marca
- * é 96 px no horizontal e 16 px no símbolo.
+ * Largura do logotipo nos cabeçalhos do site, da central de ajuda, do portal e das telas de acesso (o Super Admin usa o
+ * próprio logo): 130 px, com a altura proporcional (≈ 38 px; o `Logo` calcula pela proporção e nunca estica). Nos
+ * cabeçalhos ele desce 4 px (`HEADER_LOGO_OFFSET`) para alinhar com os itens da barra. O mínimo da marca é 96 px no
+ * horizontal e 16 px no símbolo. No aplicativo, o logotipo é menor (`SIDEBAR_LOGO_WIDTH` e `COMPACT_HEADER_LOGO_WIDTH`).
  */
 export const HEADER_LOGO_WIDTH = 130;
+/**
+ * Logotipo no topo do menu lateral expandido do aplicativo: 112 px (≈ 33 px de altura), um pouco menor que nos
+ * cabeçalhos, para não pesar sobre os itens do menu (pedido do responsável em 17/11/2026).
+ */
+export const SIDEBAR_LOGO_WIDTH = 112;
+/**
+ * Logotipo no cabeçalho do aplicativo quando o menu está recuado (e no celular e no tablet, com o menu em gaveta):
+ * 96 px (≈ 28 px de altura), o mínimo da marca no horizontal, ao lado da pesquisa.
+ */
+export const COMPACT_HEADER_LOGO_WIDTH = 96;
 /** Deslocamento do logotipo nos cabeçalhos: 4 px para baixo. */
 export const HEADER_LOGO_OFFSET = 'translate-y-[4px]';
 

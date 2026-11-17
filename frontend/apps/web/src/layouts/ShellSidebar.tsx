@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { HEADER_LOGO_OFFSET, HEADER_LOGO_WIDTH, Logo, useOverlayFocus, useModalNavigation } from '@orvya/ui';
+import { HEADER_LOGO_OFFSET, Logo, SIDEBAR_LOGO_WIDTH, useOverlayFocus, useModalNavigation } from '@orvya/ui';
 import { XIcon } from '@orvya/ui/icons';
 import { Button } from '@orvya/ui/shadcn/button';
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarProvider, SidebarTrigger, useSidebar } from '@orvya/ui/shadcn/sidebar';
@@ -95,7 +95,7 @@ export function ShellSidebar({ id, label, home = '/app/workspace', homeLabel = '
           {/* Recuado, o topo mantém a altura do expandido (os itens não mudam de lugar) e mostra só o botão de expandir. */}
           <SidebarHeader className={cn('h-[calc(var(--shell-header-h)+8px)] shrink-0 flex-row items-center justify-between px-4 pt-2 pb-0 md:px-6 lg:pr-2', headerClassName, 'group-data-[collapsible=icon]:h-[calc(var(--shell-header-h)+8px)] group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0 group-data-[collapsible=icon]:pt-2 group-data-[collapsible=icon]:pb-0')}>
             <Link to={home} data-slot="logo-link" className={cn('flex min-w-0 items-center group-data-[collapsible=icon]:hidden', !logo && HEADER_LOGO_OFFSET)} aria-label={homeLabel}>
-              {logo ?? <Logo width={HEADER_LOGO_WIDTH} inverted={invertedLogo} />}
+              {logo ?? <Logo width={SIDEBAR_LOGO_WIDTH} inverted={invertedLogo} />}
             </Link>
             {wide && (
               <SidebarTrigger

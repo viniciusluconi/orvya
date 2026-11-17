@@ -9,7 +9,7 @@ import {
   CreditCardIcon, EllipsisIcon, InfoIcon, LifeBuoyIcon, LockIcon, LogOutIcon,
   MessageSquareTextIcon, PlusIcon, ShieldIcon, UserIcon,
 } from '@orvya/ui/icons';
-import { Banner, Counter, Icon, HEADER_LOGO_OFFSET, HEADER_LOGO_WIDTH, Logo, draftRegistry, useConfirm, useToast } from '@orvya/ui';
+import { Banner, COMPACT_HEADER_LOGO_WIDTH, Counter, Icon, HEADER_LOGO_OFFSET, Logo, draftRegistry, useConfirm, useToast } from '@orvya/ui';
 import { useQuery } from '@tanstack/react-query';
 import { BackgroundJobsHost } from '@/components/BackgroundJobsHost';
 import { ScrollJumpButtons } from '@/components/ScrollJumpButtons';
@@ -275,8 +275,9 @@ function Header() {
     <header className={cn("fixed inset-x-0 top-(--shell-top-offset) z-40 flex h-(--shell-header-h) items-center gap-3 max-[400px]:gap-2 border-b border-border bg-background px-4 md:px-6 lg:left-(--shell-sidebar-width) lg:gap-6")}>
       <div className={cn("flex shrink-0 items-center gap-2", sidebarOpen && "lg:hidden")}>
       <ShellMenuTrigger controls="main-navigation" />
-      <NavLink to="/app/workspace" data-slot="logo-link" className={cn("flex h-9 w-20 shrink-0 items-center justify-center sm:w-[130px]", HEADER_LOGO_OFFSET, sidebarOpen && "lg:hidden")} aria-label="Orvya — Área de trabalho">
-        <Logo width={HEADER_LOGO_WIDTH} />
+      {/* Com o menu recuado (ou em gaveta), o logotipo vai para o cabeçalho no tamanho mínimo da marca, ao lado da pesquisa. */}
+      <NavLink to="/app/workspace" data-slot="logo-link" className={cn("flex h-9 w-20 shrink-0 items-center justify-center sm:w-24", HEADER_LOGO_OFFSET, sidebarOpen && "lg:hidden")} aria-label="Orvya — Área de trabalho">
+        <Logo width={COMPACT_HEADER_LOGO_WIDTH} />
       </NavLink>
       </div>
       <div className="hidden min-w-0 flex-1 justify-start md:flex">

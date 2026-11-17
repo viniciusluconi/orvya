@@ -31,6 +31,7 @@ A fonte única é [`frontend/packages/tokens/tokens.json`](../../frontend/packag
 
 - Componentes em [`Illustration.tsx`](../../frontend/packages/ui/src/components/Illustration.tsx): `Logo` (`tone`: `theme` — Azul Orvya no claro e branco no escuro —, `white`, `sky`, `navy`), `LogoSymbol` e `SuperAdminLogo` (`stacked`, `tone`: `theme`, `negative`, `white`, `navy`). Os traçados vêm dos arquivos oficiais ([`logoPaths.ts`](../../frontend/packages/ui/src/components/logoPaths.ts)).
 - Versões aprovadas: cor sobre fundos claros; branco sobre fundos escuros, Azul Orvya e fotos; Céu sobre Marinho; Marinho monocromático. Não distorcer, girar, aplicar sombras ou efeitos, usar cores fora da paleta nem remover o ponto. Área de proteção de 2p; mínimo de 96 px no horizontal e 16 px no símbolo.
+- Tamanhos na interface: 130 px de largura nos cabeçalhos do site, da central de ajuda, do portal e das telas de acesso (`HEADER_LOGO_WIDTH`); no aplicativo, 112 px no topo do menu lateral expandido (`SIDEBAR_LOGO_WIDTH`) e 96 px, o mínimo, no cabeçalho com o menu recuado ou em gaveta (`COMPACT_HEADER_LOGO_WIDTH`; 80 px abaixo de 640 px), pedido do responsável em 17/11/2026.
 - Painel SuperAdmin: barra superior clara com o horizontal em cor (mínimo de 32 px de altura; o símbolo no celular) e barra lateral escura com o empilhado negativo (mínimo de 120 px de largura).
 - Favicon: símbolo sem fundo em Azul Orvya (`public/favicon.svg` e `favicon.png`). Ícone do aplicativo: símbolo branco sobre Azul Orvya (`public/apple-touch-icon.png`, sem cantos, que o iOS arredonda).
 
