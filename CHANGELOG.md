@@ -1,5 +1,40 @@
 # Histórico de versões
 
+## [1.2.11] — 17/11/2026
+
+### Notas da revisão
+
+A versão 1.2.11 amplia os e-mails diários da agenda e reformula o painel do sino. O resumo da manhã passa a sair às 7h, com cada atividade completa como na página da atividade. O novo Relatório do dia, às 19h, lista as atividades do dia em cumpridas, não cumpridas e pendentes. Cada e-mail tem a sua frequência em Meu perfil, com dias úteis por padrão, e os horários seguem o fuso do perfil.
+
+O painel de notificações desliza da direita, só com as abas Importantes e Não lidas, e agrupa as notificações em Hoje, Ontem e Anteriores. As marcações ficam no lugar até o painel ser fechado.
+
+Não há migrações. Há uma nova tarefa agendada às 19h, e quem não alterou a preferência passa a receber o relatório em dias úteis.
+
+### Alterações realizadas
+
+- Novo e-mail Relatório do dia às 19h, com as atividades do dia em Cumpridas, Não cumpridas e Pendentes e um quadro com as contagens
+- Inclusão no relatório das atividades de outros dias concluídas hoje, com a data, quem concluiu e quando, o resultado e o motivo do cancelamento
+- Mensagem própria para cada seção vazia do relatório e aviso de que as pendentes passam a constar como atrasadas na Agenda
+- Envio do e-mail Compromissos do dia às 7h, no lugar das 6h30, com cada atividade completa como na página da atividade
+- Inclusão nos e-mails diários da prioridade, da atividade principal (só para quem também a vê), do alerta, do autor, das observações e dos checklists com o progresso e os itens feitos riscados
+- Horários dos e-mails diários no fuso escolhido no perfil, com o nome da cidade quando o relógio difere do de Brasília
+- Frequência própria para cada e-mail diário em Meu perfil, com dias úteis por padrão e o horário de envio na dica de cada opção
+- Conferência do vínculo com o escritório no envio dos e-mails diários, sem enviar a quem perdeu o acesso, e registros fora dos dois e-mails
+- Painel de notificações do sino deslizando pela borda direita da tela, como as gavetas
+- Remoção da aba Lidas do painel, que passa a ter só as abas Importantes e Não lidas
+- Agrupamento das notificações do painel em Hoje, Ontem e Anteriores, com o rótulo do grupo fixo no topo durante a rolagem
+- Hora curta ao lado do título da notificação ("agora", minutos, horário ou data) e a data e a hora completas na dica
+- Bolinha para marcar como lida ou não lida e ponto de exclamação para marcar como importante em cada notificação
+- Notificações marcadas pela bolinha ou pelo importante mantidas no lugar até fechar o painel ou trocar de aba, com retorno ao estado anterior se a marcação falhar
+- Opção Marcar todas como lidas também na aba Importantes, aplicada só às notificações da aba aberta
+- Notificação sem link marcada como lida no lugar ao ser clicada, sem fechar o painel
+- Lista do painel mais compacta, com título, vínculo e texto em até duas linhas cada
+- Atualização dos artigos da central de ajuda sobre notificações, com nova captura do painel do sino
+- Atualização dos artigos de lembretes, preferências de notificação, troca de escritório e glossário e da página de funcionalidades do site com os e-mails diários da agenda
+- Atualização da documentação técnica do módulo de rotina, da identidade visual dos e-mails e do guia de portabilidade
+- Inclusão de testes automatizados dos e-mails diários da agenda, do painel do sino e das preferências do relatório do dia
+- Inclusão das notas da versão 1.2.10 no changelog
+
 ## [1.2.10] — 17/11/2026
 
 ### Notas da revisão
