@@ -24,7 +24,7 @@ conjunto de tokens e componentes, aplicando a [identidade visual v1.0](../../ide
   `--icon-*`).
 - **Composições do aplicativo** (`frontend/apps/web/src/components`): `ErrorCard` (traduz erros da API para o
   `ErrorState`), `StatusBadge` (dicionários de situação → `Badge`), `AddButton`, `BulkTable`, `HeaderSearch` (a única
-  busca que expande), `NavigationBreadcrumb`, `ThemeToggle`, `ScrollJumpButtons`.
+  busca que expande), `NavigationBreadcrumb`, `ThemeToggle`.
 - **Shells** (`frontend/apps/web/src/layouts`): `AppShell`, `SuperAdminShell`, `PortalShell`, `PublicLayout`, o menu
   lateral comum (`ShellSidebar`) e as peças do cabeçalho e do rodapé comuns (`ShellUser`: botão da pessoa e versão).
 - **Kit do Super Admin**: `modules/superadmin/kit` (só os hooks `useUrlTab` e `useListParams`) e `modules/superadmin/ui.tsx`

@@ -12,7 +12,6 @@ import {
 import { Banner, COMPACT_HEADER_LOGO_WIDTH, Counter, Icon, HEADER_LOGO_OFFSET, Logo, draftRegistry, useConfirm, useToast } from '@orvya/ui';
 import { useQuery } from '@tanstack/react-query';
 import { BackgroundJobsHost } from '@/components/BackgroundJobsHost';
-import { ScrollJumpButtons } from '@/components/ScrollJumpButtons';
 import { cn } from '@orvya/ui/lib/utils';
 import { ACTIVITY_TYPES } from '@orvya/shared';
 import { Button } from '@orvya/ui/shadcn/button';
@@ -496,7 +495,6 @@ export function AppShell() {
         <OnboardingHost />
         <WelcomeOabHost />
       </Suspense>
-      <ScrollJumpButtons />
     </CompletionPromptProvider></ShellProvider>
   );
 }
