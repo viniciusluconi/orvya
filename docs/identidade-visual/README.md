@@ -76,6 +76,8 @@ Um único layout para todos os e-mails ([`MailTemplates.php`](../../backend/app/
 4. Segurança: "Por segurança, o Orvya nunca pede sua senha por e-mail", o endereço do botão como alternativa e o suporte.
 5. Rodapé: símbolo, "Copyright © {ano} Orvya Digital Ltda.", endereço, motivo do envio, LGPD e links (plataforma, preferências de notificação quando houver, Política de Privacidade e Termos de Uso).
 
+Nos avisos e no resumo da agenda, a mensagem traz o cartão da notificação (quadro em Bruma com o título, o vínculo, o texto e a linha de categoria e hora em Grafite), títulos de seção em Outfit de 18 px e os registros (andamentos, publicações, atividades) separados pela borda `#E3E3E3` (`MailTemplates::mailNotification`, `mailHeading`, `mailEntries`, `mailDetailsHtml`). Texto acima de 700 caracteres entra recolhido, com o começo do texto e **Ver mais**/**Ver menos** em Azul Profundo sublinhado (`mailLongText`, por `<details>`): Apple Mail, Mail do iOS, Samsung Email e Thunderbird recolhem e expandem; Gmail, Outlook e Yahoo mostram o texto inteiro. O quadro de nota lembra o sigilo das informações reproduzidas.
+
 O ícone segue a categoria do modelo (segurança, convite, escritório, cobrança, operação e notificações) ou o tipo do alerta (publicação, andamento, tarefa, agenda…). As imagens são PNG 2x em [`backend/resources/orvya/brand`](../../backend/resources/orvya/brand), embutidas por Content-ID (`MailTemplates::inlineImages`).
 
 ## Derivados

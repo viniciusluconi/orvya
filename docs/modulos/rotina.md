@@ -102,6 +102,25 @@ Em 13/11/2026, a partir dos artigos da central de ajuda, as preferências de Meu
 
 - **Aviso de processo baixado (13/11/2026, para decisão).** *Comportamento atual:* não há detecção de baixa ou arquivamento definitivo nos andamentos; a preferência `archived` existia só na tela e foi retirada. *Próximo passo:* o responsável decide se vale criar o aviso (regra de quais movimentos contam como baixa, por tribunal) e, com ele, devolver a opção.
 
+## E-mails dos avisos com o conteúdo completo (17/11/2026)
+
+A pedido do responsável, os e-mails dos avisos deixaram de ser só um convite para abrir as notificações ("Há uma atualização para você no Orvya") e passaram a reproduzir a notificação e o registro inteiro. Montagem em `Modules/Alerts/AlertMail.php`, chamado por `AlertsService::createNotifications`; peças visuais em `MailTemplates` (`mailNotification`, `mailHeading`, `mailEntries`, `mailDetailsHtml`, `mailLongText`).
+
+- **Assunto e prévia:** o título do aviso, com o título do processo nos andamentos e na publicação única (`2 novos andamentos recebidos · Maria x Banco — Orvya`); a prévia e a frase do destaque trazem o vínculo ou o texto. O título do destaque continua o da categoria (`MAIL_ALERT_TITLES`).
+- **Mensagem:** o cartão da notificação como no sino (título, vínculo, texto, categoria e hora) e, por tipo: os andamentos inteiros, do mais recente (data e instância, título em negrito, texto, "Movimentado por" e a audiência de `CourtHearings::detectCourtHearing`); as publicações da importação (`publicationIds`: data, diário, CNJ, processo visível e texto, como `publicationText` da tela); os detalhes e as observações da atividade (`activityId`); a lista das atrasadas (`overdueBefore`, até 30). O botão abre o destino do aviso (`link`), com rótulo por tipo (**Ver andamentos**, **Ver publicações**, **Abrir prazo**…).
+- **Resumo diário (`alerts.dailyDigest`):** cada compromisso com horário, tipo, título, processo ou atendimento, responsável, envolvidos, local, fórum, sala virtual e observações. Compromisso que a pessoa não vê na Agenda continua contado, como "Compromisso em processo restrito", sem os detalhes.
+- **Permissões:** o conteúdo é lido uma vez por aviso, na conexão da transação em andamento (`prepare`), e montado por destinatário (`render`). Processo da publicação só aparece se visível (`visibleMatterWhere`); colaborador (sem `publications.access`) recebe só o cartão; atrasadas e resumo filtram por `visibleActivityWhere`.
+- **Conferência no envio:** todo e-mail de aviso leva `authorization`. `MailService::authorizedRecipient` cancela (`CANCELED`) quando o vínculo deixou de estar ativo, o e-mail foi desligado na preferência ou, com `activityId`, a atividade deixou de ser visível. Para andamentos (`matterId`) a regra anterior continua, inclusive o escritório em dia.
+- **Texto longo:** acima de `MailTemplates::COLLAPSE_AFTER` (700 caracteres), `<details>` com o trecho de 420 caracteres e "Ver mais"/"Ver menos" no `<summary>`, mostrados por um bloco `<style>` próprio (o Gmail descarta o bloco inteiro quando estranha uma regra). Gmail, Outlook e Yahoo trocam ou removem as tags e mostram o texto inteiro, sem o trecho repetido (os rótulos têm `display:none` inline e o Outlook para Windows nem recebe o `<summary>`). A alternativa em texto puro descarta o `<summary>`.
+- **Tamanho:** até 70 KB de HTML no conteúdo variável (o Gmail corta a mensagem a partir de 102 KB), 20 andamentos ou publicações por e-mail; o texto que passa disso é resumido, com o aviso, e os registros que ficam de fora são contados.
+- **Falha na montagem:** sai o e-mail anterior (`AlertMail::fallback`) e o aviso no sino não é afetado; a transação de quem notificou (a coleta de andamentos) não é desfeita.
+- **Ícone:** `mailTemplate` passou a achar o ícone do aviso com o modelo em minúsculas (`alert.movement`): antes, todos os avisos saíam com o ícone genérico de notificação.
+- **Nota de sigilo:** os e-mails de aviso e o resumo diário trazem no quadro de nota `MailTemplates::CONFIDENTIAL_NOTE`.
+
+Testes em `AlertMailTest.php` (andamentos, atividade, publicações e colaborador, tamanho máximo, atrasadas, resumo diário, conferência no envio e o recolhimento); `ActivitiesIsolationTest` e `AlertsTest` passaram a conferir o conteúdo no e-mail de quem tem acesso.
+
+- **E-mail das publicações capturadas do DJEN (17/11/2026, para decisão).** *Comportamento atual:* a captura (`publication-capture.service.ts`, no engine) cria o aviso sem `email`, como no original; só a importação manual envia e-mail, embora a preferência **Publicações** venha ligada para e-mail. *Próximo passo:* o responsável decide se a captura passa a enviar (o e-mail já sairia com as publicações inteiras, passando os ids das novas no aviso).
+
 ## Arquivos fora do escopo
 
 - `app/Core/Support/Reports.php`: `fmtDateTime` passou de `d/m/y, H:i` para `d/m/Y, H:i` (o original imprime `08/10/2026, 16:02`).
