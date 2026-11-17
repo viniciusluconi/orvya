@@ -19,6 +19,10 @@ const suggestion = {
   event: 'SCHEDULED', action: 'CREATE', title: 'Audiência de conciliação', movementId: 'mv1', date: '2026-12-18', time: '14:30', previousDate: null,
   modality: 'VIRTUAL', location: null, courthouse: null, courtRoom: null, meetingUrl: null, activities: [], canApply: true, rule: 'SCHEDULED/AGENDADA_PARA', confidence: 0.9,
 } as MovementHearingSuggestion;
+// Relógio parado em 17/11/2026, 12h de Brasília: a primeira notificação chegou há 5 minutos (Hoje); as demais são de
+// 13/11/2026 (Anteriores).
+const NOW = '2026-11-17T15:00:00Z';
+const recent = '2026-11-17T14:55:00Z';
 const alert = (over: Partial<AlertRow> = {}): AlertRow => ({
   id: 'a1', category: 'MOVEMENT', title: 'Novo andamento no processo', body: 'Audiência designada para 18/12/2026.', important: false,
   link: '/app/matters/m1', readAt: null, createdAt: '2026-11-13T12:00:00Z', matter: { id: 'm1', title: 'Silva x Banco', cnjNumber: null },
@@ -28,14 +32,15 @@ const alert = (over: Partial<AlertRow> = {}): AlertRow => ({
 const clients: QueryClient[] = [];
 let lists: Record<string, AlertRow[]>;
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(NOW));
   lists = {
-    unread: [alert({ hearingSuggestions: [suggestion] }), alert({ id: 'a2', category: 'PUBLICATION', title: 'Nova publicação', body: null, link: null, matter: null, contextLabel: null })],
-    important: [alert({ id: 'a3', important: true, title: 'Prazo importante' })],
-    read: [alert({ id: 'a4', title: 'Andamento já visto', readAt: '2026-11-13T13:00:00Z' })],
+    unread: [alert({ createdAt: recent, hearingSuggestions: [suggestion] }), alert({ id: 'a2', category: 'PUBLICATION', title: 'Nova publicação', body: null, link: null, matter: null, contextLabel: null })],
+    important: [alert({ id: 'a3', important: true, title: 'Prazo importante' }), alert({ id: 'a4', important: true, title: 'Andamento já visto', readAt: '2026-11-13T13:00:00Z' })],
   };
   vi.spyOn(api, 'get').mockImplementation(async (path: string, query?: Record<string, unknown>) => {
     if (path === '/alerts/counts') return { unread: 2, important: 1, byCategory: {} } as never;
-    const items = query?.important ? lists.important : query?.read ? lists.read : lists.unread;
+    const items = query?.important ? lists.important : lists.unread;
     return { items, nextCursor: null, total: items.length } as never;
   });
   vi.spyOn(api, 'post').mockResolvedValue({} as never);
@@ -45,6 +50,7 @@ afterEach(() => {
   cleanup();
   clients.splice(0).forEach((client) => client.clear());
   vi.restoreAllMocks();
+  vi.useRealTimers();
 });
 
 function Where() {
@@ -78,19 +84,57 @@ function renderPanel() {
 }
 
 describe('painel de notificações do sino', () => {
-  it('abre sem título, com as abas Importantes, Não lidas e Lidas e as contagens', async () => {
+  it('abre sem título, só com as abas Importantes e Não lidas e as contagens', async () => {
     const { openPanel } = renderPanel();
     const panel = within(await openPanel());
     expect(panel.queryByRole('heading')).toBeNull();
-    expect(panel.getAllByRole('tab').map((t) => t.textContent?.replace(/\d+/g, '').trim())).toEqual(['Importantes', 'Não lidas', 'Lidas']);
+    expect(panel.getAllByRole('tab').map((t) => t.textContent?.replace(/\d+/g, '').trim())).toEqual(['Importantes', 'Não lidas']);
     expect(panel.getByRole('tab', { name: /Não lidas/ }).getAttribute('aria-selected')).toBe('true');
     expect(await panel.findByText('Novo andamento no processo')).toBeTruthy();
     expect(panel.getByText('Nova publicação')).toBeTruthy();
     fireEvent.click(panel.getByRole('tab', { name: /Importantes/ }));
     expect(await panel.findByText('Prazo importante')).toBeTruthy();
-    fireEvent.click(panel.getByRole('tab', { name: /^Lidas/ }));
-    expect(await panel.findByText('Andamento já visto')).toBeTruthy();
-    expect(api.get).toHaveBeenCalledWith('/alerts', expect.objectContaining({ read: true, limit: 20 }), expect.anything());
+    expect(panel.getByText('Andamento já visto')).toBeTruthy();
+    expect(api.get).not.toHaveBeenCalledWith('/alerts', expect.objectContaining({ read: true }), expect.anything());
+  });
+
+  it('agrupa por data, com a hora curta ao lado do título e a data completa na dica', async () => {
+    const { openPanel } = renderPanel();
+    const panel = within(await openPanel());
+    const today = await panel.findByRole('list', { name: 'Notificações de hoje' });
+    expect(within(today).getByText('Novo andamento no processo')).toBeTruthy();
+    expect(within(today).getByText('5 min')).toBeTruthy();
+    const older = panel.getByRole('list', { name: 'Notificações anteriores' });
+    expect(within(older).getByText('Nova publicação')).toBeTruthy();
+    expect(within(older).getByText('13/11').getAttribute('datetime')).toBe('2026-11-13T12:00:00Z');
+    expect(panel.getByText('Hoje')).toBeTruthy();
+    expect(panel.getByText('Anteriores')).toBeTruthy();
+  });
+
+  it('a bolinha alterna entre lida e não lida, e a notificação fica no lugar até fechar o painel', async () => {
+    vi.mocked(api.post).mockImplementation(async (path: string) => {
+      if (path === '/alerts/a2/read') lists.unread = lists.unread.filter((a) => a.id !== 'a2');
+      return {} as never;
+    });
+    const { openPanel } = renderPanel();
+    const panel = within(await openPanel());
+    const item = (await panel.findByText('Nova publicação')).closest('li')!;
+    fireEvent.click(within(item).getByRole('button', { name: 'Marcar como lida' }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/alerts/a2/read', { createdAt: '2026-11-13T12:00:00Z' }));
+    // A lista do servidor já veio sem ela, mas a notificação continua no painel, agora como lida.
+    await waitFor(() => expect(clients[0].getQueryData<{ pages: { items: AlertRow[] }[] }>(['alerts', 'panel', 'UNREAD'])?.pages[0].items.map((a) => a.id)).toEqual(['a1']));
+    expect(item.isConnected).toBe(true);
+    expect(within(item).getByRole('button', { name: 'Marcar como não lida' })).toBeTruthy();
+    expect(item.hasAttribute('data-unread')).toBe(false);
+    fireEvent.click(within(item).getByRole('button', { name: 'Marcar como não lida' }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/alerts/a2/unread', { createdAt: '2026-11-13T12:00:00Z' }));
+    fireEvent.click(within(item).getByRole('button', { name: 'Marcar como lida' }));
+    await waitFor(() => expect(within(item).getByRole('button', { name: 'Marcar como não lida' })).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'Sino' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Notificações' })).toBeNull());
+    const reopened = within(await openPanel());
+    await reopened.findByText('Novo andamento no processo');
+    await waitFor(() => expect(reopened.queryByText('Nova publicação')).toBeNull());
   });
 
   it('mostra as sugestões de audiência e abre a ação fora do painel, que fecha antes', async () => {
@@ -105,12 +149,12 @@ describe('painel de notificações do sino', () => {
     const { openPanel } = renderPanel();
     const panel = within(await openPanel());
     fireEvent.click(await panel.findByText('Novo andamento no processo'));
-    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/alerts/a1/read', { createdAt: '2026-11-13T12:00:00Z' }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/alerts/a1/read', { createdAt: recent }));
     expect(screen.getByTestId('where').textContent).toBe('/app/matters/m1');
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Notificações' })).toBeNull());
   });
 
-  it('marca todas como lidas, marca uma como importante e leva à página completa', async () => {
+  it('marca todas como lidas na aba aberta, marca uma como importante e leva à página completa', async () => {
     const { openPanel } = renderPanel();
     const panel = within(await openPanel());
     await panel.findByText('Novo andamento no processo');
@@ -118,6 +162,11 @@ describe('painel de notificações do sino', () => {
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/alerts/read-all', {}));
     fireEvent.click(panel.getAllByRole('button', { name: 'Marcar como importante' })[0]);
     await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/alerts/a1/important', { important: true }));
+    fireEvent.click(panel.getByRole('tab', { name: /Importantes/ }));
+    await panel.findByText('Prazo importante');
+    await waitFor(() => expect((panel.getByRole('button', { name: 'Marcar todas como lidas' }) as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(panel.getByRole('button', { name: 'Marcar todas como lidas' }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/alerts/read-all', { important: true }));
     fireEvent.click(panel.getByRole('button', { name: 'Ver todas as notificações' }));
     expect(screen.getByTestId('where').textContent).toBe('/app/alerts');
   });
