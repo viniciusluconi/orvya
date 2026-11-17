@@ -177,7 +177,7 @@ Helpers de `schemas/common.ts` estão em `App\Core\Shared\Schemas\Common` (`optS
 ```php
 $jobs = $this->app->make(JobsService::class);
 $jobs->register('monitors.search', [MonitorsService::class, 'search']);      // handler recebe (array $data, JobHandle $job)
-$jobs->cron('alerts.dailyDigest', '30 6 * * *', [ActivityJobsService::class, 'dailyDigest']);
+$jobs->cron('alerts.dailyDigest', '0 7 * * *', [ActivityJobsService::class, 'dailyDigestJob']);
 ```
 
 `enqueue($name, $data, $opts)` aceita `jobId`, `attempts`, `backoff`, `delay`, `removeOnComplete`, `removeOnFail` e devolve `['id', 'name', 'data']`. `Jobs::status($id)`, `find($id)`, `forget($id)`, `runNow($name, $data)`, `records($state)`, `counts()`, `isPaused()`, `pause()`, `resume()`. `$job->updateProgress($n)`, `$job->attemptsMade`, `$job->maxAttempts`. Handlers rodam com `Ctx` de tenant e usuário restaurados, como no worker original.
