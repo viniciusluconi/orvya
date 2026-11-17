@@ -1,5 +1,39 @@
 # Histórico de versões
 
+## [1.2.9] — 17/11/2026
+
+### Notas da revisão
+
+A versão 1.2.9 faz os e-mails dos avisos reproduzirem a notificação completa. Andamentos, publicações, atividades e tarefas atrasadas chegam inteiros, conforme as permissões de cada destinatário, que são conferidas de novo no envio. Textos longos vêm recolhidos com Ver mais, e o resumo diário detalha cada compromisso. Os andamentos recebidos ficam só no sino e em Notificações, sem aviso na tela.
+
+Na cobrança da plataforma pelo Asaas, a URL com barra final passa a funcionar, eventos sem id são ignorados e a exclusão da cobrança cancela a fatura vencida. PIX, linha digitável e contratação de outro ambiente retornam erro claro. O estorno simulado no Sandbox é recusado, e alterar o vencimento descarta a linha digitável guardada. Não há migrações nem configurações novas.
+
+### Alterações realizadas
+
+- E-mails dos avisos com a notificação completa (título, vínculo, texto, categoria e hora) e o registro a que ela se refere, no lugar do simples convite para abrir as notificações
+- Reprodução nos e-mails de cada andamento recebido inteiro, do mais recente, com a instância, quem movimentou e a audiência identificada com data
+- Inclusão nos e-mails das publicações recebidas com o texto integral, a data, o diário e o processo vinculado, também nas publicações importadas
+- Detalhes completos da atividade nos e-mails (tipo, data, status, responsável, envolvidos, prioridade, processo ou atendimento, local, fórum, sala virtual, alerta, resultado, autor e observações), com botão para abrir o registro
+- Lista das atividades atrasadas no e-mail de tarefas atrasadas, das mais antigas para as mais recentes, com o processo ou o atendimento de cada uma
+- Resumo diário da agenda com cada compromisso detalhado (horário, tipo, título, processo ou atendimento, responsável, envolvidos, local, sala virtual e observações), e compromissos de processo restrito só com o tipo e o horário
+- Conteúdo dos e-mails conforme as permissões de cada destinatário, sem processos ocultos e sem o texto das publicações para quem não acessa Publicações
+- Nova conferência, no momento do envio, do vínculo ativo, da preferência de e-mail e do acesso ao registro, com cancelamento do e-mail de quem perdeu o acesso
+- Textos longos recolhidos com Ver mais e Ver menos nos leitores de e-mail compatíveis e exibidos inteiros nos demais, sem repetição na versão em texto
+- Limite de tamanho dos e-mails abaixo do corte do Gmail, com aviso de texto resumido e indicação dos andamentos, publicações ou compromissos que não couberam
+- Assunto e prévia da caixa de entrada com o título da notificação e o processo, e lembrete de sigilo profissional nos avisos e no resumo diário
+- Envio do e-mail simples anterior quando a montagem do conteúdo completo falha, sem perder o aviso nem desfazer a operação que o gerou
+- Ocultação do aviso na tela para andamentos recebidos, que ficam só no sino e na página Notificações
+- Correção da URL do Asaas configurada com barra final, que gerava caminhos inválidos nas chamadas
+- Descarte dos eventos do Asaas sem id textual da cobrança ou da assinatura, evitando alcançar a fatura de outro escritório
+- Cancelamento da fatura vencida ou pendente quando o Asaas avisa a exclusão da cobrança
+- Resposta de erro clara para PIX, linha digitável, contratação e sincronização de outro ambiente de cobrança, e cancelamento e desistência sem consultar o Asaas para registros de outro ambiente
+- Recusa do estorno simulado no Sandbox do Asaas, com a opção retirada da tela da fatura no Super Admin
+- Descarte da linha digitável guardada ao alterar o vencimento da fatura
+- Atualização dos artigos da central de ajuda sobre notificações, lembretes, preferências e andamentos
+- Atualização da documentação do layout dos e-mails, da rotina, dos planos e do módulo Asaas, com o registro da revisão de 16/11 da integração
+- Inclusão de testes automatizados dos novos e-mails dos avisos e das correções do Asaas
+- Inclusão das notas da versão 1.2.8 no changelog
+
 ## [1.2.8] — 16/11/2026
 
 ### Notas da revisão
