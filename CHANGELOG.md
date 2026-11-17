@@ -1,5 +1,38 @@
 # Histórico de versões
 
+## [1.2.8] — 16/11/2026
+
+### Notas da revisão
+
+A versão 1.2.8 troca o token da API do ODSign pelo botão Conectar com ODSign. As configurações mostram a conta, quem conectou, o plano e o uso do mês, e as telas avisam quando é preciso reconectar. O envio segue o plano do ODSign, aceita papel, rubrica e documentos pedidos, e dispensa o e-mail com WhatsApp ou SMS.
+
+O Super Admin configura o aplicativo em Integrações › ODSign. A migração tira o token e o webhook das conexões antigas e pede reconexão, mantendo envelopes, vínculos e preferências. Antes de publicar, defina ODSIGN_OAUTH_CLIENT_ID, ODSIGN_OAUTH_CLIENT_SECRET e ODSIGN_EVENTS_SECRET (ou preencha no Super Admin) e cadastre no ODSign os endereços de retorno e de eventos.
+
+### Alterações realizadas
+
+- Conexão da conta ODSign pelo botão Conectar com ODSign no lugar do token da API, com as opções Criar conta e Trocar de conta
+- Abertura da janela do ODSign no próprio clique, com página de retorno que avisa o resultado e fecha sozinha, e confirmação antes de gravar uma conta ODSign diferente da anterior
+- Exibição da conta, de quem conectou, do plano e do uso do mês nas configurações do ODSign, com a opção Atualizar dados para reler a conta
+- Novas situações da conexão (Conectada, Reconexão necessária, Conta parada no ODSign, Desconectada pelo ODSign e Desconectada), com aviso no sino aos administradores quando é preciso reconectar
+- Aviso de conexão parada na lista de envelopes e em Configurar envelope, com botão para reconectar
+- Renovação automática e segura do acesso ao ODSign, sem exigir nova conexão a cada hora
+- Revogação da autorização no ODSign ao desconectar, mantendo envelopes, vínculos e preferências para a próxima conexão
+- Envio de envelopes ajustado ao plano do ODSign, com formas de envio e de autenticação, arquivos e documentos pedidos conforme o que a conta permite
+- Inclusão do papel na assinatura (até 3, com "Outro" e nome livre), da rubrica em todas as páginas e de até 10 documentos pedidos a quem assina, também exibidos no detalhe do envelope
+- Exigência automática do CPF para testemunhas no envio ao ODSign
+- E-mail do destinatário obrigatório só com envio por e-mail, com a recusa do ODSign explicada em português no campo E-mail quando ele ainda o exigir
+- Releitura do plano da conta ao abrir as configurações, a cada hora na conferência periódica, quando o ODSign avisa a mudança de plano e quando o envio esbarra em limite ou forma fora do plano
+- Recepção dos eventos do ODSign em um único endereço para todos os escritórios, com tratamento da conexão desfeita no ODSign e da mudança de plano, no lugar do webhook cadastrado por escritório
+- Conferência periódica também das contas paradas no ODSign, que voltam a Conectada na primeira chamada que funcionar
+- Nova área Integrações › ODSign no Super Admin, com Client ID, segredos mascarados, endereços de retorno e de eventos para cadastrar no ODSign, teste das credenciais, ligar e desligar e o total de escritórios conectados ou para reconectar
+- Inclusão do ODSign na visão geral de integrações do Super Admin, com a situação, os eventos com falha nas últimas 24 h e os escritórios conectados
+- Configuração das credenciais do aplicativo pelas variáveis ODSIGN_OAUTH_CLIENT_ID, ODSIGN_OAUTH_CLIENT_SECRET e ODSIGN_EVENTS_SECRET, que têm prioridade sobre o salvo no Super Admin
+- Migração que remove o token e o webhook das conexões antigas e as marca para reconectar, mantendo envelopes, vínculos e preferências
+- Remoção do retorno do Conectar com ODSign do log de erros do nginx e retirada da máscara do antigo webhook por escritório
+- Atualização dos artigos da central de ajuda sobre assinatura eletrônica e integrações, da página do recurso no site e da referência do assistente do Atendimento, com novas capturas das configurações e do arquivamento
+- Inclusão de testes automatizados com respostas reais do ODSign e atualização da documentação do módulo
+- Inclusão das notas da versão 1.2.7 no changelog
+
 ## [1.2.7] — 15/11/2026
 
 ### Notas da revisão
