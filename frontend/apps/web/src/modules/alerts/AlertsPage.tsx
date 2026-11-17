@@ -1,26 +1,18 @@
-import { useUrlState } from '@/lib/useUrlState';
-import { collectCursorResults } from '@/lib/bulkSelection';
-import { useRecordSelection } from '@/components/BulkTable';
-import { Tooltip } from '@orvya/ui';
-import { TabPanel } from '@orvya/ui';
-import { ErrorCard } from '@/components/ErrorCard';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
-import { usePagedQuery } from '@/lib/usePagedQuery';
-import { useRef, useState } from 'react';
 import { ALERT_CATEGORY_LABEL, type AlertCategory } from '@orvya/shared';
-import { Checkbox, Icon, Button, Counter, EmptyState, IconButton, PageHeader, Pagination, Segmented, Skeleton, Tabs, useToast } from '@orvya/ui';
+import { Button, Counter, EmptyState, Icon, PageHeader, Pagination, Segmented, Skeleton, TabPanel, Tabs, useToast } from '@orvya/ui';
+import { useRecordSelection } from '@/components/BulkTable';
+import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
-import { dateTime, relative } from '@/lib/format';
-import { Button as ShadButton } from '@orvya/ui/shadcn/button';
-import { cn } from '@orvya/ui/lib/utils';
+import { collectCursorResults } from '@/lib/bulkSelection';
+import { usePagedQuery } from '@/lib/usePagedQuery';
+import { useUrlState } from '@/lib/useUrlState';
 import { useLiveEvents } from './live';
+import { NotificationDays, NotificationItem } from './NotificationList';
 import type { AlertRow } from './types';
 import { useAlertCounts } from './useAlertCounts';
-import { HearingSuggestions } from './HearingSuggestions';
-import { formatAlertText } from './alertPresentation';
-import { AlertContext } from './AlertContext';
-import { ALERT_ICON } from './alertIcons';
+import { useNotificationMarks } from './useNotificationMarks';
 
 type TabKey = 'IMPORTANT' | 'ALL' | AlertCategory;
 type ReadStatus = 'UNREAD' | 'READ';
@@ -32,11 +24,16 @@ const emptyTitle = (tab: TabKey, status: ReadStatus) => {
 };
 
 const ORDER: AlertCategory[] = ['PUBLICATION', 'MOVEMENT', 'LAWSUIT', 'TASK', 'CALENDAR', 'FINANCIAL', 'CUSTOMER_PORTAL', 'INTEGRATION', 'OTHER'];
+/** O rótulo de Hoje, Ontem e Anteriores fica preso logo abaixo do cabeçalho do app, que é fixo. */
+const BELOW_HEADER = 'top-[calc(var(--shell-top-offset,0px)+var(--shell-header-h))]';
 
-/** Notificações (doc 01 §3.18): abas por categoria, marcar como lida/importante, atualização em tempo real (SSE). */
+/**
+ * Notificações (doc 01 §3.18): abas por categoria, Não lidas ou Lidas, ações em lote e atualização em tempo real (SSE).
+ * A lista é a do painel do sino, em grupos de Hoje, Ontem e Anteriores, com a caixa de seleção antes do ícone. O que
+ * muda pela bolinha ou pelo importante fica no lugar até trocar de aba, de filtro ou de página, como no painel.
+ */
 export default function AlertsPage() {
   const navigate = useNavigate();
-  const qc = useQueryClient();
   const toast = useToast();
   const [tab, setTab] = useUrlState<TabKey>('tab', 'ALL', (value): value is TabKey => ['ALL', 'IMPORTANT', ...ORDER].includes(value));
   useLiveEvents();
@@ -44,13 +41,23 @@ export default function AlertsPage() {
   const [status, setStatus] = useUrlState<ReadStatus>('status', 'UNREAD', (value): value is ReadStatus => value === 'UNREAD' || value === 'READ');
   const tabFilter = tab === 'IMPORTANT' ? { important: true } : tab === 'ALL' ? {} : { category: tab };
   const filter = { ...tabFilter, ...(status === 'UNREAD' ? { unread: true } : { read: true }) };
-  const { query: q, rows: items, pagination } = usePagedQuery({
+  const { query: q, rows, pagination } = usePagedQuery({
     queryKey: ['alerts', 'list', filter],
     refetchInterval: 60_000,
     queryFn: (page, signal) => api.get<{ items: AlertRow[]; nextCursor: string | null; total: number }>('/alerts', { ...filter, ...page }, { signal }),
   });
-  const refresh = () => qc.invalidateQueries({ queryKey: ['alerts'] });
-  const selection = useRecordSelection({ rows: items, rowKey: row => row.id, scope: filter, onComplete: refresh, total: q.data?.total,
+  const marks = useNotificationMarks(rows);
+  const { items, reset, refresh } = marks;
+  const scope = JSON.stringify([filter, pagination.page, pagination.pageSize]);
+  useEffect(() => {
+    reset();
+  }, [scope, reset]);
+  // Depois das ações em lote, vale a situação do servidor.
+  const reload = () => {
+    reset();
+    return refresh();
+  };
+  const selection = useRecordSelection({ rows: items, rowKey: row => row.id, scope: filter, onComplete: reload, total: q.data?.total,
     loadAll: signal => collectCursorResults(cursor => api.get<{ items: AlertRow[]; nextCursor: string | null }>('/alerts', { ...filter, cursor, limit: 100 }, { signal }), signal), actions: [
     { label: 'Marcar como lidas', when: row => !row.readAt, run: row => api.post(`/alerts/${row.id}/read`, { createdAt: row.createdAt }) },
     { label: 'Marcar como não lidas', when: row => !!row.readAt, run: row => api.post(`/alerts/${row.id}/unread`, { createdAt: row.createdAt }) },
@@ -59,25 +66,21 @@ export default function AlertsPage() {
   ] });
   const lock = useRef(false);
   const [busy, setBusy] = useState(false);
-  // Marcar um alerta (lido/importante) é instantâneo; com `loading` (ações em lote), o aviso acompanha até o resultado.
-  const run = async (fn: () => Promise<unknown>, message = 'Notificação atualizada.', loading?: string) => {
+  // Marcar todas da aba aberta: o aviso acompanha até o resultado.
+  const markAll = async (path: string, loading: string, message: string) => {
     if (lock.current) return;
     lock.current = true; setBusy(true);
-    const toastId = loading ? toast.loading(loading) : undefined;
+    const toastId = toast.loading(loading);
     try {
-      await fn();
+      await api.post(path, tabFilter);
       toast.success(message, { id: toastId });
-      refresh();
+      void reload();
     } catch (e) {
       toast.error(errorMessage(e), { id: toastId });
     } finally { lock.current = false; setBusy(false); }
   };
   const c = counts.data;
   const badge = (n?: number) => (n ? <span className="ml-1 inline-flex"><Counter value={n} red /></span> : undefined);
-  const openAlert = (a: AlertRow) => {
-    if (!a.readAt) api.post(`/alerts/${a.id}/read`, { createdAt: a.createdAt }).then(refresh).catch((error) => toast.error(errorMessage(error)));
-    if (a.link) navigate(a.link);
-  };
   return (
     <>
       <PageHeader
@@ -98,11 +101,11 @@ export default function AlertsPage() {
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <Segmented<ReadStatus> ariaLabel="Filtrar por leitura" value={status} onChange={setStatus} options={[{ value: 'UNREAD', label: 'Não lidas' }, { value: 'READ', label: 'Lidas' }]} />
         {status === 'UNREAD' ? (
-          <Button variant="secondary" icon={<Icon name="done_outline" />} disabled={!q.data?.total || busy} onClick={() => run(() => api.post('/alerts/read-all', tabFilter), 'Notificações marcadas como lidas.', 'Marcando notificações como lidas…')}>
+          <Button variant="secondary" icon={<Icon name="done_all" />} disabled={!q.data?.total || busy} onClick={() => void markAll('/alerts/read-all', 'Marcando notificações como lidas…', 'Notificações marcadas como lidas.')}>
             Marcar todas como lidas
           </Button>
         ) : (
-          <Button variant="secondary" icon={<Icon name="mail" />} disabled={!q.data?.total || busy} onClick={() => run(() => api.post('/alerts/unread-all', tabFilter), 'Notificações marcadas como não lidas.', 'Marcando notificações como não lidas…')}>
+          <Button variant="secondary" icon={<Icon name="mail" />} disabled={!q.data?.total || busy} onClick={() => void markAll('/alerts/unread-all', 'Marcando notificações como não lidas…', 'Notificações marcadas como não lidas.')}>
             Marcar todas como não lidas
           </Button>
         )}
@@ -114,38 +117,22 @@ export default function AlertsPage() {
       ) : (
         <>
           {selection.bar}
-          <div className="mb-3">{selection.pageCheckbox}</div>
-          <ul className="m-0 list-none border-t border-border p-0">
-            {items.map((a) => (
-              <li key={a.id} data-unread={!a.readAt || undefined} className={cn('group/alert flex min-h-[var(--size-table-row-h)] min-w-0 items-start gap-3 border-b border-border px-[var(--size-list-inset)] py-3 hover:bg-list-hover max-sm:px-3', !a.readAt && 'bg-list-selected')}>
-                <div className="pt-2"><Checkbox aria-label={`Selecionar ${a.title}`} checked={selection.selected.includes(a.id)} disabled={selection.busy} onCheckedChange={checked => selection.toggle(a, checked === true)} /></div>
-                {/* Ícone só decorativo (a categoria aparece no texto): no celular sai para o texto ganhar largura. */}
-                <span className="inline-flex size-9 flex-none items-center justify-center rounded-full bg-muted text-muted-foreground group-data-[unread]/alert:bg-accent group-data-[unread]/alert:text-primary-text max-sm:hidden" aria-hidden><Icon name={ALERT_ICON[a.category] ?? ALERT_ICON.OTHER} size="md" /></span>
-                <div className="min-w-0 flex-1">
-                <ShadButton variant="ghost" className="h-auto w-full min-w-0 flex-1 flex-col items-stretch justify-start gap-1 px-1 py-0 text-left whitespace-normal hover:bg-transparent" onClick={() => openAlert(a)}>
-                  <span className="inline-flex min-w-0 flex-wrap items-center gap-2 text-sm [overflow-wrap:anywhere] text-foreground group-data-[unread]/alert:font-semibold">
-                    {!a.readAt && <span className="size-2 flex-none rounded-full bg-primary-action"><span className="sr-only">Não lida: </span></span>}
-                    {formatAlertText(a.title)}
-                  </span>
-                  <AlertContext alert={a} className="text-sm font-semibold whitespace-normal [overflow-wrap:anywhere] text-foreground" />
-                  {a.body && <span className="text-sm font-normal whitespace-pre-wrap [overflow-wrap:anywhere] text-foreground">{formatAlertText(a.body)}</span>}
-                  <span className="text-sm font-normal text-muted-foreground">
-                    {ALERT_CATEGORY_LABEL[a.category]} - <Tooltip content={dateTime(a.createdAt)}><time dateTime={a.createdAt}>{relative(a.createdAt).replace(/(\d) (h|min)\b/g, '$1$2')}</time></Tooltip>
-                  </span>
-                </ShadButton>
-                <HearingSuggestions alert={a} />
-                </div>
-                <div className="list-actions pointer-events-none flex-none translate-x-2 opacity-0 group-hover/alert:pointer-events-auto group-hover/alert:translate-x-0 group-hover/alert:opacity-100 group-focus-within/alert:pointer-events-auto group-focus-within/alert:translate-x-0 group-focus-within/alert:opacity-100 max-md:pointer-events-auto max-md:translate-x-0 max-md:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:translate-x-0 pointer-coarse:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:translate-x-0 [@media(hover:none)]:opacity-100">
-                  <IconButton label={a.important ? 'Remover dos importantes' : 'Marcar como importante'} variant="ghost" disabled={busy} onClick={() => run(() => api.patch(`/alerts/${a.id}/important`, { important: !a.important }))} size="icon-sm">
-                    <Icon name="priority_high" className={a.important ? 'text-destructive' : undefined} />
-                  </IconButton>
-                   <IconButton label={a.readAt ? 'Marcar como não lida' : 'Marcar como lida'} variant="ghost" disabled={busy} onClick={() => run(() => api.post(`/alerts/${a.id}/${a.readAt ? 'unread' : 'read'}`, { createdAt: a.createdAt }))} size="icon-sm">
-                    {a.readAt ? <Icon name="mail" /> : <Icon name="drafts" />}
-                  </IconButton>
-                </div>
-              </li>
-            ))}
-          </ul>
+          {/* Na coluna das caixas de seleção das notificações; no celular, a lista vai de borda a borda, como o painel. */}
+          <div className="mb-3 pl-4 max-md:pl-0">{selection.pageCheckbox}</div>
+          <div className="border-t border-border max-md:-mx-4">
+            <NotificationDays rows={items} stickyTop={BELOW_HEADER}>
+              {(a) => (
+                <NotificationItem
+                  key={a.id}
+                  alert={a}
+                  onOpen={() => marks.open(a, navigate)}
+                  onToggleRead={() => marks.toggleRead(a)}
+                  onToggleImportant={() => marks.toggleImportant(a)}
+                  selection={{ checked: selection.selected.includes(a.id), disabled: selection.busy, onChange: (checked) => selection.toggle(a, checked) }}
+                />
+              )}
+            </NotificationDays>
+          </div>
           <Pagination {...pagination} />
         </>
       )}
