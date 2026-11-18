@@ -3,12 +3,14 @@
 namespace Tests\Feature;
 
 use App\Core\Database\Cuid;
+use App\Core\Services\AuditService;
 use App\Core\Services\SettingsService;
 use App\Core\Support\Crypto;
 use App\Models\Coupon;
 use App\Models\MarketingConversion;
 use App\Models\MarketingSpend;
 use App\Models\SiteHitDaily;
+use App\Models\Tenant;
 use App\Models\TenantAttribution;
 use App\Models\User;
 use App\Modules\Marketing\AcquisitionReportService;
@@ -86,6 +88,9 @@ class MarketingTest extends TestCase
         TenantAttribution::admin()->create(['id' => Cuid::generate(), 'tenantId' => $paidTenant, 'utmSource' => $source, 'utmMedium' => 'cpc', 'gclid' => 'TESTE', 'landingPage' => '/recursos/publicacoes', 'signupAt' => $day, 'trialStartedAt' => $day, 'importedAt' => $day, 'importedMatters' => 4, 'firstTreatedAt' => $day, 'firstPaidAt' => $day, 'firstPaidCents' => '21900']);
         TenantAttribution::admin()->create(['id' => Cuid::generate(), 'tenantId' => $trialTenant, 'utmSource' => $source, 'utmMedium' => 'cpc', 'gclid' => 'OUTRO', 'signupAt' => $day, 'trialStartedAt' => $day]);
         SiteHitDaily::admin()->insert(['day' => $iso, 'kind' => 'view', 'path' => '/recursos/publicacoes', 'utmSource' => $source, 'utmMedium' => 'cpc', 'clickType' => 'gclid', 'count' => 340]);
+        // Eventos internos: o teste do segundo venceu sem pagamento, e o primeiro cancelou depois de pagar.
+        app(AuditService::class)->log(['action' => 'tenant.trial.expired', 'entity' => 'Tenant', 'entityId' => $trialTenant, 'tenantId' => $trialTenant]);
+        Tenant::admin()->where('id', $paidTenant)->update(['status' => 'CANCELED', 'canceledAt' => $day]);
         SiteHitDaily::admin()->insert(['day' => $iso, 'kind' => 'cta', 'path' => '/recursos/publicacoes', 'button' => 'hero-comece', 'utmSource' => $source, 'utmMedium' => 'cpc', 'clickType' => 'gclid', 'count' => 25]);
 
         $put = $sa['client']->put('/superadmin/acquisition/spend', ['month' => $day->format('Y-m'), 'channel' => 'GOOGLE_ADS', 'amount' => 500.5, 'notes' => 'Campanha de teste']);
@@ -96,6 +101,7 @@ class MarketingTest extends TestCase
         $bySource = $sa['client']->get("/superadmin/acquisition?from=$iso&to=$iso&dimension=source")->assertOk();
         $row = collect($bySource->json('rows'))->firstWhere('key', $source);
         $this->assertSame([340, 25, 2, 2, 1, 1, 1, 21900], [$row['visits'], $row['clicks'], $row['signups'], $row['trials'], $row['imported'], $row['treated'], $row['paid'], $row['firstPaidCents']]);
+        $this->assertSame([1, 1], [$row['trialExpired'], $row['canceled']]);
 
         $byChannel = $sa['client']->get("/superadmin/acquisition?from=$iso&to=$iso&dimension=channel")->assertOk();
         $google = collect($byChannel->json('rows'))->firstWhere('key', 'GOOGLE_ADS');
@@ -105,6 +111,7 @@ class MarketingTest extends TestCase
         $csv = $sa['client']->get("/superadmin/acquisition/export?from=$iso&to=$iso&dimension=source")->assertOk();
         $this->assertStringContainsString('Valor;Visitas;Cliques nos botões;Cadastros', (string) $csv->getContent());
         $this->assertStringContainsString("$source;340;25;2;2;1;1;1;219,00", (string) $csv->getContent());
+        $this->assertStringContainsString('Testes vencidos sem pagamento;Cancelados', (string) $csv->getContent());
 
         $ficha = $sa['client']->get("/superadmin/tenants/$paidTenant/attribution")->assertOk();
         $this->assertSame(['TESTE', $source, 'gclid'], [$ficha->json('attribution.origin.gclid'), $ficha->json('attribution.origin.utm_source'), $ficha->json('attribution.clickType')]);

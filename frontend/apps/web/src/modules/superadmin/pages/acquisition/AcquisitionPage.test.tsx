@@ -13,7 +13,7 @@ const clients: QueryClient[] = [];
 afterEach(() => { cleanup(); clients.splice(0).forEach((c) => c.clear()); vi.restoreAllMocks(); });
 
 const row = (key: string, label: string, extra: Partial<AcquisitionReport['rows'][number]> = {}) => ({
-  key, label, visits: 340, clicks: 25, signups: 4, trials: 4, imported: 3, treated: 2, paid: 1, mrrCents: 21900, firstPaidCents: 21900, spendCents: null, costPerCustomerCents: null, ...extra,
+  key, label, visits: 340, clicks: 25, signups: 4, trials: 4, imported: 3, treated: 2, paid: 1, mrrCents: 21900, firstPaidCents: 21900, trialExpired: 1, canceled: 0, spendCents: null, costPerCustomerCents: null, ...extra,
 });
 
 function open() {

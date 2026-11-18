@@ -29,6 +29,8 @@ export interface AcquisitionRow {
   paid: number;
   mrrCents: number;
   firstPaidCents: number;
+  trialExpired: number;
+  canceled: number;
   spendCents: number | null;
   costPerCustomerCents: number | null;
 }
@@ -75,6 +77,8 @@ export default function AcquisitionPage() {
     { key: 'paid', header: 'Pagantes', width: COLUMN_WIDTH.number, align: 'right', render: (r) => r.paid },
     { key: 'conv', header: 'Cadastro → pago', width: COLUMN_WIDTH.number, align: 'right', render: (r) => rate(r.paid, r.signups) },
     { key: 'mrr', header: 'Receita mensal', width: COLUMN_WIDTH.money, align: 'right', render: (r) => brl(r.mrrCents) },
+    { key: 'trialExpired', header: 'Testes vencidos', width: COLUMN_WIDTH.number, align: 'right', render: (r) => r.trialExpired },
+    { key: 'canceled', header: 'Cancelados', width: COLUMN_WIDTH.number, align: 'right', render: (r) => r.canceled },
     ...(dimension === 'channel'
       ? [
           { key: 'spend', header: 'Gasto', width: COLUMN_WIDTH.money, align: 'right', render: (r: AcquisitionRow) => brl(r.spendCents) },

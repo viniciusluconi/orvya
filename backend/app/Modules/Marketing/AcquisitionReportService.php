@@ -3,6 +3,7 @@
 namespace App\Modules\Marketing;
 
 use App\Core\Context\Ctx;
+use App\Models\AuditLog;
 use App\Models\MarketingSpend;
 use App\Models\SiteHitDaily;
 use App\Models\Subscription;
@@ -161,7 +162,7 @@ class AcquisitionReportService
         foreach ($this->metrics->paying() as $p) {
             $monthly[$p['tenantId']] = (int) round($p['monthly'] * 100);
         }
-        $blank = static fn (string $key, string $label) => ['key' => $key, 'label' => $label, 'visits' => 0, 'clicks' => 0, 'signups' => 0, 'trials' => 0, 'imported' => 0, 'treated' => 0, 'paid' => 0, 'mrrCents' => 0, 'firstPaidCents' => 0, 'spendCents' => null, 'costPerCustomerCents' => null];
+        $blank = static fn (string $key, string $label) => ['key' => $key, 'label' => $label, 'visits' => 0, 'clicks' => 0, 'signups' => 0, 'trials' => 0, 'imported' => 0, 'treated' => 0, 'paid' => 0, 'mrrCents' => 0, 'firstPaidCents' => 0, 'trialExpired' => 0, 'canceled' => 0, 'spendCents' => null, 'costPerCustomerCents' => null];
         $rows = [];
         $hits = SiteHitDaily::admin()->whereBetween('day', [$fromDay, $toDay])->get();
         foreach ($hits as $h) {
@@ -170,6 +171,10 @@ class AcquisitionReportService
             $rows[$key][$h->kind === 'view' ? 'visits' : 'clicks'] += (int) $h->count;
         }
         $cohort = TenantAttribution::admin()->whereBetween('signupAt', [$start, $end])->get();
+        $ids = $cohort->pluck('tenantId')->reject(static fn ($id) => isset($excluded[$id]))->values()->all();
+        // Eventos internos, que nunca saem para as plataformas: teste vencido sem pagamento e cancelamento (situação atual).
+        $expired = $ids === [] ? [] : array_flip(AuditLog::admin()->where('action', 'tenant.trial.expired')->whereIn('tenantId', $ids)->distinct()->pluck('tenantId')->all());
+        $canceled = $ids === [] ? [] : array_flip(Tenant::admin()->whereIn('id', $ids)->where('status', 'CANCELED')->pluck('id')->all());
         foreach ($cohort as $a) {
             if (isset($excluded[$a->tenantId])) {
                 continue;
@@ -194,6 +199,8 @@ class AcquisitionReportService
                 $r['firstPaidCents'] += (int) $a->firstPaidCents;
             }
             $r['mrrCents'] += $monthly[$a->tenantId] ?? 0;
+            $r['trialExpired'] += isset($expired[$a->tenantId]) && ! $a->firstPaidAt ? 1 : 0;
+            $r['canceled'] += isset($canceled[$a->tenantId]) ? 1 : 0;
             unset($r);
         }
         $spend = $this->spendTotals(substr($fromDay, 0, 7), substr($toDay, 0, 7));
@@ -208,7 +215,7 @@ class AcquisitionReportService
         usort($list, static fn ($a, $b) => [$b['paid'], $b['signups'], $b['visits']] <=> [$a['paid'], $a['signups'], $a['visits']] ?: strcmp($a['label'], $b['label']));
         $totals = $blank('', 'Total');
         foreach ($list as $r) {
-            foreach (['visits', 'clicks', 'signups', 'trials', 'imported', 'treated', 'paid', 'mrrCents', 'firstPaidCents'] as $k) {
+            foreach (['visits', 'clicks', 'signups', 'trials', 'imported', 'treated', 'paid', 'mrrCents', 'firstPaidCents', 'trialExpired', 'canceled'] as $k) {
                 $totals[$k] += $r[$k];
             }
         }
@@ -233,8 +240,8 @@ class AcquisitionReportService
     {
         $r = $this->report($from, $to, $dimension);
         $money = static fn (?int $cents) => $cents === null ? '' : InvoicesAdminService::brNum($cents / 100);
-        $header = ['Valor', 'Visitas', 'Cliques nos botões', 'Cadastros', 'Testes', 'Processos importados', 'Primeira publicação tratada', 'Pagantes', 'Primeiros pagamentos (R$)', 'Receita mensal atual (R$)', 'Gasto (R$)', 'Custo por cliente (R$)'];
-        $line = static fn (array $x) => [$x['label'], $x['visits'], $x['clicks'], $x['signups'], $x['trials'], $x['imported'], $x['treated'], $x['paid'], $money($x['firstPaidCents']), $money($x['mrrCents']), $money($x['spendCents']), $money($x['costPerCustomerCents'])];
+        $header = ['Valor', 'Visitas', 'Cliques nos botões', 'Cadastros', 'Testes', 'Processos importados', 'Primeira publicação tratada', 'Pagantes', 'Primeiros pagamentos (R$)', 'Receita mensal atual (R$)', 'Gasto (R$)', 'Custo por cliente (R$)', 'Testes vencidos sem pagamento', 'Cancelados'];
+        $line = static fn (array $x) => [$x['label'], $x['visits'], $x['clicks'], $x['signups'], $x['trials'], $x['imported'], $x['treated'], $x['paid'], $money($x['firstPaidCents']), $money($x['mrrCents']), $money($x['spendCents']), $money($x['costPerCustomerCents']), $x['trialExpired'], $x['canceled']];
 
         return InvoicesAdminService::toCsv($header, [...array_map($line, $r['rows']), $line($r['totals'])]);
     }
