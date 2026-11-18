@@ -31,7 +31,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
   { to: `${SA}/billing`, label: 'Cobranças', icon: <ReceiptTextIcon />, keywords: 'faturas boletos pix assinaturas inadimplência conciliação conferência webhooks notificações de pagamento regras multa juros resultados receita' },
   { to: `${SA}/features`, label: 'Funcionalidades', icon: <SlidersHorizontalIcon />, keywords: 'recursos liberação exceções chaves padrão global' },
   { to: `${SA}/integrations`, label: 'Integrações', icon: <PlugIcon />, areasAny: ['PLATFORM', 'OPERATIONS'], keywords: 'asaas efí e-mail smtp armazenamento s3 google sms whatsapp meta consultas judiciais jusbr datajud djen captcha índices anthropic github' },
-  { to: `${SA}/reviews`, label: 'Revisões por IA', icon: <FileCheck />, keywords: 'revisão ia íntegro integridade módulos design system código commit repositório git' },
+  { to: `${SA}/reviews`, label: 'Revisões por IA', icon: <FileCheck />, feature: 'reviews', keywords: 'revisão ia íntegro integridade módulos design system código commit repositório git' },
   { to: `${SA}/team`, label: 'Equipe Superadmin', icon: <ShieldCheckIcon />, keywords: 'administradores acessos permissões áreas suporte' },
   { to: `${SA}/activity`, label: 'Atividades', icon: <HistoryIcon />, keywords: 'auditoria histórico alterações quem alterou log' },
   { to: `${SA}/settings`, label: 'Configurações', icon: <SettingsIcon />, areasAny: ['PLATFORM', 'OPERATIONS'], keywords: 'contato cadastro teste grátis avaliação segurança retenção comunicação avisos central de ajuda manutenção servidor vps dns' },

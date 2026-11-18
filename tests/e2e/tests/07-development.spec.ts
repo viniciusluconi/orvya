@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
-import { existsSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { writeFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { parseEnv } from 'node:util';
+import { developmentPassword } from './credentials';
 
 test.skip(process.env.ORVYA_DEV_E2E !== '1', 'Execute explicitamente contra pnpm dev com ORVYA_DEV_E2E=1.');
 
@@ -20,8 +20,7 @@ test.beforeEach(async ({ request }) => {
 });
 
 async function login(page: Page, email = 'coordenador@silva.demo') {
-  const local = resolve(__dirname, '../../.env.development');
-  const password = process.env.DEMO_PASSWORD || (existsSync(local) ? parseEnv(readFileSync(local, 'utf8')).DEMO_PASSWORD : undefined) || 'Orvya-Dev-2026!';
+  const password = developmentPassword();
   await page.request.get('/api/v1/auth/csrf');
   const token = (await page.context().cookies()).find((cookie) => cookie.name === 'orvya_csrf')?.value ?? '';
   const response = await page.request.post('/api/v1/auth/login', {

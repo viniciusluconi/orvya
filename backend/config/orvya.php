@@ -1,14 +1,23 @@
 <?php
 
 // Variáveis de ambiente do Orvya. Mesmos nomes da aplicação original, para facilitar a transição de configuração.
+
+// Liga/desliga lido do ambiente; ausente ou em branco (o docker-compose repassa vazio) vale o padrão.
+$flag = static function (string $key, bool $default): bool {
+    $value = env($key);
+
+    return $value === null || $value === '' ? $default : filter_var($value, FILTER_VALIDATE_BOOL);
+};
+$production = env('APP_ENV', 'local') === 'production';
+
 return [
     'node_env' => env('APP_ENV', 'local') === 'production' ? 'production' : (env('APP_ENV') === 'testing' ? 'test' : 'development'),
     'app_url' => rtrim((string) env('APP_URL', 'http://localhost:8088'), '/'),
-    'app_version' => env('APP_VERSION', '1.0.2'),
+    'app_version' => env('APP_VERSION', '1.2.13'),
     'git_sha' => env('GIT_SHA', 'dev'),
     // Pasta compartilhada com os agentes do servidor (troca de versão, nome do host e DNS). No Docker, ./storage/host-bridge.
     'host_bridge_dir' => env('HOST_BRIDGE_DIR') ?: null,
-    'commercial_timezone' => env('COMMERCIAL_TIMEZONE', 'America/Sao_Paulo'),
+    'commercial_timezone' => env('COMMERCIAL_TIMEZONE') ?: 'America/Sao_Paulo',
 
     'database_control_dir' => env('DATABASE_CONTROL_DIR'),
     'session_secret' => env('SESSION_SECRET', ''),
@@ -39,13 +48,12 @@ return [
         'webhook_token' => env('ASAAS_WEBHOOK_TOKEN') ?: null,
     ],
 
-    // ODSign (assinatura eletrônica): cada escritório conecta a própria conta com um token `ods_...`.
     // ODSign (assinatura eletrônica): "Conectar com ODSign" pelo OAuth 2.0 com PKCE. O app_url é também o `iss` que
     // o ODSign devolve na autorização. Credenciais do aplicativo Orvya no ODSign (`php artisan oauth:client` de lá): a
     // variável vence o que está salvo em Super Admin › Integrações › ODSign.
     'odsign' => [
-        'api_url' => rtrim((string) env('ODSIGN_API_URL', 'https://app.odsign.com.br/api/v1'), '/'),
-        'app_url' => rtrim((string) env('ODSIGN_APP_URL', 'https://app.odsign.com.br'), '/'),
+        'api_url' => rtrim((string) (env('ODSIGN_API_URL') ?: 'https://app.odsign.com.br/api/v1'), '/'),
+        'app_url' => rtrim((string) (env('ODSIGN_APP_URL') ?: 'https://app.odsign.com.br'), '/'),
         'authorize_path' => '/oauth/authorize',
         'token_path' => '/oauth/token',
         'revoke_path' => '/oauth/revoke',
@@ -85,7 +93,18 @@ return [
     'realtime_token' => (string) env('REALTIME_TOKEN', ''),
 
     'rate_limit_exempt_ips' => array_values(array_filter(array_map('trim', explode(',', (string) env('RATE_LIMIT_EXEMPT_IPS', '127.0.0.1,::1'))))),
-    'audit_log_purge_enabled' => filter_var(env('AUDIT_LOG_PURGE_ENABLED', false), FILTER_VALIDATE_BOOL),
-    'demo_password' => env('DEMO_PASSWORD', 'Orvya-Dev-2026!'),
-    'dev_data_profile' => env('DEV_DATA_PROFILE', 'rich'),
+    'audit_log_purge_enabled' => $flag('AUDIT_LOG_PURGE_ENABLED', false),
+    // Dados de demonstração (DemoSeeder/DevelopmentSeeder): só com DEMO_SEED ligado e nunca em produção. Sem
+    // DEMO_PASSWORD, a senha das contas fictícias é aleatória e aparece uma vez no log do serviço setup; o Super Admin
+    // fictício só é criado com APP_URL em localhost (servidor público passa pelo /install).
+    'demo_seed' => $flag('DEMO_SEED', false),
+    'demo_password' => env('DEMO_PASSWORD') ?: null,
+    'dev_data_profile' => env('DEV_DATA_PROFILE') ?: 'rich',
+
+    // Revisões por IA e Git pelo painel (módulo Reviews): ferramenta de desenvolvimento. Desligadas, as rotas de
+    // revisões e do GitHub nem são registradas; a integração com a Anthropic continua (assistente do Atendimento).
+    'reviews_enabled' => $flag('REVIEWS_ENABLED', ! $production),
+    // Área Operação do Super Admin (versões, servidor, funcionalidades, buscas judiciais, índices, Anthropic): exige a
+    // lista de IPs do painel (Configurações › Segurança) preenchida. Ligada por padrão em produção.
+    'operations_require_ip_allowlist' => $flag('OPERATIONS_REQUIRE_IP_ALLOWLIST', $production),
 ];

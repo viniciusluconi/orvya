@@ -7,7 +7,8 @@ import { PLATFORM_AREAS } from '@orvya/shared';
 import { api } from '@/lib/api';
 import { SuperAdminShell } from './SuperAdminShell';
 
-const auth = vi.hoisted(() => ({ areas: [] as string[], primary: false, memberships: [] as { tenantId: string }[], features: {} as Record<string, boolean> }));
+// As revisões por IA só aparecem com `features.reviews` (o servidor publica a chave só em desenvolvimento).
+const auth = vi.hoisted(() => ({ areas: [] as string[], primary: false, memberships: [] as { tenantId: string }[], features: { reviews: true } as Record<string, boolean> }));
 vi.mock('@/lib/auth', () => ({
   useMe: () => ({
     user: { id: 'actor', name: 'Administrador', email: 'admin@example.test', hasPhoto: false, platformRole: 'SUPER_ADMIN', platformAreas: auth.areas, isPrimarySuperAdmin: auth.primary },
@@ -27,7 +28,7 @@ afterEach(() => {
   auth.areas = [];
   auth.primary = false;
   auth.memberships = [];
-  auth.features = {};
+  auth.features = { reviews: true };
 });
 
 function Location() {

@@ -1,4 +1,5 @@
 .env
+**/.env
 .git
 **/node_modules
 **/dist
@@ -12,3 +13,4 @@ backend/storage/framework/views
 backend/bootstrap/cache/*.php
 docs
 tests
+review

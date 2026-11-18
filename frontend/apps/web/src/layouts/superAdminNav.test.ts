@@ -4,8 +4,9 @@ import { ADMIN_NAV, canOpen, isNavItemActive, visibleNav } from './superAdminNav
 
 const user = (areas: PlatformArea[], extra: { platformRole?: string; isPrimarySuperAdmin?: boolean } = {}) => ({ platformRole: 'SUPER_ADMIN', platformAreas: areas, isPrimarySuperAdmin: false, ...extra });
 const full = user([...PLATFORM_AREAS]);
-// O Atendimento só aparece com `features.support` do /auth/me; as contas abaixo já têm a chave ligada.
-const FEATURES = { support: true };
+// O Atendimento e as Revisões por IA só aparecem com `features.support` e `features.reviews` do /auth/me; as contas
+// abaixo já têm as chaves ligadas.
+const FEATURES = { support: true, reviews: true };
 const labels = (who: ReturnType<typeof user>, search = '', features: Record<string, boolean> = FEATURES) => visibleNav(who, search, features).map((item) => item.label);
 const item = (label: string) => ADMIN_NAV.find((entry) => entry.label === label)!;
 /** Todas as combinações de áreas (inclusive nenhuma). */
@@ -44,6 +45,13 @@ describe('menu do Super Admin', () => {
     expect(labels(full, 'whatsapp', {})).toEqual(['Integrações']);
     expect(labels(full, 'whatsapp')).toEqual(['Atendimento', 'Integrações']);
     expect(labels(user(['PLATFORM']), 'conversas')).toEqual([]);
+  });
+
+  it('as Revisões por IA só aparecem com a chave do servidor (desligadas fora do desenvolvimento)', () => {
+    expect(labels(full, '', { support: true })).not.toContain('Revisões por IA');
+    expect(labels(full, '', { support: true, reviews: false })).not.toContain('Revisões por IA');
+    expect(labels(full, 'commit', { support: true })).toEqual([]);
+    expect(labels(full)).toContain('Revisões por IA');
   });
 
   it('libera Configurações e Integrações para Plataforma ou Operação', () => {

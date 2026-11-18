@@ -515,6 +515,10 @@ class AuthService
         // então uma API anterior ao módulo não exibe o item.
         if ($user->platformRole !== 'NONE') {
             $features['support'] = true;
+            // Revisões por IA e Git pelo painel: só onde as rotas existem (desenvolvimento).
+            if (config('orvya.reviews_enabled')) {
+                $features['reviews'] = true;
+            }
         }
         // Mensagens automáticas pelo WhatsApp do Orvya: o app mostra o aceite (perfil e aviso do primeiro acesso) só com
         // elas ligadas e o canal pronto; uma API anterior não envia a chave e nada aparece.

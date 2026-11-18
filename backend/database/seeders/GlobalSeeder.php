@@ -151,7 +151,7 @@ class GlobalSeeder extends Seeder
         return [
             ['signup.enabled', false],
             ['signup.trialPlanCode', CommercialOffer::DEFAULT_TRIAL_PLAN_CODE],
-            ['support.links', ['helpCenter' => 'https://ajuda.orvya.com.br', 'suggestions' => 'https://ideias.orvya.com.br', 'videos' => []]],
+            ['support.links', ['helpCenter' => 'https://orvya.net/ajuda', 'videos' => []]],
             ['billing.dunning', ['reminderDays' => [1, 5], 'suspendAfterDays' => 15, 'cancelAfterDays' => 60]],
             ['billing.general', ['prorationEnabled' => true, 'defaultBillingType' => 'PIX', 'fine' => 2, 'interest' => 1]],
         ];

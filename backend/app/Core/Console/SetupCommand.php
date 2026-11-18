@@ -8,7 +8,10 @@ use Database\Seeders\DevelopmentSeeder;
 use Database\Seeders\GlobalSeeder;
 use Illuminate\Console\Command;
 
-/** Prepara a instalação a cada subida: esquema, RLS, armazenamento, catálogos globais e dados de desenvolvimento. */
+/**
+ * Prepara a instalação a cada subida: esquema, RLS, armazenamento e catálogos globais. Os dados fictícios de
+ * desenvolvimento só entram com DEMO_SEED ligado e fora de produção (config orvya.demo_seed).
+ */
 class SetupCommand extends Command
 {
     protected $signature = 'orvya:setup';
@@ -23,7 +26,7 @@ class SetupCommand extends Command
         if (class_exists(GlobalSeeder::class)) {
             $this->call('db:seed', ['--class' => GlobalSeeder::class, '--database' => 'admin', '--force' => true]);
         }
-        if (config('app.env') !== 'production' && class_exists(DevelopmentSeeder::class)) {
+        if (config('orvya.demo_seed') && config('app.env') !== 'production' && class_exists(DevelopmentSeeder::class)) {
             $this->call('db:seed', ['--class' => DevelopmentSeeder::class, '--database' => 'admin', '--force' => true]);
         }
         if (class_exists(InstallService::class)) {

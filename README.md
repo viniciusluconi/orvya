@@ -41,7 +41,7 @@ Para servir a interface compilada (como em produção), remova `docker-compose.d
 
 ## Contas fictícias
 
-Senha de todas: `Orvya-Dev-2026!` (`DEMO_PASSWORD` no `.env`, antes do primeiro início).
+Existem só no computador de quem desenvolve: o seed de demonstração roda com `DEMO_SEED=true` (padrão do `.env.example`) e nunca com `APP_ENV=production`. A senha de todas é a `DEMO_PASSWORD` do `.env`, gerada pelo `scripts/orvya.sh` no primeiro início (em branco, sai uma senha aleatória no log do serviço `setup`). **Contas de demonstração nunca existem num servidor público:** lá, deixe `DEMO_SEED=false`; mesmo com a flag ligada, o Super Admin fictício só é criado com `APP_URL` em `localhost`, e a instalação segue pendente em `/install`.
 
 | Conta | Acesso |
 | --- | --- |
@@ -52,7 +52,7 @@ Senha de todas: `Orvya-Dev-2026!` (`DEMO_PASSWORD` no `.env`, antes do primeiro 
 | `coordenador@oliveira.demo` | Segundo escritório |
 | `cliente@silva.demo` | Portal do cliente |
 | `cliente@oliveira.demo` | Portal do segundo escritório |
-| `superadmin@orvya.demo` | Administração da plataforma (também coordenador do primeiro escritório, como no seed original) |
+| `superadmin@orvya.demo` | Administração da plataforma, só em `localhost` (também coordenador do primeiro escritório) |
 
 Com `DEV_DATA_PROFILE=empty` no `.env`, só os catálogos globais são criados e a instalação fica pendente em `/install`; o token aparece no log do serviço `setup`.
 
@@ -125,20 +125,9 @@ Matriz de cobertura (Docker em execução): `node scripts/tools/coverage.mjs`.
 
 ## Outro servidor
 
-Defina no `.env`: `APP_ENV=production`, `APP_DEBUG=false`, `COMPOSER_DEV=0`, `PHP_OPCACHE_VALIDATE=0`, `APP_URL` em HTTPS, credenciais próprias e `ASAAS_SIMULATION_ENABLED=false`. Em produção não há seed de demonstração. Termine o TLS em um proxy reverso à frente do `nginx`.
+Defina no `.env`: `COMPOSE_FILE=docker-compose.yml:docker-compose.production.yml` (imagem compilada, o único caminho de produção), `APP_ENV=production`, `APP_DEBUG=false`, `COMPOSER_DEV=0`, `PHP_OPCACHE_VALIDATE=0`, `DEMO_SEED=false`, `APP_URL` em HTTPS, credenciais próprias e `ASAAS_SIMULATION_ENABLED=false`. Em produção não há seed de demonstração, as revisões por IA e o Git pelo painel ficam desligados (`REVIEWS_ENABLED`; o perfil `review` não sobe) e a área Operação do Super Admin só abre com a lista de IPs do painel preenchida (Configurações › Segurança; `OPERATIONS_REQUIRE_IP_ALLOWLIST`). Termine o TLS em um proxy reverso à frente do `nginx`.
 
-Para manter HMR e React Fast Refresh com o backend em produção, defina também
-`COMPOSE_FILE=docker-compose.yml:docker-compose.production-hmr.yml` e
-`DEV_ALLOWED_HOSTS=app.orvyadigital.com.br,admin.orvyadigital.com.br`. Essa sobreposição
-monta somente o frontend; o backend continua na imagem de produção. O WebSocket usa
-WSS no mesmo domínio da página, sem publicar a porta 5173. Alterações em `frontend/`
-aparecem imediatamente; alterações no backend exigem reconstruir sua imagem.
-Os modelos do proxy HTTPS do servidor estão em `infra/nginx/host-orvya.conf`
-(site) e `infra/nginx/host-proxy.conf` (snippet `orvya-proxy.conf`). Instale o certificado
-antes de habilitá-los. A raiz de `app` abre `/app`; a de `admin`, `/superadmin`; `orvyadigital.com.br` serve o site público
-(`www` redireciona), que lê a sessão do app por CORS ([site](docs/modulos/site.md#publicação-produção-13112026)).
-Defina `SMTP_HOST=` para configurar o provedor real pelo painel; se a variável for
-omitida, o ambiente local continua usando o Mailpit.
+O domínio oficial é **orvya.net**: o site público na raiz (`www` redireciona), o aplicativo e o Super Admin em `app.orvya.net` (o `admin.orvya.net` é opcional). O modelo do proxy HTTPS do servidor está em `infra/nginx/host-orvya.conf` (site) e `infra/nginx/host-proxy.conf` (snippet do proxy); instale o certificado antes de habilitá-los. A raiz de `app` abre `/app`; o site lê a sessão do app por CORS ([site](docs/modulos/site.md)). Defina `SMTP_HOST=` para configurar o provedor real pelo painel; se a variável for omitida, o ambiente local continua usando o Mailpit.
 
 **IP do cliente.** A aplicação usa o IP do cliente nos limites de tentativa (login, cadastro, instalação), na sessão, na auditoria e nas allowlists (Super Admin e webhooks). O `nginx` entrega ao PHP quem conectou a ele (`REMOTE_ADDR`) e o `X-Forwarded-For` recebido; o PHP só usa o cabeçalho quando quem conectou ao `nginx` está em `TRUSTED_PROXIES`, como o `trust proxy` do original:
 

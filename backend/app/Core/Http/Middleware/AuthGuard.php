@@ -147,11 +147,17 @@ class AuthGuard
                 throw Errors::forbidden('Seu IP não tem acesso ao painel.', 'IP_NOT_ALLOWED');
             }
             // Rotas de plataforma novas exigem acesso total até receberem uma área explícita.
-            $areas = $meta->get(RequirePlatformAreas::class)?->areas ?? Permissions::PLATFORM_AREAS;
+            $explicit = $meta->get(RequirePlatformAreas::class)?->areas;
+            $areas = $explicit ?? Permissions::PLATFORM_AREAS;
             foreach ($areas as $area) {
                 if (! Permissions::hasPlatformArea($access, $area)) {
                     throw Errors::forbidden('Você não tem acesso a esta área do painel.');
                 }
+            }
+            // Área Operação (versões, servidor, funcionalidades, buscas judiciais, índices, Anthropic): só com a lista de
+            // IPs do painel preenchida. A própria lista (Configurações › Segurança) continua editável para ser cadastrada.
+            if ($explicit === ['OPERATIONS'] && ! self::operationsAllowed(is_array($security) ? $security : [])) {
+                throw Errors::forbidden(self::OPERATIONS_MESSAGE, 'OPERATIONS_IP_ALLOWLIST_REQUIRED');
             }
 
             return;
@@ -225,5 +231,23 @@ class AuthGuard
         if ($readOnlyTenant && ! $member->isAdmin && ! $noTenant && ! $session->impersonatedBy) {
             throw new AppError(403, 'TENANT_BLOCKED', 'O acesso ao escritório está bloqueado. Procure o administrador.');
         }
+    }
+
+    public const OPERATIONS_MESSAGE = 'A área Operação só abre com a lista de IPs do painel preenchida. Cadastre os seus endereços em Configurações › Segurança.';
+
+    /**
+     * A área Operação exige a lista de IPs do painel quando orvya.operations_require_ip_allowlist está ligada (padrão
+     * em produção). O IP de quem pede já foi conferido contra a lista antes; aqui só se exige que ela exista.
+     *
+     * @param  array<string, mixed>  $security
+     */
+    public static function operationsAllowed(array $security): bool
+    {
+        if (! config('orvya.operations_require_ip_allowlist')) {
+            return true;
+        }
+        $list = $security['superadminIpAllowlist'] ?? null;
+
+        return is_array($list) && array_filter($list, static fn ($v) => is_string($v) && trim($v) !== '') !== [];
     }
 }

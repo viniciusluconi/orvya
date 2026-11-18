@@ -16,7 +16,7 @@ use Illuminate\Support\Carbon;
 use Throwable;
 
 /**
- * Visão geral das integrações (Super Admin › Integrações), no padrão do OdSign: situação de cada serviço, fonte
+ * Visão geral das integrações (Super Admin › Integrações): situação de cada serviço, fonte
  * efetiva da configuração (servidor, painel, simulado), último teste e o que dá para fazer dali (testar, ligar e
  * desligar). Lê o que cada integração já guarda; a precedência de configuração de cada uma continua a mesma.
  * Cada item aparece só para quem tem a área correspondente (Plataforma ou Operação).
@@ -37,6 +37,10 @@ class IntegrationsOverviewService
         $c = Ctx::get();
         $access = ['platformAreas' => $c->platformAreas ?? [], 'isPrimarySuperAdmin' => (bool) $c->isPrimarySuperAdmin];
         $visible = array_keys(array_filter(self::AREA, static fn ($area) => $c->userId === null || Permissions::hasPlatformArea($access, $area)));
+        // O GitHub só existe junto com as revisões por IA (ferramenta de desenvolvimento).
+        if (! config('orvya.reviews_enabled')) {
+            $visible = array_values(array_diff($visible, ['github']));
+        }
         $items = [];
         $platform = array_intersect($visible, ['asaas', 'office-charges', 'smtp', 'storage', 'google', 'sms', 'odsign']) ? $this->safe(fn () => $this->cfg->integrations(), null) : null;
         foreach ($visible as $key) {
@@ -71,7 +75,7 @@ class IntegrationsOverviewService
         'odsign' => ['ODSign', 'Aplicativo Orvya no ODSign: o botão Conectar com ODSign dos escritórios e os eventos em tempo real.'],
         'courts' => ['Buscas judiciais', 'JUS.BR, DataJud, DJEN, lista diária, conectores dos tribunais e CAPTCHA.'],
         'indices' => ['Índices de cálculo', 'Banco Central, IBGE, IPEA e B3 para os cálculos jurídicos.'],
-        'anthropic' => ['Anthropic', 'IA das revisões de módulos e integrações e das mensagens de commit.'],
+        'anthropic' => ['Anthropic', 'IA do assistente do Atendimento e, em desenvolvimento, das revisões e das mensagens de commit.'],
         'github' => ['GitHub', 'Estado do repositório, commit e envio, por ação explícita de um administrador.'],
     ];
 
