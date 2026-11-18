@@ -615,6 +615,11 @@ ALTER TABLE "TenantAttribution" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "TenantAttribution" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "TenantAttribution";
 CREATE POLICY tenant_isolation ON "TenantAttribution" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+-- Saída de conversões para as plataformas de anúncio (desligada por padrão), por escritório.
+ALTER TABLE "MarketingConversion" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "MarketingConversion" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "MarketingConversion";
+CREATE POLICY tenant_isolation ON "MarketingConversion" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
 
 -- PostgreSQL gerenciado: acesso administrativo por política específica do papel,
 -- sem exigir BYPASSRLS. O papel de runtime continua sujeito ao isolamento.

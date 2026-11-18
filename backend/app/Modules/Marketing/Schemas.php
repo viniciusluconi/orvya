@@ -58,4 +58,33 @@ final class Schemas
             'notes' => Z::string()->trim()->max(300)->optional()->nullable(),
         ]);
     }
+
+    public static function conversionSettings(): Schema
+    {
+        $events = array_keys(ConversionSettings::DEFAULT_NAMES);
+        $names = Z::object(array_fill_keys($events, Z::string()->trim()->max(100)->optional()))->optional();
+        $list = Z::array(Z::enum($events))->max(count($events))->optional();
+        $file = Z::object([
+            'enabled' => Z::boolean()->default(false),
+            'names' => $names,
+            'events' => $list,
+            'fileUser' => Z::string()->trim()->max(60)->regex('/^[A-Za-z0-9_.-]*$/', 'Use letras, números, ponto, hífen ou sublinhado.')->optional(),
+            'filePassword' => Z::string()->max(200)->refine(static fn ($v) => $v === '' || strlen($v) >= 16, 'Use ao menos 16 caracteres.')->optional(),
+        ])->optional();
+
+        return Z::object([
+            'policyPublishedAt' => Z::string()->regex('/^\d{4}-\d{2}-\d{2}$/', 'Data inválida.')->optional()->nullable(),
+            'google' => $file,
+            'microsoft' => $file,
+            'meta' => Z::object([
+                'enabled' => Z::boolean()->default(false),
+                'names' => $names,
+                'events' => $list,
+                'datasetId' => Z::string()->trim()->regex('/^\d{0,30}$/', 'Use só os números do conjunto de dados.')->optional(),
+                'token' => Z::string()->max(1000)->optional(),
+                'testEventCode' => Z::string()->trim()->max(60)->optional(),
+                'onlyAdClicks' => Z::boolean()->optional(),
+            ])->optional(),
+        ]);
+    }
 }

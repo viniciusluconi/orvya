@@ -3,13 +3,21 @@
 namespace Tests\Feature;
 
 use App\Core\Database\Cuid;
+use App\Core\Services\SettingsService;
+use App\Core\Support\Crypto;
+use App\Models\MarketingConversion;
 use App\Models\MarketingSpend;
 use App\Models\SiteHitDaily;
 use App\Models\TenantAttribution;
 use App\Models\User;
 use App\Modules\Marketing\AcquisitionReportService;
+use App\Modules\Marketing\ConversionSettings;
+use App\Modules\Marketing\ConversionsService;
 use App\Modules\Marketing\MarketingEvents;
+use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Http;
+use RuntimeException;
 use Tests\TestCase;
 
 /**
@@ -128,5 +136,122 @@ class MarketingTest extends TestCase
         $this->assertNotNull(User::admin()->where('id', $t['user']->id)->value('adMeasurementOptOutAt'));
         $this->assertFalse($t['client']->put('/me/privacy', ['adMeasurementOptOut' => false])->assertOk()->json('adMeasurementOptOut'));
         $this->assertNull(User::admin()->where('id', $t['user']->id)->value('adMeasurementOptOutAt'));
+    }
+
+    /** Liga destinos só durante o teste (a configuração é global e o banco de testes não é recriado). */
+    private function comConversoes(array $config, callable $fn): void
+    {
+        $settings = app(SettingsService::class);
+        $settings->set(ConversionSettings::KEY, $config);
+        try {
+            $fn();
+        } finally {
+            $settings->set(ConversionSettings::KEY, []);
+            $settings->invalidate(ConversionSettings::KEY);
+        }
+    }
+
+    /** Escritório com origem gravada (como no cadastro). @return array{tenantId: string, userId: string} */
+    private function escritorioComOrigem(array $origin): array
+    {
+        $t = $this->createTenantWithOwner();
+        TenantAttribution::admin()->create(['id' => Cuid::generate(), 'tenantId' => $t['tenant']->id, 'userId' => $t['user']->id, 'signupAt' => Carbon::now()] + $origin);
+
+        return ['tenantId' => $t['tenant']->id, 'userId' => $t['user']->id];
+    }
+
+    public function test_com_os_destinos_desligados_cada_evento_gera_uma_linha_que_nunca_sai(): void
+    {
+        ['tenantId' => $tenantId] = $this->escritorioComOrigem(['gclid' => 'TESTE', 'fbclid' => 'FB123', 'msclkid' => 'MS1']);
+        $conversions = app(ConversionsService::class);
+        $first = $conversions->record($tenantId, 'pagamento_1', 'fatura-1', 11900, Carbon::now(), null);
+        $again = $conversions->record($tenantId, 'pagamento_1', 'fatura-1', 11900, Carbon::now(), null);
+        $this->assertCount(3, $first, 'Google, Meta e Microsoft');
+        $this->assertSame([], $again, 'a mesma referência não cria outra linha');
+        $this->assertSame(['DISABLED'], MarketingConversion::admin()->where('tenantId', $tenantId)->pluck('status')->unique()->values()->all());
+        AcessoAgent::guest($this)->get('/marketing/conversions/google-ads.csv')->assertStatus(404);
+    }
+
+    public function test_google_ads_le_o_arquivo_com_usuario_e_senha_e_as_conversoes_dos_ultimos_90_dias(): void
+    {
+        ['tenantId' => $tenantId] = $this->escritorioComOrigem(['gclid' => 'GCLID-'.self::uid()]);
+        $other = $this->escritorioComOrigem(['gbraid' => 'GBRAID-'.self::uid()]);
+        $this->comConversoes(['policyPublishedAt' => '2026-12-01', 'google' => ['enabled' => true, 'fileUser' => 'google', 'filePasswordHash' => password_hash('senha-do-arquivo-123', PASSWORD_DEFAULT)]], function () use ($tenantId, $other) {
+            MarketingEvents::signup($tenantId, true);
+            MarketingEvents::invoicePaid($other['tenantId'], 'fatura-'.self::uid(), 21900, Carbon::parse('2026-11-18T14:03:00Z'), true);
+            $this->assertSame(['cadastro', 'teste_iniciado'], MarketingConversion::admin()->where('tenantId', $tenantId)->orderBy('event')->pluck('event')->all());
+            $this->assertSame('PENDING', MarketingConversion::admin()->where('tenantId', $tenantId)->value('status'));
+            $guest = AcessoAgent::guest($this);
+            $guest->get('/marketing/conversions/google-ads.csv')->assertStatus(401);
+            $guest->get('/marketing/conversions/google-ads.csv', ['Authorization' => 'Basic '.base64_encode('google:errada')])->assertStatus(401);
+            $file = $guest->get('/marketing/conversions/google-ads.csv', ['Authorization' => 'Basic '.base64_encode('google:senha-do-arquivo-123')])->assertOk();
+            $csv = (string) $file->getContent();
+            $this->assertStringStartsWith("Parameters:TimeZone=America/Sao_Paulo\r\nGoogle Click ID,GBRAID,WBRAID,Conversion Name,Conversion Time,Conversion Value,Conversion Currency", $csv);
+            $gclid = TenantAttribution::admin()->where('tenantId', $tenantId)->value('gclid');
+            $this->assertStringContainsString("$gclid,,,Orvya - Cadastro,", $csv);
+            $gbraid = TenantAttribution::admin()->where('tenantId', $other['tenantId'])->value('gbraid');
+            $this->assertStringContainsString(",$gbraid,,Orvya - Primeiro pagamento,2026-11-18 11:03:00,219.00,BRL", $csv);
+            $this->assertSame('SENT', MarketingConversion::admin()->where('tenantId', $tenantId)->value('status'), 'a primeira leitura marca como enviada');
+        });
+    }
+
+    public function test_meta_recebe_o_evento_com_hash_e_tenta_de_novo_quando_falha(): void
+    {
+        ['tenantId' => $tenantId, 'userId' => $userId] = $this->escritorioComOrigem(['fbclid' => 'FBCLID123', 'arrivedAt' => Carbon::parse('2026-11-18T14:03:00Z')]);
+        $sent = [];
+        Http::fake(function (ClientRequest $request) use (&$sent) {
+            $sent[] = $request;
+
+            return count($sent) === 1 ? Http::response(['error' => ['message' => 'indisponível']], 500) : Http::response(['events_received' => 1], 200);
+        });
+        $this->comConversoes(['policyPublishedAt' => '2026-12-01', 'meta' => ['enabled' => true, 'datasetId' => '123456789', 'tokenEnc' => Crypto::encrypt('token-meta')]], function () use ($tenantId, $userId, &$sent) {
+            $rows = app(ConversionsService::class)->record($tenantId, 'pagamento_1', 'fatura-meta', 11900, Carbon::now(), null);
+            $this->assertCount(1, $rows);
+            $id = $rows[0]->id;
+            try {
+                app(ConversionsService::class)->deliverMeta($id);
+                $this->fail('a falha da Meta devolve erro ao job, para nova tentativa');
+            } catch (RuntimeException) {
+            }
+            $this->assertSame(['PENDING', 1], [MarketingConversion::admin()->where('id', $id)->value('status'), MarketingConversion::admin()->where('id', $id)->value('attempts')]);
+            app(ConversionsService::class)->deliverMeta($id);
+            $this->assertSame('SENT', MarketingConversion::admin()->where('id', $id)->value('status'));
+            $body = json_decode($sent[1]->body(), true);
+            $event = $body['data'][0];
+            $email = strtolower(trim(User::admin()->where('id', $userId)->value('email')));
+            $this->assertSame(['Purchase', $id, 119.0, 'BRL'], [$event['event_name'], $event['event_id'], (float) $event['custom_data']['value'], $event['custom_data']['currency']]);
+            $this->assertSame([hash('sha256', $email)], $event['user_data']['em']);
+            $this->assertSame('fb.1.'.Carbon::parse('2026-11-18T14:03:00Z')->getTimestampMs().'.FBCLID123', $event['user_data']['fbc']);
+            $this->assertStringContainsString('/123456789/events?access_token=token-meta', $sent[1]->url());
+        });
+    }
+
+    public function test_oposicao_plano_interno_e_quem_nao_veio_de_anuncio_ficam_fora_da_saida(): void
+    {
+        $semClique = $this->escritorioComOrigem(['utmSource' => 'instagram', 'utmMedium' => 'bio']);
+        $this->assertSame([], app(ConversionsService::class)->record($semClique['tenantId'], 'cadastro', $semClique['tenantId'], null, Carbon::now()));
+        $opositor = $this->escritorioComOrigem(['gclid' => 'TESTE']);
+        User::admin()->where('id', $opositor['userId'])->update(['adMeasurementOptOutAt' => Carbon::now()]);
+        $this->assertSame([], app(ConversionsService::class)->record($opositor['tenantId'], 'cadastro', $opositor['tenantId'], null, Carbon::now()));
+        $this->assertSame(0, MarketingConversion::admin()->where('tenantId', $opositor['tenantId'])->count());
+    }
+
+    public function test_ligar_um_destino_exige_a_data_da_politica_publicada(): void
+    {
+        $sa = $this->createSuperAdmin();
+        try {
+            $sem = $sa['client']->put('/superadmin/integrations/ads-conversions', ['google' => ['enabled' => true, 'fileUser' => 'google', 'filePassword' => 'senha-do-arquivo-123']]);
+            $this->assertSame(422, $sem->status(), $sem->getContent());
+            $this->assertSame('policyPublishedAt', $sem->json('error.details.fieldErrors.0.path'));
+            $ok = $sa['client']->put('/superadmin/integrations/ads-conversions', ['policyPublishedAt' => '2026-12-01', 'google' => ['enabled' => true, 'fileUser' => 'google', 'filePassword' => 'senha-do-arquivo-123'], 'meta' => ['enabled' => false, 'token' => 'segredo']]);
+            $ok->assertOk();
+            $this->assertTrue($ok->json('google.enabled'));
+            $this->assertTrue($ok->json('meta.hasToken'));
+            $this->assertStringNotContainsString('segredo', (string) $ok->getContent());
+            $this->assertStringNotContainsString('senha-do-arquivo', (string) $ok->getContent());
+        } finally {
+            app(SettingsService::class)->set(ConversionSettings::KEY, []);
+            app(SettingsService::class)->invalidate(ConversionSettings::KEY);
+        }
     }
 }

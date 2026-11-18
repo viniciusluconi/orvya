@@ -3027,3 +3027,25 @@ model MarketingSpend {
 
   @@id([month, channel])
 }
+
+model MarketingConversion {
+  id           String    @id @default(cuid())
+  tenantId     String
+  event        String
+  reference    String
+  destination  String
+  valueCents   BigInt?
+  currency     String    @default("BRL")
+  occurredAt   DateTime
+  clickKind    String?
+  clickId      String?
+  status       String    @default("PENDING")
+  attempts     Int       @default(0)
+  lastResponse String?
+  sentAt       DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @default(now()) @updatedAt
+
+  @@unique([tenantId, event, reference, destination])
+  @@index([destination, status, occurredAt])
+}

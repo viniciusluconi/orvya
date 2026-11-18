@@ -2,6 +2,7 @@
 
 namespace App\Modules\Marketing;
 
+use App\Core\Context\Ctx;
 use App\Core\Errors\Errors;
 use App\Core\Http\Attributes\RequirePlatform;
 use App\Core\Http\Attributes\RequirePlatformAreas;
@@ -17,7 +18,34 @@ use App\Models\User;
 #[RequirePlatformAreas('CLIENTS')]
 class AcquisitionAdminController extends Controller
 {
-    public function __construct(private AcquisitionReportService $report, private AttributionService $attribution, private AuditService $audit) {}
+    public function __construct(private AcquisitionReportService $report, private AttributionService $attribution, private AuditService $audit, private ConversionsService $conversions, private ConversionSettings $conversionSettings) {}
+
+    /** A saída de conversões mais recente (Google Ads, Meta e Microsoft Ads), com a situação de cada envio. */
+    #[RequirePlatform('platform.read')]
+    public function conversions()
+    {
+        return ['items' => $this->conversions->recent()];
+    }
+
+    /** Integrações › Conversões de anúncios (área Plataforma): desligadas por padrão, segredos nunca saem. */
+    #[RequirePlatformAreas('PLATFORM')]
+    #[RequirePlatform('platform.read')]
+    public function conversionSettings()
+    {
+        return $this->conversionSettings->view();
+    }
+
+    #[RequirePlatformAreas('PLATFORM')]
+    #[RequirePlatform('platform.write')]
+    public function saveConversionSettings()
+    {
+        $before = $this->conversionSettings->view();
+        $after = $this->conversionSettings->save($this->body(Schemas::conversionSettings()), Ctx::userId());
+        $strip = static fn (array $v) => ['policyPublishedAt' => $v['policyPublishedAt'], 'google' => $v['google']['enabled'], 'microsoft' => $v['microsoft']['enabled'], 'meta' => $v['meta']['enabled']];
+        $this->audit->log(['action' => 'integration.ads-conversions.save', 'entity' => 'GlobalSetting', 'entityId' => ConversionSettings::KEY, 'before' => $strip($before), 'after' => $strip($after)]);
+
+        return $after;
+    }
 
     #[RequirePlatform('platform.read')]
     public function report()

@@ -122,6 +122,21 @@ class AcquisitionReportService
         return $out;
     }
 
+    /** O escritório fica fora da medição (plano Interno, cortesia, demonstração ou da equipe da plataforma)? */
+    public static function isExcluded(string $tenantId): bool
+    {
+        $s = Subscription::admin()->with('plan:id,code')->where('tenantId', $tenantId)->first(['id', 'tenantId', 'planId', 'isComplimentary']);
+        if ($s && ($s->isComplimentary || ($s->plan?->code ?? '') === 'INTERNO')) {
+            return true;
+        }
+        $t = Tenant::admin()->where('id', $tenantId)->first(['id', 'slug', 'ownerUserId']);
+        if (! $t || str_starts_with((string) $t->slug, 'dev-')) {
+            return true;
+        }
+
+        return $t->ownerUserId !== null && User::admin()->where('id', $t->ownerUserId)->where('platformRole', '!=', 'NONE')->exists();
+    }
+
     /** @return array{0: Carbon, 1: Carbon, 2: string, 3: string} início e fim (UTC) do período em datas de Brasília */
     private static function period(?string $from, ?string $to): array
     {

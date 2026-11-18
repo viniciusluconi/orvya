@@ -39,12 +39,20 @@ final class MarketingEvents
         return app(AttributionService::class);
     }
 
+    private static function conversions(): ConversionsService
+    {
+        return app(ConversionsService::class);
+    }
+
     /** Cadastro concluído (e-mail ou Google): o registro da origem já foi gravado na provisão. */
     public static function signup(string $tenantId, bool $trial): void
     {
         self::afterCommit(static function () use ($tenantId, $trial) {
+            $now = Carbon::now();
+            self::conversions()->record($tenantId, 'cadastro', $tenantId, null, $now);
             if ($trial) {
-                self::attribution()->milestone($tenantId, 'trialStartedAt', Carbon::now());
+                self::attribution()->milestone($tenantId, 'trialStartedAt', $now);
+                self::conversions()->record($tenantId, 'teste_iniciado', $tenantId, null, $now);
             }
         });
     }
@@ -52,25 +60,37 @@ final class MarketingEvents
     /** Importação de boas-vindas concluída (uma vez por escritório), com o número de processos importados. */
     public static function imported(string $tenantId, int $matters): void
     {
-        self::afterCommit(static fn () => self::attribution()->milestone($tenantId, 'importedAt', Carbon::now(), ['importedMatters' => max(0, $matters)]));
+        self::afterCommit(static function () use ($tenantId, $matters) {
+            $now = Carbon::now();
+            if (self::attribution()->milestone($tenantId, 'importedAt', $now, ['importedMatters' => max(0, $matters)])) {
+                self::conversions()->record($tenantId, 'processos_importados', $tenantId, null, $now);
+            }
+        });
     }
 
-    /** Uma publicação do escritório foi tratada; só a primeira conta como marco. */
+    /** Uma publicação do escritório foi tratada; só a primeira conta como marco e como conversão. */
     public static function publicationTreated(string $tenantId, ?Carbon $at = null): void
     {
         $at ??= Carbon::now();
-        self::afterCommit(static fn () => self::attribution()->milestone($tenantId, 'firstTreatedAt', $at));
+        self::afterCommit(static function () use ($tenantId, $at) {
+            if (self::attribution()->milestone($tenantId, 'firstTreatedAt', $at)) {
+                self::conversions()->record($tenantId, 'publicacao_tratada', $tenantId, null, $at);
+            }
+        });
     }
 
     /**
-     * Fatura da assinatura paga. `$first` quando nenhuma outra fatura do escritório estava paga (primeiro pagamento).
-     * O valor é o pago (`value`, ou `netValue` sem ele), em centavos.
+     * Fatura da assinatura paga. `$first` quando nenhuma outra fatura do escritório estava paga (primeiro pagamento,
+     * a conversão principal, com valor); as seguintes da assinatura são renovações. O valor é o pago, em centavos.
      */
-    public static function invoicePaid(string $tenantId, string $invoiceId, int $valueCents, Carbon $paidAt, bool $first): void
+    public static function invoicePaid(string $tenantId, string $invoiceId, int $valueCents, Carbon $paidAt, bool $first, string $kind = 'SUBSCRIPTION'): void
     {
-        self::afterCommit(static function () use ($tenantId, $valueCents, $paidAt, $first) {
+        self::afterCommit(static function () use ($tenantId, $invoiceId, $valueCents, $paidAt, $first, $kind) {
             if ($first) {
                 self::attribution()->milestone($tenantId, 'firstPaidAt', $paidAt, ['firstPaidCents' => max(0, $valueCents)]);
+                self::conversions()->record($tenantId, 'pagamento_1', $invoiceId, max(0, $valueCents), $paidAt, $invoiceId);
+            } elseif ($kind === 'SUBSCRIPTION') {
+                self::conversions()->record($tenantId, 'renovacao', $invoiceId, max(0, $valueCents), $paidAt, $invoiceId);
             }
         });
     }
