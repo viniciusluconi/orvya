@@ -1,7 +1,8 @@
 <?php
 
-// Dados da marca e endereços públicos entregues ao site externo (`GET /api/v1/public/site`). Os mesmos valores do
-// frontend (frontend/apps/web/src/site/config.ts): mude nos dois lugares.
+// Dados da marca e endereços públicos entregues ao site externo (`GET /api/v1/public/site`), que fica fora deste
+// repositório (docs/modulos/site-externo.md). Os links do app para o site (e-mails, WhatsApp, seeders) também vêm daqui;
+// no frontend, o domínio vem de VITE_SITE_ORIGIN.
 
 $site = rtrim((string) (env('SITE_URL') ?: 'https://orvya.net'), '/');
 

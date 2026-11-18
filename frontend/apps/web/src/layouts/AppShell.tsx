@@ -1,5 +1,6 @@
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { sessionContext } from '@/lib/sessionContext';
+import { siteUrl } from '@/lib/siteLinks';
 import { RecoveryBoundary } from '@/components/RecoveryBoundary';
 import { useGlobalNotice } from '@/components/GlobalNoticeBanner';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
@@ -362,7 +363,7 @@ function Header() {
             <DropdownMenuItem onSelect={() => navigate('/app/profile/security')}><LockIcon />Segurança</DropdownMenuItem>
             {perms.can('plan.manage') && <DropdownMenuItem onSelect={() => navigate('/app/plan')}><CreditCardIcon />Plano de uso</DropdownMenuItem>}
             <DropdownMenuItem onSelect={() => navigate('/app/support')}><LifeBuoyIcon />Suporte</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => navigate('/ajuda')}><BookOpen />Central de ajuda</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => window.open(siteUrl('/ajuda'), '_blank', 'noopener,noreferrer')}><BookOpen />Central de ajuda</DropdownMenuItem>
             {me.user.platformRole !== 'NONE' && !me.impersonation && <DropdownMenuItem onSelect={() => navigate('/superadmin')}><ShieldIcon />Painel Super Admin</DropdownMenuItem>}
             {me.memberships.length > 1 && (
               <>

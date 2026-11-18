@@ -409,8 +409,8 @@ final class MailTemplates
         if (! empty($info['preferences'])) {
             $links[] = '<a href="'.$app.'/app/profile/notifications" style="'.$footerLink.'">Preferências de notificação</a>';
         }
-        $links[] = '<a href="'.$app.'/privacidade" style="'.$footerLink.'">Política de Privacidade</a>';
-        $links[] = '<a href="'.$app.'/termos" style="'.$footerLink.'">Termos de Uso</a>';
+        $links[] = '<a href="'.$e((string) config('brand.links.privacy')).'" style="'.$footerLink.'">Política de Privacidade</a>';
+        $links[] = '<a href="'.$e((string) config('brand.links.terms')).'" style="'.$footerLink.'">Termos de Uso</a>';
         $service = ! empty($info['preferences'])
             ? 'Os tipos de aviso e a frequência podem ser alterados nas preferências de notificação. Comunicados de segurança e da contratação são enviados quando necessários à prestação do serviço.'
             : (string) ($info['footer'] ?? 'Esta é uma comunicação de serviço, sem conteúdo promocional.');

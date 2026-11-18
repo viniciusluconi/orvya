@@ -67,13 +67,13 @@ class HealthTest extends TestCase
         try {
             $settings->set(GoogleOidcService::GOOGLE_SETTING_KEY, new \stdClass);
             $settings->set('signup.enabled', true);
-            $settings->set('support.links', ['helpCenter' => 'https://orvya.net/ajuda', 'videos' => []]);
+            $settings->set('support.links', ['helpCenter' => (string) config('brand.links.help_center'), 'videos' => []]);
             $r = $this->consulta('/public/settings')->assertOk();
             $this->assertTrue($r->json('signupEnabled'));
             $this->assertFalse($r->json('googleLoginEnabled'));
             $this->assertFalse($r->json('smsVerificationEnabled'));
             $this->assertArrayHasKey('offer', $r->json());
-            $this->assertSame('https://orvya.net/ajuda', $r->json('support.helpCenter'));
+            $this->assertSame((string) config('brand.links.help_center'), $r->json('support.helpCenter'));
             $settings->set(GoogleOidcService::GOOGLE_SETTING_KEY, ['enabled' => true, 'clientId' => 'x.apps.googleusercontent.com', 'clientSecretEnc' => Crypto::encrypt('segredo')]);
             $this->assertTrue($this->consulta('/public/settings')->json('googleLoginEnabled'));
             $settings->set('signup.enabled', false);

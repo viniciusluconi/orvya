@@ -6,6 +6,7 @@ import { Icon, Button, Card, IconButton, IllustrationArt, PageHeader, Skeleton, 
 import { Button as ShadButton } from '@orvya/ui/shadcn/button';
 import { api } from '@/lib/api';
 import { useMe } from '@/lib/auth';
+import { siteUrl } from '@/lib/siteLinks';
 
 interface SupportLinks {
   videos?: { title: string; url: string; thumbnail?: string }[];
@@ -49,7 +50,7 @@ export default function SupportPage() {
 
           <Card
             title="Central de ajuda"
-            action={<Button iconRight={<Icon name="arrow_forward" />} onClick={() => navigate('/ajuda')}>Abrir a central de ajuda</Button>}
+            action={<Button iconRight={<Icon name="arrow_forward" />} onClick={() => open(siteUrl('/ajuda'))}>Abrir a central de ajuda</Button>}
           >
             <p className="m-0 text-sm text-muted-foreground">Guias passo a passo de todas as funcionalidades do Orvya, com busca por assunto, problemas comuns e as mensagens que aparecem na tela.</p>
           </Card>

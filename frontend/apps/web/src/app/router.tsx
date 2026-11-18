@@ -10,8 +10,7 @@ import { PublicLayout } from '@/layouts/PublicLayout';
 import { AppShell } from '@/layouts/AppShell';
 import { SuperAdminShell } from '@/layouts/SuperAdminShell';
 import { PortalShell } from '@/layouts/PortalShell';
-import { isSitePath } from '@/site/paths';
-import { siteHref } from '@/site/origins';
+import { siteOnThisHost, siteUrl } from '@/lib/siteLinks';
 import { QuickAddProvider } from './quickAdd';
 import { routes as workspace } from '@/modules/workspace/routes';
 import { routes as kanban } from '@/modules/kanban/routes';
@@ -61,30 +60,16 @@ function RouteError() {
 }
 
 /**
- * Página do site (início, planos, recursos, central de ajuda, termos…) aberta de dentro do app: o site é HTML gerado no
- * build, fora da SPA, então a navegação sai do app (no host do app, para o domínio do site). Se o servidor devolveu a
- * SPA para o mesmo endereço logo antes (sem o HTML do site), mostra a página não encontrada em vez de recarregar em laço.
+ * Endereço fora das áreas do app: o site e a central de ajuda ficam fora do app, então um link antigo (como
+ * `app.orvya.net/termos`) segue para o mesmo caminho no site. Se o site estiver no próprio host (desenvolvimento),
+ * mostra a página não encontrada, sem laço.
  */
-function SiteRedirect() {
-  const loc = useLocation();
-  const target = siteHref(loc.pathname + loc.search + loc.hash);
-  const [looping] = useState(() => {
-    try {
-      const last = (sessionStorage.getItem('orvya.siteRedirect') ?? '').split('|');
-      sessionStorage.setItem('orvya.siteRedirect', `${target}|${Date.now()}`);
-      return last[0] === target && Date.now() - Number(last[1]) < 10_000;
-    } catch {
-      return false;
-    }
-  });
-  useEffect(() => { if (!looping) window.location.replace(target); }, [looping, target]);
-  return looping ? <S><NotFoundPage /></S> : <Spinner className="min-h-svh" />;
-}
-
-/** Endereço fora das áreas do app: página do site (sai da SPA) ou não encontrada. */
 function OutsideApp() {
   const loc = useLocation();
-  return isSitePath(loc.pathname) ? <SiteRedirect /> : <S><NotFoundPage /></S>;
+  const [leave] = useState(() => !siteOnThisHost());
+  const target = siteUrl(loc.pathname + loc.search + loc.hash);
+  useEffect(() => { if (leave) window.location.replace(target); }, [leave, target]);
+  return leave ? <Spinner className="min-h-svh" /> : <S><NotFoundPage /></S>;
 }
 
 function RedirectToLogin() {
@@ -162,7 +147,7 @@ const appRoutes: RouteObject[] = [
 
 export const router = createBrowserRouter([{ element: <NavigationCoordinator />, errorElement: <RecoveryBoundary><RouteError /></RecoveryBoundary>, children: [
   { path: '/login', element: <S><LoginPage /></S> },
-  // "Sair" do site: encerra a sessão no host do app e volta para a página do site (`?volta=`).
+  // "Sair" pelo site: encerra a sessão no host do app e volta para a página do site (`?volta=`).
   { path: '/sair', element: <S><SignOutPage /></S> },
   { path: '/forgot-password', element: <S><Pw.Forgot /></S> },
   { path: '/reset-password/:token', element: <S><Pw.Reset /></S> },
@@ -170,9 +155,7 @@ export const router = createBrowserRouter([{ element: <NavigationCoordinator />,
   { path: '/signup', element: <S><Pw.Signup /></S> },
   { path: '/install', element: <S><InstallPage /></S> },
   { path: '/dev/styleguide', element: <S>{import.meta.env.DEV ? <StyleguidePage /> : <NotFoundPage />}</S> },
-  // O site público e a central de ajuda (raiz, /planos, /recursos, /ajuda, /termos…) são páginas geradas no build
-  // (`src/site`, servidas pelo nginx): uma navegação do app para elas sai da SPA.
-  { path: '/', element: <SiteRedirect /> },
+  { path: '/', element: <Navigate to="/app" replace /> },
   {
     element: <Authed />,
     children: [

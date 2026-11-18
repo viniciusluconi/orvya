@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Spinner } from '@orvya/ui';
 import { useSignOut } from '@/lib/auth';
-import { safeReturnUrl } from '@/site/origins';
+import { safeReturnUrl } from '@/lib/siteLinks';
 
 let leaving = false;
 

@@ -1,4 +1,5 @@
 import { EmptyState, PageHeader } from '@orvya/ui';
+import { siteUrl } from '@/lib/siteLinks';
 import { OdsignConnectCta } from './ConnectButton';
 import { useOdsignConnect } from './useOdsignConnect';
 
@@ -20,7 +21,7 @@ export function NotConnected({ canManage, available = true }: { canManage: boole
             : 'Peça a um administrador do escritório para conectar a conta ODSign. Depois disso, você envia e acompanha os envelopes por aqui.'
         }
         action={canManage ? <OdsignConnectCta start={(mode) => void connect.start(mode)} busy={connect.busy} available={available} /> : undefined}
-        learnMore={<a href="/ajuda/assinatura-eletronica/conectar-o-odsign">Como conectar o ODSign (central de ajuda)</a>}
+        learnMore={<a href={siteUrl('/ajuda/assinatura-eletronica/conectar-o-odsign')} target="_blank" rel="noreferrer">Como conectar o ODSign (central de ajuda)</a>}
       />
       {connect.dialogs}
     </>

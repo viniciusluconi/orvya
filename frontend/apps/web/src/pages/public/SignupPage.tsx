@@ -10,6 +10,7 @@ import { Banner, Button, Field, MaskedInput, masks, PasswordInput, Spinner, Text
 import { cn } from '@orvya/ui/lib/utils';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useRefreshMe } from '@/lib/auth';
+import { siteUrl } from '@/lib/siteLinks';
 import { applyApiErrors } from '@/lib/forms';
 import { useCodeTimer } from '@/lib/useCodeTimer';
 import { GoogleButton, GoogleErrorBanner } from '@/components/GoogleSignIn';
@@ -126,7 +127,7 @@ function EmailStep({ initial, rejected, settings, onNext }: { initial: string; r
         <OrSeparator />
         <GoogleButton purpose="SIGNUP" label="Cadastrar com o Google" />
       </>}
-      <p className={a.legal}>Ao continuar, você concorda com os <a href="/termos" target="_blank" rel="noreferrer">Termos de Uso</a> e a <a href="/privacidade" target="_blank" rel="noreferrer">Política de Privacidade</a> do Orvya.</p>
+      <p className={a.legal}>Ao continuar, você concorda com os <a href={siteUrl('/termos')} target="_blank" rel="noreferrer">Termos de Uso</a> e a <a href={siteUrl('/privacidade')} target="_blank" rel="noreferrer">Política de Privacidade</a> do Orvya.</p>
     </AccountPage>
   );
 }

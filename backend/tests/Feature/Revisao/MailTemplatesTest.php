@@ -55,4 +55,18 @@ class MailTemplatesTest extends TestCase
         $this->assertStringContainsString('cid:orvya-icone-money@orvya.net', MailTemplates::mailTemplate('invoice-paid', 'Pagamento confirmado', '<p>Olá.</p>'));
         $this->assertSame([], MailTemplates::inlineImages('<img src="cid:orvya-icone-inexistente@orvya.net">'));
     }
+
+    /** Política de Privacidade e Termos de Uso ficam no site, fora do app: o rodapé usa os endereços de config/brand.php. */
+    public function test_rodape_leva_os_textos_legais_ao_site(): void
+    {
+        config()->set('brand.links.privacy', 'https://site.exemplo/privacidade');
+        config()->set('brand.links.terms', 'https://site.exemplo/termos');
+        config()->set('orvya.app_url', 'https://app.exemplo');
+        $html = MailTemplates::mailTemplate('password.reset', 'Redefina sua senha', '<p>Olá, Ana.</p>');
+
+        $this->assertStringContainsString('<a href="https://site.exemplo/privacidade"', $html);
+        $this->assertStringContainsString('<a href="https://site.exemplo/termos"', $html);
+        $this->assertStringNotContainsString('https://app.exemplo/privacidade', $html);
+        $this->assertStringNotContainsString('https://app.exemplo/termos', $html);
+    }
 }

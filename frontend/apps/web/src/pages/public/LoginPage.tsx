@@ -6,6 +6,7 @@ import { Banner, Button, Checkbox, Field, FormStack, PasswordInput, TextInput, u
 import { FieldError } from '@orvya/ui/shadcn/field';
 import { api, ApiError } from '@/lib/api';
 import { useRefreshMe } from '@/lib/auth';
+import { siteUrl } from '@/lib/siteLinks';
 import { publicStyles as s, PublicLayout } from '@/layouts/PublicLayout';
 import { GoogleErrorBanner } from '@/components/GoogleSignIn';
 import { GoogleIdentityButton } from '@/components/GoogleIdentityButton';
@@ -173,7 +174,7 @@ export default function LoginPage() {
           </FormStack>
         </form>
       </>}
-      <p className={s.legal}>Ao entrar você concorda com os <a href="/termos" target="_blank" rel="noreferrer">Termos de Uso</a> e a <a href="/privacidade" target="_blank" rel="noreferrer">Política de Privacidade</a>.</p>
+      <p className={s.legal}>Ao entrar você concorda com os <a href={siteUrl('/termos')} target="_blank" rel="noreferrer">Termos de Uso</a> e a <a href={siteUrl('/privacidade')} target="_blank" rel="noreferrer">Política de Privacidade</a>.</p>
     </PublicLayout>
   );
 }

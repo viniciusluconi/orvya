@@ -3,6 +3,7 @@ import { Card, Checkbox, Skeleton, useToast } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
+import { siteUrl } from '@/lib/siteLinks';
 
 interface Privacy {
   adMeasurementOptOut: boolean;
@@ -32,7 +33,7 @@ export default function PrivacyTab() {
         <p className="m-0 text-muted-foreground">
           O Orvya mede, sem cookie e sem pixel, quais campanhas trazem escritórios: guarda a origem do link pelo qual você chegou e, quando a
           medição estiver ligada, informa às plataformas de anúncio (Google, Meta e Microsoft) eventos como o cadastro e o pagamento, com o
-          e-mail e o celular transformados em código irreversível. Veja a <a href="/privacidade">Política de Privacidade</a>.
+          e-mail e o celular transformados em código irreversível. Veja a <a href={siteUrl('/privacidade')} target="_blank" rel="noreferrer">Política de Privacidade</a>.
         </p>
         {q.isError ? <ErrorCard error={q.error} onRetry={() => q.refetch()} /> : !q.data ? <Skeleton count={1} /> : (
           <>

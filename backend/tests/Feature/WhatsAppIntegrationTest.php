@@ -495,6 +495,17 @@ class WhatsAppIntegrationTest extends TestCase
         $this->assertSame([['type' => 'copy_code', 'text' => 'Copiar código', 'url' => ''], ['type' => 'reply', 'text' => 'Parar promoções', 'url' => '']], TemplateBuilder::form($t)['buttons'], 'dá para duplicar e editar pelo painel');
     }
 
+    public function test_links_do_site_nos_recomendados_vem_da_configuracao(): void
+    {
+        config(['orvya.app_url' => 'https://app.exemplo.test', 'brand.links.site' => 'https://site.exemplo.test']);
+        $tips = WhatsAppTemplatesService::recommendedButtons(WhatsAppTemplatesService::RECOMMENDED['orvya_dicas_primeiros_passos']['buttons']);
+        $this->assertSame('https://site.exemplo.test/ajuda', $tips[0]['url'], 'a central de ajuda fica no site, não no app');
+        $opening = WhatsAppTemplatesService::recommendedButtons(WhatsAppTemplatesService::RECOMMENDED['orvya_campanha_abertura']['buttons']);
+        $this->assertSame('https://site.exemplo.test/planos', $opening[0]['url']);
+        $plan = WhatsAppTemplatesService::recommendedButtons(WhatsAppTemplatesService::RECOMMENDED['orvya_campanha_cupom']['buttons']);
+        $this->assertSame('https://app.exemplo.test/app/plan', $plan[1]['url']);
+    }
+
     public function test_recomendados_de_campanha_com_o_nome_da_campanha_no_cabecalho(): void
     {
         WhatsAppMetaFake::configure();

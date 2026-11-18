@@ -26,14 +26,15 @@ class WhatsAppTemplatesService
     public const FOOTER_CAMPAIGNS = 'Ofertas do Orvya · condições em orvya.net/planos';
 
     /** Planos e preços no site: mostra a campanha vigente para quem ainda não tem conta e para quem já tem. */
-    private const SITE_PLANS = 'https://orvya.net/planos';
+    private const SITE_PLANS = '{site}/planos';
 
     /**
      * Modelos recomendados (pt_BR, com a marca *Orvya*): os do atendimento (a equipe envia para começar ou retomar a
      * conversa), os das mensagens automáticas, um por jornada (OutreachJourneys), e os de campanha, que a equipe envia
      * em qualquer campanha trocando só os valores (campanha, oferta, preço, prazo e cupom). Os textos passam pela
      * aprovação do responsável antes de irem para a análise da Meta (Integrações › WhatsApp › Modelos › Recomendados);
-     * os de campanha foram aprovados em 17/11/2026. Nos links, `{app}` vira o endereço do aplicativo na criação.
+     * os de campanha foram aprovados em 17/11/2026. Nos links, `{app}` vira o endereço do aplicativo e `{site}` o do site
+     * (`config/brand.php`) na criação.
      *
      * @var array<string, array{label: string, group: string, journey?: string, category: string, header?: string, body: string, footer: string, buttons: list<array{type: string, text: string, url?: string}>}>
      */
@@ -124,7 +125,7 @@ class WhatsAppTemplatesService
             'category' => 'MARKETING',
             'body' => 'Olá, {{nome}}! Três passos que fazem diferença no começo do teste grátis do *Orvya*: cadastre ou busque seus processos, ative o monitoramento das publicações e convide a equipe do escritório {{escritorio}}. A central de ajuda mostra cada passo.',
             'footer' => 'Novidades do Orvya',
-            'buttons' => [['type' => 'url', 'text' => 'Abrir a central de ajuda', 'url' => '{app}/ajuda'], ['type' => 'reply', 'text' => 'Parar promoções']],
+            'buttons' => [['type' => 'url', 'text' => 'Abrir a central de ajuda', 'url' => '{site}/ajuda'], ['type' => 'reply', 'text' => 'Parar promoções']],
         ],
         'orvya_teste_encerrado' => [
             'label' => 'Teste encerrado',
@@ -219,8 +220,8 @@ class WhatsAppTemplatesService
     public const RECOMMENDED_GROUPS = ['support' => 'Atendimento (a equipe envia)', 'account' => 'Mensagens automáticas: conta e cobrança', 'marketing' => 'Mensagens automáticas: relacionamento e marketing', 'campaign' => 'Campanhas e ofertas (a equipe envia)'];
 
     /**
-     * Botões do recomendado com o endereço do aplicativo no lugar de `{app}`. Sem endereço https (desenvolvimento e
-     * testes), os botões de link saem: a Meta só aceita https.
+     * Botões do recomendado com o endereço do aplicativo no lugar de `{app}` e o do site no de `{site}`. Sem endereço
+     * https (desenvolvimento e testes), os botões de link saem: a Meta só aceita https.
      *
      * @param  list<array{type: string, text: string, url?: string}>  $buttons
      * @return list<array{type: string, text: string, url?: string}>
@@ -228,10 +229,11 @@ class WhatsAppTemplatesService
     public static function recommendedButtons(array $buttons, ?string $name = null, ?string $group = null): array
     {
         $app = rtrim((string) config('orvya.app_url'), '/');
+        $site = rtrim((string) config('brand.links.site'), '/');
         $out = [];
         foreach ($buttons as $b) {
             if (isset($b['url'])) {
-                $b['url'] = str_replace('{app}', $app, $b['url']);
+                $b['url'] = str_replace(['{app}', '{site}'], [$app, $site], $b['url']);
                 if (! str_starts_with($b['url'], 'https://')) {
                     continue;
                 }

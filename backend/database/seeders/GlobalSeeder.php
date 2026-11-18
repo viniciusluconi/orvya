@@ -26,13 +26,13 @@ class GlobalSeeder extends Seeder
 {
     private const GB = 1024 ** 3;
 
-    /** Fim da Black November 2026 (30/11, 23h59 de Brasília): validade das promoções publicadas em orvya.net/planos. */
+    /** Fim da Black November 2026 (30/11, 23h59 de Brasília): validade das promoções publicadas na página de planos do site. */
     private const BLACK_NOVEMBER_END = '2026-12-01T03:00:00.000Z';
 
     private const FEATURES = ['kanban' => true, 'onboarding' => true, 'calculations' => true, 'publications' => true, 'lawsuitSearch' => true, 'customerPortal' => true];
 
     /**
-     * Catálogo inicial de todo banco novo (configurável depois pelo Super Admin): os planos publicados em orvya.net/planos
+     * Catálogo inicial de todo banco novo (configurável depois pelo Super Admin): os planos publicados no site
      * e o plano Interno, fora do catálogo público, do primeiro escritório (limites, recursos e preços do antigo VIP 3K).
      * Assinatura digital e WhatsApp foram descontinuados e não entram nos recursos. Preços: [ciclo => [tabela, promoção]].
      */
@@ -151,7 +151,7 @@ class GlobalSeeder extends Seeder
         return [
             ['signup.enabled', false],
             ['signup.trialPlanCode', CommercialOffer::DEFAULT_TRIAL_PLAN_CODE],
-            ['support.links', ['helpCenter' => 'https://orvya.net/ajuda', 'videos' => []]],
+            ['support.links', ['helpCenter' => (string) config('brand.links.help_center'), 'videos' => []]],
             ['billing.dunning', ['reminderDays' => [1, 5], 'suspendAfterDays' => 15, 'cancelAfterDays' => 60]],
             ['billing.general', ['prorationEnabled' => true, 'defaultBillingType' => 'PIX', 'fine' => 2, 'interest' => 1]],
         ];

@@ -1,7 +1,7 @@
 import { Link, useLocation } from 'react-router-dom';
 import { Button, EmptyState } from '@orvya/ui';
 
-/** "Voltar ao início" leva ao início da área em que a pessoa está; a raiz do domínio agora é o site público. */
+/** "Voltar ao início" leva ao início da área em que a pessoa está; fora delas, a raiz, que abre o app. */
 const AREA_HOME: [prefix: string, home: string][] = [['/superadmin', '/superadmin'], ['/portal', '/portal'], ['/app', '/app/workspace']];
 
 export default function NotFoundPage() {
