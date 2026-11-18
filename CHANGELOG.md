@@ -1,5 +1,17 @@
 # Histórico de versões
 
+## [1.4.1] — 18/11/2026
+
+### Notas da revisão
+
+A versão 1.4.1 prepara a saída do site público e da central de ajuda para uma hospedagem própria. O app passa a ter uma API pública para o site: os dados da marca, os links, os planos e o estado das ferramentas num só endereço, e rotas protegidas por uma chave do site para a medição de visitas e cliques e para a busca pela OAB, com o IP e o navegador do visitante repassados pelo site. Nada muda para quem usa o app, e as rotas abertas de antes continuam funcionando.
+
+### Alterações realizadas
+
+- API pública do site em GET /api/v1/public/site: marca, links, dados legais, planos e estado das ferramentas, com cache curto
+- Rotas do site protegidas por X-Site-Key para a medição e a busca pela OAB, com o IP e o navegador do visitante
+- Chave do site só no .env (SITE_API_KEY); sem chave, as rotas protegidas respondem 503, e com chave errada, 401
+
 ## [1.4.0] — 18/11/2026
 
 ### Notas da revisão
