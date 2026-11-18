@@ -177,7 +177,7 @@ it('envia a origem que chegou pela URL e o "Como conheceu" opcional no cadastro'
 });
 
 it('Google usa a identidade verificada, começa nos dados e acessa sem pesquisa obrigatória', async () => {
-  vi.mocked(api.post).mockResolvedValue({ redirectTo: '/done', conversions: [] });
+  vi.mocked(api.post).mockResolvedValue({ redirectTo: '/done' });
   open('/signup?google=1');
   await waitFor(() => expect((screen.getByLabelText(/Seu nome/) as HTMLInputElement).value).toBe('Pessoa Google'));
   expect(screen.getByText('Etapa 2 de 2')).toBeTruthy();

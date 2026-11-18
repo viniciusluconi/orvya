@@ -61,7 +61,6 @@ const castOf = (f) => {
     case 'Decimal': return 'DecimalValue::class';
     case 'BigInt': return 'BigIntString::class';
     case 'Json': return 'JsonValue::class';
-    case 'Bytes': return 'Binary::class';
     case 'Boolean': return "'boolean'";
     case 'Int': return "'integer'";
     case 'Float': return "'float'";
