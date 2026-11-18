@@ -81,8 +81,6 @@ return [
         'api_version' => env('WHATSAPP_API_VERSION') ?: null,
     ],
 
-    'court_browser_url' => env('COURT_BROWSER_URL', 'http://court-browser:3200'),
-
     // Serviço especializado em Node: documentos, PDFs e conectores judiciais.
     'engine' => [
         'url' => rtrim((string) env('ENGINE_URL', 'http://engine:3300'), '/'),

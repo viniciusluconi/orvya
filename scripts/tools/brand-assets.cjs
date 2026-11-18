@@ -3,8 +3,9 @@
 // favicon e ícone do aplicativo, SVGs públicos da marca, PNGs 2x dos e-mails (logo, símbolo e ícones dos modelos) e o
 // logo dos PDFs do engine. Os SVGs saem sem os metadados C2PA dos originais, com os mesmos traçados e cores.
 //
-// Precisa do sharp (librsvg), que já está na imagem do engine. Na raiz do repositório:
-//   docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/repo" -w /repo --entrypoint node orvya-php/engine:1.0.3 scripts/tools/brand-assets.cjs
+// Precisa do sharp (librsvg), que ainda vem nas dependências do engine só por causa deste script. Na raiz do
+// repositório, com a imagem do engine da versão em uso (APP_VERSION do .env):
+//   docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/repo" -w /repo --entrypoint node "orvya-php/engine:$(sed -n 's/^APP_VERSION=//p' .env)" scripts/tools/brand-assets.cjs
 'use strict';
 const { readFileSync, writeFileSync, mkdirSync } = require('node:fs');
 const { dirname, join } = require('node:path');

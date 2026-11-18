@@ -68,7 +68,6 @@ x-php-env: &php-env
   WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET:-}
   WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN:-}
   WHATSAPP_API_VERSION: ${WHATSAPP_API_VERSION:-}
-  COURT_BROWSER_URL: http://court-browser:3200
   ENGINE_URL: http://engine:3300
   ENGINE_TOKEN: ${ENGINE_TOKEN}
   REALTIME_TOKEN: ${REALTIME_TOKEN}
@@ -277,7 +276,7 @@ services:
       retries: 10
     networks: [internal]
 
-  # Serviço especializado em Node: PDFs e DOCX, imagens, OCR e conectores judiciais.
+  # Serviço especializado em Node: PDFs e DOCX e conectores judiciais.
   engine:
     build:
       context: .

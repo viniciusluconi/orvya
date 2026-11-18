@@ -41,12 +41,12 @@ Jobs: `calculations.indices.sync` (fila, 2880 tentativas a cada 30 s) e cron `ca
 | --- | --- | --- |
 | `tests/Unit/CalcParityTest.php` | `engine/parity.test.ts` + oráculo decimal.js | 60 passaram (3745 asserções) |
 | `tests/Unit/CalcIndependentTest.php` | `engine/independent.test.ts` | 16 passaram (20) |
-| `tests/Unit/CalcPresentationTest.php` | `presentation/*` contra `tests/fixtures/calc/presentation.json` | 60 passaram (272) |
+| `tests/Unit/CalcPresentationTest.php` | `presentation/*` contra `tests/Fixtures/calc/presentation.json` | 60 passaram (272) |
 | `tests/Unit/CalculationSourcesTest.php` | `calculation-sources.test.ts` + rede dos conectores | 13 passaram (51) |
 | `tests/Unit/CalculationSchedulerTest.php` | `calculation-scheduler.test.ts` | 5 passaram (11) |
 | `tests/Feature/CalculationsTest.php` | `calculations.api.test.ts` + ramos de `sync.ts` sem teste na origem | 20 passaram (179), 10/11/2026, com o teste do IPC-IBGE indisponível |
 
-Fixtures em `tests/fixtures/calc/`: `golden.json` e `series.json` (cópias idênticas, mesmo SHA-256), `decimal-ops.json` e `presentation.json` (gerado executando o TypeScript original, somente leitura, no Node da imagem do engine). O PDF dos testes vem do serviço Node real; a validação confere `%PDF`, tipo e nome, não o layout.
+Fixtures em `tests/Fixtures/calc/`: `golden.json` e `series.json` (cópias idênticas, mesmo SHA-256), `decimal-ops.json` e `presentation.json` (gerado executando o TypeScript original, somente leitura, no Node da imagem do engine). O PDF dos testes vem do serviço Node real; a validação confere `%PDF`, tipo e nome, não o layout.
 
 ## Divergências e pendências
 

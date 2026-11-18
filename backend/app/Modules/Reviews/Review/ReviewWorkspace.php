@@ -56,7 +56,7 @@ class ReviewWorkspace
     ];
 
     /** Arquivos que já existiam nestes diretórios não podem ser alterados nem removidos. */
-    public const APPEND_ONLY_PREFIXES = ['backend/database/migrations/', 'services/engine/prisma/migrations/'];
+    public const APPEND_ONLY_PREFIXES = ['backend/database/migrations/'];
 
     public const MAX_READ_LINES = 2000;
 

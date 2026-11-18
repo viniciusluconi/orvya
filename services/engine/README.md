@@ -68,20 +68,18 @@ Corpo: `{ sheet, user }`. `user` é o nome em "Gerado por". `sheet` é o `Sheet`
 | Rota | Corpo | Resposta | Erros |
 | --- | --- | --- | --- |
 | `POST /v1/documents/docx/inspect` | `{ fileBase64 }` | `{ variables: string[], custom: string[] }` | 422 `VALIDATION_ERROR` em `file` com a mensagem do original (arquivo ilegível ou variável inválida) |
-| `POST /v1/documents/docx/validate` | `{ fileBase64 }` | `{ ok: true }` (pacote Word passivo) | 422 `VALIDATION_ERROR` em `file` |
 | `POST /v1/documents/docx/fill` | `{ templateBase64, values: { nome: valor }, logo?: { base64, extension: 'png'\|'jpeg'\|'gif' } }` | DOCX (`application/vnd.openxmlformats-officedocument.wordprocessingml.document`) | 422 `INVALID_TEMPLATE` |
 | `POST /v1/documents/docx/pdf` | `{ fileBase64 }` | `application/pdf` (LibreOffice) | 422 `INVALID_DOCUMENT`, `PDF_UNAVAILABLE`, `PDF_CONVERSION_FAILED`; 429 `RATE_LIMITED` (duas conversões em andamento) |
 | `POST /v1/documents/capabilities` | `{}` | `{ pdf: boolean }` | |
 | `POST /v1/documents/html/pdf` | `{ html, title }` (HTML já sanitizado) | `application/pdf` | |
 | `POST /v1/documents/html/docx` | `{ html, title }` | DOCX | |
 
-## PDFs simples e imagens
+## PDFs simples
 
 | Rota | Corpo | Resposta |
 | --- | --- | --- |
 | `POST /v1/pdf/efi-receipt` | `{ line, officeName, accountName }`; `line` = `{ sourceLabel, statusLabel, amount, dateOnly, date, occurredAt, direction: 'IN'\|'OUT', counterpartName, counterpartDoc, counterpartBank, description, endToEndId, txid, chargeId }` | `application/pdf` |
 | `POST /v1/pdf/boletos` | `{ items: ({ id, pdfBase64 } \| { id, simulated: { payment: { id, value, dueDate, description? }, customer, line } })[] }`, na ordem do arquivo final | `{ pdfBase64, failed: string[] }`. 422 `BOLETO_UNAVAILABLE` sem nenhuma página |
-| `POST /v1/images/assistant-photo` | `{ imageBase64 }` | `image/webp` 256×256. 422 `VALIDATION_ERROR` em `file` |
 
 Em `/v1/pdf/boletos`, o Laravel consulta o provedor e baixa os PDFs; item que falhar ao baixar entra no `failed` do Laravel, e o que falhar ao ser lido volta no `failed` da resposta.
 
@@ -165,30 +163,6 @@ Corpo: `{ context?, data? }`. Resposta: `{ result, alerts }` (`alerts` como em `
 | `searchApi.metrics` | `15 3 * * *` | Grava métricas diárias |
 | `searchApi.cleanup` | `30 3 * * *` | Limpa eventos antigos |
 | `searchApi.publications` | `0 */2 * * *` | Captura publicações no DJEN; devolve `alerts`, `synced` e `failed` (situação por pesquisa, gravada pelo Laravel) |
-
-## Terminal do Super Admin (`src/modules/terminal`)
-
-Parte WebSocket e SSH de `apps/api/src/modules/ops/cli.service.ts` (dependências `ws` e `ssh2`). Abas, tickets e imagens são
-rotas do Laravel (`App\Modules\Ops\OpsCliService`); o nginx envia `/api/v1/superadmin/ops/cli/socket` para cá.
-
-- **Upgrade** em `/api/v1/superadmin/ops/cli/socket` (sem `ENGINE_TOKEN`; a autorização é a do original): origem igual a
-  `APP_URL`, allowlist `security.superadminIpAllowlist` com o IP do primeiro salto não confiável, subprotocolos
-  `orvya-cli` e `ticket.<64 hex>`. O ticket é lido com `GETDEL` em `ops:cli:ticket:<ticket>` (prefixo `REDIS_KEY_PREFIX`,
-  igual ao do Laravel), com o JSON `{ context: { userId, sessionId, platformRole, platformAreas, isPrimarySuperAdmin,
-  requestId, ip, userAgent, ... }, tabId }` gravado pelo Laravel por 30 s. O cookie `orvya_sid` precisa corresponder a
-  `context.sessionId` (sha256), a sessão é conferida no banco (mesma regra de `canPlatformStream` com `platform.ops.write`)
-  e a aba precisa existir e estar aberta. Qualquer falha: `403` sem abrir o WebSocket.
-- **Mensagens** `{type:'input',data}` e `{type:'resize',cols,rows}`; saídas `ready`, `output` (base64) e `closed`. Limites
-  de 30 min por conexão, 10 min de inatividade, revalidação da sessão a cada 10 s e `CLI_MAX_CONNECTIONS` por usuário
-  (reservas no Redis em `ops:cli:active:<userId>`).
-- **`POST /v1/terminal/status`** → `{ ok: true }`, ou `503 CLI_NOT_CONFIGURED` quando o terminal está desativado.
-- **`POST /v1/terminal/exec`** `{ command, inputBase64? }` → `{ outputBase64 }`. Canal SSH sem PTY; só aceita os comandos fixos
-  dos helpers (`orvya-cli-close`, `orvya-cli-upload`, `orvya-cli-image`, `orvya-app-version-check`, `orvya-app-version-start`),
-  e falha do SSH vira `502 UPSTREAM_ERROR`.
-
-Configuração: `CLI_SSH_CONFIG` aponta para o JSON `{ host, port, privateKeyPath, hostFingerprint }` criado por
-`infra/scripts/install-cli.sh`. Variável vazia, arquivo ou chave ausente: terminal desativado, como no original. Para usar,
-monte o arquivo e a chave no contêiner `engine`. Os testes (`src/modules/terminal/terminal.test.ts`) não abrem SSH.
 
 ## Build e desenvolvimento
 
