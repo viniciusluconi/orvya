@@ -6,7 +6,6 @@ use App\Core\Http\Attributes\HttpCode;
 use App\Core\Http\Attributes\PublicRoute;
 use App\Core\Http\Attributes\SkipCsrf;
 use App\Core\Http\Controller;
-use App\Core\Validation\Z;
 use Illuminate\Http\Request;
 
 /** Rotas públicas da busca pela OAB (site, sem login e sem cookie). */
@@ -26,11 +25,7 @@ class OabPreviewController extends Controller
     #[HttpCode(200)]
     public function request(Request $request)
     {
-        $input = $this->body(Z::object([
-            'oab' => Z::string()->trim()->regex('/^\d{1,7}$/', 'Informe só os números da OAB.'),
-            'uf' => Z::string()->trim()->toUpperCase()->regex('/^(AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO)$/', 'Escolha a UF da OAB.'),
-            'altcha' => Z::string()->min(10)->max(2000),
-        ]), $request);
+        $input = $this->body(Schemas::oabPreview(), $request);
         $result = $this->preview->request((string) $request->ip(), $input);
 
         return response()->json($result, $result['status'] === 'queued' ? 202 : 200);

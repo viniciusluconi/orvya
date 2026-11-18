@@ -81,6 +81,9 @@ x-php-env: &php-env
   ODSIGN_OAUTH_CLIENT_ID: ${ODSIGN_OAUTH_CLIENT_ID:-}
   ODSIGN_OAUTH_CLIENT_SECRET: ${ODSIGN_OAUTH_CLIENT_SECRET:-}
   ODSIGN_EVENTS_SECRET: ${ODSIGN_EVENTS_SECRET:-}
+  # Site externo (rotas /api/v1/public/site*): domínio do site e chave do X-Site-Key; sem a chave, as rotas com chave respondem 503.
+  SITE_URL: ${SITE_URL:-}
+  SITE_API_KEY: ${SITE_API_KEY:-}
   # Ferramentas de desenvolvimento: em branco, ligadas fora de produção (revisões) e só em produção (lista de IPs).
   REVIEWS_ENABLED: ${REVIEWS_ENABLED:-}
   OPERATIONS_REQUIRE_IP_ALLOWLIST: ${OPERATIONS_REQUIRE_IP_ALLOWLIST:-}

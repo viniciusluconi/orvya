@@ -5,7 +5,6 @@ namespace App\Modules\Marketing;
 use App\Core\Database\Db;
 use App\Core\Services\RateLimitService;
 use App\Core\Shared\Origin;
-use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 
 /**
@@ -31,18 +30,19 @@ class SiteHitsService
     }
 
     /**
-     * Soma a visita ou o clique. Devolve se contou (robô, área do app ou excesso do mesmo IP não contam).
+     * Soma a visita ou o clique. Devolve se contou (robô, área do app ou excesso do mesmo IP não contam). O IP e o
+     * navegador são os do visitante: os da requisição em `/public/hits` e os repassados pelo site em `/public/site/hits`.
      *
      * @param  array{kind: string, path: string, button?: string, utm_source?: string, utm_medium?: string, utm_campaign?: string, click?: string, ref?: string}  $hit
      */
-    public function record(Request $req, array $hit, ?Carbon $now = null): bool
+    public function record(string $ip, ?string $userAgent, array $hit, ?Carbon $now = null): bool
     {
-        if (self::isBot($req->userAgent()) || preg_match(self::NOT_SITE, $hit['path']) === 1) {
+        if (self::isBot($userAgent) || preg_match(self::NOT_SITE, $hit['path']) === 1) {
             return false;
         }
         // Limite por IP só em memória (Redis, alguns minutos); acima dele a contagem é ignorada, sem erro para o navegador.
         try {
-            $this->rate->hit('site-hits:ip:'.$req->ip(), 240, 600);
+            $this->rate->hit('site-hits:ip:'.$ip, 240, 600);
         } catch (\Throwable) {
             return false;
         }

@@ -24,7 +24,7 @@ class SiteHitsController extends Controller
     {
         $hit = $this->body(Schemas::hit(), $request);
         try {
-            $this->hits->record($request, $hit);
+            $this->hits->record((string) $request->ip(), $request->userAgent(), $hit);
         } catch (Throwable $e) {
             report($e);
         }
