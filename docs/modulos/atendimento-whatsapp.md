@@ -291,7 +291,7 @@ Depois de ligar, o aviso do primeiro acesso aparece na Área de trabalho para qu
 
 ## Rascunho para a Política de Privacidade (não publicado)
 
-Proposta para `frontend/apps/web/src/pages/public/legal/privacidade.md`. Os trechos do WhatsApp (fase 1) e das mensagens automáticas (fase 3) foram publicados em 13/11/2026, com o 7.2 e o 8 valendo também para os avisos; o da fase 2 (assistente virtual) segue não publicado.
+Proposta para a Política de Privacidade, publicada no site (fora deste repositório desde a saída do site do app). Os trechos do WhatsApp (fase 1) e das mensagens automáticas (fase 3) foram publicados em 13/11/2026, com o 7.2 e o 8 valendo também para os avisos; o da fase 2 (assistente virtual) segue não publicado.
 
 **4.7. Registros técnicos e atendimento** (acrescentar ao fim do parágrafo atual):
 

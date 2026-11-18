@@ -1,11 +1,11 @@
 # Orvya — regras do repositório
 
-SaaS de gestão de escritórios de advocacia, multiescritório. Domínio oficial: **orvya.net** (site na raiz, central de ajuda em `/ajuda`, app em `app.orvya.net/app`, portal em `/portal`, Super Admin em `/superadmin`).
+SaaS de gestão de escritórios de advocacia, multiescritório. Domínio oficial: **orvya.net**. Este repositório é só o app (`app.orvya.net/app`, portal em `/portal`, Super Admin em `/superadmin`); o site e a central de ajuda ficam fora dele, na Hostinger, e usam só a API pública (`docs/modulos/site-externo.md`).
 
 ## Stack e onde fica cada coisa
 
 - `backend/`: Laravel 13, PHP 8.4. Cada módulo em `app/Modules/<M>/` com `routes.php`, controller, service, `Schemas.php` e `<M>Module.php` (lista em `app/Core/Modules.php`). Núcleo compartilhado em `app/Core`.
-- `frontend/`: monorepo pnpm. `apps/web` (React 19 + Vite: o site, a central de ajuda, as ferramentas e o blog gerados no build como HTML em `src/site`, e a SPA do app, do portal e do Super Admin), `packages/ui` (design system), `packages/tokens`, `packages/shared` (schemas e regras também usados no navegador).
+- `frontend/`: monorepo pnpm. `apps/web` (React 19 + Vite: a SPA do app, do portal e do Super Admin; links para o site em `src/lib/siteLinks.ts`), `packages/ui` (design system), `packages/tokens`, `packages/shared` (schemas e regras também usados no navegador).
 - `services/engine` (Node: PDF, DOCX, conectores judiciais), `services/realtime` (SSE), `services/court-browser` (Chromium).
 - `infra/` (Dockerfiles, nginx, Postgres), `scripts/` (ambiente local, portões, agentes do servidor), `docs/` (documentação; o mapa está em `docs/README.md`).
 
