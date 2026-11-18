@@ -11,7 +11,7 @@ use RuntimeException;
 use Tests\TestCase;
 
 /**
- * Revisão de robustez (review/findings/robustez.md): contexto de escritório entre jobs no mesmo processo
+ * Revisão de robustez (review/findings/robustez.md, hoje na tag arquivo/porte-revisao-2026-11-18): contexto de escritório entre jobs no mesmo processo
  * (worker do Horizon) e arredondamento dos schemas de dinheiro.
  */
 class RobustezReviewTest extends TestCase

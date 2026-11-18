@@ -86,7 +86,7 @@ Modelos e "Salvar como modelo", pastas pessoais, contatos do ODSign, mensagem pr
 | `backend-style` (Pint) | sem apontamentos nos arquivos do módulo (os 2 restantes são anteriores: `2026_11_13_200000_phone_verification_sms.php` e `GoogleAuthTest.php`) |
 | vitest: `src/modules/odsign`, `integrations`, `layouts`, `icons.coverage`, `ui.test`, `ux-integrity` | 79 passed (10 arquivos) |
 | vitest `packages/shared/src/nginx-logs.test.ts` | 30 passed |
-| `tsc --noEmit` (apps/web) | sem erros no módulo; resta 1 erro anterior, de trabalho em andamento (`superadmin/pages/tenant/MembersTab.tsx` importa `TenantFormModal`, que não existe) |
+| `tsc --noEmit` (apps/web) | sem erros |
 
 ### Excluir, anular e excluir e restaurar (resultado real, 14/11/2026)
 

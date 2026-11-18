@@ -165,7 +165,7 @@ segue nesta revisão.
 Documentação atualizada: `docs/modulos/acesso.md` (mudanças de funcionamento e a pendência do cadastro por SMS de e-mail
 já convidado), os artigos da central de ajuda `portal-do-cliente/dar-acesso-ao-portal` e
 `configuracoes/seguranca-do-escritorio`, o `README.md` (Testes: recriação do `orvya_test` e a fila no Redis), o
-`docs/modulos/operacao.md` (reenfileiramento de até 1.000 falhas) e o `docs/PROMPT_REVISAO_COMPLETA.md` (ambiente).
+`docs/modulos/operacao.md` (reenfileiramento de até 1.000 falhas) e o `docs/historico/portabilidade/PROMPT_REVISAO_COMPLETA.md` (ambiente).
 
 #### Verificações executadas (15/11/2026)
 

@@ -1,8 +1,0 @@
-# review/rodada-pendencias/suspeitas/ip-probe.sh no demo (curl do host em 127.0.0.1:8088, que chega ao nginx pelo gateway 172.18.0.1)
-# Login com X-Forwarded-For: 127.0.0.1 e, em seguida, 12 logins errados com e-mails distintos e o mesmo cabeçalho.
-A: nginx original, TRUSTED_PROXIES padrão | login=200 | ip na sessão=127.0.0.1 | 12 logins errados: 401 401 401 401 401 401 401 401 401 401 401 401
-B: nginx original, TRUSTED_PROXIES=nginx/32 | login=200 | ip na sessão=172.18.0.1 | 12 logins errados: 401 401 401 401 401 401 401 401 401 429 429 429
-A': de volta ao padrão | login=200 | ip na sessão=127.0.0.1 | 12 logins errados: 401 401 401 401 401 401 401 401 401 401 401 401
-# Em B, o REMOTE_ADDR do FastCGI (172.18.0.1, quem conectou ao nginx) ficou fora das faixas confiáveis: o cabeçalho
-# foi ignorado, apesar de o nginx repassá-lo sem mudança. Isso descarta o defeito do nginx: o encadeamento do FastCGI
-# equivale ao $proxy_add_x_forwarded_for do original. Em A, o gateway é rede privada e confiável: herdado.

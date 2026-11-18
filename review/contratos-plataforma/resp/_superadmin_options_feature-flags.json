@@ -1,2 +1,0 @@
-[{"key":"customerPortal","description":"Portal do cliente"},{"key":"kanban","description":"Gestão kanban"},{"key":"lawsuitSearch","description":"Busca automática de processos (API Buscas)"},{"key":"onboarding","description":"Checklists, coachmarks e dicas de onboarding"},{"key":"publications","description":"Módulo de publicações"},{"key":"whatsapp","description":"Integração WhatsApp (requer provedor)"},{"key":"workflows","description":"Workflows (modelos de atividades)"}]
-HTTP 200

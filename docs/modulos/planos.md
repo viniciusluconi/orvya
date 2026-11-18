@@ -1,6 +1,6 @@
 # Módulo: planos, cupons e assinatura da plataforma
 
-> O submódulo de aquisição (`modules/acquisition/*`, `packages/shared/src/acquisition.ts`) foi portado e depois removido por completo, junto com o painel de consentimento de cookies, por decisão do responsável pelo projeto (migration `2026_11_10_100000_remove_acquisition_tracking`; ver `docs/DOCUMENTO_MESTRE.md`). As linhas abaixo que o citam ficam como histórico da portabilidade.
+> O submódulo de aquisição (`modules/acquisition/*`, `packages/shared/src/acquisition.ts`) foi portado e depois removido por completo, junto com o painel de consentimento de cookies, por decisão do responsável pelo projeto (migration `2026_11_10_100000_remove_acquisition_tracking`; ver `docs/historico/portabilidade/DOCUMENTO_MESTRE.md`). As linhas abaixo que o citam ficam como histórico da portabilidade.
 
 ## Origem e destino
 
@@ -25,17 +25,15 @@
 | `subscription/billing.util.ts` | `BillingUtil.php` |
 | `subscription/subscription.module.ts` | `SubscriptionModule.php` |
 | `packages/shared/src/schemas/subscription.ts` (parte A1) | `app/Modules/Subscription/Schemas.php` |
-| `modules/acquisition/*` | `app/Modules/Acquisition/AcquisitionService.php`, `AcquisitionController.php`, `AcquisitionPrivateController.php`, `AcquisitionAdminController.php`, `Schemas.php`, `routes.php`, `AcquisitionModule.php` (crons `acquisition.deliver`, `acquisition.expire`) |
-| `packages/shared/src/acquisition.ts` | `app/Core/Shared/Acquisition.php` (regras) + `Modules/Acquisition/Schemas.php` (Zod) |
 | `packages/shared/src/planPricing*` | `app/Core/Shared/PlanPricing.php` |
 
 O trabalho parcial anterior (Plans, Coupons, `SubscriptionService`, `BillingUtil`, `TenantLifecycleService`, `Schemas`) foi conferido contra o original e aproveitado. Correções feitas nele: query `flatQuerySchema` vazia chegava como `stdClass` (erro 500 em `GET /superadmin/plans`), e os cálculos de valores devidos passaram a centavos (abaixo).
 
 ## Rotas
 
-79 rotas do inventário (`docs/inventario/rotas.json`): planos 12, cupons 5, assinatura 58, aquisição 4. A conferência de `php artisan orvya:routes` contra o inventário deu **79 iguais, 0 divergências** de método, caminho, `public`, `noTenant`, `allowReadOnly`, `office`, `platform`, `platformAreas` e status. Os 12 jobs e crons do inventário (padrões incluídos) estão registrados.
+75 rotas do inventário (`docs/historico/portabilidade/inventario/rotas.json`, congelado com o porte): planos 12, cupons 5 e assinatura 58; as 4 da aquisição saíram com o módulo em 10/11/2026. A conferência feita no porte de `php artisan orvya:routes` contra o inventário deu, na época, **79 iguais, 0 divergências** de método, caminho, `public`, `noTenant`, `allowReadOnly`, `office`, `platform`, `platformAreas` e status. Os 12 jobs e crons do inventário (padrões incluídos) estão registrados.
 
-O controller de aquisição tem 8 rotas. O inventário lista 4 porque não captura decorators na mesma linha. As outras 4 também foram portadas: `GET /public/acquisition` (`Cache-Control: no-store`), `POST /public/acquisition`, `POST /public/acquisition/stage` (públicas) e `POST /acquisition/complements`.
+O módulo de aquisição (visitante com cookie, pixel e saída de eventos) foi removido em 10/11/2026 (`docs/modulos/descontinuados.md`). A medição de origem planejada em 18/11/2026 é outra coisa: origem lida da URL, sem cookie nem pixel, e conversões enviadas pelo servidor (ver o documento de medição).
 
 ## Critérios de conclusão
 
@@ -55,8 +53,7 @@ O controller de aquisição tem 8 rotas. O inventário lista 4 porque não captu
 | `tests/Feature/SubscriptionIntegrityTest.php` | `subscription-integrity.api.test.ts`, parte de `billing-notification-recovery.api.test.ts` | 19 passed |
 | `tests/Feature/SubscriptionAdminTest.php` | rotas do Super Admin sem caso no original (emissão avulsa, reenvio, vencimento, cancelamento, estorno, agendamento, reativação, régua, conciliação, webhooks, permissões) | 8 passed |
 | `tests/Feature/SubscriptionCardPaymentTest.php` | pagamento da fatura com o cartão digitado no Orvya (sem caso no original): aprovado, recusado, validação, escopo, fatura PIX paga com cartão, resposta inconclusiva, resposta perdida, limite de tentativas e token fora do webhook | 9 passed |
-| `tests/Feature/AcquisitionTest.php` | `acquisition.api.test.ts`, `acquisition.test.ts` | 14 passed |
-| `tests/Feature/SignupTest.php` | (Auth, consome AcquisitionService/BillingUtil/CommercialOffer) | 8 passed |
+| `tests/Feature/SignupTest.php` | (Auth, consome BillingUtil e CommercialOffer) | 8 passed |
 | `tests/Feature/GoogleAuthTest.php` | (Auth) | 25 passed |
 | `tests/Feature/HealthTest.php` | (Health, consome CommercialOffer) | 6 passed, 1 failed (ver pendências) |
 
@@ -113,7 +110,7 @@ Os selos do período ("Anual −50%", "Mensal −20%") comparam com o preço nor
 - **Resultado.** Cartão aprovado entra no mesmo pipeline dos webhooks (`applyRemotePayment`) e ativa o plano na hora; em análise, a tela avisa e o webhook conclui. Recusa volta como 422 `CARD_DECLINED` com a mensagem do Asaas, e a nova tentativa paga a mesma fatura, sem outra contratação. Pix e boleto mostram o QR Code e a linha digitável na própria página, e a assinatura é consultada até a confirmação.
 - **Compatibilidade.** `GET /subscription` devolve `cardInApp: true`. Sem esse campo (frontend publicado antes do backend), a tela mantém o cartão na página segura do Asaas.
 - **Simulado e sandbox.** No modo simulado, `SimulatedAsaasGateway::payWithCreditCard` recusa os cartões de recusa do sandbox (`5184019740373151`, `4916561358240741`) e aprova os demais, gerando a cobrança do ciclo seguinte como "Simular pagamento".
-- A rota nova não faz parte do inventário do original (`docs/inventario/rotas.json`).
+- A rota nova não faz parte do inventário do original (`docs/historico/portabilidade/inventario/rotas.json`).
 
 ## Ambiente das cobranças e simulação (revisão de 16/11/2026)
 

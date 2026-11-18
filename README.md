@@ -1,11 +1,13 @@
-# Orvya (Laravel/PHP)
+# Orvya
 
-Reconstrução do Orvya em Laravel 13 e PHP 8.4, com a mesma interface React, o mesmo banco PostgreSQL (migrations e RLS originais) e os mesmos contratos da API `/api/v1`. Arquitetura, decisões e critérios de equivalência estão no [documento mestre](docs/DOCUMENTO_MESTRE.md); a situação de cada módulo, na [matriz de cobertura](docs/MATRIZ_DE_COBERTURA.md) e em [docs/modulos](docs/modulos/).
+Gestão de escritórios de advocacia, multiescritório: processos e publicações monitorados, agenda de prazos, clientes e atendimentos, documentos, financeiro e cobranças, com portal do cliente e Super Admin. Backend em Laravel 13 e PHP 8.4 (`backend/`), interface em React 19 + Vite (`frontend/`), serviços Node (`services/`), PostgreSQL com RLS por escritório, Redis, MinIO e nginx (`infra/`). Domínio oficial: **orvya.net**.
+
+Regras do repositório para quem desenvolve (e para agentes): [CLAUDE.md](CLAUDE.md). Mapa da documentação: [docs/README.md](docs/README.md). Histórico das versões: [CHANGELOG.md](CHANGELOG.md).
 
 ## Requisitos
 
 - Docker Desktop com Docker Compose v2.
-- Memória do Docker: 4 GB recomendados para todos os serviços (Chromium e Java incluídos). Com 2,35 GB a pilha sobe, mas evite rodar builds e testes ao mesmo tempo.
+- Memória do Docker: 4 GB recomendados para todos os serviços (o Chromium dos conectores judiciais incluído). Com 2,35 GB a pilha sobe, mas evite rodar builds e testes ao mesmo tempo.
 - Portas livres em `127.0.0.1`: 8088 (aplicativo), 18025 (Mailpit) e 19001 (console do MinIO). Todas podem ser alteradas no `.env`.
 
 Não é preciso ter PHP, Composer ou Node instalados: tudo roda em contêineres.
@@ -106,7 +108,7 @@ Como o banco acumula os dados das rodadas entre uma recriação e outra, um test
 - **Rodada interrompida:** quem inicia uma conciliação primeiro encerra a que ficou em andamento e, quando depende da correção automática, volta `billing.reconcile` ao padrão. Uma verificação cancelada no meio do teste não muda a rodada seguinte.
 - **Fila no Redis:** o Redis de teste não é recriado e guarda os registros dos jobs de todas as rodadas (até 14 dias). Quem percorre os jobs não monta a lista inteira (`JobsService::counts` em lotes, `records` com limite), e o teste da contagem grava sob um prefixo próprio (`Revisao/JobsContagemTest`). Antes, a lista passava de 300 MB e o processo do PHPUnit morria no limite de memória, com "Premature end of PHP process" e sem outro erro na saída (15/11/2026).
 
-- **Paridade com o original:** `tests/Feature/ParidadeContratosTest.php` compara os schemas PHP com as respostas dos schemas zod originais e a validação de URL com o parser WHATWG do Node, sem precisar de Node no CI. As fixtures ficam em `tests/Fixtures/zod-parity` e são regeneradas com `python3 scripts/tools/zod-parity/generate.py`.
+- **Paridade com o original (congelada):** `tests/Feature/ParidadeContratosTest.php` compara os schemas PHP com as respostas que os schemas zod do original davam na época do porte (`tests/Fixtures/zod-parity`). O gerador e os artefatos da revisão do porte (`review/`) saíram do produto e ficaram na tag `arquivo/porte-revisao-2026-11-18`.
 - **Relay de tempo real:** `node --test services/realtime/test.mjs`.
 - **Frontend:** o vitest não cabe no limite de memória do `web-dev`. Rode num contêiner descartável, montando também o `infra/` (testes de nginx do `shared`):
 
@@ -114,14 +116,12 @@ Como o banco acumula os dados das rodadas entre uma recriação e outra, um test
 docker run --rm --memory 3g --volumes-from orvya-php-web-dev-1 -v "$PWD/infra:/infra:ro" -w /repo/apps/web node:22-bookworm-slim node_modules/.bin/vitest run --maxWorkers=1
 ```
 
-- **Mesmas verificações do CI e das revisões:** `scripts/checks.sh list` mostra os nomes; no contêiner isolado,
+- **Portões (os mesmos do CI):** `scripts/checks.sh list` mostra os nomes: `backend-style` (Pint), `backend-static` (PHPStan), `backend-tests` (PHPUnit com Postgres e RLS, Redis e MinIO), `frontend-types`, `frontend-lint`, `frontend-tests`, `frontend-build`, `services-tests` e `e2e-types`. No contêiner isolado,
 
 ```bash
 git ls-files -z --cached --others --exclude-standard | tar --null -T - -cf /tmp/repo.tar
 docker compose --profile review run --rm -v /tmp/repo.tar:/tmp/repo.tar:ro review-checks bash /opt/orvya/checks-daemon.sh --once /tmp/repo.tar backend-style backend-tests
 ```
-
-Matriz de cobertura (Docker em execução): `node scripts/tools/coverage.mjs`.
 
 ## Outro servidor
 

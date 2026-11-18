@@ -26,7 +26,7 @@ Porte de `orvya-main/apps/api/src/modules/asaas` (NestJS 11 + Prisma) para `back
 
 Os cinco arquivos deixados pelo agente anterior (`AsaasClient`, `AsaasGateway`, `AsaasUpstreamError`, `RealAsaasGateway`, `SimulatedAsaasGateway`) foram conferidos contra o original e mantidos sem alteração; os testes abaixo os exercitam.
 
-## Rotas (54, conferidas contra `docs/inventario/rotas.json`: mesmos método e caminho, nenhuma sobrando ou faltando)
+## Rotas (54, conferidas contra `docs/historico/portabilidade/inventario/rotas.json`: mesmos método e caminho, nenhuma sobrando ou faltando)
 
 - `AsaasWebhooksController` (`#[PublicRoute]`, `#[SkipCsrf]`, todas 200): `POST webhooks/asaas`, `POST webhooks/asaas/platform`, `POST webhooks/asaas/tenant/{tenantId}`.
 - `TenantAsaasController` (`#[RequireOffice('financial.access')]`, 28): `accounts/{id}/charge-provider` e o sinônimo `accounts/{id}/asaas` (GET, PUT, DELETE 204, `test` 200, `connect` 200, `settings` PUT, `webhook/verify` 200); `entries/{id}/charge` e `bills/{id}/charge` com o sinônimo `asaas-charge` (POST 201, GET, DELETE 204) e `.../charge/simulate-payment` (200). Credenciamento exige administrador do escritório, depois da validação do corpo, como no original.

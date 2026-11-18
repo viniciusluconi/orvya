@@ -1,2 +1,0 @@
-{"status":"UNVERIFIED","message":"Informe e salve a chave da API.","enabled":false,"configured":false,"maskedKey":null,"balance":null,"balanceError":null,"lastTest":null,"lastUsedAt":null,"budget":{"dailyBudgetUsd":1,"monthlyBudgetUsd":20,"enrichmentShare":0.2,"pendingCostUsd":0.003,"lowBalanceUsd":2,"balanceExhaustedAt":null,"lastBalanceUsd":null,"spentTodayUsd":0,"spentMonthUsd":0},"stats":{"solved":0,"failed":0,"rejected":0,"costUsd":0},"period":"7d"}
-HTTP 200

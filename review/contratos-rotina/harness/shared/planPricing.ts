@@ -1,1 +1,0 @@
-export { effectivePlanPromo } from './planPricingRuntime';

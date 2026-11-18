@@ -8,7 +8,7 @@ infraestrutura. Saíram `backend/app/Modules/Ops`, `frontend/apps/web/src/module
 `OPS_AGENT_*`, `OPS_HTTPCHECK_ALLOWED_HOSTS` e `CLI_*`, a página de banco de dados (cadastro, troca e transferência de
 conexões) e a troca da versão do aplicativo por SSH (o cartão "Versão do aplicativo" e o `AppReleaseService`; a
 versão exibida no menu continua lida da configuração `app.version`). As 74 rotas `superadmin/ops` e as do banco de dados constam como removidas em
-`docs/inventario/estados.json`.
+`docs/historico/portabilidade/inventario/estados.json`.
 
 As tabelas do Ops continuam no banco, sem uso pela aplicação (nenhuma migration destrutiva foi criada); a remoção
 delas fica para uma migration explícita, depois de conferido que nenhum ambiente depende dos dados.

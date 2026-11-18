@@ -1,2 +1,0 @@
-<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>REV modelo DOCX para ${Nome_pessoa}</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">Processo: ${Numero_processo} - Valor livre: ${rev_valor} - Escritório: ${Nome_escritório}</w:t></w:r></w:p></w:body></w:document>
