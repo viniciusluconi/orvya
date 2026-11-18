@@ -1,6 +1,6 @@
 import { NavigationCoordinator } from './NavigationCoordinator';
 import { RecoveryBoundary } from '@/components/RecoveryBoundary';
-import { lazy, Suspense, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { createBrowserRouter, Navigate, Outlet, useLocation, type RouteObject } from 'react-router-dom';
 import { Banner, Button, ErrorState, Spinner, useToast } from '@orvya/ui';
 import { errorMessage } from '@/lib/api';
@@ -10,7 +10,8 @@ import { PublicLayout } from '@/layouts/PublicLayout';
 import { AppShell } from '@/layouts/AppShell';
 import { SuperAdminShell } from '@/layouts/SuperAdminShell';
 import { PortalShell } from '@/layouts/PortalShell';
-import { siteNotFoundRoute, siteRoutes } from '@/site/routes';
+import { isSitePath } from '@/site/paths';
+import { siteHref } from '@/site/origins';
 import { QuickAddProvider } from './quickAdd';
 import { routes as workspace } from '@/modules/workspace/routes';
 import { routes as kanban } from '@/modules/kanban/routes';
@@ -41,8 +42,7 @@ import { routes as calculations } from '@/modules/calculations/routes';
 import { routes as reports } from '@/modules/reports/routes';
 
 const LoginPage = lazy(() => import('@/pages/public/LoginPage'));
-const PrivacyPage = lazy(() => import('@/pages/public/legal/LegalPage').then((m) => ({ default: m.PrivacyPage })));
-const TermsPage = lazy(() => import('@/pages/public/legal/LegalPage').then((m) => ({ default: m.TermsPage })));
+const SignOutPage = lazy(() => import('@/pages/SignOutPage'));
 const InstallPage = lazy(() => import('@/pages/public/InstallPage'));
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'));
 const StyleguidePage = lazy(() => import('@/pages/StyleguidePage'));
@@ -58,6 +58,33 @@ const S = ({ children }: { children: ReactNode }) => <Suspense fallback={<Spinne
 
 function RouteError() {
   return <ErrorState title="Não foi possível abrir esta página." description="Recarregue para tentar novamente; o endereço será mantido." actions={<Button size="sm" onClick={() => window.location.reload()}>Recarregar aplicativo</Button>} />;
+}
+
+/**
+ * Página do site (início, planos, recursos, central de ajuda, termos…) aberta de dentro do app: o site é HTML gerado no
+ * build, fora da SPA, então a navegação sai do app (no host do app, para o domínio do site). Se o servidor devolveu a
+ * SPA para o mesmo endereço logo antes (sem o HTML do site), mostra a página não encontrada em vez de recarregar em laço.
+ */
+function SiteRedirect() {
+  const loc = useLocation();
+  const target = siteHref(loc.pathname + loc.search + loc.hash);
+  const [looping] = useState(() => {
+    try {
+      const last = (sessionStorage.getItem('orvya.siteRedirect') ?? '').split('|');
+      sessionStorage.setItem('orvya.siteRedirect', `${target}|${Date.now()}`);
+      return last[0] === target && Date.now() - Number(last[1]) < 10_000;
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => { if (!looping) window.location.replace(target); }, [looping, target]);
+  return looping ? <S><NotFoundPage /></S> : <Spinner className="min-h-svh" />;
+}
+
+/** Endereço fora das áreas do app: página do site (sai da SPA) ou não encontrada. */
+function OutsideApp() {
+  const loc = useLocation();
+  return isSitePath(loc.pathname) ? <SiteRedirect /> : <S><NotFoundPage /></S>;
 }
 
 function RedirectToLogin() {
@@ -134,19 +161,18 @@ const appRoutes: RouteObject[] = [
 ];
 
 export const router = createBrowserRouter([{ element: <NavigationCoordinator />, errorElement: <RecoveryBoundary><RouteError /></RecoveryBoundary>, children: [
-  { path: '/privacidade', element: <S><PrivacyPage /></S> },
-  { path: '/termos', element: <S><TermsPage /></S> },
   { path: '/login', element: <S><LoginPage /></S> },
+  // "Sair" do site: encerra a sessão no host do app e volta para a página do site (`?volta=`).
+  { path: '/sair', element: <S><SignOutPage /></S> },
   { path: '/forgot-password', element: <S><Pw.Forgot /></S> },
   { path: '/reset-password/:token', element: <S><Pw.Reset /></S> },
   { path: '/invite/:token', element: <S><Pw.Invite /></S> },
   { path: '/signup', element: <S><Pw.Signup /></S> },
   { path: '/install', element: <S><InstallPage /></S> },
   { path: '/dev/styleguide', element: <S>{import.meta.env.DEV ? <StyleguidePage /> : <NotFoundPage />}</S> },
-  // Website público e central de ajuda (raiz do domínio, /planos, /recursos, /ajuda…): sem exigir sessão, com o avatar de
-  // quem já entrou no app no cabeçalho. A antiga raiz autenticada redirecionava para a área de cada um; agora o "Acessar
-  // o Orvya" do cabeçalho do site faz esse papel.
-  ...siteRoutes,
+  // O site público e a central de ajuda (raiz, /planos, /recursos, /ajuda, /termos…) são páginas geradas no build
+  // (`src/site`, servidas pelo nginx): uma navegação do app para elas sai da SPA.
+  { path: '/', element: <SiteRedirect /> },
   {
     element: <Authed />,
     children: [
@@ -156,5 +182,5 @@ export const router = createBrowserRouter([{ element: <NavigationCoordinator />,
       { path: '/portal', element: <PortalShell />, children: portal },
     ],
   },
-  siteNotFoundRoute,
+  { path: '*', element: <OutsideApp /> },
 ]}]);
