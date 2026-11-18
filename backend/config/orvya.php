@@ -13,7 +13,7 @@ $production = env('APP_ENV', 'local') === 'production';
 return [
     'node_env' => env('APP_ENV', 'local') === 'production' ? 'production' : (env('APP_ENV') === 'testing' ? 'test' : 'development'),
     'app_url' => rtrim((string) env('APP_URL', 'http://localhost:8088'), '/'),
-    'app_version' => env('APP_VERSION', '1.2.13'),
+    'app_version' => env('APP_VERSION', '1.4.0'),
     'git_sha' => env('GIT_SHA', 'dev'),
     // Pasta compartilhada com os agentes do servidor (troca de versão, nome do host e DNS). No Docker, ./storage/host-bridge.
     'host_bridge_dir' => env('HOST_BRIDGE_DIR') ?: null,

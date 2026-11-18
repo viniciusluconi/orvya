@@ -8,7 +8,7 @@ x-php-env: &php-env
   APP_KEY: ${APP_KEY}
   APP_DEBUG: ${APP_DEBUG:-false}
   APP_URL: ${APP_URL:-http://localhost:8088}
-  APP_VERSION: ${APP_VERSION:-1.2.13}
+  APP_VERSION: ${APP_VERSION:-1.4.0}
   GIT_SHA: ${GIT_SHA:-dev}
   # Log na saída padrão; os erros também vão para a lista de "Últimos erros" do Painel (canal recent, no Redis).
   LOG_CHANNEL: stack
@@ -95,7 +95,7 @@ x-php-env: &php-env
 # app (x-backend); setup, horizon e scheduler usam a mesma imagem (x-backend-run), sem construir de novo nem buscar no
 # Docker Hub.
 x-backend-base: &backend-base
-  image: orvya-php/backend:${APP_VERSION:-1.2.13}
+  image: orvya-php/backend:${APP_VERSION:-1.4.0}
   environment: *php-env
   volumes:
     - database-control:/var/lib/orvya/database
@@ -240,7 +240,7 @@ services:
         VITE_APP_ORIGIN: ${VITE_APP_ORIGIN:-https://app.orvya.net}
         VITE_ADMIN_ORIGIN: ${VITE_ADMIN_ORIGIN:-https://admin.orvya.net}
         SITE_PLANS_URL: ${SITE_PLANS_URL:-}
-    image: orvya-php/web:${APP_VERSION:-1.2.13}
+    image: orvya-php/web:${APP_VERSION:-1.4.0}
     restart: unless-stopped
     depends_on:
       app: { condition: service_healthy }
@@ -260,7 +260,7 @@ services:
     build:
       context: .
       dockerfile: infra/docker/realtime.Dockerfile
-    image: orvya-php/realtime:${APP_VERSION:-1.2.13}
+    image: orvya-php/realtime:${APP_VERSION:-1.4.0}
     restart: unless-stopped
     init: true
     mem_limit: ${REALTIME_MEM_LIMIT:-256m}
@@ -287,7 +287,7 @@ services:
     build:
       context: .
       dockerfile: infra/docker/engine.Dockerfile
-    image: orvya-php/engine:${APP_VERSION:-1.2.13}
+    image: orvya-php/engine:${APP_VERSION:-1.4.0}
     restart: unless-stopped
     init: true
     mem_limit: ${ENGINE_MEM_LIMIT:-900m}
@@ -316,7 +316,7 @@ services:
     build:
       context: .
       dockerfile: infra/docker/court-browser.Dockerfile
-    image: orvya-php/court-browser:${APP_VERSION:-1.2.13}
+    image: orvya-php/court-browser:${APP_VERSION:-1.4.0}
     restart: unless-stopped
     init: true
     environment:
@@ -341,7 +341,7 @@ services:
         COMPOSER_DEV: ${COMPOSER_DEV:-1}
         INSTALL_CLAUDE_CODE: ${INSTALL_CLAUDE_CODE:-1}
         CLAUDE_CODE_VERSION: ${CLAUDE_CODE_VERSION:-stable}
-    image: orvya-php/reviewer:${APP_VERSION:-1.2.13}
+    image: orvya-php/reviewer:${APP_VERSION:-1.4.0}
     restart: unless-stopped
     command: ["php", "artisan", "orvya:reviews-worker"]
     stop_grace_period: 30s
@@ -375,7 +375,7 @@ services:
       context: .
       dockerfile: infra/docker/backend.Dockerfile
       target: checks
-    image: orvya-php/review-checks:${APP_VERSION:-1.2.13}
+    image: orvya-php/review-checks:${APP_VERSION:-1.4.0}
     restart: unless-stopped
     environment:
       APP_KEY: base64:b3J2eWEtY2hlY2tzLW9ubHktYXBwLWtleS0zMmJ5dGU=
@@ -426,7 +426,7 @@ services:
   checks-engine:
     profiles: [review]
     # Mesma imagem do serviço engine, construída só por ele (ver x-backend-base).
-    image: orvya-php/engine:${APP_VERSION:-1.2.13}
+    image: orvya-php/engine:${APP_VERSION:-1.4.0}
     pull_policy: never
     restart: unless-stopped
     init: true

@@ -1,14 +1,14 @@
 # Histórico de versões
 
-## [Não publicada] — alinhamento para a divulgação, 18/11/2026
+## [1.4.0] — 18/11/2026
 
 ### Notas da revisão
 
-Esta versão prepara o Orvya para a divulgação. O número dela é escolhido na publicação, em Super Admin › Painel › Alterar versão. Ao publicar, copie para o formulário as notas e as alterações desta entrada e apague esta entrada no commit do changelog.
+A versão 1.4.0 prepara o Orvya para a divulgação.
 
 Os prazos das publicações passam a contar a partir do primeiro dia útil depois da publicação, como mandam o art. 224 do CPC e o art. 4º da Lei 11.419/2006. A suspensão de 20/12 a 20/01 do art. 220 entra na contagem, ligada por padrão e configurável por escritório. O Orvya passa a registrar a origem de cada escritório, da visita ao primeiro pagamento, sem cookie de rastreamento, sem pixel e sem script de terceiros, e mostra o funil em Super Admin › Aquisição. O site público, a central de ajuda, as ferramentas e o blog passam a sair como páginas geradas no build, com visual próprio, título, descrição, canônica e JSON-LD por página, 404 de verdade, sitemap e noindex fora do domínio do site. Fora da integração, o produto deixa de citar o ODSign.
 
-Tudo o que é novo e externo nasce desligado: a saída de conversões para Google Ads, Meta e Microsoft Ads e a busca pública "Veja seus processos pela OAB". As conversões só ligam com a data de publicação da Política de Privacidade nova, que está em rascunho para o dono e o advogado.
+Tudo o que é novo e externo nasce desligado: a saída de conversões para Google Ads, Meta e Microsoft Ads e a busca pública "Veja seus processos pela OAB". A Política de Privacidade e os Termos de Uso novos, de 18/11/2026, descrevem a medição, as conversões e a integração com o ODSign; as conversões só ligam com a data dessa publicação informada no Super Admin.
 
 Há cinco migrations novas. A `2026_11_22_140000_archive_ops_tables` move as 9 tabelas do Ops para o esquema `arquivo_descontinuado`: faça e confira o backup do banco antes de publicar. Em produção, a área Operação passa a exigir a lista de IPs do Super Admin, e as Revisões por IA e o Git só existem com `REVIEWS_ENABLED=true`. Cadastre os IPs antes de publicar.
 
@@ -48,7 +48,8 @@ Há cinco migrations novas. A `2026_11_22_140000_archive_ops_tables` move as 9 t
 - Variáveis que o código lê e o Compose não repassava, com o `.env.example` completo e a versão padrão atualizada
 - Domínio orvya.net no proxy, no README e nos links de suporte
 - Retirada das frases que ligavam o Orvya ao ODSign no site, na central de ajuda, nos comentários e na documentação, e da cor `odsign-soft`
-- Rascunhos da Política de Privacidade e dos Termos de Uso novos, para revisão do dono e do advogado, sem publicação
+- Política de Privacidade e Termos de Uso na versão 2026-11-18, com o contato contato@orvya.net, a integração com o ODSign, a medição de campanhas, a oposição em Meu perfil › Privacidade e o inventário de cookies e do armazenamento no navegador
+- Botão Copiar único no aplicativo, no Super Admin e no portal, com o mesmo aviso de sucesso e de falha
 - CLAUDE.md, README reescrito, mapa da documentação e documentos do porte em `docs/historico/portabilidade`
 - Remoção da pasta `review/` e das ferramentas de cobertura, inventário e paridade do porte, guardadas na tag `arquivo/porte-revisao-2026-11-18`
 - Arquivamento das 9 tabelas do Ops no esquema `arquivo_descontinuado`, com os segredos cifrados dos agentes apagados
