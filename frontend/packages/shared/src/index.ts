@@ -16,3 +16,4 @@ export * from './court-hearings';
 export * from './planPricing';
 export * from './planFunctions';
 export * from './uploads';
+export * from './origin';
