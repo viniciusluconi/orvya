@@ -4,6 +4,7 @@ namespace App\Modules\Marketing;
 
 use App\Core\Database\Db;
 use App\Modules\Subscription\TrialMessagesService;
+use Illuminate\Database\Connection;
 use Illuminate\Support\Carbon;
 use Throwable;
 
@@ -26,7 +27,7 @@ final class MarketingEvents
             }
         };
         foreach ([Db::app(), Db::admin()] as $connection) {
-            if ($connection->transactionLevel() > 0) {
+            if ($connection instanceof Connection && $connection->transactionLevel() > 0) {
                 $connection->afterCommit($safe);
 
                 return;
