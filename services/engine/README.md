@@ -119,9 +119,10 @@ Erros relevantes do original: 422 `SEARCH_NOT_CONFIGURED`, `SEARCH_INVALID`, `SE
 | Método | Corpo | Resposta |
 | --- | --- | --- |
 | `fetchNew` | `{ context?, search: { id, kind, name, oabNumber, oabUf, scope, states, personKind? }, since? }` | `{ result: RawPublication[] }` |
-| `capture` | `{ context? }` | `{ result: { searches, added, synced, failed }, alerts: [{ userIds, input }] }` |
+| `oabPreview` | `{ oabNumber, uf, since, until, maxPages }` (datas `AAAA-MM-DD`) | `{ result: { publications, matters, complete, pagesRead } }`: só contagens, para a busca pública pela OAB, na prioridade baixa do limitador do DJEN |
 
-`alerts` são as notificações que a captura faria: o Laravel entrega com `AlertsService::notify($a['userIds'], $a['input'])`.
+A captura do DJEN roda pelo cron `searchApi.publications` (`POST /v1/court/jobs/searchApi.publications`, abaixo) e devolve
+`{ result: { searches, added, synced, failed }, alerts: [{ userIds, input }] }`. `alerts` são as notificações que a captura faria: o Laravel entrega com `AlertsService::notify($a['userIds'], $a['input'])`.
 `synced` e `failed` são os ids das pesquisas lidas e das que falharam (pesquisa ocupada por outra captura, `BUSY`, não
 entra em nenhuma): o Laravel grava `PublicationSearch.lastError`/`lastErrorAt` nas que falharam e limpa nas lidas
 (`SearchApiJobs::capturePublications`). A falha não avança `lastSyncAt`, então o período é lido de novo na rodada
@@ -151,7 +152,7 @@ Corpo: `{ context, args: [...] }`, com os parâmetros do método do original, na
 
 ### `POST /v1/court/jobs/<nome>` (crons `searchApi.*`)
 
-Corpo: `{ context?, data? }`. Resposta: `{ result, alerts }` (`alerts` como em `capture`). Quem agenda é o Laravel, no fuso `America/Sao_Paulo`:
+Corpo: `{ context?, data? }`. Resposta: `{ result, alerts }` (`alerts` como na captura do DJEN, acima). Quem agenda é o Laravel, no fuso `America/Sao_Paulo`:
 
 | Job | Cron | Efeito |
 | --- | --- | --- |

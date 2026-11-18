@@ -157,10 +157,6 @@ async function publications(method: string, request: EngineRequest): Promise<unk
     const input = z.object({ context, search: publicationSearch, since: nullableDate }).parse(request.body);
     return inContext(input.context, async () => ({ result: await runtime.publications.fetchNew(input.search, input.since) }));
   }
-  if (method === 'capture') {
-    const input = z.object({ context }).parse(request.body);
-    return inContext(input.context, () => collectAlerts(() => runtime.capture.capture()));
-  }
   if (method === 'oabPreview') {
     // Busca pública pela OAB: só contagens, na fila de baixa prioridade do DJEN.
     const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
