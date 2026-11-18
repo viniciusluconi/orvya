@@ -312,6 +312,8 @@ model Tenant {
   deletionReason     String?
   purgeScheduledAt   DateTime?
   purgedAt           DateTime?
+  logoKey            String?
+  deadlineRecessSuspension Boolean          @default(true)
   memberships        Membership[]
   subscription       Subscription?
   couponRedemptions  CouponRedemption[]

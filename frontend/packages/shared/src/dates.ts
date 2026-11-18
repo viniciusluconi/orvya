@@ -73,3 +73,61 @@ export function countBusinessDays(from: Date, to: Date, holidays: Set<string>): 
   for (let cur = addDays(from, 1); cur <= to; cur = addDays(cur, 1)) if (isBusinessDay(cur, holidays)) count++;
   return count;
 }
+
+/**
+ * Suspensão do curso dos prazos de 20 de dezembro a 20 de janeiro, inclusive (CPC, art. 220; CPP, art. 798-A). Os dias
+ * continuam úteis para a publicação; só não contam no prazo.
+ */
+export function isRecessSuspension(d: Date): boolean {
+  const monthDay = toISODate(d).slice(5);
+  return monthDay >= '12-20' || monthDay <= '01-20';
+}
+
+export interface DeadlineCount {
+  /** Data da publicação: o 1º dia útil seguinte à disponibilização (ou a própria data, com `fromPublication`). */
+  published: Date;
+  /** 1º dia da contagem: o 1º dia útil, fora da suspensão, seguinte à publicação. */
+  start: Date;
+  due: Date;
+  /** A suspensão de 20/12 a 20/01 entrou na contagem. */
+  suspended: boolean;
+}
+
+/**
+ * Prazo de uma intimação pelo Diário de Justiça Eletrônico (o mesmo `Dates::deadline` do backend). A publicação é o 1º
+ * dia útil seguinte à disponibilização e a contagem começa no 1º dia útil seguinte à publicação (Lei 11.419/2006, art.
+ * 4º, §§ 3º e 4º; CPC, art. 224, §§ 2º e 3º). Em dias úteis, só contam os dias úteis; em dias corridos, todos, e o
+ * vencimento em dia sem expediente passa para o 1º dia útil seguinte (CPC, art. 224, § 1º). Com `suspension`, os dias
+ * de 20/12 a 20/01 não contam (CPC, art. 220).
+ */
+export function deadline(
+  date: Date,
+  days: number,
+  holidays: Set<string>,
+  { businessDays = true, suspension = true, fromPublication = false }: { businessDays?: boolean; suspension?: boolean; fromPublication?: boolean } = {},
+): DeadlineCount {
+  const total = Math.max(1, Math.trunc(days));
+  const suspended = (d: Date) => suspension && isRecessSuspension(d);
+  const workable = (d: Date) => isBusinessDay(d, holidays) && !suspended(d);
+  const published = fromPublication ? date : addBusinessDays(date, 1, holidays);
+  let crossed = false;
+  let start = published;
+  do {
+    start = addDays(start, 1);
+    crossed ||= suspended(start);
+  } while (!workable(start));
+  let due = start;
+  for (let remaining = total - 1; remaining > 0; ) {
+    due = addDays(due, 1);
+    if (suspended(due)) {
+      crossed = true;
+      continue;
+    }
+    if (!businessDays || isBusinessDay(due, holidays)) remaining--;
+  }
+  while (!workable(due)) {
+    crossed ||= suspended(due);
+    due = addDays(due, 1);
+  }
+  return { published, start, due, suspended: crossed };
+}

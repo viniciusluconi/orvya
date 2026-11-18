@@ -102,6 +102,59 @@ final class Dates
         return $current;
     }
 
+    /**
+     * Suspensão do curso dos prazos de 20 de dezembro a 20 de janeiro, inclusive (CPC, art. 220; CPP, art. 798-A).
+     * Os dias continuam úteis para a publicação; só não contam no prazo.
+     */
+    public static function isRecessSuspension(Carbon $date): bool
+    {
+        $monthDay = $date->copy()->utc()->format('m-d');
+
+        return $monthDay >= '12-20' || $monthDay <= '01-20';
+    }
+
+    /**
+     * Prazo de uma intimação pelo Diário de Justiça Eletrônico. A publicação é o 1º dia útil seguinte à disponibilização
+     * e a contagem começa no 1º dia útil seguinte à publicação (Lei 11.419/2006, art. 4º, §§ 3º e 4º; CPC, art. 224,
+     * §§ 2º e 3º). Em dias úteis, só contam os dias úteis; em dias corridos, todos, e o vencimento em dia sem expediente
+     * passa para o 1º dia útil seguinte (CPC, art. 224, § 1º). Com $suspension, os dias de 20/12 a 20/01 não contam
+     * (CPC, art. 220). Com $fromPublication, a data recebida já é a da publicação (não a da disponibilização).
+     *
+     * @param  array<string, true>  $holidays
+     * @return array{published: Carbon, start: Carbon, due: Carbon, suspended: bool}
+     */
+    public static function deadline(Carbon $date, int $days, array $holidays, bool $businessDays = true, bool $suspension = true, bool $fromPublication = false): array
+    {
+        $days = max(1, $days);
+        $suspended = static fn (Carbon $d) => $suspension && self::isRecessSuspension($d);
+        $workable = static fn (Carbon $d) => self::isBusinessDay($d, $holidays) && ! $suspended($d);
+        $published = $fromPublication ? $date->copy() : self::addBusinessDays($date, 1, $holidays);
+        $start = $published->copy();
+        $crossed = false;
+        do {
+            $start = self::addDays($start, 1);
+            $crossed = $crossed || $suspended($start);
+        } while (! $workable($start));
+        $due = $start->copy();
+        for ($remaining = $days - 1; $remaining > 0;) {
+            $due = self::addDays($due, 1);
+            if ($suspended($due)) {
+                $crossed = true;
+
+                continue;
+            }
+            if (! $businessDays || self::isBusinessDay($due, $holidays)) {
+                $remaining--;
+            }
+        }
+        while (! $workable($due)) {
+            $crossed = $crossed || $suspended($due);
+            $due = self::addDays($due, 1);
+        }
+
+        return ['published' => $published, 'start' => $start, 'due' => $due, 'suspended' => $crossed];
+    }
+
     /** @param array<string, true> $holidays */
     public static function countBusinessDays(Carbon $from, Carbon $to, array $holidays): int
     {

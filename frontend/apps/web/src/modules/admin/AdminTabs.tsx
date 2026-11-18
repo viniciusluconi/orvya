@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { PageHeader, Tabs } from '@orvya/ui';
 import { usePerms } from '@/lib/auth';
 
-export type AdminTabKey = 'office' | 'teams' | 'access' | 'publications' | 'templates' | 'integrations' | 'security' | 'workflows' | 'tables' | 'plan';
+export type AdminTabKey = 'office' | 'teams' | 'access' | 'publications' | 'templates' | 'integrations' | 'security' | 'workflows' | 'tables' | 'holidays' | 'plan';
 
 /**
  * Abas que ficam em outros módulos: a página do módulo repete o cabeçalho e as abas das configurações.
@@ -29,6 +29,7 @@ export function useAdminTabItems() {
     { key: 'workflows', label: 'Workflows', hidden: !perms.feature('workflows') },
 
     { key: 'tables', label: 'Tabelas' },
+    { key: 'holidays', label: 'Feriados' },
   ];
   return items;
 }

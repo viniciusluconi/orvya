@@ -7,7 +7,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
-  Icon, Button, Card, DescriptionList, Field, FormRow, IconButton, MaskedInput, Modal, MoneyInput, RadioGroup, RepeatableRows, Select, Skeleton, Textarea, TextInput, useConfirm, useToast,
+  Icon, Button, Card, Checkbox, DescriptionList, Field, FormRow, IconButton, MaskedInput, Modal, MoneyInput, RadioGroup, RepeatableRows, Select, Skeleton, Textarea, TextInput, useConfirm, useToast,
 } from '@orvya/ui';
 import { billingSettingsSchema, formatBRL, formatCpfCnpj, officeSchema, onlyDigits, UFS } from '@orvya/shared';
 import type { z } from 'zod';
@@ -29,6 +29,8 @@ interface Office {
   practiceAreas: string[] | null;
   /** Logotipo enviado (${Logo_escritório}). A API anterior à 1.1.4 não envia o campo, e o cartão do logotipo não aparece. */
   hasLogo?: boolean;
+  /** Suspensão de 20/12 a 20/01 (CPC, art. 220) nas sugestões de prazo. Uma API anterior não envia o campo. */
+  deadlineRecessSuspension?: boolean;
 }
 interface Billing {
   nextInvoiceNumber: number;
@@ -167,6 +169,9 @@ export default function OfficeTab() {
               ['CCM', o.ccm],
               ['OAB', o.oabNumber],
               ['Área de atuação', o.practiceAreas?.length ? o.practiceAreas.join(', ') : null],
+              ...(typeof o.deadlineRecessSuspension === 'boolean'
+                ? [['Sugestão de prazos', o.deadlineRecessSuspension ? 'Com a suspensão de 20/12 a 20/01 (CPC, art. 220)' : 'Sem a suspensão de 20/12 a 20/01'] as [string, string]]
+                : []),
             ]}
           />
         )}
@@ -246,6 +251,7 @@ function OfficeModal({ office, onClose }: { office: Office; onClose: () => void 
   const a = office.address ?? {};
   const [addr, setAddr] = useState({ zipCode: a.zipCode ?? '', street: a.street ?? '', number: a.number ?? '', district: a.district ?? '', complement: a.complement ?? '', city: a.city ?? '', state: a.state ?? '', country: a.country ?? 'Brasil' });
   const [areas, setAreas] = useState((office.practiceAreas ?? []).join(', '));
+  const [suspension, setSuspension] = useState(office.deadlineRecessSuspension ?? true);
   const { register, control, handleSubmit, setError, formState, watch } = useForm<OfficeFV>({
     resolver: zodResolver(officeSchema),
     defaultValues: { name: office.name, document: office.document ?? '', oabNumber: office.oabNumber ?? '', ccm: office.ccm ?? '', email: office.email ?? '', phone: office.phone ?? '', website: office.website ?? '' },
@@ -253,7 +259,12 @@ function OfficeModal({ office, onClose }: { office: Office; onClose: () => void 
   const save = useMutation({
     mutationFn: (v: OfficeFV) => {
       const hasAddr = Object.entries(addr).some(([k, x]) => k !== 'country' && x.trim());
-      return api.put('/office', { ...v, address: hasAddr ? { type: 'BUSINESS', ...addr } : null, practiceAreas: areas.split(',').map((x) => x.trim()).filter(Boolean) });
+      return api.put('/office', {
+        ...v,
+        address: hasAddr ? { type: 'BUSINESS', ...addr } : null,
+        practiceAreas: areas.split(',').map((x) => x.trim()).filter(Boolean),
+        ...(typeof office.deadlineRecessSuspension === 'boolean' ? { deadlineRecessSuspension: suspension } : {}),
+      });
     },
     onMutate: () => toast.loading('Salvando dados do escritório…'),
     onSuccess: (_r, _v, id) => {
@@ -265,7 +276,7 @@ function OfficeModal({ office, onClose }: { office: Office; onClose: () => void 
     },
     onError: (e, _v, id) => applyApiErrors(e, setError, toast, id),
   });
-  const editor = useEditorGuard({ values: watch(), addr, areas }, save.isPending);
+  const editor = useEditorGuard({ values: watch(), addr, areas, suspension }, save.isPending);
   const requestClose = () => editor.close(onClose);
   const err = (p: string) => fieldError(formState.errors, p);
   const addrErr = (k: string) => fieldError(formState.errors, `address.${k}`);
@@ -322,6 +333,14 @@ function OfficeModal({ office, onClose }: { office: Office; onClose: () => void 
             <TextInput id="o-areas" value={areas} onChange={(e) => setAreas(e.target.value)} placeholder="Cível, Trabalhista" />
           </Field>
         </FormRow>
+        {typeof office.deadlineRecessSuspension === 'boolean' && (
+          <Field
+            label="Sugestão de prazos das publicações"
+            hint="Desmarque se o escritório atua em ritos que não suspendem os prazos no fim do ano. Feriados locais e do tribunal entram pelos feriados do escritório."
+          >
+            <Checkbox label="Aplicar a suspensão de 20/12 a 20/01 (CPC, art. 220)" checked={suspension} onCheckedChange={(checked) => setSuspension(checked === true)} />
+          </Field>
+        )}
         <h3 style={{ margin: 'var(--space-4) 0 0' }}>Endereço</h3>
         <FormRow cols={3}>
           <Field label="CEP" error={addrErr('zipCode')}>

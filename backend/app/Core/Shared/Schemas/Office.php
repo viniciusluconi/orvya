@@ -62,6 +62,8 @@ class Office
             'website' => Common::optStr(),
             'address' => self::address()->nullable()->optional(),
             'practiceAreas' => Z::array(Z::string()->trim()->min(1))->max(30)->default([]),
+            // Suspensão de 20/12 a 20/01 (CPC, art. 220) nas sugestões de prazo; ausente, fica como está.
+            'deadlineRecessSuspension' => Z::boolean()->optional(),
         ]);
     }
 
