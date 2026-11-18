@@ -234,6 +234,12 @@ services:
     build:
       context: .
       dockerfile: infra/docker/web.Dockerfile
+      # Site público gerado no build: endereços oficiais e, opcional, o catálogo de preços lido da API.
+      args:
+        VITE_SITE_ORIGIN: ${VITE_SITE_ORIGIN:-https://orvya.net}
+        VITE_APP_ORIGIN: ${VITE_APP_ORIGIN:-https://app.orvya.net}
+        VITE_ADMIN_ORIGIN: ${VITE_ADMIN_ORIGIN:-https://admin.orvya.net}
+        SITE_PLANS_URL: ${SITE_PLANS_URL:-}
     image: orvya-php/web:${APP_VERSION:-1.2.13}
     restart: unless-stopped
     depends_on:
