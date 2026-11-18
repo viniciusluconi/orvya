@@ -5,7 +5,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import { ArrowRight, LogIn } from '@orvya/ui/icons';
-import { email as emailSchema, googleSignupDetailsSchema, mobilePhoneSchema, signupDetailsSchema } from '@orvya/shared';
+import { email as emailSchema, googleSignupDetailsSchema, hasOrigin, mobilePhoneSchema, signupDetailsSchema } from '@orvya/shared';
 import { Banner, Button, Field, MaskedInput, masks, PasswordInput, Spinner, TextInput } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { api, ApiError, errorMessage } from '@/lib/api';
@@ -18,6 +18,8 @@ import { accountStyles as a, AccountPage, OrSeparator, StepCount } from './Accou
 import { CodeAside, DetailsAside, SignupStage } from './SignupScene';
 import { CodeInput, readSignupChallenge, saveSignupChallenge, type SignupChallenge } from './SignupSteps';
 import { trialLine, usePublicSettings, type PublicSettings } from './publicSettings';
+import { EMPTY_HOW_HEARD, HowHeardField, howHeardAttribution, type HowHeardValue } from './HowHeard';
+import { captureOrigin, currentOrigin } from '@/lib/origin';
 
 /** Celular da própria pessoa (cadastro e correção): teclado de telefone, preenchimento automático e o exemplo com DDD. */
 const ownPhone = { type: 'tel', autoComplete: 'tel-national', placeholder: '(45) 99999-9999' } as const;
@@ -37,6 +39,8 @@ const signInAside = <>Já tem uma conta? <Link to="/login">Entrar</Link></>;
  * Pelo Google, o e-mail já vem confirmado e o cadastro começa na etapa de dados.
  */
 export function SignupPage() {
+  // Origem do acesso (UTM, clique de anúncio, convênio): lida da URL na chegada e enviada no cadastro.
+  captureOrigin();
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const pub = usePublicSettings();
@@ -155,6 +159,8 @@ function DetailsStep({ email, initial, smsEnabled, offer, onBack, onPending, onE
 }) {
   const lock = useRef(false);
   const [failure, setFailure] = useState('');
+  const [howHeard, setHowHeard] = useState<HowHeardValue>(EMPTY_HOW_HEARD);
+  const [howHeardError, setHowHeardError] = useState('');
   const { register, control, handleSubmit, formState, setError, getValues } = useForm<z.input<typeof detailsSchema>, unknown, z.output<typeof detailsSchema>>({
     resolver: zodResolver(detailsSchema), defaultValues: { name: initial.name, phone: initial.phone, password: '' },
   });
@@ -172,7 +178,10 @@ function DetailsStep({ email, initial, smsEnabled, offer, onBack, onPending, onE
         void handleSubmit(async (values) => {
           setFailure('');
           try {
-            const pending = await api.post<SignupChallenge>('/auth/signup', { ...values, email });
+            if (howHeard.source === 'OTHER' && howHeard.other.trim().length < 2) { setHowHeardError('Conte como conheceu o Orvya.'); return; }
+            setHowHeardError('');
+            const origin = currentOrigin();
+            const pending = await api.post<SignupChallenge>('/auth/signup', { ...values, email, attribution: howHeardAttribution(howHeard), ...(hasOrigin(origin) ? { origin } : {}) });
             onPending(pending, { name: values.name, phone: values.phone });
           } catch (error) {
             const rejected = error instanceof ApiError && error.code === 'VALIDATION_ERROR' ? error.fieldErrors.email : undefined;
@@ -192,6 +201,7 @@ function DetailsStep({ email, initial, smsEnabled, offer, onBack, onPending, onE
         <Field htmlFor="password" label="Crie uma senha" required hint="Mínimo de 6 caracteres." error={formState.errors.password?.message}>
           <PasswordInput id="password" autoComplete="new-password" disabled={formState.isSubmitting} {...register('password')} />
         </Field>
+        <HowHeardField value={howHeard} onChange={(value) => { setHowHeard(value); setHowHeardError(''); }} disabled={formState.isSubmitting} error={howHeardError} />
         {failure && <Banner tone="danger">{failure}</Banner>}
         <Button type="submit" size="lg" block loading={formState.isSubmitting} iconRight={<ArrowRight />}>Próximo</Button>
       </form>
@@ -294,6 +304,8 @@ function GoogleDetailsStep({ notice, smsEnabled, offer, onPending, onRestart }: 
   const refresh = useRefreshMe();
   const navigate = useNavigate();
   const [failure, setFailure] = useState('');
+  const [howHeard, setHowHeard] = useState<HowHeardValue>(EMPTY_HOW_HEARD);
+  const [howHeardError, setHowHeardError] = useState('');
   const { register, control, handleSubmit, formState, setValue, setError } = useForm<z.input<typeof googleSignupDetailsSchema>, unknown, z.output<typeof googleSignupDetailsSchema>>({
     resolver: zodResolver(googleSignupDetailsSchema), defaultValues: { name: '', phone: '' },
   });
@@ -321,7 +333,11 @@ function GoogleDetailsStep({ notice, smsEnabled, offer, onPending, onRestart }: 
         void handleSubmit(async (values) => {
           setFailure('');
           try {
-            const result = await api.post<{ redirectTo: string } | SignupChallenge>('/auth/google/signup', values);
+            if (howHeard.source === 'OTHER' && howHeard.other.trim().length < 2) { setHowHeardError('Conte como conheceu o Orvya.'); return; }
+            setHowHeardError('');
+            // A origem guardada no servidor na ida ao Google vale mais; esta cobre o popup e o One Tap.
+            const origin = currentOrigin();
+            const result = await api.post<{ redirectTo: string } | SignupChallenge>('/auth/google/signup', { ...values, attribution: howHeardAttribution(howHeard), ...(hasOrigin(origin) ? { origin } : {}) });
             if ('token' in result) { onPending(result, values.name); return; }
             await refresh(); navigate(result.redirectTo, { replace: true });
           } catch (error) { applyApiErrors(error, setError, { error: setFailure }); }
@@ -335,6 +351,7 @@ function GoogleDetailsStep({ notice, smsEnabled, offer, onPending, onRestart }: 
             <MaskedInput id="phone" mask="phone" {...ownPhone} ref={field.ref} name={field.name} onBlur={field.onBlur} value={field.value ?? ''} disabled={formState.isSubmitting} onChange={field.onChange} />
           </Field>
         )} />
+        <HowHeardField value={howHeard} onChange={(value) => { setHowHeard(value); setHowHeardError(''); }} disabled={formState.isSubmitting} error={howHeardError} />
         {failure && <Banner tone="danger">{failure}</Banner>}
         <Button type="submit" size="lg" block loading={formState.isSubmitting} iconRight={smsEnabled ? <ArrowRight /> : undefined}>{smsEnabled ? 'Próximo' : 'Criar conta e acessar'}</Button>
       </form>

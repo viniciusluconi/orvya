@@ -1,6 +1,7 @@
 import type { JSX } from 'react';
 import { Building2Icon, FileCheck, HistoryIcon, LayoutDashboardIcon, LayersIcon, PlugIcon, ReceiptTextIcon, SettingsIcon, ShieldCheckIcon, SlidersHorizontalIcon, SupportAgentIcon } from '@orvya/ui/icons';
 import { hasPlatformArea, hasPlatformPermission, platformAreasForPage, type PlatformAccess, type PlatformArea, type PlatformPermission } from '@orvya/shared';
+import { Icon } from '@orvya/ui';
 
 /**
  * Menu do painel: fonte única do menu lateral e da busca por páginas do cabeçalho. As áreas exigidas por página
@@ -26,6 +27,7 @@ const SA = '/superadmin';
 export const ADMIN_NAV: AdminNavItem[] = [
   { to: SA, label: 'Painel', icon: <LayoutDashboardIcon />, end: true, keywords: 'início visão geral serviços sistema versão erros servidor' },
   { to: `${SA}/accounts`, label: 'Contas e usuários', icon: <Building2Icon />, keywords: 'escritórios clientes contas usuários pessoas sessões membros exportações limites uso teste grátis estender renovar' },
+  { to: `${SA}/acquisition`, label: 'Aquisição', icon: <Icon name="analytics" />, keywords: 'origem campanha anúncio utm google ads meta microsoft funil conversão cadastro custo por cliente gasto marketing' },
   { to: `${SA}/support`, label: 'Atendimento', icon: <SupportAgentIcon />, feature: 'support', keywords: 'suporte whatsapp conversas mensagens chat ajuda respostas rápidas modelos' },
   { to: `${SA}/plans`, label: 'Planos', icon: <LayersIcon />, keywords: 'preços ciclos cupons descontos adicionais limites promoções funções recursos incluídos' },
   { to: `${SA}/billing`, label: 'Cobranças', icon: <ReceiptTextIcon />, keywords: 'faturas boletos pix assinaturas inadimplência conciliação conferência webhooks notificações de pagamento regras multa juros resultados receita' },

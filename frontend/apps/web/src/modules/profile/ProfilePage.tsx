@@ -4,7 +4,7 @@ import { useDraftGuard } from '@orvya/ui';
 import { copyText } from '@/lib/clipboard';
 import { ErrorCard } from '@/components/ErrorCard';
 import type { z } from 'zod';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { RemoteUpdateNotice } from '@/components/RemoteUpdateNotice';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -28,15 +28,17 @@ import { PhoneModal } from './PhoneModal';
 import { describeUserAgent } from './ua';
 import { WhatsAppConsentCard } from './WhatsAppConsent';
 
-type TabKey = 'identification' | 'notifications' | 'calendar' | 'security';
+type TabKey = 'identification' | 'notifications' | 'calendar' | 'security' | 'privacy';
 const TABS: { key: TabKey; label: string }[] = [
   { key: 'identification', label: 'Identificação' },
   { key: 'notifications', label: 'Notificações' },
   { key: 'calendar', label: 'Agenda' },
   { key: 'security', label: 'Segurança' },
+  { key: 'privacy', label: 'Privacidade' },
 ];
+const PrivacyTab = lazy(() => import('./PrivacyTab'));
 
-/** Meu perfil (doc 01 §3.20): Identificação | Notificações | Agenda | Segurança. */
+/** Meu perfil (doc 01 §3.20): Identificação | Notificações | Agenda | Segurança | Privacidade. */
 export default function ProfilePage() {
   const { tab = 'identification' } = useParams();
   if (!TABS.some((t) => t.key === tab)) return <Navigate to="/app/profile/identification" replace />;
@@ -49,6 +51,7 @@ export default function ProfilePage() {
         {tab === 'notifications' && <NotificationsTab />}
         {tab === 'calendar' && <CalendarTab />}
         {tab === 'security' && <SecurityTab />}
+        {tab === 'privacy' && <Suspense fallback={<Skeleton count={2} />}><PrivacyTab /></Suspense>}
       </div>
     </>
   );

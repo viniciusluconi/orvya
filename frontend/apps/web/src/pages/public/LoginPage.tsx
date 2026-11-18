@@ -11,6 +11,7 @@ import { GoogleErrorBanner } from '@/components/GoogleSignIn';
 import { GoogleIdentityButton } from '@/components/GoogleIdentityButton';
 import { OrSeparator } from './AccountLayout';
 import { navigationEmail, usePublicSettings } from './publicSettings';
+import { captureOrigin } from '@/lib/origin';
 
 /** Mesmo contrato de destino interno de google-auth.service.ts; as rotas verificam o acesso. */
 function loginTarget(next: string | null, fallback: string) {
@@ -24,6 +25,8 @@ function loginTarget(next: string | null, fallback: string) {
  * celular confirmado da conta do e-mail digitado) e o Google. O link de acesso por e-mail deixou de ser enviado.
  */
 export default function LoginPage() {
+  // Quem chega pelo Entrar de um anúncio e cria a conta pelo Google leva a origem (lib/origin).
+  captureOrigin();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const refresh = useRefreshMe();

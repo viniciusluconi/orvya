@@ -13,8 +13,8 @@ const item = (label: string) => ADMIN_NAV.find((entry) => entry.label === label)
 const combinations = PLATFORM_AREAS.reduce<PlatformArea[][]>((all, area) => [...all, ...all.map((set) => [...set, area])], [[]]);
 
 describe('menu do Super Admin', () => {
-  it('tem os onze destinos do painel, na ordem combinada', () => {
-    expect(ADMIN_NAV.map((entry) => entry.label)).toEqual(['Painel', 'Contas e usuários', 'Atendimento', 'Planos', 'Cobranças', 'Funcionalidades', 'Integrações', 'Revisões por IA', 'Equipe Superadmin', 'Atividades', 'Configurações']);
+  it('tem os doze destinos do painel, na ordem combinada', () => {
+    expect(ADMIN_NAV.map((entry) => entry.label)).toEqual(['Painel', 'Contas e usuários', 'Aquisição', 'Atendimento', 'Planos', 'Cobranças', 'Funcionalidades', 'Integrações', 'Revisões por IA', 'Equipe Superadmin', 'Atividades', 'Configurações']);
     expect(new Set(ADMIN_NAV.map((entry) => entry.to)).size).toBe(ADMIN_NAV.length);
   });
 
@@ -23,7 +23,7 @@ describe('menu do Super Admin', () => {
   });
 
   it('mostra a cada área só as páginas dela', () => {
-    expect(labels(user(['CLIENTS']))).toEqual(['Painel', 'Contas e usuários', 'Atendimento', 'Equipe Superadmin']);
+    expect(labels(user(['CLIENTS']))).toEqual(['Painel', 'Contas e usuários', 'Aquisição', 'Atendimento', 'Equipe Superadmin']);
     expect(labels(user(['BILLING']))).toEqual(['Painel', 'Planos', 'Cobranças']);
     expect(labels(user(['PLATFORM']))).toEqual(['Painel', 'Integrações', 'Atividades', 'Configurações']);
     expect(labels(user(['OPERATIONS']))).toEqual(['Painel', 'Funcionalidades', 'Integrações', 'Revisões por IA', 'Configurações']);
@@ -36,7 +36,7 @@ describe('menu do Super Admin', () => {
   });
 
   it('o suporte vê as mesmas páginas das áreas liberadas, inclusive o Atendimento', () => {
-    expect(labels(user(['CLIENTS'], { platformRole: 'SUPPORT' }))).toEqual(['Painel', 'Contas e usuários', 'Atendimento', 'Equipe Superadmin']);
+    expect(labels(user(['CLIENTS'], { platformRole: 'SUPPORT' }))).toEqual(['Painel', 'Contas e usuários', 'Aquisição', 'Atendimento', 'Equipe Superadmin']);
   });
 
   it('o Atendimento só aparece com a chave do servidor (o painel é servido antes de a API nova entrar no ar)', () => {

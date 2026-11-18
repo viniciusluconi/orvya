@@ -25,6 +25,7 @@ describe('permissões por área do Super Admin', () => {
     // Os ajustes e a exclusão a pedido do titular continuam pedindo escrita.
     expect(hasPlatformPermission('SUPPORT', 'platform.write', clients)).toBe(false);
     expect(platformAreasForPage('/superadmin/support')).toEqual(['CLIENTS']);
+    expect(platformAreasForPage('/superadmin/acquisition')).toEqual(['CLIENTS']);
     expect(platformAreasForPage('/superadmin/integrations/whatsapp')).toEqual(['PLATFORM']);
   });
 

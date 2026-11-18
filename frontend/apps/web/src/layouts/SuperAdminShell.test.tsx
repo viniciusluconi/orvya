@@ -43,7 +43,7 @@ function renderShell(path = '/superadmin') {
 }
 
 const menu = () => within(screen.getByRole('navigation', { name: 'Menu do Super Admin' }));
-const DESTINATIONS = ['Painel', 'Contas e usuários', 'Planos', 'Cobranças', 'Funcionalidades', 'Integrações', 'Revisões por IA', 'Equipe Superadmin', 'Atividades', 'Configurações'];
+const DESTINATIONS = ['Painel', 'Contas e usuários', 'Aquisição', 'Planos', 'Cobranças', 'Funcionalidades', 'Integrações', 'Revisões por IA', 'Equipe Superadmin', 'Atividades', 'Configurações'];
 const REMOVED = ['Saúde do sistema', 'Servidores', 'Docker', 'Terminal de comandos', 'Banco de dados', 'Alertas', 'Suporte por IA'];
 
 describe('menu do Super Admin', () => {
@@ -52,7 +52,7 @@ describe('menu do Super Admin', () => {
     renderShell();
     const nav = menu();
     for (const name of ['Painel', 'Planos', 'Cobranças']) expect(nav.getByRole('link', { name }), name).toBeTruthy();
-    for (const name of ['Contas e usuários', 'Funcionalidades', 'Integrações', 'Revisões por IA', 'Equipe Superadmin', 'Atividades', 'Configurações', ...REMOVED]) expect(nav.queryByRole('link', { name }), name).toBeNull();
+    for (const name of ['Contas e usuários', 'Aquisição', 'Funcionalidades', 'Integrações', 'Revisões por IA', 'Equipe Superadmin', 'Atividades', 'Configurações', ...REMOVED]) expect(nav.queryByRole('link', { name }), name).toBeNull();
   });
 
   it('padrão mantém o menu completo mesmo com uma lista de áreas inconsistente', () => {

@@ -4,6 +4,7 @@ import { Banner } from '@orvya/ui';
 import { Button } from '@orvya/ui/shadcn/button';
 import { cn } from '@orvya/ui/lib/utils';
 import './GoogleSignIn.css';
+import { currentOrigin } from '@/lib/origin';
 
 /** Mensagens dos códigos `?erroGoogle=` devolvidos por `/auth/google/callback`. */
 const GOOGLE_ERRORS: Record<string, string> = {
@@ -49,6 +50,8 @@ export function GoogleButton({ purpose = 'LOGIN', label = 'Fazer login com o Goo
   if (next) q.set('next', next);
   if (remember) q.set('remember', '1');
   if (invite) q.set('invite', invite);
+  // Origem do acesso: o servidor a guarda antes de ir ao Google, para o cadastro que voltar de lá.
+  if (purpose !== 'INVITE') for (const [key, value] of Object.entries(currentOrigin())) if (value && !q.has(key)) q.set(key, value);
   const content = busy ? 'Redirecionando…' : label;
   const linkProps = {
     href: disabled ? undefined : `/api/v1/auth/google/start?${q}`,

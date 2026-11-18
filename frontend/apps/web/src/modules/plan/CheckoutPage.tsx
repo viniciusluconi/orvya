@@ -28,6 +28,7 @@ import {
   couponCode,
   formatBRL,
   formatCpfCnpj,
+  hasOrigin,
   INVOICE_OPEN,
   onlyDigits,
   planBillingType,
@@ -51,6 +52,7 @@ import { CheckoutCoupon } from './components/CheckoutCoupon';
 import { BoletoPanel, InvoicePaymentPanel, PixPanel } from './components/InvoicePayment';
 import { BoletoGlyph, PixLogo } from './components/PaymentBrands';
 import { PaymentMethods } from './components/PaymentMethods';
+import { captureOrigin, currentOrigin } from '@/lib/origin';
 
 /*
  * Checkout do plano numa página só: dados de cobrança, forma de pagamento e resumo do pedido. Cartão, Pix e boleto são
@@ -101,6 +103,7 @@ function CheckoutHeader({ cycle }: { cycle: Cycle }) {
 }
 
 export default function CheckoutPage() {
+  captureOrigin();
   const [params] = useSearchParams();
   const canManage = usePerms().can('plan.manage');
   const plans = usePlans();
@@ -355,7 +358,9 @@ function Checkout({
     });
     if (!parsed.success) return null;
     try {
-      const result = await api.post<CheckoutResult>('/subscription/checkout', parsed.data);
+      // Origem do link que trouxe ao checkout (e-mail, WhatsApp, anúncio): atribui a compra à campanha.
+      const origin = currentOrigin();
+      const result = await api.post<CheckoutResult>('/subscription/checkout', { ...parsed.data, ...(hasOrigin(origin) ? { origin } : {}) });
       setCreated(result);
       void qc.invalidateQueries({ queryKey: ['subscription'], exact: true });
       void qc.invalidateQueries({ queryKey: ['subscription', 'invoices'] });

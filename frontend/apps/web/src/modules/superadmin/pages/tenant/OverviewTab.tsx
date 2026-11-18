@@ -6,6 +6,7 @@ import { useEditorGuard } from '@/lib/useEditorGuard';
 import { api, errorMessage } from '@/lib/api';
 import { useSaPerms } from '../../ui';
 import type { TenantDetail } from '../../components/TenantActionModal';
+import { OriginCard } from './OriginCard';
 
 /**
  * Cadastro do escritório: dados (com o editar) e as observações internas. Uso e limites ficam em Plano e limites, a
@@ -59,6 +60,7 @@ export function OverviewTab({ t, onEdit }: { t: TenantDetail; onEdit: () => void
         </Card>
       </div>
       <div className="stack">
+        {perms.canClients && <OriginCard tenantId={t.id} />}
         <Card title="Observações internas">
           <Textarea aria-label="Observações internas" rows={5} value={notes} onChange={(e) => setNotes(e.target.value)} disabled={!perms.canWrite} maxLength={2000} />
           {perms.canWrite && (
