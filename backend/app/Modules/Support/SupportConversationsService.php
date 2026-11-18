@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * Núcleo do atendimento, sem canal (porte de `WhatsAppChat` do ODSign): conversas, quem atende, ciclo do atendimento,
+ * Núcleo do atendimento, independente do canal: conversas, quem atende, ciclo do atendimento,
  * envio pela equipe e arquivos.
  *
  * - Quem atende (`mode`): AI (a IA ou, com ela desligada, as respostas automáticas) ou HUMAN (equipe; sem ninguém

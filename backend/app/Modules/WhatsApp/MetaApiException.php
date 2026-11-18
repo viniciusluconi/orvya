@@ -5,7 +5,7 @@ namespace App\Modules\WhatsApp;
 use RuntimeException;
 
 /**
- * Erro da Graph API da Meta (porte do ODSign). getMessage() é a mensagem para a equipe do Super Admin (com o código da
+ * Erro da Graph API da Meta. getMessage() é a mensagem para a equipe do Super Admin (com o código da
  * Meta, sem token nem segredo); publicMessage() é a versão para quem é atendido, sem detalhes técnicos.
  */
 class MetaApiException extends RuntimeException

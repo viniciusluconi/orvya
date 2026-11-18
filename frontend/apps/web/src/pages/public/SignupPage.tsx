@@ -31,7 +31,7 @@ const existingAccount = (message: string) => message.startsWith('Este e-mail já
 const signInAside = <>Já tem uma conta? <Link to="/login">Entrar</Link></>;
 
 /**
- * Cadastro público em três etapas, na sequência do teste grátis do odsign: 1/3 e-mail numa página limpa; 2/3 dados e
+ * Cadastro público em três etapas: 1/3 e-mail numa página limpa; 2/3 dados e
  * 3/3 código num cartão sobre o Orvya desfocado. O escritório só é criado depois do código certo (SMS com o SMS+ ligado;
  * senão, e-mail). O e-mail de uma conta existente leva ao "Bem-vindo(a) de volta!", com o login e a recuperação de senha.
  * Pelo Google, o e-mail já vem confirmado e o cadastro começa na etapa de dados.

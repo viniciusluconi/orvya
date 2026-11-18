@@ -7,7 +7,7 @@ use App\Modules\Support\Outreach\OutreachJourneys;
 
 /**
  * Monta o corpo de criação e edição de modelo (POST /{waba}/message_templates e POST /{template-id}) a partir do
- * formulário do painel (porte do ODSign).
+ * formulário do painel.
  *
  * - Utilidade e Marketing: cabeçalho de texto opcional (até 1 variável), corpo (até 20 variáveis), rodapé opcional e
  *   até 3 botões (resposta rápida, link fixo em https e, só no Marketing, um Copiar código com o cupom). No editor as

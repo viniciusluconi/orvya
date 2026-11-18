@@ -6,8 +6,8 @@ import { cn } from '@orvya/ui/lib/utils';
 import { PublicVersion } from '@/layouts/PublicLayout';
 
 /**
- * Página limpa das sequências de conta (cadastro e recuperação de senha) e dos documentos legais, no padrão do teste
- * grátis do odsign: logo e atalho para entrar no topo e o conteúdo numa coluna central (`wide`: 720 px, para leitura).
+ * Página limpa das sequências de conta (cadastro e recuperação de senha) e dos documentos legais: logo e atalho para
+ * entrar no topo e o conteúdo numa coluna central (`wide`: 720 px, para leitura).
  * As etapas de dados e de código do cadastro aparecem num cartão sobre o app desfocado (`SignupStage`).
  */
 export function AccountPage({ aside, children, version, wide }: { aside?: ReactNode; children: ReactNode; version?: boolean; wide?: boolean }) {

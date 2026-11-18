@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { applyFilter, as, deleteTenant, pageTab, PW, U, uid } from './30-helpers';
 
-// Super Admin reformulado (painel do OdSign como referência): menu, abas e filtros na URL, gavetas com foco e Escape,
+// Super Admin reformulado: menu, abas e filtros na URL, gavetas com foco e Escape,
 // detalhe do escritório, permissões por área, acesso para atendimento, redirecionamentos das telas antigas e recursos
 // removidos. Não chama serviços pagos: sem Anthropic configurada, a área de revisões mostra os pré-requisitos.
 test.describe.configure({ mode: 'serial' });

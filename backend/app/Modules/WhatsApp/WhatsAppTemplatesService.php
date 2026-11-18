@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * Modelos de mensagem da conta WhatsApp Business (porte do ODSign): sincronização com a Meta (de hora em hora e pelos
+ * Modelos de mensagem da conta WhatsApp Business: sincronização com a Meta (de hora em hora e pelos
  * eventos do webhook), criação, edição, duplicação, exclusão (na Meta, sem desfazer) e os modelos recomendados: os do
  * atendimento e os de campanha (a equipe envia) e os das mensagens automáticas (Super Admin › Atendimento › Mensagens
  * automáticas). Os

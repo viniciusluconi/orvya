@@ -1,10 +1,10 @@
 # Atendimento pelo WhatsApp (Super Admin › Atendimento)
 
-Suporte do Orvya pelo número de WhatsApp da plataforma (Meta Cloud API), respondido no Super Admin › **Atendimento**, com o WhatsApp em Integrações. Não confundir com os Atendimentos (`consultations`) dos escritórios, nem com o WhatsApp por escritório, que continua fora ([descontinuados](descontinuados.md)). O desenho segue a proposta do ODSign (`docs/estrategia-suporte-ia.md`, seção 6.10): um núcleo sem canal (`Modules/Support`: conversas, contatos, linha do tempo, quem atende, ciclo do atendimento, avisos à equipe) e um módulo por canal (`Modules/WhatsApp`: entrega, formato, janela, modelos, webhook). Site e app entram depois como outros canais do mesmo núcleo.
+Suporte do Orvya pelo número de WhatsApp da plataforma (Meta Cloud API), respondido no Super Admin › **Atendimento**, com o WhatsApp em Integrações. Não confundir com os Atendimentos (`consultations`) dos escritórios, nem com o WhatsApp por escritório, que continua fora ([descontinuados](descontinuados.md)). O desenho separa um núcleo sem canal (`Modules/Support`: conversas, contatos, linha do tempo, quem atende, ciclo do atendimento, avisos à equipe) e um módulo por canal (`Modules/WhatsApp`: entrega, formato, janela, modelos, webhook). Site e app entram depois como outros canais do mesmo núcleo.
 
 Fase 1: respostas automáticas e a equipe. Fase 2: o assistente de IA (Anthropic), na seção [Assistente de IA](#assistente-de-ia-fase-2), desligado por padrão. Fase 3: as mensagens automáticas (boas-vindas, avisos da conta e da assinatura, cobrança e marketing), na seção [Mensagens automáticas](#mensagens-automáticas-fase-3), também desligadas por padrão.
 
-Fonte das regras da Meta: `docs/integracoes/whatsapp.md` do ODSign (regras aprendidas em produção) e a documentação da Meta (Cloud API, webhooks e overrides, BSUID e changelog), conferidas em 11/2026.
+Fonte das regras da Meta: a documentação da Meta (Cloud API, webhooks e overrides, BSUID e changelog), conferida em 11/2026, e o que foi aprendido em produção, registrado nesta página.
 
 ## Arquivos
 

@@ -159,7 +159,7 @@ export function SuperAdminShell() {
     document.documentElement.dataset.shell = 'superadmin';
     return () => { delete document.documentElement.dataset.shell; };
   }, []);
-  // Criação e edição abrem em gavetas à direita: os avisos ficam no canto inferior esquerdo (como no OdSign), sem cobrir
+  // Criação e edição abrem em gavetas à direita: os avisos ficam no canto inferior esquerdo, sem cobrir
   // o rodapé da gaveta com o botão principal.
   useToastPosition('bottom-left');
   return <ShellProvider headerHeight="var(--size-sa-header-h)" sidebarWidth="var(--size-sa-sidebar-w)"><SuperAdminContent /></ShellProvider>;
