@@ -14,7 +14,7 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM orvya_app
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO orvya_admin;
 -- tabelas de plataforma: o papel de runtime do escritório só lê o necessário
 REVOKE INSERT, UPDATE, DELETE ON "Plan", "PlanPrice", "PlanAddon", "FeatureFlag", "GlobalSetting", "Court", "EconomicIndexValue", "InstallationState" FROM orvya_app;
-REVOKE ALL ON "Server", "ServerMetric", "OpsOperation", "OpsAlertRule", "OpsAlertEvent", "OpsHttpCheck", "OpsHttpCheckResult", "OpsStack", "ReconciliationRun", "ReconciliationItem", "PlatformMetricSnapshot", "WebhookEvent" FROM orvya_app;
+REVOKE ALL ON "ReconciliationRun", "ReconciliationItem", "PlatformMetricSnapshot", "WebhookEvent" FROM orvya_app;
 -- Identidade, autenticação, auditoria e cobrança de plataforma usam caminhos administrativos
 -- autorizados. Não são dados globais públicos e não devem ser acessíveis pelo pool de escritório.
 REVOKE ALL ON "Session", "PasswordResetToken", "LoginChallenge", "PendingSignup", "PhoneVerification", "SmsMessage", "UserPreference", "Subscription", "PlatformInvoice", "OutboundMessage", "GlobalSetting", "FeatureFlag", "InstallationState", "_prisma_migrations" FROM orvya_app;
@@ -635,8 +635,6 @@ BEGIN
 END
 $$;
 
--- Abas root são privadas da operação da plataforma, nunca do runtime de escritórios.
-REVOKE ALL ON "CliTerminal" FROM orvya_app;
 -- API Buscas: configuração/cache e credenciais são privados da plataforma.
 REVOKE ALL ON "ApiRateState","ApiRateMetric","PublicLookupEvent","CaptchaSolve","PublicCollection","PublicCollectionUse","WorkerLease","ServiceHeartbeat","DailyListRun","QualityMetricDaily","ApiRequestLease","ProcessChangeSignal" FROM orvya_app;
 ALTER TABLE "ProcessMonitoring" ENABLE ROW LEVEL SECURITY;

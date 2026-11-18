@@ -92,11 +92,6 @@ class User extends Model
         return $this->hasOne(UserPreference::class, 'userId', 'id');
     }
 
-    public function cliTerminals(): HasMany
-    {
-        return $this->hasMany(CliTerminal::class, 'userId', 'id');
-    }
-
     public function moduleReviews(): HasMany
     {
         return $this->hasMany(ModuleReview::class, 'requestedById', 'id');

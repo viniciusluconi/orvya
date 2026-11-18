@@ -198,8 +198,9 @@ Filtros novos em `GET /superadmin/tenants`: `deleted=only`, `ids` (exportação 
 ## Operação
 
 - O módulo Ops (`backend/app/Modules/Ops`, `frontend/apps/web/src/modules/ops`), o agente de operações do host
-  (`services/ops-agent`, `infra/ops-agent`) e o terminal do engine (`ssh2`, `ws`, `/v1/terminal`) foram retirados. As
-  tabelas do Ops (`OpsServer`, `OpsOperation`…) ficam no banco, sem uso, até uma migration explícita de remoção.
+  (`services/ops-agent`, `infra/ops-agent`) e o terminal do engine (`ssh2`, `ws`, `/v1/terminal`) foram retirados. As 9
+  tabelas do Ops (`Server`, `OpsOperation`…) estão arquivadas no esquema `arquivo_descontinuado` pela migration
+  `2026_11_22_140000_archive_ops_tables` (ver [operação](operacao.md)).
 - **Agentes do servidor** (`backend/app/Modules/Superadmin/System`). O contêiner não tem acesso ao
   Docker nem ao sistema: ele só grava pedidos em `storage/host-bridge` (montada no `app` em `/var/lib/orvya/host-bridge`,
   `HOST_BRIDGE_DIR`) e lê situação e log. No servidor, como root, uma vez: `sudo scripts/install-host-agents.sh`, que

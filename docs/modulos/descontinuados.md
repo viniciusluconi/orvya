@@ -13,6 +13,8 @@ Removidos em 11/2026, no aplicativo e no Super Admin. Esta página registra o qu
 
 Ficam: assinaturas comerciais (`Subscription`), documentos comuns e vias assinadas já geradas (como documentos), certificados técnicos da Efí, TLS, CA do banco, o certificado da integração global JUS.BR/PJe, pesquisas por nome/OAB em diários (`DIARIO`), captura pelo DJEN, publicações já recebidas, importação CSV/JSON e distribuição aos responsáveis.
 
+As 9 tabelas do módulo Ops, retirado na reformulação do Super Admin ([operação](operacao.md)), foram para o mesmo esquema em 18/11/2026 (migration `2026_11_22_140000_archive_ops_tables`, com os segredos dos agentes apagados). Não têm `tenantId`: não geram aviso aos escritórios nem entram na exportação, mas aparecem na listagem e saem no expurgo definitivo.
+
 ## O que a migration faz
 
 `backend/database/migrations/2026_11_11_100000_archive_discontinued_signatures_certificates_intimacoes.php` roda sozinha no `orvya:setup` e não apaga dados de usuário nem arquivos:
