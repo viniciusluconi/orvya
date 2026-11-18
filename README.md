@@ -30,7 +30,7 @@ O primeiro início cria `.env` com segredos locais aleatórios, constrói as ima
 
 | Endereço | Conteúdo |
 | --- | --- |
-| http://localhost:8088 | Site público na raiz (`/`, `/planos`, `/recursos`…) e central de ajuda em `/ajuda`; aplicativo em `/app`, Super Admin em `/superadmin`, portal em `/portal` ([site](docs/modulos/site.md)) |
+| http://localhost:8088 | Site público na raiz (`/`, `/planos`, `/recursos`…), central de ajuda em `/ajuda` e ferramentas em `/ferramentas`, gerados no build; aplicativo em `/app`, Super Admin em `/superadmin`, portal em `/portal` ([site](docs/modulos/site.md)) |
 | http://localhost:8088/horizon | Painel das filas (sessão de Super Admin com área Operação) |
 | http://localhost:18025 | Mailpit: todos os e-mails enviados (convites, códigos, redefinições) |
 | http://localhost:19001 | Console do MinIO (usuário `orvya`, senha `S3_SECRET_KEY` do `.env`) |
@@ -127,7 +127,7 @@ docker compose --profile review run --rm -v /tmp/repo.tar:/tmp/repo.tar:ro revie
 
 Defina no `.env`: `COMPOSE_FILE=docker-compose.yml:docker-compose.production.yml` (imagem compilada, o único caminho de produção), `APP_ENV=production`, `APP_DEBUG=false`, `COMPOSER_DEV=0`, `PHP_OPCACHE_VALIDATE=0`, `DEMO_SEED=false`, `APP_URL` em HTTPS, credenciais próprias e `ASAAS_SIMULATION_ENABLED=false`. Em produção não há seed de demonstração, as revisões por IA e o Git pelo painel ficam desligados (`REVIEWS_ENABLED`; o perfil `review` não sobe) e a área Operação do Super Admin só abre com a lista de IPs do painel preenchida (Configurações › Segurança; `OPERATIONS_REQUIRE_IP_ALLOWLIST`). Termine o TLS em um proxy reverso à frente do `nginx`.
 
-O domínio oficial é **orvya.net**: o site público na raiz (`www` redireciona), o aplicativo e o Super Admin em `app.orvya.net` (o `admin.orvya.net` é opcional). O modelo do proxy HTTPS do servidor está em `infra/nginx/host-orvya.conf` (site) e `infra/nginx/host-proxy.conf` (snippet do proxy); instale o certificado antes de habilitá-los. A raiz de `app` abre `/app`; o site lê a sessão do app por CORS ([site](docs/modulos/site.md)). Defina `SMTP_HOST=` para configurar o provedor real pelo painel; se a variável for omitida, o ambiente local continua usando o Mailpit.
+O domínio oficial é **orvya.net**: o site público na raiz (`www` redireciona), o aplicativo e o Super Admin em `app.orvya.net` (o `admin.orvya.net` é opcional). O modelo do proxy HTTPS do servidor está em `infra/nginx/host-orvya.conf` (site) e `infra/nginx/host-proxy.conf` (snippet do proxy); instale o certificado antes de habilitá-los. A raiz de `app` abre `/app`. O site e a central de ajuda são páginas geradas no build da imagem web (endereços em `VITE_SITE_ORIGIN`, `VITE_APP_ORIGIN` e `VITE_ADMIN_ORIGIN`); o proxy manda o host original em `X-Forwarded-Host`, e o contêiner redireciona para orvya.net as páginas do site abertas pelo host do app ([site](docs/modulos/site.md)). Defina `SMTP_HOST=` para configurar o provedor real pelo painel; se a variável for omitida, o ambiente local continua usando o Mailpit.
 
 **IP do cliente.** A aplicação usa o IP do cliente nos limites de tentativa (login, cadastro, instalação), na sessão, na auditoria e nas allowlists (Super Admin e webhooks). O `nginx` entrega ao PHP quem conectou a ele (`REMOTE_ADDR`) e o `X-Forwarded-For` recebido; o PHP só usa o cabeçalho quando quem conectou ao `nginx` está em `TRUSTED_PROXIES`, como o `trust proxy` do original:
 
