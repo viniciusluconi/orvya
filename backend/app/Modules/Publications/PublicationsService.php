@@ -26,6 +26,7 @@ use App\Models\Workflow;
 use App\Modules\Activities\ActivityUtils;
 use App\Modules\Activities\TaskTitle;
 use App\Modules\Alerts\AlertsService;
+use App\Modules\Marketing\MarketingEvents;
 use App\Modules\Tenants\PlanLimitsService;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Carbon;
@@ -395,6 +396,8 @@ class PublicationsService
             if (! $assigned) {
                 throw Errors::conflict('PUBLICATION_ALREADY_ASSIGNED', 'Esta publicação já foi atribuída a um processo.');
             }
+            // Primeira publicação tratada do escritório: marco de ativação do funil (depois do commit).
+            MarketingEvents::publicationTreated($tenantId, $now);
             $acts = [];
             $placement = ActivityUtils::defaultKanbanPlacements($tenantId);
             $publishedOn = $pub->publishedAt->copy()->setTimezone('America/Sao_Paulo')->format('d/m/Y');
@@ -475,6 +478,7 @@ class PublicationsService
         if (! $done) {
             throw Errors::conflict('PUBLICATION_ALREADY_ASSIGNED', 'Esta publicação já foi concluída.');
         }
+        MarketingEvents::publicationTreated(Ctx::tenantId());
         $this->audit->log(['action' => 'publication.complete', 'entity' => 'Publication', 'entityId' => $id]);
 
         return $this->get($id);
@@ -495,6 +499,7 @@ class PublicationsService
         if (! $removed) {
             throw Errors::conflict('PUBLICATION_ALREADY_ASSIGNED', 'Publicações concluídas não podem ser excluídas.');
         }
+        MarketingEvents::publicationTreated(Ctx::tenantId());
         $this->audit->log(['action' => 'publication.exclude', 'entity' => 'Publication', 'entityId' => $id, 'after' => ['reason' => 'NOT_OURS']]);
 
         return ['id' => $id, 'excluded' => true];
@@ -510,6 +515,7 @@ class PublicationsService
         if (! $rejected) {
             throw Errors::conflict('PUBLICATION_ALREADY_ASSIGNED', 'Publicações atribuídas não podem ser descartadas.');
         }
+        MarketingEvents::publicationTreated(Ctx::tenantId());
         $this->audit->log(['action' => 'publication.discard', 'entity' => 'Publication', 'entityId' => $id]);
 
         return $this->get($id);

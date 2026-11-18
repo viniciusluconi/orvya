@@ -37,6 +37,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property \Illuminate\Support\Carbon|null $googleLinkedAt
  * @property \Illuminate\Support\Carbon $createdAt
  * @property \Illuminate\Support\Carbon $updatedAt
+ * @property \Illuminate\Support\Carbon|null $adMeasurementOptOutAt
  */
 class User extends Model
 {
@@ -63,6 +64,7 @@ class User extends Model
         'googleLinkedAt' => 'datetime',
         'createdAt' => 'datetime',
         'updatedAt' => 'datetime',
+        'adMeasurementOptOutAt' => 'datetime',
     ];
 
     public function debtCalculations(): HasMany

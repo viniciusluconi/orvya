@@ -158,9 +158,15 @@ class Auth
         ]);
     }
 
+    /** Origem do acesso que chegou pela URL (App\Core\Shared\Origin saneia; valor inválido some, sem recusar). */
+    public static function signupOrigin(): Schema
+    {
+        return Z::record(Z::string(), Z::any())->optional();
+    }
+
     public static function signup(): Schema
     {
-        return self::signupDetails()->extend(['attribution' => self::signupAttribution()->optional()]);
+        return self::signupDetails()->extend(['attribution' => self::signupAttribution()->optional(), 'origin' => self::signupOrigin()]);
     }
 
     public static function signupChallenge(): Schema
@@ -228,6 +234,6 @@ class Auth
 
     public static function googleSignup(): Schema
     {
-        return self::googleSignupDetails()->extend(['attribution' => self::signupAttribution()->optional()]);
+        return self::googleSignupDetails()->extend(['attribution' => self::signupAttribution()->optional(), 'origin' => self::signupOrigin()]);
     }
 }

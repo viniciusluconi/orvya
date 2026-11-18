@@ -14,6 +14,7 @@ use App\Models\PlanPrice;
 use App\Models\Session;
 use App\Models\Subscription;
 use App\Models\Tenant;
+use App\Models\TenantAttribution;
 use App\Models\User;
 use App\Models\UserPreference;
 use Illuminate\Support\Carbon;
@@ -86,6 +87,26 @@ class SignupTest extends TestCase
         $replay = AcessoAgent::guest($this)->post('/auth/signup/verify', ['token' => $token, 'code' => $code]);
         $replay->assertOk()->assertJsonPath('redirectTo', '/login?signup=confirmed');
         $this->assertSame(1, Tenant::admin()->where('name', $input['officeName'])->count());
+    }
+
+    public function test_cadastro_grava_no_escritorio_a_origem_que_chegou_pela_url(): void
+    {
+        $origin = ['gclid' => 'TESTE', 'utm_source' => 'Google', 'utm_campaign' => 'Software Jurídico', 'lp' => '/recursos/publicacoes', 'src' => 'www.google.com', 'ts' => '2026-11-18T14:03:00Z', 'fbclid' => 'inválido com espaço', 'outro' => 'ignorado'];
+        ['agent' => $agent, 'input' => $input, 'token' => $token] = $this->iniciar(['origin' => $origin]);
+        $agent->post('/auth/signup/verify', ['token' => $token, 'code' => $this->codigoEnviado($input['email'], 'signup-verification')])->assertOk();
+        $tenantId = User::admin()->where('email', $input['email'])->value('lastTenantId');
+        $a = TenantAttribution::admin()->where('tenantId', $tenantId)->firstOrFail();
+        $this->assertSame(['TESTE', 'google', 'software-juridico', '/recursos/publicacoes', 'google.com', 'EMAIL', null], [$a->gclid, $a->utmSource, $a->utmCampaign, $a->landingPage, $a->referrerDomain, $a->channel, $a->fbclid]);
+        $this->assertSame('2026-11-18T14:03:00', $a->arrivedAt->utc()->format('Y-m-d\TH:i:s'));
+        $this->assertNotNull($a->trialStartedAt, 'com a avaliação ligada, o teste começa no cadastro');
+        // O "Como conheceu" segue na pessoa.
+        $this->assertSame(['INSTAGRAM', 'REFERRAL', 'OTHER'], User::admin()->where('email', $input['email'])->value('signupSources'));
+
+        // Sem origem na URL, o escritório ganha o registro sem campos de origem.
+        ['agent' => $direct, 'input' => $plain, 'token' => $plainToken] = $this->iniciar();
+        $direct->post('/auth/signup/verify', ['token' => $plainToken, 'code' => $this->codigoEnviado($plain['email'], 'signup-verification')])->assertOk();
+        $b = TenantAttribution::admin()->where('tenantId', User::admin()->where('email', $plain['email'])->value('lastTenantId'))->firstOrFail();
+        $this->assertSame([null, null, null], [$b->gclid, $b->utmSource, $b->landingPage]);
     }
 
     public function test_reenvio_respeita_intervalo_corrige_email_e_invalida_codigo_anterior(): void

@@ -35,6 +35,7 @@ use App\Models\User;
 use App\Models\UserPreference;
 use App\Modules\Activities\ActivityUtils;
 use App\Modules\Alerts\AlertsService;
+use App\Modules\Marketing\MarketingEvents;
 use App\Modules\Matters\AutomaticMovements;
 use App\Modules\Matters\CourtDataProvider;
 use App\Modules\Matters\CourtDataUtils;
@@ -555,8 +556,28 @@ class MonitorsService
             if (! $row) {
                 return;
             }
-            $row->update(['autoImportPending' => self::isPending($row->status) || self::hasOpen(CourtLink::monitorResults($row->result))]);
+            $results = CourtLink::monitorResults($row->result);
+            $pending = self::isPending($row->status) || self::hasOpen($results);
+            $row->update(['autoImportPending' => $pending]);
+            self::importSettled($tenantId, $results, $pending);
         });
+    }
+
+    /**
+     * Fim da importação de boas-vindas: o marco "processos importados" do funil (uma vez por escritório, só com ao menos
+     * um processo importado). Roda depois do commit; uma falha ali não afeta a importação.
+     *
+     * @param  list<array<string, mixed>>  $results
+     */
+    private static function importSettled(string $tenantId, array $results, bool $pending): void
+    {
+        if ($pending) {
+            return;
+        }
+        $imported = count(array_filter($results, static fn ($i) => Js::truthy($i['importedMatterId'] ?? null)));
+        if ($imported > 0) {
+            MarketingEvents::imported($tenantId, $imported);
+        }
     }
 
     private static function hasOpen(array $results): bool
@@ -1162,6 +1183,7 @@ class MonitorsService
             $update = ['result' => JsonValue::encode($next), 'lastSyncAt' => Carbon::now()];
             if ($mon->autoImport) {
                 $update['autoImportPending'] = self::isPending($latest->status) || self::hasOpen($next);
+                self::importSettled($tenantId, $next, $update['autoImportPending']);
             }
             if ((! $mon->autoImport || ! in_array($latest->status, ['QUEUED', 'RUNNING', 'FAILED'], true)) && (count($results) === 1 || $allImported)) {
                 $update += ['matterId' => $matterId, 'status' => 'LINKED'];

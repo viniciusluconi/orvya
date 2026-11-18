@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Core\Database\Casts\DecimalValue;
+use App\Core\Database\Casts\JsonValue;
 use App\Core\Database\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -38,6 +39,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property \Illuminate\Support\Carbon|null $reconciledAt
  * @property \Illuminate\Support\Carbon $createdAt
  * @property \Illuminate\Support\Carbon $updatedAt
+ * @property mixed|null $origin
  */
 class PlatformInvoice extends Model
 {
@@ -62,6 +64,7 @@ class PlatformInvoice extends Model
         'reconciledAt' => 'datetime',
         'createdAt' => 'datetime',
         'updatedAt' => 'datetime',
+        'origin' => JsonValue::class,
     ];
 
     public function subscription(): BelongsTo

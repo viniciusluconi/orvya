@@ -610,6 +610,12 @@ ALTER TABLE "OdsignOauthAttempt" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "OdsignOauthAttempt";
 CREATE POLICY tenant_isolation ON "OdsignOauthAttempt" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
 
+-- Origem do escritório (medição sem cookie): UTM, cliques de anúncio, códigos e marcos do funil, por escritório.
+ALTER TABLE "TenantAttribution" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "TenantAttribution" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "TenantAttribution";
+CREATE POLICY tenant_isolation ON "TenantAttribution" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+
 -- PostgreSQL gerenciado: acesso administrativo por política específica do papel,
 -- sem exigir BYPASSRLS. O papel de runtime continua sujeito ao isolamento.
 DO $$

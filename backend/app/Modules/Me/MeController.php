@@ -82,6 +82,16 @@ class MeController extends Controller
         return $this->me->preferencesForClient();
     }
 
+    public function privacy()
+    {
+        return $this->me->privacy();
+    }
+
+    public function updatePrivacy()
+    {
+        return $this->me->updatePrivacy($this->body(Schemas::privacy())['adMeasurementOptOut']);
+    }
+
     public function updatePreferences()
     {
         return $this->me->updatePreferences($this->body(Schemas::preferences()));

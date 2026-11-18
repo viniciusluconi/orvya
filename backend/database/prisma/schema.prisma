@@ -85,6 +85,7 @@ model User {
   adminTasks              AdminTask[]
   appReleases             AppRelease[]
   noticeDismissals        PlatformNoticeDismissal[]
+  adMeasurementOptOutAt DateTime?
 }
 
 // Avisos globais do Super Admin, compartilhados por todos os escritórios.
@@ -393,6 +394,7 @@ model PlatformInvoice {
   createdAt           DateTime     @default(now())
   updatedAt           DateTime     @updatedAt
   subscription        Subscription @relation(fields: [subscriptionId], references: [id])
+  origin             Json?
 
   @@index([tenantId, dueDate])
   @@index([status, dueDate])
@@ -2963,4 +2965,65 @@ model SupportOutreach {
   @@index([phone, createdAt])
   @@index([conversationId, createdAt])
   @@index([createdAt])
+}
+
+model TenantAttribution {
+  id              String    @id @default(cuid())
+  tenantId        String    @unique
+  userId          String?
+  channel         String    @default("EMAIL")
+  utmSource       String?
+  utmMedium       String?
+  utmCampaign     String?
+  utmTerm         String?
+  utmContent      String?
+  utmId           String?
+  gclid           String?
+  gbraid          String?
+  wbraid          String?
+  fbclid          String?
+  msclkid         String?
+  partnerCode     String?
+  referralCode    String?
+  couponCode      String?
+  landingPage     String?
+  referrerDomain  String?
+  arrivedAt       DateTime?
+  signupAt        DateTime  @default(now())
+  trialStartedAt  DateTime?
+  importedAt      DateTime?
+  importedMatters Int?
+  firstTreatedAt  DateTime?
+  firstPaidAt     DateTime?
+  firstPaidCents  BigInt?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @default(now()) @updatedAt
+
+  @@index([signupAt])
+}
+
+model SiteHitDaily {
+  day            DateTime @db.Date
+  kind           String
+  path           String
+  button         String   @default("")
+  utmSource      String   @default("")
+  utmMedium      String   @default("")
+  utmCampaign    String   @default("")
+  clickType      String   @default("")
+  referrerDomain String   @default("")
+  count          Int      @default(0)
+
+  @@id([day, kind, path, button, utmSource, utmMedium, utmCampaign, clickType, referrerDomain])
+}
+
+model MarketingSpend {
+  month       DateTime @db.Date
+  channel     String
+  amountCents BigInt
+  notes       String?
+  updatedById String?
+  updatedAt   DateTime @default(now()) @updatedAt
+
+  @@id([month, channel])
 }

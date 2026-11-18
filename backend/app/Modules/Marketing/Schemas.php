@@ -1,0 +1,61 @@
+<?php
+
+namespace App\Modules\Marketing;
+
+use App\Core\Shared\Origin;
+use App\Core\Validation\Schema;
+use App\Core\Validation\Z;
+
+final class Schemas
+{
+    /** Dimensões do relatório de aquisição. */
+    public const DIMENSIONS = ['source', 'medium', 'campaign', 'landingPage', 'referrerDomain', 'clickType', 'partner', 'channel'];
+
+    /** Canais do gasto mensal (custo por cliente). */
+    public const CHANNELS = ['GOOGLE_ADS', 'MICROSOFT_ADS', 'META_ADS', 'PARTNERS', 'OTHER'];
+
+    /**
+     * Uma visita (`view`) ou um clique num botão de chamada (`cta`) do site. A origem vem da URL da página; o que não
+     * passar nas regras some, sem recusar a contagem.
+     */
+    public static function hit(): Schema
+    {
+        return Z::object([
+            'kind' => Z::enum(['view', 'cta']),
+            'path' => Z::string()->trim()->regex('#^/[A-Za-z0-9/_.~%-]{0,299}$#', 'Caminho inválido.'),
+            'button' => Z::string()->trim()->regex('/^[a-z0-9][a-z0-9_.-]{0,59}$/', 'Botão inválido.')->optional(),
+            'utm_source' => Z::string()->max(200)->optional(),
+            'utm_medium' => Z::string()->max(200)->optional(),
+            'utm_campaign' => Z::string()->max(200)->optional(),
+            'click' => Z::enum(Origin::CLICK_KEYS)->optional(),
+            'ref' => Z::string()->max(300)->optional(),
+        ]);
+    }
+
+    public static function reportQuery(): Schema
+    {
+        return Z::object([
+            'from' => Z::string()->regex('/^\d{4}-\d{2}-\d{2}$/', 'Data inválida.')->optional(),
+            'to' => Z::string()->regex('/^\d{4}-\d{2}-\d{2}$/', 'Data inválida.')->optional(),
+            'dimension' => Z::enum(self::DIMENSIONS)->default('source'),
+        ]);
+    }
+
+    public static function spendQuery(): Schema
+    {
+        return Z::object([
+            'from' => Z::string()->regex('/^\d{4}-\d{2}$/', 'Mês inválido.')->optional(),
+            'to' => Z::string()->regex('/^\d{4}-\d{2}$/', 'Mês inválido.')->optional(),
+        ]);
+    }
+
+    public static function spend(): Schema
+    {
+        return Z::object([
+            'month' => Z::string()->regex('/^\d{4}-(0[1-9]|1[0-2])$/', 'Informe o mês (AAAA-MM).'),
+            'channel' => Z::enum(self::CHANNELS),
+            'amount' => Z::coerceNumber('Informe o valor.')->min(0, 'O valor não pode ser negativo.')->max(10000000, 'Valor alto demais.'),
+            'notes' => Z::string()->trim()->max(300)->optional()->nullable(),
+        ]);
+    }
+}

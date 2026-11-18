@@ -1,0 +1,71 @@
+<?php
+
+namespace App\Modules\Marketing;
+
+use App\Core\Errors\Errors;
+use App\Core\Http\Attributes\RequirePlatform;
+use App\Core\Http\Attributes\RequirePlatformAreas;
+use App\Core\Http\Controller;
+use App\Core\Http\Http;
+use App\Core\Services\AuditService;
+use App\Core\Shared\Schemas\Auth as AuthSchemas;
+use App\Models\Tenant;
+use App\Models\TenantAttribution;
+use App\Models\User;
+
+/** Super Admin › Aquisição: funil por origem, exportação, gasto mensal por canal e a origem na ficha do escritório. */
+#[RequirePlatformAreas('CLIENTS')]
+class AcquisitionAdminController extends Controller
+{
+    public function __construct(private AcquisitionReportService $report, private AttributionService $attribution, private AuditService $audit) {}
+
+    #[RequirePlatform('platform.read')]
+    public function report()
+    {
+        $q = $this->query(Schemas::reportQuery());
+
+        return $this->report->report($q['from'] ?? null, $q['to'] ?? null, $q['dimension']);
+    }
+
+    #[RequirePlatform('platform.read')]
+    public function export()
+    {
+        $q = $this->query(Schemas::reportQuery());
+
+        return Http::sendFile($this->report->csv($q['from'] ?? null, $q['to'] ?? null, $q['dimension']), 'orvya-aquisicao-'.Http::stamp().'.csv', Http::CSV);
+    }
+
+    #[RequirePlatform('platform.read')]
+    public function spend()
+    {
+        $q = $this->query(Schemas::spendQuery());
+
+        return ['items' => $this->report->spend($q['from'] ?? null, $q['to'] ?? null), 'channels' => array_map(static fn ($c) => ['value' => $c, 'label' => AcquisitionReportService::CHANNEL_LABELS[$c]], Schemas::CHANNELS)];
+    }
+
+    #[RequirePlatform('platform.write')]
+    public function saveSpend()
+    {
+        $saved = $this->report->saveSpend($this->body(Schemas::spend()));
+        $this->audit->log(['action' => 'marketing.spend.save', 'entity' => 'MarketingSpend', 'entityId' => $saved['month'].':'.$saved['channel'], 'after' => $saved]);
+
+        return $saved;
+    }
+
+    /** Origem e marcos do funil do escritório, com o "Como conheceu" de quem fez o cadastro. */
+    #[RequirePlatform('platform.read')]
+    public function tenant(string $id)
+    {
+        if (! Tenant::admin()->where('id', $id)->exists()) {
+            throw Errors::notFound('Escritório não encontrado.');
+        }
+        $userId = TenantAttribution::admin()->where('tenantId', $id)->value('userId');
+        $user = $userId ? User::admin()->find($userId, ['id', 'name', 'signupSources', 'signupSourceOther']) : null;
+        $sources = $user ? (array) ($user->signupSources ?? []) : [];
+
+        return [
+            'attribution' => $this->attribution->forTenant($id),
+            'howHeard' => $user ? ['sources' => $sources, 'labels' => array_map(static fn ($s) => AuthSchemas::SIGNUP_SOURCE_LABELS[$s] ?? $s, $sources), 'other' => $user->signupSourceOther] : null,
+        ];
+    }
+}

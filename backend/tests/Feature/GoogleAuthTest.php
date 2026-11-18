@@ -9,6 +9,7 @@ use App\Core\Support\Crypto;
 use App\Models\Membership;
 use App\Models\PendingSignup;
 use App\Models\Session;
+use App\Models\TenantAttribution;
 use App\Models\User;
 use App\Modules\Auth\GoogleAuthService;
 use Closure;
@@ -392,6 +393,29 @@ class GoogleAuthTest extends TestCase
         [$l2] = $this->concluir($a2, $this->iniciar($a2));
         $this->assertSame('/app/workspace', parse_url($l2, PHP_URL_PATH));
         $this->assertNull(User::admin()->where('email', $email)->value('passwordChangedAt'));
+    }
+
+    public function test_cadastro_com_google_guarda_a_origem_no_servidor_antes_de_sair_para_o_google(): void
+    {
+        $email = 'origem-'.self::uid().'@gmail.com';
+        $this->simularGoogle($this->baseClaims('g-'.self::uid(), $email));
+        $agent = AcessoAgent::guest($this);
+        $this->concluir($agent, $this->iniciar($agent, 'purpose=SIGNUP&gclid=TESTE&utm_source=google&lp=/recursos/publicacoes&src=google.com&ts=2026-11-18T14:03:00Z'));
+        // A origem guardada no servidor vale mais que a enviada pela tela (que perdeu a URL ao ir ao Google).
+        $r = $agent->post('/auth/google/signup', ['officeName' => 'Escritório '.self::uid(), 'name' => 'Pessoa Google', 'phone' => '(45) 99999-1234', 'attribution' => ['sources' => ['GOOGLE'], 'other' => ''], 'origin' => ['utm_source' => 'outra']]);
+        $r->assertStatus(201);
+        $a = TenantAttribution::admin()->where('tenantId', User::admin()->where('email', $email)->value('lastTenantId'))->firstOrFail();
+        $this->assertSame(['TESTE', 'google', '/recursos/publicacoes', 'google.com', 'GOOGLE'], [$a->gclid, $a->utmSource, $a->landingPage, $a->referrerDomain, $a->channel]);
+        $this->assertSame('2026-11-18T14:03:00', $a->arrivedAt->utc()->format('Y-m-d\TH:i:s'));
+
+        // Sem origem guardada (popup ou One Tap), vale a que a tela enviou.
+        $other = 'popup-'.self::uid().'@gmail.com';
+        $this->simularGoogle($this->baseClaims('g-'.self::uid(), $other));
+        $b = AcessoAgent::guest($this);
+        $this->concluir($b, $this->iniciar($b));
+        $b->post('/auth/google/signup', ['officeName' => 'Escritório '.self::uid(), 'name' => 'Pessoa Popup', 'phone' => '(45) 99999-1234', 'attribution' => ['sources' => ['GOOGLE'], 'other' => ''], 'origin' => ['utm_source' => 'instagram', 'utm_medium' => 'bio']])->assertStatus(201);
+        $c = TenantAttribution::admin()->where('tenantId', User::admin()->where('email', $other)->value('lastTenantId'))->firstOrFail();
+        $this->assertSame(['instagram', 'bio', null], [$c->utmSource, $c->utmMedium, $c->gclid]);
     }
 
     public function test_meu_perfil_conecta_a_conta_google_com_a_senha_atual(): void
