@@ -4,6 +4,24 @@ Trabalho do "Prompt de alinhamento — Orvya" de 18/11/2026. Foi feito no branch
 
 Nada foi publicado, enviado ao GitHub nem executado na produção ou no demo, e não há pull request. A pasta da produção (`/root/orvya-php`) não foi tocada: o painel commita e publica tudo o que está nela, e havia lá trabalho de outra sessão sem commit.
 
+## Publicação (18/11/2026)
+
+A pedido do dono, o alinhamento foi para o `main`, foi enviado ao GitHub e foi publicado como **versão 1.4.0**.
+
+- **Main.** O trabalho do botão Copiar, que estava sem commit na pasta, virou o commit `6e25f6f`, depois de passar nos gates do frontend. O merge do alinhamento é o `40c512a`. Os 9 gates passaram no `main` juntado, e o push foi `f3af158..40c512a`.
+- **Textos legais.** A Política de Privacidade e os Termos de Uso de 2026-11-18 foram publicados (`fc14f30`) por decisão do dono, sem esperar a revisão do advogado. A pasta de rascunhos saiu. Conversões e busca pública pela OAB continuam desligadas.
+- **Backup.** `/var/backups/orvya-php/php-20261118T112442Z`, com os checksums conferidos.
+- **`.env` da produção.**
+  - `OPERATIONS_REQUIRE_IP_ALLOWLIST=false`, até o dono cadastrar os IPs.
+  - `SITE_PLANS_URL=https://app.orvya.net/api/v1/plans`.
+  - O perfil `review` continua.
+- **Troca de versão.** Foi feita pelo agente do servidor, com o registro em `AppRelease`. Resultado: sucesso, com `APP_VERSION=1.4.0` e `GIT_SHA=40c512a`.
+  - As 5 migrations foram aplicadas, e as tabelas do Ops estão em `arquivo_descontinuado`.
+  - `readyz` responde 200 no endereço local e no público, sem erros nos logs.
+- **Proxy do servidor.** Ganhou o `X-Forwarded-Host`; a cópia dos arquivos anteriores está em `/var/backups/orvya-php-nginx-20261118`.
+  - `app.orvya.net/planos` responde 301 para `orvya.net/planos`, e o app sai com `noindex`.
+  - `orvya.net/nao-existe` responde 404, e o sitemap tem 183 endereços.
+
 ## Resumo
 
 - 33 commits por tema, na ordem da seção 8, com os gates verdes ao fim de cada etapa.
