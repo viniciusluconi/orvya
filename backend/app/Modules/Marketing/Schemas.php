@@ -87,4 +87,21 @@ final class Schemas
             ])->optional(),
         ]);
     }
+
+    public static function partner(): Schema
+    {
+        $opt = static fn (int $max) => Z::string()->trim()->max($max)->optional()->nullable()->transform(static fn ($v) => $v ?? '');
+
+        return Z::object([
+            'code' => Z::string()->trim()->toUpperCase()->regex('/^[A-Z0-9][A-Z0-9_-]{2,29}$/', 'Use de 3 a 30 letras, números, hífen ou sublinhado.'),
+            'name' => Z::string()->trim()->min(2, 'Informe o nome do convênio.')->max(120),
+            'kind' => Z::enum(['CAA', 'SUBSECAO', 'OUTRO']),
+            'couponCode' => Z::string()->trim()->toUpperCase()->max(30)->optional()->nullable()->transform(static fn ($v) => $v ?? ''),
+            'contactName' => $opt(120),
+            'contactEmail' => $opt(160),
+            'contactPhone' => $opt(30),
+            'conditions' => $opt(2000),
+            'isActive' => Z::boolean()->default(true),
+        ]);
+    }
 }

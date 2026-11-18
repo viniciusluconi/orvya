@@ -3049,3 +3049,19 @@ model MarketingConversion {
   @@unique([tenantId, event, reference, destination])
   @@index([destination, status, occurredAt])
 }
+
+model Partner {
+  id           String   @id @default(cuid())
+  code         String   @unique
+  name         String
+  kind         String
+  couponCode   String?
+  contactName  String?
+  contactEmail String?
+  contactPhone String?
+  conditions   String?
+  isActive     Boolean  @default(true)
+  createdById  String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @default(now()) @updatedAt
+}

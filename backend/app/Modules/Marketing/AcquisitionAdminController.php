@@ -18,7 +18,26 @@ use App\Models\User;
 #[RequirePlatformAreas('CLIENTS')]
 class AcquisitionAdminController extends Controller
 {
-    public function __construct(private AcquisitionReportService $report, private AttributionService $attribution, private AuditService $audit, private ConversionsService $conversions, private ConversionSettings $conversionSettings) {}
+    public function __construct(private AcquisitionReportService $report, private AttributionService $attribution, private AuditService $audit, private ConversionsService $conversions, private ConversionSettings $conversionSettings, private PartnersService $partnersService) {}
+
+    /** Convênios (CAA, subseção ou outra entidade), com o cupom e as condições. */
+    #[RequirePlatform('platform.read')]
+    public function partners()
+    {
+        return ['items' => $this->partnersService->list()];
+    }
+
+    #[RequirePlatform('platform.write')]
+    public function createPartner()
+    {
+        return $this->partnersService->save(null, $this->body(Schemas::partner()));
+    }
+
+    #[RequirePlatform('platform.write')]
+    public function updatePartner(string $id)
+    {
+        return $this->partnersService->save($id, $this->body(Schemas::partner()));
+    }
 
     /** A saída de conversões mais recente (Google Ads, Meta e Microsoft Ads), com a situação de cada envio. */
     #[RequirePlatform('platform.read')]

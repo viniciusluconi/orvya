@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Core\Database\Cuid;
 use App\Core\Services\SettingsService;
 use App\Core\Support\Crypto;
+use App\Models\Coupon;
 use App\Models\MarketingConversion;
 use App\Models\MarketingSpend;
 use App\Models\SiteHitDaily;
@@ -253,5 +254,31 @@ class MarketingTest extends TestCase
             app(SettingsService::class)->set(ConversionSettings::KEY, []);
             app(SettingsService::class)->invalidate(ConversionSettings::KEY);
         }
+    }
+
+    public function test_convenio_com_cupom_aplicado_sozinho_no_checkout_de_quem_chegou_por_ele(): void
+    {
+        $sa = $this->createSuperAdmin();
+        $code = 'CAA'.strtoupper(substr(self::uid(), 0, 6));
+        $coupon = 'CUP'.strtoupper(substr(self::uid(), 0, 6));
+        $sa['client']->post('/superadmin/partners', ['code' => $code, 'name' => 'CAA de teste', 'kind' => 'CAA', 'couponCode' => $coupon])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'couponCode');
+        Coupon::admin()->create(['code' => $coupon, 'discountType' => 'PERCENT', 'discountValue' => '20.00', 'isActive' => true]);
+        $created = $sa['client']->post('/superadmin/partners', ['code' => strtolower($code), 'name' => 'CAA de teste', 'kind' => 'CAA', 'couponCode' => $coupon, 'conditions' => '20% no primeiro ano.']);
+        $created->assertStatus(201);
+        $this->assertSame([$code, $coupon, true], [$created->json('code'), $created->json('couponCode'), $created->json('isActive')]);
+        $sa['client']->post('/superadmin/partners', ['code' => $code, 'name' => 'Outra', 'kind' => 'OUTRO'])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'code');
+        $this->assertContains($code, array_column($sa['client']->get('/superadmin/partners')->assertOk()->json('items'), 'code'));
+
+        // Quem chegou pelo convênio recebe o cupom dele no checkout; quem trouxe um cupom no link, o do link.
+        $viaPartner = $this->createTenantWithOwner();
+        TenantAttribution::admin()->create(['id' => Cuid::generate(), 'tenantId' => $viaPartner['tenant']->id, 'partnerCode' => $code, 'signupAt' => Carbon::now()]);
+        $this->assertSame($coupon, $viaPartner['client']->get('/subscription/suggested-coupon')->assertOk()->json('couponCode'));
+        $viaLink = $this->createTenantWithOwner();
+        TenantAttribution::admin()->create(['id' => Cuid::generate(), 'tenantId' => $viaLink['tenant']->id, 'partnerCode' => $code, 'couponCode' => 'LINK10', 'signupAt' => Carbon::now()]);
+        $this->assertSame('LINK10', $viaLink['client']->get('/subscription/suggested-coupon')->json('couponCode'));
+        $this->assertNull($this->createTenantWithOwner()['client']->get('/subscription/suggested-coupon')->json('couponCode'));
+        // Convênio desligado: o cupom dele deixa de ser sugerido.
+        $sa['client']->put('/superadmin/partners/'.$created->json('id'), ['code' => $code, 'name' => 'CAA de teste', 'kind' => 'CAA', 'couponCode' => $coupon, 'isActive' => false])->assertOk();
+        $this->assertNull($viaPartner['client']->get('/subscription/suggested-coupon')->json('couponCode'));
     }
 }

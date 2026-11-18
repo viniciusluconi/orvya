@@ -18,6 +18,7 @@ const row = (key: string, label: string, extra: Partial<AcquisitionReport['rows'
 
 function open() {
   const get = vi.spyOn(api, 'get').mockImplementation(async (path, query) => {
+    if (path === '/superadmin/partners') return { items: [{ id: 'p1', code: 'CAA-PR', name: 'CAA do Paraná', kind: 'CAA', couponCode: 'CAAPR20', contactName: null, contactEmail: null, contactPhone: null, conditions: null, isActive: true }] } as never;
     if (path === '/superadmin/acquisition/spend') return { items: [{ month: '2026-11', channel: 'GOOGLE_ADS', label: 'Google Ads', amountCents: 50050, notes: null, updatedAt: '' }], channels: [{ value: 'GOOGLE_ADS', label: 'Google Ads' }] } as never;
     const dimension = (query as { dimension: string }).dimension;
     const rows = dimension === 'channel' ? [row('GOOGLE_ADS', 'Google Ads', { spendCents: 50050, costPerCustomerCents: 50050 })] : [row('google', 'google')];
@@ -41,4 +42,5 @@ it('mostra o funil por origem e, por canal, o gasto e o custo por cliente', asyn
   expect(await within(byChannel).findByText('Google Ads')).toBeTruthy();
   expect(within(byChannel).getByText('Custo por cliente')).toBeTruthy();
   expect(screen.getByRole('table', { name: 'Gastos' })).toBeTruthy();
+  expect(await screen.findByText('CAA do Paraná')).toBeTruthy();
 });

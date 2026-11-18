@@ -4,6 +4,7 @@ import { Button, Card, EmptyState, Field, FormRow, MoneyInput, PageHeader, Selec
 import { formatBRL } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { CsvButton, ErrorCard, useSaPerms } from '../../ui';
+import { PartnersCard } from './PartnersCard';
 
 export const DIMENSIONS = [
   { value: 'source', label: 'Fonte (utm_source)' },
@@ -115,6 +116,7 @@ export default function AcquisitionPage() {
         />
       </Card>
       <SpendCard />
+      <PartnersCard />
     </>
   );
 }
