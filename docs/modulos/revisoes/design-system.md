@@ -11,7 +11,7 @@ conjunto de tokens e componentes, aplicando a [identidade visual v1.0](../../ide
   `styles/global.css` guarda só layout, foco, toasts e utilitários (`.page-toolbar`, `.list-actions`, `.muted`…). O
   `lint-hex.mjs` (verificação `frontend-lint`) recusa cor solta fora da paleta.
 - **Componentes de uso geral** (`frontend/packages/ui/src`, exportados por `index.ts`), sobre as primitivas shadcn de
-  `src/shadcn`: `Button`/`IconButton`; campos (`Field`, `TextInput`, `Select`, `Textarea`, `Checkbox` único,
+  `src/shadcn`: `Button`/`IconButton`; `CopyButton` e `copyText` (cópia para a área de transferência); campos (`Field`, `TextInput`, `Select`, `Textarea`, `Checkbox` único,
   `RadioGroup`, `Switch`, `Segmented`, `PasswordInput`, `ColorInput`, `MaskedInput`/`MoneyInput`, `DateInput`,
   `TimeInput`, `Autocomplete`, `SearchableSelect`, `MentionInput`, `RichTextEditor`, `FileDrop`); busca e filtros
   (`SearchBox`, `SearchField`, `FilterButton`/`FilterPanel`/`FilterTrigger`/`FilterChips`, `MultiSelectFilter`);
@@ -29,7 +29,7 @@ conjunto de tokens e componentes, aplicando a [identidade visual v1.0](../../ide
   lateral comum (`ShellSidebar`) e as peças do cabeçalho e do rodapé comuns (`ShellUser`: botão da pessoa e versão).
 - **Kit do Super Admin**: `modules/superadmin/kit` (só os hooks `useUrlTab` e `useListParams`) e `modules/superadmin/ui.tsx`
   (permissões do painel, filtros na URL, `adminListing` para a `Table`/`Pagination`, `TenantLink`, avisos de operação,
-  teste de conexão, `CsvButton`, `UsageBar`). Nenhuma peça visual de uso geral mora no kit.
+  teste de conexão, `CsvButton`). Nenhuma peça visual de uso geral mora no kit.
 
 ## Pontos de entrada
 
@@ -37,7 +37,7 @@ conjunto de tokens e componentes, aplicando a [identidade visual v1.0](../../ide
 - Telas: `frontend/apps/web/src/modules/*` (aplicativo), `modules/superadmin/*` (painel), `modules/portal/*` (portal) e
   `frontend/apps/web/src/pages/*` e `site/*` (telas públicas e site).
 - Testes dos componentes compartilhados: `components/designSystem.test.tsx`, `components/designSystem.states.test.tsx`,
-  `components/ui.test.tsx`, `components/ui.audit.test.tsx`, `components/formModal.test.tsx`, `components/feedback.test.tsx`,
+  `components/copyButton.test.tsx`, `components/ui.test.tsx`, `components/ui.audit.test.tsx`, `components/formModal.test.tsx`, `components/feedback.test.tsx`,
   `components/drawerSlide.test.tsx`, `components/Select.test.tsx`, `components/moneyInput.test.tsx`,
   `components/calendar.test.tsx`, `components/Autocomplete.test.tsx`, `components/MentionInput.test.tsx`,
   `components/ModalNavigation.test.tsx`, `components/icons.coverage.test.ts`, `components/illustrations.test.tsx`,
@@ -68,8 +68,85 @@ conjunto de tokens e componentes, aplicando a [identidade visual v1.0](../../ide
 - Textos: reticência tipográfica ("…") nos avisos de andamento e no placeholder padrão ("Pesquise algo…"); placeholders
   de seleção sem reticências ("Selecione o tribunal"); "Tentar novamente" para repetir; voltas pelo `BackLink` com o
   nome do destino.
+- Copiar: sempre o `CopyButton` (só ícone ao lado do valor, com o nome "Copiar <o quê>", ou com texto); fora de botão
+  (item de menu, ação em lote, valor buscado na API), `copyText`. Os dois dão o mesmo retorno: ✓ no botão por 1,5 s, aviso
+  "<O quê> copiado." e, na falha, "Não foi possível copiar. Selecione o texto e copie manualmente." Nada chama
+  `navigator.clipboard` direto.
+- Links de ação no meio do texto ou abaixo de um campo: `Button variant="link" size="inline"` (Azul Profundo, AA), nunca
+  um `<button>` solto nem a primitiva shadcn com classes próprias.
 
 ## Integridade
+
+### Revisão de 17/11/2026 20:48 (horário de Brasília)
+
+**Status: íntegro.** Conferidas de novo as duplicações do catálogo (`AdminPageHeader`/`DetailHeader`,
+`AdminCard`/`KeyValues`, `AdminEmpty`, `ToneBadge`, `SearchInput`/`FilterSearchInput`, `FilterBar`/`FilterMenu`,
+`ActionModal`, `Drawer`/`DataTable` do kit, `AdminTable`, `PageTabs`): nenhuma voltou; o kit do Super Admin segue só com
+`useUrlTab` e `useListParams`, e `ui.tsx` só com o que é do painel. A varredura das telas achou um componente recriado em
+cinco lugares (copiar), peças montadas à mão no lugar das do design system e textos fora do padrão.
+
+#### Achados e correções
+
+1. **(média) Botão de copiar recriado em cada tela.** Havia um `CopyButton` só do Super Admin
+   (`superadmin/billing/shared.tsx`, com o ✓ depois de copiar), um `CopyLine` no financeiro, `IconButton`s montados à mão
+   no ODSign, `Button`s com o ícone em cada tela (perfil, plano, credenciamento do Asaas, WhatsApp da plataforma,
+   redefinição de senha, portal) e duas chamadas diretas a `navigator.clipboard` (CNJ do processo e "Copiar todos os
+   links" das cobranças), que fugiam do aviso padrão de falha (uma mostrava o erro cru do navegador). Agora há um só
+   `CopyButton` em `packages/ui` (só ícone com `iconOnly`, ou com texto; `variant`, `size`, `block`, `disabled`) e a função
+   `copyText`, que saiu de `apps/web/src/lib/clipboard.ts` (apagado) para o mesmo arquivo. Todos os usos foram migrados e a
+   cópia do Super Admin foi apagada; o botão aparece na galeria.
+2. **(média) Nomes acessíveis ambíguos ou sem o rótulo visível.** Os quatro botões de copiar do detalhe da fatura (Super
+   Admin) se chamavam só "Copiar"; viraram "Copiar código no provedor", "Copiar link da fatura", "Copiar link do boleto" e
+   "Copiar linha digitável". No credenciamento manual do webhook do Asaas, o campo "Token de autenticação" se chamava
+   "Token do webhook" (WCAG 2.5.3); passou a "Token de autenticação do webhook".
+3. **(média) Contraste abaixo do AA.** O "Criar conta" do ODSign era um `<button>` solto em `text-primary` (Azul Orvya,
+   4,45:1 com texto de 14 px). Virou o `Button` `link` `inline`, em Azul Profundo, com foco e desabilitado do padrão.
+4. **(média) Vazios em parágrafo solto.** Cartões e gavetas mostravam o vazio como texto cinza, enquanto as vizinhas usavam
+   o `EmptyState` compacto (no mesmo arquivo do processo, as partes usavam o `EmptyState` e os processos relacionados, um
+   parágrafo): atendimentos, processos relacionados e atividades em aberto do processo; últimos erros, histórico de versões
+   e pedidos ao servidor (Super Admin › Operação); exceções de funcionalidade; prévia de planos; arquivos alterados da
+   revisão; últimos envios das mensagens automáticas. Todos usam o `EmptyState` compacto, com a ilustração do lugar e o
+   título sem ponto final.
+5. **(baixa) Vazio filtrado com textos diferentes.** "Verifique a busca e os filtros selecionados." (cobranças), "Confira a
+   busca e os filtros." (envelopes), "Ajuste o período ou os filtros." (atividade do painel), "Ajuste os filtros."
+   (revisões) e vazios sem texto ou com outro título ("Nenhum tribunal corresponde aos filtros") na API de busca. Todos
+   passaram a "Verifique os filtros selecionados.", com o título "Nenhum … encontrado".
+6. **(baixa) Peças montadas à mão no lugar das do design system.** A barra de uso do plano ODSign era um `div` com
+   `role="progressbar"` e cores próprias: virou a `ProgressBar` (tom de atenção a partir de 90%, valor lido como "x de y no
+   mês"). O resumo da área de trabalho tinha um placeholder com `animate-pulse` próprio: virou o `Skeleton`. O formulário
+   de atividades recriava o link de ação em linha (primitiva shadcn + classes de tamanho) e o portal e a área de trabalho
+   usavam a primitiva `shadcn/button` em links comuns: passaram ao `Button` (`link` `inline` e `asChild`).
+7. **(baixa) Código morto no kit.** O `UsageBar` de `superadmin/ui.tsx` não tinha nenhum uso; foi apagado (a barra de uso é
+   a `ProgressBar`).
+8. **(baixa) Textos de confirmação.** "Linha digitável copiado." (financeiro e portal) e o "Copiado." genérico em códigos e
+   links do painel: cada cópia diz o que foi copiado, com a concordância certa ("Linha digitável copiada.", "Código PIX
+   copiado.", "Link copiado.", "Endereço copiado.").
+
+#### Testes acrescentados ou ajustados
+
+- `components/copyButton.test.tsx` (novo): os testes de `copyText` que estavam em `lib/clipboard.test.ts` (mesmas
+  asserções; o arquivo saiu com o módulo) e os do `CopyButton`: nome acessível do só ícone, ✓ e aviso depois da cópia e a
+  volta ao ícone, variante com contorno e aviso padrão, falha com a alternativa manual e sem ✓, oculto sem texto e
+  desabilitado com `disabled`.
+- `superadmin/pages/support/OutreachDrawer.test.tsx`: o vazio dos últimos envios é localizado pelo título do `EmptyState`.
+- Os testes que localizam "Copiar código", "Copiar número CNJ", "Criar conta" e os "Copiar" do WhatsApp continuam
+  passando sem mudança (nomes preservados). Nenhum teste foi removido.
+
+#### Observações (sem mudança de código)
+
+- Mantida a observação anterior: o pedido cita "Material Symbols Sharp", e o guia v1.0 em vigor adotou o **Rounded**, com
+  16/18/20 px pelo papel do ícone; o código segue o guia.
+- Ficaram de propósito: a lista de adicionais vazia dentro do formulário do plano (texto de apoio do campo, não um vazio
+  de página), o aviso da plataforma no topo (`NoticeBanner`, com as cores escolhidas no painel, por isso o botão de fechar
+  herda a cor do aviso) e os botões da grade da agenda, do quadro do CRM e das listas de atividades, que são widgets
+  próprios sobre as primitivas.
+
+#### Verificações executadas
+
+Depois das correções: `backend-style`, `backend-static`, `backend-tests` (1.445 testes, PostgreSQL com RLS, Redis e
+MinIO de teste), `frontend-types`, `frontend-lint` (tokens, 660 arquivos), `frontend-tests` (138 arquivos, 866 testes),
+`frontend-build`, `services-tests` e `e2e-types` — todas aprovadas. A validação final do `finish` roda as nove numa
+única cópia do código.
 
 ### Revisão de 15/11/2026 12:33 (horário de Brasília)
 

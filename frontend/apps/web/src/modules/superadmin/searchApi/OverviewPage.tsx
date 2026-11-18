@@ -96,7 +96,7 @@ export default function OverviewPage() {
           columns={columns}
           rows={rows.slice((page - 1) * pageSize, page * pageSize)}
           rowKey={(r) => r.court}
-          empty={<EmptyState compact illustration="filter" title="Nenhum tribunal corresponde aos filtros" />}
+          empty={<EmptyState compact illustration="filter" title="Nenhum tribunal encontrado" description="Verifique os filtros selecionados." />}
         />
         <div className="px-5">
           <Pagination page={page} pageSize={pageSize} total={rows.length} onPage={(value) => f.set({ page: String(value) }, false)} onPageSize={(size) => { setPageSize(size); f.set({ page: '1' }, false); }} />

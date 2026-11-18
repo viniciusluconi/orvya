@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge, Banner, Button, DescriptionList, Field, FormModal, Icon, Select, Spinner, Switch, TextInput, useConfirm, useToast, type BadgeTone } from '@orvya/ui';
+import { Badge, Banner, Button, DescriptionList, EmptyState, Field, FormModal, Icon, Select, Spinner, Switch, TextInput, useConfirm, useToast, type BadgeTone } from '@orvya/ui';
 import { ApiError, api, errorMessage } from '@/lib/api';
 import { ErrorCard } from '@/components/ErrorCard';
 import { integrationPath } from '../../paths';
@@ -248,7 +248,7 @@ export function OutreachDrawer({ canEdit, onClose, onOpenConversation }: { canEd
             <h3 id="outreach-sends" className="m-0 text-sm font-semibold">Últimos envios</h3>
             {sends.isLoading && <Spinner />}
             {sends.isError && <ErrorCard title="Não foi possível carregar os últimos envios." error={sends.error} onRetry={() => void sends.refetch()} />}
-            {sends.data && !sends.data.sends.length && <p className="m-0 text-sm text-muted-foreground">Nenhuma mensagem automática enviada ainda.</p>}
+            {sends.data && !sends.data.sends.length && <EmptyState compact illustration="comments" title="Nenhuma mensagem automática enviada" description="Os envios das jornadas aparecem aqui, com a resposta de cada pessoa." />}
             {sends.data && sends.data.sends.length > 0 && (
               <ul className="m-0 flex list-none flex-col divide-y divide-border p-0" aria-label="Últimos envios">
                 {sends.data.sends.map((s) => (

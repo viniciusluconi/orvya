@@ -76,7 +76,7 @@ export function MatterRelationships({
       }
     >
       {!data.attachments.parent && !data.attachments.children.length && !instances.length ? (
-        <p className="m-0 text-sm text-muted-foreground">Nenhum processo relacionado.</p>
+        <EmptyState compact illustration="appeals" title="Nenhum processo relacionado" />
       ) : (
         <ul className="m-0 list-none divide-y divide-border p-0">
           {data.attachments.parent && (

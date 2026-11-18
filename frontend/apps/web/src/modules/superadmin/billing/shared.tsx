@@ -1,6 +1,3 @@
-import { useEffect, useRef, useState } from 'react';
-import { copyText } from '@/lib/clipboard';
-import { Icon, Button, IconButton, useToast } from '@orvya/ui';
 import { BILLING_TYPE_LABEL, invoiceBillingTypeLabel } from '@orvya/shared';
 
 // Tipos e utilitários das telas de cobrança do Super Admin (doc 06 §A.9).
@@ -94,33 +91,6 @@ const WEBHOOK_EVENT_LABEL: Record<string, string> = {
 };
 export const webhookEventLabel = (event: string) => WEBHOOK_EVENT_LABEL[event] ?? event;
 export const WEBHOOK_EVENT_OPTIONS = Object.entries(WEBHOOK_EVENT_LABEL).map(([value, label]) => ({ value, label }));
-
-/** Botão de copiar para a área de transferência. */
-export function CopyButton({ text, label = 'Copiar', asButton, size = 'sm' }: { text: string | null | undefined; label?: string; asButton?: boolean; size?: 'sm' | 'lg' }) {
-  const toast = useToast();
-  const [done, setDone] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  if (!text) return null;
-  const copy = async () => {
-    if (await copyText(text, toast)) {
-      setDone(true);
-      clearTimeout(timer.current);
-      timer.current = setTimeout(() => setDone(false), 1500);
-    }
-  };
-  if (asButton)
-    return (
-      <Button variant="outline" size={size} icon={done ? <Icon name="check" /> : <Icon name="content_copy" />} onClick={copy}>
-        {label}
-      </Button>
-    );
-  return (
-    <IconButton label={label} onClick={copy}>
-      {done ? <Icon name="check" /> : <Icon name="content_copy" />}
-    </IconButton>
-  );
-}
 
 /** Valor mensal equivalente e economia do anual (doc 05 §4.5 — replica o cálculo observado). */
 export function annualInfo(monthly?: string | null, yearly?: string | null) {

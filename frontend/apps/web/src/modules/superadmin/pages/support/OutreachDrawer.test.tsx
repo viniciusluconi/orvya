@@ -134,6 +134,7 @@ describe('Atendimento › Mensagens automáticas', () => {
     render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/superadmin/support']}><FeedbackProvider><SupportPage /></FeedbackProvider></MemoryRouter></QueryClientProvider>);
     fireEvent.click(await screen.findByRole('button', { name: /Mensagens automáticas\s*ligadas/ }));
     expect(await screen.findByRole('dialog', { name: 'Mensagens automáticas' })).toBeTruthy();
-    expect(await screen.findByText('Nenhuma mensagem automática enviada ainda.')).toBeTruthy();
+    // Vazio da lista no padrão único (EmptyState compacto, título sem ponto final).
+    expect(await screen.findByRole('heading', { name: 'Nenhuma mensagem automática enviada' })).toBeTruthy();
   });
 });

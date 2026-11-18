@@ -392,7 +392,7 @@ export function ChargesList({ accountId, filters, onFilters, creating, setCreati
             firstEmpty ? (
               <EmptyState compact illustration="charges" title="Nenhuma cobrança neste período" description="Emita boletos, Pix e cobranças por cartão para os seus clientes direto pelo Orvya." action={<Button icon={<Icon name="add" />} onClick={() => setCreating(true)}>Adicionar cobrança</Button>} />
             ) : (
-              <EmptyState compact illustration="filter" title="Nenhuma cobrança encontrada" description="Verifique a busca e os filtros selecionados." />
+              <EmptyState compact illustration="filter" title="Nenhuma cobrança encontrada" description="Verifique os filtros selecionados." />
             )
           }
         />

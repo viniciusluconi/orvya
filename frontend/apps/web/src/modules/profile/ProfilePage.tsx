@@ -1,7 +1,6 @@
 import { Input as FileInput } from '@orvya/ui/shadcn/input';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useDraftGuard } from '@orvya/ui';
-import { copyText } from '@/lib/clipboard';
 import { ErrorCard } from '@/components/ErrorCard';
 import type { z } from 'zod';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
@@ -11,7 +10,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
-  Icon, Avatar, Badge, Banner, Button, Card, Checkbox, Field, FormRow, IconButton, PageHeader, RadioGroup, Select, Skeleton, Tabs, TextInput, Tooltip, masks, useConfirm, useToast,
+  Icon, Avatar, Badge, Banner, Button, Card, Checkbox, CopyButton, Field, FormRow, IconButton, PageHeader, RadioGroup, Select, Skeleton, Tabs, TextInput, Tooltip, masks, useConfirm, useToast,
 } from '@orvya/ui';
 import { Spinner } from '@orvya/ui/shadcn/spinner';
 import { cn } from '@orvya/ui/lib/utils';
@@ -389,7 +388,6 @@ export function CalendarTab() {
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
   });
   const editor = useEditorGuard(tz, saveTz.isPending, true, prefs.data?.timezone);
-  const copy = () => { if (ical.data?.url) return copyText(ical.data.url, toast, 'Link copiado.'); };
   if (prefs.isError) return <ErrorCard error={prefs.error} onRetry={() => prefs.refetch()} />;
   const tzOptions = TIMEZONE_OPTIONS.some((o) => o.value === tz) || !tz ? TIMEZONE_OPTIONS : [...TIMEZONE_OPTIONS, { value: tz, label: tz }];
   return (
@@ -413,9 +411,7 @@ export function CalendarTab() {
           <div className="stack-sm">
             <div className="flex items-center gap-2 max-md:flex-col max-md:items-stretch [&>:first-child]:flex-1">
               <TextInput value={ical.data?.url ?? ''} readOnly aria-label="Link do feed iCal" onFocus={(e) => e.target.select()} />
-              <Button icon={<Icon name="content_copy" />} disabled={!ical.data?.url} onClick={copy}>
-                Copiar
-              </Button>
+              <CopyButton variant="default" disabled={!ical.data?.url} text={ical.data?.url} message="Link copiado." />
             </div>
             <div className="row">
               <Button variant="link" size="sm" onClick={() => setSteps((v) => !v)} aria-expanded={steps}>

@@ -1,10 +1,8 @@
-import { copyText } from '@/lib/clipboard';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { BILL_STATUS_LABEL } from '@orvya/shared';
-import { Badge, Modal, DescriptionList, Button, EmptyState, PageHeader, Skeleton, Table, useToast, COLUMN_WIDTH } from '@orvya/ui';
-import { Button as ShadButton } from '@orvya/ui/shadcn/button';
+import { Badge, Modal, DescriptionList, Button, CopyButton, EmptyState, PageHeader, Skeleton, Table, COLUMN_WIDTH } from '@orvya/ui';
 import { api } from '@/lib/api';
 import { date, money } from '@/lib/format';
 
@@ -25,20 +23,18 @@ interface Invoice {
 
 /** Portal: Pagamentos — faturas do cliente com boleto, PIX e link da fatura. */
 export default function PortalPaymentsPage() {
-  const toast = useToast();
   const [paymentId, setPaymentId] = useState<string | null>(null);
   const q = useQuery({ queryKey: ['portal', 'invoices'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<Invoice[]>('/portal/invoices', undefined, { signal }) });
   const payment = q.data?.find(item => item.id === paymentId);
-  const copy = (text: string, what: string) => copyText(text, toast, `${what} copiado.`);
   return (
     <>
       {payment && <Modal open title={`Opções de pagamento · Fatura nº ${payment.number}`} onClose={() => setPaymentId(null)} footer={<>
         <Button variant="outline" onClick={() => setPaymentId(null)}>Fechar</Button>
         {!(payment.paidAt || payment.status === 'PAID') && <>
-          {payment.pixPayload && <Button variant="outline" onClick={() => copy(payment.pixPayload!, 'PIX copia e cola')}>Copiar PIX</Button>}
-          {payment.identificationField && <Button variant="outline" onClick={() => copy(payment.identificationField!, 'Linha digitável')}>Copiar linha digitável</Button>}
-          {payment.boletoUrl && <ShadButton asChild variant="outline"><a href={payment.boletoUrl} target="_blank" rel="noopener noreferrer">Abrir boleto</a></ShadButton>}
-          {payment.chargeUrl && <ShadButton asChild variant="outline"><a href={payment.chargeUrl} target="_blank" rel="noopener noreferrer">Abrir fatura no provedor</a></ShadButton>}
+          <CopyButton text={payment.pixPayload} label="Copiar PIX" message="Código PIX copiado." />
+          <CopyButton text={payment.identificationField} label="Copiar linha digitável" message="Linha digitável copiada." />
+          {payment.boletoUrl && <Button asChild variant="outline"><a href={payment.boletoUrl} target="_blank" rel="noopener noreferrer">Abrir boleto</a></Button>}
+          {payment.chargeUrl && <Button asChild variant="outline"><a href={payment.chargeUrl} target="_blank" rel="noopener noreferrer">Abrir fatura no provedor</a></Button>}
         </>}
       </>}>
         <div className="stack-sm"><DescriptionList items={[["Valor", money(payment.netValue)], ["Vencimento", date(payment.dueDate)], ["Situação", BILL_STATUS_LABEL[payment.status] ?? payment.status]]} />

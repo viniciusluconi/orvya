@@ -1,10 +1,9 @@
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useId, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, Card, Field, FileDrop, FormRow, FormStack, Icon, Modal, Section, Spinner, TextInput, useToast } from '@orvya/ui';
+import { Button, Card, copyText, Field, FileDrop, FormRow, FormStack, Icon, Modal, Section, Spinner, TextInput, useToast } from '@orvya/ui';
 import { DOCUMENT_VARIABLE_GROUPS, docxTemplateSchema, variableToken, type TemplateCustomVariable } from '@orvya/shared';
 import { api, ApiError, errorMessage } from '@/lib/api';
-import { copyText } from '@/lib/clipboard';
 import { useFormErrors } from '@/lib/forms';
 import type { DocumentTemplate } from './types';
 

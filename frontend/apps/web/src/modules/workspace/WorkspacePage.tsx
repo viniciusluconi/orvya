@@ -137,11 +137,11 @@ export default function WorkspacePage() {
             action={addActivity()}
             learnMore={
               <>
-                <ShadButton variant="link" asChild>
+                <Button variant="link" asChild>
                   <a href="/app/support" onClick={(e) => { e.preventDefault(); navigate('/app/support'); }}>
                     Saiba mais sobre a Área de trabalho
                   </a>
-                </ShadButton>
+                </Button>
                 <Button variant="link" onClick={() => setList(null, true)} className="whitespace-normal">Ver lixeira</Button>
               </>
             }

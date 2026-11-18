@@ -4,14 +4,14 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { z } from 'zod';
-import { Icon, activeFilters, Autocomplete, Badge, Banner, Button, Chip, DateInput, Dropdown, Field, FilterButton, FilterChips, FilterSection, FormModal, IconButton, Kpi, KpiRow, MoneyInput, Pagination, SearchBox, Select, Sub, Table, Textarea, Toolbar, useToast, type AcOption, type FilterGroup, COLUMN_WIDTH } from '@orvya/ui';
+import { Icon, activeFilters, Autocomplete, Badge, Banner, Button, Chip, CopyButton, DateInput, Dropdown, Field, FilterButton, FilterChips, FilterSection, FormModal, IconButton, Kpi, KpiRow, MoneyInput, Pagination, SearchBox, Select, Sub, Table, Textarea, Toolbar, useToast, type AcOption, type FilterGroup, COLUMN_WIDTH } from '@orvya/ui';
 import { DEFAULT_BILLING_TYPE, INVOICE_KIND_LABEL, INVOICE_STATUS_LABEL, invoiceCreateSchema } from '@orvya/shared';
 import { api, ApiError } from '@/lib/api';
 import { date, money, todayIso } from '@/lib/format';
 import { applyApiErrors, onInvalid } from '@/lib/forms';
 import { adminListing, apiQuery, CsvButton, StatusBadge, TenantLink, useQueryFilters, useSaPerms, type AdminPage } from '../../ui';
 import { InvoiceActionModal, invoiceMenu, type InvoiceAction } from '../../billing/InvoiceActions';
-import { BILLING_TYPE_OPTIONS, billingTypeLabel, INVOICE_BILLING_TYPE_OPTIONS, CopyButton, OPEN_STATUSES, PAID_STATUSES, type Invoice } from '../../billing/shared';
+import { BILLING_TYPE_OPTIONS, billingTypeLabel, INVOICE_BILLING_TYPE_OPTIONS, OPEN_STATUSES, PAID_STATUSES, type Invoice } from '../../billing/shared';
 import { loadTenants } from '../../components/lookups';
 import { invoicePath } from '../../paths';
 
@@ -163,7 +163,7 @@ export function InvoicesTab() {
                 <Icon name="open_in_new" />
               </IconButton>
             )}
-            <CopyButton text={r.invoiceUrl} label="Copiar link" />
+            <CopyButton iconOnly text={r.invoiceUrl} label="Copiar link" message="Link copiado." />
             <Dropdown
               align="end"
               trigger={(p) => (

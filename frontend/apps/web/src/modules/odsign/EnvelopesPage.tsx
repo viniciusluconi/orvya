@@ -269,7 +269,7 @@ export default function EnvelopesPage() {
               ? <EmptyState compact illustration="documents" title="Nenhum envelope ainda" description="Envie um documento para assinatura: os envelopes enviados pelo Orvya e os da conta ODSign aparecem aqui." action={newEnvelope} />
               : deleted && !narrowed
               ? <EmptyState compact illustration="documents" title="Nenhum envelope excluído" description="Os envelopes excluídos do Orvya aparecem aqui e podem ser restaurados." action={clear('Ver todos os envelopes')} />
-              : <EmptyState compact illustration="filter" title="Nenhum envelope encontrado" description="Confira a busca e os filtros." action={clear('Limpar filtros')} />
+              : <EmptyState compact illustration="filter" title="Nenhum envelope encontrado" description="Verifique os filtros selecionados." action={clear('Limpar filtros')} />
           }
         />
         <Pagination {...pagination} />

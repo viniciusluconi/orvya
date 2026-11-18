@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, Modal, Skeleton, Spinner, useConfirm, useToast } from '@orvya/ui';
+import { Badge, Button, EmptyState, Modal, Skeleton, Spinner, useConfirm, useToast } from '@orvya/ui';
 import { CircleCheck, CircleX, FileText } from '@orvya/ui/icons';
 import { cn } from '@orvya/ui/lib/utils';
 import { api, errorMessage } from '@/lib/api';
@@ -161,7 +161,7 @@ export function ReviewDrawer({ reviewId, onClose }: { reviewId: string | null; o
           )}
           <section>
             <h3 className="mt-0 mb-2 text-sm font-semibold">Arquivos alterados ({r.changedFiles.length})</h3>
-            {r.changedFiles.length === 0 ? <p className="m-0 text-muted-foreground">Nenhum arquivo alterado.</p> : (
+            {r.changedFiles.length === 0 ? <EmptyState compact illustration="documents" title="Nenhum arquivo alterado" /> : (
               <ul className="m-0 list-none space-y-1 p-0">
                 {r.changedFiles.map((file) => (
                   <li key={file}>

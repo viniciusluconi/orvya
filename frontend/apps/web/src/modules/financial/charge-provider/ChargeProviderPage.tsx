@@ -1,5 +1,4 @@
 import { useEditorGuard } from '@/lib/useEditorGuard';
-import { copyText as copy } from '@/lib/clipboard';
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -7,7 +6,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { z } from 'zod';
 import {
-  Icon, Banner, Button, Card, DescriptionList, Field, FormRow, Modal, MoneyInput, PageHeader, PercentInput, RadioGroup, Select, Skeleton, Switch, Textarea, TextInput, useConfirm, useToast,
+  Icon, Banner, Button, Card, CopyButton, DescriptionList, Field, FormRow, Modal, MoneyInput, PageHeader, PercentInput, RadioGroup, Select, Skeleton, Switch, Textarea, TextInput, useConfirm, useToast,
 } from '@orvya/ui';
 import { CHARGE_PROVIDER_LABEL, chargeAccountSettingsSchema, chargeEnvironmentLabel, formatBRL } from '@orvya/shared';
 import { api, ApiError, errorMessage } from '@/lib/api';
@@ -481,9 +480,7 @@ export function ChargeProviderSettings({ accountId: id, embedded = false }: { ac
             <p style={{ marginTop: 0 }}>O Orvya cadastra automaticamente o webhook na sua conta Asaas para receber as baixas de boletos e PIX.</p>
             <div className="row" style={{ flexWrap: 'nowrap' }}>
               <code style={{ wordBreak: 'break-all', padding: 'var(--space-3)', flex: 1 }}>{data.webhookUrl}</code>
-              <Button variant="outline" size="sm" icon={<Icon name="content_copy" />} onClick={() => copy(data.webhookUrl, toast)}>
-                Copiar
-              </Button>
+              <CopyButton text={data.webhookUrl} message="Endereço copiado." />
             </div>
             {data.enabled && (
               <div className="row" style={{ marginTop: 'var(--space-4)' }}>
@@ -544,13 +541,13 @@ export function ChargeProviderSettings({ accountId: id, embedded = false }: { ac
             <Field label="URL">
               <div className="flex min-w-0 items-center gap-2">
                 <TextInput readOnly value={manual.url} aria-label="URL do webhook" />
-                <Button variant="outline" size="sm" onClick={() => copy(manual.url, toast)}>Copiar</Button>
+                <CopyButton text={manual.url} message="Endereço copiado." />
               </div>
             </Field>
             <Field label="Token de autenticação">
               <div className="flex min-w-0 items-center gap-2">
-                <TextInput readOnly value={manual.token} aria-label="Token do webhook" />
-                <Button variant="outline" size="sm" onClick={() => copy(manual.token, toast)}>Copiar</Button>
+                <TextInput readOnly value={manual.token} aria-label="Token de autenticação do webhook" />
+                <CopyButton text={manual.token} message="Token copiado." />
               </div>
             </Field>
           </div>

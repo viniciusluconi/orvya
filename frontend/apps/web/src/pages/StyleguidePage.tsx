@@ -4,7 +4,7 @@ import { Tooltip, COLUMN_WIDTH, ICON_SIZES, ILLUSTRATIONS, type IconSize, type I
 import { TabPanel } from '@orvya/ui';
 import { AddButton } from '@/components/AddButton';
 import { useState } from 'react';
-import { Icon, AddLink, Autocomplete, Avatar, BackLink, Badge, Banner, BulkBar, Button, Card, Checkbox, ChecklistWidget, Chip, CodeBlock, Counter, DateInput, DescriptionList, Dropdown, EmptyState, EntityIcon, ErrorState, FilterButton, FilterChips, FormModal, FormSection, PeriodNav, ProgressBar, SearchBox, SearchField, MultiSelectFilter, Field, FileDrop, FormRow, IconButton, Illustration, Kpi, KpiRow, MaskedInput, MiniCalendar, Modal, MoneyInput, PageHeader, RadioGroup, RepeatableRows, RichTextEditor, RowMenu, Segmented, Select, Skeleton, Spinner, StatusDot, Switch, Table, Tabs, Textarea, TextInput, useConfirm, useToast, Pagination, type AcOption, type FilterGroup, type IconName } from '@orvya/ui';
+import { Icon, AddLink, Autocomplete, Avatar, BackLink, Badge, Banner, BulkBar, Button, Card, Checkbox, ChecklistWidget, Chip, CodeBlock, CopyButton, Counter, DateInput, DescriptionList, Dropdown, EmptyState, EntityIcon, ErrorState, FilterButton, FilterChips, FormModal, FormSection, PeriodNav, ProgressBar, SearchBox, SearchField, MultiSelectFilter, Field, FileDrop, FormRow, IconButton, Illustration, Kpi, KpiRow, MaskedInput, MiniCalendar, Modal, MoneyInput, PageHeader, RadioGroup, RepeatableRows, RichTextEditor, RowMenu, Segmented, Select, Skeleton, Spinner, StatusDot, Switch, Table, Tabs, Textarea, TextInput, useConfirm, useToast, Pagination, type AcOption, type FilterGroup, type IconName } from '@orvya/ui';
 import { Building2 } from '@orvya/ui/icons';
 
 const OPTIONS: AcOption[] = ['Mercado Bom Preço Ltda.', 'Maria Aparecida Souza', 'João Pereira Lima', 'Construtora Horizonte S.A.'].map((label, i) => ({ id: String(i), label, sublabel: i % 2 ? 'Cliente' : null }));
@@ -97,6 +97,12 @@ export default function StyleguidePage() {
           <Button disabled>Desabilitado</Button>
           <IconButton label="Mais ações"><Icon name="more_vert" /></IconButton>
           <AddButton label="Adicionar tarefa" />
+        </div>
+        {/* Copiar: o mesmo botão no app, no Super Admin e no portal (só ícone ao lado do valor, ou com texto). */}
+        <div className="row" style={{ marginTop: 'var(--space-5)' }}>
+          <code className="text-xs">0000.11111 22222.333333</code>
+          <CopyButton iconOnly text="0000.11111 22222.333333" label="Copiar linha digitável" message="Linha digitável copiada." />
+          <CopyButton text="https://orvya.net/webhook" message="Endereço copiado." />
         </div>
       </Card>
 

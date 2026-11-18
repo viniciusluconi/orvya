@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { Button, DateInput, Field, Modal, Textarea, TextInput, useToast, type ToastId } from '@orvya/ui';
+import { Button, CopyButton, DateInput, Field, Modal, Textarea, TextInput, useToast, type ToastId } from '@orvya/ui';
 import { chargeResendSchema, formatBRL } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { runBulkItems } from '@/lib/bulkSelection';
@@ -74,7 +74,7 @@ export function BulkChargeActions({ accountId, rows, action, onDone, onClose }: 
         <span className="min-w-0 text-sm">{row.customerName} · {formatBRL(row.value)}</span>
         {row.invoiceUrl || row.bankSlipUrl ? <Button variant="outline" size="sm" asChild><a href={whatsAppLink(null, shareText(row))} target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a></Button> : <span className="text-sm text-muted-foreground">Link indisponível</span>}
       </div>)}
-      <Button variant="outline" disabled={!rows.some(row => row.invoiceUrl || row.bankSlipUrl)} onClick={() => navigator.clipboard.writeText(rows.filter(row => row.invoiceUrl || row.bankSlipUrl).map(shareText).join('\n')).then(() => toast.success('Links copiados.')).catch(error => toast.error(errorMessage(error)))}>Copiar todos os links</Button>
+      <CopyButton disabled={!rows.some(row => row.invoiceUrl || row.bankSlipUrl)} text={rows.filter(row => row.invoiceUrl || row.bankSlipUrl).map(shareText).join('\n')} label="Copiar todos os links" message="Links copiados." />
     </div>}
   </Modal>;
 }

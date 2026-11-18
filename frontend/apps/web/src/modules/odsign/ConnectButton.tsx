@@ -26,9 +26,9 @@ export function OdsignConnectCta({ start, busy, available }: { start: (mode: Con
       <OdsignConnectButton onClick={() => start('connect')} busy={busy} disabled={!available} />
       <p className="m-0 text-sm text-muted-foreground">
         Não tem conta no ODSign?{' '}
-        <button type="button" className="font-medium text-primary underline-offset-4 hover:underline disabled:opacity-50" disabled={busy || !available} onClick={() => start('signup')}>
+        <Button variant="link" size="inline" className="align-baseline" disabled={busy || !available} onClick={() => start('signup')}>
           Criar conta
-        </button>
+        </Button>
       </p>
       <p className="m-0 text-xs text-muted-foreground">
         Você entra na sua conta ODSign e autoriza o Orvya a ver a conta, o plano e os envelopes, a enviar envelopes e a baixar os documentos assinados em seu nome. Dá para desconectar quando quiser.

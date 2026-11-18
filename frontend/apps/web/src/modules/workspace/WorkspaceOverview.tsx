@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import type { WorkspaceCalendar, WorkspaceSummary } from '@orvya/shared';
-import { Icon, IconButton, MiniCalendar, Panel } from '@orvya/ui';
+import { Icon, IconButton, MiniCalendar, Panel, Skeleton } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api } from '@/lib/api';
 import { addDaysIso, todayIso } from '@/lib/format';
@@ -12,8 +12,6 @@ import { useFolderCounts, useOdsignEnabled } from '@/modules/odsign/api';
 import { ChargesOverview } from './ChargesOverview';
 import { useCompletedEnvelopes } from './useCompletedEnvelopes';
 import { WhatsAppOptInBanner } from './WhatsAppOptInBanner';
-
-const placeholder = 'inline-block h-4 w-6 animate-pulse rounded-sm bg-border align-middle';
 
 interface Metric {
   label: string;
@@ -33,7 +31,7 @@ function MetricCard({ label, description, value, to, alert, dangerHover, loading
   const body = (
     <>
       <span className="flex min-w-0 flex-1 items-baseline gap-2">
-        {loading ? <strong className={placeholder} aria-hidden /> : <strong className={cn('text-lg leading-7 font-normal tabular-nums', alert && value ? 'text-destructive' : 'text-foreground', hoverColor)}>{value?.toLocaleString('pt-BR') ?? '—'}</strong>}
+        {loading ? <Skeleton height={16} width={24} /> : <strong className={cn('text-lg leading-7 font-normal tabular-nums', alert && value ? 'text-destructive' : 'text-foreground', hoverColor)}>{value?.toLocaleString('pt-BR') ?? '—'}</strong>}
         <span className={cn('min-w-0 text-sm text-foreground', hoverColor)}>{label}</span>
       </span>
       {to && <Icon name="chevron_right" size="sm" className={cn('shrink-0 self-center text-muted-foreground', hoverColor)} aria-hidden />}

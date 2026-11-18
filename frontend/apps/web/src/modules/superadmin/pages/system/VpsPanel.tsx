@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge, Banner, Button, Card, CodeBlock, Field, Skeleton, TextInput, useConfirm, useToast, type BadgeTone } from '@orvya/ui';
+import { Badge, Banner, Button, Card, CodeBlock, EmptyState, Field, Skeleton, TextInput, useConfirm, useToast, type BadgeTone } from '@orvya/ui';
 import { ApiError, api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { ErrorCard, useSaPerms } from '../../ui';
@@ -115,7 +115,7 @@ export function VpsPanel() {
               </li>
             ))}
           </ul>
-        ) : <p className="m-0 px-5 py-4 text-sm text-muted-foreground">Nenhum pedido enviado.</p>}
+        ) : <EmptyState compact illustration="server" title="Nenhum pedido enviado" />}
       </Card>
     </div>
   );

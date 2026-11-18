@@ -4,13 +4,12 @@ import { TabPanel } from '@orvya/ui';
 import { useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Icon, Avatar, BackLink, Button, Card, Field, FormModal, Modal, PageHeader, RadioGroup, RowMenu, Skeleton, Table, Tabs, TextInput, useToast, useConfirm, type Column, type ToastId } from '@orvya/ui';
+import { Avatar, BackLink, Button, Card, CopyButton, Field, FormModal, Modal, PageHeader, RadioGroup, RowMenu, Skeleton, Table, Tabs, TextInput, useToast, useConfirm, type Column, type ToastId } from '@orvya/ui';
 import { PLATFORM_ROLE_LABEL, SIGNUP_SOURCE_LABELS, type SignupSource } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { useQueryFilters, ErrorCard, StatusBadge, TenantLink, useSaPerms } from '../ui';
 import { AuditList } from '../components/shared';
-import { copyText } from '@/lib/clipboard';
 import { PROFILE_LABEL } from '../format';
 import { UserStatusBadge as UserStatus } from './accounts/UsersTab';
 import { accountsPath } from '../paths';
@@ -241,9 +240,7 @@ function ResetModal({ userId, email, onClose }: { userId: string; email: string;
         title="Link de redefinição"
         footer={
           <>
-            <Button variant="outline" icon={<Icon name="content_copy" />} onClick={() => copyText(link.link, toast)}>
-              Copiar
-            </Button>
+            <CopyButton text={link.link} message="Link copiado." />
             <Button onClick={onClose}>Fechar</Button>
           </>
         }

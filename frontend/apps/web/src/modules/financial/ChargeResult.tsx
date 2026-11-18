@@ -1,17 +1,14 @@
 import type React from 'react';
-import { Icon, Button, DescriptionList, IconButton, Modal, useToast } from '@orvya/ui';
+import { Icon, Button, CopyButton, DescriptionList, Modal } from '@orvya/ui';
 import { CHARGE_STATUS_LABEL } from '@orvya/shared';
-import { copyText } from '@/lib/clipboard';
 import type { ChargeResult } from './api';
 
-function CopyLine({ value, label }: { value: string; label: string }) {
-  const toast = useToast();
+/** Valor longo (linha digitável, código PIX, link) com o botão de copiar ao lado. */
+function CopyLine({ value, label, message }: { value: string; label: string; message: string }) {
   return (
     <span className="row" style={{ gap: 'var(--space-2)', alignItems: 'flex-start' }}>
       <code style={{ wordBreak: 'break-all', flex: 1 }}>{value}</code>
-      <IconButton label={`Copiar ${label}`} variant="ghost" onClick={() => copyText(value, toast, `${label} copiado.`)} size="icon-sm">
-        <Icon name="content_copy" />
-      </IconButton>
+      <CopyButton iconOnly text={value} label={`Copiar ${label}`} message={message} />
     </span>
   );
 }
@@ -23,9 +20,9 @@ export const chargeStatusLabel = (status: string) => CHARGE_STATUS_LABEL[status]
 export function ChargeInfo({ c }: { c: Pick<ChargeResult, 'invoiceUrl' | 'bankSlipUrl' | 'identificationField' | 'pix' | 'status'> }) {
   const items: [string, React.JSX.Element][] = [];
   if (c.status) items.push(['Situação da cobrança', <span key="s">{chargeStatusLabel(c.status)}</span>]);
-  if (c.identificationField) items.push(['Linha digitável', <CopyLine key="l" value={c.identificationField} label="Linha digitável" />]);
-  if (c.pix?.payload) items.push(['PIX copia e cola', <CopyLine key="p" value={c.pix.payload} label="Código PIX" />]);
-  if (c.invoiceUrl) items.push(['Link da fatura', <CopyLine key="u" value={c.invoiceUrl} label="Link" />]);
+  if (c.identificationField) items.push(['Linha digitável', <CopyLine key="l" value={c.identificationField} label="linha digitável" message="Linha digitável copiada." />]);
+  if (c.pix?.payload) items.push(['PIX copia e cola', <CopyLine key="p" value={c.pix.payload} label="código PIX" message="Código PIX copiado." />]);
+  if (c.invoiceUrl) items.push(['Link da fatura', <CopyLine key="u" value={c.invoiceUrl} label="link da fatura" message="Link copiado." />]);
   return (
     <div className="stack-sm">
       <DescriptionList upper items={items} />

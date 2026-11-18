@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge, Banner, Button, Card, CodeBlock, Dropdown, Skeleton, useConfirm, useToast, type BadgeTone } from '@orvya/ui';
+import { Badge, Banner, Button, Card, CodeBlock, Dropdown, EmptyState, Skeleton, useConfirm, useToast, type BadgeTone } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { ChevronDown } from '@orvya/ui/icons';
 import { api, errorMessage } from '@/lib/api';
@@ -182,7 +182,7 @@ export function SystemPanel() {
               </li>
             ))}
           </ul>
-        ) : <p className="m-0 px-5 py-4 text-sm text-muted-foreground">Nenhum erro registrado.</p>}
+        ) : <EmptyState compact illustration="alerts-ok" title="Nenhum erro registrado" />}
       </Card>
     </div>
   );
@@ -224,7 +224,7 @@ export function ReleaseHistory() {
               </li>
             ))}
           </ul>
-        ) : <p className="m-0 px-5 py-4 text-sm text-muted-foreground">Nenhuma troca de versão registrada.</p>}
+        ) : <EmptyState compact illustration="history" title="Nenhuma troca de versão registrada" />}
       </Card>
   );
 }

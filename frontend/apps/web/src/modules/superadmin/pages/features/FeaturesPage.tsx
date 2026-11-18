@@ -27,7 +27,7 @@ function OverridesDrawer({ feature, onClose }: { feature: CatalogFeature | null;
     <Modal open={!!feature} onClose={onClose} placement="drawer" size="narrow" title={current ? `Exceções · ${current.label}` : 'Exceções'} description="Escritórios com regra própria, acima do plano e do padrão global.">
       {current && (
         <div className="space-y-5 text-sm">
-          {current.overrides.length === 0 ? <p className="m-0 text-muted-foreground">Nenhum escritório tem exceção para esta funcionalidade.</p> : (
+          {current.overrides.length === 0 ? <EmptyState compact illustration="settings" title="Nenhuma exceção" description="Nenhum escritório tem regra própria para esta funcionalidade." /> : (
             <ul className="m-0 list-none divide-y divide-border rounded-md border border-border p-0">
               {current.overrides.map((o) => (
                 <li key={o.tenantId} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">

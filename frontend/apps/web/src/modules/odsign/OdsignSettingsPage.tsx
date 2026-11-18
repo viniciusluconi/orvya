@@ -2,7 +2,7 @@ import { useEffect, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  BackLink, Badge, Banner, Button, Card, DescriptionList, FormStack, Icon, PageHeader, Spinner, Switch, useConfirm, useToast,
+  BackLink, Badge, Banner, Button, Card, DescriptionList, FormStack, Icon, PageHeader, ProgressBar, Spinner, Switch, useConfirm, useToast,
 } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
@@ -40,11 +40,7 @@ function UsageRow({ label, usage }: { label: string; usage: PlanUsage | undefine
   return (
     <div className="flex flex-col gap-1">
       <div className="flex justify-between gap-3 text-sm"><span>{label}</span><span className="text-muted-foreground">{text}</span></div>
-      {limited && (
-        <div className="h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label={label} aria-valuenow={usage.used} aria-valuemin={0} aria-valuemax={usage.limit as number}>
-          <div className={pct >= 90 ? 'h-full bg-warning' : 'h-full bg-primary'} style={{ width: `${pct}%` }} />
-        </div>
-      )}
+      {limited && <ProgressBar value={pct} label={label} valueText={text} tone={pct >= 90 ? 'warning' : 'primary'} className="h-1.5 flex-none" />}
     </div>
   );
 }

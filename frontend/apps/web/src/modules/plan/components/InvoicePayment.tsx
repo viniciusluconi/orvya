@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Banner, Button, Dropdown, Icon, Modal, Skeleton, Textarea, useToast } from '@orvya/ui';
+import { Banner, Button, CopyButton, Dropdown, Icon, Modal, Skeleton, Textarea } from '@orvya/ui';
 import { INVOICE_OPEN, isBillingType, planBillingType, type BillingType } from '@orvya/shared';
 import { api } from '@/lib/api';
-import { copyText } from '@/lib/clipboard';
 import { date, money } from '@/lib/format';
 import { ErrorCard } from '@/components/ErrorCard';
 import type { PlanInvoice } from '../shared';
@@ -153,7 +152,6 @@ export function PixModal({
 
 /** QR Code e código copia e cola do PIX, usados no modal e no pagamento dentro do checkout. */
 export function PixPanel({ invoiceId, scope = 'tenant' }: { invoiceId: string; scope?: 'tenant' | 'platform' }) {
-  const toast = useToast();
   const prefix = scope === 'platform' ? '/superadmin/invoices' : '/subscription/invoices';
   const q = useQuery({
     queryKey: [scope === 'platform' ? 'sa' : 'subscription', 'pix', invoiceId],
@@ -211,14 +209,14 @@ export function PixPanel({ invoiceId, scope = 'tenant' }: { invoiceId: string; s
           className="mt-2 break-all font-mono text-xs"
         />
       </label>
-      <Button
+      <CopyButton
         block
+        variant="default"
         disabled={!q.data?.payload}
-        icon={<Icon name="content_copy" />}
-        onClick={() => copyText(q.data?.payload ?? '', toast, 'Código PIX copiado.')}
-      >
-        Copiar código
-      </Button>
+        text={q.data?.payload}
+        label="Copiar código"
+        message="Código PIX copiado."
+      />
       {q.data?.expirationDate && (
         <p className="text-xs text-muted-foreground">Válido até {date(q.data.expirationDate)}</p>
       )}
@@ -231,7 +229,6 @@ export function PixPanel({ invoiceId, scope = 'tenant' }: { invoiceId: string; s
 
 /** Linha digitável e PDF do boleto, sem sair da plataforma. */
 export function BoletoPanel({ invoice }: { invoice: PlanInvoice }) {
-  const toast = useToast();
   const q = useQuery({
     queryKey: ['subscription', 'boleto', invoice.id],
     queryFn: ({ signal }) =>
@@ -260,13 +257,14 @@ export function BoletoPanel({ invoice }: { invoice: PlanInvoice }) {
               className="mt-2 break-all font-mono text-xs"
             />
           </label>
-          <Button
+          <CopyButton
             block
-            icon={<Icon name="content_copy" />}
-            onClick={() => copyText(q.data?.identificationField ?? '', toast, 'Linha digitável copiada.')}
-          >
-            Copiar linha digitável
-          </Button>
+            variant="default"
+            disabled={!q.data?.identificationField}
+            text={q.data?.identificationField}
+            label="Copiar linha digitável"
+            message="Linha digitável copiada."
+          />
         </>
       )}
       {slipUrl && (

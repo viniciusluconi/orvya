@@ -26,8 +26,6 @@ import { TYPE_NOUN, useBoards, useInvalidateActivities, useTaskLists, type Activ
 import { ActivityTitleSelect } from './ActivityTitleSelect';
 import { ActivityAttachments } from './ActivityAttachments';
 import { PendingAttachmentsField, uploadPendingAttachments } from './PendingAttachments';
-import { Button as ShadButton } from '@orvya/ui/shadcn/button';
-import { cn } from '@orvya/ui/lib/utils';
 import { inlineClass, linkSmClass } from './classes';
 
 interface FormValues {
@@ -345,9 +343,9 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
         render={({ field }) => <Autocomplete value={field.value} onChange={field.onChange} load={suggest('responsible')} placeholder="Digite o nome do responsável ou da equipe" invalid={!!err('responsible')} aria-label="Responsável" />}
       />
       {!showParticipants ? (
-        <ShadButton type="button" variant="link" className={linkSmClass} onClick={() => setShowParticipants(true)}>
+        <Button variant="link" size="inline" className={linkSmClass} onClick={() => setShowParticipants(true)}>
           Envolver mais pessoas
-        </ShadButton>
+        </Button>
       ) : null}
     </Field>
   );
@@ -448,9 +446,9 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
                     {newList === null ? (
                       <>
                         <SearchableSelect id="af-list" {...register('taskListId')} invalid={!!err('taskListId')} options={(lists.data ?? []).map((l) => ({ value: l.id, label: l.name }))} />
-                        <ShadButton type="button" variant="link" className={linkSmClass} onClick={() => setNewList('')}>
+                        <Button variant="link" size="inline" className={linkSmClass} onClick={() => setNewList('')}>
                           Criar nova lista
-                        </ShadButton>
+                        </Button>
                       </>
                     ) : (
                       <div className={inlineClass}>
@@ -518,9 +516,9 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
                     <span className="inline-flex items-center gap-1 text-sm text-foreground">
                       <Icon name="repeat" size="xs" /> {RECURRENCE_LABEL[recurrenceRule as keyof typeof RECURRENCE_LABEL]}
                       {recurrenceUntil ? ` até ${recurrenceUntil.split('-').reverse().join('/')}` : ''}
-                      <ShadButton type="button" variant="link" className={cn(linkSmClass, 'm-0 ml-1')} onClick={() => setRecurrenceOpen(true)}>
+                      <Button variant="link" size="inline" className="ml-1" onClick={() => setRecurrenceOpen(true)}>
                         Alterar
-                      </ShadButton>
+                      </Button>
                       <IconButton label="Remover recorrência" size="icon-xs" onClick={() => { setValue('recurrenceRule', '', { shouldDirty: true }); setValue('recurrenceUntil', null); }}>
                         <Icon name="close" />
                       </IconButton>

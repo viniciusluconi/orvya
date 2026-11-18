@@ -113,7 +113,7 @@ function UpcomingActivities({
           })}
         </ul>
       ) : (
-        <p className="m-0 text-sm text-muted-foreground">Nenhuma atividade em aberto.</p>
+        <EmptyState compact illustration="tasks" title="Nenhuma atividade em aberto" />
       )}
       {types.length > 0 && (
         <div className="mt-4">

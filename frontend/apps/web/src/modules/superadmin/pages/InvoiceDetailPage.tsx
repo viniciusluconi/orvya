@@ -4,13 +4,13 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { cn } from '@orvya/ui/lib/utils';
 import { useQuery } from '@tanstack/react-query';
-import { Icon, BackLink, Badge, Banner, Button, Card, DescriptionList, PageHeader, Skeleton } from '@orvya/ui';
+import { Icon, BackLink, Badge, Banner, Button, Card, CopyButton, DescriptionList, PageHeader, Skeleton } from '@orvya/ui';
 import { INVOICE_KIND_LABEL, SUBSCRIPTION_STATUS_LABEL } from '@orvya/shared';
 import { api } from '@/lib/api';
 import { date, dateTime, money } from '@/lib/format';
 import { ErrorCard, StatusBadge, TenantLink, useSaPerms } from '../ui';
 import { canSimulate, canSimulateRefund, InvoiceActionModal, type InvoiceAction } from '../billing/InvoiceActions';
-import { billingTypeLabel, CopyButton, OPEN_STATUSES, webhookEventLabel, type Invoice } from '../billing/shared';
+import { billingTypeLabel, OPEN_STATUSES, webhookEventLabel, type Invoice } from '../billing/shared';
 import { cycleLabel } from '../format';
 import { billingPath } from '../paths';
 
@@ -109,10 +109,10 @@ export default function InvoiceDetailPage() {
               ['Pago em', inv.paidAt ? date(inv.paidAt) : '—'],
               ['Cancelada em', inv.canceledAt ? dateTime(inv.canceledAt) : '—'],
               ['Forma', billingTypeLabel(inv.billingType)],
-              ['Código no provedor', inv.asaasPaymentId ? <span className="row"><code>{inv.asaasPaymentId}</code><CopyButton text={inv.asaasPaymentId} /></span> : '—'],
-              ['Link da fatura', inv.invoiceUrl ? <span className="row"><a href={inv.invoiceUrl} target="_blank" rel="noreferrer">Abrir</a><CopyButton text={inv.invoiceUrl} /></span> : '—'],
-              ['Boleto (PDF)', inv.bankSlipUrl ? <span className="row"><a href={inv.bankSlipUrl} target="_blank" rel="noreferrer">Abrir</a><CopyButton text={inv.bankSlipUrl} /></span> : '—'],
-              ['Linha digitável', inv.identificationField ? <span className="row"><code className="break-all">{inv.identificationField}</code><CopyButton text={inv.identificationField} /></span> : '—'],
+              ['Código no provedor', inv.asaasPaymentId ? <span className="row"><code>{inv.asaasPaymentId}</code><CopyButton iconOnly text={inv.asaasPaymentId} label="Copiar código no provedor" message="Código copiado." /></span> : '—'],
+              ['Link da fatura', inv.invoiceUrl ? <span className="row"><a href={inv.invoiceUrl} target="_blank" rel="noreferrer">Abrir</a><CopyButton iconOnly text={inv.invoiceUrl} label="Copiar link da fatura" message="Link copiado." /></span> : '—'],
+              ['Boleto (PDF)', inv.bankSlipUrl ? <span className="row"><a href={inv.bankSlipUrl} target="_blank" rel="noreferrer">Abrir</a><CopyButton iconOnly text={inv.bankSlipUrl} label="Copiar link do boleto" message="Link copiado." /></span> : '—'],
+              ['Linha digitável', inv.identificationField ? <span className="row"><code className="break-all">{inv.identificationField}</code><CopyButton iconOnly text={inv.identificationField} label="Copiar linha digitável" message="Linha digitável copiada." /></span> : '—'],
               ['PIX copia e cola', isOpen && (!inv.billingType || ['PIX', 'UNDEFINED'].includes(inv.billingType)) ? <Button variant="link" size="sm" onClick={() => setAct('pix')}>Gerar</Button> : '—'],
               ['Criada em', dateTime(inv.createdAt)],
             ]}

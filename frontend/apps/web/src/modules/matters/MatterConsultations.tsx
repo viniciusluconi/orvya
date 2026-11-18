@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { usePagedQuery } from '@/lib/usePagedQuery';
-import { Card, Pagination, Skeleton } from '@orvya/ui';
+import { Card, EmptyState, Pagination, Skeleton } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api } from '@/lib/api';
 import { dateTime } from '@/lib/format';
@@ -51,7 +51,7 @@ export function MatterConsultations({ matterId, onAdd }: { matterId: string; onA
           ))}
         </ul>
       ) : (
-        <p className="m-0 text-sm text-muted-foreground">Nenhum atendimento vinculado.</p>
+        <EmptyState compact illustration="consultations" title="Nenhum atendimento vinculado" />
       )}
       <Pagination {...pagination} />
     </Card>

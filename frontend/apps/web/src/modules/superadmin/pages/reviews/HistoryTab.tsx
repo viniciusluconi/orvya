@@ -50,7 +50,7 @@ export function HistoryTab({ catalog, onOpen }: { catalog?: ReviewCatalog; onOpe
         onRowClick={(r) => onOpen(r.id)}
         rowLabel={(r) => `Abrir revisão de ${targetName.get(r.targetKey) ?? r.targetName}`}
         empty={list.hasFilters
-          ? <EmptyState compact illustration="filter" title="Nenhuma revisão encontrada" description="Ajuste os filtros." />
+          ? <EmptyState compact illustration="filter" title="Nenhuma revisão encontrada" description="Verifique os filtros selecionados." />
           : <EmptyState compact illustration="history" title="Nenhuma revisão feita ainda" description="Escolha um alvo na aba Alvos e use Revisar." />}
       />
       {history.data && <Pagination page={history.data.page} pageSize={history.data.pageSize} total={history.data.total} onPage={list.setPage} onPageSize={list.setPageSize} />}

@@ -3,8 +3,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { officePath } from '../../paths';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Icon, Button, Checkbox, Chip, Field, FilterButton, FilterChips, FilterSection, FormModal, Pagination, RadioGroup, SearchBox, Select, Sub, Table, Toolbar, useToast, COLUMN_WIDTH, type FilterGroup } from '@orvya/ui';
-import { copyText } from '@/lib/clipboard';
+import { Icon, Button, Checkbox, Chip, copyText, Field, FilterButton, FilterChips, FilterSection, FormModal, Pagination, RadioGroup, SearchBox, Select, Sub, Table, Toolbar, useToast, COLUMN_WIDTH, type FilterGroup } from '@orvya/ui';
 import { planBillingType, SUBSCRIPTION_STATUS_LABEL } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { date, money } from '@/lib/format';
@@ -118,7 +117,7 @@ export function SubscriptionsTab() {
           { label: 'Descartar contratação pendente', onClick: () => setAct({ s: r, a: 'abandon' }), hidden: !perms.canBilling || r.status !== 'PENDING_PAYMENT' },
           { label: r.status === 'PENDING_PAYMENT' ? 'Verificar emissão' : 'Atualizar situação', onClick: () => setAct({ s: r, a: 'sync' }), hidden: !perms.canBilling || (!r.asaasSubscriptionId && r.status !== 'PENDING_PAYMENT') },
           { label: 'Reativar', onClick: () => setAct({ s: r, a: 'reactivate' }), hidden: !perms.canBilling || !(r.status === 'CANCELED' || (r.cancelAt && r.status !== 'CANCELED')) },
-          { label: 'Copiar código no provedor', onClick: () => void copyText(r.asaasSubscriptionId!, toast), hidden: !r.asaasSubscriptionId },
+          { label: 'Copiar código no provedor', onClick: () => void copyText(r.asaasSubscriptionId!, toast, 'Código copiado.'), hidden: !r.asaasSubscriptionId },
           { label: 'Cancelar assinatura', onClick: () => setAct({ s: r, a: 'cancel' }), hidden: !perms.canBilling || ['CANCELED', 'PENDING_PAYMENT'].includes(r.status) || !!r.cancelAt, danger: true },
         ]}
       />

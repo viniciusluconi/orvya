@@ -1,4 +1,5 @@
 export * from './components/Button';
+export * from './components/CopyButton';
 export * from './components/Icon';
 export * from './components/Form';
 export * from './components/SearchBox';

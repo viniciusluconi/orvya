@@ -2,13 +2,12 @@ import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Avatar, Badge, Banner, BulkBar, Button, COLUMN_WIDTH, DescriptionList, EmptyState, Icon, IconButton, PageHeader, RowMenu,
+  Avatar, Badge, Banner, BulkBar, Button, COLUMN_WIDTH, CopyButton, copyText, DescriptionList, EmptyState, Icon, PageHeader, RowMenu,
   Spinner, Table, TabPanel, Tabs, useToast, type BadgeTone,
 } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { FileTypeIcon } from '@/components/FileTypeIcon';
 import { api } from '@/lib/api';
-import { copyText } from '@/lib/clipboard';
 import { bytes, date, dateTime, time } from '@/lib/format';
 import { downloadEnvelopeFile, useOdsignConnection, type AuditEvent, type EnvelopeDetail, type EnvelopeRecipient, type Proof } from './api';
 import { AUTH_METHOD_ICON, authMethod, CHANNEL_ICON, channel, DOWNLOADS, formatPhone, SOURCE_LABEL, STATUS_LABEL, STATUS_TONE } from './labels';
@@ -180,11 +179,9 @@ function HistoryTab({ e }: { e: EnvelopeDetail }) {
 }
 
 function DetailsTab({ e }: { e: EnvelopeDetail }) {
-  const toast = useToast();
-  const copyId = () => void copyText(e.odsignId, toast, 'Identificador copiado.');
   const items: [ReactNode, ReactNode][] = [
     ['Assunto', e.subject],
-    ['Identificador', <span key="id" className="inline-flex items-center gap-1 break-all tabular-nums">{e.odsignId}<IconButton label="Copiar o identificador" variant="ghost" size="icon-xs" onClick={copyId}><Icon name="content_copy" /></IconButton></span>],
+    ['Identificador', <span key="id" className="inline-flex items-center gap-1 break-all tabular-nums">{e.odsignId}<CopyButton iconOnly size="icon-xs" text={e.odsignId} label="Copiar o identificador" message="Identificador copiado." /></span>],
     ['Remetente', [e.sender.name, e.sender.email].filter(Boolean).join(' · ') || '—'],
     ['Origem', e.origin === 'ORVYA' ? `Enviado pelo Orvya${e.createdBy?.name ? ` por ${e.createdBy.name}` : ''}` : 'Importado da conta ODSign'],
     ['Criado em', e.createdAt ? dateTime(e.createdAt) : '—'],
@@ -260,7 +257,7 @@ export default function EnvelopeDetailPage() {
             <span aria-hidden className="text-muted-foreground">|</span>
             <span className="inline-flex items-center gap-1 tabular-nums">
               ID {e.odsignId.slice(0, 8).toUpperCase()}…
-              <IconButton label="Copiar o identificador do envelope" variant="ghost" size="icon-xs" onClick={() => void copyText(e.odsignId, toast, 'Identificador copiado.')}><Icon name="content_copy" /></IconButton>
+              <CopyButton iconOnly size="icon-xs" text={e.odsignId} label="Copiar o identificador do envelope" message="Identificador copiado." />
             </span>
             {inProgress(e.status) && e.expiresAt && <><span aria-hidden className="text-muted-foreground">|</span><span>Expira em {date(e.expiresAt)}</span></>}
           </span>

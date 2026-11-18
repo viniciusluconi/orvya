@@ -229,7 +229,7 @@ function PreviewModal({ plans, onClose }: { plans: PlanAdmin[]; onClose: () => v
     <Modal open onClose={onClose} title="Pré-visualização — Escolha o seu plano" width={1100}>
       <div className="stack-sm">
         <Segmented<Cycle> ariaLabel="Ciclo de cobrança" value={cycle} onChange={setCycle} options={CYCLE_OPTIONS as { value: Cycle; label: string }[]} />
-        {plans.length === 0 ? <p className="muted">Nenhum plano ativo e público.</p> : <PlanCards plans={plans.map((p) => toCardData(p))} cycle={cycle} renderAction={() => <Button block variant="default" disabled>Contratar</Button>} />}
+        {plans.length === 0 ? <EmptyState compact illustration="plans" title="Nenhum plano ativo e público" description="Os planos ativos e públicos aparecem aqui como na página de contratação." /> : <PlanCards plans={plans.map((p) => toCardData(p))} cycle={cycle} renderAction={() => <Button block variant="default" disabled>Contratar</Button>} />}
       </div>
     </Modal>
   );

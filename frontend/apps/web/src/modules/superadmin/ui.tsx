@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
-import { Icon, ProgressBar, Button, EmptyState, useToast, type IllustrationName, type ToastId, type ToastResult } from '@orvya/ui';
+import { Icon, Button, EmptyState, useToast, type IllustrationName, type ToastId, type ToastResult } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { officePath, type OfficeTab } from './paths';
 import { hasPlatformArea, hasPlatformPermission } from '@orvya/shared';
@@ -218,17 +218,6 @@ export function CsvButton({ path, query, name }: { path: string; query?: Record<
     >
       Exportar CSV
     </Button>
-  );
-}
-
-/** Barra de uso (verde < 70%, dourado 70–89%, vermelho ≥ 90%). */
-export function UsageBar({ used, max, label }: { used: number; max: number; label?: ReactNode }) {
-  const pct = max > 0 ? Math.min(100, Math.round((used / max) * 100)) : used > 0 ? 100 : 0;
-  return (
-    <div className="min-w-[100px]">
-      {label && <div className="mb-[var(--space-1)]">{label}</div>}
-      <ProgressBar value={pct} label={typeof label === 'string' ? label : 'Uso do limite'} tone={pct >= 90 ? 'danger' : pct >= 70 ? 'warning' : 'success'} />
-    </div>
   );
 }
 

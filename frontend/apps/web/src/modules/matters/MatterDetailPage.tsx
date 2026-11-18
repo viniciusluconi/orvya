@@ -14,6 +14,7 @@ import {
   IconButton,
   Autocomplete,
   Button,
+  CopyButton,
   Dropdown,
   EmptyState,
   Field,
@@ -413,20 +414,13 @@ export default function MatterDetailPage() {
               {m.cnjFormatted && (
                 <span className="inline-flex items-center gap-1">
                   <span className="tabular-nums">{m.cnjFormatted}</span>
-                  <IconButton
+                  <CopyButton
+                    iconOnly
+                    text={m.cnjFormatted}
                     label="Copiar número CNJ"
+                    message="Número CNJ copiado."
                     className="size-4! p-0 [&_[data-symbol]]:size-4!"
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={() => {
-                      void navigator.clipboard
-                        .writeText(m.cnjFormatted!)
-                        .then(() => toast.success('Número CNJ copiado.'))
-                        .catch(() => toast.error('Não foi possível copiar o número.'));
-                    }}
-                  >
-                    <Icon name="content_copy" />
-                  </IconButton>
+                  />
                   {m.tribunalUrl && (
                     <a
                       href={m.tribunalUrl}
