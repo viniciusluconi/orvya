@@ -20,6 +20,7 @@ import { CodeInput, readSignupChallenge, saveSignupChallenge, type SignupChallen
 import { trialLine, usePublicSettings, type PublicSettings } from './publicSettings';
 import { EMPTY_HOW_HEARD, HowHeardField, howHeardAttribution, type HowHeardValue } from './HowHeard';
 import { captureOrigin, currentOrigin } from '@/lib/origin';
+import { rememberWelcomeOab, withWelcomeOab } from './welcomeOab';
 
 /** Celular da própria pessoa (cadastro e correção): teclado de telefone, preenchimento automático e o exemplo com DDD. */
 const ownPhone = { type: 'tel', autoComplete: 'tel-national', placeholder: '(45) 99999-9999' } as const;
@@ -41,6 +42,8 @@ const signInAside = <>Já tem uma conta? <Link to="/login">Entrar</Link></>;
 export function SignupPage() {
   // Origem do acesso (UTM, clique de anúncio, convênio): lida da URL na chegada e enviada no cadastro.
   captureOrigin();
+  // OAB da busca pública do site: a janela de boas-vindas vem preenchida e importa logo depois do cadastro.
+  useEffect(() => { rememberWelcomeOab(window.location.search); }, []);
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const pub = usePublicSettings();
@@ -256,7 +259,7 @@ function CodeStep({ pending, name, onPending, onRestart }: { pending: SignupChal
       const result = await api.post<{ redirectTo: string }>('/auth/signup/verify', { token: pending.token, code });
       saveSignupChallenge(null);
       await refresh();
-      navigate(result.redirectTo, { replace: true });
+      navigate(withWelcomeOab(result.redirectTo), { replace: true });
     } catch (e) { setError(errorMessage(e)); }
     finally { lock.current = false; setBusy(false); }
   };
@@ -339,7 +342,7 @@ function GoogleDetailsStep({ notice, smsEnabled, offer, onPending, onRestart }: 
             const origin = currentOrigin();
             const result = await api.post<{ redirectTo: string } | SignupChallenge>('/auth/google/signup', { ...values, attribution: howHeardAttribution(howHeard), ...(hasOrigin(origin) ? { origin } : {}) });
             if ('token' in result) { onPending(result, values.name); return; }
-            await refresh(); navigate(result.redirectTo, { replace: true });
+            await refresh(); navigate(withWelcomeOab(result.redirectTo), { replace: true });
           } catch (error) { applyApiErrors(error, setError, { error: setFailure }); }
         })(event).finally(() => { lock.current = false; });
       }}>
