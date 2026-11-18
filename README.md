@@ -78,7 +78,7 @@ Comandos operacionais equivalentes ao CLI original: `artisan orvya:cli monitorin
 
 | Serviço | Papel |
 | --- | --- |
-| `nginx` | SPA React (compilada, ou o Vite do `web-dev` em desenvolvimento) e proxy para o PHP-FPM |
+| `nginx` | Site gerado no build (HTML, com 404 de verdade), SPA React do app (compilada, ou o Vite do `web-dev` em desenvolvimento) e proxy para o PHP-FPM |
 | `web-dev` | Somente em desenvolvimento: Vite com HMR e React Fast Refresh |
 | `app` | PHP-FPM: API Laravel (pool comum e pool de conexões longas) |
 | `horizon` | Workers das filas |

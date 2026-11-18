@@ -5,7 +5,7 @@ SaaS de gestão de escritórios de advocacia, multiescritório. Domínio oficial
 ## Stack e onde fica cada coisa
 
 - `backend/`: Laravel 13, PHP 8.4. Cada módulo em `app/Modules/<M>/` com `routes.php`, controller, service, `Schemas.php` e `<M>Module.php` (lista em `app/Core/Modules.php`). Núcleo compartilhado em `app/Core`.
-- `frontend/`: monorepo pnpm. `apps/web` (React 19 + Vite: site, ajuda, app, portal e Super Admin numa SPA), `packages/ui` (design system), `packages/tokens`, `packages/shared` (schemas e regras também usados no navegador).
+- `frontend/`: monorepo pnpm. `apps/web` (React 19 + Vite: o site, a central de ajuda, as ferramentas e o blog gerados no build como HTML em `src/site`, e a SPA do app, do portal e do Super Admin), `packages/ui` (design system), `packages/tokens`, `packages/shared` (schemas e regras também usados no navegador).
 - `services/engine` (Node: PDF, DOCX, conectores judiciais), `services/realtime` (SSE), `services/court-browser` (Chromium).
 - `infra/` (Dockerfiles, nginx, Postgres), `scripts/` (ambiente local, portões, agentes do servidor), `docs/` (documentação; o mapa está em `docs/README.md`).
 

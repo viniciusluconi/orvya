@@ -11,7 +11,7 @@ Como o produto é montado hoje. A história do porte do NestJS para o Laravel (d
 | Banco | PostgreSQL 16 com RLS por escritório | `backend/database/sql/rls.sql`, migrations em `backend/database/migrations` |
 | Filas e agendamentos | Laravel Queue + Horizon; Scheduler que despacha os crons uma vez por ocorrência | `app/Core/Jobs`, contêineres `horizon` e `scheduler` |
 | Validação | `App\Core\Validation\Z`, com a semântica do zod (defaults e transformações) | `app/Core/Validation`, `Schemas.php` de cada módulo |
-| Interface | React 19, Vite, shadcn/ui; uma SPA para site, ajuda, app, portal e Super Admin | `frontend/apps/web`, `frontend/packages/*` |
+| Interface | React 19, Vite, shadcn/ui; site, ajuda, ferramentas e blog gerados no build como HTML (`src/site`, ver `docs/modulos/site.md`) e uma SPA para app, portal e Super Admin | `frontend/apps/web`, `frontend/packages/*` |
 | Documentos | pdfkit, pdf-lib, docxtemplater e LibreOffice, sem regra de negócio | `services/engine` |
 | Conectores judiciais | DJEN (Comunica PJe), DataJud, JUS.BR e tribunais, agendados pelo Laravel | `services/engine/src/modules/search-api` |
 | Tempo real | Relay SSE em Node; a autorização continua no PHP | `services/realtime` |
