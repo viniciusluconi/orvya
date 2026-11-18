@@ -175,25 +175,27 @@ class PublicSiteApiTest extends TestCase
         // Cada visitante no próprio contador; IP inválido ou ausente fica com o da conexão.
         $this->assertSame(['site-hits:ip:203.0.113.7', 'site-hits:ip:198.51.100.9', 'site-hits:ip:2001:db8::1', 'site-hits:ip:127.0.0.1', 'site-hits:ip:127.0.0.1'], $keys);
         $this->assertSame(5, (int) SiteHitDaily::admin()->where('path', $path)->where('kind', 'view')->value('count'));
-
-        // A rota aberta segue com o IP da conexão e ignora os cabeçalhos do site.
-        $spy->keys = [];
-        $guest->post('/public/hits', ['kind' => 'view', 'path' => $path], ['User-Agent' => self::BROWSER, 'X-Visitor-Ip' => '203.0.113.7'], false)->assertStatus(204);
-        $this->assertSame(['site-hits:ip:127.0.0.1'], array_values(array_filter($spy->keys, static fn ($k) => str_starts_with($k, 'site-hits:'))));
     }
 
-    public function test_busca_pela_oab_desligada_responde_como_a_rota_aberta(): void
+    public function test_rotas_abertas_do_site_antigo_nao_existem_mais(): void
+    {
+        $this->ligarOab(true);
+        $guest = AcessoAgent::guest($this);
+        // O site saiu do app: medição e busca pela OAB só pelas rotas com a chave.
+        $guest->post('/public/hits', ['kind' => 'view', 'path' => '/'], ['User-Agent' => self::BROWSER], false)->assertStatus(404);
+        $guest->get('/public/oab-preview/challenge')->assertStatus(404);
+        $guest->post('/public/oab-preview', ['oab' => '123', 'uf' => 'PR', 'altcha' => str_repeat('x', 20)], [], false)->assertStatus(404);
+        $guest->get('/public/oab-preview/'.str_repeat('a', 24))->assertStatus(404);
+    }
+
+    public function test_busca_pela_oab_desligada_responde_503(): void
     {
         $this->ligarOab(false);
         $guest = AcessoAgent::guest($this);
         $body = ['oab' => '123', 'uf' => 'PR', 'altcha' => str_repeat('x', 20)];
-        $aberta = $guest->get('/public/oab-preview/challenge')->assertStatus(503);
         $site = $guest->get('/public/site/oab-preview/challenge', self::site())->assertStatus(503);
-        $this->assertSame([$aberta->json('error.code'), $aberta->json('error.message')], [$site->json('error.code'), $site->json('error.message')]);
-        $this->assertSame('TOOL_DISABLED', $site->json('error.code'));
-        $abertaPost = $guest->post('/public/oab-preview', $body, [], false)->assertStatus(503);
-        $sitePost = $guest->post('/public/site/oab-preview', $body, self::site(), false)->assertStatus(503);
-        $this->assertSame($abertaPost->json('error.code'), $sitePost->json('error.code'));
+        $this->assertSame(['TOOL_DISABLED', 'A busca pela OAB estará disponível em breve.'], [$site->json('error.code'), $site->json('error.message')]);
+        $guest->post('/public/site/oab-preview', $body, self::site(), false)->assertStatus(503)->assertJsonPath('error.code', 'TOOL_DISABLED');
         $guest->get('/public/site/oab-preview/curto', self::site())->assertStatus(404);
     }
 

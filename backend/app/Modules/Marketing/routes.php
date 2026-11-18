@@ -2,12 +2,8 @@
 
 use App\Modules\Marketing\AcquisitionAdminController as A;
 use App\Modules\Marketing\ConversionsFileController as F;
-use App\Modules\Marketing\SiteHitsController as H;
 use App\Modules\Marketing\SuggestedCouponController as S;
 use Illuminate\Support\Facades\Route;
-
-// Visitas e cliques do site, somados por dia (navigator.sendBeacon, sem cookie).
-Route::post('public/hits', [H::class, 'hit']);
 
 // Cupom que o checkout aplica sozinho para o escritório que chegou por um link com cupom ou por um convênio.
 Route::get('subscription/suggested-coupon', [S::class, 'suggestedCoupon']);

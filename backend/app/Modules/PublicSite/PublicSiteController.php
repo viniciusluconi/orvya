@@ -17,8 +17,8 @@ use Throwable;
 
 /**
  * API do site externo (site público e central de ajuda fora do app), chamada servidor a servidor. `GET /public/site`
- * é aberta; as demais passam pelo {@see SiteKey} e usam o IP e o navegador do visitante ({@see SiteVisitor}), com as
- * mesmas respostas das rotas abertas `/public/hits` e `/public/oab-preview*`.
+ * é aberta; a medição (`/public/site/hits`) e a busca pela OAB (`/public/site/oab-preview*`) passam pelo
+ * {@see SiteKey} e usam o IP e o navegador do visitante ({@see SiteVisitor}).
  */
 #[PublicRoute]
 #[SkipCsrf]

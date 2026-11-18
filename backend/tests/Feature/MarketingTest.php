@@ -37,9 +37,12 @@ class MarketingTest extends TestCase
         return Carbon::create(2001, 1, 1, 12, 0, 0, 'UTC')->addDays(random_int(0, 7000));
     }
 
+    /** Visita ou clique repassado pelo servidor do site (rota com a chave), com o navegador do visitante. */
     private function hit(array $body, string $userAgent = self::BROWSER)
     {
-        return AcessoAgent::guest($this)->post('/public/hits', $body, ['User-Agent' => $userAgent], false);
+        config()->set('brand.site_api_key', 'chave-do-site-de-teste-0123456789');
+
+        return AcessoAgent::guest($this)->post('/public/site/hits', $body, ['X-Site-Key' => 'chave-do-site-de-teste-0123456789', 'X-Visitor-Agent' => $userAgent], false);
     }
 
     public function test_visitas_e_cliques_sao_somados_por_dia_sem_robos_nem_areas_do_app(): void

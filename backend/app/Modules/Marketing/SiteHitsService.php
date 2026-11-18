@@ -31,7 +31,7 @@ class SiteHitsService
 
     /**
      * Soma a visita ou o clique. Devolve se contou (robô, área do app ou excesso do mesmo IP não contam). O IP e o
-     * navegador são os do visitante: os da requisição em `/public/hits` e os repassados pelo site em `/public/site/hits`.
+     * navegador são os do visitante, repassados pelo servidor do site em `/public/site/hits`.
      *
      * @param  array{kind: string, path: string, button?: string, utm_source?: string, utm_medium?: string, utm_campaign?: string, click?: string, ref?: string}  $hit
      */

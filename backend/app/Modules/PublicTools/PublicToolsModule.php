@@ -5,7 +5,10 @@ namespace App\Modules\PublicTools;
 use App\Core\Jobs\JobsService;
 use Illuminate\Support\ServiceProvider;
 
-/** Ferramentas públicas do site (iscas): a busca pela OAB, com o job que consulta o DJEN em baixa prioridade. */
+/**
+ * Ferramentas públicas do site (iscas): a busca pela OAB, com o job que consulta o DJEN em baixa prioridade. O site
+ * externo a chama pelas rotas com chave do módulo PublicSite (`/public/site/oab-preview*`).
+ */
 class PublicToolsModule extends ServiceProvider
 {
     public function boot(): void
