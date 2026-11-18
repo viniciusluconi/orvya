@@ -1,5 +1,19 @@
 # Histórico de versões
 
+## [1.5.0] — 18/11/2026
+
+### Notas da revisão
+
+A versão 1.5.0 tira do app o site público e a central de ajuda, que passam a rodar numa hospedagem própria, em orvya.net e docs.orvya.net, com o mesmo conteúdo. O app fica só com o aplicativo, o portal e o Super Admin em app.orvya.net, e os links para a central, os termos e a privacidade passam a apontar para o site por configuração. As rotas abertas de medição e da busca pela OAB saem: o site usa as rotas protegidas pela chave do site.
+
+### Alterações realizadas
+
+- Site público, central de ajuda, ferramentas e blog fora do app, numa hospedagem própria em orvya.net, que consome a API pública do app
+- Links do app para a central de ajuda, os Termos de Uso e a Política de Privacidade pelo domínio do site configurado
+- Endereço antigo do site aberto no app leva à mesma página no site
+- Rotas abertas /public/hits e /public/oab-preview removidas; o site usa as rotas com X-Site-Key
+- nginx do app sem as páginas do site e com noindex em tudo
+
 ## [1.4.1] — 18/11/2026
 
 ### Notas da revisão
