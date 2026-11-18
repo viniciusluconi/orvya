@@ -8,7 +8,7 @@ use finfo;
 use Illuminate\Support\Str;
 
 /**
- * Arquivos do atendimento: formatos e limites aceitos (os da Cloud API, porte de `WhatsAppChat::MEDIA` do ODSign), o
+ * Arquivos do atendimento: formatos e limites aceitos (os da Cloud API do WhatsApp), o
  * tipo conferido pelo conteúdo e a cópia cifrada (`Crypto::encryptBuffer`) no armazenamento da plataforma, em
  * `platform/support/<conversa>/<in|out>-<id>`.
  */

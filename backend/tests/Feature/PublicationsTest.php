@@ -500,17 +500,28 @@ class PublicationsTest extends TestCase
         $today = Carbon::parse('2026-10-21T12:00:00Z');
         $suggest = static fn (string $text, array $holidays = []) => PublicationRules::suggestFromText($text, $published, $holidays, $today);
 
+        // Disponibilizada na terça 20/10/2026: publicada na quarta 21/10 e contada a partir da quinta 22/10 (CPC, art. 224,
+        // §§ 2º e 3º; Lei 11.419/2006, art. 4º). Sem feriados, o 15º dia útil é 11/11; com Finados, 12/11.
         $deadline = $suggest('Fica a parte autora intimada para, no prazo de 15 (quinze) dias, apresentar réplica à contestação.');
-        $this->assertSame([['type' => 'DEADLINE', 'title' => 'Prazo para réplica', 'dueDate' => '2026-11-10', 'reason' => 'Publicação menciona "prazo de 15 dias" (contados em dias úteis).']], $deadline);
-        // Feriado no caminho empurra o vencimento; dias corridos não contam feriados nem fins de semana.
-        $this->assertSame('2026-11-11', $suggest('prazo de 15 dias para réplica', ['2026-11-02' => true])[0]['dueDate']);
-        $this->assertSame(['2026-10-30', 'Publicação menciona "prazo de 10 dias" (corridos).'], array_values(array_intersect_key($suggest('Prazo comum de dez dias corridos para pagamento.')[0], ['dueDate' => 1, 'reason' => 1])));
+        $this->assertSame([['type' => 'DEADLINE', 'title' => 'Prazo para réplica', 'dueDate' => '2026-11-11', 'reason' => 'Publicação menciona "prazo de 15 dias", contados em dias úteis. Disponibilizada em 20/10/2026 e publicada em 21/10/2026; contagem a partir de 22/10/2026 (CPC, art. 224), com os feriados nacionais e os do escritório.']], $deadline);
+        $this->assertSame('2026-11-12', $suggest('prazo de 15 dias para réplica', ['2026-11-02' => true])[0]['dueDate']);
+        // Dias corridos: o 10º dia (sábado 31/10) passa para o 1º dia útil seguinte.
+        $this->assertSame(['2026-11-02', 'Publicação menciona "prazo de 10 dias", contados em dias corridos. Disponibilizada em 20/10/2026 e publicada em 21/10/2026; contagem a partir de 22/10/2026 (CPC, art. 224), com os feriados nacionais e os do escritório.'], array_values(array_intersect_key($suggest('Prazo comum de dez dias corridos para pagamento.')[0], ['dueDate' => 1, 'reason' => 1])));
+        // Suspensão de 20/12 a 20/01 (CPC, art. 220), configurável pelo escritório; e a publicação importada, cuja data é
+        // tratada como a da publicação (o lado seguro quando não se sabe qual das duas veio).
+        $december = PublicationRules::suggestFromText('prazo de 15 dias para réplica', Carbon::parse('2026-12-01T15:00:00Z'), ['2027-01-01' => true], $today);
+        $this->assertSame('2027-01-25', $december[0]['dueDate']);
+        $this->assertStringEndsWith('com os feriados nacionais e os do escritório e a suspensão de 20/12 a 20/01 (CPC, art. 220).', $december[0]['reason']);
+        $this->assertSame('2026-12-23', PublicationRules::suggestFromText('prazo de 15 dias para réplica', Carbon::parse('2026-12-01T15:00:00Z'), [], $today, false, false)[0]['dueDate']);
+        $imported = PublicationRules::suggestFromText('prazo de 15 dias para réplica', $published, ['2026-11-02' => true], $today, true);
+        $this->assertSame('2026-11-11', $imported[0]['dueDate']);
+        $this->assertStringContainsString('Data informada (20/10/2026) tratada como a da publicação; contagem a partir de 21/10/2026', $imported[0]['reason']);
         $this->assertSame('Prazo para pagamento', $suggest('Prazo comum de dez dias corridos para pagamento.')[0]['title']);
         $this->assertSame('Prazo para manifestação', $suggest('Prazo de 5 dias.')[0]['title']);
         // O mesmo número de dias só entra uma vez; número por extenso entre parênteses vale quando o primeiro não é número.
         $this->assertCount(1, $suggest('prazo de 5 dias para manifestação; prazo de 5 dias para recurso'));
         $this->assertSame([], $suggest('prazo de 400 dias; prazo de zero dias'));
-        $this->assertSame('2026-10-23', $suggest('<p>Prazo&nbsp;de três dias úteis</p>')[0]['dueDate']);
+        $this->assertSame('2026-10-26', $suggest('<p>Prazo&nbsp;de três dias úteis</p>')[0]['dueDate']);
 
         $hearing = $suggest('Designada audiência de conciliação para 15/12/2027 às 14h30, na sala 2.');
         $this->assertSame([['type' => 'HEARING', 'title' => 'Audiência de conciliação', 'startAt' => '2027-12-15T17:30:00.000Z', 'reason' => 'Data de audiência encontrada no texto (15/12/2027).']], $hearing);

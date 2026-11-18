@@ -3,6 +3,7 @@ import {
   addBusinessDays, cnjCheckDigits, cnpjFromBase, computeRetentions, cpfFromBase, DEFAULT_TAX_RULES, easterSunday,
   formatBRL, formatCnj, formatCpfCnpj, isValidCnj, isValidCnpj, isValidCpf, isValidCpfCnpj, nationalHolidays, parseBRL,
   parseISODate, passwordProblem, Permissions, hasPlatformPermission, toISODate, countBusinessDays, isValidEmail, activityQuickSchema,
+  deadline,
 } from './index';
 import type { MemberCtx } from './index';
 
@@ -53,6 +54,41 @@ describe('dias úteis e feriados', () => {
     expect(toISODate(addBusinessDays(parseISODate('2026-04-06'), -1, hol))).toBe('2026-04-02');
     expect(toISODate(addBusinessDays(parseISODate('2026-04-02'), 3, hol, false))).toBe('2026-04-05');
     expect(countBusinessDays(parseISODate('2026-02-13'), parseISODate('2026-02-20'), hol)).toBe(3);
+  });
+  it('vira o ano e soma para trás pulando os feriados', () => {
+    const hol = new Set([...nationalHolidays(2026), ...nationalHolidays(2027)].map((x) => x.date));
+    // quarta 30/12/2026 + 2 úteis: quinta 31/12 e, pulando a Confraternização (sexta 01/01) e o fim de semana, segunda 04/01
+    expect(toISODate(addBusinessDays(parseISODate('2026-12-30'), 2, hol))).toBe('2027-01-04');
+    expect(toISODate(addBusinessDays(parseISODate('2027-01-04'), -1, hol))).toBe('2026-12-31');
+    // Carnaval de 2027 (08 e 09/02) e Corpus Christi de 2026 (quinta 04/06)
+    expect(toISODate(addBusinessDays(parseISODate('2027-02-05'), 1, hol))).toBe('2027-02-10');
+    expect(toISODate(addBusinessDays(parseISODate('2026-06-03'), 1, hol))).toBe('2026-06-05');
+  });
+});
+
+describe('prazo pela disponibilização no Diário (CPC, arts. 220 e 224)', () => {
+  const hol = new Set([2025, 2026, 2027].flatMap((y) => nationalHolidays(y).map((x) => x.date)));
+  const due = (date: string, days: number, options?: Parameters<typeof deadline>[3]) => toISODate(deadline(parseISODate(date), days, hol, options).due);
+
+  it('publica no 1º dia útil seguinte e conta a partir do 1º dia útil depois da publicação', () => {
+    const r = deadline(parseISODate('2026-10-20'), 15, hol);
+    expect([toISODate(r.published), toISODate(r.start), toISODate(r.due), r.suspended]).toEqual(['2026-10-21', '2026-10-22', '2026-11-12', false]);
+  });
+  it('suspende de 20/12 a 20/01, inclusive', () => {
+    const r = deadline(parseISODate('2026-12-01'), 15, hol);
+    expect([toISODate(r.due), r.suspended]).toEqual(['2027-01-25', true]);
+    expect(due('2026-12-01', 15, { suspension: false })).toBe('2026-12-23');
+    // Disponibilizada durante a suspensão: a contagem começa em 21/01.
+    expect(toISODate(deadline(parseISODate('2027-01-15'), 1, hol).start)).toBe('2027-01-21');
+  });
+  it('em dias corridos, vence no 1º dia útil se cair em dia sem expediente', () => {
+    // publicada 21/10 (quarta), contagem de 22/10; o 10º dia é sábado 31/10 => segunda 02/11 é Finados => terça 03/11
+    expect(due('2026-10-20', 10, { businessDays: false })).toBe('2026-11-03');
+  });
+  it('com a data da publicação já informada, começa no dia útil seguinte a ela', () => {
+    expect(due('2026-10-21', 15, { fromPublication: true })).toBe('2026-11-12');
+    // sexta-feira: a contagem começa na segunda (Súmula 310 do STF)
+    expect(toISODate(deadline(parseISODate('2026-10-23'), 1, hol, { fromPublication: true }).start)).toBe('2026-10-26');
   });
 });
 

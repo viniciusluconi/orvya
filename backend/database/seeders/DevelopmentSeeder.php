@@ -121,7 +121,10 @@ class DevelopmentSeeder extends Seeder
         $at = static fn (float $days) => Carbon::createFromTimestampMsUTC((int) round($now + $days * self::DAY));
         $today = Carbon::parse(gmdate('Y-m-d', intdiv($now - 3 * 3600000, 1000)).'T00:00:00Z')->utc();
         $passwordHash = AuthService::hashPassword(DemoSeeder::password());
-        $admin = User::admin()->where('email', 'superadmin@orvya.demo')->firstOrFail();
+        // Sem Super Admin (servidor público com DEMO_SEED: a instalação segue pendente em /install), o cenário da
+        // plataforma usa o coordenador do primeiro escritório como dono e autor.
+        $admin = User::admin()->where('platformRole', 'SUPER_ADMIN')->orderBy('createdAt')->first()
+            ?? User::admin()->where('email', 'coordenador@silva.demo')->firstOrFail();
         $storage = app(StorageService::class);
 
         foreach (self::OFFICES as $index => $name) {
@@ -207,7 +210,7 @@ class DevelopmentSeeder extends Seeder
         PlatformMetricSnapshot::insertRows($snapshots, 'admin', true);
         $actions = ['tenant.create', 'subscription.change-plan', 'billing.received-in-cash', 'user.update', 'feature.update'];
         $entities = ['Tenant', 'Subscription', 'PlatformInvoice', 'User', 'FeatureFlag'];
-        AuditLog::insertRows(array_map(fn ($i) => ['actorId' => $admin->id, 'actorRole' => 'SUPER_ADMIN', 'action' => $actions[$i % 5], 'entity' => $entities[$i % 5], 'reason' => 'Exemplo fictício de desenvolvimento', 'createdAt' => $at(-$i / 3), 'requestId' => "dev-audit-$i"], range(0, 29)), 'admin');
+        AuditLog::insertRows(array_map(fn ($i) => ['actorId' => $admin->id, 'actorRole' => $admin->platformRole, 'action' => $actions[$i % 5], 'entity' => $entities[$i % 5], 'reason' => 'Exemplo fictício de desenvolvimento', 'createdAt' => $at(-$i / 3), 'requestId' => "dev-audit-$i"], range(0, 29)), 'admin');
         $counts = [
             'offices' => Tenant::admin()->count(), 'users' => User::admin()->count(), 'contacts' => Contact::admin()->count(), 'matters' => Matter::admin()->count(),
             'activities' => Activity::admin()->count(), 'consultations' => Consultation::admin()->count(), 'documents' => Document::admin()->count(),

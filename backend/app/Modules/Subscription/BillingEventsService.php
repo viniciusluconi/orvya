@@ -15,6 +15,7 @@ use App\Models\Subscription;
 use App\Models\Tenant;
 use App\Models\WebhookEvent;
 use App\Modules\Asaas\AsaasService;
+use App\Modules\Marketing\MarketingEvents;
 use App\Modules\Subscription\BillingUtil as B;
 use ArrayObject;
 use Illuminate\Support\Carbon;
@@ -260,6 +261,10 @@ class BillingEventsService
         }
 
         if (B::isPaid($target) && ! B::isPaid($cur)) {
+            // Funil de aquisição (depois do commit): primeiro pagamento quando nenhuma outra fatura do escritório está paga.
+            $first = ! PlatformInvoice::admin()->where('tenantId', $tenantId)->where('id', '!=', $updated->id)->whereIn('status', B::PAID_STATUSES)->exists();
+            $paidValue = Js::truthy($updated->value) ? (string) $updated->value : (string) ($updated->netValue ?? '0');
+            MarketingEvents::invoicePaid($tenantId, $updated->id, (int) round(((float) $paidValue) * 100), $updated->paidAt ?? Carbon::now(), $first, (string) $updated->kind);
             $this->lifecycle->notifyTenantAdmins($tenantId, 'invoice-paid', 'Pagamento confirmado — Orvya', 'Pagamento confirmado', '<p>O pagamento de <strong>'.$this->subs->brl((string) $invoice->value).'</strong> referente à assinatura do escritório foi confirmado pelo provedor.</p><p>Você pode conferir a situação da fatura e da assinatura na gestão do plano. Se não reconhecer este pagamento, fale com o suporte.</p>', null, $delivery);
         } elseif ($target === 'REFUNDED' || str_starts_with($target, 'CHARGEBACK') || $target === 'AWAITING_CHARGEBACK_REVERSAL') {
             $this->lifecycle->notifySuperAdmins('invoice-alert', 'Fatura '.($target === 'REFUNDED' ? 'estornada' : 'com contestação de pagamento').' — Orvya', 'Confira a situação de uma fatura', '<p>O provedor informou '.($target === 'REFUNDED' ? 'um estorno' : 'uma atualização de contestação de pagamento').' para a fatura <strong>'.$this->lifecycle->esc($invoice->id).'</strong>, no valor de <strong>'.$this->subs->brl((string) $invoice->value).'</strong>.</p><p>Confira a situação atual, os registros do evento e as providências disponíveis no painel administrativo.</p>', $delivery);

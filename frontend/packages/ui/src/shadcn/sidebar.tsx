@@ -24,8 +24,6 @@ import {
   TooltipTrigger,
 } from "@orvya/ui/shadcn/tooltip"
 
-const SIDEBAR_COOKIE_NAME = "sidebar_state"
-const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7
 const SIDEBAR_WIDTH = "260px"
 const SIDEBAR_WIDTH_MOBILE = "18rem"
 // Menu recuado: 72 px (token --size-sidebar-w-collapsed), com alvos de 48 × 40 px e 12 px de respiro em cada lado.
@@ -81,9 +79,6 @@ function SidebarProvider({
       } else {
         _setOpen(openState)
       }
-
-      // This sets the cookie to keep the sidebar state.
-      document.cookie = `${SIDEBAR_COOKIE_NAME}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`
     },
     [setOpenProp, open]
   )

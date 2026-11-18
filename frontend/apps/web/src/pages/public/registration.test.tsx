@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { api, ApiError } from '@/lib/api';
 import { AcceptInvitePage, ForgotPasswordPage, ResetPasswordPage } from './PasswordPages';
 import { SignupPage } from './SignupPage';
+import { resetOriginForTests } from '@/lib/origin';
 
 vi.mock('@/lib/auth', () => ({ useRefreshMe: () => vi.fn() }));
 const clients: QueryClient[] = [];
@@ -21,7 +22,7 @@ beforeEach(() => {
   });
   vi.spyOn(api, 'post').mockImplementation(async (url) => url.endsWith('/verify') ? { redirectTo: '/done' } : { token: 'x'.repeat(43), email: 'pessoa@example.com', expiresAt: minutes(15), resendAt: minutes(-1) });
 });
-afterEach(() => { cleanup(); sessionStorage.clear(); clients.splice(0).forEach((client) => client.clear()); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); sessionStorage.clear(); clients.splice(0).forEach((client) => client.clear()); vi.restoreAllMocks(); resetOriginForTests(); window.history.replaceState(null, '', '/'); });
 
 function Login() {
   const location = useLocation();
@@ -157,8 +158,26 @@ it('convite não pede gênero: Google liberado e aceite por senha só com nome e
   await waitFor(() => expect(api.post).toHaveBeenCalledWith('/auth/accept-invite', { token: 'token-de-teste', name: 'Pessoa Convidada', password: 'Senha-Segura-2026!' }));
 });
 
+it('envia a origem que chegou pela URL e o "Como conheceu" opcional no cadastro', async () => {
+  window.history.replaceState(null, '', '/signup?gclid=TESTE&utm_source=Google&utm_campaign=Software%20Juridico');
+  open('/signup');
+  await startSignup();
+  fillDetails();
+  fireEvent.change(screen.getByLabelText(/Como conheceu o Orvya/), { target: { value: 'OTHER' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Próximo' }));
+  expect(await screen.findByText('Conte como conheceu o Orvya.')).toBeTruthy();
+  expect(api.post).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText(/Conte como foi/), { target: { value: 'Palestra na subseção' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Próximo' }));
+  await screen.findByRole('heading', { name: 'Confirme seu e-mail' });
+  expect(api.post).toHaveBeenCalledWith('/auth/signup', expect.objectContaining({
+    attribution: { sources: ['OTHER'], other: 'Palestra na subseção' },
+    origin: expect.objectContaining({ gclid: 'TESTE', utm_source: 'google', utm_campaign: 'software-juridico', lp: '/signup' }),
+  }));
+});
+
 it('Google usa a identidade verificada, começa nos dados e acessa sem pesquisa obrigatória', async () => {
-  vi.mocked(api.post).mockResolvedValue({ redirectTo: '/done', conversions: [] });
+  vi.mocked(api.post).mockResolvedValue({ redirectTo: '/done' });
   open('/signup?google=1');
   await waitFor(() => expect((screen.getByLabelText(/Seu nome/) as HTMLInputElement).value).toBe('Pessoa Google'));
   expect(screen.getByText('Etapa 2 de 2')).toBeTruthy();

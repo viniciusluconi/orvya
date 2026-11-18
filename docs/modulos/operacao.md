@@ -8,15 +8,20 @@ infraestrutura. Saíram `backend/app/Modules/Ops`, `frontend/apps/web/src/module
 `OPS_AGENT_*`, `OPS_HTTPCHECK_ALLOWED_HOSTS` e `CLI_*`, a página de banco de dados (cadastro, troca e transferência de
 conexões) e a troca da versão do aplicativo por SSH (o cartão "Versão do aplicativo" e o `AppReleaseService`; a
 versão exibida no menu continua lida da configuração `app.version`). As 74 rotas `superadmin/ops` e as do banco de dados constam como removidas em
-`docs/inventario/estados.json`.
+`docs/historico/portabilidade/inventario/estados.json`.
 
-As tabelas do Ops continuam no banco, sem uso pela aplicação (nenhuma migration destrutiva foi criada); a remoção
-delas fica para uma migration explícita, depois de conferido que nenhum ambiente depende dos dados.
+As 9 tabelas do Ops (`Server`, `ServerMetric`, `OpsOperation`, `OpsAlertRule`, `OpsAlertEvent`, `OpsHttpCheck`,
+`OpsHttpCheckResult`, `OpsStack` e `CliTerminal`) saíram do esquema `public` em 18/11/2026 (decisão do dono: arquivar,
+não remover). A migration `2026_11_22_140000_archive_ops_tables` apaga os segredos cifrados dos agentes
+(`Server.agentSecretEnc`), tira as FKs para tabelas vivas e move as tabelas para o esquema `arquivo_descontinuado`, fora
+do alcance do papel de runtime. Faça e confira o backup do banco antes de publicar a versão que a traz. Nenhuma dessas
+tabelas tem `tenantId`: o aviso aos escritórios e a exportação do arquivo não as alcançam, e o expurgo definitivo
+(`orvya:expurgar-arquivo-descontinuado`, em [descontinuados](descontinuados.md)) as apaga junto com o esquema.
 
-## O que voltou (modelo do OdSign, sem SSH)
+## O que voltou (sem SSH)
 
 A troca de versão pelo painel, os detalhes do servidor (nome do host e DNS editáveis) e o uso de CPU, RAM, disco e
-rede no Painel voltaram em 11/2026, no modelo do OdSign: o contêiner só grava pedidos em `storage/host-bridge` e
+rede no Painel voltaram em 11/2026: o contêiner só grava pedidos em `storage/host-bridge` e
 agentes no servidor, disparados pelo systemd e instalados uma vez com `sudo scripts/install-host-agents.sh`, fazem o
 trabalho (`scripts/deploy-agent.sh` e `scripts/host-agent.sh`). Não há terminal, SSH nem acesso do contêiner ao Docker.
 Detalhes em [Super Admin › Operação](superadmin.md#operação).

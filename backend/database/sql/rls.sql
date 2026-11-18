@@ -14,7 +14,7 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM orvya_app
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO orvya_admin;
 -- tabelas de plataforma: o papel de runtime do escritório só lê o necessário
 REVOKE INSERT, UPDATE, DELETE ON "Plan", "PlanPrice", "PlanAddon", "FeatureFlag", "GlobalSetting", "Court", "EconomicIndexValue", "InstallationState" FROM orvya_app;
-REVOKE ALL ON "Server", "ServerMetric", "OpsOperation", "OpsAlertRule", "OpsAlertEvent", "OpsHttpCheck", "OpsHttpCheckResult", "OpsStack", "ReconciliationRun", "ReconciliationItem", "PlatformMetricSnapshot", "WebhookEvent" FROM orvya_app;
+REVOKE ALL ON "ReconciliationRun", "ReconciliationItem", "PlatformMetricSnapshot", "WebhookEvent" FROM orvya_app;
 -- Identidade, autenticação, auditoria e cobrança de plataforma usam caminhos administrativos
 -- autorizados. Não são dados globais públicos e não devem ser acessíveis pelo pool de escritório.
 REVOKE ALL ON "Session", "PasswordResetToken", "LoginChallenge", "PendingSignup", "PhoneVerification", "SmsMessage", "UserPreference", "Subscription", "PlatformInvoice", "OutboundMessage", "GlobalSetting", "FeatureFlag", "InstallationState", "_prisma_migrations" FROM orvya_app;
@@ -610,6 +610,17 @@ ALTER TABLE "OdsignOauthAttempt" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "OdsignOauthAttempt";
 CREATE POLICY tenant_isolation ON "OdsignOauthAttempt" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
 
+-- Origem do escritório (medição sem cookie): UTM, cliques de anúncio, códigos e marcos do funil, por escritório.
+ALTER TABLE "TenantAttribution" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "TenantAttribution" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "TenantAttribution";
+CREATE POLICY tenant_isolation ON "TenantAttribution" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+-- Saída de conversões para as plataformas de anúncio (desligada por padrão), por escritório.
+ALTER TABLE "MarketingConversion" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "MarketingConversion" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "MarketingConversion";
+CREATE POLICY tenant_isolation ON "MarketingConversion" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+
 -- PostgreSQL gerenciado: acesso administrativo por política específica do papel,
 -- sem exigir BYPASSRLS. O papel de runtime continua sujeito ao isolamento.
 DO $$
@@ -624,8 +635,6 @@ BEGIN
 END
 $$;
 
--- Abas root são privadas da operação da plataforma, nunca do runtime de escritórios.
-REVOKE ALL ON "CliTerminal" FROM orvya_app;
 -- API Buscas: configuração/cache e credenciais são privados da plataforma.
 REVOKE ALL ON "ApiRateState","ApiRateMetric","PublicLookupEvent","CaptchaSolve","PublicCollection","PublicCollectionUse","WorkerLease","ServiceHeartbeat","DailyListRun","QualityMetricDaily","ApiRequestLease","ProcessChangeSignal" FROM orvya_app;
 ALTER TABLE "ProcessMonitoring" ENABLE ROW LEVEL SECURITY;

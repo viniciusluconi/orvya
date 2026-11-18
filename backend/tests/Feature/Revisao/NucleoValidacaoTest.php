@@ -10,7 +10,7 @@ use App\Core\Validation\Z;
 use Tests\TestCase;
 
 /**
- * Correções do núcleo de validação apontadas na revisão funcional (docs/REVISAO_FUNCIONAL.md).
+ * Correções do núcleo de validação apontadas na revisão funcional (docs/historico/portabilidade/REVISAO_FUNCIONAL.md).
  * A referência é o zod 4.6.7 travado no original e no frontend.
  */
 class NucleoValidacaoTest extends TestCase

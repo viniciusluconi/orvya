@@ -1,10 +1,17 @@
 includes:
     - vendor/larastan/larastan/extension.neon
+    - phpstan-baseline.neon
 
 parameters:
-    level: 1
+    level: 2
     paths:
         - app
     excludePaths:
         - app/Models
     treatPhpDocTypesAsCertain: false
+    ignoreErrors:
+        # Os models são gerados sem @property (scripts/tools/generate-models.mjs) e as migrations são SQL puro, então o
+        # Larastan não conhece as colunas. Até o gerador escrever esses docblocks, o acesso a propriedades fica sem
+        # checagem. Os demais erros do nível 2 que já existiam estão em phpstan-baseline.neon: corrija e tire de lá.
+        -
+            identifier: property.notFound

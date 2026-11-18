@@ -42,7 +42,7 @@ use Throwable;
 /** Administração do escritório: dados, faturamento, uso do plano, manutenção e segurança. */
 class OfficeService
 {
-    private const OFFICE_FIELDS = ['id', 'name', 'document', 'oabNumber', 'ccm', 'email', 'phone', 'website', 'address', 'practiceAreas', 'timezone', 'status', 'createdAt'];
+    private const OFFICE_FIELDS = ['id', 'name', 'document', 'oabNumber', 'ccm', 'email', 'phone', 'website', 'address', 'practiceAreas', 'deadlineRecessSuspension', 'timezone', 'status', 'createdAt'];
 
     public function __construct(
         private AuditService $audit,
@@ -139,7 +139,7 @@ class OfficeService
                 'website' => $input['website'] ?? null,
                 'address' => Js::truthy($input['address'] ?? null) ? $input['address'] : null,
                 'practiceAreas' => $input['practiceAreas'],
-            ]);
+            ] + (array_key_exists('deadlineRecessSuspension', $input) ? ['deadlineRecessSuspension' => (bool) $input['deadlineRecessSuspension']] : []));
             $after = Tenant::admin()->where('id', $tenantId)->firstOrFail(self::OFFICE_FIELDS);
             $this->audit->log(['action' => 'office.update', 'entity' => 'Tenant', 'entityId' => $after->id, 'before' => $before, 'after' => $after]);
 

@@ -6,8 +6,8 @@ use App\Models\WhatsAppTemplate;
 use Illuminate\Support\Str;
 
 /**
- * Lê os parâmetros de um modelo da Meta (cabeçalho, corpo e botões) e monta os `components` do envio (porte do ODSign,
- * sem as ações de envelope). Chaves dos parâmetros: header.<nome|n>, body.<nome|n> e button.<índice>.
+ * Lê os parâmetros de um modelo da Meta (cabeçalho, corpo e botões) e monta os `components` do envio. Chaves dos
+ * parâmetros: header.<nome|n>, body.<nome|n> e button.<índice>.
  */
 final class TemplateSchema
 {

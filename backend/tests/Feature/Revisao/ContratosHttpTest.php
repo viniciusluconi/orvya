@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Redis;
 use Tests\Feature\ActivitiesHelpers;
 use Tests\TestCase;
 
-/** Correções de contrato HTTP apontadas na revisão funcional (docs/REVISAO_FUNCIONAL.md). */
+/** Correções de contrato HTTP apontadas na revisão funcional (docs/historico/portabilidade/REVISAO_FUNCIONAL.md). */
 class ContratosHttpTest extends TestCase
 {
     use ActivitiesHelpers;

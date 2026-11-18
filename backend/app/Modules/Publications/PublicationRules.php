@@ -38,6 +38,22 @@ final class PublicationRules
         return mb_strtolower((string) preg_replace('/[\x{0300}-\x{036f}]/u', '', (string) Normalizer::normalize($s, Normalizer::FORM_D)), 'UTF-8');
     }
 
+    /**
+     * Como o prazo foi contado, para quem confere a sugestão.
+     *
+     * @param  array{published: Carbon, start: Carbon, due: Carbon, suspended: bool}  $deadline
+     */
+    private static function deadlineReason(int $days, bool $business, Carbon $base, array $deadline, bool $fromPublication): string
+    {
+        $br = static fn (Carbon $d) => $d->format('d/m/Y');
+        $origin = $fromPublication
+            ? "Data informada ({$br($base)}) tratada como a da publicação"
+            : "Disponibilizada em {$br($base)} e publicada em {$br($deadline['published'])}";
+
+        return "Publicação menciona \"prazo de $days dias\", contados em dias ".($business ? 'úteis' : 'corridos').". $origin; contagem a partir de {$br($deadline['start'])} (CPC, art. 224), com os feriados nacionais e os do escritório"
+            .($deadline['suspended'] ? ' e a suspensão de 20/12 a 20/01 (CPC, art. 220)' : '').'.';
+    }
+
     /** Remove tags HTML (andamentos são armazenados em HTML sanitizado). */
     public static function stripHtml(string $html): string
     {
@@ -93,13 +109,17 @@ final class PublicationRules
     }
 
     /**
-     * Extrai sugestões de atividades de uma publicação: "prazo de N dias" (dias úteis a partir da publicação, CPC art. 219)
-     * e datas dd/mm/aaaa futuras (audiência quando o texto próximo menciona audiência).
+     * Extrai sugestões de atividades de uma publicação: "prazo de N dias" e datas dd/mm/aaaa futuras (audiência quando o
+     * texto próximo menciona audiência). O prazo segue o CPC (arts. 219, 220 e 224) e a Lei 11.419/2006 (art. 4º): a data
+     * da publicação capturada do DJEN é a da disponibilização, a publicação é o 1º dia útil seguinte e a contagem começa no
+     * 1º dia útil depois dela ({@see Dates::deadline}). Com $fromPublication (publicação importada), a data recebida já é
+     * tratada como a da publicação, o lado seguro quando não se sabe qual das duas veio. $suspension aplica a suspensão de
+     * 20/12 a 20/01 (configurável pelo escritório, porque há ritos com regra própria).
      *
      * @param  array<string, true>  $holidays
      * @return list<array<string, mixed>>
      */
-    public static function suggestFromText(string $content, Carbon $publishedAt, array $holidays, ?Carbon $today = null): array
+    public static function suggestFromText(string $content, Carbon $publishedAt, array $holidays, ?Carbon $today = null, bool $fromPublication = false, bool $suspension = true): array
     {
         $text = self::stripHtml($content);
         $n = self::norm($text);
@@ -134,8 +154,9 @@ final class PublicationRules
                 }
             }
             $business = ! str_contains($m[3][0] ?? '', 'corridos');
-            $due = Dates::toISODate(Dates::addBusinessDays(Dates::parseISODate($pubIso), $days, $holidays, $business));
-            $out[] = ['type' => 'DEADLINE', 'title' => $title, 'dueDate' => $due, 'reason' => "Publicação menciona \"prazo de $days dias\"".($business ? ' (contados em dias úteis)' : ' (corridos)').'.'];
+            $base = Dates::parseISODate($pubIso);
+            $deadline = Dates::deadline($base, $days, $holidays, $business, $suspension, $fromPublication);
+            $out[] = ['type' => 'DEADLINE', 'title' => $title, 'dueDate' => Dates::toISODate($deadline['due']), 'reason' => self::deadlineReason($days, $business, $base, $deadline, $fromPublication)];
         }
 
         preg_match_all("/(\\d{2})\\/(\\d{2})\\/(\\d{4})(?:[^0-9]{1,12}(\\d{1,2})[$s]*(?:h|:)[$s]*(\\d{2})?)?/u", $text, $dates, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);

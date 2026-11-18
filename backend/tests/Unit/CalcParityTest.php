@@ -13,14 +13,14 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Porte de packages/shared/src/calc/engine/parity.test.ts: compara o motor PHP com tests/fixtures/calc/golden.json.
+ * Porte de packages/shared/src/calc/engine/parity.test.ts: compara o motor PHP com tests/Fixtures/calc/golden.json.
  * A comparação é estrita (`assertSame` depois de ordenar as chaves): "1.50" e "1.5" são resultados diferentes.
  */
 class CalcParityTest extends TestCase
 {
     private static function fixture(string $name): array
     {
-        return json_decode((string) file_get_contents(__DIR__.'/../fixtures/calc/'.$name), true, 512, JSON_THROW_ON_ERROR | JSON_BIGINT_AS_STRING);
+        return json_decode((string) file_get_contents(__DIR__.'/../Fixtures/calc/'.$name), true, 512, JSON_THROW_ON_ERROR | JSON_BIGINT_AS_STRING);
     }
 
     public static function casesProvider(): iterable

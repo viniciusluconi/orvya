@@ -4,7 +4,7 @@ namespace App\Core\Shared\Calc\Presentation;
 
 use App\Core\Shared\Calc\Engine\LocalDate;
 
-/** Gerador de datas das parcelas (presentation/date-generator.ts). */
+/** Gerador de datas das parcelas (porte de presentation/date-generator.ts, que saiu do frontend por falta de uso). */
 final class DateGenerator
 {
     public const PERIODICITIES = ['MONTHLY', 'WEEKLY', 'DAILY', 'YEARLY'];

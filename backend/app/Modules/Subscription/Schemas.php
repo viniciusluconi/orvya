@@ -119,6 +119,8 @@ final class Schemas
             'billingType' => Z::enum(self::BILLING_TYPES, self::BILLING_TYPE_ERROR)->default(self::DEFAULT_BILLING_TYPE),
             'customer' => self::billingCustomer(),
             'couponCode' => CouponSchemas::couponCode()->optional()->nullable()->or(Z::literal('')->transform(static fn () => null))->transform(static fn ($v) => $v ?? null),
+            // Origem do acesso que chegou pela URL ao checkout (App\Core\Shared\Origin saneia; inválido some).
+            'origin' => Z::record(Z::string(), Z::any())->optional(),
         ]);
     }
 

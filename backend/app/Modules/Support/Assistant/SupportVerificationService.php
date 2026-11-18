@@ -20,7 +20,7 @@ use Throwable;
  * Confirmação da identidade de quem escreve no Atendimento: um código de 6 dígitos enviado ao e-mail da conta, que a
  * pessoa digita na conversa. O celular da conversa nunca confirma identidade.
  *
- * Regras (as do `WhatsAppCodes` do ODSign):
+ * Regras:
  * - HMAC com escopo (conversa e usuário), como `PhoneVerificationService::codeHash`; vale TTL_MINUTES;
  * - no máximo MAX_ATTEMPTS conferências por código, cada uma reservada por `UPDATE … WHERE "attempts" < 5` antes de
  *   conferir; uso único (`"consumedAt" IS NULL` na baixa);

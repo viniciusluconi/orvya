@@ -24,6 +24,7 @@ use Database\Seeders\Demo\DemoMatters;
 use Database\Seeders\Demo\DemoPublications;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 
 /**
  * seed/demo.ts: 2 escritórios fictícios, um usuário por perfil + Super Admin, e dados de todos os módulos.
@@ -57,9 +58,37 @@ class DemoSeeder extends Seeder
 
     public bool $rich = false;
 
+    /** Senha aleatória da rodada, quando DEMO_PASSWORD não foi definida (mostrada uma vez no log do setup). */
+    private static ?string $generated = null;
+
     public static function password(): string
     {
-        return (string) config('orvya.demo_password');
+        $configured = config('orvya.demo_password');
+        if (is_string($configured) && $configured !== '') {
+            return $configured;
+        }
+
+        return self::$generated ??= Str::password(20, symbols: false);
+    }
+
+    /** Sem DEMO_PASSWORD, a senha é aleatória e só existe neste log. */
+    public static function passwordIsGenerated(): bool
+    {
+        $configured = config('orvya.demo_password');
+
+        return ! is_string($configured) || $configured === '';
+    }
+
+    /**
+     * O Super Admin fictício só nasce no computador de quem desenvolve (APP_URL em localhost). Num servidor público,
+     * mesmo com DEMO_SEED ligado, a instalação continua pendente em /install, com o token no log do setup.
+     */
+    public static function localOnly(): bool
+    {
+        $host = strtolower((string) parse_url((string) config('orvya.app_url'), PHP_URL_HOST));
+        $host = trim($host, '[]');
+
+        return in_array($host, ['localhost', '127.0.0.1', '::1'], true) || str_ends_with($host, '.localhost');
     }
 
     private function log(string $line): void
@@ -98,11 +127,15 @@ class DemoSeeder extends Seeder
         $tenants = app(TenantsService::class);
 
         $superAdmin = User::admin()->where('platformRole', 'SUPER_ADMIN')->orderBy('createdAt')->first();
-        if (! $superAdmin) {
+        if (! $superAdmin && self::localOnly()) {
             $superAdmin = User::admin()->create(['email' => 'superadmin@orvya.demo', 'name' => 'Super Admin Demo', 'passwordHash' => $passwordHash, 'passwordChangedAt' => Carbon::now(), 'platformRole' => 'SUPER_ADMIN', 'platformRoleGrantedAt' => Carbon::now()]);
             UserPreference::admin()->create(AuthService::defaultPreferences($superAdmin->id));
         }
-        InstallationState::admin()->where('id', 1)->whereNull('completedAt')->update(['completedAt' => Carbon::now(), 'firstSuperAdminId' => $superAdmin->id, 'installTokenHash' => null]);
+        if ($superAdmin) {
+            InstallationState::admin()->where('id', 1)->whereNull('completedAt')->update(['completedAt' => Carbon::now(), 'firstSuperAdminId' => $superAdmin->id, 'installTokenHash' => null]);
+        } else {
+            $this->log('Super Admin fictício não criado: APP_URL não é localhost. Crie o primeiro Super Admin em /install.');
+        }
 
         foreach (self::OFFICES as $index => $office) {
             $users = [];
@@ -128,7 +161,7 @@ class DemoSeeder extends Seeder
                 $users[] = ['id' => $user->id, 'name' => $user->name, 'profile' => $u['profile']];
             }
             // O Super Admin principal também coordena o primeiro escritório (como no onboarding).
-            if ($index === 0 && ! self::isMember($tenant->id, $superAdmin->id)) {
+            if ($index === 0 && $superAdmin && ! self::isMember($tenant->id, $superAdmin->id)) {
                 self::addMember($tenant->id, $superAdmin->id, ['profile' => 'COORDINATOR', 'isAdmin' => true, 'canAccessFinancial' => true, 'canAccessHonoraries' => true]);
             }
 
@@ -148,6 +181,8 @@ class DemoSeeder extends Seeder
         }
         // Contas de demonstração já passaram pelas boas-vindas; o modal da OAB fica para contas reais.
         User::admin()->update(['welcomeOabPending' => false]);
-        $this->log('Seed demo concluído. Senha definida por DEMO_PASSWORD.');
+        $this->log(self::passwordIsGenerated()
+            ? 'Seed demo concluído. Senha aleatória das contas fictícias (anote; não aparece de novo): '.self::password()
+            : 'Seed demo concluído. Senha definida por DEMO_PASSWORD.');
     }
 }

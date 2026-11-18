@@ -365,10 +365,8 @@
   --sidebar-accent-foreground: var(--identity-navy);
   --sidebar-border: var(--divider);
   --sidebar-ring: var(--ring);
-  /* ODSign, integração com marca própria: o símbolo no ultramar oficial e, no menu, o fundo lavanda da marca no
-     hover e no item ativo (no lugar da Bruma dos demais itens). */
+  /* Símbolo do parceiro de assinatura eletrônica, na cor da marca dele: só no botão e no cartão de conexão. */
   --odsign: var(--identity-odsign);
-  --odsign-soft: var(--identity-odsign-soft);
   /* Atendimento (Super Admin): conversa no estilo do WhatsApp para computador, fundo liso e balões claros. */
   --chat-wallpaper: var(--identity-chat-wallpaper);
   --chat-outgoing: var(--identity-chat-outgoing);
@@ -486,7 +484,6 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-odsign: var(--odsign);
-  --color-odsign-soft: var(--odsign-soft);
   --color-chat-wallpaper: var(--chat-wallpaper);
   --color-chat-outgoing: var(--chat-outgoing);
   --color-chat-incoming: var(--chat-incoming);
@@ -615,9 +612,8 @@
   --sidebar-accent-foreground: oklch(1 0 0);
   --sidebar-border: var(--border);
   --sidebar-ring: var(--ring);
-  /* O ultramar puro some no Marinho (2,2:1): clareado com branco, o símbolo passa de 5:1; o fundo é o ultramar a 28%. */
+  /* O ultramar puro some no Marinho (2,2:1): clareado com branco, o símbolo passa de 5:1. */
   --odsign: color-mix(in srgb, var(--identity-odsign) 55%, oklch(1 0 0));
-  --odsign-soft: color-mix(in srgb, var(--identity-odsign) 28%, var(--sidebar));
   --chat-wallpaper: color-mix(in srgb, var(--identity-navy) 82%, oklch(0 0 0));
   --chat-outgoing: color-mix(in srgb, var(--identity-success) 32%, var(--card));
   --chat-incoming: var(--card);

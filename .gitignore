@@ -28,13 +28,6 @@ frontend/ds-bundle/
 frontend/apps/web/core
 frontend/apps/web/core.*
 
-# review/: artefatos regeneráveis do harness (gerados por gen_cases.py / execuções)
-review/**/harness/cases*.json
-review/**/harness/out*.txt
-review/**/harness/err*.txt
-review/**/harness/esbuild
-review/correcoes/antes_*.txt
-
 # Artefatos das execuções do Playwright (sessões salvas, resultados e relatórios)
 tests/e2e/.auth-*/
 tests/e2e/test-results/

@@ -47,7 +47,7 @@ function StepHeading({ step, title, children }: { step?: number; title: string; 
 }
 
 /**
- * Recuperação de senha em três etapas, na sequência do odsign: o e-mail da conta com o canal do código (e-mail ou, com
+ * Recuperação de senha em três etapas: o e-mail da conta com o canal do código (e-mail ou, com
  * o SMS+ ligado, SMS no celular confirmado), o código de seis dígitos e a nova senha. A API confere o código ao salvar
  * a senha (`/auth/reset-password/code`); código recusado volta à etapa do código com o aviso, sem perder a senha digitada.
  */

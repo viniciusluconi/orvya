@@ -263,3 +263,8 @@ describe('pagamento dentro do checkout', () => {
     expect(await screen.findByRole('button', { name: 'Pagar com cartão' })).toBeTruthy();
   });
 });
+
+it('aplica sozinho o cupom do convênio ou do link do cadastro quando o checkout não traz cupom', async () => {
+  const post = renderPage('/app/plan/checkout?plan=SMART&cycle=MONTHLY', undefined, subscription, (path) => (path === '/subscription/suggested-coupon' ? { couponCode: 'PROMO20' } : undefined));
+  await waitFor(() => expect(post).toHaveBeenCalledWith('/subscription/checkout/preview', expect.objectContaining({ couponCode: 'PROMO20' })));
+});

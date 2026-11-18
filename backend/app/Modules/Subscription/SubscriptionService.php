@@ -11,6 +11,7 @@ use App\Core\Services\AuditService;
 use App\Core\Services\RateLimitService;
 use App\Core\Services\SettingsService;
 use App\Core\Shared\Money;
+use App\Core\Shared\Origin;
 use App\Core\Support\Js;
 use App\Models\AuditLog;
 use App\Models\Plan;
@@ -674,6 +675,11 @@ class SubscriptionService
                     'after' => ['planCode' => $plan->code, 'cycle' => $cycle, 'billingType' => $input['billingType'] ?? null, 'asaasSubscriptionId' => $remote['id'], 'value' => $price, 'coupon' => $applied['code'] ?? null],
                 ]);
             });
+            // Origem que chegou ao checkout (link de e-mail ou WhatsApp com UTM): atribui a compra à campanha que a provocou.
+            $origin = Origin::sanitize(is_array($input['origin'] ?? null) ? $input['origin'] : null);
+            if ($origin !== [] && $first instanceof PlatformInvoice) {
+                PlatformInvoice::admin()->where('id', $first->id)->where('tenantId', $tenantId)->update(['origin' => json_encode($origin, JSON_UNESCAPED_SLASHES)]);
+            }
 
             return ['subscription' => $this->subscriptionView($this->load($tenantId)), 'invoice' => self::invoiceSummary($first), 'simulated' => $gw->mode === 'SIMULATED'];
         });

@@ -9,7 +9,7 @@ use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 
 /**
- * Cliente da Graph API para a Cloud API do WhatsApp (uma conta WhatsApp Business da plataforma), porte do ODSign.
+ * Cliente da Graph API para a Cloud API do WhatsApp (uma conta WhatsApp Business da plataforma).
  * Autenticação por token permanente de usuário do sistema (Bearer) e, com o segredo do app, `appsecret_proof` em toda
  * chamada. Toda falha vira MetaApiException com a mensagem em português, sem o token nem o segredo.
  *
@@ -33,7 +33,7 @@ class MetaClient
 
     public const ACCOUNT_FIELDS_BASIC = 'id,name,currency,timezone_id,message_template_namespace,account_review_status';
 
-    /** Campos do webhook inscritos pela configuração automática no app (os mesmos do ODSign). */
+    /** Campos do webhook inscritos pela configuração automática no app. */
     public const WEBHOOK_FIELDS = ['messages', 'message_template_status_update', 'message_template_quality_update', 'template_category_update', 'phone_number_quality_update', 'phone_number_name_update', 'account_update', 'account_review_update', 'business_capability_update', 'user_preferences'];
 
     public const TEMPLATE_FIELDS = 'id,name,language,status,category,parameter_format,components,quality_score,rejected_reason,previous_category';
@@ -228,8 +228,9 @@ class MetaClient
 
     /**
      * Desvio do endereço só para esta conta (WABA): as mensagens e os status dela vão para o Orvya, e o endereço do
-     * app continua o mesmo para as demais contas (app compartilhado com o ODSign). Eventos de modelos e da conta não
-     * têm desvio: seguem no endereço do app e o Orvya os lê pela sincronização de hora em hora.
+     * app continua o mesmo para as demais contas que o app atende (quando o app da Meta não é exclusivo do Orvya).
+     * Eventos de modelos e da conta não têm desvio: seguem no endereço do app e o Orvya os lê pela sincronização de
+     * hora em hora. Com um app, uma WABA e um portfólio só do Orvya, o endereço do próprio app basta e o desvio sai.
      */
     public function overrideWabaWebhook(string $callbackUrl, string $verifyToken): void
     {

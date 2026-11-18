@@ -8,6 +8,7 @@ const OfficeTab = lazy(() => import('./OfficeTab'));
 const TeamsTab = lazy(() => import('./TeamsTab'));
 const AccessTab = lazy(() => import('./AccessTab'));
 const TablesTab = lazy(() => import('./TablesTab'));
+const HolidaysTab = lazy(() => import('./HolidaysTab'));
 
 const SecurityTab = lazy(() => import('./SecurityTab'));
 
@@ -35,6 +36,7 @@ export default function AdminPage() {
           {tab === 'access' && <AccessTab />}
 
           {tab === 'tables' && <TablesTab />}
+          {tab === 'holidays' && <HolidaysTab />}
           {tab === 'security' && <SecurityTab />}
         </Suspense>
       </div>

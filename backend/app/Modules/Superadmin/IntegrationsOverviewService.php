@@ -8,6 +8,7 @@ use App\Core\Services\StorageService;
 use App\Core\Shared\Permissions;
 use App\Models\OutboundMessage;
 use App\Modules\Calculations\CalculationIndicesService;
+use App\Modules\Marketing\ConversionSettings;
 use App\Modules\Reviews\AiIntegrationsService;
 use App\Modules\SearchApi\SearchApiService;
 use App\Modules\WhatsApp\WhatsAppIntegrationService;
@@ -16,7 +17,7 @@ use Illuminate\Support\Carbon;
 use Throwable;
 
 /**
- * Visão geral das integrações (Super Admin › Integrações), no padrão do OdSign: situação de cada serviço, fonte
+ * Visão geral das integrações (Super Admin › Integrações): situação de cada serviço, fonte
  * efetiva da configuração (servidor, painel, simulado), último teste e o que dá para fazer dali (testar, ligar e
  * desligar). Lê o que cada integração já guarda; a precedência de configuração de cada uma continua a mesma.
  * Cada item aparece só para quem tem a área correspondente (Plataforma ou Operação).
@@ -25,7 +26,7 @@ class IntegrationsOverviewService
 {
     /** Integração => área do painel. */
     public const AREA = [
-        'asaas' => 'PLATFORM', 'office-charges' => 'PLATFORM', 'smtp' => 'PLATFORM', 'storage' => 'PLATFORM', 'google' => 'PLATFORM', 'sms' => 'PLATFORM', 'whatsapp' => 'PLATFORM', 'odsign' => 'PLATFORM',
+        'asaas' => 'PLATFORM', 'office-charges' => 'PLATFORM', 'smtp' => 'PLATFORM', 'storage' => 'PLATFORM', 'google' => 'PLATFORM', 'sms' => 'PLATFORM', 'whatsapp' => 'PLATFORM', 'odsign' => 'PLATFORM', 'ads-conversions' => 'PLATFORM',
         'courts' => 'OPERATIONS', 'indices' => 'OPERATIONS', 'anthropic' => 'OPERATIONS', 'github' => 'OPERATIONS',
     ];
 
@@ -37,6 +38,10 @@ class IntegrationsOverviewService
         $c = Ctx::get();
         $access = ['platformAreas' => $c->platformAreas ?? [], 'isPrimarySuperAdmin' => (bool) $c->isPrimarySuperAdmin];
         $visible = array_keys(array_filter(self::AREA, static fn ($area) => $c->userId === null || Permissions::hasPlatformArea($access, $area)));
+        // O GitHub só existe junto com as revisões por IA (ferramenta de desenvolvimento).
+        if (! config('orvya.reviews_enabled')) {
+            $visible = array_values(array_diff($visible, ['github']));
+        }
         $items = [];
         $platform = array_intersect($visible, ['asaas', 'office-charges', 'smtp', 'storage', 'google', 'sms', 'odsign']) ? $this->safe(fn () => $this->cfg->integrations(), null) : null;
         foreach ($visible as $key) {
@@ -53,6 +58,7 @@ class IntegrationsOverviewService
                 'indices' => $this->indices(),
                 'anthropic' => $this->anthropic(),
                 'github' => $this->github(),
+                'ads-conversions' => $this->adsConversions(),
             }, null);
             $items[] = $item ?? self::item($key, self::NAMES[$key][0], self::NAMES[$key][1], 'error', 'Indisponível', 'Não foi possível ler a situação desta integração.', null, 'Desconhecida', null, false, null, self::REVIEW[$key] ?? null);
         }
@@ -71,8 +77,9 @@ class IntegrationsOverviewService
         'odsign' => ['ODSign', 'Aplicativo Orvya no ODSign: o botão Conectar com ODSign dos escritórios e os eventos em tempo real.'],
         'courts' => ['Buscas judiciais', 'JUS.BR, DataJud, DJEN, lista diária, conectores dos tribunais e CAPTCHA.'],
         'indices' => ['Índices de cálculo', 'Banco Central, IBGE, IPEA e B3 para os cálculos jurídicos.'],
-        'anthropic' => ['Anthropic', 'IA das revisões de módulos e integrações e das mensagens de commit.'],
+        'anthropic' => ['Anthropic', 'IA do assistente do Atendimento e, em desenvolvimento, das revisões e das mensagens de commit.'],
         'github' => ['GitHub', 'Estado do repositório, commit e envio, por ação explícita de um administrador.'],
+        'ads-conversions' => ['Conversões de anúncios', 'Cadastros, ativações e pagamentos enviados pelo servidor ao Google Ads, à Meta e à Microsoft Ads, sem pixel.'],
     ];
 
     /** Alvos de revisão por IA (a Anthropic e o GitHub são o próprio mecanismo e não são revisáveis). */
@@ -313,6 +320,16 @@ class IntegrationsOverviewService
         $model = collect($a['models'])->firstWhere('id', $a['model'])['label'] ?? $a['model'];
 
         return self::item('anthropic', ...self::NAMES['anthropic'], state: $state, stateLabel: $label, detail: ($a['mode'] === 'claude_code' ? 'Claude Code · ' : 'API · ').trim((string) preg_replace('/\s*\(.*\)$/', '', $model)), source: $source, sourceLabel: $source === 'env' ? 'Servidor ('.($a['mode'] === 'claude_code' ? 'CLAUDE_CODE_OAUTH_TOKEN' : 'ANTHROPIC_API_KEY').')' : ($source === 'db' ? 'Painel' : 'Não configurada'), lastTest: $a['lastTest'], testable: $a['configured'], toggle: $a['configured'] ? ['enabled' => $a['enabled']] : null, reviewKey: null);
+    }
+
+    private function adsConversions(): array
+    {
+        $v = app(ConversionSettings::class)->view();
+        $on = array_keys(array_filter(['Google Ads' => $v['google']['enabled'], 'Meta' => $v['meta']['enabled'], 'Microsoft Ads' => $v['microsoft']['enabled']]));
+        $state = $on === [] || ! $v['policyPublishedAt'] ? 'off' : 'ok';
+        $label = $state === 'off' ? 'Desligada' : 'Ligada';
+
+        return self::item('ads-conversions', ...self::NAMES['ads-conversions'], state: $state, stateLabel: $label, detail: $on === [] ? 'Nenhuma plataforma ligada' : implode(', ', $on), source: 'db', sourceLabel: 'Painel', lastTest: null, testable: false, toggle: null, reviewKey: null);
     }
 
     private function github(): array

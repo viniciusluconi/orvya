@@ -15,6 +15,7 @@ use App\Core\Services\RateLimitService;
 use App\Core\Services\SessionService;
 use App\Core\Services\SettingsService;
 use App\Core\Services\SmsMaisService;
+use App\Core\Shared\Origin;
 use App\Core\Support\Crypto;
 use App\Core\Support\Js;
 use App\Models\Session;
@@ -23,6 +24,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Redis;
 use Symfony\Component\HttpFoundation\Cookie;
 use Throwable;
 
@@ -32,6 +34,11 @@ class GoogleAuthService
     public const OAUTH_COOKIE = 'orvya_oauth';
 
     public const GOOGLE_SIGNUP_COOKIE = 'orvya_google_signup';
+
+    /** Origem do cadastro pelo Google guardada no servidor enquanto a pessoa está no Google. */
+    private const ORIGIN_PREFIX = 'google:origin:';
+
+    private const ORIGIN_TTL = 1800;
 
     public const GOOGLE_IDENTITY_COOKIE = 'orvya_google_identity';
 
@@ -213,7 +220,7 @@ class GoogleAuthService
                 'next' => $st['next'],
                 'remember' => ($q['remember'] ?? null) === '1' || ($q['remember'] ?? null) === 'true',
                 'invite' => $q['invite'] ?? null,
-            ], $loginHint);
+            ] + $this->keepOrigin($req, $q['purpose']), $loginHint);
         } catch (Throwable $e) {
             return $this->appUrl(self::errorPath($st, $this->codeOf($e)));
         }
@@ -331,7 +338,7 @@ class GoogleAuthService
             if (! Js::truthy($this->settings->get('signup.enabled', false))) {
                 throw new GoogleFlowError('sem-conta');
             }
-            $pending = ['v' => 1, 'iat' => Js::now()] + $identity;
+            $pending = ['v' => 1, 'iat' => Js::now()] + $identity + (is_string($st['originRef'] ?? null) ? ['originRef' => $st['originRef']] : []);
             $this->setCookie(self::GOOGLE_SIGNUP_COOKIE, $this->seal($pending), self::SIGNUP_MAX_AGE_MS);
 
             return ($st['purpose'] ?? null) === 'LOGIN' ? '/signup?google=1&aviso=sem-conta' : '/signup?google=1';
@@ -498,10 +505,57 @@ class GoogleAuthService
         $office = [
             'officeName' => $officeName !== '' ? $officeName : mb_substr('Escritório de '.$name, 0, 120),
             'user' => $user,
+            // Origem guardada no servidor antes de sair para o Google; sem ela (popup, One Tap), a que a tela enviou.
+            'origin' => $this->takeOrigin($p['originRef'] ?? null) ?: Origin::sanitize(is_array($input['origin'] ?? null) ? $input['origin'] : null),
+            'channel' => 'GOOGLE',
         ];
         $r = $this->sms->enabled() ? $this->auth->beginOfficeSignup($office, 'SMS') : $this->auth->completeGoogleOfficeSignup($req, $office);
         $this->clearCookie(self::GOOGLE_SIGNUP_COOKIE);
 
         return $r;
+    }
+
+    /**
+     * Cadastro ou entrada pelo Google com origem na URL (`/auth/google/start?purpose=SIGNUP&utm_source=…`): a origem
+     * fica no servidor (Redis, 30 minutos) e só uma referência aleatória vai no estado do fluxo.
+     *
+     * @return array{originRef?: string}
+     */
+    private function keepOrigin(Request $req, string $purpose): array
+    {
+        $origin = Origin::sanitize($req->query());
+        if (! in_array($purpose, ['SIGNUP', 'LOGIN'], true) || $origin === []) {
+            return [];
+        }
+        try {
+            $ref = Crypto::token(16);
+            Redis::connection()->setex(self::ORIGIN_PREFIX.$ref, self::ORIGIN_TTL, json_encode($origin, JSON_UNESCAPED_SLASHES));
+
+            return ['originRef' => $ref];
+        } catch (Throwable $e) {
+            report($e);
+
+            return [];
+        }
+    }
+
+    /** @return array<string, string> a origem guardada (uso único), ou vazio */
+    private function takeOrigin(mixed $ref): array
+    {
+        if (! is_string($ref) || ! preg_match('/^[A-Za-z0-9_-]{8,64}$/D', $ref)) {
+            return [];
+        }
+        try {
+            $redis = Redis::connection();
+            $raw = $redis->get(self::ORIGIN_PREFIX.$ref);
+            $redis->del(self::ORIGIN_PREFIX.$ref);
+            $data = is_string($raw) ? json_decode($raw, true) : null;
+
+            return Origin::sanitize(is_array($data) ? $data : null);
+        } catch (Throwable $e) {
+            report($e);
+
+            return [];
+        }
     }
 }

@@ -1,6 +1,7 @@
 // Ícones das integrações, a partir do catálogo semântico do design system (Font Awesome Free).
 export {
   Banknote as BanknoteIcon,
+  ChartColumn as ChartColumnIcon,
   CalculatorIcon,
   CircleAlertIcon,
   CircleCheckIcon,

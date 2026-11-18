@@ -16,6 +16,7 @@ import { GitHubPanel } from './GitHubPanel';
 import { WhatsAppPanel } from './whatsapp/WhatsAppPanel';
 import { INTEGRATION_ICON, useConnectionTest, useIntegrationToggle } from './IntegrationsOverviewPage';
 import { STATE_TONE, type IntegrationKey, type IntegrationSummary } from './types';
+import { AdsConversionsPanel } from './AdsConversionsPanel';
 
 function LegacyIntegration({ k }: { k: IntegrationKey }) {
   const me = useMe();
@@ -103,6 +104,7 @@ export default function IntegrationDetailPage() {
       {k === 'anthropic' && <AnthropicPanel />}
       {k === 'github' && <GitHubPanel />}
       {k === 'whatsapp' && <WhatsAppPanel />}
+      {k === 'ads-conversions' && <AdsConversionsPanel />}
     </>
   );
 }

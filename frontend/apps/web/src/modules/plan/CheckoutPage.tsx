@@ -28,6 +28,7 @@ import {
   couponCode,
   formatBRL,
   formatCpfCnpj,
+  hasOrigin,
   INVOICE_OPEN,
   onlyDigits,
   planBillingType,
@@ -51,6 +52,7 @@ import { CheckoutCoupon } from './components/CheckoutCoupon';
 import { BoletoPanel, InvoicePaymentPanel, PixPanel } from './components/InvoicePayment';
 import { BoletoGlyph, PixLogo } from './components/PaymentBrands';
 import { PaymentMethods } from './components/PaymentMethods';
+import { captureOrigin, currentOrigin } from '@/lib/origin';
 
 /*
  * Checkout do plano numa página só: dados de cobrança, forma de pagamento e resumo do pedido. Cartão, Pix e boleto são
@@ -101,6 +103,7 @@ function CheckoutHeader({ cycle }: { cycle: Cycle }) {
 }
 
 export default function CheckoutPage() {
+  captureOrigin();
   const [params] = useSearchParams();
   const canManage = usePerms().can('plan.manage');
   const plans = usePlans();
@@ -223,6 +226,21 @@ function Checkout({
   const [couponOpen, setCouponOpen] = useState(() => !!params.get('cupom'));
   // Último cupom pedido pelo usuário: recusado em um ciclo, volta a ser cotado ao trocar de ciclo.
   const requestedCoupon = useRef(coupon);
+  // Sem cupom no link: o do cadastro (`cupom` no link de chegada) ou o do convênio pelo qual o escritório chegou.
+  const suggested = useQuery({
+    queryKey: ['subscription', 'suggested-coupon'],
+    queryFn: ({ signal }) => api.get<{ couponCode: string | null }>('/subscription/suggested-coupon', undefined, { signal }),
+    enabled: !params.get('cupom') && !registered,
+    staleTime: Infinity,
+    retry: false,
+  });
+  useEffect(() => {
+    const parsed = couponCode.safeParse(suggested.data?.couponCode ?? '');
+    if (!parsed.success || requestedCoupon.current !== null) return;
+    requestedCoupon.current = parsed.data;
+    setCoupon(parsed.data);
+    setCouponOpen(true);
+  }, [suggested.data?.couponCode]);
   const snapshot = useRef<{ lines: [string, string, 'success'?][]; total: string | null } | null>(null);
   const priceVersion = usePlanPriceVersion(plan ? [plan] : []);
   const quote = useQuery({
@@ -355,7 +373,9 @@ function Checkout({
     });
     if (!parsed.success) return null;
     try {
-      const result = await api.post<CheckoutResult>('/subscription/checkout', parsed.data);
+      // Origem do link que trouxe ao checkout (e-mail, WhatsApp, anúncio): atribui a compra à campanha.
+      const origin = currentOrigin();
+      const result = await api.post<CheckoutResult>('/subscription/checkout', { ...parsed.data, ...(hasOrigin(origin) ? { origin } : {}) });
       setCreated(result);
       void qc.invalidateQueries({ queryKey: ['subscription'], exact: true });
       void qc.invalidateQueries({ queryKey: ['subscription', 'invoices'] });

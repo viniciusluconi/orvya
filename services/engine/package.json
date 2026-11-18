@@ -2,7 +2,7 @@
   "name": "@orvya/engine",
   "version": "1.0.0",
   "private": true,
-  "description": "Serviço especializado em Node usado pelo backend Laravel do Orvya: PDF, DOCX, imagens, OCR e conectores judiciais.",
+  "description": "Serviço especializado em Node usado pelo backend Laravel do Orvya: PDF, DOCX e conectores judiciais.",
   "engines": {
     "node": ">=22"
   },

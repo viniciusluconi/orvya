@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * Modelos de mensagem da conta WhatsApp Business (porte do ODSign): sincronização com a Meta (de hora em hora e pelos
+ * Modelos de mensagem da conta WhatsApp Business: sincronização com a Meta (de hora em hora e pelos
  * eventos do webhook), criação, edição, duplicação, exclusão (na Meta, sem desfazer) e os modelos recomendados: os do
  * atendimento e os de campanha (a equipe envia) e os das mensagens automáticas (Super Admin › Atendimento › Mensagens
  * automáticas). Os
@@ -225,7 +225,7 @@ class WhatsAppTemplatesService
      * @param  list<array{type: string, text: string, url?: string}>  $buttons
      * @return list<array{type: string, text: string, url?: string}>
      */
-    public static function recommendedButtons(array $buttons): array
+    public static function recommendedButtons(array $buttons, ?string $name = null, ?string $group = null): array
     {
         $app = rtrim((string) config('orvya.app_url'), '/');
         $out = [];
@@ -235,11 +235,26 @@ class WhatsAppTemplatesService
                 if (! str_starts_with($b['url'], 'https://')) {
                     continue;
                 }
+                // Campanhas e mensagens de relacionamento levam a origem no link (relatório de aquisição por campanha).
+                if ($name !== null && in_array($group, ['campaign', 'marketing'], true)) {
+                    $b['url'] = self::withUtm($b['url'], $name, $group === 'campaign' ? 'campanha' : 'relacionamento');
+                }
             }
             $out[] = $b;
         }
 
         return $out;
+    }
+
+    /** Acrescenta utm_source=whatsapp, o meio e a campanha (o nome do modelo) a um link sem UTM. */
+    public static function withUtm(string $url, string $campaign, string $medium): string
+    {
+        if (str_contains($url, 'utm_source=')) {
+            return $url;
+        }
+        $campaign = (string) preg_replace('/[^a-z0-9_.-]/', '-', strtolower($campaign));
+
+        return $url.(str_contains($url, '?') ? '&' : '?').http_build_query(['utm_source' => 'whatsapp', 'utm_medium' => $medium, 'utm_campaign' => $campaign]);
     }
 
     public function __construct(private WhatsAppSettings $settings, private AuditService $audit) {}
@@ -294,7 +309,7 @@ class WhatsAppTemplatesService
                 'name' => $name, 'label' => $r['label'], 'group' => $r['group'], 'groupLabel' => self::RECOMMENDED_GROUPS[$r['group']], 'journey' => $r['journey'] ?? null,
                 'category' => $r['category'], 'categoryLabel' => TemplateSchema::CATEGORY_LABELS[$r['category']], 'header' => $r['header'] ?? null, 'body' => $r['body'], 'footer' => $r['footer'],
                 // `buttons` fica como a lista de textos (telas anteriores); `buttonList` traz o tipo e o link.
-                'buttons' => array_column(self::recommendedButtons($r['buttons']), 'text'), 'buttonList' => self::recommendedButtons($r['buttons']),
+                'buttons' => array_column(self::recommendedButtons($r['buttons'], $name, $r['group']), 'text'), 'buttonList' => self::recommendedButtons($r['buttons'], $name, $r['group']),
                 'exists' => in_array($name, $existing, true),
             ], array_keys(self::RECOMMENDED), self::RECOMMENDED)),
             'syncedAt' => $this->settings->snapshot()['templatesSyncedAt'] ?? null,
@@ -457,7 +472,7 @@ class WhatsAppTemplatesService
                 continue;
             }
             try {
-                $this->create(['name' => $name, 'language' => 'pt_BR', 'category' => $r['category'], 'header' => $r['header'] ?? '', 'body' => $r['body'], 'footer' => $r['footer'], 'buttons' => self::recommendedButtons($r['buttons'])], $by);
+                $this->create(['name' => $name, 'language' => 'pt_BR', 'category' => $r['category'], 'header' => $r['header'] ?? '', 'body' => $r['body'], 'footer' => $r['footer'], 'buttons' => self::recommendedButtons($r['buttons'], $name, $r['group'])], $by);
                 $created[] = $name;
             } catch (Throwable $e) {
                 $errors[] = $name.': '.$e->getMessage();

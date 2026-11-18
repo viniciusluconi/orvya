@@ -1,5 +1,66 @@
 # Histórico de versões
 
+## [1.4.0] — 18/11/2026
+
+### Notas da revisão
+
+A versão 1.4.0 prepara o Orvya para a divulgação.
+
+Os prazos das publicações passam a contar a partir do primeiro dia útil depois da publicação, como mandam o art. 224 do CPC e o art. 4º da Lei 11.419/2006. A suspensão de 20/12 a 20/01 do art. 220 entra na contagem, ligada por padrão e configurável por escritório. O Orvya passa a registrar a origem de cada escritório, da visita ao primeiro pagamento, sem cookie de rastreamento, sem pixel e sem script de terceiros, e mostra o funil em Super Admin › Aquisição. O site público, a central de ajuda, as ferramentas e o blog passam a sair como páginas geradas no build, com visual próprio, título, descrição, canônica e JSON-LD por página, 404 de verdade, sitemap e noindex fora do domínio do site. Fora da integração, o produto deixa de citar o ODSign.
+
+Tudo o que é novo e externo nasce desligado: a saída de conversões para Google Ads, Meta e Microsoft Ads e a busca pública "Veja seus processos pela OAB". A Política de Privacidade e os Termos de Uso novos, de 18/11/2026, descrevem a medição, as conversões e a integração com o ODSign; as conversões só ligam com a data dessa publicação informada no Super Admin.
+
+Há cinco migrations novas. A `2026_11_22_140000_archive_ops_tables` move as 9 tabelas do Ops para o esquema `arquivo_descontinuado`: faça e confira o backup do banco antes de publicar. Em produção, a área Operação passa a exigir a lista de IPs do Super Admin, e as Revisões por IA e o Git só existem com `REVIEWS_ENABLED=true`. Cadastre os IPs antes de publicar.
+
+### Alterações realizadas
+
+- Contagem dos prazos das publicações: a publicação é o primeiro dia útil depois da disponibilização no DJEN, e a contagem começa no primeiro dia útil depois da publicação
+- Suspensão de 20/12 a 20/01 na contagem dos prazos, ligada por padrão e configurável em Administração › Dados do escritório
+- Motivo da sugestão de prazo com as datas de disponibilização, publicação e início da contagem
+- Aba Feriados na Administração, com os feriados nacionais e os do escritório
+- Registro da origem de cada escritório no cadastro por e-mail e pelo Google: UTM, identificadores de clique do Google, da Meta e da Microsoft, convênio, indicação, cupom, página de entrada, domínio de referência e momento da chegada, sem IP nem navegador
+- Marcos do funil por escritório: cadastro, teste, processos importados, primeira publicação tratada e primeiro pagamento
+- Origem do checkout gravada na primeira fatura, para atribuir a compra à campanha de e-mail ou WhatsApp
+- Pergunta "Como conheceu o Orvya" de volta no cadastro e no complemento do cadastro pelo Google
+- Visitas e cliques nos botões do site somados por dia, sem identificar a pessoa e sem contar robôs
+- Super Admin › Aquisição: funil por canal, fonte, meio, campanha, página de entrada, domínio de referência, tipo de clique e convênio, com período, CSV, gasto mensal por canal e custo por cliente
+- Origem do escritório na visão geral do escritório no Super Admin
+- Aba Privacidade em Meu perfil, para não usar os próprios dados na medição de anúncios
+- Saída de conversões desligada: arquivo de importação programada para Google Ads e Microsoft Ads, com usuário e senha, e Conversions API da Meta, com e-mail e celular em SHA-256
+- Convênios com CAAs e subseções em Super Admin › Aquisição, com o cupom do convênio aplicado sozinho no checkout
+- Busca pública "Veja seus processos pela OAB" desligada: só contagens dos últimos 12 meses, prova de trabalho no próprio servidor, cache de 24 h, limites por IP, por OAB e por dia, e continuação no cadastro
+- E-mail de boas-vindas do teste, e-mail 2 dias antes do fim do teste e passo "trate a primeira publicação" depois da importação
+- UTM e cupom nos botões dos modelos de campanha do WhatsApp
+- Modelos de Marketing em Enviar modelo só para quem aceitou novidades e ofertas
+- Site público, central de ajuda, ferramentas e blog gerados no build como HTML, com visual próprio, ícones do Tabler e JavaScript só nas partes interativas (83 kB com gzip na página inicial)
+- Título, descrição, canônica, Open Graph e JSON-LD próprios em cada página do site
+- 404 de verdade para endereço desconhecido, sitemap.xml declarado no robots.txt, noindex no app, no demo e na busca da ajuda, e 301 para orvya.net das páginas do site abertas no host do app
+- Preços no HTML a partir do catálogo do backend no build, atualizados no navegador pela API
+- Página inicial com a busca "Veja seus processos pela OAB" e páginas de ferramentas, soluções, `/links`, convênios, blog e comparativos
+- Central de ajuda organizada por tarefas do escritório, com anatomia própria e índice de busca gerado no build
+- Origem levada nos links do site e visitas e cliques enviados por sendBeacon, sem cookie
+- Três posts-piloto do blog em rascunho
+- Termos e Privacidade como páginas do site, no lugar da página legal do app
+- Revisões por IA e Git registrados só com `REVIEWS_ENABLED`, desligado por padrão em produção
+- Área Operação e Horizon com a lista de IPs obrigatória em produção
+- Seed de demonstração só com `DEMO_SEED`, fora de produção, com senha gerada e Super Admin só em endereço local
+- Remoção do compose de produção com o Vite em HMR, do arquivo de tokens do demo e do `.env` e da pasta `review/` das imagens
+- Variáveis que o código lê e o Compose não repassava, com o `.env.example` completo e a versão padrão atualizada
+- Domínio orvya.net no proxy, no README e nos links de suporte
+- Retirada das frases que ligavam o Orvya ao ODSign no site, na central de ajuda, nos comentários e na documentação, e da cor `odsign-soft`
+- Política de Privacidade e Termos de Uso na versão 2026-11-18, com o contato contato@orvya.net, a integração com o ODSign, a medição de campanhas, a oposição em Meu perfil › Privacidade e o inventário de cookies e do armazenamento no navegador
+- Botão Copiar único no aplicativo, no Super Admin e no portal, com o mesmo aviso de sucesso e de falha
+- CLAUDE.md, README reescrito, mapa da documentação e documentos do porte em `docs/historico/portabilidade`
+- Remoção da pasta `review/` e das ferramentas de cobertura, inventário e paridade do porte, guardadas na tag `arquivo/porte-revisao-2026-11-18`
+- Arquivamento das 9 tabelas do Ops no esquema `arquivo_descontinuado`, com os segredos cifrados dos agentes apagados
+- Remoção da imagem e do prompt do assistente Otto, da rota de imagens do engine e dos restos da assinatura própria
+- Remoção de código sem uso: controller base e seeder padrão do Laravel, `backend/.env.example`, `config/services.php`, gerador de datas do frontend, rotas `docx/validate` e `publications/capture` do engine e a configuração `court_browser_url`
+- Registro do webhook do Asaas na instalação quando a opção é marcada, que a tela oferecia e não fazia
+- Fim do cookie `sidebar_state` do menu lateral, que repetia a escolha já guardada no navegador
+- Testes vencidos sem pagamento e cancelamentos por canal no relatório de aquisição
+- PHPStan no nível 2, com baseline dos erros que já existiam
+- Inclusão de testes automatizados dos prazos, da origem no cadastro, do funil, das conversões, da busca pela OAB, dos convênios, da segurança do painel, da instalação, do site gerado e da paridade dos dois schema.prisma
+
 ## [1.2.13] — 17/11/2026
 
 ### Notas da revisão

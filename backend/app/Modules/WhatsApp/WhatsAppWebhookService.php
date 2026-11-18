@@ -10,7 +10,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
 /**
- * Webhook da Meta (WhatsApp Business), porte de `WhatsAppService::handleWebhook` do ODSign.
+ * Webhook da Meta (WhatsApp Business).
  *
  * - GET: verificação do endereço. O PHP troca "." por "_" nos nomes (`hub.mode` chega como `hub_mode`); exige
  *   `subscribe` e o token de verificação certo (tempo constante) e devolve o `hub_challenge` em texto. Sem token ou com

@@ -16,6 +16,7 @@ use App\Core\Services\RateLimitService;
 use App\Core\Services\SessionService;
 use App\Core\Services\SettingsService;
 use App\Core\Services\SmsMaisService;
+use App\Core\Shared\Origin;
 use App\Core\Shared\Password;
 use App\Core\Shared\Permissions;
 use App\Core\Support\Crypto;
@@ -32,6 +33,8 @@ use App\Models\Session;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\UserPreference;
+use App\Modules\Marketing\AttributionService;
+use App\Modules\Marketing\MarketingEvents;
 use App\Modules\Plans\CommercialOffer;
 use App\Modules\Subscription\BillingUtil;
 use App\Modules\Support\Outreach\OutreachSettings;
@@ -515,6 +518,10 @@ class AuthService
         // então uma API anterior ao módulo não exibe o item.
         if ($user->platformRole !== 'NONE') {
             $features['support'] = true;
+            // Revisões por IA e Git pelo painel: só onde as rotas existem (desenvolvimento).
+            if (config('orvya.reviews_enabled')) {
+                $features['reviews'] = true;
+            }
         }
         // Mensagens automáticas pelo WhatsApp do Orvya: o app mostra o aceite (perfil e aviso do primeiro acesso) só com
         // elas ligadas e o canal pronto; uma API anterior não envia a chave e nada aparece.
@@ -937,6 +944,9 @@ class AuthService
         return $this->beginOfficeSignup([
             'officeName' => $officeName !== '' ? $officeName : mb_substr('Escritório de '.$input['name'], 0, 120),
             'user' => $user,
+            // Origem que chegou pela URL ao cadastro (UTM, clique, códigos, entrada e referência), saneada.
+            'origin' => Origin::sanitize(is_array($input['origin'] ?? null) ? $input['origin'] : null),
+            'channel' => 'EMAIL',
         ], $channel);
     }
 
@@ -1166,12 +1176,13 @@ class AuthService
             if ($sms) {
                 $input['user']['phoneVerifiedAt'] = Carbon::now();
             }
-            ['user' => $user, 'tenant' => $tenant] = $this->provisionOffice($input, $claimed?->id);
+            ['user' => $user, 'tenant' => $tenant, 'trial' => $trial] = $this->provisionOffice($input, $claimed?->id);
             $session = $this->sessions->create($req, ['userId' => $user->id, 'tenantId' => $tenant->id], function (Closure $write) use (&$writeCookie) {
                 $writeCookie = $write;
             });
             User::admin()->where('id', $user->id)->update(['lastLoginAt' => Carbon::now(), 'lastTenantId' => $tenant->id]);
             PendingSignup::admin()->where('id', $pending->id)->update(['completedTenantId' => $tenant->id, 'completedUserId' => $user->id]);
+            MarketingEvents::signup($tenant->id, $trial);
 
             return [
                 'userId' => $user->id, 'tenantId' => $tenant->id, 'sessionId' => $session->id, 'redirectTo' => '/app/workspace',
@@ -1221,7 +1232,8 @@ class AuthService
                 throw Errors::conflict('GOOGLE_ACCOUNT_EXISTS', 'Sua conta já foi criada. Entre com o Google.');
             }
             $input['user']['emailVerifiedAt'] = Carbon::now();
-            ['user' => $user, 'tenant' => $tenant] = $this->provisionOffice($input, $existing?->id);
+            ['user' => $user, 'tenant' => $tenant, 'trial' => $trial] = $this->provisionOffice($input, $existing?->id);
+            MarketingEvents::signup($tenant->id, $trial);
             $session = $this->sessions->create($req, ['userId' => $user->id, 'tenantId' => $tenant->id], function (Closure $write) use (&$writeCookie) {
                 $writeCookie = $write;
             });
@@ -1247,8 +1259,8 @@ class AuthService
     }
 
     /**
-     * @param  array{officeName: string, user: array<string, mixed>}  $input
-     * @return array{user: User, tenant: Tenant}
+     * @param  array{officeName: string, user: array<string, mixed>, origin?: array<string, string>, channel?: string}  $input
+     * @return array{user: User, tenant: Tenant, trial: bool}
      */
     private function provisionOffice(array $input, ?string $claimedUserId = null): array
     {
@@ -1269,12 +1281,27 @@ class AuthService
             $fallbackCode = is_array($general) ? ($general['trialFallbackPlanCode'] ?? null) : null;
             $fallback = Js::truthy($fallbackCode) ? Plan::admin()->with('prices')->where('code', $fallbackCode)->first() : null;
             if ($fallback && BillingUtil::isPermanentlyFreePlan($fallback)) {
-                return ['user' => $user, 'tenant' => $this->tenants->create(['name' => $input['officeName'], 'planCode' => $fallback->code, 'trial' => false, 'owner' => ['userId' => $user->id]])];
+                $tenant = $this->tenants->create(['name' => $input['officeName'], 'planCode' => $fallback->code, 'trial' => false, 'owner' => ['userId' => $user->id]]);
+                $this->recordOrigin($tenant->id, $user->id, $input, false);
+
+                return ['user' => $user, 'tenant' => $tenant, 'trial' => false];
             }
         }
         // Sem oferta gratuita, a avaliação desativada deixa o escritório aguardando a contratação de um plano.
         $tenant = $this->tenants->create(['name' => $input['officeName'], 'planCode' => $planCode, 'trial' => true] + ($evaluationEnabled ? [] : ['trialDays' => 0]) + ['owner' => ['userId' => $user->id]]);
+        $this->recordOrigin($tenant->id, $user->id, $input, $evaluationEnabled);
 
-        return ['user' => $user, 'tenant' => $tenant];
+        return ['user' => $user, 'tenant' => $tenant, 'trial' => $evaluationEnabled];
+    }
+
+    /**
+     * Origem do escritório recém-criado ("TenantAttribution"), num ponto de salvamento: sem ela, o cadastro segue.
+     *
+     * @param  array<string, mixed>  $input
+     */
+    private function recordOrigin(string $tenantId, string $userId, array $input, bool $trial): void
+    {
+        $channel = ($input['channel'] ?? null) === 'GOOGLE' || ! empty($input['user']['googleSub']) ? 'GOOGLE' : 'EMAIL';
+        app(AttributionService::class)->recordSignup($tenantId, $userId, is_array($input['origin'] ?? null) ? $input['origin'] : [], $channel, $trial);
     }
 }

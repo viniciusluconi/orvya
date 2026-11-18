@@ -85,7 +85,7 @@ function SignupBackdrop({ name }: { name?: string }) {
 }
 
 /**
- * Etapas 2 e 3 do cadastro: cartão de duas colunas sobre o Orvya desfocado, como o teste grátis do odsign. À esquerda
+ * Etapas 2 e 3 do cadastro: cartão de duas colunas sobre o Orvya desfocado. À esquerda
  * o formulário da etapa; à direita (a partir de 768 px) a ilustração.
  */
 export function SignupStage({ name, aside, children }: { name?: string; aside: ReactNode; children: ReactNode }) {

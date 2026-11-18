@@ -105,6 +105,15 @@ const SECTIONS: Section[] = [
     ],
   },
   {
+    key: 'public.tools',
+    title: 'Ferramentas públicas do site',
+    description: 'Ligue só depois de publicar a Política de Privacidade que descreve a busca pela OAB. Com ela desligada, o site mostra "Disponível em breve".',
+    fields: [
+      { name: 'oabPreviewEnabled', label: 'Busca "Veja seus processos pela OAB" ligada', type: 'bool' },
+      { name: 'oabPreviewDailyCap', label: 'Buscas novas por dia (fora do cache de 24 h)', type: 'number' },
+    ],
+  },
+  {
     key: 'maintenance',
     title: 'Manutenção',
     description: 'Durante a manutenção, todos os usuários veem a mensagem abaixo no aplicativo. Com o bloqueio, só administradores da plataforma conseguem entrar.',
@@ -122,7 +131,7 @@ const SECTIONS: Section[] = [
  */
 const SETTING_TABS = [
   { key: 'general', label: 'Geral', sections: ['app.general', 'signup'] },
-  { key: 'communication', label: 'Comunicação', sections: ['support.links'] },
+  { key: 'communication', label: 'Comunicação', sections: ['support.links', 'public.tools'] },
   { key: 'security', label: 'Segurança', sections: ['security', 'retention'] },
   { key: 'maintenance', label: 'Manutenção', sections: ['maintenance'] },
   { key: 'server', label: 'Servidor', sections: [] as string[] },

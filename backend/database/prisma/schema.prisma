@@ -80,11 +80,11 @@ model User {
   sessions                Session[]
   loginChallenges         LoginChallenge[]
   preferences             UserPreference?
-  cliTerminals            CliTerminal[]
   moduleReviews           ModuleReview[]
   adminTasks              AdminTask[]
   appReleases             AppRelease[]
   noticeDismissals        PlatformNoticeDismissal[]
+  adMeasurementOptOutAt DateTime?
 }
 
 // Avisos globais do Super Admin, compartilhados por todos os escritórios.
@@ -313,6 +313,7 @@ model Tenant {
   purgeScheduledAt   DateTime?
   purgedAt           DateTime?
   logoKey            String?
+  deadlineRecessSuspension Boolean          @default(true)
   memberships        Membership[]
   subscription       Subscription?
   couponRedemptions  CouponRedemption[]
@@ -392,6 +393,7 @@ model PlatformInvoice {
   createdAt           DateTime     @default(now())
   updatedAt           DateTime     @updatedAt
   subscription        Subscription @relation(fields: [subscriptionId], references: [id])
+  origin             Json?
 
   @@index([tenantId, dueDate])
   @@index([status, dueDate])
@@ -610,145 +612,13 @@ model PlatformMetricSnapshot {
 // INFRA (antigo módulo Ops, retirado do painel: tabelas mantidas para histórico, sem uso pela aplicação)
 // ----------------------------------------------------------------------------
 
-model Server {
-  id             String         @id @default(cuid())
-  name           String
-  hostname       String
-  agentUrl       String
-  agentKeyId     String
-  agentSecretEnc String?
-  isPrimary      Boolean        @default(false)
-  isActive       Boolean        @default(true)
-  status         String         @default("UNKNOWN")
-  agentVersion   String?
-  os             String?
-  kernel         String?
-  cpuCount       Int?
-  lastSeenAt     DateTime?
-  createdAt      DateTime       @default(now())
-  metrics        ServerMetric[]
-}
 
-model ServerMetric {
-  id           BigInt   @id @default(autoincrement())
-  serverId     String
-  at           DateTime @default(now())
-  resolution   String   @default("RAW")
-  cpuPct       Float
-  cpuPctMax    Float?
-  memUsed      BigInt
-  memTotal     BigInt
-  memAvailable BigInt?
-  swapUsed     BigInt?
-  swapTotal    BigInt?
-  diskUsed     BigInt
-  diskTotal    BigInt
-  netRxBps     BigInt
-  netTxBps     BigInt
-  load1        Float
-  load5        Float?
-  load15       Float?
-  details      Json?
-  server       Server   @relation(fields: [serverId], references: [id], onDelete: Cascade)
 
-  @@index([serverId, at])
-  @@index([serverId, resolution, at])
-}
 
-model OpsOperation {
-  id             String    @id @default(cuid())
-  serverId       String
-  actorId        String
-  kind           String
-  target         String
-  params         Json?
-  status         String
-  output         String?
-  idempotencyKey String?   @unique
-  agentJobId     String?
-  confirmLevel   String?
-  error          String?
-  durationMs     Int?
-  startedAt      DateTime?
-  finishedAt     DateTime?
-  createdAt      DateTime  @default(now())
 
-  @@index([serverId, createdAt])
-}
 
-model OpsAlertRule {
-  id              String    @id @default(cuid())
-  serverId        String?
-  name            String
-  metric          String
-  operator        String
-  threshold       Float
-  forSeconds      Int       @default(300)
-  severity        String    @default("WARNING")
-  selector        Json?
-  channel         String
-  target          String
-  cooldownSeconds Int       @default(3600)
-  silencedUntil   DateTime?
-  state           String    @default("OK")
-  stateSince      DateTime?
-  lastNotifiedAt  DateTime?
-  createdById     String?
-  isActive        Boolean   @default(true)
-}
 
-model OpsAlertEvent {
-  id        String   @id @default(cuid())
-  ruleId    String
-  serverId  String?
-  fromState String
-  toState   String
-  value     Float?
-  notified  Boolean  @default(false)
-  createdAt DateTime @default(now())
 
-  @@index([ruleId, createdAt])
-}
-
-model OpsHttpCheck {
-  id              String   @id @default(cuid())
-  name            String
-  url             String
-  method          String   @default("GET")
-  expectedStatus  Int      @default(200)
-  keyword         String?
-  timeoutMs       Int      @default(5000)
-  intervalSeconds Int      @default(60)
-  checkTls        Boolean  @default(true)
-  isActive        Boolean  @default(true)
-  createdAt       DateTime @default(now())
-}
-
-model OpsHttpCheckResult {
-  id          BigInt   @id @default(autoincrement())
-  checkId     String
-  at          DateTime @default(now())
-  ok          Boolean
-  status      Int?
-  latencyMs   Int?
-  tlsDaysLeft Int?
-  error       String?
-
-  @@index([checkId, at])
-}
-
-model OpsStack {
-  id           String   @id @default(cuid())
-  serverId     String
-  project      String
-  version      Int
-  yaml         String
-  deployedById String
-  deployedAt   DateTime @default(now())
-  operationId  String?
-
-  @@unique([serverId, project, version])
-}
 
 // ----------------------------------------------------------------------------
 // REFERÊNCIA GLOBAL
@@ -858,18 +728,6 @@ model TeamMember {
 }
 
 // Metadados de abas; o shell e seu histórico permanecem no tmux da VPS.
-model CliTerminal {
-  userId    String
-  id        String
-  name      String
-  createdAt DateTime @default(now())
-  closing   Boolean  @default(false)
-  closedAt  DateTime?
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@id([userId, id])
-  @@index([userId, closedAt, createdAt])
-}
 
 model UserPreference {
   userId            String   @id
@@ -2962,4 +2820,103 @@ model SupportOutreach {
   @@index([phone, createdAt])
   @@index([conversationId, createdAt])
   @@index([createdAt])
+}
+
+model TenantAttribution {
+  id              String    @id @default(cuid())
+  tenantId        String    @unique
+  userId          String?
+  channel         String    @default("EMAIL")
+  utmSource       String?
+  utmMedium       String?
+  utmCampaign     String?
+  utmTerm         String?
+  utmContent      String?
+  utmId           String?
+  gclid           String?
+  gbraid          String?
+  wbraid          String?
+  fbclid          String?
+  msclkid         String?
+  partnerCode     String?
+  referralCode    String?
+  couponCode      String?
+  landingPage     String?
+  referrerDomain  String?
+  arrivedAt       DateTime?
+  signupAt        DateTime  @default(now())
+  trialStartedAt  DateTime?
+  importedAt      DateTime?
+  importedMatters Int?
+  firstTreatedAt  DateTime?
+  firstPaidAt     DateTime?
+  firstPaidCents  BigInt?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @default(now()) @updatedAt
+
+  @@index([signupAt])
+}
+
+model SiteHitDaily {
+  day            DateTime @db.Date
+  kind           String
+  path           String
+  button         String   @default("")
+  utmSource      String   @default("")
+  utmMedium      String   @default("")
+  utmCampaign    String   @default("")
+  clickType      String   @default("")
+  referrerDomain String   @default("")
+  count          Int      @default(0)
+
+  @@id([day, kind, path, button, utmSource, utmMedium, utmCampaign, clickType, referrerDomain])
+}
+
+model MarketingSpend {
+  month       DateTime @db.Date
+  channel     String
+  amountCents BigInt
+  notes       String?
+  updatedById String?
+  updatedAt   DateTime @default(now()) @updatedAt
+
+  @@id([month, channel])
+}
+
+model MarketingConversion {
+  id           String    @id @default(cuid())
+  tenantId     String
+  event        String
+  reference    String
+  destination  String
+  valueCents   BigInt?
+  currency     String    @default("BRL")
+  occurredAt   DateTime
+  clickKind    String?
+  clickId      String?
+  status       String    @default("PENDING")
+  attempts     Int       @default(0)
+  lastResponse String?
+  sentAt       DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @default(now()) @updatedAt
+
+  @@unique([tenantId, event, reference, destination])
+  @@index([destination, status, occurredAt])
+}
+
+model Partner {
+  id           String   @id @default(cuid())
+  code         String   @unique
+  name         String
+  kind         String
+  couponCode   String?
+  contactName  String?
+  contactEmail String?
+  contactPhone String?
+  conditions   String?
+  isActive     Boolean  @default(true)
+  createdById  String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @default(now()) @updatedAt
 }

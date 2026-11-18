@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Models\UserPreference;
 use App\Modules\Auth\AuthService;
 use Closure;
+use Illuminate\Support\Carbon;
 use Psr\Http\Message\StreamInterface;
 use stdClass;
 use Throwable;
@@ -62,6 +63,32 @@ class MeService
         $this->audit->log(['action' => 'user.profile.update', 'entity' => 'User', 'entityId' => $after['id'], 'before' => $before, 'after' => $after]);
 
         return $after;
+    }
+
+    /** @return array{adMeasurementOptOut: bool, since: ?string} */
+    public function privacy(): array
+    {
+        $at = User::admin()->where('id', Ctx::userId())->value('adMeasurementOptOutAt');
+
+        return ['adMeasurementOptOut' => $at !== null, 'since' => $at ? Carbon::parse($at)->utc()->format('Y-m-d\TH:i:s.v\Z') : null];
+    }
+
+    /**
+     * Oposição à medição de anúncios: com a marca, nenhuma conversão com os dados desta pessoa (ou do escritório que ela
+     * cadastrou) é enviada às plataformas de anúncio. Vale para os envios futuros.
+     *
+     * @return array{adMeasurementOptOut: bool, since: ?string}
+     */
+    public function updatePrivacy(bool $optOut): array
+    {
+        $userId = Ctx::userId();
+        $before = $this->privacy();
+        if ($before['adMeasurementOptOut'] !== $optOut) {
+            User::admin()->where('id', $userId)->update(['adMeasurementOptOutAt' => $optOut ? Carbon::now() : null]);
+            $this->audit->log(['action' => 'user.privacy.update', 'entity' => 'User', 'entityId' => $userId, 'tenantId' => null, 'before' => $before, 'after' => ['adMeasurementOptOut' => $optOut]]);
+        }
+
+        return $this->privacy();
     }
 
     /** @return array{hasPhoto: true} */

@@ -23,6 +23,9 @@
       "@orvya/shared/calc/*": [
         "../../packages/shared/src/calc/*"
       ],
+      "@orvya/shared/src/*": [
+        "../../packages/shared/src/*"
+      ],
       "@orvya/shared": [
         "../../packages/shared/src/index.ts"
       ],

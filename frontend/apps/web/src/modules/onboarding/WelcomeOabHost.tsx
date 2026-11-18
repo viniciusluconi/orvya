@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { lawsuitSearchResultsPath, UFS, welcomeOabSchema } from '@orvya/shared';
 import { Button, Field, Modal, Select, TextInput, useToast } from '@orvya/ui';
@@ -7,6 +7,7 @@ import { Spinner } from '@orvya/ui/shadcn/spinner';
 import { api, errorMessage } from '@/lib/api';
 import { useMe, usePerms, useRefreshMe } from '@/lib/auth';
 import { useDismissal } from '@/lib/dismissals';
+import { parseWelcomeOab } from '@/pages/public/welcomeOab';
 
 type Progress = { id: string; status: string; pending: boolean; found: number; imported: number; monitored?: number; monitoringFull?: boolean; failed: number; errorMessage?: string | null };
 
@@ -23,8 +24,12 @@ function Welcome() {
   const qc = useQueryClient();
   const toast = useToast();
   const [closed, setClosed] = useState(false);
-  const [oabNumber, setOabNumber] = useState('');
-  const [oabUf, setOabUf] = useState('');
+  // OAB que veio da busca pública do site pelo cadastro (`?oab=&uf=`): preenche e importa sem pedir de novo.
+  const [params, setParams] = useSearchParams();
+  const fromSite = parseWelcomeOab(params.get('oab'), params.get('uf'));
+  const autoStarted = useRef(false);
+  const [oabNumber, setOabNumber] = useState(fromSite?.oab ?? '');
+  const [oabUf, setOabUf] = useState(fromSite?.uf ?? '');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const queryKey = ['onboarding', 'welcome-oab', me.tenant!.id, me.user.id];
   const status = useQuery({
@@ -52,6 +57,16 @@ function Welcome() {
     onError: (error) => toast.error(errorMessage(error)),
   });
   const open = !!me.user.welcomeOabPending && !closed;
+  useEffect(() => {
+    if (!fromSite) return;
+    // A OAB sai da URL de qualquer jeito; só importa uma vez e só com as boas-vindas pendentes.
+    const next = new URLSearchParams(params);
+    next.delete('oab'); next.delete('uf');
+    setParams(next, { replace: true });
+    if (!open || autoStarted.current) return;
+    autoStarted.current = true;
+    start.mutate({ oabNumber: fromSite.oab, oabUf: fromSite.uf });
+  }, [fromSite?.oab, fromSite?.uf, open]);
   const searching = progress && (progress.pending || ['QUEUED', 'RUNNING'].includes(progress.status));
   // Uma falha ou pausa posterior ainda precisa ser vista, mesmo com o andamento já ocultado.
   const needsAttention = progress?.status === 'FAILED' || progress?.status === 'PAUSED';
@@ -88,6 +103,14 @@ function Welcome() {
       {progress.monitoringFull && <p className="text-sm text-muted-foreground">Não há mais vagas de monitoramento no plano. Os demais processos ficam sem monitoramento.</p>}
       {progress.status === 'FAILED' && <p className="text-sm text-muted-foreground">{progress.errorMessage || 'Não foi possível concluir a pesquisa. Tente novamente nos resultados.'}</p>}
       {searching && <p className="text-xs text-muted-foreground">Pode continuar trabalhando. A busca segue em segundo plano.</p>}
+      {!searching && progress.imported > 0 && progress.status !== 'FAILED' && (
+        // Próximo passo do teste: o momento de valor é tratar a primeira publicação que chegou sozinha.
+        <div className="grid gap-1 rounded-md bg-muted p-3">
+          <p className="m-0 text-sm font-medium">Próximo passo: trate a primeira publicação</p>
+          <p className="m-0 text-xs text-muted-foreground">As publicações dos seus processos chegam sozinhas. Abra uma, confira a sugestão de prazo e crie a atividade.</p>
+          <Link className="text-sm text-primary-text underline" to="/app/publications">Ver publicações recebidas</Link>
+        </div>
+      )}
       <div className="flex items-center justify-between gap-2">
         <Link className="text-sm text-primary-text underline" to={lawsuitSearchResultsPath({ id: progress.id, mode: 'OAB_BATCH' })}>Ver resultados</Link>
         <Button size="sm" variant="ghost" onClick={hideProgress}>Ocultar</Button>

@@ -19,10 +19,16 @@ beforeEach(() => {
   vi.spyOn(api, 'get').mockResolvedValue({ search: null });
 });
 afterEach(() => { cleanup(); clients.splice(0).forEach((client) => client.clear()); vi.restoreAllMocks(); });
-function open() {
+function open(entry = '/app/workspace') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } }); clients.push(client);
-  render(<QueryClientProvider client={client}><MemoryRouter><FeedbackProvider><WelcomeOabHost /></FeedbackProvider></MemoryRouter></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[entry]}><FeedbackProvider><WelcomeOabHost /></FeedbackProvider></MemoryRouter></QueryClientProvider>);
 }
+it('com a OAB vinda da busca pública do site, importa logo depois do cadastro sem pedir de novo', async () => {
+  const post = vi.spyOn(api, 'post').mockResolvedValue({ id: 'search' } as never);
+  open('/app/workspace?oab=123456&uf=pr');
+  await waitFor(() => expect(post).toHaveBeenCalledWith('/lawsuit-monitors/welcome-oab', { oabNumber: '123456', oabUf: 'PR' }));
+  expect(post).toHaveBeenCalledTimes(1);
+});
 it('permite adiar sem iniciar busca e oferece retomada enquanto a etapa está pendente', async () => {
   const post = vi.spyOn(api, 'post');
   open();

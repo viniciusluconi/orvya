@@ -11,7 +11,7 @@ namespace App\Core\Support;
  * mês e de fuso (`UTC`, `GMT`, `EST`...) contam, `am`/`pm` ajustam a hora, e uma palavra desconhecida depois de um
  * número invalida a data.
  *
- * Fuso local: o servidor do original roda em UTC (docs/GUIA_DE_PORTABILIDADE.md), então horário sem fuso — ISO com
+ * Fuso local: o servidor do original roda em UTC (docs/historico/portabilidade/GUIA_DE_PORTABILIDADE.md), então horário sem fuso — ISO com
  * hora ou qualquer formato legado sem fuso — é UTC, como lá. A entrada é lida em unidades UTF-16, como no V8.
  */
 final class V8DateParser

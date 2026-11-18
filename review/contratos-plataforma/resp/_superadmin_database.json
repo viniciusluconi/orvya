@@ -1,2 +1,0 @@
-{"current":{"name":"Banco da instalação","host":"postgres","port":5432,"database":"orvya","engine":"POSTGRES","sslMode":"disable","connectionId":null},"connections":[],"operation":null,"capabilities":{"persistentControl":true,"canTransfer":true,"canCopy":true,"reason":null}}
-HTTP 200

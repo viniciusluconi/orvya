@@ -4,16 +4,17 @@ import { ADMIN_NAV, canOpen, isNavItemActive, visibleNav } from './superAdminNav
 
 const user = (areas: PlatformArea[], extra: { platformRole?: string; isPrimarySuperAdmin?: boolean } = {}) => ({ platformRole: 'SUPER_ADMIN', platformAreas: areas, isPrimarySuperAdmin: false, ...extra });
 const full = user([...PLATFORM_AREAS]);
-// O Atendimento só aparece com `features.support` do /auth/me; as contas abaixo já têm a chave ligada.
-const FEATURES = { support: true };
+// O Atendimento e as Revisões por IA só aparecem com `features.support` e `features.reviews` do /auth/me; as contas
+// abaixo já têm as chaves ligadas.
+const FEATURES = { support: true, reviews: true };
 const labels = (who: ReturnType<typeof user>, search = '', features: Record<string, boolean> = FEATURES) => visibleNav(who, search, features).map((item) => item.label);
 const item = (label: string) => ADMIN_NAV.find((entry) => entry.label === label)!;
 /** Todas as combinações de áreas (inclusive nenhuma). */
 const combinations = PLATFORM_AREAS.reduce<PlatformArea[][]>((all, area) => [...all, ...all.map((set) => [...set, area])], [[]]);
 
 describe('menu do Super Admin', () => {
-  it('tem os onze destinos do painel, na ordem combinada', () => {
-    expect(ADMIN_NAV.map((entry) => entry.label)).toEqual(['Painel', 'Contas e usuários', 'Atendimento', 'Planos', 'Cobranças', 'Funcionalidades', 'Integrações', 'Revisões por IA', 'Equipe Superadmin', 'Atividades', 'Configurações']);
+  it('tem os doze destinos do painel, na ordem combinada', () => {
+    expect(ADMIN_NAV.map((entry) => entry.label)).toEqual(['Painel', 'Contas e usuários', 'Aquisição', 'Atendimento', 'Planos', 'Cobranças', 'Funcionalidades', 'Integrações', 'Revisões por IA', 'Equipe Superadmin', 'Atividades', 'Configurações']);
     expect(new Set(ADMIN_NAV.map((entry) => entry.to)).size).toBe(ADMIN_NAV.length);
   });
 
@@ -22,7 +23,7 @@ describe('menu do Super Admin', () => {
   });
 
   it('mostra a cada área só as páginas dela', () => {
-    expect(labels(user(['CLIENTS']))).toEqual(['Painel', 'Contas e usuários', 'Atendimento', 'Equipe Superadmin']);
+    expect(labels(user(['CLIENTS']))).toEqual(['Painel', 'Contas e usuários', 'Aquisição', 'Atendimento', 'Equipe Superadmin']);
     expect(labels(user(['BILLING']))).toEqual(['Painel', 'Planos', 'Cobranças']);
     expect(labels(user(['PLATFORM']))).toEqual(['Painel', 'Integrações', 'Atividades', 'Configurações']);
     expect(labels(user(['OPERATIONS']))).toEqual(['Painel', 'Funcionalidades', 'Integrações', 'Revisões por IA', 'Configurações']);
@@ -35,7 +36,7 @@ describe('menu do Super Admin', () => {
   });
 
   it('o suporte vê as mesmas páginas das áreas liberadas, inclusive o Atendimento', () => {
-    expect(labels(user(['CLIENTS'], { platformRole: 'SUPPORT' }))).toEqual(['Painel', 'Contas e usuários', 'Atendimento', 'Equipe Superadmin']);
+    expect(labels(user(['CLIENTS'], { platformRole: 'SUPPORT' }))).toEqual(['Painel', 'Contas e usuários', 'Aquisição', 'Atendimento', 'Equipe Superadmin']);
   });
 
   it('o Atendimento só aparece com a chave do servidor (o painel é servido antes de a API nova entrar no ar)', () => {
@@ -44,6 +45,13 @@ describe('menu do Super Admin', () => {
     expect(labels(full, 'whatsapp', {})).toEqual(['Integrações']);
     expect(labels(full, 'whatsapp')).toEqual(['Atendimento', 'Integrações']);
     expect(labels(user(['PLATFORM']), 'conversas')).toEqual([]);
+  });
+
+  it('as Revisões por IA só aparecem com a chave do servidor (desligadas fora do desenvolvimento)', () => {
+    expect(labels(full, '', { support: true })).not.toContain('Revisões por IA');
+    expect(labels(full, '', { support: true, reviews: false })).not.toContain('Revisões por IA');
+    expect(labels(full, 'commit', { support: true })).toEqual([]);
+    expect(labels(full)).toContain('Revisões por IA');
   });
 
   it('libera Configurações e Integrações para Plataforma ou Operação', () => {

@@ -23,7 +23,7 @@
 
 ## Rotas
 
-62 rotas do inventário, conferidas contra `docs/inventario/rotas.json` com a saída de `orvya:routes` (método, caminho, status, flags e áreas): nenhuma ausente, nenhuma divergente.
+62 rotas do inventário, conferidas contra `docs/historico/portabilidade/inventario/rotas.json` com a saída de `orvya:routes` (método, caminho, status, flags e áreas): nenhuma ausente, nenhuma divergente.
 
 - **Processos (30):** `POST /matters/search`, `GET /matters/export`, `GET /matters/print`, `POST /matters/bulk`, `POST /matters`, `POST /matters/lookup`, `GET|PUT|DELETE /matters/:id`, `close`, `reopen`, `important`, `honorary-banner`, `overview`, `report`, `parties` e `parties/export`, `parties/:partyId`, `instances`, `instances/:instanceId/monitor`, `current-instance`, `monitor`, `attach`, `attach-to`.
 - **Andamentos (6):** `GET /movements`, `GET|POST /matters/:id/movements`, `GET .../:mid/position`, `PUT|DELETE .../:mid`.

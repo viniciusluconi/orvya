@@ -16,14 +16,14 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Apresentação comparada com tests/fixtures/calc/presentation.json, gerado uma vez executando o TypeScript original
+ * Apresentação comparada com tests/Fixtures/calc/presentation.json, gerado uma vez executando o TypeScript original
  * (buildSheet, errorMessage, warningMessage, format e date-generator) sobre os casos do golden.
  */
 class CalcPresentationTest extends TestCase
 {
     private static function fixture(string $name): array
     {
-        return json_decode((string) file_get_contents(__DIR__.'/../fixtures/calc/'.$name), true, 512, JSON_THROW_ON_ERROR | JSON_BIGINT_AS_STRING);
+        return json_decode((string) file_get_contents(__DIR__.'/../Fixtures/calc/'.$name), true, 512, JSON_THROW_ON_ERROR | JSON_BIGINT_AS_STRING);
     }
 
     public static function casesProvider(): iterable

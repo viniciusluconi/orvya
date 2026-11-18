@@ -15,7 +15,7 @@ use Tests\ApiClient;
 use Tests\TestCase;
 
 /**
- * Revisão de autorização (review/findings/autorizacao.md): modo somente leitura do escritório
+ * Revisão de autorização (review/findings/autorizacao.md, hoje na tag arquivo/porte-revisao-2026-11-18): modo somente leitura do escritório
  * (suspenso, cancelado, trial vencido), vínculo inativo/portal, CSRF e RLS do papel orvya_app.
  * Comparado com core/auth.guard.ts do original.
  */

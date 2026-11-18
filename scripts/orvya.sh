@@ -10,6 +10,8 @@ ensure_env() {
   sed -i.bak "s|^APP_KEY=\$|APP_KEY=base64:$(openssl rand -base64 32 | tr -d '\n' | sed 's/[&|]/\\&/g')|" .env
   for key in POSTGRES_PASSWORD APP_DB_PASSWORD ADMIN_DB_PASSWORD REDIS_PASSWORD S3_SECRET_KEY; do sed -i.bak "s|^$key=\$|$key=$(openssl rand -hex 16)|" .env; done
   for key in ENGINE_TOKEN REALTIME_TOKEN; do sed -i.bak "s|^$key=\$|$key=$(openssl rand -hex 32)|" .env; done
+  # Senha das contas fictícias: própria de cada instalação, nunca a do README.
+  sed -i.bak "s|^DEMO_PASSWORD=\$|DEMO_PASSWORD=Demo-$(openssl rand -hex 8)|" .env
   rm -f .env.bak
   echo 'Arquivo .env criado com segredos locais.'
 }

@@ -28,6 +28,7 @@ function Initialize-Env {
     S3_SECRET_KEY       = (New-Secret 16 -Hex)
     ENGINE_TOKEN        = (New-Secret 32 -Hex)
     REALTIME_TOKEN      = (New-Secret 32 -Hex)
+    DEMO_PASSWORD       = 'Demo-' + (New-Secret 8 -Hex)
   }
   $lines = Get-Content -LiteralPath '.env.example' | ForEach-Object {
     if ($_ -match '^([A-Z0-9_]+)=$' -and $values.ContainsKey($Matches[1])) { "$($Matches[1])=$($values[$Matches[1]])" } else { $_ }

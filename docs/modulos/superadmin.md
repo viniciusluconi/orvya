@@ -1,7 +1,6 @@
 # Módulo Super Admin
 
-Painel de administração da plataforma em `/superadmin`, reorganizado em 11/2026 com o painel do OdSign como
-referência visual, funcional e de organização (menu lateral simples, numa lista única sem títulos de seção, cabeçalho com o menu da pessoa, título e ações
+Painel de administração da plataforma em `/superadmin`, reorganizado em 11/2026 (menu lateral simples, numa lista única sem títulos de seção, cabeçalho com o menu da pessoa, título e ações
 no conteúdo, fundo branco e tabelas leves, busca e filtros compactos, abas na URL, paginação e ordenação, criação e
 edição em gavetas laterais — com os avisos no canto inferior esquerdo, sem cobrir o rodapé da gaveta — e detalhes
 completos em página própria). O backend,
@@ -79,7 +78,7 @@ As URLs antigas redirecionam (com a querystring preservada) para a tela nova:
 Removidos (sem redirecionamento, 404): o módulo Ops (servidores, Docker, terminal web/SSH, alertas e checagens HTTP),
 a página de banco de dados (cadastro, troca e transferência de conexões), as páginas espalhadas de logs e métricas
 técnicas e a "referência de mercado" das buscas. A troca de versão, os detalhes do servidor e o uso de CPU, RAM e disco
-voltaram no modelo do OdSign, sem SSH: agentes no servidor disparados pelo systemd. Ver "Operação" abaixo.
+voltaram sem SSH: agentes no servidor disparados pelo systemd. Ver "Operação" abaixo.
 
 ## O que cada área faz
 
@@ -199,9 +198,10 @@ Filtros novos em `GET /superadmin/tenants`: `deleted=only`, `ids` (exportação 
 ## Operação
 
 - O módulo Ops (`backend/app/Modules/Ops`, `frontend/apps/web/src/modules/ops`), o agente de operações do host
-  (`services/ops-agent`, `infra/ops-agent`) e o terminal do engine (`ssh2`, `ws`, `/v1/terminal`) foram retirados. As
-  tabelas do Ops (`OpsServer`, `OpsOperation`…) ficam no banco, sem uso, até uma migration explícita de remoção.
-- **Agentes do servidor** (modelo do OdSign, `backend/app/Modules/Superadmin/System`). O contêiner não tem acesso ao
+  (`services/ops-agent`, `infra/ops-agent`) e o terminal do engine (`ssh2`, `ws`, `/v1/terminal`) foram retirados. As 9
+  tabelas do Ops (`Server`, `OpsOperation`…) estão arquivadas no esquema `arquivo_descontinuado` pela migration
+  `2026_11_22_140000_archive_ops_tables` (ver [operação](operacao.md)).
+- **Agentes do servidor** (`backend/app/Modules/Superadmin/System`). O contêiner não tem acesso ao
   Docker nem ao sistema: ele só grava pedidos em `storage/host-bridge` (montada no `app` em `/var/lib/orvya/host-bridge`,
   `HOST_BRIDGE_DIR`) e lê situação e log. No servidor, como root, uma vez: `sudo scripts/install-host-agents.sh`, que
   instala `orvya-deploy.path` e `orvya-host.path` (systemd). Nada do pedido é executado como comando; os agentes

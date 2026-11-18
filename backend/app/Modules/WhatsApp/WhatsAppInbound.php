@@ -10,8 +10,8 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * Mensagens recebidas no WhatsApp da plataforma (campo "messages" do webhook), porte de `WhatsAppInbound` do ODSign sem
- * SAIR, jornadas nem marketing, e com o BSUID e o `id` dos botões e da lista.
+ * Mensagens recebidas no WhatsApp da plataforma (campo "messages" do webhook), com o BSUID e o `id` dos botões e da
+ * lista.
  *
  * Cada mensagem entra na conversa pelo núcleo (SupportConversationsService::receive), que responde pela fila. O
  * arquivo recebido vem da Meta pela fila (`whatsapp.media.fetch`), na hora: a Meta só guarda os recebidos por 7 dias.

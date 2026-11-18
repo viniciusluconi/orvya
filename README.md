@@ -1,11 +1,13 @@
-# Orvya (Laravel/PHP)
+# Orvya
 
-Reconstrução do Orvya em Laravel 13 e PHP 8.4, com a mesma interface React, o mesmo banco PostgreSQL (migrations e RLS originais) e os mesmos contratos da API `/api/v1`. Arquitetura, decisões e critérios de equivalência estão no [documento mestre](docs/DOCUMENTO_MESTRE.md); a situação de cada módulo, na [matriz de cobertura](docs/MATRIZ_DE_COBERTURA.md) e em [docs/modulos](docs/modulos/).
+Gestão de escritórios de advocacia, multiescritório: processos e publicações monitorados, agenda de prazos, clientes e atendimentos, documentos, financeiro e cobranças, com portal do cliente e Super Admin. Backend em Laravel 13 e PHP 8.4 (`backend/`), interface em React 19 + Vite (`frontend/`), serviços Node (`services/`), PostgreSQL com RLS por escritório, Redis, MinIO e nginx (`infra/`). Domínio oficial: **orvya.net**.
+
+Regras do repositório para quem desenvolve (e para agentes): [CLAUDE.md](CLAUDE.md). Mapa da documentação: [docs/README.md](docs/README.md). Histórico das versões: [CHANGELOG.md](CHANGELOG.md).
 
 ## Requisitos
 
 - Docker Desktop com Docker Compose v2.
-- Memória do Docker: 4 GB recomendados para todos os serviços (Chromium e Java incluídos). Com 2,35 GB a pilha sobe, mas evite rodar builds e testes ao mesmo tempo.
+- Memória do Docker: 4 GB recomendados para todos os serviços (o Chromium dos conectores judiciais incluído). Com 2,35 GB a pilha sobe, mas evite rodar builds e testes ao mesmo tempo.
 - Portas livres em `127.0.0.1`: 8088 (aplicativo), 18025 (Mailpit) e 19001 (console do MinIO). Todas podem ser alteradas no `.env`.
 
 Não é preciso ter PHP, Composer ou Node instalados: tudo roda em contêineres.
@@ -28,7 +30,7 @@ O primeiro início cria `.env` com segredos locais aleatórios, constrói as ima
 
 | Endereço | Conteúdo |
 | --- | --- |
-| http://localhost:8088 | Site público na raiz (`/`, `/planos`, `/recursos`…) e central de ajuda em `/ajuda`; aplicativo em `/app`, Super Admin em `/superadmin`, portal em `/portal` ([site](docs/modulos/site.md)) |
+| http://localhost:8088 | Site público na raiz (`/`, `/planos`, `/recursos`…), central de ajuda em `/ajuda` e ferramentas em `/ferramentas`, gerados no build; aplicativo em `/app`, Super Admin em `/superadmin`, portal em `/portal` ([site](docs/modulos/site.md)) |
 | http://localhost:8088/horizon | Painel das filas (sessão de Super Admin com área Operação) |
 | http://localhost:18025 | Mailpit: todos os e-mails enviados (convites, códigos, redefinições) |
 | http://localhost:19001 | Console do MinIO (usuário `orvya`, senha `S3_SECRET_KEY` do `.env`) |
@@ -41,7 +43,7 @@ Para servir a interface compilada (como em produção), remova `docker-compose.d
 
 ## Contas fictícias
 
-Senha de todas: `Orvya-Dev-2026!` (`DEMO_PASSWORD` no `.env`, antes do primeiro início).
+Existem só no computador de quem desenvolve: o seed de demonstração roda com `DEMO_SEED=true` (padrão do `.env.example`) e nunca com `APP_ENV=production`. A senha de todas é a `DEMO_PASSWORD` do `.env`, gerada pelo `scripts/orvya.sh` no primeiro início (em branco, sai uma senha aleatória no log do serviço `setup`). **Contas de demonstração nunca existem num servidor público:** lá, deixe `DEMO_SEED=false`; mesmo com a flag ligada, o Super Admin fictício só é criado com `APP_URL` em `localhost`, e a instalação segue pendente em `/install`.
 
 | Conta | Acesso |
 | --- | --- |
@@ -52,7 +54,7 @@ Senha de todas: `Orvya-Dev-2026!` (`DEMO_PASSWORD` no `.env`, antes do primeiro 
 | `coordenador@oliveira.demo` | Segundo escritório |
 | `cliente@silva.demo` | Portal do cliente |
 | `cliente@oliveira.demo` | Portal do segundo escritório |
-| `superadmin@orvya.demo` | Administração da plataforma (também coordenador do primeiro escritório, como no seed original) |
+| `superadmin@orvya.demo` | Administração da plataforma, só em `localhost` (também coordenador do primeiro escritório) |
 
 Com `DEV_DATA_PROFILE=empty` no `.env`, só os catálogos globais são criados e a instalação fica pendente em `/install`; o token aparece no log do serviço `setup`.
 
@@ -76,7 +78,7 @@ Comandos operacionais equivalentes ao CLI original: `artisan orvya:cli monitorin
 
 | Serviço | Papel |
 | --- | --- |
-| `nginx` | SPA React (compilada, ou o Vite do `web-dev` em desenvolvimento) e proxy para o PHP-FPM |
+| `nginx` | Site gerado no build (HTML, com 404 de verdade), SPA React do app (compilada, ou o Vite do `web-dev` em desenvolvimento) e proxy para o PHP-FPM |
 | `web-dev` | Somente em desenvolvimento: Vite com HMR e React Fast Refresh |
 | `app` | PHP-FPM: API Laravel (pool comum e pool de conexões longas) |
 | `horizon` | Workers das filas |
@@ -106,7 +108,7 @@ Como o banco acumula os dados das rodadas entre uma recriação e outra, um test
 - **Rodada interrompida:** quem inicia uma conciliação primeiro encerra a que ficou em andamento e, quando depende da correção automática, volta `billing.reconcile` ao padrão. Uma verificação cancelada no meio do teste não muda a rodada seguinte.
 - **Fila no Redis:** o Redis de teste não é recriado e guarda os registros dos jobs de todas as rodadas (até 14 dias). Quem percorre os jobs não monta a lista inteira (`JobsService::counts` em lotes, `records` com limite), e o teste da contagem grava sob um prefixo próprio (`Revisao/JobsContagemTest`). Antes, a lista passava de 300 MB e o processo do PHPUnit morria no limite de memória, com "Premature end of PHP process" e sem outro erro na saída (15/11/2026).
 
-- **Paridade com o original:** `tests/Feature/ParidadeContratosTest.php` compara os schemas PHP com as respostas dos schemas zod originais e a validação de URL com o parser WHATWG do Node, sem precisar de Node no CI. As fixtures ficam em `tests/Fixtures/zod-parity` e são regeneradas com `python3 scripts/tools/zod-parity/generate.py`.
+- **Paridade com o original (congelada):** `tests/Feature/ParidadeContratosTest.php` compara os schemas PHP com as respostas que os schemas zod do original davam na época do porte (`tests/Fixtures/zod-parity`). O gerador e os artefatos da revisão do porte (`review/`) saíram do produto e ficaram na tag `arquivo/porte-revisao-2026-11-18`.
 - **Relay de tempo real:** `node --test services/realtime/test.mjs`.
 - **Frontend:** o vitest não cabe no limite de memória do `web-dev`. Rode num contêiner descartável, montando também o `infra/` (testes de nginx do `shared`):
 
@@ -114,31 +116,18 @@ Como o banco acumula os dados das rodadas entre uma recriação e outra, um test
 docker run --rm --memory 3g --volumes-from orvya-php-web-dev-1 -v "$PWD/infra:/infra:ro" -w /repo/apps/web node:22-bookworm-slim node_modules/.bin/vitest run --maxWorkers=1
 ```
 
-- **Mesmas verificações do CI e das revisões:** `scripts/checks.sh list` mostra os nomes; no contêiner isolado,
+- **Portões (os mesmos do CI):** `scripts/checks.sh list` mostra os nomes: `backend-style` (Pint), `backend-static` (PHPStan), `backend-tests` (PHPUnit com Postgres e RLS, Redis e MinIO), `frontend-types`, `frontend-lint`, `frontend-tests`, `frontend-build`, `services-tests` e `e2e-types`. No contêiner isolado,
 
 ```bash
 git ls-files -z --cached --others --exclude-standard | tar --null -T - -cf /tmp/repo.tar
 docker compose --profile review run --rm -v /tmp/repo.tar:/tmp/repo.tar:ro review-checks bash /opt/orvya/checks-daemon.sh --once /tmp/repo.tar backend-style backend-tests
 ```
 
-Matriz de cobertura (Docker em execução): `node scripts/tools/coverage.mjs`.
-
 ## Outro servidor
 
-Defina no `.env`: `APP_ENV=production`, `APP_DEBUG=false`, `COMPOSER_DEV=0`, `PHP_OPCACHE_VALIDATE=0`, `APP_URL` em HTTPS, credenciais próprias e `ASAAS_SIMULATION_ENABLED=false`. Em produção não há seed de demonstração. Termine o TLS em um proxy reverso à frente do `nginx`.
+Defina no `.env`: `COMPOSE_FILE=docker-compose.yml:docker-compose.production.yml` (imagem compilada, o único caminho de produção), `APP_ENV=production`, `APP_DEBUG=false`, `COMPOSER_DEV=0`, `PHP_OPCACHE_VALIDATE=0`, `DEMO_SEED=false`, `APP_URL` em HTTPS, credenciais próprias e `ASAAS_SIMULATION_ENABLED=false`. Em produção não há seed de demonstração, as revisões por IA e o Git pelo painel ficam desligados (`REVIEWS_ENABLED`; o perfil `review` não sobe) e a área Operação do Super Admin só abre com a lista de IPs do painel preenchida (Configurações › Segurança; `OPERATIONS_REQUIRE_IP_ALLOWLIST`). Termine o TLS em um proxy reverso à frente do `nginx`.
 
-Para manter HMR e React Fast Refresh com o backend em produção, defina também
-`COMPOSE_FILE=docker-compose.yml:docker-compose.production-hmr.yml` e
-`DEV_ALLOWED_HOSTS=app.orvyadigital.com.br,admin.orvyadigital.com.br`. Essa sobreposição
-monta somente o frontend; o backend continua na imagem de produção. O WebSocket usa
-WSS no mesmo domínio da página, sem publicar a porta 5173. Alterações em `frontend/`
-aparecem imediatamente; alterações no backend exigem reconstruir sua imagem.
-Os modelos do proxy HTTPS do servidor estão em `infra/nginx/host-orvya.conf`
-(site) e `infra/nginx/host-proxy.conf` (snippet `orvya-proxy.conf`). Instale o certificado
-antes de habilitá-los. A raiz de `app` abre `/app`; a de `admin`, `/superadmin`; `orvyadigital.com.br` serve o site público
-(`www` redireciona), que lê a sessão do app por CORS ([site](docs/modulos/site.md#publicação-produção-13112026)).
-Defina `SMTP_HOST=` para configurar o provedor real pelo painel; se a variável for
-omitida, o ambiente local continua usando o Mailpit.
+O domínio oficial é **orvya.net**: o site público na raiz (`www` redireciona), o aplicativo e o Super Admin em `app.orvya.net` (o `admin.orvya.net` é opcional). O modelo do proxy HTTPS do servidor está em `infra/nginx/host-orvya.conf` (site) e `infra/nginx/host-proxy.conf` (snippet do proxy); instale o certificado antes de habilitá-los. A raiz de `app` abre `/app`. O site e a central de ajuda são páginas geradas no build da imagem web (endereços em `VITE_SITE_ORIGIN`, `VITE_APP_ORIGIN` e `VITE_ADMIN_ORIGIN`); o proxy manda o host original em `X-Forwarded-Host`, e o contêiner redireciona para orvya.net as páginas do site abertas pelo host do app ([site](docs/modulos/site.md)). Defina `SMTP_HOST=` para configurar o provedor real pelo painel; se a variável for omitida, o ambiente local continua usando o Mailpit.
 
 **IP do cliente.** A aplicação usa o IP do cliente nos limites de tentativa (login, cadastro, instalação), na sessão, na auditoria e nas allowlists (Super Admin e webhooks). O `nginx` entrega ao PHP quem conectou a ele (`REMOTE_ADDR`) e o `X-Forwarded-For` recebido; o PHP só usa o cabeçalho quando quem conectou ao `nginx` está em `TRUSTED_PROXIES`, como o `trust proxy` do original:
 

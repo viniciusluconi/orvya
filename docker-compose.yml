@@ -8,7 +8,7 @@ x-php-env: &php-env
   APP_KEY: ${APP_KEY}
   APP_DEBUG: ${APP_DEBUG:-false}
   APP_URL: ${APP_URL:-http://localhost:8088}
-  APP_VERSION: ${APP_VERSION:-1.0.2}
+  APP_VERSION: ${APP_VERSION:-1.4.0}
   GIT_SHA: ${GIT_SHA:-dev}
   # Log na saída padrão; os erros também vão para a lista de "Últimos erros" do Painel (canal recent, no Redis).
   LOG_CHANNEL: stack
@@ -68,20 +68,34 @@ x-php-env: &php-env
   WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET:-}
   WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN:-}
   WHATSAPP_API_VERSION: ${WHATSAPP_API_VERSION:-}
-  COURT_BROWSER_URL: http://court-browser:3200
   ENGINE_URL: http://engine:3300
   ENGINE_TOKEN: ${ENGINE_TOKEN}
   REALTIME_TOKEN: ${REALTIME_TOKEN}
   RATE_LIMIT_EXEMPT_IPS: ${RATE_LIMIT_EXEMPT_IPS:-127.0.0.1,::1}
   TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
-  DEMO_PASSWORD: ${DEMO_PASSWORD:-Orvya-Dev-2026!}
+  COMMERCIAL_TIMEZONE: ${COMMERCIAL_TIMEZONE:-America/Sao_Paulo}
+  AUDIT_LOG_PURGE_ENABLED: ${AUDIT_LOG_PURGE_ENABLED:-false}
+  # ODSign (integração "Conectar com ODSign"): em branco, valem o padrão e as credenciais de Super Admin › Integrações.
+  ODSIGN_API_URL: ${ODSIGN_API_URL:-https://app.odsign.com.br/api/v1}
+  ODSIGN_APP_URL: ${ODSIGN_APP_URL:-https://app.odsign.com.br}
+  ODSIGN_OAUTH_CLIENT_ID: ${ODSIGN_OAUTH_CLIENT_ID:-}
+  ODSIGN_OAUTH_CLIENT_SECRET: ${ODSIGN_OAUTH_CLIENT_SECRET:-}
+  ODSIGN_EVENTS_SECRET: ${ODSIGN_EVENTS_SECRET:-}
+  # Ferramentas de desenvolvimento: em branco, ligadas fora de produção (revisões) e só em produção (lista de IPs).
+  REVIEWS_ENABLED: ${REVIEWS_ENABLED:-}
+  OPERATIONS_REQUIRE_IP_ALLOWLIST: ${OPERATIONS_REQUIRE_IP_ALLOWLIST:-}
+  # Dados fictícios: só com DEMO_SEED=true e fora de produção; sem DEMO_PASSWORD, senha aleatória no log do setup.
+  DEMO_SEED: ${DEMO_SEED:-false}
+  DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+  DEV_DATA_PROFILE: ${DEV_DATA_PROFILE:-rich}
+  DEV_SEED_VERSION: ${DEV_SEED_VERSION:-1}
 
 # Cada imagem é construída por um só serviço: duas construções da mesma imagem em paralelo fazem o BuildKit recusar a
 # segunda gravação ("image ... already exists"), o que derrubou a troca para a 1.2.6. A imagem do backend sai do serviço
 # app (x-backend); setup, horizon e scheduler usam a mesma imagem (x-backend-run), sem construir de novo nem buscar no
 # Docker Hub.
 x-backend-base: &backend-base
-  image: orvya-php/backend:${APP_VERSION:-1.0.2}
+  image: orvya-php/backend:${APP_VERSION:-1.4.0}
   environment: *php-env
   volumes:
     - database-control:/var/lib/orvya/database
@@ -220,7 +234,13 @@ services:
     build:
       context: .
       dockerfile: infra/docker/web.Dockerfile
-    image: orvya-php/web:${APP_VERSION:-1.0.2}
+      # Site público gerado no build: endereços oficiais e, opcional, o catálogo de preços lido da API.
+      args:
+        VITE_SITE_ORIGIN: ${VITE_SITE_ORIGIN:-https://orvya.net}
+        VITE_APP_ORIGIN: ${VITE_APP_ORIGIN:-https://app.orvya.net}
+        VITE_ADMIN_ORIGIN: ${VITE_ADMIN_ORIGIN:-https://admin.orvya.net}
+        SITE_PLANS_URL: ${SITE_PLANS_URL:-}
+    image: orvya-php/web:${APP_VERSION:-1.4.0}
     restart: unless-stopped
     depends_on:
       app: { condition: service_healthy }
@@ -240,7 +260,7 @@ services:
     build:
       context: .
       dockerfile: infra/docker/realtime.Dockerfile
-    image: orvya-php/realtime:${APP_VERSION:-1.0.2}
+    image: orvya-php/realtime:${APP_VERSION:-1.4.0}
     restart: unless-stopped
     init: true
     mem_limit: ${REALTIME_MEM_LIMIT:-256m}
@@ -262,12 +282,12 @@ services:
       retries: 10
     networks: [internal]
 
-  # Serviço especializado em Node: PDFs e DOCX, imagens, OCR e conectores judiciais.
+  # Serviço especializado em Node: PDFs e DOCX e conectores judiciais.
   engine:
     build:
       context: .
       dockerfile: infra/docker/engine.Dockerfile
-    image: orvya-php/engine:${APP_VERSION:-1.0.2}
+    image: orvya-php/engine:${APP_VERSION:-1.4.0}
     restart: unless-stopped
     init: true
     mem_limit: ${ENGINE_MEM_LIMIT:-900m}
@@ -296,7 +316,7 @@ services:
     build:
       context: .
       dockerfile: infra/docker/court-browser.Dockerfile
-    image: orvya-php/court-browser:${APP_VERSION:-1.0.2}
+    image: orvya-php/court-browser:${APP_VERSION:-1.4.0}
     restart: unless-stopped
     init: true
     environment:
@@ -321,7 +341,7 @@ services:
         COMPOSER_DEV: ${COMPOSER_DEV:-1}
         INSTALL_CLAUDE_CODE: ${INSTALL_CLAUDE_CODE:-1}
         CLAUDE_CODE_VERSION: ${CLAUDE_CODE_VERSION:-stable}
-    image: orvya-php/reviewer:${APP_VERSION:-1.0.2}
+    image: orvya-php/reviewer:${APP_VERSION:-1.4.0}
     restart: unless-stopped
     command: ["php", "artisan", "orvya:reviews-worker"]
     stop_grace_period: 30s
@@ -336,6 +356,9 @@ services:
       REVIEW_MAX_SESSIONS: ${REVIEW_MAX_SESSIONS:-8}
       REVIEW_RETRY_SECONDS: ${REVIEW_RETRY_SECONDS:-60}
       REVIEW_CHECKS_WAIT_SECONDS: ${REVIEW_CHECKS_WAIT_SECONDS:-900}
+      REVIEW_COOLDOWN_MINUTES: ${REVIEW_COOLDOWN_MINUTES:-60}
+      REVIEW_STALE_MINUTES: ${REVIEW_STALE_MINUTES:-30}
+      CLAUDE_CODE_BIN: ${CLAUDE_CODE_BIN:-claude}
     volumes:
       - database-control:/var/lib/orvya/database
       - .:/workspace
@@ -352,7 +375,7 @@ services:
       context: .
       dockerfile: infra/docker/backend.Dockerfile
       target: checks
-    image: orvya-php/review-checks:${APP_VERSION:-1.0.2}
+    image: orvya-php/review-checks:${APP_VERSION:-1.4.0}
     restart: unless-stopped
     environment:
       APP_KEY: base64:b3J2eWEtY2hlY2tzLW9ubHktYXBwLWtleS0zMmJ5dGU=
@@ -403,7 +426,7 @@ services:
   checks-engine:
     profiles: [review]
     # Mesma imagem do serviço engine, construída só por ele (ver x-backend-base).
-    image: orvya-php/engine:${APP_VERSION:-1.0.2}
+    image: orvya-php/engine:${APP_VERSION:-1.4.0}
     pull_policy: never
     restart: unless-stopped
     init: true

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Errors } from '../core/errors';
-import { assertPassiveDocx, DocxReadError, DocxVariablesError, fillDocx, inspectDocx, type DocxImage } from '../modules/documents/docx';
+import { DocxReadError, DocxVariablesError, fillDocx, inspectDocx, type DocxImage } from '../modules/documents/docx';
 import { docxToPdf, pdfAvailable } from '../modules/documents/docx-pdf';
 import { htmlToDocx, htmlToPdf } from '../modules/documents/html-export';
 import { base64, record } from '../http/schema';
@@ -28,11 +28,6 @@ export const dispatch = table({
   '/v1/documents/docx/inspect': ({ body }) => {
     const { fileBase64 } = file.parse(body);
     return fileField(() => inspectDocx(fileBase64));
-  },
-  '/v1/documents/docx/validate': ({ body }) => {
-    const { fileBase64 } = file.parse(body);
-    fileField(() => assertPassiveDocx(fileBase64));
-    return { ok: true };
   },
   '/v1/documents/docx/fill': async ({ body }) => {
     const { templateBase64, values, logo } = fill.parse(body);

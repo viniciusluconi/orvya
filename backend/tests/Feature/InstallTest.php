@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Core\Jobs\JobsService;
 use App\Core\Services\InstallationStateService;
 use App\Core\Services\MailService;
 use App\Core\Services\RateLimitService;
@@ -209,6 +210,26 @@ class InstallTest extends TestCase
         $asaas = GlobalSetting::admin()->find('billing.asaas')->value;
         $this->assertSame(['SANDBOX', '1234', false], [$asaas['environment'], $asaas['keyLast4'], $asaas['registerWebhook']]);
         $this->assertSame('$aact_hmlg_abc1234', Crypto::decrypt($asaas['apiKeyEnc']));
+    }
+
+    public function test_conclusao_enfileira_o_registro_do_webhook_do_asaas_quando_pedido(): void
+    {
+        $names = [];
+        $jobs = Mockery::mock(JobsService::class);
+        $jobs->shouldReceive('enqueue')->andReturnUsing(static function (string $name, array $data = []) use (&$names) {
+            $names[] = $name;
+
+            return ['id' => 'job-'.count($names), 'name' => $name, 'data' => $data];
+        });
+        $this->app->instance(JobsService::class, $jobs);
+        $g = $this->liberado();
+        $body = $this->dados(['settings' => [
+            'appUrl' => 'https://orvya.exemplo.com.br',
+            'smtp' => ['skip' => true],
+            'asaas' => ['environment' => 'SANDBOX', 'apiKey' => '$aact_hmlg_abc1234', 'registerWebhook' => true],
+        ]]);
+        $g->post('/install/complete', $body)->assertStatus(201);
+        $this->assertContains('asaas.webhook.register', $names);
     }
 
     private function withoutSmtpEnv(): void
