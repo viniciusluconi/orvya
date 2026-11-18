@@ -7,6 +7,7 @@ use App\Core\Database\Db;
 use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
 use App\Core\Http\ResponseCookies;
+use App\Core\Jobs\JobsService;
 use App\Core\Services\AuditService;
 use App\Core\Services\InstallationStateService;
 use App\Core\Services\MailService;
@@ -48,6 +49,7 @@ class InstallService
         private MailService $mail,
         private AuditService $audit,
         private TenantsService $tenants,
+        private JobsService $jobs,
     ) {}
 
     /** Gera (ou rotaciona) o token de instalação e o imprime uma vez no log. */
@@ -241,6 +243,12 @@ class InstallService
             return ['user' => $user, 'tenant' => $tenant];
         });
         $this->state->markCompleted();
+        // O webhook da plataforma no Asaas é registrado em segundo plano: uma falha da API não impede a instalação, e o
+        // Super Admin registra de novo em Integrações › Asaas.
+        $asaas = $d['settings']['asaas'];
+        if ($asaas['environment'] !== 'NONE' && Js::truthy($asaas['apiKey'] ?? null) && $asaas['registerWebhook']) {
+            $this->jobs->enqueue('asaas.webhook.register');
+        }
         ResponseCookies::queue(Cookie::create(self::INSTALL_COOKIE)->withValue('')->withExpires(1)->withPath(self::INSTALL_PATH));
         $this->sessions->create($req, ['userId' => $user->id, 'tenantId' => $tenant->id]);
 
