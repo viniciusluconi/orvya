@@ -3,6 +3,7 @@
 namespace App\Modules\Marketing;
 
 use App\Core\Database\Db;
+use App\Modules\Subscription\TrialMessagesService;
 use Illuminate\Support\Carbon;
 use Throwable;
 
@@ -49,6 +50,8 @@ final class MarketingEvents
     {
         self::afterCommit(static function () use ($tenantId, $trial) {
             $now = Carbon::now();
+            // E-mail de boas-vindas com os três passos do teste (importar, tratar a primeira publicação, convidar).
+            app(TrialMessagesService::class)->welcome($tenantId);
             self::conversions()->record($tenantId, 'cadastro', $tenantId, null, $now);
             if ($trial) {
                 self::attribution()->milestone($tenantId, 'trialStartedAt', $now);

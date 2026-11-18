@@ -103,6 +103,14 @@ function Welcome() {
       {progress.monitoringFull && <p className="text-sm text-muted-foreground">Não há mais vagas de monitoramento no plano. Os demais processos ficam sem monitoramento.</p>}
       {progress.status === 'FAILED' && <p className="text-sm text-muted-foreground">{progress.errorMessage || 'Não foi possível concluir a pesquisa. Tente novamente nos resultados.'}</p>}
       {searching && <p className="text-xs text-muted-foreground">Pode continuar trabalhando. A busca segue em segundo plano.</p>}
+      {!searching && progress.imported > 0 && progress.status !== 'FAILED' && (
+        // Próximo passo do teste: o momento de valor é tratar a primeira publicação que chegou sozinha.
+        <div className="grid gap-1 rounded-md bg-muted p-3">
+          <p className="m-0 text-sm font-medium">Próximo passo: trate a primeira publicação</p>
+          <p className="m-0 text-xs text-muted-foreground">As publicações dos seus processos chegam sozinhas. Abra uma, confira a sugestão de prazo e crie a atividade.</p>
+          <Link className="text-sm text-primary-text underline" to="/app/publications">Ver publicações recebidas</Link>
+        </div>
+      )}
       <div className="flex items-center justify-between gap-2">
         <Link className="text-sm text-primary-text underline" to={lawsuitSearchResultsPath({ id: progress.id, mode: 'OAB_BATCH' })}>Ver resultados</Link>
         <Button size="sm" variant="ghost" onClick={hideProgress}>Ocultar</Button>

@@ -40,7 +40,7 @@ class WhatsAppChannel implements SupportTemplateChannel
 
     private const MARKETING_REFUSED = 'A pessoa pediu para não receber novidades e ofertas: modelos de Marketing não saem para ela.';
 
-    private const MARKETING_UNCONFIRMED = 'A pessoa não aceitou novidades e ofertas no app: envie só se ela pediu ou concordou em receber ofertas por aqui.';
+    private const MARKETING_UNCONFIRMED = 'A pessoa ainda não aceitou novidades e ofertas: modelos de Marketing só saem para quem deu o aceite (Política de Privacidade). Use um modelo de Utilidade ou responda na conversa.';
 
     public function __construct(
         private WhatsAppSettings $settings,
@@ -274,7 +274,7 @@ class WhatsAppChannel implements SupportTemplateChannel
                 'preview' => ['header' => $header && strtoupper((string) ($header['format'] ?? 'TEXT')) === 'TEXT' ? (string) ($header['text'] ?? '') : null, 'body' => (string) (TemplateSchema::component($t, 'BODY')['text'] ?? '')] + array_intersect_key(TemplateSchema::preview($t), ['footer' => true, 'buttons' => true, 'media' => true]),
                 'fields' => $fields,
                 'blocked' => $blocked,
-                'notice' => $blocked === null && $t->category === 'MARKETING' && $marketing === null ? self::MARKETING_UNCONFIRMED : null,
+                'notice' => null,
             ];
         }
 
@@ -297,10 +297,13 @@ class WhatsAppChannel implements SupportTemplateChannel
         return self::target($c) ? null : 'Conversa sem número nem identificador do WhatsApp.';
     }
 
-    /** Além do que impede qualquer envio, Marketing para quem pediu para parar as novidades. */
+    /**
+     * Além do que impede qualquer envio, Marketing só para quem aceitou novidades e ofertas: a recusa e a falta de
+     * aceite bloqueiam, como a Política de Privacidade promete (o consentimento é a base das ofertas).
+     */
     private function blockedForTeam(SupportConversation $c, WhatsAppTemplate $t, ?bool $marketing): ?string
     {
-        return $this->blocked($c, $t) ?? ($t->category === 'MARKETING' && $marketing === false ? self::MARKETING_REFUSED : null);
+        return $this->blocked($c, $t) ?? ($t->category === 'MARKETING' && $marketing !== true ? ($marketing === false ? self::MARKETING_REFUSED : self::MARKETING_UNCONFIRMED) : null);
     }
 
     /**
