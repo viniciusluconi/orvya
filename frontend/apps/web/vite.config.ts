@@ -3,14 +3,12 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
-import { orvyaSite } from './scripts/site/plugin.mjs';
 
 const r = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 const publicDevUrl = process.env.DEV_APP_URL ? new URL(process.env.DEV_APP_URL) : undefined;
 
 export default defineConfig({
-  // O site público (páginas geradas no build, com ilhas) sai junto do build da SPA: `scripts/site/plugin.mjs`.
-  plugins: [react(), tailwindcss(), ...orvyaSite(), ...(process.env.ORVYA_WEB_HMR === '1' ? [{
+  plugins: [react(), tailwindcss(), ...(process.env.ORVYA_WEB_HMR === '1' ? [{
     name: 'orvya-live-design-tokens',
     configureServer(server: import('vite').ViteDevServer) {
       const sources = ['tokens.json', 'resolve.mjs', 'build.mjs'].map((file) => r(`../../packages/tokens/${file}`));
@@ -30,8 +28,6 @@ export default defineConfig({
   resolve: {
     alias: {
       '@orvya/shared/calc': r('../../packages/shared/src/calc'),
-      // Módulos do shared sem o índice (que leva os schemas e o zod): o site importa só o que usa.
-      '@orvya/shared/src': r('../../packages/shared/src'),
       '@orvya/shared': r('../../packages/shared/src/index.ts'),
       '@orvya/ui/shadcn': r('../../packages/ui/src/shadcn'),
       '@orvya/ui/lib': r('../../packages/ui/src/lib'),
@@ -50,9 +46,7 @@ export default defineConfig({
     // Este checkout pode alimentar a interface pública em HMR: /@fs serve só o app, os pacotes e as dependências.
     fs: {
       strict: true,
-      // Nos testes do site (Vitest), também a configuração do nginx e o catálogo do backend, conferidos com o site.
-      allow: [r('.'), r('../../packages/ui'), r('../../packages/shared/src'), r('../../packages/tokens/dist'), r('../../node_modules'),
-        ...(process.env.VITEST ? [r('../../../infra/nginx'), r('../../../backend/database/seeders')] : [])],
+      allow: [r('.'), r('../../packages/ui'), r('../../packages/shared/src'), r('../../packages/tokens/dist'), r('../../node_modules')],
       // Os links do workspace em node_modules/.pnpm apontam para apps/api, apps/ops-agent e e2e.
       deny: ['.env', '.env.*', '*.{crt,pem,key,p12,pfx,dump,sql}', '**/.git/**', '**/.dev/**', '**/backups/**', '**/e2e/**', '**/node_modules/.pnpm/node_modules/@orvya/**'],
     },
