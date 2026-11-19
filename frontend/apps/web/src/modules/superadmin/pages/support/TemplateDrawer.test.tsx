@@ -13,10 +13,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const UNCONFIRMED = 'A pessoa não aceitou novidades e ofertas no app: envie só se ela pediu ou concordou em receber ofertas por aqui.';
-const REFUSED = 'A pessoa pediu para não receber novidades e ofertas: modelos de Marketing não saem para ela.';
+const BLOCKED = 'Modelo com arquivo no cabeçalho: envie pelo WhatsApp Manager.';
 const template = (t: Partial<SendableTemplate> & Pick<SendableTemplate, 'id' | 'name'>): SendableTemplate => ({
-  language: 'Português (Brasil)', category: 'UTILITY', categoryLabel: 'Utilidade', blocked: null, notice: null,
+  language: 'Português (Brasil)', category: 'UTILITY', categoryLabel: 'Utilidade', blocked: null,
   preview: { header: null, body: 'Olá, {{1}}! Tudo certo por aí?', footer: null, buttons: [] },
   fields: [{ key: 'body.1', component: 'body', label: 'Nome', hint: 'Nome', value: 'Maria' }],
   ...t,
@@ -24,9 +23,9 @@ const template = (t: Partial<SendableTemplate> & Pick<SendableTemplate, 'id' | '
 const marketing = { category: 'MARKETING', categoryLabel: 'Marketing', preview: { header: null, body: 'Oi, {{1}}! Black November no *Orvya*.', footer: null, buttons: [{ type: 'QUICK_REPLY', text: 'Parar promoções' }] } };
 // Marketing primeiro de propósito: a escolha inicial continua sendo a de Utilidade.
 const TEMPLATES = [
-  template({ id: 't-oferta', name: 'orvya_oferta', ...marketing, notice: UNCONFIRMED }),
+  template({ id: 't-oferta', name: 'orvya_oferta', ...marketing }),
   template({ id: 't-retomar', name: 'orvya_retomar_atendimento' }),
-  template({ id: 't-anual', name: 'orvya_plano_anual', ...marketing, blocked: REFUSED }),
+  template({ id: 't-anual', name: 'orvya_plano_anual', ...marketing, blocked: BLOCKED }),
 ];
 const CONVERSATION = { id: 'c1', title: 'Maria Silva', contact: { phone: '+55 45 99182-7364' } } as unknown as SupportDetail;
 
@@ -51,15 +50,14 @@ describe('Atendimento › Enviar modelo', () => {
       'orvya_retomar_atendimento · Utilidade · Português (Brasil)',
       'orvya_plano_anual · Marketing · Português (Brasil)',
     ]);
-    expect(dialog.queryByText(UNCONFIRMED)).toBeNull();
     expect(dialog.getByText(/Marketing custa mais que Utilidade/)).toBeTruthy();
   });
 
-  it('Marketing sem o aceite de novidades mostra o aviso e sai', async () => {
+  it('Marketing sai sem aviso, com ou sem o aceite de novidades', async () => {
     const { post, onSent } = renderDrawer();
     const dialog = within(await screen.findByRole('dialog', { name: 'Enviar modelo' }));
     fireEvent.change(await dialog.findByLabelText('Modelo'), { target: { value: 't-oferta' } });
-    expect(await dialog.findByText(UNCONFIRMED)).toBeTruthy();
+    expect(dialog.queryByText(/novidades e ofertas/)).toBeNull();
     const send = dialog.getByRole('button', { name: 'Enviar modelo' }) as HTMLButtonElement;
     expect(send.disabled).toBe(false);
     fireEvent.click(send);
@@ -67,11 +65,11 @@ describe('Atendimento › Enviar modelo', () => {
     expect(post).toHaveBeenCalledWith('/superadmin/support/conversations/c1/templates', { templateId: 't-oferta', values: [{ key: 'body.1', value: 'Maria' }] });
   });
 
-  it('Marketing para quem pediu para parar fica bloqueado', async () => {
+  it('modelo bloqueado mostra o motivo e não sai', async () => {
     const { post } = renderDrawer();
     const dialog = within(await screen.findByRole('dialog', { name: 'Enviar modelo' }));
     fireEvent.change(await dialog.findByLabelText('Modelo'), { target: { value: 't-anual' } });
-    expect(await dialog.findByText(REFUSED)).toBeTruthy();
+    expect(await dialog.findByText(BLOCKED)).toBeTruthy();
     const send = dialog.getByRole('button', { name: 'Enviar modelo' }) as HTMLButtonElement;
     expect(send.disabled).toBe(true);
     fireEvent.click(send);
@@ -82,7 +80,7 @@ describe('Atendimento › Enviar modelo', () => {
     renderDrawer([TEMPLATES[0]]);
     const dialog = within(await screen.findByRole('dialog', { name: 'Enviar modelo' }));
     expect((await dialog.findByLabelText('Modelo') as HTMLSelectElement).value).toBe('t-oferta');
-    expect(dialog.getByText(UNCONFIRMED)).toBeTruthy();
+    expect(dialog.queryByText(/novidades e ofertas/)).toBeNull();
   });
 
   it('o cupom é digitado uma vez e vai no texto e no botão Copiar código', async () => {

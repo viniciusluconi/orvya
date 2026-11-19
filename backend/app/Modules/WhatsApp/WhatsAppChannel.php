@@ -4,16 +4,13 @@ namespace App\Modules\WhatsApp;
 
 use App\Core\Errors\Errors;
 use App\Core\Support\Phone;
-use App\Models\AuditLog;
 use App\Models\Membership;
 use App\Models\SupportConversation;
 use App\Models\SupportMessage;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\WhatsAppTemplate;
-use App\Modules\Support\Outreach\OutreachConsent;
 use App\Modules\Support\SupportContactsService;
-use App\Modules\Support\SupportEvents;
 use App\Modules\Support\SupportMedia;
 use App\Modules\Support\SupportRecorder;
 use App\Modules\Support\SupportTemplateChannel;
@@ -38,15 +35,10 @@ class WhatsAppChannel implements SupportTemplateChannel
     /** Categorias que a equipe envia em Enviar modelo (Autenticação só leva códigos). */
     public const TEAM_CATEGORIES = ['UTILITY', 'MARKETING'];
 
-    private const MARKETING_REFUSED = 'A pessoa pediu para não receber novidades e ofertas: modelos de Marketing não saem para ela.';
-
-    private const MARKETING_UNCONFIRMED = 'A pessoa ainda não aceitou novidades e ofertas: modelos de Marketing só saem para quem deu o aceite (Política de Privacidade). Use um modelo de Utilidade ou responda na conversa.';
-
     public function __construct(
         private WhatsAppSettings $settings,
         private SupportRecorder $recorder,
         private SupportMedia $media,
-        private OutreachConsent $consent,
     ) {}
 
     public function key(): string
@@ -232,8 +224,8 @@ class WhatsAppChannel implements SupportTemplateChannel
     // ---------------------------------------------------------------- modelos
 
     /**
-     * Modelos aprovados de Utilidade e de Marketing, Utilidade primeiro, com os campos e a prévia. Marketing não sai
-     * para quem pediu para parar as novidades e, sem o aceite delas no app, vem com o aviso (`notice`).
+     * Modelos aprovados de Utilidade e de Marketing, Utilidade primeiro, com os campos e a prévia. Marketing sai para
+     * qualquer conversa, sem aviso, com ou sem o aceite de novidades (decisão do dono de 19/11/2026).
      */
     public function templatesFor(SupportConversation $c, User $by): array
     {
@@ -241,7 +233,6 @@ class WhatsAppChannel implements SupportTemplateChannel
         $out = [];
         // orderByDesc('category'): UTILITY antes de MARKETING.
         $templates = WhatsAppTemplate::admin()->where('status', 'APPROVED')->whereIn('category', self::TEAM_CATEGORIES)->orderByDesc('category')->orderBy('name')->orderBy('language')->get();
-        $marketing = $templates->contains('category', 'MARKETING') ? $this->marketingConsent($c) : null;
         foreach ($templates as $t) {
             $guess = TemplateSchema::guess($t);
             $fields = [];
@@ -263,7 +254,7 @@ class WhatsAppChannel implements SupportTemplateChannel
                 ];
             }
             $header = TemplateSchema::component($t, 'HEADER');
-            $blocked = $this->blockedForTeam($c, $t, $marketing);
+            $blocked = $this->blocked($c, $t);
             $out[] = [
                 'id' => $t->id,
                 'name' => $t->name,
@@ -274,7 +265,6 @@ class WhatsAppChannel implements SupportTemplateChannel
                 'preview' => ['header' => $header && strtoupper((string) ($header['format'] ?? 'TEXT')) === 'TEXT' ? (string) ($header['text'] ?? '') : null, 'body' => (string) (TemplateSchema::component($t, 'BODY')['text'] ?? '')] + array_intersect_key(TemplateSchema::preview($t), ['footer' => true, 'buttons' => true, 'media' => true]),
                 'fields' => $fields,
                 'blocked' => $blocked,
-                'notice' => null,
             ];
         }
 
@@ -295,29 +285,6 @@ class WhatsAppChannel implements SupportTemplateChannel
         }
 
         return self::target($c) ? null : 'Conversa sem número nem identificador do WhatsApp.';
-    }
-
-    /**
-     * Além do que impede qualquer envio, Marketing só para quem aceitou novidades e ofertas: a recusa e a falta de
-     * aceite bloqueiam, como a Política de Privacidade promete (o consentimento é a base das ofertas).
-     */
-    private function blockedForTeam(SupportConversation $c, WhatsAppTemplate $t, ?bool $marketing): ?string
-    {
-        return $this->blocked($c, $t) ?? ($t->category === 'MARKETING' && $marketing !== true ? ($marketing === false ? self::MARKETING_REFUSED : self::MARKETING_UNCONFIRMED) : null);
-    }
-
-    /**
-     * Novidades e ofertas para o número da conversa: true (aceitou no app), false (pediu para parar) ou null (sem
-     * decisão). Sem número, só com o BSUID, o pedido para parar não fica no consentimento: vale o feito na conversa.
-     */
-    private function marketingConsent(SupportConversation $c): ?bool
-    {
-        $phone = $c->contact()->first()?->phone;
-        if ($phone) {
-            return $this->consent->state($phone)['MARKETING'];
-        }
-
-        return AuditLog::admin()->where('entity', SupportEvents::ENTITY)->where('entityId', $c->id)->where('action', 'support.optout')->exists() ? false : null;
     }
 
     /** O que se sabe da pessoa para preencher os modelos: nome, escritório, plano e quem envia. @return array<string, string> */
@@ -350,7 +317,7 @@ class WhatsAppChannel implements SupportTemplateChannel
         if (! $t || $t->status !== 'APPROVED' || ! in_array($t->category, self::TEAM_CATEGORIES, true)) {
             throw Errors::field('templateId', 'Escolha um modelo de Utilidade ou de Marketing aprovado pela Meta.');
         }
-        if ($why = $this->blockedForTeam($c, $t, $t->category === 'MARKETING' ? $this->marketingConsent($c) : null)) {
+        if ($why = $this->blocked($c, $t)) {
             throw Errors::field('templateId', $why);
         }
         $filled = [];

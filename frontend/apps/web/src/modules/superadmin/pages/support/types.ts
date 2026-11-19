@@ -233,8 +233,6 @@ export interface SendableTemplate {
   preview: TemplatePreview;
   fields: TemplateField[];
   blocked: string | null;
-  /** Cuidado antes de enviar (Marketing para quem não aceitou novidades no app); o envio continua liberado. */
-  notice?: string | null;
 }
 
 export interface SupportSettings { hours: string; defaultHours: string; retentionDays: number; supportEmail: string }

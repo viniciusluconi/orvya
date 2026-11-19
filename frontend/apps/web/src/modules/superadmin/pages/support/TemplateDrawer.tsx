@@ -82,7 +82,6 @@ export function TemplateDrawer({ conversation, onClose, onSent }: { conversation
             </Field>
             <p className="-mt-3 mb-0 flex flex-wrap items-center gap-2"><Badge tone={template.category === 'MARKETING' ? 'warning' : 'info'}>{template.categoryLabel}</Badge><span className="text-xs text-muted-foreground">{template.language}</span></p>
             {template.blocked && <Banner tone="warning">{template.blocked}</Banner>}
-            {!template.blocked && template.notice && <Banner tone="warning">{template.notice}</Banner>}
             {shown.map((f) => {
               const coupon = f.kind === 'copy_code' || fields.some((x) => x !== f && source(x) === f && x.kind === 'copy_code');
               const hint = f.component === 'button' ? f.hint : coupon ? 'Vai também no botão Copiar código (até 20 caracteres).' : undefined;
