@@ -1,5 +1,25 @@
 # Histórico de versões
 
+## [1.5.1] — 19/11/2026
+
+### Notas da revisão
+
+A versão 1.5.1 libera os modelos de Marketing em Enviar modelo, no Atendimento do Super Admin, para qualquer conversa. A equipe passa a enviá-los sem aviso e sem conferência do aceite de novidades e ofertas. Eles saem para quem aceitou, para quem ainda não decidiu, para quem pediu para parar e para conversas identificadas só pelo BSUID, sem número.
+
+Os bloqueios gerais continuam valendo, como modelo com arquivo no cabeçalho e conversa sem destino. As jornadas automáticas de marketing seguem enviando só para quem deu o aceite. A versão também registra a 1.5.0 no histórico de versões.
+
+Não há migrações nem configurações novas. Convém orientar a equipe de que o envio manual de Marketing agora alcança também quem pediu para parar.
+
+### Alterações realizadas
+
+- Modelos de Marketing liberados em Enviar modelo, no Atendimento do Super Admin, para qualquer conversa, sem conferência do aceite de novidades e ofertas
+- Envio manual de Marketing também para quem ainda não decidiu, para quem pediu para parar e para conversas só com BSUID, sem número
+- Remoção do aviso exibido ao escolher um modelo de Marketing para quem não aceitou novidades
+- Bloqueios gerais mantidos, como modelo com arquivo no cabeçalho e conversa sem destino
+- Jornadas automáticas de marketing seguem enviando só para quem deu o aceite
+- Documentação do Atendimento pelo WhatsApp atualizada com a nova regra de envio de Marketing
+- Registro da versão 1.5.0 no histórico de versões
+
 ## [1.5.0] — 18/11/2026
 
 ### Notas da revisão
