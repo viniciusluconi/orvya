@@ -1,5 +1,29 @@
 # Histórico de versões
 
+## [1.6.0] — 21/11/2026
+
+### Notas da revisão
+
+A versão 1.6.0 traz a OpenAI para o Super Admin, numa integração nova com duas abas: a assinatura do ChatGPT, conectada pelo Codex CLI com o código de dispositivo, e a chave de API da OpenAI. A integração nasce desligada e é ligada no próprio painel. As revisões por IA passam a abrir um modal no Revisar, onde se escolhe a IA (ChatGPT, Codex CLI, Anthropic ou Claude Code), o modelo e a força do raciocínio.
+
+O assistente do Atendimento, que responde o chat e o WhatsApp, pode usar a Anthropic ou a OpenAI, sempre pela chave de API. As assinaturas do ChatGPT e do Claude continuam só para as funções do próprio Super Admin, porque não podem atender outras pessoas.
+
+Não há migrações. O executor de revisões precisa ser reconstruído para ganhar o Codex CLI (versão 0.171.0). Antes de usar a OpenAI no assistente em produção, falta decidir o texto da Política de Privacidade que a cita como operadora, proposto na documentação do Atendimento.
+
+### Alterações realizadas
+
+- Integração OpenAI em Super Admin › Integrações, com as abas Assinatura do ChatGPT (Codex CLI) e Chave de API, desligada até ser ligada no painel
+- Conexão da assinatura do ChatGPT pelo código de dispositivo: o executor roda o Codex CLI, o endereço e o código aparecem na tela, com cancelamento, teste e desconexão
+- Conexão do ChatGPT guardada cifrada no painel, com a conta e o plano na tela e os tokens renovados pelo Codex de volta ao painel
+- Chave de API da OpenAI cifrada e mascarada, com teste pela Models API sem consumir tokens e OPENAI_API_KEY no servidor com prioridade
+- Modal Revisar com a escolha da IA (ChatGPT, Codex CLI, Anthropic ou Claude Code), do modelo e da força do raciocínio, com o que falta em cada IA indisponível
+- Revisões pelo ChatGPT na Responses API e pelo Codex CLI só com as ferramentas da revisão, sem terminal, sem aprovações e sem busca na web
+- Histórico e relatório das revisões com a IA usada
+- Assistente do Atendimento com a escolha do provedor (Anthropic ou OpenAI) e os modelos de cada um, sempre pela chave de API
+- Custos do assistente pela tabela de preços da OpenAI, conferida em 21/11/2026
+- Codex CLI 0.171.0 instalado no executor de revisões (INSTALL_CODEX e CODEX_VERSION)
+- Documentação das revisões, do Atendimento, do Super Admin e da operação atualizada, com a proposta de texto da Política de Privacidade para a OpenAI
+
 ## [1.5.1] — 19/11/2026
 
 ### Notas da revisão
