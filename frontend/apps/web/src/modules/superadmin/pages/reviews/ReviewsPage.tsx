@@ -39,8 +39,8 @@ export default function ReviewsPage() {
     <>
       <PageHeader
         title="Revisões por IA"
-        subtitle={c ? `Revisão do código de cada módulo, integração e do design system, com correções e verificações. IA: ${c.settings.modelLabel}, esforço ${c.settings.effort}.` : 'Revisão do código de cada módulo, integração e do design system, com correções e verificações.'}
-        actions={<Button variant="outline" asChild><Link to={integrationPath('anthropic')} className="no-underline">Configurar IA</Link></Button>}
+        subtitle="Revisão do código de cada módulo, integração e do design system, com correções e verificações. A IA (ChatGPT, Codex CLI, Anthropic ou Claude Code), o modelo e a força são escolhidos em cada revisão."
+        actions={<Button variant="outline" asChild><Link to={integrationPath()} className="no-underline">Configurar IA</Link></Button>}
       />
       <ReviewBlockers catalog={c} />
       {running && (

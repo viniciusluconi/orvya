@@ -11,16 +11,18 @@ use App\Core\Support\Pagination;
 use App\Models\AdminTask;
 use App\Models\ModuleReview;
 use App\Models\User;
+use App\Modules\Reviews\Ai\AiProviders;
 use App\Modules\Reviews\Ai\AnthropicService;
 use App\Modules\Reviews\Tasks\ExecutorStatus;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 
 /**
- * Regras das revisões por IA: pré-requisitos, uma revisão por vez (garantida no banco pelo índice único parcial de
- * "ModuleReview"), intervalo mínimo por alvo depois de concluída como íntegra, fila para o executor, retomada da
- * revisão interrompida pelo executor, cancelamento, sinal de vida e a apresentação para o painel. Revisões nunca
- * commitam, enviam nem publicam nada.
+ * Regras das revisões por IA: pré-requisitos, a IA de cada revisão (ChatGPT, Codex CLI, Anthropic ou Claude Code, com
+ * o modelo e a força escolhidos no modal "Revisar", {@see AiProviders}), uma revisão por vez (garantida no banco pelo
+ * índice único parcial de "ModuleReview"), intervalo mínimo por alvo depois de concluída como íntegra, fila para o
+ * executor, retomada da revisão interrompida pelo executor, cancelamento, sinal de vida e a apresentação para o
+ * painel. Revisões nunca commitam, enviam nem publicam nada.
  */
 class ModuleReviewService
 {
@@ -47,29 +49,27 @@ class ModuleReviewService
         protected ExecutorStatus $executor,
         protected AuditService $audit,
         protected RateLimitService $rate,
-    ) {}
+        protected ?AiProviders $providers = null,
+    ) {
+        $this->providers ??= app(AiProviders::class);
+    }
 
     private static function iso(mixed $at): ?string
     {
         return $at ? Carbon::parse($at)->utc()->format('Y-m-d\TH:i:s.v\Z') : null;
     }
 
-    /** Pré-requisitos que faltam para revisar (aviso no painel e recusa ao iniciar). */
+    /**
+     * Pré-requisitos que faltam para revisar (aviso no painel e recusa ao iniciar): o executor, o repositório, as
+     * verificações e pelo menos uma IA pronta. O que falta em cada IA aparece no modal "Revisar", ao lado dela.
+     */
     public function blockers(): array
     {
         $out = [];
-        if (! $this->ai->configured()) {
-            $out[] = 'Integração com a Anthropic sem credencial para o modo escolhido. Informe a chave da API ou o token do Claude Code em Integrações › Anthropic.';
-        } elseif (! $this->ai->enabled()) {
-            $out[] = 'A integração com a Anthropic está desligada em Integrações › Anthropic.';
-        }
         $executor = $this->executor->get();
         if (! $executor['available']) {
             $out[] = 'O executor de revisões não está em execução. Suba o serviço reviewer (perfil review do Docker Compose).';
         } else {
-            if ($this->ai->mode() === 'claude_code' && ! $executor['claudeCli']) {
-                $out[] = 'O modo Claude Code está escolhido, mas o executor de revisões não tem o Claude Code instalado.';
-            }
             $ws = $executor['workspace'] ?? null;
             if (! ($ws['isRepo'] ?? false)) {
                 $out[] = 'O executor não encontrou o repositório do Orvya em REVIEW_WORKSPACE.';
@@ -79,6 +79,18 @@ class ModuleReviewService
         }
         if ($executor['available'] && ! $executor['checks']['available']) {
             $out[] = 'O contêiner de verificações (review-checks) não está em execução: sem ele nenhuma revisão pode concluir como íntegra.';
+        }
+        $reasons = [];
+        foreach (array_keys(AiProviders::REVIEW) as $provider) {
+            if (($why = $this->providers->reason($provider, $executor)) === null) {
+                $reasons = [];
+                break;
+            }
+            $reasons[] = AiProviders::REVIEW[$provider]['label'].': '.$why;
+        }
+        if ($reasons) {
+            $out[] = 'Nenhuma IA está pronta para revisar. Configure uma em Integrações › OpenAI ou Integrações › Anthropic.';
+            array_push($out, ...$reasons);
         }
 
         return $out;
@@ -115,6 +127,8 @@ class ModuleReviewService
         $this->reapStale();
         $latest = $this->latestPerTarget();
         $active = $this->active();
+        $last = ModuleReview::admin()->whereNotNull('mode')->orderByDesc('queuedAt')->value('mode');
+        $choices = $this->providers->catalog($this->executor->get(), is_string($last) ? $last : null);
 
         return [
             'targets' => array_map(static function (ReviewTarget $t) use ($latest) {
@@ -132,11 +146,18 @@ class ModuleReviewService
             'blockers' => $this->blockers(),
             'running' => $active ? ['id' => $active->id, 'key' => $active->targetKey, 'status' => $active->status] : null,
             'settings' => ['mode' => $this->ai->mode(), 'model' => $this->ai->model(), 'modelLabel' => $this->ai->modelLabel(), 'effort' => mb_strtolower((string) preg_replace('/\s*\(.*\)$/', '', AnthropicService::EFFORTS[ReviewAgent::effectiveEffort($this->ai)] ?? ''))],
+            // Opções do modal "Revisar": cada IA com a situação, os modelos, as forças e a sugestão.
+            'providers' => $choices['providers'],
+            'defaultProvider' => $choices['default'],
+            'efforts' => array_map(static fn ($id, $label) => ['id' => $id, 'label' => $label], array_keys(AiProviders::EFFORTS), AiProviders::EFFORTS),
         ];
     }
 
-    /** Coloca a revisão na fila do executor. */
-    public function start(string $key): array
+    /**
+     * Coloca a revisão na fila do executor, com a IA, o modelo e a força escolhidos. Sem a escolha (chamadas antigas),
+     * vale a integração Anthropic: o modo, o modelo e o esforço dela (no mínimo alto).
+     */
+    public function start(string $key, ?string $provider = null, ?string $model = null, ?string $effort = null): array
     {
         $target = ReviewCatalog::find($key);
         if (! $target) {
@@ -153,6 +174,23 @@ class ModuleReviewService
         if (AdminTask::admin()->where('kind', 'like', 'git.%')->whereIn('status', ['QUEUED', 'RUNNING'])->exists()) {
             throw Errors::conflict('GIT_TASK_ACTIVE', 'Há uma operação de Git em andamento. Aguarde terminar para iniciar a revisão.');
         }
+        $explicit = $provider !== null || $model !== null || $effort !== null;
+        $provider ??= $this->ai->mode();
+        if (! AiProviders::exists($provider)) {
+            throw Errors::field('provider', 'Escolha uma das integrações de IA oferecidas.');
+        }
+        $label = AiProviders::REVIEW[$provider]['label'];
+        if (($why = $this->providers->reason($provider, $this->executor->get())) !== null) {
+            throw Errors::rule('REVIEW_PROVIDER_UNAVAILABLE', "{$label}: {$why}", ['provider' => $provider]);
+        }
+        $model ??= $this->providers->defaultModel($provider);
+        if (! isset(AiProviders::models($provider)[$model])) {
+            throw Errors::field('model', "Escolha um dos modelos oferecidos para {$label}.");
+        }
+        $effort ??= $explicit ? $this->providers->defaultEffort($provider, $model) : ReviewAgent::effectiveEffort($this->ai);
+        if (! AiProviders::accepts($provider, $model, $effort)) {
+            throw Errors::field('effort', 'Este modelo não aceita a força escolhida.');
+        }
         $last = ModuleReview::admin()->where('targetKey', $key)->orderByDesc('queuedAt')->first();
         if ($last && ($at = self::availableAt($last))) {
             throw Errors::rule('REVIEW_COOLDOWN', ($target->isIntegration() ? 'Esta integração foi revisada' : 'Este módulo foi revisado').' há pouco. Nova revisão disponível a partir de '.$at->setTimezone('America/Sao_Paulo')->format('d/m/Y H:i').'.', ['availableAt' => self::iso($at)]);
@@ -162,9 +200,9 @@ class ModuleReviewService
                 'targetKey' => $key,
                 'status' => 'QUEUED',
                 'requestedById' => Ctx::userId(),
-                'model' => $this->ai->model(),
-                'effort' => ReviewAgent::effectiveEffort($this->ai),
-                'mode' => $this->ai->mode(),
+                'model' => $model,
+                'effort' => $effort,
+                'mode' => $provider,
             ]));
         } catch (QueryException $e) {
             // Índice único parcial: outra requisição colocou uma revisão na fila ao mesmo tempo.
@@ -173,7 +211,7 @@ class ModuleReviewService
             }
             throw $e;
         }
-        ReviewTools::appendLog($review->id, 'Na fila do executor de revisões (pedida por '.(Ctx::get()->userName ?? 'um administrador').').');
+        ReviewTools::appendLog($review->id, 'Na fila do executor de revisões (pedida por '.(Ctx::get()->userName ?? 'um administrador').'), com '.AiProviders::label($provider).', '.$model.' e força '.mb_strtolower((string) preg_replace('/\s*\(.*\)$/', '', AiProviders::EFFORTS[$effort] ?? $effort)).'.');
         $this->audit->log(['action' => 'review.start', 'entity' => 'ModuleReview', 'entityId' => $review->id, 'tenantId' => null, 'after' => ['targetKey' => $key, 'model' => $review->model, 'effort' => $review->effort, 'mode' => $review->mode]]);
 
         return $this->row($review->refresh());
@@ -338,6 +376,7 @@ class ModuleReviewService
             'model' => $r->model,
             'effort' => $r->effort,
             'mode' => $r->mode,
+            'modeLabel' => $r->mode ? AiProviders::label($r->mode) : null,
             'queuedAt' => self::iso($r->queuedAt),
             'startedAt' => self::iso($r->startedAt),
             'finishedAt' => self::iso($r->finishedAt),

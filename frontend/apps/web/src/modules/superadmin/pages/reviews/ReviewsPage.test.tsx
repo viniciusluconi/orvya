@@ -71,9 +71,9 @@ describe('revisões por IA, área própria do menu', () => {
     expect(names('Módulos')).toEqual(['Financeiro do escritório', 'Contatos', 'Acesso, sessões e escritórios']);
     expect(names('Integrações')).toEqual(['E-mail', 'Login com Google']);
     expect(within(screen.getByRole('region', { name: 'Integrações' })).getByText('Nunca revisada')).toBeTruthy();
-    // O modelo em uso fica no subtítulo; a configuração da IA, a um clique.
-    expect(screen.getByText(/IA: Claude Opus 5\.5, esforço alto\./)).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Configurar IA' }).getAttribute('href')).toBe('/superadmin/integrations/anthropic');
+    // A IA é escolhida em cada revisão; as integrações de IA (OpenAI e Anthropic) ficam a um clique.
+    expect(screen.getByText(/o modelo e a força são escolhidos em cada revisão\./)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Configurar IA' }).getAttribute('href')).toBe('/superadmin/integrations');
     // A aba Alvos avisa quantos alvos precisam de atenção (não íntegro ou erro).
     expect(within(screen.getByRole('tablist', { name: 'Revisões por IA' })).getByRole('img', { name: '2 alvo(s) precisam de atenção' })).toBeTruthy();
   });

@@ -8,7 +8,12 @@ use Anthropic\Core\Exceptions\APIException;
 use Anthropic\Core\Exceptions\RetryableException;
 use Anthropic\Lib\Streaming\MessageAccumulator;
 use App\Models\ModuleReview;
+use App\Modules\Reviews\Ai\AiProviders;
 use App\Modules\Reviews\Ai\AnthropicService;
+use App\Modules\Reviews\Ai\CodexCli;
+use App\Modules\Reviews\Ai\OpenAiException;
+use App\Modules\Reviews\Ai\OpenAiService;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Process;
 use RuntimeException;
 use Throwable;
@@ -19,10 +24,13 @@ use Throwable;
  * todas as verificações obrigatórias aprovadas; caso contrário devolve as falhas à IA, que continua. Não faz commit,
  * push, merge nem deploy: as ferramentas ({@see ReviewTools}) não oferecem git de escrita nem comando livre.
  *
- * Dois caminhos, conforme o modo da integração Anthropic:
- * - api: laço de ferramentas próprio na API de mensagens ({@see loop()});
- * - claude_code: uma sessão do Claude Code só com as mesmas ferramentas, servidas pelo servidor MCP da revisão
- *   ({@see ReviewMcpServer}); aqui fica o acompanhamento (log, uso, sinal de vida, cancelamento e prazo).
+ * Quatro caminhos, conforme a IA escolhida no modal "Revisar" ({@see AiProviders}; o modelo e a força também vêm da
+ * revisão):
+ * - api: laço de ferramentas próprio na API de mensagens da Anthropic ({@see loop()});
+ * - openai: o mesmo laço na Responses API da OpenAI, o ChatGPT pela chave de API ({@see openAiLoop()});
+ * - claude_code e codex: uma sessão do Claude Code ou do Codex CLI só com as mesmas ferramentas, servidas pelo
+ *   servidor MCP da revisão ({@see ReviewMcpServer}); aqui fica o acompanhamento (log, uso, sinal de vida,
+ *   cancelamento e prazo).
  *
  * A revisão persiste até ficar íntegra ({@see persist()}): a IA não tem como encerrá-la de outro jeito. Quando a IA para
  * sem concluir, a revisão pede para continuar na mesma conversa; quando a sessão se esgota (passos, pedidos para
@@ -46,6 +54,14 @@ class ReviewAgent
     /** Tentativas da mesma chamada à API (mantendo a conversa) antes de recomeçar a sessão. */
     public const API_ATTEMPTS = 4;
 
+    /** Revisão pela API da OpenAI: entrada acima disso (tokens) enxuga os resultados antigos das ferramentas. */
+    public const OPENAI_CONTEXT_TRIGGER = 160_000;
+
+    /** Resultados de ferramenta mantidos inteiros quando a conversa é enxugada (os de finish sempre ficam). */
+    public const OPENAI_KEEP_TOOL_RESULTS = 12;
+
+    public const TRIMMED_RESULT = '[Resultado antigo omitido para liberar espaço na conversa. Se precisar dele, chame a ferramenta de novo.]';
+
     /** Pausas antes de tentar de novo, em unidades de reviews.retry_seconds, pela ordem das tentativas. */
     public const BACKOFF = [1, 2, 5, 10, 15];
 
@@ -60,7 +76,10 @@ class ReviewAgent
 
     protected ReviewTools $tools;
 
-    public function __construct(protected AnthropicService $ai, protected ReviewWorkspace $workspace, protected CheckRunner $checks) {}
+    public function __construct(protected AnthropicService $ai, protected ReviewWorkspace $workspace, protected CheckRunner $checks, protected ?OpenAiService $openai = null)
+    {
+        $this->openai ??= app(OpenAiService::class);
+    }
 
     /** Passos de uma sessão da IA. */
     public static function maxTurns(): int
@@ -93,12 +112,17 @@ class ReviewAgent
         $this->tools = new ReviewTools($review, $this->target, $this->workspace, $this->checks);
         $this->tools->usage = self::storedUsage($review);
         $resumes = (int) ($this->tools->usage['resumes'] ?? 0);
-        $claudeCode = $this->ai->mode() === 'claude_code';
-        $this->tools->log(($resumes ? "Retomada {$resumes} da revisão" : 'Revisão')." de {$this->target->name} ({$this->target->key}) com {$this->ai->model()}, esforço {$this->effort()}".($claudeCode ? ', pelo Claude Code.' : ', pela API.'));
+        $provider = $this->provider();
+        $this->tools->log(($resumes ? "Retomada {$resumes} da revisão" : 'Revisão')." de {$this->target->name} ({$this->target->key}) com {$this->model()}, esforço {$this->effort()}".match ($provider) {
+            'claude_code' => ', pelo Claude Code.',
+            'codex' => ', pelo Codex CLI (assinatura do ChatGPT).',
+            'openai' => ', pela API da OpenAI (ChatGPT).',
+            default => ', pela API.',
+        });
 
         try {
             $this->workspace->recordBaseline();
-            $this->persist($claudeCode, $resumes ? 'o executor de revisões foi interrompido no meio dela (reinício ou nova versão)' : null);
+            $this->persist($provider, $resumes ? 'o executor de revisões foi interrompido no meio dela (reinício ou nova versão)' : null);
         } catch (Throwable $e) {
             report($e);
             $this->tools->finish('ERROR', 'A revisão foi interrompida por um erro: '.mb_substr($e->getMessage(), 0, 500));
@@ -111,7 +135,7 @@ class ReviewAgent
      * Sessões da IA até a revisão concluir. $carry é o motivo do recomeço (vai para a primeira mensagem da sessão, com
      * o que já foi feito); null na primeira sessão de uma revisão nova.
      */
-    protected function persist(bool $claudeCode, ?string $carry): void
+    protected function persist(string $provider, ?string $carry): void
     {
         $sessions = 0;
         $failures = 0;
@@ -127,7 +151,12 @@ class ReviewAgent
                 return;
             }
             try {
-                [$kind, $detail] = $claudeCode ? $this->runCli($carry) : $this->loop($carry);
+                [$kind, $detail] = match ($provider) {
+                    'claude_code' => $this->runCli($carry),
+                    'codex' => $this->runCodex($carry),
+                    'openai' => $this->openAiLoop($carry),
+                    default => $this->loop($carry),
+                };
             } catch (Throwable $e) {
                 report($e);
                 [$kind, $detail] = $this->classify($e);
@@ -193,9 +222,14 @@ class ReviewAgent
      */
     protected function classify(Throwable $e): array
     {
-        $message = $e instanceof APIException ? AnthropicService::explainApiError($e) : mb_strimwidth(trim($e->getMessage()), 0, 500, '…');
-        $status = $e instanceof APIException ? $e->status : null;
-        if (in_array($status, [401, 403, 404], true) || preg_match('/sem créditos|sem chave|sem token|não está instalado|decifrar|desligada|token do Claude Code foi recusado/iu', $message)) {
+        $message = match (true) {
+            $e instanceof APIException => AnthropicService::explainApiError($e),
+            $e instanceof OpenAiException, $e instanceof ConnectionException => $this->openai->explainApiError($e),
+            default => mb_strimwidth(trim($e->getMessage()), 0, 500, '…'),
+        };
+        $status = $e instanceof APIException || $e instanceof OpenAiException ? $e->status : null;
+        if (in_array($status, [401, 403, 404], true) || ($e instanceof OpenAiException && $e->errorCode === 'insufficient_quota')
+            || preg_match('/sem créditos|sem chave|sem token|não está instalado|decifrar|desligada|token do Claude Code foi recusado|recusada pela OpenAI|ChatGPT não está conectado|conexão com o ChatGPT expirou|não está disponível (para esta chave|no Codex)|não aceita esta força|catálogo de modelos do Codex/iu', $message)) {
             return ['stop', ['ERROR', "A revisão foi interrompida por um erro de configuração: {$message}"]];
         }
         if (self::transient($e)) {
@@ -207,14 +241,17 @@ class ReviewAgent
 
     public static function transient(Throwable $e): bool
     {
-        if ($e instanceof APIConnectionException || $e instanceof RetryableException) {
+        if ($e instanceof APIConnectionException || $e instanceof RetryableException || OpenAiService::transient($e)) {
             return true;
+        }
+        if ($e instanceof OpenAiException) {
+            return false;
         }
         if ($e instanceof APIException) {
             return $e->status === null || in_array($e->status, [408, 409, 429], true) || $e->status >= 500;
         }
 
-        return (bool) preg_match('/Falha ao rodar o Claude Code|overloaded|sobrecarreg|timed? ?out|connection (reset|refused|closed)|temporarily/iu', $e->getMessage())
+        return (bool) preg_match('/Falha ao rodar o (Claude Code|Codex CLI)|overloaded|sobrecarreg|timed? ?out|connection (reset|refused|closed)|temporarily/iu', $e->getMessage())
             || ($e instanceof AnthropicException && (bool) preg_match('/stream|overloaded|api_error/i', $e->getMessage()));
     }
 
@@ -341,14 +378,14 @@ class ReviewAgent
     {
         $betas = ['context-management-2025-06-27'];
         $fallback = [];
-        if ($this->ai->supportsFallback()) {
+        if ($this->ai->supportsFallback($this->model())) {
             $betas[] = AnthropicService::FALLBACK_BETA;
             $fallback = ['fallbacks' => 'default'];
         }
         $params = [
             'maxTokens' => 64000,
             'messages' => $messages,
-            'model' => $this->ai->model(),
+            'model' => $this->model(),
             'system' => $this->systemPrompt(),
             'tools' => $this->apiTools(),
             'cacheControl' => ['type' => 'ephemeral'],
@@ -487,7 +524,7 @@ class ReviewAgent
         $out = $cli->session(
             $this->systemPrompt()."\n\nNesta sessão as ferramentas aparecem com o prefixo mcp__".ReviewMcpServer::NAME.'__ (por exemplo mcp__'.ReviewMcpServer::NAME.'__finish); não há outras.',
             $this->modulePrompt($carry),
-            $this->ai->model(),
+            $this->model(),
             $this->effort(),
             [ReviewMcpServer::NAME => ReviewMcpServer::config($this->review)],
             array_map(fn (array $t) => ReviewMcpServer::toolName($t['name']), $this->tools->definitions()),
@@ -526,9 +563,316 @@ class ReviewAgent
         return ['continue', 'a IA encerrou a sessão sem chamar finish'.($nudges ? " depois de {$nudges} pedido(s) para continuar" : '').($last !== '' ? '; última mensagem: '.mb_strimwidth($last, 0, 300, '…') : '')];
     }
 
+    protected static function codexToolAbort(string $kind): string
+    {
+        return 'O Codex CLI usou uma ferramenta interna ('.$kind.') que a revisão não permite. A revisão foi interrompida por segurança; confira a versão do Codex CLI e as ferramentas desligadas em CodexCli::DISABLED_FEATURES.';
+    }
+
     protected function nudge(): string
     {
         return 'Continue a revisão. Ela só termina quando '.$this->target->noun().' estiver '.$this->target->integro().', pela ferramenta mcp__'.ReviewMcpServer::NAME.'__finish.';
+    }
+
+    /**
+     * Uma sessão pela API da OpenAI (Responses API). A conversa não fica guardada na OpenAI (store = false): os itens de
+     * saída, com o raciocínio cifrado, voltam a cada chamada. Mesmas regras do laço da Anthropic; quando a entrada passa
+     * de OPENAI_CONTEXT_TRIGGER, os resultados antigos das ferramentas saem da conversa (os de finish ficam).
+     *
+     * @return array{0: string, 1: mixed}
+     */
+    protected function openAiLoop(?string $carry): array
+    {
+        $input = [['role' => 'user', 'content' => $this->modulePrompt($carry)]];
+        $nudges = 0;
+        $context = 0;
+        for ($turn = 1; $turn <= self::maxTurns(); $turn++) {
+            if ($this->cancelled()) {
+                return ['stop', ['CANCELED', self::CANCELED]];
+            }
+            if ($this->expired()) {
+                return ['stop', ['NAO_INTEGRO', $this->outOfTime()]];
+            }
+            if ($context > self::OPENAI_CONTEXT_TRIGGER) {
+                $input = self::trimToolOutputs($input, self::OPENAI_KEEP_TOOL_RESULTS);
+            }
+
+            $response = $this->callOpenAiPatiently($input);
+            $this->tools->usage['turns']++;
+            foreach (['input', 'output', 'cacheRead', 'cacheWrite'] as $k) {
+                $this->tools->usage[$k] += $response['usage'][$k] ?? 0;
+            }
+            $context = (int) ($response['usage']['input'] ?? 0) + (int) ($response['usage']['cacheRead'] ?? 0);
+            if (trim($response['text']) !== '') {
+                $this->tools->log('IA: '.mb_strimwidth(trim($response['text']), 0, 600, '…'));
+            }
+            array_push($input, ...$response['content']);
+
+            if ($response['stop'] === 'refusal') {
+                return ['continue', 'o modelo recusou continuar nesta sessão'];
+            }
+            if (! $response['tools']) {
+                if (++$nudges > self::MAX_NUDGES) {
+                    return ['continue', 'a IA parou sem chamar finish mesmo depois de '.self::MAX_NUDGES.' pedidos para continuar'];
+                }
+                $this->tools->log('A IA parou sem chamar finish: pedido para continuar ('.$nudges.'/'.self::MAX_NUDGES.').');
+                $input[] = ['role' => 'user', 'content' => $response['stop'] === 'max_tokens'
+                    ? 'Sua resposta foi cortada pelo limite de tamanho. Continue, em passos menores (edite arquivos grandes com edit_file).'
+                    : 'Continue a revisão. Ela só termina quando '.$this->target->noun().' estiver '.$this->target->integro().', pela ferramenta finish.'];
+
+                continue;
+            }
+
+            $done = false;
+            foreach ($response['tools'] as $call) {
+                [$content, , $finished] = $this->tools->dispatch($call['name'], $call['input'], $response['stop'] === 'max_tokens');
+                $input[] = ['type' => 'function_call_output', 'call_id' => $call['id'], 'output' => $content];
+                $done = $done || $finished;
+            }
+            if ($done) {
+                return ['done', null];
+            }
+            $this->tools->heartbeat();
+        }
+
+        return ['continue', 'limite de '.self::maxTurns().' passos da sessão'];
+    }
+
+    /**
+     * Chamada à OpenAI com novas tentativas, na mesma conversa, em falhas passageiras (pausas crescentes).
+     *
+     * @param  list<array<string, mixed>>  $input
+     * @return array{content: list<array<string, mixed>>, stop: string, tools: list<array{id: string, name: string, input: mixed}>, text: string, usage: array<string, int>}
+     */
+    protected function callOpenAiPatiently(array $input): array
+    {
+        for ($attempt = 1; ; $attempt++) {
+            try {
+                return $this->callOpenAi($input);
+            } catch (Throwable $e) {
+                if (! self::transient($e) || $attempt >= self::API_ATTEMPTS || $this->cancelled() || $this->expired()) {
+                    throw $e;
+                }
+                $pause = self::backoff($attempt);
+                $this->tools->log('API da OpenAI: '.$this->openai->explainApiError($e).' Nova tentativa em '.self::duration($pause)." ({$attempt}/".(self::API_ATTEMPTS - 1).').');
+                $this->pause($pause);
+            }
+        }
+    }
+
+    /**
+     * Uma chamada à Responses API (streaming, com o sinal de vida durante respostas longas).
+     *
+     * @param  list<array<string, mixed>>  $input
+     * @return array{content: list<array<string, mixed>>, stop: string, tools: list<array{id: string, name: string, input: mixed}>, text: string, usage: array<string, int>}
+     */
+    protected function callOpenAi(array $input): array
+    {
+        $beat = time();
+        $response = $this->openai->responses($this->openAiParams($input), 900, function () use (&$beat) {
+            if (time() - $beat >= 30) {
+                $beat = time();
+                $this->tools->heartbeat();
+            }
+        });
+
+        return OpenAiService::parse($response);
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $input
+     * @return array<string, mixed>
+     */
+    public function openAiParams(array $input): array
+    {
+        return [
+            'model' => $this->model(),
+            'instructions' => $this->systemPrompt(),
+            'input' => $input,
+            'tools' => $this->openAiTools(),
+            'reasoning' => ['effort' => $this->effort()],
+            'max_output_tokens' => 64000,
+            'store' => false,
+            'include' => ['reasoning.encrypted_content'],
+            'parallel_tool_calls' => true,
+            'prompt_cache_key' => 'orvya-review-'.$this->review->getKey(),
+        ];
+    }
+
+    /** @return list<array<string, mixed>> */
+    protected function openAiTools(): array
+    {
+        return array_map(fn (array $t) => [
+            'type' => 'function',
+            'name' => $t['name'],
+            'description' => $t['description'],
+            'parameters' => OpenAiService::strictSchema($t['schema']),
+            'strict' => true,
+        ], $this->tools->definitions());
+    }
+
+    /**
+     * Conversa enxuta: o resultado das ferramentas mais antigas vira um aviso curto (as chamadas ficam, os pares
+     * continuam válidos). Os últimos $keep e os de finish (as falhas da validação final) ficam inteiros.
+     *
+     * @param  list<array<string, mixed>>  $input
+     * @return list<array<string, mixed>>
+     */
+    public static function trimToolOutputs(array $input, int $keep): array
+    {
+        $names = [];
+        foreach ($input as $item) {
+            if (($item['type'] ?? null) === 'function_call') {
+                $names[(string) ($item['call_id'] ?? '')] = (string) ($item['name'] ?? '');
+            }
+        }
+        $outputs = array_keys(array_filter($input, static fn ($i) => ($i['type'] ?? null) === 'function_call_output' && ($names[(string) ($i['call_id'] ?? '')] ?? '') !== 'finish'));
+        foreach (array_slice($outputs, 0, max(0, count($outputs) - $keep)) as $i) {
+            $input[$i]['output'] = self::TRIMMED_RESULT;
+        }
+
+        return $input;
+    }
+
+    /**
+     * Codex CLI: uma sessão com as ferramentas do servidor MCP da revisão, com a assinatura do ChatGPT. Cada pedido
+     * para continuar é um novo turno na mesma conversa (`codex exec resume`).
+     *
+     * @return array{0: string, 1: mixed}
+     */
+    protected function runCodex(?string $carry): array
+    {
+        $cli = $this->openai->cli();
+        /** @var array{0: string, 1: string}|null $abort [status, resumo] */
+        $abort = null;
+        $finishedAt = null;
+        $lastBeat = time();
+        $nudges = 0;
+        $steps = 0;
+        $connected = false;
+        // Uso das sessões anteriores: esta soma em cima.
+        $base = (array) $this->tools->usage;
+        $turns = [];
+
+        $onEvent = function (array $e) use (&$abort, &$steps, &$connected, &$turns, $base) {
+            $type = $e['type'] ?? null;
+            $item = is_array($e['item'] ?? null) ? $e['item'] : [];
+            if ($type === 'item.started' && ($item['type'] ?? null) === 'command_execution') {
+                // Comando não existe nesta sessão (shell_tool e unified_exec desligados): se aparecer, a revisão para já.
+                $abort = ['ERROR', self::codexToolAbort('command_execution')];
+            } elseif ($type === 'item.started' && ($item['type'] ?? null) === 'mcp_tool_call' && ! $connected) {
+                $connected = true;
+                $this->tools->log('Codex CLI conectado às ferramentas da revisão.');
+            } elseif ($type === 'item.completed') {
+                $kind = $item['type'] ?? null;
+                if ($kind === 'mcp_tool_call' || $kind === 'agent_message') {
+                    $steps++;
+                }
+                if ($kind === 'agent_message' && trim((string) ($item['text'] ?? '')) !== '') {
+                    $this->tools->log('IA: '.mb_strimwidth(trim((string) $item['text']), 0, 600, '…'));
+                } elseif ($kind === 'mcp_tool_call' && ($item['server'] ?? null) !== ReviewMcpServer::NAME) {
+                    $abort = ['ERROR', 'O Codex CLI chamou uma ferramenta fora da revisão ('.mb_strimwidth((string) ($item['server'] ?? '?').'/'.(string) ($item['tool'] ?? '?'), 0, 80, '…').'). A revisão foi interrompida por segurança.'];
+                } elseif (in_array($kind, ['command_execution', 'file_change', 'web_search'], true)) {
+                    // Recusada pelo sandbox somente leitura, não tem efeito; aplicada, a revisão para.
+                    if (($item['status'] ?? null) === 'completed' && $kind !== 'web_search') {
+                        $abort = ['ERROR', self::codexToolAbort($kind)];
+                    } else {
+                        $this->tools->log("Codex CLI: ferramenta interna ({$kind}) recusada; a revisão só aceita as ferramentas dela.");
+                    }
+                }
+            } elseif ($type === 'turn.completed') {
+                $turns[] = CodexCli::usage((array) ($e['usage'] ?? []));
+                $sum = ['input' => 0, 'output' => 0, 'cacheRead' => 0, 'cacheWrite' => 0, 'turns' => 0];
+                foreach ($turns as $u) {
+                    foreach (['input', 'output', 'cacheRead', 'cacheWrite'] as $k) {
+                        $sum[$k] += $u[$k];
+                    }
+                }
+                $this->tools->usage = self::addUsage($base, ['turns' => $steps] + $sum);
+            } elseif ($type === 'error') {
+                $this->tools->log('Codex CLI: '.mb_strimwidth(trim((string) ($e['message'] ?? '')), 0, 300, '…'));
+            }
+        };
+
+        $onResult = function (array $result) use (&$abort, &$nudges, &$steps): ?string {
+            if ($abort || ($result['type'] ?? null) === 'turn.failed' || $this->finished()) {
+                return null;
+            }
+            if ($nudges >= self::MAX_NUDGES || $steps >= self::maxTurns()) {
+                return null;
+            }
+            $nudges++;
+            $this->tools->log('A IA parou sem chamar finish: pedido para continuar ('.$nudges.'/'.self::MAX_NUDGES.').');
+
+            return 'Continue a revisão. Ela só termina quando '.$this->target->noun().' estiver '.$this->target->integro().', pela ferramenta finish do servidor '.ReviewMcpServer::NAME.'.';
+        };
+
+        $tick = function () use (&$abort, &$finishedAt, &$lastBeat, &$steps): ?string {
+            if ($abort) {
+                return $abort[1];
+            }
+            $state = ModuleReview::admin()->whereKey($this->review->getKey())->first(['id', 'cancelRequested', 'finishedAt']);
+            if ($state?->finishedAt) {
+                $finishedAt ??= time();
+
+                return time() - $finishedAt > self::CLI_GRACE_SECONDS ? 'concluída' : null;
+            }
+            if ($state?->cancelRequested) {
+                $abort = ['CANCELED', self::CANCELED];
+
+                return $abort[1];
+            }
+            if ($this->expired()) {
+                $abort = ['NAO_INTEGRO', $this->outOfTime()];
+
+                return $abort[1];
+            }
+            if ($steps >= self::maxTurns() + 5) {
+                return 'limite de passos';
+            }
+            if (time() - $lastBeat >= 30) {
+                $lastBeat = time();
+                $this->tools->heartbeat();
+            }
+
+            return null;
+        };
+
+        $out = $cli->session(
+            $this->systemPrompt()."\n\nNesta sessão as ferramentas da revisão vêm do servidor MCP ".ReviewMcpServer::NAME.' (no namespace mcp__'.str_replace('-', '_', ReviewMcpServer::NAME).': list_files, read_file, search, edit_file, run_check, finish e as demais). Use só elas: não há terminal, apply_patch nem outras ferramentas de arquivo.',
+            $this->modulePrompt($carry),
+            $this->model(),
+            $this->effort(),
+            [ReviewMcpServer::NAME => ReviewMcpServer::config($this->review) + ['env_vars' => CodexCli::forwardedEnv()]],
+            self::maxMinutes() * 60,
+            $onEvent,
+            $tick,
+            $onResult,
+        );
+
+        // O servidor MCP gravou edições e talvez a conclusão: relê antes de completar.
+        $this->workspace->reload();
+        $this->review->refresh();
+        ModuleReview::admin()->whereKey($this->review->getKey())->update(['usage' => json_encode($this->tools->usage)]);
+        if ($this->review->finishedAt) {
+            return ['done', null];
+        }
+        if ($abort) {
+            return ['stop', $abort];
+        }
+        if ($out['stopped'] === 'limite de passos' || $steps >= self::maxTurns()) {
+            return ['continue', 'limite de '.self::maxTurns().' passos da sessão'];
+        }
+        $result = (array) $out['result'];
+        if (($result['type'] ?? null) === 'turn.failed') {
+            $why = $cli->explain($result, $out['stderr']);
+            if ($why === CodexCli::EXPIRED || str_contains($why, 'não está disponível no Codex') || str_contains($why, 'não aceita esta força') || str_contains($why, 'MCP')) {
+                return ['stop', ['ERROR', "A revisão foi interrompida por um erro de configuração: {$why}"]];
+            }
+
+            return [$why === CodexCli::USAGE_LIMIT ? 'wait' : 'retry', $why];
+        }
+
+        return ['continue', 'a IA encerrou a sessão sem chamar finish'.($nudges ? " depois de {$nudges} pedido(s) para continuar" : '')];
     }
 
     /**
@@ -606,9 +950,33 @@ class ReviewAgent
         return $effort;
     }
 
+    /** A IA da revisão (o "mode" gravado nela); revisões antigas sem ele seguem o modo da integração Anthropic. */
+    public function provider(): string
+    {
+        $mode = isset($this->review) ? $this->review->mode : null;
+
+        return AiProviders::exists($mode) ? (string) $mode : $this->ai->mode();
+    }
+
+    /** O modelo escolhido para a revisão, desde que seja da IA dela (senão, o sugerido). */
+    public function model(): string
+    {
+        $provider = $this->provider();
+        $model = isset($this->review) ? (string) $this->review->model : '';
+
+        return isset(AiProviders::models($provider)[$model]) ? $model : (AiProviders::usesOpenAi($provider) ? OpenAiService::DEFAULT_MODEL : $this->ai->model());
+    }
+
+    /** A força escolhida para a revisão, desde que o modelo aceite (senão, a da integração, no mínimo alta). */
     public function effort(): string
     {
-        return self::effectiveEffort($this->ai);
+        $provider = $this->provider();
+        $effort = isset($this->review) ? (string) $this->review->effort : '';
+        if (AiProviders::accepts($provider, $this->model(), $effort)) {
+            return $effort;
+        }
+
+        return AiProviders::usesOpenAi($provider) ? OpenAiService::DEFAULT_EFFORT : self::effectiveEffort($this->ai);
     }
 
     public function systemPrompt(): string

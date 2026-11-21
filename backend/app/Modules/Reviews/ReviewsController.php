@@ -29,7 +29,9 @@ class ReviewsController extends Controller
     #[RequirePlatform('platform.ops.write')]
     public function start()
     {
-        return $this->reviews->start($this->body(Schemas::startReview())['key']);
+        $input = $this->body(Schemas::startReview());
+
+        return $this->reviews->start($input['key'], $input['provider'] ?? null, $input['model'] ?? null, $input['effort'] ?? null);
     }
 
     #[RequirePlatform('platform.ops.read')]

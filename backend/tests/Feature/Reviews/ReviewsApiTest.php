@@ -7,6 +7,7 @@ use App\Core\Support\Crypto;
 use App\Models\AuditLog;
 use App\Models\ModuleReview;
 use App\Modules\Reviews\Ai\AnthropicService;
+use App\Modules\Reviews\Ai\OpenAiService;
 use App\Modules\Reviews\Review\ModuleReviewService;
 use App\Modules\Reviews\Tasks\ExecutorStatus;
 use Illuminate\Database\QueryException;
@@ -28,6 +29,7 @@ class ReviewsApiTest extends TestCase
     {
         Cache::forget(ExecutorStatus::KEY);
         app(SettingsService::class)->remove(AnthropicService::SETTING);
+        app(SettingsService::class)->remove(OpenAiService::SETTING);
         ModuleReview::admin()->whereIn('status', ['QUEUED', 'RUNNING'])->update(['status' => 'ERROR', 'finishedAt' => now()]);
         parent::tearDown();
     }
@@ -100,6 +102,49 @@ class ReviewsApiTest extends TestCase
         $list = $sa['client']->get('/superadmin/reviews?target=processos');
         $this->assertSame(200, $list->status());
         $this->assertGreaterThanOrEqual(2, $list->json('total'));
+    }
+
+    public function test_modal_escolhe_a_ia_o_modelo_e_a_forca_e_a_revisao_guarda_a_escolha(): void
+    {
+        // Sem o intervalo mínimo: outros cenários podem ter acabado de revisar os mesmos alvos.
+        config(['reviews.cooldown_minutes' => 0]);
+        $sa = $this->createSuperAdmin();
+        $catalog = $sa['client']->get('/superadmin/reviews/catalog');
+        $providers = collect($catalog->json('providers'))->keyBy('id');
+        $this->assertSame(['openai', 'codex', 'api', 'claude_code'], $providers->keys()->all(), 'na ordem do modal: ChatGPT, Codex CLI, Anthropic e Claude Code');
+        $this->assertSame([false, false, true, false], $providers->pluck('available')->values()->all());
+        $this->assertStringContainsString('Integrações › OpenAI', $providers['openai']['reason']);
+        $this->assertStringContainsString('Conecte a assinatura do ChatGPT', $providers['codex']['reason']);
+        $this->assertSame('api', $catalog->json('defaultProvider'));
+        $this->assertSame(['claude-opus-5-5', 'high'], [$providers['api']['defaultModel'], $providers['api']['defaultEffort']]);
+        $this->assertSame(['low', 'medium', 'high', 'xhigh', 'max'], array_column($catalog->json('efforts'), 'id'));
+
+        // A IA escolhida precisa estar pronta; o modelo, ser dela; a força, aceita pelo modelo.
+        $unavailable = $sa['client']->post('/superadmin/reviews', ['key' => 'processos', 'provider' => 'openai', 'model' => 'gpt-6.2-sol', 'effort' => 'high']);
+        $this->assertSame([422, 'REVIEW_PROVIDER_UNAVAILABLE'], [$unavailable->status(), $unavailable->json('error.code')]);
+        $this->assertStringStartsWith('ChatGPT: ', $unavailable->json('error.message'));
+        $this->assertSame('model', $sa['client']->post('/superadmin/reviews', ['key' => 'processos', 'provider' => 'api', 'model' => 'gpt-6.2-sol', 'effort' => 'high'])->json('error.details.fieldErrors.0.path'));
+        $this->assertSame(422, $sa['client']->post('/superadmin/reviews', ['key' => 'processos', 'provider' => 'api', 'model' => 'claude-opus-5-5', 'effort' => 'turbo'])->status());
+
+        // Com a OpenAI ligada e a chave salva, o ChatGPT fica pronto e a revisão guarda a escolha.
+        app(SettingsService::class)->set(OpenAiService::SETTING, ['enabled' => true, 'apiKeyEnc' => Crypto::encrypt('sk-proj-teste-'.self::uid().'-0123456789'), 'apiKeyLast4' => '6789']);
+        $this->assertTrue(collect($sa['client']->get('/superadmin/reviews/catalog')->json('providers'))->firstWhere('id', 'openai')['available']);
+        $start = $sa['client']->post('/superadmin/reviews', ['key' => 'processos', 'provider' => 'openai', 'model' => 'gpt-6.2-astra', 'effort' => 'xhigh']);
+        $this->assertSame(201, $start->status(), $start->getContent());
+        $this->assertSame(['openai', 'gpt-6.2-astra', 'xhigh', 'ChatGPT (API da OpenAI)'], [$start->json('mode'), $start->json('model'), $start->json('effort'), $start->json('modeLabel')]);
+        $this->assertStringContainsString('com ChatGPT (API da OpenAI), gpt-6.2-astra e força muito alto', (string) ModuleReview::admin()->find($start->json('id'))->log);
+        $this->assertSame('openai', AuditLog::admin()->where('action', 'review.start')->where('entityId', $start->json('id'))->firstOrFail()->after['mode']);
+        $this->assertSame('CANCELED', $sa['client']->post("/superadmin/reviews/{$start->json('id')}/cancel")->json('status'));
+        // A última IA usada vem marcada na próxima vez.
+        $this->assertSame('openai', $sa['client']->get('/superadmin/reviews/catalog')->json('defaultProvider'));
+
+        // Codex CLI: com o ChatGPT conectado e o Codex no executor.
+        app(OpenAiService::class)->saveCodexAuth(OpenAiIntegrationApiTest::auth(), null);
+        $this->assertStringContainsString('não tem o Codex CLI instalado', collect($sa['client']->get('/superadmin/reviews/catalog')->json('providers'))->firstWhere('id', 'codex')['reason']);
+        Cache::put(ExecutorStatus::KEY, ['claudeCli' => null, 'codexCli' => 'codex-cli 0.171.0', 'workspace' => ['isRepo' => true, 'branch' => 'main', 'problem' => null], 'checks' => ['available' => true, 'checkedAt' => now()->toIso8601String()], 'at' => now()->toIso8601String()], 60);
+        $codex = $sa['client']->post('/superadmin/reviews', ['key' => 'financeiro', 'provider' => 'codex', 'model' => 'gpt-6-luna', 'effort' => 'max']);
+        $this->assertSame(201, $codex->status(), $codex->getContent());
+        $this->assertSame(['codex', 'gpt-6-luna', 'max'], [$codex->json('mode'), $codex->json('model'), $codex->json('effort')]);
     }
 
     public function test_pre_requisitos_bloqueiam_e_revisao_sem_sinal_vira_erro(): void

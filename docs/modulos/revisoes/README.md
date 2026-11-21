@@ -14,14 +14,23 @@ cópias apagadas), sem mudar regras de negócio, contratos da API nem o backend.
 
 Este arquivo, o módulo `backend/app/Modules/Reviews/`, `backend/config/reviews.php` e os testes em
 `backend/tests/Feature/Reviews/` são **somente leitura** para as revisões. As telas de revisão
-(`frontend/apps/web/src/modules/superadmin/pages/reviews/`), Anthropic e GitHub seguem as regras das demais telas: não
-executam nem validam revisões e precisam acompanhar o design system e as verificações (desde 14/11/2026).
+(`frontend/apps/web/src/modules/superadmin/pages/reviews/`), Anthropic, OpenAI e GitHub seguem as regras das demais
+telas: não executam nem validam revisões e precisam acompanhar o design system e as verificações (desde 14/11/2026).
+
+**A IA de cada revisão é escolhida no modal "Revisar"** (desde 21/11/2026, `AiProviders`): **ChatGPT** (API da OpenAI,
+pela chave de API), **Codex CLI** (assinatura do ChatGPT, conectada pelo código de dispositivo), **Anthropic** (API, pela
+chave de API) ou **Claude Code** (assinatura Claude), com o **modelo** e a **força do raciocínio** (baixa, média, alta,
+muito alta ou máxima, conforme o modelo). A IA que não está pronta aparece desligada no modal, com o que falta e o link
+para a integração; a pré-selecionada é a da última revisão, se pronta. A escolha fica gravada na revisão (`mode`,
+`model`, `effort`) e vale também nas retomadas; o histórico e o relatório mostram a IA usada.
 
 ## Como funciona
 
-1. Um Super Admin com acesso à área Operação escolhe o alvo e confirma (Revisões por IA › Alvos, área própria do
-   menu, com os alvos divididos em design system, módulos e integrações e filtros de situação e de tipo).
-   A API (`POST /superadmin/reviews`) confere os pré-requisitos, o intervalo mínimo do alvo e põe a revisão na fila.
+1. Um Super Admin com acesso à área Operação escolhe o alvo, a IA, o modelo e a força e confirma (Revisões por IA ›
+   Alvos, área própria do menu, com os alvos divididos em design system, módulos e integrações e filtros de situação e
+   de tipo). A API (`POST /superadmin/reviews`, com `provider`, `model` e `effort`; sem eles, vale a integração
+   Anthropic, como antes) confere os pré-requisitos, se a IA escolhida está pronta, se o modelo é dela e aceita a
+   força, o intervalo mínimo do alvo e põe a revisão na fila.
    **Uma revisão por vez:** o índice único parcial `ModuleReview_single_active_key` recusa uma segunda revisão na fila
    ou em andamento, mesmo com pedidos simultâneos (409).
 2. O executor (`php artisan orvya:reviews-worker`, serviço `reviewer` do Compose, perfil `review`) reserva a revisão
@@ -33,10 +42,29 @@ executam nem validam revisões e precisam acompanhar o design system e as verifi
    do repositório revisado.
 3. A IA trabalha só com as ferramentas da revisão (`ReviewTools`): listar, ler, buscar e editar arquivos, ver o diff
    da própria revisão, rodar uma verificação por nome, corrigir o estilo do backend (`fix_style`, o Pint) e concluir
-   (`finish`). **Não há terminal, comando livre nem git de escrita.** No modo API o laço é próprio
-   (`ReviewAgent::loop`); no modo Claude Code o CLI roda com `--tools ""`, `--strict-mcp-config` e `--allowedTools`
-   restrito às ferramentas do servidor MCP da revisão (`php artisan orvya:review-mcp <id>`), com configuração isolada e
-   sem `CLAUDE.md`.
+   (`finish`). **Não há terminal, comando livre nem git de escrita.** Pelas chaves de API o laço é próprio: na
+   Anthropic, `ReviewAgent::loop` (API de mensagens); no ChatGPT, `ReviewAgent::openAiLoop` (Responses API, com
+   `store: false` e o raciocínio cifrado reenviado a cada chamada; acima de 160 mil tokens de entrada, os resultados
+   antigos das ferramentas saem da conversa, menos os do `finish`). No modo Claude Code o CLI roda com `--tools ""`,
+   `--strict-mcp-config` e `--allowedTools` restrito às ferramentas do servidor MCP da revisão
+   (`php artisan orvya:review-mcp <id>`), com configuração isolada e sem `CLAUDE.md`. No Codex CLI (`CodexCli`) cada
+   turno é um `codex exec --json` em pasta vazia, com `CODEX_HOME` próprio, sandbox somente leitura,
+   `approval_policy = "never"`, `web_search = "disabled"`, as instruções da revisão no lugar das do Codex
+   (`model_instructions_file`), os recursos internos desligados (terminal, código, imagem, apps e plugins, navegador
+   e computador, subagentes, memórias, metas e ganchos, em `CodexCli::DISABLED_FEATURES`) e o catálogo de modelos do
+   próprio Codex ajustado (`model_catalog_json`, refeito por dia a partir do `codex debug models`): os GPT-6 vêm com
+   `tool_mode = "code_mode_only"` (só uma ferramenta de código, que depende de outro executável), terminal
+   `unified_exec`, `apply_patch` e a busca de ferramentas, que esconderia as do servidor MCP; o catálogo ajustado tira
+   tudo isso. O único servidor MCP é o da revisão, com as variáveis do executor repassadas por `env_vars` (menos as
+   chaves de IA e do GitHub; o Codex só passa, além delas, `HOME` e `PATH`), as ferramentas aprovadas por ele
+   (`default_tools_approval_mode = "approve"`) e a saída de cada ferramenta até 50 mil tokens
+   (`tool_output_token_limit`). O pedido para continuar vai na mesma conversa (`codex exec resume <id> -`). Se o
+   Codex usar um comando ou aplicar um arquivo por conta própria, a revisão para como erro, por segurança.
+   **Conferido em 21/11/2026 com o Codex 0.171.0**, num contêiner da imagem do executor sem rede, contra um servidor
+   falso da Responses API e um servidor MCP falso: nos quatro modelos, o modelo recebe só a listagem de recursos MCP e
+   o namespace `mcp__orvya_review` (as ferramentas da revisão); a chamada roda sem pedir aprovação; o servidor MCP
+   recebe só as variáveis repassadas; e a retomada leva a conversa inteira. Ao trocar a versão do Codex
+   (`CODEX_VERSION`), repita essa conferência: os recursos e o catálogo mudam entre as versões.
 4. A revisão termina como **Íntegro** somente quando `finish` encontra o registro de integridade alterado nesta
    revisão **e** todas as verificações obrigatórias aprovadas numa única cópia do código resultante. Antes de validar,
    o Pint ajusta o estilo do backend, inclusive em migrations existentes e arquivos somente leitura. Verificação que
@@ -54,7 +82,8 @@ executam nem validam revisões e precisam acompanhar o design system e as verifi
    de um alvo cuja última revisão não terminou íntegra começa pelo resumo e pelas falhas dela.
 6. Só o sistema encerra sem "íntegro": cancelamento (na fila, imediato; em andamento, no próximo passo, com a
    verificação em curso interrompida), prazo de 480 minutos para a revisão inteira, limite de sessões, 8 falhas
-   passageiras seguidas, erro de configuração (chave, token, créditos, Claude Code ausente) ou verificações
+   passageiras seguidas, erro de configuração (chave, token, créditos, ChatGPT desconectado ou com a conexão
+   expirada, modelo indisponível, Claude Code ou Codex CLI ausente) ou verificações
    indisponíveis (contêiner fora do ar por mais de 15 minutos, dependências diferentes das da imagem), que encerram como
    erro. Reinício, nova versão ou queda do processo do executor não encerram a revisão: ela volta para a fila e continua
    de onde parou, com o mesmo prazo (até 5 retomadas). Sem sinal de vida por 30 minutos e sem executor, vira erro.
@@ -113,13 +142,42 @@ qualquer commit.
 ## Integração Anthropic (Integrações › Anthropic)
 
 - Modos: **API** (chave de API, SDK oficial `anthropic-ai/sdk`) e **Claude Code** (token de `claude setup-token` da
-  assinatura do operador, só para as funções do próprio Super Admin).
+  assinatura do operador, só para as funções do próprio Super Admin). Os dois aparecem no modal "Revisar"
+  (Anthropic e Claude Code); o modo da integração vale para os textos da versão, os commits pela IA e as revisões
+  pedidas sem escolher a IA.
 - Modelos: Claude Opus 5.5 (padrão), Sonnet 5.5, Haiku 5.5 e Fable 5.2, cada um com os níveis de esforço aceitos; o
-  teste do modo API confere na Models API se o modelo aceita o esforço escolhido (sem consumir tokens). As revisões
-  usam no mínimo o esforço alto. O fallback padrão do servidor (`fallbacks: "default"`) não é usado no Haiku.
+  teste do modo API confere na Models API se o modelo aceita o esforço escolhido (sem consumir tokens). No modal, a
+  força sugerida é a alta (ou a da integração, se maior); sem escolha, as revisões usam no mínimo o esforço alto. O
+  fallback padrão do servidor (`fallbacks: "default"`) não é usado no Haiku.
 - Credenciais cifradas em `GlobalSetting` (`ai.anthropic`), mascaradas na tela; `ANTHROPIC_API_KEY` e
   `CLAUDE_CODE_OAUTH_TOKEN` no servidor têm prioridade. Ligar e desligar não apaga a configuração.
 - O uso de tokens de cada revisão (entrada, cache, saída e passos) fica no histórico.
+
+## Integração OpenAI (Integrações › OpenAI)
+
+Uma página com duas abas; a integração **nasce desligada** (`ai.openai`, `enabled = false`): o interruptor "Ativa no
+painel" liga as duas conexões, e desligar não apaga nada.
+
+- **Assinatura do ChatGPT (Codex CLI):** "Conectar com o ChatGPT" pede ao executor a tarefa `codex.login`, que roda
+  `codex login --device-auth` numa pasta temporária; o endereço (`https://auth.openai.com/codex/device`) e o código
+  aparecem na tela, que acompanha sozinha. A pessoa confirma no navegador, em qualquer aparelho (o login por código de
+  dispositivo precisa estar ativo nas configurações de segurança do ChatGPT ou, no workspace, liberado pelo
+  administrador); o código vale 15 minutos e o login pode ser cancelado. O `auth.json` resultante fica cifrado em
+  `ai.openai` (com o e-mail e o plano lidos do `id_token`, só para a tela) e é gravado no `CODEX_HOME` do executor só
+  na hora de rodar; os tokens que o Codex renova voltam cifrados para o painel. Desconectar apaga a conexão do Orvya
+  (o executor apaga a cópia na volta seguinte); para revogar na OpenAI, encerre a sessão do Codex no ChatGPT. Teste:
+  tarefa `codex.test`, uma resposta curta do GPT-6.2 Sol. Uso do próprio Super Admin: só as revisões; o assistente do
+  Atendimento nunca usa a assinatura. Sem as revisões ligadas (produção), a aba só avisa.
+- **Chave de API:** chave de projeto (`sk-proj-…`), cifrada e mascarada; recusa chave da Anthropic e de administrador.
+  `OPENAI_API_KEY` no servidor tem prioridade. Teste pela Models API (`GET /v1/models/gpt-6.2-sol`), sem consumir
+  tokens. Serve às revisões com o ChatGPT e ao assistente do Atendimento (chat e WhatsApp), quando a OpenAI é o
+  provedor dele.
+- Modelos (conferidos em 21/11/2026 nas páginas de modelos da API e do Codex, `OpenAiService::MODELS`): GPT-6.2 Sol
+  (recomendado), GPT-6.2 Astra (mais capaz), GPT-6.1 Terra e GPT-6 Luna, com força baixa, média, alta, muito alta e
+  máxima (`low` a `max`; o "sem raciocínio" do Terra e do Luna fica de fora).
+- Rotas: `GET /superadmin/integrations/openai`, `PUT|DELETE …/openai/api-key`, `PUT …/openai/enabled`,
+  `POST …/openai/test` (`connection`: `api` ou `codex`) e, com as revisões ligadas, `POST|DELETE …/openai/codex/login`
+  e `DELETE …/openai/codex`. Leitura com `platform.ops.read`; o resto, com `platform.ops.write`.
 
 ## GitHub (Integrações › GitHub e Revisões por IA › Repositório)
 
@@ -136,6 +194,8 @@ na área Operação e esperam a revisão em andamento terminar. Hooks e fsmonito
 docker compose --profile review up -d --build
 ```
 
-O executor precisa da raiz do repositório montada (`/workspace`); para usar o modo Claude Code, a imagem instala o
-Claude Code (`INSTALL_CLAUDE_CODE=1`, versão em `CLAUDE_CODE_VERSION`). Mudanças no mecanismo de revisão ou nas
-dependências só valem depois de reconstruir `reviewer` e `review-checks`.
+O executor precisa da raiz do repositório montada (`/workspace`); a imagem instala o Claude Code
+(`INSTALL_CLAUDE_CODE=1`, versão em `CLAUDE_CODE_VERSION`) e o Codex CLI (`INSTALL_CODEX=1`, versão fixada em
+`CODEX_VERSION`, hoje 0.171.0, o binário oficial das releases do `openai/codex`; caminho em `CODEX_BIN`). O painel mostra
+as versões das duas linhas de comando. Mudanças no mecanismo de revisão ou nas dependências só valem depois de
+reconstruir `reviewer` e `review-checks`.

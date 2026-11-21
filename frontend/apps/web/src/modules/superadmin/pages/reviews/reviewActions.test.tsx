@@ -86,6 +86,50 @@ describe('botão Revisar', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Revisar módulo · Financeiro' })).toBeNull());
   });
 
+  it('escolhe a IA, o modelo e a força no modal e mostra o que falta nas indisponíveis', async () => {
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ id: 'r10' });
+    const models = (ids: string[], efforts: string[]) => ids.map((id) => ({ id, label: id.toUpperCase(), efforts }));
+    const catalog: ReviewCatalog = {
+      ...CATALOG,
+      defaultProvider: 'codex',
+      efforts: [{ id: 'low', label: 'Baixo' }, { id: 'medium', label: 'Médio' }, { id: 'high', label: 'Alto (recomendado)' }, { id: 'xhigh', label: 'Muito alto' }, { id: 'max', label: 'Máximo' }],
+      providers: [
+        { id: 'openai', label: 'ChatGPT', description: 'API da OpenAI', integration: 'openai', available: false, reason: 'Informe a chave de API em Integrações › OpenAI (aba Chave de API).', models: models(['gpt-sol'], ['low', 'high']), defaultModel: 'gpt-sol', defaultEffort: 'high' },
+        { id: 'codex', label: 'Codex CLI', description: 'assinatura do ChatGPT', integration: 'openai', available: true, reason: null, models: [...models(['gpt-astra'], ['low', 'medium', 'high', 'xhigh', 'max']), ...models(['gpt-luna'], ['low', 'medium'])], defaultModel: 'gpt-astra', defaultEffort: 'high' },
+        { id: 'api', label: 'Anthropic', description: 'API da Anthropic', integration: 'anthropic', available: true, reason: null, models: models(['claude-opus'], ['high', 'max']), defaultModel: 'claude-opus', defaultEffort: 'max' },
+        { id: 'claude_code', label: 'Claude Code', description: 'assinatura Claude', integration: 'anthropic', available: false, reason: 'O executor de revisões não tem o Claude Code instalado.', models: models(['claude-opus'], ['high']), defaultModel: 'claude-opus', defaultEffort: 'high' },
+      ],
+    };
+    wrap(<StartReviewButton target={FINANCIAL} catalog={catalog} onStarted={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Revisar' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Revisar módulo · Financeiro' });
+    const radio = (name: RegExp) => within(dialog).getByRole('radio', { name });
+    const select = (name: string) => within(dialog).getByRole<HTMLSelectElement>('combobox', { name });
+    const options = (name: string) => within(select(name)).getAllByRole('option').map((o) => o.textContent);
+    // A sugerida vem marcada; as indisponíveis ficam desligadas, com o que falta e o caminho.
+    expect(radio(/^Codex CLI/).getAttribute('aria-checked')).toBe('true');
+    expect(radio(/^ChatGPT/).hasAttribute('disabled')).toBe(true);
+    expect(radio(/^Claude Code/).hasAttribute('disabled')).toBe(true);
+    const missing = within(dialog).getByRole('list', { name: 'IAs indisponíveis' });
+    expect(within(missing).getByText(/Informe a chave de API em Integrações › OpenAI/)).toBeTruthy();
+    expect(within(missing).getByText(/não tem o Claude Code instalado/)).toBeTruthy();
+    expect(within(missing).getAllByRole('link').map((l) => l.getAttribute('href'))).toEqual(['/superadmin/integrations/openai', '/superadmin/integrations/anthropic']);
+    expect(select('Modelo').value).toBe('gpt-astra');
+    expect(select('Força do raciocínio').value).toBe('high');
+    expect(options('Força do raciocínio')).toEqual(['Baixo', 'Médio', 'Alto (recomendado)', 'Muito alto', 'Máximo']);
+    fireEvent.change(select('Força do raciocínio'), { target: { value: 'max' } });
+    // O Luna não aceita "máximo": a força passa para a mais forte que ele aceita.
+    fireEvent.change(select('Modelo'), { target: { value: 'gpt-luna' } });
+    expect(options('Força do raciocínio')).toEqual(['Baixo', 'Médio']);
+    await waitFor(() => expect(select('Força do raciocínio').value).toBe('medium'));
+    // Trocar de IA traz o modelo e a força sugeridos por ela.
+    fireEvent.click(radio(/^Anthropic/));
+    await waitFor(() => expect(select('Modelo').value).toBe('claude-opus'));
+    expect(select('Força do raciocínio').value).toBe('max');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Iniciar revisão' }));
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/superadmin/reviews', { key: 'module.financial', provider: 'api', model: 'claude-opus', effort: 'max' }));
+  });
+
   it('não aparece para quem não pode pedir revisões', () => {
     auth.role = 'SUPPORT';
     wrap(<StartReviewButton target={FINANCIAL} catalog={CATALOG} onStarted={vi.fn()} />);
@@ -104,6 +148,7 @@ describe('pré-requisitos da revisão', () => {
     expect(screen.getByText('Revisão por IA indisponível')).toBeTruthy();
     expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Configure a chave da Anthropic.', 'Suba o executor de revisões.']);
     expect(screen.getByRole('link', { name: 'Integrações › Anthropic' }).getAttribute('href')).toBe('/superadmin/integrations/anthropic');
+    expect(screen.getByRole('link', { name: 'Integrações › OpenAI' }).getAttribute('href')).toBe('/superadmin/integrations/openai');
   });
 
   it('não aparece sem pendências nem enquanto o catálogo carrega', () => {

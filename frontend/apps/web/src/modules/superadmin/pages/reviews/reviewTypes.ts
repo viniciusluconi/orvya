@@ -50,11 +50,43 @@ export interface ReviewTarget {
   lastReview: { id: string; status: ReviewStatus; finishedAt: string | null; startedAt: string | null; availableAt: string | null } | null;
 }
 
+/** IA de uma revisão: ChatGPT (API da OpenAI), Codex CLI (assinatura do ChatGPT), Anthropic (API) ou Claude Code. */
+export type ReviewProviderId = 'openai' | 'codex' | 'api' | 'claude_code';
+
+/** Nome de cada IA no histórico e no relatório (o "mode" gravado na revisão). */
+export const REVIEW_MODE_LABEL: Record<string, string> = {
+  openai: 'ChatGPT (API da OpenAI)',
+  codex: 'Codex CLI (assinatura do ChatGPT)',
+  api: 'Anthropic (API)',
+  claude_code: 'Claude Code',
+};
+
+/** Opção do modal "Revisar": a situação da IA, os modelos com as forças aceitas e a sugestão. */
+export interface ReviewProvider {
+  id: ReviewProviderId;
+  label: string;
+  description: string;
+  /** Integração onde a IA é configurada (Integrações › OpenAI ou › Anthropic). */
+  integration: 'openai' | 'anthropic';
+  available: boolean;
+  /** O que falta para usar esta IA (null quando está pronta). */
+  reason: string | null;
+  models: { id: string; label: string; efforts: string[] }[];
+  defaultModel: string;
+  defaultEffort: string;
+}
+
 export interface ReviewCatalog {
   targets: ReviewTarget[];
   blockers: string[];
   running: { id: string; key: string; status: ReviewStatus } | null;
   settings: { mode: string; model: string; modelLabel: string; effort: string };
+  /** IAs do modal "Revisar", na ordem: ChatGPT, Codex CLI, Anthropic e Claude Code. */
+  providers?: ReviewProvider[];
+  /** A pré-selecionada: a da última revisão, se pronta, ou a primeira pronta. */
+  defaultProvider?: ReviewProviderId | null;
+  /** Nomes dos níveis de força do raciocínio. */
+  efforts?: { id: string; label: string }[];
 }
 
 export interface ReviewUsage { input: number; output: number; cacheRead: number; cacheWrite: number; turns: number }
@@ -70,6 +102,8 @@ export interface ReviewRow {
   model: string | null;
   effort: string | null;
   mode: string | null;
+  /** Nome da IA da revisão (ChatGPT, Codex CLI, Anthropic ou Claude Code). */
+  modeLabel?: string | null;
   queuedAt: string;
   startedAt: string | null;
   finishedAt: string | null;

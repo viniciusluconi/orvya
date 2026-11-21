@@ -8,7 +8,7 @@ import { api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { ErrorCard, useSaPerms } from '../../ui';
 import { reviewsPath } from '../../paths';
-import { isReviewActive, REVIEW_KIND_TEXT, REVIEW_STATUS_LABEL, REVIEW_STATUS_TONE, type ReviewDetail } from './reviewTypes';
+import { isReviewActive, REVIEW_KIND_TEXT, REVIEW_MODE_LABEL, REVIEW_STATUS_LABEL, REVIEW_STATUS_TONE, type ReviewDetail } from './reviewTypes';
 
 const SEVERITY: Record<string, ['danger' | 'warning' | 'neutral', string]> = { alta: ['danger', 'Alta'], media: ['warning', 'Média'], baixa: ['neutral', 'Baixa'] };
 const number = (value: number) => value.toLocaleString('pt-BR');
@@ -25,7 +25,7 @@ function parseLog(log: string) {
       : text.startsWith('→') ? 'tool'
         : /^\s*✓/.test(text) ? 'ok'
           : /^\s*✗/.test(text) ? 'fail'
-            : /recusada|nova tentativa|nova sessão|^Retomada|voltou para a fila|infraestrutura|^API:|^Claude Code: |^A IA parou|interrompida|tempo máximo/i.test(text) ? 'warn' : 'info';
+            : /recusada|nova tentativa|nova sessão|^Retomada|voltou para a fila|infraestrutura|^API:|^API da OpenAI:|^Claude Code: |^Codex CLI: |^A IA parou|interrompida|tempo máximo/i.test(text) ? 'warn' : 'info';
     entries.push({ time: match ? match[1] : null, text, kind });
   }
   return entries;
@@ -123,7 +123,7 @@ export function ReviewDrawer({ reviewId, onClose }: { reviewId: string | null; o
             <dt className="text-muted-foreground">Pedida</dt><dd className="m-0">{dateTime(r.queuedAt)}{r.requestedBy ? ` por ${r.requestedBy.name}` : ''}</dd>
             {r.startedAt && <><dt className="text-muted-foreground">Iniciada</dt><dd className="m-0">{dateTime(r.startedAt)}</dd></>}
             {r.finishedAt && <><dt className="text-muted-foreground">Concluída</dt><dd className="m-0">{dateTime(r.finishedAt)}</dd></>}
-            <dt className="text-muted-foreground">Modelo</dt><dd className="m-0 font-mono text-xs">{r.model ?? '—'}{r.effort ? ` · esforço ${r.effort}` : ''}{r.mode ? ` · ${r.mode === 'claude_code' ? 'Claude Code' : 'API'}` : ''}</dd>
+            <dt className="text-muted-foreground">Modelo</dt><dd className="m-0 font-mono text-xs">{r.model ?? '—'}{r.effort ? ` · esforço ${r.effort}` : ''}{r.mode ? ` · ${r.modeLabel ?? REVIEW_MODE_LABEL[r.mode] ?? r.mode}` : ''}</dd>
             {usage && <><dt className="text-muted-foreground">Uso</dt><dd className="m-0">{number(usage.turns)} passos · {number(usage.input + usage.cacheRead + usage.cacheWrite)} tokens de entrada ({number(usage.cacheRead)} do cache) · {number(usage.output)} de saída</dd></>}
             <dt className="text-muted-foreground">Registro de integridade</dt><dd className="m-0 font-mono text-xs">{r.docPath}</dd>
           </dl>
