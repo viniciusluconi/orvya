@@ -13,5 +13,6 @@ export {
   MessagesSquare as MessagesSquareIcon,
   Merge as GithubIcon,
   Sparkles,
+  TerminalIcon,
   Wallet as WalletIcon,
 } from '@orvya/ui/icons';

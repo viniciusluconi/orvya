@@ -12,6 +12,7 @@ import { copyActive, useIntegrationTest, type Integrations } from './shared';
 import { AccountsTab, AsaasTab, EmailTab, GoogleTab, OdsignTab, SmsTab, StorageTab } from './tabs';
 import { MailOutbox } from './MailOutbox';
 import { AnthropicPanel } from './AnthropicPanel';
+import { OpenAiPanel } from './OpenAiPanel';
 import { GitHubPanel } from './GitHubPanel';
 import { WhatsAppPanel } from './whatsapp/WhatsAppPanel';
 import { INTEGRATION_ICON, useConnectionTest, useIntegrationToggle } from './IntegrationsOverviewPage';
@@ -97,11 +98,12 @@ export default function IntegrationDetailPage() {
         alert={item.lastTest && !item.lastTest.ok ? item.lastTest.error ?? 'O último teste não passou.' : item.state === 'error' ? item.detail ?? undefined : undefined}
         actions={<>
           {item.toggle && perms.canWrite && <Switch checked={item.toggle.enabled} disabled={toggle.isPending} label="Ativa no painel" onChange={(enabled) => toggle.mutate({ key: k, enabled })} />}
-          {item.testable && !['asaas', 'smtp', 'storage', 'google', 'sms', 'odsign'].includes(k) && <Button variant="outline" loading={test.isPending} onClick={() => test.mutate(k)}>Testar conexão</Button>}
+          {item.testable && !['asaas', 'smtp', 'storage', 'google', 'sms', 'odsign', 'openai'].includes(k) && <Button variant="outline" loading={test.isPending} onClick={() => test.mutate(k)}>Testar conexão</Button>}
         </>}
       />
       {['asaas', 'office-charges', 'smtp', 'storage', 'google', 'sms', 'odsign'].includes(k) && <LegacyIntegration k={k} />}
       {k === 'anthropic' && <AnthropicPanel />}
+      {k === 'openai' && <OpenAiPanel />}
       {k === 'github' && <GitHubPanel />}
       {k === 'whatsapp' && <WhatsAppPanel />}
       {k === 'ads-conversions' && <AdsConversionsPanel />}

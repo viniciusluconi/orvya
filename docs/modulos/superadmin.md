@@ -141,8 +141,8 @@ voltaram sem SSH: agentes no servidor disparados pelo systemd. Ver "Operação" 
 - **Revisões por IA:** revisão por IA de cada módulo, das integrações e do design system (ver
   [revisões](revisoes/README.md)). Aba **Alvos**: os alvos divididos pela função (design system, módulos e integrações),
   cada seção com o que pede ação primeiro (não íntegro ou erro, em andamento, sem revisão concluída e íntegros),
-  filtros de situação e de tipo com a contagem de cada opção, busca por nome ou escopo e, em cada linha, **Revisar** e
-  **Relatório**. Aba **Histórico**: todas as revisões, com filtros de situação e alvo. Aba **Repositório**: as
+  filtros de situação e de tipo com a contagem de cada opção, busca por nome ou escopo e, em cada linha, **Revisar** (o
+  modal escolhe a IA, ChatGPT, Codex CLI, Anthropic ou Claude Code, o modelo e a força do raciocínio) e **Relatório**. Aba **Histórico**: todas as revisões, com filtros de situação e alvo. Aba **Repositório**: as
   alterações que as revisões deixaram no código local, com o estado do repositório (leitura para toda a área Operação),
   o commit e o envio ao GitHub (só com escrita), que saíram de Integrações › GitHub. Acima das abas, os pré-requisitos
   que faltam e a revisão em andamento, com o atalho para acompanhar o relatório ao vivo.
@@ -151,7 +151,9 @@ voltaram sem SSH: agentes no servidor disparados pelo systemd. Ver "Operação" 
   Itens: Asaas da plataforma, cobranças dos escritórios (Asaas e Efí, cada escritório com as próprias credenciais), e-mail
   (com a caixa de saída), armazenamento S3, Login com Google, buscas judiciais (JUS.BR, DataJud, DJEN, lista diária,
   conectores e CAPTCHA, com o relatório de cobertura por último), índices de cálculo, WhatsApp da plataforma (Visão
-  geral, Conexão e Modelos; área Plataforma), Anthropic e GitHub (só a conexão; o repositório fica em Revisões por IA). A precedência de configuração de cada integração não mudou (por exemplo,
+  geral, Conexão e Modelos; área Plataforma), Anthropic, OpenAI (abas Assinatura do ChatGPT, pelo Codex CLI com o
+  código de dispositivo, e Chave de API; nasce desligada; detalhes em [revisões](revisoes/README.md#integração-openai-integrações--openai))
+  e GitHub (só a conexão; o repositório fica em Revisões por IA). A precedência de configuração de cada integração não mudou (por exemplo,
   `ASAAS_API_KEY`, `SMTP_HOST` e `GOOGLE_CLIENT_ID` no servidor continuam valendo sobre o painel), e o cartão de cada
   integração indica quando a configuração vem do servidor. **Padrão das telas (12/11/2026):** a situação fica só no
   cabeçalho da página; abaixo, cartões com os dados em linhas com divisória e as ações no rodapé — "Configuração" em

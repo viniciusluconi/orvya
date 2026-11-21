@@ -17,14 +17,20 @@ return [
     // Originais dos arquivos alterados por revisão (fora do repositório).
     'state_dir' => env('REVIEW_STATE_DIR', storage_path('app/reviews')),
 
-    // Linha de comando do Claude Code no executor.
+    // Linhas de comando do Claude Code e do Codex CLI no executor.
     'claude_bin' => env('CLAUDE_CODE_BIN', 'claude'),
+    'codex_bin' => env('CODEX_BIN', 'codex'),
 
-    // Credenciais definidas no servidor têm prioridade sobre as salvas no painel (como nas demais integrações).
+    // Credenciais definidas no servidor têm prioridade sobre as salvas no painel (como nas demais integrações). A
+    // assinatura do ChatGPT (Codex CLI) não tem variável: a conexão é feita pelo código de dispositivo, no painel.
     'anthropic' => [
         'api_key' => env('ANTHROPIC_API_KEY'),
         'oauth_token' => env('CLAUDE_CODE_OAUTH_TOKEN'),
         'base_url' => env('ANTHROPIC_BASE_URL'),
+    ],
+    'openai' => [
+        'api_key' => env('OPENAI_API_KEY'),
+        'base_url' => env('OPENAI_BASE_URL'),
     ],
     'github' => [
         'token' => env('GITHUB_TOKEN'),

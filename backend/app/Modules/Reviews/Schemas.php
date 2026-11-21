@@ -4,14 +4,31 @@ namespace App\Modules\Reviews;
 
 use App\Core\Validation\Schema;
 use App\Core\Validation\Z;
+use App\Modules\Reviews\Ai\AiProviders;
 use App\Modules\Reviews\Ai\AnthropicService;
 use App\Modules\Reviews\Review\ModuleReviewService;
 
 final class Schemas
 {
+    /** Alvo e, do modal "Revisar", a IA, o modelo e a força (sem eles, valem os da integração Anthropic). */
     public static function startReview(): Schema
     {
-        return Z::object(['key' => Z::string()->trim()->min(1, 'Informe o módulo ou a integração.')->max(100)]);
+        return Z::object([
+            'key' => Z::string()->trim()->min(1, 'Informe o módulo ou a integração.')->max(100),
+            'provider' => Z::enum(array_keys(AiProviders::REVIEW), 'Escolha uma das integrações de IA oferecidas.')->optional(),
+            'model' => Z::string()->trim()->min(1, 'Escolha o modelo.')->max(100)->optional(),
+            'effort' => Z::enum(array_keys(AiProviders::EFFORTS), 'Escolha um dos níveis de força oferecidos.')->optional(),
+        ]);
+    }
+
+    public static function openaiKey(): Schema
+    {
+        return Z::object(['apiKey' => Z::string()->trim()->min(1, 'Informe a chave da API.')->max(500)]);
+    }
+
+    public static function openaiTest(): Schema
+    {
+        return Z::object(['connection' => Z::enum(['api', 'codex'])->optional()]);
     }
 
     public static function listReviews(): Schema

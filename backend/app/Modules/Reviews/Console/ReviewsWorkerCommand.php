@@ -5,6 +5,8 @@ namespace App\Modules\Reviews\Console;
 use App\Models\AdminTask;
 use App\Models\ModuleReview;
 use App\Modules\Reviews\Ai\ClaudeCodeCli;
+use App\Modules\Reviews\Ai\CodexCli;
+use App\Modules\Reviews\Ai\OpenAiService;
 use App\Modules\Reviews\Git\GitRepository;
 use App\Modules\Reviews\Review\CheckRunner;
 use App\Modules\Reviews\Review\ModuleReviewService;
@@ -68,17 +70,23 @@ class ReviewsWorkerCommand extends Command
         }
         $reviews->reapStale();
         $claude = ClaudeCodeCli::version();
+        $codex = CodexCli::version();
         $claudeAt = time();
 
         while (! $this->stopping) {
             try {
                 if (time() - $claudeAt > 600) {
                     $claude = ClaudeCodeCli::version();
+                    $codex = CodexCli::version();
                     $claudeAt = time();
+                    // Conexão com o ChatGPT removida no painel: a cópia do auth.json no executor também sai.
+                    if (! app(OpenAiService::class)->codexConnected()) {
+                        CodexCli::forget();
+                    }
                 }
                 $daemon = $checks->daemon();
                 $status->beat([
-                    'claudeCli' => $claude, 'workspace' => $this->workspaceState($workspace), 'checks' => ['available' => $daemon['available'], 'checkedAt' => $daemon['checkedAt']],
+                    'claudeCli' => $claude, 'codexCli' => $codex, 'workspace' => $this->workspaceState($workspace), 'checks' => ['available' => $daemon['available'], 'checkedAt' => $daemon['checkedAt']],
                     'reviewId' => $this->childReview, 'task' => $this->task ? ['id' => $this->task['id'], 'kind' => $this->task['kind'], 'startedAt' => $this->task['startedAt']] : null,
                 ]);
                 $this->adoptOrphans($reviews);

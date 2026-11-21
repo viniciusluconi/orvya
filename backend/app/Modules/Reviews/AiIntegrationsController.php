@@ -11,11 +11,64 @@ use App\Core\Http\Controller;
 use App\Core\Shared\Permissions;
 use App\Modules\Reviews\Tasks\AdminTaskService;
 
-/** Integrações › Anthropic e Integrações › GitHub (área Operação). Alterar exige a permissão de escrita da operação. */
+/**
+ * Integrações › Anthropic, Integrações › OpenAI e Integrações › GitHub (área Operação). Alterar exige a permissão de
+ * escrita da operação.
+ */
 #[RequirePlatformAreas('OPERATIONS')]
 class AiIntegrationsController extends Controller
 {
     public function __construct(private AiIntegrationsService $svc, private AdminTaskService $tasks) {}
+
+    #[RequirePlatform('platform.ops.read')]
+    public function openai()
+    {
+        return $this->svc->openai();
+    }
+
+    #[RequirePlatform('platform.ops.write')]
+    public function saveOpenAiKey()
+    {
+        return $this->svc->saveOpenAiKey($this->body(Schemas::openaiKey())['apiKey']);
+    }
+
+    #[RequirePlatform('platform.ops.write')]
+    public function removeOpenAiKey()
+    {
+        return $this->svc->removeOpenAiKey();
+    }
+
+    #[RequirePlatform('platform.ops.write')]
+    public function openaiEnabled()
+    {
+        return $this->svc->setOpenAiEnabled($this->body(Schemas::enabled())['enabled']);
+    }
+
+    #[RequirePlatform('platform.ops.write')]
+    #[HttpCode(200)]
+    public function testOpenAi()
+    {
+        return $this->svc->testOpenAi($this->body(Schemas::openaiTest())['connection'] ?? null);
+    }
+
+    #[RequirePlatform('platform.ops.write')]
+    #[HttpCode(200)]
+    public function startCodexLogin()
+    {
+        return $this->svc->startCodexLogin();
+    }
+
+    #[RequirePlatform('platform.ops.write')]
+    public function cancelCodexLogin()
+    {
+        return $this->svc->cancelCodexLogin();
+    }
+
+    #[RequirePlatform('platform.ops.write')]
+    public function disconnectCodex()
+    {
+        return $this->svc->disconnectCodex();
+    }
 
     #[RequirePlatform('platform.ops.read')]
     public function anthropic()

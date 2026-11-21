@@ -1,5 +1,5 @@
 /** Visão geral das integrações (GET /superadmin/integrations/overview). */
-export type IntegrationKey = 'asaas' | 'office-charges' | 'smtp' | 'storage' | 'google' | 'sms' | 'whatsapp' | 'odsign' | 'ads-conversions' | 'courts' | 'indices' | 'anthropic' | 'github';
+export type IntegrationKey = 'asaas' | 'office-charges' | 'smtp' | 'storage' | 'google' | 'sms' | 'whatsapp' | 'odsign' | 'ads-conversions' | 'courts' | 'indices' | 'anthropic' | 'openai' | 'github';
 export type IntegrationState = 'active' | 'error' | 'untested' | 'off' | 'env' | 'simulated' | 'partial';
 
 export interface IntegrationSummary {
@@ -46,6 +46,40 @@ export interface AnthropicConfig {
   modes: { id: 'api' | 'claude_code'; label: string; description: string }[];
   lastTest: { ok: boolean; at: string; error?: string | null; detail?: string | null } | null;
   executor: { available: boolean; claudeCli: string | null; checkedAt: string | null; task?: ExecutorTask | null };
+}
+
+/** Último teste de uma conexão de IA (com o detalhe do que respondeu, quando passou). */
+export interface AiTest { ok: boolean; at: string; error?: string | null; detail?: string | null }
+
+/** Login por código de dispositivo em andamento: aguardando o executor, esperando o código no ChatGPT ou com falha. */
+export interface CodexLogin {
+  taskId: string;
+  status: 'starting' | 'waiting' | 'failed';
+  url: string | null;
+  code: string | null;
+  expiresAt: string | null;
+  error: string | null;
+}
+
+/** Integrações › OpenAI (GET /superadmin/integrations/openai): a chave de API e a assinatura do ChatGPT (Codex CLI). */
+export interface OpenAiConfig {
+  enabled: boolean;
+  configured: boolean;
+  /** O Codex CLI roda no executor de revisões: só existe com as revisões ligadas (fora da produção). */
+  reviewsEnabled: boolean;
+  api: { configured: boolean; keyMasked: string | null; keySource: 'env' | 'db' | null; lastTest: AiTest | null };
+  codex: {
+    connected: boolean;
+    account: { email: string | null; plan: string | null; accountId: string | null } | null;
+    connectedAt: string | null;
+    refreshedAt: string | null;
+    login: CodexLogin | null;
+    lastTest: AiTest | null;
+  };
+  models: { id: string; label: string; efforts: string[]; api: boolean; codex: boolean }[];
+  efforts: { id: string; label: string }[];
+  modelsCheckedAt: string;
+  executor: { available: boolean; codexCli: string | null; checkedAt: string | null; task?: ExecutorTask | null };
 }
 
 /** Tarefa que o executor está rodando, em processo próprio: o executor segue ativo enquanto ela roda. */

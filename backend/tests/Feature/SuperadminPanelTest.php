@@ -151,8 +151,10 @@ class SuperadminPanelTest extends TestCase
 
         $ops = $this->createSuperAdmin('SUPER_ADMIN', ['OPERATIONS']);
         $opsKeys = array_column($ops['client']->get('/superadmin/integrations/overview')->json('items'), 'key');
-        $this->assertSame(['courts', 'indices', 'anthropic', 'github'], $opsKeys);
-        $this->assertSame(13, count($this->createSuperAdmin()['client']->get('/superadmin/integrations/overview')->json('items')));
+        $this->assertSame(['courts', 'indices', 'anthropic', 'openai', 'github'], $opsKeys);
+        // OpenAI: nasce desligada (sem chave nem conexão, "não configurada").
+        $this->assertSame('off', collect($ops['client']->get('/superadmin/integrations/overview')->json('items'))->firstWhere('key', 'openai')['state']);
+        $this->assertSame(14, count($this->createSuperAdmin()['client']->get('/superadmin/integrations/overview')->json('items')));
         $this->assertSame(422, $platform['client']->put('/superadmin/integrations/google/enabled', ['enabled' => true])->status());
     }
 }

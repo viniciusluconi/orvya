@@ -8,6 +8,8 @@ export const EXECUTOR_TASK_LABEL: Record<string, string> = {
   'git.push': 'envio ao GitHub',
   'github.test': 'teste do GitHub',
   'anthropic.test': 'teste do Claude Code',
+  'codex.login': 'conexão com o ChatGPT',
+  'codex.test': 'teste do Codex CLI',
   'release.notes': 'textos da versão',
   'assistant.reference': 'referência do produto do assistente',
 };

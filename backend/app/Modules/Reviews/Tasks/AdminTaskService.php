@@ -13,6 +13,8 @@ use App\Models\AdminTask;
 use App\Models\ModuleReview;
 use App\Models\User;
 use App\Modules\Reviews\Ai\AnthropicService;
+use App\Modules\Reviews\Ai\CodexCli;
+use App\Modules\Reviews\Ai\OpenAiService;
 use App\Modules\Reviews\Git\GitAssistant;
 use App\Modules\Reviews\Git\GitHubService;
 use App\Modules\Reviews\Git\GitRepository;
@@ -24,14 +26,15 @@ use Illuminate\Support\Carbon;
 use Throwable;
 
 /**
- * Tarefas pedidas por um administrador e executadas pelo executor de revisões, que tem o repositório e o Claude Code:
- * estado do repositório, commit e envio ao GitHub (sempre por ação explícita), teste do token do GitHub, teste do
- * modo Claude Code e os textos da troca de versão (release.notes, gerados a partir do histórico do repositório). Uma
- * operação de Git por vez (índice único parcial em "AdminTask"); commit e envio esperam a revisão em andamento terminar.
+ * Tarefas pedidas por um administrador e executadas pelo executor de revisões, que tem o repositório, o Claude Code e o
+ * Codex CLI: estado do repositório, commit e envio ao GitHub (sempre por ação explícita), teste do token do GitHub,
+ * teste do modo Claude Code, conexão e teste da assinatura do ChatGPT pelo Codex CLI e os textos da troca de versão
+ * (release.notes, gerados a partir do histórico do repositório). Uma operação de Git por vez (índice único parcial em
+ * "AdminTask"); commit e envio esperam a revisão em andamento terminar.
  */
 class AdminTaskService
 {
-    public const KINDS = ['git.status', 'git.commit', 'git.push', 'github.test', 'anthropic.test', 'release.notes', 'assistant.reference'];
+    public const KINDS = ['git.status', 'git.commit', 'git.push', 'github.test', 'anthropic.test', 'codex.login', 'codex.test', 'release.notes', 'assistant.reference'];
 
     /** Tarefas que alteram o repositório. */
     public const WRITES = ['git.commit', 'git.push'];
@@ -43,7 +46,10 @@ class AdminTaskService
         protected SettingsService $settings,
         protected GitHubService $github,
         protected AnthropicService $ai,
-    ) {}
+        protected ?OpenAiService $openai = null,
+    ) {
+        $this->openai ??= app(OpenAiService::class);
+    }
 
     private static function iso(mixed $at): ?string
     {
@@ -58,8 +64,18 @@ class AdminTaskService
         }
         $this->rate->hit('sa:admintask:'.Ctx::userId(), 20, 600);
         $this->reapStale();
-        if (! $this->executor->get()['available']) {
+        $executor = $this->executor->get();
+        if (! $executor['available']) {
             throw Errors::conflict('EXECUTOR_OFFLINE', 'O executor de revisões não está em execução. Suba o serviço reviewer (perfil review do Docker Compose).');
+        }
+        if (str_starts_with($kind, 'codex.') && ! ($executor['codexCli'] ?? null)) {
+            throw Errors::rule('CODEX_UNAVAILABLE', 'O executor de revisões não tem o Codex CLI instalado. Reconstrua o serviço reviewer (docker compose --profile review build reviewer).');
+        }
+        if ($kind === 'codex.test' && ! $this->openai->codexConnected()) {
+            throw Errors::rule('CODEX_NOT_CONNECTED', CodexCli::NOT_CONNECTED);
+        }
+        if ($kind === 'codex.login' && AdminTask::admin()->where('kind', 'codex.login')->whereIn('status', ['QUEUED', 'RUNNING'])->exists()) {
+            throw Errors::conflict('CODEX_LOGIN_ACTIVE', 'Já há uma conexão com o ChatGPT em andamento. Conclua no navegador ou cancele antes de começar outra.');
         }
         if (in_array($kind, self::WRITES, true) && ModuleReview::admin()->whereIn('status', ['QUEUED', 'RUNNING'])->exists()) {
             throw Errors::conflict('REVIEW_ACTIVE', 'Há uma revisão por IA na fila ou em andamento. Aguarde terminar para commitar ou enviar.');
@@ -187,6 +203,8 @@ class AdminTaskService
             'git.push' => $this->afterWrite($task, (new GitAssistant($repo, $this->ai))->sync($author), $repo),
             'github.test' => $this->testGitHub($repo),
             'anthropic.test' => $this->testClaudeCode(),
+            'codex.login' => $this->codexLogin($task),
+            'codex.test' => $this->testCodex(),
             'release.notes' => $this->releaseNotes($repo, $input),
             'assistant.reference' => $this->assistantReference($repo, $input),
             default => throw new \RuntimeException('Operação desconhecida.'),
@@ -269,6 +287,80 @@ class AdminTaskService
         } catch (Throwable $e) {
             $this->settings->set(GitHubService::LAST_TEST, ['ok' => false, 'at' => $at, 'error' => $repo->clean($e->getMessage())]);
             throw new \RuntimeException($repo->clean($e->getMessage()));
+        }
+    }
+
+    /**
+     * Conexão da assinatura do ChatGPT: `codex login --device-auth` no executor, com o endereço e o código publicados
+     * para a tela (CODEX_LOGIN) assim que o Codex os mostra. Concluída, o auth.json vai cifrado para o painel; cancelada
+     * pela tela (o estado some ou passa a ser de outra tarefa), o Codex é interrompido.
+     *
+     * @return array<string, mixed>
+     */
+    protected function codexLogin(AdminTask $task): array
+    {
+        $iso = static fn ($at) => $at->utc()->format('Y-m-d\TH:i:s.v\Z');
+        $state = function (): ?array {
+            $this->settings->invalidate(OpenAiService::CODEX_LOGIN);
+            $s = $this->settings->get(OpenAiService::CODEX_LOGIN);
+
+            return is_array($s) ? $s : null;
+        };
+        $mine = fn (): bool => ($state()['taskId'] ?? null) === $task->id;
+        // A tela grava o estado logo depois de pedir a tarefa; se o executor chegou antes, o estado nasce aqui. Depois,
+        // estado de outra tarefa, cancelado ou apagado (desconectar) quer dizer que este login foi cancelado.
+        $current = $state();
+        if (($current['status'] ?? null) === 'canceled' && ($current['taskId'] ?? null) === $task->id) {
+            throw new \RuntimeException(CodexCli::LOGIN_CANCELED);
+        }
+        if (! $current) {
+            $this->settings->set(OpenAiService::CODEX_LOGIN, ['taskId' => $task->id, 'status' => 'starting', 'at' => $iso(now())]);
+        }
+        try {
+            $auth = (new CodexCli)->login(
+                function (string $url, string $code) use ($task, $iso) {
+                    $this->settings->set(OpenAiService::CODEX_LOGIN, ['taskId' => $task->id, 'status' => 'waiting', 'url' => $url, 'code' => $code, 'at' => $iso(now()), 'expiresAt' => $iso(now()->addMinutes(CodexCli::LOGIN_MINUTES))]);
+                },
+                function () use ($state, $task): bool {
+                    $s = $state();
+
+                    return ! $s || ($s['taskId'] ?? null) !== $task->id || ($s['status'] ?? null) === 'canceled';
+                },
+            );
+        } catch (Throwable $e) {
+            if ($mine()) {
+                $this->settings->set(OpenAiService::CODEX_LOGIN, ['taskId' => $task->id, 'status' => 'failed', 'error' => mb_strimwidth($e->getMessage(), 0, 500, '…'), 'at' => $iso(now())]);
+            }
+            throw $e;
+        }
+        $account = $this->openai->saveCodexAuth($auth, $task->requestedById);
+        // A cópia do executor já fica pronta para as revisões (a do painel é a que vale).
+        $home = CodexCli::home();
+        file_put_contents($home.'/auth.json', $auth);
+        @chmod($home.'/auth.json', 0600);
+        if ($mine()) {
+            $this->settings->remove(OpenAiService::CODEX_LOGIN);
+        }
+        $this->audit->log(['action' => 'integration.connect', 'entity' => 'GlobalSetting', 'entityId' => OpenAiService::SETTING, 'tenantId' => null, 'after' => ['codex' => 'connected', 'account' => $account['email'], 'plan' => $account['plan']]]);
+        $who = trim(($account['email'] ? ' como '.$account['email'] : '').($account['plan'] ? ' (plano '.$account['plan'].')' : ''));
+
+        return ['ok' => true, 'account' => $account, 'message' => 'Assinatura do ChatGPT conectada'.($who !== '' ? ' '.$who : '').'. Ligue a integração e teste a conexão.'];
+    }
+
+    /** @return array<string, mixed> */
+    protected function testCodex(): array
+    {
+        $at = now()->utc()->format('Y-m-d\TH:i:s.v\Z');
+        $model = OpenAiService::DEFAULT_MODEL;
+        try {
+            $this->openai->cli()->run('Responda apenas com a palavra ok.', 'Teste de conexão.', $model, 'low', timeout: 180);
+            $detail = OpenAiService::modelLabel($model).' respondeu pelo Codex CLI com a assinatura do ChatGPT.';
+            $this->settings->set(OpenAiService::CODEX_LAST_TEST, ['ok' => true, 'at' => $at, 'detail' => $detail]);
+
+            return ['ok' => true, 'message' => $detail];
+        } catch (Throwable $e) {
+            $this->settings->set(OpenAiService::CODEX_LAST_TEST, ['ok' => false, 'at' => $at, 'error' => $e->getMessage()]);
+            throw $e;
         }
     }
 

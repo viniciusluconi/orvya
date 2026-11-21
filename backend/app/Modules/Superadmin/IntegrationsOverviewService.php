@@ -27,7 +27,7 @@ class IntegrationsOverviewService
     /** Integração => área do painel. */
     public const AREA = [
         'asaas' => 'PLATFORM', 'office-charges' => 'PLATFORM', 'smtp' => 'PLATFORM', 'storage' => 'PLATFORM', 'google' => 'PLATFORM', 'sms' => 'PLATFORM', 'whatsapp' => 'PLATFORM', 'odsign' => 'PLATFORM', 'ads-conversions' => 'PLATFORM',
-        'courts' => 'OPERATIONS', 'indices' => 'OPERATIONS', 'anthropic' => 'OPERATIONS', 'github' => 'OPERATIONS',
+        'courts' => 'OPERATIONS', 'indices' => 'OPERATIONS', 'anthropic' => 'OPERATIONS', 'openai' => 'OPERATIONS', 'github' => 'OPERATIONS',
     ];
 
     public function __construct(private PlatformConfigService $cfg, private SettingsService $settings) {}
@@ -57,6 +57,7 @@ class IntegrationsOverviewService
                 'courts' => $this->courts(),
                 'indices' => $this->indices(),
                 'anthropic' => $this->anthropic(),
+                'openai' => $this->openai(),
                 'github' => $this->github(),
                 'ads-conversions' => $this->adsConversions(),
             }, null);
@@ -78,11 +79,12 @@ class IntegrationsOverviewService
         'courts' => ['Buscas judiciais', 'JUS.BR, DataJud, DJEN, lista diária, conectores dos tribunais e CAPTCHA.'],
         'indices' => ['Índices de cálculo', 'Banco Central, IBGE, IPEA e B3 para os cálculos jurídicos.'],
         'anthropic' => ['Anthropic', 'IA do assistente do Atendimento e, em desenvolvimento, das revisões e das mensagens de commit.'],
+        'openai' => ['OpenAI', 'Chave de API e assinatura do ChatGPT pelo Codex CLI: IA do assistente do Atendimento e, em desenvolvimento, das revisões.'],
         'github' => ['GitHub', 'Estado do repositório, commit e envio, por ação explícita de um administrador.'],
         'ads-conversions' => ['Conversões de anúncios', 'Cadastros, ativações e pagamentos enviados pelo servidor ao Google Ads, à Meta e à Microsoft Ads, sem pixel.'],
     ];
 
-    /** Alvos de revisão por IA (a Anthropic e o GitHub são o próprio mecanismo e não são revisáveis). */
+    /** Alvos de revisão por IA (a Anthropic, a OpenAI e o GitHub são o próprio mecanismo e não são revisáveis). */
     private const REVIEW = [
         'asaas' => 'integration.asaas', 'office-charges' => 'integration.office-charges', 'smtp' => 'integration.smtp', 'storage' => 'integration.storage',
         'google' => 'integration.google', 'courts' => 'integration.courts', 'indices' => 'integration.indices',
@@ -320,6 +322,40 @@ class IntegrationsOverviewService
         $model = collect($a['models'])->firstWhere('id', $a['model'])['label'] ?? $a['model'];
 
         return self::item('anthropic', ...self::NAMES['anthropic'], state: $state, stateLabel: $label, detail: ($a['mode'] === 'claude_code' ? 'Claude Code · ' : 'API · ').trim((string) preg_replace('/\s*\(.*\)$/', '', $model)), source: $source, sourceLabel: $source === 'env' ? 'Servidor ('.($a['mode'] === 'claude_code' ? 'CLAUDE_CODE_OAUTH_TOKEN' : 'ANTHROPIC_API_KEY').')' : ($source === 'db' ? 'Painel' : 'Não configurada'), lastTest: $a['lastTest'], testable: $a['configured'], toggle: $a['configured'] ? ['enabled' => $a['enabled']] : null, reviewKey: null);
+    }
+
+    /**
+     * As duas conexões juntas: falha em qualquer uma é erro; as configuradas testadas e aprovadas, funcionando. Nasce
+     * desligada: configurada e sem ligar, aparece como desligada.
+     */
+    private function openai(): array
+    {
+        $o = app(AiIntegrationsService::class)->openai();
+        $tests = array_values(array_filter([$o['api']['configured'] ? $o['api']['lastTest'] : null, $o['codex']['connected'] ? $o['codex']['lastTest'] : null], 'is_array'));
+        $configured = (int) $o['api']['configured'] + (int) $o['codex']['connected'];
+        if (! $o['configured']) {
+            [$state, $label] = ['off', 'Não configurada'];
+        } elseif (! $o['enabled']) {
+            [$state, $label] = ['off', 'Desligada'];
+        } elseif (collect($tests)->contains(fn ($t) => ! ($t['ok'] ?? false))) {
+            [$state, $label] = ['error', 'Falhou no último teste'];
+        } elseif (count($tests) === $configured) {
+            [$state, $label] = ['active', 'Funcionando'];
+        } else {
+            [$state, $label] = ['untested', 'Não testada'];
+        }
+        $failed = collect($tests)->first(fn ($t) => ! ($t['ok'] ?? false));
+        $latest = collect($tests)->sortByDesc('at')->first();
+        $account = $o['codex']['account'];
+        $parts = array_filter([
+            $o['api']['configured'] ? 'Chave de API' : null,
+            $o['codex']['connected'] ? 'ChatGPT'.($account['plan'] ?? null ? ' '.$account['plan'] : '').($account['email'] ?? null ? ' ('.$account['email'].')' : '') : null,
+        ]);
+        $source = $o['api']['keySource'] ?? ($o['codex']['connected'] ? 'db' : null);
+
+        return self::item('openai', ...self::NAMES['openai'], state: $state, stateLabel: $label, detail: $parts ? implode(' · ', $parts) : null, source: $source, sourceLabel: match ($source) {
+            'env' => 'Servidor (OPENAI_API_KEY)'.($o['codex']['connected'] ? ' e painel' : ''), 'db' => 'Painel', default => 'Não configurada'
+        }, lastTest: $failed ?? $latest, testable: (bool) $o['configured'], toggle: $o['configured'] ? ['enabled' => $o['enabled']] : null, reviewKey: null);
     }
 
     private function adsConversions(): array

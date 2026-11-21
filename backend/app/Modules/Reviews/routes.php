@@ -12,10 +12,21 @@ Route::prefix('superadmin')->group(function () {
     Route::put('integrations/anthropic/enabled', [A::class, 'anthropicEnabled']);
     Route::post('integrations/anthropic/test', [A::class, 'testAnthropic']);
 
+    // A chave de API da OpenAI também serve ao assistente do Atendimento; a assinatura do ChatGPT (Codex CLI), só às
+    // revisões, que rodam no executor: as rotas dela ficam junto das revisões.
+    Route::get('integrations/openai', [A::class, 'openai']);
+    Route::put('integrations/openai/api-key', [A::class, 'saveOpenAiKey']);
+    Route::delete('integrations/openai/api-key', [A::class, 'removeOpenAiKey']);
+    Route::put('integrations/openai/enabled', [A::class, 'openaiEnabled']);
+    Route::post('integrations/openai/test', [A::class, 'testOpenAi']);
+
     // Revisões por IA e Git pelo painel: ferramenta de desenvolvimento, fora da produção (orvya.reviews_enabled).
     if (! config('orvya.reviews_enabled')) {
         return;
     }
+    Route::post('integrations/openai/codex/login', [A::class, 'startCodexLogin']);
+    Route::delete('integrations/openai/codex/login', [A::class, 'cancelCodexLogin']);
+    Route::delete('integrations/openai/codex', [A::class, 'disconnectCodex']);
     Route::get('reviews/catalog', [R::class, 'catalog']);
     Route::get('reviews', [R::class, 'list']);
     Route::post('reviews', [R::class, 'start']);

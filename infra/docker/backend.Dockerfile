@@ -43,8 +43,8 @@ ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/orvya-entrypoint"]
 CMD ["php-fpm", "--nodaemonize"]
 
 # ---------------------------------------------------------------- revisões por IA (perfil "review" do Compose)
-# Executor de revisões: o código da própria imagem (nunca o do repositório revisado), git e o Claude Code. Atende a
-# fila de revisões e de operações de Git; o repositório fica montado em /workspace.
+# Executor de revisões: o código da própria imagem (nunca o do repositório revisado), git, o Claude Code e o Codex CLI.
+# Atende a fila de revisões e de operações de Git; o repositório fica montado em /workspace.
 FROM runtime AS reviewer
 ARG INSTALL_CLAUDE_CODE=1
 ARG CLAUDE_CODE_VERSION=stable
@@ -54,6 +54,19 @@ RUN if [ "$INSTALL_CLAUDE_CODE" = "1" ]; then \
       && install -m 0755 "$(readlink -f /root/.local/bin/claude)" /usr/local/bin/claude \
       && rm -rf /tmp/install-claude.sh /root/.local/share/claude /root/.local/bin/claude \
       && claude --version; \
+    fi
+# Codex CLI (assinatura do ChatGPT pelo código de dispositivo): o binário oficial da versão fixada, das releases do
+# openai/codex no GitHub (um arquivo por arquitetura, com o binário de nome da plataforma dentro).
+ARG INSTALL_CODEX=1
+ARG CODEX_VERSION=0.171.0
+RUN if [ "$INSTALL_CODEX" = "1" ]; then \
+      case "$(uname -m)" in x86_64|amd64) arch=x86_64 ;; aarch64|arm64) arch=aarch64 ;; *) echo "Arquitetura sem Codex CLI: $(uname -m)"; exit 1 ;; esac \
+      && mkdir -p /tmp/codex \
+      && curl -fsSL "https://github.com/openai/codex/releases/download/rust-v${CODEX_VERSION}/codex-${arch}-unknown-linux-musl.tar.gz" -o /tmp/codex/codex.tar.gz \
+      && tar -xzf /tmp/codex/codex.tar.gz -C /tmp/codex \
+      && install -m 0755 "/tmp/codex/codex-${arch}-unknown-linux-musl" /usr/local/bin/codex \
+      && rm -rf /tmp/codex \
+      && codex --version; \
     fi
 ENV DISABLE_AUTOUPDATER=1 \
     REVIEW_WORKSPACE=/workspace \

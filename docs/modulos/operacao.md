@@ -48,8 +48,10 @@ docker compose --profile review up -d --build
 ```
 
 - `reviewer`: `php artisan orvya:reviews-worker`, com o código da própria imagem, a raiz do repositório em
-  `/workspace` e o Claude Code (opcional, `INSTALL_CLAUDE_CODE`). Atende a fila de revisões (`ModuleReview`) e as
-  operações de Git pedidas no painel (`AdminTask`), e publica o próprio sinal de vida.
+  `/workspace`, o Claude Code (opcional, `INSTALL_CLAUDE_CODE`) e o Codex CLI (opcional, `INSTALL_CODEX`, versão em
+  `CODEX_VERSION`). Atende a fila de revisões (`ModuleReview`), as operações de Git e as tarefas pedidas no painel
+  (`AdminTask`, inclusive o login e o teste da assinatura do ChatGPT) e publica o próprio sinal de vida, com as versões
+  das duas linhas de comando.
 - `review-checks`: roda `scripts/checks.sh` por nome fixo, sem o repositório montado e sem os segredos da aplicação,
   com `checks-postgres`, `checks-redis`, `checks-minio` e `checks-mailpit` numa rede sem saída externa.
 
@@ -60,4 +62,4 @@ Detalhes e proteções: [revisões](revisoes/README.md).
 `.github/workflows/ci.yml` roda nos pull requests e nos pushes os mesmos comandos de `scripts/checks.sh` (estilo,
 análise estática e testes do backend com PostgreSQL e RLS, Redis e MinIO; tipos, lint, testes e build do frontend;
 serviços Node; tipos dos testes de ponta a ponta) e os testes de ponta a ponta do Super Admin com a aplicação no ar.
-Nenhuma etapa chama a Anthropic, o Asaas, a Efí ou outro serviço pago.
+Nenhuma etapa chama a Anthropic, a OpenAI, o Asaas, a Efí ou outro serviço pago.
