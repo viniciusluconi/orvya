@@ -3,6 +3,7 @@
 namespace App\Modules\Support\Console;
 
 use App\Modules\Reviews\Ai\AnthropicService;
+use App\Modules\Reviews\Ai\OpenAiService;
 use App\Modules\Support\Assistant\AssistantEval;
 use App\Modules\Support\Assistant\AssistantSettings;
 use App\Modules\Support\Assistant\AssistantUsage;
@@ -14,7 +15,8 @@ use Throwable;
 /**
  * Avaliação do assistente do Atendimento antes de trocar prompt, modelo ou esforço: roda os casos de
  * `tests/Fixtures/support-eval/` com as ferramentas simuladas, confere os critérios objetivos, pede a nota de um modelo
- * juiz e mostra o custo da rodada. Usa a chave de API da integração Anthropic e custa API: fica fora do CI.
+ * juiz e mostra o custo da rodada. Usa a chave de API da integração do modelo (Anthropic ou OpenAI) e custa API: fica
+ * fora do CI.
  */
 class AssistantEvalCommand extends Command
 {
@@ -31,7 +33,7 @@ class AssistantEvalCommand extends Command
 
     protected $description = 'Avalia o assistente do Atendimento com os casos de teste (custa API)';
 
-    public function handle(AssistantEval $eval, AssistantSettings $settings, AnthropicService $ai, SupportChannels $channels): int
+    public function handle(AssistantEval $eval, AssistantSettings $settings, AnthropicService $ai, OpenAiService $openai, SupportChannels $channels): int
     {
         set_time_limit(0);
         try {
@@ -62,20 +64,25 @@ class AssistantEvalCommand extends Command
                 return self::FAILURE;
             }
         }
-        if (! $ai->apiKey()) {
-            $this->error('Cadastre a chave de API em Integrações › Anthropic: a avaliação usa a mesma chave do assistente (nunca o Claude Code).');
-
-            return self::FAILURE;
-        }
         $model = (string) ($this->option('model') ?: $settings->model());
         $effort = (string) ($this->option('effort') ?: $settings->effort());
         $judgeModel = (string) ($this->option('judge-model') ?: $model);
-        if (! isset(AnthropicService::MODELS[$model]) || ! isset(AnthropicService::MODELS[$judgeModel])) {
-            $this->error('Modelo desconhecido. Modelos: '.implode(', ', array_keys(AnthropicService::MODELS)).'.');
+        $provider = AssistantSettings::providerOf($model);
+        if (! $provider || ! AssistantSettings::providerOf($judgeModel)) {
+            $this->error('Modelo desconhecido. Modelos: '.implode(', ', [...array_keys(AnthropicService::MODELS), ...array_keys(OpenAiService::models('api'))]).'.');
 
             return self::FAILURE;
         }
-        if (! isset(AssistantSettings::EFFORTS[$effort]) || ! AnthropicService::accepts($model, $effort)) {
+        foreach (array_unique([$provider, (string) AssistantSettings::providerOf($judgeModel)]) as $p) {
+            if ($p === 'openai' ? ! $openai->apiUsable() : ! $ai->apiKey()) {
+                $this->error($p === 'openai'
+                    ? 'Cadastre a chave de API e ligue a integração em Integrações › OpenAI: a avaliação usa a mesma chave do assistente (nunca o Codex CLI).'
+                    : 'Cadastre a chave de API em Integrações › Anthropic: a avaliação usa a mesma chave do assistente (nunca o Claude Code).');
+
+                return self::FAILURE;
+            }
+        }
+        if (! isset(AssistantSettings::EFFORTS[$effort]) || ! in_array($effort, AssistantSettings::models($provider)[$model]['efforts'] ?? [], true)) {
             $this->error('Esforço inválido para este modelo. Use low, medium ou high.');
 
             return self::FAILURE;
@@ -97,7 +104,7 @@ class AssistantEvalCommand extends Command
                 try {
                     $verdict = $eval->judge($case, $run, $judgeModel);
                 } catch (Throwable $e) {
-                    $verdict = ['nota' => 0, 'aprovado' => false, 'motivo' => 'Juiz indisponível: '.AnthropicService::explainApiError($e), 'cost' => 0.0];
+                    $verdict = ['nota' => 0, 'aprovado' => false, 'motivo' => 'Juiz indisponível: '.(OpenAiService::isModel($judgeModel) ? $openai->explainApiError($e) : AnthropicService::explainApiError($e)), 'cost' => 0.0];
                 }
             }
             $totals['cost'] += $run['cost'];

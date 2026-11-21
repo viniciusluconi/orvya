@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Banner, DescriptionList, Field, FormModal, Select, Spinner, Switch, TextInput, Textarea, useConfirm, useToast } from '@orvya/ui';
 import { ApiError, api, errorMessage } from '@/lib/api';
 import { ErrorCard } from '@/components/ErrorCard';
-import type { AssistantEffort, AssistantView } from './types';
+import type { AssistantEffort, AssistantProvider, AssistantView } from './types';
 
 export const ASSISTANT_KEY = ['sa', 'support', 'assistant'] as const;
 
@@ -28,10 +28,11 @@ export function assistantState(s: AssistantView['status'] | null | undefined): {
   return { label: 'ligado', tone: 'success' };
 }
 
-interface Form { enabled: boolean; model: string; effort: AssistantEffort; budget: string; instructions: string }
+interface Form { enabled: boolean; provider: AssistantProvider; model: string; effort: AssistantEffort; budget: string; instructions: string }
 
 const toForm = (v: AssistantView): Form => ({
   enabled: v.settings.enabled,
+  provider: v.settings.provider ?? 'anthropic',
   model: v.settings.model ?? '',
   effort: v.settings.effort,
   budget: String(v.settings.dailyBudgetUsd).replace('.', ','),
@@ -57,8 +58,17 @@ export function AssistantDrawer({ canEdit, onClose }: { canEdit: boolean; onClos
 
   const v = view.data;
   const set = <K extends keyof Form>(key: K, value: Form[K]) => setForm((f) => (f ? { ...f, [key]: value } : f));
-  const modelId = form?.model || v?.integrationModel || '';
-  const efforts = v ? v.efforts.filter((e) => v.models.find((m) => m.id === modelId)?.efforts.includes(e.id) ?? true) : [];
+  // Sem a lista de provedores (servidor antigo), só a Anthropic, com os modelos de antes.
+  const providers = v?.providers ?? (v ? [{ id: 'anthropic' as const, label: 'Anthropic', integration: 'anthropic', defaultModel: v.integrationModel, models: v.models }] : []);
+  const provider = providers.find((p) => p.id === (form?.provider ?? 'anthropic')) ?? providers[0];
+  const models = provider?.models ?? [];
+  const defaultModel = provider?.defaultModel ?? '';
+  const modelId = form?.model || defaultModel;
+  const efforts = v ? v.efforts.filter((e) => models.find((m) => m.id === modelId)?.efforts.includes(e.id) ?? true) : [];
+  const withEffort = (f: Form, model: string): Form => {
+    const allowed = models.find((m) => m.id === (model || defaultModel))?.efforts ?? [];
+    return { ...f, model, effort: allowed.includes(f.effort) ? f.effort : (v?.defaults.effort ?? 'medium') };
+  };
 
   const save = async () => {
     if (!form || !v) return;
@@ -70,7 +80,7 @@ export function AssistantDrawer({ canEdit, onClose }: { canEdit: boolean; onClos
     if (form.enabled && !v.settings.enabled) {
       const ok = await confirm({
         title: 'Ligar o assistente de IA?',
-        message: 'Ele passa a responder as conversas do atendimento automático pela chave de API da Anthropic. Antes de ligar em produção: rode a avaliação (php artisan orvya:assistant-eval) e confira o custo, revise as páginas da referência do produto e publique a Política de Privacidade atualizada.',
+        message: `Ele passa a responder as conversas do atendimento automático pela chave de API da ${provider?.label ?? 'Anthropic'}. Antes de ligar em produção: rode a avaliação (php artisan orvya:assistant-eval) e confira o custo, revise as páginas da referência do produto e publique a Política de Privacidade atualizada.`,
         confirmLabel: 'Ligar o assistente',
       });
       if (!ok) return;
@@ -79,7 +89,7 @@ export function AssistantDrawer({ canEdit, onClose }: { canEdit: boolean; onClos
     setErrors({});
     try {
       const data = await api.put<AssistantView>('/superadmin/support/assistant', {
-        enabled: form.enabled, model: form.model || null, effort: form.effort, dailyBudgetUsd: budget, instructions: form.instructions.trim() || null,
+        enabled: form.enabled, ...(v.providers ? { provider: form.provider } : {}), model: form.model || null, effort: form.effort, dailyBudgetUsd: budget, instructions: form.instructions.trim() || null,
       });
       queryClient.setQueryData(ASSISTANT_KEY, data);
       void queryClient.invalidateQueries({ queryKey: ['sa', 'support', 'list'] });
@@ -118,18 +128,33 @@ export function AssistantDrawer({ canEdit, onClose }: { canEdit: boolean; onClos
           <section aria-labelledby="assistant-settings" className="flex flex-col gap-4">
             <h3 id="assistant-settings" className="m-0 text-sm font-semibold">Ajustes</h3>
             <Switch checked={form.enabled} disabled={!canEdit} onChange={(on) => set('enabled', on)} label="Responder as conversas do atendimento automático com o assistente de IA" />
+            {providers.length > 1 && (
+              <Field label="Provedor de IA" htmlFor="assistant-provider" error={errors.provider} hint="Sempre pela chave de API da integração: as assinaturas (Claude Code e Codex CLI) não atendem outras pessoas.">
+                <Select
+                  id="assistant-provider"
+                  value={form.provider}
+                  disabled={!canEdit}
+                  onChange={(e) => {
+                    const next = e.target.value as AssistantProvider;
+                    const target = providers.find((p) => p.id === next);
+                    const allowed = target?.models.find((m) => m.id === target.defaultModel)?.efforts ?? [];
+                    setForm((f) => (f ? { ...f, provider: next, model: '', effort: allowed.includes(f.effort) ? f.effort : v.defaults.effort } : f));
+                  }}
+                  options={providers.map((p) => ({ value: p.id, label: `${p.label} (chave de API em Integrações › ${p.label})` }))}
+                />
+              </Field>
+            )}
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Modelo" htmlFor="assistant-model" error={errors.model} hint="Pela chave de API de Integrações › Anthropic, nunca pelo Claude Code.">
+              <Field label="Modelo" htmlFor="assistant-model" error={errors.model} hint={`Pela chave de API de Integrações › ${provider?.label ?? 'Anthropic'}, nunca pela assinatura (${provider?.id === 'openai' ? 'Codex CLI' : 'Claude Code'}).`}>
                 <Select
                   id="assistant-model"
                   value={form.model}
                   disabled={!canEdit}
                   onChange={(e) => {
                     const next = e.target.value;
-                    const allowed = v.models.find((m) => m.id === (next || v.integrationModel))?.efforts ?? [];
-                    setForm((f) => (f ? { ...f, model: next, effort: allowed.includes(f.effort) ? f.effort : v.defaults.effort } : f));
+                    setForm((f) => (f ? withEffort(f, next) : f));
                   }}
-                  options={[{ value: '', label: `O da integração: ${(v.models.find((m) => m.id === v.integrationModel)?.label ?? v.integrationModel).replace(/\s*\(.*\)$/, '')}` }, ...v.models.map((m) => ({ value: m.id, label: m.label }))]}
+                  options={[{ value: '', label: `${provider?.id === 'openai' ? 'O recomendado' : 'O da integração'}: ${(models.find((m) => m.id === defaultModel)?.label ?? defaultModel).replace(/\s*\(.*\)$/, '')}` }, ...models.map((m) => ({ value: m.id, label: m.label }))]}
                 />
               </Field>
               <Field label="Esforço" htmlFor="assistant-effort" error={errors.effort} hint="Médio é o recomendado para o atendimento.">
@@ -148,6 +173,7 @@ export function AssistantDrawer({ canEdit, onClose }: { canEdit: boolean; onClos
             <h3 id="assistant-status" className="m-0 text-sm font-semibold">Situação</h3>
             <DescriptionList inline items={[
               ['Assistente', state.label.charAt(0).toUpperCase() + state.label.slice(1)],
+              ...(status.providerLabel ? [['Provedor', `${status.providerLabel} (chave de API)`] as [string, string]] : []),
               ['Modelo em uso', `${status.modelLabel} · esforço ${v.efforts.find((e) => e.id === status.effort)?.label.replace(/\s*\(.*\)$/, '').toLowerCase() ?? status.effort}`],
               ['Gasto hoje', `${usd(status.spentToday)} de ${usd(status.dailyBudgetUsd)}`],
             ]} />
@@ -178,7 +204,7 @@ export function AssistantDrawer({ canEdit, onClose }: { canEdit: boolean; onClos
               ['Nas instruções', ref.mode === 'inline' ? `inteira${ref.tokens ? ` (${count(ref.tokens)} tokens)` : ''}` : ref.mode === 'map' ? `o mapa, e a IA lê a página${ref.tokens ? ` (${count(ref.tokens)} tokens no total)` : ''}` : 'nada ainda'],
             ]} />
             <p className="m-0 text-xs text-muted-foreground">
-              Gerada do código do Orvya com php artisan orvya:assistant-reference (e todo dia, para as áreas que mudaram, pelo executor de revisões). As páginas ficam no repositório: revise antes de ligar. Custos estimados pela tabela de preços da Anthropic conferida em {DAY.format(new Date(`${v.pricesCheckedAt}T00:00:00Z`))}.
+              Gerada do código do Orvya com php artisan orvya:assistant-reference (e todo dia, para as áreas que mudaram, pelo executor de revisões). As páginas ficam no repositório: revise antes de ligar. Custos estimados pela tabela de preços da Anthropic conferida em {DAY.format(new Date(`${v.pricesCheckedAt}T00:00:00Z`))}{v.openaiPricesCheckedAt ? ` e pela da OpenAI conferida em ${DAY.format(new Date(`${v.openaiPricesCheckedAt}T00:00:00Z`))}` : ''}.
             </p>
           </section>
         </div>

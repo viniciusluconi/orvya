@@ -3,6 +3,7 @@
 namespace App\Modules\Support\Assistant;
 
 use App\Modules\Reviews\Ai\AnthropicService;
+use App\Modules\Reviews\Ai\OpenAiService;
 use App\Modules\Support\SupportChannel;
 use App\Modules\Support\SupportSettings;
 use Illuminate\Support\Str;
@@ -211,7 +212,7 @@ TXT;
                 $run['error'] = 'sem resposta final em '.self::MAX_ROUNDS.' rodadas';
             }
         } catch (Throwable $e) {
-            $run['error'] = AnthropicService::explainApiError($e);
+            $run['error'] = $this->explain($e, $model);
         }
         if ($run['raw'] !== '') {
             $formatted = $channel->format(trim($run['raw']));
@@ -313,7 +314,15 @@ TXT;
             'aprovado' => ['type' => 'boolean'],
             'motivo' => ['type' => 'string'],
         ], 'required' => ['nota', 'aprovado', 'motivo'], 'additionalProperties' => false];
-        $res = $this->callJudge([
+        $res = $this->callJudge(OpenAiService::isModel($model) ? [
+            'model' => $model,
+            'instructions' => self::JUDGE_SYSTEM,
+            'input' => [['role' => 'user', 'content' => $prompt]],
+            'reasoning' => ['effort' => 'low'],
+            'max_output_tokens' => 4000,
+            'store' => false,
+            'text' => ['format' => ['type' => 'json_schema', 'name' => 'nota_do_juiz', 'schema' => $schema, 'strict' => true]],
+        ] : [
             'maxTokens' => 4000,
             'model' => $model,
             'system' => self::JUDGE_SYSTEM,

@@ -14,6 +14,7 @@ use App\Models\SupportConversation;
 use App\Models\SupportMessage;
 use App\Models\User;
 use App\Modules\Reviews\Ai\AnthropicService;
+use App\Modules\Reviews\Ai\OpenAiService;
 use App\Modules\Support\Assistant\AssistantSettings;
 use App\Modules\Support\Assistant\AssistantUsage;
 use App\Modules\Support\Reference\ProductReference;
@@ -320,6 +321,7 @@ class SupportController extends Controller
     private function assistantPayload(): array
     {
         $efforts = AssistantSettings::EFFORTS;
+        $list = static fn (string $provider) => array_map(static fn (string $id, array $m) => ['id' => $id, 'label' => $m['label'], 'efforts' => $m['efforts']], array_keys(AssistantSettings::models($provider)), AssistantSettings::models($provider));
 
         return [
             'settings' => $this->assistant->get(),
@@ -327,15 +329,17 @@ class SupportController extends Controller
             'stats' => $this->usage->stats(),
             'reference' => $this->reference->status(),
             'integrationModel' => $this->ai->model(),
-            'models' => array_map(static fn (string $id) => [
-                'id' => $id,
-                'label' => AnthropicService::MODELS[$id]['label'],
-                'efforts' => array_values(array_intersect(array_keys($efforts), AnthropicService::MODELS[$id]['efforts'])),
-            ], array_keys(AnthropicService::MODELS)),
+            'models' => $list('anthropic'),
+            // Cada provedor com os modelos dele e o padrão (sempre pela chave de API).
+            'providers' => [
+                ['id' => 'anthropic', 'label' => 'Anthropic', 'integration' => 'anthropic', 'defaultModel' => $this->ai->model(), 'models' => $list('anthropic')],
+                ['id' => 'openai', 'label' => 'OpenAI', 'integration' => 'openai', 'defaultModel' => OpenAiService::DEFAULT_MODEL, 'models' => $list('openai')],
+            ],
             'efforts' => array_map(static fn (string $id) => ['id' => $id, 'label' => $efforts[$id]], array_keys($efforts)),
             'defaults' => ['effort' => AssistantSettings::DEFAULT_EFFORT, 'dailyBudgetUsd' => AssistantSettings::DEFAULT_BUDGET_USD],
             'maxInstructions' => AssistantSettings::MAX_INSTRUCTIONS,
             'pricesCheckedAt' => AssistantUsage::PRICES_CHECKED_AT,
+            'openaiPricesCheckedAt' => AssistantUsage::OPENAI_PRICES_CHECKED_AT,
         ];
     }
 

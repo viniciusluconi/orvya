@@ -12,7 +12,9 @@ use Illuminate\Support\Carbon;
  * diário e os números do painel (últimos 30 dias).
  *
  * O custo é estimado pelos tokens da resposta da API e pela tabela PRICES (US$ por milhão de tokens), conferida em
- * PRICES_CHECKED_AT na página de preços da Anthropic. "Escrita no cache" é a de 5 minutos (a que o assistente usa).
+ * PRICES_CHECKED_AT (Anthropic) e OPENAI_PRICES_CHECKED_AT (OpenAI) nas páginas de preços. "Escrita no cache" é a de 5 minutos da Anthropic
+ * (a que o assistente usa); a OpenAI não cobra a escrita. Acima de 272 mil tokens de entrada, os modelos da OpenAI têm
+ * outro preço (over272k).
  */
 final class AssistantUsage
 {
@@ -20,13 +22,26 @@ final class AssistantUsage
 
     public const PRICES_SOURCE = 'https://platform.claude.com/docs/en/about-claude/pricing';
 
-    /** @var array<string, array{input: float, cacheWrite: float, cacheRead: float, output: float, over100k?: array{input: float, cacheWrite: float, cacheRead: float, output: float}}> */
+    /** Preços dos modelos da OpenAI, conferidos à parte. */
+    public const OPENAI_PRICES_CHECKED_AT = '2026-11-21';
+
+    public const OPENAI_PRICES_SOURCE = 'https://developers.openai.com/api/docs/pricing';
+
+    /** @var array<string, array{input: float, cacheWrite: float, cacheRead: float, output: float, over100k?: array{input: float, cacheWrite: float, cacheRead: float, output: float}, over272k?: array{input: float, cacheWrite: float, cacheRead: float, output: float}}> */
     public const PRICES = [
         'claude-opus-5-5' => ['input' => 4.0, 'cacheWrite' => 5.0, 'cacheRead' => 0.20, 'output' => 20.0],
         'claude-sonnet-5-5' => ['input' => 2.0, 'cacheWrite' => 2.5, 'cacheRead' => 0.10, 'output' => 10.0],
         'claude-haiku-5-5' => ['input' => 0.10, 'cacheWrite' => 0.125, 'cacheRead' => 0.01, 'output' => 0.50,
             'over100k' => ['input' => 0.50, 'cacheWrite' => 0.625, 'cacheRead' => 0.05, 'output' => 2.50]],
         'claude-fable-5-2' => ['input' => 8.0, 'cacheWrite' => 10.0, 'cacheRead' => 0.20, 'output' => 40.0],
+        'gpt-6.2-sol' => ['input' => 2.0, 'cacheWrite' => 2.0, 'cacheRead' => 0.10, 'output' => 10.0,
+            'over272k' => ['input' => 4.0, 'cacheWrite' => 4.0, 'cacheRead' => 0.20, 'output' => 15.0]],
+        'gpt-6.2-astra' => ['input' => 8.0, 'cacheWrite' => 8.0, 'cacheRead' => 0.40, 'output' => 40.0,
+            'over272k' => ['input' => 16.0, 'cacheWrite' => 16.0, 'cacheRead' => 0.80, 'output' => 60.0]],
+        'gpt-6.1-terra' => ['input' => 1.0, 'cacheWrite' => 1.0, 'cacheRead' => 0.05, 'output' => 5.0,
+            'over272k' => ['input' => 2.0, 'cacheWrite' => 2.0, 'cacheRead' => 0.10, 'output' => 7.50]],
+        'gpt-6-luna' => ['input' => 0.10, 'cacheWrite' => 0.10, 'cacheRead' => 0.01, 'output' => 0.50,
+            'over272k' => ['input' => 0.20, 'cacheWrite' => 0.20, 'cacheRead' => 0.02, 'output' => 0.75]],
     ];
 
     /** Fuso do "dia" do teto diário. */
@@ -43,9 +58,12 @@ final class AssistantUsage
         $input = (int) ($usage['input'] ?? 0);
         $read = (int) ($usage['cacheRead'] ?? 0);
         $write = (int) ($usage['cacheWrite'] ?? 0);
-        // Haiku 5.5: prompt acima de 100 mil tokens (entrada + cache) tem outro preço, em todas as categorias.
+        // Haiku 5.5: prompt acima de 100 mil tokens (entrada + cache) tem outro preço, em todas as categorias; os modelos
+        // da OpenAI, acima de 272 mil.
         if (isset($p['over100k']) && $input + $read + $write > 100_000) {
             $p = $p['over100k'];
+        } elseif (isset($p['over272k']) && $input + $read + $write > 272_000) {
+            $p = $p['over272k'];
         }
 
         return round(($input * $p['input'] + $write * $p['cacheWrite'] + $read * $p['cacheRead'] + (int) ($usage['output'] ?? 0) * $p['output']) / 1_000_000, 6);

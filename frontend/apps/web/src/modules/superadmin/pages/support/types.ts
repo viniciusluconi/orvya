@@ -147,6 +147,9 @@ export interface SupportList {
 
 export type AssistantEffort = 'low' | 'medium' | 'high';
 
+/** Provedor do assistente, sempre pela chave de API (as assinaturas Claude e ChatGPT não atendem outras pessoas). */
+export type AssistantProvider = 'anthropic' | 'openai';
+
 export interface AssistantStatus {
   enabled: boolean;
   /** Chave de API, integração ligada e WhatsApp pronto. */
@@ -155,6 +158,8 @@ export interface AssistantStatus {
   /** Ligado e pronto, mas com o teto do dia atingido. */
   paused: boolean;
   active: boolean;
+  provider?: AssistantProvider;
+  providerLabel?: string;
   model: string;
   modelLabel: string;
   effort: AssistantEffort;
@@ -184,16 +189,19 @@ export interface AssistantStats {
 }
 
 export interface AssistantView {
-  settings: { enabled: boolean; model: string | null; effort: AssistantEffort; dailyBudgetUsd: number; instructions: string };
+  settings: { enabled: boolean; provider?: AssistantProvider; model: string | null; effort: AssistantEffort; dailyBudgetUsd: number; instructions: string };
   status: AssistantStatus;
   stats: AssistantStats;
   reference: { pages: number; areas: number; generatedAt: string | null; tokens: number | null; mode: 'none' | 'inline' | 'map'; promptVersion: number };
   integrationModel: string;
   models: { id: string; label: string; efforts: AssistantEffort[] }[];
+  /** Cada provedor com os modelos dele e o padrão (o da integração, na Anthropic; o recomendado, na OpenAI). */
+  providers?: { id: AssistantProvider; label: string; integration: string; defaultModel: string; models: { id: string; label: string; efforts: AssistantEffort[] }[] }[];
   efforts: { id: AssistantEffort; label: string }[];
   defaults: { effort: AssistantEffort; dailyBudgetUsd: number };
   maxInstructions: number;
   pricesCheckedAt: string;
+  openaiPricesCheckedAt?: string;
 }
 
 export interface AgendaContact {

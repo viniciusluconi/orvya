@@ -90,6 +90,31 @@ describe('Atendimento › Assistente de IA', () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
+  it('troca o provedor para a OpenAI, com os modelos dela, sempre pela chave de API', async () => {
+    const providers: NonNullable<AssistantView['providers']> = [
+      { id: 'anthropic', label: 'Anthropic', integration: 'anthropic', defaultModel: 'claude-opus-5-5', models: VIEW.models },
+      { id: 'openai', label: 'OpenAI', integration: 'openai', defaultModel: 'gpt-6.2-sol', models: [
+        { id: 'gpt-6.2-sol', label: 'GPT-6.2 Sol (recomendado)', efforts: ['low', 'medium', 'high'] },
+        { id: 'gpt-6-luna', label: 'GPT-6 Luna (mais econômico)', efforts: ['low', 'medium', 'high'] },
+      ] },
+    ];
+    const view: AssistantView = { ...VIEW, providers, settings: { ...VIEW.settings, enabled: true, provider: 'anthropic' }, status: { ...STATUS, provider: 'anthropic', providerLabel: 'Anthropic' }, openaiPricesCheckedAt: '2026-11-21' };
+    const put = vi.spyOn(api, 'put').mockResolvedValue(view as never);
+    renderDrawer(view);
+    const dialog = within(await screen.findByRole('dialog', { name: 'Assistente de IA' }));
+    const provider = await dialog.findByLabelText<HTMLSelectElement>('Provedor de IA');
+    expect(dialog.getByText('Provedor').nextSibling?.textContent).toBe('Anthropic (chave de API)');
+    fireEvent.change(provider, { target: { value: 'openai' } });
+    const model = dialog.getByLabelText<HTMLSelectElement>('Modelo');
+    expect(model.value).toBe('');
+    expect(within(model).getAllByRole('option').map((o) => o.textContent)).toEqual(['O recomendado: GPT-6.2 Sol', 'GPT-6.2 Sol (recomendado)', 'GPT-6 Luna (mais econômico)']);
+    expect(dialog.getByText(/nunca pela assinatura \(Codex CLI\)/)).toBeTruthy();
+    fireEvent.change(model, { target: { value: 'gpt-6-luna' } });
+    expect(dialog.getByText(/pela da OpenAI conferida em 21\/11\/2026/)).toBeTruthy();
+    fireEvent.click(dialog.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(put).toHaveBeenCalledWith('/superadmin/support/assistant', { enabled: true, provider: 'openai', model: 'gpt-6-luna', effort: 'medium', dailyBudgetUsd: 5, instructions: null }));
+  });
+
   it('teto inválido não chega ao servidor, e o erro do campo aparece', async () => {
     const put = vi.spyOn(api, 'put');
     renderDrawer({ ...VIEW, settings: { ...VIEW.settings, enabled: true }, status: STATUS });

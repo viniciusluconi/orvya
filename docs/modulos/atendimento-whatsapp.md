@@ -2,7 +2,7 @@
 
 Suporte do Orvya pelo número de WhatsApp da plataforma (Meta Cloud API), respondido no Super Admin › **Atendimento**, com o WhatsApp em Integrações. Não confundir com os Atendimentos (`consultations`) dos escritórios, nem com o WhatsApp por escritório, que continua fora ([descontinuados](descontinuados.md)). O desenho separa um núcleo sem canal (`Modules/Support`: conversas, contatos, linha do tempo, quem atende, ciclo do atendimento, avisos à equipe) e um módulo por canal (`Modules/WhatsApp`: entrega, formato, janela, modelos, webhook). Site e app entram depois como outros canais do mesmo núcleo.
 
-Fase 1: respostas automáticas e a equipe. Fase 2: o assistente de IA (Anthropic), na seção [Assistente de IA](#assistente-de-ia-fase-2), desligado por padrão. Fase 3: as mensagens automáticas (boas-vindas, avisos da conta e da assinatura, cobrança e marketing), na seção [Mensagens automáticas](#mensagens-automáticas-fase-3), também desligadas por padrão.
+Fase 1: respostas automáticas e a equipe. Fase 2: o assistente de IA (Anthropic ou OpenAI), na seção [Assistente de IA](#assistente-de-ia-fase-2), desligado por padrão. Fase 3: as mensagens automáticas (boas-vindas, avisos da conta e da assinatura, cobrança e marketing), na seção [Mensagens automáticas](#mensagens-automáticas-fase-3), também desligadas por padrão.
 
 Fonte das regras da Meta: a documentação da Meta (Cloud API, webhooks e overrides, BSUID e changelog), conferida em 11/2026, e o que foi aprendido em produção, registrado nesta página.
 
@@ -69,11 +69,13 @@ A tela só aparece com `features.support === true` em `/auth/me` (o servidor pub
 
 Responde as conversas do atendimento automático (`mode = AI`) quando está **ligado e pronto**; sem ele, valem as respostas automáticas da fase 1. Ligar, modelo, esforço, teto e orientações ficam em Super Admin › Atendimento › **Assistente de IA** (o botão acima da busca mostra a situação: ligado, não pronto, pausado até amanhã ou desligado).
 
-### Conexão com a Anthropic
+### Conexão com a IA (Anthropic ou OpenAI)
 
-- **Só a chave de API** de Integrações › Anthropic (`AnthropicService::client()` e `apiKey()`), mesmo com as revisões no modo Claude Code: a assinatura Claude não atende outras pessoas, e `cli()` nunca é chamado. Sem chave, a integração desligada ou o WhatsApp não pronto, o assistente fica "não pronto" e a gaveta diz o que falta.
-- **Chamada** (`SupportAssistant::params` e `callModel`): `beta->messages->create` com o prompt fixo em cache (`cacheControl` ephemeral) e as 15 ferramentas sempre na mesma ordem, com `strict: true` e `additionalProperties: false`; `cacheControl` automático na conversa; `outputConfig.effort` (médio por padrão); `fallbacks: 'default'` com o beta `server-side-fallback-2026-07-01` quando o modelo aceita; `maxTokens` 16.000 e 30 s por chamada.
-- **Modelo e esforço** em `support.assistant` (padrão: o modelo da integração, esforço médio). O estado do atendimento vai numa mensagem de sistema no fim da conversa, fora do cache.
+- **Provedor** em `support.assistant.provider` (desde 21/11/2026; padrão `anthropic`), escolhido na gaveta: **Anthropic** (Integrações › Anthropic) ou **OpenAI** (Integrações › OpenAI). O mesmo assistente atende o chat e o WhatsApp: o canal só muda a entrega e o formato.
+- **Só a chave de API** do provedor (`AnthropicService::client()` e `apiKey()`; `OpenAiService::responses()` e `apiKey()`), mesmo com as revisões no Claude Code ou no Codex CLI: as assinaturas Claude e ChatGPT são de uso do operador e não atendem outras pessoas, e `cli()` nunca é chamado. Sem chave, a integração desligada (a OpenAI nasce desligada) ou o WhatsApp não pronto, o assistente fica "não pronto" e a gaveta diz o que falta. Trocar de provedor sem escolher o modelo volta para o padrão dele.
+- **OpenAI** (`SupportAssistant::openAiParams`): a mesma conversa pela Responses API, com as instruções fixas e as 15 ferramentas na mesma ordem (o cache da OpenAI é automático, com `prompt_cache_key`), no modo estrito (todo campo obrigatório, o opcional aceitando `null`, que vira ausente antes da ferramenta), `reasoning.effort` (médio por padrão), `store: false` com o raciocínio cifrado reenviado na rodada seguinte, o estado do atendimento como mensagem do desenvolvedor no fim e `max_output_tokens` 16.000. Modelos: GPT-6.2 Sol (padrão), GPT-6.2 Astra, GPT-6.1 Terra e GPT-6 Luna. A avaliação (`orvya:assistant-eval --model=gpt-6.2-sol`) também roda pela OpenAI, com o juiz no formato de esquema JSON dela.
+- **Chamada pela Anthropic** (`SupportAssistant::params` e `callModel`): `beta->messages->create` com o prompt fixo em cache (`cacheControl` ephemeral) e as 15 ferramentas sempre na mesma ordem, com `strict: true` e `additionalProperties: false`; `cacheControl` automático na conversa; `outputConfig.effort` (médio por padrão); `fallbacks: 'default'` com o beta `server-side-fallback-2026-07-01` quando o modelo aceita; `maxTokens` 16.000 e 30 s por chamada.
+- **Modelo e esforço** em `support.assistant` (padrão: na Anthropic, o modelo da integração; na OpenAI, o GPT-6.2 Sol; esforço médio). O estado do atendimento vai numa mensagem de sistema no fim da conversa, fora do cache.
 
 ### Como responde
 
@@ -126,6 +128,7 @@ Primeiras ações: **reenviar convite** de um membro pendente (administrador; `M
 
 - `SupportAiCall`: uma linha por chamada (resposta e lembrete, também as descartadas e as que falharam), com modelo, esforço, tokens de entrada, cache lido, cache gravado e saída, custo estimado, duração, motivo da parada e erro; sem texto. Segue a retenção das conversas.
 - Custo pela tabela `AssistantUsage::PRICES` (US$ por milhão de tokens), conferida em 13/11/2026 na página de preços da Anthropic: Opus 5.5 4 / 5 / 0,20 / 20 (entrada, escrita no cache de 5 min, cache lido, saída), Sonnet 5.5 2 / 2,50 / 0,10 / 10, Haiku 5.5 0,10 / 0,125 / 0,01 / 0,50 (acima de 100 mil tokens de prompt, 0,50 / 0,625 / 0,05 / 2,50), Fable 5.2 8 / 10 / 0,20 / 40.
+- Modelos da OpenAI, conferidos em 21/11/2026 na página de preços da OpenAI (`OPENAI_PRICES_CHECKED_AT`; entrada, cache lido, saída; a OpenAI não cobra a escrita no cache, e a entrada gravada é a sem o cache): GPT-6.2 Sol 2 / 0,10 / 10, GPT-6.2 Astra 8 / 0,40 / 40, GPT-6.1 Terra 1 / 0,05 / 5, GPT-6 Luna 0,10 / 0,01 / 0,50; acima de 272 mil tokens de entrada, 4 / 0,20 / 15, 16 / 0,80 / 60, 2 / 0,10 / 7,50 e 0,20 / 0,02 / 0,75.
 - Teto diário `support.assistant.dailyBudgetUsd` (padrão US$ 5, dia de Brasília): passou dele, a IA para até o dia seguinte, a resposta automática assume e a equipe recebe um aviso, uma vez por dia. A gaveta mostra o gasto do dia e de 30 dias, por atendimento encerrado e por resolvido sem a equipe, e a parte da entrada lida do cache.
 
 ### Referência do produto
@@ -280,6 +283,7 @@ Depois de ligar, o aviso do primeiro acesso aparece na Área de trabalho para qu
 - **Perguntas da seção 9 do pedido sem resposta:** valem os padrões (retenção de 12 meses, horário "dias úteis, das 9h às 18h", modelos escritos pela sessão e aprovados antes do envio, nenhum código pelo WhatsApp: os códigos continuam por SMS; os avisos da conta pelo WhatsApp são as mensagens automáticas da fase 3, só com o aceite no app).
 - **Fase 2: avaliação com custo não executada.** *Comportamento atual:* o comando e os 54 casos estão prontos e o CI confere o formato; nada chamou a Anthropic (testes sem rede). *Risco:* o prompt nunca foi medido com o modelo real. *Próximo passo:* `php artisan orvya:assistant-eval --json=avaliacao.json` com a chave de produção (estimativa da sessão, não medida: entre US$ 2 e 4 por rodada completa com o Opus 5.5 e o juiz), revisar as falhas e ajustar o prompt.
 - **Fase 2: referência do produto não gerada.** *Comportamento atual:* a pasta `backend/resources/assistant/referencia/` está vazia, e sem ela o prompt avisa que a referência ainda não existe e a IA responde só com as ferramentas. *Próximo passo:* gerar (`orvya:assistant-reference --executor`), uma pessoa revisar as 20 páginas e fazer o commit.
+- **Fase 2 com a OpenAI: política e contrato a decidir.** Com a OpenAI como provedor do assistente, a Política de Privacidade e os contratos precisam citá-la como operadora (OpenAI, L.L.C., nos Estados Unidos). O texto está proposto no rascunho abaixo, **à espera da decisão do responsável** (texto legal); até lá, o provedor do assistente em produção deve continuar a Anthropic.
 - **Fase 2: cláusulas-padrão e política.** O texto proposto (abaixo) cita a Anthropic como operadora e a transferência para os EUA pelas cláusulas-padrão da ANPD (Res. CD/ANPD 19/2024); publicar o texto não basta: as cláusulas precisam estar no contrato com a Anthropic (e com a Meta). A Anthropic não entra como suboperadora dos escritórios porque o assistente não lê dados da carteira (pergunta 9.8, a confirmar).
 - **Fase 2: perguntas da seção 9 sem resposta:** valem os padrões (ações: reenviar convite, segunda via e registrar pedido; o modelo da integração com esforço médio e teto de US$ 5 por dia, pela mesma chave de API; o assistente nunca lê dados dos escritórios; clientes do portal recebem só orientação).
 - **Fase 2: segunda via pela rota do Super Admin.** A tela Plano dos escritórios mostra o link da fatura mas não tem "reenviar"; a ação usa o mesmo envio do "Reenviar fatura" do Super Admin (`InvoicesAdminService::resend`), executado como a pessoa confirmada e com a permissão `plan.manage` conferida antes. Se a tela Plano ganhar o reenvio, a ação passa a usar o service dela.
@@ -324,3 +328,15 @@ Proposta para a Política de Privacidade, publicada no site (fora deste reposit�
 **8. Tratamento e transferência internacional** (acrescentar):
 
 > No atendimento por assistente virtual, as mensagens e os dados de conta mostrados no atendimento são transferidos para a Anthropic, nos Estados Unidos. Essa transferência, assim como a do canal do WhatsApp com a Meta, se apoia nas cláusulas-padrão contratuais aprovadas pela ANPD (Resolução CD/ANPD nº 19/2024).
+
+### Proposta para a OpenAI como provedor do assistente (a decidir pelo responsável)
+
+Só vale se a OpenAI for ligada como provedor do assistente em produção. Proposta da sessão de 21/11/2026, não aprovada:
+
+**7.2. Fornecedores necessários à operação** (no lugar do parágrafo da Anthropic, ou ao lado dele, conforme o provedor em uso):
+
+> No atendimento por assistente virtual, a OpenAI, L.L.C. atua como operadora: recebe as mensagens da conversa e os dados de conta descritos na seção 4.7 apenas para gerar a resposta, pela API comercial dela, sem guardar a conversa (`store: false`) e sem usar os dados recebidos para treinar modelos.
+
+**8. Tratamento e transferência internacional** (idem):
+
+> No atendimento por assistente virtual, as mensagens e os dados de conta mostrados no atendimento são transferidos para a OpenAI, nos Estados Unidos, com base nas cláusulas-padrão contratuais aprovadas pela ANPD (Resolução CD/ANPD nº 19/2024).

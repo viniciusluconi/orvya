@@ -5,6 +5,7 @@ namespace App\Modules\Support;
 use App\Core\Validation\Schema;
 use App\Core\Validation\Z;
 use App\Modules\Reviews\Ai\AnthropicService;
+use App\Modules\Reviews\Ai\OpenAiService;
 use App\Modules\Support\Assistant\AssistantSettings;
 
 /** Validação do Atendimento (Super Admin › Atendimento). */
@@ -89,7 +90,8 @@ final class Schemas
     {
         return Z::object([
             'enabled' => Z::boolean()->optional(),
-            'model' => Z::enum(array_keys(AnthropicService::MODELS), 'Modelo desconhecido.')->optional()->nullable(),
+            'provider' => Z::enum(array_keys(AssistantSettings::PROVIDERS), 'Provedor de IA desconhecido.')->optional(),
+            'model' => Z::enum([...array_keys(AnthropicService::MODELS), ...array_keys(OpenAiService::models('api'))], 'Modelo desconhecido.')->optional()->nullable(),
             'effort' => Z::enum(array_keys(AssistantSettings::EFFORTS), 'Esforço desconhecido.')->optional(),
             'dailyBudgetUsd' => Z::number('Informe o teto em dólares.')->min(0, 'O teto não pode ser negativo.')->max(1000, 'Use um teto de até US$ 1.000 por dia.')->optional(),
             'instructions' => Z::string()->trim()->max(AssistantSettings::MAX_INSTRUCTIONS, 'Use até 4.000 caracteres nas orientações.')->optional()->nullable(),

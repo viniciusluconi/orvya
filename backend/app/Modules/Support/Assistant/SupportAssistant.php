@@ -6,6 +6,7 @@ use App\Core\Jobs\JobsService;
 use App\Models\SupportConversation;
 use App\Models\SupportMessage;
 use App\Modules\Reviews\Ai\AnthropicService;
+use App\Modules\Reviews\Ai\OpenAiService;
 use App\Modules\Support\Outreach\OutreachService;
 use App\Modules\Support\Reference\ProductReference;
 use App\Modules\Support\SupportChannel;
@@ -24,7 +25,8 @@ use Throwable;
  * do código e as ferramentas de conta (SupportTools). Núcleo sem canal: o canal fornece o histórico, a entrega, o
  * formato e a seção do prompt; o resto é daqui.
  *
- * - Desligado por padrão; só pela chave de API da integração Anthropic (AssistantSettings), nunca pelo Claude Code.
+ * - Desligado por padrão; só pela chave de API, da Anthropic ou da OpenAI (AssistantSettings), nunca pelo Claude Code
+ *   nem pelo Codex CLI (as assinaturas não atendem outras pessoas). O provedor vem do modelo: os ids não se repetem.
  * - Espera DEBOUNCE_MS para juntar mensagens seguidas (job com atraso, na fila própria `orvya-support`).
  * - Trava por conversa; no máximo MAX_PER_HOUR respostas por hora por conversa (depois, silêncio).
  * - Até MAX_ROUNDS rodadas e DEADLINE_SECONDS por resposta (CALL_TIMEOUT por chamada), num job de até 120 s.
@@ -74,7 +76,10 @@ class SupportAssistant
         protected SupportActionsService $actions,
         protected JobsService $jobs,
         protected SupportEvents $events,
-    ) {}
+        protected ?OpenAiService $openai = null,
+    ) {
+        $this->openai ??= app(OpenAiService::class);
+    }
 
     public function active(): bool
     {
@@ -270,7 +275,7 @@ class SupportAssistant
         try {
             $res = $this->callModel($params);
         } catch (Throwable $e) {
-            $calls[] = $this->usage->record($row + ['durationMs' => (int) ((microtime(true) - $started) * 1000), 'error' => AnthropicService::explainApiError($e)])->id;
+            $calls[] = $this->usage->record($row + ['durationMs' => (int) ((microtime(true) - $started) * 1000), 'error' => $this->explain($e, $model)])->id;
 
             throw $e;
         }
@@ -279,15 +284,26 @@ class SupportAssistant
         return $res;
     }
 
+    /** Motivo legível de uma falha da chamada, pelo provedor do modelo (sem a chave). */
+    protected function explain(Throwable $e, string $model): string
+    {
+        return OpenAiService::isModel($model) ? $this->openai->explainApiError($e) : AnthropicService::explainApiError($e);
+    }
+
     /**
      * Parâmetros da chamada: o prompt fixo e as ferramentas (sempre na mesma ordem) em cache, o esforço e, quando o
-     * modelo aceita, o modelo reserva do servidor. A avaliação usa os mesmos.
+     * modelo aceita, o modelo reserva do servidor. A avaliação usa os mesmos. Modelo da OpenAI: o mesmo pela Responses
+     * API ({@see openAiParams()}).
      *
      * @param  list<array<string, mixed>>  $messages
      * @return array<string, mixed>
      */
     protected function params(string $system, array $messages, string $model, string $effort): array
     {
+        if (OpenAiService::isModel($model)) {
+            return $this->openAiParams($system, $messages, $model, $effort);
+        }
+
         return [
             'maxTokens' => self::MAX_TOKENS,
             'messages' => $messages,
@@ -300,13 +316,73 @@ class SupportAssistant
     }
 
     /**
-     * Chamada à API de mensagens pela chave de API (nunca pelo Claude Code). Os testes trocam por respostas roteirizadas.
+     * Os mesmos parâmetros na Responses API da OpenAI: instruções e ferramentas (modo estrito) na mesma ordem, para o
+     * cache automático; a conversa não fica guardada na OpenAI (store = false) e o raciocínio volta cifrado.
+     *
+     * @param  list<array<string, mixed>>  $messages
+     * @return array<string, mixed>
+     */
+    protected function openAiParams(string $system, array $messages, string $model, string $effort): array
+    {
+        return [
+            'model' => $model,
+            'instructions' => $system,
+            'input' => self::openAiInput($messages),
+            'tools' => array_map(static fn (array $t) => ['type' => 'function', 'name' => $t['name'], 'description' => $t['description'], 'parameters' => OpenAiService::strictSchema($t['schema']), 'strict' => true], SupportTools::definitions()),
+            'reasoning' => ['effort' => $effort],
+            'max_output_tokens' => self::MAX_TOKENS,
+            'store' => false,
+            'include' => ['reasoning.encrypted_content'],
+            'prompt_cache_key' => 'orvya-support-assistant',
+        ];
+    }
+
+    /**
+     * A conversa no formato da Responses API: texto da pessoa, do assistente e do sistema (como instrução do
+     * desenvolvedor), os itens que a própria OpenAI devolveu (reenviados sem alteração) e os resultados das ferramentas.
+     *
+     * @param  list<array<string, mixed>>  $messages
+     * @return list<array<string, mixed>>
+     */
+    public static function openAiInput(array $messages): array
+    {
+        $input = [];
+        foreach ($messages as $m) {
+            $role = (string) ($m['role'] ?? 'user');
+            $content = $m['content'] ?? '';
+            if (is_string($content)) {
+                $input[] = ['role' => match ($role) {
+                    'assistant' => 'assistant', 'system' => 'developer', default => 'user'
+                }, 'content' => $content];
+
+                continue;
+            }
+            foreach ((array) $content as $part) {
+                $part = (array) $part;
+                if (($part['type'] ?? null) === 'tool_result') {
+                    $output = is_string($part['content'] ?? null) ? $part['content'] : (string) json_encode($part['content'] ?? '', JSON_UNESCAPED_UNICODE);
+                    $input[] = ['type' => 'function_call_output', 'call_id' => (string) ($part['toolUseID'] ?? ''), 'output' => ! empty($part['isError']) && ! str_starts_with($output, 'Erro') ? 'Erro: '.$output : $output];
+                } elseif ($role === 'assistant') {
+                    $input[] = $part;
+                }
+            }
+        }
+
+        return $input;
+    }
+
+    /**
+     * Chamada ao modelo pela chave de API do provedor (nunca pelo Claude Code nem pelo Codex CLI). Os testes trocam por
+     * respostas roteirizadas.
      *
      * @param  array<string, mixed>  $params
      * @return array{content: mixed, stop: ?string, tools: list<array{id: string, name: string, input: mixed}>, text: string, usage: array<string, int>}
      */
     protected function callModel(array $params): array
     {
+        if (OpenAiService::isModel((string) ($params['model'] ?? ''))) {
+            return OpenAiService::parse($this->openai->responses($params, self::CALL_TIMEOUT));
+        }
         $message = $this->ai->client(timeout: self::CALL_TIMEOUT)->beta->messages->create(...$params);
         $tools = [];
         $text = '';

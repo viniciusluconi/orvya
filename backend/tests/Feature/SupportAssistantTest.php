@@ -8,6 +8,7 @@ use App\Core\Jobs\HandlerJob;
 use App\Core\Jobs\JobsService;
 use App\Core\Services\SettingsService;
 use App\Core\Shared\Money;
+use App\Core\Support\Crypto;
 use App\Models\AuditLog;
 use App\Models\Membership;
 use App\Models\OutboundMessage;
@@ -22,6 +23,7 @@ use App\Models\SupportMessage;
 use App\Models\SupportVerification;
 use App\Models\User;
 use App\Modules\Reviews\Ai\AnthropicService;
+use App\Modules\Reviews\Ai\OpenAiService;
 use App\Modules\Reviews\Tasks\AdminTaskService;
 use App\Modules\Support\Assistant\AssistantEval;
 use App\Modules\Support\Assistant\AssistantSettings;
@@ -307,6 +309,68 @@ class SupportAssistantTest extends TestCase
         $second = $this->text('e se ela for colaboradora?');
         $this->assertSame('ANSWERED', $this->reply($second));
         $this->assertStringNotContainsString('Primeira resposta', $this->context(2));
+    }
+
+    public function test_provedor_openai_responde_pela_chave_de_api_na_responses_api(): void
+    {
+        // Sem a chave da OpenAI: não pronto, com o motivo, e nunca pela assinatura do ChatGPT (Codex CLI).
+        $this->enable(['provider' => 'openai']);
+        $status = app(AssistantSettings::class)->status();
+        $this->assertSame(['openai', 'OpenAI', 'gpt-6.2-sol', 'GPT-6.2 Sol', false], [$status['provider'], $status['providerLabel'], $status['model'], $status['modelLabel'], $status['ready']]);
+        $this->assertStringContainsString('Integrações › OpenAI', $status['issues'][0]);
+        $this->assertStringContainsString('Codex CLI', $status['issues'][0]);
+        app(SettingsService::class)->set(OpenAiService::SETTING, ['enabled' => false, 'apiKeyEnc' => Crypto::encrypt('sk-proj-teste-'.self::uid().'-0123456789'), 'apiKeyLast4' => '6789']);
+        $this->assertSame(['Ligue a integração com a OpenAI em Integrações › OpenAI.'], app(AssistantSettings::class)->status()['issues']);
+        app(SettingsService::class)->set(OpenAiService::SETTING, ['enabled' => true] + app(SettingsService::class)->get(OpenAiService::SETTING));
+        $this->assertTrue(app(AssistantSettings::class)->status()['active']);
+
+        // A chamada sai no formato da Responses API; a resposta da OpenAI volta inteira na rodada seguinte.
+        ScriptedAssistant::$script = [
+            OpenAiService::parse(['status' => 'completed', 'output' => [
+                ['type' => 'reasoning', 'id' => 'rs_1', 'encrypted_content' => 'cifrado', 'summary' => []],
+                ['type' => 'function_call', 'id' => 'fc_1', 'call_id' => 'call_1', 'name' => 'buscar', 'arguments' => '{"consulta":"prazo responsável"}'],
+            ], 'usage' => ['input_tokens' => 1500, 'input_tokens_details' => ['cached_tokens' => 1000], 'output_tokens' => 40]]),
+            OpenAiService::parse(['status' => 'completed', 'output' => [
+                ['type' => 'message', 'id' => 'msg_1', 'role' => 'assistant', 'content' => [['type' => 'output_text', 'text' => 'Oi! Aqui é o assistente virtual do Orvya. No processo, abra *Nova atividade* e escolha *Prazo*.']]],
+            ], 'usage' => ['input_tokens' => 1700, 'input_tokens_details' => ['cached_tokens' => 1400], 'output_tokens' => 30]]),
+        ];
+        $m = $this->text('como coloco um prazo pra outra advogada do escritório?');
+        $this->assertSame('ANSWERED', $this->reply($m));
+        $out = SupportMessage::admin()->where('conversationId', $m->conversationId)->where('direction', 'OUT')->orderByDesc('seq')->firstOrFail();
+        $this->assertSame('AI', $out->author);
+        $this->assertStringContainsString('Nova atividade', (string) $out->body);
+
+        $p = ScriptedAssistant::$params[0];
+        $this->assertSame(['gpt-6.2-sol', ['effort' => 'medium'], false, ['reasoning.encrypted_content'], SupportAssistant::MAX_TOKENS], [$p['model'], $p['reasoning'], $p['store'], $p['include'], $p['max_output_tokens']]);
+        $this->assertArrayNotHasKey('fallbacks', $p);
+        $this->assertStringContainsString('assistente virtual do suporte do Orvya', $p['instructions']);
+        $this->assertStringContainsString('Nova atividade', $p['instructions'], 'a referência inteira nas instruções');
+        $last = end($p['input']);
+        $this->assertSame('developer', $last['role'], 'o estado da resposta vai como instrução do desenvolvedor, no fim');
+        $this->assertStringContainsString('Primeira resposta deste atendimento', $last['content']);
+        $this->assertSame(array_column(SupportTools::definitions(), 'name'), array_column($p['tools'], 'name'));
+        $account = collect($p['tools'])->firstWhere('name', 'ver_conta');
+        $this->assertSame(['function', true, ['escritorio'], ['string', 'null']], [$account['type'], $account['strict'], $account['parameters']['required'], $account['parameters']['properties']['escritorio']['type']]);
+        $second = collect(ScriptedAssistant::$params[1]['input']);
+        $this->assertSame('cifrado', $second->firstWhere('type', 'reasoning')['encrypted_content']);
+        $result = $second->firstWhere('type', 'function_call_output');
+        $this->assertSame('call_1', $result['call_id']);
+        $this->assertSame('ref:agenda-tarefas-prazos', json_decode($result['output'], true)['resultados'][0]['slug']);
+
+        // Uso e custo pela tabela da OpenAI (a entrada sem o cache; o cache não cobra escrita).
+        $call = SupportAiCall::admin()->where('conversationId', $m->conversationId)->orderBy('createdAt')->firstOrFail();
+        $this->assertSame(['gpt-6.2-sol', 500, 1000, 0, 40], [$call->model, $call->inputTokens, $call->cacheReadTokens, $call->cacheWriteTokens, $call->outputTokens]);
+        $this->assertEqualsWithDelta(0.0015, AssistantUsage::cost('gpt-6.2-sol', ['input' => 500, 'cacheRead' => 1000, 'output' => 40]), 0.000001, 'GPT-6.2 Sol: 500 × 2 + 1.000 × 0,10 + 40 × 10, por milhão');
+        $this->assertEqualsWithDelta(AssistantUsage::cost('gpt-6.2-sol', ['input' => 500, 'cacheRead' => 1000, 'output' => 40]), (float) (string) $call->costUsd, 0.000001);
+
+        // No painel: os dois provedores, cada um com os modelos dele; modelo de outro provedor não vale.
+        $sa = $this->createSuperAdmin();
+        $view = $sa['client']->get('/superadmin/support/assistant')->assertOk();
+        $this->assertSame(['anthropic', 'openai'], array_column($view->json('providers'), 'id'));
+        $this->assertSame(['gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6.1-terra', 'gpt-6-luna'], array_column(collect($view->json('providers'))->firstWhere('id', 'openai')['models'], 'id'));
+        $saved = $sa['client']->put('/superadmin/support/assistant', ['provider' => 'anthropic', 'model' => 'gpt-6-luna'])->assertOk();
+        $this->assertSame(['anthropic', null], [$saved->json('settings.provider'), $saved->json('settings.model')], 'trocar de provedor volta para o modelo padrão dele');
+        $this->assertSame(422, $sa['client']->put('/superadmin/support/assistant', ['provider' => 'codex'])->status(), 'a assinatura não é provedor do assistente');
     }
 
     public function test_mensagens_seguidas_recebem_uma_resposta_so(): void

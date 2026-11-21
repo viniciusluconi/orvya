@@ -4,22 +4,30 @@ namespace App\Modules\Support\Assistant;
 
 use App\Core\Services\SettingsService;
 use App\Modules\Reviews\Ai\AnthropicService;
+use App\Modules\Reviews\Ai\OpenAiService;
 use App\Modules\Support\SupportChannels;
+use RuntimeException;
 use Throwable;
 
 /**
- * Ajustes do assistente de IA do Atendimento (GlobalSetting `support.assistant`) e se ele pode responder agora.
+ * Ajustes do assistente de IA do Atendimento (GlobalSetting `support.assistant`) e se ele pode responder agora. O
+ * mesmo assistente atende o chat e o WhatsApp (o canal só muda a entrega e o formato).
  *
  * - Desligado por padrão.
- * - Só pela chave de API da integração Anthropic (Integrações › Anthropic), mesmo com as revisões no modo Claude Code:
- *   a assinatura Claude não pode atender outras pessoas. Sem chave, o assistente fica "não pronto" e a tela diz por quê.
- * - Modelo: um dos da integração (padrão: o modelo escolhido lá); esforço médio por padrão.
+ * - Provedor: Anthropic (Integrações › Anthropic) ou OpenAI (Integrações › OpenAI), sempre pela chave de API, mesmo
+ *   com as revisões no Claude Code ou no Codex CLI: as assinaturas Claude e ChatGPT não podem atender outras pessoas.
+ *   Sem chave, o assistente fica "não pronto" e a tela diz por quê.
+ * - Modelo: um dos do provedor (padrão: na Anthropic, o da integração; na OpenAI, o recomendado); esforço médio.
  * - Teto diário de gasto em dólar: passou dele, a IA para até o dia seguinte (fuso de Brasília) e a resposta automática
  *   assume.
  */
 final class AssistantSettings
 {
     public const SETTING = 'support.assistant';
+
+    public const PROVIDERS = ['anthropic' => 'Anthropic', 'openai' => 'OpenAI'];
+
+    public const DEFAULT_PROVIDER = 'anthropic';
 
     /** Data (Y-m-d) do último aviso de teto atingido: um aviso por dia. */
     public const BUDGET_NOTICE = 'support.assistant.budgetNotice';
@@ -37,19 +45,40 @@ final class AssistantSettings
         private AnthropicService $ai,
         private SupportChannels $channels,
         private AssistantUsage $usage,
+        private OpenAiService $openai,
     ) {}
 
-    /** @return array{enabled: bool, model: ?string, effort: string, dailyBudgetUsd: float, instructions: string} */
+    /**
+     * Modelos de cada provedor para o assistente (só os da API), com os esforços que ele usa.
+     *
+     * @return array<string, array{label: string, efforts: list<string>}>
+     */
+    public static function models(string $provider): array
+    {
+        $source = $provider === 'openai' ? OpenAiService::models('api') : array_map(static fn (array $m) => ['label' => $m['label'], 'efforts' => $m['efforts']], AnthropicService::MODELS);
+
+        return array_map(static fn (array $m) => ['label' => $m['label'], 'efforts' => array_values(array_intersect(array_keys(self::EFFORTS), $m['efforts']))], $source);
+    }
+
+    /** Provedor de um modelo (os ids não se repetem entre a Anthropic e a OpenAI). */
+    public static function providerOf(string $model): ?string
+    {
+        return OpenAiService::isModel($model, 'api') ? 'openai' : (isset(AnthropicService::MODELS[$model]) ? 'anthropic' : null);
+    }
+
+    /** @return array{enabled: bool, provider: string, model: ?string, effort: string, dailyBudgetUsd: float, instructions: string} */
     public function get(): array
     {
         $v = $this->settings->get(self::SETTING, []);
         $v = is_array($v) ? $v : [];
-        $model = isset($v['model']) && is_string($v['model']) && isset(AnthropicService::MODELS[$v['model']]) ? $v['model'] : null;
+        $provider = isset($v['provider']) && is_string($v['provider']) && isset(self::PROVIDERS[$v['provider']]) ? $v['provider'] : self::DEFAULT_PROVIDER;
+        $model = isset($v['model']) && is_string($v['model']) && self::providerOf($v['model']) === $provider ? $v['model'] : null;
         $effort = isset($v['effort']) && is_string($v['effort']) && isset(self::EFFORTS[$v['effort']]) ? $v['effort'] : self::DEFAULT_EFFORT;
         $budget = isset($v['dailyBudgetUsd']) && is_numeric($v['dailyBudgetUsd']) ? max(0.0, (float) $v['dailyBudgetUsd']) : self::DEFAULT_BUDGET_USD;
 
         return [
             'enabled' => (bool) ($v['enabled'] ?? false),
+            'provider' => $provider,
             'model' => $model,
             'effort' => $effort,
             'dailyBudgetUsd' => round($budget, 2),
@@ -58,41 +87,57 @@ final class AssistantSettings
     }
 
     /**
-     * @param  array{enabled?: bool, model?: ?string, effort?: string, dailyBudgetUsd?: float|int, instructions?: ?string}  $input
+     * @param  array{enabled?: bool, provider?: string, model?: ?string, effort?: string, dailyBudgetUsd?: float|int, instructions?: ?string}  $input
      * @return array{before: array<string, mixed>, after: array<string, mixed>}
      */
     public function save(array $input, ?string $by): array
     {
         $before = $this->get();
         $next = $before;
-        foreach (['enabled', 'model', 'effort', 'dailyBudgetUsd', 'instructions'] as $key) {
+        foreach (['enabled', 'provider', 'model', 'effort', 'dailyBudgetUsd', 'instructions'] as $key) {
             if (array_key_exists($key, $input)) {
                 $next[$key] = $input[$key];
             }
         }
-        $next['model'] = is_string($next['model'] ?? null) && isset(AnthropicService::MODELS[$next['model']]) ? $next['model'] : null;
+        $next['provider'] = is_string($next['provider'] ?? null) && isset(self::PROVIDERS[$next['provider']]) ? $next['provider'] : self::DEFAULT_PROVIDER;
+        // Trocar de provedor sem escolher o modelo volta para o padrão do novo provedor.
+        $next['model'] = is_string($next['model'] ?? null) && self::providerOf($next['model']) === $next['provider'] ? $next['model'] : null;
         $next['instructions'] = trim((string) ($next['instructions'] ?? ''));
         $this->settings->set(self::SETTING, $next, $by);
 
         return ['before' => $before, 'after' => $this->get()];
     }
 
+    public function provider(): string
+    {
+        return $this->get()['provider'];
+    }
+
     public function model(): string
     {
-        return $this->get()['model'] ?? $this->ai->model();
+        $s = $this->get();
+
+        return $s['model'] ?? ($s['provider'] === 'openai' ? OpenAiService::DEFAULT_MODEL : $this->ai->model());
     }
 
     public function effort(): string
     {
         $effort = $this->get()['effort'];
-        $allowed = AnthropicService::MODELS[$this->model()]['efforts'] ?? array_keys(self::EFFORTS);
+        $allowed = self::models($this->provider())[$this->model()]['efforts'] ?? array_keys(self::EFFORTS);
 
         return in_array($effort, $allowed, true) ? $effort : self::DEFAULT_EFFORT;
     }
 
     public function supportsFallback(): bool
     {
-        return $this->ai->supportsFallback($this->model());
+        return $this->provider() === 'anthropic' && $this->ai->supportsFallback($this->model());
+    }
+
+    public function modelLabel(?string $model = null): string
+    {
+        $model ??= $this->model();
+
+        return self::providerOf($model) === 'openai' ? OpenAiService::modelLabel($model) : $this->ai->modelLabel($model);
     }
 
     public function instructions(): string
@@ -114,7 +159,19 @@ final class AssistantSettings
     public function issues(): array
     {
         $issues = [];
-        if (! $this->ai->apiKey()) {
+        if ($this->provider() === 'openai') {
+            try {
+                $key = $this->openai->apiKey();
+            } catch (RuntimeException $e) {
+                $key = null;
+                $issues[] = $e->getMessage();
+            }
+            if (! $key && ! $issues) {
+                $issues[] = 'Cadastre a chave de API em Integrações › OpenAI (aba Chave de API): o assistente atende pessoas e não usa a assinatura do ChatGPT (Codex CLI).';
+            } elseif ($key && ! $this->openai->enabled()) {
+                $issues[] = 'Ligue a integração com a OpenAI em Integrações › OpenAI.';
+            }
+        } elseif (! $this->ai->apiKey()) {
             $issues[] = 'Cadastre a chave de API em Integrações › Anthropic: o assistente atende pessoas e não usa a assinatura Claude (Claude Code).';
         } elseif (! $this->ai->enabled()) {
             $issues[] = 'Ligue a integração com a Anthropic em Integrações › Anthropic.';
@@ -153,8 +210,10 @@ final class AssistantSettings
             'issues' => $issues,
             'paused' => $s['enabled'] && ! $issues && $paused,
             'active' => $s['enabled'] && ! $issues && ! $paused,
+            'provider' => $s['provider'],
+            'providerLabel' => self::PROVIDERS[$s['provider']],
             'model' => $this->model(),
-            'modelLabel' => $this->ai->modelLabel($this->model()),
+            'modelLabel' => $this->modelLabel(),
             'effort' => $this->effort(),
             'dailyBudgetUsd' => $s['dailyBudgetUsd'],
             'spentToday' => round($spent, 4),
