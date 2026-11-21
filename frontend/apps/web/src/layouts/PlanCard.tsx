@@ -82,7 +82,7 @@ export function PlanCard({ tone, title, detail, action }: PlanNotice) {
     <>
       <div data-slot="plan-card" data-tone={tone} className={cn('mx-2 mt-2 mb-1 grid shrink-0 gap-3 rounded-lg border p-3 group-data-[collapsible=icon]:hidden', style.surface)}>
         <p className={cn('flex gap-2 text-sm', style.text)}>
-          <Icon name="warning" filled size="md" className={style.icon} />
+          <Icon name="warning" size="md" className={style.icon} />
           <span className="grid min-w-0 text-balance">
             <span className="font-semibold">{title}</span>
             {detail && <> <span>{detail}</span></>}
@@ -98,13 +98,13 @@ export function PlanCard({ tone, title, detail, action }: PlanNotice) {
         <TooltipTrigger asChild>
           {action ? (
             <Link to={action.to} data-slot="plan-compact" className={cn(compactClass, tone === 'trial' ? 'hover:bg-success/15' : 'hover:bg-warning/15')}>
-              <Icon name="warning" filled size="lg" />
+              <Icon name="warning" size="lg" />
               <span className="sr-only">{named}</span>
             </Link>
           ) : (
             // Sem destino, o foco pelo teclado ainda abre a dica (o texto também fica para leitores de tela).
             <span data-slot="plan-compact" tabIndex={0} className={compactClass}>
-              <Icon name="warning" filled size="lg" />
+              <Icon name="warning" size="lg" />
               <span className="sr-only">{summary}</span>
             </span>
           )}

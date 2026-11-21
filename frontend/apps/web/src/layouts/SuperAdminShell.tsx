@@ -90,7 +90,7 @@ function NavRow({ item, count = 0, countLabel }: { item: AdminNavItem; count?: n
         className={cn(NAV_ROW, 'data-[active=true]:bg-sa-sidebar-hover data-[active=true]:font-semibold data-[active=true]:text-sa-sidebar-active')}
       >
         <NavLink to={item.to} end={item.end} aria-current={active ? 'page' : undefined}>
-          {navIcon(item.icon, active)}
+          {navIcon(item.icon)}
           <span className="min-w-0 flex-1 truncate">{item.label}</span>
           {count > 0 && (
             <span className="ml-auto shrink-0 group-data-[collapsible=icon]:hidden">

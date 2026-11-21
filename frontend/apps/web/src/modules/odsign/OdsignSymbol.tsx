@@ -6,7 +6,7 @@ import { cn } from '@orvya/ui/lib/utils';
  * com `data-symbol` e tamanho pelo contexto (20 px no menu lateral, 24 px no recuado). O desenho vem no ultramar oficial
  * da marca (`text-odsign`, clareado no tema escuro); `className` pode trocar a cor. Na grade de 120, o símbolo de 100
  * ocupa 5/6 da caixa, a mesma área dos ícones redondos do Material (20 de 24).
- * A marca é sempre cheia: o item ativo do menu se distingue pelo fundo e pelo semibold; o `filled` do `navIcon` é ignorado.
+ * A marca é sempre cheia: o item ativo do menu se distingue pelo fundo e pelo semibold; o `filled` (falso no menu) é ignorado.
  */
 export function OdsignSymbol({ className, filled: _filled, ...props }: Omit<HTMLAttributes<HTMLSpanElement>, 'children'> & { filled?: boolean }) {
   return (

@@ -2,15 +2,17 @@ import { cloneElement, isValidElement, type ReactNode } from 'react';
 import type { IconName } from '@orvya/ui';
 
 /**
- * Ícones do menu principal do escritório; o item ativo mostra a variante preenchida de cada um (`navIcon`). Assinaturas
- * eletrônicas (pela conta ODSign do escritório) usa um ícone comum, como os demais itens.
+ * Ícones do menu principal do escritório, todos regulares (contorno) e sem repetir o desenho de outro destino nem o de
+ * outra função no menu do Super Admin. Atendimentos é a pessoa falando (o registro das conversas com os clientes); o
+ * fone de atendimento fica com o suporte do Super Admin. Assinaturas eletrônicas (pela conta ODSign do escritório) usa
+ * um ícone comum, como os demais itens.
  */
 export const APP_NAV_ICONS = {
   workspace: 'space_dashboard',
   crm: 'view_kanban',
   calendar: 'calendar_month',
   contacts: 'person',
-  consultations: 'support_agent',
+  consultations: 'record_voice_over',
   matters: 'folder',
   financial: 'paid',
   charges: 'hand_coins',
@@ -23,9 +25,9 @@ export const APP_NAV_ICONS = {
 } as const satisfies Record<string, IconName>;
 
 /**
- * Ícone de um item do menu lateral: preenchido (FILL 1) no item ativo e vazado nos demais, como a navegação do
- * Material 3. A forma muda junto com a cor, e o destino atual não depende só do azul para ser reconhecido.
+ * Ícone de um item do menu lateral: sempre o regular (contorno), também no item ativo, que se distingue pelo fundo e
+ * pelo rótulo em semibold. O preenchido (FILL 1) destoava do pacote de ícones no menu.
  */
-export function navIcon(icon: ReactNode, active: boolean): ReactNode {
-  return isValidElement<{ filled?: boolean }>(icon) ? cloneElement(icon, { filled: active }) : icon;
+export function navIcon(icon: ReactNode): ReactNode {
+  return isValidElement<{ filled?: boolean }>(icon) ? cloneElement(icon, { filled: false }) : icon;
 }

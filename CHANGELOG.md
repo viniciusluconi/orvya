@@ -8,6 +8,8 @@ A versão 1.6.0 traz a OpenAI para o Super Admin, numa integração nova com dua
 
 O assistente do Atendimento, que responde o chat e o WhatsApp, pode usar a Anthropic ou a OpenAI, sempre pela chave de API. As assinaturas do ChatGPT e do Claude continuam só para as funções do próprio Super Admin, porque não podem atender outras pessoas.
 
+No menu lateral, Atendimentos ganha um ícone próprio, a pessoa falando, e deixa de repetir o fone do suporte do Super Admin, assim como a Aquisição deixa de repetir o gráfico dos Relatórios. Os ícones do menu passam a ser sempre regulares, sem a variante preenchida no item ativo.
+
 Não há migrações. O executor de revisões precisa ser reconstruído para ganhar o Codex CLI (versão 0.171.0). Antes de usar a OpenAI no assistente em produção, falta decidir o texto da Política de Privacidade que a cita como operadora, proposto na documentação do Atendimento.
 
 ### Alterações realizadas
@@ -22,6 +24,8 @@ Não há migrações. O executor de revisões precisa ser reconstruído para gan
 - Assistente do Atendimento com a escolha do provedor (Anthropic ou OpenAI) e os modelos de cada um, sempre pela chave de API
 - Custos do assistente pela tabela de preços da OpenAI, conferida em 21/11/2026
 - Codex CLI 0.171.0 instalado no executor de revisões (INSTALL_CODEX e CODEX_VERSION)
+- Ícone próprio para Atendimentos no menu do escritório (a pessoa falando) e para Aquisição no Super Admin (o clique no anúncio), sem repetir desenho entre funções diferentes
+- Menu lateral só com ícones regulares, também no item ativo e no aviso do plano
 - Documentação das revisões, do Atendimento, do Super Admin e da operação atualizada, com a proposta de texto da Política de Privacidade para a OpenAI
 
 ## [1.5.1] — 19/11/2026

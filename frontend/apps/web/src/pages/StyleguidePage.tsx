@@ -121,13 +121,13 @@ export default function StyleguidePage() {
             </span>
           ))}
         </div>
-        {/* Status preenchidos na cor do tom; o item ativo do menu troca o contorno pelo preenchido. */}
+        {/* Status preenchidos na cor do tom; no menu lateral, o item ativo mantém o ícone regular e muda só a cor. */}
         <div role="group" aria-label="Status e seleção" className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
           <span className="inline-flex items-center gap-1.5"><Icon name="check_circle" filled size="md" className="text-success" />Em dia</span>
           <span className="inline-flex items-center gap-1.5"><Icon name="warning" filled size="md" className="text-warning" />Atenção</span>
           <span className="inline-flex items-center gap-1.5"><Icon name="error" filled size="md" className="text-destructive" />Atrasado</span>
           <span className="inline-flex items-center gap-1.5"><Icon name="info" filled size="md" className="text-primary-text" />Informação</span>
-          <span className="inline-flex items-center gap-1.5"><Icon name="folder" size="md" /><Icon name="folder" filled size="md" className="text-primary-text" />Item inativo e ativo</span>
+          <span className="inline-flex items-center gap-1.5"><Icon name="folder" size="md" /><Icon name="folder" size="md" className="text-primary-text" />Item do menu inativo e ativo</span>
         </div>
         <div className="row" style={{ marginTop: 'var(--space-5)' }}>
           {/* Alternador marcado: a estrela preenchida e dourada; sem prioridade, em Grafite. */}

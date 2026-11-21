@@ -52,7 +52,8 @@ it('desenha o aviso com o ícone de atenção, a ação levando ao plano e o íc
   renderAt(<PlanCard tone="trial" title="12 dias restantes" detail="do seu teste grátis" action={{ label: 'Contratar', to: '/app/plan' }} />);
   expect(card()!.dataset.tone).toBe('trial');
   expect(card()!.textContent).toContain('12 dias restantes do seu teste grátis');
-  expect(card()!.querySelector('[data-icon="warning"]')?.getAttribute('data-filled')).toBe('true');
+  // No menu lateral, só ícones regulares (contorno), também no aviso do plano.
+  expect(card()!.querySelector('[data-icon="warning"]')?.hasAttribute('data-filled')).toBe(false);
   expect(within(card()!).getByRole('link', { name: 'Contratar' }).getAttribute('href')).toBe('/app/plan');
   expect(screen.getByRole('link', { name: '12 dias restantes do seu teste grátis. Contratar' }).getAttribute('href')).toBe('/app/plan');
   cleanup();

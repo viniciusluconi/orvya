@@ -94,8 +94,8 @@ function HeaderIconButton({ label, className, ...props }: { label: string } & Co
 
 /**
  * Itens do menu no estilo do Super Admin, sobre fundo branco: hover e ativo em Bruma, ativo em Azul Profundo e semibold.
- * Ícones de 20 px (--icon-md) na cor do rótulo (ícone e texto formam uma peça só; em cinza, o ícone parecia apagado) e,
- * no item ativo, preenchidos (`navIcon`). No menu recuado o ícone é o único sinal do destino e sobe para 24 px
+ * Ícones de 20 px (--icon-md) na cor do rótulo (ícone e texto formam uma peça só; em cinza, o ícone parecia apagado),
+ * regulares também no item ativo (`navIcon`). No menu recuado o ícone é o único sinal do destino e sobe para 24 px
  * (--icon-lg), num alvo de 48 × 40 px (sidebar.tsx).
  */
 const navigationButtonClass = 'relative h-auto gap-3 rounded-sm px-3 py-2.5 text-sm font-medium text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground [&>:is(svg,[data-symbol])]:size-5! group-data-[collapsible=icon]:[&>:is(svg,[data-symbol])]:size-6! data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-primary-text';
@@ -162,7 +162,7 @@ function MainNavigation() {
         <SidebarMenuItem>
           <CollapsibleTrigger asChild>
             <SidebarMenuButton tooltip={i.label} className={navigationButtonClass} isActive={active}>
-              {navIcon(i.icon, active)}
+              {navIcon(i.icon)}
               <span className="min-w-0 flex-1 truncate text-sm">{i.label}</span>
               <ChevronDownIcon className="ml-auto group-data-[collapsible=icon]:hidden" />
             </SidebarMenuButton>
@@ -189,7 +189,7 @@ function MainNavigation() {
       <SidebarMenuItem key={i.to}>
         <SidebarMenuButton tooltip={i.label} asChild className={cn(navigationButtonClass, i.className)} isActive={isActive(i)}>
           <NavLink to={i.to} aria-current={isActive(i) ? 'page' : 'false'}>
-            {navIcon(i.icon, isActive(i))}
+            {navIcon(i.icon)}
             <span className="min-w-0 flex-1 truncate text-sm">{i.label}</span>
             {!!i.count && (
               <span className="ml-auto shrink-0 group-data-[collapsible=icon]:hidden">
