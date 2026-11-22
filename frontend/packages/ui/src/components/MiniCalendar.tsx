@@ -25,7 +25,6 @@ const LG_CLASS_NAMES = {
   weekday: 'flex-1 text-xs font-semibold capitalize text-muted-foreground select-none',
   week: 'mt-2 flex w-full gap-1',
   weekdays: 'flex gap-1',
-  today: 'rounded-full text-foreground',
 };
 
 /** Tamanho e contagens chegam por contexto: os componentes do DayPicker precisam manter a identidade entre renders. */
@@ -42,12 +41,11 @@ function DayButton({ children, className, ...props }: ComponentProps<typeof Cale
       {...props}
       className={cn(
         className,
-        large && 'mx-auto size-8 min-w-0 text-sm font-semibold data-[selected-single=true]:bg-foreground data-[selected-single=true]:text-background data-[selected-single=true]:hover:bg-foreground/85 data-[selected-single=true]:hover:text-background dark:data-[selected-single=true]:hover:bg-foreground/85 dark:data-[selected-single=true]:hover:text-background',
-        large && modifiers.outside && 'text-muted-foreground/70',
+        large && 'mx-auto size-8 min-w-0 text-sm font-semibold',
+        large && modifiers.outside && !modifiers.today && 'text-muted-foreground/70',
       )}
       data-date={iso}
       aria-pressed={!!modifiers.selected}
-      aria-current={modifiers.today ? 'date' : undefined}
     >
       {children}
       {count > 0 && <Counter value={count} tone="danger" className={cn('pointer-events-none absolute -top-1 -right-1 z-10 h-3.5 min-w-3.5 px-0.5 py-0 leading-none text-[9px]!', modifiers.selected && 'bg-background')} />}
@@ -73,12 +71,14 @@ function CaptionLabel({ children, ...props }: ComponentProps<'span'>) {
 
 /** Calendário mensal (Calendar do shadcn, pt-BR, semana começando no domingo), com atalhos opcionais. */
 export function MiniCalendar({
-  value, onSelect, shortcuts, size = 'default', counts, showMonthCount = true, onMonthChange,
+  value, onSelect, shortcuts, min, max, size = 'default', counts, showMonthCount = true, onMonthChange,
 }: {
   value: string | null;
   onSelect: (iso: string) => void;
   shortcuts?: { label: string; iso: string | null }[];
   size?: 'default' | 'lg';
+  min?: string;
+  max?: string;
   /** Marcadores por dia (ISO), somados no título do mês. */
   counts?: Record<string, number>;
   /** Mostra o contador de compromissos ao lado do mês e ano. */
@@ -114,6 +114,10 @@ export function MiniCalendar({
         month={month}
         onMonthChange={setMonth}
         selected={selected}
+        disabled={min || max ? day => {
+          const iso = isoOf(day);
+          return !!((min && iso < min) || (max && iso > max));
+        } : undefined}
         // A seleção é publicada em todo clique (inclusive no dia já escolhido), como no legado.
         onSelect={() => undefined}
         onDayClick={(day, modifiers) => {

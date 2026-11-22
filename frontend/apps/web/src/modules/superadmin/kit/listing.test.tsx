@@ -125,7 +125,9 @@ describe('listagens do painel: paginação e filtros', () => {
     expect(address().get('page')).toBeNull();
     expect(pagination.getByRole('button', { name: 'Página anterior' })).toHaveProperty('disabled', true);
     fireEvent.click(pagination.getByRole('button', { name: 'Próxima página' }));
-    fireEvent.change(pagination.getByRole('combobox', { name: 'Linhas por página' }), { target: { value: '60' } });
+    fireEvent.click(pagination.getByRole('combobox', { name: 'Linhas por página' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Linhas por página' }), { target: { value: '60' } });
+    fireEvent.click(screen.getByRole('option', { name: '60 por página' }));
     expect(address().get('pageSize')).toBe('60');
     expect(address().get('page')).toBeNull();
     expect(pagination.getByRole('status').textContent).toBe('Mostrando 1–60 de 75');

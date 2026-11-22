@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { ChevronDownIcon } from '@orvya/ui/icons';
+import { SelectSearchControl } from '@orvya/ui/shadcn/select';
+import { normalizeOption } from '@orvya/ui/shadcn/option-search';
 import { Button } from '@orvya/ui/shadcn/button';
 import { Checkbox, type Option } from './Form';
-import { FilterPanel, FilterSection, Popover } from './Popover';
+import { FilterPanel, FilterSection } from './Popover';
 
 export interface MultiSelectFilterProps {
   label: string;
@@ -30,7 +31,7 @@ export function MultiSelectFilter({
   emptyLabel = 'Nenhuma opção disponível.',
   'aria-label': ariaLabel,
 }: MultiSelectFilterProps) {
-  const anchor = useRef<HTMLButtonElement>(null);
+  const [query, setQuery] = useState('');
   const id = useId();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(value);
@@ -41,8 +42,9 @@ export function MultiSelectFilter({
   }, [open, value]);
   const selected = immediate ? value : draft;
   const change = immediate ? onChange : setDraft;
-  const close = () => setOpen(false);
-  // O botão mostra só o valor (sem o título do filtro): "Todos", a opção escolhida ou a contagem; o título fica no nome acessível.
+  const close = () => { setOpen(false); setQuery(''); };
+  const term = normalizeOption(query);
+  const visible = options.filter(option => normalizeOption(option.label).includes(term));
   const summary = !value.length ? 'Todos' : value.length === 1 ? (options.find((option) => option.value === value[0])?.label ?? '1 selecionado') : `${value.length} selecionados`;
   const section = (
     <FilterSection
@@ -56,7 +58,7 @@ export function MultiSelectFilter({
       }
     >
       <div className="flex max-h-80 flex-col gap-2 overflow-y-auto">
-        {options.map((option) => (
+        {visible.map((option) => (
           <Checkbox
             key={option.value}
             label={option.label}
@@ -70,41 +72,46 @@ export function MultiSelectFilter({
               )}
           />
         ))}
-        {!options.length && <span className="text-sm text-muted-foreground">{emptyLabel}</span>}
+        {!visible.length && <span className="text-sm text-muted-foreground">{options.length ? 'Nenhuma opção encontrada' : emptyLabel}</span>}
       </div>
     </FilterSection>
   );
   return (
-    <>
-      <Button
-        ref={anchor}
-        type="button"
-        variant="filter"
-        className={className}
-        aria-label={ariaLabel ?? `${title}: ${summary}`}
-        aria-expanded={open}
-        aria-controls={open ? id : undefined}
-        onClick={() => setOpen((current) => !current)}
-      >
-        {icon}
-        {summary}
-        <ChevronDownIcon className="size-4.5!" aria-hidden="true" />
-      </Button>
-      <Popover variant="filter" anchor={anchor} id={id} open={open} onClose={close} trapFocus role="dialog" label={title}>
-        {immediate ? (
-          <div className="min-w-[min(var(--size-filter-w),calc(100vw-var(--space-5)))] p-4">{section}</div>
-        ) : (
-          <FilterPanel
-            onCancel={close}
-            onApply={() => {
-              onChange(draft);
-              close();
-            }}
-          >
-            {section}
-          </FilterPanel>
-        )}
-      </Popover>
-    </>
+    <SelectSearchControl open={open} displayValue={summary} onOpenChange={next => next ? setOpen(true) : close()} className={className}
+      listProps={{ role: 'dialog', id, 'aria-label': title }}
+      inputProps={{
+        listId: id, 'aria-label': ariaLabel ?? `${title}: ${summary}`, 'aria-haspopup': 'dialog',
+        value: query, placeholder: summary, leadingIcon: icon,
+        onFocus: event => event.currentTarget.select(),
+        onChange: event => { setQuery(event.currentTarget.value); setOpen(true); },
+        onClick: () => setOpen(true),
+        onKeyDown: event => {
+          if (event.nativeEvent.isComposing) return;
+          if (event.key === 'Escape' && open) {
+            event.preventDefault(); close();
+          } else if (event.key === 'Enter' || event.key === 'ArrowDown' || (!open && event.key === ' ')) {
+            event.preventDefault();
+            if (open) {
+              const panel = document.getElementById(id);
+              const first = panel?.querySelector<HTMLElement>('[role="checkbox"]:not(:disabled)') ?? panel?.querySelector('button:not(:disabled)');
+              first?.focus();
+            } else setOpen(true);
+          }
+        },
+      }}>
+      {immediate ? (
+        <div className="p-4">{section}</div>
+      ) : (
+        <FilterPanel
+          onCancel={close}
+          onApply={() => {
+            onChange(draft);
+            close();
+          }}
+        >
+          {section}
+        </FilterPanel>
+      )}
+    </SelectSearchControl>
   );
 }

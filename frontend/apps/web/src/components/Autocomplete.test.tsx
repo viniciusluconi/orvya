@@ -22,10 +22,12 @@ it('permite trocar e limpar a seleção pela lista de opções', async () => {
   await screen.findByRole('option', { name: 'Bruno' });
   expect(load).toHaveBeenCalledWith('');
   expect(change).not.toHaveBeenCalled();
-  const search = screen.getByRole<HTMLInputElement>('combobox', { name: 'Pesquisar opções' });
-  fireEvent.change(search, { target: { value: 'Br' } });
-  expect(search.value).toBe('Br');
-  expect(input.value).toBe('Ana');
+  const editor = screen.getByRole<HTMLInputElement>('combobox', { name: 'Cliente' });
+  expect(screen.getAllByRole('combobox')).toEqual([editor]);
+  expect(editor.closest('[data-slot="select-content"]')).toBeTruthy();
+  fireEvent.change(editor, { target: { value: 'Br' } });
+  expect(editor.value).toBe('Br');
+  expect(change).not.toHaveBeenCalled();
   fireEvent.click(await screen.findByRole('option', { name: /Br\s*uno/ }));
   expect(input.value).toBe('Bruno');
   expect(change).toHaveBeenCalledExactlyOnceWith(options[1]);
@@ -45,8 +47,8 @@ it('o chevron respeita o mínimo de caracteres e fecha a lista sem alterar o val
   fireEvent.click(screen.getByRole('button', { name: 'Mostrar opções' }));
   expect(screen.getByText('Digite para pesquisar')).toBeTruthy();
   expect(load).not.toHaveBeenCalled();
-  fireEvent.change(screen.getByRole('combobox', { name: 'Pesquisar opções' }), { target: { value: 'Br' } });
-  expect(screen.getByRole<HTMLInputElement>('combobox', { name: 'Cliente' }).value).toBe('');
+  fireEvent.change(screen.getByRole('combobox', { name: 'Cliente' }), { target: { value: 'Br' } });
+  expect(screen.getByRole<HTMLInputElement>('combobox', { name: 'Cliente' }).value).toBe('Br');
   await screen.findByRole('option', { name: /Br\s*uno/ });
   expect(load).toHaveBeenCalledExactlyOnceWith('Br');
   fireEvent.click(screen.getByRole('button', { name: 'Fechar opções' }));
@@ -73,6 +75,6 @@ it.each(['Enter', ' '])('abre o seletor pelo teclado com %s sem submeter o formu
   input.focus();
   expect(fireEvent.keyDown(input, { key })).toBe(false);
   expect(await screen.findByRole('option', { name: 'Ana' })).toBeTruthy();
-  expect(document.activeElement).toBe(screen.getByRole('combobox', { name: 'Pesquisar opções' }));
+  expect(document.activeElement).toBe(screen.getByRole('combobox', { name: 'Cliente' }));
   expect(change).not.toHaveBeenCalled();
 });

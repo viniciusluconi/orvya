@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   Avatar, avatarInitials, Badge, Banner, ChecklistWidget, Chip, Counter, Disclosure, EmptyState, ErrorState, Field, FileDrop, FormSection, Icon, PeriodNav,
-  Radio, RadioGroup, RepeatableRows, SecondarySidebar, Segmented, Spinner, Switch, TableSurface, TextInput,
+  PageLoading, Radio, RadioGroup, RepeatableRows, SecondarySidebar, Segmented, Spinner, Switch, TableSurface, TextInput,
 } from '@orvya/ui';
 import { INVOICE_STATUS_LABEL } from '@orvya/shared';
 import { ApiError } from '@/lib/api';
@@ -42,6 +42,13 @@ describe('estados de carregamento, vazio e erro', () => {
     expect(screen.getByRole('status').textContent).toBe('Carregando…');
     rerender(<Spinner label="Carregando as conversas…" />);
     expect(screen.getByRole('status').textContent).toBe('Carregando as conversas…');
+  });
+
+  it('a barra superior indica carregamento indeterminado com um nome acessível', () => {
+    render(<PageLoading label="Abrindo página" />);
+    const bar = screen.getByRole('progressbar', { name: 'Abrindo página' });
+    expect(bar.hasAttribute('aria-valuenow')).toBe(false);
+    expect(bar.textContent).toBe('');
   });
 
   it('o vazio é um título (h2 nas áreas, h1 na página inteira), com texto, ação e "Saiba mais"', () => {

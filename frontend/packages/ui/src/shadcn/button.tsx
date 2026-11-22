@@ -7,16 +7,16 @@ import { Slot } from "radix-ui"
 // lateral e 6 px de raio nos quatro cantos (--radius-control-*); xs com 31 px e 10 px, lg com 40 px e 16 px. Só ícone: icon-sm
 // (38 px) é o padrão. Ícones pela escala --icon-*: 18 px junto do texto de 14 px (16 px no xs, de texto 12 px) e, nos
 // botões só de ícone, 20 px no icon-sm, 18 px no icon-xs e 24 px no icon-lg (≈55–60% do botão).
-// Ações principais em Azul Profundo com texto branco (5,8:1).
+// Ações principais em Marinho com texto branco.
 
 const buttonVariants = cva(
   "group/button inline-flex shrink-0 items-center justify-center rounded-control-md border border-transparent bg-clip-padding text-sm font-normal whitespace-nowrap transition-none outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0",
   {
     variants: {
       variant: {
-        default: "bg-button-primary text-primary-foreground hover:bg-button-primary-hover active:bg-button-primary-active",
+        default: "border-button-primary bg-button-primary text-[color:var(--identity-primary-foreground)] hover:border-button-primary-hover hover:bg-button-primary-hover active:border-button-primary-active active:bg-button-primary-active",
         outline:
-          "border-border hover:bg-input/50 hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:bg-muted",
+          "border-current hover:bg-input/50 hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:bg-muted",
         filter:
           "border-filter-border bg-filter text-foreground hover:bg-filter-hover hover:text-foreground aria-expanded:bg-filter-hover aria-expanded:text-foreground",
         secondary:
@@ -25,6 +25,7 @@ const buttonVariants = cva(
         destructive:
           "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
         link: "text-primary-text hover:text-primary-text-hover",
+        "icon-link": "rounded-full text-primary hover:text-blue-500 dark:hover:text-blue-200",
       },
       size: {
         xs: "h-(--control-h-sm) gap-1 rounded-control-sm px-2.5 text-xs [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-(--icon-xs)",
@@ -70,7 +71,7 @@ function Button({
   }) {
   const Comp = asChild ? Slot.Root : "button"
   // Menus só com ícone seguem os botões do cabeçalho, inclusive quando a tela pede outline.
-  const iconMenu = size?.startsWith("icon") && props["aria-haspopup"] === "menu"
+  const iconMenu = variant !== "icon-link" && size?.startsWith("icon") && props["aria-haspopup"] === "menu"
   const resolvedVariant = iconMenu ? "ghost" : variant
 
   return (

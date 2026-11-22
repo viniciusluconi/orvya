@@ -5,7 +5,7 @@ import { useEffect, useRef, type RefObject } from 'react';
  * (Dialog, AlertDialog, Sheet) enquanto abertos, que não carregam a marcação.
  */
 export const OVERLAY_LAYERS =
-  '[data-overlay-layer]:not([hidden]), [data-slot="dialog-content"][data-state="open"], [data-slot="alert-dialog-content"][data-state="open"], [data-slot="sheet-content"][data-state="open"]';
+  '[data-overlay-layer]:not([hidden]), [data-slot="dialog-content"][data-state="open"], [data-slot="alert-dialog-content"][data-state="open"], [data-slot="sheet-content"][data-state="open"], [data-slot="drawer-content"][data-state="open"]';
 
 /** Portais são inseridos em ordem de abertura; só a camada superior trata o teclado. */
 export function isTopOverlay(element: HTMLElement | null) {

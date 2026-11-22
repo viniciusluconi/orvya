@@ -13,6 +13,7 @@ import {
 import { ChevronDownIcon } from '@orvya/ui/icons';
 import { Checkbox, RadioGroup } from './Form';
 import { Chip } from './Chips';
+import { FloatingPanelArrow } from '../shadcn/floating-panel';
 import {
   Popover as PopoverRoot,
   PopoverAnchor,
@@ -29,6 +30,7 @@ import {
 } from '@orvya/ui/shadcn/dropdown-menu';
 import { Button } from '@orvya/ui/shadcn/button';
 import { cn } from '@orvya/ui/lib/utils';
+import { useFieldControl } from './fieldContext';
 import { useOverlayFocus } from './overlays';
 
 export interface PopoverProps {
@@ -38,11 +40,12 @@ export interface PopoverProps {
   children: ReactNode;
   align?: 'start' | 'end';
   sideOffset?: number;
-  variant?: 'default' | 'filter' | 'search';
+  variant?: 'default' | 'filter' | 'search' | 'calendar';
   className?: string;
   matchWidth?: boolean;
   portalContainer?: HTMLElement | null;
   initialFocus?: RefObject<HTMLElement | null>;
+  invalid?: boolean;
   role?: string;
   id?: string;
   trapFocus?: boolean;
@@ -91,11 +94,14 @@ export function Popover({
   matchWidth,
   portalContainer,
   initialFocus,
+  invalid,
   role,
   id,
   trapFocus,
   label,
 }: PopoverProps) {
+  const withArrow = variant === 'filter' || variant === 'calendar';
+  const field = useFieldControl({ invalid });
   const content = useRef<HTMLDivElement | null>(null);
   const [node, setNode] = useState<HTMLDivElement | null>(null);
   const closeRef = useRef(onClose);
@@ -144,6 +150,8 @@ export function Popover({
     <PopoverRoot open={open} onOpenChange={(next) => !next && closeRef.current()}>
       <PopoverAnchor virtualRef={anchor} />
       <PopoverContent
+        fieldAnchor={variant === 'search' ? anchor : undefined}
+        data-field-invalid={variant === 'search' ? field['aria-invalid'] : undefined}
         portalContainer={portalContainer}
         ref={setContent}
         id={id}
@@ -151,11 +159,10 @@ export function Popover({
         aria-label={label}
         tabIndex={trapFocus ? -1 : undefined}
         data-popover=""
-        data-search-results={variant === 'search' ? '' : undefined}
         data-overlay-layer={open ? '' : undefined}
         side="bottom"
         align={align}
-        sideOffset={sideOffset ?? (variant === 'default' ? 4 : 0)}
+        sideOffset={sideOffset ?? (withArrow ? 0 : undefined)}
         collisionPadding={8}
         className={cn(
           LAYER,
@@ -164,8 +171,7 @@ export function Popover({
           matchWidth && 'w-(--radix-popover-trigger-width) min-w-(--radix-popover-trigger-width)',
           className,
           variant === 'search' && 'rounded-none [&>[data-slot=command]]:rounded-none',
-          // Mesma sombra dos menus (`--menu-shadow`), que contorna também a seta do painel.
-          variant === 'filter' && 'overflow-visible rounded-none ring-0 shadow-none [filter:var(--menu-shadow)]',
+          withArrow && 'relative overflow-visible',
         )}
         // Combobox e listas mantêm o foco no campo; diálogos (`trapFocus`) usam o ciclo de foco compartilhado.
         onOpenAutoFocus={(event) => { event.preventDefault(); initialFocus?.current?.focus({ preventScroll: true }); }}
@@ -175,10 +181,10 @@ export function Popover({
         // O fechamento por clique externo é o mousedown acima (inclui popovers aninhados fora da árvore React).
         onPointerDownOutside={(event) => event.preventDefault()}
       >
-        {variant === 'filter' ? (
+        {withArrow ? (
           <>
             <div className="max-h-[inherit] overflow-auto rounded-[inherit]">{children}</div>
-            <PopoverArrow width={20} height={10} className="fill-popover" />
+            <FloatingPanelArrow as={PopoverArrow} />
           </>
         ) : children}
       </PopoverContent>
@@ -334,7 +340,7 @@ export function FilterPanel({
   return (
     <div className="flex min-w-[min(var(--size-filter-w),calc(100vw-var(--space-5)))] flex-col gap-3 p-4">
       {children}
-      <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-2">
+      <div className="flex flex-wrap justify-end gap-2 border-t border-divider pt-2">
         <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
           Cancelar
         </Button>

@@ -5,10 +5,11 @@ import { Calendar } from '@orvya/ui/shadcn/calendar';
 
 afterEach(cleanup);
 
-it('mantém os dias e o destaque de hoje totalmente arredondados ao selecionar a data', () => {
+it.each(['default', 'lg'] as const)('mantém o destaque de hoje ao selecionar a data no calendário %s', (size) => {
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-  const { container } = render(<MiniCalendar value={today} onSelect={vi.fn()} />);
+  const { container } = render(<MiniCalendar size={size} value={today} onSelect={vi.fn()} />);
   const selected = container.querySelector(`[data-date="${today}"]`)!;
+  expect(selected.getAttribute('aria-current')).toBe('date');
   expect(selected.classList.contains('rounded-full')).toBe(true);
   expect(selected.getAttribute('aria-pressed')).toBe('true');
   expect(selected.closest('td')!.classList.contains('rounded-full')).toBe(true);

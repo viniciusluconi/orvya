@@ -3,7 +3,7 @@ import { useDraftGuard } from './drafts';
 import { Button as ActionButton } from './Button';
 import { closeButtonClass, cn } from '@orvya/ui/lib/utils';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@orvya/ui/shadcn/dialog';
-import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@orvya/ui/shadcn/sheet';
+import { Drawer, DrawerContent, DrawerDescription, DrawerFooter, DrawerHeader, DrawerTitle } from '@orvya/ui/shadcn/drawer';
 import { focusInitial, restoreFocus } from './overlays';
 import { Button } from '@orvya/ui/shadcn/button';
 import { XIcon } from '@orvya/ui/icons';
@@ -48,7 +48,7 @@ const DRAWER_WIDTH = { narrow: 'var(--size-sa-drawer-w)', medium: 'var(--size-sa
  */
 const DRAWER_HEADER = 'min-h-(--size-header-h) items-center py-2 [[data-shell=superadmin]_&]:min-h-(--size-sa-header-h)';
 
-/** Dialog e Sheet usam integralmente o visual do preset; este adaptador só mantém os contratos de formulário. */
+/** Dialog e Drawer usam integralmente o visual do preset; este adaptador só mantém os contratos de formulário. */
 export function Modal({ open, onClose, requestClose, title, description, headerExtra, headerActions, footer, children, width: widthProp, size, className, accent, smallTitle, unpadded, dividers = true, placement = 'center', labelledBy, ariaLabel, role = 'dialog', dismissible = true }: ModalProps) {
   const width = widthProp ?? (size && placement === 'drawer' ? DRAWER_WIDTH[size] : undefined);
   const content = useRef<HTMLDivElement>(null);
@@ -65,18 +65,18 @@ export function Modal({ open, onClose, requestClose, title, description, headerE
     finally { closing.current = false; }
   };
   const drawer = placement === 'drawer';
-  const Root = drawer ? Sheet : Dialog;
-  const Content = drawer ? SheetContent : DialogContent;
-  const Header = drawer ? SheetHeader : DialogHeader;
-  const Title = drawer ? SheetTitle : DialogTitle;
-  const Description = drawer ? SheetDescription : DialogDescription;
-  const Footer = drawer ? SheetFooter : DialogFooter;
+  const Root = drawer ? Drawer : Dialog;
+  const Content = drawer ? DrawerContent : DialogContent;
+  const Header = drawer ? DrawerHeader : DialogHeader;
+  const Title = drawer ? DrawerTitle : DialogTitle;
+  const Description = drawer ? DrawerDescription : DialogDescription;
+  const Footer = drawer ? DrawerFooter : DialogFooter;
   return (
-    <Root open={open} onOpenChange={(next) => { if (!next) void close('close-button'); }}>
+    <Root open={open} {...(drawer && { dismissible })} onOpenChange={(next) => { if (!next) void close('close-button'); }}>
       {/* O Radix liga o diálogo ao título por aria-labelledby, que prevalece sobre aria-label: um `ariaLabel`
           explícito (ex.: "Tarefa: título") só nomeia o diálogo se essa ligação automática for retirada. */}
       <Content ref={content} role={role} aria-label={ariaLabel} {...(labelledBy ? { 'aria-labelledby': labelledBy } : ariaLabel ? { 'aria-labelledby': undefined } : {})}
-        showCloseButton={false}
+        {...(!drawer && { showCloseButton: false })}
         {...(description ? {} : { 'aria-describedby': undefined })}
         data-overlay-layer={open ? '' : undefined}
         // Superfícies com 10 px de raio (--radius); a gaveta e a tela cheia encostam nas bordas e não têm cantos.
@@ -102,10 +102,7 @@ export function Modal({ open, onClose, requestClose, title, description, headerE
             {description && !drawer && <Description>{description}</Description>}
             {headerExtra && <div className="flex flex-wrap items-center gap-2">{headerExtra}</div>}
           </div>
-          {/* Ações do cabeçalho e o "x" na mesma linha, com caixas de 38 px e ícones de 20 px, centralizados com as demais
-              ações: o "x" fica a 16 px da lateral direita (24 px até o desenho) e, no modal, a 16 px do topo; na gaveta,
-              no meio da altura do cabeçalho. */}
-          <div data-slot="modal-header-actions" className="ml-auto flex min-h-9.5 max-w-full shrink-0 items-center justify-end gap-2 [&_:is(svg,[data-symbol])]:size-5!">
+          <div data-slot="modal-header-actions" className="ml-auto flex min-h-7 max-w-full shrink-0 items-center justify-end gap-2 [&_:is(svg,[data-symbol])]:size-5!">
             {headerActions}
             {dismissible && <Button type="button" variant="ghost" size="icon-sm" className={closeButtonClass} aria-label="Fechar" onClick={() => void close('close-button')}><XIcon className="size-5!" /></Button>}
           </div>

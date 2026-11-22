@@ -92,7 +92,7 @@ function Stacked() {
 const openDrawer = () => fireEvent.click(screen.getByRole('button', { name: 'Abrir' }));
 const closeDrawer = () => act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Fechar' })); });
 function ghosts() {
-  return document.querySelectorAll<HTMLElement>('[data-slot="sheet-content"][data-state="closed"]');
+  return document.querySelectorAll<HTMLElement>('[data-slot="drawer-content"][data-state="closed"]');
 }
 
 describe('gaveta da direita', () => {
@@ -103,7 +103,7 @@ describe('gaveta da direita', () => {
     expect(animations[0].target).toBe(screen.getByRole('dialog', { name: 'Detalhes' }));
     expect(animations[0].keyframes).toEqual([{ transform: 'translateX(100%)' }, { transform: 'none' }]);
     expect(animations[0].options).toEqual({ duration: 300, easing: 'cubic-bezier(0.2, 0, 0, 1)' });
-    const overlay = document.querySelector('[data-slot="sheet-overlay"]');
+    const overlay = document.querySelector('[data-slot="drawer-overlay"]');
     expect(overlay?.className).toContain('bg-transparent');
     expect(overlay?.className).not.toContain('bg-modal-overlay');
   });
@@ -143,7 +143,7 @@ describe('gaveta da direita', () => {
     openDrawer();
     animations[0].finish();
     fireEvent.click(screen.getByRole('button', { name: 'Excluir' }));
-    expect(document.querySelector<HTMLElement>('[data-slot="sheet-content"]')?.hidden).toBe(true);
+    expect(document.querySelector<HTMLElement>('[data-slot="drawer-content"]')?.hidden).toBe(true);
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Excluir de vez' })); });
     await act(async () => { await Promise.resolve(); });
     expect(screen.queryByRole('dialog')).toBeNull();

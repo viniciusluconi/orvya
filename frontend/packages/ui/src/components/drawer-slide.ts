@@ -1,5 +1,5 @@
 /**
- * Deslize das gavetas da direita (`SheetContent` com `side="right"`, a base do `Modal` com `placement="drawer"`), no
+ * Deslize das gavetas da direita (`DrawerContent` e `SheetContent` à direita), no
  * padrão de movimento que o app já usa em `apps/web/src/styles/global.css`: a entrada tem a curva das ações das listas
  * e da barra de seleção, `cubic-bezier(0.2, 0, 0, 1)`, com os 300 ms da barra, a superfície maior; a saída é mais curta
  * e acelera (`ease-in`), como as linhas que saem das listas e os avisos, que saem mais rápido do que entram.

@@ -19,7 +19,8 @@
 /* Componentes shadcn e composições do design system ficam em packages/ui. */
 @source '../../../../packages/ui/src';
 
-@custom-variant dark (&:is(.dark *));
+/* As superfícies invertidas recebem também as variantes dark: dos seus controles. */
+@custom-variant dark (&:is(.dark *:not(:where([data-inverse-theme] *)), :where(:root:not(.dark)) [data-inverse-theme] *));
 
 /*
  * Paletas do Tailwind presas às famílias da marca: cinzas frios de Bruma a Marinho, verde, âmbar e vermelho dos
@@ -258,9 +259,10 @@
 }
 
 /*
- * O Orvya usa os tons de interface do SEEU nos papéis de cor existentes. O logo usa o Azul Orvya.
- * Botões e links usam o Azul Profundo. Texto em Marinho e texto secundário em Grafite.
+ * O Orvya usa os tons de interface do SEEU nos papéis de cor existentes. O logo acompanha o azul primário.
+ * Links em Azul Profundo, botões primários e texto em Marinho, texto secundário em Grafite.
  */
+:root.dark [data-inverse-theme],
 :root {
   /* Raios iguais nos quatro cantos: 6 px nos controles (botões, filtros e campos) e 10 px nas superfícies. */
   --radius-base: 8px;
@@ -280,24 +282,21 @@
   --primary-hover: var(--identity-primary-hover);
   --primary-text: var(--identity-primary-text);
   --primary-text-hover: var(--identity-primary-text-hover);
-  --primary-action: var(--identity-primary-action);
+  --primary-action: var(--primary);
   --primary-active: var(--identity-primary-active);
-  /* Botão primário na cor primária de ação (Azul Profundo), com o hover e o pressionado da escala primária. */
-  --button-primary: var(--primary-action);
-  --button-primary-hover: var(--primary-hover);
-  --button-primary-active: var(--primary-active);
+  --button-primary: var(--identity-navy);
+  --button-primary-hover: var(--identity-navy-subtle);
+  --button-primary-active: var(--identity-navy-surface);
   /* Sobreposição dos modais, diálogos e painéis: preto puro (o `black` do Tailwind aponta para o Marinho). */
   --modal-overlay: var(--identity-overlay);
-  /* Menus e painéis de filtro flutuantes: a mesma sombra curta nos dois temas, no preto do véu dos modais. */
-  --menu-shadow: drop-shadow(0 0 1px color-mix(in srgb, var(--modal-overlay) 25%, transparent)) drop-shadow(0 2px 5px color-mix(in srgb, var(--modal-overlay) 14%, transparent));
   --primary-soft: var(--identity-primary-soft);
   --primary-soft-foreground: var(--identity-primary-soft-foreground);
   --primary-soft-border: var(--identity-primary-soft-border);
   --selection: var(--identity-primary-selection);
   --selection-foreground: var(--identity-primary-selection-foreground);
-  /* Logotipo: Azul Orvya sobre fundos claros; o tema escuro usa a versão negativa (branca). */
-  --logo: var(--identity-brand);
-  --logo-seal: var(--identity-brand);
+  /* O logotipo acompanha o azul primário nos dois temas. */
+  --logo: var(--primary);
+  --logo-seal: var(--primary);
   --secondary: var(--identity-line-subtle);
   --secondary-foreground: var(--identity-navy);
   --muted: var(--identity-line-subtle);
@@ -339,15 +338,15 @@
   --input-focus: var(--identity-gray-ink);
   /* Trilho do switch desligado: 3,7:1 sobre o branco, para o controle e o estado serem percebidos. */
   --switch-off: var(--identity-neutral-500);
-  --scrollbar-thumb: var(--identity-on-navy-muted);
+  --scrollbar-thumb: var(--identity-neutral-200);
   --scrollbar-track: transparent;
-  --chart-1: var(--identity-primary);
+  --chart-1: var(--primary);
   --chart-2: var(--identity-support);
   --chart-3: var(--identity-navy);
   --chart-4: var(--identity-graphite);
   --chart-5: var(--identity-primary-200);
   /* Tipos de atividade: tarefa em azul primário, evento em verde, prazo em vermelho e audiência em Marinho. */
-  --activity-task: var(--identity-primary);
+  --activity-task: var(--primary);
   --activity-event: var(--identity-success);
   --activity-deadline: var(--destructive);
   --activity-hearing: var(--identity-navy);
@@ -534,9 +533,9 @@
   }
 }
 /*
- * Tema escuro sobre Marinho: logo negativo, links e destaques em Céu e botões em Céu com
- * texto Marinho, como no destaque do template de e-mail.
+ * Tema escuro sobre Marinho: links e destaques em Céu.
  */
+:root:not(.dark) [data-inverse-theme],
 .dark {
   --background: var(--identity-navy);
   --foreground: var(--identity-primary-foreground);
@@ -545,15 +544,11 @@
   --card-foreground: var(--identity-primary-foreground);
   --popover: var(--identity-navy-surface);
   --popover-foreground: var(--identity-primary-foreground);
-  --primary: var(--identity-primary);
+  --primary: var(--identity-sky);
   --primary-foreground: var(--identity-navy);
-  --primary-action: var(--identity-sky);
+  --primary-action: var(--primary);
   --primary-hover: var(--identity-primary-200);
   --primary-active: var(--identity-primary-100);
-  /* No tema escuro o fundo já é Marinho: o botão primário continua em Céu. */
-  --button-primary: var(--primary-action);
-  --button-primary-hover: var(--primary-hover);
-  --button-primary-active: var(--primary-active);
   --primary-text: var(--identity-primary-dark-text);
   --primary-text-hover: var(--identity-primary-dark-text-hover);
   --primary-soft: var(--identity-primary-dark-soft);
@@ -561,7 +556,6 @@
   --primary-soft-border: var(--identity-primary-dark-soft-border);
   --selection: var(--identity-primary-dark-selection);
   --selection-foreground: var(--identity-primary-dark-selection-foreground);
-  --logo: var(--identity-primary-foreground);
   --logo-seal: var(--identity-sky);
   --secondary: var(--identity-navy-subtle);
   --secondary-foreground: var(--identity-primary-foreground);
@@ -587,7 +581,6 @@
   --destructive: var(--identity-red-300);
   --destructive-soft: color-mix(in srgb, var(--identity-danger) 26%, var(--card));
   --destructive-soft-foreground: var(--identity-red-200);
-  --scrollbar-thumb: var(--identity-neutral-700);
   --border: var(--identity-navy-line);
   --divider: var(--identity-navy-subtle);
   --input: var(--identity-neutral-500);
@@ -596,12 +589,12 @@
   --focus-outline: var(--identity-primary-dark-text);
   --input-focus: var(--identity-neutral-400);
   --switch-off: var(--identity-neutral-500);
-  --chart-1: var(--identity-sky);
-  --chart-2: var(--identity-primary);
+  --chart-1: var(--primary);
+  --chart-2: var(--identity-primary-500);
   --chart-3: var(--identity-on-navy-muted);
   --chart-4: var(--identity-neutral-500);
   --chart-5: var(--identity-support);
-  --activity-task: var(--identity-primary-400);
+  --activity-task: var(--primary);
   --activity-event: var(--identity-green-400);
   --activity-deadline: var(--destructive);
   --activity-hearing: var(--identity-on-navy-muted);
@@ -621,7 +614,7 @@
 }
 
 /*
- * Super Admin: menu lateral em Marinho, com o logo SuperAdmin empilhado negativo (logo branco e selo em Céu). Os papéis
+ * Super Admin: menu lateral em Marinho, com o logo SuperAdmin empilhado em azul primário e selo em Céu. Os papéis
  * abaixo não alteram o aplicativo; o menu do shadcn só os usa com o shell do painel montado (`data-shell="superadmin"`
  * no <html>), inclusive na gaveta do celular, que é renderizada fora do shell. Valem para os temas claro e escuro.
  */
@@ -633,6 +626,7 @@
   --sa-sidebar-active: var(--identity-sky);
 }
 :root[data-shell='superadmin'] :is([data-slot='sidebar-container'], [data-sidebar='sidebar']) {
+  --logo-seal: var(--identity-sky);
   --sidebar: var(--sa-sidebar);
   --sidebar-foreground: var(--sa-sidebar-foreground);
   --sidebar-accent: var(--sa-sidebar-hover);

@@ -1,7 +1,8 @@
-import { CheckIcon, ChevronDownIcon } from "@orvya/ui/icons"
+import { CheckIcon, ChevronRightIcon } from "@orvya/ui/icons"
 import * as React from "react"
 import { cn } from "cn"
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui"
+import { FloatingPanel, FloatingPanelArrow } from "./floating-panel"
 
 function DropdownMenu({
   modal = false,
@@ -38,22 +39,19 @@ function DropdownMenuContent({
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Content>) {
   return (
     <DropdownMenuPrimitive.Portal>
-      <DropdownMenuPrimitive.Content
-        data-slot="dropdown-menu-content"
-        sideOffset={sideOffset}
-        align={align}
-        className={cn("z-50 max-h-(--radix-dropdown-menu-content-available-height) w-max min-w-[200px] max-w-[calc(100vw-1rem)] origin-(--radix-dropdown-menu-content-transform-origin) overflow-visible rounded-none bg-popover px-0 py-1 text-popover-foreground shadow-none [filter:var(--menu-shadow)] data-[state=closed]:overflow-hidden", className )}
-        {...props}
-      >
-        <div className="max-h-[calc(var(--radix-dropdown-menu-content-available-height)-0.5rem)] overflow-auto rounded-[inherit]">
-          {children}
-        </div>
-        <DropdownMenuPrimitive.Arrow
-          width={20}
-          height={10}
-          className="fill-popover"
-        />
-      </DropdownMenuPrimitive.Content>
+      <FloatingPanel className={cn("relative z-50 w-max min-w-[200px] max-w-[calc(100vw-1rem)] origin-(--radix-dropdown-menu-content-transform-origin) overflow-visible data-[state=closed]:overflow-hidden", className)}>
+        <DropdownMenuPrimitive.Content
+          data-slot="dropdown-menu-content"
+          sideOffset={sideOffset}
+          align={align}
+          {...props}
+        >
+          <div className="max-h-[calc(var(--radix-dropdown-menu-content-available-height)-2px)] overflow-auto py-1">
+            {children}
+          </div>
+          <FloatingPanelArrow as={DropdownMenuPrimitive.Arrow} />
+        </DropdownMenuPrimitive.Content>
+      </FloatingPanel>
     </DropdownMenuPrimitive.Portal>
   )
 }
@@ -191,7 +189,7 @@ function DropdownMenuSeparator({
   return (
     <DropdownMenuPrimitive.Separator
       data-slot="dropdown-menu-separator"
-      className={cn("my-1 h-px bg-border dark:bg-border/50", className)}
+      className={cn("my-1 h-px bg-divider", className)}
       {...props}
     />
   )
@@ -238,7 +236,7 @@ function DropdownMenuSubTrigger({
       {...props}
     >
       {children}
-      <ChevronDownIcon className="ml-auto size-5" />
+      <ChevronRightIcon className="ml-auto size-5 rtl:rotate-180" />
     </DropdownMenuPrimitive.SubTrigger>
   )
 }
@@ -248,11 +246,9 @@ function DropdownMenuSubContent({
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.SubContent>) {
   return (
-    <DropdownMenuPrimitive.SubContent
-      data-slot="dropdown-menu-sub-content"
-      className={cn("z-50 w-max min-w-32 max-w-[calc(100vw-1rem)] origin-(--radix-dropdown-menu-content-transform-origin) overflow-auto rounded-none bg-popover px-0 py-1 text-popover-foreground shadow-none [filter:var(--menu-shadow)]", className )}
-      {...props}
-    />
+    <FloatingPanel className={cn("z-50 w-max min-w-32 max-w-[calc(100vw-1rem)] origin-(--radix-dropdown-menu-content-transform-origin) overflow-auto px-0 py-1", className)}>
+      <DropdownMenuPrimitive.SubContent data-slot="dropdown-menu-sub-content" {...props} />
+    </FloatingPanel>
   )
 }
 

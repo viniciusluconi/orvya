@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react'
 import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, CircleX, LoaderCircle, XIcon } from "@orvya/ui/icons"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 
@@ -5,10 +6,17 @@ import { Toaster as Sonner, type ToasterProps } from "sonner"
 const documentTheme = (): ToasterProps["theme"] =>
   typeof document !== "undefined" && document.documentElement.classList.contains("dark") ? "dark" : "light"
 
+function subscribeTheme(notify: () => void) {
+  const observer = new MutationObserver(notify)
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] })
+  return () => observer.disconnect()
+}
+
 const Toaster = ({ toastOptions, ...props }: ToasterProps) => {
+  const theme = useSyncExternalStore(subscribeTheme, documentTheme, documentTheme)
   return (
     <Sonner
-      theme={documentTheme()}
+      theme={theme}
       className="toaster group"
       icons={{
         // Status em 20 px (--icon-md), a altura da linha do texto, e preenchidos (FILL 1): a forma cheia identifica o

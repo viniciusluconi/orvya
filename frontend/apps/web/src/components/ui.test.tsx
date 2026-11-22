@@ -63,7 +63,7 @@ describe('ações e campos de senha compartilhados', () => {
 });
 
 describe('campo de busca', () => {
-  it('fica sempre visível com 240px, sem botão de expandir e, como a pesquisa do cabeçalho, sem fundo em nenhum estado', () => {
+  it('fica sempre visível com 300 px, sem botão de expandir e, como a pesquisa do cabeçalho, sem fundo em nenhum estado', () => {
     const { container } = render(<SearchBox value="" onChange={vi.fn()} inputLabel="Pesquisar registros" />);
     expect(screen.queryByRole('button', { name: 'Pesquisar' })).toBeNull();
     // Sempre um campo de busca (papel searchbox), sem a tela precisar informar o tipo.
@@ -220,7 +220,7 @@ describe('autocomplete assíncrono', () => {
     const load = vi.fn(() => new Promise<{ id: string; label: string }[]>((done) => { resolve = done; }));
     render(<Autocomplete value={null} onChange={vi.fn()} load={load} minChars={2} aria-label="Cliente" />);
     fireEvent.click(screen.getByRole('button', { name: 'Mostrar opções' }));
-    const input = screen.getByRole('combobox', { name: 'Pesquisar opções' });
+    const input = screen.getByRole('combobox', { name: 'Cliente' });
     fireEvent.change(input, { target: { value: 'Maria' } });
     await act(async () => { await vi.advanceTimersByTimeAsync(200); });
     fireEvent.change(input, { target: { value: 'M' } });

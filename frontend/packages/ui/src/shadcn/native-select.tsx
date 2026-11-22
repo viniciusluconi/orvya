@@ -1,8 +1,9 @@
 import * as React from 'react';
+import { flushSync } from 'react-dom';
 import { ChevronDownIcon, PlusIcon } from '@orvya/ui/icons';
 import { cn } from 'cn';
-import { OptionSearch } from './option-search';
-import { Popover, PopoverAnchor, PopoverContent } from './popover';
+import { OptionSearch, normalizeOption } from './option-search';
+import { Select, SelectSearchContent, SelectSearchItem, SelectTrigger } from './select';
 
 type NativeSelectProps = Omit<React.ComponentProps<'select'>, 'size'> & {
   size?: 'sm';
@@ -14,7 +15,6 @@ type NativeSelectProps = Omit<React.ComponentProps<'select'>, 'size'> & {
 
 const NONE = -1;
 const CREATE = -2; // A ação nunca é uma opção do <select> nem um valor enviado ao servidor.
-const normalize = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').trim().toLocaleLowerCase('pt-BR');
 const moveKeys = ['ArrowUp', 'ArrowDown', 'Home', 'End'];
 const readChoices = (control: HTMLSelectElement | null) => Array.from(control?.options ?? [], (option, index) => ({
   index, label: option.label, value: option.value, hidden: option.hidden,
@@ -29,15 +29,13 @@ function move(key: string, current: number, indices: number[]) {
   return indices[Math.max(0, Math.min(indices.length - 1, index))];
 }
 
-/** Um único controle visível e registrável. O popover filtra pelo rótulo; a seleção usa o índice original no select. */
+/** Um único controle visível e registrável. O Select do shadcn filtra pelo rótulo e mantém o índice original para o formulário. */
 function NativeSelect({ className, size = 'sm', ref, children, leadingIcon, onCreate, createLabel = 'Cadastrar novo', onChange, onKeyDown, onPointerDown, onMouseDown, onClick, onBlur, ...props }: NativeSelectProps) {
   const control = React.useRef<HTMLSelectElement>(null);
   React.useImperativeHandle(ref, () => control.current!, []);
-  const list = React.useRef<HTMLDivElement>(null);
   const searchInput = React.useRef<HTMLInputElement>(null);
-  const typeahead = React.useRef({ term: '', at: 0 });
   const creationLock = React.useRef(false);
-  const restoreFocus = React.useRef<'select' | 'search' | null>(null);
+  const restoreFocus = React.useRef(false);
   const id = React.useId();
   const [open, setOpen] = React.useState(false);
   const [choices, setChoices] = React.useState<ReturnType<typeof readChoices>>([]);
@@ -45,8 +43,8 @@ function NativeSelect({ className, size = 'sm', ref, children, leadingIcon, onCr
   const [query, setQuery] = React.useState('');
   const [creating, setCreating] = React.useState(false);
   const [createError, setCreateError] = React.useState('');
-  const term = normalize(query);
-  const visible = choices.filter(choice => normalize(choice.label).includes(term));
+  const term = normalizeOption(query);
+  const visible = choices.filter(choice => normalizeOption(choice.label).includes(term));
   const indices = visible.filter(choice => !choice.disabled).map(choice => choice.index);
   if (onCreate) indices.push(CREATE);
   const current = indices.includes(active) ? active : indices[0] ?? NONE;
@@ -62,29 +60,27 @@ function NativeSelect({ className, size = 'sm', ref, children, leadingIcon, onCr
   React.useEffect(() => { if (activeId) document.getElementById(activeId)?.scrollIntoView?.({ block: 'nearest' }); }, [activeId]);
   React.useLayoutEffect(() => {
     if (!creating && restoreFocus.current) {
-      (restoreFocus.current === 'search' ? searchInput : control).current?.focus({ preventScroll: true });
-      restoreFocus.current = null;
+      control.current?.focus({ preventScroll: true });
+      restoreFocus.current = false;
     }
   });
 
   const create = async () => {
     if (!onCreate || creationLock.current || props.disabled) return;
     creationLock.current = true;
-    setCreateError('');
-    // Se onCreate abrir outro diálogo, este é o disparador que existirá ao fechá-lo, não a opção no portal.
+    // O diálogo de cadastro pode abrir no próprio callback. Entregue o foco ao controle que continuará montado.
+    flushSync(() => setOpen(false));
     control.current?.focus({ preventScroll: true });
     try {
       const request = onCreate(query.trim());
-      if (request instanceof Promise) { searchInput.current?.focus(); setCreating(true); }
+      if (request instanceof Promise) setCreating(true);
       const result = await request;
-      if (result === false) searchInput.current?.focus();
-      else {
-        if (result === true && list.current) restoreFocus.current = 'select';
-        setOpen(false);
-      }
+      if (result === false) { setQuery(query); setOpen(true); }
+      else if (result === true) restoreFocus.current = true;
     } catch (error) {
+      setQuery(query);
+      setOpen(true);
       setCreateError(error instanceof Error ? error.message : 'Não foi possível cadastrar. Tente novamente.');
-      restoreFocus.current = 'search';
     } finally { creationLock.current = false; setCreating(false); }
   };
   const choose = (index: number) => {
@@ -97,24 +93,28 @@ function NativeSelect({ className, size = 'sm', ref, children, leadingIcon, onCr
       element.selectedIndex = index;
       element.dispatchEvent(new Event('change', { bubbles: true }));
     }
+    restoreFocus.current = true;
     setOpen(false);
     element.focus({ preventScroll: true });
   };
-  const hiddenChoices = (nodes: React.ReactNode): React.ReactNode => React.Children.map(nodes, (child) =>
-    React.isValidElement<React.ComponentProps<'option'>>(child)
-      ? React.cloneElement(child, { 'aria-hidden': open || undefined })
-      : child,
-  );
-
+  const icons = <>
+    {leadingIcon && <span aria-hidden data-slot="select-leading-icon" className="pointer-events-none absolute top-1/2 left-2.5 flex -translate-y-1/2 text-muted-foreground [&_svg]:size-(--icon-sm)">{leadingIcon}</span>}
+    <ChevronDownIcon className="pointer-events-none absolute top-1/2 right-2.5 size-(--icon-sm) -translate-y-1/2 text-muted-foreground" aria-hidden data-slot="native-select-icon" />
+  </>;
+  const close = () => { restoreFocus.current = true; setOpen(false); };
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Select externalFormControl open={open} onOpenChange={next => next ? setOpen(true) : close()} value={String(control.current?.selectedIndex ?? NONE)} disabled={props.disabled}>
       <div className={cn('group/native-select relative w-fit has-[select:disabled]:opacity-50', className)} data-slot="native-select-wrapper" data-field-picker="" data-open={open || undefined} data-size={size}>
-        <PopoverAnchor asChild>
+        <SelectTrigger asChild>
           <select
             {...props}
             ref={control}
+            id={open ? undefined : props.id}
+            aria-hidden={open || props['aria-hidden']}
+            tabIndex={open ? -1 : props.tabIndex}
             disabled={props.disabled || creating}
             aria-busy={creating || props['aria-busy']}
+            data-field-frame=""
             data-slot="native-select"
             data-size={size}
             aria-expanded={open}
@@ -136,7 +136,7 @@ function NativeSelect({ className, size = 'sm', ref, children, leadingIcon, onCr
               event.preventDefault();
               if (activate) { event.currentTarget.focus({ preventScroll: true }); setOpen((value) => !value); }
             }}
-            onBlur={(event) => { if (!list.current?.contains(event.relatedTarget as Node)) { onBlur?.(event); setOpen(false); } }}
+            onBlur={(event) => { if (!open) onBlur?.(event); }}
             onKeyDown={(event) => {
               onKeyDown?.(event);
               if (event.defaultPrevented) return;
@@ -153,67 +153,57 @@ function NativeSelect({ className, size = 'sm', ref, children, leadingIcon, onCr
                 else choose(move(event.key, event.currentTarget.selectedIndex, readChoices(control.current).filter(choice => !choice.disabled).map(choice => choice.index)));
                 return;
               }
-              if (open && event.key.length === 1 && !event.ctrlKey && !event.metaKey) {
+              if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
                 event.preventDefault();
-                const now = Date.now();
-                const prefix = now - typeahead.current.at < 700 ? typeahead.current.term + event.key : event.key;
-                typeahead.current = { term: prefix, at: now };
-                const next = visible.find(choice => !choice.disabled && normalize(choice.label).startsWith(normalize(prefix)));
-                if (next) setActive(next.index);
+                setQuery(event.key);
+                setOpen(true);
               }
             }}
           >
-            {hiddenChoices(children)}
+            {children}
           </select>
-        </PopoverAnchor>
-        {leadingIcon && <span aria-hidden data-slot="select-leading-icon" className="pointer-events-none absolute top-1/2 left-2.5 flex -translate-y-1/2 text-muted-foreground [&_svg]:size-(--icon-sm)">{leadingIcon}</span>}
-        <ChevronDownIcon className="pointer-events-none absolute top-1/2 right-2.5 size-(--icon-sm) -translate-y-1/2 text-muted-foreground select-none" aria-hidden data-slot="native-select-icon" />
+        </SelectTrigger>
+        {icons}
       </div>
-      <PopoverContent
-        ref={list}
-        data-field-options=""
-        data-popover=""
-        data-overlay-layer={open ? '' : undefined}
-        aria-label={props['aria-label'] ? `Opções: ${props['aria-label']}` : undefined}
-        aria-labelledby={props['aria-labelledby']}
-        align="start"
-        sideOffset={0}
-        collisionPadding={8}
-        className="w-(--radix-popover-trigger-width) min-w-(--radix-popover-trigger-width) max-w-[calc(100vw-1rem)] max-h-[min(20rem,var(--radix-popover-content-available-height))] gap-0 overflow-hidden rounded-none p-0"
-        onOpenAutoFocus={(event) => { event.preventDefault(); searchInput.current?.focus(); }}
-        onCloseAutoFocus={(event) => event.preventDefault()}
-        onEscapeKeyDown={(event) => { event.preventDefault(); setOpen(false); control.current?.focus(); }}
-        onInteractOutside={(event) => { if (control.current?.contains(event.target as Node)) event.preventDefault(); }}
-      >
-        <OptionSearch ref={searchInput} listId={id} activeId={activeId} value={query} readOnly={creating}
-          aria-describedby={createError ? `${id}-error` : undefined}
-          onChange={(event) => { setQuery(event.target.value); setActive(NONE); setCreateError(''); }}
-          onKeyDown={(event) => {
-            if (event.nativeEvent.isComposing) return;
-            if (moveKeys.includes(event.key)) { event.preventDefault(); setActive(move(event.key, current, indices)); }
-            else if (event.key === 'Enter') { event.preventDefault(); choose(current); }
-            else if (event.key === 'Tab') { setOpen(false); control.current?.focus(); }
-          }} />
-        <div id={id} role="listbox" className="field-options-list" aria-busy={creating || undefined} aria-labelledby={props['aria-labelledby']} aria-label={props['aria-label'] ? `Opções: ${props['aria-label']}` : 'Opções'}>
+      {open && <SelectSearchContent trigger={control} search={searchInput} onClose={close} invalid={props['aria-invalid']}
+        listProps={{ id, 'aria-busy': creating || undefined, 'aria-labelledby': props['aria-labelledby'], 'aria-label': props['aria-label'] ? `Opções: ${props['aria-label']}` : 'Opções' }}
+        editor={<>
+            <OptionSearch
+              id={props.id} aria-label={props['aria-label']} aria-labelledby={props['aria-labelledby']}
+              aria-invalid={props['aria-invalid']} aria-required={props['aria-required']} aria-expanded
+              placeholder={control.current?.selectedOptions[0]?.label}
+              className={cn('pr-8', leadingIcon && 'pl-9')}
+              ref={searchInput} autoFocus listId={id} activeId={activeId} value={query} readOnly={creating}
+              aria-describedby={[props['aria-describedby'], createError && `${id}-error`].filter(Boolean).join(' ') || undefined}
+              onChange={(event) => { setQuery(event.target.value); setActive(NONE); setCreateError(''); }}
+              onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing) return;
+                if (query && (event.key === 'Home' || event.key === 'End')) return;
+                if (moveKeys.includes(event.key)) { event.preventDefault(); setActive(move(event.key, current, indices)); }
+                else if (event.key === 'Enter') { event.preventDefault(); choose(current); }
+                else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); restoreFocus.current = true; setOpen(false); }
+              }} />
+            {icons}
+            <button type="button" tabIndex={-1} aria-label="Fechar opções" className="absolute inset-y-0 right-0 w-8" onMouseDown={event => event.preventDefault()} onClick={close} />
+        </>}>
           {visible.map((choice, position) => <React.Fragment key={`${choice.value}-${choice.index}`}>
             {choice.group && choice.group !== visible[position - 1]?.group && <div role="presentation" className="px-2 py-1.5 text-xs text-muted-foreground">{choice.group}</div>}
-            <div id={optionId(choice.index)} role="option" aria-selected={control.current?.selectedIndex === choice.index}
-              aria-disabled={choice.disabled || creating || undefined} data-active={current === choice.index || undefined}
-              className="field-option aria-disabled:pointer-events-none aria-disabled:opacity-50"
-              onPointerMove={() => { if (!choice.disabled && !creating) setActive(choice.index); }}
-              onMouseDown={(event) => event.preventDefault()} onClick={() => choose(choice.index)}>{choice.label}</div>
+            <SelectSearchItem id={optionId(choice.index)} value={String(choice.index)} active={current === choice.index}
+              disabled={choice.disabled || creating} aria-selected={control.current?.selectedIndex === choice.index}
+              onHighlight={() => setActive(choice.index)} onChoose={() => choose(choice.index)}>
+              {choice.label}
+            </SelectSearchItem>
           </React.Fragment>)}
           {!visible.length && <div className="px-5 py-3 text-sm text-muted-foreground">Nenhuma opção encontrada</div>}
-          {onCreate && <div id={optionId(CREATE)} role="option" aria-selected={false} aria-disabled={creating || undefined}
-            data-active={current === CREATE || undefined} data-field-create="" className="field-option sticky bottom-0 gap-2 bg-accent text-accent-foreground"
-            onPointerMove={() => setActive(CREATE)} onMouseDown={(event) => event.preventDefault()} onClick={() => choose(CREATE)}>
+          {onCreate && <SelectSearchItem id={optionId(CREATE)} value={String(CREATE)} active={current === CREATE} disabled={creating}
+            aria-selected={false} data-field-create="" className="sticky bottom-0 bg-accent text-accent-foreground"
+            onHighlight={() => setActive(CREATE)} onChoose={() => choose(CREATE)}>
             <PlusIcon aria-hidden className="size-(--icon-sm) shrink-0" />
             <span className="min-w-0 [overflow-wrap:anywhere]">{creating ? 'Cadastrando…' : <>{createLabel}{!visible.length && query.trim() ? ` “${query.trim()}”` : ''}</>}</span>
-          </div>}
-        </div>
+          </SelectSearchItem>}
         {createError && <p role="alert" id={`${id}-error`} className="m-0 px-3 py-2 text-sm text-destructive">{createError}</p>}
-      </PopoverContent>
-    </Popover>
+      </SelectSearchContent>}
+    </Select>
   );
 }
 

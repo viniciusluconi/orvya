@@ -7,6 +7,7 @@ import { EditorContent, Node, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
 import { Icon } from './Icon';
+import { Button } from './Button';
 import { Popover } from './Popover';
 import { Tooltip } from './Tooltip';
 import { useToast } from './Feedback';
@@ -26,15 +27,14 @@ const mention = Node.create({
 });
 
 /**
- * Barra de comentário de uma linha, em texto simples, com menções atômicas e seleção pelo teclado. Com `onSubmit`, o
- * botão de enviar fica embutido no fim da barra e o Enter envia; Shift+Enter quebra a linha, e a barra cresce com o
- * texto até seis linhas antes de rolar.
+ * Barra de comentário com menções e seleção pelo teclado. Enter envia quando há uma ação de envio.
+ * Shift+Enter quebra a linha. O botão pode usar um ícone embutido ou um rótulo abaixo do campo.
  */
-export function MentionInput({ value, onChange, options, disabled, loading, failed, maxLength = 5000, ariaLabel = 'Comentário', placeholder = 'Digite @ para mencionar', onSubmit, submitLabel = 'Comentar', submitting }: {
+export function MentionInput({ value, onChange, options, disabled, loading, failed, maxLength = 5000, ariaLabel = 'Comentário', placeholder = 'Digite @ para mencionar', onSubmit, submitLabel = 'Comentar', textSubmit = false, submitting }: {
   value: string; onChange: (text: string, mentions: string[]) => void; options: MentionOption[];
   disabled?: boolean; loading?: boolean; failed?: boolean; maxLength?: number; ariaLabel?: string; placeholder?: string;
-  /** Envio pelo Enter e pelo botão embutido. Sem ele a barra não tem botão e o Enter quebra a linha. */
-  onSubmit?: () => void; submitLabel?: string; submitting?: boolean;
+  /** Envio pelo Enter e pelo botão. Sem ele a barra não tem botão e o Enter quebra a linha. */
+  onSubmit?: () => void; submitLabel?: string; textSubmit?: boolean; submitting?: boolean;
 }) {
   const toast = useToast();
   const anchor = useRef<HTMLDivElement>(null);
@@ -135,8 +135,9 @@ export function MentionInput({ value, onChange, options, disabled, loading, fail
     return false;
   };
   return (
-    <div ref={anchor} data-slot="mention-input" className="min-w-0">
+    <div data-slot="mention-input" className="min-w-0">
       <InputGroup
+        ref={anchor}
         data-slot="mention-input-control"
         data-disabled={disabled || undefined}
         className={cn(
@@ -146,12 +147,12 @@ export function MentionInput({ value, onChange, options, disabled, loading, fail
           "[&_.tiptap]:outline-none has-[.tiptap:focus-visible]:ring-2 has-[.tiptap:focus-visible]:ring-ring/30",
           // Linhas de 20 px com 7 px acima e abaixo; com mais de seis linhas (134 px) o texto rola.
           "[&_.tiptap]:max-h-33.5 [&_.tiptap]:overflow-y-auto [&_.tiptap]:py-1.75 [&_.tiptap]:pl-3 [&_.tiptap]:text-sm [&_.tiptap]:whitespace-pre-wrap [&_.tiptap]:[overflow-wrap:anywhere] [&_p]:m-0",
-          onSubmit ? "[&_.tiptap]:pr-1.5" : "[&_.tiptap]:pr-3",
+          onSubmit && !textSubmit ? "[&_.tiptap]:pr-1.5" : "[&_.tiptap]:pr-3",
           "[&_p.is-editor-empty:first-child]:before:pointer-events-none [&_p.is-editor-empty:first-child]:before:float-left [&_p.is-editor-empty:first-child]:before:h-0 [&_p.is-editor-empty:first-child]:before:text-muted-foreground [&_p.is-editor-empty:first-child]:before:content-[attr(data-placeholder)]",
         )}
       >
         <EditorContent editor={editor} data-tiptap-content className="min-w-0 flex-1 self-stretch" />
-        {onSubmit && (
+        {onSubmit && !textSubmit && (
           // Sem o py-2 do complemento, que deixaria a barra com 49 px: o botão de 31 px fica centrado na linha de 34 px.
           <InputGroupAddon align="inline-end" className="h-8.5 py-0">
             <Tooltip content={submitLabel}>
@@ -172,6 +173,12 @@ export function MentionInput({ value, onChange, options, disabled, loading, fail
           </InputGroupAddon>
         )}
       </InputGroup>
+      {onSubmit && textSubmit && (
+        <div className="mt-2 flex justify-end">
+          <Button variant="link" size="sm" disabled={!canSubmit} aria-busy={submitting || undefined}
+            onMouseDown={event => event.preventDefault()} onClick={submit}>{submitLabel}</Button>
+        </div>
+      )}
       <Popover variant="search" anchor={anchor} open={open} onClose={() => setDismissed(signature)} matchWidth>
         <Command shouldFilter={false} value={String(active)} onValueChange={(value) => setActive(Number(value))}><CommandList ref={commandListRef} id={listId} aria-label="Pessoas para mencionar" className="max-h-[min(300px,var(--size-popover-max-h))] overflow-x-auto py-1">
           {matches.map((option, index) => (

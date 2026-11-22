@@ -129,7 +129,7 @@ it('restaura filtros e datas sem manter um rascunho divergente', async () => {
 
 it('seleciona e remove opções sem uma segunda confirmação no popover', async () => {
   open(); await screen.findByText('47');
-  fireEvent.click(screen.getByRole('button', { name: /^Tipos de atividade:/ }));
+  fireEvent.click(screen.getByRole('combobox', { name: /^Tipos de atividade:/ }));
   const dialog = screen.getByRole('dialog', { name: 'Tipos de atividade' });
   fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Tarefa' }));
   expect(within(dialog).queryByRole('button', { name: 'Aplicar' })).toBeNull();

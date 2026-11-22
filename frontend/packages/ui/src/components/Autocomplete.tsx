@@ -1,12 +1,8 @@
-import { useCommandList } from '@orvya/ui/hooks/use-command-list';
-import { Command, CommandItem, CommandList } from '@orvya/ui/shadcn/command';
-import { OptionSearch } from '@orvya/ui/shadcn/option-search';
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { ChevronDownIcon } from '@orvya/ui/icons';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
+import { SelectSearchControl, SelectSearchItem } from '@orvya/ui/shadcn/select';
 import { Button } from '@orvya/ui/shadcn/button';
 import { useFieldControl } from './fieldContext';
-import { TextInput } from './Form';
-import { Popover } from './Popover';
 import { Chip } from './Chips';
 
 export interface AcOption {
@@ -49,7 +45,7 @@ export interface AutocompleteProps {
   'aria-required'?: boolean;
 }
 
-/** Autocomplete assíncrono (combobox ARIA + Popover) com termo em negrito e opção "Adicionar <texto>" (doc 02 §4.2). */
+/** Autocomplete assíncrono (Select pesquisável) com termo em negrito e opção "Adicionar <texto>" (doc 02 §4.2). */
 export function Autocomplete({ value, onChange, load, placeholder, creatable, onCreate, createLabel, invalid, disabled, id, minChars = 0, ...aria }: AutocompleteProps) {
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
@@ -61,17 +57,10 @@ export function Autocomplete({ value, onChange, load, placeholder, creatable, on
   const creationLock = useRef(false);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const anchor = useRef<HTMLDivElement>(null);
-  const input = useRef<HTMLInputElement>(null);
-  const searchInput = useRef<HTMLInputElement>(null);
-  const restoreFocus = useRef(false);
+  const listId = useId();
   const loadRef = useRef(load);
   loadRef.current = load;
   const controlAria = useFieldControl({ invalid, ...aria });
-  useLayoutEffect(() => {
-    if (restoreFocus.current) { restoreFocus.current = false; input.current?.focus(); }
-  });
-
   useEffect(() => {
     let cancelled = false;
     setItems([]);
@@ -98,104 +87,77 @@ export function Autocomplete({ value, onChange, load, placeholder, creatable, on
   const showClear = !!value && !q;
   const resultCount = items.length + (showCreate ? 1 : 0);
   const total = resultCount + (showClear ? 1 : 0);
-  const { listId, activeId, ref: commandListRef } = useCommandList(active, items);
+  const activeId = open && active < total ? `${listId}-${active}` : undefined;
+  useEffect(() => { if (activeId) document.getElementById(activeId)?.scrollIntoView?.({ block: 'nearest' }); }, [activeId]);
 
   const choose = async (idx: number) => {
     if (idx < 0 || idx >= total || creationLock.current) return;
-    restoreFocus.current = true;
     if (idx < items.length) onChange(items[idx]);
     else if (idx === resultCount) onChange(null);
     else if (showCreate) {
-      creationLock.current = true; setCreating(true); setCreateError(false);
+      creationLock.current = true;
+      flushSync(() => setOpen(false));
+      setCreating(true); setCreateError(false);
       try {
         const created = onCreate ? await onCreate(q.trim()) : { id: `new:${q.trim()}`, label: q.trim() };
-        if (created) onChange(created); else return;
-      } catch { setCreateError(true); return; }
+        if (created) onChange(created); else { setOpen(true); return; }
+      } catch { setCreateError(true); setOpen(true); return; }
       finally { creationLock.current = false; setCreating(false); }
     }
     setOpen(false); setQ('');
   };
 
   const handleListKeyDown: import('react').KeyboardEventHandler<HTMLInputElement> = (e) => {
-          if (!open && (e.key === 'Enter' || e.key === ' ')) {
-            e.preventDefault();
-            setOpen(true);
-          } else if (e.key === 'ArrowDown') {
-            e.preventDefault();
-            setOpen(true);
-            setActive((a) => Math.max(0, Math.min(a + 1, total - 1)));
-          } else if (e.key === 'ArrowUp') {
-            e.preventDefault();
-            setActive((a) => Math.max(a - 1, 0));
-          } else if (e.key === 'Enter' && open && total > 0) {
-            e.preventDefault();
-            choose(active);
-          } else if (e.key === 'Escape' && open) {
-            e.preventDefault();
-            e.stopPropagation();
-            setOpen(false);
-            input.current?.focus();
-          } else if (e.key === 'Tab') setOpen(false);
-        };
+    if (e.nativeEvent.isComposing) return;
+    if (!open && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      setOpen(true);
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      setOpen(true);
+      setActive((a) => Math.max(0, Math.min(a + (e.key === 'ArrowDown' ? 1 : -1), total - 1)));
+    } else if (e.key === 'Enter' && open) {
+      e.preventDefault();
+      if (total) void choose(active);
+    } else if (e.key === 'Escape' && open) {
+      e.preventDefault();
+      e.stopPropagation();
+      close();
+    }
+  };
 
+  function close() {
+    setOpen(false);
+    setQ('');
+    setCreateError(false);
+  }
+
+  const item = (index: number, label: ReactNode, key: string, selected = false) => (
+    <SelectSearchItem key={key} id={`${listId}-${index}`} value={key} active={index === active}
+      aria-selected={selected} className="whitespace-nowrap" disabled={creating} onHighlight={() => setActive(index)} onChoose={() => void choose(index)}>
+      <span>{label}</span>
+    </SelectSearchItem>
+  );
   return (
-    <div ref={anchor} data-field-picker="" data-open={open || undefined} className="relative min-w-0 max-w-full">
-      <TextInput
-        ref={input}
-        id={id}
-        role="combobox"
-        aria-expanded={open}
-        aria-controls={listId}
-        aria-autocomplete="list"
-        aria-activedescendant={open && total > 0 ? activeId : undefined}
-        value={value?.label ?? ''}
-        readOnly
-        invalid={invalid}
-        disabled={disabled || creating}
-        placeholder={placeholder}
-        icon={<ChevronDownIcon className="size-4.5!" aria-hidden />}
-        iconLabel={open ? 'Fechar opções' : 'Mostrar opções'}
-        onIconClick={() => { input.current?.focus(); setOpen((current) => !current); }}
-        onClick={() => setOpen(true)}
-        onKeyDown={handleListKeyDown}
-        {...aria}
-        {...controlAria}
-      />
-      {/* O foco vai para a pesquisa interna: ela também é combobox e aponta a opção destacada para o leitor de tela. */}
-      <Popover variant="search" initialFocus={searchInput} anchor={anchor} open={open && !disabled} onClose={() => setOpen(false)} matchWidth>
-        <Command data-field-options="" shouldFilter={false} value={String(active)} onValueChange={(value) => setActive(Number(value))}>
-          <OptionSearch ref={searchInput} listId={listId} activeId={total > 0 ? activeId : undefined} value={q}
-            onChange={(event) => { setQ(event.target.value); setActive(0); }}
-            onKeyDown={(event) => { handleListKeyDown(event); if (['ArrowDown', 'ArrowUp', 'Enter', 'Escape'].includes(event.key)) event.stopPropagation(); }} />
-          <CommandList ref={commandListRef} className="overflow-x-auto py-1" role="listbox" tabIndex={0} id={listId} aria-label={aria['aria-label'] ?? 'Opções'} aria-labelledby={controlAria['aria-labelledby']} aria-busy={loading || creating || undefined}>
-          {items.map((o, i) => (
-            <CommandItem key={o.id} id={`${listId}-${i}`} value={String(i)} className="cursor-pointer whitespace-nowrap" onMouseDown={(e) => e.preventDefault()} onSelect={() => choose(i)}>
-              <span>{highlight(o.label, q)}</span>
-            </CommandItem>
-          ))}
-          {showCreate && (
-            <CommandItem id={`${listId}-${items.length}`} value={String(items.length)} className={createLabel ? 'cursor-pointer text-primary-text data-[selected=true]:text-primary-text-hover' : ''} onMouseDown={(e) => e.preventDefault()} onSelect={() => choose(items.length)}>
-              {createLabel ? (
-                <span>+ {createLabel}</span>
-              ) : (
-                <span>
-                  Adicionar <b className="font-semibold">{q.trim()}</b>
-                </span>
-              )}
-            </CommandItem>
-          )}
-          {!resultCount && <CommandItem disabled value="status" className="">{loading ? 'Carregando…' : failed ? 'Não foi possível carregar as opções.' : q.length < minChars ? 'Digite para pesquisar' : 'Nenhum resultado encontrado'}</CommandItem>}
-          {showClear && (
-            <CommandItem id={`${listId}-${resultCount}`} value={String(resultCount)} onMouseDown={(e) => e.preventDefault()} onSelect={() => choose(resultCount)}>
-              Limpar seleção
-            </CommandItem>
-          )}
-        </CommandList></Command>
-        {creating && <p role="status" className="px-3 pb-2 text-sm text-muted-foreground">Cadastrando opção…</p>}
-        {createError && <p role="alert" className="px-3 pb-2 text-sm text-destructive">Não foi possível cadastrar a opção. Sua entrada foi preservada; tente novamente.</p>}
-        {failed && <Button type="button" variant="link" size="sm" onMouseDown={(event) => event.preventDefault()} onClick={() => setAttempt((value) => value + 1)}>Tentar novamente</Button>}
-      </Popover>
-    </div>
+    <SelectSearchControl open={open && !disabled} onOpenChange={next => next ? setOpen(true) : close()}
+      value={value ? `item:${value.id}` : ''} displayValue={value?.label ?? ''} className="relative min-w-0 max-w-full"
+      listProps={{ id: listId, 'aria-label': aria['aria-label'] ?? 'Opções', 'aria-labelledby': controlAria['aria-labelledby'], 'aria-busy': loading || creating || undefined }}
+      inputProps={{
+        ...aria, ...controlAria, id, listId, activeId, invalid, disabled: disabled || creating, 'aria-busy': creating || undefined,
+        value: q, placeholder: open ? value?.label || placeholder : placeholder,
+        onFocus: event => event.currentTarget.select(), onClick: () => setOpen(true),
+        onChange: event => { setQ(event.currentTarget.value); setActive(0); setCreateError(false); setOpen(true); },
+        onKeyDown: handleListKeyDown,
+      }}>
+      {items.map((option, index) => item(index, highlight(option.label, q), `item:${option.id}`, option.id === value?.id))}
+      {showCreate && item(items.length, createLabel ? `+ ${createLabel}` : <>Adicionar <b className="font-semibold">{q.trim()}</b></>, 'create')}
+      {!resultCount && <div role="status" className="px-3 py-2 text-sm text-muted-foreground">
+        {loading ? 'Carregando…' : failed ? 'Não foi possível carregar as opções.' : q.length < minChars ? 'Digite para pesquisar' : 'Nenhum resultado encontrado'}
+      </div>}
+      {showClear && item(resultCount, 'Limpar seleção', 'clear')}
+      {createError && <p role="alert" className="px-3 pb-2 text-sm text-destructive">Não foi possível cadastrar a opção. Sua entrada foi preservada; tente novamente.</p>}
+      {failed && <Button type="button" variant="link" size="sm" onMouseDown={event => event.preventDefault()} onClick={() => setAttempt(value => value + 1)}>Tentar novamente</Button>}
+    </SelectSearchControl>
   );
 }
 

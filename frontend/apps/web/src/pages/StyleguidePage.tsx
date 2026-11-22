@@ -314,7 +314,7 @@ export default function StyleguidePage() {
         <div style={{ marginTop: "var(--space-5)" }} className="stack-sm">
           <Banner action={<Button>Conhecer planos</Button>}>Módulo exclusivo dos planos pagos, mas você pode testar agora.</Banner>
           <Banner tone="gray" title="Este processo ainda não tem um honorário registrado" action={<><Button>Adicionar honorário</Button><Button variant="outline">Lembrar depois</Button></>}>Registrar agora evita retrabalho.</Banner>
-          <Spinner />
+          <ProgressBar label="Carregamento da página" value={60} className="rounded-none bg-primary/15" />
           <Spinner compact label="Carregando opções…" />
           <Skeleton count={3} />
         </div>

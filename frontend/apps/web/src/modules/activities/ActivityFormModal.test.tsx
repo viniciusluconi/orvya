@@ -76,7 +76,7 @@ it('aguarda o cadastro direto do título antes de salvar a atividade com o item 
   fireEvent.click(screen.getByRole('option', { name: 'Título cadastrado' }));
   // Pesquisar e cadastrar na lista não substitui o valor selecionado enquanto a API não confirma.
   fireEvent.click(input);
-  fireEvent.change(screen.getByRole('combobox', { name: 'Pesquisar opções' }), { target: { value: 'Conferir documentação' } });
+  fireEvent.change(screen.getByRole('combobox', { name: 'Título da tarefa' }), { target: { value: 'Conferir documentação' } });
   fireEvent.click(screen.getByRole('option', { name: 'Cadastrar novo “Conferir documentação”' }));
   expect((screen.getByRole('button', { name: 'Salvar' }) as HTMLButtonElement).disabled).toBe(true);
   fireEvent.submit(input.closest('form')!);

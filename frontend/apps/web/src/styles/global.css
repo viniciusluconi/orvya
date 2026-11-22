@@ -49,9 +49,11 @@
   .page-toolbar-group .size-9\.5 { cursor: pointer; }
   .page-toolbar > [data-slot="select"] { width: auto; flex: none; }
   .page-toolbar :is(button[data-size]:not([data-size="icon-xs"], [data-size="xs"]), [data-slot="native-select"], [data-slot="input-group"]) { height: var(--control-h-md); }
+  .page-toolbar [data-slot="native-select"] {
+    border-color: var(--filter-border);
+  }
   .page-toolbar [data-slot="native-select"],
   .page-toolbar [data-slot="button"][data-variant="outline"] {
-    border-color: var(--filter-border);
     background-color: var(--filter-background);
     color: var(--foreground);
   }
@@ -71,6 +73,12 @@
     transition-property: opacity, translate;
     transition-duration: 200ms;
     transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+  }
+  /* O painel abre em um portal e recebe o foco; o botão na linha continua expandido. */
+  .group\/row:has(button[aria-haspopup][aria-expanded="true"]) .list-actions {
+    opacity: 1;
+    translate: none;
+    pointer-events: auto;
   }
   /* Quadrados para o fundo do hover ficar redondo; sem espaço entre eles. O ícone fica em 18 px (--icon-sm), a
      proporção dos botões só de ícone (≈60%) na caixa menor das linhas. */
@@ -237,21 +245,14 @@
 
 /* Foco aplicado por código (título da página, modal): segue útil a leitores de tela, sem anel até o uso do teclado (focusIntent.ts). */
 [data-programmatic-focus],
-[data-slot='input-group']:has([data-programmatic-focus]) {
+[data-field-frame]:has([data-programmatic-focus]) {
   outline: none !important;
   --tw-ring-shadow: 0 0 transparent !important;
   --tw-ring-offset-shadow: 0 0 transparent !important;
 }
 
-/* Listas de opções dos campos: busca fixa, linhas separadas e seleção em azul. */
+/* Listas de opções dos campos: linhas separadas e seleção em azul. */
 [data-field-options] { border-radius: 0; padding: 0; }
-.field-options-search { padding: var(--space-2); background: var(--popover); }
-.field-options-search input {
-  display: block; width: 100%; height: var(--space-8); padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--input); border-radius: 0;
-  background: var(--background); color: var(--foreground);
-}
-.field-options-search input:focus-visible { outline: 2px solid var(--focus-outline); outline-offset: 0; }
 .field-options-list,
 [data-field-options] [data-slot='command-list'] {
   max-height: min(192px, var(--radix-popover-content-available-height, 192px));
@@ -288,32 +289,24 @@
   outline-offset: 0;
 }
 
-/* Foco compartilhado sem sombra, preservando a cor da borda do controle. */
-:is([data-slot='input'], [data-slot='textarea'], [data-slot='native-select']):focus-visible:not([aria-invalid='true']),
-[data-slot='input-group']:has([data-slot='input-group-control']:focus-visible):not(:has([aria-invalid='true'])),
-[data-slot='input-group']:focus-within:not(:has([aria-invalid='true'])),
-[data-slot='input-group']:has([aria-expanded='true']):not(:has([aria-invalid='true'])),
-:is([data-slot='input'], [data-slot='textarea'], [data-slot='native-select']):focus:not([aria-invalid='true']),
-[data-slot='native-select'][aria-expanded='true']:not([aria-invalid='true']) {
-  box-shadow: var(--focus-shadow);
-}
-/*
- * Campo em foco (mouse ou teclado) ou aberto: borda de 2 px preta (`--input-focus`; no tema escuro, cinza claro), sem o
- * contorno azul. A borda de 1 px ganha mais 1 px por dentro (sombra interna), sem mover o conteúdo. Campo com erro mantém
- * a borda vermelha.
- */
-:is([data-slot='input'], [data-slot='textarea'], [data-slot='native-select']):is(:focus, [aria-expanded='true']):not([aria-invalid='true']),
-[data-slot='input-group']:is(:focus-within, :has([aria-expanded='true'])):not(:has([aria-invalid='true'])) {
-  border-color: var(--input-focus);
-  box-shadow: inset 0 0 0 1px var(--input-focus);
-}
-:is([data-slot='input'], [data-slot='textarea'], [data-slot='native-select']):focus-visible,
-[data-slot='input-group']:has([data-slot='input-group-control']:focus-visible) {
+/* A moldura pertence ao campo simples ou ao grupo que contém o valor e seus complementos.
+   O segundo pixel fica por dentro da borda para que o campo não mude de tamanho. */
+[data-field-frame]:is(:focus-within, :has([aria-expanded='true'])),
+[data-field-frame][aria-expanded='true'] {
+  border-color: var(--field-error-focus, var(--input-focus));
+  box-shadow: inset 0 0 0 1px var(--field-error-focus, var(--input-focus));
   outline: none;
 }
-/* A borda vermelha comunica o erro mesmo sem foco. No campo inválido o teclado precisa de um segundo sinal. */
-:is([data-slot='input'], [data-slot='textarea'], [data-slot='native-select'])[aria-invalid='true']:focus-visible,
-[data-slot='input-group']:has([aria-invalid='true']:focus-visible) {
+[data-field-frame]:is([aria-invalid='true'], :has([aria-invalid='true'])),
+[data-field-panel][data-field-invalid='true'] {
+  --field-error-focus: var(--destructive);
+}
+[data-slot='command-input']:focus-visible {
+  outline: none;
+}
+/* No campo inválido, o teclado ganha um sinal adicional à borda vermelha. */
+[data-field-frame][aria-invalid='true']:focus-visible,
+[data-field-frame]:has([aria-invalid='true']:focus-visible) {
   outline: 2px solid var(--focus-outline);
   outline-offset: 2px;
 }
@@ -332,16 +325,65 @@
   outline-offset: -2px;
 }
 
-/* O foco externo envolve também a lista aberta, mantendo a pesquisa interna neutra. */
-[data-search-results]:not(.header-search-results),
-[data-slot='popover-content'][data-field-options],
-[data-slot='popover-content']:has([data-slot='calendar']) {
-  outline: 1px solid var(--input);
-  outline-offset: -1px;
-  box-shadow: var(--focus-shadow);
+/* Hoje na agenda e nos seletores de data usa o Marinho da identidade em ambos os temas. */
+[aria-current='date'] {
+  background-color: var(--identity-navy);
+  color: var(--identity-primary-foreground);
+}
+button[aria-current='date']:hover { background-color: var(--identity-navy-subtle); }
+.dark [aria-current='date']:not(:focus-visible) {
+  box-shadow: inset 0 0 0 1px var(--identity-on-navy-muted);
 }
 
-.header-search-results { border-radius: 0; }
+/* O painel sobrepõe os 2 px da borda do campo, inclusive quando abre acima. */
+[data-slot='popover-content'][data-field-panel] {
+  border: 2px solid var(--field-error-focus, var(--input-focus));
+  border-radius: var(--identity-radius-control);
+  outline: none;
+  box-shadow: none;
+}
+/* O Select posiciona a busca sobre o gatilho e sobrepõe a borda comum à lista. */
+[data-searchable-select] [data-field-panel] {
+  border: 2px solid var(--field-error-focus, var(--input-focus));
+  border-radius: var(--identity-radius-control);
+}
+[data-searchable-select] [data-slot='select-editor'] > [data-field-frame] { height: 100%; }
+[data-searchable-select] .field-options-list {
+  max-height: min(192px, max(0px, calc(var(--radix-select-content-available-height) - var(--radix-select-trigger-height))));
+  scrollbar-width: thin;
+}
+[data-searchable-select] .field-options-list::-webkit-scrollbar { display: block; }
+[data-searchable-select] .field-options-list[role='dialog'] {
+  max-height: max(0px, calc(var(--radix-select-content-available-height) - var(--radix-select-trigger-height)));
+}
+[data-searchable-select][data-side='bottom'] [data-field-panel] {
+  margin-top: -2px;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+[data-searchable-select][data-side='top'] [data-field-panel] {
+  margin-bottom: -2px;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+[data-searchable-select][data-side='bottom'] [data-slot='select-editor'] > [data-field-frame] {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+[data-searchable-select][data-side='top'] [data-slot='select-editor'] > [data-field-frame] {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+[data-searchable-select] [data-slot='select-item'] > span:first-child {
+  display: inline-flex; align-items: center; gap: var(--space-2); padding-inline-end: var(--space-4);
+}
+
+/* A âncora pode ser o controle ou conter a moldura visível do campo. */
+:is([data-joined-corners~='top-left'], [data-joined-corners~='top-left'] > [data-field-frame]) { border-top-left-radius: 0; }
+:is([data-joined-corners~='top-right'], [data-joined-corners~='top-right'] > [data-field-frame]) { border-top-right-radius: 0; }
+:is([data-joined-corners~='bottom-left'], [data-joined-corners~='bottom-left'] > [data-field-frame]) { border-bottom-left-radius: 0; }
+:is([data-joined-corners~='bottom-right'], [data-joined-corners~='bottom-right'] > [data-field-frame]) { border-bottom-right-radius: 0; }
+[data-calendar-field] input::-webkit-calendar-picker-indicator { display: none; }
 .header-search-results [data-slot='command-list'] { max-height: min(420px, 60vh); }
 .header-search-results [data-slot='command-item'] { padding-inline: 8px; }
 .header-search-recent-row { display: flex; align-items: center; }
@@ -354,21 +396,6 @@
     opacity: 1;
     pointer-events: auto;
   }
-}
-
-
-/* Campo aberto e lista formam um único contorno, sem halo na junção. */
-[data-field-picker][data-open='true'] > :is([data-slot='input-group'], [data-slot='native-select']) {
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0;
-  clip-path: inset(-6px -6px 0 -6px);
-  transition: none;
-}
-:is([data-search-results]:not(.header-search-results), [data-slot='popover-content'][data-field-options])[data-side='bottom'] {
-  outline: none;
-  border: 1px solid var(--input);
-  border-top: 0;
-  clip-path: inset(0 -6px -6px -6px);
 }
 
 

@@ -50,12 +50,13 @@ describe('contratos compartilhados da interface', () => {
         onChange={change}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: /^Pessoas: / }));
-    expect(document.activeElement).toBe(screen.getByRole('dialog'));
+    fireEvent.click(screen.getByRole('combobox', { name: /^Pessoas: / }));
+    expect(document.activeElement).toBe(screen.getByRole('combobox', { name: /^Pessoas: / }));
+    fireEvent.change(document.activeElement!, { target: { value: 'ana' } });
     fireEvent.click(screen.getByRole('checkbox', { name: 'Ana' }));
     expect(change).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
-    fireEvent.click(screen.getByRole('button', { name: /^Pessoas: / }));
+    fireEvent.click(screen.getByRole('combobox', { name: /^Pessoas: / }));
     expect(screen.getByRole('checkbox', { name: 'Ana' }).getAttribute('aria-checked')).toBe('false');
     fireEvent.click(screen.getByRole('checkbox', { name: 'Ana' }));
     fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
@@ -74,7 +75,7 @@ describe('contratos compartilhados da interface', () => {
         onChange={change}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: /^Status: / }));
+    fireEvent.click(screen.getByRole('combobox', { name: /^Status: / }));
     fireEvent.click(screen.getByRole('checkbox', { name: 'Ativo' }));
     expect(change).toHaveBeenCalledWith(['outra-pagina', 'ativo']);
   });
@@ -157,14 +158,18 @@ describe('contratos compartilhados da interface', () => {
     const { container, rerender } = render(<Pagination page={1} pageSize={30} total={30} onPage={vi.fn()} onPageSize={vi.fn()} />);
     expect(container.innerHTML).toBe('');
     rerender(<Pagination page={1} pageSize={30} total={45} onPage={vi.fn()} onPageSize={vi.fn()} />);
-    const options = () =>
-      [...(screen.getByRole('combobox', { name: 'Linhas por página' }) as HTMLSelectElement).options].map((o) => o.value);
-    expect(options()).toEqual(['30', '60']);
+    const options = () => {
+      fireEvent.click(screen.getByRole('combobox', { name: 'Linhas por página' }));
+      const labels = screen.getAllByRole('option').map(option => option.textContent);
+      fireEvent.keyDown(screen.getByRole('combobox', { name: 'Linhas por página' }), { key: 'Escape' });
+      return labels;
+    };
+    expect(options()).toEqual(['30 por página', '60 por página']);
     expect(screen.getByRole('status').textContent).toBe('Mostrando 1–30 de 45');
     expect((screen.getByRole('button', { name: 'Página anterior' }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole('button', { name: 'Próxima página' }) as HTMLButtonElement).disabled).toBe(false);
     rerender(<Pagination page={2} pageSize={30} total={250} onPage={vi.fn()} onPageSize={vi.fn()} />);
-    expect(options()).toEqual(['30', '60', '100']);
+    expect(options()).toEqual(['30 por página', '60 por página', '100 por página']);
     expect(screen.getByRole('button', { name: 'Página 2' }).getAttribute('aria-current')).toBe('page');
     expect(screen.getByRole('button', { name: 'Página 9' })).toBeTruthy();
     rerender(<Pagination page={9} pageSize={30} total={250} onPage={vi.fn()} onPageSize={vi.fn()} />);

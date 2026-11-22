@@ -6,9 +6,9 @@ import { Button as ShadButton } from '@orvya/ui/shadcn/button';
 import { Avatar as ShadAvatar, AvatarFallback, AvatarImage } from '@orvya/ui/shadcn/avatar';
 import { cn } from '@orvya/ui/lib/utils';
 
-/** O ícone de remoção mede 11 px dentro da área de clique de 18 px. */
+/** O X ocupa 14 px na etiqueta e mantém 18 px de área de clique. */
 const REMOVE_BUTTON =
-  'size-4.5 rounded-xs text-inherit hover:bg-current/10 hover:text-inherit dark:hover:bg-current/10 [&_:is(svg,[data-symbol])]:size-[11px]';
+  'relative size-3.5 rounded-xs border-0 p-0 text-inherit before:absolute before:-inset-0.5 hover:text-primary-text [&_:is(svg,[data-symbol])]:size-[11px]';
 
 /**
  * Etiqueta removível, a mesma dos filtros aplicados (`filter`), das seleções de campos e dos vínculos (ex.: o contato
@@ -31,14 +31,14 @@ export function Chip({
   return (
     <ShadBadge
       variant="secondary"
-      className={cn('max-w-full', filter && 'tabular-nums')}
+      className={cn('max-w-full', filter && 'tabular-nums', onRemove && 'gap-1 pr-1')}
     >
       {icon}
       <span className="truncate">{children}</span>
       {onRemove && (
         <ShadButton
           type="button"
-          variant="ghost"
+          variant={null}
           size="icon-xs"
           className={REMOVE_BUTTON}
           aria-label={removeLabel ?? (typeof children === 'string' ? `Remover ${children}` : 'Remover seleção')}

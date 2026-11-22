@@ -90,7 +90,11 @@ export function RichTextEditor({ value, onChange, placeholder = 'Digite seu text
       data-invalid={aria['aria-invalid'] ? true : undefined}
       className="h-auto min-w-0 max-w-full flex-col items-stretch"
     >
-      <InputGroupAddon align="block-start"><div ref={linkAnchor} role="toolbar" aria-label="Formatação do texto" className="flex flex-wrap items-center gap-1 [&_button_[data-symbol]]:size-4.5!">
+      <InputGroupAddon align="block-start"><div ref={linkAnchor} role="toolbar" aria-label="Formatação do texto" className={cn(
+        'flex flex-wrap items-center gap-1 [&_:is(button,label)]:rounded-full [&_button]:size-8 [&_button]:p-0 [&_button_[data-symbol]]:size-4.5!',
+        '[&_button[aria-pressed=true]]:bg-primary [&_button[aria-pressed=true]]:text-white',
+        '[&_:is(button,label):not([aria-pressed=true]):hover]:bg-transparent [&_:is(button,label):not([aria-pressed=true]):hover]:text-primary',
+      )}>
         <ToggleGroup type="multiple" size="sm" rovingFocus={false} value={marks} onValueChange={(next) => (['bold', 'italic', 'underline'] as const).forEach((mark) => { if (next.includes(mark) !== marks.includes(mark)) toggleMark(mark); })}>
           <Tooltip content="Negrito"><ToggleGroupItem value="bold" aria-label="Negrito"><Bold /></ToggleGroupItem></Tooltip>
           <Tooltip content="Itálico"><ToggleGroupItem value="italic" aria-label="Itálico"><Italic /></ToggleGroupItem></Tooltip>
@@ -156,7 +160,8 @@ const sizeNumber = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
 const fmtSize = (n: number) => (n >= 1048576 ? `${sizeNumber.format(n / 1048576)} MB` : `${Math.ceil(n / 1024)} KB`);
 
 /** Lista de arquivos com remoção acima da caixa tracejada de arrastar e soltar com botão central de envio (doc 02 §4.2). */
-export function FileDrop({ files, onChange, multiple = true, accept, maxSize, maxFiles, maxTotalSize, label = 'Arraste o arquivo aqui ou clique para carregar', buttonLabel = multiple ? 'Enviar documentos' : 'Enviar documento', hideList = false }: { files: File[]; onChange: (f: File[]) => void; multiple?: boolean; accept?: string; maxSize?: number; maxFiles?: number; maxTotalSize?: number; label?: string; buttonLabel?: string; /** A tela mostra os arquivos na própria lista. */ hideList?: boolean }) {
+export function FileDrop({ files, onChange, multiple = true, accept, maxSize, maxFiles, maxTotalSize, variant = 'default', label = 'Arraste o arquivo aqui ou clique para carregar', buttonLabel = multiple ? 'Enviar documentos' : 'Enviar documento', hideList = false }: { files: File[]; onChange: (f: File[]) => void; multiple?: boolean; accept?: string; maxSize?: number; maxFiles?: number; maxTotalSize?: number; variant?: 'default' | 'link'; label?: string; buttonLabel?: string; /** A tela mostra os arquivos na própria lista. */ hideList?: boolean }) {
+  const DropZone = variant === 'link' ? 'div' : Empty;
   const input = useRef<HTMLInputElement>(null);
   const [active, setActive] = useState(false);
   const [rejections, setRejections] = useState<string[]>([]);
@@ -195,10 +200,12 @@ export function FileDrop({ files, onChange, multiple = true, accept, maxSize, ma
           ))}
         </ul>
       )}
-      <Empty
+      <DropZone
         data-slot="file-drop-zone"
         data-active={active || undefined}
-        className="cursor-pointer rounded-lg border border-dashed border-input transition-colors outline-none hover:border-primary hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring/30 data-active:border-primary data-active:bg-primary/5"
+        className={variant === 'link'
+          ? cn(buttonVariants({ variant: 'link', size: 'sm' }), 'cursor-pointer data-active:underline')
+          : 'cursor-pointer rounded-lg border border-dashed border-input transition-colors outline-none hover:border-primary hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring/30 data-active:border-primary data-active:bg-primary/5'}
         role="button"
         tabIndex={0}
         onClick={() => input.current?.click()}
@@ -214,15 +221,17 @@ export function FileDrop({ files, onChange, multiple = true, accept, maxSize, ma
           add(e.dataTransfer.files);
         }}
       >
-        <EmptyHeader><EmptyDescription>{label}</EmptyDescription></EmptyHeader>
+        {variant === 'default' && <EmptyHeader><EmptyDescription>{label}</EmptyDescription></EmptyHeader>}
         {/* Só a aparência de botão: a zona inteira é o botão acessível, sem controles aninhados. O texto fica na leitura
             para o nome da zona conter o rótulo visível do botão (WCAG 2.5.3, ex.: "Enviar documentos" por voz). */}
-        <span data-slot="button" data-size="sm" className={buttonVariants()}>
-          <Upload />
-          {buttonLabel}
-        </span>
+        {variant === 'link' ? buttonLabel : (
+          <span data-slot="button" data-size="sm" className={buttonVariants()}>
+            <Upload />
+            {buttonLabel}
+          </span>
+        )}
         <Input data-slot="file-drop-input" ref={input} type="file" hidden multiple={multiple} accept={accept} onChange={(e) => { add(e.target.files); e.target.value = ''; }} />
-      </Empty>
+      </DropZone>
       {rejections.length > 0 && <ul role="alert" className="mt-2 mb-0 list-disc pl-5 text-sm text-destructive">{rejections.map((message) => <li key={message}>{message}</li>)}</ul>}
     </div>
   );

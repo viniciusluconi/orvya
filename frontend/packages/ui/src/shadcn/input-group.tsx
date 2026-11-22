@@ -11,6 +11,7 @@ import { Textarea } from "@orvya/ui/shadcn/textarea"
 function InputGroup({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
+      data-field-frame=""
       data-slot="input-group"
       role="group"
       className={cn(
@@ -122,6 +123,7 @@ function InputGroupInput({
 }: React.ComponentProps<"input">) {
   return (
     <Input
+      data-field-frame={undefined}
       data-slot="input-group-control"
       className={cn(
         "h-full flex-1 rounded-[inherit] border-0 bg-transparent shadow-none ring-0 focus-visible:ring-0 aria-invalid:ring-0 group-has-[[data-align=inline-start]]/input-group:rounded-l-none group-has-[[data-align=inline-end]]/input-group:rounded-r-none dark:bg-transparent",
@@ -138,6 +140,7 @@ function InputGroupTextarea({
 }: React.ComponentProps<"textarea">) {
   return (
     <Textarea
+      data-field-frame={undefined}
       data-slot="input-group-control"
       className={cn(
         "flex-1 resize-none rounded-none border-0 bg-transparent py-2 shadow-none ring-0 focus-visible:ring-0 aria-invalid:ring-0 dark:bg-transparent",

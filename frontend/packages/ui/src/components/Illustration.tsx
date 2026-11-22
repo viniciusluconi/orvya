@@ -72,7 +72,7 @@ function iconStep(size: number): IconSize {
 export function Illustration({ name, size = 160 }: { name: IllustrationName; size?: number }) {
   if (size > 40) return <IllustrationArt name={name} width={Math.round(size * 1.5)} height={size} />;
   const Glyph = symbols[name] ?? symbols.empty;
-  return <Glyph aria-hidden size={iconStep(size)} />;
+  return <Glyph aria-hidden className="text-primary dark:text-primary-text" size={iconStep(size)} />;
 }
 
 /**
@@ -88,7 +88,7 @@ export const HEADER_LOGO_WIDTH = 130;
  */
 export const SIDEBAR_LOGO_WIDTH = 112;
 /**
- * Logotipo no cabeçalho do aplicativo quando o menu está recuado (e no celular e no tablet, com o menu em gaveta):
+ * Logotipo no cabeçalho do aplicativo quando o menu está recuado ou em gaveta no tablet:
  * 96 px (≈ 28 px de altura), o mínimo da marca no horizontal, ao lado da pesquisa.
  */
 export const COMPACT_HEADER_LOGO_WIDTH = 96;
@@ -96,8 +96,7 @@ export const COMPACT_HEADER_LOGO_WIDTH = 96;
 export const HEADER_LOGO_OFFSET = 'translate-y-[4px]';
 
 /**
- * Versões aprovadas (Identidade visual › Versões): `theme` é o Azul Orvya sobre fundos claros e o negativo (branco) no
- * tema escuro; `white` para fundos escuros e o Azul Orvya; `sky` (Céu) sobre Marinho quando a marca precisa aparecer em
+ * Versões aprovadas (Identidade visual › Versões): `theme` usa o azul primário nos dois temas; `white` para fundos escuros e o Azul Orvya; `sky` (Céu) sobre Marinho quando a marca precisa aparecer em
  * cor; `navy` (Marinho) é a monocromática. Não distorça, gire, aplique sombras ou outras cores.
  */
 export type LogoTone = 'theme' | 'white' | 'sky' | 'navy';
@@ -135,8 +134,8 @@ export function LogoSymbol({ size = 24, tone = 'theme', label }: { size?: number
 
 /**
  * Logo do Painel SuperAdmin (logo original + selo SUPERADMIN), que diferencia o painel interno do produto usado pelo
- * escritório. Barra superior clara: horizontal em cor (`theme`, negativo no tema escuro); barra lateral escura:
- * empilhada negativa (`stacked tone="negative"`, logo branco e selo em Céu). Mínimos: horizontal com 32 px de altura e
+ * escritório. Barra superior clara: horizontal em cor (`theme`); barra lateral escura:
+ * empilhada em azul primário com selo em Céu. Mínimos: horizontal com 32 px de altura e
  * empilhada com 120 px de largura.
  */
 export function SuperAdminLogo({ height, width, stacked, tone = 'theme' }: { height?: number; width?: number; stacked?: boolean; tone?: 'theme' | 'negative' | 'white' | 'navy' }) {

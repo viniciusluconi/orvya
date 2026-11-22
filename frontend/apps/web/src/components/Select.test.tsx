@@ -19,6 +19,7 @@ describe('Select com lista padronizada e contrato de formulário', () => {
     const control = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Tipo' });
     fireEvent.click(control);
     const list = screen.getByRole('listbox');
+    expect(list.closest('[data-slot="select-content"]')).toBeTruthy();
     fireEvent.click(screen.getByRole('option', { name: 'Bloqueada' }));
     expect(control.value).toBe('c');
     expect(change).not.toHaveBeenCalled();
@@ -33,7 +34,9 @@ describe('Select com lista padronizada e contrato de formulário', () => {
     render(<Select aria-label="Tipo" defaultValue="a" options={options} onChange={change} />);
     const control = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Tipo' });
     fireEvent.click(control);
-    const search = screen.getByRole('combobox', { name: 'Pesquisar opções' });
+    const search = screen.getByRole('combobox', { name: 'Tipo' });
+    expect(screen.getAllByRole('combobox')).toEqual([search]);
+    expect(screen.getByRole('listbox').querySelector('input')).toBeNull();
     fireEvent.change(search, { target: { value: 'cafe' } });
     expect(screen.getAllByRole('option')).toHaveLength(1);
     expect(screen.getByRole('option', { name: 'Café' })).toBeTruthy();
@@ -42,7 +45,7 @@ describe('Select com lista padronizada e contrato de formulário', () => {
     expect(change).toHaveBeenCalledTimes(1);
     expect(document.activeElement).toBe(control);
     fireEvent.click(control);
-    fireEvent.change(screen.getByRole('combobox', { name: 'Pesquisar opções' }), { target: { value: 'inexistente' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Tipo' }), { target: { value: 'inexistente' } });
     expect(screen.getByText('Nenhuma opção encontrada')).toBeTruthy();
   });
 
@@ -105,7 +108,7 @@ describe('Select com lista padronizada e contrato de formulário', () => {
     const control = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Tipo' });
     fireEvent.click(control);
     expect(screen.queryByRole('option', { name: 'Selecione um tipo' })).toBeNull();
-    const search = screen.getByRole<HTMLInputElement>('combobox', { name: 'Pesquisar opções' });
+    const search = screen.getByRole<HTMLInputElement>('combobox', { name: 'Tipo' });
     fireEvent.change(search, { target: { value: 'agua' } });
     expect(search.value).toBe('agua');
     expect(control.selectedOptions[0].label).toBe('Café');
@@ -119,7 +122,7 @@ describe('Select com lista padronizada e contrato de formulário', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Filtrar' }));
     const select = screen.getByRole('combobox', { name: 'Tipo' });
     fireEvent.click(select);
-    const search = await screen.findByRole('combobox', { name: 'Pesquisar opções' });
+    const search = await screen.findByRole('combobox', { name: 'Tipo' });
     await waitFor(() => expect(document.activeElement).toBe(search));
     fireEvent.keyDown(search, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
@@ -132,7 +135,7 @@ describe('Select com lista padronizada e contrato de formulário', () => {
     render(<form><Select name="type" aria-label="Tipo" defaultValue="a" options={options} onCreate={create} /></form>);
     const control = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Tipo' });
     fireEvent.click(control);
-    const search = screen.getByRole('combobox', { name: 'Pesquisar opções' });
+    const search = screen.getByRole('combobox', { name: 'Tipo' });
     fireEvent.keyDown(search, { key: 'ArrowDown' });
     expect(search.getAttribute('aria-activedescendant')).toBe(screen.getByRole('option', { name: 'Café' }).id);
     fireEvent.keyDown(search, { key: 'End' });

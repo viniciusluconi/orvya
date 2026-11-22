@@ -1,4 +1,5 @@
 import { Tooltip } from './Tooltip';
+import { Tabs as TabsPrimitive } from 'radix-ui';
 import {
   forwardRef,
   useId,
@@ -65,8 +66,7 @@ export function Field({
   const labelId = label ? `${id}-label` : undefined;
   const descriptionId = error || hint ? `${id}-description` : undefined;
   return (
-    // O papel "group" do Field shadcn é removido: o rótulo já é ligado aos controles pelo FieldContext.
-    <FieldRoot ref={ref} role={undefined} data-invalid={!!error || undefined} className={cn('w-auto min-w-0', className)}>
+    <FieldRoot ref={ref} data-invalid={!!error || undefined} className={cn('w-auto min-w-0', className)}>
       {label && (
         <div className="flex items-center gap-2">
           <FieldLabel
@@ -406,35 +406,43 @@ export function Segmented<V extends string>({
   onChange,
   options,
   ariaLabel,
+  idPrefix,
 }: {
   value: V;
   onChange: (v: V) => void;
-  options: Option<V>[];
+  options: (Omit<Option<V>, 'label'> & { label: ReactNode })[];
   ariaLabel?: string;
+  /** Liga as abas aos painéis de TabPanel e habilita navegação por setas. */
+  idPrefix?: string;
 }) {
-  return (
-    // Botões com aria-pressed (e não rádios): todos permanecem na ordem de tabulação, como no legado.
-    // Mesmo visual das abas `Tabs` variant="default": barra em pílula de 28 px na cor do botão primário, divisórias claras e a
-    // opção ativa no tom mais escuro. Cada botão tem a própria cor (sem fundo na barra, que vazaria nas pontas).
-    <div
-      role="group"
+  const List = idPrefix ? TabsPrimitive.List : 'div';
+  const OptionButton = idPrefix ? TabsPrimitive.Trigger : 'button';
+  const list = (
+    <List
+      role={idPrefix ? 'tablist' : 'group'}
       aria-label={ariaLabel}
       className="inline-flex h-7 w-fit max-w-full items-center overflow-x-auto rounded-full [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
       {options.map((o) => (
-        <button
+        <OptionButton
           key={o.value}
+          value={o.value}
+          id={idPrefix ? `${idPrefix}-tab-${o.value}` : undefined}
+          aria-controls={idPrefix ? `${idPrefix}-panel-${o.value}` : undefined}
           type="button"
-          aria-pressed={value === o.value}
+          aria-pressed={idPrefix ? undefined : value === o.value}
           onClick={() => onChange(o.value)}
           disabled={o.disabled}
-          className="segmented-option inline-flex h-full shrink-0 items-center justify-center gap-1.5 bg-button-primary px-4 py-1 text-sm font-normal whitespace-nowrap text-primary-foreground transition-all outline-none first:rounded-l-full last:rounded-r-full not-first:border-l not-first:border-primary-foreground/70 hover:bg-button-primary-hover focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50 aria-pressed:bg-button-primary-active"
+          className="segmented-option inline-flex h-full shrink-0 items-center justify-center gap-1.5 bg-primary-action px-4 py-1 text-sm font-normal whitespace-nowrap text-primary-foreground transition-all outline-none first:rounded-l-full last:rounded-r-full not-first:border-l not-first:border-primary-foreground/70 hover:bg-primary-hover focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50 aria-pressed:bg-primary-active aria-selected:bg-primary-active"
         >
           {o.label}
-        </button>
+        </OptionButton>
       ))}
-    </div>
+    </List>
   );
+  return idPrefix
+    ? <TabsPrimitive.Root value={value} activationMode="manual" className="flex min-w-0 max-w-full">{list}</TabsPrimitive.Root>
+    : list;
 }
 
 /** Grade de campos em linha (2/3 colunas) que colapsa no mobile. */

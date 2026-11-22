@@ -11,7 +11,7 @@ import { Alert, AlertDescription, AlertTitle } from '@orvya/ui/shadcn/alert';
 import { Button } from '@orvya/ui/shadcn/button';
 import { Card as CardRoot, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@orvya/ui/shadcn/card';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@orvya/ui/shadcn/empty';
-import { NativeSelect, NativeSelectOption } from '@orvya/ui/shadcn/native-select';
+import { Select } from './Form';
 import { Pagination as PaginationRoot, PaginationContent, PaginationItem } from '@orvya/ui/shadcn/pagination';
 import { Progress } from '@orvya/ui/shadcn/progress';
 import { Skeleton as SkeletonBlock } from '@orvya/ui/shadcn/skeleton';
@@ -67,7 +67,6 @@ export function Tabs<K extends string>({
   ariaLabel,
   idPrefix,
   renderLink: customLink,
-  variant = 'line',
   className,
 }: {
   items: TabItem<K>[];
@@ -76,7 +75,6 @@ export function Tabs<K extends string>({
   idPrefix?: string;
   renderLink?: TabLinkRenderer<K>;
   ariaLabel?: string;
-  variant?: 'default' | 'line';
   className?: string;
 }) {
   const visible = items.filter((item) => !item.hidden);
@@ -87,12 +85,12 @@ export function Tabs<K extends string>({
     : undefined);
   if (renderLink) {
     return (
-      <NavigationMenu aria-label={ariaLabel} className={cn(variant === 'line' && 'w-full max-w-full justify-start overflow-x-auto border-b border-border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden', className)}>
-        <NavigationMenuList className={variant === 'line' ? 'justify-start gap-1' : 'flex-wrap'}>
+      <NavigationMenu aria-label={ariaLabel} className={cn('orvya-tab-bar', className)}>
+        <NavigationMenuList>
           {visible.map((item) => (
             // Abas não encolhem nem quebram linha: com muitas abas, a barra rola na horizontal.
             <NavigationMenuItem key={item.key} className="shrink-0">
-              <NavigationMenuLink asChild active={value === item.key} className={cn('whitespace-nowrap', variant === 'line' && 'relative h-9 rounded-none px-2.5 py-2 hover:bg-transparent focus:bg-transparent aria-[current=page]:bg-transparent aria-[current=page]:hover:bg-transparent aria-[current=page]:focus:bg-transparent after:absolute after:inset-x-0 after:bottom-0 after:h-1 after:bg-primary-action after:opacity-0 after:transition-opacity aria-[current=page]:after:opacity-100')}>
+              <NavigationMenuLink asChild active={value === item.key} className="orvya-tab">
                 {renderLink(item, { className: '', 'aria-current': value === item.key ? 'page' : undefined }, <TabContent item={item} />)}
               </NavigationMenuLink>
             </NavigationMenuItem>
@@ -103,8 +101,8 @@ export function Tabs<K extends string>({
   }
   return (
     // O clique chama `onChange`; o Radix só cuida do foco itinerante e do estado selecionado.
-    <TabsRoot value={value} activationMode="manual" className={cn('max-w-full min-w-0', variant === 'line' ? 'self-stretch' : 'self-start', className)}>
-      <TabsList variant={variant} aria-label={ariaLabel} className={cn('max-w-full justify-start overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden', variant === 'line' && 'w-full')}>
+    <TabsRoot value={value} activationMode="manual" className={cn('max-w-full min-w-0 self-stretch', className)}>
+      <TabsList aria-label={ariaLabel}>
         {visible.map((item) => (
           <TabsTrigger
             key={item.key}
@@ -654,6 +652,11 @@ function ProgressBarTrack({ percent, label, tone, className, valueText }: { perc
   );
 }
 
+/** A barra permanece no documento para poder completar o preenchimento quando a rota desmonta este estado. */
+export function PageLoading({ label = 'Carregando página' }: { label?: string }) {
+  return <div data-slot="page-loading" role="progressbar" aria-label={label} className="sr-only" />;
+}
+
 /** Carregamento de uma área ou, em `compact`, de uma linha (ex.: enquanto o botão de acesso carrega). */
 export function Spinner({ label = 'Carregando…', compact, className }: { label?: string; compact?: boolean; className?: string }) {
   return (
@@ -803,18 +806,10 @@ export function Pagination({
       </span>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         {onPageSize && sizes.length > 1 && (
-          <NativeSelect
-            size="sm"
-            aria-label="Linhas por página"
-            value={String(pageSize)}
-            onChange={(e) => onPageSize(Number(e.target.value))}
-          >
-            {sizes.map((n) => (
-              <NativeSelectOption key={n} value={String(n)}>
-                {n} por página
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+          <div className="w-fit">
+            <Select aria-label="Linhas por página" value={String(pageSize)} onChange={event => onPageSize(Number(event.target.value))}
+              options={sizes.map(n => ({ value: String(n), label: `${n} por página` }))} />
+          </div>
         )}
         <PaginationContent className="m-0 list-none flex-wrap p-0">
           <PaginationItem>
