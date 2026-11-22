@@ -1,15 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Counter, draftRegistry, LogoSymbol, SuperAdminLogo, useConfirm, useToast, useToastPosition } from '@orvya/ui';
+import { Counter, IconButton, draftRegistry, LogoSymbol, SuperAdminLogo, useConfirm, useToast, useToastPosition } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { ArrowLeft, LogOutIcon, SearchIcon, UserIcon } from '@orvya/ui/icons';
-import { Button } from '@orvya/ui/shadcn/button';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@orvya/ui/shadcn/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@orvya/ui/shadcn/dropdown-menu';
 import { useSidebar, SidebarGroup, SidebarGroupContent, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@orvya/ui/shadcn/sidebar';
 import { hasFullPlatformAccess, hasPlatformArea, INVOICE_STATUS_LABEL, platformHome, TENANT_STATUS_LABEL } from '@orvya/shared';
 import { ThemeToggle } from '@/components/ThemeToggle';
-import { HeaderSearch, type HeaderSearchSource } from '@/components/HeaderSearch';
+import { HeaderSearch, useMobileHeaderSearch, type HeaderSearchSource } from '@/components/HeaderSearch';
 import { RecoveryBoundary } from '@/components/RecoveryBoundary';
 import { api, errorMessage } from '@/lib/api';
 import { useMe, useSignOut } from '@/lib/auth';
@@ -58,20 +56,8 @@ function AdminSearch() {
 /** Em telas pequenas a pesquisa vira um botão junto às ações da direita e abre em janela. */
 function AdminMobileSearch() {
   const source = useAdminSearchSource();
-  const { pathname, search } = useLocation();
-  const [open, setOpen] = useState(false);
-  useEffect(() => setOpen(false), [pathname, search]);
-  return (
-    <>
-      <Button variant="ghost" size="icon-sm" aria-label="Pesquisar" className="rounded-full md:hidden" onClick={() => setOpen(true)}><SearchIcon aria-hidden /></Button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent aria-describedby={undefined}>
-          <DialogHeader><DialogTitle>Pesquisar no painel</DialogTitle></DialogHeader>
-          <HeaderSearch source={source} />
-        </DialogContent>
-      </Dialog>
-    </>
-  );
+  const { show, dialog } = useMobileHeaderSearch(source);
+  return <><IconButton label="Pesquisar" className="md:hidden" aria-haspopup="dialog" onClick={show}><SearchIcon /></IconButton>{dialog}</>;
 }
 
 /** Item do menu escuro: 40 px de altura, rótulo em medium e ícone de 20 px (24 px no menu recuado). */
@@ -94,13 +80,13 @@ function NavRow({ item, count = 0, countLabel }: { item: AdminNavItem; count?: n
           <span className="min-w-0 flex-1 truncate">{item.label}</span>
           {count > 0 && (
             <span className="ml-auto shrink-0 group-data-[collapsible=icon]:hidden">
-              <Counter value={count} red className="[--destructive-soft-foreground:var(--identity-red-200)]" />
+              <Counter value={count} tone="danger" className="[--destructive-soft-foreground:var(--identity-red-200)]" />
               <span className="sr-only"> {countLabel}</span>
             </span>
           )}
           {count > 0 && (
             <span data-slot="nav-badge" className="pointer-events-none absolute top-0.5 right-0.5 hidden group-data-[collapsible=icon]:block">
-              <Counter value={count} red className="[--destructive-soft-foreground:var(--identity-red-200)]" />
+              <Counter value={count} tone="danger" className="[--destructive-soft-foreground:var(--identity-red-200)]" />
               <span className="sr-only"> {countLabel}</span>
             </span>
           )}

@@ -3,27 +3,25 @@ import { sessionContext } from '@/lib/sessionContext';
 import { siteUrl } from '@/lib/siteLinks';
 import { RecoveryBoundary } from '@/components/RecoveryBoundary';
 import { useGlobalNotice } from '@/components/GlobalNoticeBanner';
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   BellIcon, BookOpen, BriefcaseIcon, CheckIcon, ChevronDownIcon,
   CreditCardIcon, EllipsisIcon, InfoIcon, LifeBuoyIcon, LockIcon, LogOutIcon,
   MessageSquareTextIcon, ShieldIcon, UserIcon,
 } from '@orvya/ui/icons';
-import { Banner, COMPACT_HEADER_LOGO_WIDTH, Counter, Icon, HEADER_LOGO_OFFSET, Logo, draftRegistry, useConfirm, useToast } from '@orvya/ui';
+import { Banner, Button, COMPACT_HEADER_LOGO_WIDTH, Counter, Icon, IconButton, HEADER_LOGO_OFFSET, Logo, draftRegistry, useConfirm, useToast } from '@orvya/ui';
 import { useQuery } from '@tanstack/react-query';
 import { BackgroundJobsHost } from '@/components/BackgroundJobsHost';
 import { cn } from '@orvya/ui/lib/utils';
 import { ACTIVITY_TYPES } from '@orvya/shared';
-import { Button } from '@orvya/ui/shadcn/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@orvya/ui/shadcn/collapsible';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@orvya/ui/shadcn/dialog';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@orvya/ui/shadcn/dropdown-menu';
 import { sidebarNavigationItemClass, useSidebar, SidebarGroup, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem } from '@orvya/ui/shadcn/sidebar';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@orvya/ui/shadcn/tooltip';
-import { HeaderSearch } from '@/components/HeaderSearch';
+import { HeaderSearch, useMobileHeaderSearch } from '@/components/HeaderSearch';
 import { useAlertCounts } from '@/modules/alerts/useAlertCounts';
 import { NOTIFICATIONS_PANEL_ID, NotificationsPanel } from '@/modules/alerts/NotificationsPanel';
 import { useHearingSuggestionAction } from '@/modules/alerts/HearingSuggestions';
@@ -66,9 +64,6 @@ interface NavItem {
   className?: string;
 }
 
-// Botões só de ícone do cabeçalho: ícone de 20 px (icon-sm) em Marinho, como os demais botões só de ícone.
-const headerIconButtonClass = 'ml-0! shrink-0 rounded-full';
-
 /**
  * Indicador de Resultados de buscas: azul pulsando com buscas em andamento; entre as concluídas nas últimas 24 horas,
  * verde (encontradas), amarelo (encontradas e com falhas) e vermelho (com falha). A situação também vai no nome do botão.
@@ -79,18 +74,6 @@ const SEARCH_ACTIVITY: Record<NonNullable<SearchActivity>, { dot: string; label:
   partial: { dot: 'bg-warning', label: 'processos encontrados e buscas com falha' },
   failed: { dot: 'bg-destructive', label: 'buscas com falha' },
 };
-
-/** Botão de ícone do cabeçalho, com dica visual e desenhos de tamanho visual equivalente. */
-function HeaderIconButton({ label, className, ...props }: { label: string } & ComponentProps<typeof Button>) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button variant="ghost" size="icon-sm" type="button" aria-label={label} className={cn(headerIconButtonClass, 'hover:bg-muted!', className)} {...props} />
-      </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
-  );
-}
 
 function MainNavigation() {
   const perms = usePerms();
@@ -185,14 +168,14 @@ function MainNavigation() {
             <span className="min-w-0 flex-1 truncate text-sm">{i.label}</span>
             {!!i.count && (
               <span className="ml-auto shrink-0 group-data-[collapsible=icon]:hidden">
-                <Counter value={i.count} red />
+                <Counter value={i.count} tone="danger" />
                 <span className="sr-only"> {i.countLabel ?? 'a tratar'}</span>
               </span>
             )}
             {/* Recuado, o contador vira um selo sobre o ícone, como o do sino no cabeçalho, em vez de sumir. */}
             {!!i.count && (
               <span data-slot="nav-badge" className="pointer-events-none absolute top-0.5 right-0.5 hidden group-data-[collapsible=icon]:block">
-                <Counter value={i.count} red />
+                <Counter value={i.count} tone="danger" />
                 <span className="sr-only"> {i.countLabel ?? 'a tratar'}</span>
               </span>
             )}
@@ -246,7 +229,7 @@ function Header() {
   }, [location.pathname]);
   const signOut = useSignOut();
   const confirm = useConfirm();
-  const [mobileSearch, setMobileSearch] = useState(false);
+  const mobileSearch = useMobileHeaderSearch();
   const displayName = me.user.nickname || me.user.name;
   const switchTenant = async (tenantId: string) => {
     if (!(await draftRegistry.requestExit(confirm))) return;
@@ -279,17 +262,17 @@ function Header() {
         <div className="md:hidden">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon-sm" className={headerIconButtonClass} aria-label="Ferramentas"><EllipsisIcon /></Button>
+              <IconButton label="Ferramentas"><EllipsisIcon /></IconButton>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => setMobileSearch(true)}>Pesquisar no escritório</DropdownMenuItem>
+              <DropdownMenuItem onSelect={mobileSearch.show}>Pesquisar no escritório</DropdownMenuItem>
               {perms.feature('lawsuitSearch') && <DropdownMenuItem onSelect={() => navigate('/app/lawsuit-search/results')}>Resultados de buscas</DropdownMenuItem>}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
         <ThemeToggle />
         {perms.feature('lawsuitSearch') && (
-          <HeaderIconButton size="icon-sm" label={searchActivityState ? `Resultados de buscas · ${SEARCH_ACTIVITY[searchActivityState].label}` : 'Resultados de buscas'} className="relative max-md:hidden hover:bg-action-hover!" onClick={() => navigate('/app/lawsuit-search/results')}>
+          <IconButton size="icon-sm" label={searchActivityState ? `Resultados de buscas · ${SEARCH_ACTIVITY[searchActivityState].label}` : 'Resultados de buscas'} className="relative max-md:hidden hover:bg-action-hover!" onClick={() => navigate('/app/lawsuit-search/results')}>
             <Icon name="quick_reference_all" />
             {searchActivityState && (
               <span aria-hidden data-slot="search-activity" data-state={searchActivityState} className="pointer-events-none absolute top-1 right-1 flex size-2.5">
@@ -303,9 +286,9 @@ function Header() {
                 <span className={cn('relative inline-flex size-2.5 rounded-full ring-2 ring-background', SEARCH_ACTIVITY[searchActivityState].dot, searchActivityState === 'running' && 'animate-pulse motion-reduce:animate-none')} />
               </span>
             )}
-          </HeaderIconButton>
+          </IconButton>
         )}
-        <HeaderIconButton
+        <IconButton
           ref={bell}
           size="icon-sm"
           label="Notificações"
@@ -325,10 +308,10 @@ function Header() {
         >
           <BellIcon />
           {unread > 0 && <span aria-hidden data-slot="notifications-dot" className="pointer-events-none absolute top-0.5 right-1 size-3.5 rounded-full border-[1.5px] border-background bg-primary" />}
-        </HeaderIconButton>
-        <HeaderIconButton ref={commentsBtn} label="Comentários" className="hidden" aria-expanded={comments} onPointerEnter={() => void loadComments()} onFocus={() => void loadComments()} onClick={() => setComments((c) => !c)}>
+        </IconButton>
+        <IconButton ref={commentsBtn} label="Comentários" className="hidden" aria-expanded={comments} onPointerEnter={() => void loadComments()} onFocus={() => void loadComments()} onClick={() => setComments((c) => !c)}>
           <MessageSquareTextIcon />
-        </HeaderIconButton>
+        </IconButton>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button type="button" variant="default" className="group/add-header mr-3 ml-2! shrink-0" aria-label="Adicionar" title={perms.readOnly ? 'Escritório em modo somente leitura' : 'Adicionar'} disabled={perms.readOnly}>
@@ -391,12 +374,7 @@ function Header() {
         </DropdownMenu>
 
       </div>
-      <Dialog open={mobileSearch} onOpenChange={setMobileSearch}>
-        <DialogContent aria-describedby={undefined}>
-          <DialogHeader><DialogTitle>Pesquisar no escritório</DialogTitle></DialogHeader>
-          <HeaderSearch />
-        </DialogContent>
-      </Dialog>
+      {mobileSearch.dialog}
       <Suspense fallback={null}>
         {comments && <CommentsPanel anchor={commentsBtn} onClose={() => setComments(false)} />}
       </Suspense>

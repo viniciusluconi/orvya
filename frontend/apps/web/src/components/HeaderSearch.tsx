@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRightIcon, HistoryIcon, SearchIcon, Trash2, XIcon } from '@orvya/ui/icons';
-import { highlight, Icon, Popover, TextInput, SEARCH_PLACEHOLDER } from '@orvya/ui';
+import { ArrowRightIcon, HistoryIcon, Trash2 } from '@orvya/ui/icons';
+import { Button, IconButton, highlight, Icon, Modal, Popover, SearchBox } from '@orvya/ui';
 import { parseMatterRecordNumber } from '@orvya/shared';
 import { cn } from '@orvya/ui/lib/utils';
-import { Button } from '@orvya/ui/shadcn/button';
 import { Command, CommandItem, CommandList } from '@orvya/ui/shadcn/command';
 import { api } from '@/lib/api';
 import { useDebounced } from '@/lib/useDebounced';
@@ -38,12 +37,25 @@ export interface HeaderSearchSource {
   search: (term: string, signal: AbortSignal) => Promise<HeaderSearchResult[]>;
 }
 
+/** Busca dos cabeçalhos no celular: o destino escolhido fecha o modal tanto no escritório quanto no painel. */
+export function useMobileHeaderSearch(source?: HeaderSearchSource) {
+  const { key } = useLocation();
+  const [open, setOpen] = useState(false);
+  useEffect(() => setOpen(false), [key]);
+  return {
+    show: () => setOpen(true),
+    dialog: <Modal open={open} title={source ? 'Pesquisar no painel' : 'Pesquisar no escritório'} onClose={() => setOpen(false)}>
+      <HeaderSearch source={source} inlineResults />
+    </Modal>,
+  };
+}
+
 /**
  * Pesquisa global do cabeçalho: o campo fica no cabeçalho (combobox) e as sugestões num `Popover`
  * com `Command`. O teclado é tratado aqui para manter o comportamento original: nenhuma sugestão vem
  * pré-selecionada, Enter sem sugestão ativa abre a página de resultados e Esc fecha só a lista.
  */
-export function HeaderSearch({ className, source }: { className?: string; source?: HeaderSearchSource }) {
+export function HeaderSearch({ className, source, inlineResults }: { className?: string; source?: HeaderSearchSource; inlineResults?: boolean }) {
   const me = useMe();
   const navigate = useNavigate();
   const location = useLocation();
@@ -115,52 +127,40 @@ export function HeaderSearch({ className, source }: { className?: string; source
         : results.length === 0 ? 'Nenhum resultado encontrado.' : null;
   const keepFocus = (event: { preventDefault: () => void }) => event.preventDefault();
 
-  return (
-    <>
-      {/* Largura fixa (a antiga largura expandida, --size-search-header-w): não cresce ao passar o mouse nem ao clicar. */}
-      <form ref={form} data-coach="global-search"
-        className={cn('relative w-(--size-search-header-w) min-w-0 max-w-full shrink [&>[data-slot=input-group]]:rounded-control-md [&>[data-slot=input-group]]:border-search-border [&>[data-slot=input-group]]:bg-transparent dark:[&>[data-slot=input-group]]:bg-transparent', className)}
-        onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setOpen(false); }}
-        role="search" aria-label="Pesquisa global" onSubmit={(event) => { event.preventDefault(); allResults(); }}>
-        <TextInput
-          type="search"
-          leadingIcon={<SearchIcon className="size-5!" aria-hidden />}
-          icon={text ? <XIcon /> : undefined}
-          iconLabel="Limpar pesquisa"
-          onIconClick={() => { setText(''); setActive(-1); }}
-          role="combobox"
-          aria-label="Pesquisar"
-          aria-autocomplete="list"
-          aria-expanded={show}
-          aria-controls={show ? list?.id : undefined}
-          aria-activedescendant={show && active >= 0 ? option(active)?.id : undefined}
-          placeholder={SEARCH_PLACEHOLDER}
-          className=""
-          value={text}
-          maxLength={100}
-          onClick={() => setOpen(true)}
-          onFocus={() => setOpen(true)}
-          onBlur={(event) => { if (!form.current?.contains(event.relatedTarget as Node)) setOpen(false); }}
-          onChange={(event) => { const next = event.target.value; setText(next); setActive(-1); setOpen(true); }}
-          onKeyDown={(event) => {
-            if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && (optionCount > 0 || canSearch)) {
-              event.preventDefault();
-              setOpen(true);
-              setActive((value) => event.key === 'ArrowDown' ? Math.min(value + 1, optionCount - 1) : value < 0 ? optionCount - 1 : Math.max(0, value - 1));
-            } else if (event.key === 'Enter' && show && active >= 0 && !pending) {
-              event.preventDefault();
-              choose(active);
-            } else if (event.key === 'Escape' && show) {
-              event.preventDefault();
-              event.stopPropagation();
-              setOpen(false);
-              setActive(-1);
-            }
-          }}
-        />
-      </form>
-      {/* Mesmas peças do Autocomplete: Popover do design system, itens em texto normal com o termo em destaque. */}
-      <Popover variant="filter" anchor={form} open={show} onClose={() => setOpen(false)} label="Sugestões de pesquisa" matchWidth portalContainer={form.current} sideOffset={0} className="header-search-results">
+  const field = (
+    <SearchBox
+      inputLabel="Pesquisar"
+      role="combobox"
+      aria-autocomplete="list"
+      aria-expanded={show}
+      aria-controls={show ? list?.id : undefined}
+      aria-activedescendant={show && active >= 0 ? option(active)?.id : undefined}
+      className="w-full"
+      value={text}
+      maxLength={100}
+      clearOnEscape={false}
+      onClick={() => setOpen(true)}
+      onFocus={() => setOpen(true)}
+      onChange={(next) => { setText(next); setActive(-1); setOpen(true); }}
+      onKeyDown={(event) => {
+        if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && (optionCount > 0 || canSearch)) {
+          event.preventDefault();
+          setOpen(true);
+          setActive((value) => event.key === 'ArrowDown' ? Math.min(value + 1, optionCount - 1) : value < 0 ? optionCount - 1 : Math.max(0, value - 1));
+        } else if (event.key === 'Enter' && show && active >= 0 && !pending) {
+          event.preventDefault();
+          choose(active);
+        } else if (event.key === 'Escape' && show) {
+          event.preventDefault();
+          event.stopPropagation();
+          setOpen(false);
+          setActive(-1);
+        }
+      }}
+    />
+  );
+  const suggestions = (
+      <>
         <Command
           className="rounded-none py-1"
           shouldFilter={false}
@@ -176,10 +176,10 @@ export function HeaderSearch({ className, source }: { className?: string; source
                   <HistoryIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
                   <span className="min-w-0 truncate">{value.title}</span>
                 </CommandItem>
-                <Button type="button" variant="ghost" size="icon-sm" className="header-search-recent-remove mr-2 shrink-0 bg-transparent hover:bg-transparent focus:bg-transparent active:bg-transparent dark:hover:bg-transparent" aria-label={`Excluir item recente: ${value.title}`}
+                <IconButton label={`Excluir item recente: ${value.title}`} className="header-search-recent-remove mr-2 shrink-0"
                   onMouseDown={keepFocus} onClick={(event) => { event.stopPropagation(); saveRecent(recent.filter((item) => item.type !== value.type || item.id !== value.id)); setActive(-1); }}>
-                  <Trash2 className="size-4" aria-hidden />
-                </Button>
+                  <Trash2 aria-hidden />
+                </IconButton>
               </div>
             ))}
             {term && results.map((result, index) => (
@@ -196,7 +196,21 @@ export function HeaderSearch({ className, source }: { className?: string; source
           </CommandList>
         </Command>
         {canSearch && query.isError && <Button type="button" variant="link" size="sm" onMouseDown={keepFocus} onClick={() => void query.refetch()}>Tentar novamente</Button>}
-      </Popover>
-    </>
+      </>
+  );
+  return (
+    <form ref={form} data-coach="global-search"
+      className={cn('relative w-full min-w-0 max-w-full shrink',
+        !inlineResults && 'md:w-(--size-search-header-rest-w) md:hover:w-(--size-search-header-w) md:focus-within:w-(--size-search-header-w) motion-safe:transition-[width]', className)}
+      onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setOpen(false); }}
+      role="search" aria-label="Pesquisa global" onSubmit={(event) => { event.preventDefault(); allResults(); }}>
+      {field}
+      {/* No celular os resultados rolam no corpo do próprio diálogo: não ficam cortados por um popover dentro dele. */}
+      {inlineResults ? show && <div className="header-search-results">{suggestions}</div> : (
+        <Popover variant="filter" anchor={form} open={show} onClose={() => setOpen(false)} label="Sugestões de pesquisa" matchWidth portalContainer={form.current} sideOffset={0} className="header-search-results">
+          {suggestions}
+        </Popover>
+      )}
+    </form>
   );
 }

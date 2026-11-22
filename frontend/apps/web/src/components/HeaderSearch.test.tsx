@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { HeaderSearch } from './HeaderSearch';
+import { HeaderSearch, useMobileHeaderSearch } from './HeaderSearch';
 import { readRecentSearches, writeRecentSearches, normalizeRecentSearches } from './recentSearches';
 
 const account = vi.hoisted(() => ({ user: { id: 'u1' }, tenant: { id: 't1' } }));
@@ -62,6 +62,38 @@ it('não salva termos enviados e separa os itens recentes por escritório', asyn
   fireEvent.click(screen.getByRole('combobox', { name: 'Pesquisar' }));
   expect(await screen.findByText('Nenhum item recente.')).toBeTruthy();
   expect(screen.queryByRole('option', { name: '0001' })).toBeNull();
+});
+
+it('Escape fecha as sugestões sem apagar a pesquisa; limpar devolve o foco ao campo', async () => {
+  setup();
+  const input = screen.getByRole<HTMLInputElement>('combobox', { name: 'Pesquisar' });
+  fireEvent.change(input, { target: { value: 'a' } });
+  await screen.findByRole('listbox', { name: 'Sugestões de pesquisa' });
+  fireEvent.keyDown(input, { key: 'Escape' });
+  expect(input.getAttribute('aria-expanded')).toBe('false');
+  expect(input.value).toBe('a');
+  fireEvent.click(screen.getByRole('button', { name: 'Limpar busca' }));
+  expect(input.value).toBe('');
+  expect(document.activeElement).toBe(input);
+});
+
+it('a pesquisa no celular fecha o diálogo ao navegar pelo teclado para um resultado', async () => {
+  function Mobile() {
+    const { show, dialog } = useMobileHeaderSearch();
+    return <><button onClick={show}>Abrir pesquisa</button>{dialog}</>;
+  }
+  writeRecentSearches(key, [item('Contrato')]);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<MemoryRouter><QueryClientProvider client={client}><Mobile /><Location /></QueryClientProvider></MemoryRouter>);
+  fireEvent.click(screen.getByRole('button', { name: 'Abrir pesquisa' }));
+  const dialog = screen.getByRole('dialog', { name: 'Pesquisar no escritório' });
+  const input = screen.getByRole('combobox', { name: 'Pesquisar' });
+  fireEvent.click(input);
+  expect(dialog.contains(await screen.findByRole('option', { name: 'Contrato' }))).toBe(true);
+  fireEvent.keyDown(input, { key: 'ArrowDown' });
+  fireEvent.keyDown(input, { key: 'Enter' });
+  await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/app/matters/Contrato'));
+  expect(screen.queryByRole('dialog')).toBeNull();
 });
 
 it('ignora termos antigos e destinos inválidos no histórico', () => {
