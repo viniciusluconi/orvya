@@ -1,8 +1,9 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { FeedbackProvider } from '@orvya/ui';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
+import { combineDateTime } from '@/lib/format';
 import ActivityFormModal from './ActivityFormModal';
 import { detectCourtHearing } from '@orvya/shared';
 
@@ -42,8 +43,21 @@ it.each([
     fireEvent.change(screen.getByRole('textbox', { name: 'Hora de início' }), { target: { value: '09:00' } });
     fireEvent.change(screen.getByRole('textbox', { name: 'Hora de término' }), { target: { value: '10:00' } });
   }
+  if (type === 'HEARING') {
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir calendário' }));
+    const calendar = within(await screen.findByRole('dialog', { name: 'Escolher data e horário' }));
+    fireEvent.click(calendar.getByRole('button', { name: '2 de dezembro de 2026' }));
+    fireEvent.change(calendar.getByLabelText('Hora de início'), { target: { value: '09:15' } });
+    fireEvent.change(calendar.getByLabelText('Hora de término'), { target: { value: '10:45' } });
+    fireEvent.click(calendar.getByRole('button', { name: 'Aplicar' }));
+  }
   fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
   await waitFor(() => expect(api.post).toHaveBeenCalledWith('/activities', expect.objectContaining({ type, titleItemId: 'title-item', title: 'Título cadastrado' })));
+  if (type === 'HEARING') {
+    expect(api.post).toHaveBeenCalledWith('/activities', expect.objectContaining({
+      startAt: combineDateTime('2026-12-02', '09:15'), endAt: combineDateTime('2026-12-02', '10:45'),
+    }));
+  }
   expect(closed).toHaveBeenCalled();
 });
 

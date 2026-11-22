@@ -1,9 +1,8 @@
 import { useCommandList } from '@orvya/ui/hooks/use-command-list';
 import { Command, CommandItem, CommandList } from '@orvya/ui/shadcn/command';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { ChevronDownIcon, XIcon } from '@orvya/ui/icons';
+import { ChevronDownIcon } from '@orvya/ui/icons';
 import { Button } from '@orvya/ui/shadcn/button';
-import { InputGroupButton } from '@orvya/ui/shadcn/input-group';
 import { useFieldControl } from './fieldContext';
 import { TextInput } from './Form';
 import { Popover } from './Popover';
@@ -95,13 +94,16 @@ export function Autocomplete({ value, onChange, load, placeholder, creatable, on
   }, [q, open, minChars, disabled, value, attempt]);
 
   const showCreate = creatable && !loading && !failed && q.trim().length > 0 && (createLabel ? items.length === 0 : !items.some((i) => i.label.toLowerCase() === q.trim().toLowerCase()));
-  const total = items.length + (showCreate ? 1 : 0);
+  const showClear = !!value && !q;
+  const resultCount = items.length + (showCreate ? 1 : 0);
+  const total = resultCount + (showClear ? 1 : 0);
   const { listId, activeId, ref: commandListRef } = useCommandList(active, items);
 
   const choose = async (idx: number) => {
     if (idx < 0 || idx >= total || creationLock.current) return;
     restoreFocus.current = true;
     if (idx < items.length) onChange(items[idx]);
+    else if (idx === resultCount) onChange(null);
     else if (showCreate) {
       creationLock.current = true; setCreating(true); setCreateError(false);
       try {
@@ -153,11 +155,6 @@ export function Autocomplete({ value, onChange, load, placeholder, creatable, on
         icon={<ChevronDownIcon className="size-4.5!" aria-hidden />}
         iconLabel={open ? 'Fechar opções' : 'Mostrar opções'}
         onIconClick={() => { input.current?.focus(); setOpen((current) => !current); }}
-        trailingActions={value && !disabled ? (
-          <InputGroupButton size="icon-xs" aria-label="Limpar seleção" disabled={creating} onClick={() => { restoreFocus.current = true; setQ(''); setOpen(false); onChange(null); }}>
-            <XIcon aria-hidden />
-          </InputGroupButton>
-        ) : undefined}
         onClick={() => setOpen(true)}
         onKeyDown={handleListKeyDown}
         {...aria}
@@ -183,7 +180,12 @@ export function Autocomplete({ value, onChange, load, placeholder, creatable, on
               )}
             </CommandItem>
           )}
-          {!total && <CommandItem disabled value="status" className="">{loading ? 'Carregando…' : failed ? 'Não foi possível carregar as opções.' : q.length < minChars ? 'Digite para pesquisar' : 'Nenhum resultado encontrado'}</CommandItem>}
+          {!resultCount && <CommandItem disabled value="status" className="">{loading ? 'Carregando…' : failed ? 'Não foi possível carregar as opções.' : q.length < minChars ? 'Digite para pesquisar' : 'Nenhum resultado encontrado'}</CommandItem>}
+          {showClear && (
+            <CommandItem id={`${listId}-${resultCount}`} value={String(resultCount)} onMouseDown={(e) => e.preventDefault()} onSelect={() => choose(resultCount)}>
+              Limpar seleção
+            </CommandItem>
+          )}
         </CommandList></Command>
         {creating && <p role="status" className="px-3 pb-2 text-sm text-muted-foreground">Cadastrando opção…</p>}
         {createError && <p role="alert" className="px-3 pb-2 text-sm text-destructive">Não foi possível cadastrar a opção. Sua entrada foi preservada; tente novamente.</p>}

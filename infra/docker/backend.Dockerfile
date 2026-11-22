@@ -33,6 +33,7 @@ COPY backend/composer.json backend/composer.lock* ./
 RUN if [ "$COMPOSER_DEV" = "1" ]; then composer install --no-interaction --no-scripts --no-autoloader --prefer-dist; \
     else composer install --no-interaction --no-scripts --no-autoloader --prefer-dist --no-dev; fi
 COPY backend/ ./
+COPY CHANGELOG.md ./resources/orvya/changelog.md
 RUN composer dump-autoload --optimize --no-scripts \
  && php artisan package:discover --ansi \
  && mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \

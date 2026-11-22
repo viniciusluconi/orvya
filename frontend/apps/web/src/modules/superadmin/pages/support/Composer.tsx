@@ -236,7 +236,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
           onChange={(e) => change(e.target.value)}
           onKeyDown={onKeyDown}
           onPaste={(e) => { const file = e.clipboardData?.files?.[0]; if (!file) return; e.preventDefault(); attach(file); }}
-          className="max-h-36 min-h-9 min-w-0 flex-1 resize-none border-0 bg-transparent px-2 py-2 text-sm leading-5 text-foreground outline-none! [field-sizing:content] placeholder:text-muted-foreground"
+          className="max-h-36 min-h-9.5 min-w-0 flex-1 resize-none border-0 bg-transparent px-2 py-2 text-sm leading-5 text-foreground outline-none! [field-sizing:content] placeholder:text-muted-foreground"
         />
         {/* Enviar: botão só de ícone, primário (redondo) quando há texto; enquanto envia, o carregamento do Button. */}
         <IconButton type="submit" label="Enviar" variant={text.trim() ? 'default' : 'ghost'} className="rounded-full" loading={busy === 'send'} disabled={!text.trim()}>

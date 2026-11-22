@@ -1,32 +1,52 @@
-import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import PDFDocument from 'pdfkit';
 
-/** Faces registradas no documento e se cobrem Unicode (fontes embutidas) ou só WinAnsi (Helvetica). */
+/** Faces da Roboto registradas no documento, pelo nome usado em `doc.font()`. */
 export interface BrandFaces {
   regular: string;
+  italic: string;
   semibold: string;
+  semiboldItalic: string;
   heading: string;
-  unicode: boolean;
 }
 
 /**
- * Fontes da identidade visual, em public/fonts (licença OFL ao lado): Inter Regular 400 no texto e SemiBold 600 nos
- * destaques e cabeçalhos da tabela, e Outfit SemiBold 600 no título, a mesma escala do app. Cobrem o sinal de menos
- * tipográfico, travessões, §, º e os acentos do português, e a Inter tem algarismos tabulares (`tnum`).
+ * Roboto, a fonte única da identidade visual, em public/fonts (licença OFL ao lado): Regular 400 no texto e nos títulos,
+ * SemiBold 600 nos destaques e cabeçalhos de tabela e as itálicas dos dois pesos. Cobrem
+ * o sinal de menos tipográfico, travessões, §, º e os acentos do português, com algarismos tabulares (`tnum`).
  */
-const FILES = { regular: 'Inter-Regular.ttf', semibold: 'Inter-SemiBold.ttf', heading: 'Outfit-SemiBold.ttf' } as const;
+const FILES = {
+  regular: 'Roboto-Regular.ttf',
+  italic: 'Roboto-Italic.ttf',
+  semibold: 'Roboto-SemiBold.ttf',
+  semiboldItalic: 'Roboto-SemiBoldItalic.ttf',
+} as const;
 
-/**
- * Registra as fontes do design system no documento. Sem os arquivos (ambiente sem public/fonts), cai na Helvetica, que
- * não tem o sinal de menos tipográfico nem caracteres fora do WinAnsi.
- */
+export const FONT_DIR = join(process.cwd(), 'public/fonts');
+export const fontPath = (face: keyof typeof FILES) => join(FONT_DIR, FILES[face]);
+
+/** Registra a Roboto no documento; sem os arquivos, o PDFKit falha em vez de trocar de fonte. */
 export function brandFonts(doc: PDFKit.PDFDocument): BrandFaces {
-  const dir = join(process.cwd(), 'public/fonts');
-  if (!Object.values(FILES).every((file) => existsSync(join(dir, file)))) {
-    return { regular: 'Helvetica', semibold: 'Helvetica-Bold', heading: 'Helvetica-Bold', unicode: false };
-  }
-  doc.registerFont('Inter', join(dir, FILES.regular));
-  doc.registerFont('Inter-SemiBold', join(dir, FILES.semibold));
-  doc.registerFont('Outfit-SemiBold', join(dir, FILES.heading));
-  return { regular: 'Inter', semibold: 'Inter-SemiBold', heading: 'Outfit-SemiBold', unicode: true };
+  doc.registerFont('Roboto', fontPath('regular'));
+  doc.registerFont('Roboto-Italic', fontPath('italic'));
+  doc.registerFont('Roboto-SemiBold', fontPath('semibold'));
+  doc.registerFont('Roboto-SemiBoldItalic', fontPath('semiboldItalic'));
+  return { regular: 'Roboto', italic: 'Roboto-Italic', semibold: 'Roboto-SemiBold', semiboldItalic: 'Roboto-SemiBoldItalic', heading: 'Roboto' };
+}
+
+/** Gera um PDF com o PDFKit tendo a Roboto como fonte padrão do documento e devolve o arquivo pronto. */
+export function brandPdf(options: PDFKit.PDFDocumentOptions, draw: (doc: PDFKit.PDFDocument, F: BrandFaces) => void): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({ ...options, font: fontPath('regular') });
+    const chunks: Buffer[] = [];
+    doc.on('data', (c: Buffer) => chunks.push(c));
+    doc.on('end', () => resolve(Buffer.concat(chunks)));
+    doc.on('error', reject);
+    try {
+      draw(doc, brandFonts(doc));
+      doc.end();
+    } catch (e) {
+      reject(e);
+    }
+  });
 }

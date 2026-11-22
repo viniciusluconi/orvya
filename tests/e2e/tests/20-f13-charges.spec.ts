@@ -59,6 +59,8 @@ test.describe('F-13 Cobranças — Asaas e Efí simulados', () => {
           await expect(page.getByRole('menuitem', { name: item })).toBeVisible();
         await page.getByRole('menuitem', { name: 'Detalhar' }).click();
         const boleto = page.getByRole('dialog', { name: 'Boleto' });
+        await expect(boleto.getByRole('button', { name: 'Mais ações', exact: true })).toHaveCount(0);
+        await expect(boleto.getByRole('group', { name: 'Ações da cobrança' }).getByRole('button', { name: 'Alterar vencimento' })).toBeVisible();
         await expect(boleto.getByRole('heading', { name: 'Dados do cliente' })).toBeVisible();
         await expect(boleto.getByText(client.name).first()).toBeVisible();
         await expect(boleto.getByRole('heading', { name: 'Histórico' })).toBeVisible();
@@ -90,6 +92,7 @@ test.describe('F-13 Cobranças — Asaas e Efí simulados', () => {
         await expect(carnetRow.getByText('Em dia')).toBeVisible();
         await carnetRow.click();
         const carnet = page.getByRole('dialog', { name: 'Carnê' });
+        await expect(carnet.getByRole('group', { name: 'Ações do carnê' }).getByRole('button', { name: 'Visualizar carnê' })).toBeVisible();
         await expect(carnet.getByRole('heading', { name: 'Parcelas' })).toBeVisible();
         await expect(carnet.getByRole('table', { name: 'Parcelas' }).getByRole('row')).toHaveCount(4);
         await carnet.getByRole('table', { name: 'Parcelas' }).getByRole('row').nth(1).click();

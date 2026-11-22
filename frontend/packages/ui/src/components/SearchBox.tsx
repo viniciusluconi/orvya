@@ -28,7 +28,7 @@ export type SearchBoxProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value'
 };
 
 /**
- * Campo de busca das telas: sempre visível e com largura fixa (`--size-search-box-w`, 240 px), sem expandir, nas mesmas
+ * Campo de busca das telas: sempre visível e com largura fixa (`--size-search-box-w`, 300 px), sem expandir, nas mesmas
  * cores da pesquisa global do cabeçalho (sem fundo em nenhum estado, só a borda `--search-border`, nos dois temas); só
  * a pesquisa do cabeçalho expande. Lupa à esquerda e, com termo digitado, "x" para limpar à direita. Escape limpa o
  * termo; com o campo vazio, o Escape segue para o modal ou painel em volta. É sempre um campo de busca (`type="search"`,
@@ -88,7 +88,7 @@ export function SearchBox({
     else onChange?.('');
   };
   return (
-    <div data-slot="search-box" className={cn('h-9 w-(--size-search-box-w) max-w-full flex-none', className)}>
+    <div data-slot="search-box" className={cn('h-9.5 w-(--size-search-box-w) max-w-full flex-none', className)}>
       {/* Sem fundo em nenhum estado (repouso, hover e foco): só a borda, em cinza claro, marca a barra. */}
       <InputGroup className="border-search-border bg-transparent dark:bg-transparent">
         <InputGroupAddon>

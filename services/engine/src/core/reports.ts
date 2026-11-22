@@ -1,6 +1,7 @@
 import ExcelJS from 'exceljs';
 import PDFDocument from 'pdfkit';
 import { brandLogo, LOGO_RATIO } from './brand';
+import { brandFonts, fontPath } from './fonts';
 import { tokenValues } from './tokens';
 
 // Geração de relatórios PDF e planilhas XLSX reutilizada por todos os módulos (doc 01 §2 itens 28/29).
@@ -16,8 +17,9 @@ export async function buildXlsx(sheetName: string, columns: XlsxColumn[], rows: 
   const wb = new ExcelJS.Workbook();
   wb.creator = 'Orvya';
   const ws = wb.addWorksheet(sheetName.slice(0, 31));
-  ws.columns = columns.map((c) => ({ header: c.header, key: c.key, width: c.width ?? 22 }));
-  ws.getRow(1).font = { bold: true };
+  // Roboto, a fonte da identidade, também nas planilhas.
+  ws.columns = columns.map((c) => ({ header: c.header, key: c.key, width: c.width ?? 22, style: { font: { name: 'Roboto', size: 11 } } }));
+  ws.getRow(1).font = { name: 'Roboto', size: 11, bold: true };
   for (const r of rows) {
     const row: Record<string, unknown> = {};
     for (const c of columns) {
@@ -69,7 +71,8 @@ const C = {
 /** Documento PDF A4 com cabeçalho do escritório, título e blocos. */
 export function buildPdf(opts: { title: string; subtitle?: string; office?: string; blocks: PdfBlock[] }): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: 'A4', margin: 48, bufferPages: true, info: { Title: opts.title, Producer: 'Orvya' } });
+    const doc = new PDFDocument({ size: 'A4', margin: 48, bufferPages: true, font: fontPath('regular'), info: { Title: opts.title, Producer: 'Orvya' } });
+    const F = brandFonts(doc);
     const chunks: Buffer[] = [];
     doc.on('data', (c: Buffer) => chunks.push(c));
     doc.on('end', () => resolve(Buffer.concat(chunks)));
@@ -81,32 +84,32 @@ export function buildPdf(opts: { title: string; subtitle?: string; office?: stri
     const logo = brandLogo();
     const logoWidth = Math.round(LOGO_HEIGHT * LOGO_RATIO);
     if (logo) doc.image(logo, 48, top, { height: LOGO_HEIGHT });
-    else doc.fillColor(C.primary).fontSize(16).font('Helvetica-Bold').text('Orvya', 48, top, { lineBreak: false });
-    if (opts.office) doc.fillColor(C.muted).fontSize(10).font('Helvetica').text(opts.office, 48 + logoWidth + 14, top + 5, { width: width - logoWidth - 14, height: 12, ellipsis: true });
+    else doc.fillColor(C.primary).fontSize(16).font(F.semibold).text('Orvya', 48, top, { lineBreak: false });
+    if (opts.office) doc.fillColor(C.muted).fontSize(10).font(F.regular).text(opts.office, 48 + logoWidth + 14, top + 5, { width: width - logoWidth - 14, height: 12, ellipsis: true });
     doc.x = 48;
     doc.y = top + LOGO_HEIGHT + HEADER_GAP;
-    doc.fillColor(C.text).fontSize(18).font('Helvetica-Bold').text(opts.title);
-    if (opts.subtitle) doc.fillColor(C.muted).fontSize(10).font('Helvetica').text(opts.subtitle);
+    doc.fillColor(C.text).fontSize(18).font(F.heading).text(opts.title);
+    if (opts.subtitle) doc.fillColor(C.muted).fontSize(10).font(F.regular).text(opts.subtitle);
     doc.moveDown(0.6).strokeColor(C.border).moveTo(48, doc.y).lineTo(48 + width, doc.y).stroke().moveDown(0.8);
 
     for (const b of opts.blocks) {
       if (doc.y > doc.page.height - 100 && b.kind !== 'pageBreak') doc.addPage();
       switch (b.kind) {
         case 'heading':
-          doc.moveDown(0.5).fillColor(C.text).font('Helvetica-Bold').fontSize(12).text(b.text).moveDown(0.3);
+          doc.moveDown(0.5).fillColor(C.text).font(F.heading).fontSize(12).text(b.text).moveDown(0.3);
           break;
         case 'text':
-          doc.fillColor(b.muted ? C.muted : C.text).font('Helvetica').fontSize(10).text(b.text, { width });
+          doc.fillColor(b.muted ? C.muted : C.text).font(F.regular).fontSize(10).text(b.text, { width });
           break;
         case 'fields':
           for (const [k, v] of b.items) {
-            doc.fillColor(C.muted).font('Helvetica').fontSize(8).text(k.toUpperCase());
+            doc.fillColor(C.muted).font(F.regular).fontSize(8).text(k.toUpperCase());
             doc.fillColor(C.text).fontSize(10).text(v && String(v).trim() ? String(v) : '—').moveDown(0.3);
           }
           break;
         case 'record': {
           // Ficha compacta: rótulos à esquerda, valores completos com quebra de linha.
-          doc.font('Helvetica').fontSize(9);
+          doc.font(F.regular).fontSize(9);
           const labelWidth = Math.min(132, Math.max(78, ...b.items.map(([label]) => doc.widthOfString(`${label}:`) + 8)));
           const valueWidth = width - labelWidth;
           const rows = b.items.map(([label, raw]) => {
@@ -141,7 +144,7 @@ export function buildPdf(opts: { title: string; subtitle?: string; office?: stri
           const ws = b.columns.map((c) => (c.width / total) * width);
           const drawRow = (cells: string[], header: boolean) => {
             const y = doc.y;
-            const h = Math.max(...cells.map((t, i) => doc.font(header ? 'Helvetica-Bold' : 'Helvetica').fontSize(header ? 8 : 9).heightOfString(t || ' ', { width: ws[i] - 8 }))) + 8;
+            const h = Math.max(...cells.map((t, i) => doc.font(header ? F.semibold : F.regular).fontSize(header ? 8 : 9).heightOfString(t || ' ', { width: ws[i] - 8 }))) + 8;
             if (y + h > doc.page.height - 60) {
               doc.addPage();
               return drawRow(cells, header);
@@ -149,7 +152,7 @@ export function buildPdf(opts: { title: string; subtitle?: string; office?: stri
             if (header) doc.rect(48, y, width, h).fill(C.bg);
             let x = 48;
             cells.forEach((t, i) => {
-              doc.fillColor(header ? C.muted : C.text).font(header ? 'Helvetica-Bold' : 'Helvetica').fontSize(header ? 8 : 9)
+              doc.fillColor(header ? C.muted : C.text).font(header ? F.semibold : F.regular).fontSize(header ? 8 : 9)
                 .text(t ?? '', x + 4, y + 4, { width: ws[i] - 8, align: b.columns[i].align ?? 'left' });
               x += ws[i];
             });
@@ -177,7 +180,7 @@ export function buildPdf(opts: { title: string; subtitle?: string; office?: stri
       // O rodapé fica fora da área de conteúdo; não deve provocar uma nova página.
       const bottomMargin = doc.page.margins.bottom;
       doc.page.margins.bottom = 0;
-      doc.fillColor(C.muted).fontSize(8).font('Helvetica')
+      doc.fillColor(C.muted).fontSize(8).font(F.regular)
         .text(`Gerado pelo Orvya em ${new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })} — página ${i + 1} de ${range.count}`, 48, doc.page.height - 36, { width, align: 'center', lineBreak: false });
       doc.page.margins.bottom = bottomMargin;
     }

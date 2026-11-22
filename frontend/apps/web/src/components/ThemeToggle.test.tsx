@@ -29,27 +29,31 @@ it('alterna os dois cabeçalhos e restaura a preferência salva', () => {
   expect(localStorage.getItem('orvya.theme')).toBe('light');
 });
 
-it('mostra o sol no claro e a lua no escuro, com o botão do lado oposto', () => {
+it('mostra o ícone do tema atual no botão de ação e o do outro tema no trilho', () => {
   initializeAppTheme();
   render(<ThemeToggle />);
   const [toggle] = switches();
-  const visible = () => [...toggle.querySelectorAll('[data-icon]')].filter((icon) => !icon.className.includes('opacity-0')).map((icon) => icon.getAttribute('data-icon'));
   const thumb = () => toggle.querySelector('[data-slot="theme-switch-thumb"]')!;
-  expect(visible()).toEqual(['light_mode']);
-  expect(thumb().className).not.toContain('translate-x-4.5');
+  const idle = () => toggle.querySelector('[data-slot="theme-switch-idle"]')!;
+  expect(thumb().querySelector('[data-icon]')!.getAttribute('data-icon')).toBe('light_mode');
+  expect(idle().getAttribute('data-icon')).toBe('dark_mode');
+  expect(thumb().className).not.toContain('translate-x-6');
   fireEvent.click(toggle);
-  expect(visible()).toEqual(['dark_mode']);
-  expect(thumb().className).toContain('translate-x-4.5');
+  expect(thumb().querySelector('[data-icon]')!.getAttribute('data-icon')).toBe('dark_mode');
+  expect(idle().getAttribute('data-icon')).toBe('light_mode');
+  expect(thumb().className).toContain('translate-x-6');
 });
 
-it('fica discreto no cabeçalho: trilho de 36 × 18 px, botão de 14 px e ícones de 14 px', () => {
+it('usa a paleta do app: trilho de 48 × 24 px em --muted e botão de 20 px em --primary-action', () => {
   initializeAppTheme();
   render(<ThemeToggle />);
   const [toggle] = switches();
-  expect(toggle.className).toContain('h-4.5 w-9');
-  expect(toggle.querySelector('[data-slot="theme-switch-thumb"]')!.className).toMatch(/\bsize-3\.5\b/);
-  const icons = [...toggle.querySelectorAll<HTMLElement>('[data-icon]')];
-  expect(icons.map((icon) => icon.className.includes('size-3.5!'))).toEqual([true, true]);
+  expect(toggle.className).toContain('h-6 w-12');
+  expect(toggle.className).toContain('bg-muted');
+  const thumb = toggle.querySelector('[data-slot="theme-switch-thumb"]')!;
+  expect(thumb.className).toMatch(/\bsize-5\b/);
+  expect(thumb.className).toContain('bg-primary-action');
+  expect([...toggle.querySelectorAll<HTMLElement>('[data-icon]')].map((icon) => icon.className.includes('size-3.5!'))).toEqual([true, true]);
 });
 
 it('sincroniza alterações de outra aba', () => {

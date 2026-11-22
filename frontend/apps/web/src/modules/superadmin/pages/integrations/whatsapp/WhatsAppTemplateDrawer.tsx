@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Banner, Button, Field, FormModal, FormRow, Icon, IconButton, Select, Switch, TextInput, Textarea, useToast } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
+import { Badge } from '@orvya/ui/shadcn/badge';
 import { ApiError, api, errorMessage } from '@/lib/api';
 import { WaPreview } from '../../support/wa';
 import type { TemplatePreview } from '../../support/types';
@@ -147,7 +148,7 @@ export function WhatsAppTemplateDrawer({ mode, source, catalog, onClose, onSaved
         {editing && <Banner tone="info">A edição volta para a análise da Meta. Modelos aprovados podem ser editados 1 vez por dia (10 vezes em 30 dias); o nome, o idioma e a categoria não mudam.</Banner>}
 
         <fieldset className="m-0 border-0 p-0">
-          <legend className="mb-2 text-sm font-medium">Categoria</legend>
+          <legend className="mb-2 text-sm font-normal">Categoria</legend>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Categoria">
             {CATEGORIES.map((c) => (
               <button
@@ -177,7 +178,7 @@ export function WhatsAppTemplateDrawer({ mode, source, catalog, onClose, onSaved
         </FormRow>
 
         <div>
-          <p className="m-0 mb-2 text-sm font-medium">Prévia</p>
+          <p className="m-0 mb-2 text-sm font-normal">Prévia</p>
           <WaPreview preview={preview} auth={auth} sender="Orvya" />
         </div>
 
@@ -203,7 +204,9 @@ export function WhatsAppTemplateDrawer({ mode, source, catalog, onClose, onSaved
               <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
                 <span className="text-xs text-muted-foreground">Inserir:</span>
                 {variables.map((v) => (
-                  <button key={v.key} type="button" title={`Exemplo: ${v.example}`} onClick={() => insert(v.key)} className="rounded-full border border-border px-2.5 py-0.5 text-xs hover:border-primary hover:text-primary-text">{v.label}</button>
+                  <Badge key={v.key} asChild variant="secondary" className="min-h-5 cursor-pointer hover:text-primary-text">
+                    <button type="button" title={`Exemplo: ${v.example}`} onClick={() => insert(v.key)}>{v.label}</button>
+                  </Badge>
                 ))}
               </div>
               <Field label="Texto" htmlFor="wa-template-body" required error={errors.body ?? bodyHint ?? undefined} hint="*negrito*, _itálico_ e ~riscado~ como no WhatsApp.">
@@ -215,7 +218,7 @@ export function WhatsAppTemplateDrawer({ mode, source, catalog, onClose, onSaved
             </Field>
 
             <div className="flex flex-col gap-3 rounded-md border border-border p-3">
-              <p className="m-0 flex items-center justify-between text-sm font-medium">Botões <span className="text-xs font-normal tabular-nums text-muted-foreground">{form.buttons.length}/3</span></p>
+              <p className="m-0 flex items-center justify-between text-sm font-normal">Botões <span className="text-xs font-normal tabular-nums text-muted-foreground">{form.buttons.length}/3</span></p>
               {form.buttons.map((b, i) => (
                 // Lista editada no lugar e enviada inteira: a posição identifica o botão enquanto a gaveta está aberta.
                 <div key={i} className="flex flex-wrap items-end gap-2">

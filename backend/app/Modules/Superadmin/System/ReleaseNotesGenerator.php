@@ -80,7 +80,10 @@ class ReleaseNotesGenerator
         $common = 'Você redige textos de versão do Orvya, um SaaS brasileiro de gestão para escritórios de advocacia (processos, prazos, '
             .'publicações, agenda, documentos, financeiro, portal do cliente e painel Super Admin com contas, planos, cobranças e integrações). '
             .'Escreva em português do Brasil, em linguagem clara para administradores do sistema, focando no efeito para quem usa o produto e não '
-            .'em detalhes de código (nomes de arquivos, classes ou funções só quando não houver outra forma de explicar). Baseie-se apenas nas '
+            .'em detalhes de código (nomes de arquivos, classes ou funções só quando não houver outra forma de explicar). '
+            .'No início de cada linha que descreve exclusivamente uma mudança percebida no aplicativo do escritório ou no portal do cliente, escreva "[App] ". '
+            .'Essas linhas serão notícias públicas no login. Escreva cada parágrafo em uma linha. Separe em outras linhas, sem marca, tudo sobre '
+            .'Super Admin, operação, infraestrutura, site externo e trabalho interno. Se a versão for apenas interna, não use a marca. Baseie-se nas '
             .'alterações fornecidas; não invente funcionalidades. Responda somente com o texto pedido, sem título, introdução, comentários ou Markdown.';
 
         return $kind === 'notes'

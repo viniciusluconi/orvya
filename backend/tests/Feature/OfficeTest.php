@@ -88,6 +88,8 @@ class OfficeTest extends TestCase
             'taxes' => [['name' => 'PCC', 'pct' => 4.65, 'minRetention' => 10], ['name' => 'IRRF', 'pct' => 1.5, 'minRetention' => 10], ['name' => 'ISS', 'pct' => 5, 'minRetention' => 0]],
         ]);
         $put->assertOk()->assertJsonPath('nextInvoiceNumber', 10)->assertJsonCount(3, 'taxes');
+        $client->put('/office/billing-settings', ['nextInvoiceNumber' => 11, 'taxes' => [], 'simplesNacional' => false])
+            ->assertOk()->assertJsonPath('nextInvoiceNumber', 11)->assertJsonPath('serviceType', 'Consultoria jurídica')->assertJsonPath('notes', 'Pagamento via PIX');
         $client->put('/office/billing-settings', ['nextInvoiceNumber' => 0, 'taxes' => [['name' => '', 'pct' => 200, 'minRetention' => 1]]])->assertStatus(422);
         Bill::admin()->create(['tenantId' => $tenant->id, 'number' => 20, 'clientId' => Contact::admin()->create(['tenantId' => $tenant->id, 'kind' => 'PERSON', 'name' => 'Cliente', 'createdById' => User::admin()->where('id', Tenant::admin()->find($tenant->id)->ownerUserId)->value('id')])->id, 'issueDate' => Carbon::now(), 'dueDate' => Carbon::now(), 'grossValue' => '0', 'taxes' => [], 'netValue' => '0', 'status' => 'OPEN']);
         $client->put('/office/billing-settings', ['nextInvoiceNumber' => 20, 'taxes' => []])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.message', 'Já existe a fatura nº 20. Informe um número maior.');

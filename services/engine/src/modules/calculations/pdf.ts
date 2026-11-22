@@ -1,12 +1,12 @@
 import PDFDocument from 'pdfkit';
 import { brandLogo } from '../../core/brand';
-import { brandFonts } from '../../core/fonts';
+import { brandFonts, fontPath } from '../../core/fonts';
 import { tokenValues } from '../../core/tokens';
 import type { ColumnKey, Sheet, SheetColumn } from '@orvya/shared/calc/presentation/sheet';
 
-// Planilha de débitos em A4 retrato no design system do Orvya (docs/identidade-visual): Outfit SemiBold no título, Inter no
+// Planilha de débitos em A4 retrato no design system do Orvya (docs/identidade-visual): Roboto Regular no título e no
 // texto (SemiBold nos destaques) com algarismos tabulares, Marinho e Grafite, painel dos parâmetros no fundo de campo, tabela com o cabeçalho sem caixa
-// alta, bordas #E3E3E3 e divisórias #F0F0F0, números à direita, resumo à direita com o total em Bruma e rodapé paginado.
+// alta, bordas #DCDCDC e divisórias #E8E8E8, números à direita, resumo à direita com o total em Bruma e rodapé paginado.
 
 const C = {
   text: tokenValues['color-text'],
@@ -41,17 +41,16 @@ const sentence = (s: string) => (s.length > 1 && s === s.toUpperCase() && /\p{L}
 
 export function renderCalculationPdf(sheet: Sheet, user: string): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: 'A4', margin: LEFT, bufferPages: true, info: { Title: sentence(sheet.title), Producer: 'Orvya' } });
+    const doc = new PDFDocument({ size: 'A4', margin: LEFT, bufferPages: true, font: fontPath('regular'), info: { Title: sentence(sheet.title), Producer: 'Orvya' } });
     const chunks: Buffer[] = [];
     doc.on('data', (c: Buffer) => chunks.push(c));
     doc.on('end', () => resolve(Buffer.concat(chunks)));
     doc.on('error', reject);
 
     const F = brandFonts(doc);
-    // Com a Inter, negativos com o sinal de menos tipográfico (alinha com os algarismos tabulares); a Helvetica usa WinAnsi,
-    // que não o tem.
-    const plain = (s: string) => (F.unicode ? s.replace(/(^|\s)-(?=\d)/g, '$1−') : s.replace(/−/g, '-'));
-    const numeric = F.unicode ? (['tnum'] as PDFKit.Mixins.OpenTypeFeatures[]) : undefined;
+    // Negativos com o sinal de menos tipográfico, que alinha com os algarismos tabulares.
+    const plain = (s: string) => s.replace(/(^|\s)-(?=\d)/g, '$1−');
+    const numeric: PDFKit.Mixins.OpenTypeFeatures[] = ['tnum'];
     type Style = { font: string; size: number; color?: string; width?: number; align?: 'left' | 'right' | 'center'; tabular?: boolean };
     const write = (s: string, x: number, y: number, o: Style) => {
       doc.font(o.font).fontSize(o.size).fillColor(o.color ?? C.text);

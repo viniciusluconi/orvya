@@ -113,7 +113,8 @@ function RecordForm({ context, existing, onClose }: { context: QuickAddProps['co
             <SearchableSelect id="rec-resp" value={responsibleId} onChange={(e) => setResponsibleId(e.target.value)} options={members.filter((m) => m.status === 'ACTIVE' || m.userId === responsibleId).map((m) => ({ value: m.userId, label: m.name }))} />
           </Field>
           <Field label="Data" required error={errors.date}>
-            <DateInput aria-label="Data" value={day} onChange={setDay} invalid={!!errors.date} />
+            <DateInput aria-label="Data" value={day} onChange={setDay} invalid={!!errors.date}
+              timeFields={[{ label: 'Hora', value: time, onChange: setTime }]} />
           </Field>
           <Field label="Hora" error={errors.time}>
             <TimeInput aria-label="Hora" value={time} onChange={setTime} invalid={!!errors.time} />

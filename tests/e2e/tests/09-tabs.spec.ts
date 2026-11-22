@@ -1,21 +1,28 @@
 import { expect, test } from '@playwright/test';
 
-test('contadores mantêm altura e fonte, ampliando a largura conforme os dígitos', async ({ page }) => {
+test('badges e contadores seguem o formato das notícias', async ({ page }) => {
   await page.goto('/dev/styleguide');
   await page.evaluate(() => document.fonts.ready);
-  const counters = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Abas, chips e badges', exact: true }) }).locator('[data-slot="counter"]');
-  await expect(counters).toHaveCount(4);
+  const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Abas, chips e badges', exact: true }) });
+  const counterGroup = section.locator('[data-slot="counter"]');
+  await expect(counterGroup).toHaveCount(4);
+  const counters = await counterGroup.all();
   const widths: number[] = [];
-  for (const counter of await counters.all()) {
-    await expect(counter).toHaveCSS('height', '16px');
-    await expect(counter).toHaveCSS('font-size', '11px');
+  for (const badge of [section.getByText('Ativo', { exact: true }), ...counters]) {
+    await expect(badge).toHaveCSS('font-size', '9px');
+    await expect(badge).toHaveCSS('text-transform', 'uppercase');
+    await expect(badge).toHaveCSS('border-radius', '4px');
+    await expect(badge).toHaveCSS('outline-width', '1px');
+    await expect(badge).toHaveCSS('outline-style', 'solid');
+    await expect(badge).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  }
+  for (const counter of counters) {
     widths.push((await counter.boundingBox())!.width);
     expect(await counter.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
   }
-  expect(widths[0]).toBe(16);
   expect(widths[2]).toBeGreaterThan(widths[0]);
   expect(widths[3]).toBeGreaterThan(widths[2]);
-  await expect(counters.last()).toHaveAttribute('aria-label', '128');
+  await expect(counterGroup.last()).toHaveAttribute('aria-label', '128');
 });
 
 for (const width of [320, 1366]) {

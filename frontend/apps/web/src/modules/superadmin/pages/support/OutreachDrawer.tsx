@@ -180,7 +180,7 @@ export function OutreachDrawer({ canEdit, onClose, onOpenConversation }: { canEd
           )}
 
           <section aria-labelledby="outreach-settings" className="flex flex-col gap-4">
-            <h3 id="outreach-settings" className="m-0 text-sm font-semibold">Ajustes</h3>
+            <h3 id="outreach-settings" className="m-0 text-sm font-normal">Ajustes</h3>
             <Switch checked={form.enabled} disabled={!canEdit} onChange={(on) => set('enabled', on)} label="Enviar as mensagens automáticas pelo WhatsApp do Orvya" />
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Começa às" htmlFor="outreach-start" hint="Horário de Brasília.">
@@ -208,7 +208,7 @@ export function OutreachDrawer({ canEdit, onClose, onOpenConversation }: { canEd
 
           {v.groups.map((g) => (
             <section key={g.key} aria-labelledby={`outreach-${g.key}`} className="flex flex-col gap-3">
-              <h3 id={`outreach-${g.key}`} className="m-0 text-sm font-semibold">{g.label}</h3>
+              <h3 id={`outreach-${g.key}`} className="m-0 text-sm font-normal">{g.label}</h3>
               {g.key === 'marketing' && <p className="m-0 text-xs text-muted-foreground">Só para quem aceitou novidades no app, com o botão Parar promoções. A Meta cobra cada mensagem de Marketing.</p>}
               <ul className="m-0 flex list-none flex-col divide-y divide-border rounded-md border border-border p-0">
                 {v.journeys.filter((j) => j.group === g.key).map((j) => {
@@ -245,7 +245,7 @@ export function OutreachDrawer({ canEdit, onClose, onOpenConversation }: { canEd
           ))}
 
           <section aria-labelledby="outreach-sends" className="flex flex-col gap-3">
-            <h3 id="outreach-sends" className="m-0 text-sm font-semibold">Últimos envios</h3>
+            <h3 id="outreach-sends" className="m-0 text-sm font-normal">Últimos envios</h3>
             {sends.isLoading && <Spinner />}
             {sends.isError && <ErrorCard title="Não foi possível carregar os últimos envios." error={sends.error} onRetry={() => void sends.refetch()} />}
             {sends.data && !sends.data.sends.length && <EmptyState compact illustration="comments" title="Nenhuma mensagem automática enviada" description="Os envios das jornadas aparecem aqui, com a resposta de cada pessoa." />}

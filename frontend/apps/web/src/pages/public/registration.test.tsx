@@ -16,6 +16,7 @@ beforeEach(() => {
   publicSettings = { signupEnabled: true, googleLoginEnabled: true };
   vi.spyOn(api, 'get').mockImplementation(async (url) => {
     if (url === '/public/settings') return publicSettings as never;
+    if (url === '/public/news') return { items: [], nextCursor: null } as never;
     if (url === '/auth/google/signup') return { name: 'Pessoa Google', email: 'pessoa@example.com' } as never;
     if (url === '/version') return { version: '1.1.4' } as never;
     return { email: 'pessoa@example.com', name: 'Pessoa Convidada', tenantName: 'Escritório', hasPassword: false, requiresGoogle: false } as never;
@@ -56,6 +57,7 @@ it('cadastro em três etapas: e-mail, dados (só identidade) e código, sem envi
   expect(await screen.findByRole('heading', { name: 'Crie sua conta no Orvya' })).toBeTruthy();
   await startSignup();
   expect(screen.getByText('Etapa 2 de 3')).toBeTruthy();
+  expect(screen.getByRole('complementary', { name: 'Notícias do Orvya' })).toBeTruthy();
   expect(screen.getByText('pessoa@example.com')).toBeTruthy();
   expect(screen.queryByLabelText(/Nome do escritório/)).toBeNull();
   expect(screen.queryByRole('checkbox', { name: 'Feminino' })).toBeNull();
@@ -65,6 +67,7 @@ it('cadastro em três etapas: e-mail, dados (só identidade) e código, sem envi
   fireEvent.submit(form); fireEvent.submit(form);
   await screen.findByRole('heading', { name: 'Confirme seu e-mail' });
   expect(screen.getByText('Etapa 3 de 3')).toBeTruthy();
+  expect(screen.getByRole('complementary', { name: 'Notícias do Orvya' })).toBeTruthy();
   expect(api.post).toHaveBeenCalledTimes(1);
   expect(api.post).toHaveBeenCalledWith('/auth/signup', { name: 'Pessoa', email: 'pessoa@example.com', phone: '45999991234', password: 'Senha-Segura-2026!' });
   fireEvent.change(screen.getByLabelText(/Código de confirmação/), { target: { value: '123456' } });

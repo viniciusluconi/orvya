@@ -61,12 +61,9 @@ export default function ReportsPage() {
     <PageHeader title="Relatórios" />
     <ReportSelector type={type} reports={reports}>
       <section aria-labelledby="rp-title" className="min-w-0 rounded-lg border border-border bg-card">
-        <div className="flex items-start gap-3 border-b border-border p-4 md:p-5">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary-text"><Icon name={report.icon} size="lg" /></span>
-          <div className="min-w-0">
-            <h2 id="rp-title" className="m-0 font-heading text-base font-semibold">{report.label}</h2>
-            <p className="mb-0 mt-1 text-sm text-muted-foreground">{report.description}</p>
-          </div>
+        <div className="border-b border-border p-4 md:p-5">
+          <h2 id="rp-title" className="m-0 font-heading text-base font-normal">{report.label}</h2>
+          <p className="mb-0 mt-1 text-sm text-muted-foreground">{report.description}</p>
         </div>
         <form onSubmit={event => { event.preventDefault(); if (!busy && !badRange && !draftSelection) setApplied(old => ({ ...old, [type]: draft })); }} className="p-4 md:p-5">
           <fieldset disabled={busy} className="m-0 min-w-0 space-y-5 border-0 p-0">

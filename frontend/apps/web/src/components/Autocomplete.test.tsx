@@ -7,7 +7,7 @@ afterEach(cleanup);
 
 const options: AcOption[] = [{ id: 'a', label: 'Ana' }, { id: 'b', label: 'Bruno' }];
 
-it('abre pelo chevron sem limpar a seleção e permite escolher outra opção ou limpar', async () => {
+it('permite trocar e limpar a seleção pela lista de opções', async () => {
   const change = vi.fn();
   const load = vi.fn().mockResolvedValue(options);
   function Picker() {
@@ -17,6 +17,7 @@ it('abre pelo chevron sem limpar a seleção e permite escolher outra opção ou
   render(<Picker />);
   const input = screen.getByRole<HTMLInputElement>('combobox', { name: 'Cliente' });
   expect(input.value).toBe('Ana');
+  expect(screen.queryByRole('button', { name: 'Limpar seleção' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Mostrar opções' }));
   await screen.findByRole('option', { name: 'Bruno' });
   expect(load).toHaveBeenCalledWith('');
@@ -30,9 +31,11 @@ it('abre pelo chevron sem limpar a seleção e permite escolher outra opção ou
   expect(change).toHaveBeenCalledExactlyOnceWith(options[1]);
   expect(screen.queryByRole('listbox')).toBeNull();
   expect(document.activeElement).toBe(input);
-  fireEvent.click(screen.getByRole('button', { name: 'Limpar seleção' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Mostrar opções' }));
+  fireEvent.click(await screen.findByRole('option', { name: 'Limpar seleção' }));
   expect(input.value).toBe('');
   expect(change).toHaveBeenLastCalledWith(null);
+  expect(document.activeElement).toBe(input);
 });
 
 it('o chevron respeita o mínimo de caracteres e fecha a lista sem alterar o valor', async () => {

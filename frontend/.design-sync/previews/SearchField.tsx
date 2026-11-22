@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { SearchField, FilterButton, type FilterGroup } from '@orvya/ui';
 
-// Barra das listagens: os filtros da página reunidos num só botão (FilterButton), antes da busca de 240 px.
+// Barra das listagens: os filtros da página reunidos num só botão (FilterButton), antes da busca de 300 px.
 const GROUPS: FilterGroup[] = [
   { key: 'area', title: 'Área', multiple: true, options: [{ value: 'civel', label: 'Cível' }, { value: 'trabalhista', label: 'Trabalhista' }, { value: 'tributario', label: 'Tributário' }] },
   { key: 'responsible', title: 'Responsável', allLabel: 'Todos os responsáveis', options: [{ value: 'ana', label: 'Ana Lima' }, { value: 'joao', label: 'João Pereira' }] },

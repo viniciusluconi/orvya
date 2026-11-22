@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, DateInput, Dropdown, EmptyState, Field, Icon, IconButton, Modal, Skeleton, Table, Textarea, TextInput, useConfirm, useToast, type MenuItem, COLUMN_WIDTH } from '@orvya/ui';
+import { Badge, Button, DateInput, EmptyState, Field, Icon, IconButton, Modal, RowMenu, Skeleton, Table, Textarea, TextInput, useConfirm, useToast, type MenuItem, COLUMN_WIDTH } from '@orvya/ui';
 import { formatBRL, formatCpfCnpj } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { date, todayIso } from '@/lib/format';
@@ -34,7 +34,7 @@ const typeLabel = (r: ChargeRow) => (r.billingType === 'CREDIT_CARD' ? 'Link de 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="m-0 font-heading text-base font-semibold">{title}</h3>
+      <h3 className="m-0 font-heading text-base font-normal">{title}</h3>
       {children}
     </section>
   );
@@ -120,11 +120,16 @@ function Notes({ onSave, saving }: { onSave: (text: string) => Promise<unknown>;
   );
 }
 
-function MoreActions({ items, label = 'Mais ações' }: { items: MenuItem[]; label?: string }) {
+function DetailActions({ items, label }: { items: MenuItem[]; label: string }) {
   return (
-    <Dropdown align="end" items={items} trigger={(p) => (
-      <IconButton label={label} variant="ghost" size="icon-sm" {...p}><Icon name="more_vert" /></IconButton>
-    )} />
+    <div role="group" aria-label={label} className="flex flex-wrap gap-2">
+      {items.filter((item) => !item.hidden && item.onClick).map((item) => (
+        <Button key={String(item.label)} variant="ghost" size="xs" disabled={item.disabled} onClick={item.onClick}
+          className={item.danger ? 'text-destructive hover:text-destructive' : undefined}>
+          {item.label}
+        </Button>
+      ))}
+    </div>
   );
 }
 
@@ -252,11 +257,9 @@ export function EfiDetailModal({ accountId, initial, onClose, onReplicate }: { a
 
   const back = view.type === 'charge' && view.fromCarnet ? () => setView({ type: 'carnet', id: view.fromCarnet! }) : null;
   const q = view.type === 'carnet' ? carnet : charge;
-  const loading = q.isLoading || !q.data;
 
   let title: ReactNode = 'Carnê';
   let badge: ReactNode = null;
-  let menu: MenuItem[] = [];
   let body: ReactNode = <Skeleton count={8} />;
   if (q.isError) body = <p className="m-0 text-sm text-destructive">{errorMessage(q.error)}</p>;
 
@@ -265,23 +268,21 @@ export function EfiDetailModal({ accountId, initial, onClose, onReplicate }: { a
     badge = carnetStatusBadge(c.status, c.statusLabel);
     const hasOpen = c.parcels.some((p) => !p.canceled && OPEN.has(p.status));
     const share = `Olá! Segue o carnê de pagamento (${formatBRL(c.value)}): ${c.links.view ?? c.links.pdf ?? ''}`;
-    menu = [
-      { label: 'Visualizar carnê', icon: <Icon name="open_in_new" />, disabled: !c.links.view, onClick: () => openExternal(c.links.view) },
-      { label: 'Baixar PDF', icon: <Icon name="description" />, disabled: !c.links.pdf, onClick: () => openExternal(c.links.pdf) },
-      { label: 'Imprimir', icon: <Icon name="print" />, disabled: !c.links.pdf, onClick: () => openExternal(c.links.pdf) },
-      { separator: true },
-      { label: 'Replicar carnê', icon: <Icon name="content_copy" />, onClick: () => onReplicate({ billingType: 'CARNET', value: c.value, installmentCount: c.parcelsCount, description: c.items[0]?.name ?? null }) },
-      { label: 'Cancelar carnê', icon: <Icon name="cancel" />, danger: true, hidden: !hasOpen, onClick: async () => {
+    const commands: MenuItem[] = [
+      { label: 'Visualizar carnê', disabled: !c.links.view, onClick: () => openExternal(c.links.view) },
+      { label: 'Baixar PDF', disabled: !c.links.pdf, onClick: () => openExternal(c.links.pdf) },
+      { label: 'Imprimir', disabled: !c.links.pdf, onClick: () => openExternal(c.links.pdf) },
+      { label: 'Replicar carnê', onClick: () => onReplicate({ billingType: 'CARNET', value: c.value, installmentCount: c.parcelsCount, description: c.items[0]?.name ?? null }) },
+      { label: 'Cancelar carnê', danger: true, hidden: !hasOpen, onClick: async () => {
         if (await confirm({ title: 'Cancelar carnê?', message: 'As parcelas em aberto deixam de valer. Parcelas pagas não mudam.', confirmLabel: 'Cancelar carnê', danger: true })) cancelCarnet.mutate(c.id);
       } },
-      { separator: true },
-      { group: 'Compartilhar' },
-      { label: 'Enviar por e-mail', icon: <Icon name="mail" />, hidden: !hasOpen, onClick: () => actions.setEmailFor({ path: `/financial/charges/carnets/${encodeURIComponent(c.id)}/resend`, email: c.customer.email }) },
-      { label: 'Compartilhar por WhatsApp', icon: <Icon name="chat_bubble" />, disabled: !c.links.view && !c.links.pdf, onClick: () => openExternal(whatsAppLink(c.customer.phone, share)) },
+      { label: 'Enviar por e-mail', hidden: !hasOpen, onClick: () => actions.setEmailFor({ path: `/financial/charges/carnets/${encodeURIComponent(c.id)}/resend`, email: c.customer.email }) },
+      { label: 'Compartilhar por WhatsApp', disabled: !c.links.view && !c.links.pdf, onClick: () => openExternal(whatsAppLink(c.customer.phone, share)) },
     ];
     body = (
       <div className="flex flex-col gap-6">
         <Summary items={[['Carnê', `Nº ${c.id}`], ['Parcelas', c.parcelsCount], ['Próximo vencimento', c.nextDueDate ? date(c.nextDueDate) : '—']]} value={c.value} />
+        <DetailActions label="Ações do carnê" items={commands} />
         <Customer c={c.customer} type="Carnê" createdAt={c.createdAt} />
         <Section title="Parcelas">
           <Table caption="Parcelas" rowKey={(r) => r.id} rows={c.parcels} onRowClick={(r) => setView({ type: 'charge', id: r.id, fromCarnet: c.id })}
@@ -292,7 +293,7 @@ export function EfiDetailModal({ accountId, initial, onClose, onReplicate }: { a
               { key: 'v', header: 'Valor', width: COLUMN_WIDTH.money, render: (r) => <span className="tabular-nums">{formatBRL(r.value)}</span> },
               { key: 'id', header: 'Nº cobrança', width: COLUMN_WIDTH.code, render: (r) => r.id },
             ]}
-            actions={(r) => <MoreActions label={`Ações da parcela ${r.installmentNumber ?? ''}`} items={actions.items(r, r.links, c.customer, { parcel: true, detail: () => setView({ type: 'charge', id: r.id, fromCarnet: c.id }) })} />}
+            actions={(r) => <RowMenu label={`Ações da parcela ${r.installmentNumber ?? ''}`} items={actions.items(r, r.links, c.customer, { parcel: true, detail: () => setView({ type: 'charge', id: r.id, fromCarnet: c.id }) })} />}
           />
         </Section>
         <History rows={c.history} />
@@ -308,11 +309,11 @@ export function EfiDetailModal({ accountId, initial, onClose, onReplicate }: { a
     const parcel = !!d.carnet;
     title = parcel ? 'Parcela de carnê' : r.billingType === 'CREDIT_CARD' ? 'Link de pagamento' : 'Boleto';
     badge = chargeStatusBadge(r);
-    menu = actions.items(r, d.links, d.customer, { parcel });
     const total = d.items.reduce((a, i) => a + i.value * i.amount, 0);
     body = (
       <div className="flex flex-col gap-6">
         <Summary items={[['Cobrança', `Nº ${r.id}`], ...(parcel ? ([['Parcela', `${d.carnet!.parcel ?? '—'}${d.carnet!.parcels ? ` de ${d.carnet!.parcels}` : ''}`]] as [string, ReactNode][]) : []), ['Vencimento', date(r.dueDate)]]} value={r.value} />
+        <DetailActions label={parcel ? 'Ações da parcela' : 'Ações da cobrança'} items={actions.items(r, d.links, d.customer, { parcel })} />
         <Customer c={d.customer} type={typeLabel(r)} createdAt={d.createdAt} />
         <History rows={d.history} />
         <Items rows={d.items} total={(total || Number(r.value)).toFixed(2)} />
@@ -333,7 +334,6 @@ export function EfiDetailModal({ accountId, initial, onClose, onReplicate }: { a
         </span>
       }
       headerExtra={badge}
-      headerActions={!loading && menu.length ? <MoreActions items={menu} /> : undefined}
     >
       {body}
       {actions.dialogs}

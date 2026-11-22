@@ -80,7 +80,7 @@ export function BoardModal({ board, onClose, onSaved }: { board?: KanbanBoard; o
           <TextInput id="kb-name" maxLength={30} value={name} invalid={!!errors.name} placeholder="Digite o nome do quadro" onChange={(e) => setName(e.target.value)} />
         </Field>
         <div>
-          <h3 className="m-0 mb-0.5 font-heading text-base font-semibold">Colunas</h3>
+          <h3 className="m-0 mb-0.5 font-heading text-base font-normal">Colunas</h3>
           <p className="muted m-0 mb-3 text-sm">Todos os campos* são obrigatórios</p>
           {errors.columns && <p className="money-out" role="alert">{errors.columns}</p>}
           <div className="mb-3 flex flex-col gap-3">

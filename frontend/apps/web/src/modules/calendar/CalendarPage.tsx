@@ -49,14 +49,14 @@ const gridFrame = 'overflow-hidden rounded-none border border-border';
 const typeTint = 'border-l-[3px] border-l-[var(--type-color)] bg-[color-mix(in_srgb,var(--type-color)_15%,var(--background))]';
 /** Atividade sem horário (linha "Dia todo" e mês). */
 /** Hover das atividades: mantém o fundo da cor do tipo, um pouco mais escuro. */
-const chipHover = 'hover:brightness-[0.97] hover:bg-[color-mix(in_srgb,var(--type-color)_15%,var(--background))]';
+const chipHover = 'hover:brightness-[0.97] hover:bg-[color-mix(in_srgb,var(--type-color)_15%,var(--background))] hover:text-foreground dark:hover:bg-muted/50';
 const chipEv = cn('block h-auto w-full justify-start overflow-hidden rounded-sm px-2 py-0.5 text-left text-xs text-ellipsis whitespace-nowrap text-foreground md:text-sm', chipHover, typeTint);
 /** Atividade no mês e no "Dia todo" do dia e da semana: pílula sem a faixa lateral, com texto menor. */
 const chipPill = cn(chipEv, 'flex items-center rounded-full border-l-0 py-1 text-[13px] md:text-[13px] [&>span]:text-xs');
 const strike = 'text-muted-foreground line-through';
 /** Concluída/cancelada aparece só riscada na grade: o texto oculto leva a situação ao nome acessível. */
 const statusNote = (a: { status: keyof typeof ACTIVITY_STATUS_LABEL }) => a.status !== 'OPEN' ? <span className="sr-only">{` (${ACTIVITY_STATUS_LABEL[a.status]})`}</span> : null;
-const activityTitle = 'min-w-0 truncate text-sm font-semibold';
+const activityTitle = 'min-w-0 truncate text-sm font-normal';
 /** Coluna das horas à esquerda da grade. */
 const gutter = 'relative w-11 flex-none px-1 py-2 text-center text-sm leading-[1.2] text-muted-foreground md:w-14';
 /** No celular a grade da semana rola na horizontal: a coluna das horas fica presa à esquerda, acima das atividades. */
@@ -220,7 +220,7 @@ export default function CalendarPage() {
         actions={
           <div className="flex flex-wrap items-center justify-end gap-x-6 gap-y-2 max-sm:gap-x-2">
             {/* No celular só o ícone (o nome segue para leitores de tela), para o título e as ações caberem numa linha. */}
-            <PageActionLink to="/app/dashboards" icon="chart_line" title="Business Intelligence" className="max-sm:size-9 max-sm:justify-center max-sm:[&>span]:sr-only">Business Intelligence</PageActionLink>
+            <PageActionLink to="/app/dashboards" icon="chart_line" title="Business Intelligence" className="max-sm:size-9.5 max-sm:justify-center max-sm:[&>span]:sr-only">Business Intelligence</PageActionLink>
             <Dropdown
               align="end"
               trigger={(tp) => (
@@ -462,7 +462,7 @@ function TimeGrid({ days, byDay, onOpen, onReschedule, onCreate }: { days: strin
             <div key={d} className="flex min-h-11 min-w-0 flex-1 flex-col gap-0.5 border-l border-border p-1" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const x = drag.current; drag.current = null; if (x && !isTimed(x.a)) onReschedule(x.a, { dueDate: d }); }}>
               {allDay.slice(0, 4).map((a) => (
                 <Tooltip key={a.id} content={`${ACTIVITY_TYPE_LABEL[a.type]}: ${a.title}`}><ShadButton
-                  variant="ghost"
+                  variant={null}
                   draggable={canMove(a)}
                   onDragStart={() => (drag.current = { a, offsetMin: 0 })}
                   className={cn(chipPill, a.status !== 'OPEN' && strike)}
@@ -513,7 +513,7 @@ function TimeGrid({ days, byDay, onOpen, onReschedule, onCreate }: { days: strin
               )}
               {layoutDay(hourlyByDay.get(d)!.visible).map((p) => (
                 <Tooltip key={p.a.id} content={`${ACTIVITY_TYPE_LABEL[p.a.type]}: ${p.a.title} — ${whenLabel(p.a)}`}><ShadButton
-                  variant="ghost"
+                  variant={null}
                   draggable={canMove(p.a)}
                   onDragStart={(e) => {
                     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -523,7 +523,7 @@ function TimeGrid({ days, byDay, onOpen, onReschedule, onCreate }: { days: strin
                   className={cn("absolute z-[1] flex flex-col items-stretch justify-start overflow-hidden text-left whitespace-normal hover:z-[3] focus-visible:z-[3]", chipHover, typeTint, 'rounded-2xl border-l-0 px-3 py-1 text-[13px] text-foreground [&>*]:text-xs', p.a.status !== 'OPEN' && strike)}
                   style={{ top: p.top, height: p.height, left: `calc(${(p.col / p.cols) * 100}% + 2px)`, width: `calc(${100 / p.cols}% - 4px)`, ['--type-color' as string]: TYPE_COLOR[p.a.type] } as CSSProperties}
                 >
-                  <b className="overflow-hidden text-sm font-semibold text-ellipsis whitespace-nowrap"><ActivityTypeIcon type={p.a.type} size="xs" className="mr-1 align-middle" />{p.a.title}</b>
+                  <b className="overflow-hidden text-sm font-normal text-ellipsis whitespace-nowrap"><ActivityTypeIcon type={p.a.type} size="xs" className="mr-1 align-middle" />{p.a.title}</b>
                   {p.height > 34 && <span>{whenLabel(p.a).slice(11)}</span>}
                   {statusNote(p.a)}
                 </ShadButton></Tooltip>
@@ -580,7 +580,7 @@ function MonthGrid({ date, byDay, onOpen, onDay, onReschedule }: { date: string;
               else onReschedule(a, { dueDate: d });
             }}
           >
-            <ShadButton variant="ghost" className={cn("size-7 min-w-7 shrink-0 self-end rounded-full p-0 max-sm:self-center", d === today && "bg-foreground text-background hover:bg-foreground/85 hover:text-background dark:hover:bg-foreground/85 dark:hover:text-background")} onClick={() => onDay(d)} aria-label={`Ver ${longDate(d)}`}>
+            <ShadButton variant="ghost" size="icon-sm" className={cn("size-7 min-w-7 shrink-0 self-end rounded-full p-0 max-sm:self-center", d === today && "bg-foreground text-background hover:bg-foreground/85 hover:text-background dark:hover:bg-foreground/85 dark:hover:text-background")} onClick={() => onDay(d)} aria-label={`Ver ${longDate(d)}`}>
               {Number(d.slice(8, 10))}
             </ShadButton>
             {/* No celular a célula tem ~50 px: em vez das pílulas ilegíveis, um ponto por atividade (cor do tipo) que abre
@@ -599,7 +599,7 @@ function MonthGrid({ date, byDay, onOpen, onDay, onReschedule }: { date: string;
             )}
             {list.slice(0, 4).map((a) => (
               <Tooltip key={a.id} content={`${ACTIVITY_TYPE_LABEL[a.type]}: ${a.title}`}><ShadButton
-                variant="ghost"
+                variant={null}
                 draggable={canMove(a)}
                 onDragStart={() => (drag.current = a)}
                 className={cn(chipPill, 'h-7 shrink-0 max-sm:hidden', a.status !== 'OPEN' && strike)}

@@ -8,7 +8,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   BellIcon, BookOpen, BriefcaseIcon, CheckIcon, ChevronDownIcon,
   CreditCardIcon, EllipsisIcon, InfoIcon, LifeBuoyIcon, LockIcon, LogOutIcon,
-  MessageSquareTextIcon, PlusIcon, ShieldIcon, UserIcon,
+  MessageSquareTextIcon, ShieldIcon, UserIcon,
 } from '@orvya/ui/icons';
 import { Banner, COMPACT_HEADER_LOGO_WIDTH, Counter, Icon, HEADER_LOGO_OFFSET, Logo, draftRegistry, useConfirm, useToast } from '@orvya/ui';
 import { useQuery } from '@tanstack/react-query';
@@ -21,11 +21,11 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@orvya/ui/shad
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@orvya/ui/shadcn/dropdown-menu';
-import { useSidebar, SidebarGroup, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem } from '@orvya/ui/shadcn/sidebar';
+import { sidebarNavigationItemClass, useSidebar, SidebarGroup, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem } from '@orvya/ui/shadcn/sidebar';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@orvya/ui/shadcn/tooltip';
 import { HeaderSearch } from '@/components/HeaderSearch';
 import { useAlertCounts } from '@/modules/alerts/useAlertCounts';
-import { NOTIFICATIONS_PANEL_ID, NotificationsPanel, type NotificationsTab } from '@/modules/alerts/NotificationsPanel';
+import { NOTIFICATIONS_PANEL_ID, NotificationsPanel } from '@/modules/alerts/NotificationsPanel';
 import { useHearingSuggestionAction } from '@/modules/alerts/HearingSuggestions';
 import { useFolderCounts, useOdsignEnabled } from '@/modules/odsign/api';
 import { useSearchActivity, type SearchActivity } from '@/modules/lawsuitSearch/api';
@@ -92,14 +92,6 @@ function HeaderIconButton({ label, className, ...props }: { label: string } & Co
   );
 }
 
-/**
- * Itens do menu no estilo do Super Admin, sobre fundo branco: hover e ativo em Bruma, ativo em Azul Profundo e semibold.
- * Ícones de 20 px (--icon-md) na cor do rótulo (ícone e texto formam uma peça só; em cinza, o ícone parecia apagado),
- * regulares também no item ativo (`navIcon`). No menu recuado o ícone é o único sinal do destino e sobe para 24 px
- * (--icon-lg), num alvo de 48 × 40 px (sidebar.tsx).
- */
-const navigationButtonClass = 'relative h-auto gap-3 rounded-sm px-3 py-2.5 text-sm font-medium text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground [&>:is(svg,[data-symbol])]:size-5! group-data-[collapsible=icon]:[&>:is(svg,[data-symbol])]:size-6! data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-primary-text';
-
 function MainNavigation() {
   const perms = usePerms();
   useLiveEvents();
@@ -161,7 +153,7 @@ function MainNavigation() {
       <Collapsible key={i.to} asChild open={expandedGroup === i.to} onOpenChange={(open) => setExpandedGroup(open ? i.to : null)} className="group/nav-section">
         <SidebarMenuItem>
           <CollapsibleTrigger asChild>
-            <SidebarMenuButton tooltip={i.label} className={navigationButtonClass} isActive={active}>
+            <SidebarMenuButton tooltip={i.label} className={sidebarNavigationItemClass} isActive={active}>
               {navIcon(i.icon)}
               <span className="min-w-0 flex-1 truncate text-sm">{i.label}</span>
               <ChevronDownIcon className="ml-auto group-data-[collapsible=icon]:hidden" />
@@ -171,7 +163,7 @@ function MainNavigation() {
             <SidebarMenuSub className="mx-0 translate-x-0 border-l-0 px-0">
               {children.map((child) => (
                 <SidebarMenuSubItem key={child.to}>
-                  <SidebarMenuSubButton asChild className="h-auto translate-x-0 rounded-sm py-2 pl-10.5 text-sm font-medium hover:bg-sidebar-accent data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-primary-text" isActive={isActive(child, true)}>
+                  <SidebarMenuSubButton asChild className="h-auto translate-x-0 rounded-sm py-2 pl-10.5 text-sm font-normal hover:bg-sidebar-accent" isActive={isActive(child, true)}>
                     <NavLink to={child.to} className={() => undefined} aria-current={isActive(child, true) ? 'page' : 'false'}>
                       <span>{child.label}</span>
                     </NavLink>
@@ -187,7 +179,7 @@ function MainNavigation() {
   const render = (i: NavItem) =>
     i.hidden ? null : i.children ? renderGroup(i) : (
       <SidebarMenuItem key={i.to}>
-        <SidebarMenuButton tooltip={i.label} asChild className={cn(navigationButtonClass, i.className)} isActive={isActive(i)}>
+        <SidebarMenuButton tooltip={i.label} asChild className={cn(sidebarNavigationItemClass, i.className)} isActive={isActive(i)}>
           <NavLink to={i.to} aria-current={isActive(i) ? 'page' : 'false'}>
             {navIcon(i.icon)}
             <span className="min-w-0 flex-1 truncate text-sm">{i.label}</span>
@@ -244,7 +236,6 @@ function Header() {
   // Sino: abre o painel de notificações à direita (a página completa fica no rodapé dele).
   const bell = useRef<HTMLButtonElement>(null);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
-  const [notificationsTab, setNotificationsTab] = useState<NotificationsTab>('UNREAD');
   const hearing = useHearingSuggestionAction();
   const closeNotifications = useCallback((opts?: { restoreFocus?: boolean }) => {
     setNotificationsOpen(false);
@@ -323,11 +314,17 @@ function Header() {
           aria-haspopup="dialog"
           aria-expanded={notificationsOpen}
           aria-controls={notificationsOpen ? NOTIFICATIONS_PANEL_ID : undefined}
-          className={cn('relative hover:bg-action-hover!', notificationsOpen && 'bg-action-hover')}
+          // Padrão do botão de notificações do Efí, nas cores do Orvya: 38 × 38 px (a altura dos controles), circular, borda transparente que
+          // aparece no foco, fundo de hover/foco/aberto e transição de 400 ms; sino de 20 px e, havendo não lidas, a
+          // bolinha de 14 px em Azul Orvya com contorno no fundo do cabeçalho (o total fica no nome acessível).
+          className={cn(
+            'relative size-9.5 rounded-full border-[1.5px] border-transparent transition-[background-color,border-color] duration-400 ease-out motion-reduce:transition-none hover:bg-action-hover! focus-visible:border-border focus-visible:bg-action-hover focus-visible:ring-0 [&_:is(svg,[data-symbol])]:size-5!',
+            notificationsOpen && 'bg-action-hover',
+          )}
           onClick={() => setNotificationsOpen((v) => !v)}
         >
           <BellIcon />
-          {unread > 0 && <Counter value={unread} red className="pointer-events-none absolute -top-0.5 -right-0.5" />}
+          {unread > 0 && <span aria-hidden data-slot="notifications-dot" className="pointer-events-none absolute top-0.5 right-1 size-3.5 rounded-full border-[1.5px] border-background bg-primary" />}
         </HeaderIconButton>
         <HeaderIconButton ref={commentsBtn} label="Comentários" className="hidden" aria-expanded={comments} onPointerEnter={() => void loadComments()} onFocus={() => void loadComments()} onClick={() => setComments((c) => !c)}>
           <MessageSquareTextIcon />
@@ -335,8 +332,7 @@ function Header() {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button type="button" variant="default" className="group/add-header mr-3 ml-2! shrink-0" aria-label="Adicionar" title={perms.readOnly ? 'Escritório em modo somente leitura' : 'Adicionar'} disabled={perms.readOnly}>
-              <PlusIcon />
-              <span className="max-[400px]:sr-only">Adicionar</span>
+              <span>Adicionar</span>
               <ChevronDownIcon className="max-md:hidden" />
             </Button>
           </DropdownMenuTrigger>
@@ -407,8 +403,6 @@ function Header() {
       <NotificationsPanel
         open={notificationsOpen}
         onClose={closeNotifications}
-        tab={notificationsTab}
-        onTab={setNotificationsTab}
         anchor={bell}
         onHearingSuggestion={(alert, suggestion) => {
           closeNotifications();

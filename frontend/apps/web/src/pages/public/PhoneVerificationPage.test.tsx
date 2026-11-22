@@ -15,6 +15,7 @@ vi.mock('@/lib/auth', () => ({
 afterEach(() => { cleanup(); vi.restoreAllMocks(); refresh.mockReset(); });
 
 it('confirmação obrigatória: valida o celular, envia o código por SMS e confirma', async () => {
+  vi.spyOn(api, 'get').mockImplementation(async url => (url === '/public/news' ? { items: [], nextCursor: null } : { version: '1.1.4' }) as never);
   const post = vi.spyOn(api, 'post').mockImplementation(async (url) => (url === '/auth/phone/code'
     ? { phone: '45988887777', expiresAt: new Date(Date.now() + 600000).toISOString(), resendAt: new Date(Date.now() + 60000).toISOString() }
     : { phone: '45988887777', phoneVerifiedAt: new Date().toISOString() }) as never);

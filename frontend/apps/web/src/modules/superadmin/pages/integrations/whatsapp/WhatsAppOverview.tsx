@@ -150,7 +150,7 @@ export function WhatsAppOverview({ overview: o, onTab }: { overview: Overview; o
                   ? <Icon name="check_circle" size="md" filled className="text-success" aria-label="Concluído" />
                   : <Icon name="radio_button_unchecked" size="md" className="text-muted-foreground" aria-label="Pendente" />}
                 <span className="min-w-48 flex-1">
-                  <span className="block text-sm font-medium">{i + 1}. {s.title}</span>
+                  <span className="block text-sm font-normal">{i + 1}. {s.title}</span>
                   <span className="block text-xs text-muted-foreground">{s.text}</span>
                 </span>
                 {!s.done && s.action && <Button size="sm" variant="outline" loading={s.action.loading} disabled={!o.configured && i > 0} onClick={s.action.run}>{s.action.label}</Button>}
@@ -208,7 +208,7 @@ export function WhatsAppOverview({ overview: o, onTab }: { overview: Overview; o
               )}
               {o.webhook.failures.length > 0 && (
                 <div>
-                  <p className="m-0 mb-1 text-xs font-medium text-muted-foreground">Falhas recentes ao processar eventos</p>
+                  <p className="m-0 mb-1 text-xs font-normal text-muted-foreground">Falhas recentes ao processar eventos</p>
                   <ul className="m-0 list-none space-y-1 p-0 text-xs">
                     {o.webhook.failures.map((f) => <li key={`${f.at}-${f.wamid ?? f.field ?? ''}`}><span className="text-muted-foreground">{relative(f.at)} · {f.field ?? 'evento'}:</span> {f.error}</li>)}
                   </ul>

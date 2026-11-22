@@ -24,33 +24,37 @@ interface Metric {
   dangerHover?: boolean;
 }
 
-/** Linha de uma métrica: número com o rótulo e chevron; a descrição fica na dica. */
+/** Linha de uma métrica: rótulo à esquerda e o número de 14 px à direita, sem seta; a descrição fica na dica. */
 function MetricCard({ label, description, value, to, alert, dangerHover, loading }: Metric & { loading?: boolean }) {
   // Cores só pelos tokens do tema: o texto em destaque é o `foreground` (Marinho no claro, branco no escuro).
   const hoverColor = dangerHover ? 'group-hover/metric:text-destructive' : 'group-hover/metric:text-foreground';
   const body = (
     <>
       <span className="flex min-w-0 flex-1 items-baseline gap-2">
-        {loading ? <Skeleton height={16} width={24} /> : <strong className={cn('text-lg leading-7 font-normal tabular-nums', alert && value ? 'text-destructive' : 'text-foreground', hoverColor)}>{value?.toLocaleString('pt-BR') ?? '—'}</strong>}
-        <span className={cn('min-w-0 text-sm text-foreground', hoverColor)}>{label}</span>
+        <span className={cn('min-w-0 flex-1 truncate text-sm text-foreground', hoverColor)}>{label}</span>
+        {loading ? <Skeleton height={16} width={24} /> : <strong className={cn('shrink-0 text-sm font-normal tabular-nums', alert && value ? 'text-destructive' : 'text-foreground', hoverColor)}>{value?.toLocaleString('pt-BR') ?? '—'}</strong>}
       </span>
-      {to && <Icon name="chevron_right" size="sm" className={cn('shrink-0 self-center text-muted-foreground', hoverColor)} aria-hidden />}
     </>
   );
-  // Linhas sem divisórias; o hover destaca apenas o número, o texto e o ícone.
-  const className = 'group/metric flex h-8 min-h-9 min-w-0 items-center gap-3 rounded-control-md py-2 pr-1 text-left no-underline';
+  // Linhas de 24 px, sem divisórias, para o card ficar com a altura dos cards do Financeiro; o hover destaca o número e o texto.
+  const className = 'group/metric flex h-6 min-w-0 items-center gap-3 rounded-control-md pr-1 text-left no-underline';
   return to && !loading ? <Link to={to} title={description} className={cn(className, rowLink, dangerHover ? 'hover:text-destructive' : 'hover:text-foreground')}>{body}</Link> : <div className={className} title={description}>{body}</div>;
 }
 
 const rowLink = 'outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
-/** Card com borda: título, ajuda no canto e as métricas logo abaixo. */
+/**
+ * Card com borda: título com a ajuda logo ao lado e as métricas abaixo. Mesmo respiro dos cards do Financeiro (16 px
+ * nas bordas e linha de título de 20 px), com 8 px até as métricas e 2 px entre elas.
+ */
 function SummaryBlock({ title, help, children }: { title: string; help: string; children: ReactNode }) {
   return (
-    <Panel as="section" className="relative flex min-w-0 flex-col p-3" aria-label={title}>
-      <h2 className="m-0 truncate pr-7 font-heading text-sm font-semibold text-foreground">{title}</h2>
-      <IconButton label={help} variant="ghost" size="icon-xs" className="absolute top-2.5 right-2.5 text-muted-foreground hover:bg-transparent dark:hover:bg-transparent"><Icon name="info" /></IconButton>
-      <div className="flex flex-col">{children}</div>
+    <Panel as="section" className="flex min-w-0 flex-col gap-2 p-4" aria-label={title}>
+      <div className="flex h-5 min-w-0 items-center gap-1">
+        <h2 className="m-0 min-w-0 truncate font-heading text-sm font-normal text-muted-foreground">{title}</h2>
+        <IconButton label={help} variant="ghost" size="icon-xs" className="-my-1 shrink-0 text-muted-foreground hover:bg-transparent dark:hover:bg-transparent"><Icon name="info" /></IconButton>
+      </div>
+      <div className="flex flex-col gap-0.5">{children}</div>
     </Panel>
   );
 }
@@ -90,11 +94,11 @@ export function WorkspaceOverview({ children }: { children?: ReactNode }) {
     // A saudação e a lista de atividades ocupam linhas inteiras; os cards e o calendário ficam lado a lado.
     <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-6 gap-y-4 min-[901px]:grid-cols-[minmax(0,1fr)_280px] min-[901px]:grid-rows-[auto_auto_1fr]">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 min-[901px]:col-span-2">
-        <h1 className="m-0 font-heading text-xl font-semibold text-foreground">{greeting()}, <span className="text-primary-text">{firstName}</span></h1>
+        <h1 className="m-0 font-heading text-xl font-normal text-foreground">{greeting()}, <span className="text-primary-text">{firstName}</span></h1>
         {/* Aviso do primeiro acesso (WhatsApp do Orvya): na mesma célula da saudação, em linha própria. */}
         <WhatsAppOptInBanner className="basis-full" />
       </div>
-      <section className="@container flex min-w-0 flex-col gap-3 min-[901px]:col-start-1 min-[901px]:row-start-2" aria-label="Resumo da área de trabalho">
+      <section className="@container flex min-w-0 flex-col gap-6 min-[901px]:col-start-1 min-[901px]:row-start-2" aria-label="Resumo da área de trabalho">
         {summary.isError ? <ErrorCard error={summary.error} onRetry={() => summary.refetch()} /> : (
           <div className="grid grid-cols-1 items-stretch gap-4 @2xl:grid-cols-3" aria-busy={loading}>
             <SummaryBlock title="Compromissos" help="Prazos, tarefas, audiências e eventos em aberto.">
@@ -141,7 +145,7 @@ export function WorkspaceOverview({ children }: { children?: ReactNode }) {
         <Panel className="flex h-87 w-full max-w-[280px] flex-col items-center justify-start border-none pt-0 pb-2 [&_.rdp-root]:pt-0 [&_[role=status]]:text-base [&_[role=status]]:font-normal [&_.rdp-button_previous:hover]:bg-transparent! [&_.rdp-button_next:hover]:bg-transparent! [&_.rdp-chevron]:size-4.5 [&_.rdp-today_button]:size-8 [&_.rdp-today_button]:min-w-8">
           <MiniCalendar size="lg" value={today} counts={calendar.data?.days} showMonthCount={false} onMonthChange={setMonth} onSelect={(date) => navigate(`/app/calendar?view=week&date=${date}`)} />
           <Link to="/app/calendar" className="flex items-center gap-1 self-end px-3 py-1 text-xs text-muted-foreground hover:text-foreground">
-            Mostrar agenda completa <Icon name="chevron_right" size="xs" />
+            Mostrar agenda completa
           </Link>
         </Panel>
       </aside>

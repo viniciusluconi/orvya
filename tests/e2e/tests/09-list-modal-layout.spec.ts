@@ -52,12 +52,18 @@ for (const width of [390, 1366]) {
     await expect(page.getByRole('button', { name: 'Adicionar atividade', exact: true })).toHaveCount(0);
     const completion = page.getByRole('button', { name: 'Concluir tarefa', exact: true });
     await expect(completion).toBeVisible();
-    await expect(completion).toHaveCSS('height', '30px');
-    await expect(completion.locator('[data-symbol]')).toHaveAttribute('data-symbol', 'done_outline');
-    await expect(completion.locator('[data-symbol]')).toHaveCSS('width', '20px');
+    await completion.hover();
+    await expect(completion).toHaveCSS('width', '28px');
+    await expect(completion).toHaveCSS('height', '28px');
+    const indicator = completion.locator('[data-activity-completion]');
+    await expect(indicator).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(indicator).toHaveCSS('border-top-color', await themeColor(page, '--muted-foreground'));
+    await expect(indicator).toHaveCSS('border-radius', /^(9999|3\.3\d+e\+07)px$/);
+    await expect(indicator).toHaveCSS('width', '12px');
+    await expect(indicator).toHaveCSS('height', '12px');
     const row = completion.locator('xpath=ancestor::li[1]');
     const priority = row.getByRole('button', { name: /\. Alterar prioridade$/ });
-    await expect(priority).toHaveCSS('height', '30px');
+    await expect(priority).toHaveCSS('height', '28px');
     await expect(priority.locator('[data-symbol]')).toHaveCSS('width', '20px');
     // No canto: a dica do processo (centro da linha) cobriria o título que o teste clica a seguir.
     await row.hover({ position: { x: 1, y: 1 } });
@@ -71,11 +77,23 @@ for (const width of [390, 1366]) {
     const heading = modal.getByRole('heading', { name: activity.title, exact: true });
     const close = modal.getByRole('button', { name: 'Fechar', exact: true });
     await expect(heading).toBeVisible();
-    const responsible = modal.getByRole('button', { name: 'Responsável: Revisão da interface', exact: true });
-    await expect(responsible).toHaveCSS('color', await themeColor(page, '--foreground'));
-    await expect(responsible).toHaveCSS('text-decoration-line', 'none');
-    await expect(responsible).toHaveCSS('background-color', await themeColor(page, '--muted'));
-    expect(await responsible.evaluate((button) => parseFloat(getComputedStyle(button).borderRadius) >= button.getBoundingClientRect().height / 2)).toBe(true);
+    const statusBadge = modal.getByText('A concluir', { exact: true });
+    await expect(statusBadge).toHaveCSS('font-size', '11px');
+    const badgeStyle = await statusBadge.evaluate((element) => {
+      const { borderRadius, fontSize } = getComputedStyle(element);
+      return { borderRadius, fontSize };
+    });
+    await expect(modal.getByRole('button', { name: 'Reagendar', exact: true }).locator('[data-symbol="calendar_month"]')).toBeVisible();
+    for (const button of [
+      modal.getByRole('button', { name: 'Reagendar', exact: true }),
+      modal.getByRole('button', { name: 'Responsável: Revisão da interface', exact: true }),
+      modal.getByRole('button', { name: /^sem prioridade$/i }),
+    ]) {
+      await expect(button).toHaveAttribute('data-slot', 'badge');
+      await expect(button).toHaveCSS('border-radius', badgeStyle.borderRadius);
+      await expect(button).toHaveCSS('font-size', badgeStyle.fontSize);
+      await expect(button).toHaveCSS('outline-style', 'solid');
+    }
     await expect(modal.locator('[data-slot="avatar"]')).toHaveCount(0);
     const header = modal.locator('[data-slot="dialog-header"]');
     const headerBox = (await header.boundingBox())!;
@@ -89,18 +107,18 @@ for (const width of [390, 1366]) {
     await close.click();
     await expect(modal).not.toBeVisible();
     const flag = priority.locator('[data-priority]');
+    const flagIcon = flag.locator('[data-symbol="flag"]');
+    await expect(flagIcon).toHaveCSS('color', await themeColor(page, '--muted-foreground'));
     await priority.click();
+    await expect(page.getByRole('menuitem', { name: 'Prioridade baixa', exact: true }).locator('[data-symbol="flag"]')).toHaveCSS('color', await themeColor(page, '--primary-text'));
     await page.getByRole('menuitem', { name: 'Prioridade alta', exact: true }).click();
-    // Alta: estrela dourada preenchida.
     await expect(flag).toHaveAttribute('data-priority', '3');
-    await expect(flag).toHaveCSS('color', await themeColor(page, '--priority-gold'));
-    await expect(flag.locator('[data-symbol="star"]')).toHaveAttribute('data-filled', 'true');
+    await expect(flagIcon).toHaveCSS('color', await themeColor(page, '--destructive'));
     await expect(flag).toHaveCSS('animation-name', 'activity-priority-pulse');
     await priority.click();
     await page.getByRole('menuitem', { name: 'Prioridade média', exact: true }).click();
-    // Média: meia estrela dourada sobre o contorno.
     await expect(flag).toHaveAttribute('data-priority', '2');
-    await expect(flag.locator('[data-symbol="star_half"]')).toBeVisible();
+    await expect(flagIcon).toHaveCSS('color', await themeColor(page, '--priority-gold'));
     await expect(flag).toHaveCSS('animation-name', 'activity-priority-pulse');
     await expect(completion).toHaveCSS('cursor', 'pointer');
     const askCompletion = page.getByRole('dialog', { name: 'Concluir tarefa', exact: true });
@@ -108,23 +126,21 @@ for (const width of [390, 1366]) {
     await askCompletion.getByRole('button', { name: 'Concluir', exact: true }).click();
     await expect(askCompletion).not.toBeVisible();
     await expect(row).toHaveAttribute('data-completion', 'checking');
-    await expect(completion.locator('[data-symbol]')).toHaveAttribute('data-symbol', 'done_outline');
-    await expect(completion.locator('[data-symbol]')).toHaveCSS('color', await themeColor(page, '--color-green-600'));
+    await expect(indicator).toHaveAttribute('data-activity-completion', 'DONE');
     await expect(row.locator('.activity-title-text')).toHaveCSS('animation-name', 'activity-title-complete');
     await expect(row).toBeHidden();
     await page.getByRole('button', { name: 'Concluídas (1)', exact: true }).click();
     const reopen = page.getByRole('button', { name: 'Marcar como não concluída', exact: true });
-    // Concluída: seta circular azul; em hover, fundo azul e seta branca. Reabrir pede confirmação.
-    await expect(reopen.locator('[data-symbol]')).toHaveAttribute('data-symbol', 'restart_alt');
+    await expect(reopen).toHaveAttribute('aria-pressed', 'true');
     await reopen.hover();
-    await expect(reopen.locator('[data-symbol]')).toHaveCSS('color', 'rgb(255, 255, 255)');
+    await expect(reopen.locator('[data-activity-completion]')).toHaveCSS('background-color', await themeColor(page, '--success'));
     const doneRow = reopen.locator('xpath=ancestor::li[1]');
     await reopen.click();
     await page.getByRole('dialog', { name: 'Deseja reabrir esta tarefa?', exact: true }).getByRole('button', { name: 'Reabrir', exact: true }).click();
     await expect(doneRow.locator('.activity-title-text')).toHaveCSS('animation-name', 'activity-title-reopen');
     await expect(doneRow).toBeHidden();
     await expect(completion).toBeVisible();
-    await expect(completion.locator('[data-symbol]')).toHaveAttribute('data-symbol', 'done_outline');
+    await expect(indicator).toHaveAttribute('data-activity-completion', 'OPEN');
     failCompletion = true;
     await completion.click();
     await askCompletion.getByRole('button', { name: 'Concluir', exact: true }).click();
@@ -295,10 +311,18 @@ for (const width of [390, 1366]) {
       }
     };
     await expectNoDividers(modal);
-    const more = (await modal.getByRole('button', { name: 'Mais ações', exact: true }).boundingBox())!;
-    const close = (await modal.getByRole('button', { name: 'Fechar', exact: true }).boundingBox())!;
-    expect(Math.abs(more.y + more.height / 2 - close.y - close.height / 2)).toBeLessThanOrEqual(1);
-    expect(more.x + more.width).toBeLessThanOrEqual(close.x);
+    await expect(modal.getByRole('button', { name: 'Mais ações', exact: true })).toHaveCount(0);
+    const remindButton = modal.getByRole('button', { name: 'Lembrar', exact: true });
+    const closeButton = modal.getByRole('button', { name: 'Fechar', exact: true });
+    const whatsappIcon = remindButton.locator('span[aria-hidden="true"]');
+    await expect(whatsappIcon).toHaveCSS('width', '16px');
+    await expect(whatsappIcon).toHaveCSS('height', '16px');
+    await expect(whatsappIcon).toHaveCSS('background-color', await closeButton.evaluate((button) => getComputedStyle(button).color));
+    const reminder = (await remindButton.boundingBox())!;
+    const close = (await closeButton.boundingBox())!;
+    expect(reminder.width).toBe(close.width);
+    expect(Math.abs(reminder.y + reminder.height / 2 - close.y - close.height / 2)).toBeLessThanOrEqual(1);
+    expect(reminder.x + reminder.width).toBeLessThanOrEqual(close.x);
     const chooser = page.waitForEvent('filechooser');
     await modal.getByRole('button', { name: /Arraste os documentos aqui/ }).click();
     await (await chooser).setFiles({ name: 'anexo.txt', mimeType: 'text/plain', buffer: Buffer.from('Arquivo de teste') });

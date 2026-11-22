@@ -38,8 +38,8 @@ export const taxRuleSchema = z.object({
 
 export const billingSettingsSchema = z.object({
   nextInvoiceNumber: z.coerce.number({ error: 'Obrigatório' }).int('Número inválido').min(1, 'Número inválido'),
-  serviceType: optStr,
-  notes: z.string().trim().max(2000, 'Máximo de 2000 caracteres').optional().nullable().transform((v) => (v ? v : null)),
+  serviceType: optStr.optional(),
+  notes: z.string().trim().max(2000, 'Máximo de 2000 caracteres').optional().nullable().transform((v) => (v ? v : null)).optional(),
   taxes: z.array(taxRuleSchema).max(10).default([]),
   simplesNacional: z.boolean().default(false),
 });

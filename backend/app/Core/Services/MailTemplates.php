@@ -220,12 +220,12 @@ final class MailTemplates
         return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="'.$t['subtle'].'" style="margin:20px 0;background:'.$t['subtle'].';border-radius:8px;border-collapse:separate"><tr><td style="padding:13px 20px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">'.$cells.'</table></td></tr></table>';
     }
 
-    /** Título de seção da mensagem: Outfit, como o título do destaque, em tamanho de subtítulo. */
+    /** Título de seção da mensagem em Roboto Regular de 18 px. */
     public static function mailHeading(string $text): string
     {
         $t = self::theme();
 
-        return '<h2 style="margin:28px 0 12px;font-family:'.$t['fontHeading'].';font-size:18px;line-height:26px;font-weight:600;color:'.$t['text'].'">'.self::escapeHtml($text).'</h2>';
+        return '<h2 style="margin:28px 0 12px;font-family:'.$t['fontHeading'].';font-size:18px;line-height:26px;font-weight:400;color:'.$t['text'].'">'.self::escapeHtml($text).'</h2>';
     }
 
     /**
@@ -237,7 +237,7 @@ final class MailTemplates
     public static function mailNotification(array $n): string
     {
         $t = self::theme();
-        $html = '<p style="margin:0;font-size:15px;line-height:22px;font-weight:600;color:'.$t['text'].'">'.self::escapeHtml($n['title']).'</p>';
+        $html = '<p style="margin:0;font-size:15px;line-height:22px;font-weight:400;color:'.$t['text'].'">'.self::escapeHtml($n['title']).'</p>';
         if (! empty($n['context'])) {
             $html .= '<p style="margin:4px 0 0;font-size:14px;line-height:22px;font-weight:500;color:'.$t['text'].'">'.self::escapeHtml($n['context']).'</p>';
         }
@@ -270,7 +270,7 @@ final class MailTemplates
                 $cell .= '<p style="margin:0 0 4px;font-size:13px;line-height:20px;color:'.$t['muted'].'">'.self::escapeHtml($entry['meta']).'</p>';
             }
             if (! empty($entry['title'])) {
-                $cell .= '<p style="margin:0 0 6px;font-size:15px;line-height:22px;font-weight:600;color:'.$t['text'].'">'.self::escapeHtml($entry['title']).'</p>';
+                $cell .= '<p style="margin:0 0 6px;font-size:15px;line-height:22px;font-weight:400;color:'.$t['text'].'">'.self::escapeHtml($entry['title']).'</p>';
             }
             $cell .= $entry['html'] ?? '';
             if (! empty($entry['text'])) {
@@ -367,8 +367,8 @@ final class MailTemplates
     /**
      * Template base da identidade visual: um único layout para todos os e-mails. Cada modelo troca só o ícone, os textos
      * e o botão; cabeçalho, segurança e rodapé não mudam. 600 px, HTML tabular com estilos inline (Outlook, Gmail e
-     * telas estreitas), sem fontes remotas nem rastreamento: Outfit nos títulos e Inter nos textos, com Segoe UI,
-     * Helvetica e Arial como reserva. Imagens em PNG 2x, embutidas por Content-ID.
+     * telas estreitas), sem fontes remotas nem rastreamento: Roboto nos títulos e nos textos, onde estiver instalada, e a
+     * sans-serif padrão do cliente nos demais. Imagens em PNG 2x, embutidas por Content-ID.
      *
      * 1. Cabeçalho: logo horizontal de 132 px com link para a plataforma.
      * 2. Destaque sobre Marinho: ícone do modelo, título, frase de apoio e botão principal em Céu com texto Marinho.
@@ -436,7 +436,7 @@ final class MailTemplates
 <tr><td class="email-pad" style="padding:28px 40px"><a href="{$app}" style="display:inline-block;text-decoration:none"><img src="cid:{$logoCid}" alt="Orvya" width="132" height="38" style="display:block;width:132px;height:38px;color:{$t['brand']};font-family:{$t['fontHeading']};font-size:24px;font-weight:600"></a></td></tr>
 <tr><td class="email-pad" bgcolor="{$t['highlight']}" style="padding:40px;background:{$t['highlight']};font-family:{$t['font']}">
 <img src="cid:orvya-icone-{$icon}@orvya.net" alt="" width="48" height="48" style="display:block;width:48px;height:48px;margin:0 0 16px">
-<h1 class="email-title" style="margin:0;font-family:{$t['fontHeading']};font-size:28px;line-height:34px;font-weight:600;letter-spacing:-0.28px;color:{$t['highlightText']}">{$e($title)}</h1>
+<h1 class="email-title" style="margin:0;font-family:{$t['fontHeading']};font-size:28px;line-height:34px;font-weight:400;letter-spacing:-0.28px;color:{$t['highlightText']}">{$e($title)}</h1>
 <p style="margin:16px 0 0;font-size:15px;line-height:24px;color:{$t['highlightMuted']}">{$e($info['preheader'])}</p>{$action}
 </td></tr>
 <tr><td class="email-pad" style="padding:32px 40px;color:{$t['body']};font-family:{$t['font']}">

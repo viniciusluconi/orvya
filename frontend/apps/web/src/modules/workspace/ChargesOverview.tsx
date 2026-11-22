@@ -90,23 +90,35 @@ export function ChargesOverview({ className }: { className?: string }) {
   const target = (accounts.data ?? []).filter((a) => a.isActive).sort((a, b) => Number(b.isDefault) - Number(a.isDefault))[0];
   const canCredential = perms.can('admin.access') && !perms.readOnly;
   return (
-    <section className={cn('flex min-w-0 flex-col gap-2', className)} aria-label={title} aria-busy={loading}>
+    <section className={cn('flex min-w-0 flex-col gap-3', className)} aria-label={title} aria-busy={loading}>
       <h2 className="sr-only">{title}</h2>
-      {/* Alternância e privacidade à esquerda; o período, quando existe, à direita. */}
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <div className="[&_[data-slot=tabs-list]]:h-7! [&_[data-slot=tabs-list]]:p-0.5 [&_[data-slot=tabs-trigger]]:px-2 [&_[data-slot=tabs-trigger]]:py-0 [&_[data-slot=tabs-trigger]]:text-xs">
-          <Tabs variant="default" value={view} onChange={setView} items={VIEWS} ariaLabel="Visão do card" />
+      {/*
+        Alternância e privacidade à esquerda; o período à direita. O botão de ocultar valores tem a altura das abas (28 px)
+        e, como o período, ocupa sempre o seu lugar (só fica invisível quando não se aplica): trocar de aba não move nada.
+      */}
+      <div className="flex min-h-7 flex-wrap items-center gap-x-1 gap-y-1">
+        <Tabs variant="default" value={view} onChange={setView} items={VIEWS} ariaLabel="Visão do card" />
+        <IconButton
+          label={showValues ? 'Ocultar valores em reais' : 'Mostrar valores em reais'}
+          variant="ghost"
+          size="icon-xs"
+          className={cn('size-7 text-muted-foreground', noAccount && 'invisible')}
+          aria-pressed={showValues}
+          aria-hidden={noAccount || undefined}
+          tabIndex={noAccount ? -1 : undefined}
+          onClick={() => setShowValues((visible) => !visible)}
+        >
+          <Icon name={showValues ? 'visibility' : 'visibility_off'} />
+        </IconButton>
+        <div
+          role="group"
+          aria-label="Período"
+          aria-hidden={!charges || noAccount || undefined}
+          inert={!charges || noAccount}
+          className={cn('ml-auto flex text-sm [&_[role=radiogroup]]:gap-x-3 [&_[role=radiogroup]]:gap-y-1 [&_label]:text-sm', (!charges || noAccount) && 'invisible')}
+        >
+          <RadioGroup value={period} onChange={setPeriod} options={PERIODS} />
         </div>
-        {!noAccount && (
-          <IconButton label={showValues ? 'Ocultar valores em reais' : 'Mostrar valores em reais'} variant="ghost" size="icon-sm" className="text-muted-foreground" aria-pressed={showValues} onClick={() => setShowValues((visible) => !visible)}>
-            <Icon name={showValues ? 'visibility' : 'visibility_off'} />
-          </IconButton>
-        )}
-        {charges && !noAccount && (
-          <div role="group" aria-label="Período" className="ml-auto flex text-sm [&_[role=radiogroup]]:gap-x-3 [&_[role=radiogroup]]:gap-y-1 [&_label]:text-sm">
-            <RadioGroup value={period} onChange={setPeriod} options={PERIODS} />
-          </div>
-        )}
       </div>
       {noAccount ? (
         <Banner
@@ -136,6 +148,8 @@ export function ChargesOverview({ className }: { className?: string }) {
         // Mesmos totais de Financeiro > Lançamentos, um indicador para cada.
         <KpiRow label="Totais do período">
           <Kpi
+            arrow={false}
+            helpBeside
             label="Saldo"
             help="Saldo atual das contas financeiras ativas e o previsto com os lançamentos em aberto."
             value={showValues ? formatBRL(balance) : HIDDEN_VALUE}
@@ -147,6 +161,8 @@ export function ChargesOverview({ className }: { className?: string }) {
           />
           {financialTotals(totals).map((t) => (
             <Kpi
+              arrow={false}
+              helpBeside
               key={t.label}
               label={t.label}
               help={t.help}
@@ -164,6 +180,8 @@ export function ChargesOverview({ className }: { className?: string }) {
         <KpiRow label="Situação das cobranças">
           {groups.map(({ group, count, value, net }) => (
             <Kpi
+              arrow={false}
+              helpBeside
               key={group}
               label={CHARGE_GROUP_LABEL[group]}
               help={GROUP_HELP[group]}

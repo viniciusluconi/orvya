@@ -89,7 +89,7 @@ export function NotificationItem({ alert: a, onOpen, onToggleRead, onToggleImpor
           </span>
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="flex min-w-0 items-start gap-2">
-              <span className="line-clamp-2 min-w-0 flex-1 text-sm [overflow-wrap:anywhere] text-foreground group-data-[unread]/alert:font-semibold">
+              <span className="line-clamp-2 min-w-0 flex-1 text-sm [overflow-wrap:anywhere] text-foreground font-normal">
                 {unread && <span className="sr-only">Não lida: </span>}
                 {formatAlertText(a.title)}
                 <span className="sr-only"> · {ALERT_CATEGORY_LABEL[a.category]}</span>

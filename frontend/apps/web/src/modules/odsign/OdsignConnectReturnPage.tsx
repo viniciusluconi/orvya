@@ -48,7 +48,7 @@ export default function OdsignConnectReturnPage() {
     <PublicLayout>
       {stayed ? (
         <div className="flex flex-col items-center gap-4 text-center">
-          <h1 className="m-0 font-heading text-xl font-semibold">{result === 'conectado' ? 'ODSign conectado' : 'Conexão com o ODSign'}</h1>
+          <h1 className="m-0 font-heading text-xl font-normal">{result === 'conectado' ? 'ODSign conectado' : 'Conexão com o ODSign'}</h1>
           <p className="m-0 text-sm text-muted-foreground" role="status">{MESSAGES[result] ?? MESSAGES.falhou}</p>
           <Button onClick={() => navigate(settings, { replace: true })}>Ir para as configurações do ODSign</Button>
         </div>

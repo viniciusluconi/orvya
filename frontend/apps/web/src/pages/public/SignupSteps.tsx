@@ -1,5 +1,3 @@
-import { Field, TextInput } from '@orvya/ui';
-
 /** Desafio do cadastro: com o SMS+ ligado o código vai por SMS para o celular (`channel` SMS); senão, por e-mail. */
 export type SignupChallenge = { token: string; email: string; phone?: string | null; channel?: 'EMAIL' | 'SMS'; expiresAt: string; resendAt: string };
 const STORAGE_KEY = 'orvya.signup.verification';
@@ -11,11 +9,4 @@ export function readSignupChallenge(): SignupChallenge | null {
 }
 export function saveSignupChallenge(value: SignupChallenge | null) {
   try { if (value) sessionStorage.setItem(STORAGE_KEY, JSON.stringify(value)); else sessionStorage.removeItem(STORAGE_KEY); } catch { /* A confirmação também funciona sem armazenamento local. */ }
-}
-
-/** Campo do código de seis dígitos (preenchimento automático do SMS no celular). */
-export function CodeInput({ id = 'signup-code', label = 'Código de confirmação', hint, error, value, onChange, disabled, autoFocus }: { id?: string; label?: string; hint: string; error?: string; value: string; onChange: (value: string) => void; disabled?: boolean; autoFocus?: boolean }) {
-  return <Field htmlFor={id} label={label} required hint={hint} error={error}>
-    <TextInput id={id} inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={value} disabled={disabled} autoFocus={autoFocus} className="text-center text-xl tracking-widest" onChange={(event) => onChange(event.target.value.replace(/\D/g, ''))} />
-  </Field>;
 }

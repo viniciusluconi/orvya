@@ -11,20 +11,14 @@ import { useMembers } from '@/lib/lookups';
 import { ResponsibleEditor, ScheduleButton } from './ActivityOverlay';
 import { activityPermissions } from './ActivityBulk';
 import { completeActivity, useCompletionPrompt } from './ActivityCompletion';
-import { TYPE_NOUN, activityDay, invalidateActivities, reopenConfirm, responsibleName, whenLabel, type Activity } from './api';
+import { TYPE_NOUN, invalidateActivities, reopenConfirm, rescheduleActivity, responsibleName, whenLabel, type Activity } from './api';
 import { PriorityFlag, priorityOf, priorityText } from './PriorityFlag';
 import { ResponsibleAvatar } from './ResponsibleAvatar';
 import { ActivityResult } from './ActivityResult';
+import { ActivityCompletionButton } from './ActivityCompletionButton';
 import { cn } from '@orvya/ui/lib/utils';
 
-/** Concluir e prioridade usam uma área de 28 px. */
 const control = 'size-7 rounded-full p-0';
-/**
- * Concluir: o círculo do tamanho da estrela de prioridade ao lado (ícone de 20 px), sem check dentro. No hover e no foco
- * aparece um quadrado de 24 px com cantos de 6 px e fundo cinza claro, sem borda, pouco maior que o círculo, e o círculo
- * fica verde; reabrir mostra o ícone, que fica azul (as cores do hover vêm do CSS de `.completion-action`).
- */
-const completionBox = 'size-6 rounded-sm border-transparent bg-transparent p-0 hover:bg-action-hover focus-visible:bg-action-hover dark:hover:bg-action-hover dark:focus-visible:bg-action-hover';
 const textSmBold = 'text-sm font-normal text-muted-foreground max-md:col-start-2';
 /** Esconde os participantes quando as ações aparecem por cima (ou ao lado, em telas pequenas e de toque). */
 const avatarsUnderActions = 'transition-opacity duration-200 group-hover/row:pointer-events-none group-hover/row:opacity-0 group-focus-within/row:pointer-events-none group-focus-within/row:opacity-0 max-md:hidden pointer-coarse:hidden [@media(hover:none)]:hidden';
@@ -87,8 +81,7 @@ export function ActivityList({ items, onOpen, plain, borderless }: { items: Acti
     const completion = savedCompletion && !(savedCompletion.phase === 'hidden' && a.status === 'OPEN' && a.version > savedCompletion.version) ? savedCompletion : undefined;
     if (completion?.phase === 'hidden') return null;
     const reopening = completion?.direction === 'reopen';
-    const checked = !reopening && (a.status !== 'OPEN' || !!completion);
-    const showReopen = a.status !== 'OPEN' && !reopening;
+    const displayStatus = completion ? (reopening ? 'OPEN' : 'DONE') : a.status;
     const allowed = activityPermissions(a, perms);
     const perm = { canEdit: allowed.canEdit && !completion, canComplete: allowed.canComplete && !completion };
     const isDone = a.status === 'DONE';
@@ -106,15 +99,12 @@ export function ActivityList({ items, onOpen, plain, borderless }: { items: Acti
         <div className="flex items-center gap-1 max-md:self-start">
           {isRecord ? (
             <>
-              <span className="inline-flex size-6 items-center justify-center text-muted-foreground"><Icon name="description" size="md" aria-hidden /></span>
+              <span className="inline-flex size-7 items-center justify-center text-muted-foreground"><Icon name="description" size="md" aria-hidden /></span>
               <span aria-hidden className={cn(control, 'invisible inline-flex items-center justify-center')}><PriorityFlag value={0} className="size-5" /></span>
             </>
           ) : (<>
-          <IconButton label={completionLabel} data-completion-action={showReopen ? 'reopen' : 'complete'} variant="ghost" size="icon-sm" className={cn(completionBox, 'completion-action cursor-pointer', completion && 'disabled:opacity-100')} aria-pressed={checked} disabled={!perm.canComplete || act.isPending} onClick={(event) => { void transitionActivity(a, event.currentTarget.closest('li')?.getBoundingClientRect().height ?? 56); }}>
-            {showReopen
-              ? <Icon name="restart_alt" className="size-5! self-center text-neutral-500" data-activity-completion="" />
-              : <Icon name="radio_button_unchecked" className={cn('size-5! self-center', checked ? 'text-success' : 'text-neutral-500')} data-activity-completion="" />}
-          </IconButton>
+          <ActivityCompletionButton label={completionLabel} status={displayStatus} transitioning={!!completion} disabled={!perm.canComplete || act.isPending}
+            onClick={(event) => { void transitionActivity(a, event.currentTarget.closest('li')?.getBoundingClientRect().height ?? 56); }} />
           <Dropdown
             items={PRIORITY_LEVELS.map((level) => ({
               label: priorityText(level),
@@ -132,7 +122,7 @@ export function ActivityList({ items, onOpen, plain, borderless }: { items: Acti
         <div className="flex min-w-0 items-center gap-2">
           <div className="min-w-0">
             <div className="flex min-w-0 items-baseline gap-1">
-            <a href={`?${params}`} data-slot="link" className={cn('block min-w-0 text-sm font-semibold [overflow-wrap:anywhere] text-foreground no-underline hover:text-foreground hover:no-underline md:overflow-hidden md:text-ellipsis md:whitespace-nowrap', late && 'text-destructive hover:text-destructive', isClosed && !reopening && 'text-muted-foreground line-through hover:line-through hover:text-muted-foreground')} onClick={(e) => { e.preventDefault(); onOpen(a.id); }}><span className="activity-title-text">{a.title}</span></a>
+            <a href={`?${params}`} data-slot="link" className={cn('block min-w-0 text-sm font-normal [overflow-wrap:anywhere] text-foreground no-underline hover:text-foreground hover:no-underline md:overflow-hidden md:text-ellipsis md:whitespace-nowrap', late && 'text-destructive hover:text-destructive', isClosed && !reopening && 'text-muted-foreground line-through hover:line-through hover:text-muted-foreground')} onClick={(e) => { e.preventDefault(); onOpen(a.id); }}><span className="activity-title-text">{a.title}</span></a>
               {isCanceled && !reopening && <span className="shrink-0 text-xs font-normal text-destructive">Cancelada</span>}
               {isDone && !reopening && <span className="shrink-0 text-xs font-normal text-green-700 dark:text-green-400">Concluída</span>}
             </div>
@@ -150,7 +140,7 @@ export function ActivityList({ items, onOpen, plain, borderless }: { items: Acti
               <>
                 {!isRecord && <>
                 <ResponsibleEditor compact icon id={a.responsibleId} teamId={a.responsibleTeamId} meId={me.user.id} label={responsibleName(a, name)} onChange={(patch) => act.mutate(() => api.patch(`/activities/${a.id}/quick`, patch))} />
-                <ScheduleButton compact value={activityDay(a)} onPick={(date) => act.mutate(() => api.post(`/activities/${a.id}/reschedule`, { preset: 'DATE', date }))} />
+                <ScheduleButton compact activity={a} onPick={(day, startTime) => act.mutate(() => rescheduleActivity(a.id, day, startTime))} />
                 </>}
                 <IconButton label="Editar" aria-label={`Editar ${a.title}`} variant="ghost" onClick={() => quickAdd(a.type, { editId: a.id })} size="icon-sm">
                   <Icon name="edit" />

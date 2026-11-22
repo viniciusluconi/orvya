@@ -16,10 +16,6 @@ export function OdsignConnectButton({ onClick, busy, disabled, label = 'Conectar
   );
 }
 
-/**
- * O botão com o "Não tem conta no ODSign? Criar conta" e o que será compartilhado. Sem o aplicativo configurado no
- * Super Admin, o botão fica desabilitado com o aviso.
- */
 export function OdsignConnectCta({ start, busy, available }: { start: (mode: ConnectMode) => void; busy: boolean; available: boolean }) {
   return (
     <div className="flex max-w-md flex-col items-center gap-3 text-center">
@@ -30,10 +26,6 @@ export function OdsignConnectCta({ start, busy, available }: { start: (mode: Con
           Criar conta
         </Button>
       </p>
-      <p className="m-0 text-xs text-muted-foreground">
-        Você entra na sua conta ODSign e autoriza o Orvya a ver a conta, o plano e os envelopes, a enviar envelopes e a baixar os documentos assinados em seu nome. Dá para desconectar quando quiser.
-      </p>
-      {!available && <p className="m-0 text-xs text-warning-soft-foreground">A conexão com o ODSign ainda não está disponível. Fale com o suporte do Orvya.</p>}
     </div>
   );
 }

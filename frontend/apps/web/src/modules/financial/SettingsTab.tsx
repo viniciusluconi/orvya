@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  Icon, Autocomplete, Badge, Button, DateInput, EmptyState, Field, FormRow, IconButton, Modal, MoneyInput, SecondarySidebar, Segmented, Select, Sub, Switch, TableCount, TextInput, useConfirm, useToast, type AcOption,
+  Icon, Autocomplete, Badge, Button, DateInput, EmptyState, Field, FormRow, IconButton, Modal, MoneyInput, SecondarySidebar, Segmented, Select, Sub, Switch, TableCount, TextInput, useConfirm, useToast, type AcOption, type TabItem,
 } from '@orvya/ui';
 import { ACCOUNT_KIND_LABEL, accountSchema, categorySchema, chargeEnvironmentLabel, chargeProviderLabel, costCenterSchema, formatBRL } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
@@ -16,22 +16,32 @@ import { cn } from '@orvya/ui/lib/utils';
 import { useAccounts, useCategories, useCostCenters, type Account, type Category, type CostCenter } from './api';
 
 import { AddButton } from '@/components/AddButton';
-type Section = 'categories' | 'cost-centers' | 'accounts';
+import { usePerms } from '@/lib/auth';
+import { BillingSettings } from './BillingSettings';
 
-/** Configurações do financeiro: Contas (padrão), Categorias e Centros de custo. */
+type Section = 'categories' | 'cost-centers' | 'accounts' | 'billing';
+
 export default function SettingsTab() {
   const [sp, setSp] = useSearchParams();
-  const section = (['categories', 'cost-centers', 'accounts'].includes(sp.get('section') ?? '') ? sp.get('section') : 'accounts') as Section;
+  const perms = usePerms();
+  const sections: TabItem<Section>[] = [
+    { key: 'accounts', label: 'Contas', icon: <Icon name="payments" /> },
+    { key: 'categories', label: 'Categorias', icon: <Icon name="label" /> },
+    { key: 'cost-centers', label: 'Centros de custo', icon: <Icon name="account_tree" /> },
+    { key: 'billing', label: 'Faturamento', icon: <Icon name="receipt_long" />, hidden: !perms.can('admin.access') },
+  ];
+  const section = sections.find(item => !item.hidden && item.key === sp.get('section'))?.key ?? 'accounts';
   return (
     <SecondarySidebar<Section>
       value={section}
       onChange={(v) => setSp(v === 'accounts' ? {} : { section: v }, { replace: true })}
       ariaLabel="Configurações do financeiro"
-      items={[{ key: 'accounts', label: 'Contas' }, { key: 'categories', label: 'Categorias' }, { key: 'cost-centers', label: 'Centros de custo' }]}
+      items={sections}
     >
       {section === 'categories' && <Categories />}
       {section === 'cost-centers' && <CostCenters />}
       {section === 'accounts' && <Accounts />}
+      {section === 'billing' && <BillingSettings readOnly={perms.readOnly} />}
     </SecondarySidebar>
   );
 }

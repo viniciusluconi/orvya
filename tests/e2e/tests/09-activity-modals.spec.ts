@@ -104,7 +104,7 @@ for (const width of [1366, 768, 390]) {
   });
 }
 
-test('ações da atividade ficam no rodapé e edição usa rodapé com Cancelar e ação principal', async ({ page }, info) => {
+test('lembrete fica no cabeçalho e as ações de edição e conclusão ficam no rodapé', async ({ page }, info) => {
   await login(page);
   const list = await (await page.request.get('/api/v1/activities?types=TASK&limit=1')).json();
   const id = list.items[0].id as string;
@@ -120,17 +120,19 @@ test('ações da atividade ficam no rodapé e edição usa rodapé com Cancelar 
   const toolbar = dialog.getByRole('toolbar', { name: 'Ações da atividade' });
   await expect(toolbar).toBeVisible();
   await expect(toolbar).toHaveCSS('position', 'static');
-  // Padrão shadcn: as ações ficam no rodapé fixo do diálogo, com a principal (Concluir) por último.
+  // O rodapé fixo termina com a ação principal de conclusão.
   await expect(toolbar.locator('xpath=..')).toHaveAttribute('data-slot', 'dialog-footer');
   await expect(toolbar.getByRole('button').last()).toHaveText('Concluir');
   await expect(dialog.getByRole('button', { name: 'Concluir atividade', exact: true })).toHaveCount(0);
-  for (const name of ['Concluir', 'Lembrar', 'Editar', 'Excluir']) await expect(toolbar.getByRole('button', { name, exact: true })).toBeVisible();
+  for (const name of ['Concluir', 'Editar', 'Excluir', 'Cancelar tarefa']) await expect(toolbar.getByRole('button', { name, exact: true })).toBeVisible();
+  const reminder = dialog.locator('[data-slot="modal-header-actions"]').getByRole('button', { name: 'Lembrar', exact: true });
+  await expect(reminder).toBeVisible();
   await page.evaluate(() => {
     (window as any).__reminderUrls = [];
     window.open = (url) => { (window as any).__reminderUrls.push(String(url)); return null; };
   });
   for (const [name, protocol] of [['WhatsApp Web', 'https:'], ['WhatsApp App (Windows)', 'whatsapp:']]) {
-    await toolbar.getByRole('button', { name: 'Lembrar', exact: true }).click();
+    await reminder.click();
     await expect(page.getByRole('menuitem', { name: 'WhatsApp Web', exact: true })).toBeVisible();
     await expect(page.getByRole('menuitem', { name: 'WhatsApp App (Windows)', exact: true })).toBeVisible();
     await page.getByRole('menuitem', { name, exact: true }).click();

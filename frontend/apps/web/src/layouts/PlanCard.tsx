@@ -84,7 +84,7 @@ export function PlanCard({ tone, title, detail, action }: PlanNotice) {
         <p className={cn('flex gap-2 text-sm', style.text)}>
           <Icon name="warning" size="md" className={style.icon} />
           <span className="grid min-w-0 text-balance">
-            <span className="font-semibold">{title}</span>
+            <span className="font-normal">{title}</span>
             {detail && <> <span>{detail}</span></>}
           </span>
         </p>

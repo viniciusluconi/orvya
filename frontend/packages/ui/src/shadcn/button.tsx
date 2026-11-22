@@ -3,9 +3,9 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 import { Slot } from "radix-ui"
 
-// Botões da identidade Orvya, sem tamanho "default": o compacto (sm) é o padrão, com 36 px de altura, 10 px de padding
-// lateral e 6 px de raio nos quatro cantos (--radius-control-*); xs com 31 px e 7 px, lg com 40 px. Só ícone: icon-sm
-// (36 px) é o padrão. Ícones pela escala --icon-*: 18 px junto do texto de 14 px (16 px no xs, de texto 12 px) e, nos
+// Botões da identidade Orvya, sem tamanho "default": o compacto (sm) é o padrão, com 38 px de altura, 14 px de padding
+// lateral e 6 px de raio nos quatro cantos (--radius-control-*); xs com 31 px e 10 px, lg com 40 px e 16 px. Só ícone: icon-sm
+// (38 px) é o padrão. Ícones pela escala --icon-*: 18 px junto do texto de 14 px (16 px no xs, de texto 12 px) e, nos
 // botões só de ícone, 20 px no icon-sm, 18 px no icon-xs e 24 px no icon-lg (≈55–60% do botão).
 // Ações principais em Azul Profundo com texto branco (5,8:1).
 
@@ -21,25 +21,36 @@ const buttonVariants = cva(
           "border-filter-border bg-filter text-foreground hover:bg-filter-hover hover:text-foreground aria-expanded:bg-filter-hover aria-expanded:text-foreground",
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--ink-neutral)_5%)] aria-expanded:bg-secondary aria-expanded:text-secondary-foreground",
-        ghost:
-          "hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50",
+        ghost: "",
         destructive:
           "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
         link: "text-primary-text hover:text-primary-text-hover",
       },
       size: {
-        xs: "h-7.75 gap-1 rounded-control-sm px-1.75 text-xs [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4",
-        sm: "h-9 gap-1 px-2.5 text-sm [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4.5",
-        lg: "h-10 gap-1 px-2.5 text-sm has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4.5",
+        xs: "h-7.75 gap-1 rounded-control-sm px-2.5 text-xs [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4",
+        sm: "h-9.5 gap-1 px-3.5 text-sm [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4.5",
+        lg: "h-10 gap-1 px-4 text-sm has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4.5",
         // Ação em texto, na linha do conteúdo (ao lado do rótulo de um campo, numa frase, num cartão): sem a altura dos
         // controles nem o respiro lateral, quebrando linha como o texto em volta. Use com a variante `link`.
         inline: "h-auto gap-1 rounded-sm p-0 text-left whitespace-normal [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4.5",
         // Botões só com ícone: o glifo acompanha o botão (≈55–60%), mesmo quando o ícone traz size próprio.
         "icon-xs": "size-7.75 rounded-control-sm [&_:is(svg,[data-symbol])]:size-4.5",
-        "icon-sm": "size-9 [&_:is(svg,[data-symbol])]:size-5",
+        "icon-sm": "size-9.5 [&_:is(svg,[data-symbol])]:size-5",
         "icon-lg": "size-10 [&_:is(svg,[data-symbol])]:size-6",
       },
     },
+    compoundVariants: [
+      {
+        variant: "ghost",
+        size: ["xs", "sm", "lg", "inline"],
+        className: "text-primary-text underline-offset-4 hover:underline",
+      },
+      {
+        variant: "ghost",
+        size: ["icon-xs", "icon-sm", "icon-lg"],
+        className: "hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50",
+      },
+    ],
     defaultVariants: {
       variant: "default",
       size: "sm",

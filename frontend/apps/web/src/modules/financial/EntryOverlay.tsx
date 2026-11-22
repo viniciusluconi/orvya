@@ -108,7 +108,7 @@ export function EntryViewModal({ id, onClose, readOnly = false }: { id: string; 
         <div className="flex min-w-0 flex-col gap-4 px-4 py-5 md:px-5">
           {entry.isTransfer && <Banner tone="gray">Transferências são sempre realizadas. Para alterar a transferência, exclua-a e crie outra.</Banner>}
           {entry.billId && <Banner tone="gray">Lançamento gerado por uma fatura. A baixa segue as regras da fatura vinculada.</Banner>}
-          <h2 className="m-0 text-sm font-semibold">Anexos do lançamento</h2>
+          <h2 className="m-0 text-sm font-normal">Anexos do lançamento</h2>
           <EntryAttachments entryId={id} canEdit={!readOnly} disabled={settle.isPending || reopen.isPending || remove.isPending} onPendingChange={setAttachmentsPending} />
         </div>
       </>}

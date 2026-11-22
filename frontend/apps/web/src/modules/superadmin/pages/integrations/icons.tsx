@@ -1,4 +1,4 @@
-// Ícones das integrações, a partir do catálogo semântico do design system (Font Awesome Free).
+// Ícones das integrações, a partir do catálogo semântico do design system (SVG, sem fonte de ícones).
 export {
   Banknote as BanknoteIcon,
   ChartColumn as ChartColumnIcon,

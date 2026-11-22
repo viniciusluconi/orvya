@@ -2,6 +2,8 @@ import { createContext, useContext, useEffect, useState, type ComponentProps } f
 import { ptBR } from 'react-day-picker/locale';
 import { Calendar, CalendarDayButton } from '@orvya/ui/shadcn/calendar';
 import { Badge } from '@orvya/ui/shadcn/badge';
+import { Button } from '@orvya/ui/shadcn/button';
+import { Input } from '@orvya/ui/shadcn/input';
 import { cn } from '@orvya/ui/lib/utils';
 import { Counter } from './Chips';
 
@@ -48,7 +50,7 @@ function DayButton({ children, className, ...props }: ComponentProps<typeof Cale
       aria-current={modifiers.today ? 'date' : undefined}
     >
       {children}
-      {count > 0 && <Counter value={count} red className="absolute -top-1 -right-1 z-10 h-3.5 min-w-3.5 px-0.5 text-[10px] pointer-events-none" />}
+      {count > 0 && <Counter value={count} red className={cn('pointer-events-none absolute -top-1 -right-1 z-10 h-3.5 min-w-3.5 px-0.5 py-0 leading-none text-[9px]!', modifiers.selected && 'bg-background')} />}
     </CalendarDayButton>
   );
 }
@@ -61,7 +63,7 @@ function CaptionLabel({ children, ...props }: ComponentProps<'span'>) {
       {children}
       {showMonthCount && total > 0 && (
         <>
-          <Counter value={total} red className="h-3.5 min-w-3.5 px-0.5 text-[10px]" />
+          <Counter value={total} red />
           <span className="sr-only">{total === 1 ? 'compromisso' : 'compromissos'} no mês</span>
         </>
       )}
@@ -138,7 +140,7 @@ export function MiniCalendar({
       {shortcuts && (
         <div className="flex flex-wrap gap-1 border-t border-border px-2 py-2">
           {shortcuts.filter((sc) => sc.iso).map((sc) => (
-            <Badge key={sc.label} asChild variant="secondary" className="h-5 cursor-pointer px-2 text-[11px] hover:bg-secondary/80">
+            <Badge key={sc.label} asChild variant="secondary" className="min-h-5 cursor-pointer">
               <button type="button" onClick={() => sc.iso && onSelect(sc.iso)}>{sc.label}</button>
             </Badge>
           ))}
@@ -148,13 +150,52 @@ export function MiniCalendar({
   );
 }
 
+export interface CalendarTimeField {
+  label: string;
+  value: string;
+  required?: boolean;
+}
+
+const validClock = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** Mantém a data e os horários em edição até a confirmação no próprio calendário. */
+export function DateTimeCalendar({ value, shortcuts, timeFields, onApply }: {
+  value: string | null;
+  shortcuts?: ComponentProps<typeof MiniCalendar>['shortcuts'];
+  timeFields: CalendarTimeField[];
+  onApply: (day: string, times: string[]) => void;
+}) {
+  const [day, setDay] = useState(value);
+  const [times, setTimes] = useState(() => timeFields.map(({ value }) => validClock.test(value) ? value : ''));
+  const canApply = !!day && timeFields.every((field, index) => !field.required || !!times[index]);
+  return (
+    <div className="w-fit max-w-full">
+      <MiniCalendar value={day} onSelect={setDay} shortcuts={shortcuts} />
+      <div className="grid gap-3 border-t border-border p-3">
+        <div className="flex gap-2">
+          {timeFields.map((field, index) => (
+            <label key={field.label} className="grid min-w-0 flex-1 gap-1 text-sm">
+              {field.label}
+              <Input type="time" required={field.required} value={times[index]} onChange={(event) => {
+                const next = event.currentTarget.value;
+                setTimes(current => current.map((time, i) => i === index ? next : time));
+              }} />
+            </label>
+          ))}
+        </div>
+        <Button type="button" size="xs" className="justify-self-end" disabled={!canApply} onClick={() => day && onApply(day, times)}>Aplicar</Button>
+      </div>
+    </div>
+  );
+}
+
 export const addDaysIso = (iso: string, n: number) => {
   const d = new Date(`${iso}T12:00:00`);
   d.setDate(d.getDate() + n);
   return isoOf(d);
 };
-export const nextWeekdayIso = (weekday: number) => {
-  const d = new Date();
+export const nextWeekdayIso = (weekday: number, from?: string) => {
+  const d = from ? dateOf(from) : new Date();
   d.setDate(d.getDate() + ((7 + weekday - d.getDay()) % 7 || 7));
   return isoOf(d);
 };

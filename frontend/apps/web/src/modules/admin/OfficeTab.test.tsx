@@ -12,7 +12,7 @@ afterEach(() => { cleanup(); clients.splice(0).forEach((client) => client.clear(
 
 function open(logo?: boolean) {
   const office = { id: 't1', name: 'Silva Advogados', document: null, oabNumber: null, ccm: null, email: null, phone: null, website: null, address: null, practiceAreas: [], ...(logo === undefined ? {} : { hasLogo: logo }) };
-  vi.spyOn(api, 'get').mockImplementation(async (path) => (path === '/office' ? office : { nextInvoiceNumber: 1, serviceType: null, notes: null, taxes: [], simplesNacional: false }) as never);
+  vi.spyOn(api, 'get').mockResolvedValue(office);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
   render(<QueryClientProvider client={client}><MemoryRouter><FeedbackProvider><OfficeTab /></FeedbackProvider></MemoryRouter></QueryClientProvider>);
@@ -22,6 +22,8 @@ it('com a API anterior (sem hasLogo), o cartão do logotipo não aparece', async
   open();
   await screen.findByText('Silva Advogados');
   expect(screen.queryByRole('heading', { name: 'Logotipo' })).toBeNull();
+  expect(screen.queryByText('Dados do faturamento')).toBeNull();
+  expect(api.get).not.toHaveBeenCalledWith('/office/billing-settings', undefined, expect.anything());
 });
 
 it('envia o logotipo e mostra o motivo quando o servidor recusa a imagem', async () => {

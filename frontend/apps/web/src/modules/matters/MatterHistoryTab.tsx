@@ -178,7 +178,7 @@ function MovementText({
   return (
     <>
       {parsed.title && (
-        <p className="m-0 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm font-semibold">
+        <p className="m-0 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm font-normal">
           {kind && <Badge tone={kind.tone}>{kind.label}</Badge>}
           <span className="min-w-0">
             <Highlight text={parsed.title} term={term} />

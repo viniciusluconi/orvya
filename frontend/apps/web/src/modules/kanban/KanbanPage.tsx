@@ -61,7 +61,6 @@ import { AddActionButton } from '@/components/AddButton';
 const toolbarButton = 'size-[var(--size-icon-button)] p-0';
 /** Linha de informação do cartão (processo/consulta). */
 /** Situação no topo do cartão: pílula compacta em negrito, com a cor de cada situação. */
-const cardStatus = 'h-5 rounded-full px-2.5 font-normal';
 const cardMatter = 'flex w-full min-w-0 items-start gap-2 text-xs leading-4 text-muted-foreground [&>[data-symbol]]:mt-0 [&>span]:min-w-0 [&>span]:[overflow-wrap:anywhere]';
 
 const MONTHS = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
@@ -414,14 +413,14 @@ function Card({ a, name, meId, overlay }: { a: Activity; name: (id: string) => s
       <div data-crm-card-body className="flex flex-col items-start gap-1.5 px-4 pt-3 pb-3">
         {/* Situação só quando houver (atrasada, concluída ou cancelada). */}
         {(a.overdue || a.status !== 'OPEN') && <div className="flex flex-wrap items-center gap-2">
-          {a.overdue && <Badge tone="danger" className={cardStatus}>Atrasada</Badge>}
-          {a.status === 'DONE' && <Badge tone="success" className={cardStatus}>Concluída</Badge>}
-          {a.status === 'CANCELED' && <Badge tone="neutral" className={cardStatus}>Cancelada</Badge>}
+          {a.overdue && <Badge tone="danger">Atrasada</Badge>}
+          {a.status === 'DONE' && <Badge tone="success">Concluída</Badge>}
+          {a.status === 'CANCELED' && <Badge tone="neutral">Cancelada</Badge>}
         </div>}
         {/* Checkbox na primeira linha do título; as linhas seguintes do título alinham com o texto. */}
         <div className="mb-1 flex w-full min-w-0 items-start gap-2">
           {selection && !overlay && <Checkbox className="mt-0.5 [&_[role=checkbox]]:text-foreground" aria-label={`Selecionar ${a.title}`} checked={selection.isSelected(a.id)} onCheckedChange={checked => selection.toggle(a.id, checked === true)} />}
-          <ShadButton variant="link" data-card-title className={cn("h-auto min-w-0 flex-1 shrink justify-start px-0 py-0 text-left text-sm leading-[1.4] font-semibold whitespace-normal text-foreground no-underline [overflow-wrap:anywhere] hover:text-primary-text hover:no-underline", a.overdue && "text-destructive hover:text-destructive", done && "line-through")} onClick={open}>{a.title}</ShadButton>
+          <ShadButton variant="link" data-card-title className={cn("h-auto min-w-0 flex-1 shrink justify-start px-0 py-0 text-left text-sm leading-[1.4] font-normal whitespace-normal text-foreground no-underline [overflow-wrap:anywhere] hover:text-primary-text hover:no-underline", a.overdue && "text-destructive hover:text-destructive", done && "line-through")} onClick={open}>{a.title}</ShadButton>
         </div>
         {a.matter && <div className={cn(cardMatter, a.overdue && 'text-destructive')}><Icon name="group" size="xs" aria-label="Partes" /><span>{a.matter.title}</span></div>}
         {a.matter?.cnjNumber && <div className={cn(cardMatter, 'tabular-nums', a.overdue && 'text-destructive')}><Icon name="folder_open" size="xs" aria-label="Número do processo" /><span>{formatCnj(a.matter.cnjNumber)}</span></div>}

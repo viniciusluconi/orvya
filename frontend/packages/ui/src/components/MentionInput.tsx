@@ -140,8 +140,8 @@ export function MentionInput({ value, onChange, options, disabled, loading, fail
         data-slot="mention-input-control"
         data-disabled={disabled || undefined}
         className={cn(
-          // Uma linha de 36 px, como os demais campos; quando o texto cresce, o botão acompanha a última linha.
-          "h-auto min-h-9 min-w-0 items-end data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50",
+          // Uma linha de 38 px, como os demais campos; quando o texto cresce, o botão acompanha a última linha.
+          "h-auto min-h-9.5 min-w-0 items-end data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50",
           // O foco aparece no contorno do grupo, como nos demais campos, e não como borda na linha de digitação.
           "[&_.tiptap]:outline-none has-[.tiptap:focus-visible]:ring-2 has-[.tiptap:focus-visible]:ring-ring/30",
           // Linhas de 20 px com 7 px acima e abaixo; com mais de seis linhas (134 px) o texto rola.

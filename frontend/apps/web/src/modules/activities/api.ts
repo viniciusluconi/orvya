@@ -2,7 +2,7 @@ import { crmBoardName } from '@/lib/crm';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { ActivityStatus, ActivityType } from '@orvya/shared';
 import { api } from '@/lib/api';
-import { date, splitDateTime, time } from '@/lib/format';
+import { combineDateTime, date, splitDateTime, time } from '@/lib/format';
 
 // Tipos e utilitários compartilhados pelos módulos de atividades (Área de trabalho, agenda, kanban, overlay).
 export interface Activity {
@@ -174,23 +174,30 @@ export function useBoards(enabled = true) {
   return useQuery({ queryKey: ['kanban-boards'], queryFn: async () => (await api.get<KanbanBoard[]>('/kanban/boards')).map((board) => ({ ...board, name: crmBoardName(board) })), staleTime: 60_000, enabled });
 }
 
-/** Dia civil de uma atividade no fuso do usuário: `dueDate` ou o dia local de `startAt` (não o dia UTC). */
-export function activityDay(a: Pick<Activity, 'dueDate' | 'startAt'>): string | null {
-  return a.dueDate ?? (splitDateTime(a.startAt).date || null);
+export function hasScheduledTime(a: Pick<Activity, 'type' | 'allDay'>) {
+  return (a.type === 'EVENT' || a.type === 'HEARING') && !a.allDay;
+}
+
+export function activitySchedule(a: Pick<Activity, 'type' | 'allDay' | 'dueDate' | 'startAt'>): { day: string | null; startTime?: string } {
+  const start = splitDateTime(a.startAt);
+  if (hasScheduledTime(a)) return { day: start.date || a.dueDate, startTime: start.time };
+  return { day: a.dueDate ?? (start.date || null) };
+}
+
+export function rescheduleActivity(id: string, day: string, startTime?: string) {
+  if (startTime !== undefined) {
+    return api.patch<ActivityDetail>(`/activities/${id}/quick`, { startAt: combineDateTime(day, startTime) });
+  }
+  return api.post<ActivityDetail>(`/activities/${id}/reschedule`, { preset: 'DATE', date: day });
 }
 
 /** Data/hora de exibição de uma atividade (dd/mm/aaaa [HH:mm]). */
 export function whenLabel(a: Pick<Activity, 'type' | 'startAt' | 'endAt' | 'dueDate' | 'allDay'>): string {
-  // Horários no fuso efetivo do usuário (preferência do perfil), o mesmo usado ao salvar com combineDateTime.
-  const t = time;
   // Registro: data (e hora, se informada) do fato registrado, guardada em `startAt`.
   if (a.type === 'RECORD' && a.startAt) {
     const day = date(splitDateTime(a.startAt).date);
-    return a.allDay ? day : `${day} ${t(a.startAt)}`;
+    return a.allDay ? day : `${day} ${time(a.startAt)}`;
   }
-  const d = a.dueDate ? `${a.dueDate.slice(8, 10)}/${a.dueDate.slice(5, 7)}/${a.dueDate.slice(0, 4)}` : '';
-  if ((a.type === 'EVENT' || a.type === 'HEARING') && a.startAt && !a.allDay) {
-    return `${d} ${t(a.startAt)}${a.endAt ? ` – ${t(a.endAt)}` : ''}`;
-  }
-  return d;
+  const { day, startTime } = activitySchedule(a);
+  return startTime ? `${date(day)} ${startTime}${a.endAt ? ` – ${time(a.endAt)}` : ''}` : date(day);
 }

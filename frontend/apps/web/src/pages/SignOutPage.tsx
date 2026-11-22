@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Spinner } from '@orvya/ui';
 import { useSignOut } from '@/lib/auth';
 import { safeReturnUrl } from '@/lib/siteLinks';
+import { PublicLayout } from '@/layouts/PublicLayout';
 
 let leaving = false;
 
@@ -23,5 +24,5 @@ export default function SignOutPage() {
       window.location.replace(target);
     })();
   }, [signOut, target]);
-  return <Spinner label="Saindo do Orvya…" className="min-h-svh" />;
+  return <PublicLayout><Spinner label="Saindo do Orvya…" /></PublicLayout>;
 }

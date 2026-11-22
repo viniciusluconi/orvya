@@ -56,7 +56,7 @@ export default function AccessTab() {
   const sub = params.get('section') === 'clients' ? 'clients' : 'users';
   const setSub = (value: 'users' | 'clients') => setParams((previous) => { const next = new URLSearchParams(previous); if (value === 'clients') next.set('section', value); else next.delete('section'); return next; }, { replace: true });
   return (
-    <SecondarySidebar value={sub} onChange={setSub} items={[{ key: 'users', label: 'Usuários' }, { key: 'clients', label: 'Clientes' }]} ariaLabel="Tipo de acesso">
+    <SecondarySidebar value={sub} onChange={setSub} items={[{ key: 'users', label: 'Usuários', icon: <Icon name="group" /> }, { key: 'clients', label: 'Clientes', icon: <Icon name="contacts" /> }]} ariaLabel="Tipo de acesso">
       {sub === 'users' ? <UsersPane /> : <ClientsPane />}
     </SecondarySidebar>
   );

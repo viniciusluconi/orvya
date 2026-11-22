@@ -23,7 +23,10 @@ it.each([['OPEN', 'Concluir tarefa'], ['DONE', 'Marcar como não concluída'], [
   const activity = { id: 'synthetic-activity', type: 'TASK', title: 'Atividade sintética', status, priority: 0, participantIds: [], responsibleId: 'synthetic-user', createdById: 'synthetic-user', matter: null, dueDate: null, startAt: null, endAt: null, permissions: { canEdit: true, canDelete: false, canComplete: true } } as unknown as Activity;
   const view = render(<QueryClientProvider client={client}><MemoryRouter><FeedbackProvider><ActivityBulkScope items={[activity]}><ActivityList items={[activity]} onOpen={vi.fn()} /></ActivityBulkScope></FeedbackProvider></MemoryRouter></QueryClientProvider>);
   expect(screen.queryByRole('checkbox')).toBeNull();
-  act(() => screen.getByRole('button', { name: completionLabel }).focus());
+  const completion = screen.getByRole('button', { name: completionLabel });
+  expect(completion.getAttribute('aria-pressed')).toBe(String(status === 'DONE'));
+  expect(completion.querySelector('[data-activity-completion]')?.getAttribute('data-activity-completion')).toBe(status);
+  act(() => completion.focus());
   expect((await screen.findByRole('tooltip')).textContent).toBe(completionLabel);
   const priority = screen.getByRole('button', { name: 'Sem prioridade. Alterar prioridade' });
   act(() => priority.focus());
@@ -42,7 +45,7 @@ it('identifica a atividade cancelada e reabre pelo mesmo fluxo das concluídas',
   const view = render(<QueryClientProvider client={client}><MemoryRouter><FeedbackProvider><ActivityBulkScope items={[activity]}><ActivityList items={[activity]} onOpen={vi.fn()} /></ActivityBulkScope></FeedbackProvider></MemoryRouter></QueryClientProvider>);
   expect(screen.getByText('Cancelada')).toBeTruthy();
   const reopen = screen.getByRole('button', { name: 'Reabrir tarefa' });
-  expect(reopen.querySelector('[data-symbol="restart_alt"]')).toBeTruthy();
+  expect(reopen.querySelector('[data-activity-completion="CANCELED"]')?.classList.contains('bg-destructive')).toBe(true);
   fireEvent.click(reopen);
   expect(post).not.toHaveBeenCalled();
   fireEvent.click(await screen.findByRole('button', { name: 'Reabrir' }));

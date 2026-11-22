@@ -522,7 +522,7 @@ export default function MatterFormPage({
             onChange={(o) => onRole(i, o)}
           />
         </Field>
-        <div className="flex h-9 items-center">
+        <div className="flex h-9.5 items-center">
           <Checkbox
             label="Cliente"
             aria-label={`Parte ${where} é cliente`}
@@ -538,7 +538,7 @@ export default function MatterFormPage({
             <Icon name="delete" />
           </IconButton>
         ) : (
-          <span className="size-9" aria-hidden />
+          <span className="size-9.5" aria-hidden />
         )}
       </div>
     );
@@ -548,7 +548,7 @@ export default function MatterFormPage({
     const rows = byPole(pole);
     return (
       <section key={pole} aria-label={POLE_LABEL[pole]} className="flex min-w-0 flex-col gap-2">
-        <h3 className="m-0 text-sm font-medium text-foreground">{POLE_LABEL[pole]}</h3>
+        <h3 className="m-0 text-sm font-normal text-foreground">{POLE_LABEL[pole]}</h3>
         {rows.map((x, n) => renderParty(x, n + 1, pole === 'THIRD' || rows.length > 1))}
         {pole !== 'THIRD' && (
           <div>
@@ -835,7 +835,7 @@ export default function MatterFormPage({
           ) : (
             // Cadastro completo: os dados do processo em cima e as partes embaixo, antes dos botões.
             <FormStack className="gap-8">
-              <FormSection title="Dados do processo" icon="folder">
+              <FormSection title="Dados do processo">
                 <div className={cn(ROW, ROWS.identification)}>
                   {typeField}
                   {cnjField}
@@ -865,7 +865,7 @@ export default function MatterFormPage({
                   {visibilityField}
                 </div>
               </FormSection>
-              <FormSection title="Partes" icon="group" required>
+              <FormSection title="Partes" required>
                 <Field error={fieldError(errors, 'parties')}>{poles(false)}</Field>
               </FormSection>
             </FormStack>

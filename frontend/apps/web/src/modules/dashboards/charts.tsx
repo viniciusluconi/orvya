@@ -96,7 +96,7 @@ export function ChartCard({
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <div className="flex items-center gap-0.5">
-              <h2 className="m-0 font-heading text-base font-semibold">{title}</h2>
+              <h2 className="m-0 font-heading text-base font-normal">{title}</h2>
               <IconButton label="Saiba mais sobre este gráfico" size="icon-xs" aria-expanded={showHelp} onClick={() => setShowHelp((v) => !v)}>
                 <Icon name="info" />
               </IconButton>

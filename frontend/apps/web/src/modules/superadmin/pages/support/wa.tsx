@@ -55,7 +55,7 @@ export function WaPreview({ preview, auth = false, sender, compact = false }: { 
       <div className="max-w-[340px]">
         <div className="rounded-md rounded-tl-none bg-chat-incoming px-3 pt-2 pb-1.5 shadow-sm">
           {preview.media && <p className="m-0 mb-2 flex items-center gap-2 rounded-sm bg-muted px-3 py-6 text-sm text-muted-foreground"><Icon name="description" aria-hidden />Cabeçalho com {preview.media === 'image' ? 'imagem' : preview.media === 'video' ? 'vídeo' : 'documento'}</p>}
-          {preview.header && <p className="m-0 mb-1 text-sm font-semibold break-words">{preview.header}</p>}
+          {preview.header && <p className="m-0 mb-1 text-sm font-normal break-words">{preview.header}</p>}
           {preview.body ? <p className="m-0 text-sm leading-5 break-words text-foreground"><WaText text={preview.body} /></p> : <p className="m-0 text-sm text-muted-foreground italic">Escreva o texto da mensagem…</p>}
           {preview.footer && <p className="m-0 mt-1 text-xs text-muted-foreground">{preview.footer}</p>}
           <p className="m-0 mt-0.5 flex items-center justify-end gap-1 text-[11px] text-muted-foreground">10:24<Icon name="done_all" size="xs" className="text-primary" aria-hidden /></p>

@@ -28,7 +28,7 @@ export default function CommentsPanel({ anchor, onClose }: { anchor: RefObject<H
     <Popover anchor={anchor} open onClose={onClose} align="end" role="dialog" label="Comentários recentes" className="overflow-hidden">
       <div className="flex max-h-[min(70vh,var(--radix-popover-content-available-height))] w-[380px] max-w-[calc(100vw-16px)] flex-col">
         <div className="flex shrink-0 items-center justify-between border-b border-input px-4 py-3">
-          <h2 className="m-0 font-heading text-base font-semibold">Comentários</h2>
+          <h2 className="m-0 font-heading text-base font-normal">Comentários</h2>
         </div>
         <div className="min-h-0 overflow-y-auto overscroll-contain">
           {q.isError && <ErrorCard error={q.error} onRetry={() => q.refetch()} />}

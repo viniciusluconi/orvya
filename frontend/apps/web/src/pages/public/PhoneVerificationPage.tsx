@@ -1,11 +1,10 @@
 import { useRef, useState } from 'react';
 import { mobilePhoneSchema, type PhoneChallenge } from '@orvya/shared';
-import { Button, Field, MaskedInput, masks, useToast } from '@orvya/ui';
+import { Button, CodeInput, Field, MaskedInput, masks, useToast } from '@orvya/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useMe, useRefreshMe, useSignOut } from '@/lib/auth';
 import { publicStyles as s, PublicLayout } from '@/layouts/PublicLayout';
 import { useCodeTimer } from '@/lib/useCodeTimer';
-import { CodeInput } from './SignupSteps';
 
 /**
  * Confirmação obrigatória do celular (SMS+ ligado): a área autenticada mostra esta tela no lugar de qualquer outra

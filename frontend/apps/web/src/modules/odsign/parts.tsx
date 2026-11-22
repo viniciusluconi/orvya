@@ -44,7 +44,7 @@ export function StatusCell({ e }: { e: Pick<EnvelopeItem, 'status' | 'statusLabe
   }
   const label = e.statusLabel || STATUS_LABEL[e.status] || e.status;
   return (
-    <Badge tone={STATUS_TONE[e.status] ?? 'neutral'} className="pl-1.5">
+    <Badge tone={STATUS_TONE[e.status] ?? 'neutral'}>
       <Icon name={STATUS_ICON[e.status] ?? 'info'} filled aria-hidden />
       {label}
     </Badge>

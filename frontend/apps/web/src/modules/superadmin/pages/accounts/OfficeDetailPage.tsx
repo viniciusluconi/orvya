@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { BackLink, Badge, Banner, Button, EntityIcon, PageHeader, RowMenu, Skeleton, Tabs } from '@orvya/ui';
-import { Building2Icon, LogIn, Pencil } from '@orvya/ui/icons';
+import { BackLink, Badge, Banner, Button, PageHeader, RowMenu, Skeleton, Tabs } from '@orvya/ui';
+import { LogIn, Pencil } from '@orvya/ui/icons';
 import { formatCpfCnpj, SUSPEND_REASON_LABEL } from '@orvya/shared';
 import { date, dateTime } from '@/lib/format';
 import { api } from '@/lib/api';
@@ -87,7 +87,7 @@ export default function OfficeDetailPage() {
       {unavailable && <div className="mb-4"><Banner tone="warning">{unavailable}</Banner></div>}
       <PageHeader
         back={<BackLink to={accountsPath('offices')} label="Contas e usuários" />}
-        media={<EntityIcon size="lg" active={!deleted}><Building2Icon /></EntityIcon>}
+        summary
         title={t.name}
         badges={<>
           <TenantStatusBadge t={t} />

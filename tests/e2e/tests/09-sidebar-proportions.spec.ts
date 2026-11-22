@@ -108,6 +108,17 @@ for (const kind of ['office', 'admin'] as const) {
       const first = nav.locator('[data-slot="sidebar-menu-button"]').first();
       await expect(first).toHaveCSS('height', '40px');
       await expect(first).toHaveCSS('font-size', '14px');
+      const current = nav.locator('[data-slot="sidebar-menu-button"][aria-current="page"]');
+      const normal = nav.locator('[data-slot="sidebar-menu-button"]:not([aria-current="page"])').first();
+      await expect(current).toHaveCount(1);
+      const normalStyle = await normal.evaluate((link) => {
+        const { backgroundColor, color } = getComputedStyle(link);
+        return { backgroundColor, color };
+      });
+      await expect(current).toHaveCSS('background-color', normalStyle.backgroundColor);
+      await expect(current).toHaveCSS('color', normalStyle.color);
+      await expect(normal).toHaveCSS('font-weight', '400');
+      await expect(current).toHaveCSS('font-weight', '500');
       const measures = await nav.evaluate((element) => {
         const links = [...element.querySelectorAll<HTMLElement>('[data-slot="sidebar-menu-button"]')];
         const first = links[0];

@@ -212,26 +212,25 @@ function DataTab({ c }: { c: Contact }) {
     ['Certidão reservista', join(d.reservist?.number, d.reservist?.kind, d.reservist?.category)],
     ['Passaporte', join(d.passport?.number, d.passport?.type, d.passport?.issuer, d.passport?.authority, d.passport?.expiresAt ? `vence em ${date(d.passport.expiresAt)}` : null)],
   ];
-  // As mesmas seções do formulário (`FormSection`), com título e ícone sobre a divisória.
   return (
     <div className="flex flex-col gap-6">
-      <FormSection title="Identificação" icon="badge">
+      <FormSection title="Identificação">
         <DescriptionList items={identity} />
       </FormSection>
-      <FormSection title="Contato" icon="call">
+      <FormSection title="Contato">
         <DescriptionList items={contactItems} />
       </FormSection>
       {pf && (
-        <FormSection title="Dados complementares" icon="person">
+        <FormSection title="Dados complementares">
           <DescriptionList items={additional} />
         </FormSection>
       )}
       {pf && (
-        <FormSection title="Outros documentos" icon="description">
+        <FormSection title="Outros documentos">
           <DescriptionList items={otherDocs} />
         </FormSection>
       )}
-      <FormSection title="Conta bancária" icon="account_balance">
+      <FormSection title="Conta bancária">
         <DescriptionList
           items={[
             ['Conta bancária', ba.type === 'SAVINGS' ? 'Conta poupança' : ba.type === 'CHECKING' ? 'Conta corrente' : null],
@@ -243,7 +242,7 @@ function DataTab({ c }: { c: Contact }) {
         />
       </FormSection>
       {c.comments && (
-        <FormSection title="Comentários" icon="comment">
+        <FormSection title="Comentários">
           <p className="m-0 whitespace-pre-wrap">{c.comments}</p>
         </FormSection>
       )}

@@ -32,7 +32,7 @@ import { usePerms, useRefreshMe } from '@/lib/auth';
 import { useQuickAdd, type QuickAddContext, type QuickAddKind } from '@/app/quickAdd';
 import type { MatterDetail, Overview } from './types';
 
-import { AddActionButton, AddButton } from '@/components/AddButton';
+import { AddActionButton } from '@/components/AddButton';
 const MatterEditDrawer = lazy(() =>
   import('./MatterEditDrawer').then((m) => ({ default: m.MatterEditDrawer })),
 );
@@ -97,9 +97,6 @@ export default function MatterDetailPage() {
   const editTrigger = useRef<HTMLElement | null>(null);
   const moreActions = useRef<HTMLButtonElement | null>(null);
 
-  const headerRef = useRef<HTMLDivElement | null>(null);
-  const sectionBar = useRef<HTMLDivElement | null>(null);
-  const [headerHidden, setHeaderHidden] = useState(false);
 
   const ov = useQuery({
     queryKey: ['matters', id, 'overview'],
@@ -110,20 +107,6 @@ export default function MatterDetailPage() {
   const refresh = () => qc.invalidateQueries({ queryKey: ['matters'] });
   useMatterSectionScroll(id, tab, !!ov.data);
 
-  // Quando o cabeçalho some sob a barra das abas, ela passa a mostrar o processo e o botão Adicionar.
-  const loaded = !!ov.data;
-  useEffect(() => {
-    const node = headerRef.current;
-    if (!node || typeof IntersectionObserver === 'undefined') return;
-    const top =
-      (parseFloat(getComputedStyle(node).getPropertyValue('--shell-header-h')) || 0) +
-      (sectionBar.current?.offsetHeight ?? 0);
-    const observer = new IntersectionObserver(([entry]) => setHeaderHidden(!entry.isIntersecting), {
-      rootMargin: `-${Math.round(top)}px 0px 0px 0px`,
-    });
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [id, loaded]);
 
   useEffect(() => {
     setEditSession(null);
@@ -371,17 +354,13 @@ export default function MatterDetailPage() {
   const agenda = (['DEADLINE', 'HEARING', 'TASK', 'EVENT'] as const).filter((t) => perms.canCreateActivity(t));
   const canChange = m.permissions.canEdit && !perms.readOnly;
   const plus: MenuItem[] = tidyMenu([
-    { group: 'Agenda', hidden: !agenda.length },
     ...agenda.map((t) => ({ label: ACTIVITY_TYPE_LABEL[t], onClick: () => add(t) })),
     { separator: true },
-    { group: 'Registros' },
     { label: 'Atendimento', onClick: () => add('CONSULTATION') },
     { separator: true },
-    { group: 'Documentos' },
     { label: 'Documento', onClick: () => add('DOCUMENT_FILE') },
     { label: 'Link', onClick: () => add('DOCUMENT_LINK') },
     { separator: true, hidden: isCase || !canChange },
-    { group: 'Processo', hidden: isCase || !canChange },
     { label: 'Recurso', onClick: () => add('APPEAL'), hidden: isCase || !canChange },
     { label: 'Desdobramento', onClick: () => add('INCIDENT'), hidden: isCase || !canChange },
   ]);
@@ -395,7 +374,7 @@ export default function MatterDetailPage() {
   return (
     <>
       {/* O cabeçalho único das páginas; a referência mede quando ele sai da tela (ações na barra das seções). */}
-      <div ref={headerRef}>
+      <div>
         <PageHeader
           className="mb-4"
           title={m.title}
@@ -489,7 +468,7 @@ export default function MatterDetailPage() {
           }
         />
       </div>
-      <div ref={sectionBar} className="sticky top-[var(--shell-header-h)] z-10 mb-5 min-w-0 bg-background py-2">
+      <div className="mb-5 min-w-0 bg-background py-2">
         <div className="md:hidden">
           <Select
             aria-label="Área do processo"
@@ -515,22 +494,6 @@ export default function MatterDetailPage() {
               }}
             />
           </div>
-          {headerHidden && (
-            <div className="flex shrink-0 items-center gap-3 border-b border-border pl-4 animate-in fade-in-0 duration-200">
-              <span className="hidden max-w-[32ch] truncate text-sm text-muted-foreground xl:inline" title={m.title}>
-                {m.cnjFormatted ?? m.title}
-              </span>
-              {!perms.readOnly && (
-                <Dropdown
-                  align="end"
-                  trigger={(p) => (
-                    <AddButton label="Adicionar ao processo" size="icon-sm" {...p} />
-                  )}
-                  items={plus}
-                />
-              )}
-            </div>
-          )}
         </div>
       </div>
       {ov.isError && (

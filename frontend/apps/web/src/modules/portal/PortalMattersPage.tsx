@@ -36,7 +36,7 @@ function OtherDocuments() {
     <Card title="Outros documentos" meta="Compartilhados pelo escritório sem ligação com um processo." wrapperClassName="mt-6">
       <ul className="m-0 flex list-none flex-col gap-4 p-0">
         {q.data.map((doc) => (
-          <li key={doc.id} className="border-l-3 border-accent pl-3">
+          <li key={doc.id} className="border-l-3 border-border dark:border-accent pl-3">
             <a href={`/api/v1/portal/documents/${doc.id}/download`} target="_blank" rel="noopener noreferrer" className="row">
               {doc.kind === 'LINK' ? <Icon name="open_in_new" size="xs" aria-hidden /> : <Icon name="download" size="xs" aria-hidden />}
               {doc.description}

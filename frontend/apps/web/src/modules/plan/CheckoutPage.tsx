@@ -581,9 +581,9 @@ function Checkout({
       <Card>
         <div className="space-y-5">
           <div>
-            <p className="m-0 text-xs font-semibold text-muted-foreground">Resumo do pedido</p>
+            <p className="m-0 text-xs font-normal text-muted-foreground">Resumo do pedido</p>
             <div className="mt-3 flex items-start justify-between gap-3">
-              <h2 className="m-0 font-heading text-lg font-semibold leading-6">Plano {planName}</h2>
+              <h2 className="m-0 font-heading text-lg font-normal leading-6">Plano {planName}</h2>
               {plan?.highlightTag && (
                 <Badge tone="info" className="h-auto max-w-[50%] whitespace-normal">
                   {plan.highlightTag}
@@ -1024,7 +1024,7 @@ function PaymentSuccess({ planName, kind }: { planName: string; kind: 'CARD' | '
         <span className="flex size-14 items-center justify-center rounded-full bg-success-soft text-success">
           <Icon name="check_circle" size="xl" filled />
         </span>
-        <h2 className="m-0 font-heading text-2xl font-semibold">
+        <h2 className="m-0 font-heading text-2xl font-normal">
           {kind === 'FREE' ? 'Plano ativado' : kind === 'CARD' ? 'Pagamento aprovado' : 'Pagamento confirmado'}
         </h2>
         <p className="m-0 max-w-md text-sm leading-6 text-muted-foreground">

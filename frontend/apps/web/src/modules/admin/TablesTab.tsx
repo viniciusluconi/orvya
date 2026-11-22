@@ -5,12 +5,13 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { ACTIVITY_TITLE_TYPES, type ActivityTitleItem, type ActivityTitleType } from '@orvya/shared';
-import { Icon, Button, EmptyState, IconButton, SecondarySidebar, useConfirm, useToast, COLUMN_WIDTH } from '@orvya/ui';
+import { Icon, Button, EmptyState, IconButton, SecondarySidebar, useConfirm, useToast, COLUMN_WIDTH, type IconName } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { TitleItemModal } from '../activities/TitleItemModal';
 import { titleItemsKey, titleItemsPath, useTitleItems } from '../activities/title-items';
 
 const LABELS: Record<ActivityTitleType, string> = { TASK: 'Tarefas', EVENT: 'Eventos', DEADLINE: 'Prazos', HEARING: 'Audiências' };
+const TITLE_ICONS: Record<ActivityTitleType, IconName> = { TASK: 'checklist', EVENT: 'calendar_month', DEADLINE: 'schedule', HEARING: 'gavel' };
 const SLUGS: Record<ActivityTitleType, string> = { TASK: 'tasks', EVENT: 'events', DEADLINE: 'deadlines', HEARING: 'hearings' };
 
 export default function TablesTab() {
@@ -18,7 +19,7 @@ export default function TablesTab() {
   const type = ACTIVITY_TITLE_TYPES.find((kind) => SLUGS[kind] === params['*']) ?? 'EVENT';
   return (
     <SecondarySidebar<ActivityTitleType> value={type} renderLink={(item, props, content) => <Link to={`/app/config/tables/${SLUGS[item.key]}`} {...props}>{content}</Link>} ariaLabel="Tabelas de títulos"
-      items={ACTIVITY_TITLE_TYPES.map((key) => ({ key, label: LABELS[key] }))}>
+      items={ACTIVITY_TITLE_TYPES.map((key) => ({ key, label: LABELS[key], icon: <Icon name={TITLE_ICONS[key]} /> }))}>
       <TitleItemsTable key={type} type={type} />
     </SecondarySidebar>
   );

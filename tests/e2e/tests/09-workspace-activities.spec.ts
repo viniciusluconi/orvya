@@ -44,6 +44,9 @@ test('Área de trabalho inclui os quatro tipos e usa as ações de cada atividad
     await expect(edit).toHaveCount(0);
     await row.hover();
     await row.getByRole('button', { name: 'Reagendar', exact: true }).click();
+    const clock = page.getByRole('dialog', { name: 'Reagendar', exact: true }).getByLabel('Hora de início');
+    if (['EVENT', 'HEARING'].includes(record.type) && !record.allDay) await expect(clock).toBeVisible();
+    else await expect(clock).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Remover data', exact: true })).toHaveCount(0);
     await page.keyboard.press('Escape');
   }

@@ -4,6 +4,7 @@ use App\Modules\Superadmin\ImpersonationController as I;
 use App\Modules\Superadmin\NoticesAdminController as NA;
 use App\Modules\Superadmin\NoticesController as N;
 use App\Modules\Superadmin\PlatformAdminController as P;
+use App\Modules\Superadmin\PublicNewsAdminController as News;
 use App\Modules\Superadmin\System\SystemController as S;
 use App\Modules\Superadmin\TenantsAdminController as T;
 use App\Modules\Superadmin\UsersAdminController as U;
@@ -125,6 +126,11 @@ Route::prefix('superadmin')->group(function () {
     // E-mails da plataforma, na integração de e-mail.
     Route::get('integrations/smtp/messages', [P::class, 'mail']);
     Route::post('integrations/smtp/messages/{id}/retry', [P::class, 'retryMail']);
+
+    Route::get('news', [News::class, 'list']);
+    Route::post('news', [News::class, 'create']);
+    Route::put('news/{id}', [News::class, 'update']);
+    Route::delete('news/{id}', [News::class, 'remove']);
 
     Route::get('notices', [NA::class, 'list']);
     Route::post('notices', [NA::class, 'create']);

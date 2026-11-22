@@ -91,7 +91,7 @@ function UpcomingActivities({
                     variant="link"
                     aria-label={`${ACTIVITY_TYPE_LABEL[a.type]}: ${a.title}`}
                     className={cn(
-                      'h-auto max-w-full justify-start p-0 text-left font-semibold whitespace-normal [overflow-wrap:anywhere]',
+                      'h-auto max-w-full justify-start p-0 text-left font-normal whitespace-normal [overflow-wrap:anywhere]',
                       late && 'text-destructive hover:text-destructive',
                     )}
                     onClick={() => openActivity(a.id)}

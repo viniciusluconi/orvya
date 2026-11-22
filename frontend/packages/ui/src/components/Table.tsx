@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon } from '@orvya/ui/icons';
+import { ArrowDownIcon, ArrowDownUp, ArrowUpIcon } from '@orvya/ui/icons';
 import {
   Table as ShadTable,
   TableBody,
@@ -150,7 +150,7 @@ export function RowMenu({ items, label }: { items: MenuItem[]; label: string }) 
 const cardTable = 'max-lg:block max-lg:w-full';
 const cardHeader = 'max-lg:absolute max-lg:size-px max-lg:overflow-hidden max-lg:[clip-path:inset(50%)]';
 const cardBody = 'max-lg:block';
-const cardRow = 'max-lg:mb-4 max-lg:block max-lg:rounded-md max-lg:border max-lg:py-3 max-lg:last:border!';
+const cardRow = 'max-lg:mb-4 max-lg:block max-lg:rounded-lg max-lg:border max-lg:py-3 max-lg:last:border!';
 const cardCell = 'max-lg:flex max-lg:h-auto max-lg:justify-between max-lg:gap-4 max-lg:px-[var(--size-list-inset)] max-lg:py-2';
 /* O rótulo fica sempre à esquerda: nas colunas numéricas (`align: 'right'`) o `text-right` da célula vale só para o valor. */
 const cardLabel =
@@ -232,7 +232,12 @@ export function Table<T>({
         </div>
       )}
       {onSort && sortable.length > 0 && <div className="mb-4 hidden max-lg:flex">
-        <Select aria-label="Ordenar por" value={`${sort?.key ?? sortKeyOf(sortable[0])}: ${sort?.dir ?? 'asc'}`} onChange={(event) => { const [key, dir] = event.target.value.split(': '); onSort({ key, dir: dir === 'desc' ? 'desc' : 'asc' }); }} options={sortable.flatMap((column) => ['asc', 'desc'].map((dir) => ({ value: `${sortKeyOf(column)}: ${dir}`, label: `${column.label ?? (typeof column.header === 'string' ? column.header : column.key)} · ${dir === 'asc' ? 'Crescente' : 'Decrescente'}` })))} />
+        <Select aria-label="Ordenar por" value={sort && sortable.some((column) => sortKeyOf(column) === sort.key) ? `${sort.key}: ${sort.dir}` : ''}
+          onChange={(event) => { const [key, dir] = event.target.value.split(': '); onSort({ key, dir: dir === 'desc' ? 'desc' : 'asc' }); }}
+          options={[
+            { value: '', label: 'Ordenação padrão', disabled: true },
+            ...sortable.flatMap((column) => ['asc', 'desc'].map((dir) => ({ value: `${sortKeyOf(column)}: ${dir}`, label: `${column.label ?? (typeof column.header === 'string' ? column.header : column.key)} · ${dir === 'asc' ? 'Crescente' : 'Decrescente'}` }))),
+          ]} />
       </div>}
       <ShadTable className={cn('border-collapse', cardTable)}>
         {caption && <TableCaption className="sr-only">{caption}</TableCaption>}
@@ -269,7 +274,8 @@ export function Table<T>({
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className={cn('text-[13px] font-semibold text-foreground hover:text-foreground', c.align === 'right' ? '-mr-3' : '-ml-3')}
+                    data-table-sort
+                    className={cn('cursor-pointer text-[13px] font-semibold text-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent', c.align === 'right' ? '-mr-3' : '-ml-3')}
                     onClick={() =>
                       onSort({ key, dir: current && sort!.dir === 'asc' ? 'desc' : 'asc' })
                     }
@@ -282,7 +288,7 @@ export function Table<T>({
                         <ArrowDownIcon className="size-4" />
                       )
                     ) : (
-                      <ArrowUpDownIcon className="size-4 text-muted-foreground" />
+                      <ArrowDownUp className="size-4 -scale-x-100 text-muted-foreground" />
                     )}
                   </ShadButton>
                 ) : (

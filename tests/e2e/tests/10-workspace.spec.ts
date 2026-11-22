@@ -45,11 +45,9 @@ test('estado vazio → primeira tarefa sem recarregar → sem convite automátic
   });
   await page.route(/\/api\/v1\/activities\?/, (route) => route.fulfill({ json: { items: createdTasks, total: createdTasks.length, nextCursor: null } }));
   await page.goto('/app/workspace');
-  await expect(page.getByRole('heading', { name: 'Comece adicionando suas atividades' })).toBeVisible();
-  const steps = page.locator('ol li');
-  await expect(steps).toHaveCount(4);
-  await expect(steps.nth(0)).toContainText('Adicionar atividade');
-  await expect(steps.nth(3)).toContainText('Pronto! Sua atividade será criada e aparecerá na lista');
+  const activities = page.getByRole('region', { name: 'Atividades', exact: true });
+  await expect(activities.getByRole('heading', { name: 'Comece adicionando suas atividades' })).toBeVisible();
+  await expect(activities.locator('ol')).toHaveCount(0);
 
   await page.evaluate(() => ((window as unknown as { __noReload: number }).__noReload = 42));
   await page.getByRole('button', { name: 'Adicionar atividade', exact: true }).click();

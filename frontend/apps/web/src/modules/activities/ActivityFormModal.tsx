@@ -179,6 +179,14 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
   const errors = formState.errors;
   const boardId = watch('kanbanBoardId');
   const allDay = watch('allDay');
+  const startClock = {
+    label: 'Hora de início', value: watch('startTime'), required: type === 'HEARING',
+    onChange: (time: string) => setValue('startTime', time, { shouldDirty: true, shouldValidate: true }),
+  };
+  const endClock = {
+    label: 'Hora de término', value: watch('endTime'),
+    onChange: (time: string) => setValue('endTime', time, { shouldDirty: true, shouldValidate: true }),
+  };
   const recurrenceRule = watch('recurrenceRule');
   const recurrenceUntil = watch('recurrenceUntil');
   // Virtual ou Híbrida: fórum, sala e endereço dão lugar ao link da sala virtual.
@@ -498,14 +506,24 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
                 <FormRow cols={2}>
                   <Field label="De" required error={err('startDate')}>
                     <div className={inlineClass}>
-                      <Controller control={control} name="startDate" render={({ field }) => <DateInput value={field.value} onChange={(v) => { field.onChange(v); if (v && !watch('endDate')) setValue('endDate', v); }} invalid={!!err('startDate')} aria-label="Data de início" />} />
+                      <Controller control={control} name="startDate" render={({ field }) => (
+                        <DateInput value={field.value} aria-label="Data de início" invalid={!!err('startDate')}
+                          timeFields={allDay ? undefined : [startClock]}
+                          onChange={(day) => {
+                            field.onChange(day);
+                            if (day && !getValues('endDate')) setValue('endDate', day);
+                          }} />
+                      )} />
                       {!allDay && <Controller control={control} name="startTime" render={({ field }) => <TimeInput value={field.value} onChange={field.onChange} aria-label="Hora de início" style={{ maxWidth: 90 }} />} />}
                     </div>
                   </Field>
                   <Field label="Até" required error={err('endDate')}>
                     <div className={inlineClass}>
                       {!allDay && <Controller control={control} name="endTime" render={({ field }) => <TimeInput value={field.value} onChange={field.onChange} aria-label="Hora de término" style={{ maxWidth: 90 }} />} />}
-                      <Controller control={control} name="endDate" render={({ field }) => <DateInput value={field.value} onChange={field.onChange} invalid={!!err('endDate')} aria-label="Data de término" />} />
+                      <Controller control={control} name="endDate" render={({ field }) => (
+                        <DateInput value={field.value} onChange={field.onChange} aria-label="Data de término"
+                          timeFields={allDay ? undefined : [endClock]} invalid={!!err('endDate')} />
+                      )} />
                     </div>
                   </Field>
                 </FormRow>
@@ -576,7 +594,10 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
                 </Field>
                 <FormRow cols={3}>
                   <Field label="Data" required error={err('startDate')}>
-                    <Controller control={control} name="startDate" render={({ field }) => <DateInput value={field.value} onChange={field.onChange} invalid={!!err('startDate')} aria-label="Data da audiência" />} />
+                    <Controller control={control} name="startDate" render={({ field }) => (
+                      <DateInput value={field.value} onChange={field.onChange} aria-label="Data da audiência"
+                        timeFields={[startClock, endClock]} invalid={!!err('startDate')} />
+                    )} />
                   </Field>
                   <Field label="Início" required error={err('startTime')}>
                     <Controller control={control} name="startTime" render={({ field }) => <TimeInput value={field.value} onChange={field.onChange} invalid={!!err('startTime')} aria-label="Hora de início" />} />

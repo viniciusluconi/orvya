@@ -3,6 +3,7 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { MODALITY_LABEL, type HearingSuggestionVote, type MovementHearingSuggestion } from '@orvya/shared';
 import { Button, Field, Icon, Modal, Select, useToast } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
+import { Badge } from '@orvya/ui/shadcn/badge';
 import { useQuickAdd } from '@/app/quickAdd';
 import { api, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
@@ -123,14 +124,14 @@ export function HearingSuggestionBadges({ origin, suggestions, onSelect }: { ori
         const busy = feedback.pending === suggestion.movementId;
         const thumb = 'inline-flex size-6 shrink-0 items-center justify-center rounded-full text-primary-text/70 hover:bg-primary/20 hover:text-primary-text focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50';
         return (
-          <div key={suggestion.movementId} role="group" aria-label={`Sugestão de audiência: ${label}`}
-            className={cn('inline-flex max-w-full items-center rounded-full border bg-primary/10 text-xs text-primary-text', low ? 'border-dashed border-primary/40' : 'border-primary/20')}>
+          <Badge key={suggestion.movementId} role="group" aria-label={`Sugestão de audiência: ${label}`}
+            className={cn('max-w-full gap-0 px-0 py-0 whitespace-normal', low && 'outline-dashed')}>
             <button type="button"
-              className="inline-flex min-w-0 items-center gap-1.5 rounded-full py-1 pl-2.5 pr-1.5 text-left font-normal hover:bg-primary/20 focus-visible:outline-2 focus-visible:outline-ring"
+              className="inline-flex min-w-0 items-center gap-[7px] rounded-xs py-1 pl-[7px] pr-1.5 text-left uppercase hover:bg-primary/20 focus-visible:outline-2 focus-visible:outline-ring"
               aria-label={`Sugestão: ${label}`}
               title={low ? 'Sugestão com baixa confiança: confira a data no andamento.' : undefined}
               onClick={() => onSelect ? onSelect(suggestion) : action.open(origin, suggestion)}>
-              <Icon name="event_available" size="xs" className="shrink-0" aria-hidden />
+              <Icon name="event_available" className="size-[11px]! shrink-0" aria-hidden />
               <span>{label}</span>
             </button>
             <span className="flex items-center gap-0.5 border-l border-primary/20 py-0.5 pl-0.5 pr-1">
@@ -143,7 +144,7 @@ export function HearingSuggestionBadges({ origin, suggestions, onSelect }: { ori
                 <Icon name={suggestion.feedback === 'DOWN' ? 'thumb_down_filled' : 'thumb_down'} size="xs" aria-hidden />
               </button>
             </span>
-          </div>
+          </Badge>
         );
       })}
       {action.element}

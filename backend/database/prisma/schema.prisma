@@ -88,6 +88,18 @@ model User {
 }
 
 // Avisos globais do Super Admin, compartilhados por todos os escritórios.
+model PlatformNews {
+  id          String    @id @default(cuid())
+  title       String
+  category    String
+  body        String
+  publishedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([publishedAt, id])
+}
+
 model PlatformNotice {
   id              String   @id @default(cuid())
   text            String

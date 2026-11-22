@@ -396,6 +396,15 @@ describe('tabelas e abas', () => {
     expect(change).toHaveBeenCalledWith(['a', 'outra-pagina', 'b']);
   });
 
+  it('não antecipa no seletor móvel uma ordenação que a tabela ainda não aplicou', () => {
+    const onSort = vi.fn();
+    render(<Table rows={[{ id: 'a' }]} rowKey={(row) => row.id} onSort={onSort} columns={[{ key: 'id', header: 'Nome', sortable: true, render: (row) => row.id }]} />);
+    const select = screen.getByRole('combobox', { name: 'Ordenar por' }) as HTMLSelectElement;
+    expect(select.selectedOptions[0].textContent).toBe('Ordenação padrão');
+    fireEvent.change(select, { target: { value: 'id: asc' } });
+    expect(onSort).toHaveBeenCalledWith({ key: 'id', dir: 'asc' });
+  });
+
   it('expõe a ordenação por um botão e permite abrir a linha com teclado', () => {
     const sort = vi.fn();
     const open = vi.fn();

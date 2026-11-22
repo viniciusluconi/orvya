@@ -34,9 +34,14 @@ test('F-18 editar dados do escritório e do faturamento (impostos repetíveis, m
   expect(o.oabNumber).toBe('SP 123.456');
   expect(o.practiceAreas).toEqual(['Cível', 'Trabalhista']);
 
+  await expect(p.getByRole('button', { name: 'Editar dados do faturamento' })).toHaveCount(0);
+  await p.goto('/app/financial/settings');
+  await p.getByRole('button', { name: 'Faturamento', exact: true }).click();
   await p.getByRole('button', { name: 'Editar dados do faturamento' }).click();
   dlg = p.getByRole('dialog');
-  await dlg.locator('#b-type').fill('Serviços advocatícios');
+  await expect(dlg.getByLabel('Tipo de serviço')).toHaveCount(0);
+  await expect(dlg.getByLabel('Observações')).toHaveCount(0);
+  await dlg.getByLabel('Próxima fatura').fill('3');
   for (const [name, pct, min] of [['ISS', '5', '10,00'], ['IRRF', '1,5', '10,00']]) {
     await dlg.getByRole('button', { name: 'Adicionar imposto' }).click();
     await dlg.getByLabel('Nome do imposto').last().fill(name);
@@ -47,7 +52,7 @@ test('F-18 editar dados do escritório e do faturamento (impostos repetíveis, m
   await dlg.getByRole('button', { name: 'Salvar' }).click();
   await expect(p.getByText('Dados do faturamento atualizados.')).toBeVisible();
   const b = await owner.api.json('/office/billing-settings');
-  expect(b.serviceType).toBe('Serviços advocatícios');
+  expect(b.nextInvoiceNumber).toBe(3);
   expect(b.simplesNacional).toBe(true);
   expect(b.taxes.map((t: any) => [t.name, Number(t.pct), Number(t.minRetention)])).toEqual(expect.arrayContaining([['ISS', 5, 10], ['IRRF', 1.5, 10]]));
 });

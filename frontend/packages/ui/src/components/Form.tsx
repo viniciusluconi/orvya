@@ -91,7 +91,8 @@ export function Field({
               </span>
             )}
           </FieldLabel>
-          {labelExtra}
+          {/* Ajuda ou ação ao lado do rótulo (ex.: o ⓘ de 31 px) sem aumentar a linha: os campos lado a lado ficam alinhados. */}
+          {labelExtra && <span data-slot="field-label-extra" className="-my-2 flex items-center">{labelExtra}</span>}
         </div>
       )}
       <FieldContext.Provider value={{ labelId, descriptionId, invalid: !!error, required }}>
@@ -398,11 +399,12 @@ export function Segmented<V extends string>({
 }) {
   return (
     // Botões com aria-pressed (e não rádios): todos permanecem na ordem de tabulação, como no legado.
-    // Visual das abas do shadcn (`Tabs` variant="default"): trilho cinza e a opção ativa em destaque.
+    // Mesmo visual das abas `Tabs` variant="default": barra em pílula de 28 px na cor do botão primário, divisórias claras e a
+    // opção ativa no tom mais escuro. Cada botão tem a própria cor (sem fundo na barra, que vazaria nas pontas).
     <div
       role="group"
       aria-label={ariaLabel}
-      className="inline-flex h-9 w-fit max-w-full items-center overflow-x-auto rounded-control-lg bg-muted p-[3px] text-muted-foreground [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="inline-flex h-7 w-fit max-w-full items-center overflow-x-auto rounded-full [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
       {options.map((o) => (
         <button
@@ -411,7 +413,7 @@ export function Segmented<V extends string>({
           aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
           disabled={o.disabled}
-          className="segmented-option inline-flex h-full shrink-0 items-center justify-center gap-1.5 rounded-control-md border border-transparent px-2.5 py-1 text-sm font-normal whitespace-nowrap text-ink-neutral/75 transition-all outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-pressed:bg-background aria-pressed:text-foreground dark:text-muted-foreground dark:hover:text-foreground dark:aria-pressed:border-input dark:aria-pressed:bg-input/30 dark:aria-pressed:text-foreground"
+          className="segmented-option inline-flex h-full shrink-0 items-center justify-center gap-1.5 bg-button-primary px-4 py-1 text-sm font-normal whitespace-nowrap text-primary-foreground transition-all outline-none first:rounded-l-full last:rounded-r-full not-first:border-l not-first:border-primary-foreground/70 hover:bg-button-primary-hover focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50 aria-pressed:bg-button-primary-active"
         >
           {o.label}
         </button>

@@ -21,7 +21,14 @@
 
 /* Barras de filtros e ações compactas de listagem; checkboxes mantêm suas dimensões. */
 @layer utilities {
-  /* Setas de listas: 18 px (--icon-sm), como os demais ícones junto do texto nos controles de 36 px, e 16 px (--icon-xs)
+  /*
+   * Botões com texto (tamanhos xs, sm e lg) não levam ícone: só os botões só de ícone (icon-*) mostram o glifo. Ficam as
+   * setas de menu e de direção (keyboard_arrow_*, chevron_*), indicadores de ordenação e de carregamento (progress_activity).
+   */
+  [data-slot='button']:is([data-size='xs'], [data-size='sm'], [data-size='lg']):not([data-table-sort]) > .app-icon:not([data-symbol^='keyboard_arrow_'], [data-symbol^='chevron_'], [data-symbol='progress_activity']) {
+    display: none;
+  }
+  /* Setas de listas: 18 px (--icon-sm), como os demais ícones junto do texto nos controles de 38 px, e 16 px (--icon-xs)
      nos controles xs; para baixo fechadas e para cima abertas. */
   :is(button, [role='button'], [role='combobox'], summary, [data-slot='dropdown-menu-sub-trigger']) .app-icon:is([data-symbol='keyboard_arrow_down'], [data-symbol='keyboard_arrow_up']),
   .app-icon[data-slot='native-select-icon'] {
@@ -39,9 +46,9 @@
   .page-toolbar.items-end { align-items: flex-end; }
   .page-toolbar > * { min-width: 0; max-width: 100%; }
   .page-toolbar-group { display: contents; }
-  .page-toolbar-group .size-9 { cursor: pointer; }
+  .page-toolbar-group .size-9\.5 { cursor: pointer; }
   .page-toolbar > [data-slot="select"] { width: auto; flex: none; }
-  .page-toolbar :is(button[data-size]:not([data-size="icon-xs"], [data-size="xs"]), [data-slot="native-select"], [data-slot="input-group"]) { height: calc(var(--spacing) * 9); }
+  .page-toolbar :is(button[data-size]:not([data-size="icon-xs"], [data-size="xs"]), [data-slot="native-select"], [data-slot="input-group"]) { height: var(--control-h-md); }
   .page-toolbar [data-slot="native-select"],
   .page-toolbar [data-slot="button"][data-variant="outline"] {
     border-color: var(--filter-border);
@@ -52,7 +59,7 @@
   .page-toolbar [data-slot="button"][data-variant="outline"]:is(:hover, [aria-expanded="true"]) {
     background-color: var(--filter-hover);
   }
-  .page-toolbar button[data-size="icon-sm"] { width: calc(var(--spacing) * 9); }
+  .page-toolbar button[data-size="icon-sm"] { width: var(--control-h-md); }
   /* Celular: a pesquisa cresce até o fim da linha (ou ocupa uma linha só dela) e os filtros com largura fixa de desktop
      (`style`) dividem as linhas por igual, em vez de ficarem empilhados com larguras soltas. */
   @media (max-width: 639px) {
@@ -83,11 +90,11 @@
 @layer components {
   /*
    * Opções na linha dos campos: rádios em linha ou uma caixa sozinha dentro de um Field (ou num invólucro com rádios em
-   * linha) ocupam a altura dos controles (36 px), com as opções no centro, alinhadas com os campos ao lado. Listas
+   * linha) ocupam a altura dos controles (38 px), com as opções no centro, alinhadas com os campos ao lado. Listas
    * verticais e caixas dentro de outros contêineres (tabelas, filtros) não mudam.
    */
   [data-slot='field'] > :is([data-slot='radio-group'][data-layout='inline'], [data-slot='checkbox-field'], :has(> [data-slot='radio-group'][data-layout='inline'])) {
-    min-height: calc(var(--spacing) * 9);
+    min-height: calc(var(--spacing) * 9.5);
     align-items: center;
     align-content: center;
   }
@@ -97,15 +104,7 @@
     grid-template-rows: 1fr;
     animation: bulk-bar-reveal 300ms cubic-bezier(0.2, 0, 0, 1) both;
   }
-  /* Hover/foco dos controles de atividade: concluir em verde e reabrir em azul primário. */
-  .completion-action[data-completion-action='complete']:not(:disabled):is(:hover, :focus-visible) [data-activity-completion] {
-    color: var(--success) !important;
-  }
-  .completion-action[data-completion-action='reopen']:not(:disabled):is(:hover, :focus-visible) [data-activity-completion] {
-    color: var(--primary-action) !important;
-  }
   .activity-completing [data-activity-completion] {
-    color: var(--success);
     animation: activity-check-in 400ms ease-out both;
   }
   .activity-completing .activity-title-text {
@@ -124,7 +123,6 @@
   }
   .activity-priority-pulse { animation: activity-priority-pulse 320ms ease-out; }
   .activity-reopening [data-activity-completion] {
-    color: var(--foreground);
     animation: activity-check-out 400ms ease-in-out both;
   }
   .activity-reopening .activity-title-text { animation: activity-title-reopen 700ms 250ms ease-out both; }
@@ -214,6 +212,7 @@
 }
 /* Sobre modais e drawers (o Radix desliga os cliques fora da camada aberta), os avisos continuam clicáveis. */
 [data-sonner-toaster] [data-sonner-toast] { pointer-events: auto; box-shadow: none !important; }
+[data-sonner-toaster] [data-sonner-toast][data-styled='true'] [data-title] { font-weight: 400; }
 [data-sonner-toaster] [data-sonner-toast] [data-close-button] { box-shadow: none !important; }
 [data-sonner-toaster] [data-sonner-toast] [data-close-button]:focus-visible { outline: 2px solid currentColor; outline-offset: 0; }
 
@@ -298,11 +297,19 @@
 [data-slot='native-select'][aria-expanded='true']:not([aria-invalid='true']) {
   box-shadow: var(--focus-shadow);
 }
-/* O teclado mantém foco perceptível mesmo nas pesquisas sem sombra, sem mudar a borda. */
+/*
+ * Campo em foco (mouse ou teclado) ou aberto: borda de 2 px preta (`--input-focus`; no tema escuro, cinza claro), sem o
+ * contorno azul. A borda de 1 px ganha mais 1 px por dentro (sombra interna), sem mover o conteúdo. Campo com erro mantém
+ * a borda vermelha.
+ */
+:is([data-slot='input'], [data-slot='textarea'], [data-slot='native-select']):is(:focus, [aria-expanded='true']):not([aria-invalid='true']),
+[data-slot='input-group']:is(:focus-within, :has([aria-expanded='true'])):not(:has([aria-invalid='true'])) {
+  border-color: var(--input-focus);
+  box-shadow: inset 0 0 0 1px var(--input-focus);
+}
 :is([data-slot='input'], [data-slot='textarea'], [data-slot='native-select']):focus-visible,
 [data-slot='input-group']:has([data-slot='input-group-control']:focus-visible) {
-  outline: 2px solid var(--focus-outline);
-  outline-offset: 0;
+  outline: none;
 }
 /* Botões, abas, opções e itens de menu: o foco do teclado aparece como contorno de 2px (o clique do mouse não o mostra). */
 :is([data-slot='button'], [data-slot='input-group-button'], [data-slot='toggle'],
@@ -312,9 +319,9 @@
   outline: 2px solid var(--focus-outline);
   outline-offset: 0;
 }
-/* Itens de menu e da navegação secundária ficam junto à borda do painel: contorno interno, sem corte. */
+/* Itens de menu e opções segmentadas ficam junto à borda do painel: contorno interno, sem corte. */
 :is([data-slot='dropdown-menu-item'], [data-slot='dropdown-menu-checkbox-item'], [data-slot='dropdown-menu-radio-item'],
-    .secondary-nav-item, .segmented-option):focus-visible {
+    .segmented-option):focus-visible {
   outline: 2px solid var(--focus-outline);
   outline-offset: -2px;
 }
@@ -323,7 +330,7 @@
 [data-search-results]:not(.header-search-results),
 [data-slot='popover-content'][data-field-options],
 [data-slot='popover-content']:has([data-slot='calendar']) {
-  outline: 1px solid var(--ring);
+  outline: 1px solid var(--input);
   outline-offset: -1px;
   box-shadow: var(--focus-shadow);
 }
@@ -353,7 +360,7 @@
 }
 :is([data-search-results]:not(.header-search-results), [data-slot='popover-content'][data-field-options])[data-side='bottom'] {
   outline: none;
-  border: 1px solid var(--ring);
+  border: 1px solid var(--input);
   border-top: 0;
   clip-path: inset(0 -6px -6px -6px);
 }
@@ -361,7 +368,7 @@
 
 /* Ícone e texto mantêm o mesmo espaçamento em todos os botões do app; todos em regular (400). */
 [data-slot='button'] { column-gap: 4px; font-weight: 400; }
-/* Cabeçalhos de listas e tabelas: Inter 13 px em semibold (600), inclusive nas colunas ordenáveis (botões fantasma). */
+/* Cabeçalhos de listas e tabelas: Roboto 13 px em semibold (600), inclusive nas colunas ordenáveis (botões fantasma). */
 [data-slot='table-head'] :is([data-slot='button'], button) { font-family: var(--font-sans); font-weight: 600; }
 /* Chevrons usam apenas o gap do botão, sem margem extra ou automática. */
 [data-slot='button'] > :is([data-symbol='keyboard_arrow_down'], [data-symbol='keyboard_arrow_up'], [data-symbol='chevron_left'], [data-symbol='chevron_right']) {

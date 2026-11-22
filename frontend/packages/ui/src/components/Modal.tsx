@@ -40,7 +40,7 @@ export interface ModalProps {
 const DRAWER_WIDTH = { narrow: 'var(--size-sa-drawer-w)', medium: 'var(--size-sa-drawer-w-wide)' } as const;
 
 /**
- * Cabeçalho da gaveta na altura do cabeçalho do shell em que ela abre (55 px no aplicativo, 64 px no Super Admin), com o
+ * Cabeçalho da gaveta na altura do cabeçalho do shell em que ela abre (60 px no aplicativo, 64 px no Super Admin), com o
  * título e as ações no meio: a divisória da gaveta continua a linha do cabeçalho da página. Título longo quebra e o
  * cabeçalho cresce; o texto de apoio (`description`) vai para o topo do corpo.
  */
@@ -100,10 +100,10 @@ export function Modal({ open, onClose, requestClose, title, description, headerE
             {description && !drawer && <Description>{description}</Description>}
             {headerExtra && <div className="flex flex-wrap items-center gap-2">{headerExtra}</div>}
           </div>
-          {/* Ações do cabeçalho e o "x" na mesma linha, com caixas de 36 px e ícones de 20 px, centralizados com as demais
+          {/* Ações do cabeçalho e o "x" na mesma linha, com caixas de 38 px e ícones de 20 px, centralizados com as demais
               ações: o "x" fica a 16 px da lateral direita (24 px até o desenho) e, no modal, a 16 px do topo; na gaveta,
               no meio da altura do cabeçalho. */}
-          <div data-slot="modal-header-actions" className="ml-auto flex min-h-9 max-w-full shrink-0 items-center justify-end gap-2 [&_:is(svg,[data-symbol])]:size-5!">
+          <div data-slot="modal-header-actions" className="ml-auto flex min-h-9.5 max-w-full shrink-0 items-center justify-end gap-2 [&_:is(svg,[data-symbol])]:size-5!">
             {headerActions}
             {dismissible && <Button type="button" variant="ghost" size="icon-sm" className={closeButtonClass} aria-label="Fechar" onClick={() => void close('close-button')}><XIcon className="size-5!" /></Button>}
           </div>

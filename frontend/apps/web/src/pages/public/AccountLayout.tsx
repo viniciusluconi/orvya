@@ -1,37 +1,13 @@
-import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
-import { HEADER_LOGO_OFFSET, HEADER_LOGO_WIDTH, Logo } from '@orvya/ui';
 import { FieldSeparator } from '@orvya/ui/shadcn/field';
 import { cn } from '@orvya/ui/lib/utils';
-import { PublicVersion } from '@/layouts/PublicLayout';
 
-/**
- * Página limpa das sequências de conta (cadastro e recuperação de senha) e dos documentos legais: logo e atalho para
- * entrar no topo e o conteúdo numa coluna central (`wide`: 720 px, para leitura).
- * As etapas de dados e de código do cadastro aparecem num cartão sobre o app desfocado (`SignupStage`).
- */
-export function AccountPage({ aside, children, version, wide }: { aside?: ReactNode; children: ReactNode; version?: boolean; wide?: boolean }) {
-  return (
-    <div className="flex min-h-svh flex-col bg-background text-foreground">
-      <header className="flex h-16 shrink-0 items-center justify-between gap-4 border-b border-border px-4 sm:px-8">
-        <Link to="/login" aria-label="Orvya: ir para o login" className={cn('shrink-0 rounded-md', HEADER_LOGO_OFFSET)}>
-          <Logo width={HEADER_LOGO_WIDTH} />
-        </Link>
-        {aside && <p className={cn('m-0 text-right text-sm text-muted-foreground', linkStyles)}>{aside}</p>}
-      </header>
-      <main className={cn('mx-auto flex w-full flex-1 flex-col gap-6 px-4 pt-12 pb-16 sm:pt-20', wide ? 'max-w-[752px]' : 'max-w-[432px]')}>{children}</main>
-      {version && <footer className="flex shrink-0 justify-center px-4 pb-4"><PublicVersion /></footer>}
-    </div>
-  );
-}
-
-/** Links de texto das telas de conta: Azul Profundo, sublinhado no hover e no foco por teclado. */
+/** Links das telas de conta com a cor de ação do tema público e sublinhado no hover e no foco por teclado. */
 const linkStyles = '[&_a]:font-medium [&_a]:text-primary-text [&_a]:underline-offset-4 [&_a]:hover:text-primary-text-hover [&_a]:hover:underline [&_a]:focus-visible:underline';
 
 /** Classes compartilhadas pelas telas de conta. */
 export const accountStyles = {
   /** Título da etapa (font-heading). */
-  title: 'm-0 font-heading text-2xl font-semibold tracking-tight text-balance sm:text-3xl',
+  title: 'm-0 font-heading text-2xl font-normal tracking-tight text-balance sm:text-3xl',
   /** Texto de apoio logo abaixo do título. */
   lead: 'm-0 text-base leading-relaxed text-muted-foreground',
   /** Texto curto de rodapé do formulário (e-mail da conta, contagem do reenvio). */

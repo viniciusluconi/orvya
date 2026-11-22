@@ -1,5 +1,4 @@
 import { useEditorGuard } from '@/lib/useEditorGuard';
-import { useDraftGuard } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useRef, useState, useId } from 'react';
 import { Input as FileInput } from '@orvya/ui/shadcn/input';
@@ -7,9 +6,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
-  Icon, Button, Card, Checkbox, DescriptionList, Field, FormRow, IconButton, MaskedInput, Modal, MoneyInput, RadioGroup, RepeatableRows, Select, Skeleton, Textarea, TextInput, useConfirm, useToast,
+  Icon, Button, Card, Checkbox, DescriptionList, Field, FormRow, IconButton, MaskedInput, Modal, Select, Skeleton, TextInput, useConfirm, useToast,
 } from '@orvya/ui';
-import { billingSettingsSchema, formatBRL, formatCpfCnpj, officeSchema, onlyDigits, UFS } from '@orvya/shared';
+import { formatCpfCnpj, officeSchema, onlyDigits, UFS } from '@orvya/shared';
 import type { z } from 'zod';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useRefreshMe } from '@/lib/auth';
@@ -32,14 +31,6 @@ interface Office {
   /** Suspensão de 20/12 a 20/01 (CPC, art. 220) nas sugestões de prazo. Uma API anterior não envia o campo. */
   deadlineRecessSuspension?: boolean;
 }
-interface Billing {
-  nextInvoiceNumber: number;
-  serviceType: string | null;
-  notes: string | null;
-  taxes: { name: string; pct: number; minRetention: number }[];
-  simplesNacional: boolean;
-}
-
 const addressText = (a: Office['address']) =>
   a && a.street ? [`${a.street}${a.number ? `, ${a.number}` : ''}${a.complement ? ` - ${a.complement}` : ''}`, a.district, [a.city, a.state].filter(Boolean).join('/'), a.zipCode ? `CEP ${a.zipCode}` : ''].filter(Boolean).join(' · ') : null;
 
@@ -121,15 +112,13 @@ function OfficeLogoCard({ hasLogo }: { hasLogo: boolean }) {
   );
 }
 
-/** Admin › Escritório: dados do escritório, logotipo, dados do faturamento e manutenção de conta. */
+/** Admin › Escritório: dados do escritório, logotipo e manutenção de conta. */
 export default function OfficeTab() {
   const toast = useToast();
   const confirm = useConfirm();
   const qc = useQueryClient();
   const office = useQuery({ queryKey: ['office'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<Office>('/office', undefined, { signal }) });
-  const billing = useQuery({ queryKey: ['office', 'billing'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<Billing>('/office/billing-settings', undefined, { signal }) });
   const [editOffice, setEditOffice] = useState(false);
-  const [editBilling, setEditBilling] = useState(false);
 
   const cleanup = useMutation({
     mutationFn: (kind: 'financial' | 'account') => api.post<Record<string, number>>(`/office/maintenance/cleanup-${kind}`, { confirm: kind === 'financial' ? 'LIMPAR' : office.data?.name }),
@@ -143,7 +132,6 @@ export default function OfficeTab() {
 
   if (office.isError && !office.data) return <ErrorCard error={office.error} onRetry={() => office.refetch()} />;
   const o = office.data;
-  const b = billing.data;
   return (
     <>
       <Card
@@ -177,29 +165,6 @@ export default function OfficeTab() {
         )}
       </Card>
       {typeof o?.hasLogo === 'boolean' && <OfficeLogoCard hasLogo={o.hasLogo} />}
-      <Card
-        title="Dados do faturamento"
-        action={
-          <IconButton label="Editar dados do faturamento" variant="ghost" onClick={() => setEditBilling(true)} disabled={!b} size="icon-sm">
-            <Icon name="edit" />
-          </IconButton>
-        }
-      >
-        {billing.isError ? <ErrorCard error={billing.error} onRetry={() => billing.refetch()} /> : !b ? (
-          <Skeleton count={3} />
-        ) : (
-          <DescriptionList
-            upper
-            items={[
-              ...b.taxes.map((t) => ['Imposto', `${t.name} ${String(t.pct).replace('.', ',')}% sobre o valor bruto, mínimo de ${formatBRL(t.minRetention)}`] as [string, string]),
-              ['Simples nacional', b.simplesNacional ? 'Sim (retenções não aplicadas)' : 'Não'],
-              ['Próxima fatura', String(b.nextInvoiceNumber)],
-              ['Tipo de serviço', b.serviceType],
-              ['Observações', b.notes ? <span style={{ whiteSpace: 'pre-wrap' }}>{b.notes}</span> : null],
-            ]}
-          />
-        )}
-      </Card>
       <Card title="Manutenção de conta">
         <div className="flex items-center justify-between gap-5 border-b border-border py-3 last:border-b-0 max-[900px]:flex-col max-[900px]:items-start [&_p]:mt-0.5 [&_p]:mb-0 [&_p]:text-sm [&_p]:text-muted-foreground">
           <div>
@@ -237,7 +202,6 @@ export default function OfficeTab() {
         </div>
       </Card>
       {editOffice && o && <OfficeModal office={o} onClose={() => setEditOffice(false)} />}
-      {editBilling && b && <BillingModal billing={b} onClose={() => setEditBilling(false)} />}
     </>
   );
 }
@@ -368,96 +332,6 @@ function OfficeModal({ office, onClose }: { office: Office; onClose: () => void 
             <TextInput aria-label="País" value={addr.country} onChange={(e) => setAddr({ ...addr, country: e.target.value })} />
           </Field>
         </FormRow>
-      </form>
-    </Modal>
-  );
-}
-
-type BillingFV = z.input<typeof billingSettingsSchema>;
-
-function BillingModal({ billing, onClose }: { billing: Billing; onClose: () => void }) {
-  const toast = useToast();
-  const qc = useQueryClient();
-  const { register, control, handleSubmit, setError, formState } = useForm<BillingFV>({
-    resolver: zodResolver(billingSettingsSchema),
-    defaultValues: { nextInvoiceNumber: billing.nextInvoiceNumber, serviceType: billing.serviceType ?? '', notes: billing.notes ?? '', taxes: billing.taxes, simplesNacional: billing.simplesNacional },
-  });
-  const save = useMutation({
-    mutationFn: (v: BillingFV) => api.put('/office/billing-settings', v),
-    onMutate: () => toast.loading('Salvando dados do faturamento…'),
-    onSuccess: (_r, _v, id) => {
-      toast.success('Dados do faturamento atualizados.', { id });
-      qc.invalidateQueries({ queryKey: ['office', 'billing'] });
-      editor.commit();
-      onClose();
-    },
-    onError: (e, _v, id) => applyApiErrors(e, setError, toast, id),
-  });
-  const editor = useDraftGuard(formState.isDirty, save.isPending);
-  const requestClose = () => editor.close(onClose);
-  const err = (p: string) => fieldError(formState.errors, p);
-  const submit = handleSubmit((v) => save.mutate(v), onInvalid(toast));
-  const formId = useId();
-  return (
-    <Modal
-      open
-      onClose={requestClose}
-      width={760}
-      title="Editar dados do faturamento"
-      footer={
-        <>
-          <Button variant="outline" onClick={requestClose}>Cancelar</Button>
-          <Button variant="default" loading={save.isPending} type="submit" form={formId}>Salvar</Button>
-        </>
-      }
-    >
-      <form id={formId} className="stack-sm" onSubmit={submit}>
-        <FormRow>
-          <Field label="Próxima fatura" required htmlFor="b-next" error={err('nextInvoiceNumber')} hint="Número sequencial da próxima fatura emitida.">
-            <TextInput id="b-next" type="number" min={1} {...register('nextInvoiceNumber')} invalid={!!err('nextInvoiceNumber')} />
-          </Field>
-          <Field label="Tipo de serviço" htmlFor="b-type">
-            <TextInput id="b-type" {...register('serviceType')} placeholder="Ex.: Serviços advocatícios" />
-          </Field>
-        </FormRow>
-        <Field label="Observações" htmlFor="b-notes" hint="Aparece na fatura." error={err('notes')}>
-          <Textarea id="b-notes" rows={3} {...register('notes')} />
-        </Field>
-        <h3 style={{ margin: 'var(--space-4) 0 0' }}>Impostos</h3>
-        <Controller
-          control={control}
-          name="taxes"
-          render={({ field }) => (
-            <RepeatableRows
-              items={(field.value ?? []) as { name: string; pct: number | string; minRetention: number | string }[]}
-              onChange={field.onChange}
-              addLabel="Adicionar imposto"
-              empty={() => ({ name: '', pct: '', minRetention: '' })}
-              render={(t, up, i) => (
-                <div className="grid grid-cols-[minmax(0,1fr)_120px_160px] items-end gap-2 max-[900px]:grid-cols-1">
-                  <Field label="Imposto" required error={err(`taxes.${i}.name`)}>
-                    <TextInput aria-label="Nome do imposto" value={t.name} onChange={(e) => up({ ...t, name: e.target.value })} invalid={!!err(`taxes.${i}.name`)} />
-                  </Field>
-                  <Field label="%" required error={err(`taxes.${i}.pct`)}>
-                    <TextInput aria-label="Percentual" inputMode="decimal" value={String(t.pct)} onChange={(e) => up({ ...t, pct: e.target.value.replace(',', '.') })} invalid={!!err(`taxes.${i}.pct`)} />
-                  </Field>
-                  <Field label="Mín. retenção" required error={err(`taxes.${i}.minRetention`)}>
-                    <MoneyInput aria-label="Mínimo de retenção" value={t.minRetention === '' ? null : String(t.minRetention)} onChange={(v) => up({ ...t, minRetention: v ?? '' })} invalid={!!err(`taxes.${i}.minRetention`)} />
-                  </Field>
-                </div>
-              )}
-            />
-          )}
-        />
-        <Field label="Simples nacional">
-          <Controller
-            control={control}
-            name="simplesNacional"
-            render={({ field }) => (
-              <RadioGroup value={field.value ? 'Y' : 'N'} onChange={(v) => field.onChange(v === 'Y')} options={[{ value: 'Y', label: 'Sim' }, { value: 'N', label: 'Não' }]} />
-            )}
-          />
-        </Field>
       </form>
     </Modal>
   );

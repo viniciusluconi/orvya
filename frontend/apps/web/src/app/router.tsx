@@ -69,7 +69,7 @@ function OutsideApp() {
   const [leave] = useState(() => !siteOnThisHost());
   const target = siteUrl(loc.pathname + loc.search + loc.hash);
   useEffect(() => { if (leave) window.location.replace(target); }, [leave, target]);
-  return leave ? <Spinner className="min-h-svh" /> : <S><NotFoundPage /></S>;
+  return <PublicLayout>{leave ? <Spinner /> : <Suspense fallback={<Spinner />}><NotFoundPage /></Suspense>}</PublicLayout>;
 }
 
 function RedirectToLogin() {
@@ -146,15 +146,21 @@ const appRoutes: RouteObject[] = [
 ];
 
 export const router = createBrowserRouter([{ element: <NavigationCoordinator />, errorElement: <RecoveryBoundary><RouteError /></RecoveryBoundary>, children: [
-  { path: '/login', element: <S><LoginPage /></S> },
-  // "Sair" pelo site: encerra a sessão no host do app e volta para a página do site (`?volta=`).
-  { path: '/sair', element: <S><SignOutPage /></S> },
-  { path: '/forgot-password', element: <S><Pw.Forgot /></S> },
-  { path: '/reset-password/:token', element: <S><Pw.Reset /></S> },
-  { path: '/invite/:token', element: <S><Pw.Invite /></S> },
-  { path: '/signup', element: <S><Pw.Signup /></S> },
-  { path: '/install', element: <S><InstallPage /></S> },
-  { path: '/dev/styleguide', element: <S>{import.meta.env.DEV ? <StyleguidePage /> : <NotFoundPage />}</S> },
+  {
+    element: <Suspense fallback={<PublicLayout><Spinner /></PublicLayout>}><Outlet /></Suspense>,
+    errorElement: <PublicLayout><RouteError /></PublicLayout>,
+    children: [
+      { path: '/login', element: <LoginPage /> },
+      { path: '/sair', element: <SignOutPage /> },
+      { path: '/forgot-password', element: <Pw.Forgot /> },
+      { path: '/reset-password/:token', element: <Pw.Reset /> },
+      { path: '/invite/:token', element: <Pw.Invite /> },
+      { path: '/signup', element: <Pw.Signup /> },
+      { path: '/install', element: <InstallPage /> },
+      { path: '*', element: <OutsideApp /> },
+    ],
+  },
+  { path: '/dev/styleguide', element: <S>{import.meta.env.DEV ? <StyleguidePage /> : <PublicLayout><NotFoundPage /></PublicLayout>}</S> },
   { path: '/', element: <Navigate to="/app" replace /> },
   {
     element: <Authed />,
@@ -165,5 +171,4 @@ export const router = createBrowserRouter([{ element: <NavigationCoordinator />,
       { path: '/portal', element: <PortalShell />, children: portal },
     ],
   },
-  { path: '*', element: <OutsideApp /> },
 ]}]);

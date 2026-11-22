@@ -127,17 +127,17 @@ export function ReviewDrawer({ reviewId, onClose }: { reviewId: string | null; o
             {usage && <><dt className="text-muted-foreground">Uso</dt><dd className="m-0">{number(usage.turns)} passos · {number(usage.input + usage.cacheRead + usage.cacheWrite)} tokens de entrada ({number(usage.cacheRead)} do cache) · {number(usage.output)} de saída</dd></>}
             <dt className="text-muted-foreground">Registro de integridade</dt><dd className="m-0 font-mono text-xs">{r.docPath}</dd>
           </dl>
-          {r.summary && <section><h3 className="mt-0 mb-2 text-sm font-semibold">Resultado</h3><p className="m-0 whitespace-pre-line">{r.summary}</p></section>}
+          {r.summary && <section><h3 className="mt-0 mb-2 text-sm font-normal">Resultado</h3><p className="m-0 whitespace-pre-line">{r.summary}</p></section>}
           {r.findings.length > 0 && (
             <section>
-              <h3 className="mt-0 mb-2 text-sm font-semibold">Achados ({r.findings.length})</h3>
+              <h3 className="mt-0 mb-2 text-sm font-normal">Achados ({r.findings.length})</h3>
               <ul className="m-0 list-none divide-y divide-border rounded-md border border-border p-0">
                 {r.findings.map((f, index) => (
                   <li key={index} className="space-y-1 px-4 py-3">
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge tone={SEVERITY[f.severity]?.[0] ?? 'neutral'}>{SEVERITY[f.severity]?.[1] ?? f.severity}</Badge>
                       <Badge tone={f.fixed ? 'success' : 'warning'}>{f.fixed ? 'Corrigido' : 'Pendente'}</Badge>
-                      <span className="font-semibold">{f.title}</span>
+                      <span className="font-normal">{f.title}</span>
                     </div>
                     {f.file && <p className="m-0 font-mono text-xs text-muted-foreground">{f.file}</p>}
                     {f.detail && <p className="m-0 whitespace-pre-line text-muted-foreground">{f.detail}</p>}
@@ -148,7 +148,7 @@ export function ReviewDrawer({ reviewId, onClose }: { reviewId: string | null; o
           )}
           {r.checks.length > 0 && (
             <section>
-              <h3 className="mt-0 mb-2 text-sm font-semibold">Verificações finais</h3>
+              <h3 className="mt-0 mb-2 text-sm font-normal">Verificações finais</h3>
               <ul className="m-0 list-none space-y-1 p-0">
                 {r.checks.map((check) => (
                   <li key={check.key} className="flex items-center gap-2">
@@ -160,7 +160,7 @@ export function ReviewDrawer({ reviewId, onClose }: { reviewId: string | null; o
             </section>
           )}
           <section>
-            <h3 className="mt-0 mb-2 text-sm font-semibold">Arquivos alterados ({r.changedFiles.length})</h3>
+            <h3 className="mt-0 mb-2 text-sm font-normal">Arquivos alterados ({r.changedFiles.length})</h3>
             {r.changedFiles.length === 0 ? <EmptyState compact illustration="documents" title="Nenhum arquivo alterado" /> : (
               <ul className="m-0 list-none space-y-1 p-0">
                 {r.changedFiles.map((file) => (
@@ -176,7 +176,7 @@ export function ReviewDrawer({ reviewId, onClose }: { reviewId: string | null; o
             <p className="mt-2 mb-0 text-xs text-muted-foreground">Nada foi commitado nem publicado. Depois de conferir as alterações, faça o commit em <Link to={reviewsPath('repository')} onClick={onClose}>Revisões › Repositório</Link>.</p>
           </section>
           <section>
-            <h3 className="mt-0 mb-2 text-sm font-semibold">Registro</h3>
+            <h3 className="mt-0 mb-2 text-sm font-normal">Registro</h3>
             <ReviewLog log={r.log} running={active} />
           </section>
         </div>

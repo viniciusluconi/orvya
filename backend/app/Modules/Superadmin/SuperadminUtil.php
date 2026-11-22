@@ -30,6 +30,7 @@ final class SuperadminUtil
         'billing.invoice.paid' => 'Fatura paga', 'billing.invoice.overdue' => 'Fatura vencida', 'billing.invoice.cancel' => 'Fatura cancelada', 'billing.invoice.refund' => 'Fatura estornada',
         'billing.invoice.receive_in_cash' => 'Fatura recebida em dinheiro', 'billing.invoice.simulate' => 'Pagamento simulado', 'billing.dunning.stage' => 'Etapa da cobrança automática', 'billing.dunning.pause' => 'Cobrança automática pausada',
         'setting.update' => 'Configuração alterada', 'notice.create' => 'Aviso criado', 'notice.update' => 'Aviso alterado', 'notice.delete' => 'Aviso excluído', 'integration.update' => 'Integração alterada',
+        'news.create' => 'Notícia criada', 'news.update' => 'Notícia alterada', 'news.delete' => 'Notícia excluída',
         'featureflag.create' => 'Feature flag criada', 'featureflag.update' => 'Feature flag alterada', 'featureflag.override' => 'Override de feature flag', 'featureflag.delete' => 'Feature flag excluída',
         'system.job.run' => 'Tarefa executada manualmente', 'system.mail.retry' => 'E-mail reenviado',
         'database.connection.create' => 'Conexão de banco cadastrada', 'database.connection.update' => 'Conexão de banco atualizada', 'database.connection.delete' => 'Cadastro de conexão removido',

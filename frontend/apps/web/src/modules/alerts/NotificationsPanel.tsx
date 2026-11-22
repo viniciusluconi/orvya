@@ -1,50 +1,98 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import type { MovementHearingSuggestion } from '@orvya/shared';
-import { Button, Counter, DRAWER_SLIDE, EmptyState, Icon, IconButton, Skeleton, TabPanel, Tabs, useToast } from '@orvya/ui';
-import { closeButtonClass } from '@orvya/ui/lib/utils';
+import { ALERT_CATEGORY_LABEL, type MovementHearingSuggestion } from '@orvya/shared';
+import { Button, Checkbox, EmptyState, Icon, Skeleton, useToast } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
-import { NotificationDays, NotificationItem } from './NotificationList';
+import { dateTime } from '@/lib/format';
+import { AlertContext } from './AlertContext';
+import { ALERT_ICON } from './alertIcons';
+import { formatAlertText } from './alertPresentation';
+import { HearingSuggestions } from './HearingSuggestions';
 import type { AlertRow } from './types';
 import { useAlertCounts } from './useAlertCounts';
 import { useNotificationMarks } from './useNotificationMarks';
 
-export type NotificationsTab = 'IMPORTANT' | 'UNREAD';
-
 export const NOTIFICATIONS_PANEL_ID = 'notifications-panel';
 
-const FILTER: Record<NotificationsTab, Record<string, boolean>> = { IMPORTANT: { important: true }, UNREAD: { unread: true } };
-const EMPTY: Record<NotificationsTab, { title: string; description: string }> = {
-  IMPORTANT: { title: 'Nenhuma notificação importante', description: 'Marque uma notificação como importante para encontrá-la aqui.' },
-  UNREAD: { title: 'Tudo em dia', description: 'As novas notificações aparecem aqui assim que chegam.' },
-};
 const PAGE = 20;
 /** Fora do painel, mas sem fechá-lo: avisos, menus e diálogos abertos por cima dele. */
 const KEEP_OPEN = '[data-sonner-toaster], [data-radix-popper-content-wrapper], [role="dialog"], [role="alertdialog"], [role="menu"]';
-/** Como as gavetas (`drawer-slide`): entra pela borda direita da tela e sai por ela. */
-const ENTER = [{ transform: 'translateX(100%)' }, { transform: 'none' }];
-const OUT = { transform: 'translateX(100%)' };
+/** Como no Efí: entra e sai deslizando 30 px para a direita com esmaecimento, em 300 ms (ease). */
+const HIDDEN = { opacity: 0, transform: 'translateX(30px)' };
+const SHOWN = { opacity: 1, transform: 'none' };
+const MOTION = { duration: 300, easing: 'ease' };
 
 function canAnimate(node: HTMLElement) {
   return typeof node.animate === 'function' && !node.ownerDocument.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 }
 
+/** Tempo relativo como no Efí: "Agora", "Há 5 min", "Há 8 horas", "Há 1 dia"; depois de 30 dias, a data. */
+function ago(at: string, now: number = Date.now()) {
+  const minutes = Math.floor((now - new Date(at).getTime()) / 60_000);
+  if (minutes < 1) return 'Agora';
+  if (minutes < 60) return `Há ${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `Há ${hours} ${hours === 1 ? 'hora' : 'horas'}`;
+  const days = Math.floor(hours / 24);
+  if (days < 30) return `Há ${days} ${days === 1 ? 'dia' : 'dias'}`;
+  return dateTime(at).slice(0, 10);
+}
+
 /**
- * Painel do sino do cabeçalho, à direita e logo abaixo do cabeçalho: entra deslizando pela borda direita da tela e sai
- * por ela, nos tempos das gavetas (`DRAWER_SLIDE`). Sem escurecer a página e sem título: as abas Importantes e Não
- * lidas e a lista compacta em grupos de Hoje, Ontem e Anteriores (ícone da categoria, título com a hora à direita,
- * vínculo e texto em até duas linhas cada e as sugestões de audiência), com a bolinha que marca como lida ou não lida
- * e o botão de importante em cada notificação. O que muda pela bolinha ou pelo importante fica no lugar, na nova
- * situação, até o painel fechar ou a aba mudar, para desfazer com outro clique. Fecha com Esc, com o clique fora dele,
- * ao abrir uma notificação e ao trocar de página.
+ * Item no padrão do Efí: à esquerda o título (14 px, regular), o vínculo e o texto (12 px, em Grafite, quebras
+ * preservadas), a sugestão de audiência e o link "Visualizar" com o ícone da categoria; à direita a caixa que marca
+ * como lida (marcada) ou não lida e, embaixo, o tempo relativo. Não lida em Bruma; todas com a divisória embaixo.
  */
-export function NotificationsPanel({ open, onClose, tab, onTab, anchor, onHearingSuggestion }: {
+function PanelItem({ alert: a, onOpen, onToggleRead, onHearingSuggestion }: {
+  alert: AlertRow;
+  onOpen: () => void;
+  onToggleRead: () => void;
+  onHearingSuggestion: (suggestion: MovementHearingSuggestion) => void;
+}) {
+  const unread = !a.readAt;
+  const title = formatAlertText(a.title);
+  return (
+    <li data-unread={unread || undefined} className="border-b border-border data-[unread]:bg-primary-soft">
+      <div className="flex gap-3 p-3">
+        <div className="flex min-w-0 flex-1 flex-col">
+          <button type="button" className="min-w-0 cursor-pointer bg-transparent p-0 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" onClick={onOpen}>
+            <h4 className="m-0 text-sm leading-[17.5px] font-normal [overflow-wrap:anywhere] text-foreground">
+              {unread && <span className="sr-only">Não lida: </span>}
+              {title}
+              <span className="sr-only"> · {ALERT_CATEGORY_LABEL[a.category]}</span>
+            </h4>
+            <AlertContext alert={a} className="mt-1 block text-xs leading-[18px] [overflow-wrap:anywhere] text-foreground" />
+            {a.body && <p className="m-0 mt-1 text-xs leading-[18px] font-normal whitespace-pre-line [overflow-wrap:anywhere] text-muted-foreground">{formatAlertText(a.body)}</p>}
+          </button>
+          {!!a.matter && !!a.hearingSuggestions?.length && <div className="mt-2"><HearingSuggestions alert={a} onSelect={onHearingSuggestion} /></div>}
+          {a.link && (
+            <button type="button" className="mt-2 inline-flex w-fit cursor-pointer items-center gap-3 bg-transparent p-0 text-sm text-primary-text hover:text-primary-text-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" onClick={onOpen}>
+              Visualizar
+              <Icon name={ALERT_ICON[a.category] ?? ALERT_ICON.OTHER} className="size-5!" aria-hidden />
+            </button>
+          )}
+        </div>
+        <div className="flex flex-none flex-col items-end gap-2">
+          <Checkbox aria-label={unread ? `Marcar como lida: ${title}` : `Marcar como não lida: ${title}`} checked={!unread} onCheckedChange={onToggleRead} />
+          <time dateTime={a.createdAt} title={dateTime(a.createdAt)} className="mt-auto text-xs whitespace-nowrap text-muted-foreground tabular-nums">{ago(a.createdAt)}</time>
+        </div>
+      </div>
+    </li>
+  );
+}
+
+/**
+ * Painel do sino do cabeçalho no padrão do Efí, com a paleta do Orvya: fixo à direita, logo abaixo do cabeçalho, com
+ * 448 px, cantos de 4 px só à esquerda, borda fina e sombra suave, sem escurecer a página. Dentro, 16 px de respiro (8 px
+ * à direita, com a barra de rolagem estável), o título "Notificações" (20 px) com "Marcar todas como lidas" à direita e
+ * a lista de todas as notificações, as não lidas em destaque. Entra e sai deslizando 30 px com esmaecimento. Fecha com
+ * o clique fora dele, com o sino, com Esc, ao abrir uma notificação e ao trocar de página.
+ */
+export function NotificationsPanel({ open, onClose, anchor, onHearingSuggestion }: {
   open: boolean;
   onClose: (opts?: { restoreFocus?: boolean }) => void;
-  tab: NotificationsTab;
-  onTab: (tab: NotificationsTab) => void;
   /** O botão do sino: o clique nele não conta como "fora", e o foco volta para ele ao fechar com Esc. */
   anchor: RefObject<HTMLElement | null>;
   /** A sugestão de audiência abre o formulário ou a revisão fora do painel, que fecha antes. */
@@ -61,17 +109,17 @@ export function NotificationsPanel({ open, onClose, tab, onTab, anchor, onHearin
     if (open) setMounted(true);
   }, [open]);
 
-  // Entrada: da borda direita até o lugar; o foco vai para a aba escolhida.
+  // Entrada: desliza da direita e aparece; o foco vai para o painel.
   useLayoutEffect(() => {
     const node = panel.current;
     if (!open || !mounted || !node) return;
-    node.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus({ preventScroll: true });
+    node.focus({ preventScroll: true });
     if (!canAnimate(node)) return;
-    const animation = node.animate(ENTER, DRAWER_SLIDE.enter);
+    const animation = node.animate([HIDDEN, SHOWN], MOTION);
     return () => animation.cancel();
   }, [open, mounted]);
 
-  // Saída: volta para fora da tela pela direita; só então sai da página.
+  // Saída: desliza para a direita e some; só então sai da página.
   useEffect(() => {
     if (open || !mounted) return;
     const node = panel.current;
@@ -85,10 +133,10 @@ export function NotificationsPanel({ open, onClose, tab, onTab, anchor, onHearin
       done = true;
       setMounted(false);
     };
-    const animation = node.animate([{ transform: getComputedStyle(node).transform }, OUT], { ...DRAWER_SLIDE.exit, fill: 'forwards' });
+    const animation = node.animate([SHOWN, HIDDEN], { ...MOTION, fill: 'forwards' });
     animation.finished.then(finish, finish);
     // Numa aba em segundo plano a animação não anda: o painel sai mesmo assim.
-    const fallback = setTimeout(finish, DRAWER_SLIDE.exit.duration + 400);
+    const fallback = setTimeout(finish, MOTION.duration + 400);
     return () => {
       clearTimeout(fallback);
       animation.cancel();
@@ -118,29 +166,28 @@ export function NotificationsPanel({ open, onClose, tab, onTab, anchor, onHearin
   }, [open, onClose, anchor]);
 
   const list = useInfiniteQuery({
-    queryKey: ['alerts', 'panel', tab],
-    queryFn: ({ pageParam, signal }) => api.get<{ items: AlertRow[]; nextCursor: string | null; total: number }>('/alerts', { ...FILTER[tab], limit: PAGE, ...(pageParam ? { cursor: pageParam } : {}) }, { signal }),
+    queryKey: ['alerts', 'panel', 'ALL'],
+    queryFn: ({ pageParam, signal }) => api.get<{ items: AlertRow[]; nextCursor: string | null; total: number }>('/alerts', { limit: PAGE, ...(pageParam ? { cursor: pageParam } : {}) }, { signal }),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor,
     enabled: mounted,
     refetchInterval: open ? 60_000 : false,
   });
   const rows = useMemo(() => list.data?.pages.flatMap((page) => page.items) ?? [], [list.data]);
-  // Notificações marcadas pela bolinha ou pelo importante nesta abertura: continuam na lista até fechar ou trocar de aba.
+  // Notificações marcadas pela caixa nesta abertura: continuam no lugar até fechar.
   const marks = useNotificationMarks(rows);
   const { items, reset, refresh } = marks;
 
-  // Recomeça ao abrir e ao trocar de aba; ao fechar, a lista fica como está até o painel sair.
+  // Recomeça ao abrir; ao fechar, a lista fica como está até o painel sair.
   useEffect(() => {
     if (open) reset();
-  }, [open, tab, reset]);
+  }, [open, reset]);
 
-  // Vale para a aba aberta, como na página de notificações: em Importantes, só as importantes.
   const markAllRead = async () => {
     if (busy) return;
     setBusy(true);
     try {
-      await api.post('/alerts/read-all', tab === 'IMPORTANT' ? { important: true } : {});
+      await api.post('/alerts/read-all', {});
       reset();
       toast.success('Notificações marcadas como lidas.');
       await refresh();
@@ -156,82 +203,53 @@ export function NotificationsPanel({ open, onClose, tab, onTab, anchor, onHearin
   };
 
   if (!mounted) return null;
-  const c = counts.data;
-  const badge = (n?: number) => (n ? <span className="ml-1 inline-flex"><Counter value={n} red /></span> : undefined);
-  const empty = EMPTY[tab];
-  const unreadHere = items.some((a) => !a.readAt) || (tab === 'IMPORTANT' && !!c?.important);
+  const unreadHere = items.some((a) => !a.readAt) || !!counts.data?.unread;
 
-  // Sem portal: renderizado dentro do cabeçalho, herda as medidas da casca (`--shell-header-h`, `--shell-top-offset`). A
-  // moldura corta o painel na borda direita enquanto ele entra e sai.
+  // Sem portal: renderizado dentro do cabeçalho, herda as medidas da casca (`--shell-header-h`, `--shell-top-offset`).
   return (
-    <div data-slot="notifications-panel-frame" className="pointer-events-none fixed top-[calc(var(--shell-top-offset,0px)+var(--shell-header-h))] right-0 bottom-0 z-30 w-full overflow-hidden sm:w-[28rem]">
+    <div data-slot="notifications-panel-frame" className="pointer-events-none fixed top-[calc(var(--shell-top-offset,0px)+var(--shell-header-h))] right-0 bottom-0 z-30 w-full sm:w-[28rem]">
       <div
         ref={panel}
         id={NOTIFICATIONS_PANEL_ID}
         role="dialog"
         aria-modal="false"
-        aria-label="Notificações"
-        className="pointer-events-auto flex h-full min-h-0 flex-col border-l border-border bg-background"
+        aria-labelledby={`${NOTIFICATIONS_PANEL_ID}-title`}
+        tabIndex={-1}
+        className="pointer-events-auto flex h-full min-h-0 flex-col rounded-l-sm border border-r-0 border-border bg-background py-4 pr-2 pl-4 shadow-[0_10px_16px_0_color-mix(in_srgb,var(--foreground)_12%,transparent)] outline-none"
       >
-        <div className="flex h-12 flex-none items-stretch gap-1 border-b border-border pr-2 pl-1.5">
-          <Tabs<NotificationsTab>
-            idPrefix={NOTIFICATIONS_PANEL_ID}
-            ariaLabel="Notificações"
-            value={tab}
-            onChange={onTab}
-            className="min-w-0 flex-1 [&_[data-slot=tabs-list]]:h-full [&_[data-slot=tabs-list]]:border-b-0"
-            items={[
-              { key: 'IMPORTANT', label: 'Importantes', badge: badge(c?.important) },
-              { key: 'UNREAD', label: 'Não lidas', badge: badge(c?.unread) },
-            ]}
-          />
-          <div className="flex flex-none items-center">
-            <IconButton label="Marcar todas como lidas" size="icon-sm" variant="ghost" disabled={busy || !unreadHere} onClick={() => void markAllRead()}>
-              <Icon name="done_all" />
-            </IconButton>
-            <IconButton label="Preferências de notificação" size="icon-sm" variant="ghost" onClick={() => go('/app/profile/notifications')}>
-              <Icon name="settings" />
-            </IconButton>
-            <Button variant="ghost" size="icon-sm" className={closeButtonClass} aria-label="Fechar notificações" onClick={() => onClose({ restoreFocus: true })}>
-              <Icon name="close" />
-            </Button>
+        <div className="mb-5 flex flex-none items-center gap-3 pr-2">
+          <h3 id={`${NOTIFICATIONS_PANEL_ID}-title`} className="m-0 min-w-0 flex-1 text-xl leading-7 font-normal text-foreground">Notificações</h3>
+          <button type="button" disabled={busy || !unreadHere} className="flex-none cursor-pointer bg-transparent p-0 text-sm text-primary-text hover:text-primary-text-hover disabled:cursor-default disabled:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" onClick={() => void markAllRead()}>
+            Marcar todas como lidas
+          </button>
+        </div>
+
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1 [scrollbar-gutter:stable]">
+          {list.isError ? (
+            <ErrorCard error={list.error} onRetry={() => list.refetch()} />
+          ) : list.isLoading ? (
+            <Skeleton height={96} count={5} />
+          ) : !items.length ? (
+            <div className="py-10"><EmptyState compact illustration="notifications" title="Tudo em dia" description="As novas notificações aparecem aqui assim que chegam." /></div>
+          ) : (
+            <ul className="m-0 flex list-none flex-col p-0">
+              {items.map((a) => (
+                <PanelItem
+                  key={a.id}
+                  alert={a}
+                  onOpen={() => marks.open(a, go)}
+                  onToggleRead={() => marks.toggleRead(a)}
+                  onHearingSuggestion={(suggestion) => onHearingSuggestion(a, suggestion)}
+                />
+              ))}
+            </ul>
+          )}
+          <div className="flex flex-col items-center gap-1 py-3">
+            {list.hasNextPage && <Button variant="ghost" size="sm" loading={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>Mostrar mais</Button>}
+            <button type="button" className="cursor-pointer bg-transparent p-0 text-sm text-primary-text hover:text-primary-text-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" onClick={() => go('/app/alerts')}>
+              Ver todas as notificações
+            </button>
           </div>
-        </div>
-
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-          <TabPanel idPrefix={NOTIFICATIONS_PANEL_ID} value={tab}>
-            {list.isError ? (
-              <div className="p-4"><ErrorCard error={list.error} onRetry={() => list.refetch()} /></div>
-            ) : list.isLoading ? (
-              <div className="p-4"><Skeleton height={64} count={5} /></div>
-            ) : !items.length ? (
-              <div className="px-4 py-10"><EmptyState compact illustration="notifications" title={empty.title} description={empty.description} /></div>
-            ) : (
-              <>
-                <NotificationDays rows={items}>
-                  {(a) => (
-                    <NotificationItem
-                      key={a.id}
-                      alert={a}
-                      onOpen={() => marks.open(a, go)}
-                      onToggleRead={() => marks.toggleRead(a)}
-                      onToggleImportant={() => marks.toggleImportant(a)}
-                      onHearingSuggestion={(suggestion) => onHearingSuggestion(a, suggestion)}
-                    />
-                  )}
-                </NotificationDays>
-                {list.hasNextPage && (
-                  <div className="p-3 text-center">
-                    <Button variant="ghost" size="sm" loading={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>Mostrar mais</Button>
-                  </div>
-                )}
-              </>
-            )}
-          </TabPanel>
-        </div>
-
-        <div className="border-t border-border p-2">
-          <Button variant="ghost" className="w-full" onClick={() => go('/app/alerts')}>Ver todas as notificações</Button>
         </div>
       </div>
     </div>

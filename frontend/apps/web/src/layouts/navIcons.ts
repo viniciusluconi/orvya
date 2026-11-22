@@ -24,10 +24,7 @@ export const APP_NAV_ICONS = {
   signatures: 'ink_pen',
 } as const satisfies Record<string, IconName>;
 
-/**
- * Ícone de um item do menu lateral: sempre o regular (contorno), também no item ativo, que se distingue pelo fundo e
- * pelo rótulo em semibold. O preenchido (FILL 1) destoava do pacote de ícones no menu.
- */
+/** Os itens da navegação lateral usam ícones de contorno em todas as rotas. */
 export function navIcon(icon: ReactNode): ReactNode {
   return isValidElement<{ filled?: boolean }>(icon) ? cloneElement(icon, { filled: false }) : icon;
 }

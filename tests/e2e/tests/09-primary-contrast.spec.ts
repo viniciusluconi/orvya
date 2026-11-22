@@ -48,8 +48,8 @@ for (const theme of ['light', 'dark']) {
     expect(await contrast(link)).toBeGreaterThanOrEqual(4.5);
     await hover(link);
     expect(await contrast(link)).toBeGreaterThanOrEqual(4.5);
-    for (const counter of await page.locator('[data-slot="counter"]:not(.bg-destructive)').all()) {
-      expect(await contrast(counter)).toBeGreaterThanOrEqual(4.5);
+    for (const badge of await page.locator('[data-slot="badge"], [data-slot="counter"]').all()) {
+      expect(await contrast(badge)).toBeGreaterThanOrEqual(4.5);
     }
     const selectedDay = page.locator('button[data-selected-single="true"]').first();
     expect(await contrast(selectedDay)).toBeGreaterThanOrEqual(4.5);

@@ -5,10 +5,11 @@ import { getAppTheme, setAppTheme, subscribeAppTheme } from '@/lib/theme';
 
 /**
  * Interruptor de tema em pílula, comum ao app e ao Super Admin, com a preferência preservada ao navegar e recarregar.
- * 36 × 18 px com o botão de 14 px, menor que o glifo de 20 px dos botões só de ícone do cabeçalho (pedido do
- * responsável). O sol e a lua ficam em 14 px, abaixo do menor degrau da escala (16 px), por exceção deste controle.
- * No claro, trilho cinza (o `--switch-off` dos interruptores, 3,7:1 com o fundo e com o sol branco), botão branco à
- * esquerda e o sol à direita; no escuro, trilho Marinho claro com contorno sutil, a lua à esquerda e o botão à direita.
+ * Trilho de 48 × 24 px no cinza claro do tema (`--muted`, com contorno sutil) e botão redondo de 20 px na cor de ação
+ * (`--primary-action`, Azul Profundo no claro e Céu no escuro) com o ícone do tema atual no tom do texto sobre ação;
+ * o ícone do outro tema fica no trilho, em Grafite (`--muted-foreground`). No claro, o botão com o sol fica à
+ * esquerda e a lua à direita; no escuro, a lua vai no botão à direita e o sol fica à esquerda. Os ícones têm 14 px,
+ * abaixo do menor degrau da escala (16 px), por exceção deste controle.
  * `role="switch"` com nome fixo: o estado vai em `aria-checked`, e a dica diz o que o clique faz.
  */
 export function ThemeToggle({ className }: { className?: string }) {
@@ -23,11 +24,23 @@ export function ThemeToggle({ className }: { className?: string }) {
         aria-label="Modo escuro"
         data-slot="theme-switch"
         onClick={() => setAppTheme(dark ? 'light' : 'dark')}
-        className={cn('relative mx-1 h-4.5 w-9 shrink-0 rounded-full bg-switch-off transition-colors duration-200 motion-reduce:transition-none dark:bg-muted dark:ring-1 dark:ring-white/20 dark:ring-inset', className)}
+        className={cn('relative mx-1 h-6 w-12 shrink-0 rounded-full bg-muted ring-1 ring-border ring-inset transition-colors duration-200 motion-reduce:transition-none', className)}
       >
-        <Icon name="light_mode" className={cn('absolute top-0.5 right-1 size-3.5! text-white transition-opacity duration-200 motion-reduce:transition-none', dark && 'opacity-0')} />
-        <Icon name="dark_mode" className={cn('absolute top-0.5 left-1 size-3.5! text-white transition-opacity duration-200 motion-reduce:transition-none', !dark && 'opacity-0')} />
-        <span aria-hidden data-slot="theme-switch-thumb" className={cn('absolute top-0.5 left-0.5 size-3.5 rounded-full bg-white transition-transform duration-200 ease-out motion-reduce:transition-none', dark && 'translate-x-4.5')} />
+        <Icon
+          name={dark ? 'light_mode' : 'dark_mode'}
+          data-slot="theme-switch-idle"
+          className={cn('absolute top-[5px] size-3.5! text-muted-foreground', dark ? 'left-1.5' : 'right-1.5')}
+        />
+        <span
+          aria-hidden
+          data-slot="theme-switch-thumb"
+          className={cn(
+            'absolute top-0.5 left-0.5 flex size-5 items-center justify-center rounded-full bg-primary-action text-primary-foreground transition-transform duration-200 ease-out motion-reduce:transition-none',
+            dark && 'translate-x-6',
+          )}
+        >
+          <Icon name={dark ? 'dark_mode' : 'light_mode'} className="size-3.5!" />
+        </span>
       </button>
     </Tooltip>
   );

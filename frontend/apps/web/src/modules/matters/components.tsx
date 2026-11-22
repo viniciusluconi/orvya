@@ -1,6 +1,7 @@
 import { Tooltip } from '@orvya/ui';
 import { Icon, type IconSize } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
+import { badgeVariants } from '@orvya/ui/shadcn/badge';
 
 /**
  * Ícone do monitoramento automático do processo (vínculo com o tribunal), com um desenho por situação: ativo em verde
@@ -19,27 +20,14 @@ export function MonitorIcon({ monitored, status, size = 'sm' }: { monitored: boo
 }
 
 export type PartyChipPole = 'ACTIVE' | 'PASSIVE' | 'OTHER';
-const PARTY_CHIP_TONE: Record<PartyChipPole, string> = {
-  ACTIVE: 'bg-transparent p-0 text-primary-text',
-  PASSIVE: 'bg-transparent p-0 text-primary-text',
-  OTHER: 'bg-neutral-600 px-1.5 py-1 text-white',
-};
-const PARTY_CHIP_HOVER: Record<PartyChipPole, string> = {
-  ACTIVE: 'hover:underline',
-  PASSIVE: 'hover:underline',
-  OTHER: 'hover:bg-neutral-700 hover:text-white hover:no-underline',
-};
 
-/** Links das partes em azul por polo; os demais envolvidos mantêm a badge neutro. */
+/** Links das partes em azul por polo. Os demais envolvidos usam o badge neutro. */
 export function partyChipClass(pole: PartyChipPole, interactive = false) {
   return cn(
-    'inline-flex max-w-full rounded-md text-sm leading-5 no-underline [overflow-wrap:anywhere]',
-    PARTY_CHIP_TONE[pole],
-    interactive &&
-      cn(
-        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-        PARTY_CHIP_HOVER[pole],
-      ),
+    'max-w-full no-underline [overflow-wrap:anywhere]',
+    pole === 'OTHER' ? cn(badgeVariants({ variant: 'secondary' }), 'justify-start whitespace-normal') : 'inline-flex rounded-md text-sm leading-5 text-primary-text',
+    interactive && 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+    interactive && pole !== 'OTHER' && 'hover:underline',
   );
 }
 

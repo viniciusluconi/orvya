@@ -1,5 +1,6 @@
 import { Tooltip } from '@orvya/ui';
 import { useDraftGuard, Banner } from '@orvya/ui';
+import { Badge } from '@orvya/ui/shadcn/badge';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useEffect, useState } from 'react';
@@ -251,12 +252,12 @@ function SortableStep({ st, index, date, error, responsibleName, onEdit, onRemov
       </ShadButton>
       <span className="inline-flex size-6 flex-none items-center justify-center rounded-full bg-accent text-sm font-normal text-primary-text">{index + 1}</span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-sm font-semibold break-words text-foreground">{st.title || 'Nova tarefa'}</span>
+        <span className="text-sm font-normal break-words text-foreground">{st.title || 'Nova tarefa'}</span>
         <span className="text-sm text-muted-foreground">
           {ruleText(st)} · {st.priority ? `Prioridade ${PRIORITY_LABEL[st.priority].toLowerCase()}` : PRIORITY_LABEL[0]} · {st.responsibleMode === 'SPECIFIC_USER' ? responsibleName ?? 'Pessoa específica' : WORKFLOW_RESPONSIBLE_LABEL[st.responsibleMode]}
         </span>
       </div>
-      {date && <Tooltip content="Data simulada"><span className="rounded-sm bg-accent px-2 py-0.5 text-sm font-normal text-primary-text">{date.split('-').reverse().join('/')}</span></Tooltip>}
+      {date && <Tooltip content="Data simulada"><Badge className="tabular-nums">{date.split('-').reverse().join('/')}</Badge></Tooltip>}
       <div className="list-actions">
         <IconButton label="Editar atividade" variant="ghost" onClick={onEdit} size="icon-sm">
           <Icon name="edit" />

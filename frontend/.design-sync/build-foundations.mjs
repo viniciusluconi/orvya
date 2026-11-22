@@ -57,8 +57,8 @@ const page = (group, title, body, height) => `<!-- @dsCard group="${group}" view
   <link rel="stylesheet" href="../../../styles.css">
   <style>
     body{margin:0;padding:24px;background:var(--background);color:var(--foreground);font-family:var(--font-sans)}
-    h2{font-size:var(--text-lg);font-weight:600;margin:0 0 4px}
-    h3{font-size:11px;font-weight:600;text-transform:uppercase;color:var(--muted-foreground);margin:24px 0 8px;letter-spacing:.02em}
+    h2{font-size:var(--text-lg);font-weight:400;margin:0 0 4px}
+    h3{font-size:11px;font-weight:400;text-transform:uppercase;color:var(--muted-foreground);margin:24px 0 8px;letter-spacing:.02em}
     p.lead{font-size:var(--text-sm);color:var(--muted-foreground);margin:0 0 8px}
     .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
     .sw{border:1px solid var(--border);border-radius:var(--radius-md);overflow:hidden;font-size:12px}
@@ -84,10 +84,10 @@ const swatch = (v, label, utilName) => {
 // ---- Colors
 {
   const ramp = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950]
-    .map((n) => `<div style="background:var(--identity-primary-${n});color:${n >= 500 ? '#fff' : 'var(--foreground)'}">${n}</div>`).join('');
+    .map((n) => `<div style="background:var(--identity-primary-${n});color:${n >= 600 ? 'var(--identity-primary-foreground)' : 'var(--identity-overlay)'}">${n}</div>`).join('');
   const semantic = [
     ['--background', 'Fundo', 'bg-background'], ['--foreground', 'Texto', 'text-foreground'],
-    ['--primary', 'Primária (marca)', 'bg-primary'], ['--primary-action', 'Ação primária', 'bg-primary-action'],
+    ['--primary', 'Primária', 'bg-primary'], ['--primary-action', 'Ação primária', 'bg-primary-action'],
     ['--primary-text', 'Texto/link primário', 'text-primary-text'], ['--primary-soft', 'Primária suave', 'bg-primary-soft'],
     ['--secondary', 'Secundária', 'bg-secondary'], ['--muted', 'Muted (superfície)', 'bg-muted'],
     ['--muted-foreground', 'Texto secundário', 'text-muted-foreground'], ['--accent', 'Accent', 'bg-accent'],
@@ -95,19 +95,20 @@ const swatch = (v, label, utilName) => {
     ['--field', 'Fundo de campo de pesquisa', 'bg-field'], ['--input', 'Borda de campo', 'border-input'], ['--ring', 'Ring', 'ring-ring'],
   ].map(([v, l, u]) => swatch(v, l, u)).join('');
   const brand = [
-    ['--identity-primary', 'Azul Orvya · logo, ícones, gráficos e títulos grandes'], ['--identity-deep', 'Azul Profundo · botões, links e textos em azul'],
+    ['--identity-brand', 'Azul Orvya · logotipo'], ['--identity-primary', 'Azul primário · ícones e gráficos'],
+    ['--identity-deep', 'Azul Profundo · botões, links e textos em azul'], ['--identity-support', 'Turquesa · gráficos'],
     ['--identity-navy', 'Marinho · textos, títulos e fundos escuros'], ['--identity-sky', 'Céu · logo e destaques sobre Marinho'],
     ['--identity-mist', 'Bruma · superfícies, cartões e seleção'], ['--identity-graphite', 'Grafite · texto secundário e legendas'],
   ].map(([v, l]) => swatch(v, l)).join('');
   const status = [
-    ['--success', 'Verde · em dia', 'text-success'], ['--success-soft', 'Verde suave (badge)', 'bg-success-soft'],
-    ['--warning', 'Âmbar · atenção', 'text-warning'], ['--warning-soft', 'Âmbar suave (badge)', 'bg-warning-soft'],
-    ['--destructive', 'Vermelho · atrasado', 'text-destructive'], ['--destructive-soft', 'Vermelho suave (badge)', 'bg-destructive-soft'],
+    ['--success', 'Verde · em dia', 'text-success'], ['--success-soft', 'Verde suave', 'bg-success-soft'],
+    ['--warning', 'Âmbar · atenção', 'text-warning'], ['--warning-soft', 'Âmbar suave', 'bg-warning-soft'],
+    ['--destructive', 'Vermelho · atrasado', 'text-destructive'], ['--destructive-soft', 'Vermelho suave', 'bg-destructive-soft'],
   ].map(([v, l, u]) => swatch(v, l, u)).join('');
   const charts = [1, 2, 3, 4, 5].map((n) => swatch(`--chart-${n}`, `Gráfico ${n}`, `bg-chart-${n}`)).join('');
-  const body = `<h2>Cores</h2><p class="lead">Identidade visual Orvya v1.0: 60% branco, 20% Marinho, 12% Azul Orvya e 8% cores de apoio. Escala da marca (<code>--identity-primary-*</code>, também <code>blue-*</code> no Tailwind; as demais paletas do Tailwind seguem os cinzas frios e os status da marca) e papéis semânticos do tema. Use sempre o papel, nunca o hex.</p>
-<h3>Cores da marca</h3><div class="grid">${brand}</div>
-<h3>Escala — identity-primary (Bruma → Céu → Azul Orvya → Azul Profundo → Marinho)</h3><div class="ramp">${ramp}</div>
+  const body = `<h2>Cores</h2><p class="lead">As cores do SEEU seguem os papéis semânticos do Orvya. A escala <code>--identity-primary-*</code> também é usada em <code>blue-*</code> no Tailwind. Use o token semântico correspondente ao papel da cor.</p>
+<h3>Cores da interface e da marca</h3><div class="grid">${brand}</div>
+<h3>Escala primária</h3><div class="ramp">${ramp}</div>
 <h3>Papéis semânticos</h3><div class="grid">${semantic}</div>
 <h3>Status</h3><div class="grid">${status}</div>
 <h3>Gráficos</h3><div class="grid">${charts}</div>`;
@@ -125,13 +126,13 @@ const swatch = (v, label, utilName) => {
   const weights = [['font-normal', 400], ['font-medium', 500], ['font-semibold', 600], ['font-bold', 700]]
     .map(([c, w]) => { const u = util(c); return u ? `<div class="row"><div class="k"><code>${u}</code></div><div style="font-weight:${w}">Honorários contratuais · R$ 32.400,00</div></div>` : ''; }).join('');
   const roles = [
-    ['Título de página (PageHeader, font-heading)', 'font-family:var(--font-heading);font-size:var(--text-xl);font-weight:600;letter-spacing:-0.01em', 'Processos'],
-    ['Título de card/modal (font-heading)', 'font-family:var(--font-heading);font-size:var(--text-base);font-weight:600;letter-spacing:-0.01em', 'Adicionar tarefa'],
+    ['Título de página (PageHeader, font-heading)', 'font-family:var(--font-heading);font-size:var(--text-xl);font-weight:400;letter-spacing:-0.01em', 'Processos'],
+    ['Título de card/modal (font-heading)', 'font-family:var(--font-heading);font-size:var(--text-base);font-weight:400;letter-spacing:-0.01em', 'Adicionar tarefa'],
     ['Corpo (padrão do app)', 'font-size:var(--text-sm)', 'Cliente relatou atraso no pagamento das parcelas do contrato.'],
     ['Cabeçalho de tabela', 'font-size:13px;font-weight:600', 'Distribuído em'],
     ['Texto auxiliar', 'font-size:var(--text-xs);color:var(--muted-foreground)', 'Atualizado às 18:38'],
   ].map(([k, s, t]) => `<div class="row"><div class="k">${k}</div><div style="${s}">${t}</div></div>`).join('');
-  const body = `<h2>Tipografia</h2><p class="lead"><strong>Inter Variable</strong> em textos, interface e dados, com algarismos tabulares (<code>font-sans</code> / <code>var(--font-sans)</code>, já aplicada ao corpo) e <strong>Outfit Variable</strong> em títulos, destaques e números grandes (<code>font-heading</code>). Pesos 400, 500 e 600; ícones Material Symbols Rounded em SVG (peso 400, tamanho óptico 24), na escala de 16, 18, 20, 24, 32 e 40 px. Corpo padrão: <code>text-sm</code> (14px).</p>
+  const body = `<h2>Tipografia</h2><p class="lead"><strong>Roboto Variable</strong>, a fonte única, em textos, interface, dados e códigos, com algarismos tabulares (<code>font-sans</code> / <code>var(--font-sans)</code>, já aplicada ao corpo), e também em títulos, destaques e números grandes (<code>font-heading</code>, com o espaçamento de −1%). Pesos 400, 500 e 600; ícones Material Symbols Rounded em SVG (peso 400, tamanho óptico 24), na escala de 16, 18, 20, 24, 32 e 40 px. Corpo padrão: <code>text-sm</code> (14px).</p>
 <h3>Escala</h3>${rows}<h3>Pesos</h3>${weights}<h3>Papéis no app</h3>${roles}`;
   mkdirSync(join(cardsOut, 'Typography'), { recursive: true });
   writeFileSync(join(cardsOut, 'Typography/Typography.html'), page('Type', 'Tipografia', body, 1000));

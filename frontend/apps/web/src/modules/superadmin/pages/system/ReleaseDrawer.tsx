@@ -109,12 +109,12 @@ export function ReleaseDrawer({ data, onClose, onRequested }: { data: SystemPane
             <TextInput id="rel-version" value={version} maxLength={20} placeholder="1.0.3" onChange={(e) => setVersion(e.target.value)} />
           </Field>
         </div>
-        <Field label="Notas da revisão" htmlFor="rel-notes" required error={errors.notes}>
+        <Field label="Notas da revisão" htmlFor="rel-notes" required error={errors.notes} hint="Comece com [App] cada parágrafo sobre novidades para o usuário que deve aparecer nas notícias.">
           <Textarea id="rel-notes" rows={4} maxLength={5000} value={notes} placeholder="Resumo da versão: objetivo, impacto para os usuários, observações." onChange={(e) => setNotes(e.target.value)} />
         </Field>
         <div className="-mt-3"><Button size="sm" variant="outline" disabled={!canGenerate} loading={text.generating === 'notes'} onClick={() => text.run({ kind: 'notes', version, notes, changes })}>Gerar notas da revisão</Button></div>
-        <Field label="Alterações realizadas" htmlFor="rel-changes" required error={errors.changes} hint="Uma alteração por linha. Vai para o CHANGELOG.md e o histórico de versões.">
-          <Textarea id="rel-changes" rows={6} maxLength={10000} value={changes} placeholder={'Correção no envio de e-mails\nNovo filtro de prazos na agenda'} onChange={(e) => setChanges(e.target.value)} />
+        <Field label="Alterações realizadas" htmlFor="rel-changes" required error={errors.changes} hint="Uma alteração por linha. Marque com [App] apenas as mudanças do aplicativo do usuário que devem aparecer nas notícias.">
+          <Textarea id="rel-changes" rows={6} maxLength={10000} value={changes} placeholder={'Correção no envio de e-mails\n[App] Novo filtro de prazos na agenda'} onChange={(e) => setChanges(e.target.value)} />
         </Field>
         <div className="-mt-3"><Button size="sm" variant="outline" disabled={!canGenerate} loading={text.generating === 'changes'} onClick={() => text.run({ kind: 'changes', version, notes, changes })}>Gerar alterações realizadas</Button></div>
         <p className="m-0 text-xs text-muted-foreground">{generateHint}</p>

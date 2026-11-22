@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import { ArrowRight, LogIn } from '@orvya/ui/icons';
 import { email as emailSchema, googleSignupDetailsSchema, hasOrigin, mobilePhoneSchema, signupDetailsSchema } from '@orvya/shared';
-import { Banner, Button, Field, MaskedInput, masks, PasswordInput, Spinner, TextInput } from '@orvya/ui';
+import { Banner, Button, CodeInput, Field, MaskedInput, masks, PasswordInput, Spinner, TextInput } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useRefreshMe } from '@/lib/auth';
@@ -15,9 +15,9 @@ import { applyApiErrors } from '@/lib/forms';
 import { useCodeTimer } from '@/lib/useCodeTimer';
 import { GoogleButton, GoogleErrorBanner } from '@/components/GoogleSignIn';
 import { ErrorCard } from '@/components/ErrorCard';
-import { accountStyles as a, AccountPage, OrSeparator, StepCount } from './AccountLayout';
-import { CodeAside, DetailsAside, SignupStage } from './SignupScene';
-import { CodeInput, readSignupChallenge, saveSignupChallenge, type SignupChallenge } from './SignupSteps';
+import { accountStyles as a, OrSeparator, StepCount } from './AccountLayout';
+import { PublicLayout } from '@/layouts/PublicLayout';
+import { readSignupChallenge, saveSignupChallenge, type SignupChallenge } from './SignupSteps';
 import { trialLine, usePublicSettings, type PublicSettings } from './publicSettings';
 import { EMPTY_HOW_HEARD, HowHeardField, howHeardAttribution, type HowHeardValue } from './HowHeard';
 import { captureOrigin, currentOrigin } from '@/lib/origin';
@@ -35,8 +35,7 @@ const existingAccount = (message: string) => message.startsWith('Este e-mail já
 const signInAside = <>Já tem uma conta? <Link to="/login">Entrar</Link></>;
 
 /**
- * Cadastro público em três etapas: 1/3 e-mail numa página limpa; 2/3 dados e
- * 3/3 código num cartão sobre o Orvya desfocado. O escritório só é criado depois do código certo (SMS com o SMS+ ligado;
+ * Cadastro público em três etapas: e-mail, dados e confirmação por código. O escritório só é criado depois do código certo (SMS com o SMS+ ligado;
  * senão, e-mail). O e-mail de uma conta existente leva ao "Bem-vindo(a) de volta!", com o login e a recuperação de senha.
  * Pelo Google, o e-mail já vem confirmado e o cadastro começa na etapa de dados.
  */
@@ -65,7 +64,7 @@ export function SignupPage() {
   };
 
   if (pub.data?.signupEnabled === false) return <SignupClosed />;
-  if (pending) return <CodeStep pending={pending} name={details.name} onPending={onPending} onRestart={restart} />;
+  if (pending) return <CodeStep pending={pending} onPending={onPending} onRestart={restart} />;
   if (google) {
     return <GoogleDetailsStep notice={params.get('aviso') === 'sem-conta'} smsEnabled={smsEnabled} offer={pub.data?.offer} onRestart={restart}
       onPending={(value, name) => { setDetails({ name, phone: value.phone ?? '' }); onPending(value); }} />;
@@ -111,7 +110,7 @@ function EmailStep({ initial, rejected, settings, onNext }: { initial: string; r
     onNext(parsed.data);
   };
   return (
-    <AccountPage aside={signInAside} version>
+    <PublicLayout accountLink={signInAside}>
       <div className="flex flex-col gap-3 text-center">
         <h1 className={a.title}>{offer.title}</h1>
         <p className="m-0 text-base font-medium">{offer.text}</p>
@@ -128,14 +127,14 @@ function EmailStep({ initial, rejected, settings, onNext }: { initial: string; r
         <GoogleButton purpose="SIGNUP" label="Cadastrar com o Google" />
       </>}
       <p className={a.legal}>Ao continuar, você concorda com os <a href={siteUrl('/termos')} target="_blank" rel="noreferrer">Termos de Uso</a> e a <a href={siteUrl('/privacidade')} target="_blank" rel="noreferrer">Política de Privacidade</a> do Orvya.</p>
-    </AccountPage>
+    </PublicLayout>
   );
 }
 
 /** E-mail de uma conta existente: entrar, recuperar a senha ou usar outro e-mail. */
 function ExistingAccountStep({ email, onRestart }: { email: string; onRestart: () => void }) {
   return (
-    <AccountPage aside={signInAside}>
+    <PublicLayout accountLink={signInAside}>
       <div className="flex flex-col gap-3 text-center">
         <h1 className={a.title}>Bem-vindo(a) de volta!</h1>
         <p className={a.lead}>Você já tem uma conta com <strong className="break-words text-foreground">{email}</strong>. Entre para continuar.</p>
@@ -145,11 +144,16 @@ function ExistingAccountStep({ email, onRestart }: { email: string; onRestart: (
         <Button asChild size="lg" variant="outline" block><Link to="/forgot-password" state={{ email }}>Esqueci minha senha</Link></Button>
       </div>
       <Button variant="link" className={cn(a.textAction, 'self-center')} onClick={onRestart}>Usar um endereço de e-mail diferente</Button>
-    </AccountPage>
+    </PublicLayout>
   );
 }
 
 const detailsSchema = signupDetailsSchema.omit({ email: true, officeName: true });
+
+function OfferNote({ offer }: { offer?: PublicSettings['offer'] }) {
+  if (!offer) return null;
+  return <p className={a.note}>{trialLine(offer) ?? 'Você escolhe o plano quando quiser, em Plano de uso'}.</p>;
+}
 
 /** 2/3: nome, celular e senha; "Próximo" cria o pré-cadastro e envia o código. */
 function DetailsStep({ email, initial, smsEnabled, offer, onBack, onPending, onEmailRejected }: {
@@ -170,7 +174,7 @@ function DetailsStep({ email, initial, smsEnabled, offer, onBack, onPending, onE
   });
   const typed = (): Details => ({ name: getValues('name') ?? '', phone: getValues('phone') ?? '' });
   return (
-    <SignupStage name={initial.name} aside={<DetailsAside offer={offer} />}>
+    <PublicLayout accountLink={signInAside}>
       <StepCount current={2} total={3} />
       <div className="flex flex-col gap-2">
         <h1 id="signup-title" className={a.title}>Vamos começar!</h1>
@@ -209,16 +213,17 @@ function DetailsStep({ email, initial, smsEnabled, offer, onBack, onPending, onE
         {failure && <Banner tone="danger">{failure}</Banner>}
         <Button type="submit" size="lg" block loading={formState.isSubmitting} iconRight={<ArrowRight />}>Próximo</Button>
       </form>
+      <OfferNote offer={offer} />
       <p className={a.note}>E-mail da conta: <strong className="break-words text-foreground">{email}</strong></p>
       <div className="mt-auto">
         <Button variant="link" className={a.textAction} disabled={formState.isSubmitting} onClick={() => onBack(typed())}>Usar um endereço de e-mail diferente</Button>
       </div>
-    </SignupStage>
+    </PublicLayout>
   );
 }
 
 /** 3/3: código de seis dígitos; corrigir o celular (ou o e-mail) reenvia o código no mesmo cadastro. */
-function CodeStep({ pending, name, onPending, onRestart }: { pending: SignupChallenge; name?: string; onPending: (value: SignupChallenge | null) => void; onRestart: () => void }) {
+function CodeStep({ pending, onPending, onRestart }: { pending: SignupChallenge; onPending: (value: SignupChallenge | null) => void; onRestart: () => void }) {
   const navigate = useNavigate();
   const refresh = useRefreshMe();
   const sms = pending.channel === 'SMS';
@@ -266,11 +271,11 @@ function CodeStep({ pending, name, onPending, onRestart }: { pending: SignupChal
   };
   const destination = sms ? masks.phone(pending.phone ?? '') : pending.email;
   return (
-    <SignupStage name={name} aside={<CodeAside sms={sms} destination={destination} />}>
+    <PublicLayout accountLink={signInAside}>
       <StepCount current={3} total={3} />
       <div className="flex flex-col gap-2">
         <h1 id="signup-title" className={a.title}>{sms ? 'Confirme seu celular' : 'Confirme seu e-mail'}</h1>
-        <p className={a.lead}>Enviamos um código de 6 dígitos {sms ? 'por SMS ' : ''}para <strong className="break-words text-foreground tabular-nums">{destination}</strong>. Digite-o para liberar o acesso ao Orvya.</p>
+        <p className={a.lead}>Enviamos um código de 6 dígitos {sms ? 'por SMS ' : ''}para <strong className="break-words text-foreground tabular-nums">{destination}</strong>. Digite-o para liberar o acesso ao Orvya.{!sms && ' Confira também a caixa de spam.'}</p>
       </div>
       <form noValidate className="flex flex-col gap-5" onSubmit={confirm}>
         {editing ? (sms
@@ -278,7 +283,7 @@ function CodeStep({ pending, name, onPending, onRestart }: { pending: SignupChal
           : <Field htmlFor="signup-email" label="E-mail correto" required>
             <TextInput id="signup-email" type="email" autoComplete="email" autoFocus value={email} disabled={busy} onChange={(event) => setEmail(event.target.value)} />
           </Field>)
-          : <CodeInput autoFocus hint={expired ? 'O código expirou. Solicite um novo abaixo.' : 'O código vale por 15 minutos.'} value={code} disabled={busy} onChange={(value) => { setCode(value); setError(''); }} />}
+          : <CodeInput id="signup-code" autoFocus hint={expired ? 'O código expirou. Solicite um novo abaixo.' : 'O código vale por 15 minutos.'} value={code} disabled={busy} onChange={(value) => { setCode(value); setError(''); }} />}
         {error && <p role="alert" className="m-0 text-sm text-destructive">{error}</p>}
         {notice && <p role="status" className="m-0 text-sm text-muted-foreground">{notice}</p>}
         <Button type="submit" size="lg" block loading={busy} disabled={editing ? wait > 0 : expired}>{editing ? 'Salvar e reenviar código' : 'Confirmar e acessar'}</Button>
@@ -291,7 +296,7 @@ function CodeStep({ pending, name, onPending, onRestart }: { pending: SignupChal
       <div className="mt-auto">
         <Button variant="link" className={a.textAction} disabled={busy} onClick={onRestart}>Usar um endereço de e-mail diferente</Button>
       </div>
-    </SignupStage>
+    </PublicLayout>
   );
 }
 
@@ -314,18 +319,18 @@ function GoogleDetailsStep({ notice, smsEnabled, offer, onPending, onRestart }: 
     resolver: zodResolver(googleSignupDetailsSchema), defaultValues: { name: '', phone: '' },
   });
   useEffect(() => { if (info.data?.name) setValue('name', info.data.name); }, [info.data?.name, setValue]);
-  if (info.isLoading) return <AccountPage><Spinner /></AccountPage>;
+  if (info.isLoading) return <PublicLayout><Spinner /></PublicLayout>;
   if (info.error) {
     return (
       // O estado de erro único do design system, com o motivo e a referência para o suporte.
-      <AccountPage aside={signInAside}>
+      <PublicLayout accountLink={signInAside}>
         <ErrorCard title="Não foi possível continuar o cadastro com o Google." error={info.error} />
         <Button asChild size="lg" variant="outline" block><Link to="/signup">Voltar ao cadastro</Link></Button>
-      </AccountPage>
+      </PublicLayout>
     );
   }
   return (
-    <SignupStage name={info.data?.name} aside={<DetailsAside offer={offer} />}>
+    <PublicLayout accountLink={signInAside}>
       <StepCount current={2} total={smsEnabled ? 3 : 2} />
       <div className="flex flex-col gap-2">
         <h1 id="signup-title" className={a.title}>Vamos começar!</h1>
@@ -359,21 +364,22 @@ function GoogleDetailsStep({ notice, smsEnabled, offer, onPending, onRestart }: 
         {failure && <Banner tone="danger">{failure}</Banner>}
         <Button type="submit" size="lg" block loading={formState.isSubmitting} iconRight={smsEnabled ? <ArrowRight /> : undefined}>{smsEnabled ? 'Próximo' : 'Criar conta e acessar'}</Button>
       </form>
+      <OfferNote offer={offer} />
       <p className={a.note}>E-mail confirmado pelo Google: <strong className="break-words text-foreground">{info.data?.email}</strong></p>
       <div className="mt-auto">
         <Button variant="link" className={a.textAction} disabled={formState.isSubmitting} onClick={onRestart}>Usar um endereço de e-mail diferente</Button>
       </div>
-    </SignupStage>
+    </PublicLayout>
   );
 }
 
 /** Cadastro desligado no Super Admin. */
 function SignupClosed() {
   return (
-    <AccountPage aside={signInAside}>
+    <PublicLayout accountLink={signInAside}>
       <h1 className={cn(a.title, 'text-center')}>Crie sua conta no Orvya</h1>
       <Banner tone="warning">O cadastro de novos escritórios está indisponível no momento. Tente de novo mais tarde ou fale com o suporte.</Banner>
       <Button asChild size="lg" variant="outline" block><Link to="/login">Entrar</Link></Button>
-    </AccountPage>
+    </PublicLayout>
   );
 }

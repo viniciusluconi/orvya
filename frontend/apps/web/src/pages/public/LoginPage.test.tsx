@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
@@ -12,7 +12,18 @@ vi.mock('@/components/GoogleIdentityButton', () => ({ GoogleIdentityButton: () =
 const clients: QueryClient[] = [];
 const email = 'pessoa@example.com';
 const sent = () => ({ token: 'x'.repeat(43), email, channel: 'SMS', expiresAt: new Date(Date.now() + 600000).toISOString(), resendAt: new Date(Date.now() + 60000).toISOString() });
-const settings = ({ sms = true, google = true } = {}) => vi.mocked(api.get).mockImplementation(async url => (url === '/public/settings' ? { signupEnabled: true, googleLoginEnabled: google, smsVerificationEnabled: sms } : url === '/version' ? { version: '1.1.4' } : {}) as never);
+const agenda = { id: 'agenda', title: 'Agenda do escritório', category: 'NEWS', body: 'Confira seus compromissos.', publishedAt: '2026-11-22T12:00:00.000Z' };
+const release = { ...agenda, id: 'release-1.6.1', title: 'Orvya 1.6.1', category: 'RELEASE', version: '1.6.1', body: `${'Melhorias na interface. '.repeat(60)}Fim das notas.`, changes: ['Novo filtro da agenda', 'Ajustes na busca'] };
+const settings = ({ sms = true, google = true } = {}) => vi.mocked(api.get).mockImplementation(async (url, query) => {
+  if (url === '/public/settings') return { signupEnabled: true, googleLoginEnabled: google, smsVerificationEnabled: sms } as never;
+  if (url === '/version') return { version: '1.1.4' } as never;
+  if (url === '/public/news' && query?.category === 'GUIDE') return { items: [], nextCursor: null } as never;
+  if (url === '/public/news' && query?.category === 'RELEASE') return { items: [release], nextCursor: null } as never;
+  if (url === '/public/news') return query?.cursor
+    ? { items: [{ ...agenda, id: 'anterior', title: 'Notícia anterior' }], nextCursor: null } as never
+    : { items: [agenda], nextCursor: 'anteriores' } as never;
+  throw new Error('GET inesperado ' + url);
+});
 beforeEach(() => {
   refresh.mockReset();
   vi.spyOn(api, 'get');
@@ -46,6 +57,10 @@ async function requestCode() {
 it('tela inicial pede e-mail e senha e, abaixo do OU, oferece código por SMS e Google', async () => {
   open();
   await screen.findByText('Versão 1.1.4');
+  expect(await screen.findByRole('heading', { name: 'Agenda do escritório' })).toBeTruthy();
+  const news = screen.getByRole('complementary', { name: 'Notícias do Orvya' });
+  expect(news.contains(screen.getByText('Confira seus compromissos.'))).toBe(true);
+  expect(news.querySelector('[data-slot="badge"][data-category="NEWS"] [data-symbol="rocket_launch"]')).toBeTruthy();
   const entrar = screen.getByRole('button', { name: 'Entrar' });
   const sms = await screen.findByRole('button', { name: 'Receber código por SMS' });
   const google = screen.getByRole('button', { name: 'Fazer login com o Google' });
@@ -67,6 +82,48 @@ it('entra com e-mail e senha e a opção manter conectado', async () => {
   await screen.findByText('Concluído');
   expect(api.post).toHaveBeenCalledWith('/auth/login', { email, password: 'Senha-Segura-2026!', remember: true });
   expect(refresh).toHaveBeenCalledTimes(1);
+});
+
+it('lê as notícias anteriores e mantém os campos de login preenchidos', async () => {
+  open();
+  typeEmail();
+  fireEvent.click(await screen.findByRole('button', { name: agenda.title }));
+  const article = await screen.findByRole('dialog', { name: agenda.title });
+  expect(within(article).getByText(agenda.body)).toBeTruthy();
+  fireEvent.click(within(article).getByRole('button', { name: 'Acesse o Histórico' }));
+  const history = await screen.findByRole('dialog', { name: 'Histórico de notícias' });
+  fireEvent.click(await within(history).findByRole('button', { name: 'Ver notícias anteriores' }));
+  expect(await within(history).findByRole('heading', { name: 'Notícia anterior' })).toBeTruthy();
+  expect(within(history).queryByRole('button', { name: 'Ver notícias anteriores' })).toBeNull();
+  fireEvent.click(within(history).getByRole('button', { name: 'Fechar' }));
+  expect(screen.getByLabelText('E-mail')).toHaveProperty('value', email);
+});
+
+it('filtra as publicações por categoria e permite limpar um filtro vazio', async () => {
+  open();
+  await screen.findByRole('heading', { name: agenda.title });
+  fireEvent.click(screen.getByRole('button', { name: 'Filtrar notícias por categoria' }));
+  const options = await screen.findByRole('dialog', { name: 'Categorias de notícias' });
+  fireEvent.change(within(options).getByRole('searchbox'), { target: { value: 'orientacao' } });
+  expect(within(options).queryByRole('button', { name: 'Novidade' })).toBeNull();
+  fireEvent.click(within(options).getByRole('button', { name: 'Orientação' }));
+  expect(await screen.findByText('Nenhuma notícia nesta categoria.')).toBeTruthy();
+  expect(screen.queryByRole('heading', { name: agenda.title })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Limpar filtro de notícias' }));
+  expect(await screen.findByRole('heading', { name: agenda.title })).toBeTruthy();
+});
+
+it('abre a leitura completa das notas e da lista de alterações de uma versão', async () => {
+  open();
+  fireEvent.click(screen.getByRole('button', { name: 'Filtrar notícias por categoria' }));
+  const categories = await screen.findByRole('dialog', { name: 'Categorias de notícias' });
+  fireEvent.click(within(categories).getByRole('button', { name: 'Versão do app' }));
+  fireEvent.click(await screen.findByRole('button', { name: release.title }));
+  const reader = within(await screen.findByRole('dialog', { name: release.title }));
+  expect(reader.getByRole('heading', { name: 'Notas da revisão' })).toBeTruthy();
+  expect(reader.getByText(/Fim das notas\./)).toBeTruthy();
+  expect(reader.getByRole('heading', { name: 'Alterações realizadas' })).toBeTruthy();
+  expect(reader.getAllByRole('listitem').map(item => item.textContent)).toEqual(release.changes);
 });
 
 it('confere e-mail e senha antes de enviar e mostra a recusa da API na senha', async () => {
@@ -107,7 +164,7 @@ it('envia o código por SMS, bloqueia reenvio durante a contagem e confirma com 
   expect((screen.getByRole('button', { name: 'Reenviar código' }) as HTMLButtonElement).disabled).toBe(true);
   expect(screen.getByRole('status').textContent).toContain('Tente reenviar em');
   expect((screen.getByLabelText('E-mail') as HTMLInputElement).readOnly).toBe(true);
-  fireEvent.change(screen.getByLabelText('Código de acesso'), { target: { value: '12a3456' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Código de acesso' }), { target: { value: '12a3456' } });
   fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
   await screen.findByText('Concluído');
   expect(api.post).toHaveBeenCalledWith('/auth/login/code/verify', { token: 'x'.repeat(43), code: '123456', remember: false });
@@ -116,11 +173,11 @@ it('envia o código por SMS, bloqueia reenvio durante a contagem e confirma com 
 it('mostra erro do código e permite corrigir sem descartar o desafio', async () => {
   await requestCode();
   vi.mocked(api.post).mockRejectedValueOnce(new ApiError(422, 'LOGIN_CODE_INVALID', 'Código inválido ou expirado.'));
-  fireEvent.change(screen.getByLabelText('Código de acesso'), { target: { value: '123456' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Código de acesso' }), { target: { value: '123456' } });
   fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
   await screen.findByRole('alert');
   expect(screen.getByRole('alert').textContent).toContain('Código inválido');
-  fireEvent.change(screen.getByLabelText('Código de acesso'), { target: { value: '654321' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Código de acesso' }), { target: { value: '654321' } });
   expect(screen.queryByRole('alert')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
   await screen.findByText('Concluído');
@@ -133,7 +190,7 @@ it('reenvio substitui o token usado na confirmação', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Reenviar código' }));
   await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2));
   await waitFor(() => expect((screen.getByRole('button', { name: 'Reenviar código' }) as HTMLButtonElement).disabled).toBe(true));
-  fireEvent.change(screen.getByLabelText('Código de acesso'), { target: { value: '123456' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Código de acesso' }), { target: { value: '123456' } });
   fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
   await screen.findByText('Concluído');
   expect(api.post).toHaveBeenLastCalledWith('/auth/login/code/verify', { token: 'y'.repeat(43), code: '123456', remember: false });

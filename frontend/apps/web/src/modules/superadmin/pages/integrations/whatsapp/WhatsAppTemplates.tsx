@@ -210,7 +210,7 @@ export function WhatsAppTemplates({ catalog, configured }: { catalog: TemplateCa
           <p className="m-0 text-sm text-muted-foreground">Os textos abaixo vão para a análise da Meta em português. Escolha quais enviar: os do Atendimento aparecem em Enviar modelo; os das mensagens automáticas são usados pelas jornadas em Atendimento › Mensagens automáticas. Os de Marketing também aparecem em Enviar modelo, menos para quem pediu para parar, e as jornadas só os enviam para quem aceitou novidades. A Meta cobra cada mensagem.</p>
           {groups.map((g) => (
             <section key={g.key} aria-label={g.label} className="flex flex-col gap-4">
-              <h3 className="m-0 text-sm font-semibold">{g.label}</h3>
+              <h3 className="m-0 text-sm font-normal">{g.label}</h3>
               {g.items.map((r) => (
                 <div key={r.name} className="flex flex-col gap-2">
                   <div className="flex flex-wrap items-center gap-2">

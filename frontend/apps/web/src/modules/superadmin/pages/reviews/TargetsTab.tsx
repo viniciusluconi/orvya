@@ -83,7 +83,7 @@ export function TargetsTab({ catalog, loading, onOpen }: { catalog?: ReviewCatal
         if (!rows.length) return null;
         return (
           <section key={section} className="mb-8 last:mb-0">
-            <h2 className="mt-0 mb-3 font-heading text-base font-semibold">{label} <span className="font-normal text-muted-foreground">({rows.length})</span></h2>
+            <h2 className="mt-0 mb-3 font-heading text-base font-normal">{label} <span className="font-normal text-muted-foreground">({rows.length})</span></h2>
             <Table<ReviewTarget> caption={label} columns={columns} rows={rows} rowKey={(t) => t.key} actions={actions} actionsVisibility="always" />
           </section>
         );

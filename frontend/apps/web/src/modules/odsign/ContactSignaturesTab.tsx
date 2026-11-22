@@ -33,7 +33,7 @@ export function ContactSignaturesTab({ contactId }: { contactId: string }) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="m-0 font-heading text-lg font-semibold">Assinaturas no ODSign</h2>
+        <h2 className="m-0 font-heading text-lg font-normal">Assinaturas no ODSign</h2>
         {send}
       </div>
       {connection.isSuccess && !connected && (

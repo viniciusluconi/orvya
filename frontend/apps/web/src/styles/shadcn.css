@@ -1,4 +1,4 @@
-/* Preset shadcn b1ZzrZtU8 com ícones Material Symbols Rounded e a identidade visual Orvya v1.0: Inter Variable e Outfit Variable. */
+/* Preset shadcn b1ZzrZtU8 com ícones Material Symbols Rounded e a identidade visual Orvya v1.0 na Roboto Variable. */
 @layer theme, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/preflight.css' layer(base);
@@ -7,13 +7,11 @@
 @import "shadcn/tailwind.css";
 @import "@orvya/tokens/identity.css";
 /*
- * Inter: textos, interface e dados, Regular 400 no corpo e Medium 500 nas legendas. Outfit: títulos, destaques e números
- * grandes, SemiBold 600 em display e títulos e Medium 500 em subtítulos (Google Fonts, licença OFL). Servidas pelo
- * próprio app (CSP font-src 'self').
+ * Roboto em tudo: Regular 400 no corpo e nos títulos, Medium 500 em legendas e SemiBold 600 em destaques e
+ * números grandes (Google Fonts, licença OFL). Servida pelo próprio app (CSP font-src 'self').
  */
-@import "@fontsource-variable/inter";
-@import "@fontsource-variable/inter/wght-italic.css";
-@import "@fontsource-variable/outfit";
+@import "@fontsource-variable/roboto";
+@import "@fontsource-variable/roboto/wght-italic.css";
 
 @import "../../../../packages/ui/icons.css" layer(components);
 @import "../../../../packages/ui/illustrations.css" layer(components);
@@ -25,7 +23,7 @@
 
 /*
  * Paletas do Tailwind presas às famílias da marca: cinzas frios de Bruma a Marinho, verde, âmbar e vermelho dos
- * status. Os azuis (blue, sky, cyan) seguem a escala do Azul Orvya no bloco inline. Nenhuma classe de cor sai da paleta.
+ * status. Os azuis (blue, sky, cyan) seguem a escala primária no bloco inline.
  */
 @theme {
   --color-neutral-50: var(--identity-neutral-50);
@@ -260,9 +258,8 @@
 }
 
 /*
- * Identidade visual Orvya v1.0. Proporção de uso: 60% branco, 20% Marinho, 12% Azul Orvya e 8% cores de apoio.
- * Azul Orvya é a cor da marca (logo, ícones, gráficos e títulos grandes); botões e links usam o Azul Profundo, que tem
- * contraste AA com texto branco (5,8:1). Texto em Marinho (16,2:1) e secundário em Grafite (6,2:1).
+ * O Orvya usa os tons de interface do SEEU nos papéis de cor existentes. O logo usa o Azul Orvya.
+ * Botões e links usam o Azul Profundo. Texto em Marinho e texto secundário em Grafite.
  */
 :root {
   /* Raios iguais nos quatro cantos: 6 px nos controles (botões, filtros e campos) e 10 px nas superfícies. */
@@ -272,8 +269,7 @@
   --radius: 10px;
   --background: oklch(1 0 0);
   --foreground: var(--identity-navy);
-  /* Base neutra das bordas, contornos e textos atenuados por transparência: cinza com a luminosidade do Marinho, sem o
-     tom azulado que o Marinho com transparência deixaria. No tema escuro é o próprio texto (branco). */
+  /* Base neutra para textos atenuados e contornos translúcidos. No tema escuro usa a cor do texto. */
   --ink-neutral: var(--identity-gray-ink);
   --card: oklch(1 0 0);
   --card-foreground: var(--identity-navy);
@@ -309,8 +305,8 @@
   --field: var(--identity-field);
   /* Botões de filtro e barras de pesquisa sem fundo em repouso, com a borda em cinza claro neutro (sem o tom azulado). */
   --filter-background: transparent;
-  --filter-border: var(--identity-gray-line);
-  --search-border: var(--identity-gray-line);
+  --filter-border: var(--border);
+  --search-border: var(--border);
   /* Hover e aberto dos botões de filtro em cinza claro neutro, sem o tom azulado da Bruma e das linhas. */
   --filter-hover: var(--identity-gray-light);
   --list-row-hover: var(--identity-field);
@@ -333,25 +329,24 @@
   --destructive-soft: var(--identity-danger-soft);
   --destructive-soft-foreground: var(--identity-danger-text);
   --border: var(--identity-line);
-  /* Divisórias entre linhas de listas e o cabeçalho, mais suaves que as bordas das superfícies. */
-  --divider: var(--identity-line-subtle);
-  --input: var(--identity-on-navy-muted);
+  --divider: var(--border);
+  --input: var(--border);
   --ring: var(--identity-on-navy-muted);
   --focus-shadow: none;
-  /* Foco pelo teclado (WCAG 1.4.11/2.4.7): contorno de 2px no Azul Profundo, 5,8:1 sobre o branco. */
+  /* Foco pelo teclado (WCAG 1.4.11/2.4.7): contorno de 2px no Azul Profundo. */
   --focus-outline: var(--identity-primary-text);
-  /* Borda do campo em foco: cinza frio de 3,7:1 sobre o branco; a borda em repouso continua em --input. */
-  --input-focus: var(--identity-neutral-500);
+  /* Borda dos campos em foco: preta (o tom mais escuro da paleta). */
+  --input-focus: var(--identity-gray-ink);
   /* Trilho do switch desligado: 3,7:1 sobre o branco, para o controle e o estado serem percebidos. */
   --switch-off: var(--identity-neutral-500);
   --scrollbar-thumb: var(--identity-on-navy-muted);
   --scrollbar-track: transparent;
-  --chart-1: var(--identity-brand);
-  --chart-2: var(--identity-sky);
+  --chart-1: var(--identity-primary);
+  --chart-2: var(--identity-support);
   --chart-3: var(--identity-navy);
   --chart-4: var(--identity-graphite);
   --chart-5: var(--identity-primary-200);
-  /* Tipos de atividade: tarefa em Azul Orvya, evento em verde, prazo em vermelho e audiência em Marinho. */
+  /* Tipos de atividade: tarefa em azul primário, evento em verde, prazo em vermelho e audiência em Marinho. */
   --activity-task: var(--identity-primary);
   --activity-event: var(--identity-success);
   --activity-deadline: var(--destructive);
@@ -363,7 +358,7 @@
   /* Item ativo e hover do menu lateral claro: cinza claro neutro (o menu escuro do Super Admin segue em Marinho claro). */
   --sidebar-accent: var(--identity-gray-light);
   --sidebar-accent-foreground: var(--identity-navy);
-  --sidebar-border: var(--divider);
+  --sidebar-border: var(--border);
   --sidebar-ring: var(--ring);
   /* Símbolo do parceiro de assinatura eletrônica, na cor da marca dele: só no botão e no cartão de conexão. */
   --odsign: var(--identity-odsign);
@@ -375,8 +370,11 @@
 
 @theme inline {
   --font-sans: var(--identity-font-family);
-  /* Títulos, destaques e números grandes em Outfit. */
+  /* Títulos, destaques e números grandes: a mesma Roboto, com o espaçamento da escala de títulos. */
   --font-heading: var(--identity-font-family-heading);
+  /* Códigos, chaves e registros (<code>, <pre>, font-mono) também em Roboto: nenhuma fonte do sistema. */
+  --font-mono: var(--identity-font-family);
+  --font-serif: var(--identity-font-family);
   --radius-xs: 4px;
   --radius-sm: 6px;
   --radius-md: 8px;
@@ -505,12 +503,15 @@
   body {
     @apply bg-background text-foreground;
   }
-  /* Inter em textos, interface e dados, com algarismos tabulares (valores, datas e números de processo alinhados). */
+  /* Roboto em textos, interface e dados, com algarismos tabulares (valores, datas e números de processo alinhados). */
   html {
     @apply font-sans;
     font-variant-numeric: tabular-nums;
   }
-  /* Títulos e destaques em Outfit (classe font-heading), com o espaçamento de -1% da escala tipográfica da marca. */
+  :where(h1, h2, h3, h4, h5, h6, [role='heading'], legend) {
+    font-weight: 400;
+  }
+  /* Títulos e destaques (classe font-heading), com o espaçamento de -1% da escala tipográfica da marca. */
   :where(.font-heading) {
     letter-spacing: -0.01em;
   }
@@ -523,7 +524,7 @@
   input[type='search']::-webkit-search-decoration {
     appearance: none;
   }
-  /* Escala de pesos da marca: 400 no corpo, 500 em subtítulos e legendas e 600 em títulos e destaques (<strong>, <b> e <th>). */
+  /* Destaques tipográficos e cabeçalhos de tabela usam peso 600. */
   b, strong, th {
     font-weight: 600;
   }
@@ -533,7 +534,7 @@
   }
 }
 /*
- * Tema escuro sobre Marinho, o fundo escuro da marca: logo negativo, links e destaques em Céu (8,5:1) e botões em Céu com
+ * Tema escuro sobre Marinho: logo negativo, links e destaques em Céu e botões em Céu com
  * texto Marinho, como no destaque do template de e-mail.
  */
 .dark {
@@ -599,7 +600,7 @@
   --chart-2: var(--identity-primary);
   --chart-3: var(--identity-on-navy-muted);
   --chart-4: var(--identity-neutral-500);
-  --chart-5: var(--identity-primary-700);
+  --chart-5: var(--identity-support);
   --activity-task: var(--identity-primary-400);
   --activity-event: var(--identity-green-400);
   --activity-deadline: var(--destructive);
@@ -612,7 +613,7 @@
   --sidebar-accent-foreground: oklch(1 0 0);
   --sidebar-border: var(--border);
   --sidebar-ring: var(--ring);
-  /* O ultramar puro some no Marinho (2,2:1): clareado com branco, o símbolo passa de 5:1. */
+  /* O símbolo em ultramar recebe branco para ganhar contraste sobre o Marinho. */
   --odsign: color-mix(in srgb, var(--identity-odsign) 55%, oklch(1 0 0));
   --chat-wallpaper: color-mix(in srgb, var(--identity-navy) 82%, oklch(0 0 0));
   --chat-outgoing: color-mix(in srgb, var(--identity-success) 32%, var(--card));

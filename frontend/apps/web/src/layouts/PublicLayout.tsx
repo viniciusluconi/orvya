@@ -1,55 +1,63 @@
 import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useLocation } from 'react-router-dom';
-import { api } from '@/lib/api';
-import { Logo, LogoSymbol } from '@orvya/ui';
+import { Link } from 'react-router-dom';
+import { IconButton, Logo } from '@orvya/ui';
+import { BookOpen, ExternalLink, Menu, Newspaper } from '@orvya/ui/icons';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@orvya/ui/shadcn/dropdown-menu';
 import { cn } from '@orvya/ui/lib/utils';
+import { api } from '@/lib/api';
+import { siteUrl } from '@/lib/siteLinks';
+import { PublicNews } from './PublicNews';
 import './PublicLayout.css';
 
 /** A versão vem da instalação em execução e acompanha as alterações do painel. */
-export function PublicVersion() {
+function PublicVersion() {
   const { data } = useQuery({
     queryKey: ['public', 'version'],
     queryFn: ({ signal }) => api.get<{ version: string }>('/version', undefined, { signal }),
+    staleTime: 60_000,
     retry: false,
   });
-  return data?.version ? <p className="m-0 text-center text-xs text-muted-foreground">Versão {data.version}</p> : null;
+  return data?.version ? <span>Versão {data.version}</span> : null;
 }
 
-/**
- * Layout das páginas públicas (login, senha, convite, cadastro, instalação): painel da marca
- * à esquerda e o conteúdo centralizado à direita.
- */
-export function PublicLayout({ children, below, wide }: { children: ReactNode; below?: ReactNode; wide?: boolean }) {
-  const { pathname } = useLocation();
-  const showVersion = pathname === '/login' || pathname === '/signup';
+/** Estrutura comum das telas de acesso, com navegação, formulário e notícias da plataforma. */
+export function PublicLayout({ children, below, accountLink, wide }: { children: ReactNode; below?: ReactNode; accountLink?: ReactNode; wide?: boolean }) {
   return (
-    <div className={cn('flex min-h-svh bg-background', showVersion && 'auth-page-fitted')}>
-      <aside aria-label="Orvya" className="auth-visual sticky top-0 hidden h-svh w-[44%] max-w-[680px] shrink-0 self-start p-4 pr-0 lg:block">
-        <div className="auth-brand-panel">
-          <div className="auth-brand-art" aria-hidden="true">
-            <span className="auth-brand-symbol"><LogoSymbol size={88} tone="sky" /></span>
+    <div className="public-page">
+      <header className="public-header">
+        <nav aria-label="Atalhos de acesso">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild><IconButton label="Menu de acesso" className="public-menu-trigger"><Menu /></IconButton></DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="public-access-menu">
+              <DropdownMenuItem asChild><Link to="/login">Entrar no Orvya</Link></DropdownMenuItem>
+              <DropdownMenuItem asChild><Link to="/forgot-password">Recuperar senha</Link></DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem asChild><a href={siteUrl('/termos')} target="_blank" rel="noreferrer">Termos de Uso</a></DropdownMenuItem>
+              <DropdownMenuItem asChild><a href={siteUrl('/privacidade')} target="_blank" rel="noreferrer">Política de Privacidade</a></DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <div className="public-shortcuts">
+            <a href={siteUrl('/ajuda')} target="_blank" rel="noreferrer"><BookOpen size="xs" /><span>Central de <strong>ajuda</strong></span></a>
+            <a href="#noticias"><Newspaper size="xs" />Notícias</a>
           </div>
-          <div className="auth-brand-logo"><Logo height={32} tone="white" /></div>
-          <div className="auth-brand-copy">
-            <p className="auth-brand-headline">Menos rotina.<br /><span>Mais advocacia.</span></p>
-            <p className="auth-brand-description">Espaço para o que realmente importa.</p>
+        </nav>
+        {accountLink && <p className="public-account-link">{accountLink}</p>}
+      </header>
+      <main className="public-main">
+        <div className={cn('public-access', wide && 'public-access-wide')}>
+          <Link to="/login" aria-label="Orvya, ir para o login" className="public-logo"><Logo width={272} tone="white" /></Link>
+          <div className="public-form">
+            {children}
+            {below && <div className="text-center text-sm text-muted-foreground [&_a]:text-primary-text [&_a]:hover:underline">{below}</div>}
           </div>
-          <div className="auth-brand-footer" aria-hidden="true">Simples. Conectado. Orvya.</div>
         </div>
-      </aside>
-      <div className="auth-column flex min-w-0 flex-1 flex-col">
-        <main className="auth-main flex min-w-0 flex-1 flex-col items-center justify-center px-4 py-10 sm:px-8">
-          <div className={cn('auth-content flex w-full flex-col gap-8', wide ? 'max-w-[720px]' : 'max-w-[400px]')}>
-            <div className="flex justify-center">
-              <Logo height={40} />
-            </div>
-            <div className="auth-fields flex flex-col gap-6">{children}</div>
-            {below && <div className="text-center text-sm text-muted-foreground [&_a]:font-normal [&_a]:text-primary-text [&_a]:transition-colors [&_a]:hover:text-primary-text-hover">{below}</div>}
-          </div>
-        </main>
-        {showVersion && <footer className="auth-version flex shrink-0 justify-center px-4 pt-2 pb-4"><PublicVersion /></footer>}
-      </div>
+      </main>
+      <PublicNews />
+      <footer className="public-footer">
+        <a href={siteUrl()} target="_blank" rel="noreferrer">Site do Orvya<ExternalLink size="xs" /></a>
+        <PublicVersion />
+      </footer>
     </div>
   );
 }
@@ -57,7 +65,7 @@ export function PublicLayout({ children, below, wide }: { children: ReactNode; b
 /** Classes compartilhadas pelas páginas públicas. */
 export const publicStyles = {
   /** Título centralizado do formulário. */
-  title: 'm-0 text-center font-heading text-xl font-semibold',
+  title: 'm-0 text-center font-heading text-2xl font-normal tracking-tight text-balance sm:text-3xl',
   /** Texto de apoio centralizado. */
   text: 'm-0 text-center text-[length:var(--text-xs)] leading-relaxed text-muted-foreground',
   /** Links de texto com realce no hover e no foco por teclado. */

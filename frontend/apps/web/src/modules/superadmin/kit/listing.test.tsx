@@ -104,7 +104,8 @@ describe('listagens do painel: ordenação', () => {
   it('oferece a mesma ordenação no seletor do modo cartão, usando a chave da API', () => {
     renderListing();
     const select = screen.getByRole('combobox', { name: 'Ordenar por' }) as HTMLSelectElement;
-    expect([...select.options].map((option) => option.value)).toEqual(['name: asc', 'name: desc', 'createdAt: asc', 'createdAt: desc']);
+    expect(select.options[0].disabled).toBe(true);
+    expect([...select.options].map((option) => option.value)).toEqual(['', 'name: asc', 'name: desc', 'createdAt: asc', 'createdAt: desc']);
     fireEvent.change(select, { target: { value: 'name: desc' } });
     expect(address().get('sort')).toBe('name:desc');
   });

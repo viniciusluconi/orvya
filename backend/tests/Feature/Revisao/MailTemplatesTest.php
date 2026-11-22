@@ -30,9 +30,10 @@ class MailTemplatesTest extends TestCase
         $this->assertStringContainsString('cid:'.MailTemplates::MAIL_LOGO_CID, $html);
         $this->assertStringContainsString('cid:orvya-icone-lock@orvya.net', $html);
         // Destaque em Marinho com o botão em Céu e texto Marinho, com o mesmo raio nos quatro cantos.
-        $this->assertStringContainsString('bgcolor="#0B2236"', $html);
-        $this->assertStringContainsString('background-color:#6CC6F2;border:1px solid #6CC6F2;border-radius:6px;color:#0B2236', $html);
-        $this->assertStringContainsString("font-family:'Outfit', 'Segoe UI', Helvetica, Arial, sans-serif;font-size:28px", $html);
+        $this->assertStringContainsString('bgcolor="#182B49"', $html);
+        $this->assertStringContainsString('background-color:#79B0E7;border:1px solid #79B0E7;border-radius:6px;color:#182B49', $html);
+        $this->assertStringContainsString("font-family:'Roboto', sans-serif;font-size:28px;line-height:34px;font-weight:400", $html);
+        $this->assertDoesNotMatchRegularExpression('/\b(Inter|Outfit|Segoe|Helvetica|Arial)\b/', $html);
         $this->assertStringContainsString('<p class="email-greeting"', $html);
         $this->assertStringContainsString('Por segurança, o Orvya nunca pede sua senha por e-mail.', $html);
         $this->assertStringContainsString('Copyright © '.now('America/Sao_Paulo')->year.' Orvya Digital Ltda. Todos os direitos reservados.', $html);

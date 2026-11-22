@@ -87,7 +87,7 @@ export function OfficeCreateDrawer({ open, onClose }: { open: boolean; onClose: 
     >
       <form id={formId} className="space-y-5" onSubmit={handleSubmit((v) => m.mutate(v), onInvalid(toast))}>
         <fieldset className="m-0 space-y-4 border-0 p-0">
-          <legend className="mb-2 text-sm font-semibold">Escritório e responsável</legend>
+          <legend className="mb-2 text-sm font-normal">Escritório e responsável</legend>
           <Field label="Nome do escritório" required htmlFor="t-name" error={fieldError(errors, 'name')}><TextInput id="t-name" {...register('name')} maxLength={120} /></Field>
           <Field label="E-mail do responsável" required htmlFor="t-owner-email" error={fieldError(errors, 'owner.email')}><TextInput id="t-owner-email" type="email" {...register('owner.email')} /></Field>
           {owner
@@ -95,7 +95,7 @@ export function OfficeCreateDrawer({ open, onClose }: { open: boolean; onClose: 
             : <Field label="Nome do responsável" required htmlFor="t-owner-name" error={fieldError(errors, 'owner.name')} hint="Se esta pessoa ainda não tiver conta, enviaremos um convite."><TextInput id="t-owner-name" {...register('owner.name')} /></Field>}
         </fieldset>
         <fieldset className="m-0 space-y-4 border-0 border-t border-border p-0 pt-4">
-          <legend className="mb-2 text-sm font-semibold">Condição comercial</legend>
+          <legend className="mb-2 text-sm font-normal">Condição comercial</legend>
           {plans.isError && <ErrorCard error={plans.error} onRetry={plans.refetch} />}
           {(policy.isError || billing.isError) && <Banner tone="warning">Não foi possível confirmar as condições do teste grátis ou de cobrança. Feche e abra a gaveta antes de enviar uma cobrança.</Banner>}
           <Field label="Plano" required error={fieldError(errors, 'planCode')}><Select aria-label="Plano" {...register('planCode')} placeholder={plans.isLoading ? 'Carregando…' : 'Selecione'} options={(plans.data ?? []).filter((p) => p.isActive).map((p) => ({ value: p.code, label: p.name }))} /></Field>

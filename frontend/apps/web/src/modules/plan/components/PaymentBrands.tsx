@@ -54,7 +54,7 @@ export function BoletoGlyph({ className, ...rest }: GlyphProps) {
   );
 }
 
-const brandText = { fontFamily: 'Arial, Helvetica, sans-serif', fontWeight: 600 } as const;
+const brandText = { fontFamily: 'var(--font-sans)', fontWeight: 600 } as const;
 
 /** Bandeiras em 40×26, sobre fundo branco (como no plástico), legíveis nos dois temas. */
 const BRAND_ART: Record<CardBrand, ReactNode> = {

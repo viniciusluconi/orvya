@@ -31,9 +31,9 @@ import { useFieldControl } from './fieldContext';
 const prose = cn(
   'text-sm leading-relaxed text-foreground break-words [overflow-wrap:anywhere]',
   '[&_p]:mt-0 [&_p]:mb-3 [&_p:last-child]:mb-0 [&_strong]:font-semibold',
-  '[&_h1]:mt-5 [&_h1]:mb-2 [&_h1]:text-2xl [&_h1]:font-semibold [&_h1]:leading-tight',
-  '[&_h2]:mt-4 [&_h2]:mb-2 [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:leading-snug',
-  '[&_h3]:mt-4 [&_h3]:mb-2 [&_h3]:text-lg [&_h3]:font-semibold',
+  '[&_h1]:mt-5 [&_h1]:mb-2 [&_h1]:text-2xl [&_h1]:font-normal [&_h1]:leading-tight',
+  '[&_h2]:mt-4 [&_h2]:mb-2 [&_h2]:text-xl [&_h2]:font-normal [&_h2]:leading-snug',
+  '[&_h3]:mt-4 [&_h3]:mb-2 [&_h3]:text-lg [&_h3]:font-normal',
   '[&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:my-2 [&_ol]:list-decimal [&_ol]:pl-6 [&_li]:my-1 [&_li>p]:mb-0',
   '[&_a]:text-primary-text [&_a]:underline [&_a]:underline-offset-4',
   '[&_blockquote]:my-3 [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-4 [&_blockquote]:italic [&_blockquote]:text-muted-foreground',
@@ -217,7 +217,7 @@ export function FileDrop({ files, onChange, multiple = true, accept, maxSize, ma
         <EmptyHeader><EmptyDescription>{label}</EmptyDescription></EmptyHeader>
         {/* Só a aparência de botão: a zona inteira é o botão acessível, sem controles aninhados. O texto fica na leitura
             para o nome da zona conter o rótulo visível do botão (WCAG 2.5.3, ex.: "Enviar documentos" por voz). */}
-        <span data-slot="button" className={buttonVariants()}>
+        <span data-slot="button" data-size="sm" className={buttonVariants()}>
           <Upload />
           {buttonLabel}
         </span>

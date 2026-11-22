@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, MessageSquareText } from '@orvya/ui/icons';
 import { loginSchema, loginCodeRequestSchema, loginCodeVerifySchema, type LoginCodeChallenge } from '@orvya/shared';
-import { Banner, Button, Checkbox, Field, FormStack, PasswordInput, TextInput, useToast } from '@orvya/ui';
+import { Banner, Button, Checkbox, CodeInput, Field, FormStack, PasswordInput, TextInput, useToast } from '@orvya/ui';
 import { FieldError } from '@orvya/ui/shadcn/field';
 import { api, ApiError } from '@/lib/api';
 import { useRefreshMe } from '@/lib/auth';
@@ -115,13 +115,11 @@ export default function LoginPage() {
     } finally { setBusy(null); }
   };
   const rememberField = <Checkbox id="remember" label="Manter conectado" checked={remember} onCheckedChange={(checked) => setRemember(checked === true)} disabled={!!busy} />;
-  // Mesma borda do botão oficial do Google, que fica logo abaixo.
-  const providerButton = 'auth-password-button border-(--auth-provider-border) disabled:text-ink-neutral/50 disabled:opacity-100';
   const passwordProblem = invalid.password || error;
 
   return (
     <PublicLayout below={pub?.signupEnabled ? <>Primeira vez aqui? <Link to="/signup" className={s.link}>Cadastre-se grátis</Link></> : undefined}>
-      <h1 className={mode === 'code' ? s.title : 'sr-only'}>{mode === 'code' ? 'Código de acesso' : 'Acessar Orvya'}</h1>
+      <h1 className={s.title}>{mode === 'code' ? 'Código de acesso' : 'Acessar Orvya'}</h1>
       {params.get('expired') && <Banner tone="warning">Sua sessão expirou. Entre novamente.</Banner>}
       <GoogleErrorBanner />
       {mode === 'password' ? <>
@@ -148,7 +146,7 @@ export default function LoginPage() {
         {(smsEnabled || googleEnabled) && <>
           <OrSeparator />
           <div className="flex flex-col gap-3">
-            {smsEnabled && <Button size="lg" variant="outline" block className={providerButton} icon={<MessageSquareText />} loading={busy === 'sms'} disabled={!!busy} onClick={() => void sendCode()}>Receber código por SMS</Button>}
+            {smsEnabled && <Button size="lg" variant="outline" block className="auth-password-button disabled:text-ink-neutral/50 disabled:opacity-100" icon={<MessageSquareText />} loading={busy === 'sms'} disabled={!!busy} onClick={() => void sendCode()}>Receber código por SMS</Button>}
             {googleEnabled && <GoogleIdentityButton next={params.get('next') || '/app'} remember={remember} />}
           </div>
         </>}
@@ -159,10 +157,8 @@ export default function LoginPage() {
             <Field htmlFor="email" label="E-mail">
               <TextInput id="email" type="email" autoComplete="username" value={email} readOnly disabled={!!busy} />
             </Field>
-            <Field htmlFor="code" label="Código de acesso">
-              <TextInput id="code" type="text" inputMode="numeric" autoComplete="one-time-code" autoFocus maxLength={6} placeholder="Digite os seis dígitos" value={code} disabled={!!busy || expired}
-                onChange={(e) => { setCode(e.target.value.replace(/\D/g, '').slice(0, 6)); setError(''); }} invalid={!!error} aria-describedby="code-help login-error" />
-            </Field>
+            <CodeInput id="code" label="Código de acesso" autoFocus placeholder="Digite os seis dígitos" value={code} disabled={!!busy || expired}
+              onChange={(value) => { setCode(value); setError(''); }} invalid={!!error} describedBy={error ? 'code-help login-error' : 'code-help'} />
             <p id="code-help" className={s.text} role="status">{expired ? 'O código expirou. Solicite um novo código.' : resendIn > 0 ? <>Não recebeu o SMS? Tente reenviar em <strong>{resendIn}s</strong>.</> : 'Não recebeu o SMS? Você já pode solicitar um novo envio.'}</p>
             {rememberField}
             {error && <FieldError id="login-error" role="alert">{error}</FieldError>}

@@ -1,10 +1,8 @@
-/* Cores do botão Material oficial do Google, isoladas do tema Orvya. */
+/* Botão Material com as cores de marca do Google e a borda do Orvya. */
 .gsi-material-button {
   --gsi-background: #ffffff; /* lint-allow-hex: marca Google. */
-  --gsi-border: #dadce0; /* lint-allow-hex: mesma borda do botão oficial Google (tema outline). */
   --gsi-foreground: #1f1f1f; /* lint-allow-hex: marca Google. */
   --gsi-disabled-background: #ffffff61; /* lint-allow-hex: estado oficial Google. */
-  --gsi-disabled-border: #1f1f1f1f; /* lint-allow-hex: estado oficial Google. */
   --gsi-shadow: #3c40434d; /* lint-allow-hex: estado oficial Google. */
   --gsi-shadow-soft: #3c404326; /* lint-allow-hex: estado oficial Google. */
   position: relative;
@@ -14,13 +12,13 @@
   min-width: min-content;
   height: 40px;
   overflow: hidden;
-  border: 1px solid var(--gsi-border);
+  border: 1px solid var(--identity-line);
   /* Formato retangular oficial do Google, ao lado dos botões retos da identidade Orvya. */
   border-radius: 6px;
   padding: 0 12px;
   background: var(--gsi-background);
   color: var(--gsi-foreground);
-  font-family: 'Roboto', Arial, sans-serif;
+  font-family: var(--font-sans);
   font-size: 14px;
   letter-spacing: 0.25px;
   text-align: center;
@@ -71,10 +69,9 @@
 
 .gsi-material-button:not([aria-disabled='true']):hover .gsi-material-button-state { opacity: 0.08; }
 .gsi-material-button:not([aria-disabled='true']):is(:focus, :active) .gsi-material-button-state { opacity: 0.12; }
-.gsi-material-button:focus-visible { outline: 2px solid var(--gsi-border); outline-offset: 2px; }
+.gsi-material-button:focus-visible { outline: 2px solid var(--identity-line); outline-offset: 2px; }
 
 .gsi-material-button[aria-disabled='true'] {
-  border-color: var(--gsi-disabled-border);
   background: var(--gsi-disabled-background);
   cursor: default;
 }

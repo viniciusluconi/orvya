@@ -357,6 +357,18 @@ final class Schemas
         ]);
     }
 
+    public static function publicNews(bool $updating = false): Schema
+    {
+        $schema = Z::object([
+            'title' => Z::string()->trim()->min(1, 'Informe o título.')->max(120, 'Use até 120 caracteres.'),
+            'category' => Z::enum(PublicNewsService::EDITORIAL_CATEGORIES),
+            'body' => Z::string()->trim()->min(1, 'Escreva a notícia.')->max(1200, 'Use até 1.200 caracteres.'),
+            'published' => Z::boolean(),
+        ]);
+
+        return $updating ? $schema->extend(['expectedUpdatedAt' => Z::string()->datetime()]) : $schema;
+    }
+
     /** core/app-version.ts */
     public static function appVersion(): Schema
     {

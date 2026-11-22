@@ -8,9 +8,9 @@ test.skip(process.env.ORVYA_DEV_E2E !== '1', 'Auditoria explícita contra dados 
 test('tokens de layout exportados seguem a escala vigente (D-24) e a largura da Sidebar', async ({ page }) => {
   await page.goto('/dev/styleguide');
   const value = (name: string) => page.evaluate((token) => getComputedStyle(document.documentElement).getPropertyValue(token).trim(), name);
-  expect(await value('--control-h-md')).toBe('36px');
+  expect(await value('--control-h-md')).toBe('38px');
   expect(await value('--control-h-lg')).toBe('40px');
-  expect(await value('--size-sidebar-w')).toBe('260px');
+  expect(await value('--size-sidebar-w')).toBe('255px');
 });
 
 test('contador vermelho atinge AA e notificações seguem o tema do app, não o do sistema', async ({ page }, info) => {
@@ -45,6 +45,7 @@ test('cartão do CRM sem espaçamento duplicado e com título alinhado ao conte�
   await page.goto('/app/crm');
   const card = page.locator('main article').first().locator('[data-slot="card"]');
   await expect(card).toBeVisible();
+  await expect(card.locator('[data-card-title]')).toHaveCSS('font-weight', '400');
   const geometry = await card.evaluate((element) => {
     const bounds = element.getBoundingClientRect();
     const checkbox = element.querySelector('[role="checkbox"]')!.getBoundingClientRect();
@@ -67,5 +68,7 @@ test('diálogo de atividade é anunciado com o tipo e o título (ariaLabel do Mo
   const activity = list.items[0] as { id: string; title: string };
   await page.goto(`/app/workspace?activity=${activity.id}`);
   await expect(page.getByRole('dialog', { name: `Tarefa: ${activity.title}`, exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: activity.title, exact: true })).toBeVisible();
+  const heading = page.getByRole('heading', { name: activity.title, exact: true });
+  await expect(heading).toBeVisible();
+  await expect(heading).toHaveCSS('font-weight', '400');
 });

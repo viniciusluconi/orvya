@@ -106,7 +106,7 @@ function Welcome() {
       {!searching && progress.imported > 0 && progress.status !== 'FAILED' && (
         // Próximo passo do teste: o momento de valor é tratar a primeira publicação que chegou sozinha.
         <div className="grid gap-1 rounded-md bg-muted p-3">
-          <p className="m-0 text-sm font-medium">Próximo passo: trate a primeira publicação</p>
+          <p className="m-0 text-sm font-normal">Próximo passo: trate a primeira publicação</p>
           <p className="m-0 text-xs text-muted-foreground">As publicações dos seus processos chegam sozinhas. Abra uma, confira a sugestão de prazo e crie a atividade.</p>
           <Link className="text-sm text-primary-text underline" to="/app/publications">Ver publicações recebidas</Link>
         </div>

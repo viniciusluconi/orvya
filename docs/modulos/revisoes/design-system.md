@@ -50,11 +50,12 @@ conjunto de tokens e componentes, aplicando a [identidade visual v1.0](../../ide
   painel. Nenhum módulo recria botão, campo, máscara, data, busca, filtro, tabela, paginação, selo, cartão, modal,
   gaveta, abas, cabeçalho ou estados de carregamento, vazio e erro. Primitivas shadcn (`@orvya/ui/shadcn/*`) só em
   widgets próprios (grade da agenda, quadro do CRM, matrizes, linha do tempo dos andamentos, gráficos).
-- Identidade v1.0: botões e campos de 36 px com raio de 6 px; superfícies com 10 px (`rounded-lg`); badges em pílula
-  com o fundo suave do tom; Material Symbols Rounded pela escala `--icon-*` (16 px junto de texto pequeno, 18 px nos
-  botões com texto, 20 px nos botões só de ícone); cabeçalhos de tabela em 13 px semibold sem caixa alta; Outfit nos
-  títulos (`font-heading`) e Inter no corpo, pesos 400, 500 e 600.
-- Busca: `SearchBox` de 240 px fixos, sem fundo, só a borda `--search-border`, sempre `type="search"` (papel
+- Identidade v1.0: botões e campos de 36 px com raio de 6 px; superfícies com 10 px (`rounded-lg`); badges com fundo
+  transparente, contorno de 1 px no tom do texto, cantos de 4 px e texto de 9 px em caixa alta; Material Symbols Rounded
+  pela escala `--icon-*` (16 px junto de texto pequeno, 18 px nos
+  botões com texto, 20 px nos botões só de ícone); cabeçalhos de tabela em 13 px semibold sem caixa alta; Roboto em
+  tudo (corpo, códigos e títulos). Títulos usam peso 400.
+- Busca: `SearchBox` de 300 px fixos, sem fundo, só a borda `--search-border`, sempre `type="search"` (papel
   `searchbox`); só a pesquisa do cabeçalho expande. Filtros da página num só botão (`FilterButton`/`FilterPanel`), com
   as etiquetas removíveis (`FilterChips`/`Chip filter`) abaixo.
 - Estados: carregamento com `Spinner` ("Carregando…") ou `Skeleton`; vazio com `EmptyState` (compacto em abas, cartões
@@ -76,6 +77,16 @@ conjunto de tokens e componentes, aplicando a [identidade visual v1.0](../../ide
   um `<button>` solto nem a primitiva shadcn com classes próprias.
 
 ## Integridade
+
+### Revisão de 21/11/2026 12:49 (horário de Brasília)
+
+**Status: íntegro.** As antigas cópias de cabeçalho, cartão, vazio, badge, busca, filtro, modal, gaveta, tabela e abas do kit não reapareceram. O painel continua usando os componentes de `@orvya/ui`. Mantido o Material Symbols **Rounded**, conforme a seção Ícones do guia vigente. A revisão foi de código e testes; não foi uma medição visual de contraste em cada tela.
+
+- **Código de uso único:** o cadastro fornecia um componente local, mas o login e o perfil recriavam o controle. `CodeInput`, em `packages/ui`, reúne rótulo, ajuda, erro e entrada numérica de seis dígitos com preenchimento automático, sem perder zeros à esquerda. Login, cadastro, recuperação de senha, confirmação obrigatória do celular e perfil usam a mesma implementação. A galeria `/dev/styleguide` tem um exemplo editável.
+- **Categorias de emojis no Super Admin:** as abas locais só tratavam clique e não identificavam o painel correspondente. O seletor usa `Tabs`/`TabPanel`, com foco pelas setas, `Button` na grade e `EmptyState` para os recentes vazios. A escolha e o histórico local foram preservados.
+- **Ordenação no celular:** sem ordenação explícita, a `Table` exibia a primeira coluna como crescente, impedindo selecioná-la diretamente. O seletor agora mostra “Ordenação padrão” até haver uma chave correspondente; as opções enviadas à consulta não mudaram. Os cartões de linha passaram ao raio de superfície `rounded-lg`.
+- **Cobertura:** `components/codeInput.test.tsx`, `support/EmojiPicker.test.tsx`, `components/ui.test.tsx`, `superadmin/kit/listing.test.tsx` e `public/LoginPage.test.tsx` verificam entrada, nome e descrição acessíveis, estado inválido, navegação entre categorias e ordenação.
+- **Verificações:** passaram `backend-style`, `backend-static`, `backend-tests` (1.506 testes), `frontend-types`, `frontend-lint` (incluindo tokens), `frontend-tests` (874 testes do app), `frontend-build`, `services-tests` e `e2e-types`. As falhas de backend e serviços da tentativa anterior não se reproduziram. Nenhuma alteração em regras de negócio, contratos ou backend nesta revisão.
 
 ### Revisão de 17/11/2026 20:48 (horário de Brasília)
 

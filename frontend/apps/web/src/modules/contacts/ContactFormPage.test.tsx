@@ -45,6 +45,7 @@ it('abre o cadastro com dados complementares, outros documentos, conta bancária
   for (const name of ACCORDION) expect(expanded(name)).toBe('false');
   // As seções principais continuam sempre abertas.
   expect(screen.queryByRole('button', { name: 'Identificação' })).toBeNull();
+  expect(screen.getByRole('heading', { name: 'Identificação' }).querySelector('[data-slot="icon"]')).toBeNull();
   // Os campos recolhidos continuam montados: preservam o valor e o controle de rascunho.
   expect(document.getElementById('c-bank')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Conta bancária' }));

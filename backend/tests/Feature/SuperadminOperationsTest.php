@@ -18,6 +18,48 @@ use Tests\TestCase;
 /** apps/api/test/superadmin-operations.api.test.ts, retention.service.test.ts e crons. */
 class SuperadminOperationsTest extends TestCase
 {
+    public function test_noticia_publica_rascunho_publicacao_retirada_e_permissoes(): void
+    {
+        $admin = $this->createSuperAdmin('SUPER_ADMIN', ['PLATFORM'])['client'];
+        $reader = $this->createSuperAdmin('SUPPORT', ['PLATFORM'])['client'];
+        $other = $this->createSuperAdmin('SUPER_ADMIN', ['OPERATIONS'])['client'];
+        $feed = fn () => $this->getJson('/api/v1/public/news')->assertOk();
+        $draft = ['title' => 'Agenda '.self::uid(), 'category' => 'NEWS', 'body' => 'Conheça os filtros da agenda.', 'published' => false];
+        $this->getJson('/api/v1/superadmin/news')->assertUnauthorized();
+        $other->get('/superadmin/news')->assertForbidden();
+        $reader->post('/superadmin/news', $draft)->assertForbidden();
+        $admin->post('/superadmin/news', array_merge($draft, ['category' => 'RELEASE']))->assertUnprocessable();
+        $created = $admin->post('/superadmin/news', $draft)->assertCreated()->assertJsonPath('publishedAt', null);
+        $id = $created->json('id');
+        $path = '/superadmin/news/'.$id;
+
+        try {
+            $reader->get('/superadmin/news')->assertOk()->assertJsonFragment(['id' => $id]);
+            $feed()->assertJsonMissing(['id' => $id]);
+            $published = array_merge($draft, ['published' => true]);
+            $result = $admin->put($path, $published + ['expectedUpdatedAt' => $created->json('updatedAt')])->assertOk();
+            $firstDate = $result->json('publishedAt');
+            $this->assertNotNull($firstDate);
+            $article = collect($feed()->json('items'))->firstWhere('id', $id);
+            $this->assertSame($draft['body'], $article['body']);
+            $this->assertArrayNotHasKey('updatedAt', $article);
+            $this->getJson('/api/v1/public/news?category=NEWS')->assertOk()->assertJsonFragment(['id' => $id]);
+            $this->getJson('/api/v1/public/news?category=GUIDE')->assertOk()->assertJsonMissing(['id' => $id]);
+            $this->getJson('/api/v1/public/news?limit=1')->assertOk()->assertJsonCount(1, 'items');
+            $this->getJson('/api/v1/public/news?limit=16')->assertUnprocessable();
+            $change = array_merge($published, ['title' => 'Agenda revisada '.self::uid()]);
+            $edited = $admin->put($path, $change + ['expectedUpdatedAt' => $result->json('updatedAt')])->assertOk();
+            $edited->assertJsonPath('publishedAt', $firstDate);
+            $admin->put($path, $draft + ['expectedUpdatedAt' => '2000-01-01T00:00:00.000Z'])->assertConflict();
+            $admin->put($path, $draft + ['expectedUpdatedAt' => $edited->json('updatedAt')])->assertOk()->assertJsonPath('publishedAt', null);
+            $feed()->assertJsonMissing(['id' => $id]);
+            $reader->del($path)->assertForbidden();
+        } finally {
+            $admin->del($path)->assertNoContent();
+        }
+        $reader->get('/superadmin/news')->assertJsonMissing(['id' => $id]);
+    }
+
     public function test_avisos_manutencao_crud_e_dispensa(): void
     {
         $sa = $this->createSuperAdmin();

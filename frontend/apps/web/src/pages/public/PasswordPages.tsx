@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import { ArrowRight, Mail, MessageSquareText } from '@orvya/ui/icons';
 import { email as emailSchema, type PasswordResetChallenge, type PasswordResetChannel } from '@orvya/shared';
-import { Banner, Button as AppButton, Field, FormStack, PasswordInput, Spinner, TextInput, useToast } from '@orvya/ui';
+import { Banner, Button as AppButton, CodeInput, Field, FormStack, PasswordInput, Spinner, TextInput, useToast } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useRefreshMe } from '@/lib/auth';
@@ -15,8 +15,7 @@ import { publicStyles as s, PublicLayout } from '@/layouts/PublicLayout';
 import { GoogleButton, GoogleErrorBanner } from '@/components/GoogleSignIn';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useCodeTimer } from '@/lib/useCodeTimer';
-import { accountStyles as a, AccountPage, OrSeparator, StepCount } from './AccountLayout';
-import { CodeInput } from './SignupSteps';
+import { accountStyles as a, OrSeparator, StepCount } from './AccountLayout';
 import { navigationEmail, usePublicSettings } from './publicSettings';
 
 function LoadingPage() {
@@ -91,7 +90,7 @@ function ForgotRequestStep({ initialEmail, smsEnabled, onRequest }: { initialEma
     finally { setBusy(null); }
   };
   return (
-    <AccountPage aside={signInAside}>
+    <PublicLayout accountLink={signInAside}>
       <StepHeading step={1} title="Recuperar senha">
         {smsEnabled ? 'Informe o e-mail da sua conta e escolha onde receber o código para criar uma nova senha.' : 'Informe o e-mail da sua conta. Enviaremos um código e um link para você criar uma nova senha.'}
       </StepHeading>
@@ -106,7 +105,7 @@ function ForgotRequestStep({ initialEmail, smsEnabled, onRequest }: { initialEma
         </>}
       </form>
       <p className={a.centerLink}><Link to="/login">Voltar ao login</Link></p>
-    </AccountPage>
+    </PublicLayout>
   );
 }
 
@@ -142,7 +141,7 @@ function ResetCodeStep({ request, smsEnabled, code, error, onCode, onRequest, on
     onNext();
   };
   return (
-    <AccountPage aside={signInAside}>
+    <PublicLayout accountLink={signInAside}>
       <StepHeading step={2} title="Digite o código" />
       <Banner tone="info" icon={sms ? <MessageSquareText className="size-5 text-primary-text" /> : <Mail className="size-5 text-primary-text" />}>
         {sms
@@ -162,7 +161,7 @@ function ResetCodeStep({ request, smsEnabled, code, error, onCode, onRequest, on
         </div>
       </form>
       <AppButton variant="link" className={cn(a.textAction, 'self-center')} disabled={resending} onClick={onBack}>{smsEnabled ? 'Corrigir e-mail ou forma de envio' : 'Corrigir e-mail'}</AppButton>
-    </AccountPage>
+    </PublicLayout>
   );
 }
 
@@ -178,7 +177,7 @@ function NewPasswordStep({ request, code, draft, onBack, onCodeRejected }: {
   const toast = useToast();
   const { register, handleSubmit, formState, setError, getValues } = useForm<NewPassword>({ resolver: zodResolver(pwSchema), defaultValues: draft });
   return (
-    <AccountPage aside={signInAside}>
+    <PublicLayout accountLink={signInAside}>
       <StepHeading step={3} title="Criar nova senha">Escolha uma nova senha para <strong className="break-words text-foreground">{request.email}</strong>.</StepHeading>
       <form
         noValidate
@@ -203,7 +202,7 @@ function NewPasswordStep({ request, code, draft, onBack, onCodeRejected }: {
         <AppButton type="submit" size="lg" block loading={formState.isSubmitting}>Salvar nova senha</AppButton>
       </form>
       <AppButton variant="link" className={cn(a.textAction, 'self-center')} disabled={formState.isSubmitting} onClick={() => onBack(getValues())}>Voltar ao código</AppButton>
-    </AccountPage>
+    </PublicLayout>
   );
 }
 
@@ -214,7 +213,7 @@ export function ResetPasswordPage() {
   const toast = useToast();
   const { register, handleSubmit, formState, setError } = useForm<NewPassword>({ resolver: zodResolver(pwSchema) });
   return (
-    <AccountPage aside={signInAside}>
+    <PublicLayout accountLink={signInAside}>
       <StepHeading title="Criar nova senha">Escolha uma nova senha para acessar o Orvya.</StepHeading>
       <form
         noValidate
@@ -238,7 +237,7 @@ export function ResetPasswordPage() {
         <AppButton type="submit" size="lg" block loading={formState.isSubmitting}>Salvar senha</AppButton>
       </form>
       <p className={a.centerLink}><Link to="/forgot-password">Pedir um novo código</Link></p>
-    </AccountPage>
+    </PublicLayout>
   );
 }
 

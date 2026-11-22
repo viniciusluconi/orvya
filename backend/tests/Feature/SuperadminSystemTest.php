@@ -7,6 +7,7 @@ use App\Core\Services\SettingsService;
 use App\Models\AppRelease;
 use App\Models\AuditLog;
 use App\Modules\Reviews\Ai\AnthropicService;
+use App\Modules\Superadmin\System\ReleaseNews;
 use App\Modules\Superadmin\System\ReleaseNotesGenerator;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
@@ -134,6 +135,57 @@ class SuperadminSystemTest extends TestCase
     {
         $r = $this->ops()['client']->post('/superadmin/system/releases/notes', ['kind' => 'notes']);
         $this->assertSame('EXECUTOR_OFFLINE', $r->json('error.code'), $r->getContent());
+    }
+
+    public function test_noticias_incluem_o_historico_e_publicam_os_textos_apos_o_agente_confirmar(): void
+    {
+        $history = collect(app(ReleaseNews::class)->published());
+        $this->assertNull($history->firstWhere('version', '1.5.1'));
+        $historic = $history->firstWhere('version', '1.6.1');
+        $this->assertNotNull($historic);
+        $this->assertStringContainsString('Roboto', $historic['body']);
+        $this->assertContains('Comprovante da Efí e boleto simulado gerados com acentos', $historic['changes']);
+        $this->assertStringNotContainsString('Super Admin', $historic['body'].implode(' ', $historic['changes']));
+
+        $version = '9000.'.random_int(1000, 9999).'.0';
+        $id = 'release-'.$version;
+        $notes = str_repeat('Melhorias no aplicativo. ', 60).'Fim das notas.';
+        $changes = ['Ajuste na agenda', 'Melhoria nas buscas'];
+        $release = AppRelease::admin()->create(['version' => $version, 'notes' => 'Ajuste interno no painel.', 'changes' => ['Manutenção de infraestrutura'], 'status' => 'PENDING', 'log' => 'Registro interno de teste']);
+        $feed = fn () => $this->getJson('/api/v1/public/news?category=RELEASE&limit=15')->assertOk();
+        $status = "{$this->bridge}/deploy/status/{$release->id}.status";
+        try {
+            $feed()->assertJsonMissing(['id' => $id]);
+            File::ensureDirectoryExists(dirname($status));
+            File::put($status, "failed\n");
+            $feed()->assertJsonMissing(['id' => $id]);
+
+            File::put($status, "success\n");
+            $feed()->assertJsonMissing(['id' => $id]);
+            $release->update([
+                'notes' => "[App] $notes\n\nAjuste no Super Admin.",
+                'changes' => ['[App] '.$changes[0], 'Manutenção de infraestrutura', '[App] '.$changes[1]],
+            ]);
+            $published = collect($feed()->json('items'))->firstWhere('id', $id);
+            $this->assertNotNull($published);
+            $this->assertSame($notes, $published['body']);
+            $this->assertSame($changes, $published['changes']);
+            $this->assertSame($version, $published['version']);
+            $this->assertArrayNotHasKey('log', $published);
+            $this->assertSame('PENDING', $release->refresh()->status);
+            $this->getJson('/api/v1/public/news?category=NEWS')->assertOk()->assertJsonMissing(['id' => $id]);
+            $this->getJson('/api/v1/public/news?limit=15')->assertOk()->assertJsonFragment(['id' => $id]);
+            $page = $this->getJson('/api/v1/public/news?category=RELEASE&limit=1')->assertOk()->assertJsonPath('items.0.id', $id);
+            $cursor = $page->json('nextCursor');
+            $this->assertNotNull($cursor);
+            $this->getJson('/api/v1/public/news?category=RELEASE&limit=1&cursor='.$cursor)
+                ->assertOk()->assertJsonCount(1, 'items')->assertJsonMissing(['id' => $id]);
+
+            $release->update(['status' => 'SUCCESS', 'finishedAt' => now()]);
+            $this->assertSame($published, collect($feed()->json('items'))->firstWhere('id', $id));
+        } finally {
+            $release->delete();
+        }
     }
 
     public function test_vps_valida_e_grava_um_pedido_por_vez(): void

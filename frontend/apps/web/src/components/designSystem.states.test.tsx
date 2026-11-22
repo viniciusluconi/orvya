@@ -241,7 +241,7 @@ describe('estruturas de lista e navegação secundária', () => {
       const [value, setValue] = useState<'office' | 'team' | 'security'>('office');
       return (
         <SecondarySidebar ariaLabel="Seções das configurações" value={value} onChange={setValue} items={[
-          { key: 'office', label: 'Escritório', group: 'Geral' },
+          { key: 'office', label: 'Escritório', group: 'Geral', icon: <Icon name="apartment" /> },
           { key: 'team', label: 'Equipe', count: 4, group: 'Geral' },
           { key: 'security', label: 'Segurança', group: 'Acesso' },
         ]}>
@@ -251,10 +251,18 @@ describe('estruturas de lista e navegação secundária', () => {
     }
     render(<View />);
     const nav = within(screen.getByRole('navigation', { name: 'Seções das configurações' }));
-    expect(nav.getByRole('button', { name: /^Escritório/ }).getAttribute('aria-current')).toBe('true');
+    const office = nav.getByRole('button', { name: /^Escritório/ });
+    const security = nav.getByRole('button', { name: /^Segurança/ });
+    expect(office.getAttribute('aria-current')).toBe('true');
+    expect(office.querySelector('[data-symbol="apartment"]')?.closest('[aria-hidden="true"]')).toBeTruthy();
+    expect(office.classList.contains('hover:bg-sidebar-accent')).toBe(true);
+    expect(office.classList.contains('font-medium')).toBe(true);
+    expect(security.classList.contains('font-medium')).toBe(false);
     expect(nav.getByText('Acesso')).toBeTruthy();
-    fireEvent.click(nav.getByRole('button', { name: /^Segurança/ }));
-    expect(nav.getByRole('button', { name: /^Segurança/ }).getAttribute('aria-current')).toBe('true');
+    fireEvent.click(security);
+    expect(security.getAttribute('aria-current')).toBe('true');
+    expect(security.classList.contains('font-medium')).toBe(true);
+    expect(office.classList.contains('font-medium')).toBe(false);
     expect(screen.getByText('Conteúdo de security')).toBeTruthy();
   });
 

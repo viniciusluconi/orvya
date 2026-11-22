@@ -118,7 +118,7 @@ function EventNames({ value, disabled, onChange }: { value: Record<EventKey, str
   const id = useId();
   return (
     <details className="mt-3">
-      <summary className="cursor-pointer text-sm font-medium">Nomes das conversões na plataforma</summary>
+      <summary className="cursor-pointer text-sm font-normal">Nomes das conversões na plataforma</summary>
       <FormRow cols={2}>
         {(Object.keys(EVENT_LABEL) as EventKey[]).map((event) => (
           <Field key={event} label={EVENT_LABEL[event]} htmlFor={`${id}-${event}`}>

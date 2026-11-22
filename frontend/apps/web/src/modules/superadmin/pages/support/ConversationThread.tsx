@@ -141,7 +141,7 @@ export function ConversationThread(props: ThreadProps) {
         <Avatar name={avatarName(c.title)} />
         <div className="min-w-36 flex-1">
           <p className="m-0 flex items-center gap-1">
-            <span className="truncate font-semibold" title={c.title}>{c.title}</span>
+            <span className="truncate font-normal" title={c.title}>{c.title}</span>
             {canReply && <IconButton label={c.contact?.saved ? 'Editar contato' : 'Salvar contato'} onClick={editContact}><Icon name={c.contact?.saved ? 'person_edit' : 'person_add'} aria-hidden /></IconButton>}
           </p>
           <p className="m-0 truncate text-xs text-muted-foreground">

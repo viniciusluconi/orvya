@@ -1,8 +1,9 @@
 import { AlignmentType, Document as DocxDocument, HeadingLevel, Packer, Paragraph, TextRun } from 'docx';
 import PDFDocument from 'pdfkit';
+import { brandFonts, fontPath, type BrandFaces } from '../../core/fonts';
 import { tokenValues } from '../../core/tokens';
 
-// Conversão do HTML (já sanitizado por cleanHtml) dos documentos padrão para PDF (pdfkit) e DOCX (docx).
+// Conversão do HTML (já sanitizado por cleanHtml) dos documentos padrão para PDF (pdfkit) e DOCX (docx), em Roboto.
 // Suporta o subconjunto produzido pelo RichTextEditor: parágrafos, títulos, negrito/itálico/sublinhado/tachado, listas,
 // quebras de linha, alinhamento e tabelas simples (células separadas por " | ").
 
@@ -107,24 +108,23 @@ export function htmlToBlocks(html: string): Block[] {
 
 const FONT_SIZE: Record<Block['tag'], number> = { h1: 18, h2: 15, h3: 13, h4: 12, p: 11, li: 11, blockquote: 11, hr: 11 };
 
-function pdfFont(r: Run, heading: boolean) {
-  const bold = r.bold || heading;
-  if (bold && r.italic) return 'Helvetica-BoldOblique';
-  if (bold) return 'Helvetica-Bold';
-  if (r.italic) return 'Helvetica-Oblique';
-  return 'Helvetica';
+/** Negrito em SemiBold 600, o peso de <strong> no editor do app. */
+function pdfFont(F: BrandFaces, r: Run) {
+  if (r.bold) return r.italic ? F.semiboldItalic : F.semibold;
+  return r.italic ? F.italic : F.regular;
 }
 
 export function htmlToPdf(html: string, title: string): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: 'A4', margin: 64, info: { Title: title, Producer: 'Orvya' } });
+    const doc = new PDFDocument({ size: 'A4', margin: 64, font: fontPath('regular'), info: { Title: title, Producer: 'Orvya' } });
+    const F = brandFonts(doc);
     const chunks: Buffer[] = [];
     doc.on('data', (c: Buffer) => chunks.push(c));
     doc.on('end', () => resolve(Buffer.concat(chunks)));
     doc.on('error', reject);
     const width = doc.page.width - 128;
     const blocks = htmlToBlocks(html);
-    if (!blocks.length) doc.font('Helvetica').fontSize(11).text(' ');
+    if (!blocks.length) doc.font(F.regular).fontSize(11).text(' ');
     for (const b of blocks) {
       if (b.tag === 'hr') {
         doc.moveDown(0.3).strokeColor(tokenValues['color-gray-300']).moveTo(64, doc.y).lineTo(64 + width, doc.y).stroke().moveDown(0.5);
@@ -137,10 +137,10 @@ export function htmlToPdf(html: string, title: string): Promise<Buffer> {
       const opts = { align: b.align ?? (b.tag === 'p' ? 'justify' : 'left'), width, indent: b.tag === 'li' ? 12 : 0 } as const;
       doc.fillColor(tokenValues['color-text']);
       if (!parts.length) {
-        doc.font('Helvetica').fontSize(size).text(' ', { ...opts });
+        doc.font(F.regular).fontSize(size).text(' ', { ...opts });
       } else {
         parts.forEach((r, i) => {
-          doc.font(pdfFont(r, heading)).fontSize(size).text(r.text, { ...opts, continued: i < parts.length - 1, underline: !!r.underline, strike: !!r.strike });
+          doc.font(pdfFont(F, r)).fontSize(size).text(r.text, { ...opts, continued: i < parts.length - 1, underline: !!r.underline, strike: !!r.strike });
         });
       }
       doc.moveDown(heading ? 0.6 : 0.45);
@@ -157,6 +157,8 @@ export async function htmlToDocx(html: string, title: string): Promise<Buffer> {
     if (b.tag === 'hr') return new Paragraph({ thematicBreak: true, children: [] });
     const runs: Run[] = b.prefix ? [{ text: b.prefix }, ...b.runs] : b.runs;
     const heading = b.tag in DOCX_HEADING ? DOCX_HEADING[b.tag as keyof typeof DOCX_HEADING] : undefined;
+    // Os estilos de título do Word podem aplicar negrito aos trechos sem um peso explícito.
+    const defaultBold = heading ? false : undefined;
     return new Paragraph({
       heading,
       alignment: b.align ? DOCX_ALIGN[b.align] : undefined,
@@ -165,14 +167,14 @@ export async function htmlToDocx(html: string, title: string): Promise<Buffer> {
       children: runs.map((r) =>
         r.br
           ? new TextRun({ text: '', break: 1 })
-          : new TextRun({ text: r.text, bold: r.bold || undefined, italics: r.italic || undefined, underline: r.underline ? {} : undefined, strike: r.strike || undefined, size: 22 }),
+          : new TextRun({ text: r.text, bold: r.bold || defaultBold, italics: r.italic || undefined, underline: r.underline ? {} : undefined, strike: r.strike || undefined, size: 22 }),
       ),
     });
   });
   const doc = new DocxDocument({
     creator: 'Orvya',
     title,
-    styles: { default: { document: { run: { font: 'Calibri' } } } },
+    styles: { default: { document: { run: { font: 'Roboto' } } } },
     sections: [{ children: paragraphs.length ? paragraphs : [new Paragraph({ children: [] })] }],
   });
   return Buffer.from(await Packer.toBuffer(doc));

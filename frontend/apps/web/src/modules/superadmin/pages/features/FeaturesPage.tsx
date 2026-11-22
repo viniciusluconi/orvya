@@ -42,7 +42,7 @@ function OverridesDrawer({ feature, onClose }: { feature: CatalogFeature | null;
           )}
           {perms.canWrite && (
             <fieldset className="m-0 space-y-3 border-0 border-t border-border p-0 pt-4">
-              <legend className="mb-2 text-sm font-semibold">Nova exceção</legend>
+              <legend className="mb-2 text-sm font-normal">Nova exceção</legend>
               <Field label="Escritório">
                 <Autocomplete aria-label="Escritório" value={tenant} onChange={setTenant} load={loadTenants} placeholder="Digite ao menos 2 letras" />
               </Field>
@@ -73,7 +73,7 @@ function UnknownFlags({ flags }: { flags: UnknownFlag[] }) {
   if (!flags.length) return null;
   return (
     <section aria-label="Chaves sem uso no código" className="mt-8">
-      <h2 className="mt-0 mb-1 font-heading text-base font-semibold">Chaves sem uso no código</h2>
+      <h2 className="mt-0 mb-1 font-heading text-base font-normal">Chaves sem uso no código</h2>
       <p className="mt-0 mb-3 text-sm text-muted-foreground">Cadastradas no painel, mas nenhum módulo do Orvya as consulta: ligar ou desligar não muda o aplicativo.</p>
       <ul className="m-0 list-none divide-y divide-border rounded-md border border-border p-0">
         {flags.map((f) => (

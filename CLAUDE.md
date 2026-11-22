@@ -23,7 +23,13 @@ SaaS de gestão de escritórios de advocacia, multiescritório. Domínio oficial
 - Sem pixel, script de terceiros ou cookie que não seja necessário. Medição só pela URL e pelo servidor.
 - Textos da interface, da ajuda, dos e-mails e dos commits em português do Brasil, com acentos.
 
-## Portões (os mesmos do CI)
+## Modo desenvolvimento (padrão dos agentes nesta instalação)
+
+- Altere só o que foi pedido, direto nesta instalação (o checkout atual, no branch em que ele estiver). Não crie branch nem worktree.
+- Não rode testes, portões, builds, lint nem conferências visuais por conta própria; só quando o pedido mandar. Ajuste os testes afetados pela mudança, sem executá-los.
+- Não faça commit nem push sem pedido.
+
+## Portões (os mesmos do CI; só quando pedidos)
 
 `scripts/checks.sh list` mostra: backend-style (Pint), backend-static (PHPStan), backend-tests (PHPUnit com Postgres + RLS, Redis e MinIO), frontend-types, frontend-lint, frontend-tests, frontend-build, services-tests e e2e-types. Rode no contêiner `review-checks` sobre um tar do checkout (README, seção Testes). **Testes nunca em SQLite.** Um teste não depende do que outro deixou no banco.
 
@@ -36,7 +42,7 @@ SaaS de gestão de escritórios de advocacia, multiescritório. Domínio oficial
 
 ## Produção
 
-A produção roda de uma cópia deste repositório no servidor, e o Super Admin pode commitar e publicar tudo o que estiver nessa pasta. Trabalhe num branch ou worktree próprio, mantenha os portões verdes e esconda tela nova atrás de uma chave do `/auth/me` (`features.*`) até terminar. Ações no servidor de produção ou no demo são do dono: prepare e documente.
+A produção roda de uma cópia deste repositório no servidor, e o Super Admin pode commitar e publicar tudo o que estiver nessa pasta. No modo desenvolvimento, trabalhe direto nesta pasta (seção acima); esconda tela nova atrás de uma chave do `/auth/me` (`features.*`) até terminar. Ações no servidor de produção ou no demo são do dono: prepare e documente.
 
 ## Versões
 

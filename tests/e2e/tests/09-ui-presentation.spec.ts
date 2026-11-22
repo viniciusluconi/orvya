@@ -22,7 +22,7 @@ test('apresentação CRM e compatibilidade de links anteriores', async ({ page }
   await expect(modal).not.toBeVisible();
 });
 
-test('cabeçalho, contador de alertas e seletor compacto', async ({ page }, info) => {
+test('cabeçalho, indicador de alertas e seletor compacto', async ({ page }, info) => {
   await login(page);
   await page.route('**/api/v1/alerts/counts', (route) => route.fulfill({ json: { unread: 7 } }));
   await page.goto('/app/matters/new?type=LAWSUIT');
@@ -33,13 +33,12 @@ test('cabeçalho, contador de alertas e seletor compacto', async ({ page }, info
   }
   await expect(banner.getByRole('button', { name: 'Comentários', exact: true })).toHaveCount(0);
   await expect(banner.getByRole('button', { name: /^Alertas/ })).toHaveCount(0);
-  // As notificações ficam no cabeçalho, com o contador sobre o sino.
+  // O ponto fica sobre o sino e o total aparece no nome acessível.
   const alerts = banner.getByRole('button', { name: /^Notificações/ });
   await expect(alerts).toHaveAccessibleName('Notificações 7 não lidas');
-  const counter = alerts.locator('[data-slot="counter"]');
-  await expect(counter).toHaveText('7');
-  await expect(counter).toHaveCSS('background-color', await themeColor(page, '--destructive'));
-  await expect(counter).toHaveCSS('color', 'rgb(255, 255, 255)');
+  const indicator = alerts.locator('[data-slot="notifications-dot"]');
+  await expect(indicator).toBeVisible();
+  await expect(indicator).toHaveCSS('background-color', await themeColor(page, '--primary'));
   await page.goto('/app/contacts');
   await page.screenshot({ path: info.outputPath('padroes-interface.png') });
 });

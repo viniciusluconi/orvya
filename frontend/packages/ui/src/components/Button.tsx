@@ -28,6 +28,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   // Desabilitado com motivo (`title` diferente do nome acessível): `aria-disabled` mantém foco e hover para a dica
   // aparecer; o `disabled` nativo tira o botão do teclado e o `pointer-events: none` impede o tooltip.
   const explained = !!disabled && !loading && !!title && title !== props['aria-label'];
+  const hasText = children !== undefined && children !== null && children !== false && children !== '';
   const block_ = (event: { preventDefault: () => void; stopPropagation: () => void }) => { event.preventDefault(); event.stopPropagation(); };
   const guarded = explained ? {
     onClick: block_,
@@ -46,7 +47,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
         aria-disabled={explained || undefined}
         aria-busy={loading || undefined}
       >
-        {loading ? <Spinner role={undefined} aria-label={undefined} aria-hidden /> : icon}
+        {/* Botão com texto não leva ícone: o `icon` só aparece quando não há texto (botões só de ícone). */}
+        {loading ? <Spinner role={undefined} aria-label={undefined} aria-hidden /> : hasText ? null : icon}
         {children}
         {iconRight}
       </ShadButton>

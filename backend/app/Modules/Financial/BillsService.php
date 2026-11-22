@@ -250,7 +250,7 @@ class BillsService
 
             return $this->get($billId);
         } catch (UniqueConstraintViolationException) {
-            throw Errors::conflict('BILL_NUMBER_TAKEN', 'O número da próxima fatura já está em uso. Ajuste a numeração em Configurações › Dados do faturamento.');
+            throw Errors::conflict('BILL_NUMBER_TAKEN', 'O número da próxima fatura já está em uso. Ajuste a numeração em Financeiro › Configurações › Faturamento.');
         }
     }
 

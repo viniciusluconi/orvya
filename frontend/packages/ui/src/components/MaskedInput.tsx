@@ -5,7 +5,7 @@ import { Calendar } from '@orvya/ui/shadcn/calendar';
 import { Popover, PopoverAnchor, PopoverContent } from '@orvya/ui/shadcn/popover';
 import { brToIso, decimalToMoneyInput, formatMoneyInput, isoToBr, masks, moneyInputToDecimal, pastedMoneyToDecimal, type MaskName } from '../masks';
 import { TextInput } from './Form';
-import { CalendarTimeZone } from './MiniCalendar';
+import { CalendarTimeZone, DateTimeCalendar, type CalendarTimeField } from './MiniCalendar';
 
 type BaseProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'> & { invalid?: boolean; leadingIcon?: ReactNode };
 
@@ -96,8 +96,12 @@ const dateToIso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pa
 
 /** Data civil; valores parciais/inválidos não são valores canônicos ISO. */
 export function DateInput({
-  value, onChange, placeholder = 'Digite a data', ...rest
-}: BaseProps & { value: string | null | undefined; onChange: (v: string | null) => void }) {
+  value, onChange, timeFields, placeholder = 'Digite a data', ...rest
+}: BaseProps & {
+  value: string | null | undefined;
+  onChange: (v: string | null) => void;
+  timeFields?: (CalendarTimeField & { onChange: (value: string) => void })[];
+}) {
   const display = (v: typeof value) => isoToBr(v) || v || '';
   const [text, setText] = useState(() => display(value));
   const [open, setOpen] = useState(false);
@@ -131,6 +135,12 @@ export function DateInput({
   const [month, setMonth] = useState(() => selected ?? today);
   // Data digitada válida leva o calendário ao mês correspondente, como no MiniCalendar.
   useEffect(() => { if (parsed.value) setMonth(isoToDate(parsed.value)); }, [parsed.value]);
+  const selectDay = (iso: string) => {
+    onChange(iso);
+    setText(isoToBr(iso));
+    returnFocus.current = true;
+    setOpen(false);
+  };
   return (
     <Popover open={open && !rest.disabled} onOpenChange={(next) => { if (!next) setOpen(false); }}>
       <div>
@@ -149,6 +159,7 @@ export function DateInput({
               onIconClick={() => setOpen((o) => !o)}
               onChange={(e) => {
                 const t = masks.date(e.target.value);
+                if (timeFields?.length) setOpen(false);
                 setText(t);
                 onChange(brToIso(t) ?? (t || null));
               }}
@@ -162,8 +173,9 @@ export function DateInput({
         // Integra o painel à pilha de camadas do app: modais e popovers abertos por baixo ignoram Esc/Tab e cliques nele.
         data-popover=""
         data-overlay-layer=""
-        className="z-50 w-auto p-0"
-        onOpenAutoFocus={(event) => event.preventDefault()}
+        aria-label={timeFields?.length ? 'Escolher data e horário' : undefined}
+        className="z-50 max-h-(--radix-popover-content-available-height) w-auto overflow-y-auto p-0"
+        onOpenAutoFocus={(event) => { if (!timeFields?.length) event.preventDefault(); }}
         onInteractOutside={(event) => {
           // Cliques no próprio campo (inclusive no botão que alterna o calendário) não fecham o painel.
           if (anchor.current?.contains(event.target as Node)) event.preventDefault();
@@ -175,22 +187,23 @@ export function DateInput({
           returnFocus.current = false;
         }}
       >
-        <Calendar
-          mode="single"
-          required
-          locale={ptBR}
-          today={today}
-          selected={selected}
-          month={month}
-          onMonthChange={setMonth}
-          onSelect={(date) => {
-            const iso = dateToIso(date);
-            onChange(iso);
-            setText(isoToBr(iso));
-            setOpen(false);
-            input.current?.focus();
-          }}
-        />
+        {timeFields?.length ? open && (
+          <DateTimeCalendar value={parsed.value} timeFields={timeFields} onApply={(day, times) => {
+            selectDay(day);
+            timeFields.forEach((field, index) => field.onChange(times[index]));
+          }} />
+        ) : (
+          <Calendar
+            mode="single"
+            required
+            locale={ptBR}
+            today={today}
+            selected={selected}
+            month={month}
+            onMonthChange={setMonth}
+            onSelect={(date) => selectDay(dateToIso(date))}
+          />
+        )}
       </PopoverContent>
     </Popover>
   );

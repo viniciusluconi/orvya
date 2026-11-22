@@ -163,8 +163,7 @@ class OfficeService
         }
         $data = [
             'nextInvoiceNumber' => $input['nextInvoiceNumber'],
-            'serviceType' => $input['serviceType'] ?? null,
-            'notes' => $input['notes'] ?? null,
+            ...array_intersect_key($input, array_flip(['serviceType', 'notes'])),
             'taxes' => $input['taxes'],
             'simplesNacional' => $input['simplesNacional'],
         ];

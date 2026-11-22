@@ -209,18 +209,19 @@ describe('ODSign › Envelopes', () => {
     expect(await screen.findByText('Conecte a conta ODSign do escritório')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Conectar com ODSign' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Criar conta' })).toBeTruthy();
-    expect(screen.getByText(/autoriza o Orvya a ver a conta, o plano e os envelopes/)).toBeTruthy();
+    expect(screen.queryByText(/autoriza o Orvya a ver a conta, o plano e os envelopes/)).toBeNull();
     cleanup();
     vi.spyOn(api, 'get').mockImplementation(async () => disconnected({ canManage: false }) as never);
     renderAt('/app/odsign', [{ path: '/app/odsign', element: <EnvelopesPage /> }]);
     expect(await screen.findByText(/Peça a um administrador do escritório para conectar a conta ODSign/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Conectar com ODSign' })).toBeNull();
     cleanup();
-    // Sem o aplicativo Orvya configurado no Super Admin, o botão fica indisponível com o aviso.
+    // Sem o aplicativo Orvya configurado no Super Admin, as ações ficam indisponíveis.
     vi.spyOn(api, 'get').mockImplementation(async () => disconnected({ oauthAvailable: false }) as never);
     renderAt('/app/odsign', [{ path: '/app/odsign', element: <EnvelopesPage /> }]);
     expect((await screen.findByRole<HTMLButtonElement>('button', { name: 'Conectar com ODSign' })).disabled).toBe(true);
-    expect(screen.getByText('A conexão com o ODSign ainda não está disponível. Fale com o suporte do Orvya.')).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Criar conta' }).disabled).toBe(true);
+    expect(screen.queryByText(/A conexão com o ODSign ainda não está disponível/)).toBeNull();
   });
 
   it('conexão parada: a lista avisa, o administrador reconecta dali e os demais sabem a quem pedir', async () => {

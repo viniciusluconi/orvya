@@ -8,7 +8,7 @@ import { date, dateTime } from '@/lib/format';
 
 /** Linha do tempo do portal: itens com filete à esquerda. */
 const timeline = 'm-0 flex list-none flex-col gap-4 p-0';
-const timelineItem = 'border-l-3 border-accent pl-3';
+const timelineItem = 'border-l-3 border-border dark:border-accent pl-3';
 const muted = 'text-sm text-muted-foreground';
 
 interface Detail {

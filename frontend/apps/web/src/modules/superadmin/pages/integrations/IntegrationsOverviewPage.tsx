@@ -10,7 +10,7 @@ import { ErrorCard, useSaPerms } from '../../ui';
 import { integrationPath } from '../../paths';
 import { STATE_TONE, type IntegrationKey, type IntegrationSummary } from './types';
 
-export const INTEGRATION_ICON: Record<IntegrationKey, ReactNode> = {
+const INTEGRATION_ICON: Record<IntegrationKey, ReactNode> = {
   asaas: <BanknoteIcon />,
   'office-charges': <WalletIcon />,
   smtp: <MailIcon />,

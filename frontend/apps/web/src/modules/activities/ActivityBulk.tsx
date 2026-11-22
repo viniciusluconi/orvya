@@ -1,12 +1,13 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Permissions, PRIORITY_LEVELS } from '@orvya/shared';
-import { BulkBar, Button, Checkbox, DateInput, Field, Icon, Modal, Select, useConfirm, useToast } from '@orvya/ui';
+import { BulkBar, Button, Checkbox, DateInput, Field, Icon, Modal, Select, TextInput, useConfirm, useToast } from '@orvya/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, errorMessage } from '@/lib/api';
 import { runBulkItems } from '@/lib/bulkSelection';
 import { usePerms } from '@/lib/auth';
+import { isCivilDate } from '@/lib/format';
 import { useMembers, useTeams } from '@/lib/lookups';
-import { invalidateActivities, type Activity } from './api';
+import { hasScheduledTime, invalidateActivities, rescheduleActivity, type Activity } from './api';
 import { priorityText } from './PriorityFlag';
 
 type Perms = ReturnType<typeof usePerms>;
@@ -148,17 +149,22 @@ function BulkActivityModal({ action, rows, skip, pending, onClose, onApply }: { 
   const [priority, setPriority] = useState('');
   const [responsible, setResponsible] = useState('');
   const [date, setDate] = useState<string | null>(null);
+  const [startTime, setStartTime] = useState('');
   const [clearDate, setClearDate] = useState(false);
 
   const onlyTasks = rows.every((a) => a.type === 'TASK');
-  const invalid = !rows.length || (action === 'PRIORITY' ? !priority : action === 'RESPONSIBLE' ? !responsible : !clearDate && !date);
+  const onlyTimed = rows.length > 0 && rows.every(hasScheduledTime);
+  const invalid = !rows.length || (action === 'PRIORITY' ? !priority : action === 'RESPONSIBLE' ? !responsible : !clearDate && !isCivilDate(date ?? ''));
 
   const submit = () => {
     if (action === 'PRIORITY') onApply((a) => api.patch(`/activities/${a.id}/quick`, { priority: Number(priority) }));
     else if (action === 'RESPONSIBLE') {
       const [kind, id] = responsible.split(':');
       onApply((a) => api.patch(`/activities/${a.id}/quick`, kind === 'team' ? { responsibleTeamId: id } : { responsibleId: id }));
-    } else if (action === 'RESCHEDULE') onApply((a) => api.post(`/activities/${a.id}/reschedule`, clearDate ? { preset: 'NONE' } : { preset: 'DATE', date }));
+    } else if (action === 'RESCHEDULE') {
+      if (clearDate) onApply((a) => api.post(`/activities/${a.id}/reschedule`, { preset: 'NONE' }));
+      else if (date) onApply((a) => rescheduleActivity(a.id, date, hasScheduledTime(a) && startTime ? startTime : undefined));
+    }
   };
 
   return (
@@ -180,9 +186,15 @@ function BulkActivityModal({ action, rows, skip, pending, onClose, onApply }: { 
       )}
       {action === 'RESCHEDULE' && (
         <div className="flex flex-col gap-3">
-          <Field label="Nova data" hint="Eventos e audiências mantêm o horário e a duração.">
-            <DateInput aria-label="Nova data" value={date} onChange={setDate} disabled={clearDate} />
+          <Field label="Nova data" hint={onlyTimed ? undefined : 'Eventos e audiências mantêm o horário e a duração.'}>
+            <DateInput aria-label="Nova data" value={date} onChange={setDate} disabled={clearDate}
+              timeFields={onlyTimed ? [{ label: 'Hora de início', value: startTime, onChange: setStartTime }] : undefined} />
           </Field>
+          {onlyTimed && (
+            <Field label="Hora de início" hint="Em branco, cada atividade mantém o horário atual.">
+              <TextInput type="time" value={startTime} onChange={(event) => setStartTime(event.target.value)} />
+            </Field>
+          )}
           {onlyTasks && <Checkbox checked={clearDate} onCheckedChange={(checked) => setClearDate(checked === true)} label="Remover a data" />}
         </div>
       )}

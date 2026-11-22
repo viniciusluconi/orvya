@@ -1,4 +1,5 @@
-import { Button, Dropdown, Icon } from '@orvya/ui';
+import { Dropdown, Icon, IconButton } from '@orvya/ui';
+import { modalIconHoverColor } from '@orvya/ui/lib/utils';
 import type { ActivityDetail } from './api';
 import { activityReminderUrl } from './reminder';
 
@@ -8,14 +9,12 @@ export function ActivityReminderButton({ activity }: { activity: ActivityDetail 
     <Dropdown
       align="end"
       trigger={(props) => (
-        <Button variant="outline" icon={
+        <IconButton label="Lembrar" title="Lembrar pelo WhatsApp" className={modalIconHoverColor} {...props}>
           <span aria-hidden="true" className="inline-block size-4 shrink-0 bg-current" style={{
             mask: 'url(/whatsapp.svg) center / contain no-repeat',
             WebkitMask: 'url(/whatsapp.svg) center / contain no-repeat',
           }} />
-        } {...props}>
-          Lembrar
-        </Button>
+        </IconButton>
       )}
       items={[
         { label: 'WhatsApp Web', icon: <Icon name="travel_explore" />, onClick: () => open('web') },

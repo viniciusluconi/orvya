@@ -51,9 +51,6 @@ export function HeaderSearch({ className, source }: { className?: string; source
   const [list, setList] = useState<HTMLDivElement | null>(null);
   const [text, setText] = useState('');
   const [open, setOpen] = useState(false);
-  const [expanded, setExpanded] = useState(false);
-  const hovered = useRef(false);
-  const pinned = useRef(false);
   const [active, setActive] = useState(-1);
   const historyKey = recentItemsKey(me.user.id, me.tenant?.id ?? null);
   const [history, setHistory] = useState(() => ({ key: historyKey, items: readRecentSearches(historyKey) }));
@@ -79,13 +76,11 @@ export function HeaderSearch({ className, source }: { className?: string; source
   // Opções navegáveis na ordem do DOM: resultados e, por último, "Ver todos os resultados".
   const option = (index: number) => list?.querySelectorAll<HTMLElement>('[cmdk-item]:not([aria-disabled="true"])')[index];
 
-  useEffect(() => { setOpen(false); setActive(-1); setExpanded(false); pinned.current = false; }, [location.pathname, location.search]);
+  useEffect(() => { setOpen(false); setActive(-1); }, [location.pathname, location.search]);
   useEffect(() => {
     const outside = (event: PointerEvent) => {
       const target = event.target as Node;
       if (form.current?.contains(target) || list?.closest('[data-slot="popover-content"]')?.contains(target)) return;
-      pinned.current = false;
-      setExpanded(false);
       setOpen(false);
       setActive(-1);
     };
@@ -122,21 +117,17 @@ export function HeaderSearch({ className, source }: { className?: string; source
 
   return (
     <>
-      <form ref={form} data-coach="global-search" data-state={expanded ? 'expanded' : 'compact'}
-        className={cn('relative min-w-0 max-w-full shrink transition-[width] duration-150 ease-out motion-reduce:transition-none [&>[data-slot=input-group]]:rounded-control-md [&>[data-slot=input-group]]:border-search-border [&>[data-slot=input-group]]:bg-transparent dark:[&>[data-slot=input-group]]:bg-transparent [&_[data-slot=input-group-addon][data-align=inline-start]]:py-0 [&_[data-slot=input-group-addon][data-align=inline-start]]:pl-0.5', className)}
-        style={{ width: expanded ? 'var(--size-search-header-w)' : 'calc(var(--size-search-header-w) / 2 + 40px)' }}
-        onMouseEnter={() => { hovered.current = true; setExpanded(true); }}
-        onMouseLeave={() => { hovered.current = false; if (!pinned.current) setExpanded(false); }}
-        onPointerDown={() => { pinned.current = true; setExpanded(true); }}
+      {/* Largura fixa (a antiga largura expandida, --size-search-header-w): não cresce ao passar o mouse nem ao clicar. */}
+      <form ref={form} data-coach="global-search"
+        className={cn('relative w-(--size-search-header-w) min-w-0 max-w-full shrink [&>[data-slot=input-group]]:rounded-control-md [&>[data-slot=input-group]]:border-search-border [&>[data-slot=input-group]]:bg-transparent dark:[&>[data-slot=input-group]]:bg-transparent', className)}
         onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setOpen(false); }}
         role="search" aria-label="Pesquisa global" onSubmit={(event) => { event.preventDefault(); allResults(); }}>
-        {/* Mesmo campo de busca das listas (TextInput do SearchField): lupa à esquerda e limpar à direita. */}
         <TextInput
           type="search"
-          leadingIcon={<span className="inline-flex size-7.5 shrink-0 items-center justify-center rounded-full bg-transparent"><SearchIcon className="size-5!" /></span>}
+          leadingIcon={<SearchIcon className="size-5!" aria-hidden />}
           icon={text ? <XIcon /> : undefined}
           iconLabel="Limpar pesquisa"
-          onIconClick={() => { setText(''); setActive(-1); pinned.current = false; setExpanded(hovered.current); }}
+          onIconClick={() => { setText(''); setActive(-1); }}
           role="combobox"
           aria-label="Pesquisar"
           aria-autocomplete="list"
@@ -147,10 +138,10 @@ export function HeaderSearch({ className, source }: { className?: string; source
           className=""
           value={text}
           maxLength={100}
-          onClick={() => { pinned.current = true; setExpanded(true); setOpen(true); }}
-          onFocus={() => { pinned.current = true; setExpanded(true); setOpen(true); }}
+          onClick={() => setOpen(true)}
+          onFocus={() => setOpen(true)}
           onBlur={(event) => { if (!form.current?.contains(event.relatedTarget as Node)) setOpen(false); }}
-          onChange={(event) => { const next = event.target.value; setText(next); pinned.current = next.length > 0; setExpanded(next.length > 0 || hovered.current); setActive(-1); setOpen(true); }}
+          onChange={(event) => { const next = event.target.value; setText(next); setActive(-1); setOpen(true); }}
           onKeyDown={(event) => {
             if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && (optionCount > 0 || canSearch)) {
               event.preventDefault();
@@ -176,7 +167,7 @@ export function HeaderSearch({ className, source }: { className?: string; source
           value={active >= 0 ? `opcao-${active}` : NONE}
           onValueChange={(value) => { const index = Number(value.replace('opcao-', '')); if (value.startsWith('opcao-') && Number.isFinite(index)) setActive(index); }}
         >
-          {!term && <div className="px-2 py-2 text-xs font-semibold text-muted-foreground">Pesquisas recentes</div>}
+          {!term && <div className="px-2 py-2 text-xs font-normal text-muted-foreground">Pesquisas recentes</div>}
           <CommandList ref={setList} label="Sugestões de pesquisa" aria-busy={pending || undefined} className="py-0">
             {message && <CommandItem disabled value="mensagem">{message}</CommandItem>}
             {!term && recent.map((value, index) => (

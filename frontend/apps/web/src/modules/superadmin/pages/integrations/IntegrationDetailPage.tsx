@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BackLink, Badge, Button, Card, EntityIcon, PageHeader, Skeleton, Switch, useToast } from '@orvya/ui';
+import { BackLink, Badge, Button, Card, PageHeader, Skeleton, Switch, useToast } from '@orvya/ui';
 import NotFoundPage from '@/pages/NotFoundPage';
 import { api, errorMessage } from '@/lib/api';
 import { useMe } from '@/lib/auth';
@@ -15,7 +15,7 @@ import { AnthropicPanel } from './AnthropicPanel';
 import { OpenAiPanel } from './OpenAiPanel';
 import { GitHubPanel } from './GitHubPanel';
 import { WhatsAppPanel } from './whatsapp/WhatsAppPanel';
-import { INTEGRATION_ICON, useConnectionTest, useIntegrationToggle } from './IntegrationsOverviewPage';
+import { useConnectionTest, useIntegrationToggle } from './IntegrationsOverviewPage';
 import { STATE_TONE, type IntegrationKey, type IntegrationSummary } from './types';
 import { AdsConversionsPanel } from './AdsConversionsPanel';
 
@@ -91,7 +91,7 @@ export default function IntegrationDetailPage() {
     <>
       <PageHeader
         back={<BackLink to={integrationPath()} label="Integrações" />}
-        media={<EntityIcon size="lg" active={item.state !== 'off'}>{INTEGRATION_ICON[k]}</EntityIcon>}
+        summary
         title={item.name}
         badges={<Badge tone={STATE_TONE[item.state]}>{item.stateLabel}</Badge>}
         subtitle={`${item.description} Fonte: ${item.sourceLabel}${item.lastTest ? ` · último teste ${relative(item.lastTest.at)} (${item.lastTest.ok ? 'aprovado' : 'falhou'})` : ''}.`}

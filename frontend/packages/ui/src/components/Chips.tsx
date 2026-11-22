@@ -6,18 +6,14 @@ import { Button as ShadButton } from '@orvya/ui/shadcn/button';
 import { Avatar as ShadAvatar, AvatarFallback, AvatarImage } from '@orvya/ui/shadcn/avatar';
 import { cn } from '@orvya/ui/lib/utils';
 
-/**
- * "x" da etiqueta: círculo de 18 px com o ícone de 16 px (o degrau xs, junto do texto de 12 px), inteiro dentro dos 24 px
- * da etiqueta, então o contorno de foco não é cortado. `data-icon="inline-end"` encurta o respiro da direita do Badge,
- * que fica igual ao da esquerda. O hover escurece o círculo: o `bg-muted` do ghost é a mesma cor da etiqueta.
- */
+/** O ícone de remoção mede 11 px dentro da área de clique de 18 px. */
 const REMOVE_BUTTON =
-  'size-4.5 rounded-full [&_:is(svg,[data-symbol])]:size-4 hover:bg-[color-mix(in_oklch,var(--secondary),var(--ink-neutral)_10%)] dark:hover:bg-[color-mix(in_oklch,var(--secondary),var(--ink-neutral)_10%)]';
+  'size-4.5 rounded-xs text-inherit hover:bg-current/10 hover:text-inherit dark:hover:bg-current/10 [&_:is(svg,[data-symbol])]:size-[11px]';
 
 /**
  * Etiqueta removível, a mesma dos filtros aplicados (`filter`), das seleções de campos e dos vínculos (ex.: o contato
  * do Orvya ligado a um destinatário). O "x" se chama "Remover …" com o texto da etiqueta; `removeLabel` dá outro nome
- * quando a ação é outra (ex.: "Desvincular o contato"). `icon` vai antes do texto, em 16 px.
+ * quando a ação é outra (ex.: "Desvincular o contato"). `icon` vai antes do texto.
  */
 export function Chip({
   children,
@@ -44,7 +40,6 @@ export function Chip({
           type="button"
           variant="ghost"
           size="icon-xs"
-          data-icon="inline-end"
           className={REMOVE_BUTTON}
           aria-label={removeLabel ?? (typeof children === 'string' ? `Remover ${children}` : 'Remover seleção')}
           onClick={onRemove}
@@ -58,14 +53,14 @@ export function Chip({
 
 export type BadgeTone = 'success' | 'danger' | 'warning' | 'caution' | 'info' | 'neutral' | 'primary';
 
-/** Tons do Badge: `neutral` e `primary` usam as variantes shadcn; os demais, tokens Orvya. */
+/** O tom define a cor do texto e do contorno do Badge. */
 const tones: Record<BadgeTone, { variant: 'default' | 'secondary' | 'destructive' | 'outline'; className?: string }> = {
-  success: { variant: 'secondary', className: 'bg-success-soft text-success-soft-foreground' },
-  danger: { variant: 'destructive', className: 'bg-destructive-soft text-destructive-soft-foreground dark:bg-destructive-soft' },
-  warning: { variant: 'outline', className: 'border-transparent bg-warning-soft text-warning-soft-foreground dark:bg-warning-soft' },
+  success: { variant: 'secondary', className: 'text-success-soft-foreground' },
+  danger: { variant: 'destructive' },
+  warning: { variant: 'outline', className: 'text-warning-soft-foreground' },
   // A marca tem um só âmbar: atenção e cautela compartilham o tom.
-  caution: { variant: 'outline', className: 'border-transparent bg-warning-soft text-warning-soft-foreground dark:bg-warning-soft' },
-  info: { variant: 'secondary', className: 'bg-primary-soft text-primary-soft-foreground' },
+  caution: { variant: 'outline', className: 'text-warning-soft-foreground' },
+  info: { variant: 'default' },
   neutral: { variant: 'secondary' },
   primary: { variant: 'default' },
 };
@@ -139,7 +134,7 @@ export function EntityIcon({ children, size = 'md', active = true, className }: 
       className={cn(
         'flex shrink-0 items-center justify-center rounded-full',
         size === 'sm' && 'size-7 [&_:is(svg,[data-symbol])]:size-4',
-        size === 'md' && 'size-9 [&_:is(svg,[data-symbol])]:size-5',
+        size === 'md' && 'size-9.5 [&_:is(svg,[data-symbol])]:size-5',
         size === 'lg' && 'size-14 [&_:is(svg,[data-symbol])]:size-8',
         active ? 'bg-primary-soft text-primary-soft-foreground' : 'bg-muted text-muted-foreground',
         className,
@@ -157,8 +152,7 @@ export function Counter({ value, red, className }: { value: number; red?: boolea
       data-slot="counter"
       aria-label={String(value)}
       title={value > 99 ? String(value) : undefined}
-      // O vermelho suave do Badge (texto 11 px, ~4:1) fica abaixo de AA: o contador de pendências usa o vermelho sólido.
-      className={cn('h-4 w-auto min-w-4 rounded-full border-0 px-1 py-0 text-[11px] leading-none font-normal tabular-nums', red && 'bg-destructive text-white dark:text-background dark:bg-destructive', className)}
+      className={cn('tabular-nums', className)}
     >
       {value > 99 ? '99+' : value}
     </ShadBadge>

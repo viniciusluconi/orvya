@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react';
 import { mobilePhoneSchema, type PhoneChallenge } from '@orvya/shared';
-import { Button, Field, MaskedInput, Modal, PasswordInput, TextInput, masks, useToast } from '@orvya/ui';
+import { Button, CodeInput, Field, MaskedInput, Modal, PasswordInput, masks, useToast } from '@orvya/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useMe, useRefreshMe } from '@/lib/auth';
 import { useCodeTimer } from '@/lib/useCodeTimer';
@@ -107,9 +107,8 @@ function PhoneCodeModal({ title, challenge, busy, errors, setErrors, onResend, o
         finally { setConfirming(false); }
       }}>
         <p className="text-sm">Enviamos um código de seis dígitos por SMS para <strong>{masks.phone(challenge.phone)}</strong>.</p>
-        <Field label="Código" required htmlFor="phone-code" error={errors.code} hint={expired ? 'O código expirou. Peça um novo.' : 'O código é válido por 10 minutos.'}>
-          <TextInput id="phone-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} autoFocus value={code} invalid={!!errors.code} onChange={(event) => { setCode(event.target.value.replace(/\D/g, '')); setErrors({}); }} />
-        </Field>
+        <CodeInput label="Código" id="phone-code" error={errors.code} hint={expired ? 'O código expirou. Peça um novo.' : 'O código é válido por 10 minutos.'}
+          autoFocus value={code} onChange={(value) => { setCode(value); setErrors({}); }} />
         {notice && <p role="status" className="text-sm text-muted-foreground">{notice}</p>}
         <div>
           <Button variant="link" disabled={busy || confirming || wait > 0} onClick={async () => {

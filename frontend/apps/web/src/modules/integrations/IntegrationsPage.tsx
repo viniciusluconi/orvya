@@ -24,7 +24,7 @@ function Panel({ title, description, children }: { title: string; description: s
   return (
     <section aria-label={title} className="flex min-w-0 flex-col gap-4">
       <header className="flex min-w-0 flex-col gap-1">
-        <h2 className="m-0 font-heading text-xl font-semibold">{title}</h2>
+        <h2 className="m-0 font-heading text-xl font-normal">{title}</h2>
         <p className="m-0 max-w-[960px] text-sm text-muted-foreground">{description}</p>
       </header>
       {children}
@@ -115,10 +115,10 @@ export default function IntegrationsPage() {
   };
   // A situação de cada conexão ao lado do nome: a mesma bolinha das abas (`status`), com o texto para leitores de tela.
   const items: TabItem<Item>[] = [
-    { key: 'odsign', label: 'ODSign', group: OFFICE, hidden: !odsignEnabled, status: status.odsign },
-    { key: 'cobrancas', label: 'Cobranças', group: OFFICE, hidden: !canFinance, status: status.cobrancas },
-    { key: 'agenda', label: 'Agenda no calendário', group: PERSONAL },
-    { key: 'google', label: 'Conta Google', group: PERSONAL, hidden: !showGoogle, status: status.google },
+    { key: 'odsign', label: 'ODSign', icon: <Icon name="ink_pen" />, group: OFFICE, hidden: !odsignEnabled, status: status.odsign },
+    { key: 'cobrancas', label: 'Cobranças', icon: <Icon name="hand_coins" />, group: OFFICE, hidden: !canFinance, status: status.cobrancas },
+    { key: 'agenda', label: 'Agenda no calendário', icon: <Icon name="calendar_month" />, group: PERSONAL },
+    { key: 'google', label: 'Conta Google', icon: <Icon name="person" />, group: PERSONAL, hidden: !showGoogle, status: status.google },
   ];
   const visible = items.filter((entry) => !entry.hidden);
   const active = visible.find((entry) => entry.key === item)?.key ?? visible[0].key;

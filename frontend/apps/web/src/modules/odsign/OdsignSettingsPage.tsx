@@ -50,7 +50,7 @@ function Availabilities({ title, items }: { title: string; items: OdsignPlan['ca
   if (!items?.length) return null;
   return (
     <div className="flex flex-col gap-1.5">
-      <p className="m-0 text-sm font-medium">{title}</p>
+      <p className="m-0 text-sm font-normal">{title}</p>
       <ul className="m-0 flex list-none flex-col gap-1 p-0 text-sm">
         {items.map((a) => (
           <li key={a.key} className="flex items-start gap-2">

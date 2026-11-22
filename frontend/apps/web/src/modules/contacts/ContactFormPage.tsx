@@ -290,7 +290,7 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
           </div>
 
           <div className="flex flex-col gap-8">
-          <FormSection title="Identificação" icon="badge">
+          <FormSection title="Identificação">
             {pf ? (
               <div className={grid12}>
                 <Field label="Nome" required htmlFor="c-name" error={err('name')} className={COL[6]}>
@@ -348,7 +348,7 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
             )}
           </FormSection>
 
-          <FormSection title="Contato" icon="call">
+          <FormSection title="Contato">
             {!pf && (
               <div className={grid12}>
                 <Field label="Pessoa de contato" htmlFor="c-cperson" className={COL[6]}>
@@ -438,7 +438,7 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
             </div>
           </FormSection>
 
-          <FormSection title="Endereços" icon="location_on">
+          <FormSection title="Endereços">
             <Controller
               control={control}
               name="addresses"
@@ -457,7 +457,7 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
           {/* Seções opcionais: accordion recolhido ao abrir, com os campos montados (ocultos) para preservarem o valor e o
               controle de rascunho; cada tentativa de salvar abre a seção que tiver campo inválido. */}
           {pf && (
-            <FormSection collapsible keepMounted revealInvalid={submitCount} title="Dados complementares" icon="person">
+            <FormSection collapsible keepMounted revealInvalid={submitCount} title="Dados complementares">
               <div className={grid12}>
                 <Field label="Nome do pai" htmlFor="c-father" className={COL[6]}>
                   <TextInput id="c-father" {...register('fatherName')} />
@@ -504,7 +504,7 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
           )}
 
           {pf && (
-            <FormSection collapsible keepMounted revealInvalid={submitCount} title="Outros documentos" icon="description">
+            <FormSection collapsible keepMounted revealInvalid={submitCount} title="Outros documentos">
               <div className={cn(grid12, 'gap-y-6')}>
                 <DocBlock title="CTPS" className={COL[6]} cols="@xl/contact:grid-cols-[minmax(0,1fr)_100px_minmax(0,1fr)_90px]">
                   <Field label="Número"><TextInput aria-label="CTPS número" {...register('documents.ctps.number')} /></Field>
@@ -541,7 +541,7 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
             </FormSection>
           )}
 
-          <FormSection collapsible keepMounted revealInvalid={submitCount} title="Conta bancária" icon="account_balance">
+          <FormSection collapsible keepMounted revealInvalid={submitCount} title="Conta bancária">
             <Controller
               control={control}
               name="bankAccount.type"
@@ -572,7 +572,7 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
             </div>
           </FormSection>
 
-          <FormSection collapsible keepMounted revealInvalid={submitCount} title="Comentários" icon="comment">
+          <FormSection collapsible keepMounted revealInvalid={submitCount} title="Comentários">
             <Field error={err('comments')}>
               <Textarea id="c-comments" aria-label="Comentários" rows={4} {...register('comments')} />
             </Field>

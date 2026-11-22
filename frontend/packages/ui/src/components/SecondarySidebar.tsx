@@ -1,12 +1,7 @@
 import { Fragment, type ReactNode } from 'react';
 import { cn } from '@orvya/ui/lib/utils';
+import { sidebarNavigationItemClass, SidebarGroupLabel } from '@orvya/ui/shadcn/sidebar';
 import { TabContent, type TabItem, type TabLinkRenderer } from './Layout';
-
-/**
- * Mesmo estilo dos itens do menu lateral: cantos arredondados, hover e ativo em Bruma, ativo em Azul Profundo e semibold.
- * Na coluna, o contador e a situação ficam no fim da linha.
- */
-const ITEM = 'secondary-nav-item flex h-auto w-full shrink-0 items-center gap-3 rounded-sm px-3 py-2.5 text-left text-sm whitespace-nowrap text-foreground no-underline outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50 max-md:w-auto [&>:is([data-slot=tab-count],[data-slot=status-dot])]:ml-auto';
 
 /**
  * Navegação secundária: coluna de seções à esquerda do conteúdo, separada por um divisor vertical.
@@ -35,20 +30,20 @@ export function SecondarySidebar<K extends string>({
     <div className={cn('flex min-w-0 flex-col gap-3 md:flex-row md:gap-0', className)}>
       <nav
         aria-label={ariaLabel}
-        className="flex shrink-0 gap-0.5 overflow-x-auto [scrollbar-width:none] md:w-60 md:flex-col md:self-stretch md:overflow-visible md:border-r md:border-border md:pr-5 [&::-webkit-scrollbar]:hidden"
+        className="flex min-w-0 shrink-0 gap-0.5 overflow-x-auto bg-sidebar px-2 pt-1 pb-1 text-sidebar-foreground [scrollbar-width:none] md:w-(--size-sidebar-w) md:flex-col md:self-stretch md:overflow-visible md:border-r md:border-sidebar-border md:pb-4 [&::-webkit-scrollbar]:hidden"
       >
         {items.filter((item) => !item.hidden).map((item, index, visible) => {
           const active = item.key === value;
-          const className = cn(ITEM, active && 'bg-accent font-semibold text-primary-text');
-          const content = <TabContent item={item} />;
+          const itemClass = cn(sidebarNavigationItemClass, 'shrink-0 no-underline max-md:w-auto', active && 'font-medium');
+          const content = <TabContent item={item} sidebar />;
           const group = item.group && item.group !== visible[index - 1]?.group
-            ? <span className="hidden px-3 pt-4 pb-1 text-xs font-semibold text-muted-foreground first:pt-0 md:block">{item.group}</span>
+            ? <SidebarGroupLabel className="hidden px-3 md:flex">{item.group}</SidebarGroupLabel>
             : null;
           return (
             <Fragment key={item.key}>
               {group}
-              {renderLink ? renderLink(item, { className, 'aria-current': active ? 'page' : undefined }, content) : (
-                <button type="button" className={className} aria-current={active || undefined} onClick={() => onChange?.(item.key)}>
+              {renderLink ? renderLink(item, { className: itemClass, 'aria-current': active ? 'page' : undefined }, content) : (
+                <button type="button" className={itemClass} aria-current={active || undefined} onClick={() => onChange?.(item.key)}>
                   {content}
                 </button>
               )}

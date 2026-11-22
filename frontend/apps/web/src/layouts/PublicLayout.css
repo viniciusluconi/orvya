@@ -1,115 +1,164 @@
-.auth-password-button {
-  --auth-provider-border: #dadce0; /* lint-allow-hex: mesma borda do botão oficial Google (tema outline). */
+.public-page {
+  display: grid;
+  grid-template-areas: "header" "main" "news" "footer";
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto auto;
+  min-height: 100svh;
+  background: radial-gradient(ellipse 42rem 38rem at 20vw 48vh, color-mix(in srgb, var(--identity-navy-line) 72%, transparent), transparent 80%), var(--identity-navy);
+  color: var(--identity-primary-foreground);
+  --focus-outline: var(--identity-sky);
 }
 
-/* A arte acompanha a janela; formulários longos têm sua própria área de rolagem. */
-.auth-page-fitted {
-  position: relative;
-  height: 100dvh;
-  min-height: 0;
-  overflow: hidden;
+.public-header {
+  grid-area: header;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .5rem 1.5rem;
+  padding: 1.35rem clamp(1rem, 2vw, 2rem) .5rem;
 }
-
-.auth-page-fitted .auth-visual {
-  position: relative;
-  height: 100%;
-  min-height: 0;
-  overflow: hidden;
+.public-header nav, .public-shortcuts, .public-shortcuts a {
+  display: flex;
+  align-items: center;
 }
-
-.auth-page-fitted .auth-column { height: 100%; min-height: 0; overflow: hidden; }
-
-.auth-page-fitted .auth-main {
-  min-height: 0;
-  max-height: 100%;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  justify-content: safe center;
-  padding-block: clamp(16px, 4dvh, 40px);
+.public-header nav { gap: clamp(1rem, 2.5vw, 2.5rem); }
+.public-menu-trigger {
+  width: 46px;
+  height: 35px;
+  border-radius: 7px;
+  background: var(--identity-primary-400);
+  color: var(--identity-primary-foreground);
 }
-
-.auth-page-fitted .auth-content { flex-shrink: 0; gap: clamp(16px, 3dvh, 32px); }
-.auth-page-fitted .auth-fields { gap: clamp(12px, 2dvh, 24px); }
-.auth-page-fitted .auth-visual > :is(.bn-login, .auth-brand-panel) { height: 100%; min-height: 0; }
-
-@media (max-height: 700px) {
-  .auth-page-fitted .auth-visual > :is(.bn-login, .auth-brand-panel) { padding: clamp(12px, 3dvh, 24px); gap: 12px; }
-  .auth-page-fitted .auth-visual .bn-wordmark { font-size: clamp(28px, 6.2dvh, 44px); margin-block: 10px; }
-  .auth-page-fitted .auth-visual .bn-login-copy { font-size: 14px; line-height: 1.4; }
-  .auth-page-fitted .auth-visual .bn-offers { gap: 20px; margin-block: 12px; }
-  .auth-page-fitted .auth-visual .bn-offer + .bn-offer { padding-left: 20px; }
-  .auth-page-fitted .auth-visual .bn-offer strong { font-size: clamp(32px, 7dvh, 48px); }
-  .auth-page-fitted .auth-visual .bn-countdown { gap: 8px; margin-top: 12px; }
-  .auth-page-fitted .auth-visual .bn-time { padding-block: 6px; }
-  .auth-page-fitted .auth-visual .auth-brand-copy { padding-block: 12px; }
+.public-menu-trigger:is(:hover, [aria-expanded='true']) { background: var(--identity-primary-500); }
+.public-access-menu {
+  --popover: var(--identity-primary-700);
+  --popover-foreground: var(--identity-primary-foreground);
+  --muted: var(--identity-navy-line);
+  --foreground: var(--identity-primary-foreground);
 }
+.public-shortcuts a {
+  gap: .55rem;
+  min-height: 2.5rem;
+  padding-inline: clamp(.65rem, 1.4vw, 1.5rem);
+  font-size: .8125rem;
+  line-height: 1.2;
+}
+.public-shortcuts a + a { border-inline-start: 1px solid color-mix(in srgb, currentColor 25%, transparent); }
+.public-shortcuts strong { display: block; font-weight: 600; }
+.public-header a:hover, .public-footer a:hover { color: var(--identity-sky); }
+.public-account-link { margin: 0; color: var(--identity-on-navy-muted); font-size: var(--text-sm); }
+.public-account-link a { color: var(--identity-sky); text-decoration: underline; text-underline-offset: .2em; }
 
-/*
- * Painel da marca em Marinho chapado (fundos escuros da identidade): logo negativo, título em Outfit branco com o
- * destaque em Céu e textos de apoio no tom on-navy-muted. Texto branco sobre Azul Orvya só valeria a partir de
- * 24 px, por isso o painel não usa o azul de fundo. O símbolo em Céu sobre Marinho é uma das versões aprovadas; ele
- * aparece inteiro, sem girar, sem sombra e sem transparência.
- */
-.auth-brand-panel {
-  position: relative;
+.public-main {
+  grid-area: main;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  padding: clamp(1.75rem, 4vw, 4rem) clamp(1rem, 3vw, 3rem);
+}
+.public-access {
+  display: grid;
+  justify-items: center;
+  align-items: center;
+  gap: 2rem;
+  width: 100%;
+  max-width: 25rem;
+}
+.public-access-wide { max-width: 42rem; }
+.public-logo { display: block; width: 9rem; }
+.public-logo svg { width: 100%; height: auto; }
+
+.public-form {
+  --background: var(--identity-navy);
+  --foreground: var(--identity-primary-foreground);
+  --card: var(--identity-navy-surface);
+  --card-foreground: var(--foreground);
+  --muted: var(--identity-navy-subtle);
+  --muted-foreground: var(--identity-on-navy-muted);
+  --border: var(--identity-navy-line);
+  --primary-action: var(--identity-sky);
+  --primary-foreground: var(--identity-navy);
+  --button-primary: var(--primary-action);
+  --button-primary-hover: var(--identity-primary-200);
+  --button-primary-active: var(--identity-primary-100);
+  --primary-text: var(--identity-sky);
+  --primary-text-hover: var(--identity-primary-100);
+  --destructive: var(--identity-red-200);
   display: flex;
   flex-direction: column;
+  gap: 1.25rem;
+  width: 100%;
+  min-width: 0;
+  color: var(--foreground);
+  font-size: var(--text-sm);
+}
+
+.public-form :is([data-slot='input'], [data-slot='textarea'], [data-slot='input-group'], [data-slot='native-select-wrapper']) {
+  --background: var(--identity-primary-foreground);
+  --foreground: var(--identity-navy);
+  --muted: var(--background);
+  --muted-foreground: var(--identity-graphite);
+  --input: var(--identity-line);
+  --filter-hover: var(--identity-mist);
+  --destructive: var(--identity-danger);
+  color-scheme: light;
+  color: var(--foreground);
+}
+.public-form [data-slot='field-separator'] {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+}
+.public-form [data-slot='field-separator']::before, .public-form [data-slot='field-separator']::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--border);
+}
+.public-form [data-slot='field-separator'] [data-slot='separator'] { display: none; }
+.public-form [data-slot='field-separator-content'] { background: transparent; }
+
+.public-form .auth-password-button {
+  border-color: var(--identity-line);
+  background: var(--identity-primary-foreground);
+  color: var(--identity-navy);
+}
+.public-form .auth-password-button:enabled:hover { background: var(--identity-mist); }
+.public-form .auth-password-button:disabled { opacity: .65; }
+
+.public-footer {
+  grid-area: footer;
+  display: flex;
+  align-items: center;
   justify-content: space-between;
-  isolation: isolate;
-  height: 100%;
-  overflow: hidden;
-  border-radius: 10px;
-  padding: clamp(32px, 4vw, 60px);
-  color: var(--identity-primary-foreground);
-  background: var(--identity-navy);
-}
-
-.auth-brand-art {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  overflow: hidden;
-  pointer-events: none;
-  user-select: none;
-}
-
-.auth-brand-symbol {
-  position: absolute;
-  right: clamp(32px, 4vw, 60px);
-  bottom: clamp(32px, 4vw, 60px);
-  width: clamp(56px, 6vw, 88px);
-}
-.auth-brand-symbol svg { width: 100%; height: auto; }
-
-.auth-brand-logo { display: flex; }
-.auth-brand-copy { padding-block: 64px; }
-
-.auth-brand-headline {
-  margin: 0;
-  font-family: var(--font-heading);
-  font-size: clamp(36px, 3.6vw, 56px);
-  font-weight: 600;
-  line-height: 1.14;
-  letter-spacing: -0.02em;
-}
-
-.auth-brand-headline span { color: var(--identity-sky); }
-
-.auth-brand-description {
-  max-width: 280px;
-  margin: 24px 0 0;
-  font-size: 16px;
-  line-height: 26px;
+  gap: .5rem 1rem;
+  padding: 1rem clamp(1rem, 2vw, 2rem);
   color: var(--identity-on-navy-muted);
+  font-size: var(--text-xs);
 }
+.public-footer a { display: inline-flex; align-items: center; gap: .4rem; min-height: 2rem; }
 
-.auth-brand-footer {
-  font-size: 13px;
-  line-height: 20px;
-  color: var(--identity-on-navy-muted);
+@media (min-width: 60rem) {
+  .public-page {
+    grid-template-areas: "header news" "main news" "footer news";
+    grid-template-columns: minmax(0, 1fr) 25rem;
+    grid-template-rows: auto 1fr auto;
+  }
 }
-
-@media (max-height: 640px) {
-  .auth-brand-copy { padding-block: 24px; }
-  .auth-brand-headline { font-size: 36px; }
+@media (min-width: 74rem) {
+  .public-access {
+    grid-template-columns: minmax(0, 18.75rem) minmax(0, 25rem);
+    justify-content: center;
+    gap: clamp(2rem, 5vw, 5rem);
+    max-width: 56.25rem;
+  }
+  .public-access-wide { grid-template-columns: minmax(8rem, 14rem) minmax(0, 42rem); max-width: 64rem; }
+  .public-logo { width: min(100%, 17rem); }
+}
+@media (max-width: 35.99rem) {
+  .public-header { padding-top: .75rem; }
+  .public-header nav { gap: .5rem; }
+  .public-menu-trigger { height: 44px; }
+  .public-account-link { margin-inline-start: auto; }
+  .public-main { padding: 2.25rem 1.25rem; }
 }

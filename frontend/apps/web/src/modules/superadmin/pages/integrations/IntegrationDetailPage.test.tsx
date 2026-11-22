@@ -42,7 +42,9 @@ describe('detalhe da integração', () => {
   it('abre a integração indicada no endereço, com a situação e a configuração na largura toda', async () => {
     renderPage('/superadmin/integrations/storage');
     await screen.findByRole('heading', { level: 3, name: 'Configuração' });
-    expect(screen.getByRole('heading', { level: 1, name: 'Armazenamento' })).toBeTruthy();
+    const summaryCard = screen.getByRole('region', { name: 'Resumo' });
+    expect(within(summaryCard).getByRole('heading', { level: 1, name: 'Armazenamento' })).toBeTruthy();
+    expect(summaryCard.querySelector('[data-slot="entity-icon"]')).toBeNull();
     // O bucket aparece direto nas linhas do cartão, sem detalhe escondido.
     expect(screen.getByText('orvya-documentos')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Asaas (plataforma)' })).toBeNull();

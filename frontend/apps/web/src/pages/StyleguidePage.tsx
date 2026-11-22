@@ -4,7 +4,7 @@ import { Tooltip, COLUMN_WIDTH, ICON_SIZES, ILLUSTRATIONS, type IconSize, type I
 import { TabPanel } from '@orvya/ui';
 import { AddButton } from '@/components/AddButton';
 import { useState } from 'react';
-import { Icon, AddLink, Autocomplete, Avatar, BackLink, Badge, Banner, BulkBar, Button, Card, Checkbox, ChecklistWidget, Chip, CodeBlock, CopyButton, Counter, DateInput, DescriptionList, Dropdown, EmptyState, EntityIcon, ErrorState, FilterButton, FilterChips, FormModal, FormSection, PeriodNav, ProgressBar, SearchBox, SearchField, MultiSelectFilter, Field, FileDrop, FormRow, IconButton, Illustration, Kpi, KpiRow, MaskedInput, MiniCalendar, Modal, MoneyInput, PageHeader, RadioGroup, RepeatableRows, RichTextEditor, RowMenu, Segmented, Select, Skeleton, Spinner, StatusDot, Switch, Table, Tabs, Textarea, TextInput, useConfirm, useToast, Pagination, type AcOption, type FilterGroup, type IconName } from '@orvya/ui';
+import { Icon, AddLink, Autocomplete, Avatar, BackLink, Badge, Banner, BulkBar, Button, Card, Checkbox, ChecklistWidget, Chip, CodeBlock, CodeInput, CopyButton, Counter, DateInput, DescriptionList, Dropdown, EmptyState, EntityIcon, ErrorState, FilterButton, FilterChips, FormModal, FormSection, PeriodNav, ProgressBar, SearchBox, SearchField, MultiSelectFilter, Field, FileDrop, FormRow, IconButton, Illustration, Kpi, KpiRow, MaskedInput, MiniCalendar, Modal, MoneyInput, PageHeader, RadioGroup, RepeatableRows, RichTextEditor, RowMenu, Segmented, Select, Skeleton, Spinner, StatusDot, Switch, Table, Tabs, Textarea, TextInput, useConfirm, useToast, Pagination, type AcOption, type FilterGroup, type IconName } from '@orvya/ui';
 import { Building2 } from '@orvya/ui/icons';
 
 const OPTIONS: AcOption[] = ['Mercado Bom Preço Ltda.', 'Maria Aparecida Souza', 'João Pereira Lima', 'Construtora Horizonte S.A.'].map((label, i) => ({ id: String(i), label, sublabel: i % 2 ? 'Cliente' : null }));
@@ -23,6 +23,7 @@ export default function StyleguidePage() {
   const [ac, setAc] = useState<AcOption | null>(null);
   const [date, setDate] = useState<string | null>('2026-10-27');
   const [money, setMoney] = useState<string | null>('1234.56');
+  const [code, setCode] = useState('');
   const [cnj, setCnj] = useState('');
   const [rows, setRows] = useState([{ v: '' }]);
   const [html, setHtml] = useState('<p>Texto <strong>rico</strong></p>');
@@ -42,10 +43,9 @@ export default function StyleguidePage() {
     <div style={{ padding: "var(--space-9)", maxWidth: 1200, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: "var(--space-9)" }}>
       <PageHeader title="Styleguide Orvya" subtitle="Componentes do design system (packages/ui)" actions={<IconButton label="Atualizar"><Icon name="refresh" /></IconButton>} />
 
-      {/* Cabeçalho de resumo das páginas de detalhe (o mesmo PageHeader, com `media`). */}
       <PageHeader
         back={<BackLink to="/dev/styleguide" label="Contas e usuários" />}
-        media={<EntityIcon size="lg"><Building2 /></EntityIcon>}
+        summary
         title="Silva Advocacia"
         badges={<><Badge tone="success">Ativo</Badge><Badge tone="info">Smart · mensal</Badge></>}
         subtitle="contato@silva.example · cliente desde 01/11/2026"
@@ -61,7 +61,7 @@ export default function StyleguidePage() {
             <span className="text-sm text-muted-foreground">Termo aplicado: {committed || '—'}</span>
           </div>
           <FilterChips groups={FILTER_GROUPS} value={listFilters} onRemove={(key) => setListFilters((current) => ({ ...current, [key]: '' }))} />
-          {/* Barra das listagens: os filtros da página num só botão (FilterButton), antes da busca de 240 px. */}
+          {/* Barra das listagens: os filtros da página num só botão (FilterButton), antes da busca de 300 px. */}
           <SearchField inputLabel="Pesquisar exemplos" value={search} onChange={(value) => setSearch(value)} filters={<FilterButton title="Filtros da listagem de exemplo" groups={FILTER_GROUPS} value={listFilters} onApply={setListFilters} />} />
           <PeriodNav label="Novembro de 2026" previousLabel="Mês anterior" nextLabel="Próximo mês" onPrevious={() => undefined} onNext={() => undefined} />
         </div>
@@ -141,6 +141,7 @@ export default function StyleguidePage() {
 
       <Card title="Campos">
         <FormRow>
+          <CodeInput value={code} onChange={setCode} hint="Digite o código de seis dígitos." />
           <Field label="Título" required htmlFor="sg1" counter={{ value: 12, max: 116 }}>
             <TextInput id="sg1" placeholder="Digite o título" />
           </Field>
@@ -171,7 +172,7 @@ export default function StyleguidePage() {
           </Field>
         </FormRow>
         {/* Seção opcional de formulário longo: accordion recuado, recolhido ao abrir. */}
-        <FormSection collapsible title="Dados complementares" icon="info" description="Opcional: preencha quando tiver as informações." className="mt-5">
+        <FormSection collapsible title="Dados complementares" description="Opcional: preencha quando tiver as informações." className="mt-5">
           <FormRow>
             <Field label="Profissão"><TextInput /></Field>
             <Field label="Nacionalidade"><TextInput /></Field>

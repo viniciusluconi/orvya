@@ -199,7 +199,7 @@ function EditRoleModal({ a, self, removing, onRemove, onClose, onDone }: { a: Ad
       <RadioGroup vertical value={role} onChange={setRole} options={[{ value: 'SUPER_ADMIN', label: 'Super Admin' }, { value: 'SUPPORT', label: 'Suporte (somente leitura)' }]} />
       <AreaFields value={platformAreas} onChange={setPlatformAreas} /></Disclosure>
     <section aria-label="Zona de perigo" className="mt-6 rounded-md border border-destructive/30 bg-destructive/5 p-4">
-        <h3 className="m-0 text-sm font-semibold text-destructive">Revogar acesso ao painel</h3>
+        <h3 className="m-0 text-sm font-normal text-destructive">Revogar acesso ao painel</h3>
         <p className="mt-1 mb-3 text-sm text-muted-foreground">{self ? 'Você não pode remover o próprio acesso; peça a outra pessoa com acesso total.' : `${a.name} continua com acesso aos escritórios dos quais participa. As sessões abertas no painel são encerradas.`}</p>
         <Button size="sm" variant="destructive" disabled={self || removing} loading={removing} onClick={async () => { if (await confirm({ title: `Revogar o acesso de ${a.name}?`, message: 'A pessoa deixa de entrar no painel imediatamente.', confirmLabel: 'Revogar acesso', danger: true })) onRemove(); }}>Revogar acesso</Button>
       </section>

@@ -7,7 +7,7 @@ import { draftRegistry } from '@orvya/ui';
 import { TabPanel } from '@orvya/ui';
 import { crmText } from '@/lib/crm';
 import { ErrorCard } from '@/components/ErrorCard';
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ACTIVITY_STATUS_LABEL, ACTIVITY_TYPE_LABEL, MODALITY_LABEL, PRIORITY_LABEL, PRIORITY_LEVELS, RECURRENCE_LABEL } from '@orvya/shared';
@@ -16,8 +16,10 @@ import {
   actionHover,
   Icon,
   Avatar, avatarInitials,
+  Badge,
   Button,
   Checkbox,
+  DateTimeCalendar,
   Dropdown,
   EmptyState,
   Field,
@@ -38,17 +40,19 @@ import {
 import { useQuickAdd } from '@/app/quickAdd';
 import { api, errorMessage } from '@/lib/api';
 import { useMe } from '@/lib/auth';
-import { dateTime, relative } from '@/lib/format';
+import { dateTime, relative, todayIso } from '@/lib/format';
 import { useMembers, useTeams } from '@/lib/lookups';
 import { useLiveEvents } from '@/modules/alerts/live';
-import { TYPE_COLOR, TYPE_NOUN, activityDay, invalidateActivities, reopenConfirm, responsibleName, whenLabel, type ActivityDetail, type Checklist, type CommentRow } from './api';
+import { TYPE_COLOR, TYPE_NOUN, activitySchedule, invalidateActivities, reopenConfirm, rescheduleActivity, responsibleName, whenLabel, type Activity, type ActivityDetail, type Checklist, type CommentRow } from './api';
+import { Badge as ShadBadge } from '@orvya/ui/shadcn/badge';
 import { Button as ShadButton } from '@orvya/ui/shadcn/button';
 import { cn } from '@orvya/ui/lib/utils';
-import { editableValueClass, inlineClass } from './classes';
+import { inlineClass } from './classes';
 import { ActivityAttachments } from './ActivityAttachments';
 import { completeActivity, useCancellationPrompt, useCompletionPrompt, type CompletionInput } from './ActivityCompletion';
 import { ActivityDescriptionEditor } from './ActivityDescriptionEditor';
 import { ActivityResult } from './ActivityResult';
+import { ActivityCompletionButton } from './ActivityCompletionButton';
 import { CommentInput } from './CommentInput';
 import { CommentText } from './CommentText';
 import { ActivityReminderButton } from './ActivityReminderButton';
@@ -106,7 +110,7 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
     onError: (e, _v, toastId) => toast.error(errorMessage(e), { id: toastId }),
   });
   const quick = (body: Record<string, unknown>) => run.mutate({ fn: () => api.patch(`/activities/${id}/quick`, body) });
-  const reschedule = (body: Record<string, unknown>) => run.mutate({ fn: () => api.post(`/activities/${id}/reschedule`, body), loading: 'Alterando a data…' });
+  const reschedule = (day: string, startTime?: string) => run.mutate({ fn: () => rescheduleActivity(id, day, startTime), loading: 'Reagendando atividade…' });
   const reopen = (activityId: string) => run.mutate({ fn: () => api.post(`/activities/${activityId}/reopen`), loading: 'Reabrindo atividade…', done: 'Atividade reaberta.' });
   const complete = (activityId: string, input: CompletionInput, onSuccess?: () => void) =>
     run.mutateAsync({ fn: () => completeActivity(activityId, input), loading: 'Concluindo atividade…', done: 'Atividade concluída.' }, { onSuccess });
@@ -144,14 +148,16 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
     if (!a)
       return <EmptyState illustration="not-found" title="Atividade não encontrada" description="Ela pode ter sido excluída ou você não tem acesso a ela." />;
     const p = a.permissions;
+    const dateLabel = whenLabel(a) || 'Sem data';
+    const dateBadge = <MetaBadge variant={a.overdue ? 'destructive' : 'secondary'}><Icon name="calendar_month" />{dateLabel}</MetaBadge>;
     // Registro: só o texto, a data informada, o responsável e quem inseriu e quando.
     if (a.type === 'RECORD')
       return (
         <>
           <div className="flex max-w-full min-w-0 flex-col gap-3 border-b border-border px-4 py-5 md:px-5">
             <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
-              <Meta label="Data">{whenLabel(a)}</Meta>
-              <Meta label="Responsável">{responsibleName(a, name)}</Meta>
+              <Meta label="Data">{dateBadge}</Meta>
+              <Meta label="Responsável"><MetaBadge>{responsibleName(a, name)}</MetaBadge></Meta>
               <Meta label="Registrado por">{name(a.createdById)}</Meta>
               <Meta label="Registrado em">{dateTime(a.createdAt).replace(', ', ' às ')}</Meta>
 
@@ -167,15 +173,15 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
         <div className="flex max-w-full min-w-0 flex-col gap-3 border-b border-border px-4 py-5 md:px-5">
           <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
             <Meta label="Data">
-              {p.canEdit ? <ScheduleButton label={whenLabel(a) || 'Sem data'} value={activityDay(a)} onPick={(date) => reschedule({ preset: 'DATE', date })} /> : <span className={a.overdue ? 'money-out' : undefined}>{whenLabel(a) || 'Sem data'}</span>}
+              {p.canEdit ? <ScheduleButton label={dateLabel} activity={a} onPick={reschedule} /> : dateBadge}
             </Meta>
             <Meta label="Responsável">
               <ResponsibleEditor id={a.responsibleId} teamId={a.responsibleTeamId} meId={me.user.id} label={responsibleName(a, name)} disabled={!p.canEdit} onChange={quick} />
             </Meta>
             <Meta label="Status">
-              <span className={cn('inline-flex h-[var(--size-status-chip-h)] items-center rounded-full bg-muted px-2.5 py-0 text-sm font-normal', a.overdue ? 'bg-muted text-destructive' : a.status === 'DONE' ? 'bg-accent text-primary-text' : a.status === 'CANCELED' ? 'bg-border text-muted-foreground' : '')}>
+              <Badge tone={a.overdue ? 'danger' : a.status === 'DONE' ? 'success' : 'neutral'}>
                 {a.overdue ? 'Atrasada' : ACTIVITY_STATUS_LABEL[a.status]}
-              </span>
+              </Badge>
             </Meta>
             <Meta label="Prioridade">
               <PriorityEditor value={a.priority} disabled={!p.canEdit} onChange={(priority) => quick({ priority })} />
@@ -258,9 +264,8 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
     return (
       <div role="toolbar" aria-label="Ações da atividade" className="grid w-full grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end [&>:last-child:nth-child(odd)]:col-span-2">
         <Button variant="outline" className="sm:mr-auto" icon={<Icon name="delete" />} disabled={!p.canDelete} onClick={remove}>Excluir</Button>
-        <ActivityReminderButton activity={a} />
         <Button variant="outline" icon={<Icon name="edit" />} disabled={!p.canEdit} onClick={() => quickAdd(a.type, { editId: a.id })}>Editar</Button>
-        {!done && <Button variant="outline" icon={<Icon name="close" />} disabled={!p.canComplete || run.isPending} onClick={() => void cancelCurrent(a)}>{`Cancelar ${TYPE_NOUN[a.type].noun}`}</Button>}
+        {a.status !== 'CANCELED' && <Button variant="outline" icon={<Icon name="close" />} disabled={!p.canComplete || run.isPending} onClick={() => void cancelCurrent(a)}>{`Cancelar ${TYPE_NOUN[a.type].noun}`}</Button>}
         <Button variant="default" icon={<Icon name={done ? 'undo' : 'check'} />} disabled={!p.canComplete || run.isPending} onClick={() => void toggleDone()}>
           {done ? 'Reabrir' : 'Concluir'}
         </Button>
@@ -268,21 +273,7 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
     );
   };
 
-  const headerActions = a && a.type !== 'RECORD' ? <>
-            {a.status !== 'CANCELED' && (
-              <Dropdown
-                align="end"
-                trigger={(tp) => (
-                  <Button variant="ghost" aria-label="Mais ações" title="Mais ações" {...tp} size="icon-sm">
-                    <Icon name="more_vert" />
-                  </Button>
-                )}
-                items={[
-                  { label: 'Cancelar atividade', onClick: () => void cancelCurrent(a), disabled: !a.permissions.canComplete },
-                ]}
-              />
-            )}
-  </> : undefined;
+  const headerActions = a && a.type !== 'RECORD' ? <ActivityReminderButton activity={a} /> : undefined;
   const headerExtra = a && (a.recurrenceRule || a.breadcrumbs.length > 0) ? <div className="flex min-w-0 flex-col gap-1 text-sm text-muted-foreground">
     {a.recurrenceRule && <span className="flex items-center gap-2"><Icon name="repeat" size="xs" aria-label={RECURRENCE_LABEL[a.recurrenceRule as keyof typeof RECURRENCE_LABEL]} /></span>}
           {a.breadcrumbs.length > 0 && (
@@ -294,7 +285,7 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
                   ) : b.type === 'CONSULTATION' ? (
                     <Link to={`/app/consultations/${b.id}`} className="text-primary-text no-underline hover:text-primary-text hover:underline">{b.title}</Link>
                   ) : (
-                    <a data-slot="link" className="text-sm font-semibold text-foreground no-underline hover:text-foreground hover:no-underline" href={`?activity=${b.id}`} onClick={(e) => { e.preventDefault(); openActivity(b.id); }}>{ACTIVITY_TYPE_LABEL[b.type as keyof typeof ACTIVITY_TYPE_LABEL] ?? 'Atividade'}: {b.title}</a>
+                    <a data-slot="link" className="text-sm font-normal text-foreground no-underline hover:text-foreground hover:no-underline" href={`?activity=${b.id}`} onClick={(e) => { e.preventDefault(); openActivity(b.id); }}>{ACTIVITY_TYPE_LABEL[b.type as keyof typeof ACTIVITY_TYPE_LABEL] ?? 'Atividade'}: {b.title}</a>
                   )}
                 </span>
               ))}
@@ -317,39 +308,64 @@ function Meta({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <span className="text-sm font-normal text-muted-foreground">{label}</span>
-      <span className="flex min-w-0 flex-wrap items-center gap-2 text-sm [overflow-wrap:anywhere] text-foreground [&_button]:max-w-full [&_button]:whitespace-normal">{children}</span>
+      <span className="flex min-w-0 flex-wrap items-center gap-2 text-sm [overflow-wrap:anywhere] text-foreground [&_[data-slot=badge]]:text-[11px] [&_button]:max-w-full [&_button]:whitespace-normal">{children}</span>
     </div>
   );
 }
 
-export function ScheduleButton({ value, onPick, compact, label }: { value: string | null; onPick: (iso: string) => void; compact?: boolean; label?: ReactNode }) {
+/** A área de toque das badges editáveis se estende acima e abaixo do contorno. */
+function MetaBadge({ asChild, className, ...props }: ComponentProps<typeof ShadBadge>) {
+  return <ShadBadge variant="secondary" {...props} asChild={asChild} data-slot="badge" className={cn(
+    'max-w-full text-start whitespace-normal',
+    asChild && 'relative after:absolute after:inset-x-0 after:-inset-y-2 disabled:pointer-events-none disabled:opacity-50',
+    className,
+  )} />;
+}
+
+export function ScheduleButton({ activity, onPick, compact, label }: {
+  activity: Pick<Activity, 'type' | 'allDay' | 'dueDate' | 'startAt'>;
+  onPick: (day: string, startTime?: string) => void;
+  compact?: boolean;
+  label?: ReactNode;
+}) {
   const ref = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
-  const today = new Date();
-  const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  const apply = (day: string, startTime?: string) => {
+    setOpen(false);
+    ref.current?.focus({ preventScroll: true });
+    onPick(day, startTime);
+  };
+  let calendar: ReactNode;
+  if (open) {
+    const { day, startTime } = activitySchedule(activity);
+    const today = todayIso();
+    const shortcuts = [
+      { label: 'Amanhã', iso: addDaysIso(today, 1) },
+      { label: 'Próxima segunda', iso: nextWeekdayIso(1, today) },
+    ];
+    calendar = startTime === undefined ? (
+      <MiniCalendar value={day} shortcuts={shortcuts} onSelect={apply} />
+    ) : (
+      <DateTimeCalendar value={day} shortcuts={shortcuts}
+        timeFields={[{ label: 'Hora de início', value: startTime, required: true }]}
+        onApply={(date, [time]) => apply(date, time)} />
+    );
+  }
   return (
     <>
       {compact ? (
-        <IconButton ref={ref} label="Reagendar" onClick={() => setOpen((o) => !o)} size="icon-sm">
+        <IconButton ref={ref} label="Reagendar" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((o) => !o)} size="icon-sm">
           <Icon name="calendar_month" />
         </IconButton>
       ) : (
-        <Button ref={ref} variant="secondary" className={editableValueClass} aria-label={label ? "Reagendar" : "Agendar"} iconRight={<Icon name="calendar_month" />} onClick={() => setOpen((o) => !o)}>
-          {label ?? 'Agendar'}
-        </Button>
+        <MetaBadge asChild>
+          <button ref={ref} type="button" aria-label={label ? 'Reagendar' : 'Agendar'} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+            <Icon name="calendar_month" />{label ?? 'Agendar'}
+          </button>
+        </MetaBadge>
       )}
-      <Popover anchor={ref} open={open} onClose={() => setOpen(false)} align="end">
-        <MiniCalendar
-          value={value}
-          onSelect={(d) => {
-            setOpen(false);
-            onPick(d);
-          }}
-          shortcuts={[
-            { label: 'Amanhã', iso: addDaysIso(iso, 1) },
-            { label: 'Próxima segunda', iso: nextWeekdayIso(1) },
-          ]}
-        />
+      <Popover anchor={ref} open={open} onClose={() => setOpen(false)} align="end" role="dialog" label="Reagendar" trapFocus>
+        {calendar}
       </Popover>
     </>
   );
@@ -362,22 +378,25 @@ export function ResponsibleEditor({ id, teamId, label, meId, onChange, disabled,
   const { teams } = useTeams();
   const options = members.members.filter((member) => member.status === 'ACTIVE');
   const teamOptions = teams.filter((team) => team.memberIds.length);
-  if (disabled && !compact) return <span>{label}</span>;
+  if (disabled && !compact) return <MetaBadge>{label}</MetaBadge>;
   return (
-    <Dropdown trigger={(props) => (
-      <Tooltip content={icon ? 'Alterar responsável' : compact ? label : undefined}><ShadButton
+    <Dropdown trigger={(props) => compact ? (
+      <Tooltip content={icon ? 'Alterar responsável' : label}><ShadButton
         {...props}
-        variant={compact ? 'ghost' : 'secondary'}
+        variant="ghost"
         size={icon ? 'icon-sm' : undefined}
-        className={compact ? cn("disabled:cursor-default disabled:opacity-100", icon && ['rounded-full', actionHover]) : editableValueClass}
+        className={cn('disabled:cursor-default disabled:opacity-100', icon && ['rounded-full', actionHover])}
         disabled={disabled || members.isLoading}
-        aria-label={icon ? `Alterar responsável (atual: ${label})` : compact ? `Trocar responsável ${avatarInitials(label, id === meId)} (atual: ${label})` : `Responsável: ${label}`}
+        aria-label={icon ? `Alterar responsável (atual: ${label})` : `Trocar responsável ${avatarInitials(label, id === meId)} (atual: ${label})`}
       >
-        {icon && <Icon name="person_edit" />}
-        {compact && !icon && <Avatar name={label} me={id === meId} decorative />}
-        {!compact && label}
-        {!compact && !disabled && <Icon name="keyboard_arrow_down" />}
+        {icon ? <Icon name="person_edit" /> : <Avatar name={label} me={id === meId} decorative />}
       </ShadButton></Tooltip>
+    ) : (
+      <MetaBadge asChild>
+        <button type="button" {...props} disabled={members.isLoading} aria-label={`Responsável: ${label}`}>
+          {label}<Icon name="keyboard_arrow_down" />
+        </button>
+      </MetaBadge>
     )} items={[
       ...(teamOptions.length ? [{ group: 'Usuários' }] : []),
       ...(options.length ? options.map((member) => ({
@@ -397,15 +416,14 @@ export function ResponsibleEditor({ id, teamId, label, meId, onChange, disabled,
 }
 
 function PriorityEditor({ value, onChange, disabled }: { value: number; onChange: (v: number) => void; disabled?: boolean }) {
-  if (disabled) return <span className="inline-flex items-center gap-1"><PriorityFlag value={value} size="sm" />{PRIORITY_LABEL[value] ?? PRIORITY_LABEL[0]}</span>;
+  const priority = <><PriorityFlag value={value} className="size-[11px]!" />{PRIORITY_LABEL[value] ?? PRIORITY_LABEL[0]}</>;
+  if (disabled) return <MetaBadge>{priority}</MetaBadge>;
   return (
     <Dropdown
       trigger={(tp) => (
-        <ShadButton variant="secondary" {...tp} className={editableValueClass}>
-          <PriorityFlag value={value} size="sm" />
-          {PRIORITY_LABEL[value] ?? PRIORITY_LABEL[0]}
-          <Icon name="keyboard_arrow_down" />
-        </ShadButton>
+        <MetaBadge asChild>
+          <button type="button" {...tp}>{priority}<Icon name="keyboard_arrow_down" /></button>
+        </MetaBadge>
       )}
       items={PRIORITY_LEVELS.map((v) => ({ label: PRIORITY_LABEL[v], icon: <PriorityFlag value={v} size="sm" />, onClick: () => onChange(v), disabled: v === value }))}
     />
@@ -450,9 +468,8 @@ function SubActivities({ a, onOpen, onAddTask, onAddChecklist, onAddWorkflow, on
           </ShadButton>
           <span className={cn(c.overdue && c.status === 'OPEN' ? 'font-normal text-destructive' : 'muted', 'text-sm')}>{whenLabel(c)}</span>
           <div className="ml-auto flex flex-none items-center justify-end gap-0 [--list-action-compact:var(--space-2)]">
-            <IconButton label={`${c.status !== 'OPEN' ? 'Reabrir' : 'Concluir'} ${c.title}`} variant="ghost" className="completion-action" disabled={!c.permissions.canComplete} onClick={() => onToggle(c.id, c.status !== 'OPEN')} size="icon-sm">
-              <Icon name="done_outline" className={c.status === 'DONE' ? 'text-success' : undefined} />
-            </IconButton>
+            <ActivityCompletionButton label={`${c.status !== 'OPEN' ? 'Reabrir' : 'Concluir'} ${c.title}`} status={c.status}
+              disabled={!c.permissions.canComplete} onClick={() => onToggle(c.id, c.status !== 'OPEN')} />
           </div>
           <ActivityResult activity={c} className="basis-full" />
         </div>

@@ -221,7 +221,7 @@ export function CardPaymentFields({ form, disabled }: { form: UseFormReturn<Card
       </Field>
       <div className="space-y-4 border-t pt-4">
         <div>
-          <p className="m-0 text-sm font-semibold">Titular do cartão</p>
+          <p className="m-0 text-sm font-normal">Titular do cartão</p>
           <p className="m-0 mt-0.5 text-xs text-muted-foreground">A operadora pede esses dados para aprovar a compra.</p>
         </div>
         <FormRow>

@@ -15,12 +15,11 @@ import { invalidateActivities, useTaskLists, type Activity, type Page } from '@/
 import { InviteColleaguesModal } from './InviteColleaguesModal';
 import { WorkspaceOverview } from './WorkspaceOverview';
 import { Button as ShadButton } from '@orvya/ui/shadcn/button';
-import { cn } from '@orvya/ui/lib/utils';
 import { listClass, noResultsClass, rowClass, rowMainClass, rowMetaClass, titlePlainClass } from './classes';
 
 import { AddButton } from '@/components/AddButton';
 /** Botões quadrados da barra de ferramentas da lista. */
-const toolbarIcon = 'relative size-9';
+const toolbarIcon = 'relative size-9.5';
 /** Botão que expande/recolhe as atividades concluídas ou canceladas. */
 const doneToggle = 'h-auto gap-1 px-0 py-2 text-sm text-muted-foreground hover:bg-transparent aria-expanded:bg-transparent dark:hover:bg-transparent has-[>:is(svg,[data-symbol])]:px-0';
 
@@ -64,7 +63,7 @@ export default function WorkspacePage() {
     getNextPageParam: () => null,
     enabled: trash,
   });
-  // O passo a passo inicial só aparece sem nenhuma atividade (em qualquer data), não num dia sem atividades.
+  // Distingue o estado inicial do módulo de um dia sem atividades.
   const any = useQuery({
     queryKey: ['activities', 'workspace', 'any'],
     queryFn: ({ signal }) => api.get<Page<Activity>>('/activities', { limit: 1 }, { signal }),
@@ -122,18 +121,9 @@ export default function WorkspacePage() {
     <div className="min-w-0">
       <section id="workspace-activities" tabIndex={-1} aria-label="Atividades" className="min-w-0">
         {empty && !trash ? (
-          // Estado vazio do módulo no componente único (ilustração, título, passo a passo, ação e "Saiba mais").
           <EmptyState
             illustration="tasks"
             title="Comece adicionando suas atividades"
-            description={
-              <ol className="m-0 mt-2 flex max-w-[420px] flex-col gap-3 rounded-md bg-muted py-6 pr-6 pl-10 text-left text-sm font-normal text-foreground">
-                <li>Clique em “Adicionar atividade” e escolha tarefa, evento, prazo ou audiência</li>
-                <li>Preencha os campos</li>
-                <li>Se quiser, associe a um processo ou atendimento</li>
-                <li>Pronto! Sua atividade será criada e aparecerá na lista</li>
-              </ol>
-            }
             action={addActivity()}
             learnMore={
               <>
@@ -240,7 +230,7 @@ function TrashList({ items, loading, onRestore }: { items: (Activity & { purgeAt
               {!perms.readOnly && <Checkbox aria-label={`Selecionar ${a.title}`} checked={selection.selected.includes(a.id)} disabled={selection.busy} onCheckedChange={checked => selection.toggle(a, checked === true)} />}
               <Avatar name={a.title} />
               <div className={rowMainClass}>
-                <span className={cn(titlePlainClass, 'font-semibold')}>{a.title}</span>
+                <span className={titlePlainClass}>{a.title}</span>
                 <div className={rowMetaClass}>
                   <span>Excluída — remoção definitiva em {date(a.purgeAt)}</span>
                 </div>

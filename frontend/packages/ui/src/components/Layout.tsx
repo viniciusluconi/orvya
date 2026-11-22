@@ -1,6 +1,6 @@
 import { NavigationMenu, NavigationMenuItem, NavigationMenuLink, NavigationMenuList } from '@orvya/ui/shadcn/navigation-menu';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@orvya/ui/shadcn/collapsible';
-import { ChevronDownIcon, SymbolIcon, type SemanticIconName } from '@orvya/ui/icons';
+import { ChevronDownIcon } from '@orvya/ui/icons';
 import { Children, Fragment, isValidElement, useId, useLayoutEffect, useRef, useState, type HTMLAttributes, type ReactNode } from 'react';
 import { StatusDot, type StatusTone } from './Chips';
 import { IconButton } from './Button';
@@ -8,6 +8,7 @@ import { RouteLink } from './RouteLink';
 import { ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon, CircleCheckIcon, InfoIcon, RefreshCwIcon, TriangleAlertIcon } from '@orvya/ui/icons';
 import { cn } from '@orvya/ui/lib/utils';
 import { Alert, AlertDescription, AlertTitle } from '@orvya/ui/shadcn/alert';
+import { Badge } from '@orvya/ui/shadcn/badge';
 import { Button } from '@orvya/ui/shadcn/button';
 import { Card as CardRoot, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@orvya/ui/shadcn/card';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@orvya/ui/shadcn/empty';
@@ -40,12 +41,12 @@ export interface TabItem<K extends string = string> {
  * Conteúdo padrão de uma aba (`Tabs` e `SecondarySidebar`): ícone, rótulo, contador e situação. O contador é visual: o
  * nome da aba continua o rótulo (e a situação, que tem nome próprio), igual no aplicativo e no Super Admin.
  */
-export function TabContent<K extends string>({ item }: { item: TabItem<K> }) {
+export function TabContent<K extends string>({ item, sidebar = false }: { item: TabItem<K>; sidebar?: boolean }) {
   return (
     <>
-      {item.icon && <span aria-hidden className="flex shrink-0 [&_:is(svg,[data-symbol])]:size-4.5">{item.icon}</span>}
-      {item.label}
-      {item.count !== undefined && <span data-slot="tab-count" aria-hidden className="rounded-full bg-muted px-2 py-0.5 text-xs font-normal tabular-nums text-foreground">{item.count.toLocaleString('pt-BR')}</span>}
+      {item.icon && <span aria-hidden className={cn('flex shrink-0', sidebar ? '[&_:is(svg,[data-symbol])]:size-5' : '[&_:is(svg,[data-symbol])]:size-4.5')}>{item.icon}</span>}
+      {sidebar ? <span className="min-w-0 flex-1 truncate">{item.label}</span> : item.label}
+      {item.count !== undefined && <Badge variant="secondary" data-slot="tab-count" aria-hidden className="tabular-nums">{item.count.toLocaleString('pt-BR')}</Badge>}
       {item.status && <StatusDot tone={item.status.tone} label={item.status.label} />}
       {item.badge}
     </>
@@ -196,13 +197,15 @@ const KPI_TONE_BAR: Record<KpiTone, 'primary' | 'success' | 'warning' | 'danger'
 };
 
 /** Superfície clicável do indicador (link ou botão): o cartão inteiro reage ao hover e mostra o foco do teclado. */
-const KPI_ACTION = 'block h-full w-full min-w-0 rounded-lg text-left text-foreground no-underline outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-60 [&>[data-slot=card]]:transition-shadow hover:not-disabled:[&>[data-slot=card]]:ring-ink-neutral/20';
+const KPI_ACTION = 'block h-full w-full min-w-0 rounded-lg text-left text-foreground no-underline outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-60 [&>[data-slot=card]]:transition-shadow ' +
+  'hover:not-disabled:[&>[data-slot=card]]:ring-2 dark:hover:not-disabled:[&>[data-slot=card]]:ring-1 dark:hover:not-disabled:[&>[data-slot=card]]:ring-ink-neutral/20';
 
 /**
  * Indicador único do aplicativo e do Super Admin: cartão compacto com rótulo, valor em destaque (font-heading, no tom do
  * indicador) e detalhe. `share` acrescenta a barra da participação no total, no mesmo tom; `help` põe o ⓘ com a
  * explicação, fora do link (o HTML não aceita botão dentro de link). Com `to`, o cartão inteiro leva à listagem já
- * filtrada; com `onClick`, abre o detalhe na própria tela (seta à direita do rótulo nos dois casos). `srLabel` é o texto
+ * filtrada; com `onClick`, abre o detalhe na própria tela (seta à direita do rótulo nos dois casos, salvo com
+ * `arrow={false}`, como na área de trabalho). `srLabel` é o texto
  * lido no lugar do conteúdo visual (ex.: "Saldo: 2 contas, valor oculto" quando os valores estão escondidos).
  */
 export function Kpi({
@@ -218,6 +221,8 @@ export function Kpi({
   help,
   share,
   srLabel,
+  arrow = true,
+  helpBeside = false,
 }: {
   label: string;
   value: ReactNode;
@@ -238,6 +243,10 @@ export function Kpi({
   share?: number;
   /** Texto lido por tecnologia assistiva no lugar do conteúdo visual. */
   srLabel?: string;
+  /** Seta à direita do rótulo nos cartões com ação (padrão: sim). */
+  arrow?: boolean;
+  /** ⓘ logo depois do rótulo, em vez do canto direito (área de trabalho). */
+  helpBeside?: boolean;
 }) {
   const action = !!to || !!onClick;
   const hidden = srLabel ? true : undefined;
@@ -248,7 +257,7 @@ export function Kpi({
           em vez de ganhar reticências (cartões estreitos no tablet e no desktop com quatro por linha). */}
       <CardDescription aria-hidden={hidden} className={cn('flex min-w-0 items-center justify-between gap-2', help && 'pr-7')}>
         <span className="min-w-0 truncate" title={label}>{label}</span>
-        {action && <ChevronRightIcon aria-hidden className="size-4.5 shrink-0" />}
+        {action && arrow && <ChevronRightIcon aria-hidden className="size-4.5 shrink-0" />}
       </CardDescription>
       {loading ? (
         <SkeletonBlock className="h-7 w-24" />
@@ -273,6 +282,20 @@ export function Kpi({
     <button type="button" data-slot="kpi" disabled={disabled} className={KPI_ACTION} onClick={onClick}>{card}</button>
   ) : card;
   if (!help) return surface;
+  if (helpBeside) {
+    // O botão fica fora do link; a cópia invisível do rótulo, com o mesmo corte, o leva para logo depois do texto.
+    return (
+      <div data-slot="kpi-help" className="relative min-w-0">
+        {surface}
+        <div className="pointer-events-none absolute inset-x-4 top-4 flex h-5 min-w-0 items-center gap-1 text-sm">
+          <span aria-hidden className="invisible min-w-0 truncate">{label}</span>
+          <IconButton label={help} size="icon-xs" className="pointer-events-auto shrink-0 text-muted-foreground hover:bg-transparent dark:hover:bg-transparent">
+            <InfoIcon />
+          </IconButton>
+        </div>
+      </div>
+    );
+  }
   return (
     <div data-slot="kpi-help" className="relative min-w-0">
       {surface}
@@ -322,7 +345,7 @@ export function EmptyState({
         </EmptyMedia>}
         {level === 1 ? (
           <EmptyTitle>
-            <h1 data-slot="empty-heading" className="m-0 font-heading text-lg font-semibold outline-none">{title}</h1>
+            <h1 data-slot="empty-heading" className="m-0 font-heading text-lg font-normal outline-none">{title}</h1>
           </EmptyTitle>
         ) : (
           <EmptyTitle role="heading" aria-level={2}>
@@ -404,14 +427,15 @@ export function Banner({
 
 /**
  * Cabeçalho único das páginas (aplicativo, Super Admin e portal): título `h1` em font-heading, subtítulo, ações à direita e,
- * acima, o link de volta (`BackLink`). Com `media`, vira o resumo das páginas de detalhe: avatar ou ícone, nome,
- * selos (`badges`), linha de dados (`subtitle`), situação que exige atenção (`alert`) e as ações, numa superfície.
+ * acima, o link de volta (`BackLink`). `summary` ou `media` usa a superfície de resumo das páginas de detalhe,
+ * com nome, mídia opcional, selos (`badges`), linha de dados (`subtitle`), aviso (`alert`) e ações.
  */
 export function PageHeader({
   title,
   subtitle,
   actions,
   back,
+  summary,
   media,
   badges,
   alert,
@@ -421,26 +445,27 @@ export function PageHeader({
   subtitle?: ReactNode;
   actions?: ReactNode;
   back?: ReactNode;
+  summary?: boolean;
   media?: ReactNode;
   badges?: ReactNode;
   alert?: ReactNode;
   className?: string;
 }) {
   const heading = (
-    <h1 data-slot="page-header-title" className="m-0 font-heading text-xl font-semibold leading-7 text-foreground [overflow-wrap:anywhere]">
+    <h1 data-slot="page-header-title" className="m-0 font-heading text-xl font-normal leading-7 text-foreground [overflow-wrap:anywhere]">
       {title}
     </h1>
   );
   const actionBar = (className?: string) => actions && <div className={cn('ml-auto flex max-w-full flex-wrap items-center justify-end gap-2 [&>.row]:contents icon-actions', className)}>{actions}</div>;
-  if (media) {
+  if (summary || media) {
     return (
       <div data-slot="page-header" className={cn('mb-6 min-w-0', className)}>
         {back}
         {/* No celular o avatar e as ações dividem a primeira linha e o nome e os dados ocupam a largura toda abaixo
             (sem o menu ⋮ sozinho numa linha); a partir de 768px o resumo volta a ser uma linha só. */}
-        <section aria-label="Resumo" data-slot="page-header-summary" className="flex flex-wrap items-start gap-4 rounded-lg bg-card p-4 text-card-foreground ring-1 ring-ink-neutral/10 md:gap-5 md:p-6">
+        <section aria-label="Resumo" data-slot="page-header-summary" className="flex flex-wrap items-start gap-4 rounded-lg bg-card p-4 text-card-foreground ring-1 ring-border dark:ring-ink-neutral/10 md:gap-5 md:p-6">
           {media}
-          <div className="min-w-0 flex-1 basis-64 max-md:order-last max-md:basis-full">
+          <div className={cn('min-w-0 flex-1 basis-64 max-md:basis-full', media && 'max-md:order-last')}>
             <div className="flex flex-wrap items-center gap-2">{heading}{badges}</div>
             {subtitle && <div className="mt-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">{subtitle}</div>}
             {alert && <p className="mt-1 mb-0 text-sm text-destructive">{alert}</p>}
@@ -454,7 +479,7 @@ export function PageHeader({
   return (
     <div
       data-slot="page-header"
-      className={cn('mb-6 flex min-h-9 flex-wrap items-center justify-between gap-4 max-md:items-start', className)}
+      className={cn('mb-6 flex min-h-9.5 flex-wrap items-center justify-between gap-4 max-md:items-start', className)}
     >
       <div className="min-w-0 [overflow-wrap:anywhere]">
         {back && <div>{back}</div>}
@@ -705,7 +730,7 @@ export function Section({
       {(title || action) && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
           {title && (
-            <h2 data-slot="section-title" className="m-0 font-heading text-xl font-semibold leading-7 text-foreground">
+            <h2 data-slot="section-title" className="m-0 font-heading text-xl font-normal leading-7 text-foreground">
               {title}
             </h2>
           )}
@@ -850,7 +875,7 @@ export function Pagination({
 
 /**
  * Seção dos formulários longos (cadastros de contato e de processo, envelope do ODSign, dados de cobrança do checkout):
- * título em font-heading com o ícone em fundo cinza, sobre a divisória, e os campos abaixo. `collapsible` é o accordion
+ * título em font-heading sobre a divisória, com os campos abaixo. `collapsible` é o accordion
  * das seções opcionais, recolhido ao abrir o formulário (ou aberto, com `defaultOpen`), com o cabeçalho como gatilho
  * dentro do título (`h2 > button`). `keepMounted` mantém os campos montados, ocultos, para preservarem o valor e o
  * controle de rascunho; `invalid` abre a seção enquanto houver erro nela (ex.: erros do servidor) e `revealInvalid`, que
@@ -858,7 +883,6 @@ export function Pagination({
  */
 export function FormSection({
   title,
-  icon,
   description,
   required,
   children,
@@ -872,7 +896,6 @@ export function FormSection({
   className,
 }: {
   title: string;
-  icon?: SemanticIconName;
   /** Texto de apoio abaixo do título. */
   description?: ReactNode;
   /** Seção obrigatória: "*" vermelho ao lado do título. */
@@ -907,19 +930,12 @@ export function FormSection({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [revealInvalid]);
   const heading = (
-    <>
-      {icon && (
-        <span aria-hidden className="inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
-          <SymbolIcon name={icon} size="sm" />
-        </span>
-      )}
-      <span className="min-w-0 flex-1">
-        {title}
-        {required && <span className="ml-0.5 text-destructive" aria-hidden>*</span>}
-      </span>
-    </>
+    <span className="min-w-0 flex-1">
+      {title}
+      {required && <span className="ml-0.5 text-destructive" aria-hidden>*</span>}
+    </span>
   );
-  const titleClass = 'm-0 flex min-w-0 items-center gap-2.5 font-heading text-base font-semibold text-foreground';
+  const titleClass = 'm-0 flex min-w-0 items-center gap-2.5 font-heading text-base font-normal text-foreground';
   const describe = description && <p id={descriptionId} className="m-0 mt-1 text-sm text-muted-foreground">{description}</p>;
   if (!collapsible) {
     return (

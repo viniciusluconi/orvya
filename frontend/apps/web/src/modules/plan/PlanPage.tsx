@@ -302,7 +302,7 @@ export default function PlanPage() {
                   <p className="text-xs text-muted-foreground">
                     Plano {CYCLE_LABEL[current.cycle].toLowerCase()}
                   </p>
-                  <p className="mt-1 text-xl font-semibold">{current.plan.name}</p>
+                  <p className="mt-1 text-xl font-normal">{current.plan.name}</p>
                   {current.isComplimentary && (
                     <p className="mt-1 text-xs text-muted-foreground">Assinatura de cortesia</p>
                   )}
@@ -460,7 +460,7 @@ export default function PlanPage() {
       <section aria-labelledby="available-plans" className="space-y-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h2 id="available-plans" className="font-heading text-lg font-semibold">
+            <h2 id="available-plans" className="font-heading text-lg font-normal">
               Um plano para cada fase do escritório
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -522,7 +522,7 @@ export default function PlanPage() {
       {canManage && (
         <section id="plan-invoices" aria-labelledby="invoice-title" className="scroll-mt-6 space-y-4">
           <div>
-            <h2 id="invoice-title" className="font-heading text-lg font-semibold">
+            <h2 id="invoice-title" className="font-heading text-lg font-normal">
               Faturas e pagamentos
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">

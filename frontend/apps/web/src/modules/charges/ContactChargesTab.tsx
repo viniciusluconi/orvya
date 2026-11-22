@@ -24,7 +24,7 @@ export function ContactChargesTab({ contactId }: { contactId: string }) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="m-0 font-heading text-lg font-semibold">Cobranças</h2>
+        <h2 className="m-0 font-heading text-lg font-normal">Cobranças</h2>
         <Button variant="outline" asChild><Link to="/app/charges">Abrir Cobranças</Link></Button>
       </div>
       {failed.length > 0 && (
