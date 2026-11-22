@@ -37,6 +37,10 @@ Detalhes em [Super Admin › Operação](superadmin.md#operação).
   middleware `DatabaseMaintenance` e as barreiras em `PgConnection` e `JobsService`. O banco efetivamente selecionado
   em `DATABASE_CONTROL_DIR` vale na inicialização, nos workers e no agendador; o `phpunit.xml` aponta essa pasta para
   uma área de teste, e a suíte roda sempre no `orvya_test`. Só a administração pela tela saiu.
+  Sem credenciais `owner` na seleção, comandos que exigem esse papel não podem usar o banco do ambiente. Se o cadastro se tornar ilegível, os jobs não iniciam, as consultas da aplicação são bloqueadas e `/readyz` não declara prontidão.
+- **Ocorrências e reprocessamento:** para crons de minuto, a última ocorrência devida (horário de Brasília), seu registro e a entrada na fila são confirmados juntos no Redis. Um cron novo não dispara retroativos. Uma falha reenfileirada mantém o usuário, o escritório e a fila do job original, não os da sessão do operador.
+- **Retenção:** `retention.purge` valida os prazos antes de apagar e usa lotes de linhas não bloqueadas. O expurgo de escritório exige exclusão e agendamento vencido. `exports.cleanup` só esquece a chave de um ZIP vencido depois que o armazenamento confirmar a remoção. As condições do expurgo manual do arquivo ficam em [descontinuados](descontinuados.md).
+- **Configurações globais:** o Super Admin filtra as chaves por área e exige permissão de escrita para salvar. Listas de IPs de segurança e de notificações de cobrança aceitam endereços e prefixos válidos da respectiva família IP.
 - **Armazenamento, e-mail, buscas judiciais e índices:** em Super Admin › Integrações.
 
 ## Revisões por IA e verificações

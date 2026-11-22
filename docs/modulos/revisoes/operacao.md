@@ -1,0 +1,28 @@
+# Operação e infraestrutura da aplicação
+
+O módulo informa se a aplicação está viva e pronta para receber tráfego, executa tarefas fora da requisição HTTP e aplica a seleção de banco e os prazos de guarda. Não oferece terminal nem administração de contêineres. Veja [Operação](../operacao.md) e [arquivo de recursos descontinuados](../descontinuados.md).
+
+## Pontos de entrada e regras
+
+- **Saúde e tarefas** (prefixo `/api/v1`): `GET /healthz` e `/livez` informam vida; `/readyz` verifica PostgreSQL (app e admin), Redis e armazenamento. `/public/settings` serve configurações das telas públicas. `/jobs/{id}` exige sessão e devolve somente o estado do job do usuário **e** do escritório atual.
+- **Painel e Configurações do Super Admin**: `GET /superadmin/system`, `POST /superadmin/system/queues/{name}/retry-failed`, `GET /superadmin/settings` e `PUT /superadmin/settings/{key}`. As ações exigem escrita na área correspondente; segurança, manutenção e retenção pertencem a Operação. Segurança no painel não substitui a autorização na API.
+- **Filas**: os módulos registram seus handlers em `JobsService`; `routes/console.php` despacha a última ocorrência devida de cada cron de minuto em `America/Sao_Paulo`. Na primeira implantação não se dispara o passado. Agendas de segundos são separadas. `HandlerJob` executa com o contexto salvo; `ReservationHeartbeat` renova a reserva de 90 s a cada 20 s enquanto o worker vive, sem recriar reserva removida.
+- **Banco**: `DatabaseControl::loadSelection()` roda no bootstrap, antes dos providers. `DatabaseRuntime::workerLoop()` encerra o worker de revisão antiga para que o supervisor inicie outro; `DatabaseMaintenance`, `PgConnection` e `JobsService` protegem os acessos. O papel `pgsql` aplica o escritório da sessão ao RLS. A suíte usa diretório de controle próprio e PostgreSQL `orvya_test`.
+- **Expurgos**: `retention.purge` processa registros vencidos em lotes; auditoria só sai com a opção explícita. `tenants.purge` trata exclusões vencidas e `exports.cleanup` limpa exportações expiradas. O comando `orvya:expurgar-arquivo-descontinuado` simula por padrão: exigem-se aviso, prazo, ausência de exportação pendente, backup conferido pelo operador e confirmação explícita para apagar. Pedidos de guarda registrados no suporte continuam exigindo conferência humana.
+
+## Integridade
+
+### 22/11/2026 às 13:30 (horário de Brasília) — íntegro
+
+| Achado | Correção e evidência |
+| --- | --- |
+| O cursor do cron avançava antes do push. A queda do despachante podia consumir uma ocorrência sem entregá-la. | Cursor, registro e push usam `WATCH` e uma transação na mesma conexão Redis. `CronRecuperacaoTest` interrompe o despacho antes do `EXEC`, verifica a fila real e recupera a ocorrência uma única vez. `JobsReservaTest` cobre renovação, término e morte do worker. |
+| O retry apagava o registro falho antes de reenfileirar, podia duplicá-lo em disputa e trocava o usuário pelo operador. O status autorizava um registro e lia o resultado novamente. | O retry confirma a transição de falho para enfileirado junto com o push e preserva o contexto e as opções. O endpoint projeta os campos públicos da própria leitura autorizada; o contador `jobs:seq` não é tarefa. `HealthTest` cobre sessão, resposta e retry. |
+| Com seleção sem `owner`, um comando podia apontar para o banco do ambiente. Cadastro ilegível não barrava jobs e consultas fora do middleware; a prontidão podia sinalizar normalidade. Faltava a rota `/livez`. | O papel ausente fica indisponível, o worker e as consultas falham em segurança e a prontidão usa a barreira comum. `DatabaseSelectionTest` e `HealthTest` cobrem a seleção, o retorno ao banco de teste, o cadastro perdido/corrompido e as sondas. |
+| Aviso sem destinatário iniciava o prazo; o expurgo podia ignorar escritório ainda não purgado, o restante do dia anunciado, exportação pendente ou documento na lixeira. | Só aviso com destinatário conta; registros antigos sem destinatário permitem novo aviso com 90 dias completos. O bloqueio vale até o fim da data informada em Brasília e durante a exportação. Arquivos referenciados por documentos são preservados. `RecursosDescontinuadosTest` cobre aviso, reparo e prazos. |
+| O executor de expurgo de escritório confiava na triagem prévia; a retenção convertia prazo inválido em inteiro e a limpeza de ZIP esquecia a chave mesmo se o armazenamento falhasse. | Releitura com trava frente à restauração e recusa de agendamento ausente ou futuro. Retenção relê e valida os prazos e trava as linhas do lote; o ZIP vencido fica identificado até o armazenamento aceitar sua remoção. Cobertura em `RecursosDescontinuadosTest`, `SuperadminOperationsTest` e `AsyncRecuperacaoTest`. |
+| A validação de listas de IP aceitava endereços e máscaras impossíveis. | O esquema global verifica cada faixa com o mesmo comparador usado na autorização. `SuperadminOperationsTest` cobre octetos, prefixos IPv4/IPv6 e texto inválidos. |
+
+Durante a validação final, uma mudança concorrente em `frontend/packages/ui/src/shadcn/tabs.css` introduziu duas cores fora dos tokens. A falha de `frontend-lint` se repetiu no estado atualizado; as abas passaram a usar os tokens existentes para superfície e borda, e o lint passou.
+
+**Verificações:** `backend-style` (Pint), `backend-static`, `backend-tests` com PostgreSQL/RLS, Redis e MinIO; `frontend-types`, `frontend-lint`, `frontend-tests`, `frontend-build`; `services-tests` e `e2e-types`. As suítes completas passaram (1.522 testes do backend e 896 da aplicação web na execução desta revisão). Sem mudança em migrations, infraestrutura ou configuração das verificações.
