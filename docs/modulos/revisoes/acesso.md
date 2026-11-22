@@ -17,7 +17,7 @@
 
 ## Pontos de entrada
 
-- Rotas: `auth/*` (21, mais 8 do Google e o webhook `webhooks/smsmais`), `me/*` e `users/{id}/photo` (14), `install/*`
+- Rotas: `auth/*` (21, mais 8 do Google e o webhook `webhooks/smsmais`), `me/*` (inclusive privacidade) e `users/{id}/photo` (16), `install/*`
   (7), `office/*` (26, todas com `#[RequireOffice('admin.access')]`; só `logout-all` com `#[AllowReadOnly]`).
 - Telas: `pages/public` (Entrar, cadastro, recuperação, convite, instalação, confirmação do celular), `modules/profile`
   (Meu perfil), `modules/admin` (Configurações › Escritório, Equipe, Acesso, Tabelas, Segurança), `modules/onboarding`,
@@ -56,6 +56,24 @@
   sessão do portal, `/auth/me` não traz o plano nem a assinatura do escritório.
 
 ## Integridade
+
+### Revisão de 22/11/2026 11:43 (horário de Brasília)
+
+**Status: íntegro.** Revisados os fluxos de autenticação e recuperação, sessão opaca e CSRF, troca de escritório, convites, perfis, equipes, instalação e provisionamento. Conferidos o vínculo `Membership` por escritório, as políticas `USING` e `WITH CHECK` de `rls.sql`, a autorização por perfil e por área da plataforma, o modo somente leitura, a expiração e a revogação de sessões. Sem mudança de esquema, RLS ou infraestrutura.
+
+| Achado | Correção e cobertura |
+| --- | --- |
+| A data da última troca de senha podia faltar em contas migradas. O convite permitia definir uma senha nova e a troca do celular de recuperação não pedia a senha existente. | `AuthService::hasOwnPassword` distingue o hash da conta migrada do pré-registro e da conta só com Google. A primeira senha pelo convite exige pré-registro ainda não assumido, sob bloqueio da identidade. `AuthTest`, `GoogleAuthTest` e `SmsMaisTest`. |
+| Recuperações pendentes sobreviviam à troca do celular ou e-mail; o endereço novo herdava a confirmação do antigo e o convite anterior seguia válido. | Emissão de reset com conferência do destinatário sob bloqueio de leitura (`PasswordResetIssue`). Mudar o celular invalida resets SMS; mudar o e-mail invalida resets, convites pendentes e a confirmação do endereço. Trocar ou recuperar a senha invalida também o pedido de confirmação de celular. Testes com o código ou link anterior à troca (`SmsMaisTest`, `AuthTest`). |
+| As respostas genéricas de preferências continham o onboarding de todos os escritórios. O portal recebia a credencial do calendário e a lista de vínculos internos da pessoa. | `PreferenceView` filtra dicas e passos pelo contexto sem alterar os dados armazenados. Portal e impersonação não listam os outros escritórios. O token iCal não sai no portal, na impersonação nem enquanto faltar a confirmação obrigatória de celular. `MeTest`, `AuthTest`, `SmsMaisTest`. |
+| Ações de conta não enviavam a identidade da aba; o guard dispensava qualquer URL terminada em `/auth/me`. A perda do escritório podia prender a sessão APP no 409. | A SPA distingue fluxos públicos de operações de conta; logout também confere o contexto. Só o controller de `/auth/me` recupera a identidade sem a comparação. Ele limpa a referência inválida da sessão APP normal sem sobrescrever uma troca concorrente. A troca revalida o contexto sob bloqueio e grava sessão e provisionamento atomicamente. `api.test.ts` e `AuthTest` cobrem contexto antigo, logout, rota parametrizada e escolha após exclusão do escritório. |
+| Convites simultâneos para um e-mail disputavam as chaves únicas; o reenvio podia gravar outro token após o aceite. O convite também usava o nome global da pessoa antes do aceite. | Criação global serializada por e-mail, vínculo reconferido sob bloqueio do escritório, reenvio condicional no banco e envio ao endereço vigente com o nome local. Dois testes de concorrência com processos distintos em `AcessoConcorrenciaTest`; nome local conferido por `AuthTest`. |
+| Outro administrador, sem perfil Coordenador, bastava para deixar o escritório sem coordenador. | `MembersService` e `MemberRemoval` conferem separadamente o último coordenador interno com vínculo e conta ativos sob o bloqueio do escritório. `OfficeTest` cobre rebaixamento, desativação, exclusão e a exclusão permitida após nomear outro coordenador. Não substitui o bloqueio global de uma conta pela plataforma. |
+| A rotação do token de instalação depois da conferência inicial não barrava a criação do primeiro Super Admin. | `InstallService` revalida a assinatura na transação que conclui a instalação. `InstallTest` intercala a rotação e comprova a recusa sem usuário criado e com a instalação ainda pendente. |
+
+**Verificações:** `backend-style` (Pint), `backend-static`, `backend-tests` com PostgreSQL/RLS, Redis e MinIO, `frontend-types`, `frontend-lint`, `frontend-tests`, `frontend-build`, `services-tests` e `e2e-types`. A rodada completa do backend anterior ao teste do último coordenador passou com 1.514 testes e 18.249 asserções; o novo caso e os dois casos relacionados de exclusão passaram no filtro (37 asserções). A suíte da aplicação web passou com 896 testes; nos serviços, passaram 95 testes do engine e 11 do realtime. A validação final reúne as nove verificações na mesma cópia. Playwright em navegador não faz parte dessas verificações.
+
+As decisões de produto e operação que não mudaram (por exemplo, envio síncrono de SMS e configuração do proxy) permanecem em **Pendências** de [acesso.md](../acesso.md).
 
 ### Revisão de 15/11/2026 16:40 (horário de Brasília)
 
