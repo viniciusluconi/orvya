@@ -72,6 +72,23 @@ class AsyncRecuperacaoTest extends TestCase
         $this->assertNotNull($row->sentAt);
     }
 
+    public function test_limpeza_preserva_chave_se_o_armazenamento_falhar_e_nao_tenta_antes_do_prazo(): void
+    {
+        ['tenant' => $tenant, 'user' => $user] = $this->createTenantWithOwner();
+        $key = "exports/{$tenant->id}/expirado.zip";
+        $validKey = "exports/{$tenant->id}/valido.zip";
+        $make = static fn ($k, $when) => TenantExport::admin()->create(['tenantId' => $tenant->id, 'requestedById' => $user->id, 'status' => 'DONE', 'fileKey' => $k, 'expiresAt' => $when]);
+        $expired = $make($key, Carbon::now()->subMinute());
+        $valid = $make($validKey, Carbon::now()->addMinute());
+        $storage = $this->mock(StorageService::class);
+        $storage->shouldReceive('remove')->byDefault();
+        $storage->shouldReceive('remove')->with($validKey)->never();
+        $storage->shouldReceive('remove')->with($key)->once()->andThrow(new \RuntimeException('indisponível'));
+        app(TenantsAdminService::class)->cleanupExports();
+        $this->assertSame($key, $expired->fresh()->fileKey);
+        $this->assertSame($validKey, $valid->fresh()->fileKey);
+    }
+
     public function test_limpeza_encerra_exportacao_interrompida_e_remove_o_arquivo_vencido(): void
     {
         ['tenant' => $tenant, 'user' => $user] = $this->createTenantWithOwner();

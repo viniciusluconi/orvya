@@ -302,9 +302,10 @@ class TenantsAdminService
         );
     }
 
-    private function find(string $id): Tenant
+    private function find(string $id, bool $lock = false): Tenant
     {
-        $t = Tenant::admin()->find($id);
+        $query = Tenant::admin();
+        $t = ($lock ? $query->lockForUpdate() : $query)->find($id);
         if (! $t) {
             throw Errors::notFound('Escritório não encontrado.', 'TENANT_NOT_FOUND');
         }
@@ -883,11 +884,11 @@ class TenantsAdminService
 
     public function restore(string $id): array
     {
-        $t = $this->find($id);
-        if (! $t->deletedAt || $t->purgedAt || ($t->purgeScheduledAt && $t->purgeScheduledAt->lte(Carbon::now()))) {
-            throw Errors::conflict('CANNOT_RESTORE', 'O escritório não está excluído ou já foi purgado.');
-        }
-        Db::adminTx(function () use ($t, $id) {
+        Db::adminTx(function () use ($id) {
+            $t = $this->find($id, lock: true);
+            if (! $t->deletedAt || $t->purgedAt || ($t->purgeScheduledAt && $t->purgeScheduledAt->lte(Carbon::now()))) {
+                throw Errors::conflict('CANNOT_RESTORE', 'O escritório não está excluído ou já foi purgado.');
+            }
             $before = ['deletedAt' => $t->deletedAt, 'status' => $t->status];
             $t->update(['deletedAt' => null, 'deletedById' => null, 'deletionReason' => null, 'purgeScheduledAt' => null, 'status' => 'CANCELED', 'canceledAt' => $t->canceledAt ?? Carbon::now()]);
             Subscription::admin()->where('tenantId', $id)->update(['status' => 'CANCELED']);
@@ -911,9 +912,13 @@ class TenantsAdminService
 
     public function purge(string $tenantId): array
     {
-        $t = $this->find($tenantId);
+        // Aguarda eventual restauração iniciada dentro do prazo. Depois do vencimento ela já não é permitida.
+        $t = Db::adminTx(fn () => $this->find($tenantId, lock: true));
         if (! $t->deletedAt) {
             throw Errors::conflict('NOT_DELETED', 'O escritório não está excluído.');
+        }
+        if ($t->purgedAt || ! $t->purgeScheduledAt || $t->purgeScheduledAt->isFuture()) {
+            throw Errors::conflict('PURGE_NOT_DUE', 'Não há expurgo vencido para este escritório.');
         }
         $pending = array_values(array_diff($this->tenantModels(), self::KEEP_ON_PURGE));
         $counts = [];
@@ -1177,15 +1182,20 @@ class TenantsAdminService
                 ->orWhere(static fn ($x) => $x->where('status', 'QUEUED')->where('createdAt', '<', Carbon::now()->subHour()));
         })->update(['status' => 'FAILED', 'error' => 'Exportação interrompida. Solicite uma nova.', 'finishedAt' => Carbon::now()]);
         $expired = TenantExport::admin()->where('expiresAt', '<', Carbon::now())->whereNotNull('fileKey')->get();
+        $removed = 0;
         foreach ($expired as $e) {
             try {
                 $this->storage->remove($e->fileKey);
             } catch (Throwable) {
-                // O registro é limpo mesmo que o objeto já não exista.
+                // DeleteObject já é idempotente; numa falha real, preserve a chave para o próximo ciclo.
+                Log::warning("Não foi possível remover o arquivo da exportação {$e->id}.");
+
+                continue;
             }
             $e->update(['fileKey' => null]);
+            $removed++;
         }
 
-        return ['removed' => $expired->count(), 'interrupted' => $interrupted];
+        return ['removed' => $removed, 'interrupted' => $interrupted];
     }
 }

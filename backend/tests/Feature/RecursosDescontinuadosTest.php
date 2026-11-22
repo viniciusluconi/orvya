@@ -3,11 +3,13 @@
 namespace Tests\Feature;
 
 use App\Core\Context\Ctx;
+use App\Core\Errors\AppError;
 use App\Core\Jobs\JobsService;
 use App\Core\Services\StorageService;
 use App\Models\Alert;
 use App\Models\OutboundMessage;
 use App\Models\Tenant;
+use App\Models\TenantExport;
 use App\Modules\Superadmin\DiscontinuedArchiveService;
 use App\Modules\Superadmin\TenantsAdminService;
 use Illuminate\Support\Carbon;
@@ -65,6 +67,17 @@ class RecursosDescontinuadosTest extends TestCase
             Ctx::runAsTenant($t->id, static fn () => DB::connection('owner')->table('arquivo_descontinuado.DigitalCertificate')->insert(['id' => 'dc'.self::uid(), 'tenantId' => $t->id, 'label' => 'A1', 'storageKey' => "tenants/{$t->id}/certificates/a.enc", 'passwordEnc' => 'x']));
         }
         Tenant::admin()->where('id', $tenant->id)->update(['deletedAt' => Carbon::now(), 'status' => 'CANCELED']);
+        foreach ([null, Carbon::now()->addDay()] as $future) {
+            Tenant::admin()->where('id', $tenant->id)->update(['purgeScheduledAt' => $future]);
+            try {
+                app(TenantsAdminService::class)->purge($tenant->id);
+                $this->fail('Sem vencimento, nenhum dado pode ser removido.');
+            } catch (AppError $e) {
+                $this->assertSame('Não há expurgo vencido para este escritório.', $e->getMessage());
+            }
+            $this->assertSame(1, $admin->table('arquivo_descontinuado.DigitalCertificate')->where('tenantId', $tenant->id)->count());
+        }
+        Tenant::admin()->where('id', $tenant->id)->update(['purgeScheduledAt' => Carbon::now()->subSecond()]);
         $counts = app(TenantsAdminService::class)->purge($tenant->id)['counts'];
         $this->assertSame(1, $counts['arquivo_descontinuado.DigitalCertificate']);
         $this->assertSame(0, $admin->table('arquivo_descontinuado.DigitalCertificate')->where('tenantId', $tenant->id)->count());
@@ -138,6 +151,31 @@ class RecursosDescontinuadosTest extends TestCase
             // Todos avisados: o expurgo só fica liberado depois dos 90 dias.
             $this->assertNotSame([], $service->purgeBlockers(Carbon::now()->addDays(89)));
             $this->assertSame([], $service->purgeBlockers(Carbon::now()->addDays(91)));
+        } finally {
+            $this->limpar($tenant->id);
+        }
+    }
+
+    public function test_aviso_sem_destinatario_nao_conta_prazo_e_pode_ser_reparado(): void
+    {
+        ['tenant' => $tenant, 'user' => $user] = $this->createTenantWithOwner();
+        $this->arquivar($tenant->id);
+        $service = app(DiscontinuedArchiveService::class);
+        try {
+            DB::connection('owner')->table('arquivo_descontinuado.AvisoEscritorio')->insert(['tenantId' => $tenant->id, 'prazo' => Carbon::now()->subYear(), 'destinatarios' => 0]);
+            $user->update(['isActive' => false]);
+            $service->notifyPending();
+            $this->assertArrayNotHasKey($tenant->id, $service->notices());
+            $this->assertNotSame([], $service->purgeBlockers());
+            $user->update(['isActive' => true]);
+            $service->notifyPending();
+            $notice = $service->notices()[$tenant->id];
+            $this->assertSame(1, (int) $notice->destinatarios);
+            $lastDay = Carbon::parse($notice->prazo)->setTimezone('America/Sao_Paulo')->endOfDay();
+            $this->assertNotSame([], $service->purgeBlockers($lastDay));
+            $this->assertSame([], $service->purgeBlockers($lastDay->copy()->addSecond()));
+            TenantExport::admin()->create(['tenantId' => $tenant->id, 'requestedById' => $user->id, 'status' => 'QUEUED']);
+            $this->assertNotSame([], $service->purgeBlockers($lastDay->copy()->addSecond()));
         } finally {
             $this->limpar($tenant->id);
         }

@@ -43,11 +43,15 @@ class PurgeDiscontinuedArchiveCommand extends Command
             $counts[$table] = (int) $db->table(self::SCHEMA.".$table")->count();
         }
         $keys = $this->storageKeys($tables);
-        $shared = $keys === [] ? [] : array_map(static fn ($r) => $r->storageKey, $db->table('Document')->whereNull('deletedAt')->whereIn('storageKey', $keys)->distinct()->get(['storageKey'])->all());
+        $shared = [];
+        foreach (array_chunk($keys, 1000) as $batch) {
+            // A via na lixeira ainda pode ser restaurada pelo escritório.
+            array_push($shared, ...$db->table('Document')->whereIn('storageKey', $batch)->distinct()->pluck('storageKey')->all());
+        }
         $remove = array_values(array_diff($keys, $shared));
 
         $this->table(['Tabela', 'Registros'], array_map(static fn ($t) => [self::SCHEMA.".$t", $counts[$t]], $tables));
-        $this->line(sprintf('Arquivos no armazenamento: %d a remover; %d mantidos por serem vias assinadas ainda ativas como documento.', count($remove), count($shared)));
+        $this->line(sprintf('Arquivos no armazenamento: %d a remover; %d mantidos por terem documento correspondente, inclusive na lixeira.', count($remove), count($shared)));
 
         $blockers = $archive->purgeBlockers();
         foreach ($blockers as $blocker) {

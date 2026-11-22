@@ -29,7 +29,7 @@ Vias assinadas: o arquivo da via (em `tenants/<id>/signatures/`) é o mesmo do P
 
 ## Aviso aos escritórios e prazo de 90 dias
 
-- O cron diário `discontinuedArchive.notice` (09:20, `DiscontinuedArchiveService::notifyPending`) avisa uma única vez cada escritório não excluído que tem dados no arquivo: e-mail (`discontinued.notice`) e notificação importante no aplicativo para os administradores ativos (sem administrador, o titular), com o que foi preservado e a data-limite. O aviso fica em `arquivo_descontinuado."AvisoEscritorio"` (data, prazo de 90 dias, destinatários).
+- O cron diário `discontinuedArchive.notice` (09:20, `DiscontinuedArchiveService::notifyPending`) avisa uma única vez cada escritório não excluído que tem dados no arquivo: e-mail (`discontinued.notice`) e notificação importante no aplicativo para os administradores ativos (sem administrador, o titular), com o que foi preservado e a data-limite. O aviso fica em `arquivo_descontinuado."AvisoEscritorio"` (data, prazo de 90 dias, destinatários). Sem destinatário ativo o aviso fica pendente, inclusive quando há registro antigo com zero destinatários. Um novo aviso efetivo dá o prazo completo; vale o dia inteiro da data informada, no horário de Brasília.
 - Até o prazo, um administrador pede a exportação a suporte@orvya.net, e o Super Admin a gera em Escritórios › Exportações, como qualquer exportação completa. O ZIP traz `data/arquivo_descontinuado/<Tabela>.jsonl` (sem campos `*Enc`/`*Hash`, imagens em base64) e, com arquivos, os PDFs e fotos em `tenants/<id>/signatures/`. Os arquivos de certificado A1 (`tenants/<id>/certificates/`) ficam fora: estão cifrados com a chave da plataforma, e o escritório tem o original.
 - Pedido de guarda por mais tempo (obrigação legal, processo em andamento) recebido no prazo: registre no atendimento e não rode o expurgo até resolver (exporte para o escritório ou guarde o backup pelo período pedido).
 - O expurgo do escritório excluído (`TenantsAdminService::purge`) apaga também as linhas dele em `arquivo_descontinuado`, inclusive o aviso, e os arquivos saem com o prefixo `tenants/<id>/`, como antes.
@@ -48,7 +48,7 @@ Sem opções, só lista as tabelas, os registros e quantos arquivos seriam remov
 docker compose run --rm --no-deps setup php artisan orvya:expurgar-arquivo-descontinuado --executar --confirmar=EXPURGAR
 ```
 
-O comando recusa `--executar` enquanto houver escritório com dados sem aviso ou com o prazo de 90 dias em curso, e mostra a data do último prazo. Depois disso, remove do armazenamento os artefatos, fotos de documento e certificados A1 que nenhum documento ativo usa, depois apaga o esquema `arquivo_descontinuado` inteiro e registra `platform.discontinuedArchive.purge` na auditoria. Se algum arquivo não puder ser removido, o esquema fica, para nova tentativa.
+O comando recusa `--executar` enquanto houver escritório não expurgado com dados sem aviso válido, com o prazo de 90 dias em curso ou com exportação na fila ou em execução. Mostra a data do último prazo. Depois disso, remove do armazenamento os artefatos, fotos de documento e certificados A1 que nenhum documento usa (inclusive documentos na lixeira), depois apaga o esquema `arquivo_descontinuado` inteiro e registra `platform.discontinuedArchive.purge` na auditoria. Se algum arquivo não puder ser removido, o esquema fica, para nova tentativa.
 
 Fora do banco, ficam para decisão do responsável:
 

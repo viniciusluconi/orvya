@@ -7,6 +7,7 @@ use App\Core\Services\MailService;
 use App\Core\Services\MailTemplates;
 use App\Models\Membership;
 use App\Models\Tenant;
+use App\Models\TenantExport;
 use App\Models\User;
 use App\Modules\Alerts\AlertsService;
 use Illuminate\Support\Carbon;
@@ -53,15 +54,16 @@ class DiscontinuedArchiveService
      *
      * @return array<string, array{envelopes: int, certificates: int, searches: int}>
      */
-    public function tenantsWithData(): array
+    public function tenantsWithData(bool $includeDeleted = false): array
     {
         $tables = $this->tenantTables();
         $out = [];
+        $filter = $includeDeleted ? 't."purgedAt" IS NULL' : 't."deletedAt" IS NULL';
         foreach (self::SUMMARY as $table => $label) {
             if (! in_array($table, $tables, true)) {
                 continue;
             }
-            foreach (Db::admin()->select('SELECT a."tenantId" AS id, count(*) AS n FROM '.self::SCHEMA.".\"$table\" a JOIN \"Tenant\" t ON t.id = a.\"tenantId\" AND t.\"deletedAt\" IS NULL GROUP BY a.\"tenantId\"") as $r) {
+            foreach (Db::admin()->select('SELECT a."tenantId" AS id, count(*) AS n FROM '.self::SCHEMA.".\"$table\" a JOIN \"Tenant\" t ON t.id = a.\"tenantId\" AND $filter GROUP BY a.\"tenantId\"") as $r) {
                 $out[$r->id] ??= ['envelopes' => 0, 'certificates' => 0, 'searches' => 0];
                 $out[$r->id][$label] = (int) $r->n;
             }
@@ -78,7 +80,7 @@ class DiscontinuedArchiveService
             return [];
         }
 
-        return collect(Db::admin()->table(self::SCHEMA.'.AvisoEscritorio')->get())->keyBy('tenantId')->all();
+        return collect(Db::admin()->table(self::SCHEMA.'.AvisoEscritorio')->where('destinatarios', '>', 0)->get())->keyBy('tenantId')->all();
     }
 
     /**
@@ -117,7 +119,12 @@ class DiscontinuedArchiveService
             $adminIds = [$tenant->ownerUserId];
         }
         $users = User::admin()->whereIn('id', $adminIds)->where('isActive', true)->whereNotNull('email')->get(['id', 'email']);
-        $deadline = Carbon::now()->addDays(self::NOTICE_DAYS);
+        if ($users->isEmpty()) {
+            Log::warning("Escritório $tenantId sem destinatário ativo: o aviso continua pendente.");
+
+            return false;
+        }
+        $deadline = Carbon::now('America/Sao_Paulo')->addDays(self::NOTICE_DAYS)->endOfDay();
         $date = $deadline->copy()->setTimezone('America/Sao_Paulo')->format('d/m/Y');
         $items = array_values(array_filter([
             $summary['envelopes'] ? $this->plural($summary['envelopes'], 'envelope de assinatura digital', 'envelopes de assinatura digital').', com signatários, evidências, relatórios e fotos de documento' : null,
@@ -133,6 +140,8 @@ class DiscontinuedArchiveService
             .'<p>A Política de Privacidade e os Termos de Uso foram atualizados com estas condições.</p>');
         $afterCommit = [];
         $inserted = Db::adminTx(function () use ($tenantId, $deadline, $users, $html, $date, &$afterCommit) {
+            // Repara aviso legado sem destinatários na mesma transação do primeiro aviso efetivo.
+            Db::admin()->table(self::SCHEMA.'.AvisoEscritorio')->where('tenantId', $tenantId)->where('destinatarios', 0)->delete();
             $rows = Db::admin()->select('INSERT INTO '.self::SCHEMA.'."AvisoEscritorio" ("tenantId", prazo, destinatarios) VALUES (?, ?, ?) ON CONFLICT ("tenantId") DO NOTHING RETURNING "tenantId"', [$tenantId, $deadline->toIso8601String(), count($users)]);
             if ($rows === []) {
                 return false;
@@ -155,9 +164,6 @@ class DiscontinuedArchiveService
             'title' => "Recursos descontinuados: peça a exportação dos registros até $date",
             'body' => 'Assinatura digital, certificados A1 e intimações eletrônicas foram descontinuados. Os registros do escritório estão preservados e podem ser exportados a pedido de um administrador (suporte@orvya.net) até '.$date.'. Depois, serão eliminados definitivamente.',
         ]);
-        if ($users->isEmpty()) {
-            Log::warning("Escritório $tenantId sem administrador ativo com e-mail: aviso do arquivo descontinuado registrado sem destinatário.");
-        }
 
         return true;
     }
@@ -175,7 +181,7 @@ class DiscontinuedArchiveService
     public function purgeBlockers(?Carbon $now = null): array
     {
         $now ??= Carbon::now();
-        $data = $this->tenantsWithData();
+        $data = $this->tenantsWithData(includeDeleted: true);
         if ($data === []) {
             return [];
         }
@@ -185,10 +191,19 @@ class DiscontinuedArchiveService
         if ($missing !== []) {
             $blockers[] = count($missing).' escritório(s) com dados arquivados ainda não foram avisados (cron discontinuedArchive.notice).';
         }
-        $open = array_filter(array_intersect_key($notices, $data), static fn ($n) => Carbon::parse($n->prazo)->greaterThan($now));
+        // Inclusive para avisos antigos, o e-mail informa a data, não uma hora de corte.
+        $deadline = static fn ($n) => Carbon::parse($n->prazo)->setTimezone('America/Sao_Paulo')->endOfDay();
+        $open = array_filter(array_intersect_key($notices, $data), static fn ($n) => $deadline($n)->gte($now));
         if ($open !== []) {
-            $last = max(array_map(static fn ($n) => Carbon::parse($n->prazo), $open));
+            $last = max(array_map($deadline, $open));
             $blockers[] = count($open).' escritório(s) ainda no prazo de '.self::NOTICE_DAYS.' dias para pedir a exportação; o último termina em '.$last->copy()->setTimezone('America/Sao_Paulo')->format('d/m/Y H:i').'.';
+        }
+
+        foreach (array_chunk(array_keys($data), 1000) as $ids) {
+            if (TenantExport::admin()->whereIn('tenantId', $ids)->whereIn('status', ['QUEUED', 'RUNNING'])->exists()) {
+                $blockers[] = 'Há exportação pendente de escritório com dados arquivados.';
+                break;
+            }
         }
 
         return $blockers;
