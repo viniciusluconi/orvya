@@ -1,5 +1,35 @@
 # Histórico de versões
 
+## [1.4.1] — 22/11/2026
+
+### Notas da revisão
+
+O site público, a central de ajuda, o blog e os textos legais saem do app e passam a rodar em hospedagem própria. Eles usam só a API pública do site, protegida por chave. As rotas abertas antigas deixam de responder e o app não é mais indexável.
+
+Entra a integração com a OpenAI em Integrações, desligada até ser ligada, pela assinatura do ChatGPT ou por chave de API. Com ela, o Atendimento pode responder pela OpenAI e cada revisão escolhe a IA, o modelo e a força. Enviar modelo libera os modelos de Marketing para qualquer conversa, sem conferir o aceite. O menu lateral ganha ícones novos.
+
+Na publicação, definir SITE_API_KEY e VITE_SITE_ORIGIN, remover VITE_APP_ORIGIN, VITE_ADMIN_ORIGIN e SITE_PLANS_URL e deixar no proxy do servidor só os hosts do app.
+
+### Alterações realizadas
+
+- Remoção do site público, da central de ajuda, das ferramentas, do blog e dos textos legais do app, que passam a rodar em hospedagem própria
+- Nova API pública do site com marca, endereços, catálogo de planos e situação da busca pela OAB, além da medição de visitas e da busca pela OAB protegidas pela chave do site
+- Remoção das rotas abertas antigas de medição de visitas e de busca pela OAB, que passam a responder como página não encontrada
+- Links do app para a central de ajuda, os Termos, a Política de Privacidade e os planos no site definidos pela configuração
+- Endereço raiz levando ao app e endereços fora das áreas do app encaminhados para o mesmo caminho no site
+- Endereços do site definidos na configuração passam a ser usados no rodapé dos e-mails, nos modelos recomendados do WhatsApp e nos dados iniciais do sistema
+- Bloqueio da indexação do app por buscadores, com robots.txt fechado e cabeçalho noindex em todas as páginas
+- Servidor web e modelos do proxy do servidor restritos aos hosts do app
+- Configuração da imagem web reduzida a VITE_SITE_ORIGIN, sem VITE_APP_ORIGIN, VITE_ADMIN_ORIGIN e SITE_PLANS_URL
+- Nova integração com a OpenAI em Integrações no Super Admin, desligada por padrão, com conexão pela assinatura do ChatGPT por código de dispositivo ou por chave de API cifrada, mascarada e testada sem consumo de tokens
+- Escolha do provedor (Anthropic ou OpenAI) e do modelo no assistente do Atendimento, sempre pela chave de API, com o custo calculado pela tabela de preços da OpenAI
+- Escolha da IA, do modelo e da força do raciocínio em cada revisão, entre ChatGPT, Codex CLI, Anthropic e Claude Code, com aviso do que falta quando a IA está indisponível
+- Codex CLI 0.171.0 no executor de revisões, limitado às ferramentas da revisão, sem terminal, aprovações nem busca na web
+- Liberação dos modelos de Marketing em Enviar modelo para qualquer conversa, sem conferir o aceite de novidades, mantendo a exigência do aceite nas jornadas automáticas de marketing
+- Novos ícones de Atendimentos e de Aquisição no menu lateral, com o item ativo e o aviso do plano em ícones regulares e sem ícone repetido entre funções diferentes dos menus
+- Atualizações na interface, nas atividades, nas notícias públicas e na gestão do escritório
+- Documentação atualizada sobre o site externo, a API pública com chave e os links do app, com a proposta de texto da Política de Privacidade para a OpenAI aguardando decisão
+
 ## Em desenvolvimento
 
 - O mural de notícias do login exibe as notas da revisão e as alterações realizadas que afetam o aplicativo do escritório ou o portal do cliente, inclusive nas versões anteriores.
