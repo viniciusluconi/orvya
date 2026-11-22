@@ -15,7 +15,7 @@ import {
   type ActivityType,
   type ActivityTitleItem,
 } from '@orvya/shared';
-import { Icon, IconButton, AddLink, Autocomplete, Button, Checkbox, DateInput, Field, FormRow, FormStack, Modal, MultiAutocomplete, SearchableSelect, Spinner, TextInput, Textarea, TimeInput, useToast, type AcOption } from '@orvya/ui';
+import { Icon, IconButton, AddLink, Autocomplete, Button, Checkbox, DateInput, Field, FormRow, FormStack, Modal, MultiAutocomplete, Select, Spinner, TextInput, Textarea, TimeInput, useToast, type AcOption } from '@orvya/ui';
 import type { QuickAddProps } from '@/app/quickAdd';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useMe } from '@/lib/auth';
@@ -367,7 +367,7 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
   const kanbanFields = (
     <FormRow>
       <Field label="Quadro do CRM" htmlFor="af-board">
-        <SearchableSelect
+        <Select
           id="af-board"
           {...register('kanbanBoardId', { onChange: () => setValue('kanbanColumnId', '') })}
           placeholder="Nenhum"
@@ -376,7 +376,7 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
         />
       </Field>
       <Field label="Coluna do CRM" required={!!boardId} error={err('kanbanColumnId')} htmlFor="af-col">
-        <SearchableSelect id="af-col" {...register('kanbanColumnId')} disabled={!board} invalid={!!err('kanbanColumnId')} placeholder={board ? 'Selecione' : 'Nenhum'} options={(board?.columns ?? []).map((c) => ({ value: c.id, label: c.name }))} />
+        <Select placeholderOnly id="af-col" {...register('kanbanColumnId')} disabled={!board} invalid={!!err('kanbanColumnId')} placeholder={board ? 'Selecione' : 'Nenhum'} options={(board?.columns ?? []).map((c) => ({ value: c.id, label: c.name }))} />
       </Field>
     </FormRow>
   );
@@ -405,7 +405,7 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
       <div className={inlineClass}>
         <TextInput type="number" min={1} max={365} {...register('alertAmount')} style={{ maxWidth: 96 }} aria-label="Quantidade" placeholder="Nº" />
         {units.length > 1 ? (
-          <SearchableSelect {...register('alertUnit')} aria-label="Unidade" style={{ width: 180 }} options={[{ value: 'HOURS', label: 'Hora(s) antes' }, { value: 'DAYS', label: 'Dia(s) antes' }]} />
+          <Select {...register('alertUnit')} aria-label="Unidade" style={{ width: 180 }} options={[{ value: 'HOURS', label: 'Hora(s) antes' }, { value: 'DAYS', label: 'Dia(s) antes' }]} />
         ) : (
           <span className="muted">Dia(s) antes</span>
         )}
@@ -453,7 +453,7 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
                   <Field label="Lista de tarefas" required error={err('taskListId')} htmlFor="af-list">
                     {newList === null ? (
                       <>
-                        <SearchableSelect id="af-list" {...register('taskListId')} invalid={!!err('taskListId')} options={(lists.data ?? []).map((l) => ({ value: l.id, label: l.name }))} />
+                        <Select id="af-list" {...register('taskListId')} invalid={!!err('taskListId')} options={(lists.data ?? []).map((l) => ({ value: l.id, label: l.name }))} />
                         <Button variant="link" size="inline" className={linkSmClass} onClick={() => setNewList('')}>
                           Criar nova lista
                         </Button>
@@ -487,7 +487,7 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
                 <FormRow>
                   {responsibleField}
                   <Field label="Prioridade" required htmlFor="af-prio">
-                    <SearchableSelect id="af-prio" {...register('priority')} options={PRIORITY_LEVELS.map((level) => ({ value: String(level), label: PRIORITY_LABEL[level] }))} />
+                    <Select id="af-prio" {...register('priority')} options={PRIORITY_LEVELS.map((level) => ({ value: String(level), label: PRIORITY_LABEL[level] }))} />
                   </Field>
                 </FormRow>
                 {participantsField}
@@ -549,7 +549,7 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
                 <FormRow>
                   {placeField}
                   <Field label="Modalidade" htmlFor="af-mod">
-                    <SearchableSelect id="af-mod" {...register('modality')} placeholder="Selecione" options={MODALITIES.map((m) => ({ value: m, label: MODALITY_LABEL[m] }))} />
+                    <Select placeholderOnly id="af-mod" {...register('modality')} placeholder="Selecione" options={MODALITIES.map((m) => ({ value: m, label: MODALITY_LABEL[m] }))} />
                   </Field>
                 </FormRow>
                 {alertField(['HOURS', 'DAYS'])}
@@ -620,7 +620,7 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
                 <FormRow>
                   {placeField}
                   <Field label="Modalidade" htmlFor="af-mod">
-                    <SearchableSelect id="af-mod" {...register('modality')} placeholder="Selecione" options={MODALITIES.map((m) => ({ value: m, label: MODALITY_LABEL[m] }))} />
+                    <Select placeholderOnly id="af-mod" {...register('modality')} placeholder="Selecione" options={MODALITIES.map((m) => ({ value: m, label: MODALITY_LABEL[m] }))} />
                   </Field>
                 </FormRow>
                 {matterField('Processo', true)}
@@ -711,7 +711,7 @@ function RecurrenceModal({ rule, until, onClose, onSave }: { rule: string; until
     >
       <FormStack>
         <Field label="Repete" htmlFor="rec-rule">
-          <SearchableSelect id="rec-rule" value={r} onChange={(e) => setR(e.target.value)} options={RECURRENCE_RULES.map((x) => ({ value: x, label: `Repetir ${RECURRENCE_LABEL[x].toLowerCase()}` }))} />
+          <Select id="rec-rule" value={r} onChange={(e) => setR(e.target.value)} options={RECURRENCE_RULES.map((x) => ({ value: x, label: `Repetir ${RECURRENCE_LABEL[x].toLowerCase()}` }))} />
         </Field>
         <Field label="Termina" error={error} hint="Sem data, as ocorrências são geradas para os próximos 90 dias continuamente.">
           <DateInput value={u} onChange={setU} aria-label="Data final da recorrência" />

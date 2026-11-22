@@ -1,6 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Card, ProgressBar, Skeleton } from '@orvya/ui';
-import { Badge } from '@orvya/ui/shadcn/badge';
+import { Badge, Card, ProgressBar, Skeleton } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useMonitorCredits } from './api';
 
@@ -18,7 +17,7 @@ export function CreditsPanel() {
         ) : (
           <div className="flex flex-col gap-3 text-sm">
             {/* Só o saldo é anunciado ao mudar; o restante do cartão é lido na navegação normal. */}
-            <Badge asChild className="max-w-full text-center whitespace-normal">
+            <Badge asChild wrap tone="info" className="text-center">
               <strong role="status">Você possui {credits.remaining.toLocaleString('pt-BR')} {credits.remaining === 1 ? 'vaga' : 'vagas'} de monitoramento</strong>
             </Badge>
             <ProgressBar

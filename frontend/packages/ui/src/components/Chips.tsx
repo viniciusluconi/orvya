@@ -1,5 +1,5 @@
 import { Tooltip } from './Tooltip';
-import type { CSSProperties, ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { XIcon } from '@orvya/ui/icons';
 import { Badge as ShadBadge } from '@orvya/ui/shadcn/badge';
 import { Button as ShadButton } from '@orvya/ui/shadcn/button';
@@ -69,22 +69,25 @@ export function Badge({
   tone = 'neutral',
   children,
   pill,
+  wrap,
+  asChild,
   className,
-  style,
-}: {
+  ...props
+}: Omit<ComponentProps<typeof ShadBadge>, 'variant'> & {
   tone?: BadgeTone;
-  children: ReactNode;
   pill?: boolean;
-  className?: string;
-  style?: CSSProperties;
+  /** Rótulo longo pode quebrar sem esticar a superfície. */
+  wrap?: boolean;
 }) {
   const config = tones[tone];
   return (
     <ShadBadge
+      {...props}
+      asChild={asChild}
       variant={config.variant}
       data-tone={tone}
-      className={cn(config.className, pill && 'tabular-nums', className)}
-      style={style}
+      className={cn(config.className, pill && 'tabular-nums', wrap && 'max-w-full whitespace-normal [overflow-wrap:anywhere]',
+        asChild && '[&:is(button,a)]:min-h-6 disabled:pointer-events-none disabled:opacity-50', className)}
     >
       {children}
     </ShadBadge>
@@ -145,17 +148,18 @@ export function EntityIcon({ children, size = 'md', active = true, className }: 
   );
 }
 
-export function Counter({ value, red, className }: { value: number; red?: boolean; className?: string }) {
+export function Counter({ value, tone = 'info', label, className }: { value: number; tone?: BadgeTone; label?: string; className?: string }) {
   return (
-    <ShadBadge
-      variant={red ? 'destructive' : 'default'}
+    <Badge
+      tone={tone}
       data-slot="counter"
-      aria-label={String(value)}
-      title={value > 99 ? String(value) : undefined}
+      role="img"
+      aria-label={label ?? String(value)}
+      title={value > 99 ? (label ?? String(value)) : undefined}
       className={cn('tabular-nums', className)}
     >
       {value > 99 ? '99+' : value}
-    </ShadBadge>
+    </Badge>
   );
 }
 

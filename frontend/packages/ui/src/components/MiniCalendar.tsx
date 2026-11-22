@@ -50,7 +50,7 @@ function DayButton({ children, className, ...props }: ComponentProps<typeof Cale
       aria-current={modifiers.today ? 'date' : undefined}
     >
       {children}
-      {count > 0 && <Counter value={count} red className={cn('pointer-events-none absolute -top-1 -right-1 z-10 h-3.5 min-w-3.5 px-0.5 py-0 leading-none text-[9px]!', modifiers.selected && 'bg-background')} />}
+      {count > 0 && <Counter value={count} tone="danger" className={cn('pointer-events-none absolute -top-1 -right-1 z-10 h-3.5 min-w-3.5 px-0.5 py-0 leading-none text-[9px]!', modifiers.selected && 'bg-background')} />}
     </CalendarDayButton>
   );
 }
@@ -63,7 +63,7 @@ function CaptionLabel({ children, ...props }: ComponentProps<'span'>) {
       {children}
       {showMonthCount && total > 0 && (
         <>
-          <Counter value={total} red />
+          <Counter value={total} tone="danger" />
           <span className="sr-only">{total === 1 ? 'compromisso' : 'compromissos'} no mês</span>
         </>
       )}

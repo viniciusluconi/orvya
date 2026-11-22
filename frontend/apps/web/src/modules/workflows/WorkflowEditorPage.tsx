@@ -1,6 +1,4 @@
-import { Tooltip } from '@orvya/ui';
-import { useDraftGuard, Banner } from '@orvya/ui';
-import { Badge } from '@orvya/ui/shadcn/badge';
+import { Badge, Banner, Tooltip, useDraftGuard } from '@orvya/ui';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useEffect, useState } from 'react';
@@ -257,7 +255,7 @@ function SortableStep({ st, index, date, error, responsibleName, onEdit, onRemov
           {ruleText(st)} · {st.priority ? `Prioridade ${PRIORITY_LABEL[st.priority].toLowerCase()}` : PRIORITY_LABEL[0]} · {st.responsibleMode === 'SPECIFIC_USER' ? responsibleName ?? 'Pessoa específica' : WORKFLOW_RESPONSIBLE_LABEL[st.responsibleMode]}
         </span>
       </div>
-      {date && <Tooltip content="Data simulada"><Badge className="tabular-nums">{date.split('-').reverse().join('/')}</Badge></Tooltip>}
+      {date && <Tooltip content="Data simulada"><Badge tone="info" className="tabular-nums">{date.split('-').reverse().join('/')}</Badge></Tooltip>}
       <div className="list-actions">
         <IconButton label="Editar atividade" variant="ghost" onClick={onEdit} size="icon-sm">
           <Icon name="edit" />

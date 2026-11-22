@@ -253,11 +253,15 @@ export interface Option<V extends string = string> {
   disabled?: boolean;
 }
 
-/** Seletor com dropdown padronizado; preserva register, reset, validação e foco do formulário. */
-export const Select = forwardRef<
-  HTMLSelectElement,
-  SelectHTMLAttributes<HTMLSelectElement> & Common & { options: Option[]; placeholder?: string }
->(function Select({ invalid, className, style, options, placeholder, title, size: _size, ...rest }, ref) {
+export type SelectProps = SelectHTMLAttributes<HTMLSelectElement> & Common & Pick<ComponentProps<typeof NativeSelect>, 'onCreate' | 'createLabel' | 'leadingIcon'> & {
+  options: Option[];
+  placeholder?: string;
+  /** Instrução quando não há valor, não uma opção que permite limpar a seleção. */
+  placeholderOnly?: boolean;
+};
+
+/** Seletor pesquisável único, com cadastro opcional. O próprio controle visível recebe register, reset e foco de erro. */
+export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select({ invalid, className, style, options, placeholder, placeholderOnly, title, size: _size, ...rest }, ref) {
   const aria = useFieldControl({ invalid, ...rest });
   const choices = placeholder === undefined
     ? options
@@ -266,7 +270,7 @@ export const Select = forwardRef<
     <div data-slot="select" className="w-full min-w-0 *:data-[slot=native-select-wrapper]:w-full" style={style}>
       <Tooltip content={title}><NativeSelect {...rest} {...aria} ref={ref} className={className}>
         {choices.map((option) => (
-          <NativeSelectOption key={option.value} value={option.value} disabled={option.disabled}>
+          <NativeSelectOption key={option.value} value={option.value} disabled={option.disabled} hidden={placeholderOnly && placeholder !== undefined && option.value === ''}>
             {option.label}
           </NativeSelectOption>
         ))}
@@ -294,24 +298,19 @@ export const Checkbox = forwardRef<
   );
 });
 
-/** Rádio isolado em matrizes: a seleção de cada grupo é controlada pela tela. */
-export function Radio({ label, checked, onCheckedChange, name, value = 'selected', ...props }: Omit<ComponentProps<typeof RadioGroupItem>, 'value' | 'onChange'> & {
+/** Em células distintas de uma matriz não há raiz visual comum. O `name` nativo forma um só grupo,
+ * com uma parada de Tab e navegação pelas setas, sem inventar um radiogroup de uma opção por célula. */
+export function Radio({ label, onCheckedChange, name, value = 'selected', className, ...props }: Omit<ComponentProps<'input'>, 'type' | 'onChange' | 'name' | 'value'> & {
   label?: ReactNode;
-  checked?: boolean;
   onCheckedChange?: () => void;
-  name?: string;
+  name: string;
   value?: string;
 }) {
   const autoId = useId();
   const id = props.id ?? autoId;
-  return (
-    <RadioGroupRoot name={name} value={checked ? value : ''} onValueChange={onCheckedChange}>
-      <div className="flex items-center gap-2">
-        <RadioGroupItem {...props} id={id} value={value} />
-        {label && <Label htmlFor={id}>{label}</Label>}
-      </div>
-    </RadioGroupRoot>
-  );
+  const input = <input {...props} id={id} type="radio" name={name} value={value}
+    onChange={() => onCheckedChange?.()} className={cn('size-4 shrink-0 accent-primary-action', className)} />;
+  return label ? <Label htmlFor={id} className="flex items-center gap-2 font-normal">{input}{label}</Label> : input;
 }
 
 export function RadioGroup<V extends string>({
@@ -320,13 +319,16 @@ export function RadioGroup<V extends string>({
   onChange,
   options,
   vertical,
+  variant = 'plain',
   disabled,
   ariaLabel,
 }: {
   name?: string;
   value: V | null | undefined;
   onChange: (v: V) => void;
-  options: Option<V>[];
+  options: readonly (Option<V> & { icon?: ReactNode; description?: string })[];
+  /** Opções com mais contexto (ex.: forma de pagamento), empilhadas no celular. */
+  variant?: 'plain' | 'cards';
   vertical?: boolean;
   disabled?: boolean;
   /** Nome do grupo quando não há `Field` ao redor: sem ele, várias listas de opções iguais soam idênticas. */
@@ -340,8 +342,10 @@ export function RadioGroup<V extends string>({
       value={value ?? ''}
       onValueChange={(next) => onChange(next as V)}
       disabled={disabled}
-      className={cn('flex flex-wrap', vertical ? 'flex-col gap-3' : 'gap-x-6 gap-y-3')}
-      data-layout={vertical ? 'vertical' : 'inline'}
+      className={variant === 'cards'
+        ? cn('grid min-w-0 gap-3', !vertical && (options.length === 2 ? 'sm:grid-cols-2' : options.length > 2 && 'sm:grid-cols-3'))
+        : cn('flex flex-wrap', vertical ? 'flex-col gap-3' : 'gap-x-6 gap-y-3')}
+      data-layout={variant === 'cards' ? 'cards' : vertical ? 'vertical' : 'inline'}
       aria-label={ariaLabel}
       {...aria}
     >
@@ -349,12 +353,23 @@ export function RadioGroup<V extends string>({
         const id = `${auto}-${index}`;
         const off = disabled || o.disabled;
         return (
-          <div key={o.value} className={cn('flex items-center gap-2', off && 'opacity-50')}>
-            <RadioGroupItem id={id} value={o.value} disabled={o.disabled} aria-labelledby={`${id}-label`} />
-            <Label id={`${id}-label`} htmlFor={id} className={cn('font-normal', off ? 'cursor-not-allowed' : 'cursor-pointer')}>
-              {o.label}
-            </Label>
-          </div>
+          <Label key={o.value} htmlFor={id} className={cn(
+            'flex min-w-0 gap-2 font-normal', off ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
+            variant === 'cards' && [
+              'items-start gap-3 rounded-lg border bg-card p-3.5 has-focus-visible:ring-2 has-focus-visible:ring-ring',
+              o.value === value ? 'border-primary-action bg-primary-soft' : !off && 'hover:bg-muted',
+            ],
+          )}>
+            <RadioGroupItem id={id} value={o.value} disabled={o.disabled} className={variant === 'cards' ? 'mt-0.5' : undefined}
+              aria-labelledby={`${id}-label`} aria-describedby={o.description ? `${id}-hint` : undefined} />
+            <span className="min-w-0">
+              <span id={`${id}-label`} className={cn('flex items-start gap-2', variant === 'cards' && 'font-medium')}>
+                {o.icon && <span aria-hidden className="inline-flex shrink-0 items-center">{o.icon}</span>}
+                {o.label}
+              </span>
+              {o.description && <span id={`${id}-hint`} className="mt-1 block text-xs leading-snug text-muted-foreground">{o.description}</span>}
+            </span>
+          </Label>
         );
       })}
     </RadioGroupRoot>

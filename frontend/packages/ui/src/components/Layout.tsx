@@ -2,13 +2,12 @@ import { NavigationMenu, NavigationMenuItem, NavigationMenuLink, NavigationMenuL
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@orvya/ui/shadcn/collapsible';
 import { ChevronDownIcon } from '@orvya/ui/icons';
 import { Children, Fragment, isValidElement, useId, useLayoutEffect, useRef, useState, type HTMLAttributes, type ReactNode } from 'react';
-import { StatusDot, type StatusTone } from './Chips';
+import { Badge, StatusDot, type StatusTone } from './Chips';
 import { IconButton } from './Button';
 import { RouteLink } from './RouteLink';
 import { ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon, CircleCheckIcon, InfoIcon, RefreshCwIcon, TriangleAlertIcon } from '@orvya/ui/icons';
 import { cn } from '@orvya/ui/lib/utils';
 import { Alert, AlertDescription, AlertTitle } from '@orvya/ui/shadcn/alert';
-import { Badge } from '@orvya/ui/shadcn/badge';
 import { Button } from '@orvya/ui/shadcn/button';
 import { Card as CardRoot, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@orvya/ui/shadcn/card';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@orvya/ui/shadcn/empty';
@@ -46,7 +45,7 @@ export function TabContent<K extends string>({ item, sidebar = false }: { item: 
     <>
       {item.icon && <span aria-hidden className={cn('flex shrink-0', sidebar ? '[&_:is(svg,[data-symbol])]:size-5' : '[&_:is(svg,[data-symbol])]:size-4.5')}>{item.icon}</span>}
       {sidebar ? <span className="min-w-0 flex-1 truncate">{item.label}</span> : item.label}
-      {item.count !== undefined && <Badge variant="secondary" data-slot="tab-count" aria-hidden className="tabular-nums">{item.count.toLocaleString('pt-BR')}</Badge>}
+      {item.count !== undefined && <Badge data-slot="tab-count" aria-hidden className="tabular-nums">{item.count.toLocaleString('pt-BR')}</Badge>}
       {item.status && <StatusDot tone={item.status.tone} label={item.status.label} />}
       {item.badge}
     </>
@@ -345,7 +344,7 @@ export function EmptyState({
         </EmptyMedia>}
         {level === 1 ? (
           <EmptyTitle>
-            <h1 data-slot="empty-heading" className="m-0 font-heading text-lg font-normal outline-none">{title}</h1>
+            <PageTitle data-slot="empty-heading" className="text-lg outline-none">{title}</PageTitle>
           </EmptyTitle>
         ) : (
           <EmptyTitle role="heading" aria-level={2}>
@@ -425,6 +424,12 @@ export function Banner({
   );
 }
 
+/** Título do PageHeader; nas etapas de acesso, `display` usa o degrau maior sem criar outra barra de ações. */
+export function PageTitle({ display, className, ...props }: HTMLAttributes<HTMLHeadingElement> & { display?: boolean }) {
+  return <h1 data-slot="page-header-title" {...props} className={cn('m-0 font-heading font-normal text-foreground [overflow-wrap:anywhere]',
+    display ? 'text-2xl tracking-tight text-balance sm:text-3xl' : 'text-xl leading-7', className)} />;
+}
+
 /**
  * Cabeçalho único das páginas (aplicativo, Super Admin e portal): título `h1` em font-heading, subtítulo, ações à direita e,
  * acima, o link de volta (`BackLink`). `summary` ou `media` usa a superfície de resumo das páginas de detalhe,
@@ -451,11 +456,7 @@ export function PageHeader({
   alert?: ReactNode;
   className?: string;
 }) {
-  const heading = (
-    <h1 data-slot="page-header-title" className="m-0 font-heading text-xl font-normal leading-7 text-foreground [overflow-wrap:anywhere]">
-      {title}
-    </h1>
-  );
+  const heading = <PageTitle>{title}</PageTitle>;
   const actionBar = (className?: string) => actions && <div className={cn('ml-auto flex max-w-full flex-wrap items-center justify-end gap-2 [&>.row]:contents icon-actions', className)}>{actions}</div>;
   if (summary || media) {
     return (
@@ -653,12 +654,12 @@ function ProgressBarTrack({ percent, label, tone, className, valueText }: { perc
   );
 }
 
-/** Carregamento de uma área inteira; o rótulo segue a grafia dos avisos de andamento ("Carregando…", com reticências). */
-export function Spinner({ label = 'Carregando…', className }: { label?: string; className?: string }) {
+/** Carregamento de uma área ou, em `compact`, de uma linha (ex.: enquanto o botão de acesso carrega). */
+export function Spinner({ label = 'Carregando…', compact, className }: { label?: string; compact?: boolean; className?: string }) {
   return (
-    <div data-slot="loading" role="status" className={cn('flex w-full flex-col items-center justify-center gap-3 p-9 text-sm text-muted-foreground', className)}>
-      {/* O rótulo visível nomeia o status; o ícone é só decorativo. */}
-      <SpinnerIcon role={undefined} aria-label={undefined} aria-hidden className="size-10 shrink-0 text-primary-text" />
+    <div data-slot="loading" role="status" className={cn('flex w-full items-center justify-center text-sm text-muted-foreground', compact ? 'min-h-(--control-h-md) gap-2' : 'flex-col gap-3 p-9', className)}>
+      {/* O rótulo visível anuncia o andamento; o ícone é só decorativo. */}
+      <SpinnerIcon role={undefined} aria-label={undefined} aria-hidden className={cn('shrink-0 text-primary-text', compact ? 'size-(--icon-sm)' : 'size-(--icon-2xl)')} />
       {label}
     </div>
   );

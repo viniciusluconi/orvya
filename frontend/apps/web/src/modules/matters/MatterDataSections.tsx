@@ -9,7 +9,6 @@ import { MatterField, SectionAction, type EditMatterGroup } from './MatterDataCa
 import { instanceLabel, type MatterDetail, type MatterParty, type Overview } from './types';
 import { docLabel, type ContactDocuments } from '../contacts/types';
 import { fieldGrid } from './styles';
-import { partyChipClass } from './components';
 
 export function MatterRelationships({
   data,
@@ -192,12 +191,11 @@ export function MatterPartiesCard({ matter: m, onEdit }: { matter: MatterDetail;
                       return (
                         <li key={p.id} className="min-w-0">
                           <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                            <Link
-                              to={`/app/contacts/${p.contactId}`}
-                              className={partyChipClass(pole ?? 'OTHER', true)}
-                            >
-                              {p.contactName}
-                            </Link>
+                            {pole ? (
+                              <Link to={`/app/contacts/${p.contactId}`} className="inline-link max-w-full [overflow-wrap:anywhere]">{p.contactName}</Link>
+                            ) : (
+                              <Badge asChild wrap><Link to={`/app/contacts/${p.contactId}`}>{p.contactName}</Link></Badge>
+                            )}
                             {p.isMainClient ? (
                               <Badge tone="primary">Cliente principal</Badge>
                             ) : (

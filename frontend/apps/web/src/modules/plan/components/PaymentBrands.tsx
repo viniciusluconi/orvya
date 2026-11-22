@@ -13,19 +13,19 @@ import { CARD_BRAND_LABEL, CARD_BRANDS, type CardBrand } from '../card';
  * botão do Google: são marcas registradas e não seguem o tema. Nenhuma tela do Orvya deve reutilizá-las.
  */
 const BRAND_COLOR = {
-  pix: '#32BCAD', // lint-allow-hex: verde oficial do Pix (Banco Central do Brasil).
-  visa: '#1434CB', // lint-allow-hex: azul da marca Visa.
-  mastercardRed: '#EB001B', // lint-allow-hex: círculo vermelho da Mastercard.
-  mastercardYellow: '#F79E1B', // lint-allow-hex: círculo amarelo da Mastercard.
-  mastercardOverlap: '#FF5F00', // lint-allow-hex: interseção dos círculos da Mastercard.
-  eloYellow: '#FFCB05', // lint-allow-hex: arco amarelo da Elo.
-  eloRed: '#EF4123', // lint-allow-hex: arco vermelho da Elo.
-  eloBlue: '#00A4E0', // lint-allow-hex: arco azul da Elo.
-  eloText: '#111111', // lint-allow-hex: texto da marca Elo.
-  amex: '#1F72CD', // lint-allow-hex: azul da American Express.
-  hipercard: '#B3131B', // lint-allow-hex: vermelho da Hipercard.
-  diners: '#0079BE', // lint-allow-hex: azul da Diners Club.
-  inverse: '#FFFFFF', // lint-allow-hex: branco dos logotipos sobre a cor da marca (não muda com o tema).
+  pix: 'var(--identity-partner-pix)',
+  visa: 'var(--identity-partner-visa)',
+  mastercardRed: 'var(--identity-partner-mastercard-red)',
+  mastercardYellow: 'var(--identity-partner-mastercard-yellow)',
+  mastercardOverlap: 'var(--identity-partner-mastercard-overlap)',
+  eloYellow: 'var(--identity-partner-elo-yellow)',
+  eloRed: 'var(--identity-partner-elo-red)',
+  eloBlue: 'var(--identity-partner-elo-blue)',
+  eloText: 'var(--identity-partner-elo-text)',
+  amex: 'var(--identity-partner-amex)',
+  hipercard: 'var(--identity-partner-hipercard)',
+  diners: 'var(--identity-partner-diners)',
+  inverse: 'var(--identity-primary-foreground)',
 } as const;
 
 type GlyphProps = Omit<SVGProps<SVGSVGElement>, 'children'>;

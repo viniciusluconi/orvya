@@ -12,10 +12,10 @@ conjunto de tokens e componentes, aplicando a [identidade visual v1.0](../../ide
   `lint-hex.mjs` (verificação `frontend-lint`) recusa cor solta fora da paleta.
 - **Componentes de uso geral** (`frontend/packages/ui/src`, exportados por `index.ts`), sobre as primitivas shadcn de
   `src/shadcn`: `Button`/`IconButton`; `CopyButton` e `copyText` (cópia para a área de transferência); campos (`Field`, `TextInput`, `Select`, `Textarea`, `Checkbox` único,
-  `RadioGroup`, `Switch`, `Segmented`, `PasswordInput`, `ColorInput`, `MaskedInput`/`MoneyInput`, `DateInput`,
-  `TimeInput`, `Autocomplete`, `SearchableSelect`, `MentionInput`, `RichTextEditor`, `FileDrop`); busca e filtros
+  `RadioGroup` simples ou em cartões, `Radio` nativo entre células de uma matriz, `Switch`, `Segmented`, `PasswordInput`, `CodeInput`, `ColorInput`, `MaskedInput`/`MoneyInput`, `DateInput`,
+  `TimeInput`, `Autocomplete`, `MentionInput`, `RichTextEditor`, `FileDrop`); busca e filtros
   (`SearchBox`, `SearchField`, `FilterButton`/`FilterPanel`/`FilterTrigger`/`FilterChips`, `MultiSelectFilter`);
-  listagens (`Table`, `TableSurface`, `RowMenu`, `BulkBar`, `Pagination`, `COLUMN_WIDTH`); estrutura (`PageHeader`,
+  listagens (`Table`, `TableSurface`, `RowMenu`, `BulkBar`, `Pagination`, `COLUMN_WIDTH`); estrutura (`PageHeader` e seu `PageTitle`,
   `BackLink`, `Card`, `Kpi`/`KpiRow`, `Tabs`/`TabPanel`, `SecondarySidebar`, `FormSection`, `Disclosure`,
   `DescriptionList`, `Toolbar`, `PeriodNav`, `CodeBlock`); estados (`Spinner`, `Skeleton`, `EmptyState`, `ErrorState`,
   `Banner`, `ProgressBar`); selos (`Badge`, `Chip`, `StatusDot`, `Counter`, `Avatar`, `EntityIcon`); sobreposições
@@ -35,7 +35,7 @@ conjunto de tokens e componentes, aplicando a [identidade visual v1.0](../../ide
 
 - Galeria: `/dev/styleguide` (`frontend/apps/web/src/pages/StyleguidePage.tsx`), com todos os componentes que ficaram.
 - Telas: `frontend/apps/web/src/modules/*` (aplicativo), `modules/superadmin/*` (painel), `modules/portal/*` (portal) e
-  `frontend/apps/web/src/pages/*` e `site/*` (telas públicas e site).
+  `frontend/apps/web/src/pages/public/*` (login, cadastro, convite, recuperação, celular e instalação). O site e a central de ajuda são externos.
 - Testes dos componentes compartilhados: `components/designSystem.test.tsx`, `components/designSystem.states.test.tsx`,
   `components/copyButton.test.tsx`, `components/ui.test.tsx`, `components/ui.audit.test.tsx`, `components/formModal.test.tsx`, `components/feedback.test.tsx`,
   `components/drawerSlide.test.tsx`, `components/Select.test.tsx`, `components/moneyInput.test.tsx`,
@@ -50,14 +50,15 @@ conjunto de tokens e componentes, aplicando a [identidade visual v1.0](../../ide
   painel. Nenhum módulo recria botão, campo, máscara, data, busca, filtro, tabela, paginação, selo, cartão, modal,
   gaveta, abas, cabeçalho ou estados de carregamento, vazio e erro. Primitivas shadcn (`@orvya/ui/shadcn/*`) só em
   widgets próprios (grade da agenda, quadro do CRM, matrizes, linha do tempo dos andamentos, gráficos).
-- Identidade v1.0: botões e campos de 36 px com raio de 6 px; superfícies com 10 px (`rounded-lg`); badges com fundo
+- Identidade v1.0 vigente: botões e campos compactos de 38 px (`--control-h-md`) com raio de 6 px; superfícies com 10 px (`rounded-lg`); badges com fundo
   transparente, contorno de 1 px no tom do texto, cantos de 4 px e texto de 9 px em caixa alta; Material Symbols Rounded
   pela escala `--icon-*` (16 px junto de texto pequeno, 18 px nos
   botões com texto, 20 px nos botões só de ícone); cabeçalhos de tabela em 13 px semibold sem caixa alta; Roboto em
   tudo (corpo, códigos e títulos). Títulos usam peso 400.
-- Busca: `SearchBox` de 300 px fixos, sem fundo, só a borda `--search-border`, sempre `type="search"` (papel
-  `searchbox`); só a pesquisa do cabeçalho expande. Filtros da página num só botão (`FilterButton`/`FilterPanel`), com
+- Busca: `SearchBox` de 240 px nas páginas (limitado à largura disponível), sem fundo, com borda `--search-border` e papel `searchbox`. No cabeçalho o mesmo campo é uma `combobox`: no desktop cresce de 280 para até 480 px no hover e mantém a largura com foco; no celular abre em `Modal`. Nenhuma busca de página expande no hover. Filtros da página num só botão (`FilterButton`/`FilterPanel`), com
   as etiquetas removíveis (`FilterChips`/`Chip filter`) abaixo.
+- Formulários: `Select` busca em opções locais e pode oferecer cadastro (`onCreate`) ou um ícone decorativo (`leadingIcon`); `Autocomplete` consulta registros remotos. A busca **dentro da lista de opções** é comum aos dois e não substitui a busca de página. Valores em reais usam `MoneyInput`; CPF, CNPJ, CEP e telefone usam `MaskedInput`. Use `phoneWithDdi` apenas nos campos que já aceitam número internacional.
+- Listagens no celular: a ordenação fica no seletor **Ordenar por**, sem um segundo botão de ordenação fora da tela. Quando há seleção em lote, **Selecionar todos desta página** fica visível e seleciona ou desmarca só a página atual.
 - Estados: carregamento com `Spinner` ("Carregando…") ou `Skeleton`; vazio com `EmptyState` (compacto em abas, cartões
   e listas; filtrado com "Verifique os filtros selecionados."); falha de carregamento com `ErrorState`/`ErrorCard`
   (título, motivo, referência para o suporte e "Tentar novamente"), nunca um vazio nem um texto solto.
@@ -77,6 +78,40 @@ conjunto de tokens e componentes, aplicando a [identidade visual v1.0](../../ide
   um `<button>` solto nem a primitiva shadcn com classes próprias.
 
 ## Integridade
+
+### Revisão de 22/11/2026 06:07 (horário de Brasília)
+
+**Status: íntegro.** Concluída a revisão iniciada às 04:15. Foram conferidos tokens e temas, `packages/ui` e seus usos no aplicativo, no Super Admin, no portal e nas telas públicas. Os cabeçalhos, cartões, filtros, abas, tabelas, modais e gavetas continuam compartilhados; o kit do painel fornece dados, permissões e composições do domínio, não um segundo catálogo visual. Sem alteração de backend, contrato de API ou regra de negócio.
+
+| Achado | Correção e cobertura |
+| --- | --- |
+| Havia dois controles para pesquisar opções locais e um seletor com ícone próprio no editor de destinatários. | `Select` usa um único campo de formulário para valor, rótulo, foco e envio. A mesma lista oferece busca, ícone opcional e cadastro quando permitido; `Autocomplete` reutiliza o campo de pesquisa da lista, mas conserva a consulta remota. Atividades e destinatários usam `Select`. `SearchableSelect` ficou apenas como nome de compatibilidade do catálogo externo, sem implementação própria. Os testes cobrem teclado, opções desabilitadas, Escape dentro de filtros, valor enviado e criação assíncrona sem pedido duplicado. |
+| O campo de telefone de um novo contato não deixava começar pelo `+`, e os destinatários tinham entradas locais sem a máscara comum. | A variante `phoneWithDdi` de `MaskedInput` formata o número nacional e conserva o prefixo internacional e seus dígitos enquanto a pessoa digita. Campos exclusivamente nacionais continuam com `phone`. Cobertura em `moneyInput.test.tsx` e no fluxo de nova conversa. |
+| Uma falha ao consultar a agenda do atendimento parecia lista vazia, e alguns erros de preenchimento não eram mostrados. | Agenda e conversas distinguem carregamento, vazio e `ErrorCard` com nova tentativa. O formulário usa os erros de campo e o aviso do padrão do aplicativo; as buscas respeitam os 240 px. `SupportPage.test.tsx` cobre a falha, a recuperação e a indicação do campo inválido. Ver [Atendimento](../atendimento-whatsapp.md). |
+| Na tabela em cartões, a tecla Tab ainda alcançava controles de um cabeçalho recortado. | Em `Table`, a seleção de página tem rótulo visível no celular e só o seletor **Ordenar por** oferece ordenação nesse tamanho. No desktop permanecem os botões das colunas. O teste de seleção verifica que marcar a página não perde itens escolhidos em outras páginas. A galeria demonstra uma tabela ordenável; o cenário Playwright de listagens inclui o percurso por teclado em 390 px. |
+
+As correções da etapa anterior (busca global e de página, filtros e gaveta do mural público, rádios, contadores, selos, títulos e foco) estão detalhadas na entrada das 04:15. A galeria `/dev/styleguide` também mostra o seletor com cadastro e a máscara com DDI. Para a divergência entre o enunciado e o [guia vigente](../../identidade-visual/README.md), foram mantidos os valores do guia e dos testes: controles de 38 px com raio de 6 px, superfícies de 10 px, selos contornados de 4 px e Material Symbols **Rounded**.
+
+**Verificações:** passaram `backend-style`, `backend-static`, `backend-tests` (1.508 testes, com PostgreSQL/RLS, Redis e MinIO de teste), `frontend-types`, `frontend-lint` (inclui tokens), `frontend-tests` (895 testes do aplicativo), `frontend-build`, `services-tests` e `e2e-types`. As falhas de backend da etapa anterior não se reproduziram. A verificação de Playwright foi de tipos, não uma execução no navegador; a revisão de acessibilidade se baseou no código e nos testes de interação, sem certificação visual AA tela a tela.
+
+### Revisão de 22/11/2026 04:15 (horário de Brasília)
+
+**Escopo:** aplicativo, Super Admin, portal e acesso público. Conferidos o catálogo de tokens, os papéis claro/escuro, os exports de `@orvya/ui`, os shells, as listagens, os formulários, a galeria e o kit do painel. As cópias antigas de cabeçalho, cartão, vazio, selo de situação, busca, filtro, modal, gaveta, tabela e abas citadas no catálogo não reapareceram. `StatusBadge` continua sendo a tradução de situações do domínio para `Badge`; `adminListing` fornece dados e ações para a `Table` e a `Pagination`, não outra tabela.
+
+**Critério visual:** o guia v1.0 vigente e o teste de dimensões especificam 38 px nos controles compactos, raio de 6 px, superfícies de 10 px, selos de contorno com raio de 4 px e Material Symbols **Rounded** na escala por papel (não 36 px, selos em pílula e Sharp). Preservados esses contratos, a Roboto 400 nos títulos e a exceção editorial de fonte no mural de notícias. A largura de 240 px das buscas de página é independente da altura dos controles.
+
+| Achado | Correção e efeito para quem usa |
+| --- | --- |
+| Busca com dimensões divergentes e dois diálogos de pesquisa no celular | `HeaderSearch` compõe o mesmo `SearchBox` das páginas. Só a busca global expande e permanece aberta com foco; a largura das páginas não muda no hover. Os dois shells abrem um `Modal` com as sugestões dentro da superfície rolável e fecham ao navegar. Escape dispensa as sugestões sem apagar a pesquisa; limpar devolve o foco ao campo. |
+| Categorias no painel e meios de pagamento montados com rádios locais | `RadioGroup variant="cards"` mantém nome, descrição, indisponibilidade e seleção por setas. Na matriz de mesclagem de contatos, `Radio` usa o grupo nativo por `name` entre as células: uma escolha por linha, com nome que contém o texto visível. A comparação e os dados enviados na mesclagem não mudaram. |
+| Selos, links de metadados e contadores recriados | `Badge asChild`/`wrap` admite o próprio botão, link ou status, sem controle aninhado. Saíram `MetaBadge`, `partyChipClass` e usos locais da primitiva de badge. `Counter` usa o tom de `Badge`, mantém a quantidade completa acessível acima de 99 e é o mesmo nos shells, abas de alertas, calendário e conversas. O botão de reagendar inclui a data visível no nome. |
+| Mural público com filtro, busca expansível, gavetas e estados próprios | `FilterButton`, `SearchBox`, `Chip`, `Modal placement="drawer"`, `EmptyState`, `Spinner` e `ErrorState` substituem as implementações locais. Preservados a busca de categoria sem acento, os limites de 15/3 publicações, a leitura pelo histórico e o formulário em andamento. O leitor devolve o foco à notícia de origem. Ver também [Acesso](../acesso.md). |
+| Títulos, controles e tokens repetidos | `PageHeader` e os títulos avulsos de acesso, área de trabalho e retorno da conexão usam `PageTitle`; saíram as duas classes de título de acesso. Controles dos shells usam `Button`/`IconButton`. Raios de selo, controle e superfície vêm de `identity`; alturas e ícones das primitivas compactas usam a escala comum. O CSS de tema deixou de redefinir preto/branco literais; cores oficiais das bandeiras de pagamento, Pix e botão do Google ficam nos tokens do parceiro. O acesso usa o tema escuro do Orvya sem clonar uma paleta parcial e conserva os campos claros. |
+| Indicação de foco ou de falha insuficiente | Campo inválido mantém o erro e recebe contorno adicional ao navegar por teclado. Um botão desabilitado com motivo continua focável, mas as setas não abrem seu menu. O login com Google anuncia o carregamento compacto e, em caso de falha, deixa de indicar `aria-busy` e oferece **Tentar novamente**. A área pública ganhou **Pular para o conteúdo**. |
+
+**Cobertura:** `designSystem.test.tsx`, `designSystem.states.test.tsx`, `HeaderSearch.test.tsx`, `buttonReason.test.tsx`, `GoogleIdentityButton.test.tsx`, `LoginPage.test.tsx` e `tokens/resolve.test.mjs`. A galeria `/dev/styleguide` mostra a busca fixa, os filtros, os rádios em cartões, o selo interativo, os contadores e o carregamento compacto. Os cenários Playwright de contrato visual, edição de atividade e mesclagem foram atualizados; nesta revisão a verificação disponível para eles é **de tipos**, não uma execução nos navegadores nem uma certificação AA tela por tela.
+
+**Verificações:** `frontend-types`, `frontend-lint` (tokens inclusive), `frontend-tests` (890 testes do aplicativo), `frontend-build`, `e2e-types`, `services-tests` e `backend-style` passaram nas execuções individuais. O lint detectou um grupo aninhado de cores dos parceiros incompatível com a estrutura de `identity.css`; o catálogo foi corrigido sem mudar o gerador nem o lint. `backend-static` apontou acesso à propriedade protegida `Model::$changes` em `ReleaseNews.php:30`; `backend-tests` (PostgreSQL com RLS, Redis e MinIO) apontou 11 casos de `ParidadeContratosTest` em que a fixture original materializa `serviceType: null` e o schema de faturamento atual omite a chave ausente. As duas falhas se reproduziram fora das alterações da interface. **Status:** interface revisada; aceitação da integridade do conjunto depende da validação final unificada.
 
 ### Revisão de 21/11/2026 12:49 (horário de Brasília)
 

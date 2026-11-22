@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import type { WorkspaceCalendar, WorkspaceSummary } from '@orvya/shared';
-import { Icon, IconButton, MiniCalendar, Panel, Skeleton } from '@orvya/ui';
+import { Icon, IconButton, MiniCalendar, PageTitle, Panel, Skeleton } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api } from '@/lib/api';
 import { addDaysIso, todayIso } from '@/lib/format';
@@ -94,7 +94,7 @@ export function WorkspaceOverview({ children }: { children?: ReactNode }) {
     // A saudação e a lista de atividades ocupam linhas inteiras; os cards e o calendário ficam lado a lado.
     <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-6 gap-y-4 min-[901px]:grid-cols-[minmax(0,1fr)_280px] min-[901px]:grid-rows-[auto_auto_1fr]">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 min-[901px]:col-span-2">
-        <h1 className="m-0 font-heading text-xl font-normal text-foreground">{greeting()}, <span className="text-primary-text">{firstName}</span></h1>
+        <PageTitle>{greeting()}, <span className="text-primary-text">{firstName}</span></PageTitle>
         {/* Aviso do primeiro acesso (WhatsApp do Orvya): na mesma célula da saudação, em linha própria. */}
         <WhatsAppOptInBanner className="basis-full" />
       </div>

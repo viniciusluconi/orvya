@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { activityTitleItemSchema, type ActivityTitleItem, type ActivityTitleType } from '@orvya/shared';
-import { SearchableSelect, useToast } from '@orvya/ui';
+import { Select, useToast } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { TitleItemModal } from './TitleItemModal';
@@ -54,7 +54,7 @@ export function ActivityTitleSelect({ type, value, onChange, onPendingChange, in
   };
   return (
     <>
-      <SearchableSelect id="af-title" value={value || (legacyTitle ? '__legacy__' : '')} invalid={invalid} disabled={items.isLoading}
+      <Select placeholderOnly id="af-title" value={value || (legacyTitle ? '__legacy__' : '')} invalid={invalid} disabled={items.isLoading}
         placeholder={items.isLoading ? 'Carregando títulos…' : 'Selecione um título'}
         onCreate={items.isError ? undefined : create}
         onChange={(e) => {

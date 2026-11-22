@@ -18,6 +18,7 @@ export async function registerTitle(page: Page, select: Locator, title: string) 
   await modal.getByRole('textbox', { name: 'Título', exact: true }).fill(title);
   await modal.getByRole('button', { name: 'Salvar' }).click();
   await expect(modal).toHaveCount(0);
-  await expect(select).toHaveValue(title);
-  return select.locator('xpath=ancestor::*[@data-slot="searchable-select"]').locator('select').inputValue();
+  await expect(select.locator('option:checked')).toHaveText(title);
+  await expect(select).not.toHaveValue('');
+  return select.inputValue();
 }

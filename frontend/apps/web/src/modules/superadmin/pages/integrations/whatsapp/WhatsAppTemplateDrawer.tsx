@@ -1,7 +1,5 @@
 import { useRef, useState } from 'react';
-import { Banner, Button, Field, FormModal, FormRow, Icon, IconButton, Select, Switch, TextInput, Textarea, useToast } from '@orvya/ui';
-import { cn } from '@orvya/ui/lib/utils';
-import { Badge } from '@orvya/ui/shadcn/badge';
+import { Badge, Banner, Button, Field, FormModal, FormRow, Icon, IconButton, RadioGroup, Select, Switch, TextInput, Textarea, useToast } from '@orvya/ui';
 import { ApiError, api, errorMessage } from '@/lib/api';
 import { WaPreview } from '../../support/wa';
 import type { TemplatePreview } from '../../support/types';
@@ -147,26 +145,10 @@ export function WhatsAppTemplateDrawer({ mode, source, catalog, onClose, onSaved
         {metaError && <Banner tone="danger" title="A Meta recusou o modelo">{metaError}</Banner>}
         {editing && <Banner tone="info">A edição volta para a análise da Meta. Modelos aprovados podem ser editados 1 vez por dia (10 vezes em 30 dias); o nome, o idioma e a categoria não mudam.</Banner>}
 
-        <fieldset className="m-0 border-0 p-0">
-          <legend className="mb-2 text-sm font-normal">Categoria</legend>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Categoria">
-            {CATEGORIES.map((c) => (
-              <button
-                key={c.value}
-                type="button"
-                role="radio"
-                aria-checked={form.category === c.value}
-                disabled={editing}
-                onClick={() => set({ category: c.value })}
-                className={cn('flex items-start gap-3 rounded-md border p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60', form.category === c.value ? 'border-primary bg-primary-soft' : 'border-border hover:border-input')}
-              >
-                <Icon name={c.icon} size="md" className="shrink-0 text-primary-text" aria-hidden />
-                <span><span className="block text-sm font-medium">{c.label}</span><span className="block text-xs text-muted-foreground">{c.description}</span></span>
-              </button>
-            ))}
-          </div>
-          {errors.category && <p className="m-0 mt-1 text-xs text-destructive">{errors.category}</p>}
-        </fieldset>
+        <Field label="Categoria" error={errors.category}>
+          <RadioGroup variant="cards" value={form.category} disabled={editing} onChange={(category) => set({ category })}
+            options={CATEGORIES.map((c) => ({ ...c, icon: <Icon name={c.icon} size="md" /> }))} />
+        </Field>
 
         <FormRow style={{ gridTemplateColumns: 'minmax(0,2fr) minmax(0,1fr)' }}>
           <Field label="Nome do modelo" htmlFor="wa-template-name" required error={errors.name} hint="Minúsculas, números e _. Não aparece para quem recebe.">
@@ -204,7 +186,7 @@ export function WhatsAppTemplateDrawer({ mode, source, catalog, onClose, onSaved
               <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
                 <span className="text-xs text-muted-foreground">Inserir:</span>
                 {variables.map((v) => (
-                  <Badge key={v.key} asChild variant="secondary" className="min-h-5 cursor-pointer hover:text-primary-text">
+                  <Badge key={v.key} asChild className="hover:text-primary-text">
                     <button type="button" title={`Exemplo: ${v.example}`} onClick={() => insert(v.key)}>{v.label}</button>
                   </Badge>
                 ))}

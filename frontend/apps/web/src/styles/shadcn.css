@@ -266,14 +266,14 @@
   --radius-base: 8px;
   --radius-increment: 0px;
   --control-radius-reduction: 0px;
-  --radius: 10px;
-  --background: oklch(1 0 0);
+  --radius: var(--identity-radius-surface);
+  --background: var(--identity-primary-foreground);
   --foreground: var(--identity-navy);
   /* Base neutra para textos atenuados e contornos translúcidos. No tema escuro usa a cor do texto. */
   --ink-neutral: var(--identity-gray-ink);
-  --card: oklch(1 0 0);
+  --card: var(--identity-primary-foreground);
   --card-foreground: var(--identity-navy);
-  --popover: oklch(1 0 0);
+  --popover: var(--identity-primary-foreground);
   --popover-foreground: var(--identity-navy);
   --primary: var(--identity-primary);
   --primary-foreground: var(--identity-primary-foreground);
@@ -375,15 +375,15 @@
   /* Códigos, chaves e registros (<code>, <pre>, font-mono) também em Roboto: nenhuma fonte do sistema. */
   --font-mono: var(--identity-font-family);
   --font-serif: var(--identity-font-family);
-  --radius-xs: 4px;
-  --radius-sm: 6px;
+  --radius-xs: var(--identity-radius-badge);
+  --radius-sm: var(--identity-radius-control);
   --radius-md: 8px;
   --radius-lg: var(--radius);
   --radius-xl: 12px;
   /* Botões, campos e filtros: 6 px nos quatro cantos (superfícies: 10 px, --radius). */
-  --radius-control-sm: 6px;
-  --radius-control-md: 6px;
-  --radius-control-lg: 6px;
+  --radius-control-sm: var(--identity-radius-control);
+  --radius-control-md: var(--identity-radius-control);
+  --radius-control-lg: var(--identity-radius-control);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
@@ -539,12 +539,12 @@
  */
 .dark {
   --background: var(--identity-navy);
-  --foreground: oklch(1 0 0);
+  --foreground: var(--identity-primary-foreground);
   --ink-neutral: var(--foreground);
   --card: var(--identity-navy-surface);
-  --card-foreground: oklch(1 0 0);
+  --card-foreground: var(--identity-primary-foreground);
   --popover: var(--identity-navy-surface);
-  --popover-foreground: oklch(1 0 0);
+  --popover-foreground: var(--identity-primary-foreground);
   --primary: var(--identity-primary);
   --primary-foreground: var(--identity-navy);
   --primary-action: var(--identity-sky);
@@ -561,10 +561,10 @@
   --primary-soft-border: var(--identity-primary-dark-soft-border);
   --selection: var(--identity-primary-dark-selection);
   --selection-foreground: var(--identity-primary-dark-selection-foreground);
-  --logo: oklch(1 0 0);
+  --logo: var(--identity-primary-foreground);
   --logo-seal: var(--identity-sky);
   --secondary: var(--identity-navy-subtle);
-  --secondary-foreground: oklch(1 0 0);
+  --secondary-foreground: var(--identity-primary-foreground);
   --muted: var(--identity-navy-subtle);
   --field: var(--identity-navy-surface);
   --filter-background: transparent;
@@ -576,7 +576,7 @@
   --action-hover: color-mix(in oklch, var(--muted), var(--foreground) 8%);
   --muted-foreground: var(--identity-on-navy-muted);
   --accent: var(--identity-navy-subtle);
-  --accent-foreground: oklch(1 0 0);
+  --accent-foreground: var(--identity-primary-foreground);
   --success: var(--identity-green-300);
   --success-soft: color-mix(in srgb, var(--identity-success) 24%, var(--card));
   --success-soft-foreground: var(--identity-green-200);
@@ -606,16 +606,16 @@
   --activity-deadline: var(--destructive);
   --activity-hearing: var(--identity-on-navy-muted);
   --sidebar: var(--identity-navy-surface);
-  --sidebar-foreground: oklch(1 0 0);
+  --sidebar-foreground: var(--identity-primary-foreground);
   --sidebar-primary: var(--primary-action);
   --sidebar-primary-foreground: var(--primary-foreground);
   --sidebar-accent: var(--identity-navy-subtle);
-  --sidebar-accent-foreground: oklch(1 0 0);
+  --sidebar-accent-foreground: var(--identity-primary-foreground);
   --sidebar-border: var(--border);
   --sidebar-ring: var(--ring);
   /* O símbolo em ultramar recebe branco para ganhar contraste sobre o Marinho. */
-  --odsign: color-mix(in srgb, var(--identity-odsign) 55%, oklch(1 0 0));
-  --chat-wallpaper: color-mix(in srgb, var(--identity-navy) 82%, oklch(0 0 0));
+  --odsign: color-mix(in srgb, var(--identity-odsign) 55%, var(--identity-primary-foreground));
+  --chat-wallpaper: color-mix(in srgb, var(--identity-navy) 82%, var(--identity-overlay));
   --chat-outgoing: color-mix(in srgb, var(--identity-success) 32%, var(--card));
   --chat-incoming: var(--card);
 }

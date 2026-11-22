@@ -1,7 +1,6 @@
 import { forwardRef, type ComponentProps } from 'react';
-import { Avatar } from '@orvya/ui';
+import { Avatar, Button } from '@orvya/ui';
 import { ChevronDownIcon } from '@orvya/ui/icons';
-import { Button } from '@orvya/ui/shadcn/button';
 import { cn } from '@orvya/ui/lib/utils';
 
 /*

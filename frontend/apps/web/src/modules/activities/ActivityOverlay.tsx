@@ -7,7 +7,7 @@ import { draftRegistry } from '@orvya/ui';
 import { TabPanel } from '@orvya/ui';
 import { crmText } from '@/lib/crm';
 import { ErrorCard } from '@/components/ErrorCard';
-import { useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ACTIVITY_STATUS_LABEL, ACTIVITY_TYPE_LABEL, MODALITY_LABEL, PRIORITY_LABEL, PRIORITY_LEVELS, RECURRENCE_LABEL } from '@orvya/shared';
@@ -44,7 +44,6 @@ import { dateTime, relative, todayIso } from '@/lib/format';
 import { useMembers, useTeams } from '@/lib/lookups';
 import { useLiveEvents } from '@/modules/alerts/live';
 import { TYPE_COLOR, TYPE_NOUN, activitySchedule, invalidateActivities, reopenConfirm, rescheduleActivity, responsibleName, whenLabel, type Activity, type ActivityDetail, type Checklist, type CommentRow } from './api';
-import { Badge as ShadBadge } from '@orvya/ui/shadcn/badge';
 import { Button as ShadButton } from '@orvya/ui/shadcn/button';
 import { cn } from '@orvya/ui/lib/utils';
 import { inlineClass } from './classes';
@@ -149,7 +148,7 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
       return <EmptyState illustration="not-found" title="Atividade não encontrada" description="Ela pode ter sido excluída ou você não tem acesso a ela." />;
     const p = a.permissions;
     const dateLabel = whenLabel(a) || 'Sem data';
-    const dateBadge = <MetaBadge variant={a.overdue ? 'destructive' : 'secondary'}><Icon name="calendar_month" />{dateLabel}</MetaBadge>;
+    const dateBadge = <Badge wrap tone={a.overdue ? 'danger' : 'neutral'}><Icon name="calendar_month" />{dateLabel}</Badge>;
     // Registro: só o texto, a data informada, o responsável e quem inseriu e quando.
     if (a.type === 'RECORD')
       return (
@@ -157,7 +156,7 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
           <div className="flex max-w-full min-w-0 flex-col gap-3 border-b border-border px-4 py-5 md:px-5">
             <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
               <Meta label="Data">{dateBadge}</Meta>
-              <Meta label="Responsável"><MetaBadge>{responsibleName(a, name)}</MetaBadge></Meta>
+              <Meta label="Responsável"><Badge wrap>{responsibleName(a, name)}</Badge></Meta>
               <Meta label="Registrado por">{name(a.createdById)}</Meta>
               <Meta label="Registrado em">{dateTime(a.createdAt).replace(', ', ' às ')}</Meta>
 
@@ -313,20 +312,11 @@ function Meta({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** A área de toque das badges editáveis se estende acima e abaixo do contorno. */
-function MetaBadge({ asChild, className, ...props }: ComponentProps<typeof ShadBadge>) {
-  return <ShadBadge variant="secondary" {...props} asChild={asChild} data-slot="badge" className={cn(
-    'max-w-full text-start whitespace-normal',
-    asChild && 'relative after:absolute after:inset-x-0 after:-inset-y-2 disabled:pointer-events-none disabled:opacity-50',
-    className,
-  )} />;
-}
-
 export function ScheduleButton({ activity, onPick, compact, label }: {
   activity: Pick<Activity, 'type' | 'allDay' | 'dueDate' | 'startAt'>;
   onPick: (day: string, startTime?: string) => void;
   compact?: boolean;
-  label?: ReactNode;
+  label?: string;
 }) {
   const ref = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -358,11 +348,11 @@ export function ScheduleButton({ activity, onPick, compact, label }: {
           <Icon name="calendar_month" />
         </IconButton>
       ) : (
-        <MetaBadge asChild>
-          <button ref={ref} type="button" aria-label={label ? 'Reagendar' : 'Agendar'} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <Badge wrap asChild>
+          <button ref={ref} type="button" aria-label={label ? `Reagendar: ${label}` : undefined} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
             <Icon name="calendar_month" />{label ?? 'Agendar'}
           </button>
-        </MetaBadge>
+        </Badge>
       )}
       <Popover anchor={ref} open={open} onClose={() => setOpen(false)} align="end" role="dialog" label="Reagendar" trapFocus>
         {calendar}
@@ -378,7 +368,7 @@ export function ResponsibleEditor({ id, teamId, label, meId, onChange, disabled,
   const { teams } = useTeams();
   const options = members.members.filter((member) => member.status === 'ACTIVE');
   const teamOptions = teams.filter((team) => team.memberIds.length);
-  if (disabled && !compact) return <MetaBadge>{label}</MetaBadge>;
+  if (disabled && !compact) return <Badge wrap>{label}</Badge>;
   return (
     <Dropdown trigger={(props) => compact ? (
       <Tooltip content={icon ? 'Alterar responsável' : label}><ShadButton
@@ -392,11 +382,11 @@ export function ResponsibleEditor({ id, teamId, label, meId, onChange, disabled,
         {icon ? <Icon name="person_edit" /> : <Avatar name={label} me={id === meId} decorative />}
       </ShadButton></Tooltip>
     ) : (
-      <MetaBadge asChild>
+      <Badge wrap asChild>
         <button type="button" {...props} disabled={members.isLoading} aria-label={`Responsável: ${label}`}>
           {label}<Icon name="keyboard_arrow_down" />
         </button>
-      </MetaBadge>
+      </Badge>
     )} items={[
       ...(teamOptions.length ? [{ group: 'Usuários' }] : []),
       ...(options.length ? options.map((member) => ({
@@ -417,13 +407,13 @@ export function ResponsibleEditor({ id, teamId, label, meId, onChange, disabled,
 
 function PriorityEditor({ value, onChange, disabled }: { value: number; onChange: (v: number) => void; disabled?: boolean }) {
   const priority = <><PriorityFlag value={value} className="size-[11px]!" />{PRIORITY_LABEL[value] ?? PRIORITY_LABEL[0]}</>;
-  if (disabled) return <MetaBadge>{priority}</MetaBadge>;
+  if (disabled) return <Badge wrap>{priority}</Badge>;
   return (
     <Dropdown
       trigger={(tp) => (
-        <MetaBadge asChild>
+        <Badge wrap asChild>
           <button type="button" {...tp}>{priority}<Icon name="keyboard_arrow_down" /></button>
-        </MetaBadge>
+        </Badge>
       )}
       items={PRIORITY_LEVELS.map((v) => ({ label: PRIORITY_LABEL[v], icon: <PriorityFlag value={v} size="sm" />, onClick: () => onChange(v), disabled: v === value }))}
     />

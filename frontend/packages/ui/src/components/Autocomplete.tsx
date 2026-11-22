@@ -1,5 +1,6 @@
 import { useCommandList } from '@orvya/ui/hooks/use-command-list';
 import { Command, CommandItem, CommandList } from '@orvya/ui/shadcn/command';
+import { OptionSearch } from '@orvya/ui/shadcn/option-search';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronDownIcon } from '@orvya/ui/icons';
 import { Button } from '@orvya/ui/shadcn/button';
@@ -162,7 +163,10 @@ export function Autocomplete({ value, onChange, load, placeholder, creatable, on
       />
       {/* O foco vai para a pesquisa interna: ela também é combobox e aponta a opção destacada para o leitor de tela. */}
       <Popover variant="search" initialFocus={searchInput} anchor={anchor} open={open && !disabled} onClose={() => setOpen(false)} matchWidth>
-        <Command data-field-options="" shouldFilter={false} value={String(active)} onValueChange={(value) => setActive(Number(value))}><div className="field-options-search"><input ref={searchInput} role="combobox" aria-expanded="true" aria-controls={listId} aria-autocomplete="list" aria-activedescendant={total > 0 ? activeId : undefined} aria-label="Pesquisar opções" autoComplete="off" value={q} onChange={(event) => { setQ(event.target.value); setActive(0); }} onKeyDown={(event) => { handleListKeyDown(event); if (['ArrowDown', 'ArrowUp', 'Enter', 'Escape'].includes(event.key)) event.stopPropagation(); }} /></div>
+        <Command data-field-options="" shouldFilter={false} value={String(active)} onValueChange={(value) => setActive(Number(value))}>
+          <OptionSearch ref={searchInput} listId={listId} activeId={total > 0 ? activeId : undefined} value={q}
+            onChange={(event) => { setQ(event.target.value); setActive(0); }}
+            onKeyDown={(event) => { handleListKeyDown(event); if (['ArrowDown', 'ArrowUp', 'Enter', 'Escape'].includes(event.key)) event.stopPropagation(); }} />
           <CommandList ref={commandListRef} className="overflow-x-auto py-1" role="listbox" tabIndex={0} id={listId} aria-label={aria['aria-label'] ?? 'Opções'} aria-labelledby={controlAria['aria-labelledby']} aria-busy={loading || creating || undefined}>
           {items.map((o, i) => (
             <CommandItem key={o.id} id={`${listId}-${i}`} value={String(i)} className="cursor-pointer whitespace-nowrap" onMouseDown={(e) => e.preventDefault()} onSelect={() => choose(i)}>

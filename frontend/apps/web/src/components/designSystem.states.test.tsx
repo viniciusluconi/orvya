@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  Avatar, avatarInitials, Banner, ChecklistWidget, Chip, Counter, Disclosure, EmptyState, ErrorState, Field, FileDrop, FormSection, Icon, PeriodNav,
-  RepeatableRows, SecondarySidebar, Segmented, Spinner, Switch, TableSurface, TextInput,
+  Avatar, avatarInitials, Badge, Banner, ChecklistWidget, Chip, Counter, Disclosure, EmptyState, ErrorState, Field, FileDrop, FormSection, Icon, PeriodNav,
+  Radio, RadioGroup, RepeatableRows, SecondarySidebar, Segmented, Spinner, Switch, TableSurface, TextInput,
 } from '@orvya/ui';
 import { INVOICE_STATUS_LABEL } from '@orvya/shared';
 import { ApiError } from '@/lib/api';
@@ -95,13 +95,27 @@ describe('selos, contadores, avatares e etiquetas', () => {
   });
 
   it('o contador limita a 99+ e mantém o número completo no nome e na dica', () => {
-    render(<><Counter value={7} /><Counter value={128} red /></>);
+    render(<><Counter value={7} /><Counter value={128} tone="danger" /><Counter value={123} tone="success" label="123 não lidas" /></>);
     const counters = document.querySelectorAll('[data-slot="counter"]');
     expect(counters[0].textContent).toBe('7');
     expect(counters[1].textContent).toBe('99+');
     expect(counters[1].getAttribute('aria-label')).toBe('128');
     expect(counters[1].getAttribute('title')).toBe('128');
-    expect(counters[1].className).toContain('bg-destructive');
+    expect(counters[1].className).toContain('text-destructive-soft-foreground');
+    expect(counters[1].className).toContain('bg-transparent');
+    expect(screen.getByRole('img', { name: '123 não lidas' }).getAttribute('data-tone')).toBe('success');
+  });
+
+  it('o selo interativo é o próprio controle, com o nome visível, o tom e a ação nativa', () => {
+    const pick = vi.fn();
+    render(<><Badge asChild wrap tone="info"><button type="button" onClick={pick}>Reagendar: hoje</button></Badge>
+      <Badge asChild><a href="#contato">Ana Lima</a></Badge></>);
+    const button = screen.getByRole('button', { name: 'Reagendar: hoje' });
+    expect(button.getAttribute('data-slot')).toBe('badge');
+    expect(button.getAttribute('data-tone')).toBe('info');
+    fireEvent.click(button);
+    expect(pick).toHaveBeenCalledOnce();
+    expect(screen.getByRole('link', { name: 'Ana Lima' }).getAttribute('href')).toBe('#contato');
   });
 
   it('o avatar tem as mesmas iniciais em todas as telas e, decorativo, sai da árvore acessível', () => {
@@ -183,6 +197,39 @@ describe('controles de navegação e de formulário', () => {
     fireEvent.click(within(group).getByRole('button', { name: 'Pessoa jurídica' }));
     expect(within(group).getByRole('button', { name: 'Pessoa jurídica' }).getAttribute('aria-pressed')).toBe('true');
     expect(within(group).getByRole('button', { name: 'Pessoa física' }).getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('rádios em células distintas enviam um único valor para a linha', () => {
+    function View() {
+      const [value, setValue] = useState('a');
+      return <form aria-label="Comparação"><TableSurface caption="Comparação dos contatos"><tbody><tr>{['a', 'b'].map((id) => <td key={id}>
+        <Radio name="manter" value={id} checked={value === id} onCheckedChange={() => setValue(id)} label={`Contato ${id}`} />
+      </td>)}</tr></tbody></TableSurface></form>;
+    }
+    render(<View />);
+    fireEvent.click(screen.getByText('Contato b'));
+    expect(screen.getByRole('radio', { name: 'Contato b', checked: true })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Contato a', checked: false })).toBeTruthy();
+    expect(new FormData(screen.getByRole<HTMLFormElement>('form')).getAll('manter')).toEqual(['b']);
+  });
+
+  it('os rádios em cartões têm nome separado da descrição e as setas pulam opções indisponíveis', async () => {
+    function View() {
+      const [value, setValue] = useState('PIX');
+      return <Field label="Forma de pagamento"><RadioGroup variant="cards" value={value} onChange={setValue} options={[
+        { value: 'PIX', label: 'Pix', icon: <Icon name="info" />, description: 'Confirmação em segundos' },
+        { value: 'CARD', label: 'Cartão', disabled: true }, { value: 'BOLETO', label: 'Boleto' },
+      ]} /></Field>;
+    }
+    render(<View />);
+    const group = within(screen.getByRole('radiogroup', { name: 'Forma de pagamento' }));
+    const pix = group.getByRole('radio', { name: 'Pix', description: 'Confirmação em segundos', checked: true });
+    expect(group.getByRole<HTMLButtonElement>('radio', { name: 'Cartão' }).disabled).toBe(true);
+    pix.focus();
+    fireEvent.keyDown(pix, { key: 'ArrowRight' });
+    await waitFor(() => expect(document.activeElement).toBe(group.getByRole('radio', { name: 'Boleto', checked: true })));
+    fireEvent.keyUp(document.activeElement!, { key: 'ArrowRight' });
+    expect(pix.getAttribute('aria-checked')).toBe('false');
   });
 
   it('o interruptor é nomeado pelo rótulo visível e respeita o estado desabilitado', () => {

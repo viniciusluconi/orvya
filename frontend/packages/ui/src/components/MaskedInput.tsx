@@ -17,7 +17,7 @@ type BaseProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange
 export const MaskedInput = forwardRef<HTMLInputElement, BaseProps & { mask: MaskName; value: string; onChange: (v: string) => void }>(
   function MaskedInput({ mask, value, onChange, ...rest }, ref) {
     const shown = value && /^\d+$/.test(value) ? masks[mask](value) : (value ?? '');
-    return <TextInput ref={ref} inputMode={mask === 'phone' ? 'tel' : 'numeric'} value={shown} onChange={(e) => onChange(masks[mask](e.target.value))} {...rest} />;
+    return <TextInput ref={ref} inputMode={mask === 'phone' || mask === 'phoneWithDdi' ? 'tel' : 'numeric'} value={shown} onChange={(e) => onChange(masks[mask](e.target.value))} {...rest} />;
   },
 );
 

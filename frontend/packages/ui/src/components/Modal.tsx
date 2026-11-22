@@ -28,6 +28,8 @@ export interface ModalProps {
   /** Cor de destaque disponível para o conteúdo (ex.: indicadores de atividade). */
   accent?: string;
   width?: number | string;
+  /** Classes da superfície, inclusive no portal (ex.: o tema do mural público). */
+  className?: string;
   smallTitle?: boolean;
   labelledBy?: string;
   ariaLabel?: string;
@@ -47,7 +49,7 @@ const DRAWER_WIDTH = { narrow: 'var(--size-sa-drawer-w)', medium: 'var(--size-sa
 const DRAWER_HEADER = 'min-h-(--size-header-h) items-center py-2 [[data-shell=superadmin]_&]:min-h-(--size-sa-header-h)';
 
 /** Dialog e Sheet usam integralmente o visual do preset; este adaptador só mantém os contratos de formulário. */
-export function Modal({ open, onClose, requestClose, title, description, headerExtra, headerActions, footer, children, width: widthProp, size, accent, smallTitle, unpadded, dividers = true, placement = 'center', labelledBy, ariaLabel, role = 'dialog', dismissible = true }: ModalProps) {
+export function Modal({ open, onClose, requestClose, title, description, headerExtra, headerActions, footer, children, width: widthProp, size, className, accent, smallTitle, unpadded, dividers = true, placement = 'center', labelledBy, ariaLabel, role = 'dialog', dismissible = true }: ModalProps) {
   const width = widthProp ?? (size && placement === 'drawer' ? DRAWER_WIDTH[size] : undefined);
   const content = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
@@ -78,7 +80,7 @@ export function Modal({ open, onClose, requestClose, title, description, headerE
         {...(description ? {} : { 'aria-describedby': undefined })}
         data-overlay-layer={open ? '' : undefined}
         // Superfícies com 10 px de raio (--radius); a gaveta e a tela cheia encostam nas bordas e não têm cantos.
-        className={cn('flex min-w-0 flex-col gap-0 overflow-hidden p-0', placement === 'center' ? 'max-h-[calc(100dvh-2rem)] rounded-lg' : 'max-h-dvh rounded-none', placement === 'screen' && 'h-dvh')}
+        className={cn('flex min-w-0 flex-col gap-0 overflow-hidden p-0', placement === 'center' ? 'max-h-[calc(100dvh-2rem)] rounded-lg' : 'max-h-dvh rounded-none', placement === 'screen' && 'h-dvh', className)}
         style={{
           width: placement === 'screen' ? '100vw' : width ?? (drawer ? 'var(--size-drawer-w)' : 'var(--size-modal-w)'),
           maxWidth: drawer || placement === 'screen' ? '100vw' : 'calc(100vw - 2rem)',

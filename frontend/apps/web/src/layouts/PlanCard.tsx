@@ -1,6 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
-import { Icon } from '@orvya/ui';
-import { Button } from '@orvya/ui/shadcn/button';
+import { Button, Icon } from '@orvya/ui';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@orvya/ui/shadcn/tooltip';
 import { cn } from '@orvya/ui/lib/utils';
 import { useMe, usePerms, type Me } from '@/lib/auth';

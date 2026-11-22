@@ -211,7 +211,7 @@ export function ChecklistWidget({
         {icon}
         {title}
         {pending > 0 && (
-          <Counter value={pending} red className="absolute -top-1.5 -right-1" />
+          <Counter value={pending} tone="danger" className="absolute -top-1.5 -right-1" />
         )}
       </Button>
     </>

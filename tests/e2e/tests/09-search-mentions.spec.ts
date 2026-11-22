@@ -90,7 +90,7 @@ test('atividade permite agendar por ícone, trocar responsável sem busca e come
   const dialog = page.getByRole('dialog').filter({ has: page.getByRole('tablist', { name: 'Seções da atividade' }) });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Agendar', exact: true })).toHaveCount(0);
-  await expect(dialog.getByRole('button', { name: 'Reagendar', exact: true })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: /^Reagendar: .+/ })).toBeVisible();
   await dialog.getByRole('button', { name: /^Responsável:/ }).click();
   const menu = page.getByRole('menu');
   await expect(menu.getByRole('combobox')).toHaveCount(0);

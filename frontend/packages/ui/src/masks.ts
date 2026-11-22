@@ -19,6 +19,10 @@ function phoneDigits(v: string) {
   return d.length > 11 && d.startsWith('55') ? d.slice(2) : d;
 }
 
+function formatNationalPhone(d: string) {
+  return apply(d.length <= 10 ? '(00) 0000-0000' : '(00) 00000-0000', d);
+}
+
 export const masks = {
   date: (v: string) => apply('00/00/0000', v),
   time: (v: string) => apply('00:00', v),
@@ -27,9 +31,13 @@ export const masks = {
   cpf: (v: string) => apply('000.000.000-00', v),
   cnpj: (v: string) => apply('00.000.000/0000-00', v),
   cpfCnpj: (v: string) => (digits(v).length <= 11 ? apply('000.000.000-00', v) : apply('00.000.000/0000-00', v)),
-  phone: (v: string) => {
-    const d = phoneDigits(v);
-    return d.length <= 10 ? apply('(00) 0000-0000', d) : apply('(00) 00000-0000', d);
+  phone: (v: string) => formatNationalPhone(phoneDigits(v)),
+  /** Quando a tela aceita outros países, o + já vale como primeira tecla. Não trunca DDI nem converte
+   * um número longo em um telefone brasileiro diferente e válido: a validação continua no formulário. */
+  phoneWithDdi: (v: string) => {
+    const d = digits(v);
+    if (v.trimStart().startsWith('+')) return `+${d}`;
+    return d.length <= 11 ? formatNationalPhone(d) : d;
   },
   duration: (v: string) => apply('00:00', v),
 };

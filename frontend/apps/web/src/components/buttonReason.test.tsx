@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { Button, IconButton, TextInput } from '@orvya/ui';
+import { Button, Dropdown, IconButton, TextInput } from '@orvya/ui';
 import { AddButton } from './AddButton';
 
 afterEach(cleanup);
@@ -16,6 +16,21 @@ it('mantém focável o botão desabilitado com motivo, sem executar a ação', (
   fireEvent.click(button);
   fireEvent.keyDown(button, { key: 'Enter' });
   expect(click).not.toHaveBeenCalled();
+});
+
+it('o motivo permanece alcançável sem que as setas abram um menu desabilitado', () => {
+  const renderMenu = (disabled: boolean) => <Dropdown items={[{ label: 'Processo' }]} trigger={(props) => (
+    <Button {...props} disabled={disabled} title={disabled ? 'Escritório em modo somente leitura' : undefined}>Adicionar</Button>
+  )} />;
+  const { rerender } = render(renderMenu(true));
+  const trigger = screen.getByRole('button', { name: 'Adicionar' });
+  trigger.focus();
+  fireEvent.keyDown(trigger, { key: 'ArrowDown' });
+  expect(trigger.getAttribute('aria-expanded')).toBe('false');
+  expect(document.activeElement).toBe(trigger);
+  rerender(renderMenu(false));
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Adicionar' }), { key: 'ArrowDown' });
+  expect(screen.getByRole('menuitem', { name: 'Processo' })).toBeTruthy();
 });
 
 it('não envia o formulário pelo botão desabilitado com motivo', () => {

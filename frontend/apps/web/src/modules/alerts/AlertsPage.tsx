@@ -80,7 +80,7 @@ export default function AlertsPage() {
     } finally { lock.current = false; setBusy(false); }
   };
   const c = counts.data;
-  const badge = (n?: number) => (n ? <span className="ml-1 inline-flex"><Counter value={n} red /></span> : undefined);
+  const badge = (n?: number) => (n ? <span className="ml-1 inline-flex"><Counter value={n} tone="danger" /></span> : undefined);
   return (
     <>
       <PageHeader

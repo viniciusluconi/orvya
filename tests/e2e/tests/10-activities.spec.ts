@@ -96,14 +96,16 @@ test('fechar com alterações confirma descarte; continuar mantém o rascunho e 
   for (const item of ['Audiência', 'Evento'] as const) {
     const d = await openAdd(page, item);
     const selected = `Rascunho que será descartado ${Date.now()}`;
-    await registerTitle(page, d.getByLabel(item === 'Evento' ? 'Título do evento' : 'Título da audiência'), selected);
+    const title = d.getByLabel(item === 'Evento' ? 'Título do evento' : 'Título da audiência');
+    const titleId = await registerTitle(page, title, selected);
     await d.getByRole('button', { name: 'Cancelar' }).click();
     const ask = page.getByRole('dialog', { name: 'Descartar alterações?' });
     await expect(ask).toBeVisible();
     await expect(ask).toContainText('Há alterações não salvas.');
     await ask.getByRole('button', { name: 'Continuar editando' }).click();
     await expect(ask).toHaveCount(0);
-    await expect(d.getByLabel(item === 'Evento' ? 'Título do evento' : 'Título da audiência')).toHaveValue(selected);
+    await expect(title).toHaveValue(titleId);
+    await expect(title.locator('option:checked')).toHaveText(selected);
     // Esc / × também perguntam
     await d.getByRole('button', { name: 'Fechar', exact: true }).click();
     await expect(ask).toBeVisible();

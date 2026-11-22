@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  BackLink, Badge, Card, CodeBlock, DescriptionList, EntityIcon, FilterButton, FilterChips, Kpi, KpiRow, LinkProvider, PageHeader,
+  BackLink, Badge, Card, CodeBlock, DescriptionList, EntityIcon, FilterButton, FilterChips, Kpi, KpiRow, LinkProvider, PageHeader, PageTitle,
   RowMenu, SearchBox, StatusDot, Table, Tabs, type FilterGroup,
 } from '@orvya/ui';
 
@@ -108,6 +108,11 @@ describe('indicadores', () => {
 });
 
 describe('cabeçalho, cartão e lista de chave e valor', () => {
+  it('o título de etapa sem barra de ações é um h1 que nomeia o formulário', () => {
+    render(<form aria-labelledby="cadastro"><PageTitle display id="cadastro">Confirme seu e-mail</PageTitle></form>);
+    expect(within(screen.getByRole('form', { name: 'Confirme seu e-mail' })).getByRole('heading', { level: 1, name: 'Confirme seu e-mail' })).toBeTruthy();
+  });
+
   it('o cabeçalho de resumo dos detalhes usa o mesmo h1, com mídia, selos, linha de dados, alerta e ações', () => {
     render(<MemoryRouter><PageHeader
       back={<BackLink to="/superadmin/accounts" label="Contas e usuários" />}

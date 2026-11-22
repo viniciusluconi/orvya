@@ -148,7 +148,8 @@ export function RowMenu({ items, label }: { items: MenuItem[]; label: string }) 
 
 /* Abaixo de 1024px a tabela vira uma lista de cartões; o rótulo da coluna vem de `data-label`. */
 const cardTable = 'max-lg:block max-lg:w-full';
-const cardHeader = 'max-lg:absolute max-lg:size-px max-lg:overflow-hidden max-lg:[clip-path:inset(50%)]';
+// Conserva os cabeçalhos na árvore acessível sem pôr botões invisíveis no percurso de Tab dos cartões.
+const clippedHeader = 'max-lg:absolute max-lg:size-px! max-lg:overflow-hidden max-lg:[clip-path:inset(50%)]';
 const cardBody = 'max-lg:block';
 const cardRow = 'max-lg:mb-4 max-lg:block max-lg:rounded-lg max-lg:border max-lg:py-3 max-lg:last:border!';
 const cardCell = 'max-lg:flex max-lg:h-auto max-lg:justify-between max-lg:gap-4 max-lg:px-[var(--size-list-inset)] max-lg:py-2';
@@ -209,6 +210,7 @@ export function Table<T>({
   const labels = columns.map((c) => c.label ?? (typeof c.header === 'string' ? c.header : ''));
   const sortable = columns.filter((column) => !!sortKeyOf(column));
   const trailing = !!actions || !!rowMenu;
+  const showCardSelection = selectable && !loading && rows.length > 0;
   if (error) return <>{error}</>;
   return (
     // O contêiner da tabela rola só na horizontal: vazia no modo cartão, ela fica sem altura e o cabeçalho reservado aos
@@ -241,12 +243,13 @@ export function Table<T>({
       </div>}
       <ShadTable className={cn('border-collapse', cardTable)}>
         {caption && <TableCaption className="sr-only">{caption}</TableCaption>}
-        <TableHeader className={cardHeader}>
-          <TableRow className="">
+        <TableHeader className={showCardSelection ? 'max-lg:block' : clippedHeader}>
+          <TableRow className={showCardSelection ? 'max-lg:block max-lg:border-b-0!' : undefined}>
             {selectable && (
-              <TableHead className="w-10">
+              <TableHead scope="col" aria-label="Seleção" className="w-10 max-lg:flex max-lg:w-full max-lg:items-center">
                 <Checkbox
-                  aria-label="Selecionar todos desta página"
+                  label="Selecionar todos desta página"
+                  className="lg:[&>label]:sr-only"
                   checked={allChecked}
                   disabled={loading || selectingAllResults || allIds.length === 0}
                   indeterminate={!allChecked && allIds.some((id) => selection.has(id))}
@@ -265,7 +268,8 @@ export function Table<T>({
               <TableHead
                 scope="col"
                 key={c.key}
-                className={cn(c.align === 'right' && 'text-right', c.hideBelow && HIDE_BELOW[c.hideBelow])}
+                className={cn(showCardSelection && clippedHeader, c.align === 'right' && 'text-right', c.hideBelow && HIDE_BELOW[c.hideBelow])}
+                aria-label={key && onSort ? (typeof c.header === 'string' ? c.header : c.label) : undefined}
                 style={{ width: c.width }}
                 aria-sort={current ? (sort!.dir === 'asc' ? 'ascending' : 'descending') : undefined}
               >
@@ -275,7 +279,7 @@ export function Table<T>({
                     variant="ghost"
                     size="sm"
                     data-table-sort
-                    className={cn('cursor-pointer text-[13px] font-semibold text-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent', c.align === 'right' ? '-mr-3' : '-ml-3')}
+                    className={cn('cursor-pointer text-[13px] font-semibold text-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent max-lg:hidden', c.align === 'right' ? '-mr-3' : '-ml-3')}
                     onClick={() =>
                       onSort({ key, dir: current && sort!.dir === 'asc' ? 'desc' : 'asc' })
                     }
@@ -297,7 +301,7 @@ export function Table<T>({
               </TableHead>
               );
             })}
-            {trailing && <TableHead scope="col" aria-label="Ações" className={rowMenu ? 'w-12' : undefined} />}
+            {trailing && <TableHead scope="col" aria-label="Ações" className={cn(showCardSelection && clippedHeader, rowMenu && 'w-12')} />}
           </TableRow>
         </TableHeader>
         <TableBody className={cardBody}>
@@ -373,7 +377,7 @@ export function Table<T>({
                       </TableCell>
                     ))}
                     {trailing && (
-                      <TableCell className={cn('overflow-hidden', cardCell, 'max-lg:justify-end', rowMenu && 'w-12')} onClick={(e) => e.stopPropagation()}>
+                      <TableCell className={cn('overflow-hidden', cardCell, 'max-lg:justify-end', rowMenu && 'lg:w-12')} onClick={(e) => e.stopPropagation()}>
                         {actions
                           ? <div className={actionsVisibility === 'always' ? 'list-actions flex justify-end gap-0' : rowActions}>{actions(r)}</div>
                           : <div className="list-actions flex justify-end">{rowMenu && <RowMenu items={rowMenu(r)} label={rowMenuLabel ? rowMenuLabel(r) : 'Ações'} />}</div>}

@@ -391,8 +391,10 @@ describe('tabelas e abas', () => {
     const change = vi.fn();
     render(<Table selectable rows={[{ id: 'a' }, { id: 'b' }]} rowKey={(row) => row.id} selected={['a', 'outra-pagina']} onSelectedChange={change} columns={[{ key: 'id', header: 'Nome', render: (row) => row.id }]} />);
     const all = screen.getByRole('checkbox', { name: 'Selecionar todos desta página' }) as HTMLInputElement;
+    const label = within(screen.getByRole('columnheader', { name: 'Seleção' })).getByText('Selecionar todos desta página');
+    expect(label.getAttribute('for')).toBe(all.id);
     expect(all.getAttribute('aria-checked')).toBe('mixed');
-    fireEvent.click(all);
+    fireEvent.click(label);
     expect(change).toHaveBeenCalledWith(['a', 'outra-pagina', 'b']);
   });
 

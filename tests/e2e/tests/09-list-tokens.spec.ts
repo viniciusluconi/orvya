@@ -13,6 +13,26 @@ const session = {
 const now = '2026-11-07T12:00:00Z';
 const result = (row: object) => ({ items: [row], total: 1, totalAll: 1, nextCursor: null, offset: 0, limit: 30 });
 
+test('a tabela em cartões mantém seleção da página visível e só uma ordenação alcançável', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/dev/styleguide');
+  const list = page.getByRole('region', { name: 'Contatos de exemplo' });
+  const sort = list.getByRole('combobox', { name: 'Ordenar por' });
+  await expect(sort).toBeVisible();
+  await expect(list.locator('[data-table-sort]')).toBeHidden();
+  await sort.selectOption('name: asc');
+  await expect(list.locator('tbody tr').first()).toContainText('Construtora Horizonte');
+  const all = list.getByRole('checkbox', { name: 'Selecionar todos desta página' });
+  await sort.focus();
+  await sort.press('Tab');
+  await expect(all).toBeFocused();
+  await expect(all).toBeInViewport();
+  await expect(list.getByText('Selecionar todos desta página', { exact: true })).toBeVisible();
+  await all.press('Space');
+  await expect(list.getByRole('checkbox', { name: 'Selecionar Maria Souza' })).toBeChecked();
+  await expect(list.getByRole('checkbox', { name: 'Selecionar Construtora Horizonte' })).toBeChecked();
+});
+
 for (const width of [390, 1366]) {
   for (const dark of [false, true]) {
     test(`filtros, hover e recuos compartilhados: ${width}px, tema ${dark ? 'escuro' : 'claro'}`, async ({ page }, info) => {

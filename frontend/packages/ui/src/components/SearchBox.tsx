@@ -17,6 +17,8 @@ export type SearchBoxProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value'
   inputLabel: string;
   placeholder?: string;
   onClear?: () => void;
+  /** Em uma combobox o Escape pertence à lista; o botão de limpar continua disponível. */
+  clearOnEscape?: boolean;
   /**
    * Aplica o termo (filtros da URL, consultas à API): depois de `commitDelay` sem digitar, no Enter, ao sair do campo e
    * ao limpar. O termo vai sem espaços nas pontas e vazio quando tem menos de `minLength` caracteres.
@@ -28,7 +30,7 @@ export type SearchBoxProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value'
 };
 
 /**
- * Campo de busca das telas: sempre visível e com largura fixa (`--size-search-box-w`, 300 px), sem expandir, nas mesmas
+ * Campo de busca das telas: sempre visível e com largura fixa (`--size-search-box-w`), sem expandir, nas mesmas
  * cores da pesquisa global do cabeçalho (sem fundo em nenhum estado, só a borda `--search-border`, nos dois temas); só
  * a pesquisa do cabeçalho expande. Lupa à esquerda e, com termo digitado, "x" para limpar à direita. Escape limpa o
  * termo; com o campo vazio, o Escape segue para o modal ou painel em volta. É sempre um campo de busca (`type="search"`,
@@ -38,6 +40,7 @@ export function SearchBox({
   value,
   onChange,
   onClear,
+  clearOnEscape = true,
   onCommit,
   commitDelay = SEARCH_COMMIT_DELAY,
   minLength = 0,
@@ -88,11 +91,11 @@ export function SearchBox({
     else onChange?.('');
   };
   return (
-    <div data-slot="search-box" className={cn('h-9.5 w-(--size-search-box-w) max-w-full flex-none', className)}>
+    <div data-slot="search-box" className={cn('h-(--control-h-md) w-(--size-search-box-w) max-w-full flex-none', className)}>
       {/* Sem fundo em nenhum estado (repouso, hover e foco): só a borda, em cinza claro, marca a barra. */}
       <InputGroup className="border-search-border bg-transparent dark:bg-transparent">
         <InputGroupAddon>
-          <Search className="size-5!" aria-hidden />
+          <Search className="size-(--icon-md)!" aria-hidden />
         </InputGroupAddon>
         <InputGroupInput
           {...inputProps}
@@ -115,7 +118,7 @@ export function SearchBox({
               commit(draft);
               return;
             }
-            if (event.key !== 'Escape' || !current) return;
+            if (event.key !== 'Escape' || !clearOnEscape || !current) return;
             event.preventDefault();
             event.stopPropagation();
             clear();

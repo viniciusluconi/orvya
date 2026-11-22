@@ -83,9 +83,9 @@ for (const width of [390, 1366]) {
       const { borderRadius, fontSize } = getComputedStyle(element);
       return { borderRadius, fontSize };
     });
-    await expect(modal.getByRole('button', { name: 'Reagendar', exact: true }).locator('[data-symbol="calendar_month"]')).toBeVisible();
+    await expect(modal.getByRole('button', { name: /^Reagendar: .+/ }).locator('[data-symbol="calendar_month"]')).toBeVisible();
     for (const button of [
-      modal.getByRole('button', { name: 'Reagendar', exact: true }),
+      modal.getByRole('button', { name: /^Reagendar: .+/ }),
       modal.getByRole('button', { name: 'Responsável: Revisão da interface', exact: true }),
       modal.getByRole('button', { name: /^sem prioridade$/i }),
     ]) {

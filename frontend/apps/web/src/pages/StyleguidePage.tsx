@@ -9,6 +9,7 @@ import { Building2 } from '@orvya/ui/icons';
 
 const OPTIONS: AcOption[] = ['Mercado Bom Preço Ltda.', 'Maria Aparecida Souza', 'João Pereira Lima', 'Construtora Horizonte S.A.'].map((label, i) => ({ id: String(i), label, sublabel: i % 2 ? 'Cliente' : null }));
 const ICONS: IconName[] = ['add', 'edit', 'delete', 'search', 'calendar_month', 'person', 'description', 'folder', 'tune', 'stars_2', 'timer', 'check_circle'];
+const CONTACTS = [{ id: '1', name: 'Maria Souza', phone: '(11) 98888-7777' }, { id: '2', name: 'Construtora Horizonte', phone: '' }];
 const FILTER_GROUPS: FilterGroup[] = [
   { key: 'status', title: 'Situação', allLabel: 'Todas as situações', options: [{ value: 'ACTIVE', label: 'Ativos', count: 12 }, { value: 'TRIAL', label: 'Em avaliação', count: 3 }] },
   { key: 'plan', title: 'Plano', multiple: true, options: [{ value: 'SMART', label: 'Smart' }, { value: 'PRO', label: 'Pro' }] },
@@ -31,7 +32,11 @@ export default function StyleguidePage() {
   const [sw, setSw] = useState(true);
   const [seg, setSeg] = useState('PF');
   const [radio, setRadio] = useState('A');
+  const [method, setMethod] = useState('pix');
+  const [subjects, setSubjects] = useState(['Contratos', 'Recursos']);
+  const [subject, setSubject] = useState('');
   const [sel, setSel] = useState<string[]>([]);
+  const [sort, setSort] = useState<{ key: string; dir: 'asc' | 'desc' } | null>(null);
   const [search, setSearch] = useState('');
   const [filters, setFilters] = useState<string[]>([]);
   const [drawer, setDrawer] = useState(false);
@@ -61,17 +66,17 @@ export default function StyleguidePage() {
             <span className="text-sm text-muted-foreground">Termo aplicado: {committed || '—'}</span>
           </div>
           <FilterChips groups={FILTER_GROUPS} value={listFilters} onRemove={(key) => setListFilters((current) => ({ ...current, [key]: '' }))} />
-          {/* Barra das listagens: os filtros da página num só botão (FilterButton), antes da busca de 300 px. */}
+          {/* Barra das listagens: os filtros da página num só botão (FilterButton), antes da busca de largura fixa. */}
           <SearchField inputLabel="Pesquisar exemplos" value={search} onChange={(value) => setSearch(value)} filters={<FilterButton title="Filtros da listagem de exemplo" groups={FILTER_GROUPS} value={listFilters} onApply={setListFilters} />} />
           <PeriodNav label="Novembro de 2026" previousLabel="Mês anterior" nextLabel="Próximo mês" onPrevious={() => undefined} onNext={() => undefined} />
         </div>
       </Card>
-      <Card title="Estados e drawer">
+      <Card title="Estados e gaveta">
         <div className="stack-sm">
           <ProgressBar label="Armazenamento usado" value={65} />
           <ErrorState description="Exemplo de falha recuperável." onRetry={() => toast.info('Nova tentativa solicitada.')} />
           <div className="row">
-            <Button variant="outline" onClick={() => setDrawer(true)}>Abrir drawer</Button>
+            <Button variant="outline" onClick={() => setDrawer(true)}>Abrir gaveta</Button>
             <Button variant="outline" onClick={() => setForm('center')}>Formulário em modal</Button>
             <Button variant="outline" onClick={() => setForm('drawer')}>Formulário em gaveta</Button>
           </div>
@@ -135,6 +140,7 @@ export default function StyleguidePage() {
             <Icon name="star" filled={important} className={important ? 'text-priority-gold' : 'text-muted-foreground'} />
           </IconButton>
           <span>Alternar destaque</span>
+          <span className="inline-flex items-center gap-1"><Icon name="star_half" filled className="text-priority-gold" />Avaliação parcial</span>
           <Icon name="info" aria-label="Informação sobre os ícones" />
         </div>
       </Card>
@@ -150,6 +156,16 @@ export default function StyleguidePage() {
           </Field>
           <Field label="Seleção">
             <Select options={[{ value: '0', label: 'Baixa' }, { value: '1', label: 'Média' }, { value: '2', label: 'Alta' }]} />
+          </Field>
+          <Field label="Assunto" hint="Pesquise ou cadastre um assunto na lista.">
+            <Select leadingIcon={<Icon name="folder" />} value={subject} onChange={event => setSubject(event.target.value)}
+              placeholder="Selecione um assunto" placeholderOnly options={subjects.map(label => ({ value: label, label }))}
+              onCreate={term => {
+                if (!term) throw new Error('Digite o nome do assunto.');
+                setSubjects(current => current.includes(term) ? current : [...current, term]);
+                setSubject(term);
+                return true;
+              }} />
           </Field>
           <Field label="Desabilitado">
             <TextInput disabled value="Somente leitura" readOnly />
@@ -185,10 +201,14 @@ export default function StyleguidePage() {
           <div className="row">
             <Checkbox label="Dia inteiro" defaultChecked />
             <Switch checked={sw} onChange={setSw} label="Ativo" />
-            <Segmented value={seg} onChange={setSeg} options={[{ value: 'PF', label: 'Pessoa física' }, { value: 'PJ', label: 'Pessoa jurídica' }]} />
-            <RadioGroup value={radio} onChange={setRadio} options={[{ value: 'A', label: 'A receber' }, { value: 'B', label: 'Recebida' }]} />
+            <Segmented ariaLabel="Tipo de pessoa" value={seg} onChange={setSeg} options={[{ value: 'PF', label: 'Pessoa física' }, { value: 'PJ', label: 'Pessoa jurídica' }]} />
+            <RadioGroup ariaLabel="Situação do recebimento" value={radio} onChange={setRadio} options={[{ value: 'A', label: 'A receber' }, { value: 'B', label: 'Recebida' }]} />
           </div>
-          <RepeatableRows items={rows} onChange={setRows} empty={() => ({ v: '' })} addLabel="Adicionar telefone" render={(it, up) => <MaskedInput mask="phone" aria-label="Telefone" value={it.v} onChange={(v) => up({ v })} placeholder="(00) 00000-0000" />} />
+          <Field label="Forma de pagamento"><RadioGroup variant="cards" value={method} onChange={setMethod} options={[
+            { value: 'pix', label: 'Pix', description: 'Confirmação em segundos' },
+            { value: 'boleto', label: 'Boleto', description: 'Até 3 dias úteis' },
+          ]} /></Field>
+          <RepeatableRows items={rows} onChange={setRows} empty={() => ({ v: '' })} addLabel="Adicionar telefone" render={(it, up) => <MaskedInput mask="phoneWithDdi" aria-label="Telefone com DDD ou +DDI" value={it.v} onChange={(v) => up({ v })} placeholder="(00) 00000-0000" />} />
           <RichTextEditor value={html} onChange={setHtml} />
           <FileDrop files={files} onChange={setFiles} />
           <MiniCalendar value={date} onSelect={setDate} shortcuts={[{ label: 'Hoje', iso: new Date().toISOString().slice(0, 10) }]} />
@@ -202,10 +222,11 @@ export default function StyleguidePage() {
           <Chip icon={<Icon name="person" aria-hidden />} onRemove={() => undefined} removeLabel="Desvincular o contato">Contato do Orvya: Ana Lima</Chip>
           <Badge tone="success">Ativo</Badge>
           <Badge tone="neutral">Cliente principal</Badge>
+          <Badge asChild tone="info"><button type="button" onClick={() => setDrawer(true)}>Ver detalhes</button></Badge>
           <Counter value={3} />
-          <Counter value={2} red />
+          <Counter value={2} tone="success" />
           <Counter value={16} />
-          <Counter value={128} red />
+          <Counter value={128} tone="danger" />
           <Avatar me />
           <Avatar name="Ana Lima" />
           <AddLink onClick={() => undefined}>Adicionar cliente</AddLink>
@@ -265,7 +286,9 @@ export default function StyleguidePage() {
           onSelectedChange={setSel}
           rowKey={(r) => r.id}
           getRowLabel={(r) => r.name}
-          rows={[{ id: '1', name: 'Maria Souza', phone: '(11) 98888-7777' }, { id: '2', name: 'Construtora Horizonte', phone: '' }]}
+          sort={sort}
+          onSort={setSort}
+          rows={sort ? [...CONTACTS].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR') * (sort.dir === 'asc' ? 1 : -1)) : CONTACTS}
           muted={(r) => !r.phone}
           rowMenuLabel={(r) => `Ações para ${r.name}`}
           rowMenu={() => [{ label: 'Editar' }, { separator: true }, { label: 'Excluir', danger: true }]}
@@ -292,6 +315,7 @@ export default function StyleguidePage() {
           <Banner action={<Button>Conhecer planos</Button>}>Módulo exclusivo dos planos pagos, mas você pode testar agora.</Banner>
           <Banner tone="gray" title="Este processo ainda não tem um honorário registrado" action={<><Button>Adicionar honorário</Button><Button variant="outline">Lembrar depois</Button></>}>Registrar agora evita retrabalho.</Banner>
           <Spinner />
+          <Spinner compact label="Carregando opções…" />
           <Skeleton count={3} />
         </div>
       </Card>

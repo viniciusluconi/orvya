@@ -27,16 +27,16 @@ const buttonVariants = cva(
         link: "text-primary-text hover:text-primary-text-hover",
       },
       size: {
-        xs: "h-7.75 gap-1 rounded-control-sm px-2.5 text-xs [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4",
-        sm: "h-9.5 gap-1 px-3.5 text-sm [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4.5",
-        lg: "h-10 gap-1 px-4 text-sm has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4.5",
+        xs: "h-(--control-h-sm) gap-1 rounded-control-sm px-2.5 text-xs [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-(--icon-xs)",
+        sm: "h-(--control-h-md) gap-1 px-3.5 text-sm [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-(--icon-sm)",
+        lg: "h-(--control-h-lg) gap-1 px-4 text-sm has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-(--icon-sm)",
         // Ação em texto, na linha do conteúdo (ao lado do rótulo de um campo, numa frase, num cartão): sem a altura dos
         // controles nem o respiro lateral, quebrando linha como o texto em volta. Use com a variante `link`.
-        inline: "h-auto gap-1 rounded-sm p-0 text-left whitespace-normal [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4.5",
+        inline: "h-auto gap-1 rounded-sm p-0 text-left whitespace-normal [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-(--icon-sm)",
         // Botões só com ícone: o glifo acompanha o botão (≈55–60%), mesmo quando o ícone traz size próprio.
-        "icon-xs": "size-7.75 rounded-control-sm [&_:is(svg,[data-symbol])]:size-4.5",
-        "icon-sm": "size-9.5 [&_:is(svg,[data-symbol])]:size-5",
-        "icon-lg": "size-10 [&_:is(svg,[data-symbol])]:size-6",
+        "icon-xs": "size-(--control-h-sm) rounded-control-sm [&_:is(svg,[data-symbol])]:size-(--icon-sm)",
+        "icon-sm": "size-(--control-h-md) [&_:is(svg,[data-symbol])]:size-(--icon-md)",
+        "icon-lg": "size-(--control-h-lg) [&_:is(svg,[data-symbol])]:size-(--icon-lg)",
       },
     },
     compoundVariants: [

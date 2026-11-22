@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Autocomplete, Button, DateInput, Field, FormRow, FormStack, Modal, RichTextEditor, SearchableSelect, Spinner, TimeInput, useToast, type AcOption } from '@orvya/ui';
+import { Autocomplete, Button, DateInput, Field, FormRow, FormStack, Modal, RichTextEditor, Select, Spinner, TimeInput, useToast, type AcOption } from '@orvya/ui';
 import type { QuickAddProps } from '@/app/quickAdd';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, ApiError, errorMessage } from '@/lib/api';
@@ -110,7 +110,7 @@ function RecordForm({ context, existing, onClose }: { context: QuickAddProps['co
         </Field>
         <FormRow cols={3}>
           <Field label="Responsável" htmlFor="rec-resp" error={errors.responsibleId}>
-            <SearchableSelect id="rec-resp" value={responsibleId} onChange={(e) => setResponsibleId(e.target.value)} options={members.filter((m) => m.status === 'ACTIVE' || m.userId === responsibleId).map((m) => ({ value: m.userId, label: m.name }))} />
+            <Select id="rec-resp" value={responsibleId} onChange={(e) => setResponsibleId(e.target.value)} options={members.filter((m) => m.status === 'ACTIVE' || m.userId === responsibleId).map((m) => ({ value: m.userId, label: m.name }))} />
           </Field>
           <Field label="Data" required error={errors.date}>
             <DateInput aria-label="Data" value={day} onChange={setDay} invalid={!!errors.date}

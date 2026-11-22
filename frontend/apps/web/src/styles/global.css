@@ -60,10 +60,8 @@
     background-color: var(--filter-hover);
   }
   .page-toolbar button[data-size="icon-sm"] { width: var(--control-h-md); }
-  /* Celular: a pesquisa cresce até o fim da linha (ou ocupa uma linha só dela) e os filtros com largura fixa de desktop
-     (`style`) dividem as linhas por igual, em vez de ficarem empilhados com larguras soltas. */
+  /* Celular: a busca mantém sua largura, limitada a 100% do contêiner; os demais campos podem dividir a linha. */
   @media (max-width: 639px) {
-    .page-toolbar > [data-slot="search-box"] { width: auto; flex: 1 1 12rem; }
     .page-toolbar > [style*="width"] { flex: 1 1 9rem; }
   }
 
@@ -94,7 +92,7 @@
    * verticais e caixas dentro de outros contêineres (tabelas, filtros) não mudam.
    */
   [data-slot='field'] > :is([data-slot='radio-group'][data-layout='inline'], [data-slot='checkbox-field'], :has(> [data-slot='radio-group'][data-layout='inline'])) {
-    min-height: calc(var(--spacing) * 9.5);
+    min-height: var(--control-h-md);
     align-items: center;
     align-content: center;
   }
@@ -247,13 +245,13 @@
 
 /* Listas de opções dos campos: busca fixa, linhas separadas e seleção em azul. */
 [data-field-options] { border-radius: 0; padding: 0; }
-.field-options-search { padding: 5px; background: var(--popover); }
+.field-options-search { padding: var(--space-2); background: var(--popover); }
 .field-options-search input {
-  display: block; width: 100%; height: 28px; padding: 3px 8px;
+  display: block; width: 100%; height: var(--space-8); padding: var(--space-2) var(--space-3);
   border: 1px solid var(--input); border-radius: 0;
-  background: var(--background); color: var(--foreground); outline: none;
+  background: var(--background); color: var(--foreground);
 }
-.field-options-search input:focus { outline: none; box-shadow: none; }
+.field-options-search input:focus-visible { outline: 2px solid var(--focus-outline); outline-offset: 0; }
 .field-options-list,
 [data-field-options] [data-slot='command-list'] {
   max-height: min(192px, var(--radix-popover-content-available-height, 192px));
@@ -266,11 +264,13 @@
 }
 .field-option,
 [data-field-options] [data-slot='command-item'] {
-  display: flex; align-items: center; min-height: 32px; padding: 6px var(--space-3);
-  border-bottom: 1px solid var(--border); border-radius: 0; font-size: 14px;
-  font-weight: 400; cursor: pointer;
+  display: flex; align-items: center; min-height: var(--space-9); padding: var(--space-compact) var(--space-3);
+  border-bottom: 1px solid var(--border); border-radius: 0; font-size: var(--text-sm);
+  font-weight: normal; cursor: pointer;
 }
-.field-option[data-active='true'],
+/* Cadastro permanece a última ação da lista, sem se confundir com o valor atual do campo. */
+.field-option[data-field-create][data-active='true'] { outline: 2px solid var(--focus-outline); outline-offset: -2px; }
+.field-option[data-active='true']:not([data-field-create]),
 [data-field-options] [data-slot='command-item'][data-selected='true']:not([data-disabled='true'], [data-field-create]) {
   background: var(--primary-action); color: var(--primary-foreground);
 }
@@ -310,6 +310,12 @@
 :is([data-slot='input'], [data-slot='textarea'], [data-slot='native-select']):focus-visible,
 [data-slot='input-group']:has([data-slot='input-group-control']:focus-visible) {
   outline: none;
+}
+/* A borda vermelha comunica o erro mesmo sem foco. No campo inválido o teclado precisa de um segundo sinal. */
+:is([data-slot='input'], [data-slot='textarea'], [data-slot='native-select'])[aria-invalid='true']:focus-visible,
+[data-slot='input-group']:has([aria-invalid='true']:focus-visible) {
+  outline: 2px solid var(--focus-outline);
+  outline-offset: 2px;
 }
 /* Botões, abas, opções e itens de menu: o foco do teclado aparece como contorno de 2px (o clique do mouse não o mostra). */
 :is([data-slot='button'], [data-slot='input-group-button'], [data-slot='toggle'],

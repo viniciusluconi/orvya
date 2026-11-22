@@ -11,6 +11,27 @@ test('tokens de layout exportados seguem a escala vigente (D-24) e a largura da 
   expect(await value('--control-h-md')).toBe('38px');
   expect(await value('--control-h-lg')).toBe('40px');
   expect(await value('--size-sidebar-w')).toBe('255px');
+  expect(await value('--size-search-box-w')).toBe('240px');
+  const box = page.locator('[data-slot="search-box"]').first();
+  await expect(box).toHaveCSS('width', '240px');
+  await box.hover();
+  await expect(box).toHaveCSS('width', '240px');
+});
+
+test('só a pesquisa global do cabeçalho expande; o foco mantém a largura ao retirar o ponteiro', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await login(page);
+  await page.goto('/app/contacts');
+  const search = page.getByRole('banner').getByRole('search', { name: 'Pesquisa global' });
+  await page.getByRole('main').hover();
+  await expect(search).toHaveCSS('width', '280px');
+  await search.hover();
+  await expect(search).toHaveCSS('width', '480px');
+  await search.getByRole('combobox', { name: 'Pesquisar' }).click();
+  await page.getByRole('main').hover();
+  await expect(search).toHaveCSS('width', '480px');
+  await page.getByRole('main').getByRole('searchbox', { name: 'Buscar contatos' }).focus();
+  await expect(search).toHaveCSS('width', '280px');
 });
 
 test('contador vermelho atinge AA e notificações seguem o tema do app, não o do sistema', async ({ page }, info) => {
@@ -22,6 +43,16 @@ test('contador vermelho atinge AA e notificações seguem o tema do app, não o 
   await page.getByRole('button', { name: 'Toast sucesso', exact: true }).click();
   await expect(page.locator('[data-sonner-toast][data-type="success"]')).toBeVisible();
   await expect(page.locator('[data-sonner-toaster]')).toHaveAttribute('data-sonner-theme', 'light');
+});
+
+test('o foco do teclado continua visível no campo inválido', async ({ page }) => {
+  await page.goto('/dev/styleguide');
+  await page.getByRole('textbox', { name: 'Título', exact: true }).press('Tab');
+  const invalid = page.getByRole('textbox', { name: 'Com erro' });
+  await expect(invalid).toBeFocused();
+  await expect(invalid).toHaveAttribute('aria-invalid', 'true');
+  await expect(invalid).toHaveCSS('outline-style', 'solid');
+  await expect(invalid).toHaveCSS('outline-width', '2px');
 });
 
 test('botão de perfil usa o texto visível como nome acessível (WCAG 2.5.3)', async ({ page }, info) => {

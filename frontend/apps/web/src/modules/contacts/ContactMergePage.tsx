@@ -2,7 +2,7 @@ import { TableHeader as MatrixHeader, TableRow as MatrixRow, TableHead as Matrix
 import { ErrorCard } from '@/components/ErrorCard';
 import { Radio } from '@orvya/ui';
 import { TableSurface } from '@orvya/ui';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query';
 import { Banner, Button, EmptyState, PageHeader, Spinner, useConfirm, useToast } from '@orvya/ui';
@@ -11,7 +11,7 @@ import { api, errorMessage } from '@/lib/api';
 import { date } from '@/lib/format';
 import { docLabel, type Contact } from './types';
 
-const show = (c: Contact, key: string): ReactNode => {
+const show = (c: Contact, key: string): string => {
   const v = (c as unknown as Record<string, unknown>)[key];
   switch (key) {
     case 'kind':
@@ -97,7 +97,7 @@ export default function ContactMergePage() {
                 {contacts.map((c) => (
                   <MatrixCell key={c.id}>
                     <label className="row">
-                      <Radio name="keep" checked={keepId === c.id} onCheckedChange={() => setKeepId(c.id)} aria-label={`Manter ${c.name}`} />
+                      <Radio name="keep" value={c.id} checked={keepId === c.id} onCheckedChange={() => setKeepId(c.id)} aria-label={`Manter este contato: ${c.name}`} />
                       Manter este
                     </label>
                   </MatrixCell>
@@ -112,7 +112,7 @@ export default function ContactMergePage() {
                     return (
                       <MatrixCell key={c.id}>
                         <label className="row" style={{ alignItems: 'flex-start' }}>
-                          <Radio name={`f-${f.key}`} checked={chosen} onCheckedChange={() => setChoices((x) => ({ ...x, [f.key]: c.id }))} aria-label={`${f.label}: ${c.name}`} />
+                          <Radio name={`f-${f.key}`} value={c.id} checked={chosen} onCheckedChange={() => setChoices((x) => ({ ...x, [f.key]: c.id }))} aria-label={`${f.label}: ${v || 'Vazio'} (${c.name})`} />
                           <span>{v || <span className="muted">Vazio</span>}</span>
                         </label>
                       </MatrixCell>

@@ -1,7 +1,5 @@
 import { Tooltip } from '@orvya/ui';
 import { Icon, type IconSize } from '@orvya/ui';
-import { cn } from '@orvya/ui/lib/utils';
-import { badgeVariants } from '@orvya/ui/shadcn/badge';
 
 /**
  * Ícone do monitoramento automático do processo (vínculo com o tribunal), com um desenho por situação: ativo em verde
@@ -16,18 +14,6 @@ export function MonitorIcon({ monitored, status, size = 'sm' }: { monitored: boo
     <Tooltip content={label}><span aria-label={label} role="img" data-state={active ? 'active' : problem ? 'problem' : 'off'} className={active ? 'text-success' : problem ? 'text-warning' : 'text-muted-foreground/70'} style={{ display: 'inline-flex' }}>
       {active ? <Icon name="signal_wifi_4_bar" size={size} /> : problem ? <Icon name="perm_scan_wifi" size={size} /> : <Icon name="signal_wifi_statusbar_null" size={size} />}
     </span></Tooltip>
-  );
-}
-
-export type PartyChipPole = 'ACTIVE' | 'PASSIVE' | 'OTHER';
-
-/** Links das partes em azul por polo. Os demais envolvidos usam o badge neutro. */
-export function partyChipClass(pole: PartyChipPole, interactive = false) {
-  return cn(
-    'max-w-full no-underline [overflow-wrap:anywhere]',
-    pole === 'OTHER' ? cn(badgeVariants({ variant: 'secondary' }), 'justify-start whitespace-normal') : 'inline-flex rounded-md text-sm leading-5 text-primary-text',
-    interactive && 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-    interactive && pole !== 'OTHER' && 'hover:underline',
   );
 }
 

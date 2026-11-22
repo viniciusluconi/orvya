@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { createRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Button, Field, Select, SearchableSelect } from '@orvya/ui';
+import { Button, Field, FilterButton, Icon, Select } from '@orvya/ui';
 
 afterEach(cleanup);
 const options = [
@@ -99,16 +99,48 @@ describe('Select com lista padronizada e contrato de formulário', () => {
     ref.current!.form!.reset();
     expect(ref.current?.value).toBe('a');
   });
-});
 
- it('mantém a seleção e o placeholder no SearchableSelect enquanto pesquisa na lista', () => {
-   render(<SearchableSelect aria-label="Tipo pesquisável" placeholder="Selecione um tipo" defaultValue="c" options={options} />);
-   const control = screen.getByRole<HTMLInputElement>('combobox', { name: 'Tipo pesquisável' });
-   fireEvent.click(control);
-   const search = screen.getByRole<HTMLInputElement>('combobox', { name: 'Pesquisar opções' });
-   fireEvent.change(search, { target: { value: 'agua' } });
-   expect(search.value).toBe('agua');
-   expect(control.value).toBe('Café');
-   fireEvent.keyDown(search, { key: 'Enter' });
-   expect(control.value).toBe('Água');
- });
+  it('pesquisar não altera a seleção e o ícone decorativo não altera o nome do campo', () => {
+    render(<Field label="Tipo"><Select leadingIcon={<Icon name="person" />} placeholderOnly placeholder="Selecione um tipo" defaultValue="c" options={options} /></Field>);
+    const control = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Tipo' });
+    fireEvent.click(control);
+    expect(screen.queryByRole('option', { name: 'Selecione um tipo' })).toBeNull();
+    const search = screen.getByRole<HTMLInputElement>('combobox', { name: 'Pesquisar opções' });
+    fireEvent.change(search, { target: { value: 'agua' } });
+    expect(search.value).toBe('agua');
+    expect(control.selectedOptions[0].label).toBe('Café');
+    fireEvent.keyDown(search, { key: 'Enter' });
+    expect(control.selectedOptions[0].label).toBe('Água');
+    expect(control.value).toBe('a');
+  });
+
+  it('a busca de opções recebe o foco também dentro dos filtros; Escape fecha só a lista', async () => {
+    render(<FilterButton title="Filtros da página">{() => <Field label="Tipo"><Select options={options} /></Field>}</FilterButton>);
+    fireEvent.click(screen.getByRole('button', { name: 'Filtrar' }));
+    const select = screen.getByRole('combobox', { name: 'Tipo' });
+    fireEvent.click(select);
+    const search = await screen.findByRole('combobox', { name: 'Pesquisar opções' });
+    await waitFor(() => expect(document.activeElement).toBe(search));
+    fireEvent.keyDown(search, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+    expect(screen.getByRole('dialog', { name: 'Filtros da página' }).contains(select)).toBe(true);
+    expect(document.activeElement).toBe(select);
+  });
+
+  it('as setas pulam a opção desabilitada e alcançam o cadastro sem enviá-lo como valor', async () => {
+    const create = vi.fn(() => true);
+    render(<form><Select name="type" aria-label="Tipo" defaultValue="a" options={options} onCreate={create} /></form>);
+    const control = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Tipo' });
+    fireEvent.click(control);
+    const search = screen.getByRole('combobox', { name: 'Pesquisar opções' });
+    fireEvent.keyDown(search, { key: 'ArrowDown' });
+    expect(search.getAttribute('aria-activedescendant')).toBe(screen.getByRole('option', { name: 'Café' }).id);
+    fireEvent.keyDown(search, { key: 'End' });
+    expect(search.getAttribute('aria-activedescendant')).toBe(screen.getByRole('option', { name: 'Cadastrar novo' }).id);
+    fireEvent.keyDown(search, { key: 'Enter' });
+    expect(create).toHaveBeenCalledExactlyOnceWith('');
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+    expect(new FormData(control.form!).get('type')).toBe('a');
+    expect(document.activeElement).toBe(control);
+  });
+});

@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { HEADER_LOGO_OFFSET, Logo, SIDEBAR_LOGO_WIDTH, useOverlayFocus, useModalNavigation } from '@orvya/ui';
+import { HEADER_LOGO_OFFSET, IconButton, Logo, SIDEBAR_LOGO_WIDTH, useOverlayFocus, useModalNavigation } from '@orvya/ui';
 import { XIcon } from '@orvya/ui/icons';
-import { Button } from '@orvya/ui/shadcn/button';
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarProvider, SidebarTrigger, useSidebar } from '@orvya/ui/shadcn/sidebar';
 import { closeButtonClass, cn } from '@orvya/ui/lib/utils';
 
@@ -107,9 +106,7 @@ export function ShellSidebar({ id, label, home = '/app/workspace', homeLabel = '
               />
             )}
             {(isMobile || drawer) && (
-              <Button variant="ghost" size="icon-sm" className={closeButtonClass} aria-label="Fechar menu" onClick={close}>
-                <XIcon className="size-5!" />
-              </Button>
+              <IconButton className={closeButtonClass} label="Fechar menu" onClick={close}><XIcon /></IconButton>
             )}
           </SidebarHeader>
           <SidebarContent className="gap-3 px-0 pt-1 pb-4 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:[&_[data-sidebar=menu-button]>span:not([data-slot=icon],[data-slot=nav-badge])]:sr-only group-data-[collapsible=icon]:[&_[data-sidebar=menu-button]]:mx-auto">{children}</SidebarContent>

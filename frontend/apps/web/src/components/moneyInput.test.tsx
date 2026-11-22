@@ -83,6 +83,23 @@ it('telefone, CEP, CPF e CNPJ formatam ao digitar ou colar', () => {
   expect(masks.cpfCnpj('11.222.333/0001-81')).toBe('11.222.333/0001-81');
 });
 
+it('a máscara com DDI aceita + como primeira tecla sem truncar números de outros países', () => {
+  function Phone() {
+    const [value, setValue] = useState('11987654321');
+    return <MaskedInput aria-label="Celular" mask="phoneWithDdi" value={value} onChange={setValue} />;
+  }
+  render(<Phone />);
+  const field = screen.getByRole<HTMLInputElement>('textbox', { name: 'Celular' });
+  expect(field.inputMode).toBe('tel');
+  expect(field.value).toBe('(11) 98765-4321');
+  fireEvent.change(field, { target: { value: '+' } });
+  expect(field.value).toBe('+');
+  fireEvent.change(field, { target: { value: '+44 20 7946 0123' } });
+  expect(field.value).toBe('+442079460123');
+  fireEvent.change(field, { target: { value: '5511987654321' } });
+  expect(field.value).toBe('5511987654321');
+});
+
 it('exibe com pontuação o documento gravado só com dígitos', () => {
   render(<MaskedInput aria-label="CPF" mask="cpf" value="12345678909" onChange={() => undefined} />);
   expect((screen.getByRole('textbox', { name: 'CPF' }) as HTMLInputElement).value).toBe('123.456.789-09');

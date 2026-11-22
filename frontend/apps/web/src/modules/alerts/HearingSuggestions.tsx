@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { MODALITY_LABEL, type HearingSuggestionVote, type MovementHearingSuggestion } from '@orvya/shared';
-import { Button, Field, Icon, Modal, Select, useToast } from '@orvya/ui';
+import { Badge, Button, Field, Icon, IconButton, Modal, Select, useToast } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
-import { Badge } from '@orvya/ui/shadcn/badge';
 import { useQuickAdd } from '@/app/quickAdd';
 import { api, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
@@ -122,10 +121,9 @@ export function HearingSuggestionBadges({ origin, suggestions, onSelect }: { ori
         const label = hearingSuggestionLabel(suggestion);
         const low = suggestion.confidence < LOW_CONFIDENCE && suggestion.feedback !== 'UP';
         const busy = feedback.pending === suggestion.movementId;
-        const thumb = 'inline-flex size-6 shrink-0 items-center justify-center rounded-full text-primary-text/70 hover:bg-primary/20 hover:text-primary-text focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50';
         return (
-          <Badge key={suggestion.movementId} role="group" aria-label={`Sugestão de audiência: ${label}`}
-            className={cn('max-w-full gap-0 px-0 py-0 whitespace-normal', low && 'outline-dashed')}>
+          <Badge wrap tone="info" key={suggestion.movementId} role="group" aria-label={`Sugestão de audiência: ${label}`}
+            className={cn('gap-0 p-0', low && 'outline-dashed')}>
             <button type="button"
               className="inline-flex min-w-0 items-center gap-[7px] rounded-xs py-1 pl-[7px] pr-1.5 text-left uppercase hover:bg-primary/20 focus-visible:outline-2 focus-visible:outline-ring"
               aria-label={`Sugestão: ${label}`}
@@ -135,14 +133,14 @@ export function HearingSuggestionBadges({ origin, suggestions, onSelect }: { ori
               <span>{label}</span>
             </button>
             <span className="flex items-center gap-0.5 border-l border-primary/20 py-0.5 pl-0.5 pr-1">
-              <button type="button" className={thumb} disabled={busy} aria-pressed={suggestion.feedback === 'UP'}
-                aria-label="Sugestão correta" title="Sugestão correta" onClick={() => void feedback.vote(suggestion, 'UP')}>
-                <Icon name={suggestion.feedback === 'UP' ? 'thumb_up_filled' : 'thumb_up'} size="xs" aria-hidden />
-              </button>
-              <button type="button" className={thumb} disabled={busy} aria-pressed={suggestion.feedback === 'DOWN'}
-                aria-label="Sugestão incorreta" title="Sugestão incorreta" onClick={() => void feedback.vote(suggestion, 'DOWN')}>
-                <Icon name={suggestion.feedback === 'DOWN' ? 'thumb_down_filled' : 'thumb_down'} size="xs" aria-hidden />
-              </button>
+              <IconButton size="icon-xs" className="text-primary-text" disabled={busy} aria-pressed={suggestion.feedback === 'UP'}
+                label="Sugestão correta" onClick={() => void feedback.vote(suggestion, 'UP')}>
+                <Icon name={suggestion.feedback === 'UP' ? 'thumb_up_filled' : 'thumb_up'} aria-hidden />
+              </IconButton>
+              <IconButton size="icon-xs" className="text-primary-text" disabled={busy} aria-pressed={suggestion.feedback === 'DOWN'}
+                label="Sugestão incorreta" onClick={() => void feedback.vote(suggestion, 'DOWN')}>
+                <Icon name={suggestion.feedback === 'DOWN' ? 'thumb_down_filled' : 'thumb_down'} aria-hidden />
+              </IconButton>
             </span>
           </Badge>
         );

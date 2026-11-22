@@ -1,8 +1,7 @@
-import { useRef, useState, type ComponentProps } from 'react';
+import { useRef, useState } from 'react';
 import {
-  Autocomplete, Button, Checkbox, Chip, Disclosure, Field, Icon, IconButton, Popover, Select, TextInput, Tooltip, useToast, type AcOption, type IconName,
+  Autocomplete, Button, Checkbox, Chip, Disclosure, Field, Icon, IconButton, MaskedInput, Popover, Select, TextInput, useToast, type AcOption,
 } from '@orvya/ui';
-import { cn } from '@orvya/ui/lib/utils';
 import { api, errorMessage } from '@/lib/api';
 import { suggest } from '@/lib/lookups';
 import { planAvailability, type AuthMethod, type Channel, type OdsignPlan, type RecipientDraft, type RecipientType } from './api';
@@ -11,16 +10,6 @@ import {
   RECIPIENT_TYPES, SIGN_AS, SIGN_AS_ACTIONS, signs,
 } from './labels';
 import { OdsignAppLink } from './parts';
-
-/** Select nativo do Orvya com o ícone da opção escolhida à esquerda (como os campos de envio e autenticação do ODSign). */
-export function IconSelect({ icon, className, ...props }: { icon?: IconName } & ComponentProps<typeof Select>) {
-  return (
-    <div className={cn('relative min-w-0', className)}>
-      {icon && <span aria-hidden className="pointer-events-none absolute top-1/2 left-2.5 z-10 flex -translate-y-1/2 text-foreground"><Icon name={icon} /></span>}
-      <Select {...props} className={icon ? '[&_select]:pl-9' : undefined} />
-    </div>
-  );
-}
 
 interface ContactDetail { id: string; name: string; emails?: { address: string }[]; phones?: { number: string; type?: string }[] }
 
@@ -177,6 +166,8 @@ export function RecipientCard({
   const needsPhoneField = value.channel === 'email' && (tokenByPhone || value.whatsappAuth || value.smsAuth);
   const phoneLabel = tokenByPhone ? 'Celular que recebe o token' : 'Celular que recebe o código';
   const color = RECIPIENT_COLORS[index % RECIPIENT_COLORS.length];
+  // A pontuação nacional é só visual; o + explícito continua junto dos dígitos no rascunho do envelope.
+  const setPhone = (phone: string) => onChange({ phone: phone.replace(/[()\s-]/g, '') });
   const setChannel = (next: Channel) => onChange({ channel: next, ...(next !== 'email' && value.authMethod === 'email' ? { authMethod: 'signature' } : {}) });
   const fill = (c: ContactDetail) => {
     const email = c.emails?.[0]?.address ?? '';
@@ -216,7 +207,6 @@ export function RecipientCard({
         </div>
         <Field label="Função no envelope" className="md:pt-0">
           <Select
-            aria-label="O que a pessoa faz no envelope"
             value={value.type}
             disabled={locked}
             onChange={(ev) => {
@@ -233,11 +223,9 @@ export function RecipientCard({
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-3">
           <Field label="Forma de envio" required error={value.channel === 'email' ? e('email') : e('phone')}>
-            <div className="flex min-w-0 gap-2">
-              <IconSelect
-                aria-label="Forma de envio"
-                icon={CHANNEL_ICON[value.channel]}
-                className="w-40 shrink-0"
+            <div className="grid min-w-0 gap-2 sm:grid-cols-[10rem_minmax(0,1fr)]">
+              <Select
+                leadingIcon={<Icon name={CHANNEL_ICON[value.channel]} />}
                 value={value.channel}
                 disabled={locked}
                 onChange={(ev) => setChannel(ev.target.value as Channel)}
@@ -251,7 +239,7 @@ export function RecipientCard({
               {value.channel === 'email' ? (
                 <TextInput aria-label="E-mail" type="email" inputMode="email" placeholder="nome@empresa.com.br" value={value.email} disabled={locked} onChange={(ev) => onChange({ email: ev.target.value })} invalid={!!e('email')} />
               ) : (
-                <TextInput aria-label="Celular com DDD" type="tel" inputMode="tel" placeholder="(11) 98765-4321" value={value.phone} onChange={(ev) => onChange({ phone: ev.target.value })} invalid={!!e('phone')} />
+                <MaskedInput mask="phoneWithDdi" aria-label="Celular com DDD" type="tel" placeholder="(11) 98765-4321" value={value.phone} onChange={setPhone} invalid={!!e('phone')} />
               )}
             </div>
           </Field>
@@ -272,14 +260,11 @@ export function RecipientCard({
               error={e('authMethod')}
               hint={method?.hint}
               labelExtra={
-                <Tooltip content={AUTH_METHOD_INFO}>
-                  <span className="inline-flex text-primary-text" tabIndex={0} aria-label="Sobre as formas de autenticação"><Icon name="info" size="xs" /></span>
-                </Tooltip>
+                <IconButton size="icon-xs" label="Sobre as formas de autenticação" title={AUTH_METHOD_INFO}><Icon name="info" /></IconButton>
               }
             >
-              <IconSelect
-                aria-label="Forma de autenticação"
-                icon={value.authMethod ? AUTH_METHOD_ICON[value.authMethod] : undefined}
+              <Select
+                leadingIcon={value.authMethod && <Icon name={AUTH_METHOD_ICON[value.authMethod]} />}
                 value={value.authMethod || 'signature'}
                 onChange={(ev) => onChange({ authMethod: ev.target.value as AuthMethod | '' })}
                 options={AUTH_METHODS.map((m) => {
@@ -296,7 +281,7 @@ export function RecipientCard({
             <PlanReason plan={plan} kind="auth_methods" value={value.authMethod} />
             {needsPhoneField && (
               <Field label={phoneLabel} required error={e('phone')} hint="Com DDD; para outro país, comece com + e o código do país.">
-                <TextInput type="tel" inputMode="tel" placeholder="(11) 98765-4321" value={value.phone} onChange={(ev) => onChange({ phone: ev.target.value })} />
+                <MaskedInput mask="phoneWithDdi" type="tel" placeholder="(11) 98765-4321" value={value.phone} onChange={setPhone} />
               </Field>
             )}
             <Checkbox

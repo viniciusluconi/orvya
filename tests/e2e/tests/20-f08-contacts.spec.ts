@@ -190,7 +190,14 @@ test.describe('F-08 Contatos', () => {
     await page.getByRole('region', { name: 'Ações em lote' }).getByRole('button', { name: 'Ações' }).click();
     await page.getByRole('menuitem', { name: 'Mesclar contatos' }).click();
     await expect(page).toHaveURL(/\/app\/contacts\/merge\?ids=/);
-    await page.getByLabel(`Manter Mesclar Mantido ${sfx}`).check();
+    const kept = page.getByRole('radio', { name: `Manter este contato: Mesclar Mantido ${sfx}` });
+    const duplicate = page.getByRole('radio', { name: `Manter este contato: Mesclar Duplicado ${sfx}` });
+    await kept.check();
+    await kept.press('ArrowRight');
+    await expect(duplicate).toBeFocused();
+    await expect(duplicate).toBeChecked();
+    await duplicate.press('ArrowLeft');
+    await expect(kept).toBeChecked();
     await page.getByRole('button', { name: 'Mesclar contatos' }).click();
     const dlg = page.getByRole('dialog', { name: 'Mesclar contatos' });
     await expect(dlg).toContainText(`Mesclar Mantido ${sfx}`);
