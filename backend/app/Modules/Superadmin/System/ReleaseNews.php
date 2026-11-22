@@ -27,7 +27,7 @@ class ReleaseNews
             }
             $publishedAt = $this->publishedAt($release);
             if ($publishedAt !== null) {
-                $recorded[$release->version] = $this->item($release->version, $release->notes, array_values((array) $release->changes), $publishedAt);
+                $recorded[$release->version] = $this->item($release->version, $release->notes, array_values((array) $release->getAttribute('changes')), $publishedAt);
             }
         }
 
