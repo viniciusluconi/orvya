@@ -38,6 +38,8 @@ for (const width of [390, 1366]) {
       }
       if (path.endsWith('/reopen') && route.request().method() === 'POST') record = { ...record, status: 'OPEN', version: record.version + 1 };
       const json = path === '/auth/me' ? me
+        : path === '/lawsuit-monitors' ? { items: [] }
+        : path === '/lawsuit-monitors/welcome-oab' ? { search: null }
         : path === '/activities/layout-activity' || path.endsWith('/quick') || path.endsWith('/complete') || path.endsWith('/reopen') ? record
         : path === '/activities' ? { items: [record], total: 1, nextCursor: null }
         : path === '/workspace/summary' ? { commitments: {}, matters: {} }
@@ -77,21 +79,26 @@ for (const width of [390, 1366]) {
     const heading = modal.getByRole('heading', { name: activity.title, exact: true });
     const close = modal.getByRole('button', { name: 'Fechar', exact: true });
     await expect(heading).toBeVisible();
-    const statusBadge = modal.getByText('A concluir', { exact: true });
-    await expect(statusBadge).toHaveCSS('font-size', '11px');
-    const badgeStyle = await statusBadge.evaluate((element) => {
-      const { borderRadius, fontSize } = getComputedStyle(element);
-      return { borderRadius, fontSize };
-    });
-    await expect(modal.getByRole('button', { name: /^Reagendar: .+/ }).locator('[data-symbol="calendar_month"]')).toBeVisible();
+    const status = modal.getByText('A concluir', { exact: true });
+    const creator = modal.getByText('Criado por', { exact: true }).locator('+ span');
+    const fontSize = await creator.evaluate(element => getComputedStyle(element).fontSize);
+    await expect(status).toHaveCSS('font-size', fontSize);
+    await expect(status).toHaveCSS('text-transform', 'none');
+    await expect(status).toHaveCSS('font-weight', '400');
+    await expect(status).toHaveCSS('outline-style', 'none');
+    const dateButton = modal.getByRole('button', { name: /^Reagendar: .+/ });
+    const borderRadius = await dateButton.evaluate(element => getComputedStyle(element).borderRadius);
+    await expect(dateButton.locator('[data-symbol="calendar_month"]')).toBeVisible();
+    await expect(dateButton.locator('[data-symbol="keyboard_arrow_down"]:last-child')).toBeVisible();
     for (const button of [
-      modal.getByRole('button', { name: /^Reagendar: .+/ }),
+      dateButton,
       modal.getByRole('button', { name: 'Responsável: Revisão da interface', exact: true }),
       modal.getByRole('button', { name: /^sem prioridade$/i }),
     ]) {
-      await expect(button).toHaveAttribute('data-slot', 'badge');
-      await expect(button).toHaveCSS('border-radius', badgeStyle.borderRadius);
-      await expect(button).toHaveCSS('font-size', badgeStyle.fontSize);
+      await expect(button).toHaveCSS('border-radius', borderRadius);
+      await expect(button).toHaveCSS('font-size', fontSize);
+      await expect(button).toHaveCSS('text-transform', 'none');
+      await expect(button).toHaveCSS('font-weight', '400');
       await expect(button).toHaveCSS('outline-style', 'solid');
     }
     await expect(modal.locator('[data-slot="avatar"]')).toHaveCount(0);
@@ -167,12 +174,20 @@ for (const width of [390, 1366]) {
     const row = completion.locator('xpath=ancestor::li[1]');
     await expect(row).toHaveCSS('border-bottom-width', '1px');
     await expect(row.locator('..')).toHaveCSS('border-top-width', '1px');
-    // O responsável aparece como avatar, com o nome completo no nome acessível; no celular, as ações ocupam o lugar dele.
-    if (width >= 768) {
-      const responsible = row.getByRole('img', { name: 'Revisão da interface', exact: true });
-      await expect(responsible.locator('[data-slot="avatar-fallback"]')).toHaveCSS('font-weight', '600');
-      await expect(responsible.locator('[data-slot="avatar-fallback"]')).toHaveCSS('text-transform', 'none');
-    }
+    const responsible = row.getByRole('img', { name: 'Revisão da interface', exact: true });
+    const actions = row.locator('.list-actions');
+    await expect(responsible).toBeVisible();
+    await expect(responsible.locator('[data-slot="avatar-fallback"]')).toHaveCSS('font-weight', '600');
+    await expect(responsible.locator('[data-slot="avatar-fallback"]')).toHaveCSS('text-transform', 'none');
+    await page.mouse.move(0, 0);
+    await expect(actions).toHaveCSS('opacity', width >= 768 ? '0' : '1');
+    await row.hover();
+    await expect(actions).toHaveCSS('opacity', '1');
+    const actionsBox = (await actions.boundingBox())!;
+    const avatarBox = (await responsible.boundingBox())!;
+    expect(actionsBox.x + actionsBox.width).toBeLessThanOrEqual(avatarBox.x);
+    await responsible.hover();
+    await expect(page.getByRole('tooltip', { name: 'Revisão da interface' })).toBeVisible();
     await expect(row.getByRole('img', { name: 'Tarefa', exact: true })).toHaveCount(0);
     await expect(page.locator('[data-slot="card"][aria-label="Calendário"]')).toHaveCSS('border-radius', '0px');
   });
@@ -299,6 +314,8 @@ for (const width of [390, 1366]) {
         completed = true;
       }
       const record = { ...activity, status: completed ? 'DONE' : 'OPEN', taskListId: 'test-list', attachments: files };
+      if (path === '/lawsuit-monitors') return route.fulfill({ json: { items: [] } });
+      if (path === '/lawsuit-monitors/welcome-oab') return route.fulfill({ json: { search: null } });
       return route.fulfill({ json: path === '/auth/me' ? me : path === '/activities/layout-activity' || path.endsWith('/complete') ? record : path === '/activities' ? { items: [record], total: 1, nextCursor: null } : path === '/task-lists' ? [{ id: 'test-list', name: 'Minha lista', isDefault: true, openCount: 1 }] : path === '/workspace/summary' ? { commitments: {}, matters: {} } : path === '/dashboards/my-activities' ? { concluded: 0, overdue: 0, open: 1 } : path === '/lookups/members' ? [{ userId: 'ui-user', name: me.user.name, status: 'ACTIVE' }] : path === '/alerts/counts' ? { unread: 0 } : [] });
     });
     await page.setViewportSize({ width, height: 900 });
@@ -315,16 +332,20 @@ for (const width of [390, 1366]) {
     const remindButton = modal.getByRole('button', { name: 'Lembrar', exact: true });
     const closeButton = modal.getByRole('button', { name: 'Fechar', exact: true });
     const whatsappIcon = remindButton.locator('span[aria-hidden="true"]');
-    await expect(whatsappIcon).toHaveCSS('width', '16px');
-    await expect(whatsappIcon).toHaveCSS('height', '16px');
+    await expect(whatsappIcon).toHaveCSS('width', '15px');
+    await expect(whatsappIcon).toHaveCSS('height', '15px');
+    await expect(remindButton).toHaveCSS('border-radius', await closeButton.evaluate(button => getComputedStyle(button).borderRadius));
     await expect(whatsappIcon).toHaveCSS('background-color', await closeButton.evaluate((button) => getComputedStyle(button).color));
     const reminder = (await remindButton.boundingBox())!;
     const close = (await closeButton.boundingBox())!;
-    expect(reminder.width).toBe(close.width);
+    for (const button of [reminder, close]) {
+      expect(button.width).toBe(28);
+      expect(button.height).toBe(28);
+    }
     expect(Math.abs(reminder.y + reminder.height / 2 - close.y - close.height / 2)).toBeLessThanOrEqual(1);
     expect(reminder.x + reminder.width).toBeLessThanOrEqual(close.x);
     const chooser = page.waitForEvent('filechooser');
-    await modal.getByRole('button', { name: /Arraste os documentos aqui/ }).click();
+    await modal.getByRole('button', { name: 'Adicionar documento', exact: true }).click();
     await (await chooser).setFiles({ name: 'anexo.txt', mimeType: 'text/plain', buffer: Buffer.from('Arquivo de teste') });
     const file = modal.getByRole('button', { name: /^anexo\.txt/ });
     await expect(file).toBeVisible();
@@ -337,7 +358,7 @@ for (const width of [390, 1366]) {
     await modal.locator('input[type=file]').setInputFiles({ name: 'falha.txt', mimeType: 'text/plain', buffer: Buffer.from('falha') });
     await expect(page.getByText('Não foi possível anexar o arquivo.', { exact: true })).toBeVisible();
     await expect(file).toBeVisible();
-    await expect(modal.getByRole('button', { name: /Arraste os documentos aqui/ })).toBeVisible();
+    await expect(modal.getByRole('button', { name: 'Adicionar documento', exact: true })).toBeVisible();
     await modal.getByRole('toolbar', { name: 'Ações da atividade' }).getByRole('button', { name: 'Editar', exact: true }).click();
     const edit = page.getByRole('dialog', { name: 'Editar tarefa', exact: true });
     await expectNoDividers(edit);

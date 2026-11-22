@@ -11,14 +11,13 @@ let user: FreshUser;
 let ctx: BrowserContext;
 let page: Page;
 let listId: string;
-let listName: string;
 
 test.beforeAll(async ({ browser }) => {
   admin = await authedContext(browser, coordinator);
   ({ user, ctx } = await freshUser(browser, admin, { prefix: 'ws', isAdmin: true }));
   page = await ctx.newPage();
   // Lista própria: a visão do dia é paginada e a base de demonstração pode ocupar toda a primeira página.
-  listName = `Lista E2E ${Date.now()}`;
+  const listName = `Lista E2E ${Date.now()}`;
   listId = (await api(ctx, 'POST', '/task-lists', { name: listName })).id;
 });
 test.afterAll(async () => {
@@ -149,12 +148,11 @@ test('excluir pede "EXCLUIR MESMO ASSIM", mostra toast e a tarefa vai para a lix
   await expect(page.getByRole('link', { name: title, exact: true })).toHaveCount(0);
 
   // Lixeira
-  await page.getByRole('button', { name: `Lista de tarefas: ${listName}`, exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Lixeira' }).click();
-  await expect(page).toHaveURL(/trash=1/);
+  await page.goto('/app/workspace?trash=1');
   const trashed = page.locator('li').filter({ hasText: title });
   await expect(trashed).toContainText('remoção definitiva em');
-  await trashed.getByRole('button', { name: 'Restaurar' }).click();
+  await trashed.hover();
+  await trashed.getByRole('button', { name: `Restaurar ${title}`, exact: true }).click();
   await toast(page, 'A atividade foi restaurada.');
   await expect(trashed).toHaveCount(0);
   await page.goto(`/app/workspace?list=${listId}`);

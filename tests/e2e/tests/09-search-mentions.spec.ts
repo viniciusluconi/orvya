@@ -100,13 +100,13 @@ test('atividade permite agendar por ícone, trocar responsável sem busca e come
   await dialog.getByRole('tab', { name: /^Comentários/ }).click();
   await expect(dialog.getByText('Mencionar pessoas', { exact: true })).toHaveCount(0);
   const input = dialog.getByRole('textbox', { name: 'Comentário', exact: true });
-  // Barra de uma linha, com o placeholder curto e o botão de enviar (só ícone) embutido nela.
+  // Barra de uma linha, com o placeholder curto e uma única ação de envio em texto.
   const bar = dialog.locator('[data-slot="mention-input-control"]');
-  const send = bar.getByRole('button', { name: 'Comentar', exact: true });
+  const send = dialog.getByRole('tabpanel').getByRole('button', { name: 'Adicionar comentário', exact: true });
   await expect(input).toHaveAttribute('aria-placeholder', 'Digite @ para mencionar');
   await expect(dialog.getByText('Digite @ para mencionar uma pessoa.', { exact: true })).toHaveCount(0);
   expect((await bar.boundingBox())?.height).toBe(36);
-  await expect(send).toHaveText('');
+  await expect(send).toHaveAttribute('data-variant', 'link');
   await expect(send).toBeDisabled();
   await input.fill(`Olá @${person.name.split(' ')[0]}`);
   const suggestions = page.getByRole('listbox', { name: 'Pessoas para mencionar' });

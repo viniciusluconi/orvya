@@ -260,7 +260,7 @@ test('SA-32 funcionalidade: exceção por escritório desliga o recurso só nele
   await row.getByRole('button', { name: /escritório\(s\)$/ }).click();
   const drawer = p.getByRole('dialog', { name: 'Exceções · CRM (kanban)' });
   await drawer.getByRole('combobox', { name: 'Escritório' }).click();
-  await p.getByRole('combobox', { name: 'Pesquisar opções' }).fill(T.name.slice(0, 20));
+  await p.getByRole('combobox', { name: 'Escritório' }).fill(T.name.slice(0, 20));
   await p.getByRole('option', { name: new RegExp(T.name) }).click();
   await drawer.getByRole('button', { name: 'Desligar só neste escritório' }).click();
   const exception = drawer.getByRole('listitem').filter({ hasText: T.name });

@@ -48,14 +48,19 @@ test('reajuste: cancelar e Escape não enviam PATCH; escolhas positivas enviam a
   expect(writes[1].applyPriceToExisting).toBe(true);
 });
 
-test('mobile: pesquisa e resultados permanecem disponíveis', async ({ page }) => {
+test('mobile: cabeçalho mostra emblema, menu, pesquisa e perfil', async ({ page }) => {
   await login(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/app/workspace');
-  await page.getByRole('button', { name: 'Ferramentas', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Pesquisar no escritório' }).click();
+  const header = page.getByRole('banner');
+  await expect(header.getByRole('button')).toHaveCount(3);
+  await expect(header.locator('[data-slot="logo-link"] svg')).toHaveAttribute('width', '28');
+  await expect(header.locator('[data-profile-button]')).toBeVisible();
+  await header.getByRole('button', { name: 'Abrir menu' }).click();
+  await page.getByRole('button', { name: 'Fechar menu' }).click();
+  await header.getByRole('button', { name: 'Pesquisar no escritório' }).click();
   await expect(page.getByRole('dialog', { name: 'Pesquisar no escritório' })).toBeVisible();
-  await page.screenshot({ path: test.info().outputPath('ferramentas-mobile.png'), fullPage: true });
+  await page.screenshot({ path: test.info().outputPath('pesquisa-mobile.png'), fullPage: true });
 });
 
 test('sessão: falha de rede inicial oferece recuperação sem redirecionar ao login', async ({ page }) => {

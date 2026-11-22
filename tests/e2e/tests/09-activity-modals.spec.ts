@@ -76,6 +76,15 @@ for (const width of [1366, 768, 390]) {
         .getByRole('dialog')
         .filter({ has: page.getByRole('tablist', { name: 'Seções da atividade' }) });
       await expect(dialog).toBeVisible();
+      const sections = dialog.getByRole('tablist', { name: 'Seções da atividade' });
+      await expect(sections).toHaveCSS('height', '28px');
+      await expect(sections).toHaveCSS('border-bottom-width', '0px');
+      const documents = sections.getByRole('tab', { name: /^Documentos/ });
+      const activities = sections.getByRole('tab', { name: /^Atividades/ });
+      await documents.press('ArrowRight');
+      await expect(activities).toBeFocused();
+      await activities.press('Enter');
+      await expect(activities).toHaveAttribute('aria-selected', 'true');
       for (const tab of [/^Atividades/, /^Checklists/, /^Comentários/, /^Histórico de alterações/]) {
         await dialog.getByRole('tab', { name: tab }).click();
         if (tab.source.includes('Histórico')) {

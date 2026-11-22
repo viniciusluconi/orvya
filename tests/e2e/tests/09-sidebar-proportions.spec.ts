@@ -78,7 +78,7 @@ test('perfil: foto ampliada, apelido oculto e espaçamento do cabeçalho', async
   await expect(page.getByRole('banner').locator('button[aria-label="Comentários"]')).toBeHidden();
   const currentTab = page.locator('a[data-slot="navigation-menu-link"]', { hasText: 'Identificação' });
   await expect(currentTab).toHaveAttribute('aria-current', 'page');
-  expect(await currentTab.evaluate((link) => getComputedStyle(link, '::after').opacity)).toBe('1');
+  await expect(currentTab).toHaveCSS('background-color', await themeColor(page, '--identity-navy-subtle'));
   for (const button of await page.locator('header > .ml-auto > button').all()) {
     await expect(button).toHaveCSS('margin-left', '2px');
   }
@@ -93,7 +93,7 @@ for (const kind of ['office', 'admin'] as const) {
         const path = new URL(route.request().url()).pathname.replace('/api/v1', '');
         const json = path === '/auth/me' ? session(kind)
           : path === '/alerts/counts' ? { unread: 3 }
-          : ['/contacts', '/matters/search'].includes(path)
+          : ['/contacts', '/matters/search', '/lawsuit-monitors'].includes(path)
             ? { items: [], total: 0, grandTotal: 0, nextCursor: null }
             // Listagens do painel (Contas e usuários) usam a página `{ data, page, pageSize, total }`.
             : path === '/superadmin/tenants' ? { data: [], page: 1, pageSize: 30, total: 0 }
@@ -105,6 +105,17 @@ for (const kind of ['office', 'admin'] as const) {
       const nav = page.getByRole('navigation', { name: kind === 'office' ? 'Menu principal' : 'Menu do Super Admin', exact: true });
       if (width < 1024) await page.getByRole('button', { name: 'Abrir menu', exact: true }).click();
       await expect(nav).toBeVisible();
+      if (width < 768) {
+        const header = page.getByRole('banner');
+        const headerBox = (await header.boundingBox())!;
+        const panel = page.locator('.mobile-menu-frame');
+        await expect(panel).toHaveCSS('width', `${width}px`);
+        await expect.poll(async () => (await nav.boundingBox())?.y).toBe(headerBox.y + headerBox.height);
+        const box = (await nav.boundingBox())!;
+        expect(box.y + box.height).toBe(900);
+        await expect(header.getByRole('button', { name: 'Fechar menu' })).toBeVisible();
+        await expect(page.locator('#conteudo')).toHaveAttribute('inert', '');
+      }
       const first = nav.locator('[data-slot="sidebar-menu-button"]').first();
       await expect(first).toHaveCSS('height', '40px');
       await expect(first).toHaveCSS('font-size', '14px');
@@ -165,7 +176,7 @@ for (const kind of ['office', 'admin'] as const) {
         await expect(page.getByRole('menuitem', { name: 'Meu perfil', exact: true })).toBeVisible();
         expect(await page.locator('body').getAttribute('data-scroll-locked')).toBeNull();
         await page.keyboard.press('Escape');
-        await expect(page.getByRole('button', { name: 'Resultados de buscas', exact: true }).locator('[data-symbol="travel_explore"]')).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Resultados de buscas', exact: true }).locator('[data-slot="search-results-icon"]')).toBeVisible();
         await search.getByRole('combobox', { name: 'Pesquisar', exact: true }).fill('Ana');
         await expect(page.locator('[data-slot="popover-content"]').filter({ has: page.getByRole('listbox', { name: 'Sugestões de pesquisa' }) })).toHaveCSS('width', '720px');
         await page.keyboard.press('Escape');

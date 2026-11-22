@@ -40,9 +40,13 @@ for (const theme of ['light', 'dark']) {
     await expect(page.getByRole('heading', { name: 'Styleguide Orvya', exact: true })).toBeVisible({ timeout: 30_000 });
     await page.evaluate((theme) => document.documentElement.classList.toggle('dark', theme === 'dark'), theme);
     const primary = page.getByRole('button', { name: 'Adicionar primeira tarefa', exact: true });
-    await expect(primary).toHaveCSS('background-color', await themeColor(page, '--button-primary'));
+    await expect(primary).toHaveCSS('background-color', await themeColor(page, '--identity-navy'));
+    await expect(primary).toHaveCSS('border-top-width', '1px');
+    await expect(primary).toHaveCSS('border-top-color', await themeColor(page, '--button-primary'));
+    await expect(primary).toHaveCSS('color', await themeColor(page, '--identity-primary-foreground'));
     expect(await contrast(primary)).toBeGreaterThanOrEqual(4.5);
     await hover(primary);
+    await expect(primary).toHaveCSS('border-top-color', await themeColor(page, '--button-primary-hover'));
     expect(await contrast(primary)).toBeGreaterThanOrEqual(4.5);
     const link = page.getByRole('button', { name: 'Salvar', exact: true });
     expect(await contrast(link)).toBeGreaterThanOrEqual(4.5);

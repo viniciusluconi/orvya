@@ -33,7 +33,7 @@ for (const width of [390, 768, 1366]) {
     await expect(page.locator('[data-slot="field-label"]').first()).toHaveCSS('font-size', '14px');
     await expect(page.getByRole('heading', { name: 'Botões', exact: true })).toHaveCSS('font-size', '16px');
     await expect(page.locator('[data-slot="card-content"]').first()).toHaveCSS('font-size', '14px');
-    await expect(page.getByRole('tab', { name: 'Resumo', exact: true })).toHaveCSS('font-size', '14px');
+    await expect(page.getByRole('tab', { name: 'Resumo', exact: true })).toHaveCSS('font-size', '13px');
     await expect(page.locator('[data-slot="table"]').first()).toHaveCSS('font-size', '14px');
     await expect(page.locator('html')).toHaveCSS('font-family', /^"?Roboto Variable"?, "?Roboto"?, sans-serif$/);
     const checkbox = page.getByRole('checkbox', { name: 'Dia inteiro', exact: true });
@@ -59,19 +59,86 @@ for (const width of [390, 768, 1366]) {
   });
 }
 
-test('autocomplete usa cmdk e associa o item ativo ao campo, com mouse e teclado', async ({ page }) => {
+test('menus e filtros compartilham o contorno, com a seta cobrindo a borda na junção', async ({ page }) => {
+  await page.goto('/dev/styleguide');
+  const divider = await themeColor(page, '--divider');
+  const filter = page.locator('.page-toolbar').getByRole('button', { name: /Filtrar/ }).first();
+  const menu = page.getByRole('button', { name: 'Menu', exact: true });
+  for (const trigger of [filter, menu]) {
+    await trigger.click();
+    const panel = page.locator('[data-slot="dropdown-menu-content"], [data-slot="popover-content"]').filter({
+      has: page.locator('[data-slot="floating-panel-arrow"]'),
+    });
+    await expect(panel).toHaveCSS('border-radius', '6px');
+    await expect(panel).toHaveCSS('border-top-color', divider);
+    await expect(panel).toHaveCSS('filter', 'none');
+    const arrow = panel.locator('[data-slot="floating-panel-arrow"]');
+    await expect(arrow.locator('path').last()).toHaveCSS('stroke', divider);
+    const surface = (await panel.boundingBox())!;
+    const fill = (await arrow.locator('path').first().boundingBox())!;
+    const overlap = Math.min(surface.y + surface.height, fill.y + fill.height) - Math.max(surface.y, fill.y);
+    expect(overlap).toBeGreaterThanOrEqual(1);
+    if (trigger === menu) {
+      await expect(panel.getByRole('menuitem').first()).toHaveCSS('border-radius', '0px');
+      await expect(panel.getByRole('separator')).toHaveCSS('background-color', divider);
+    }
+    await page.keyboard.press('Escape');
+    await expect(panel).not.toBeVisible();
+  }
+});
+
+for (const side of ['bottom', 'top'] as const) {
+  test(`o calendário em ${side} mantém o raio só nos cantos externos`, async ({ page }) => {
+    await page.goto('/dev/styleguide');
+    const field = page.locator('[data-calendar-field]').filter({ has: page.getByRole('textbox', { name: 'Data', exact: true }) });
+    // Reproduz o campo mais estreito que o calendário junto a cada borda da janela.
+    const outer = side === 'bottom' ? 'top' : 'bottom';
+    await field.evaluate((node, edge) => {
+      Object.assign(node.style, { position: 'fixed', left: '32px', [edge]: '8px', width: '160px', zIndex: '40' });
+    }, outer);
+    const frame = field.locator('[data-field-frame]');
+    const radius = await frame.evaluate(node => getComputedStyle(node).getPropertyValue('--identity-radius-control').trim());
+    await expect(frame).toHaveCSS('border-radius', radius);
+    await field.getByRole('textbox').fill('');
+    await field.getByRole('button', { name: 'Abrir calendário' }).click();
+    const panel = page.getByRole('dialog', { name: 'Escolher data', exact: true });
+    await expect(panel.locator('button[aria-current="date"]')).toHaveCSS('background-color', await themeColor(page, '--identity-navy'));
+    await expect(panel).toHaveAttribute('data-side', side);
+    await expect(panel).toHaveCSS('border-width', '2px');
+    await expect(panel).toHaveCSS('border-color', await frame.evaluate(node => getComputedStyle(node).borderTopColor));
+    for (const end of ['left', 'right']) {
+      await expect(frame).toHaveCSS(`border-${outer}-${end}-radius`, radius);
+      await expect(frame).toHaveCSS(`border-${side}-${end}-radius`, '0px');
+      await expect(panel).toHaveCSS(`border-${side}-${end}-radius`, radius);
+    }
+    await expect(panel).toHaveCSS(`border-${outer}-left-radius`, '0px');
+    await expect(panel).toHaveCSS(`border-${outer}-right-radius`, radius);
+    const trigger = (await frame.boundingBox())!;
+    const popup = (await panel.boundingBox())!;
+    const gap = side === 'top' ? trigger.y - popup.y - popup.height : popup.y - trigger.y - trigger.height;
+    expect(Math.abs(gap + 2)).toBeLessThan(1.1);
+    await page.keyboard.press('Escape');
+    await expect(panel).not.toBeVisible();
+    await expect(frame).toHaveCSS('border-radius', radius);
+  });
+}
+
+test('autocomplete usa o Select do shadcn e associa o item ativo ao campo, com mouse e teclado', async ({ page }) => {
   await page.goto('/dev/styleguide');
   const input = page.getByRole('combobox', { name: 'Cliente (autocomplete creatable)', exact: true });
-  const search = page.getByRole('combobox', { name: 'Pesquisar opções', exact: true });
   await input.press('Enter');
-  await search.fill('Maria');
+  await input.fill('Maria');
   const option = page.getByRole('option', { name: 'Maria Aparecida Souza', exact: true });
   await expect(option).toBeVisible();
+  const panel = page.locator('[data-field-panel]').filter({ has: option });
+  const focusColor = await input.evaluate(node => getComputedStyle(node.closest('[data-field-frame]')!).borderTopColor);
+  await expect(panel).toHaveCSS('border-width', '2px');
+  await expect(panel).toHaveCSS('border-color', focusColor);
   await expect(option).toHaveCSS('height', '32px');
   await expect(option).toHaveCSS('white-space', 'nowrap');
   await expect(option).not.toContainText('Cliente');
-  await expect(search).toHaveAttribute('aria-activedescendant', await option.getAttribute('id') as string);
-  await search.press('Enter');
+  await expect(input).toHaveAttribute('aria-activedescendant', await option.getAttribute('id') as string);
+  await input.press('Enter');
   await expect(input).toHaveValue('Maria Aparecida Souza');
   await expect(page.getByRole('button', { name: 'Limpar seleção', exact: true })).toHaveCount(0);
   await input.press('Enter');
@@ -79,7 +146,7 @@ test('autocomplete usa cmdk e associa o item ativo ao campo, com mouse e teclado
   await expect(input).toHaveValue('');
   await expect(input).toBeFocused();
   await input.press('Enter');
-  await search.fill('João');
+  await input.fill('João');
   await page.getByRole('option', { name: 'João Pereira Lima', exact: true }).click();
   await expect(input).toHaveValue('João Pereira Lima');
 });

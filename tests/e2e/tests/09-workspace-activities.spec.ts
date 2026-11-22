@@ -21,15 +21,14 @@ test('Área de trabalho inclui os quatro tipos e usa as ações de cada atividad
     return route.fulfill({ json: { items, nextCursor: null, total: items.length } });
   });
   await page.goto('/app/workspace');
-  await expect(page.getByRole('button', { name: 'Atividades de hoje', exact: true })).toBeVisible();
+  const activities = page.getByRole('region', { name: 'Atividades', exact: true });
+  await expect(activities.getByRole('link', { name: records[0].title, exact: true })).toBeVisible();
+  await expect(activities.getByRole('button', { name: 'Atividades de hoje', exact: true })).toHaveCount(0);
+  await expect(activities.getByRole('button', { name: 'Ordenação', exact: true })).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Estatísticas', exact: true })).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Lembretes', exact: true })).toHaveCount(0);
-  // Com atividades, adicionar fica só no botão do cabeçalho; a barra da lista traz o filtro e a ordenação.
+  // Com atividades, adicionar fica só no botão do cabeçalho.
   await expect(page.getByRole('button', { name: 'Adicionar atividade', exact: true })).toHaveCount(0);
-  const listFilter = (await page.getByRole('button', { name: 'Atividades de hoje', exact: true }).boundingBox())!;
-  const sort = (await page.getByRole('button', { name: 'Ordenação', exact: true }).boundingBox())!;
-  expect(Math.abs(sort.y + sort.height / 2 - listFilter.y - listFilter.height / 2)).toBeLessThan(2);
-  expect(sort.x).toBeGreaterThan(listFilter.x + listFilter.width);
   expect(query.has('types')).toBe(false);
   expect(query.has('mine')).toBe(false);
   for (const record of records) {
@@ -37,14 +36,24 @@ test('Área de trabalho inclui os quatro tipos e usa as ações de cada atividad
     await expect(row).toBeVisible();
     await expect(row.getByRole('img', { name: labels[record.type as keyof typeof labels], exact: true })).toHaveCount(0);
     await row.hover();
-    await row.getByRole('button', { name: 'Editar', exact: true }).click();
+    await row.getByRole('button', { name: `Editar ${record.title}`, exact: true }).click();
     const edit = page.getByRole('dialog', { name: `Editar ${labels[record.type as keyof typeof labels].toLowerCase()}`, exact: true });
     await expect(edit).toBeVisible();
     await edit.getByRole('button', { name: 'Cancelar', exact: true }).click();
     await expect(edit).toHaveCount(0);
     await row.hover();
     await row.getByRole('button', { name: 'Reagendar', exact: true }).click();
-    const clock = page.getByRole('dialog', { name: 'Reagendar', exact: true }).getByLabel('Hora de início');
+    const calendar = page.getByRole('dialog', { name: 'Reagendar', exact: true });
+    await calendar.hover();
+    const actions = row.locator('.list-actions');
+    await expect(actions).toHaveCSS('opacity', '1');
+    await expect(actions).toHaveCSS('pointer-events', 'auto');
+    const arrow = calendar.locator('[data-slot="floating-panel-arrow"]');
+    await expect(arrow).toBeVisible();
+    await expect(calendar).toHaveCSS('border-width', '1px');
+    await expect(calendar).toHaveCSS('border-radius', '6px');
+    await expect(arrow.locator('path').last()).toHaveCSS('stroke', await calendar.evaluate(node => getComputedStyle(node).borderTopColor));
+    const clock = calendar.getByLabel('Hora de início');
     if (['EVENT', 'HEARING'].includes(record.type) && !record.allDay) await expect(clock).toBeVisible();
     else await expect(clock).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Remover data', exact: true })).toHaveCount(0);
@@ -73,13 +82,11 @@ test('Área de trabalho inclui os quatro tipos e usa as ações de cada atividad
   await page.getByRole('button', { name: 'Concluídas (1)', exact: true }).click();
   await expect(eventRow.getByRole('button', { name: 'Reabrir evento', exact: true })).toBeAttached();
 
-  await page.getByRole('button', { name: 'Atividades de hoje', exact: true }).click();
-  await page.getByRole('menuitem', { name: new RegExp(`^${taskList.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) }).click();
+  await page.goto(`/app/workspace?list=${taskList.id}`);
   await expect.poll(() => query.get('types')).toBe('TASK');
   expect(query.get('taskListId')).toBe(taskList.id);
   await expect(page.getByRole('link', { name: event.title, exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: `Lista de tarefas: ${taskList.name}`, exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Atividades de hoje', exact: true }).click();
+  await page.goto('/app/workspace');
   await expect.poll(() => query.has('types')).toBe(false);
   await page.screenshot({ path: info.outputPath('workspace-all-activities.png') });
 });

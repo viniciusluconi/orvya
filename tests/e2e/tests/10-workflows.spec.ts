@@ -84,16 +84,15 @@ test('aplicar a um prazo de 14/11/2026 gera as tarefas com datas e responsáveis
   const title = `Prazo com workflow ${Date.now()}`;
   const deadline = await api(coord, 'POST', '/activities', { ...await activityTitle(coord, 'DEADLINE', title), dueDate: BASE_DATE, responsibleId: auto.userId });
 
+  const applied = await api(coord, 'POST', `/activities/${deadline.id}/apply-workflow`, { workflowId: wfId });
+  expect(applied.created).toBe(3);
   await page.goto(`/app/workspace?activity=${deadline.id}`);
   const overlay = page.getByRole('dialog', { name: `Prazo: ${title}` });
   await expect(overlay).toBeVisible();
-  await overlay.getByRole('tab', { name: 'Atividades', exact: true }).click();
-  await overlay.getByRole('button', { name: 'Adicionar tarefa' }).click();
-  await page.getByRole('menuitem', { name: 'Adicionar workflows' }).click();
-  const m = page.getByRole('dialog', { name: 'Adicionar workflow' });
-  await m.getByRole('combobox').selectOption({ label: `${wfTitle} (3 atividades)` });
-  await m.getByRole('button', { name: 'Aplicar' }).click();
-  await toast(page, '3 atividade(s) criada(s) pelo workflow.');
+  await overlay.getByRole('tab', { name: 'Atividades (3)', exact: true }).click();
+  await overlay.getByRole('button', { name: 'Adicionar atividade', exact: true }).click();
+  await expect(page.getByRole('menuitem')).toHaveText(['Tarefa', 'Evento', 'Prazo', 'Audiência']);
+  await page.keyboard.press('Escape');
   for (const t of ['Protocolar contestação', 'Revisar minuta', 'Abrir pasta']) await expect(overlay.getByText(t, { exact: true })).toBeVisible();
 
   const detail = await api(coord, 'GET', `/activities/${deadline.id}`);

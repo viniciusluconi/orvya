@@ -2,7 +2,7 @@ import { openPageSearch } from './search-helpers';
 import { catalogTitle } from './activity-titles';
 import { expect, test } from '@playwright/test';
 import { login } from './ui-helpers';
-import { apiPost, csrf } from './helpers';
+import { apiPost, csrf, themeColor } from './helpers';
 
 test.skip(process.env.ORVYA_DEV_E2E !== '1', 'Validação explícita em dados fictícios.');
 
@@ -59,6 +59,17 @@ test('CRM: mover cartão atualiza etapa e status; rodapé abre detalhe sem inici
     const handle = source.getByRole('group', { name: `Mover atividade ${title}` });
     await expect(handle).toBeVisible();
     const card = source.getByRole('article').filter({ hasText: title });
+    const surface = card.locator('[data-slot="card"]');
+    const iconWidth = await card.locator('[data-symbol="calendar_today"]').evaluate(icon => getComputedStyle(icon).width);
+    await expect(card.getByRole('checkbox', { name: `Selecionar ${title}` })).toHaveCSS('width', iconWidth);
+    const theme = page.getByRole('switch', { name: 'Modo escuro' });
+    for (const dark of [false, true]) {
+      if ((await theme.isChecked()) !== dark) await theme.click();
+      await expect(surface).toHaveCSS('background-color', await themeColor(page, dark ? '--identity-primary-foreground' : '--identity-navy-surface'));
+      await expect(surface).toHaveCSS('color', await themeColor(page, dark ? '--identity-navy' : '--identity-primary-foreground'));
+      await expect(card.locator('footer')).toHaveCSS('border-top-color', await themeColor(page, dark ? '--identity-line' : '--identity-navy-line'));
+      await expect(source.getByRole('heading', { level: 2 })).toHaveCSS('color', await themeColor(page, '--muted-foreground'));
+    }
     const borders = await card.evaluate((node) => { const css = getComputedStyle(node); return [css.borderLeftWidth, css.borderRightWidth]; });
     expect(borders[0]).toBe(borders[1]);
     const a = (await handle.boundingBox())!;

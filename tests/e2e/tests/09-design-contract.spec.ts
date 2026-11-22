@@ -11,11 +11,11 @@ test('tokens de layout exportados seguem a escala vigente (D-24) e a largura da 
   expect(await value('--control-h-md')).toBe('38px');
   expect(await value('--control-h-lg')).toBe('40px');
   expect(await value('--size-sidebar-w')).toBe('255px');
-  expect(await value('--size-search-box-w')).toBe('240px');
+  expect(await value('--size-search-box-w')).toBe('300px');
   const box = page.locator('[data-slot="search-box"]').first();
-  await expect(box).toHaveCSS('width', '240px');
+  await expect(box).toHaveCSS('width', '300px');
   await box.hover();
-  await expect(box).toHaveCSS('width', '240px');
+  await expect(box).toHaveCSS('width', '300px');
 });
 
 test('só a pesquisa global do cabeçalho expande; o foco mantém a largura ao retirar o ponteiro', async ({ page }) => {
@@ -53,6 +53,20 @@ test('o foco do teclado continua visível no campo inválido', async ({ page }) 
   await expect(invalid).toHaveAttribute('aria-invalid', 'true');
   await expect(invalid).toHaveCSS('outline-style', 'solid');
   await expect(invalid).toHaveCSS('outline-width', '2px');
+});
+
+test('o campo de valor mostra dois pixels de foco no grupo inteiro com mouse e teclado', async ({ page }) => {
+  await page.goto('/dev/styleguide');
+  const money = page.getByRole('textbox', { name: 'Valor', exact: true });
+  const frame = page.locator('[data-slot="input-group"]').filter({ has: money });
+  await money.click();
+  await expect(frame).toHaveCSS('border-top-width', '1px');
+  await expect(frame).toHaveCSS('box-shadow', /0px 0px 0px 1px inset/);
+  await money.press('Tab');
+  await expect(frame).toHaveCSS('box-shadow', 'none');
+  await page.keyboard.press('Shift+Tab');
+  await expect(money).toBeFocused();
+  await expect(frame).toHaveCSS('box-shadow', /0px 0px 0px 1px inset/);
 });
 
 test('botão de perfil usa o texto visível como nome acessível (WCAG 2.5.3)', async ({ page }, info) => {

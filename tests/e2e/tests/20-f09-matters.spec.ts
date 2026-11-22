@@ -64,6 +64,9 @@ test.describe('F-09 Processos', () => {
     const m = await a.get(`/matters/${id}`);
     expect(m.recordNumber).toMatch(/^\d{4}$/);
     await expect(page.getByText(`Ficha ${m.recordNumber}`, { exact: true })).toBeVisible();
+    const dataCard = page.locator('[data-slot="card"]').filter({ has: page.getByRole('heading', { name: 'Dados processuais', exact: true }) });
+    await expect(dataCard.getByText(m.recordNumber, { exact: true })).toBeVisible();
+    await expect(dataCard.getByRole('button', { name: /(?:Mais|Menos) detalhes/i })).toHaveCount(0);
     const roles = m.parties.map((p: { roleName: string; isClient: boolean; contactName: string }) => `${p.isClient ? 'C' : 'E'}:${p.roleName}:${p.contactName}`);
     expect(roles).toContain(`C:Autor:Cliente Proc ${sfx}`);
     expect(roles).toContain(`E:Réu:Réu Novo ${sfx}`);

@@ -27,6 +27,15 @@ test('cabeçalho, indicador de alertas e seletor compacto', async ({ page }, inf
   await page.route('**/api/v1/alerts/counts', (route) => route.fulfill({ json: { unread: 7 } }));
   await page.goto('/app/matters/new?type=LAWSUIT');
   const banner = page.getByRole('banner');
+  const add = banner.getByRole('button', { name: 'Adicionar', exact: true });
+  await expect(add).toHaveCSS('background-color', await themeColor(page, '--identity-deep'));
+  await expect(add).toHaveCSS('border-radius', /^(9999|3\.3\d+e\+07)px$/);
+  const searchFrame = banner.getByRole('search', { name: 'Pesquisa global' }).locator('[data-field-frame]');
+  await expect(searchFrame).toHaveCSS('border-radius', /^(9999|3\.3\d+e\+07)px$/);
+  for (const edge of ['padding-left', 'padding-right']) {
+    await expect(add).toHaveCSS(edge, '20px');
+    await expect(searchFrame).toHaveCSS(edge, '8px');
+  }
   await expect(banner.getByRole('button', { name: 'Resultados de buscas', exact: true })).toHaveCSS('border-radius', /^(9999|3\.3\d+e\+07)px$/);
   for (const name of ['Business intelligence', 'Administração', 'Configurações']) {
     await expect(banner.getByRole('button', { name, exact: true })).toHaveCount(0);

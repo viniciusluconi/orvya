@@ -17,6 +17,14 @@ for (const width of [390, 768, 1366]) {
     await select.click();
     const list = page.getByRole('listbox');
     await expect(list).toBeVisible();
+    const panel = page.locator('[data-field-panel]').filter({ has: list });
+    await expect(panel).toHaveCSS('border-right-width', '2px');
+    await expect(panel).toHaveCSS('border-bottom-color', await select.evaluate(node => getComputedStyle(node).borderColor));
+    const above = (await page.locator('[data-slot="select-content"]').getAttribute('data-side')) === 'top';
+    for (const end of ['left', 'right']) {
+      await expect(select).toHaveCSS(`border-${above ? 'top' : 'bottom'}-${end}-radius`, '0px');
+      await expect(panel).toHaveCSS(`border-${above ? 'bottom' : 'top'}-${end}-radius`, '0px');
+    }
     await list.getByRole('option', { name: 'Alta', exact: true }).click();
     await expect(select).toHaveValue('2');
     await expect(list).not.toBeVisible();

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { themeColor } from './helpers';
 
 test('badges e contadores seguem o formato das notícias', async ({ page }) => {
   await page.goto('/dev/styleguide');
@@ -31,20 +32,23 @@ for (const width of [320, 1366]) {
     await page.goto('/dev/styleguide');
     const first = page.getByRole('tab', { name: 'Resumo', exact: true });
     const last = page.getByRole('tab', { name: 'Histórico', exact: true });
-    const lineIsVisible = (tab: typeof first) => tab.evaluate((element) => {
-      const line = getComputedStyle(element, '::after');
-      const tabBox = element.getBoundingClientRect();
-      const listBox = element.closest('[data-slot="tabs-list"]')!.getBoundingClientRect();
-      const bottom = tabBox.bottom - parseFloat(line.bottom);
-      return line.opacity === '1' && parseFloat(line.height) === 4 &&
-        bottom <= listBox.bottom && bottom - 4 >= listBox.top;
-    });
+    const list = page.getByRole('tablist').filter({ has: first });
+    const navy = await themeColor(page, '--identity-navy-subtle');
+    await expect(list).toHaveCSS('border-bottom-width', '2px');
+    await expect(list).toHaveCSS('border-bottom-color', navy);
     await expect(first).toHaveAttribute('aria-selected', 'true');
-    await expect.poll(() => lineIsVisible(first)).toBe(true);
+    await expect(first).toHaveCSS('background-color', navy);
     await last.click();
     await expect(last).toHaveAttribute('aria-selected', 'true');
-    await expect.poll(() => lineIsVisible(last)).toBe(true);
-    await expect.poll(() => first.evaluate((element) => getComputedStyle(element, '::after').opacity)).toBe('0');
+    await expect(last).toHaveCSS('background-color', navy);
+    await expect(first).not.toHaveCSS('background-color', navy);
+    expect(await last.evaluate(element => {
+      const list = element.closest('[role="tablist"]')!;
+      const bounds = list.getBoundingClientRect();
+      const tab = element.getBoundingClientRect();
+      return tab.left >= bounds.left && tab.right <= bounds.right + 1 &&
+        Math.abs(tab.bottom - (bounds.bottom - 2)) <= 1;
+    })).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 }

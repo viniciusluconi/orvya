@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { seedCsrfCookie } from './helpers';
+import { seedCsrfCookie, themeColor } from './helpers';
 
 test.beforeEach(async ({ context, baseURL }) => { await seedCsrfCookie(context, baseURL); });
 
@@ -192,10 +192,22 @@ for (const width of [390, 768, 1366]) {
     else {
       for (const name of ['Visão geral', 'Andamentos', 'Atividades', 'Documentos', 'Financeiro'])
         await expect(navigation.getByRole('link', { name, exact: true })).toBeVisible();
-      await navigation.getByRole('link', { name: 'Visão geral', exact: true }).click();
+      const overview = navigation.getByRole('link', { name: 'Visão geral', exact: true });
+      await overview.click();
+      await expect(overview).toHaveAttribute('aria-current', 'page');
+      await expect(overview).toHaveCSS('background-color', await themeColor(page, '--identity-navy-subtle'));
+      await expect(overview).toHaveCSS('height', '32px');
+      await expect(navigation).toHaveCSS('border-bottom-width', '2px');
+      await expect(navigation).toHaveCSS('border-bottom-color', await themeColor(page, '--identity-navy-subtle'));
     }
     await expect(page).toHaveURL(/tab=data/);
     const edit = page.getByRole('button', { name: 'Editar objeto e observações', exact: true });
+    await expect(edit).toHaveText('');
+    await expect(edit.locator('[data-symbol="edit"]')).toBeVisible();
+    await expect(edit).toHaveCSS('color', await themeColor(page, '--primary'));
+    await edit.hover();
+    await expect(edit).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(edit).toHaveCSS('color', await themeColor(page, '--identity-primary-500'));
     await edit.click();
     const panel = page.getByRole('dialog', { name: 'Editar objeto e observações' });
     await expect(panel).toBeVisible();
