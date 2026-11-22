@@ -7,7 +7,7 @@
     position: fixed;
     inset: 0 0 auto;
     z-index: 60;
-    height: 4px;
+    height: 2px;
     pointer-events: none;
     color: var(--primary-action, var(--identity-primary));
     background: color-mix(in srgb, currentColor 15%, transparent);
@@ -29,21 +29,15 @@
     transition: none;
   }
   body:has([data-slot='page-loading']) [data-route-loading] { display: none; }
-  body:has([data-slot='page-loading'], [data-route-loading]) > #page-loading-bar::before {
-    transform: scaleX(.12);
+  body:has([data-slot='page-loading']) > #page-loading-bar::before {
+    transform: scaleX(0);
+  }
+  body:has([data-route-loading]) > #page-loading-bar::before {
+    transform: scaleX(var(--page-loading-progress, 0));
   }
   @media (prefers-reduced-motion: no-preference) {
-    #page-loading-bar::before { transition: transform 180ms ease-out; }
-    body:has([data-slot='page-loading'], [data-route-loading]) > #page-loading-bar::before {
-      animation: page-loading-fill 45s linear both;
+    body:has([data-route-loading]:not([aria-valuenow='0'])) > #page-loading-bar::before {
+      transition: transform 300ms ease-out;
     }
   }
-}
-
-@keyframes page-loading-fill {
-  from { transform: scaleX(.03); }
-  2% { transform: scaleX(.28); }
-  10% { transform: scaleX(.58); }
-  35% { transform: scaleX(.82); }
-  to { transform: scaleX(.96); }
 }
