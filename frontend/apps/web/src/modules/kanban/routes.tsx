@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { Navigate, useLocation, type RouteObject } from 'react-router-dom';
-import { Spinner } from '@orvya/ui';
+import { PageLoading } from '@orvya/ui';
 
 const CrmPage = lazy(() => import('./KanbanPage'));
 function LegacyCrmRedirect() {
@@ -11,7 +11,7 @@ export const routes: RouteObject[] = [
   {
     path: 'crm',
     element: (
-      <Suspense fallback={<Spinner />}>
+      <Suspense fallback={<PageLoading />}>
         <CrmPage />
       </Suspense>
     ),

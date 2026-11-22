@@ -20,7 +20,7 @@ import {
   PageHeader,
   PercentInput,
   Select,
-  Spinner,
+  PageLoading,
   TableSurface,
   TextInput,
   useConfirm,
@@ -252,7 +252,7 @@ export default function CalculationPage() {
       return 'Cálculo salvo e calculado.';
     });
 
-  if (id && detail.isPending) return <Spinner />;
+  if (id && detail.isPending) return <PageLoading />;
   if (detail.error)
     return (
       <>

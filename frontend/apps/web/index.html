@@ -3,15 +3,19 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#007EBD" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=orvya-2026-11d" />
-    <link rel="icon" type="image/png" sizes="96x96" href="/favicon.png?v=orvya-2026-11d" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=orvya-2026-11d" />
+    <meta name="theme-color" content="#0658A4" />
+    <link rel="stylesheet" href="/src/styles/page-loading.css" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=orvya-2026-11f" />
+    <link rel="icon" type="image/png" sizes="96x96" href="/favicon.png?v=orvya-2026-11f" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=orvya-2026-11f" />
     <script src="/theme-init.js"></script>
     <title>Orvya</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="page-loading-bar" aria-hidden="true"></div>
+    <div id="root">
+      <div data-slot="page-loading" role="progressbar" aria-label="Carregando página"></div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

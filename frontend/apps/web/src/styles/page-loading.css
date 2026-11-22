@@ -1,0 +1,34 @@
+@layer theme, base, components, utilities;
+@import '@orvya/tokens/identity.css';
+
+/* Também atende ao primeiro carregamento, antes de o React montar a página. */
+@layer components {
+  #page-loading-bar {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 60;
+    height: 4px;
+    pointer-events: none;
+    color: var(--primary-action, var(--identity-primary));
+    background: currentColor;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 120ms ease-out 320ms, visibility 0s 440ms;
+  }
+  body:has([data-slot='page-loading'], [data-route-loading]) > #page-loading-bar {
+    opacity: 1;
+    visibility: visible;
+    transition: none;
+  }
+  body:has([data-slot='page-loading']) [data-route-loading] { display: none; }
+  @media (prefers-reduced-motion: no-preference) {
+    body:has([data-slot='page-loading'], [data-route-loading]) > #page-loading-bar {
+      animation: page-loading-pulse 1.6s ease-in-out infinite alternate;
+    }
+  }
+}
+
+@keyframes page-loading-pulse {
+  from { opacity: 1; }
+  to { opacity: .78; }
+}

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { Outlet, ScrollRestoration, useBlocker, useLocation } from 'react-router-dom';
 import { draftRegistry, useConfirm } from '@orvya/ui';
+import { RouteLoading } from './RouteLoading';
 
 /** Um blocker para todos os editores, inclusive troca de alvo na querystring. */
 export function NavigationCoordinator() {
@@ -60,5 +61,5 @@ export function NavigationCoordinator() {
       document.removeEventListener('keydown', interacted, true);
     };
   }, [location.pathname]);
-  return <><Outlet /><ScrollRestoration /></>;
+  return <><RouteLoading key={location.key} /><Outlet /><ScrollRestoration /></>;
 }

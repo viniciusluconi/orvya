@@ -1,10 +1,10 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import type { RouteObject } from 'react-router-dom';
-import { Spinner } from '@orvya/ui';
+import { PageLoading } from '@orvya/ui';
 
 const WorkspacePage = lazy(() => import('./WorkspacePage'));
 const TaskListsPage = lazy(() => import('./TaskListsPage'));
-const S = ({ children }: { children: ReactNode }) => <Suspense fallback={<Spinner />}>{children}</Suspense>;
+const S = ({ children }: { children: ReactNode }) => <Suspense fallback={<PageLoading />}>{children}</Suspense>;
 
 export const routes: RouteObject[] = [
   { path: 'workspace', element: <S><WorkspacePage /></S> },

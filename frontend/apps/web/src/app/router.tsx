@@ -2,7 +2,7 @@ import { NavigationCoordinator } from './NavigationCoordinator';
 import { RecoveryBoundary } from '@/components/RecoveryBoundary';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { createBrowserRouter, Navigate, Outlet, useLocation, type RouteObject } from 'react-router-dom';
-import { Banner, Button, ErrorState, Spinner, useToast } from '@orvya/ui';
+import { Banner, Button, ErrorState, PageLoading, useToast } from '@orvya/ui';
 import { errorMessage } from '@/lib/api';
 import { hasPlatformArea, platformAreasAnyForPage, platformAreasForPage, platformHome } from '@orvya/shared';
 import { AuthProvider, sessionExpired, useMe, useSignOut } from '@/lib/auth';
@@ -53,7 +53,7 @@ const Pw = {
   Signup: lazy(() => import('@/pages/public/SignupPage').then((m) => ({ default: m.SignupPage }))),
 };
 
-const S = ({ children }: { children: ReactNode }) => <Suspense fallback={<Spinner className="min-h-svh" />}>{children}</Suspense>;
+const S = ({ children }: { children: ReactNode }) => <Suspense fallback={<PageLoading />}>{children}</Suspense>;
 
 function RouteError() {
   return <ErrorState title="Não foi possível abrir esta página." description="Recarregue para tentar novamente; o endereço será mantido." actions={<Button size="sm" onClick={() => window.location.reload()}>Recarregar aplicativo</Button>} />;
@@ -69,7 +69,7 @@ function OutsideApp() {
   const [leave] = useState(() => !siteOnThisHost());
   const target = siteUrl(loc.pathname + loc.search + loc.hash);
   useEffect(() => { if (leave) window.location.replace(target); }, [leave, target]);
-  return <PublicLayout>{leave ? <Spinner /> : <Suspense fallback={<Spinner />}><NotFoundPage /></Suspense>}</PublicLayout>;
+  return <PublicLayout>{leave ? <PageLoading /> : <Suspense fallback={<PageLoading />}><NotFoundPage /></Suspense>}</PublicLayout>;
 }
 
 function RedirectToLogin() {
@@ -147,7 +147,7 @@ const appRoutes: RouteObject[] = [
 
 export const router = createBrowserRouter([{ element: <NavigationCoordinator />, errorElement: <RecoveryBoundary><RouteError /></RecoveryBoundary>, children: [
   {
-    element: <Suspense fallback={<PublicLayout><Spinner /></PublicLayout>}><Outlet /></Suspense>,
+    element: <Suspense fallback={<PublicLayout><PageLoading /></PublicLayout>}><Outlet /></Suspense>,
     errorElement: <PublicLayout><RouteError /></PublicLayout>,
     children: [
       { path: '/login', element: <LoginPage /> },

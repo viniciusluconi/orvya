@@ -2,7 +2,7 @@ import { TableHeader as MatrixHeader, TableRow as MatrixRow, TableHead as Matrix
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Banner, Button, Card, EmptyState, Icon, PageHeader, Spinner, TableSurface, useToast } from '@orvya/ui';
+import { Banner, Button, Card, EmptyState, Icon, PageHeader, PageLoading, TableSurface, useToast } from '@orvya/ui';
 import type { CalculationInput } from '@orvya/shared/calc/engine/types';
 import type { ComputeResponse } from '@orvya/shared/calc/contracts';
 import { buildSheet } from '@orvya/shared/calc/presentation/sheet';
@@ -35,7 +35,7 @@ export default function CalculationMemoryPage() {
     }
   };
 
-  if (detail.isPending) return <Spinner />;
+  if (detail.isPending) return <PageLoading />;
   if (detail.error) return <ErrorCard title="Não foi possível carregar o cálculo." error={detail.error} onRetry={() => void detail.refetch()} />;
   const result = detail.data.lastResult;
   const sheet = result ? buildSheet(result.input, result.result, result.computedAt) : null;

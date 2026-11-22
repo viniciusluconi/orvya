@@ -4,7 +4,7 @@ import { AuthCtx } from './authContext';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useContext, useEffect, useLayoutEffect, useSyncExternalStore, type ReactNode } from 'react';
 import { Permissions, type ActivityType, type MemberCtx, type OfficeAction, type PlatformArea } from '@orvya/shared';
-import { ErrorState, Spinner } from '@orvya/ui';
+import { ErrorState, PageLoading } from '@orvya/ui';
 import { api, ApiError } from './api';
 import { Banner, Button, Modal, draftRegistry, useConfirm } from '@orvya/ui';
 import { identityOf, sessionContext } from './sessionContext';
@@ -101,7 +101,7 @@ export function AuthProvider({ children, fallback }: { children: ReactNode; fall
       sessionContext.accept(data, !!data && sessionContext.identity() !== identityOf(data));
   }, [data, dataUpdatedAt, isFetching]);
   useEffect(() => sessionContext.listen(() => { void qc.invalidateQueries({ queryKey: ME_KEY }); }), [qc]);
-  if (isLoading) return <Spinner className="min-h-svh" />;
+  if (isLoading) return <PageLoading />;
   if (isError && !data) return <div className="flex min-h-svh items-center justify-center p-6"><ErrorState className="max-w-[var(--size-empty-copy-w)]" title="Não foi possível verificar sua sessão." description="Confira a conexão e tente novamente." onRetry={() => void refetch()} /></div>;
   if (!data) { setTimeZone(null); return <>{fallback}</>; }
   setTimeZone(data.preferences?.timezone);

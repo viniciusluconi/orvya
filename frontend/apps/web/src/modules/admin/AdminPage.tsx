@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
-import { EmptyState, PageHeader, Spinner } from '@orvya/ui';
+import { EmptyState, PageHeader, PageLoading } from '@orvya/ui';
 import { usePerms } from '@/lib/auth';
 import { ADMIN_TAB_LINKS, AdminTabs, useAdminTabItems, type AdminTabKey as TabKey } from './AdminTabs';
 
@@ -30,7 +30,7 @@ export default function AdminPage() {
     <>
       <AdminTabs active={tab as TabKey} />
       <div className="flex flex-col gap-5">
-        <Suspense fallback={<Spinner />}>
+        <Suspense fallback={<PageLoading />}>
           {tab === 'office' && <OfficeTab />}
           {tab === 'teams' && <TeamsTab />}
           {tab === 'access' && <AccessTab />}

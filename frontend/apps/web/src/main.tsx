@@ -58,7 +58,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
       <FeedbackProvider errorMessage={errorMessage}>
         {/* Links do design system (voltar, indicadores, abas) navegam pelo roteador, sem recarregar a página. */}
         <LinkProvider component={Link}>
-          <RouterProvider router={router} />
+          <RouterProvider router={router} useTransitions={false} />
         </LinkProvider>
       </FeedbackProvider>
     </QueryClientProvider>

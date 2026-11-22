@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Spinner } from '@orvya/ui';
+import { PageLoading } from '@orvya/ui';
 import { useSignOut } from '@/lib/auth';
 import { safeReturnUrl } from '@/lib/siteLinks';
 import { PublicLayout } from '@/layouts/PublicLayout';
@@ -24,5 +24,5 @@ export default function SignOutPage() {
       window.location.replace(target);
     })();
   }, [signOut, target]);
-  return <PublicLayout><Spinner label="Saindo do Orvya…" /></PublicLayout>;
+  return <PublicLayout><PageLoading label="Saindo do Orvya…" /></PublicLayout>;
 }
