@@ -199,11 +199,13 @@ class InstallService
             throw Errors::field('admin.email', 'E-mail já cadastrado.');
         }
         $passwordHash = AuthService::hashPassword($d['admin']['password']);
-        ['user' => $user, 'tenant' => $tenant] = Db::adminTx(function () use ($d, $passwordHash) {
+        ['user' => $user, 'tenant' => $tenant] = Db::adminTx(function () use ($req, $d, $passwordHash) {
             $count = InstallationState::admin()->where('id', 1)->whereNull('completedAt')->update(['completedAt' => Carbon::now()]);
             if ($count === 0) {
                 throw new AppError(409, 'INSTALL_ALREADY_COMPLETED', 'A instalação já foi concluída.');
             }
+            // O UPDATE acima travou a instalação. Revalide a assinatura caso o token tenha girado após o controller.
+            $this->assertInstallCookie($req);
             $user = User::admin()->create([
                 'email' => $d['admin']['email'], 'name' => $d['admin']['name'], 'passwordHash' => $passwordHash, 'passwordChangedAt' => Carbon::now(),
                 'platformRole' => 'SUPER_ADMIN', 'platformAreas' => Permissions::PLATFORM_AREAS, 'platformRoleGrantedAt' => Carbon::now(),

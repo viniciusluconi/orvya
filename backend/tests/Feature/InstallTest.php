@@ -18,8 +18,10 @@ use App\Models\User;
 use App\Models\UserPreference;
 use App\Modules\Asaas\AsaasClient;
 use App\Modules\Install\InstallService;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\Client\Factory;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Mockery;
 use RuntimeException;
@@ -149,6 +151,23 @@ class InstallTest extends TestCase
         $g->post('/install/validate', ['step' => 4, 'data' => ['appUrl' => 'http://localhost:8088', 'smtp' => ['skip' => true], 'asaas' => ['environment' => 'NONE']]])->assertOk();
         $asaas = $g->post('/install/validate', ['step' => 4, 'data' => ['appUrl' => 'https://exemplo.com', 'smtp' => ['skip' => true], 'asaas' => ['environment' => 'SANDBOX']]]);
         $asaas->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'asaas.apiKey');
+    }
+
+    public function test_rotacao_apos_validar_o_cookie_impede_a_conclusao(): void
+    {
+        $g = $this->liberado();
+        $body = $this->dados();
+        $rotated = false;
+        DB::connection('admin')->listen(static function (QueryExecuted $query) use (&$rotated, $body) {
+            if (! $rotated && in_array($body['admin']['email'], $query->bindings, true)) {
+                $rotated = true;
+                InstallationState::admin()->whereKey(1)->update(['installTokenHash' => Crypto::sha256('novo-token')]);
+            }
+        });
+        $g->post('/install/complete', $body)->assertStatus(401)->assertJsonPath('error.code', 'INSTALL_TOKEN_REQUIRED');
+        $this->assertTrue($rotated);
+        $this->assertNull(InstallationState::admin()->findOrFail(1)->completedAt);
+        $this->assertFalse(User::admin()->where('email', $body['admin']['email'])->exists());
     }
 
     public function test_conclusao_cria_super_admin_escritorio_e_sessao(): void
