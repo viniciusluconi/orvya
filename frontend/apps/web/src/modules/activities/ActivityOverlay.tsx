@@ -6,11 +6,12 @@ import { useSingleFlight } from '@/lib/useSingleFlight';
 import { draftRegistry } from '@orvya/ui';
 import { TabPanel } from '@orvya/ui';
 import { crmText } from '@/lib/crm';
+import { ActivityTypeIcon } from '@/components/ActivityTypeIcon';
 import { ErrorCard } from '@/components/ErrorCard';
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ACTIVITY_STATUS_LABEL, ACTIVITY_TYPE_LABEL, MODALITY_LABEL, PRIORITY_LABEL, PRIORITY_LEVELS, RECURRENCE_LABEL } from '@orvya/shared';
+import { ACTIVITY_STATUS_LABEL, ACTIVITY_TYPE_LABEL, ACTIVITY_TYPES, MODALITY_LABEL, PRIORITY_LABEL, PRIORITY_LEVELS, RECURRENCE_LABEL } from '@orvya/shared';
 import { PriorityFlag } from './PriorityFlag';
 import {
   actionHover,
@@ -28,9 +29,8 @@ import {
   Modal,
   Popover,
   RichTextView,
-  Select,
   Spinner,
-  Tabs,
+  Segmented,
   TextInput,
   addDaysIso,
   nextWeekdayIso,
@@ -39,14 +39,15 @@ import {
 } from '@orvya/ui';
 import { useQuickAdd } from '@/app/quickAdd';
 import { api, errorMessage } from '@/lib/api';
-import { useMe } from '@/lib/auth';
+import { useMe, usePerms } from '@/lib/auth';
 import { dateTime, relative, todayIso } from '@/lib/format';
 import { useMembers, useTeams } from '@/lib/lookups';
 import { useLiveEvents } from '@/modules/alerts/live';
 import { TYPE_COLOR, TYPE_NOUN, activitySchedule, invalidateActivities, reopenConfirm, rescheduleActivity, responsibleName, whenLabel, type Activity, type ActivityDetail, type Checklist, type CommentRow } from './api';
 import { Button as ShadButton } from '@orvya/ui/shadcn/button';
 import { cn } from '@orvya/ui/lib/utils';
-import { inlineClass } from './classes';
+import { ResponsibleAvatar } from './ResponsibleAvatar';
+import { activityRowActions, inlineClass } from './classes';
 import { ActivityAttachments } from './ActivityAttachments';
 import { completeActivity, useCancellationPrompt, useCompletionPrompt, type CompletionInput } from './ActivityCompletion';
 import { ActivityDescriptionEditor } from './ActivityDescriptionEditor';
@@ -55,6 +56,8 @@ import { ActivityCompletionButton } from './ActivityCompletionButton';
 import { CommentInput } from './CommentInput';
 import { CommentText } from './CommentText';
 import { ActivityReminderButton } from './ActivityReminderButton';
+
+const fieldBadgeClass = 'text-sm font-normal normal-case';
 
 type Tab = 'documents' | 'activities' | 'checklists' | 'comments' | 'history';
 
@@ -93,7 +96,6 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
   const { name } = useMembers();
   const [tab, setTab] = useState<Tab>('documents');
   const [newChecklist, setNewChecklist] = useState(false);
-  const [workflowOpen, setWorkflowOpen] = useState(false);
   const q = useQuery({ queryKey: ['activity', id], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<ActivityDetail>(`/activities/${id}`, undefined, { signal }), retry: false });
   const a = q.data;
 
@@ -148,7 +150,7 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
       return <EmptyState illustration="not-found" title="Atividade não encontrada" description="Ela pode ter sido excluída ou você não tem acesso a ela." />;
     const p = a.permissions;
     const dateLabel = whenLabel(a) || 'Sem data';
-    const dateBadge = <Badge wrap tone={a.overdue ? 'danger' : 'neutral'}><Icon name="calendar_month" />{dateLabel}</Badge>;
+    const dateBadge = <Badge className={fieldBadgeClass} wrap tone={a.overdue ? 'danger' : 'neutral'}><Icon name="calendar_month" />{dateLabel}</Badge>;
     // Registro: só o texto, a data informada, o responsável e quem inseriu e quando.
     if (a.type === 'RECORD')
       return (
@@ -156,7 +158,7 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
           <div className="flex max-w-full min-w-0 flex-col gap-3 border-b border-border px-4 py-5 md:px-5">
             <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
               <Meta label="Data">{dateBadge}</Meta>
-              <Meta label="Responsável"><Badge wrap>{responsibleName(a, name)}</Badge></Meta>
+              <Meta label="Responsável"><Badge className={fieldBadgeClass} wrap>{responsibleName(a, name)}</Badge></Meta>
               <Meta label="Registrado por">{name(a.createdById)}</Meta>
               <Meta label="Registrado em">{dateTime(a.createdAt).replace(', ', ' às ')}</Meta>
 
@@ -177,11 +179,7 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
             <Meta label="Responsável">
               <ResponsibleEditor id={a.responsibleId} teamId={a.responsibleTeamId} meId={me.user.id} label={responsibleName(a, name)} disabled={!p.canEdit} onChange={quick} />
             </Meta>
-            <Meta label="Status">
-              <Badge tone={a.overdue ? 'danger' : a.status === 'DONE' ? 'success' : 'neutral'}>
-                {a.overdue ? 'Atrasada' : ACTIVITY_STATUS_LABEL[a.status]}
-              </Badge>
-            </Meta>
+            <Meta label="Status">{a.overdue ? 'Atrasada' : ACTIVITY_STATUS_LABEL[a.status]}</Meta>
             <Meta label="Prioridade">
               <PriorityEditor value={a.priority} disabled={!p.canEdit} onChange={(priority) => quick({ priority })} />
             </Meta>
@@ -198,28 +196,22 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
         <div className="flex max-w-full min-w-0 flex-1 flex-col gap-4 px-4 py-5 md:px-5 [&>*]:max-w-full [&>*]:min-w-0">
           <ActivityDescriptionEditor key={a.id} activity={a} canEdit={p.canEdit} />
           <ActivityResult activity={a} block />
-          <Tabs<Tab> idPrefix="tabs-activityoverlay-1"
+          <Segmented<Tab> idPrefix="tabs-activityoverlay-1"
             ariaLabel="Seções da atividade"
             value={tab}
             onChange={guardedTab}
-            items={[
-              { key: 'documents', label: `Documentos${a.attachments?.length ? ` (${a.attachments.length})` : ''}` },
-              { key: 'activities', label: `Atividades${a.children.length ? ` (${a.children.length})` : ''}` },
-              { key: 'checklists', label: `Checklists${a.checklists.length ? ` (${a.checklists.length})` : ''}` },
-              { key: 'comments', label: `Comentários${a.commentCount ? ` (${a.commentCount})` : ''}` },
-              { key: 'history', label: 'Histórico de alterações' },
+            options={[
+              { value: 'documents', label: `Documentos${a.attachments?.length ? ` (${a.attachments.length})` : ''}` },
+              { value: 'activities', label: `Atividades${a.children.length ? ` (${a.children.length})` : ''}` },
+              { value: 'checklists', label: `Checklists${a.checklists.length ? ` (${a.checklists.length})` : ''}` },
+              { value: 'comments', label: `Comentários${a.commentCount ? ` (${a.commentCount})` : ''}` },
+              { value: 'history', label: 'Histórico de alterações' },
             ]}
           /><TabPanel idPrefix="tabs-activityoverlay-1" value={tab}>
           {tab === 'activities' && (
             <SubActivities
               a={a}
               onOpen={openActivity}
-              onAddTask={() => quickAdd('TASK', { parentActivityId: a.id, matterId: a.matter?.id, matterLabel: a.matter?.title, consultationId: a.consultation?.id, consultationLabel: a.consultation?.subject })}
-              onAddChecklist={() => {
-                setTab('checklists');
-                setNewChecklist(true);
-              }}
-              onAddWorkflow={() => setWorkflowOpen(true)}
               onToggle={async (childId, isDone) => {
                 const child = a.children.find((c) => c.id === childId);
                 if (isDone) { if (child && await confirm(reopenConfirm(child))) reopen(childId); return; }
@@ -227,7 +219,7 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
               }}
             />
           )}
-          {tab === 'documents' && <ActivityAttachments activityId={a.id} attachments={a.attachments ?? []} canEdit={p.canEdit} onUpdated={refresh} />}
+          {tab === 'documents' && <ActivityAttachments tabAction activityId={a.id} attachments={a.attachments ?? []} canEdit={p.canEdit} onUpdated={refresh} />}
           {tab === 'checklists' && <Checklists a={a} creating={newChecklist} setCreating={setNewChecklist} />}
           {tab === 'comments' && <Comments activityId={a.id} />}
           {tab === 'history' && <History activityId={a.id} />}
@@ -294,12 +286,10 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
 
   const accent = a ? TYPE_COLOR[a.type] : 'var(--primary)';
   return (
-    <>
-      <Modal dividers={false} open onClose={requestClose} title={a ? <span className={cn(a.status === 'DONE' && 'text-muted-foreground line-through')}>{a.title}</span> : 'Atividade'} headerExtra={headerExtra} headerActions={headerActions} ariaLabel={a ? `${ACTIVITY_TYPE_LABEL[a.type]}: ${a.title}` : 'Atividade'} accent={accent} unpadded footer={footer()}>
-        {content()}
-      </Modal>
-      {workflowOpen && a && <ApplyWorkflowModal activityId={a.id} onClose={() => setWorkflowOpen(false)} onDone={refresh} />}
-    </>
+    <Modal dividers={false} open onClose={requestClose}
+      title={a ? <span className={cn(a.status === 'DONE' && 'text-muted-foreground line-through')}>{a.title}</span> : 'Atividade'} headerExtra={headerExtra} headerActions={headerActions} ariaLabel={a ? `${ACTIVITY_TYPE_LABEL[a.type]}: ${a.title}` : 'Atividade'} accent={accent} unpadded footer={footer()}>
+      {content()}
+    </Modal>
   );
 }
 
@@ -307,7 +297,7 @@ function Meta({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <span className="text-sm font-normal text-muted-foreground">{label}</span>
-      <span className="flex min-w-0 flex-wrap items-center gap-2 text-sm [overflow-wrap:anywhere] text-foreground [&_[data-slot=badge]]:text-[11px] [&_button]:max-w-full [&_button]:whitespace-normal">{children}</span>
+      <span className="flex min-w-0 flex-wrap items-center gap-2 text-sm [overflow-wrap:anywhere] text-foreground [&_button]:max-w-full [&_button]:whitespace-normal">{children}</span>
     </div>
   );
 }
@@ -348,13 +338,13 @@ export function ScheduleButton({ activity, onPick, compact, label }: {
           <Icon name="calendar_month" />
         </IconButton>
       ) : (
-        <Badge wrap asChild>
+        <Badge className={fieldBadgeClass} wrap asChild>
           <button ref={ref} type="button" aria-label={label ? `Reagendar: ${label}` : undefined} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-            <Icon name="calendar_month" />{label ?? 'Agendar'}
+            <Icon name="calendar_month" />{label ?? 'Agendar'}<Icon name="keyboard_arrow_down" />
           </button>
         </Badge>
       )}
-      <Popover anchor={ref} open={open} onClose={() => setOpen(false)} align="end" role="dialog" label="Reagendar" trapFocus>
+      <Popover variant="calendar" anchor={ref} open={open} onClose={() => setOpen(false)} align="end" role="dialog" label="Reagendar" trapFocus>
         {calendar}
       </Popover>
     </>
@@ -368,7 +358,7 @@ export function ResponsibleEditor({ id, teamId, label, meId, onChange, disabled,
   const { teams } = useTeams();
   const options = members.members.filter((member) => member.status === 'ACTIVE');
   const teamOptions = teams.filter((team) => team.memberIds.length);
-  if (disabled && !compact) return <Badge wrap>{label}</Badge>;
+  if (disabled && !compact) return <Badge className={fieldBadgeClass} wrap>{label}</Badge>;
   return (
     <Dropdown trigger={(props) => compact ? (
       <Tooltip content={icon ? 'Alterar responsável' : label}><ShadButton
@@ -382,7 +372,7 @@ export function ResponsibleEditor({ id, teamId, label, meId, onChange, disabled,
         {icon ? <Icon name="person_edit" /> : <Avatar name={label} me={id === meId} decorative />}
       </ShadButton></Tooltip>
     ) : (
-      <Badge wrap asChild>
+      <Badge className={fieldBadgeClass} wrap asChild>
         <button type="button" {...props} disabled={members.isLoading} aria-label={`Responsável: ${label}`}>
           {label}<Icon name="keyboard_arrow_down" />
         </button>
@@ -407,11 +397,11 @@ export function ResponsibleEditor({ id, teamId, label, meId, onChange, disabled,
 
 function PriorityEditor({ value, onChange, disabled }: { value: number; onChange: (v: number) => void; disabled?: boolean }) {
   const priority = <><PriorityFlag value={value} className="size-[11px]!" />{PRIORITY_LABEL[value] ?? PRIORITY_LABEL[0]}</>;
-  if (disabled) return <Badge wrap>{priority}</Badge>;
+  if (disabled) return <Badge className={fieldBadgeClass} wrap>{priority}</Badge>;
   return (
     <Dropdown
       trigger={(tp) => (
-        <Badge wrap asChild>
+        <Badge className={fieldBadgeClass} wrap asChild>
           <button type="button" {...tp}>{priority}<Icon name="keyboard_arrow_down" /></button>
         </Badge>
       )}
@@ -420,47 +410,49 @@ function PriorityEditor({ value, onChange, disabled }: { value: number; onChange
   );
 }
 
-function SubActivities({ a, onOpen, onAddTask, onAddChecklist, onAddWorkflow, onToggle }: { a: ActivityDetail; onOpen: (id: string) => void; onAddTask: () => void; onAddChecklist: () => void; onAddWorkflow: () => void; onToggle: (id: string, done: boolean) => void }) {
-  const navigate = useNavigate();
-  const addMenu = (
+function SubActivities({ a, onOpen, onToggle }: { a: ActivityDetail; onOpen: (id: string) => void; onToggle: (id: string, done: boolean) => void }) {
+  const quickAdd = useQuickAdd();
+  const perms = usePerms();
+  const me = useMe();
+  const { name } = useMembers();
+  const types = ACTIVITY_TYPES.filter(type => perms.canCreateActivity(type));
+  const addMenu = !perms.readOnly && types.length > 0 && (
     <Dropdown
       align="end"
       trigger={(tp) => (
-        <Button variant="outline" size="sm" iconRight={<Icon name="keyboard_arrow_down" />} {...tp}>
-          Adicionar tarefa
+        <Button variant="link" size="sm" iconRight={<Icon name="keyboard_arrow_down" />} {...tp}>
+          Adicionar atividade
         </Button>
       )}
-      items={[
-        { label: 'Adicionar tarefa', icon: <Icon name="add" />, onClick: onAddTask },
-        { label: 'Adicionar checklist', icon: <Icon name="checklist" />, onClick: onAddChecklist },
-        { label: 'Adicionar workflows', icon: <Icon name="repeat" />, onClick: onAddWorkflow },
-      ]}
+      items={types.map(type => ({
+        label: ACTIVITY_TYPE_LABEL[type],
+        icon: <ActivityTypeIcon type={type} />,
+        onClick: () => quickAdd(type, {
+          parentActivityId: a.id,
+          matterId: a.matter?.id, matterLabel: a.matter?.title,
+          consultationId: a.consultation?.id, consultationLabel: a.consultation?.subject,
+        }),
+      }))}
     />
   );
   if (!a.children.length)
     return (
-      <EmptyState compact illustration="tasks" title="Esta tarefa ainda não possui atividades" description="Você pode adicionar uma atividade avulsa ou criar um workflow." action={
-        <div className="flex flex-wrap justify-center gap-2">
-          <Button variant="link" onClick={() => navigate('/app/workflows')}>
-            Gerenciar workflows
-          </Button>
-          {addMenu}
-        </div>
-      } />
+      <EmptyState compact illustration="tasks" title="Nenhuma atividade vinculada" action={addMenu} />
     );
   return (
     <div className="flex flex-col">
-      <div className="row" style={{ justifyContent: 'flex-end', marginBottom: 'var(--space-3)' }}>{addMenu}</div>
+      {addMenu && <div className="mb-3 flex justify-end">{addMenu}</div>}
       {a.children.map((c) => (
-        <div key={c.id} className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border py-2 last:border-b-0 hover:bg-list-hover">
+        <div key={c.id} className="group/row flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border py-2 last:border-b-0 hover:bg-list-hover">
           <ShadButton variant="ghost" className={cn("block min-w-0 flex-1 overflow-hidden text-left text-ellipsis", c.overdue && c.status === 'OPEN' && "text-destructive hover:text-destructive", c.status !== 'OPEN' && "line-through")} onClick={() => onOpen(c.id)}>
             {c.title}
           </ShadButton>
           <span className={cn(c.overdue && c.status === 'OPEN' ? 'font-normal text-destructive' : 'muted', 'text-sm')}>{whenLabel(c)}</span>
-          <div className="ml-auto flex flex-none items-center justify-end gap-0 [--list-action-compact:var(--space-2)]">
+          <div className={cn('ml-auto', activityRowActions)}>
             <ActivityCompletionButton label={`${c.status !== 'OPEN' ? 'Reabrir' : 'Concluir'} ${c.title}`} status={c.status}
               disabled={!c.permissions.canComplete} onClick={() => onToggle(c.id, c.status !== 'OPEN')} />
           </div>
+          <ResponsibleAvatar activity={c} name={name} meId={me.user.id} />
           <ActivityResult activity={c} className="basis-full" />
         </div>
       ))}
@@ -493,15 +485,10 @@ function Checklists({ a, creating, setCreating }: { a: ActivityDetail; creating:
       toast.error(errorMessage(e), { id: toastId });
     } finally { setCreatingBusy(false); }
   });
+  const addButton = can && !creating && <Button variant="link" size="sm" onClick={() => setCreating(true)}>Adicionar checklist</Button>;
   return (
     <div className="stack-sm">
-      {can && !creating && (
-        <div className="row" style={{ justifyContent: 'flex-end' }}>
-          <Button variant="outline" size="sm" icon={<Icon name="add" />} onClick={() => setCreating(true)}>
-            Adicionar checklist
-          </Button>
-        </div>
-      )}
+      {a.checklists.length > 0 && addButton && <div className="flex justify-end">{addButton}</div>}
       {creating && (
         <SurfaceCard className="flex max-w-full min-w-0 flex-col">
           <Field label="Título do checklist" required>
@@ -514,7 +501,7 @@ function Checklists({ a, creating, setCreating }: { a: ActivityDetail; creating:
         </SurfaceCard>
       )}
       {!a.checklists.length && !creating && (
-        <EmptyState compact illustration="tasks" title="Nenhum checklist" description="Divida a atividade em itens e acompanhe o progresso." />
+        <EmptyState compact illustration="tasks" title="Nenhum checklist" description="Divida a atividade em itens e acompanhe o progresso." action={addButton} />
       )}
       {a.checklists.map((c) => (
         <ChecklistCard
@@ -672,72 +659,19 @@ function History({ activityId }: { activityId: string }) {
   const q = useQuery({ queryKey: ['activity', activityId, 'history'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<CommentRow[]>(`/activities/${activityId}/history`, undefined, { signal }) });
   if (q.isError) return <ErrorCard error={q.error} onRetry={() => q.refetch()} />;
   if (q.isLoading) return <Spinner />;
-  if (!q.data?.length) return <EmptyState compact illustration="history" title="Nenhuma alteração registrada" />;
+  const refresh = <Button variant="link" size="sm" onClick={() => void q.refetch()} disabled={q.isFetching}>Atualizar histórico</Button>;
+  if (!q.data?.length) return <EmptyState compact illustration="history" title="Nenhuma alteração registrada" action={refresh} />;
   return (
-    <ul className="m-0 flex list-none flex-col p-0">
-      {q.data.map((h) => (
-        <li key={h.id} className="flex gap-3 border-b border-border py-2 text-sm font-normal">
-          <time className="w-24 flex-none text-sm text-muted-foreground md:w-32" dateTime={h.createdAt}>{dateTime(h.createdAt)}</time>
-          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{h.text}</span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function ApplyWorkflowModal({ activityId, onClose, onDone }: { activityId: string; onClose: () => void; onDone: () => void }) {
-  const toast = useToast();
-  const navigate = useNavigate();
-  const q = useQuery({ queryKey: ['workflows'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<{ id: string; title: string; stepCount: number }[]>('/workflows', undefined, { signal }) });
-  const [wf, setWf] = useState('');
-  const [saving, setSaving] = useState(false);
-  const options = useMemo(() => (q.data ?? []).map((w) => ({ value: w.id, label: `${w.title} (${w.stepCount} atividade${w.stepCount === 1 ? '' : 's'})` })), [q.data]);
-  const editor = useEditorGuard({ wf }, saving);
-  const requestClose = () => editor.close(onClose);
-  return (
-    <Modal dividers={false}
-      open
-      onClose={requestClose}
-      width={560}
-      smallTitle
-      title="Adicionar workflow"
-      footer={
-        <>
-          <Button variant="outline" onClick={requestClose}>Cancelar</Button>
-          <Button
-            variant="default"
-            loading={saving}
-            disabled={!wf}
-            onClick={async () => {
-              setSaving(true);
-              const toastId = toast.loading('Aplicando workflow…');
-              try {
-                const r = await api.post<{ created: number }>(`/activities/${activityId}/apply-workflow`, { workflowId: wf });
-                toast.success(`${r.created} atividade(s) criada(s) pelo workflow.`, { id: toastId });
-                onDone();
-                editor.commit();
-                onClose();
-              } catch (e) {
-                toast.error(errorMessage(e), { id: toastId });
-              } finally {
-                setSaving(false);
-              }
-            }}
-          >
-            Aplicar
-          </Button>
-        </>
-      }
-    >
-      {q.isError ? <ErrorCard error={q.error} onRetry={() => q.refetch()} /> : q.isLoading ? (
-        <Spinner />
-      ) : !q.data?.length ? (
-        <EmptyState compact illustration="workflow" title="Você ainda não possui workflows" description="Crie listas de atividades predefinidas para facilitar o cumprimento dos seus prazos e audiências." action={<Button onClick={() => navigate('/app/workflows/new')}>Criar workflow</Button>} />
-      ) : (
-        <Field label="Workflow" required hint="As datas das atividades são calculadas a partir da data desta atividade (dias úteis consideram feriados).">
-          <Select value={wf} onChange={(e) => setWf(e.target.value)} placeholder="Selecione" options={options} />
-        </Field>
-      )}
-    </Modal>
+    <div className="flex flex-col gap-3">
+      <div className="flex justify-end">{refresh}</div>
+      <ul className="m-0 flex list-none flex-col p-0">
+        {q.data.map((h) => (
+          <li key={h.id} className="flex gap-3 border-b border-border py-2 text-sm font-normal">
+            <time className="w-24 flex-none text-sm text-muted-foreground md:w-32" dateTime={h.createdAt}>{dateTime(h.createdAt)}</time>
+            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{h.text}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

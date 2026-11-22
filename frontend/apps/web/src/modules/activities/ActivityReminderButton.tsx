@@ -1,5 +1,6 @@
-import { Dropdown, Icon, IconButton } from '@orvya/ui';
-import { modalIconHoverColor } from '@orvya/ui/lib/utils';
+import { Dropdown, Icon, Tooltip } from '@orvya/ui';
+import { closeButtonClass, cn } from '@orvya/ui/lib/utils';
+import { buttonVariants } from '@orvya/ui/shadcn/button';
 import type { ActivityDetail } from './api';
 import { activityReminderUrl } from './reminder';
 
@@ -9,12 +10,16 @@ export function ActivityReminderButton({ activity }: { activity: ActivityDetail 
     <Dropdown
       align="end"
       trigger={(props) => (
-        <IconButton label="Lembrar" title="Lembrar pelo WhatsApp" className={modalIconHoverColor} {...props}>
-          <span aria-hidden="true" className="inline-block size-4 shrink-0 bg-current" style={{
-            mask: 'url(/whatsapp.svg) center / contain no-repeat',
-            WebkitMask: 'url(/whatsapp.svg) center / contain no-repeat',
-          }} />
-        </IconButton>
+        <Tooltip content="Lembrar pelo WhatsApp">
+          <button type="button" aria-label="Lembrar" {...props}
+            className={cn(buttonVariants({ variant: 'ghost', size: 'icon-sm' }), closeButtonClass, 'aria-expanded:bg-transparent')}>
+            {/* O contorno fino do WhatsApp precisa de um pouco mais de espaço que o X para ter o mesmo peso visual. */}
+            <span aria-hidden="true" className="inline-block size-[0.9375rem] shrink-0 bg-current" style={{
+              mask: 'url(/whatsapp.svg) center / contain no-repeat',
+              WebkitMask: 'url(/whatsapp.svg) center / contain no-repeat',
+            }} />
+          </button>
+        </Tooltip>
       )}
       items={[
         { label: 'WhatsApp Web', icon: <Icon name="travel_explore" />, onClick: () => open('web') },

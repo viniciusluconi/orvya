@@ -14,14 +14,13 @@ import { completeActivity, useCompletionPrompt } from './ActivityCompletion';
 import { TYPE_NOUN, invalidateActivities, reopenConfirm, rescheduleActivity, responsibleName, whenLabel, type Activity } from './api';
 import { PriorityFlag, priorityOf, priorityText } from './PriorityFlag';
 import { ResponsibleAvatar } from './ResponsibleAvatar';
+import { activityRowActions } from './classes';
 import { ActivityResult } from './ActivityResult';
 import { ActivityCompletionButton } from './ActivityCompletionButton';
 import { cn } from '@orvya/ui/lib/utils';
 
 const control = 'size-7 rounded-full p-0';
 const textSmBold = 'text-sm font-normal text-muted-foreground max-md:col-start-2';
-/** Esconde os participantes quando as ações aparecem por cima (ou ao lado, em telas pequenas e de toque). */
-const avatarsUnderActions = 'transition-opacity duration-200 group-hover/row:pointer-events-none group-hover/row:opacity-0 group-focus-within/row:pointer-events-none group-focus-within/row:opacity-0 max-md:hidden pointer-coarse:hidden [@media(hover:none)]:hidden';
 type Completion = { phase: 'checking' | 'leaving' | 'hidden'; height: number; version: number; direction: 'complete' | 'reopen' };
 const returningActivities = new Set<string>();
 const pause = (milliseconds: number) => new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
@@ -95,7 +94,7 @@ export function ActivityList({ items, onOpen, plain, borderless }: { items: Acti
     // Registro: sem concluir nem prioridade; mostra quem inseriu e quando.
     const isRecord = a.type === 'RECORD';
     return (
-      <li key={a.id} data-completion={completion?.phase} aria-busy={!!completion || undefined} style={completion ? { '--completion-row-height': `${completion.height}px` } as CSSProperties : undefined} className={cn('group/row grid min-h-[var(--size-table-row-h)] grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 border-b border-border px-2 py-3 focus-within:bg-list-hover hover:bg-list-hover md:grid-cols-[auto_minmax(0,1fr)_100px_140px] md:gap-2 md:py-2 min-[1101px]:grid-cols-[auto_minmax(0,1fr)_130px_160px]', completion && 'activity-completing', reopening && 'activity-reopening', completion?.phase === 'leaving' && 'activity-leaving', borderless && 'border-b-0', !completion && returningActivities.has(a.id) && 'activity-returning')}>
+      <li key={a.id} data-completion={completion?.phase} aria-busy={!!completion || undefined} style={completion ? { '--completion-row-height': `${completion.height}px` } as CSSProperties : undefined} className={cn('group/row grid min-h-[var(--size-table-row-h)] grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 border-b border-border px-2 py-3 focus-within:bg-list-hover hover:bg-list-hover md:grid-cols-[auto_minmax(0,1fr)_100px_11rem] md:gap-2 md:py-2 min-[1101px]:grid-cols-[auto_minmax(0,1fr)_130px_11rem]', completion && 'activity-completing', reopening && 'activity-reopening', completion?.phase === 'leaving' && 'activity-leaving', borderless && 'border-b-0', !completion && returningActivities.has(a.id) && 'activity-returning')}>
         <div className="flex items-center gap-1 max-md:self-start">
           {isRecord ? (
             <>
@@ -133,20 +132,23 @@ export function ActivityList({ items, onOpen, plain, borderless }: { items: Acti
           </div>
         </div>
         <span className={cn(meta, late && 'font-normal text-destructive')}>{whenLabel(a) || 'Sem data'}</span>
-        <div className="relative flex min-w-0 items-center justify-end self-stretch max-md:col-start-2 max-md:min-h-[var(--control-h-sm)] max-md:justify-start">
-          <div className={cn('flex items-center pr-1 [&>:not(:first-child)]:-ml-2', perm.canEdit && avatarsUnderActions)}><ResponsibleAvatar activity={a} name={name} meId={me.user.id} />{participants.slice(0, 1).map(id => <Avatar key={id} name={name(id)} me={id === me.user.id} />)}</div>
-          <div className="list-actions pointer-events-none absolute inset-0 flex translate-x-2 items-center justify-end gap-0 opacity-0 [--list-action-compact:var(--space-2)] group-focus-within/row:pointer-events-auto group-focus-within/row:translate-x-0 group-focus-within/row:opacity-100 group-hover/row:pointer-events-auto group-hover/row:translate-x-0 group-hover/row:opacity-100 max-md:pointer-events-auto max-md:static max-md:flex-wrap max-md:justify-start max-md:translate-x-0 max-md:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:translate-x-0 pointer-coarse:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:translate-x-0 [@media(hover:none)]:opacity-100 [&[hidden]]:hidden" hidden={!perm.canEdit}>
-            {perm.canEdit && (
-              <>
-                {!isRecord && <>
-                <ResponsibleEditor compact icon id={a.responsibleId} teamId={a.responsibleTeamId} meId={me.user.id} label={responsibleName(a, name)} onChange={(patch) => act.mutate(() => api.patch(`/activities/${a.id}/quick`, patch))} />
-                <ScheduleButton compact activity={a} onPick={(day, startTime) => act.mutate(() => rescheduleActivity(a.id, day, startTime))} />
-                </>}
-                <IconButton label="Editar" aria-label={`Editar ${a.title}`} variant="ghost" onClick={() => quickAdd(a.type, { editId: a.id })} size="icon-sm">
-                  <Icon name="edit" />
-                </IconButton>
-              </>
-            )}
+        <div className="flex min-w-0 flex-wrap items-center justify-end gap-1 max-md:col-start-2 max-md:justify-start">
+          {perm.canEdit && (
+            <div className={activityRowActions}>
+              {!isRecord && (
+                <>
+                  <ResponsibleEditor compact icon id={a.responsibleId} teamId={a.responsibleTeamId} meId={me.user.id} label={responsibleName(a, name)} onChange={(patch) => act.mutate(() => api.patch(`/activities/${a.id}/quick`, patch))} />
+                  <ScheduleButton compact activity={a} onPick={(day, startTime) => act.mutate(() => rescheduleActivity(a.id, day, startTime))} />
+                </>
+              )}
+              <IconButton label="Editar" aria-label={`Editar ${a.title}`} variant="ghost" onClick={() => quickAdd(a.type, { editId: a.id })} size="icon-sm">
+                <Icon name="edit" />
+              </IconButton>
+            </div>
+          )}
+          <div className="flex shrink-0 items-center gap-1">
+            {participants.slice(0, 1).map(id => <Avatar key={id} name={name(id)} me={id === me.user.id} />)}
+            <ResponsibleAvatar activity={a} name={name} meId={me.user.id} />
           </div>
         </div>
         <ActivityResult activity={a} className="col-start-2 -col-end-1" />
