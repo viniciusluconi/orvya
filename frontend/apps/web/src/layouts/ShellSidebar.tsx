@@ -72,7 +72,7 @@ export function ShellMenuTrigger({ controls }: { controls: string }) {
 }
 
 /** Navegação lateral com o landmark `nav` nomeado, fechando ao navegar. */
-export function ShellSidebar({ id, label, home = '/app/workspace', homeLabel = 'Orvya — Área de trabalho', className, footer, notice, invertedLogo, logo, headerClassName, children }: { id: string; label: string; home?: string; homeLabel?: string; className?: string; footer?: ReactNode; /** Aviso fixo no fim do menu, acima do rodapé e visível também no menu recuado (ex.: teste grátis e assinatura). */ notice?: ReactNode; /** Logotipo claro, para menus de fundo escuro. */ invertedLogo?: boolean; /** Outro logo no topo do menu (ex.: SuperAdmin empilhado). */ logo?: ReactNode; headerClassName?: string; children: ReactNode }) {
+export function ShellSidebar({ id, label, home = '/app/workspace', homeLabel = 'Orvya — Área de trabalho', className, footer, notice, invertedLogo, logo, headerClassName, children }: { id: string; label: string; home?: string; homeLabel?: string; className?: string; footer?: ReactNode; /** Aviso no fim do menu, acima do rodapé e visível também no menu recuado (ex.: teste grátis e assinatura). */ notice?: ReactNode; /** Logotipo claro, para menus de fundo escuro. */ invertedLogo?: boolean; /** Outro logo no topo do menu (ex.: SuperAdmin empilhado). */ logo?: ReactNode; headerClassName?: string; children: ReactNode }) {
   const { isMobile, open, openMobile, setOpen, setOpenMobile } = useSidebar();
   const wide = useWide();
   const drawer = !isMobile && !wide;
@@ -102,7 +102,7 @@ export function ShellSidebar({ id, label, home = '/app/workspace', homeLabel = '
         inert={drawer && !navigation.state.active}
         style={drawer && open && !navigation.state.active ? { display: 'none' } : undefined}
       >
-        <nav id={id} ref={nav} role={drawer ? 'dialog' : undefined} aria-modal={drawer && open ? true : undefined} data-overlay-layer={navigation.state.active ? '' : undefined} aria-label={label} tabIndex={-1} className={cn('flex min-h-0 w-full flex-1 flex-col border-sidebar-border outline-none md:border-r group-data-[collapsible=icon]:w-full', className)}>
+        <nav id={id} ref={nav} role={drawer ? 'dialog' : undefined} aria-modal={drawer && open ? true : undefined} data-overlay-layer={navigation.state.active ? '' : undefined} aria-label={label} tabIndex={-1} className={cn('no-scrollbar flex min-h-0 w-full flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-contain border-sidebar-border outline-none *:shrink-0 md:border-r group-data-[collapsible=icon]:w-full', className)}>
           {/* Recuado, o topo mantém a altura do expandido (os itens não mudam de lugar) e mostra só o botão de expandir. */}
           <SidebarHeader className={cn('h-[calc(var(--shell-header-h)+8px)] shrink-0 flex-row items-center justify-between px-4 pt-2 pb-0 md:px-6 lg:pr-2', headerClassName, 'group-data-[collapsible=icon]:h-[calc(var(--shell-header-h)+8px)] group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0 group-data-[collapsible=icon]:pt-2 group-data-[collapsible=icon]:pb-0')}>
             <Link to={home} data-slot="logo-link" className={cn('flex min-w-0 items-center group-data-[collapsible=icon]:hidden', !logo && HEADER_LOGO_OFFSET)} aria-label={homeLabel}>
