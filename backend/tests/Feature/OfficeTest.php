@@ -209,6 +209,22 @@ class OfficeTest extends TestCase
         $co['agent']->patch("/office/members/{$mine['id']}", ['isAdmin' => false])->assertOk()->assertJsonPath('isAdmin', false);
     }
 
+    public function test_ultimo_coordenador_e_protegido_mesmo_com_outro_administrador(): void
+    {
+        ['tenant' => $tenant, 'user' => $owner, 'agent' => $agent] = $this->escritorio();
+        $co = $this->membro($tenant->id, 'COORDINATOR');
+        $id = Membership::admin()->where('tenantId', $tenant->id)->where('userId', $co['user']->id)->value('id');
+        $mine = Membership::admin()->where('tenantId', $tenant->id)->where('userId', $owner->id)->value('id');
+        $agent->patch("/office/members/$mine", ['profile' => 'AUTONOMOUS_LAWYER'])->assertOk();
+        foreach ([['status' => 'INACTIVE'], ['profile' => 'SUPERVISED_LAWYER']] as $body) {
+            $agent->patch("/office/members/$id", $body)->assertStatus(422)->assertJsonPath('error.code', 'LAST_COORDINATOR');
+        }
+        $agent->del("/office/members/$id")->assertStatus(422)->assertJsonPath('error.code', 'LAST_COORDINATOR');
+        $co['agent']->get('/auth/me')->assertOk()->assertJsonPath('membership.profile', 'COORDINATOR');
+        $agent->patch("/office/members/$mine", ['profile' => 'COORDINATOR'])->assertOk();
+        $agent->del("/office/members/$id")->assertOk();
+    }
+
     public function test_coadministrador_nao_desativa_nem_rebaixa_o_titular(): void
     {
         ['agent' => $client, 'tenant' => $tenant, 'user' => $user] = $this->escritorio();

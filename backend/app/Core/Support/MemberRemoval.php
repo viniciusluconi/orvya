@@ -25,6 +25,19 @@ use Illuminate\Support\Facades\DB as Database;
 /** Exclusão do vínculo com o escritório (core/member-removal.ts). */
 final class MemberRemoval
 {
+    /** Sob o bloqueio dos vínculos: coordenador é um perfil, não o indicador de administrador. */
+    public static function assertOtherCoordinator(Membership $member): void
+    {
+        if ($member->profile !== 'COORDINATOR' || $member->status !== 'ACTIVE' || $member->isCustomerPortal) {
+            return;
+        }
+        $active = Membership::admin()->where('tenantId', $member->tenantId)->where('profile', 'COORDINATOR')->where('status', 'ACTIVE')->where('isCustomerPortal', false)
+            ->whereHas('user', static fn ($u) => $u->where('isActive', true))->pluck('id');
+        if ($active->count() === 1 && $active->first() === $member->id) {
+            throw Errors::rule('LAST_COORDINATOR', 'O escritório precisa de pelo menos um coordenador ativo. Defina outro coordenador antes de continuar.');
+        }
+    }
+
     /**
      * Chamar dentro de `Db::adminTx`, sob o bloqueio tenantId:memberships, compartilhado com alterações de acesso.
      *
@@ -46,6 +59,7 @@ final class MemberRemoval
         if ($member->isAdmin && $member->status === 'ACTIVE' && ! $member->isCustomerPortal && $others->isEmpty()) {
             throw Errors::rule('LAST_ADMIN', 'O escritório precisa de pelo menos um administrador ativo.');
         }
+        self::assertOtherCoordinator($member);
         $successor = $others->firstWhere('userId', $preferredSuccessor) ?? $others->firstWhere('userId', $office->ownerUserId) ?? $others->first();
         $responsible = static fn (string $model) => $model::admin()->where('tenantId', $tenantId)->where('responsibleId', $member->userId);
         if (! $successor) {

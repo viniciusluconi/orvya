@@ -78,6 +78,37 @@ class AcessoConcorrenciaTest extends TestCase
         $this->assertSame(2, Membership::admin()->where('tenantId', $tenant->id)->whereIn('status', ['ACTIVE', 'INVITED'])->count());
     }
 
+    public function test_convites_simultaneos_do_mesmo_email_criam_um_unico_vinculo(): void
+    {
+        ['tenant' => $tenant, 'user' => $owner] = $this->escritorio();
+        $client = $this->clientFor($owner->id, $tenant->id);
+        $email = 'mesmo-'.self::uid().'@teste.local';
+        $invite = fn () => $this->request($client, 'POST', '/office/members', ['name' => 'Mesmo Nome', 'email' => $email, 'profile' => 'COLLABORATOR']);
+        $this->holdAdvisory('signup-email:'.$email);
+        $this->fire($invite(), lockType: 'advisory');
+        $this->fire($invite(), lockType: 'advisory');
+        $this->release();
+        $responses = $this->finish();
+        $this->assertSame([201, 422], self::statuses($responses), json_encode($responses));
+        $user = User::admin()->where('email', $email)->sole();
+        $this->assertSame(1, Membership::admin()->where('tenantId', $tenant->id)->where('userId', $user->id)->count());
+    }
+
+    public function test_reenvio_nao_grava_token_depois_do_aceite(): void
+    {
+        ['tenant' => $tenant, 'user' => $owner] = $this->escritorio();
+        $subject = $this->escritorio();
+        ['membership' => $member] = $this->conviteDe($tenant->id, $subject['user']->id);
+        $client = $this->clientFor($owner->id, $tenant->id);
+        $this->hold('SELECT id FROM "Membership" WHERE id = ? FOR UPDATE', [$member->id]);
+        $this->fire($this->request($client, 'POST', "/office/members/{$member->id}/resend-invite", []), lockType: 'transactionid');
+        $member->update(['status' => 'ACTIVE', 'acceptedAt' => now(), 'inviteTokenHash' => null, 'inviteExpiresAt' => null]);
+        $this->release();
+        [$response] = $this->finish();
+        $this->assertSame('NOT_INVITED', $response['body']['error']['code'] ?? null);
+        $this->assertNull($member->fresh()->inviteTokenHash);
+    }
+
     public function test_confirmacoes_simultaneas_do_mesmo_codigo_de_login_abrem_uma_sessao(): void
     {
         ['user' => $user, 'email' => $email] = $this->escritorio();

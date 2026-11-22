@@ -188,14 +188,13 @@ class MembersService
     /** Usuário global pelo e-mail; cria com senha inutilizável (definida ao aceitar o convite). */
     private function findOrCreateUser(string $email, string $name): User
     {
-        $existing = User::admin()->where('email', $email)->first();
-        if ($existing) {
-            return $existing;
-        }
-
         return Db::adminTx(function () use ($email, $name) {
-            $user = User::admin()->create(['email' => $email, 'name' => $name, 'passwordHash' => '!invite:'.Crypto::token(24)]);
-            $this->audit->log(['action' => 'user.create.invite', 'entity' => 'User', 'entityId' => $user->id, 'after' => ['email' => $email, 'name' => $name]]);
+            // Mesmo bloqueio da confirmação do cadastro, inclusive para convites de escritórios distintos.
+            Db::admin()->statement('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ['signup-email:'.$email]);
+            $user = User::admin()->firstOrCreate(['email' => $email], ['name' => $name, 'passwordHash' => '!invite:'.Crypto::token(24)]);
+            if ($user->wasRecentlyCreated) {
+                $this->audit->log(['action' => 'user.create.invite', 'entity' => 'User', 'entityId' => $user->id, 'after' => ['email' => $email, 'name' => $name]]);
+            }
 
             return $user;
         });
@@ -209,9 +208,14 @@ class MembersService
         return ['token' => $token, 'inviteTokenHash' => Crypto::sha256($token), 'inviteExpiresAt' => Carbon::now()->addMilliseconds(self::INVITE_DAYS * 86400000)];
     }
 
-    private function sendInvite(string $email, string $name, string $token, bool $portal): void
+    private function sendInvite(string $userId, string $name, string $token, bool $portal): void
     {
         $tenantId = Ctx::tenantId();
+        // A troca do e-mail invalida os convites. Leia o destino após gravar o token, nunca da cópia anterior ao bloqueio.
+        $email = User::admin()->whereKey($userId)->whereHas('memberships', static fn ($m) => $m->where('tenantId', $tenantId)->where('inviteTokenHash', Crypto::sha256($token)))->value('email');
+        if ($email === null) {
+            return;
+        }
         $tenantName = Tenant::admin()->where('id', $tenantId)->value('name');
         $inviter = Ctx::get()->userName ?? 'O administrador';
         $url = config('orvya.app_url')."/invite/$token";
@@ -252,6 +256,9 @@ class MembersService
         $inv = $this->newInvite();
         $m = $this->withMembersLock(function () use ($tenantId, $user, $input, $inv) {
             $this->assertSeat();
+            if (Membership::query()->where('userId', $user->id)->exists()) {
+                throw Errors::field('email', 'Este e-mail já possui um vínculo com o escritório. Confira a lista de acessos.');
+            }
             $row = Membership::query()->create([
                 'tenantId' => $tenantId,
                 'userId' => $user->id,
@@ -269,7 +276,7 @@ class MembersService
 
             return $row;
         });
-        $this->sendInvite($user->email, $existingUser?->name ?? $input['name'], $inv['token'], false);
+        $this->sendInvite($user->id, $input['name'], $inv['token'], false);
         $m->setRelation('user', $user);
 
         return $this->view($m);
@@ -297,10 +304,13 @@ class MembersService
             if ($current->isCustomerPortal) {
                 $this->assertPortalContactAvailable($current);
             }
-            $current->update(['status' => 'INVITED', 'inviteTokenHash' => $inv['inviteTokenHash'], 'inviteExpiresAt' => $inv['inviteExpiresAt']]);
+            // O aceite usa um UPDATE condicional e pode terminar depois da leitura acima.
+            if (! Membership::query()->where('id', $id)->where(MemberIdentity::unaccepted())->update(['status' => 'INVITED', 'inviteTokenHash' => $inv['inviteTokenHash'], 'inviteExpiresAt' => $inv['inviteExpiresAt']])) {
+                throw Errors::rule('NOT_INVITED', 'Este usuário já aceitou o convite.');
+            }
             $this->audit->log(['action' => 'membership.invite.resend', 'entity' => 'Membership', 'entityId' => $id], 'pgsql');
         });
-        $this->sendInvite($m->user->email, $m->user->name, $inv['token'], $m->isCustomerPortal);
+        $this->sendInvite($m->userId, MemberIdentity::memberName($m, $m->user), $inv['token'], $m->isCustomerPortal);
 
         return ['ok' => true, 'inviteExpiresAt' => $inv['inviteExpiresAt']];
     }
@@ -357,6 +367,9 @@ class MembersService
             $office = Tenant::query()->where('id', $m->tenantId)->firstOrFail(['ownerUserId']);
             if ($current->userId === $office->ownerUserId && ($status === 'INACTIVE' || ! $isAdmin)) {
                 throw Errors::rule('OWNER_PROTECTED', 'O titular não pode ser desativado nem perder o acesso de administrador. Transfira a titularidade antes.');
+            }
+            if ($profile !== 'COORDINATOR' || $status !== 'ACTIVE') {
+                MemberRemoval::assertOtherCoordinator($current);
             }
             $before = $pick($current);
             $previousStatus = $current->status;
@@ -449,6 +462,9 @@ class MembersService
             if (Membership::query()->where('contactId', $contact->id)->where('isCustomerPortal', true)->where('status', '!=', 'INACTIVE')->exists()) {
                 throw Errors::field('contactId', 'Este contato já possui acesso ao portal.');
             }
+            if (Membership::query()->where('userId', $user->id)->exists()) {
+                throw Errors::field('email', 'Este e-mail já possui um vínculo com o escritório. Confira a lista de acessos.');
+            }
             $row = Membership::query()->create([
                 'tenantId' => $tenantId,
                 'userId' => $user->id,
@@ -465,7 +481,7 @@ class MembersService
 
             return $row;
         });
-        $this->sendInvite($user->email, $user->name, $inv['token'], true);
+        $this->sendInvite($user->id, $contact->name, $inv['token'], true);
         $m->setRelation('user', $user);
 
         return $this->view($m) + ['contactName' => $contact->name];
