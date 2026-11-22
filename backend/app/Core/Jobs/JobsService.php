@@ -90,15 +90,34 @@ class JobsService
         return $this->dispatch($name, $data, $options);
     }
 
-    /** Enfileira uma ocorrência agendada, sem contexto de escritório nem novas tentativas. */
-    /** Reivindica a ocorrência `due` do cron: 0 = já enfileirada, 1 = nova, 2 = primeira vez que o cron é visto. */
-    private const CLAIM_CRON = <<<'LUA'
-local current = redis.call('GET', KEYS[1])
-if current and tonumber(current) >= tonumber(ARGV[1]) then return 0 end
-redis.call('SET', KEYS[1], ARGV[1], 'EX', ARGV[2])
-if current then return 1 end
-return 2
-LUA;
+    /** Cursor, registro e push na fila Redis (conexão default de config/queue.php) são publicados no mesmo EXEC. */
+    private function dispatchOccurrence(string $name, int $due, int $minute): bool
+    {
+        $client = Redis::connection()->client();
+        $key = 'crons:last:'.$name;
+        $last = $client->get($key);
+        if ($last !== false && (int) $last >= $due) {
+            return false;
+        }
+        if ($last === false) {
+            // Uma primeira ocorrência devida também precisa sobreviver à falha antes do push.
+            $client->set($key, (string) ($due === $minute ? $due - 1 : $due), ['NX', 'EX' => 400 * 86400]);
+        }
+        $client->watch($key);
+        try {
+            if ((int) $client->get($key) >= $due) {
+                return false;
+            }
+            $id = (string) $client->incr('jobs:seq');
+
+            return $this->publishWatched($client, function () use ($client, $key, $due, $name, $id) {
+                $client->setex($key, 400 * 86400, (string) $due);
+                $this->dispatch($name, ['__tenantId' => null, '__userId' => null], self::CRON_RETENTION + ['attempts' => 1], $id);
+            });
+        } finally {
+            $client->unwatch();
+        }
+    }
 
     /**
      * Despacha os crons devidos, inclusive a ocorrência perdida enquanto o scheduler esteve parado.
@@ -124,9 +143,7 @@ LUA;
             }
             try {
                 $due = \DateTimeImmutable::createFromMutable((new CronExpression($cron['pattern']))->getPreviousRunDate($minute, 0, true, self::CRON_TZ));
-                $claim = (int) Redis::connection()->client()->eval(self::CLAIM_CRON, ['crons:last:'.$cron['name'], $due->getTimestamp(), 400 * 86400], 1);
-                if ($claim === 1 || ($claim === 2 && $due->getTimestamp() === $minute->getTimestamp())) {
-                    $this->enqueueCron($cron['name']);
+                if ($this->dispatchOccurrence($cron['name'], $due->getTimestamp(), $minute->getTimestamp())) {
                     $out[] = $cron['name'];
                 }
             } catch (Throwable $e) {
@@ -136,6 +153,39 @@ LUA;
         }
 
         return $out;
+    }
+
+    /** Comandos sobre a mesma conexão Redis; uma disputa no WATCH aborta todo o despacho. */
+    private function publishWatched(\Redis $client, callable $publish): bool
+    {
+        $client->multi();
+        try {
+            $publish();
+
+            return $client->exec() !== false;
+        } finally {
+            if ($client->getMode() === \Redis::MULTI) {
+                $client->discard();
+            }
+        }
+    }
+
+    /** Reprocessa somente se o registro ainda for o de uma falha; nunca herda a sessão do operador. */
+    public function retryFailed(string $id): bool
+    {
+        $client = Redis::connection()->client();
+        $client->watch(self::key($id));
+        try {
+            $job = $this->find($id);
+            if (($job['state'] ?? null) !== 'failed') {
+                return false;
+            }
+            $options = array_merge(self::DEFAULT_OPTS, $job['opts'] ?? [], ['jobId' => $id]);
+
+            return $this->publishWatched($client, fn () => $this->dispatch($job['name'], $job['data'], $options, $id));
+        } finally {
+            $client->unwatch();
+        }
     }
 
     public function enqueueCron(string $name): void
@@ -148,17 +198,17 @@ LUA;
      * @param  array<string, mixed>  $options
      * @return array{id: string, name: string, data: array<string, mixed>}
      */
-    private function dispatch(string $name, array $data, array $options): array
+    private function dispatch(string $name, array $data, array $options, ?string $allocatedId = null): array
     {
         try {
             $redis = Redis::connection();
             $custom = isset($options['jobId']);
-            $id = $custom ? (string) $options['jobId'] : (string) $redis->incr('jobs:seq');
+            $id = $custom ? (string) $options['jobId'] : ($allocatedId ?? (string) $redis->incr('jobs:seq'));
             $delay = (int) ($options['delay'] ?? 0);
             $record = json_encode(['id' => $id, 'name' => $name, 'state' => $delay > 0 ? 'delayed' : 'waiting', 'progress' => 0, 'result' => null, 'failedReason' => null, 'tenantId' => $data['__tenantId'], 'userId' => $data['__userId'], 'data' => $data, 'opts' => $this->publicOpts($options), 'createdAt' => (int) (microtime(true) * 1000)], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
             $key = self::key($id);
             // A retenção começa ao terminar; até lá vale um prazo longo para não deixar chaves órfãs.
-            if ($custom) {
+            if ($custom && $allocatedId === null) {
                 $created = $redis->set($key, $record, 'EX', 14 * 86400, 'NX');
                 if (! $created) {
                     return ['id' => $id, 'name' => $name, 'data' => $data];
@@ -167,6 +217,9 @@ LUA;
                 $redis->setex($key, 14 * 86400, $record);
             }
             $job = new HandlerJob($id, $name, $data, $options);
+            if ($allocatedId !== null) {
+                $job->onConnection('redis'); // mesmo Redis do cursor e do registro, inclusive se a fila padrão mudar
+            }
             if ($delay > 0) {
                 $job->delay((int) ceil($delay / 1000));
             }
@@ -183,7 +236,7 @@ LUA;
     private function publicOpts(array $options): array
     {
         // A fila fica no registro: o reprocessamento de falhas devolve o job à mesma fila.
-        return array_intersect_key($options, array_flip(['attempts', 'jobId', 'delay', 'queue', 'timeout']));
+        return array_intersect_key($options, array_flip(['attempts', 'jobId', 'delay', 'queue', 'timeout', 'backoff', 'removeOnComplete', 'removeOnFail']));
     }
 
     private static function key(string $id): string
@@ -200,7 +253,9 @@ LUA;
             throw new RuntimeException('Fila temporariamente indisponível', 0, $e);
         }
 
-        return $raw ? json_decode($raw, true) : null;
+        $record = $raw ? json_decode($raw, true) : null;
+
+        return is_array($record) ? $record : null; // jobs:seq é um contador, não um registro.
     }
 
     /** @return array{id: string, name: string, state: string, progress: mixed, result: mixed, failedReason: ?string}|null */
@@ -208,7 +263,13 @@ LUA;
     {
         $job = $this->find($id);
 
-        return $job ? array_intersect_key($job, array_flip(['id', 'name', 'state', 'progress', 'result', 'failedReason'])) : null;
+        return $job ? self::publicStatus($job) : null;
+    }
+
+    /** Projeta somente o estado público da mesma leitura usada na autorização. */
+    public static function publicStatus(array $job): array
+    {
+        return array_intersect_key($job, array_flip(['id', 'name', 'state', 'progress', 'result', 'failedReason']));
     }
 
     public function updateProgress(string $id, mixed $progress): void
@@ -301,8 +362,8 @@ LUA;
     {
         try {
             $state = DatabaseControl::read();
-        } catch (Throwable) {
-            return;
+        } catch (Throwable $e) {
+            throw new RuntimeException('O cadastro de bancos está indisponível; a tarefa não pode iniciar.', 0, $e);
         }
         $outdated = (($state['selection']['revision'] ?? null) ?: 'environment') !== DatabaseControl::revision();
         if ($outdated || (! empty($state['operation']['maintenance']) && $name !== 'database.transfer')) {

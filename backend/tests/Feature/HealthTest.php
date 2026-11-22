@@ -26,6 +26,7 @@ class HealthTest extends TestCase
     public function test_healthz_e_versao(): void
     {
         $this->consulta('/healthz')->assertOk()->assertExactJson(['status' => 'ok']);
+        $this->consulta('/livez')->assertOk()->assertExactJson(['status' => 'ok']);
         $this->consulta('/version')->assertOk()->assertJsonStructure(['version', 'gitSha']);
     }
 
@@ -53,7 +54,7 @@ class HealthTest extends TestCase
         file_put_contents("$dir/connections.enc", Crypto::encrypt(json_encode(['version' => 1, 'connections' => [], 'operation' => ['maintenance' => true]])));
         $this->consulta('/readyz')->assertOk()->assertJsonPath('maintenance', true);
         file_put_contents("$dir/connections.enc", 'corrompido');
-        $this->consulta('/readyz')->assertOk()->assertJsonPath('maintenance', false);
+        $this->consulta('/readyz')->assertStatus(503)->assertJsonPath('error.code', 'NOT_READY')->assertJsonPath('error.details.database', false);
         unlink("$dir/connections.enc");
         rmdir($dir);
     }
@@ -99,7 +100,21 @@ class HealthTest extends TestCase
         $this->assertSame([$id, 'teste.acesso', 'waiting', 0, null, null], [$r->json('id'), $r->json('name'), $r->json('state'), $r->json('progress'), $r->json('result'), $r->json('failedReason')]);
         $colega['agent']->get("/jobs/$id")->assertStatus(404)->assertJsonPath('error.message', 'Tarefa não encontrada.');
         $outro['agent']->get("/jobs/$id")->assertStatus(404);
+        $owner->get('/jobs/seq')->assertStatus(404);
+        $this->assertEqualsCanonicalizing(['id', 'name', 'state', 'progress', 'result', 'failedReason'], array_keys($r->json()));
         $owner->get('/jobs/nao-existe')->assertStatus(404);
+    }
+
+    public function test_reprocessamento_mantem_o_dono_original_e_nao_duplica_job_ja_reenfileirado(): void
+    {
+        ['agent' => $owner, 'tenant' => $tenant, 'user' => $user] = $this->escritorio();
+        $id = $this->enfileirar($tenant->id, $user->id);
+        $jobs = app(JobsService::class);
+        $jobs->markFailed($id, 'interrompido', []);
+        $admin = $this->createSuperAdmin('SUPER_ADMIN', ['OPERATIONS']);
+        $admin['client']->post('/superadmin/system/queues/orvya/retry-failed')->assertOk();
+        $owner->get("/jobs/$id")->assertOk()->assertJsonPath('state', 'waiting');
+        $this->assertFalse($jobs->retryFailed($id));
     }
 
     public function test_acompanhamento_com_o_redis_fora_responde_indisponivel(): void

@@ -399,9 +399,9 @@ class OverviewService
         // Só os primeiros 1.000: a leitura para aí, sem carregar todas as falhas retidas (até 7 dias, com os dados).
         foreach ($this->jobs->records('failed', 1000) as $job) {
             try {
-                $this->jobs->forget($job['id']);
-                $this->jobs->enqueue($job['name'], $job['data'] ?? [], array_merge($job['opts'] ?? [], ['jobId' => $job['id']]));
-                $n++;
+                if ($this->jobs->retryFailed($job['id'])) {
+                    $n++;
+                }
             } catch (Throwable) {
                 // O job segue registrado como falho para nova tentativa.
             }

@@ -7,7 +7,9 @@ use App\Core\Jobs\JobsService;
 use DateTimeImmutable;
 use DateTimeZone;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Contracts\Bus\Dispatcher;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Redis;
 use Tests\TestCase;
 
 /** Cron vencido enquanto o scheduler estava parado não era executado (o `schedule:work` só olha o minuto corrente). */
@@ -46,6 +48,32 @@ class CronRecuperacaoTest extends TestCase
         $this->assertSame([$cron[0]['name']], $jobs->dispatchDueCrons(self::at('2026-11-11 05:00:05'), $cron));
         $this->assertSame([], $jobs->dispatchDueCrons(self::at('2026-11-11 05:01:00'), $cron));
         $this->assertCount(2, $this->enqueued());
+    }
+
+    public function test_falha_no_push_nao_consume_a_ocorrencia_e_o_redis_recebe_uma_unica_tarefa(): void
+    {
+        $jobs = app(JobsService::class);
+        $name = 'rev.cron.'.self::uid();
+        $cron = [['name' => $name, 'pattern' => '0 3 * * *']];
+        $at = self::at('2026-11-10 04:00:00');
+        $dispatcher = app(Dispatcher::class);
+        $redis = Redis::connection();
+        $queue = 'queues:'.JobsService::QUEUE;
+        $before = $redis->llen($queue);
+        $this->mock(Dispatcher::class)->shouldReceive('dispatch')->once()->andReturnUsing(static function ($job) use ($dispatcher) {
+            $dispatcher->dispatch($job);
+            throw new \RuntimeException('Falha antes de confirmar o despacho.');
+        });
+        try {
+            $this->assertSame([], $jobs->dispatchDueCrons(self::at('2026-11-10 03:00:00'), $cron));
+        } finally {
+            $this->app->instance(Dispatcher::class, $dispatcher);
+        }
+        $this->assertSame($before, $redis->llen($queue));
+        $this->assertSame([$name], $jobs->dispatchDueCrons($at, $cron));
+        $this->assertSame([], $jobs->dispatchDueCrons($at, $cron));
+        $this->assertSame($before + 1, $redis->llen($queue));
+        $this->assertStringContainsString($name, $redis->lindex($queue, -1));
     }
 
     public function test_cron_novo_nao_recupera_o_passado_e_segundos_ficam_de_fora(): void

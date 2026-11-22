@@ -18,12 +18,7 @@ class JobsController extends Controller
         if (! $job || ($job['data']['__tenantId'] ?? null) !== Ctx::tenantId() || ($job['data']['__userId'] ?? null) !== Ctx::userId()) {
             throw Errors::notFound('Tarefa não encontrada.');
         }
-        // A retenção pode remover o job entre a autorização e a leitura do estado.
-        $status = $this->jobs->status($id);
-        if (! $status) {
-            throw Errors::notFound('Tarefa não encontrada.');
-        }
 
-        return $status;
+        return JobsService::publicStatus($job);
     }
 }
