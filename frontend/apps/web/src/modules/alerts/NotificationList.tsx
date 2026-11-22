@@ -14,6 +14,20 @@ const DAY_LIST_LABEL: Record<AlertDay, string> = { TODAY: 'Notificações de hoj
 /** Visível com o mouse sobre a notificação, com o foco nela e sempre nas telas de toque, que não têm hover. */
 const ON_HOVER = 'opacity-0 transition-opacity group-hover/alert:opacity-100 group-focus-within/alert:opacity-100 pointer-coarse:opacity-100 [@media(hover:none)]:opacity-100';
 
+export function NotificationReadButton({ unread, notificationTitle, className, onClick }: {
+  unread: boolean;
+  notificationTitle?: string;
+  className?: string;
+  onClick: () => void;
+}) {
+  const action = unread ? 'Marcar como lida' : 'Marcar como não lida';
+  return (
+    <IconButton label={notificationTitle ? `${action}: ${notificationTitle}` : action} size="icon-xs" className={cn('size-7', className)} onClick={onClick}>
+      <span aria-hidden className={cn('size-2 rounded-full', unread ? 'bg-primary-action' : ['border-[1.5px] border-muted-foreground', ON_HOVER])} />
+    </IconButton>
+  );
+}
+
 /** Notificações (das mais novas para as mais antigas) em grupos seguidos de Hoje, Ontem e Anteriores. */
 function byDay(rows: AlertRow[]): { day: AlertDay; rows: AlertRow[] }[] {
   const now = Date.now();
@@ -109,9 +123,7 @@ export function NotificationItem({ alert: a, onOpen, onToggleRead, onToggleImpor
           </div>
         )}
       </div>
-      <IconButton label={unread ? 'Marcar como lida' : 'Marcar como não lida'} variant="ghost" size="icon-xs" className="absolute top-2 right-3 size-7" onClick={onToggleRead}>
-        <span aria-hidden className={cn('size-2 rounded-full', unread ? 'bg-primary-action' : ['border-[1.5px] border-muted-foreground', ON_HOVER])} />
-      </IconButton>
+      <NotificationReadButton unread={unread} className="absolute top-2 right-3" onClick={onToggleRead} />
       <IconButton label={a.important ? 'Remover dos importantes' : 'Marcar como importante'} variant="ghost" size="icon-xs" className={cn('absolute top-9 right-3 size-7', !a.important && ON_HOVER)} onClick={onToggleImportant}>
         <Icon name="priority_high" className={a.important ? 'text-destructive' : 'text-muted-foreground'} />
       </IconButton>

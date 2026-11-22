@@ -106,15 +106,15 @@ describe('painel de notificações do sino (padrão do Efí)', () => {
     expect(within(publication).queryByRole('button', { name: 'Visualizar' })).toBeNull();
   });
 
-  it('a caixa alterna entre lida e não lida, e a notificação fica no lugar até fechar o painel', async () => {
+  it('o botão de leitura alterna entre lida e não lida, e a notificação fica no lugar até fechar o painel', async () => {
     const { openPanel } = renderPanel();
     const panel = within(await openPanel());
     const item = (await panel.findByText('Nova publicação')).closest('li')!;
-    fireEvent.click(within(item).getByRole('checkbox', { name: 'Marcar como lida: Nova publicação' }));
+    fireEvent.click(within(item).getByRole('button', { name: 'Marcar como lida: Nova publicação' }));
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/alerts/a2/read', { createdAt: '2026-11-13T12:00:00Z' }));
     await waitFor(() => expect(item.hasAttribute('data-unread')).toBe(false));
     expect(item.isConnected).toBe(true);
-    fireEvent.click(within(item).getByRole('checkbox', { name: 'Marcar como não lida: Nova publicação' }));
+    fireEvent.click(within(item).getByRole('button', { name: 'Marcar como não lida: Nova publicação' }));
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/alerts/a2/unread', { createdAt: '2026-11-13T12:00:00Z' }));
   });
 

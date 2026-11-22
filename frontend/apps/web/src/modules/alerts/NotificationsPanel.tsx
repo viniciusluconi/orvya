@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject }
 import { useNavigate } from 'react-router-dom';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { ALERT_CATEGORY_LABEL, type MovementHearingSuggestion } from '@orvya/shared';
-import { Button, Checkbox, EmptyState, Icon, Skeleton, useToast } from '@orvya/ui';
+import { Button, EmptyState, Icon, Skeleton, useToast } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
@@ -10,6 +10,7 @@ import { AlertContext } from './AlertContext';
 import { ALERT_ICON } from './alertIcons';
 import { formatAlertText } from './alertPresentation';
 import { HearingSuggestions } from './HearingSuggestions';
+import { NotificationReadButton } from './NotificationList';
 import type { AlertRow } from './types';
 import { useAlertCounts } from './useAlertCounts';
 import { useNotificationMarks } from './useNotificationMarks';
@@ -42,8 +43,8 @@ function ago(at: string, now: number = Date.now()) {
 
 /**
  * Item no padrão do Efí: à esquerda o título (14 px, regular), o vínculo e o texto (12 px, em Grafite, quebras
- * preservadas), a sugestão de audiência e o link "Visualizar" com o ícone da categoria; à direita a caixa que marca
- * como lida (marcada) ou não lida e, embaixo, o tempo relativo. Não lida em Bruma; todas com a divisória embaixo.
+ * preservadas), a sugestão de audiência e o link "Visualizar" com o ícone da categoria; à direita o botão de leitura
+ * e, embaixo, o tempo relativo. Não lida em Bruma; todas com a divisória embaixo.
  */
 function PanelItem({ alert: a, onOpen, onToggleRead, onHearingSuggestion }: {
   alert: AlertRow;
@@ -54,7 +55,7 @@ function PanelItem({ alert: a, onOpen, onToggleRead, onHearingSuggestion }: {
   const unread = !a.readAt;
   const title = formatAlertText(a.title);
   return (
-    <li data-unread={unread || undefined} className="border-b border-border data-[unread]:bg-primary-soft">
+    <li data-unread={unread || undefined} className="group/alert border-b border-border data-[unread]:bg-primary-soft">
       <div className="flex gap-3 p-3">
         <div className="flex min-w-0 flex-1 flex-col">
           <button type="button" className="min-w-0 cursor-pointer bg-transparent p-0 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" onClick={onOpen}>
@@ -75,7 +76,7 @@ function PanelItem({ alert: a, onOpen, onToggleRead, onHearingSuggestion }: {
           )}
         </div>
         <div className="flex flex-none flex-col items-end gap-2">
-          <Checkbox aria-label={unread ? `Marcar como lida: ${title}` : `Marcar como não lida: ${title}`} checked={!unread} onCheckedChange={onToggleRead} />
+          <NotificationReadButton unread={unread} notificationTitle={title} onClick={onToggleRead} />
           <time dateTime={a.createdAt} title={dateTime(a.createdAt)} className="mt-auto text-xs whitespace-nowrap text-muted-foreground tabular-nums">{ago(a.createdAt)}</time>
         </div>
       </div>
@@ -85,7 +86,7 @@ function PanelItem({ alert: a, onOpen, onToggleRead, onHearingSuggestion }: {
 
 /**
  * Painel do sino do cabeçalho no padrão do Efí, com a paleta do Orvya: fixo à direita, logo abaixo do cabeçalho, com
- * 448 px, cantos de 4 px só à esquerda, borda fina e sombra suave, sem escurecer a página. Dentro, 16 px de respiro (8 px
+ * 448 px no desktop, margem externa de 8 px, borda fina e sombra suave. Dentro, 16 px de respiro (8 px
  * à direita, com a barra de rolagem estável), o título "Notificações" (20 px) com "Marcar todas como lidas" à direita e
  * a lista de todas as notificações, as não lidas em destaque. Entra e sai deslizando 30 px com esmaecimento. Fecha com
  * o clique fora dele, com o sino, com Esc, ao abrir uma notificação e ao trocar de página.
@@ -207,7 +208,7 @@ export function NotificationsPanel({ open, onClose, anchor, onHearingSuggestion 
 
   // Sem portal: renderizado dentro do cabeçalho, herda as medidas da casca (`--shell-header-h`, `--shell-top-offset`).
   return (
-    <div data-slot="notifications-panel-frame" className="pointer-events-none fixed top-[calc(var(--shell-top-offset,0px)+var(--shell-header-h))] right-0 bottom-0 z-30 w-full sm:w-[28rem]">
+    <div data-slot="notifications-panel-frame" className="pointer-events-none fixed inset-x-0 top-[calc(var(--shell-top-offset,0px)+var(--shell-header-h))] bottom-0 z-30 m-2 sm:left-auto sm:w-[28rem]">
       <div
         ref={panel}
         id={NOTIFICATIONS_PANEL_ID}
@@ -215,7 +216,7 @@ export function NotificationsPanel({ open, onClose, anchor, onHearingSuggestion 
         aria-modal="false"
         aria-labelledby={`${NOTIFICATIONS_PANEL_ID}-title`}
         tabIndex={-1}
-        className="pointer-events-auto flex h-full min-h-0 flex-col rounded-l-sm border border-r-0 border-border bg-background py-4 pr-2 pl-4 shadow-[0_10px_16px_0_color-mix(in_srgb,var(--foreground)_12%,transparent)] outline-none"
+        className="pointer-events-auto flex h-full min-h-0 flex-col rounded-sm border border-border bg-background py-4 pr-2 pl-4 shadow-[0_12px_48px_color-mix(in_srgb,var(--modal-overlay)_20%,transparent)]! outline-none"
       >
         <div className="mb-5 flex flex-none items-center gap-3 pr-2">
           <h3 id={`${NOTIFICATIONS_PANEL_ID}-title`} className="m-0 min-w-0 flex-1 text-xl leading-7 font-normal text-foreground">Notificações</h3>
