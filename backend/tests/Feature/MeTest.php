@@ -137,7 +137,7 @@ class MeTest extends TestCase
 
     public function test_onboarding_e_dicas_nao_vazam_entre_escritorios_do_mesmo_usuario(): void
     {
-        ['tenant' => $tenant, 'user' => $user] = $this->escritorio();
+        ['tenant' => $tenant, 'user' => $user, 'agent' => $agent] = $this->escritorio();
         $other = $this->escritorio();
         $service = app(MeService::class);
         $inTenant = static fn (string $id, callable $fn) => Ctx::runAsTenant($id, $fn, ['userId' => $user->id]);
@@ -155,6 +155,11 @@ class MeTest extends TestCase
         $this->assertArrayNotHasKey('contacts', $passoOutro['state']);
         $passoMesmo = $inTenant($tenant->id, static fn () => $service->completeOnboardingStep('kanban', 'move-card'));
         $this->assertSame(['coach.contacts'], $passoMesmo['helpTipsSeen']);
+        $inTenant($other['tenant']->id, static fn () => $service->dismissHelpTip('coach.other'));
+        foreach ([$agent->get('/auth/me')->assertOk()->json('preferences'), $agent->get('/me/preferences')->assertOk()->json()] as $prefs) {
+            $this->assertSame(["v2:{$tenant->id}:coach.contacts"], $prefs['helpTipsSeen']);
+            $this->assertSame([$tenant->id], array_keys($prefs['onboardingState']['v2']));
+        }
     }
 
     /**

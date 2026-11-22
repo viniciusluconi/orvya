@@ -28,8 +28,10 @@ use App\Core\Support\Crypto;
 use App\Core\Support\Network;
 use App\Models\InstallationState;
 use App\Models\Membership;
+use App\Models\Session;
 use App\Models\TeamMember;
 use App\Models\Tenant;
+use App\Modules\Auth\AuthController;
 use App\Modules\Auth\PhoneVerificationService;
 use Closure;
 use Illuminate\Http\Request;
@@ -93,7 +95,7 @@ class AuthGuard
         }
 
         $expected = $req->headers->get('X-Orvya-Context');
-        $isAuthMe = str_ends_with($req->getPathInfo(), '/auth/me');
+        $isAuthMe = $req->route()?->getActionName() === AuthController::class.'@me';
         $session = $this->sessions->resolve($req);
         if (! $session) {
             $this->sessions->clear();
@@ -102,11 +104,8 @@ class AuthGuard
 
         // Este header só restringe o contexto esperado; nunca concede autorização.
         // Vazio é ignorado, como o `if (expected && ...)` do original (REV-018).
-        if ($expected !== null && $expected !== '' && ! $isAuthMe) {
-            $identity = json_encode([$session->userId, $session->tenantId, $session->kind, $session->impersonationMode], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-            if ($expected !== $identity) {
-                throw new AppError(409, 'SESSION_CONTEXT_CHANGED', 'A sessão ou o escritório mudou em outra aba. Atualize o contexto antes de continuar.');
-            }
+        if (! $isAuthMe) {
+            SessionService::assertContext($session, $expected);
         }
 
         $isPortal = $meta->has(PortalRoute::class);
@@ -179,6 +178,12 @@ class AuthGuard
             $this->sessions->revoke($session->id);
             $this->sessions->clear();
             throw Errors::unauthenticated();
+        }
+
+        // /auth/me vai informar escritório nulo. A próxima troca de escritório precisa aceitar essa identidade,
+        // mesmo se o escritório anterior foi excluído. Não sobrescreva uma troca já confirmada em outra aba.
+        if ($isAuthMe && $session->kind === 'APP' && ! $session->impersonatedBy && $session->tenantId && ! $ctx->member) {
+            Session::admin()->whereKey($session->id)->where('tenantId', $session->tenantId)->update(['tenantId' => null]);
         }
 
         if (! $noTenant && ! $ctx->tenantId) {

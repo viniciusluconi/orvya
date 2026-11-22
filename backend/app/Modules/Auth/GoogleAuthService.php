@@ -374,6 +374,9 @@ class GoogleAuthService
             throw new GoogleFlowError('conta-ligada');
         }
         $data = ['googleSub' => $identity['sub'], 'googleEmail' => $identity['email'], 'googleLinkedAt' => $m->user->googleLinkedAt ?? Carbon::now()];
+        if (! $m->user->passwordChangedAt && AuthService::hasOwnPassword($m->user)) {
+            $data['passwordChangedAt'] = Carbon::now();
+        }
         $r = $this->auth->activateInvite($req, $m, $data, static function () use ($m, $identity) {
             // O e-mail do convidado pode ter mudado entre o início e o retorno.
             $fresh = User::admin()->findOrFail($m->userId, ['email', 'isActive']);
@@ -409,7 +412,7 @@ class GoogleAuthService
             if ($other && $other->id !== $st['userId']) {
                 throw new GoogleFlowError('conta-ligada');
             }
-            User::admin()->where('id', $user->id)->update(['googleSub' => $identity['sub'], 'googleEmail' => $identity['email'], 'googleLinkedAt' => $now]);
+            User::admin()->where('id', $user->id)->update(['googleSub' => $identity['sub'], 'googleEmail' => $identity['email'], 'googleLinkedAt' => $now, 'passwordChangedAt' => $user->passwordChangedAt ?? $now]);
             Session::admin()->where('userId', $user->id)->whereNull('revokedAt')->where('id', '!=', $session->id)->update(['revokedAt' => $now]);
         });
         $this->audit->log(['action' => 'auth.google.link', 'entity' => 'User', 'entityId' => $st['userId'], 'tenantId' => null, 'after' => ['googleEmail' => $identity['email']]]);

@@ -4,6 +4,7 @@ namespace App\Core\Services;
 
 use App\Core\Context\Ctx;
 use App\Core\Database\Db;
+use App\Core\Errors\AppError;
 use App\Core\Http\ResponseCookies;
 use App\Core\Shared\Permissions;
 use App\Core\Support\Crypto;
@@ -117,6 +118,17 @@ class SessionService
         }
 
         return $s;
+    }
+
+    public static function assertContext(Session $session, ?string $expected): void
+    {
+        if ($expected === null || $expected === '') {
+            return;
+        }
+        $identity = json_encode([$session->userId, $session->tenantId, $session->kind, $session->impersonationMode], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if ($expected !== $identity) {
+            throw new AppError(409, 'SESSION_CONTEXT_CHANGED', 'A sessão ou o escritório mudou em outra aba. Atualize o contexto antes de continuar.');
+        }
     }
 
     public function clear(): void

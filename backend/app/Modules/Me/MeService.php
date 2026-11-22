@@ -9,6 +9,7 @@ use App\Core\Http\UploadFile;
 use App\Core\Services\AuditService;
 use App\Core\Services\StorageService;
 use App\Core\Support\Js;
+use App\Core\Support\PreferenceView;
 use App\Models\Membership;
 use App\Models\User;
 use App\Models\UserPreference;
@@ -176,12 +177,9 @@ class MeService
     /** Resposta ao cliente: em impersonação, o token do feed (credencial permanente) fica de fora. */
     private function preferencesView(UserPreference $p): array
     {
-        $view = $p->toArray();
-        if (Ctx::get()->impersonatedBy) {
-            unset($view['icalToken']);
-        }
+        $ctx = Ctx::get();
 
-        return $view;
+        return PreferenceView::forContext($p, $ctx->tenantId, ! $ctx->impersonatedBy);
     }
 
     public function preferencesForClient(): array

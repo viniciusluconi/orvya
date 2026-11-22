@@ -63,7 +63,9 @@ export function qs(q?: Query) {
 }
 
 async function request<T>(method: string, path: string, body?: unknown, opts: { query?: Query; headers?: Record<string, string>; raw?: boolean; signal?: AbortSignal } = {}): Promise<T> {
-  const contextual = (['/auth/switch-tenant', '/auth/end-impersonation'].includes(path) || !path.startsWith('/auth/')) && !path.startsWith('/public/') && !path.startsWith('/install') && path !== '/plans' && path !== '/version';
+  // Só o bootstrap da sessão e os fluxos públicos de autenticação dispensam a identidade da aba.
+  const publicAuth = /^\/auth\/(?:me|csrf|login|signup|forgot-password|reset-password|invite|accept-invite|google\/(?:identity|callback|start|signup))(?:\/|$)/.test(path);
+  const contextual = !publicAuth && !path.startsWith('/public/') && !path.startsWith('/install') && path !== '/plans' && path !== '/version';
   const identity = sessionContext.identity();
   const generation = sessionContext.generation();
   if (contextual && sessionContext.snapshot()) throw new ApiError(409, 'SESSION_CONTEXT_CHANGED', 'Atualize sua sessão antes de continuar. Seu rascunho permanece nesta aba.');

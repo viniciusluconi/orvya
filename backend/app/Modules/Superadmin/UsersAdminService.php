@@ -17,6 +17,7 @@ use App\Core\Support\Crypto;
 use App\Core\Support\Js;
 use App\Core\Support\MemberRemoval;
 use App\Core\Support\Pagination;
+use App\Core\Support\PasswordResetIssue;
 use App\Models\Alert;
 use App\Models\AuditLog;
 use App\Models\InstallationState;
@@ -200,7 +201,14 @@ class UsersAdminService
                 $this->assertNotLastSuperAdmin($id);
             }
             $before = ['name' => $u->name, 'email' => $u->email, 'isActive' => $wasActive];
-            $u->update($input);
+            $changedEmail = isset($input['email']) && $input['email'] !== $u->email;
+            $u->update($input + ($changedEmail ? ['emailVerifiedAt' => null] : []));
+            if ($changedEmail || $active === false) {
+                PasswordResetToken::admin()->where('userId', $id)->whereNull('usedAt')->update(['usedAt' => Carbon::now()]);
+            }
+            if ($changedEmail) {
+                Membership::admin()->where('userId', $id)->where('status', 'INVITED')->update(['inviteTokenHash' => null, 'inviteExpiresAt' => null]);
+            }
             if ($active === false) {
                 Session::admin()->where('userId', $id)->whereNull('revokedAt')->update(['revokedAt' => Carbon::now()]);
             }
@@ -273,7 +281,9 @@ class UsersAdminService
         }
         $token = Crypto::token(32);
         $expiresAt = Carbon::now()->addHour();
-        PasswordResetToken::admin()->create(['userId' => $id, 'tokenHash' => Crypto::sha256($token), 'expiresAt' => $expiresAt]);
+        if (! PasswordResetIssue::forIdentity($u, ['tokenHash' => Crypto::sha256($token), 'expiresAt' => $expiresAt])) {
+            throw Errors::rule('RESET_UNAVAILABLE', 'Confira se a conta continua ativa e se o e-mail está atualizado.');
+        }
         $link = config('orvya.app_url')."/reset-password/$token";
         if ($delivery === 'EMAIL') {
             $this->mail->send(['to' => $u->email, 'template' => 'password.reset', 'subject' => 'Redefinição de senha — Orvya', 'html' => MailTemplates::mailTemplate('password.reset', 'Redefina sua senha', '<p>Olá, '.MailTemplates::escapeHtml($u->name).'.</p><p>Um administrador do Orvya solicitou o envio deste link para você escolher uma nova senha.</p><p>O link é válido por <strong>1 hora</strong> e pode ser usado uma única vez.</p><p>Se não reconhece esta solicitação, não use o link e fale com o suporte. Sua senha só será alterada ao concluir a redefinição.</p><p>Se o link expirar, solicite um novo na tela de acesso.</p>', ['label' => 'Redefinir senha', 'url' => $link])]);
@@ -415,7 +425,9 @@ class UsersAdminService
                 // Preferências já existentes não impedem o convite.
             }
             $token = Crypto::token(32);
-            PasswordResetToken::admin()->create(['userId' => $u->id, 'tokenHash' => Crypto::sha256($token), 'expiresAt' => Carbon::now()->addDays(7)]);
+            if (! PasswordResetIssue::forIdentity($u, ['tokenHash' => Crypto::sha256($token), 'expiresAt' => Carbon::now()->addDays(7)])) {
+                throw Errors::rule('RESET_UNAVAILABLE', 'Confira se a conta continua ativa e se o e-mail está atualizado.');
+            }
             $inviteLink = config('orvya.app_url')."/reset-password/$token";
         }
         $me = Ctx::get();

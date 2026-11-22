@@ -261,6 +261,24 @@ class AuthTest extends TestCase
         $guest->get('/auth/me')->assertJsonPath('tenant.id', $office['tenant']->id);
     }
 
+    public function test_convite_de_conta_migrada_exige_a_senha_existente_mesmo_sem_data_de_troca(): void
+    {
+        $subject = $this->escritorio();
+        $office = $this->escritorio();
+        $user = $subject['user'];
+        $hash = password_hash(self::PASSWORD, PASSWORD_BCRYPT);
+        $user->update(['passwordHash' => $hash, 'passwordChangedAt' => null]);
+        $office['agent']->post('/office/members', ['name' => 'Nome no convite', 'email' => $subject['email'], 'profile' => 'COLLABORATOR'])->assertStatus(201);
+        $token = $this->tokenDeConvite($subject['email']);
+        $guest = AcessoAgent::guest($this);
+        $guest->get("/auth/invite/$token")->assertOk()->assertJsonPath('name', 'Nome no Convite')->assertJsonPath('hasPassword', true);
+        $body = ['token' => $token, 'name' => 'Nome no convite'];
+        $guest->post('/auth/accept-invite', $body + ['password' => 'Outra-Senha-Nova-2026!'])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'password');
+        $guest->get('/auth/me')->assertStatus(401);
+        $guest->post('/auth/accept-invite', $body + ['password' => self::PASSWORD])->assertOk();
+        $this->assertSame($hash, $user->fresh()->passwordHash);
+    }
+
     public function test_convite_para_usuario_novo_define_senha_e_entra(): void
     {
         ['agent' => $owner, 'tenant' => $tenant] = $this->escritorio();
@@ -332,6 +350,20 @@ class AuthTest extends TestCase
         $r = AcessoAgent::guest($this)->post('/auth/reset-password', ['token' => $token, 'password' => 'Senha-Nova-Conta-Inativa-2026!']);
         $r->assertStatus(422)->assertJsonPath('error.code', 'TOKEN_INVALID');
         $this->assertSame($before, User::admin()->where('id', $user->id)->value('passwordHash'));
+    }
+
+    public function test_alterar_email_invalida_recuperacao_e_convites_do_endereco_anterior(): void
+    {
+        ['user' => $user] = $this->escritorio();
+        $office = $this->escritorio();
+        ['token' => $invite] = $this->conviteDe($office['tenant']->id, $user->id);
+        $reset = $this->tokenDeReset($user->id);
+        $user->update(['emailVerifiedAt' => Carbon::now()]);
+        $this->superAdmin()['agent']->patch("/superadmin/users/{$user->id}", ['email' => 'novo-'.self::uid().'@teste.local'])->assertOk();
+        $this->assertNull($user->fresh()->emailVerifiedAt);
+        $guest = AcessoAgent::guest($this);
+        $guest->post('/auth/reset-password', ['token' => $reset, 'password' => 'Senha-Nova-2026!'])->assertStatus(422)->assertJsonPath('error.code', 'TOKEN_INVALID');
+        $guest->get("/auth/invite/$invite")->assertStatus(422)->assertJsonPath('error.code', 'TOKEN_INVALID');
     }
 
     public function test_esqueci_a_senha_nao_revela_a_conta_e_envia_o_link(): void
@@ -464,6 +496,22 @@ class AuthTest extends TestCase
         $this->assertArrayNotHasKey('icalToken', $sa['agent']->get('/me/preferences')->json());
         // Sessão de impersonação somente leitura não passa da guarda em rotas de escrita.
         $sa['agent']->post('/auth/switch-tenant', ['tenantId' => $tenant->id])->assertStatus(403)->assertJsonPath('error.code', 'IMPERSONATION_READ_ONLY');
+    }
+
+    public function test_sessao_sem_vinculo_atual_pode_trocar_com_o_contexto_informado_por_me(): void
+    {
+        $a = $this->escritorio();
+        $b = $this->escritorio();
+        $userId = $a['user']->id;
+        Membership::admin()->create(['tenantId' => $b['tenant']->id, 'userId' => $userId, 'profile' => 'COLLABORATOR', 'status' => 'ACTIVE']);
+        $a['tenant']->update(['deletedAt' => Carbon::now()]);
+        $a['agent']->get('/auth/me')->assertOk()->assertJsonPath('tenant', null);
+        $ctx = ['X-Orvya-Context' => json_encode([$userId, null, 'APP', null])];
+        $a['agent']->post('/auth/switch-tenant', ['tenantId' => $b['tenant']->id], $ctx)->assertStatus(204);
+        $a['agent']->post('/auth/switch-tenant', ['tenantId' => $b['tenant']->id], $ctx)->assertStatus(409)->assertJsonPath('error.code', 'SESSION_CONTEXT_CHANGED');
+        $a['agent']->post('/auth/logout', [], $ctx)->assertStatus(409)->assertJsonPath('error.code', 'SESSION_CONTEXT_CHANGED');
+        $a['agent']->post('/me/onboarding/auth/me', [], $ctx)->assertStatus(409)->assertJsonPath('error.code', 'SESSION_CONTEXT_CHANGED');
+        $a['agent']->get('/auth/me')->assertOk()->assertJsonPath('tenant.id', $b['tenant']->id);
     }
 
     public function test_switch_tenant_e_sessoes_do_usuario(): void
@@ -692,9 +740,12 @@ class AuthTest extends TestCase
         Membership::admin()->where('userId', $portal['user']->id)->update(['isCustomerPortal' => true]);
         $guest = AcessoAgent::guest($this);
         $guest->login($portal['email'])->assertOk();
+        $other = $this->escritorio();
+        Membership::admin()->create(['tenantId' => $other['tenant']->id, 'userId' => $portal['user']->id, 'profile' => 'COLLABORATOR', 'status' => 'ACTIVE']);
         $me = $guest->get('/auth/me')->assertOk();
         $this->assertSame('PORTAL', $me->json('sessionKind'));
         $this->assertSame([], $me->json('memberships'));
+        $this->assertArrayNotHasKey('icalToken', $me->json('preferences'));
         // O cliente do escritório não vê o plano, o consumo nem a assinatura do escritório; o id mantém a identidade da sessão.
         $this->assertNull($me->json('plan'));
         $this->assertSame(['id' => $portal['tenant']->id, 'name' => $portal['tenant']->name, 'status' => null, 'trialEndsAt' => null, 'trialDaysLeft' => null, 'readOnly' => false, 'subscriptionStatus' => null], $me->json('tenant'));

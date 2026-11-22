@@ -47,6 +47,23 @@ it('repassa AbortSignal sem alterar a query existente', async () => {
   await expect(api.get('/contacts', { q: 'Ana', limit: 10 }, { signal: abort.signal })).resolves.toEqual({ ok: true });
   expect(fetch).toHaveBeenCalledWith('/api/v1/contacts?q=Ana&limit=10', expect.objectContaining({ signal: abort.signal }));
 });
+it('protege as ações de conta com o contexto da aba sem bloquear a leitura de /auth/me', async () => {
+  sessionContext.accept({ user: { id: 'usuario' }, tenant: { id: 'escritorio' }, sessionKind: 'APP', impersonation: null });
+  document.cookie = 'orvya_csrf=fixture; path=/';
+  const fetch = vi.fn().mockImplementation(() => Promise.resolve(new Response('{}')));
+  vi.stubGlobal('fetch', fetch);
+  try {
+    await api.get('/auth/sessions');
+    await api.post('/auth/phone/code', {});
+    await api.post('/auth/logout');
+    for (const [, options] of fetch.mock.calls) expect(options.headers.get('X-Orvya-Context')).toBe(sessionContext.identity());
+    sessionContext.block('changed');
+    await expect(api.put('/auth/password', {})).rejects.toMatchObject({ code: 'SESSION_CONTEXT_CHANGED' });
+    await api.get('/auth/me');
+    expect(fetch).toHaveBeenCalledTimes(4);
+    expect(fetch.mock.calls[3]![1].headers.has('X-Orvya-Context')).toBe(false);
+  } finally { sessionContext.accept(null); document.cookie = 'orvya_csrf=; Max-Age=0; path=/'; }
+});
 it('preserva requestId do envelope de erro', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: { code: 'CONFLICT', message: 'Registro alterado.', requestId: 'request-fixture' } }), { status: 409 })));
   const error = await api.get('/contacts/fixture').catch((error: ApiError) => error);

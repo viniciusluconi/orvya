@@ -101,9 +101,9 @@ class AuthController extends Controller
     #[NoTenant]
     #[AllowReadOnly]
     #[HttpCode(204)]
-    public function switchTenant()
+    public function switchTenant(Request $request)
     {
-        $this->auth->switchTenant($this->body(Schemas::switchTenant())['tenantId']);
+        $this->auth->switchTenant($this->body(Schemas::switchTenant())['tenantId'], $request->headers->get('X-Orvya-Context'));
     }
 
     /** Devolve o token do pedido, com o mesmo formato exista a conta ou não; o código segue por e-mail ou SMS. */

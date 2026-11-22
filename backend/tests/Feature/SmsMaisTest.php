@@ -87,7 +87,8 @@ class SmsMaisTest extends TestCase
         $agent->get('/auth/sessions')->assertOk();
         $this->ligarSms();
         $agent->get('/auth/sessions')->assertStatus(403)->assertJsonPath('error.code', 'PHONE_VERIFICATION_REQUIRED');
-        $agent->get('/auth/me')->assertOk()->assertJsonPath('phoneVerificationRequired', true);
+        $pending = $agent->get('/auth/me')->assertOk()->assertJsonPath('phoneVerificationRequired', true);
+        $this->assertArrayNotHasKey('icalToken', $pending->json('preferences'));
 
         $phone = self::celular();
         $sent = $agent->post('/auth/phone/code', ['phone' => '+55 '.substr($phone, 0, 2).' '.substr($phone, 2)])->assertOk();
@@ -151,7 +152,7 @@ class SmsMaisTest extends TestCase
     {
         ['agent' => $agent, 'user' => $user, 'email' => $email] = $this->escritorio();
         $old = self::celular();
-        User::admin()->where('id', $user->id)->update(['phone' => $old, 'phoneVerifiedAt' => Carbon::now()]);
+        User::admin()->where('id', $user->id)->update(['phone' => $old, 'phoneVerifiedAt' => Carbon::now(), 'passwordChangedAt' => null]);
         $this->ligarSms();
         $agent->get('/auth/sessions')->assertOk();
         $new = self::celular();
@@ -159,11 +160,16 @@ class SmsMaisTest extends TestCase
         $agent->post('/auth/phone/code', ['phone' => $new])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'password');
         $agent->post('/auth/phone/code', ['phone' => $new, 'password' => 'senha-errada'])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.message', 'Senha incorreta.');
         $this->assertSame([], $this->smsEnviados());
+        $guest = AcessoAgent::guest($this);
+        $oldReset = $guest->post('/auth/forgot-password', ['email' => $email, 'channel' => 'SMS'])->assertOk()->json('token');
+        $oldCode = $this->codigoSms();
         $agent->post('/auth/phone/code', ['phone' => $new, 'password' => self::PASSWORD])->assertOk();
         // Até confirmar o código, o celular anterior continua valendo.
         $this->assertSame($old, User::admin()->find($user->id)->phone);
         $agent->post('/auth/phone/verify', ['code' => $this->codigoSms()])->assertOk();
         $this->assertSame($new, User::admin()->find($user->id)->phone);
+        $guest->post('/auth/reset-password/code', ['token' => $oldReset, 'code' => $oldCode, 'password' => 'Senha-Nova-2026!'])->assertStatus(422)->assertJsonPath('error.code', 'RESET_CODE_INVALID');
+        $agent->get('/auth/sessions')->assertOk();
         $this->assertSame(1, AuditLog::admin()->where('entityId', $user->id)->where('action', 'auth.phone.changed')->count());
         $notice = $this->ultimoEmail($email, 'phone.changed');
         $this->assertStringContainsString(substr($new, -4), (string) $notice->payload['html']);

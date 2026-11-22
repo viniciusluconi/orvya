@@ -21,13 +21,17 @@ use App\Core\Shared\Password;
 use App\Core\Shared\Permissions;
 use App\Core\Support\Crypto;
 use App\Core\Support\Js;
+use App\Core\Support\MemberIdentity;
+use App\Core\Support\PasswordResetIssue;
 use App\Core\Support\Phone;
+use App\Core\Support\PreferenceView;
 use App\Models\FeatureFlag;
 use App\Models\InstallationState;
 use App\Models\LoginChallenge;
 use App\Models\Membership;
 use App\Models\PasswordResetToken;
 use App\Models\PendingSignup;
+use App\Models\PhoneVerification;
 use App\Models\Plan;
 use App\Models\Session;
 use App\Models\Tenant;
@@ -128,6 +132,12 @@ class AuthService
     private static function hasVerifiableHash(string $hash): bool
     {
         return preg_match('/^\$(argon2|2[aby]\$)/', $hash) === 1;
+    }
+
+    /** A migração nem sempre trouxe a data da senha. No cadastro só com Google o hash é aleatório. */
+    public static function hasOwnPassword(User $user): bool
+    {
+        return $user->passwordChangedAt !== null || (! $user->googleSub && self::hasVerifiableHash($user->passwordHash));
     }
 
     public static function verifyPassword(string $hash, string $password): bool
@@ -472,11 +482,12 @@ class AuthService
     {
         $c = Ctx::get();
         $user = User::admin()->with('preferences')->findOrFail($c->userId);
-        $memberships = Membership::admin()->where('userId', $c->userId)->where('status', 'ACTIVE')->where('isCustomerPortal', false)
+        $session = $c->sessionId ? Session::admin()->find($c->sessionId) : null;
+        $restricted = $c->impersonatedBy || $session?->kind === 'PORTAL';
+        $memberships = $restricted ? collect() : Membership::admin()->where('userId', $c->userId)->where('status', 'ACTIVE')->where('isCustomerPortal', false)
             ->whereHas('tenant', static fn ($q) => $q->whereNull('deletedAt'))->with('tenant:id,name,status')->get();
         $office = $c->tenantId ? Tenant::admin()->with('subscription.plan')->findOrFail($c->tenantId) : null;
         $flags = FeatureFlag::admin()->get();
-        $session = $c->sessionId ? Session::admin()->find($c->sessionId) : null;
         $install = InstallationState::admin()->where('id', 1)->first(['firstSuperAdminId']);
         $appVersion = $this->settings->get(SettingsService::APP_VERSION_SETTING_KEY);
         $tenant = null;
@@ -529,10 +540,8 @@ class AuthService
             $features['whatsappNotices'] = true;
         }
         $isPrimary = $install?->firstSuperAdminId === $user->id;
-        $preferences = $user->preferences?->toArray();
-        if ($preferences !== null && $c->impersonatedBy) {
-            unset($preferences['icalToken']);
-        }
+        $pendingPhone = $session && PhoneVerificationService::pending($session, $this->sms);
+        $preferences = $user->preferences ? PreferenceView::forContext($user->preferences, $c->tenantId, ! $restricted && ! $pendingPhone) : null;
 
         return [
             'sessionKind' => $session?->kind ?? 'APP',
@@ -542,13 +551,13 @@ class AuthService
                 'platformAreas' => $isPrimary ? Permissions::PLATFORM_AREAS : $user->platformAreas,
                 'isPrimarySuperAdmin' => $isPrimary,
                 'hasPhoto' => Js::truthy($user->photoKey),
-                'hasPassword' => (bool) $user->passwordChangedAt,
+                'hasPassword' => self::hasOwnPassword($user),
                 'phone' => $user->phone,
                 'phoneVerifiedAt' => $user->phone ? $user->phoneVerifiedAt : null,
                 'google' => $user->googleSub ? ['email' => $user->googleEmail, 'linkedAt' => $user->googleLinkedAt] : null,
             ],
             // SMS+ ligado e celular ainda não confirmado: a SPA abre a confirmação antes de qualquer tela (AuthGuard).
-            'phoneVerificationRequired' => $session ? PhoneVerificationService::pending($session, $this->sms) : false,
+            'phoneVerificationRequired' => $pendingPhone,
             'tenant' => $tenant,
             'membership' => $c->member,
             'memberships' => $memberships->map(static fn ($m) => ['tenantId' => $m->tenantId, 'tenantName' => $m->tenant->name, 'tenantStatus' => $m->tenant->status])->all(),
@@ -561,20 +570,27 @@ class AuthService
         ];
     }
 
-    public function switchTenant(string $tenantId): void
+    public function switchTenant(string $tenantId, ?string $expected = null): void
     {
         $c = Ctx::get();
         if ($c->impersonatedBy) {
             throw Errors::forbidden('Encerre a impersonação antes de trocar de escritório.');
         }
-        $m = Membership::admin()->where('tenantId', $tenantId)->where('userId', $c->userId)->with('tenant:id,deletedAt')->first();
-        // Escritório excluído (soft delete) ou vínculo de portal não podem virar o escritório ativo da sessão do app.
-        if (! $m || $m->status !== 'ACTIVE' || $m->isCustomerPortal || $m->tenant->deletedAt) {
-            throw Errors::notFound('Escritório não encontrado.');
-        }
-        Session::admin()->where('id', $c->sessionId)->firstOrFail()->update(['tenantId' => $tenantId]);
-        User::admin()->findOrFail($c->userId)->update(['lastTenantId' => $tenantId]);
-        $this->provisioning->ensureUserDefaults($tenantId, $c->userId);
+        Db::adminTx(function () use ($c, $tenantId, $expected) {
+            $user = $this->lockIdentity($c->userId);
+            $session = $this->lockSession($user->id, $c->sessionId);
+            if (! $session || $session->kind !== 'APP' || $session->impersonatedBy) {
+                throw Errors::unauthenticated();
+            }
+            SessionService::assertContext($session, $expected);
+            $m = Membership::admin()->where('tenantId', $tenantId)->where('userId', $user->id)->with('tenant:id,deletedAt')->first();
+            if (! $m || $m->status !== 'ACTIVE' || $m->isCustomerPortal || $m->tenant->deletedAt) {
+                throw Errors::notFound('Escritório não encontrado.');
+            }
+            $session->update(['tenantId' => $tenantId]);
+            $user->update(['lastTenantId' => $tenantId]);
+            $this->provisioning->ensureUserDefaults($tenantId, $user->id);
+        });
     }
 
     public function logout(Request $req): void
@@ -582,6 +598,9 @@ class AuthService
         $id = $this->sessions->idFromRequest($req);
         if ($id) {
             $s = Session::admin()->find($id);
+            if ($s) {
+                SessionService::assertContext($s, $req->headers->get('X-Orvya-Context'));
+            }
             if ($s?->impersonatedBy) {
                 // Sair da filha não pode deixar a sessão do painel viva com o cookie restrito ao retorno.
                 if (! $s->revokedAt) {
@@ -644,11 +663,14 @@ class AuthService
         $token = Crypto::token(32);
         $code = $requestToken ? self::randomCode() : null;
         $requestHash = $requestToken ? Crypto::sha256($requestToken) : null;
-        PasswordResetToken::admin()->create([
-            'userId' => $user->id, 'tokenHash' => Crypto::sha256($token), 'channel' => $sms ? 'SMS' : 'EMAIL',
+        $issued = PasswordResetIssue::forIdentity($user, [
+            'tokenHash' => Crypto::sha256($token), 'channel' => $sms ? 'SMS' : 'EMAIL',
             'requestTokenHash' => $requestHash, 'codeHash' => $code ? $this->verificationHash("reset:$requestHash", $code) : null,
             'expiresAt' => Carbon::now()->addMilliseconds($sms ? self::RESET_SMS_TTL_MS : self::RESET_EMAIL_TTL_MS),
         ]);
+        if (! $issued) {
+            return;
+        }
         if ($sms) {
             // O link do SMS nunca é enviado: a redefinição por SMS só acontece com o código, na tela de recuperação.
             $this->phones->deliver($user->phone, PhoneVerificationService::message('PASSWORD_RESET', $code), 'PASSWORD_RESET', $user->id);
@@ -738,6 +760,7 @@ class AuthService
             $verified = $row->channel === 'EMAIL' && ! $current->emailVerifiedAt ? ['emailVerifiedAt' => $now] : [];
             User::admin()->where('id', $user->id)->update(['passwordHash' => $passwordHash, 'passwordChangedAt' => $now, 'failedLoginCount' => 0, 'lockedUntil' => null] + $verified);
             PasswordResetToken::admin()->where('userId', $user->id)->whereNull('usedAt')->update(['usedAt' => $now]);
+            PhoneVerification::admin()->where('userId', $user->id)->whereNull('consumedAt')->update(['consumedAt' => $now]);
             Session::admin()->where('userId', $user->id)->whereNull('revokedAt')->update(['revokedAt' => $now]);
             $this->rotateIcalToken($user->id);
         });
@@ -770,8 +793,8 @@ class AuthService
         $m = $this->usableInvite($token);
 
         return [
-            'email' => $m->user->email, 'name' => $m->user->name, 'tenantName' => $m->tenant->name,
-            'hasPassword' => (bool) $m->user->passwordChangedAt,
+            'email' => $m->user->email, 'name' => MemberIdentity::memberName($m, $m->user), 'tenantName' => $m->tenant->name,
+            'hasPassword' => self::hasOwnPassword($m->user),
             'requiresGoogle' => ! $m->user->passwordChangedAt && (bool) $m->user->googleSub,
             'portal' => $m->isCustomerPortal,
         ];
@@ -782,7 +805,7 @@ class AuthService
     {
         $m = $this->usableInvite($token);
         $this->rate->hit("invite:password:user:{$m->userId}", 10, 900);
-        $userHasPassword = (bool) $m->user->passwordChangedAt;
+        $userHasPassword = self::hasOwnPassword($m->user);
         if (! $userHasPassword && $m->user->googleSub) {
             throw Errors::rule('GOOGLE_SIGNIN_REQUIRED', 'Esta conta usa o Google. Aceite com Google ou defina sua senha por e-mail em "Esqueceu sua senha?".');
         }
@@ -813,6 +836,9 @@ class AuthService
             $current = $this->lockIdentity($m->userId);
             if (! $current->isActive || $current->email !== $m->user->email || $current->passwordHash !== $m->user->passwordHash || $current->googleSub !== $m->user->googleSub) {
                 throw Errors::rule('TOKEN_INVALID', 'Sua conta foi alterada. Abra novamente o convite e confirme sua identidade.');
+            }
+            if (isset($userData['passwordHash']) && ! $this->isUnclaimedInvitee($current)) {
+                throw Errors::field('password', 'Defina a senha da sua conta em "Esqueceu sua senha?" e abra o convite novamente.');
             }
             $this->assertAccessOpen($current->platformRole);
             $claimed = Membership::admin()->where('id', $m->id)->where('status', 'INVITED')->where('inviteTokenHash', $m->inviteTokenHash)->where('inviteExpiresAt', '>', Carbon::now())
@@ -872,6 +898,7 @@ class AuthService
             }
             Session::admin()->where('userId', $user->id)->whereNull('revokedAt')->whereNotIn('id', $keep)->update(['revokedAt' => $now]);
             PasswordResetToken::admin()->where('userId', $user->id)->whereNull('usedAt')->update(['usedAt' => $now]);
+            PhoneVerification::admin()->where('userId', $user->id)->whereNull('consumedAt')->update(['consumedAt' => $now]);
             $this->rotateIcalToken($user->id);
         });
         $this->audit->log(['action' => 'auth.password.change', 'entity' => 'User', 'entityId' => $user->id]);

@@ -15,6 +15,7 @@ use App\Core\Services\SmsMaisService;
 use App\Core\Support\Crypto;
 use App\Core\Support\Js;
 use App\Core\Support\Phone;
+use App\Models\PasswordResetToken;
 use App\Models\PhoneVerification;
 use App\Models\Session;
 use App\Models\SmsMessage;
@@ -135,7 +136,7 @@ class PhoneVerificationService
         if ($verified && $user->phone === $phone) {
             throw Errors::field('phone', 'Este celular já está confirmado na sua conta.');
         }
-        if ($verified && $user->passwordChangedAt) {
+        if ($verified && AuthService::hasOwnPassword($user)) {
             // Mesma chave de AuthService::limitPasswordCheck: a senha não vira oráculo por esta rota.
             $this->rate->hit("pwcheck:user:{$user->id}", 10, 15 * 60);
             if (! Js::truthy($password) || ! AuthService::verifyPassword($user->passwordHash, (string) $password)) {
@@ -148,7 +149,10 @@ class PhoneVerificationService
         $id = Cuid::generate();
         $code = self::randomCode();
         $row = Db::adminTx(function () use ($user, $phone, $id, $code) {
-            Db::admin()->select('SELECT "id" FROM "User" WHERE "id" = ? FOR UPDATE', [$user->id]);
+            $current = User::admin()->whereKey($user->id)->lockForUpdate()->firstOrFail();
+            if (! $current->isActive || $current->passwordHash !== $user->passwordHash || $current->googleSub !== $user->googleSub || $current->phone !== $user->phone || $current->phoneVerifiedAt != $user->phoneVerifiedAt) {
+                throw Errors::conflict('CREDENTIAL_CHANGED', 'Os dados de acesso mudaram. Confira sua conta antes de alterar o celular.');
+            }
             $this->assertResendAllowed($user->id);
             PhoneVerification::admin()->where('userId', $user->id)->whereNull('consumedAt')->delete();
             $now = Carbon::now();
@@ -204,6 +208,7 @@ class PhoneVerificationService
             $now = Carbon::now();
             $previous = $user->phone && $user->phoneVerifiedAt ? $user->phone : null;
             User::admin()->where('id', $user->id)->update(['phone' => $row->phone, 'phoneVerifiedAt' => $now]);
+            PasswordResetToken::admin()->where('userId', $user->id)->where('channel', 'SMS')->whereNull('usedAt')->update(['usedAt' => $now]);
             PhoneVerification::admin()->where('userId', $user->id)->whereNull('consumedAt')->update(['consumedAt' => $now]);
 
             return ['user' => $user, 'phone' => $row->phone, 'previous' => $previous, 'at' => $now];
