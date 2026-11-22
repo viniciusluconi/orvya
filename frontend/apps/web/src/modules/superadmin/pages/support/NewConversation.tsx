@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Avatar, Button, EmptyState, Field, FormModal, Icon, IconButton, MaskedInput, SearchBox, Spinner, TextInput, useToast } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
-import { ApiError, api, errorMessage } from '@/lib/api';
+import { ErrorCard } from '@/components/ErrorCard';
+import { api, errorMessage } from '@/lib/api';
+import { useFormErrors } from '@/lib/forms';
 import { avatarName, type Agenda, type AgendaContact, type SupportThread } from './types';
 
 /**
@@ -19,7 +21,7 @@ export function NewConversation({ onBack, onOpen, onOpened }: { onBack: () => vo
   const [starting, setStarting] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [form, setForm] = useState({ name: '', phone: '' });
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const { errors, setErrors, apiError, clear } = useFormErrors();
   const agenda = useQuery({
     queryKey: ['sa', 'support', 'contacts', q, limit],
     queryFn: ({ signal }) => api.get<Agenda>('/superadmin/support/contacts', { q: q || undefined, limit }, { signal }),
@@ -34,7 +36,7 @@ export function NewConversation({ onBack, onOpen, onOpened }: { onBack: () => vo
       onOpened(await api.post<SupportThread>('/superadmin/support/conversations', { phone, name: name || undefined }));
       return true;
     } catch (e) {
-      if (e instanceof ApiError && Object.keys(e.fieldErrors).length) setErrors(e.fieldErrors);
+      if (creating) apiError(e);
       else toast.error(errorMessage(e));
       return false;
     } finally {
@@ -59,7 +61,7 @@ export function NewConversation({ onBack, onOpen, onOpened }: { onBack: () => vo
         <p className="m-0 flex-1 font-normal">Nova conversa</p>
       </div>
       <div className="px-4 pt-3 pb-2">
-        <SearchBox value={q} onCommit={(value) => { setLimit(40); setQ(value); }} inputLabel="Buscar na agenda" placeholder="Nome, celular ou e-mail" className="w-full" autoFocus />
+        <SearchBox value={q} onCommit={(value) => { setLimit(40); setQ(value); }} inputLabel="Buscar na agenda" placeholder="Nome, celular ou e-mail" autoFocus />
       </div>
       <ul className="m-0 min-h-0 flex-1 list-none overflow-y-auto p-0 px-2 pb-2">
         <li>
@@ -93,8 +95,9 @@ export function NewConversation({ onBack, onOpen, onOpened }: { onBack: () => vo
         ))}
         {data.more && <li className="p-3 text-center"><Button size="sm" variant="ghost" loading={agenda.isFetching} onClick={() => setLimit((l) => l + 40)}>Mostrar mais</Button></li>}
         {agenda.isLoading && <li><Spinner label="Carregando a agenda…" /></li>}
+        {agenda.isError && <li><ErrorCard title="Não foi possível carregar a agenda." error={agenda.error} onRetry={() => void agenda.refetch()} /></li>}
       </ul>
-      {!agenda.isLoading && !data.contacts.length && !data.typed && (
+      {agenda.isSuccess && !data.contacts.length && !data.typed && (
         <EmptyState compact illustration={q ? 'search' : 'contacts'} title={q ? 'Ninguém com esse nome ou número' : 'Agenda vazia'} description="Digite o celular com DDD para conversar com um número novo, ou salve um novo contato." />
       )}
 
@@ -109,12 +112,11 @@ export function NewConversation({ onBack, onOpen, onOpened }: { onBack: () => vo
       >
         <div className="flex flex-col gap-4">
           <Field label="Nome completo" htmlFor="support-new-name" required error={errors.name}>
-            <TextInput id="support-new-name" value={form.name} maxLength={120} autoComplete="off" onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
+            <TextInput id="support-new-name" value={form.name} maxLength={120} autoComplete="off" onChange={(e) => { setForm({ ...form, name: e.target.value }); clear('name'); }} />
           </Field>
           <Field label="Celular" htmlFor="support-new-phone" required error={errors.phone} hint="Com DDD. Fora do Brasil, comece com + e o código do país.">
-            {form.phone.trim().startsWith('+')
-              ? <TextInput id="support-new-phone" value={form.phone} inputMode="tel" autoComplete="off" onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))} />
-              : <MaskedInput id="support-new-phone" mask="phone" value={form.phone} onChange={(value) => setForm((f) => ({ ...f, phone: value }))} placeholder="(00) 00000-0000" />}
+            <MaskedInput id="support-new-phone" mask="phoneWithDdi" type="tel" autoComplete="off" value={form.phone} placeholder="(00) 00000-0000"
+              onChange={(phone) => { setForm({ ...form, phone }); clear('phone'); }} />
           </Field>
         </div>
       </FormModal>

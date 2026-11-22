@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FeedbackProvider } from '@orvya/ui';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import SupportPage, { lastSeq, mergeThread } from './SupportPage';
 import type { InItem, OutItem, SupportDetail, SupportList, SupportRow, SupportThread } from './types';
 import { WaText } from './wa';
@@ -133,6 +133,40 @@ describe('Super Admin › Atendimento', () => {
     fireEvent.click((await conversation()).getByRole('button', { name: 'Voltar para as conversas' }));
     await waitFor(() => expect(screen.getByLabelText('Endereço').textContent).toBe('/superadmin/support'));
     expect(screen.queryByRole('region', { name: 'Conversa' })).toBeNull();
+  });
+
+  it('falha na agenda oferece nova tentativa em vez de anunciar uma agenda vazia', async () => {
+    const get = renderPage();
+    await screen.findByRole('list', { name: 'Conversas' });
+    get.mockRejectedValueOnce(new Error('Sem conexão.'));
+    fireEvent.click(screen.getByRole('button', { name: 'Nova conversa' }));
+    expect(await screen.findByText('Não foi possível carregar a agenda.')).toBeTruthy();
+    expect(screen.queryByText('Agenda vazia')).toBeNull();
+    get.mockResolvedValueOnce({ contacts: [], more: false, typed: null });
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+    expect(await screen.findByText('Agenda vazia')).toBeTruthy();
+    expect(screen.queryByText('Não foi possível carregar a agenda.')).toBeNull();
+  });
+
+  it('aceita o prefixo internacional no novo contato e mantém o número para corrigir um erro de campo', async () => {
+    const get = renderPage();
+    await screen.findByRole('list', { name: 'Conversas' });
+    get.mockResolvedValueOnce({ contacts: [], more: false, typed: null });
+    fireEvent.click(screen.getByRole('button', { name: 'Nova conversa' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Novo contato' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Novo contato' }));
+    fireEvent.change(dialog.getByRole('textbox', { name: 'Nome completo' }), { target: { value: 'Ana' } });
+    const phone = dialog.getByRole<HTMLInputElement>('textbox', { name: 'Celular' });
+    fireEvent.change(phone, { target: { value: '+' } });
+    expect(phone.value).toBe('+');
+    fireEvent.change(phone, { target: { value: '+351 912 345 678' } });
+    const post = vi.spyOn(api, 'post').mockRejectedValueOnce(new ApiError(422, 'VALIDATION_ERROR', 'Revise os campos indicados', { fieldErrors: [{ path: 'phone', message: 'Confira o número.' }] }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Salvar e abrir a conversa' }));
+    expect(await dialog.findByText('Confira o número.')).toBeTruthy();
+    expect(post).toHaveBeenCalledWith('/superadmin/support/conversations', { name: 'Ana', phone: '+351912345678' });
+    expect(phone.value).toBe('+351912345678');
+    expect(phone.getAttribute('aria-invalid')).toBe('true');
+    await waitFor(() => expect(document.activeElement).toBe(phone));
   });
 
   it('a conversa aberta se atualiza pedindo só o que é novo e o que mudou', async () => {

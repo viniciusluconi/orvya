@@ -1,6 +1,6 @@
-import { Avatar, Badge, Button, EmptyState, ErrorState, Icon, IconButton, SearchBox, Spinner } from '@orvya/ui';
+import { Avatar, Badge, Button, Counter, EmptyState, Icon, IconButton, SearchBox, Spinner } from '@orvya/ui';
+import { ErrorCard } from '@/components/ErrorCard';
 import { cn } from '@orvya/ui/lib/utils';
-import { Badge as ShadBadge } from '@orvya/ui/shadcn/badge';
 import { assistantState } from './AssistantDrawer';
 import { outreachState } from './OutreachDrawer';
 import { avatarName, listWhen, modeBadge, type AssistantStatus, type SupportRow } from './types';
@@ -10,7 +10,7 @@ interface ListProps {
   more: boolean;
   loading: boolean;
   fetching: boolean;
-  failed: boolean;
+  failure?: { error: unknown; retry: () => void };
   q: string;
   openId: string | null;
   opening: string | null;
@@ -37,7 +37,7 @@ interface ListProps {
  * (nome, celular, e-mail, usuário ou escritório), e em cada linha a pessoa, a última mensagem, a hora, as não lidas,
  * quem atende e a nota do último atendimento. A conversa aberta fica destacada.
  */
-export function ConversationList({ rows, more, loading, fetching, failed, q, openId, opening, me, canReply, ready, assistant, outreach, onSearch, onMore, onOpen, onNew, onReplies, onSettings, onAssistant, onOutreach }: ListProps) {
+export function ConversationList({ rows, more, loading, fetching, failure, q, openId, opening, me, canReply, ready, assistant, outreach, onSearch, onMore, onOpen, onNew, onReplies, onSettings, onAssistant, onOutreach }: ListProps) {
   const state = assistantState(assistant);
   const sending = outreachState(outreach);
   return (
@@ -67,9 +67,9 @@ export function ConversationList({ rows, more, loading, fetching, failed, q, ope
         </div>
       )}
       <div className="px-4 pt-3 pb-2">
-        <SearchBox value={q} onCommit={onSearch} inputLabel="Buscar conversas" placeholder="Nome, celular, e-mail ou escritório" className="w-full" />
+        <SearchBox value={q} onCommit={onSearch} inputLabel="Buscar conversas" placeholder="Nome, celular, e-mail ou escritório" />
       </div>
-      {loading ? <Spinner label="Carregando as conversas…" /> : (
+      {loading ? <Spinner label="Carregando as conversas…" /> : rows.length > 0 && (
         <ul className="m-0 min-h-0 flex-1 list-none overflow-y-auto p-0 px-2 pb-2" aria-label="Conversas" aria-busy={fetching}>
           {rows.map((c) => {
             const badge = modeBadge(c, me, !!assistant?.active);
@@ -92,7 +92,7 @@ export function ConversationList({ rows, more, loading, fetching, failed, q, ope
                       {c.direction === 'OUT' && <Icon name="done_all" size="xs" className="shrink-0 text-muted-foreground" aria-label="Enviada" />}
                       <span className="truncate text-sm text-muted-foreground">{c.preview || c.phone || 'Sem mensagens'}</span>
                       {c.unread > 0
-                        ? <ShadBadge className="ml-auto text-success-soft-foreground tabular-nums" aria-label={`${c.unread} não ${c.unread === 1 ? 'lida' : 'lidas'}`}>{c.unread > 99 ? '99+' : c.unread}</ShadBadge>
+                        ? <Counter className="ml-auto" tone="success" value={c.unread} label={`${c.unread} não ${c.unread === 1 ? 'lida' : 'lidas'}`} />
                         : opening === c.id && <span className="ml-auto text-xs text-muted-foreground">Abrindo…</span>}
                     </span>
                     {c.hasInbound && (
@@ -111,10 +111,9 @@ export function ConversationList({ rows, more, loading, fetching, failed, q, ope
         </ul>
       )}
       {!loading && !rows.length && (
-        <div className="flex flex-1 items-start justify-center px-4">
-          {/* Falha de carregamento no estado de erro único (a lista tenta de novo sozinha); vazio no EmptyState. */}
-          {failed ? (
-            <ErrorState title="Não foi possível carregar as conversas." description="A lista tenta de novo sozinha em alguns segundos." />
+        <div className="min-h-0 flex-1 overflow-y-auto px-4">
+          {failure ? (
+            <ErrorCard title="Não foi possível carregar as conversas." error={failure.error} onRetry={failure.retry} />
           ) : (
             <EmptyState
               compact

@@ -303,7 +303,7 @@ function SupportPage() {
                 more={!!data?.more}
                 loading={list.isLoading}
                 fetching={list.isFetching}
-                failed={list.isError && !data}
+                failure={list.isError && !data ? { error: list.error, retry: () => void list.refetch() } : undefined}
                 q={q}
                 openId={threadId ?? opening}
                 opening={opening}
