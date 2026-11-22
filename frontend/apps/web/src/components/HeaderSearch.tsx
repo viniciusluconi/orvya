@@ -135,7 +135,7 @@ export function HeaderSearch({ className, source, inlineResults }: { className?:
       aria-expanded={show}
       aria-controls={show ? list?.id : undefined}
       aria-activedescendant={show && active >= 0 ? option(active)?.id : undefined}
-      className="w-full"
+      className={cn('w-full', !inlineResults && '[&>[data-field-frame]]:rounded-full [&>[data-field-frame]]:px-2')}
       value={text}
       maxLength={100}
       clearOnEscape={false}

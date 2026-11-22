@@ -82,7 +82,7 @@ it('o botão da pessoa é o mesmo nos dois shells: nome acessível do conteúdo,
   rerender(view(true));
   const label = screen.getByRole('button', { name: 'Mari' }).querySelector('span.truncate')!;
   expect(label.classList.contains('sr-only')).toBe(false);
-  expect(label.classList.contains('max-sm:sr-only')).toBe(true);
+  expect(label.classList.contains('max-md:sr-only')).toBe(true);
   fireEvent.keyDown(screen.getByRole('button', { name: 'Mari' }), { key: 'Enter' });
   expect(screen.getByRole('menuitem', { name: 'Meu perfil' })).toBeTruthy();
 });
@@ -106,8 +106,11 @@ it('no desktop, recolhe e expande pelo topo do próprio menu e lembra o menu rec
   // O botão do cabeçalho é só da gaveta (tablet e celular): no desktop há um único controle, no topo do menu.
   expect(screen.queryByRole('button', { name: 'Abrir menu' })).toBeNull();
   const navigation = screen.getByRole('navigation', { name: 'Menu de teste' });
-  fireEvent.click(screen.getByRole('button', { name: 'Recolher menu' }));
+  const collapse = screen.getByRole('button', { name: 'Recolher menu' });
+  expect(collapse.querySelector('[data-symbol="menu"]')).toBeTruthy();
+  fireEvent.click(collapse);
   const expand = screen.getByRole('button', { name: 'Expandir menu' });
+  expect(expand.querySelector('[data-symbol="menu"]')).toBeTruthy();
   expect(navigation.contains(expand)).toBe(true);
   unmount();
   render(shell());

@@ -4,10 +4,11 @@ import { Suspense } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Navigate, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { LogOutIcon, UserIcon } from '@orvya/ui/icons';
-import { Button, EmptyState, HEADER_LOGO_OFFSET, HEADER_LOGO_WIDTH, Logo, Spinner, useToast } from '@orvya/ui';
+import { Button, EmptyState, HEADER_LOGO_OFFSET, HEADER_LOGO_WIDTH, Logo, LogoSymbol, PageLoading, useToast } from '@orvya/ui';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@orvya/ui/shadcn/dropdown-menu';
 import { api, errorMessage } from '@/lib/api';
 import { useMe, useSignOut } from '@/lib/auth';
+import { MobileMenuButton, MobileNavigation, useMobileMenu } from './MobileNavigation';
 import { ShellProfileButton } from './ShellUser';
 
 const MAIN = 'mx-auto w-full max-w-[1100px] px-4 pt-5 pb-8 md:px-6 md:pt-6 md:pb-10';
@@ -15,6 +16,7 @@ const MAIN = 'mx-auto w-full max-w-[1100px] px-4 pt-5 pb-8 md:px-6 md:pt-6 md:pb
 /** Shell do Portal do Cliente (sessão própria, doc 01 §3.23). */
 export function PortalShell() {
   const me = useMe();
+  const menu = useMobileMenu();
   const navigate = useNavigate();
   const signOut = useSignOut();
   const confirm = useConfirm();
@@ -54,13 +56,15 @@ export function PortalShell() {
   return (
     <div className="flex min-h-svh flex-col">
       <a className="skip-link" href="#conteudo">Pular para o conteúdo</a>
-      {/* No celular o cabeçalho rola com a página e fica compacto: logo e menu do usuário na primeira linha, o escritório
-          abaixo e a navegação numa faixa só, com rolagem horizontal. A partir de 768px ele volta a ficar preso ao topo. */}
-      <header className="z-40 border-b border-border bg-background md:sticky md:top-0">
+      <header className="sticky top-0 z-40 border-b border-border bg-background">
         <div className="mx-auto flex min-h-(--size-header-h) max-w-[1100px] flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 md:gap-6 md:px-6">
-          <span className={`shrink-0 ${HEADER_LOGO_OFFSET}`}><Logo width={HEADER_LOGO_WIDTH} /></span>
-          {info.data?.office && <span className="text-sm text-muted-foreground max-md:order-1 max-md:basis-full md:border-l md:border-border md:pl-4">Portal do Cliente · {info.data.office.name}</span>}
-          <nav aria-label="Portal do cliente" className="flex flex-wrap gap-1 rounded-lg bg-muted p-1 max-md:order-2 max-md:w-full max-md:flex-nowrap max-md:overflow-x-auto max-md:[scrollbar-width:none] max-md:[&::-webkit-scrollbar]:hidden max-md:[&>*]:shrink-0">
+          <div className="flex items-center gap-2 md:hidden">
+            <MobileMenuButton controls="portal-navigation" open={menu.open} onClick={() => menu.setOpen(!menu.open)} />
+            <LogoSymbol size={28} label="Orvya" />
+          </div>
+          <span className={`hidden shrink-0 md:block ${HEADER_LOGO_OFFSET}`}><Logo width={HEADER_LOGO_WIDTH} /></span>
+          {info.data?.office && <span className="hidden text-sm text-muted-foreground md:block md:border-l md:border-border md:pl-4">Portal do Cliente · {info.data.office.name}</span>}
+          <nav aria-label="Portal do cliente" className="hidden flex-wrap gap-1 rounded-lg bg-muted p-1 md:flex">
             {links.map(([to, label]) => (
               <Button key={to} asChild variant="ghost" size="sm" className="aria-[current=page]:bg-background aria-[current=page]:font-semibold aria-[current=page]:text-foreground">
                 <NavLink to={to} end={to === '/portal'}>{label}</NavLink>
@@ -81,12 +85,18 @@ export function PortalShell() {
           </DropdownMenu>
         </div>
       </header>
-      <main className={MAIN} id="conteudo">
-        <Suspense fallback={<Spinner />}>
+      {menu.mobile && <MobileNavigation id="portal-navigation" label="Portal do cliente" open={menu.open} onClose={() => menu.setOpen(false)}>
+        <div className="mobile-menu-links">
+          {info.data?.office && <p className="px-3 text-sm text-muted-foreground">Portal do Cliente · {info.data.office.name}</p>}
+          {links.map(([to, label]) => <NavLink key={to} to={to} end={to === '/portal'}>{label}</NavLink>)}
+        </div>
+      </MobileNavigation>}
+      <main className={MAIN} id="conteudo" inert={menu.open}>
+        <Suspense fallback={<PageLoading />}>
           <RecoveryBoundary><Outlet /></RecoveryBoundary>
         </Suspense>
       </main>
-      <footer className="mt-auto p-6 text-center text-xs text-muted-foreground">© {new Date().getFullYear()} Orvya — Portal do Cliente</footer>
+      <footer inert={menu.open} className="mt-auto p-6 text-center text-xs text-muted-foreground">© {new Date().getFullYear()} Orvya — Portal do Cliente</footer>
     </div>
   );
 }

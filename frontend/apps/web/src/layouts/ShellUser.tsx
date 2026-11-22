@@ -31,11 +31,11 @@ export const ShellProfileButton = forwardRef<HTMLButtonElement, ComponentProps<t
         variant="ghost"
         size="icon-sm"
         data-profile-button=""
-        className={cn('ml-0! h-9 w-auto shrink-0 gap-1 rounded-full px-0.5 hover:bg-muted! aria-expanded:bg-muted', showName && 'sm:gap-2 sm:pr-2', className)}
+        className={cn('ml-0! h-9 w-auto shrink-0 gap-1 rounded-full px-0.5 hover:bg-muted! aria-expanded:bg-muted', showName && 'md:gap-2 md:pr-2', className)}
         {...props}
       >
         <Avatar name={name} src={photo} decorative tooltip={false} className="size-8" fallbackClassName="size-8 self-center text-xs leading-normal" />
-        <span className={showName ? 'max-w-40 truncate text-sm font-normal text-foreground max-sm:sr-only' : 'sr-only'}>{label}</span>
+        <span className={showName ? 'max-w-40 truncate text-sm font-normal text-foreground max-md:sr-only' : 'sr-only'}>{label}</span>
         <ChevronDownIcon aria-hidden className="max-md:hidden" />
       </Button>
     );

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { HEADER_LOGO_OFFSET, IconButton, Logo, SIDEBAR_LOGO_WIDTH, useOverlayFocus, useModalNavigation } from '@orvya/ui';
-import { XIcon } from '@orvya/ui/icons';
+import { MobileMenuButton, MobileNavigation } from './MobileNavigation';
+import { ThemeToggle } from '@/components/ThemeToggle';
+import { Menu } from '@orvya/ui/icons';
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarProvider, SidebarTrigger, useSidebar } from '@orvya/ui/shadcn/sidebar';
 import { closeButtonClass, cn } from '@orvya/ui/lib/utils';
 
@@ -9,7 +11,7 @@ import { closeButtonClass, cn } from '@orvya/ui/lib/utils';
  * Infraestrutura comum dos shells autenticados (escritório e Super Admin) sobre o `Sidebar` do shadcn.
  * - A partir de 1024px (`lg`) o menu é fixo e pode ser recolhido para exibir apenas ícones.
  * - Entre 768px e 1023px ele vira gaveta sobreposta ao conteúdo (abre pelo botão "Abrir menu").
- * - Abaixo de 768px o próprio `Sidebar` usa `Sheet`.
+ * - Abaixo de 768px a navegação ocupa a tela abaixo do cabeçalho.
  * A lateral ocupa a altura abaixo dos avisos do topo; no desktop, o cabeçalho começa à sua direita.
  */
 const WIDE = '(min-width: 1024px)';
@@ -55,22 +57,23 @@ export function ShellProvider({ headerHeight, topOffset = '0px', compact = false
  * expandir fica no topo do próprio menu, no mesmo lugar nos dois estados.
  */
 export function ShellMenuTrigger({ controls }: { controls: string }) {
-  const { isMobile, open, openMobile } = useSidebar();
+  const { isMobile, open, openMobile, toggleSidebar } = useSidebar();
   const wide = useWide();
   if (wide) return null;
+  if (isMobile) return <MobileMenuButton controls={controls} open={openMobile} onClick={toggleSidebar} />;
   return (
     <SidebarTrigger
       className="shrink-0 bg-transparent text-muted-foreground [&_:is(svg,[data-symbol])]:size-5.5! hover:bg-transparent hover:text-foreground active:bg-transparent dark:hover:bg-transparent dark:active:bg-transparent"
       aria-label="Abrir menu"
       aria-controls={controls}
-      aria-expanded={isMobile ? openMobile : open}
+      aria-expanded={open}
     />
   );
 }
 
 /** Navegação lateral com o landmark `nav` nomeado, fechando ao navegar. */
 export function ShellSidebar({ id, label, home = '/app/workspace', homeLabel = 'Orvya — Área de trabalho', className, footer, notice, invertedLogo, logo, headerClassName, children }: { id: string; label: string; home?: string; homeLabel?: string; className?: string; footer?: ReactNode; /** Aviso fixo no fim do menu, acima do rodapé e visível também no menu recuado (ex.: teste grátis e assinatura). */ notice?: ReactNode; /** Logotipo claro, para menus de fundo escuro. */ invertedLogo?: boolean; /** Outro logo no topo do menu (ex.: SuperAdmin empilhado). */ logo?: ReactNode; headerClassName?: string; children: ReactNode }) {
-  const { isMobile, open, setOpen, setOpenMobile } = useSidebar();
+  const { isMobile, open, openMobile, setOpen, setOpenMobile } = useSidebar();
   const wide = useWide();
   const drawer = !isMobile && !wide;
   const nav = useRef<HTMLElement>(null);
@@ -81,6 +84,15 @@ export function ShellSidebar({ id, label, home = '/app/workspace', homeLabel = '
   useEffect(() => { closeRef.current(); }, [pathname, search]);
   const navigation = useModalNavigation({ open: drawer && open });
   useOverlayFocus({ open: navigation.state.active, content: nav, onClose: close, modal: true });
+  const content = <>
+    <SidebarContent className="gap-3 px-0 pt-1 pb-4 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:[&_[data-sidebar=menu-button]>span:not([data-slot=icon],[data-slot=nav-badge])]:sr-only group-data-[collapsible=icon]:[&_[data-sidebar=menu-button]]:mx-auto">{children}</SidebarContent>
+    {isMobile && <div className="flex items-center justify-between px-4 py-2 text-sm"><span>Modo escuro</span><ThemeToggle /></div>}
+    {notice}
+    {footer && <SidebarFooter className="p-0 group-data-[collapsible=icon]:hidden">{footer}</SidebarFooter>}
+  </>;
+  if (isMobile) return <MobileNavigation sidebar id={id} label={label} open={openMobile} onClose={close}>
+    {content}
+  </MobileNavigation>;
   return (
     <>
       {navigation.state.active && <div aria-hidden className="fixed inset-0 z-40 bg-modal-overlay/50" onMouseDown={close} />}
@@ -105,13 +117,11 @@ export function ShellSidebar({ id, label, home = '/app/workspace', homeLabel = '
                 title={open ? 'Recolher menu' : 'Expandir menu'}
               />
             )}
-            {(isMobile || drawer) && (
-              <IconButton className={closeButtonClass} label="Fechar menu" onClick={close}><XIcon /></IconButton>
+            {drawer && (
+              <IconButton className={closeButtonClass} label="Fechar menu" onClick={close}><Menu /></IconButton>
             )}
           </SidebarHeader>
-          <SidebarContent className="gap-3 px-0 pt-1 pb-4 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:[&_[data-sidebar=menu-button]>span:not([data-slot=icon],[data-slot=nav-badge])]:sr-only group-data-[collapsible=icon]:[&_[data-sidebar=menu-button]]:mx-auto">{children}</SidebarContent>
-          {notice}
-          {footer && <SidebarFooter className="p-0 group-data-[collapsible=icon]:hidden">{footer}</SidebarFooter>}
+          {content}
         </nav>
       </Sidebar>
     </>

@@ -99,8 +99,8 @@ function NewsFeed({ archive = false }: { archive?: boolean }) {
   </>;
 }
 
-export function PublicNews() {
-  return <aside id="noticias" tabIndex={-1} aria-labelledby="public-news-title" className="public-news">
+export function PublicNews({ inert }: { inert?: boolean }) {
+  return <aside inert={inert} id="noticias" tabIndex={-1} aria-labelledby="public-news-title" className="public-news">
     <h2 id="public-news-title" className="public-news-heading">Notícias do Orvya</h2>
     <NewsFeed />
   </aside>;

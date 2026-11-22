@@ -1,6 +1,6 @@
-import { useEffect } from 'react';
+import { Suspense, useEffect } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Counter, IconButton, draftRegistry, LogoSymbol, SuperAdminLogo, useConfirm, useToast, useToastPosition } from '@orvya/ui';
+import { Counter, IconButton, draftRegistry, LogoSymbol, PageLoading, SuperAdminLogo, useConfirm, useToast, useToastPosition } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { ArrowLeft, LogOutIcon, SearchIcon, UserIcon } from '@orvya/ui/icons';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@orvya/ui/shadcn/dropdown-menu';
@@ -167,14 +167,14 @@ function SuperAdminContent() {
           <ShellMenuTrigger controls="admin-navigation" />
           {/* Barra superior clara: logo SuperAdmin horizontal em cor, no mínimo da marca (32 px de altura); no celular, o símbolo. */}
           <NavLink to={home} data-slot="logo-link" className={cn('flex h-9 shrink-0 items-center', sidebarOpen && 'lg:hidden')} aria-label="Painel Super Admin">
-            <span className="sm:hidden"><LogoSymbol size={28} /></span>
-            <span className="max-sm:hidden"><SuperAdminLogo height={32} /></span>
+            <span className="md:hidden"><LogoSymbol size={28} /></span>
+            <span className="max-md:hidden"><SuperAdminLogo height={32} /></span>
           </NavLink>
         </div>
         <AdminSearch />
         <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
           <AdminMobileSearch />
-          <ThemeToggle />
+          <ThemeToggle className="max-md:hidden" />
           <UserMenu />
         </div>
       </header>
@@ -184,7 +184,7 @@ function SuperAdminContent() {
           label="Menu do Super Admin"
           home={home}
           homeLabel="Painel Super Admin"
-          logo={<SuperAdminLogo stacked tone="negative" width={128} />}
+          logo={<SuperAdminLogo stacked width={128} />}
           headerClassName="h-auto items-start pt-6 pb-5"
           footer={<SidebarFooterInfo />}
         >
@@ -199,7 +199,7 @@ function SuperAdminContent() {
           </SidebarGroup>
         </ShellSidebar>
         <SidebarInset id="conteudo" className="min-w-0 bg-background p-4 text-foreground md:p-8 has-[>[data-full-bleed]]:p-0">
-          <RecoveryBoundary><Outlet /></RecoveryBoundary>
+          <RecoveryBoundary><Suspense fallback={<PageLoading />}><Outlet /></Suspense></RecoveryBoundary>
         </SidebarInset>
       </div>
     </>

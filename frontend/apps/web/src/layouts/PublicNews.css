@@ -59,7 +59,7 @@
     height: 100dvh;
     overflow-y: auto;
     scrollbar-width: thin;
-    scrollbar-color: var(--identity-navy-line) var(--background);
+    scrollbar-color: var(--scrollbar-thumb) var(--background);
   }
   .public-news-heading {
     position: absolute;

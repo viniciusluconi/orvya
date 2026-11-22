@@ -111,6 +111,11 @@
 }
 .public-footer a { display: inline-flex; align-items: center; gap: .4rem; min-height: 2rem; }
 
+@media (width < 48rem) {
+  .public-header { position: sticky; top: 0; z-index: 40; background: var(--identity-navy); }
+  .public-logo { width: 3rem; }
+}
+
 @media (min-width: 60rem) {
   .public-page {
     grid-template-areas: "header news" "main news" "footer news";

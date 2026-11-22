@@ -7,17 +7,17 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNod
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   BellIcon, BookOpen, BriefcaseIcon, CheckIcon, ChevronDownIcon,
-  CreditCardIcon, EllipsisIcon, InfoIcon, LifeBuoyIcon, LockIcon, LogOutIcon,
+  CreditCardIcon, SearchIcon, InfoIcon, LifeBuoyIcon, LockIcon, LogOutIcon,
   MessageSquareTextIcon, ShieldIcon, UserIcon,
 } from '@orvya/ui/icons';
-import { Banner, Button, COMPACT_HEADER_LOGO_WIDTH, Counter, Icon, IconButton, HEADER_LOGO_OFFSET, Logo, draftRegistry, useConfirm, useToast } from '@orvya/ui';
+import { Banner, Button, COMPACT_HEADER_LOGO_WIDTH, Counter, Icon, IconButton, HEADER_LOGO_OFFSET, Logo, LogoSymbol, PageLoading, draftRegistry, useConfirm, useToast } from '@orvya/ui';
 import { useQuery } from '@tanstack/react-query';
 import { BackgroundJobsHost } from '@/components/BackgroundJobsHost';
 import { cn } from '@orvya/ui/lib/utils';
 import { ACTIVITY_TYPES } from '@orvya/shared';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@orvya/ui/shadcn/collapsible';
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger,
 } from '@orvya/ui/shadcn/dropdown-menu';
 import { sidebarNavigationItemClass, useSidebar, SidebarGroup, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem } from '@orvya/ui/shadcn/sidebar';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@orvya/ui/shadcn/tooltip';
@@ -62,6 +62,17 @@ interface NavItem {
   match?: string;
   /** Classes somadas às do botão (ex.: as cores da marca no item do ODSign). */
   className?: string;
+}
+
+function SearchResultsIcon() {
+  return (
+    <svg data-slot="search-results-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M6.5 19a5 5 0 0 1-.7-9.95 6.5 6.5 0 0 1 12.5-.53A5.25 5.25 0 0 1 17.5 19Z"
+        fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+      <path d="M11 8.25a.5.5 0 0 1 .5-.5h1a.5.5 0 0 1 .5.5v4h2.05a.45.45 0 0 1 .33.76l-3.05 3.25a.45.45 0 0 1-.66 0l-3.05-3.25a.45.45 0 0 1 .33-.76H11Z"
+        fill="currentColor" />
+    </svg>
+  );
 }
 
 /**
@@ -204,7 +215,7 @@ function MainNavigation() {
 }
 
 function Header() {
-  const { open: sidebarOpen } = useSidebar();
+  const { open: sidebarOpen, isMobile } = useSidebar();
   const me = useMe();
   const perms = usePerms();
   const searchActivityState = useSearchActivity(perms.feature('lawsuitSearch'));
@@ -245,35 +256,44 @@ function Header() {
       toast.error(errorMessage(e), { id });
     }
   };
+  const addItems = (
+    <>
+      <DropdownMenuGroup aria-label="Processos e atendimentos">
+        <DropdownMenuItem onSelect={() => quickAdd('MATTER')}>Processo manual</DropdownMenuItem>
+        {perms.feature('lawsuitSearch') && <DropdownMenuItem onSelect={() => quickAdd('LAWSUIT_SEARCH')}>Processo busca automática</DropdownMenuItem>}
+        <DropdownMenuItem onSelect={() => quickAdd('CONSULTATION')}>Atendimento</DropdownMenuItem>
+      </DropdownMenuGroup>
+      {ACTIVITY_TYPES.some((type) => perms.canCreateActivity(type)) && <>
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup aria-label="Atividades">
+          {perms.canCreateActivity('TASK') && <DropdownMenuItem onSelect={() => quickAdd('TASK')}>Tarefa</DropdownMenuItem>}
+          {perms.canCreateActivity('EVENT') && <DropdownMenuItem onSelect={() => quickAdd('EVENT')}>Evento</DropdownMenuItem>}
+          {perms.canCreateActivity('DEADLINE') && <DropdownMenuItem onSelect={() => quickAdd('DEADLINE')}>Prazo</DropdownMenuItem>}
+          {perms.canCreateActivity('HEARING') && <DropdownMenuItem onSelect={() => quickAdd('HEARING')}>Audiência</DropdownMenuItem>}
+        </DropdownMenuGroup>
+      </>}
+      <DropdownMenuSeparator />
+      <DropdownMenuItem onSelect={() => quickAdd('CONTACT')}>Contato</DropdownMenuItem>
+    </>
+  );
   return (
     <header className={cn("fixed inset-x-0 top-(--shell-top-offset) z-40 flex h-(--shell-header-h) items-center gap-3 max-[400px]:gap-2 border-b border-border bg-background px-4 md:px-6 lg:left-(--shell-sidebar-width) lg:gap-6")}>
       <div className={cn("flex shrink-0 items-center gap-2", sidebarOpen && "lg:hidden")}>
-      <ShellMenuTrigger controls="main-navigation" />
-      {/* Com o menu recuado (ou em gaveta), o logotipo vai para o cabeçalho no tamanho mínimo da marca, ao lado da pesquisa. */}
-      <NavLink to="/app/workspace" data-slot="logo-link" className={cn("flex h-9 w-20 shrink-0 items-center justify-center sm:w-24", HEADER_LOGO_OFFSET, sidebarOpen && "lg:hidden")} aria-label="Orvya — Área de trabalho">
-        <Logo width={COMPACT_HEADER_LOGO_WIDTH} />
-      </NavLink>
+        <ShellMenuTrigger controls="main-navigation" />
+        <NavLink to="/app/workspace" data-slot="logo-link" className={cn("flex h-9 w-9 shrink-0 items-center justify-center md:w-24", !isMobile && HEADER_LOGO_OFFSET)} aria-label="Orvya — Área de trabalho">
+          {isMobile ? <LogoSymbol size={28} /> : <Logo width={COMPACT_HEADER_LOGO_WIDTH} />}
+        </NavLink>
       </div>
       <div className="hidden min-w-0 flex-1 justify-start md:flex">
         <HeaderSearch key={me.tenant?.id} className="relative" />
       </div>
       {/* Dias do teste grátis e o Contratar (ou a assinatura que pede ação) ficam no card do fim do menu (OfficePlanCard). */}
       <div className="ml-auto flex shrink-0 items-center gap-x-0">
-        <div className="md:hidden">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <IconButton label="Ferramentas"><EllipsisIcon /></IconButton>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={mobileSearch.show}>Pesquisar no escritório</DropdownMenuItem>
-              {perms.feature('lawsuitSearch') && <DropdownMenuItem onSelect={() => navigate('/app/lawsuit-search/results')}>Resultados de buscas</DropdownMenuItem>}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-        <ThemeToggle />
+        <IconButton label="Pesquisar no escritório" className="md:hidden" aria-haspopup="dialog" onClick={mobileSearch.show}><SearchIcon /></IconButton>
+        <ThemeToggle className="max-md:hidden" />
         {perms.feature('lawsuitSearch') && (
           <IconButton size="icon-sm" label={searchActivityState ? `Resultados de buscas · ${SEARCH_ACTIVITY[searchActivityState].label}` : 'Resultados de buscas'} className="relative max-md:hidden hover:bg-action-hover!" onClick={() => navigate('/app/lawsuit-search/results')}>
-            <Icon name="quick_reference_all" />
+            <SearchResultsIcon />
             {searchActivityState && (
               <span aria-hidden data-slot="search-activity" data-state={searchActivityState} className="pointer-events-none absolute top-1 right-1 flex size-2.5">
                 {/* Em andamento: dois halos defasados e o ponto pulsando, para chamar a atenção. */}
@@ -301,7 +321,7 @@ function Header() {
           // aparece no foco, fundo de hover/foco/aberto e transição de 400 ms; sino de 20 px e, havendo não lidas, a
           // bolinha de 14 px em Azul Orvya com contorno no fundo do cabeçalho (o total fica no nome acessível).
           className={cn(
-            'relative size-9.5 rounded-full border-[1.5px] border-transparent transition-[background-color,border-color] duration-400 ease-out motion-reduce:transition-none hover:bg-action-hover! focus-visible:border-border focus-visible:bg-action-hover focus-visible:ring-0 [&_:is(svg,[data-symbol])]:size-5!',
+            'relative max-md:hidden size-9.5 rounded-full border-[1.5px] border-transparent transition-[background-color,border-color] duration-400 ease-out motion-reduce:transition-none hover:bg-action-hover! focus-visible:border-border focus-visible:bg-action-hover focus-visible:ring-0 [&_:is(svg,[data-symbol])]:size-5!',
             notificationsOpen && 'bg-action-hover',
           )}
           onClick={() => setNotificationsOpen((v) => !v)}
@@ -314,22 +334,13 @@ function Header() {
         </IconButton>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button type="button" variant="default" className="group/add-header mr-3 ml-2! shrink-0" aria-label="Adicionar" title={perms.readOnly ? 'Escritório em modo somente leitura' : 'Adicionar'} disabled={perms.readOnly}>
+            <Button type="button" variant="default" className="max-md:hidden group/add-header mr-3 ml-2! shrink-0 rounded-full px-5 [--button-primary:var(--identity-deep)] [--button-primary-hover:var(--identity-primary-hover)] [--button-primary-active:var(--identity-primary-active)]" aria-label="Adicionar" title={perms.readOnly ? 'Escritório em modo somente leitura' : 'Adicionar'} disabled={perms.readOnly}>
               <span>Adicionar</span>
               <ChevronDownIcon className="max-md:hidden" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={() => quickAdd('MATTER')}>Processo manual</DropdownMenuItem>
-            {perms.feature('lawsuitSearch') && <DropdownMenuItem onSelect={() => quickAdd('LAWSUIT_SEARCH')}>Processo busca automática</DropdownMenuItem>}
-            <DropdownMenuItem onSelect={() => quickAdd('CONSULTATION')}>Atendimento</DropdownMenuItem>
-            {ACTIVITY_TYPES.some((type) => perms.canCreateActivity(type)) && <DropdownMenuSeparator />}
-            {perms.canCreateActivity('TASK') && <DropdownMenuItem onSelect={() => quickAdd('TASK')}>Tarefa</DropdownMenuItem>}
-            {perms.canCreateActivity('EVENT') && <DropdownMenuItem onSelect={() => quickAdd('EVENT')}>Evento</DropdownMenuItem>}
-            {perms.canCreateActivity('DEADLINE') && <DropdownMenuItem onSelect={() => quickAdd('DEADLINE')}>Prazo</DropdownMenuItem>}
-            {perms.canCreateActivity('HEARING') && <DropdownMenuItem onSelect={() => quickAdd('HEARING')}>Audiência</DropdownMenuItem>}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => quickAdd('CONTACT')}>Contato</DropdownMenuItem>
+            {addItems}
           </DropdownMenuContent>
         </DropdownMenu>
         <DropdownMenu>
@@ -338,6 +349,15 @@ function Header() {
             <ShellProfileButton name={me.user.name} label={displayName} photo={me.user.hasPhoto ? '/api/v1/me/photo' : undefined} />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-56">
+            {isMobile && <>
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger disabled={perms.readOnly}>Adicionar</DropdownMenuSubTrigger>
+                <DropdownMenuSubContent>{addItems}</DropdownMenuSubContent>
+              </DropdownMenuSub>
+              <DropdownMenuItem onSelect={() => navigate('/app/alerts')}><BellIcon />Notificações {unread > 0 && <Counter value={unread} />}</DropdownMenuItem>
+              {perms.feature('lawsuitSearch') && <DropdownMenuItem onSelect={() => navigate('/app/lawsuit-search/results')}><SearchResultsIcon />Resultados de buscas</DropdownMenuItem>}
+              <DropdownMenuSeparator />
+            </>}
             <DropdownMenuItem onSelect={() => navigate('/app/profile')}><UserIcon />Meu perfil</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => navigate('/app/profile/security')}><LockIcon />Segurança</DropdownMenuItem>
             {perms.can('plan.manage') && <DropdownMenuItem onSelect={() => navigate('/app/plan')}><CreditCardIcon />Plano de uso</DropdownMenuItem>}
@@ -456,7 +476,7 @@ export function AppShell() {
             <TopBanners />
             <NavigationBreadcrumb />
             <div data-page-content className="has-[>[data-slot=loading]]:flex has-[>[data-slot=loading]]:flex-1 has-[>[data-slot=loading]]:items-center has-[>[data-slot=loading]]:justify-center">
-              <RecoveryBoundary><Outlet /></RecoveryBoundary>
+              <RecoveryBoundary><Suspense fallback={<PageLoading />}><Outlet /></Suspense></RecoveryBoundary>
             </div>
           </div>
         </SidebarInset>

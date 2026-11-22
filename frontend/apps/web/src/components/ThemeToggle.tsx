@@ -5,7 +5,7 @@ import { getAppTheme, setAppTheme, subscribeAppTheme } from '@/lib/theme';
 
 /**
  * Interruptor de tema em pílula, comum ao app e ao Super Admin, com a preferência preservada ao navegar e recarregar.
- * Trilho de 48 × 24 px no cinza claro do tema (`--muted`, com contorno sutil) e botão redondo de 20 px na cor de ação
+ * Trilho de 48 × 24 px no cinza claro do tema (`--muted`) e botão redondo de 20 px na cor de ação
  * (`--primary-action`, Azul Profundo no claro e Céu no escuro) com o ícone do tema atual no tom do texto sobre ação;
  * o ícone do outro tema fica no trilho, em Grafite (`--muted-foreground`). No claro, o botão com o sol fica à
  * esquerda e a lua à direita; no escuro, a lua vai no botão à direita e o sol fica à esquerda. Os ícones têm 14 px,
@@ -24,7 +24,7 @@ export function ThemeToggle({ className }: { className?: string }) {
         aria-label="Modo escuro"
         data-slot="theme-switch"
         onClick={() => setAppTheme(dark ? 'light' : 'dark')}
-        className={cn('relative mx-1 h-6 w-12 shrink-0 rounded-full bg-muted ring-1 ring-border ring-inset transition-colors duration-200 motion-reduce:transition-none', className)}
+        className={cn('relative mx-1 h-6 w-12 shrink-0 rounded-full bg-muted transition-colors duration-200 motion-reduce:transition-none', className)}
       >
         <Icon
           name={dark ? 'light_mode' : 'dark_mode'}
