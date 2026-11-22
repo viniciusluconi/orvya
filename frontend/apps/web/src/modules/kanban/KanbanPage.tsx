@@ -279,8 +279,8 @@ export default function KanbanPage() {
       <FilterChips className="-mt-2 mb-4" groups={filterGroups} value={filterValue} onRemove={(key) => applyFilters({ ...filterValue, [key]: '' })} />
 
       {!!boards.data?.length && (
-        <div className="flex flex-col items-stretch gap-0 border-b border-border md:flex-row md:items-center md:gap-3 [&>button]:shrink-0 [&>button]:self-start [&>button]:max-md:mb-2 md:[&>button]:self-auto">
-          <div className="min-w-0 flex-1 overflow-x-auto pt-1 [&_[data-slot=tabs-list]]:border-b-0">
+        <div className="flex flex-col items-stretch gap-0 md:flex-row md:items-center md:gap-3 [&>button]:shrink-0 [&>button]:self-start [&>button]:max-md:mb-2 md:[&>button]:self-auto">
+          <div className="min-w-0 flex-1 pt-1">
             <Tabs idPrefix="tabs-kanbanpage-1" ariaLabel="Quadros CRM" value={board?.id ?? ''} onChange={selectBoard} items={boards.data.map((b) => ({ key: b.id, label: b.name }))} />
           </div>
           {writable && <Button variant="link" size="sm" icon={<Icon name="add" />} onClick={() => setModal({})} className="text-left whitespace-normal">Novo quadro CRM</Button>}
@@ -409,7 +409,7 @@ function Card({ a, name, meId, overlay }: { a: Activity; name: (id: string) => s
   };
   const context = { matterId: a.matter?.id, matterLabel: a.matter?.title, consultationId: a.consultation?.id, consultationLabel: a.consultation?.subject };
   return (
-    <article><ActivityCard className={cn("cursor-grab gap-0 overflow-hidden py-0", overlay && "cursor-grabbing")} style={{ ['--type-color' as string]: TYPE_COLOR[a.type], ['--type-text' as string]: TYPE_TEXT_COLOR[a.type] } as CSSProperties}>
+    <article data-inverse-theme><ActivityCard className={cn("cursor-grab gap-0 overflow-hidden py-0", overlay && "cursor-grabbing")} style={{ ['--type-color' as string]: TYPE_COLOR[a.type], ['--type-text' as string]: TYPE_TEXT_COLOR[a.type] } as CSSProperties}>
       <div data-crm-card-body className="flex flex-col items-start gap-1.5 px-4 pt-3 pb-3">
         {/* Situação só quando houver (atrasada, concluída ou cancelada). */}
         {(a.overdue || a.status !== 'OPEN') && <div className="flex flex-wrap items-center gap-2">
@@ -419,7 +419,7 @@ function Card({ a, name, meId, overlay }: { a: Activity; name: (id: string) => s
         </div>}
         {/* Checkbox na primeira linha do título; as linhas seguintes do título alinham com o texto. */}
         <div className="mb-1 flex w-full min-w-0 items-start gap-2">
-          {selection && !overlay && <Checkbox className="mt-0.5 [&_[role=checkbox]]:text-foreground" aria-label={`Selecionar ${a.title}`} checked={selection.isSelected(a.id)} onCheckedChange={checked => selection.toggle(a.id, checked === true)} />}
+          {selection && !overlay && <Checkbox className="mt-0.5 [&_[role=checkbox]]:size-(--icon-xs) [&_[role=checkbox]]:text-foreground" aria-label={`Selecionar ${a.title}`} checked={selection.isSelected(a.id)} onCheckedChange={checked => selection.toggle(a.id, checked === true)} />}
           <ShadButton variant="link" data-card-title className={cn("h-auto min-w-0 flex-1 shrink justify-start px-0 py-0 text-left text-sm leading-[1.4] font-normal whitespace-normal text-foreground no-underline [overflow-wrap:anywhere] hover:text-primary-text hover:no-underline", a.overdue && "text-destructive hover:text-destructive", done && "line-through")} onClick={open}>{a.title}</ShadButton>
         </div>
         {a.matter && <div className={cn(cardMatter, a.overdue && 'text-destructive')}><Icon name="group" size="xs" aria-label="Partes" /><span>{a.matter.title}</span></div>}

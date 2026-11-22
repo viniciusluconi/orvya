@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BackLink, Badge, Button, Card, Disclosure, EmptyState, Field, FileDrop, FormRow, PageHeader, Pagination, Select, Skeleton, Table, TextInput, useToast, COLUMN_WIDTH, type BadgeTone, type Column } from '@orvya/ui';
+import { BackLink, Badge, Button, Card, Disclosure, EmptyState, Field, FileDrop, FormRow, PageHeader, Pagination, Select, Skeleton, Table, CalendarInput, TextInput, useToast, COLUMN_WIDTH, type BadgeTone, type Column } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
 import { date, dateTime } from '@/lib/format';
@@ -205,7 +205,7 @@ export default function IndicesPage() {
           >
             <FormRow cols={2}>
               <Field label="Competência" htmlFor="index-month">
-                <TextInput type="month" id="index-month" value={competence} disabled={!canWrite} onChange={(e) => setCompetence(e.target.value)} />
+                <CalendarInput type="month" id="index-month" value={competence} disabled={!canWrite} onChange={setCompetence} />
               </Field>
               <Field label="Variação (%)" htmlFor="index-value">
                 <TextInput type="number" step="0.0001" min={-30} max={30} id="index-value" value={value} disabled={!canWrite} onChange={(e) => setValue(e.target.value)} />

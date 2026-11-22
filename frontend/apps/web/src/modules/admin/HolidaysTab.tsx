@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, Card, EmptyState, Field, FormRow, Icon, IconButton, Select, Table, TextInput, useConfirm, useToast, COLUMN_WIDTH } from '@orvya/ui';
+import { Badge, Button, Card, EmptyState, Field, FormRow, Icon, IconButton, Select, Table, CalendarInput, TextInput, useConfirm, useToast, COLUMN_WIDTH } from '@orvya/ui';
 import { UFS } from '@orvya/shared';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
@@ -127,7 +127,7 @@ function HolidayForm() {
       <form id={formId} onSubmit={submit} noValidate>
         <FormRow cols={3}>
           <Field label="Data" required htmlFor="h-date" error={errors.date}>
-            <TextInput id="h-date" type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} invalid={!!errors.date} />
+            <CalendarInput id="h-date" type="date" value={form.date} onChange={next => setForm({ ...form, date: next })} invalid={!!errors.date} />
           </Field>
           <Field label="Nome" required htmlFor="h-name" error={errors.name}>
             <TextInput id="h-name" value={form.name} maxLength={120} placeholder="Ex.: Aniversário da cidade" onChange={(e) => setForm({ ...form, name: e.target.value })} invalid={!!errors.name} />

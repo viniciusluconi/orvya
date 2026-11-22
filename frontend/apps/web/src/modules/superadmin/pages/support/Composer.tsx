@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { Button, Dropdown, Field, Icon, IconButton, Modal, Textarea, type IconName } from '@orvya/ui';
+import { Button, Dropdown, Field, FloatingPanel, Icon, IconButton, Modal, Textarea, type IconName } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { bytes } from '@/lib/format';
 import { EmojiPicker } from './EmojiPicker';
@@ -180,22 +180,24 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       {emojiOpen && <EmojiPicker className="absolute bottom-full left-0 z-20 mb-2" onPick={insert} onClose={() => setEmojiOpen(false)} />}
       {suggestions.length > 0 && (
         // O foco fica na caixa de mensagem (setas, Enter e Tab escolhem); a opção destacada vai em aria-activedescendant.
-        <ul id={`support-replies-${conversationId}`} role="listbox" aria-label="Respostas rápidas" className="absolute right-0 bottom-full left-0 z-20 m-0 mb-2 max-h-72 list-none overflow-y-auto rounded-md border border-border bg-popover p-0 py-1.5 shadow-lg">
-          {suggestions.map((r, i) => (
-            <li
-              key={r.shortcut}
-              id={`support-reply-${conversationId}-${i}`}
-              role="option"
-              aria-selected={i === highlighted}
-              onMouseDown={(e) => { e.preventDefault(); fill(r); }}
-              onMouseEnter={() => setHighlighted(i)}
-              className={cn('cursor-pointer px-4 py-2', i === highlighted ? 'bg-muted' : 'hover:bg-muted')}
-            >
-              <span className="block text-sm font-medium">/{r.shortcut}</span>
-              <span className="block truncate text-sm text-muted-foreground">{r.text}</span>
-            </li>
-          ))}
-        </ul>
+        <FloatingPanel className="absolute right-0 bottom-full left-0 z-20 m-0 mb-2 max-h-72 list-none overflow-y-auto p-0 py-1.5">
+          <ul id={`support-replies-${conversationId}`} role="listbox" aria-label="Respostas rápidas">
+            {suggestions.map((r, i) => (
+              <li
+                key={r.shortcut}
+                id={`support-reply-${conversationId}-${i}`}
+                role="option"
+                aria-selected={i === highlighted}
+                onMouseDown={(e) => { e.preventDefault(); fill(r); }}
+                onMouseEnter={() => setHighlighted(i)}
+                className={cn('cursor-pointer px-4 py-2', i === highlighted ? 'bg-muted' : 'hover:bg-muted')}
+              >
+                <span className="block text-sm font-medium">/{r.shortcut}</span>
+                <span className="block truncate text-sm text-muted-foreground">{r.text}</span>
+              </li>
+            ))}
+          </ul>
+        </FloatingPanel>
       )}
 
       <input ref={picker} type="file" className="hidden" accept={accept} aria-hidden tabIndex={-1} onChange={(e) => { const file = e.target.files?.[0]; if (file) attach(file); e.target.value = ''; }} />

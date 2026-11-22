@@ -7,23 +7,24 @@ import { api } from '@/lib/api';
 import { todayIso } from '@/lib/format';
 import { ChargesOverview } from './ChargesOverview';
 
-vi.mock('@/lib/auth', () => ({ usePerms: () => ({ can: () => true, readOnly: false }) }));
+vi.mock('@/lib/auth', () => ({
+  useMe: () => ({ user: { id: 'usuario' }, tenant: { id: 'escritorio' } }),
+  usePerms: () => ({ can: () => true, readOnly: false }),
+}));
 
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); localStorage.clear(); });
 
-it('oculta valores visuais e acessíveis por padrão, alterna a exibição e volta a ocultar ao reabrir', async () => {
+it('oculta valores por padrão e restaura a aba, o período e a visibilidade ao reabrir', async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   client.setQueryData(['financial', 'accounts'], [{ id: 'account', isActive: true, chargeEnabled: true }]);
   vi.spyOn(api, 'get').mockResolvedValue({ groups: {
     RECEIVED: { count: 2, value: '100.00', netValue: '97.00' }, CONFIRMED: { count: 1, value: '50.00', netValue: '48.00' },
     PENDING: { count: 4, value: '200.00', netValue: '195.00' }, OVERDUE: { count: 3, value: '300.00', netValue: '290.00' },
   } });
-  const open = () => {
-    const rendered = render(<QueryClientProvider client={client}><MemoryRouter><ChargesOverview /></MemoryRouter></QueryClientProvider>);
-    fireEvent.click(screen.getByRole('tab', { name: 'Cobranças' }));
-    return rendered;
-  };
+  const open = () => render(<QueryClientProvider client={client}><MemoryRouter><ChargesOverview /></MemoryRouter></QueryClientProvider>);
   const view = open();
+  fireEvent.click(screen.getByRole('button', { name: 'Cobranças' }));
+  fireEvent.click(screen.getByRole('radio', { name: 'Mês' }));
   await screen.findByRole('link', { name: 'Recebidas: 2 cobranças, valor oculto' });
   const assertHidden = () => {
     expect(screen.getAllByText('R$ ••••••')).toHaveLength(4);
@@ -40,10 +41,13 @@ it('oculta valores visuais e acessíveis por padrão, alterna a exibição e vol
   expect(within(received).getByRole('progressbar', { hidden: true }).getAttribute('aria-valuenow')).toBe('15.384615384615385');
   expect(screen.getByText(/^R\$\s200,00$/, { ignore: '.sr-only' })).toBeTruthy();
   expect(screen.getByText(/^R\$\s300,00$/, { ignore: '.sr-only' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Ocultar valores em reais' }));
-  assertHidden();
-  fireEvent.click(screen.getByRole('button', { name: 'Mostrar valores em reais' }));
   view.unmount();
+  const reopened = open();
+  expect(screen.getByRole('button', { name: 'Cobranças', pressed: true })).toBeTruthy();
+  expect(screen.getByRole('radio', { name: 'Mês', checked: true })).toBeTruthy();
+  expect(screen.getByRole('link', { name: `Recebidas: 2 cobranças, ${formatBRL(100)}` })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Ocultar valores em reais' }));
+  reopened.unmount();
   open();
   assertHidden();
   expect(screen.getByRole('button', { name: 'Mostrar valores em reais' }).getAttribute('aria-pressed')).toBe('false');
@@ -74,7 +78,7 @@ it('abre no Financeiro com os mesmos totais de Lançamentos: realizado, a recebe
   const month = todayIso().slice(0, 7);
   expect(get).toHaveBeenCalledWith('/financial/entries', expect.objectContaining({ limit: 1, from: `${month}-01`, to: expect.stringMatching(new RegExp(`^${month}-`)) }), expect.anything());
   expect(screen.queryByRole('group', { name: 'Período' })).toBeNull();
-  fireEvent.click(screen.getByRole('tab', { name: 'Cobranças' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Cobranças' }));
   expect(screen.getByRole('group', { name: 'Período' })).toBeTruthy();
   client.clear();
 });
@@ -86,11 +90,11 @@ it('sem conta credenciada, a visão Cobranças convida a credenciar no Asaas ou 
   render(<QueryClientProvider client={client}><MemoryRouter><ChargesOverview /></MemoryRouter></QueryClientProvider>);
   await screen.findByRole('link', { name: 'A receber: 1 lançamento, valor oculto' });
   get.mockClear();
-  fireEvent.click(screen.getByRole('tab', { name: 'Cobranças' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Cobranças' }));
   expect(screen.getByText('Credencie uma conta para emitir cobranças')).toBeTruthy();
   expect(screen.getByText(/Asaas ou à Efí Bank/)).toBeTruthy();
   expect(get).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('tab', { name: 'Financeiro' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Financeiro' }));
   expect(screen.queryByText('Credencie uma conta para emitir cobranças')).toBeNull();
   client.clear();
 });
@@ -103,7 +107,7 @@ it('distingue falha ao consultar contas de ausência de credenciamento e oferece
     return { items: [], total: 0, totals: {} } as never;
   });
   const view = render(<QueryClientProvider client={client}><MemoryRouter><ChargesOverview /></MemoryRouter></QueryClientProvider>);
-  fireEvent.click(screen.getByRole('tab', { name: 'Cobranças' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Cobranças' }));
   await screen.findByText('Não foi possível carregar as cobranças.');
   expect(screen.queryByText('Credencie uma conta para emitir cobranças')).toBeNull();
   const attempts = get.mock.calls.filter(([path]) => path === '/financial/accounts').length;

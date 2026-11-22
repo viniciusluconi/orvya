@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Button, EmptyState, Icon, TabPanel, Tabs } from '@orvya/ui';
+import { Button, EmptyState, FloatingPanel, Icon, TabPanel, Segmented } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 
 // Emojis da caixa de mensagem, como no WhatsApp: abas por categoria e os usados por último, guardados só neste
@@ -15,8 +15,8 @@ const CATEGORIES = [
   { key: 'symbols', label: 'Símbolos', tab: '❤️', emojis: '❤️ 🧡 💛 💚 💙 💜 🖤 🤍 🤎 💔 ❣️ 💕 💞 💓 💗 💖 💘 💝 💯 💢 💥 💫 💦 💨 💬 💭 💤 ✨ 🌟 🔥 ✅ ☑️ ✔️ ❌ ❎ ➕ ➖ ❗ ❓ ⚠️ 🚫 ⛔ 🔴 🟠 🟡 🟢 🔵 🟣 ⚫ ⚪ 🔺 🔻 ▶️ ⏸️ ⏹️ 🔁 🔄 🆗 🆕 🆓 🔝 🔜 ℹ️ 📌 📍 🏁 🚩' },
 ].map((c) => ({ ...c, list: c.emojis.split(' ') }));
 
-const tabs = [{ key: 'recent', label: <span title="Recentes"><Icon name="schedule" aria-hidden /><span className="sr-only">Recentes</span></span> },
-  ...CATEGORIES.map((c) => ({ key: c.key, label: <span title={c.label}><span aria-hidden>{c.tab}</span><span className="sr-only">{c.label}</span></span> }))];
+const tabs = [{ value: 'recent', label: <span title="Recentes"><Icon name="schedule" aria-hidden /><span className="sr-only">Recentes</span></span> },
+  ...CATEGORIES.map((c) => ({ value: c.key, label: <span title={c.label}><span aria-hidden>{c.tab}</span><span className="sr-only">{c.label}</span></span> }))];
 
 const STORE = 'orvya.support.emojis';
 
@@ -67,17 +67,19 @@ export function EmojiPicker({ onPick, onClose, className }: { onPick: (emoji: st
   };
 
   return (
-    <div ref={root} role="dialog" aria-label="Emojis" className={cn('w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground shadow-lg', className)}>
-      <Tabs ariaLabel="Categorias de emojis" idPrefix={id} items={tabs} value={active} onChange={setActive} />
-      <TabPanel idPrefix={id} value={active}>
-        <p className="m-0 px-3 pt-2 pb-1 text-xs font-medium text-muted-foreground">{shown.label}</p>
-        <div className="grid h-60 grid-cols-8 content-start gap-0.5 overflow-y-auto px-2 pb-2">
-          {shown.list.map((e) => (
-            <Button key={e} variant="ghost" size="icon-sm" onClick={() => pick(e)} className="w-auto min-w-0 px-0 text-2xl leading-none">{e}</Button>
-          ))}
-          {!shown.list.length && <div className="col-span-8"><EmptyState compact hideIllustration title="Nenhum emoji recente" description="Os emojis que você usar aparecem aqui." /></div>}
-        </div>
-      </TabPanel>
-    </div>
+    <FloatingPanel className={cn('w-[min(22rem,calc(100vw-2rem))] overflow-hidden', className)}>
+      <div ref={root} role="dialog" aria-label="Emojis">
+        <Segmented ariaLabel="Categorias de emojis" idPrefix={id} options={tabs} value={active} onChange={setActive} />
+        <TabPanel idPrefix={id} value={active}>
+          <p className="m-0 px-3 pt-2 pb-1 text-xs font-medium text-muted-foreground">{shown.label}</p>
+          <div className="grid h-60 grid-cols-8 content-start gap-0.5 overflow-y-auto px-2 pb-2">
+            {shown.list.map((e) => (
+              <Button key={e} variant="ghost" size="icon-sm" onClick={() => pick(e)} className="w-auto min-w-0 px-0 text-2xl leading-none">{e}</Button>
+            ))}
+            {!shown.list.length && <div className="col-span-8"><EmptyState compact hideIllustration title="Nenhum emoji recente" description="Os emojis que você usar aparecem aqui." /></div>}
+          </div>
+        </TabPanel>
+      </div>
+    </FloatingPanel>
   );
 }

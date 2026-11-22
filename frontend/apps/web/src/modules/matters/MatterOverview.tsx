@@ -5,7 +5,8 @@ import { ACTIVITY_TYPE_LABEL } from '@orvya/shared';
 import { usePerms } from '@/lib/auth';
 import { date, dateTime, splitDateTime, todayIso } from '@/lib/format';
 import type { QuickAddContext, QuickAddKind } from '@/app/quickAdd';
-import { AddAction, MatterDataCard, SectionAction, type EditMatterGroup } from './MatterDataCard';
+import { SectionAction } from '@/components/SectionAction';
+import { MatterDataCard, type EditMatterGroup } from './MatterDataCard';
 import {
   MatterAccessCard,
   MatterNotesCard,
@@ -119,7 +120,7 @@ function UpcomingActivities({
         <div className="mt-4">
           <Dropdown
             trigger={(p) => (
-              <AddAction {...p}>Adicionar atividade</AddAction>
+              <SectionAction icon="add" label="Adicionar atividade" {...p} />
             )}
             items={types.map((t) => ({ label: ACTIVITY_TYPE_LABEL[t], onClick: () => onAdd(t) }))}
           />
@@ -146,9 +147,7 @@ export function RecentMovements({ data, onAdd, onNavigate }: { data: Overview; o
       action={
         <div className="flex flex-wrap items-center gap-1">
           {!perms.readOnly && (
-            <SectionAction icon="add" label="Adicionar andamento manual" onClick={() => onAdd('MOVEMENT')}>
-              Adicionar
-            </SectionAction>
+            <SectionAction icon="add" label="Adicionar andamento manual" onClick={() => onAdd('MOVEMENT')} />
           )}
           {total > 0 && (
             <Button variant="link" size="sm" onClick={() => onNavigate('events')}>

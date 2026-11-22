@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button, EmptyState, PageHeader, Spinner } from '@orvya/ui';
+import { Button, EmptyState, PageHeader, PageLoading } from '@orvya/ui';
 import { AddActionButton } from '@/components/AddButton';
 import { usePerms } from '@/lib/auth';
 import { useAccounts } from '@/modules/financial/api';
@@ -29,11 +29,11 @@ export default function ChargesPage() {
   return (
     <>
       <PageHeader title="Cobranças" actions={credentialed.length > 0 && <AddActionButton text="Adicionar cobrança" disabled={perms.readOnly || accounts.isError || accounts.isFetching} onClick={() => setCreating(true)} />} />
-      <Suspense fallback={<Spinner />}>
+      <Suspense fallback={<PageLoading />}>
         {accounts.isError ? (
           <ErrorCard title="Não foi possível consultar as contas de cobrança." error={accounts.error} onRetry={() => accounts.refetch()} />
         ) : accounts.isLoading ? (
-          <Spinner />
+          <PageLoading />
         ) : credentialed.length ? (
           <ChargesTab accounts={credentialed} creating={creating} onCreatingChange={setCreating} />
         ) : (

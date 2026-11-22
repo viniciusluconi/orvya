@@ -2,7 +2,7 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent, ChartLegend, ChartLe
 import { useMemo } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ReferenceLine, XAxis, YAxis } from 'recharts';
-import { Banner, Card, Kpi, KpiRow, Select, Skeleton, TextInput, Toolbar } from '@orvya/ui';
+import { Banner, Card, Kpi, KpiRow, Select, Skeleton, CalendarInput, Toolbar } from '@orvya/ui';
 import { formatBRL } from '@orvya/shared';
 import { api } from '@/lib/api';
 import { CsvButton, ErrorCard, useQueryFilters } from '../../ui';
@@ -102,9 +102,9 @@ export function MetricsTab() {
         {f.values.period === 'custom' && (
           <>
             <span aria-hidden className="text-sm text-muted-foreground">de</span>
-            <TextInput aria-label="Mês inicial" type="month" className="w-40" value={f.values.from} onChange={(e) => f.set({ from: e.target.value })} />
+            <CalendarInput aria-label="Mês inicial" type="month" className="w-40" value={f.values.from} onChange={next => f.set({ from: next })} />
             <span aria-hidden className="text-sm text-muted-foreground">até</span>
-            <TextInput aria-label="Mês final" type="month" className="w-40" value={f.values.to} onChange={(e) => f.set({ to: e.target.value })} />
+            <CalendarInput aria-label="Mês final" type="month" className="w-40" value={f.values.to} onChange={next => f.set({ to: next })} />
           </>
         )}
         {r && <div className="ml-auto"><CsvButton path="/superadmin/billing/metrics/export.csv" query={r} name="resultados" /></div>}

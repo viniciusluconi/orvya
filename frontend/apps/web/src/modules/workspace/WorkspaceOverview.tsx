@@ -142,7 +142,7 @@ export function WorkspaceOverview({ children }: { children?: ReactNode }) {
         {charges && <ChargesOverview />}
       </section>
       <aside className="flex min-w-0 flex-col items-center gap-1 justify-self-center min-[901px]:col-start-2 min-[901px]:row-start-2 min-[901px]:justify-self-auto" aria-label="Mini calendário">
-        <Panel className="flex h-87 w-full max-w-[280px] flex-col items-center justify-start border-none pt-0 pb-2 [&_.rdp-root]:pt-0 [&_[role=status]]:text-base [&_[role=status]]:font-normal [&_.rdp-button_previous:hover]:bg-transparent! [&_.rdp-button_next:hover]:bg-transparent! [&_.rdp-chevron]:size-4.5 [&_.rdp-today_button]:size-8 [&_.rdp-today_button]:min-w-8">
+        <Panel className="flex h-87 w-full max-w-[280px] flex-col items-center justify-start border-none pt-0 pb-2 [&_.rdp-root]:pt-0 [&_[role=status]]:text-base [&_[role=status]]:font-normal [&_.rdp-button_previous:hover]:bg-transparent! [&_.rdp-button_next:hover]:bg-transparent! [&_.rdp-chevron]:size-4.5">
           <MiniCalendar size="lg" value={today} counts={calendar.data?.days} showMonthCount={false} onMonthChange={setMonth} onSelect={(date) => navigate(`/app/calendar?view=week&date=${date}`)} />
           <Link to="/app/calendar" className="flex items-center gap-1 self-end px-3 py-1 text-xs text-muted-foreground hover:text-foreground">
             Mostrar agenda completa

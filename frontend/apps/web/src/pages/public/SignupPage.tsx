@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import { ArrowRight, LogIn } from '@orvya/ui/icons';
 import { email as emailSchema, googleSignupDetailsSchema, hasOrigin, mobilePhoneSchema, signupDetailsSchema } from '@orvya/shared';
-import { Banner, Button, CodeInput, Field, MaskedInput, masks, PageTitle, PasswordInput, Spinner, TextInput } from '@orvya/ui';
+import { Banner, Button, CodeInput, Field, MaskedInput, masks, PageTitle, PasswordInput, PageLoading, TextInput } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useRefreshMe } from '@/lib/auth';
@@ -319,7 +319,7 @@ function GoogleDetailsStep({ notice, smsEnabled, offer, onPending, onRestart }: 
     resolver: zodResolver(googleSignupDetailsSchema), defaultValues: { name: '', phone: '' },
   });
   useEffect(() => { if (info.data?.name) setValue('name', info.data.name); }, [info.data?.name, setValue]);
-  if (info.isLoading) return <PublicLayout><Spinner /></PublicLayout>;
+  if (info.isLoading) return <PublicLayout><PageLoading /></PublicLayout>;
   if (info.error) {
     return (
       // O estado de erro único do design system, com o motivo e a referência para o suporte.

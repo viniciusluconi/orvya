@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import { ArrowRight, Mail, MessageSquareText } from '@orvya/ui/icons';
 import { email as emailSchema, type PasswordResetChallenge, type PasswordResetChannel } from '@orvya/shared';
-import { Banner, Button as AppButton, CodeInput, Field, FormStack, PageTitle, PasswordInput, Spinner, TextInput, useToast } from '@orvya/ui';
+import { Banner, Button as AppButton, CodeInput, Field, FormStack, PageTitle, PasswordInput, PageLoading, TextInput, useToast } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useRefreshMe } from '@/lib/auth';
@@ -19,7 +19,7 @@ import { accountStyles as a, OrSeparator, StepCount } from './AccountLayout';
 import { navigationEmail, usePublicSettings } from './publicSettings';
 
 function LoadingPage() {
-  return <PublicLayout><Spinner /></PublicLayout>;
+  return <PublicLayout><PageLoading /></PublicLayout>;
 }
 
 const pwSchema = z.object({ password: z.string().min(6, 'A senha deve ter pelo menos 6 caracteres.'), confirm: z.string() }).refine((v) => v.password === v.confirm, { path: ['confirm'], message: 'As senhas não conferem.' });

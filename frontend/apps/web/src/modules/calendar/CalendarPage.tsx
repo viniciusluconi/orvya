@@ -449,7 +449,7 @@ function TimeGrid({ days, byDay, onOpen, onReschedule, onCreate }: { days: strin
           {days.map((d) => (
             <div key={d} data-today={d === today || undefined} className="flex flex-1 flex-col items-center border-l border-border py-2 text-sm text-muted-foreground">
               <span>{DOW[dow(d)]}</span>
-              <b className={cn('text-base font-normal text-foreground', d === today && 'inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-foreground text-background')}>{Number(d.slice(8, 10))}</b>
+              <span aria-current={d === today ? 'date' : undefined} className="inline-flex size-6 items-center justify-center rounded-full text-base font-normal text-foreground">{Number(d.slice(8, 10))}</span>
             </div>
           ))}
         </div>
@@ -580,7 +580,7 @@ function MonthGrid({ date, byDay, onOpen, onDay, onReschedule }: { date: string;
               else onReschedule(a, { dueDate: d });
             }}
           >
-            <ShadButton variant="ghost" size="icon-sm" className={cn("size-7 min-w-7 shrink-0 self-end rounded-full p-0 max-sm:self-center", d === today && "bg-foreground text-background hover:bg-foreground/85 hover:text-background dark:hover:bg-foreground/85 dark:hover:text-background")} onClick={() => onDay(d)} aria-label={`Ver ${longDate(d)}`}>
+            <ShadButton variant="ghost" size="icon-sm" className="size-7 min-w-7 shrink-0 self-end rounded-full p-0 max-sm:self-center" onClick={() => onDay(d)} aria-current={d === today ? 'date' : undefined} aria-label={`Ver ${longDate(d)}`}>
               {Number(d.slice(8, 10))}
             </ShadButton>
             {/* No celular a célula tem ~50 px: em vez das pílulas ilegíveis, um ponto por atividade (cor do tipo) que abre

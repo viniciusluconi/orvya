@@ -1,3 +1,4 @@
+import { SectionAction } from '@/components/SectionAction';
 import { Badge, Banner, Tooltip, useDraftGuard } from '@orvya/ui';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { ErrorCard } from '@/components/ErrorCard';
@@ -22,7 +23,7 @@ import {
   PageHeader,
   RadioGroup,
   Select,
-  Spinner,
+  PageLoading,
   TextInput,
   Textarea,
   useToast,
@@ -145,7 +146,7 @@ export default function WorkflowEditorPage() {
   };
 
   if (!canManage) return <Navigate to="/app/workflows" replace />;
-  if (!isNew && q.isLoading) return <Spinner />;
+  if (!isNew && q.isLoading) return <PageLoading />;
   if (!isNew && q.isError) return <ErrorCard error={q.error} onRetry={() => q.refetch()} />;
 
   return (
@@ -171,9 +172,7 @@ export default function WorkflowEditorPage() {
             title="Atividades"
             action={
               !editing && (
-                <Button variant="outline" size="sm" icon={<Icon name="add" />} onClick={() => setEditing(emptyStep())}>
-                  Adicionar atividade
-                </Button>
+                <SectionAction icon="add" label="Adicionar atividade" onClick={() => setEditing(emptyStep())} />
               )
             }
           >

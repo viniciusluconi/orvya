@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge, Banner, Button, Card, Checkbox, EmptyState, Field, FormRow, PasswordInput, Skeleton, Switch, Table, TextInput, useToast, COLUMN_WIDTH } from '@orvya/ui';
+import { Badge, Banner, Button, Card, Checkbox, EmptyState, Field, FormRow, PasswordInput, Skeleton, Switch, Table, CalendarInput, TextInput, useToast, COLUMN_WIDTH } from '@orvya/ui';
 import { formatBRL } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
@@ -77,7 +77,7 @@ export function AdsConversionsPanel() {
     <div className="flex flex-col gap-5">
       <Banner tone="warning">Ligue um destino só depois de publicar a Política de Privacidade que descreve o envio (origem, eventos, e-mail e celular em hash) e de avisar os usuários.</Banner>
       <Card title="Política de Privacidade">
-        <Field label="Publicada em" htmlFor="policy-date" hint="Sem a data, nenhum destino liga."><TextInput id="policy-date" type="date" value={form.policyPublishedAt ?? ''} disabled={ro} onChange={(e) => setForm({ ...form, policyPublishedAt: e.target.value || null })} /></Field>
+        <Field label="Publicada em" htmlFor="policy-date" hint="Sem a data, nenhum destino liga."><CalendarInput id="policy-date" type="date" value={form.policyPublishedAt ?? ''} disabled={ro} onChange={next => setForm({ ...form, policyPublishedAt: next || null })} /></Field>
       </Card>
       {fileCard('google', 'Google Ads (importação programada)', 'google-ads.csv')}
       <Card title="Meta (Conversions API)" action={<Switch checked={form.meta.enabled} disabled={ro} label="Ligada" onChange={(enabled) => setForm({ ...form, meta: { ...form.meta, enabled } })} />}>

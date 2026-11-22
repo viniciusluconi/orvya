@@ -6,29 +6,23 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { date, todayIso } from '@/lib/format';
 import { usePagedQuery } from '@/lib/usePagedQuery';
 import { ACTIVITY_TYPES, ACTIVITY_TYPE_LABEL } from '@orvya/shared';
-import { Icon, Avatar, Button, Checkbox, Dropdown, EmptyState, IconButton, Pagination, Skeleton, useToast } from '@orvya/ui';
+import { Icon, Button, Checkbox, Dropdown, EmptyState, Pagination, Skeleton, useToast } from '@orvya/ui';
 import { useQuickAdd } from '@/app/quickAdd';
 import { api, errorMessage } from '@/lib/api';
-import { usePerms } from '@/lib/auth';
+import { useMembers } from '@/lib/lookups';
+import { useMe, usePerms } from '@/lib/auth';
+import { ResponsibleAvatar } from '@/modules/activities/ResponsibleAvatar';
+import { activityRowActions } from '@/modules/activities/classes';
 import { ActivityList } from '@/modules/activities/ActivityList';
-import { invalidateActivities, useTaskLists, type Activity, type Page } from '@/modules/activities/api';
+import { invalidateActivities, type Activity, type Page } from '@/modules/activities/api';
 import { InviteColleaguesModal } from './InviteColleaguesModal';
 import { WorkspaceOverview } from './WorkspaceOverview';
 import { Button as ShadButton } from '@orvya/ui/shadcn/button';
 import { listClass, noResultsClass, rowClass, rowMainClass, rowMetaClass, titlePlainClass } from './classes';
 
 import { AddButton } from '@/components/AddButton';
-/** Botões quadrados da barra de ferramentas da lista. */
-const toolbarIcon = 'relative size-9.5';
 /** Botão que expande/recolhe as atividades concluídas ou canceladas. */
 const doneToggle = 'h-auto gap-1 px-0 py-2 text-sm text-muted-foreground hover:bg-transparent aria-expanded:bg-transparent dark:hover:bg-transparent has-[>:is(svg,[data-symbol])]:px-0';
-
-const SORTS = [
-  { value: '', label: 'Padrão (data)' },
-  { value: 'priority:desc', label: 'Prioridade' },
-  { value: 'createdAt:desc', label: 'Mais recentes' },
-  { value: 'title:asc', label: 'Título (A–Z)' },
-];
 
 export default function WorkspacePage() {
   const perms = usePerms();
@@ -37,10 +31,8 @@ export default function WorkspacePage() {
   const qc = useQueryClient();
   const toast = useToast();
   const [params, setParams] = useSearchParams();
-  const lists = useTaskLists();
   const listId = params.get('list') ?? '';
   const trash = params.get('trash') === '1';
-  const [sort, setSort] = useState('');
 
   const [showDone, setShowDone] = useState(false);
   const [showCanceled, setShowCanceled] = useState(false);
@@ -50,7 +42,7 @@ export default function WorkspacePage() {
   // Fora de uma lista de tarefas, as atividades do dia (data no fuso do usuário) e as abertas atrasadas; os
   // outros dias ficam na Agenda.
   const today = todayIso();
-  const filters = { types: listId ? 'TASK' : undefined, taskListId: listId || undefined, from: listId ? undefined : today, to: listId ? undefined : today, includeOverdue: listId ? undefined : true, sort: sort || undefined };
+  const filters = { types: listId ? 'TASK' : undefined, taskListId: listId || undefined, from: listId ? undefined : today, to: listId ? undefined : today, includeOverdue: listId ? undefined : true };
   const { query: q, rows: items, total, pagination } = usePagedQuery({
     queryKey: ['activities', 'workspace', filters],
     queryFn: (page, signal) => api.get<Page<Activity>>('/activities', { ...filters, ...page }, { signal }),
@@ -83,36 +75,12 @@ export default function WorkspacePage() {
     setParams(p);
   };
 
-  const listLabel = trash ? 'Lixeira' : listId ? lists.data?.find((l) => l.id === listId)?.name ?? 'Lista de tarefas' : 'Atividades de hoje';
-  const setList = (id: string | null, isTrash = false) => {
-    const p = new URLSearchParams(params);
-    p.delete('list');
-    p.delete('trash');
-    if (id) p.set('list', id);
-    if (isTrash) p.set('trash', '1');
-    setParams(p);
-  };
-
   const creatableTypes = ACTIVITY_TYPES.filter((type) => perms.canCreateActivity(type));
   const addActivity = () => creatableTypes.length > 0 && (
     <Dropdown
       trigger={(props) => <AddButton label="Adicionar atividade" {...props} />}
       items={creatableTypes.map((type) => ({ label: ACTIVITY_TYPE_LABEL[type], onClick: () => quickAdd(type) }))}
     />
-  );
-
-  const toolbar = !empty && (
-    <div className="page-toolbar-group">
-      <Dropdown
-        align="end"
-        trigger={(tp) => (
-          <IconButton variant="filter" label="Ordenação" className={toolbarIcon} {...tp}>
-            <Icon name="sort" />
-          </IconButton>
-        )}
-        items={SORTS.map((o) => ({ label: o.label, icon: sort === o.value ? <Icon name="check" /> : undefined, onClick: () => setSort(o.value) }))}
-      />
-    </div>
   );
 
   return (
@@ -132,69 +100,50 @@ export default function WorkspacePage() {
                     Saiba mais sobre a Área de trabalho
                   </a>
                 </Button>
-                <Button variant="link" onClick={() => setList(null, true)} className="whitespace-normal">Ver lixeira</Button>
+                <Button variant="link" onClick={() => setParams(previous => {
+                  const next = new URLSearchParams(previous);
+                  next.set('trash', '1');
+                  return next;
+                })} className="whitespace-normal">Ver lixeira</Button>
               </>
             }
           />
+        ) : trash ? (
+          <TrashList items={trashQ.data?.pages.flatMap((p) => p.items) ?? []} loading={trashQ.isLoading} onRestore={(id) => act.mutate(async () => { await api.post(`/activities/${id}/restore`); return 'A atividade foi restaurada.'; })} />
+        ) : q.isLoading ? (
+          <Skeleton height={48} count={5} />
+        ) : q.isError ? (
+          <ErrorCard error={q.error} onRetry={() => q.refetch()} />
         ) : (
           <>
-            <div className="page-toolbar mb-4">
-              <Dropdown
-                trigger={(tp) => (
-                  <Button variant="filter" iconRight={<Icon name="keyboard_arrow_down" />} {...tp}>
-                    {listLabel}
+            {!items.length && (
+              <p className={noResultsClass}>
+                {listId ? 'Nenhuma atividade encontrada. Verifique os filtros selecionados.' : 'Nenhuma atividade para hoje nem atrasada.'}{' '}
+                {!listId && (
+                  <Button variant="link" type="button" className="h-auto p-0 align-baseline" onClick={() => navigate('/app/calendar?view=week')}>
+                    Ver a agenda da semana
                   </Button>
                 )}
-                items={[
-                  { label: 'Atividades de hoje', icon: !listId && !trash ? <Icon name="check" /> : undefined, onClick: () => setList(null) },
-                  ...(lists.data ?? []).map((l) => ({ label: `${l.name}${l.openCount ? ` (${l.openCount})` : ''}`, icon: listId === l.id ? <Icon name="check" /> : undefined, onClick: () => setList(l.id) })),
-                  { separator: true },
-                  { label: 'Gerenciar listas', onClick: () => navigate(listId ? `/app/workspace/lists/${listId}` : '/app/workspace/lists') },
-                  { label: 'Lixeira', icon: <Icon name="delete" />, onClick: () => setList(null, true) },
-                ]}
-              />
-              {!trash && toolbar}
-
-            </div>
-
-            {trash ? (
-              <TrashList items={trashQ.data?.pages.flatMap((p) => p.items) ?? []} loading={trashQ.isLoading} onRestore={(id) => act.mutate(async () => { await api.post(`/activities/${id}/restore`); return 'A atividade foi restaurada.'; })} />
-            ) : q.isLoading ? (
-              <Skeleton height={48} count={5} />
-            ) : q.isError ? (
-              <ErrorCard error={q.error} onRetry={() => q.refetch()} />
-            ) : (
-              <>
-                {!items.length && (
-                  <p className={noResultsClass}>
-                    {listId ? 'Nenhuma atividade encontrada. Verifique os filtros selecionados.' : 'Nenhuma atividade para hoje nem atrasada.'}{' '}
-                    {!listId && (
-                      <Button variant="link" type="button" className="h-auto p-0 align-baseline" onClick={() => navigate('/app/calendar?view=week')}>
-                        Ver a agenda da semana
-                      </Button>
-                    )}
-                  </p>
-                )}
-                {open.length > 0 && <ActivityList plain items={open} onOpen={openActivity} />}
-                {done.length > 0 && (
-                  <div className="mt-4">
-                    <ShadButton variant="ghost" className={doneToggle} aria-expanded={showDone} onClick={() => setShowDone((v) => !v)}>
-                      <Icon name="keyboard_arrow_down" /> Concluídas ({done.length})
-                    </ShadButton>
-                    {showDone && <ActivityList plain items={done} onOpen={openActivity} />}
-                  </div>
-                )}
-                {canceled.length > 0 && (
-                  <div className="mt-4">
-                    <ShadButton variant="ghost" className={doneToggle} aria-expanded={showCanceled} onClick={() => setShowCanceled((value) => !value)}>
-                      <Icon name="keyboard_arrow_down" /> Canceladas ({canceled.length})
-                    </ShadButton>
-                    {showCanceled && <ActivityList plain items={canceled} onOpen={openActivity} />}
-                  </div>
-                )}
-                <Pagination {...pagination} />
-              </>
+              </p>
             )}
+            {open.length > 0 && <ActivityList plain items={open} onOpen={openActivity} />}
+            {done.length > 0 && (
+              <div className="mt-4">
+                <ShadButton variant="ghost" className={doneToggle} aria-expanded={showDone} onClick={() => setShowDone((v) => !v)}>
+                  <Icon name="keyboard_arrow_down" /> Concluídas ({done.length})
+                </ShadButton>
+                {showDone && <ActivityList plain items={done} onOpen={openActivity} />}
+              </div>
+            )}
+            {canceled.length > 0 && (
+              <div className="mt-4">
+                <ShadButton variant="ghost" className={doneToggle} aria-expanded={showCanceled} onClick={() => setShowCanceled((value) => !value)}>
+                  <Icon name="keyboard_arrow_down" /> Canceladas ({canceled.length})
+                </ShadButton>
+                {showCanceled && <ActivityList plain items={canceled} onOpen={openActivity} />}
+              </div>
+            )}
+            <Pagination {...pagination} />
           </>
         )}
       </section>
@@ -211,6 +160,8 @@ export default function WorkspacePage() {
 function TrashList({ items, loading, onRestore }: { items: (Activity & { purgeAt: string })[]; loading: boolean; onRestore: (id: string) => void }) {
   const qc = useQueryClient();
   const perms = usePerms();
+  const me = useMe();
+  const { name } = useMembers();
   const selection = useRecordSelection({ rows: items, rowKey: row => row.id, onComplete: () => invalidateActivities(qc), actions: perms.readOnly ? [] : [{ label: 'Restaurar atividades', run: row => api.post(`/activities/${row.id}/restore`) }] });
   if (loading) return <Skeleton height={48} count={3} />;
   return (
@@ -228,7 +179,7 @@ function TrashList({ items, loading, onRestore }: { items: (Activity & { purgeAt
           {items.map((a) => (
             <li key={a.id} className={rowClass}>
               {!perms.readOnly && <Checkbox aria-label={`Selecionar ${a.title}`} checked={selection.selected.includes(a.id)} disabled={selection.busy} onCheckedChange={checked => selection.toggle(a, checked === true)} />}
-              <Avatar name={a.title} />
+              <ResponsibleAvatar activity={a} name={name} meId={me.user.id} />
               <div className={rowMainClass}>
                 <span className={titlePlainClass}>{a.title}</span>
                 <div className={rowMetaClass}>
@@ -236,9 +187,11 @@ function TrashList({ items, loading, onRestore }: { items: (Activity & { purgeAt
                 </div>
               </div>
               {!perms.readOnly && (
-                <Button variant="link" size="sm" icon={<Icon name="restart_alt" />} aria-label={`Restaurar ${a.title}`} onClick={() => onRestore(a.id)}>
-                  Restaurar
-                </Button>
+                <div className={activityRowActions}>
+                  <Button variant="link" size="sm" icon={<Icon name="restart_alt" />} aria-label={`Restaurar ${a.title}`} onClick={() => onRestore(a.id)}>
+                    Restaurar
+                  </Button>
+                </div>
               )}
             </li>
           ))}

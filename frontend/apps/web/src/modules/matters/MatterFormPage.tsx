@@ -25,7 +25,7 @@ import {
   PageHeader,
   RadioGroup,
   Select,
-  Spinner,
+  PageLoading, Spinner,
   Textarea,
   TextInput,
   useToast,
@@ -473,7 +473,7 @@ export default function MatterFormPage({
   }, onInvalid(toast));
 
   if (!initialMatter && existing.isError) return <p role="alert">{errorMessage(existing.error)}</p>;
-  if ((editing && !initialMatter && existing.isLoading) || !ready) return <Spinner />;
+  if ((editing && !initialMatter && existing.isLoading) || !ready) return inline ? <Spinner /> : <PageLoading />;
   const isCase = type === 'CASE';
   const title = editing ? 'Editar processo' : 'Adicionar processo';
   const partyErr = (i: number, k: string) => fieldError(errors, `parties.${i}.${k}`);
@@ -607,12 +607,25 @@ export default function MatterFormPage({
         </div>
         {!editable && perms.feature('lawsuitSearch') && (
           <Button
-            variant="outline"
+            variant="link"
+            className="gap-1.5 px-2 text-sm font-normal normal-case"
             loading={lookup.isPending}
             disabled={perms.readOnly || !values.cnjNumber?.trim()}
             onClick={lookupByNumber}
-            icon={<Icon name="auto_awesome" className="text-primary-text" aria-hidden />}
           >
+            {!lookup.isPending && (
+              <svg className="size-(--icon-md) -translate-y-0.5 self-center" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <g fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                  <rect x="4" y="7.5" width="16" height="13" rx="4" />
+                  <path d="M12 4v3.5M2 12.5v3m20-3v3M10 17h4" />
+                </g>
+                <g fill="currentColor">
+                  <circle cx="12" cy="3.5" r="1.5" />
+                  <circle cx="8.5" cy="12.5" r="1.3" />
+                  <circle cx="15.5" cy="12.5" r="1.3" />
+                </g>
+              </svg>
+            )}
             {lookup.isPending ? 'Buscando…' : 'Buscar dados'}
           </Button>
         )}

@@ -32,7 +32,7 @@ import { HearingSuggestionBadges } from '../alerts/HearingSuggestions';
 import { instanceLabel } from './types';
 import { MovementModal } from './MatterSubFormModal';
 import type { MatterDetail, Movement } from './types';
-import { AddAction } from './MatterDataCard';
+import { SectionAction } from '@/components/SectionAction';
 
 interface Page {
   items: Movement[];
@@ -575,7 +575,7 @@ export function MatterEvents({
         )}
         {!perms.readOnly && (
           <div className="ml-auto">
-            <AddAction onClick={onAdd}>Adicionar andamento</AddAction>
+            <SectionAction icon="add" label="Adicionar andamento" onClick={onAdd} />
           </div>
         )}
       </div>

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge, Banner, Button, Checkbox, COLUMN_WIDTH, DescriptionList, EmptyState, Field, FormModal, FormRow, Modal, MoneyInput, Pagination, SearchBox, Select, Skeleton, Switch, Table, TextInput, Toolbar, useConfirm, useToast, type BadgeTone } from '@orvya/ui';
+import { Badge, Banner, Button, Checkbox, COLUMN_WIDTH, DescriptionList, EmptyState, Field, FormModal, FormRow, Modal, MoneyInput, Pagination, SearchBox, Select, Skeleton, Switch, Table, CalendarInput, TextInput, Toolbar, useConfirm, useToast, type BadgeTone } from '@orvya/ui';
 import { COUPON_DISCOUNT_TYPE_LABEL, COUPON_DISCOUNT_TYPES, COUPON_MAX_PERCENT, couponCreateSchema, couponUpdateSchema, type CouponDiscountType } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { dateTime, money } from '@/lib/format';
@@ -119,10 +119,10 @@ function CouponForm({ coupon, onClose }: { coupon?: Coupon; onClose: () => void 
       </Field>
       <FormRow>
         <Field label="Válido a partir de" htmlFor="coupon-from" error={errors.validFrom}>
-          <TextInput id="coupon-from" type="datetime-local" value={validFrom} onChange={(event) => setValidFrom(event.target.value)} />
+          <CalendarInput id="coupon-from" type="datetime-local" value={validFrom} onChange={setValidFrom} />
         </Field>
         <Field label="Válido até" htmlFor="coupon-until" error={errors.validUntil}>
-          <TextInput id="coupon-until" type="datetime-local" value={validUntil} invalid={!!errors.validUntil} onChange={(event) => { clear('validUntil'); setValidUntil(event.target.value); }} />
+          <CalendarInput id="coupon-until" type="datetime-local" value={validUntil} invalid={!!errors.validUntil} onChange={next => { clear('validUntil'); setValidUntil(next); }} />
         </Field>
       </FormRow>
       <Field label="Limite de usos" htmlFor="coupon-max" error={errors.maxRedemptions} hint="Em branco, sem limite. Cada escritório usa o cupom uma vez.">

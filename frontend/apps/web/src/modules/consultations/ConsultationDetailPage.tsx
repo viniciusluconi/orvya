@@ -6,7 +6,7 @@ import { useSingleFlight } from '@/lib/useSingleFlight';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Icon, IconButton, Badge, Button, Card, Dropdown, EmptyState, Illustration, PageHeader, RichTextEditor, RichTextView, Spinner, useConfirm, useToast, type MenuItem } from '@orvya/ui';
+import { Icon, IconButton, Badge, Button, Card, Dropdown, EmptyState, Illustration, PageHeader, RichTextEditor, RichTextView, PageLoading, useConfirm, useToast, type MenuItem } from '@orvya/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { dateTime } from '@/lib/format';
@@ -36,7 +36,7 @@ export default function ConsultationDetailPage() {
   const selection = useRecordSelection({ rows: q.data?.notes ?? [], rowKey: row => row.id, scope: id, onComplete: () => qc.invalidateQueries({ queryKey: ['consultations'] }), actions: perms.readOnly ? [] : [
     { label: 'Excluir registros', danger: true, concurrency: 1, when: row => row.permissions.canDelete && (q.data?.notes.length ?? 0) > 1, confirmation: 'Os registros selecionados serão excluídos. O atendimento precisa manter ao menos um registro; o último será preservado.', run: row => api.del(`/consultations/${id}/notes/${row.id}`) },
   ] });
-  if (q.isLoading) return <Spinner />;
+  if (q.isLoading) return <PageLoading />;
   if (q.isError) return <ErrorCard error={q.error} onRetry={() => q.refetch()} />;
   if (!q.data)
     return <EmptyState illustration="not-found" title="Atendimento não encontrado" description="Ele pode ter sido excluído." action={<Button onClick={() => navigate('/app/consultations')}>Voltar para atendimentos</Button>} />;

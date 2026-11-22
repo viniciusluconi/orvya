@@ -11,7 +11,8 @@ import { ErrorCard } from '@/components/ErrorCard';
 import { api } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import type { Overview } from './types';
-import { AddAction, MatterField, SectionAction, type EditMatterGroup } from './MatterDataCard';
+import { SectionAction } from '@/components/SectionAction';
+import { MatterField, type EditMatterGroup } from './MatterDataCard';
 import { fieldGrid, flatCard } from './styles';
 import MatterValuesPage from './MatterValuesPage';
 
@@ -59,9 +60,7 @@ function FinancialRecords({
       title="Lançamentos do escritório"
       action={
         canAdd && (
-          <AddAction onClick={() => onAdd(config.add)}>
-            Adicionar {kind === 'honoraries' ? 'honorário' : 'despesa'}
-          </AddAction>
+          <SectionAction icon="add" label={kind === 'honoraries' ? 'Adicionar honorário' : 'Adicionar despesa'} onClick={() => onAdd(config.add)} />
         )
       }
     >

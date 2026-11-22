@@ -5,7 +5,7 @@ import { TableSurface } from '@orvya/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query';
-import { Banner, Button, EmptyState, PageHeader, Spinner, useConfirm, useToast } from '@orvya/ui';
+import { Banner, Button, EmptyState, PageHeader, PageLoading, useConfirm, useToast } from '@orvya/ui';
 import { CONTACT_MERGE_FIELDS, MARITAL_STATUS_LABEL } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { date } from '@/lib/format';
@@ -65,7 +65,7 @@ export default function ContactMergePage() {
 
   if (ids.length < 2) return <EmptyState illustration="contacts" title="Selecione ao menos 2 contatos" description="Na lista de contatos, marque os contatos duplicados e clique em Mesclar contatos." action={<Button onClick={() => navigate('/app/contacts')}>Ir para contatos</Button>} />;
   if (ids.length > 10) return <EmptyState illustration="contacts" title="Selecione no máximo 10 contatos" description="Nenhum contato foi removido da seleção. Volte à lista e revise os contatos que deseja mesclar." action={<Button onClick={() => navigate('/app/contacts')}>Voltar para contatos</Button>} />;
-  if (loading) return <Spinner />;
+  if (loading) return <PageLoading />;
   const failed = results.find((r) => r.isError);
   if (failed) return <ErrorCard error={failed.error} onRetry={() => { results.filter((r) => r.isError).forEach((r) => void r.refetch()); }} />;
   if (contacts.length < 2) return <EmptyState illustration="not-found" title="Contatos não encontrados" description="Algum dos contatos selecionados foi excluído." />;

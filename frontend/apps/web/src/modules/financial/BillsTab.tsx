@@ -5,7 +5,7 @@ import { ErrorCard } from '@/components/ErrorCard';
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Icon, Badge, BulkBar, Button, Card, DateInput, EmptyState, Field, Modal, Segmented, Spinner, Sub, TableCount, Textarea, useConfirm, useToast, COLUMN_WIDTH } from '@orvya/ui';
+import { Icon, Badge, BulkBar, Button, Card, DateInput, EmptyState, Field, Modal, Segmented, PageLoading, Spinner, Sub, TableCount, Textarea, useConfirm, useToast, COLUMN_WIDTH } from '@orvya/ui';
 import { BILL_STATUS_LABEL, formatBRL } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
@@ -113,7 +113,7 @@ function ToBillClientView({ clientId, onBack, onIssued }: { clientId: string; on
       d.expenses.filter((e) => exp.includes(e.id)).reduce((a, e) => a + Number(e.value), 0)
     );
   }, [d, hon, exp]);
-  if (data.isLoading || !d) return <Spinner />;
+  if (data.isLoading || !d) return <PageLoading />;
   const count = hon.length + exp.length;
   return (
     <div className="stack-sm">

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'rea
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  Autocomplete, BackLink, Banner, Button, Checkbox, EmptyState, Field, FormErrorSummary, FormSection, Icon, IconButton, Modal, PageHeader, SearchBox, Select, Spinner,
+  Autocomplete, BackLink, Banner, Button, Checkbox, EmptyState, Field, FormErrorSummary, FormSection, Icon, IconButton, Modal, PageHeader, SearchBox, Select, PageLoading, Spinner,
   Switch, TextInput, Textarea, useDraftGuard, useToast, type AcOption,
 } from '@orvya/ui';
 import { UPLOAD_MAX_TOTAL_BYTES } from '@orvya/shared';
@@ -266,7 +266,7 @@ export default function EnvelopeComposePage() {
     if (autoArchive === null && connection.data) setAutoArchive(connection.data.autoArchive);
   }, [connection.data, autoArchive]);
 
-  if (connection.isLoading || prefill.loading) return <Spinner />;
+  if (connection.isLoading || prefill.loading) return <PageLoading />;
   if (connection.isError) return <ErrorCard error={connection.error} onRetry={() => connection.refetch()} />;
   if (!connection.data?.connected) {
     return connection.data?.status

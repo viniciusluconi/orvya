@@ -5,7 +5,7 @@ import { ErrorCard } from '@/components/ErrorCard';
 import { api } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { usePerms } from '@/lib/auth';
-import { SectionAction } from './MatterDataCard';
+import { SectionAction } from '@/components/SectionAction';
 interface Row {
   id: string;
   subject: string;
@@ -29,9 +29,7 @@ export function MatterConsultations({ matterId, onAdd }: { matterId: string; onA
       title="Atendimentos"
       action={
         !perms.readOnly && (
-          <SectionAction icon="add" label="Adicionar atendimento" onClick={onAdd}>
-            Adicionar
-          </SectionAction>
+          <SectionAction icon="add" label="Adicionar atendimento" onClick={onAdd} />
         )
       }
     >

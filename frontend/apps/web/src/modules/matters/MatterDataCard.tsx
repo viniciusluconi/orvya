@@ -1,7 +1,8 @@
+import { SectionAction } from '@/components/SectionAction';
 import { usePerms } from '@/lib/auth';
-import { useId, useState, type ComponentProps, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Card, Button, Icon } from '@orvya/ui';
+import { Card } from '@orvya/ui';
 import { formatBRL, formatMatterCourt, MATTER_TYPE_LABEL } from '@orvya/shared';
 import { date, todayIso } from '@/lib/format';
 import { fieldGrid } from './styles';
@@ -26,37 +27,6 @@ export function MatterField({
 }
 export type EditMatterGroup = (group: MatterEditGroup) => void;
 
-/** Ação dos cards: texto curto ("Editar"/"Adicionar"); o nome completo fica no rótulo acessível e na dica. */
-/** Ação de adicionar dentro das abas, no mesmo estilo de "Editar". Aceita as props do gatilho de um Dropdown. */
-export function AddAction({ children, ...props }: ComponentProps<typeof Button>) {
-  return <Button variant="ghost" size="sm" icon={<Icon name="add" />} {...props}>{children}</Button>;
-}
-
-export function SectionAction({
-  label,
-  onClick,
-  icon = 'edit',
-  children = 'Editar',
-}: {
-  label: string;
-  onClick: () => void;
-  icon?: 'edit' | 'add';
-  children?: ReactNode;
-}) {
-  return (
-    <Button
-      variant="ghost"
-      size="sm"
-      icon={<Icon name={icon} />}
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-    >
-      {children}
-    </Button>
-  );
-}
-
 /** Tempo desde a distribuição ("há 9 anos e 2 meses"), como o "dias em tramitação" do Projudi. */
 function elapsedSince(iso: string) {
   const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
@@ -73,24 +43,9 @@ function elapsedSince(iso: string) {
   return `há ${parts.join(' e ')}`;
 }
 
-const DETAILS_KEY = 'orvya:matter-details-open';
-function readDetailsOpen() {
-  try {
-    return localStorage.getItem(DETAILS_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Capa do processo, na ordem da consulta processual dos tribunais. Campos vazios ficam ocultos e os
- * secundários (tipo, ficha, valor da causa, origem do cadastro) ficam em "Mais detalhes", que lembra
- * a última escolha, como o "Mais" do e-SAJ e as informações adicionais do eproc.
- */
+/** Capa do processo, com os campos preenchidos na ordem da consulta processual dos tribunais. */
 export function MatterDataCard({ matter: m, onEdit }: { matter: MatterDetail; onEdit: EditMatterGroup }) {
   const perms = usePerms();
-  const detailsId = useId();
-  const [open, setOpen] = useState(readDetailsOpen);
   const lawsuit = m.type === 'LAWSUIT';
   const elapsed = m.status === 'ACTIVE' && m.distributedAt ? elapsedSince(m.distributedAt) : null;
   const main: [string, ReactNode][] = lawsuit
@@ -141,16 +96,6 @@ export function MatterDataCard({ matter: m, onEdit }: { matter: MatterDetail; on
   ];
   const filled = (fields: [string, ReactNode][]) =>
     fields.filter(([, value]) => value !== null && value !== undefined && value !== '');
-  const toggle = () => {
-    setOpen((current) => {
-      try {
-        localStorage.setItem(DETAILS_KEY, current ? '0' : '1');
-      } catch {
-        /* storage indisponível: vale só nesta visita */
-      }
-      return !current;
-    });
-  };
   return (
     <Card
       title="Dados processuais"
@@ -166,26 +111,13 @@ export function MatterDataCard({ matter: m, onEdit }: { matter: MatterDetail; on
           </MatterField>
         ))}
       </dl>
-      {open && (
-        <dl id={detailsId} className={`${fieldGrid} mt-4 border-t border-border pt-4`}>
-          {filled(details).map(([label, value]) => (
-            <MatterField key={label} label={label}>
-              {value}
-            </MatterField>
-          ))}
-        </dl>
-      )}
-      <Button
-        variant="link"
-        size="sm"
-        className="mt-3 h-auto p-0"
-        aria-expanded={open}
-        aria-controls={open ? detailsId : undefined}
-        iconRight={<Icon name={open ? 'keyboard_arrow_up' : 'keyboard_arrow_down'} />}
-        onClick={toggle}
-      >
-        {open ? 'Menos detalhes' : 'Mais detalhes'}
-      </Button>
+      <dl className={`${fieldGrid} mt-4 border-t border-border pt-4`}>
+        {filled(details).map(([label, value]) => (
+          <MatterField key={label} label={label}>
+            {value}
+          </MatterField>
+        ))}
+      </dl>
     </Card>
   );
 }

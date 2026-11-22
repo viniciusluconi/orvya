@@ -5,7 +5,7 @@ import { ErrorCard } from '@/components/ErrorCard';
 import { Fragment, useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import clsx from 'clsx';
-import { Icon, Button, FilterButton, FilterChips, PeriodNav, Spinner, type FilterGroup } from '@orvya/ui';
+import { Icon, Button, FilterButton, FilterChips, PeriodNav, PageLoading, type FilterGroup } from '@orvya/ui';
 import { formatBRL } from '@orvya/shared';
 import { api } from '@/lib/api';
 import { todayIso } from '@/lib/format';
@@ -89,7 +89,7 @@ export default function CashFlowTab() {
         <FilterChips className="mt-2" groups={groups} value={{ accountId, costCenterId }} onRemove={(key) => (key === 'accountId' ? setAccountId('') : setCostCenterId(''))} />
       </div>
       {cf.isError ? <ErrorCard error={cf.error} onRetry={() => cf.refetch()} /> : !d ? (
-        <Spinner />
+        <PageLoading />
       ) : (
         <>
           <div className="row" style={{ justifyContent: 'space-between' }}>

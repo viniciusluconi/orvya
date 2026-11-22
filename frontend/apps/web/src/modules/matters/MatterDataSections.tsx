@@ -3,9 +3,10 @@ import { usePerms, useRefreshMe } from '@/lib/auth';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorMessage } from '@/lib/api';
 import { Link } from 'react-router-dom';
-import { Avatar, Badge, Button, Card, Dropdown, EmptyState, Icon, useToast } from '@orvya/ui';
+import { Avatar, Badge, Button, Card, Dropdown, EmptyState, useToast } from '@orvya/ui';
 import { matterPartyPole } from '@orvya/shared';
-import { MatterField, SectionAction, type EditMatterGroup } from './MatterDataCard';
+import { SectionAction } from '@/components/SectionAction';
+import { MatterField, type EditMatterGroup } from './MatterDataCard';
 import { instanceLabel, type MatterDetail, type MatterParty, type Overview } from './types';
 import { docLabel, type ContactDocuments } from '../contacts/types';
 import { fieldGrid } from './styles';
@@ -55,16 +56,7 @@ export function MatterRelationships({
           <Dropdown
             align="end"
             trigger={(p) => (
-              <Button
-                variant="ghost"
-                size="sm"
-                icon={<Icon name="add" />}
-                iconRight={<Icon name="keyboard_arrow_down" />}
-                aria-label="Adicionar processo relacionado"
-                {...p}
-              >
-                Adicionar
-              </Button>
+              <SectionAction icon="add" label="Adicionar processo relacionado" {...p} />
             )}
             items={[
               { label: 'Recurso', onClick: () => onAdd('APPEAL') },

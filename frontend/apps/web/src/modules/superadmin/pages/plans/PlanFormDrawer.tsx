@@ -5,7 +5,7 @@ import { useEffect, useId, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Controller, useFieldArray, useForm, type FieldPath } from 'react-hook-form';
-import { Icon, AddLink, Button, Card, Disclosure, Field, FormRow, IconButton, MoneyInput, Select, Skeleton, Textarea, TextInput, useToast } from '@orvya/ui';
+import { Icon, AddLink, Button, Card, Disclosure, Field, FormRow, IconButton, MoneyInput, Select, Skeleton, Textarea, CalendarInput, TextInput, useToast } from '@orvya/ui';
 import { ADDON_LABEL, ADDON_TYPES, planInputSchema, effectivePlanPromo } from '@orvya/shared';
 import { api, ApiError } from '@/lib/api';
 import { money } from '@/lib/format';
@@ -287,10 +287,10 @@ export function PlanFormDrawer({ planId, onClose, onCreated }: { planId: string;
               </Field>
 </FormRow><FormRow>
               <Field label="Promoção mensal válida até" htmlFor="pl-monthly-until" hint="Último dia, no horário de Brasília. Sem data: promoção contínua.">
-                <TextInput id="pl-monthly-until" type="date" disabled={ro} {...register('monthlyPromoUntil')} />
+                <Controller control={control} name="monthlyPromoUntil" render={({ field }) => <CalendarInput id="pl-monthly-until" type="date" {...field} disabled={ro || field.disabled} />} />
               </Field>
               <Field label="Promoção anual válida até" htmlFor="pl-yearly-until" hint="Último dia, no horário de Brasília. Sem data: promoção contínua.">
-                <TextInput id="pl-yearly-until" type="date" disabled={ro} {...register('yearlyPromoUntil')} />
+                <Controller control={control} name="yearlyPromoUntil" render={({ field }) => <CalendarInput id="pl-yearly-until" type="date" {...field} disabled={ro || field.disabled} />} />
               </Field>
             </FormRow></Disclosure>
             {!isNew && (plan.data?.subscribers ?? 0) > 0 && (

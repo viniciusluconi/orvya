@@ -1,10 +1,11 @@
+import { SectionAction } from '@/components/SectionAction';
 import { useId, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { z } from 'zod';
 import { billingSettingsSchema, formatBRL } from '@orvya/shared';
-import { Button, Card, DescriptionList, Field, Icon, IconButton, Modal, MoneyInput, RadioGroup, RepeatableRows, Skeleton, TextInput, useDraftGuard, useToast } from '@orvya/ui';
+import { Button, Card, DescriptionList, Field, Modal, MoneyInput, RadioGroup, RepeatableRows, Skeleton, TextInput, useDraftGuard, useToast } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api } from '@/lib/api';
 import { applyApiErrors, fieldError, onInvalid } from '@/lib/forms';
@@ -21,9 +22,7 @@ export function BillingSettings({ readOnly }: { readOnly: boolean }) {
       <Card
         title="Dados do faturamento"
         action={
-          <IconButton label="Editar dados do faturamento" variant="ghost" onClick={() => setEditBilling(true)} disabled={!b || readOnly} size="icon-sm">
-            <Icon name="edit" />
-          </IconButton>
+          <SectionAction label="Editar dados do faturamento" onClick={() => setEditBilling(true)} disabled={!b || readOnly} />
         }
       >
         {billing.isError ? <ErrorCard error={billing.error} onRetry={() => billing.refetch()} /> : !b ? (

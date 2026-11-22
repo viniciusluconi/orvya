@@ -2,7 +2,7 @@ import { useEffect, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  BackLink, Badge, Banner, Button, Card, DescriptionList, FormStack, Icon, PageHeader, ProgressBar, Spinner, Switch, useConfirm, useToast,
+  BackLink, Badge, Banner, Button, Card, DescriptionList, FormStack, Icon, PageHeader, ProgressBar, PageLoading, Switch, useConfirm, useToast,
 } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
@@ -134,7 +134,7 @@ export function OdsignSettings() {
     onError: (e) => toast.error(errorMessage(e)),
   });
 
-  if (connection.isLoading) return <Spinner />;
+  if (connection.isLoading) return <PageLoading />;
   if (connection.isError || !connection.data) return <ErrorCard error={connection.error} onRetry={() => connection.refetch()} />;
   const c = connection.data;
 

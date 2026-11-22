@@ -1,3 +1,4 @@
+import { SectionAction } from '@/components/SectionAction';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, Card, DescriptionList, Textarea, useToast } from '@orvya/ui';
@@ -37,9 +38,7 @@ export function OverviewTab({ t, onEdit }: { t: TenantDetail; onEdit: () => void
           title="Dados do escritório"
           action={
             perms.canWrite && !t.deletedAt ? (
-              <Button variant="link" onClick={onEdit}>
-                Editar
-              </Button>
+              <SectionAction label="Editar dados do escritório" onClick={onEdit} />
             ) : undefined
           }
         >

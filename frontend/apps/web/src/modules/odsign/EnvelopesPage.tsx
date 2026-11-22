@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   activeFilters, Autocomplete, Banner, Button, Chip, COLUMN_WIDTH, EmptyState, FilterButton, FilterChips, FilterSection, Icon, IconButton, PageHeader, Pagination, RowMenu,
-  SearchField, Spinner, Sub, useToast, type AcOption, type FilterGroup,
+  SearchField, PageLoading, Sub, useToast, type AcOption, type FilterGroup,
 } from '@orvya/ui';
 import { BulkTable } from '@/components/BulkTable';
 import { ErrorCard } from '@/components/ErrorCard';
@@ -149,7 +149,7 @@ export default function EnvelopesPage() {
   ];
   const filterValue = { situation, sender: sender === 'all' ? '' : sender, matterId: matter?.id ?? '', matterLabel: matter?.label ?? '' };
 
-  if (connection.isLoading) return <Spinner />;
+  if (connection.isLoading) return <PageLoading />;
   if (connection.isError) return <ErrorCard error={connection.error} onRetry={() => connection.refetch()} />;
   if (!hasMirror) return <NotConnected canManage={!!connection.data?.canManage} available={connection.data?.oauthAvailable !== false} />;
 

@@ -1,3 +1,4 @@
+import { SectionAction } from '@/components/SectionAction';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useRef, useState, useId } from 'react';
@@ -6,7 +7,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
-  Icon, Button, Card, Checkbox, DescriptionList, Field, FormRow, IconButton, MaskedInput, Modal, Select, Skeleton, TextInput, useConfirm, useToast,
+  Icon, Button, Card, Checkbox, DescriptionList, Field, FormRow, MaskedInput, Modal, Select, Skeleton, TextInput, useConfirm, useToast,
 } from '@orvya/ui';
 import { formatCpfCnpj, officeSchema, onlyDigits, UFS } from '@orvya/shared';
 import type { z } from 'zod';
@@ -137,9 +138,7 @@ export default function OfficeTab() {
       <Card
         title="Dados do escritório"
         action={
-          <IconButton label="Editar dados do escritório" variant="ghost" onClick={() => setEditOffice(true)} disabled={!o} size="icon-sm">
-            <Icon name="edit" />
-          </IconButton>
+          <SectionAction label="Editar dados do escritório" onClick={() => setEditOffice(true)} disabled={!o} />
         }
       >
         {!o ? (

@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { Banner, Icon, IconButton, Kpi, KpiRow, RadioGroup, Tabs } from '@orvya/ui';
+import { Banner, Icon, IconButton, Kpi, KpiRow, RadioGroup, Segmented } from '@orvya/ui';
 import { CHARGE_GROUP_LABEL, CHARGE_GROUPS, formatBRL } from '@orvya/shared';
 import { api } from '@/lib/api';
 import { ErrorCard } from '@/components/ErrorCard';
 import { addDaysIso, todayIso } from '@/lib/format';
 import { cn } from '@orvya/ui/lib/utils';
-import { usePerms } from '@/lib/auth';
+import { useMe, usePerms } from '@/lib/auth';
 import { useAccounts, type EntriesPage } from '../financial/api';
 import { chargeAccounts, type ChargeSummary } from '@/modules/charges/api';
 import { GROUP_HELP, GROUP_TONE } from '@/modules/charges/chargeGroups';
@@ -15,13 +15,27 @@ import { financialTotals } from '../financial/financialTotals';
 
 type Period = 'DAY' | 'WEEK' | 'MONTH';
 type View = 'FINANCIAL' | 'CHARGES';
-const VIEWS: { key: View; label: string }[] = [{ key: 'FINANCIAL', label: 'Financeiro' }, { key: 'CHARGES', label: 'Cobranças' }];
+const VIEWS: { value: View; label: string }[] = [{ value: 'FINANCIAL', label: 'Financeiro' }, { value: 'CHARGES', label: 'Cobranças' }];
 const PERIODS: { value: Period; label: string }[] = [{ value: 'DAY', label: 'Dia' }, { value: 'WEEK', label: 'Semana' }, { value: 'MONTH', label: 'Mês' }];
 
 const HIDDEN_VALUE = 'R$ ••••••';
 const lancamentos = (n: number) => `${n} ${n === 1 ? 'lançamento' : 'lançamentos'}`;
 const cobrancas = (n: number) => `${n} ${n === 1 ? 'cobrança' : 'cobranças'}`;
 const contas = (n: number) => `${n} ${n === 1 ? 'conta' : 'contas'}`;
+
+function useCardPreference<T extends string>(key: string, choices: readonly T[], fallback: T) {
+  const [value, setValue] = useState<T>(() => {
+    try {
+      const saved = localStorage.getItem(key);
+      return choices.find(choice => choice === saved) ?? fallback;
+    } catch { return fallback; }
+  });
+  function select(next: T) {
+    setValue(next);
+    try { localStorage.setItem(key, next); } catch { /* A escolha continua válida nesta tela. */ }
+  }
+  return [value, select] as const;
+}
 
 /** Intervalo de vencimento do período, com a semana de domingo a sábado como na agenda. */
 function range(period: Period, today: string) {
@@ -40,9 +54,16 @@ function range(period: Period, today: string) {
  * Cobranças convida a credenciar uma conta no Asaas ou na Efí.
  */
 export function ChargesOverview({ className }: { className?: string }) {
-  const [view, setView] = useState<View>('FINANCIAL');
-  const [period, setPeriod] = useState<Period>('WEEK');
-  const [showValues, setShowValues] = useState(false);
+  const me = useMe();
+  const scope = `orvya.workspace.financial:${me.user.id}:${me.tenant?.id ?? ''}`;
+  return <ChargesOverviewCard key={scope} scope={scope} className={className} />;
+}
+
+function ChargesOverviewCard({ scope, className }: { scope: string; className?: string }) {
+  const [view, setView] = useCardPreference(`${scope}:view`, VIEWS.map(v => v.value), 'FINANCIAL');
+  const [period, setPeriod] = useCardPreference(`${scope}:period`, PERIODS.map(p => p.value), 'WEEK');
+  const [visibility, setVisibility] = useCardPreference(`${scope}:visibility`, ['hidden', 'visible'] as const, 'hidden');
+  const showValues = visibility === 'visible';
   const perms = usePerms();
   const accounts = useAccounts();
   const credentialed = chargeAccounts(accounts.data);
@@ -85,7 +106,7 @@ export function ChargesOverview({ className }: { className?: string }) {
     return { group, count, value, net };
   });
   const totalValue = groups.reduce((sum, g) => sum + g.value, 0);
-  const title = VIEWS.find((v) => v.key === view)!.label;
+  const title = VIEWS.find((v) => v.value === view)!.label;
   // Credencia a conta padrão (ou a primeira ativa) direto; sem conta ativa, abre o cadastro de contas.
   const target = (accounts.data ?? []).filter((a) => a.isActive).sort((a, b) => Number(b.isDefault) - Number(a.isDefault))[0];
   const canCredential = perms.can('admin.access') && !perms.readOnly;
@@ -93,11 +114,11 @@ export function ChargesOverview({ className }: { className?: string }) {
     <section className={cn('flex min-w-0 flex-col gap-3', className)} aria-label={title} aria-busy={loading}>
       <h2 className="sr-only">{title}</h2>
       {/*
-        Alternância e privacidade à esquerda; o período à direita. O botão de ocultar valores tem a altura das abas (28 px)
-        e, como o período, ocupa sempre o seu lugar (só fica invisível quando não se aplica): trocar de aba não move nada.
+        Alternância e privacidade à esquerda; o período à direita. O botão de ocultar valores,
+        como o período, ocupa sempre o seu lugar (só fica invisível quando não se aplica): trocar de aba não move nada.
       */}
       <div className="flex min-h-7 flex-wrap items-center gap-x-1 gap-y-1">
-        <Tabs variant="default" value={view} onChange={setView} items={VIEWS} ariaLabel="Visão do card" />
+        <Segmented value={view} onChange={setView} options={VIEWS} ariaLabel="Visão do card" />
         <IconButton
           label={showValues ? 'Ocultar valores em reais' : 'Mostrar valores em reais'}
           variant="ghost"
@@ -106,7 +127,7 @@ export function ChargesOverview({ className }: { className?: string }) {
           aria-pressed={showValues}
           aria-hidden={noAccount || undefined}
           tabIndex={noAccount ? -1 : undefined}
-          onClick={() => setShowValues((visible) => !visible)}
+          onClick={() => setVisibility(showValues ? 'hidden' : 'visible')}
         >
           <Icon name={showValues ? 'visibility' : 'visibility_off'} />
         </IconButton>

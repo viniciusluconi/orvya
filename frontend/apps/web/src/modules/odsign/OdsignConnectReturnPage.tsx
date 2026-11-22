@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Button, PageTitle, Spinner } from '@orvya/ui';
+import { Button, PageTitle, PageLoading } from '@orvya/ui';
 import { PublicLayout } from '@/layouts/PublicLayout';
 import { CONNECT_CHANNEL, CONNECT_MESSAGE } from './useOdsignConnect';
 
@@ -53,7 +53,7 @@ export default function OdsignConnectReturnPage() {
           <Button onClick={() => navigate(settings, { replace: true })}>Ir para as configurações do ODSign</Button>
         </div>
       ) : (
-        <Spinner label="Voltando ao Orvya…" />
+        <PageLoading label="Voltando ao Orvya…" />
       )}
     </PublicLayout>
   );

@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Avatar, Badge, Banner, BulkBar, Button, COLUMN_WIDTH, CopyButton, copyText, DescriptionList, EmptyState, Icon, PageHeader, RowMenu,
-  Spinner, Table, TabPanel, Tabs, useToast, type BadgeTone,
+  PageLoading, Table, TabPanel, Tabs, useToast, type BadgeTone,
 } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { FileTypeIcon } from '@/components/FileTypeIcon';
@@ -236,7 +236,7 @@ export default function EnvelopeDetailPage() {
   const navigate = useNavigate();
   const actions = useEnvelopeActions({ connected, onChanged: (data) => qc.setQueryData(key, data), onDeleted: () => navigate('/app/odsign') });
 
-  if (query.isLoading) return <Spinner />;
+  if (query.isLoading) return <PageLoading />;
   if (query.isError || !query.data) return <ErrorCard error={query.error} onRetry={() => query.refetch()} />;
   const e = query.data;
   const head = headline(e);

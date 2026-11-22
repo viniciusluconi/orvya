@@ -18,7 +18,7 @@ import { api } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { useDebounced } from '@/lib/useDebounced';
 import type { QuickAddKind } from '@/app/quickAdd';
-import { AddAction } from './MatterDataCard';
+import { SectionAction } from '@/components/SectionAction';
 
 interface Page {
   items: Activity[];
@@ -137,7 +137,7 @@ export function MatterActivitiesTab({
             <Dropdown
               align="end"
               trigger={(p) => (
-                <AddAction {...p}>Adicionar atividade</AddAction>
+                <SectionAction icon="add" label="Adicionar atividade" {...p} />
               )}
               items={types.map((t) => ({ label: ACTIVITY_TYPE_LABEL[t], onClick: () => onAdd(t) }))}
             />

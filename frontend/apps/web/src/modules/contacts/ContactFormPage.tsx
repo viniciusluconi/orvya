@@ -10,7 +10,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm, type FieldErrors } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
-  Button, Checkbox, DateInput, Field, FormSection, MaskedInput, Modal, PageHeader, RadioGroup, RepeatableRows, Segmented, Select, Spinner, Textarea, TextInput, useToast,
+  Button, Checkbox, DateInput, Field, FormSection, MaskedInput, Modal, PageHeader, RadioGroup, RepeatableRows, Segmented, Select, PageLoading, Spinner, Textarea, TextInput, useToast,
 } from '@orvya/ui';
 import {
   CONTACT_EMAIL_TYPE_LABEL, CONTACT_PHONE_TYPE_LABEL, CONTACT_TREATMENT_LABEL, MARITAL_STATUS_LABEL, UFS, contactSchema, onlyDigits, type ContactFormValues,
@@ -216,7 +216,7 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
   const title = editing ? 'Editar contato' : 'Adicionar contato';
   const modal = (children: ReactNode) => <Modal open onClose={() => draft.close(onClose!)} title={title} width={1040}>{children}</Modal>;
   if (editing && existing.isError) return embedded ? modal(<ErrorCard error={existing.error} onRetry={() => existing.refetch()} />) : <><PageHeader title="Editar contato" /><ErrorCard error={existing.error} onRetry={() => existing.refetch()} /></>;
-  if (editing && existing.isLoading) return embedded ? modal(<Spinner />) : <Spinner />;
+  if (editing && existing.isLoading) return embedded ? modal(<Spinner />) : <PageLoading />;
   const err = (p: string) => fieldError(errors, p);
   const shell = (children: ReactNode) => embedded ? modal(children) : (
     <div className="w-full">

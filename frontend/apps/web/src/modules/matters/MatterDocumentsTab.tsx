@@ -21,7 +21,7 @@ import { openDocument, previewDocument } from '../documents/openDocument';
 import { useQuickAdd } from '@/app/quickAdd';
 import type { DocumentItem } from '../documents/types';
 import type { QuickAddKind } from '@/app/quickAdd';
-import { AddAction } from './MatterDataCard';
+import { SectionAction } from '@/components/SectionAction';
 
 export function MatterDocumentsTab({
   matterId,
@@ -95,7 +95,7 @@ export function MatterDocumentsTab({
             <Dropdown
               align="end"
               trigger={(p) => (
-                <AddAction {...p}>Adicionar documento</AddAction>
+                <SectionAction icon="add" label="Adicionar documento" {...p} />
               )}
               items={[
                 { label: 'Arquivo', onClick: () => onAdd('DOCUMENT_FILE') },

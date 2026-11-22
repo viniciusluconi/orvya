@@ -66,14 +66,14 @@ export function NewConversation({ onBack, onOpen, onOpened }: { onBack: () => vo
       <ul className="m-0 min-h-0 flex-1 list-none overflow-y-auto p-0 px-2 pb-2">
         <li>
           <button type="button" onClick={newContact} className={ROW}>
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-button-primary text-primary-foreground"><Icon name="person_add" aria-hidden /></span>
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary-action text-primary-foreground"><Icon name="person_add" aria-hidden /></span>
             <span>Novo contato</span>
           </button>
         </li>
         {data.typed && (
           <li>
             <button type="button" disabled={!!starting} aria-busy={starting === data.typed.number} onClick={() => void start(data.typed!.number)} className={cn(ROW, starting === data.typed.number && 'opacity-60')}>
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-button-primary text-primary-foreground"><Icon name="chat" aria-hidden /></span>
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary-action text-primary-foreground"><Icon name="chat" aria-hidden /></span>
               <span className="min-w-0">
                 <span className="block">Conversar com <span className="whitespace-nowrap">{data.typed.phone}</span></span>
                 <span className="block text-sm text-muted-foreground">Número fora da agenda</span>

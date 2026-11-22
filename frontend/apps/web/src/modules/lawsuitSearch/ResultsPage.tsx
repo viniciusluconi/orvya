@@ -117,7 +117,6 @@ export default function ResultsPage() {
         {/* Mesmos espaços das outras páginas: 20 px entre as abas e o conteúdo e 16 px entre filtros, contagem e lista. */}
         <Tabs<ResultsTab>
           idPrefix={TABS}
-          variant="line"
           className="mb-5"
           ariaLabel="Resultados de buscas de processos"
           value={tab}

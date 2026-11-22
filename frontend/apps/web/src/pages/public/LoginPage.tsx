@@ -119,7 +119,7 @@ export default function LoginPage() {
 
   return (
     <PublicLayout below={pub?.signupEnabled ? <>Primeira vez aqui? <Link to="/signup" className={s.link}>Cadastre-se grátis</Link></> : undefined}>
-      <PageTitle display className="text-center">{mode === 'code' ? 'Código de acesso' : 'Acessar Orvya'}</PageTitle>
+      {mode === 'code' && <PageTitle display className="text-center">Código de acesso</PageTitle>}
       {params.get('expired') && <Banner tone="warning">Sua sessão expirou. Entre novamente.</Banner>}
       <GoogleErrorBanner />
       {mode === 'password' ? <>

@@ -22,7 +22,7 @@ import {
   MoneyInput,
   PageHeader,
   Select,
-  Spinner,
+  PageLoading, Spinner,
   TextInput,
   useConfirm,
   useToast,
@@ -35,7 +35,7 @@ import type { DemandRow, DemandTotals } from './types';
 
 import { AddButton } from '@/components/AddButton';
 import { flatCard } from './styles';
-import { AddAction } from './MatterDataCard';
+import { SectionAction } from '@/components/SectionAction';
 interface DemandsResp {
   matter: { id: string; title: string; type: string; canEdit?: boolean };
   items: DemandRow[];
@@ -284,7 +284,7 @@ export default function MatterValuesPage({
   }, [sp, setSp]);
   const refresh = () => qc.invalidateQueries({ queryKey: ['matters', id] });
 
-  if (q.isLoading) return <Spinner />;
+  if (q.isLoading) return embedded ? <Spinner /> : <PageLoading />;
   if (q.isError) return <ErrorCard error={q.error} onRetry={() => q.refetch()} />;
   if (!q.data)
     return (
@@ -345,7 +345,7 @@ export default function MatterValuesPage({
             Atualizar valores
           </Button>
           {embedded
-            ? <AddAction onClick={() => setModal({ demand: null })}>Adicionar valor</AddAction>
+            ? <SectionAction icon="add" label="Adicionar valor" onClick={() => setModal({ demand: null })} />
             : <AddButton label="Adicionar valor" onClick={() => setModal({ demand: null })} />}
         </>
       )}

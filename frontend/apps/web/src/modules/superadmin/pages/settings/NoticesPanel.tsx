@@ -1,7 +1,7 @@
 import { BulkTable as Table } from '@/components/BulkTable';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge, Card, ColorInput, Disclosure, EmptyState, Field, FormModal, Icon, IconButton, Select, Skeleton, Switch, TextInput, Textarea, useToast, type Column, COLUMN_WIDTH } from '@orvya/ui';
+import { Badge, Card, ColorInput, Disclosure, EmptyState, Field, FormModal, Icon, IconButton, Select, Skeleton, Switch, CalendarInput, TextInput, Textarea, useToast, type Column, COLUMN_WIDTH } from '@orvya/ui';
 import { NOTICE_DEFAULTS, NOTICE_ICONS, noticeInputSchema, type NoticeInput, type PlatformNotice } from '@orvya/shared';
 import { NoticeBanner } from '@/components/GlobalNoticeBanner';
 import { api, errorMessage } from '@/lib/api';
@@ -119,7 +119,7 @@ function NoticeForm({ notice, onClose }: { notice?: PlatformNotice; onClose: () 
       </div>
 </Disclosure>
       <Field label="Prazo da notificação" htmlFor="notice-expiry" required error={errors.expiresAt} hint="Data e hora locais deste dispositivo. O aviso será ocultado automaticamente ao vencer.">
-        <TextInput id="notice-expiry" type="datetime-local" required value={expires} onChange={event => setExpires(event.target.value)} />
+        <CalendarInput id="notice-expiry" type="datetime-local" required value={expires} onChange={setExpires} />
       </Field>
       <Switch label="Aviso ativo" checked={value.enabled} onChange={enabled => set({ enabled })} />
       <Switch label="Permitir que os usuários fechem o aviso" checked={value.dismissible} onChange={dismissible => set({ dismissible })} />

@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { lazy, Suspense } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Banner, Button, Dropdown, EmptyState, PageHeader, Spinner, Tabs } from '@orvya/ui';
+import { Banner, Button, Dropdown, EmptyState, PageHeader, PageLoading, Tabs } from '@orvya/ui';
 import { useQuickAdd } from '@/app/quickAdd';
 import { useMe, usePerms } from '@/lib/auth';
 
@@ -69,7 +69,7 @@ export default function FinancialPage() {
       )}
       <Tabs items={tabs} value={tab} renderLink={(item, props, content) => <Link to={`/app/financial/${item.key}`} {...props}>{content}</Link>} ariaLabel="Financeiro" />
       <div style={{ marginTop: 'var(--space-6)' }}>
-        <Suspense fallback={<Spinner />}>
+        <Suspense fallback={<PageLoading />}>
           {tab === 'entries' && <EntriesTab />}
           {tab === 'bills' && <BillsTab />}
           {tab === 'honoraries' && <HonorariesTab embedded />}

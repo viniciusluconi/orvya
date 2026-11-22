@@ -6,7 +6,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Icon, Badge, Button, DescriptionList, Dropdown, EmptyState, Field, FormSection, IconButton, Kpi, KpiRow, Modal, PageHeader, Select, Spinner, Sub, Table, Tabs, TextInput,
+  Icon, Badge, Button, DescriptionList, Dropdown, EmptyState, Field, FormSection, IconButton, Kpi, KpiRow, Modal, PageHeader, Select, PageLoading, Sub, Table, Tabs, TextInput,
   useConfirm, useToast,
 } from '@orvya/ui';
 import {
@@ -70,7 +70,7 @@ export default function ContactDetailPage() {
   });
 
   if (!CONTACT_TABS.includes(tab as ContactTab)) return <Navigate to={`/app/contacts/${id}/data`} replace />;
-  if (contact.isLoading) return <Spinner />;
+  if (contact.isLoading) return <PageLoading />;
   if (contact.isError) return <ErrorCard error={contact.error} onRetry={() => contact.refetch()} />;
   if (!contact.data) return <EmptyState illustration="not-found" title="Contato não encontrado" description="O contato pode ter sido excluído." action={<Button onClick={() => navigate('/app/contacts')}>Voltar para contatos</Button>} />;
   const c = contact.data;

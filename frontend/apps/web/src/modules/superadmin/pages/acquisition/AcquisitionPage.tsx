@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Card, EmptyState, Field, FormRow, MoneyInput, PageHeader, Select, Table, TextInput, useToast, COLUMN_WIDTH, type Column } from '@orvya/ui';
+import { Button, Card, EmptyState, Field, FormRow, MoneyInput, PageHeader, Select, Table, CalendarInput, TextInput, useToast, COLUMN_WIDTH, type Column } from '@orvya/ui';
 import { formatBRL } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { CsvButton, ErrorCard, useSaPerms } from '../../ui';
@@ -91,8 +91,8 @@ export default function AcquisitionPage() {
       <PageHeader title="Aquisição" subtitle="De onde vêm os escritórios, medido pela URL e pelo servidor, sem cookie nem pixel." actions={<CsvButton path="/superadmin/acquisition/export" query={query} name="aquisicao" />} />
       <Card title="Filtros">
         <FormRow cols={3}>
-          <Field label="De" htmlFor="acq-from"><TextInput id="acq-from" type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} /></Field>
-          <Field label="Até" htmlFor="acq-to"><TextInput id="acq-to" type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} /></Field>
+          <Field label="De" htmlFor="acq-from"><CalendarInput id="acq-from" type="date" value={from} max={to} onChange={setFrom} /></Field>
+          <Field label="Até" htmlFor="acq-to"><CalendarInput id="acq-to" type="date" value={to} min={from} onChange={setTo} /></Field>
           <Field label="Agrupar por" htmlFor="acq-dimension"><Select id="acq-dimension" value={dimension} onChange={(e) => setDimension(e.target.value)} options={DIMENSIONS.map((d) => ({ value: d.value, label: d.label }))} /></Field>
         </FormRow>
       </Card>
@@ -148,7 +148,7 @@ function SpendCard() {
       {canWrite && (
         <form id={formId} onSubmit={(e) => { e.preventDefault(); save.mutate(); }} className="mb-4">
           <FormRow cols={4}>
-            <Field label="Mês" htmlFor="sp-month"><TextInput id="sp-month" type="month" value={form.month} onChange={(e) => setForm({ ...form, month: e.target.value })} /></Field>
+            <Field label="Mês" htmlFor="sp-month"><CalendarInput id="sp-month" type="month" value={form.month} onChange={next => setForm({ ...form, month: next })} /></Field>
             <Field label="Canal" htmlFor="sp-channel"><Select id="sp-channel" value={form.channel} onChange={(e) => setForm({ ...form, channel: e.target.value })} options={spend.data?.channels ?? []} /></Field>
             <Field label="Valor" htmlFor="sp-amount"><MoneyInput id="sp-amount" value={form.amount} onChange={(amount) => setForm({ ...form, amount })} /></Field>
             <Field label="Observação" htmlFor="sp-notes"><TextInput id="sp-notes" maxLength={300} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></Field>

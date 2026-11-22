@@ -3,7 +3,7 @@ import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Autocomplete, Banner, Button, Checkbox, DateInput, Field, FormRow, FormStack, MaskedInput, Modal, Select, Tabs, TimeInput, useToast, RichTextEditor, type AcOption } from '@orvya/ui';
+import { Autocomplete, Banner, Button, Checkbox, DateInput, Field, FormRow, FormStack, MaskedInput, Modal, Select, Segmented, TimeInput, useToast, RichTextEditor, type AcOption } from '@orvya/ui';
 import { COURT_SEARCH_TYPE_LABEL, COURT_SEARCH_TYPES, INSTANCE_LABEL, INSTANCES, type Instance } from '@orvya/shared';
 import type { QuickAddProps } from '@/app/quickAdd';
 import { api, ApiError } from '@/lib/api';
@@ -191,7 +191,7 @@ function InstanceModal({ kind, matterId, onClose, onSaved }: { kind: 'APPEAL' | 
       }
     >
       <div className="mb-6">
-        <Tabs<'AUTO' | 'MANUAL'> idPrefix="tabs-mattersubformmodal-1" ariaLabel="Modo" value={mode} onChange={setMode} items={[{ key: 'AUTO', label: 'Buscar automaticamente no tribunal' }, { key: 'MANUAL', label: 'Adicionar manualmente' }]} />
+        <Segmented<'AUTO' | 'MANUAL'> idPrefix="tabs-mattersubformmodal-1" ariaLabel="Modo" value={mode} onChange={setMode} options={[{ value: 'AUTO', label: 'Buscar automaticamente no tribunal' }, { value: 'MANUAL', label: 'Adicionar manualmente' }]} />
       </div><TabPanel idPrefix="tabs-mattersubformmodal-1" value={mode}>
       <FormStack>
         {kind === 'INCIDENT' && (
