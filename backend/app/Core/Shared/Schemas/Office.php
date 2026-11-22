@@ -80,8 +80,8 @@ class Office
     {
         return Z::object([
             'nextInvoiceNumber' => Z::coerceNumber('Obrigatório')->int('Número inválido')->min(1, 'Número inválido'),
-            'serviceType' => Common::optStr()->optional(),
-            'notes' => Z::string()->trim()->max(2000, 'Máximo de 2000 caracteres')->optional()->nullable()->transform(static fn ($v) => Js::truthy($v) ? $v : null)->optional(),
+            'serviceType' => Common::optStr(),
+            'notes' => Z::string()->trim()->max(2000, 'Máximo de 2000 caracteres')->optional()->nullable()->transform(static fn ($v) => Js::truthy($v) ? $v : null),
             'taxes' => Z::array(self::taxRule())->max(10)->default([]),
             'simplesNacional' => Z::boolean()->default(false),
         ]);

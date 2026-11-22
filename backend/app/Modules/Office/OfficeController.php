@@ -58,7 +58,8 @@ class OfficeController extends Controller
 
     public function updateBilling()
     {
-        return $this->office->updateBillingSettings($this->body(Schemas::billingSettings()));
+        // No formulário parcial, texto ausente conserva o valor salvo; null explícito continua limpando o campo.
+        return $this->office->updateBillingSettings($this->body(Schemas::billingSettings()->partial(['serviceType', 'notes'])));
     }
 
     public function usage()
