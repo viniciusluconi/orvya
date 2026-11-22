@@ -88,7 +88,7 @@ class PlatformConfigService
 
     private static function cidr(): Schema
     {
-        return Z::string()->refine(static fn ($v) => preg_match('/^(\d{1,3}\.){3}\d{1,3}(\/\d{1,2})?$/D', $v) === 1 || preg_match('/^[0-9a-f:]+(\/\d{1,3})?$/iD', $v) === 1, 'CIDR inválido.');
+        return Z::string()->refine(static fn ($v) => Network::ipInCidr(explode('/', $v, 2)[0], $v), 'CIDR inválido.');
     }
 
     /** @return array<string, array{schema: Schema, defaults: array<string, mixed>}> */

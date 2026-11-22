@@ -125,7 +125,9 @@ class SuperadminOperationsTest extends TestCase
             $view = $admin['client']->get('/superadmin/settings')->json('billing\.webhookIps') ?? $admin['client']->get('/superadmin/settings')->json()['billing.webhookIps'];
             $this->assertSame('default', $view['source']);
             $this->assertSame(['198.51.100.9'], $view['value']['efi']);
-            $this->assertSame(422, $admin['client']->put('/superadmin/settings/billing.webhookIps', ['value' => ['asaas' => ['nao-e-ip'], 'efi' => []]])->status());
+            foreach (['nao-e-ip', '999.8.7.6', '198.51.100.9/33', '2001:db8::/129', 'deadbeef'] as $invalid) {
+                $this->assertSame(422, $admin['client']->put('/superadmin/settings/billing.webhookIps', ['value' => ['asaas' => [$invalid], 'efi' => []]])->status());
+            }
             $this->assertSame(200, $admin['client']->put('/superadmin/settings/billing.webhookIps', ['value' => ['asaas' => ['203.0.113.0/24'], 'efi' => []]])->status());
             $this->assertSame(['203.0.113.0/24'], $settings->webhookAllowlist('asaas'));
             $this->assertSame(1, AuditLog::admin()->where('action', 'setting.update')->where('entityId', 'billing.webhookIps')->where('actorId', $admin['user']->id)->count());
@@ -185,6 +187,15 @@ class SuperadminOperationsTest extends TestCase
         $this->assertNotNull(WebhookEvent::admin()->find($failed->id));
         $this->assertNull(Session::admin()->find($sessionId));
         $this->assertGreaterThan(0, AuditLog::admin()->where('action', 'retention.purge')->where('createdAt', '>=', Carbon::now()->subMinute())->count());
+    }
+
+    public function test_retencao_legada_invalida_nao_antecipa_expurgo(): void
+    {
+        $settings = $this->mock(SettingsService::class);
+        $settings->shouldReceive('invalidate')->with('retention');
+        $settings->shouldReceive('get')->with('retention', [])->andReturn(['webhookDays' => 'inválido']);
+        $this->expectException(\UnexpectedValueException::class);
+        app(RetentionService::class)->purge();
     }
 
     public function test_zip_le_com_zip_archive(): void

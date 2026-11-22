@@ -43,19 +43,29 @@ class RetentionService
     public function purge(?Carbon $now = null): array
     {
         $now ??= Carbon::now();
-        $days = array_merge(self::DEFAULTS, (array) ($this->settings->get('retention', []) ?? []));
+        $this->settings->invalidate('retention');
+        $days = $this->settings->get('retention', []);
+        if (! is_array($days)) {
+            throw new \UnexpectedValueException('Configuração de retenção inválida; expurgo suspenso.');
+        }
+        $days += self::DEFAULTS;
+        foreach (['webhookDays' => 14, 'auditDays' => 180] as $key => $min) {
+            if (filter_var($days[$key], FILTER_VALIDATE_INT, ['options' => ['min_range' => $min, 'max_range' => 3650]]) === false) {
+                throw new \UnexpectedValueException("Prazo de retenção inválido ($key); expurgo suspenso.");
+            }
+        }
         $webhookBefore = $now->copy()->subDays((int) $days['webhookDays']);
         $sessionBefore = $now->copy()->subDays(self::SESSION_GRACE_DAYS);
         $auditBefore = $now->copy()->subDays((int) $days['auditDays']);
         $limit = self::BATCH;
         $db = Db::admin();
         $steps = [
-            'webhookEvents' => fn () => $db->delete("DELETE FROM \"WebhookEvent\" WHERE id IN (SELECT id FROM \"WebhookEvent\" WHERE \"receivedAt\" < ? AND status NOT IN ('RECEIVED', 'PROCESSING', 'FAILED') LIMIT $limit)", [$webhookBefore]),
-            'outboundMessages' => fn () => $db->delete("DELETE FROM \"OutboundMessage\" WHERE id IN (SELECT id FROM \"OutboundMessage\" WHERE \"createdAt\" < ? AND (status IN ('SENT', 'CANCELED') OR (status = 'FAILED' AND attempts >= 5)) LIMIT $limit)", [$webhookBefore]),
-            'sessions' => fn () => $db->delete("DELETE FROM \"Session\" WHERE id IN (SELECT id FROM \"Session\" WHERE \"expiresAt\" < ? LIMIT $limit)", [$sessionBefore]),
+            'webhookEvents' => fn () => $db->delete("DELETE FROM \"WebhookEvent\" WHERE id IN (SELECT id FROM \"WebhookEvent\" WHERE \"receivedAt\" < ? AND status NOT IN ('RECEIVED', 'PROCESSING', 'FAILED') LIMIT $limit FOR UPDATE SKIP LOCKED)", [$webhookBefore]),
+            'outboundMessages' => fn () => $db->delete("DELETE FROM \"OutboundMessage\" WHERE id IN (SELECT id FROM \"OutboundMessage\" WHERE \"createdAt\" < ? AND (status IN ('SENT', 'CANCELED') OR (status = 'FAILED' AND attempts >= 5)) LIMIT $limit FOR UPDATE SKIP LOCKED)", [$webhookBefore]),
+            'sessions' => fn () => $db->delete("DELETE FROM \"Session\" WHERE id IN (SELECT id FROM \"Session\" WHERE \"expiresAt\" < ? LIMIT $limit FOR UPDATE SKIP LOCKED)", [$sessionBefore]),
         ];
         if (config('orvya.audit_log_purge_enabled')) {
-            $steps['auditLogs'] = fn () => $db->delete("DELETE FROM \"AuditLog\" WHERE id IN (SELECT id FROM \"AuditLog\" WHERE \"createdAt\" < ? LIMIT $limit)", [$auditBefore]);
+            $steps['auditLogs'] = fn () => $db->delete("DELETE FROM \"AuditLog\" WHERE id IN (SELECT id FROM \"AuditLog\" WHERE \"createdAt\" < ? LIMIT $limit FOR UPDATE SKIP LOCKED)", [$auditBefore]);
         }
         $removed = [];
         $failed = 0;
