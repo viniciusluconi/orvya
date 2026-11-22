@@ -10,10 +10,18 @@
     height: 4px;
     pointer-events: none;
     color: var(--primary-action, var(--identity-primary));
-    background: currentColor;
+    background: color-mix(in srgb, currentColor 15%, transparent);
     opacity: 0;
     visibility: hidden;
     transition: opacity 120ms ease-out 320ms, visibility 0s 440ms;
+  }
+  #page-loading-bar::before {
+    content: '';
+    display: block;
+    height: 100%;
+    background: currentColor;
+    transform: scaleX(1);
+    transform-origin: left center;
   }
   body:has([data-slot='page-loading'], [data-route-loading]) > #page-loading-bar {
     opacity: 1;
@@ -21,14 +29,21 @@
     transition: none;
   }
   body:has([data-slot='page-loading']) [data-route-loading] { display: none; }
+  body:has([data-slot='page-loading'], [data-route-loading]) > #page-loading-bar::before {
+    transform: scaleX(.12);
+  }
   @media (prefers-reduced-motion: no-preference) {
-    body:has([data-slot='page-loading'], [data-route-loading]) > #page-loading-bar {
-      animation: page-loading-pulse 1.6s ease-in-out infinite alternate;
+    #page-loading-bar::before { transition: transform 180ms ease-out; }
+    body:has([data-slot='page-loading'], [data-route-loading]) > #page-loading-bar::before {
+      animation: page-loading-fill 45s linear both;
     }
   }
 }
 
-@keyframes page-loading-pulse {
-  from { opacity: 1; }
-  to { opacity: .78; }
+@keyframes page-loading-fill {
+  from { transform: scaleX(.03); }
+  2% { transform: scaleX(.28); }
+  10% { transform: scaleX(.58); }
+  35% { transform: scaleX(.82); }
+  to { transform: scaleX(.96); }
 }
