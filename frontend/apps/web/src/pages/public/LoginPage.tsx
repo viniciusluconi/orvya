@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, MessageSquareText } from '@orvya/ui/icons';
 import { loginSchema, loginCodeRequestSchema, loginCodeVerifySchema, type LoginCodeChallenge } from '@orvya/shared';
-import { Banner, Button, Checkbox, CodeInput, Field, FormStack, PasswordInput, TextInput, useToast } from '@orvya/ui';
+import { Banner, Button, Checkbox, CodeInput, Field, FormStack, PageTitle, PasswordInput, TextInput, useToast } from '@orvya/ui';
 import { FieldError } from '@orvya/ui/shadcn/field';
 import { api, ApiError } from '@/lib/api';
 import { useRefreshMe } from '@/lib/auth';
@@ -119,7 +119,7 @@ export default function LoginPage() {
 
   return (
     <PublicLayout below={pub?.signupEnabled ? <>Primeira vez aqui? <Link to="/signup" className={s.link}>Cadastre-se grátis</Link></> : undefined}>
-      <h1 className={s.title}>{mode === 'code' ? 'Código de acesso' : 'Acessar Orvya'}</h1>
+      <PageTitle display className="text-center">{mode === 'code' ? 'Código de acesso' : 'Acessar Orvya'}</PageTitle>
       {params.get('expired') && <Banner tone="warning">Sua sessão expirou. Entre novamente.</Banner>}
       <GoogleErrorBanner />
       {mode === 'password' ? <>

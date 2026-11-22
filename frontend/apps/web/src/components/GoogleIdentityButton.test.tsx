@@ -77,6 +77,18 @@ it('renova o nonce após rejeição, mostra o erro e permite uma tentativa manua
   await screen.findByText('Concluído');
 });
 
+it('na falha de carregamento, anuncia o erro fora do estado ocupado e oferece nova tentativa', async () => {
+  vi.mocked(api.post).mockRejectedValueOnce(new Error('Conexão indisponível.'));
+  open();
+  expect(screen.getByRole('status').textContent).toContain('Carregando Google…');
+  const alert = await screen.findByRole('alert');
+  expect(alert.closest('[aria-busy]')?.getAttribute('aria-busy')).toBe('false');
+  expect(alert.textContent).toContain('Conexão indisponível.');
+  fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+  expect(await screen.findByRole('button', { name: 'Fazer login com o Google' })).toBeTruthy();
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
 it('desativa a seleção automática depois de sair e mantém o botão disponível', async () => {
   disableGoogleAutoSelect();
   open();

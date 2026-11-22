@@ -1,10 +1,10 @@
 /* Botão Material com as cores de marca do Google e a borda do Orvya. */
 .gsi-material-button {
-  --gsi-background: #ffffff; /* lint-allow-hex: marca Google. */
-  --gsi-foreground: #1f1f1f; /* lint-allow-hex: marca Google. */
-  --gsi-disabled-background: #ffffff61; /* lint-allow-hex: estado oficial Google. */
-  --gsi-shadow: #3c40434d; /* lint-allow-hex: estado oficial Google. */
-  --gsi-shadow-soft: #3c404326; /* lint-allow-hex: estado oficial Google. */
+  --gsi-background: var(--identity-primary-foreground);
+  --gsi-foreground: var(--identity-partner-google-text);
+  --gsi-disabled-background: color-mix(in srgb, var(--gsi-background) 38%, transparent);
+  --gsi-shadow: color-mix(in srgb, var(--identity-partner-google-shadow) 30%, transparent);
+  --gsi-shadow-soft: color-mix(in srgb, var(--identity-partner-google-shadow) 15%, transparent);
   position: relative;
   display: inline-block;
   box-sizing: border-box;

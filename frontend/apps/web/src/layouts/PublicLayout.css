@@ -23,20 +23,6 @@
   align-items: center;
 }
 .public-header nav { gap: clamp(1rem, 2.5vw, 2.5rem); }
-.public-menu-trigger {
-  width: 46px;
-  height: 35px;
-  border-radius: 7px;
-  background: var(--identity-primary-400);
-  color: var(--identity-primary-foreground);
-}
-.public-menu-trigger:is(:hover, [aria-expanded='true']) { background: var(--identity-primary-500); }
-.public-access-menu {
-  --popover: var(--identity-primary-700);
-  --popover-foreground: var(--identity-primary-foreground);
-  --muted: var(--identity-navy-line);
-  --foreground: var(--identity-primary-foreground);
-}
 .public-shortcuts a {
   gap: .55rem;
   min-height: 2.5rem;
@@ -70,21 +56,6 @@
 .public-logo svg { width: 100%; height: auto; }
 
 .public-form {
-  --background: var(--identity-navy);
-  --foreground: var(--identity-primary-foreground);
-  --card: var(--identity-navy-surface);
-  --card-foreground: var(--foreground);
-  --muted: var(--identity-navy-subtle);
-  --muted-foreground: var(--identity-on-navy-muted);
-  --border: var(--identity-navy-line);
-  --primary-action: var(--identity-sky);
-  --primary-foreground: var(--identity-navy);
-  --button-primary: var(--primary-action);
-  --button-primary-hover: var(--identity-primary-200);
-  --button-primary-active: var(--identity-primary-100);
-  --primary-text: var(--identity-sky);
-  --primary-text-hover: var(--identity-primary-100);
-  --destructive: var(--identity-red-200);
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
@@ -100,6 +71,8 @@
   --muted: var(--background);
   --muted-foreground: var(--identity-graphite);
   --input: var(--identity-line);
+  --input-focus: var(--identity-gray-ink);
+  --focus-outline: var(--identity-primary-text);
   --filter-hover: var(--identity-mist);
   --destructive: var(--identity-danger);
   color-scheme: light;
@@ -158,7 +131,6 @@
 @media (max-width: 35.99rem) {
   .public-header { padding-top: .75rem; }
   .public-header nav { gap: .5rem; }
-  .public-menu-trigger { height: 44px; }
   .public-account-link { margin-inline-start: auto; }
   .public-main { padding: 2.25rem 1.25rem; }
 }

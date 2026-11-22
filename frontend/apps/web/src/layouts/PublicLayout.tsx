@@ -24,12 +24,13 @@ function PublicVersion() {
 /** Estrutura comum das telas de acesso, com navegação, formulário e notícias da plataforma. */
 export function PublicLayout({ children, below, accountLink, wide }: { children: ReactNode; below?: ReactNode; accountLink?: ReactNode; wide?: boolean }) {
   return (
-    <div className="public-page">
+    <div className="dark public-page">
+      <a className="skip-link" href="#conteudo">Pular para o conteúdo</a>
       <header className="public-header">
         <nav aria-label="Atalhos de acesso">
           <DropdownMenu>
-            <DropdownMenuTrigger asChild><IconButton label="Menu de acesso" className="public-menu-trigger"><Menu /></IconButton></DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="public-access-menu">
+            <DropdownMenuTrigger asChild><IconButton variant="default" label="Menu de acesso"><Menu /></IconButton></DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="dark">
               <DropdownMenuItem asChild><Link to="/login">Entrar no Orvya</Link></DropdownMenuItem>
               <DropdownMenuItem asChild><Link to="/forgot-password">Recuperar senha</Link></DropdownMenuItem>
               <DropdownMenuSeparator />
@@ -44,7 +45,7 @@ export function PublicLayout({ children, below, accountLink, wide }: { children:
         </nav>
         {accountLink && <p className="public-account-link">{accountLink}</p>}
       </header>
-      <main className="public-main">
+      <main id="conteudo" tabIndex={-1} className="public-main">
         <div className={cn('public-access', wide && 'public-access-wide')}>
           <Link to="/login" aria-label="Orvya, ir para o login" className="public-logo"><Logo width={272} tone="white" /></Link>
           <div className="public-form">
@@ -64,8 +65,6 @@ export function PublicLayout({ children, below, accountLink, wide }: { children:
 
 /** Classes compartilhadas pelas páginas públicas. */
 export const publicStyles = {
-  /** Título centralizado do formulário. */
-  title: 'm-0 text-center font-heading text-2xl font-normal tracking-tight text-balance sm:text-3xl',
   /** Texto de apoio centralizado. */
   text: 'm-0 text-center text-[length:var(--text-xs)] leading-relaxed text-muted-foreground',
   /** Links de texto com realce no hover e no foco por teclado. */

@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import { ArrowRight, LogIn } from '@orvya/ui/icons';
 import { email as emailSchema, googleSignupDetailsSchema, hasOrigin, mobilePhoneSchema, signupDetailsSchema } from '@orvya/shared';
-import { Banner, Button, CodeInput, Field, MaskedInput, masks, PasswordInput, Spinner, TextInput } from '@orvya/ui';
+import { Banner, Button, CodeInput, Field, MaskedInput, masks, PageTitle, PasswordInput, Spinner, TextInput } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useRefreshMe } from '@/lib/auth';
@@ -112,7 +112,7 @@ function EmailStep({ initial, rejected, settings, onNext }: { initial: string; r
   return (
     <PublicLayout accountLink={signInAside}>
       <div className="flex flex-col gap-3 text-center">
-        <h1 className={a.title}>{offer.title}</h1>
+        <PageTitle display>{offer.title}</PageTitle>
         <p className="m-0 text-base font-medium">{offer.text}</p>
       </div>
       <GoogleErrorBanner />
@@ -136,7 +136,7 @@ function ExistingAccountStep({ email, onRestart }: { email: string; onRestart: (
   return (
     <PublicLayout accountLink={signInAside}>
       <div className="flex flex-col gap-3 text-center">
-        <h1 className={a.title}>Bem-vindo(a) de volta!</h1>
+        <PageTitle display>Bem-vindo(a) de volta!</PageTitle>
         <p className={a.lead}>Você já tem uma conta com <strong className="break-words text-foreground">{email}</strong>. Entre para continuar.</p>
       </div>
       <div className="flex flex-col gap-3">
@@ -177,7 +177,7 @@ function DetailsStep({ email, initial, smsEnabled, offer, onBack, onPending, onE
     <PublicLayout accountLink={signInAside}>
       <StepCount current={2} total={3} />
       <div className="flex flex-col gap-2">
-        <h1 id="signup-title" className={a.title}>Vamos começar!</h1>
+        <PageTitle display id="signup-title">Vamos começar!</PageTitle>
         <p className={a.lead}>Vamos começar pelo básico. Insira suas informações abaixo.</p>
       </div>
       <form noValidate className="flex flex-col gap-5" onSubmit={(event) => {
@@ -274,7 +274,7 @@ function CodeStep({ pending, onPending, onRestart }: { pending: SignupChallenge;
     <PublicLayout accountLink={signInAside}>
       <StepCount current={3} total={3} />
       <div className="flex flex-col gap-2">
-        <h1 id="signup-title" className={a.title}>{sms ? 'Confirme seu celular' : 'Confirme seu e-mail'}</h1>
+        <PageTitle display id="signup-title">{sms ? 'Confirme seu celular' : 'Confirme seu e-mail'}</PageTitle>
         <p className={a.lead}>Enviamos um código de 6 dígitos {sms ? 'por SMS ' : ''}para <strong className="break-words text-foreground tabular-nums">{destination}</strong>. Digite-o para liberar o acesso ao Orvya.{!sms && ' Confira também a caixa de spam.'}</p>
       </div>
       <form noValidate className="flex flex-col gap-5" onSubmit={confirm}>
@@ -333,7 +333,7 @@ function GoogleDetailsStep({ notice, smsEnabled, offer, onPending, onRestart }: 
     <PublicLayout accountLink={signInAside}>
       <StepCount current={2} total={smsEnabled ? 3 : 2} />
       <div className="flex flex-col gap-2">
-        <h1 id="signup-title" className={a.title}>Vamos começar!</h1>
+        <PageTitle display id="signup-title">Vamos começar!</PageTitle>
         <p className={a.lead}>{notice ? 'Crie seu escritório para continuar com esta conta Google.' : 'Confira seu nome e informe o celular para criar sua conta.'}</p>
       </div>
       <form noValidate className="flex flex-col gap-5" onSubmit={(event) => {
@@ -377,7 +377,7 @@ function GoogleDetailsStep({ notice, smsEnabled, offer, onPending, onRestart }: 
 function SignupClosed() {
   return (
     <PublicLayout accountLink={signInAside}>
-      <h1 className={cn(a.title, 'text-center')}>Crie sua conta no Orvya</h1>
+      <PageTitle display className="text-center">Crie sua conta no Orvya</PageTitle>
       <Banner tone="warning">O cadastro de novos escritórios está indisponível no momento. Tente de novo mais tarde ou fale com o suporte.</Banner>
       <Button asChild size="lg" variant="outline" block><Link to="/login">Entrar</Link></Button>
     </PublicLayout>

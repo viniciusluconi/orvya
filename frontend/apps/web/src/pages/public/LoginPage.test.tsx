@@ -95,6 +95,12 @@ it('lê as notícias anteriores e mantém os campos de login preenchidos', async
   fireEvent.click(await within(history).findByRole('button', { name: 'Ver notícias anteriores' }));
   expect(await within(history).findByRole('heading', { name: 'Notícia anterior' })).toBeTruthy();
   expect(within(history).queryByRole('button', { name: 'Ver notícias anteriores' })).toBeNull();
+  const previous = within(history).getByRole('button', { name: 'Notícia anterior' });
+  previous.focus();
+  fireEvent.click(previous);
+  const reader = within(await screen.findByRole('dialog', { name: 'Notícia anterior' }));
+  fireEvent.click(reader.getByRole('button', { name: 'Voltar ao histórico' }));
+  await waitFor(() => expect(document.activeElement).toBe(previous));
   fireEvent.click(within(history).getByRole('button', { name: 'Fechar' }));
   expect(screen.getByLabelText('E-mail')).toHaveProperty('value', email);
 });
@@ -107,10 +113,29 @@ it('filtra as publicações por categoria e permite limpar um filtro vazio', asy
   fireEvent.change(within(options).getByRole('searchbox'), { target: { value: 'orientacao' } });
   expect(within(options).queryByRole('button', { name: 'Novidade' })).toBeNull();
   fireEvent.click(within(options).getByRole('button', { name: 'Orientação' }));
-  expect(await screen.findByText('Nenhuma notícia nesta categoria.')).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'Nenhuma notícia nesta categoria' })).toBeTruthy();
   expect(screen.queryByRole('heading', { name: agenda.title })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Limpar filtro de notícias' }));
   expect(await screen.findByRole('heading', { name: agenda.title })).toBeTruthy();
+});
+
+it('distingue falha de vazio e tenta carregar as notícias de novo sem apagar o e-mail', async () => {
+  const load = vi.mocked(api.get).getMockImplementation()!;
+  let fail = true;
+  vi.mocked(api.get).mockImplementation(async (...args) => {
+    if (fail && args[0] === '/public/news') throw new Error('Falha de rede');
+    return load(...args);
+  });
+  open();
+  typeEmail();
+  const news = within(screen.getByRole('complementary', { name: 'Notícias do Orvya' }));
+  const alert = await news.findByRole('alert');
+  expect(alert.textContent).toContain('Não foi possível carregar as notícias.');
+  expect(news.queryByText('Nenhuma notícia publicada no momento')).toBeNull();
+  fail = false;
+  fireEvent.click(within(alert).getByRole('button', { name: 'Tentar novamente' }));
+  expect(await news.findByRole('button', { name: agenda.title })).toBeTruthy();
+  expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'E-mail' }).value).toBe(email);
 });
 
 it('abre a leitura completa das notas e da lista de alterações de uma versão', async () => {

@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import { ArrowRight, Mail, MessageSquareText } from '@orvya/ui/icons';
 import { email as emailSchema, type PasswordResetChallenge, type PasswordResetChannel } from '@orvya/shared';
-import { Banner, Button as AppButton, CodeInput, Field, FormStack, PasswordInput, Spinner, TextInput, useToast } from '@orvya/ui';
+import { Banner, Button as AppButton, CodeInput, Field, FormStack, PageTitle, PasswordInput, Spinner, TextInput, useToast } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useRefreshMe } from '@/lib/auth';
@@ -39,7 +39,7 @@ function StepHeading({ step, title, children }: { step?: number; title: string; 
   return (
     <div className="flex flex-col items-center gap-2 text-center">
       {step && <StepCount current={step} total={3} />}
-      <h1 className={a.title}>{title}</h1>
+      <PageTitle display>{title}</PageTitle>
       {children && <p className={a.lead}>{children}</p>}
     </div>
   );
@@ -261,7 +261,7 @@ export function AcceptInvitePage() {
     );
   return (
     <PublicLayout>
-      <h1 data-slot="public-title" className={s.title}>Bem-vindo(a) ao {info.data!.tenantName}</h1>
+      <PageTitle display data-slot="public-title" className="text-center">Bem-vindo(a) ao {info.data!.tenantName}</PageTitle>
       <p className={s.text}>
         {info.data!.requiresGoogle ? 'Esta conta usa o Google. Confirme sua identidade para aceitar o convite.' : info.data!.hasPassword ? 'Confirme sua senha do Orvya para aceitar o convite.' : 'Defina seu nome e uma senha para acessar o Orvya.'} Conta: <strong>{info.data!.email}</strong>
       </p>

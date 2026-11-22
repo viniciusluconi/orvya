@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { mobilePhoneSchema, type PhoneChallenge } from '@orvya/shared';
-import { Button, CodeInput, Field, MaskedInput, masks, useToast } from '@orvya/ui';
+import { Button, CodeInput, Field, MaskedInput, masks, PageTitle, useToast } from '@orvya/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useMe, useRefreshMe, useSignOut } from '@/lib/auth';
 import { publicStyles as s, PublicLayout } from '@/layouts/PublicLayout';
@@ -21,7 +21,7 @@ export default function PhoneVerificationGate() {
     try { await signOut(); window.location.href = '/login'; } catch (error) { toast.error(errorMessage(error)); }
   }}>Sair da conta</Button>}>
     <p className={s.text}>Olá, {firstName}.</p>
-    <h1 data-slot="public-title" className={s.title}>{challenge ? 'Confira seu celular' : 'Confirme seu celular'}</h1>
+    <PageTitle display data-slot="public-title" className="text-center">{challenge ? 'Confira seu celular' : 'Confirme seu celular'}</PageTitle>
     {challenge
       ? <PhoneCodeStep challenge={challenge} onChallenge={setChallenge} onEditPhone={() => setChallenge(null)} />
       : <PhoneNumberStep phone={phone} onPhone={setPhone} onChallenge={setChallenge} />}

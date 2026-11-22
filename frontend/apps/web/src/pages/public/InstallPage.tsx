@@ -2,7 +2,7 @@ import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Banner, Button, Checkbox, Field, FormRow, MaskedInput, Modal, PasswordInput, ProgressBar, RadioGroup, Select, TextInput, useToast, type ToastId } from '@orvya/ui';
+import { Banner, Button, Checkbox, Field, FormRow, MaskedInput, Modal, PageTitle, PasswordInput, ProgressBar, RadioGroup, Select, TextInput, useToast, type ToastId } from '@orvya/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useRefreshMe } from '@/lib/auth';
 import { publicStyles as s, PublicLayout } from '@/layouts/PublicLayout';
@@ -141,7 +141,7 @@ export default function InstallPage() {
         <ProgressBar value={progress} label="Passos da instalação" valueText={`Etapa ${step + 1} de ${STEPS.length}: ${STEPS[step]}`} />
         <p role="status" className="m-0 text-sm text-muted-foreground">Etapa {step + 1} de {STEPS.length}: {STEPS[step]}</p>
       </div>
-      <h1 data-slot="install-step-title" className={`${s.title} outline-none`}>{['Instalação do Orvya', 'Super Admin principal', 'Primeiro escritório', 'Vínculo', 'Configurações básicas', 'Revisão'][step]}</h1>
+      <PageTitle display data-slot="install-step-title" className="text-center">{['Instalação do Orvya', 'Super Admin principal', 'Primeiro escritório', 'Vínculo', 'Configurações básicas', 'Revisão'][step]}</PageTitle>
 
       {step === 0 && (
         <>

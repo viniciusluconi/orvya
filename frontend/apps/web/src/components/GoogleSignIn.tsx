@@ -1,7 +1,6 @@
 import { useRef, useState, type MouseEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Banner } from '@orvya/ui';
-import { Button } from '@orvya/ui/shadcn/button';
+import { Banner, Button } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import './GoogleSignIn.css';
 import { currentOrigin } from '@/lib/origin';

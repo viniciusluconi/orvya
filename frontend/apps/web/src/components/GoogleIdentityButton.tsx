@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { Button } from '@orvya/ui/shadcn/button';
+import { Banner, ErrorState, Spinner } from '@orvya/ui';
 import { api } from '@/lib/api';
 import { useRefreshMe } from '@/lib/auth';
 import { GOOGLE_IDENTITY_LOGIN_URI, clearGoogleSignedOut, googleAutoSelectEnabled, loadGoogleIdentityServices, type GoogleCredentialResponse } from '@/lib/googleIdentity';
@@ -81,15 +81,15 @@ export function GoogleIdentityButton({ next, remember = false }: { next?: string
   const loadError = sdk.error || challenge.error;
   const ready = !!sdk.data && !!challenge.data;
   return (
-    <div className="flex w-full flex-col gap-2" aria-busy={busy || !ready}>
+    <div className="flex w-full flex-col gap-2" aria-busy={busy || (!ready && !loadError)}>
       {ready && <>
         {/* O SDK já carregou antes de montar estes elementos; a inicialização explícita também cobre navegação SPA. */}
         <div id="g_id_onload" data-client_id={challenge.data!.clientId} data-context="signin" data-ux_mode="popup" data-login_uri={GOOGLE_IDENTITY_LOGIN_URI} data-auto_select={!failed && googleAutoSelectEnabled() ? 'true' : 'false'} data-itp_support="true" data-auto_prompt="false" data-nonce={challenge.data!.nonce} />
         <div ref={target} className={`g_id_signin w-full ${busy ? 'pointer-events-none opacity-50' : ''}`} data-type="standard" data-shape="rectangular" data-theme="outline" data-text="signin_with" data-size="large" data-locale="pt-BR" data-logo_alignment="left" />
       </>}
-      {!ready && !loadError && <p role="status" className="m-0 flex h-10 items-center justify-center text-sm text-muted-foreground">Carregando Google…</p>}
-      {(error || loadError) && <p role="alert" className="m-0 text-center text-sm text-destructive">{error || (loadError instanceof Error ? loadError.message : googleErrorMessage('falhou'))}</p>}
-      {loadError && <Button variant="outline" type="button" onClick={() => { void sdk.refetch(); void challenge.refetch(); }}>Tentar novamente</Button>}
+      {!ready && !loadError && <Spinner compact label="Carregando Google…" />}
+      {loadError ? <ErrorState title="Não foi possível carregar o login com Google." description={error || loadError.message}
+        onRetry={() => { void sdk.refetch(); void challenge.refetch(); }} /> : error && <Banner tone="danger">{error}</Banner>}
     </div>
   );
 }
