@@ -44,8 +44,8 @@ class PgConnection extends PostgresConnection
         try {
             $state = DatabaseControl::read();
         } catch (Throwable) {
-            // Cadastro ilegível: o middleware de manutenção já responde 503 às rotas comuns.
-            return;
+            // Workers e comandos não passam pelo middleware HTTP.
+            throw new AppError(503, 'DATABASE_CONTROL_UNAVAILABLE', 'A configuração do banco está temporariamente indisponível.');
         }
         $outdated = (($state['selection']['revision'] ?? null) ?: 'environment') !== DatabaseControl::revision();
         $operation = $state['operation'] ?? null;

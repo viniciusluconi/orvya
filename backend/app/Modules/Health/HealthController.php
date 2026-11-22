@@ -8,11 +8,11 @@ use App\Core\Http\Attributes\DuringInstall;
 use App\Core\Http\Attributes\HttpCode;
 use App\Core\Http\Attributes\PublicRoute;
 use App\Core\Http\Controller;
+use App\Core\Http\Middleware\DatabaseMaintenance;
 use App\Core\Services\GoogleOidcService;
 use App\Core\Services\SettingsService;
 use App\Core\Services\SmsMaisService;
 use App\Core\Services\StorageService;
-use App\Core\Support\Crypto;
 use App\Core\Validation\Z;
 use App\Modules\Plans\CommercialOffer;
 use App\Modules\Superadmin\PublicNewsService;
@@ -54,30 +54,13 @@ class HealthController extends Controller
 
         // A troca de banco mantém o processo de pé (o healthcheck não pode derrubá-lo), mas as demais rotas
         // respondem 503. O deploy confere este campo para não declarar saudável uma instalação em manutenção.
-        return ['status' => 'ready', 'checks' => $checks, 'maintenance' => self::databaseMaintenance()];
+        return ['status' => 'ready', 'checks' => $checks, 'maintenance' => DatabaseMaintenance::blocked() !== null];
     }
 
     private static function check(callable $check): bool
     {
         try {
             return (bool) $check();
-        } catch (Throwable) {
-            return false;
-        }
-    }
-
-    /** Lê o estado de manutenção do cadastro de bancos (core/database-control.ts), cifrado no volume persistente. */
-    private static function databaseMaintenance(): bool
-    {
-        try {
-            $dir = config('orvya.database_control_dir') ?: storage_path('app/database');
-            $file = rtrim((string) $dir, '/').'/connections.enc';
-            if (! is_file($file)) {
-                return false;
-            }
-            $state = json_decode(Crypto::decrypt((string) file_get_contents($file)), true);
-
-            return is_array($state) && ! empty($state['operation']['maintenance']);
         } catch (Throwable) {
             return false;
         }

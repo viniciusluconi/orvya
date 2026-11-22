@@ -158,7 +158,8 @@ final class DatabaseControl
         if (! $user || ! $password) {
             throw Errors::rule('DATABASE_CREDENTIALS_MISSING', 'Preencha as credenciais necessárias para esta conexão.');
         }
-        $base = config('database.connections.'.($role === 'app' ? 'pgsql' : ($role === 'admin' ? 'admin' : 'owner')));
+        $name = $role === 'app' ? 'pgsql' : ($role === 'admin' ? 'admin' : 'owner');
+        $base = self::$baseline[$name] ?? config("database.connections.$name");
 
         return array_merge($base, array_filter([
             'host' => $c['host'], 'port' => (string) $c['port'], 'database' => $c['database'], 'username' => $user, 'password' => $password,
@@ -212,10 +213,9 @@ final class DatabaseControl
             config([
                 'database.connections.pgsql' => self::connectionConfig($c, 'app', $ca),
                 'database.connections.admin' => self::connectionConfig($c, 'admin', $ca),
+                // Sem credenciais de manutenção no destino, nunca execute comandos no banco do ambiente.
+                'database.connections.owner' => ! empty($c['ownerUser']) && ! empty($c['ownerPassword']) ? self::connectionConfig($c, 'owner', $ca) : null,
             ]);
-            if (! empty($c['ownerUser']) && ! empty($c['ownerPassword'])) {
-                config(['database.connections.owner' => self::connectionConfig($c, 'owner', $ca)]);
-            }
             self::$loadedRevision = (string) $state['selection']['revision'];
         } else {
             config(['database.connections.pgsql' => self::$baseline['pgsql'], 'database.connections.admin' => self::$baseline['admin'], 'database.connections.owner' => self::$baseline['owner']]);
