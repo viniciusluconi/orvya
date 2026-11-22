@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Gera os derivados da identidade visual a partir dos arquivos oficiais (docs/identidade-visual/arquivos-da-marca):
 // favicon e ícone do aplicativo, SVGs públicos da marca, PNGs 2x dos e-mails (logo, símbolo e ícones dos modelos) e o
-// logo dos PDFs do engine. Os SVGs saem sem os metadados C2PA dos originais, com os mesmos traçados e cores.
+// logo dos PDFs do engine. Os derivados usam os traçados originais e as cores do app.
 //
 // Precisa do sharp (librsvg), que ainda vem nas dependências do engine só por causa deste script. Na raiz do
 // repositório, com a imagem do engine da versão em uso (APP_VERSION do .env):
@@ -13,11 +13,6 @@ const { dirname, join } = require('node:path');
 const sharp = require(require.resolve('sharp', { paths: [process.cwd(), '/app/node_modules', join(__dirname, '../../services/engine/node_modules')] }));
 const ROOT = join(__dirname, '../..');
 const SRC = join(ROOT, 'docs/identidade-visual/arquivos-da-marca');
-const NAVY = '#0B2236';
-const SKY = '#6CC6F2';
-const DEEP = '#006BA4';
-
-const read = (file) => readFileSync(join(SRC, file), 'utf8');
 /** Remove os metadados C2PA (manifesto em base64) e os atributos que só servem a eles. */
 const strip = (svg) => svg.replace(/<metadata>[\s\S]*?<\/metadata>/g, '').replace(/\s+xmlns:c2pa="[^"]*"/, '').trim() + '\n';
 const out = (file, data) => {
@@ -45,6 +40,11 @@ const ICONS = {
 const stroke = (color, width = 1.8) => `fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"`;
 
 (async () => {
+  const { flattenTokens, resolveTokenValues } = await import('../../frontend/packages/tokens/resolve.mjs');
+  const colors = resolveTokenValues(flattenTokens(require('../../frontend/packages/tokens/tokens.json')));
+  const read = (file) => strip(readFileSync(join(SRC, file), 'utf8'))
+    .replaceAll('fill="#007EBD"', `fill="${colors['identity-brand']}"`)
+    .replaceAll('fill="#FFFFFF"', `fill="${colors['identity-primary-foreground']}"`);
   const logo = read('logo/orvya-logo-azul.svg');
   const logoWhite = read('logo/orvya-logo-branco.svg');
   const symbol = read('simbolo/orvya-simbolo-azul.svg');
@@ -52,27 +52,27 @@ const stroke = (color, width = 1.8) => `fill="none" stroke="${color}" stroke-wid
   const profile = read('perfil-redes/orvya-perfil-azul.svg');
 
   // Favicon: símbolo sem fundo em Azul Orvya, centrado num quadrado (o arquivo oficial tem 2139 × 2166).
-  const square = (svg) => strip(svg).replace(/viewBox="0 0 2139.01 2165.67" width="[^"]+" height="[^"]+"/, 'viewBox="-13.33 0 2165.67 2165.67" width="32" height="32"');
+  const square = (svg) => svg.replace(/viewBox="0 0 2139.01 2165.67" width="[^"]+" height="[^"]+"/, 'viewBox="-13.33 0 2165.67 2165.67" width="32" height="32"');
   out('frontend/apps/web/public/favicon.svg', square(symbol));
   await png('frontend/apps/web/public/favicon.png', square(symbol), 96, 96);
   // Ícone do aplicativo (iOS arredonda os cantos sozinho): fundo Azul Orvya inteiro e símbolo branco com 54% da largura.
-  await png('frontend/apps/web/public/apple-touch-icon.png', strip(profile), 180, 180);
+  await png('frontend/apps/web/public/apple-touch-icon.png', profile, 180, 180);
 
   // SVGs públicos (mesmos nomes de antes, agora com a arte oficial).
-  out('frontend/apps/web/public/brand/orvya-logo.svg', strip(logo));
-  out('frontend/apps/web/public/brand/orvya-logo-white.svg', strip(logoWhite));
-  out('frontend/apps/web/public/brand/orvya-symbol-white.svg', strip(symbolWhite));
+  out('frontend/apps/web/public/brand/orvya-logo.svg', logo);
+  out('frontend/apps/web/public/brand/orvya-logo-white.svg', logoWhite);
+  out('frontend/apps/web/public/brand/orvya-symbol-white.svg', symbolWhite);
 
   // E-mails: PNG em 2x. Logo horizontal de 132 px, símbolo de 20 px no rodapé, ícone do modelo em quadro Céu de 48 px
   // com o mesmo raio nos quatro cantos (ícone em Marinho) e cadeado de 18 px em Azul Profundo no aviso de segurança.
-  await png('backend/resources/orvya/brand/orvya-logo.png', strip(logo), 264, 77);
-  await png('backend/resources/orvya/brand/orvya-symbol.png', strip(symbol), 40, 40);
+  await png('backend/resources/orvya/brand/orvya-logo.png', logo, 264, 77);
+  await png('backend/resources/orvya/brand/orvya-symbol.png', symbol, 40, 40);
   for (const [name, icon] of Object.entries(ICONS)) {
-    const tile = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="96" height="96"><rect width="48" height="48" rx="14" fill="${SKY}"/><g transform="translate(12 12)" ${stroke(NAVY)}>${icon}</g></svg>`;
+    const tile = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="96" height="96"><rect width="48" height="48" rx="14" fill="${colors['identity-sky']}"/><g transform="translate(12 12)" ${stroke(colors['identity-navy'])}>${icon}</g></svg>`;
     await png(`backend/resources/orvya/brand/email/${name}.png`, tile, 96, 96);
   }
-  await png('backend/resources/orvya/brand/email/security.png', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="36" height="36"><g ${stroke(DEEP)}>${ICONS.lock}</g></svg>`, 36, 36);
+  await png('backend/resources/orvya/brand/email/security.png', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="36" height="36"><g ${stroke(colors['identity-deep'])}>${ICONS.lock}</g></svg>`, 36, 36);
 
   // PDFs do engine (planilha de cálculos e relatórios): logo horizontal em Azul Orvya.
-  await png('services/engine/public/brand/orvya-logo.png', strip(logo), 1037, 302);
+  await png('services/engine/public/brand/orvya-logo.png', logo, 1037, 302);
 })().catch((error) => { console.error(error); process.exit(1); });

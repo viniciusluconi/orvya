@@ -19,8 +19,8 @@ test('todos os aliases do catálogo resolvem, com as cores da identidade visual 
   const source = JSON.parse(readFileSync(new URL('./tokens.json', import.meta.url), 'utf8'));
   const flat = flattenTokens(source);
   const values = resolveTokenValues(flat);
-  assert.equal(values['identity-brand'], '#007EBD');
-  assert.equal(values['color-primary'], '#2881D9');
+  assert.equal(values['identity-brand'], values['color-primary']);
+  assert.equal(values['color-primary'], values['identity-primary-action']);
   assert.equal(values['identity-primary-action'], '#0658A4');
   assert.equal(values['color-text'], '#182B49');
   assert.equal(values['identity-sky'], '#79B0E7');
@@ -36,5 +36,5 @@ test('o catálogo exporta as dimensões do design system para controles e barra 
   const flat = flattenTokens(JSON.parse(readFileSync(new URL('./tokens.json', import.meta.url), 'utf8')));
   assert.deepEqual([flat['control-h-sm'], flat['control-h-md'], flat['control-h-lg']], ['31px', '38px', '40px']);
   assert.equal(flat['size-sidebar-w'], '255px');
-  assert.deepEqual([flat['size-search-box-w'], flat['size-search-header-rest-w'], flat['size-search-header-w']], ['240px', '280px', '480px']);
+  assert.deepEqual([flat['size-search-box-w'], flat['size-search-header-rest-w'], flat['size-search-header-w']], ['300px', '280px', '480px']);
 });

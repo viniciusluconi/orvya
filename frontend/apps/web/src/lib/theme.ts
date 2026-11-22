@@ -41,6 +41,11 @@ function applyAppTheme(theme: AppTheme) {
   if (!/^\/(app|superadmin|portal)(\/|$)/.test(pathname) && pathname !== '/dev/styleguide') theme = 'light';
   document.documentElement.classList.toggle('dark', theme === 'dark');
   document.documentElement.style.colorScheme = theme;
+  const themeColorMeta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  if (themeColorMeta) {
+    const primary = getComputedStyle(document.documentElement).getPropertyValue('--primary').trim();
+    if (primary) themeColorMeta.content = primary;
+  }
 }
 
 /** Aplica a preferência antes da primeira renderização do aplicativo. */
