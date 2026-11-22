@@ -164,7 +164,7 @@ export function Counter({ value, tone = 'info', label, className }: { value: num
 }
 
 /**
- * Avatar único do aplicativo, do Super Admin e do site: a foto (`src`) ou as iniciais em Azul Profundo sobre a Bruma.
+ * Avatar único do aplicativo, do Super Admin e do site: a foto (`src`) ou as iniciais brancas sobre fundo Marinho.
  * `icon` troca as iniciais por um ícone (ex.: equipe). Sem `decorative`, é uma imagem com o nome; com `decorative`, o
  * nome já está no texto ao lado. `tooltip={false}` dispensa a dica com o nome (cabeçalho e menus, onde o nome aparece).
  */
