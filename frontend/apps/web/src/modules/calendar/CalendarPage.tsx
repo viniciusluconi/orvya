@@ -57,11 +57,11 @@ const strike = 'text-muted-foreground line-through';
 const statusNote = (a: { status: keyof typeof ACTIVITY_STATUS_LABEL }) => a.status !== 'OPEN' ? <span className="sr-only">{` (${ACTIVITY_STATUS_LABEL[a.status]})`}</span> : null;
 /** Título da atividade nas pílulas e blocos da agenda: peso 500, um pouco maior que o horário ao lado. */
 const activityTitle = 'min-w-0 truncate text-[13px] font-medium';
-/** Horário da atividade com hora marcada: relógio no tamanho do texto da pílula e hora um pouco menor que o título. */
+/** Horário da atividade com hora marcada: relógio de 14 px e hora um pouco menor que o título. */
 function ActivityTime({ a }: { a: Activity }) {
   return (
     <span className="inline-flex shrink-0 items-center gap-0.5 text-xs tabular">
-      <Icon name="schedule" size="xs" aria-hidden />
+      <Icon name="schedule" className="size-3.5" aria-hidden />
       {whenLabel(a).slice(11, 16)}
     </span>
   );

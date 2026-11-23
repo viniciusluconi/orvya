@@ -421,7 +421,7 @@ function Card({ a, name, meId, overlay }: { a: Activity; name: (id: string) => s
         {/* Checkbox na primeira linha do título; as linhas seguintes do título alinham com o texto. */}
         <div className="mb-1 flex w-full min-w-0 items-start gap-2">
           {selection && !overlay && <Checkbox className="mt-0.5 [&_[role=checkbox]]:size-(--icon-xs) [&_[role=checkbox]]:text-foreground" aria-label={`Selecionar ${a.title}`} checked={selection.isSelected(a.id)} onCheckedChange={checked => selection.toggle(a.id, checked === true)} />}
-          <ShadButton variant="link" data-card-title className={cn("h-auto min-w-0 flex-1 shrink justify-start px-0 py-0 text-left text-sm leading-[1.4] font-normal whitespace-normal text-foreground no-underline [overflow-wrap:anywhere] hover:text-primary-text hover:no-underline", a.overdue && "text-destructive hover:text-destructive", done && "line-through")} onClick={open}>{a.title}</ShadButton>
+          <ShadButton variant="link" data-card-title className={cn("h-auto min-w-0 flex-1 shrink justify-start px-0 py-0 text-left text-sm leading-[1.4] font-medium whitespace-normal text-foreground no-underline [overflow-wrap:anywhere] hover:text-primary-text hover:no-underline", a.overdue && "text-destructive hover:text-destructive", done && "line-through")} onClick={open}>{a.title}</ShadButton>
         </div>
         {a.matter && <div className={cn(cardMatter, a.overdue && 'text-destructive')}><Icon name="group" size="xs" aria-label="Partes" /><span>{a.matter.title}</span></div>}
         {a.matter?.cnjNumber && <div className={cn(cardMatter, 'tabular-nums', a.overdue && 'text-destructive')}><Icon name="folder_open" size="xs" aria-label="Número do processo" /><span>{formatCnj(a.matter.cnjNumber)}</span></div>}

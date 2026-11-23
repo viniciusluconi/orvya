@@ -121,7 +121,7 @@ export function ActivityList({ items, onOpen, plain, borderless }: { items: Acti
         <div className="flex min-w-0 items-center gap-2">
           <div className="min-w-0">
             <div className="flex min-w-0 items-baseline gap-1">
-            <a href={`?${params}`} data-slot="link" className={cn('block min-w-0 text-sm font-normal [overflow-wrap:anywhere] text-foreground no-underline hover:text-foreground hover:no-underline md:overflow-hidden md:text-ellipsis md:whitespace-nowrap', late && 'text-destructive hover:text-destructive', isClosed && !reopening && 'text-muted-foreground line-through hover:line-through hover:text-muted-foreground')} onClick={(e) => { e.preventDefault(); onOpen(a.id); }}><span className="activity-title-text">{a.title}</span></a>
+            <a href={`?${params}`} data-slot="link" className={cn('block min-w-0 text-sm font-medium [overflow-wrap:anywhere] text-foreground no-underline hover:text-foreground hover:no-underline md:overflow-hidden md:text-ellipsis md:whitespace-nowrap', late && 'text-destructive hover:text-destructive', isClosed && !reopening && 'text-muted-foreground line-through hover:line-through hover:text-muted-foreground')} onClick={(e) => { e.preventDefault(); onOpen(a.id); }}><span className="activity-title-text">{a.title}</span></a>
               {isCanceled && !reopening && <span className="shrink-0 text-xs font-normal text-destructive">Cancelada</span>}
               {isDone && !reopening && <span className="shrink-0 text-xs font-normal text-green-700 dark:text-green-400">Concluída</span>}
             </div>

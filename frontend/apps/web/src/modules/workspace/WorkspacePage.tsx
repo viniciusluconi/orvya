@@ -18,6 +18,7 @@ import { invalidateActivities, type Activity, type Page } from '@/modules/activi
 import { InviteColleaguesModal } from './InviteColleaguesModal';
 import { WorkspaceOverview } from './WorkspaceOverview';
 import { Button as ShadButton } from '@orvya/ui/shadcn/button';
+import { cn } from '@orvya/ui/lib/utils';
 import { listClass, noResultsClass, rowClass, rowMainClass, rowMetaClass, titlePlainClass } from './classes';
 
 import { AddButton } from '@/components/AddButton';
@@ -181,7 +182,7 @@ function TrashList({ items, loading, onRestore }: { items: (Activity & { purgeAt
               {!perms.readOnly && <Checkbox aria-label={`Selecionar ${a.title}`} checked={selection.selected.includes(a.id)} disabled={selection.busy} onCheckedChange={checked => selection.toggle(a, checked === true)} />}
               <ResponsibleAvatar activity={a} name={name} meId={me.user.id} />
               <div className={rowMainClass}>
-                <span className={titlePlainClass}>{a.title}</span>
+                <span className={cn(titlePlainClass, 'font-medium')}>{a.title}</span>
                 <div className={rowMetaClass}>
                   <span>Excluída — remoção definitiva em {date(a.purgeAt)}</span>
                 </div>
