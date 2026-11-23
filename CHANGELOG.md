@@ -1,5 +1,29 @@
 # Histórico de versões
 
+## [1.6.8] — 23/11/2026
+
+### Notas da revisão
+
+[App] O juízo dos processos passa a ter um formato único, como "3º Juizado Especial Cível de Cascavel/PR", nas buscas, no cadastro, na importação e no monitoramento. Nos órgãos com várias competências, fica a da classe processual. Juízo Único, Vara Única e Vara Judicial mantêm o próprio nome. Os processos já cadastrados são ajustados.
+
+Uma migration reescreve o juízo dos processos existentes e guarda os valores antigos no esquema arquivo_juizo, que o down restaura. O DataJud só completa processos sem juízo e é adiado quando a fonte está indisponível. A falta da lista diária do CNJ só gera alerta após as 18h do dia seguinte. O deploy para a fila e o agendador antes de recriar os contêineres. Reconstrua as imagens do web e do engine para levar a SF Pro Text.
+
+### Alterações realizadas
+
+- [App] Juízo dos processos em formato único, como "3º Juizado Especial Cível de Cascavel/PR", nas buscas, no cadastro, na edição, na importação e no monitoramento
+- [App] Competência dos órgãos com várias competências escolhida pela classe processual, mantendo o próprio nome em Juízo Único, Vara Única e Vara Judicial
+- [App] Cidade e UF do juízo pelo nome, pelo número CNJ ou pela sigla do tribunal, com ordinais corrigidos e abreviações e siglas da importação antiga expandidas
+- [App] Resultados já guardados na tela de buscas exibidos com o juízo no novo formato
+- [App] Processo sem juízo preenchido pela coleta do monitoramento já no novo formato, num campo só
+- Migration que normaliza o juízo dos processos existentes e guarda os valores anteriores no esquema arquivo_juizo, restaurados pelo down
+- Enriquecimento pelo DataJud apenas para processos sem juízo, adiado quando a fonte está indisponível
+- Espera pela lista diária do CNJ até as 18h do dia seguinte antes de alertar falha, sem reservar o dia nem rebaixar o sinal da fonte
+- Parada da fila e do agendador no deploy antes de recriar os contêineres, evitando falhas de DNS e deadlock durante as migrations e o rls.sql
+- Arquivos WOFF2 da SF Pro Text no app e no engine, no lugar dos TTF da Roboto e da dependência do fontsource, com rebuild das imagens do web e do engine
+- Atualização da documentação da identidade visual, dos processos e dos cálculos
+- Testes da normalização do juízo no shared e no backend, com os mesmos casos nos dois
+- Registro da versão 1.6.7 no CHANGELOG
+
 ## [1.6.7] — 23/11/2026
 
 ### Notas da revisão
