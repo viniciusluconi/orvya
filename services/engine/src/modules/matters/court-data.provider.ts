@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { cnjCheckDigits, formatCnj, onlyDigits, type SearchProvenance } from '@orvya/shared';
+import { cnjCheckDigits, formatCnj, normalizeMatterCourt, onlyDigits, type SearchProvenance } from '@orvya/shared';
 
 /**
  * Provedor de dados judiciais (doc 04 Parte C / doc 01 §8): busca automática por CNJ/OAB e andamentos.
@@ -45,6 +45,21 @@ export function mergeCourtParties(...lists: readonly (readonly CourtParty[] | un
   for (const list of lists)
     for (const party of list ?? []) if (party.name?.trim() && !merged.has(key(party))) merged.set(key(party), party);
   return [...merged.values()];
+}
+
+/**
+ * Juízo no formato do app ("3º Juizado Especial Cível de Cascavel/PR", `normalizeMatterCourt` de @orvya/shared): vara e
+ * foro num campo só, com a competência pela classe processual. Vale para tudo o que o provedor entrega ao Laravel
+ * (busca por número, busca em lote e capa da coleta), e o que fica guardado nos resultados das buscas já sai assim.
+ */
+export function withCourtName(lawsuit: CourtLawsuit): CourtLawsuit {
+  const courtBranch = normalizeMatterCourt([lawsuit.courtBranch, lawsuit.courtForum], {
+    actionType: lawsuit.actionType,
+    cnjNumber: lawsuit.cnjNumber,
+    courtCode: lawsuit.courtCode,
+    instance: lawsuit.instance,
+  });
+  return { ...lawsuit, courtBranch: courtBranch ?? '', courtForum: '' };
 }
 
 export interface CourtMovement {

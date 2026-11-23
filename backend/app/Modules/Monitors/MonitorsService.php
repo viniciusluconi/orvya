@@ -11,6 +11,7 @@ use App\Core\Jobs\JobHandle;
 use App\Core\Jobs\JobsService;
 use App\Core\Services\AuditService;
 use App\Core\Shared\CourtHearings;
+use App\Core\Shared\CourtNames;
 use App\Core\Shared\Matters;
 use App\Core\Shared\Permissions;
 use App\Core\Shared\Validators;
@@ -327,8 +328,15 @@ class MonitorsService
                     unset($item['movements']);
                     $mid = $item['importedMatterId'] ?? null;
                     $visible = Js::truthy($mid) && isset($matterBy[$mid]);
+                    // Resultados gravados antes da normalização também aparecem com o juízo no formato do app.
+                    $court = CourtNames::normalizeMatter([$item['courtBranch'] ?? null, $item['courtForum'] ?? null], [
+                        'actionType' => $item['actionType'] ?? null,
+                        'cnjNumber' => $item['cnjNumber'] ?? null,
+                        'courtCode' => $item['courtCode'] ?? null,
+                        'instance' => $item['instance'] ?? null,
+                    ]);
 
-                    return [...$item, 'resultIndex' => $resultOffset + $index, 'cnjFormatted' => Validators::formatCnj($item['cnjNumber']), 'importedMatterId' => $visible ? $mid : null, 'importedMatterTitle' => $visible ? $matterBy[$mid] : null];
+                    return [...$item, 'courtBranch' => $court ?? '', 'courtForum' => '', 'resultIndex' => $resultOffset + $index, 'cnjFormatted' => Validators::formatCnj($item['cnjNumber']), 'importedMatterId' => $visible ? $mid : null, 'importedMatterTitle' => $visible ? $matterBy[$mid] : null];
                 }, array_slice($results, $resultOffset, $resultPage), array_keys(array_slice($results, $resultOffset, $resultPage))) : [],
             ];
         }, $parsed)];
@@ -1223,8 +1231,13 @@ class MonitorsService
             'instance' => $item['instance'] ?? 'FIRST',
             'cnjNumber' => $item['cnjNumber'],
             'courtId' => $resultCourt?->id,
-            'courtBranch' => $item['courtBranch'] ?? null,
-            'courtForum' => $item['courtForum'] ?? null,
+            // Juízo no formato do app, num campo só, com a competência pela classe processual.
+            'courtDivision' => CourtNames::normalizeMatter([$item['courtBranch'] ?? null, $item['courtForum'] ?? null], [
+                'actionType' => $item['actionType'] ?? null,
+                'cnjNumber' => $item['cnjNumber'],
+                'courtCode' => $resultCourt?->code ?? ($item['courtCode'] ?? null),
+                'instance' => $item['instance'] ?? null,
+            ]),
             'actionType' => $item['actionType'] ?? null,
             'subject' => $item['subject'] ?? null,
             'claimValue' => Js::truthy($item['claimValue'] ?? null) ? $item['claimValue'] : null,
@@ -1601,9 +1614,21 @@ class MonitorsService
                         if (! $matter->courtId && $route->snapshotCourtId) {
                             $update['courtId'] = $route->snapshotCourtId;
                         }
-                        foreach (['actionType', 'subject', 'courtBranch', 'courtForum'] as $field) {
+                        foreach (['actionType', 'subject'] as $field) {
                             if (! Js::truthy($matter->{$field}) && Js::truthy($snapshot[$field] ?? null)) {
                                 $update[$field] = $snapshot[$field];
+                            }
+                        }
+                        // Processo sem juízo recebe o da coleta no formato do app, num campo só.
+                        if (! Js::truthy($matter->courtDivision) && ! Js::truthy($matter->courtBranch) && ! Js::truthy($matter->courtForum)) {
+                            $court = CourtNames::normalizeMatter([$snapshot['courtBranch'] ?? null, $snapshot['courtForum'] ?? null], [
+                                'actionType' => Js::truthy($matter->actionType) ? $matter->actionType : ($snapshot['actionType'] ?? null),
+                                'cnjNumber' => $matter->cnjNumber,
+                                'courtCode' => $snapshot['courtCode'] ?? null,
+                                'instance' => $matter->instance,
+                            ]);
+                            if ($court !== null) {
+                                $update['courtDivision'] = $court;
                             }
                         }
                         if (! $matter->distributedAt && Js::truthy($snapshot['distributedAt'] ?? null)) {

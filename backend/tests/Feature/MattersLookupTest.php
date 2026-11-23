@@ -76,7 +76,8 @@ class MattersLookupTest extends TestCase
         $this->assertSame(self::FOUND['cnjNumber'], $body['cnjNumber']);
         $this->assertSame(['id' => $court->id, 'code' => 'TJSP', 'name' => $court->name], $body['court']);
         $this->assertSame('SECOND', $body['instance']);
-        $this->assertSame('2ª Vara Cível / Foro Central', $body['courtDivision']);
+        // Juízo no formato do app: vara e foro num campo só, com a capital do Foro Central pela UF do número (CourtNames).
+        $this->assertSame('2ª Vara Cível de São Paulo/SP', $body['courtDivision']);
         $this->assertSame('15000.00', $body['claimValue']);
         $this->assertSame('2026-10-15', $body['distributedAt']);
         $this->assertSame('Ação de cobrança', $body['actionType']);

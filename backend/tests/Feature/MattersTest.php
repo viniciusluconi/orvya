@@ -204,13 +204,14 @@ class MattersTest extends TestCase
     {
         $t = $this->createTenantWithOwner();
         $token = self::uid();
+        // Os pedaços viram um juízo só (CourtNames): o ordinal começa o campo seguinte e o foro completa o anterior.
         ['matter' => $matter] = $this->newMatter($t, ['courtDivision' => '1ª', 'courtBranch' => 'Vara Cível', 'courtForum' => "Foro $token"]);
-        $this->assertSame("1ª / Vara Cível / Foro $token", $matter['courtDivision']);
+        $this->assertSame("1ª Vara Cível - Foro $token", $matter['courtDivision']);
         $this->assertNull($matter['courtBranch']);
         $this->assertNull($matter['courtForum']);
         $found = $t['client']->post('/matters/search', ['q' => $token]);
         $found->assertOk();
-        $this->assertSame("1ª / Vara Cível / Foro $token", collect($found->json('items'))->firstWhere('id', $matter['id'])['forum']);
+        $this->assertSame("1ª Vara Cível - Foro $token", collect($found->json('items'))->firstWhere('id', $matter['id'])['forum']);
         Matter::admin()->where('id', $matter['id'])->update(['courtDivision' => '2ª', 'courtBranch' => "Vara $token", 'courtForum' => 'Foro Regional']);
         $legacy = $t['client']->post('/matters/search', ['q' => "Vara $token"]);
         $this->assertSame("2ª / Vara $token / Foro Regional", collect($legacy->json('items'))->firstWhere('id', $matter['id'])['forum']);

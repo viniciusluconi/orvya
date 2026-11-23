@@ -668,7 +668,7 @@ export default function MatterFormPage({
   );
   const divisionField = lawsuit && show('courtDivision') && (
     <Field label="Juízo" htmlFor="m-court">
-      <TextInput id="m-court" placeholder="Ex.: 2ª Vara Cível / Foro Central" {...register('courtDivision')} />
+      <TextInput id="m-court" placeholder="Ex.: 5ª Vara Cível de Cascavel/PR" {...register('courtDivision')} />
     </Field>
   );
   const actionField = lawsuit && show('actionType') && (

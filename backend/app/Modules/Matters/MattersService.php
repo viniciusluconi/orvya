@@ -12,6 +12,7 @@ use App\Core\Jobs\JobsService;
 use App\Core\Services\AuditService;
 use App\Core\Services\EventsService;
 use App\Core\Services\FeatureAccess;
+use App\Core\Shared\CourtNames;
 use App\Core\Shared\Dates;
 use App\Core\Shared\Enums;
 use App\Core\Shared\Matters;
@@ -136,7 +137,13 @@ class MattersService
         $roles = StakeholderRole::query()->where(static fn ($q) => $q->whereNull('tenantId')->orWhere('tenantId', $tenantId))
             ->whereRaw('lower("name") = ANY(SELECT lower(x) FROM unnest(?::text[]) AS x)', [Db::arrayParam(array_map(static fn ($party) => (string) ($party['role'] ?? ''), $parties))])
             ->orderBy('id')->get(['id', 'name']);
-        $courtDivision = Matters::formatMatterCourt($found);
+        // Juízo no formato do app ("3º Juizado Especial Cível de Cascavel/PR"), com a competência pela classe.
+        $courtDivision = (string) CourtNames::normalizeMatter([$found['courtDivision'] ?? null, $found['courtBranch'] ?? null, $found['courtForum'] ?? null], [
+            'actionType' => $found['actionType'] ?? null,
+            'cnjNumber' => $input['cnjNumber'],
+            'courtCode' => $court?->code ?? ($found['courtCode'] ?? null),
+            'instance' => $found['instance'] ?? null,
+        ]);
         $actionType = Js::trim((string) ($found['actionType'] ?? ''));
         $subject = Js::trim((string) ($found['subject'] ?? ''));
         $result = [
@@ -429,11 +436,19 @@ class MattersService
         }
     }
 
-    /** Colunas gravadas no processo. Valor monetário ausente na edição não altera a coluna, como `undefined` no Prisma. */
+    /**
+     * Colunas gravadas no processo. Valor monetário ausente na edição não altera a coluna, como `undefined` no Prisma.
+     * O juízo fica num campo só, no formato do app (`CourtNames`), com a competência pela classe processual.
+     */
     private function columns(array $b): array
     {
         $isCase = $b['type'] === 'CASE';
-        $courtDivision = Matters::formatMatterCourt($b);
+        $courtDivision = $isCase ? '' : (string) CourtNames::normalizeMatter([$b['courtDivision'] ?? null, $b['courtBranch'] ?? null, $b['courtForum'] ?? null], [
+            'actionType' => $b['actionType'] ?? null,
+            'cnjNumber' => $b['cnjNumber'] ?? null,
+            'courtCode' => Js::truthy($b['courtId'] ?? null) ? Court::admin()->where('id', $b['courtId'])->value('code') : null,
+            'instance' => $b['instance'] ?? null,
+        ]);
         $columns = [
             'title' => $b['title'],
             'instance' => $isCase ? null : ($b['instance'] ?? 'FIRST'),

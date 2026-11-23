@@ -17,7 +17,7 @@ import { HttpError, toErrorResponse } from '../http/errors';
 import { nullableDate, nullableString, optionalBoolean, optionalObject, optionalString, record } from '../http/schema';
 import { STREAMED, type Dispatch, type EngineRequest } from '../http/types';
 import { collectAlerts } from '../modules/alerts/alerts.service';
-import type { CourtCollectionOptions, CourtLawsuit, CourtSearchOptions } from '../modules/matters/court-data.provider';
+import { withCourtName, type CourtCollectionOptions, type CourtLawsuit, type CourtSearchOptions } from '../modules/matters/court-data.provider';
 import type { PublicationSearchRef } from '../modules/publications/publication.provider';
 import { oabPreview } from '../modules/search-api/oab-preview';
 
@@ -94,26 +94,28 @@ function writer(res: ServerResponse) {
 
 async function provider(method: string, request: EngineRequest): Promise<unknown> {
   const { provider: court } = courtRuntime();
+  // O juízo sai no formato do app (`withCourtName`) em tudo o que volta ao Laravel.
   if (method === 'searchByCnj') {
     const input = providerBody.searchByCnj.parse(request.body);
-    return inContext(input.context, async () => ({
-      result: await court.searchByCnj(input.cnj, input.courtCode, searchHooks(request, input.options) as CourtSearchOptions),
-    }));
+    return inContext(input.context, async () => {
+      const found = await court.searchByCnj(input.cnj, input.courtCode, searchHooks(request, input.options) as CourtSearchOptions);
+      return { result: found ? withCourtName(found) : found };
+    });
   }
   if (method === 'searchByOab') {
     const input = providerBody.searchByOab.parse(request.body);
     if (!input.stream) {
       return inContext(input.context, async () => ({
-        result: await court.searchByOab(input.oabNumber, input.uf, input.courtCode, input.since, searchHooks(request, input.options) as CourtSearchOptions),
+        result: (await court.searchByOab(input.oabNumber, input.uf, input.courtCode, input.since, searchHooks(request, input.options) as CourtSearchOptions)).map(withCourtName),
       }));
     }
     const send = writer(request.res);
-    const onResults = async (lawsuits: CourtLawsuit[]) => send({ event: 'results', lawsuits });
+    const onResults = async (lawsuits: CourtLawsuit[]) => send({ event: 'results', lawsuits: lawsuits.map(withCourtName) });
     try {
       const result = await inContext(input.context, () =>
         court.searchByOab(input.oabNumber, input.uf, input.courtCode, input.since, searchHooks(request, input.options, onResults) as CourtSearchOptions),
       );
-      send({ event: 'result', result });
+      send({ event: 'result', result: result.map(withCourtName) });
     } catch (error) {
       send({ event: 'error', error: toErrorResponse(error).error });
     }
@@ -127,7 +129,7 @@ async function provider(method: string, request: EngineRequest): Promise<unknown
       const options = {
         ...searchHooks(request, input.options),
         onSnapshot: (lawsuit: CourtLawsuit) => {
-          snapshot = lawsuit;
+          snapshot = withCourtName(lawsuit);
         },
       } as CourtCollectionOptions;
       return { result: await court.fetchMovements(input.cnj, input.courtCode, input.since, options), snapshot };

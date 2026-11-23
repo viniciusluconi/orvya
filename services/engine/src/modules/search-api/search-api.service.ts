@@ -1,8 +1,8 @@
 import { PlanLimitsService } from '../tenants/plan-limits.service';
 import { processSearchCatalog, resetModalityAvailability } from './engine/server/process-search/availability';
-import { datajudByNumbers } from './engine/server/cnj/datajud';
+import { DatajudError, datajudByNumbers } from './engine/server/cnj/datajud';
 import { Injectable } from '@nestjs/common';
-import type { SearchApiSource, SearchApiSourceUpdate } from '@orvya/shared';
+import { normalizeCourtName, type SearchApiSource, type SearchApiSourceUpdate } from '@orvya/shared';
 import type { PublicCourt } from '@prisma/client';
 import { AuditService } from '../../core/audit.service';
 import { Ctx } from '../../core/context';
@@ -354,8 +354,14 @@ export class SearchApiService {
           { actionType: '' },
           { subject: null },
           { subject: '' },
-          { courtBranch: null },
-          { courtBranch: '' },
+          // Sem juízo: nenhum dos três campos preenchido (o cadastro grava o juízo em courtDivision).
+          {
+            AND: [
+              { OR: [{ courtDivision: null }, { courtDivision: '' }] },
+              { OR: [{ courtBranch: null }, { courtBranch: '' }] },
+              { OR: [{ courtForum: null }, { courtForum: '' }] },
+            ],
+          },
           { distributedAt: null },
         ],
       },
@@ -366,10 +372,21 @@ export class SearchApiService {
     let enriched = 0;
     for (let offset = 0; offset < rows.length; offset += 100) {
       const batch = rows.slice(offset, offset + 100);
-      const documents = await datajudByNumbers([...new Set(batch.map((row) => row.monitoring.cnjNumber))], {
-        priority: 'LOW',
-        coverOnly: true,
-      });
+      let documents: Awaited<ReturnType<typeof datajudByNumbers>>;
+      try {
+        documents = await datajudByNumbers([...new Set(batch.map((row) => row.monitoring.cnjNumber))], {
+          priority: 'LOW',
+          coverOnly: true,
+        });
+      } catch (error) {
+        if (!(error instanceof DatajudError)) throw error;
+        // Chave recusada é configuração a corrigir no painel: a falha fica registrada com o motivo real.
+        if (error.code === 'FORBIDDEN') throw Errors.upstream(error.message, { code: error.code });
+        // Pausa, limite, circuito aberto ou resposta parcial do DataJud: a rodada para aqui sem falhar o cron.
+        // O que já foi gravado fica; os processos restantes voltam na próxima rodada (a cada 8 h).
+        console.warn(`[datajud] Enriquecimento adiado (${error.code}): ${error.message} ${enriched} processo(s) completado(s) nesta rodada.`);
+        return { enriched, deferred: error.code };
+      }
       for (const row of batch) {
         const instance = byMatter.get(row.matterId)!.instance;
         const degree = instance === 'SECOND' ? 'G2' : instance === 'FIRST' ? 'G1' : null;
@@ -396,12 +413,21 @@ export class SearchApiService {
               where: { id: row.matterId, tenantId: row.tenantId, deletedAt: null, status: 'ACTIVE' },
             });
             if (!matter) return false;
+            // Juízo no formato do app ("3º Juizado Especial Cível de Cascavel/PR"), só para processo ainda sem juízo.
+            const court =
+              !matter.courtDivision && !matter.courtBranch && !matter.courtForum && data.organ
+                ? normalizeCourtName(data.organ.name, {
+                    actionType: matter.actionType || data.classe?.name,
+                    cnjNumber: matter.cnjNumber ?? row.monitoring.cnjNumber,
+                    instance: matter.instance,
+                  })
+                : '';
             const fields = {
               ...(!matter.actionType && data.classe ? { actionType: data.classe.name } : {}),
               ...(!matter.subject && data.subjects.length
                 ? { subject: data.subjects.map((subject) => subject.name).join('; ') }
                 : {}),
-              ...(!matter.courtBranch && data.organ ? { courtBranch: data.organ.name } : {}),
+              ...(court ? { courtDivision: court } : {}),
               ...(!matter.distributedAt && data.filedAt
                 ? { distributedAt: new Date(data.filedAt.slice(0, 10) + 'T00:00:00Z') }
                 : {}),
