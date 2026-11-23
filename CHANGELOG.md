@@ -1,5 +1,21 @@
 # Histórico de versões
 
+## [1.6.7] — 23/11/2026
+
+### Notas da revisão
+
+[App] Ajustes visuais para facilitar a leitura. No tema claro, as abas em repouso passam a ter fundo branco, e o passar do mouse e a aba atual mantêm os tons de Marinho. Os títulos das atividades ficam em destaque nas listas da área de trabalho, da lixeira, do processo e do Kanban. Na agenda, o relógio das pílulas e dos blocos passa a ter 14 px. A SF Pro Text passa a ser a fonte de todo o app, do portal e do Super Admin, e também dos e-mails, dos PDFs gerados, dos DOCX exportados e das planilhas, no lugar da Roboto.
+
+A versão também registra a 1.6.6 no histórico de versões. Não há migrações nem configurações novas. Na publicação, as imagens do web e do engine precisam ser reconstruídas para levar a nova fonte.
+
+### Alterações realizadas
+
+- [App] Abas em repouso com fundo branco no tema claro, mantendo os tons de Marinho ao passar o mouse e na aba atual
+- [App] Títulos das atividades com peso 500 nas listas da área de trabalho, da lixeira, do processo e do Kanban
+- [App] Relógio de 14 px nas pílulas e nos blocos da agenda
+- [App] SF Pro Text no app, no portal, no Super Admin, nos e-mails, nos PDFs, nos DOCX e nas planilhas, servida pelo próprio app em WOFF2 (Regular, Medium e SemiBold, com as itálicas), sem a dependência da Roboto
+- Registro da versão 1.6.6 no CHANGELOG
+
 ## [1.6.6] — 23/11/2026
 
 ### Notas da revisão
