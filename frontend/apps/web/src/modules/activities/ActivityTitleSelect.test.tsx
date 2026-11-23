@@ -112,7 +112,9 @@ it('Enter cadastra uma única vez, espera a API e não submete o formulário da 
   expect(post).toHaveBeenCalledTimes(1);
   expect(changed).not.toHaveBeenCalled();
   expect(input.value).toBe('');
-  expect(screen.getByRole<HTMLInputElement>('combobox', { name: 'Título' }).value).toBe('Analisar contrato');
+  // Enquanto a API cadastra, a lista fecha e o seletor fica desabilitado e ocupado (o foco volta para ele).
+  expect(screen.queryByRole('listbox')).toBeNull();
+  expect(input.getAttribute('aria-busy')).toBe('true');
   expect(input.disabled).toBe(true);
   resolve(saved);
   await waitFor(() => expect(changed).toHaveBeenCalledTimes(1));

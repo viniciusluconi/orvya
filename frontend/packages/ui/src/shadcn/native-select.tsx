@@ -143,6 +143,8 @@ function NativeSelect({ className, size = 'sm', ref, children, leadingIcon, onCr
             onKeyDown={(event) => {
               onKeyDown?.(event);
               if (event.defaultPrevented) return;
+              // Cadastro em andamento: o seletor fica desabilitado e o teclado não reabre a lista (nem cadastra de novo).
+              if (creating) { if (event.key !== 'Tab') event.preventDefault(); return; }
               if (event.key === 'Escape' && open) { event.preventDefault(); event.stopPropagation(); setOpen(false); return; }
               if (event.key === 'Tab') { setOpen(false); return; }
               if (['Enter', ' ', 'F4'].includes(event.key) || (event.altKey && event.key === 'ArrowDown')) {
