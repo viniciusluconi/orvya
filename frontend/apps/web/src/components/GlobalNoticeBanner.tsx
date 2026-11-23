@@ -5,9 +5,16 @@ import type { NoticeInput, PlatformNotice } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { useMe } from '@/lib/auth';
 
-export const NOTICE_BANNER_HEIGHT = 36;
+/**
+ * Altura da faixa: 36 px (uma linha) no computador e 52 px (até duas linhas) no celular, pela variável
+ * `--notice-banner-h` de `styles/global.css`; o cabeçalho e o menu descem a mesma medida.
+ */
+export const NOTICE_BANNER_HEIGHT = 'var(--notice-banner-h)';
 
-/** Uma única linha; textos longos podem ser rolados sem aumentar a altura do cabeçalho. */
+/**
+ * Uma linha no computador, com rolagem lateral para textos longos; no celular, até duas linhas, com reticências e o
+ * texto inteiro na dica.
+ */
 export function NoticeBanner({ notice, onDismiss, dismissing = false, preview = false }: {
   notice: NoticeInput; onDismiss?: () => void; dismissing?: boolean; preview?: boolean;
 }) {
@@ -18,7 +25,7 @@ export function NoticeBanner({ notice, onDismiss, dismissing = false, preview = 
       style={{ height: NOTICE_BANNER_HEIGHT, fontSize: notice.fontSize, color: notice.textColor, backgroundColor: notice.backgroundColor }}
     >
       {notice.icon && <Icon name={notice.icon} size="md" className="shrink-0" aria-hidden />}
-      <span className="min-w-0 overflow-x-auto whitespace-nowrap leading-6" tabIndex={0} title={notice.text}>
+      <span className="min-w-0 overflow-x-auto whitespace-nowrap leading-6 max-md:line-clamp-2 max-md:whitespace-normal max-md:leading-[1.3]" tabIndex={0} title={notice.text}>
         {notice.text || (preview ? 'Seu aviso aparecerá aqui.' : '')}
       </span>
       {notice.hasButton && (preview ? (
@@ -69,7 +76,7 @@ export function useGlobalNotice() {
     onError: error => toast.error(errorMessage(error)),
   });
   return {
-    height: notice ? `${NOTICE_BANNER_HEIGHT}px` : '0px',
+    height: notice ? NOTICE_BANNER_HEIGHT : '0px',
     banner: notice ? <div className="fixed inset-x-0 top-0 z-40 lg:left-(--sidebar-width)"><NoticeBanner notice={notice} dismissing={dismiss.isPending} onDismiss={() => dismiss.mutate(notice.id)} /></div> : null,
   };
 }

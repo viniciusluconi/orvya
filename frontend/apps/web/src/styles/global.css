@@ -1,5 +1,9 @@
 @import '@orvya/tokens/layout.css';
 
+/* Altura do aviso da plataforma no topo do app: uma linha no computador, duas no celular (GlobalNoticeBanner). */
+:root { --notice-banner-h: 36px; }
+@media (max-width: 767px) { :root { --notice-banner-h: 52px; } }
+
 /* Layout, escala de leitura e acessibilidade; cores e raios pertencem ao preset shadcn. */
 @layer base {
   html, body, #root { height: 100%; }

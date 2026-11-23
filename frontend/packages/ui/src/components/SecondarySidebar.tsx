@@ -5,7 +5,8 @@ import { TabContent, useActiveItemInView, type TabItem, type TabLinkRenderer } f
 
 /**
  * Navegação secundária: coluna de seções à esquerda do conteúdo, separada por um divisor vertical.
- * Abaixo de `md` vira uma faixa horizontal rolável acima do conteúdo. Com `renderLink`, os itens são links de rota.
+ * Abaixo de `lg` (1024 px: celular e tablet) vira uma faixa horizontal rolável acima do conteúdo, para a coluna de 255 px
+ * não apertar o conteúdo no tablet. Com `renderLink`, os itens são links de rota.
  * Itens com `group` ganham o rótulo do grupo antes do primeiro deles (só na coluna). Cada item mostra o mesmo conteúdo
  * das abas (`TabContent`: ícone, rótulo, contador e situação), também quando é link (`content`). Na faixa do celular, o
  * item atual fica à vista.
@@ -30,18 +31,18 @@ export function SecondarySidebar<K extends string>({
   const nav = useRef<HTMLElement>(null);
   useActiveItemInView(nav, value);
   return (
-    <div className={cn('flex min-w-0 flex-col gap-3 md:flex-row md:gap-0', className)}>
+    <div className={cn('flex min-w-0 flex-col gap-3 lg:flex-row lg:gap-0', className)}>
       <nav
         ref={nav}
         aria-label={ariaLabel}
-        className="flex min-w-0 shrink-0 gap-0.5 overflow-x-auto bg-sidebar px-2 pt-1 pb-1 text-sidebar-foreground [scrollbar-width:none] md:w-(--size-sidebar-w) md:flex-col md:self-stretch md:overflow-visible md:border-r md:border-sidebar-border md:pb-4 [&::-webkit-scrollbar]:hidden"
+        className="flex min-w-0 shrink-0 gap-0.5 overflow-x-auto bg-sidebar px-2 pt-1 pb-1 text-sidebar-foreground [scrollbar-width:none] lg:w-(--size-sidebar-w) lg:flex-col lg:self-stretch lg:overflow-visible lg:border-r lg:border-sidebar-border lg:pb-4 [&::-webkit-scrollbar]:hidden"
       >
         {items.filter((item) => !item.hidden).map((item, index, visible) => {
           const active = item.key === value;
-          const itemClass = cn(sidebarNavigationItemClass, 'shrink-0 no-underline max-md:w-auto', active && 'font-medium');
+          const itemClass = cn(sidebarNavigationItemClass, 'shrink-0 no-underline max-lg:w-auto', active && 'font-medium');
           const content = <TabContent item={item} sidebar />;
           const group = item.group && item.group !== visible[index - 1]?.group
-            ? <SidebarGroupLabel className="hidden px-3 md:flex">{item.group}</SidebarGroupLabel>
+            ? <SidebarGroupLabel className="hidden px-3 lg:flex">{item.group}</SidebarGroupLabel>
             : null;
           return (
             <Fragment key={item.key}>
@@ -55,7 +56,7 @@ export function SecondarySidebar<K extends string>({
           );
         })}
       </nav>
-      <div className="flex min-w-0 flex-1 flex-col gap-4 md:pl-6">{children}</div>
+      <div className="flex min-w-0 flex-1 flex-col gap-4 lg:pl-6">{children}</div>
     </div>
   );
 }

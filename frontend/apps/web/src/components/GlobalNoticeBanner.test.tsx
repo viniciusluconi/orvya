@@ -12,7 +12,8 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.useRealTimers(); });
 const notice = (id: string, patch = {}): PlatformNotice => ({ ...NOTICE_DEFAULTS, id, text: `Aviso ${id}`, expiresAt: new Date(Date.now() + 86_400_000).toISOString(), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), ...patch });
 function Host() {
   const global = useGlobalNotice();
-  return <div data-testid="host" style={{ paddingTop: global.height }}>{global.banner}</div>;
+  // A medida que o cabeçalho desce (`topOffset` do shell): a variável da faixa ou nada.
+  return <div data-testid="host" data-offset={global.height}>{global.banner}</div>;
 }
 function renderHost(client: QueryClient) {
   return render(<QueryClientProvider client={client}><FeedbackProvider><Host /></FeedbackProvider></QueryClientProvider>);
@@ -39,7 +40,8 @@ it('fecha apenas o aviso atual e apresenta o próximo sem empilhar faixas', asyn
   await screen.findByText(second.text);
   expect(post).toHaveBeenCalledWith('/notices/1/dismiss');
   expect(screen.getAllByRole('region', { name: 'Aviso da plataforma' })).toHaveLength(1);
-  expect(screen.getByTestId('host').style.paddingTop).toBe('36px');
+  // 36 px no computador e 52 px no celular, pela variável de styles/global.css.
+  expect(screen.getByTestId('host').getAttribute('data-offset')).toBe('var(--notice-banner-h)');
   client.clear();
 });
 
@@ -53,7 +55,7 @@ it('remove o banner e seu espaço ao vencer, sem aguardar outra consulta', async
   expect(screen.getByText(item.text)).toBeTruthy();
   await act(async () => { await vi.advanceTimersByTimeAsync(60_001); });
   expect(screen.queryByRole('region', { name: 'Aviso da plataforma' })).toBeNull();
-  expect(screen.getByTestId('host').style.paddingTop).toBe('0px');
+  expect(screen.getByTestId('host').getAttribute('data-offset')).toBe('0px');
   client.clear();
 });
 
