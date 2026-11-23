@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 /**
- * Escala de pesos da identidade visual: 400 no corpo, títulos e subtítulos, 500 em legendas e ações sem fundo e 600 em
- * destaques, todos na SF Pro Text. O mural público segue a tipografia do SEEU nos resumos e títulos.
+ * Escala de pesos da identidade visual (docs/identidade-visual): 400 no corpo, nos títulos, nos botões, nos links e nos
+ * nomes das listas, 500 nas legendas, no item atual da navegação, nos títulos de atividade e nos badges e 600 nos
+ * destaques, números grandes e cabeçalhos de tabela, todos na SF Pro Text. O mural público segue a tipografia do SEEU
+ * nos resumos e títulos.
  */
 const sources: Record<string, string> = {
   ...import.meta.glob<string>(['/src/**/*.{ts,tsx,css}', '!/src/**/*.test.{ts,tsx}'], { query: '?raw', import: 'default', eager: true }),
@@ -16,6 +18,30 @@ const FORBIDDEN = [
   /fontWeight:[^,}]*?(?:\b(?!400\b|500\b|600\b)\d{3}\b|['"](?:bold|bolder|lighter)['"])/g,
 ];
 
+/**
+ * Componentes que viram `[data-slot='button']`, a quem a regra de styles/global.css (fora das camadas do Tailwind) dá
+ * 400: `font-medium` ou `font-semibold` na própria tag não chegam à tela sem o `!`. As colunas ordenáveis
+ * (`data-table-sort`) recebem o 600 do cabeçalho de outra regra global.
+ */
+const BUTTON_TAG = /<(?:Button|ShadButton|ShadcnButton|AppButton|ActionButton|IconButton|CalendarDayButton)\b/g;
+const BUTTON_WEIGHT = /(?<![\w-])font-(?:medium|semibold)(?![\w!-])/;
+
+/** Tag de abertura a partir do `<`, até o `>` que fica fora de chaves e de aspas (as props podem ocupar várias linhas). */
+function openingTag(text: string, start: number) {
+  let depth = 0;
+  let quote = '';
+  for (let i = start + 1; i < text.length; i++) {
+    const char = text[i];
+    if (quote) {
+      if (char === quote && text[i - 1] !== '\\') quote = '';
+    } else if (char === '"' || char === "'" || char === '`') quote = char;
+    else if (char === '{') depth++;
+    else if (char === '}') depth--;
+    else if (char === '>' && depth === 0) return text.slice(start, i + 1);
+  }
+  return text.slice(start);
+}
+
 describe('pesos de fonte', () => {
   it('usa 400, 500 e 600 e reserva o leve e o negrito do SEEU ao CSS das notícias públicas', () => {
     const offenders = Object.entries(sources).flatMap(([file, text]) =>
@@ -26,6 +52,20 @@ describe('pesos de fonte', () => {
       ),
     );
     expect(Object.keys(sources).length).toBeGreaterThan(100);
+    expect(offenders).toEqual([]);
+  });
+
+  it('não declara em botão um peso que a regra global de 400 anularia', () => {
+    const tags: { file: string; line: number; tag: string }[] = [];
+    for (const [file, text] of Object.entries(sources)) {
+      if (!file.endsWith('.tsx')) continue;
+      for (let match = BUTTON_TAG.exec(text); match; match = BUTTON_TAG.exec(text))
+        tags.push({ file, line: text.slice(0, match.index).split('\n').length, tag: openingTag(text, match.index) });
+    }
+    const offenders = tags
+      .filter(({ tag }) => BUTTON_WEIGHT.test(tag) && !tag.includes('data-table-sort'))
+      .map(({ file, line }) => `${file}:${line}`);
+    expect(tags.length).toBeGreaterThan(100);
     expect(offenders).toEqual([]);
   });
 });

@@ -90,7 +90,8 @@ test('cartão do CRM sem espaçamento duplicado e com título alinhado ao conte�
   await page.goto('/app/crm');
   const card = page.locator('main article').first().locator('[data-slot="card"]');
   await expect(card).toBeVisible();
-  await expect(card.locator('[data-card-title]')).toHaveCSS('font-weight', '400');
+  // Título de atividade em 500, como nas listas, apesar do 400 que a regra global dá aos botões.
+  await expect(card.locator('[data-card-title]')).toHaveCSS('font-weight', '500');
   const geometry = await card.evaluate((element) => {
     const bounds = element.getBoundingClientRect();
     const checkbox = element.querySelector('[role="checkbox"]')!.getBoundingClientRect();

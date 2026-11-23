@@ -444,7 +444,8 @@ function SubActivities({ a, onOpen, onToggle }: { a: ActivityDetail; onOpen: (id
       {addMenu && <div className="mb-3 flex justify-end">{addMenu}</div>}
       {a.children.map((c) => (
         <div key={c.id} className="group/row flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border py-2 last:border-b-0 hover:bg-list-hover">
-          <ShadButton variant="ghost" className={cn("block min-w-0 flex-1 overflow-hidden text-left text-ellipsis", c.overdue && c.status === 'OPEN' && "text-destructive hover:text-destructive", c.status !== 'OPEN' && "line-through")} onClick={() => onOpen(c.id)}>
+          {/* Título de atividade em 500, como nas listas; o `!` vence o 400 que a regra global dá aos botões. */}
+          <ShadButton variant="ghost" className={cn("block min-w-0 flex-1 overflow-hidden text-left text-ellipsis font-medium!", c.overdue && c.status === 'OPEN' && "text-destructive hover:text-destructive", c.status !== 'OPEN' && "line-through")} onClick={() => onOpen(c.id)}>
             {c.title}
           </ShadButton>
           <span className={cn(c.overdue && c.status === 'OPEN' ? 'font-normal text-destructive' : 'muted', 'text-sm')}>{whenLabel(c)}</span>
