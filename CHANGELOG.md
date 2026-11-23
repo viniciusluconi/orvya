@@ -1,5 +1,42 @@
 # Histórico de versões
 
+## [1.6.6] — 23/11/2026
+
+### Notas da revisão
+
+[App] O armazenamento passa a ser ilimitado em todos os planos, e nenhum envio é recusado por falta de espaço. A agenda mostra o horário e o título nos blocos, os modais seguem um padrão único e, no celular, os cartões do CRM podem ser arrastados pelo toque.
+
+No Super Admin, a tela Alterar versão ganha a opção "Trazer do GitHub". O Atendimento pelo WhatsApp deixa de enviar a confirmação automática: sem a IA, a conversa vai para "Aguardando a equipe".
+
+Na publicação, a migração unlimited_storage remove a cota dos planos, os limites de espaço e o adicional de armazenamento. Os jobs longos passam para a fila orvya-long, configurada por HORIZON_LONG_PROCESSES (padrão 2). O site externo precisa passar a mostrar o armazenamento como ilimitado.
+
+### Alterações realizadas
+
+- [App] Armazenamento ilimitado em todos os planos e escritórios, no teste grátis e fora dele, sem recusa de envio de documentos, modelos, anexos ou PDF do cálculo por falta de espaço
+- [App] Cartões de plano com "Armazenamento ilimitado" no lugar dos GB
+- Remoção da cota de armazenamento dos planos, do limite personalizado de espaço dos escritórios e do adicional "Armazenamento adicional (GB)", com migração unlimited_storage e o espaço usado ainda contado por escritório
+- Retirada do campo Armazenamento (GB) do formulário de plano e da exceção de espaço nos limites do escritório no Super Admin, com o assistente do Atendimento informando o armazenamento como ilimitado
+- Remoção de storageBytes da API de planos (/plans e /public/site), exigindo que o site externo mostre o armazenamento ilimitado
+- Opção "Trazer do GitHub" em Super Admin › Alterar versão, que integra por merge os commits novos da branch sem enviar nada, recusa alterações sem commit, resolve conflitos pela IA ou desfaz a operação e avisa quando há commits no GitHub fora da versão
+- Fim da confirmação automática "Recebemos a sua mensagem" no Atendimento pelo WhatsApp, com a conversa indo para "Aguardando a equipe" sem o assistente de IA, com o motivo e o aviso na hora
+- Manutenção da conversa com a IA em falhas passageiras, com aviso imediato à equipe, e prévia dos ajustes do atendimento mostrando a resposta ao pedido de falar com a equipe
+- Fila própria orvya-long no Horizon para as rotinas da API de buscas e os processamentos em lote, com supervisor long (HORIZON_LONG_PROCESSES, padrão 2) e prazo de 3.400 s, liberando e-mails, webhooks e crons de minuto
+- Envio de HORIZON_PROCESSES ao contêiner do Horizon, que mantinha a fila principal sempre com 4 workers
+- [App] Horário e título em destaque nas pílulas e blocos da agenda, com o relógio no lugar do ícone do tipo
+- [App] Títulos das atividades com peso 500 nas listas da área de trabalho, da agenda, do processo, do Kanban e da lixeira, e relógio de 14 px nas pílulas e blocos da agenda mensal e semanal
+- [App] Confirmações simples num componente único, com o visual dos modais e estado de carregamento, inclusive na desistência da contratação
+- [App] Rodapé padrão em 47 modais, botão Cancelar com contorno e larguras dos modais numa escala única de 480 a 1080 px
+- [App] Navegação de período única na agenda, no CRM e no financeiro
+- [App] Abas em repouso com fundo branco no tema claro, mantendo as cores do hover e da aba atual
+- [App] Arraste dos cartões do CRM pelo toque no celular, segurando o cartão sem impedir a rolagem, e pelo mouse a partir de 6 px
+- [App] Menu secundário em faixa horizontal no tablet até 1024 px
+- [App] Aviso da plataforma com até duas linhas no celular e minicalendário da área de trabalho depois da lista de atividades
+- [App] Correção do teclado que reabria a lista do seletor durante o cadastro de um título pelo Enter
+- Correção do fundo da gaveta que bloqueava os cliques depois de fechar uma confirmação aberta sobre ela
+- Remoção da cor fixa de um comentário do tema escuro para atender ao lint de cores
+- Atualização dos testes do autocomplete, da recuperação de senha por e-mail, das integrações sem o SMS+, do armazenamento ilimitado, do Atendimento, do pull do GitHub e da fila longa
+- Atualização do CHANGELOG, da identidade visual e da documentação de planos, documentos, Atendimento, Super Admin, operação e site externo
+
 ## [1.6.5] — 22/11/2026
 
 ### Notas da revisão
