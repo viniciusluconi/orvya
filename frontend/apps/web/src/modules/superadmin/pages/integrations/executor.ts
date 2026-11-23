@@ -6,6 +6,7 @@ export const EXECUTOR_TASK_LABEL: Record<string, string> = {
   'git.status': 'leitura do repositório',
   'git.commit': 'commit',
   'git.push': 'envio ao GitHub',
+  'git.pull': 'pull do GitHub',
   'github.test': 'teste do GitHub',
   'anthropic.test': 'teste do Claude Code',
   'codex.login': 'conexão com o ChatGPT',

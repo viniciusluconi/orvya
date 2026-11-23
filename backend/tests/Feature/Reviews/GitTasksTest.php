@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
 use Tests\TestCase;
 
-/** Operações de Git pelo executor (repositório real em pastas temporárias, sem rede): estado, commit e envio. */
+/** Operações de Git pelo executor (repositório real em pastas temporárias, sem rede): estado, commit, envio e pull. */
 class GitTasksTest extends TestCase
 {
     use ReviewRepo;
@@ -116,6 +116,42 @@ class GitTasksTest extends TestCase
         $this->assertSame($this->git($this->clone, ['rev-parse', 'HEAD']), $this->git($this->remote, ['rev-parse', 'main']));
         $this->assertFileExists($this->clone.'/docs/remoto.md');
         $this->assertTrue(AuditLog::admin()->where('action', 'git.push')->where('entityId', $push->id)->exists());
+    }
+
+    public function test_pull_traz_os_commits_do_github_sem_enviar_nada(): void
+    {
+        $sa = $this->createSuperAdmin();
+        $other = $this->remote.'-other';
+        $this->tempDirs[] = $other;
+        Process::run(['git', 'clone', '-q', $this->remote, $other])->throw();
+        File::put($other.'/docs/remoto.md', "# Remoto\n");
+        $this->git($other, ['add', '-A']);
+        $this->git($other, ['-c', 'user.name=Outra', '-c', 'user.email=outra@orvya.local', 'commit', '-q', '-m', 'Remoto']);
+        $this->git($other, ['push', '-q', 'origin', 'main']);
+        $remoteHead = $this->git($this->remote, ['rev-parse', 'main']);
+
+        // Com alterações sem commit na instalação, o pull é recusado e nada muda.
+        File::put($this->clone.'/docs/local.md', "# Local\n");
+        $blocked = $this->runTask($sa, ['kind' => 'git.pull']);
+        $this->assertSame('FAILED', $blocked->status);
+        $this->assertStringContainsString('sem commit', (string) $blocked->error);
+        $this->assertFileDoesNotExist($this->clone.'/docs/remoto.md');
+        File::delete($this->clone.'/docs/local.md');
+
+        $pull = $this->runTask($sa, ['kind' => 'git.pull']);
+        $this->assertSame('DONE', $pull->status, (string) $pull->error);
+        $this->assertSame(1, $pull->result['merged']);
+        $this->assertStringContainsString('Nada foi enviado', $pull->result['message']);
+        $this->assertFileExists($this->clone.'/docs/remoto.md');
+        $this->assertSame($remoteHead, $this->git($this->clone, ['rev-parse', 'HEAD']), 'Sem commits locais, o pull avança direto.');
+        $this->assertSame($remoteHead, $this->git($this->remote, ['rev-parse', 'main']), 'O pull não envia nada ao remoto.');
+        $this->assertSame(0, app(SettingsService::class)->get(GitHubService::STATUS)['behind']);
+        $this->assertTrue(AuditLog::admin()->where('action', 'git.pull')->where('entityId', $pull->id)->exists());
+
+        $again = $this->runTask($sa, ['kind' => 'git.pull']);
+        $this->assertSame('DONE', $again->status, (string) $again->error);
+        $this->assertSame(0, $again->result['merged']);
+        $this->assertStringContainsString('em dia', $again->result['message']);
     }
 
     public function test_escrita_espera_a_revisao_e_o_token_nunca_aparece(): void

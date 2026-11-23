@@ -63,7 +63,7 @@ describe('sistema no Painel', () => {
   });
 });
 
-describe('commit e envio ao GitHub', () => {
+describe('commit, envio e pull do GitHub', () => {
   const config = (extra: Partial<GitHubConfig> = {}): GitHubConfig => ({
     enabled: true, configured: true, tokenMasked: '••••abcd', tokenSource: 'db', lastTest: null,
     repository: { checkedAt: new Date().toISOString(), isRepo: true, branch: 'main', remoteUrl: 'https://github.com/x/y', head: 'abc1234 msg', pending: 2, files: ['a.php', 'b.php'], ahead: 0, behind: 0, problem: null, error: null },
@@ -88,5 +88,26 @@ describe('commit e envio ao GitHub', () => {
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Criar commit' }));
     await waitFor(() => expect(post).toHaveBeenCalledWith('/superadmin/integrations/github/tasks', { kind: 'git.commit', message: undefined, useAi: true }));
+  });
+
+  it('"Trazer do GitHub" só aparece com a opção de pull e espera o commit das alterações pendentes', () => {
+    wrap(<GitOperations config={config()} summary />);
+    expect(screen.queryByRole('button', { name: 'Trazer do GitHub' })).toBeNull();
+    cleanup();
+    wrap(<GitOperations config={config()} summary pull />);
+    expect((screen.getByRole('button', { name: 'Trazer do GitHub' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('com o GitHub à frente, traz os commits sem enviar nada', async () => {
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ id: 't2', kind: 'git.pull', status: 'QUEUED', result: null, error: null, createdAt: '', finishedAt: null } as never);
+    vi.spyOn(api, 'get').mockResolvedValue({ id: 't2', kind: 'git.pull', status: 'QUEUED', result: null, error: null, createdAt: '', finishedAt: null } as never);
+    const base = config().repository!;
+    wrap(<GitOperations config={config({ repository: { ...base, pending: 0, files: [], behind: 3 } })} summary pull />);
+    expect(screen.getByText('3 commit(s) do GitHub a integrar')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Trazer do GitHub' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/3 commit\(s\) novo\(s\) no GitHub/)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Trazer do GitHub' }));
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/superadmin/integrations/github/tasks', { kind: 'git.pull' }));
   });
 });

@@ -116,7 +116,8 @@ voltaram sem SSH: agentes no servidor disparados pelo systemd. Ver "Operação" 
   (busca automática, publicações, CRM, workflows e ODSign), a regra é a de `Core\Services\FeatureAccess`: a exceção do
   escritório decide; sem ela, o módulo precisa estar ligado na chave global e no plano — o plano tira o módulo dos
   escritórios dele, mas não liga o que está desligado para todos (a função aparece como "Desligada para todos").
-  Sem cotas de envelopes ou WhatsApp.
+  Sem cotas de envelopes, WhatsApp ou armazenamento: o espaço é ilimitado em todos os planos, sem exceção a conceder
+  nem adicional de armazenamento; a lista de escritórios mostra só o espaço usado ([planos](planos.md)).
 - **Cobranças:** faturas, assinaturas comerciais, inadimplência (só a lista dos escritórios em atraso, com as ações),
   conferência com o provedor (divergências e notificações com falha, com reprocessamento), **Regras** (cobrança
   automática — avisos, suspensão e cancelamento por atraso —, vencimento, multa e juros, conferência automática e a
@@ -190,7 +191,7 @@ voltaram sem SSH: agentes no servidor disparados pelo systemd. Ver "Operação" 
 | `GET /superadmin/support/assistant` | Clientes, `platform.read` |
 | `PUT /superadmin/support/settings`, `PUT /superadmin/support/assistant`, `DELETE /superadmin/support/contacts/{id}` | Clientes, `platform.write` |
 | `GET/PUT/DELETE /superadmin/integrations/whatsapp`, `…/overview`, `…/templates`, `PUT …/enabled`, `POST …/test`, `…/verify-token`, `…/refresh`, `…/webhook`, `…/numbers/{id}/use\|register`, `…/templates…` | Plataforma; alterar exige `platform.write` |
-| `GET/PUT/DELETE /superadmin/integrations/github`, `PUT …/enabled`, `POST …/test`, `POST/GET …/github/tasks` | Operação; commit e envio exigem `platform.ops.write` |
+| `GET/PUT/DELETE /superadmin/integrations/github`, `PUT …/enabled`, `POST …/test`, `POST/GET …/github/tasks` | Operação; commit, envio e pull exigem `platform.ops.write` |
 | `GET /superadmin/system`, `GET …/system/resources`, `GET …/system/releases/status`, `GET …/system/releases/notes/{id}`, `GET …/system/vps` | Operação, `platform.ops.read` |
 | `POST /superadmin/system/actions/{action}`, `DELETE …/system/errors`, `POST …/system/releases`, `POST …/system/releases/{id}/cancel`, `POST …/system/releases/notes`, `POST …/system/vps/hostname`, `POST …/system/vps/dns` | Operação, `platform.ops.write` |
 
@@ -232,6 +233,11 @@ Filtros novos em `GET /superadmin/tenants`: `deleted=only`, `ids` (exportação 
   troca de versão). O estado do repositório é lido automaticamente ao abrir quando está desatualizado; sem o executor
   de revisões (`docker compose --profile review up -d`), com o GitHub desligado ou sem token, os botões ficam
   desligados com o motivo ao lado.
+- **Trazer do GitHub** (tarefa `git.pull` do executor), só na troca de versão: busca o GitHub e integra na pasta da
+  instalação os commits novos da branch atual, por merge (avanço direto quando não há commits locais; conflitos
+  resolvidos pela IA e validados, como no envio; sem solução segura, o merge é desfeito). Nunca envia nada, nunca usa
+  força nem rebase e é recusado com alterações sem commit. Com o GitHub à frente, a gaveta avisa que esses commits
+  ficam fora da versão. Depois do pull, confira dependências e migrations antes de publicar.
 - A seleção de banco (`DatabaseControl::loadSelection`, chamada em `bootstrap/app.php`) e as barreiras de manutenção
   (`DatabaseRuntime`, `DatabaseMaintenance`, `PgConnection`, `JobsService`) continuam: o banco efetivamente selecionado
   vale na inicialização, nos workers e nos testes (o `phpunit.xml` aponta `DATABASE_CONTROL_DIR` para uma pasta de

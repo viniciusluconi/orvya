@@ -71,7 +71,7 @@ final class Schemas
     public static function gitTask(): Schema
     {
         return Z::object([
-            'kind' => Z::enum(['git.status', 'git.commit', 'git.push']),
+            'kind' => Z::enum(['git.status', 'git.commit', 'git.push', 'git.pull']),
             'message' => Z::string()->max(2000)->optional()->nullable(),
             'useAi' => Z::boolean()->optional(),
         ]);

@@ -12,7 +12,8 @@ use RuntimeException;
  * - commit(): com mensagem informada, um commit com tudo o que está pendente; sem mensagem (ou pedindo), a IA agrupa
  *   as alterações por assunto em um ou mais commits;
  * - sync(): busca o GitHub, integra o remoto se estiver à frente (merge, sem reescrever histórico; conflitos resolvidos
- *   arquivo a arquivo pela IA e validados) e envia. Nunca usa push forçado nem rebase; qualquer falha aborta o merge.
+ *   arquivo a arquivo pela IA e validados) e envia. Nunca usa push forçado nem rebase; qualquer falha aborta o merge;
+ * - pull(): a mesma integração do GitHub, sem enviar nada (Super Admin › Alterar versão, antes de publicar).
  * Nada aqui é chamado pelas revisões por IA.
  */
 class GitAssistant
@@ -203,8 +204,41 @@ class GitAssistant
             throw new RuntimeException('Há alterações sem commit. Crie o commit antes de enviar.');
         }
         $branch = $this->git->branch();
-        $identity = ['-c', 'user.name='.$author['name'], '-c', 'user.email='.$author['email']];
         $this->git->fetch();
+        ['merged' => $merged, 'resolved' => $resolved, 'aheadBehind' => $ab] = $this->integrate($author, $branch);
+
+        $pushed = 0;
+        if ($ab['ahead'] > 0 || ! $ab['remote']) {
+            $pushed = $ab['ahead'];
+            $this->git->run(['push', '--quiet', '--no-verify', 'origin', "HEAD:refs/heads/{$branch}"], auth: true, timeout: 180);
+            $this->git->fetch();
+        }
+
+        $parts = [];
+        if ($merged) {
+            $parts[] = "{$merged} commit(s) do GitHub integrado(s)".($resolved ? ' ('.count($resolved).' conflito(s) resolvido(s) pela IA)' : '');
+        }
+        if ($pushed) {
+            $parts[] = "{$pushed} commit(s) enviado(s) para origin/{$branch}";
+        }
+        $message = $parts ? ucfirst(implode('; ', $parts)).'.' : 'Já estava sincronizado com o GitHub.';
+        if ($merged) {
+            $message .= ' Vieram alterações do GitHub: confira dependências e migrations antes de publicar.';
+        }
+
+        return ['merged' => $merged, 'resolved' => $resolved, 'pushed' => $pushed, 'message' => $message];
+    }
+
+    /**
+     * Integra origin/<branch> por merge quando o GitHub está à frente (avanço direto quando possível; conflitos
+     * resolvidos arquivo a arquivo pela IA e validados). Qualquer falha desfaz o merge. Espera o fetch já feito.
+     *
+     * @param  array{name: string, email: string}  $author
+     * @return array{merged: int, resolved: list<array{path: string, summary: string}>, aheadBehind: array{ahead: int, behind: int, remote: bool}}
+     */
+    protected function integrate(array $author, string $branch): array
+    {
+        $identity = ['-c', 'user.name='.$author['name'], '-c', 'user.email='.$author['email']];
         $ab = $this->git->aheadBehind();
         $merged = 0;
         $resolved = [];
@@ -234,26 +268,46 @@ class GitAssistant
             $ab = $this->git->aheadBehind();
         }
 
-        $pushed = 0;
-        if ($ab['ahead'] > 0 || ! $ab['remote']) {
-            $pushed = $ab['ahead'];
-            $this->git->run(['push', '--quiet', '--no-verify', 'origin', "HEAD:refs/heads/{$branch}"], auth: true, timeout: 180);
-            $this->git->fetch();
+        return ['merged' => $merged, 'resolved' => $resolved, 'aheadBehind' => $ab];
+    }
+
+    /**
+     * Traz do GitHub os commits novos da branch atual para a pasta da instalação, sem enviar nada. Exige o repositório
+     * sem alterações pendentes, para o merge nunca misturar o que veio do GitHub com o que ainda não tem commit.
+     *
+     * @param  array{name: string, email: string}  $author
+     * @return array{merged: int, resolved: list<array{path: string, summary: string}>, ahead: int, message: string}
+     */
+    public function pull(array $author): array
+    {
+        if (! $this->git->hasToken()) {
+            throw new RuntimeException('Configure e ligue o token do GitHub em Integrações › GitHub para trazer as alterações.');
+        }
+        if ($problem = $this->git->problem()) {
+            throw new RuntimeException($problem);
+        }
+        if ($this->git->pending()) {
+            throw new RuntimeException('Há alterações sem commit. Crie o commit antes de trazer as alterações do GitHub.');
+        }
+        $branch = $this->git->branch();
+        $this->git->fetch();
+        if (! $this->git->aheadBehind()['remote']) {
+            throw new RuntimeException("A branch {$branch} não existe no GitHub. Use “Enviar ao GitHub” para criá-la.");
+        }
+        ['merged' => $merged, 'resolved' => $resolved, 'aheadBehind' => $ab] = $this->integrate($author, $branch);
+
+        if (! $merged) {
+            $message = "Já está em dia com o GitHub (origin/{$branch}).";
+        } else {
+            $message = "{$merged} commit(s) do GitHub integrado(s) na branch {$branch}"
+                .($resolved ? ' ('.count($resolved).' conflito(s) resolvido(s) pela IA)' : '')
+                .'. Nada foi enviado ao GitHub. Confira dependências e migrations antes de publicar.';
+        }
+        if ($ab['ahead'] > 0) {
+            $message .= " Há {$ab['ahead']} commit(s) local(is) a enviar.";
         }
 
-        $parts = [];
-        if ($merged) {
-            $parts[] = "{$merged} commit(s) do GitHub integrado(s)".($resolved ? ' ('.count($resolved).' conflito(s) resolvido(s) pela IA)' : '');
-        }
-        if ($pushed) {
-            $parts[] = "{$pushed} commit(s) enviado(s) para origin/{$branch}";
-        }
-        $message = $parts ? ucfirst(implode('; ', $parts)).'.' : 'Já estava sincronizado com o GitHub.';
-        if ($merged) {
-            $message .= ' Vieram alterações do GitHub: confira dependências e migrations antes de publicar.';
-        }
-
-        return ['merged' => $merged, 'resolved' => $resolved, 'pushed' => $pushed, 'message' => $message];
+        return ['merged' => $merged, 'resolved' => $resolved, 'ahead' => $ab['ahead'], 'message' => $message];
     }
 
     /** @return array{path: string, summary: string} */

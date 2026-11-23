@@ -27,17 +27,17 @@ use Throwable;
 
 /**
  * Tarefas pedidas por um administrador e executadas pelo executor de revisões, que tem o repositório, o Claude Code e o
- * Codex CLI: estado do repositório, commit e envio ao GitHub (sempre por ação explícita), teste do token do GitHub,
+ * Codex CLI: estado do repositório, commit, envio ao GitHub e pull do GitHub (sempre por ação explícita), teste do token do GitHub,
  * teste do modo Claude Code, conexão e teste da assinatura do ChatGPT pelo Codex CLI e os textos da troca de versão
  * (release.notes, gerados a partir do histórico do repositório). Uma operação de Git por vez (índice único parcial em
  * "AdminTask"); commit e envio esperam a revisão em andamento terminar.
  */
 class AdminTaskService
 {
-    public const KINDS = ['git.status', 'git.commit', 'git.push', 'github.test', 'anthropic.test', 'codex.login', 'codex.test', 'release.notes', 'assistant.reference'];
+    public const KINDS = ['git.status', 'git.commit', 'git.push', 'git.pull', 'github.test', 'anthropic.test', 'codex.login', 'codex.test', 'release.notes', 'assistant.reference'];
 
     /** Tarefas que alteram o repositório. */
-    public const WRITES = ['git.commit', 'git.push'];
+    public const WRITES = ['git.commit', 'git.push', 'git.pull'];
 
     public function __construct(
         protected ExecutorStatus $executor,
@@ -78,7 +78,7 @@ class AdminTaskService
             throw Errors::conflict('CODEX_LOGIN_ACTIVE', 'Já há uma conexão com o ChatGPT em andamento. Conclua no navegador ou cancele antes de começar outra.');
         }
         if (in_array($kind, self::WRITES, true) && ModuleReview::admin()->whereIn('status', ['QUEUED', 'RUNNING'])->exists()) {
-            throw Errors::conflict('REVIEW_ACTIVE', 'Há uma revisão por IA na fila ou em andamento. Aguarde terminar para commitar ou enviar.');
+            throw Errors::conflict('REVIEW_ACTIVE', 'Há uma revisão por IA na fila ou em andamento. Aguarde terminar para commitar, enviar ou trazer do GitHub.');
         }
         if (in_array($kind, ['release.notes', 'assistant.reference'], true) && ! $this->ai->usable()) {
             throw Errors::rule('ANTHROPIC_UNAVAILABLE', 'Configure e ligue a integração com a Anthropic em Integrações para gerar os textos.');
@@ -201,6 +201,7 @@ class AdminTaskService
             'git.status' => $this->refreshStatus($repo) + ['message' => 'Estado do repositório atualizado.'],
             'git.commit' => $this->afterWrite($task, (new GitAssistant($repo, $this->ai))->commit($author, isset($input['message']) ? (string) $input['message'] : null, (bool) ($input['useAi'] ?? false)), $repo),
             'git.push' => $this->afterWrite($task, (new GitAssistant($repo, $this->ai))->sync($author), $repo),
+            'git.pull' => $this->afterWrite($task, (new GitAssistant($repo, $this->ai))->pull($author), $repo),
             'github.test' => $this->testGitHub($repo),
             'anthropic.test' => $this->testClaudeCode(),
             'codex.login' => $this->codexLogin($task),

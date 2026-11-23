@@ -45,7 +45,7 @@ function useReleaseText(onText: (kind: TextKind, text: string) => void) {
 }
 
 /**
- * Alterar versão do aplicativo: código-fonte (commit e envio ao GitHub), nova versão, notas da revisão e alterações
+ * Alterar versão do aplicativo: código-fonte (commit, envio e pull do GitHub), nova versão, notas da revisão e alterações
  * realizadas (com a IA, opcional). Ao confirmar, o agente no servidor reconstrói as imagens e recria todos os contêineres.
  */
 export function ReleaseDrawer({ data, onClose, onRequested }: { data: SystemPanelData; onClose: () => void; onRequested: (r: Release) => void }) {
@@ -99,8 +99,9 @@ export function ReleaseDrawer({ data, onClose, onRequested }: { data: SystemPane
           {/* Falha ao ler o repositório: o estado de erro único, com "Tentar novamente", como nas demais áreas. */}
           {github.isError ? <ErrorCard title="Não foi possível ler a situação do repositório." error={github.error} onRetry={() => void github.refetch()} />
             : !github.data ? <Skeleton height={120} />
-            : <GitOperations config={github.data} title="Código-fonte" summary />}
+            : <GitOperations config={github.data} title="Código-fonte" summary pull />}
           {!!repo?.pending && <p className="m-0 mt-2 text-xs text-warning">Há {repo.pending} alteração(ões) sem commit. Elas entram na versão mesmo assim (o build usa a pasta da instalação), mas ficam fora do histórico do Git.</p>}
+          {!!repo?.behind && <p className="m-0 mt-2 text-xs text-warning">O GitHub tem {repo.behind} commit(s) que não estão na instalação e ficam fora da versão. Use “Trazer do GitHub” para incluí-los antes de publicar.</p>}
         </section>
 
         <div className="grid gap-4 sm:grid-cols-2">

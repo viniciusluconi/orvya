@@ -119,6 +119,7 @@ class AiIntegrationsApiTest extends TestCase
         $status = $support['client']->post('/superadmin/integrations/github/tasks', ['kind' => 'git.status']);
         $this->assertSame(201, $status->status(), $status->getContent());
         $this->assertSame(403, $support['client']->post('/superadmin/integrations/github/tasks', ['kind' => 'git.push'])->status());
+        $this->assertSame(403, $support['client']->post('/superadmin/integrations/github/tasks', ['kind' => 'git.pull'])->status());
         $this->assertSame(403, $support['client']->put('/superadmin/integrations/github', ['token' => 'github_pat_11ABCDEFG0123456789_zzzzzzzzzz0000'])->status());
         // Uma operação de Git por vez.
         $this->assertSame(409, $sa['client']->post('/superadmin/integrations/github/tasks', ['kind' => 'git.commit', 'message' => 'Ajusta textos'])->status());

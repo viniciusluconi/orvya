@@ -8,7 +8,14 @@ import { integrationPath } from '../../paths';
 import { executorTaskText } from '../integrations/executor';
 import type { AdminTask, GitHubConfig } from '../integrations/types';
 
-type GitTaskKind = 'git.status' | 'git.commit' | 'git.push';
+type GitTaskKind = 'git.status' | 'git.commit' | 'git.push' | 'git.pull';
+
+const GIT_TASK_LOADING: Record<GitTaskKind, string> = {
+  'git.status': 'Consultando o repositório…',
+  'git.commit': 'Criando commit…',
+  'git.push': 'Enviando ao GitHub…',
+  'git.pull': 'Trazendo as alterações do GitHub…',
+};
 
 /**
  * Acompanha uma tarefa do executor (estado do repositório, commit ou envio) até o desfecho. `quiet` (leitura automática
@@ -40,7 +47,7 @@ export function useGitTask(onSettled: () => void) {
     mutationFn: (body: { kind: GitTaskKind; message?: string; useAi?: boolean }) => api.post<AdminTask>('/superadmin/integrations/github/tasks', body),
     onMutate: (body) => {
       if (quiet.current) return undefined;
-      const id = toast.loading(body.kind === 'git.status' ? 'Consultando o repositório…' : body.kind === 'git.commit' ? 'Criando commit…' : 'Enviando ao GitHub…');
+      const id = toast.loading(GIT_TASK_LOADING[body.kind]);
       setToastId(id);
       return id;
     },
@@ -54,7 +61,7 @@ export function useGitTask(onSettled: () => void) {
   return { run, busy: start.isPending || !!taskId };
 }
 
-/** Por que commit e envio estão indisponíveis, em uma frase (ou nulo quando podem ser usados). */
+/** Por que commit, envio e pull estão indisponíveis, em uma frase (ou nulo quando podem ser usados). */
 function gitBlocker(c: GitHubConfig): string | null {
   if (!c.executor.available) return 'O executor de revisões não está em execução: suba o serviço reviewer (docker compose --profile review up -d) para ler o repositório, commitar e enviar.';
   if (!c.enabled) return 'A integração com o GitHub está desligada em Integrações › GitHub.';
@@ -64,11 +71,12 @@ function gitBlocker(c: GitHubConfig): string | null {
 
 /**
  * Estado do repositório local, commit e envio ao GitHub, sempre por ação explícita (Revisões por IA › Repositório e a
- * troca de versão). A leitura do estado vale para todos da área Operação; commit e envio (`canOperate`) ficam sempre
+ * troca de versão). `pull` mostra também "Trazer do GitHub" (só na troca de versão: atualiza a pasta da instalação com
+ * os commits novos do GitHub, sem enviar nada). A leitura do estado vale para todos da área Operação; commit e envio (`canOperate`) ficam sempre
  * visíveis para quem tem escrita e, quando algo impede a operação, desligados com o motivo ao lado. Com o estado antigo
  * (ou nunca lido) e o executor no ar, lê de novo uma vez ao abrir.
  */
-export function GitOperations({ config: c, title = 'Repositório', summary = false, canOperate = true, onSettled }: { config: GitHubConfig; title?: string; summary?: boolean; canOperate?: boolean; onSettled?: () => void }) {
+export function GitOperations({ config: c, title = 'Repositório', summary = false, canOperate = true, pull = false, onSettled }: { config: GitHubConfig; title?: string; summary?: boolean; canOperate?: boolean; pull?: boolean; onSettled?: () => void }) {
   const confirm = useConfirm();
   const qc = useQueryClient();
   const [message, setMessage] = useState('');
@@ -129,6 +137,13 @@ export function GitOperations({ config: c, title = 'Repositório', summary = fal
                 if (!repo) return;
                 if (await confirm({ title: 'Enviar ao GitHub?', message: `Envia os commits da branch ${repo.branch ?? 'atual'} para o GitHub. Sem força: se o GitHub tiver commits novos, eles são integrados antes, e qualquer conflito sem solução segura cancela a operação.`, confirmLabel: 'Enviar' })) git.run({ kind: 'git.push' });
               }}>Enviar ao GitHub</Button>
+              {pull && (
+                <Button variant="outline" disabled={git.busy || !!blocker || !!repo?.pending || !c.configured} onClick={async () => {
+                  if (!repo) return;
+                  const behind = repo.behind ? `${repo.behind} commit(s) novo(s) no GitHub, na última consulta` : 'Busca o GitHub e integra os commits novos, se houver';
+                  if (await confirm({ title: 'Trazer as alterações do GitHub?', message: `${behind}, para a branch ${repo.branch ?? 'atual'} da instalação (git pull por merge, sem força). Nada é enviado ao GitHub. Conflitos são resolvidos pela IA; sem solução segura, a operação é cancelada sem alterar nada. A nova versão é construída com o código atualizado.`, confirmLabel: 'Trazer do GitHub' })) git.run({ kind: 'git.pull' });
+                }}>Trazer do GitHub</Button>
+              )}
             </div>
             {blocker
               ? <p className="m-0 text-xs text-warning">{blocker}</p>

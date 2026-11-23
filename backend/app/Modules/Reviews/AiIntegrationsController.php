@@ -132,7 +132,7 @@ class AiIntegrationsController extends Controller
         return $this->svc->testGitHub();
     }
 
-    /** Estado do repositório (leitura) ou commit e envio (escrita: Super Admin com acesso à área Operação). */
+    /** Estado do repositório (leitura) ou commit, envio e pull (escrita: Super Admin com acesso à área Operação). */
     #[RequirePlatform('platform.ops.read')]
     public function createTask()
     {
@@ -141,7 +141,7 @@ class AiIntegrationsController extends Controller
             $c = Ctx::get();
             $access = ['platformAreas' => $c->platformAreas ?? [], 'isPrimarySuperAdmin' => (bool) $c->isPrimarySuperAdmin];
             if (! Permissions::hasPlatformPermission($c->platformRole, 'platform.ops.write', $access) || ! Permissions::hasPlatformPermission($c->platformRole, 'platform.write', $access)) {
-                throw Errors::forbidden('Commit e envio ao GitHub exigem permissão de escrita na área Operação.');
+                throw Errors::forbidden('Commit, envio e pull do GitHub exigem permissão de escrita na área Operação.');
             }
         }
         $data = array_filter(['message' => $input['message'] ?? null, 'useAi' => $input['useAi'] ?? null], static fn ($v) => $v !== null && $v !== '');
