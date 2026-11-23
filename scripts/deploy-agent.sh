@@ -50,6 +50,14 @@ wait_healthy() {
     return 1
 }
 
+# Para os workers (Horizon) e o agendador da versão em uso antes de recriar os contêineres. Sem isso, os jobs seguem
+# rodando enquanto o PostgreSQL é recriado (falha de DNS "postgres") e enquanto o setup aplica migrations e o rls.sql
+# (ALTER TABLE em todas as tabelas, com deadlock contra as transações dos jobs). O Horizon termina os jobs em
+# andamento dentro do stop_grace_period; o "up -d" seguinte os sobe de novo só depois do setup concluído.
+stop_workers() {
+    run docker compose stop horizon scheduler || true
+}
+
 deploy() { # deploy <versão>
     local version="$1" sha
     step "Versão $PREV -> $version"
@@ -62,6 +70,9 @@ deploy() { # deploy <versão>
 
     step "Construindo as imagens do Orvya $version"
     run docker compose build --pull || return 1
+
+    step "Parando a fila e o agendador da versão $PREV"
+    stop_workers
 
     step "Recriando todos os contêineres com a versão $version (migrations no serviço setup)"
     run docker compose up -d --remove-orphans || return 1
@@ -78,6 +89,7 @@ rollback() {
     step "Falhou — voltando para $PREV"
     set_env APP_VERSION "$PREV"
     [[ -n "$PREV_SHA" ]] && set_env GIT_SHA "$PREV_SHA"
+    stop_workers
     run docker compose up -d --remove-orphans || true
     wait_healthy || true
 }

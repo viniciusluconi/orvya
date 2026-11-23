@@ -16,13 +16,21 @@ ensure_env() {
   echo 'Arquivo .env criado com segredos locais.'
 }
 
+# Subida da instalação inteira: para a fila e o agendador antes de recriar os contêineres, para que nenhum job rode
+# enquanto o PostgreSQL é recriado ou o setup aplica migrations e o rls.sql (mesma regra de scripts/deploy-agent.sh).
+# Com serviços nomeados, sobe só eles, sem parar nada.
+stop_workers() {
+  [ $# -eq 0 ] || return 0
+  docker compose stop horizon scheduler >/dev/null 2>&1 || true
+}
+
 command="${1:-help}"
 [ $# -gt 0 ] && shift
 case "$command" in
   env) ensure_env ;;
-  up) ensure_env; docker compose up -d --build "$@" ;;
+  up) ensure_env; docker compose build "$@"; stop_workers "$@"; docker compose up -d "$@" ;;
   down) docker compose down "$@" ;;
-  rebuild) ensure_env; docker compose build --no-cache "$@"; docker compose up -d "$@" ;;
+  rebuild) ensure_env; docker compose build --no-cache "$@"; stop_workers "$@"; docker compose up -d "$@" ;;
   logs) docker compose logs -f --tail=200 "$@" ;;
   status) docker compose ps ;;
   shell) docker compose exec app bash ;;
