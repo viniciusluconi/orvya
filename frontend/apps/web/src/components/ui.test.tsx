@@ -234,8 +234,9 @@ describe('autocomplete assíncrono', () => {
     fireEvent.change(input, { target: { value: 'M' } });
     await act(async () => { resolve([{ id: '1', label: 'Maria antiga' }]); });
     expect(screen.queryByRole('option', { name: 'Maria antiga' })).toBeNull();
-    expect(screen.getByRole('option')).toHaveProperty('ariaDisabled', 'true');
-    expect(screen.getByText('Digite para pesquisar')).toBeTruthy();
+    // Abaixo do mínimo a lista não tem opções: só o aviso, anunciado como status, para continuar digitando.
+    expect(screen.queryByRole('option')).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe('Digite para pesquisar');
   });
 
   it('mantém a busca em andamento quando o pai recria o callback e permite selecionar com teclado', async () => {
@@ -251,9 +252,12 @@ describe('autocomplete assíncrono', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(200); });
     expect(load).toHaveBeenCalledTimes(1);
     const option = screen.getByRole('option');
-    expect(input.getAttribute('aria-activedescendant')).toBe(option.id);
-    expect(document.getElementById(input.getAttribute('aria-controls')!)?.getAttribute('role')).toBe('listbox');
-    fireEvent.keyDown(input, { key: 'Enter' });
+    // Com a lista aberta, a pesquisa é o campo sobre o gatilho (o gatilho sai da árvore acessível) e recebe o teclado.
+    const editor = screen.getByRole('combobox', { name: 'Cliente' });
+    expect(editor).not.toBe(input);
+    expect(editor.getAttribute('aria-activedescendant')).toBe(option.id);
+    expect(document.getElementById(editor.getAttribute('aria-controls')!)?.getAttribute('role')).toBe('listbox');
+    fireEvent.keyDown(editor, { key: 'Enter' });
     expect(change).toHaveBeenCalledWith({ id: '1', label: 'Ana' });
   });
 

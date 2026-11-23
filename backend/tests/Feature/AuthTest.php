@@ -371,12 +371,11 @@ class AuthTest extends TestCase
         $guest = AcessoAgent::guest($this);
         $known = $guest->post('/auth/forgot-password', ['email' => $email])->assertOk();
         $unknown = $guest->post('/auth/forgot-password', ['email' => 'ninguem-'.self::uid().'@teste.local'])->assertOk();
-        // Mesmo formato com ou sem conta: token do pedido, canal e prazos.
+        // Mesmo formato com ou sem conta: token do pedido e prazos (a recuperação é só por e-mail, sem o canal).
         foreach ([$known, $unknown] as $r) {
             $keys = array_keys($r->json());
             sort($keys);
-            $this->assertSame(['channel', 'expiresAt', 'resendAt', 'token'], $keys);
-            $this->assertSame('EMAIL', $r->json('channel'));
+            $this->assertSame(['expiresAt', 'resendAt', 'token'], $keys);
         }
         $mail = $this->ultimoEmail($email, 'password.reset');
         $this->assertStringContainsString('/reset-password/', (string) $mail->payload['html']);
