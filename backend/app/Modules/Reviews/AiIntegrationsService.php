@@ -176,7 +176,6 @@ class AiIntegrationsService
         return [
             'enabled' => $this->openai->enabled(),
             'configured' => $keySource !== null || $this->openai->codexConnected(),
-            // O Codex CLI roda no executor de revisões: só existe com as revisões ligadas (fora da produção).
             'reviewsEnabled' => (bool) config('orvya.reviews_enabled'),
             'api' => [
                 'configured' => $keySource !== null,

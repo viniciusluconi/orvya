@@ -89,7 +89,7 @@ class CodexCliTest extends TestCase
 
     public function test_login_cancelado_para_o_codex_e_falha_explica_o_motivo(): void
     {
-        $bin = $this->binary(self::PROMPT."sleep 30\n");
+        $bin = $this->binary(rtrim(self::PROMPT)." >&2\nsleep 30\n");
         $cli = new CodexCli(binary: $bin);
         $cli->pollInterval = 20_000;
         $shown = false;

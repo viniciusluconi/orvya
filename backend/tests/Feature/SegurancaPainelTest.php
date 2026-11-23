@@ -76,6 +76,9 @@ class SegurancaPainelTest extends TestCase
     public function test_revisoes_e_git_nao_registram_rotas_fora_do_desenvolvimento(): void
     {
         $desligadas = self::rotasDasRevisoes(false);
+        $this->assertContains('POST superadmin/integrations/openai/codex/login', $desligadas);
+        $this->assertContains('DELETE superadmin/integrations/openai/codex/login', $desligadas);
+        $this->assertContains('DELETE superadmin/integrations/openai/codex', $desligadas);
         $this->assertContains('GET superadmin/integrations/anthropic', $desligadas, 'a Anthropic serve ao assistente do Atendimento');
         foreach ($desligadas as $rota) {
             $this->assertStringNotContainsString('reviews', $rota);

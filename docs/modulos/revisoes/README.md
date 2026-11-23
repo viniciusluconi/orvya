@@ -167,7 +167,8 @@ painel" liga as duas conexões, e desligar não apaga nada.
   na hora de rodar; os tokens que o Codex renova voltam cifrados para o painel. Desconectar apaga a conexão do Orvya
   (o executor apaga a cópia na volta seguinte); para revogar na OpenAI, encerre a sessão do Codex no ChatGPT. Teste:
   tarefa `codex.test`, uma resposta curta do GPT-6.2 Sol. Uso do próprio Super Admin: só as revisões; o assistente do
-  Atendimento nunca usa a assinatura. Sem as revisões ligadas (produção), a aba só avisa.
+  Atendimento usa a chave de API. A conexão pode ser gerenciada com as revisões desativadas. O login e o teste
+  exigem que o serviço `reviewer` esteja ativo e informe a versão do Codex CLI.
 - **Chave de API:** chave de projeto (`sk-proj-…`), cifrada e mascarada; recusa chave da Anthropic e de administrador.
   `OPENAI_API_KEY` no servidor tem prioridade. Teste pela Models API (`GET /v1/models/gpt-6.2-sol`), sem consumir
   tokens. Serve às revisões com o ChatGPT e ao assistente do Atendimento (chat e WhatsApp), quando a OpenAI é o
@@ -176,7 +177,7 @@ painel" liga as duas conexões, e desligar não apaga nada.
   (recomendado), GPT-6.2 Astra (mais capaz), GPT-6.1 Terra e GPT-6 Luna, com força baixa, média, alta, muito alta e
   máxima (`low` a `max`; o "sem raciocínio" do Terra e do Luna fica de fora).
 - Rotas: `GET /superadmin/integrations/openai`, `PUT|DELETE …/openai/api-key`, `PUT …/openai/enabled`,
-  `POST …/openai/test` (`connection`: `api` ou `codex`) e, com as revisões ligadas, `POST|DELETE …/openai/codex/login`
+  `POST …/openai/test` (`connection`: `api` ou `codex`), `POST|DELETE …/openai/codex/login`
   e `DELETE …/openai/codex`. Leitura com `platform.ops.read`; o resto, com `platform.ops.write`.
 
 ## GitHub (Integrações › GitHub e Revisões por IA › Repositório)

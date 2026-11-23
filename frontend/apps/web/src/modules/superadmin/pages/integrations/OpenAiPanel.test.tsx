@@ -103,11 +103,11 @@ describe('Integrações › OpenAI', () => {
     await waitFor(() => expect(del).toHaveBeenCalledWith('/superadmin/integrations/openai/api-key'));
   });
 
-  it('avisa que a integração nasce desligada e que a assinatura só existe com as revisões', async () => {
+  it('permite conectar pelo executor mesmo com as revisões desativadas', async () => {
     renderPanel({ ...CONFIG, configured: true, reviewsEnabled: false, api: { ...CONFIG.api, configured: true, keyMasked: '••••wxyz', keySource: 'db' } });
     expect(await screen.findByText('Integração desligada')).toBeTruthy();
-    expect(screen.getByText('Assinatura do ChatGPT só com as revisões por IA')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Conectar com o ChatGPT' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'revisões por IA' })).toBeNull();
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Conectar com o ChatGPT' }).disabled).toBe(false);
   });
 
   it('suporte consulta sem alterar', async () => {

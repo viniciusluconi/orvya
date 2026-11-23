@@ -128,7 +128,7 @@ class CodexCli
             $shown = false;
             $started = time();
             while ($process->running()) {
-                if (! $shown && ($prompt = self::devicePrompt($process->output()))) {
+                if (! $shown && ($prompt = self::devicePrompt($process->output()."\n".$process->errorOutput()))) {
                     $onPrompt($prompt['url'], $prompt['code']);
                     $shown = true;
                 }
@@ -143,7 +143,7 @@ class CodexCli
                 usleep($this->pollInterval);
             }
             $result = $process->wait();
-            if (! $shown && ($prompt = self::devicePrompt($result->output()))) {
+            if (! $shown && ($prompt = self::devicePrompt($result->output()."\n".$result->errorOutput()))) {
                 $onPrompt($prompt['url'], $prompt['code']);
             }
             if ($this->notInstalled($result->exitCode(), $result->output().$result->errorOutput())) {

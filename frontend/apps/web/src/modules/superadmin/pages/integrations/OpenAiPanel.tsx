@@ -129,13 +129,6 @@ function CodexTab({ c }: { c: OpenAiConfig }) {
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
   });
 
-  if (!c.reviewsEnabled) {
-    return (
-      <Banner tone="info" title="Assinatura do ChatGPT só com as revisões por IA">
-        O Codex CLI roda no executor de revisões, uma ferramenta de desenvolvimento desligada em produção (REVIEWS_ENABLED). A chave de API, na outra aba, atende o assistente do Atendimento.
-      </Banner>
-    );
-  }
   const login = c.codex.login;
   const installed = !!c.executor.codexCli;
   const canStart = c.executor.available && installed && !ro;
@@ -228,7 +221,10 @@ function CodexTab({ c }: { c: OpenAiConfig }) {
       </Card>
 
       <p className="m-0 text-xs text-muted-foreground">
-        Uso do próprio Super Admin: a assinatura serve às <Link to={reviewsPath()}>revisões por IA</Link> (o modelo e a força são escolhidos em cada revisão) e nunca atende o <Link to={supportPath()}>assistente do Atendimento</Link>, que fala com outras pessoas e usa a chave de API. Modelos: {c.models.filter((m) => m.codex).map((m) => m.label.replace(/\s*\(.*\)$/, '')).join(', ')} (conferidos em {date(c.modelsCheckedAt)}). A conexão fica cifrada no painel; o executor guarda uma cópia só enquanto ela existir.
+        {c.reviewsEnabled
+          ? <>Use a assinatura nas <Link to={reviewsPath()}>revisões por IA</Link>. Escolha o modelo e a força em cada revisão.</>
+          : 'As revisões por IA estão desativadas neste ambiente.'}
+        {' '}O <Link to={supportPath()}>assistente do Atendimento</Link> usa a chave de API. Modelos: {c.models.filter((m) => m.codex).map((m) => m.label.replace(/\s*\(.*\)$/, '')).join(', ')} (conferidos em {date(c.modelsCheckedAt)}). A conexão fica cifrada no painel; o executor guarda uma cópia só enquanto ela existir.
       </p>
     </div>
   );
