@@ -563,7 +563,7 @@
   --muted: var(--identity-navy-subtle);
   --field: var(--identity-navy-surface);
   --filter-background: transparent;
-  /* Filtros, pesquisas e campos com a mesma borda, como no tema claro (lá, todos em #D2D1D1). */
+  /* Filtros, pesquisas e campos com a mesma borda, como no tema claro (lá, todos no cinza das bordas). */
   --filter-border: var(--input);
   --search-border: var(--input);
   --filter-hover: color-mix(in oklch, var(--muted), var(--foreground) 8%);
