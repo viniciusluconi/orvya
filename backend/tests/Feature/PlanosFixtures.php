@@ -136,7 +136,7 @@ trait PlanosFixtures
 
     protected function planoFixture(string $prefix, string $valor, ?string $promo = null): Plan
     {
-        $plan = Plan::admin()->create(['code' => $prefix.'_'.strtoupper(self::uid()), 'name' => "Plano $prefix", 'maxUsers' => 10, 'monitoredLawsuits' => 0, 'publicationNames' => 0, 'storageBytes' => (string) (1024 ** 3), 'features' => new \stdClass]);
+        $plan = Plan::admin()->create(['code' => $prefix.'_'.strtoupper(self::uid()), 'name' => "Plano $prefix", 'maxUsers' => 10, 'monitoredLawsuits' => 0, 'publicationNames' => 0, 'features' => new \stdClass]);
         PlanPrice::admin()->create(['planId' => $plan->id, 'cycle' => 'MONTHLY', 'value' => $valor, 'promoValue' => $promo]);
 
         return Plan::admin()->with('prices')->findOrFail($plan->id);

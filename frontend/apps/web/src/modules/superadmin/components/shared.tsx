@@ -35,15 +35,12 @@ interface AuditFull extends AuditItem {
   requestId: string | null;
 }
 
-export const LIMIT_KEYS = ['maxUsers', 'storageBytes', 'monitoredLawsuits', 'publicationNames'] as const;
+export const LIMIT_KEYS = ['maxUsers', 'monitoredLawsuits', 'publicationNames'] as const;
 export type LimitKey = (typeof LIMIT_KEYS)[number];
 export type Limits = Record<LimitKey, number>;
 
-export const fmtLimit = (k: string, v: number | string | null | undefined) => {
-  const n = Number(v ?? 0);
-  if (k === 'storageBytes') return `${(n / 1024 ** 3).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} GB`;
-  return n.toLocaleString('pt-BR');
-};
+/** Limites são contagens (o armazenamento é ilimitado em todos os planos e não entra aqui). */
+export const fmtLimit = (v: number | string | null | undefined) => Number(v ?? 0).toLocaleString('pt-BR');
 
 function ActorCell({ a }: { a: AuditItem }) {
   if (!a.actor) return <span className="muted">Sistema</span>;
@@ -240,7 +237,7 @@ export function LimitsModal({
     Object.fromEntries(
       LIMIT_KEYS.map((k) => {
         const c = custom?.[k];
-        const v = c ? (k === 'storageBytes' ? String(Number(c.value) / 1024 ** 3) : String(c.value)) : '';
+        const v = c ? String(c.value) : '';
         return [k, { usePlan: !c, value: v, expiresAt: c?.expiresAt ? String(c.expiresAt).slice(0, 10) : null as string | null }];
       }),
     ) as Record<LimitKey, { usePlan: boolean; value: string; expiresAt: string | null }>;
@@ -255,7 +252,7 @@ export function LimitsModal({
             if (s.usePlan || s.value === '') return [k, null];
             const n = Number(s.value.replace(',', '.'));
             if (!Number.isFinite(n) || n < 0) throw new ApiError(422, 'INVALID_LIMIT', `Informe um valor válido para ${LIMIT_LABEL[k]}.`);
-            return [k, { value: k === 'storageBytes' ? Math.round(n * 1024 ** 3) : Math.round(n), expiresAt: s.expiresAt || null }];
+            return [k, { value: Math.round(n), expiresAt: s.expiresAt || null }];
           }),
         ),
         reason: reason || null,
@@ -288,10 +285,9 @@ export function LimitsModal({
               <MatrixRow key={k}>
                 <MatrixCell>
                   {LIMIT_LABEL[k]}
-                  {k === 'storageBytes' ? ' (GB)' : ''}
                   {planLimits?.[k] !== undefined && (
                     <div className="muted">
-                      Plano: {fmtLimit(k, planLimits[k])}
+                      Plano: {fmtLimit(planLimits[k])}
                     </div>
                   )}
                 </MatrixCell>

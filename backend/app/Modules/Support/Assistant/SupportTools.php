@@ -180,7 +180,6 @@ class SupportTools
             $yearly = $p['prices']['YEARLY'] ?? null;
             $m = $monthly ? (float) ($monthly['promoValue'] ?? $monthly['value']) : null;
             $y = $yearly ? (float) ($yearly['promoValue'] ?? $yearly['value']) : null;
-            $gb = (int) round(((float) $p['storageBytes']) / 1024 ** 3);
 
             return array_filter([
                 'plano' => $p['name'],
@@ -193,7 +192,7 @@ class SupportTools
                     'por_mes' => $money(round(($y ?? 0) / 12, 2)),
                     'economia' => $m && $y && $y < $m * 12 ? round((1 - $y / ($m * 12)) * 100).'% em relação ao mensal' : null,
                 ]) : null,
-                'limites' => ['usuarios' => $p['maxUsers'], 'armazenamento' => $gb.' GB', 'processos_monitorados' => $p['monitoredLawsuits'], 'nomes_em_publicacoes' => $p['publicationNames']],
+                'limites' => ['usuarios' => $p['maxUsers'], 'armazenamento' => 'ilimitado', 'processos_monitorados' => $p['monitoredLawsuits'], 'nomes_em_publicacoes' => $p['publicationNames']],
                 'adicionais' => array_map(static fn ($a) => array_filter(['tipo' => $a['type'], 'incluido' => $a['included'], 'preco_unitario' => $money($a['unitPrice'])]), $p['addons']) ?: null,
                 'teste_gratis_dias' => $p['trialDays'] ?: null,
             ], static fn ($v) => $v !== null && $v !== '' && $v !== []);
@@ -369,7 +368,6 @@ class SupportTools
         $pendingPlan = $sub?->pendingPlanId ? Plan::admin()->where('id', $sub->pendingPlanId)->value('name') : null;
         $date = static fn ($d) => $d ? Carbon::parse($d)->timezone(AssistantUsage::TZ)->format('d/m/Y') : null;
         $use = static fn ($used, $limit) => (int) $used.' de '.(int) $limit;
-        $gb = static fn ($bytes) => number_format(((float) $bytes) / 1024 ** 3, 1, ',', '.').' GB';
         $ctx = SupportActionsService::member($tenant->id, $user->id)[1] ?? null;
         $out = [
             'escritorio' => array_filter([
@@ -388,7 +386,7 @@ class SupportTools
             ]) : ['situacao' => 'sem assinatura'],
             'limites_e_uso' => [
                 'usuarios' => $use($summary['usage']['users'] ?? 0, $summary['limits']['maxUsers'] ?? 0),
-                'armazenamento' => $gb($summary['usage']['storageBytes'] ?? 0).' de '.$gb($summary['limits']['storageBytes'] ?? 0),
+                'armazenamento' => 'ilimitado',
                 'processos_monitorados' => $use($summary['usage']['monitoredLawsuits'] ?? 0, $summary['limits']['monitoredLawsuits'] ?? 0),
                 'nomes_em_publicacoes' => $use($summary['usage']['publicationNames'] ?? 0, $summary['limits']['publicationNames'] ?? 0),
             ],

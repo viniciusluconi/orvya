@@ -14,7 +14,7 @@ vi.mock('@/lib/auth', async (original) => ({
   useRefreshMe: () => vi.fn(),
 }));
 
-const plan = { id: 'p1', code: 'SMART', name: 'Smart', highlightTag: 'Mais popular', audience: 'Para escritórios com equipe.', maxUsers: 3, storageBytes: '1073741824', monitoredLawsuits: 100, publicationNames: 1, features: {}, prices: { MONTHLY: { value: '100.00' }, YEARLY: { value: '1000.00' } } };
+const plan = { id: 'p1', code: 'SMART', name: 'Smart', highlightTag: 'Mais popular', audience: 'Para escritórios com equipe.', maxUsers: 3, monitoredLawsuits: 100, publicationNames: 1, features: {}, prices: { MONTHLY: { value: '100.00' }, YEARLY: { value: '1000.00' } } };
 const subscription = {
   mode: 'SIMULATED',
   tenant: { id: 't1', name: 'Escritório Alfa', document: '52998224725', email: 'alfa@example.test', status: 'TRIAL', trialEndsAt: null, trialDaysLeft: 5, readOnly: false, suspendedReason: null },

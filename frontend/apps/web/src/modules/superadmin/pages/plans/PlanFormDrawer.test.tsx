@@ -15,7 +15,7 @@ afterEach(() => { cleanup(); clients.splice(0).forEach((client) => client.clear(
 
 const created = {
   id: 'plan1', code: 'TESTE', name: 'Plano de teste', description: null, audience: null, highlightTag: null, isPublic: true, isActive: true, trialDays: 10,
-  maxUsers: 1, storageBytes: '1073741824', monitoredLawsuits: 0, publicationNames: 0, sortOrder: 0, everSubscribed: false,
+  maxUsers: 1, monitoredLawsuits: 0, publicationNames: 0, sortOrder: 0, everSubscribed: false,
   features: {}, prices: [{ cycle: 'MONTHLY', value: '199.00', promoValue: null }], addons: [], subscribers: 0,
 };
 

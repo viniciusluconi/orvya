@@ -63,13 +63,21 @@ O módulo de aquisição (visitante com cookie, pixel e saída de eventos) foi r
 
 Decisão do responsável pelo projeto (12/11/2026): todo banco novo (desenvolvimento, testes e instalação de produção) recebe exatamente os planos publicados em `orvya.net/planos` (o site lê `orvya.net/planos.json`), mais o plano **Interno** do primeiro administrador e do seu escritório. O catálogo fica em `GlobalSeeder::PLANS` e só entra num banco sem planos; depois disso pertence ao Super Admin.
 
-| Código | Nome | Usuários | Espaço | Processos monitorados | Nomes de publicação | Mensal | Anual | Público |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| `ESSENCIAL` | Essencial | 1 | 5 GB | 150 | 1 | R$ 119,00 | R$ 1.428,00 | sim |
-| `PROFISSIONAL` | Profissional ("MAIS ESCOLHIDO") | 3 | 10 GB | 400 | 2 | R$ 219,00 | R$ 2.628,00 | sim |
-| `BUSINESS` | Business | 10 | 15 GB | 1.500 | 5 | R$ 419,00 | R$ 5.028,00 | sim |
-| `ENTERPRISE` | Enterprise | 20 | 30 GB | 3.000 | 10 | R$ 1.098,00 | R$ 13.176,00 | sim |
-| `INTERNO` | Interno | 30 | 75 GB | 3.000 | 15 | R$ 1.989,00 | R$ 21.468,00 | não |
+| Código | Nome | Usuários | Processos monitorados | Nomes de publicação | Mensal | Anual | Público |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
+| `ESSENCIAL` | Essencial | 1 | 150 | 1 | R$ 119,00 | R$ 1.428,00 | sim |
+| `PROFISSIONAL` | Profissional ("MAIS ESCOLHIDO") | 3 | 400 | 2 | R$ 219,00 | R$ 2.628,00 | sim |
+| `BUSINESS` | Business | 10 | 1.500 | 5 | R$ 419,00 | R$ 5.028,00 | sim |
+| `ENTERPRISE` | Enterprise | 20 | 3.000 | 10 | R$ 1.098,00 | R$ 13.176,00 | sim |
+| `INTERNO` | Interno | 30 | 3.000 | 15 | R$ 1.989,00 | R$ 21.468,00 | não |
+
+- **Armazenamento ilimitado** (decisão do responsável, 23/11/2026): todos os planos e todos os escritórios, no teste
+  grátis e fora dele, guardam arquivos sem cota de espaço. O plano não tem mais o campo (`Plan.storageBytes` e o
+  `storageGb` do formulário saíram na migration `2026_11_23_100000_unlimited_storage`), o Super Admin não concede
+  exceção de espaço (`storageBytes` saiu de `customLimits`) e o add-on "Armazenamento adicional (GB)"
+  (`EXTRA_STORAGE`) deixou de existir. Os cartões de plano mostram "Armazenamento ilimitado". O espaço usado continua
+  contado por escritório em `Tenant.storageUsedBytes` (`PlanLimitsService::reserveStorage` e `addStorage`, sem
+  limite) e aparece em Super Admin › Contas › Escritórios.
 
 - Os quatro planos do site vêm com o público-alvo, o destaque, os 7 dias de avaliação, os recursos e a promoção da Black November publicados (20% no mensal e 50% no anual, até 30/11/2026 às 23h59 de Brasília, `promoEndsAt` 2026-12-01T03:00Z). Vencida a data, a promoção deixa de valer sozinha; o Super Admin pode limpá-la em Planos. Os planos do site não têm add-ons.
 - Recursos: só o Essencial marca `financial` e `billing`, como no `planos.json`. Aqui `financial` sem marcação conta como não incluído, o que hoje só mostra o aviso de "Módulo exclusivo dos planos pagos" nas abas avançadas do Financeiro durante a avaliação. `signatures` e `whatsapp` (e os campos `maxSignatureSends`, `whatsappEnabled`) ficam fora: foram descontinuados ([descontinuados](descontinuados.md)).

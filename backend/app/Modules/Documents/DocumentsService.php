@@ -207,7 +207,7 @@ class DocumentsService
         $tenantId = Ctx::tenantId();
         $userId = Ctx::userId();
         // Tudo ou nada (§10.7 da revisão funcional): os objetos sobem primeiro e as linhas entram numa transação; se um
-        // arquivo falhar, os objetos já gravados saem do armazenamento e a cota reservada volta inteira.
+        // arquivo falhar, os objetos já gravados saem do armazenamento e o espaço contado volta inteiro.
         $rows = [];
         $keys = [];
         try {

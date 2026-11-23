@@ -24,7 +24,8 @@ use stdClass;
 use Throwable;
 
 /**
- * Limites efetivos do plano (com override do Super Admin em Tenant.customLimits) e consumo.
+ * Limites efetivos do plano (com override do Super Admin em Tenant.customLimits) e consumo. O armazenamento é
+ * ilimitado em todos os planos, no teste e fora dele: o espaço usado só é contado (Tenant.storageUsedBytes).
  *
  * Métodos que no original recebem `tx` usam a transação ambiente: chame-os dentro de `Db::tx`.
  */
@@ -37,7 +38,7 @@ class PlanLimitsService
         return gmdate('Y-m');
     }
 
-    /** @return array{planCode: ?string, planName: ?string, features: mixed, maxUsers: int|float, storageBytes: int|float, monitoredLawsuits: int|float, publicationNames: int|float} */
+    /** @return array{planCode: ?string, planName: ?string, features: mixed, maxUsers: int|float, monitoredLawsuits: int|float, publicationNames: int|float} */
     public function limits(?string $tenantId = null): array
     {
         $tenantId ??= Ctx::tenantId();
@@ -64,7 +65,6 @@ class PlanLimitsService
             'planName' => $plan?->name,
             'features' => $plan?->features ?? new stdClass,
             'maxUsers' => $pick('maxUsers', $plan?->maxUsers ?? 1),
-            'storageBytes' => $pick('storageBytes', $plan?->storageBytes ?? 1024 ** 3),
             'monitoredLawsuits' => (int) max(0, floor($pick('monitoredLawsuits', $plan?->monitoredLawsuits ?? 0))),
             'publicationNames' => $pick('publicationNames', $plan?->publicationNames ?? 0),
         ];
@@ -101,12 +101,11 @@ class PlanLimitsService
         return $out;
     }
 
-    /** @return array{users: int, storageBytes: int|float, monitoredLawsuits: int, suspendedMonitorings: int, publicationNames: int} */
+    /** @return array{users: int, monitoredLawsuits: int, suspendedMonitorings: int, publicationNames: int} */
     public function usage(?string $tenantId = null, ?int $knownLimit = null): array
     {
         $tenantId ??= Ctx::tenantId();
         $users = Membership::admin()->where('tenantId', $tenantId)->where('isCustomerPortal', false)->whereIn('status', ['ACTIVE', 'INVITED'])->count();
-        $tenant = Tenant::admin()->where('id', $tenantId)->first(['storageUsedBytes']);
         $monitors = $this->requestedMonitorCounts([$tenantId]);
         $publicationNames = PublicationSearch::admin()->where('tenantId', $tenantId)->where('isActive', true)->count();
         $limit = $knownLimit ?? $this->limits($tenantId)['monitoredLawsuits'];
@@ -114,7 +113,6 @@ class PlanLimitsService
 
         return [
             'users' => $users,
-            'storageBytes' => Js::number($tenant?->storageUsedBytes ?? 0),
             'monitoredLawsuits' => min($requested, $limit),
             'suspendedMonitorings' => max(0, $requested - $limit),
             'publicationNames' => $publicationNames,
@@ -152,7 +150,6 @@ class PlanLimitsService
                     'limits' => $limits,
                     'usage' => [
                         'users' => (int) ($users[$tenant->id] ?? 0),
-                        'storageBytes' => Js::number($tenant->storageUsedBytes),
                         'monitoredLawsuits' => min($requested, $limits['monitoredLawsuits']),
                         'suspendedMonitorings' => max(0, $requested - $limits['monitoredLawsuits']),
                         'publicationNames' => (int) ($publicationNames[$tenant->id] ?? 0),
@@ -358,23 +355,16 @@ class PlanLimitsService
     }
 
     /**
-     * Reserva antes do envio: o incremento só acontece se couber no limite, na mesma instrução, então N uploads
-     * simultâneos não passam juntos pela conferência. Devolva com `addStorage(-bytes)` se o envio falhar.
+     * Conta o espaço antes do envio, sem limite: o armazenamento é ilimitado em todos os planos. Zero ou valor
+     * negativo não conta aqui (quem encolhe um arquivo devolve a diferença depois de gravar). Devolva com
+     * `addStorage(-bytes)` se o envio falhar.
      */
     public function reserveStorage(int|float $bytes, ?string $tenantId = null): void
     {
-        $tenantId ??= Ctx::tenantId();
         $amount = (int) Money::round((float) $bytes);
-        if ($amount <= 0) {
-            return;
+        if ($amount > 0) {
+            $this->addStorage($amount, $tenantId);
         }
-        $max = $this->limits($tenantId)['storageBytes'];
-        $count = Tenant::admin()->where('id', $tenantId)->where('storageUsedBytes', '<=', (int) $max - $amount)->increment('storageUsedBytes', $amount);
-        if ($count) {
-            return;
-        }
-        $used = $this->usage($tenantId, 0)['storageBytes'];
-        throw Errors::planLimit(details: ['limit' => 'storageBytes', 'used' => $used, 'max' => $max, 'remaining' => max(0, $max - $used)]);
     }
 
     public function addStorage(int|float $bytes, ?string $tenantId = null): void

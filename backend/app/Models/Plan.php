@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Core\Database\Casts\BigIntString;
 use App\Core\Database\Casts\JsonValue;
 use App\Core\Database\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -21,7 +20,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $highlightTag
  * @property int $trialDays
  * @property int $maxUsers
- * @property string $storageBytes
  * @property int $monitoredLawsuits
  * @property int $publicationNames
  * @property mixed $features
@@ -44,7 +42,6 @@ class Plan extends Model
         'sortOrder' => 'integer',
         'trialDays' => 'integer',
         'maxUsers' => 'integer',
-        'storageBytes' => BigIntString::class,
         'monitoredLawsuits' => 'integer',
         'publicationNames' => 'integer',
         'features' => JsonValue::class,

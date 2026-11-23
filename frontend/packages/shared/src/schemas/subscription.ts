@@ -59,10 +59,9 @@ export const INVOICE_PAID = ['CONFIRMED', 'RECEIVED', 'RECEIVED_IN_CASH'] as con
 export const INVOICE_OPEN = ['PENDING', 'AWAITING_RISK_ANALYSIS', 'OVERDUE'] as const;
 export const INVOICE_KIND_LABEL: Record<string, string> = { SUBSCRIPTION: 'Assinatura', PRORATION: 'Pro-rata', MANUAL: 'Avulsa' };
 
-export const ADDON_TYPES = ['EXTRA_USER', 'EXTRA_STORAGE'] as const;
+export const ADDON_TYPES = ['EXTRA_USER'] as const;
 export const ADDON_LABEL: Record<string, string> = {
   EXTRA_USER: 'Usuário adicional',
-  EXTRA_STORAGE: 'Armazenamento adicional (GB)',
 };
 
 const optText = (max: number) => z.string().trim().max(max).optional().nullable().transform((v) => (v ? v : null));

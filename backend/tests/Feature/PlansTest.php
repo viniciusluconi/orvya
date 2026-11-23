@@ -16,7 +16,7 @@ class PlansTest extends TestCase
     private function input(string $code): array
     {
         return [
-            'code' => $code, 'name' => "Plano $code", 'description' => "Destaque 1\nDestaque 2", 'isPublic' => true, 'isActive' => true, 'trialDays' => 10, 'maxUsers' => 3, 'storageGb' => 5,
+            'code' => $code, 'name' => "Plano $code", 'description' => "Destaque 1\nDestaque 2", 'isPublic' => true, 'isActive' => true, 'trialDays' => 10, 'maxUsers' => 3,
             'monitoredLawsuits' => 100, 'publicationNames' => 2, 'features' => ['kanban' => true],
             'prices' => [['cycle' => 'MONTHLY', 'value' => '199.00'], ['cycle' => 'YEARLY', 'value' => '1990.00']],
             'addons' => [['type' => 'EXTRA_USER', 'included' => 0, 'maxQuantity' => 10, 'unitPrice' => '49.90']],
@@ -63,7 +63,8 @@ class PlansTest extends TestCase
         $code = self::codigo('T');
         $c = $sa->post('/superadmin/plans', $this->input($code));
         $c->assertStatus(201);
-        $this->assertSame((string) (5 * 1024 ** 3), $c->json('storageBytes'));
+        // Armazenamento ilimitado em todos os planos: sem cota no plano nem add-on de espaço.
+        $this->assertArrayNotHasKey('storageBytes', $c->json());
         $this->assertSame(0, $c->json('subscribers'));
         $this->assertSame(100, $c->json('monitoredLawsuits'));
         $id = $c->json('id');
@@ -74,6 +75,7 @@ class PlansTest extends TestCase
         $sa->post('/superadmin/plans', array_merge($this->input(self::codigo('X')), ['code' => 'minúsculo']))->assertStatus(422);
         $addon = $this->input('A')['addons'][0];
         $sa->post('/superadmin/plans', array_merge($this->input(self::codigo('D')), ['addons' => [$addon, $addon]]))->assertStatus(422);
+        $sa->post('/superadmin/plans', array_merge($this->input(self::codigo('E')), ['addons' => [['type' => 'EXTRA_STORAGE'] + $addon]]))->assertStatus(422);
         $u = $sa->patch("/superadmin/plans/$id", ['name' => 'Plano Editado', 'highlightTag' => 'Mais escolhido pelos escritórios']);
         $u->assertOk();
         $this->assertSame('Plano Editado', $u->json('name'));
@@ -87,6 +89,7 @@ class PlansTest extends TestCase
         $this->assertSame(0, $sa->get("/superadmin/plans/$dupId")->json('sortOrder'));
         $publico = collect($this->escritorio()['client']->get('/plans')->json())->firstWhere('code', $code);
         $this->assertSame('189.00', $publico['prices']['MONTHLY']['promoValue']);
+        $this->assertArrayNotHasKey('storageBytes', $publico);
         $sa->del("/superadmin/plans/$dupId")->assertStatus(204);
         $sa->del("/superadmin/plans/$id")->assertStatus(204);
     }

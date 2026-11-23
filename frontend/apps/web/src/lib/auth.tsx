@@ -26,8 +26,8 @@ export interface Me {
   memberships: { tenantId: string; tenantName: string; tenantStatus: string }[];
   impersonation: { by: string; mode: 'READ_WRITE' | 'READ_ONLY'; endsAt: string; reason?: string } | null;
   plan: {
-    limits: { planCode: string | null; planName: string | null; features: Record<string, boolean>; maxUsers: number; storageBytes: number; monitoredLawsuits: number; publicationNames: number };
-    usage: { suspendedMonitorings?:number;users: number; storageBytes: number; monitoredLawsuits: number; publicationNames: number };
+    limits: { planCode: string | null; planName: string | null; features: Record<string, boolean>; maxUsers: number; monitoredLawsuits: number; publicationNames: number };
+    usage: { suspendedMonitorings?:number;users: number; monitoredLawsuits: number; publicationNames: number };
   } | null;
   features: Record<string, boolean>;
   /** Versão do app exibida no rodapé (Super Admin › Visão geral). */

@@ -1075,14 +1075,18 @@ class ActivitiesTest extends TestCase
         $c->del("/activities/$id/attachments/{$first['id']}")->assertStatus(404);
     }
 
-    public function test_valida_arquivo_e_limite_do_plano_antes_de_armazenar(): void
+    public function test_valida_arquivo_antes_de_armazenar_e_nao_limita_o_espaco(): void
     {
         ['client' => $c, 'activity' => $activity, 'tenant' => $tenant] = $this->taskWithAttachments();
         $storage = $this->spyStorage();
         $c->post("/activities/{$activity['id']}/attachments")->assertStatus(422);
-        Tenant::admin()->where('id', $tenant->id)->update(['customLimits' => json_encode(['storageBytes' => ['value' => 1]])]);
-        $c->upload("/activities/{$activity['id']}/attachments", 'files', 'excede limite', 'arquivo.txt')->assertStatus(402);
         $this->assertSame([], $storage->keys);
+        // Armazenamento ilimitado: um limite personalizado antigo, de 1 byte, não recusa o envio.
+        Tenant::admin()->where('id', $tenant->id)->update(['customLimits' => json_encode(['storageBytes' => ['value' => 1]])]);
+        $before = $this->storageUsed($tenant->id);
+        $c->upload("/activities/{$activity['id']}/attachments", 'files', 'sem limite de espaço', 'arquivo.txt')->assertStatus(201);
+        $this->assertCount(1, $storage->keys);
+        $this->assertSame(strlen('sem limite de espaço'), $this->storageUsed($tenant->id) - $before);
     }
 
     public function test_reverte_armazenamento_e_quota_quando_uma_parte_do_envio_falha(): void

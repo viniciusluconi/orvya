@@ -40,7 +40,6 @@ export interface PlanAdmin {
   sortOrder: number;
   trialDays: number;
   maxUsers: number;
-  storageBytes: string;
   monitoredLawsuits: number;
   publicationNames: number;
   features: Record<string, boolean>;

@@ -7,8 +7,8 @@ import type { PlanAdmin } from '../../billing/shared';
 import { ErrorCard } from '../../ui';
 
 /**
- * Adicionais de cada plano (usuário e armazenamento extras): quanto vem incluído, o máximo contratável e o preço
- * mensal por unidade. Os valores são do próprio plano e mudam na gaveta dele.
+ * Adicionais de cada plano (usuários extras; o armazenamento é ilimitado em todos): quanto vem incluído, o máximo
+ * contratável e o preço mensal por unidade. Os valores são do próprio plano e mudam na gaveta dele.
  */
 export function AddonsTab({ onOpen }: { onOpen: (id: string) => void }) {
   const q = useQuery({ queryKey: ['sa', 'plans', 'list', {}], queryFn: ({ signal }) => api.get<PlanAdmin[]>('/superadmin/plans', {}, { signal }) });

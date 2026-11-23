@@ -79,6 +79,14 @@ A partir dos artigos da central de ajuda (artigo "Variáveis dos modelos", hoje 
 - **PDF do cálculo salvo em Documentos** com a data no formato brasileiro: descrição "Cálculo - 01/10/2026" e arquivo "Cálculo - 01-10-2026.pdf" (antes 2026-10-01).
 - **Erros do arquivo .docx** e da planilha de contatos mostram o motivo do servidor (campo `file`) no aviso, e não só "Revise os campos indicados".
 
+## Armazenamento ilimitado (23/11/2026)
+
+- Documentos, modelos, anexos e o PDF do cálculo não esbarram mais em cota: o armazenamento é ilimitado em todos os
+  planos, no teste grátis e fora dele ([planos](planos.md)), e nenhum envio responde 402 por falta de espaço.
+- O que este documento chama de cota passou a ser só o contador do espaço usado pelo escritório
+  (`Tenant.storageUsedBytes`): sobe no envio e na cópia e desce na exclusão e na falha, sem corrida
+  (`PlanLimitsService::reserveStorage` e `addStorage`, sem limite).
+
 ## Pendências
 
 Situação conferida em 10/11/2026. Resolvido e retirado desta lista: o cron `searchApi.publications` (`0 */2 * * *`) está registrado em `Modules/SearchApi/SearchApiModule.php` e coberto em `SearchApiGatewayTest` (padrão do cron e entrega dos alertas); `MonitorsService::import` chama `PublicationLink::linkPublicationsToMatters` depois de criar o processo (novo `MonitorsTest::test_importar_vincula_as_publicacoes_ja_recebidas_do_numero_so_no_escritorio`, que falha sem a chamada); o seed de publicações foi portado em `database/seeders/Demo/DemoPublications.php` (o seed `rich` do demo grava 120 publicações, buscas em diários e buscas automáticas). Também retirado: a busca textual com `%` e `_` literais, coberta em `DocumentsTest::test_busca_trata_porcentagem_e_sublinhado_como_texto` (§14 da revisão funcional).

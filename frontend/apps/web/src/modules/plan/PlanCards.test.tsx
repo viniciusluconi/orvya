@@ -6,7 +6,7 @@ import { api } from '@/lib/api';
 import { PlanCards, type PlanCardData } from './PlanCards';
 
 const plan: PlanCardData = {
-  id: 'essential', code: 'ESSENCIAL', name: 'Essencial', maxUsers: 2, storageBytes: '1073741824', monitoredLawsuits: 100, publicationNames: 1, addons: [],
+  id: 'essential', code: 'ESSENCIAL', name: 'Essencial', maxUsers: 2, monitoredLawsuits: 100, publicationNames: 1, addons: [],
   prices: {
     MONTHLY: { value: '119.00', promoValue: '95.20', promoEndsAt: '2027-03-01T03:00:00.000Z' },
     YEARLY: { value: '1428.00', promoValue: '714.00', promoEndsAt: '2027-03-01T03:00:00.000Z' },
@@ -28,6 +28,11 @@ it('exibe o percentual correto ao alternar entre os ciclos', () => {
   expect(screen.getByText('Economize 20%')).toBeTruthy();
   expect(screen.getByText(/23,80 de economia por mês/)).toBeTruthy();
   expect(screen.queryByText('Economize 50%')).toBeNull();
+});
+it('mostra o armazenamento ilimitado, sem cota em GB', () => {
+  render(<PlanCards plans={[plan]} cycle="MONTHLY" />, { wrapper });
+  expect(screen.getByText('Armazenamento ilimitado')).toBeTruthy();
+  expect(screen.queryByText(/GB/)).toBeNull();
 });
 it('encerra a oferta em uma vitrine já aberta e preserva o selo do plano atual', () => {
   vi.setSystemTime(new Date('2027-03-01T02:59:59Z'));

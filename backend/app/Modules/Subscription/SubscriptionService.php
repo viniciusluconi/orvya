@@ -979,7 +979,6 @@ class SubscriptionService
         };
         $checks = [
             ['maxUsers', $usage['users'], $eff('maxUsers', $plan->maxUsers)],
-            ['storageBytes', $usage['storageBytes'], $eff('storageBytes', Js::number((string) $plan->storageBytes))],
             ['publicationNames', $usage['publicationNames'], $eff('publicationNames', $plan->publicationNames)],
             ['monitoredLawsuits', $usage['monitoredLawsuits'] + ($usage['suspendedMonitorings'] ?? 0), $eff('monitoredLawsuits', $plan->monitoredLawsuits)],
         ];

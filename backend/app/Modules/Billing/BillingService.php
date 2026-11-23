@@ -297,7 +297,7 @@ class BillingService
         return $this->expenseOut($e, $this->labels([$e]));
     }
 
-    /** Armazena anexos (mesmo limite de armazenamento dos documentos). @param list<UploadFile> $files @return list<string> */
+    /** Armazena anexos (contam no espaço usado pelo escritório, como os documentos). @param list<UploadFile> $files @return list<string> */
     private function storeAttachments(array $files): array
     {
         if ($files === []) {

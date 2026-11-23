@@ -260,7 +260,6 @@ model Plan {
   highlightTag      String?
   trialDays         Int            @default(10)
   maxUsers          Int
-  storageBytes      BigInt
   monitoredLawsuits Int
   publicationNames  Int
   features          Json

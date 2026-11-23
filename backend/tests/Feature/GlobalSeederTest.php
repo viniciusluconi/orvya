@@ -78,14 +78,16 @@ class GlobalSeederTest extends TestCase
         $plans = Plan::admin()->orderBy('sortOrder')->get()->keyBy('code');
         $this->assertSame(['ESSENCIAL', 'PROFISSIONAL', 'BUSINESS', 'ENTERPRISE', 'INTERNO'], $plans->keys()->all());
         $this->assertSame(10, PlanPrice::admin()->count());
-        $this->assertSame(0, PlanAddon::admin()->where('type', 'WHATSAPP_INTEGRATION')->count());
-        $limits = $plans->map(static fn (Plan $p) => [$p->isPublic, $p->maxUsers, $p->storageBytes, $p->monitoredLawsuits, $p->publicationNames, $p->trialDays])->all();
+        $this->assertSame(0, PlanAddon::admin()->whereIn('type', ['WHATSAPP_INTEGRATION', 'EXTRA_STORAGE'])->count());
+        // Armazenamento ilimitado em todos os planos: o plano não guarda mais cota de espaço.
+        $this->assertArrayNotHasKey('storageBytes', $plans['ESSENCIAL']->getAttributes());
+        $limits = $plans->map(static fn (Plan $p) => [$p->isPublic, $p->maxUsers, $p->monitoredLawsuits, $p->publicationNames, $p->trialDays])->all();
         $this->assertSame([
-            'ESSENCIAL' => [true, 1, '5368709120', 150, 1, 7],
-            'PROFISSIONAL' => [true, 3, '10737418240', 400, 2, 7],
-            'BUSINESS' => [true, 10, '16106127360', 1500, 5, 7],
-            'ENTERPRISE' => [true, 20, '32212254720', 3000, 10, 7],
-            'INTERNO' => [false, 30, '80530636800', 3000, 15, 10],
+            'ESSENCIAL' => [true, 1, 150, 1, 7],
+            'PROFISSIONAL' => [true, 3, 400, 2, 7],
+            'BUSINESS' => [true, 10, 1500, 5, 7],
+            'ENTERPRISE' => [true, 20, 3000, 10, 7],
+            'INTERNO' => [false, 30, 3000, 15, 10],
         ], $limits);
         $this->assertSame('MAIS ESCOLHIDO', $plans['PROFISSIONAL']->highlightTag);
         $this->assertSame(['PROFISSIONAL'], $plans->filter(static fn (Plan $p) => $p->highlightTag !== null)->keys()->all());

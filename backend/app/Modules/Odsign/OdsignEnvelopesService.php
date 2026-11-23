@@ -1113,7 +1113,7 @@ class OdsignEnvelopesService
 
     /**
      * Guarda o documento assinado (ou a trilha completa) nos documentos do Orvya, vinculado ao contato e ao processo do
-     * envelope. O registro entra como os demais documentos: conta no armazenamento do plano e respeita os vínculos.
+     * envelope. O registro entra como os demais documentos: conta no espaço usado pelo escritório e respeita os vínculos.
      *
      * @param  array{kind?: string, description?: ?string}  $input
      */

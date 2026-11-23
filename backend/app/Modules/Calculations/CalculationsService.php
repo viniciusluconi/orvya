@@ -26,12 +26,10 @@ use App\Models\DebtCalculationResult;
 use App\Models\Document;
 use App\Models\Matter;
 use App\Models\MonetaryIndex;
-use App\Models\Tenant;
 use App\Modules\Activities\ActivityUtils;
 use App\Modules\Tenants\PlanLimitsService;
 use Closure;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB as Database;
 use Throwable;
 
 /** Cálculos salvos, simulação e PDF (calculations.service.ts). */
@@ -437,23 +435,14 @@ class CalculationsService
             throw Errors::forbidden('Seu plano não inclui Documentos.', 'FEATURE_DISABLED');
         }
         $size = strlen($file['bytes']);
-        $this->limits->assert('storageBytes', $size);
         $tenantId = Ctx::tenantId();
         $key = $this->storage->key($tenantId, 'documents', $file['name']);
         $this->storage->put($key, $file['bytes'], 'application/pdf');
         try {
-            $storageLimit = $this->limits->limits()['storageBytes'];
             $userId = Ctx::userId();
-            // Documento e armazenamento do escritório são confirmados juntos.
-            $document = Db::adminTx(function () use ($tenantId, $storageLimit, $size, $row, $key, $file, $userId, $id) {
-                $reserve = Tenant::admin()->where('id', $tenantId);
-                if ($storageLimit >= 0) {
-                    $reserve->where('storageUsedBytes', '<=', (int) $storageLimit - $size);
-                }
-                $reserved = $reserve->update(['storageUsedBytes' => Database::raw('"storageUsedBytes" + '.(int) $size)]);
-                if ($reserved === 0) {
-                    throw Errors::planLimit('Espaço de armazenamento insuficiente.');
-                }
+            // Documento e espaço usado pelo escritório são confirmados juntos; o armazenamento não tem limite.
+            $document = Db::adminTx(function () use ($tenantId, $size, $row, $key, $file, $userId, $id) {
+                $this->limits->addStorage($size, $tenantId);
                 $doc = Document::admin()->create([
                     'tenantId' => $tenantId,
                     'kind' => 'FILE',

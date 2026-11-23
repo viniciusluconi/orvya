@@ -88,7 +88,6 @@ test('API Buscas: quantidade de processos monitorados persiste no plano', async 
       code: 'BUSCAS_' + Date.now(),
       name: 'Plano de teste API Buscas',
       maxUsers: 2,
-      storageGb: 1,
       monitoredLawsuits: 2,
       publicationNames: 0,
       isActive: false,

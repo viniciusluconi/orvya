@@ -39,7 +39,6 @@ interface FormValues {
   isActive: boolean;
   trialDays: string;
   maxUsers: string;
-  storageGb: string;
   monitoredLawsuits: string;
   publicationNames: string;
   features: Record<string, boolean>;
@@ -53,7 +52,7 @@ interface FormValues {
 }
 
 const EMPTY: FormValues = {
-  code: '', name: '', description: '', audience: '', highlightTag: '', isPublic: true, isActive: true, trialDays: '10', maxUsers: '1', storageGb: '1',
+  code: '', name: '', description: '', audience: '', highlightTag: '', isPublic: true, isActive: true, trialDays: '10', maxUsers: '1',
   monitoredLawsuits: '0', publicationNames: '0', features: {}, monthly: null, monthlyPromo: null,
   yearly: null, yearlyPromo: null, monthlyPromoUntil: '', yearlyPromoUntil: '', addons: [],
 };
@@ -67,7 +66,7 @@ function fromPlan(p: PlanAdmin): FormValues {
   const y = p.prices.find((x) => x.cycle === 'YEARLY');
   return {
     code: p.code, name: p.name, description: p.description ?? '', audience: p.audience ?? '', highlightTag: p.highlightTag ?? '', isPublic: p.isPublic, isActive: p.isActive,
-    trialDays: String(p.trialDays), maxUsers: String(p.maxUsers), storageGb: String(Number(p.storageBytes) / 1024 ** 3),
+    trialDays: String(p.trialDays), maxUsers: String(p.maxUsers),
     monitoredLawsuits: String(p.monitoredLawsuits), publicationNames: String(p.publicationNames),
     features: { ...(p.features ?? {}) }, monthly: m?.value ?? null, monthlyPromo: m?.promoValue ?? null, yearly: y?.value ?? null,
     yearlyPromo: y?.promoValue ?? null, monthlyPromoUntil: promoDay(m?.promoEndsAt), yearlyPromoUntil: promoDay(y?.promoEndsAt), addons: p.addons.map((a) => ({ type: a.type, included: String(a.included), maxQuantity: String(a.maxQuantity), unitPrice: a.unitPrice })),
@@ -81,7 +80,7 @@ function toPayload(v: FormValues) {
   ].filter((price) => price !== null);
   return {
     code: v.code.trim().toUpperCase() || undefined, name: v.name, description: v.description || null, audience: v.audience || null, highlightTag: v.highlightTag || null,
-    isPublic: v.isPublic, isActive: v.isActive, trialDays: v.trialDays, maxUsers: v.maxUsers, storageGb: String(v.storageGb).replace(',', '.'),
+    isPublic: v.isPublic, isActive: v.isActive, trialDays: v.trialDays, maxUsers: v.maxUsers,
     monitoredLawsuits: v.monitoredLawsuits, publicationNames: v.publicationNames,
     features: v.features, prices, addons: v.addons.map((a) => ({ ...a, unitPrice: a.unitPrice ?? '' })),
   };
@@ -259,9 +258,8 @@ export function PlanFormDrawer({ planId, onClose, onCreated }: { planId: string;
             <div className="row gap-7">
               <Field label="Situação" hint="Vendendo: aparece no site (Planos e preços), no cadastro e na troca de plano pelo escritório."><Select aria-label="Situação do plano" disabled={ro} value={!watch('isActive') ? 'ARCHIVED' : watch('isPublic') ? 'SELLING' : 'INTERNAL'} onChange={e => { form.setValue('isActive', e.target.value !== 'ARCHIVED', { shouldDirty: true }); form.setValue('isPublic', e.target.value === 'SELLING', { shouldDirty: true }); }} options={[{ value: 'SELLING', label: 'Vendendo' }, { value: 'INTERNAL', label: 'Interno' }, { value: 'ARCHIVED', label: 'Arquivado' }]} /></Field>
             </div>
-            <FormRow cols={4}>
+            <FormRow cols={3}>
               {num('maxUsers', 'Usuários', { min: 1 })}
-              {num('storageGb', 'Armazenamento (GB)', { min: 0.1, step: '0.1' })}
               {num('monitoredLawsuits', 'Processos monitorados')}
               {num('publicationNames', 'Nomes de publicação')}
             </FormRow>

@@ -234,7 +234,7 @@ class SignupTest extends TestCase
         $fallback = 'FREE_'.strtoupper(self::uid());
         Database::connection('admin')->beginTransaction();
         try {
-            $plan = Plan::admin()->create(['code' => $fallback, 'name' => 'Gratuito', 'maxUsers' => 1, 'storageBytes' => 1, 'monitoredLawsuits' => 0, 'publicationNames' => 0, 'features' => new \stdClass]);
+            $plan = Plan::admin()->create(['code' => $fallback, 'name' => 'Gratuito', 'maxUsers' => 1, 'monitoredLawsuits' => 0, 'publicationNames' => 0, 'features' => new \stdClass]);
             PlanPrice::admin()->create(['planId' => $plan->id, 'cycle' => 'MONTHLY', 'value' => '0']);
             $settings->set('signup.trialEnabled', false);
             $settings->set('billing.general', ['trialFallbackPlanCode' => $fallback]);

@@ -38,7 +38,7 @@ use Throwable;
 /** Painel, busca, limites, atividades e e-mails da plataforma. */
 class OverviewService
 {
-    private const LIMIT_KEYS = ['maxUsers', 'storageBytes', 'monitoredLawsuits', 'publicationNames'];
+    private const LIMIT_KEYS = ['maxUsers', 'monitoredLawsuits', 'publicationNames'];
 
     private const PAID = ['CONFIRMED', 'RECEIVED', 'RECEIVED_IN_CASH'];
 
@@ -288,7 +288,7 @@ class OverviewService
         $summaries = $this->limits->summaries($tenants);
         $rows = $tenants->map(static function ($t) use ($summaries) {
             ['limits' => $limits, 'usage' => $usage] = $summaries[$t->id];
-            $u = ['maxUsers' => $usage['users'], 'storageBytes' => $usage['storageBytes'], 'monitoredLawsuits' => $usage['monitoredLawsuits'], 'publicationNames' => $usage['publicationNames']];
+            $u = ['maxUsers' => $usage['users'], 'monitoredLawsuits' => $usage['monitoredLawsuits'], 'publicationNames' => $usage['publicationNames']];
             $l = [];
             $pct = [];
             foreach (self::LIMIT_KEYS as $k) {

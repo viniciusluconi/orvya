@@ -6,7 +6,6 @@ use App\Core\Database\Db;
 use App\Core\Errors\Errors;
 use App\Core\Jobs\JobsService;
 use App\Core\Services\AuditService;
-use App\Core\Shared\Money;
 use App\Core\Shared\PlanPricing;
 use App\Core\Support\Js;
 use App\Models\GlobalSetting;
@@ -24,8 +23,6 @@ use Throwable;
 /** Catálogo de planos e add-ons (doc 05 §4.5): alimenta "Escolha o seu plano" e o enforcement de limites. */
 class PlansService
 {
-    private const GB = 1024 ** 3;
-
     public function __construct(
         private AuditService $audit,
         private JobsService $jobs,
@@ -58,7 +55,6 @@ class PlansService
             'sortOrder' => $p->sortOrder,
             'trialDays' => $p->trialDays,
             'maxUsers' => $p->maxUsers,
-            'storageBytes' => (string) $p->storageBytes,
             'monitoredLawsuits' => $p->monitoredLawsuits,
             'publicationNames' => $p->publicationNames,
             'features' => $p->features,
@@ -178,9 +174,6 @@ class PlansService
                 $d[$k] = $input[$k];
             }
         }
-        if (array_key_exists('storageGb', $input)) {
-            $d['storageBytes'] = (string) (int) Money::round($input['storageGb'] * self::GB);
-        }
         if (array_key_exists('features', $input)) {
             $d['features'] = Js::obj($input['features']);
         }
@@ -218,7 +211,6 @@ class PlansService
                 'code' => $input['code'],
                 'name' => $input['name'],
                 'maxUsers' => $input['maxUsers'],
-                'storageBytes' => (string) (int) Money::round($input['storageGb'] * self::GB),
                 'monitoredLawsuits' => $input['monitoredLawsuits'],
                 'publicationNames' => $input['publicationNames'],
                 'features' => Js::obj($input['features']),
@@ -341,7 +333,6 @@ class PlansService
             'isActive' => $p->isActive,
             'trialDays' => $p->trialDays,
             'maxUsers' => $p->maxUsers,
-            'storageGb' => Js::number((string) $p->storageBytes) / self::GB,
             'monitoredLawsuits' => $p->monitoredLawsuits,
             'publicationNames' => $p->publicationNames,
             'features' => is_array($features) ? $features : [],

@@ -74,7 +74,7 @@ class OfficeService
         return $out + ['hasLogo' => Js::truthy($t->logoKey)];
     }
 
-    /** Troca o logotipo; o arquivo anterior sai do armazenamento. Não conta no espaço do plano, como a foto do perfil. @return array{hasLogo: true} */
+    /** Troca o logotipo; o arquivo anterior sai do armazenamento. Não conta no espaço usado pelo escritório, como a foto do perfil. @return array{hasLogo: true} */
     public function setLogo(?UploadFile $file): array
     {
         if (! $file) {
@@ -214,13 +214,13 @@ class OfficeService
 
             return $counts;
         });
-        // Anexos financeiros não guardam tamanho: a cota é devolvida pelo que o bucket informa.
+        // Anexos financeiros não guardam tamanho: o espaço usado é devolvido pelo que o bucket informa.
         $freed = 0;
         foreach ($storageKeys as $key) {
             try {
                 $freed += $this->storage->size($key) ?? 0;
             } catch (Throwable) {
-                // Tamanho indisponível: a cota deste objeto não é devolvida.
+                // Tamanho indisponível: o espaço deste objeto não é devolvido.
             }
         }
         $this->removeObjects($storageKeys);
@@ -237,7 +237,7 @@ class OfficeService
         $this->assertConfirm($confirm);
         $tenantId = Ctx::tenantId();
         $storageKeys = [];
-        // Administrativo: o contador da cota fica em Tenant, que o papel do escritório não altera.
+        // Administrativo: o contador do espaço usado fica em Tenant, que o papel do escritório não altera.
         $counts = Db::adminTx(function () use ($tenantId, &$storageKeys) {
             // Os vínculos abaixo somem por cascata ou junto do dono: sem coletar agora, a chave se perde.
             // Vias assinadas compartilham o arquivo com o arquivo de evidências da assinatura descontinuada: só o expurgo o remove.
@@ -275,7 +275,7 @@ class OfficeService
             $r['contacts'] = $where(Contact::class)->delete();
             $where(Alert::class)->delete();
             OfficeBillingSettings::admin()->where('tenantId', $tenantId)->update(['nextInvoiceNumber' => 1]);
-            // Dos arquivos que contam na cota, só os modelos de documento sobrevivem à limpeza.
+            // Dos arquivos que contam no espaço usado, só os modelos de documento sobrevivem à limpeza.
             $kept = (int) DocumentTemplate::admin()->where('tenantId', $tenantId)->sum('sizeBytes');
             Tenant::admin()->where('id', $tenantId)->update(['storageUsedBytes' => $kept]);
             $this->audit->log(['action' => 'office.maintenance.cleanupAccount', 'entity' => 'Tenant', 'entityId' => $tenantId, 'after' => $r]);

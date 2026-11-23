@@ -4,9 +4,9 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Badge, BulkBar, Button, EmptyState, EntityIcon, FilterButton, FilterChips, Pagination, SearchBox, Table, Toolbar, type Column, type FilterGroup, type MenuItem } from '@orvya/ui';
 import { Building2Icon } from '@orvya/ui/icons';
 import { api } from '@/lib/api';
-import { date, money } from '@/lib/format';
+import { bytes, date, money } from '@/lib/format';
 import { CsvButton, ErrorCard, useSaPerms, type AdminPage } from '../../ui';
-import { fmtLimit, ImpersonateModal } from '../../components/shared';
+import { ImpersonateModal } from '../../components/shared';
 import { TenantStatusBadge, trialActionLabel, trialState, usePlanOptions } from '../../components/tenant';
 import { getTenantActions } from '../../components/tenantActions';
 import { CYCLE_OPTIONS, cycleLabel } from '../../format';
@@ -27,7 +27,7 @@ export interface OfficeRow {
   subscriptionStatus: string | null;
   trialEndsAt: string | null;
   currentPeriodEnd: string | null;
-  usage: { users: number; maxUsers: number; storageUsedBytes: string | number; storageBytes: string | number };
+  usage: { users: number; maxUsers: number; storageUsedBytes: string | number };
   mrr: string;
   deletedAt: string | null;
   purgeScheduledAt: string | null;
@@ -124,7 +124,7 @@ export function OfficesTab({ stats, onCreate }: { stats?: AccountsStats; onCreat
       ) : <span className="text-muted-foreground">—</span>,
     },
     { key: 'users', header: 'Usuários', align: 'right', render: (t) => <span className={t.usage.users >= t.usage.maxUsers ? 'text-destructive' : undefined}>{t.usage.users}/{t.usage.maxUsers}</span> },
-    { key: 'storage', header: 'Armazenamento', sortKey: 'storage', align: 'right', hideBelow: 'lg', render: (t) => <span className="whitespace-nowrap">{fmtLimit('storageBytes', t.usage.storageUsedBytes)} de {fmtLimit('storageBytes', t.usage.storageBytes)}</span> },
+    { key: 'storage', header: 'Armazenamento', sortKey: 'storage', align: 'right', hideBelow: 'lg', render: (t) => <span className="whitespace-nowrap">{bytes(Number(t.usage.storageUsedBytes))}</span> },
     { key: 'mrr', header: 'Receita mensal', sortKey: 'mrr', align: 'right', hideBelow: 'lg', render: (t) => money(t.mrr) },
     { key: 'status', header: 'Situação', sortKey: 'status', render: (t) => <TenantStatusBadge t={t} /> },
     { key: 'nextDate', header: 'Fim do teste', sortKey: 'nextDate', hideBelow: 'xl', render: (t) => <span className="whitespace-nowrap">{date(t.trialEndsAt) || '—'}</span> },

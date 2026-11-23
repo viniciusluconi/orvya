@@ -24,7 +24,6 @@ export interface PlanCardData {
   audience?: string | null;
   highlightTag?: string | null;
   maxUsers: number;
-  storageBytes: string | number;
   monitoredLawsuits: number;
   publicationNames: number;
   features?: Record<string, boolean>;
@@ -36,9 +35,6 @@ export interface PlanCardData {
 }
 
 export type Cycle = 'MONTHLY' | 'YEARLY';
-
-export const gbOf = (b: string | number) => Number(b) / 1024 ** 3;
-const fmtGb = (b: string | number) => `${gbOf(b).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} GB`;
 
 /** Mesma referência de preço, desconto e arredondamento no app e no website. */
 export function priceView(plan: PlanCardData, cycle: Cycle, now?: number) {
@@ -55,7 +51,7 @@ export { promotionDeadline };
 export function limitLines(p: PlanCardData): string[] {
   const lines = [
     `${p.maxUsers} ${p.maxUsers === 1 ? 'usuário' : 'usuários'}`,
-    `${fmtGb(p.storageBytes)} de armazenamento`,
+    'Armazenamento ilimitado',
     `${p.monitoredLawsuits.toLocaleString('pt-BR')} processos monitorados`,
     p.publicationNames
       ? `${p.publicationNames} ${p.publicationNames === 1 ? 'nome' : 'nomes'} para publicações`

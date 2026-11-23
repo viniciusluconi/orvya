@@ -147,7 +147,8 @@ class TenantsTest extends TestCase
         $tenant = $this->criar();
         $service = app(PlanLimitsService::class);
         $l = $service->limits($tenant->id);
-        $this->assertSame(['INTERNO', 'Interno', 30, 80530636800, 3000, 15], [$l['planCode'], $l['planName'], $l['maxUsers'], $l['storageBytes'], $l['monitoredLawsuits'], $l['publicationNames']]);
+        $this->assertSame(['INTERNO', 'Interno', 30, 3000, 15], [$l['planCode'], $l['planName'], $l['maxUsers'], $l['monitoredLawsuits'], $l['publicationNames']]);
+        $this->assertArrayNotHasKey('storageBytes', $l);
         $tenant->update(['customLimits' => [
             'maxUsers' => ['value' => 3],
             'monitoredLawsuits' => ['value' => 4.9, 'expiresAt' => Carbon::now()->addDay()->toIso8601String()],
@@ -163,7 +164,8 @@ class TenantsTest extends TestCase
     {
         ['tenant' => $tenant] = $this->createTenantWithOwner();
         $l = app(PlanLimitsService::class)->limits($tenant->id);
-        $this->assertSame([null, null, 1, 1073741824, 0, 0], [$l['planCode'], $l['planName'], $l['maxUsers'], $l['storageBytes'], $l['monitoredLawsuits'], $l['publicationNames']]);
+        $this->assertSame([null, null, 1, 0, 0], [$l['planCode'], $l['planName'], $l['maxUsers'], $l['monitoredLawsuits'], $l['publicationNames']]);
+        $this->assertArrayNotHasKey('storageBytes', $l);
         $this->assertInstanceOf(\stdClass::class, $l['features']);
     }
 
@@ -172,7 +174,7 @@ class TenantsTest extends TestCase
         ['tenant' => $tenant] = $this->escritorio();
         $service = app(PlanLimitsService::class);
         $usage = $service->usage($tenant->id);
-        $this->assertSame(['users' => 1, 'storageBytes' => 0, 'monitoredLawsuits' => 0, 'suspendedMonitorings' => 0, 'publicationNames' => 0], $usage);
+        $this->assertSame(['users' => 1, 'monitoredLawsuits' => 0, 'suspendedMonitorings' => 0, 'publicationNames' => 0], $usage);
         $this->assertSame(['used' => 1, 'max' => 30, 'remaining' => 28], $service->assert('maxUsers', 1, $tenant->id));
         $tenant->update(['customLimits' => ['maxUsers' => ['value' => 1]]]);
         try {
@@ -185,28 +187,25 @@ class TenantsTest extends TestCase
         }
     }
 
-    public function test_reserva_de_armazenamento_e_limite(): void
+    public function test_armazenamento_ilimitado_so_conta_o_espaco_usado(): void
     {
-        ['tenant' => $tenant] = $this->createTenantWithOwner();
+        // Plano Interno, que tinha 75 GB: o envio abaixo passa de 500 GB e só é contado.
+        $tenant = $this->criar();
+        // Um limite personalizado antigo, gravado antes do armazenamento ilimitado, não limita mais nada.
         $tenant->update(['customLimits' => ['storageBytes' => ['value' => 100]]]);
         $service = app(PlanLimitsService::class);
+        $used = static fn (): int => (int) Tenant::admin()->where('id', $tenant->id)->value('storageUsedBytes');
+        $this->assertArrayNotHasKey('storageBytes', $service->limits($tenant->id));
+        $this->assertArrayNotHasKey('storageBytes', $service->usage($tenant->id));
+        $big = 500 * 1024 ** 3;
         $service->reserveStorage(30, $tenant->id);
-        $service->reserveStorage(30, $tenant->id);
-        $service->reserveStorage(30, $tenant->id);
-        try {
-            $service->reserveStorage(30, $tenant->id);
-            $this->fail('A cota deveria ser recusada.');
-        } catch (AppError $e) {
-            $this->assertSame(402, $e->status);
-            $this->assertSame(['limit' => 'storageBytes', 'used' => 90, 'max' => 100, 'remaining' => 10], $e->details);
-        }
+        $service->reserveStorage($big, $tenant->id);
+        $this->assertSame($big + 30, $used());
         $service->reserveStorage(0, $tenant->id);
         $service->reserveStorage(-10, $tenant->id);
-        $this->assertSame(90, $service->usage($tenant->id, 0)['storageBytes']);
+        $this->assertSame($big + 30, $used());
         $service->addStorage(-40, $tenant->id);
-        $this->assertSame(50, $service->usage($tenant->id, 0)['storageBytes']);
-        $service->reserveStorage(50, $tenant->id);
-        $this->assertSame(100, $service->usage($tenant->id, 0)['storageBytes']);
+        $this->assertSame($big - 10, $used());
     }
 
     public function test_consume_acumula_o_contador_do_mes(): void

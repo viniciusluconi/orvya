@@ -316,13 +316,14 @@ class DocumentsTest extends TestCase
         $this->assertNotContains($id, array_column($b->get('/documents')->json('items'), 'id'));
     }
 
-    public function test_limite_de_armazenamento_do_plano(): void
+    public function test_armazenamento_ilimitado_aceita_o_envio_e_conta_o_espaco(): void
     {
         ['client' => $c, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        // Um limite personalizado antigo, de 10 bytes, não recusa mais nada: o armazenamento é ilimitado.
         $tenant->update(['customLimits' => ['storageBytes' => ['value' => 10]]]);
         $res = $c->upload('/documents', 'files', 'mais de dez bytes aqui', 'grande.txt', ['description' => 'Grande']);
-        $res->assertStatus(402)->assertJsonPath('error.code', 'PLAN_LIMIT_REACHED');
-        $this->assertSame(0, $this->used($tenant->id));
+        $res->assertStatus(201);
+        $this->assertSame(strlen('mais de dez bytes aqui'), $this->used($tenant->id));
     }
 
     public function test_devolve_a_reserva_quando_o_armazenamento_falha(): void

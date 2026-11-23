@@ -15,10 +15,9 @@ export const SUSPEND_REASON_LABEL: Record<string, string> = {
   OTHER: 'Outro',
   TRIAL_EXPIRED: 'Trial expirado',
 };
-export const LIMIT_KEYS = ['maxUsers', 'storageBytes', 'monitoredLawsuits', 'publicationNames'] as const;
+export const LIMIT_KEYS = ['maxUsers', 'monitoredLawsuits', 'publicationNames'] as const;
 export const LIMIT_LABEL: Record<string, string> = {
   maxUsers: 'Usuários',
-  storageBytes: 'Armazenamento',
   monitoredLawsuits: 'Processos monitorados',
   publicationNames: 'Nomes de publicação',
 };
@@ -139,7 +138,7 @@ export const adminRoleSchema = z.object({ role: z.enum(['SUPER_ADMIN', 'SUPPORT'
 
 export const planPriceSchema = z.object({ cycle: z.enum(['MONTHLY', 'YEARLY']), value: money, promoValue: money.optional().nullable(), promoEndsAt: z.iso.datetime({ offset: true }).optional().nullable() });
 export const planAddonSchema = z.object({
-  type: z.enum(['EXTRA_USER', 'EXTRA_STORAGE']),
+  type: z.enum(['EXTRA_USER']),
   included: z.coerce.number().int().min(0),
   maxQuantity: z.coerce.number().int().min(0),
   unitPrice: money,
@@ -154,7 +153,6 @@ export const planInputSchema = z.object({
   isActive: z.boolean().default(true),
   trialDays: z.coerce.number().int().min(0).max(365).default(10),
   maxUsers: z.coerce.number().int().min(1, 'Mínimo 1.'),
-  storageGb: z.coerce.number().min(0.1, 'Mínimo 0,1 GB.'),
   monitoredLawsuits: z.coerce.number().int().min(0),
   publicationNames: z.coerce.number().int().min(0),
   features: z.record(z.string(), z.boolean()).default({}),

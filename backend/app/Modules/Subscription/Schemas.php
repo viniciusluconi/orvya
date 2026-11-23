@@ -43,15 +43,15 @@ final class Schemas
 
     public const INVOICE_KIND_LABEL = ['SUBSCRIPTION' => 'Assinatura', 'PRORATION' => 'Pro-rata', 'MANUAL' => 'Avulsa'];
 
-    public const ADDON_TYPES = ['EXTRA_USER', 'EXTRA_STORAGE'];
+    public const ADDON_TYPES = ['EXTRA_USER'];
 
     public const ADDON_LABEL = [
-        'EXTRA_USER' => 'Usuário adicional', 'EXTRA_STORAGE' => 'Armazenamento adicional (GB)',
+        'EXTRA_USER' => 'Usuário adicional',
     ];
 
     /** Rótulos dos limites do plano (schemas/superadmin.ts). */
     public const LIMIT_LABEL = [
-        'maxUsers' => 'Usuários', 'storageBytes' => 'Armazenamento', 'monitoredLawsuits' => 'Processos monitorados', 'publicationNames' => 'Nomes de publicação',
+        'maxUsers' => 'Usuários', 'monitoredLawsuits' => 'Processos monitorados', 'publicationNames' => 'Nomes de publicação',
     ];
 
     private const BILLING_TYPE_ERROR = 'Selecione PIX, boleto ou cartão de crédito.';

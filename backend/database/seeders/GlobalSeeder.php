@@ -24,8 +24,6 @@ use Illuminate\Support\Carbon;
  */
 class GlobalSeeder extends Seeder
 {
-    private const GB = 1024 ** 3;
-
     /** Fim da Black November 2026 (30/11, 23h59 de Brasília): validade das promoções publicadas na página de planos do site. */
     private const BLACK_NOVEMBER_END = '2026-12-01T03:00:00.000Z';
 
@@ -34,36 +32,37 @@ class GlobalSeeder extends Seeder
     /**
      * Catálogo inicial de todo banco novo (configurável depois pelo Super Admin): os planos publicados no site
      * e o plano Interno, fora do catálogo público, do primeiro escritório (limites, recursos e preços do antigo VIP 3K).
-     * Assinatura digital e WhatsApp foram descontinuados e não entram nos recursos. Preços: [ciclo => [tabela, promoção]].
+     * Assinatura digital e WhatsApp foram descontinuados e não entram nos recursos; o armazenamento é ilimitado em todos.
+     * Preços: [ciclo => [tabela, promoção]].
      */
     private const PLANS = [
         [
             'code' => 'ESSENCIAL', 'name' => 'Essencial', 'audience' => 'Para advogados autônomos e profissionais que estão começando.', 'highlightTag' => null,
-            'isPublic' => true, 'trialDays' => 7, 'maxUsers' => 1, 'storageGb' => 5, 'monitoredLawsuits' => 150, 'publicationNames' => 1,
+            'isPublic' => true, 'trialDays' => 7, 'maxUsers' => 1, 'monitoredLawsuits' => 150, 'publicationNames' => 1,
             'features' => self::FEATURES + ['billing' => true, 'financial' => true],
             'prices' => ['MONTHLY' => ['119.00', '95.20'], 'YEARLY' => ['1428.00', '714.00']], 'addons' => [],
         ],
         [
             'code' => 'PROFISSIONAL', 'name' => 'Profissional', 'audience' => 'Para profissionais e pequenos escritórios que precisam de mais recursos.', 'highlightTag' => 'MAIS ESCOLHIDO',
-            'isPublic' => true, 'trialDays' => 7, 'maxUsers' => 3, 'storageGb' => 10, 'monitoredLawsuits' => 400, 'publicationNames' => 2,
+            'isPublic' => true, 'trialDays' => 7, 'maxUsers' => 3, 'monitoredLawsuits' => 400, 'publicationNames' => 2,
             'features' => self::FEATURES,
             'prices' => ['MONTHLY' => ['219.00', '175.20'], 'YEARLY' => ['2628.00', '1314.00']], 'addons' => [],
         ],
         [
             'code' => 'BUSINESS', 'name' => 'Business', 'audience' => 'Para escritórios em crescimento, com equipes e operações mais complexas.', 'highlightTag' => null,
-            'isPublic' => true, 'trialDays' => 7, 'maxUsers' => 10, 'storageGb' => 15, 'monitoredLawsuits' => 1500, 'publicationNames' => 5,
+            'isPublic' => true, 'trialDays' => 7, 'maxUsers' => 10, 'monitoredLawsuits' => 1500, 'publicationNames' => 5,
             'features' => self::FEATURES,
             'prices' => ['MONTHLY' => ['419.00', '335.20'], 'YEARLY' => ['5028.00', '2514.00']], 'addons' => [],
         ],
         [
             'code' => 'ENTERPRISE', 'name' => 'Enterprise', 'audience' => 'Para grandes escritórios e operações jurídicas de maior porte.', 'highlightTag' => null,
-            'isPublic' => true, 'trialDays' => 7, 'maxUsers' => 20, 'storageGb' => 30, 'monitoredLawsuits' => 3000, 'publicationNames' => 10,
+            'isPublic' => true, 'trialDays' => 7, 'maxUsers' => 20, 'monitoredLawsuits' => 3000, 'publicationNames' => 10,
             'features' => self::FEATURES,
             'prices' => ['MONTHLY' => ['1098.00', '878.40'], 'YEARLY' => ['13176.00', '6588.00']], 'addons' => [],
         ],
         [
             'code' => 'INTERNO', 'name' => 'Interno', 'audience' => null, 'highlightTag' => null,
-            'isPublic' => false, 'trialDays' => 10, 'maxUsers' => 30, 'storageGb' => 75, 'monitoredLawsuits' => 3000, 'publicationNames' => 15,
+            'isPublic' => false, 'trialDays' => 10, 'maxUsers' => 30, 'monitoredLawsuits' => 3000, 'publicationNames' => 15,
             'features' => ['financial' => true, 'kanban' => true, 'workflows' => true, 'publications' => true, 'customerPortal' => true, 'billing' => true],
             'prices' => ['MONTHLY' => ['1989.00', null], 'YEARLY' => ['21468.00', null]],
             'addons' => [['type' => 'EXTRA_USER', 'included' => 0, 'maxQuantity' => 20, 'unitPrice' => '59.00']],
@@ -210,7 +209,7 @@ class GlobalSeeder extends Seeder
             }
             $plan = Plan::upsertOne(['code' => $p['code']], [
                 'name' => $p['name'], 'audience' => $p['audience'], 'highlightTag' => $p['highlightTag'], 'isPublic' => $p['isPublic'], 'sortOrder' => $i,
-                'trialDays' => $p['trialDays'], 'maxUsers' => $p['maxUsers'], 'storageBytes' => $p['storageGb'] * self::GB,
+                'trialDays' => $p['trialDays'], 'maxUsers' => $p['maxUsers'],
                 'monitoredLawsuits' => $p['monitoredLawsuits'], 'publicationNames' => $p['publicationNames'], 'features' => $p['features'],
             ], [], 'admin');
             $prices = [];

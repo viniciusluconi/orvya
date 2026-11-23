@@ -532,10 +532,10 @@ class SubscriptionTest extends TestCase
         $this->assertSame('TRIAL', $this->tenantRow($t)->status);
 
         $l = $this->escritorio();
-        $this->tenantRow($l)->update(['customLimits' => ['maxUsers' => ['value' => 99, 'expiresAt' => Carbon::now()->subDay()->toIso8601ZuluString()], 'storageBytes' => ['value' => 5]]]);
+        $this->tenantRow($l)->update(['customLimits' => ['maxUsers' => ['value' => 99, 'expiresAt' => Carbon::now()->subDay()->toIso8601ZuluString()], 'publicationNames' => ['value' => 5]]]);
         app(SubscriptionService::class)->expireCustomLimits();
         $limits = $this->tenantRow($l)->customLimits;
         $this->assertArrayNotHasKey('maxUsers', $limits);
-        $this->assertArrayHasKey('storageBytes', $limits);
+        $this->assertArrayHasKey('publicationNames', $limits);
     }
 }

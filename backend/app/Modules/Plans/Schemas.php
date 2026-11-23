@@ -32,7 +32,7 @@ final class Schemas
     public static function planAddon(): Schema
     {
         return Z::object([
-            'type' => Z::enum(['EXTRA_USER', 'EXTRA_STORAGE']),
+            'type' => Z::enum(['EXTRA_USER']),
             'included' => Z::coerceNumber()->int()->min(0),
             'maxQuantity' => Z::coerceNumber()->int()->min(0),
             'unitPrice' => Common::money(),
@@ -51,7 +51,6 @@ final class Schemas
             'isActive' => Z::boolean()->default(true),
             'trialDays' => Z::coerceNumber()->int()->min(0)->max(365)->default(10),
             'maxUsers' => Z::coerceNumber()->int()->min(1, 'Mínimo 1.'),
-            'storageGb' => Z::coerceNumber()->min(0.1, 'Mínimo 0,1 GB.'),
             'monitoredLawsuits' => Z::coerceNumber()->int()->min(0),
             'publicationNames' => Z::coerceNumber()->int()->min(0),
             'features' => Z::record(Z::string(), Z::boolean())->default([]),

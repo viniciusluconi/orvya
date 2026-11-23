@@ -20,7 +20,7 @@ class PlanFunctionsTest extends TestCase
     /** @param array<string, bool> $features */
     private function officeOnPlan(array $features): array
     {
-        $plan = Plan::admin()->create(['code' => 'FUNCOES_'.strtoupper(self::uid()), 'name' => 'Plano Funções '.self::uid(), 'maxUsers' => 10, 'monitoredLawsuits' => 0, 'publicationNames' => 0, 'storageBytes' => (string) (1024 ** 3), 'features' => $features ?: new \stdClass]);
+        $plan = Plan::admin()->create(['code' => 'FUNCOES_'.strtoupper(self::uid()), 'name' => 'Plano Funções '.self::uid(), 'maxUsers' => 10, 'monitoredLawsuits' => 0, 'publicationNames' => 0, 'features' => $features ?: new \stdClass]);
         $t = $this->createTenantWithOwner();
         Subscription::admin()->create(['tenantId' => $t['tenant']->id, 'planId' => $plan->id, 'cycle' => 'MONTHLY', 'status' => 'ACTIVE']);
 

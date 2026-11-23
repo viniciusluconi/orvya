@@ -204,7 +204,7 @@ export function OdsignSettings() {
                 onChange={(v) => save.mutate({ autoArchive: v })}
                 label="Guardar automaticamente nos documentos do Orvya o PDF assinado dos envelopes vinculados a um contato ou processo"
               />
-              <p className="m-0 text-xs text-muted-foreground">O documento entra em Documentos, vinculado ao contato e ao processo do envelope, e conta no armazenamento do plano. Cada envelope pode mudar essa escolha.</p>
+              <p className="m-0 text-xs text-muted-foreground">O documento entra em Documentos, vinculado ao contato e ao processo do envelope. Cada envelope pode mudar essa escolha.</p>
               <DescriptionList inline items={[['Última sincronização', c.lastSyncAt ? `${dateTime(c.lastSyncAt)} (${relative(c.lastSyncAt)})` : 'Importando os envelopes da conta…']]} />
               <div className="flex flex-wrap gap-2">
                 <Button variant="outline" icon={<Icon name="refresh" />} loading={sync.isPending} disabled={!c.connected} onClick={() => sync.mutate()}>Sincronizar agora</Button>

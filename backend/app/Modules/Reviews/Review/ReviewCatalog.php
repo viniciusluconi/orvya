@@ -68,13 +68,13 @@ final class ReviewCatalog
         ],
         'documentos' => [
             'name' => 'Documentos e modelos',
-            'scope' => 'arquivos, pastas, modelos DOCX, geração de documentos pelo engine e cota de armazenamento',
+            'scope' => 'arquivos, pastas, modelos DOCX, geração de documentos pelo engine e espaço usado pelo escritório',
             'doc' => 'docs/modulos/documentos.md',
             'paths' => ['backend/app/Modules/Documents', 'services/engine/src/modules/documents', 'frontend/apps/web/src/modules/documents'],
             'terms' => ['DocumentsService', 'TemplatesService', 'DocumentEngine', 'Files::'],
             'guidance' => <<<'TXT'
             - Chaves S3 sob tenants/{id}/...; download e pré-visualização só com acesso ao item; nada por caminho manipulado.
-            - Cota de armazenamento do plano (storageUsedBytes) atualizada em envio, cópia e exclusão, sem corrida.
+            - Armazenamento ilimitado em todos os planos; o espaço usado (storageUsedBytes) é atualizado em envio, cópia e exclusão, sem corrida.
             - Documentos assinados herdados são imutáveis (ver docs/modulos/descontinuados.md); não restaure a assinatura digital.
             TXT,
         ],
