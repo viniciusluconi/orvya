@@ -3,7 +3,7 @@ import { useEditorGuard } from '@/lib/useEditorGuard';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Icon, Button, EmptyState, Field, IconButton, Modal, MultiAutocomplete, TextInput, useConfirm, useToast, type AcOption, COLUMN_WIDTH } from '@orvya/ui';
+import { Icon, Button, EmptyState, Field, IconButton, Modal, MultiAutocomplete, TextInput, useConfirm, useToast, type AcOption, COLUMN_WIDTH, ModalActions } from '@orvya/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { suggest } from '@/lib/lookups';
 
@@ -119,16 +119,7 @@ function TeamModal({ team, onClose }: { team: Team | null; onClose: () => void }
       open
       onClose={requestClose}
       title={team ? 'Editar equipe' : 'Adicionar equipe'}
-      footer={
-        <>
-          <Button variant="outline" onClick={requestClose}>
-            Cancelar
-          </Button>
-          <Button variant="default" loading={save.isPending} type="submit" form="team-form">
-            Salvar
-          </Button>
-        </>
-      }
+      footer={<ModalActions onCancel={requestClose} confirmLabel="Salvar" form="team-form" loading={save.isPending} />}
     >
       <form id="team-form" className="stack-sm" onSubmit={(event) => { event.preventDefault(); if (!save.isPending) save.mutate(); }}>
         <Field label="Nome" required htmlFor="t-name" error={errors.name}>

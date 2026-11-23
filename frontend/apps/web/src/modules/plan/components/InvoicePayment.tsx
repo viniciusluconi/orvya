@@ -137,8 +137,7 @@ export function PixModal({
       open
       onClose={onClose}
       title="PIX copia e cola"
-      description="Abra o aplicativo do seu banco para concluir o pagamento."
-      width={480}
+      description="Abra o aplicativo do seu banco para concluir o pagamento." size="narrow"
       footer={
         <Button variant="outline" onClick={onClose}>
           Fechar
@@ -383,8 +382,7 @@ export function InvoicePayModal({
       open
       onClose={onClose}
       title="Pagar fatura"
-      description={`${money(invoice.value)} · vencimento em ${date(invoice.dueDate)}`}
-      width={560}
+      description={`${money(invoice.value)} · vencimento em ${date(invoice.dueDate)}`} size="medium"
       footer={
         <Button variant="outline" onClick={onClose}>
           Fechar

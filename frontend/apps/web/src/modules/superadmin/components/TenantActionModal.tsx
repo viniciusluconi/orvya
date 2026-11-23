@@ -435,7 +435,7 @@ function DeleteModal({ t, onClose, trackExport }: { t: TenantDetail; onClose: ()
   });
   const ok = typed.trim() === t.name && reason.trim().length >= 10 && (!!recentExport || skip);
   return (
-    <FormModal open onClose={onClose} title="Excluir escritório?" danger confirmLabel="Excluir escritório" onConfirm={() => m.mutate()} loading={m.isPending} disabled={!ok} width={620}>
+    <FormModal open onClose={onClose} title="Excluir escritório?" danger confirmLabel="Excluir escritório" onConfirm={() => m.mutate()} loading={m.isPending} disabled={!ok} size="medium">
       <p className="m-0">
         O escritório <strong>{t.name}</strong> e todos os seus dados (processos, contatos, atividades, documentos, financeiro) serão <strong>apagados definitivamente agora</strong>. Esta ação não pode ser desfeita. Baixe a exportação antes de confirmar, caso queira guardar uma cópia.
       </p>

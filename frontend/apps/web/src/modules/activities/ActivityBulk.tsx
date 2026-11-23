@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Permissions, PRIORITY_LEVELS } from '@orvya/shared';
-import { BulkBar, Button, Checkbox, DateInput, Field, Icon, Modal, Select, TextInput, useConfirm, useToast } from '@orvya/ui';
+import { BulkBar, Checkbox, DateInput, Field, Icon, Modal, Select, TextInput, useConfirm, useToast, ModalActions } from '@orvya/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, errorMessage } from '@/lib/api';
 import { runBulkItems } from '@/lib/bulkSelection';
@@ -168,10 +168,7 @@ function BulkActivityModal({ action, rows, skip, pending, onClose, onApply }: { 
   };
 
   return (
-    <Modal open title={TITLES[action]} onClose={() => { if (!pending) onClose(); }} footer={<>
-      <Button variant="outline" disabled={pending} onClick={onClose}>Cancelar</Button>
-      <Button loading={pending} disabled={invalid} onClick={submit}>Aplicar</Button>
-    </>}>
+    <Modal open title={TITLES[action]} onClose={() => { if (!pending) onClose(); }} footer={<ModalActions onCancel={onClose} cancelDisabled={pending} confirmLabel="Aplicar" onConfirm={submit} loading={pending} disabled={invalid} />}>
       <p>{plural(rows.length)} {rows.length === 1 ? 'será alterada' : 'serão alteradas'}.{skipNote(skip, (n) => (n === 1 ? 'ficará como está' : 'ficarão como estão'))}</p>
       {action === 'PRIORITY' && (
         <Field label="Prioridade"><Select aria-label="Prioridade" placeholder="Selecione" value={priority} onChange={(e) => setPriority(e.target.value)} options={PRIORITY_LEVELS.map((level) => ({ value: String(level), label: priorityText(level) }))} /></Field>

@@ -1,4 +1,4 @@
-import { FilterButton, FilterChips, SearchBox, Toolbar, type FilterGroup } from '@orvya/ui';
+import { FilterButton, FilterChips, SearchBox, Toolbar, type FilterGroup, ModalActions } from '@orvya/ui';
 import { BulkTable as Table } from '@/components/BulkTable';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { ErrorCard } from '@/components/ErrorCard';
@@ -199,14 +199,8 @@ function GenerateBillModal({ clientId, clientName, honoraryIds, expenseIds, onCl
     <Modal
       open
       onClose={requestClose}
-      title="Gerar fatura"
-      width={560}
-      footer={
-        <>
-          <Button variant="outline" onClick={requestClose}>Cancelar</Button>
-          <Button variant="default" disabled={!dueDate || !/^\d{4}-\d{2}-\d{2}$/.test(dueDate) || !p || preview.isError || preview.isFetching} loading={create.isPending} onClick={() => create.mutate()}>Gerar fatura</Button>
-        </>
-      }
+      title="Gerar fatura" size="medium"
+      footer={<ModalActions onCancel={requestClose} confirmLabel="Gerar fatura" onConfirm={() => create.mutate()} loading={create.isPending} disabled={!dueDate || !/^\d{4}-\d{2}-\d{2}$/.test(dueDate) || !p || preview.isError || preview.isFetching} />}
     >
       <div className="stack-sm">
         <p style={{ margin: 0 }}>Cliente: <strong>{clientName}</strong></p>
@@ -344,8 +338,7 @@ function BillDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
     <Modal
       open
       onClose={onClose}
-      title={b ? `Fatura nº ${b.number}` : 'Fatura'}
-      width={900}
+      title={b ? `Fatura nº ${b.number}` : 'Fatura'} size="xwide"
       headerExtra={b && <Badge tone={STATUS_TONE[b.status] ?? 'neutral'}>{BILL_STATUS_LABEL[b.status]}</Badge>}
       footer={
         b && (

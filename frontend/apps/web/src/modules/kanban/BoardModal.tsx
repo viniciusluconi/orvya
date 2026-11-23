@@ -2,7 +2,7 @@ import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import { useState } from 'react';
 import { kanbanBoardSchema } from '@orvya/shared';
-import { Icon, Button, Checkbox, Field, FormStack, IconButton, Modal, TextInput, useToast } from '@orvya/ui';
+import { Icon, Button, Checkbox, Field, FormStack, IconButton, Modal, TextInput, useToast, ModalActions } from '@orvya/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import type { KanbanBoard } from '@/modules/activities/api';
@@ -66,14 +66,8 @@ export function BoardModal({ board, onClose, onSaved }: { board?: KanbanBoard; o
     <Modal
       open
       onClose={requestClose}
-      width={680}
       title={board ? "Editar quadro CRM" : "Novo quadro CRM"}
-      footer={
-        <>
-          <Button variant="outline" onClick={requestClose}>Cancelar</Button>
-          <Button variant="default" onClick={save} loading={saving}>Salvar</Button>
-        </>
-      }
+      footer={<ModalActions onCancel={requestClose} confirmLabel="Salvar" onConfirm={save} loading={saving} />}
     >
       <FormStack>
         <Field label="Nome do quadro CRM" required error={errors.name} counter={{ value: name.length, max: 30 }} htmlFor="kb-name">

@@ -57,7 +57,6 @@ export function ImportModal({ onClose, onDone }: { onClose: () => void; onDone: 
       open
       onClose={requestClose}
       title="Importar publicações"
-      width={640}
       footer={
         <>
           <Button variant="outline" onClick={requestClose}>

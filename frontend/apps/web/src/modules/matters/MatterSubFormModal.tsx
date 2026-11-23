@@ -1,4 +1,4 @@
-import { TabPanel } from '@orvya/ui';
+import { TabPanel, ModalActions } from '@orvya/ui';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import { useState } from 'react';
@@ -70,12 +70,7 @@ export function MovementModal({ matterId, matterLabel, movement, onClose, onSave
       open
       onClose={requestClose}
       title={movement ? 'Editar andamento' : 'Adicionar andamento'}
-      footer={
-        <>
-          <Button variant="outline" onClick={requestClose}>Cancelar</Button>
-          <Button loading={busy} onClick={save}>Salvar</Button>
-        </>
-      }
+      footer={<ModalActions onCancel={requestClose} confirmLabel="Salvar" onConfirm={save} loading={busy} />}
     >
       <FormStack>
         {!matterId && (
@@ -177,18 +172,12 @@ function InstanceModal({ kind, matterId, onClose, onSaved }: { kind: 'APPEAL' | 
   return (
     <Modal
       open
-      onClose={requestClose}
-      width={730}
+      onClose={requestClose} size="wide"
       title={title}
       // Texto de apoio do modal (visível e ligado ao diálogo), no lugar do ⓘ dentro do título, que só abria com o mouse
       // e entrava no nome do diálogo.
       description="Recursos e desdobramentos ficam vinculados ao processo principal e aparecem no card “Recursos e desdobramentos”."
-      footer={
-        <>
-          <Button variant="outline" onClick={requestClose}>Cancelar</Button>
-          <Button loading={busy} onClick={save}>{title}</Button>
-        </>
-      }
+      footer={<ModalActions onCancel={requestClose} confirmLabel={title} onConfirm={save} loading={busy} />}
     >
       <div className="mb-6">
         <Segmented<'AUTO' | 'MANUAL'> idPrefix="tabs-mattersubformmodal-1" ariaLabel="Modo" value={mode} onChange={setMode} options={[{ value: 'AUTO', label: 'Buscar automaticamente no tribunal' }, { value: 'MANUAL', label: 'Adicionar manualmente' }]} />

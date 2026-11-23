@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Autocomplete, Button, Field, FormStack, Modal, RadioGroup, Textarea, type AcOption } from '@orvya/ui';
+import { Autocomplete, Field, FormStack, Modal, RadioGroup, Textarea, type AcOption, ModalActions } from '@orvya/ui';
 import { suggest } from '@/lib/lookups';
 import { VOID_REASONS } from './labels';
 
@@ -28,23 +28,12 @@ export function BulkVoidModal({ prompt }: { prompt: BulkPrompt<string> | null })
       open={!!prompt}
       onClose={cancel}
       title={`Anular ${envelopes(prompt?.count ?? 0)}`}
-      smallTitle
-      width={560}
-      footer={
-        <>
-          <Button variant="outline" onClick={cancel}>Cancelar</Button>
-          <Button
-            variant="destructive"
-            onClick={() => {
+      smallTitle size="medium"
+      footer={<ModalActions onCancel={cancel} confirmLabel="Anular" onConfirm={() => {
               if (!reason) return setError('Descreva o motivo da anulação.');
               if (reason.length > 200) return setError('Use até 200 caracteres.');
               prompt?.finish(reason);
-            }}
-          >
-            Anular
-          </Button>
-        </>
-      }
+            }} danger />}
     >
       <FormStack>
         <p className="m-0 text-sm text-muted-foreground">
@@ -82,21 +71,11 @@ export function BulkLinkModal({ prompt }: { prompt: BulkPrompt<BulkLinkValue> | 
       open={!!prompt}
       onClose={cancel}
       title={`Vincular ${envelopes(prompt?.count ?? 0)} no Orvya`}
-      smallTitle
-      width={560}
-      footer={
-        <>
-          <Button variant="outline" onClick={cancel}>Cancelar</Button>
-          <Button
-            onClick={() => {
+      smallTitle size="medium"
+      footer={<ModalActions onCancel={cancel} confirmLabel="Salvar vínculos" onConfirm={() => {
               if (!contact && !matter) return setError('Escolha um contato ou um processo.');
               prompt?.finish({ ...(contact ? { contactId: contact.id } : {}), ...(matter ? { matterId: matter.id } : {}) });
-            }}
-          >
-            Salvar vínculos
-          </Button>
-        </>
-      }
+            }} />}
     >
       <FormStack>
         <p className="m-0 text-sm text-muted-foreground">Os envelopes selecionados passam a aparecer no contato e no processo escolhidos. O campo deixado em branco mantém o vínculo atual de cada envelope.</p>

@@ -121,8 +121,7 @@ export function ChargeFormModal({ accountId, charge, template, onClose, onSaved,
     <Modal
       open
       onClose={requestClose}
-      title={editing ? 'Editar cobrança' : 'Adicionar cobrança'}
-      width={760}
+      title={editing ? 'Editar cobrança' : 'Adicionar cobrança'} size="wide"
       footer={
         <>
           <Button variant="outline" onClick={requestClose}>Cancelar</Button>

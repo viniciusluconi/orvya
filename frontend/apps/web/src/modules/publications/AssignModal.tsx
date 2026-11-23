@@ -2,7 +2,7 @@ import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ACTIVITY_TYPE_LABEL, ACTIVITY_TYPES, type ActivityType } from '@orvya/shared';
-import { AddLink, Autocomplete, Button, Checkbox, CodeBlock, DateInput, Field, Modal, Select, Skeleton, TextInput, TimeInput, useToast, type AcOption } from '@orvya/ui';
+import { AddLink, Autocomplete, Button, Checkbox, CodeBlock, DateInput, Field, Modal, Select, Skeleton, TextInput, TimeInput, useToast, type AcOption, ModalActions } from '@orvya/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useMe, usePerms } from '@/lib/auth';
@@ -97,16 +97,8 @@ export function AssignModal({ publication, onClose, onDone, title = 'Adicionar a
     <Modal
       open
       onClose={requestClose}
-      title={title}
-      width={920}
-      footer={
-        <>
-          <Button variant="outline" onClick={requestClose}>
-            Cancelar
-          </Button>
-          <Button
-            loading={save.isPending}
-            onClick={() => {
+      title={title} size="xwide"
+      footer={<ModalActions onCancel={requestClose} confirmLabel="Salvar e concluir" onConfirm={() => {
               if (!matter) {
                 setMatterError('Selecione o processo');
                 toast.error('Revise os campos indicados');
@@ -117,12 +109,7 @@ export function AssignModal({ publication, onClose, onDone, title = 'Adicionar a
                 return;
               }
               save.mutate();
-            }}
-          >
-            Salvar e concluir
-          </Button>
-        </>
-      }
+            }} loading={save.isPending} />}
     >
       <div className="stack-sm">
         <CodeBlock wrap label="Conteúdo da publicação" className="max-h-45 font-sans text-sm">{publication.content}</CodeBlock>

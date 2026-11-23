@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Badge, Button, Card, Field, Modal, PasswordInput, useToast } from '@orvya/ui';
+import { Badge, Button, Card, Field, Modal, PasswordInput, useToast, ModalActions } from '@orvya/ui';
 import { GoogleLogo, googleErrorMessage } from '@/components/GoogleSignIn';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useMe, useRefreshMe } from '@/lib/auth';
@@ -98,16 +98,7 @@ function ConfirmPasswordModal({ mode, onClose, onUnlinked }: { mode: 'link' | 'u
       open
       onClose={onClose}
       title={mode === 'link' ? 'Conectar conta Google' : 'Desconectar conta Google'}
-      footer={
-        <>
-          <Button variant="outline" onClick={onClose}>
-            Cancelar
-          </Button>
-          <Button variant={mode === 'link' ? 'default' : 'destructive'} loading={m.isPending || (m.isSuccess && mode === 'link')} type="submit" form={formId}>
-            {mode === 'link' ? 'Continuar no Google' : 'Desconectar'}
-          </Button>
-        </>
-      }
+      footer={<ModalActions onCancel={onClose} confirmLabel={mode === 'link' ? 'Continuar no Google' : 'Desconectar'} form={formId} loading={m.isPending || (m.isSuccess && mode === 'link')} danger={(mode === 'link' ? 'default' : 'destructive') === 'destructive'} />}
     >
       <form
         id={formId}

@@ -55,8 +55,7 @@ export function InviteColleaguesModal({ onClose }: { onClose: () => void }) {
   return (
     <Modal
       open
-      onClose={requestClose}
-      width={730}
+      onClose={requestClose} size="wide"
       title="Convidar meus colegas"
       footer={
         <>

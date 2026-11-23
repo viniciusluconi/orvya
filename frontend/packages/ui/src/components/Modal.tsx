@@ -35,11 +35,25 @@ export interface ModalProps {
   ariaLabel?: string;
   unpadded?: boolean;
   placement?: 'center' | 'drawer' | 'screen';
-  /** Largura padronizada das gavetas: `narrow` (480 px, formulários curtos), `medium` (640 px) ou a padrão (720 px). */
-  size?: 'narrow' | 'medium';
+  /**
+   * Largura da escala do design system, no lugar de `width`. Modal central: `narrow` (480 px: confirmações com campos e
+   * formulários curtos), `medium` (560 px), a padrão (680 px), `wide` (760 px: formulários em duas colunas), `xwide`
+   * (920 px: tabelas e grades) e `full` (1080 px: editores e prévias). Gaveta: `narrow` (480 px), `medium` (640 px) ou a
+   * padrão (720 px).
+   */
+  size?: ModalSize;
 }
 
-const DRAWER_WIDTH = { narrow: 'var(--size-sa-drawer-w)', medium: 'var(--size-sa-drawer-w-wide)' } as const;
+export type ModalSize = 'narrow' | 'medium' | 'wide' | 'xwide' | 'full';
+
+const MODAL_WIDTH: Record<ModalSize, string> = {
+  narrow: 'var(--size-modal-w-sm)',
+  medium: 'var(--size-modal-w-md)',
+  wide: 'var(--size-modal-w-lg)',
+  xwide: 'var(--size-modal-w-xl)',
+  full: 'var(--size-modal-w-2xl)',
+};
+const DRAWER_WIDTH: Partial<Record<ModalSize, string>> = { narrow: 'var(--size-sa-drawer-w)', medium: 'var(--size-sa-drawer-w-wide)' };
 
 /**
  * Cabeçalho da gaveta na altura do cabeçalho do shell em que ela abre (60 px no aplicativo, 64 px no Super Admin), com o
@@ -50,7 +64,7 @@ const DRAWER_HEADER = 'min-h-(--size-header-h) items-center py-2 [[data-shell=su
 
 /** Dialog e Drawer usam integralmente o visual do preset; este adaptador só mantém os contratos de formulário. */
 export function Modal({ open, onClose, requestClose, title, description, headerExtra, headerActions, footer, children, width: widthProp, size, className, accent, smallTitle, unpadded, dividers = true, placement = 'center', labelledBy, ariaLabel, role = 'dialog', dismissible = true }: ModalProps) {
-  const width = widthProp ?? (size && placement === 'drawer' ? DRAWER_WIDTH[size] : undefined);
+  const width = widthProp ?? (!size ? undefined : placement === 'drawer' ? DRAWER_WIDTH[size] : placement === 'center' ? MODAL_WIDTH[size] : undefined);
   const content = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const returnTo = useRef<HTMLElement | null>(null);
@@ -117,6 +131,40 @@ export function Modal({ open, onClose, requestClose, title, description, headerE
   );
 }
 
+export interface ModalActionsProps {
+  /** "Cancelar" (ou "Voltar"): fecha sem salvar. */
+  onCancel: () => void;
+  cancelLabel?: ReactNode;
+  cancelDisabled?: boolean;
+  cancelLoading?: boolean;
+  /** Verbo da ação principal (ex.: "Salvar", "Enviar convite", "Excluir"). */
+  confirmLabel: ReactNode;
+  /** Clique na ação principal; com `form`, ela envia esse formulário (Enter também). */
+  onConfirm?: () => void;
+  form?: string;
+  loading?: boolean;
+  disabled?: boolean;
+  /** Ação destrutiva: o botão principal fica vermelho. */
+  danger?: boolean;
+  /** Ação secundária à esquerda do rodapé (ex.: excluir). */
+  start?: ReactNode;
+}
+
+/**
+ * Rodapé padrão dos modais e das gavetas: "Cancelar" com contorno à esquerda do botão principal (azul, ou vermelho com
+ * `danger`) e, opcionalmente, uma ação no início. É o rodapé do `FormModal`; os demais modais o usam em `footer`. No
+ * celular os botões dividem a linha (regra do rodapé do `Modal`).
+ */
+export function ModalActions({ onCancel, cancelLabel = 'Cancelar', cancelDisabled, cancelLoading, confirmLabel, onConfirm, form, loading, disabled, danger, start }: ModalActionsProps) {
+  return (
+    <>
+      {start && <div className="mr-auto">{start}</div>}
+      <ActionButton variant="outline" onClick={onCancel} disabled={cancelDisabled} loading={cancelLoading}>{cancelLabel}</ActionButton>
+      <ActionButton type={form ? 'submit' : 'button'} form={form} variant={danger ? 'destructive' : 'default'} loading={loading} disabled={disabled} onClick={onConfirm}>{confirmLabel}</ActionButton>
+    </>
+  );
+}
+
 export interface FormModalProps {
   open: boolean;
   onClose: () => void;
@@ -174,13 +222,7 @@ export function FormModal({ open, onClose, title, description, children, confirm
       size={size}
       width={width}
       headerActions={headerActions}
-      footer={
-        <>
-          {footerStart && <div className="mr-auto">{footerStart}</div>}
-          <ActionButton variant="outline" onClick={requestClose} disabled={loading}>Cancelar</ActionButton>
-          <ActionButton type="submit" form={formId} variant={danger ? 'destructive' : 'default'} loading={loading} disabled={disabled}>{confirmLabel}</ActionButton>
-        </>
-      }
+      footer={<ModalActions start={footerStart} onCancel={requestClose} cancelDisabled={loading} confirmLabel={confirmLabel} form={formId} loading={loading} disabled={disabled} danger={danger} />}
     >
       <form
         id={formId}

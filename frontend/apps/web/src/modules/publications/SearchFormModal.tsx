@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
 import type { z } from 'zod';
 import { publicationSearchSchema, PUBLICATION_SCOPE_LABEL, UFS } from '@orvya/shared';
-import { Banner, Button, Checkbox, Field, FormRow, MaskedInput, Modal, RadioGroup, Segmented, Select, TextInput, useToast } from '@orvya/ui';
+import { Banner, Checkbox, Field, FormRow, MaskedInput, Modal, RadioGroup, Segmented, Select, TextInput, useToast, ModalActions } from '@orvya/ui';
 import { api } from '@/lib/api';
 import { applyApiErrors, fieldError, onInvalid } from '@/lib/forms';
 import { useMembers } from '@/lib/lookups';
@@ -54,17 +54,7 @@ export function SearchFormModal({ initial, onClose, onSaved }: { initial?: Publi
       open
       onClose={requestClose}
       title={initial ? 'Editar pesquisa em diários oficiais' : 'Adicionar pesquisa em diários oficiais'}
-      width={720}
-      footer={
-        <>
-          <Button variant="outline" onClick={requestClose}>
-            Cancelar
-          </Button>
-          <Button loading={save.isPending} type="submit" form="publication-search-form">
-            Salvar
-          </Button>
-        </>
-      }
+      footer={<ModalActions onCancel={requestClose} confirmLabel="Salvar" form="publication-search-form" loading={save.isPending} />}
     >
       <form id="publication-search-form" className="stack-sm" onSubmit={handleSubmit((v) => { if (!save.isPending) save.mutate(v as unknown as Output); }, onInvalid(toast))}>
         <Controller

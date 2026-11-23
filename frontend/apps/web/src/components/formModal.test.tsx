@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FeedbackProvider, FormModal, Modal } from '@orvya/ui';
+import { ConfirmDialog, FeedbackProvider, FormModal, Modal, ModalActions } from '@orvya/ui';
 
 /*
  * Gaveta (`Modal` com `placement="drawer"`) e formulário em modal ou gaveta (`FormModal`) de @orvya/ui, os únicos do
@@ -129,5 +129,51 @@ describe('formulário em modal ou gaveta', () => {
     expect(onSubmit).toHaveBeenCalledOnce();
     // Enviado o formulário, fechar não pergunta mais sobre o que foi digitado.
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Nome' }), { target: { value: 'Costa' } });
+  });
+});
+
+describe('padrões dos modais', () => {
+  it('a largura vem da escala do design system: estreita, padrão e larga', () => {
+    const { rerender } = render(<Modal open onClose={vi.fn()} title="Escala" size="narrow">Conteúdo</Modal>);
+    expect((screen.getByRole('dialog', { name: 'Escala' }) as HTMLElement).style.width).toBe('var(--size-modal-w-sm)');
+    rerender(<Modal open onClose={vi.fn()} title="Escala">Conteúdo</Modal>);
+    expect((screen.getByRole('dialog', { name: 'Escala' }) as HTMLElement).style.width).toBe('var(--size-modal-w)');
+    rerender(<Modal open onClose={vi.fn()} title="Escala" size="xwide">Conteúdo</Modal>);
+    expect((screen.getByRole('dialog', { name: 'Escala' }) as HTMLElement).style.width).toBe('var(--size-modal-w-xl)');
+  });
+
+  it('o rodapé padrão tem Cancelar com contorno antes da ação, que envia o formulário indicado', () => {
+    const cancel = vi.fn();
+    render(<Modal open onClose={vi.fn()} title="Rodapé" footer={<ModalActions onCancel={cancel} confirmLabel="Excluir" form="excluir" danger />}>
+      <form id="excluir" />
+    </Modal>);
+    const dialog = within(screen.getByRole('dialog', { name: 'Rodapé' }));
+    const [cancelButton, confirmButton] = [dialog.getByRole('button', { name: 'Cancelar' }), dialog.getByRole('button', { name: 'Excluir' })];
+    expect(cancelButton.getAttribute('data-variant')).toBe('outline');
+    expect(confirmButton.getAttribute('data-variant')).toBe('destructive');
+    expect(confirmButton.getAttribute('type')).toBe('submit');
+    expect(confirmButton.getAttribute('form')).toBe('excluir');
+    expect(cancelButton.compareDocumentPosition(confirmButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(cancelButton);
+    expect(cancel).toHaveBeenCalledOnce();
+  });
+
+  it('a confirmação única fica aberta enquanto a ação roda e não fecha pelo Escape nesse tempo', () => {
+    const confirm = vi.fn();
+    const cancel = vi.fn();
+    const { rerender } = render(<ConfirmDialog open title="Desistir da contratação?" message="A fatura será cancelada." warning="Se já pagou, aguarde." confirmLabel="Desistir" danger onConfirm={confirm} onCancel={cancel} />);
+    const dialog = screen.getByRole('dialog', { name: 'Desistir da contratação?' });
+    expect(within(dialog).getByText('Se já pagou, aguarde.').closest('[data-slot="confirm-warning"]')).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Desistir' }));
+    expect(confirm).toHaveBeenCalledOnce();
+    // A tela decide quando fechar: o clique não fecha sozinho nem conta como cancelamento.
+    expect(cancel).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog', { name: 'Desistir da contratação?' })).toBeTruthy();
+    rerender(<ConfirmDialog open loading title="Desistir da contratação?" confirmLabel="Desistir" danger onConfirm={confirm} onCancel={cancel} />);
+    const busy = within(screen.getByRole('dialog', { name: 'Desistir da contratação?' }));
+    expect((busy.getByRole('button', { name: 'Desistir' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((busy.getByRole('button', { name: 'Cancelar' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    expect(cancel).not.toHaveBeenCalled();
   });
 });

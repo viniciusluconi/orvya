@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Autocomplete, Button, DateInput, Field, FormRow, FormStack, Modal, RichTextEditor, Select, Spinner, TimeInput, useToast, type AcOption } from '@orvya/ui';
+import { Autocomplete, DateInput, Field, FormRow, FormStack, Modal, RichTextEditor, Select, Spinner, TimeInput, useToast, type AcOption, ModalActions } from '@orvya/ui';
 import type { QuickAddProps } from '@/app/quickAdd';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, ApiError, errorMessage } from '@/lib/api';
@@ -92,12 +92,7 @@ function RecordForm({ context, existing, onClose }: { context: QuickAddProps['co
       open
       onClose={requestClose}
       title={existing ? 'Editar registro' : 'Adicionar registro'}
-      footer={
-        <>
-          <Button variant="outline" onClick={requestClose}>Cancelar</Button>
-          <Button loading={busy} onClick={save}>Salvar</Button>
-        </>
-      }
+      footer={<ModalActions onCancel={requestClose} confirmLabel="Salvar" onConfirm={save} loading={busy} />}
     >
       <FormStack>
         {!matterId && (

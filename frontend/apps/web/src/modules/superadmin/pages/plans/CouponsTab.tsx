@@ -149,7 +149,7 @@ function CouponUsage({ id, onClose }: { id: string; onClose: () => void }) {
   const q = useQuery({ queryKey: [...QUERY_KEY, id], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<CouponDetail>(`${PATH}/${id}`, undefined, { signal }) });
   const d = q.data;
   return (
-    <Modal open onClose={onClose} width={880} title={d ? `Cupom ${d.code}` : 'Cupom'}>
+    <Modal open onClose={onClose} size="xwide" title={d ? `Cupom ${d.code}` : 'Cupom'}>
       {q.isError ? <ErrorCard error={q.error} onRetry={q.refetch} /> : !d ? <Skeleton count={5} /> : (
         <div className="stack-sm">
           <DescriptionList

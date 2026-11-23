@@ -1,7 +1,7 @@
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useId, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, Card, copyText, Field, FileDrop, FormRow, FormStack, Icon, Modal, Section, Spinner, TextInput, useToast } from '@orvya/ui';
+import { Button, Card, copyText, Field, FileDrop, FormRow, FormStack, Icon, Modal, Section, Spinner, TextInput, useToast, ModalActions } from '@orvya/ui';
 import { DOCUMENT_VARIABLE_GROUPS, docxTemplateSchema, variableToken, type TemplateCustomVariable } from '@orvya/shared';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useFormErrors } from '@/lib/forms';
@@ -69,7 +69,7 @@ export default function DocxTemplateEditor({ template, onClose }: { template: Do
   });
   const editor = useEditorGuard({ title, fileName, variables, file }, save.isPending || inspecting);
   const close = () => editor.close(onClose);
-  return <Modal open width={1080} title={template ? 'Editar modelo de documento' : 'Adicionar modelo de documento'} onClose={close} footer={<><Button variant="outline" onClick={close} disabled={save.isPending}>Cancelar</Button><Button onClick={() => save.mutate()} loading={save.isPending} disabled={inspecting || !!fileError}>Salvar</Button></>}>
+  return <Modal open size="full" title={template ? 'Editar modelo de documento' : 'Adicionar modelo de documento'} onClose={close} footer={<ModalActions onCancel={close} cancelDisabled={save.isPending} confirmLabel="Salvar" onConfirm={() => save.mutate()} loading={save.isPending} disabled={inspecting || !!fileError} />}>
     <FormRow style={{ gridTemplateColumns: 'minmax(0, 2fr) minmax(240px, 1fr)', alignItems: 'start' }}>
       <FormStack>
         <Field label="Título do modelo" required htmlFor="tpl-title" error={errors.title}><TextInput invalid={!!errors.title} id="tpl-title" value={title} maxLength={200} onChange={e => setTitle(e.target.value)} /></Field>

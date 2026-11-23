@@ -59,7 +59,7 @@ export function ChangePlanModal({
   });
 
   return (
-    <FormModal open onClose={onClose} title="Alterar plano" confirmLabel="Alterar plano" onConfirm={() => m.mutate()} loading={m.isPending} disabled={!planCode || !price || !preview.data || preview.isFetching || preview.isError || (priceChoice === 'CUSTOM' && customPrice == null)} width={560}>
+    <FormModal open onClose={onClose} title="Alterar plano" confirmLabel="Alterar plano" onConfirm={() => m.mutate()} loading={m.isPending} disabled={!planCode || !price || !preview.data || preview.isFetching || preview.isError || (priceChoice === 'CUSTOM' && customPrice == null)} size="medium">
       <div className="grid-2">
         <Field label="Plano" required>
           <Select

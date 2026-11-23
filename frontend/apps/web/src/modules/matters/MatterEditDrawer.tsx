@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button, Modal } from '@orvya/ui';
+import { Modal, ModalActions } from '@orvya/ui';
 import { draftRegistry, useConfirm } from '@orvya/ui';
 import { useMediaQuery } from './useMediaQuery';
 import MatterFormPage from './MatterFormPage';
@@ -35,28 +35,14 @@ export function MatterEditDrawer({
     <Modal
       open
       placement={mobile ? 'screen' : 'drawer'}
-      width={720}
       title={`Editar ${group.title.toLowerCase()}`}
       description={session.matter.title}
       onClose={() => {
         void close();
       }}
-      footer={
-        <>
-          <Button
-            variant="outline"
-            disabled={busy}
-            onClick={() => {
+      footer={<ModalActions onCancel={() => {
               void close();
-            }}
-          >
-            Cancelar
-          </Button>
-          <Button type="submit" form={formId} loading={busy}>
-            Salvar alterações
-          </Button>
-        </>
-      }
+            }} cancelDisabled={busy} confirmLabel="Salvar alterações" form={formId} loading={busy} />}
     >
       <MatterFormPage
         inline

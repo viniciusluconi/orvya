@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, Card, Checkbox, EmptyState, Field, FormRow, Modal, Select, Table, Textarea, TextInput, useToast, COLUMN_WIDTH } from '@orvya/ui';
+import { Badge, Button, Card, Checkbox, EmptyState, Field, FormRow, Modal, Select, Table, Textarea, TextInput, useToast, COLUMN_WIDTH, ModalActions } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { ErrorCard, useSaPerms } from '../../ui';
 
@@ -70,8 +70,8 @@ function PartnerModal({ partner, onClose }: { partner: Partner | null; onClose: 
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
   });
   return (
-    <Modal open onClose={onClose} title={partner ? 'Editar convênio' : 'Novo convênio'} width={720}
-      footer={<><Button variant="outline" onClick={onClose}>Cancelar</Button><Button type="submit" form={formId} loading={save.isPending}>Salvar</Button></>}>
+    <Modal open onClose={onClose} title={partner ? 'Editar convênio' : 'Novo convênio'}
+      footer={<ModalActions onCancel={onClose} confirmLabel="Salvar" form={formId} loading={save.isPending} />}>
       <form id={formId} className="stack-sm" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
         <FormRow>
           <Field label="Nome" required htmlFor="p-name"><TextInput id="p-name" value={form.name} maxLength={120} onChange={(e) => set('name', e.target.value)} /></Field>

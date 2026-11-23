@@ -1,7 +1,7 @@
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import { useState } from 'react';
-import { Button, DateInput, Field, Modal, PeriodNav, RadioGroup, Select } from '@orvya/ui';
+import { DateInput, Field, Modal, PeriodNav, RadioGroup, Select, ModalActions } from '@orvya/ui';
 import { todayIso } from '@/lib/format';
 import { useAccounts } from './api';
 import { EntryAttachments } from './EntryAttachments';
@@ -42,14 +42,8 @@ export function SettleDialog({ title, defaultAccountId, entryId, onConfirm, onCl
     <Modal
       open
       onClose={requestClose}
-      title={title}
-      width={480}
-      footer={
-        <>
-          <Button variant="outline" disabled={pending} onClick={requestClose}>Cancelar</Button>
-          <Button variant="default" disabled={!date} loading={pending} onClick={() => void run(confirm).catch(() => undefined)}>{confirmLabel}</Button>
-        </>
-      }
+      title={title} size="narrow"
+      footer={<ModalActions onCancel={requestClose} cancelDisabled={pending} confirmLabel={confirmLabel} onConfirm={() => void run(confirm).catch(() => undefined)} loading={pending} disabled={!date} />}
     >
       <fieldset disabled={pending} className="stack-sm m-0 min-w-0 border-0 p-0">
         <Field label="Data" required error={date ? undefined : 'Obrigatório'}>
@@ -75,15 +69,9 @@ export function DeleteScopeDialog({ onConfirm, onClose, loading }: { onConfirm: 
     <Modal
       open
       onClose={onClose}
-      title="Excluir lançamento recorrente"
-      width={480}
+      title="Excluir lançamento recorrente" size="narrow"
       accent="var(--destructive)"
-      footer={
-        <>
-          <Button variant="outline" onClick={onClose}>Cancelar</Button>
-          <Button variant="destructive" loading={loading} onClick={() => onConfirm(scope)}>Excluir</Button>
-        </>
-      }
+      footer={<ModalActions onCancel={onClose} confirmLabel="Excluir" onConfirm={() => onConfirm(scope)} loading={loading} danger />}
     >
       <p style={{ marginTop: 0 }}>Este lançamento faz parte de uma série mensal. O que deseja excluir?</p>
       <RadioGroup vertical value={scope} onChange={setScope} options={[{ value: 'this', label: 'Somente este lançamento' }, { value: 'following', label: 'Este e os próximos em aberto (encerra a série)' }]} />

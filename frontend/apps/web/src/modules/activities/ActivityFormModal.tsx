@@ -1,5 +1,5 @@
 import { useSingleFlight } from '@/lib/useSingleFlight';
-import { useDraftGuard } from '@orvya/ui';
+import { useDraftGuard, ModalActions } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
@@ -420,16 +420,7 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
         onClose={requestClose}
         title={existing ? noun.editTitle : noun.addTitle}
 
-        footer={
-          <>
-            <Button variant="outline" onClick={requestClose}>
-              Cancelar
-            </Button>
-            <Button variant="default" type="submit" form={formId} loading={saving} disabled={attachmentsPending || titlePending}>
-              Salvar
-            </Button>
-          </>
-        }
+        footer={<ModalActions onCancel={requestClose} confirmLabel="Salvar" form={formId} loading={saving} disabled={attachmentsPending || titlePending} />}
       >
         <form id={formId} onSubmit={onSubmit} noValidate>
           <FormStack>
@@ -659,8 +650,7 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
         <Modal dividers={false}
           open
           onClose={() => scopeAsk(null)}
-          smallTitle
-          width={520}
+          smallTitle size="narrow"
           title="Editar evento recorrente"
           footer={
             <>
@@ -688,26 +678,13 @@ function RecurrenceModal({ rule, until, onClose, onSave }: { rule: string; until
   return (
     <Modal dividers={false}
       open
-      onClose={onClose}
-      width={480}
+      onClose={onClose} size="narrow"
       smallTitle
       title="Recorrência do evento"
-      footer={
-        <>
-          <Button variant="outline" onClick={onClose}>
-            Cancelar
-          </Button>
-          <Button
-            variant="default"
-            onClick={() => {
+      footer={<ModalActions onCancel={onClose} confirmLabel="Salvar" onConfirm={() => {
               if (u && u < todayIso()) return setErrorMsg('A data final deve ser futura');
               onSave(r, u);
-            }}
-          >
-            Salvar
-          </Button>
-        </>
-      }
+            }} />}
     >
       <FormStack>
         <Field label="Repete" htmlFor="rec-rule">

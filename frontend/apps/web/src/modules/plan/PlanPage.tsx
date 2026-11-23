@@ -1,4 +1,4 @@
-import { SearchBox } from '@orvya/ui';
+import { SearchBox, ModalActions } from '@orvya/ui';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -757,24 +757,10 @@ function PaymentMethodModal({
       open
       title="Alterar forma de pagamento"
       description="Confira onde a alteração será aplicada antes de salvar."
-      width={640}
       onClose={() => editor.close(onClose)}
-      footer={
-        <>
-          <Button variant="outline" disabled={mutation.isPending} onClick={() => editor.close(onClose)}>
-            Voltar
-          </Button>
-          <Button
-            loading={mutation.isPending}
-            disabled={value === current.billingType}
-            onClick={() => {
+      footer={<ModalActions onCancel={() => editor.close(onClose)} cancelLabel="Voltar" cancelDisabled={mutation.isPending} confirmLabel="Salvar forma de pagamento" onConfirm={() => {
               void singleFlight(() => mutation.mutateAsync().catch(() => undefined));
-            }}
-          >
-            Salvar forma de pagamento
-          </Button>
-        </>
-      }
+            }} loading={mutation.isPending} disabled={value === current.billingType} />}
     >
       <div className="space-y-5">
         <PaymentMethods value={value} onChange={setValue} disabled={mutation.isPending} />
@@ -829,23 +815,9 @@ function CancelModal({
       title="Cancelar assinatura?"
       description="Revise o fim do acesso e informe o motivo do cancelamento."
       accent="var(--destructive)"
-      footer={
-        <>
-          <Button variant="outline" disabled={m.isPending} onClick={requestClose}>
-            Voltar
-          </Button>
-          <Button
-            variant="destructive"
-            disabled={!reason.trim()}
-            loading={m.isPending}
-            onClick={() => {
+      footer={<ModalActions onCancel={requestClose} cancelLabel="Voltar" cancelDisabled={m.isPending} confirmLabel="Cancelar assinatura" onConfirm={() => {
               void singleFlight(() => m.mutateAsync().catch(() => undefined));
-            }}
-          >
-            Cancelar assinatura
-          </Button>
-        </>
-      }
+            }} loading={m.isPending} disabled={!reason.trim()} danger />}
     >
       <div className="stack-sm">
         <p style={{ margin: 0 }}>
@@ -902,20 +874,7 @@ function ChangeReview({
       open
       title={`Mudar para o plano ${plan.name}`}
       onClose={() => editor.close(onClose)}
-      footer={
-        <>
-          <Button variant="outline" onClick={() => editor.close(onClose)}>
-            Cancelar
-          </Button>
-          <Button
-            loading={pending}
-            disabled={!preview.data || preview.isFetching || preview.isError}
-            onClick={() => preview.data && onConfirm(preview.data.quoteToken)}
-          >
-            Confirmar mudança
-          </Button>
-        </>
-      }
+      footer={<ModalActions onCancel={() => editor.close(onClose)} confirmLabel="Confirmar mudança" onConfirm={() => preview.data && onConfirm(preview.data.quoteToken)} loading={pending} disabled={!preview.data || preview.isFetching || preview.isError} />}
     >
       {preview.isError ? (
         <ErrorCard error={preview.error} onRetry={preview.refetch} />

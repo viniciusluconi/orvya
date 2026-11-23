@@ -146,7 +146,7 @@ function CodexTab({ c }: { c: OpenAiConfig }) {
       {login?.status === 'starting' && (
         <Card title="Conectando com o ChatGPT">
           <Spinner label="O executor de revisões está pedindo o código de dispositivo à OpenAI…" />
-          {!ro && <div className="form-actions"><Button variant="ghost" loading={cancel.isPending} onClick={() => cancel.mutate()}>Cancelar</Button></div>}
+          {!ro && <div className="form-actions"><Button variant="outline" loading={cancel.isPending} onClick={() => cancel.mutate()}>Cancelar</Button></div>}
         </Card>
       )}
       {login?.status === 'waiting' && login.url && login.code && (
@@ -169,7 +169,7 @@ function CodexTab({ c }: { c: OpenAiConfig }) {
             <li><p className="m-0">Pronto: a conexão aparece aqui sozinha assim que você confirmar.</p></li>
           </ol>
           <p className="mt-4 mb-0 text-xs text-muted-foreground">Use só um código pedido nesta tela e nunca o passe a outra pessoa. Se a OpenAI recusar o login por código, ative o login por código de dispositivo nas configurações de segurança do ChatGPT (ou peça ao administrador do workspace).</p>
-          {!ro && <div className="form-actions"><Button variant="ghost" loading={cancel.isPending} onClick={() => cancel.mutate()}>Cancelar</Button></div>}
+          {!ro && <div className="form-actions"><Button variant="outline" loading={cancel.isPending} onClick={() => cancel.mutate()}>Cancelar</Button></div>}
         </Card>
       )}
       {login?.status === 'failed' && (

@@ -23,7 +23,7 @@ export function InvoiceModal({ accountId, charge, onClose, onSaved, review }: { 
   return v && v.canIssue ? (
     <InvoiceForm accountId={accountId} charge={charge} view={v} onClose={onClose} onSaved={onSaved} review={review} />
   ) : (
-    <Modal open onClose={onClose} title="Nota fiscal" width={560} footer={<><Button variant="outline" onClick={onClose}>Fechar</Button>{review && <Button onClick={review.onSkip}>Próxima cobrança</Button>}</>}>
+    <Modal open onClose={onClose} title="Nota fiscal" size="medium" footer={<><Button variant="outline" onClick={onClose}>Fechar</Button>{review && <Button onClick={review.onSkip}>Próxima cobrança</Button>}</>}>
       {review && <p className="text-sm text-muted-foreground">{review.label}</p>}
       {view.isError ? <ErrorCard error={view.error} onRetry={() => view.refetch()} /> : !v ? <Spinner /> : !v.invoice ? <p>Esta cobrança não possui nota fiscal e não está disponível para emissão.</p> : (
         <div className="flex flex-col gap-4">
@@ -105,8 +105,7 @@ function InvoiceForm({ accountId, charge, view, onClose, onSaved, review }: { ac
       open
       onClose={requestClose}
       title="Emitir nota fiscal"
-      description={`Cobrança de ${charge.customerName} — ${formatBRL(charge.value)}`}
-      width={760}
+      description={`Cobrança de ${charge.customerName} — ${formatBRL(charge.value)}`} size="wide"
       footer={
         <>
           <Button variant="outline" onClick={requestClose}>Cancelar</Button>

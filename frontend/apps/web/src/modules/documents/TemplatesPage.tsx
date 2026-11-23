@@ -1,7 +1,7 @@
 import { BulkTable as Table } from '@/components/BulkTable';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import DocxTemplateEditor from './DocxTemplateEditor';
-import { Card, FormRow, FormStack, Section, COLUMN_WIDTH } from '@orvya/ui';
+import { Card, FormRow, FormStack, Section, COLUMN_WIDTH, ModalActions } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useId, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -55,14 +55,8 @@ function TemplateEditor({ template, onClose }: { template: DocumentTemplate | nu
     <Modal
       open
       onClose={requestClose}
-      title={template ? 'Editar modelo de documento' : 'Adicionar modelo de documento'}
-      width={1080}
-      footer={
-        <>
-          <Button variant="outline" onClick={requestClose}>Cancelar</Button>
-          <Button variant="default" onClick={() => save.mutate()} loading={save.isPending}>Salvar</Button>
-        </>
-      }
+      title={template ? 'Editar modelo de documento' : 'Adicionar modelo de documento'} size="full"
+      footer={<ModalActions onCancel={requestClose} confirmLabel="Salvar" onConfirm={() => save.mutate()} loading={save.isPending} />}
     >
       <FormRow style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 260px', gap: 'var(--space-6)', alignItems: 'start' }}>
         <FormStack>

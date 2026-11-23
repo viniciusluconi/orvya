@@ -1,4 +1,4 @@
-import { TabPanel, COLUMN_WIDTH } from '@orvya/ui';
+import { TabPanel, COLUMN_WIDTH, ModalActions } from '@orvya/ui';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import { ErrorCard } from '@/components/ErrorCard';
@@ -498,16 +498,7 @@ function NotificationsTab({ c, onChange }: { c: Contact; onChange: () => void })
         open={open}
         onClose={close}
         title="Adicionar notificação"
-        footer={
-          <>
-            <Button variant="outline" onClick={close}>
-              Cancelar
-            </Button>
-            <Button variant="default" loading={add.isPending} type="submit" form="contact-notification-form">
-              Salvar
-            </Button>
-          </>
-        }
+        footer={<ModalActions onCancel={close} confirmLabel="Salvar" form="contact-notification-form" loading={add.isPending} />}
       >
         <form id="contact-notification-form" className="stack-sm" onSubmit={event => { event.preventDefault(); submit(); }}>
           <Field label="Tipo" required htmlFor="n-type" error={errors.type}>

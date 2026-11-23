@@ -269,7 +269,7 @@ export function LimitsModal({
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
   });
   return (
-    <FormModal open={!!tenant} onClose={onClose} title={`Limites de "${tenant?.name ?? ''}"`} confirmLabel="Salvar limites" onConfirm={() => m.mutate()} loading={m.isPending} width={720}>
+    <FormModal open={!!tenant} onClose={onClose} title={`Limites de "${tenant?.name ?? ''}"`} confirmLabel="Salvar limites" onConfirm={() => m.mutate()} loading={m.isPending}>
       <TableSurface compact caption="Limites personalizados" >
         <MatrixHeader>
           <MatrixRow>

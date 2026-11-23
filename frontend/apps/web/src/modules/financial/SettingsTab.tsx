@@ -1,6 +1,6 @@
 import { BulkTable as Table } from '@/components/BulkTable';
 import { useEditorGuard } from '@/lib/useEditorGuard';
-import { ColorInput, COLUMN_WIDTH } from '@orvya/ui';
+import { ColorInput, COLUMN_WIDTH, ModalActions } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -169,7 +169,7 @@ function CategoryForm({ category, roots, onClose }: { category: Category | null;
   const editor = useEditorGuard(f, save.isPending);
   const requestClose = () => editor.close(onClose);
   return (
-    <Modal open onClose={requestClose} title={category ? 'Editar categoria' : 'Adicionar categoria'} width={560} footer={<><Button variant="outline" onClick={requestClose}>Cancelar</Button><Button variant="default" loading={save.isPending} onClick={submit}>Salvar</Button></>}>
+    <Modal open onClose={requestClose} title={category ? 'Editar categoria' : 'Adicionar categoria'} size="medium" footer={<ModalActions onCancel={requestClose} confirmLabel="Salvar" onConfirm={submit} loading={save.isPending} />}>
       <div className="stack-sm">
         <FormRow style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 90px', gap: 'var(--space-3)', alignItems: 'end' }}>
           <Field label="Nome" required error={errors.name} htmlFor="cat-name">
@@ -262,7 +262,7 @@ function CostCenterForm({ center, onClose }: { center: CostCenter | null; onClos
   const editor = useEditorGuard({ name, active }, save.isPending);
   const requestClose = () => editor.close(onClose);
   return (
-    <Modal open onClose={requestClose} title={center ? 'Editar centro de custo' : 'Adicionar centro de custo'} width={480} footer={<><Button variant="outline" onClick={requestClose}>Cancelar</Button><Button variant="default" loading={save.isPending} onClick={submit}>Salvar</Button></>}>
+    <Modal open onClose={requestClose} title={center ? 'Editar centro de custo' : 'Adicionar centro de custo'} size="narrow" footer={<ModalActions onCancel={requestClose} confirmLabel="Salvar" onConfirm={submit} loading={save.isPending} />}>
       <div className="stack-sm">
         <Field label="Nome" required error={errors.name} htmlFor="cc-name">
           <TextInput id="cc-name" value={name} onChange={(e) => setName(e.target.value)} invalid={!!errors.name} />
@@ -387,7 +387,6 @@ function AccountForm({ account, onClose }: { account: Account | null; onClose: (
       open
       onClose={requestClose}
       title={account ? 'Editar conta' : 'Adicionar conta'}
-      width={680}
       footer={
         <>
           <Button variant="outline" onClick={requestClose}>Cancelar</Button>

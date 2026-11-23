@@ -8,6 +8,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   Icon, Button, Card, Checkbox, DescriptionList, Field, FormRow, MaskedInput, Modal, Select, Skeleton, TextInput, useConfirm, useToast,
+  ModalActions,
 } from '@orvya/ui';
 import { formatCpfCnpj, officeSchema, onlyDigits, UFS } from '@orvya/shared';
 import type { z } from 'zod';
@@ -259,15 +260,9 @@ function OfficeModal({ office, onClose }: { office: Office; onClose: () => void 
   return (
     <Modal
       open
-      onClose={requestClose}
-      width={800}
+      onClose={requestClose} size="wide"
       title="Editar dados do escritório"
-      footer={
-        <>
-          <Button variant="outline" onClick={requestClose}>Cancelar</Button>
-          <Button variant="default" loading={save.isPending} type="submit" form={formId}>Salvar</Button>
-        </>
-      }
+      footer={<ModalActions onCancel={requestClose} confirmLabel="Salvar" form={formId} loading={save.isPending} />}
     >
       <form id={formId} className="stack-sm" onSubmit={submit}>
         <FormRow>

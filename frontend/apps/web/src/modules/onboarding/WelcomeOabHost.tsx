@@ -72,7 +72,7 @@ function Welcome() {
   const needsAttention = progress?.status === 'FAILED' || progress?.status === 'PAUSED';
   const [progressHidden, hideProgress] = useDismissal(progress ? `orvya.welcome-oab.hidden.${progress.id}${needsAttention ? `.${progress.status}` : ''}` : null);
   return <>
-    <Modal open={open} onClose={() => { if (!start.isPending) setClosed(true); }} title="Bem-vindo ao Orvya!" width={520}>
+    <Modal open={open} onClose={() => { if (!start.isPending) setClosed(true); }} title="Bem-vindo ao Orvya!" size="narrow">
       <form noValidate className="grid gap-5" onSubmit={(event) => {
         event.preventDefault();
         if (start.isPending) return;

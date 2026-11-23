@@ -23,6 +23,7 @@ import {
   AlertDialogTitle,
 } from '@orvya/ui/shadcn/alert-dialog';
 import { Input } from '@orvya/ui/shadcn/input';
+import { Spinner } from '@orvya/ui/shadcn/spinner';
 import { TooltipProvider } from './Tooltip';
 
 // ---------------- Toast (doc 02 §4.6) ----------------
@@ -174,16 +175,11 @@ export function FeedbackProvider({
 
   const [dialog, setDialog] = useState<(ConfirmOptions & { id: number }) | null>(null);
   const [open, setOpen] = useState(false);
-  const [typed, setTyped] = useState('');
-  const cancelRef = useRef<HTMLButtonElement>(null);
-  const confirmRef = useRef<HTMLButtonElement>(null);
-  const typedRef = useRef<HTMLInputElement>(null);
   const confirm = useCallback(
     (o: ConfirmOptions) =>
       new Promise<boolean>((resolve) => {
         pending.current?.(false);
         pending.current = resolve;
-        setTyped('');
         setDialog({ ...o, id: ++seq.current });
         setOpen(true);
       }),
@@ -203,70 +199,86 @@ export function FeedbackProvider({
         {/* No celular os avisos ocupam a largura toda: sobem 80 px para não cobrir o rodapé dos modais e das gavetas, onde
             fica o botão principal (Salvar, Tentar novamente). */}
         <Toaster id={toasterId} position={toastPosition} mobileOffset={{ bottom: '5rem' }} closeButton visibleToasts={4} toastOptions={{ closeButtonAriaLabel: "Fechar aviso" }} containerAriaLabel="Notificações" />
-        {dialog && (
-          <AlertDialog
-            key={dialog.id}
-            open={open}
-            onOpenChange={(next) => {
-              if (!next) close(false);
-            }}
-          >
-            <AlertDialogContent
-              role="dialog"
-              data-overlay-layer=""
-              {...(dialog.message ? {} : { 'aria-describedby': undefined })}
-
-            >
-              <AlertDialogHeader>
-                <AlertDialogTitle>{dialog.title}</AlertDialogTitle>
-                {typeof dialog.message === 'string' ? (
-                  <AlertDialogDescription>{dialog.message}</AlertDialogDescription>
-                ) : (
-                  dialog.message && (
-                    <AlertDialogDescription asChild>
-                      <div>{dialog.message}</div>
-                    </AlertDialogDescription>
-                  )
-                )}
-              </AlertDialogHeader>
-              {dialog.warning && (
-                <div
-                  data-slot="confirm-warning"
-                  className="rounded-md bg-muted px-4 py-3 text-sm text-foreground"
-                >
-                  {dialog.warning}
-                </div>
-              )}
-              {dialog.typeToConfirm && (
-                <div className="grid gap-2 text-sm">
-                  <p className="m-0">
-                    Digite <strong>{dialog.typeToConfirm}</strong> para confirmar:
-                  </p>
-                  <Input
-                    ref={typedRef}
-                    value={typed}
-                    onChange={(e) => setTyped(e.target.value)}
-                    aria-label="Texto de confirmação"
-                    autoComplete="off"
-                  />
-                </div>
-              )}
-              <AlertDialogFooter>
-                <AlertDialogCancel ref={cancelRef}>{dialog.cancelLabel ?? 'Cancelar'}</AlertDialogCancel>
-                <AlertDialogAction
-                  ref={confirmRef}
-                  variant={dialog.danger ? 'destructive' : 'default'}
-                  disabled={!!dialog.typeToConfirm && typed.trim() !== dialog.typeToConfirm}
-                  onClick={() => close(true)}
-                >
-                  {dialog.confirmLabel ?? 'Confirmar'}
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
-        )}
+        {dialog && <ConfirmDialog key={dialog.id} {...dialog} open={open} onConfirm={() => close(true)} onCancel={() => close(false)} />}
       </TooltipProvider>
     </FeedbackCtx.Provider>
+  );
+}
+
+export interface ConfirmDialogProps extends Omit<ConfirmOptions, 'accent'> {
+  open: boolean;
+  /** Ação em andamento: o diálogo continua aberto, com o botão principal carregando e sem fechar, até a tela fechá-lo. */
+  loading?: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}
+
+/**
+ * Confirmação única do aplicativo, do Super Admin e do portal: título, mensagem, aviso opcional (em cinza) e, nas ações
+ * irreversíveis de alto impacto, o texto a digitar. "Cancelar" à esquerda do botão principal (vermelho com `danger`),
+ * como no rodapé dos modais. É o desenho do `useConfirm`; a tela usa este componente quando a ação continua com o
+ * diálogo aberto (`loading`). Confirmações com campos (motivo, senha, escolha) usam o `FormModal`.
+ */
+export function ConfirmDialog({ open, title, message, warning, confirmLabel = 'Confirmar', cancelLabel = 'Cancelar', danger, typeToConfirm, loading, onConfirm, onCancel }: ConfirmDialogProps) {
+  const [typed, setTyped] = useState('');
+  useEffect(() => { if (open) setTyped(''); }, [open]);
+  return (
+    <AlertDialog open={open} onOpenChange={(next) => { if (!next && !loading) onCancel(); }}>
+      <AlertDialogContent
+        role="dialog"
+        data-overlay-layer=""
+        aria-busy={loading || undefined}
+        {...(message ? {} : { 'aria-describedby': undefined })}
+      >
+        <AlertDialogHeader>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          {typeof message === 'string' ? (
+            <AlertDialogDescription>{message}</AlertDialogDescription>
+          ) : (
+            message && (
+              <AlertDialogDescription asChild>
+                <div>{message}</div>
+              </AlertDialogDescription>
+            )
+          )}
+        </AlertDialogHeader>
+        {warning && (
+          <div data-slot="confirm-warning" className="rounded-md bg-muted px-4 py-3 text-sm text-foreground">
+            {warning}
+          </div>
+        )}
+        {typeToConfirm && (
+          <div className="grid gap-2 text-sm">
+            <p className="m-0">
+              Digite <strong>{typeToConfirm}</strong> para confirmar:
+            </p>
+            <Input
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              aria-label="Texto de confirmação"
+              autoComplete="off"
+              disabled={loading}
+            />
+          </div>
+        )}
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={loading}>{cancelLabel}</AlertDialogCancel>
+          <AlertDialogAction
+            variant={danger ? 'destructive' : 'default'}
+            disabled={loading || (!!typeToConfirm && typed.trim() !== typeToConfirm)}
+            aria-busy={loading || undefined}
+            onClick={(event) => {
+              // A tela decide quando fechar (o Radix fecharia o diálogo no clique).
+              event.preventDefault();
+              onConfirm();
+            }}
+          >
+            {loading && <Spinner role={undefined} aria-label={undefined} aria-hidden />}
+            {confirmLabel}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 

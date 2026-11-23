@@ -300,7 +300,7 @@ export default function InstallPage() {
           <Button loading={busy} onClick={complete}>Concluir instalação</Button>
         )}
       </div>
-      <Modal open={!!smtpError} onClose={() => setSmtpError(null)} title="Falha no teste de SMTP" width={560} footer={<Button onClick={() => setSmtpError(null)}>Entendi</Button>}>
+      <Modal open={!!smtpError} onClose={() => setSmtpError(null)} title="Falha no teste de SMTP" size="medium" footer={<Button onClick={() => setSmtpError(null)}>Entendi</Button>}>
         <p className="m-0 text-sm [overflow-wrap:anywhere]">{smtpError}</p>
       </Modal>
     </PublicLayout>

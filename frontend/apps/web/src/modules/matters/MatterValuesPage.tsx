@@ -2,7 +2,7 @@ import { PageActionLink } from '@/components/PageActionLink';
 import { BulkTable as Table } from '@/components/BulkTable';
 import { usePerms } from '@/lib/auth';
 import { ErrorCard } from '@/components/ErrorCard';
-import { Kpi, KpiRow, COLUMN_WIDTH } from '@orvya/ui';
+import { Kpi, KpiRow, COLUMN_WIDTH, ModalActions } from '@orvya/ui';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
@@ -123,16 +123,7 @@ function DemandModal({
       open
       onClose={requestClose}
       title={demand ? 'Editar valor' : 'Adicionar valor'}
-      footer={
-        <>
-          <Button variant="outline" onClick={requestClose}>
-            Cancelar
-          </Button>
-          <Button loading={busy} onClick={save}>
-            Salvar
-          </Button>
-        </>
-      }
+      footer={<ModalActions onCancel={requestClose} confirmLabel="Salvar" onConfirm={save} loading={busy} />}
     >
       <FormStack>
         <Field label="Matéria" required error={errors.subject} htmlFor="d-subject">

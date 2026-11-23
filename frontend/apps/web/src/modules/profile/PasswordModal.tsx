@@ -1,11 +1,11 @@
 import { useId } from 'react';
-import { PasswordInput } from '@orvya/ui';
+import { PasswordInput, ModalActions } from '@orvya/ui';
 import { useDraftGuard } from '@orvya/ui';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
 import type { z } from 'zod';
-import { Button, Field, Modal, useToast } from '@orvya/ui';
+import { Field, Modal, useToast } from '@orvya/ui';
 import { changePasswordSchema } from '@orvya/shared';
 import { api } from '@/lib/api';
 import { applyApiErrors, onInvalid } from '@/lib/forms';
@@ -35,16 +35,7 @@ export function PasswordModal({ onClose }: { onClose: () => void }) {
       open
       onClose={requestClose}
       title="Alterar senha atual"
-      footer={
-        <>
-          <Button variant="outline" onClick={requestClose}>
-            Cancelar
-          </Button>
-          <Button variant="default" loading={m.isPending} type="submit" form={formId}>
-            Salvar
-          </Button>
-        </>
-      }
+      footer={<ModalActions onCancel={requestClose} confirmLabel="Salvar" form={formId} loading={m.isPending} />}
     >
       <form id={formId} className="stack-sm" onSubmit={handleSubmit((v) => m.mutate(v), onInvalid(toast))}>
         <Field label="Senha atual" required htmlFor="pw-cur" error={e.currentPassword?.message}>

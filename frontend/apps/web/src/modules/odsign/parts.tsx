@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  Autocomplete, Badge, Banner, Button, Field, FormStack, Icon, Modal, ProgressBar, RadioGroup, Switch, Textarea, useToast, type AcOption,
+  Autocomplete, Badge, Banner, Field, FormStack, Icon, Modal, ProgressBar, RadioGroup, Switch, Textarea, useToast, type AcOption,
+  ModalActions,
 } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { suggest } from '@/lib/lookups';
@@ -106,24 +107,12 @@ export function VoidModal({ envelope, remove = false, onClose, onVoided, onDelet
       open={!!envelope}
       onClose={onClose}
       title={remove ? 'Anular e excluir envelope' : 'Anular envelope'}
-      smallTitle
-      width={560}
-      footer={
-        <>
-          <Button variant="outline" onClick={onClose}>Cancelar</Button>
-          <Button
-            variant="destructive"
-            loading={mutation.isPending}
-            onClick={() => {
+      smallTitle size="medium"
+      footer={<ModalActions onCancel={onClose} confirmLabel={remove ? 'Anular e excluir' : 'Anular'} onConfirm={() => {
               if (!reason) return setError('Descreva o motivo da anulação.');
               if (reason.length > 200) return setError('Use até 200 caracteres.');
               mutation.mutate();
-            }}
-          >
-            {remove ? 'Anular e excluir' : 'Anular'}
-          </Button>
-        </>
-      }
+            }} loading={mutation.isPending} danger />}
     >
       <FormStack>
         {remove ? (
@@ -188,14 +177,8 @@ export function LinkModal({ envelope, onClose, onSaved }: { envelope: EnvelopeDe
       open={!!envelope}
       onClose={onClose}
       title="Vincular no Orvya"
-      smallTitle
-      width={560}
-      footer={
-        <>
-          <Button variant="outline" onClick={onClose}>Cancelar</Button>
-          <Button loading={mutation.isPending} onClick={() => mutation.mutate()}>Salvar vínculos</Button>
-        </>
-      }
+      smallTitle size="medium"
+      footer={<ModalActions onCancel={onClose} confirmLabel="Salvar vínculos" onConfirm={() => mutation.mutate()} loading={mutation.isPending} />}
     >
       <FormStack>
         <Field label="Contato" hint="O envelope aparece na aba Assinaturas do contato.">

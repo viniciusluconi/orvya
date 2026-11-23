@@ -75,7 +75,7 @@ export function StartReviewButton({ target, catalog, onStarted, size = 'sm' }: {
         open={confirming}
         onClose={() => setConfirming(false)}
         title={`Revisar ${text.title} · ${target.name}`}
-        footer={<><Button variant="ghost" onClick={() => setConfirming(false)}>Cancelar</Button><Button loading={start.isPending} disabled={!ready} onClick={() => start.mutate()}>Iniciar revisão</Button></>}
+        footer={<><Button variant="outline" onClick={() => setConfirming(false)}>Cancelar</Button><Button loading={start.isPending} disabled={!ready} onClick={() => start.mutate()}>Iniciar revisão</Button></>}
       >
         <div className="space-y-4 text-sm">
           {providers.length > 0 && (

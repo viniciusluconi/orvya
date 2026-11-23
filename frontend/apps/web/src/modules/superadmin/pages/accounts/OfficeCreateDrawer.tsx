@@ -76,11 +76,10 @@ export function OfficeCreateDrawer({ open, onClose }: { open: boolean; onClose: 
       open={open}
       onClose={close}
       title="Novo escritório"
-      placement="drawer"
-      width="var(--size-sa-drawer-w-wide)"
+      placement="drawer" size="medium"
       footer={
         <>
-          <Button variant="ghost" onClick={close} disabled={m.isPending}>Cancelar</Button>
+          <Button variant="outline" onClick={close} disabled={m.isPending}>Cancelar</Button>
           <Button type="submit" form={formId} loading={m.isPending} disabled={!perms.canWrite}>{mode === 'PAID' ? 'Criar e enviar cobrança' : 'Criar escritório'}</Button>
         </>
       }

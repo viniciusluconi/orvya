@@ -217,7 +217,6 @@ function EventModal({ id, onClose, onReprocess, canBilling, pending }: { id: str
       open
       onClose={onClose}
       title="Notificação de pagamento"
-      width={720}
       footer={
         <>
           <Button variant="outline" onClick={onClose}>Fechar</Button>

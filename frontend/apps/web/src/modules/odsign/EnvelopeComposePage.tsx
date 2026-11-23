@@ -87,7 +87,6 @@ function OrvyaDocumentsModal({ open, onClose, onPick, extensions }: { open: bool
       onClose={onClose}
       title="Documentos do Orvya"
       smallTitle
-      width={640}
       footer={
         <>
           <Button variant="outline" onClick={onClose}>Fechar</Button>

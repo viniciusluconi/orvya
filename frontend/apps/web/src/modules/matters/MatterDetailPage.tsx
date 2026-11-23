@@ -1,6 +1,6 @@
 import { useMatterSectionScroll } from './useMatterSectionScroll';
 import { MonitorIcon } from './components';
-import { Badge, Tabs, Skeleton } from '@orvya/ui';
+import { Badge, Tabs, Skeleton, ModalActions } from '@orvya/ui';
 import { Link } from 'react-router-dom';
 import { ErrorCard } from '@/components/ErrorCard';
 import type { MatterEditSession } from './MatterEditDrawer';
@@ -532,15 +532,7 @@ export default function MatterDetailPage() {
         onClose={() => setAttachMode(null)}
         title={attachMode === 'child' ? 'Apensar outro processo a este' : 'Apensar este processo a outro'}
         smallTitle
-        width={640}
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setAttachMode(null)}>
-              Cancelar
-            </Button>
-            <Button
-              disabled={!attachTarget}
-              onClick={async () => {
+        footer={<ModalActions onCancel={() => setAttachMode(null)} confirmLabel="Apensar" onConfirm={async () => {
                 if (!attachTarget) return;
                 const ok = await act(
                   () =>
@@ -551,12 +543,7 @@ export default function MatterDetailPage() {
                   'Registrando apenso…',
                 );
                 if (ok) setAttachMode(null);
-              }}
-            >
-              Apensar
-            </Button>
-          </>
-        }
+              }} disabled={!attachTarget} />}
       >
         <Field label={attachMode === 'child' ? 'Processo a ser apensado' : 'Processo principal'} required>
           <Autocomplete
@@ -577,15 +564,8 @@ export default function MatterDetailPage() {
         open={instOpen}
         onClose={() => setInstOpen(false)}
         title="Alterar instância atual"
-        smallTitle
-        width={560}
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setInstOpen(false)}>
-              Cancelar
-            </Button>
-            <Button
-              onClick={async () => {
+        smallTitle size="medium"
+        footer={<ModalActions onCancel={() => setInstOpen(false)} confirmLabel="Salvar" onConfirm={async () => {
                 if (
                   await act(
                     () => api.patch(`/matters/${m.id}/current-instance`, { instance: newInst }),
@@ -594,12 +574,7 @@ export default function MatterDetailPage() {
                   )
                 )
                   setInstOpen(false);
-              }}
-            >
-              Salvar
-            </Button>
-          </>
-        }
+              }} />}
       >
         <Field label="Instância" required htmlFor="cur-inst">
           <Select

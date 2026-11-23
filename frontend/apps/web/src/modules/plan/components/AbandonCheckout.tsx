@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, Modal, useToast } from '@orvya/ui';
+import { ConfirmDialog, useToast } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { useRefreshMe } from '@/lib/auth';
 import { useSingleFlight } from '@/lib/useSingleFlight';
@@ -41,39 +41,24 @@ export function AbandonCheckoutModal({
       void qc.invalidateQueries({ queryKey: ['subscription'] });
     },
   });
+  // A confirmação única do design system (a mesma do useConfirm), aberta durante o cancelamento, que segue no botão.
   return (
-    <Modal
+    <ConfirmDialog
       open
-      role="alertdialog"
-      onClose={() => !abandon.isPending && onClose()}
       title={switching ? 'Trocar a contratação em aberto?' : 'Desistir da contratação?'}
-      width={480}
-      footer={
-        <>
-          <Button variant="outline" disabled={abandon.isPending} onClick={onClose}>
-            Manter contratação
-          </Button>
-          <Button
-            variant={switching ? 'default' : 'destructive'}
-            loading={abandon.isPending}
-            onClick={() => {
-              void singleFlight(() => abandon.mutateAsync().catch(() => undefined));
-            }}
-          >
-            {switching ? 'Cancelar e escolher outro' : 'Desistir da contratação'}
-          </Button>
-        </>
-      }
-    >
-      <div className="space-y-3 text-sm leading-6">
-        <p>
-          A contratação do plano <strong>{planName}</strong> e a fatura em aberto serão canceladas. O escritório volta à
-          situação anterior ao checkout (período de teste ou plano atual), sem perder dados.
-        </p>
-        <p className="text-muted-foreground">
-          Se você já pagou, não desista: aguarde alguns instantes para a confirmação do provedor.
-        </p>
-      </div>
-    </Modal>
+      message={<p className="m-0">
+        A contratação do plano <strong>{planName}</strong> e a fatura em aberto serão canceladas. O escritório volta à
+        situação anterior ao checkout (período de teste ou plano atual), sem perder dados.
+      </p>}
+      warning="Se você já pagou, não desista: aguarde alguns instantes para a confirmação do provedor."
+      cancelLabel="Manter contratação"
+      confirmLabel={switching ? 'Cancelar e escolher outro' : 'Desistir da contratação'}
+      danger={!switching}
+      loading={abandon.isPending}
+      onCancel={onClose}
+      onConfirm={() => {
+        void singleFlight(() => abandon.mutateAsync().catch(() => undefined));
+      }}
+    />
   );
 }

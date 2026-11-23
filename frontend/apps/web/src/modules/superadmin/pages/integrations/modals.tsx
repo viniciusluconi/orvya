@@ -78,7 +78,7 @@ export function SmtpModal({ current, onClose }: { current: Integrations['smtp'];
   });
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV((o) => ({ ...o, [k]: e.target.value }));
   return (
-    <FormModal open onClose={onClose} title="Configurar e-mail de envio" confirmLabel="Salvar" loading={m.isPending} onConfirm={() => m.mutate()} disabled={!v.host || !v.fromEmail} width={640}>
+    <FormModal open onClose={onClose} title="Configurar e-mail de envio" confirmLabel="Salvar" loading={m.isPending} onConfirm={() => m.mutate()} disabled={!v.host || !v.fromEmail}>
       <FormRow cols={3}>
         <Field label="Servidor" required htmlFor="sm-host">
           <TextInput id="sm-host" value={v.host} onChange={set('host')} />
@@ -147,7 +147,6 @@ export function StorageModal({ current, onClose }: { current: StorageView; onClo
       loading={m.isPending}
       onConfirm={() => m.mutate()}
       disabled={!v.region.trim() || !v.bucket.trim() || !v.accessKeyId.trim() || (!sameKey && !v.secretAccessKey)}
-      width={640}
     >
       <FormRow>
         <Field label="Região" required htmlFor="s3-region" hint="Ex.: sa-east-1 (São Paulo)">
@@ -195,7 +194,7 @@ export function GoogleModal({ current, onClose }: { current: Integrations['googl
   });
   const idOk = /^[\w.-]+\.apps\.googleusercontent\.com$/.test(clientId.trim());
   return (
-    <FormModal open onClose={onClose} title="Configurar Login com Google" confirmLabel="Salvar" loading={m.isPending} onConfirm={() => m.mutate()} disabled={!idOk || (!current.secretMasked && !clientSecret.trim())} width={640}>
+    <FormModal open onClose={onClose} title="Configurar Login com Google" confirmLabel="Salvar" loading={m.isPending} onConfirm={() => m.mutate()} disabled={!idOk || (!current.secretMasked && !clientSecret.trim())}>
       <p className="muted m-0">
         No Google Cloud Console (APIs e serviços › Credenciais), crie um ID do cliente OAuth do tipo “Aplicativo da Web” e cadastre os endereços abaixo. Escopos usados: openid, email e profile.
       </p>
@@ -237,7 +236,7 @@ export function OdsignModal({ current, onClose }: { current: Integrations['odsig
   });
   const idOk = /^[A-Za-z0-9]{20,64}$/.test(clientId.trim());
   return (
-    <FormModal open onClose={onClose} title="Configurar o aplicativo do ODSign" confirmLabel="Salvar" loading={m.isPending} onConfirm={() => m.mutate()} disabled={!idOk || (!current.secretMasked && !clientSecret.trim())} width={640}>
+    <FormModal open onClose={onClose} title="Configurar o aplicativo do ODSign" confirmLabel="Salvar" loading={m.isPending} onConfirm={() => m.mutate()} disabled={!idOk || (!current.secretMasked && !clientSecret.trim())}>
       <p className="muted m-0">
         No servidor do ODSign, a equipe cadastra o aplicativo Orvya com <code>php artisan oauth:client</code>, informando os endereços abaixo. O comando mostra o client_id, o client_secret e o segredo dos eventos uma única vez.
       </p>
@@ -293,7 +292,7 @@ export function TenantsAccountsModal({ provider, onClose }: { provider: 'ASAAS' 
       : []),
   ];
   return (
-    <Modal open onClose={onClose} title={`Contas ${CHARGE_PROVIDER_LABEL[provider]} dos escritórios`} width={880}>
+    <Modal open onClose={onClose} title={`Contas ${CHARGE_PROVIDER_LABEL[provider]} dos escritórios`} size="xwide">
       {q.isError ? (
         <ErrorCard error={q.error} onRetry={q.refetch} />
       ) : !q.data ? (

@@ -308,7 +308,7 @@ function DocumentEditor({ kind: rawKind, context, onClose }: QuickAddProps) {
   }
 
   return (
-    <Modal open onClose={requestClose} title={title} width={kind === 'DOCUMENT_STANDARD' && step === 2 ? 920 : 760} accent="var(--primary)" footer={footer}><FormErrorSummary errors={errors} />
+    <Modal open onClose={requestClose} title={title} size={kind === 'DOCUMENT_STANDARD' && step === 2 ? 'xwide' : 'wide'} accent="var(--primary)" footer={footer}><FormErrorSummary errors={errors} />
       {body}
     </Modal>
   );

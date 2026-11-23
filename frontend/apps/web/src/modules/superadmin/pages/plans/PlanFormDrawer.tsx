@@ -197,8 +197,7 @@ export function PlanFormDrawer({ planId, onClose, onCreated }: { planId: string;
     <Modal
       open
       onClose={close}
-      placement="drawer"
-      width="var(--size-sa-drawer-w-wide)"
+      placement="drawer" size="medium"
       title={isNew ? 'Novo plano' : plan.data ? `Editar plano · ${plan.data.name}` : 'Plano'}
       description={!isNew && plan.data ? `${plan.data.subscribers} assinante(s) ativo(s)` : undefined}
       footer={footer}
@@ -220,9 +219,9 @@ export function PlanFormDrawer({ planId, onClose, onCreated }: { planId: string;
   );
 
   const actions = ro
-    ? <Button variant="ghost" onClick={close}>Fechar</Button>
+    ? <Button variant="outline" onClick={close}>Fechar</Button>
     : <>
-      <Button variant="ghost" disabled={save.isPending} onClick={close}>Cancelar</Button>
+      <Button variant="outline" disabled={save.isPending} onClick={close}>Cancelar</Button>
       <Button type="submit" form={formId} loading={save.isPending}>{isNew ? 'Criar plano' : 'Salvar'}</Button>
     </>;
 

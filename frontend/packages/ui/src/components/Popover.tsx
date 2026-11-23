@@ -341,7 +341,7 @@ export function FilterPanel({
     <div className="flex min-w-[min(var(--size-filter-w),calc(100vw-var(--space-5)))] flex-col gap-3 p-4">
       {children}
       <div className="flex flex-wrap justify-end gap-2 border-t border-divider pt-2">
-        <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
+        <Button type="button" variant="outline" size="sm" onClick={onCancel}>
           Cancelar
         </Button>
         <Button type="button" size="sm" onClick={onApply}>

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, DateInput, EmptyState, Field, Icon, IconButton, Modal, RowMenu, Skeleton, Table, Textarea, TextInput, useConfirm, useToast, type MenuItem, COLUMN_WIDTH } from '@orvya/ui';
+import { Badge, Button, DateInput, EmptyState, Field, Icon, IconButton, Modal, RowMenu, Skeleton, Table, Textarea, TextInput, useConfirm, useToast, type MenuItem, COLUMN_WIDTH, ModalActions } from '@orvya/ui';
 import { formatBRL, formatCpfCnpj } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { date, todayIso } from '@/lib/format';
@@ -198,10 +198,7 @@ function DueDateDialog({ accountId, charge, onClose, onSaved }: { accountId: str
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
   });
   return (
-    <Modal open onClose={onClose} title="Alterar vencimento" width={420} footer={<>
-      <Button variant="outline" onClick={onClose}>Cancelar</Button>
-      <Button loading={m.isPending} disabled={!value || tooSoon} onClick={() => m.mutate()}>Salvar</Button>
-    </>}>
+    <Modal open onClose={onClose} title="Alterar vencimento" size="narrow" footer={<ModalActions onCancel={onClose} confirmLabel="Salvar" onConfirm={() => m.mutate()} loading={m.isPending} disabled={!value || tooSoon} />}>
       <p className="m-0 text-sm text-muted-foreground">Vencimento atual: {date(charge.dueDate)}. A nova data deve ser posterior a hoje.</p>
       <Field label="Novo vencimento" error={tooSoon ? 'Escolha uma data posterior a hoje.' : undefined}>
         <DateInput value={value} onChange={setValue} aria-label="Novo vencimento" invalid={tooSoon} />
@@ -220,10 +217,7 @@ function EmailDialog({ accountId, path, initial, onClose }: { accountId: string;
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
   });
   return (
-    <Modal open onClose={onClose} title="Enviar por e-mail" width={420} footer={<>
-      <Button variant="outline" onClick={onClose}>Cancelar</Button>
-      <Button loading={m.isPending} disabled={!/@/.test(email)} onClick={() => m.mutate()}>Enviar</Button>
-    </>}>
+    <Modal open onClose={onClose} title="Enviar por e-mail" size="narrow" footer={<ModalActions onCancel={onClose} confirmLabel="Enviar" onConfirm={() => m.mutate()} loading={m.isPending} disabled={!/@/.test(email)} />}>
       <Field label="E-mail do destinatário" htmlFor="efi-mail">
         <TextInput id="efi-mail" type="email" value={email} onChange={(e) => setEmail(e.target.value.trim())} />
       </Field>
@@ -326,7 +320,7 @@ export function EfiDetailModal({ accountId, initial, onClose, onReplicate }: { a
     <Modal
       open
       onClose={onClose}
-      width={760}
+      size="wide"
       title={
         <span className="flex items-center gap-2">
           {back && <IconButton label="Voltar ao carnê" variant="ghost" size="icon-sm" onClick={back}><Icon name="arrow_back" /></IconButton>}

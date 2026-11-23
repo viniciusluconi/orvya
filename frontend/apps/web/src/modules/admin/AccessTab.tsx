@@ -1,4 +1,4 @@
-import { SearchBox } from '@orvya/ui';
+import { SearchBox, ModalActions } from '@orvya/ui';
 import { BulkTable as Table } from '@/components/BulkTable';
 import { useSearchParams } from 'react-router-dom';
 import { useEditorGuard } from '@/lib/useEditorGuard';
@@ -254,19 +254,9 @@ function MemberModal({ member, onClose }: { member: Member | null; onClose: () =
   return (
     <Modal
       open
-      onClose={requestClose}
-      width={920}
+      onClose={requestClose} size="xwide"
       title={member ? 'Editar usuário' : 'Adicionar usuário'}
-      footer={
-        <>
-          <Button variant="outline" onClick={requestClose}>
-            Cancelar
-          </Button>
-          <Button variant="default" loading={save.isPending} type="submit" form="member-form">
-            {member ? 'Salvar' : 'Enviar convite'}
-          </Button>
-        </>
-      }
+      footer={<ModalActions onCancel={requestClose} confirmLabel={member ? 'Salvar' : 'Enviar convite'} form="member-form" loading={save.isPending} />}
     >
       <form id="member-form" className="stack-sm" onSubmit={(event) => { event.preventDefault(); if (!save.isPending) save.mutate(); }}>
         {member && <p className="muted">Nome e e-mail pertencem à identidade global do usuário e são alterados pelo próprio usuário no perfil. Aqui você configura o acesso a este escritório.</p>}
@@ -464,16 +454,7 @@ function PortalClientModal({ onClose }: { onClose: () => void }) {
       open
       onClose={requestClose}
       title="Adicionar cliente ao portal"
-      footer={
-        <>
-          <Button variant="outline" onClick={requestClose}>
-            Cancelar
-          </Button>
-          <Button variant="default" loading={save.isPending} disabled={looking || !contact || !email.trim()} type="submit" form="portal-client-form">
-            Enviar convite
-          </Button>
-        </>
-      }
+      footer={<ModalActions onCancel={requestClose} confirmLabel="Enviar convite" form="portal-client-form" loading={save.isPending} disabled={looking || !contact || !email.trim()} />}
     >
       <form id="portal-client-form" className="stack-sm" onSubmit={(event) => { event.preventDefault(); if (!save.isPending) save.mutate(); }}>
         {lookupError != null && <ErrorCard error={lookupError} onRetry={() => { void pick(contact, true); }} />}

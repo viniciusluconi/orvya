@@ -10,6 +10,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { usePagedQuery } from '@/lib/usePagedQuery';
 import {
   Icon, Autocomplete, BulkBar, Button, Chip, DateInput, Dropdown, EmptyState, FilterButton, FilterChips, FilterPanel, FilterSection, Modal, PageHeader, Pagination, SearchField, Select, TableCount, useConfirm, useToast, type AcOption,
+  ModalActions,
 } from '@orvya/ui';
 import { DOCUMENT_KIND_LABEL, type DocumentBatchInput } from '@orvya/shared';
 import { usePerms } from '@/lib/auth';
@@ -295,22 +296,8 @@ export default function DocumentsPage() {
         open={responsibleModal}
         onClose={() => setResponsibleModal(false)}
         title="Alterar responsável"
-        smallTitle
-        width={560}
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setResponsibleModal(false)}>
-              Cancelar
-            </Button>
-            <Button
-              disabled={!batchResponsible}
-              loading={batch.isPending}
-              onClick={() => batch.mutate('RESPONSIBLE', { onSettled: () => setResponsibleModal(false) })}
-            >
-              Aplicar
-            </Button>
-          </>
-        }
+        smallTitle size="medium"
+        footer={<ModalActions onCancel={() => setResponsibleModal(false)} confirmLabel="Aplicar" onConfirm={() => batch.mutate('RESPONSIBLE', { onSettled: () => setResponsibleModal(false) })} loading={batch.isPending} disabled={!batchResponsible} />}
       >
         <p className="muted">{selected.length} documento(s) selecionado(s).</p>
         <Select aria-label="Novo responsável" value={batchResponsible} onChange={(e) => setBatchResponsible(e.target.value)} placeholder="Escolha o responsável" options={members.members.map((m) => ({ value: m.userId, label: m.name }))} />

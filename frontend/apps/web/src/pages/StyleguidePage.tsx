@@ -1,6 +1,6 @@
 import { Bar, BarChart, CartesianGrid, XAxis } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@orvya/ui/shadcn/chart';
-import { Tooltip, COLUMN_WIDTH, ICON_SIZES, ILLUSTRATIONS, type IconSize, type IllustrationName } from '@orvya/ui';
+import { Tooltip, COLUMN_WIDTH, ICON_SIZES, ILLUSTRATIONS, ModalActions, type IconSize, type IllustrationName } from '@orvya/ui';
 import { TabPanel } from '@orvya/ui';
 import { AddButton } from '@/components/AddButton';
 import { useState } from 'react';
@@ -94,8 +94,7 @@ export default function StyleguidePage() {
           <Button variant="default" size="sm">Contratar</Button>
           <Button variant="outline">Adicionar tarefa</Button>
           <Button variant="outline" iconRight={<Icon name="keyboard_arrow_down" />}>Por semana</Button>
-          <Button variant="link">Salvar</Button>
-          <Button variant="link">Cancelar</Button>
+          <Button variant="link">Ver detalhes</Button>
           <Button variant="destructive">Excluir mesmo assim</Button>
           <Button variant="secondary">Secundário</Button>
           <Button loading>Salvando</Button>
@@ -338,7 +337,7 @@ export default function StyleguidePage() {
         onClose={() => setModal(false)}
         title="Adicionar tarefa"
         accent="var(--chart-3)"
-        footer={<><Button variant="outline" onClick={() => setModal(false)}>Cancelar</Button><Button variant="default">Salvar</Button></>}
+        footer={<ModalActions onCancel={() => setModal(false)} confirmLabel="Salvar" />}
       >
         <Field label="Descrição da tarefa" required>
           <Textarea placeholder="Digite a descrição da tarefa" />

@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react';
 import { mobilePhoneSchema } from '@orvya/shared';
-import { Button, Field, MaskedInput, Modal, masks, useToast } from '@orvya/ui';
+import { Field, MaskedInput, Modal, masks, useToast, ModalActions } from '@orvya/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useMe, useRefreshMe } from '@/lib/auth';
 
@@ -23,10 +23,7 @@ export function PhoneModal({ onClose }: { onClose: () => void }) {
       open
       onClose={onClose}
       title={current ? 'Alterar celular' : 'Informar celular'}
-      footer={<>
-        <Button variant="outline" onClick={onClose}>Cancelar</Button>
-        <Button type="submit" form={formId} loading={busy}>Salvar celular</Button>
-      </>}
+      footer={<ModalActions onCancel={onClose} confirmLabel="Salvar celular" form={formId} loading={busy} />}
     >
       <form id={formId} noValidate className="stack-sm" onSubmit={async (event) => {
         event.preventDefault();

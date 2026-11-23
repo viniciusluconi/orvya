@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatCpfCnpj } from '@orvya/shared';
-import { Autocomplete, Banner, Button, Field, FormStack, Modal, RadioGroup, Spinner, useToast, type AcOption } from '@orvya/ui';
+import { Autocomplete, Banner, Button, Field, FormStack, Modal, RadioGroup, Spinner, useToast, type AcOption, ModalActions } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
 import { suggest } from '@/lib/lookups';
@@ -54,14 +54,8 @@ export function LinkContactModal({ accountId, charge, onClose }: { accountId: st
       open={open}
       onClose={onClose}
       title="Vincular ao cadastro de contatos"
-      smallTitle
-      width={600}
-      footer={
-        <>
-          <Button variant="outline" onClick={onClose}>Cancelar</Button>
-          <Button loading={link.isPending} disabled={!contactId || busy || contactId === data?.linked?.id} onClick={() => link.mutate(contactId)}>Vincular</Button>
-        </>
-      }
+      smallTitle size="medium"
+      footer={<ModalActions onCancel={onClose} confirmLabel="Vincular" onConfirm={() => link.mutate(contactId)} loading={link.isPending} disabled={!contactId || busy || contactId === data?.linked?.id} />}
     >
       {q.isLoading ? (
         <Spinner label="Procurando contatos com o mesmo CPF/CNPJ…" />

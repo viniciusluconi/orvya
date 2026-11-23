@@ -44,7 +44,7 @@ export function ChargeInfo({ c }: { c: Pick<ChargeResult, 'invoiceUrl' | 'bankSl
 
 export function ChargeResultModal({ result, onClose }: { result: ChargeResult; onClose: () => void }) {
   return (
-    <Modal open onClose={onClose} title="Cobrança emitida" width={620} footer={<Button variant="default" onClick={onClose}>Concluir</Button>}>
+    <Modal open onClose={onClose} title="Cobrança emitida" size="medium" footer={<Button variant="default" onClick={onClose}>Concluir</Button>}>
       <ChargeInfo c={result} />
     </Modal>
   );

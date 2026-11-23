@@ -214,7 +214,7 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
   const invalid = () => toast.error('Revise os campos indicados');
 
   const title = editing ? 'Editar contato' : 'Adicionar contato';
-  const modal = (children: ReactNode) => <Modal open onClose={() => draft.close(onClose!)} title={title} width={1040}>{children}</Modal>;
+  const modal = (children: ReactNode) => <Modal open onClose={() => draft.close(onClose!)} title={title} size="full">{children}</Modal>;
   if (editing && existing.isError) return embedded ? modal(<ErrorCard error={existing.error} onRetry={() => existing.refetch()} />) : <><PageHeader title="Editar contato" /><ErrorCard error={existing.error} onRetry={() => existing.refetch()} /></>;
   if (editing && existing.isLoading) return embedded ? modal(<Spinner />) : <PageLoading />;
   const err = (p: string) => fieldError(errors, p);

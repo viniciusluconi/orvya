@@ -109,8 +109,7 @@ export function CompletionPromptProvider({ children }: { children: ReactNode }) 
           open
           onClose={() => { if (!saving) dismiss(); }}
           title={`${canceling ? 'Cancelar' : 'Concluir'} ${noun.noun}`}
-          description={pending.activity.title}
-          width={520}
+          description={pending.activity.title} size="narrow"
           footer={canceling ? <>
             <Button variant="outline" disabled={saving} onClick={() => { if (pending.direct) dismiss(); else { setMode('complete'); setError(''); } }}>Voltar</Button>
             <Button variant="destructive" loading={saving} disabled={result.length > MAX_RESULT} onClick={confirm}>{`Cancelar ${noun.noun}`}</Button>

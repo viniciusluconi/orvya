@@ -2,7 +2,7 @@ import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { activityTitleItemSchema, ACTIVITY_TYPE_LABEL, type ActivityTitleItem, type ActivityTitleType } from '@orvya/shared';
-import { Button, Field, FormStack, Modal, TextInput, Textarea, useToast } from '@orvya/ui';
+import { Field, FormStack, Modal, TextInput, Textarea, useToast, ModalActions } from '@orvya/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { cacheTitleItem, titleItemsPath } from './title-items';
 
@@ -48,7 +48,7 @@ export function TitleItemModal({ type, item, initialName, onClose, onSaved }: { 
   };
   return (
     <Modal dividers={false} open onClose={requestClose} title={`${item ? 'Editar' : 'Cadastrar'} item — ${ACTIVITY_TYPE_LABEL[type]}`}
-      footer={<><Button variant="outline" disabled={save.isPending} onClick={requestClose}>Cancelar</Button><Button variant="default" loading={save.isPending} onClick={submit}>Salvar</Button></>}>
+      footer={<ModalActions onCancel={requestClose} cancelDisabled={save.isPending} confirmLabel="Salvar" onConfirm={submit} loading={save.isPending} />}>
       <FormStack>
       <Field label="Título" required htmlFor="title-item-name" error={error} hint={item ? 'A alteração será usada nas próximas seleções. Os títulos das atividades já salvas serão preservados.' : undefined}>
         <TextInput id="title-item-name" value={name} maxLength={500} invalid={!!error} disabled={save.isPending} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (!save.isPending) submit(); } }} />

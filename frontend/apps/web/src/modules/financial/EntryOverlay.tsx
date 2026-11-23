@@ -77,7 +77,7 @@ export function EntryViewModal({ id, onClose, readOnly = false }: { id: string; 
   const charge = entry ? chargeFromRecord(entry) : null;
   const kinds: Record<string, string> = entry?.direction === 'OUT' ? ENTRY_OUT_KIND_LABEL : ENTRY_IN_KIND_LABEL;
   return <>
-    <Modal open dividers={false} unpadded width={800} onClose={requestClose} title={entry?.description ?? 'Lançamento financeiro'}
+    <Modal open dividers={false} unpadded size="wide" onClose={requestClose} title={entry?.description ?? 'Lançamento financeiro'}
       ariaLabel={entry ? `Lançamento: ${entry.description}` : 'Lançamento financeiro'} accent={entry?.direction === 'OUT' ? 'var(--destructive)' : 'var(--primary)'}
       footer={entry && !query.isError ? <div role="toolbar" aria-label="Ações do lançamento" className="grid w-full grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end [&>:last-child:nth-child(odd)]:col-span-2">
         <Button variant="outline" className="sm:mr-auto" icon={<Icon name="delete" />} disabled={readOnly || pending || !!entry.billId} onClick={() => void askDelete()}>Excluir</Button>

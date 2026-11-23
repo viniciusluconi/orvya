@@ -217,7 +217,7 @@ function NewInvoiceModal({ onClose }: { onClose: () => void }) {
     },
   });
   return (
-    <FormModal open onClose={onClose} title="Adicionar cobrança avulsa" confirmLabel="Criar cobrança" loading={m.isPending} onConfirm={handleSubmit((v) => m.mutate(v), onInvalid(toast))} width={560}>
+    <FormModal open onClose={onClose} title="Adicionar cobrança avulsa" confirmLabel="Criar cobrança" loading={m.isPending} onConfirm={handleSubmit((v) => m.mutate(v), onInvalid(toast))} size="medium">
       {savedIntent && <p role="status">Retomando a emissão anterior. A mesma identificação será reutilizada para evitar duplicidade.</p>}
       <Field label="Escritório" required error={e.tenantId?.message}>
         <Autocomplete

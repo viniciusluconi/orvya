@@ -97,7 +97,7 @@ function NoticeForm({ notice, onClose }: { notice?: PlatformNotice; onClose: () 
     save.mutate(parsed.data);
   };
   return (
-    <FormModal open onClose={onClose} title={notice ? 'Editar aviso' : 'Adicionar aviso'} confirmLabel="Salvar aviso" loading={save.isPending} onConfirm={submit} width={760}>
+    <FormModal open onClose={onClose} title={notice ? 'Editar aviso' : 'Adicionar aviso'} confirmLabel="Salvar aviso" loading={save.isPending} onConfirm={submit} size="wide">
       <Field label="Texto do aviso" htmlFor="notice-text" required error={errors.text} hint="Até 300 caracteres. Prefira uma mensagem curta para a faixa de uma linha.">
         <Textarea id="notice-text" rows={2} maxLength={300} value={value.text} onChange={event => set({ text: event.target.value })} />
       </Field>

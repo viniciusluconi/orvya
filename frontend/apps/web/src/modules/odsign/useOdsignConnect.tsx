@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Modal, useToast } from '@orvya/ui';
+import { Modal, useToast, ModalActions } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { useRefreshMe } from '@/lib/auth';
 import { ODSIGN_KEY, type OdsignAttempt } from './api';
@@ -160,28 +160,16 @@ export function useOdsignConnect() {
         open={!!waiting}
         onClose={() => void cancel()}
         title="Conclua a conexão na janela do ODSign"
-        description="Entre no ODSign (ou crie a conta), confira o que o Orvya vai acessar e clique em Permitir. Esta tela segue sozinha quando você terminar."
-        width={440}
-        footer={
-          <>
-            <Button variant="outline" onClick={() => void cancel()} loading={deciding}>Cancelar</Button>
-            <Button onClick={() => { if (waiting) window.open(waiting.url, WINDOW_NAME, popupFeatures()); }}>Abrir de novo</Button>
-          </>
-        }
+        description="Entre no ODSign (ou crie a conta), confira o que o Orvya vai acessar e clique em Permitir. Esta tela segue sozinha quando você terminar." size="narrow"
+        footer={<ModalActions onCancel={() => void cancel()} cancelLoading={deciding} confirmLabel="Abrir de novo" onConfirm={() => { if (waiting) window.open(waiting.url, WINDOW_NAME, popupFeatures()); }} />}
       >
         <p className="m-0 text-sm text-muted-foreground">Não encontrou a janela? Clique em Abrir de novo. Ela pode ter ficado atrás desta.</p>
       </Modal>
       <Modal
         open={!!confirming}
         onClose={() => void cancel()}
-        title="A conta ODSign é outra"
-        width={440}
-        footer={
-          <>
-            <Button variant="outline" onClick={() => void cancel()} disabled={deciding}>Cancelar</Button>
-            <Button onClick={() => void confirm()} loading={deciding}>Conectar mesmo assim</Button>
-          </>
-        }
+        title="A conta ODSign é outra" size="narrow"
+        footer={<ModalActions onCancel={() => void cancel()} cancelDisabled={deciding} confirmLabel="Conectar mesmo assim" onConfirm={() => void confirm()} loading={deciding} />}
       >
         <p className="m-0 text-sm">
           Você autorizou a conta <strong>{confirming?.result?.accountName ?? 'nova'}</strong>, mas os envelopes do Orvya são

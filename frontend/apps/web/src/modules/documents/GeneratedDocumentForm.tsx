@@ -68,7 +68,7 @@ export default function GeneratedDocumentForm({ context, onClose }: QuickAddProp
   const editor = useEditorGuard({ link, person, responsible, templateId, title, format, customValues }, generate.isPending);
   const close = () => editor.close(onClose);
   const pdfEnabled = !template?.storageKey || capabilities.data?.pdfAvailable;
-  return <Modal open width={760} title={variables ? 'Completar o documento' : 'Gerar documento'} onClose={close} footer={variables ? <>
+  return <Modal open size="wide" title={variables ? 'Completar o documento' : 'Gerar documento'} onClose={close} footer={variables ? <>
     <Button variant="outline" onClick={() => setVariables(null)} disabled={generate.isPending}>Voltar</Button>
     <Button loading={generate.isPending} onClick={() => generate.mutate(true)}>Gerar documento</Button>
   </> : <>

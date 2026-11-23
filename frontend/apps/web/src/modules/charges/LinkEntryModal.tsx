@@ -41,8 +41,7 @@ export function LinkEntryModal({ accountId, charge, onClose, onSaved, review }: 
     <Modal
       open
       onClose={onClose}
-      title={review ? `Vincular a lançamento — ${review.label}` : 'Vincular a lançamento'}
-      width={560}
+      title={review ? `Vincular a lançamento — ${review.label}` : 'Vincular a lançamento'} size="medium"
       footer={
         <>
           <Button variant="outline" onClick={onClose}>Cancelar</Button>

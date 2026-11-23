@@ -1,4 +1,4 @@
-import { FormErrorSummary } from '@orvya/ui';
+import { FormErrorSummary, ModalActions } from '@orvya/ui';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { FormRow } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
@@ -219,13 +219,8 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
       onClose={requestClose}
       title={title}
       accent={accent}
-      width={kind === 'HONORARY_SUCCESS' ? 640 : 860}
-      footer={
-        <>
-          <Button variant="outline" onClick={requestClose}>Cancelar</Button>
-          <Button variant="default" onClick={submit} disabled={!!editId && !existing.data} loading={save.isPending}>Salvar</Button>
-        </>
-      }
+      size={kind === 'HONORARY_SUCCESS' ? undefined : 'xwide'}
+      footer={<ModalActions onCancel={requestClose} confirmLabel="Salvar" onConfirm={submit} loading={save.isPending} disabled={!!editId && !existing.data} />}
     ><FormErrorSummary errors={errors} />
       {attachmentPending && <Banner tone="warning">Os dados da despesa foram salvos. O envio dos anexos falhou. Salvar tenta novamente os anexos e grava somente os dados que você alterar.</Banner>}
       {editId && existing.isError ? <ErrorCard error={existing.error} onRetry={() => existing.refetch()} /> : editId && existing.isLoading ? (

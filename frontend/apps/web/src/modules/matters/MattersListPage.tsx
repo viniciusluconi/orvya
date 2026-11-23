@@ -2,7 +2,7 @@ import { collectCursorResults, runIdBatches } from '@/lib/bulkSelection';
 import { useAllResultsSelection } from '@/lib/useAllResultsSelection';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useSingleFlight } from '@/lib/useSingleFlight';
-import { SearchField, COLUMN_WIDTH } from '@orvya/ui';
+import { SearchField, COLUMN_WIDTH, ModalActions } from '@orvya/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { usePagedQuery } from '@/lib/usePagedQuery';
@@ -762,15 +762,8 @@ export default function MattersListPage() {
             ? 'Alterar clientes'
             : 'Alterar responsáveis'
         }
-        smallTitle
-        width={560}
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setBulkModal(null)}>
-              Cancelar
-            </Button>
-            <Button
-              onClick={() => {
+        smallTitle size="medium"
+        footer={<ModalActions onCancel={() => setBulkModal(null)} confirmLabel="Aplicar" onConfirm={() => {
                 if (bulkModal === 'CHANGE_CLIENT')
                   return bulkClient
                     ? runBulk('CHANGE_CLIENT', { clientId: bulkClient.id })
@@ -779,12 +772,7 @@ export default function MattersListPage() {
                   return bulkResp
                     ? runBulk('CHANGE_RESPONSIBLE', { responsibleId: bulkResp })
                     : toast.error('Selecione o responsável');
-              }}
-            >
-              Aplicar
-            </Button>
-          </>
-        }
+              }} />}
       >
         <p className="muted">{selected.length} processo(s) selecionado(s).</p>
         {bulkModal === 'CHANGE_CLIENT' && (

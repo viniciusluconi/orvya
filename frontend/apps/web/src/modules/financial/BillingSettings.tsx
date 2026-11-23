@@ -5,7 +5,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { z } from 'zod';
 import { billingSettingsSchema, formatBRL } from '@orvya/shared';
-import { Button, Card, DescriptionList, Field, Modal, MoneyInput, RadioGroup, RepeatableRows, Skeleton, TextInput, useDraftGuard, useToast } from '@orvya/ui';
+import { Card, DescriptionList, Field, Modal, MoneyInput, RadioGroup, RepeatableRows, Skeleton, TextInput, useDraftGuard, useToast, ModalActions } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api } from '@/lib/api';
 import { applyApiErrors, fieldError, onInvalid } from '@/lib/forms';
@@ -72,15 +72,9 @@ function BillingModal({ billing, onClose }: { billing: Billing; onClose: () => v
   return (
     <Modal
       open
-      onClose={requestClose}
-      width={760}
+      onClose={requestClose} size="wide"
       title="Editar dados do faturamento"
-      footer={
-        <>
-          <Button variant="outline" onClick={requestClose}>Cancelar</Button>
-          <Button variant="default" loading={save.isPending} type="submit" form={formId}>Salvar</Button>
-        </>
-      }
+      footer={<ModalActions onCancel={requestClose} confirmLabel="Salvar" form={formId} loading={save.isPending} />}
     >
       <form id={formId} className="stack-sm" onSubmit={submit}>
         <Field label="Próxima fatura" required htmlFor="b-next" error={err('nextInvoiceNumber')} hint="Número sequencial da próxima fatura emitida.">

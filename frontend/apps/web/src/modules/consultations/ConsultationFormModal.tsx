@@ -3,7 +3,7 @@ import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Autocomplete, Button, Field, FormStack, Modal, MultiAutocomplete, RichTextEditor, Spinner, TextInput, useToast, type AcOption } from '@orvya/ui';
+import { Autocomplete, Field, FormStack, Modal, MultiAutocomplete, RichTextEditor, Spinner, TextInput, useToast, type AcOption, ModalActions } from '@orvya/ui';
 import type { QuickAddProps } from '@/app/quickAdd';
 import { api, ApiError } from '@/lib/api';
 import { applyApiErrors } from '@/lib/forms';
@@ -83,12 +83,7 @@ export default function ConsultationFormModal({ context, onClose }: QuickAddProp
       open
       onClose={requestClose}
       title={editing ? 'Editar atendimento' : 'Adicionar atendimento'}
-      footer={
-        <>
-          <Button variant="outline" onClick={requestClose}>Cancelar</Button>
-          <Button loading={busy} onClick={save} disabled={loading || !!loadError}>Salvar</Button>
-        </>
-      }
+      footer={<ModalActions onCancel={requestClose} confirmLabel="Salvar" onConfirm={save} loading={busy} disabled={loading || !!loadError} />}
     >
       {loadError ? <ErrorCard error={loadError} onRetry={() => setAttempt((n) => n + 1)} /> : loading ? (
         <Spinner />

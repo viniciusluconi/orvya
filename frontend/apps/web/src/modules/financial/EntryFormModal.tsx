@@ -184,8 +184,7 @@ function EntryForm({ direction: initialDirection, context, onClose }: { directio
     <Modal
       open
       onClose={requestClose}
-      title={title}
-      width={760}
+      title={title} size="wide"
       accent={isIn ? 'var(--primary)' : 'var(--destructive)'}
       footer={
         <>
@@ -316,7 +315,6 @@ function TransferForm({ context, onClose }: { context: QuickAddProps['context'];
       open
       onClose={requestClose}
       title="Adicionar transferência"
-      width={680}
       accent="var(--primary)"
       footer={
         <>
