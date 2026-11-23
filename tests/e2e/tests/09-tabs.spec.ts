@@ -34,20 +34,34 @@ for (const width of [320, 1366]) {
     const last = page.getByRole('tab', { name: 'Histórico', exact: true });
     const list = page.getByRole('tablist').filter({ has: first });
     const navy = await themeColor(page, '--identity-navy-subtle');
-    await expect(list).toHaveCSS('border-bottom-width', '2px');
-    await expect(list).toHaveCSS('border-bottom-color', navy);
+    const indicator = await themeColor(page, '--identity-primary-400');
+    const transparent = 'rgba(0, 0, 0, 0)';
+    // Sem contorno nem fundo: só a linha de 2 px da barra, que a aba atual cobre com a borda inferior em azul mais claro.
+    expect(await list.evaluate(element => getComputedStyle(element).backgroundImage)).toContain(navy);
+    await expect(list).toHaveCSS('background-size', '100% 2px');
     await expect(first).toHaveAttribute('aria-selected', 'true');
-    await expect(first).toHaveCSS('background-color', navy);
+    for (const tab of [first, last]) {
+      await expect(tab).toHaveCSS('border-top-width', '0px');
+      await expect(tab).toHaveCSS('border-left-width', '0px');
+      await expect(tab).toHaveCSS('border-right-width', '0px');
+      await expect(tab).toHaveCSS('border-bottom-width', '2px');
+      await expect(tab).toHaveCSS('background-color', transparent);
+    }
+    await expect(first).toHaveCSS('border-bottom-color', indicator);
+    await expect(last).toHaveCSS('border-bottom-color', transparent);
+    await last.hover();
+    await expect(last).toHaveCSS('background-color', transparent);
     await last.click();
     await expect(last).toHaveAttribute('aria-selected', 'true');
-    await expect(last).toHaveCSS('background-color', navy);
-    await expect(first).not.toHaveCSS('background-color', navy);
+    await expect(last).toHaveCSS('border-bottom-color', indicator);
+    await expect(last).toHaveCSS('background-color', transparent);
+    await expect(first).toHaveCSS('border-bottom-color', transparent);
     expect(await last.evaluate(element => {
       const list = element.closest('[role="tablist"]')!;
       const bounds = list.getBoundingClientRect();
       const tab = element.getBoundingClientRect();
       return tab.left >= bounds.left && tab.right <= bounds.right + 1 &&
-        Math.abs(tab.bottom - (bounds.bottom - 2)) <= 1;
+        Math.abs(tab.bottom - bounds.bottom) <= 1;
     })).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });

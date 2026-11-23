@@ -1,42 +1,39 @@
 .orvya-tab-bar {
-  /* Abas em repouso no fundo branco da página; hover e aba atual seguem nos tons de Marinho. */
-  --tab-surface: var(--background);
-  --tab-border: var(--identity-on-navy-muted);
+  /*
+   * Abas sem contorno e sem fundo, nem no hover nem na aba atual: só a linha inferior de 2 px da barra, em Marinho claro,
+   * e a aba atual a cobre com a própria borda inferior num azul mais claro, na mesma espessura.
+   */
   --tab-text: var(--identity-navy-subtle);
-  --tab-hover: var(--tab-border);
-  /* Aba atual e linha da barra: o tom mais forte da barra, que liga a aba ao conteúdo. */
-  --tab-active: var(--identity-navy-subtle);
+  --tab-line: var(--identity-navy-subtle);
+  --tab-indicator: var(--identity-primary-400);
   display: flex;
   width: 100%;
   max-width: 100%;
   min-width: 0;
   align-items: center;
   justify-content: flex-start;
-  border-bottom: 2px solid var(--tab-active);
+  /* A linha fica no fundo da barra, e não na borda: a barra rola na horizontal e cortaria a borda da aba sobre ela. */
+  background: linear-gradient(var(--tab-line), var(--tab-line)) left bottom / 100% 2px no-repeat;
   overflow-x: auto;
   scrollbar-width: none;
 }
 
-/*
- * No escuro, a aba atual sobe um degrau (Marinho de linha) para se destacar das demais e do fundo, como no claro; o
- * Marinho claro, que no claro é a aba atual, vira o hover.
- */
+/* No escuro, a linha fica no Marinho de linha e a borda da aba atual, em Céu. */
 .dark .orvya-tab-bar {
-  --tab-surface: var(--identity-navy-surface);
-  --tab-border: var(--identity-navy-line);
   --tab-text: var(--identity-on-navy-muted);
-  --tab-hover: var(--identity-navy-subtle);
-  --tab-active: var(--identity-navy-line);
+  --tab-line: var(--identity-navy-line);
+  --tab-indicator: var(--identity-sky);
 }
 
 .orvya-tab {
   flex: none;
-  height: 32px;
+  /* 32 px de aba e os 2 px da borda inferior, transparente fora da aba atual (deixa a linha da barra à vista). */
+  height: 34px;
   padding: 0 13px;
-  border: 1px solid var(--tab-border);
-  border-bottom: 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
   border-radius: 0;
-  background: var(--tab-surface);
+  background: transparent;
   color: var(--tab-text);
   font-size: 13px;
   font-weight: 600;
@@ -44,22 +41,7 @@
   white-space: nowrap;
 }
 
-.orvya-tab + .orvya-tab,
-.orvya-tab-bar li + li > .orvya-tab { border-left-width: 0; }
-
-.orvya-tab-bar > .orvya-tab:first-child,
-.orvya-tab-bar li:first-child > .orvya-tab { border-top-left-radius: var(--identity-radius-control); }
-
-.orvya-tab-bar > .orvya-tab:last-child,
-.orvya-tab-bar li:last-child > .orvya-tab { border-top-right-radius: var(--identity-radius-control); }
-
-.orvya-tab:hover { background: var(--tab-hover); }
-
-.orvya-tab:is([aria-selected='true'], [aria-current='page']) {
-  background: var(--tab-active);
-  border-color: var(--tab-active);
-  color: var(--identity-primary-foreground);
-}
+.orvya-tab:is([aria-selected='true'], [aria-current='page']) { border-bottom-color: var(--tab-indicator); }
 
 .orvya-tab [data-slot='tab-count'] { color: inherit; }
 
