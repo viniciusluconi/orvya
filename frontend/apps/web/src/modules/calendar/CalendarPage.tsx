@@ -23,8 +23,8 @@ import {
   FilterChips,
   FilterPanel,
   FilterSection,
-  IconButton,
   PageHeader,
+  PeriodNav,
   RadioGroup,
   Skeleton,
   Segmented,
@@ -161,7 +161,6 @@ export default function CalendarPage() {
     const next = view === 'week' ? isoAdd(date, 7 * dir) : addMonths(date, dir);
     setParam({ date: next });
   };
-  const arrowClass = 'rounded-full hover:bg-transparent dark:hover:bg-transparent';
   const pendingMoves = useRef(new Set<string>());
   const reschedule = async (a: Activity, body: Record<string, unknown>) => {
     if (perms.readOnly || !perms.member || !Permissions.canEditActivity(perms.member, a) || pendingMoves.current.has(a.id)) return;
@@ -262,16 +261,8 @@ export default function CalendarPage() {
 
       <section aria-label="Calendário"><CalendarCard className={cn('min-w-0 gap-0 overflow-hidden rounded-none border-0 pt-0 shadow-none ring-0', view === 'list' && 'py-0')} aria-label="Calendário">
           <header className="mb-0 flex py-3">
-            {/* O período fica entre as setas nas três visões. */}
-            <div className="flex items-center gap-1 rounded-full bg-muted">
-              <IconButton label="Anterior" variant="ghost" className={arrowClass} onClick={() => move(-1)} disabled={overdueMode} size="icon-sm">
-                <Icon name="chevron_left" className="size-6.5!" />
-              </IconButton>
-              <span className="text-sm font-normal text-foreground tabular-nums" aria-live="polite">{title.charAt(0).toLocaleUpperCase('pt-BR') + title.slice(1)}</span>
-              <IconButton label="Próximo" variant="ghost" className={arrowClass} onClick={() => move(1)} disabled={overdueMode} size="icon-sm">
-                <Icon name="chevron_right" className="size-6.5!" />
-              </IconButton>
-            </div>
+            {/* O período fica entre as setas nas três visões, na mesma navegação de período do CRM e do financeiro. */}
+            <PeriodNav label={title.charAt(0).toLocaleUpperCase('pt-BR') + title.slice(1)} onPrevious={() => move(-1)} onNext={() => move(1)} disabled={overdueMode} />
           </header>
           {listQ.isError ? <ErrorCard error={listQ.error} onRetry={() => listQ.refetch()} /> : listQ.isLoading ? (
             <div className="p-4">

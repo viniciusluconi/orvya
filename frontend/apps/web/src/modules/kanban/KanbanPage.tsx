@@ -15,7 +15,8 @@ import {
   DndContext,
   DragOverlay,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   closestCorners,
   useDroppable,
   useSensor,
@@ -39,6 +40,7 @@ import {
   Dropdown,
   IconButton,
   PageHeader,
+  PeriodNav,
   RowMenu,
   Skeleton,
   useConfirm,
@@ -145,7 +147,13 @@ export default function KanbanPage() {
     q: search || undefined,
   };
 
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
+  // Mouse: o arraste começa depois de 6 px. Toque: tocar e segurar 250 ms (sem mover mais de 8 px) começa o arraste, e o
+  // deslize rápido continua rolando a página (o PointerSensor perdia o toque para a rolagem). Teclado: Espaço e as setas.
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
   // Página visível de cada coluna: a posição do cartão solto soma o deslocamento da página.
   const visible = useRef(new Map<string, VisibleCards>());
   const [bulkCards, setBulkCards] = useState<Map<string, Activity[]>>(() => new Map());
@@ -263,16 +271,9 @@ export default function KanbanPage() {
 
       <div className="page-toolbar mb-4">
         <FilterButton title="Filtros do CRM" groups={filterGroups} value={filterValue} onApply={applyFilters} />
+        {/* A mesma navegação de período da agenda e do financeiro. */}
         {period === 'MONTH' && (
-          <span className="inline-flex h-[var(--control-h-md)] items-center gap-0.5 rounded-md border border-input px-0.5">
-            <IconButton label="Mês anterior" variant="ghost" onClick={() => shiftMonth(-1)} size="icon-sm">
-              <Icon name="chevron_left" />
-            </IconButton>
-            <span className="min-w-[var(--size-icon-button)] text-center text-sm font-normal">{MONTHS[m - 1]}/{y}</span>
-            <IconButton label="Próximo mês" variant="ghost" onClick={() => shiftMonth(1)} size="icon-sm">
-              <Icon name="chevron_right" />
-            </IconButton>
-          </span>
+          <PeriodNav label={`${MONTHS[m - 1]}/${y}`} previousLabel="Mês anterior" nextLabel="Próximo mês" onPrevious={() => shiftMonth(-1)} onNext={() => shiftMonth(1)} />
         )}
         <SearchField inputLabel="Pesquisar cartões" value={q} onChange={(value) => setQ(value)} onClear={() => setQ('')} />
         {hasFilters && <Button variant="link" icon={<Icon name="filter_alt_off" />} onClick={clearFilters} className="text-left whitespace-normal">Limpar filtros</Button>}
@@ -302,7 +303,7 @@ export default function KanbanPage() {
               ))}
             </div>
           </div>
-          <p className="mt-3 mb-0 flex items-center gap-1 text-sm text-muted-foreground"><Icon name="drag_indicator" size="sm" /> Arraste os cartões entre etapas. Pelo teclado, selecione o cartão e pressione Espaço para movê-lo com as setas.</p>
+          <p className="mt-3 mb-0 flex items-center gap-1 text-sm text-muted-foreground"><Icon name="drag_indicator" size="sm" /> Arraste os cartões entre etapas (no toque, segure o cartão antes de arrastar). Pelo teclado, selecione o cartão e pressione Espaço para movê-lo com as setas.</p>
           <DragOverlay>{active ? <Card a={active} name={name} meId={me.user.id} overlay /> : null}</DragOverlay>
         </DndContext>
         </ActivityBulkScope>
