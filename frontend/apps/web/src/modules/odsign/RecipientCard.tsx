@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import {
-  Autocomplete, Button, Checkbox, Chip, Disclosure, Field, Icon, IconButton, MaskedInput, Popover, Select, TextInput, useToast, type AcOption,
+  Autocomplete, Button, Checkbox, Chip, Disclosure, Field, HelpButton, Icon, IconButton, MaskedInput, Popover, Select, TextInput, useToast, type AcOption,
 } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { suggest } from '@/lib/lookups';
@@ -260,7 +260,7 @@ export function RecipientCard({
               error={e('authMethod')}
               hint={method?.hint}
               labelExtra={
-                <IconButton size="icon-xs" label="Sobre as formas de autenticação" title={AUTH_METHOD_INFO}><Icon name="info" /></IconButton>
+                <HelpButton label="Sobre as formas de autenticação" help={AUTH_METHOD_INFO} />
               }
             >
               <Select

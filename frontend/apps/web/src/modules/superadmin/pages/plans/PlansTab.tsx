@@ -7,7 +7,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Icon, Badge, Button, Card, Dropdown, EmptyState, Field, Modal, Segmented, Skeleton, TextInput, Toolbar, useConfirm, useToast } from '@orvya/ui';
+import { Icon, Badge, Button, Card, EmptyState, Field, Modal, Segmented, Skeleton, TextInput, Toolbar, useConfirm, useToast, RowMenu } from '@orvya/ui';
 import { AddButton } from '@/components/AddButton';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { money } from '@/lib/format';
@@ -140,13 +140,8 @@ export function PlansTab({ onOpen, preview, onPreviewClose }: { onOpen: (id: str
                       draggable={canReorder}
                       onOpen={() => onOpen(p.id)}
                       actions={
-                        <Dropdown
-                          align="end"
-                          trigger={(tp) => (
-                            <Button variant="ghost" aria-label="Ações" {...tp} size="icon-sm">
-                              <Icon name="more_vert" />
-                            </Button>
-                          )}
+                        <RowMenu
+                          label="Ações"
                           items={[
                             { label: perms.canBilling ? 'Editar' : 'Abrir', onClick: () => onOpen(p.id) },
                             { label: 'Duplicar', onClick: () => setDup(p), hidden: !perms.canBilling },

@@ -216,7 +216,7 @@ export function NotificationsPanel({ open, onClose, anchor, onHearingSuggestion 
         aria-modal="false"
         aria-labelledby={`${NOTIFICATIONS_PANEL_ID}-title`}
         tabIndex={-1}
-        className="pointer-events-auto flex h-full min-h-0 flex-col rounded-sm border border-border bg-background py-4 pr-2 pl-4 shadow-[0_12px_48px_color-mix(in_srgb,var(--modal-overlay)_20%,transparent)]! outline-none"
+        className="pointer-events-auto flex h-full min-h-0 flex-col rounded-sm border border-border bg-popover py-4 pr-2 pl-4 text-popover-foreground shadow-[0_12px_48px_color-mix(in_srgb,var(--modal-overlay)_20%,transparent)]! outline-none"
       >
         <div className="mb-5 flex flex-none items-center gap-3 pr-2">
           <h3 id={`${NOTIFICATIONS_PANEL_ID}-title`} className="m-0 min-w-0 flex-1 text-xl leading-7 font-normal text-foreground">Notificações</h3>

@@ -17,6 +17,14 @@ describe('painéis compartilhados', () => {
     expect(panel.tagName).toBe('SECTION');
     for (const className of ['shadow-none', 'border', 'border-border', 'rounded-md', 'bg-transparent', 'p-2']) expect(panel.classList.contains(className)).toBe(true);
     expect(panel.classList.contains('bg-background')).toBe(false);
+    expect(panel.classList.contains('bg-card')).toBe(false);
+  });
+
+  it('o painel usa a superfície do cartão, a mesma dos Card e Kpi no tema escuro', () => {
+    render(<Panel as="section" aria-label="Indicadores">Conteúdo</Panel>);
+    const panel = screen.getByRole('region', { name: 'Indicadores' });
+    expect(panel.classList.contains('bg-card')).toBe(true);
+    expect(panel.classList.contains('bg-background')).toBe(false);
   });
 
   it('mantém o Card sem sombra nem borda adicional nos controles internos', () => {

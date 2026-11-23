@@ -200,7 +200,9 @@ export function FeedbackProvider({
     <FeedbackCtx.Provider value={ctx}>
       <TooltipProvider>
         {children}
-        <Toaster id={toasterId} position={toastPosition} closeButton visibleToasts={4} toastOptions={{ closeButtonAriaLabel: "Fechar aviso" }} containerAriaLabel="Notificações" />
+        {/* No celular os avisos ocupam a largura toda: sobem 80 px para não cobrir o rodapé dos modais e das gavetas, onde
+            fica o botão principal (Salvar, Tentar novamente). */}
+        <Toaster id={toasterId} position={toastPosition} mobileOffset={{ bottom: '5rem' }} closeButton visibleToasts={4} toastOptions={{ closeButtonAriaLabel: "Fechar aviso" }} containerAriaLabel="Notificações" />
         {dialog && (
           <AlertDialog
             key={dialog.id}

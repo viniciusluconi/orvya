@@ -157,14 +157,23 @@ const cardCell = 'max-lg:flex max-lg:h-auto max-lg:justify-between max-lg:gap-4 
 const cardLabel =
   'max-lg:before:shrink-0 max-lg:before:grow-0 max-lg:before:basis-[35%] max-lg:before:text-left max-lg:before:text-xs max-lg:before:font-semibold max-lg:before:text-muted-foreground max-lg:before:content-[attr(data-label)] max-lg:before:[overflow-wrap:anywhere]';
 
-/** Ações da linha aparecem no hover/foco; em telas de toque e no modo cartão ficam sempre visíveis. */
-const rowActions =
-  'list-actions flex justify-end gap-0 [&_.row]:gap-0 opacity-0 translate-x-2 pointer-events-none ' +
+/**
+ * Ações da linha que surgem no hover ou no foco da linha (`group/row`), com o mesmo fade e leve deslize em todas as
+ * listas (`.list-actions`, em `styles/global.css`, que também as mantém visíveis com um menu aberto). Ficam sempre
+ * visíveis nas telas de toque e abaixo de 768 px, onde não há hover. É a mesma regra da tabela, das listas de anexos,
+ * de andamentos e de publicações.
+ */
+export const rowActionsClass =
+  'list-actions opacity-0 translate-x-2 pointer-events-none ' +
   'group-hover/row:pointer-events-auto group-hover/row:translate-x-0 group-hover/row:opacity-100 ' +
   'group-focus-within/row:pointer-events-auto group-focus-within/row:translate-x-0 group-focus-within/row:opacity-100 ' +
-  'max-lg:pointer-events-auto max-lg:translate-x-0 max-lg:opacity-100 ' +
+  'max-md:pointer-events-auto max-md:translate-x-0 max-md:opacity-100 ' +
   'pointer-coarse:pointer-events-auto pointer-coarse:translate-x-0 pointer-coarse:opacity-100 ' +
   '[@media(hover:none)]:pointer-events-auto [@media(hover:none)]:translate-x-0 [@media(hover:none)]:opacity-100';
+
+/** Na tabela, as ações também ficam visíveis no modo cartão (abaixo de 1024 px). */
+const rowActions =
+  `flex justify-end gap-0 [&_.row]:gap-0 ${rowActionsClass} max-lg:pointer-events-auto max-lg:translate-x-0 max-lg:opacity-100`;
 
 /** Elementos interativos da linha: o clique neles (inclusive nos menus abertos a partir dela) não abre a linha. */
 const INTERACTIVE = 'a, button, input, select, textarea, label, details, summary, [role="button"], [role="checkbox"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="dialog"]';
@@ -458,9 +467,9 @@ export function BulkBar({
             />
           )}
           {children}
-          <Button variant="ghost" size="icon-sm" aria-label="Limpar seleção" title="Limpar seleção" className="ml-auto" disabled={disabled || selectingAll} onClick={onClear}>
+          <IconButton label="Limpar seleção" className="ml-auto" disabled={disabled || selectingAll} onClick={onClear}>
             <Icon name="close" />
-          </Button>
+          </IconButton>
         </div>
       </div>
     </div>

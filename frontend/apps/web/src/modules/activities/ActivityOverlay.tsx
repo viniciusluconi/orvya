@@ -648,7 +648,7 @@ function Comments({ activityId }: { activityId: string }) {
           </div>
         </div>
       ))}
-      <div className="max-w-full min-w-0 border-t border-input pt-3">
+      <div className="max-w-full min-w-0 border-t border-border pt-3">
         <CommentInput value={text} sending={sending} onSubmit={send} onChange={(value, ids) => { setText(value); setMentions(ids); }} />
       </div>
     </div>

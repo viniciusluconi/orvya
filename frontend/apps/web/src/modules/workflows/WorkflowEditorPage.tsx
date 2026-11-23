@@ -243,7 +243,7 @@ export default function WorkflowEditorPage() {
 function SortableStep({ st, index, date, error, responsibleName, onEdit, onRemove }: { st: Step; index: number; date?: string; error: boolean; responsibleName: string | null; onEdit: () => void; onRemove: () => void }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: st.key });
   return (
-    <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={cn('flex items-center gap-2 rounded-md border border-border bg-background p-3', isDragging && 'relative z-[1] opacity-90 shadow-none', error && 'border-destructive')}>
+    <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={cn('flex items-center gap-2 rounded-md border border-border bg-card p-3', isDragging && 'relative z-[1] opacity-90 shadow-none', error && 'border-destructive')}>
       <ShadButton variant="ghost" size="icon-xs" className="cursor-grab" aria-label={`Reordenar atividade ${index + 1}`} {...attributes} {...listeners}>
         <Icon name="drag_indicator" />
       </ShadButton>

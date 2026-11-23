@@ -15,7 +15,7 @@ import {
   type ActivityType,
   type ActivityTitleItem,
 } from '@orvya/shared';
-import { Icon, IconButton, AddLink, Autocomplete, Button, Checkbox, DateInput, Field, FormRow, FormStack, Modal, MultiAutocomplete, Select, Spinner, TextInput, Textarea, TimeInput, useToast, type AcOption } from '@orvya/ui';
+import { Icon, IconButton, AddLink, Autocomplete, HelpButton, Button, Checkbox, DateInput, Field, FormRow, FormStack, Modal, MultiAutocomplete, Select, Spinner, TextInput, Textarea, TimeInput, useToast, type AcOption } from '@orvya/ui';
 import type { QuickAddProps } from '@/app/quickAdd';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useMe } from '@/lib/auth';
@@ -444,7 +444,7 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
                     label="Data"
                     labelExtra={
                       // A mesma ajuda "ⓘ" dos demais campos (ex.: juros da cobrança): botão só de ícone com a explicação na dica.
-                      <IconButton label="A tarefa aparecerá na agenda nesta data. Sem data, fica apenas na sua lista." variant="ghost" size="icon-xs"><Icon name="info" /></IconButton>
+                      <HelpButton help="A tarefa aparecerá na agenda nesta data. Sem data, fica apenas na sua lista." />
                     }
                     error={err('dueDate')}
                   >

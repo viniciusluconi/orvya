@@ -18,8 +18,9 @@ const alertVariants = cva(
           "border-[color-mix(in_srgb,var(--destructive)_35%,transparent)] bg-[color-mix(in_srgb,var(--destructive)_8%,var(--card))] text-destructive *:data-[slot=alert-description]:text-destructive/90 *:[:is(svg,[data-symbol])]:text-current",
         warning:
           "border-[color-mix(in_srgb,var(--color-amber-400)_65%,transparent)] bg-[color-mix(in_srgb,var(--color-amber-400)_16%,var(--card))] text-foreground *:[:is(svg,[data-symbol])]:text-[var(--color-amber-700)] dark:*:[:is(svg,[data-symbol])]:text-[var(--color-amber-300)]",
+        // O verde de status do tema (no claro, o mesmo emerald-600): no escuro ele clareia, e o aviso não some no Marinho.
         success:
-          "border-[color-mix(in_srgb,var(--color-emerald-600)_35%,transparent)] bg-[color-mix(in_srgb,var(--color-emerald-600)_9%,var(--card))] text-foreground *:[:is(svg,[data-symbol])]:text-[var(--color-emerald-600)]",
+          "border-[color-mix(in_srgb,var(--success)_35%,transparent)] bg-[color-mix(in_srgb,var(--success)_9%,var(--card))] text-foreground *:[:is(svg,[data-symbol])]:text-success",
         neutral: "border-border bg-muted text-foreground *:[:is(svg,[data-symbol])]:text-muted-foreground",
       },
     },

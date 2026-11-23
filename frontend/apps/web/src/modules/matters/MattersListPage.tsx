@@ -614,7 +614,7 @@ export default function MattersListPage() {
             filters={
               <>
                 {/* Todos os filtros num só botão, com o mesmo gatilho e contador das outras listagens. */}
-                <FilterButton title="Filtros dos processos" count={appliedChips.length} panelClassName="max-h-[min(760px,88vh)]">
+                <FilterButton title="Filtros dos processos" count={appliedChips.length} panelClassName="max-h-[min(760px,88dvh,var(--radix-popover-content-available-height))]">
                   {(close) => (
                     <AdvancedFilters
                       value={filters}

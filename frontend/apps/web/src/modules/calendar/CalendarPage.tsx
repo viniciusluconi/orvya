@@ -239,7 +239,7 @@ export default function CalendarPage() {
           onChange={(v) => setParam({ view: v, status: null })}
           options={(Object.keys(VIEW_LABEL) as View[]).map((v) => ({ value: v, label: VIEW_LABEL[v] }))}
         />
-        <FilterButton title="Filtros da agenda" panelClassName="max-h-[min(760px,88vh)]" count={[people.length > 0, types.length < ACTIVITY_TYPES.length, status !== 'ALL'].filter(Boolean).length}>
+        <FilterButton title="Filtros da agenda" panelClassName="max-h-[min(760px,88dvh,var(--radix-popover-content-available-height))]" count={[people.length > 0, types.length < ACTIVITY_TYPES.length, status !== 'ALL'].filter(Boolean).length}>
           {(close) => <CalendarFiltersPanel members={activeMembers} meId={me.user.id} value={{ people, roles, types, status }} onCancel={close} onApply={(next) => {
             // Mudar tipos ou situação sai da visão "atrasadas"; mudar só as pessoas a mantém.
             const narrowed = next.status !== status || next.types.join() !== types.join();
@@ -559,9 +559,9 @@ function MonthGrid({ date, byDay, onOpen, onDay, onReschedule }: { date: string;
   const today = todaySp();
   const drag = useRef<Activity | null>(null);
   return (
-    <div className={cn('grid grid-cols-[repeat(7,minmax(0,1fr))]', gridFrame, 'border-input')}>
+    <div className={cn('grid grid-cols-[repeat(7,minmax(0,1fr))]', gridFrame)}>
       {DOW.map((d) => (
-        <div key={d} className="mt-0 border-b border-input p-2 text-center text-sm font-semibold text-muted-foreground">{d}</div>
+        <div key={d} className="mt-0 border-b border-border p-2 text-center text-sm font-semibold text-muted-foreground">{d}</div>
       ))}
       {Array.from({ length: weeks * 7 }, (_, i) => {
         const d = isoAdd(start, i);
@@ -569,7 +569,7 @@ function MonthGrid({ date, byDay, onOpen, onDay, onReschedule }: { date: string;
         return (
           <div
             key={d}
-            className={cn('flex h-48 min-w-0 flex-col gap-0.5 overflow-hidden border-r border-b border-input p-1 max-sm:h-auto max-sm:min-h-16 max-sm:items-center [&:nth-child(7n)]:border-r-0 [&:nth-last-child(-n+7)]:border-b-0', d.slice(0, 7) !== month && 'bg-muted/40')}
+            className={cn('flex h-48 min-w-0 flex-col gap-0.5 overflow-hidden border-r border-b border-border p-1 max-sm:h-auto max-sm:min-h-16 max-sm:items-center [&:nth-child(7n)]:border-r-0 [&:nth-last-child(-n+7)]:border-b-0', d.slice(0, 7) !== month && 'bg-muted/40')}
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => {
               e.preventDefault();

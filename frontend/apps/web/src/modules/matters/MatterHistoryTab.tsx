@@ -18,6 +18,8 @@ import {
   Select,
   Skeleton,
   TableCount,
+  RowMenu,
+  rowActionsClass,
   type BadgeTone,
   type MenuItem,
 } from '@orvya/ui';
@@ -229,17 +231,13 @@ function MovementActions({
     },
   ].filter((item) => !item.hidden);
   return (
-    // Como na lista de atividades: surgem no hover/foco da linha; no celular e em telas de toque ficam visíveis.
-    // Com um menu aberto, continuam visíveis para o menu não perder a âncora.
+    // A regra única das ações de linha (`rowActionsClass`): surgem no hover/foco da linha; no celular e em telas de
+    // toque ficam visíveis. Com um menu aberto, continuam visíveis para o menu não perder a âncora.
     <div
       className={cn(
-        'list-actions flex translate-x-2 items-center justify-end gap-0.5 opacity-0 pointer-events-none',
-        'group-hover/row:pointer-events-auto group-hover/row:translate-x-0 group-hover/row:opacity-100',
-        'group-focus-within/row:pointer-events-auto group-focus-within/row:translate-x-0 group-focus-within/row:opacity-100',
+        rowActionsClass,
+        'flex items-center justify-end gap-0.5',
         'has-[[aria-haspopup=menu][aria-expanded=true]]:pointer-events-auto has-[[aria-haspopup=menu][aria-expanded=true]]:translate-x-0 has-[[aria-haspopup=menu][aria-expanded=true]]:opacity-100',
-        'max-md:pointer-events-auto max-md:translate-x-0 max-md:opacity-100',
-        'pointer-coarse:pointer-events-auto pointer-coarse:translate-x-0 pointer-coarse:opacity-100',
-        '[@media(hover:none)]:pointer-events-auto [@media(hover:none)]:translate-x-0 [@media(hover:none)]:opacity-100',
       )}
     >
       {kinds.length > 0 && (
@@ -256,17 +254,7 @@ function MovementActions({
           }))}
         />
       )}
-      {manage.length > 0 && (
-        <Dropdown
-          align="end"
-          trigger={(p) => (
-            <IconButton label="Mais ações do andamento" size="icon-sm" {...p}>
-              <Icon name="more_vert" />
-            </IconButton>
-          )}
-          items={manage}
-        />
-      )}
+      {manage.length > 0 && <RowMenu label="Mais ações do andamento" items={manage} />}
     </div>
   );
 }

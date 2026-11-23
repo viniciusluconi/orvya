@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Icon, Badge, Button, Checkbox, Dropdown, Field, FormModal, FormRow, Pagination, Select, Skeleton, Table, TextInput, useConfirm, useToast, type Column, COLUMN_WIDTH } from '@orvya/ui';
+import { Badge, Checkbox, Field, FormModal, FormRow, Pagination, Select, Skeleton, Table, TextInput, useConfirm, useToast, type Column, RowMenu, COLUMN_WIDTH } from '@orvya/ui';
 import { AddButton } from '@/components/AddButton';
 import { api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
@@ -69,13 +69,8 @@ export function MembersTab({ t }: { t: TenantDetail }) {
             rows={q.data.data}
             rowKey={(m) => m.id}
             actions={(m) => (
-              <Dropdown
-                align="end"
-                trigger={(p) => (
-                  <Button variant="ghost" aria-label="Ações do usuário" title="Ações do usuário" {...p} size="icon-sm">
-                    <Icon name="more_vert" />
-                  </Button>
-                )}
+              <RowMenu
+                label="Ações do usuário"
                 items={[
                   { label: 'Alterar perfil e permissões', onClick: () => setEdit(m), hidden: !perms.canWrite },
                   { label: 'Reenviar convite', onClick: () => act.mutate({ method: 'post', path: `/superadmin/tenants/${t.id}/members/${m.id}/resend-invite` }), hidden: !perms.canWrite || m.status !== 'INVITED' },

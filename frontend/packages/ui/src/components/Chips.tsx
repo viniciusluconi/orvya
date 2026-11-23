@@ -6,9 +6,9 @@ import { Button as ShadButton } from '@orvya/ui/shadcn/button';
 import { Avatar as ShadAvatar, AvatarFallback, AvatarImage } from '@orvya/ui/shadcn/avatar';
 import { cn } from '@orvya/ui/lib/utils';
 
-/** O X ocupa 14 px na etiqueta e mantém 18 px de área de clique. */
+/** O X ocupa 14 px na etiqueta e mantém 18 px de área de clique (26 px nas telas de toque, sem mudar o desenho). */
 const REMOVE_BUTTON =
-  'relative size-3.5 rounded-xs border-0 p-0 text-inherit before:absolute before:-inset-0.5 hover:text-primary-text [&_:is(svg,[data-symbol])]:size-[11px]';
+  'relative size-3.5 rounded-xs border-0 p-0 text-inherit before:absolute before:-inset-0.5 pointer-coarse:before:-inset-1.5 hover:text-primary-text [&_:is(svg,[data-symbol])]:size-[11px]';
 
 /**
  * Etiqueta removível, a mesma dos filtros aplicados (`filter`), das seleções de campos e dos vínculos (ex.: o contato
@@ -164,7 +164,7 @@ export function Counter({ value, tone = 'info', label, className }: { value: num
 }
 
 /**
- * Avatar único do aplicativo, do Super Admin e do site: a foto (`src`) ou as iniciais brancas sobre fundo Marinho.
+ * Avatar único do aplicativo, do Super Admin e do site: a foto (`src`) ou as iniciais brancas sobre o azul do botão primário.
  * `icon` troca as iniciais por um ícone (ex.: equipe). Sem `decorative`, é uma imagem com o nome; com `decorative`, o
  * nome já está no texto ao lado. `tooltip={false}` dispensa a dica com o nome (cabeçalho e menus, onde o nome aparece).
  */

@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { Bar, BarChart, Cell, Pie, PieChart, XAxis, YAxis } from 'recharts';
 import { ACTIVITY_TYPE_LABEL } from '@orvya/shared';
-import { Icon, Autocomplete, MultiAutocomplete, PageHeader, Segmented, Select, Tabs, Tooltip, type AcOption } from '@orvya/ui';
+import { Autocomplete, HelpButton, MultiAutocomplete, PageHeader, Segmented, Select, Tabs, type AcOption } from '@orvya/ui';
 import { api } from '@/lib/api';
 import { suggest } from '@/lib/lookups';
 import { axis, ByResponsibleChart, ByResponsibleTable, ChartCard, ChartData, dash, DashboardToolbar, grid, RankingChart, SERIES, ShareList, TYPE_COLOR, TYPE_ORDER, TypeKpis, type ByResp, type Totals } from './charts';
@@ -87,9 +87,7 @@ function OverviewTab() {
     <>
       <DashboardToolbar updated={d?.updatedAt}>
         <span className={dash.filterLabel}>Cliente</span>
-        <Tooltip content="Aplica-se aos processos e seus andamentos. Os indicadores de atividades mantêm o escopo do escritório.">
-          <span className="flex text-muted-foreground" role="img" aria-label="Sobre o filtro de cliente"><Icon name="info" size="sm" /></span>
-        </Tooltip>
+        <HelpButton label="Sobre o filtro de cliente" help="Aplica-se aos processos e seus andamentos. Os indicadores de atividades mantêm o escopo do escritório." className="text-muted-foreground" />
         <div style={{ flex: 1, minWidth: 220, maxWidth: 420 }}>
           <Autocomplete value={client} onChange={setClient} load={suggest('client')} placeholder="Digite e selecione o nome do cliente" aria-label="Filtrar por cliente" />
         </div>

@@ -134,7 +134,7 @@ export function Autocomplete({ value, onChange, load, placeholder, creatable, on
 
   const item = (index: number, label: ReactNode, key: string, selected = false) => (
     <SelectSearchItem key={key} id={`${listId}-${index}`} value={key} active={index === active}
-      aria-selected={selected} className="whitespace-nowrap" disabled={creating} onHighlight={() => setActive(index)} onChoose={() => void choose(index)}>
+      aria-selected={selected} className="whitespace-nowrap max-md:whitespace-normal max-md:[overflow-wrap:anywhere]" disabled={creating} onHighlight={() => setActive(index)} onChoose={() => void choose(index)}>
       <span>{label}</span>
     </SelectSearchItem>
   );

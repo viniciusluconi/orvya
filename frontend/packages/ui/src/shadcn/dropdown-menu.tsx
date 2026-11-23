@@ -79,7 +79,7 @@ function DropdownMenuItem({
       data-inset={inset}
       data-variant={variant}
       className={cn(
-        "group/dropdown-menu-item relative flex min-h-8 cursor-pointer items-center gap-2 whitespace-nowrap rounded-none px-2 py-1 text-sm outline-hidden select-none focus:bg-muted focus:text-foreground not-data-[variant=destructive]:focus:**:text-foreground data-inset:pl-8 data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-destructive/10 data-[variant=destructive]:focus:text-destructive dark:data-[variant=destructive]:focus:bg-destructive/20 data-disabled:pointer-events-none data-disabled:opacity-50 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4.5 data-[variant=destructive]:*:[:is(svg,[data-symbol])]:text-destructive",
+        "group/dropdown-menu-item relative flex min-h-8 cursor-pointer items-center gap-2 whitespace-nowrap max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere] rounded-none px-2 py-1 text-sm outline-hidden select-none focus:bg-muted focus:text-foreground not-data-[variant=destructive]:focus:**:text-foreground data-inset:pl-8 data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-destructive/10 data-[variant=destructive]:focus:text-destructive dark:data-[variant=destructive]:focus:bg-destructive/20 data-disabled:pointer-events-none data-disabled:opacity-50 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4.5 data-[variant=destructive]:*:[:is(svg,[data-symbol])]:text-destructive",
         className
       )}
       {...props}
@@ -101,7 +101,7 @@ function DropdownMenuCheckboxItem({
       data-slot="dropdown-menu-checkbox-item"
       data-inset={inset}
       className={cn(
-        "relative flex min-h-8 cursor-pointer items-center gap-2 whitespace-nowrap rounded-none py-1 pr-8 pl-2 text-sm outline-hidden select-none focus:bg-muted focus:text-foreground focus:**:text-foreground data-inset:pl-8 data-disabled:pointer-events-none data-disabled:opacity-50 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4.5",
+        "relative flex min-h-8 cursor-pointer items-center gap-2 whitespace-nowrap max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere] rounded-none py-1 pr-8 pl-2 text-sm outline-hidden select-none focus:bg-muted focus:text-foreground focus:**:text-foreground data-inset:pl-8 data-disabled:pointer-events-none data-disabled:opacity-50 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4.5",
         className
       )}
       checked={checked}
@@ -144,7 +144,7 @@ function DropdownMenuRadioItem({
       data-slot="dropdown-menu-radio-item"
       data-inset={inset}
       className={cn(
-        "relative flex min-h-8 cursor-pointer items-center gap-2 whitespace-nowrap rounded-none py-1 pr-8 pl-2 text-sm outline-hidden select-none focus:bg-muted focus:text-foreground focus:**:text-foreground data-inset:pl-8 data-disabled:pointer-events-none data-disabled:opacity-50 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4.5",
+        "relative flex min-h-8 cursor-pointer items-center gap-2 whitespace-nowrap max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere] rounded-none py-1 pr-8 pl-2 text-sm outline-hidden select-none focus:bg-muted focus:text-foreground focus:**:text-foreground data-inset:pl-8 data-disabled:pointer-events-none data-disabled:opacity-50 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4.5",
         className
       )}
       {...props}
@@ -230,7 +230,7 @@ function DropdownMenuSubTrigger({
       data-slot="dropdown-menu-sub-trigger"
       data-inset={inset}
       className={cn(
-        "flex min-h-8 cursor-pointer items-center gap-2 whitespace-nowrap rounded-none px-2 py-1 text-sm outline-hidden select-none focus:bg-muted focus:text-foreground not-data-[variant=destructive]:focus:**:text-foreground data-inset:pl-8 data-open:bg-muted data-open:text-foreground [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4.5",
+        "flex min-h-8 cursor-pointer items-center gap-2 whitespace-nowrap max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere] rounded-none px-2 py-1 text-sm outline-hidden select-none focus:bg-muted focus:text-foreground not-data-[variant=destructive]:focus:**:text-foreground data-inset:pl-8 data-open:bg-muted data-open:text-foreground [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4.5",
         className
       )}
       {...props}
@@ -246,7 +246,7 @@ function DropdownMenuSubContent({
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.SubContent>) {
   return (
-    <FloatingPanel className={cn("z-50 w-max min-w-32 max-w-[calc(100vw-1rem)] origin-(--radix-dropdown-menu-content-transform-origin) overflow-auto px-0 py-1", className)}>
+    <FloatingPanel className={cn("z-50 max-h-(--radix-dropdown-menu-content-available-height) w-max min-w-32 max-w-[calc(100vw-1rem)] origin-(--radix-dropdown-menu-content-transform-origin) overflow-auto overscroll-contain px-0 py-1", className)}>
       <DropdownMenuPrimitive.SubContent data-slot="dropdown-menu-sub-content" {...props} />
     </FloatingPanel>
   )

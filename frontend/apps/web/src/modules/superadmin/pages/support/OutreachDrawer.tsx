@@ -6,6 +6,8 @@ import { ApiError, api, errorMessage } from '@/lib/api';
 import { ErrorCard } from '@/components/ErrorCard';
 import { integrationPath } from '../../paths';
 import type { OutreachJourney, OutreachSend, OutreachSendStatus, OutreachView } from './types';
+// Os mesmos tons da página de modelos do WhatsApp (inclusive limite excedido e bloqueado, em vermelho).
+import { TEMPLATE_TONE } from '../integrations/whatsapp/types';
 import { WaPreview } from './wa';
 
 export const OUTREACH_KEY = ['sa', 'support', 'outreach'] as const;
@@ -15,7 +17,6 @@ const WHEN = new Intl.DateTimeFormat('pt-BR', { timeZone: TZ, day: '2-digit', mo
 const count = (n: number) => new Intl.NumberFormat('pt-BR').format(n);
 const list = (days: number[]) => (days.length > 1 ? `${days.slice(0, -1).join(', ')} e ${days[days.length - 1]}` : String(days[0] ?? ''));
 
-const TEMPLATE_TONE: Record<string, BadgeTone> = { APPROVED: 'success', PENDING: 'warning', IN_APPEAL: 'warning', REJECTED: 'danger', PAUSED: 'warning', DISABLED: 'danger' };
 const SEND_STATUS: Record<OutreachSendStatus, { label: string; tone: BadgeTone }> = {
   sent: { label: 'Enviada', tone: 'neutral' },
   delivered: { label: 'Entregue', tone: 'neutral' },

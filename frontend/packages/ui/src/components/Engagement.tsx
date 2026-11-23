@@ -1,8 +1,9 @@
 import { Popover, PopoverAnchor, PopoverContent } from '@orvya/ui/shadcn/popover';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { CheckCircle2, ChevronRight, Circle, Lightbulb, Plus, Trash2, X } from '@orvya/ui/icons';
-import { cn } from '@orvya/ui/lib/utils';
+import { closeButtonClass, cn } from '@orvya/ui/lib/utils';
 import { Counter } from './Chips';
+import { IconButton } from './Button';
 import { Button } from '@orvya/ui/shadcn/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@orvya/ui/shadcn/card';
 import { ProgressBar } from './Layout';
@@ -149,7 +150,7 @@ export function ChecklistWidget({
           <CardHeader className="">
             <div className="flex items-center justify-between gap-2">
               <CardTitle className="">{title}</CardTitle>
-              <Button type="button" variant="ghost" size="icon-sm" aria-label="Fechar guia" onClick={close}>
+              <Button type="button" variant="ghost" size="icon-sm" className={closeButtonClass} aria-label="Fechar guia" onClick={close}>
                 <X className="size-5!" />
               </Button>
             </div>
@@ -250,16 +251,9 @@ export function RepeatableRows<T>({
         <div key={i} className="flex items-end gap-3">
           <div className="min-w-0 flex-1">{render(it, (v) => onChange(items.map((x, j) => (j === i ? v : x))), i)}</div>
           {items.length > minRows && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Remover linha"
-              className=""
-              onClick={() => onChange(items.filter((_, j) => j !== i))}
-            >
+            <IconButton label="Remover linha" onClick={() => onChange(items.filter((_, j) => j !== i))}>
               <Trash2 aria-hidden />
-            </Button>
+            </IconButton>
           )}
         </div>
       ))}

@@ -27,8 +27,8 @@ export default function CommentsPanel({ anchor, onClose }: { anchor: RefObject<H
   const q = useQuery({ queryKey: ['comments-recent'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<Recent[]>('/comments/recent', undefined, { signal }), refetchInterval: 60_000 });
   return (
     <Popover anchor={anchor} open onClose={onClose} align="end" role="dialog" label="Comentários recentes" className="overflow-hidden">
-      <div className="flex max-h-[min(70vh,var(--radix-popover-content-available-height))] w-[380px] max-w-[calc(100vw-16px)] flex-col">
-        <PopoverHeader className="shrink-0 flex-row items-center justify-between border-b border-input px-4 py-3">
+      <div className="flex max-h-[min(70dvh,var(--radix-popover-content-available-height))] w-[380px] max-w-[calc(100vw-16px)] flex-col">
+        <PopoverHeader className="shrink-0 flex-row items-center justify-between border-b border-divider px-4 py-3">
           <PopoverTitle className="m-0 font-heading text-base">Comentários</PopoverTitle>
         </PopoverHeader>
         <div className="min-h-0 overflow-y-auto overscroll-contain">

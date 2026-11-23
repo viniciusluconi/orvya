@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePagedQuery } from '@/lib/usePagedQuery';
 import { Link, useNavigate } from 'react-router-dom';
 import { PUBLICATION_STATUS_LABEL } from '@orvya/shared';
-import { Icon, Badge, BulkBar, Checkbox, Counter, Banner, Button, Dropdown, EmptyState, FilterButton, FilterChips, IconButton, PageHeader, Pagination, Skeleton, Tabs, Toolbar, useConfirm, useToast, type FilterGroup } from '@orvya/ui';
+import { Icon, Badge, BulkBar, rowActionsClass, Checkbox, Counter, Banner, Button, Dropdown, EmptyState, FilterButton, FilterChips, IconButton, PageHeader, Pagination, Skeleton, Tabs, Toolbar, useConfirm, useToast, type FilterGroup } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
 import { collectCursorResults } from '@/lib/bulkSelection';
@@ -360,7 +360,7 @@ function PublicationListItem({
             <Badge tone={p.status === 'RECEIVED' ? 'info' : p.status === 'ASSIGNED' ? 'success' : 'neutral'}>{PUBLICATION_STATUS_LABEL[p.status]}</Badge>
           </div>
           {/* Ações no hover (sempre visíveis no toque): três no tratamento, mais o "não é do escritório". */}
-          <div className="list-actions pointer-events-none ml-auto flex flex-none items-center translate-x-2 opacity-0 group-hover/row:pointer-events-auto group-hover/row:translate-x-0 group-hover/row:opacity-100 group-focus-within/row:pointer-events-auto group-focus-within/row:translate-x-0 group-focus-within/row:opacity-100 max-md:pointer-events-auto max-md:translate-x-0 max-md:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:translate-x-0 pointer-coarse:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:translate-x-0 [@media(hover:none)]:opacity-100">
+          <div className={`${rowActionsClass} ml-auto flex flex-none items-center`}>
             {p.status === 'RECEIVED' && (
               <>
                 <IconButton label={p.matter ? `Concluir no processo ${p.matter.label}` : 'Concluir'} variant="ghost" size="icon-sm" onClick={onComplete} disabled={disabled}>

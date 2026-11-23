@@ -1,9 +1,9 @@
 import { NavigationMenu, NavigationMenuItem, NavigationMenuLink, NavigationMenuList } from '@orvya/ui/shadcn/navigation-menu';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@orvya/ui/shadcn/collapsible';
 import { ChevronDownIcon } from '@orvya/ui/icons';
-import { Children, Fragment, isValidElement, useId, useLayoutEffect, useRef, useState, type HTMLAttributes, type ReactNode } from 'react';
+import { Children, Fragment, isValidElement, useId, useLayoutEffect, useRef, useState, type HTMLAttributes, type ReactNode, type RefObject } from 'react';
 import { Badge, StatusDot, type StatusTone } from './Chips';
-import { IconButton } from './Button';
+import { HelpButton, IconButton } from './Button';
 import { RouteLink } from './RouteLink';
 import { ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon, CircleCheckIcon, InfoIcon, RefreshCwIcon, TriangleAlertIcon } from '@orvya/ui/icons';
 import { cn } from '@orvya/ui/lib/utils';
@@ -52,6 +52,26 @@ export function TabContent<K extends string>({ item, sidebar = false }: { item: 
   );
 }
 
+/**
+ * Mantém o item atual à vista numa barra que rola na horizontal (abas e menu secundário no celular): ao montar e a cada
+ * troca, só a barra rola o necessário para mostrar o item inteiro, sem mexer na rolagem da página. Sem estouro (a barra
+ * cabe inteira, ou o menu secundário em coluna), nada acontece.
+ */
+export function useActiveItemInView(root: RefObject<HTMLElement | null>, value: unknown) {
+  useLayoutEffect(() => {
+    const element = root.current;
+    const bar = element?.matches('.orvya-tab-bar') ? element : element?.querySelector<HTMLElement>('.orvya-tab-bar') ?? element;
+    if (!bar || bar.scrollWidth <= bar.clientWidth) return;
+    const active = bar.querySelector<HTMLElement>('[aria-selected="true"], [aria-current="page"], [aria-current="true"]');
+    if (!active) return;
+    const frame = bar.getBoundingClientRect();
+    const item = active.getBoundingClientRect();
+    // 16 px de respiro mostram que há mais itens antes ou depois.
+    if (item.left < frame.left) bar.scrollLeft -= frame.left - item.left + 16;
+    else if (item.right > frame.right) bar.scrollLeft += item.right - frame.right + 16;
+  }, [root, value]);
+}
+
 /** Link de rota de uma aba ou item do menu secundário; `content` é o conteúdo padrão (`TabContent`) do item. */
 export type TabLinkRenderer<K extends string> = (item: TabItem<K>, props: { className: string; 'aria-current'?: 'page' }, content: ReactNode) => ReactNode;
 
@@ -78,6 +98,9 @@ export function Tabs<K extends string>({
   className?: string;
 }) {
   const visible = items.filter((item) => !item.hidden);
+  const bar = useRef<HTMLElement | null>(null);
+  // No celular a barra rola na horizontal: a aba atual (inclusive a de uma rota no fim da lista) fica à vista.
+  useActiveItemInView(bar, value);
   const renderLink: TabLinkRenderer<K> | undefined = customLink ?? (visible.some((item) => item.to)
     ? (item, props, content) => (
       <RouteLink to={item.to ?? '#'} {...props} className="inline-flex items-center gap-2 no-underline">{content}</RouteLink>
@@ -85,7 +108,7 @@ export function Tabs<K extends string>({
     : undefined);
   if (renderLink) {
     return (
-      <NavigationMenu aria-label={ariaLabel} className={cn('orvya-tab-bar', className)}>
+      <NavigationMenu ref={(node: HTMLElement | null) => { bar.current = node; }} aria-label={ariaLabel} className={cn('orvya-tab-bar', className)}>
         <NavigationMenuList>
           {visible.map((item) => (
             // Abas não encolhem nem quebram linha: com muitas abas, a barra rola na horizontal.
@@ -101,7 +124,7 @@ export function Tabs<K extends string>({
   }
   return (
     // O clique chama `onChange`; o Radix só cuida do foco itinerante e do estado selecionado.
-    <TabsRoot value={value} activationMode="manual" className={cn('max-w-full min-w-0 self-stretch', className)}>
+    <TabsRoot ref={(node: HTMLDivElement | null) => { bar.current = node; }} value={value} activationMode="manual" className={cn('max-w-full min-w-0 self-stretch', className)}>
       <TabsList aria-label={ariaLabel}>
         {visible.map((item) => (
           <TabsTrigger
@@ -286,9 +309,7 @@ export function Kpi({
         {surface}
         <div className="pointer-events-none absolute inset-x-4 top-4 flex h-5 min-w-0 items-center gap-1 text-sm">
           <span aria-hidden className="invisible min-w-0 truncate">{label}</span>
-          <IconButton label={help} size="icon-xs" className="pointer-events-auto shrink-0 text-muted-foreground hover:bg-transparent dark:hover:bg-transparent">
-            <InfoIcon />
-          </IconButton>
+          <HelpButton help={help} className="pointer-events-auto shrink-0 text-muted-foreground hover:bg-transparent dark:hover:bg-transparent" />
         </div>
       </div>
     );
@@ -296,9 +317,7 @@ export function Kpi({
   return (
     <div data-slot="kpi-help" className="relative min-w-0">
       {surface}
-      <IconButton label={help} size="icon-xs" className="absolute top-2.5 right-2.5 text-muted-foreground hover:bg-transparent dark:hover:bg-transparent">
-        <InfoIcon />
-      </IconButton>
+      <HelpButton help={help} className="absolute top-2.5 right-2.5 text-muted-foreground hover:bg-transparent dark:hover:bg-transparent" />
     </div>
   );
 }
@@ -504,7 +523,8 @@ export function CodeBlock({ children, variant = 'muted', wrap, label, className 
       aria-label={label}
       className={cn(
         'm-0 max-h-64 overflow-auto rounded-md p-3 font-mono text-xs leading-relaxed outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
-        variant === 'terminal' ? 'bg-neutral-950 text-neutral-100' : 'bg-muted text-foreground',
+        // O terminal é Marinho nos dois temas; no escuro, o contorno o separa do fundo, que também é Marinho.
+        variant === 'terminal' ? 'bg-neutral-950 text-neutral-100 dark:ring-1 dark:ring-border dark:ring-inset' : 'bg-muted text-foreground',
         wrap && 'whitespace-pre-wrap [overflow-wrap:anywhere]',
         className,
       )}
@@ -635,7 +655,8 @@ export function ProgressBar({
 }
 
 function ProgressBarTrack({ percent, label, tone, className, valueText }: { percent: number; label: string; tone: 'primary' | 'success' | 'warning' | 'danger'; className?: string; valueText?: string }) {
-  // O `Progress` do shadcn usa `value` só no indicador; o valor acessível é repassado ao Radix explicitamente.
+  // O `Progress` do shadcn usa `value` só no indicador; o valor acessível é repassado ao Radix explicitamente. Os tons
+  // são os de status do tema, os mesmos da bolinha de situação e do valor dos indicadores (`KPI_TONE_TEXT`).
   return (
     <Progress
       value={percent}
@@ -644,9 +665,9 @@ function ProgressBarTrack({ percent, label, tone, className, valueText }: { perc
       aria-valuenow={percent}
       aria-valuetext={valueText}
       className={cn('min-w-0 flex-1', {
-        '[&_[data-slot=progress-indicator]]:bg-emerald-600 dark:[&_[data-slot=progress-indicator]]:bg-emerald-400': tone === 'success',
-        '[&_[data-slot=progress-indicator]]:bg-amber-500 dark:[&_[data-slot=progress-indicator]]:bg-amber-400': tone === 'warning',
-        '[&_[data-slot=progress-indicator]]:bg-red-600 dark:[&_[data-slot=progress-indicator]]:bg-red-400': tone === 'danger',
+        '[&_[data-slot=progress-indicator]]:bg-success': tone === 'success',
+        '[&_[data-slot=progress-indicator]]:bg-warning': tone === 'warning',
+        '[&_[data-slot=progress-indicator]]:bg-destructive': tone === 'danger',
       }, className)}
     />
   );

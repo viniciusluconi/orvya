@@ -33,7 +33,7 @@ import { api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { useMe, usePerms, useRefreshMe, useSignOut } from '@/lib/auth';
 import { useQuickAdd } from '@/app/quickAdd';
-import { ShellMenuTrigger, ShellProvider, ShellSidebar } from './ShellSidebar';
+import { ShellMenuTrigger, ShellNavCount, ShellProvider, ShellSidebar } from './ShellSidebar';
 import { ShellProfileButton, ShellVersion } from './ShellUser';
 import { OfficePlanCard } from './PlanCard';
 import { APP_NAV_ICONS, navIcon } from './navIcons';
@@ -177,19 +177,7 @@ function MainNavigation() {
           <NavLink to={i.to} aria-current={isActive(i) ? 'page' : 'false'}>
             {navIcon(i.icon)}
             <span className="min-w-0 flex-1 truncate text-sm">{i.label}</span>
-            {!!i.count && (
-              <span className="ml-auto shrink-0 group-data-[collapsible=icon]:hidden">
-                <Counter value={i.count} tone="danger" />
-                <span className="sr-only"> {i.countLabel ?? 'a tratar'}</span>
-              </span>
-            )}
-            {/* Recuado, o contador vira um selo sobre o ícone, como o do sino no cabeçalho, em vez de sumir. */}
-            {!!i.count && (
-              <span data-slot="nav-badge" className="pointer-events-none absolute top-0.5 right-0.5 hidden group-data-[collapsible=icon]:block">
-                <Counter value={i.count} tone="danger" />
-                <span className="sr-only"> {i.countLabel ?? 'a tratar'}</span>
-              </span>
-            )}
+            <ShellNavCount count={i.count} label={i.countLabel ?? 'a tratar'} />
             {i.info && (
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -334,7 +322,7 @@ function Header() {
         </IconButton>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button type="button" variant="default" className="max-md:hidden group/add-header mr-3 ml-2! shrink-0 rounded-full px-5 [--button-primary:var(--identity-deep)] [--button-primary-hover:var(--identity-primary-hover)] [--button-primary-active:var(--identity-primary-active)]" aria-label="Adicionar" title={perms.readOnly ? 'Escritório em modo somente leitura' : 'Adicionar'} disabled={perms.readOnly}>
+            <Button type="button" variant="default" className="max-md:hidden group/add-header mr-3 ml-2! shrink-0 rounded-full px-5" aria-label="Adicionar" title={perms.readOnly ? 'Escritório em modo somente leitura' : 'Adicionar'} disabled={perms.readOnly}>
               <span>Adicionar</span>
               <ChevronDownIcon className="max-md:hidden" />
             </Button>

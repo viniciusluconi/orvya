@@ -230,7 +230,7 @@ function GenerateBillModal({ clientId, clientName, honoraryIds, expenseIds, onCl
               </div>
             ))}
             {p.taxes.simplesNacional && <div className="muted"><span>Isento de retenções (Simples Nacional)</span><span /></div>}
-            <div className="border-t border-input pt-1 text-base font-semibold"><span>Valor líquido</span><span>{formatBRL(p.net)}</span></div>
+            <div className="border-t border-border pt-1 text-base font-semibold"><span>Valor líquido</span><span>{formatBRL(p.net)}</span></div>
           </div>
         )}
         <p className="muted" style={{ margin: 0 }}>A fatura gera um lançamento de entrada "A receber" na conta padrão, na categoria Honorários.</p>
@@ -401,7 +401,7 @@ function BillDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
               <div key={t.name}><span>Retenção {t.name} ({String(t.pct).replace('.', ',')}%)</span><span>− {formatBRL(t.value)}</span></div>
             ))}
             {b.taxes?.simplesNacional && <div className="muted"><span>Sem retenções (Simples Nacional)</span><span /></div>}
-            <div className="border-t border-input pt-1 text-base font-semibold"><span>Valor líquido</span><span>{formatBRL(b.netValue)}</span></div>
+            <div className="border-t border-border pt-1 text-base font-semibold"><span>Valor líquido</span><span>{formatBRL(b.netValue)}</span></div>
           </div>
           {b.notes && <p style={{ margin: 0 }}><Sub>Observações</Sub><br />{b.notes}</p>}
           {existingCharge && (

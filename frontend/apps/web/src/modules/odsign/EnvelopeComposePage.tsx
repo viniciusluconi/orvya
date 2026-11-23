@@ -136,7 +136,7 @@ function FieldsEditor({ fields, setFields, recipients, docs, errors }: { fields:
         Para assinar também nas páginas, informe o campo em pontos PDF, a partir do canto superior esquerdo (uma página A4 tem 595 × 842; assinatura no rodapé: x 72, y 740).
       </p>
       {fields.map((f, i) => (
-        <div key={f.key} className="grid grid-cols-2 items-end gap-2 rounded-lg border border-border p-3 md:grid-cols-[repeat(4,minmax(0,1fr))_repeat(4,80px)_auto_auto]">
+        <div key={f.key} className="grid grid-cols-2 items-end gap-2 rounded-lg border border-border p-3 md:grid-cols-4 xl:grid-cols-[repeat(4,minmax(0,1fr))_repeat(4,80px)_auto_auto]">
           <Field label="Destinatário" error={errors[`fields.${i}.recipientIndex`]}>
             <Select value={String(f.recipientIndex)} onChange={(e) => update(i, { recipientIndex: Number(e.target.value) })} options={recipients.map((r, j) => ({ value: String(j), label: r.name || `Destinatário ${j + 1}` }))} />
           </Field>

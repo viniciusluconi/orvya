@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import type { WorkspaceCalendar, WorkspaceSummary } from '@orvya/shared';
-import { Icon, IconButton, MiniCalendar, PageTitle, Panel, Skeleton } from '@orvya/ui';
+import { HelpButton, MiniCalendar, PageTitle, Panel, Skeleton } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api } from '@/lib/api';
 import { addDaysIso, todayIso } from '@/lib/format';
@@ -37,7 +37,7 @@ function MetricCard({ label, description, value, to, alert, dangerHover, loading
     </>
   );
   // Linhas de 24 px, sem divisórias, para o card ficar com a altura dos cards do Financeiro; o hover destaca o número e o texto.
-  const className = 'group/metric flex h-6 min-w-0 items-center gap-3 rounded-control-md pr-1 text-left no-underline';
+  const className = 'group/metric flex h-6 min-w-0 items-center gap-3 rounded-control-md pr-1 text-left no-underline pointer-coarse:h-8';
   return to && !loading ? <Link to={to} title={description} className={cn(className, rowLink, dangerHover ? 'hover:text-destructive' : 'hover:text-foreground')}>{body}</Link> : <div className={className} title={description}>{body}</div>;
 }
 
@@ -52,7 +52,7 @@ function SummaryBlock({ title, help, children }: { title: string; help: string; 
     <Panel as="section" className="flex min-w-0 flex-col gap-2 p-4" aria-label={title}>
       <div className="flex h-5 min-w-0 items-center gap-1">
         <h2 className="m-0 min-w-0 truncate font-heading text-sm font-normal text-muted-foreground">{title}</h2>
-        <IconButton label={help} variant="ghost" size="icon-xs" className="-my-1 shrink-0 text-muted-foreground hover:bg-transparent dark:hover:bg-transparent"><Icon name="info" /></IconButton>
+        <HelpButton help={help} className="-my-1 shrink-0 text-muted-foreground hover:bg-transparent dark:hover:bg-transparent" />
       </div>
       <div className="flex flex-col gap-0.5">{children}</div>
     </Panel>
@@ -142,7 +142,7 @@ export function WorkspaceOverview({ children }: { children?: ReactNode }) {
         {charges && <ChargesOverview />}
       </section>
       <aside className="flex min-w-0 flex-col items-center gap-1 justify-self-center min-[901px]:col-start-2 min-[901px]:row-start-2 min-[901px]:justify-self-auto" aria-label="Mini calendário">
-        <Panel className="flex h-87 w-full max-w-[280px] flex-col items-center justify-start border-none pt-0 pb-2 [&_.rdp-root]:pt-0 [&_[role=status]]:text-base [&_[role=status]]:font-normal [&_.rdp-button_previous:hover]:bg-transparent! [&_.rdp-button_next:hover]:bg-transparent! [&_.rdp-chevron]:size-4.5">
+        <Panel className="flex h-87 w-full max-w-[280px] flex-col items-center justify-start border-none bg-transparent pt-0 pb-2 [&_.rdp-root]:pt-0 [&_[role=status]]:text-base [&_[role=status]]:font-normal [&_.rdp-button_previous:hover]:bg-transparent! [&_.rdp-button_next:hover]:bg-transparent! [&_.rdp-chevron]:size-4.5">
           <MiniCalendar size="lg" value={today} counts={calendar.data?.days} showMonthCount={false} onMonthChange={setMonth} onSelect={(date) => navigate(`/app/calendar?view=week&date=${date}`)} />
           <Link to="/app/calendar" className="flex items-center gap-1 self-end px-3 py-1 text-xs text-muted-foreground hover:text-foreground">
             Mostrar agenda completa

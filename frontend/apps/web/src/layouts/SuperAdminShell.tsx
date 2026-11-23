@@ -1,6 +1,6 @@
 import { Suspense, useEffect } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Counter, IconButton, draftRegistry, LogoSymbol, PageLoading, SuperAdminLogo, useConfirm, useToast, useToastPosition } from '@orvya/ui';
+import { IconButton, draftRegistry, LogoSymbol, PageLoading, SuperAdminLogo, useConfirm, useToast, useToastPosition } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { ArrowLeft, LogOutIcon, SearchIcon, UserIcon } from '@orvya/ui/icons';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@orvya/ui/shadcn/dropdown-menu';
@@ -13,7 +13,7 @@ import { api, errorMessage } from '@/lib/api';
 import { useMe, useSignOut } from '@/lib/auth';
 import { money } from '@/lib/format';
 import { useSupportCounts } from '@/modules/superadmin/pages/support/supportCounts';
-import { ShellMenuTrigger, ShellProvider, ShellSidebar } from './ShellSidebar';
+import { ShellMenuTrigger, ShellNavCount, ShellProvider, ShellSidebar } from './ShellSidebar';
 import { ShellProfileButton, ShellVersion } from './ShellUser';
 import { navIcon } from './navIcons';
 import { isNavItemActive, visibleNav, type AdminNavItem } from './superAdminNav';
@@ -60,8 +60,8 @@ function AdminMobileSearch() {
   return <><IconButton label="Pesquisar" className="md:hidden" aria-haspopup="dialog" onClick={show}><SearchIcon /></IconButton>{dialog}</>;
 }
 
-/** Item do menu escuro: 40 px de altura, rótulo em medium e ícone de 20 px (24 px no menu recuado). */
-const NAV_ROW = 'relative h-auto gap-3 rounded-sm px-3 py-2.5 text-sm font-normal text-sa-sidebar-foreground transition-colors hover:bg-sa-sidebar-hover hover:text-primary-foreground [&>:is(svg,[data-symbol])]:size-5! group-data-[collapsible=icon]:[&>:is(svg,[data-symbol])]:size-6!';
+/** Item do menu escuro: 36 px de altura, rótulo em medium e ícone de 20 px (24 px no menu recuado). */
+const NAV_ROW = 'relative h-9 gap-3 rounded-sm px-3 py-2 text-sm font-normal text-sa-sidebar-foreground transition-colors hover:bg-sa-sidebar-hover hover:text-primary-foreground [&>:is(svg,[data-symbol])]:size-5! group-data-[collapsible=icon]:[&>:is(svg,[data-symbol])]:size-6!';
 
 /** Item do menu; `count` é o contador vermelho do que pede a equipe (no menu recolhido, um selo sobre o ícone). */
 function NavRow({ item, count = 0, countLabel }: { item: AdminNavItem; count?: number; countLabel?: string }) {
@@ -78,18 +78,7 @@ function NavRow({ item, count = 0, countLabel }: { item: AdminNavItem; count?: n
         <NavLink to={item.to} end={item.end} aria-current={active ? 'page' : undefined}>
           {navIcon(item.icon)}
           <span className="min-w-0 flex-1 truncate">{item.label}</span>
-          {count > 0 && (
-            <span className="ml-auto shrink-0 group-data-[collapsible=icon]:hidden">
-              <Counter value={count} tone="danger" className="[--destructive-soft-foreground:var(--identity-red-200)]" />
-              <span className="sr-only"> {countLabel}</span>
-            </span>
-          )}
-          {count > 0 && (
-            <span data-slot="nav-badge" className="pointer-events-none absolute top-0.5 right-0.5 hidden group-data-[collapsible=icon]:block">
-              <Counter value={count} tone="danger" className="[--destructive-soft-foreground:var(--identity-red-200)]" />
-              <span className="sr-only"> {countLabel}</span>
-            </span>
-          )}
+          <ShellNavCount count={count} label={countLabel} className="[--destructive-soft-foreground:var(--identity-red-200)]" />
         </NavLink>
       </SidebarMenuButton>
     </SidebarMenuItem>

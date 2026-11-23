@@ -1,9 +1,8 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { SelectSearchControl } from '@orvya/ui/shadcn/select';
 import { normalizeOption } from '@orvya/ui/shadcn/option-search';
-import { Button } from '@orvya/ui/shadcn/button';
-import { Checkbox, type Option } from './Form';
-import { FilterPanel, FilterSection } from './Popover';
+import { type Option } from './Form';
+import { FilterCheckboxGroup, FilterPanel } from './Popover';
 
 export interface MultiSelectFilterProps {
   label: string;
@@ -46,35 +45,10 @@ export function MultiSelectFilter({
   const term = normalizeOption(query);
   const visible = options.filter(option => normalizeOption(option.label).includes(term));
   const summary = !value.length ? 'Todos' : value.length === 1 ? (options.find((option) => option.value === value[0])?.label ?? '1 selecionado') : `${value.length} selecionados`;
+  // O mesmo grupo de caixas do painel de filtros, mais alto (a lista é o próprio filtro).
   const section = (
-    <FilterSection
-      title={title}
-      action={
-        selected.length ? (
-          <Button type="button" variant="link" size="sm" className="" onClick={() => change([])}>
-            Limpar
-          </Button>
-        ) : undefined
-      }
-    >
-      <div className="flex max-h-80 flex-col gap-2 overflow-y-auto">
-        {visible.map((option) => (
-          <Checkbox
-            key={option.value}
-            label={option.label}
-            disabled={option.disabled}
-            checked={selected.includes(option.value)}
-            onCheckedChange={(checked) =>
-              change(
-                (checked === true)
-                  ? [...selected, option.value]
-                  : selected.filter((v) => v !== option.value),
-              )}
-          />
-        ))}
-        {!visible.length && <span className="text-sm text-muted-foreground">{options.length ? 'Nenhuma opção encontrada' : emptyLabel}</span>}
-      </div>
-    </FilterSection>
+    <FilterCheckboxGroup title={title} options={visible} selected={selected} onChange={change} listClassName="max-h-80"
+      empty={options.length ? 'Nenhuma opção encontrada' : emptyLabel} />
   );
   return (
     <SelectSearchControl open={open} displayValue={summary} onOpenChange={next => next ? setOpen(true) : close()} className={className}

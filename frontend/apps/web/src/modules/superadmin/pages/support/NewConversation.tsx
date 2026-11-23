@@ -8,7 +8,7 @@ import { useFormErrors } from '@/lib/forms';
 import { avatarName, type Agenda, type AgendaContact, type SupportThread } from './types';
 
 /**
- * Nova conversa, como no WhatsApp: a agenda (contatos salvos e conversas, usuários com celular confirmado e cadastros
+ * Nova conversa, como no WhatsApp: a agenda (contatos salvos e conversas, usuários com celular, confirmado ou não, e cadastros
  * em andamento, um por número, em ordem alfabética), o número digitado na busca e o "Novo contato" (nome e celular).
  * Escolher abre a conversa; sem mensagens ela é só o contato, e a primeira mensagem é um modelo aprovado.
  */

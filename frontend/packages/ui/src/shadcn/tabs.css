@@ -2,21 +2,30 @@
   --tab-surface: var(--identity-primary-50);
   --tab-border: var(--identity-on-navy-muted);
   --tab-text: var(--identity-navy-subtle);
+  --tab-hover: var(--tab-border);
+  /* Aba atual e linha da barra: o tom mais forte da barra, que liga a aba ao conteúdo. */
+  --tab-active: var(--identity-navy-subtle);
   display: flex;
   width: 100%;
   max-width: 100%;
   min-width: 0;
   align-items: center;
   justify-content: flex-start;
-  border-bottom: 2px solid var(--identity-navy-subtle);
+  border-bottom: 2px solid var(--tab-active);
   overflow-x: auto;
   scrollbar-width: none;
 }
 
+/*
+ * No escuro, a aba atual sobe um degrau (Marinho de linha) para se destacar das demais e do fundo, como no claro; o
+ * Marinho claro, que no claro é a aba atual, vira o hover.
+ */
 .dark .orvya-tab-bar {
   --tab-surface: var(--identity-navy-surface);
   --tab-border: var(--identity-navy-line);
   --tab-text: var(--identity-on-navy-muted);
+  --tab-hover: var(--identity-navy-subtle);
+  --tab-active: var(--identity-navy-line);
 }
 
 .orvya-tab {
@@ -43,11 +52,11 @@
 .orvya-tab-bar > .orvya-tab:last-child,
 .orvya-tab-bar li:last-child > .orvya-tab { border-top-right-radius: var(--identity-radius-control); }
 
-.orvya-tab:hover { background: var(--tab-border); }
+.orvya-tab:hover { background: var(--tab-hover); }
 
 .orvya-tab:is([aria-selected='true'], [aria-current='page']) {
-  background: var(--identity-navy-subtle);
-  border-color: var(--identity-navy-subtle);
+  background: var(--tab-active);
+  border-color: var(--tab-active);
   color: var(--identity-primary-foreground);
 }
 

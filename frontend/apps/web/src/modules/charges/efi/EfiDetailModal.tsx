@@ -64,7 +64,7 @@ function Customer({ c, type, createdAt }: { c: ProviderCustomer; type: string; c
         <Info label="Criado via">Orvya</Info>
       </Section>
       <Section title="Dados do cliente">
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
           <Info label="Nome">{c.name}</Info>
           <Info label={c.document && c.document.length === 14 ? 'CNPJ' : 'CPF'}>{c.document ? formatCpfCnpj(c.document) : null}</Info>
           <Info label="Telefone">{c.phone}</Info>

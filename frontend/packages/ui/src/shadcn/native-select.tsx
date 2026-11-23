@@ -36,6 +36,8 @@ function NativeSelect({ className, size = 'sm', ref, children, leadingIcon, onCr
   const searchInput = React.useRef<HTMLInputElement>(null);
   const creationLock = React.useRef(false);
   const restoreFocus = React.useRef(false);
+  // Aberto pelo toque: a lista aparece sem focar a pesquisa, para o teclado virtual não subir em todo seletor.
+  const openedByTouch = React.useRef(false);
   const id = React.useId();
   const [open, setOpen] = React.useState(false);
   const [choices, setChoices] = React.useState<ReturnType<typeof readChoices>>([]);
@@ -126,6 +128,7 @@ function NativeSelect({ className, size = 'sm', ref, children, leadingIcon, onCr
               onPointerDown?.(event);
               if (event.defaultPrevented || event.button !== 0 || props.disabled) return;
               event.preventDefault();
+              openedByTouch.current = event.pointerType === 'touch';
               event.currentTarget.focus({ preventScroll: true });
               setOpen((value) => !value);
             }}
@@ -134,7 +137,7 @@ function NativeSelect({ className, size = 'sm', ref, children, leadingIcon, onCr
               onClick?.(event);
               const activate = !event.defaultPrevented && event.detail === 0 && !props.disabled;
               event.preventDefault();
-              if (activate) { event.currentTarget.focus({ preventScroll: true }); setOpen((value) => !value); }
+              if (activate) { openedByTouch.current = false; event.currentTarget.focus({ preventScroll: true }); setOpen((value) => !value); }
             }}
             onBlur={(event) => { if (!open) onBlur?.(event); }}
             onKeyDown={(event) => {
@@ -144,6 +147,7 @@ function NativeSelect({ className, size = 'sm', ref, children, leadingIcon, onCr
               if (event.key === 'Tab') { setOpen(false); return; }
               if (['Enter', ' ', 'F4'].includes(event.key) || (event.altKey && event.key === 'ArrowDown')) {
                 event.preventDefault();
+                openedByTouch.current = false;
                 if (open && event.key !== 'F4') choose(current); else setOpen((value) => !value);
                 return;
               }
@@ -155,6 +159,7 @@ function NativeSelect({ className, size = 'sm', ref, children, leadingIcon, onCr
               }
               if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
                 event.preventDefault();
+                openedByTouch.current = false;
                 setQuery(event.key);
                 setOpen(true);
               }
@@ -165,7 +170,7 @@ function NativeSelect({ className, size = 'sm', ref, children, leadingIcon, onCr
         </SelectTrigger>
         {icons}
       </div>
-      {open && <SelectSearchContent trigger={control} search={searchInput} onClose={close} invalid={props['aria-invalid']}
+      {open && <SelectSearchContent trigger={control} search={searchInput} onClose={close} invalid={props['aria-invalid']} focusSearch={!openedByTouch.current}
         listProps={{ id, 'aria-busy': creating || undefined, 'aria-labelledby': props['aria-labelledby'], 'aria-label': props['aria-label'] ? `Opções: ${props['aria-label']}` : 'Opções' }}
         editor={<>
             <OptionSearch
@@ -173,7 +178,7 @@ function NativeSelect({ className, size = 'sm', ref, children, leadingIcon, onCr
               aria-invalid={props['aria-invalid']} aria-required={props['aria-required']} aria-expanded
               placeholder={control.current?.selectedOptions[0]?.label}
               className={cn('pr-8', leadingIcon && 'pl-9')}
-              ref={searchInput} autoFocus listId={id} activeId={activeId} value={query} readOnly={creating}
+              ref={searchInput} autoFocus={!openedByTouch.current} listId={id} activeId={activeId} value={query} readOnly={creating}
               aria-describedby={[props['aria-describedby'], createError && `${id}-error`].filter(Boolean).join(' ') || undefined}
               onChange={(event) => { setQuery(event.target.value); setActive(NONE); setCreateError(''); }}
               onKeyDown={(event) => {

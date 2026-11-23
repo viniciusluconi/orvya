@@ -57,7 +57,7 @@ function RecipientRow({ r, e, links }: { r: EnvelopeRecipient; e: EnvelopeDetail
         {r.phone && r.channel !== 'email' ? (
           <span className="flex items-center gap-1.5"><Icon name={r.channel ? CHANNEL_ICON[r.channel] : 'sms'} size="xs" aria-hidden />{formatPhone(r.phone)}<span className="text-xs text-muted-foreground">{via?.label}</span></span>
         ) : r.email ? (
-          <span className="flex items-center gap-1.5"><Icon name="mail" size="xs" aria-hidden />{r.email}</span>
+          <span className="flex min-w-0 items-center gap-1.5"><Icon name="mail" size="xs" aria-hidden /><span className="min-w-0 [overflow-wrap:anywhere]">{r.email}</span></span>
         ) : null}
         {r.authMethod && (
           <span className="flex flex-wrap items-center gap-1.5">

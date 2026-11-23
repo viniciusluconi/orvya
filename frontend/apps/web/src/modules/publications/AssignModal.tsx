@@ -153,7 +153,9 @@ export function AssignModal({ publication, onClose, onDone, title = 'Adicionar a
                 const timed = r.type === 'HEARING' || r.type === 'EVENT';
                 return (
                   <div key={i}>
-                    <div className="grid grid-cols-[auto_140px_minmax(0,1fr)_190px_190px] items-end gap-2 border-b border-border py-2 max-md:grid-cols-[auto_minmax(0,1fr)]">
+                    {/* Celular: a caixa fica sozinha na primeira coluna e os campos empilham na segunda. Tablet: tipo e título ao lado da
+                        caixa; data e responsável na linha de baixo, alinhados aos campos. */}
+                    <div className="grid grid-cols-[auto_140px_minmax(0,1fr)_190px_190px] items-end gap-2 border-b border-border py-2 max-md:grid-cols-[auto_minmax(0,1fr)] max-md:[&>*:not(:first-child)]:col-start-2 md:max-lg:grid-cols-[auto_repeat(2,minmax(0,1fr))] md:max-lg:[&>*:nth-child(4)]:col-start-2">
                       <Checkbox aria-label={`Criar atividade ${i + 1}`} checked={r.checked} onCheckedChange={(checked) => update(i, { checked: (checked === true) })} />
                       <Field label="Tipo">
                         <Select options={typeOptions} value={r.type} onChange={(e) => update(i, { type: e.target.value as ActivityType })} />

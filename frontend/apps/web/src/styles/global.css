@@ -90,6 +90,14 @@
     width: var(--icon-sm);
     height: var(--icon-sm);
   }
+  /* Telas de toque: alvos na altura dos controles (38 px) e 4 px entre eles, para o dedo não acertar a ação vizinha. */
+  @media (pointer: coarse) {
+    .list-actions { gap: var(--space-2); }
+    .list-actions button[data-size="icon-sm"] {
+      height: var(--control-h-md);
+      width: var(--control-h-md);
+    }
+  }
 }
 
 /* Utilitários de layout da aplicação. */
@@ -384,7 +392,7 @@ button[aria-current='date']:hover { background-color: var(--identity-navy-subtle
 :is([data-joined-corners~='bottom-left'], [data-joined-corners~='bottom-left'] > [data-field-frame]) { border-bottom-left-radius: 0; }
 :is([data-joined-corners~='bottom-right'], [data-joined-corners~='bottom-right'] > [data-field-frame]) { border-bottom-right-radius: 0; }
 [data-calendar-field] input::-webkit-calendar-picker-indicator { display: none; }
-.header-search-results [data-slot='command-list'] { max-height: min(420px, 60vh); }
+.header-search-results [data-slot='command-list'] { max-height: min(420px, 50dvh); }
 .header-search-results [data-slot='command-item'] { padding-inline: 8px; }
 .header-search-recent-row { display: flex; align-items: center; }
 .header-search-recent-row:is(:hover, :focus-within, :has([data-selected='true'])) { background: var(--muted); }

@@ -68,7 +68,7 @@ const TONES = {
 
 /**
  * Card do fim do menu lateral, com o ícone de atenção e a ação levando ao plano. No menu recuado vira um ícone de
- * 48 × 40 px, como os itens, com o texto na dica e o mesmo destino do botão.
+ * 48 × 36 px, como os itens, com o texto na dica e o mesmo destino do botão.
  */
 export function PlanCard({ tone, title, detail, action }: PlanNotice) {
   const style = TONES[tone];
@@ -76,7 +76,7 @@ export function PlanCard({ tone, title, detail, action }: PlanNotice) {
   // maiúscula, é outra frase ("Fatura vencida. Regularize…").
   const summary = !detail ? title : /^\p{Lu}/u.test(detail) ? `${title}. ${detail}` : `${title} ${detail}`;
   const named = action ? `${summary}. ${action.label}` : summary;
-  const compactClass = cn('mx-auto mt-2 mb-3 hidden h-10 w-12 shrink-0 items-center justify-center rounded-sm border group-data-[collapsible=icon]:flex', style.surface, style.icon);
+  const compactClass = cn('mx-auto mt-2 mb-3 hidden h-9 w-12 shrink-0 items-center justify-center rounded-sm border group-data-[collapsible=icon]:flex', style.surface, style.icon);
   return (
     <>
       <div data-slot="plan-card" data-tone={tone} className={cn('mx-2 mt-2 mb-1 grid shrink-0 gap-3 rounded-lg border p-3 group-data-[collapsible=icon]:hidden', style.surface)}>

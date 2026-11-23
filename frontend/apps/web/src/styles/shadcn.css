@@ -284,9 +284,10 @@
   --primary-text-hover: var(--identity-primary-text-hover);
   --primary-action: var(--primary);
   --primary-active: var(--identity-primary-active);
-  --button-primary: var(--identity-navy);
-  --button-primary-hover: var(--identity-navy-subtle);
-  --button-primary-active: var(--identity-navy-surface);
+  /* Botão primário: o mesmo azul do "Adicionar" do cabeçalho, nos dois temas. */
+  --button-primary: var(--identity-deep);
+  --button-primary-hover: var(--identity-primary-hover);
+  --button-primary-active: var(--identity-primary-active);
   /* Sobreposição dos modais, diálogos e painéis: preto puro (o `black` do Tailwind aponta para o Marinho). */
   --modal-overlay: var(--identity-overlay);
   --primary-soft: var(--identity-primary-soft);
@@ -562,7 +563,8 @@
   --muted: var(--identity-navy-subtle);
   --field: var(--identity-navy-surface);
   --filter-background: transparent;
-  --filter-border: var(--border);
+  /* Filtros, pesquisas e campos com a mesma borda, como no tema claro (lá, todos em #D2D1D1). */
+  --filter-border: var(--input);
   --search-border: var(--input);
   --filter-hover: color-mix(in oklch, var(--muted), var(--foreground) 8%);
   --list-row-hover: var(--identity-navy-subtle);
@@ -582,7 +584,9 @@
   --destructive-soft: color-mix(in srgb, var(--identity-danger) 26%, var(--card));
   --destructive-soft-foreground: var(--identity-red-200);
   --border: var(--identity-navy-line);
-  --divider: var(--identity-navy-subtle);
+  /* Divisórias na cor das bordas, como no tema claro: o Marinho claro some sobre o fundo e deixava sem contorno os
+     menus, os painéis flutuantes e as linhas das listas. */
+  --divider: var(--border);
   --input: var(--identity-neutral-500);
   --ring: var(--identity-neutral-500);
   --focus-shadow: none;

@@ -92,7 +92,8 @@ export function RichTextEditor({ value, onChange, placeholder = 'Digite seu text
     >
       <InputGroupAddon align="block-start"><div ref={linkAnchor} role="toolbar" aria-label="Formatação do texto" className={cn(
         'flex flex-wrap items-center gap-1 [&_:is(button,label)]:rounded-full [&_button]:size-8 [&_button]:p-0 [&_button_[data-symbol]]:size-4.5!',
-        '[&_button[aria-pressed=true]]:bg-primary [&_button[aria-pressed=true]]:text-white',
+        // Texto sobre a cor de ação do tema: branco no claro e Marinho sobre o Céu do escuro (o branco ficava sem contraste).
+        '[&_button[aria-pressed=true]]:bg-primary [&_button[aria-pressed=true]]:text-primary-foreground',
         '[&_:is(button,label):not([aria-pressed=true]):hover]:bg-transparent [&_:is(button,label):not([aria-pressed=true]):hover]:text-primary',
       )}>
         <ToggleGroup type="multiple" size="sm" rovingFocus={false} value={marks} onValueChange={(next) => (['bold', 'italic', 'underline'] as const).forEach((mark) => { if (next.includes(mark) !== marks.includes(mark)) toggleMark(mark); })}>

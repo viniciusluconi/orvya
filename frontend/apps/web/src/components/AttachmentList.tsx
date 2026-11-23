@@ -1,5 +1,5 @@
 import { useRecordSelection, type RecordBulkAction } from './BulkTable';
-import { Button, Checkbox, Icon, IconButton } from '@orvya/ui';
+import { Button, Checkbox, Icon, IconButton, rowActionsClass } from '@orvya/ui';
 import { FileTypeIcon } from './FileTypeIcon';
 
 /** Lista flexível: nomes longos quebram linha, sem criar uma tabela rolável no modal. */
@@ -22,7 +22,7 @@ export function AttachmentList<T extends { id: string; name: string }>({ files, 
       <Button variant="ghost" disabled={disabled || selection.busy} className="h-auto min-h-8 min-w-0 flex-1 justify-start px-2 py-1 text-left font-normal whitespace-normal hover:bg-transparent" onClick={() => onDownload(file)}>
         <FileTypeIcon fileName={file.name} /><span className="min-w-0 [overflow-wrap:anywhere]">{file.name}</span>
       </Button>
-      {onRemove && <div className="list-actions pointer-events-none flex w-10 shrink-0 justify-end pr-1 opacity-0 transition-opacity group-hover/row:pointer-events-auto group-hover/row:opacity-100 group-focus-within/row:pointer-events-auto group-focus-within/row:opacity-100 max-md:pointer-events-auto max-md:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100">
+      {onRemove && <div className={`${rowActionsClass} flex w-10 shrink-0 justify-end pr-1`}>
         <IconButton label={`Excluir ${file.name}`} size="icon-sm" disabled={disabled || selection.busy} onClick={() => onRemove(file)}><Icon name="delete" /></IconButton>
       </div>}
     </li>)}

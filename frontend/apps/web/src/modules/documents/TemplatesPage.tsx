@@ -5,7 +5,7 @@ import { Card, FormRow, FormStack, Section, COLUMN_WIDTH } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useId, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Icon, Button, copyText, Dropdown, EmptyState, Field, Modal, PageHeader, RichTextEditor, Spinner, TextInput, useConfirm, useToast } from '@orvya/ui';
+import { Icon, Button, copyText, EmptyState, Field, Modal, PageHeader, RichTextEditor, Spinner, TextInput, useConfirm, useToast, RowMenu } from '@orvya/ui';
 import { documentTemplateSchema } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
@@ -155,9 +155,8 @@ export default function TemplatesPage() {
         actions={
           isAdmin
             ? (t) => (
-                <Dropdown
-                  align="end"
-                  trigger={(p) => <Button variant="ghost" aria-label="Mais ações" title="Mais ações" {...p} size="icon-sm"><Icon name="more_vert" /></Button>}
+                <RowMenu
+                  label="Mais ações"
                   items={[
                     { label: 'Editar', onClick: () => setEditing(t) },
                     { label: 'Baixar modelo', onClick: () => void toast.promise(api.download(`/document-templates/${t.id}/download`), { loading: 'Baixando modelo…', success: 'Modelo baixado.' }).catch(() => undefined) },

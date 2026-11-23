@@ -96,8 +96,12 @@ export const DOWNLOADS: { kind: DocumentKind; label: string; hint: string; suffi
 
 export const VOID_REASONS = ['Uma ou mais partes recusaram os termos', 'É necessário atualizar e reenviar o documento'];
 
-/** Cores dos destinatários (faixa à esquerda do cartão), na paleta do Orvya. */
-export const RECIPIENT_COLORS = ['var(--primary)', 'var(--success)', 'var(--warning)', 'var(--identity-sky)', 'var(--destructive)', 'var(--identity-navy)'];
+/**
+ * Cores dos destinatários (faixa à esquerda do cartão), na paleta do Orvya. No claro: Azul Profundo, verde, âmbar, Céu,
+ * vermelho e Marinho. No escuro o primário vira Céu e o Marinho some no fundo: a primeira faixa fica no azul do botão
+ * primário e a última no tom de série que clareia (`--chart-3`), para as seis continuarem distintas.
+ */
+export const RECIPIENT_COLORS = ['var(--button-primary)', 'var(--success)', 'var(--warning)', 'var(--identity-sky)', 'var(--destructive)', 'var(--chart-3)'];
 
 export const SOURCE_LABEL: Record<string, string> = { web: 'App ou link de assinatura', api: 'API', sistema: 'Sistema' };
 

@@ -166,8 +166,8 @@ export function Popover({
         collisionPadding={8}
         className={cn(
           LAYER,
-          'w-auto min-w-[var(--size-popover-min-w)] max-w-[calc(100vw-var(--space-5))] overflow-auto p-0',
-          'max-h-[min(var(--size-popover-max-h),70vh,var(--radix-popover-content-available-height))]',
+          'w-auto min-w-[var(--size-popover-min-w)] max-w-[calc(100vw-var(--space-5))] overflow-auto overscroll-contain p-0',
+          'max-h-[min(var(--size-popover-max-h),70dvh,var(--radix-popover-content-available-height))]',
           matchWidth && 'w-(--radix-popover-trigger-width) min-w-(--radix-popover-trigger-width)',
           className,
           variant === 'search' && 'rounded-none [&>[data-slot=command]]:rounded-none',
@@ -485,26 +485,50 @@ function FilterGroupsPanel({ groups, value, fields, fieldKeys, onCancel, onApply
   );
 }
 
+/**
+ * Caixas de um grupo de filtro, as mesmas no painel de filtros (`FilterGroupSection`) e no filtro de seleção múltipla
+ * (`MultiSelectFilter`): o título com "Limpar" quando há algo marcado e a lista, que rola dentro do painel
+ * (`listClassName` é a altura máxima de cada uso). `empty` é o texto quando não há opções a mostrar.
+ */
+export function FilterCheckboxGroup({ title, options, selected, onChange, empty, listClassName = 'max-h-60' }: {
+  title: string;
+  options: { value: string; label: string; disabled?: boolean }[];
+  selected: string[];
+  onChange: (next: string[]) => void;
+  empty?: ReactNode;
+  listClassName?: string;
+}) {
+  return (
+    <FilterSection
+      title={title}
+      action={selected.length ? <Button type="button" variant="link" size="sm" onClick={() => onChange([])}>Limpar</Button> : undefined}
+    >
+      <div role="group" aria-label={title} className={cn('flex flex-col gap-2 overflow-y-auto', listClassName)}>
+        {options.map((option) => (
+          <Checkbox
+            key={option.value}
+            label={option.label}
+            disabled={option.disabled}
+            checked={selected.includes(option.value)}
+            onCheckedChange={(checked) => onChange(checked === true ? [...selected, option.value] : selected.filter((item) => item !== option.value))}
+          />
+        ))}
+        {!options.length && empty && <span className="text-sm text-muted-foreground">{empty}</span>}
+      </div>
+    </FilterSection>
+  );
+}
+
 /** Um grupo do painel de filtros: rádios (escolha única, com a opção que limpa o grupo) ou caixas (várias, separadas por vírgula). */
 export function FilterGroupSection({ group, value, onChange }: { group: FilterGroup; value: string; onChange: (next: string) => void }) {
   if (group.multiple) {
-    const chosen = value.split(',').filter(Boolean);
     return (
-      <FilterSection
+      <FilterCheckboxGroup
         title={group.title}
-        action={chosen.length ? <Button type="button" variant="link" size="sm" onClick={() => onChange('')}>Limpar</Button> : undefined}
-      >
-        <div role="group" aria-label={group.title} className="flex max-h-60 flex-col gap-2 overflow-y-auto">
-          {group.options.map((option) => (
-            <Checkbox
-              key={option.value}
-              label={describeOption(option)}
-              checked={chosen.includes(option.value)}
-              onCheckedChange={(checked) => onChange((checked === true ? [...chosen, option.value] : chosen.filter((item) => item !== option.value)).join(','))}
-            />
-          ))}
-        </div>
-      </FilterSection>
+        options={group.options.map((option) => ({ value: option.value, label: describeOption(option) }))}
+        selected={value.split(',').filter(Boolean)}
+        onChange={(next) => onChange(next.join(','))}
+      />
     );
   }
   const options = group.options.some((option) => option.value === '') ? group.options : [{ value: '', label: group.allLabel ?? 'Todos' }, ...group.options];

@@ -11,7 +11,7 @@ const FOOTER = 'Suporte Orvya · suporte@orvya.net';
 const CATEGORIES = [
   { value: 'UTILITY', label: 'Utilidade', icon: 'chat_bubble', description: 'Avisos da conta, da assinatura ou do atendimento: começar uma conversa, retomar depois de 24 h, faturas.' },
   { value: 'MARKETING', label: 'Marketing', icon: 'campaign', description: 'Novidades, dicas e ofertas, com o botão para parar: nunca saem para quem parou, e as jornadas só enviam a quem aceitou novidades.' },
-  { value: 'AUTHENTICATION', label: 'Autenticação', icon: 'key', description: 'Código de verificação com o texto padrão da Meta (o Orvya envia códigos por SMS).' },
+  { value: 'AUTHENTICATION', label: 'Autenticação', icon: 'key', description: 'Código de verificação com o texto padrão da Meta (o Orvya envia os códigos por e-mail).' },
 ] as const;
 
 /** Nome do modelo como a Meta exige: minúsculas, números e _. */
@@ -175,7 +175,7 @@ export function WhatsAppTemplateDrawer({ mode, source, catalog, onClose, onSaved
                 <TextInput id="wa-template-otp" value={form.buttonText ?? ''} maxLength={25} onChange={(e) => set({ buttonText: e.target.value })} />
               </Field>
             </FormRow>
-            <p className="m-0 text-xs text-muted-foreground">O texto dos códigos é padrão da Meta (sem links, arquivos nem emojis) e o botão copia o código. Hoje o Orvya envia os códigos por SMS: este modelo fica pronto, sem uso automático.</p>
+            <p className="m-0 text-xs text-muted-foreground">O texto dos códigos é padrão da Meta (sem links, arquivos nem emojis) e o botão copia o código. Hoje o Orvya envia os códigos por e-mail: este modelo fica pronto, sem uso automático.</p>
           </>
         ) : (
           <>

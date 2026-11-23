@@ -1,13 +1,14 @@
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useRef, type ReactNode } from 'react';
 import { cn } from '@orvya/ui/lib/utils';
 import { sidebarNavigationItemClass, SidebarGroupLabel } from '@orvya/ui/shadcn/sidebar';
-import { TabContent, type TabItem, type TabLinkRenderer } from './Layout';
+import { TabContent, useActiveItemInView, type TabItem, type TabLinkRenderer } from './Layout';
 
 /**
  * Navegação secundária: coluna de seções à esquerda do conteúdo, separada por um divisor vertical.
  * Abaixo de `md` vira uma faixa horizontal rolável acima do conteúdo. Com `renderLink`, os itens são links de rota.
  * Itens com `group` ganham o rótulo do grupo antes do primeiro deles (só na coluna). Cada item mostra o mesmo conteúdo
- * das abas (`TabContent`: ícone, rótulo, contador e situação), também quando é link (`content`).
+ * das abas (`TabContent`: ícone, rótulo, contador e situação), também quando é link (`content`). Na faixa do celular, o
+ * item atual fica à vista.
  */
 export function SecondarySidebar<K extends string>({
   items,
@@ -26,9 +27,12 @@ export function SecondarySidebar<K extends string>({
   children: ReactNode;
   className?: string;
 }) {
+  const nav = useRef<HTMLElement>(null);
+  useActiveItemInView(nav, value);
   return (
     <div className={cn('flex min-w-0 flex-col gap-3 md:flex-row md:gap-0', className)}>
       <nav
+        ref={nav}
         aria-label={ariaLabel}
         className="flex min-w-0 shrink-0 gap-0.5 overflow-x-auto bg-sidebar px-2 pt-1 pb-1 text-sidebar-foreground [scrollbar-width:none] md:w-(--size-sidebar-w) md:flex-col md:self-stretch md:overflow-visible md:border-r md:border-sidebar-border md:pb-4 [&::-webkit-scrollbar]:hidden"
       >

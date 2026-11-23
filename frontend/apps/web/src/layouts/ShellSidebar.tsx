@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { HEADER_LOGO_OFFSET, IconButton, Logo, SIDEBAR_LOGO_WIDTH, useOverlayFocus, useModalNavigation } from '@orvya/ui';
+import { Counter, HEADER_LOGO_OFFSET, IconButton, Logo, SIDEBAR_LOGO_WIDTH, useOverlayFocus, useModalNavigation } from '@orvya/ui';
 import { MobileMenuButton, MobileNavigation } from './MobileNavigation';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { Menu } from '@orvya/ui/icons';
@@ -68,6 +68,28 @@ export function ShellMenuTrigger({ controls }: { controls: string }) {
       aria-controls={controls}
       aria-expanded={open}
     />
+  );
+}
+
+/**
+ * Contador vermelho de um item do menu lateral, o mesmo no escritório e no Super Admin: à direita do rótulo no menu
+ * expandido e, no recuado, um selo sobre o ícone, como o do sino no cabeçalho, em vez de sumir. `label` completa o nome
+ * do item para leitores de tela (ex.: "a tratar"); `className` vai para os dois contadores (ex.: o tom claro sobre o
+ * menu escuro do Super Admin).
+ */
+export function ShellNavCount({ count, label, className }: { count?: number; label?: string; className?: string }) {
+  if (!count) return null;
+  return (
+    <>
+      <span className="ml-auto shrink-0 group-data-[collapsible=icon]:hidden">
+        <Counter value={count} tone="danger" className={className} />
+        <span className="sr-only"> {label}</span>
+      </span>
+      <span data-slot="nav-badge" className="pointer-events-none absolute top-0.5 right-0.5 hidden group-data-[collapsible=icon]:block">
+        <Counter value={count} tone="danger" className={className} />
+        <span className="sr-only"> {label}</span>
+      </span>
+    </>
   );
 }
 

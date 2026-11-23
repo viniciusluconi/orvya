@@ -11,12 +11,17 @@ import { api } from '@/lib/api';
 import { todayIso } from '@/lib/format';
 import { useAccounts, useCostCenters } from './api';
 
-/** Tabela do fluxo de caixa: primeira coluna fixa na rolagem horizontal; linhas de seção e de total. */
+/**
+ * Tabela do fluxo de caixa: primeira coluna fixa na rolagem horizontal, no fundo do cartão (no escuro, o fundo da
+ * página destoava dele); linhas de seção e de total.
+ */
 const cfTable =
   'text-sm tabular-nums [&_td]:border-b [&_td]:border-border [&_td]:p-2 [&_td]:text-right [&_td]:whitespace-nowrap ' +
   '[&_th]:border-b [&_th]:border-border [&_th]:bg-muted [&_th]:p-2 [&_th]:text-right [&_th]:whitespace-nowrap ' +
-  '[&_td:first-child]:sticky [&_td:first-child]:left-0 [&_td:first-child]:min-w-[220px] [&_td:first-child]:bg-background [&_td:first-child]:text-left ' +
-  '[&_th:first-child]:sticky [&_th:first-child]:left-0 [&_th:first-child]:min-w-[220px] [&_th:first-child]:text-left';
+  '[&_td:first-child]:sticky [&_td:first-child]:left-0 [&_td:first-child]:min-w-[220px] [&_td:first-child]:bg-card [&_td:first-child]:text-left ' +
+  '[&_th:first-child]:sticky [&_th:first-child]:left-0 [&_th:first-child]:min-w-[220px] [&_th:first-child]:text-left ' +
+  // No celular a coluna presa fica com 144 px e o nome quebra linha: sobra espaço para os meses ao rolar.
+  'max-md:[&_:is(td,th):first-child]:min-w-36! max-md:[&_:is(td,th):first-child]:max-w-36 max-md:[&_:is(td,th):first-child]:whitespace-normal';
 const cfSection = '[&>td]:bg-muted! [&>td]:text-sm [&>td]:font-normal [&>td]:text-muted-foreground';
 const cfTotal = '[&>td]:font-semibold';
 const cfCurrent = 'bg-accent!';

@@ -58,18 +58,24 @@ type SearchContentProps = {
   onClose: () => void;
   listProps: ComponentProps<typeof Primitive.Viewport>;
   invalid?: ComponentProps<'input'>['aria-invalid'];
+  /**
+   * Foco no campo de pesquisa ao abrir (padrão). `false` quando a lista abriu pelo toque: o foco fica na opção atual e o
+   * teclado virtual não sobe sobre a lista; a pesquisa recebe o foco quando a pessoa toca no campo.
+   */
+  focusSearch?: boolean;
 };
 
 /** O editor ocupa a caixa do gatilho. Campo e lista ficam no mesmo escopo de foco do Radix, inclusive ao abrir acima. */
-export function SelectSearchContent({ trigger, search, editor, children, onClose, listProps, invalid }: SearchContentProps) {
+export function SelectSearchContent({ trigger, search, editor, children, onClose, listProps, invalid, focusSearch = true }: SearchContentProps) {
   const anchor = trigger.current?.closest('[data-field-picker]') ?? trigger.current;
   const anchorHeight = anchor?.getBoundingClientRect().height ?? 0;
-  useLayoutEffect(() => { search.current?.focus({ preventScroll: true }); }, [search]);
+  useLayoutEffect(() => { if (focusSearch) search.current?.focus({ preventScroll: true }); }, [search, focusSearch]);
   return (
     <SelectContent viewport={false} align="start" sideOffset={-anchorHeight}
       data-searchable-select="" data-overlay-layer="" role="presentation"
       className="w-(--radix-select-trigger-width) min-w-0 max-w-[calc(100vw-1rem)] overflow-visible rounded-none border-0 bg-transparent text-sm outline-none data-[side=top]:flex-col-reverse!"
       onFocusCapture={event => {
+        if (!focusSearch) return;
         if (event.target === event.currentTarget || event.target.matches('[role="option"]')) search.current?.focus({ preventScroll: true });
       }}
       onCloseAutoFocus={event => {

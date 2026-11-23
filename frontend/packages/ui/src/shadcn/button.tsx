@@ -7,7 +7,7 @@ import { Slot } from "radix-ui"
 // lateral e 6 px de raio nos quatro cantos (--radius-control-*); xs com 31 px e 10 px, lg com 40 px e 16 px. Só ícone: icon-sm
 // (38 px) é o padrão. Ícones pela escala --icon-*: 18 px junto do texto de 14 px (16 px no xs, de texto 12 px) e, nos
 // botões só de ícone, 20 px no icon-sm, 18 px no icon-xs e 24 px no icon-lg (≈55–60% do botão).
-// Ações principais em Marinho com texto branco.
+// Ações principais no azul do botão primário (`--button-primary`, o Azul Profundo nos dois temas) com texto branco.
 
 const buttonVariants = cva(
   "group/button inline-flex shrink-0 items-center justify-center rounded-control-md border border-transparent bg-clip-padding text-sm font-normal whitespace-nowrap transition-none outline-none select-none focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive dark:aria-invalid:ring-destructive/40 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0",

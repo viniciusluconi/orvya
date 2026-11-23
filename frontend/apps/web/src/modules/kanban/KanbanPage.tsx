@@ -39,6 +39,7 @@ import {
   Dropdown,
   IconButton,
   PageHeader,
+  RowMenu,
   Skeleton,
   useConfirm,
   useToast,
@@ -352,9 +353,8 @@ function Column({ board, col, filters, canAdd, writable, moving, onAdd, onEdit, 
       <header className="flex min-h-[var(--control-h-md)] items-center gap-2 px-3 [&>span]:shrink-0">
         <Tooltip content={col.name}><h2 className="m-0 min-w-0 flex-1 overflow-hidden text-sm font-normal! text-ellipsis whitespace-normal text-muted-foreground md:whitespace-nowrap">{col.name}</h2></Tooltip>
         {total !== undefined ? <Counter value={total} /> : <span className="muted">—</span>}
-        <Dropdown
-          align="end"
-          trigger={(tp) => <IconButton variant="ghost" label={`Opções da coluna ${col.name}`} {...tp} size="icon-sm"><Icon name="more_vert" /></IconButton>}
+        <RowMenu
+          label={`Opções da coluna ${col.name}`}
           items={[
             { label: 'Nova atividade', disabled: !canAdd, onClick: () => onAdd(ACTIVITY_TYPES.find((type) => perms.canCreateActivity(type))!) },
             { label: 'Editar etapas do quadro', disabled: !writable || board.isDefault, onClick: onEdit },

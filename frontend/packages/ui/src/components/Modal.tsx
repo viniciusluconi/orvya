@@ -111,7 +111,7 @@ export function Modal({ open, onClose, requestClose, title, description, headerE
           {drawer && description && <Description className="m-0 mb-4">{description}</Description>}
           {children}
         </div>
-        {footer && <Footer className={cn("shrink-0 flex-row flex-wrap items-center justify-end gap-2 px-4 py-4 sm:px-6 [&>*]:min-w-0 [&>*]:max-w-full max-sm:[&>button]:flex-1", dividers && "border-t")}>{footer}</Footer>}
+        {footer && <Footer className={cn("shrink-0 flex-row flex-wrap items-center justify-end gap-2 px-4 py-4 sm:px-6 [&>*]:min-w-0 [&>*]:max-w-full max-sm:[&>:is(button,a)]:flex-1", dividers && "border-t")}>{footer}</Footer>}
       </Content>
     </Root>
   );

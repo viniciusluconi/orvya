@@ -4,7 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { z } from 'zod';
-import { Icon, activeFilters, Autocomplete, Badge, Banner, Button, Chip, CopyButton, DateInput, Dropdown, Field, FilterButton, FilterChips, FilterSection, FormModal, IconButton, Kpi, KpiRow, MoneyInput, Pagination, SearchBox, Select, Sub, Table, Textarea, Toolbar, useToast, type AcOption, type FilterGroup, COLUMN_WIDTH } from '@orvya/ui';
+import { Icon, activeFilters, Autocomplete, Badge, Banner, Button, Chip, CopyButton, DateInput, Field, FilterButton, FilterChips, FilterSection, FormModal, IconButton, Kpi, KpiRow, MoneyInput, Pagination, SearchBox, Select, Sub, Table, Textarea, Toolbar, useToast, type AcOption, RowMenu, type FilterGroup, COLUMN_WIDTH } from '@orvya/ui';
 import { DEFAULT_BILLING_TYPE, INVOICE_KIND_LABEL, INVOICE_STATUS_LABEL, invoiceCreateSchema } from '@orvya/shared';
 import { api, ApiError } from '@/lib/api';
 import { date, money, todayIso } from '@/lib/format';
@@ -164,15 +164,7 @@ export function InvoicesTab() {
               </IconButton>
             )}
             <CopyButton iconOnly text={r.invoiceUrl} label="Copiar link" message="Link copiado." />
-            <Dropdown
-              align="end"
-              trigger={(p) => (
-                <IconButton label="Mais ações" {...p}>
-                  <Icon name="more_vert" />
-                </IconButton>
-              )}
-              items={[{ label: 'Abrir', onClick: () => navigate(invoicePath(r.id)) }, ...invoiceMenu(r, (a) => setAct({ inv: r, a }), { canBilling: perms.canBilling, mode })]}
-            />
+            <RowMenu label="Mais ações" items={[{ label: 'Abrir', onClick: () => navigate(invoicePath(r.id)) }, ...invoiceMenu(r, (a) => setAct({ inv: r, a }), { canBilling: perms.canBilling, mode })]} />
           </>
         )}
       />

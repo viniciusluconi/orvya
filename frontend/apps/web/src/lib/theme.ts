@@ -41,9 +41,11 @@ function applyAppTheme(theme: AppTheme) {
   if (!/^\/(app|superadmin|portal)(\/|$)/.test(pathname) && pathname !== '/dev/styleguide') theme = 'light';
   document.documentElement.classList.toggle('dark', theme === 'dark');
   document.documentElement.style.colorScheme = theme;
+  // Barra do navegador no celular: o azul do botão primário, o mesmo nos dois temas (o `--primary` do escuro é o Céu,
+  // claro demais sobre o cabeçalho Marinho).
   const themeColorMeta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
   if (themeColorMeta) {
-    const primary = getComputedStyle(document.documentElement).getPropertyValue('--primary').trim();
+    const primary = getComputedStyle(document.documentElement).getPropertyValue('--button-primary').trim();
     if (primary) themeColorMeta.content = primary;
   }
 }

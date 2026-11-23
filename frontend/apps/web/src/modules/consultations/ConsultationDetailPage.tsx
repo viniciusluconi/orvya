@@ -6,7 +6,7 @@ import { useSingleFlight } from '@/lib/useSingleFlight';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Icon, IconButton, Badge, Button, Card, Dropdown, EmptyState, Illustration, PageHeader, RichTextEditor, RichTextView, PageLoading, useConfirm, useToast, type MenuItem } from '@orvya/ui';
+import { Icon, IconButton, Badge, Button, Card, Dropdown, EmptyState, RowMenu, Illustration, PageHeader, RichTextEditor, RichTextView, PageLoading, useConfirm, useToast, type MenuItem } from '@orvya/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { dateTime } from '@/lib/format';
@@ -136,7 +136,7 @@ export default function ConsultationDetailPage() {
         }
         actions={
           <>
-            <Dropdown align="end" trigger={(p) => <IconButton label="Mais ações" {...p}><Icon name="more_vert" /></IconButton>} items={menu} />
+            <RowMenu label="Mais ações" items={menu} />
             <Dropdown align="end" trigger={(p) => <AddButton label="Adicionar ao atendimento" {...p} />} items={plus} />
           </>
         }

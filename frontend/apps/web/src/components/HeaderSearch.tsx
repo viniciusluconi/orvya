@@ -37,14 +37,17 @@ export interface HeaderSearchSource {
   search: (term: string, signal: AbortSignal) => Promise<HeaderSearchResult[]>;
 }
 
-/** Busca dos cabeçalhos no celular: o destino escolhido fecha o modal tanto no escritório quanto no painel. */
+/**
+ * Busca dos cabeçalhos no celular: o destino escolhido fecha o modal tanto no escritório quanto no painel. No celular o
+ * modal fica preso ao topo: o campo não pula enquanto os resultados crescem, e a lista fica acima do teclado.
+ */
 export function useMobileHeaderSearch(source?: HeaderSearchSource) {
   const { key } = useLocation();
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [key]);
   return {
     show: () => setOpen(true),
-    dialog: <Modal open={open} title={source ? 'Pesquisar no painel' : 'Pesquisar no escritório'} onClose={() => setOpen(false)}>
+    dialog: <Modal open={open} title={source ? 'Pesquisar no painel' : 'Pesquisar no escritório'} className="max-sm:top-4 max-sm:translate-y-0" onClose={() => setOpen(false)}>
       <HeaderSearch source={source} inlineResults />
     </Modal>,
   };

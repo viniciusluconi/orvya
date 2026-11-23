@@ -94,10 +94,10 @@ function Welcome() {
         <Button variant="ghost" disabled={start.isPending} onClick={() => setClosed(true)}>Agora não / Não possuo OAB</Button>
       </form>
     </Modal>
-    {!open && me.user.welcomeOabPending && <div className="fixed right-4 bottom-14 z-30 max-w-[calc(100vw-2rem)] rounded-lg border bg-background p-3 shadow-none">
+    {!open && me.user.welcomeOabPending && <div className="fixed right-4 bottom-14 z-30 max-w-[calc(100vw-2rem)] rounded-lg border bg-popover p-3 text-popover-foreground shadow-none">
       <Button variant="link" size="sm" onClick={() => setClosed(false)}>Buscar meus processos pela OAB</Button>
     </div>}
-    {progress && !progressHidden && <div role="status" aria-live="polite" className="fixed right-4 bottom-14 z-30 grid w-80 max-w-[calc(100vw-2rem)] gap-2 rounded-lg border bg-background p-4 shadow-none">
+    {progress && !progressHidden && <div role="status" aria-live="polite" className="fixed right-4 bottom-14 z-30 grid w-80 max-w-[calc(100vw-2rem)] gap-2 rounded-lg border bg-popover p-4 text-popover-foreground shadow-none">
       <div className="flex items-center gap-2 text-sm font-normal">{searching && <Spinner />}{searching ? 'Adicionando seus processos' : progress.status === 'PAUSED' ? 'Busca pela OAB pausada' : progress.status === 'FAILED' ? 'A busca precisa de atenção' : 'Busca pela OAB concluída'}</div>
       <p className="text-sm text-muted-foreground">{progress.imported} adicionado(s) · {progress.found} encontrado(s){progress.monitored ? ` · ${progress.monitored} monitorado(s)` : ''}{progress.failed ? ` · ${progress.failed} pendente(s)` : ''}</p>
       {progress.monitoringFull && <p className="text-sm text-muted-foreground">Não há mais vagas de monitoramento no plano. Os demais processos ficam sem monitoramento.</p>}

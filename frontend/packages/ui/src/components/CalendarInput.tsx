@@ -3,6 +3,7 @@ import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon } from '@orvya/ui/icons
 import { Button } from '@orvya/ui/shadcn/button';
 import { Popover, PopoverAnchor, PopoverContent } from '@orvya/ui/shadcn/popover';
 import { TextInput } from './Form';
+import { IconButton } from './Button';
 import { DateTimeCalendar, MiniCalendar } from './MiniCalendar';
 
 /** Âncora, borda e retorno de foco comuns aos calendários de formulário. */
@@ -55,9 +56,9 @@ function MonthCalendar({ value, select }: { value: string; select: (month: strin
   return (
     <div className="grid gap-2 p-2">
       <div className="flex items-center justify-between">
-        <Button type="button" size="icon-sm" variant="ghost" aria-label="Ano anterior" disabled={year <= 1} onClick={() => setYear(year - 1)}><ChevronLeftIcon /></Button>
+        <IconButton label="Ano anterior" disabled={year <= 1} onClick={() => setYear(year - 1)}><ChevronLeftIcon /></IconButton>
         <span aria-live="polite">{year}</span>
-        <Button type="button" size="icon-sm" variant="ghost" aria-label="Próximo ano" disabled={year >= 9999} onClick={() => setYear(year + 1)}><ChevronRightIcon /></Button>
+        <IconButton label="Próximo ano" disabled={year >= 9999} onClick={() => setYear(year + 1)}><ChevronRightIcon /></IconButton>
       </div>
       <div className="grid grid-cols-3 gap-1">
         {months.map((name, index) => {
