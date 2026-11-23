@@ -16,7 +16,7 @@ const { FeedbackProvider, useToast, useConfirm } = window.OrvyaUI;
 ## Identidade visual (v1.0)
 
 - **Cores**. O logo usa Azul Orvya (`--identity-brand`). A interface usa a paleta do SEEU nos tokens do Orvya. Azul primário em ícones e gráficos, Azul Profundo em botões primários (`bg-button-primary`, Céu no tema escuro), links e controles ativos (`bg-primary-action`, `text-primary-text`), Marinho no texto (`text-foreground`) e nos fundos escuros, Céu nos destaques sobre Marinho, Bruma nas superfícies e seleção (`bg-primary-soft`, `bg-accent`) e Grafite no texto secundário (`text-muted-foreground`). Status têm texto ou ícone e usam `bg-success-soft text-success-soft-foreground` ou os equivalentes `warning` e `destructive`.
-- **Tipografia**: Roboto em toda a interface, com peso 400 (`font-normal`) nos títulos. Nos títulos de PageHeader, card e modal, `font-heading` ajusta o espaçamento.
+- **Tipografia**: SF Pro Text em toda a interface, com peso 400 (`font-normal`) nos títulos. Nos títulos de PageHeader, card e modal, `font-heading` ajusta o espaçamento.
 - **Forma**: botões, filtros e campos com 38 px de altura (o tamanho compacto `sm` é o padrão do `Button`; não há `size="default"` nem `size="icon"`: use `icon-sm`) e 6 px de raio nos quatro cantos, com 14 px de padding lateral nos botões e filtros (xs 31 px e 10 px; lg 40 px e 16 px); superfícies com 10 px; badges com fundo transparente, contorno de 1 px no tom do texto, raio de 4 px e texto de 9 px em caixa alta.
 - **Marca**: `Logo` (versões `theme`, `white`, `sky`, `navy`), `LogoSymbol` e `SuperAdminLogo` (`stacked`, `tone="negative"`). Nunca recrie o logo com texto, não o gire nem aplique sombra.
 

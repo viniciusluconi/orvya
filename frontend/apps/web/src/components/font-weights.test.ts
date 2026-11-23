@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * Escala de pesos da identidade visual: 400 no corpo, títulos e subtítulos, 500 em legendas e ações sem fundo e 600 em
- * destaques, todos na Roboto. O mural público segue a tipografia do SEEU nos resumos e títulos.
+ * destaques, todos na SF Pro Text. O mural público segue a tipografia do SEEU nos resumos e títulos.
  */
 const sources: Record<string, string> = {
   ...import.meta.glob<string>(['/src/**/*.{ts,tsx,css}', '!/src/**/*.test.{ts,tsx}'], { query: '?raw', import: 'default', eager: true }),

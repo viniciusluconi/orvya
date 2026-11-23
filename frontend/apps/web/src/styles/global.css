@@ -413,7 +413,7 @@ button[aria-current='date']:hover { background-color: var(--identity-navy-subtle
 
 /* Ícone e texto mantêm o mesmo espaçamento em todos os botões do app; todos em regular (400). */
 [data-slot='button'] { column-gap: 4px; font-weight: 400; }
-/* Cabeçalhos de listas e tabelas: Roboto 13 px em semibold (600), inclusive nas colunas ordenáveis (botões fantasma). */
+/* Cabeçalhos de listas e tabelas: SF Pro Text 13 px em semibold (600), inclusive nas colunas ordenáveis (botões fantasma). */
 [data-slot='table-head'] :is([data-slot='button'], button) { font-family: var(--font-sans); font-weight: 600; }
 /* Chevrons usam apenas o gap do botão, sem margem extra ou automática. */
 [data-slot='button'] > :is([data-symbol='keyboard_arrow_down'], [data-symbol='keyboard_arrow_up'], [data-symbol='chevron_left'], [data-symbol='chevron_right']) {

@@ -1,4 +1,4 @@
-/* Preset shadcn b1ZzrZtU8 com ícones Material Symbols Rounded e a identidade visual Orvya v1.0 na Roboto Variable. */
+/* Preset shadcn b1ZzrZtU8 com ícones Material Symbols Rounded e a identidade visual Orvya v1.0 na SF Pro Text. */
 @layer theme, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/preflight.css' layer(base);
@@ -7,11 +7,10 @@
 @import "shadcn/tailwind.css";
 @import "@orvya/tokens/identity.css";
 /*
- * Roboto em tudo: Regular 400 no corpo e nos títulos, Medium 500 em legendas e SemiBold 600 em destaques e
- * números grandes (Google Fonts, licença OFL). Servida pelo próprio app (CSP font-src 'self').
+ * SF Pro Text em tudo: Regular 400 no corpo e nos títulos, Medium 500 em legendas e SemiBold 600 em destaques e
+ * números grandes, com as itálicas. Servida pelo próprio app (CSP font-src 'self').
  */
-@import "@fontsource-variable/roboto";
-@import "@fontsource-variable/roboto/wght-italic.css";
+@import "./fonts/sf-pro.css";
 
 @import "../../../../packages/ui/icons.css" layer(components);
 @import "../../../../packages/ui/illustrations.css" layer(components);
@@ -370,9 +369,9 @@
 
 @theme inline {
   --font-sans: var(--identity-font-family);
-  /* Títulos, destaques e números grandes: a mesma Roboto, com o espaçamento da escala de títulos. */
+  /* Títulos, destaques e números grandes: a mesma SF Pro Text, com o espaçamento da escala de títulos. */
   --font-heading: var(--identity-font-family-heading);
-  /* Códigos, chaves e registros (<code>, <pre>, font-mono) também em Roboto: nenhuma fonte do sistema. */
+  /* Códigos, chaves e registros (<code>, <pre>, font-mono) também em SF Pro Text: nenhuma fonte do sistema. */
   --font-mono: var(--identity-font-family);
   --font-serif: var(--identity-font-family);
   --radius-xs: var(--identity-radius-badge);
@@ -503,7 +502,7 @@
   body {
     @apply bg-background text-foreground;
   }
-  /* Roboto em textos, interface e dados, com algarismos tabulares (valores, datas e números de processo alinhados). */
+  /* SF Pro Text em textos, interface e dados, com algarismos tabulares (valores, datas e números de processo alinhados). */
   html {
     @apply font-sans;
     font-variant-numeric: tabular-nums;

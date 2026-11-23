@@ -220,7 +220,7 @@ final class MailTemplates
         return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="'.$t['subtle'].'" style="margin:20px 0;background:'.$t['subtle'].';border-radius:8px;border-collapse:separate"><tr><td style="padding:13px 20px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">'.$cells.'</table></td></tr></table>';
     }
 
-    /** Título de seção da mensagem em Roboto Regular de 18 px. */
+    /** Título de seção da mensagem em SF Pro Text Regular de 18 px. */
     public static function mailHeading(string $text): string
     {
         $t = self::theme();
@@ -367,8 +367,9 @@ final class MailTemplates
     /**
      * Template base da identidade visual: um único layout para todos os e-mails. Cada modelo troca só o ícone, os textos
      * e o botão; cabeçalho, segurança e rodapé não mudam. 600 px, HTML tabular com estilos inline (Outlook, Gmail e
-     * telas estreitas), sem fontes remotas nem rastreamento: Roboto nos títulos e nos textos, onde estiver instalada, e a
-     * sans-serif padrão do cliente nos demais. Imagens em PNG 2x, embutidas por Content-ID.
+     * telas estreitas), sem fontes remotas nem rastreamento: SF Pro Text nos títulos e nos textos, onde estiver instalada,
+     * a fonte do sistema nos aparelhos Apple, a Roboto no Android e no Gmail e a sans-serif padrão do cliente nos demais.
+     * Imagens em PNG 2x, embutidas por Content-ID.
      *
      * 1. Cabeçalho: logo horizontal de 132 px com link para a plataforma.
      * 2. Destaque sobre Marinho: ícone do modelo, título, frase de apoio e botão principal em Céu com texto Marinho.
