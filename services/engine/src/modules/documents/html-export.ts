@@ -3,7 +3,7 @@ import PDFDocument from 'pdfkit';
 import { brandFonts, fontPath, type BrandFaces } from '../../core/fonts';
 import { tokenValues } from '../../core/tokens';
 
-// Conversão do HTML (já sanitizado por cleanHtml) dos documentos padrão para PDF (pdfkit) e DOCX (docx), em Roboto.
+// Conversão do HTML (já sanitizado por cleanHtml) dos documentos padrão para PDF (pdfkit) e DOCX (docx), em SF Pro Text.
 // Suporta o subconjunto produzido pelo RichTextEditor: parágrafos, títulos, negrito/itálico/sublinhado/tachado, listas,
 // quebras de linha, alinhamento e tabelas simples (células separadas por " | ").
 
@@ -174,7 +174,7 @@ export async function htmlToDocx(html: string, title: string): Promise<Buffer> {
   const doc = new DocxDocument({
     creator: 'Orvya',
     title,
-    styles: { default: { document: { run: { font: 'Roboto' } } } },
+    styles: { default: { document: { run: { font: 'SF Pro Text' } } } },
     sections: [{ children: paragraphs.length ? paragraphs : [new Paragraph({ children: [] })] }],
   });
   return Buffer.from(await Packer.toBuffer(doc));

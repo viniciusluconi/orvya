@@ -17,9 +17,9 @@ export async function buildXlsx(sheetName: string, columns: XlsxColumn[], rows: 
   const wb = new ExcelJS.Workbook();
   wb.creator = 'Orvya';
   const ws = wb.addWorksheet(sheetName.slice(0, 31));
-  // Roboto, a fonte da identidade, também nas planilhas.
-  ws.columns = columns.map((c) => ({ header: c.header, key: c.key, width: c.width ?? 22, style: { font: { name: 'Roboto', size: 11 } } }));
-  ws.getRow(1).font = { name: 'Roboto', size: 11, bold: true };
+  // SF Pro Text, a fonte da identidade, também nas planilhas.
+  ws.columns = columns.map((c) => ({ header: c.header, key: c.key, width: c.width ?? 22, style: { font: { name: 'SF Pro Text', size: 11 } } }));
+  ws.getRow(1).font = { name: 'SF Pro Text', size: 11, bold: true };
   for (const r of rows) {
     const row: Record<string, unknown> = {};
     for (const c of columns) {
