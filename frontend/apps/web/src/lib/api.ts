@@ -23,11 +23,9 @@ const readCookie = (name: string) => document.cookie.split('; ').find((c) => c.s
 
 let onUnauthenticated: (() => void) | null = null;
 let onInstallRequired: (() => void) | null = null;
-let onPhoneVerificationRequired: (() => void) | null = null;
-export const setApiHandlers = (h: { unauthenticated?: () => void; installRequired?: () => void; phoneVerificationRequired?: () => void }) => {
+export const setApiHandlers = (h: { unauthenticated?: () => void; installRequired?: () => void }) => {
   onUnauthenticated = h.unauthenticated ?? onUnauthenticated;
   onInstallRequired = h.installRequired ?? onInstallRequired;
-  onPhoneVerificationRequired = h.phoneVerificationRequired ?? onPhoneVerificationRequired;
 };
 
 let csrfRequest: Promise<void> | null = null;
@@ -115,7 +113,6 @@ async function toError(res: Response, assertCurrent?: () => void): Promise<ApiEr
   if (e.code === 'SESSION_CONTEXT_CHANGED') sessionContext.block('changed');
   if (res.status === 401 || e.code === 'UNAUTHENTICATED') onUnauthenticated?.();
   if (e.code === 'INSTALL_REQUIRED') onInstallRequired?.();
-  if (e.code === 'PHONE_VERIFICATION_REQUIRED') onPhoneVerificationRequired?.();
   return e;
 }
 

@@ -229,13 +229,14 @@ class SupportChatTest extends TestCase
         $found = $sa['client']->get('/superadmin/support/conversations?q='.urlencode(substr($tenant->name, 0, 18)))->assertOk()->json('conversations');
         $this->assertSame([$c->id], array_column($found, 'id'), 'busca pelo escritório');
 
-        // Super Admin com o mesmo celular não entra; celular não confirmado também não.
+        // Super Admin com o mesmo celular não entra; celular não confirmado entra (o SMS saiu em 11/2026).
         User::admin()->create(['email' => 'sa-'.self::uid().'@teste.local', 'name' => 'Equipe', 'passwordHash' => 'x', 'platformRole' => 'SUPER_ADMIN', 'phone' => '45983726154', 'phoneVerifiedAt' => Carbon::now()]);
-        User::admin()->create(['email' => 'nv-'.self::uid().'@teste.local', 'name' => 'Não confirmou', 'passwordHash' => 'x', 'phone' => '45972615349']);
+        $unverified = User::admin()->create(['email' => 'nv-'.self::uid().'@teste.local', 'name' => 'Não confirmou', 'passwordHash' => 'x', 'phone' => '45972615349']);
         $this->text('Oi', null, '554583726154');
         $this->text('Oi', null, '554572615349');
         $this->assertNull(SupportContact::admin()->findOrFail($this->conversation('wa:554583726154')->contactId)->userId);
-        $this->assertNull(SupportContact::admin()->findOrFail($this->conversation('wa:554572615349')->contactId)->userId);
+        $matched = SupportContact::admin()->findOrFail($this->conversation('wa:554572615349')->contactId);
+        $this->assertSame([$unverified->id, 'PHONE_MATCH'], [$matched->userId, $matched->userLink]);
 
         // Quem é só cliente do portal aparece como cliente do portal do escritório.
         $client = User::admin()->create(['email' => 'portal-'.self::uid().'@teste.local', 'name' => 'Cliente Portal', 'passwordHash' => 'x', 'phone' => '45961524738', 'phoneVerifiedAt' => Carbon::now()]);
@@ -596,6 +597,9 @@ class SupportChatTest extends TestCase
         $user = User::admin()->create(['email' => 'beatriz-'.self::uid().'@teste.local', 'name' => 'Aaa Beatriz '.self::uid(), 'passwordHash' => 'x', 'phone' => '31991726354', 'phoneVerifiedAt' => Carbon::now()]);
         $agenda = $sa['client']->get('/superadmin/support/contacts?q='.urlencode($user->name))->assertOk()->json();
         $this->assertSame([[$user->name, 'USER', '5531991726354']], array_map(static fn ($c) => [$c['name'], $c['source'], $c['number']], $agenda['contacts']));
+        // Celular sem confirmação também entra na agenda (o SMS saiu em 11/2026).
+        $semConfirmar = User::admin()->create(['email' => 'carla-'.self::uid().'@teste.local', 'name' => 'Aaa Carla '.self::uid(), 'passwordHash' => 'x', 'phone' => '31981726354']);
+        $this->assertSame('5531981726354', $sa['client']->get('/superadmin/support/contacts?q='.urlencode($semConfirmar->name))->assertOk()->json('contacts.0.number'));
         $this->assertSame([], $sa['client']->get('/superadmin/support/contacts?q=45900000001')->json('contacts'), 'a equipe não entra na agenda');
         $this->assertSame('5541991736482', $sa['client']->get('/superadmin/support/contacts?q='.urlencode('(41) 99173-6482'))->json('typed.number'), 'número fora da agenda');
 

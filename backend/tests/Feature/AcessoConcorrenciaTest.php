@@ -23,7 +23,6 @@ class AcessoConcorrenciaTest extends TestCase
 {
     use AcessoFixtures;
     use ConcorrenciaReal;
-    use SmsMaisFixtures;
 
     protected function setUp(): void
     {
@@ -107,37 +106,6 @@ class AcessoConcorrenciaTest extends TestCase
         [$response] = $this->finish();
         $this->assertSame('NOT_INVITED', $response['body']['error']['code'] ?? null);
         $this->assertNull($member->fresh()->inviteTokenHash);
-    }
-
-    public function test_confirmacoes_simultaneas_do_mesmo_codigo_de_login_abrem_uma_sessao(): void
-    {
-        ['user' => $user, 'email' => $email] = $this->escritorio();
-        // O código vai por SMS para o celular confirmado. O SMS+ (simulado neste processo) fica ligado só durante o
-        // pedido: os outros processos leem o banco gravado, sem transação que isole a configuração.
-        User::admin()->where('id', $user->id)->update(['phone' => self::celular(), 'phoneVerifiedAt' => now()]);
-        $this->registrarFakeSms();
-        $this->ligarSms();
-        try {
-            $sent = AcessoAgent::guest($this)->post('/auth/login/code', ['email' => $email]);
-            $sent->assertOk();
-        } finally {
-            $this->desligarSms();
-        }
-        $token = (string) $sent->json('token');
-        $code = $this->codigoSms();
-        $before = Session::admin()->where('userId', $user->id)->count();
-        // Ordem do original: identidade (User) e depois o desafio. O teste segura o desafio; a primeira confirmação
-        // trava a identidade e espera o desafio; a segunda espera a identidade travada pela primeira.
-        $this->hold('SELECT id FROM "LoginChallenge" WHERE "tokenHash" = ? FOR UPDATE', [Crypto::sha256($token)]);
-        $verify = fn () => $this->request(null, 'POST', '/auth/login/code/verify', ['token' => $token, 'code' => $code, 'remember' => false]);
-        $first = $this->fire($verify());
-        $this->fire($verify(), blockedBy: $first, lockType: 'transactionid');
-        $this->release();
-        $responses = $this->finish();
-        $this->assertSame([200, 422], self::statuses($responses));
-        $refused = array_values(array_filter($responses, static fn ($r) => $r['status'] === 422))[0];
-        $this->assertSame('LOGIN_CODE_INVALID', $refused['body']['error']['code']);
-        $this->assertSame($before + 1, Session::admin()->where('userId', $user->id)->count());
     }
 
     public function test_confirmacoes_simultaneas_do_mesmo_codigo_de_cadastro_criam_um_escritorio(): void

@@ -64,9 +64,6 @@ function IdentificationTab() {
   const refreshMe = useRefreshMe();
   const [pw, setPw] = useState(false);
   const [phoneOpen, setPhoneOpen] = useState(false);
-  // A troca do celular depende do SMS+ ligado (o código chega por SMS).
-  const sms = useQuery({ queryKey: ['public', 'settings'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<{ smsVerificationEnabled?: boolean }>('/public/settings', undefined, { signal }), retry: false });
-  const phoneVerified = !!(me.user.phone && me.user.phoneVerifiedAt);
   const [photoV, setPhotoV] = useState(Date.now());
   const fileRef = useRef<HTMLInputElement>(null);
   const photoHintId = useId();
@@ -201,13 +198,12 @@ function IdentificationTab() {
           </Field>
         </FormRow>
         <FormRow>
-          <Field label="Celular" hint={sms.data?.smsVerificationEnabled ? 'Recebe por SMS os códigos de acesso e de recuperação de senha.' : 'A confirmação e a troca do celular ficam disponíveis quando o envio de SMS estiver ativo.'}>
+          <Field label="Celular">
             <div className="flex flex-wrap items-center gap-2">
               <span>{me.user.phone ? masks.phone(me.user.phone) : 'Não informado'}</span>
-              {me.user.phone && <Badge tone={phoneVerified ? 'success' : 'warning'}>{phoneVerified ? 'Confirmado' : 'Não confirmado'}</Badge>}
-              {sms.data?.smsVerificationEnabled && !me.impersonation && (
+              {!me.impersonation && (
                 <Button variant="link" onClick={() => setPhoneOpen(true)}>
-                  {phoneVerified ? 'Alterar celular' : 'Confirmar celular'}
+                  {me.user.phone ? 'Alterar celular' : 'Informar celular'}
                 </Button>
               )}
             </div>

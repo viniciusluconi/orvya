@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-/** Contagem regressiva do reenvio e prazo de um código enviado por e-mail ou SMS. */
+/** Contagem regressiva do reenvio e prazo de um código enviado por e-mail. */
 export function useCodeTimer(resendAt: string, expiresAt: string) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, []);

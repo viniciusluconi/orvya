@@ -18,7 +18,7 @@ use Illuminate\Support\Carbon;
  * - MARKETING: novidades, dicas de uso e ofertas. Categoria Marketing na Meta; só com este aceite (LGPD e política do
  *   WhatsApp Business).
  *
- * O aceite é do número, porque é ele que recebe: dado pelo app (o celular confirmado por SMS da pessoa), pela própria
+ * O aceite é do número, porque é ele que recebe: dado pelo app (o celular da conta, confirmado ou não), pela própria
  * conversa (parar) ou pela equipe (só para tirar). Recusas ficam guardadas, e cada mudança vai para a auditoria com o
  * número mascarado e a versão do texto.
  */
@@ -44,10 +44,13 @@ class OutreachConsent
 
     public function __construct(private AuditService $audit) {}
 
-    /** Celular confirmado da pessoa no formato do atendimento (E.164 só com dígitos), ou null. */
+    /**
+     * Celular da conta no formato do atendimento (E.164 só com dígitos), ou null. Desde a remoção do SMS (11/2026) o
+     * celular não é confirmado: vale o número informado no cadastro ou em Meu perfil.
+     */
     public static function phoneOf(?User $user): ?string
     {
-        if (! $user || ! $user->phone || ! $user->phoneVerifiedAt || ! $user->isActive || $user->platformRole !== 'NONE') {
+        if (! $user || ! $user->phone || ! $user->isActive || $user->platformRole !== 'NONE') {
             return null;
         }
 

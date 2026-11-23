@@ -11,11 +11,10 @@ vi.mock('@/lib/auth', () => ({ useRefreshMe: () => refresh }));
 vi.mock('@/components/GoogleIdentityButton', () => ({ GoogleIdentityButton: () => <button type="button">Fazer login com o Google</button> }));
 const clients: QueryClient[] = [];
 const email = 'pessoa@example.com';
-const sent = () => ({ token: 'x'.repeat(43), email, channel: 'SMS', expiresAt: new Date(Date.now() + 600000).toISOString(), resendAt: new Date(Date.now() + 60000).toISOString() });
 const agenda = { id: 'agenda', title: 'Agenda do escritório', category: 'NEWS', body: 'Confira seus compromissos.', publishedAt: '2026-11-22T12:00:00.000Z' };
 const release = { ...agenda, id: 'release-1.6.1', title: 'Orvya 1.6.1', category: 'RELEASE', version: '1.6.1', body: `${'Melhorias na interface. '.repeat(60)}Fim das notas.`, changes: ['Novo filtro da agenda', 'Ajustes na busca'] };
-const settings = ({ sms = true, google = true } = {}) => vi.mocked(api.get).mockImplementation(async (url, query) => {
-  if (url === '/public/settings') return { signupEnabled: true, googleLoginEnabled: google, smsVerificationEnabled: sms } as never;
+const settings = ({ google = true } = {}) => vi.mocked(api.get).mockImplementation(async (url, query) => {
+  if (url === '/public/settings') return { signupEnabled: true, googleLoginEnabled: google } as never;
   if (url === '/version') return { version: '1.1.4' } as never;
   if (url === '/public/news' && query?.category === 'GUIDE') return { items: [], nextCursor: null } as never;
   if (url === '/public/news' && query?.category === 'RELEASE') return { items: [release], nextCursor: null } as never;
@@ -28,7 +27,7 @@ beforeEach(() => {
   refresh.mockReset();
   vi.spyOn(api, 'get');
   settings();
-  vi.spyOn(api, 'post').mockImplementation(async url => url === '/auth/login/code' ? sent() : { redirectTo: '/done' });
+  vi.spyOn(api, 'post').mockResolvedValue({ redirectTo: '/done' } as never);
 });
 afterEach(() => { cleanup(); clients.splice(0).forEach(c => c.clear()); sessionStorage.clear(); vi.restoreAllMocks(); });
 function Destination() {
@@ -48,13 +47,8 @@ function open(entry: string | { pathname: string; state?: unknown } = '/login') 
 function typeEmail(value = email) { fireEvent.change(screen.getByLabelText('E-mail'), { target: { value } }); }
 function typePassword(value = 'Senha-Segura-2026!') { fireEvent.change(screen.getByLabelText('Senha'), { target: { value } }); }
 const follows = (a: HTMLElement, b: HTMLElement) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-async function requestCode() {
-  open(); typeEmail();
-  fireEvent.click(await screen.findByRole('button', { name: 'Receber código por SMS' }));
-  await screen.findByRole('heading', { name: 'Código de acesso' });
-}
 
-it('tela inicial pede e-mail e senha e, abaixo do OU, oferece código por SMS e Google', async () => {
+it('tela inicial pede e-mail e senha e, abaixo do OU, oferece só o Google', async () => {
   open();
   await screen.findByText('Versão 1.1.4');
   expect(await screen.findByRole('heading', { name: 'Agenda do escritório' })).toBeTruthy();
@@ -62,13 +56,14 @@ it('tela inicial pede e-mail e senha e, abaixo do OU, oferece código por SMS e 
   expect(news.contains(screen.getByText('Confira seus compromissos.'))).toBe(true);
   expect(news.querySelector('[data-slot="badge"][data-category="NEWS"] [data-symbol="rocket_launch"]')).toBeTruthy();
   const entrar = screen.getByRole('button', { name: 'Entrar' });
-  const sms = await screen.findByRole('button', { name: 'Receber código por SMS' });
-  const google = screen.getByRole('button', { name: 'Fazer login com o Google' });
+  const google = await screen.findByRole('button', { name: 'Fazer login com o Google' });
   const or = screen.getByText('OU');
   expect(screen.getByLabelText('E-mail')).toBeTruthy();
   expect(follows(screen.getByLabelText('E-mail'), screen.getByLabelText('Senha'))).toBe(true);
   expect(follows(screen.getByLabelText('Senha'), entrar)).toBe(true);
-  expect(follows(entrar, or) && follows(or, sms) && follows(sms, google)).toBe(true);
+  expect(follows(entrar, or) && follows(or, google)).toBe(true);
+  expect(screen.queryByRole('button', { name: /código/i })).toBeNull();
+  expect(screen.queryByText(/SMS/)).toBeNull();
   expect(screen.getByRole('link', { name: 'Esqueceu sua senha?' }).getAttribute('href')).toBe('/forgot-password');
   expect(screen.queryByText(/link de acesso/i)).toBeNull();
   expect(screen.getByRole('link', { name: 'Cadastre-se grátis' }).getAttribute('href')).toBe('/signup');
@@ -170,73 +165,8 @@ it('confere e-mail e senha antes de enviar e mostra a recusa da API na senha', a
   expect(screen.getByLabelText('Senha').getAttribute('aria-describedby')).toBe('login-error');
 });
 
-it('código por SMS usa o e-mail digitado e, sem ele, pede o e-mail sem chamar a API', async () => {
-  open();
-  fireEvent.click(await screen.findByRole('button', { name: 'Receber código por SMS' }));
-  expect(screen.getByText('Informe seu e-mail para receber o código por SMS.')).toBeTruthy();
-  expect(document.activeElement).toBe(screen.getByLabelText('E-mail'));
-  expect(api.post).not.toHaveBeenCalled();
-  typeEmail(); typePassword();
-  fireEvent.click(screen.getByRole('button', { name: 'Receber código por SMS' }));
-  await screen.findByRole('heading', { name: 'Código de acesso' });
-  expect(api.post).toHaveBeenCalledWith('/auth/login/code', { email });
-  expect(api.post).toHaveBeenCalledTimes(1);
-});
-
-it('envia o código por SMS, bloqueia reenvio durante a contagem e confirma com seis dígitos', async () => {
-  await requestCode();
-  expect(screen.getByText(/enviamos um código de seis dígitos por SMS/)).toBeTruthy();
-  expect((screen.getByRole('button', { name: 'Reenviar código' }) as HTMLButtonElement).disabled).toBe(true);
-  expect(screen.getByRole('status').textContent).toContain('Tente reenviar em');
-  expect((screen.getByLabelText('E-mail') as HTMLInputElement).readOnly).toBe(true);
-  fireEvent.change(screen.getByRole('textbox', { name: 'Código de acesso' }), { target: { value: '12a3456' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
-  await screen.findByText('Concluído');
-  expect(api.post).toHaveBeenCalledWith('/auth/login/code/verify', { token: 'x'.repeat(43), code: '123456', remember: false });
-});
-
-it('mostra erro do código e permite corrigir sem descartar o desafio', async () => {
-  await requestCode();
-  vi.mocked(api.post).mockRejectedValueOnce(new ApiError(422, 'LOGIN_CODE_INVALID', 'Código inválido ou expirado.'));
-  fireEvent.change(screen.getByRole('textbox', { name: 'Código de acesso' }), { target: { value: '123456' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
-  await screen.findByRole('alert');
-  expect(screen.getByRole('alert').textContent).toContain('Código inválido');
-  fireEvent.change(screen.getByRole('textbox', { name: 'Código de acesso' }), { target: { value: '654321' } });
-  expect(screen.queryByRole('alert')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
-  await screen.findByText('Concluído');
-});
-
-it('reenvio substitui o token usado na confirmação', async () => {
-  vi.mocked(api.post).mockResolvedValueOnce({ ...sent(), resendAt: new Date(Date.now() - 1000).toISOString() });
-  await requestCode();
-  vi.mocked(api.post).mockResolvedValueOnce({ ...sent(), token: 'y'.repeat(43) });
-  fireEvent.click(screen.getByRole('button', { name: 'Reenviar código' }));
-  await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2));
-  await waitFor(() => expect((screen.getByRole('button', { name: 'Reenviar código' }) as HTMLButtonElement).disabled).toBe(true));
-  fireEvent.change(screen.getByRole('textbox', { name: 'Código de acesso' }), { target: { value: '123456' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
-  await screen.findByText('Concluído');
-  expect(api.post).toHaveBeenLastCalledWith('/auth/login/code/verify', { token: 'y'.repeat(43), code: '123456', remember: false });
-});
-
-it('voltar do código reabre e-mail e senha com o e-mail preservado', async () => {
-  await requestCode();
-  fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
-  expect((screen.getByLabelText('E-mail') as HTMLInputElement).value).toBe(email);
-  expect((screen.getByLabelText('Senha') as HTMLInputElement).value).toBe('');
-  expect(screen.getByRole('button', { name: 'Receber código por SMS' })).toBeTruthy();
-});
-
-it('sem o SMS+ ligado, não oferece o código por SMS; sem SMS+ nem Google, some o OU', async () => {
-  settings({ sms: false });
-  open();
-  await waitFor(() => expect(api.get).toHaveBeenCalledWith('/public/settings', undefined, expect.anything()));
-  expect(await screen.findByRole('button', { name: 'Fazer login com o Google' })).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Receber código por SMS' })).toBeNull();
-  cleanup();
-  settings({ sms: false, google: false });
+it('sem o Google, some o OU e o login segue pela senha', async () => {
+  settings({ google: false });
   open();
   await screen.findByText('Versão 1.1.4');
   expect(screen.queryByText('OU')).toBeNull();
@@ -257,7 +187,6 @@ it('e-mail trazido do cadastro preenche o campo, foca a senha e segue para a rec
 it('link antigo de acesso por e-mail sai do endereço e não abre sessão', async () => {
   open(`/login#access=${'t'.repeat(43)}.${'s'.repeat(43)}`);
   expect(await screen.findByLabelText('E-mail')).toBeTruthy();
-  expect(screen.queryByRole('heading', { name: 'Código de acesso' })).toBeNull();
   expect(api.post).not.toHaveBeenCalled();
 });
 

@@ -1,5 +1,5 @@
-/** Desafio do cadastro: com o SMS+ ligado o código vai por SMS para o celular (`channel` SMS); senão, por e-mail. */
-export type SignupChallenge = { token: string; email: string; phone?: string | null; channel?: 'EMAIL' | 'SMS'; expiresAt: string; resendAt: string };
+/** Desafio do cadastro: o código vai por e-mail; o celular informado acompanha para voltar preenchido. */
+export type SignupChallenge = { token: string; email: string; phone?: string | null; expiresAt: string; resendAt: string };
 const STORAGE_KEY = 'orvya.signup.verification';
 export function readSignupChallenge(): SignupChallenge | null {
   try {

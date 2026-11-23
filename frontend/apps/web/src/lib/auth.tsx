@@ -16,12 +16,10 @@ export interface Me {
     id: string; name: string; nickname: string | null; email: string; welcomeOabPending?: boolean; platformRole: 'NONE' | 'SUPPORT' | 'SUPER_ADMIN'; platformAreas: PlatformArea[]; isPrimarySuperAdmin: boolean; hasPhoto: boolean;
     /** Conta com senha própria (contas só do Google não têm). */
     hasPassword?: boolean;
-    /** Celular só com dígitos (DDD + número) e a data da confirmação por SMS. */
+    /** Celular só com dígitos (DDD + número) e a data da confirmação por SMS, anterior à remoção do SMS (11/2026). */
     phone?: string | null; phoneVerifiedAt?: string | null;
     google?: { email: string | null; linkedAt: string | null } | null;
   };
-  /** SMS+ ligado e celular ainda não confirmado: a área autenticada abre a confirmação antes de qualquer tela. */
-  phoneVerificationRequired?: boolean;
   /** Na sessão do Portal do Cliente, `status`, o teste e a assinatura vêm nulos (e `plan` também): o cliente não vê o plano do escritório. */
   tenant: { id: string; name: string; status: string | null; trialEndsAt: string | null; trialDaysLeft: number | null; readOnly: boolean; subscriptionStatus: string | null } | null;
   membership: MemberCtx | null;

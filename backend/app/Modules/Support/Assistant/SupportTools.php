@@ -5,7 +5,6 @@ namespace App\Modules\Support\Assistant;
 use App\Core\Errors\AppError;
 use App\Core\Services\RateLimitService;
 use App\Core\Services\SettingsService;
-use App\Core\Services\SmsMaisService;
 use App\Core\Shared\Money;
 use App\Core\Shared\Permissions;
 use App\Core\Support\Crypto;
@@ -249,7 +248,7 @@ class SupportTools
         } catch (AppError) {
             return $neutral;
         }
-        $this->auth->sendPasswordReset($email, 'EMAIL');
+        $this->auth->sendPasswordReset($email);
         $this->events->log($this->c, 'support.passwordLink', ['detalhe' => SupportVerificationService::maskEmail($email)]);
 
         return $neutral;
@@ -474,13 +473,6 @@ class SupportTools
         }
         if (! $user->passwordHash && $user->googleSub) {
             $problems[] = 'A conta foi criada com o Google: entre pelo botão do Google, ou crie uma senha em "Esqueci minha senha".';
-        }
-        try {
-            if (app(SmsMaisService::class)->enabled() && (! $user->phone || ! $user->phoneVerifiedAt)) {
-                $problems[] = 'O celular da conta ainda não foi confirmado: ao entrar, o Orvya pede a confirmação por SMS.';
-            }
-        } catch (Throwable) {
-            // sem SMS+ configurado: a confirmação do celular não é exigida
         }
         $memberships = Membership::admin()->where('userId', $user->id)->whereHas('tenant', static fn ($t) => $t->whereNull('deletedAt'))->with('tenant:id,name,status,trialEndsAt')->get();
         if ($ref !== '') {

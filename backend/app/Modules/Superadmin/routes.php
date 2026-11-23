@@ -88,10 +88,6 @@ Route::prefix('superadmin')->group(function () {
     Route::put('integrations/google', [P::class, 'saveGoogle']);
     Route::delete('integrations/google', [P::class, 'removeGoogle']);
     Route::post('integrations/google/test', [P::class, 'testGoogle']);
-    Route::put('integrations/sms/enabled', [P::class, 'smsEnabled']);
-    Route::put('integrations/sms', [P::class, 'saveSms']);
-    Route::delete('integrations/sms', [P::class, 'removeSms']);
-    Route::post('integrations/sms/test', [P::class, 'testSms']);
     Route::put('integrations/storage', [P::class, 'saveStorage']);
     Route::delete('integrations/storage', [P::class, 'removeStorage']);
     Route::post('integrations/storage/copy', [P::class, 'copyStorage']);

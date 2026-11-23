@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CHARGE_PROVIDER_LABEL, chargeEnvironmentLabel } from '@orvya/shared';
-import { Button, Checkbox, DescriptionList, Disclosure, EmptyState, Field, FormModal, FormRow, Modal, Pagination, RadioGroup, Select, Skeleton, Table, TextInput, useToast, type Column, COLUMN_WIDTH } from '@orvya/ui';
+import { Checkbox, DescriptionList, Disclosure, EmptyState, Field, FormModal, FormRow, Modal, Pagination, RadioGroup, Select, Skeleton, Table, TextInput, useToast, type Column, COLUMN_WIDTH } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { date, dateTime } from '@/lib/format';
 import { ErrorCard, TenantLink, type AdminPage } from '../../ui';
@@ -307,53 +307,5 @@ export function TenantsAccountsModal({ provider, onClose }: { provider: 'ASAAS' 
         </>
       )}
     </Modal>
-  );
-}
-
-/** Token aleatório para o webhook do SMS+: o mesmo valor vai no painel do SMS+ (API & Integrações). */
-const randomWebhookToken = () => Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, '0')).join('');
-
-export function SmsModal({ current, onClose }: { current: Integrations['sms']; onClose: () => void }) {
-  const toast = useToast();
-  const qc = useQueryClient();
-  const [enabled, setEnabled] = useState(current.configured ? current.enabled : true);
-  const [apiToken, setApiToken] = useState('');
-  const [webhookToken, setWebhookToken] = useState('');
-  const m = useMutation({
-    mutationFn: () => api.put('/superadmin/integrations/sms', { enabled, apiToken: apiToken.trim() || null, webhookToken: webhookToken.trim() || null }),
-    onMutate: () => toast.loading('Salvando o SMS+…'),
-    onSuccess: (_r, _v, id) => {
-      toast.success(enabled ? 'SMS+ salvo e ligado.' : 'SMS+ salvo.', { id });
-      qc.invalidateQueries({ queryKey: ['sa', 'integrations'] });
-      onClose();
-    },
-    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
-  });
-  const webhookOk = !webhookToken.trim() || (webhookToken.trim().length >= 16 && !/\s/.test(webhookToken.trim()));
-  const missing = (!current.tokenMasked && !apiToken.trim()) || (!current.webhookTokenMasked && !webhookToken.trim());
-  return (
-    <FormModal open onClose={onClose} title="Configurar SMS+" confirmLabel="Salvar" loading={m.isPending} onConfirm={() => m.mutate()} disabled={missing || !webhookOk} width={640}>
-      <p className="muted m-0">
-        No painel do SMS+, gere o token da API em Configurações › API e cadastre, em API &amp; Integrações, o endereço do webhook abaixo com o mesmo token do webhook informado aqui. Tokens que começam com sbx_ são do ambiente de homologação.
-      </p>
-      <DescriptionList items={[['Endereço do webhook', <code className="break-all">{current.webhookUrl}</code>]]} />
-      <Field label="Situação" required>
-        <RadioGroup value={enabled ? 'ON' : 'OFF'} onChange={(v) => setEnabled(v === 'ON')} options={[{ value: 'ON', label: 'Ligado: exige a confirmação do celular' }, { value: 'OFF', label: 'Desligado' }]} />
-      </Field>
-      <Field label="Token da API" required={!current.tokenMasked} htmlFor="sms-token" hint={current.tokenMasked ? `Atual: ${current.tokenMasked}. Deixe em branco para manter.` : 'Guardado cifrado; nunca é exibido novamente.'}>
-        <TextInput id="sms-token" type="password" autoComplete="new-password" value={apiToken} onChange={(e) => setApiToken(e.target.value)} />
-      </Field>
-      <Field
-        label="Token do webhook"
-        required={!current.webhookTokenMasked}
-        htmlFor="sms-webhook-token"
-        error={webhookOk ? null : 'Use ao menos 16 caracteres, sem espaços.'}
-        hint={current.webhookTokenMasked ? `Atual: ${current.webhookTokenMasked}. Deixe em branco para manter.` : 'O SMS+ envia este token em Authorization: Bearer; copie-o antes de salvar.'}
-        labelExtra={<Button variant="link" size="inline" className="text-xs" onClick={() => setWebhookToken(randomWebhookToken())}>Gerar token</Button>}
-      >
-        <TextInput id="sms-webhook-token" autoComplete="off" value={webhookToken} onChange={(e) => setWebhookToken(e.target.value)} invalid={!webhookOk} />
-      </Field>
-      {enabled && <p className="m-0 text-sm text-muted-foreground">Ao salvar ligado, o token é testado no SMS+ (consulta de saldo) e todos os usuários do aplicativo passam a confirmar o celular por SMS.</p>}
-    </FormModal>
   );
 }

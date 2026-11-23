@@ -1,12 +1,12 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Badge, Banner, Button, Card, Field, FormModal, MaskedInput, TextInput, useToast } from '@orvya/ui';
+import { Badge, Banner, Button, Card, Field, FormModal, TextInput, useToast } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { bytes, dateTime } from '@/lib/format';
 import { StatusBadge, useSaPerms } from '../../ui';
 import { billingPath } from '../../paths';
-import { AsaasModal, GoogleModal, OdsignModal, SmsModal, SmtpModal, StorageModal, TenantsAccountsModal } from './modals';
+import { AsaasModal, GoogleModal, OdsignModal, SmtpModal, StorageModal, TenantsAccountsModal } from './modals';
 import { COPY_STATUS_LABEL, copyActive, type IntegrationTest, type Integrations, type StorageView } from './shared';
 
 type Row = [ReactNode, ReactNode];
@@ -223,53 +223,6 @@ export function GoogleTab({ google, test }: { google: Integrations['google']; te
       {modal === 'edit' && <GoogleModal current={google} onClose={() => setModal(null)} />}
       <FormModal open={modal === 'remove'} onClose={() => setModal(null)} title="Remover Login com Google?" danger confirmLabel="Remover" loading={remove.isPending} onConfirm={() => remove.mutate()}>
         <p className="m-0">O botão "Entrar com Google" deixa de aparecer. As contas Google já conectadas continuam registradas e voltam a funcionar se as credenciais forem configuradas de novo.</p>
-      </FormModal>
-    </>
-  );
-}
-
-
-const money = (value: number | null | undefined) => (value == null ? null : value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
-
-/** SMS+: códigos por SMS do cadastro, do acesso e da recuperação de senha. */
-export function SmsTab({ sms, test, defaultPhone }: { sms: Integrations['sms']; test: IntegrationTest; defaultPhone: string }) {
-  const perms = useSaPerms();
-  const [modal, setModal] = useState<'edit' | 'remove' | 'test' | null>(null);
-  const [phone, setPhone] = useState(defaultPhone);
-  const remove = useRemoval('/superadmin/integrations/sms', 'Removendo o SMS+…', 'SMS+ desligado e tokens removidos.', () => setModal(null));
-  const last = sms.lastTest;
-  return (
-    <>
-      <Card
-        title="Configuração"
-        rows={[
-          ['Situação', sms.active ? 'Ligado' : sms.configured ? 'Desligado' : 'Não configurado'],
-          ['Ambiente', sms.environment === 'SANDBOX' ? 'Homologação (token sbx_)' : sms.environment === 'PRODUCTION' ? 'Produção' : '—'],
-          ['Saldo no último teste', last?.ok && last.balance != null ? `${money(last.balance)}${last.smsAvailable != null ? ` (≈ ${last.smsAvailable} SMS)` : ''}` : '—'],
-          ['Último teste', lastTestLabel(last)],
-          ['Último retorno do webhook', sms.lastWebhookAt ? dateTime(sms.lastWebhookAt) : '—'],
-          ['Token da API', sms.tokenMasked ?? '—'],
-          ['Token do webhook', sms.webhookTokenMasked ?? '—'],
-          ['Endereço do webhook', code(sms.webhookUrl)],
-        ]}
-        footer={
-          <>
-            {perms.canWrite && <Button onClick={() => setModal('edit')}>Configurar</Button>}
-            {sms.configured && perms.canWrite && <Button variant="outline" loading={test.pending} onClick={() => test.run({})}>Testar conexão</Button>}
-            {sms.configured && perms.canWrite && <Button variant="outline" onClick={() => setModal('test')}>Enviar SMS de teste</Button>}
-            {perms.canWrite && sms.configured && <Button variant="destructive" onClick={() => setModal('remove')}>Remover</Button>}
-          </>
-        }
-      />
-      {modal === 'edit' && <SmsModal current={sms} onClose={() => setModal(null)} />}
-      <FormModal open={modal === 'test'} onClose={() => setModal(null)} title="Enviar SMS de teste" confirmLabel="Enviar" loading={test.pending} disabled={phone.replace(/\D/g, '').length < 10} onConfirm={() => { test.run({ phone }); setModal(null); }}>
-        <p className="m-0">Consulta o saldo e envia um SMS de teste para o celular informado (é cobrado pelo SMS+ em produção).</p>
-        <Field label="Celular" htmlFor="sms-test-phone">
-          <MaskedInput id="sms-test-phone" mask="phone" value={phone} onChange={setPhone} placeholder="(00) 00000-0000" />
-        </Field>
-      </FormModal>
-      <FormModal open={modal === 'remove'} onClose={() => setModal(null)} title="Remover o SMS+?" danger confirmLabel="Remover" loading={remove.isPending} onConfirm={() => remove.mutate()}>
-        <p className="m-0">Os códigos deixam de ser enviados por SMS: a confirmação do celular deixa de ser exigida, o cadastro volta a ser confirmado por e-mail e a recuperação de senha passa a usar só o e-mail.</p>
       </FormModal>
     </>
   );

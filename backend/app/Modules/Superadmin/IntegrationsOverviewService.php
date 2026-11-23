@@ -26,7 +26,7 @@ class IntegrationsOverviewService
 {
     /** Integração => área do painel. */
     public const AREA = [
-        'asaas' => 'PLATFORM', 'office-charges' => 'PLATFORM', 'smtp' => 'PLATFORM', 'storage' => 'PLATFORM', 'google' => 'PLATFORM', 'sms' => 'PLATFORM', 'whatsapp' => 'PLATFORM', 'odsign' => 'PLATFORM', 'ads-conversions' => 'PLATFORM',
+        'asaas' => 'PLATFORM', 'office-charges' => 'PLATFORM', 'smtp' => 'PLATFORM', 'storage' => 'PLATFORM', 'google' => 'PLATFORM', 'whatsapp' => 'PLATFORM', 'odsign' => 'PLATFORM', 'ads-conversions' => 'PLATFORM',
         'courts' => 'OPERATIONS', 'indices' => 'OPERATIONS', 'anthropic' => 'OPERATIONS', 'openai' => 'OPERATIONS', 'github' => 'OPERATIONS',
     ];
 
@@ -43,7 +43,7 @@ class IntegrationsOverviewService
             $visible = array_values(array_diff($visible, ['github']));
         }
         $items = [];
-        $platform = array_intersect($visible, ['asaas', 'office-charges', 'smtp', 'storage', 'google', 'sms', 'odsign']) ? $this->safe(fn () => $this->cfg->integrations(), null) : null;
+        $platform = array_intersect($visible, ['asaas', 'office-charges', 'smtp', 'storage', 'google', 'odsign']) ? $this->safe(fn () => $this->cfg->integrations(), null) : null;
         foreach ($visible as $key) {
             $item = $this->safe(fn () => match ($key) {
                 'asaas' => $this->asaas($platform),
@@ -51,7 +51,6 @@ class IntegrationsOverviewService
                 'smtp' => $this->smtp($platform),
                 'storage' => $this->storage($platform),
                 'google' => $this->google($platform),
-                'sms' => $this->sms($platform),
                 'whatsapp' => $this->whatsapp(),
                 'odsign' => $this->odsign($platform),
                 'courts' => $this->courts(),
@@ -73,7 +72,6 @@ class IntegrationsOverviewService
         'smtp' => ['E-mail', 'Envio dos e-mails da plataforma e dos escritórios.'],
         'storage' => ['Armazenamento', 'Bucket S3 compatível dos arquivos e documentos.'],
         'google' => ['Login com Google', 'Entrada e cadastro com a conta Google.'],
-        'sms' => ['SMS+', 'Códigos por SMS que confirmam o celular no cadastro e no acesso, e recuperam a senha.'],
         'whatsapp' => ['WhatsApp', 'Atendimento pelo WhatsApp da plataforma (Cloud API da Meta).'],
         'odsign' => ['ODSign', 'Aplicativo Orvya no ODSign: o botão Conectar com ODSign dos escritórios e os eventos em tempo real.'],
         'courts' => ['Buscas judiciais', 'JUS.BR, DataJud, DJEN, lista diária, conectores dos tribunais e CAPTCHA.'],
@@ -240,24 +238,6 @@ class IntegrationsOverviewService
         $detail = $o['connections']['active'].' '.($o['connections']['active'] === 1 ? 'escritório conectado' : 'escritórios conectados').($o['connections']['reconnect'] ? " · {$o['connections']['reconnect']} para reconectar" : '').$events;
 
         return self::item('odsign', ...self::NAMES['odsign'], state: $state, stateLabel: $label, detail: $detail, source: $o['source'], sourceLabel: $o['source'] === 'env' ? 'Servidor (ODSIGN_OAUTH_CLIENT_ID)' : ($o['source'] === 'db' ? 'Painel' : 'Não configurado'), lastTest: $o['lastTest'] ?? null, testable: (bool) $o['source'], toggle: $o['source'] === 'db' ? ['enabled' => (bool) $o['enabled']] : null, reviewKey: null);
-    }
-
-    private function sms(?array $p): ?array
-    {
-        if (! $p) {
-            return null;
-        }
-        $s = $p['sms'];
-        if (! $s['configured']) {
-            [$state, $label] = ['off', 'Não configurado'];
-        } elseif (! $s['enabled']) {
-            [$state, $label] = ['off', 'Desligado'];
-        } else {
-            [$state, $label] = self::byTest($s['lastTest'] ?? null);
-        }
-        $env = $s['environment'] === 'SANDBOX' ? 'Homologação (token sbx_)' : ($s['environment'] === 'PRODUCTION' ? 'Produção' : null);
-
-        return self::item('sms', ...self::NAMES['sms'], state: $state, stateLabel: $label, detail: $env, source: $s['configured'] ? 'db' : null, sourceLabel: $s['configured'] ? 'Painel' : 'Não configurado', lastTest: $s['lastTest'] ?? null, testable: $s['configured'], toggle: $s['configured'] ? ['enabled' => $s['enabled']] : null, reviewKey: null);
     }
 
     private function whatsapp(): array

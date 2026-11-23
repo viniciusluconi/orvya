@@ -38,7 +38,7 @@ use Throwable;
  * (`sup:out:<envio>:<ação>`), para o servidor saber o que cada toque pede.
  *
  * Regras que valem para todas as jornadas:
- * - Só para o celular confirmado por SMS de quem está ativo e não é da equipe da plataforma, e só com o aceite da
+ * - Só para o celular da conta (confirmado ou não) de quem está ativo e não é da equipe da plataforma, e só com o aceite da
  *   finalidade (avisos da conta ou novidades) para aquele número.
  * - O mesmo gatilho (jornada, pessoa e fatura, dia ou período) sai uma vez: `dedupeKey` único, gravado antes do envio.
  * - No máximo `dailyLimit` mensagens automáticas por número por dia; marketing no máximo uma a cada
@@ -628,7 +628,7 @@ class OutreachService
         if (! $variants) {
             return [];
         }
-        $users = User::admin()->whereIn('phone', array_values(array_unique($variants)))->whereNotNull('phoneVerifiedAt')->where('isActive', true)->where('platformRole', 'NONE')
+        $users = User::admin()->whereIn('phone', array_values(array_unique($variants)))->where('isActive', true)->where('platformRole', 'NONE')
             ->where('lastLoginAt', '<', $now->copy()->subDays($d))->where('lastLoginAt', '>=', $now->copy()->subDays($d + self::REACTIVATION_EVERY_DAYS))->get();
         $out = [];
         foreach ($users as $u) {

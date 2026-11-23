@@ -37,7 +37,7 @@ class ConsentController extends Controller
         if ($user->platformRole !== 'NONE' || ! $this->settings->active()) {
             throw new AppError(409, 'WHATSAPP_NOTICES_OFF', 'Os avisos pelo WhatsApp ainda não estão disponíveis.');
         }
-        $phone = OutreachConsent::phoneOf($user) ?? throw Errors::field('phone', 'Confirme o seu celular em Meu perfil › Identificação para receber pelo WhatsApp.');
+        $phone = OutreachConsent::phoneOf($user) ?? throw Errors::field('phone', 'Informe o seu celular em Meu perfil › Identificação para receber pelo WhatsApp.');
         $input = $this->body(Schemas::consent());
         $welcome = false;
         foreach (['account' => 'ACCOUNT', 'marketing' => 'MARKETING'] as $field => $purpose) {
@@ -62,7 +62,7 @@ class ConsentController extends Controller
         return [
             'available' => $user->platformRole === 'NONE' && $this->settings->active(),
             'phone' => $user->phone ? Phone::formatE164(Phone::e164((string) $user->phone)) : null,
-            'phoneVerified' => $phone !== null,
+            'hasPhone' => $phone !== null,
             'account' => $phone ? $state['ACCOUNT'] : null,
             'marketing' => $phone ? $state['MARKETING'] : null,
             'texts' => ['account' => ['label' => OutreachConsent::TEXTS['ACCOUNT']['label'], 'text' => OutreachConsent::TEXTS['ACCOUNT']['text']], 'marketing' => ['label' => OutreachConsent::TEXTS['MARKETING']['label'], 'text' => OutreachConsent::TEXTS['MARKETING']['text']]],

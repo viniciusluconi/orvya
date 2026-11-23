@@ -198,7 +198,7 @@ class SupportOutreachTest extends TestCase
         $this->assertTrue($o['client']->get('/auth/me')->json('features.whatsappNotices'));
         $this->assertArrayNotHasKey('whatsappNotices', (array) $sa['client']->get('/auth/me')->json('features'), 'a equipe da plataforma não recebe o aceite');
         $view = $o['client']->get('/me/whatsapp')->assertOk()->json();
-        $this->assertSame([true, true, null, null], [$view['available'], $view['phoneVerified'], $view['account'], $view['marketing']]);
+        $this->assertSame([true, true, null, null], [$view['available'], $view['hasPhone'], $view['account'], $view['marketing']]);
         $this->assertStringContainsString('9182-7364', (string) $view['phone']);
 
         $o['client']->put('/me/whatsapp', ['account' => true])->assertOk()->assertJsonPath('account', true)->assertJsonPath('marketing', null);
@@ -233,9 +233,11 @@ class SupportOutreachTest extends TestCase
         $this->assertSame('text', $outreach->reply);
         $this->assertTrue($sa['client']->get('/superadmin/support/conversations')->assertOk()->json('outreach.enabled'));
 
-        // Sem celular confirmado: o app pede a confirmação.
+        // Celular sem confirmação (o SMS saiu em 11/2026) também recebe; sem celular, o app pede o número.
         $o['user']->update(['phoneVerifiedAt' => null]);
-        $o['client']->put('/me/whatsapp', ['marketing' => true])->assertStatus(422);
+        $o['client']->put('/me/whatsapp', ['marketing' => true])->assertOk()->assertJsonPath('hasPhone', true)->assertJsonPath('marketing', true);
+        $o['user']->update(['phone' => null]);
+        $o['client']->put('/me/whatsapp', ['marketing' => false])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'phone');
     }
 
     public function test_lembrete_de_vencimento_com_os_botoes_de_fatura_por_email_e_ja_paguei(): void

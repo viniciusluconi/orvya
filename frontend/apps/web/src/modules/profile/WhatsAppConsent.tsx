@@ -9,7 +9,8 @@ export interface WhatsAppConsentDto {
   available: boolean;
   /** Celular do perfil, formatado (+55 45 99182-7364). */
   phone: string | null;
-  phoneVerified: boolean;
+  /** Conta com celular informado (não é confirmado desde a remoção do SMS). */
+  hasPhone: boolean;
   /** null: ainda sem decisão. */
   account: boolean | null;
   marketing: boolean | null;
@@ -40,7 +41,7 @@ export function useSaveWhatsAppConsent() {
 }
 
 /**
- * Meu perfil › Notificações: os avisos pelo WhatsApp do Orvya no celular confirmado da pessoa. Avisos da conta e da
+ * Meu perfil › Notificações: os avisos pelo WhatsApp do Orvya no celular da conta. Avisos da conta e da
  * assinatura (boas-vindas, fim do teste, faturas, vencimentos, pagamentos e acesso) e, à parte, novidades e ofertas.
  * Cada chave grava na hora; parar também vale respondendo PARAR no WhatsApp.
  */
@@ -61,18 +62,18 @@ export function WhatsAppConsentCard() {
         <p className="m-0 text-sm text-muted-foreground">
           Avisos pelo WhatsApp oficial do Orvya{d.phone ? <> no seu celular <span className="whitespace-nowrap">{d.phone}</span></> : null}. Para parar, desligue aqui ou responda PARAR na conversa.
         </p>
-        {!d.phoneVerified && (
-          <Banner tone="info">Confirme o seu celular em <Link to="/app/profile/identification">Identificação</Link> para receber pelo WhatsApp.</Banner>
+        {!d.hasPhone && (
+          <Banner tone="info">Informe o seu celular em <Link to="/app/profile/identification">Identificação</Link> para receber pelo WhatsApp.</Banner>
         )}
         <Switch
           checked={d.account === true}
-          disabled={!d.phoneVerified || save.isPending}
+          disabled={!d.hasPhone || save.isPending}
           onChange={(v) => change({ account: v }, v ? 'Pronto: os avisos da conta vão chegar no seu WhatsApp.' : 'Avisos da conta pelo WhatsApp desligados.')}
           label={<span><span className="block">{d.texts.account.label}</span><span className="block text-sm text-muted-foreground">{d.texts.account.text}</span></span>}
         />
         <Switch
           checked={d.marketing === true}
-          disabled={!d.phoneVerified || save.isPending}
+          disabled={!d.hasPhone || save.isPending}
           onChange={(v) => change({ marketing: v }, v ? 'Pronto: você vai receber novidades e dicas no WhatsApp.' : 'Novidades pelo WhatsApp desligadas.')}
           label={<span><span className="block">{d.texts.marketing.label}</span><span className="block text-sm text-muted-foreground">{d.texts.marketing.text}</span></span>}
         />

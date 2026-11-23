@@ -237,7 +237,7 @@ class SupportController extends Controller
         return null;
     }
 
-    /** Agenda da Nova conversa: contatos salvos e conversas, usuários com celular confirmado e cadastros em andamento. */
+    /** Agenda da Nova conversa: contatos salvos e conversas, usuários com celular (confirmado ou não) e cadastros em andamento. */
     #[RequirePlatform('platform.read')]
     public function contactsList()
     {

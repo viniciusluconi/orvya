@@ -2,7 +2,6 @@
 
 namespace App\Modules\Auth;
 
-use App\Core\Http\Attributes\AllowPendingPhone;
 use App\Core\Http\Attributes\AllowReadOnly;
 use App\Core\Http\Attributes\AnySession;
 use App\Core\Http\Attributes\DuringInstall;
@@ -16,7 +15,7 @@ use Illuminate\Http\Request;
 /** Autenticação e sessão (auth.controller.ts). */
 class AuthController extends Controller
 {
-    public function __construct(private AuthService $auth, private SessionService $sessions, private PhoneVerificationService $phones) {}
+    public function __construct(private AuthService $auth, private SessionService $sessions) {}
 
     /** A tela /install também precisa do token CSRF (double-submit) antes de a instalação existir. */
     #[PublicRoute]
@@ -36,33 +35,6 @@ class AuthController extends Controller
     }
 
     #[PublicRoute]
-    #[HttpCode(200)]
-    public function requestLoginCode(Request $request)
-    {
-        $body = $this->body(Schemas::loginCodeRequest());
-
-        return $this->auth->requestLoginCode($request, $body['email']);
-    }
-
-    #[PublicRoute]
-    #[HttpCode(200)]
-    public function verifyLoginCode(Request $request)
-    {
-        $body = $this->body(Schemas::loginCodeVerify());
-
-        return $this->auth->verifyLoginCode($request, $body['token'], $body['code'], $body['remember']);
-    }
-
-    #[PublicRoute]
-    #[HttpCode(200)]
-    public function verifyLoginLink(Request $request)
-    {
-        $body = $this->body(Schemas::loginLinkVerify());
-
-        return $this->auth->verifyLoginCode($request, $body['token'], $body['secret'], $body['remember'], true);
-    }
-
-    #[PublicRoute]
     #[HttpCode(204)]
     public function logout(Request $request)
     {
@@ -71,31 +43,18 @@ class AuthController extends Controller
 
     #[NoTenant]
     #[AnySession]
-    #[AllowPendingPhone]
     public function me()
     {
         return $this->auth->me();
     }
 
-    /** Envia o código por SMS para confirmar (ou trocar) o celular de quem está logado. */
+    /** Celular da conta (Meu perfil), sem confirmação por SMS. */
     #[NoTenant]
-    #[AllowPendingPhone]
     #[AllowReadOnly]
     #[HttpCode(200)]
-    public function phoneCode()
+    public function phone()
     {
-        $b = $this->body(Schemas::phoneCode());
-
-        return $this->phones->start($b['phone'], $b['password'] ?? null);
-    }
-
-    #[NoTenant]
-    #[AllowPendingPhone]
-    #[AllowReadOnly]
-    #[HttpCode(200)]
-    public function phoneVerify()
-    {
-        return $this->phones->confirm($this->body(Schemas::phoneVerify())['code']);
+        return $this->auth->updatePhone($this->body(Schemas::phoneUpdate())['phone']);
     }
 
     #[NoTenant]
@@ -106,14 +65,14 @@ class AuthController extends Controller
         $this->auth->switchTenant($this->body(Schemas::switchTenant())['tenantId'], $request->headers->get('X-Orvya-Context'));
     }
 
-    /** Devolve o token do pedido, com o mesmo formato exista a conta ou não; o código segue por e-mail ou SMS. */
+    /** Devolve o token do pedido, com o mesmo formato exista a conta ou não; o código segue por e-mail. */
     #[PublicRoute]
     #[HttpCode(200)]
     public function forgot(Request $request)
     {
         $body = $this->body(Schemas::forgotPassword());
 
-        return $this->auth->forgotPassword($request, $body['email'], $body['channel'] ?? 'EMAIL');
+        return $this->auth->forgotPassword($request, $body['email']);
     }
 
     #[PublicRoute]

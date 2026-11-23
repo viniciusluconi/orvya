@@ -11,7 +11,6 @@ use App\Core\Http\Controller;
 use App\Core\Http\Middleware\DatabaseMaintenance;
 use App\Core\Services\GoogleOidcService;
 use App\Core\Services\SettingsService;
-use App\Core\Services\SmsMaisService;
 use App\Core\Services\StorageService;
 use App\Core\Validation\Z;
 use App\Modules\Plans\CommercialOffer;
@@ -27,7 +26,6 @@ class HealthController extends Controller
         private StorageService $storage,
         private SettingsService $settings,
         private GoogleOidcService $google,
-        private SmsMaisService $sms,
     ) {}
 
     #[HttpCode(200)]
@@ -73,8 +71,6 @@ class HealthController extends Controller
             'offer' => CommercialOffer::commercialOffer(),
             'signupEnabled' => $this->settings->get('signup.enabled', false),
             'googleLoginEnabled' => $this->google->enabled(),
-            // SMS+ ligado: cadastro confirmado por SMS e recuperação de senha também por SMS.
-            'smsVerificationEnabled' => $this->sms->enabled(),
             'support' => $this->settings->get('support.links', []) ?: new \stdClass,
         ];
     }

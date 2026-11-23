@@ -45,7 +45,6 @@ const SignOutPage = lazy(() => import('@/pages/SignOutPage'));
 const InstallPage = lazy(() => import('@/pages/public/InstallPage'));
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'));
 const StyleguidePage = lazy(() => import('@/pages/StyleguidePage'));
-const PhoneVerificationGate = lazy(() => import('@/pages/public/PhoneVerificationPage'));
 const Pw = {
   Forgot: lazy(() => import('@/pages/public/PasswordPages').then((m) => ({ default: m.ForgotPasswordPage }))),
   Reset: lazy(() => import('@/pages/public/PasswordPages').then((m) => ({ default: m.ResetPasswordPage }))),
@@ -89,8 +88,6 @@ function Authed() {
 
 function SessionContent() {
   const me = useMe();
-  // SMS+ ligado e celular não confirmado: nenhuma tela abre antes da confirmação (a API responde PHONE_VERIFICATION_REQUIRED).
-  if (me.phoneVerificationRequired) return <S><PhoneVerificationGate /></S>;
   return <QuickAddProvider key={`${me.user.id}:${me.tenant?.id ?? me.sessionKind}`}><S><Outlet /></S></QuickAddProvider>;
 }
 

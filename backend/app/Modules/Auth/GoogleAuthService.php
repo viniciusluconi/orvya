@@ -14,7 +14,6 @@ use App\Core\Services\GoogleOidcService;
 use App\Core\Services\RateLimitService;
 use App\Core\Services\SessionService;
 use App\Core\Services\SettingsService;
-use App\Core\Services\SmsMaisService;
 use App\Core\Shared\Origin;
 use App\Core\Support\Crypto;
 use App\Core\Support\Js;
@@ -63,7 +62,6 @@ class GoogleAuthService
         private SettingsService $settings,
         private RateLimitService $rate,
         private AuditService $audit,
-        private SmsMaisService $sms,
     ) {}
 
     /**
@@ -470,8 +468,8 @@ class GoogleAuthService
     }
 
     /**
-     * Conclui o cadastro com a identidade e o e-mail já verificados pelo Google. O celular é obrigatório: com o SMS+
-     * ligado, o escritório só é criado depois do código do SMS (devolve o desafio de /auth/signup/verify).
+     * Conclui o cadastro com a identidade e o e-mail já verificados pelo Google. O celular é obrigatório, sem
+     * confirmação: o escritório é criado na hora.
      *
      * @return array<string, mixed>
      */
@@ -512,7 +510,7 @@ class GoogleAuthService
             'origin' => $this->takeOrigin($p['originRef'] ?? null) ?: Origin::sanitize(is_array($input['origin'] ?? null) ? $input['origin'] : null),
             'channel' => 'GOOGLE',
         ];
-        $r = $this->sms->enabled() ? $this->auth->beginOfficeSignup($office, 'SMS') : $this->auth->completeGoogleOfficeSignup($req, $office);
+        $r = $this->auth->completeGoogleOfficeSignup($req, $office);
         $this->clearCookie(self::GOOGLE_SIGNUP_COOKIE);
 
         return $r;

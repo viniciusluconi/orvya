@@ -48,9 +48,7 @@ function fillDetails(phone = '45999991234') {
   fireEvent.change(screen.getByLabelText(/Crie uma senha/), { target: { value: 'Senha-Segura-2026!' } });
 }
 const rejectEmail = (message: string) => new ApiError(422, 'VALIDATION_ERROR', 'Revise os campos indicados.', { fieldErrors: [{ path: 'email', message }] });
-const smsSettings = () => { publicSettings = { signupEnabled: true, googleLoginEnabled: true, smsVerificationEnabled: true }; };
-const challenge = (extra: Record<string, unknown> = {}) => ({ token: 'x'.repeat(43), email: 'pessoa@example.com', phone: '45999991234', channel: 'SMS', expiresAt: minutes(15), resendAt: minutes(-1), ...extra });
-const resetChallenge = (channel: 'EMAIL' | 'SMS', resendIn = 1) => ({ token: 'r'.repeat(43), channel, expiresAt: minutes(15), resendAt: minutes(resendIn) });
+const resetChallenge = (resendIn = 1) => ({ token: 'r'.repeat(43), expiresAt: minutes(15), resendAt: minutes(resendIn) });
 
 it('cadastro em três etapas: e-mail, dados (só identidade) e código, sem envio concorrente', async () => {
   open('/signup?plan=VIP&cycle=YEARLY');
@@ -216,51 +214,31 @@ it('"Usar um endereço de e-mail diferente" na etapa do código descarta o cadas
   expect(sessionStorage.getItem('orvya.signup.verification')).toBeNull();
 });
 
-it('com o SMS+ ligado, o cadastro confirma pelo código do SMS e permite alterar o celular', async () => {
-  smsSettings();
-  vi.mocked(api.post).mockImplementation(async (url, body) => url.endsWith('/verify') ? { redirectTo: '/done' } : challenge(url.endsWith('/resend') && (body as { phone?: string })?.phone ? { phone: (body as { phone: string }).phone } : {}) as never);
+it('celular é obrigatório no cadastro, mas o código vai só para o e-mail', async () => {
   open('/signup');
   await startSignup();
-  expect(await screen.findByText('Com DDD. Enviaremos por SMS o código que confirma seu cadastro.')).toBeTruthy();
+  expect(await screen.findByText('Com DDD, como (45) 99999-9999.')).toBeTruthy();
+  fillDetails('');
+  fireEvent.click(screen.getByRole('button', { name: 'Próximo' }));
+  expect(await screen.findByText('Informe seu celular.')).toBeTruthy();
+  expect(api.post).not.toHaveBeenCalled();
   fillDetails();
   fireEvent.click(screen.getByRole('button', { name: 'Próximo' }));
-  await screen.findByRole('heading', { name: 'Confirme seu celular' });
-  const lead = () => screen.getByText(/Enviamos um código de 6 dígitos por SMS para/);
-  expect(lead().textContent).toContain('(45) 99999-1234');
-  fireEvent.click(screen.getByRole('button', { name: 'Alterar celular' }));
-  fireEvent.change(screen.getByLabelText(/Celular correto/), { target: { value: '(45) 98888-7777' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Salvar e reenviar código' }));
-  await waitFor(() => expect(api.post).toHaveBeenCalledWith('/auth/signup/resend', { token: 'x'.repeat(43), phone: '45988887777' }));
-  await screen.findByText('Enviamos um novo código por SMS.');
-  expect(lead().textContent).toContain('(45) 98888-7777');
-  fireEvent.change(screen.getByLabelText(/Código de confirmação/), { target: { value: '654321' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Confirmar e acessar' }));
-  await screen.findByText('Concluído');
-  expect(api.post).toHaveBeenCalledWith('/auth/signup/verify', { token: 'x'.repeat(43), code: '654321' });
+  await screen.findByRole('heading', { name: 'Confirme seu e-mail' });
+  expect(screen.getByText(/Enviamos um código de 6 dígitos para/).textContent).toContain('pessoa@example.com');
+  expect(screen.queryByText(/SMS/)).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Alterar celular' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Corrigir e-mail' })).toBeTruthy();
 });
 
-it('cadastro com Google e SMS+ ligado passa pela confirmação do SMS antes de criar o escritório', async () => {
-  smsSettings();
-  vi.mocked(api.post).mockImplementation(async (url) => url.endsWith('/verify') ? { redirectTo: '/done' } : challenge() as never);
-  open('/signup?google=1');
-  await waitFor(() => expect((screen.getByLabelText(/Seu nome/) as HTMLInputElement).value).toBe('Pessoa Google'));
-  await screen.findByText('Etapa 2 de 3');
-  fireEvent.change(screen.getByLabelText(/^Celular/), { target: { value: '45999991234' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Próximo' }));
-  await screen.findByRole('heading', { name: 'Confirme seu celular' });
-  expect(api.post).toHaveBeenCalledWith('/auth/google/signup', { name: 'Pessoa Google', phone: '45999991234' });
-  expect(JSON.parse(sessionStorage.getItem('orvya.signup.verification') ?? '{}').channel).toBe('SMS');
-});
-
-it('recuperação de senha em três etapas por SMS: e-mail, código e nova senha', async () => {
-  smsSettings();
-  vi.mocked(api.post).mockImplementation(async (url) => url === '/auth/forgot-password' ? resetChallenge('SMS') as never : undefined as never);
+it('recuperação de senha em três etapas: e-mail, código e nova senha', async () => {
+  vi.mocked(api.post).mockImplementation(async (url) => url === '/auth/forgot-password' ? resetChallenge() as never : undefined as never);
   open('/forgot-password');
   expect(screen.getByText('Etapa 1 de 3')).toBeTruthy();
   fireEvent.change(screen.getByLabelText(/E-mail/), { target: { value: 'pessoa@example.com' } });
-  fireEvent.click(await screen.findByRole('button', { name: 'Receber código por SMS' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Enviar código por e-mail' }));
   await screen.findByRole('heading', { name: 'Digite o código' });
-  expect(api.post).toHaveBeenCalledWith('/auth/forgot-password', { email: 'pessoa@example.com', channel: 'SMS' });
+  expect(api.post).toHaveBeenCalledWith('/auth/forgot-password', { email: 'pessoa@example.com' });
   expect(screen.getByRole('button', { name: 'Reenviar código' })).toHaveProperty('disabled', true);
   fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
   expect(screen.getByText('Informe o código de seis dígitos.')).toBeTruthy();
@@ -276,25 +254,24 @@ it('recuperação de senha em três etapas por SMS: e-mail, código e nova senha
   expect(api.post).toHaveBeenCalledWith('/auth/reset-password/code', { token: 'r'.repeat(43), code: '123456', password: 'Senha-Nova-2026!' });
 });
 
-it('sem o SMS+, a recuperação envia o código só por e-mail e confere o e-mail antes', async () => {
-  vi.mocked(api.post).mockResolvedValue(resetChallenge('EMAIL', -1));
+it('a recuperação envia o código só por e-mail e confere o e-mail antes', async () => {
+  vi.mocked(api.post).mockResolvedValue(resetChallenge(-1));
   open('/forgot-password');
-  await waitFor(() => expect(api.get).toHaveBeenCalledWith('/public/settings', undefined, expect.anything()));
-  expect(screen.queryByRole('button', { name: 'Receber código por SMS' })).toBeNull();
+  expect(screen.queryByText(/SMS/)).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Enviar código por e-mail' }));
   expect(screen.getByText('Informe o e-mail da sua conta.')).toBeTruthy();
   expect(api.post).not.toHaveBeenCalled();
   fireEvent.change(screen.getByLabelText(/E-mail/), { target: { value: 'pessoa@example.com' } });
   fireEvent.click(screen.getByRole('button', { name: 'Enviar código por e-mail' }));
   await screen.findByRole('heading', { name: 'Digite o código' });
-  expect(api.post).toHaveBeenCalledWith('/auth/forgot-password', { email: 'pessoa@example.com', channel: 'EMAIL' });
-  expect(screen.queryByRole('button', { name: 'Receber por e-mail' })).toBeNull();
+  expect(api.post).toHaveBeenCalledWith('/auth/forgot-password', { email: 'pessoa@example.com' });
+  expect(screen.queryByText(/SMS/)).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Corrigir e-mail' }));
   expect((screen.getByLabelText(/E-mail/) as HTMLInputElement).value).toBe('pessoa@example.com');
 });
 
 it('código recusado ao salvar volta à etapa do código com o aviso, sem perder a senha digitada', async () => {
-  vi.mocked(api.post).mockImplementation(async (url) => url === '/auth/forgot-password' ? resetChallenge('EMAIL') as never : undefined as never);
+  vi.mocked(api.post).mockImplementation(async (url) => url === '/auth/forgot-password' ? resetChallenge() as never : undefined as never);
   open({ pathname: '/forgot-password', state: { email: 'pessoa@example.com' } });
   expect((screen.getByLabelText(/E-mail/) as HTMLInputElement).value).toBe('pessoa@example.com');
   fireEvent.click(screen.getByRole('button', { name: 'Enviar código por e-mail' }));

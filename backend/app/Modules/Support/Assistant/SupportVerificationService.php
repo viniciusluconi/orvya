@@ -4,12 +4,12 @@ namespace App\Modules\Support\Assistant;
 
 use App\Core\Services\MailService;
 use App\Core\Services\MailTemplates;
+use App\Core\Support\Crypto;
 use App\Core\Support\Phone;
 use App\Models\SupportContact;
 use App\Models\SupportConversation;
 use App\Models\SupportVerification;
 use App\Models\User;
-use App\Modules\Auth\PhoneVerificationService;
 use App\Modules\Support\SupportEvents;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
@@ -21,7 +21,7 @@ use Throwable;
  * pessoa digita na conversa. O celular da conversa nunca confirma identidade.
  *
  * Regras:
- * - HMAC com escopo (conversa e usuário), como `PhoneVerificationService::codeHash`; vale TTL_MINUTES;
+ * - HMAC com escopo (conversa e usuário) e a chave de cifragem da instalação; vale TTL_MINUTES;
  * - no máximo MAX_ATTEMPTS conferências por código, cada uma reservada por `UPDATE … WHERE "attempts" < 5` antes de
  *   conferir; uso único (`"consumedAt" IS NULL` na baixa);
  * - reenvio só depois de RESEND_SECONDS e até MAX_PER_HOUR códigos por hora por pessoa;
@@ -69,6 +69,16 @@ final class SupportVerificationService
         return "support:{$c->id}:{$userId}";
     }
 
+    private static function codeHash(string $scope, string $code): string
+    {
+        return Crypto::hmac((string) config('orvya.encryption_key'), "$scope:$code");
+    }
+
+    private static function randomCode(): string
+    {
+        return str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+    }
+
     /**
      * Envia o código ao e-mail da conta, se houver conta elegível. Nada na volta diz se a conta existe.
      *
@@ -93,11 +103,11 @@ final class SupportVerificationService
             || (clone $recent)->where('sentAt', '>', Carbon::now()->subHour())->count() >= self::MAX_PER_HOUR) {
             return $neutral;
         }
-        $code = PhoneVerificationService::randomCode();
+        $code = self::randomCode();
         $row = SupportVerification::admin()->create([
             'conversationId' => $c->id,
             'userId' => $user->id,
-            'codeHash' => PhoneVerificationService::codeHash(self::scope($c, $user->id), $code),
+            'codeHash' => self::codeHash(self::scope($c, $user->id), $code),
             'expiresAt' => Carbon::now()->addMinutes(self::TTL_MINUTES),
         ]);
         try {
@@ -150,7 +160,7 @@ final class SupportVerificationService
         if (! $reserved) {
             throw new RuntimeException('Muitas tentativas com este código. Peça um novo código.');
         }
-        if (! hash_equals($row->codeHash, PhoneVerificationService::codeHash(self::scope($c, $user->id), $code))) {
+        if (! hash_equals($row->codeHash, self::codeHash(self::scope($c, $user->id), $code))) {
             $left = self::MAX_ATTEMPTS - (int) SupportVerification::admin()->where('id', $row->id)->value('attempts');
 
             throw new RuntimeException($left > 0 ? "Código incorreto. Restam {$left} tentativa(s) com este código." : 'Código incorreto. Este código não vale mais: peça um novo.');

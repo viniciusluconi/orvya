@@ -83,8 +83,9 @@ const LABELS: Record<string, string> = {
   DONE: 'Concluída',
   RUNNING: 'Em execução',
 };
-const STATUS_TONE: Record<string, 'success' | 'warning' | 'danger'> = {
-  WORKING: 'success', SUCCESS: 'success', SOLVED: 'success', DONE: 'success',
+/** Em execução no azul de informação, como nos demais selos de situação do app (`StatusBadge`). */
+const STATUS_TONE: Record<string, 'success' | 'warning' | 'danger' | 'info'> = {
+  WORKING: 'success', SUCCESS: 'success', SOLVED: 'success', DONE: 'success', RUNNING: 'info',
   UNSTABLE: 'warning', PENDING: 'warning', NOT_CONFIGURED: 'warning',
   ERROR: 'danger', PROBLEM: 'danger', FAILED: 'danger', REFUSED: 'danger', REJECTED: 'danger',
 };

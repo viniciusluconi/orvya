@@ -55,9 +55,10 @@ class SignupTest extends TestCase
         ['agent' => $agent, 'input' => $input, 'token' => $token, 'response' => $response] = $this->iniciar();
         $keys = array_keys($response->json());
         sort($keys);
-        $this->assertSame(['channel', 'email', 'expiresAt', 'phone', 'resendAt', 'token'], $keys);
-        // SMS+ desligado: o código segue por e-mail e o celular (obrigatório) fica para confirmar quando o SMS+ for ligado.
-        $this->assertSame(['EMAIL', '45999991234'], [$response->json('channel'), $response->json('phone')]);
+        $this->assertSame(['email', 'expiresAt', 'phone', 'resendAt', 'token'], $keys);
+        // O código vai só por e-mail; o celular é obrigatório e não é confirmado.
+        $this->assertSame('45999991234', $response->json('phone'));
+        $this->assertSame('EMAIL', PendingSignup::admin()->where('tokenHash', Crypto::sha256($token))->value('channel'));
         $agent->get('/auth/me')->assertStatus(401);
         $this->assertNull(User::admin()->where('email', $input['email'])->first());
         $this->assertNull(Tenant::admin()->where('name', $input['officeName'])->first());
@@ -76,7 +77,7 @@ class SignupTest extends TestCase
         $this->assertNotNull($user->emailVerifiedAt);
         $this->assertSame('45999991234', $user->phone);
         $this->assertNull($user->phoneVerifiedAt);
-        $this->assertFalse($me['phoneVerificationRequired']);
+        $this->assertArrayNotHasKey('phoneVerificationRequired', $me);
         $this->assertSame($input['attribution']['sources'], $user->signupSources);
         $this->assertSame('Podcast jurídico', $user->signupSourceOther);
         $this->assertStringStartsWith('$argon2id$', $user->passwordHash);
@@ -143,6 +144,22 @@ class SignupTest extends TestCase
         $this->assertSame(5, PendingSignup::admin()->where('tokenHash', $tokenHash)->value('attempts'));
         $agent->post('/auth/signup/verify', ['token' => $token, 'code' => $code])->assertStatus(422)->assertJsonPath('error.code', 'SIGNUP_CODE_LOCKED');
         $agent->get('/auth/me')->assertStatus(401);
+    }
+
+    /** Pré-cadastro gravado antes da remoção do SMS: o código do SMS não vale mais e o reenvio passa a ir por e-mail. */
+    public function test_pre_cadastro_antigo_por_sms_recebe_o_novo_codigo_por_email(): void
+    {
+        ['agent' => $agent, 'input' => $input, 'token' => $token] = $this->iniciar();
+        $tokenHash = Crypto::sha256($token);
+        $code = $this->codigoEnviado($input['email'], 'signup-verification');
+        PendingSignup::admin()->where('tokenHash', $tokenHash)->update(['channel' => 'SMS']);
+        $agent->post('/auth/signup/verify', ['token' => $token, 'code' => $code])->assertStatus(422)->assertJsonPath('error.code', 'SIGNUP_CODE_EXPIRED');
+        $this->assertNull(User::admin()->where('email', $input['email'])->first());
+        PendingSignup::admin()->where('tokenHash', $tokenHash)->update(['sentAt' => Carbon::now()->subSeconds(61)]);
+        $agent->post('/auth/signup/resend', ['token' => $token])->assertOk();
+        $this->assertSame('EMAIL', PendingSignup::admin()->where('tokenHash', $tokenHash)->value('channel'));
+        $agent->post('/auth/signup/verify', ['token' => $token, 'code' => $this->codigoEnviado($input['email'], 'signup-verification')])->assertOk();
+        $this->assertNotNull(User::admin()->where('email', $input['email'])->value('emailVerifiedAt'));
     }
 
     /** O gênero do usuário foi removido; a tela antiga ainda o envia durante a troca de versão. */

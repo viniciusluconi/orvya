@@ -13,9 +13,9 @@ use App\Core\Validation\Z;
  * O gênero do usuário foi removido (11/2026): o `gender` que um cliente antigo ainda envie é descartado como qualquer
  * chave desconhecida (objetos sem `strict()`), sem recusar o pedido.
  *
- * Celular (SMS+, 11/2026): obrigatório no cadastro (`phone` em signup e googleSignup). Aqui o campo é opcional para
- * manter o contrato dos schemas originais (tests/Fixtures/zod-parity) e a exigência fica no AuthService/GoogleAuthService;
- * o schema da SPA já o exige. `forgotPassword.channel` também é opcional (sem ele, e-mail).
+ * Celular (11/2026): obrigatório no cadastro (`phone` em signup e googleSignup), sem confirmação por SMS. Aqui o campo
+ * é opcional para manter o contrato dos schemas originais (tests/Fixtures/zod-parity) e a exigência fica no
+ * AuthService/GoogleAuthService; o schema da SPA já o exige.
  */
 class Auth
 {
@@ -49,35 +49,12 @@ class Auth
         ]);
     }
 
-    public static function loginCodeRequest(): Schema
+    public static function forgotPassword(): Schema
     {
         return Z::object(['email' => Common::email()]);
     }
 
-    public static function loginCodeVerify(): Schema
-    {
-        return Z::object([
-            'token' => Z::string()->min(32)->max(128),
-            'code' => Z::string()->regex('/^\d{6}$/D', 'Informe o código de seis dígitos.'),
-            'remember' => Z::boolean()->default(false),
-        ]);
-    }
-
-    public static function loginLinkVerify(): Schema
-    {
-        return Z::object([
-            'token' => Z::string()->min(32)->max(128),
-            'secret' => Z::string()->regex('/^[A-Za-z0-9_-]{43}$/D'),
-            'remember' => Z::boolean()->default(false),
-        ]);
-    }
-
-    public static function forgotPassword(): Schema
-    {
-        return Z::object(['email' => Common::email(), 'channel' => Z::enum(['EMAIL', 'SMS'])->optional()]);
-    }
-
-    /** Recuperação pela tela: o token do pedido (devolvido por forgot-password) e o código do e-mail ou do SMS. */
+    /** Recuperação pela tela: o token do pedido (devolvido por forgot-password) e o código do e-mail. */
     public static function resetPasswordCode(): Schema
     {
         return Z::object([
@@ -95,15 +72,10 @@ class Auth
             ->pipe(Z::string()->regex(Phone::MOBILE_PATTERN, 'Informe um celular válido com DDD, como (45) 99999-9999.'));
     }
 
-    /** Confirmar ou trocar o celular logado; trocar um celular já confirmado pede a senha atual. */
-    public static function phoneCode(): Schema
+    /** Celular da conta em Meu perfil. */
+    public static function phoneUpdate(): Schema
     {
-        return Z::object(['phone' => self::mobilePhone(), 'password' => Z::string()->max(200)->optional()]);
-    }
-
-    public static function phoneVerify(): Schema
-    {
-        return Z::object(['code' => Z::string()->regex('/^\d{6}$/D', 'Informe o código de seis dígitos.')]);
+        return Z::object(['phone' => self::mobilePhone()]);
     }
 
     public static function resetPassword(): Schema

@@ -23,19 +23,6 @@ export interface Integrations {
     redirectUri: string; eventsUrl: string; odsignUrl: string; scopes: string[]; lastTest: { ok: boolean; at: string; error?: string } | null;
     events: { lastReceivedAt: string | null; failed24h: number }; connections: { active: number; reconnect: number };
   };
-  /** SMS+: códigos por SMS do cadastro, do acesso e da recuperação de senha. */
-  sms: {
-    configured: boolean;
-    enabled: boolean;
-    active: boolean;
-    environment: 'SANDBOX' | 'PRODUCTION' | null;
-    tokenMasked: string | null;
-    webhookTokenMasked: string | null;
-    webhookUrl: string;
-    updatedAt: string | null;
-    lastTest: { ok: boolean; at: string; error?: string; balance?: number | null; smsAvailable?: number | null } | null;
-    lastWebhookAt: string | null;
-  };
 }
 /** Destino dos arquivos: MinIO da instalação (.env) ou a conexão Amazon S3 salva no Super Admin. */
 export interface StorageView {

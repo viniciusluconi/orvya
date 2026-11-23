@@ -11,20 +11,6 @@ export const loginSchema = z.object({
 });
 export type LoginInput = z.infer<typeof loginSchema>;
 
-export const loginCodeRequestSchema = z.object({ email });
-export const loginCodeVerifySchema = z.object({
-  token: z.string().min(32).max(128),
-  code: z.string().regex(/^\d{6}$/, 'Informe o código de seis dígitos.'),
-  remember: z.boolean().default(false),
-});
-export const loginLinkVerifySchema = z.object({
-  token: z.string().min(32).max(128),
-  secret: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
-  remember: z.boolean().default(false),
-});
-/** Código de acesso enviado por SMS ao celular confirmado (o link por e-mail deixou de ser enviado). */
-export type LoginCodeChallenge = { token: string; email: string; channel?: 'SMS'; expiresAt: string; resendAt: string };
-
 
 /** DDDs em uso no Brasil seguidos do nono dígito (o mesmo padrão de App\Core\Support\Phone no backend). */
 export const MOBILE_PHONE_PATTERN = /^(1[1-9]|2[12478]|3[1-578]|4[1-9]|5[1345]|6[1-9]|7[134579]|8[1-9]|9[1-9])9\d{8}$/;
@@ -33,7 +19,7 @@ export const mobilePhoneDigits = (value: string) => {
   const d = (value ?? '').replace(/\D/g, '').replace(/^0+/, '');
   return d.length > 11 && d.startsWith('55') ? d.slice(2) : d;
 };
-/** Celular com DDD, com ou sem máscara; sai só com os 11 dígitos. Obrigatório no cadastro (SMS+). */
+/** Celular com DDD, com ou sem máscara; sai só com os 11 dígitos. Obrigatório no cadastro, sem confirmação. */
 export const mobilePhoneSchema = z
   .string({ error: 'Informe seu celular.' })
   .trim()
@@ -41,20 +27,17 @@ export const mobilePhoneSchema = z
   .transform(mobilePhoneDigits)
   .pipe(z.string().regex(MOBILE_PHONE_PATTERN, 'Informe um celular válido com DDD, como (45) 99999-9999.'));
 
-export const forgotPasswordSchema = z.object({ email, channel: z.enum(['EMAIL', 'SMS']).optional() });
-export type PasswordResetChannel = 'EMAIL' | 'SMS';
-export type PasswordResetChallenge = { token: string; channel: PasswordResetChannel; expiresAt: string; resendAt: string };
+export const forgotPasswordSchema = z.object({ email });
+export type PasswordResetChallenge = { token: string; expiresAt: string; resendAt: string };
 export const resetPasswordSchema = z.object({ token: z.string().min(10), password: z.string().min(6, 'A senha deve ter pelo menos 6 caracteres.') });
-/** Recuperação pela tela: token do pedido (forgot-password) e código do e-mail ou do SMS. */
+/** Recuperação pela tela: token do pedido (forgot-password) e código do e-mail. */
 export const resetPasswordCodeSchema = z.object({
   token: z.string().min(32).max(128),
   code: z.string().regex(/^\d{6}$/, 'Informe o código de seis dígitos.'),
   password: z.string().min(6, 'A senha deve ter pelo menos 6 caracteres.'),
 });
-/** Confirmar ou trocar o celular logado; trocar um celular já confirmado pede a senha atual. */
-export const phoneCodeSchema = z.object({ phone: mobilePhoneSchema, password: z.string().max(200).optional() });
-export const phoneVerifySchema = z.object({ code: z.string().regex(/^\d{6}$/, 'Informe o código de seis dígitos.') });
-export type PhoneChallenge = { phone: string; expiresAt: string; resendAt: string };
+/** Celular da conta em Meu perfil (`PUT /auth/phone`). */
+export const phoneUpdateSchema = z.object({ phone: mobilePhoneSchema });
 export const acceptInviteSchema = z.object({
   token: z.string().min(10),
   name: z.string().trim().min(2, 'Informe seu nome.'),

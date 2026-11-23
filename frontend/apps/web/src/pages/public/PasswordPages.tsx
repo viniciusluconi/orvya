@@ -4,8 +4,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
-import { ArrowRight, Mail, MessageSquareText } from '@orvya/ui/icons';
-import { email as emailSchema, type PasswordResetChallenge, type PasswordResetChannel } from '@orvya/shared';
+import { ArrowRight, Mail } from '@orvya/ui/icons';
+import { email as emailSchema, type PasswordResetChallenge } from '@orvya/shared';
 import { Banner, Button as AppButton, CodeInput, Field, FormStack, PageTitle, PasswordInput, PageLoading, TextInput, useToast } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { api, ApiError, errorMessage } from '@/lib/api';
@@ -27,8 +27,8 @@ type NewPassword = { password: string; confirm: string };
 
 type ResetRequest = PasswordResetChallenge & { email: string };
 
-async function requestReset(emailValue: string, channel: PasswordResetChannel): Promise<ResetRequest> {
-  const result = await api.post<PasswordResetChallenge>('/auth/forgot-password', { email: emailValue, channel });
+async function requestReset(emailValue: string): Promise<ResetRequest> {
+  const result = await api.post<PasswordResetChallenge>('/auth/forgot-password', { email: emailValue });
   return { ...result, email: emailValue };
 }
 
@@ -46,12 +46,11 @@ function StepHeading({ step, title, children }: { step?: number; title: string; 
 }
 
 /**
- * Recuperação de senha em três etapas: o e-mail da conta com o canal do código (e-mail ou, com
- * o SMS+ ligado, SMS no celular confirmado), o código de seis dígitos e a nova senha. A API confere o código ao salvar
+ * Recuperação de senha em três etapas: o e-mail da conta (que recebe o código e o link), o código de seis dígitos e a
+ * nova senha. A API confere o código ao salvar
  * a senha (`/auth/reset-password/code`); código recusado volta à etapa do código com o aviso, sem perder a senha digitada.
  */
 export function ForgotPasswordPage() {
-  const pub = usePublicSettings();
   const location = useLocation();
   const [email, setEmail] = useState(() => navigationEmail(location.state));
   const [request, setRequest] = useState<ResetRequest | null>(null);
@@ -59,7 +58,6 @@ export function ForgotPasswordPage() {
   const [code, setCode] = useState('');
   const [codeError, setCodeError] = useState('');
   const [draft, setDraft] = useState<NewPassword>({ password: '', confirm: '' });
-  const smsEnabled = !!pub.data?.smsVerificationEnabled;
   const onRequest = (value: ResetRequest) => { setRequest(value); setEmail(value.email); setCode(''); setCodeError(''); setStep('code'); };
   if (request && step === 'password') {
     return <NewPasswordStep request={request} code={code} draft={draft}
@@ -67,52 +65,47 @@ export function ForgotPasswordPage() {
       onCodeRejected={(message, values) => { setDraft(values); setCodeError(message); setStep('code'); }} />;
   }
   if (request && step === 'code') {
-    return <ResetCodeStep request={request} smsEnabled={smsEnabled} code={code} error={codeError} onRequest={onRequest}
+    return <ResetCodeStep request={request} code={code} error={codeError} onRequest={onRequest}
       onCode={(value) => { setCode(value); setCodeError(''); }} onNext={() => setStep('password')} onBack={() => setStep('email')} />;
   }
-  return <ForgotRequestStep initialEmail={email} smsEnabled={smsEnabled} onRequest={onRequest} />;
+  return <ForgotRequestStep initialEmail={email} onRequest={onRequest} />;
 }
 
-/** 1/3: e-mail da conta; o botão escolhe o canal do código. */
-function ForgotRequestStep({ initialEmail, smsEnabled, onRequest }: { initialEmail: string; smsEnabled: boolean; onRequest: (value: ResetRequest) => void }) {
+/** 1/3: e-mail da conta, que recebe o código. */
+function ForgotRequestStep({ initialEmail, onRequest }: { initialEmail: string; onRequest: (value: ResetRequest) => void }) {
   const toast = useToast();
   const [value, setValue] = useState(initialEmail);
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState<PasswordResetChannel | null>(null);
+  const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const send = async (channel: PasswordResetChannel) => {
+  const send = async () => {
     if (busy) return;
     const parsed = emailSchema.safeParse(value);
     if (!parsed.success) { setError(value.trim() ? 'Informe um e-mail válido.' : 'Informe o e-mail da sua conta.'); input.current?.focus(); return; }
-    setBusy(channel); setError('');
-    try { onRequest(await requestReset(parsed.data, channel)); }
+    setBusy(true); setError('');
+    try { onRequest(await requestReset(parsed.data)); }
     catch (e) { toast.error(errorMessage(e)); }
-    finally { setBusy(null); }
+    finally { setBusy(false); }
   };
   return (
     <PublicLayout accountLink={signInAside}>
       <StepHeading step={1} title="Recuperar senha">
-        {smsEnabled ? 'Informe o e-mail da sua conta e escolha onde receber o código para criar uma nova senha.' : 'Informe o e-mail da sua conta. Enviaremos um código e um link para você criar uma nova senha.'}
+        Informe o e-mail da sua conta. Enviaremos um código e um link para você criar uma nova senha.
       </StepHeading>
-      <form noValidate className="flex flex-col gap-5" onSubmit={(event) => { event.preventDefault(); void send('EMAIL'); }}>
+      <form noValidate className="flex flex-col gap-5" onSubmit={(event) => { event.preventDefault(); void send(); }}>
         <Field htmlFor="email" label="E-mail" required error={error}>
-          <TextInput id="email" ref={input} type="email" autoComplete="email" autoFocus placeholder="nome@exemplo.com.br" value={value} disabled={!!busy} onChange={(event) => { setValue(event.target.value); setError(''); }} />
+          <TextInput id="email" ref={input} type="email" autoComplete="email" autoFocus placeholder="nome@exemplo.com.br" value={value} disabled={busy} onChange={(event) => { setValue(event.target.value); setError(''); }} />
         </Field>
-        <AppButton type="submit" size="lg" block icon={<Mail />} loading={busy === 'EMAIL'} disabled={!!busy}>Enviar código por e-mail</AppButton>
-        {smsEnabled && <>
-          <OrSeparator />
-          <AppButton size="lg" variant="outline" block icon={<MessageSquareText />} loading={busy === 'SMS'} disabled={!!busy} onClick={() => void send('SMS')}>Receber código por SMS</AppButton>
-        </>}
+        <AppButton type="submit" size="lg" block icon={<Mail />} loading={busy} disabled={busy}>Enviar código por e-mail</AppButton>
       </form>
       <p className={a.centerLink}><Link to="/login">Voltar ao login</Link></p>
     </PublicLayout>
   );
 }
 
-/** 2/3: o código de seis dígitos; reenviar, trocar para o e-mail ou corrigir o endereço. */
-function ResetCodeStep({ request, smsEnabled, code, error, onCode, onRequest, onNext, onBack }: {
+/** 2/3: o código de seis dígitos; reenviar ou corrigir o endereço. */
+function ResetCodeStep({ request, code, error, onCode, onRequest, onNext, onBack }: {
   request: ResetRequest;
-  smsEnabled: boolean;
   code: string;
   error: string;
   onCode: (value: string) => void;
@@ -121,17 +114,16 @@ function ResetCodeStep({ request, smsEnabled, code, error, onCode, onRequest, on
   onBack: () => void;
 }) {
   const toast = useToast();
-  const sms = request.channel === 'SMS';
   const { wait, expired } = useCodeTimer(request.resendAt, request.expiresAt);
   const [resending, setResending] = useState(false);
   const [notice, setNotice] = useState('');
   const [missing, setMissing] = useState('');
-  const resend = async (channel: PasswordResetChannel) => {
+  const resend = async () => {
     if (resending) return;
     setResending(true); setNotice(''); setMissing('');
     try {
-      onRequest(await requestReset(request.email, channel));
-      setNotice(channel === 'SMS' ? 'Pedimos um novo código por SMS.' : 'Pedimos um novo código por e-mail.');
+      onRequest(await requestReset(request.email));
+      setNotice('Pedimos um novo código por e-mail.');
     } catch (e) { toast.error(errorMessage(e)); }
     finally { setResending(false); }
   };
@@ -143,24 +135,21 @@ function ResetCodeStep({ request, smsEnabled, code, error, onCode, onRequest, on
   return (
     <PublicLayout accountLink={signInAside}>
       <StepHeading step={2} title="Digite o código" />
-      <Banner tone="info" icon={sms ? <MessageSquareText className="size-5 text-primary-text" /> : <Mail className="size-5 text-primary-text" />}>
-        {sms
-          ? <span>Se a conta de <strong className="break-words">{request.email}</strong> tiver celular confirmado, enviamos um código de seis dígitos por SMS. Se não receber em alguns minutos, peça o código por e-mail.</span>
-          : <span>Se <strong className="break-words">{request.email}</strong> estiver cadastrado, enviamos um código de seis dígitos e um link para criar a nova senha. Verifique também a caixa de spam.</span>}
+      <Banner tone="info" icon={<Mail className="size-5 text-primary-text" />}>
+        <span>Se <strong className="break-words">{request.email}</strong> estiver cadastrado, enviamos um código de seis dígitos e um link para criar a nova senha. Verifique também a caixa de spam.</span>
       </Banner>
       <form noValidate className="flex flex-col gap-5" onSubmit={next}>
         <CodeInput id="reset-code" label="Código" autoFocus error={error || missing || undefined} value={code} disabled={resending}
-          hint={expired ? 'O código expirou. Peça um novo abaixo.' : sms ? 'O código é válido por 15 minutos.' : 'O código é válido por 1 hora.'}
+          hint={expired ? 'O código expirou. Peça um novo abaixo.' : 'O código é válido por 1 hora.'}
           onChange={(value) => { onCode(value); setMissing(''); }} />
         {notice && <p role="status" className="m-0 text-sm text-muted-foreground">{notice}</p>}
         <AppButton type="submit" size="lg" block disabled={expired} iconRight={<ArrowRight />}>Continuar</AppButton>
         {wait > 0 && <p className={cn(a.note, 'text-center')}>Novo envio disponível em {wait}s.</p>}
         <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
-          <AppButton variant="link" className={a.textAction} disabled={resending || wait > 0} onClick={() => void resend(request.channel)}>Reenviar código</AppButton>
-          {sms && <AppButton variant="link" className={a.textAction} disabled={resending} onClick={() => void resend('EMAIL')}>Receber por e-mail</AppButton>}
+          <AppButton variant="link" className={a.textAction} disabled={resending || wait > 0} onClick={() => void resend()}>Reenviar código</AppButton>
         </div>
       </form>
-      <AppButton variant="link" className={cn(a.textAction, 'self-center')} disabled={resending} onClick={onBack}>{smsEnabled ? 'Corrigir e-mail ou forma de envio' : 'Corrigir e-mail'}</AppButton>
+      <AppButton variant="link" className={cn(a.textAction, 'self-center')} disabled={resending} onClick={onBack}>Corrigir e-mail</AppButton>
     </PublicLayout>
   );
 }

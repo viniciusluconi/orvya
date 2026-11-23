@@ -18,19 +18,19 @@ function hiddenUntil(userId: string): number {
 
 /**
  * Aviso do primeiro acesso na Área de trabalho: receber no WhatsApp do Orvya os avisos da conta e da assinatura (e,
- * marcando, as novidades). Aparece só com as mensagens automáticas ligadas, o celular confirmado e sem decisão ainda;
+ * marcando, as novidades). Aparece só com as mensagens automáticas ligadas, o celular da conta informado e sem decisão ainda;
  * aceitar manda as boas-vindas pelo WhatsApp.
  */
 export function WhatsAppOptInBanner({ className }: { className?: string }) {
   const me = useMe();
   const toast = useToast();
   const on = useWhatsAppNotices() && !me.impersonation;
-  const q = useWhatsAppConsent(on && !!me.user.phoneVerifiedAt);
+  const q = useWhatsAppConsent(on && !!me.user.phone);
   const save = useSaveWhatsAppConsent();
   const [marketing, setMarketing] = useState(false);
   const [hidden, setHidden] = useState(() => hiddenUntil(me.user.id) > Date.now());
   const d = q.data;
-  if (!on || hidden || !d || !d.available || !d.phoneVerified || d.account !== null) return null;
+  if (!on || hidden || !d || !d.available || !d.hasPhone || d.account !== null) return null;
 
   const later = () => {
     try {

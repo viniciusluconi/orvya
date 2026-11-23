@@ -20,8 +20,8 @@ use Throwable;
  * BSUID na mesma mensagem.
  *
  * Nome do contato, do mais confiável para o menos: o salvo pela equipe (MANUAL); o usuário do Orvya com o mesmo
- * celular confirmado (USER; só uma pista, não confirma identidade, e Super Admin não entra); o cadastro em andamento
- * (SIGNUP); o perfil do WhatsApp (WHATSAPP). Contatos dos escritórios (`Contact`, sob RLS) nunca entram aqui.
+ * celular, confirmado ou não (USER; só uma pista, não confirma identidade, e Super Admin não entra); o cadastro em
+ * andamento (SIGNUP); o perfil do WhatsApp (WHATSAPP). Contatos dos escritórios (`Contact`, sob RLS) nunca entram aqui.
  */
 class SupportContactsService
 {
@@ -124,15 +124,18 @@ class SupportContactsService
     }
 
     /**
-     * Cadastro com o mesmo número: o usuário do Orvya com o celular confirmado (pista, sem confirmar identidade) e, sem
-     * usuário nem nome salvo, o cadastro em andamento. O perfil do WhatsApp fica por último.
+     * Cadastro com o mesmo número: o usuário do Orvya com esse celular, confirmado ou não (pista, sem confirmar
+     * identidade; o SMS saiu em 11/2026), e, sem usuário nem nome salvo, o cadastro em andamento. Com mais de um
+     * usuário no número, vale o que confirmou o celular por SMS e depois o último a entrar. O perfil do WhatsApp fica por
+     * último.
      */
     public function remember(SupportContact $c): void
     {
         $changes = [];
         $variants = Phone::variants($c->phone);
         if ($variants && $c->userLink !== 'VERIFIED') {
-            $user = User::admin()->whereIn('phone', $variants)->whereNotNull('phoneVerifiedAt')->where('platformRole', 'NONE')->orderByDesc('phoneVerifiedAt')->first(['id', 'name', 'email']);
+            $user = User::admin()->whereIn('phone', $variants)->where('platformRole', 'NONE')
+                ->orderByRaw('"phoneVerifiedAt" DESC NULLS LAST, "lastLoginAt" DESC NULLS LAST, "createdAt" DESC')->first(['id', 'name', 'email']);
             if ($user && $c->userId !== $user->id) {
                 $changes += ['userId' => $user->id, 'userLink' => 'PHONE_MATCH'];
             }
@@ -246,7 +249,7 @@ class SupportContactsService
 
     /**
      * Agenda da "Nova conversa", lida na hora e sem cópia: contatos salvos e conversas, usuários com celular
-     * confirmado (sem os Super Admins) e cadastros em andamento com celular, um por número, com o nome mais confiável,
+     * (confirmado ou não, sem os Super Admins) e cadastros em andamento com celular, um por número, com o nome mais confiável,
      * em ordem alfabética. `typed`: o número digitado na busca, para conversar com quem não está aqui.
      *
      * @return array{contacts: list<array<string, mixed>>, more: bool, typed: array{number: string, phone: string}|null}
@@ -289,7 +292,7 @@ class SupportContactsService
             $source = $c->nameSource && isset(self::RANK[$c->nameSource]) ? $c->nameSource : 'WHATSAPP';
             $add($c->phone, $c->bsuid, self::title($c, $users[$c->userId] ?? null), $source, null, $conversation?->id);
         }
-        $userRows = User::admin()->whereNotNull('phone')->whereNotNull('phoneVerifiedAt')->where('platformRole', 'NONE')
+        $userRows = User::admin()->whereNotNull('phone')->where('platformRole', 'NONE')
             ->when($search !== '', static fn ($q) => $q->where(static function ($w) use ($like, $phoneLike) {
                 $w->where('name', 'ilike', $like)->orWhere('email', 'ilike', $like);
                 if ($phoneLike) {

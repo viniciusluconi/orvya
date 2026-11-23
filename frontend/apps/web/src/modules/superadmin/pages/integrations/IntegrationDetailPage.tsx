@@ -9,7 +9,7 @@ import { relative } from '@/lib/format';
 import { ErrorCard, useOperationToast, useSaPerms, type OperationTracking } from '../../ui';
 import { integrationPath } from '../../paths';
 import { copyActive, useIntegrationTest, type Integrations } from './shared';
-import { AccountsTab, AsaasTab, EmailTab, GoogleTab, OdsignTab, SmsTab, StorageTab } from './tabs';
+import { AccountsTab, AsaasTab, EmailTab, GoogleTab, OdsignTab, StorageTab } from './tabs';
 import { MailOutbox } from './MailOutbox';
 import { AnthropicPanel } from './AnthropicPanel';
 import { OpenAiPanel } from './OpenAiPanel';
@@ -32,7 +32,6 @@ function LegacyIntegration({ k }: { k: IntegrationKey }) {
   const storageTest = useIntegrationTest('/superadmin/integrations/storage/test');
   const smtpTest = useIntegrationTest('/superadmin/integrations/smtp/test', 'Enviando e-mail de teste…');
   const googleTest = useIntegrationTest('/superadmin/integrations/google/test');
-  const smsTest = useIntegrationTest('/superadmin/integrations/sms/test');
   const odsignTest = useIntegrationTest('/superadmin/integrations/odsign/test');
   const [copyTracking, setCopyTracking] = useState<OperationTracking | null>(null);
   const storageCopy = useMutation({
@@ -66,7 +65,6 @@ function LegacyIntegration({ k }: { k: IntegrationKey }) {
       {k === 'smtp' && <><EmailTab smtp={d.smtp} test={smtpTest} defaultRecipient={me.user.email} /><Card title="Mensagens enviadas" flush><MailOutbox /></Card></>}
       {k === 'storage' && <StorageTab storage={d.storage} test={storageTest} copying={storageCopy.isPending} onCopy={() => storageCopy.mutate()} />}
       {k === 'google' && <GoogleTab google={d.google} test={googleTest} />}
-      {k === 'sms' && <SmsTab sms={d.sms} test={smsTest} defaultPhone={me.user.phone ?? ''} />}
       {k === 'odsign' && <OdsignTab odsign={d.odsign} test={odsignTest} />}
     </div>
   );
@@ -98,10 +96,10 @@ export default function IntegrationDetailPage() {
         alert={item.lastTest && !item.lastTest.ok ? item.lastTest.error ?? 'O último teste não passou.' : item.state === 'error' ? item.detail ?? undefined : undefined}
         actions={<>
           {item.toggle && perms.canWrite && <Switch checked={item.toggle.enabled} disabled={toggle.isPending} label="Ativa no painel" onChange={(enabled) => toggle.mutate({ key: k, enabled })} />}
-          {item.testable && !['asaas', 'smtp', 'storage', 'google', 'sms', 'odsign', 'openai'].includes(k) && <Button variant="outline" loading={test.isPending} onClick={() => test.mutate(k)}>Testar conexão</Button>}
+          {item.testable && !['asaas', 'smtp', 'storage', 'google', 'odsign', 'openai'].includes(k) && <Button variant="outline" loading={test.isPending} onClick={() => test.mutate(k)}>Testar conexão</Button>}
         </>}
       />
-      {['asaas', 'office-charges', 'smtp', 'storage', 'google', 'sms', 'odsign'].includes(k) && <LegacyIntegration k={k} />}
+      {['asaas', 'office-charges', 'smtp', 'storage', 'google', 'odsign'].includes(k) && <LegacyIntegration k={k} />}
       {k === 'anthropic' && <AnthropicPanel />}
       {k === 'openai' && <OpenAiPanel />}
       {k === 'github' && <GitHubPanel />}

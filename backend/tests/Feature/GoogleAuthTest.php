@@ -7,7 +7,6 @@ use App\Core\Services\RateLimitService;
 use App\Core\Services\SettingsService;
 use App\Core\Support\Crypto;
 use App\Models\Membership;
-use App\Models\PendingSignup;
 use App\Models\Session;
 use App\Models\TenantAttribution;
 use App\Models\User;
@@ -24,7 +23,6 @@ use Tests\TestCase;
 class GoogleAuthTest extends TestCase
 {
     use AcessoFixtures;
-    use SmsMaisFixtures;
 
     private const CLIENT_ID = 'orvya-teste.apps.googleusercontent.com';
 
@@ -520,37 +518,6 @@ class GoogleAuthTest extends TestCase
 
         $a2 = AcessoAgent::guest($this);
         $this->assertSame("http://localhost:5173/invite/$token?erroGoogle=convite-invalido", $this->iniciar($a2, "purpose=INVITE&invite=$token"));
-    }
-
-    /** Com o SMS+ ligado, o cadastro com Google também confirma o celular por SMS antes de criar o escritório. */
-    public function test_cadastro_com_google_e_sms_ligado_confirma_o_celular_antes_do_escritorio(): void
-    {
-        // Antes do Google: o stub do SMS+ precisa responder primeiro (o do Google devolve 404 para o resto).
-        $this->isolarSms();
-        try {
-            $this->ligarSms();
-            $email = 'sms-google-'.self::uid().'@gmail.com';
-            $sub = 'g-'.self::uid();
-            $this->simularGoogle($this->baseClaims($sub, $email));
-            $agent = AcessoAgent::guest($this);
-            $this->concluir($agent, $this->iniciar($agent, 'purpose=SIGNUP'));
-            $phone = self::celular();
-            $r = $agent->post('/auth/google/signup', ['officeName' => 'Escritório '.self::uid(), 'name' => 'Pessoa Google', 'phone' => $phone, 'attribution' => ['sources' => ['GOOGLE'], 'other' => '']]);
-            $r->assertStatus(201)->assertJsonPath('channel', 'SMS')->assertJsonPath('phone', $phone)->assertJsonPath('email', $email);
-            $this->assertNull(User::admin()->where('email', $email)->first());
-            $this->assertSame('55'.$phone, $this->ultimoSms()['to']);
-            // O e-mail vem do Google e não pode ser trocado no reenvio.
-            PendingSignup::admin()->where('tokenHash', Crypto::sha256($r->json('token')))->update(['sentAt' => Carbon::now()->subSeconds(61)]);
-            $agent->post('/auth/signup/resend', ['token' => $r->json('token'), 'email' => 'outro-'.self::uid().'@gmail.com'])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'email');
-            $agent->post('/auth/signup/verify', ['token' => $r->json('token'), 'code' => $this->codigoSms()])->assertOk()->assertJsonPath('redirectTo', '/app/workspace');
-            $user = User::admin()->where('email', $email)->firstOrFail();
-            $this->assertSame([$sub, $phone], [$user->googleSub, $user->phone]);
-            $this->assertNotNull($user->phoneVerifiedAt);
-            $this->assertNotNull($user->emailVerifiedAt);
-            $agent->get('/auth/me')->assertOk()->assertJsonPath('phoneVerificationRequired', false);
-        } finally {
-            $this->encerrarSms();
-        }
     }
 
     public function test_convite_de_outro_escritorio_nao_permite_definir_senha_da_conta_google(): void

@@ -54,7 +54,7 @@ it('protege as ações de conta com o contexto da aba sem bloquear a leitura de 
   vi.stubGlobal('fetch', fetch);
   try {
     await api.get('/auth/sessions');
-    await api.post('/auth/phone/code', {});
+    await api.put('/auth/phone', {});
     await api.post('/auth/logout');
     for (const [, options] of fetch.mock.calls) expect(options.headers.get('X-Orvya-Context')).toBe(sessionContext.identity());
     sessionContext.block('changed');

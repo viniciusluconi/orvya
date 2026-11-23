@@ -7,7 +7,6 @@ use App\Core\Context\MemberCtx;
 use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
 use App\Core\Http\Attributes\AllowImpersonationWrite;
-use App\Core\Http\Attributes\AllowPendingPhone;
 use App\Core\Http\Attributes\AllowReadOnly;
 use App\Core\Http\Attributes\AnySession;
 use App\Core\Http\Attributes\DuringInstall;
@@ -22,7 +21,6 @@ use App\Core\Http\RouteMeta;
 use App\Core\Services\InstallationStateService;
 use App\Core\Services\SessionService;
 use App\Core\Services\SettingsService;
-use App\Core\Services\SmsMaisService;
 use App\Core\Shared\Permissions;
 use App\Core\Support\Crypto;
 use App\Core\Support\Network;
@@ -32,7 +30,6 @@ use App\Models\Session;
 use App\Models\TeamMember;
 use App\Models\Tenant;
 use App\Modules\Auth\AuthController;
-use App\Modules\Auth\PhoneVerificationService;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -40,7 +37,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
 /**
- * Guard global: instalação pendente, CSRF, sessão, celular confirmado (SMS+), escritório ativo e vínculo,
+ * Guard global: instalação pendente, CSRF, sessão, escritório ativo e vínculo,
  * modo somente leitura e permissões de escritório e de plataforma. Rota sem atributo exige sessão e escritório.
  */
 class AuthGuard
@@ -51,7 +48,6 @@ class AuthGuard
         private SessionService $sessions,
         private InstallationStateService $install,
         private SettingsService $settings,
-        private SmsMaisService $sms,
     ) {}
 
     public function handle(Request $request, Closure $next): Response
@@ -120,11 +116,6 @@ class AuthGuard
         $ctx->sessionId = $session->id;
         $ctx->impersonatedBy = $session->impersonatedBy ?: null;
         $ctx->impersonationMode = $session->impersonationMode ?: null;
-
-        // Com o SMS+ ligado, o aplicativo só abre depois de o celular ser confirmado por SMS (PhoneVerificationService).
-        if (! $meta->has(AllowPendingPhone::class) && PhoneVerificationService::pending($session, $this->sms)) {
-            throw new AppError(403, 'PHONE_VERIFICATION_REQUIRED', 'Confirme seu celular para continuar.');
-        }
 
         $platform = $meta->get(RequirePlatform::class)?->permission;
         if ($platform) {

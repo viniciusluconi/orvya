@@ -15,7 +15,6 @@ use App\Core\Services\MailTemplates;
 use App\Core\Services\RateLimitService;
 use App\Core\Services\SessionService;
 use App\Core\Services\SettingsService;
-use App\Core\Services\SmsMaisService;
 use App\Core\Shared\Origin;
 use App\Core\Shared\Password;
 use App\Core\Shared\Permissions;
@@ -27,11 +26,9 @@ use App\Core\Support\Phone;
 use App\Core\Support\PreferenceView;
 use App\Models\FeatureFlag;
 use App\Models\InstallationState;
-use App\Models\LoginChallenge;
 use App\Models\Membership;
 use App\Models\PasswordResetToken;
 use App\Models\PendingSignup;
-use App\Models\PhoneVerification;
 use App\Models\Plan;
 use App\Models\Session;
 use App\Models\Tenant;
@@ -82,18 +79,16 @@ class AuthService
 
     private const SIGNUP_EXISTS = 'Este e-mail já possui cadastro. Entre com sua senha.';
 
-    /** Com a confirmação por SMS o e-mail não é comprovado: o pré-registro de convite só é assumido pelo convite. */
-    private const SIGNUP_INVITED = 'Este e-mail tem um convite pendente. Use o link do convite recebido por e-mail para criar seu acesso.';
-
     private const PHONE_REQUIRED = 'Informe seu celular.';
 
     /** Recusa única do código da recuperação: inexistente, usado, vencido, bloqueado ou errado respondem igual. */
     private const RESET_CODE_INVALID = 'Código inválido ou expirado. Confira os seis dígitos ou solicite um novo código.';
 
-    /** Código da recuperação pela tela: o e-mail também leva o link (1 hora); o SMS vale 15 minutos. */
+    /** Código da recuperação pela tela: o e-mail também leva o link e os dois valem 1 hora. */
     private const RESET_EMAIL_TTL_MS = 3600000;
 
-    private const RESET_SMS_TTL_MS = 15 * 60000;
+    /** Tentativas por código (cadastro e recuperação de senha). */
+    private const MAX_CODE_ATTEMPTS = 5;
 
     private const DEFAULT_APP_VERSION = '1.0.2';
 
@@ -114,8 +109,6 @@ class AuthService
         private PlanLimitsService $limits,
         private TenantsService $tenants,
         private TenantProvisioningService $provisioning,
-        private SmsMaisService $sms,
-        private PhoneVerificationService $phones,
     ) {}
 
     public static function hashPassword(string $password): string
@@ -361,106 +354,6 @@ class AuthService
         return ['tenantId' => $tenantId, 'kind' => $kind, 'session' => $session];
     }
 
-    private function loginCredentialHash(User $user): string
-    {
-        // O celular entra no hash: código enviado ao número anterior deixa de valer quando o celular muda.
-        return $this->verificationHash('login-credential', json_encode([$user->id, $user->email, $user->passwordHash, $user->passwordChangedAt?->copy()->utc()->format('Y-m-d\TH:i:s.v\Z'), $user->googleSub, $user->phone], Controller::JSON_FLAGS));
-    }
-
-    /**
-     * Código de acesso por SMS (SMS+) para o celular confirmado da conta; o link por e-mail deixou de ser enviado. Devolve
-     * os prazos do desafio no mesmo formato para conta inexistente, desativada ou sem celular confirmado. Com o SMS+
-     * desligado não há código: o acesso é pela senha (ou pelo Google).
-     */
-    public function requestLoginCode(Request $req, string $email): array
-    {
-        if (! $this->sms->enabled()) {
-            throw Errors::rule('LOGIN_CODE_UNAVAILABLE', 'O acesso por código está indisponível. Entre com sua senha.');
-        }
-        $emailHash = Crypto::sha256($email);
-        $this->rate->hit('login-code:send:ip:'.$req->ip(), 10, 300);
-        $this->rate->hit("login-code:send:email:$emailHash", 5, 3600);
-        $this->rate->hit("login-code:cooldown:$emailHash", 1, 60);
-        $token = Crypto::token();
-        $tokenHash = Crypto::sha256($token);
-        $code = self::randomCode();
-        $expiresAt = Carbon::now()->addMilliseconds(10 * 60000);
-        // Limpeza fora da transação de identidade para preservar a ordem User → LoginChallenge.
-        LoginChallenge::admin()->where('expiresAt', '<', Carbon::now())->delete();
-        ['challenge' => $challenge, 'user' => $user] = Db::adminTx(function () use ($email, $tokenHash, $code, $expiresAt) {
-            Db::admin()->statement('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ['login-code:'.$email]);
-            $candidate = User::admin()->where('email', $email)->first();
-            $current = $candidate ? $this->lockIdentity($candidate->id) : null;
-            // Pré-registros por convite ainda precisam do fluxo de aceite/cadastro; o código só vai para celular confirmado.
-            $user = $current?->isActive && ! str_starts_with($current->passwordHash, '!invite:') && $current->phone && $current->phoneVerifiedAt ? $current : null;
-            LoginChallenge::admin()->where('email', $email)->delete();
-            $challenge = LoginChallenge::admin()->create([
-                'tokenHash' => $tokenHash, 'email' => $email, 'userId' => $user?->id, 'credentialHash' => $user ? $this->loginCredentialHash($user) : null,
-                'codeHash' => $this->verificationHash($tokenHash, $code), 'linkHash' => null, 'expiresAt' => $expiresAt,
-            ]);
-
-            return ['challenge' => $challenge, 'user' => $user];
-        });
-        if ($user) {
-            // Fora da transação. Falha do SMS+ não aparece na resposta (não revela a conta nem o celular); fica no log.
-            $this->phones->deliver((string) $user->phone, PhoneVerificationService::message('LOGIN', $code), 'LOGIN', $user->id);
-        }
-
-        // Mesmo formato e prazos para contas inexistentes, desativadas ou sem celular confirmado.
-        return ['token' => $token, 'email' => $email, 'channel' => 'SMS', 'expiresAt' => $expiresAt, 'resendAt' => $challenge->createdAt->copy()->addMilliseconds(60000)];
-    }
-
-    public function verifyLoginCode(Request $req, string $token, string $code, bool $remember, bool $link = false): array
-    {
-        $tokenHash = Crypto::sha256($token);
-        $this->rate->hit('login-code:verify:ip:'.$req->ip(), 40, 600);
-        $this->rate->hit("login-code:verify:$tokenHash", 10, 600);
-        $pending = LoginChallenge::admin()->where('tokenHash', $tokenHash)->first();
-        $invalid = static fn () => new AppError(422, 'LOGIN_CODE_INVALID', $link ? 'Link inválido ou expirado. Solicite um novo link de acesso.' : 'Código inválido ou expirado. Confira os seis dígitos ou solicite um novo código.');
-        if (! $pending?->userId) {
-            throw $invalid();
-        }
-        $writeCookie = static function (): void {};
-        $result = Db::adminTx(function () use ($req, $pending, $tokenHash, $code, $remember, $link, &$writeCookie) {
-            Db::admin()->select('SELECT id FROM "User" WHERE id = ? FOR UPDATE', [$pending->userId]);
-            $user = User::admin()->find($pending->userId);
-            Db::admin()->select('SELECT id FROM "LoginChallenge" WHERE "tokenHash" = ? FOR UPDATE', [$tokenHash]);
-            $challenge = LoginChallenge::admin()->where('tokenHash', $tokenHash)->first();
-            if (! $challenge || ! $user?->isActive || $challenge->userId !== $user->id || $challenge->expiresAt->getTimestampMs() <= Js::now() || $challenge->attempts >= 5
-                || ! Crypto::safeEqual($challenge->credentialHash ?? '', $this->loginCredentialHash($user))) {
-                return null;
-            }
-            if (! Crypto::safeEqual($link ? ($challenge->linkHash ?? '') : $challenge->codeHash, $this->verificationHash($link ? "$tokenHash:link" : $tokenHash, $code))) {
-                // Retorna sem lançar para que a tentativa seja confirmada no banco.
-                LoginChallenge::admin()->where('id', $challenge->id)->update(['attempts' => Database::raw('"attempts" + 1')]);
-
-                return null;
-            }
-            $opened = $this->openLoginSession($user, $req, $remember, $link ? 'EMAIL_LINK' : 'SMS_CODE', function (Closure $write) use (&$writeCookie) {
-                $writeCookie = $write;
-            });
-            LoginChallenge::admin()->where('id', $challenge->id)->delete();
-            // Só o link (enviado por e-mail antes do SMS) comprova o e-mail; o código por SMS comprova o celular.
-            if ($link) {
-                User::admin()->where('id', $user->id)->update(['emailVerifiedAt' => $user->emailVerifiedAt ?? Carbon::now()]);
-            }
-
-            return $opened;
-        });
-        if (! $result) {
-            throw $invalid();
-        }
-        $writeCookie();
-        $ctx = Ctx::get();
-        $ctx->userId = $pending->userId;
-        $ctx->tenantId = $result['tenantId'] ?: null;
-        $ctx->sessionId = $result['session']->id;
-        $this->clearLoginAttempts($req, $pending->email);
-        $this->audit->log(['action' => 'auth.login', 'entity' => 'User', 'entityId' => $pending->userId, 'after' => ['method' => $link ? 'EMAIL_LINK' : 'SMS_CODE']]);
-
-        return ['redirectTo' => $result['kind'] === 'PORTAL' ? '/portal' : ($result['tenantId'] ? '/app/workspace' : '/superadmin')];
-    }
-
     /**
      * Escritório da nova sessão: o último usado, se ainda estiver disponível. Escritório em modo somente leitura (teste
      * encerrado, suspenso ou cancelado) bloqueia quem não é administrador (AuthGuard, TENANT_BLOCKED) e a tela de
@@ -540,8 +433,7 @@ class AuthService
             $features['whatsappNotices'] = true;
         }
         $isPrimary = $install?->firstSuperAdminId === $user->id;
-        $pendingPhone = $session && PhoneVerificationService::pending($session, $this->sms);
-        $preferences = $user->preferences ? PreferenceView::forContext($user->preferences, $c->tenantId, ! $restricted && ! $pendingPhone) : null;
+        $preferences = $user->preferences ? PreferenceView::forContext($user->preferences, $c->tenantId, ! $restricted) : null;
 
         return [
             'sessionKind' => $session?->kind ?? 'APP',
@@ -553,11 +445,10 @@ class AuthService
                 'hasPhoto' => Js::truthy($user->photoKey),
                 'hasPassword' => self::hasOwnPassword($user),
                 'phone' => $user->phone,
+                // Confirmação por SMS anterior à remoção (11/2026), só informativa: o celular vale confirmado ou não.
                 'phoneVerifiedAt' => $user->phone ? $user->phoneVerifiedAt : null,
                 'google' => $user->googleSub ? ['email' => $user->googleEmail, 'linkedAt' => $user->googleLinkedAt] : null,
             ],
-            // SMS+ ligado e celular ainda não confirmado: a SPA abre a confirmação antes de qualquer tela (AuthGuard).
-            'phoneVerificationRequired' => $pendingPhone,
             'tenant' => $tenant,
             'membership' => $c->member,
             'memberships' => $memberships->map(static fn ($m) => ['tenantId' => $m->tenantId, 'tenantName' => $m->tenant->name, 'tenantStatus' => $m->tenant->status])->all(),
@@ -619,62 +510,51 @@ class AuthService
     }
 
     /**
-     * Recuperação pela tela: o titular escolhe receber o código por e-mail (que também traz o link) ou por SMS no
-     * celular confirmado. A resposta tem sempre o mesmo formato, exista a conta, o celular ou não.
+     * Recuperação pela tela: o código segue por e-mail, que também traz o link. A resposta tem sempre o mesmo
+     * formato, exista a conta ou não.
      *
-     * @return array{token: string, channel: string, expiresAt: Carbon, resendAt: Carbon}
+     * @return array{token: string, expiresAt: Carbon, resendAt: Carbon}
      */
-    public function forgotPassword(Request $req, string $email, string $channel = 'EMAIL'): array
+    public function forgotPassword(Request $req, string $email): array
     {
-        $channel = $channel === 'SMS' ? 'SMS' : 'EMAIL';
         $emailHash = Crypto::sha256(mb_strtolower($email, 'UTF-8'));
         $this->rate->hit('forgot:ip:'.$req->ip(), 5, 900);
         $this->rate->hit("forgot:email:$emailHash", 10, 3600);
         try {
-            $this->rate->hit("forgot:cooldown:$channel:$emailHash", 1, 60);
+            $this->rate->hit("forgot:cooldown:EMAIL:$emailHash", 1, 60);
         } catch (AppError $e) {
             throw $e->status === 429 ? new AppError(429, 'RESET_RESEND_WAIT', 'Aguarde um minuto entre os envios de código.') : $e;
         }
         $token = Crypto::token();
         $now = Carbon::now();
-        $this->sendPasswordReset($email, $channel, $token);
+        $this->sendPasswordReset($email, $token);
 
         return [
-            'token' => $token, 'channel' => $channel,
-            'expiresAt' => $now->copy()->addMilliseconds($channel === 'SMS' ? self::RESET_SMS_TTL_MS : self::RESET_EMAIL_TTL_MS),
+            'token' => $token,
+            'expiresAt' => $now->copy()->addMilliseconds(self::RESET_EMAIL_TTL_MS),
             'resendAt' => $now->copy()->addMilliseconds(60000),
         ];
     }
 
     /**
-     * Envia o link (e, com `requestToken`, o código) ao titular, sem revelar se a conta existe. Por SMS, só para o
-     * celular confirmado e com o SMS+ ligado; falhas do envio não aparecem na resposta. Quem chama aplica os limites.
+     * Envia por e-mail o link (e, com `requestToken`, o código) ao titular, sem revelar se a conta existe. Quem chama
+     * aplica os limites.
      */
-    public function sendPasswordReset(string $email, string $channel = 'EMAIL', ?string $requestToken = null): void
+    public function sendPasswordReset(string $email, ?string $requestToken = null): void
     {
         $user = User::admin()->where('email', mb_strtolower($email, 'UTF-8'))->first();
         if (! $user || ! $user->isActive) {
-            return;
-        }
-        $sms = $channel === 'SMS';
-        if ($sms && (! $user->phone || ! $user->phoneVerifiedAt || ! $this->sms->enabled() || ! $requestToken)) {
             return;
         }
         $token = Crypto::token(32);
         $code = $requestToken ? self::randomCode() : null;
         $requestHash = $requestToken ? Crypto::sha256($requestToken) : null;
         $issued = PasswordResetIssue::forIdentity($user, [
-            'tokenHash' => Crypto::sha256($token), 'channel' => $sms ? 'SMS' : 'EMAIL',
+            'tokenHash' => Crypto::sha256($token), 'channel' => 'EMAIL',
             'requestTokenHash' => $requestHash, 'codeHash' => $code ? $this->verificationHash("reset:$requestHash", $code) : null,
-            'expiresAt' => Carbon::now()->addMilliseconds($sms ? self::RESET_SMS_TTL_MS : self::RESET_EMAIL_TTL_MS),
+            'expiresAt' => Carbon::now()->addMilliseconds(self::RESET_EMAIL_TTL_MS),
         ]);
         if (! $issued) {
-            return;
-        }
-        if ($sms) {
-            // O link do SMS nunca é enviado: a redefinição por SMS só acontece com o código, na tela de recuperação.
-            $this->phones->deliver($user->phone, PhoneVerificationService::message('PASSWORD_RESET', $code), 'PASSWORD_RESET', $user->id);
-
             return;
         }
         $url = config('orvya.app_url').'/reset-password/'.$token;
@@ -700,7 +580,7 @@ class AuthService
     /**
      * Recuperação pela tela: token do pedido + código de seis dígitos (cinco tentativas por pedido).
      *
-     * Conta inexistente, desativada ou sem celular confirmado não gera pedido (`sendPasswordReset`): toda recusa sai
+     * Conta inexistente ou desativada não gera pedido (`sendPasswordReset`): toda recusa sai
      * com o mesmo código e a mesma mensagem, como no código de acesso, para que a conferência do código não revele
      * se o e-mail tem conta. O prazo de cada código a tela já conhece pela resposta de `forgot-password`.
      */
@@ -713,7 +593,7 @@ class AuthService
         $row = Db::adminTx(function () use ($requestHash, $code) {
             Db::admin()->select('SELECT "id" FROM "PasswordResetToken" WHERE "requestTokenHash" = ? FOR UPDATE', [$requestHash]);
             $row = PasswordResetToken::admin()->where('requestTokenHash', $requestHash)->first();
-            if (! $row || $row->usedAt || ! $row->codeHash || $row->expiresAt->getTimestampMs() <= Js::now() || $row->attempts >= PhoneVerificationService::MAX_ATTEMPTS) {
+            if (! $row || $row->usedAt || ! $row->codeHash || $row->expiresAt->getTimestampMs() <= Js::now() || $row->attempts >= self::MAX_CODE_ATTEMPTS) {
                 return null;
             }
             if (! Crypto::safeEqual($row->codeHash, $this->verificationHash("reset:$requestHash", $code))) {
@@ -756,15 +636,14 @@ class AuthService
             if (! $claimed) {
                 throw $invalid();
             }
-            // O link e o código do e-mail comprovam o endereço, como o login por código.
+            // O link e o código do e-mail comprovam o endereço.
             $verified = $row->channel === 'EMAIL' && ! $current->emailVerifiedAt ? ['emailVerifiedAt' => $now] : [];
             User::admin()->where('id', $user->id)->update(['passwordHash' => $passwordHash, 'passwordChangedAt' => $now, 'failedLoginCount' => 0, 'lockedUntil' => null] + $verified);
             PasswordResetToken::admin()->where('userId', $user->id)->whereNull('usedAt')->update(['usedAt' => $now]);
-            PhoneVerification::admin()->where('userId', $user->id)->whereNull('consumedAt')->update(['consumedAt' => $now]);
             Session::admin()->where('userId', $user->id)->whereNull('revokedAt')->update(['revokedAt' => $now]);
             $this->rotateIcalToken($user->id);
         });
-        // Quem comprovou o e-mail (ou o celular) não fica preso à trava do próprio IP.
+        // Quem comprovou o e-mail não fica preso à trava do próprio IP.
         $this->clearLoginAttempts($req, $user->email);
         Ctx::get()->userId = $user->id;
         $this->audit->log(['action' => 'auth.password.reset', 'entity' => 'User', 'entityId' => $user->id, 'tenantId' => null, 'after' => ['channel' => $row->channel]]);
@@ -898,10 +777,39 @@ class AuthService
             }
             Session::admin()->where('userId', $user->id)->whereNull('revokedAt')->whereNotIn('id', $keep)->update(['revokedAt' => $now]);
             PasswordResetToken::admin()->where('userId', $user->id)->whereNull('usedAt')->update(['usedAt' => $now]);
-            PhoneVerification::admin()->where('userId', $user->id)->whereNull('consumedAt')->update(['consumedAt' => $now]);
             $this->rotateIcalToken($user->id);
         });
         $this->audit->log(['action' => 'auth.password.change', 'entity' => 'User', 'entityId' => $user->id]);
+    }
+
+    /**
+     * Celular da conta em Meu perfil, sem confirmação por SMS (removida em 11/2026). Trocar o número apaga a confirmação
+     * antiga, que não vale para o número novo; os avisos pelo WhatsApp e o atendimento passam a usar o número novo.
+     *
+     * @return array{phone: string}
+     */
+    public function updatePhone(string $phone): array
+    {
+        $c = Ctx::get();
+        if ($c->impersonatedBy) {
+            throw Errors::forbidden('Encerre a impersonação antes de alterar o celular.');
+        }
+        $previous = Db::adminTx(function () use ($c, $phone) {
+            $current = $this->lockIdentity($c->userId);
+            if ($current->phone !== $phone) {
+                User::admin()->where('id', $current->id)->update(['phone' => $phone, 'phoneVerifiedAt' => null]);
+            }
+
+            return $current->phone;
+        });
+        if ($previous !== $phone) {
+            $this->audit->log([
+                'action' => 'auth.phone.changed', 'entity' => 'User', 'entityId' => $c->userId, 'tenantId' => null,
+                'before' => $previous ? ['phoneLast4' => Phone::last4($previous)] : null, 'after' => ['phoneLast4' => Phone::last4($phone)],
+            ]);
+        }
+
+        return ['phone' => $phone];
     }
 
     /** Confirmação de senha em rota autenticada: sessão roubada não vira oráculo de força bruta. */
@@ -943,13 +851,9 @@ class AuthService
         if (! Js::truthy($input['phone'] ?? null)) {
             throw Errors::field('phone', self::PHONE_REQUIRED);
         }
-        $channel = $this->sms->enabled() ? 'SMS' : 'EMAIL';
         $existing = User::admin()->where('email', $input['email'])->first();
         if ($existing && ! $this->isUnclaimedInvitee($existing)) {
             throw Errors::field('email', self::SIGNUP_EXISTS);
-        }
-        if ($existing && $channel === 'SMS') {
-            throw Errors::field('email', self::SIGNUP_INVITED);
         }
         $problem = Password::passwordProblem($input['password'], $input['email']);
         if ($problem) {
@@ -974,13 +878,13 @@ class AuthService
             // Origem que chegou pela URL ao cadastro (UTM, clique, códigos, entrada e referência), saneada.
             'origin' => Origin::sanitize(is_array($input['origin'] ?? null) ? $input['origin'] : null),
             'channel' => 'EMAIL',
-        ], $channel);
+        ]);
     }
 
     /**
      * Usuário pré-registrado por convite de terceiro: nunca definiu senha nem Google, não tem papel de
      * plataforma nem vínculo ativo. Quem comprovar o e-mail no cadastro (código por e-mail ou Google) assume a
-     * identidade; os convites seguem pendentes. Com a confirmação por SMS o e-mail não é comprovado (SIGNUP_INVITED).
+     * identidade; os convites seguem pendentes.
      */
     public function isUnclaimedInvitee(User $user): bool
     {
@@ -1025,66 +929,54 @@ class AuthService
     }
 
     /**
-     * Nenhuma identidade ou sessão é criada antes da confirmação do código. Com o SMS+ ligado o código sai por SMS
-     * para o celular informado (`channel` SMS) e é a única confirmação do cadastro; desligado, segue por e-mail.
+     * Nenhuma identidade ou sessão é criada antes da confirmação do código, que sai por e-mail. O celular informado no
+     * cadastro é obrigatório, mas não é confirmado (a confirmação por SMS foi removida em 11/2026).
      *
      * @param  array{officeName: string, user: array<string, mixed>}  $input
-     * @return array{token: string, email: string, phone: ?string, channel: string, expiresAt: Carbon, resendAt: Carbon}
+     * @return array{token: string, email: string, phone: ?string, expiresAt: Carbon, resendAt: Carbon}
      */
-    public function beginOfficeSignup(array $input, string $channel = 'EMAIL'): array
+    public function beginOfficeSignup(array $input): array
     {
         $token = Crypto::token();
         $tokenHash = Crypto::sha256($token);
         $code = self::randomCode();
         $expiresAt = Carbon::now()->addMilliseconds(15 * 60000);
-        ['pending' => $pending, 'out' => $out] = Db::adminTx(function () use ($input, $tokenHash, $code, $expiresAt, $channel) {
+        ['pending' => $pending, 'out' => $out] = Db::adminTx(function () use ($input, $tokenHash, $code, $expiresAt) {
             // Remove cadastros abandonados há mais de um dia.
             PendingSignup::admin()->where('createdAt', '<', Carbon::now()->subMilliseconds(86400000))->delete();
             $pending = PendingSignup::admin()->create([
                 'tokenHash' => $tokenHash, 'email' => $input['user']['email'], 'payloadEnc' => self::encodePayload($input),
-                'codeHash' => $this->verificationHash($tokenHash, $code), 'expiresAt' => $expiresAt, 'channel' => $channel,
+                'codeHash' => $this->verificationHash($tokenHash, $code), 'expiresAt' => $expiresAt, 'channel' => 'EMAIL',
             ]);
-            $out = $channel === 'EMAIL' ? $this->mail->persist($this->verificationMail($pending->email, $code)) : null;
 
-            return ['pending' => $pending, 'out' => $out];
+            return ['pending' => $pending, 'out' => $this->mail->persist($this->verificationMail($pending->email, $code))];
         });
-        if ($out) {
-            $this->mail->enqueuePersisted($out);
-        }
-        $phone = $input['user']['phone'] ?? null;
-        if ($channel === 'SMS') {
-            // Fora da transação: o SMS+ responde na hora (número recusado, sem saldo) e o cadastro pode ser corrigido.
-            $sent = $this->phones->deliver((string) $phone, PhoneVerificationService::message('SIGNUP', $code), 'SIGNUP', null);
-            if (! $sent['ok']) {
-                PendingSignup::admin()->where('id', $pending->id)->delete();
-                throw PhoneVerificationService::deliveryError($sent);
-            }
-        }
+        $this->mail->enqueuePersisted($out);
 
-        return $this->signupChallenge($token, $pending, $phone);
+        return $this->signupChallenge($token, $pending, $input['user']['phone'] ?? null);
     }
 
-    /** @return array{token: string, email: string, phone: ?string, channel: string, expiresAt: Carbon, resendAt: Carbon} */
+    /** @return array{token: string, email: string, phone: ?string, expiresAt: Carbon, resendAt: Carbon} */
     private function signupChallenge(string $token, PendingSignup $pending, ?string $phone): array
     {
         return [
-            'token' => $token, 'email' => $pending->email, 'phone' => $phone, 'channel' => $pending->channel,
+            'token' => $token, 'email' => $pending->email, 'phone' => $phone,
             'expiresAt' => $pending->expiresAt, 'resendAt' => $pending->sentAt->copy()->addMilliseconds(60000),
         ];
     }
 
     /**
-     * Novo código, com o e-mail ou o celular corrigido. O canal acompanha o SMS+ (ligado ou não) no momento do reenvio.
+     * Novo código por e-mail, com o e-mail ou o celular corrigido. Um pré-cadastro antigo com o código enviado por SMS
+     * passa a receber o código no e-mail.
      *
-     * @return array{token: string, email: string, phone: ?string, channel: string, expiresAt: Carbon, resendAt: Carbon}
+     * @return array{token: string, email: string, phone: ?string, expiresAt: Carbon, resendAt: Carbon}
      */
     public function resendSignup(Request $req, string $token, ?string $email = null, ?string $phone = null): array
     {
         $tokenHash = Crypto::sha256($token);
         $this->rate->hit('signup:resend:ip:'.$req->ip(), 20, 3600);
         $this->rate->hit("signup:resend:$tokenHash", 10, 3600);
-        $channel = $this->sms->enabled() ? 'SMS' : 'EMAIL';
-        ['pending' => $pending, 'out' => $out, 'code' => $code, 'input' => $input, 'sentAt' => $previousSentAt] = Db::adminTx(function () use ($tokenHash, $email, $phone, $channel) {
+        ['pending' => $pending, 'out' => $out, 'input' => $input] = Db::adminTx(function () use ($tokenHash, $email, $phone) {
             Db::admin()->select('SELECT id FROM "PendingSignup" WHERE "tokenHash" = ? FOR UPDATE', [$tokenHash]);
             $current = PendingSignup::admin()->where('tokenHash', $tokenHash)->first();
             if ($current?->completedTenantId) {
@@ -1106,37 +998,19 @@ class AuthService
             if ($existing && ! $this->isUnclaimedInvitee($existing)) {
                 throw Errors::field('email', self::SIGNUP_EXISTS);
             }
-            if ($existing && $channel === 'SMS' && ! $google) {
-                throw Errors::field('email', self::SIGNUP_INVITED);
-            }
             $input['user']['email'] = $target;
             if ($phone !== null) {
                 $input['user']['phone'] = $phone;
             }
-            if ($channel === 'SMS' && ! Js::truthy($input['user']['phone'] ?? null)) {
-                throw Errors::field('phone', self::PHONE_REQUIRED);
-            }
             $code = self::randomCode();
-            $previousSentAt = $current->sentAt->copy();
             $current->update([
                 'email' => $target, 'payloadEnc' => self::encodePayload($input), 'codeHash' => $this->verificationHash($tokenHash, $code),
-                'attempts' => 0, 'sentAt' => Carbon::now(), 'expiresAt' => Carbon::now()->addMilliseconds(15 * 60000), 'channel' => $channel,
+                'attempts' => 0, 'sentAt' => Carbon::now(), 'expiresAt' => Carbon::now()->addMilliseconds(15 * 60000), 'channel' => 'EMAIL',
             ]);
-            $out = $channel === 'EMAIL' ? $this->mail->persist($this->verificationMail($target, $code)) : null;
 
-            return ['pending' => $current, 'out' => $out, 'code' => $code, 'input' => $input, 'sentAt' => $previousSentAt];
+            return ['pending' => $current, 'out' => $this->mail->persist($this->verificationMail($target, $code)), 'input' => $input];
         });
-        if ($out) {
-            $this->mail->enqueuePersisted($out);
-        }
-        if ($channel === 'SMS') {
-            $sent = $this->phones->deliver((string) $input['user']['phone'], PhoneVerificationService::message('SIGNUP', $code), 'SIGNUP', null);
-            if (! $sent['ok']) {
-                // Sem SMS, o pedido não conta para o intervalo entre envios.
-                PendingSignup::admin()->where('id', $pending->id)->update(['sentAt' => $previousSentAt]);
-                throw PhoneVerificationService::deliveryError($sent);
-            }
-        }
+        $this->mail->enqueuePersisted($out);
 
         return $this->signupChallenge($token, $pending, $input['user']['phone'] ?? null);
     }
@@ -1151,10 +1025,11 @@ class AuthService
         $result = Db::adminTx(function () use ($req, $tokenHash, $code, &$writeCookie) {
             Db::admin()->select('SELECT id FROM "PendingSignup" WHERE "tokenHash" = ? FOR UPDATE', [$tokenHash]);
             $pending = PendingSignup::admin()->where('tokenHash', $tokenHash)->first();
-            if (! $pending || $pending->expiresAt->getTimestampMs() <= Js::now()) {
+            // O código de um pré-cadastro antigo enviado por SMS não comprova o e-mail: a pessoa pede um novo, por e-mail.
+            if (! $pending || $pending->expiresAt->getTimestampMs() <= Js::now() || $pending->channel !== 'EMAIL') {
                 return ['error' => 'SIGNUP_CODE_EXPIRED'];
             }
-            if ($pending->attempts >= 5) {
+            if ($pending->attempts >= self::MAX_CODE_ATTEMPTS) {
                 return ['error' => 'SIGNUP_CODE_LOCKED'];
             }
             if (! Crypto::safeEqual($pending->codeHash, $this->verificationHash($tokenHash, $code))) {
@@ -1185,11 +1060,8 @@ class AuthService
             $existing = User::admin()->where('email', $pending->email)->first(['id']);
             $claimed = $existing ? $this->lockIdentity($existing->id) : null;
             $input = self::decodePayload($pending->payloadEnc);
-            $sms = $pending->channel === 'SMS';
-            // Por SMS o código comprova o celular; o e-mail só fica comprovado pelo código do e-mail ou pelo Google.
-            $emailProven = ! $sms || ! empty($input['user']['googleSub']);
-            if ($claimed && (! $this->isUnclaimedInvitee($claimed) || ! $emailProven)) {
-                throw Errors::field('email', $this->isUnclaimedInvitee($claimed) ? self::SIGNUP_INVITED : self::SIGNUP_EXISTS);
+            if ($claimed && ! $this->isUnclaimedInvitee($claimed)) {
+                throw Errors::field('email', self::SIGNUP_EXISTS);
             }
             if (! empty($input['user']['googleSub'])) {
                 Db::admin()->statement('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ['signup-google:'.$input['user']['googleSub']]);
@@ -1197,12 +1069,8 @@ class AuthService
                     throw Errors::conflict('GOOGLE_ACCOUNT_EXISTS', 'Esta conta Google já possui cadastro no Orvya. Entre com o Google.');
                 }
             }
-            if ($emailProven) {
-                $input['user']['emailVerifiedAt'] = Carbon::now();
-            }
-            if ($sms) {
-                $input['user']['phoneVerifiedAt'] = Carbon::now();
-            }
+            // O código do e-mail comprova o endereço.
+            $input['user']['emailVerifiedAt'] = Carbon::now();
             ['user' => $user, 'tenant' => $tenant, 'trial' => $trial] = $this->provisionOffice($input, $claimed?->id);
             $session = $this->sessions->create($req, ['userId' => $user->id, 'tenantId' => $tenant->id], function (Closure $write) use (&$writeCookie) {
                 $writeCookie = $write;
@@ -1213,19 +1081,28 @@ class AuthService
 
             return [
                 'userId' => $user->id, 'tenantId' => $tenant->id, 'sessionId' => $session->id, 'redirectTo' => '/app/workspace',
-                'emailVerified' => $emailProven, 'phoneVerified' => $sms, 'google' => ! empty($input['user']['googleSub']),
+                'google' => ! empty($input['user']['googleSub']),
             ];
         });
         if (isset($result['error'])) {
-            throw PhoneVerificationService::codeError($result['error']);
+            throw self::codeError($result['error']);
         }
         $writeCookie();
         $this->applyToCtx($result);
         if (empty($result['repeated'])) {
-            $this->audit->log(['action' => 'tenant.signup', 'entity' => 'Tenant', 'entityId' => $result['tenantId'], 'after' => ['emailVerified' => $result['emailVerified'], 'phoneVerified' => $result['phoneVerified']] + ($result['google'] ? ['provider' => 'GOOGLE'] : [])]);
+            $this->audit->log(['action' => 'tenant.signup', 'entity' => 'Tenant', 'entityId' => $result['tenantId'], 'after' => ['emailVerified' => true] + ($result['google'] ? ['provider' => 'GOOGLE'] : [])]);
         }
 
         return ['redirectTo' => $result['redirectTo']];
+    }
+
+    private static function codeError(string $error): AppError
+    {
+        return new AppError(422, $error, match ($error) {
+            'SIGNUP_CODE_INVALID' => 'Código incorreto. Confira os seis dígitos.',
+            'SIGNUP_CODE_LOCKED' => 'Limite de tentativas atingido. Solicite um novo código.',
+            default => 'O código expirou. Solicite um novo código.',
+        });
     }
 
     /** @param array{userId: string, tenantId: string, sessionId: ?string} $result */

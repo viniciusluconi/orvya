@@ -5,8 +5,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import { ArrowRight, LogIn } from '@orvya/ui/icons';
-import { email as emailSchema, googleSignupDetailsSchema, hasOrigin, mobilePhoneSchema, signupDetailsSchema } from '@orvya/shared';
-import { Banner, Button, CodeInput, Field, MaskedInput, masks, PageTitle, PasswordInput, PageLoading, TextInput } from '@orvya/ui';
+import { email as emailSchema, googleSignupDetailsSchema, hasOrigin, signupDetailsSchema } from '@orvya/shared';
+import { Banner, Button, CodeInput, Field, MaskedInput, PageTitle, PasswordInput, PageLoading, TextInput } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useRefreshMe } from '@/lib/auth';
@@ -23,7 +23,7 @@ import { EMPTY_HOW_HEARD, HowHeardField, howHeardAttribution, type HowHeardValue
 import { captureOrigin, currentOrigin } from '@/lib/origin';
 import { rememberWelcomeOab, withWelcomeOab } from './welcomeOab';
 
-/** Celular da própria pessoa (cadastro e correção): teclado de telefone, preenchimento automático e o exemplo com DDD. */
+/** Celular da própria pessoa: teclado de telefone, preenchimento automático e o exemplo com DDD. */
 const ownPhone = { type: 'tel', autoComplete: 'tel-national', placeholder: '(45) 99999-9999' } as const;
 
 /** Nome e celular já digitados: voltam preenchidos quando a pessoa retorna à etapa de dados. */
@@ -35,9 +35,9 @@ const existingAccount = (message: string) => message.startsWith('Este e-mail já
 const signInAside = <>Já tem uma conta? <Link to="/login">Entrar</Link></>;
 
 /**
- * Cadastro público em três etapas: e-mail, dados e confirmação por código. O escritório só é criado depois do código certo (SMS com o SMS+ ligado;
- * senão, e-mail). O e-mail de uma conta existente leva ao "Bem-vindo(a) de volta!", com o login e a recuperação de senha.
- * Pelo Google, o e-mail já vem confirmado e o cadastro começa na etapa de dados.
+ * Cadastro público em três etapas: e-mail, dados (com o celular obrigatório) e o código enviado por e-mail. O escritório só
+ * é criado depois do código certo. O e-mail de uma conta existente leva ao "Bem-vindo(a) de volta!", com o login e a
+ * recuperação de senha. Pelo Google, o e-mail já vem confirmado: o cadastro começa na etapa de dados e termina nela.
  */
 export function SignupPage() {
   // Origem do acesso (UTM, clique de anúncio, convênio): lida da URL na chegada e enviada no cadastro.
@@ -53,7 +53,6 @@ export function SignupPage() {
   const [emailError, setEmailError] = useState('');
   const [details, setDetails] = useState<Details>({ name: '', phone: '' });
   const google = params.get('google') === '1';
-  const smsEnabled = !!pub.data?.smsVerificationEnabled;
   const onPending = (value: SignupChallenge | null) => { saveSignupChallenge(value); setPending(value); };
   /** "Usar um endereço de e-mail diferente": descarta o cadastro em andamento e volta à etapa do e-mail. */
   const restart = () => {
@@ -66,12 +65,11 @@ export function SignupPage() {
   if (pub.data?.signupEnabled === false) return <SignupClosed />;
   if (pending) return <CodeStep pending={pending} onPending={onPending} onRestart={restart} />;
   if (google) {
-    return <GoogleDetailsStep notice={params.get('aviso') === 'sem-conta'} smsEnabled={smsEnabled} offer={pub.data?.offer} onRestart={restart}
-      onPending={(value, name) => { setDetails({ name, phone: value.phone ?? '' }); onPending(value); }} />;
+    return <GoogleDetailsStep notice={params.get('aviso') === 'sem-conta'} offer={pub.data?.offer} onRestart={restart} />;
   }
   if (step === 'existing') return <ExistingAccountStep email={email} onRestart={restart} />;
   if (step === 'details') {
-    return <DetailsStep email={email} initial={details} smsEnabled={smsEnabled} offer={pub.data?.offer}
+    return <DetailsStep email={email} initial={details} offer={pub.data?.offer}
       onBack={(values) => { setDetails(values); setStep('email'); }}
       onPending={(value, values) => { setDetails(values); onPending(value); }}
       onEmailRejected={(message, values) => {
@@ -92,10 +90,8 @@ function signupOffer(settings: { isPending: boolean; data?: PublicSettings }) {
   return { title: 'Crie sua conta no Orvya', text: 'Consulte os planos disponíveis para começar a usar.' };
 }
 
-/** Celular obrigatório no cadastro: com o SMS+ ligado, recebe o código que confirma a conta. */
-function phoneHint(smsEnabled: boolean) {
-  return smsEnabled ? 'Com DDD. Enviaremos por SMS o código que confirma seu cadastro.' : 'Com DDD. Usado para confirmar seu acesso e recuperar a senha por SMS.';
-}
+/** Celular obrigatório no cadastro, sem confirmação. */
+const PHONE_HINT = 'Com DDD, como (45) 99999-9999.';
 
 /** 1/3: só o e-mail (ou o Google). A validação é local; a API confere o e-mail ao receber os dados da etapa 2. */
 function EmailStep({ initial, rejected, settings, onNext }: { initial: string; rejected: string; settings: { isPending: boolean; data?: PublicSettings }; onNext: (email: string) => void }) {
@@ -155,11 +151,10 @@ function OfferNote({ offer }: { offer?: PublicSettings['offer'] }) {
   return <p className={a.note}>{trialLine(offer) ?? 'Você escolhe o plano quando quiser, em Plano de uso'}.</p>;
 }
 
-/** 2/3: nome, celular e senha; "Próximo" cria o pré-cadastro e envia o código. */
-function DetailsStep({ email, initial, smsEnabled, offer, onBack, onPending, onEmailRejected }: {
+/** 2/3: nome, celular e senha; "Próximo" cria o pré-cadastro e envia o código por e-mail. */
+function DetailsStep({ email, initial, offer, onBack, onPending, onEmailRejected }: {
   email: string;
   initial: Details;
-  smsEnabled: boolean;
   offer?: PublicSettings['offer'];
   onBack: (values: Details) => void;
   onPending: (value: SignupChallenge, values: Details) => void;
@@ -202,7 +197,7 @@ function DetailsStep({ email, initial, smsEnabled, offer, onBack, onPending, onE
           <TextInput id="name" autoComplete="name" autoFocus disabled={formState.isSubmitting} {...register('name')} />
         </Field>
         <Controller control={control} name="phone" render={({ field, fieldState }) => (
-          <Field htmlFor="phone" label="Celular" required hint={phoneHint(smsEnabled)} error={fieldState.error?.message}>
+          <Field htmlFor="phone" label="Celular" required hint={PHONE_HINT} error={fieldState.error?.message}>
             <MaskedInput id="phone" mask="phone" {...ownPhone} ref={field.ref} name={field.name} onBlur={field.onBlur} value={field.value ?? ''} disabled={formState.isSubmitting} onChange={field.onChange} />
           </Field>
         )} />
@@ -222,14 +217,12 @@ function DetailsStep({ email, initial, smsEnabled, offer, onBack, onPending, onE
   );
 }
 
-/** 3/3: código de seis dígitos; corrigir o celular (ou o e-mail) reenvia o código no mesmo cadastro. */
+/** 3/3: código de seis dígitos enviado por e-mail; corrigir o e-mail reenvia o código no mesmo cadastro. */
 function CodeStep({ pending, onPending, onRestart }: { pending: SignupChallenge; onPending: (value: SignupChallenge | null) => void; onRestart: () => void }) {
   const navigate = useNavigate();
   const refresh = useRefreshMe();
-  const sms = pending.channel === 'SMS';
   const [code, setCode] = useState('');
   const [email, setEmail] = useState(pending.email);
-  const [phone, setPhone] = useState(pending.phone ?? '');
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
@@ -238,20 +231,16 @@ function CodeStep({ pending, onPending, onRestart }: { pending: SignupChallenge;
   const { wait, expired } = useCodeTimer(pending.resendAt, pending.expiresAt);
   const resend = async (correct = false) => {
     if (lock.current) return;
-    let correction: { email: string } | { phone: string } | null = null;
-    if (correct && sms) {
-      const parsed = mobilePhoneSchema.safeParse(phone);
-      if (!parsed.success) { setError(parsed.error.issues[0]?.message ?? 'Informe um celular válido.'); return; }
-      correction = { phone: parsed.data };
-    } else if (correct) {
+    let correction: { email: string } | null = null;
+    if (correct) {
       if (!emailSchema.safeParse(email).success) { setError('Informe um e-mail válido.'); return; }
       correction = { email };
     }
     lock.current = true; setBusy(true); setError(''); setNotice('');
     try {
       const value = await api.post<SignupChallenge>('/auth/signup/resend', { token: pending.token, ...(correction ?? {}) });
-      onPending(value); setEmail(value.email); setPhone(value.phone ?? ''); setEditing(false); setCode('');
-      setNotice(value.channel === 'SMS' ? 'Enviamos um novo código por SMS.' : 'Enviamos um novo código. Verifique também a caixa de spam.');
+      onPending(value); setEmail(value.email); setEditing(false); setCode('');
+      setNotice('Enviamos um novo código. Verifique também a caixa de spam.');
     } catch (e) { setError(errorMessage(e)); }
     finally { lock.current = false; setBusy(false); }
   };
@@ -269,20 +258,18 @@ function CodeStep({ pending, onPending, onRestart }: { pending: SignupChallenge;
     } catch (e) { setError(errorMessage(e)); }
     finally { lock.current = false; setBusy(false); }
   };
-  const destination = sms ? masks.phone(pending.phone ?? '') : pending.email;
   return (
     <PublicLayout accountLink={signInAside}>
       <StepCount current={3} total={3} />
       <div className="flex flex-col gap-2">
-        <PageTitle display id="signup-title">{sms ? 'Confirme seu celular' : 'Confirme seu e-mail'}</PageTitle>
-        <p className={a.lead}>Enviamos um código de 6 dígitos {sms ? 'por SMS ' : ''}para <strong className="break-words text-foreground tabular-nums">{destination}</strong>. Digite-o para liberar o acesso ao Orvya.{!sms && ' Confira também a caixa de spam.'}</p>
+        <PageTitle display id="signup-title">Confirme seu e-mail</PageTitle>
+        <p className={a.lead}>Enviamos um código de 6 dígitos para <strong className="break-words text-foreground">{pending.email}</strong>. Digite-o para liberar o acesso ao Orvya. Confira também a caixa de spam.</p>
       </div>
       <form noValidate className="flex flex-col gap-5" onSubmit={confirm}>
-        {editing ? (sms
-          ? <Field htmlFor="signup-phone" label="Celular correto" required><MaskedInput id="signup-phone" mask="phone" {...ownPhone} autoFocus value={phone} disabled={busy} onChange={setPhone} /></Field>
-          : <Field htmlFor="signup-email" label="E-mail correto" required>
+        {editing
+          ? <Field htmlFor="signup-email" label="E-mail correto" required>
             <TextInput id="signup-email" type="email" autoComplete="email" autoFocus value={email} disabled={busy} onChange={(event) => setEmail(event.target.value)} />
-          </Field>)
+          </Field>
           : <CodeInput id="signup-code" autoFocus hint={expired ? 'O código expirou. Solicite um novo abaixo.' : 'O código vale por 15 minutos.'} value={code} disabled={busy} onChange={(value) => { setCode(value); setError(''); }} />}
         {error && <p role="alert" className="m-0 text-sm text-destructive">{error}</p>}
         {notice && <p role="status" className="m-0 text-sm text-muted-foreground">{notice}</p>}
@@ -290,7 +277,7 @@ function CodeStep({ pending, onPending, onRestart }: { pending: SignupChallenge;
         {wait > 0 && <p className={a.note}>Novo envio disponível em {wait}s.</p>}
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <Button variant="link" className={a.textAction} disabled={busy || wait > 0} onClick={() => void resend()}>Reenviar código</Button>
-          <Button variant="link" className={a.textAction} disabled={busy} onClick={() => { setEditing(!editing); setError(''); }}>{editing ? 'Voltar ao código' : sms ? 'Alterar celular' : 'Corrigir e-mail'}</Button>
+          <Button variant="link" className={a.textAction} disabled={busy} onClick={() => { setEditing(!editing); setError(''); }}>{editing ? 'Voltar ao código' : 'Corrigir e-mail'}</Button>
         </div>
       </form>
       <div className="mt-auto">
@@ -300,12 +287,10 @@ function CodeStep({ pending, onPending, onRestart }: { pending: SignupChallenge;
   );
 }
 
-/** Identidade e e-mail confirmados pelo Google: o cadastro começa nos dados; com o SMS+ ligado, segue para o código. */
-function GoogleDetailsStep({ notice, smsEnabled, offer, onPending, onRestart }: {
+/** Identidade e e-mail confirmados pelo Google: o cadastro começa e termina nos dados, sem código. */
+function GoogleDetailsStep({ notice, offer, onRestart }: {
   notice: boolean;
-  smsEnabled: boolean;
   offer?: PublicSettings['offer'];
-  onPending: (value: SignupChallenge, name: string) => void;
   onRestart: () => void;
 }) {
   const info = useQuery({ queryKey: ['google', 'signup'], queryFn: ({ signal }: { signal: AbortSignal }) => api.get<{ email: string; name: string }>('/auth/google/signup', undefined, { signal }), retry: false });
@@ -331,7 +316,7 @@ function GoogleDetailsStep({ notice, smsEnabled, offer, onPending, onRestart }: 
   }
   return (
     <PublicLayout accountLink={signInAside}>
-      <StepCount current={2} total={smsEnabled ? 3 : 2} />
+      <StepCount current={2} total={2} />
       <div className="flex flex-col gap-2">
         <PageTitle display id="signup-title">Vamos começar!</PageTitle>
         <p className={a.lead}>{notice ? 'Crie seu escritório para continuar com esta conta Google.' : 'Confira seu nome e informe o celular para criar sua conta.'}</p>
@@ -346,8 +331,7 @@ function GoogleDetailsStep({ notice, smsEnabled, offer, onPending, onRestart }: 
             setHowHeardError('');
             // A origem guardada no servidor na ida ao Google vale mais; esta cobre o popup e o One Tap.
             const origin = currentOrigin();
-            const result = await api.post<{ redirectTo: string } | SignupChallenge>('/auth/google/signup', { ...values, attribution: howHeardAttribution(howHeard), ...(hasOrigin(origin) ? { origin } : {}) });
-            if ('token' in result) { onPending(result, values.name); return; }
+            const result = await api.post<{ redirectTo: string }>('/auth/google/signup', { ...values, attribution: howHeardAttribution(howHeard), ...(hasOrigin(origin) ? { origin } : {}) });
             await refresh(); navigate(withWelcomeOab(result.redirectTo), { replace: true });
           } catch (error) { applyApiErrors(error, setError, { error: setFailure }); }
         })(event).finally(() => { lock.current = false; });
@@ -356,13 +340,13 @@ function GoogleDetailsStep({ notice, smsEnabled, offer, onPending, onRestart }: 
           <TextInput id="name" autoComplete="name" disabled={formState.isSubmitting} {...register('name')} />
         </Field>
         <Controller control={control} name="phone" render={({ field, fieldState }) => (
-          <Field htmlFor="phone" label="Celular" required hint={phoneHint(smsEnabled)} error={fieldState.error?.message}>
+          <Field htmlFor="phone" label="Celular" required hint={PHONE_HINT} error={fieldState.error?.message}>
             <MaskedInput id="phone" mask="phone" {...ownPhone} ref={field.ref} name={field.name} onBlur={field.onBlur} value={field.value ?? ''} disabled={formState.isSubmitting} onChange={field.onChange} />
           </Field>
         )} />
         <HowHeardField value={howHeard} onChange={(value) => { setHowHeard(value); setHowHeardError(''); }} disabled={formState.isSubmitting} error={howHeardError} />
         {failure && <Banner tone="danger">{failure}</Banner>}
-        <Button type="submit" size="lg" block loading={formState.isSubmitting} iconRight={smsEnabled ? <ArrowRight /> : undefined}>{smsEnabled ? 'Próximo' : 'Criar conta e acessar'}</Button>
+        <Button type="submit" size="lg" block loading={formState.isSubmitting} >Criar conta e acessar</Button>
       </form>
       <OfferNote offer={offer} />
       <p className={a.note}>E-mail confirmado pelo Google: <strong className="break-words text-foreground">{info.data?.email}</strong></p>

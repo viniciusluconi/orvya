@@ -203,31 +203,6 @@ class PlatformAdminController extends Controller
     }
 
     #[RequirePlatform('platform.write')]
-    public function smsEnabled()
-    {
-        return $this->cfg->setSmsEnabled($this->body(\App\Modules\Reviews\Schemas::enabled())['enabled']);
-    }
-
-    #[RequirePlatform('platform.write')]
-    public function saveSms()
-    {
-        return $this->cfg->saveSms($this->body(Schemas::smsSettings()));
-    }
-
-    #[RequirePlatform('platform.write')]
-    public function removeSms()
-    {
-        return $this->cfg->removeSms();
-    }
-
-    #[RequirePlatform('platform.write')]
-    #[HttpCode(200)]
-    public function testSms()
-    {
-        return $this->cfg->testSms($this->body(Schemas::smsTest())['phone'] ?? null);
-    }
-
-    #[RequirePlatform('platform.write')]
     #[RequirePlatformAreas('OPERATIONS')]
     public function saveStorage()
     {

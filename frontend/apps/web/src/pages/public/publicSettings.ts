@@ -1,14 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 
-/**
- * Configurações públicas das telas de acesso. `smsVerificationEnabled`: SMS+ ligado (código de acesso por SMS, cadastro
- * confirmado por SMS e recuperação de senha também por SMS).
- */
+/** Configurações públicas das telas de acesso. */
 export type PublicSettings = {
   signupEnabled: boolean;
   googleLoginEnabled?: boolean;
-  smsVerificationEnabled?: boolean;
   offer?: { trialEnabled: boolean; trialDays: number; cardRequiredForTrial?: boolean };
 };
 

@@ -11,24 +11,21 @@ vi.mock('@/lib/auth', () => ({
 }));
 afterEach(() => { cleanup(); vi.restoreAllMocks(); refresh.mockReset(); });
 
-it('trocar um celular confirmado pede a senha atual e confirma o novo número pelo código', async () => {
-  const post = vi.spyOn(api, 'post').mockImplementation(async (url) => (url === '/auth/phone/code'
-    ? { phone: '45988887777', expiresAt: new Date(Date.now() + 600000).toISOString(), resendAt: new Date(Date.now() - 1000).toISOString() }
-    : { phone: '45988887777', phoneVerifiedAt: new Date().toISOString() }) as never);
+it('troca o celular sem código por SMS nem senha', async () => {
+  const put = vi.spyOn(api, 'put').mockResolvedValue({ phone: '45988887777' } as never);
+  const post = vi.spyOn(api, 'post');
   const onClose = vi.fn();
   render(<FeedbackProvider><PhoneModal onClose={onClose} /></FeedbackProvider>);
   expect(screen.getByText('(45) 99999-1234')).toBeTruthy();
+  expect(screen.queryByLabelText(/Senha atual/)).toBeNull();
+  fireEvent.change(screen.getByLabelText(/Novo celular/), { target: { value: '' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar celular' }));
+  expect(await screen.findByText('Informe seu celular.')).toBeTruthy();
+  expect(put).not.toHaveBeenCalled();
   fireEvent.change(screen.getByLabelText(/Novo celular/), { target: { value: '45988887777' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Enviar código por SMS' }));
-  expect(await screen.findByText('Informe sua senha atual.')).toBeTruthy();
-  expect(post).not.toHaveBeenCalled();
-  fireEvent.change(screen.getByLabelText(/Senha atual/), { target: { value: 'Senha-Atual-2026' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Enviar código por SMS' }));
-  await screen.findByLabelText(/^Código/);
-  expect(post).toHaveBeenCalledWith('/auth/phone/code', { phone: '45988887777', password: 'Senha-Atual-2026' });
-  fireEvent.change(screen.getByLabelText(/^Código/), { target: { value: '654321' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Confirmar celular' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar celular' }));
   await waitFor(() => expect(onClose).toHaveBeenCalled());
+  expect(put).toHaveBeenCalledWith('/auth/phone', { phone: '45988887777' });
+  expect(post).not.toHaveBeenCalled();
   expect(refresh).toHaveBeenCalled();
-  expect(post).toHaveBeenCalledWith('/auth/phone/verify', { code: '654321' });
 });
