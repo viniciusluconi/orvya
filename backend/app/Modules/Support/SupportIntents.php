@@ -8,7 +8,7 @@ use Illuminate\Support\Str;
  * Intenções reconhecidas sem IA, para funcionarem mesmo com o assistente desligado ou fora do ar:
  *
  * - `handoff`: a pessoa pede atendimento humano ("atendente", "falar com alguém", "humano", "pessoa") ou toca no botão
- *   "Falar com a equipe" (id TEAM_BUTTON).
+ *   "Falar com a equipe" (id TEAM_BUTTON, das confirmações automáticas enviadas até 11/2026).
  * - `rating`: nota de 1 a 5 do atendimento ("5", "nota 4", "4/5", "5 estrelas", as estrelas ou a linha da lista).
  * - `optout`: pedido para parar as mensagens automáticas ("PARAR", "SAIR", "não quero receber", "parar promoções") ou o
  *   botão de parar de um aviso de marketing.

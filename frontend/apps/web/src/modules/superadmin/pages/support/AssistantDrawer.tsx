@@ -93,7 +93,7 @@ export function AssistantDrawer({ canEdit, onClose }: { canEdit: boolean; onClos
       });
       queryClient.setQueryData(ASSISTANT_KEY, data);
       void queryClient.invalidateQueries({ queryKey: ['sa', 'support', 'list'] });
-      toast.success(data.settings.enabled ? (data.status.active ? 'Assistente de IA ligado.' : 'Ajustes salvos. O assistente ainda não responde: confira a situação.') : 'Assistente de IA desligado: as respostas automáticas atendem.');
+      toast.success(data.settings.enabled ? (data.status.active ? 'Assistente de IA ligado.' : 'Ajustes salvos. O assistente ainda não responde: confira a situação.') : 'Assistente de IA desligado: as novas mensagens ficam aguardando a equipe.');
       onClose();
     } catch (e) {
       if (e instanceof ApiError) setErrors(e.fieldErrors);
@@ -121,7 +121,7 @@ export function AssistantDrawer({ canEdit, onClose }: { canEdit: boolean; onClos
           )}
           {status.paused && (
             <Banner tone="warning" title="Teto do dia atingido">
-              O gasto estimado de hoje ({usd(status.spentToday)}) chegou ao teto de {usd(status.dailyBudgetUsd)}. Até o fim do dia (horário de Brasília), as respostas automáticas atendem e a equipe é avisada.
+              O gasto estimado de hoje ({usd(status.spentToday)}) chegou ao teto de {usd(status.dailyBudgetUsd)}. Até o fim do dia (horário de Brasília), as novas mensagens ficam aguardando a equipe, que é avisada.
             </Banner>
           )}
 
@@ -161,7 +161,7 @@ export function AssistantDrawer({ canEdit, onClose }: { canEdit: boolean; onClos
                 <Select id="assistant-effort" value={form.effort} disabled={!canEdit} onChange={(e) => set('effort', e.target.value as AssistantEffort)} options={efforts.map((e) => ({ value: e.id, label: e.label }))} />
               </Field>
             </div>
-            <Field label="Teto diário de gasto (US$)" htmlFor="assistant-budget" error={errors.dailyBudgetUsd} hint={`Passou do teto, a IA para até o dia seguinte e as respostas automáticas atendem. Padrão: ${usd(v.defaults.dailyBudgetUsd)}.`}>
+            <Field label="Teto diário de gasto (US$)" htmlFor="assistant-budget" error={errors.dailyBudgetUsd} hint={`Passou do teto, a IA para até o dia seguinte e as novas mensagens ficam aguardando a equipe. Padrão: ${usd(v.defaults.dailyBudgetUsd)}.`}>
               <TextInput id="assistant-budget" value={form.budget} inputMode="decimal" readOnly={!canEdit} autoComplete="off" className="max-w-40" onChange={(e) => set('budget', e.target.value)} />
             </Field>
             <Field label="Orientações da equipe" htmlFor="assistant-instructions" error={errors.instructions} hint={`Entram nas instruções do assistente: avisos, feriados, campanhas de uso. Até ${count(v.maxInstructions)} caracteres.`}>

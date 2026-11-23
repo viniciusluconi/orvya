@@ -7,8 +7,9 @@ use Illuminate\Support\Str;
 
 /**
  * Configurações do atendimento em GlobalSetting: respostas rápidas da equipe (`support.quickReplies`, até 100), o
- * horário da equipe em texto (`support.hours`, usado nas respostas automáticas) e o prazo de retenção das conversas
- * (`retention.supportDays`, em Configurações › Segurança; padrão de 12 meses depois da última mensagem).
+ * horário da equipe em texto (`support.hours`, usado na resposta ao pedido de falar com a equipe) e o prazo de
+ * retenção das conversas (`retention.supportDays`, em Configurações › Segurança; padrão de 12 meses depois da última
+ * mensagem).
  */
 class SupportSettings
 {
@@ -47,7 +48,7 @@ class SupportSettings
         return $text;
     }
 
-    /** Assistente de IA ligado, pronto e dentro do teto do dia (sem ele, o atendimento automático são as respostas automáticas). */
+    /** Assistente de IA ligado, pronto e dentro do teto do dia (sem ele, a mensagem comum vai para a equipe). */
     public function assistantActive(): bool
     {
         return app(Assistant\AssistantSettings::class)->active();

@@ -79,7 +79,7 @@ class SupportNotifier
             [$headline, $lead] = match ($reason) {
                 'handoff' => ['Pedido para falar com a equipe', "<p>{$who} pediu para falar com a equipe do suporte do Orvya pelo WhatsApp.</p>"],
                 'request' => ['Pedido registrado pelo assistente', "<p>{$who} registrou um pedido pelo assistente de IA do Atendimento. O tipo e o protocolo estão no histórico da conversa; quem executa é a equipe.</p>"],
-                'ai_failed' => ['O assistente não conseguiu responder', "<p>{$who} escreveu e o assistente de IA não conseguiu responder: a confirmação automática foi enviada no lugar.</p>"],
+                'ai_failed' => ['O assistente não conseguiu responder', "<p>{$who} escreveu e o assistente de IA não conseguiu responder: a mensagem ficou para a equipe.</p>"],
                 default => ['Nova mensagem no Atendimento', "<p>{$who} escreveu para o suporte do Orvya pelo WhatsApp.</p>"],
             };
             $html = MailTemplates::mailTemplate('support.message', $headline, $lead.MailTemplates::mailDetails($rows)
@@ -107,7 +107,7 @@ class SupportNotifier
     {
         try {
             $html = MailTemplates::mailTemplate('support.message', 'Assistente de IA pausado até amanhã',
-                '<p>O gasto estimado do assistente de IA do Atendimento chegou ao teto diário. Até o fim do dia (horário de Brasília), as conversas recebem a confirmação automática e a equipe é avisada como sem o assistente.</p>'
+                '<p>O gasto estimado do assistente de IA do Atendimento chegou ao teto diário. Até o fim do dia (horário de Brasília), as novas mensagens ficam aguardando a equipe, que é avisada como sem o assistente.</p>'
                 .MailTemplates::mailDetails([['Teto diário', 'US$ '.number_format($budget, 2, ',', '.')], ['Gasto estimado hoje', 'US$ '.number_format($spent, 2, ',', '.')]])
                 .'<p>O teto fica em Super Admin › Atendimento › Assistente de IA.</p>',
                 ['label' => 'Abrir o Atendimento', 'url' => rtrim((string) config('orvya.app_url'), '/').'/superadmin/support']);

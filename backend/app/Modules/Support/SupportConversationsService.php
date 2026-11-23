@@ -19,9 +19,9 @@ use Throwable;
  * Núcleo do atendimento, independente do canal: conversas, quem atende, ciclo do atendimento,
  * envio pela equipe e arquivos.
  *
- * - Quem atende (`mode`): AI (a IA ou, com ela desligada, as respostas automáticas) ou HUMAN (equipe; sem ninguém
- *   atribuído = "Aguardando a equipe"). Responder assume a conversa. A equipe que ficou HUMAN_IDLE_HOURS sem responder
- *   devolve sozinha quando a pessoa escreve de novo.
+ * - Quem atende (`mode`): AI (a IA; sem ela, a mensagem comum passa a conversa para a equipe) ou HUMAN (equipe; sem
+ *   ninguém atribuído = "Aguardando a equipe"). Responder assume a conversa. A equipe que ficou HUMAN_IDLE_HOURS sem
+ *   responder devolve sozinha quando a pessoa escreve de novo (sem a IA, a conversa volta para a fila, sem ninguém).
  * - Atendimento: abre quando a pessoa escreve, encerra (pela equipe, pela nota ou, na fase 2, sem resposta) e reabre se
  *   ela escrever de novo. Cada troca vira um evento (SupportEvents) em Atividades e na linha do tempo.
  * - Mensagem livre só quando o canal deixa (no WhatsApp, a janela de 24 h); fora dela, ou para começar uma conversa,

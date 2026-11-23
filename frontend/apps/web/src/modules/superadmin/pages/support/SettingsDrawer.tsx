@@ -8,12 +8,13 @@ import { settingsPath } from '../../paths';
 import type { SupportSettings } from './types';
 import { WaText } from './wa';
 
-/** Texto da resposta automática à primeira mensagem (o mesmo do servidor), para ver como o horário entra nela. */
-const ackText = (hours: string) => `Recebemos a sua mensagem. A equipe do *Orvya* responde por aqui em ${hours}.`;
+/** Resposta ao pedido de falar com a equipe (a mesma do servidor), para ver como o horário entra nela. */
+const handoffText = (hours: string, email: string) => `Certo, a sua conversa foi passada para a equipe do *Orvya*. Ela responde por aqui em ${hours}. Se preferir, escreva para ${email}.`;
 
 /**
- * Ajustes do Atendimento: o horário da equipe, que entra nas respostas automáticas ("responde por aqui em …"), e por
- * quanto tempo as conversas ficam guardadas (em Configurações › Retenção). Salvar pede `platform.write`.
+ * Ajustes do Atendimento: o horário da equipe, que entra na resposta ao pedido de falar com a equipe ("responde por
+ * aqui em …"), e por quanto tempo as conversas ficam guardadas (em Configurações › Retenção). Salvar pede
+ * `platform.write`.
  */
 export function SettingsDrawer({ canEdit, onClose }: { canEdit: boolean; onClose: () => void }) {
   const toast = useToast();
@@ -54,8 +55,8 @@ export function SettingsDrawer({ canEdit, onClose }: { canEdit: boolean; onClose
             <TextInput id="support-hours" value={hours} maxLength={80} readOnly={!canEdit} placeholder={settings.data.defaultHours} autoComplete="off" onChange={(e) => setHours(e.target.value)} />
           </Field>
           <div className="rounded-md bg-muted px-3 py-2.5 text-sm">
-            <p className="m-0 mb-1 text-xs font-medium text-muted-foreground">Resposta automática à primeira mensagem</p>
-            <p className="m-0 whitespace-pre-wrap"><WaText text={ackText(shown)} /></p>
+            <p className="m-0 mb-1 text-xs font-medium text-muted-foreground">Resposta ao pedido de falar com a equipe</p>
+            <p className="m-0 whitespace-pre-wrap"><WaText text={handoffText(shown, settings.data.supportEmail)} /></p>
           </div>
           <DescriptionList items={[
             ['Guarda das conversas', <>{settings.data.retentionDays} dias depois da última mensagem · <Link to={`${settingsPath()}#setting-retention`} className="text-primary-text underline-offset-2 hover:underline">Retenção</Link></>],

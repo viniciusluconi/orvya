@@ -25,21 +25,25 @@ use Illuminate\Support\Facades\Cache;
  * - Botão Confirmar/Cancelar de uma ação do assistente (ou o "sim" logo depois): o servidor confere e executa
  *   (SupportActionsService); a IA escreve a confirmação ou, sem ela, sai o desfecho em texto fixo.
  * - Assistente de IA ativo: a resposta vai para a fila própria (SupportAssistant), com a espera que junta mensagens
- *   seguidas. Se a IA falhar, estiver no teto do dia ou desligada no meio do caminho, `fallback` manda a confirmação
- *   automática (ou o desfecho da ação confirmada) e avisa a equipe (o teto avisa a equipe uma vez por dia). Se o worker
- *   cair no meio da resposta, `recoverStuck` (a cada 5 min) faz o mesmo com a mensagem que ficou sem resposta.
- * - Sem a IA: confirmação no máximo uma vez a cada ACK_HOURS por conversa (com o botão "Falar com a equipe") e aviso
- *   agrupado à equipe.
+ *   seguidas. Se a IA falhar, estiver no teto do dia ou desligada no meio do caminho, `fallback` deixa a mensagem para
+ *   a equipe e a avisa: na falha passageira, a conversa continua com a IA; no teto ou desligada, vai para "Aguardando
+ *   a equipe" (para o botão de uma ação confirmada, sai o desfecho em texto fixo; o teto avisa a equipe uma vez por
+ *   dia). Se o worker cair no meio da resposta, `recoverStuck` (a cada 5 min) faz o mesmo com a mensagem que ficou sem
+ *   resposta.
+ * - Sem a IA (desligada, não pronta ou pausada pelo teto do dia): a mensagem comum não recebe resposta automática (a
+ *   confirmação de recebimento foi retirada em 11/2026) e passa a conversa para "Aguardando a equipe", com o motivo e
+ *   o aviso na hora. A conversa fica na fila até alguém assumir, mesmo depois de aberta.
  * - Por conversa, no máximo AUTO_PER_HOUR mensagens automáticas por hora, contra robôs em loop.
  */
 class SupportAnsweringService
 {
-    public const ACK_HOURS = 12;
+    /** Intervalo mínimo entre duas respostas ao pedido de falar com a equipe (salvo quando a conversa muda). */
+    public const HANDOFF_REPLY_HOURS = 12;
 
     public const AUTO_PER_HOUR = 3;
 
     /** Mensagens automáticas em resposta a quem escreve (contam no limite por hora). */
-    public const AUTO_ACTIONS = ['auto_reply', 'handoff_reply', 'rating_thanks', 'action_reply', 'optout_reply', 'outreach_reply'];
+    public const AUTO_ACTIONS = ['handoff_reply', 'rating_thanks', 'action_reply', 'optout_reply', 'outreach_reply'];
 
     public function __construct(
         private SupportConversationsService $conversations,
@@ -53,11 +57,6 @@ class SupportAnsweringService
         private OutreachService $outreach,
         private SupportEvents $events,
     ) {}
-
-    public static function ackText(string $hours): string
-    {
-        return "Recebemos a sua mensagem. A equipe do *Orvya* responde por aqui em {$hours}.";
-    }
 
     public static function handoffText(string $hours): string
     {
@@ -117,7 +116,7 @@ class SupportAnsweringService
             if (! $switched && $c->assignedToId) {
                 return 'TEAM'; // alguém da equipe já atende: a mensagem segue para ela
             }
-            if ($switched || ! $this->recent($c, 'handoff_reply', self::ACK_HOURS)) {
+            if ($switched || ! $this->recent($c, 'handoff_reply', self::HANDOFF_REPLY_HOURS)) {
                 $this->auto($c, $channel, self::handoffText($this->settings->hours()), 'handoff_reply');
             }
             $this->notifier->notify($c, $m, $switched, 'handoff');
@@ -160,7 +159,7 @@ class SupportAnsweringService
             $this->budgetNotice();
         }
 
-        return $this->ack($c, $channel, $m);
+        return $this->toTeam($c, $m);
     }
 
     /**
@@ -236,22 +235,35 @@ class SupportAnsweringService
         return is_array($m->interactive) && isset($m->interactive['id']) && is_string($m->interactive['id']) ? $m->interactive['id'] : null;
     }
 
-    /** Confirmação automática (no máximo uma a cada ACK_HOURS) e aviso agrupado à equipe. */
-    private function ack(SupportConversation $c, SupportChannel $channel, SupportMessage $m, string $reason = 'message'): string
+    /**
+     * Sem resposta automática: a mensagem fica para a equipe, que é avisada na hora. Sem a IA (desligada, não pronta ou
+     * pausada pelo teto do dia), a conversa vai para "Aguardando a equipe", com o motivo, e fica na fila até alguém
+     * assumir. Na falha passageira da IA, ela continua no atendimento automático, para a IA responder a mensagem
+     * seguinte.
+     */
+    private function toTeam(SupportConversation $c, SupportMessage $m, string $reason = 'message'): string
     {
-        if (! $this->recent($c, 'auto_reply', self::ACK_HOURS)) {
-            $buttons = $channel->capabilities()['buttons'] ? ['type' => 'button', 'buttons' => [['id' => SupportIntents::TEAM_BUTTON, 'title' => 'Falar com a equipe']]] : null;
-            $this->auto($c, $channel, self::ackText($this->settings->hours()), 'auto_reply', $buttons);
-        }
-        $this->notifier->notify($c, $m, $reason === 'ai_failed', $reason);
+        $queued = ! $this->assistant->active() && $this->conversations->handoff($c, $this->queueReason());
+        $this->notifier->notify($c, $m, $queued || $reason === 'ai_failed', $reason);
 
-        return 'AUTO';
+        return $queued ? 'QUEUED' : 'NOTIFIED';
+    }
+
+    /** Por que a IA não atende: o motivo do "Aguardando a equipe" na conversa e no evento. */
+    private function queueReason(): string
+    {
+        if (! $this->assistantSettings->get()['enabled']) {
+            return 'Assistente de IA desligado';
+        }
+
+        return $this->assistantSettings->issues() ? 'Assistente de IA não pronto' : 'Assistente de IA pausado pelo teto do dia';
     }
 
     /**
-     * A IA não respondeu (falha, teto do dia ou desligada no meio do caminho): sai a confirmação automática (ou, para o
-     * botão de uma ação, o desfecho dela em texto fixo), a equipe é avisada e a mensagem fica como respondida. Chamado
-     * pelo job do assistente e por `recoverStuck`.
+     * A IA não respondeu (falha, teto do dia ou desligada no meio do caminho): a mensagem fica para a equipe, que é
+     * avisada, e fica como respondida. Com a IA ainda ativa (falha passageira), a conversa continua com ela; sem a IA,
+     * vai para "Aguardando a equipe". Para o botão de uma ação, sai o desfecho dela em texto fixo. Chamado pelo job do
+     * assistente e por `recoverStuck`.
      *
      * @param  array{status: string, texto: string}|null  $outcome  desfecho da ação que a pessoa confirmou
      */
@@ -271,12 +283,11 @@ class SupportAnsweringService
             if ($why === 'PAUSED') {
                 $this->budgetNotice();
             }
-            $channel = $this->conversations->channel($c);
             if ($outcome && isset($outcome['texto'])) {
-                $this->auto($c, $channel, (string) $outcome['texto'], 'action_reply');
+                $this->auto($c, $this->conversations->channel($c), (string) $outcome['texto'], 'action_reply');
                 $result = 'ACTION';
             } else {
-                $result = $this->ack($c, $channel, $m, $why === 'FAILED' ? 'ai_failed' : 'message');
+                $result = $this->toTeam($c, $m, $why === 'FAILED' ? 'ai_failed' : 'message');
             }
             $this->markAnswered($c, $m);
 
@@ -286,7 +297,7 @@ class SupportAnsweringService
 
     /**
      * Rede de segurança (agendador a cada 5 min): a mensagem do atendimento automático que ficou sem resposta (o worker
-     * caiu ou estourou o prazo no meio da resposta) recebe a confirmação automática, e a equipe é avisada. Pula a
+     * caiu ou estourou o prazo no meio da resposta) fica para a equipe, que é avisada, como em `fallback`. Pula a
      * conversa em que a IA ainda está escrevendo.
      *
      * @return int mensagens respondidas assim

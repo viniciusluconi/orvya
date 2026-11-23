@@ -40,7 +40,7 @@ interface SupportChannel
     public function replyBlocked(SupportConversation $c): ?string;
 
     /**
-     * Texto livre. $meta: author (TEAM, AI ou SYSTEM), senderId, action (chat_reply, auto_reply…).
+     * Texto livre. $meta: author (TEAM, AI ou SYSTEM), senderId, action (chat_reply, handoff_reply…).
      *
      * @param  array{author: string, senderId?: string|null, action: string}  $meta
      */

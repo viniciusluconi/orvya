@@ -52,9 +52,10 @@ use Tests\TestCase;
 
 /**
  * Assistente de IA do Atendimento (fase 2): resposta pela chave de API com a referência e as ferramentas, fila própria,
- * espera que junta mensagens, a equipe que assume ganha, falha com a resposta automática, caminho para a equipe também
- * sem a IA, identidade pelo código no e-mail, escritórios, faturas, cliente do portal, ações com confirmação, teto de
- * gasto, lembrete, encerramento e nota, uso gravado, filtro de saída, referência gerada do código e a avaliação.
+ * espera que junta mensagens, a equipe que assume ganha, falha que avisa a equipe, IA desligada ou no teto com a
+ * conversa em "Aguardando a equipe", caminho para a equipe também sem a IA, identidade pelo código no e-mail,
+ * escritórios, faturas, cliente do portal, ações com confirmação, teto de gasto, lembrete, encerramento e nota, uso
+ * gravado, filtro de saída, referência gerada do código e a avaliação.
  *
  * O modelo é roteirizado (ScriptedAssistant) e a integração Anthropic não tem rede (OfflineAnthropic): nada chama a
  * Anthropic nem a Meta. A configuração global e os dados ficam numa transação desfeita no fim de cada teste (o reenvio
@@ -235,7 +236,9 @@ class SupportAssistantTest extends TestCase
 
         $this->text('oi, tudo bem?');
         $this->assertSame([], ScriptedAssistant::$params, 'desligado: nenhuma chamada ao modelo');
-        $this->assertStringContainsString('Recebemos a sua mensagem', $this->sent()[0]['text']['body'] ?? $this->sent()[0]['interactive']['body']['text']);
+        $this->assertSame([], $this->sent(), 'desligado: nada automático sai');
+        $this->assertSame(['HUMAN', null, 'Assistente de IA desligado'], [$this->conversation()->mode, $this->conversation()->assignedToId, $this->conversation()->handoffReason], 'a conversa vai para "Aguardando a equipe"');
+        $this->assertSame(['Atendimento: mensagem de Ana P.'], $this->notices($sa['email']));
 
         // Sem chave de API, mesmo com a integração no modo Claude Code: "não pronto", com o motivo na tela.
         $this->ai->key = null;
@@ -246,6 +249,7 @@ class SupportAssistantTest extends TestCase
         $this->assertStringContainsString('chave de API', $status['issues'][0]);
         $this->text('ainda aí?', '554511112222');
         $this->assertSame([], ScriptedAssistant::$params);
+        $this->assertSame(['HUMAN', 'Assistente de IA não pronto'], [$this->conversation('554511112222')->mode, $this->conversation('554511112222')->handoffReason]);
 
         // Com a chave, no modo Claude Code: a resposta vai pela API (client), nunca pelo Claude Code.
         $this->ai->key = 'sk-ant-teste-falso';
@@ -253,7 +257,7 @@ class SupportAssistantTest extends TestCase
         $m = $this->text('agora vai?', '554533334444');
         $this->assertSame('FAILED', $this->reply($m), 'sem rede nos testes: a chamada real falha');
         $this->assertSame([1, 0], [$this->ai->clientCalls, $this->ai->cliCalls], 'pela chave de API, nunca pelo Claude Code');
-        $this->assertTrue($m->refresh()->answered, 'a falha manda a confirmação automática');
+        $this->assertTrue($m->refresh()->answered, 'a falha deixa a mensagem para a equipe');
     }
 
     public function test_responde_com_a_referencia_e_as_ferramentas_marca_a_mensagem_e_grava_o_uso(): void
@@ -401,20 +405,36 @@ class SupportAssistantTest extends TestCase
         $this->assertSame('DISCARDED', $this->reply($m));
         $this->assertSame(0, SupportMessage::admin()->where('conversationId', $m->conversationId)->where('author', 'AI')->count());
         $this->assertTrue((bool) SupportAiCall::admin()->where('conversationId', $m->conversationId)->value('discarded'), 'o uso descartado também fica gravado');
-        $this->assertTrue($m->refresh()->answered, 'sem a confirmação automática depois');
+        $this->assertTrue($m->refresh()->answered, 'sem resposta automática depois');
     }
 
-    public function test_falha_da_ia_manda_a_confirmacao_automatica_e_avisa_a_equipe(): void
+    public function test_falha_da_ia_deixa_a_mensagem_para_a_equipe_e_avisa_na_hora(): void
     {
         $this->enable();
         $sa = $this->createSuperAdmin();
         $m = $this->text('preciso de ajuda com o plano');
         ScriptedAssistant::$script = [new RuntimeException('529 overloaded_error')];
         $this->assertSame('FAILED', $this->reply($m));
-        $bodies = array_map(static fn ($x) => $x['text']['body'] ?? $x['interactive']['body']['text'] ?? '', $this->sent());
-        $this->assertStringContainsString('Recebemos a sua mensagem', (string) end($bodies));
+        $this->assertSame([], $this->sent(), 'nada automático sai para a pessoa');
+        $this->assertSame('AI', $this->conversation()->mode, 'falha passageira: a conversa continua com a IA');
         $this->assertSame(['Atendimento: o assistente não respondeu Ana P.'], $this->notices($sa['email']));
         $this->assertNotNull(SupportAiCall::admin()->where('conversationId', $m->conversationId)->value('error'), 'a chamada que falhou fica gravada');
+        $this->assertTrue($m->refresh()->answered);
+    }
+
+    public function test_assistente_desligado_no_meio_do_caminho_passa_a_conversa_para_a_equipe(): void
+    {
+        $this->enable();
+        $sa = $this->createSuperAdmin();
+        $m = $this->text('como emito a segunda via?');
+        $this->assertFalse($m->answered, 'a IA ainda vai responder');
+        app(AssistantSettings::class)->save(['enabled' => false], null);
+        $this->assertSame('INACTIVE', $this->reply($m));
+        $c = $this->conversation();
+        $this->assertSame(['HUMAN', null, 'Assistente de IA desligado'], [$c->mode, $c->assignedToId, $c->handoffReason], 'a conversa vai para "Aguardando a equipe"');
+        $this->assertSame([], $this->sent(), 'nada automático sai para a pessoa');
+        $this->assertSame([], ScriptedAssistant::$params);
+        $this->assertSame(['Atendimento: mensagem de Ana P.'], $this->notices($sa['email']));
         $this->assertTrue($m->refresh()->answered);
     }
 
@@ -865,7 +885,7 @@ class SupportAssistantTest extends TestCase
 
     // ---------------------------------------------------------------- teto, limites, fila e retenção
 
-    public function test_teto_diario_para_a_ia_a_resposta_automatica_assume_e_a_equipe_e_avisada_uma_vez(): void
+    public function test_teto_diario_para_a_ia_a_mensagem_fica_para_a_equipe_e_o_aviso_sai_uma_vez(): void
     {
         $this->enable(['dailyBudgetUsd' => 1]);
         $sa = $this->createSuperAdmin();
@@ -876,6 +896,8 @@ class SupportAssistantTest extends TestCase
         $m = $this->text('oi');
         $this->assertTrue($m->answered);
         $this->assertSame([], ScriptedAssistant::$params);
+        $this->assertSame([], $this->sent(), 'sem a IA, nada automático sai');
+        $this->assertSame(['HUMAN', 'Assistente de IA pausado pelo teto do dia'], [$this->conversation()->mode, $this->conversation()->handoffReason], 'a conversa vai para "Aguardando a equipe"');
         $this->text('oi de novo', '554519192828');
         $paused = array_values(array_filter($this->notices($sa['email']), static fn ($s) => str_contains($s, 'pausado')));
         $this->assertCount(1, $paused, 'um aviso por dia');

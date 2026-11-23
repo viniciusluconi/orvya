@@ -43,7 +43,7 @@ const outbound = (seq: string, text: string, extra: Partial<OutItem> = {}): OutI
   key: `m-out${seq}`, kind: 'out', id: `out${seq}`, seq, at: '2026-11-13T12:00:05.000000Z', type: 'text', typeLabel: null, text, media: null, author: 'SYSTEM', label: 'Resposta automática',
   template: null, interactive: null, status: 'sent', statusLabel: 'Enviada', error: null, pricing: null, ...extra,
 });
-const THREAD: SupportThread = { conversation: DETAIL, counts: COUNTS, items: [inbound('1', 'Oi, preciso de ajuda'), outbound('2', 'Recebemos a sua mensagem.')], hasMore: false, since: '2026-11-13T12:00:00.000Z' };
+const THREAD: SupportThread = { conversation: DETAIL, counts: COUNTS, items: [inbound('1', 'Oi, preciso de ajuda'), outbound('2', 'Obrigado pela avaliação!')], hasMore: false, since: '2026-11-13T12:00:00.000Z' };
 const LIST: SupportList = { conversations: [ROW], more: false, counts: COUNTS, quickReplies: [{ shortcut: 'oi', text: 'Olá, {nome}! Como posso ajudar?' }], hours: 'dias úteis, das 9h às 18h', channel: { ready: true, reason: null } };
 
 function Location() {
@@ -69,7 +69,7 @@ const conversation = async () => within(await screen.findByRole('region', { name
 describe('Atendimento: junção da conversa aberta', () => {
   it('acrescenta o que é novo, troca as mensagens que mudaram e mantém as anteriores já carregadas', () => {
     const current: SupportThread = { ...THREAD, items: [inbound('0', 'Mensagem antiga', '2026-11-12T09:00:00.000000Z'), ...THREAD.items], hasMore: true };
-    const read = outbound('2', 'Recebemos a sua mensagem.', { status: 'read', statusLabel: 'Lida' });
+    const read = outbound('2', 'Obrigado pela avaliação!', { status: 'read', statusLabel: 'Lida' });
     const next = mergeThread(current, { ...THREAD, items: [inbound('3', 'Obrigada!', '2026-11-13T12:01:00.000000Z')], hasMore: false, updates: [read, outbound('9', 'Nunca mostrada')], since: 'depois' }, 'after');
     expect(next.items.map((i) => i.key)).toEqual(['m-in0', 'm-in1', 'm-out2', 'm-in3']);
     expect((next.items[2] as OutItem).status).toBe('read');
@@ -176,7 +176,7 @@ describe('Super Admin › Atendimento', () => {
     get.mockImplementation(async (url: string, query?: unknown) => {
       if (url === '/superadmin/support/conversations') return LIST as never;
       if (url === '/superadmin/support/conversations/c1' && (query as { after?: string } | undefined)?.after === '2') {
-        return { ...THREAD, items: [inbound('3', 'Chegou agora', '2026-11-13T12:03:00.000000Z')], updates: [outbound('2', 'Recebemos a sua mensagem.', { status: 'read', statusLabel: 'Lida' })], since: 'proxima' } as never;
+        return { ...THREAD, items: [inbound('3', 'Chegou agora', '2026-11-13T12:03:00.000000Z')], updates: [outbound('2', 'Obrigado pela avaliação!', { status: 'read', statusLabel: 'Lida' })], since: 'proxima' } as never;
       }
       throw new Error(`consulta inesperada: ${url} ${JSON.stringify(query)}`);
     });

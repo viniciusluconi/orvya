@@ -102,8 +102,8 @@ class SupportAssistant
     /**
      * Responde à mensagem recebida (e às que chegaram junto). Desfechos: ANSWERED, SKIPPED (já coberta, conversa com a
      * equipe), DISCARDED (a equipe assumiu enquanto a IA escrevia), LIMIT (respostas da hora esgotadas), BUSY (outra
-     * resposta em andamento: tenta de novo), BLOCKED (canal sem mensagem livre) e, para o job mandar a resposta
-     * automática, FAILED, PAUSED (teto do dia) e INACTIVE.
+     * resposta em andamento: tenta de novo), BLOCKED (canal sem mensagem livre) e, para o job deixar a mensagem para a
+     * equipe (`SupportAnsweringService::fallback`), FAILED, PAUSED (teto do dia) e INACTIVE.
      *
      * @param  array{status: string, texto: string}|null  $outcome  desfecho de uma ação que a pessoa confirmou
      */

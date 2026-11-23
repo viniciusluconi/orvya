@@ -35,7 +35,7 @@ class SupportModule extends ServiceProvider
         $retention = fn (): SupportRetentionService => $this->app->make(SupportRetentionService::class);
         $assistant = fn (): SupportAssistant => $this->app->make(SupportAssistant::class);
         $jobs->register('support.answer', static fn (array $d) => $answering()->answer((string) $d['messageId']));
-        // Resposta da IA; sem ela (falha, teto do dia, desligada no meio do caminho), a confirmação automática.
+        // Resposta da IA; sem ela (falha, teto do dia, desligada no meio do caminho), a mensagem fica para a equipe.
         $jobs->register(SupportAssistant::JOB, static function (array $d) use ($assistant, $answering) {
             $outcome = is_array($d['outcome'] ?? null) ? $d['outcome'] : null;
             $result = $assistant()->reply((string) $d['messageId'], $outcome, (int) ($d['attempt'] ?? 0));

@@ -32,9 +32,9 @@ use Tests\TestCase;
 /**
  * Super Admin › Atendimento (suporte do Orvya pelo WhatsApp): mensagens recebidas de cada tipo, arquivo baixado pela
  * fila e guardado cifrado, BSUID, nome do contato pelo cadastro, resposta da equipe só na janela de 24 h, arquivos e
- * modelos, botões e a nota do encerramento, respostas automáticas com limites, aviso agrupado à equipe, "Falar com a
- * equipe", lida e digitando, respostas rápidas, agenda, retenção e permissões. Meta simulada; a configuração global e
- * os dados do atendimento ficam numa transação desfeita no fim de cada teste.
+ * modelos, botões e a nota do encerramento, respostas automáticas com limites, a fila "Aguardando a equipe" sem a IA,
+ * aviso agrupado à equipe, "Falar com a equipe", lida e digitando, respostas rápidas, agenda, retenção e permissões.
+ * Meta simulada; a configuração global e os dados do atendimento ficam numa transação desfeita no fim de cada teste.
  */
 class SupportChatTest extends TestCase
 {
@@ -260,13 +260,16 @@ class SupportChatTest extends TestCase
         $this->text('Oi, preciso de ajuda');
         $c = $this->conversation();
         $list = $sa['client']->get('/superadmin/support/conversations?q=91827')->assertOk();
-        $this->assertSame([$c->id, 'Maria S.', 'AI', true], [$list->json('conversations.0.id'), $list->json('conversations.0.title'), $list->json('conversations.0.mode'), $list->json('conversations.0.windowOpen')]);
-        $this->assertSame(1, $list->json('counts.attention'), 'sem o assistente, a conversa não lida pede a equipe');
+        $this->assertSame([$c->id, 'Maria S.', 'HUMAN', true], [$list->json('conversations.0.id'), $list->json('conversations.0.title'), $list->json('conversations.0.mode'), $list->json('conversations.0.windowOpen')]);
+        $this->assertSame(1, $list->json('counts.attention'), 'sem o assistente, a conversa pede a equipe');
         $this->assertSame(['ready' => true, 'reason' => null], $list->json('channel'));
         $thread = $sa['client']->get("/superadmin/support/conversations/{$c->id}")->assertOk();
-        $this->assertSame(['in', 'out'], array_column($thread->json('items'), 'kind'));
-        $this->assertSame('Resposta automática', $thread->json('items.1.label'));
+        $this->assertSame(['in'], array_column(array_filter($thread->json('items'), static fn ($i) => $i['kind'] !== 'event'), 'kind'), 'sem o assistente, nada automático sai');
+        $this->assertContains('A conversa passou para a equipe: Assistente de IA desligado', array_column(array_filter($thread->json('items'), static fn ($i) => $i['kind'] === 'event'), 'text'));
+        $this->assertSame(['HUMAN', null, 'Assistente de IA desligado'], [$thread->json('conversation.mode'), $thread->json('conversation.assignee'), $thread->json('conversation.handoffReason')], 'vai para "Aguardando a equipe", com o motivo');
         $this->assertSame(0, $c->refresh()->unread, 'abrir marca como lida');
+        $counts = $sa['client']->get('/superadmin/support/conversations/counts')->assertOk()->json();
+        $this->assertSame([1, 1], [$counts['waiting'], $counts['attention']], 'aberta e sem resposta, a conversa continua na fila');
         $this->assertSame(['messaging_product' => 'whatsapp', 'status' => 'read', 'message_id' => SupportMessage::admin()->where('conversationId', $c->id)->where('direction', 'IN')->value('wamid')], collect($this->meta->messages())->firstWhere('status', 'read'), '✓✓ azuis para a pessoa');
 
         // Responder assume a conversa (as respostas automáticas param).
@@ -458,12 +461,8 @@ class SupportChatTest extends TestCase
     public function test_botao_falar_com_a_equipe_e_encerramento_com_a_lista_de_notas(): void
     {
         $sa = $this->createSuperAdmin();
-        $this->text('Oi');
-        $ack = collect($this->meta->messages())->firstWhere('type', 'interactive');
-        $this->assertSame('Recebemos a sua mensagem. A equipe do *Orvya* responde por aqui em dias úteis, das 9h às 18h.', $ack['interactive']['body']['text']);
-        $this->assertSame([['type' => 'reply', 'reply' => ['id' => SupportIntents::TEAM_BUTTON, 'title' => 'Falar com a equipe']]], $ack['interactive']['action']['buttons']);
 
-        // O botão volta com o id e passa a conversa para a equipe.
+        // O botão das confirmações já enviadas (até 11/2026) volta com o id e passa a conversa para a equipe.
         $tap = $this->inbound('wamid.TAP-'.self::uid(), ['type' => 'interactive', 'interactive' => ['type' => 'button_reply', 'button_reply' => ['id' => SupportIntents::TEAM_BUTTON, 'title' => 'Falar com a equipe']]]);
         $this->assertSame('handoff', $tap->intent);
         $this->answer($tap);
@@ -500,13 +499,16 @@ class SupportChatTest extends TestCase
         $this->assertSame([4, 5, 3, 2, null, null], [SupportIntents::parseRating('nota 4'), SupportIntents::parseRating('5/5'), SupportIntents::parseRating('⭐⭐⭐'), SupportIntents::parseRating('2 estrelas'), SupportIntents::parseRating('6'), SupportIntents::parseRating('nota boa')]);
     }
 
-    public function test_respostas_automaticas_uma_a_cada_12h_tres_por_hora_e_aviso_agrupado(): void
+    public function test_mensagem_sem_ia_vai_para_aguardando_a_equipe_com_aviso_agrupado_e_tres_respostas_automaticas_por_hora(): void
     {
         $sa = $this->createSuperAdmin();
         $support = $this->createSuperAdmin('SUPPORT', ['CLIENTS']);
         $billing = $this->createSuperAdmin('SUPER_ADMIN', ['BILLING']);
         $this->text('Primeira mensagem');
-        $this->assertCount(1, $this->meta->messages(), 'confirmação automática com o botão');
+        $this->assertCount(0, $this->meta->messages(), 'sem confirmação automática');
+        $c = $this->conversation();
+        $this->assertSame(['HUMAN', null, 'Assistente de IA desligado'], [$c->mode, $c->assignedToId, $c->handoffReason], 'a conversa vai para "Aguardando a equipe"');
+        $this->assertSame(1, $sa['client']->get('/superadmin/support/conversations/counts')->json('waiting'));
         $this->assertCount(1, $this->notices($sa['email']));
         $this->assertCount(1, $this->notices($support['email']), 'o preset Atendimento também recebe');
         $this->assertCount(0, $this->notices($billing['email']), 'sem a área Clientes, não recebe');
@@ -515,11 +517,15 @@ class SupportChatTest extends TestCase
         $this->assertStringContainsString('Primeira mensagem', (string) $notice->payload['text']);
 
         $this->text('Segunda mensagem');
-        $this->assertCount(1, $this->meta->messages(), 'a confirmação sai no máximo uma vez a cada 12 h');
+        $this->assertCount(0, $this->meta->messages());
         $this->assertCount(1, $this->notices($sa['email']), 'aviso agrupado: um a cada 30 min enquanto ninguém responde');
         $this->travel(31)->minutes();
         $this->text('Terceira mensagem');
         $this->assertCount(2, $this->notices($sa['email']));
+
+        // Na fila, o pedido de falar com a equipe ainda recebe o horário.
+        $this->text('Quero falar com um atendente');
+        $this->assertStringContainsString('responde por aqui em dias úteis, das 9h às 18h', (string) collect($this->meta->texts())->last());
 
         // Contra robôs em loop: no máximo 3 mensagens automáticas por hora.
         $this->travel(13)->hours();
@@ -528,8 +534,8 @@ class SupportChatTest extends TestCase
             app(SupportRecorder::class)->outgoing($c, ['author' => 'SYSTEM', 'action' => 'rating_thanks', 'type' => 'text', 'body' => "auto $i", 'status' => 'accepted']);
         }
         $before = count($this->meta->messages());
-        $this->text('Mais uma');
-        $this->assertCount($before, $this->meta->messages());
+        $this->text('Quero falar com um atendente');
+        $this->assertCount($before, $this->meta->messages(), 'a resposta ao pedido passa do limite e não sai');
     }
 
     public function test_pedido_de_falar_com_uma_pessoa_por_texto_funciona_sem_ia(): void
@@ -551,19 +557,21 @@ class SupportChatTest extends TestCase
         }
     }
 
-    public function test_equipe_parada_por_um_dia_devolve_a_conversa_ao_atendimento_automatico(): void
+    public function test_equipe_parada_por_um_dia_devolve_a_conversa_e_sem_ia_ela_volta_para_a_fila(): void
     {
         $sa = $this->createSuperAdmin();
         $this->text('Oi');
         $c = $this->conversation();
         $sa['client']->post("/superadmin/support/conversations/{$c->id}/messages", ['text' => 'Olá!'])->assertOk();
         $this->travel(25)->hours();
+        $before = count($this->meta->messages());
         $this->text('Voltei');
         $c->refresh();
-        $this->assertSame(['AI', null], [$c->mode, $c->assignedToId]);
+        $this->assertSame(['HUMAN', null, 'Assistente de IA desligado'], [$c->mode, $c->assignedToId, $c->handoffReason], 'sem a IA, volta para a fila, sem ninguém atribuído');
         $handback = AuditLog::admin()->where('action', 'support.handback')->where('entityId', $c->id)->firstOrFail();
         $this->assertSame('A equipe ficou 24 h sem responder', $handback->after['motivo']);
-        $this->assertSame('interactive', collect($this->meta->messages())->last()['type'], 'a confirmação automática volta');
+        $this->assertCount($before, $this->meta->messages(), 'nada automático sai');
+        $this->assertCount(2, $this->notices($sa['email']), 'e a equipe é avisada de novo');
     }
 
     public function test_lida_digitando_respostas_rapidas_e_horario_da_equipe(): void
@@ -585,9 +593,8 @@ class SupportChatTest extends TestCase
         $support = $this->createSuperAdmin('SUPPORT', ['CLIENTS']);
         $support['client']->put('/superadmin/support/settings', ['hours' => 'sempre'])->assertForbidden();
         $support['client']->put('/superadmin/support/quick-replies', ['replies' => []])->assertOk();
-        $this->travel(13)->hours();
-        $this->text('Bom dia', null, '554550413627');
-        $this->assertStringEndsWith('em de segunda a sexta, das 8h às 17h.', (string) collect($this->meta->messages())->last()['interactive']['body']['text']);
+        $this->text('Quero falar com um atendente', null, '554550413627');
+        $this->assertStringContainsString('responde por aqui em de segunda a sexta, das 8h às 17h.', (string) collect($this->meta->texts())->last());
     }
 
     public function test_agenda_da_nova_conversa_e_contato_salvo(): void
