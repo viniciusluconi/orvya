@@ -1,5 +1,6 @@
 .orvya-tab-bar {
-  --tab-surface: var(--identity-primary-50);
+  /* Abas em repouso no fundo branco da página; hover e aba atual seguem nos tons de Marinho. */
+  --tab-surface: var(--background);
   --tab-border: var(--identity-on-navy-muted);
   --tab-text: var(--identity-navy-subtle);
   --tab-hover: var(--tab-border);
