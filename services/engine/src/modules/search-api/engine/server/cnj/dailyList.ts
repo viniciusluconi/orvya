@@ -41,6 +41,11 @@ const REQUEST_TIMEOUT_MS = 30 * 60_000;
 const RETENTION_DAYS = 30;
 const START_HOUR = 0;
 const START_MINUTE = 30;
+/**
+ * O CNJ publica o arquivo do dia D ao longo de D+1 (entre 0h35 e 12h35 em novembro de 2026). Até este horário
+ * local de D+1, a ausência do arquivo é espera normal; depois dele, é falha da fonte e gera alerta.
+ */
+const PUBLISH_DEADLINE = '18:00';
 
 export type DailyListRecord = {
   digits: string;
@@ -232,6 +237,11 @@ export function fileForDay(paths: string[], day: string): URL | null {
   }
 }
 
+/** Antes do limite de publicação do arquivo de `day` (horário local de D+1). */
+function awaitingPublication(day: string, now: Date): boolean {
+  return formatInTimeZone(now, APP_TIMEZONE, 'yyyy-MM-dd HH:mm') < `${addDaysToKey(day, 1)} ${PUBLISH_DEADLINE}`;
+}
+
 /** Card do painel (API Buscas › Lista diária do CNJ): interruptor e hosts extras do bucket. */
 export async function dailyListConfig(): Promise<{ enabled: boolean; extraHosts: string[] }> {
   const state = await getIntegration('CNJ_DAILY_LIST');
@@ -250,7 +260,7 @@ export async function dailyListConfig(): Promise<{ enabled: boolean; extraHosts:
 
 /**
  * Lê a lista de `day` e grava os sinais dos processos monitorados. Devolve o resumo; `null` quando
- * já lida, desligada ou ainda cedo.
+ * já lida, desligada, ainda cedo ou com o arquivo ainda não publicado (antes de `PUBLISH_DEADLINE`).
  */
 export async function runDailyList(
   options: { now?: Date; day?: string; transport?: DailyListTransport; force?: boolean } = {},
@@ -288,6 +298,17 @@ export async function runDailyList(
   );
   // Sem destinatários, não baixa centenas de MB nem marca um arquivo não lido como concluído.
   if (!interest.size) return null;
+  const transport = options.transport ?? httpsTransport;
+  // Arquivo ainda não publicado, dentro do horário normal: não reserva o dia, não grava falha nem rebaixa o sinal
+  // da fonte (a próxima rodada, de hora em hora, tenta de novo). Erro na listagem segue o caminho de sempre: a
+  // reserva abaixo lista de novo e registra a falha.
+  let listed: URL | null | undefined;
+  try {
+    listed = fileForDay(await transport.listFiles(), day);
+  } catch {
+    listed = undefined;
+  }
+  if (listed === null && !options.force && awaitingPublication(day, now)) return null;
   // No SQL cru, o Date vira timestamptz e pode recuar o dia no fuso do PostgreSQL.
   // A chave textual com cast explícito preserva o mesmo dia das consultas Prisma @db.Date.
   const claimed = await db.$queryRaw<{ day: Date }[]>`
@@ -298,14 +319,13 @@ export async function runDailyList(
       ("DailyListRun"."status" <> 'RUNNING' OR "DailyListRun"."startedAt" < ${new Date(now.getTime() - 2 * 3_600_000)})
     RETURNING "day"`;
   if (!claimed.length) return null;
-  const transport = options.transport ?? httpsTransport;
   const started = Date.now();
   let bytes = 0;
   let records = 0;
   let maxRss = process.memoryUsage().rss;
   const matched = new Map<string, DailyListRecord>();
   try {
-    const url = fileForDay(await transport.listFiles(), day);
+    const url = listed ?? fileForDay(await transport.listFiles(), day);
     if (!url) throw new Error('O arquivo do dia ainda não foi publicado.');
     if (!allowedHost(url, config.extraHosts))
       throw new Error(`Host do arquivo fora da lista permitida (${url.hostname}).`);
