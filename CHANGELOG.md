@@ -1,5 +1,41 @@
 # Histórico de versões
 
+## [1.6.5] — 22/11/2026
+
+### Notas da revisão
+
+[App] O SMS sai do Orvya: o acesso fica com senha e Google, a recuperação de senha usa o código e o link do e-mail, e o celular continua obrigatório no cadastro, sem confirmação, podendo ser alterado em Meu perfil sem código. A interface adota o novo azul da marca, revisa o tema escuro, usa menu em tela cheia e áreas de toque maiores no celular e mostra o progresso real no carregamento das páginas.
+
+A integração SMS+ e seu webhook saem do Super Admin, e a migração remove_sms_verification apaga os tokens salvos. O expurgo, a retenção, o despacho de crons e o bloqueio do banco com cadastro ilegível ficam mais seguros, e entra a rota /livez.
+
+### Alterações realizadas
+
+- [App] Remoção do SMS do acesso, com login apenas por senha ou Google, sem código por SMS e sem a confirmação obrigatória do celular
+- [App] Recuperação de senha apenas pelo código e pelo link enviados por e-mail
+- [App] Celular obrigatório no cadastro, sem confirmação, com o código de cadastro sempre por e-mail, criação direta do escritório no cadastro pelo Google e celular salvo em Meu perfil sem código
+- [App] Aceite dos avisos pelo WhatsApp sem exigir o celular confirmado
+- Remoção da integração SMS+ e do webhook do Super Admin, com migração que apaga os tokens salvos
+- Adoção do Azul Profundo como cor primária da marca em tokens, logotipos, favicons e imagens de e-mail, com a cor da barra do navegador acompanhando o tema ativo
+- Botões primários no mesmo azul do botão Adicionar e avatares com iniciais brancas
+- Navegação em tela cheia no celular para app, portal, Super Admin e páginas públicas, sob o cabeçalho fixo
+- Barra de carregamento no topo na navegação entre páginas, com progresso real em vez de animação fixa
+- Revisão do design system no tema escuro e em telas de toque, com áreas de toque maiores e correção de seletores, abas, avisos e painéis que ultrapassavam a tela no celular
+- Novos componentes de seletor com busca no próprio campo, gaveta, painel flutuante e campo de data, aplicados às telas do app e do Super Admin
+- Unificação das ações de linha, do contador do menu lateral e da ajuda ⓘ, que passa a abrir também pelo toque
+- [App] Reorganização das ações e informações das atividades, com ações de linha visíveis em telas de toque e anexos, comentários e lembretes nos novos componentes
+- [App] Botão de lida/não lida no painel de notificações, igual ao da lista, com margem também no celular
+- Rolagem do menu lateral inteiro, incluindo o aviso e o rodapé
+- Pesquisa do cabeçalho e busca no celular com o mesmo modal no escritório e no painel, que fecha ao abrir um resultado
+- Tema escuro do Orvya nas telas públicas e nas notícias do login, com mensagem de erro e nova tentativa quando o login com Google não carrega
+- [App] Proteção da sessão entre abas, exigência da senha atual em contas migradas e invalidação de redefinições de senha e convites ao trocar e-mail ou celular
+- [App] Proteção do último coordenador ativo e criação de um único vínculo em convites simultâneos
+- [App] Preservação do tipo de serviço e das observações não enviados no formulário de faturamento
+- Melhorias no Atendimento do Super Admin, com celular aceitando DDI, erros exibidos junto ao campo, nova tentativa nas listas e identificação de celulares não confirmados
+- Conexão do Codex em Integrações disponível mesmo com as revisões desativadas
+- Reforço da segurança do expurgo de escritórios e do arquivo descontinuado e validação dos prazos de retenção e das listas de IPs
+- Agendamento de tarefas e reprocessamento de falhas sem perda nem duplicação de tarefas, bloqueio do banco quando o cadastro está ilegível, nova rota /livez e revalidação do token na conclusão da instalação
+- Atualização dos testes e da documentação de acesso, operação, design system e da revisão de acesso de 22/11/2026
+
 ## [1.4.1] — 22/11/2026
 
 ### Notas da revisão
