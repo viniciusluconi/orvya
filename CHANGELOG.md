@@ -96,6 +96,8 @@ Na publicação, definir SITE_API_KEY e VITE_SITE_ORIGIN, remover VITE_APP_ORIGI
 - A gaveta volta a receber os cliques depois de uma confirmação aberta sobre ela: o fundo transparente, remontado ao voltar, ficava por cima do painel.
 - Enquanto um título é cadastrado pelo Enter no seletor, o teclado não reabre a lista.
 - Testes atualizados ao autocomplete com a pesquisa sobre o gatilho, ao cadastro pelo seletor, à recuperação de senha só por e-mail e às integrações sem o SMS+, e comentário do tema escuro sem cor fixa (lint de cores).
+- Fila própria para os jobs longos (`orvya-long`, supervisor `long` do Horizon, `HORIZON_LONG_PROCESSES`, padrão 2): as rotinas da API de buscas que esperam o engine por até 30 min, a exportação de escritório, a cópia do armazenamento, a importação de monitoramentos, as ações em lote dos processos, o reajuste de planos e a conciliação do Asaas saem da fila principal, onde quatro deles ao mesmo tempo seguravam e-mails, webhooks e os crons de minuto. O prazo desses jobs passa a 3.400 s, acima da espera do engine, para a falha da chamada ser registrada pelo próprio job.
+- `HORIZON_PROCESSES` chega ao contêiner do Horizon: o número de workers da fila principal ficava sempre em 4, mesmo definido no `.env`.
 
 ## [1.6.1] — 22/11/2026
 

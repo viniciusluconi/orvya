@@ -29,7 +29,7 @@ Detalhes em [Super Admin › Operação](superadmin.md#operação).
 ## O que continua
 
 - **Saúde:** `GET /healthz`, `/livez`, `/readyz` (módulo Health) e os healthchecks do Compose.
-- **Filas e agendamentos:** `JobsService` (Redis + Horizon) e o despachante de crons; as tarefas com falha aparecem
+- **Filas e agendamentos:** `JobsService` (Redis + Horizon, filas `orvya`, `orvya-support` e `orvya-long`; ver [arquitetura](../arquitetura.md#filas)) e o despachante de crons; as tarefas com falha aparecem
   nas pendências do Painel, com o reenfileiramento (`POST /superadmin/system/queues/{nome}/retry-failed`, até 1.000
   por vez). A contagem do Painel e o reenfileiramento percorrem os registros em lotes, sem carregar todas as falhas
   retidas (até 7 dias, com os dados de cada job): antes, a lista inteira chegava a centenas de MB (15/11/2026).

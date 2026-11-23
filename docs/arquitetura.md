@@ -29,7 +29,7 @@ Como o produto é montado hoje. A história do porte do NestJS para o Laravel (d
 
 ## Filas
 
-`JobsService` registra handlers por nome, com tentativas, backoff, atraso, deduplicação por `jobId` e retenção. Cada job roda no contexto de escritório e usuário de quem enfileirou. Os crons são despachados pelo Scheduler a cada minuto, no fuso `America/Sao_Paulo`, reivindicados atomicamente no Redis e executados pelo Horizon; a reserva de um job em execução é renovada enquanto ele roda. O assistente do Atendimento tem um supervisor próprio (`support`).
+`JobsService` registra handlers por nome, com tentativas, backoff, atraso, deduplicação por `jobId` e retenção. Cada job roda no contexto de escritório e usuário de quem enfileirou. Os crons são despachados pelo Scheduler a cada minuto, no fuso `America/Sao_Paulo`, reivindicados atomicamente no Redis e executados pelo Horizon; a reserva de um job em execução é renovada enquanto ele roda. O Horizon tem três supervisores de pool fixo: `orvya` (fila principal: e-mails, webhooks e crons, `HORIZON_PROCESSES`, padrão 4), `support` (assistente do Atendimento, `orvya-support`, `HORIZON_SUPPORT_PROCESSES`, padrão 2) e `long` (`orvya-long`, `HORIZON_LONG_PROCESSES`, padrão 2). A fila longa recebe os jobs registrados com `JobsService::LONG` (prazo de 3.400 s): as rotinas `searchApi.*`, que esperam o engine por até 30 min, a exportação de escritório, a cópia do armazenamento, a importação de monitoramentos, as ações em lote dos processos, o reajuste de planos em lote e a conciliação do Asaas. A fila e o prazo de um job podem vir do registro do handler (`register`/`cron` com `$opts`); a opção passada ao `enqueue` prevalece.
 
 ## Publicação
 

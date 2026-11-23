@@ -21,7 +21,7 @@ class SubscriptionModule extends ServiceProvider
         $jobs->cron('platform.metrics.snapshot', '55 23 * * *', static fn (array $d = []) => app(MetricsService::class)->snapshot($d['date'] ?? null));
         $jobs->cron('asaas.reconcile', '0 3 * * *', static fn () => app(ReconcileService::class)->run('PLATFORM'));
         $jobs->cron('asaas.reconcile.tenants', '30 3 * * *', static fn () => app(ReconcileService::class)->run('TENANTS'));
-        $jobs->register('asaas.reconcile.run', static fn (array $d) => app(ReconcileService::class)->execute((string) $d['runId'], (string) $d['scope']));
+        $jobs->register('asaas.reconcile.run', static fn (array $d) => app(ReconcileService::class)->execute((string) $d['runId'], (string) $d['scope']), JobsService::LONG);
         $jobs->register('billing.invoice.verify', static function (array $d) {
             $result = app(InvoicesAdminService::class)->sync((string) $d['id']);
             if ($result['issuanceStatus'] === 'VERIFYING') {

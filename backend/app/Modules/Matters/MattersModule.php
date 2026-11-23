@@ -18,6 +18,6 @@ class MattersModule extends ServiceProvider
 
     public function boot(): void
     {
-        $this->app->make(JobsService::class)->register(MattersService::BULK_JOB, [MattersService::class, 'runQueuedBulk']);
+        $this->app->make(JobsService::class)->register(MattersService::BULK_JOB, [MattersService::class, 'runQueuedBulk'], JobsService::LONG);
     }
 }

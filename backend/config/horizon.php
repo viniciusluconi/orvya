@@ -9,7 +9,7 @@ return [
     'use' => 'horizon',
     'prefix' => env('HORIZON_PREFIX', Str::slug((string) env('APP_NAME', 'orvya'), '_').'_horizon:'),
     'middleware' => [],
-    'waits' => ['redis:orvya' => 60, 'redis:orvya-support' => 30],
+    'waits' => ['redis:orvya' => 60, 'redis:orvya-support' => 30, 'redis:orvya-long' => 900],
     'trim' => [
         'recent' => 60,
         'pending' => 60,
@@ -54,10 +54,25 @@ return [
             'timeout' => 150,
             'nice' => 0,
         ],
+        // Jobs longos (JobsService::LONG): rotinas que esperam o engine por até 30 min e processamentos em lote. Na fila
+        // principal, quatro deles ao mesmo tempo ocupavam todo o pool e seguravam e-mails, webhooks e os crons de minuto.
+        'long' => [
+            'connection' => 'redis',
+            'queue' => ['orvya-long'],
+            'balance' => false,
+            'minProcesses' => (int) env('HORIZON_LONG_PROCESSES', 2),
+            'maxProcesses' => (int) env('HORIZON_LONG_PROCESSES', 2),
+            'maxTime' => 3600,
+            'maxJobs' => 500,
+            'memory' => 256,
+            'tries' => 0,
+            'timeout' => 3500,
+            'nice' => 0,
+        ],
     ],
     'environments' => [
-        'production' => ['orvya' => [], 'support' => []],
-        'local' => ['orvya' => [], 'support' => []],
-        'testing' => ['orvya' => [], 'support' => []],
+        'production' => ['orvya' => [], 'support' => [], 'long' => []],
+        'local' => ['orvya' => [], 'support' => [], 'long' => []],
+        'testing' => ['orvya' => [], 'support' => [], 'long' => []],
     ],
 ];

@@ -20,11 +20,12 @@ class SearchApiModule extends ServiceProvider
     public function boot(): void
     {
         $jobs = $this->app->make(JobsService::class);
+        // Todos chamam o engine e esperam até 30 min: ficam na fila longa, fora do caminho de e-mails e webhooks.
         foreach (self::CRONS as $name => $pattern) {
-            $jobs->cron($name, $pattern, static fn () => app(SearchApiJobs::class)->run($name));
+            $jobs->cron($name, $pattern, static fn () => app(SearchApiJobs::class)->run($name), JobsService::LONG);
         }
-        $jobs->cron('searchApi.datajud.enrich', '0 */8 * * *', [SearchApiJobs::class, 'enrichDatajud']);
+        $jobs->cron('searchApi.datajud.enrich', '0 */8 * * *', [SearchApiJobs::class, 'enrichDatajud'], JobsService::LONG);
         // A captura grava, por pesquisa, a situação da última rodada (falha visível em Configurar publicações).
-        $jobs->cron('searchApi.publications', '0 */2 * * *', [SearchApiJobs::class, 'capturePublications']);
+        $jobs->cron('searchApi.publications', '0 */2 * * *', [SearchApiJobs::class, 'capturePublications'], JobsService::LONG);
     }
 }

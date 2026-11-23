@@ -12,7 +12,7 @@ class MonitorsModule extends ServiceProvider
     {
         $jobs = $this->app->make(JobsService::class);
         $jobs->register('monitors.search', [MonitorsService::class, 'jobSearch']);
-        $jobs->register(MonitorsService::IMPORT_JOB, [MonitorsService::class, 'jobImportBatch']);
+        $jobs->register(MonitorsService::IMPORT_JOB, [MonitorsService::class, 'jobImportBatch'], JobsService::LONG);
         $jobs->register('monitors.auto-import', [MonitorsService::class, 'jobAutoImport']);
         $jobs->cron('monitors.auto-import.recover', '* * * * *', [MonitorsService::class, 'recoverAutoImports']);
         $jobs->cron('monitors.search.recover', '* * * * *', [MonitorsService::class, 'recoverSearches']);

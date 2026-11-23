@@ -81,7 +81,7 @@ Comandos operacionais equivalentes ao CLI original: `artisan orvya:cli monitorin
 | `nginx` | SPA React do app (compilada, ou o Vite do `web-dev` em desenvolvimento), fora dos buscadores, e proxy para o PHP-FPM |
 | `web-dev` | Somente em desenvolvimento: Vite com HMR e React Fast Refresh |
 | `app` | PHP-FPM: API Laravel (pool comum e pool de conexões longas) |
-| `horizon` | Workers das filas |
+| `horizon` | Workers das filas: principal, Atendimento e jobs longos (`HORIZON_PROCESSES`, `HORIZON_SUPPORT_PROCESSES`, `HORIZON_LONG_PROCESSES`) |
 | `scheduler` | Agendamentos (crons do original, com execução única) |
 | `setup` | Migrations, RLS e seeds a cada subida |
 | `postgres`, `redis`, `minio`, `mailpit` | Banco, filas e cache, arquivos S3 e e-mail de desenvolvimento |

@@ -28,8 +28,21 @@ class JobsService
      */
     public const SUPPORT_QUEUE = 'orvya-support';
 
+    /**
+     * Fila dos jobs longos (supervisor `long` do Horizon): as rotinas que esperam o engine (até 30 min por chamada) e os
+     * processamentos em lote. Na fila principal, quatro deles ocupavam todo o pool e atrasavam e-mails, webhooks e os
+     * crons de minuto.
+     */
+    public const LONG_QUEUE = 'orvya-long';
+
+    /**
+     * Opções de registro dos jobs longos. O prazo fica acima da espera de 1.800 s do engine (a falha da chamada é tratada
+     * pelo handler, não cortada pelo worker) e abaixo do `timeout` do supervisor `long`.
+     */
+    public const LONG = ['queue' => self::LONG_QUEUE, 'timeout' => 3400];
+
     /** Filas consumidas pelo Horizon (pausa da manutenção de banco). */
-    public const QUEUES = [self::QUEUE, self::SUPPORT_QUEUE];
+    public const QUEUES = [self::QUEUE, self::SUPPORT_QUEUE, self::LONG_QUEUE];
 
     public const CRON_TZ = 'America/Sao_Paulo';
 
@@ -44,16 +57,46 @@ class JobsService
     /** @var list<array{name: string, pattern: string}> */
     private array $crons = [];
 
-    /** O handler recebe (array $data, JobHandle $job). */
-    public function register(string $name, callable|array $handler): void
+    /** @var array<string, array{queue?: string, timeout?: int}> fila e prazo de cada handler, quando não os padrões */
+    private array $defaults = [];
+
+    /**
+     * O handler recebe (array $data, JobHandle $job). `$opts` aceita `queue` (uma de QUEUES) e `timeout` (s), que valem em
+     * todo enfileiramento do job, inclusive o do cron; as opções passadas a `enqueue` ainda prevalecem.
+     *
+     * @param  array{queue?: string, timeout?: int}  $opts
+     */
+    public function register(string $name, callable|array $handler, array $opts = []): void
     {
         $this->handlers[$name] = $handler;
+        $opts = array_intersect_key($opts, ['queue' => 1, 'timeout' => 1]);
+        if (isset($opts['queue']) && ! in_array($opts['queue'], self::QUEUES, true)) {
+            throw new RuntimeException('Fila desconhecida: '.$opts['queue']);
+        }
+        if ($opts !== []) {
+            $this->defaults[$name] = $opts;
+        } else {
+            unset($this->defaults[$name]);
+        }
     }
 
-    public function cron(string $name, string $pattern, callable|array $handler): void
+    /** @param  array{queue?: string, timeout?: int}  $opts */
+    public function cron(string $name, string $pattern, callable|array $handler, array $opts = []): void
     {
-        $this->handlers[$name] = $handler;
+        $this->register($name, $handler, $opts);
         $this->crons[] = ['name' => $name, 'pattern' => $pattern];
+    }
+
+    /** Fila em que o job entra sem opção explícita. */
+    public function queueFor(string $name): string
+    {
+        return $this->defaults[$name]['queue'] ?? self::QUEUE;
+    }
+
+    /** @return array<string, mixed> opções de uma ocorrência de cron */
+    private function cronOpts(string $name): array
+    {
+        return ($this->defaults[$name] ?? []) + self::CRON_RETENTION + ['attempts' => 1];
     }
 
     /** @return list<array{name: string, pattern: string}> */
@@ -71,7 +114,7 @@ class JobsService
     /**
      * Enfileira um job. O escritório e o usuário do contexto vão junto em `__tenantId` e `__userId`.
      * Opções: jobId (deduplica), attempts, backoff, delay (ms), removeOnComplete, removeOnFail, timeout (s) e queue
-     * (uma de QUEUES; sem ela, a fila principal).
+     * (uma de QUEUES; sem ela, a do registro do handler ou a fila principal).
      *
      * @param  array<string, mixed>  $data
      * @param  array<string, mixed>  $opts
@@ -82,7 +125,7 @@ class JobsService
         $c = Ctx::get();
         $data['__tenantId'] = $data['__tenantId'] ?? $c->tenantId;
         $data['__userId'] = $c->userId;
-        $options = array_merge(self::DEFAULT_OPTS, $opts);
+        $options = array_merge(self::DEFAULT_OPTS, $this->defaults[$name] ?? [], $opts);
         if (isset($options['queue']) && ! in_array($options['queue'], self::QUEUES, true)) {
             throw new RuntimeException('Fila desconhecida: '.$options['queue']);
         }
@@ -112,7 +155,7 @@ class JobsService
 
             return $this->publishWatched($client, function () use ($client, $key, $due, $name, $id) {
                 $client->setex($key, 400 * 86400, (string) $due);
-                $this->dispatch($name, ['__tenantId' => null, '__userId' => null], self::CRON_RETENTION + ['attempts' => 1], $id);
+                $this->dispatch($name, ['__tenantId' => null, '__userId' => null], $this->cronOpts($name), $id);
             });
         } finally {
             $client->unwatch();
@@ -180,7 +223,8 @@ class JobsService
             if (($job['state'] ?? null) !== 'failed') {
                 return false;
             }
-            $options = array_merge(self::DEFAULT_OPTS, $job['opts'] ?? [], ['jobId' => $id]);
+            // Registro sem fila (falha anterior à fila do handler): vale a do registro do handler.
+            $options = array_merge(self::DEFAULT_OPTS, $this->defaults[$job['name']] ?? [], $job['opts'] ?? [], ['jobId' => $id]);
 
             return $this->publishWatched($client, fn () => $this->dispatch($job['name'], $job['data'], $options, $id));
         } finally {
@@ -190,7 +234,7 @@ class JobsService
 
     public function enqueueCron(string $name): void
     {
-        $this->dispatch($name, ['__tenantId' => null, '__userId' => null], self::CRON_RETENTION + ['attempts' => 1]);
+        $this->dispatch($name, ['__tenantId' => null, '__userId' => null], $this->cronOpts($name));
     }
 
     /**
