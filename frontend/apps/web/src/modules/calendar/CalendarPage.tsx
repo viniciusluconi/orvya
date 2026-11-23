@@ -35,7 +35,6 @@ import { useQuickAdd } from '@/app/quickAdd';
 import { api, errorMessage } from '@/lib/api';
 import { useMe, usePerms } from '@/lib/auth';
 import { useMembers } from '@/lib/lookups';
-import { ActivityTypeIcon } from '@/components/ActivityTypeIcon';
 import { TYPE_COLOR, invalidateActivities, whenLabel, type Activity, type Page } from '@/modules/activities/api';
 import { ActivityList } from '@/modules/activities/ActivityList';
 import { Button as ShadButton } from '@orvya/ui/shadcn/button';
@@ -52,11 +51,21 @@ const typeTint = 'border-l-[3px] border-l-[var(--type-color)] bg-[color-mix(in_s
 const chipHover = 'hover:brightness-[0.97] hover:bg-[color-mix(in_srgb,var(--type-color)_15%,var(--background))] hover:text-foreground dark:hover:bg-muted/50';
 const chipEv = cn('block h-auto w-full justify-start overflow-hidden rounded-sm px-2 py-0.5 text-left text-xs text-ellipsis whitespace-nowrap text-foreground md:text-sm', chipHover, typeTint);
 /** Atividade no mês e no "Dia todo" do dia e da semana: pílula sem a faixa lateral, com texto menor. */
-const chipPill = cn(chipEv, 'flex items-center rounded-full border-l-0 py-1 text-[13px] md:text-[13px] [&>span]:text-xs');
+const chipPill = cn(chipEv, 'flex items-center gap-1 rounded-full border-l-0 py-1 text-[13px] md:text-[13px]');
 const strike = 'text-muted-foreground line-through';
 /** Concluída/cancelada aparece só riscada na grade: o texto oculto leva a situação ao nome acessível. */
 const statusNote = (a: { status: keyof typeof ACTIVITY_STATUS_LABEL }) => a.status !== 'OPEN' ? <span className="sr-only">{` (${ACTIVITY_STATUS_LABEL[a.status]})`}</span> : null;
-const activityTitle = 'min-w-0 truncate text-sm font-normal';
+/** Título da atividade nas pílulas e blocos da agenda: peso 500, um pouco maior que o horário ao lado. */
+const activityTitle = 'min-w-0 truncate text-[13px] font-medium';
+/** Horário da atividade com hora marcada: relógio no tamanho do texto da pílula e hora um pouco menor que o título. */
+function ActivityTime({ a }: { a: Activity }) {
+  return (
+    <span className="inline-flex shrink-0 items-center gap-0.5 text-xs tabular">
+      <Icon name="schedule" size="xs" aria-hidden />
+      {whenLabel(a).slice(11, 16)}
+    </span>
+  );
+}
 /** Coluna das horas à esquerda da grade. */
 const gutter = 'relative w-11 flex-none px-1 py-2 text-center text-sm leading-[1.2] text-muted-foreground md:w-14';
 /** No celular a grade da semana rola na horizontal: a coluna das horas fica presa à esquerda, acima das atividades. */
@@ -460,7 +469,6 @@ function TimeGrid({ days, byDay, onOpen, onReschedule, onCreate }: { days: strin
                   style={{ ['--type-color' as string]: TYPE_COLOR[a.type] } as CSSProperties}
                   onClick={() => onOpen(a.id)}
                 >
-                  <ActivityTypeIcon type={a.type} size="xs" className="shrink-0 align-middle" />
                   <span className={activityTitle}>{a.title}</span>{statusNote(a)}
                 </ShadButton></Tooltip>
               ))}
@@ -511,11 +519,13 @@ function TimeGrid({ days, byDay, onOpen, onReschedule, onCreate }: { days: strin
                     drag.current = { a: p.a, offsetMin: ((e.clientY - rect.top) / HOUR_PX) * 60 };
                   }}
                   onClick={() => onOpen(p.a.id)}
-                  className={cn("absolute z-[1] flex flex-col items-stretch justify-start overflow-hidden text-left whitespace-normal hover:z-[3] focus-visible:z-[3]", chipHover, typeTint, 'rounded-2xl border-l-0 px-3 py-1 text-[13px] text-foreground [&>*]:text-xs', p.a.status !== 'OPEN' && strike)}
+                  className={cn("absolute z-[1] flex flex-col items-stretch justify-start overflow-hidden text-left whitespace-normal hover:z-[3] focus-visible:z-[3]", chipHover, typeTint, 'rounded-2xl border-l-0 px-3 py-1 text-[13px] text-foreground', p.a.status !== 'OPEN' && strike)}
                   style={{ top: p.top, height: p.height, left: `calc(${(p.col / p.cols) * 100}% + 2px)`, width: `calc(${100 / p.cols}% - 4px)`, ['--type-color' as string]: TYPE_COLOR[p.a.type] } as CSSProperties}
                 >
-                  <b className="overflow-hidden text-sm font-normal text-ellipsis whitespace-nowrap"><ActivityTypeIcon type={p.a.type} size="xs" className="mr-1 align-middle" />{p.a.title}</b>
-                  {p.height > 34 && <span>{whenLabel(p.a).slice(11)}</span>}
+                  <span className="flex w-full min-w-0 items-center gap-1 whitespace-nowrap">
+                    <ActivityTime a={p.a} />{' '}
+                    <span className={activityTitle}>{p.a.title}</span>
+                  </span>
                   {statusNote(p.a)}
                 </ShadButton></Tooltip>
               ))}
@@ -597,8 +607,7 @@ function MonthGrid({ date, byDay, onOpen, onDay, onReschedule }: { date: string;
                 style={{ ['--type-color' as string]: TYPE_COLOR[a.type] } as CSSProperties}
                 onClick={() => onOpen(a.id)}
               >
-                <ActivityTypeIcon type={a.type} size="xs" className="shrink-0 align-middle" />
-                {isTimed(a) && <span className="shrink-0 tabular">{whenLabel(a).slice(11, 16)} </span>}
+                {isTimed(a) && <><ActivityTime a={a} />{' '}</>}
                 <span className={activityTitle}>{a.title}</span>{statusNote(a)}
               </ShadButton></Tooltip>
             ))}

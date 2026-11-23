@@ -77,14 +77,14 @@ it.each([4, 5, 7])('limita quatro atividades por hora, preservando a próxima fa
     startAt: `2026-11-03T${i < count ? '17' : '18'}:00:00Z`,
     endAt: `2026-11-03T${i < count ? '18' : '19'}:00:00Z`,
   }));
-  await screen.findByRole('button', { name: /^Tarefa 1 / });
-  expect(screen.getAllByRole('button', { name: /^Tarefa \d+ / })).toHaveLength(5);
-  expect(screen.getByRole('button', { name: new RegExp(`^Tarefa ${count + 1} `) })).toBeTruthy();
+  await screen.findByRole('button', { name: /^\d{2}:\d{2} Tarefa 1$/ });
+  expect(screen.getAllByRole('button', { name: /^\d{2}:\d{2} Tarefa \d+$/ })).toHaveLength(5);
+  expect(screen.getByRole('button', { name: new RegExp(`^\\d{2}:\\d{2} Tarefa ${count + 1}$`) })).toBeTruthy();
   if (count === 4) {
     expect(screen.queryByRole('link', { name: /Ver mais/ })).toBeNull();
     return;
   }
-  expect(screen.queryByRole('button', { name: /^Tarefa 5 / })).toBeNull();
+  expect(screen.queryByRole('button', { name: /^\d{2}:\d{2} Tarefa 5$/ })).toBeNull();
   const link = screen.getByRole('link', { name: /Ver mais.*às 14:00/ });
   expect(link.textContent?.trim()).toBe(`+ ${count - 4} ${count === 5 ? 'atividade' : 'atividades'}`);
   const target = new URL(link.getAttribute('href')!, 'http://localhost');
