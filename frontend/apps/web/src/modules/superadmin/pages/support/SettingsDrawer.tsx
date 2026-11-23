@@ -55,7 +55,7 @@ export function SettingsDrawer({ canEdit, onClose }: { canEdit: boolean; onClose
             <TextInput id="support-hours" value={hours} maxLength={80} readOnly={!canEdit} placeholder={settings.data.defaultHours} autoComplete="off" onChange={(e) => setHours(e.target.value)} />
           </Field>
           <div className="rounded-md bg-muted px-3 py-2.5 text-sm">
-            <p className="m-0 mb-1 text-xs font-medium text-muted-foreground">Resposta ao pedido de falar com a equipe</p>
+            <p className="m-0 mb-1 text-xs text-muted-foreground">Resposta ao pedido de falar com a equipe</p>
             <p className="m-0 whitespace-pre-wrap"><WaText text={handoffText(shown, settings.data.supportEmail)} /></p>
           </div>
           <DescriptionList items={[

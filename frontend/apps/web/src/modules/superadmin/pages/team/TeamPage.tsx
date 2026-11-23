@@ -71,7 +71,7 @@ export default function TeamPage() {
         const full = a.isPrimary || PLATFORM_AREAS.every((area) => a.platformAreas.includes(area));
         return (
           <span className="block">
-            <span className="block text-sm font-semibold">{PLATFORM_ROLE_LABEL[a.platformRole]}{full ? ' · acesso total' : ''}</span>
+            <span className="block text-sm">{PLATFORM_ROLE_LABEL[a.platformRole]}{full ? ' · acesso total' : ''}</span>
             <span className="mt-1 flex flex-wrap gap-1">
               {PLATFORM_AREAS.map((area) => {
                 const on = a.isPrimary || a.platformAreas.includes(area);

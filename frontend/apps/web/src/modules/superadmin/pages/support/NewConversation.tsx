@@ -81,7 +81,7 @@ export function NewConversation({ onBack, onOpen, onOpened }: { onBack: () => vo
             </button>
           </li>
         )}
-        {data.contacts.length > 0 && <li className="px-2 pt-4 pb-2 text-sm font-semibold text-primary-text">Contatos</li>}
+        {data.contacts.length > 0 && <li className="px-2 pt-4 pb-2 text-sm text-primary-text">Contatos</li>}
         {data.contacts.map((c) => (
           <li key={c.number ?? c.bsuid ?? c.name}>
             <button type="button" disabled={!!starting} aria-busy={!!c.number && starting === c.number} onClick={() => pick(c)} className={cn(ROW, !!c.number && starting === c.number && 'opacity-60')}>

@@ -896,11 +896,11 @@ function BillingDetails({
         <dl className="m-0 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
           <div className="min-w-0">
             <dt className="text-muted-foreground">Conta</dt>
-            <dd className="m-0 mt-0.5 font-semibold [overflow-wrap:anywhere]">{values?.name}</dd>
+            <dd className="m-0 mt-0.5 [overflow-wrap:anywhere]">{values?.name}</dd>
           </div>
           <div className="min-w-0">
             <dt className="text-muted-foreground">CPF ou CNPJ</dt>
-            <dd className="m-0 mt-0.5 font-semibold tabular-nums">{formatCpfCnpj(values?.cpfCnpj ?? '')}</dd>
+            <dd className="m-0 mt-0.5 tabular-nums">{formatCpfCnpj(values?.cpfCnpj ?? '')}</dd>
           </div>
           <div className="min-w-0 sm:col-span-2">
             <dt className="text-muted-foreground">E-mail para as faturas</dt>

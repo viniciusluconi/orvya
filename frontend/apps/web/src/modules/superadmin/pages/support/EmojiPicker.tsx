@@ -71,7 +71,7 @@ export function EmojiPicker({ onPick, onClose, className }: { onPick: (emoji: st
       <div ref={root} role="dialog" aria-label="Emojis">
         <Segmented ariaLabel="Categorias de emojis" idPrefix={id} options={tabs} value={active} onChange={setActive} />
         <TabPanel idPrefix={id} value={active}>
-          <p className="m-0 px-3 pt-2 pb-1 text-xs font-medium text-muted-foreground">{shown.label}</p>
+          <p className="m-0 px-3 pt-2 pb-1 text-xs text-muted-foreground">{shown.label}</p>
           <div className="grid h-60 grid-cols-8 content-start gap-0.5 overflow-y-auto px-2 pb-2">
             {shown.list.map((e) => (
               <Button key={e} variant="ghost" size="icon-sm" onClick={() => pick(e)} className="w-auto min-w-0 px-0 text-2xl leading-none">{e}</Button>

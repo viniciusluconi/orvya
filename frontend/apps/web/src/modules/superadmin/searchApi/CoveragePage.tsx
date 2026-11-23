@@ -49,7 +49,7 @@ export default function CoveragePage() {
       key: 'court',
       header: 'Tribunal', 
       render: (r) => (
-        <Link to={`${BASE}/tribunais/${r.court.toLowerCase().replace('_', '-')}`} className="font-semibold text-foreground no-underline hover:underline">{r.label}</Link>
+        <Link to={`${BASE}/tribunais/${r.court.toLowerCase().replace('_', '-')}`} className="text-foreground no-underline hover:underline">{r.label}</Link>
       ),
     },
     { key: 'enabled', header: 'Ligado', width: COLUMN_WIDTH.short, render: (r) => (r.enabled ? 'Sim' : 'Não') },

@@ -99,7 +99,7 @@ export function WhatsAppTemplates({ catalog, configured }: { catalog: TemplateCa
         <button type="button" onClick={() => setViewing(t)} className="flex w-full min-w-0 items-center gap-3 text-left">
           <Icon name={t.category === 'AUTHENTICATION' ? 'key' : 'chat_bubble'} size="md" className="shrink-0 text-muted-foreground" aria-hidden />
           <span className="min-w-0">
-            <span className="block font-medium hover:underline">{t.name}</span>
+            <span className="block hover:underline">{t.name}</span>
             <span className="block max-w-xs truncate text-xs text-muted-foreground">{t.languageLabel} · {t.preview.body}</span>
           </span>
         </button>

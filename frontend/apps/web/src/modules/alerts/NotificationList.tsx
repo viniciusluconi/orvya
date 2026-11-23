@@ -56,8 +56,8 @@ export function NotificationDays({ rows, stickyTop = 'top-0', children }: {
     <>
       {groups.map((group, index) => (
         <div key={`${group.day}-${index}`} data-slot="notifications-day">
-          {/* Para leitores de tela, o rótulo nomeia a lista. */}
-          <div aria-hidden className={cn('sticky z-[2] border-b border-border bg-background px-4 py-1.5 text-xs font-semibold text-muted-foreground', stickyTop)}>{ALERT_DAY_LABEL[group.day]}</div>
+          {/* Para leitores de tela, o rótulo nomeia a lista. Rótulo de grupo em 400, como os dias da agenda e dos andamentos. */}
+          <div aria-hidden className={cn('sticky z-[2] border-b border-border bg-background px-4 py-1.5 text-xs text-muted-foreground', stickyTop)}>{ALERT_DAY_LABEL[group.day]}</div>
           <ul className="m-0 list-none p-0" aria-label={DAY_LIST_LABEL[group.day]}>
             {group.rows.map(children)}
           </ul>

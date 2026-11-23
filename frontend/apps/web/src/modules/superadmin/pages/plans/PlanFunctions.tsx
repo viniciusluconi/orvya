@@ -25,7 +25,7 @@ function useGloballyOff(): Set<string> {
 function FunctionLabel({ fn, off }: { fn: PlanFunction; off: boolean }) {
   return (
     <span className="block min-w-0">
-      <span className="flex flex-wrap items-center gap-2 font-semibold">
+      <span className="flex flex-wrap items-center gap-2">
         {fn.label}
         {off && <Badge tone="warning">Desligada para todos</Badge>}
       </span>
@@ -146,7 +146,7 @@ export function FunctionsTab() {
       {off.size > 0 && (
         <p className="m-0 text-sm text-muted-foreground">
           Funções desligadas para todos não chegam a nenhum plano: ligue-as em{' '}
-          <Link to={featuresPath()} className="font-semibold text-foreground underline underline-offset-2">Funcionalidades</Link>.
+          <Link to={featuresPath()} className="text-foreground underline underline-offset-2">Funcionalidades</Link>.
         </p>
       )}
     </div>

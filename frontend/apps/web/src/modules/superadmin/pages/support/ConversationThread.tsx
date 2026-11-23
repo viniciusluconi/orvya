@@ -135,7 +135,7 @@ export function ConversationThread(props: ThreadProps) {
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false); }}
       onDrop={onDrop}
     >
-      {dragging && <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center border-2 border-dashed border-primary bg-background/80 text-base font-medium">Solte o arquivo para enviar</div>}
+      {dragging && <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center border-2 border-dashed border-primary bg-background/80 text-base">Solte o arquivo para enviar</div>}
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 py-3">
         <IconButton label="Voltar para as conversas" className="lg:hidden" onClick={props.onBack}><Icon name="arrow_back" aria-hidden /></IconButton>
         <Avatar name={avatarName(c.title)} />
@@ -241,11 +241,11 @@ function Item({ item: it, newDay, starts }: { item: SupportItem; newDay: boolean
                 </svg>
               )}
               {it.kind === 'out' && starts && (
-                <p className="m-0 flex items-center gap-1 text-[13px] leading-[22px] font-semibold text-muted-foreground">
+                <p className="m-0 flex items-center gap-1 text-[13px] leading-[22px] font-medium text-muted-foreground">
                   <Icon name={AUTHOR_ICON[it.author]} size="xs" aria-hidden />{it.label}{it.template && <> · modelo {it.template}</>}
                 </p>
               )}
-              {it.kind === 'in' && (it.intent || (it.typeLabel && !it.media)) && <p className="m-0 text-[13px] leading-[22px] font-semibold text-muted-foreground">{it.intent ?? it.typeLabel}</p>}
+              {it.kind === 'in' && (it.intent || (it.typeLabel && !it.media)) && <p className="m-0 text-[13px] leading-[22px] font-medium text-muted-foreground">{it.intent ?? it.typeLabel}</p>}
               {it.media && <MessageMedia media={it.media} />}
               <div className="flow-root break-words text-foreground">
                 {it.text

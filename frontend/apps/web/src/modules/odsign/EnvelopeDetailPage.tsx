@@ -49,7 +49,7 @@ function RecipientRow({ r, e, links }: { r: EnvelopeRecipient; e: EnvelopeDetail
       <Avatar name={r.name} decorative />
       <div className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
         <span className="flex flex-wrap items-center gap-2">
-          <span className="text-base font-medium">{r.name}</span>
+          <span className="text-base">{r.name}</span>
           {e.signingOrder && <Badge tone="neutral">Ordem {r.routingOrder}</Badge>}
           {r.current && <Badge tone="primary">Atual</Badge>}
           {r.type !== 'signer' && <span className="text-muted-foreground">{r.typeLabel}</span>}
@@ -335,7 +335,7 @@ export default function EnvelopeDetailPage() {
                         <Button variant="link" size="inline" className="self-start" onClick={() => void toast.promise(downloadEnvelopeFile(e.id, d.kind, `${e.subject}${d.suffix}`), { loading: 'Baixando do ODSign…', success: `${d.label} baixado.` }).catch(() => undefined)}>
                           {d.label}
                         </Button>
-                        {(d.kind === 'signed' || d.kind === 'original') && <span className="flex items-center gap-1 text-xs font-medium"><FileTypeIcon fileName={docName} size="xs" />{docName}</span>}
+                        {(d.kind === 'signed' || d.kind === 'original') && <span className="flex items-center gap-1 text-xs"><FileTypeIcon fileName={docName} size="xs" />{docName}</span>}
                         <span className="text-xs text-muted-foreground">{d.hint}</span>
                       </span>
                     </li>

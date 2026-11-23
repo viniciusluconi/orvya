@@ -73,7 +73,7 @@ export function UsersTab({ stats }: { stats?: AccountsStats }) {
         <div className="flex items-center gap-3 lg:min-w-56">
           <Avatar name={row.name} decorative />
           <div className="min-w-0">
-            <Link to={userPath(row.id)} className="font-semibold text-foreground no-underline hover:underline">{row.name}</Link>
+            <Link to={userPath(row.id)} className="text-foreground no-underline hover:underline">{row.name}</Link>
             <p className="m-0 truncate text-xs text-muted-foreground">{row.email}</p>
           </div>
         </div>

@@ -74,7 +74,7 @@ function EconomicIndexes() {
           <Table
             caption="Índices de correção monetária"
             columns={[
-              { key: 'code', header: 'Índice', render: (r: EconomicSeries) => <span className="font-semibold">{r.code}</span> },
+              { key: 'code', header: 'Índice', render: (r: EconomicSeries) => <span>{r.code}</span> },
               { key: 'count', header: 'Valores', width: COLUMN_WIDTH.number, align: 'right', render: (r: EconomicSeries) => r.count.toLocaleString('pt-BR') },
               { key: 'first', header: 'Desde', width: COLUMN_WIDTH.short, render: (r: EconomicSeries) => r.firstMonth ?? '—' },
               { key: 'last', header: 'Até', width: COLUMN_WIDTH.short, render: (r: EconomicSeries) => r.lastMonth ?? '—' },
@@ -137,7 +137,7 @@ export default function IndicesPage() {
   };
   const canWrite = perms.canWrite;
   const series: Column<Index>[] = [
-    { key: 'index', header: 'Índice', render: (i) => <span className="block lg:min-w-48"><span className="block font-semibold">{i.label}</span><span className="block text-xs text-muted-foreground">{i.code}</span></span> },
+    { key: 'index', header: 'Índice', render: (i) => <span className="block lg:min-w-48"><span className="block">{i.label}</span><span className="block text-xs text-muted-foreground">{i.code}</span></span> },
     { key: 'source', header: 'Fonte', render: (i) => <span className="block">{i.source.name}{i.derivedFrom && <span className="block text-xs text-muted-foreground">derivado de {i.derivedFrom}</span>}</span> },
     {
       key: 'coverage', header: 'Cobertura',

@@ -31,7 +31,7 @@ function OverridesDrawer({ feature, onClose }: { feature: CatalogFeature | null;
             <ul className="m-0 list-none divide-y divide-border rounded-md border border-border p-0">
               {current.overrides.map((o) => (
                 <li key={o.tenantId} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-                  <Link to={officePath(o.tenantId, 'plan')} className="font-semibold text-foreground">{o.tenantName}</Link>
+                  <Link to={officePath(o.tenantId, 'plan')} className="text-foreground">{o.tenantName}</Link>
                   <span className="flex items-center gap-2">
                     <Badge tone={o.enabled ? 'success' : 'neutral'}>{o.enabled ? 'Ligada só aqui' : 'Desligada só aqui'}</Badge>
                     {perms.canWrite && <Button size="sm" variant="ghost" disabled={save.isPending} onClick={() => save.mutate({ tenantId: o.tenantId, enabled: null })}>Remover</Button>}
@@ -143,7 +143,7 @@ export default function FeaturesPage() {
         <div className="flex items-start gap-3 lg:min-w-64">
           <EntityIcon active={f.enabledGlobal !== false}>{f.control === 'plan' ? <ShieldCheckIcon /> : <SlidersHorizontalIcon />}</EntityIcon>
           <div className="min-w-0">
-            <p className="m-0 font-semibold">{f.label}</p>
+            <p className="m-0">{f.label}</p>
             <p className="m-0 font-mono text-xs text-muted-foreground">{f.key}</p>
             <p className="m-0 mt-0.5 max-w-md text-xs text-muted-foreground">{f.description}</p>
           </div>

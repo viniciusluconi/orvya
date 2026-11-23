@@ -363,7 +363,8 @@ export function RadioGroup<V extends string>({
             <RadioGroupItem id={id} value={o.value} disabled={o.disabled} className={variant === 'cards' ? 'mt-0.5' : undefined}
               aria-labelledby={`${id}-label`} aria-describedby={o.description ? `${id}-hint` : undefined} />
             <span className="min-w-0">
-              <span id={`${id}-label`} className={cn('flex items-start gap-2', variant === 'cards' && 'font-medium')}>
+              {/* Nome da opção em 400 também nos cartões, como os nomes com descrição das listas. */}
+              <span id={`${id}-label`} className="flex items-start gap-2">
                 {o.icon && <span aria-hidden className="inline-flex shrink-0 items-center">{o.icon}</span>}
                 {o.label}
               </span>

@@ -103,7 +103,7 @@ export function WhatsAppOverview({ overview: o, onTab }: { overview: Overview; o
       key: 'number', header: 'Número',
       render: (n) => (
         <span className="block">
-          <span className="block font-medium tabular-nums">{n.displayPhoneNumber || n.id}</span>
+          <span className="block tabular-nums">{n.displayPhoneNumber || n.id}</span>
           <span className="block text-xs text-muted-foreground">{n.verifiedName || '—'}{n.accountMode === 'SANDBOX' ? ' · teste' : ''}</span>
         </span>
       ),

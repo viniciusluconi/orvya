@@ -107,9 +107,9 @@ export function GitOperations({ config: c, title = 'Repositório', summary = fal
               {repo.remoteUrl && <span className="text-muted-foreground"> · {repo.remoteUrl}</span>}
             </p>
             <p className="m-0 text-muted-foreground">
-              <span className={repo.pending ? 'font-medium text-warning' : undefined}>{repo.pending ? `${repo.pending} alteração(ões) sem commit` : 'Nenhuma alteração sem commit'}</span>
+              <span className={repo.pending ? 'text-warning' : undefined}>{repo.pending ? `${repo.pending} alteração(ões) sem commit` : 'Nenhuma alteração sem commit'}</span>
               {' · '}{repo.ahead === null ? 'sem comparação com o GitHub' : `${repo.ahead} commit(s) a enviar`}
-              {!!repo.behind && <> · <span className="font-medium text-warning">{repo.behind} commit(s) do GitHub a integrar</span></>}
+              {!!repo.behind && <> · <span className="text-warning">{repo.behind} commit(s) do GitHub a integrar</span></>}
               {synced && <> · <span className="text-success">sincronizado com o GitHub</span></>}
               {' · '}consultado em {dateTime(repo.checkedAt)}
             </p>

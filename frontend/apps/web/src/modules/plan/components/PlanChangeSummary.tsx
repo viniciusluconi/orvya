@@ -10,7 +10,7 @@ export function PlanChangeSummary({ quote }: { quote: PlanChangePreview }) {
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="rounded-lg border bg-muted/30 p-4">
           <p className="text-xs text-muted-foreground">Plano atual</p>
-          <p className="mt-2 font-semibold">{quote.current.planName}</p>
+          <p className="mt-2">{quote.current.planName}</p>
           <p className="mt-1 text-sm tabular-nums">
             {money(quote.current.price)}
             <span className="text-muted-foreground">/{cycle(quote.current.cycle)}</span>
@@ -21,7 +21,7 @@ export function PlanChangeSummary({ quote }: { quote: PlanChangePreview }) {
             <Icon name="arrow_forward" size="xs" />
             Novo plano
           </p>
-          <p className="mt-2 font-semibold">{quote.next.planName}</p>
+          <p className="mt-2">{quote.next.planName}</p>
           <p className="mt-1 text-sm tabular-nums">
             {money(quote.next.price)}
             <span className="text-ink-neutral/75">/{cycle(quote.next.cycle)}</span>

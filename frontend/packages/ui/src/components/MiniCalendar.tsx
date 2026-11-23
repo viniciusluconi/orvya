@@ -41,7 +41,8 @@ function DayButton({ children, className, ...props }: ComponentProps<typeof Cale
       {...props}
       className={cn(
         className,
-        large && 'mx-auto size-8 min-w-0 text-sm font-semibold',
+        // O dia fica em 400, como na agenda; o 600 fica com os dias da semana, como nos cabeçalhos de tabela.
+        large && 'mx-auto size-8 min-w-0 text-sm',
         large && modifiers.outside && !modifiers.today && 'text-muted-foreground/70',
       )}
       data-date={iso}

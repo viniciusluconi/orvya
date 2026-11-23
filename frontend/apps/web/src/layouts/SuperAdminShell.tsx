@@ -100,7 +100,7 @@ function UserMenu() {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-56">
         <DropdownMenuLabel className="font-normal">
-          <span className="block truncate font-semibold text-foreground">{me.user.name}</span>
+          <span className="block truncate text-foreground">{me.user.name}</span>
           <span className="block truncate text-xs text-muted-foreground">{me.user.email}</span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />

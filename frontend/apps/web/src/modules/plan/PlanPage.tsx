@@ -600,10 +600,11 @@ export default function PlanPage() {
                     key: 'value',
                     header: 'Valor', width: COLUMN_WIDTH.money,
                     align: 'right',
+                    // Valor da fatura em 400, como a coluna Valor das outras tabelas (o 600 fica com os totais).
                     render: (r) => (
-                      <strong className="font-semibold tabular-nums whitespace-nowrap">
+                      <span className="tabular-nums whitespace-nowrap">
                         {money(r.value)}
-                      </strong>
+                      </span>
                     ),
                   },
                   {

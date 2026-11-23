@@ -109,7 +109,7 @@ function EmailStep({ initial, rejected, settings, onNext }: { initial: string; r
     <PublicLayout accountLink={signInAside}>
       <div className="flex flex-col gap-3 text-center">
         <PageTitle display>{offer.title}</PageTitle>
-        <p className="m-0 text-base font-medium">{offer.text}</p>
+        <p className="m-0 text-base">{offer.text}</p>
       </div>
       <GoogleErrorBanner />
       <form noValidate onSubmit={submit} aria-label="Começar o cadastro" className="flex flex-col gap-5">

@@ -14,7 +14,7 @@ export function AddonsTab({ onOpen }: { onOpen: (id: string) => void }) {
   const q = useQuery({ queryKey: ['sa', 'plans', 'list', {}], queryFn: ({ signal }) => api.get<PlanAdmin[]>('/superadmin/plans', {}, { signal }) });
   const columns: Column<PlanAdmin>[] = [
     // A linha inteira abre o plano (como nas demais listagens do painel); a célula só mostra o nome e a situação.
-    { key: 'plan', header: 'Plano', render: (p) => <span className="block"><span className="font-semibold">{p.name}</span><span className="block text-xs text-muted-foreground">{!p.isActive ? 'Arquivado' : p.isPublic ? 'Vendendo' : 'Interno'}</span></span> },
+    { key: 'plan', header: 'Plano', render: (p) => <span className="block"><span>{p.name}</span><span className="block text-xs text-muted-foreground">{!p.isActive ? 'Arquivado' : p.isPublic ? 'Vendendo' : 'Interno'}</span></span> },
     ...ADDON_TYPES.map((type): Column<PlanAdmin> => ({
       key: type,
       header: ADDON_LABEL[type],
