@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ALERT_CATEGORY_LABEL, type AlertCategory } from '@orvya/shared';
-import { Button, Counter, EmptyState, Icon, PageHeader, Pagination, Segmented, Skeleton, TabPanel, Tabs, useToast } from '@orvya/ui';
+import { Button, EmptyState, Icon, PageHeader, Pagination, Segmented, Skeleton, TabPanel, Tabs, useToast } from '@orvya/ui';
 import { useRecordSelection } from '@/components/BulkTable';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
@@ -11,7 +11,6 @@ import { useUrlState } from '@/lib/useUrlState';
 import { useLiveEvents } from './live';
 import { NotificationDays, NotificationItem } from './NotificationList';
 import type { AlertRow } from './types';
-import { useAlertCounts } from './useAlertCounts';
 import { useNotificationMarks } from './useNotificationMarks';
 
 type TabKey = 'IMPORTANT' | 'ALL' | AlertCategory;
@@ -37,7 +36,6 @@ export default function AlertsPage() {
   const toast = useToast();
   const [tab, setTab] = useUrlState<TabKey>('tab', 'ALL', (value): value is TabKey => ['ALL', 'IMPORTANT', ...ORDER].includes(value));
   useLiveEvents();
-  const counts = useAlertCounts();
   const [status, setStatus] = useUrlState<ReadStatus>('status', 'UNREAD', (value): value is ReadStatus => value === 'UNREAD' || value === 'READ');
   const tabFilter = tab === 'IMPORTANT' ? { important: true } : tab === 'ALL' ? {} : { category: tab };
   const filter = { ...tabFilter, ...(status === 'UNREAD' ? { unread: true } : { read: true }) };
@@ -79,8 +77,6 @@ export default function AlertsPage() {
       toast.error(errorMessage(e), { id: toastId });
     } finally { lock.current = false; setBusy(false); }
   };
-  const c = counts.data;
-  const badge = (n?: number) => (n ? <span className="ml-1 inline-flex"><Counter value={n} tone="danger" /></span> : undefined);
   return (
     <>
       <PageHeader
@@ -92,9 +88,9 @@ export default function AlertsPage() {
           value={tab}
           onChange={setTab}
           items={[
-            { key: 'IMPORTANT', label: 'Importantes', badge: badge(c?.important) },
-            { key: 'ALL', label: 'Todas', badge: badge(c?.unread) },
-            ...ORDER.map((k) => ({ key: k as TabKey, label: ALERT_CATEGORY_LABEL[k], badge: badge(c?.byCategory[k]) })),
+            { key: 'IMPORTANT', label: 'Importantes' },
+            { key: 'ALL', label: 'Todas' },
+            ...ORDER.map((k) => ({ key: k as TabKey, label: ALERT_CATEGORY_LABEL[k] })),
           ]}
         />
       </div><TabPanel idPrefix="tabs-alertspage-1" value={tab}>

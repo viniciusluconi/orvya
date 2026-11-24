@@ -195,14 +195,15 @@ for (const width of [390, 768, 1366]) {
       const overview = navigation.getByRole('link', { name: 'Visão geral', exact: true });
       await overview.click();
       await expect(overview).toHaveAttribute('aria-current', 'page');
-      // Aba atual sem fundo, só com a borda inferior em azul mais claro sobre a linha de 2 px da barra.
+      // Aba atual sem fundo, em azul regular, com a borda inferior de 2 px no azul 400 acima da linha de 1 px da barra.
       await expect(overview).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+      await expect(overview).toHaveCSS('color', await themeColor(page, '--primary-text'));
+      await expect(overview).toHaveCSS('font-weight', '400');
       await expect(overview).toHaveCSS('border-bottom-width', '2px');
       await expect(overview).toHaveCSS('border-bottom-color', await themeColor(page, '--identity-primary-400'));
-      await expect(overview).toHaveCSS('height', '34px');
-      await expect(navigation).toHaveCSS('background-size', '100% 2px');
-      const line = await themeColor(page, '--identity-navy-subtle');
-      expect(await navigation.evaluate((element) => getComputedStyle(element).backgroundImage)).toContain(line);
+      await expect(overview).toHaveCSS('height', '40px');
+      await expect(navigation).toHaveCSS('border-bottom-width', '1px');
+      await expect(navigation).toHaveCSS('border-bottom-color', await themeColor(page, '--border'));
     }
     await expect(page).toHaveURL(/tab=data/);
     const edit = page.getByRole('button', { name: 'Editar objeto e observações', exact: true });

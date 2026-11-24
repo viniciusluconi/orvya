@@ -24,7 +24,7 @@ export interface TabItem<K extends string = string> {
   label: ReactNode;
   /** Ícone antes do rótulo (16 px). */
   icon?: ReactNode;
-  /** Quantidade de itens da aba, ao lado do rótulo. */
+  /** Quantidade de itens, ao lado do rótulo no menu secundário (`SecondarySidebar`); as abas não mostram contador. */
   count?: number;
   /** Bolinha de situação ao lado do rótulo; `label` é o texto para leitores de tela. */
   status?: { tone: StatusTone; label: string } | null;
@@ -37,15 +37,16 @@ export interface TabItem<K extends string = string> {
 }
 
 /**
- * Conteúdo padrão de uma aba (`Tabs` e `SecondarySidebar`): ícone, rótulo, contador e situação. O contador é visual: o
- * nome da aba continua o rótulo (e a situação, que tem nome próprio), igual no aplicativo e no Super Admin.
+ * Conteúdo padrão de uma aba (`Tabs`) e de um item do menu secundário (`SecondarySidebar`): ícone, rótulo, contador (só
+ * no menu secundário; as abas não mostram contador) e situação. O contador é visual: o nome do item continua o rótulo
+ * (e a situação, que tem nome próprio), igual no aplicativo e no Super Admin.
  */
 export function TabContent<K extends string>({ item, sidebar = false }: { item: TabItem<K>; sidebar?: boolean }) {
   return (
     <>
       {item.icon && <span aria-hidden className={cn('flex shrink-0', sidebar ? '[&_:is(svg,[data-symbol])]:size-5' : '[&_:is(svg,[data-symbol])]:size-4.5')}>{item.icon}</span>}
       {sidebar ? <span className="min-w-0 flex-1 truncate">{item.label}</span> : item.label}
-      {item.count !== undefined && <Badge data-slot="tab-count" aria-hidden className="tabular-nums">{item.count.toLocaleString('pt-BR')}</Badge>}
+      {sidebar && item.count !== undefined && <Badge data-slot="tab-count" aria-hidden className="tabular-nums">{item.count.toLocaleString('pt-BR')}</Badge>}
       {item.status && <StatusDot tone={item.status.tone} label={item.status.label} />}
       {item.badge}
     </>
@@ -78,7 +79,7 @@ export type TabLinkRenderer<K extends string> = (item: TabItem<K>, props: { clas
 /**
  * Abas do shadcn com ativação manual: setas, Home e End movem o foco; clique, Enter ou Espaço abrem o painel.
  * Com `renderLink` (ou itens com `to`), as abas viram links de rota dentro de uma navegação com a mesma aparência; o
- * link recebe o conteúdo padrão da aba (`content`), com contador e situação.
+ * link recebe o conteúdo padrão da aba (`content`), com a situação e sem contador.
  */
 export function Tabs<K extends string>({
   items,

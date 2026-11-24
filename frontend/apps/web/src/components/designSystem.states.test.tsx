@@ -313,6 +313,8 @@ describe('estruturas de lista e navegação secundária', () => {
     expect(office.classList.contains('font-medium')).toBe(true);
     expect(security.classList.contains('font-medium')).toBe(false);
     expect(nav.getByText('Acesso')).toBeTruthy();
+    // Ao contrário das abas, o menu secundário mantém o contador.
+    expect(nav.getByRole('button', { name: /^Equipe/ }).querySelector('[data-slot="tab-count"]')!.textContent).toBe('4');
     fireEvent.click(security);
     expect(security.getAttribute('aria-current')).toBe('true');
     expect(security.classList.contains('font-medium')).toBe(true);

@@ -46,7 +46,8 @@ test('F-16 tarefa delegada gera alerta para o outro usuário; contador; marcar t
   }).toPass({ timeout: 30_000 });
   await expect(navAlerts).toHaveAccessibleName('Notificações 1 não lida');
   await expect(navAlerts.locator('[data-slot="counter"]')).toHaveText('1');
-  await expect(page.getByRole('tab', { name: /Tarefas/ })).toContainText('1');
+  // As abas não mostram contador: a contagem por categoria fica na API e o total, no cabeçalho.
+  await expect(page.getByRole('tab', { name: 'Tarefas', exact: true }).locator('[data-slot="counter"]')).toHaveCount(0);
   const counts = await api(ctx, 'GET', '/alerts/counts');
   expect(counts.unread).toBe(1);
   expect(counts.byCategory.TASK).toBe(1);

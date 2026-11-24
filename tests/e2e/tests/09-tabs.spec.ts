@@ -33,12 +33,16 @@ for (const width of [320, 1366]) {
     const first = page.getByRole('tab', { name: 'Resumo', exact: true });
     const last = page.getByRole('tab', { name: 'Histórico', exact: true });
     const list = page.getByRole('tablist').filter({ has: first });
-    const navy = await themeColor(page, '--identity-navy-subtle');
+    const line = await themeColor(page, '--border');
+    const muted = await themeColor(page, '--muted-foreground');
+    const hover = await themeColor(page, '--foreground');
+    const active = await themeColor(page, '--primary-text');
     const indicator = await themeColor(page, '--identity-primary-400');
     const transparent = 'rgba(0, 0, 0, 0)';
-    // Sem contorno nem fundo: só a linha de 2 px da barra, que a aba atual cobre com a borda inferior em azul mais claro.
-    expect(await list.evaluate(element => getComputedStyle(element).backgroundImage)).toContain(navy);
-    await expect(list).toHaveCSS('background-size', '100% 2px');
+    // Texto regular, sem contorno nem fundo: Grafite em repouso e azul na aba atual, que ganha a borda inferior de 2 px
+    // no azul 400, mais claro, logo acima da linha de 1 px da barra.
+    await expect(list).toHaveCSS('border-bottom-width', '1px');
+    await expect(list).toHaveCSS('border-bottom-color', line);
     await expect(first).toHaveAttribute('aria-selected', 'true');
     for (const tab of [first, last]) {
       await expect(tab).toHaveCSS('border-top-width', '0px');
@@ -46,22 +50,30 @@ for (const width of [320, 1366]) {
       await expect(tab).toHaveCSS('border-right-width', '0px');
       await expect(tab).toHaveCSS('border-bottom-width', '2px');
       await expect(tab).toHaveCSS('background-color', transparent);
+      await expect(tab).toHaveCSS('font-weight', '400');
+      await expect(tab).toHaveCSS('height', '40px');
     }
+    await expect(first).toHaveCSS('color', active);
     await expect(first).toHaveCSS('border-bottom-color', indicator);
+    await expect(last).toHaveCSS('color', muted);
     await expect(last).toHaveCSS('border-bottom-color', transparent);
     await last.hover();
     await expect(last).toHaveCSS('background-color', transparent);
+    await expect(last).toHaveCSS('color', hover);
     await last.click();
     await expect(last).toHaveAttribute('aria-selected', 'true');
+    await expect(last).toHaveCSS('color', active);
     await expect(last).toHaveCSS('border-bottom-color', indicator);
     await expect(last).toHaveCSS('background-color', transparent);
+    await expect(first).toHaveCSS('color', muted);
     await expect(first).toHaveCSS('border-bottom-color', transparent);
     expect(await last.evaluate(element => {
       const list = element.closest('[role="tablist"]')!;
       const bounds = list.getBoundingClientRect();
       const tab = element.getBoundingClientRect();
+      // A aba termina logo acima da linha de 1 px da barra, sem cobri-la.
       return tab.left >= bounds.left && tab.right <= bounds.right + 1 &&
-        Math.abs(tab.bottom - bounds.bottom) <= 1;
+        Math.abs(tab.bottom - (bounds.bottom - 1)) <= 0.5;
     })).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });

@@ -189,10 +189,11 @@ describe('links do design system', () => {
 });
 
 describe('abas e tabela', () => {
-  it('as abas mostram ícone, contador e situação sem mudar o rótulo da aba', () => {
+  it('as abas mostram a situação, sem contador e sem mudar o rótulo da aba', () => {
     render(<Tabs ariaLabel="Seções" value="a" onChange={vi.fn()} items={[{ key: 'a', label: 'Membros', count: 3 }, { key: 'b', label: 'Cobranças', status: { tone: 'warning', label: '2 em atraso' } }]} />);
     const tablist = within(screen.getByRole('tablist', { name: 'Seções' }));
-    expect(tablist.getByRole('tab', { name: /^Membros/ }).querySelector('[data-slot="tab-count"]')!.textContent).toBe('3');
+    // O contador fica só no menu secundário: a aba não mostra o `count`.
+    expect(tablist.getByRole('tab', { name: 'Membros' }).querySelector('[data-slot="tab-count"]')).toBeNull();
     expect(within(tablist.getByRole('tab', { name: /^Cobranças/ })).getByRole('img', { name: '2 em atraso' })).toBeTruthy();
   });
 

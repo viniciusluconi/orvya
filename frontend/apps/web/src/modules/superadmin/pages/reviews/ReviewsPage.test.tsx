@@ -134,8 +134,8 @@ describe('revisões por IA, área própria do menu', () => {
     expect(await screen.findByRole('heading', { name: 'Alterações no código' })).toBeTruthy();
     expect(screen.getByText('3 alteração(ões) sem commit')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Criar commit' })).toBeTruthy();
-    // A aba mostra quantos arquivos esperam o commit.
-    expect(within(screen.getByRole('tab', { name: /Repositório/ })).getByText('3')).toBeTruthy();
+    // A aba não mostra contador: quantos arquivos esperam o commit fica no texto da própria aba aberta.
+    expect(within(screen.getByRole('tab', { name: /Repositório/ })).queryByText('3')).toBeNull();
     cleanup();
     auth.role = 'SUPPORT';
     renderPage('/superadmin/reviews?tab=repository');

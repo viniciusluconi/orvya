@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePagedQuery } from '@/lib/usePagedQuery';
 import { Link, useNavigate } from 'react-router-dom';
 import { PUBLICATION_STATUS_LABEL } from '@orvya/shared';
-import { Icon, Badge, BulkBar, rowActionsClass, Checkbox, Counter, Banner, Button, Dropdown, EmptyState, FilterButton, FilterChips, IconButton, PageHeader, Pagination, Skeleton, Tabs, Toolbar, useConfirm, useToast, type FilterGroup } from '@orvya/ui';
+import { Icon, Badge, BulkBar, rowActionsClass, Checkbox, Banner, Button, Dropdown, EmptyState, FilterButton, FilterChips, IconButton, PageHeader, Pagination, Skeleton, Tabs, Toolbar, useConfirm, useToast, type FilterGroup } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
 import { collectCursorResults } from '@/lib/bulkSelection';
@@ -206,7 +206,6 @@ export default function PublicationsPage() {
             items={(['RECEIVED', 'ASSIGNED', 'REJECTED'] as Status[]).map((k) => ({
               key: k,
               label: k === 'RECEIVED' ? 'Recebidas' : k === 'ASSIGNED' ? 'Concluídas' : 'Dispensadas',
-              badge: c && k === 'RECEIVED' ? <Counter value={c[k]} /> : undefined,
             }))}
           /><TabPanel idPrefix="tabs-publicationspage-1" value={status}>
           <Toolbar>
