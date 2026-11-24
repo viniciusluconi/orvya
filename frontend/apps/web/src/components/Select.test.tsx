@@ -12,41 +12,30 @@ const options = [
   { value: 'd', label: 'Contrato' },
 ];
 
-describe('Select com lista padronizada e contrato de formulário', () => {
-  it('abre a lista do app, ignora opções desabilitadas e envia o valor escolhido', () => {
+describe('Select nativo, com a lista do navegador e o contrato de formulário', () => {
+  it('não abre lista própria: a lista é a do navegador, com as opções desabilitadas e o valor enviado', () => {
     const change = vi.fn();
     render(<form><Select name="type" aria-label="Tipo" defaultValue="c" options={options} onChange={change} /></form>);
     const control = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Tipo' });
+    expect(control.tagName).toBe('SELECT');
+    expect(fireEvent.pointerDown(control, { button: 0 })).toBe(true);
+    expect(fireEvent.mouseDown(control)).toBe(true);
     fireEvent.click(control);
-    const list = screen.getByRole('listbox');
-    expect(list.closest('[data-slot="select-content"]')).toBeTruthy();
-    fireEvent.click(screen.getByRole('option', { name: 'Bloqueada' }));
-    expect(control.value).toBe('c');
-    expect(change).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('option', { name: 'Água' }));
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(document.querySelector('[data-slot="select-content"]')).toBeNull();
+    expect(screen.getByRole<HTMLOptionElement>('option', { name: 'Bloqueada' }).disabled).toBe(true);
+    fireEvent.change(control, { target: { value: 'a' } });
+    expect(change).toHaveBeenCalledTimes(1);
     expect(control.value).toBe('a');
     expect(new FormData(control.form!).get('type')).toBe('a');
-    expect(list.isConnected).toBe(false);
-    expect(document.body.hasAttribute('data-scroll-locked')).toBe(false);
   });
-  it('filtra sem acentos e escolhe pelo teclado preservando o índice original', () => {
-    const change = vi.fn();
-    render(<Select aria-label="Tipo" defaultValue="a" options={options} onChange={change} />);
+
+  it('as teclas ficam com o navegador: nenhuma é interceptada pelo app', () => {
+    render(<Select aria-label="Tipo" defaultValue="a" options={options} />);
     const control = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Tipo' });
-    fireEvent.click(control);
-    const search = screen.getByRole('combobox', { name: 'Tipo' });
-    expect(screen.getAllByRole('combobox')).toEqual([search]);
-    expect(screen.getByRole('listbox').querySelector('input')).toBeNull();
-    fireEvent.change(search, { target: { value: 'cafe' } });
-    expect(screen.getAllByRole('option')).toHaveLength(1);
-    expect(screen.getByRole('option', { name: 'Café' })).toBeTruthy();
-    fireEvent.keyDown(search, { key: 'Enter' });
-    expect(control.value).toBe('c');
-    expect(change).toHaveBeenCalledTimes(1);
-    expect(document.activeElement).toBe(control);
-    fireEvent.click(control);
-    fireEvent.change(screen.getByRole('combobox', { name: 'Tipo' }), { target: { value: 'inexistente' } });
-    expect(screen.getByText('Nenhuma opção encontrada')).toBeTruthy();
+    for (const key of ['c', 'Enter', ' ', 'ArrowDown', 'End', 'F4']) expect(fireEvent.keyDown(control, { key })).toBe(true);
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(screen.getAllByRole('combobox')).toEqual([control]);
   });
 
   it('preserva valor controlado, nome, erro, FormData e uma única opção vazia', () => {
@@ -103,47 +92,42 @@ describe('Select com lista padronizada e contrato de formulário', () => {
     expect(ref.current?.value).toBe('a');
   });
 
-  it('pesquisar não altera a seleção e o ícone decorativo não altera o nome do campo', () => {
+  it('a instrução fica escondida na lista e o ícone decorativo não altera o nome do campo', () => {
     render(<Field label="Tipo"><Select leadingIcon={<Icon name="person" />} placeholderOnly placeholder="Selecione um tipo" defaultValue="c" options={options} /></Field>);
     const control = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Tipo' });
-    fireEvent.click(control);
-    expect(screen.queryByRole('option', { name: 'Selecione um tipo' })).toBeNull();
-    const search = screen.getByRole<HTMLInputElement>('combobox', { name: 'Tipo' });
-    fireEvent.change(search, { target: { value: 'agua' } });
-    expect(search.value).toBe('agua');
+    expect(Array.from(control.options).find((option) => option.label === 'Selecione um tipo')?.hidden).toBe(true);
     expect(control.selectedOptions[0].label).toBe('Café');
-    fireEvent.keyDown(search, { key: 'Enter' });
+    fireEvent.change(control, { target: { value: 'a' } });
     expect(control.selectedOptions[0].label).toBe('Água');
-    expect(control.value).toBe('a');
   });
 
-  it('a busca de opções recebe o foco também dentro dos filtros; Escape fecha só a lista', async () => {
+  it('dentro dos filtros, o seletor é o próprio <select> do painel', async () => {
     render(<FilterButton title="Filtros da página">{() => <Field label="Tipo"><Select options={options} /></Field>}</FilterButton>);
     fireEvent.click(screen.getByRole('button', { name: 'Filtrar' }));
-    const select = screen.getByRole('combobox', { name: 'Tipo' });
-    fireEvent.click(select);
-    const search = await screen.findByRole('combobox', { name: 'Tipo' });
-    await waitFor(() => expect(document.activeElement).toBe(search));
-    fireEvent.keyDown(search, { key: 'Escape' });
-    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+    const select = await screen.findByRole<HTMLSelectElement>('combobox', { name: 'Tipo' });
     expect(screen.getByRole('dialog', { name: 'Filtros da página' }).contains(select)).toBe(true);
-    expect(document.activeElement).toBe(select);
+    fireEvent.change(select, { target: { value: 'd' } });
+    expect(select.value).toBe('d');
+    expect(screen.queryByRole('listbox')).toBeNull();
   });
 
-  it('as setas pulam a opção desabilitada e alcançam o cadastro sem enviá-lo como valor', async () => {
+  it('o cadastro fica num botão ao lado, sem virar opção nem valor do formulário', async () => {
     const create = vi.fn(() => true);
     render(<form><Select name="type" aria-label="Tipo" defaultValue="a" options={options} onCreate={create} /></form>);
     const control = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Tipo' });
-    fireEvent.click(control);
-    const search = screen.getByRole('combobox', { name: 'Tipo' });
-    fireEvent.keyDown(search, { key: 'ArrowDown' });
-    expect(search.getAttribute('aria-activedescendant')).toBe(screen.getByRole('option', { name: 'Café' }).id);
-    fireEvent.keyDown(search, { key: 'End' });
-    expect(search.getAttribute('aria-activedescendant')).toBe(screen.getByRole('option', { name: 'Cadastrar novo' }).id);
-    fireEvent.keyDown(search, { key: 'Enter' });
+    expect(screen.queryByRole('option', { name: 'Cadastrar novo' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Cadastrar novo' }));
     expect(create).toHaveBeenCalledExactlyOnceWith('');
-    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(control));
     expect(new FormData(control.form!).get('type')).toBe('a');
-    expect(document.activeElement).toBe(control);
+  });
+
+  it('o erro do cadastro aparece abaixo do campo e descreve o seletor', async () => {
+    const create = vi.fn(() => { throw new Error('Esse nome já existe.'); });
+    render(<Select aria-label="Tipo" defaultValue="a" options={options} onCreate={create} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Cadastrar novo' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('Esse nome já existe.');
+    expect(screen.getByRole('combobox', { name: 'Tipo' }).getAttribute('aria-describedby')).toContain(alert.id);
   });
 });

@@ -337,6 +337,16 @@
   outline-offset: -2px;
 }
 
+/* Listas de seleção nativas: a lista aberta é a do navegador, com a fonte do app no campo e nas opções e, no tema
+   escuro, a versão escura do navegador. */
+select,
+select :is(option, optgroup) {
+  font-family: inherit;
+}
+.dark select {
+  color-scheme: dark;
+}
+
 /* Hoje na agenda e nos seletores de data usa o Marinho da identidade em ambos os temas. */
 [aria-current='date'] {
   background-color: var(--identity-navy);

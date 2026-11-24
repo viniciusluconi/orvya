@@ -9,11 +9,16 @@ export async function catalogTitle(client: { get: (path: string) => Promise<any>
   return { type, title, titleItemId: item.id as string };
 }
 
+/**
+ * Botão de cadastro do `Select` com `onCreate`: o seletor é o `<select>` nativo, cuja lista não aceita ações, então o
+ * cadastro fica no botão "+" ao lado dele, no mesmo grupo (`native-select-wrapper`), e nunca é uma opção.
+ */
+export function createButton(select: Locator, name = 'Cadastrar novo') {
+  return select.locator('xpath=ancestor::*[@data-slot="native-select-wrapper"][1]').getByRole('button', { name, exact: true });
+}
+
 export async function registerTitle(page: Page, select: Locator, title: string) {
-  await select.click();
-  const register = page.getByRole('option', { name: 'Cadastrar novo', exact: true });
-  await expect(page.getByRole('listbox').getByRole('option').last()).toHaveText('Cadastrar novo');
-  await register.click();
+  await createButton(select).click();
   const modal = page.getByRole('dialog', { name: /^Cadastrar item —/ });
   await modal.getByRole('textbox', { name: 'Título', exact: true }).fill(title);
   await modal.getByRole('button', { name: 'Salvar' }).click();

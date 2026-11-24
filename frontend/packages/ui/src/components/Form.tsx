@@ -260,7 +260,10 @@ export type SelectProps = SelectHTMLAttributes<HTMLSelectElement> & Common & Pic
   placeholderOnly?: boolean;
 };
 
-/** Seletor pesquisável único, com cadastro opcional. O próprio controle visível recebe register, reset e foco de erro. */
+/**
+ * Seletor único com a lista nativa do navegador (a fonte do app nas opções) e cadastro opcional por um botão "+" ao
+ * lado. O próprio controle visível recebe register, reset e foco de erro.
+ */
 export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select({ invalid, className, style, options, placeholder, placeholderOnly, title, size: _size, ...rest }, ref) {
   const aria = useFieldControl({ invalid, ...rest });
   const choices = placeholder === undefined

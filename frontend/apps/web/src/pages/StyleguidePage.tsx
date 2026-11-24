@@ -156,13 +156,14 @@ export default function StyleguidePage() {
           <Field label="Seleção">
             <Select options={[{ value: '0', label: 'Baixa' }, { value: '1', label: 'Média' }, { value: '2', label: 'Alta' }]} />
           </Field>
-          <Field label="Assunto" hint="Pesquise ou cadastre um assunto na lista.">
+          <Field label="Assunto" hint="Escolha na lista ou cadastre um assunto pelo botão +.">
             <Select leadingIcon={<Icon name="folder" />} value={subject} onChange={event => setSubject(event.target.value)}
               placeholder="Selecione um assunto" placeholderOnly options={subjects.map(label => ({ value: label, label }))}
-              onCreate={term => {
-                if (!term) throw new Error('Digite o nome do assunto.');
-                setSubjects(current => current.includes(term) ? current : [...current, term]);
-                setSubject(term);
+              onCreate={() => {
+                // Demonstração: a lista nativa não tem pesquisa, então o cadastro cria um assunto numerado e o seleciona.
+                const name = `Assunto ${subjects.length + 1}`;
+                setSubjects(current => current.includes(name) ? current : [...current, name]);
+                setSubject(name);
                 return true;
               }} />
           </Field>
