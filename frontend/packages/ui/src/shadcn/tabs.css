@@ -1,14 +1,14 @@
 .orvya-tab-bar {
   /*
-   * Abas em texto regular, sem contorno e sem fundo: Grafite em repouso, a cor do texto no hover e azul na aba atual, que
-   * ganha uma borda inferior de 2 px no azul 400 da paleta, mais claro que o texto (o texto de 13 px precisa do contraste
-   * do azul de texto), logo acima da linha de 1 px da barra, na cor das bordas. Texto e linha seguem os tokens
-   * semânticos, que já trocam de tom no escuro.
+   * Abas em texto regular, sem contorno e sem fundo: Grafite em repouso, a cor do texto no hover e, na aba atual, texto e
+   * borda inferior de 3 px no azul 400 da paleta, logo acima da linha de 1 px da barra, na cor das bordas. Texto e linha
+   * seguem os tokens semânticos, que já trocam de tom no escuro.
    */
   --tab-text: var(--muted-foreground);
   --tab-hover: var(--foreground);
-  --tab-active: var(--primary-text);
   --tab-indicator: var(--identity-primary-400);
+  /* Texto e borda da aba atual na mesma cor, nos dois temas. */
+  --tab-active: var(--tab-indicator);
   display: flex;
   width: 100%;
   max-width: 100%;
@@ -21,16 +21,19 @@
   scrollbar-width: none;
 }
 
-/* No escuro, a borda da aba atual fica em Céu, o mesmo tom do texto da aba atual. */
+/* No escuro, a aba atual (texto e borda inferior) fica em Céu. */
 .dark .orvya-tab-bar { --tab-indicator: var(--identity-sky); }
 
 .orvya-tab {
   flex: none;
-  /* 38 px de aba, a altura dos controles, e os 2 px da borda inferior, transparente fora da aba atual. */
-  height: 40px;
+  /*
+   * 39 px de aba e os 3 px da borda inferior, transparente fora da aba atual: o texto de 13 px fica centrado, com 15 px
+   * entre a base das letras e a borda.
+   */
+  height: 42px;
   padding: 0 15px;
   border: 0;
-  border-bottom: 2px solid transparent;
+  border-bottom: 3px solid transparent;
   border-radius: 0;
   background: transparent;
   color: var(--tab-text);

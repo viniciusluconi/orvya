@@ -79,7 +79,7 @@ test('perfil: foto ampliada, apelido oculto e espaçamento do cabeçalho', async
   const currentTab = page.locator('a[data-slot="navigation-menu-link"]', { hasText: 'Identificação' });
   await expect(currentTab).toHaveAttribute('aria-current', 'page');
   await expect(currentTab).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-  await expect(currentTab).toHaveCSS('color', await themeColor(page, '--primary-text'));
+  await expect(currentTab).toHaveCSS('color', await themeColor(page, '--identity-primary-400'));
   await expect(currentTab).toHaveCSS('border-bottom-color', await themeColor(page, '--identity-primary-400'));
   for (const button of await page.locator('header > .ml-auto > button').all()) {
     await expect(button).toHaveCSS('margin-left', '2px');
