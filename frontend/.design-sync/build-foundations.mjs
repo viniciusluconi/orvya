@@ -132,7 +132,7 @@ const swatch = (v, label, utilName) => {
     ['Cabeçalho de tabela', 'font-size:13px;font-weight:600', 'Distribuído em'],
     ['Texto auxiliar', 'font-size:var(--text-xs);color:var(--muted-foreground)', 'Atualizado às 18:38'],
   ].map(([k, s, t]) => `<div class="row"><div class="k">${k}</div><div style="${s}">${t}</div></div>`).join('');
-  const body = `<h2>Tipografia</h2><p class="lead"><strong>Source Sans 3</strong>, a fonte única, em textos, interface, dados e códigos, com algarismos tabulares (<code>font-sans</code> / <code>var(--font-sans)</code>, já aplicada ao corpo), e também em títulos, destaques e números grandes (<code>font-heading</code>, com o espaçamento de −1%). Pesos 400, 500 e 600; ícones Material Symbols Rounded em SVG (peso 400, tamanho óptico 24), na escala de 16, 18, 20, 24, 32 e 40 px. Corpo padrão: <code>text-sm</code> (14px).</p>
+  const body = `<h2>Tipografia</h2><p class="lead"><strong>Akzidenz-Grotesk BE</strong>, a fonte única, em textos, interface, dados e códigos, com algarismos tabulares (<code>font-sans</code> / <code>var(--font-sans)</code>, já aplicada ao corpo), e também em títulos, destaques e números grandes (<code>font-heading</code>, com o espaçamento de −1%). Pesos 400, 500 e 600; ícones Material Symbols Rounded em SVG (peso 300, GRAD 200, tamanho óptico 24; close e search com peso 400 e GRAD 0), na escala de 16, 18, 20, 24, 32 e 40 px. Corpo padrão: <code>text-sm</code> (14px).</p>
 <h3>Escala</h3>${rows}<h3>Pesos</h3>${weights}<h3>Papéis no app</h3>${roles}`;
   mkdirSync(join(cardsOut, 'Typography'), { recursive: true });
   writeFileSync(join(cardsOut, 'Typography/Typography.html'), page('Type', 'Tipografia', body, 1000));

@@ -1,5 +1,21 @@
 # Histórico de versões
 
+## [1.6.12] — 24/11/2026
+
+### Notas da revisão
+
+[App] A Akzidenz-Grotesk BE passa a ser a fonte única do app, do Portal, do Super Admin, dos e-mails, dos PDFs gerados pelo Orvya (relatórios, cálculos, documentos padrão, comprovantes e boletos simulados) e a fonte indicada nos DOCX e nas planilhas XLSX, no lugar da Source Sans 3. Na publicação, refazer as imagens do app e do engine.
+
+### Alterações realizadas
+
+- [App] Akzidenz-Grotesk BE no app, no Portal e no Super Admin, servida pelo próprio app (Regular, Medium e Bold, com as itálicas)
+- [App] Akzidenz-Grotesk BE nos PDFs de relatórios, cálculos, documentos padrão, comprovantes e boletos simulados, com Bold nos destaques
+- Akzidenz-Grotesk BE na pilha de fontes dos e-mails e como fonte padrão dos DOCX exportados e das planilhas XLSX
+- Testes das fontes dos PDFs, do DOCX e dos e-mails e documentação da identidade visual e dos cálculos
+- [App] Lista de processos com as colunas Processo, Classe / Assunto, Juízo e Últ. andamento; Ação passa a Classe, Objeto a Assunto e Última movimentação a Último andamento na ficha, no formulário, no Portal, nos filtros e nas exportações
+- [App] Foco com linha de 1 px e brilho em degradê na cor do foco, que vai apagando, em botões, campos, painéis e menus
+- [App] Ícones Material Symbols Rounded com peso 300 e GRAD 200 (close e search nos eixos padrão); Cancelar atividade com o ícone de cancelar
+
 ## [1.6.11] — 24/11/2026
 
 ### Notas da revisão
