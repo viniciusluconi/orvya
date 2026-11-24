@@ -1,5 +1,43 @@
 # Histórico de versões
 
+## [1.6.10] — 24/11/2026
+
+### Notas da revisão
+
+[App] Novos cálculos previdenciários pela Fábrica de Cálculos, quando liberados para o escritório: a tela Cálculos passa a abrir com as calculadoras RGPS Benefícios, Atrasados e Utilidades e com Meus cálculos. As abas ficam em texto regular e sem contador, e o monitoramento do processo usa ícones de Wi-Fi.
+
+No Super Admin, chegam a integração com a Fábrica de Cálculos e o envio de conversões ao Google Ads pela Data Manager API, com teste e reenvio das falhas. O cadastro registra o aceite dos avisos pelo WhatsApp, os e-mails perdem o ícone do destaque e a carga inicial e o IPC-FIPE manual dos índices foram corrigidos.
+
+Na publicação, rodar as três migrações (inclui a tabela RgpsCalculation com RLS). A chave FABRICA_CALCULOS_API_KEY é opcional, e a funcionalidade rgpsCalculations nasce desligada.
+
+### Alterações realizadas
+
+- [App] Cálculos previdenciários pela Fábrica de Cálculos, liberados pela funcionalidade de cálculos RGPS, com a tela Cálculos abrindo nas calculadoras Atualização judicial, RGPS Benefícios, RGPS Atrasados, RGPS Utilidades e Meus cálculos
+- [App] RGPS Benefícios com tempo de contribuição, análise das regras da EC 103/2019, reafirmação da DER e RMI por marco temporal, com importação do CNIS e de arquivos da Fábrica
+- [App] RGPS Atrasados com liquidação de devidos menos pagos, correção, juros, SELIC, prescrição, honorários, multa, acordo, alçada e valor da causa
+- [App] Cálculos previdenciários salvos com processo e pessoa, demonstrativos em PDF para baixar ou salvar em Documentos e link para reabrir na Fábrica
+- [App] RGPS Utilidades com enquadramento de tempo especial, soma de tempo, conversor especial, prescrição, intervalo, Simulador TC, Simulador RMA, segmentador de PDF e extrator de padrões
+- [App] Meus cálculos com os cálculos de atualização judicial e os previdenciários juntos, com busca e filtro por calculadora
+- [App] Abas em texto regular, com hover na cor do texto, aba atual em azul e linha fina na barra, sem contador em Notificações e Publicações
+- [App] Ícones de Wi-Fi no monitoramento do processo para ativo, com problema e desligado
+- Integração Fábrica de Cálculos no Super Admin com chave de API cifrada, liga e desliga, teste sem gastar cota e uso das últimas 24 horas
+- Envio de conversões ao Google Ads pela Data Manager API como alternativa ao arquivo, com conta de serviço ou OAuth e ações de conversão por evento
+- Envio automático a cada 10 minutos, com espera de 6 horas do clique, novas tentativas com espera crescente e consulta do processamento no Google
+- E-mail e celular com hash nas conversões otimizadas para leads, respeitando a oposição à medição e as contas fora do envio
+- Painel de conversões com fila filtrada por falhas e pendências, resumo por plataforma, teste de validação sem gravar e reenvio das falhas
+- Arquivo de importação com Order ID, amostra para conferir o formato, repetição por 7 dias e janela contada a partir do clique
+- Nomes padrão dos eventos de início do teste e de importação de processos atualizados
+- Comando de terminal para consultar e operar a saída de conversões de anúncios
+- Registro no cadastro do aceite dos avisos da conta pelo WhatsApp, com envio das boas-vindas e sem desfazer um pedido de parar
+- Modelos recomendados do WhatsApp com textos mais acolhedores, links atuais e botão de parar no retomar atendimento
+- Correção da carga inicial vazia dos índices, que passa a falhar e aguardar 10 minutos em vez de repetir a cada minuto
+- Correção do IPC-FIPE manual, que exige a série carregada, e da cobertura da meta SELIC, que não recua mais
+- Remoção dos ícones do destaque dos e-mails, mantendo só o cadeado do aviso de segurança
+- Migrações da tabela de cálculos previdenciários com RLS, dos campos da Data Manager API nas conversões e da origem do aceite no cadastro
+- Armazenamento ilimitado nos planos do site externo
+- Documentação dos cálculos previdenciários, das conversões de anúncios, da revisão da integração de índices e do relatório da campanha do Google Ads
+- Testes dos cálculos previdenciários, das conversões do Google Ads, do cadastro, do atendimento e das abas, e registro da versão 1.6.9 no CHANGELOG
+
 ## [1.6.9] — 23/11/2026
 
 ### Notas da revisão
