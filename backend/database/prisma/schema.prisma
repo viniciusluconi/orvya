@@ -47,6 +47,7 @@ enum RecurrenceCycle {
 
 model User {
   debtCalculations DebtCalculation[]
+  rgpsCalculations RgpsCalculation[]
   id                      String          @id @default(cuid())
   email                   String          @unique
   name                    String
@@ -294,6 +295,7 @@ model PlanAddon {
 
 model Tenant {
   debtCalculations DebtCalculation[]
+  rgpsCalculations RgpsCalculation[]
   id                 String                 @id @default(cuid())
   slug               String                 @unique
   name               String
@@ -772,6 +774,7 @@ enum ContactKind {
 
 model Contact {
   debtCalculations DebtCalculation[]
+  rgpsCalculations RgpsCalculation[]
   id                String                @id @default(cuid())
   tenantId          String
   kind              ContactKind
@@ -875,6 +878,7 @@ model MatterRecordCounter {
 
 model Matter {
   debtCalculations DebtCalculation[]
+  rgpsCalculations RgpsCalculation[]
   id              String           @id @default(cuid())
   tenantId        String
   recordNumber    Int              @default(dbgenerated())
@@ -1881,6 +1885,53 @@ model DebtCalculationResult {
   grandTotalDisplay String // TOTAL com 2 casas (roundDisplay), usado na lista
 
   @@index([calculationId, computedAt(sort: Desc)])
+}
+
+/// Cálculo previdenciário (RGPS) feito pela API da Fábrica de Cálculos do TRF3: entrada no contrato da Fábrica,
+/// resultado, demonstrativos em PDF no armazenamento e permalinks. Situação: DRAFT, QUEUED, RUNNING, COMPUTED ou FAILED.
+model RgpsCalculation {
+  id           String    @id @default(cuid())
+  tenantId     String
+  tenant       Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  createdById  String?
+  createdBy    User?     @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  matterId     String?
+  matter       Matter?   @relation(fields: [matterId], references: [id], onDelete: SetNull)
+  contactId    String?
+  contact      Contact?  @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  /// BENEFICIOS (tempo de contribuição, análise de benefícios e RMI), ATRASADOS ou VALOR_CAUSA.
+  kind         String
+  description  String    @default("") @db.VarChar(400)
+  /// Entrada no contrato da Fábrica (CalculoTempoApi/CalculoRmiApi ou CalculoAtrasadosApi).
+  input        Json      @default("{}")
+  /// Opções do Orvya: calcularRmi, porGrupos.
+  options      Json      @default("{}")
+  status       String    @default("DRAFT")
+  result       Json?
+  messages     Json      @default("[]")
+  errorCode    String?
+  errorMessage String?
+  /// Endereços para reabrir o cálculo na Fábrica (tempo, rmi, atrasados).
+  permalinks   Json      @default("{}")
+  /// Demonstrativos: parte => {key, name, pages, size}.
+  pdfs         Json      @default("{}")
+  summaryLabel String?
+  summaryValue Decimal?  @db.Decimal(17, 2)
+  /// Job em andamento: a edição apaga e o resultado atrasado é descartado.
+  runToken     String?
+  queuedAt     DateTime? @db.Timestamptz(3)
+  computedAt   DateTime? @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @db.Timestamptz(3)
+
+  @@unique([id, tenantId])
+  @@index([tenantId, updatedAt(sort: Desc)])
+  @@index([tenantId, kind])
+  @@index([tenantId, matterId])
+  @@index([tenantId, contactId])
+  @@index([matterId])
+  @@index([contactId])
+  @@index([status, queuedAt])
 }
 
 model CalculationSyncState {
@@ -2911,9 +2962,15 @@ model MarketingConversion {
   sentAt       DateTime?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @default(now()) @updatedAt
+  // Data Manager API (Google Ads): clique, próxima tentativa ou consulta, requisição aceita e confirmação.
+  clickAt       DateTime?
+  nextAttemptAt DateTime?
+  requestId     String?
+  confirmedAt   DateTime?
 
   @@unique([tenantId, event, reference, destination])
   @@index([destination, status, occurredAt])
+  @@index([destination, status, nextAttemptAt])
 }
 
 model Partner {

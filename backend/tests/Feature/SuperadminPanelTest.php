@@ -137,9 +137,13 @@ class SuperadminPanelTest extends TestCase
         $r = $platform['client']->get('/superadmin/integrations/overview');
         $this->assertSame(200, $r->status(), $r->getContent());
         $keys = array_column($r->json('items'), 'key');
-        $this->assertSame(['asaas', 'office-charges', 'smtp', 'storage', 'google', 'whatsapp', 'odsign', 'ads-conversions'], $keys);
+        $this->assertSame(['asaas', 'office-charges', 'smtp', 'storage', 'google', 'whatsapp', 'odsign', 'ads-conversions', 'fabrica-calculos'], $keys);
         // Conversões de anúncios: desligadas por padrão, sem pixel.
         $this->assertSame('off', collect($r->json('items'))->firstWhere('key', 'ads-conversions')['state']);
+        // Fábrica de Cálculos: nasce desligada e sem chave.
+        $fabrica = collect($r->json('items'))->firstWhere('key', 'fabrica-calculos');
+        $this->assertSame('off', $fabrica['state']);
+        $this->assertSame('Não configurada', $fabrica['stateLabel']);
         $asaas = collect($r->json('items'))->firstWhere('key', 'asaas');
         $this->assertSame('simulated', $asaas['state']);
         $this->assertSame('integration.asaas', $asaas['reviewKey']);
@@ -154,8 +158,8 @@ class SuperadminPanelTest extends TestCase
         $this->assertSame(['courts', 'indices', 'anthropic', 'openai', 'github'], $opsKeys);
         // OpenAI: nasce desligada (sem chave nem conexão, "não configurada").
         $this->assertSame('off', collect($ops['client']->get('/superadmin/integrations/overview')->json('items'))->firstWhere('key', 'openai')['state']);
-        // As 8 da área Plataforma e as 5 da Operação (o SMS+ saiu com a remoção do SMS).
-        $this->assertSame(13, count($this->createSuperAdmin()['client']->get('/superadmin/integrations/overview')->json('items')));
+        // As 9 da área Plataforma (com a Fábrica de Cálculos) e as 5 da Operação (o SMS+ saiu com a remoção do SMS).
+        $this->assertSame(14, count($this->createSuperAdmin()['client']->get('/superadmin/integrations/overview')->json('items')));
         $this->assertSame(422, $platform['client']->put('/superadmin/integrations/google/enabled', ['enabled' => true])->status());
     }
 }

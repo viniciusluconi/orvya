@@ -12,6 +12,7 @@ const SECTIONS: Record<string, string> = {
 const PAGES: Record<string, string> = {
   'workspace/lists': 'Gerenciar listas', 'contacts/new': 'Adicionar contato', 'contacts/merge': 'Mesclar contatos',
   'matters/new': 'Adicionar processo', 'matters/history': 'Andamentos', 'calculos/novo': 'Adicionar cálculo',
+  'calculos/meus': 'Meus cálculos', 'calculos/atualizacao': 'Atualização judicial', 'calculos/rgps': 'Previdenciário',
   'documents/new': 'Adicionar documento', 'documents/generate': 'Gerar documento',
   'documents/templates': 'Modelos de documento', 'publications/settings': 'Configurar publicações',
   'financial/entries': 'Lançamentos', 'financial/bills': 'Faturas', 'financial/honoraries': 'Honorários',

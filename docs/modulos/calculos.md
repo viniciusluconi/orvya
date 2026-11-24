@@ -2,6 +2,12 @@
 
 Porte de `packages/shared/src/calc` (motor) e `apps/api/src/modules/calculations` (API, índices, sincronização e jobs).
 
+Com a funcionalidade `rgpsCalculations` liberada, `/app/calculos` passa a ser a tela inicial com as calculadoras em
+cards, e este cálculo aparece como **Atualização judicial** (novo em `/app/calculos/novo`, lista em
+`/app/calculos/atualizacao` e em Meus cálculos), ao lado dos cálculos previdenciários pela Fábrica de Cálculos
+([calculos-previdenciarios.md](calculos-previdenciarios.md)). Sem ela, nada muda nesta tela. Os links antigos com
+filtros (`?matterId=`, `?contactId=`, `?q=`, `?status=`) continuam abrindo a lista.
+
 ## Origem → novo
 
 | Original | Laravel |
@@ -44,7 +50,7 @@ Jobs: `calculations.indices.sync` (fila, 2880 tentativas a cada 30 s) e cron `ca
 | `tests/Unit/CalcPresentationTest.php` | `presentation/*` contra `tests/Fixtures/calc/presentation.json` | 60 passaram (272) |
 | `tests/Unit/CalculationSourcesTest.php` | `calculation-sources.test.ts` + rede dos conectores | 13 passaram (51) |
 | `tests/Unit/CalculationSchedulerTest.php` | `calculation-scheduler.test.ts` | 5 passaram (11) |
-| `tests/Feature/CalculationsTest.php` | `calculations.api.test.ts` + ramos de `sync.ts` sem teste na origem | 20 passaram (179), 10/11/2026, com o teste do IPC-IBGE indisponível |
+| `tests/Feature/CalculationsTest.php` | `calculations.api.test.ts` + ramos de `sync.ts` sem teste na origem | 24 passaram (240), 24/11/2026, com fonte fora do ar, complementar sem sobrescrever o publicado, carga inicial vazia e cobertura da meta SELIC ([revisão da integração](revisoes/integracao-indices.md)) |
 
 Fixtures em `tests/Fixtures/calc/`: `golden.json` e `series.json` (cópias idênticas, mesmo SHA-256), `decimal-ops.json` e `presentation.json` (gerado executando o TypeScript original, somente leitura, no Node da imagem do engine). O PDF dos testes vem do serviço Node real; a validação confere `%PDF`, tipo e nome, não o layout.
 
@@ -57,7 +63,16 @@ Fixtures em `tests/Fixtures/calc/`: `golden.json` e `series.json` (cópias idên
 - **Cancelamento:** `onWorkerStopping` virou o repasse de SIGTERM/SIGQUIT ao cancelamento enquanto o job roda, mantendo o tratamento do worker. Fora do worker não há cancelamento. O SIGTERM só deve chegar quando o Horizon encerra: com o pool do Horizon dimensionado pela fila (`minProcesses` 1), o supervisor terminava o worker do tick a cada minuto e toda rodada abortava com "Worker interrompido"; o pool agora é fixo (`config/horizon.php`, `Revisao/HorizonEscalaTest`; ver §12 de `docs/historico/portabilidade/REVISAO_FUNCIONAL.md`). Uma rodada cancelada não grava o `backfillRetry`, então o tick seguinte refaz o backfill pendente.
 - **Rede:** limite de 32 MB lido por streaming e prazo total de 30 s conferido entre blocos (uma leitura parada é limitada pelo timeout de socket de 30 s). Esperas entre tentativas usam `Sleep` (falsificado nos testes). O caminho real de streaming foi conferido contra `http://engine:3300/health`; nenhuma fonte pública foi chamada.
 - **Sem verificação real:** as fontes BCB/IBGE/IPEA/B3 só foram exercitadas com respostas simuladas, como na origem. O IPC-IBGE continua sem valores (lacuna da origem); desde a §16 da revisão funcional aparece como indisponível (ver Pendências).
-- Nenhum defeito do original foi corrigido.
+- Até 23/11/2026 nenhum defeito do original tinha sido corrigido. A revisão da integração de 24/11/2026
+  ([integracao-indices.md](revisoes/integracao-indices.md)) corrigiu três:
+  - **carga inicial vazia** (fonte com `[]` ou 404 em todas as janelas) agora é falha ("A fonte não devolveu valores
+    da série."): a alternativa é tentada e o backfill espera 10 min, em vez de "sem alterações" repetido a cada minuto
+    na frente da agenda;
+  - **IPC-FIPE manual** exige a série já carregada ("Aguarde a carga inicial do IPC-FIPE antes de cadastrar uma
+    competência manual."): antes, a competência manual numa série vazia dava cobertura e a carga histórica desde
+    02/1939 nunca rodava;
+  - **meta SELIC** (série EVENT): a cobertura não recua quando a SGS 432 volta sem os dias que o histórico do Copom já
+    cobriu.
 
 ## Pendências
 

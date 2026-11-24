@@ -64,6 +64,14 @@ return [
         ],
     ],
 
+    // Fábrica de Cálculos (TRF3): motor dos cálculos previdenciários (RGPS Benefícios e Atrasados) pela API pública,
+    // com a chave `x-api-key` concedida pela plataforma. A variável vence o que está salvo em Super Admin › Integrações
+    // › Fábrica de Cálculos; o endereço só muda para apontar para outro ambiente da Fábrica.
+    'fabrica_calculos' => [
+        'url' => rtrim((string) (env('FABRICA_CALCULOS_URL') ?: 'https://fabrica-de-calculos.app.trf3.jus.br'), '/'),
+        'api_key' => env('FABRICA_CALCULOS_API_KEY') ?: null,
+    ],
+
     'google' => [
         'client_id' => env('GOOGLE_CLIENT_ID') ?: null,
         'client_secret' => env('GOOGLE_CLIENT_SECRET') ?: null,

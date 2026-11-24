@@ -466,6 +466,8 @@ BEGIN
     ('MatterParty', 'roleId', 'StakeholderRole', 'id', true, false),
     ('DebtCalculation', 'matterId', 'Matter', 'id', false, false),
     ('DebtCalculation', 'contactId', 'Contact', 'id', false, false),
+    ('RgpsCalculation', 'matterId', 'Matter', 'id', false, false),
+    ('RgpsCalculation', 'contactId', 'Contact', 'id', false, false),
     ('StakeholderRole', 'oppositeId', 'StakeholderRole', 'id', true, false)
   ) AS refs(source, field, target, target_key, allow_global, is_array)
   LOOP
@@ -595,6 +597,12 @@ ALTER TABLE "DebtCalculationResult" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "DebtCalculationResult";
 CREATE POLICY tenant_isolation ON "DebtCalculationResult" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
 REVOKE UPDATE ON "DebtCalculationResult" FROM orvya_app;
+
+-- Cálculos previdenciários (RGPS) pela Fábrica de Cálculos, por escritório; o job grava no contexto do escritório.
+ALTER TABLE "RgpsCalculation" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "RgpsCalculation" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "RgpsCalculation";
+CREATE POLICY tenant_isolation ON "RgpsCalculation" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
 
 -- Integração ODSign: conexão da conta (segredos cifrados) e espelho dos envelopes, por escritório.
 ALTER TABLE "OdsignConnection" ENABLE ROW LEVEL SECURITY;

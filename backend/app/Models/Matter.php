@@ -81,6 +81,11 @@ class Matter extends Model
         return $this->hasMany(DebtCalculation::class, 'matterId', 'id');
     }
 
+    public function rgpsCalculations(): HasMany
+    {
+        return $this->hasMany(RgpsCalculation::class, 'matterId', 'id');
+    }
+
     public function folder(): BelongsTo
     {
         return $this->belongsTo(Folder::class, 'folderId', 'id');

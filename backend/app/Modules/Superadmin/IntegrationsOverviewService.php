@@ -10,6 +10,7 @@ use App\Models\OutboundMessage;
 use App\Modules\Calculations\CalculationIndicesService;
 use App\Modules\Marketing\ConversionSettings;
 use App\Modules\Reviews\AiIntegrationsService;
+use App\Modules\Rgps\FabricaSettings;
 use App\Modules\SearchApi\SearchApiService;
 use App\Modules\WhatsApp\WhatsAppIntegrationService;
 use App\Modules\WhatsApp\WhatsAppSettings;
@@ -26,7 +27,7 @@ class IntegrationsOverviewService
 {
     /** Integração => área do painel. */
     public const AREA = [
-        'asaas' => 'PLATFORM', 'office-charges' => 'PLATFORM', 'smtp' => 'PLATFORM', 'storage' => 'PLATFORM', 'google' => 'PLATFORM', 'whatsapp' => 'PLATFORM', 'odsign' => 'PLATFORM', 'ads-conversions' => 'PLATFORM',
+        'asaas' => 'PLATFORM', 'office-charges' => 'PLATFORM', 'smtp' => 'PLATFORM', 'storage' => 'PLATFORM', 'google' => 'PLATFORM', 'whatsapp' => 'PLATFORM', 'odsign' => 'PLATFORM', 'ads-conversions' => 'PLATFORM', 'fabrica-calculos' => 'PLATFORM',
         'courts' => 'OPERATIONS', 'indices' => 'OPERATIONS', 'anthropic' => 'OPERATIONS', 'openai' => 'OPERATIONS', 'github' => 'OPERATIONS',
     ];
 
@@ -59,6 +60,7 @@ class IntegrationsOverviewService
                 'openai' => $this->openai(),
                 'github' => $this->github(),
                 'ads-conversions' => $this->adsConversions(),
+                'fabrica-calculos' => $this->fabricaCalculos(),
             }, null);
             $items[] = $item ?? self::item($key, self::NAMES[$key][0], self::NAMES[$key][1], 'error', 'Indisponível', 'Não foi possível ler a situação desta integração.', null, 'Desconhecida', null, false, null, self::REVIEW[$key] ?? null);
         }
@@ -80,6 +82,7 @@ class IntegrationsOverviewService
         'openai' => ['OpenAI', 'Chave de API e assinatura do ChatGPT pelo Codex CLI: IA do assistente do Atendimento e, em desenvolvimento, das revisões.'],
         'github' => ['GitHub', 'Estado do repositório, commit e envio, por ação explícita de um administrador.'],
         'ads-conversions' => ['Conversões de anúncios', 'Cadastros, ativações e pagamentos enviados pelo servidor ao Google Ads, à Meta e à Microsoft Ads, sem pixel.'],
+        'fabrica-calculos' => ['Fábrica de Cálculos', 'API do TRF3 que faz os cálculos previdenciários (RGPS Benefícios e Atrasados), a leitura do CNIS e a pesquisa de tempo especial.'],
     ];
 
     /** Alvos de revisão por IA (a Anthropic, a OpenAI e o GitHub são o próprio mecanismo e não são revisáveis). */
@@ -341,11 +344,29 @@ class IntegrationsOverviewService
     private function adsConversions(): array
     {
         $v = app(ConversionSettings::class)->view();
-        $on = array_keys(array_filter(['Google Ads' => $v['google']['enabled'], 'Meta' => $v['meta']['enabled'], 'Microsoft Ads' => $v['microsoft']['enabled']]));
+        $google = 'Google Ads ('.($v['google']['mode'] === 'API' ? 'Data Manager API' : 'arquivo').')';
+        $on = array_keys(array_filter([$google => $v['google']['enabled'], 'Meta' => $v['meta']['enabled'], 'Microsoft Ads' => $v['microsoft']['enabled']]));
         $state = $on === [] || ! $v['policyPublishedAt'] ? 'off' : 'ok';
         $label = $state === 'off' ? 'Desligada' : 'Ligada';
 
         return self::item('ads-conversions', ...self::NAMES['ads-conversions'], state: $state, stateLabel: $label, detail: $on === [] ? 'Nenhuma plataforma ligada' : implode(', ', $on), source: 'db', sourceLabel: 'Painel', lastTest: null, testable: false, toggle: null, reviewKey: null);
+    }
+
+    /** Nasce desligada: com a chave e sem ligar, aparece como desligada; ligada, vale o último teste. */
+    private function fabricaCalculos(): array
+    {
+        $v = app(FabricaSettings::class)->view();
+        if (! $v['source']) {
+            [$state, $label] = ['off', 'Não configurada'];
+        } elseif (! $v['enabled']) {
+            [$state, $label] = ['off', 'Desligada'];
+        } else {
+            [$state, $label] = self::byTest($v['lastTest']);
+        }
+        $usage = $v['usage'];
+        $detail = "{$usage['computed24h']} cálculo(s) em 24 h".($usage['failed24h'] ? " · {$usage['failed24h']} com falha" : '').($usage['queued'] ? " · {$usage['queued']} na fila" : '');
+
+        return self::item('fabrica-calculos', ...self::NAMES['fabrica-calculos'], state: $state, stateLabel: $label, detail: $detail, source: $v['source'], sourceLabel: $v['source'] === 'env' ? 'Servidor (FABRICA_CALCULOS_API_KEY)' : ($v['source'] === 'db' ? 'Painel' : 'Não configurada'), lastTest: $v['lastTest'], testable: (bool) $v['source'], toggle: $v['source'] ? ['enabled' => $v['enabled']] : null, reviewKey: null);
     }
 
     private function github(): array

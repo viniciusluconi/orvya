@@ -76,6 +76,11 @@ class Tenant extends Model
         return $this->hasMany(DebtCalculation::class, 'tenantId', 'id');
     }
 
+    public function rgpsCalculations(): HasMany
+    {
+        return $this->hasMany(RgpsCalculation::class, 'tenantId', 'id');
+    }
+
     public function memberships(): HasMany
     {
         return $this->hasMany(Membership::class, 'tenantId', 'id');

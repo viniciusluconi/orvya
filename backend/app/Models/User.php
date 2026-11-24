@@ -72,6 +72,11 @@ class User extends Model
         return $this->hasMany(DebtCalculation::class, 'createdById', 'id');
     }
 
+    public function rgpsCalculations(): HasMany
+    {
+        return $this->hasMany(RgpsCalculation::class, 'createdById', 'id');
+    }
+
     public function memberships(): HasMany
     {
         return $this->hasMany(Membership::class, 'userId', 'id');

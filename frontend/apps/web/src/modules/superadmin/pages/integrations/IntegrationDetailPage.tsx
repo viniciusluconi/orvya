@@ -18,6 +18,7 @@ import { WhatsAppPanel } from './whatsapp/WhatsAppPanel';
 import { useConnectionTest, useIntegrationToggle } from './IntegrationsOverviewPage';
 import { STATE_TONE, type IntegrationKey, type IntegrationSummary } from './types';
 import { AdsConversionsPanel } from './AdsConversionsPanel';
+import { FabricaCalculosPanel } from './FabricaCalculosPanel';
 
 function LegacyIntegration({ k }: { k: IntegrationKey }) {
   const me = useMe();
@@ -105,6 +106,7 @@ export default function IntegrationDetailPage() {
       {k === 'github' && <GitHubPanel />}
       {k === 'whatsapp' && <WhatsAppPanel />}
       {k === 'ads-conversions' && <AdsConversionsPanel />}
+      {k === 'fabrica-calculos' && <FabricaCalculosPanel />}
     </>
   );
 }

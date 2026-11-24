@@ -8,6 +8,7 @@ export {
   GavelIcon,
   HardDrive as CloudIcon,
   KeyRound as KeyRoundIcon,
+  Landmark as LandmarkIcon,
   Mail as MailIcon,
   MessagesSquare as MessagesSquareIcon,
   Merge as GithubIcon,

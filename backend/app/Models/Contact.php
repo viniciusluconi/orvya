@@ -81,6 +81,11 @@ class Contact extends Model
         return $this->hasMany(DebtCalculation::class, 'contactId', 'id');
     }
 
+    public function rgpsCalculations(): HasMany
+    {
+        return $this->hasMany(RgpsCalculation::class, 'contactId', 'id');
+    }
+
     public function parties(): HasMany
     {
         return $this->hasMany(MatterParty::class, 'contactId', 'id');

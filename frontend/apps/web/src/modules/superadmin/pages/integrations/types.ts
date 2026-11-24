@@ -1,5 +1,17 @@
 /** Visão geral das integrações (GET /superadmin/integrations/overview). */
-export type IntegrationKey = 'asaas' | 'office-charges' | 'smtp' | 'storage' | 'google' | 'whatsapp' | 'odsign' | 'ads-conversions' | 'courts' | 'indices' | 'anthropic' | 'openai' | 'github';
+export type IntegrationKey = 'asaas' | 'office-charges' | 'smtp' | 'storage' | 'google' | 'whatsapp' | 'odsign' | 'ads-conversions' | 'fabrica-calculos' | 'courts' | 'indices' | 'anthropic' | 'openai' | 'github';
+
+/** Integrações › Fábrica de Cálculos (GET /superadmin/integrations/fabrica-calculos). */
+export interface FabricaCalculosConfig {
+  source: 'env' | 'db' | null;
+  enabled: boolean;
+  active: boolean;
+  keyMasked: string | null;
+  baseUrl: string;
+  lastTest: { ok: boolean; at: string; error?: string | null; detail?: string | null } | null;
+  usage: { computed24h: number; failed24h: number; queued: number };
+  limits: string;
+}
 export type IntegrationState = 'active' | 'error' | 'untested' | 'off' | 'env' | 'simulated' | 'partial';
 
 export interface IntegrationSummary {
