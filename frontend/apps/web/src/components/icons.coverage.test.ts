@@ -132,7 +132,7 @@ describe('mapa de ícones Material Symbols Rounded', () => {
     for (const [name, symbol] of Object.entries(ICONS)) expect(symbol in MATERIAL_SYMBOLS, name).toBe(true);
     // Desenhos compactados pelo gerador: coordenadas inteiras da grade de 960, só com os comandos M, L, H, V, Q, T e Z.
     for (const [name, d] of [...Object.entries(MATERIAL_SYMBOLS), ...Object.entries(MATERIAL_SYMBOLS_FILLED)]) expect(d, name).toMatch(/^[Mm][MmLlHhVvQqTtZz0-9 -]+$/);
-    expect(MATERIAL_SYMBOLS_SOURCE).toMatchObject({ family: 'Material Symbols Rounded', axes: { FILL: 0, wght: 400, GRAD: 0, opsz: 24 } });
+    expect(MATERIAL_SYMBOLS_SOURCE).toMatchObject({ family: 'Material Symbols Rounded', axes: { FILL: 0, wght: 300, GRAD: 200, opsz: 24 }, defaultAxes: ['close', 'search'] });
     expect(MATERIAL_SYMBOLS_SOURCE.version).toMatch(/^v\d+$/);
     // Tamanho óptico 24 (o padrão), e não o 20, de traço fino e glifo pequeno nos 16–20 px da interface, nem o 48 dos
     // pacotes npm: o traço do "+" tem 80 unidades da grade de 960 (de -440 a -520) e as pontas são arredondadas (q).

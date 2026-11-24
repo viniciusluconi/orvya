@@ -1,5 +1,6 @@
-// Gera src/material-symbols.ts com os desenhos do Material Symbols Rounded (FILL 0, peso 400, GRAD 0 e tamanho óptico 24),
-// baixados do release atual do Google Fonts (os mesmos SVGs de fonts.google.com/icons). O tamanho óptico 24 é o padrão do
+// Gera src/material-symbols.ts com os desenhos do Material Symbols Rounded (FILL 0, peso 300, GRAD 200 e tamanho óptico
+// 24; close e search nos eixos padrão do Google, peso 400 e GRAD 0), baixados do release atual do Google Fonts (os mesmos
+// SVGs de fonts.google.com/icons). O tamanho óptico 24 é o padrão do
 // Material: glifo maior na caixa e traço mais encorpado que o do opsz 20, que nos 16–20 px da interface compacta deixava
 // os ícones pequenos e apagados. Não use o repositório google/material-design-icons, que está defasado em alguns desenhos
 // (share, label e table_view, por exemplo), nem os pacotes @material-symbols/svg-*, que trazem o tamanho óptico 48.
@@ -13,13 +14,25 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// Estilo e tamanho óptico do catálogo; o resto dos eixos fica no padrão (peso 400, GRAD 0).
+// Estilo e eixos do catálogo (Customize do fonts.google.com/icons): sem preenchimento, peso 300, GRAD 200 (alta ênfase)
+// e tamanho óptico 24. Fechar (close) e buscar (search) são a exceção: ficam nos eixos padrão (peso 400, GRAD 0).
 const STYLE = 'Rounded';
 const OPSZ = 24;
+const WGHT = 300;
+const GRAD = 200;
+const DEFAULT_AXES = new Set(['close', 'search']);
 const FAMILY = `Material Symbols ${STYLE}`;
 const SLUG = `materialsymbols${STYLE.toLowerCase()}`;
 const CSS_API = `https://fonts.googleapis.com/css2?family=${FAMILY.replaceAll(' ', '+')}`;
-const SVG = (name, fill) => `https://fonts.gstatic.com/s/i/short-term/release/${SLUG}/${name}/${fill ? 'fill1' : 'default'}/${OPSZ}px.svg`;
+// Pasta dos eixos no release: "default" e "fill1" no padrão; fora dele, como "wght300grad200" e "wght300grad200fill1"
+// (GRAD negativo com N, como "gradN25").
+function axesDir(name, fill) {
+  const wght = DEFAULT_AXES.has(name) ? 400 : WGHT;
+  const grad = DEFAULT_AXES.has(name) ? 0 : GRAD;
+  const base = `${wght === 400 ? '' : `wght${wght}`}${grad === 0 ? '' : `grad${grad < 0 ? `N${-grad}` : grad}`}`;
+  return `${base}${fill ? 'fill1' : ''}` || 'default';
+}
+const SVG = (name, fill) => `https://fonts.gstatic.com/s/i/short-term/release/${SLUG}/${name}/${axesDir(name, fill)}/${OPSZ}px.svg`;
 const LICENSE = 'https://raw.githubusercontent.com/google/material-design-icons/master/LICENSE';
 const here = dirname(fileURLToPath(import.meta.url));
 const target = join(here, '../src/material-symbols.ts');
@@ -173,14 +186,16 @@ if (!license?.includes('Apache License')) throw new Error(`Licença não encontr
 const key = (name) => (/^[a-z_][a-z0-9_]*$/.test(name) ? name : `'${name}'`);
 const source = [
   '// Gerado por packages/ui/scripts/material-symbols.mjs — não editar à mão.',
-  `// ${FAMILY} © Google, Apache License 2.0 (packages/ui/material-symbols-LICENSE.txt). Eixos: FILL 0, peso 400,`,
-  `// GRAD 0 e tamanho óptico ${OPSZ}, na grade de 960 (viewBox "0 -960 960 960"); cada valor é o \`d\` do desenho.`,
+  `// ${FAMILY} © Google, Apache License 2.0 (packages/ui/material-symbols-LICENSE.txt). Eixos: FILL 0, peso ${WGHT},`,
+  `// GRAD ${GRAD} e tamanho óptico ${OPSZ} (${[...DEFAULT_AXES].join(' e ')} com peso 400 e GRAD 0), na grade de 960`,
+  `// (viewBox "0 -960 960 960"); cada valor é o \`d\` do desenho.`,
   '',
   'export const MATERIAL_SYMBOLS_SOURCE = {',
   `  family: '${FAMILY}',`,
   `  version: '${version}',`,
   `  url: 'https://fonts.google.com/icons?icon.style=${STYLE}',`,
-  `  axes: { FILL: 0, wght: 400, GRAD: 0, opsz: ${OPSZ} },`,
+  `  axes: { FILL: 0, wght: ${WGHT}, GRAD: ${GRAD}, opsz: ${OPSZ} },`,
+  `  defaultAxes: [${[...DEFAULT_AXES].map((name) => `'${name}'`).join(', ')}],`,
   '} as const;',
   '',
   'export const MATERIAL_SYMBOLS = {',

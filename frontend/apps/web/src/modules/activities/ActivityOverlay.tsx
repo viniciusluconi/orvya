@@ -256,7 +256,7 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
       <div role="toolbar" aria-label="Ações da atividade" className="grid w-full grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end [&>:last-child:nth-child(odd)]:col-span-2">
         <Button variant="outline" className="sm:mr-auto" icon={<Icon name="delete" />} disabled={!p.canDelete} onClick={remove}>Excluir</Button>
         <Button variant="outline" icon={<Icon name="edit" />} disabled={!p.canEdit} onClick={() => quickAdd(a.type, { editId: a.id })}>Editar</Button>
-        {a.status !== 'CANCELED' && <Button variant="outline" icon={<Icon name="close" />} disabled={!p.canComplete || run.isPending} onClick={() => void cancelCurrent(a)}>{`Cancelar ${TYPE_NOUN[a.type].noun}`}</Button>}
+        {a.status !== 'CANCELED' && <Button variant="outline" icon={<Icon name="cancel" />} disabled={!p.canComplete || run.isPending} onClick={() => void cancelCurrent(a)}>{`Cancelar ${TYPE_NOUN[a.type].noun}`}</Button>}
         <Button variant="default" icon={<Icon name={done ? 'undo' : 'check'} />} disabled={!p.canComplete || run.isPending} onClick={() => void toggleDone()}>
           {done ? 'Reabrir' : 'Concluir'}
         </Button>
