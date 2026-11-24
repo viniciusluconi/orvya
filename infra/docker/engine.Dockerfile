@@ -20,7 +20,12 @@ RUN npm prune --omit=dev
 
 FROM node:22-bookworm-slim@sha256:4b150b48b4116e2a22f2c39cc27025fbf4f153e2078fd3b14d159fdb5c7279da
 # libreoffice-writer e fonts-liberation: conversão DOCX → PDF; bzip2: descompactação da lista diária do CNJ.
-RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates bzip2 libreoffice-writer fonts-liberation && rm -rf /var/lib/apt/lists/*
+# ttf-mscorefonts-installer (contrib): a Arial dos PDFs, baixada no build com o aceite da licença da Microsoft (os
+# arquivos não ficam no repositório); o build falha se ela não vier.
+RUN sed -i 's/^Components: main$/Components: main contrib/' /etc/apt/sources.list.d/debian.sources \
+ && echo 'ttf-mscorefonts-installer msttcorefonts/accepted-mscorefonts-eula select true' | debconf-set-selections \
+ && apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates bzip2 libreoffice-writer fonts-liberation ttf-mscorefonts-installer \
+ && test -r /usr/share/fonts/truetype/msttcorefonts/Arial.ttf && rm -rf /var/lib/apt/lists/*
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=prod-deps /repo/services/engine/node_modules ./node_modules

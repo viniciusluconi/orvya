@@ -87,7 +87,10 @@ COPY --from=node-dist /usr/local/lib/node_modules /usr/local/lib/node_modules
 RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
  && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
  && npm install -g pnpm@9.15.0 --no-audit --no-fund \
- && apt-get update && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/* \
+ && sed -i 's/^Components: main$/Components: main contrib/' /etc/apt/sources.list.d/debian.sources \
+ && echo 'ttf-mscorefonts-installer msttcorefonts/accepted-mscorefonts-eula select true' | debconf-set-selections \
+ && apt-get update && apt-get install -y --no-install-recommends openssl ttf-mscorefonts-installer \
+ && test -r /usr/share/fonts/truetype/msttcorefonts/Arial.ttf && rm -rf /var/lib/apt/lists/* \
  && useradd --uid 1500 --create-home --shell /usr/sbin/nologin checker
 ENV COMPOSER_ALLOW_SUPERUSER=1 PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 NPM_CONFIG_UPDATE_NOTIFIER=false
 WORKDIR /work
