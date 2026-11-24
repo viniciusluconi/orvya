@@ -28,7 +28,8 @@ class MailTemplatesTest extends TestCase
         $html = MailTemplates::mailTemplate('password.reset', 'Redefina sua senha', '<p>Olá, Ana.</p><p>Texto.</p>', ['label' => 'Redefinir senha', 'url' => 'https://app.exemplo/reset/abc']);
 
         $this->assertStringContainsString('cid:'.MailTemplates::MAIL_LOGO_CID, $html);
-        $this->assertStringContainsString('cid:orvya-icone-lock@orvya.net', $html);
+        // O destaque sobre Marinho não tem ícone: o título abre o bloco.
+        $this->assertStringNotContainsString('orvya-icone-', $html);
         // Destaque em Marinho com o botão em Céu e texto Marinho, com o mesmo raio nos quatro cantos.
         $this->assertStringContainsString('bgcolor="#182B49"', $html);
         $this->assertStringContainsString('background-color:#79B0E7;border:1px solid #79B0E7;border-radius:6px;color:#182B49', $html);
@@ -42,18 +43,19 @@ class MailTemplatesTest extends TestCase
         $this->assertSame(1, substr_count(MailTemplates::mailText($html), 'https://app.exemplo/reset/abc'));
     }
 
-    public function test_imagens_do_template_existem_e_o_icone_acompanha_o_modelo(): void
+    public function test_imagens_do_template_existem_e_o_destaque_nao_tem_icone(): void
     {
         $alert = MailTemplates::mailTemplate('alert.PUBLICATION', 'Nova publicação disponível', '<p>Há uma atualização.</p>', ['label' => 'Ver notificações', 'url' => 'https://app.exemplo/app/alerts']);
         $images = MailTemplates::inlineImages($alert);
 
-        $this->assertEqualsCanonicalizing([MailTemplates::MAIL_LOGO_CID, 'orvya-icone-publication@orvya.net', 'orvya-seguranca@orvya.net', 'orvya-simbolo@orvya.net'], array_keys($images));
+        $this->assertEqualsCanonicalizing([MailTemplates::MAIL_LOGO_CID, 'orvya-seguranca@orvya.net', 'orvya-simbolo@orvya.net'], array_keys($images));
         foreach ($images as $path) {
             $this->assertFileExists($path);
         }
         $this->assertStringContainsString('/app/profile/notifications', $alert);
-        $this->assertStringContainsString('cid:orvya-icone-calendar@orvya.net', MailTemplates::mailTemplate('alerts.dailyDigest', 'Seus compromissos do dia', '<p>Olá.</p>'));
-        $this->assertStringContainsString('cid:orvya-icone-money@orvya.net', MailTemplates::mailTemplate('invoice-paid', 'Pagamento confirmado', '<p>Olá.</p>'));
+        $this->assertStringNotContainsString('orvya-icone-', MailTemplates::mailTemplate('alerts.dailyDigest', 'Seus compromissos do dia', '<p>Olá.</p>'));
+        $this->assertStringNotContainsString('orvya-icone-', MailTemplates::mailTemplate('invoice-paid', 'Pagamento confirmado', '<p>Olá.</p>'));
+        // Content-ID desconhecido não vira anexo.
         $this->assertSame([], MailTemplates::inlineImages('<img src="cid:orvya-icone-inexistente@orvya.net">'));
     }
 

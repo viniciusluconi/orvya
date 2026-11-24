@@ -22,17 +22,6 @@ final class MailTemplates
 
     private const COMPANY_ADDRESS = 'R. Cuiabá 4624 Centro, Cascavel - PR, CEP 85805-025';
 
-    /** Ícone do modelo no destaque, pela categoria do e-mail (PNG 2x em resources/orvya/brand/email). */
-    private const ICON_BY_CATEGORY = [
-        'Segurança da conta' => 'lock', 'Convite de acesso' => 'access', 'Gestão do escritório' => 'office',
-        'Assinatura e cobrança' => 'money', 'Operação da plataforma' => 'operation', 'Notificações' => 'notification',
-    ];
-
-    private const ALERT_ICONS = [
-        'PUBLICATION' => 'publication', 'MOVEMENT' => 'document', 'LAWSUIT' => 'document', 'TASK' => 'task', 'CALENDAR' => 'calendar',
-        'FINANCIAL' => 'money', 'CUSTOMER_PORTAL' => 'access', 'INTEGRATION' => 'operation', 'OTHER' => 'notification',
-    ];
-
     private const PERSONAL_LINK = 'Este link é pessoal e pode permitir acesso a informações restritas. Não encaminhe esta mensagem.';
 
     private const INVITATION_NOTE = 'Aceite apenas se reconhecer o convite. Se não esperava esta mensagem, confirme com quem convidou você ou ignore o e-mail. Não encaminhe este link.';
@@ -96,7 +85,7 @@ final class MailTemplates
     }
 
     /**
-     * Imagens embutidas por Content-ID referenciadas no HTML (logo, símbolo, ícone do modelo e cadeado).
+     * Imagens embutidas por Content-ID referenciadas no HTML (logo, símbolo e cadeado).
      *
      * @return array<string, string> cid => arquivo PNG
      */
@@ -109,7 +98,6 @@ final class MailTemplates
                 $cid === self::MAIL_LOGO_CID => 'orvya-logo.png',
                 $cid === self::MAIL_SYMBOL_CID => 'orvya-symbol.png',
                 $cid === self::MAIL_SECURITY_CID => 'email/security.png',
-                (bool) preg_match('/^orvya-icone-([a-z]+)@orvya\.net$/', $cid, $icon) => 'email/'.$icon[1].'.png',
                 default => null,
             };
             $path = $file ? resource_path('orvya/brand/'.$file) : null;
@@ -163,8 +151,8 @@ final class MailTemplates
             'dunning-overdue-3' => $billing('A assinatura tem uma pendência que pode levar à suspensão.'),
             'dunning-suspended' => $billing('O acesso foi suspenso. Confira como regularizar a assinatura.'),
             'dunning-canceled' => $billing('Confira as orientações após o cancelamento da assinatura.'),
-            'alerts.dailyDigest' => ['category' => 'Notificações', 'icon' => 'calendar', 'preheader' => 'Confira o resumo dos seus compromissos na agenda.', 'reason' => 'Você recebeu este resumo conforme a frequência definida nas suas preferências de notificações.', 'preferences' => true, 'note' => self::CONFIDENTIAL_NOTE],
-            'alerts.dailyReport' => ['category' => 'Notificações', 'icon' => 'task', 'preheader' => 'Confira como ficaram as suas atividades do dia.', 'reason' => 'Você recebeu este relatório conforme a frequência definida nas suas preferências de notificações.', 'preferences' => true, 'note' => self::CONFIDENTIAL_NOTE],
+            'alerts.dailyDigest' => ['category' => 'Notificações', 'preheader' => 'Confira o resumo dos seus compromissos na agenda.', 'reason' => 'Você recebeu este resumo conforme a frequência definida nas suas preferências de notificações.', 'preferences' => true, 'note' => self::CONFIDENTIAL_NOTE],
+            'alerts.dailyReport' => ['category' => 'Notificações', 'preheader' => 'Confira como ficaram as suas atividades do dia.', 'reason' => 'Você recebeu este relatório conforme a frequência definida nas suas preferências de notificações.', 'preferences' => true, 'note' => self::CONFIDENTIAL_NOTE],
             'ops.alert' => $operation('Confira o estado do alerta e os detalhes no painel de operação.'),
             'smtp.test' => ['category' => 'Operação da plataforma', 'preheader' => 'O envio de teste de e-mail foi concluído.', 'reason' => 'Você recebeu esta mensagem porque este endereço foi informado em um teste de envio solicitado na configuração do Orvya.'],
             'asaas.key.changed' => $operation('Uma credencial de integração da plataforma foi alterada.'),
@@ -365,14 +353,14 @@ final class MailTemplates
     }
 
     /**
-     * Template base da identidade visual: um único layout para todos os e-mails. Cada modelo troca só o ícone, os textos
-     * e o botão; cabeçalho, segurança e rodapé não mudam. 600 px, HTML tabular com estilos inline (Outlook, Gmail e
+     * Template base da identidade visual: um único layout para todos os e-mails. Cada modelo troca só os textos e o
+     * botão; cabeçalho, segurança e rodapé não mudam. 600 px, HTML tabular com estilos inline (Outlook, Gmail e
      * telas estreitas), sem fontes remotas nem rastreamento: SF Pro Text nos títulos e nos textos, onde estiver instalada,
      * a fonte do sistema nos aparelhos Apple, a Roboto no Android e no Gmail e a sans-serif padrão do cliente nos demais.
      * Imagens em PNG 2x, embutidas por Content-ID.
      *
      * 1. Cabeçalho: logo horizontal de 132 px com link para a plataforma.
-     * 2. Destaque sobre Marinho: ícone do modelo, título, frase de apoio e botão principal em Céu com texto Marinho.
+     * 2. Destaque sobre Marinho: título, frase de apoio e botão principal em Céu com texto Marinho, sem ícone.
      * 3. Mensagem: saudação, texto do modelo e quadro de detalhes em Bruma.
      * 4. Segurança: o Orvya não pede senha e acesso alternativo pelo endereço do botão ou da plataforma.
      * 5. Rodapé: símbolo, copyright da Orvya Digital, motivo do envio e links.
@@ -390,7 +378,6 @@ final class MailTemplates
         $app = $e($appUrl);
         $inlineLink = 'color:'.$t['link'].';font-weight:600;text-decoration:underline';
         $footerLink = 'color:'.$t['link'].';font-weight:600;text-decoration:none';
-        $icon = preg_match('/^[a-z]+$/', (string) ($info['icon'] ?? '')) ? $info['icon'] : (self::ICON_BY_CATEGORY[$info['category'] ?? ''] ?? 'notification');
         $support = self::MAIL_SUPPORT;
         $help = 'Precisa de ajuda? Escreva para <a href="mailto:'.$support.'" style="'.$inlineLink.'">'.$support.'</a>.';
 
@@ -436,7 +423,6 @@ final class MailTemplates
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="{$t['surface']}" style="width:100%;max-width:600px;background:{$t['surface']};border-radius:6px;border-collapse:separate;border-spacing:0;overflow:hidden">
 <tr><td class="email-pad" style="padding:28px 40px"><a href="{$app}" style="display:inline-block;text-decoration:none"><img src="cid:{$logoCid}" alt="Orvya" width="132" height="38" style="display:block;width:132px;height:38px;color:{$t['brand']};font-family:{$t['fontHeading']};font-size:24px;font-weight:600"></a></td></tr>
 <tr><td class="email-pad" bgcolor="{$t['highlight']}" style="padding:40px;background:{$t['highlight']};font-family:{$t['font']}">
-<img src="cid:orvya-icone-{$icon}@orvya.net" alt="" width="48" height="48" style="display:block;width:48px;height:48px;margin:0 0 16px">
 <h1 class="email-title" style="margin:0;font-family:{$t['fontHeading']};font-size:28px;line-height:34px;font-weight:400;letter-spacing:-0.28px;color:{$t['highlightText']}">{$e($title)}</h1>
 <p style="margin:16px 0 0;font-size:15px;line-height:24px;color:{$t['highlightMuted']}">{$e($info['preheader'])}</p>{$action}
 </td></tr>
@@ -467,7 +453,7 @@ HTML;
     public static function mailTemplate(string $id, string $title, string $bodyHtml, ?array $cta = null, array $overrides = []): string
     {
         $info = str_starts_with($id, 'alert.')
-            ? ['category' => 'Notificações', 'icon' => self::ALERT_ICONS[strtoupper(substr($id, 6))] ?? 'notification', 'preheader' => 'Há uma atualização para você no aplicativo. Acesse para conferir os detalhes.', 'reason' => 'Você recebeu este aviso por participar de um escritório e conforme suas preferências de notificações no Orvya.', 'preferences' => true, 'note' => self::CONFIDENTIAL_NOTE]
+            ? ['category' => 'Notificações', 'preheader' => 'Há uma atualização para você no aplicativo. Acesse para conferir os detalhes.', 'reason' => 'Você recebeu este aviso por participar de um escritório e conforme suas preferências de notificações no Orvya.', 'preferences' => true, 'note' => self::CONFIDENTIAL_NOTE]
             : (self::templates()[$id] ?? null);
         if (! $info) {
             throw new InvalidArgumentException("Template de e-mail não cadastrado: $id");

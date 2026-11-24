@@ -78,7 +78,8 @@ class AlertMailTest extends TestCase
         $this->assertSame(1, substr_count($text, 'Fim do texto da decisão.'));
         $this->assertSame(20, substr_count($text, 'O juízo determinou a intimação'));
         $this->assertStringNotContainsString('Ver mais', $text);
-        $this->assertStringContainsString('cid:orvya-icone-document@orvya.net', $html);
+        // O destaque não tem ícone: o título abre o bloco.
+        $this->assertStringNotContainsString('cid:orvya-icone-', $html);
         $this->assertStringContainsString("/app/matters/{$matter->id}?tab=events&amp;movementId={$ids[1]}", $html);
         $this->assertStringContainsString(MailTemplates::CONFIDENTIAL_NOTE, $html);
         // O payload volta do JSONB, que reordena as chaves: a comparação não depende da ordem.
@@ -143,7 +144,7 @@ class AlertMailTest extends TestCase
         $this->assertStringContainsString('Fica a parte executada intimada para pagar o débito em 5 dias.', $html);
         $this->assertStringContainsString('Advogado: Dr. Fulano (OAB/SP 1234).', $html);
         $this->assertStringContainsString('Execução fiscal', $html);
-        $this->assertStringContainsString('cid:orvya-icone-publication@orvya.net', $html);
+        $this->assertStringNotContainsString('cid:orvya-icone-', $html);
         // Colaborador não abre Publicações: recebe o aviso, sem o texto.
         $other = (string) $this->mails($collaborator->email, 'alert.publication')->sole()->payload['html'];
         $this->assertStringContainsString('1 nova publicação recebida', $other);

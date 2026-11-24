@@ -25,18 +25,8 @@ const png = async (file, svg, width, height) => out(file, await sharp(Buffer.fro
 
 
 /** Ícones dos modelos de e-mail: traço de 1,8 em grade de 24, como no template base da identidade. */
-const ICONS = {
-  calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
-  document: '<path d="M7 3.5h7l4.5 4.5v11a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5z"/><path d="M14 3.5V8h4.5M8.5 12.5h7M8.5 16h5"/>',
-  publication: '<path d="M4.5 5.5h11V18a2 2 0 0 0 2 2H6.5a2 2 0 0 1-2-2z"/><path d="M15.5 9h3a1.5 1.5 0 0 1 1.5 1.5V18a2 2 0 0 1-4 0M7.5 9h5M7.5 12.5h5M7.5 16h3"/>',
-  money: '<rect x="3" y="6.5" width="18" height="11" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6.5 9.5v5M17.5 9.5v5"/>',
-  access: '<path d="M13.5 4.5H18a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5h-4.5"/><path d="M10 8l4 4-4 4M14 12H4.5"/>',
-  lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5M12 14.5v2.5"/>',
-  office: '<rect x="3.5" y="7.5" width="17" height="12" rx="2.5"/><path d="M9 7.5V6a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 6v1.5M3.5 12.5h17"/>',
-  task: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 12.25l2.5 2.5 4.5-5"/>',
-  notification: '<path d="M18 16.5H6l1.25-1.75V10.5a4.75 4.75 0 0 1 9.5 0v4.25z"/><path d="M10.25 19.5a1.9 1.9 0 0 0 3.5 0"/>',
-  operation: '<rect x="4" y="4.5" width="16" height="6.5" rx="2"/><rect x="4" y="13" width="16" height="6.5" rx="2"/><path d="M8 7.75h.01M8 16.25h.01"/>',
-};
+/** Cadeado do aviso de segurança dos e-mails (traço de 24 px). */
+const LOCK = '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5M12 14.5v2.5"/>';
 const stroke = (color, width = 1.8) => `fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"`;
 
 (async () => {
@@ -63,15 +53,11 @@ const stroke = (color, width = 1.8) => `fill="none" stroke="${color}" stroke-wid
   out('frontend/apps/web/public/brand/orvya-logo-white.svg', logoWhite);
   out('frontend/apps/web/public/brand/orvya-symbol-white.svg', symbolWhite);
 
-  // E-mails: PNG em 2x. Logo horizontal de 132 px, símbolo de 20 px no rodapé, ícone do modelo em quadro Céu de 48 px
-  // com o mesmo raio nos quatro cantos (ícone em Marinho) e cadeado de 18 px em Azul Profundo no aviso de segurança.
+  // E-mails: PNG em 2x. Logo horizontal de 132 px, símbolo de 20 px no rodapé e cadeado de 18 px em Azul Profundo no
+  // aviso de segurança. O destaque sobre Marinho não tem ícone.
   await png('backend/resources/orvya/brand/orvya-logo.png', logo, 264, 77);
   await png('backend/resources/orvya/brand/orvya-symbol.png', symbol, 40, 40);
-  for (const [name, icon] of Object.entries(ICONS)) {
-    const tile = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="96" height="96"><rect width="48" height="48" rx="14" fill="${colors['identity-sky']}"/><g transform="translate(12 12)" ${stroke(colors['identity-navy'])}>${icon}</g></svg>`;
-    await png(`backend/resources/orvya/brand/email/${name}.png`, tile, 96, 96);
-  }
-  await png('backend/resources/orvya/brand/email/security.png', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="36" height="36"><g ${stroke(colors['identity-deep'])}>${ICONS.lock}</g></svg>`, 36, 36);
+  await png('backend/resources/orvya/brand/email/security.png', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="36" height="36"><g ${stroke(colors['identity-deep'])}>${LOCK}</g></svg>`, 36, 36);
 
   // PDFs do engine (planilha de cálculos e relatórios): logo horizontal em Azul Orvya.
   await png('services/engine/public/brand/orvya-logo.png', logo, 1037, 302);
