@@ -39,7 +39,7 @@ export function SecondarySidebar<K extends string>({
       >
         {items.filter((item) => !item.hidden).map((item, index, visible) => {
           const active = item.key === value;
-          const itemClass = cn(sidebarNavigationItemClass, 'shrink-0 no-underline max-lg:w-auto', active && 'font-medium');
+          const itemClass = cn(sidebarNavigationItemClass, 'shrink-0 no-underline max-lg:w-auto');
           const content = <TabContent item={item} sidebar />;
           const group = item.group && item.group !== visible[index - 1]?.group
             ? <SidebarGroupLabel className="hidden px-3 lg:flex">{item.group}</SidebarGroupLabel>

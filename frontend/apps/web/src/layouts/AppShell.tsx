@@ -157,7 +157,7 @@ function MainNavigation() {
             <SidebarMenuSub className="mx-0 translate-x-0 border-l-0 px-0">
               {children.map((child) => (
                 <SidebarMenuSubItem key={child.to}>
-                  <SidebarMenuSubButton asChild className="h-auto translate-x-0 rounded-sm py-2 pl-10.5 text-sm font-normal hover:bg-sidebar-accent" isActive={isActive(child, true)}>
+                  <SidebarMenuSubButton asChild className="h-auto translate-x-0 rounded-sm py-2 pl-10.5 text-sm font-normal hover:bg-sidebar-accent aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-sidebar-accent-foreground" isActive={isActive(child, true)}>
                     <NavLink to={child.to} className={() => undefined} aria-current={isActive(child, true) ? 'page' : 'false'}>
                       <span>{child.label}</span>
                     </NavLink>
@@ -176,12 +176,13 @@ function MainNavigation() {
         <SidebarMenuButton tooltip={i.label} asChild className={cn(sidebarNavigationItemClass, i.className)} isActive={isActive(i)}>
           <NavLink to={i.to} aria-current={isActive(i) ? 'page' : 'false'}>
             {navIcon(i.icon)}
-            <span className="min-w-0 flex-1 truncate text-sm">{i.label}</span>
+            {/* Sem flex-1: o contador fica logo depois do rótulo, e não no fim da linha. */}
+            <span className="min-w-0 truncate text-sm">{i.label}</span>
             <ShellNavCount count={i.count} label={i.countLabel ?? 'a tratar'} />
             {i.info && (
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <span data-slot="nav-info" className="flex shrink-0 [&>:is(svg,[data-symbol])]:size-4">
+                  <span data-slot="nav-info" className="ml-auto flex shrink-0 [&>:is(svg,[data-symbol])]:size-4">
                     <InfoIcon aria-hidden />
                     <span className="sr-only"> {i.info}</span>
                   </span>

@@ -119,19 +119,16 @@ for (const kind of ['office', 'admin'] as const) {
         await expect(page.locator('#conteudo')).toHaveAttribute('inert', '');
       }
       const first = nav.locator('[data-slot="sidebar-menu-button"]').first();
-      await expect(first).toHaveCSS('height', '40px');
+      await expect(first).toHaveCSS('height', '38px');
       await expect(first).toHaveCSS('font-size', '14px');
       const current = nav.locator('[data-slot="sidebar-menu-button"][aria-current="page"]');
       const normal = nav.locator('[data-slot="sidebar-menu-button"]:not([aria-current="page"])').first();
       await expect(current).toHaveCount(1);
-      const normalStyle = await normal.evaluate((link) => {
-        const { backgroundColor, color } = getComputedStyle(link);
-        return { backgroundColor, color };
-      });
-      await expect(current).toHaveCSS('background-color', normalStyle.backgroundColor);
-      await expect(current).toHaveCSS('color', normalStyle.color);
+      const normalStyle = await normal.evaluate((link) => getComputedStyle(link).backgroundColor);
+      // A página atual ganha o fundo do hover; o peso continua regular.
+      await expect(current).not.toHaveCSS('background-color', normalStyle);
       await expect(normal).toHaveCSS('font-weight', '400');
-      await expect(current).toHaveCSS('font-weight', '500');
+      await expect(current).toHaveCSS('font-weight', '400');
       const measures = await nav.evaluate((element) => {
         const links = [...element.querySelectorAll<HTMLElement>('[data-slot="sidebar-menu-button"]')];
         const first = links[0];
@@ -153,8 +150,8 @@ for (const kind of ['office', 'admin'] as const) {
       expect(measures.inset).toBeGreaterThanOrEqual(16);
       expect(measures.padding).toBeGreaterThanOrEqual(12);
       expect(measures.iconGap).toBeGreaterThanOrEqual(8);
-      expect(measures.itemGap).toBeGreaterThanOrEqual(4);
-      expect(measures.iconSize).toBe(20);
+      expect(measures.itemGap).toBe(1);
+      expect(measures.iconSize).toBe(18);
       expect(measures.overflow).toBe(false);
       expect(measures.contained).toBe(true);
       await first.focus();
@@ -185,12 +182,12 @@ for (const kind of ['office', 'admin'] as const) {
       }
       await page.screenshot({ path: info.outputPath(`sidebar-${kind}-${width}.png`) });
       if (width >= 1024) {
-        // Menu recuado: 72 px, alvos de 48 × 40 px na mesma altura do expandido e ícones de 24 px; lembrado ao recarregar.
+        // Menu recuado: 72 px, alvos de 48 × 38 px na mesma altura do expandido e ícones de 24 px; lembrado ao recarregar.
         const expandedTop = (await first.boundingBox())!.y;
         await nav.getByRole('button', { name: 'Recolher menu', exact: true }).click();
         await expect(page.locator('[data-slot="sidebar-container"]')).toHaveCSS('width', '72px');
         await expect(first).toHaveCSS('width', '48px');
-        await expect(first).toHaveCSS('height', '40px');
+        await expect(first).toHaveCSS('height', '38px');
         await expect(first.locator('[data-symbol]').first()).toHaveCSS('width', '24px');
         expect(Math.abs((await first.boundingBox())!.y - expandedTop)).toBeLessThanOrEqual(1);
         await page.screenshot({ path: info.outputPath(`sidebar-${kind}-${width}-recuado.png`) });

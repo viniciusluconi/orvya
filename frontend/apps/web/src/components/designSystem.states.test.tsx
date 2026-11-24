@@ -310,15 +310,17 @@ describe('estruturas de lista e navegação secundária', () => {
     expect(office.getAttribute('aria-current')).toBe('true');
     expect(office.querySelector('[data-symbol="apartment"]')?.closest('[aria-hidden="true"]')).toBeTruthy();
     expect(office.classList.contains('hover:bg-sidebar-accent')).toBe(true);
-    expect(office.classList.contains('font-medium')).toBe(true);
-    expect(security.classList.contains('font-medium')).toBe(false);
+    // A seção atual ganha o fundo do hover pelo aria-current, sem mudar o peso do rótulo.
+    expect(office.classList.contains('aria-[current=true]:bg-sidebar-accent')).toBe(true);
+    expect(office.classList.contains('font-medium')).toBe(false);
+    expect(security.getAttribute('aria-current')).toBeNull();
     expect(nav.getByText('Acesso')).toBeTruthy();
     // Ao contrário das abas, o menu secundário mantém o contador.
     expect(nav.getByRole('button', { name: /^Equipe/ }).querySelector('[data-slot="tab-count"]')!.textContent).toBe('4');
     fireEvent.click(security);
     expect(security.getAttribute('aria-current')).toBe('true');
-    expect(security.classList.contains('font-medium')).toBe(true);
-    expect(office.classList.contains('font-medium')).toBe(false);
+    expect(office.getAttribute('aria-current')).toBeNull();
+    expect(security.classList.contains('font-medium')).toBe(false);
     expect(screen.getByText('Conteúdo de security')).toBeTruthy();
   });
 

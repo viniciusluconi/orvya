@@ -60,8 +60,11 @@ function AdminMobileSearch() {
   return <><IconButton label="Pesquisar" className="md:hidden" aria-haspopup="dialog" onClick={show}><SearchIcon /></IconButton>{dialog}</>;
 }
 
-/** Item do menu escuro: 36 px de altura, rótulo em medium e ícone de 20 px (24 px no menu recuado). */
-const NAV_ROW = 'relative h-9 gap-3 rounded-sm px-3 py-2 text-sm font-normal text-sa-sidebar-foreground transition-colors hover:bg-sa-sidebar-hover hover:text-primary-foreground [&>:is(svg,[data-symbol])]:size-5! group-data-[collapsible=icon]:[&>:is(svg,[data-symbol])]:size-6!';
+/**
+ * Item do menu escuro, no mesmo desenho do menu do escritório: 38 px de altura, 16 px de padding lateral, ícone de 18 px
+ * (24 px no menu recuado) a 8 px do rótulo em regular, e a página atual com o fundo do hover.
+ */
+const NAV_ROW = 'relative h-9.5 gap-2 rounded-sm px-4 py-2 text-sm font-normal text-sa-sidebar-foreground transition-colors hover:bg-sa-sidebar-hover hover:text-primary-foreground aria-[current=page]:bg-sa-sidebar-hover aria-[current=page]:text-primary-foreground data-[active=true]:font-normal [&>:is(svg,[data-symbol])]:size-4.5! group-data-[collapsible=icon]:[&>:is(svg,[data-symbol])]:size-6!';
 
 /** Item do menu; `count` é o contador vermelho do que pede a equipe (no menu recolhido, um selo sobre o ícone). */
 function NavRow({ item, count = 0, countLabel }: { item: AdminNavItem; count?: number; countLabel?: string }) {
@@ -77,8 +80,8 @@ function NavRow({ item, count = 0, countLabel }: { item: AdminNavItem; count?: n
       >
         <NavLink to={item.to} end={item.end} aria-current={active ? 'page' : undefined}>
           {navIcon(item.icon)}
-          <span className="min-w-0 flex-1 truncate">{item.label}</span>
-          <ShellNavCount count={count} label={countLabel} className="[--destructive-soft-foreground:var(--identity-red-200)]" />
+          <span className="min-w-0 truncate">{item.label}</span>
+          <ShellNavCount count={count} label={countLabel} />
         </NavLink>
       </SidebarMenuButton>
     </SidebarMenuItem>
