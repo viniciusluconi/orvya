@@ -269,13 +269,17 @@
   --control-radius-reduction: 0px;
   --radius: var(--identity-radius-surface);
   --background: var(--identity-primary-foreground);
-  --foreground: var(--identity-navy);
+  --foreground: var(--identity-text);
   /* Base neutra para textos atenuados e contornos translúcidos. No tema escuro usa a cor do texto. */
   --ink-neutral: var(--identity-gray-ink);
   --card: var(--identity-primary-foreground);
-  --card-foreground: var(--identity-navy);
+  --card-foreground: var(--identity-text);
   --popover: var(--identity-primary-foreground);
-  --popover-foreground: var(--identity-navy);
+  --popover-foreground: var(--identity-text);
+  /* Fundo das dicas: Marinho no tema claro; o texto da interface usa o cinza de --identity-text. */
+  --tooltip: var(--identity-navy);
+  /* Sombra dos painéis suspensos (menus, listas, seletores e popovers), sobre a borda da moldura. */
+  --shadow-floating: var(--identity-shadow-floating);
   --primary: var(--identity-primary);
   --primary-foreground: var(--identity-primary-foreground);
   --primary-hover: var(--identity-primary-hover);
@@ -298,7 +302,7 @@
   --logo: var(--primary);
   --logo-seal: var(--primary);
   --secondary: var(--identity-line-subtle);
-  --secondary-foreground: var(--identity-navy);
+  --secondary-foreground: var(--identity-text);
   --muted: var(--identity-line-subtle);
   /* Fundo claro de campo (identity-field), a classe bg-field; pesquisas e filtros ficam sem fundo. */
   --field: var(--identity-field);
@@ -314,7 +318,7 @@
   --muted-foreground: var(--identity-graphite);
   /* Bruma: superfícies, cartões e seleção (itens ativos). Hover e foco dos itens de menu usam o cinza de --muted. */
   --accent: var(--identity-mist);
-  --accent-foreground: var(--identity-navy);
+  --accent-foreground: var(--identity-text);
   /* Status: só na interface do produto, sempre junto de um texto ou ícone. */
   --success: var(--identity-success);
   --success-soft: var(--identity-success-soft);
@@ -332,10 +336,10 @@
   --input: var(--border);
   --ring: var(--identity-on-navy-muted);
   --focus-shadow: none;
-  /* Foco pelo teclado (WCAG 1.4.11/2.4.7): contorno de 2px no Azul Profundo. */
-  --focus-outline: var(--identity-primary-text);
-  /* Borda dos campos em foco: preta (o tom mais escuro da paleta). */
-  --input-focus: var(--identity-gray-ink);
+  /* Foco (WCAG 1.4.11/2.4.7): contorno de 2 px no azul 400, com 3,4:1 sobre o branco, no app, no Super Admin e nas telas públicas. */
+  --focus-outline: var(--identity-primary-400);
+  /* Borda dos campos em foco: o mesmo azul do foco, com 2 px (a borda mais 1 px por dentro). */
+  --input-focus: var(--focus-outline);
   /* Trilho do switch desligado: 3,7:1 sobre o branco, para o controle e o estado serem percebidos. */
   --switch-off: var(--identity-neutral-500);
   --scrollbar-thumb: var(--identity-neutral-200);
@@ -351,12 +355,12 @@
   --activity-deadline: var(--destructive);
   --activity-hearing: var(--identity-navy);
   --sidebar: var(--background);
-  --sidebar-foreground: var(--identity-navy);
+  --sidebar-foreground: var(--identity-text);
   --sidebar-primary: var(--primary-action);
   --sidebar-primary-foreground: var(--primary-foreground);
   /* Item ativo e hover do menu lateral claro: cinza claro neutro (o menu escuro do Super Admin segue em Marinho claro). */
   --sidebar-accent: var(--identity-gray-light);
-  --sidebar-accent-foreground: var(--identity-navy);
+  --sidebar-accent-foreground: var(--identity-text);
   --sidebar-border: var(--border);
   --sidebar-ring: var(--ring);
   /* Símbolo do parceiro de assinatura eletrônica, na cor da marca dele: só no botão e no cartão de conexão. */
@@ -423,6 +427,7 @@
   --color-cyan-950: var(--identity-primary-950);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-tooltip: var(--tooltip);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
@@ -544,6 +549,7 @@
   --card-foreground: var(--identity-primary-foreground);
   --popover: var(--identity-navy-surface);
   --popover-foreground: var(--identity-primary-foreground);
+  --tooltip: var(--foreground);
   --primary: var(--identity-sky);
   --primary-foreground: var(--identity-navy);
   --primary-action: var(--primary);
@@ -590,7 +596,7 @@
   --ring: var(--identity-neutral-500);
   --focus-shadow: none;
   --focus-outline: var(--identity-primary-dark-text);
-  --input-focus: var(--identity-neutral-400);
+  --input-focus: var(--focus-outline);
   --switch-off: var(--identity-neutral-500);
   --chart-1: var(--primary);
   --chart-2: var(--identity-primary-500);

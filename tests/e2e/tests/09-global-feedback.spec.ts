@@ -16,7 +16,7 @@ for (const width of [390, 1366]) {
     await trigger.hover();
     const tooltip = page.getByRole('tooltip');
     await expect(tooltip).toBeVisible();
-    // Aparência do TooltipContent do shadcn: fundo foreground e texto background.
+    // Aparência do TooltipContent do shadcn: fundo da dica (--tooltip, Marinho no tema claro) e texto background.
     await expect(tooltip).toHaveAttribute('data-slot', 'tooltip-content');
     await expect(tooltip).toHaveCSS('font-weight', '400');
     const colors = await tooltip.evaluate((element) => {

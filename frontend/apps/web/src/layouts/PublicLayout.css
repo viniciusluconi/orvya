@@ -67,12 +67,12 @@
 
 .public-form :is([data-slot='input'], [data-slot='textarea'], [data-slot='input-group'], [data-slot='native-select-wrapper']) {
   --background: var(--identity-primary-foreground);
-  --foreground: var(--identity-navy);
+  --foreground: var(--identity-text);
   --muted: var(--background);
   --muted-foreground: var(--identity-graphite);
   --input: var(--identity-line);
-  --input-focus: var(--identity-gray-ink);
-  --focus-outline: var(--identity-primary-text);
+  --input-focus: var(--identity-primary-400);
+  --focus-outline: var(--identity-primary-400);
   --filter-hover: var(--identity-mist);
   --destructive: var(--identity-danger);
   color-scheme: light;
@@ -94,7 +94,7 @@
 .public-form .auth-password-button {
   border-color: var(--identity-line);
   background: var(--identity-primary-foreground);
-  color: var(--identity-navy);
+  color: var(--identity-text);
 }
 .public-form .auth-password-button:enabled:hover { background: var(--identity-mist); }
 .public-form .auth-password-button:disabled { opacity: .65; }
