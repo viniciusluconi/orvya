@@ -14,7 +14,7 @@ it('mantém ficha e rodapé em uma única página, sem folha extra', async () =>
 
 it('pagina fichas sem criar folhas extras para os rodapés', async () => {
   const pdf = await PDFDocument.load(await buildPdf({ title: 'Atividades', office: 'Escritório de teste', subtitle: 'Período: 01/11/2026 a 30/11/2026', blocks: Array.from({ length: 28 }, () => record) }));
-  // Source Sans 3: 6 fichas na primeira página e 7 nas seguintes (28 = 6 + 7 + 7 + 7 + 1), nenhuma folha só com o rodapé.
+  // Akzidenz-Grotesk BE: 6 fichas na primeira página e 7 nas seguintes (28 = 6 + 7 + 7 + 7 + 1), nenhuma folha só com o rodapé.
   expect(pdf.getPageCount()).toBe(5);
 });
 

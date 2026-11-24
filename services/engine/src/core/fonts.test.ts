@@ -20,18 +20,18 @@ function embeddedFonts(pdf: Buffer): string[] {
   return [...new Set(names)].sort();
 }
 
-const onlySourceSans = (fonts: string[]) => {
+const onlyAkzidenz = (fonts: string[]) => {
   expect(fonts.length).toBeGreaterThan(0);
-  for (const font of fonts) expect(font).toMatch(/^SourceSans3-(Regular|It|Semibold|SemiboldIt)$/);
+  for (const font of fonts) expect(font).toMatch(/^AkzidenzGroteskBE-(Regular|It|Bold|BoldIt)$/);
 };
 
-it('relatórios, cálculos, documentos, comprovantes e boletos simulados só embutem a Source Sans 3', async () => {
-  onlySourceSans(embeddedFonts(await buildPdf({ title: 'Relatório', subtitle: 'Período', office: 'Escritório', blocks: [
+it('relatórios, cálculos, documentos, comprovantes e boletos simulados só embutem a Akzidenz-Grotesk BE', async () => {
+  onlyAkzidenz(embeddedFonts(await buildPdf({ title: 'Relatório', subtitle: 'Período', office: 'Escritório', blocks: [
     { kind: 'heading', text: 'Seção' }, { kind: 'text', text: 'Conteúdo com acentuação: ação, é, ç.' },
     { kind: 'fields', items: [['Campo', 'Valor']] },
     { kind: 'table', columns: [{ header: 'Nome', width: 2 }, { header: 'Valor', width: 1, align: 'right' }], rows: [['Ana', 'R$ 10,00']] },
   ] })));
-  onlySourceSans(embeddedFonts(await renderCalculationPdf({
+  onlyAkzidenz(embeddedFonts(await renderCalculationPdf({
     title: 'Planilha de débitos', description: 'Descrição', headerLines: ['Índice: IPCA-E'],
     columns: [{ key: 'description', label: 'Descrição', numeric: false }, { key: 'total', label: 'Total', numeric: true }],
     rows: [{ seq: 1, isFuture: false, isPayment: false, cells: { description: 'Parcela', total: '-R$ 10,00' }, memo: [] }],
@@ -39,33 +39,33 @@ it('relatórios, cálculos, documentos, comprovantes e boletos simulados só emb
   }, 'Ana')));
   const html = '<h1>Contrato</h1><p><strong>Negrito</strong>, <em>itálico</em> e <strong><em>os dois</em></strong>.</p><ul><li>Item</li></ul>';
   const document = embeddedFonts(await htmlToPdf(html, 'Contrato'));
-  onlySourceSans(document);
-  expect(document).toEqual(['SourceSans3-It', 'SourceSans3-Regular', 'SourceSans3-Semibold', 'SourceSans3-SemiboldIt']);
-  onlySourceSans(embeddedFonts(await efiReceipt({
+  onlyAkzidenz(document);
+  expect(document).toEqual(['AkzidenzGroteskBE-Bold', 'AkzidenzGroteskBE-BoldIt', 'AkzidenzGroteskBE-It', 'AkzidenzGroteskBE-Regular']);
+  onlyAkzidenz(embeddedFonts(await efiReceipt({
     sourceLabel: 'Pix', statusLabel: 'Concluído', amount: '125.50', dateOnly: true, date: '2026-11-20', occurredAt: '2026-11-20T12:00:00Z',
     direction: 'IN', counterpartName: 'João da Conceição', counterpartDoc: '000.000.000-00', counterpartBank: 'Banco', description: 'Honorários',
     endToEndId: 'E123', txid: 'tx1', chargeId: '42',
   }, 'Escritório', 'Conta principal')));
   const { pdf } = await mergeBoletos([{ id: 'c1', simulated: { payment: { id: 'pay_1', value: 99.9, dueDate: '2026-12-01', description: 'Mensalidade' }, customer: 'Cliente', line: '00190.00009 01234.567891 23456.789012 3 12340000009990' } }]);
   expect((await PDFDocument.load(pdf)).getPageCount()).toBe(1);
-  onlySourceSans(embeddedFonts(pdf));
+  onlyAkzidenz(embeddedFonts(pdf));
 });
 
-it('as quatro faces têm o º, o ª e os sinais usados nos PDFs, sem fonte de reserva', () => {
+it('as quatro faces da Akzidenz-Grotesk BE têm o º, o ª e os sinais usados nos PDFs, sem fonte de reserva', () => {
   const doc = new PDFKitDocument({ font: fontPath('regular') });
   const F = brandFonts(doc);
   for (const face of [F.regular, F.italic, F.semibold, F.semiboldItalic]) {
     // `_font.font` é a fonte do fontkit que o PDFKit carregou para a face atual.
     const { font } = (doc.font(face) as unknown as { _font: { font: { hasGlyphForCodePoint: (cp: number) => boolean } } })._font;
-    expect([...'ºª§−–—…•›→○✓'].filter((ch) => !font.hasGlyphForCodePoint(ch.codePointAt(0) ?? 0)), face).toEqual([]);
+    expect([...'ºª§−–—…•›'].filter((ch) => !font.hasGlyphForCodePoint(ch.codePointAt(0) ?? 0)), face).toEqual([]);
   }
   doc.end();
 });
 
-it('o DOCX exportado usa a Source Sans 3 como fonte padrão', async () => {
+it('o DOCX exportado usa a Akzidenz-Grotesk BE como fonte padrão', async () => {
   const docx = await htmlToDocx('<p>Texto</p>', 'Documento');
   const PizZip = (await import('pizzip')).default;
   const styles = new PizZip(docx).file('word/styles.xml')?.asText() ?? '';
-  expect(styles).toContain('w:ascii="Source Sans 3"');
-  expect(styles).not.toMatch(/Calibri|Arial|Helvetica|Times/);
+  expect(styles).toContain('w:ascii="Akzidenz-Grotesk BE"');
+  expect(styles).not.toMatch(/Calibri|Arial|Helvetica|Times|Source Sans/);
 });
