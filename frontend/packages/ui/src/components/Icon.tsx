@@ -206,9 +206,9 @@ export const ICONS = {
   warning: 'warning',
   webhook: 'webhook',
   quick_reference_all: 'quick_reference_all',
-  signal_wifi_4_bar: 'signal_wifi_4_bar',
-  perm_scan_wifi: 'perm_scan_wifi',
-  signal_wifi_statusbar_null: 'signal_wifi_statusbar_null',
+  wifi: 'wifi',
+  wifi_2_bar: 'wifi_2_bar',
+  wifi_off: 'wifi_off',
   work: 'work',
 } as const satisfies Record<string, SemanticIconName>;
 

@@ -12,19 +12,19 @@ const icon = (props: Parameters<typeof MonitorIcon>[0]) => {
 };
 
 describe('ícone do monitoramento do processo', () => {
-  it('ativo em verde com o sinal cheio, inclusive aguardando a primeira coleta', () => {
-    expect(icon({ monitored: true, status: 'LINKED' })).toMatchObject({ state: 'active', symbol: 'signal_wifi_4_bar', className: 'text-success' });
+  it('ativo em verde com o Wi-Fi, inclusive aguardando a primeira coleta', () => {
+    expect(icon({ monitored: true, status: 'LINKED' })).toMatchObject({ state: 'active', symbol: 'wifi', className: 'text-success' });
     cleanup();
-    expect(icon({ monitored: true, status: 'PENDING' })).toMatchObject({ state: 'active', symbol: 'signal_wifi_4_bar' });
+    expect(icon({ monitored: true, status: 'PENDING' })).toMatchObject({ state: 'active', symbol: 'wifi' });
   });
 
-  it('com problema em amarelo: falha na consulta ou suspenso pela cota', () => {
-    expect(icon({ monitored: true, status: 'FAILED' })).toMatchObject({ state: 'problem', symbol: 'perm_scan_wifi', className: 'text-warning' });
+  it('com problema em amarelo, com o Wi-Fi de menos sinal: falha na consulta ou suspenso pela cota', () => {
+    expect(icon({ monitored: true, status: 'FAILED' })).toMatchObject({ state: 'problem', symbol: 'wifi_2_bar', className: 'text-warning' });
     cleanup();
-    expect(icon({ monitored: false, status: 'SUSPENDED' })).toMatchObject({ state: 'problem', symbol: 'perm_scan_wifi' });
+    expect(icon({ monitored: false, status: 'SUSPENDED' })).toMatchObject({ state: 'problem', symbol: 'wifi_2_bar' });
   });
 
-  it('desativado em cinza claro, sem sinal', () => {
-    expect(icon({ monitored: false })).toMatchObject({ state: 'off', symbol: 'signal_wifi_statusbar_null', className: 'text-muted-foreground/70' });
+  it('desativado em cinza claro, com o Wi-Fi desligado', () => {
+    expect(icon({ monitored: false })).toMatchObject({ state: 'off', symbol: 'wifi_off', className: 'text-muted-foreground/70' });
   });
 });

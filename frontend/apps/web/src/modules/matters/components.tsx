@@ -3,8 +3,8 @@ import { Icon, type IconSize } from '@orvya/ui';
 
 /**
  * Ícone do monitoramento automático do processo (vínculo com o tribunal), com um desenho por situação: ativo em verde
- * (sinal cheio), com problema em amarelo (falha na última consulta ou suspenso pela cota do plano) e desativado em
- * cinza claro (sem sinal). A situação também vai no nome acessível e na dica.
+ * (Wi-Fi), com problema em amarelo (Wi-Fi com menos sinal: falha na última consulta ou suspenso pela cota do plano) e
+ * desativado em cinza claro (Wi-Fi desligado). A situação também vai no nome acessível e na dica.
  */
 export function MonitorIcon({ monitored, status, size = 'sm' }: { monitored: boolean; status?: string | null; size?: IconSize }) {
   const label = status==='SUSPENDED'?'Monitoramento suspenso pela cota do plano':status==='PENDING'?'Monitoramento aguardando a primeira coleta':!monitored ? 'Não vinculado ao tribunal' : status === 'FAILED' ? 'A última consulta ao tribunal falhou; nova tentativa automática' : 'Vinculado ao tribunal (busca automática)';
@@ -12,7 +12,7 @@ export function MonitorIcon({ monitored, status, size = 'sm' }: { monitored: boo
   const active = monitored && !problem;
   return (
     <Tooltip content={label}><span aria-label={label} role="img" data-state={active ? 'active' : problem ? 'problem' : 'off'} className={active ? 'text-success' : problem ? 'text-warning' : 'text-muted-foreground/70'} style={{ display: 'inline-flex' }}>
-      {active ? <Icon name="signal_wifi_4_bar" size={size} /> : problem ? <Icon name="perm_scan_wifi" size={size} /> : <Icon name="signal_wifi_statusbar_null" size={size} />}
+      {active ? <Icon name="wifi" size={size} /> : problem ? <Icon name="wifi_2_bar" size={size} /> : <Icon name="wifi_off" size={size} />}
     </span></Tooltip>
   );
 }
