@@ -18,9 +18,11 @@ Route::prefix('superadmin')->group(function () {
     Route::put('acquisition/spend', [A::class, 'saveSpend']);
     Route::get('tenants/{id}/attribution', [A::class, 'tenant']);
     Route::get('acquisition/conversions', [A::class, 'conversions']);
+    Route::post('acquisition/conversions/retry', [A::class, 'retryConversions']);
     Route::get('partners', [A::class, 'partners']);
     Route::post('partners', [A::class, 'createPartner']);
     Route::put('partners/{id}', [A::class, 'updatePartner']);
     Route::get('integrations/ads-conversions', [A::class, 'conversionSettings']);
     Route::put('integrations/ads-conversions', [A::class, 'saveConversionSettings']);
+    Route::post('integrations/ads-conversions/google/test', [A::class, 'testGoogle']);
 });

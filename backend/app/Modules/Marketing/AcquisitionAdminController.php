@@ -18,7 +18,7 @@ use App\Models\User;
 #[RequirePlatformAreas('CLIENTS')]
 class AcquisitionAdminController extends Controller
 {
-    public function __construct(private AcquisitionReportService $report, private AttributionService $attribution, private AuditService $audit, private ConversionsService $conversions, private ConversionSettings $conversionSettings, private PartnersService $partnersService) {}
+    public function __construct(private AcquisitionReportService $report, private AttributionService $attribution, private AuditService $audit, private ConversionsService $conversions, private ConversionSettings $conversionSettings, private PartnersService $partnersService, private GoogleAdsConversions $google) {}
 
     /** Convênios (CAA, subseção ou outra entidade), com o cupom e as condições. */
     #[RequirePlatform('platform.read')]
@@ -39,11 +39,45 @@ class AcquisitionAdminController extends Controller
         return $this->partnersService->save($id, $this->body(Schemas::partner()));
     }
 
-    /** A saída de conversões mais recente (Google Ads, Meta e Microsoft Ads), com a situação de cada envio. */
+    /**
+     * A saída de conversões mais recente (Google Ads, Meta e Microsoft Ads), com a situação de cada envio, as falhas e
+     * as pendências (`?filter=errors|pending`) e o resumo por plataforma.
+     */
     #[RequirePlatform('platform.read')]
     public function conversions()
     {
-        return ['items' => $this->conversions->recent()];
+        $q = $this->query(Schemas::conversionsQuery());
+
+        return ['items' => $this->conversions->recent(200, $q['filter'] ?? null), 'summary' => $this->conversions->summary()];
+    }
+
+    /** Google Ads pela API: as falhas voltam para a fila, com o mesmo order_id (depois de corrigir a configuração). */
+    #[RequirePlatformAreas('PLATFORM')]
+    #[RequirePlatform('platform.write')]
+    public function retryConversions()
+    {
+        $count = $this->google->retryFailed();
+        $this->audit->log(['action' => 'integration.ads-conversions.retry', 'entity' => 'MarketingConversion', 'entityId' => 'GOOGLE_ADS', 'after' => ['requeued' => $count]]);
+
+        return ['requeued' => $count];
+    }
+
+    /**
+     * Teste da Data Manager API com `validateOnly`: um evento de exemplo por ação de conversão, sem gravar nada no
+     * Google. Responde o resultado de cada ação, sem segredos.
+     */
+    #[RequirePlatformAreas('PLATFORM')]
+    #[RequirePlatform('platform.write')]
+    public function testGoogle()
+    {
+        try {
+            $result = $this->google->test();
+        } catch (GoogleAdsException $e) {
+            throw Errors::field('google.serviceAccountJson', $e->getMessage());
+        }
+        $this->audit->log(['action' => 'integration.ads-conversions.test', 'entity' => 'GlobalSetting', 'entityId' => ConversionSettings::KEY, 'after' => ['ok' => $result['ok'], 'actions' => count($result['results'])]]);
+
+        return $result;
     }
 
     /** Integrações › Conversões de anúncios (área Plataforma): desligadas por padrão, segredos nunca saem. */
@@ -60,7 +94,7 @@ class AcquisitionAdminController extends Controller
     {
         $before = $this->conversionSettings->view();
         $after = $this->conversionSettings->save($this->body(Schemas::conversionSettings()), Ctx::userId());
-        $strip = static fn (array $v) => ['policyPublishedAt' => $v['policyPublishedAt'], 'google' => $v['google']['enabled'], 'microsoft' => $v['microsoft']['enabled'], 'meta' => $v['meta']['enabled']];
+        $strip = static fn (array $v) => ['policyPublishedAt' => $v['policyPublishedAt'], 'google' => $v['google']['enabled'], 'googleMode' => $v['google']['mode'], 'googleActions' => count($v['google']['actions']), 'microsoft' => $v['microsoft']['enabled'], 'meta' => $v['meta']['enabled']];
         $this->audit->log(['action' => 'integration.ads-conversions.save', 'entity' => 'GlobalSetting', 'entityId' => ConversionSettings::KEY, 'before' => $strip($before), 'after' => $strip($after)]);
 
         return $after;

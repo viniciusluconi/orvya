@@ -59,22 +59,46 @@ final class Schemas
         ]);
     }
 
+    /** Fila de conversões do Super Admin: todas, só as falhas ou só as pendências. */
+    public static function conversionsQuery(): Schema
+    {
+        return Z::object(['filter' => Z::enum(['errors', 'pending'])->optional()]);
+    }
+
     public static function conversionSettings(): Schema
     {
         $events = array_keys(ConversionSettings::DEFAULT_NAMES);
         $names = Z::object(array_fill_keys($events, Z::string()->trim()->max(100)->optional()))->optional();
         $list = Z::array(Z::enum($events))->max(count($events))->optional();
-        $file = Z::object([
+        $fields = [
             'enabled' => Z::boolean()->default(false),
             'names' => $names,
             'events' => $list,
             'fileUser' => Z::string()->trim()->max(60)->regex('/^[A-Za-z0-9_.-]*$/', 'Use letras, números, ponto, hífen ou sublinhado.')->optional(),
             'filePassword' => Z::string()->max(200)->refine(static fn ($v) => $v === '' || strlen($v) >= 16, 'Use ao menos 16 caracteres.')->optional(),
+        ];
+        $customer = static fn (string $message) => Z::string()->trim()->max(20)->transform(static fn ($v) => (string) preg_replace('/[\s-]+/', '', (string) $v))
+            ->refine(static fn ($v) => $v === '' || preg_match('/^\d{10}$/', (string) $v) === 1, $message)->optional();
+        $action = Z::string()->trim()->max(120)->refine(static fn ($v) => $v === '' || ConversionSettings::actionId($v) !== null, 'Use customers/<conta>/conversionActions/<ID> ou só os números do ID.')->optional();
+        // Google Ads: arquivo ou Data Manager API (conta, credencial, ações de conversão, e-mail e celular com hash).
+        $google = Z::object($fields + [
+            'mode' => Z::enum(ConversionSettings::GOOGLE_MODES)->optional(),
+            'customerId' => $customer('Use os 10 números do ID de cliente do Google Ads (ex.: 404-317-3603).'),
+            'loginCustomerId' => $customer('Use os 10 números da conta de administrador (MCC) ou deixe em branco.'),
+            'authType' => Z::enum(ConversionSettings::GOOGLE_AUTH)->optional(),
+            'serviceAccountJson' => Z::string()->max(20000)->optional(),
+            'oauthClientId' => Z::string()->trim()->max(200)->regex('/^[A-Za-z0-9._-]*$/', 'ID do cliente OAuth inválido.')->optional(),
+            'oauthClientSecret' => Z::string()->max(500)->optional(),
+            'oauthRefreshToken' => Z::string()->max(2000)->optional(),
+            'actions' => Z::object(array_fill_keys($events, $action))->optional(),
+            'userData' => Z::boolean()->optional(),
+            'consent' => Z::enum(['', 'GRANTED', 'DENIED'])->optional(),
         ])->optional();
+        $file = Z::object($fields)->optional();
 
         return Z::object([
             'policyPublishedAt' => Z::string()->regex('/^\d{4}-\d{2}-\d{2}$/', 'Data inválida.')->optional()->nullable(),
-            'google' => $file,
+            'google' => $google,
             'microsoft' => $file,
             'meta' => Z::object([
                 'enabled' => Z::boolean()->default(false),

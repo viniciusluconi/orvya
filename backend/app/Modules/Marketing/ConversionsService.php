@@ -7,7 +7,6 @@ use App\Core\Database\Cuid;
 use App\Core\Database\Db;
 use App\Core\Jobs\JobsService;
 use App\Models\MarketingConversion;
-use App\Models\PlatformInvoice;
 use App\Models\Tenant;
 use App\Models\TenantAttribution;
 use App\Models\User;
@@ -19,10 +18,12 @@ use Throwable;
 
 /**
  * Saída de conversões para as plataformas de anúncio, pelo servidor ("MarketingConversion"). Cada evento do funil
- * cria, uma vez só, uma linha por destino que o escritório alcança: Google Ads com gclid, gbraid ou wbraid; Microsoft
- * Ads com msclkid; Meta com fbclid (ou, se configurado, também sem clique). Destino desligado: a linha nasce DISABLED e
- * nunca sai. Ficam de fora o plano Interno, cortesias, demonstração e a equipe da plataforma, ações de quem acessa como
- * outra pessoa e quem se opôs à medição. Nada aqui interrompe cadastro, importação, tratamento ou pagamento.
+ * cria, uma vez só, uma linha por destino que o escritório alcança: Google Ads com gclid, wbraid ou gbraid (nessa
+ * ordem, a do Google); Microsoft Ads com msclkid; Meta com fbclid (ou, se configurado, também sem clique). Destino
+ * desligado: a linha nasce DISABLED e nunca sai. Ficam de fora o plano Interno, cortesias, demonstração e a equipe da
+ * plataforma, ações de quem acessa como outra pessoa e quem se opôs à medição. Nada aqui interrompe cadastro,
+ * importação, tratamento ou pagamento. O Google Ads recebe pela Data Manager API (GoogleAdsConversions, no cron) ou
+ * pelo arquivo de importação programada (`file`); a Meta, pela Conversions API (job com novas tentativas).
  */
 class ConversionsService
 {
@@ -30,6 +31,9 @@ class ConversionsService
 
     /** Janela das plataformas: a conversão vale até 90 dias depois do clique. */
     public const WINDOW_DAYS = 90;
+
+    /** O arquivo repete por 7 dias as conversões já lidas (se uma importação falhar); o Order ID evita contar duas vezes. */
+    public const FILE_REPEAT_DAYS = 7;
 
     public const MAX_ATTEMPTS = 6;
 
@@ -58,22 +62,21 @@ class ConversionsService
             return [];
         }
         $clicks = array_filter(['gclid' => $a?->gclid, 'gbraid' => $a?->gbraid, 'wbraid' => $a?->wbraid, 'fbclid' => $a?->fbclid, 'msclkid' => $a?->msclkid]);
+        $arrivedAt = $a?->arrivedAt ?? $a?->signupAt;
+        $clickAt = array_fill_keys(array_keys($clicks), $arrivedAt);
         // A compra provocada por um link do checkout (e-mail, WhatsApp, anúncio) usa o clique desse link.
-        if ($invoiceId) {
-            $origin = PlatformInvoice::admin()->where('id', $invoiceId)->where('tenantId', $tenantId)->value('origin');
-            $origin = is_string($origin) ? json_decode($origin, true) : $origin;
-            foreach (['gclid', 'gbraid', 'wbraid', 'fbclid', 'msclkid'] as $k) {
-                if (is_array($origin) && ! empty($origin[$k])) {
-                    $clicks = [$k => (string) $origin[$k]] + $clicks;
-                }
+        $origin = GoogleAdsConversions::invoiceOrigin($tenantId, $invoiceId);
+        $originAt = is_string($origin['ts'] ?? null) && strtotime($origin['ts']) !== false ? Carbon::parse($origin['ts']) : null;
+        foreach (['gclid', 'gbraid', 'wbraid', 'fbclid', 'msclkid'] as $k) {
+            if (! empty($origin[$k]) && is_string($origin[$k])) {
+                $clicks = [$k => $origin[$k]] + $clicks;
+                $clickAt[$k] = $originAt ?? $occurredAt;
             }
         }
         $targets = [];
-        foreach (['gclid', 'gbraid', 'wbraid'] as $k) {
-            if (isset($clicks[$k])) {
-                $targets['GOOGLE_ADS'] = [$k, $clicks[$k]];
-                break;
-            }
+        [$googleKind, $googleClick] = GoogleAdsConversions::click($a, $origin);
+        if ($googleKind !== null) {
+            $targets['GOOGLE_ADS'] = [$googleKind, $googleClick];
         }
         if (isset($clicks['msclkid'])) {
             $targets['MICROSOFT_ADS'] = ['msclkid', $clicks['msclkid']];
@@ -82,13 +85,22 @@ class ConversionsService
         if (isset($clicks['fbclid']) || (is_array($meta) && ($meta['onlyAdClicks'] ?? true) === false)) {
             $targets['META'] = isset($clicks['fbclid']) ? ['fbclid', $clicks['fbclid']] : [null, null];
         }
+        $google = $this->settings->googleApiEnabled() ? $this->settings->googleApi() : null;
         $created = [];
         foreach ($targets as $destination => [$kind, $clickId]) {
             if (! in_array($event, $this->settings->events($destination), true)) {
                 continue;
             }
+            // Pela API, só os eventos com ação de conversão configurada.
+            if ($destination === 'GOOGLE_ADS' && $this->settings->googleApiEnabled() && empty($google['actions'][$event])) {
+                continue;
+            }
             $enabled = $this->settings->enabled($destination);
-            $row = $this->insert($tenantId, $event, $reference, $destination, $valueCents, $occurredAt, $kind, $clickId, $enabled ? 'PENDING' : 'DISABLED');
+            $at = $kind !== null ? ($clickAt[$kind] ?? $arrivedAt) : null;
+            $at = $at instanceof Carbon ? $at : ($at ? Carbon::parse($at) : null);
+            // Pela Data Manager API, a primeira tentativa espera 6 horas do clique (antes disso o Google recusa).
+            $next = $destination === 'GOOGLE_ADS' && $google !== null ? max(($at ?? $occurredAt)->copy()->addMinutes(GoogleAdsConversions::WAIT_AFTER_CLICK_MINUTES), $occurredAt->copy()) : null;
+            $row = $this->insert($tenantId, $event, $reference, $destination, $valueCents, $occurredAt, $kind, $clickId, $enabled ? 'PENDING' : 'DISABLED', $at, $next);
             if (! $row) {
                 continue;
             }
@@ -105,31 +117,42 @@ class ConversionsService
         return $created;
     }
 
-    private function insert(string $tenantId, string $event, string $reference, string $destination, ?int $valueCents, Carbon $occurredAt, ?string $kind, ?string $clickId, string $status): ?MarketingConversion
+    private function insert(string $tenantId, string $event, string $reference, string $destination, ?int $valueCents, Carbon $occurredAt, ?string $kind, ?string $clickId, string $status, ?Carbon $clickAt = null, ?Carbon $nextAttemptAt = null): ?MarketingConversion
     {
         $id = Cuid::generate();
         $inserted = Db::admin()->insert(
-            'INSERT INTO "MarketingConversion" ("id", "tenantId", "event", "reference", "destination", "valueCents", "currency", "occurredAt", "clickKind", "clickId", "status", "createdAt", "updatedAt")
-             VALUES (?, ?, ?, ?, ?, ?, \'BRL\', ?, ?, ?, ?, now(), now())
+            'INSERT INTO "MarketingConversion" ("id", "tenantId", "event", "reference", "destination", "valueCents", "currency", "occurredAt", "clickKind", "clickId", "status", "clickAt", "nextAttemptAt", "createdAt", "updatedAt")
+             VALUES (?, ?, ?, ?, ?, ?, \'BRL\', ?, ?, ?, ?, ?, ?, now(), now())
              ON CONFLICT ("tenantId", "event", "reference", "destination") DO NOTHING',
-            [$id, $tenantId, $event, $reference, $destination, $valueCents, $occurredAt->copy()->utc(), $kind, $clickId, $status],
+            [$id, $tenantId, $event, $reference, $destination, $valueCents, $occurredAt->copy()->utc(), $kind, $clickId, $status, $clickAt?->copy()->utc(), $nextAttemptAt?->copy()->utc()],
         );
 
         return $inserted ? MarketingConversion::admin()->where('id', $id)->where('tenantId', $tenantId)->first() : null;
     }
 
     /**
-     * Arquivo da importação programada (Google Ads ou Microsoft Ads): as conversões dos últimos 90 dias com o clique da
-     * plataforma. A primeira leitura marca as pendentes como enviadas; a plataforma descarta as repetidas.
+     * Arquivo da importação programada (Google Ads ou Microsoft Ads): as conversões com o clique da plataforma nos
+     * últimos 90 dias (contados do clique), menos as que saíram do envio depois de gravadas. A primeira leitura marca as
+     * pendentes como enviadas; as já lidas se repetem por 7 dias, caso uma importação falhe, e o Order ID (Google) faz a
+     * plataforma descartar a repetida. `$sample`: só o cabeçalho e uma linha de exemplo, sem ler nem marcar a fila.
      */
-    public function file(string $destination, ?Carbon $now = null): string
+    public function file(string $destination, ?Carbon $now = null, bool $sample = false): string
     {
         $now ??= Carbon::now();
-        $rows = MarketingConversion::admin()->where('destination', $destination)->whereIn('status', ['PENDING', 'SENT'])
-            ->where('occurredAt', '>=', $now->copy()->subDays(self::WINDOW_DAYS))->orderBy('occurredAt')->get();
-        $pending = $rows->where('status', 'PENDING')->pluck('id')->all();
-        if ($pending !== []) {
-            MarketingConversion::admin()->whereIn('id', $pending)->update(['status' => 'SENT', 'sentAt' => $now, 'updatedAt' => $now]);
+        if ($sample) {
+            $row = GoogleAdsConversions::sample('cadastro', $now);
+            $row->forceFill(['id' => 'AMOSTRA-ORVYA-1', 'clickId' => $destination === 'MICROSOFT_ADS' ? 'TESTE_ORVYA_MSCLKID' : 'TESTE_ORVYA_123', 'clickKind' => $destination === 'MICROSOFT_ADS' ? 'msclkid' : 'gclid']);
+            $rows = collect([$row]);
+        } else {
+            $window = $now->copy()->subDays(self::WINDOW_DAYS);
+            $rows = MarketingConversion::admin()->where('destination', $destination)
+                ->where(static fn ($q) => $q->where('status', 'PENDING')->orWhere(static fn ($q) => $q->where('status', 'SENT')->where('sentAt', '>=', $now->copy()->subDays(self::FILE_REPEAT_DAYS))))
+                ->whereRaw('COALESCE("clickAt", "occurredAt") >= ?', [$window->copy()->utc()])->orderBy('occurredAt')->get();
+            $rows = $rows->reject(fn (MarketingConversion $r) => $this->leaveOut($r, $now))->values();
+            $pending = $rows->where('status', 'PENDING')->pluck('id')->all();
+            if ($pending !== []) {
+                MarketingConversion::admin()->whereIn('id', $pending)->where('status', 'PENDING')->update(['status' => 'SENT', 'sentAt' => $now, 'attempts' => Db::admin()->raw('"attempts" + 1'), 'lastResponse' => 'Lida pela importação programada.', 'updatedAt' => $now]);
+            }
         }
         $value = static fn (MarketingConversion $r) => $r->valueCents === null ? '' : number_format(((int) $r->valueCents) / 100, 2, '.', '');
         if ($destination === 'MICROSOFT_ADS') {
@@ -141,16 +164,28 @@ class ConversionsService
             return implode("\r\n", $lines)."\r\n";
         }
         // Google Ads: o fuso vai na linha de parâmetros; gbraid e wbraid só nas colunas próprias (um identificador por linha).
+        // O Order ID é o identificador único do evento (o mesmo transactionId da Data Manager API): reenviar não duplica.
         $tz = (string) config('orvya.commercial_timezone');
-        $lines = ["Parameters:TimeZone=$tz", 'Google Click ID,GBRAID,WBRAID,Conversion Name,Conversion Time,Conversion Value,Conversion Currency'];
+        $lines = ["Parameters:TimeZone=$tz", 'Google Click ID,GBRAID,WBRAID,Conversion Name,Conversion Time,Conversion Value,Conversion Currency,Order ID'];
         foreach ($rows as $r) {
             $lines[] = self::csv([
                 $r->clickKind === 'gclid' ? (string) $r->clickId : '', $r->clickKind === 'gbraid' ? (string) $r->clickId : '', $r->clickKind === 'wbraid' ? (string) $r->clickId : '',
-                $this->settings->name($destination, $r->event), $r->occurredAt->copy()->setTimezone($tz)->format('Y-m-d H:i:s'), $value($r), $r->currency,
+                $this->settings->name($destination, $r->event), $r->occurredAt->copy()->setTimezone($tz)->format('Y-m-d H:i:s'), $value($r), $r->currency, $r->id,
             ]);
         }
 
         return implode("\r\n", $lines)."\r\n";
+    }
+
+    /** Pendente que ficou fora do envio depois de gravada (oposição ou conta excluída): marca e tira do arquivo. */
+    private function leaveOut(MarketingConversion $r, Carbon $now): bool
+    {
+        if ($r->status !== 'PENDING' || ! ($reason = GoogleAdsConversions::exclusion($r->tenantId))) {
+            return false;
+        }
+        MarketingConversion::admin()->where('id', $r->id)->where('status', 'PENDING')->update(['status' => 'EXCLUDED', 'lastResponse' => $reason, 'updatedAt' => $now]);
+
+        return true;
     }
 
     /** @param list<string> $cells */
@@ -224,24 +259,67 @@ class ConversionsService
         ], static fn ($v) => $v !== null);
     }
 
-    /** Diário: conversões pendentes fora da janela das plataformas viram EXPIRED. */
+    /** Diário: conversões pendentes fora da janela das plataformas (90 dias do clique) viram EXPIRED. */
     public function expire(?Carbon $now = null): int
     {
         $now ??= Carbon::now();
 
-        return MarketingConversion::admin()->where('status', 'PENDING')->where('occurredAt', '<', $now->copy()->subDays(self::WINDOW_DAYS))->update(['status' => 'EXPIRED', 'updatedAt' => $now]);
+        return MarketingConversion::admin()->where('status', 'PENDING')->whereRaw('COALESCE("clickAt", "occurredAt") < ?', [$now->copy()->subDays(self::WINDOW_DAYS)->utc()])
+            ->update(['status' => 'EXPIRED', 'nextAttemptAt' => null, 'lastResponse' => 'O clique passou de 90 dias antes do envio.', 'updatedAt' => $now]);
     }
 
-    /** Super Admin: a saída mais recente, com a situação de cada linha. @return list<array<string, mixed>> */
-    public function recent(int $limit = 200): array
+    /**
+     * Super Admin: a saída mais recente, com a situação de cada linha, a última resposta da plataforma e, no Google pela
+     * API, a próxima tentativa e a confirmação do processamento. `$filter`: `errors` (falhas) ou `pending` (na fila).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function recent(int $limit = 200, ?string $filter = null): array
     {
         $names = Tenant::admin()->pluck('name', 'id');
+        $iso = static fn (?Carbon $d) => $d?->copy()->utc()->format('Y-m-d\TH:i:s.v\Z');
+        $q = MarketingConversion::admin()->orderByDesc('createdAt')->limit($limit);
+        if ($filter === 'errors') {
+            $q->where('status', 'FAILED');
+        } elseif ($filter === 'pending') {
+            $q->where(static fn ($q) => $q->where('status', 'PENDING')->orWhere(static fn ($q) => $q->where('status', 'SENT')->whereNotNull('requestId')->whereNull('confirmedAt')->whereNotNull('nextAttemptAt')));
+        }
 
-        return MarketingConversion::admin()->orderByDesc('createdAt')->limit($limit)->get()->map(static fn (MarketingConversion $r) => [
+        return $q->get()->map(static fn (MarketingConversion $r) => [
             'id' => $r->id, 'tenant' => ['id' => $r->tenantId, 'name' => $names[$r->tenantId] ?? null], 'event' => $r->event, 'destination' => $r->destination,
-            'valueCents' => $r->valueCents === null ? null : (int) $r->valueCents, 'occurredAt' => $r->occurredAt->utc()->format('Y-m-d\TH:i:s.v\Z'),
-            'clickKind' => $r->clickKind, 'status' => $r->status, 'attempts' => $r->attempts, 'lastResponse' => $r->lastResponse,
-            'sentAt' => $r->sentAt?->utc()->format('Y-m-d\TH:i:s.v\Z'),
+            'valueCents' => $r->valueCents === null ? null : (int) $r->valueCents, 'occurredAt' => $iso($r->occurredAt),
+            'clickKind' => $r->clickKind, 'clickAt' => $iso($r->clickAt), 'status' => $r->status, 'attempts' => $r->attempts, 'lastResponse' => $r->lastResponse,
+            'sentAt' => $iso($r->sentAt), 'nextAttemptAt' => $iso($r->nextAttemptAt), 'confirmedAt' => $iso($r->confirmedAt),
         ])->all();
+    }
+
+    /**
+     * Resumo da fila por plataforma e situação (últimos 90 dias), com as pendentes que já podem sair e as falhas da
+     * última semana.
+     *
+     * @return array<string, mixed>
+     */
+    public function summary(?Carbon $now = null): array
+    {
+        $now ??= Carbon::now();
+        $rows = MarketingConversion::admin()->where('createdAt', '>=', $now->copy()->subDays(self::WINDOW_DAYS))
+            ->selectRaw('"destination", "status", count(*) AS n, count(*) FILTER (WHERE "status" = \'SENT\' AND "confirmedAt" IS NOT NULL) AS confirmed')
+            ->groupBy('destination', 'status')->get();
+        $by = [];
+        foreach ($rows as $r) {
+            $by[$r->destination][$r->status] = (int) $r->getAttribute('n');
+            if ($r->status === 'SENT') {
+                $by[$r->destination]['CONFIRMED'] = (int) $r->getAttribute('confirmed');
+            }
+        }
+        $due = MarketingConversion::admin()->where('status', 'PENDING')->where(static fn ($q) => $q->whereNull('nextAttemptAt')->orWhere('nextAttemptAt', '<=', $now))->count();
+
+        return [
+            'byDestination' => $by,
+            'dueNow' => $due,
+            'failedLastWeek' => MarketingConversion::admin()->where('status', 'FAILED')->where('updatedAt', '>=', $now->copy()->subDays(7))->count(),
+            'googleMode' => $this->settings->googleMode(),
+            'googleApiEnabled' => $this->settings->googleApiEnabled(),
+        ];
     }
 }

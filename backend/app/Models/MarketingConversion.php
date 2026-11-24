@@ -24,6 +24,10 @@ use App\Core\Database\Model;
  * @property \Illuminate\Support\Carbon|null $sentAt
  * @property \Illuminate\Support\Carbon $createdAt
  * @property \Illuminate\Support\Carbon $updatedAt
+ * @property \Illuminate\Support\Carbon|null $clickAt
+ * @property \Illuminate\Support\Carbon|null $nextAttemptAt
+ * @property string|null $requestId
+ * @property \Illuminate\Support\Carbon|null $confirmedAt
  */
 class MarketingConversion extends Model
 {
@@ -44,5 +48,8 @@ class MarketingConversion extends Model
         'sentAt' => 'datetime',
         'createdAt' => 'datetime',
         'updatedAt' => 'datetime',
+        'clickAt' => 'datetime',
+        'nextAttemptAt' => 'datetime',
+        'confirmedAt' => 'datetime',
     ];
 }
