@@ -422,7 +422,7 @@ export function Segmented<V extends string>({
     <List
       role={idPrefix ? 'tablist' : 'group'}
       aria-label={ariaLabel}
-      className="inline-flex h-7 w-fit max-w-full items-center overflow-x-auto rounded-full pointer-coarse:h-9 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="inline-flex h-6 w-fit max-w-full items-center overflow-x-auto rounded-full pointer-coarse:h-9 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
       {options.map((o) => (
         <OptionButton
@@ -434,7 +434,7 @@ export function Segmented<V extends string>({
           aria-pressed={idPrefix ? undefined : value === o.value}
           onClick={() => onChange(o.value)}
           disabled={o.disabled}
-          className="segmented-option inline-flex h-full shrink-0 items-center justify-center gap-1.5 bg-primary-action px-4 py-1 text-sm font-normal whitespace-nowrap text-primary-foreground transition-all outline-none first:rounded-l-full last:rounded-r-full not-first:border-l not-first:border-primary-foreground/70 hover:bg-primary-hover focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50 aria-pressed:bg-primary-active aria-selected:bg-primary-active"
+          className="segmented-option inline-flex h-full shrink-0 items-center justify-center gap-1.5 bg-primary-action px-4 py-1 text-xs font-normal whitespace-nowrap text-primary-foreground transition-all outline-none first:rounded-l-full last:rounded-r-full not-first:border-l not-first:border-primary-foreground/70 hover:bg-primary-hover focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50 aria-pressed:bg-primary-active aria-selected:bg-primary-active"
         >
           {o.label}
         </OptionButton>

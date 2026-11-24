@@ -77,7 +77,8 @@ for (const width of [1366, 768, 390]) {
         .filter({ has: page.getByRole('tablist', { name: 'Seções da atividade' }) });
       await expect(dialog).toBeVisible();
       const sections = dialog.getByRole('tablist', { name: 'Seções da atividade' });
-      await expect(sections).toHaveCSS('height', '28px');
+      // Segmentado compacto: 24 px com mouse (36 px só nas telas de toque).
+      await expect(sections).toHaveCSS('height', '24px');
       await expect(sections).toHaveCSS('border-bottom-width', '0px');
       const documents = sections.getByRole('tab', { name: /^Documentos/ });
       const activities = sections.getByRole('tab', { name: /^Atividades/ });
