@@ -9,6 +9,7 @@ use App\Core\Support\Crypto;
 use App\Models\FeatureFlag;
 use App\Models\GlobalSetting;
 use App\Models\RgpsCalculation;
+use App\Modules\Rgps\FabricaClient;
 use App\Modules\Rgps\FabricaException;
 use App\Modules\Rgps\FabricaSettings;
 use App\Modules\Rgps\RgpsCalculationsService;
@@ -380,6 +381,8 @@ class RgpsCalculationsTest extends TestCase
         $sa['client']->put('/superadmin/integrations/fabrica-calculos/enabled', ['enabled' => true])->assertOk()->assertJsonPath('active', true);
         Http::fake([self::BASE.'/rgps/api/v1/enquadramentos-tempo-especial*' => Http::response(['status' => 'ok', 'code' => '200', 'messages' => [], 'result' => [], 'page-info' => ['current' => 1, 'last' => 1, 'size' => 1, 'count' => 0]])]);
         $sa['client']->post('/superadmin/integrations/fabrica-calculos/test')->assertOk()->assertJsonPath('ok', true);
+        // Sem o User-Agent do Orvya, a borda da Fábrica segura o pedido até o tempo esgotar.
+        Http::assertSent(fn (Request $request) => str_contains($request->url(), 'enquadramentos-tempo-especial') && $request->hasHeader('User-Agent', FabricaClient::USER_AGENT));
         $item = collect($sa['client']->get('/superadmin/integrations/overview')->json('items'))->firstWhere('key', 'fabrica-calculos');
         $this->assertSame(['active', 'Painel'], [$item['state'], $item['sourceLabel']]);
 

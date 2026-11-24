@@ -19,6 +19,13 @@ use Throwable;
  */
 class FabricaClient
 {
+    /**
+     * Identificação do Orvya em toda chamada à Fábrica, inclusive no teste da chave (FabricaSettings::test). A borda da
+     * Fábrica (Akamai) segura sem resposta, ou derruba, o pedido com User-Agent de biblioteca genérica (GuzzleHttp, curl)
+     * ou de navegador sem interface; com este, responde normalmente (conferido em 24/11/2026).
+     */
+    public const USER_AGENT = 'Orvya/1.0 (calculos-previdenciarios)';
+
     public function __construct(private FabricaSettings $settings) {}
 
     private function request(bool $auth, int $timeout): PendingRequest
@@ -26,7 +33,7 @@ class FabricaClient
         if (! $this->settings->enabled()) {
             throw new FabricaException('A integração com a Fábrica de Cálculos está desligada.', 'auth');
         }
-        $headers = ['User-Agent' => 'Orvya/1.0 (calculos-previdenciarios)'];
+        $headers = ['User-Agent' => self::USER_AGENT];
         if ($auth) {
             $key = $this->settings->apiKey();
             if ($key === null) {

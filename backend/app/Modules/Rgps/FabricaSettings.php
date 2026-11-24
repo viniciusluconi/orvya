@@ -176,7 +176,7 @@ class FabricaSettings
             return ['ok' => false, 'error' => 'Salve a chave de API antes de testar.'];
         }
         try {
-            $response = Http::baseUrl(self::baseUrl())->acceptJson()->withHeaders(['x-api-key' => $key])->connectTimeout(8)->timeout(20)
+            $response = Http::baseUrl(self::baseUrl())->acceptJson()->withHeaders(['x-api-key' => $key, 'User-Agent' => FabricaClient::USER_AGENT])->connectTimeout(8)->timeout(20)
                 ->get('/rgps/api/v1/enquadramentos-tempo-especial', ['page' => 'size:1,page:1']);
             $body = $response->json();
             if ($response->successful() && is_array($body) && ($body['status'] ?? null) === 'ok') {
