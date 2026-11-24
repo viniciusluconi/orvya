@@ -52,7 +52,9 @@ test('o foco do teclado continua visível no campo inválido', async ({ page }) 
   await expect(invalid).toBeFocused();
   await expect(invalid).toHaveAttribute('aria-invalid', 'true');
   await expect(invalid).toHaveCSS('outline-style', 'solid');
-  await expect(invalid).toHaveCSS('outline-width', '2px');
+  await expect(invalid).toHaveCSS('outline-width', '1px');
+  // O brilho em degradê do foco envolve a moldura do campo, por fora da borda.
+  await expect(invalid.locator('xpath=ancestor-or-self::*[@data-field-frame][1]')).toHaveCSS('box-shadow', /0px 2px 10px 1px/);
 });
 
 test('o campo de valor mostra dois pixels de foco no grupo inteiro com mouse e teclado', async ({ page }) => {

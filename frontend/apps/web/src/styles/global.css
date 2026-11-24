@@ -282,31 +282,33 @@
   font-weight: normal; cursor: pointer;
 }
 /* Cadastro permanece a última ação da lista, sem se confundir com o valor atual do campo. */
-.field-option[data-field-create][data-active='true'] { outline: 2px solid var(--focus-outline); outline-offset: -2px; }
+.field-option[data-field-create][data-active='true'] { outline: none; box-shadow: inset 0 0 0 1px var(--focus-outline), inset 0 0 8px 1px color-mix(in oklab, var(--focus-outline) 28%, transparent); }
 .field-option[data-active='true']:not([data-field-create]),
 [data-field-options] [data-slot='command-item'][data-selected='true']:not([data-disabled='true'], [data-field-create]) {
   background: var(--primary-action); color: var(--primary-foreground);
 }
 
-/* O foco usa contorno encostado no controle, sem os rings baseados em box-shadow. A moldura dos cards e do resumo do
-   cabeçalho também é um ring (`ring-1`) e não sai quando o foco está num botão ou campo de dentro, como "Mais detalhes"
-   (o `:where` mantém a especificidade da regra). */
+/* O foco é uma linha de 1 px na cor do foco com um brilho em degradê que vai apagando para fora (e um pouco para
+   baixo, como uma sombra), no lugar dos rings do Tailwind. A moldura dos cards e do resumo do cabeçalho também é um
+   ring (`ring-1`) e não sai quando o foco está num botão ou campo de dentro, como "Mais detalhes" (o `:where` mantém a
+   especificidade da regra). */
 :focus,
 :focus-within:not(:where([data-slot='card'], [data-slot='page-header-summary'])) {
   box-shadow: none;
   outline-offset: 0;
 }
 :focus-visible:not([data-slot='input-group-control']) {
-  outline: 2px solid var(--focus-outline);
+  outline: 1px solid var(--focus-outline);
   outline-offset: 0;
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--focus-outline) 16%, transparent), 0 2px 10px 1px color-mix(in oklab, var(--focus-outline) 30%, transparent);
 }
 
-/* A moldura pertence ao campo simples ou ao grupo que contém o valor e seus complementos.
-   O segundo pixel fica por dentro da borda para que o campo não mude de tamanho. */
+/* A moldura pertence ao campo simples ou ao grupo que contém o valor e seus complementos: a borda na cor do foco (o
+   segundo pixel por dentro, para o campo não mudar de tamanho) e o mesmo brilho em degradê do foco por fora. */
 [data-field-frame]:is(:focus-within, :has([aria-expanded='true'])),
 [data-field-frame][aria-expanded='true'] {
   border-color: var(--field-error-focus, var(--input-focus));
-  box-shadow: inset 0 0 0 1px var(--field-error-focus, var(--input-focus));
+  box-shadow: inset 0 0 0 1px var(--field-error-focus, var(--input-focus)), 0 0 0 3px color-mix(in oklab, var(--field-error-focus, var(--input-focus)) 16%, transparent), 0 2px 10px 1px color-mix(in oklab, var(--field-error-focus, var(--input-focus)) 30%, transparent);
   outline: none;
 }
 [data-field-frame]:is([aria-invalid='true'], :has([aria-invalid='true'])),
@@ -319,22 +321,23 @@
 /* No campo inválido, o teclado ganha um sinal adicional à borda vermelha. */
 [data-field-frame][aria-invalid='true']:focus-visible,
 [data-field-frame]:has([aria-invalid='true']:focus-visible) {
-  outline: 2px solid var(--focus-outline);
+  outline: 1px solid var(--focus-outline);
   outline-offset: 2px;
 }
-/* Botões, abas, opções e itens de menu: o foco do teclado aparece como contorno de 2px (o clique do mouse não o mostra). */
+/* Botões, abas, opções e itens de menu: o foco do teclado aparece como a linha com o brilho em degradê (o clique do
+   mouse não o mostra). */
 :is([data-slot='button'], [data-slot='input-group-button'], [data-slot='toggle'],
     [data-slot='tabs-trigger'], [data-slot='checkbox'], [data-slot='radio-group-item'],
     [data-slot='switch'], [data-slot='badge']):focus-visible:not([aria-invalid='true']) {
-  box-shadow: var(--focus-shadow);
-  outline: 2px solid var(--focus-outline);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--focus-outline) 16%, transparent), 0 2px 10px 1px color-mix(in oklab, var(--focus-outline) 30%, transparent);
+  outline: 1px solid var(--focus-outline);
   outline-offset: 0;
 }
-/* Itens de menu e opções segmentadas ficam junto à borda do painel: contorno interno, sem corte. */
+/* Itens de menu e opções segmentadas ficam junto à borda do painel: a linha e o degradê por dentro, sem corte. */
 :is([data-slot='dropdown-menu-item'], [data-slot='dropdown-menu-checkbox-item'], [data-slot='dropdown-menu-radio-item'],
     .segmented-option):focus-visible {
-  outline: 2px solid var(--focus-outline);
-  outline-offset: -2px;
+  outline: none;
+  box-shadow: inset 0 0 0 1px var(--focus-outline), inset 0 0 8px 1px color-mix(in oklab, var(--focus-outline) 28%, transparent);
 }
 
 /* Listas de seleção nativas: a lista aberta é a do navegador, com a fonte do app no campo e nas opções e, no tema
@@ -362,12 +365,13 @@ button[aria-current='date']:hover { background-color: var(--identity-navy-subtle
   border: 2px solid var(--field-error-focus, var(--input-focus));
   border-radius: var(--identity-radius-control);
   outline: none;
-  box-shadow: none;
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--field-error-focus, var(--input-focus)) 16%, transparent), 0 2px 10px 1px color-mix(in oklab, var(--field-error-focus, var(--input-focus)) 30%, transparent);
 }
 /* O Select posiciona a busca sobre o gatilho e sobrepõe a borda comum à lista. */
 [data-searchable-select] [data-field-panel] {
   border: 2px solid var(--field-error-focus, var(--input-focus));
   border-radius: var(--identity-radius-control);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--field-error-focus, var(--input-focus)) 16%, transparent), 0 2px 10px 1px color-mix(in oklab, var(--field-error-focus, var(--input-focus)) 30%, transparent);
 }
 [data-searchable-select] [data-slot='select-editor'] > [data-field-frame] { height: 100%; }
 [data-searchable-select] .field-options-list {
@@ -423,7 +427,7 @@ button[aria-current='date']:hover { background-color: var(--identity-navy-subtle
 
 /* Ícone e texto mantêm o mesmo espaçamento em todos os botões do app; todos em regular (400). */
 [data-slot='button'] { column-gap: 4px; font-weight: 400; }
-/* Cabeçalhos de listas e tabelas: Source Sans 3 de 13 px em semibold (600), inclusive nas colunas ordenáveis (botões fantasma). */
+/* Cabeçalhos de listas e tabelas: Akzidenz-Grotesk BE de 13 px em semibold (600), inclusive nas colunas ordenáveis (botões fantasma). */
 [data-slot='table-head'] :is([data-slot='button'], button) { font-family: var(--font-sans); font-weight: 600; }
 /* Chevrons usam apenas o gap do botão, sem margem extra ou automática. */
 [data-slot='button'] > :is([data-symbol='keyboard_arrow_down'], [data-symbol='keyboard_arrow_up'], [data-symbol='chevron_left'], [data-symbol='chevron_right']) {
