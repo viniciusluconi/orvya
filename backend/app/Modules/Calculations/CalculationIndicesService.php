@@ -308,7 +308,9 @@ class CalculationIndicesService
         return $this->exclusive(function () use ($competence, $value, $parsed) {
             $result = Sync::addManualIpcFipe($competence.'-01', $value);
             if (! $result['ok']) {
-                throw Errors::field('competence', 'Cadastre o mês seguinte a '.($result['lastCompetence'] === null ? 'undefined' : substr($result['lastCompetence'], 0, 7)).'.');
+                throw Errors::field('competence', $result['lastCompetence'] === null
+                    ? 'Aguarde a carga inicial do IPC-FIPE antes de cadastrar uma competência manual.'
+                    : 'Cadastre o mês seguinte a '.substr($result['lastCompetence'], 0, 7).'.');
             }
             $this->audit->log(['action' => 'calculation.indices.manual', 'after' => $parsed['data'], 'tenantId' => null]);
 

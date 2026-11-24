@@ -673,12 +673,17 @@ final class Sync
             $storedDates = $periodicity === 'MONTHLY' && $code !== 'TAXA_LEGAL' ? array_column(self::loadValues($code, null), 'date') : null;
             // Descarta datas futuras (nunca usa projeções) e anteriores ao início da série
             $minDateAllowed = $code === 'TAXA_LEGAL' ? self::LEGAL_RATE_SGS_START : $from;
-            $fetched = self::fetchWithFallback($code, $from, $today, $covered !== null, static function (array $source) use ($minDateAllowed, $today, $code, $periodicity, $storedDates) {
+            $fetched = self::fetchWithFallback($code, $from, $today, $covered !== null, static function (array $source) use ($minDateAllowed, $today, $code, $periodicity, $storedDates, $covered) {
                 $accepted = [];
                 foreach ($source['rows'] as $r) {
                     if (strcmp($r['date'], $minDateAllowed) >= 0 && strcmp($r['date'], $today) <= 0) {
                         $accepted[] = ['date' => $r['date'], 'value' => $r['value'], 'sourceRef' => $r['sourceRef'] ?? $source['sourceRef']];
                     }
+                }
+                // Carga inicial sem nenhum valor (ex.: `[]` ou 404 em todas as janelas): não é "sem alteração". A alternativa
+                // é tentada e, se todas vierem vazias, o job falha; assim o backfill espera 10 min em vez de repetir a cada minuto.
+                if ($covered === null && $accepted === []) {
+                    throw new SeriesInvalid('A fonte não devolveu valores da série.');
                 }
                 usort($accepted, static fn ($a, $b) => strcmp($a['date'], $b['date']));
                 self::validateRows($code, $periodicity, $accepted);
@@ -725,7 +730,8 @@ final class Sync
                     }
                     // Preserva mudanças anteriores que o SGS 432 deixar de devolver.
                     $diff = self::diffRows(self::loadValues($code, $from), $changes);
-                    $lastDate = $rows === [] ? null : $rows[count($rows) - 1]['date'];
+                    // A cobertura não recua: se a complementar (Copom) já cobriu até hoje e a SGS 432 ainda vai até ontem, fica a maior.
+                    $lastDate = self::latest(array_values(array_filter([$coveredNow, $rows === [] ? null : $rows[count($rows) - 1]['date']])));
                 } elseif ($periodicity === 'MONTHLY') {
                     $stored = self::loadValues($code, null);
                     $threshold = $code === 'TAXA_LEGAL' ? self::LEGAL_RATE_SGS_START : $from;
@@ -867,6 +873,8 @@ final class Sync
 
     /**
      * Cadastro manual de um mês do IPC-FIPE: o mês precisa ser o seguinte ao último gravado. Grava com `sourceRef = 'MANUAL'`.
+     * Com a série ainda vazia, recusa (`lastCompetence` nulo): a competência manual daria cobertura à série e a carga
+     * histórica (a partir de 02/1939) nunca rodaria, deixando a série com meses faltando.
      *
      * @return array{ok: bool, lastCompetence?: ?string}
      */
@@ -874,7 +882,7 @@ final class Sync
     {
         return Db::adminTx(static function () use ($competence, $value) {
             $last = self::lastStoredDate('IPC_FIPE');
-            if ($last !== null && LocalDate::comp($competence) !== LocalDate::comp($last) + 1) {
+            if ($last === null || LocalDate::comp($competence) !== LocalDate::comp($last) + 1) {
                 return ['ok' => false, 'lastCompetence' => $last];
             }
             self::applyDiff('IPC_FIPE', ['inserted' => [['date' => $competence, 'value' => $value, 'sourceRef' => 'MANUAL']], 'revised' => []], null, LocalDate::lastOfMonth($competence));

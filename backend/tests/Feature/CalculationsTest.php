@@ -28,6 +28,7 @@ use App\Modules\Calculations\CalculationIndicesService;
 use App\Modules\Calculations\CalculationRuntime;
 use App\Modules\Calculations\CalculationsService;
 use App\Modules\Calculations\Connectors\SourceHttp;
+use App\Modules\Calculations\Dates;
 use App\Modules\Calculations\Seed;
 use App\Modules\Calculations\Stale;
 use App\Modules\Calculations\Sync;
@@ -444,16 +445,29 @@ class CalculationsTest extends TestCase
     {
         MonetaryIndexValue::admin()->where('indexCode', 'IPC_FIPE')->delete();
         MonetaryIndexValueHistory::admin()->where('indexCode', 'IPC_FIPE')->delete();
+        MonetaryIndex::admin()->where('code', 'IPC_FIPE')->update(['coveredThrough' => null]);
         $sa = $this->createSuperAdmin()['client'];
         $this->assertSame(422, $sa->post('/superadmin/calculation-indices/UNKNOWN/sync')->status());
         $this->assertSame(422, $sa->post('/superadmin/calculation-indices/IPC_FIPE/values', ['competence' => '2026-13', 'value' => '31'])->status());
+        // Série ainda vazia: a competência manual daria cobertura e a carga histórica (desde 02/1939) nunca rodaria.
+        $empty = $sa->post('/superadmin/calculation-indices/IPC_FIPE/values', ['competence' => '2020-01', 'value' => '0.1234']);
+        $this->assertSame(422, $empty->status());
+        $this->assertSame('Aguarde a carga inicial do IPC-FIPE antes de cadastrar uma competência manual.', $empty->json('error.details.fieldErrors.0.message'));
+        $this->assertNull(MonetaryIndex::admin()->findOrFail('IPC_FIPE')->coveredThrough);
+        $this->assertSame(0, MonetaryIndexValue::admin()->where('indexCode', 'IPC_FIPE')->count());
+
+        MonetaryIndexValue::upsertOne(['indexCode' => 'IPC_FIPE', 'refDate' => '2019-12-01'], ['value' => '0.5', 'sourceRef' => 'SGS:193'], ['value' => '0.5'], 'admin');
+        MonetaryIndex::admin()->where('code', 'IPC_FIPE')->update(['coveredThrough' => '2019-12-31']);
         $r = $sa->post('/superadmin/calculation-indices/IPC_FIPE/values', ['competence' => '2020-01', 'value' => '0.1234']);
         $this->assertSame(201, $r->status(), $r->getContent());
         $this->assertSame(['ok' => true], $r->json());
+        $this->assertSame('2020-01-31', MonetaryIndex::admin()->findOrFail('IPC_FIPE')->coveredThrough->format('Y-m-d'));
         $again = $sa->post('/superadmin/calculation-indices/IPC_FIPE/values', ['competence' => '2020-01', 'value' => '0.1234']);
         $this->assertSame(422, $again->status());
         $this->assertSame('Cadastre o mês seguinte a 2020-01.', $again->json('error.details.fieldErrors.0.message'));
-        $this->assertSame('MANUAL', MonetaryIndexValue::admin()->where('indexCode', 'IPC_FIPE')->value('sourceRef'));
+        $this->assertSame('MANUAL', MonetaryIndexValue::admin()->where('indexCode', 'IPC_FIPE')->where('refDate', '2020-01-01')->value('sourceRef'));
+        $this->assertSame('SGS:193', MonetaryIndexValue::admin()->where('indexCode', 'IPC_FIPE')->where('refDate', '2019-12-01')->value('sourceRef'));
+        $this->assertSame(1, MonetaryIndexValueHistory::admin()->where('indexCode', 'IPC_FIPE')->where('refDate', '2020-01-01')->whereNull('oldValue')->where('newValue', '0.1234')->count());
     }
 
     public function test_nao_executa_duas_sincronizacoes_em_paralelo(): void
@@ -531,6 +545,172 @@ class CalculationsTest extends TestCase
         SourceHttp::$hostDownUntil = [];
         $this->assertSame(['ok' => false, 'failed' => ['IGP_M']], $jobs->runNow('calculations.indices.sync', ['code' => 'IGP_M']));
         $this->assertSame('A fonte oficial está fora do ar ou não respondeu.', IndexSyncJob::admin()->where('indexCode', 'IGP_M')->orderByDesc('startedAt')->value('error'));
+    }
+
+    public function test_fonte_fora_do_ar_vira_aviso_de_cobertura_sem_quebrar_calculos_feitos(): void
+    {
+        $this->resetIgpm();
+        $values = [];
+        for ($n = 1; $n <= 10; $n++) {
+            $values[] = ['data' => sprintf('01/%02d/2026', $n), 'valor' => '0.5'];
+        }
+        $down = false;
+        Http::fake([
+            'api.bcb.gov.br/*' => function () use (&$values, &$down) {
+                return $down ? Http::response('', 503) : Http::response(json_encode($values), 200, ['content-type' => 'application/json']);
+            },
+            'www.ipeadata.gov.br/*' => Http::response('', 503),
+        ]);
+        Http::preventStrayRequests();
+        $sync = static fn () => CalculationRuntime::withCalculationRuntime([], static fn () => Sync::syncSeries('IGP_M', 'SCHEDULE'));
+        $this->assertTrue($sync());
+        $calc = $this->createCalc(self::input(['index' => 'IGP_M']));
+        $run = $this->a['client']->post("/calculations/$calc/run");
+        $this->assertSame(201, $run->status(), $run->getContent());
+        $before = MonetaryIndex::admin()->findOrFail('IGP_M');
+        $historyBefore = MonetaryIndexValueHistory::admin()->where('indexCode', 'IGP_M')->count();
+
+        // Oficial e complementar fora do ar: o job falha com frase curta e nada muda na série nem nos cálculos.
+        $down = true;
+        SourceHttp::$hostDownUntil = [];
+        $this->assertFalse($sync());
+        $job = IndexSyncJob::admin()->where('indexCode', 'IGP_M')->orderByDesc('startedAt')->first();
+        $this->assertSame('FAILED', $job->status);
+        $this->assertSame('A fonte oficial está fora do ar ou não respondeu.', $job->error);
+        $after = MonetaryIndex::admin()->findOrFail('IGP_M');
+        $this->assertSame($before->seriesVersion, $after->seriesVersion);
+        $this->assertSame('2026-10-31', $after->coveredThrough->format('Y-m-d'));
+        $this->assertSame(10, MonetaryIndexValue::admin()->where('indexCode', 'IGP_M')->count());
+        $this->assertSame($historyBefore, MonetaryIndexValueHistory::admin()->where('indexCode', 'IGP_M')->count());
+        $saved = $this->a['client']->get("/calculations/$calc");
+        $this->assertSame('COMPUTED', $saved->json('status'));
+        $this->assertSame(self::canon($run->json('result')), self::canon($saved->json('lastResult.result')));
+        $this->assertSame(201, $this->a['client']->post('/calculations/compute', self::input(['index' => 'IGP_M']))->status());
+
+        // Data depois da cobertura: aviso de cobertura (até quando o índice está publicado), não erro de sistema.
+        $late = $this->a['client']->post('/calculations/compute', self::input(['index' => 'IGP_M', 'updateDate' => '2026-12-01']));
+        $this->assertSame(422, $late->status());
+        $this->assertSame('INDEX_NOT_AVAILABLE', $late->json('error.details.errors.0.code'));
+        $this->assertStringContainsString('publicado até', (string) $late->json('error.details.errors.0.message'));
+        $this->assertSame('2026-10-31', $late->json('error.details.errors.0.details.coveredThrough'));
+    }
+
+    public function test_complementar_nao_sobrescreve_valor_publicado_e_preserva_historico(): void
+    {
+        $this->resetIgpm();
+        $official = [['data' => '01/01/2026', 'valor' => '0.5'], ['data' => '01/02/2026', 'valor' => '0.6']];
+        $down = false;
+        Http::fake([
+            'api.bcb.gov.br/*' => function () use (&$official, &$down) {
+                return $down ? Http::response('', 500) : Http::response(json_encode($official), 200, ['content-type' => 'application/json']);
+            },
+            'www.ipeadata.gov.br/*' => Http::response(json_encode(['value' => [
+                ['VALDATA' => '2026-01-01T00:00:00-03:00', 'VALVALOR' => 0.9],
+                ['VALDATA' => '2026-02-01T00:00:00-03:00', 'VALVALOR' => 0.6],
+                ['VALDATA' => '2026-03-01T00:00:00-03:00', 'VALVALOR' => 0.7],
+            ]]), 200, ['content-type' => 'application/json']),
+        ]);
+        Http::preventStrayRequests();
+        $sync = static fn () => CalculationRuntime::withCalculationRuntime([], static fn () => Sync::syncSeries('IGP_M', 'MANUAL'));
+        $value = static fn (string $date) => MonetaryIndexValue::admin()->where('indexCode', 'IGP_M')->where('refDate', $date)->first(['value', 'sourceRef']);
+        $this->assertTrue($sync());
+
+        // Oficial fora do ar: o IPEADATA só acrescenta 03/2026; o 0,9 de 01/2026 não substitui o 0,5 publicado.
+        $down = true;
+        SourceHttp::$hostDownUntil = [];
+        $this->assertTrue($sync());
+        $this->assertSame(['value' => '0.5', 'sourceRef' => 'SGS:189'], $value('2026-01-01')->only(['value', 'sourceRef']));
+        $this->assertSame(['value' => '0.7', 'sourceRef' => 'IPEA:IGP12_IGPMG12'], $value('2026-03-01')->only(['value', 'sourceRef']));
+        $this->assertSame('2026-03-31', MonetaryIndex::admin()->findOrFail('IGP_M')->coveredThrough->format('Y-m-d'));
+        $this->assertSame(1, MonetaryIndexValueHistory::admin()->where('indexCode', 'IGP_M')->where('refDate', '2026-01-01')->count());
+        $calc = $this->createCalc(self::input(['index' => 'IGP_M', 'updateDate' => '2026-04-01']));
+        $this->assertSame(201, $this->a['client']->post("/calculations/$calc/run")->status());
+
+        // A fonte oficial volta e publica 03/2026: o valor complementar é revisado, o cálculo fica desatualizado e o histórico guarda os dois.
+        $down = false;
+        SourceHttp::$hostDownUntil = [];
+        $official[] = ['data' => '01/03/2026', 'valor' => '0.71'];
+        $this->assertTrue($sync());
+        $this->assertSame(['value' => '0.71', 'sourceRef' => 'SGS:189'], $value('2026-03-01')->only(['value', 'sourceRef']));
+        $this->assertSame('REVISED', IndexSyncJob::admin()->where('indexCode', 'IGP_M')->orderByDesc('startedAt')->value('status'));
+        $this->assertSame('STALE', $this->a['client']->get("/calculations/$calc")->json('status'));
+        $history = MonetaryIndexValueHistory::admin()->where('indexCode', 'IGP_M')->where('refDate', '2026-03-01')->orderBy('seriesVersion')->get(['oldValue', 'newValue'])
+            ->map(static fn ($h) => [$h->oldValue, $h->newValue])->all();
+        $this->assertSame([[null, '0.7'], ['0.7', '0.71']], $history);
+        // Rodar de novo com a mesma resposta não muda nada.
+        $version = MonetaryIndex::admin()->findOrFail('IGP_M')->seriesVersion;
+        $this->assertTrue($sync());
+        $this->assertSame($version, MonetaryIndex::admin()->findOrFail('IGP_M')->seriesVersion);
+        $this->assertSame('NO_CHANGE', IndexSyncJob::admin()->where('indexCode', 'IGP_M')->orderByDesc('startedAt')->value('status'));
+    }
+
+    public function test_carga_inicial_vazia_tenta_a_alternativa_e_falha_sem_dados(): void
+    {
+        $this->resetIgpm();
+        MonetaryIndexValue::admin()->where('indexCode', 'IPCA')->delete();
+        MonetaryIndexValueHistory::admin()->where('indexCode', 'IPCA')->delete();
+        MonetaryIndex::admin()->where('code', 'IPCA')->update(['firstDate' => '2026-01-01', 'coveredThrough' => null]);
+        Http::fake([
+            'api.bcb.gov.br/dados/serie/bcdata.sgs.189/*' => Http::response('[]', 200, ['content-type' => 'application/json']),
+            'apisidra.ibge.gov.br/*' => Http::response('[{"V":"Valor","D3C":"Mes"}]', 200, ['content-type' => 'application/json']),
+            'api.bcb.gov.br/dados/serie/bcdata.sgs.433/*' => Http::response('[{"data":"01/01/2026","valor":"0.16"}]', 200, ['content-type' => 'application/json']),
+        ]);
+        Http::preventStrayRequests();
+        $run = static fn (string $code) => CalculationRuntime::withCalculationRuntime([], static fn () => Sync::syncSeries($code, 'BACKFILL'));
+
+        // Fonte sem valores na carga inicial: falha (o backfill espera 10 min), em vez de "sem alterações" repetido a cada minuto.
+        $this->assertFalse($run('IGP_M'));
+        $job = IndexSyncJob::admin()->where('indexCode', 'IGP_M')->orderByDesc('startedAt')->first();
+        $this->assertSame('FAILED', $job->status);
+        $this->assertSame('A fonte não devolveu valores da série.', $job->error);
+        $this->assertNull(MonetaryIndex::admin()->findOrFail('IGP_M')->coveredThrough);
+
+        // SIDRA vazio na carga inicial: a alternativa oficial (SGS 433) carrega a série.
+        $this->assertTrue($run('IPCA'));
+        $this->assertSame('0.16', MonetaryIndexValue::admin()->where('indexCode', 'IPCA')->where('refDate', '2026-01-01')->value('value'));
+        $this->assertSame('2026-01-31', MonetaryIndex::admin()->findOrFail('IPCA')->coveredThrough->format('Y-m-d'));
+        $ipcaJob = IndexSyncJob::admin()->where('indexCode', 'IPCA')->orderByDesc('startedAt')->first();
+        $this->assertSame('UPDATED', $ipcaJob->status);
+        $this->assertSame('Fonte principal com problema; dados obtidos de: SGS do Banco Central.', $ipcaJob->error);
+    }
+
+    public function test_meta_selic_nao_recua_a_cobertura_da_complementar(): void
+    {
+        MonetaryIndexValue::admin()->where('indexCode', 'SELIC_META')->delete();
+        MonetaryIndexValueHistory::admin()->where('indexCode', 'SELIC_META')->delete();
+        MonetaryIndex::admin()->where('code', 'SELIC_META')->update(['firstDate' => '2026-03-01', 'coveredThrough' => null]);
+        $down = false;
+        Http::fake([
+            'api.bcb.gov.br/dados/serie/bcdata.sgs.432/*' => function () use (&$down) {
+                return $down ? Http::response('', 503) : Http::response('[{"data":"01/03/2026","valor":"13.75"},{"data":"02/03/2026","valor":"13.75"},{"data":"03/03/2026","valor":"14.00"}]', 200, ['Content-Type' => 'application/json']);
+            },
+            'www.bcb.gov.br/api/servico/sitebcb/historicotaxasjuros' => Http::response(json_encode(['conteudo' => [
+                ['DataReuniaoCopom' => '2026-03-02T03:00:00Z', 'DataInicioVigencia' => '2026-03-03T03:00:00Z', 'MetaSelic' => 14],
+                ['DataReuniaoCopom' => '2026-01-28T03:00:00Z', 'DataInicioVigencia' => '2026-01-29T03:00:00Z', 'MetaSelic' => 13.75],
+            ]]), 200, ['Content-Type' => 'application/json']),
+        ]);
+        Http::preventStrayRequests();
+        $run = static fn () => CalculationRuntime::withCalculationRuntime([], static fn () => Sync::syncSeries('SELIC_META', 'MANUAL'));
+        $covered = static fn () => MonetaryIndex::admin()->findOrFail('SELIC_META')->coveredThrough?->format('Y-m-d');
+        $this->assertTrue($run());
+        $this->assertSame('2026-03-03', $covered());
+
+        // SGS 432 fora do ar: o histórico do Copom mantém a meta vigente até hoje.
+        $down = true;
+        SourceHttp::$hostDownUntil = [];
+        $this->assertTrue($run());
+        $today = Dates::todayKey(Dates::APP_TIMEZONE);
+        $this->assertSame($today, $covered());
+        $this->assertSame(2, MonetaryIndexValue::admin()->where('indexCode', 'SELIC_META')->count());
+        $version = MonetaryIndex::admin()->findOrFail('SELIC_META')->seriesVersion;
+
+        // A SGS volta ainda sem os dias mais recentes: a cobertura não recua e nada é regravado.
+        $down = false;
+        SourceHttp::$hostDownUntil = [];
+        $this->assertTrue($run());
+        $this->assertSame($today, $covered());
+        $this->assertSame($version, MonetaryIndex::admin()->findOrFail('SELIC_META')->seriesVersion);
+        $this->assertSame('NO_CHANGE', IndexSyncJob::admin()->where('indexCode', 'SELIC_META')->orderByDesc('startedAt')->value('status'));
     }
 
     private static function canon(mixed $v): mixed

@@ -196,7 +196,7 @@ export default function IndicesPage() {
             />
           )}
         </Card>
-        <Card title="IPC-FIPE — cadastro manual" meta="Cadastre a competência seguinte à última disponível; a origem fica registrada como manual.">
+        <Card title="IPC-FIPE — cadastro manual" meta="Depois da carga inicial, cadastre a competência seguinte à última disponível; a origem fica registrada como manual.">
           <form
             onSubmit={(event) => {
               event.preventDefault();
