@@ -151,8 +151,8 @@ class MatterOverviewService
                 ['Número', Js::truthy($m['cnjNumber']) ? Validators::formatCnj($m['cnjNumber']) : null],
                 ['Tribunal', $m['court'] ? "{$m['court']['code']} — {$m['court']['name']}" : null],
                 ['Juízo', $court !== '' ? $court : null],
-                ['Ação', $m['actionType']],
-                ['Objeto', $m['subject']],
+                ['Classe', $m['actionType']],
+                ['Assunto', $m['subject']],
                 ['Valor da causa', $m['claimValue'] !== null ? Reports::fmtMoney($m['claimValue']) : null],
                 ['Valor da condenação', $m['convictionValue'] !== null ? Reports::fmtMoney($m['convictionValue']) : null],
                 ['Distribuído em', Reports::fmtDate($m['distributedAt'])],
@@ -248,8 +248,8 @@ class MatterOverviewService
                 $blocks[] = ['kind' => 'record', 'items' => [
                     ['Processo', $i['title']], ['Ficha', $i['recordNumber']], ['Número', Js::truthy($i['cnjNumber']) ? Validators::formatCnj($i['cnjNumber']) : null],
                     ['Tipo', Enums::MATTER_TYPE_LABEL[$i['type']]], ['Situação', Enums::MATTER_STATUS_LABEL[$i['status']]], ['Instância', self::instLabel($i['instance'])],
-                    ['Clientes', implode(', ', $i['clientNames'])], ['Ação', $i['actionType']], ['Juízo', $i['forum']], ['Responsável', $names[$i['responsibleId']] ?? null],
-                    ['Última movimentação', Reports::fmtDateTime($i['lastMovementAt'])], ['Distribuído em', Reports::fmtDate($i['distributedAt'])], ['Criado em', Reports::fmtDateTime($i['createdAt'])],
+                    ['Clientes', implode(', ', $i['clientNames'])], ['Classe', $i['actionType']], ['Juízo', $i['forum']], ['Responsável', $names[$i['responsibleId']] ?? null],
+                    ['Último andamento', Reports::fmtDateTime($i['lastMovementAt'])], ['Distribuído em', Reports::fmtDate($i['distributedAt'])], ['Criado em', Reports::fmtDateTime($i['createdAt'])],
                 ]];
             }
         }
@@ -271,10 +271,10 @@ class MatterOverviewService
             ['header' => 'Número', 'key' => 'cnj', 'width' => 28],
             ['header' => 'Clientes', 'key' => 'clients', 'width' => 36],
             ['header' => 'Ficha', 'key' => 'recordNumber', 'width' => 12],
-            ['header' => 'Ação', 'key' => 'actionType', 'width' => 28],
+            ['header' => 'Classe', 'key' => 'actionType', 'width' => 28],
             ['header' => 'Juízo', 'key' => 'forum', 'width' => 28],
             ['header' => 'Responsável', 'key' => 'responsible', 'width' => 24],
-            ['header' => 'Última movimentação', 'key' => 'lastMovementAt', 'type' => 'datetime', 'width' => 20],
+            ['header' => 'Último andamento', 'key' => 'lastMovementAt', 'type' => 'datetime', 'width' => 20],
             ['header' => 'Distribuído em', 'key' => 'distributedAt', 'type' => 'date', 'width' => 14],
             ['header' => 'Importante', 'key' => 'important', 'width' => 12],
             ['header' => 'Vinculado ao tribunal', 'key' => 'monitored', 'width' => 18],

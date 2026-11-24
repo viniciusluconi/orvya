@@ -221,15 +221,15 @@ export function MatterNotesCard({ matter: m, onEdit }: { matter: MatterDetail; o
   const perms = usePerms();
   return (
     <Card
-      title={m.type === 'CASE' ? 'Descrição e observações' : 'Objeto e observações'}
+      title={m.type === 'CASE' ? 'Descrição e observações' : 'Assunto e observações'}
       action={
         canEditMatter(m, perms.readOnly) && (
-          <SectionAction label="Editar objeto e observações" onClick={() => onEdit('notes')} />
+          <SectionAction label="Editar assunto e observações" onClick={() => onEdit('notes')} />
         )
       }
     >
       <dl className={fieldGrid}>
-        <MatterField label={m.type === 'CASE' ? 'Descrição' : 'Objeto'} wide>
+        <MatterField label={m.type === 'CASE' ? 'Descrição' : 'Assunto'} wide>
           <span className="whitespace-pre-wrap">{m.subject || 'Não informado'}</span>
         </MatterField>
         <MatterField label="Observações" wide>

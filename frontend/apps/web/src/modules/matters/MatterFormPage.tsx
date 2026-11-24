@@ -672,14 +672,14 @@ export default function MatterFormPage({
     </Field>
   );
   const actionField = lawsuit && show('actionType') && (
-    <Field label="Ação">
+    <Field label="Classe">
       <Controller
         control={control}
         name="actionType"
         render={({ field }) => (
           <Autocomplete
-            aria-label="Ação"
-            placeholder="Tipo de ação"
+            aria-label="Classe"
+            placeholder="Classe processual"
             creatable
             value={field.value ? { id: field.value, label: field.value } : null}
             load={suggest('action-type')}
@@ -724,11 +724,11 @@ export default function MatterFormPage({
     </div>
   );
   const subjectField = show('subject') && (
-    <Field label={isCase ? 'Descrição' : 'Objeto'} htmlFor="m-subject">
+    <Field label={isCase ? 'Descrição' : 'Assunto'} htmlFor="m-subject">
       <Textarea
         id="m-subject"
         rows={2}
-        placeholder={isCase ? 'Descreva o processo extrajudicial' : 'Descreva o objeto da ação'}
+        placeholder={isCase ? 'Descreva o processo extrajudicial' : 'Descreva o assunto do processo'}
         {...register('subject')}
       />
     </Field>

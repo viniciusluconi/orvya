@@ -476,7 +476,7 @@ export default function MattersListPage() {
     }),
   );
 
-  // Número e partes na primeira coluna; juízo separado, ação e objeto em duas linhas e última movimentação.
+  // Número e partes na primeira coluna; classe e assunto em duas linhas, juízo e último andamento.
   const columns: Column<MatterListItem>[] = [
     {
       key: 'monitor',
@@ -519,15 +519,8 @@ export default function MattersListPage() {
       },
     },
     {
-      key: 'forum',
-      header: 'Juízo',
-      width: COLUMN_WIDTH.secondary,
-      // Registros antigos podem trazer a vara repetida no juízo (formulário + captura).
-      render: (m) => m.forum ? dedupeCourtParts(m.forum.split(' / ')).join(' / ') || '—' : '—',
-    },
-    {
       key: 'action',
-      header: 'Ação / objeto',
+      header: 'Classe / Assunto',
       render: (m) => (
         <span className={`${titleCell} leading-snug`}>
           <span>{m.actionType ?? (m.type === 'CASE' ? MATTER_TYPE_LABEL.CASE : '—')}</span>
@@ -538,8 +531,15 @@ export default function MattersListPage() {
       ),
     },
     {
+      key: 'forum',
+      header: 'Juízo',
+      width: COLUMN_WIDTH.secondary,
+      // Registros antigos podem trazer a vara repetida no juízo (formulário + captura).
+      render: (m) => m.forum ? dedupeCourtParts(m.forum.split(' / ')).join(' / ') || '—' : '—',
+    },
+    {
       key: 'lastMovementAt',
-      header: 'Últ. mov.',
+      header: 'Últ. andamento',
       sortable: true,
       width: COLUMN_WIDTH.date,
       render: (m) => <span className="tabular-nums">{m.lastMovementAt ? date(m.lastMovementAt) : '—'}</span>,
@@ -683,7 +683,7 @@ export default function MattersListPage() {
               {
                 label: 'Remover marca de importante',
                 // Não há "priority_high_off" no Material Symbols: o mesmo "!" cortado por uma barra com o traço e as
-                // pontas arredondadas do estilo Rounded (1,67 de 20 unidades, o traço do tamanho óptico 24, peso 400).
+                // pontas arredondadas do estilo Rounded (1,67 de 20 unidades, o traço do tamanho óptico 24 com peso 300 e GRAD 200).
                 icon: <span className="relative inline-flex size-4.5 shrink-0 items-center justify-center" aria-hidden="true">
                   <Icon name="priority_high" size="100%" />
                   <svg className="pointer-events-none absolute inset-0 size-full" viewBox="0 0 20 20" fill="none" aria-hidden="true" focusable="false">

@@ -75,7 +75,7 @@ export default function PortalMattersPage() {
                     {m.actionType ? ` · ${m.actionType}` : ''}
                     {formatMatterCourt(m) ? ` · ${formatMatterCourt(m)}` : ''}
                   </div>
-                  <div className="text-sm text-muted-foreground">{m.lastMovementAt ? `Última movimentação em ${date(m.lastMovementAt)}` : 'Sem movimentações registradas'}{m.sharedMovements ? ` · ${m.sharedMovements} andamento(s) compartilhado(s)` : ''}</div>
+                  <div className="text-sm text-muted-foreground">{m.lastMovementAt ? `Último andamento em ${date(m.lastMovementAt)}` : 'Sem movimentações registradas'}{m.sharedMovements ? ` · ${m.sharedMovements} andamento(s) compartilhado(s)` : ''}</div>
                 </div>
                 <div className="row">
                   <Badge tone={m.status === 'ACTIVE' ? 'success' : 'neutral'}>{MATTER_STATUS_LABEL[m.status]}</Badge>

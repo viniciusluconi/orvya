@@ -206,7 +206,7 @@ for (const width of [390, 768, 1366]) {
       await expect(navigation).toHaveCSS('border-bottom-color', await themeColor(page, '--border'));
     }
     await expect(page).toHaveURL(/tab=data/);
-    const edit = page.getByRole('button', { name: 'Editar objeto e observações', exact: true });
+    const edit = page.getByRole('button', { name: 'Editar assunto e observações', exact: true });
     await expect(edit).toHaveText('');
     await expect(edit.locator('[data-symbol="edit"]')).toBeVisible();
     await expect(edit).toHaveCSS('color', await themeColor(page, '--primary'));
@@ -214,7 +214,7 @@ for (const width of [390, 768, 1366]) {
     await expect(edit).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await expect(edit).toHaveCSS('color', await themeColor(page, '--identity-primary-500'));
     await edit.click();
-    const panel = page.getByRole('dialog', { name: 'Editar objeto e observações' });
+    const panel = page.getByRole('dialog', { name: 'Editar assunto e observações' });
     await expect(panel).toBeVisible();
     await page.screenshot({ path: `/tmp/orvya-processo-edicao-${width}.png` });
     await expect(panel.getByLabel('Juízo')).toHaveCount(0);

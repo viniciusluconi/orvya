@@ -93,7 +93,7 @@ it('busca pelo CNJ e preenche os dados e partes no rascunho, sem salvar automati
   fireEvent.click(screen.getByRole('button', { name: 'Buscar dados' }));
   await waitFor(() => expect(screen.getByLabelText<HTMLInputElement>('Juízo').value).toBe(lookupResult.courtDivision));
   expect(api.post).toHaveBeenCalledWith('/matters/lookup', { cnjNumber: lookupResult.cnjNumber, courtId: undefined });
-  expect(screen.getByLabelText<HTMLInputElement>('Objeto').value).toBe(lookupResult.subject);
+  expect(screen.getByLabelText<HTMLInputElement>('Assunto').value).toBe(lookupResult.subject);
   expect(screen.getByLabelText<HTMLTextAreaElement>('Observações').value).toBe('Anotação do escritório');
   expect(screen.getByDisplayValue('Cliente localizado')).toBeTruthy();
   expect(screen.getByDisplayValue('Réu localizado')).toBeTruthy();
@@ -147,7 +147,7 @@ it('preserva campos alterados enquanto a consulta está em andamento', async () 
   fireEvent.change(screen.getByLabelText('Juízo'), { target: { value: 'Juízo revisado pelo usuário' } });
   await act(async () => finish(lookupResult));
   expect(screen.getByLabelText<HTMLInputElement>('Juízo').value).toBe('Juízo revisado pelo usuário');
-  expect(screen.getByLabelText<HTMLInputElement>('Objeto').value).toBe(lookupResult.subject);
+  expect(screen.getByLabelText<HTMLInputElement>('Assunto').value).toBe(lookupResult.subject);
 });
 
 it('alterna Judicial e Extrajudicial no mesmo cadastro e preserva o juízo durante a alternância', () => {

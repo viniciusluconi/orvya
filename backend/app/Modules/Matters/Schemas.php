@@ -20,7 +20,7 @@ final class Schemas
     public const LAST_MOVEMENT_KINDS = ['LAST_MOVEMENT', 'NO_MOVEMENT', 'CREATED', 'DISTRIBUTED', 'CLOSED'];
 
     public const LAST_MOVEMENT_KIND_LABEL = [
-        'LAST_MOVEMENT' => 'Última movimentação', 'NO_MOVEMENT' => 'Sem movimento', 'CREATED' => 'Cadastrados',
+        'LAST_MOVEMENT' => 'Último andamento', 'NO_MOVEMENT' => 'Sem movimento', 'CREATED' => 'Cadastrados',
         'DISTRIBUTED' => 'Distribuídos', 'CLOSED' => 'Encerrados',
     ];
 

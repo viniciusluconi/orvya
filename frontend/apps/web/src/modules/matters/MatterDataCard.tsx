@@ -51,7 +51,7 @@ export function MatterDataCard({ matter: m, onEdit }: { matter: MatterDetail; on
   const main: [string, ReactNode][] = lawsuit
     ? [
         ['Número CNJ', m.cnjFormatted ?? 'Não informado'],
-        ['Ação', m.actionType],
+        ['Classe', m.actionType],
         ['Tribunal', m.court ? `${m.court.code} — ${m.court.name}` : null],
         ['Juízo', formatMatterCourt(m) || null],
         ['Instância', instanceLabel(m.instance) || null],

@@ -71,7 +71,7 @@ export default function PortalMatterPage() {
                 ['Ficha', d.recordNumber],
                 ['Tipo', MATTER_TYPE_LABEL[d.type]],
                 ...(d.cnjFormatted ? ([['Número', d.cnjFormatted]] as [string, string][]) : []),
-                ...(d.actionType ? ([['Ação', d.actionType]] as [string, string][]) : []),
+                ...(d.actionType ? ([['Classe', d.actionType]] as [string, string][]) : []),
                 ...(d.court ? ([['Juízo', d.court]] as [string, string][]) : []),
                 ...(d.distributedAt ? ([['Distribuído em', date(d.distributedAt)]] as [string, string][]) : []),
                 ...(d.responsibleName ? ([['Advogado responsável', d.responsibleName]] as [string, string][]) : []),

@@ -110,7 +110,7 @@ export interface MatterLookupResult {
 
 export const LAST_MOVEMENT_KINDS = ['LAST_MOVEMENT', 'NO_MOVEMENT', 'CREATED', 'DISTRIBUTED', 'CLOSED'] as const;
 export const LAST_MOVEMENT_KIND_LABEL: Record<(typeof LAST_MOVEMENT_KINDS)[number], string> = {
-  LAST_MOVEMENT: 'Última movimentação',
+  LAST_MOVEMENT: 'Último andamento',
   NO_MOVEMENT: 'Sem movimento',
   CREATED: 'Cadastrados',
   DISTRIBUTED: 'Distribuídos',

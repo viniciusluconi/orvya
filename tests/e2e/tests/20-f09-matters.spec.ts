@@ -133,8 +133,8 @@ test.describe('F-09 Processos', () => {
     await expect(editData).toBeVisible();
     await expect(editData.locator('#m-title')).toHaveCount(0);
     await editData.getByRole('button', { name: 'Cancelar', exact: true }).click();
-    await page.getByRole('button', { name: 'Editar objeto e observações', exact: true }).click();
-    const editText = page.getByRole('dialog', { name: 'Editar objeto e observações' });
+    await page.getByRole('button', { name: 'Editar assunto e observações', exact: true }).click();
+    const editText = page.getByRole('dialog', { name: 'Editar assunto e observações' });
     await editText.locator('#m-subject').fill(`Objeto editado ${sfx}`);
     await editText.getByRole('button', { name: 'Salvar alterações', exact: true }).click();
     await expect(editText).not.toBeVisible();

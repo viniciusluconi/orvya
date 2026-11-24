@@ -184,7 +184,7 @@ export function RecentMovements({ data, onAdd, onNavigate }: { data: Overview; o
 }
 
 /**
- * Visão geral: capa (dados, partes, últimos andamentos e objeto) na coluna principal e,
+ * Visão geral: capa (dados, partes, últimos andamentos e assunto) na coluna principal e,
  * ao lado, o que o escritório acompanha — agenda, responsável, vínculos e atendimentos.
  */
 export function MatterOverview({
