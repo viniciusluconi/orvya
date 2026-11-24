@@ -18,15 +18,25 @@ use Illuminate\Support\Carbon;
  * - MARKETING: novidades, dicas de uso e ofertas. Categoria Marketing na Meta; só com este aceite (LGPD e política do
  *   WhatsApp Business).
  *
- * O aceite é do número, porque é ele que recebe: dado pelo app (o celular da conta, confirmado ou não), pela própria
- * conversa (parar) ou pela equipe (só para tirar). Recusas ficam guardadas, e cada mudança vai para a auditoria com o
+ * O aceite é do número, porque é ele que recebe: dado no cadastro (o texto legal da tela de cadastro, só para os
+ * avisos da conta e sem passar por cima de uma decisão anterior do número), pelo app (o celular da conta, confirmado ou
+ * não), pela própria conversa (parar) ou pela equipe (só para tirar). Recusas ficam guardadas, e cada mudança vai para a auditoria com o
  * número mascarado e a versão do texto.
  */
 class OutreachConsent
 {
     public const PURPOSES = ['ACCOUNT', 'MARKETING'];
 
-    public const SOURCES = ['APP', 'WHATSAPP', 'TEAM'];
+    public const SOURCES = ['SIGNUP', 'APP', 'WHATSAPP', 'TEAM'];
+
+    /**
+     * Aceite dos avisos da conta no cadastro: ao concluir o cadastro, a pessoa aceita o texto legal da tela (SignupPage,
+     * `SignupLegal`). A versão fica gravada no aceite de origem SIGNUP.
+     */
+    public const SIGNUP_TEXT = [
+        'version' => 'cadastro-2026-11',
+        'text' => 'Ao continuar, você concorda com os Termos de Uso e a Política de Privacidade do Orvya e aceita receber pelo WhatsApp, no celular informado no cadastro, os avisos da sua conta e da assinatura. Para parar, é só responder PARAR.',
+    ];
 
     /** Textos que a pessoa aceita no app (a versão fica gravada no aceite). */
     public const TEXTS = [
@@ -90,21 +100,23 @@ class OutreachConsent
     }
 
     /**
-     * Grava a decisão (aceite ou recusa) do número para a finalidade. Devolve true quando mudou.
+     * Grava a decisão (aceite ou recusa) do número para a finalidade. Devolve true quando mudou. Com
+     * `$onlyIfUndecided`, só grava quando o número ainda não decidiu (o aceite do cadastro não desfaz um PARAR).
      */
-    public function set(string $phone, string $purpose, bool $granted, string $source, ?string $userId = null): bool
+    public function set(string $phone, string $purpose, bool $granted, string $source, ?string $userId = null, bool $onlyIfUndecided = false): bool
     {
-        if (! in_array($purpose, self::PURPOSES, true) || ! in_array($source, self::SOURCES, true)) {
+        if (! in_array($purpose, self::PURPOSES, true) || ! in_array($source, self::SOURCES, true) || ($source === 'SIGNUP' && $purpose !== 'ACCOUNT')) {
             return false;
         }
+        $version = $source === 'SIGNUP' ? self::SIGNUP_TEXT['version'] : self::TEXTS[$purpose]['version'];
 
-        return Db::adminTx(function () use ($phone, $purpose, $granted, $source, $userId) {
+        return Db::adminTx(function () use ($phone, $purpose, $granted, $source, $userId, $onlyIfUndecided, $version) {
             Db::admin()->select('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ['support-consent:'.$phone]);
             $row = SupportConsent::admin()->where('phone', $phone)->where('purpose', $purpose)->first();
-            if ($row && (bool) $row->granted === $granted) {
+            if ($row && ($onlyIfUndecided || (bool) $row->granted === $granted)) {
                 return false;
             }
-            $data = ['granted' => $granted, 'source' => $source, 'userId' => $userId, 'textVersion' => self::TEXTS[$purpose]['version'], 'changedAt' => Carbon::now()];
+            $data = ['granted' => $granted, 'source' => $source, 'userId' => $userId, 'textVersion' => $version, 'changedAt' => Carbon::now()];
             if ($row) {
                 $row->update($data);
             } else {
@@ -113,7 +125,7 @@ class OutreachConsent
             $this->audit->log([
                 'action' => $granted ? 'support.consent.grant' : 'support.consent.revoke',
                 'entity' => 'SupportConsent', 'entityId' => $row->id, 'tenantId' => null,
-                'after' => ['celular' => Phone::maskE164($phone), 'finalidade' => $purpose, 'origem' => $source, 'texto' => self::TEXTS[$purpose]['version']],
+                'after' => ['celular' => Phone::maskE164($phone), 'finalidade' => $purpose, 'origem' => $source, 'texto' => $version],
             ]);
 
             return true;

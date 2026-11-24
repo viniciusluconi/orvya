@@ -149,7 +149,7 @@ Avisos que o próprio Orvya manda pelo WhatsApp da plataforma, organizados em jo
 
 | Jornada | Quando sai | Quem recebe | Modelo | Categoria |
 | --- | --- | --- | --- | --- |
-| Boas-vindas | logo depois do aceite no app (aviso do primeiro acesso ou Meu perfil › Notificações); uma vez por número | quem ativou os avisos da conta | `orvya_boas_vindas` | Utilidade |
+| Boas-vindas | a primeira mensagem, logo depois do cadastro (o texto legal da tela de cadastro traz o aceite dos avisos da conta), e também depois do aceite no app (aviso do primeiro acesso ou Meu perfil › Notificações); uma vez por número, e nunca para quem já respondeu PARAR | quem se cadastrou ou ativou os avisos da conta | `orvya_boas_vindas` | Utilidade |
 | Fim do teste grátis | 3 e 1 dia antes do fim, sem assinatura | administradores do escritório | `orvya_teste_terminando` | Utilidade |
 | Fatura vencendo | 3 dias antes do vencimento, fatura por PIX ou boleto em aberto (no cartão, a cobrança é automática) | administradores | `orvya_fatura_vencendo` | Utilidade |
 | Fatura vence hoje | no dia do vencimento, ainda em aberto | administradores | `orvya_fatura_vence_hoje` | Utilidade |
@@ -166,7 +166,7 @@ As jornadas de conta e cobrança vêm ligadas (valem quando a chave geral é lig
 
 ### Regras de envio
 
-- **Consentimento** (`SupportConsent`, por número E.164 e finalidade): ACCOUNT (avisos da conta e da assinatura) e MARKETING (novidades, dicas e ofertas). É dado só no app, para o celular da conta da própria pessoa, confirmado ou não (o SMS saiu em 22/11/2026; nunca na impersonação), e guarda a versão do texto aceito (`OutreachConsent::TEXTS`). Recusas ficam guardadas como prova de que a pessoa pediu para parar. Cada mudança vai para a auditoria (`support.consent.grant` e `support.consent.revoke`) com o celular mascarado.
+- **Consentimento** (`SupportConsent`, por número E.164 e finalidade): ACCOUNT (avisos da conta e da assinatura) e MARKETING (novidades, dicas e ofertas). É dado no cadastro (só ACCOUNT: ao concluir o cadastro, a pessoa aceita o texto legal da tela, que inclui os avisos da conta pelo WhatsApp; origem `SIGNUP`, versão `cadastro-2026-11` em `OutreachConsent::SIGNUP_TEXT`, sem passar por cima de uma decisão anterior do número) ou no app, para o celular da conta da própria pessoa, confirmado ou não (o SMS saiu em 22/11/2026; nunca na impersonação), e guarda a versão do texto aceito (`OutreachConsent::TEXTS`). Recusas ficam guardadas como prova de que a pessoa pediu para parar. Cada mudança vai para a auditoria (`support.consent.grant` e `support.consent.revoke`) com o celular mascarado.
 - **Quem pode receber:** pessoa ativa, fora da equipe da plataforma e com celular na conta (confirmado ou não). Nas jornadas do escritório, só os administradores (titular e quem administra). Clientes do portal nunca recebem.
 - **Idempotência:** `SupportOutreach.dedupeKey` é único (jornada, pessoa e fatura, dia ou período) e é gravado antes do envio, então duas rodadas ao mesmo tempo não repetem a mensagem.
 - **Horário:** das 9h às 20h de Brasília, de segunda a sábado (ajustável). Fora dele, nada é gravado e a próxima rodada tenta de novo. O agendador `support.outreach` roda a cada 10 min; "Rodar agora", na gaveta, faz uma rodada com as mesmas regras.
@@ -201,6 +201,7 @@ Os botões de resposta rápida saem com o payload `sup:out:<envio>:<ação>`, e 
 ### Modelos recomendados e editor
 
 - Integrações › WhatsApp › Modelos › **Recomendados** lista os modelos por grupo (Atendimento, conta e cobrança, marketing, campanhas e ofertas), com o cabeçalho e a prévia, para escolher quais vão para a análise da Meta. Os textos ficam em `WhatsAppTemplatesService::RECOMMENDED`.
+- **Revisão dos textos (24/11/2026):** os 21 recomendados ganharam um tom mais acolhedor e convidativo, sempre com um convite para responder à equipe. As boas-vindas, a primeira mensagem depois do cadastro, só acolhem e oferecem ajuda: não falam de fatura, cobrança, plano ou compra. Os avisos citam a tela pelo nome do menu, **Plano de uso** (`/app/plan`). Os links usam os endereços atuais: o app em `https://app.orvya.net/app` (Plano de uso em `/app/plan`, o anual em `/app/plan?cycle=YEARLY`), a central de ajuda em `https://orvya.net/ajuda` e os planos do site em `https://orvya.net/planos`; os modelos que estavam na Meta com o domínio antigo foram editados. A ordem das variáveis de cada modelo não mudou. `orvya_retomar_atendimento`, que a Meta reclassificou como Marketing, ganhou o botão "Parar mensagens".
 - Os links dos botões usam o endereço do app (`APP_URL`) e só entram com https. Os modelos de campanha que falam com quem ainda não tem conta levam a Planos e preços do site (`https://orvya.net/planos`), que mostra a campanha vigente.
 - O editor cria modelos de Marketing, que exigem um botão de resposta para parar (como "Parar promoções"). Os aprovados aparecem em Enviar modelo da conversa, liberados para qualquer pessoa, e são usados pelas jornadas de marketing, que só enviam para quem aceitou novidades.
 - Variáveis novas, preenchidas pelo servidor: `valor`, `vencimento` e `data`.
@@ -313,7 +314,7 @@ Proposta para a Política de Privacidade, publicada no site (fora deste reposit�
 
 **4.7. Registros técnicos e atendimento** (acrescentar depois do parágrafo do assistente virtual):
 
-> Quem ativar no aplicativo recebe, pelo WhatsApp oficial da Orvya e no celular confirmado da conta, os avisos da conta e da assinatura do escritório (boas-vindas, fim do teste, faturas, vencimentos, pagamentos e acesso). Quem também aceitar recebe novidades, dicas de uso e ofertas, no máximo uma vez por semana. O aceite fica registrado com a data e o texto aceito e pode ser retirado a qualquer momento em Meu perfil › Notificações ou respondendo PARAR na conversa. A recusa também fica registrada, para que as mensagens não voltem a ser enviadas. Os avisos usam o nome da pessoa, o nome do escritório e o valor e o vencimento das faturas da assinatura. Os avisos da conta se apoiam na execução do contrato; as novidades e ofertas, no consentimento.
+> Ao concluir o cadastro, e também ao ativar no aplicativo, a pessoa passa a receber, pelo WhatsApp oficial da Orvya e no celular informado na conta, os avisos da conta e da assinatura do escritório (boas-vindas, fim do teste, faturas, vencimentos, pagamentos e acesso). Quem também aceitar recebe novidades, dicas de uso e ofertas, no máximo uma vez por semana. O aceite fica registrado com a data e o texto aceito e pode ser retirado a qualquer momento em Meu perfil › Notificações ou respondendo PARAR na conversa. A recusa também fica registrada, para que as mensagens não voltem a ser enviadas. Os avisos usam o nome da pessoa, o nome do escritório e o valor e o vencimento das faturas da assinatura. Os avisos da conta se apoiam na execução do contrato; as novidades e ofertas, no consentimento.
 
 ### Acréscimos da fase 2 (assistente virtual)
 

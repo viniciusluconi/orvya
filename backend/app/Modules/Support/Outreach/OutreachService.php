@@ -166,8 +166,8 @@ class OutreachService
     }
 
     /**
-     * Boas-vindas logo depois do aceite no app (job pela fila). Fora do horário ou desligadas, fica para o agendador,
-     * que olha os aceites dos últimos dias.
+     * Boas-vindas logo depois do aceite no cadastro ou no app (job pela fila). Fora do horário ou desligadas, fica para o
+     * agendador, que olha os aceites dos últimos dias.
      */
     public function welcomeNow(string $userId): string
     {
@@ -183,6 +183,24 @@ class OutreachService
         $candidate = $user ? $this->welcomeCandidate($user) : null;
 
         return $candidate ? strtoupper(Ctx::asSystem(fn () => $this->deliver($channel, 'welcome', $template, $candidate, Carbon::now()))) : 'SKIPPED';
+    }
+
+    /**
+     * Cadastro concluído: o texto legal da tela de cadastro traz o aceite dos avisos da conta pelo WhatsApp. Grava o
+     * aceite do celular informado (origem SIGNUP, sem passar por cima de uma decisão anterior do número, como um PARAR)
+     * e pede as boas-vindas. Uma falha aqui nunca interrompe o cadastro.
+     */
+    public function signupConsent(string $userId): void
+    {
+        try {
+            $user = User::admin()->where('id', $userId)->first();
+            $phone = OutreachConsent::phoneOf($user);
+            if ($user && $phone && $this->consent->set($phone, 'ACCOUNT', true, 'SIGNUP', $user->id, true)) {
+                $this->queueWelcome($user->id);
+            }
+        } catch (Throwable $e) {
+            Log::info('Mensagens automáticas: aceite do cadastro não gravado', ['error' => $e->getMessage()]);
+        }
     }
 
     /** Pede as boas-vindas pela fila, sem travar quem acabou de aceitar. */
@@ -393,7 +411,7 @@ class OutreachService
     private function welcomes(Carbon $now): array
     {
         $out = [];
-        $rows = SupportConsent::admin()->where('purpose', 'ACCOUNT')->where('granted', true)->where('source', 'APP')->whereNotNull('userId')
+        $rows = SupportConsent::admin()->where('purpose', 'ACCOUNT')->where('granted', true)->whereIn('source', ['SIGNUP', 'APP'])->whereNotNull('userId')
             ->where('changedAt', '>=', $now->copy()->subDays(3))->orderBy('changedAt')->limit(500)->get(['userId', 'phone']);
         foreach ($rows as $r) {
             $user = User::admin()->where('id', $r->userId)->first();

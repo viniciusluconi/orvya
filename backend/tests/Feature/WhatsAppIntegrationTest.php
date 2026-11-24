@@ -400,7 +400,7 @@ class WhatsAppIntegrationTest extends TestCase
 
     public function test_editor_troca_variaveis_por_numeros_e_confere_as_regras_da_meta(): void
     {
-        $built = TemplateBuilder::build(['name' => 'orvya_x', 'language' => 'pt_BR', 'category' => 'UTILITY', 'header' => 'Suporte {{escritorio}}', 'body' => 'Olá, {{nome}}! Seu plano {{plano}} está ativo no Orvya.', 'footer' => 'Orvya', 'buttons' => [['type' => 'reply', 'text' => 'Falar com a equipe'], ['type' => 'url', 'text' => 'Abrir o Orvya', 'url' => 'https://app.orvyadigital.com.br/app']]]);
+        $built = TemplateBuilder::build(['name' => 'orvya_x', 'language' => 'pt_BR', 'category' => 'UTILITY', 'header' => 'Suporte {{escritorio}}', 'body' => 'Olá, {{nome}}! Seu plano {{plano}} está ativo no Orvya.', 'footer' => 'Orvya', 'buttons' => [['type' => 'reply', 'text' => 'Falar com a equipe'], ['type' => 'url', 'text' => 'Abrir o Orvya', 'url' => 'https://app.orvya.net/app']]]);
         $this->assertSame(['header.1' => 'escritorio', 'body.1' => 'nome', 'body.2' => 'plano'], $built['variables']);
         $body = collect($built['payload']['components'])->firstWhere('type', 'BODY');
         $this->assertSame('Olá, {{1}}! Seu plano {{2}} está ativo no Orvya.', $body['text']);
@@ -509,7 +509,7 @@ class WhatsAppIntegrationTest extends TestCase
     public function test_recomendados_de_campanha_com_o_nome_da_campanha_no_cabecalho(): void
     {
         WhatsAppMetaFake::configure();
-        config(['orvya.app_url' => 'https://app.orvyadigital.com.br']);
+        config(['orvya.app_url' => 'https://app.orvya.net']);
         $campaign = array_filter(WhatsAppTemplatesService::RECOMMENDED, static fn ($r) => $r['group'] === 'campaign');
         $this->assertCount(7, $campaign);
         foreach ($campaign as $name => $r) {

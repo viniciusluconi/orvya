@@ -122,8 +122,21 @@ function EmailStep({ initial, rejected, settings, onNext }: { initial: string; r
         <OrSeparator />
         <GoogleButton purpose="SIGNUP" label="Cadastrar com o Google" />
       </>}
-      <p className={a.legal}>Ao continuar, você concorda com os <a href={siteUrl('/termos')} target="_blank" rel="noreferrer">Termos de Uso</a> e a <a href={siteUrl('/privacidade')} target="_blank" rel="noreferrer">Política de Privacidade</a> do Orvya.</p>
+      <SignupLegal />
     </PublicLayout>
+  );
+}
+
+/**
+ * Texto legal do cadastro, na primeira etapa e nas etapas do celular: concluir o cadastro aceita os Termos, a Política
+ * e os avisos da conta pelo WhatsApp (o backend grava o aceite com a versão `cadastro-2026-11`, OutreachConsent).
+ */
+function SignupLegal() {
+  return (
+    <p className={a.legal}>
+      Ao continuar, você concorda com os <a href={siteUrl('/termos')} target="_blank" rel="noreferrer">Termos de Uso</a> e a <a href={siteUrl('/privacidade')} target="_blank" rel="noreferrer">Política de Privacidade</a> do
+      Orvya e aceita receber pelo WhatsApp, no celular informado no cadastro, os avisos da sua conta e da assinatura. Para parar, é só responder PARAR.
+    </p>
   );
 }
 
@@ -208,6 +221,7 @@ function DetailsStep({ email, initial, offer, onBack, onPending, onEmailRejected
         {failure && <Banner tone="danger">{failure}</Banner>}
         <Button type="submit" size="lg" block loading={formState.isSubmitting} iconRight={<ArrowRight />}>Próximo</Button>
       </form>
+      <SignupLegal />
       <OfferNote offer={offer} />
       <p className={a.note}>E-mail da conta: <strong className="break-words text-foreground">{email}</strong></p>
       <div className="mt-auto">
@@ -348,6 +362,7 @@ function GoogleDetailsStep({ notice, offer, onRestart }: {
         {failure && <Banner tone="danger">{failure}</Banner>}
         <Button type="submit" size="lg" block loading={formState.isSubmitting} >Criar conta e acessar</Button>
       </form>
+      <SignupLegal />
       <OfferNote offer={offer} />
       <p className={a.note}>E-mail confirmado pelo Google: <strong className="break-words text-foreground">{info.data?.email}</strong></p>
       <div className="mt-auto">

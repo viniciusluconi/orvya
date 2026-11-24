@@ -27,8 +27,8 @@ final class OutreachJourneys
         'welcome' => [
             'label' => 'Boas-vindas',
             'group' => 'account', 'purpose' => 'ACCOUNT', 'template' => 'orvya_boas_vindas',
-            'description' => 'Logo depois que a pessoa ativa os avisos no WhatsApp: no aviso do primeiro acesso ao app ou em Meu perfil › Notificações. Uma vez por número.',
-            'audience' => 'Quem ativou os avisos da conta',
+            'description' => 'A primeira mensagem, logo depois do cadastro: ao concluir o cadastro, a pessoa aceita os avisos da conta pelo texto legal da tela. Também sai para quem ativa os avisos no app (aviso do primeiro acesso ou Meu perfil › Notificações). Uma vez por número; quem já respondeu PARAR não recebe.',
+            'audience' => 'Quem se cadastrou ou ativou os avisos da conta',
             'enabled' => true, 'days' => null,
         ],
         'trial_ending' => [
@@ -134,7 +134,7 @@ final class OutreachJourneys
             (bool) preg_match('/\b(parar|sair|nao quero|cancelar inscricao|descadastr)/u', $t) => 'stop',
             (bool) preg_match('/e-?mail/u', $t) => 'email',
             (bool) preg_match('/\bja pag|\bpaguei\b/u', $t) => 'paid',
-            (bool) preg_match('/\b(equipe|atendente|suporte|pessoa)\b/u', $t) => 'team',
+            (bool) preg_match('/\b(equipe|atendente|suporte|pessoa)\b|\bquero ajuda\b/u', $t) => 'team',
             (bool) preg_match('/\b(saber mais|tenho interesse|quero|me conta|conhecer)\b/u', $t) => 'more',
             default => null,
         };

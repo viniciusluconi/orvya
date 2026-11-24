@@ -38,6 +38,7 @@ use App\Modules\Marketing\AttributionService;
 use App\Modules\Marketing\MarketingEvents;
 use App\Modules\Plans\CommercialOffer;
 use App\Modules\Subscription\BillingUtil;
+use App\Modules\Support\Outreach\OutreachService;
 use App\Modules\Support\Outreach\OutreachSettings;
 use App\Modules\Tenants\PlanLimitsService;
 use App\Modules\Tenants\TenantProvisioningService;
@@ -1091,6 +1092,8 @@ class AuthService
         $this->applyToCtx($result);
         if (empty($result['repeated'])) {
             $this->audit->log(['action' => 'tenant.signup', 'entity' => 'Tenant', 'entityId' => $result['tenantId'], 'after' => ['emailVerified' => true] + ($result['google'] ? ['provider' => 'GOOGLE'] : [])]);
+            // O texto legal do cadastro traz o aceite dos avisos da conta pelo WhatsApp (com as boas-vindas).
+            app(OutreachService::class)->signupConsent($result['userId']);
         }
 
         return ['redirectTo' => $result['redirectTo']];
@@ -1148,6 +1151,7 @@ class AuthService
         $writeCookie();
         $this->applyToCtx($result);
         $this->audit->log(['action' => 'tenant.signup', 'entity' => 'Tenant', 'entityId' => $result['tenantId'], 'after' => ['emailVerified' => true, 'provider' => 'GOOGLE']]);
+        app(OutreachService::class)->signupConsent($result['userId']);
 
         return ['redirectTo' => $result['redirectTo']];
     }

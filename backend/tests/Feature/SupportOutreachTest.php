@@ -57,6 +57,9 @@ class SupportOutreachTest extends TestCase
     {
         parent::setUp();
         Database::connection('admin')->beginTransaction();
+        // Aceites gravados por outros testes (o cadastro grava o de origem SIGNUP sem transação) virariam candidatos às
+        // boas-vindas da rodada; dentro da transação, desfeita no fim do teste.
+        SupportConsent::admin()->delete();
         foreach (WhatsAppSettings::FIELDS as [$key]) {
             config(["orvya.whatsapp.$key" => null]);
         }
@@ -184,6 +187,31 @@ class SupportOutreachTest extends TestCase
 
     // ---------------------------------------------------------------- testes
 
+    public function test_aceite_do_cadastro_manda_as_boas_vindas_e_nao_desfaz_quem_pediu_para_parar(): void
+    {
+        $this->approve('orvya_boas_vindas');
+        $this->enable();
+        $o = $this->office();
+        $outreach = app(OutreachService::class);
+
+        // Cadastro concluído: o texto legal grava o aceite dos avisos da conta (só eles), e as boas-vindas saem pela fila.
+        $outreach->signupConsent($o['user']->id);
+        $row = SupportConsent::admin()->where('phone', self::E164)->where('purpose', 'ACCOUNT')->firstOrFail();
+        $this->assertSame([true, 'SIGNUP', $o['user']->id, OutreachConsent::SIGNUP_TEXT['version']], [$row->granted, $row->source, $row->userId, $row->textVersion]);
+        $this->assertNull(SupportConsent::admin()->where('phone', self::E164)->where('purpose', 'MARKETING')->first(), 'o cadastro não aceita as novidades');
+        $this->assertSame('SENT', Ctx::run(new RequestCtx('job'), fn () => app(JobsService::class)->runNow(OutreachService::JOB_WELCOME, ['userId' => $o['user']->id])));
+        $sent = $this->templatesSent('orvya_boas_vindas');
+        $this->assertCount(1, $sent);
+        $this->assertSame(['Maria'], self::bodyParams($sent[0]));
+
+        // O número pediu para parar: outro cadastro com ele não desfaz a recusa.
+        app(OutreachConsent::class)->set(self::E164, 'ACCOUNT', false, 'WHATSAPP');
+        $outreach->signupConsent($o['user']->id);
+        $row->refresh();
+        $this->assertSame([false, 'WHATSAPP'], [$row->granted, $row->source]);
+        $this->assertSame(['team', 'more'], [OutreachJourneys::buttonAction('Quero ajuda para começar'), OutreachJourneys::buttonAction('Quero saber mais')]);
+    }
+
     public function test_aceite_no_app_manda_as_boas_vindas_uma_vez_e_a_conversa_so_entra_na_lista_quando_a_pessoa_responde(): void
     {
         $this->approve('orvya_boas_vindas');
@@ -211,10 +239,10 @@ class SupportOutreachTest extends TestCase
         $this->assertSame('SENT', Ctx::run(new RequestCtx('job'), fn () => app(JobsService::class)->runNow(OutreachService::JOB_WELCOME, ['userId' => $o['user']->id])));
         $sent = $this->templatesSent('orvya_boas_vindas');
         $this->assertCount(1, $sent);
-        $this->assertSame(['Maria', $o['tenant']->name], self::bodyParams($sent[0]));
+        $this->assertSame(['Maria'], self::bodyParams($sent[0]));
         $outreach = SupportOutreach::admin()->where('journey', 'welcome')->firstOrFail();
         $this->assertSame(['SENT', 'UTILITY', 'welcome:'.self::E164], [$outreach->status, $outreach->category, $outreach->dedupeKey]);
-        $this->assertSame([0 => SupportIntents::OUTREACH_PREFIX.$outreach->id.':team'], self::payloads($sent[0]), '"Falar com o suporte" pede a equipe');
+        $this->assertSame([0 => SupportIntents::OUTREACH_PREFIX.$outreach->id.':team'], self::payloads($sent[0]), '"Quero ajuda para começar" pede a equipe');
         $c = SupportConversation::admin()->findOrFail($outreach->conversationId);
         $this->assertNull($c->lastMessageAt, 'conversa só com aviso automático fica fora da lista');
         $this->assertSame('outreach', SupportMessage::admin()->findOrFail($outreach->messageId)->action);
@@ -379,7 +407,8 @@ class SupportOutreachTest extends TestCase
         $this->assertCount(1, $tips);
         $outreach = SupportOutreach::admin()->where('journey', 'onboarding_tips')->firstOrFail();
         $this->assertSame(['MARKETING', $o['user']->id], [$outreach->category, $outreach->userId]);
-        $this->assertSame([SupportIntents::OUTREACH_PREFIX.$outreach->id.':stop'], array_values(self::payloads($tips[0])));
+        // "Quero ajuda" chama a equipe; "Parar promoções" tira as novidades (revisão dos textos de 24/11/2026).
+        $this->assertSame([SupportIntents::OUTREACH_PREFIX.$outreach->id.':team', SupportIntents::OUTREACH_PREFIX.$outreach->id.':stop'], array_values(self::payloads($tips[0])));
 
         // Outra jornada de marketing no mesmo dia (e na mesma semana) espera, sem registro: a Maria já recebeu as dicas.
         Tenant::admin()->where('id', $o['tenant']->id)->update(['status' => 'ACTIVE']);
@@ -474,10 +503,15 @@ class SupportOutreachTest extends TestCase
             $this->assertSame(OutreachJourneys::category($key), $r['category']);
             $data = ['name' => $j['template'], 'language' => 'pt_BR', 'category' => $r['category'], 'body' => $r['body'], 'footer' => $r['footer'], 'buttons' => WhatsAppTemplatesService::recommendedButtons($r['buttons'])];
             $this->assertSame([], TemplateBuilder::problems($data), "o recomendado {$j['template']} segue as regras da Meta");
-            config(['orvya.app_url' => 'https://app.orvyadigital.com.br']);
+            config(['orvya.app_url' => 'https://app.orvya.net']);
             $this->assertSame([], TemplateBuilder::problems(['buttons' => WhatsAppTemplatesService::recommendedButtons($r['buttons'])] + $data), 'com os links https');
             config(['orvya.app_url' => 'http://localhost:5173']);
         }
+        $welcome = WhatsAppTemplatesService::RECOMMENDED['orvya_boas_vindas'];
+        $this->assertDoesNotMatchRegularExpression('/fatura|cobran|pagamento|compra|plano|assinatura|pre[çc]o/iu', $welcome['body'], 'a primeira mensagem só acolhe: sem fatura, cobrança ou compra');
+        config(['orvya.app_url' => 'https://app.orvya.net']);
+        $this->assertSame('https://app.orvya.net/app', WhatsAppTemplatesService::recommendedButtons($welcome['buttons'])[0]['url'], 'o botão abre o app no endereço atual');
+        config(['orvya.app_url' => 'http://localhost:5173']);
         $problems = TemplateBuilder::problems(['category' => 'MARKETING', 'body' => 'Olá, {{nome}}! Novidades do Orvya para o seu escritório nesta semana.', 'buttons' => [['type' => 'reply', 'text' => 'Quero saber mais']]]);
         $this->assertStringContainsString('parar de receber', $problems['buttons'] ?? '');
         $this->assertSame([], TemplateBuilder::problems(['category' => 'MARKETING', 'body' => 'Olá, {{nome}}! Novidades do Orvya para o seu escritório nesta semana.', 'buttons' => [['type' => 'reply', 'text' => 'Parar promoções']]]));
@@ -512,7 +546,7 @@ class SupportOutreachTest extends TestCase
         $c = SupportConversation::admin()->findOrFail($outreach->conversationId);
 
         $history = app(WhatsAppChannel::class)->history($c);
-        $this->assertStringStartsWith('[Aviso automático] Olá, Maria! Lembrete do *Orvya*', $history[0]['text']);
+        $this->assertStringStartsWith('[Aviso automático] Olá, Maria! Tudo bem? Um lembrete rápido do *Orvya*', $history[0]['text']);
         $recent = app(OutreachService::class)->recent($c);
         $this->assertSame(['invoice_due', 'Fatura vencendo'], [$recent['journey'], $recent['label']]);
 
