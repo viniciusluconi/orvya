@@ -1,5 +1,31 @@
 # Histórico de versões
 
+## [1.6.11] — 24/11/2026
+
+### Notas da revisão
+
+[App] A fonte do Orvya passa a ser a Source Sans 3, no app, no Portal do Cliente, nos e-mails, nas planilhas e nos PDFs e documentos gerados, inclusive nos documentos padrão do escritório. Os textos passam do Marinho ao cinza, o foco do teclado vira um contorno azul e os menus e listas suspensas ganham uma sombra leve.
+
+[App] As listas de seleção abrem a lista do próprio navegador, e o cadastro de um item novo fica no botão "+" ao lado do campo. O menu lateral fica mais espaçado, com o contador logo depois do nome, a aba atual ganha uma borda azul mais grossa e a tela Cálculos abre com Utilidades, sem os textos de apoio.
+
+No Super Admin, o menu segue o novo desenho do menu do escritório, e as chamadas à Fábrica de Cálculos, inclusive o teste da chave, passam a se identificar como Orvya. Não há migrações nem configurações novas; os PDFs mudam com o rebuild da imagem do engine feito nesta troca de versão.
+
+### Alterações realizadas
+
+- [App] Source Sans 3 como fonte única do app, do Portal do Cliente e do Super Admin, servida pelo próprio app nos arquivos variáveis da Adobe, com a licença ao lado
+- Source Sans 3 nos e-mails, nas planilhas XLSX e nos PDFs e DOCX de relatórios, cálculos, documentos padrão, comprovantes e boletos simulados, sem os arquivos da SF Pro Text no engine
+- [App] Texto em cinza #555555 e texto secundário em #8E8E8E, com o Marinho nos fundos escuros e nas dicas
+- [App] Foco em contorno azul de 2 px, também na borda dos campos, no app, no Super Admin e nas telas públicas
+- [App] Sombra suave nos menus, listas suspensas, autocompletes e popovers
+- [App] Listas de seleção com a lista nativa do navegador e a fonte do app nas opções, com o cadastro de item novo no botão "+" ao lado do campo
+- [App] Menu lateral com itens de 38 px, ícone de 18 px, página atual com o fundo do hover e contador vermelho logo depois do nome
+- Menu escuro do Super Admin no mesmo desenho do menu do escritório
+- [App] Aba atual com texto e borda inferior de 3 px em azul claro (Céu no tema escuro)
+- [App] Seletor segmentado compacto de 24 px com texto de 12 px, mantendo 36 px nas telas de toque
+- [App] Tela Cálculos com Utilidades antes de RGPS Benefícios e RGPS Atrasados, sem subtítulos e sem o aviso do rodapé, e calculadora de Utilidades na largura da Fábrica
+- User-Agent do Orvya em todas as chamadas à Fábrica de Cálculos, inclusive no teste da chave, que antes esperava até o tempo esgotar
+- Testes da fonte nos PDFs e no DOCX, dos e-mails, das abas, do menu lateral, do seletor nativo e da Fábrica de Cálculos, e registro da versão 1.6.10 no CHANGELOG
+
 ## [1.6.10] — 24/11/2026
 
 ### Notas da revisão
