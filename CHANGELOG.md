@@ -1,5 +1,30 @@
 # Histórico de versões
 
+## [1.6.9] — 23/11/2026
+
+### Notas da revisão
+
+[App] As abas ficam sem contorno e sem fundo, também ao passar o mouse e na aba atual, com uma linha fina na parte de baixo da barra e a aba atual marcada por um traço azul mais claro. Os pesos de fonte foram revisados: nomes em listas, links, valores, rótulos de grupo e opções em cartão ficam em texto regular, e os títulos de atividade e a página atual no menu do Portal do Cliente aparecem em peso médio.
+
+No Super Admin, os nomes das listas também passam ao peso regular. Nos e-mails, o negrito do corpo fica um pouco mais leve. A documentação da identidade visual traz os pesos de cada função, e um teste passa a barrar pesos que não seriam aplicados nos botões. Não há migrações nem configurações novas.
+
+### Alterações realizadas
+
+- [App] Abas sem contorno e sem fundo, também no hover e na aba atual, com linha de 2 px na base da barra e a aba atual marcada por borda inferior em azul mais claro (Céu no tema escuro)
+- [App] Títulos de atividade em peso médio nas subatividades, nos cartões do Kanban, nas próximas atividades do processo e no painel de comentários
+- [App] Página atual do menu do Portal do Cliente em peso médio
+- [App] Nomes, valores e dados de cobrança em peso regular no plano, no checkout, no cupom aplicado e no resumo da troca de plano
+- [App] Rótulos dos dias nas notificações, nomes das opções em cartão, índices de correção e dias do minicalendário em peso regular
+- [App] Nomes dos signatários e dos documentos da assinatura eletrônica em peso regular
+- [App] Links e ações em texto das telas de acesso e texto da oferta no cadastro em peso regular
+- Nomes nas listas do Super Admin (contas, funcionalidades, integrações, WhatsApp, planos, cupons, revisões, equipe e API de buscas) e no menu do usuário em peso regular
+- Autor das mensagens do Atendimento em peso médio, com rótulos de categoria, de contatos e de configurações em peso regular
+- Negrito do corpo dos e-mails em 600 no lugar do 700 do navegador
+- Documentação da identidade visual com os pesos de fonte por função e o novo desenho das abas
+- Teste de pesos que recusa peso médio ou semibold sem o `!` na tag de um botão
+- Testes e2e atualizados para o novo visual das abas e o peso dos títulos de atividade
+- Registro da versão 1.6.8 no CHANGELOG
+
 ## [1.6.8] — 23/11/2026
 
 ### Notas da revisão
@@ -181,6 +206,12 @@ Na publicação, definir SITE_API_KEY e VITE_SITE_ORIGIN, remover VITE_APP_ORIGI
 - O campo **Armazenamento (GB)** sai do formulário de plano, a exceção de espaço sai dos limites do escritório no Super Admin e os cartões de plano mostram "Armazenamento ilimitado". A lista de escritórios continua mostrando o espaço usado por cada um, e o assistente do Atendimento informa o armazenamento como ilimitado.
 - A API de planos (`/plans` e `/public/site`) deixa de devolver `storageBytes`: o site externo, fora deste repositório, precisa mostrar o armazenamento ilimitado no lugar dos GB.
 - Em Super Admin › Painel › **Alterar versão**, o Código-fonte ganha **Trazer do GitHub** (tarefa `git.pull` do executor de revisões): integra na instalação os commits novos da branch no GitHub, por merge, sem enviar nada, e com conflitos resolvidos pela IA ou a operação desfeita. É recusado com alterações sem commit, e a gaveta avisa quando o GitHub tem commits que ficariam fora da versão.
+- [App] Cálculos previdenciários pela **Fábrica de Cálculos** do TRF3, escondidos atrás da funcionalidade `rgpsCalculations` (Super Admin › Funcionalidades, desligada): `/app/calculos` vira a tela inicial com as calculadoras em cards (**Atualização judicial**, **RGPS Benefícios**, **RGPS Atrasados**, **RGPS Utilidades** e **Meus cálculos**). Sem a funcionalidade, a tela continua sendo a lista de cálculos de atualização, e os links com filtros abrem a lista como antes.
+- [App] **RGPS Benefícios**: tempo de contribuição, análise de benefícios pelas regras da EC 103/2019 (cumpridos, não cumpridos e reafirmação da DER) e RMI por marco temporal, com importação do CNIS e de arquivos `.calc` da Fábrica. **RGPS Atrasados**: liquidação de benefícios devidos menos pagos, com correção, juros, SELIC, prescrição, honorários, multa, acordo e alçada, e o valor da causa. Os cálculos ficam salvos no Orvya com processo e pessoa; o cálculo roda na fila (job `rgps.calculate`, até 6 tentativas) e devolve os demonstrativos em PDF, que podem ser baixados ou salvos em Documentos, e o link para reabrir na Fábrica.
+- [App] **RGPS Utilidades**: pesquisa de enquadramento de tempo especial (pela Fábrica) e, no próprio Orvya, soma de tempo, conversor especial, prescrição e intervalo, Simulador TC, Simulador RMA (tabelas públicas de reajuste da Fábrica), segmentador de PDF (engine, `/v1/pdf/split`) e extrator de padrões. As regras foram conferidas com as calculadoras da Fábrica (DIAS360 do Excel, fator com duas casas, corte da prescrição).
+- [App] **Meus cálculos** lista os cálculos de atualização judicial e os previdenciários juntos, com busca e filtro por calculadora.
+- Os e-mails deixam de mostrar o ícone do modelo no destaque sobre Marinho: o título abre o bloco, seguido da frase de apoio e do botão, em todos os modelos (avisos, resumos da agenda, conta, convites, cobrança e operação). Saem do código a escolha do ícone por categoria e por tipo de aviso, a imagem embutida e os dez PNGs dos ícones (`backend/resources/orvya/brand/email`) com o trecho que os gerava em `scripts/tools/brand-assets.cjs`; o cadeado do aviso de segurança continua.
+- Super Admin › Integrações › **Fábrica de Cálculos** (área Plataforma): chave `x-api-key` cifrada (ou `FABRICA_CALCULOS_API_KEY`), liga e desliga (nasce desligada), teste sem gastar cota e o uso das últimas 24 h. A migração `2026_11_24_140000_create_rgps_calculations` cria a tabela `RgpsCalculation` com RLS e a chave `rgpsCalculations` desligada. O código da Fábrica não foi copiado (licença CC BY-NC-ND); a integração usa só a API pública. Pedido da chave, liberação e texto de privacidade são decisões do dono ([calculos-previdenciarios.md](docs/modulos/calculos-previdenciarios.md)).
 
 ## [1.6.1] — 22/11/2026
 

@@ -14,8 +14,9 @@ O site chama a API do app servidor a servidor, pelo módulo `PublicSite` (`backe
   instagram, instagramHandle, youtube }, links: { site, app, helpCenter, terms, privacy }, plans, tools: { oabPreview },
   chat: { enabled: false } }`. `plans` é o mesmo array de `GET /api/v1/plans`; `tools.oabPreview` diz se a busca pela
   OAB está ligada (Super Admin › Configurações). Desde 23/11/2026 os planos não trazem mais `storageBytes` nem o
-  adicional `EXTRA_STORAGE`: o armazenamento é ilimitado em todos ([planos](planos.md)), e o site deve mostrar
-  "Armazenamento ilimitado" no lugar dos GB.
+  adicional `EXTRA_STORAGE`: o armazenamento é ilimitado em todos ([planos](planos.md)), e o site mostra
+  "Armazenamento ilimitado" nos cartões e "Ilimitado" na tabela de comparação (desde 23/11/2026, com proteção: campo que
+  não é um número finito some e o build do site falha se uma página sair com "NaN").
 - Com a chave no cabeçalho `X-Site-Key` (`SiteKey`):
   - `POST /api/v1/public/site/hits`: uma visita ou um clique, `{ kind: 'view' | 'cta', path, button?, utm_source?,
     utm_medium?, utm_campaign?, click?, ref? }`, sempre 204 com corpo válido (conte ou não). Vai para o
