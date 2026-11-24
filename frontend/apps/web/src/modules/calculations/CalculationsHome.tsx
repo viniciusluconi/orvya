@@ -19,9 +19,9 @@ type CalculatorCard = { to: string; title: string; description: string; icon: Ic
 
 export const CALCULATOR_CARDS: CalculatorCard[] = [
   { to: '/app/calculos/novo', title: 'Atualização judicial', description: 'Correção monetária, juros, multas e honorários de débitos judiciais com índices oficiais, com a memória de cálculo.', icon: 'receipt_long', tone: 'navy' },
+  { to: '/app/calculos/rgps/utilidades', title: 'Utilidades', description: 'Tempo especial, soma de tempo, conversor, prescrição, simuladores, segmentador de PDF e extrator de padrões (RGPS).', icon: 'build', tone: 'graphite' },
   { to: '/app/calculos/rgps/beneficios', title: 'RGPS Benefícios', description: 'Tempo de contribuição, análise de benefícios pelas regras da EC 103/2019 e renda mensal inicial (RGPS).', icon: 'schedule', tone: 'primary' },
   { to: '/app/calculos/rgps/atrasados', title: 'RGPS Atrasados', description: 'Atrasados em ações previdenciárias e valor da causa, com honorários, multa e alçada (RGPS).', icon: 'paid', tone: 'warning' },
-  { to: '/app/calculos/rgps/utilidades', title: 'RGPS Utilidades', description: 'Tempo especial, soma de tempo, conversor, prescrição, simuladores, segmentador de PDF e extrator de padrões (RGPS).', icon: 'build', tone: 'graphite' },
   { to: '/app/calculos/meus', title: 'Meus cálculos', description: 'Todos os cálculos salvos do escritório, com os processos e as pessoas vinculados.', icon: 'folder_open', tone: 'success' },
 ];
 
@@ -39,7 +39,7 @@ export default function CalculationsHome() {
   if (!enabled || LIST_PARAMS.some((p) => params.has(p))) return <CalculationsPage />;
   return (
     <div className="min-w-0">
-      <PageHeader title="Cálculos" subtitle="Escolha a calculadora. Os cálculos salvos ficam em Meus cálculos, vinculados aos processos e às pessoas." />
+      <PageHeader title="Cálculos" />
       {integration.data && !integration.data.active && <Banner tone="warning" className="mb-5">{integration.data.message}</Banner>}
       <nav aria-label="Calculadoras">
         <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
@@ -66,9 +66,6 @@ export default function CalculationsHome() {
           })}
         </ul>
       </nav>
-      <p className="mt-6 text-xs text-muted-foreground">
-        As calculadoras RGPS usam a API pública da Fábrica de Cálculos, mantida pelo Tribunal Regional Federal da 3ª Região. O resultado é uma ferramenta de apoio, sem caráter oficial, e deve ser conferido antes de ser usado.
-      </p>
     </div>
   );
 }

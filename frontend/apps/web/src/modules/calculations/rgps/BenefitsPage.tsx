@@ -138,7 +138,6 @@ export default function BenefitsPage() {
     <div className="calc-module min-w-0">
       <PageHeader
         title={editor.id ? (editor.description || 'RGPS Benefícios') : 'RGPS Benefícios'}
-        subtitle="Tempo de contribuição, análise de benefícios e renda mensal inicial, calculados pela Fábrica de Cálculos do TRF3."
         actions={<RgpsHeaderActions editor={editor} />}
       />
       <div className="stack">

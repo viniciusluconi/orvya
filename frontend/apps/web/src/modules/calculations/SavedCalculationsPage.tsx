@@ -113,7 +113,6 @@ export default function SavedCalculationsPage() {
     <>
       <PageHeader
         title="Meus cálculos"
-        subtitle="Cálculos salvos de todas as calculadoras. Os arquivos .calc da Fábrica de Cálculos abrem dentro de RGPS Benefícios e RGPS Atrasados."
         actions={<Button icon={<Icon name="add" />} onClick={() => navigate('/app/calculos')}>Novo cálculo</Button>}
       />
       {empty && !filtering ? (

@@ -34,11 +34,10 @@ describe('tela inicial de Cálculos', () => {
     renderHome();
     const nav = await screen.findByRole('navigation', { name: 'Calculadoras' });
     const hrefs = Array.from(nav.querySelectorAll('a')).map((a) => a.getAttribute('href'));
-    expect(hrefs).toEqual(['/app/calculos/novo', '/app/calculos/rgps/beneficios', '/app/calculos/rgps/atrasados', '/app/calculos/rgps/utilidades', '/app/calculos/meus']);
-    for (const title of ['Atualização judicial', 'RGPS Benefícios', 'RGPS Atrasados', 'RGPS Utilidades', 'Meus cálculos']) {
+    expect(hrefs).toEqual(['/app/calculos/novo', '/app/calculos/rgps/utilidades', '/app/calculos/rgps/beneficios', '/app/calculos/rgps/atrasados', '/app/calculos/meus']);
+    for (const title of ['Atualização judicial', 'Utilidades', 'RGPS Benefícios', 'RGPS Atrasados', 'Meus cálculos']) {
       expect(screen.getByRole('link', { name: new RegExp(title) })).toBeTruthy();
     }
-    expect(screen.getByText(/sem caráter oficial/)).toBeTruthy();
   });
 
   it('avisa quando a integração com a Fábrica não está ativa', async () => {

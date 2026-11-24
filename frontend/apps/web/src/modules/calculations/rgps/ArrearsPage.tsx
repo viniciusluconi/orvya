@@ -164,7 +164,6 @@ export default function ArrearsPage() {
     <div className="calc-module min-w-0">
       <PageHeader
         title={editor.id ? (editor.description || (liquidation ? 'RGPS Atrasados' : 'Valor da causa (RGPS)')) : 'RGPS Atrasados'}
-        subtitle="Atrasados em ações previdenciárias e valor da causa, calculados pela Fábrica de Cálculos do TRF3."
         actions={<RgpsHeaderActions editor={editor} />}
       />
       <div className="stack">

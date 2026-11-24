@@ -265,7 +265,7 @@ export default function CalculationPage() {
     <div className="calc-module min-w-0">
       <PageHeader
         title={id ? 'Cálculo de débitos' : 'Novo cálculo'}
-        subtitle={id ? STATUS[detail.data?.status ?? 'DRAFT'] : 'Preencha as parcelas e escolha as regras de atualização.'}
+        subtitle={id ? STATUS[detail.data?.status ?? 'DRAFT'] : undefined}
         actions={
           id && (
             <>

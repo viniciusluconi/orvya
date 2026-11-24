@@ -1,7 +1,7 @@
 # Cálculos previdenciários (RGPS) — Fábrica de Cálculos
 
 Nova tela inicial de **Cálculos** com as calculadoras em cards: **Atualização judicial** (o cálculo de débitos que já
-existia, [calculos.md](calculos.md)), **RGPS Benefícios**, **RGPS Atrasados**, **RGPS Utilidades** e **Meus cálculos**.
+existia, [calculos.md](calculos.md)), **Utilidades**, **RGPS Benefícios**, **RGPS Atrasados** e **Meus cálculos**.
 As calculadoras RGPS usam a API pública da **Fábrica de Cálculos**, plataforma mantida pelo Tribunal Regional Federal da
 3ª Região (TRF3) e integrada à PDPJ-br; as utilidades que não dependem da Fábrica rodam no próprio Orvya.
 

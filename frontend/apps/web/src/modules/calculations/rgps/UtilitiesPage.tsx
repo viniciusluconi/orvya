@@ -63,7 +63,7 @@ const TOOLS: { key: Tool; label: string; icon: ReactNode }[] = [
 ];
 
 /**
- * RGPS Utilidades: pesquisa normativa de tempo especial (Fábrica de Cálculos) e ferramentas que rodam no Orvya —
+ * Utilidades (RGPS): pesquisa normativa de tempo especial (Fábrica de Cálculos) e ferramentas que rodam no Orvya —
  * soma de tempo, conversor especial, prescrição e intervalo, simuladores de tempo de contribuição e de renda mensal,
  * segmentador de PDF e extrator de padrões.
  */
@@ -72,10 +72,7 @@ export default function UtilitiesPage() {
   const tool = (TOOLS.some((t) => t.key === params.get('ferramenta')) ? params.get('ferramenta') : 'calculadoras') as Tool;
   return (
     <div className="calc-module min-w-0">
-      <PageHeader
-        title="RGPS Utilidades"
-        subtitle="Ferramentas auxiliares para cálculos previdenciários. A pesquisa de tempo especial vem da Fábrica de Cálculos; as demais rodam no Orvya."
-      />
+      <PageHeader title="Utilidades" />
       <Tabs ariaLabel="Ferramentas" items={TOOLS} value={tool} onChange={(key) => setParams((p) => { const c = new URLSearchParams(p); c.set('ferramenta', key); return c; }, { replace: true })} />
       <div className="stack mt-5">
         {tool === 'tempo-especial' && <SpecialTime />}
@@ -218,7 +215,8 @@ function TimeSum() {
   const live = parsed?.ok ? parsed.days : history[0]?.days ?? 0;
   return (
     <Card title="Soma de tempo" meta="Digite tempos (3a 5m 3d) e intervalos (01/03/1990 a 01/04/1990). Ano de 360 dias e mês de 30; intervalos pelo DIAS360 do Excel.">
-      <div className="space-y-3">
+      {/* Largura da calculadora da Fábrica: com 5 colunas, cada botão fica em ~70×36 px (2:1). */}
+      <div className="max-w-sm space-y-3">
         <Field label="Expressão" htmlFor="rgps-soma" error={error || undefined}>
           <TextInput id="rgps-soma" autoComplete="off" value={expr} onChange={(e) => { setExpr(e.target.value); setError(''); }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); calculate(); } }} placeholder="3a 5m 3d + 10a 0m 4d" />
         </Field>
@@ -228,7 +226,7 @@ function TimeSum() {
         </div>
         <div className="grid grid-cols-5 gap-2" role="group" aria-label="Teclado da soma de tempo">
           {KEYS.map((k) => (
-            <Button key={k} type="button" variant={k === '=' || k === '+' || k === '−' ? 'default' : k === 'C' ? 'destructive' : 'outline'} className={k === '=' ? 'col-span-1' : undefined} aria-label={k === 'C' ? 'Limpar memória' : k === '±' ? 'Inverter o sinal do último termo' : k === 'a' ? 'anos' : k === 'm' ? 'meses' : k === 'd' ? 'dias' : k} onClick={() => press(k)}>{k}</Button>
+            <Button key={k} type="button" variant={k === '=' || k === '+' || k === '−' ? 'default' : k === 'C' ? 'destructive' : 'outline'} className={k === 'C' ? 'col-span-2' : undefined} aria-label={k === 'C' ? 'Limpar memória' : k === '±' ? 'Inverter o sinal do último termo' : k === 'a' ? 'anos' : k === 'm' ? 'meses' : k === 'd' ? 'dias' : k} onClick={() => press(k)}>{k}</Button>
           ))}
         </div>
         {history.length > 0 ? (
