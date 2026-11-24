@@ -208,7 +208,7 @@ final class MailTemplates
         return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="'.$t['subtle'].'" style="margin:20px 0;background:'.$t['subtle'].';border-radius:8px;border-collapse:separate"><tr><td style="padding:13px 20px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">'.$cells.'</table></td></tr></table>';
     }
 
-    /** Título de seção da mensagem em Source Sans 3 Regular de 18 px. */
+    /** Título de seção da mensagem em Akzidenz-Grotesk BE Regular de 18 px. */
     public static function mailHeading(string $text): string
     {
         $t = self::theme();
@@ -355,7 +355,7 @@ final class MailTemplates
     /**
      * Template base da identidade visual: um único layout para todos os e-mails. Cada modelo troca só os textos e o
      * botão; cabeçalho, segurança e rodapé não mudam. 600 px, HTML tabular com estilos inline (Outlook, Gmail e
-     * telas estreitas), sem fontes remotas nem rastreamento: Source Sans 3 nos títulos e nos textos, onde estiver instalada,
+     * telas estreitas), sem fontes remotas nem rastreamento: Akzidenz-Grotesk BE nos títulos e nos textos, onde estiver instalada,
      * a fonte do sistema nos aparelhos Apple, a Roboto no Android e no Gmail e a sans-serif padrão do cliente nos demais.
      * Imagens em PNG 2x, embutidas por Content-ID.
      *

@@ -1,4 +1,4 @@
-/* Preset shadcn b1ZzrZtU8 com ícones Material Symbols Rounded e a identidade visual Orvya v1.0 na Source Sans 3. */
+/* Preset shadcn b1ZzrZtU8 com ícones Material Symbols Rounded e a identidade visual Orvya v1.0 na Akzidenz-Grotesk BE. */
 @layer theme, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/preflight.css' layer(base);
@@ -7,10 +7,10 @@
 @import "shadcn/tailwind.css";
 @import "@orvya/tokens/identity.css";
 /*
- * Source Sans 3 em tudo: Regular 400 no corpo e nos títulos, Medium 500 em legendas e SemiBold 600 em destaques e
+ * Akzidenz-Grotesk BE em tudo: Regular 400 no corpo e nos títulos, Medium 500 em legendas e SemiBold 600 em destaques e
  * números grandes, com as itálicas. Servida pelo próprio app (CSP font-src 'self').
  */
-@import "./fonts/source-sans-3.css";
+@import "./fonts/akzidenz-grotesk.css";
 
 @import "../../../../packages/ui/icons.css" layer(components);
 @import "../../../../packages/ui/illustrations.css" layer(components);
@@ -335,8 +335,8 @@
   --divider: var(--border);
   --input: var(--border);
   --ring: var(--identity-on-navy-muted);
-  --focus-shadow: none;
-  /* Foco (WCAG 1.4.11/2.4.7): contorno de 2 px no azul 400, com 3,4:1 sobre o branco, no app, no Super Admin e nas telas públicas. */
+  /* Foco (WCAG 1.4.11/2.4.7): linha de 1 px no azul 400, com 3,4:1 sobre o branco, e um brilho em degradê da mesma cor
+     que vai apagando (global.css), no app, no Super Admin e nas telas públicas. */
   --focus-outline: var(--identity-primary-400);
   /* Borda dos campos em foco: o mesmo azul do foco, com 2 px (a borda mais 1 px por dentro). */
   --input-focus: var(--focus-outline);
@@ -373,9 +373,9 @@
 
 @theme inline {
   --font-sans: var(--identity-font-family);
-  /* Títulos, destaques e números grandes: a mesma Source Sans 3, com o espaçamento da escala de títulos. */
+  /* Títulos, destaques e números grandes: a mesma Akzidenz-Grotesk BE, com o espaçamento da escala de títulos. */
   --font-heading: var(--identity-font-family-heading);
-  /* Códigos, chaves e registros (<code>, <pre>, font-mono) também em Source Sans 3: nenhuma fonte do sistema. */
+  /* Códigos, chaves e registros (<code>, <pre>, font-mono) também em Akzidenz-Grotesk BE: nenhuma fonte do sistema. */
   --font-mono: var(--identity-font-family);
   --font-serif: var(--identity-font-family);
   --radius-xs: var(--identity-radius-badge);
@@ -507,7 +507,7 @@
   body {
     @apply bg-background text-foreground;
   }
-  /* Source Sans 3 em textos, interface e dados, com algarismos tabulares (valores, datas e números de processo alinhados). */
+  /* Akzidenz-Grotesk BE em textos, interface e dados, com algarismos tabulares (valores, datas e números de processo alinhados). */
   html {
     @apply font-sans;
     font-variant-numeric: tabular-nums;
@@ -594,7 +594,6 @@
   --divider: var(--border);
   --input: var(--identity-neutral-500);
   --ring: var(--identity-neutral-500);
-  --focus-shadow: none;
   --focus-outline: var(--identity-primary-dark-text);
   --input-focus: var(--focus-outline);
   --switch-off: var(--identity-neutral-500);

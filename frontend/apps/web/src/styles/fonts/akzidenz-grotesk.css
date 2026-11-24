@@ -1,0 +1,10 @@
+/*
+ * Akzidenz-Grotesk BE (Berthold), servida pelo próprio app (CSP font-src 'self'): Regular 400, Medium 500 e Bold, que
+ * responde também pelo SemiBold 600 da identidade, cada um com a itálica.
+ */
+@font-face { font-family: 'Akzidenz-Grotesk BE'; src: url('./AkzidenzGroteskBE-Regular.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Akzidenz-Grotesk BE'; src: url('./AkzidenzGroteskBE-Italic.ttf') format('truetype'); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: 'Akzidenz-Grotesk BE'; src: url('./AkzidenzGroteskBE-Medium.ttf') format('truetype'); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Akzidenz-Grotesk BE'; src: url('./AkzidenzGroteskBE-MediumItalic.ttf') format('truetype'); font-weight: 500; font-style: italic; font-display: swap; }
+@font-face { font-family: 'Akzidenz-Grotesk BE'; src: url('./AkzidenzGroteskBE-Bold.ttf') format('truetype'); font-weight: 600 700; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Akzidenz-Grotesk BE'; src: url('./AkzidenzGroteskBE-BoldItalic.ttf') format('truetype'); font-weight: 600 700; font-style: italic; font-display: swap; }

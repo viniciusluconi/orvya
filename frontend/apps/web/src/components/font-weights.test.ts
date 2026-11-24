@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 /**
  * Escala de pesos da identidade visual (docs/identidade-visual): 400 no corpo, nos títulos, nos botões, nos links e nos
  * nomes das listas, 500 nas legendas, no item atual da navegação, nos títulos de atividade e nos badges e 600 nos
- * destaques, números grandes e cabeçalhos de tabela, todos na Source Sans 3. O mural público segue a tipografia do SEEU
+ * destaques, números grandes e cabeçalhos de tabela, todos na Akzidenz-Grotesk BE. O mural público segue a tipografia do SEEU
  * nos resumos e títulos.
  */
 const sources: Record<string, string> = {

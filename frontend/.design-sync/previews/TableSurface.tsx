@@ -2,7 +2,7 @@ import { TableSurface } from '@orvya/ui';
 
 // TableSurface owns the <table> + caption; header/body rows are plain table
 // elements styled like the DS's own table parts (the same classes @orvya/ui uses).
-// Cabeçalho como o TableHead do design system: Source Sans 3 de 13 px em semibold, na cor do texto e sem caixa alta.
+// Cabeçalho como o TableHead do design system: Akzidenz-Grotesk BE de 13 px em semibold, na cor do texto e sem caixa alta.
 const th = 'h-10 px-[var(--size-list-cell-padding)] first:pl-[var(--size-list-inset)] last:pr-[var(--size-list-inset)] text-left align-middle font-sans text-[13px] font-semibold whitespace-nowrap text-foreground';
 const td = 'px-[var(--size-list-cell-padding)] py-2 first:pl-[var(--size-list-inset)] last:pr-[var(--size-list-inset)] align-middle whitespace-nowrap';
 // Divisória entre as linhas (`--divider`), como o TableRow.
