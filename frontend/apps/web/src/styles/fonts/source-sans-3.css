@@ -1,0 +1,20 @@
+/*
+ * Source Sans 3 (Adobe, versão 3.052R), servida pelo próprio app (CSP font-src 'self'). Os WOFF2 variáveis do pacote da
+ * Adobe, sem alteração (licença SIL OFL 1.1, em SourceSans3-OFL.md): um eixo de peso de 200 a 900 cobre o Regular 400, o
+ * Medium 500 e o SemiBold 600 da identidade, com a itálica. Os algarismos já são tabulares e o º e o ª estão na fonte.
+ */
+@font-face {
+  font-family: 'Source Sans 3';
+  src: url('./SourceSans3VF-Upright.ttf.woff2') format('woff2');
+  font-weight: 200 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Source Sans 3';
+  src: url('./SourceSans3VF-Italic.ttf.woff2') format('woff2');
+  font-weight: 200 900;
+  font-style: italic;
+  font-display: swap;
+}

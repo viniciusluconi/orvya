@@ -1,7 +1,7 @@
 import ExcelJS from 'exceljs';
 import PDFDocument from 'pdfkit';
 import { brandLogo, LOGO_RATIO } from './brand';
-import { brandFonts, fontPath } from './fonts';
+import { brandFonts, FONT_NAME, fontPath } from './fonts';
 import { tokenValues } from './tokens';
 
 // Geração de relatórios PDF e planilhas XLSX reutilizada por todos os módulos (doc 01 §2 itens 28/29).
@@ -17,9 +17,9 @@ export async function buildXlsx(sheetName: string, columns: XlsxColumn[], rows: 
   const wb = new ExcelJS.Workbook();
   wb.creator = 'Orvya';
   const ws = wb.addWorksheet(sheetName.slice(0, 31));
-  // SF Pro Text, a fonte da identidade, também nas planilhas.
-  ws.columns = columns.map((c) => ({ header: c.header, key: c.key, width: c.width ?? 22, style: { font: { name: 'SF Pro Text', size: 11 } } }));
-  ws.getRow(1).font = { name: 'SF Pro Text', size: 11, bold: true };
+  // Source Sans 3, a fonte da identidade, também nas planilhas (onde não estiver instalada, o Excel usa a padrão).
+  ws.columns = columns.map((c) => ({ header: c.header, key: c.key, width: c.width ?? 22, style: { font: { name: FONT_NAME, size: 11 } } }));
+  ws.getRow(1).font = { name: FONT_NAME, size: 11, bold: true };
   for (const r of rows) {
     const row: Record<string, unknown> = {};
     for (const c of columns) {
