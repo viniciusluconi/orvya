@@ -157,7 +157,7 @@ class ConversionSettings
 
         return [
             'customerId' => $customer, 'loginCustomerId' => self::digits($g['loginCustomerId'] ?? '') ?: $customer, 'authType' => $auth,
-            'serviceAccount' => $serviceAccount, 'oauth' => $oauth, 'actions' => $actions, 'userData' => ($g['userData'] ?? true) !== false,
+            'serviceAccount' => $serviceAccount, 'oauth' => $oauth, 'actions' => $actions, 'userData' => ($g['userData'] ?? false) === true,
             'consent' => in_array($consent, ['GRANTED', 'DENIED'], true) ? $consent : null,
         ];
     }
@@ -247,7 +247,7 @@ class ConversionSettings
                 'hasOauthClientSecret' => ! empty($google['oauthClientSecretEnc']),
                 'hasOauthRefreshToken' => ! empty($google['oauthRefreshTokenEnc']),
                 'actions' => array_map(static fn (string $id) => "customers/$customer/conversionActions/$id", $actions),
-                'userData' => ($google['userData'] ?? true) !== false,
+                'userData' => ($google['userData'] ?? false) === true,
                 'consent' => in_array($google['consent'] ?? '', ['GRANTED', 'DENIED'], true) ? $google['consent'] : '',
                 'apiReady' => $this->googleApi() !== null,
                 'lastTest' => is_array($google['lastTest'] ?? null) ? $google['lastTest'] : null,
@@ -300,7 +300,8 @@ class ConversionSettings
 
     /**
      * Campos da Data Manager API: conta, credencial (cifrada; vazio mantém a salva), ações de conversão, e-mail e
-     * celular com hash e o consentimento. Ligar no modo API exige conta, credencial e ao menos uma ação.
+     * celular com hash (desligados por padrão: só com as conversões otimizadas para leads ligadas na conta do Google
+     * Ads) e o consentimento. Ligar no modo API exige conta, credencial e ao menos uma ação.
      *
      * @param  array<string, mixed>  $in
      * @param  array<string, mixed>  $old
@@ -315,7 +316,7 @@ class ConversionSettings
             'loginCustomerId' => self::digits($in['loginCustomerId'] ?? ($old['loginCustomerId'] ?? '')),
             'authType' => ($in['authType'] ?? ($old['authType'] ?? 'SERVICE_ACCOUNT')) === 'OAUTH' ? 'OAUTH' : 'SERVICE_ACCOUNT',
             'oauthClientId' => trim((string) ($in['oauthClientId'] ?? ($old['oauthClientId'] ?? ''))),
-            'userData' => ($in['userData'] ?? ($old['userData'] ?? true)) !== false,
+            'userData' => ($in['userData'] ?? ($old['userData'] ?? false)) === true,
             'consent' => in_array($in['consent'] ?? ($old['consent'] ?? ''), ['GRANTED', 'DENIED'], true) ? ($in['consent'] ?? $old['consent']) : '',
             'lastTest' => $old['lastTest'] ?? null,
         ];

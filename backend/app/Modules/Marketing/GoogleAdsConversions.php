@@ -20,8 +20,9 @@ use Throwable;
  *
  * - um evento por requisição (a API recusa a requisição inteira se um evento falhar), com o identificador de clique da
  *   chegada (gclid; sem ele, wbraid e depois gbraid, nunca dois juntos), a data e hora com o fuso de Brasília, o valor
- *   em BRL quando houver, o `transactionId` único do evento (o `order_id`: reenviar não duplica) e, com gclid, o e-mail
- *   e o celular padronizados e em SHA-256 (conversões otimizadas para leads);
+ *   em BRL quando houver, o `transactionId` único do evento (o `order_id`: reenviar não duplica) e, com gclid e só se
+ *   ligado na configuração (desligado por padrão), o e-mail e o celular padronizados e em SHA-256 (conversões
+ *   otimizadas para leads);
  * - a primeira tentativa espera 6 horas do clique (antes disso o Google recusa com TOO_RECENT_CLICK), as seguintes têm
  *   espera crescente, e o resultado do processamento é consultado pelo `requestId` até 24 horas depois;
  * - a janela é de 90 dias do clique (63 para o e-mail e o celular), e ficam de fora, também na hora do envio, quem se

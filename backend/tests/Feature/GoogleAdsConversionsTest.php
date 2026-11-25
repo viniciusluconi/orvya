@@ -220,6 +220,10 @@ class GoogleAdsConversionsTest extends TestCase
         $this->assertSame('google.serviceAccountJson', $chaveErrada->json('error.details.fieldErrors.0.path'));
         $ok = $put(['enabled' => true, 'mode' => 'API', 'customerId' => '404-317-3603', 'serviceAccountJson' => self::serviceAccount()['json'], 'actions' => self::ACTIONS])->assertOk();
         $this->assertSame(['API', self::CUSTOMER, true, true], [$ok->json('google.mode'), $ok->json('google.customerId'), $ok->json('google.hasServiceAccount'), $ok->json('google.apiReady')]);
+        // E-mail e celular com hash nascem desligados (só valem com as conversões otimizadas para leads ligadas na conta).
+        $this->assertFalse($ok->json('google.userData'));
+        app(SettingsService::class)->invalidate(ConversionSettings::KEY);
+        $this->assertFalse(app(ConversionSettings::class)->googleApi()['userData']);
         $this->assertSame('conversoes@orvya-teste.iam.gserviceaccount.com', $ok->json('google.serviceAccountEmail'));
         $this->assertSame('customers/4043173603/conversionActions/222222222', $ok->json('google.actions.teste_iniciado'));
         $this->assertStringNotContainsString('PRIVATE KEY', (string) $ok->getContent());
