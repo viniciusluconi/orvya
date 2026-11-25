@@ -364,8 +364,8 @@
   box-shadow: inset 0 0 0 1px var(--focus-outline), inset 0 0 0 3px var(--focus-ring);
 }
 
-/* Listas de seleção nativas: a lista aberta é a do navegador, com a fonte do app no campo e nas opções e, no tema
-   escuro, a versão escura do navegador. */
+/* Listas de seleção: com o mouse e o teclado, a lista aberta é o menu do design system (NativeSelect); no toque, é a
+   do aparelho, com a fonte do app no campo e nas opções e, no tema escuro, a versão escura do navegador. */
 select,
 select :is(option, optgroup) {
   font-family: inherit;
@@ -449,18 +449,36 @@ button[aria-current='date']:hover { background-color: var(--identity-navy-subtle
 /* Cabeçalhos de listas e tabelas, como no Astrea: Roboto de 12 px em semibold (600), caixa alta e Grafite,
    inclusive nas colunas ordenáveis (botões fantasma). */
 [data-slot='table-head'] :is([data-slot='button'], button) { font-family: var(--font-sans); font-weight: 600; }
-/* Listas do Astrea: no computador, a tabela fica num quadro com a borda das superfícies e o raio de 8 px (a rolagem
-   horizontal do contêiner recorta o hover das linhas nos cantos); dentro de cartões, painéis, modais e gavetas a
-   moldura de fora já faz esse papel. Abaixo de 1024 px as linhas viram cartões próprios. */
+/* Listas do Astrea, em todo o app: no computador, a tabela (Table e TableSurface) fica num quadro com a borda das
+   superfícies e o raio de 8 px, também dentro de cartões, painéis, modais e gavetas (a rolagem horizontal do contêiner
+   recorta o hover das linhas nos cantos). Abaixo de 1024 px as linhas da Table viram cartões próprios. */
 @media (min-width: 1024px) {
-  [data-slot='data-table'] > [data-slot='table-container'] {
+  [data-slot='data-table'] > [data-slot='table-container'],
+  [data-slot='table-surface'] {
     border: 1px solid var(--border);
     border-radius: var(--radius);
   }
-  :where([data-slot='panel'], [data-slot='card'], [role='dialog'], [data-slot='sheet-content'], [data-slot='drawer-content']) [data-slot='data-table'] > [data-slot='table-container'] {
-    border: 0;
-    border-radius: 0;
-  }
+}
+/* Listas próprias (atividades, lixeira, listas de tarefas, publicações): o mesmo quadro da tabela, com as linhas no
+   recuo das listas (`--size-list-inset`) e sem a divisória depois da última. */
+.list-frame {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.list-frame > li:last-child { border-bottom-width: 0; }
+/* Ícones, botões só de ícone, avatares e selos dentro das células ficam no centro da altura da linha, e não na linha de
+   base do texto (que os deixava um pouco acima do meio). */
+:is([data-slot='table-cell'], [data-slot='table-head']) :is(.app-icon, [data-slot='button'], [data-slot='checkbox-field'], .inline-flex, img, svg) {
+  vertical-align: middle;
+}
+/* Andamentos do processo (aba Andamentos, página de andamentos e Últimos andamentos da capa): o mesmo quadro das
+   listas, em todas as larguras, com o texto no recuo das listas (`--movement-inset`). */
+.movement-list { --movement-inset: var(--size-list-inset); }
+.movement-list > [data-slot='table-container'] {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
 }
 /* Chevrons usam apenas o gap do botão, sem margem extra ou automática. */
 [data-slot='button'] > :is([data-symbol='keyboard_arrow_down'], [data-symbol='keyboard_arrow_up'], [data-symbol='chevron_left'], [data-symbol='chevron_right']) {

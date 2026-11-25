@@ -27,7 +27,7 @@ const pause = (milliseconds: number) => new Promise<void>((resolve) => setTimeou
 
 /** Linhas compartilhadas pela Área de trabalho, pela Agenda em lista e pelas atividades dos processos. */
 /** `plain` (Área de trabalho): data em peso regular, sem caixa alta. */
-export function ActivityList({ items, onOpen, plain, borderless }: { items: Activity[]; onOpen: (id: string) => void; plain?: boolean; borderless?: boolean }) {
+export function ActivityList({ items, onOpen, plain }: { items: Activity[]; onOpen: (id: string) => void; plain?: boolean }) {
   const meta = plain ? 'text-sm font-normal text-muted-foreground max-md:col-start-2' : textSmBold;
   const me = useMe();
   const location = useLocation();
@@ -94,7 +94,7 @@ export function ActivityList({ items, onOpen, plain, borderless }: { items: Acti
     // Registro: sem concluir nem prioridade; mostra quem inseriu e quando.
     const isRecord = a.type === 'RECORD';
     return (
-      <li key={a.id} data-completion={completion?.phase} aria-busy={!!completion || undefined} style={completion ? { '--completion-row-height': `${completion.height}px` } as CSSProperties : undefined} className={cn('group/row grid min-h-[var(--size-table-row-h)] grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 border-b border-border px-2 py-3 focus-within:bg-list-hover hover:bg-list-hover md:grid-cols-[auto_minmax(0,1fr)_100px_11rem] md:gap-2 md:py-2 min-[1101px]:grid-cols-[auto_minmax(0,1fr)_130px_11rem]', completion && 'activity-completing', reopening && 'activity-reopening', completion?.phase === 'leaving' && 'activity-leaving', borderless && 'border-b-0', !completion && returningActivities.has(a.id) && 'activity-returning')}>
+      <li key={a.id} data-completion={completion?.phase} aria-busy={!!completion || undefined} style={completion ? { '--completion-row-height': `${completion.height}px` } as CSSProperties : undefined} className={cn('group/row grid min-h-[var(--size-table-row-h)] grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 border-b border-border px-[var(--size-list-inset)] py-3 focus-within:bg-list-hover hover:bg-list-hover md:grid-cols-[auto_minmax(0,1fr)_100px_11rem] md:gap-2 md:py-2 min-[1101px]:grid-cols-[auto_minmax(0,1fr)_130px_11rem]', completion && 'activity-completing', reopening && 'activity-reopening', completion?.phase === 'leaving' && 'activity-leaving', !completion && returningActivities.has(a.id) && 'activity-returning')}>
         <div className="flex items-center gap-1 max-md:self-start">
           {isRecord ? (
             <>
@@ -156,5 +156,6 @@ export function ActivityList({ items, onOpen, plain, borderless }: { items: Acti
     );
   };
 
-  return <ul className={cn('m-0 list-none border-border p-0', !borderless && 'border-t')}>{items.map(row)}</ul>;
+  // Quadro das listas (`.list-frame`), com as linhas no recuo da tabela.
+  return <ul className="list-frame m-0 list-none p-0">{items.map(row)}</ul>;
 }

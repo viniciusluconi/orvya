@@ -33,6 +33,7 @@ export function TableSurface({
   return (
     <div
       className="w-full min-w-0 overflow-x-auto [&>[data-slot=table-container]]:overflow-visible"
+      data-slot="table-surface"
       role="region"
       aria-label={caption}
       tabIndex={0}

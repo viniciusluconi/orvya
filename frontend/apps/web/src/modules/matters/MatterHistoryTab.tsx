@@ -317,16 +317,17 @@ export function MovementList({
     focusedRow.current?.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' });
   }, [focusedId]);
   return (
-    // Sem rolagem horizontal: as colunas se reorganizam pelo container, então o invólucro da tabela fica visível.
-    <div className="@container min-w-0 [&>[data-slot=table-container]]:overflow-visible">
+    // Sem rolagem horizontal: as colunas se reorganizam pelo container. Fora de cartões, a tabela fica num quadro com
+    // borda e raio, como as listas (`.movement-list` em styles/global.css), e o texto ganha o recuo da lista.
+    <div className="movement-list @container min-w-0 [&>[data-slot=table-container]]:overflow-visible">
       {canBulkDelete && <>{selection.bar}<div className="mb-3">{selection.pageCheckbox}</div></>}
       <Table>
         <TableCaption className="sr-only">{caption}</TableCaption>
         <TableHeader>
           <TableRow className="hover:bg-transparent">
             {canBulkDelete && <TableHead className="w-10"><span className="sr-only">Seleção</span></TableHead>}
-            <TableHead className="hidden w-28 pl-0 @md:table-cell">Data</TableHead>
-            <TableHead className="@max-md:pl-0">Movimento</TableHead>
+            <TableHead className={cn('hidden w-28 @md:table-cell', canBulkDelete ? 'pl-0' : 'pl-(--movement-inset)')}>Data</TableHead>
+            <TableHead className={cn(!canBulkDelete && '@max-md:pl-(--movement-inset)')}>Movimento</TableHead>
             <TableHead className="hidden w-48 @2xl:table-cell">Movimentado por</TableHead>
             {hasActions && (
               <TableHead className="w-0">
@@ -352,11 +353,11 @@ export function MovementList({
                 className="movement-row group/row hover:bg-list-hover focus-within:bg-list-hover"
               >
                 {canBulkDelete && <TableCell className="w-10 align-top"><Checkbox aria-label={`Selecionar andamento de ${dateTime(mv.occurredAt)}`} checked={selection.selected.includes(mv.id)} disabled={selection.busy || !mv.permissions?.canDelete} onCheckedChange={checked => selection.toggle(mv, checked === true)} /></TableCell>}
-                <TableCell className="hidden py-3 pl-0 align-top tabular-nums @md:table-cell">
+                <TableCell className={cn('hidden py-3 align-top tabular-nums @md:table-cell', canBulkDelete ? 'pl-0' : 'pl-(--movement-inset)')}>
                   <span className="block font-normal">{day}</span>
                   {hour && <span className="block text-muted-foreground">{hour}</span>}
                 </TableCell>
-                <TableCell className="py-3 align-top whitespace-normal [overflow-wrap:anywhere] @max-md:pl-0">
+                <TableCell className={cn('py-3 align-top whitespace-normal [overflow-wrap:anywhere]', !canBulkDelete && '@max-md:pl-(--movement-inset)')}>
                   <span className="mb-1 block text-xs font-normal text-muted-foreground tabular-nums @md:hidden">
                     {day}
                     {hour && ` · ${hour}`}

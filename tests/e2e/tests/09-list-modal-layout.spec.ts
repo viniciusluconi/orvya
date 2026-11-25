@@ -172,8 +172,11 @@ for (const width of [390, 1366]) {
     const completion = page.getByRole('button', { name: 'Concluir tarefa', exact: true });
     await expect(completion).toBeVisible();
     const row = completion.locator('xpath=ancestor::li[1]');
-    await expect(row).toHaveCSS('border-bottom-width', '1px');
+    // Quadro das listas: borda externa com raio, e a única linha sem a divisória de baixo.
+    await expect(row).toHaveCSS('border-bottom-width', '0px');
     await expect(row.locator('..')).toHaveCSS('border-top-width', '1px');
+    await expect(row.locator('..')).toHaveCSS('border-left-width', '1px');
+    await expect(row.locator('..')).not.toHaveCSS('border-radius', '0px');
     const responsible = row.getByRole('img', { name: 'Revisão da interface', exact: true });
     const actions = row.locator('.list-actions');
     await expect(responsible).toBeVisible();
@@ -265,6 +268,9 @@ for (const width of [390, 1366]) {
     await expect(first).toHaveCSS('border-right-width', '0px');
     await expect(first).toHaveCSS('border-bottom-width', '1px');
     await expect(first).toHaveCSS('border-radius', '0px');
+    await expect(last).toHaveCSS('border-bottom-width', '0px');
+    await expect(list).toHaveCSS('border-left-width', '1px');
+    await expect(list).not.toHaveCSS('border-radius', '0px');
     await expect(first).not.toContainText('<div>');
     await expect(last).toContainText('Conteúdo da publicação não informado.');
     expect((await last.boundingBox())!.height).toBeLessThan(180);

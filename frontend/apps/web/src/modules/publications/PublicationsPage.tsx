@@ -257,7 +257,7 @@ export default function PublicationsPage() {
                   </div>
                 </>
               )}
-              <ul aria-label="Publicações" className="m-0 min-w-0 list-none border-t border-border p-0">
+              <ul aria-label="Publicações" className="list-frame m-0 min-w-0 list-none p-0">
               {items.map((p) => (
                 <PublicationListItem
                   key={p.id}
@@ -356,7 +356,7 @@ function PublicationListItem({
   const long = content.length > 420;
   const disabled = readOnly || busy;
   return (
-    <li className="group/row flex min-w-0 items-start gap-3 border-b border-border px-[var(--size-list-inset)] py-3 hover:bg-list-hover">
+    <li className="group/row flex min-w-0 items-start gap-4 border-b border-border px-[var(--size-list-inset)] py-3 hover:bg-list-hover">
       {selection && (
         <Checkbox
           className="h-8 shrink-0"
