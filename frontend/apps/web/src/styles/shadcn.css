@@ -11,6 +11,8 @@
  * grandes, cabeçalhos e botões com fundo), com as itálicas. Servida pelo próprio app (CSP font-src 'self').
  */
 @import "./fonts/roboto.css";
+/* Satoshi só no Super Admin (seção do painel, mais abaixo). */
+@import "./fonts/satoshi.css";
 
 @import "../../../../packages/ui/icons.css" layer(components);
 @import "../../../../packages/ui/illustrations.css" layer(components);
@@ -317,7 +319,8 @@
   --filter-hover: var(--identity-gray-light);
   --list-row-hover: var(--identity-field);
   --list-row-selected: var(--identity-mist);
-  --action-hover: var(--identity-line-subtle);
+  /* Hover dos botões de ação (ícones): o mesmo cinza do hover dos botões secundários. */
+  --action-hover: color-mix(in oklch, var(--secondary), var(--ink-neutral) 6%);
   --muted-foreground: var(--identity-graphite);
   /* Bruma: superfícies, cartões e seleção (itens ativos). Hover e foco dos itens de menu usam o cinza de --muted. */
   --accent: var(--identity-mist);
@@ -371,6 +374,9 @@
   --sidebar-ring: var(--ring);
   /* Símbolo do parceiro de assinatura eletrônica, na cor da marca dele: só no botão e no cartão de conexão. */
   --odsign: var(--identity-odsign);
+  /* IA (análise, leitura e revisão de peça): degradê do roxo ao azul da marca nos chips, nos ícones e nos contornos. */
+  --ai-violet: var(--identity-ai-violet);
+  --ai-blue: var(--identity-primary);
   /* Atendimento (Super Admin): conversa no estilo do WhatsApp para computador, fundo liso e balões claros. */
   --chat-wallpaper: var(--identity-chat-wallpaper);
   --chat-outgoing: var(--identity-chat-outgoing);
@@ -492,6 +498,8 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-odsign: var(--odsign);
+  --color-ai-violet: var(--ai-violet);
+  --color-ai-blue: var(--ai-blue);
   --color-chat-wallpaper: var(--chat-wallpaper);
   --color-chat-outgoing: var(--chat-outgoing);
   --color-chat-incoming: var(--chat-incoming);
@@ -580,7 +588,7 @@
   --filter-hover: color-mix(in oklch, var(--muted), var(--foreground) 8%);
   --list-row-hover: var(--identity-navy-subtle);
   --list-row-selected: var(--primary-soft);
-  --action-hover: color-mix(in oklch, var(--muted), var(--foreground) 8%);
+  --action-hover: color-mix(in oklch, var(--secondary), var(--ink-neutral) 6%);
   --muted-foreground: var(--identity-on-navy-muted);
   --accent: var(--identity-navy-subtle);
   --accent-foreground: var(--identity-primary-foreground);
@@ -623,9 +631,34 @@
   --sidebar-ring: var(--ring);
   /* O símbolo em ultramar recebe branco para ganhar contraste sobre o Marinho. */
   --odsign: color-mix(in srgb, var(--identity-odsign) 55%, var(--identity-primary-foreground));
+  /* IA sobre Marinho: roxo claro e Céu, com contraste de texto sobre o fundo e os cartões. */
+  --ai-violet: var(--identity-ai-violet-dark);
+  --ai-blue: var(--identity-sky);
   --chat-wallpaper: color-mix(in srgb, var(--identity-navy) 82%, var(--identity-overlay));
   --chat-outgoing: color-mix(in srgb, var(--identity-success) 32%, var(--card));
   --chat-incoming: var(--card);
+}
+
+/*
+ * Contorno em degradê da IA (roxo para azul) com o interior transparente: a máscara deixa só 1 px da borda do
+ * pseudo-elemento, que segue o raio do elemento. É o contorno do `ActionChip` no tom `ai` (packages/ui, Chips.tsx).
+ */
+@layer components {
+  .ai-outline {
+    position: relative;
+  }
+  .ai-outline::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    padding: 1px;
+    border-radius: inherit;
+    background: linear-gradient(90deg, var(--ai-violet), var(--ai-blue));
+    -webkit-mask: linear-gradient(black 0 0) content-box, linear-gradient(black 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(black 0 0) content-box exclude, linear-gradient(black 0 0);
+    pointer-events: none;
+  }
 }
 
 /*
@@ -639,6 +672,11 @@
   --sa-sidebar-muted: var(--identity-neutral-400);
   --sa-sidebar-hover: var(--identity-navy-subtle);
   --sa-sidebar-active: var(--identity-sky);
+}
+/* Fonte do Super Admin: Satoshi no corpo, nos títulos e nos códigos; o app e o Portal do Cliente seguem na Roboto. */
+:root[data-shell='superadmin'] {
+  --identity-font-family: 'Satoshi', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --identity-font-family-heading: 'Satoshi', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
 }
 :root[data-shell='superadmin'] :is([data-slot='sidebar-container'], [data-sidebar='sidebar']) {
   --logo-seal: var(--identity-sky);

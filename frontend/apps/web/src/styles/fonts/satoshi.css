@@ -1,0 +1,8 @@
+/*
+ * Satoshi variável (Indian Type Foundry, licença ITF Free Font License 2.0 em Satoshi-FFL.txt, que permite hospedar no
+ * próprio servidor; arquivos oficiais do Fontshare, sem alteração nem recorte), servida pelo próprio app (CSP font-src
+ * 'self'). Só o Super Admin usa: o navegador baixa os arquivos apenas quando o shell do painel está montado
+ * (`data-shell="superadmin"` no <html>, styles/shadcn.css). O app e o Portal do Cliente seguem na Roboto.
+ */
+@font-face { font-family: 'Satoshi'; src: url('./satoshi-variable.woff2') format('woff2-variations'), url('./satoshi-variable.woff2') format('woff2'); font-weight: 300 900; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Satoshi'; src: url('./satoshi-variable-italic.woff2') format('woff2-variations'), url('./satoshi-variable-italic.woff2') format('woff2'); font-weight: 300 900; font-style: italic; font-display: swap; }
