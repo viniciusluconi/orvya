@@ -6,7 +6,8 @@ namespace App\Modules\AiAnalysis;
  * Instruções e formatos de resposta de cada tarefa. As instruções ficam no `system` (iguais em toda chamada, para o
  * cache) e os dados do item vão na mensagem do usuário. Publicação, processo, andamento e minuta respondem no formato
  * JSON abaixo (saída estruturada); documento, revisão de peça e jurisprudência respondem em texto com citações (do
- * documento ou das páginas oficiais encontradas), porque a API não junta as duas coisas.
+ * documento ou das páginas oficiais encontradas), porque a API não junta as duas coisas. Os modelos da OpenAI recebem
+ * as mesmas instruções e esquemas ({@see AiAnalysisOpenAi}).
  */
 final class AiPrompts
 {
@@ -30,6 +31,12 @@ final class AiPrompts
 
     /** Buscas na web por pesquisa de jurisprudência. */
     public const CASE_LAW_MAX_SEARCHES = 5;
+
+    /**
+     * Leitura e revisão de documento pelos modelos da OpenAI, que não têm as citações de documento da Anthropic: o
+     * trecho e a página vão no próprio texto.
+     */
+    public const QUOTES_WITHOUT_CITATIONS = 'Como apoio de cada afirmação ou apontamento, transcreva entre aspas o trecho curto do documento e, quando houver páginas, indique a página no fim, assim: (p. 3).';
 
     public const ACTS = ['SENTENCA', 'DECISAO', 'DESPACHO', 'ACORDAO', 'INTIMACAO', 'CITACAO', 'AUDIENCIA', 'PAUTA', 'EDITAL', 'OUTRO'];
 

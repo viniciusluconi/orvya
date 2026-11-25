@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Banner, Button, Card, DescriptionList, Field, Select, Skeleton, TextInput, useToast } from '@orvya/ui';
 import { ApiError, api, errorMessage } from '@/lib/api';
 import { ErrorCard, useSaPerms } from '../../ui';
-import type { AiAnalysisAdminView, AiAnalysisTask } from './types';
+import type { AiAnalysisAdminView, AiAnalysisTask, AiProvider } from './types';
 
 const KEY = ['sa', 'integrations', 'ai-offices'] as const;
 type Tasks = Record<AiAnalysisTask, { model: string; effort: string }>;
@@ -20,8 +20,17 @@ const num = (v: string) => {
   return v.trim() === '' || !Number.isFinite(n) ? null : n;
 };
 
+/** Liberação da chave `aiAnalysisOpenAi` em Funcionalidades, em palavras. */
+const OPENAI_FEATURE: Record<AiAnalysisAdminView['status']['openai']['feature'], string> = {
+  all: 'Liberados para todos os escritórios',
+  some: 'Liberados para alguns escritórios',
+  none: 'Não liberados (Funcionalidades › Modelos da OpenAI na análise com IA)',
+  missing: 'Chave da funcionalidade ausente (rode as migrações)',
+};
+
 /**
- * IA dos escritórios: modelo e esforço de cada tarefa, tetos diários de gasto (Orvya e cada escritório), limites dos
+ * IA dos escritórios: provedor, modelo e esforço de cada tarefa (os modelos da OpenAI só atendem os escritórios com a
+ * funcionalidade `aiAnalysisOpenAi` e a integração OpenAI pronta; fora disso, o Claude Opus 5.5), tetos diários de gasto (Orvya e cada escritório), limites dos
  * documentos e o uso dos últimos 30 dias. Liga e desliga pelo interruptor da página; a liberação por escritório fica em
  * Funcionalidades (chave `aiAnalysis`) e, no escritório, com um administrador.
  */
@@ -69,6 +78,7 @@ export function AiOfficesPanel() {
   if (!v || !tasks) return <Skeleton count={6} height={22} />;
   const ro = !perms.canWrite;
   const s = v.status;
+  const providerOf = (model: string): AiProvider => v.models.find((m) => m.id === model)?.provider ?? 'anthropic';
   const setTask = (task: AiAnalysisTask, patch: Partial<{ model: string; effort: string }>) =>
     setTasks((t) => {
       if (!t) return t;
@@ -78,12 +88,22 @@ export function AiOfficesPanel() {
       if (model && !model.efforts.includes(next.effort)) next.effort = model.efforts[0] ?? next.effort;
       return { ...t, [task]: next };
     });
+  // Trocar o provedor escolhe o modelo padrão dele; o esforço se ajusta ao modelo novo.
+  const setProvider = (task: AiAnalysisTask, provider: AiProvider) => {
+    const p = v.providers.find((x) => x.id === provider);
+    if (p && providerOf(tasks[task].model) !== provider) setTask(task, { model: p.defaultModel });
+  };
 
   return (
     <div className="space-y-6">
       {s.issues.length > 0 && (
         <Banner tone="warning" title="A análise ainda não atende os escritórios">
           {s.issues.join(' ')}
+        </Banner>
+      )}
+      {s.warnings.length > 0 && (
+        <Banner tone="info" title="Tarefas da OpenAI usando o Claude">
+          {s.warnings.join(' ')}
         </Banner>
       )}
       {s.paused && (
@@ -103,23 +123,28 @@ export function AiOfficesPanel() {
           items={[
             ['Situação', s.active ? 'Atendendo os escritórios liberados' : s.enabled ? (s.paused ? 'Pausada pelo teto do dia' : 'Ligada, aguardando a chave da Anthropic') : 'Desligada'],
             ['Gasto hoje', `${usd(s.spentToday) ?? 'US$ 0,00'} de ${usd(s.dailyBudgetUsd) ?? 'US$ 0,00'}`],
+            ['Modelos da OpenAI', `${OPENAI_FEATURE[s.openai.feature]}; integração ${s.openai.usable ? 'pronta' : 'desligada ou sem chave de API'}`],
             ['Liberação', 'Por escritório em Funcionalidades (Análise com IA); no escritório, um administrador liga em Configurações › Escritório.'],
           ]}
         />
       </Card>
-      <Card title="Modelo e esforço por tarefa">
+      <Card title="Provedor, modelo e esforço por tarefa">
         <div className="stack">
           {v.tasks.map((t) => {
             const current = tasks[t.key];
             const model = v.models.find((m) => m.id === current.model);
+            const provider = providerOf(current.model);
             return (
-              <div key={t.key} className="grid gap-3 border-b border-border pb-4 last:border-b-0 last:pb-0 md:grid-cols-[minmax(0,1fr)_minmax(0,16rem)_minmax(0,12rem)]">
+              <div key={t.key} className="grid gap-3 border-b border-border pb-4 last:border-b-0 last:pb-0 md:grid-cols-[minmax(0,1fr)_minmax(0,9rem)_minmax(0,16rem)_minmax(0,12rem)]">
                 <div>
                   <div className="text-sm font-normal">{t.label}</div>
                   <p className="m-0 text-sm text-muted-foreground">{t.description}</p>
                 </div>
+                <Field label="Provedor" htmlFor={`ai-provider-${t.key}`}>
+                  <Select id={`ai-provider-${t.key}`} disabled={ro} value={provider} options={v.providers.map((p) => ({ value: p.id, label: p.label }))} onChange={(e) => setProvider(t.key, e.target.value as AiProvider)} />
+                </Field>
                 <Field label="Modelo" htmlFor={`ai-model-${t.key}`} error={errors[`tasks.${t.key}.model`]}>
-                  <Select id={`ai-model-${t.key}`} disabled={ro} value={current.model} options={v.models.map((m) => ({ value: m.id, label: m.label }))} onChange={(e) => setTask(t.key, { model: e.target.value })} />
+                  <Select id={`ai-model-${t.key}`} disabled={ro} value={current.model} options={v.models.filter((m) => m.provider === provider).map((m) => ({ value: m.id, label: m.label }))} onChange={(e) => setTask(t.key, { model: e.target.value })} />
                 </Field>
                 <Field label="Esforço" htmlFor={`ai-effort-${t.key}`} error={errors[`tasks.${t.key}.effort`]}>
                   <Select id={`ai-effort-${t.key}`} disabled={ro} value={current.effort} options={v.efforts.filter((e) => !model || model.efforts.includes(e.id)).map((e) => ({ value: e.id, label: e.label }))} onChange={(e) => setTask(t.key, { effort: e.target.value })} />

@@ -68,6 +68,7 @@ final class Schemas
     /** Super Admin › Integrações › IA dos escritórios. */
     public static function settings(): Schema
     {
+        // Modelos da Anthropic e da OpenAI: o da OpenAI fica gravado e só atende os escritórios liberados.
         $models = array_keys(AiAnalysisSettings::models());
         $tasks = [];
         foreach (array_keys(AiAnalysisSettings::TASKS) as $task) {

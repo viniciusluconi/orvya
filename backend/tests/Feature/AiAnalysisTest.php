@@ -6,6 +6,7 @@ use App\Core\Jobs\HandlerJob;
 use App\Core\Jobs\JobsService;
 use App\Core\Services\SettingsService;
 use App\Core\Shared\Dates;
+use App\Core\Support\Crypto;
 use App\Models\AiAnalysis;
 use App\Models\AuditLog;
 use App\Models\Contact;
@@ -20,11 +21,16 @@ use App\Models\StakeholderRole;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Modules\AiAnalysis\AiAnalysisContext;
+use App\Modules\AiAnalysis\AiAnalysisOpenAi;
 use App\Modules\AiAnalysis\AiAnalysisRunner;
+use App\Modules\AiAnalysis\AiAnalysisResults;
 use App\Modules\AiAnalysis\AiAnalysisSettings;
+use App\Modules\AiAnalysis\AiPrompts;
 use App\Modules\AiAnalysis\CaseLawCitations;
 use App\Modules\Publications\PublicationRules;
 use App\Modules\Reviews\Ai\AnthropicService;
+use App\Modules\Reviews\Ai\OpenAiException;
+use App\Modules\Reviews\Ai\OpenAiService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Queue;
 use RuntimeException;
@@ -57,23 +63,25 @@ class AiAnalysisTest extends TestCase
     {
         foreach ([$this->a, $this->b] as $t) {
             $this->allow($t['tenant']->id, null);
+            $this->allow($t['tenant']->id, null, AiAnalysisSettings::OPENAI_FEATURE);
         }
         app(SettingsService::class)->remove(AiAnalysisSettings::SETTING);
+        app(SettingsService::class)->remove(OpenAiService::SETTING);
         ScriptedRunner::reset();
         parent::tearDown();
     }
 
-    /** Exceção do escritório na chave `aiAnalysis` (a chave global nasce desligada pela migração). */
-    private function allow(string $tenantId, ?bool $enabled): void
+    /** Exceção do escritório na chave `aiAnalysis` ou em outra (as chaves globais nascem desligadas pela migração). */
+    private function allow(string $tenantId, ?bool $enabled, string $key = 'aiAnalysis'): void
     {
-        $flag = FeatureFlag::admin()->find('aiAnalysis');
+        $flag = FeatureFlag::admin()->find($key);
         $overrides = is_array($flag?->tenantOverrides) ? $flag->tenantOverrides : [];
         if ($enabled === null) {
             unset($overrides[$tenantId]);
         } else {
             $overrides[$tenantId] = $enabled;
         }
-        FeatureFlag::admin()->updateOrInsert(['key' => 'aiAnalysis'], ['enabledGlobal' => (bool) ($flag?->enabledGlobal ?? false), 'tenantOverrides' => json_encode($overrides ?: new \stdClass), 'updatedAt' => Carbon::now()]);
+        FeatureFlag::admin()->updateOrInsert(['key' => $key], ['enabledGlobal' => (bool) ($flag?->enabledGlobal ?? false), 'tenantOverrides' => json_encode($overrides ?: new \stdClass), 'updatedAt' => Carbon::now()]);
     }
 
     /** Análise ligada no Orvya, liberada e ligada no escritório. */
@@ -158,7 +166,7 @@ class AiAnalysisTest extends TestCase
         $this->assertTrue($me->json('features.aiAnalysisSetup'));
         $this->assertFalse($me->json('features.aiAnalysis'));
         $this->a['client']->post('/ai-analyses', ['kind' => 'PUBLICATION', 'id' => $p->id])->assertStatus(403)->assertJsonPath('error.code', 'AI_ANALYSIS_OFF');
-        $this->assertSame(['offered' => true, 'enabled' => false, 'canManage' => true], $this->a['client']->get('/office/ai-analysis')->json());
+        $this->assertSame(['offered' => true, 'enabled' => false, 'canManage' => true, 'providers' => ['Anthropic']], $this->a['client']->get('/office/ai-analysis')->json());
 
         $member = $this->addMember($this->a['tenant']->id, 'AUTONOMOUS_LAWYER');
         $member['client']->put('/office/ai-analysis', ['enabled' => true])->assertStatus(403);
@@ -417,6 +425,9 @@ class AiAnalysisTest extends TestCase
         $this->assertSame(['model' => 'claude-haiku-5-5', 'effort' => 'low'], $saved['tasks']['PUBLICATION']);
         $this->assertSame([5.0, 50], [(float) $saved['dailyBudgetUsd'], $saved['maxDocumentPages']]);
         $ops['client']->put('/superadmin/ai-analysis', ['tasks' => ['PUBLICATION' => ['model' => 'gpt-qualquer']]])->assertStatus(422);
+        $this->assertSame(['anthropic', 'openai'], array_column($view['providers'], 'id'));
+        $this->assertSame('openai', collect($view['models'])->firstWhere('id', 'gpt-6.2-sol')['provider']);
+        $this->assertSame([], $view['status']['warnings']);
         $ops['client']->put('/superadmin/integrations/ai-offices/enabled', ['enabled' => true])->assertOk()->assertJsonPath('settings.enabled', true);
         $this->assertTrue(AuditLog::admin()->where('action', 'aiAnalysis.settings.update')->exists());
 
@@ -426,6 +437,145 @@ class AiAnalysisTest extends TestCase
 
         $this->createSuperAdmin('SUPER_ADMIN', ['CLIENTS'])['client']->get('/superadmin/ai-analysis')->assertStatus(403);
         $this->a['client']->get('/superadmin/ai-analysis')->assertStatus(404);
+    }
+
+    /** Integração OpenAI ligada e com chave de API (sem rede: as chamadas são roteirizadas). */
+    private function openAiReady(): void
+    {
+        app(SettingsService::class)->set(OpenAiService::SETTING, ['enabled' => true, 'apiKeyEnc' => Crypto::encrypt('sk-proj-teste-'.self::uid().'-0123456789'), 'apiKeyLast4' => '6789']);
+    }
+
+    /** Resposta da Responses API com um texto (e anotações) e o uso, no formato da OpenAI. @param  list<array<string, mixed>>  $extra */
+    private static function openAiResponse(string $text, array $annotations = [], array $extra = []): array
+    {
+        return AiAnalysisOpenAi::result(['status' => 'completed', 'output' => [
+            ...$extra,
+            ['type' => 'message', 'role' => 'assistant', 'content' => [['type' => 'output_text', 'text' => $text, 'annotations' => $annotations]]],
+        ], 'usage' => ['input_tokens' => 4000, 'input_tokens_details' => ['cached_tokens' => 1000], 'output_tokens' => 800]]);
+    }
+
+    public function test_tarefa_com_modelo_da_openai_so_atende_o_escritorio_liberado(): void
+    {
+        $ops = $this->createSuperAdmin('SUPER_ADMIN', ['OPERATIONS']);
+        $ops['client']->put('/superadmin/ai-analysis', ['tasks' => ['PUBLICATION' => ['model' => 'gpt-6.1-terra', 'effort' => 'low']]])->assertOk()
+            ->assertJsonPath('settings.tasks.PUBLICATION', ['model' => 'gpt-6.1-terra', 'effort' => 'low']);
+        $status = $ops['client']->get('/superadmin/ai-analysis')->json('status');
+        $this->assertSame(['PUBLICATION'], $status['openai']['tasks']);
+        $this->assertSame('none', $status['openai']['feature']);
+        $this->assertNotSame([], $status['warnings'], 'avisa que a tarefa usa o Claude até liberar');
+        $this->assertTrue($status['ready'], 'a OpenAI não liberada não impede a análise');
+
+        // Sem a funcionalidade nem a integração: o pedido segue pelo Claude Opus 5.5, sem erro e sem dados à OpenAI.
+        $this->ready($this->a, ['tasks' => ['PUBLICATION' => ['model' => 'gpt-6.1-terra', 'effort' => 'low']]]);
+        $p = $this->publication($this->a);
+        [$queued] = $this->request($this->a, 'PUBLICATION', $p->id);
+        $this->assertSame('claude-opus-5-5', AiAnalysis::admin()->find($queued['id'])->model);
+        $this->assertSame(['Anthropic'], $this->a['client']->get('/office/ai-analysis')->json('providers'));
+
+        // Liberada para o escritório, mas a integração está sem chave: continua pelo Claude.
+        $this->allow($this->a['tenant']->id, true, AiAnalysisSettings::OPENAI_FEATURE);
+        $pB = $this->publication($this->a, ['content' => '<p>Intime-se a parte autora para emendar a inicial em 15 dias.</p>']);
+        [$again] = $this->request($this->a, 'PUBLICATION', $pB->id);
+        $this->assertSame('claude-opus-5-5', AiAnalysis::admin()->find($again['id'])->model);
+
+        // Liberada e com a integração pronta: a tarefa vai pela Responses API, no mesmo contrato da Anthropic.
+        $this->openAiReady();
+        $this->assertSame(['Anthropic', 'OpenAI'], $this->a['client']->get('/office/ai-analysis')->json('providers'));
+        $this->assertSame(['Anthropic'], app(AiAnalysisSettings::class)->providersFor($this->b['tenant']->id), 'o outro escritório não foi liberado');
+        $p2 = $this->publication($this->a, ['content' => '<p>Intime-se a parte autora para, no prazo de 15 dias, apresentar réplica.</p>']);
+        [$queued, $job] = $this->request($this->a, 'PUBLICATION', $p2->id);
+        $this->assertSame(['gpt-6.1-terra', 'GPT-6.1 Terra'], [$queued['model'], $queued['modelLabel']]);
+        $answer = self::publicationAnswer();
+        ScriptedRunner::$script = [self::openAiResponse($answer['text'])];
+        $this->execute($job);
+        $row = AiAnalysis::admin()->find($queued['id']);
+        $this->assertSame('DONE', $row->status, (string) $row->errorMessage);
+        $this->assertSame('ALTA', $row->result['confidence']);
+        $this->assertSame([3000, 800, 1000, 0], [$row->inputTokens, $row->outputTokens, $row->cacheReadTokens, $row->cacheWriteTokens]);
+        // GPT-6.1 Terra: US$ 1 por milhão de entrada, US$ 0,05 no cache e US$ 5 na saída.
+        $this->assertEqualsWithDelta(0.00705, (float) $row->costUsd, 0.000001);
+        $params = ScriptedRunner::$params[0];
+        $this->assertSame('gpt-6.1-terra', $params['model']);
+        $this->assertSame(AiPrompts::system('PUBLICATION'), $params['instructions']);
+        $this->assertSame(['effort' => 'low'], $params['reasoning']);
+        $this->assertFalse($params['store']);
+        $this->assertSame(['json_schema', true], [$params['text']['format']['type'], $params['text']['format']['strict']]);
+        $this->assertSame('input_text', $params['input'][0]['content'][0]['type']);
+        $this->assertStringContainsString('réplica', $params['input'][0]['content'][0]['text']);
+        $this->assertArrayNotHasKey('messages', $params);
+
+        // A falha da OpenAI volta para a fila, e a nova tentativa vai pelo Claude: o escritório recebe a análise.
+        $p3 = $this->publication($this->a, ['content' => '<p>Intime-se a parte ré para contrarrazões em 15 dias.</p>']);
+        [$queued, $job] = $this->request($this->a, 'PUBLICATION', $p3->id);
+        ScriptedRunner::$script = [new OpenAiException('Rate limit', 429), $answer];
+        try {
+            $this->execute($job, 0);
+            $this->fail('A primeira falha deveria voltar para a fila.');
+        } catch (Throwable $e) {
+            $this->assertStringContainsString('Rate limit', $e->getMessage());
+        }
+        $this->execute($job, 1);
+        $row = AiAnalysis::admin()->find($queued['id']);
+        $this->assertSame(['DONE', 'claude-opus-5-5', 'low'], [$row->status, $row->model, $row->effort], (string) $row->errorMessage);
+        $this->assertSame('claude-opus-5-5', ScriptedRunner::$params[2]['model']);
+        $this->assertArrayHasKey('messages', ScriptedRunner::$params[2]);
+
+        // Desligada a integração depois do pedido: a análise roda pelo Claude.
+        $p4 = $this->publication($this->a, ['content' => '<p>Intime-se para manifestação em 5 dias.</p>']);
+        [$queued, $job] = $this->request($this->a, 'PUBLICATION', $p4->id);
+        $this->assertSame('gpt-6.1-terra', AiAnalysis::admin()->find($queued['id'])->model);
+        app(SettingsService::class)->set(OpenAiService::SETTING, ['enabled' => false] + app(SettingsService::class)->get(OpenAiService::SETTING));
+        ScriptedRunner::$script = [$answer];
+        $this->execute($job);
+        $this->assertSame(['DONE', 'claude-opus-5-5'], [AiAnalysis::admin()->find($queued['id'])->status, AiAnalysis::admin()->find($queued['id'])->model]);
+    }
+
+    public function test_openai_documento_jurisprudencia_e_citacoes_de_url(): void
+    {
+        // PDF como arquivo (com o título antes) e documento em texto entre marcas.
+        $content = AiAnalysisOpenAi::content([
+            ['type' => 'document', 'source' => ['type' => 'base64', 'mediaType' => 'application/pdf', 'data' => 'JVBERi0='], 'title' => 'Petição "inicial".pdf', 'citations' => ['enabled' => true]],
+            ['type' => 'document', 'source' => ['type' => 'text', 'mediaType' => 'text/plain', 'data' => 'CONTRATO'], 'title' => 'Contrato'],
+            ['type' => 'text', 'text' => 'Leia o documento.'],
+        ]);
+        $this->assertSame(['input_text', 'input_file', 'input_text', 'input_text'], array_column($content, 'type'));
+        $this->assertSame(['Petição inicial.pdf', 'data:application/pdf;base64,JVBERi0='], [$content[1]['filename'], $content[1]['file_data']]);
+        $this->assertSame("<documento titulo=\"Contrato\">\nCONTRATO\n</documento>", $content[2]['text']);
+
+        // Leitura de documento: sem citações de documento na OpenAI, as instruções pedem o trecho e a página no texto.
+        $doc = new AiAnalysis(['kind' => 'DOCUMENT', 'model' => 'gpt-6.2-sol', 'effort' => 'medium']);
+        $params = AiAnalysisOpenAi::params($doc, ['content' => [['type' => 'text', 'text' => 'x']], 'meta' => []]);
+        $this->assertStringContainsString(AiPrompts::QUOTES_WITHOUT_CITATIONS, $params['instructions']);
+        $this->assertArrayNotHasKey('text', $params, 'a leitura responde em texto, sem saída estruturada');
+
+        // Jurisprudência: busca na web só nos domínios oficiais, com o teto de buscas.
+        $case = new AiAnalysis(['kind' => 'CASE_LAW', 'model' => 'gpt-6.2-sol', 'effort' => 'medium']);
+        $params = AiAnalysisOpenAi::params($case, ['content' => [['type' => 'text', 'text' => 'x']], 'meta' => []]);
+        $this->assertSame([['type' => 'web_search', 'filters' => ['allowed_domains' => ['jus.br', 'planalto.gov.br']]]], $params['tools']);
+        $this->assertSame(AiPrompts::CASE_LAW_MAX_SEARCHES, $params['max_tool_calls']);
+
+        // A marca da citação sai do texto e a fonte fica na frase anterior; as buscas entram no uso.
+        $text = "## Resposta\nO STJ fixou que a suspensão começa automaticamente. ([stj.jus.br](https://scon.stj.jus.br/1))\n## Julgados encontrados\n- REsp 1.340.553/RS.";
+        $mark = '([stj.jus.br](https://scon.stj.jus.br/1))';
+        $start = mb_strpos($text, $mark);
+        $res = self::openAiResponse($text, [['type' => 'url_citation', 'start_index' => $start, 'end_index' => $start + mb_strlen($mark), 'url' => 'https://scon.stj.jus.br/1', 'title' => 'REsp 1.340.553/RS']], [
+            ['type' => 'web_search_call', 'status' => 'completed', 'action' => ['type' => 'search', 'query' => 'prescrição intercorrente']],
+            ['type' => 'web_search_call', 'status' => 'completed', 'action' => ['type' => 'search', 'query' => 'tema 566']],
+        ]);
+        $this->assertSame(2, $res['usage']['webSearch']);
+        $this->assertSame('end_turn', $res['stop']);
+        $this->assertSame("## Resposta\n", $res['blocks'][0]['text']);
+        $this->assertSame('O STJ fixou que a suspensão começa automaticamente.', $res['blocks'][1]['text']);
+        $this->assertSame(['type' => 'url_citation', 'citedText' => 'O STJ fixou que a suspensão começa automaticamente.', 'url' => 'https://scon.stj.jus.br/1', 'title' => 'REsp 1.340.553/RS'], $res['blocks'][1]['citations'][0]);
+        $this->assertStringNotContainsString('](https://', implode('', array_column($res['blocks'], 'text')));
+        $result = app(AiAnalysisResults::class)->parse($case, $res, ['notes' => []]);
+        $this->assertSame(['Resposta', 'Julgados encontrados'], array_column($result['sections'], 'title'));
+        $this->assertSame([['url' => 'https://scon.stj.jus.br/1', 'title' => 'REsp 1.340.553/RS']], $result['sources']);
+        $this->assertSame(2, $result['searches']);
+
+        // Resposta cortada e recusa viram os mesmos motivos da Anthropic.
+        $this->assertSame('max_tokens', AiAnalysisOpenAi::result(['status' => 'incomplete', 'incomplete_details' => ['reason' => 'max_output_tokens'], 'output' => []])['stop']);
+        $this->assertSame('refusal', AiAnalysisOpenAi::result(['status' => 'completed', 'output' => [['type' => 'message', 'content' => [['type' => 'refusal', 'refusal' => 'não']]]]])['stop']);
     }
 
     /** Processo com o cliente como parte (polo ativo) e uma parte contrária, direto no banco. */

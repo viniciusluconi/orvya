@@ -8,8 +8,13 @@ use App\Core\Http\Attributes\RequirePlatformAreas;
 use App\Core\Http\Controller;
 use App\Core\Services\AuditService;
 use App\Modules\Reviews\Ai\AnthropicService;
+use App\Modules\Reviews\Ai\OpenAiService;
 
-/** Super Admin › Integrações › IA dos escritórios: ligar, modelos e esforços por tarefa, tetos, limites e uso. */
+/**
+ * Super Admin › Integrações › IA dos escritórios: ligar, provedor, modelo e esforço por tarefa, tetos, limites e uso. Os
+ * modelos da OpenAI aparecem sempre na lista; só atendem os escritórios com a funcionalidade `aiAnalysisOpenAi` e a
+ * integração OpenAI pronta (a situação diz o que falta).
+ */
 #[RequirePlatformAreas('OPERATIONS')]
 class AiAnalysisAdminController extends Controller
 {
@@ -50,7 +55,8 @@ class AiAnalysisAdminController extends Controller
             'status' => $this->settings->status(),
             'stats' => $this->usage->stats(),
             'tasks' => array_map(static fn (string $key, array $t) => ['key' => $key, 'label' => $t['label'], 'description' => $t['description'], 'defaultEffort' => $t['effort']], array_keys(AiAnalysisSettings::TASKS), AiAnalysisSettings::TASKS),
-            'models' => array_map(static fn (string $id, array $m) => ['id' => $id, 'label' => $m['label'], 'efforts' => $m['efforts']], array_keys($models), $models),
+            'providers' => array_map(static fn (string $id, string $label) => ['id' => $id, 'label' => $label, 'defaultModel' => $id === 'openai' ? OpenAiService::DEFAULT_MODEL : AiAnalysisSettings::DEFAULT_MODEL], array_keys(AiAnalysisSettings::PROVIDERS), AiAnalysisSettings::PROVIDERS),
+            'models' => array_map(static fn (string $id, array $m) => ['id' => $id, 'label' => $m['label'], 'efforts' => $m['efforts'], 'provider' => $m['provider']], array_keys($models), $models),
             'efforts' => array_map(static fn (string $id, string $label) => ['id' => $id, 'label' => $label], array_keys(AiAnalysisSettings::EFFORTS), AiAnalysisSettings::EFFORTS),
             'defaultModel' => AiAnalysisSettings::DEFAULT_MODEL,
             'limits' => ['maxPages' => AiAnalysisSettings::MAX_PAGES, 'maxMb' => AiAnalysisSettings::MAX_MB],

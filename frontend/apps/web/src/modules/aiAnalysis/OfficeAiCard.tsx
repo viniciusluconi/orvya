@@ -9,7 +9,16 @@ interface OfficeAiSettings {
   offered: boolean;
   enabled: boolean;
   canManage: boolean;
+  /** Provedores de IA que recebem os dados do escritório (Anthropic e, quando liberada, OpenAI). */
+  providers?: string[];
 }
+
+/** "o provedor de IA contratado pelo Orvya (Anthropic)" ou, com mais de um, "os provedores … (Anthropic e OpenAI)". */
+const providerText = (providers: string[] | undefined) => {
+  const list = providers && providers.length > 0 ? providers : ['Anthropic'];
+  if (list.length === 1) return `o provedor de IA contratado pelo Orvya (${list[0]})`;
+  return `os provedores de IA contratados pelo Orvya (${list.slice(0, -1).join(', ')} e ${list[list.length - 1]})`;
+};
 
 /**
  * Configurações › Escritório › Análise com IA: o administrador liga ou desliga para o escritório. Só aparece quando o
@@ -38,8 +47,7 @@ function OfficeAiCardBody() {
     if (enabled) {
       const ok = await confirm({
         title: 'Ligar a análise com IA?',
-        message:
-          'A equipe passa a poder pedir à IA o resumo de publicações, de processos e de documentos e a explicação de andamentos para o cliente. Cada análise só roda quando alguém pede, os dados vão para o provedor de IA contratado pelo Orvya (Anthropic) e o resultado é sugestão: nada é criado ou enviado ao cliente sem revisão. Pela recomendação da OAB, informe os clientes sobre o uso de IA no escritório.',
+        message: `A equipe passa a poder pedir à IA o resumo de publicações, de processos e de documentos e a explicação de andamentos para o cliente. Cada análise só roda quando alguém pede, os dados vão para ${providerText(q.data?.providers)} e o resultado é sugestão: nada é criado ou enviado ao cliente sem revisão. Pela recomendação da OAB, informe os clientes sobre o uso de IA no escritório.`,
         confirmLabel: 'Ligar',
       });
       if (!ok) return;

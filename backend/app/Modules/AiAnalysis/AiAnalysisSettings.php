@@ -2,8 +2,12 @@
 
 namespace App\Modules\AiAnalysis;
 
+use App\Core\Services\FeatureAccess;
 use App\Core\Services\SettingsService;
+use App\Core\Support\Js;
+use App\Models\FeatureFlag;
 use App\Modules\Reviews\Ai\AnthropicService;
+use App\Modules\Reviews\Ai\OpenAiService;
 use RuntimeException;
 
 /**
@@ -12,9 +16,13 @@ use RuntimeException;
  *
  * - Desligada por padrão. Além desta chave, o escritório precisa da funcionalidade `aiAnalysis` (Super Admin ›
  *   Funcionalidades, desligada pela migração) e de um administrador que ligue a análise em Configurações › Escritório.
- * - Só pela chave de API da Anthropic (Integrações › Anthropic): a assinatura Claude (Claude Code) é do operador e não
- *   atende pedidos dos escritórios.
- * - Modelo e esforço por tarefa; sem escolha, o Claude Opus 5.5.
+ * - Só pelas chaves de API (Integrações › Anthropic e Integrações › OpenAI): as assinaturas Claude (Claude Code) e
+ *   ChatGPT (Codex CLI) são do operador e não atendem pedidos dos escritórios.
+ * - Provedor, modelo e esforço por tarefa; sem escolha, o Claude Opus 5.5. A Anthropic é a base: a chave dela é
+ *   obrigatória e é ela que atende quando a OpenAI não pode.
+ * - Modelos da OpenAI (opcional): só nos escritórios com a funcionalidade `aiAnalysisOpenAi` (Super Admin ›
+ *   Funcionalidades, desligada pela migração) e com a integração OpenAI ligada e com chave de API. Fora disso, a tarefa
+ *   escolhida com a OpenAI usa o Claude Opus 5.5 ({@see taskFor()}), e o pedido do escritório segue normalmente.
  * - Teto diário de gasto em dólar para a plataforma e para cada escritório (fuso de Brasília): passou dele, os pedidos
  *   novos são recusados até o dia seguinte.
  * - Limite de páginas e de tamanho dos documentos lidos.
@@ -38,6 +46,11 @@ final class AiAnalysisSettings
 
     public const DEFAULT_MODEL = AnthropicService::DEFAULT_MODEL;
 
+    public const PROVIDERS = ['anthropic' => 'Anthropic', 'openai' => 'OpenAI'];
+
+    /** Funcionalidade que libera os modelos da OpenAI por escritório (nasce desligada). */
+    public const OPENAI_FEATURE = 'aiAnalysisOpenAi';
+
     public const DEFAULT_BUDGET_USD = 20.0;
 
     public const DEFAULT_OFFICE_BUDGET_USD = 2.0;
@@ -51,16 +64,43 @@ final class AiAnalysisSettings
 
     public const MAX_MB = 30;
 
-    public function __construct(private SettingsService $settings, private AnthropicService $ai, private AiAnalysisUsage $usage) {}
+    public function __construct(private SettingsService $settings, private AnthropicService $ai, private AiAnalysisUsage $usage, private OpenAiService $openai) {}
 
     /**
-     * Modelos da Anthropic para as tarefas (só pela API), com os esforços que a análise usa.
+     * Modelos para as tarefas (só pelas chaves de API), da Anthropic e da OpenAI, com os esforços que a análise usa.
      *
-     * @return array<string, array{label: string, efforts: list<string>}>
+     * @param  'anthropic'|'openai'|null  $provider  só os de um provedor
+     * @return array<string, array{label: string, efforts: list<string>, provider: string}>
      */
-    public static function models(): array
+    public static function models(?string $provider = null): array
     {
-        return array_map(static fn (array $m) => ['label' => $m['label'], 'efforts' => array_values(array_intersect(array_keys(self::EFFORTS), $m['efforts']))], AnthropicService::MODELS);
+        $efforts = static fn (array $m) => array_values(array_intersect(array_keys(self::EFFORTS), $m['efforts']));
+        $out = [];
+        if ($provider !== 'openai') {
+            foreach (AnthropicService::MODELS as $id => $m) {
+                $out[$id] = ['label' => $m['label'], 'efforts' => $efforts($m), 'provider' => 'anthropic'];
+            }
+        }
+        if ($provider !== 'anthropic') {
+            foreach (OpenAiService::models('api') as $id => $m) {
+                $out[$id] = ['label' => $m['label'], 'efforts' => $efforts($m), 'provider' => 'openai'];
+            }
+        }
+
+        return $out;
+    }
+
+    /** @return 'anthropic'|'openai'|null */
+    public static function providerOf(string $model): ?string
+    {
+        return OpenAiService::isModel($model, 'api') ? 'openai' : (isset(AnthropicService::MODELS[$model]) ? 'anthropic' : null);
+    }
+
+    public static function modelLabel(string $model): string
+    {
+        return self::providerOf($model) === 'openai'
+            ? OpenAiService::modelLabel($model)
+            : trim((string) preg_replace('/\s*\(.*\)$/', '', AnthropicService::MODELS[$model]['label'] ?? $model));
     }
 
     /**
@@ -118,10 +158,107 @@ final class AiAnalysisSettings
         return ['before' => $before, 'after' => $this->get()];
     }
 
-    /** @return array{model: string, effort: string} */
+    /** @return array{model: string, effort: string} a escolha gravada para a tarefa */
     public function task(string $task): array
     {
         return $this->get()['tasks'][$task] ?? ['model' => self::DEFAULT_MODEL, 'effort' => 'low'];
+    }
+
+    /** @return array{model: string, effort: string} o Claude Opus 5.5 com o esforço padrão da tarefa */
+    public static function fallback(string $task): array
+    {
+        return ['model' => self::DEFAULT_MODEL, 'effort' => self::TASKS[$task]['effort'] ?? 'low'];
+    }
+
+    /**
+     * Modelo e esforço que a tarefa usa neste escritório: a escolha gravada, ou o Claude Opus 5.5 quando ela é da OpenAI
+     * e a OpenAI não pode atender o escritório (sem a funcionalidade, integração desligada ou sem chave).
+     *
+     * @return array{model: string, effort: string}
+     */
+    public function taskFor(string $task, ?string $tenantId): array
+    {
+        $t = $this->task($task);
+
+        return self::providerOf($t['model']) === 'openai' && ! $this->openAiFor($tenantId) ? self::fallback($task) : $t;
+    }
+
+    /** A funcionalidade `aiAnalysisOpenAi` vale para o escritório. Sem a chave cadastrada (migração não rodou), não vale. */
+    public static function openAiFeature(?string $tenantId): bool
+    {
+        $flag = FeatureFlag::admin()->find(self::OPENAI_FEATURE);
+
+        return $flag !== null && FeatureAccess::resolve(self::OPENAI_FEATURE, $flag, $tenantId, []);
+    }
+
+    /** Integração OpenAI ligada e com chave de API (a assinatura do ChatGPT não conta). */
+    public function openAiUsable(): bool
+    {
+        return $this->openai->apiUsable();
+    }
+
+    /** Os modelos da OpenAI podem atender este escritório. */
+    public function openAiFor(?string $tenantId): bool
+    {
+        return $tenantId !== null && self::openAiFeature($tenantId) && $this->openAiUsable();
+    }
+
+    /**
+     * Provedores que podem receber os dados deste escritório (para o aviso ao ligar a análise): a Anthropic sempre e a
+     * OpenAI quando alguma tarefa a usa no escritório.
+     *
+     * @return list<string>
+     */
+    public function providersFor(?string $tenantId): array
+    {
+        $out = ['anthropic' => self::PROVIDERS['anthropic']];
+        foreach (array_keys(self::TASKS) as $task) {
+            if (self::providerOf($this->taskFor($task, $tenantId)['model']) === 'openai') {
+                $out['openai'] = self::PROVIDERS['openai'];
+            }
+        }
+
+        return array_values($out);
+    }
+
+    /** @return list<string> tarefas gravadas com um modelo da OpenAI */
+    private function openAiTasks(): array
+    {
+        return array_keys(array_filter($this->get()['tasks'], static fn (array $t) => self::providerOf($t['model']) === 'openai'));
+    }
+
+    /**
+     * Avisos que não impedem a análise: tarefas escolhidas com a OpenAI que hoje usam o Claude Opus 5.5.
+     *
+     * @return list<string>
+     */
+    public function warnings(): array
+    {
+        $tasks = $this->openAiTasks();
+        if ($tasks === []) {
+            return [];
+        }
+        $labels = implode(', ', array_map(static fn (string $t) => self::TASKS[$t]['label'], $tasks));
+        $fallback = self::modelLabel(self::DEFAULT_MODEL);
+        $out = [];
+        try {
+            $key = $this->openai->apiKey();
+        } catch (RuntimeException $e) {
+            $key = null;
+            $out[] = $e->getMessage();
+        }
+        if (! $key && $out === []) {
+            $out[] = "Cadastre a chave de API em Integrações › OpenAI (aba Chave de API): enquanto isso, $labels usam o $fallback.";
+        } elseif ($key && ! $this->openai->enabled()) {
+            $out[] = "Ligue a integração com a OpenAI em Integrações › OpenAI: enquanto isso, $labels usam o $fallback.";
+        }
+        $flag = FeatureFlag::admin()->find(self::OPENAI_FEATURE);
+        $overrides = is_array($flag?->tenantOverrides) ? array_filter($flag->tenantOverrides, Js::truthy(...)) : [];
+        if (! $flag?->enabledGlobal && $overrides === []) {
+            $out[] = "Libere os modelos da OpenAI em Funcionalidades (Modelos da OpenAI na análise com IA), para todos ou por escritório: até lá, $labels usam o $fallback.";
+        }
+
+        return $out;
     }
 
     /** @return list<string> o que falta para a análise poder atender (vazio: pronta) */
@@ -158,6 +295,25 @@ final class AiAnalysisSettings
         return $this->usage->officeSpentToday($tenantId) >= $this->get()['officeDailyBudgetUsd'];
     }
 
+    /**
+     * Liberação da funcionalidade `aiAnalysisOpenAi`: para todos, para alguns escritórios, para nenhum ou sem a chave.
+     *
+     * @return 'all'|'some'|'none'|'missing'
+     */
+    public static function openAiFeatureState(): string
+    {
+        $flag = FeatureFlag::admin()->find(self::OPENAI_FEATURE);
+        if ($flag === null) {
+            return 'missing';
+        }
+        if ($flag->enabledGlobal) {
+            return 'all';
+        }
+        $overrides = is_array($flag->tenantOverrides) ? $flag->tenantOverrides : [];
+
+        return array_filter($overrides, Js::truthy(...)) !== [] ? 'some' : 'none';
+    }
+
     /** @return array<string, mixed> situação para a tela (sem nenhuma credencial) */
     public function status(): array
     {
@@ -174,6 +330,8 @@ final class AiAnalysisSettings
             'active' => $s['enabled'] && $issues === [] && ! $paused,
             'dailyBudgetUsd' => $s['dailyBudgetUsd'],
             'spentToday' => round($spent, 4),
+            'warnings' => $this->warnings(),
+            'openai' => ['usable' => $this->openAiUsable(), 'feature' => self::openAiFeatureState(), 'tasks' => $this->openAiTasks()],
         ];
     }
 }

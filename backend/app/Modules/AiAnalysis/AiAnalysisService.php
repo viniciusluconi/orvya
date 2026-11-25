@@ -25,7 +25,6 @@ use App\Modules\AiAnalysis\Credits\AiCreditsService;
 use App\Modules\AiAnalysis\Credits\AiCreditsSettings;
 use App\Modules\Documents\DocumentsService;
 use App\Modules\Matters\MattersService;
-use App\Modules\Reviews\Ai\AnthropicService;
 use Illuminate\Support\Carbon;
 use Throwable;
 
@@ -42,6 +41,8 @@ use Throwable;
  *   documento do processo quando a pessoa salva, e a explicação ao cliente só vai para o portal quando quem pode editar
  *   o processo revisa e publica.
  * - Segredo de justiça no processo e cliente que pediu para não usar IA bloqueiam a análise (fase 4).
+ * - Provedor e modelo por tarefa (Super Admin): a OpenAI só atende o escritório com a funcionalidade
+ *   `aiAnalysisOpenAi` e a integração pronta; senão, a tarefa usa o Claude Opus 5.5, sem erro para o escritório.
  * - Com a funcionalidade `aiCredits`, o pedido novo debita os créditos da tarefa junto com a gravação da análise; sem
  *   saldo, nada é gravado nem enfileirado (docs/modulos/creditos-ia.md).
  */
@@ -65,7 +66,6 @@ class AiAnalysisService
         private RateLimitService $rate,
         private AuditService $audit,
         private MattersService $matters,
-        private AnthropicService $ai,
         private DocumentsService $documents,
         private AiCreditsService $credits,
         private AiCreditsSettings $creditSettings,
@@ -97,18 +97,19 @@ class AiAnalysisService
     }
 
     /**
-     * Situação para Configurações › Escritório.
+     * Situação para Configurações › Escritório, com os provedores de IA que recebem os dados do escritório (para o aviso
+     * ao ligar).
      *
-     * @return array{offered: bool, enabled: bool, canManage: bool}
+     * @return array{offered: bool, enabled: bool, canManage: bool, providers: list<string>}
      */
     public function officeSettings(): array
     {
         $tenantId = Ctx::tenantId();
 
-        return ['offered' => $this->offeredTo($tenantId), 'enabled' => self::officeEnabled($tenantId), 'canManage' => Ctx::member()->isAdmin];
+        return ['offered' => $this->offeredTo($tenantId), 'enabled' => self::officeEnabled($tenantId), 'canManage' => Ctx::member()->isAdmin, 'providers' => $this->settings->providersFor($tenantId)];
     }
 
-    /** @return array{offered: bool, enabled: bool, canManage: bool} */
+    /** @return array{offered: bool, enabled: bool, canManage: bool, providers: list<string>} */
     public function saveOfficeSettings(bool $enabled): array
     {
         $tenantId = Ctx::tenantId();
@@ -157,7 +158,8 @@ class AiAnalysisService
             throw Errors::rule('AI_OFFICE_BUDGET', 'O limite diário de uso da análise com IA do escritório foi atingido. Tente de novo amanhã.');
         }
         $this->rate->hit('ai-analysis:user:'.Ctx::userId(), self::RATE_MAX, self::RATE_WINDOW);
-        $task = $this->settings->task($kind);
+        // Modelo da OpenAI só no escritório liberado e com a integração pronta; senão, o Claude Opus 5.5.
+        $task = $this->settings->taskFor($kind, $tenantId);
         // Créditos: o custo fixo da tarefa sai junto com a gravação; sem saldo, nada fica gravado.
         $credits = AiCreditsService::active($tenantId) ? $this->creditSettings->cost($kind) : 0;
         $row = Db::tx(function () use ($subject, $tenantId, $kind, $options, $task, $credits) {
@@ -529,7 +531,7 @@ class AiAnalysisService
             'result' => $a->status === 'DONE' ? $a->result : null,
             'errorMessage' => $a->status === 'FAILED' ? $a->errorMessage : null,
             'model' => $a->model,
-            'modelLabel' => $this->ai->modelLabel($a->model),
+            'modelLabel' => AiAnalysisSettings::modelLabel($a->model),
             'stale' => $a->status === 'DONE' && ! in_array($a->kind, self::SNAPSHOT_KINDS, true) && $a->inputHash !== $subject['hash'],
             'options' => in_array($a->kind, self::SNAPSHOT_KINDS, true) && is_array($a->options) ? $a->options : null,
             'feedback' => $a->feedback,

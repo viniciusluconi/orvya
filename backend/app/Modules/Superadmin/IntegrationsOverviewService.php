@@ -81,8 +81,8 @@ class IntegrationsOverviewService
         'courts' => ['Buscas judiciais', 'JUS.BR, DataJud, DJEN, lista diária, conectores dos tribunais e CAPTCHA.'],
         'indices' => ['Índices de cálculo', 'Banco Central, IBGE, IPEA e B3 para os cálculos jurídicos.'],
         'anthropic' => ['Anthropic', 'IA do assistente do Atendimento e, em desenvolvimento, das revisões e das mensagens de commit.'],
-        'ai-offices' => ['IA dos escritórios', 'Análise com IA de publicações, processos, andamentos e documentos nos escritórios liberados, pela chave de API da Anthropic, com teto diário de gasto.'],
-        'openai' => ['OpenAI', 'Chave de API e assinatura do ChatGPT pelo Codex CLI: IA do assistente do Atendimento e, em desenvolvimento, das revisões.'],
+        'ai-offices' => ['IA dos escritórios', 'Análise com IA de publicações, processos, andamentos e documentos nos escritórios liberados, pela chave de API da Anthropic e, quando liberados, pelos modelos da OpenAI, com teto diário de gasto.'],
+        'openai' => ['OpenAI', 'Chave de API e assinatura do ChatGPT pelo Codex CLI: IA do assistente do Atendimento, das tarefas da IA dos escritórios escolhidas com a OpenAI (só pela chave) e, em desenvolvimento, das revisões.'],
         'github' => ['GitHub', 'Estado do repositório, commit e envio, por ação explícita de um administrador.'],
         'ads-conversions' => ['Conversões de anúncios', 'Cadastros, ativações e pagamentos enviados pelo servidor ao Google Ads, à Meta e à Microsoft Ads, sem pixel.'],
         'fabrica-calculos' => ['Fábrica de Cálculos', 'API do TRF3 que faz os cálculos previdenciários (RGPS Benefícios e Atrasados), a leitura do CNIS e a pesquisa de tempo especial.'],
@@ -327,7 +327,7 @@ class IntegrationsOverviewService
         }
         $usd = static fn (float $v) => 'US$ '.number_format($v, 2, ',', '.');
 
-        return self::item('ai-offices', ...self::NAMES['ai-offices'], state: $state, stateLabel: $label, detail: 'Gasto hoje: '.$usd((float) $status['spentToday']).' de '.$usd((float) $s['dailyBudgetUsd']), source: 'db', sourceLabel: 'Painel (chave da integração Anthropic)', lastTest: null, testable: false, toggle: ['enabled' => $s['enabled']], reviewKey: null);
+        return self::item('ai-offices', ...self::NAMES['ai-offices'], state: $state, stateLabel: $label, detail: 'Gasto hoje: '.$usd((float) $status['spentToday']).' de '.$usd((float) $s['dailyBudgetUsd']), source: 'db', sourceLabel: $status['openai']['tasks'] !== [] ? 'Painel (chaves das integrações Anthropic e OpenAI)' : 'Painel (chave da integração Anthropic)', lastTest: null, testable: false, toggle: ['enabled' => $s['enabled']], reviewKey: null);
     }
 
     /**

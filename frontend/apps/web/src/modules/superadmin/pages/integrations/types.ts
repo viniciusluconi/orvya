@@ -144,9 +144,23 @@ export interface AiAnalysisAdminSettings {
   maxDocumentMb: number;
 }
 
+export type AiProvider = 'anthropic' | 'openai';
+
 export interface AiAnalysisAdminView {
   settings: AiAnalysisAdminSettings;
-  status: { enabled: boolean; ready: boolean; issues: string[]; paused: boolean; active: boolean; dailyBudgetUsd: number; spentToday: number };
+  status: {
+    enabled: boolean;
+    ready: boolean;
+    issues: string[];
+    paused: boolean;
+    active: boolean;
+    dailyBudgetUsd: number;
+    spentToday: number;
+    /** Avisos que não impedem a análise (tarefas da OpenAI que hoje usam o Claude Opus 5.5). */
+    warnings: string[];
+    /** Integração OpenAI pronta, liberação da chave `aiAnalysisOpenAi` e tarefas gravadas com a OpenAI. */
+    openai: { usable: boolean; feature: 'all' | 'some' | 'none' | 'missing'; tasks: AiAnalysisTask[] };
+  };
   stats: {
     days: number;
     today: number;
@@ -160,7 +174,8 @@ export interface AiAnalysisAdminView {
     pricesCheckedAt: string;
   };
   tasks: { key: AiAnalysisTask; label: string; description: string; defaultEffort: string }[];
-  models: { id: string; label: string; efforts: string[] }[];
+  providers: { id: AiProvider; label: string; defaultModel: string }[];
+  models: { id: string; label: string; efforts: string[]; provider: AiProvider }[];
   efforts: { id: string; label: string }[];
   defaultModel: string;
   limits: { maxPages: number; maxMb: number };

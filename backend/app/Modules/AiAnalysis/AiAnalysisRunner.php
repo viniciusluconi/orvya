@@ -14,7 +14,8 @@ use Throwable;
 
 /**
  * Execução de uma análise (job `aiAnalysis.run`, fila `orvya-ai`, no contexto do escritório): monta a entrada do item,
- * chama o modelo pela chave de API da Anthropic, interpreta a resposta e grava o resultado, os tokens e o custo.
+ * chama o modelo pela chave de API do provedor da tarefa (Anthropic ou, quando liberada, OpenAI), interpreta a resposta
+ * e grava o resultado, os tokens e o custo.
  *
  * - O pedido já conferiu permissão, chave, tetos e escritório; aqui o teto do dia é conferido de novo (pedidos
  *   enfileirados juntos) e a análise que não puder seguir termina FAILED com o motivo.
@@ -22,6 +23,9 @@ use Throwable;
  * - Minuta: resposta longa por streaming. Jurisprudência: busca na web só nos domínios oficiais, com a continuação
  *   quando a API pausa a resposta (`pause_turn`) e o custo das buscas somado ao dos tokens.
  * - Análise já concluída ou de item apagado: nada a fazer.
+ * - OpenAI ({@see AiAnalysisOpenAi}): o mesmo contrato da chamada. Quando ela não pode atender na hora de rodar
+ *   (liberação ou integração mudou depois do pedido) ou falhou na tentativa anterior, a análise segue pelo Claude Opus
+ *   5.5 com o esforço padrão da tarefa, e o modelo gravado passa a ser o que atendeu.
  * - Créditos: a leitura e a revisão de documento cobram o adicional por página depois de montar a entrada e antes de
  *   chamar o modelo; a análise que termina FAILED devolve os créditos que debitou.
  */
@@ -54,6 +58,7 @@ class AiAnalysisRunner
         protected AiAnalysisContext $context,
         protected AiAnalysisResults $results,
         protected AiCreditsService $credits,
+        protected AiAnalysisOpenAi $openai,
     ) {}
 
     public static function jobTimeout(string $kind): int
@@ -74,6 +79,9 @@ class AiAnalysisRunner
         }
         if ($this->settings->overBudget() || $this->settings->officeOverBudget($a->tenantId)) {
             return $this->fail($a, 'O limite diário de uso da análise com IA foi atingido. Tente de novo amanhã.');
+        }
+        if (AiAnalysisSettings::providerOf($a->model) === 'openai' && (($job !== null && $job->attemptsMade > 0) || ! $this->settings->openAiFor($a->tenantId))) {
+            $a->update(AiAnalysisSettings::fallback($a->kind));
         }
         $a->update(['status' => 'RUNNING', 'startedAt' => $a->startedAt ?? Carbon::now(), 'errorMessage' => null]);
 
@@ -103,7 +111,8 @@ class AiAnalysisRunner
                 $res = ['blocks' => [...$res['blocks'], ...$next['blocks']], 'text' => trim($res['text'].$next['text']), 'stop' => $next['stop'], 'content' => $next['content'], 'usage' => self::sumUsage($res['usage'], $next['usage'])];
             }
         } catch (Throwable $e) {
-            $message = AnthropicService::explainApiError($e);
+            $openai = AiAnalysisSettings::providerOf($a->model) === 'openai';
+            $message = $openai ? $this->openai->explain($e) : AnthropicService::explainApiError($e);
             Log::warning('Análise com IA: falha na chamada ao modelo', ['analysisId' => $a->id, 'kind' => $a->kind, 'model' => $a->model, 'error' => $message, 'final' => $final]);
             if (! $final) {
                 throw $e;
@@ -165,15 +174,18 @@ class AiAnalysisRunner
     }
 
     /**
-     * Parâmetros da chamada: as instruções fixas da tarefa em cache, os dados do item na mensagem, o esforço, o formato
-     * (nas tarefas em JSON), a busca na web restrita (jurisprudência) e, quando o modelo aceita, o modelo reserva do
-     * servidor.
+     * Parâmetros da chamada (modelo da OpenAI: {@see AiAnalysisOpenAi::params()}): as instruções fixas da tarefa em
+     * cache, os dados do item na mensagem, o esforço, o formato (nas tarefas em JSON), a busca na web restrita
+     * (jurisprudência) e, quando o modelo aceita, o modelo reserva do servidor.
      *
      * @param  array{content: list<array<string, mixed>>, meta: array<string, mixed>}  $input
      * @return array<string, mixed>
      */
     public function params(AiAnalysis $a, array $input): array
     {
+        if (AiAnalysisSettings::providerOf($a->model) === 'openai') {
+            return AiAnalysisOpenAi::params($a, $input);
+        }
         $schema = AiPrompts::schema($a->kind);
         $tools = $a->kind === 'CASE_LAW' ? [[
             // A versão com filtragem dinâmica não existe no Haiku.
@@ -194,8 +206,8 @@ class AiAnalysisRunner
     }
 
     /**
-     * Chamada ao modelo pela chave de API (nunca pelo Claude Code); acima de 16 mil tokens de resposta, por streaming,
-     * para não estourar o tempo limite HTTP. Devolve os blocos de texto com as citações, o conteúdo bruto (para a
+     * Chamada ao modelo pela chave de API (nunca pelo Claude Code nem pelo Codex CLI; a OpenAI pelo serviço próprio);
+     * acima de 16 mil tokens de resposta, por streaming, para não estourar o tempo limite HTTP. Devolve os blocos de texto com as citações, o conteúdo bruto (para a
      * continuação), o motivo da parada e o uso. Os testes trocam por respostas roteirizadas.
      *
      * @param  array<string, mixed>  $params
@@ -203,6 +215,9 @@ class AiAnalysisRunner
      */
     protected function callModel(array $params): array
     {
+        if (AiAnalysisSettings::providerOf((string) ($params['model'] ?? '')) === 'openai') {
+            return $this->openai->call($params, (int) ($params['max_output_tokens'] ?? 0) > AiAnalysisOpenAi::STREAM_ABOVE_TOKENS ? self::LONG_CALL_TIMEOUT : self::CALL_TIMEOUT);
+        }
         $long = (int) ($params['maxTokens'] ?? 0) > 16000;
         $client = $this->ai->client(timeout: $long ? self::LONG_CALL_TIMEOUT : self::CALL_TIMEOUT);
         if ($long) {
