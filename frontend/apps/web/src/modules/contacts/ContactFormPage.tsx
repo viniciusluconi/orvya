@@ -10,7 +10,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm, type FieldErrors } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
-  Button, Checkbox, DateInput, Field, FormSection, MaskedInput, Modal, PageHeader, RadioGroup, RepeatableRows, Segmented, Select, PageLoading, Spinner, Textarea, TextInput, useToast,
+  Button, Card, Checkbox, DateInput, Field, FormSection, MaskedInput, Modal, PageHeader, RadioGroup, RepeatableRows, Segmented, Select, PageLoading, Spinner, Textarea, TextInput, useToast,
 } from '@orvya/ui';
 import {
   CONTACT_EMAIL_TYPE_LABEL, CONTACT_PHONE_TYPE_LABEL, CONTACT_TREATMENT_LABEL, MARITAL_STATUS_LABEL, UFS, contactSchema, onlyDigits, type ContactFormValues,
@@ -220,6 +220,12 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
   if (editing && existing.isError) return embedded ? modal(<ErrorCard error={existing.error} onRetry={() => existing.refetch()} />) : <><PageHeader title="Editar contato" /><ErrorCard error={existing.error} onRetry={() => existing.refetch()} /></>;
   if (editing && existing.isLoading) return embedded ? modal(<Spinner />) : <PageLoading />;
   const err = (p: string) => fieldError(errors, p);
+  // Na página, os campos ficam no cartão compartilhado; no modal, direto no corpo. As grades medem a largura útil
+  // (`@container/contact`), já descontado o respiro interno do cartão.
+  const frame = (children: ReactNode) => {
+    const content = <div className="@container/contact min-w-0">{children}</div>;
+    return embedded ? content : <Card>{content}</Card>;
+  };
   const shell = (children: ReactNode) => embedded ? modal(children) : (
     <div className="w-full">
       <PageHeader
@@ -269,7 +275,8 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
   );
 
   return shell(
-        <form onSubmit={handleSubmit((v) => flight(() => save.mutateAsync(v)).catch(() => undefined), invalid)} noValidate className="@container/contact"><fieldset disabled={save.isPending} className="contents" onDropCapture={event => { if (save.isPending) { event.preventDefault(); event.stopPropagation(); } }}><FormErrorSummary errors={errors} />
+        <form onSubmit={handleSubmit((v) => flight(() => save.mutateAsync(v)).catch(() => undefined), invalid)} noValidate><fieldset disabled={save.isPending} className="contents" onDropCapture={event => { if (save.isPending) { event.preventDefault(); event.stopPropagation(); } }}><FormErrorSummary errors={errors} />
+          {frame(<>
           <div className="mb-6">
             <Controller
               control={control}
@@ -587,6 +594,7 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
             </FormSection>
           )}
           </div>
+          </>)}
 
           <div className="form-actions">
             <Button variant="outline" disabled={save.isPending} onClick={() => (onClose ? draft.close(onClose) : navigate(editing ? `/app/contacts/${id}/data` : '/app/contacts'))}>

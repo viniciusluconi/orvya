@@ -3,7 +3,7 @@ export type { MatterEditField } from './matterEditing';
 import { FormErrorSummary } from '@orvya/ui';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { cn } from '@orvya/ui/lib/utils';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Controller, useFieldArray, useForm } from 'react-hook-form';
@@ -15,6 +15,7 @@ import {
   AddLink,
   Autocomplete,
   Button,
+  Card,
   Checkbox,
   DateInput,
   Field,
@@ -82,6 +83,12 @@ const ROWS = {
   texts: '@4xl/matter:grid-cols-2',
   owner: '@4xl/matter:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]',
 } as const;
+
+/** Moldura do cadastro completo: na página, o cartão compartilhado; na gaveta, só o contêiner das grades. */
+function FormFrame({ framed, children }: { framed: boolean; children: ReactNode }) {
+  const content = <div className="@container/matter min-w-0">{children}</div>;
+  return framed ? <Card>{content}</Card> : content;
+}
 
 /** Polos editáveis no cadastro; terceiros só aparecem quando a busca no tribunal os traz. */
 const POLES = ['ACTIVE', 'PASSIVE'] as const;
@@ -816,7 +823,7 @@ export default function MatterFormPage({
       <form
         id={formId ?? (inline ? 'matter-inline-form' : undefined)}
         aria-label={inline ? 'Editar dados do processo' : undefined}
-        className={inline ? undefined : '@container/matter w-full'}
+        className={inline ? undefined : 'w-full'}
         onSubmit={onSubmit}
         noValidate
         onKeyDown={
@@ -864,47 +871,50 @@ export default function MatterFormPage({
             </FormStack>
           ) : (
             // Cadastro completo, na ordem dos cards do detalhe: dados do processo, partes (obrigatórias), assunto e
-            // observações, e por fim responsável e acesso.
-            <FormStack className="gap-8">
-              <FormSection title="Dados do processo">
-                <div className={cn(ROW, ROWS.identification)}>
-                  {typeField}
-                  {cnjField}
-                  {instanceField}
-                  {distributedField}
-                </div>
-                {lawsuit && (
-                  <div className={cn(ROW, ROWS.court)}>
-                    {courtField}
-                    {divisionField}
-                    {actionField}
+            // observações, e por fim responsável e acesso. Na página, as seções ficam num cartão; as grades medem a
+            // largura útil dele (`@container/matter`), já descontado o respiro interno.
+            <FormFrame framed={!inline}>
+              <FormStack className="gap-8">
+                <FormSection title="Dados do processo">
+                  <div className={cn(ROW, ROWS.identification)}>
+                    {typeField}
+                    {cnjField}
+                    {instanceField}
+                    {distributedField}
                   </div>
-                )}
-                {lawsuit && (
-                  <div className={cn(ROW, ROWS.values)}>
-                    {claimField}
-                    {convictionField}
-                    {urlField}
+                  {lawsuit && (
+                    <div className={cn(ROW, ROWS.court)}>
+                      {courtField}
+                      {divisionField}
+                      {actionField}
+                    </div>
+                  )}
+                  {lawsuit && (
+                    <div className={cn(ROW, ROWS.values)}>
+                      {claimField}
+                      {convictionField}
+                      {urlField}
+                    </div>
+                  )}
+                </FormSection>
+                <FormSection title="Partes" required>
+                  <Field error={fieldError(errors, 'parties')}>{poles(false)}</Field>
+                </FormSection>
+                <FormSection title={isCase ? 'Descrição e observações' : 'Assunto e observações'}>
+                  <div className={cn(ROW, ROWS.texts)}>
+                    {subjectField}
+                    {notesField}
                   </div>
-                )}
-              </FormSection>
-              <FormSection title="Partes" required>
-                <Field error={fieldError(errors, 'parties')}>{poles(false)}</Field>
-              </FormSection>
-              <FormSection title={isCase ? 'Descrição e observações' : 'Assunto e observações'}>
-                <div className={cn(ROW, ROWS.texts)}>
-                  {subjectField}
-                  {notesField}
-                </div>
-              </FormSection>
-              <FormSection title="Responsável e acesso">
-                <div className={cn(ROW, ROWS.owner)}>
-                  {responsibleField}
-                  {visibilityField}
-                </div>
-                {secrecyField}
-              </FormSection>
-            </FormStack>
+                </FormSection>
+                <FormSection title="Responsável e acesso">
+                  <div className={cn(ROW, ROWS.owner)}>
+                    {responsibleField}
+                    {visibilityField}
+                  </div>
+                  {secrecyField}
+                </FormSection>
+              </FormStack>
+            </FormFrame>
           )}
         </fieldset>
         {!hideActions && (
