@@ -55,8 +55,8 @@ const chipPill = cn(chipEv, 'flex items-center gap-1 rounded-full border-l-0 py-
 const strike = 'text-muted-foreground line-through';
 /** Concluída/cancelada aparece só riscada na grade: o texto oculto leva a situação ao nome acessível. */
 const statusNote = (a: { status: keyof typeof ACTIVITY_STATUS_LABEL }) => a.status !== 'OPEN' ? <span className="sr-only">{` (${ACTIVITY_STATUS_LABEL[a.status]})`}</span> : null;
-/** Título da atividade nas pílulas e blocos da agenda: peso 500, um pouco maior que o horário ao lado. */
-const activityTitle = 'min-w-0 truncate text-[13px] font-medium';
+/** Título da atividade nas pílulas e blocos da agenda: peso 600, um pouco maior que o horário ao lado. */
+const activityTitle = 'min-w-0 truncate text-[13px] font-semibold';
 /**
  * Horário da atividade com hora marcada, no mês e na semana: relógio de 14 px e hora em 400, um pouco menor que o título
  * (500). O peso é declarado aqui porque a pílula é um botão, que recebe 600 da regra global.

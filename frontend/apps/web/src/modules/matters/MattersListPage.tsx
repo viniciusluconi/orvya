@@ -494,12 +494,12 @@ export default function MattersListPage() {
                   <span className="sr-only">Importante</span>
                 </span>
               )}
-              {/* Link de verdade: abre em outra aba com o botão do meio ou Ctrl+clique. Número do processo em 500, com o
+              {/* Link de verdade: abre em outra aba com o botão do meio ou Ctrl+clique. Número do processo em 600, com o
                   botão de copiar e o vínculo com o tribunal à direita, os dois com 14 px. */}
               <span className="inline-flex items-center gap-1.5">
                 <Link
                   to={`/app/matters/${m.id}`}
-                  className="font-medium whitespace-nowrap text-foreground tabular-nums no-underline underline-offset-2 hover:text-foreground hover:underline"
+                  className="font-semibold whitespace-nowrap text-foreground tabular-nums no-underline underline-offset-2 hover:text-foreground hover:underline"
                 >
                   {m.cnjNumber ? formatCnj(m.cnjNumber) : `Ficha ${m.recordNumber}`}
                 </Link>

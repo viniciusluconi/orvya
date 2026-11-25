@@ -95,8 +95,8 @@ function UpcomingActivities({
                     variant="link"
                     aria-label={`${ACTIVITY_TYPE_LABEL[a.type]}: ${a.title}`}
                     className={cn(
-                      // Título de atividade em 500, como nas listas; o `!` vence o 600 que a regra global dá aos botões.
-                      'h-auto max-w-full justify-start p-0 text-left font-medium! whitespace-normal [overflow-wrap:anywhere]',
+                      // Título de atividade em 600 (semibold), como nas listas.
+                      'h-auto max-w-full justify-start p-0 text-left font-semibold! whitespace-normal [overflow-wrap:anywhere]',
                       late && 'text-destructive hover:text-destructive',
                     )}
                     onClick={() => openActivity(a.id)}

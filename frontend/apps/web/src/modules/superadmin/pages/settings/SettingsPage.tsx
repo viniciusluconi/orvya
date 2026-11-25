@@ -268,7 +268,7 @@ function SettingCard({ section, item, plans }: { section: Section; item?: Settin
         </FormRow>
         {perms.canWrite && !env && (
           <div className="form-actions">
-            <Button variant="outline" disabled={m.isPending} onClick={() => void editor.close(() => { editor.hydrate(); setState(init()); })}>Cancelar</Button>
+            <Button variant="cancel" disabled={m.isPending} onClick={() => void editor.close(() => { editor.hydrate(); setState(init()); })}>Cancelar</Button>
             <Button type="submit" loading={m.isPending}>
               Salvar
             </Button>

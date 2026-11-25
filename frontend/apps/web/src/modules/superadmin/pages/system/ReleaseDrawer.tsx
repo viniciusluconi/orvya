@@ -210,7 +210,8 @@ export function ReleaseDrawer({ data, onClose, onRequested }: { data: SystemPane
           {gitOffReason && <p className="m-0 text-xs text-muted-foreground">Commit e envio indisponíveis ({gitOffReason}): a versão sai com o código da instalação, e o que não tiver commit fica fora do Git.</p>}
           <Banner tone="warning" title="Publicação automática">
             Ao confirmar, todos os contêineres são recriados com a nova versão e as migrations rodam na subida. O sistema fica
-            indisponível por alguns instantes; em caso de falha, volta para {data.version.current}.
+            indisponível por alguns instantes; em caso de falha, volta para {data.version.current}. Ao concluir, o servidor guarda só
+            a nova versão e a {data.version.current}; as mais antigas e o cache de compilação antigo são apagados.
           </Banner>
         </section>
       </div>

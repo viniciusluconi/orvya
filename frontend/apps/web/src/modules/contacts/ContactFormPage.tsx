@@ -597,7 +597,7 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
           </>)}
 
           <div className="form-actions">
-            <Button variant="outline" disabled={save.isPending} onClick={() => (onClose ? draft.close(onClose) : navigate(editing ? `/app/contacts/${id}/data` : '/app/contacts'))}>
+            <Button variant="cancel" disabled={save.isPending} onClick={() => (onClose ? draft.close(onClose) : navigate(editing ? `/app/contacts/${id}/data` : '/app/contacts'))}>
               Cancelar
             </Button>
             <Button type="submit" loading={save.isPending}>

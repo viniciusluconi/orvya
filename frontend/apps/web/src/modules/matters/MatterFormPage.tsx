@@ -920,7 +920,7 @@ export default function MatterFormPage({
         {!hideActions && (
           <div className="form-actions">
             <Button
-              variant="outline"
+              variant="cancel"
               disabled={formState.isSubmitting}
               onClick={() => editor.close(() => (onCancel ? onCancel() : navigate(-1)))}
             >

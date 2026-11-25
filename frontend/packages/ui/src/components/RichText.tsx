@@ -134,7 +134,7 @@ export function RichTextEditor({ value, onChange, placeholder = 'Digite seu text
             setLinkOpen(false);
           }}>Aplicar link</Button>
           <Button variant="outline" onClick={() => { editor.chain().focus().extendMarkRange('link').unsetLink().run(); setLinkOpen(false); }}>Remover link</Button>
-          <Button variant="outline" onClick={() => { setLinkOpen(false); editor.chain().focus().run(); }}>Cancelar</Button>
+          <Button variant="cancel" onClick={() => { setLinkOpen(false); editor.chain().focus().run(); }}>Cancelar</Button>
         </div>
       </Popover>
       <div

@@ -75,7 +75,7 @@ function PolicyForm() {
           <Controller control={form.control} name="skipComplimentary" render={({ field }) => <Switch checked={!!field.value} disabled={ro} onChange={field.onChange} label="Ignorar cortesias" />} />
           {!ro && (
             <div className="form-actions">
-              <Button variant="outline" disabled={m.isPending} onClick={() => editor.close(() => { editor.hydrate(); form.reset(q.data); setAfter(q.data!.overdueNoticeDays.join(', ')); })}>Cancelar</Button>
+              <Button variant="cancel" disabled={m.isPending} onClick={() => editor.close(() => { editor.hydrate(); form.reset(q.data); setAfter(q.data!.overdueNoticeDays.join(', ')); })}>Cancelar</Button>
               <Button type="submit" loading={m.isPending}>
                 Salvar regras
               </Button>

@@ -231,7 +231,7 @@ export default function WorkflowEditorPage() {
               em edição ele fica desabilitado, e o motivo aparece ao lado (sem empurrar a página como um aviso no topo). */}
           <div className="flex flex-wrap items-center justify-end gap-2">
             {editing && <p className="m-0 mr-auto text-sm text-muted-foreground">Salve ou cancele a atividade em edição.</p>}
-            <Button variant="outline" disabled={saving} onClick={cancel}>Cancelar</Button>
+            <Button variant="cancel" disabled={saving} onClick={cancel}>Cancelar</Button>
             <Button onClick={save} loading={saving} disabled={!!editing}>Salvar workflow</Button>
           </div>
         </div>
@@ -324,7 +324,7 @@ function StepEditor({ step, isNew, onSave, onCancel }: { step: Step; isNew?: boo
       <div className="row">
         {isNew && <Checkbox label="Criar outra" checked={another} onCheckedChange={(checked) => setAnother((checked === true))} />}
         <span className="spacer" />
-        <Button variant="outline" onClick={() => editor.close(onCancel)}>Cancelar</Button>
+        <Button variant="cancel" onClick={() => editor.close(onCancel)}>Cancelar</Button>
         <Button variant="link" onClick={submit}>Salvar</Button>
       </div>
     </FormStack>

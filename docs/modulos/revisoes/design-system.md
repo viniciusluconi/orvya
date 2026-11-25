@@ -53,12 +53,12 @@ conjunto de tokens e componentes, aplicando a [identidade visual v1.0](../../ide
 - Identidade v1.0 vigente, com os cinzas e o desenho de controles do Astrea desde 25/11/2026: botões e campos compactos
   de 38 px (`--control-h-md`) com raio de 8 px; superfícies com 8 px (`rounded-lg`); botões com fundo em 11 px, negrito
   (700), caixa alta e 20 px de padding lateral, com o outline, o secundário e o filtro no cinza claro com texto no cinza 600
-  (o menu **Ações** da `BulkBar`, sobre o cinza da barra, fica no cinza das linhas, `--border`; o **Cancelar** que só fecha
-  modais fica só em texto, variante `cancel`), texto e seta no centro da
+  (o menu **Ações** da `BulkBar`, sobre o cinza da barra, fica no cinza das linhas, `--border`; o **Cancelar** que fecha
+  modais, filtros, popovers e edições fica só em texto, variante `cancel`), texto e seta no centro da
   altura, inclusive nos botões que abrem menu ou popover;
   campos com borda `--border`, que fica azul no hover e no foco (com o anel liso de 2 px, `--focus-ring`); menus sem seta,
   a 4 px do botão, no desenho compacto do Astrea (4 px de raio, sombra curta compartilhada por `[data-floating-panel]`,
-  opções de 24 px com texto de 14 px e 10 px de padding lateral), o mesmo em listas dos campos, selects e popovers; badges de 18 px com fundo transparente,
+  opções de 28 px (4 px acima e abaixo do texto) com texto de 14 px e 10 px de padding lateral), o mesmo em listas dos campos, selects e popovers; badges de 18 px com fundo transparente,
   contorno de 1 px no tom do texto, cantos de 4 px e texto de 9 px em caixa alta, centralizado; Material Symbols Rounded pela escala `--icon-*` (16 px junto de texto pequeno, 18 px nos botões com texto, 20 px
   nos botões só de ícone); abas de 15 px; cabeçalhos de tabela em 12 px semibold, caixa alta e Grafite, com células de
   16 px de padding vertical; Roboto em tudo (corpo, códigos e títulos) no aplicativo, no portal, nas telas públicas, nos

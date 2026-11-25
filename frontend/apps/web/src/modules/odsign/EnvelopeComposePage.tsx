@@ -435,7 +435,7 @@ export default function EnvelopeComposePage() {
         back={<BackLink to="/app/odsign" label="Assinaturas eletrônicas" />}
         actions={
           <>
-            <Button variant="outline" onClick={() => void draft.close(() => navigate('/app/odsign'))}>Cancelar</Button>
+            <Button variant="cancel" onClick={() => void draft.close(() => navigate('/app/odsign'))}>Cancelar</Button>
             <Button variant="outline" icon={<Icon name="drafts" />} loading={submitting === 'draft'} disabled={!!submitting || perms.readOnly} onClick={() => void submit(false)}>Salvar rascunho</Button>
             <Button type="submit" icon={<Icon name="send" />} loading={submitting === 'send'} disabled={!!submitting || perms.readOnly}>Enviar para assinatura</Button>
           </>

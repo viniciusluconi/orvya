@@ -463,7 +463,7 @@ export function ChargeProviderSettings({ accountId: id, embedded = false }: { ac
           {settingsFields}
           {!showWizard && canEdit && (
             <div className="form-actions" style={{ marginTop: 'var(--space-4)' }}>
-              <Button variant="outline" disabled={saveSettings.isPending} onClick={() => editor.close(() => { editor.hydrate(); form.reset(); })}>Cancelar</Button>
+              <Button variant="cancel" disabled={saveSettings.isPending} onClick={() => editor.close(() => { editor.hydrate(); form.reset(); })}>Cancelar</Button>
               <Button loading={saveSettings.isPending} onClick={form.handleSubmit((v) => saveSettings.mutate(v), onInvalid(toast))}>
                 Salvar padrões
               </Button>
@@ -497,7 +497,7 @@ export function ChargeProviderSettings({ accountId: id, embedded = false }: { ac
         {showWizard && canEdit && (
           <div className="form-actions">
             {replacing && (
-              <Button variant="outline" onClick={() => setReplacing(false)}>
+              <Button variant="cancel" onClick={() => setReplacing(false)}>
                 Cancelar
               </Button>
             )}

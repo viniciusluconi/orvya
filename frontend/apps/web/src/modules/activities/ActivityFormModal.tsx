@@ -660,7 +660,7 @@ function ActivityForm({ type, context, onClose, existing }: { type: ActivityType
           title="Editar evento recorrente"
           footer={
             <>
-              <Button variant="outline" onClick={() => scopeAsk(null)}>
+              <Button variant="cancel" onClick={() => scopeAsk(null)}>
                 Cancelar
               </Button>
               <Button variant="outline" onClick={() => scopeAsk('this')}>

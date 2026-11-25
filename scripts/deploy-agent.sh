@@ -4,12 +4,15 @@
 # Este script troca APP_VERSION no .env, reconstrói as imagens a partir do código desta pasta, recria TODOS os
 # contêineres (o serviço setup aplica as migrations a cada subida) e devolve a situação e o log em
 # storage/host-bridge/deploy/status/<id>.{status,log}. Em falha, volta à versão anterior (as imagens ficam marcadas
-# com a versão, então a anterior continua disponível).
+# com a versão, então a anterior continua disponível). Concluída a troca, ficam só as imagens da versão nova e as da
+# anterior (a que estava no ar antes do pedido); as mais antigas são apagadas, com o cache de build além dos
+# BUILD_CACHE_KEEP mais recentes, para o disco não encher a cada versão.
 # As notas da versão já vêm salvas no CHANGELOG.md (e no commit) pela gaveta Alterar versão, antes do pedido; a entrada
 # do pedido só é acrescentada quando a versão ainda não está no arquivo (notas salvas sem o executor de revisões).
 #
 # O docker compose usa COMPOSE_FILE e COMPOSE_PROFILES do .env, como na instalação.
-# Variáveis: DEPLOY_DRY_RUN=1 (não executa o docker), HEALTH_URL (padrão http://127.0.0.1:<APP_PORT>/api/v1/readyz).
+# Variáveis: DEPLOY_DRY_RUN=1 (não executa o docker), HEALTH_URL (padrão http://127.0.0.1:<APP_PORT>/api/v1/readyz),
+# BUILD_CACHE_KEEP (padrão 15GB: o cache de build usado mais recentemente, que acelera a próxima versão).
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -17,6 +20,7 @@ DIR="$ROOT/storage/host-bridge/deploy"
 REQ="$DIR/requests"
 ST="$DIR/status"
 DRY="${DEPLOY_DRY_RUN:-0}"
+BUILD_CACHE_KEEP="${BUILD_CACHE_KEEP:-15GB}"
 
 mkdir -p "$REQ/done" "$ST"
 exec 9>"$DIR/.lock"
@@ -96,6 +100,32 @@ rollback() {
     wait_healthy || true
 }
 
+# Imagens do Orvya (orvya-php/*) que ficam depois de uma troca concluída: as da versão no ar e as de UMA versão antiga,
+# a que estava no ar antes do pedido (ou, se o pedido repetiu a versão, a mais recente entre as outras). As demais
+# marcações saem, menos as que algum contêiner ainda usa; depois, as camadas sem marcação e o cache de build antigo
+# (fica o usado mais recentemente, até BUILD_CACHE_KEEP, para a próxima versão não recompilar tudo). Nunca falha a troca.
+prune_old_versions() { # prune_old_versions <versão no ar> <versão anterior>
+    local current="$1" previous="$2" used refs ref tag
+    if [[ "$DRY" == "1" ]]; then echo "(simulação) ficariam só as imagens $current e $previous e $BUILD_CACHE_KEEP de cache de build"; return 0; fi
+    if [[ "$previous" == "$current" ]] || ! docker image inspect "orvya-php/backend:$previous" >/dev/null 2>&1; then
+        previous="$(docker images orvya-php/backend --format '{{.CreatedAt}}\t{{.Tag}}' 2>/dev/null \
+            | sort -r | cut -f2 | grep -vxF -e "$current" -e '<none>' | head -1)"
+    fi
+    step "Removendo versões antigas (ficam a $current e a ${previous:-nenhuma anterior})"
+    used="$(docker ps -a --format '{{.Image}}' 2>/dev/null | sort -u)"
+    refs="$(docker images --format '{{.Repository}}:{{.Tag}}' 2>/dev/null | grep '^orvya-php/' | grep -v ':<none>$')"
+    for ref in $refs; do
+        tag="${ref##*:}"
+        [[ "$tag" == "$current" || ( -n "$previous" && "$tag" == "$previous" ) ]] && continue
+        if grep -qxF "$ref" <<< "$used"; then echo "Em uso por um contêiner, mantida: $ref"; continue; fi
+        run docker image rm "$ref" || true
+    done
+    run docker image prune -f || true
+    step "Removendo o cache de build antigo (fica o mais recente, até $BUILD_CACHE_KEEP)"
+    run docker builder prune -af --keep-storage "$BUILD_CACHE_KEEP" || true
+    return 0
+}
+
 prepend_changelog() { # prepend_changelog <arquivo-da-entrada> <versão>
     local entry="$1" version="$2" tmp
     # Entrada já salva antes do commit: nunca repete a versão.
@@ -134,6 +164,7 @@ for req in "$REQ"/*.version; do
         echo failed > "$status"
     elif deploy "$version" >> "$log" 2>&1; then
         [[ -f "$entry" ]] && prepend_changelog "$entry" "$version" >> "$log"
+        prune_old_versions "$version" "$PREV" >> "$log" 2>&1 || true
         step "Concluído: versão $version no ar" >> "$log"
         echo success > "$status"
     else

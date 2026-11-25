@@ -176,7 +176,7 @@ function IdentificationTab() {
                 <TextInput id="p-name" {...register('name')} invalid={!!e.name} />
               </Field>
               <input type="hidden" id="p-nick" {...register('nickname')} />
-              <Button disabled={save.isPending || !formState.isDirty} variant="outline" onClick={() => profileDraft.close(() => reset({ name: me.user.name, nickname: me.user.nickname ?? '' }))}>
+              <Button disabled={save.isPending || !formState.isDirty} variant="cancel" onClick={() => profileDraft.close(() => reset({ name: me.user.name, nickname: me.user.nickname ?? '' }))}>
                 Cancelar
               </Button>
               <Button type="submit" loading={save.isPending} disabled={!formState.isDirty}>
@@ -318,7 +318,7 @@ function NotificationsTab() {
   return (
     <>
       <Card footer={<>
-        <Button disabled={save.isPending} variant="outline" onClick={() => editor.close(() => { editor.hydrate(); setDraft(q.data?.notificationPrefs ?? {}); })}>
+        <Button disabled={save.isPending} variant="cancel" onClick={() => editor.close(() => { editor.hydrate(); setDraft(q.data?.notificationPrefs ?? {}); })}>
           Cancelar
         </Button>
         <Button loading={save.isPending} onClick={() => save.mutate()}>
@@ -392,7 +392,7 @@ export function CalendarTab() {
           <div className="spacer max-sm:basis-full">
             <Select id="tz" aria-label="Fuso horário" value={tz} onChange={(e) => setTz(e.target.value)} options={tzOptions} />
           </div>
-          <Button variant="outline" disabled={saveTz.isPending} onClick={() => editor.close(() => { editor.hydrate(); setTz(prefs.data?.timezone ?? ''); })}>Cancelar</Button>
+          <Button variant="cancel" disabled={saveTz.isPending} onClick={() => editor.close(() => { editor.hydrate(); setTz(prefs.data?.timezone ?? ''); })}>Cancelar</Button>
           <Button loading={saveTz.isPending} disabled={!tz || tz === prefs.data?.timezone} onClick={() => saveTz.mutate()}>
             Salvar
           </Button>

@@ -104,7 +104,7 @@ export default function PortalProfilePage() {
           />
         </Card>
         <Card title="Endereços" footer={<>
-          <Button variant="outline" disabled={save.isPending} onClick={() => editor.close(() => { editor.hydrate(); setPhones(q.data?.phones ?? []); setEmails(q.data?.emails ?? []); setAddresses(q.data?.addresses ?? []); setErrors({}); })}>Cancelar</Button>
+          <Button variant="cancel" disabled={save.isPending} onClick={() => editor.close(() => { editor.hydrate(); setPhones(q.data?.phones ?? []); setEmails(q.data?.emails ?? []); setAddresses(q.data?.addresses ?? []); setErrors({}); })}>Cancelar</Button>
           <Button type="submit" loading={save.isPending}>Salvar</Button>
         </>}>
           <RepeatableRows

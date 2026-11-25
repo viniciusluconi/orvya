@@ -61,7 +61,7 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
           <><Button variant="outline" onClick={requestClose}>Concluir</Button>{result.errors.length > 0 && <Button disabled={!rejected.trim()} loading={m.isPending} onClick={() => m.mutate()}>Reimportar</Button>}</>
         ) : (
           <>
-            <Button variant="outline" onClick={requestClose}>
+            <Button variant="cancel" onClick={requestClose}>
               Cancelar
             </Button>
             <Button variant="default" disabled={!files.length} loading={m.isPending} onClick={() => m.mutate()}>

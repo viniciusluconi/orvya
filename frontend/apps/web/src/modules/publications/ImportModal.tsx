@@ -59,7 +59,7 @@ export function ImportModal({ onClose, onDone }: { onClose: () => void; onDone: 
       title="Importar publicações"
       footer={
         <>
-          <Button variant="outline" onClick={requestClose}>
+          <Button variant="cancel" onClick={requestClose}>
             {errors.length ? 'Fechar' : 'Cancelar'}
           </Button>
           <Button loading={run.isPending} onClick={() => run.mutate()}>
