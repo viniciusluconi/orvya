@@ -417,6 +417,35 @@ class GoogleAdsConversionsTest extends TestCase
         AcessoAgent::guest($this)->get('/marketing/conversions/google-ads.csv', $auth)->assertStatus(404);
     }
 
+    public function test_arquivo_por_evento_para_a_central_de_dados_traz_so_a_acao_e_marca_so_as_dela(): void
+    {
+        app(RateLimitService::class)->resetPrefix('conversions-file:');
+        $file = ['enabled' => true, 'mode' => 'FILE', 'fileUser' => 'google', 'filePasswordHash' => password_hash('senha-do-arquivo-123', PASSWORD_DEFAULT)];
+        app(SettingsService::class)->set(ConversionSettings::KEY, ['policyPublishedAt' => '2026-11-18', 'google' => $file]);
+        $o = $this->escritorio(['gclid' => 'GCLID-'.self::uid(), 'arrivedAt' => Carbon::now()->subHours(3)]);
+        [$cadastro] = app(ConversionsService::class)->record($o['tenantId'], 'cadastro', $o['tenantId'], null, Carbon::now()->subHours(2));
+        [$teste] = app(ConversionsService::class)->record($o['tenantId'], 'teste_iniciado', $o['tenantId'], null, Carbon::now()->subHour());
+        $auth = ['Authorization' => 'Basic '.base64_encode('google:senha-do-arquivo-123')];
+        $guest = AcessoAgent::guest($this);
+
+        $amostra = (string) $guest->get('/marketing/conversions/google-ads.csv?evento=cadastro&amostra=1', $auth)->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/^'.preg_quote(ConversionsService::GOOGLE_EVENT_FILE_HEADER, '/')."\r\nTESTE_ORVYA_123,\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}-03:00,,BRL,AMOSTRA-ORVYA-1\r\n$/", $amostra);
+        $this->assertSame('PENDING', $cadastro->fresh()->status, 'a amostra não marca a fila');
+
+        $csv = explode("\r\n", trim((string) $guest->get('/marketing/conversions/google-ads.csv?evento=cadastro', $auth)->assertOk()->getContent()));
+        $this->assertSame(ConversionsService::GOOGLE_EVENT_FILE_HEADER, $csv[0], 'cabeçalho na primeira linha, sem a linha de parâmetros');
+        // O banco de teste guarda as conversões das outras rodadas: confere a linha deste cadastro e a ausência da outra ação.
+        $linhas = array_values(array_filter($csv, fn (string $l) => str_ends_with($l, ",BRL,{$cadastro->id}")));
+        $this->assertCount(1, $linhas);
+        $this->assertStringStartsWith("{$cadastro->clickId},", $linhas[0]);
+        $this->assertStringNotContainsString($teste->id, implode("\r\n", $csv));
+        $this->assertSame('SENT', $cadastro->fresh()->status);
+        $this->assertSame('PENDING', $teste->fresh()->status, 'o arquivo de uma ação não marca as das outras');
+
+        $guest->get('/marketing/conversions/google-ads.csv?evento=inexistente', $auth)->assertStatus(404);
+        $guest->get('/marketing/conversions/google-ads.csv?evento=cadastro', ['Authorization' => 'Basic '.base64_encode('google:errada')])->assertStatus(401);
+    }
+
     public function test_cadastro_vindo_de_anuncio_grava_a_origem_e_o_evento_cadastro_sai_com_o_payload_correto(): void
     {
         foreach (['signup:ip:', 'signup:resend:', 'signup:verify:'] as $prefix) {

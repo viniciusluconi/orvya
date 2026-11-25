@@ -40,6 +40,9 @@ class ConversionsService
     /** Cabeçalho do arquivo do Google: o do modelo "conversões de cliques" (Google Click ID), com o Order ID opcional. */
     public const GOOGLE_FILE_HEADER = 'Google Click ID,Conversion Name,Conversion Time,Conversion Value,Conversion Currency,Order ID';
 
+    /** Arquivo de uma ação (`?evento=`), para a conexão HTTPS da Central de dados do Google Ads. */
+    public const GOOGLE_EVENT_FILE_HEADER = 'Google Click ID,Conversion Time,Conversion Value,Conversion Currency,Order ID';
+
     public const BRAID_ONLY_NOTE = 'Só com wbraid ou gbraid (iPhone): o arquivo do Google aceita só o gclid. Sai pela Data Manager API, se ligada até 90 dias depois do clique.';
 
     /** Evento do Orvya => evento da Conversions API da Meta. */
@@ -143,12 +146,16 @@ class ConversionsService
      *
      * O arquivo do Google segue o modelo da importação de cliques (legado), que só tem a coluna do gclid: as
      * conversões que chegaram só com wbraid ou gbraid (iPhone) não entram nele e ficam na fila para a Data Manager API.
+     *
+     * `$event` (só Google): o arquivo de uma ação para a conexão HTTPS da Central de dados, que liga cada conexão a uma
+     * única ação de conversão e lê a primeira linha como cabeçalho. Traz só as conversões desse evento, sem a linha de
+     * parâmetros nem a coluna do nome, e com o fuso na própria data (ISO 8601).
      */
-    public function file(string $destination, ?Carbon $now = null, bool $sample = false): string
+    public function file(string $destination, ?Carbon $now = null, bool $sample = false, ?string $event = null): string
     {
         $now ??= Carbon::now();
         if ($sample) {
-            $row = GoogleAdsConversions::sample('cadastro', $now);
+            $row = GoogleAdsConversions::sample($event ?? 'cadastro', $now);
             $row->forceFill(['id' => 'AMOSTRA-ORVYA-1', 'clickId' => $destination === 'MICROSOFT_ADS' ? 'TESTE_ORVYA_MSCLKID' : 'TESTE_ORVYA_123', 'clickKind' => $destination === 'MICROSOFT_ADS' ? 'msclkid' : 'gclid']);
             $rows = collect([$row]);
         } else {
@@ -158,6 +165,7 @@ class ConversionsService
             }
             $rows = MarketingConversion::admin()->where('destination', $destination)
                 ->when($destination === 'GOOGLE_ADS', static fn ($q) => $q->where('clickKind', 'gclid'))
+                ->when($event !== null, static fn ($q) => $q->where('event', $event))
                 ->where(static fn ($q) => $q->where('status', 'PENDING')->orWhere(static fn ($q) => $q->where('status', 'SENT')->where('sentAt', '>=', $now->copy()->subDays(self::FILE_REPEAT_DAYS))))
                 ->whereRaw('COALESCE("clickAt", "occurredAt") >= ?', [$window->copy()->utc()])->orderBy('occurredAt')->get();
             $rows = $rows->reject(fn (MarketingConversion $r) => $this->leaveOut($r, $now))->values();
@@ -179,6 +187,14 @@ class ConversionsService
         // modelo), e o fuso na linha de parâmetros. O Order ID é o identificador único do evento (o mesmo transactionId
         // da Data Manager API): reenviar não duplica. Sem valor, a ação de conversão usa o valor padrão dela.
         $tz = (string) config('orvya.commercial_timezone');
+        if ($event !== null) {
+            $lines = [self::GOOGLE_EVENT_FILE_HEADER];
+            foreach ($rows as $r) {
+                $lines[] = self::csv([(string) $r->clickId, $r->occurredAt->copy()->setTimezone($tz)->format('Y-m-d\TH:i:sP'), $value($r), $r->currency, $r->id]);
+            }
+
+            return implode("\r\n", $lines)."\r\n";
+        }
         $lines = ["Parameters:TimeZone=$tz", self::GOOGLE_FILE_HEADER];
         foreach ($rows as $r) {
             $lines[] = self::csv([

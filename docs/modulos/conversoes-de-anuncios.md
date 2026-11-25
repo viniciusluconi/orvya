@@ -118,7 +118,14 @@ caminhos.
 
 - **Endereço:** `GET https://app.orvya.net/api/v1/marketing/conversions/google-ads.csv` (ou `microsoft-ads.csv`), com
   usuário e senha (HTTP Basic) definidos na tela, a senha com ao menos 16 caracteres. Destino desligado responde 404;
-  credencial errada, 401; o limite é de 30 leituras por hora por IP.
+  credencial errada, 401. Limite por IP: 30 falhas de senha e 240 leituras por hora (o Google busca o endereço várias
+  vezes ao configurar cada conexão).
+- **Arquivo por ação (Central de dados):** `…/google-ads.csv?evento=<evento>`, com `<evento>` = `cadastro`,
+  `teste_iniciado`, `processos_importados`, `publicacao_tratada`, `pagamento_1` ou `renovacao` (evento desconhecido
+  ou fora do envio: 404). A conexão HTTPS da Central de dados liga cada conexão a uma só ação de conversão e lê a
+  primeira linha como cabeçalho, então este arquivo traz só as conversões do evento, com as colunas
+  `Google Click ID,Conversion Time,Conversion Value,Conversion Currency,Order ID`, sem a linha de parâmetros e com a
+  hora em ISO 8601 com o fuso (`2026-11-25T13:28:28-03:00`). Marca como `SENT` só as do evento; vale com `&amostra=1`.
 - **Formato do Google** (modelo "conversões de cliques" da [importação por arquivo](https://support.google.com/google-ads/answer/7014069)):
   - primeira linha `Parameters:TimeZone=America/Sao_Paulo`;
   - colunas `Google Click ID,Conversion Name,Conversion Time,Conversion Value,Conversion Currency,Order ID`, sem
@@ -166,6 +173,8 @@ php artisan orvya:conversoes
   - espera de 6 h e JWT da conta de serviço;
   - novas tentativas e consulta do processamento;
   - `validateOnly` e o arquivo com as colunas do modelo, `Order ID` e amostra;
+  - o arquivo por ação (`?evento=`) da Central de dados: cabeçalho na primeira linha, hora com fuso e só as linhas do
+    evento marcadas;
   - o cadastro vindo de anúncio de ponta a ponta, pela API e pelo arquivo (`?gclid=TESTE_ORVYA_123&utm_source=google&utm_medium=cpc`
     até as linhas "Orvya - Cadastro" e "Orvya - Início do teste" no CSV);
   - as exclusões no arquivo (demonstração, equipe, acesso como outra pessoa e oposição antes da leitura) e o e-mail e o
@@ -186,7 +195,13 @@ php artisan orvya:conversoes
    - Janela de clique: 90 dias.
    - Valor: o enviado em cada conversão, nos dois pagamentos; no Cadastro, o padrão de R$ 20.
    - Ação principal: a que deve orientar os lances (hoje, Cadastro e Primeiro pagamento).
-2. **Upload programado** (caminho sem API), em Metas › Conversões › Uploads › Programações › "+":
+2. **Central de dados** (caminho sem API desde 25/11/2026: Uploads › Horários manda para Ferramentas › Central de
+   dados): Conectar produto › HTTPS › Conversões › "medir conversões off-line" › escolher a ação › endereço
+   `…/google-ads.csv?evento=<evento da ação>`, usuário e senha do arquivo. Uma conexão por ação (as seis, ou ao menos
+   as principais). Em Mapear campos: `Conversion Time` → data/hora, `Order ID` → identificador de linhas,
+   `Google Click ID` → gclid, `Conversion Value` e `Conversion Currency` → valor e moeda. O arquivo sem `?evento=` não
+   serve aqui (a Central de dados só enxerga a coluna `Parameters_TimeZone_America_Sao_Paulo`).
+   Programação antiga, para referência, em Metas › Conversões › Uploads › Programações › "+":
    - fonte HTTPS, endereço `https://app.orvya.net/api/v1/marketing/conversions/google-ads.csv`;
    - usuário e senha do arquivo (Super Admin › Integrações › Conversões de anúncios guarda só o hash; na produção, a
      cópia fica no `.env` do servidor, em `GOOGLE_ADS_CSV_USER` e `GOOGLE_ADS_CSV_PASSWORD`, só para consulta);
