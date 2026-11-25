@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Core\Database\Cuid;
 use App\Core\Services\AuditService;
+use App\Core\Services\RateLimitService;
 use App\Core\Services\SettingsService;
 use App\Core\Support\Crypto;
 use App\Models\Coupon;
@@ -185,11 +186,16 @@ class MarketingTest extends TestCase
 
     public function test_google_ads_le_o_arquivo_com_usuario_e_senha_e_as_conversoes_dos_ultimos_90_dias(): void
     {
+        app(RateLimitService::class)->resetPrefix('conversions-file:');
         ['tenantId' => $tenantId] = $this->escritorioComOrigem(['gclid' => 'GCLID-'.self::uid()]);
-        $other = $this->escritorioComOrigem(['gbraid' => 'GBRAID-'.self::uid()]);
-        $this->comConversoes(['policyPublishedAt' => '2026-12-01', 'google' => ['enabled' => true, 'fileUser' => 'google', 'filePasswordHash' => password_hash('senha-do-arquivo-123', PASSWORD_DEFAULT)]], function () use ($tenantId, $other) {
+        $other = $this->escritorioComOrigem(['gclid' => 'GCLID-'.self::uid()]);
+        $iphone = $this->escritorioComOrigem(['gbraid' => 'GBRAID-'.self::uid(), 'wbraid' => 'WBRAID-'.self::uid()]);
+        $old = $this->escritorioComOrigem(['gclid' => 'GCLID-'.self::uid(), 'arrivedAt' => Carbon::now()->subDays(91)]);
+        $this->comConversoes(['policyPublishedAt' => '2026-12-01', 'google' => ['enabled' => true, 'fileUser' => 'google', 'filePasswordHash' => password_hash('senha-do-arquivo-123', PASSWORD_DEFAULT)]], function () use ($tenantId, $other, $iphone, $old) {
             MarketingEvents::signup($tenantId, true);
             MarketingEvents::invoicePaid($other['tenantId'], 'fatura-'.self::uid(), 21900, Carbon::parse('2026-11-18T14:03:00Z'), true);
+            MarketingEvents::signup($iphone['tenantId'], false);
+            MarketingEvents::invoicePaid($old['tenantId'], 'fatura-'.self::uid(), 21900, Carbon::now(), false);
             $this->assertSame(['cadastro', 'teste_iniciado'], MarketingConversion::admin()->where('tenantId', $tenantId)->orderBy('event')->pluck('event')->all());
             $this->assertSame('PENDING', MarketingConversion::admin()->where('tenantId', $tenantId)->value('status'));
             $guest = AcessoAgent::guest($this);
@@ -197,12 +203,20 @@ class MarketingTest extends TestCase
             $guest->get('/marketing/conversions/google-ads.csv', ['Authorization' => 'Basic '.base64_encode('google:errada')])->assertStatus(401);
             $file = $guest->get('/marketing/conversions/google-ads.csv', ['Authorization' => 'Basic '.base64_encode('google:senha-do-arquivo-123')])->assertOk();
             $csv = (string) $file->getContent();
-            $this->assertStringStartsWith("Parameters:TimeZone=America/Sao_Paulo\r\nGoogle Click ID,GBRAID,WBRAID,Conversion Name,Conversion Time,Conversion Value,Conversion Currency", $csv);
+            // Só as colunas do modelo de importação de cliques do Google, nesta ordem.
+            $this->assertStringStartsWith("Parameters:TimeZone=America/Sao_Paulo\r\nGoogle Click ID,Conversion Name,Conversion Time,Conversion Value,Conversion Currency,Order ID\r\n", $csv);
             $gclid = TenantAttribution::admin()->where('tenantId', $tenantId)->value('gclid');
-            $this->assertStringContainsString("$gclid,,,Orvya - Cadastro,", $csv);
-            $gbraid = TenantAttribution::admin()->where('tenantId', $other['tenantId'])->value('gbraid');
-            $this->assertStringContainsString(",$gbraid,,Orvya - Primeiro pagamento,2026-11-18 11:03:00,219.00,BRL", $csv);
+            $this->assertStringContainsString("\r\n$gclid,Orvya - Cadastro,", $csv);
+            $this->assertStringContainsString("\r\n$gclid,Orvya - Início do teste,", $csv);
+            $paid = TenantAttribution::admin()->where('tenantId', $other['tenantId'])->value('gclid');
+            $this->assertStringContainsString("\r\n$paid,Orvya - Primeiro pagamento,2026-11-18 11:03:00,219.00,BRL,", $csv);
             $this->assertSame('SENT', MarketingConversion::admin()->where('tenantId', $tenantId)->value('status'), 'a primeira leitura marca como enviada');
+            // Só com wbraid ou gbraid (iPhone): o modelo não tem coluna para eles; a linha fica na fila, com o motivo.
+            $this->assertStringNotContainsString((string) TenantAttribution::admin()->where('tenantId', $iphone['tenantId'])->value('wbraid'), $csv);
+            $braid = MarketingConversion::admin()->where('tenantId', $iphone['tenantId'])->where('destination', 'GOOGLE_ADS')->firstOrFail();
+            $this->assertSame(['wbraid', 'PENDING', ConversionsService::BRAID_ONLY_NOTE], [$braid->clickKind, $braid->status, $braid->lastResponse]);
+            // Clique com mais de 90 dias: fora do arquivo.
+            $this->assertStringNotContainsString((string) TenantAttribution::admin()->where('tenantId', $old['tenantId'])->value('gclid'), $csv);
         });
     }
 

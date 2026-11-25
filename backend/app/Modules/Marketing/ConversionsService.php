@@ -37,6 +37,11 @@ class ConversionsService
 
     public const MAX_ATTEMPTS = 6;
 
+    /** Cabeçalho do arquivo do Google: o do modelo "conversões de cliques" (Google Click ID), com o Order ID opcional. */
+    public const GOOGLE_FILE_HEADER = 'Google Click ID,Conversion Name,Conversion Time,Conversion Value,Conversion Currency,Order ID';
+
+    public const BRAID_ONLY_NOTE = 'Só com wbraid ou gbraid (iPhone): o arquivo do Google aceita só o gclid. Sai pela Data Manager API, se ligada até 90 dias depois do clique.';
+
     /** Evento do Orvya => evento da Conversions API da Meta. */
     private const META_EVENTS = [
         'cadastro' => 'CompleteRegistration', 'teste_iniciado' => 'StartTrial', 'processos_importados' => 'ProcessosImportados',
@@ -135,6 +140,9 @@ class ConversionsService
      * últimos 90 dias (contados do clique), menos as que saíram do envio depois de gravadas. A primeira leitura marca as
      * pendentes como enviadas; as já lidas se repetem por 7 dias, caso uma importação falhe, e o Order ID (Google) faz a
      * plataforma descartar a repetida. `$sample`: só o cabeçalho e uma linha de exemplo, sem ler nem marcar a fila.
+     *
+     * O arquivo do Google segue o modelo da importação de cliques (legado), que só tem a coluna do gclid: as
+     * conversões que chegaram só com wbraid ou gbraid (iPhone) não entram nele e ficam na fila para a Data Manager API.
      */
     public function file(string $destination, ?Carbon $now = null, bool $sample = false): string
     {
@@ -145,7 +153,11 @@ class ConversionsService
             $rows = collect([$row]);
         } else {
             $window = $now->copy()->subDays(self::WINDOW_DAYS);
+            if ($destination === 'GOOGLE_ADS') {
+                $this->noteBraidOnly($now);
+            }
             $rows = MarketingConversion::admin()->where('destination', $destination)
+                ->when($destination === 'GOOGLE_ADS', static fn ($q) => $q->where('clickKind', 'gclid'))
                 ->where(static fn ($q) => $q->where('status', 'PENDING')->orWhere(static fn ($q) => $q->where('status', 'SENT')->where('sentAt', '>=', $now->copy()->subDays(self::FILE_REPEAT_DAYS))))
                 ->whereRaw('COALESCE("clickAt", "occurredAt") >= ?', [$window->copy()->utc()])->orderBy('occurredAt')->get();
             $rows = $rows->reject(fn (MarketingConversion $r) => $this->leaveOut($r, $now))->values();
@@ -163,18 +175,29 @@ class ConversionsService
 
             return implode("\r\n", $lines)."\r\n";
         }
-        // Google Ads: o fuso vai na linha de parâmetros; gbraid e wbraid só nas colunas próprias (um identificador por linha).
-        // O Order ID é o identificador único do evento (o mesmo transactionId da Data Manager API): reenviar não duplica.
+        // Google Ads: as colunas do modelo da importação de cliques, sem nenhuma a mais (o Google recusa coluna fora do
+        // modelo), e o fuso na linha de parâmetros. O Order ID é o identificador único do evento (o mesmo transactionId
+        // da Data Manager API): reenviar não duplica. Sem valor, a ação de conversão usa o valor padrão dela.
         $tz = (string) config('orvya.commercial_timezone');
-        $lines = ["Parameters:TimeZone=$tz", 'Google Click ID,GBRAID,WBRAID,Conversion Name,Conversion Time,Conversion Value,Conversion Currency,Order ID'];
+        $lines = ["Parameters:TimeZone=$tz", self::GOOGLE_FILE_HEADER];
         foreach ($rows as $r) {
             $lines[] = self::csv([
-                $r->clickKind === 'gclid' ? (string) $r->clickId : '', $r->clickKind === 'gbraid' ? (string) $r->clickId : '', $r->clickKind === 'wbraid' ? (string) $r->clickId : '',
-                $this->settings->name($destination, $r->event), $r->occurredAt->copy()->setTimezone($tz)->format('Y-m-d H:i:s'), $value($r), $r->currency, $r->id,
+                (string) $r->clickId, $this->settings->name($destination, $r->event), $r->occurredAt->copy()->setTimezone($tz)->format('Y-m-d H:i:s'), $value($r), $r->currency, $r->id,
             ]);
         }
 
         return implode("\r\n", $lines)."\r\n";
+    }
+
+    /**
+     * Pendentes do Google só com wbraid ou gbraid: o arquivo não tem coluna para elas. Ficam na fila (a Data Manager
+     * API as envia se for ligada dentro de 90 dias do clique) com o motivo à vista na tela e no comando.
+     */
+    private function noteBraidOnly(Carbon $now): void
+    {
+        MarketingConversion::admin()->where('destination', 'GOOGLE_ADS')->where('status', 'PENDING')->whereIn('clickKind', ['gbraid', 'wbraid'])
+            ->where(static fn ($q) => $q->whereNull('lastResponse')->orWhere('lastResponse', '!=', self::BRAID_ONLY_NOTE))
+            ->update(['lastResponse' => self::BRAID_ONLY_NOTE, 'updatedAt' => $now]);
     }
 
     /** Pendente que ficou fora do envio depois de gravada (oposição ou conta excluída): marca e tira do arquivo. */

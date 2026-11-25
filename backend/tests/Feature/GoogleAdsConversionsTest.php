@@ -2,11 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Core\Context\Ctx;
 use App\Core\Database\Cuid;
 use App\Core\Services\RateLimitService;
 use App\Core\Services\SettingsService;
 use App\Core\Support\Crypto;
 use App\Models\MarketingConversion;
+use App\Models\Tenant;
 use App\Models\TenantAttribution;
 use App\Models\User;
 use App\Modules\Marketing\ConversionSettings;
@@ -22,8 +24,8 @@ use Tests\TestCase;
  * Conversões do Google Ads pelo servidor, pela Data Manager API: padronização e hash do e-mail e do celular, data e
  * hora com o fuso de Brasília, mapeamento evento → ação de conversão, espera de 6 horas do clique, janela de 90 dias,
  * exclusões na hora do envio, novas tentativas com espera crescente, consulta do processamento, teste com
- * validateOnly, o arquivo de importação com Order ID e o cadastro vindo de anúncio, de ponta a ponta. Nenhuma chamada
- * real ao Google (Http::fake).
+ * validateOnly, o arquivo de importação com as colunas do modelo do Google e o Order ID, e o cadastro vindo de
+ * anúncio, de ponta a ponta, pela API e pelo arquivo. Nenhuma chamada real ao Google (Http::fake).
  */
 class GoogleAdsConversionsTest extends TestCase
 {
@@ -392,17 +394,18 @@ class GoogleAdsConversionsTest extends TestCase
 
     public function test_arquivo_traz_o_order_id_amostra_nao_mexe_na_fila_e_some_no_modo_api(): void
     {
+        app(RateLimitService::class)->resetPrefix('conversions-file:');
         $file = ['enabled' => true, 'mode' => 'FILE', 'fileUser' => 'google', 'filePasswordHash' => password_hash('senha-do-arquivo-123', PASSWORD_DEFAULT)];
         app(SettingsService::class)->set(ConversionSettings::KEY, ['policyPublishedAt' => '2026-11-18', 'google' => $file]);
         $o = $this->escritorio(['gclid' => 'GCLID-'.self::uid(), 'arrivedAt' => Carbon::now()->subHours(2)]);
         [$row] = app(ConversionsService::class)->record($o['tenantId'], 'cadastro', $o['tenantId'], null, Carbon::now()->subHour());
         $auth = ['Authorization' => 'Basic '.base64_encode('google:senha-do-arquivo-123')];
         $amostra = (string) AcessoAgent::guest($this)->get('/marketing/conversions/google-ads.csv?amostra=1', $auth)->assertOk()->getContent();
-        $this->assertStringStartsWith("Parameters:TimeZone=America/Sao_Paulo\r\nGoogle Click ID,GBRAID,WBRAID,Conversion Name,Conversion Time,Conversion Value,Conversion Currency,Order ID\r\nTESTE_ORVYA_123,,,Orvya - Cadastro,", $amostra);
+        $this->assertStringStartsWith("Parameters:TimeZone=America/Sao_Paulo\r\nGoogle Click ID,Conversion Name,Conversion Time,Conversion Value,Conversion Currency,Order ID\r\nTESTE_ORVYA_123,Orvya - Cadastro,", $amostra);
         $this->assertStringContainsString(',BRL,AMOSTRA-ORVYA-1', $amostra);
         $this->assertSame('PENDING', $row->fresh()->status, 'a amostra não marca a fila');
         $csv = (string) AcessoAgent::guest($this)->get('/marketing/conversions/google-ads.csv', $auth)->assertOk()->getContent();
-        $this->assertStringContainsString("{$row->clickId},,,Orvya - Cadastro,", $csv);
+        $this->assertStringContainsString("{$row->clickId},Orvya - Cadastro,", $csv);
         $this->assertStringContainsString(",BRL,{$row->id}\r\n", $csv);
         $this->assertSame('SENT', $row->fresh()->status);
         // Pela Data Manager API, o arquivo do Google não existe (a mesma conversão não sai por dois caminhos).
@@ -449,5 +452,86 @@ class GoogleAdsConversionsTest extends TestCase
         // Um segundo envio da rodada não repete o que já saiu.
         app(GoogleAdsConversions::class)->run(Carbon::now(), 1000);
         $this->assertCount(1, collect($this->ingestedFor($a->tenantId))->filter(static fn ($b) => $b['events'][0]['transactionId'] === $row->id));
+    }
+
+    /**
+     * Caminho sem API, de ponta a ponta: a chegada por /signup?gclid=TESTE_ORVYA_123&utm_source=google&utm_medium=cpc,
+     * o cadastro com o código do e-mail, os campos gravados com a conta e as linhas "Orvya - Cadastro" e
+     * "Orvya - Início do teste" no arquivo da importação programada, com o horário de Brasília e o Order ID.
+     */
+    public function test_cadastro_vindo_de_anuncio_entra_no_arquivo_do_google_com_o_nome_exato_da_acao(): void
+    {
+        foreach (['signup:ip:', 'signup:resend:', 'signup:verify:', 'conversions-file:'] as $prefix) {
+            app(RateLimitService::class)->resetPrefix($prefix);
+        }
+        $settings = app(SettingsService::class);
+        $trial = $settings->get('signup.trialEnabled');
+        $settings->set('signup.trialEnabled', true);
+        $settings->set(ConversionSettings::KEY, ['policyPublishedAt' => '2026-11-18', 'google' => [
+            'enabled' => true, 'mode' => 'FILE', 'fileUser' => 'orvya-google-ads', 'filePasswordHash' => password_hash('senha-do-arquivo-de-teste-123', PASSWORD_DEFAULT),
+        ]]);
+        try {
+            $arrived = Carbon::now()->subMinutes(3)->startOfSecond();
+            $origin = ['gclid' => 'TESTE_ORVYA_123', 'utm_source' => 'google', 'utm_medium' => 'cpc', 'lp' => '/signup', 'ts' => $arrived->copy()->utc()->format('Y-m-d\TH:i:s\Z')];
+            $email = 'arquivo-'.self::uid().'@teste.local';
+            $agent = AcessoAgent::guest($this);
+            $start = $agent->post('/auth/signup', ['name' => 'Advogado Teste', 'officeName' => 'Escritório '.self::uid(), 'email' => $email, 'phone' => '(45) 99999-1234', 'password' => 'Senha-Bem-Segura-2026!', 'origin' => $origin]);
+            $start->assertStatus(201);
+            $agent->post('/auth/signup/verify', ['token' => (string) $start->json('token'), 'code' => $this->codigoEnviado($email, 'signup-verification')])->assertOk();
+
+            $user = User::admin()->where('email', $email)->firstOrFail();
+            $a = TenantAttribution::admin()->where('userId', $user->id)->firstOrFail();
+            $this->assertSame(['TESTE_ORVYA_123', null, null, 'google', 'cpc', '/signup'], [$a->gclid, $a->gbraid, $a->wbraid, $a->utmSource, $a->utmMedium, $a->landingPage]);
+            $this->assertTrue($a->arrivedAt->equalTo($arrived));
+            $signup = $this->google($a->tenantId, 'cadastro');
+            $started = $this->google($a->tenantId, 'teste_iniciado');
+            $this->assertSame(['PENDING', 'gclid', 'TESTE_ORVYA_123', null], [$signup->status, $signup->clickKind, $signup->clickId, $signup->valueCents]);
+            // No modo arquivo, nada espera as 6 horas da API: a linha já pode sair na próxima leitura do Google.
+            $this->assertNull($signup->nextAttemptAt);
+
+            $auth = ['Authorization' => 'Basic '.base64_encode('orvya-google-ads:senha-do-arquivo-de-teste-123')];
+            $csv = (string) AcessoAgent::guest($this)->get('/marketing/conversions/google-ads.csv', $auth)->assertOk()->getContent();
+            $lines = explode("\r\n", $csv);
+            $this->assertSame(['Parameters:TimeZone=America/Sao_Paulo', ConversionsService::GOOGLE_FILE_HEADER], array_slice($lines, 0, 2));
+            $at = static fn (MarketingConversion $r) => $r->occurredAt->copy()->setTimezone('America/Sao_Paulo')->format('Y-m-d H:i:s');
+            $this->assertContains("TESTE_ORVYA_123,Orvya - Cadastro,{$at($signup)},,BRL,{$signup->id}", $lines);
+            $this->assertContains("TESTE_ORVYA_123,Orvya - Início do teste,{$at($started)},,BRL,{$started->id}", $lines);
+            $this->assertStringNotContainsString($email, $csv, 'o arquivo não leva dado pessoal');
+            $this->assertSame(['SENT', 'SENT'], [$signup->fresh()->status, $started->fresh()->status]);
+            // A leitura seguinte repete a linha com o mesmo Order ID (se a importação anterior falhou); o Google descarta a repetida.
+            $again = explode("\r\n", (string) AcessoAgent::guest($this)->get('/marketing/conversions/google-ads.csv', $auth)->assertOk()->getContent());
+            $this->assertCount(1, array_filter($again, static fn (string $l) => str_ends_with($l, ",{$signup->id}")));
+        } finally {
+            $trial === null ? $settings->remove('signup.trialEnabled') : $settings->set('signup.trialEnabled', $trial);
+        }
+    }
+
+    public function test_arquivo_deixa_de_fora_contas_internas_acesso_como_outra_pessoa_e_quem_se_opos(): void
+    {
+        app(RateLimitService::class)->resetPrefix('conversions-file:');
+        app(SettingsService::class)->set(ConversionSettings::KEY, ['policyPublishedAt' => '2026-11-18', 'google' => [
+            'enabled' => true, 'mode' => 'FILE', 'fileUser' => 'google', 'filePasswordHash' => password_hash('senha-do-arquivo-123', PASSWORD_DEFAULT),
+        ]]);
+        $record = static fn (string $tenantId) => app(ConversionsService::class)->record($tenantId, 'cadastro', $tenantId, null, Carbon::now());
+        // Demonstração e desenvolvimento (escritórios "dev-") e equipe da plataforma: nem entram na fila.
+        $demo = $this->escritorio(['gclid' => 'GCLID-DEMO-'.self::uid(), 'arrivedAt' => Carbon::now()->subHour()]);
+        Tenant::admin()->where('id', $demo['tenantId'])->update(['slug' => 'dev-'.self::uid()]);
+        $this->assertSame([], $record($demo['tenantId']));
+        $equipe = $this->escritorio(['gclid' => 'GCLID-EQUIPE-'.self::uid(), 'arrivedAt' => Carbon::now()->subHour()]);
+        User::admin()->where('id', $equipe['userId'])->update(['platformRole' => 'SUPER_ADMIN']);
+        $this->assertSame([], $record($equipe['tenantId']));
+        // O suporte acessando como outra pessoa não gera conversão.
+        $suporte = $this->escritorio(['gclid' => 'GCLID-SUPORTE-'.self::uid(), 'arrivedAt' => Carbon::now()->subHour()]);
+        $this->assertSame([], Ctx::runAsTenant($suporte['tenantId'], static fn () => $record($suporte['tenantId']), ['userId' => $suporte['userId'], 'impersonatedBy' => 'suporte']));
+        // Oposição feita depois do evento e antes da leitura: a linha vira EXCLUDED e não vai no arquivo.
+        $opositor = $this->escritorio(['gclid' => 'GCLID-OPOSICAO-'.self::uid(), 'arrivedAt' => Carbon::now()->subHour()]);
+        [$row] = $record($opositor['tenantId']);
+        User::admin()->where('id', $opositor['userId'])->update(['adMeasurementOptOutAt' => Carbon::now()]);
+        $csv = (string) AcessoAgent::guest($this)->get('/marketing/conversions/google-ads.csv', ['Authorization' => 'Basic '.base64_encode('google:senha-do-arquivo-123')])->assertOk()->getContent();
+        foreach ([$demo, $equipe, $suporte, $opositor] as $o) {
+            $this->assertStringNotContainsString((string) TenantAttribution::admin()->where('tenantId', $o['tenantId'])->value('gclid'), $csv);
+        }
+        $this->assertSame('EXCLUDED', $row->fresh()->status);
+        $this->assertStringContainsString('se opôs', (string) $row->fresh()->lastResponse);
     }
 }
