@@ -49,7 +49,8 @@ function DayButton({ children, className, ...props }: ComponentProps<typeof Cale
       aria-pressed={!!modifiers.selected}
     >
       {children}
-      {count > 0 && <Counter value={count} tone="danger" className={cn('pointer-events-none absolute -top-1 -right-1 z-10 h-3.5 min-w-3.5 px-0.5 py-0 leading-none text-[9px]!', modifiers.selected && 'bg-background')} />}
+      {/* O contador sólido do menu lateral (Publicações), no canto do dia. O `!` vence o `[&>span]:text-xs` do botão do dia. */}
+      {count > 0 && <Counter value={count} tone="danger" solid className="pointer-events-none absolute -top-1.5 -right-1.5 z-10 text-[11px]!" />}
     </CalendarDayButton>
   );
 }
@@ -62,7 +63,7 @@ function CaptionLabel({ children, ...props }: ComponentProps<'span'>) {
       {children}
       {showMonthCount && total > 0 && (
         <>
-          <Counter value={total} tone="danger" />
+          <Counter value={total} tone="danger" solid />
           <span className="sr-only">{total === 1 ? 'compromisso' : 'compromissos'} no mês</span>
         </>
       )}

@@ -66,9 +66,9 @@ describe('gaveta', () => {
   });
 });
 
-function Form({ saving = false, disabled = false, danger, placement = 'drawer', onSubmit, onClose }: { saving?: boolean; disabled?: boolean; danger?: boolean; placement?: 'center' | 'drawer'; onSubmit: () => void; onClose: () => void }) {
+function Form({ saving = false, disabled = false, danger, placement = 'drawer', baselineKey, onSubmit, onClose }: { saving?: boolean; disabled?: boolean; danger?: boolean; placement?: 'center' | 'drawer'; baselineKey?: string; onSubmit: () => void; onClose: () => void }) {
   return (
-    <FormModal open placement={placement} onClose={onClose} title="Novo escritório" confirmLabel="Criar escritório" onConfirm={onSubmit} loading={saving} disabled={disabled} danger={danger}>
+    <FormModal open placement={placement} onClose={onClose} title="Novo escritório" confirmLabel="Criar escritório" onConfirm={onSubmit} loading={saving} disabled={disabled} danger={danger} baselineKey={baselineKey}>
       <label>Nome <input name="name" /></label>
     </FormModal>
   );
@@ -98,6 +98,19 @@ describe('formulário em modal ou gaveta', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
     fireEvent.click(within(await screen.findByRole('dialog', { name: 'Descartar alterações?' })).getByRole('button', { name: 'Descartar alterações' }));
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+  });
+
+  it('o que uma etapa salvou sem fechar (baselineKey) deixa de contar como alteração a descartar', async () => {
+    const onClose = vi.fn();
+    const view = render(<FeedbackProvider><Form onSubmit={vi.fn()} onClose={onClose} /></FeedbackProvider>);
+    await nextFrame();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Nome' }), { target: { value: 'Silva Advocacia' } });
+    await flush();
+    view.rerender(<FeedbackProvider><Form baselineKey="salvo" onSubmit={vi.fn()} onClose={onClose} /></FeedbackProvider>);
+    await nextFrame();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(screen.queryByRole('dialog', { name: 'Descartar alterações?' })).toBeNull();
   });
 
   it('envia pelo botão principal do rodapé, mas não enquanto salva ou quando desligado', async () => {

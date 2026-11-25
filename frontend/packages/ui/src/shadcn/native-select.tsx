@@ -152,7 +152,10 @@ function NativeSelect({ className, size = 'sm', ref, children, leadingIcon, onCr
           ref={menu}
           data-native-select-menu=""
           className="min-w-(--radix-dropdown-menu-trigger-width)"
-          aria-label={props['aria-label'] ?? 'Opções'}
+          // O menu tem o nome do campo: o rótulo do `Field` (`aria-labelledby`) ou o `aria-label`. Sem isso, o Radix o
+          // ligaria à âncora, que é oculta e sem texto, e o menu ficaria sem nome.
+          aria-labelledby={props['aria-labelledby']}
+          aria-label={props['aria-labelledby'] ? undefined : props['aria-label'] ?? 'Opções'}
           onCloseAutoFocus={(event) => { event.preventDefault(); control.current?.focus({ preventScroll: true }); }}
         >
           <DropdownMenuRadioGroup value={current} onValueChange={(value) => { setGroups(null); if (control.current) commitValue(control.current, value); }}>

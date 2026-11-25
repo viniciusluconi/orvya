@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  Avatar, avatarInitials, Badge, Banner, ChecklistWidget, Chip, Counter, Disclosure, EmptyState, ErrorState, Field, FileDrop, FormSection, Icon, PeriodNav,
+  ActionChip, ActionChipButton, Avatar, avatarInitials, Badge, Banner, ChecklistWidget, Chip, Counter, Disclosure, EmptyState, ErrorState, Field, FileDrop, FormSection, Icon, PeriodNav,
   PageLoading, Radio, RadioGroup, RepeatableRows, SecondarySidebar, Segmented, Spinner, Switch, TableSurface, TextInput,
 } from '@orvya/ui';
 import { INVOICE_STATUS_LABEL } from '@orvya/shared';
@@ -111,6 +111,39 @@ describe('selos, contadores, avatares e etiquetas', () => {
     expect(counters[1].className).toContain('text-destructive-soft-foreground');
     expect(counters[1].className).toContain('bg-transparent');
     expect(screen.getByRole('img', { name: '123 não lidas' }).getAttribute('data-tone')).toBe('success');
+  });
+
+  it('o contador sólido, do menu lateral e do calendário, é cheio na cor do tom com o número em branco', () => {
+    render(<Counter value={33} tone="danger" solid />);
+    const counter = document.querySelector('[data-slot="counter"]')!;
+    expect(counter.textContent).toBe('33');
+    expect(counter.className).toContain('bg-(--identity-danger)');
+    expect(counter.className).toContain('text-white');
+    expect(counter.className).not.toContain('bg-transparent');
+    expect(counter.className).not.toContain('text-destructive-soft-foreground');
+  });
+
+  it('o chip de ação é um botão com o rótulo visível e, com ações, um grupo nomeado com os botões de ícone', () => {
+    const open = vi.fn();
+    const vote = vi.fn();
+    render(<>
+      <ActionChip icon={<Icon name="event_available" aria-hidden />} groupLabel="Sugestão de audiência: Criar audiência" aria-label="Sugestão: Criar audiência" onClick={open}
+        actions={<ActionChipButton label="Sugestão correta" aria-pressed={false} onClick={vote}><Icon name="thumb_up" aria-hidden /></ActionChipButton>}>
+        Criar audiência
+      </ActionChip>
+      <ActionChip tone="ai" icon={<Icon name="auto_awesome" gradient="ai" aria-hidden />} aria-expanded={false}>Analisar com IA</ActionChip>
+    </>);
+    const group = screen.getByRole('group', { name: 'Sugestão de audiência: Criar audiência' });
+    fireEvent.click(within(group).getByRole('button', { name: 'Sugestão: Criar audiência' }));
+    expect(open).toHaveBeenCalledOnce();
+    fireEvent.click(within(group).getByRole('button', { name: 'Sugestão correta' }));
+    expect(vote).toHaveBeenCalledOnce();
+    // No tom da IA, sem ações, não há grupo: o próprio botão leva o texto, e o ícone usa o degradê em vez de currentColor.
+    const ai = screen.getByRole('button', { name: 'Analisar com IA' });
+    expect(ai.closest('[data-slot="action-chip"]')!.getAttribute('data-tone')).toBe('ai');
+    expect(ai.closest('[role="group"]')).toBeNull();
+    expect(ai.querySelector('svg')!.getAttribute('fill')).toMatch(/^url\(#icon-gradient-/);
+    expect(ai.querySelectorAll('defs stop')).toHaveLength(2);
   });
 
   it('o selo interativo é o próprio controle, com o nome visível, o tom e a ação nativa', () => {

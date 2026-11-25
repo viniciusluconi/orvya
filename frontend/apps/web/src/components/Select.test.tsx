@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -12,13 +12,20 @@ const options = [
   { value: 'd', label: 'Contrato' },
 ];
 
+/** O jsdom não tem `PointerEvent`: o `pointerType` vai direto no evento, como o navegador o entrega. */
+function pointerDown(target: Element, pointerType: 'mouse' | 'touch' | 'pen') {
+  const event = createEvent.pointerDown(target, { button: 0 });
+  Object.defineProperty(event, 'pointerType', { value: pointerType });
+  fireEvent(target, event);
+}
+
 describe('Select com o controle nativo, a lista do design system e o contrato de formulário', () => {
   it('o clique do mouse abre o menu compartilhado no lugar da lista do navegador, e a escolha grava no select', async () => {
     const change = vi.fn();
     render(<form><Select name="type" aria-label="Tipo" defaultValue="c" options={options} onChange={change} /></form>);
     const control = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Tipo' });
     expect(control.tagName).toBe('SELECT');
-    fireEvent.pointerDown(control, { button: 0, pointerType: 'mouse' });
+    pointerDown(control, 'mouse');
     // O padrão do mousedown é cancelado: a lista do navegador não abre.
     expect(fireEvent.mouseDown(control, { button: 0 })).toBe(false);
     const menu = await screen.findByRole('menu', { name: 'Tipo' });
@@ -46,9 +53,23 @@ describe('Select com o controle nativo, a lista do design system e o contrato de
       fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
       await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
     }
-    fireEvent.pointerDown(control, { button: 0, pointerType: 'touch' });
-    expect(fireEvent.mouseDown(control, { button: 0 })).toBe(true);
-    expect(screen.queryByRole('menu')).toBeNull();
+    for (const pointer of ['touch', 'pen'] as const) {
+      pointerDown(control, pointer);
+      expect(fireEvent.mouseDown(control, { button: 0 })).toBe(true);
+      expect(screen.queryByRole('menu')).toBeNull();
+    }
+  });
+
+  it('o menu leva o nome do rótulo do Field, e não o da âncora oculta', async () => {
+    render(<Field label="Situação"><Select defaultValue="a" options={options} /></Field>);
+    const control = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Situação' });
+    pointerDown(control, 'mouse');
+    fireEvent.mouseDown(control, { button: 0 });
+    const menu = await screen.findByRole('menu', { name: 'Situação' });
+    expect(menu.getAttribute('aria-labelledby')).toBe(control.getAttribute('aria-labelledby'));
+    fireEvent.keyDown(menu, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    expect(document.activeElement).toBe(control);
   });
 
   it('preserva valor controlado, nome, erro, FormData e uma única opção vazia', () => {

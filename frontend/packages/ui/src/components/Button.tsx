@@ -59,7 +59,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   );
 });
 
-/** Hover dos botões de ação: um cinza da mesma paleta, pouco mais escuro que o hover das linhas (`--muted`). */
+/** Hover dos botões de ação: o mesmo cinza do hover dos botões secundários (`--action-hover`). */
 export const actionHover = 'hover:bg-action-hover aria-expanded:bg-action-hover';
 
 export const IconButton = forwardRef<HTMLButtonElement, ButtonProps & { label: string }>(function IconButton(

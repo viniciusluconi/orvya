@@ -60,7 +60,8 @@ const buttonVariants = cva(
       {
         variant: "ghost",
         size: ["icon-xs", "icon-sm", "icon-lg"],
-        className: "hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50",
+        // Hover dos botões de ação no cinza do hover dos secundários (--action-hover), como o IconButton.
+        className: "hover:bg-action-hover hover:text-foreground aria-expanded:bg-action-hover aria-expanded:text-foreground",
       },
     ],
     defaultVariants: {

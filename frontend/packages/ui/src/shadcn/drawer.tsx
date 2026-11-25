@@ -53,7 +53,7 @@ export function DrawerContent({ ref, className, style, onFocusCapture, ...props 
 export function DrawerHeader({ className, children, ...props }: ComponentProps<'div'>) {
   return (
     <div data-slot="drawer-header" className={cn('relative flex flex-col gap-1.5', className)} {...props}>
-      <Primitive.Handle preventCycle className="absolute top-1/2 left-1 h-6! w-1! -translate-y-1/2 touch-none bg-border!" />
+      {/* Sem a alça do vaul: o CSS dele a põe no fluxo do cabeçalho e ela empurrava o título. */}
       {children}
     </div>
   );

@@ -148,7 +148,22 @@ export function EntityIcon({ children, size = 'md', active = true, className }: 
   );
 }
 
-export function Counter({ value, tone = 'info', label, className }: { value: number; tone?: BadgeTone; label?: string; className?: string }) {
+/** Fundo do contador sólido: a cor forte do tom, a mesma nos dois temas, sob o número em branco. */
+const SOLID_COUNTER: Record<BadgeTone, string> = {
+  danger: 'bg-(--identity-danger)',
+  success: 'bg-(--identity-success)',
+  warning: 'bg-(--identity-warning)',
+  caution: 'bg-(--identity-warning)',
+  info: 'bg-(--identity-primary)',
+  primary: 'bg-(--identity-primary)',
+  neutral: 'bg-(--identity-graphite)',
+};
+
+/**
+ * Quantidade num selo. Contornado por padrão; `solid` é o selo cheio do menu lateral (ex.: Publicações) e dos dias do
+ * calendário da área de trabalho: fundo na cor do tom e número branco de 11 px em 600, sem contorno.
+ */
+export function Counter({ value, tone = 'info', label, solid, className }: { value: number; tone?: BadgeTone; label?: string; solid?: boolean; className?: string }) {
   return (
     <Badge
       tone={tone}
@@ -156,10 +171,90 @@ export function Counter({ value, tone = 'info', label, className }: { value: num
       role="img"
       aria-label={label ?? String(value)}
       title={value > 99 ? (label ?? String(value)) : undefined}
-      className={cn('tabular-nums', className)}
+      className={cn('tabular-nums', solid && [SOLID_COUNTER[tone], 'px-1 py-0 text-[11px] leading-4 font-semibold normal-case text-white outline-0'], className)}
     >
       {value > 99 ? '99+' : value}
     </Badge>
+  );
+}
+
+export type ActionChipTone = 'primary' | 'ai';
+
+const ACTION_CHIP_TONE: Record<ActionChipTone, string> = {
+  // O contorno do Badge: a cor do texto a 60%.
+  primary: 'text-primary-text outline-1 outline-solid -outline-offset-1 outline-[color:color-mix(in_srgb,currentColor_60%,transparent)]',
+  // Contorno em degradê (`.ai-outline`, styles/shadcn.css). O roxo é a cor de base do hover e do foco.
+  ai: 'ai-outline text-ai-violet',
+};
+
+/** Texto em degradê da IA, do roxo ao azul. */
+const AI_TEXT = 'bg-linear-to-r from-ai-violet to-ai-blue bg-clip-text text-transparent';
+
+/**
+ * Parte clicável do chip: ocupa toda a altura, e o fundo do hover chega às bordas, recortado pelo raio do chip. O foco
+ * do teclado é a linha de foco do design system por dentro, já que o chip recorta o que passa da borda.
+ */
+const CHIP_SEGMENT =
+  'inline-flex min-w-0 items-center hover:bg-current/10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--focus-outline) disabled:pointer-events-none disabled:opacity-50';
+
+/**
+ * Ação sugerida em forma de etiqueta, na própria linha: criar a audiência que o andamento indica, analisar a publicação
+ * com IA. Tem a tipografia do Badge (9 px, caixa alta, 500), o ícone de 11 px e 24 px de altura, a área mínima de toque.
+ * `actions` ficam à direita, depois de um divisor, com o `ActionChipButton` (ex.: os polegares da sugestão), e o chip
+ * vira um grupo com o nome `groupLabel`. O tom `ai` pinta o contorno, o texto e o ícone (`gradient="ai"`) com o degradê
+ * de roxo para azul da IA. As demais props vão para o botão principal.
+ */
+export function ActionChip({
+  tone = 'primary',
+  icon,
+  children,
+  actions,
+  groupLabel,
+  dashed,
+  className,
+  type = 'button',
+  ...props
+}: Omit<ComponentProps<'button'>, 'children'> & {
+  tone?: ActionChipTone;
+  icon: ReactNode;
+  children: ReactNode;
+  actions?: ReactNode;
+  groupLabel?: string;
+  /** Contorno tracejado: a sugestão pede conferência (ex.: baixa confiança). */
+  dashed?: boolean;
+}) {
+  return (
+    <span
+      data-slot="action-chip"
+      data-tone={tone}
+      role={actions ? 'group' : undefined}
+      aria-label={actions ? groupLabel : undefined}
+      className={cn(
+        'inline-flex min-h-6 max-w-full shrink-0 items-stretch overflow-hidden rounded-xs text-[9px] leading-[normal] font-medium uppercase',
+        ACTION_CHIP_TONE[tone],
+        dashed && 'outline-dashed',
+        className,
+      )}
+    >
+      <button
+        type={type}
+        {...props}
+        className={cn(CHIP_SEGMENT, 'gap-[7px] px-[7px] py-1 text-left whitespace-normal [overflow-wrap:anywhere] [&>[data-symbol]]:size-[11px]')}
+      >
+        {icon}
+        <span className={cn(tone === 'ai' && AI_TEXT)}>{children}</span>
+      </button>
+      {actions && <span className="flex items-stretch border-l border-[color:color-mix(in_srgb,currentColor_30%,transparent)]">{actions}</span>}
+    </span>
+  );
+}
+
+/** Ação só de ícone dentro do `ActionChip`: 24 px de largura, ícone de 14 px na cor do chip e a dica com o `label`. */
+export function ActionChipButton({ label, className, type = 'button', ...props }: ComponentProps<'button'> & { label: string }) {
+  return (
+    <Tooltip content={label}>
+      <button type={type} aria-label={label} {...props} className={cn(CHIP_SEGMENT, 'w-6 justify-center [&>[data-symbol]]:size-3.5', className)} />
+    </Tooltip>
   );
 }
 

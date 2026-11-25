@@ -1,4 +1,4 @@
-import { forwardRef, type CSSProperties, type HTMLAttributes } from 'react';
+import { forwardRef, useId, type CSSProperties, type HTMLAttributes } from 'react';
 import { cn } from './lib/utils';
 import { MATERIAL_SYMBOLS, MATERIAL_SYMBOLS_FILLED, type MaterialSymbolName } from './material-symbols';
 /** Nome de um símbolo do catálogo do app (Material Symbols Rounded). */
@@ -25,6 +25,11 @@ export interface AppIconProps extends Omit<HTMLAttributes<HTMLSpanElement>, 'chi
   size?: IconSize | '100%';
   /** Variante preenchida (FILL 1) do mesmo símbolo: estado selecionado (estrela, item ativo do menu) e ícones de status. */
   filled?: boolean;
+  /**
+   * Desenho em degradê no lugar de currentColor. `ai`: do roxo ao azul da IA (papéis `--ai-violet` e `--ai-blue`, que
+   * mudam com o tema), nos botões e chips de IA.
+   */
+  gradient?: 'ai';
 }
 
 const warned = new Set<string>();
@@ -38,8 +43,10 @@ function warnOnce(message: string) {
  * segue `size`, o contexto ou utilitários size-*, e o desenho, na grade de 960, ocupa a caixa em currentColor.
  */
 export const SymbolIcon = forwardRef<HTMLSpanElement, AppIconProps & { name: SemanticIconName }>(function SymbolIcon(
-  { name, size, filled = false, className, style, ...props }, ref,
+  { name, size, filled = false, gradient, className, style, ...props }, ref,
 ) {
+  // Um degradê por ícone, com id próprio: não depende de definições globais no documento.
+  const gradientId = `icon-gradient-${useId().replace(/[^\w-]/g, '')}`;
   const known = Object.hasOwn(MATERIAL_SYMBOLS, name);
   if (!known) warnOnce(`Ícone não cadastrado: ${name}`);
   const symbol: MaterialSymbolName = known ? name : 'help';
@@ -58,7 +65,15 @@ export const SymbolIcon = forwardRef<HTMLSpanElement, AppIconProps & { name: Sem
     className={cn('app-icon', className)}
     style={size ? { '--icon-size': size === '100%' ? size : `var(--icon-${size})`, ...style } as CSSProperties : style}
   >
-    <svg viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true" focusable="false">
+    <svg viewBox="0 -960 960 960" fill={gradient ? `url(#${gradientId})` : 'currentColor'} aria-hidden="true" focusable="false">
+      {gradient && (
+        <defs>
+          <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" style={{ stopColor: 'var(--ai-violet)' }} />
+            <stop offset="1" style={{ stopColor: 'var(--ai-blue)' }} />
+          </linearGradient>
+        </defs>
+      )}
       <path d={solid ?? MATERIAL_SYMBOLS[symbol]} />
     </svg>
   </span>;

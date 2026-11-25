@@ -135,9 +135,10 @@ describe('mapa de ícones Material Symbols Rounded', () => {
     expect(MATERIAL_SYMBOLS_SOURCE).toMatchObject({ family: 'Material Symbols Rounded', axes: { FILL: 0, wght: 200, GRAD: 200, opsz: 24 }, exceptions: { names: ['close', 'search'], wght: 600, GRAD: 0 } });
     expect(MATERIAL_SYMBOLS_SOURCE.version).toMatch(/^v\d+$/);
     // Tamanho óptico 24 (o padrão), e não o 20, de traço fino e glifo pequeno nos 16–20 px da interface, nem o 48 dos
-    // pacotes npm: o traço do "+" tem 80 unidades da grade de 960 (de -440 a -520) e as pontas são arredondadas (q).
-    expect(MATERIAL_SYMBOLS.add).toBe('M440-440H240q-17 0-28-11T200-480q0-17 12-28T240-520h200v-200q0-17 12-28T480-760q17 0 29 12T520-720v200h200q17 0 29 12T760-480q0 17-11 29T720-440H520v200q0 17-11 29T480-200q-17 0-28-11T440-240v-200Z');
-    expect(MATERIAL_SYMBOLS.keyboard_arrow_down).toBe('M465-363q-7-3-13-9L268-556q-11-11-11-28t11-28q11-11 28-11t28 11l156 156 156-156q11-11 28-11t28 11q11 11 11 28t-11 28L508-372q-6 6-13 9t-15 2q-8 0-15-2Z');
+    // pacotes npm. Com o peso 200 e o GRAD 200 (desde 25/11/2026), o traço do "+" tem 66 unidades da grade de 960 (de
+    // -448 a -514) e as pontas continuam arredondadas (q).
+    expect(MATERIAL_SYMBOLS.add).toBe('M447-448H241q-13 0-23-10T208-481q0-14 10-23Q228-514 241-514h206v-206q0-13 10-23t23-10q14 0 23 10Q513-733 513-720v206h206q14 0 23 10t10 23q0 14-10 23Q733-448 719-448H513v206q0 14-10 23T480-209q-14 0-23-10Q447-228 447-242v-206Z');
+    expect(MATERIAL_SYMBOLS.keyboard_arrow_down).toBe('M464-375q-7-3-15-10L270-565q-10-9-10-23-1-13 10-23 10-11 23-11 13 0 23 11L481-446l165-165q9-10 23-10 13-1 23 10 11 10 11 23 0 13-11 23L513-385q-8 7-15 10-8 3-17 3t-17-3Z');
   });
 
   it('tem a variante preenchida de todo ícone exibido com filled', () => {

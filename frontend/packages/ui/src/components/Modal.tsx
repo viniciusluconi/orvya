@@ -186,6 +186,11 @@ export interface FormModalProps {
   headerActions?: ReactNode;
   /** Ação secundária à esquerda do rodapé (ex.: excluir). */
   footerStart?: ReactNode;
+  /**
+   * Ao mudar com o formulário aberto, o que está preenchido passa a ser a linha de base: o que uma etapa salvou sem
+   * fechar (ex.: as notas da troca de versão) deixa de contar como alteração a descartar.
+   */
+  baselineKey?: string | number;
 }
 
 /**
@@ -193,15 +198,15 @@ export interface FormModalProps {
  * (Enter também envia). Pede confirmação antes de descartar o que foi digitado e não fecha enquanto salva. É o mesmo
  * componente nas confirmações com campos e nos cadastros do aplicativo e do Super Admin.
  */
-export function FormModal({ open, onClose, title, description, children, confirmLabel = 'Confirmar', onConfirm, loading, disabled, danger, placement = 'center', size, width, headerActions, footerStart }: FormModalProps) {
+export function FormModal({ open, onClose, title, description, children, confirmLabel = 'Confirmar', onConfirm, loading, disabled, danger, placement = 'center', size, width, headerActions, footerStart, baselineKey }: FormModalProps) {
   const formId = useId();
   const form = useRef<HTMLFormElement>(null);
   const baseline = useRef('');
   const [dirty, setDirty] = useState(false);
   const signature = () => JSON.stringify(Array.from(form.current?.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input, select, textarea') ?? [])
     .map((field) => [field.name || field.id, field.type, field.value, 'checked' in field ? field.checked : undefined]));
-  // A linha de base é tirada quando o formulário monta (a cada abertura) e confirmada no quadro seguinte, depois que
-  // campos com valor inicial assíncrono (máscaras, seletores) se acomodam.
+  // A linha de base é tirada quando o formulário monta (a cada abertura, ou quando `baselineKey` muda) e confirmada no
+  // quadro seguinte, depois que campos com valor inicial assíncrono (máscaras, seletores) se acomodam.
   useLayoutEffect(() => {
     if (!open) return;
     baseline.current = signature();
@@ -209,7 +214,7 @@ export function FormModal({ open, onClose, title, description, children, confirm
     const frame = requestAnimationFrame(() => { baseline.current = signature(); });
     return () => cancelAnimationFrame(frame);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  }, [open, baselineKey]);
   const guard = useDraftGuard(open && dirty, !!loading);
   const changed = () => queueMicrotask(() => setDirty(signature() !== baseline.current));
   const requestClose = () => { if (!loading) void guard.close(onClose); };
