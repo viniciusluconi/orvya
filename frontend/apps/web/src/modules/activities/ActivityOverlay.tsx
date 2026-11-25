@@ -276,7 +276,7 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
                   ) : b.type === 'CONSULTATION' ? (
                     <Link to={`/app/consultations/${b.id}`} className="text-primary-text no-underline hover:text-primary-text hover:underline">{b.title}</Link>
                   ) : (
-                    <a data-slot="link" className="text-sm font-normal text-foreground no-underline hover:text-foreground hover:no-underline" href={`?activity=${b.id}`} onClick={(e) => { e.preventDefault(); openActivity(b.id); }}>{ACTIVITY_TYPE_LABEL[b.type as keyof typeof ACTIVITY_TYPE_LABEL] ?? 'Atividade'}: {b.title}</a>
+                    <a data-slot="link" className="text-sm font-medium text-foreground no-underline hover:text-foreground hover:no-underline" href={`?activity=${b.id}`} onClick={(e) => { e.preventDefault(); openActivity(b.id); }}>{ACTIVITY_TYPE_LABEL[b.type as keyof typeof ACTIVITY_TYPE_LABEL] ?? 'Atividade'}: {b.title}</a>
                   )}
                 </span>
               ))}
@@ -444,7 +444,7 @@ function SubActivities({ a, onOpen, onToggle }: { a: ActivityDetail; onOpen: (id
       {addMenu && <div className="mb-3 flex justify-end">{addMenu}</div>}
       {a.children.map((c) => (
         <div key={c.id} className="group/row flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border py-2 last:border-b-0 hover:bg-list-hover">
-          {/* Título de atividade em 500, como nas listas; o `!` vence o 400 que a regra global dá aos botões. */}
+          {/* Título de atividade em 500, como nas listas; o `!` vence o 600 que a regra global dá aos botões. */}
           <ShadButton variant="ghost" className={cn("block min-w-0 flex-1 overflow-hidden text-left text-ellipsis font-medium!", c.overdue && c.status === 'OPEN' && "text-destructive hover:text-destructive", c.status !== 'OPEN' && "line-through")} onClick={() => onOpen(c.id)}>
             {c.title}
           </ShadButton>

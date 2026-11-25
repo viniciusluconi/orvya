@@ -419,7 +419,7 @@ function Card({ a, name, meId, overlay }: { a: Activity; name: (id: string) => s
           {a.status === 'CANCELED' && <Badge tone="neutral">Cancelada</Badge>}
         </div>}
         {/* Checkbox na primeira linha do título; as linhas seguintes do título alinham com o texto. O título fica em 500,
-            como nas listas de atividades: o `!` vence o 400 que a regra global dá aos botões. */}
+            como nas listas de atividades: o `!` vence o 600 que a regra global dá aos botões. */}
         <div className="mb-1 flex w-full min-w-0 items-start gap-2">
           {selection && !overlay && <Checkbox className="mt-0.5 [&_[role=checkbox]]:size-(--icon-xs) [&_[role=checkbox]]:text-foreground" aria-label={`Selecionar ${a.title}`} checked={selection.isSelected(a.id)} onCheckedChange={checked => selection.toggle(a.id, checked === true)} />}
           <ShadButton variant="link" data-card-title className={cn("h-auto min-w-0 flex-1 shrink justify-start px-0 py-0 text-left text-sm leading-[1.4] font-medium! whitespace-normal text-foreground no-underline [overflow-wrap:anywhere] hover:text-primary-text hover:no-underline", a.overdue && "text-destructive hover:text-destructive", done && "line-through")} onClick={open}>{a.title}</ShadButton>

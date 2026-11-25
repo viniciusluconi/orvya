@@ -65,7 +65,7 @@ export function PortalShell() {
           <span className={`hidden shrink-0 md:block ${HEADER_LOGO_OFFSET}`}><Logo width={HEADER_LOGO_WIDTH} /></span>
           {info.data?.office && <span className="hidden text-sm text-muted-foreground md:block md:border-l md:border-border md:pl-4">Portal do Cliente · {info.data.office.name}</span>}
           <nav aria-label="Portal do cliente" className="hidden flex-wrap gap-1 rounded-lg bg-muted p-1 md:flex">
-            {/* Página atual em 500, como no menu lateral do app; o `!` vence o 400 que a regra global dá aos botões. */}
+            {/* Página atual em 500, como no menu lateral do app; o `!` vence o 600 que a regra global dá aos botões. */}
             {links.map(([to, label]) => (
               <Button key={to} asChild variant="ghost" size="sm" className="aria-[current=page]:bg-background aria-[current=page]:font-medium! aria-[current=page]:text-foreground">
                 <NavLink to={to} end={to === '/portal'}>{label}</NavLink>

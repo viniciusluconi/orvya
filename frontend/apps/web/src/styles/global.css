@@ -429,11 +429,13 @@ button[aria-current='date']:hover { background-color: var(--identity-navy-subtle
 }
 
 
-/* Ícone e texto mantêm o mesmo espaçamento em todos os botões do app; os botões de texto (link e ghost) ficam em
-   regular (400). */
-[data-slot='button'] { column-gap: 4px; font-weight: 400; }
+/* Ícone e texto mantêm o mesmo espaçamento em todos os botões do app, e todos ficam em semibold (600), inclusive os
+   de texto (link e ghost) e as opções de grupos (página atual, mês, alternâncias). Os links dentro de frases e listas
+   (`size="inline"`) seguem o peso do texto em volta. */
+[data-slot='button'] { column-gap: 4px; font-weight: 600; }
+[data-slot='button'][data-size='inline'] { font-weight: inherit; }
 /* Botões com fundo (primário, outline, secundário, filtro e destrutivo), como no Astrea: 12 px em negrito (600, que a
-   Akzidenz Grotesk desenha na Bold), caixa alta e 0,7 px entre as letras, em todos os tamanhos com texto. Opções que
+   Roboto desenha na SemiBold), caixa alta e 0,7 px entre as letras, em todos os tamanhos com texto. Opções que
    marcam um estado dentro de um grupo (página atual, mês escolhido, alternâncias com `aria-pressed`) seguem o texto
    das opções vizinhas. Os gatilhos de menu, popover e dica do Radix trocam o `data-slot` do botão pelo deles: a classe
    `group/button` da base do Button continua identificando o botão. */
@@ -444,7 +446,7 @@ button[aria-current='date']:hover { background-color: var(--identity-navy-subtle
   letter-spacing: 0.04375rem;
   text-transform: uppercase;
 }
-/* Cabeçalhos de listas e tabelas, como no Astrea: Akzidenz Grotesk de 12 px em semibold (600), caixa alta e Grafite,
+/* Cabeçalhos de listas e tabelas, como no Astrea: Roboto de 12 px em semibold (600), caixa alta e Grafite,
    inclusive nas colunas ordenáveis (botões fantasma). */
 [data-slot='table-head'] :is([data-slot='button'], button) { font-family: var(--font-sans); font-weight: 600; }
 /* Listas do Astrea: no computador, a tabela fica num quadro com a borda das superfícies e o raio de 8 px (a rolagem
