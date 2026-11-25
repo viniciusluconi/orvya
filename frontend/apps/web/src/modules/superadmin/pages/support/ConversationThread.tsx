@@ -7,7 +7,8 @@ import { officePath, userPath } from '../../paths';
 import { useSaPerms } from '../../ui';
 import { Composer, type ComposerHandle } from './Composer';
 import { MessageMedia } from './MessageMedia';
-import { CHANNELS, avatarName, chatDay, chatTime, firstName, modeBadge, sameDay, type OutItem, type QuickReply, type SupportItem, type SupportThread } from './types';
+import { formatPhone } from '@/modules/supportChat/chat';
+import { CHANNELS, SITE_CHAT_ACCOUNT, avatarName, chatDay, chatTime, firstName, modeBadge, sameDay, type OutItem, type QuickReply, type SupportItem, type SupportThread } from './types';
 import { WaText } from './wa';
 
 export type ThreadBusy = 'send' | 'media' | 'contact' | 'take' | 'release' | 'close' | null;
@@ -42,7 +43,8 @@ const AUTHOR_ICON: Record<OutItem['author'], IconName> = { TEAM: 'support_agent'
  * Devolver e Encerrar), as mensagens com os arquivos e a situação de cada envio, e a resposta da equipe: texto, emoji e
  * arquivo só quando o canal deixa (no WhatsApp, a janela de 24 h); fora dela, e para começar a conversa, um modelo
  * aprovado. Arquivo arrastado para a conversa vai para a caixa de mensagem. No chat do site: o e-mail informado no lugar
- * do celular, a página em que a conversa começou, se o visitante está com o chat aberto e a resposta só em texto.
+ * do celular, a origem ("Pelo app" quando veio do chat no canto do app, com o e-mail da conta), o tipo de conta e o
+ * telefone informados, a página em que a conversa começou, se o visitante está com o chat aberto e a resposta só em texto.
  */
 export function ConversationThread(props: ThreadProps) {
   const { thread, me, busy, loadingOlder, replies } = props;
@@ -50,6 +52,9 @@ export function ConversationThread(props: ThreadProps) {
   const perms = useSaPerms();
   const canReply = perms.canSupportReply;
   const site = c.channel === 'SITE';
+  // No canal do site, a conversa que começou no chat do canto do app (a pessoa logada) e o telefone informado nela.
+  const fromApp = site && c.site?.source === 'app';
+  const sitePhone = site ? formatPhone(c.site?.phone) : '';
   const channel = CHANNELS[c.channel] ?? CHANNELS.WHATSAPP;
   // O assistente de IA não responde o chat do site: lá o atendimento automático é só o sem IA.
   const badge = modeBadge(c, me, !!props.assistantActive && c.capabilities.assistant !== false);
@@ -171,7 +176,10 @@ export function ConversationThread(props: ThreadProps) {
         <span className="inline-flex items-center gap-1"><Icon name={channel.icon} size="xs" aria-hidden />{channel.label}</span>
         {site && (
           <>
-            <span className="inline-flex items-start gap-1"><Icon name="mail" size="xs" aria-hidden /><span>E-mail informado no chat, sem confirmação</span></span>
+            {fromApp && <span className="inline-flex items-center gap-1"><Icon name="desktop_windows" size="xs" aria-hidden />Pelo app</span>}
+            <span className="inline-flex items-start gap-1"><Icon name="mail" size="xs" aria-hidden /><span>{fromApp ? 'E-mail da conta logada no app' : 'E-mail informado no chat, sem confirmação'}</span></span>
+            {c.site?.account && SITE_CHAT_ACCOUNT[c.site.account] && <span className="inline-flex items-center gap-1"><Icon name="badge" size="xs" aria-hidden />{SITE_CHAT_ACCOUNT[c.site.account]}</span>}
+            {sitePhone && <span className="inline-flex items-center gap-1"><Icon name="call" size="xs" aria-hidden /><span>Telefone informado no chat: <span className="text-foreground tabular-nums">{sitePhone}</span></span></span>}
             {c.site?.page && <span className="inline-flex items-start gap-1"><Icon name="link" size="xs" aria-hidden /><span>Começou na página <span className="break-all text-foreground">{c.site.page}</span></span></span>}
             <span className="inline-flex items-center gap-1">
               <Icon name={c.site?.present ? 'visibility' : 'visibility_off'} size="xs" aria-hidden />
@@ -184,8 +192,9 @@ export function ConversationThread(props: ThreadProps) {
           : c.user && (
             <span className="inline-flex items-start gap-1">
               <Icon name="person" size="xs" aria-hidden />
-              {/* No site, a conta só se liga pelo código no e-mail: passadas 24 h, a identidade precisa de um código novo. */}
-              <span>{site ? 'Conta de ' : 'Celular do cadastro de '}{perms.canClients ? <Link to={userPath(c.user.id)}>{c.user.name}</Link> : c.user.name}{site ? ' (confirmada pelo código há mais de 24 h)' : ' (identidade não confirmada)'}</span>
+              {/* No site, a conta só se liga pelo código no e-mail: passadas 24 h, a identidade precisa de um código novo. Pelo
+                  app, é a conta da sessão. */}
+              <span>{site ? 'Conta de ' : 'Celular do cadastro de '}{perms.canClients ? <Link to={userPath(c.user.id)}>{c.user.name}</Link> : c.user.name}{fromApp ? ' (logada no app)' : site ? ' (confirmada pelo código há mais de 24 h)' : ' (identidade não confirmada)'}</span>
             </span>
           )}
         {c.user?.tenants.filter((t) => !t.portal).map((t) => (

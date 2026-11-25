@@ -20,15 +20,16 @@ const STARTS = Array.from({ length: 48 }, (_, i) => `${pad(Math.floor(i / 2))}:$
 const ENDS = [...STARTS.slice(1), '23:59'];
 const options = (times: string[], current: string) => (times.includes(current) ? times : [...times, current].sort()).map((t) => ({ value: t, label: t }));
 
-interface SiteForm { enabled: boolean; days: number[]; start: string; end: string; assistant: boolean }
-const toSiteForm = (s: SiteChatSettings): SiteForm => ({ enabled: s.enabled, days: [...s.days].sort((a, b) => a - b), start: s.start, end: s.end, assistant: s.assistant ?? false });
+interface SiteForm { enabled: boolean; days: number[]; start: string; end: string; assistant: boolean; app: boolean }
+const toSiteForm = (s: SiteChatSettings): SiteForm => ({ enabled: s.enabled, days: [...s.days].sort((a, b) => a - b), start: s.start, end: s.end, assistant: s.assistant ?? false, app: s.app ?? false });
 
 /**
  * Ajustes do Atendimento: o horário da equipe, que entra na resposta ao pedido de falar com a equipe ("responde por
  * aqui em …") e aparece no chat do site, por quanto tempo as conversas ficam guardadas (em Configurações › Retenção) e,
  * com `features.siteChat`, o chat do site: ligar ou desligar, a agenda da equipe nele (dias e horário, que dizem ao
- * site se a equipe está disponível agora) e as respostas com IA no site (o assistente do Atendimento). Salvar pede
- * `platform.write`; ligar o chat e ligar a IA no site pedem confirmação.
+ * site se a equipe está disponível agora), as respostas com IA no site (o assistente do Atendimento) e o mesmo chat
+ * dentro do app (o ícone no canto, que depende do chat do site). Salvar pede `platform.write`; ligar o chat, a IA no site
+ * e o chat no app pedem confirmação.
  */
 export function SettingsDrawer({ canEdit, onClose }: { canEdit: boolean; onClose: () => void }) {
   const toast = useToast();
@@ -76,6 +77,14 @@ export function SettingsDrawer({ canEdit, onClose }: { canEdit: boolean; onClose
         });
         if (!ok) return;
       }
+      if (siteChat.enabled && siteChat.app && !(settings.data?.siteChat?.enabled && settings.data.siteChat.app)) {
+        const ok = await confirm({
+          title: 'Ligar o chat no app?',
+          message: 'O ícone do chat passa a aparecer no canto do app para as pessoas dos escritórios, e as mensagens chegam aqui no Atendimento, no canal do site. Antes de ligar em produção, confira se a Política de Privacidade cobre o chat no app.',
+          confirmLabel: 'Ligar o chat no app',
+        });
+        if (!ok) return;
+      }
       if (siteChat.assistant && !settings.data?.siteChat?.assistant) {
         const ok = await confirm({
           title: 'Ligar as respostas com IA no chat do site?',
@@ -90,7 +99,7 @@ export function SettingsDrawer({ canEdit, onClose }: { canEdit: boolean; onClose
     try {
       const data = await api.put<SupportSettings>('/superadmin/support/settings', {
         hours: hours.trim() || null,
-        ...(siteChat ? { siteChat: { enabled: siteChat.enabled, days: siteChat.days, start: siteChat.start, end: siteChat.end, assistant: siteChat.assistant } } : {}),
+        ...(siteChat ? { siteChat: { enabled: siteChat.enabled, days: siteChat.days, start: siteChat.start, end: siteChat.end, assistant: siteChat.assistant, app: siteChat.app } } : {}),
       });
       queryClient.setQueryData(['sa', 'support', 'settings'], data);
       void queryClient.invalidateQueries({ queryKey: ['sa', 'support', 'list'] });
@@ -146,6 +155,14 @@ export function SettingsDrawer({ canEdit, onClose }: { canEdit: boolean; onClose
                 {siteChat.assistant && settings.data.siteChat.assistantActive === false && (
                   <p className="m-0 text-xs text-warning-soft-foreground">O assistente de IA não está respondendo agora (veja Atendimento › Assistente de IA): o chat do site segue só com a equipe.</p>
                 )}
+              </div>
+              <div className="flex flex-col gap-2">
+                <Switch checked={siteChat.app} disabled={!canEdit || !siteChat.enabled} onChange={(on) => setSiteField('app', on)} label="Chat no app (ícone no canto do app)" />
+                <p className="m-0 text-xs text-muted-foreground">
+                  {siteChat.enabled
+                    ? 'O mesmo atendimento para quem está logado no app, sem pedir conta nem e-mail.'
+                    : 'Depende do chat do site: ligue o chat do site para usar o chat no app.'}
+                </p>
               </div>
               <DescriptionList inline items={[
                 ['Agora', !settings.data.siteChat.enabled ? 'Desligado' : settings.data.siteChat.online ? 'No horário: o site mostra a equipe disponível' : 'Fora do horário: as mensagens continuam chegando'],

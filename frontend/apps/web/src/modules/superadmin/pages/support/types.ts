@@ -4,6 +4,17 @@ import type { BadgeTone, IconName } from '@orvya/ui';
 export type SupportMode = 'AI' | 'HUMAN';
 export type MediaType = 'image' | 'video' | 'audio' | 'document';
 export type SupportChannelKey = 'WHATSAPP' | 'SITE' | 'APP';
+/** De onde veio a conversa do canal do site: o orvya.net ou o chat no canto do app. */
+export type SiteChatSource = 'site' | 'app';
+/** O que a pessoa respondeu sobre a conta no chat do site. */
+export type SiteChatAccount = 'client' | 'trial' | 'none';
+
+/** Tipo de conta como a conversa mostra. */
+export const SITE_CHAT_ACCOUNT: Record<SiteChatAccount, string> = {
+  client: 'Já é cliente',
+  trial: 'No teste grátis',
+  none: 'Ainda não é cliente',
+};
 
 /** Ícone de cada canal: um mapa só de nomes de ícone, conferido pela varredura do mapa de ícones. */
 const CHANNEL_ICON: Record<SupportChannelKey, IconName> = {
@@ -93,8 +104,12 @@ export interface SupportDetail extends SupportRow {
   replyBlocked: string | null;
   /** O que o canal aceita: no chat do site, só texto (sem janela, modelos, botões, arquivos nem o assistente de IA). */
   capabilities: { windowHours: number | null; templates: boolean; buttons: boolean; media: Partial<Record<MediaType, MediaRule>>; maxText: number; assistant?: boolean };
-  /** Só no chat do site: a página em que a conversa começou e se o visitante está com o chat aberto (últimos 2 min). */
-  site?: { page: string | null; present: boolean } | null;
+  /**
+   * Só no chat do site: a página em que a conversa começou, se a pessoa está com o chat aberto (últimos 2 min), a origem
+   * (o site ou o chat dentro do app), o tipo de conta informado na conversa guiada do site e o telefone informado
+   * (E.164, só dígitos). Servidores anteriores mandam só `page` e `present`.
+   */
+  site?: { page: string | null; present: boolean; source?: SiteChatSource; account?: SiteChatAccount | null; phone?: string | null } | null;
 }
 
 export interface ItemMedia {
@@ -267,7 +282,8 @@ export interface SendableTemplate {
 
 /**
  * Chat do site: ligado, a agenda da equipe (dias de 1 = segunda a 7 = domingo, HH:MM), as respostas com IA no site
- * (`assistant`), se está no horário agora e se o assistente de IA está ativo (a IA no site também depende dele).
+ * (`assistant`), o chat também dentro do app (`app`), se está no horário agora e se o assistente de IA está ativo (a IA
+ * no site também depende dele).
  */
 export interface SiteChatSettings {
   enabled: boolean;
@@ -279,6 +295,8 @@ export interface SiteChatSettings {
   online: boolean;
   /** Atendimento › Assistente de IA ligado, pronto e dentro do teto do dia. */
   assistantActive?: boolean;
+  /** O mesmo chat dentro do app (o ícone no canto), só com o chat do site ligado. Servidores anteriores não mandam. */
+  app?: boolean;
 }
 
 export interface SupportSettings {

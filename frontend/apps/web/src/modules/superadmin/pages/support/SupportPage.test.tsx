@@ -253,6 +253,35 @@ describe('Super Admin › Atendimento', () => {
     expect(within(confirm).getByText(/A pessoa vê no chat do site o aviso de que o atendimento foi encerrado/)).toBeTruthy();
   });
 
+  it('conversa do chat no app: a origem, a conta informada e o telefone formatado', async () => {
+    const thread: SupportThread = {
+      ...THREAD,
+      conversation: { ...SITE_DETAIL, id: 'c1', site: { page: '/app/matters', present: false, source: 'app', account: 'client', phone: '5545999991234' } },
+      items: [inbound('1', 'Como cadastro um prazo?')],
+    };
+    renderPage('/superadmin/support?conversation=c1', thread, { ...LIST, conversations: [{ ...SITE_ROW, id: 'c1' }] });
+    const view = await conversation();
+    expect(await view.findByText('Como cadastro um prazo?')).toBeTruthy();
+    expect(view.getByText('Site')).toBeTruthy();
+    expect(view.getByText('Pelo app')).toBeTruthy();
+    expect(view.getByText('E-mail da conta logada no app')).toBeTruthy();
+    expect(view.queryByText('E-mail informado no chat, sem confirmação')).toBeNull();
+    expect(view.getByText('Já é cliente')).toBeTruthy();
+    expect(view.getByText('(45) 99999-1234')).toBeTruthy();
+    expect(view.getByText('/app/matters')).toBeTruthy();
+    expect(view.getByText('Com o chat fechado (sem consulta há 2 min)')).toBeTruthy();
+  });
+
+  it('no chat do site, mostra o tipo de conta e o telefone de outro país informados na conversa guiada', async () => {
+    const thread: SupportThread = { ...THREAD, conversation: { ...SITE_DETAIL, id: 'c1', site: { page: '/precos', present: true, source: 'site', account: 'trial', phone: '351912345678' } }, items: [inbound('1', 'Olá')] };
+    renderPage('/superadmin/support?conversation=c1', thread, { ...LIST, conversations: [{ ...SITE_ROW, id: 'c1' }] });
+    const view = await conversation();
+    expect(await view.findByText('No teste grátis')).toBeTruthy();
+    expect(view.getByText('+351912345678')).toBeTruthy();
+    expect(view.queryByText('Pelo app')).toBeNull();
+    expect(view.getByText('E-mail informado no chat, sem confirmação')).toBeTruthy();
+  });
+
   it('o suporte só lê quando não responde no Atendimento', async () => {
     auth.role = 'NONE';
     renderPage('/superadmin/support?conversation=c1');
