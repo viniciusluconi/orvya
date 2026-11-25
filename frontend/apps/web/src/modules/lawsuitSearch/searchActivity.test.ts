@@ -7,7 +7,7 @@ const search = (patch: Partial<LawsuitSearch>): LawsuitSearch => ({
   matterId: null, matterTitle: null, result: [], resultCount: 1, createdAt: '2026-11-12T14:00:00Z', finishedAt: '2026-11-12T14:01:00Z', ...patch,
 });
 
-describe('indicador de Resultados de buscas', () => {
+describe('ponto de situação do Monitor de buscas', () => {
   it('pulsa em azul enquanto houver busca em andamento', () => {
     expect(searchActivity([search({ status: 'FAILED' }), search({ status: 'QUEUED' as LawsuitSearch['status'] })], NOW)).toBe('running');
   });

@@ -44,7 +44,7 @@ export default function NewSearchPage() {
         <EmptyState
           illustration="lock"
           title="Sem permissão para iniciar buscas"
-          description={perms.readOnly ? 'O escritório está em modo somente leitura.' : 'Seu perfil não permite cadastrar registros. Você ainda pode acompanhar os resultados.'}
+          description={perms.readOnly ? 'O escritório está em modo somente leitura.' : 'Você ainda pode acompanhar os resultados.'}
         />
       </>
     );

@@ -16,9 +16,10 @@ export function CreditsPanel() {
           <Skeleton count={2} />
         ) : (
           <div className="flex flex-col gap-3 text-sm">
-            {/* Só o saldo é anunciado ao mudar; o restante do cartão é lido na navegação normal. */}
+            {/* Só o saldo é anunciado ao mudar; o restante do cartão é lido na navegação normal. O título já diz que
+                são vagas de monitoramento. */}
             <Badge asChild wrap tone="info" className="text-center">
-              <strong role="status">Você possui {credits.remaining.toLocaleString('pt-BR')} {credits.remaining === 1 ? 'vaga' : 'vagas'} de monitoramento</strong>
+              <strong role="status">{credits.remaining.toLocaleString('pt-BR')} {credits.remaining === 1 ? 'vaga livre' : 'vagas livres'}</strong>
             </Badge>
             <ProgressBar
               label="Vagas de monitoramento em uso"
@@ -29,9 +30,7 @@ export function CreditsPanel() {
               {credits.active.toLocaleString('pt-BR')} de {credits.limit.toLocaleString('pt-BR')} processos monitorados
               {credits.suspended ? `; ${credits.suspended.toLocaleString('pt-BR')} suspensos` : ''}. Pesquisar não consome vagas.
             </span>
-            <span>
-              Para ampliar o monitoramento, <Link to="/app/plan" className="inline-link">faça o upgrade do seu plano</Link>.
-            </span>
+            <Link to="/app/plan" className="inline-link w-fit">Ampliar vagas no plano</Link>
             {(credits.provider === 'mock' || credits.sandbox) && (
               <span className="text-muted-foreground">Ambiente de demonstração: os resultados são fictícios.</span>
             )}

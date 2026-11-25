@@ -58,7 +58,8 @@ test('perfil: foto ampliada, apelido oculto e espaçamento do cabeçalho', async
       : [],
   }));
   await page.goto('/app/profile/identification');
-  const photo = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Foto do perfil', exact: true }) });
+  // A foto fica no cartão único da Identificação, sem título próprio: o avatar é o botão de envio.
+  const photo = page.getByRole('button', { name: /^(Enviar|Alterar) foto$/ });
   await expect(photo.locator('[data-slot="avatar"]')).toHaveCSS('width', '90px');
   await expect(photo.locator('[data-slot="avatar"]')).toHaveCSS('height', '90px');
   await expect(photo.locator('[data-slot="avatar-fallback"]')).toHaveCSS('font-size', '34px');

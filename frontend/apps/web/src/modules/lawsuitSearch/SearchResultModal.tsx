@@ -78,7 +78,7 @@ export function SearchResultModal({ id, canCreate, onClose }: { id: string; canC
 
 function PausedSearchDetail({ search, results, pagination }: { search: LawsuitSearch; results: SearchResultItem[]; pagination: React.ReactNode }) {
   return <>
-    <Banner tone="warning">Busca pausada. Os resultados recebidos e os processos já importados foram preservados. Retome a busca para continuar.</Banner>
+    <Banner tone="warning">Busca pausada. Os resultados recebidos e os processos já importados foram mantidos.</Banner>
     <TableCount>{search.resultCount} processo(s) encontrado(s) · {search.importedCount ?? 0} importado(s)</TableCount>
     <Table<SearchResultItem> caption="Resultados da busca pausada" rows={results} rowKey={(result) => String(result.resultIndex)}
       columns={[
@@ -105,7 +105,7 @@ function LinkDetail({ search, results, canCreate }: { search: LawsuitSearch; res
           </Banner>
         )}
       <p className="m-0 text-sm text-muted-foreground">
-        {search.lastSyncAt ? `Última coleta concluída: ${dateTime(search.lastSyncAt)}.` : 'A primeira coleta de andamentos ainda não foi concluída.'}
+        {search.lastSyncAt ? `Última coleta: ${dateTime(search.lastSyncAt)}.` : 'Primeira coleta pendente.'}
         {search.nextAttemptAt && !isSuspended(search) && ` Próxima tentativa: ${dateTime(search.nextAttemptAt)}.`}
       </p>
       <Table<SearchResultItem>
@@ -136,14 +136,14 @@ function AutoImportDetail({ search, results, canCreate, pagination }: { search: 
     onError: (error, _v, id) => toast.error(errorMessage(error), { id }),
   });
   const pending = isSearchPending(search);
-  const message = pending ? 'Os processos são adicionados automaticamente conforme ficam disponíveis e monitorados até o limite do plano. Você pode fechar esta janela e continuar trabalhando.'
-    : search.importFailedCount ? 'Alguns processos ainda precisam ser adicionados. Os demais já estão no escritório.'
-    : search.status === 'FAILED' ? 'A pesquisa foi interrompida. Os processos já adicionados foram preservados.'
-    : search.status === 'NOT_FOUND' ? 'A busca foi concluída sem processos elegíveis para adicionar.'
-    : 'Os processos elegíveis encontrados foram adicionados automaticamente ao escritório.';
+  // Um aviso por fato: a falha e os pendentes têm o próprio bloco (com a ação), a busca sem resultado fica no estado
+  // vazio e "Adicionados ao escritório" já está na situação do cabeçalho.
+  const message = pending ? 'Os processos são adicionados automaticamente e monitorados até o limite do plano. Você pode fechar esta janela.'
+    : search.importFailedCount || ['FAILED', 'NOT_FOUND', 'LINKED'].includes(search.status) ? null
+    : 'Os processos elegíveis foram adicionados ao escritório.';
   return (
     <>
-      <Banner tone={pending ? 'progress' : search.status === 'FAILED' || search.importFailedCount ? 'warning' : 'info'}>{message}</Banner>
+      {message && <Banner tone={pending ? 'progress' : 'info'}>{message}</Banner>}
       {search.status === 'FAILED' && (
         <Banner tone="danger" action={<Button variant="outline" disabled={!canCreate} loading={retry.isPending} onClick={() => retry.mutate(search.id)}>Retomar busca</Button>}>
           {search.errorMessage ?? 'A pesquisa foi interrompida.'}
@@ -151,11 +151,11 @@ function AutoImportDetail({ search, results, canCreate, pagination }: { search: 
       )}
       {!!search.importFailedCount && (
         <Banner tone="warning" action={<Button variant="outline" disabled={!canCreate} loading={retryAuto.isPending} onClick={() => retryAuto.mutate()}>Tentar adicionar pendentes</Button>}>
-          {search.importFailedCount} processo(s) não puderam ser adicionados.
+          {search.importFailedCount} processo(s) não puderam ser adicionados. Os demais já estão no escritório.
         </Banner>
       )}
       <TableCount>{search.importedCount ?? 0} processo(s) adicionado(s) · {search.resultCount} encontrado(s)</TableCount>
-      {search.status === 'NOT_FOUND' ? <EmptyState illustration="search" title="Nenhum processo encontrado" description="Você pode fazer outra busca pela OAB quando quiser." />
+      {search.status === 'NOT_FOUND' ? <EmptyState illustration="search" title="Nenhum processo encontrado" />
         : <>
           <Table<SearchResultItem>
             caption="Processos encontrados automaticamente"
@@ -230,17 +230,17 @@ function SearchDetail({ search, results, canCreate, pagination }: { search: Laws
       <div role="status" className="flex flex-col items-center gap-3 py-8 text-center">
         <Spinner />
         <strong>Busca em andamento</strong>
-        <p className="m-0 text-sm text-muted-foreground">Você pode fechar esta janela ou sair da página. O resultado ficará salvo aqui.</p>
+        <p className="m-0 text-sm text-muted-foreground">Você pode fechar esta janela; o resultado fica salvo aqui.</p>
       </div>
     );
   if (search.status === 'FAILED')
     return (
       <Banner tone="danger" action={<Button variant="outline" disabled={!canCreate} loading={retry.isPending} onClick={() => retry.mutate(search.id)}>Tentar novamente</Button>}>
-        {search.errorMessage ?? 'Não foi possível concluir a busca. Tente novamente.'}
+        {search.errorMessage ?? 'Não foi possível concluir a busca.'}
       </Banner>
     );
   if (search.status === 'NOT_FOUND')
-    return <EmptyState illustration="search" title="Nenhum processo encontrado" description="Confira os dados informados antes de iniciar outra busca." />;
+    return <EmptyState illustration="search" title="Nenhum processo encontrado" />;
 
   const importable = search.importableCount ?? results.filter((result) => !result.importedMatterId).length;
   const importedNow = new Set(results.filter((result) => result.importedMatterId).map((result) => result.resultIndex));
@@ -263,7 +263,7 @@ function SearchDetail({ search, results, canCreate, pagination }: { search: Laws
     if (!pickedCount) return;
     const confirmed = await confirm({
       title: `Importar ${pickedCount} processo(s)?`,
-      message: `Os processos serão cadastrados em segundo plano com os andamentos disponíveis. ${monitor || monitorsOnImport ? 'O monitoramento será solicitado conforme as vagas do plano.' : 'Eles não serão monitorados.'} Você será avisado ao concluir.`,
+      message: `O cadastro é feito em segundo plano, com os andamentos disponíveis. ${monitor || monitorsOnImport ? 'O monitoramento depende das vagas do plano.' : 'Eles não serão monitorados.'}`,
       confirmLabel: 'Importar processos',
     });
     if (!confirmed) return;
@@ -280,7 +280,7 @@ function SearchDetail({ search, results, canCreate, pagination }: { search: Laws
         {search.resultCount} processo(s) encontrado(s){importable < search.resultCount ? ` · ${importable} a importar` : ''}
       </TableCount>
       {canImport && (monitorsOnImport
-        ? <p className="m-0 text-sm text-muted-foreground">Os processos importados desta busca passam a ser monitorados quando houver vaga.</p>
+        ? <p className="m-0 text-sm text-muted-foreground">Os processos importados passam a ser monitorados quando houver vaga.</p>
         : <Checkbox label="Monitorar os processos importados (usa uma vaga por CNJ distinto)" checked={monitor} onCheckedChange={(value) => setMonitor(value === true)} />)}
       <BulkBar
         count={pickedCount}
@@ -304,7 +304,7 @@ function SearchDetail({ search, results, canCreate, pagination }: { search: Laws
         columns={[
           {
             key: 'title',
-            header: 'Título', 
+            header: 'Processo',
             render: (result) => (
               <>
                 <strong>{formatNameCase(result.title)}</strong>

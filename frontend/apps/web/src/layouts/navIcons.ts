@@ -19,6 +19,7 @@ export const APP_NAV_ICONS = {
   calculations: 'calculate',
   documents: 'description',
   publications: 'inbox',
+  searches: 'search_insights',
   reports: 'analytics',
   settings: 'settings',
   signatures: 'ink_pen',

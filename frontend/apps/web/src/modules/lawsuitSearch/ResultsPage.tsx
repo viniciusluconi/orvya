@@ -35,9 +35,9 @@ import { REMOVE_SEARCH_MESSAGE, SearchControls } from './SearchControls';
 
 const TABS = 'lawsuit-search-results';
 const TAB_ITEMS: { key: ResultsTab; label: string }[] = [
-  { key: 'individual', label: 'Buscas individuais' },
-  { key: 'batch', label: 'Buscas em lote' },
-  { key: 'links', label: 'Vínculos' },
+  { key: 'individual', label: 'Consulta processual' },
+  { key: 'batch', label: 'Consulta por advogado' },
+  { key: 'links', label: 'Em monitoramento' },
 ];
 const STATUS_FILTERS: { value: LawsuitSearchStatusFilter; label: string }[] = [
   { value: 'PENDING', label: 'Em andamento' },
@@ -104,9 +104,9 @@ export default function ResultsPage() {
   const filtered = !!q || (!links && !!status);
   return (
     <>
+      {/* O mesmo nome do item do menu lateral. */}
       <PageHeader
-        title="Resultado de buscas de processos"
-        subtitle={links ? 'O monitoramento consulta novos andamentos em segundo plano. Os processos vinculados continuam disponíveis mesmo quando a fonte de dados falha.' : undefined}
+        title="Monitor de buscas"
         actions={perms.feature('lawsuitSearch') && (
           <Button onClick={newSearch} disabled={!canCreate} icon={<Icon name="search" />}>
             Buscar processos
@@ -118,7 +118,7 @@ export default function ResultsPage() {
         <Tabs<ResultsTab>
           idPrefix={TABS}
           className="mb-5"
-          ariaLabel="Resultados de buscas de processos"
+          ariaLabel="Seções do Monitor de buscas"
           value={tab}
           onChange={value => setSp(previous => { const copy = new URLSearchParams(previous); copy.set('tab', value); copy.delete('search'); copy.delete(`${SEARCH_KEY[0]}.page`); return copy; }, { replace: true })}
           items={TAB_ITEMS}
@@ -126,7 +126,7 @@ export default function ResultsPage() {
         <TabPanel idPrefix={TABS} value={tab}>
           <div className="stack-sm">
           <SearchField
-            inputLabel={links ? 'Pesquisar vínculos pelo número CNJ' : 'Pesquisar buscas pelo número CNJ ou pela OAB'}
+            inputLabel={links ? 'Pesquisar processos em monitoramento pelo número CNJ' : 'Pesquisar buscas pelo número CNJ ou pela OAB'}
             value={text}
             onChange={(value) => setText(value)}
             onClear={() => setText('')}
@@ -136,7 +136,7 @@ export default function ResultsPage() {
               </div>
             )}
           />
-          {links && <TableCount>{total} vínculo(s)</TableCount>}
+          {links && <TableCount>{total} processo(s) em monitoramento</TableCount>}
           <Table<LawsuitSearch>
             selectionScope={{ tab, q, status }}
         selectionTotal={total}
@@ -158,11 +158,11 @@ export default function ResultsPage() {
             onRowClick={(search) => open(search.id)}
             error={list.isError && !list.data ? <ErrorCard error={list.error} onRetry={list.refetch} /> : undefined}
             empty={filtered
-              ? <EmptyState illustration="search" title="Nenhum registro encontrado" description="Ajuste a pesquisa ou a situação para ver outros registros." />
+              ? <EmptyState illustration="search" title="Nenhum registro encontrado" description="Ajuste a pesquisa ou a situação." />
               : <EmptyState
                   illustration="search"
-                  title={links ? 'Nenhum processo vinculado' : 'Você ainda não fez buscas nesta aba'}
-                  description={links ? 'Os processos monitorados aparecem aqui com a situação da última coleta.' : 'Inicie uma busca e acompanhe o andamento e os resultados aqui.'}
+                  title={links ? 'Nenhum processo em monitoramento' : 'Nenhuma consulta feita'}
+                  description={links ? 'Vincule um processo ao tribunal para acompanhá-lo aqui.' : undefined}
                   action={!links ? <Button onClick={newSearch} disabled={!canCreate}>Buscar processos</Button> : undefined}
                 />}
             columns={[

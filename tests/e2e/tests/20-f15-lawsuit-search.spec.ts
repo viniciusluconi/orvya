@@ -22,8 +22,8 @@ test.describe('F-15 Busca automática de processos', () => {
     const before = await a.get('/lawsuit-monitors/quota');
     await page.goto('/app/lawsuit-search/new');
     await page.getByRole('tab', { name: 'Pelo número CNJ' }).click();
-    const panel = page.locator('aside').filter({ hasText: /Você possui .* vagas de monitoramento/ });
-    await expect(panel).toContainText(`Você possui ${before.available.toLocaleString('pt-BR')} vagas de monitoramento`);
+    const panel = page.getByRole('complementary', { name: 'Vagas de monitoramento' });
+    await expect(panel).toContainText(`${before.available.toLocaleString('pt-BR')} vagas livres`);
 
     // dígito verificador inválido é rejeitado no cliente (sem consumir vaga)
     const ta = page.locator('#cnj-list');
@@ -48,7 +48,7 @@ test.describe('F-15 Busca automática de processos', () => {
     expect(search).toBeTruthy();
     try {
       await page.goto('/app/lawsuit-search/new');
-      await expect(page.locator('aside').filter({ hasText: /vagas de monitoramento/ })).toContainText(`Você possui ${after.available.toLocaleString('pt-BR')} vagas de monitoramento`);
+      await expect(page.getByRole('complementary', { name: 'Vagas de monitoramento' })).toContainText(`${after.available.toLocaleString('pt-BR')} vagas livres`);
     } finally {
       // A busca de teste não fica entre os resultados do escritório de demonstração.
       await a.del(`/lawsuit-monitors/${search.id}`);

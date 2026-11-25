@@ -96,13 +96,13 @@ export const isSearchPending = (search: LawsuitSearch) =>
 
 export type SearchActivity = 'running' | 'found' | 'partial' | 'failed' | null;
 
-/** Janela das buscas concluídas que colorem o indicador do cabeçalho. */
+/** Janela das buscas concluídas que colorem o ponto do Monitor de buscas, no menu lateral. */
 const ACTIVITY_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 /**
- * Situação das buscas para o indicador do botão Resultados de buscas, no cabeçalho: em andamento (alguma busca na fila,
- * em execução ou importando), ou, entre as concluídas nas últimas 24 horas, encontradas, encontradas e com falhas ou só
- * com falhas. Sincronizações de monitoramento (links) não contam. Usa a mesma lista da tela de resultados.
+ * Situação das buscas: em andamento (alguma busca na fila, em execução ou importando), ou, entre as concluídas nas
+ * últimas 24 horas, encontradas, encontradas e com falhas ou só com falhas. Sincronizações de monitoramento (links) não
+ * contam. Usa a mesma lista da tela de resultados. Colore o ponto do item Monitor de buscas, no menu lateral.
  */
 export function searchActivity(items: LawsuitSearch[], now = Date.now()): SearchActivity {
   const searches = items.filter((s) => !isLink(s));
@@ -223,7 +223,7 @@ export function useCreateSearch(onError: (error: unknown, toastId?: ToastId) => 
     onSuccess: ({ result, origin }, body, id) => {
       intent.commit();
       onAccepted?.();
-      toast.success(`${result.items.length} busca(s) iniciada(s). Você pode sair desta página e acompanhar os resultados depois.`, { id });
+      toast.success(`${result.items.length} busca(s) iniciada(s). Acompanhe no Monitor de buscas.`, { id });
       void qc.invalidateQueries({ queryKey: SEARCH_KEY });
       if (mounted.current && origin.key === here.current && origin.href === window.location.href) navigate(`/app/lawsuit-search/results?tab=${lawsuitSearchResultsTab(result.items[0]?.mode ?? body.mode)}`);
     },

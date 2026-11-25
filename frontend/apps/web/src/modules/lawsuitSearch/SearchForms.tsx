@@ -11,7 +11,7 @@ import {
   UFS,
   type SearchModality,
 } from '@orvya/shared';
-import { Banner, Button, Field, FormRow, FormStack, MaskedInput, MultiAutocomplete, Select, Skeleton, TextInput, Textarea, type AcOption } from '@orvya/ui';
+import { Banner, Button, Disclosure, Field, FormRow, FormStack, MaskedInput, MultiAutocomplete, Select, Skeleton, TextInput, Textarea, type AcOption } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useFormErrors } from '@/lib/forms';
 import { suggest } from '@/lib/lookups';
@@ -54,7 +54,7 @@ function AvailabilityNotice({ modality }: { modality: SearchModality | undefined
   return <Banner tone="warning">{modality.availability.message ?? 'Esta forma de busca está desativada no momento.'}</Banner>;
 }
 
-/** Avisos do catálogo: os de atenção em destaque e os informativos reunidos em um único bloco. */
+/** Avisos do catálogo: os de atenção em destaque e os informativos recolhidos em "Como esta fonte funciona". */
 function ModalityNotices({ modality }: { modality: SearchModality }) {
   const warnings = modality.notices.filter((notice) => notice.tone === 'warning');
   const info = modality.notices.filter((notice) => notice.tone !== 'warning');
@@ -64,11 +64,11 @@ function ModalityNotices({ modality }: { modality: SearchModality }) {
         <Banner key={notice.code} tone="warning">{notice.text}</Banner>
       ))}
       {info.length > 0 && (
-        <Banner tone="gray" title="Como esta fonte funciona">
-          <ul className="m-0 flex list-disc flex-col gap-1 pl-4">
+        <Disclosure title="Como esta fonte funciona">
+          <ul className="m-0 flex list-disc flex-col gap-1 pl-4 text-sm text-muted-foreground">
             {info.map((notice) => <li key={notice.code}>{notice.text}</li>)}
           </ul>
-        </Banner>
+        </Disclosure>
       )}
     </>
   );
@@ -94,7 +94,7 @@ export function CnjSearchForm() {
         required
         htmlFor="cnj-list"
         error={errors.cnjNumbers}
-        hint={`Digite ou cole até ${MAX_CNJ_PER_SEARCH} números, separados por vírgula, ponto e vírgula ou quebra de linha.`}
+        hint={`Até ${MAX_CNJ_PER_SEARCH} números, um por linha ou separados por vírgula.`}
       >
         <Textarea
           id="cnj-list"
@@ -110,7 +110,7 @@ export function CnjSearchForm() {
       </Field>
       {list.length > 0 && (
         <p className="m-0 text-sm text-muted-foreground" aria-live="polite">
-          {list.length} de {MAX_CNJ_PER_SEARCH} número(s){invalid ? ` · ${invalid} inválido(s)` : ''}. Números repetidos são pesquisados uma vez.
+          {list.length} de {MAX_CNJ_PER_SEARCH} número(s){invalid ? ` · ${invalid} inválido(s)` : ''}
         </p>
       )}
     </SearchForm>
@@ -126,7 +126,6 @@ export function OabSearchForm() {
   const editor = useEditorGuard({ oab, uf, courts }, create.isPending);
   const catalog = useSearchCatalog();
   const modality = catalog.data?.items.find((item) => item.id === OAB_SEARCH_MODALITY_ID);
-  const scope = courts.length ? `em ${courts.length} tribunal(is) escolhido(s)` : 'em todos os tribunais';
   return (
     <SearchForm
       create={create}
@@ -138,7 +137,8 @@ export function OabSearchForm() {
     >
       <AvailabilityNotice modality={modality} />
       <FormRow>
-        <Field label="Inscrição OAB" required htmlFor="oab-number" error={errors.oabNumber} hint="Números e, se houver, a letra da inscrição suplementar.">
+        {/* O exemplo do campo (123456 ou 123456A) já mostra a letra da inscrição suplementar. */}
+        <Field label="Inscrição OAB" required htmlFor="oab-number" error={errors.oabNumber}>
           <TextInput
             id="oab-number"
             value={oab}
@@ -166,7 +166,8 @@ export function OabSearchForm() {
           />
         </Field>
       </FormRow>
-      <Field label="Tribunais" error={errors.courtIds} hint={`Opcional. Sem tribunais escolhidos, a busca considera todos (até ${MAX_COURTS_PER_OAB_SEARCH}).`}>
+      {/* Sem tribunais escolhidos, vale o "Todos os tribunais" do campo; com mais de um, cada tribunal vira uma busca. */}
+      <Field label="Tribunais" error={errors.courtIds} hint={courts.length > 1 ? `Uma busca por tribunal (até ${MAX_COURTS_PER_OAB_SEARCH}).` : undefined}>
         <MultiAutocomplete
           values={courts}
           invalid={!!errors.courtIds}
@@ -178,10 +179,6 @@ export function OabSearchForm() {
           }}
         />
       </Field>
-      <p className="m-0 text-sm text-muted-foreground" aria-live="polite">
-        {oab && uf ? `Serão buscados os processos com publicações da OAB ${oab}/${uf} ${scope}.` : `A busca considera ${scope.replace(/^em /, '')}.`}
-        {courts.length > 1 && ' Cada tribunal gera uma busca, acompanhada separadamente nos resultados.'}
-      </p>
     </SearchForm>
   );
 }

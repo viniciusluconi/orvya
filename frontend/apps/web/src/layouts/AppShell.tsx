@@ -55,6 +55,8 @@ interface NavItem {
   /** Contador à direita (itens a tratar). */
   count?: number;
   countLabel?: string;
+  /** Ponto de situação das buscas de processos (só no Monitor de buscas). */
+  activity?: SearchActivity;
   children?: NavItem[];
   /** Subcaminho que tem item próprio no menu e não deve destacar este. */
   exclude?: string;
@@ -64,20 +66,10 @@ interface NavItem {
   className?: string;
 }
 
-function SearchResultsIcon() {
-  return (
-    <svg data-slot="search-results-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <path d="M6.5 19a5 5 0 0 1-.7-9.95 6.5 6.5 0 0 1 12.5-.53A5.25 5.25 0 0 1 17.5 19Z"
-        fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
-      <path d="M11 8.25a.5.5 0 0 1 .5-.5h1a.5.5 0 0 1 .5.5v4h2.05a.45.45 0 0 1 .33.76l-3.05 3.25a.45.45 0 0 1-.66 0l-3.05-3.25a.45.45 0 0 1 .33-.76H11Z"
-        fill="currentColor" />
-    </svg>
-  );
-}
-
 /**
- * Indicador de Resultados de buscas: azul pulsando com buscas em andamento; entre as concluídas nas últimas 24 horas,
- * verde (encontradas), amarelo (encontradas e com falhas) e vermelho (com falha). A situação também vai no nome do botão.
+ * Ponto de situação do Monitor de buscas: azul pulsando com buscas em andamento; entre as concluídas nas últimas 24
+ * horas, verde (encontradas), amarelo (encontradas e com falhas) e vermelho (com falha). Fica logo depois do rótulo no
+ * menu expandido e sobre o ícone no recuado, como o contador; a situação vai também no nome do item.
  */
 const SEARCH_ACTIVITY: Record<NonNullable<SearchActivity>, { dot: string; label: string }> = {
   running: { dot: 'bg-primary-action', label: 'buscas em andamento' },
@@ -85,6 +77,32 @@ const SEARCH_ACTIVITY: Record<NonNullable<SearchActivity>, { dot: string; label:
   partial: { dot: 'bg-warning', label: 'processos encontrados e buscas com falha' },
   failed: { dot: 'bg-destructive', label: 'buscas com falha' },
 };
+
+function ActivityDot({ state, className }: { state: NonNullable<SearchActivity>; className?: string }) {
+  return (
+    <span aria-hidden data-slot="search-activity" data-state={state} className={cn('pointer-events-none relative flex size-2.5 shrink-0', className)}>
+      {/* Em andamento: dois halos defasados e o ponto pulsando, para chamar a atenção. */}
+      {state === 'running' && (
+        <>
+          <span className="absolute -inset-1 inline-flex animate-ping rounded-full bg-primary-action motion-reduce:animate-none" />
+          <span className="absolute -inset-0.5 inline-flex animate-ping rounded-full bg-primary-action opacity-60 [animation-delay:500ms] motion-reduce:animate-none" />
+        </>
+      )}
+      <span className={cn('relative inline-flex size-2.5 rounded-full ring-2 ring-sidebar', SEARCH_ACTIVITY[state].dot, state === 'running' && 'animate-pulse motion-reduce:animate-none')} />
+    </span>
+  );
+}
+
+function NavActivity({ state }: { state?: SearchActivity }) {
+  if (!state) return null;
+  return (
+    <>
+      <ActivityDot state={state} className="group-data-[collapsible=icon]:hidden" />
+      <ActivityDot state={state} className="absolute! top-1.5 right-1.5 hidden group-data-[collapsible=icon]:flex" />
+      <span className="sr-only"> · {SEARCH_ACTIVITY[state].label}</span>
+    </>
+  );
+}
 
 function MainNavigation() {
   const perms = usePerms();
@@ -98,6 +116,7 @@ function MainNavigation() {
     enabled: perms.feature('publications') && perms.can('publications.access'),
     refetchInterval: 5 * 60_000,
   });
+  const searchActivity = useSearchActivity(perms.feature('lawsuitSearch'));
   const odsignEnabled = useOdsignEnabled();
   const odsignCounts = useFolderCounts(odsignEnabled);
   // Assinaturas eletrônicas (pela conta ODSign do escritório), logo abaixo da Área de trabalho, com o ícone e as cores dos
@@ -118,13 +137,14 @@ function MainNavigation() {
     // Item simples: abre a agenda em lista e fica ativo em qualquer visão da agenda.
     { to: '/app/calendar?view=list', label: 'Agenda', icon: <Icon name={APP_NAV_ICONS.calendar} /> },
     { to: '/app/contacts', label: 'Contatos', icon: <Icon name={APP_NAV_ICONS.contacts} /> },
-    { to: '/app/consultations', label: 'Atendimentos', icon: <Icon name={APP_NAV_ICONS.consultations} /> },
     { to: '/app/matters', label: 'Processos', icon: <Icon name={APP_NAV_ICONS.matters} /> },
     { to: perms.can('financial.access') ? '/app/financial/entries' : '/app/financial/honoraries', label: 'Financeiro', icon: <Icon name={APP_NAV_ICONS.financial} />, hidden: !perms.can('financial.access') && !perms.can('honoraries.access'), match: '/app/financial' },
     { to: '/app/charges', label: 'Cobranças', icon: <Icon name={APP_NAV_ICONS.charges} />, hidden: !perms.can('financial.access') },
     { to: '/app/calculos', label: 'Cálculos', icon: <Icon name={APP_NAV_ICONS.calculations} /> },
     { to: '/app/documents', label: 'Documentos', icon: <Icon name={APP_NAV_ICONS.documents} /> },
     { to: '/app/publications', label: 'Publicações', icon: <Icon name={APP_NAV_ICONS.publications} />, hidden: !perms.feature('publications'), count: publicationCounts.data?.RECEIVED },
+    // Monitor de buscas: as buscas de processos (CNJ e OAB) e os processos em monitoramento; ativo também na nova busca.
+    { to: '/app/lawsuit-search/results', label: 'Monitor de buscas', icon: <Icon name={APP_NAV_ICONS.searches} />, hidden: !perms.feature('lawsuitSearch'), match: '/app/lawsuit-search', activity: searchActivity },
   ];
   const secondary: NavItem[] = [
     // Relatórios com o gráfico, e não o documento: Documentos já usa a folha, e os dois ficam lado a lado no menu.
@@ -181,6 +201,7 @@ function MainNavigation() {
             {/* Sem flex-1: o contador fica logo depois do rótulo, e não no fim da linha. */}
             <span className="min-w-0 truncate text-sm">{i.label}</span>
             <ShellNavCount count={i.count} label={i.countLabel ?? 'a tratar'} />
+            <NavActivity state={i.activity} />
             {i.info && (
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -209,7 +230,6 @@ function Header() {
   const { open: sidebarOpen, isMobile } = useSidebar();
   const me = useMe();
   const perms = usePerms();
-  const searchActivityState = useSearchActivity(perms.feature('lawsuitSearch'));
   const location = useLocation();
   const navigate = useNavigate();
   const quickAdd = useQuickAdd();
@@ -282,23 +302,6 @@ function Header() {
       <div className="ml-auto flex shrink-0 items-center gap-x-0">
         <IconButton label="Pesquisar no escritório" className="md:hidden" aria-haspopup="dialog" onClick={mobileSearch.show}><SearchIcon /></IconButton>
         <ThemeToggle className="max-md:hidden" />
-        {perms.feature('lawsuitSearch') && (
-          <IconButton size="icon-sm" label={searchActivityState ? `Resultados de buscas · ${SEARCH_ACTIVITY[searchActivityState].label}` : 'Resultados de buscas'} className="relative max-md:hidden hover:bg-action-hover!" onClick={() => navigate('/app/lawsuit-search/results')}>
-            <SearchResultsIcon />
-            {searchActivityState && (
-              <span aria-hidden data-slot="search-activity" data-state={searchActivityState} className="pointer-events-none absolute top-1 right-1 flex size-2.5">
-                {/* Em andamento: dois halos defasados e o ponto pulsando, para chamar a atenção. */}
-                {searchActivityState === 'running' && (
-                  <>
-                    <span className="absolute -inset-1 inline-flex animate-ping rounded-full bg-primary-action motion-reduce:animate-none" />
-                    <span className="absolute -inset-0.5 inline-flex animate-ping rounded-full bg-primary-action opacity-60 [animation-delay:500ms] motion-reduce:animate-none" />
-                  </>
-                )}
-                <span className={cn('relative inline-flex size-2.5 rounded-full ring-2 ring-background', SEARCH_ACTIVITY[searchActivityState].dot, searchActivityState === 'running' && 'animate-pulse motion-reduce:animate-none')} />
-              </span>
-            )}
-          </IconButton>
-        )}
         <IconButton
           ref={bell}
           size="icon-sm"
@@ -346,7 +349,6 @@ function Header() {
                 <DropdownMenuSubContent>{addItems}</DropdownMenuSubContent>
               </DropdownMenuSub>
               <DropdownMenuItem onSelect={() => navigate('/app/alerts')}><BellIcon />Notificações {unread > 0 && <Counter value={unread} />}</DropdownMenuItem>
-              {perms.feature('lawsuitSearch') && <DropdownMenuItem onSelect={() => navigate('/app/lawsuit-search/results')}><SearchResultsIcon />Resultados de buscas</DropdownMenuItem>}
               <DropdownMenuSeparator />
             </>}
             <DropdownMenuItem onSelect={() => navigate('/app/profile')}><UserIcon />Meu perfil</DropdownMenuItem>
