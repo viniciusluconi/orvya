@@ -1,0 +1,422 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Core\Jobs\HandlerJob;
+use App\Core\Jobs\JobsService;
+use App\Core\Services\SettingsService;
+use App\Core\Shared\Dates;
+use App\Models\AiAnalysis;
+use App\Models\AuditLog;
+use App\Models\Contact;
+use App\Models\Document;
+use App\Models\FeatureFlag;
+use App\Models\Matter;
+use App\Models\MatterParty;
+use App\Models\Membership;
+use App\Models\Movement;
+use App\Models\Publication;
+use App\Models\Tenant;
+use App\Models\User;
+use App\Modules\AiAnalysis\AiAnalysisContext;
+use App\Modules\AiAnalysis\AiAnalysisRunner;
+use App\Modules\AiAnalysis\AiAnalysisSettings;
+use App\Modules\Publications\PublicationRules;
+use App\Modules\Reviews\Ai\AnthropicService;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Queue;
+use RuntimeException;
+use Tests\Feature\AiAnalysis\ScriptedRunner;
+use Tests\Feature\Support\OfflineAnthropic;
+use Tests\TestCase;
+use Throwable;
+
+/**
+ * Análise com IA dos escritórios, fase 1 (docs/modulos/analise-ia.md). O modelo é sempre roteirizado
+ * ({@see ScriptedRunner}) e a integração Anthropic não tem rede ({@see OfflineAnthropic}).
+ */
+class AiAnalysisTest extends TestCase
+{
+    private array $a;
+
+    private array $b;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        ScriptedRunner::reset();
+        $this->app->instance(AnthropicService::class, new OfflineAnthropic);
+        $this->app->bind(AiAnalysisRunner::class, ScriptedRunner::class);
+        $this->a = $this->createTenantWithOwner();
+        $this->b = $this->createTenantWithOwner();
+    }
+
+    protected function tearDown(): void
+    {
+        foreach ([$this->a, $this->b] as $t) {
+            $this->allow($t['tenant']->id, null);
+        }
+        app(SettingsService::class)->remove(AiAnalysisSettings::SETTING);
+        ScriptedRunner::reset();
+        parent::tearDown();
+    }
+
+    /** Exceção do escritório na chave `aiAnalysis` (a chave global nasce desligada pela migração). */
+    private function allow(string $tenantId, ?bool $enabled): void
+    {
+        $flag = FeatureFlag::admin()->find('aiAnalysis');
+        $overrides = is_array($flag?->tenantOverrides) ? $flag->tenantOverrides : [];
+        if ($enabled === null) {
+            unset($overrides[$tenantId]);
+        } else {
+            $overrides[$tenantId] = $enabled;
+        }
+        FeatureFlag::admin()->updateOrInsert(['key' => 'aiAnalysis'], ['enabledGlobal' => (bool) ($flag?->enabledGlobal ?? false), 'tenantOverrides' => json_encode($overrides ?: new \stdClass), 'updatedAt' => Carbon::now()]);
+    }
+
+    /** Análise ligada no Orvya, liberada e ligada no escritório. */
+    private function ready(array $t, array $settings = []): void
+    {
+        app(SettingsService::class)->set(AiAnalysisSettings::SETTING, ['enabled' => true] + $settings);
+        app(SettingsService::class)->invalidate(AiAnalysisSettings::SETTING);
+        $this->allow($t['tenant']->id, true);
+        Tenant::admin()->where('id', $t['tenant']->id)->update(['aiAnalysisEnabled' => true]);
+    }
+
+    /** Pede a análise e devolve a resposta e o job enfileirado (Queue::fake). @return array{0: array<string, mixed>, 1: ?HandlerJob} */
+    private function request(array $t, string $kind, string $id, array $extra = []): array
+    {
+        Queue::fake();
+        $r = $t['client']->post('/ai-analyses', ['kind' => $kind, 'id' => $id] + $extra);
+        $this->assertSame(200, $r->status(), $r->getContent());
+        $job = null;
+        Queue::assertPushedOn(JobsService::AI_QUEUE, HandlerJob::class, function (HandlerJob $j) use (&$job) {
+            return $j->jobName === AiAnalysisRunner::JOB && ($job = $j);
+        });
+
+        return [$r->json(), $job];
+    }
+
+    private function execute(HandlerJob $job, int $attempt = 0, int $max = 2): void
+    {
+        app(JobsService::class)->execute($job->jobId, $job->jobName, $job->data, $attempt, $max, []);
+    }
+
+    private function publication(array $t, array $data = []): Publication
+    {
+        return Publication::admin()->create($data + [
+            'tenantId' => $t['tenant']->id,
+            'source' => 'DJEN',
+            'publishedAt' => Carbon::parse('2026-11-18T12:00:00-03:00'),
+            'journal' => 'TJSP',
+            'content' => '<p>Intime-se a parte autora para, no prazo de 15 dias, apresentar réplica à contestação.</p>',
+            'cnjNumber' => '10000000020268260100',
+            'status' => 'RECEIVED',
+        ]);
+    }
+
+    private function matter(array $t, ?User $by = null): Matter
+    {
+        $u = ($by ?? $t['user'])->id;
+
+        return Matter::admin()->create(['tenantId' => $t['tenant']->id, 'type' => 'LAWSUIT', 'title' => 'Ação de cobrança '.self::uid(), 'actionType' => 'Procedimento comum cível', 'responsibleId' => $u, 'createdById' => $u]);
+    }
+
+    private static function publicationAnswer(array $overrides = []): array
+    {
+        return ScriptedRunner::json(array_replace([
+            'resumo' => 'O juízo abriu prazo para a parte autora apresentar réplica à contestação.',
+            'ato' => 'INTIMACAO',
+            'atoDescricao' => 'Intimação para réplica',
+            'providencia' => 'Apresentar réplica à contestação.',
+            'prazo' => ['existe' => true, 'dias' => 15, 'contagem' => 'UTEIS', 'finalidade' => 'Réplica à contestação', 'fundamento' => 'no prazo de 15 dias'],
+            'audiencia' => ['existe' => false, 'data' => '', 'hora' => '', 'tipo' => '', 'local' => ''],
+            'urgencia' => 'MEDIA',
+            'pontosDeAtencao' => ['Conferir se a contestação trouxe documentos novos.'],
+            'confianca' => 'ALTA',
+        ], $overrides));
+    }
+
+    public function test_nasce_desligada_em_tres_niveis(): void
+    {
+        $p = $this->publication($this->a);
+        $me = $this->a['client']->get('/auth/me')->assertOk();
+        $this->assertFalse($me->json('features.aiAnalysis'));
+        $this->assertFalse($me->json('features.aiAnalysisSetup'));
+        $this->a['client']->post('/ai-analyses', ['kind' => 'PUBLICATION', 'id' => $p->id])->assertStatus(403)->assertJsonPath('error.code', 'FEATURE_DISABLED');
+
+        // Ligada no Orvya, mas sem a funcionalidade liberada: continua escondida.
+        app(SettingsService::class)->set(AiAnalysisSettings::SETTING, ['enabled' => true]);
+        app(SettingsService::class)->invalidate(AiAnalysisSettings::SETTING);
+        $this->assertFalse($this->a['client']->get('/auth/me')->json('features.aiAnalysisSetup'));
+
+        // Liberada: o administrador vê o interruptor, mas as telas só aparecem depois que ele liga.
+        $this->allow($this->a['tenant']->id, true);
+        $me = $this->a['client']->get('/auth/me');
+        $this->assertTrue($me->json('features.aiAnalysisSetup'));
+        $this->assertFalse($me->json('features.aiAnalysis'));
+        $this->a['client']->post('/ai-analyses', ['kind' => 'PUBLICATION', 'id' => $p->id])->assertStatus(403)->assertJsonPath('error.code', 'AI_ANALYSIS_OFF');
+        $this->assertSame(['offered' => true, 'enabled' => false, 'canManage' => true], $this->a['client']->get('/office/ai-analysis')->json());
+
+        $member = $this->addMember($this->a['tenant']->id, 'AUTONOMOUS_LAWYER');
+        $member['client']->put('/office/ai-analysis', ['enabled' => true])->assertStatus(403);
+        $this->a['client']->put('/office/ai-analysis', ['enabled' => true])->assertOk()->assertJsonPath('enabled', true);
+        $this->assertTrue($this->a['client']->get('/auth/me')->json('features.aiAnalysis'));
+        $this->assertTrue(AuditLog::admin()->where('tenantId', $this->a['tenant']->id)->where('action', 'office.aiAnalysis.update')->exists());
+
+        // O outro escritório segue sem a funcionalidade.
+        $this->assertFalse($this->b['client']->get('/auth/me')->json('features.aiAnalysisSetup'));
+        $this->b['client']->put('/office/ai-analysis', ['enabled' => true])->assertStatus(403)->assertJsonPath('error.code', 'FEATURE_DISABLED');
+
+        // Sem a chave da Anthropic, nada aparece (a assinatura do Claude Code não atende escritórios).
+        $this->app->instance(AnthropicService::class, new OfflineAnthropic(key: null));
+        $this->assertFalse($this->a['client']->get('/auth/me')->json('features.aiAnalysis'));
+    }
+
+    public function test_publicacao_com_prazo_calculado_no_codigo_e_reaproveitada_sem_mudanca(): void
+    {
+        $this->ready($this->a);
+        $p = $this->publication($this->a);
+        [$queued, $job] = $this->request($this->a, 'PUBLICATION', $p->id);
+        $this->assertSame('QUEUED', $queued['status']);
+        $this->assertNull($queued['result']);
+
+        ScriptedRunner::$script = [self::publicationAnswer()];
+        $this->execute($job);
+        $done = $this->a['client']->get("/ai-analyses/{$queued['id']}")->assertOk()->json();
+        $this->assertSame('DONE', $done['status']);
+        $this->assertSame('Intimação', $done['result']['actLabel']);
+        $this->assertSame(['days' => 15, 'business' => true, 'purpose' => 'Réplica à contestação', 'basis' => 'no prazo de 15 dias'], $done['result']['deadline']);
+
+        // O vencimento é do código: disponibilização no DJEN, feriados do escritório e suspensão de fim de ano.
+        $holidays = PublicationRules::holidaySet($this->a['tenant']->id, [2025, 2026, 2027]);
+        $expected = Dates::toISODate(Dates::deadline(Dates::parseISODate('2026-11-18'), 15, $holidays, true, true, false)['due']);
+        $this->assertSame([['type' => 'DEADLINE', 'title' => 'Réplica à contestação', 'dueDate' => $expected]], array_map(static fn ($s) => array_intersect_key($s, ['type' => 1, 'title' => 1, 'dueDate' => 1]), $done['result']['suggestions']));
+        $this->assertStringStartsWith('Sugerido pela IA: prazo de 15 dias úteis', $done['result']['suggestions'][0]['reason']);
+        $this->assertSame('AI', $done['result']['suggestions'][0]['source']);
+
+        // O que foi para o modelo: o texto da publicação, o formato JSON, o Opus 5.5 com esforço baixo e nenhuma data
+        // calculada.
+        $params = ScriptedRunner::$params[0];
+        $this->assertSame('claude-opus-5-5', $params['model']);
+        $this->assertSame('low', $params['outputConfig']['effort']);
+        $this->assertSame('json_schema', $params['outputConfig']['format']['type']);
+        $this->assertStringContainsString('Tarefa: analisar uma publicação', $params['system'][0]['text']);
+        $text = $params['messages'][0]['content'][0]['text'];
+        $this->assertStringContainsString('apresentar réplica à contestação', $text);
+        $this->assertStringContainsString('Diário ou tribunal: TJSP', $text);
+        $this->assertStringNotContainsString($expected, $text);
+
+        // Uso e custo gravados na análise.
+        $row = AiAnalysis::admin()->find($queued['id']);
+        $this->assertSame([3200, 900, 1800], [$row->inputTokens, $row->outputTokens, $row->cacheWriteTokens]);
+        $this->assertGreaterThan(0, (float) $row->costUsd);
+        $this->assertSame($this->a['user']->id, $row->requestedById);
+
+        // Mesmo item sem mudança: a mesma análise, sem novo job; "Refazer" pede outra.
+        Queue::fake();
+        $this->assertSame($queued['id'], $this->a['client']->post('/ai-analyses', ['kind' => 'PUBLICATION', 'id' => $p->id])->assertOk()->json('id'));
+        Queue::assertNothingPushed();
+        [$again] = $this->request($this->a, 'PUBLICATION', $p->id, ['refresh' => true]);
+        $this->assertNotSame($queued['id'], $again['id']);
+        $this->assertSame($again['id'], $this->a['client']->get('/ai-analyses/latest?kind=PUBLICATION&id='.$p->id)->json('analysis.id'));
+
+        // Avaliação de quem leu.
+        $this->a['client']->put("/ai-analyses/{$queued['id']}/feedback", ['value' => 'UP'])->assertOk()->assertJsonPath('feedback', 'UP');
+    }
+
+    public function test_audiencia_sugerida_e_resposta_invalida(): void
+    {
+        $this->ready($this->a);
+        $p = $this->publication($this->a, ['content' => '<p>Designo audiência de conciliação para 10/03/2027, às 14h30, por videoconferência.</p>']);
+        [$queued, $job] = $this->request($this->a, 'PUBLICATION', $p->id);
+        ScriptedRunner::$script = [self::publicationAnswer([
+            'ato' => 'AUDIENCIA',
+            'prazo' => ['existe' => false, 'dias' => 0, 'contagem' => 'UTEIS', 'finalidade' => '', 'fundamento' => ''],
+            'audiencia' => ['existe' => true, 'data' => '2027-03-10', 'hora' => '14:30', 'tipo' => 'Audiência de conciliação', 'local' => 'Videoconferência'],
+        ])];
+        $this->execute($job);
+        $result = $this->a['client']->get("/ai-analyses/{$queued['id']}")->json('result');
+        $this->assertNull($result['deadline']);
+        $this->assertSame([['type' => 'HEARING', 'title' => 'Audiência de conciliação', 'startAt' => '2027-03-10T17:30:00.000Z']], array_map(static fn ($s) => array_intersect_key($s, ['type' => 1, 'title' => 1, 'startAt' => 1]), $result['suggestions']));
+
+        // Resposta fora do formato: a análise termina com o motivo, sem resultado.
+        [$second, $job] = $this->request($this->a, 'PUBLICATION', $p->id, ['refresh' => true]);
+        ScriptedRunner::$script = [ScriptedRunner::blocks([['text' => 'não é JSON']])];
+        $this->execute($job);
+        $failed = $this->a['client']->get("/ai-analyses/{$second['id']}")->json();
+        $this->assertSame('FAILED', $failed['status']);
+        $this->assertNull($failed['result']);
+        $this->assertStringContainsString('formato inesperado', $failed['errorMessage']);
+    }
+
+    public function test_falha_da_api_tenta_de_novo_e_registra_o_motivo(): void
+    {
+        $this->ready($this->a);
+        $p = $this->publication($this->a);
+        [$queued, $job] = $this->request($this->a, 'PUBLICATION', $p->id);
+        ScriptedRunner::$script = [new RuntimeException('429 rate_limit_error'), new RuntimeException('429 rate_limit_error')];
+        try {
+            $this->execute($job, 0);
+            $this->fail('A primeira falha deveria voltar para a fila.');
+        } catch (Throwable $e) {
+            $this->assertStringContainsString('429', $e->getMessage());
+        }
+        $this->assertSame('RUNNING', AiAnalysis::admin()->find($queued['id'])->status);
+        $this->execute($job, 1);
+        $row = AiAnalysis::admin()->find($queued['id']);
+        $this->assertSame('FAILED', $row->status);
+        $this->assertSame('Limite de uso da API atingido. Tente de novo em instantes.', $row->errorMessage);
+        // A falha não impede pedir de novo.
+        [$retry] = $this->request($this->a, 'PUBLICATION', $p->id);
+        $this->assertNotSame($queued['id'], $retry['id']);
+    }
+
+    public function test_documento_lido_com_citacoes_em_secoes(): void
+    {
+        $this->ready($this->a);
+        $u = $this->a['user']->id;
+        $doc = Document::admin()->create(['tenantId' => $this->a['tenant']->id, 'kind' => 'STANDARD', 'description' => 'Contrato de honorários', 'contentHtml' => '<p>CONTRATO DE HONORÁRIOS. Valor: R$ 5.000,00 na assinatura.</p>', 'responsibleId' => $u, 'createdById' => $u]);
+        [$queued, $job] = $this->request($this->a, 'DOCUMENT', $doc->id);
+        ScriptedRunner::$script = [ScriptedRunner::blocks([
+            ['text' => "## Resumo\n"],
+            ['text' => 'Contrato de honorários entre o escritório e o cliente.', 'citations' => [['type' => 'char_location', 'citedText' => 'CONTRATO DE HONORÁRIOS', 'startCharIndex' => 0, 'endCharIndex' => 22]]],
+            ['text' => "\n\n## Valores\n- "],
+            ['text' => 'R$ 5.000,00 na assinatura.', 'citations' => [['type' => 'char_location', 'citedText' => 'Valor: R$ 5.000,00 na assinatura.', 'startCharIndex' => 24, 'endCharIndex' => 58]]],
+        ])];
+        $this->execute($job);
+        $result = $this->a['client']->get("/ai-analyses/{$queued['id']}")->json('result');
+        $this->assertSame(['Resumo', 'Valores'], array_column($result['sections'], 'title'));
+        $this->assertSame('CONTRATO DE HONORÁRIOS', $result['sections'][0]['parts'][0]['citations'][0]['quote']);
+        $this->assertSame('- ', $result['sections'][1]['parts'][0]['text']);
+        $this->assertSame(2, $result['citedParts']);
+
+        // O documento vai como texto com citações ligadas, sem saída estruturada.
+        $params = ScriptedRunner::$params[0];
+        $block = $params['messages'][0]['content'][0];
+        $this->assertSame(['document', 'text', ['enabled' => true]], [$block['type'], $block['source']['type'], $block['citations']]);
+        $this->assertStringContainsString('CONTRATO DE HONORÁRIOS', $block['source']['data']);
+        $this->assertArrayNotHasKey('format', $params['outputConfig']);
+
+        // Link não é lido; o limite de páginas vem do dicionário do PDF.
+        $link = Document::admin()->create(['tenantId' => $this->a['tenant']->id, 'kind' => 'LINK', 'description' => 'Link', 'url' => 'https://exemplo.com.br', 'responsibleId' => $u, 'createdById' => $u]);
+        $this->a['client']->post('/ai-analyses', ['kind' => 'DOCUMENT', 'id' => $link->id])->assertStatus(422)->assertJsonPath('error.code', 'AI_DOCUMENT_FORMAT');
+        $this->assertSame(12, AiAnalysisContext::pdfPages("%PDF-1.4\n1 0 obj << /Type /Pages /Kids [3 0 R] /Count 12 >> endobj"));
+        $this->assertNull(AiAnalysisContext::pdfPages('%PDF-1.7 sem dicionário legível'));
+    }
+
+    public function test_resumo_do_processo_respeita_a_visibilidade(): void
+    {
+        $this->ready($this->a);
+        $m = $this->matter($this->a);
+        Movement::admin()->create(['tenantId' => $this->a['tenant']->id, 'matterId' => $m->id, 'source' => 'AUTOMATIC', 'occurredAt' => Carbon::parse('2026-10-01T12:00:00-03:00'), 'contentHtml' => '<p>Citação da parte ré.</p>']);
+        [$queued, $job] = $this->request($this->a, 'MATTER_SUMMARY', $m->id);
+        ScriptedRunner::$script = [ScriptedRunner::json([
+            'resumo' => 'Ação de cobrança na fase de citação.', 'situacaoAtual' => 'A ré foi citada.',
+            'linhaDoTempo' => [['data' => '2026-10-01', 'evento' => 'Citação da ré.'], ['data' => 'ontem', 'evento' => 'Data inválida vira nula.']],
+            'proximosPassos' => ['Aguardar a contestação.'], 'pontosDeAtencao' => [],
+        ])];
+        $this->execute($job);
+        $result = $this->a['client']->get("/ai-analyses/{$queued['id']}")->json('result');
+        $this->assertSame([['date' => '2026-10-01', 'event' => 'Citação da ré.'], ['date' => null, 'event' => 'Data inválida vira nula.']], $result['timeline']);
+        $this->assertStringContainsString('(tribunal) Citação da parte ré.', ScriptedRunner::$params[0]['messages'][0]['content'][0]['text']);
+
+        // Andamento novo deixa o resumo desatualizado.
+        Movement::admin()->create(['tenantId' => $this->a['tenant']->id, 'matterId' => $m->id, 'source' => 'MANUAL', 'occurredAt' => Carbon::now(), 'contentHtml' => '<p>Contestação juntada.</p>']);
+        $this->assertTrue($this->a['client']->get('/ai-analyses/latest?kind=MATTER_SUMMARY&id='.$m->id)->json('analysis.stale'));
+
+        // Processo privado de outra pessoa e item de outro escritório: não encontrados.
+        Matter::admin()->where('id', $m->id)->update(['visibility' => 'PRIVATE']);
+        $other = $this->addMember($this->a['tenant']->id, 'AUTONOMOUS_LAWYER');
+        $other['client']->post('/ai-analyses', ['kind' => 'MATTER_SUMMARY', 'id' => $m->id])->assertStatus(404);
+        $this->ready($this->b);
+        $this->b['client']->get("/ai-analyses/{$queued['id']}")->assertStatus(404);
+        $this->b['client']->post('/ai-analyses', ['kind' => 'MATTER_SUMMARY', 'id' => $m->id])->assertStatus(404);
+    }
+
+    public function test_explicacao_do_andamento_vai_ao_portal_so_quando_publicada(): void
+    {
+        $this->ready($this->a);
+        $t = $this->a['tenant']->id;
+        $u = $this->a['user']->id;
+        $client = Contact::admin()->create(['tenantId' => $t, 'kind' => 'PERSON', 'name' => 'Cliente '.self::uid(), 'isClient' => true, 'createdById' => $u]);
+        $m = $this->matter($this->a);
+        MatterParty::admin()->create(['tenantId' => $t, 'matterId' => $m->id, 'contactId' => $client->id, 'isClient' => true]);
+        $mv = Movement::admin()->create(['tenantId' => $t, 'matterId' => $m->id, 'source' => 'AUTOMATIC', 'occurredAt' => Carbon::now(), 'contentHtml' => '<p>Conclusos para sentença.</p>', 'shareWithClient' => false]);
+        $pu = User::admin()->create(['email' => 'portal-'.self::uid().'@teste.local', 'name' => 'Cliente Portal', 'passwordHash' => password_hash(self::PASSWORD, PASSWORD_BCRYPT, ['cost' => 4]), 'passwordChangedAt' => Carbon::now()]);
+        Membership::admin()->create(['tenantId' => $t, 'userId' => $pu->id, 'profile' => 'COLLABORATOR', 'status' => 'ACTIVE', 'isCustomerPortal' => true, 'contactId' => $client->id]);
+        $portal = $this->clientFor($pu->id, $t, 'PORTAL');
+
+        [$queued, $job] = $this->request($this->a, 'MOVEMENT_CLIENT', $mv->id);
+        ScriptedRunner::$script = [ScriptedRunner::json(['texto' => 'O processo foi enviado ao juiz para a sentença.', 'observacaoInterna' => ''])];
+        $this->execute($job);
+        $done = $this->a['client']->get("/ai-analyses/{$queued['id']}")->json();
+        $this->assertSame('O processo foi enviado ao juiz para a sentença.', $done['clientText']);
+        $this->assertTrue($done['canPublish']);
+        $this->assertNull($done['publishedAt']);
+        // O andamento automático não foi compartilhado e a explicação não foi publicada: o cliente não vê nada.
+        $this->assertCount(0, $portal->get("/portal/matters/{$m->id}")->json('movements'));
+        $this->assertSame(0, $portal->get('/portal/matters')->json('0.sharedMovements'));
+
+        // Quem não pode editar o processo não publica.
+        $collaborator = $this->addMember($t, 'COLLABORATOR');
+        $collaborator['client']->put("/ai-analyses/{$queued['id']}/client-text", ['text' => 'x', 'publish' => true])->assertStatus(403);
+
+        $this->a['client']->put("/ai-analyses/{$queued['id']}/client-text", ['text' => ' Texto revisado pelo advogado. ', 'publish' => true])->assertOk()->assertJsonPath('clientText', 'Texto revisado pelo advogado.');
+        $detail = $portal->get("/portal/matters/{$m->id}")->json('movements');
+        $this->assertCount(1, $detail);
+        $this->assertNull($detail[0]['contentHtml'], 'o texto do andamento não compartilhado não vai para o portal');
+        $this->assertSame('Texto revisado pelo advogado.', $detail[0]['explanation']['text']);
+        $this->assertSame(1, $portal->get('/portal/matters')->json('0.sharedMovements'));
+        $this->assertTrue(AuditLog::admin()->where('tenantId', $t)->where('action', 'aiAnalysis.publish')->exists());
+
+        $this->a['client']->del("/ai-analyses/{$queued['id']}/publication")->assertOk()->assertJsonPath('publishedAt', null);
+        $this->assertCount(0, $portal->get("/portal/matters/{$m->id}")->json('movements'));
+    }
+
+    public function test_tetos_e_permissoes(): void
+    {
+        $this->ready($this->a, ['officeDailyBudgetUsd' => 0]);
+        $p = $this->publication($this->a);
+        $this->a['client']->post('/ai-analyses', ['kind' => 'PUBLICATION', 'id' => $p->id])->assertStatus(422)->assertJsonPath('error.code', 'AI_OFFICE_BUDGET');
+        $this->ready($this->a, ['officeDailyBudgetUsd' => 2, 'dailyBudgetUsd' => 0]);
+        $this->a['client']->post('/ai-analyses', ['kind' => 'PUBLICATION', 'id' => $p->id])->assertStatus(422)->assertJsonPath('error.code', 'AI_BUDGET');
+        $this->ready($this->a);
+        // Colaborador não vê publicações; tipo desconhecido é recusado.
+        $this->addMember($this->a['tenant']->id, 'COLLABORATOR')['client']->post('/ai-analyses', ['kind' => 'PUBLICATION', 'id' => $p->id])->assertStatus(403);
+        $this->a['client']->post('/ai-analyses', ['kind' => 'OUTRA', 'id' => $p->id])->assertStatus(422);
+    }
+
+    public function test_fila_propria_no_horizon(): void
+    {
+        $this->assertSame([JobsService::AI_QUEUE], config('horizon.defaults.ai.queue'));
+        $this->assertArrayHasKey('redis:'.JobsService::AI_QUEUE, config('horizon.waits'));
+        $this->assertContains(JobsService::AI_QUEUE, JobsService::QUEUES, 'a pausa da manutenção de banco cobre a fila da IA');
+        $this->assertSame(JobsService::AI_QUEUE, app(JobsService::class)->queueFor(AiAnalysisRunner::JOB));
+        $this->assertGreaterThan(AiAnalysisRunner::JOB_TIMEOUT, config('horizon.defaults.ai.timeout'));
+        $this->assertGreaterThan(AiAnalysisRunner::CALL_TIMEOUT, AiAnalysisRunner::JOB_TIMEOUT);
+    }
+
+    public function test_super_admin_ajusta_modelos_tetos_e_liga_pela_lista(): void
+    {
+        $ops = $this->createSuperAdmin('SUPER_ADMIN', ['OPERATIONS']);
+        $view = $ops['client']->get('/superadmin/ai-analysis')->assertOk()->json();
+        $this->assertFalse($view['settings']['enabled']);
+        $this->assertSame(['model' => 'claude-opus-5-5', 'effort' => 'low'], $view['settings']['tasks']['PUBLICATION']);
+        $this->assertSame(['PUBLICATION', 'MATTER_SUMMARY', 'MOVEMENT_CLIENT', 'DOCUMENT'], array_column($view['tasks'], 'key'));
+
+        $saved = $ops['client']->put('/superadmin/ai-analysis', ['tasks' => ['PUBLICATION' => ['model' => 'claude-haiku-5-5']], 'dailyBudgetUsd' => 5, 'maxDocumentPages' => 50])->assertOk()->json('settings');
+        $this->assertSame(['model' => 'claude-haiku-5-5', 'effort' => 'low'], $saved['tasks']['PUBLICATION']);
+        $this->assertSame([5.0, 50], [(float) $saved['dailyBudgetUsd'], $saved['maxDocumentPages']]);
+        $ops['client']->put('/superadmin/ai-analysis', ['tasks' => ['PUBLICATION' => ['model' => 'gpt-qualquer']]])->assertStatus(422);
+        $ops['client']->put('/superadmin/integrations/ai-offices/enabled', ['enabled' => true])->assertOk()->assertJsonPath('settings.enabled', true);
+        $this->assertTrue(AuditLog::admin()->where('action', 'aiAnalysis.settings.update')->exists());
+
+        $item = collect($ops['client']->get('/superadmin/integrations/overview')->json('items'))->firstWhere('key', 'ai-offices');
+        $this->assertSame(['active', 'Ligada'], [$item['state'], $item['stateLabel']]);
+        $this->assertSame(['enabled' => true], $item['toggle']);
+
+        $this->createSuperAdmin('SUPER_ADMIN', ['CLIENTS'])['client']->get('/superadmin/ai-analysis')->assertStatus(403);
+        $this->a['client']->get('/superadmin/ai-analysis')->assertStatus(404);
+    }
+}

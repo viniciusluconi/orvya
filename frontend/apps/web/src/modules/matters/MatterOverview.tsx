@@ -15,6 +15,8 @@ import {
 } from './MatterDataSections';
 import { MatterConsultations } from './MatterConsultations';
 import { MovementList, useMovementHearings } from './MatterHistoryTab';
+import { MatterAiSummaryCard } from '@/modules/aiAnalysis/MatterAiSummaryCard';
+import { useAiAnalysisEnabled } from '@/modules/aiAnalysis/api';
 import { useMediaQuery } from './useMediaQuery';
 import { instanceLabel, type Overview } from './types';
 
@@ -92,7 +94,7 @@ function UpcomingActivities({
                     variant="link"
                     aria-label={`${ACTIVITY_TYPE_LABEL[a.type]}: ${a.title}`}
                     className={cn(
-                      // Título de atividade em 500, como nas listas; o `!` vence o 400 que a regra global dá aos botões.
+                      // Título de atividade em 500, como nas listas; o `!` vence o 600 que a regra global dá aos botões.
                       'h-auto max-w-full justify-start p-0 text-left font-medium! whitespace-normal [overflow-wrap:anywhere]',
                       late && 'text-destructive hover:text-destructive',
                     )}
@@ -200,6 +202,7 @@ export function MatterOverview({
 }) {
   const m = data.matter;
   const wide = useMediaQuery('(min-width: 1280px)');
+  const ai = useAiAnalysisEnabled();
   const overdue = data.nextActivities.overdue;
   // Em telas estreitas a agenda vem antes da capa, para os prazos não ficarem no fim da página.
   const upcoming = <UpcomingActivities data={data} onAdd={onAdd} onNavigate={onNavigate} />;
@@ -223,6 +226,7 @@ export function MatterOverview({
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,22.5rem)]">
         <div className="min-w-0 space-y-5">
           {!wide && upcoming}
+          {ai && <MatterAiSummaryCard matterId={m.id} />}
           <MatterDataCard matter={m} onEdit={onEdit} />
           <MatterPartiesCard matter={m} onEdit={onEdit} />
           <RecentMovements data={data} onAdd={onAdd} onNavigate={onNavigate} />

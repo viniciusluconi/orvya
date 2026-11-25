@@ -296,6 +296,7 @@ model PlanAddon {
 model Tenant {
   debtCalculations DebtCalculation[]
   rgpsCalculations RgpsCalculation[]
+  aiAnalyses       AiAnalysis[]
   id                 String                 @id @default(cuid())
   slug               String                 @unique
   name               String
@@ -327,6 +328,8 @@ model Tenant {
   purgedAt           DateTime?
   logoKey            String?
   deadlineRecessSuspension Boolean          @default(true)
+  /// Análise com IA ligada pelo administrador do escritório (Configurações › Escritório).
+  aiAnalysisEnabled        Boolean          @default(false)
   memberships        Membership[]
   subscription       Subscription?
   couponRedemptions  CouponRedemption[]
@@ -1929,6 +1932,58 @@ model RgpsCalculation {
   @@index([matterId])
   @@index([contactId])
   @@index([status, queuedAt])
+}
+
+/// Análise com IA de um item do escritório (docs/modulos/analise-ia.md).
+model AiAnalysis {
+  id               String    @id @default(cuid())
+  tenantId         String
+  tenant           Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  /// PUBLICATION, MATTER_SUMMARY, MOVEMENT_CLIENT ou DOCUMENT.
+  kind             String
+  /// QUEUED, RUNNING, DONE ou FAILED.
+  status           String    @default("QUEUED")
+  publicationId    String?
+  matterId         String?
+  movementId       String?
+  documentId       String?
+  /// Impressão digital da entrada: o mesmo item sem mudança reaproveita a análise pronta.
+  inputHash        String
+  result           Json?
+  errorMessage     String?
+  model            String
+  effort           String
+  inputTokens      Int       @default(0)
+  outputTokens     Int       @default(0)
+  cacheReadTokens  Int       @default(0)
+  cacheWriteTokens Int       @default(0)
+  costUsd          Decimal   @default(0) @db.Decimal(12, 6)
+  durationMs       Int?
+  requestedById    String?
+  /// UP ou DOWN: avaliação de quem leu a análise.
+  feedback         String?
+  feedbackById     String?
+  /// Explicação ao cliente revisada pelo advogado (MOVEMENT_CLIENT).
+  clientText       String?
+  publishedAt      DateTime? @db.Timestamptz(3)
+  publishedById    String?
+  startedAt        DateTime? @db.Timestamptz(3)
+  finishedAt       DateTime? @db.Timestamptz(3)
+  createdAt        DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime  @updatedAt @db.Timestamptz(3)
+
+  @@unique([id, tenantId])
+  @@index([tenantId, kind, publicationId, createdAt(sort: Desc)])
+  @@index([tenantId, kind, matterId, createdAt(sort: Desc)])
+  @@index([tenantId, kind, movementId, createdAt(sort: Desc)])
+  @@index([tenantId, kind, documentId, createdAt(sort: Desc)])
+  @@index([publicationId])
+  @@index([matterId])
+  @@index([movementId])
+  @@index([documentId])
+  @@index([createdAt])
+  @@index([tenantId, createdAt])
+  @@index([status, createdAt])
 }
 
 model CalculationSyncState {

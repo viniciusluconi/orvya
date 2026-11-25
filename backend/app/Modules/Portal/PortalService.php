@@ -11,6 +11,7 @@ use App\Core\Services\StorageService;
 use App\Core\Shared\Matters;
 use App\Core\Shared\Validators;
 use App\Models\Activity;
+use App\Models\AiAnalysis;
 use App\Models\Bill;
 use App\Models\Contact;
 use App\Models\Document;
@@ -49,6 +50,13 @@ class PortalService
         return $id;
     }
 
+    /** Andamento visível no portal: compartilhado ou com explicação publicada (análise com IA revisada pelo escritório). */
+    private static function clientMovement(): \Closure
+    {
+        return static fn ($q) => $q->where('shareWithClient', true)
+            ->orWhereIn('id', AiAnalysis::query()->select('movementId')->where('kind', 'MOVEMENT_CLIENT')->whereNotNull('publishedAt'));
+    }
+
     private function clientMatter(): \Closure
     {
         $contactId = $this->contactId();
@@ -74,8 +82,9 @@ class PortalService
         $rows = Matter::query()->where($this->clientMatter())
             ->orderBy('status')->orderByRaw('"lastMovementAt" DESC NULLS LAST')->orderByDesc('createdAt')
             ->get(['id', 'recordNumber', 'title', 'type', 'status', 'cnjNumber', 'actionType', 'courtDivision', 'courtForum', 'courtBranch', 'lastMovementAt', 'createdAt']);
+        // Andamentos que o cliente vê: os compartilhados e os que têm explicação publicada pelo escritório.
         $sharedBy = $rows->isNotEmpty()
-            ? Movement::query()->whereIn('matterId', $rows->pluck('id')->all())->where('shareWithClient', true)->select('matterId', Database::raw('count(*) as n'))->groupBy('matterId')->pluck('n', 'matterId')
+            ? Movement::query()->whereIn('matterId', $rows->pluck('id')->all())->where(self::clientMovement())->select('matterId', Database::raw('count(*) as n'))->groupBy('matterId')->pluck('n', 'matterId')
             : collect();
 
         return $rows->map(static fn (Matter $r) => [
@@ -92,7 +101,17 @@ class PortalService
         if (! $m) {
             throw Errors::notFound('Processo não encontrado.');
         }
-        $movements = Movement::query()->where('matterId', $m->id)->where('shareWithClient', true)->orderByDesc('occurredAt')->limit(200)->get(['id', 'occurredAt', 'contentHtml']);
+        $movements = Movement::query()->where('matterId', $m->id)->where(self::clientMovement())->orderByDesc('occurredAt')->limit(200)->get(['id', 'occurredAt', 'contentHtml', 'shareWithClient']);
+        $explained = $movements->isNotEmpty()
+            ? AiAnalysis::query()->where('kind', 'MOVEMENT_CLIENT')->whereNotNull('publishedAt')->whereIn('movementId', $movements->pluck('id')->all())->orderByDesc('publishedAt')->get(['movementId', 'clientText', 'publishedAt'])->unique('movementId')->keyBy('movementId')
+            : collect();
+        // O texto do andamento só vai quando ele foi compartilhado; o explicado sem compartilhar mostra só a explicação.
+        $movements = $movements->map(static fn (Movement $mv) => [
+            'id' => $mv->id,
+            'occurredAt' => $mv->occurredAt,
+            'contentHtml' => $mv->shareWithClient ? $mv->contentHtml : null,
+            'explanation' => ($e = $explained->get($mv->id)) ? ['text' => (string) $e->clientText, 'publishedAt' => $e->publishedAt] : null,
+        ])->values();
         $hearings = Activity::query()->where('matterId', $m->id)->where('type', 'HEARING')->where('status', 'OPEN')->whereNull('deletedAt')->where('startAt', '>=', Carbon::now())
             ->orderBy('startAt')->get(['id', 'title', 'startAt', 'endAt', 'location', 'modality', 'courthouse', 'courtRoom', 'meetingUrl']);
         $documents = Document::query()->where('matterId', $m->id)->where('shareWithClient', true)->whereNull('deletedAt')->orderByDesc('createdAt')

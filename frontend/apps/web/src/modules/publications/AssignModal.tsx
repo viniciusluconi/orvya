@@ -1,7 +1,7 @@
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { ACTIVITY_TYPE_LABEL, ACTIVITY_TYPES, type ActivityType } from '@orvya/shared';
+import { ACTIVITY_TYPE_LABEL, ACTIVITY_TYPES, type ActivityType, type PublicationSuggestion } from '@orvya/shared';
 import { AddLink, Autocomplete, Button, Checkbox, CodeBlock, DateInput, Field, Modal, Select, Skeleton, TextInput, TimeInput, useToast, type AcOption, ModalActions } from '@orvya/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { ErrorCard } from '@/components/ErrorCard';
@@ -23,9 +23,10 @@ interface Row {
 /**
  * "Adicionar atividade" da publicação: no processo vinculado (automaticamente pelo CNJ ou escolhido
  * aqui), cria as atividades sugeridas pelo texto (revisáveis) e, opcionalmente, um workflow; ao salvar,
- * a publicação fica concluída.
+ * a publicação fica concluída. Vindo da análise com IA, as sugestões dela entram primeiro (as das regras que
+ * repetem o mesmo tipo e data ficam de fora), sempre para revisão.
  */
-export function AssignModal({ publication, onClose, onDone, title = 'Adicionar atividade' }: { publication: Publication; onClose: () => void; onDone: () => void; title?: string }) {
+export function AssignModal({ publication, onClose, onDone, title = 'Adicionar atividade', aiSuggestions }: { publication: Publication; onClose: () => void; onDone: () => void; title?: string; aiSuggestions?: PublicationSuggestion[] }) {
   const me = useMe();
   const perms = usePerms();
   const toast = useToast();
@@ -55,9 +56,12 @@ export function AssignModal({ publication, onClose, onDone, title = 'Adicionar a
 
   useEffect(() => {
     if (rows !== null) return;
-    if (sug.data) {
+    if (sug.data || (sug.isError && aiSuggestions?.length)) {
+      const ai = aiSuggestions ?? [];
+      const day = (x: PublicationSuggestion) => x.dueDate ?? x.startAt?.slice(0, 10) ?? '';
+      const rules = (sug.data?.suggestions ?? []).filter((x) => !ai.some((y) => y.type === x.type && day(y) === day(x)));
       setRows(
-        sug.data.suggestions.map((x) => {
+        [...ai, ...rules].map((x) => {
           const dt = x.startAt ? splitDateTime(x.startAt) : { date: x.dueDate ?? '', time: '' };
           return { checked: perms.canCreateActivity(x.type), type: x.type, title: x.title, date: dt.date || null, time: dt.time || '09:00', responsibleId: me.user.id, reason: x.reason };
         }),

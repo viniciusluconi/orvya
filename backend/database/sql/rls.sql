@@ -468,6 +468,10 @@ BEGIN
     ('DebtCalculation', 'contactId', 'Contact', 'id', false, false),
     ('RgpsCalculation', 'matterId', 'Matter', 'id', false, false),
     ('RgpsCalculation', 'contactId', 'Contact', 'id', false, false),
+    ('AiAnalysis', 'publicationId', 'Publication', 'id', false, false),
+    ('AiAnalysis', 'matterId', 'Matter', 'id', false, false),
+    ('AiAnalysis', 'movementId', 'Movement', 'id', false, false),
+    ('AiAnalysis', 'documentId', 'Document', 'id', false, false),
     ('StakeholderRole', 'oppositeId', 'StakeholderRole', 'id', true, false)
   ) AS refs(source, field, target, target_key, allow_global, is_array)
   LOOP
@@ -603,6 +607,12 @@ ALTER TABLE "RgpsCalculation" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "RgpsCalculation" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "RgpsCalculation";
 CREATE POLICY tenant_isolation ON "RgpsCalculation" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+
+-- Análise com IA dos escritórios (publicações, processos, andamentos e documentos); o job grava no contexto do escritório.
+ALTER TABLE "AiAnalysis" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "AiAnalysis" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "AiAnalysis";
+CREATE POLICY tenant_isolation ON "AiAnalysis" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
 
 -- Integração ODSign: conexão da conta (segredos cifrados) e espelho dos envelopes, por escritório.
 ALTER TABLE "OdsignConnection" ENABLE ROW LEVEL SECURITY;

@@ -2,7 +2,7 @@ import { ErrorCard } from '@/components/ErrorCard';
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { MATTER_STATUS_LABEL, MATTER_TYPE_LABEL, MODALITY_LABEL } from '@orvya/shared';
-import { Icon, BackLink, Badge, Card, DescriptionList, EmptyState, PageHeader, RichTextView, Skeleton } from '@orvya/ui';
+import { Icon, BackLink, Badge, Card, DescriptionList, Disclosure, EmptyState, PageHeader, RichTextView, Skeleton } from '@orvya/ui';
 import { api, ApiError } from '@/lib/api';
 import { date, dateTime } from '@/lib/format';
 
@@ -24,7 +24,8 @@ interface Detail {
   distributedAt: string | null;
   lastMovementAt: string | null;
   responsibleName: string | null;
-  movements: { id: string; occurredAt: string; contentHtml: string }[];
+  /** `contentHtml` nulo: andamento não compartilhado que o escritório explicou (só a explicação vem). */
+  movements: { id: string; occurredAt: string; contentHtml: string | null; explanation?: { text: string; publishedAt: string } | null }[];
   hearings: { id: string; title: string; startAt: string; location: string | null; modality: keyof typeof MODALITY_LABEL | null; courthouse: string | null; courtRoom: string | null; meetingUrl: string | null }[];
   documents: { id: string; kind: string; description: string; fileName: string | null; url: string | null; createdAt: string }[];
 }
@@ -57,7 +58,17 @@ export default function PortalMatterPage() {
                 {d.movements.map((m) => (
                   <li key={m.id} className={timelineItem}>
                     <div className={muted}>{dateTime(m.occurredAt)}</div>
-                    <RichTextView html={m.contentHtml} />
+                    {m.explanation && (
+                      <div className="stack-sm">
+                        <p className="m-0 whitespace-pre-wrap">{m.explanation.text}</p>
+                        <span className={muted}>Explicação do escritório</span>
+                      </div>
+                    )}
+                    {m.contentHtml && (m.explanation ? (
+                      <Disclosure title="Ver o texto do andamento" className="mt-1">
+                        <RichTextView html={m.contentHtml} />
+                      </Disclosure>
+                    ) : <RichTextView html={m.contentHtml} />)}
                   </li>
                 ))}
               </ul>

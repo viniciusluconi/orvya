@@ -34,6 +34,7 @@ use App\Models\Session;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\UserPreference;
+use App\Modules\AiAnalysis\AiAnalysisService;
 use App\Modules\Marketing\AttributionService;
 use App\Modules\Marketing\MarketingEvents;
 use App\Modules\Plans\CommercialOffer;
@@ -419,10 +420,19 @@ class AuthService
         // ODSign: ligado sem chave cadastrada. A chave sai sempre, e a SPA só mostra o módulo quando ela vem `true`
         // (uma API anterior ao módulo não a envia).
         $features['odsign'] ??= true;
+        // Análise com IA (docs/modulos/analise-ia.md): `aiAnalysisSetup` quando o Orvya a oferece ao escritório (ligada e
+        // pronta em Super Admin › Integrações e com a funcionalidade), para o administrador ligá-la em Configurações ›
+        // Escritório; `aiAnalysis` quando, além disso, o escritório a ligou. A SPA só mostra as telas com `true`.
+        $offered = $office && ($session?->kind ?? 'APP') === 'APP' && app(AiAnalysisService::class)->offeredTo($office->id, $features['aiAnalysis'] ?? true);
+        $features['aiAnalysisSetup'] = $offered;
+        $features['aiAnalysis'] = $offered && (bool) $office->aiAnalysisEnabled;
         // Atendimento do suporte do Orvya (Super Admin › Atendimento): a SPA só mostra o menu quando a chave vem `true`,
         // então uma API anterior ao módulo não exibe o item.
         if ($user->platformRole !== 'NONE') {
             $features['support'] = true;
+            // Chat do site no Atendimento (seção dos ajustes): a SPA só mostra com a chave; o chat em si continua
+            // desligado até alguém ligar nos ajustes.
+            $features['siteChat'] = true;
             // Revisões por IA e Git pelo painel: só onde as rotas existem (desenvolvimento).
             if (config('orvya.reviews_enabled')) {
                 $features['reviews'] = true;

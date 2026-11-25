@@ -1,6 +1,7 @@
 // Ícones das integrações, a partir do catálogo semântico do design system (SVG, sem fonte de ícones).
 export {
   Banknote as BanknoteIcon,
+  Building2 as OfficesIcon,
   ChartColumn as ChartColumnIcon,
   CalculatorIcon,
   CircleAlertIcon,

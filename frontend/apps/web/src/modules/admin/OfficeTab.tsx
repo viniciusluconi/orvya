@@ -14,6 +14,7 @@ import { formatCpfCnpj, officeSchema, onlyDigits, UFS } from '@orvya/shared';
 import type { z } from 'zod';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useRefreshMe } from '@/lib/auth';
+import { OfficeAiCard } from '@/modules/aiAnalysis/OfficeAiCard';
 import { applyApiErrors, fieldError, onInvalid } from '@/lib/forms';
 
 interface Office {
@@ -114,7 +115,7 @@ function OfficeLogoCard({ hasLogo }: { hasLogo: boolean }) {
   );
 }
 
-/** Admin › Escritório: dados do escritório, logotipo e manutenção de conta. */
+/** Admin › Escritório: dados do escritório, logotipo, análise com IA e manutenção de conta. */
 export default function OfficeTab() {
   const toast = useToast();
   const confirm = useConfirm();
@@ -165,6 +166,7 @@ export default function OfficeTab() {
         )}
       </Card>
       {typeof o?.hasLogo === 'boolean' && <OfficeLogoCard hasLogo={o.hasLogo} />}
+      <OfficeAiCard />
       <Card title="Manutenção de conta">
         <div className="flex items-center justify-between gap-5 border-b border-border py-3 last:border-b-0 max-[900px]:flex-col max-[900px]:items-start [&_p]:mt-0.5 [&_p]:mb-0 [&_p]:text-sm [&_p]:text-muted-foreground">
           <div>

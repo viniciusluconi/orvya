@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePagedQuery } from '@/lib/usePagedQuery';
 import { Link, useNavigate } from 'react-router-dom';
-import { PUBLICATION_STATUS_LABEL } from '@orvya/shared';
+import { PUBLICATION_STATUS_LABEL, type PublicationSuggestion } from '@orvya/shared';
 import { Icon, Badge, BulkBar, rowActionsClass, Checkbox, Banner, Button, Dropdown, EmptyState, FilterButton, FilterChips, IconButton, PageHeader, Pagination, Skeleton, Tabs, Toolbar, useConfirm, useToast, type FilterGroup } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
@@ -13,6 +13,8 @@ import { collectCursorResults } from '@/lib/bulkSelection';
 import { useAllResultsSelection } from '@/lib/useAllResultsSelection';
 import { useMe, usePerms } from '@/lib/auth';
 import { date, dateTime } from '@/lib/format';
+import { PublicationAiPanel } from '@/modules/aiAnalysis/PublicationAiPanel';
+import { useAiAnalysisEnabled, type PublicationAiResult } from '@/modules/aiAnalysis/api';
 import { AssignModal } from './AssignModal';
 import { BulkPublicationActivities } from './BulkPublicationActivities';
 import { ImportModal } from './ImportModal';
@@ -51,6 +53,9 @@ export default function PublicationsPage() {
   const [term, setTerm] = useUrlState('q', '');
   const [period, setPeriod] = useUrlState('period', 'all', (value): value is string => PERIODS.some(period => period.value === value));
   const [assign, setAssign] = useState<Publication | null>(null);
+  // Sugestões da análise com IA levadas ao formulário de atividades (só quando ele é aberto pela análise).
+  const [assignAi, setAssignAi] = useState<PublicationSuggestion[] | undefined>(undefined);
+  const aiEnabled = useAiAnalysisEnabled();
   const [importing, setImporting] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [bulkBusy, setBulkBusy] = useState(false);
@@ -268,7 +273,15 @@ export default function PublicationsPage() {
                         }
                       : undefined
                   }
-                  onAddActivity={() => setAssign(p)}
+                  onAddActivity={() => {
+                    setAssignAi(undefined);
+                    setAssign(p);
+                  }}
+                  ai={aiEnabled}
+                  onAssignAi={(r) => {
+                    setAssignAi(r.suggestions);
+                    setAssign(p);
+                  }}
                   onComplete={() => act.mutate({ id: p.id, action: 'complete' })}
                   onDiscard={async () => {
                     if (await confirmDiscard(1)) act.mutate({ id: p.id, action: 'discard' });
@@ -288,6 +301,7 @@ export default function PublicationsPage() {
       {assign && (
         <AssignModal
           publication={assign}
+          aiSuggestions={assignAi}
           onClose={() => setAssign(null)}
           onDone={() => {
             setAssign(null);
@@ -320,6 +334,8 @@ function PublicationListItem({
   onDiscard,
   onRestore,
   onNotOurs,
+  ai = false,
+  onAssignAi,
 }: {
   p: Publication;
   readOnly: boolean;
@@ -330,8 +346,12 @@ function PublicationListItem({
   onDiscard: () => void;
   onRestore: () => void;
   onNotOurs: () => void;
+  /** Análise com IA ligada para o escritório (`features.aiAnalysis`). */
+  ai?: boolean;
+  onAssignAi?: (r: PublicationAiResult) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const [showAi, setShowAi] = useState(false);
   const content = useMemo(() => publicationText(p.content), [p.content]);
   const long = content.length > 420;
   const disabled = readOnly || busy;
@@ -360,6 +380,11 @@ function PublicationListItem({
           </div>
           {/* Ações no hover (sempre visíveis no toque): três no tratamento, mais o "não é do escritório". */}
           <div className={`${rowActionsClass} ml-auto flex flex-none items-center`}>
+            {ai && (
+              <IconButton label={showAi ? 'Fechar a análise com IA' : 'Analisar com IA'} variant="ghost" size="icon-sm" aria-expanded={showAi} onClick={() => setShowAi((v) => !v)} disabled={readOnly}>
+                <Icon name="auto_awesome" />
+              </IconButton>
+            )}
             {p.status === 'RECEIVED' && (
               <>
                 <IconButton label={p.matter ? `Concluir no processo ${p.matter.label}` : 'Concluir'} variant="ghost" size="icon-sm" onClick={onComplete} disabled={disabled}>
@@ -397,6 +422,7 @@ function PublicationListItem({
             {expanded ? 'Mostrar menos' : 'Ler publicação completa'}
           </Button>
         )}
+        {ai && showAi && <PublicationAiPanel publicationId={p.id} canAssign={p.status === 'RECEIVED' && !disabled && !!onAssignAi} onAssign={(r) => onAssignAi?.(r)} />}
         <div className="flex flex-wrap gap-4 text-sm">
           {p.matter ? (
             <span className="text-primary-text">

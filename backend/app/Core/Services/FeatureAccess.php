@@ -19,7 +19,7 @@ use App\Models\Subscription;
 final class FeatureAccess
 {
     /** Módulos que o plano pode tirar (os demais seguem só a chave global e as exceções). */
-    public const PLAN_MODULES = ['lawsuitSearch', 'publications', 'kanban', 'workflows', 'odsign'];
+    public const PLAN_MODULES = ['lawsuitSearch', 'publications', 'kanban', 'workflows', 'odsign', 'aiAnalysis'];
 
     public static function enabled(string $key, ?string $tenantId): bool
     {

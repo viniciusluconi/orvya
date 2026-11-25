@@ -40,7 +40,7 @@ describe('funções do plano', () => {
     const onChange = vi.fn();
     wrap(<Drawer initial={{ billing: true }} onChange={onChange} />);
     // Sem marcação vale o padrão de cada função: só o Financeiro completo fica de fora.
-    expect(screen.getByText('7 de 8 incluídas')).toBeTruthy();
+    expect(screen.getByText('8 de 9 incluídas')).toBeTruthy();
     expect(isOn(switchOf('Financeiro completo no plano'))).toBe(false);
     expect(isOn(switchOf('Cálculos jurídicos no plano'))).toBe(true);
     const signature = screen.getByRole('region', { name: 'Assinatura eletrônica' });
@@ -50,13 +50,13 @@ describe('funções do plano', () => {
     fireEvent.click(switchOf('CRM (kanban) no plano'));
     // Chaves fora da lista (billing) ficam como estavam.
     expect(onChange).toHaveBeenLastCalledWith({ billing: true, kanban: false });
-    expect(screen.getByText('6 de 8 incluídas')).toBeTruthy();
+    expect(screen.getByText('7 de 9 incluídas')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Incluir todas' }));
-    expect(onChange).toHaveBeenLastCalledWith({ billing: true, lawsuitSearch: true, publications: true, kanban: true, workflows: true, calculations: true, documents: true, financial: true, odsign: true });
-    expect(screen.getByText('8 de 8 incluídas')).toBeTruthy();
+    expect(onChange).toHaveBeenLastCalledWith({ billing: true, lawsuitSearch: true, publications: true, kanban: true, workflows: true, calculations: true, documents: true, financial: true, odsign: true, aiAnalysis: true });
+    expect(screen.getByText('9 de 9 incluídas')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Tirar todas' }));
-    expect(screen.getByText('0 de 8 incluídas')).toBeTruthy();
+    expect(screen.getByText('0 de 9 incluídas')).toBeTruthy();
   });
 
   it('na aba Funções, mostra os planos lado a lado e inclui ou tira a função na hora', async () => {

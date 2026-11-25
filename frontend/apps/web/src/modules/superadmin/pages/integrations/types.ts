@@ -1,5 +1,5 @@
 /** Visão geral das integrações (GET /superadmin/integrations/overview). */
-export type IntegrationKey = 'asaas' | 'office-charges' | 'smtp' | 'storage' | 'google' | 'whatsapp' | 'odsign' | 'ads-conversions' | 'fabrica-calculos' | 'courts' | 'indices' | 'anthropic' | 'openai' | 'github';
+export type IntegrationKey = 'asaas' | 'office-charges' | 'smtp' | 'storage' | 'google' | 'whatsapp' | 'odsign' | 'ads-conversions' | 'fabrica-calculos' | 'courts' | 'indices' | 'anthropic' | 'ai-offices' | 'openai' | 'github';
 
 /** Integrações › Fábrica de Cálculos (GET /superadmin/integrations/fabrica-calculos). */
 export interface FabricaCalculosConfig {
@@ -130,4 +130,39 @@ export interface AdminTask<R = unknown> {
   error: string | null;
   createdAt: string;
   finishedAt: string | null;
+}
+
+/** Integrações › IA dos escritórios (GET /superadmin/ai-analysis). */
+export type AiAnalysisTask = 'PUBLICATION' | 'MATTER_SUMMARY' | 'MOVEMENT_CLIENT' | 'DOCUMENT';
+
+export interface AiAnalysisAdminSettings {
+  enabled: boolean;
+  tasks: Record<AiAnalysisTask, { model: string; effort: string }>;
+  dailyBudgetUsd: number;
+  officeDailyBudgetUsd: number;
+  maxDocumentPages: number;
+  maxDocumentMb: number;
+}
+
+export interface AiAnalysisAdminView {
+  settings: AiAnalysisAdminSettings;
+  status: { enabled: boolean; ready: boolean; issues: string[]; paused: boolean; active: boolean; dailyBudgetUsd: number; spentToday: number };
+  stats: {
+    days: number;
+    today: number;
+    count: number;
+    failed: number;
+    cost: number;
+    costPerAnalysis: number | null;
+    tasks: { kind: AiAnalysisTask; label: string; count: number; failed: number; cost: number; up: number; down: number }[];
+    models: { model: string; count: number; cost: number }[];
+    offices: { tenantId: string; name: string; count: number; cost: number }[];
+    pricesCheckedAt: string;
+  };
+  tasks: { key: AiAnalysisTask; label: string; description: string; defaultEffort: string }[];
+  models: { id: string; label: string; efforts: string[] }[];
+  efforts: { id: string; label: string }[];
+  defaultModel: string;
+  limits: { maxPages: number; maxMb: number };
+  integrationMode: 'api' | 'claude_code';
 }

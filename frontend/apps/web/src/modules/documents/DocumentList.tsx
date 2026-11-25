@@ -1,9 +1,12 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BulkTable } from '@/components/BulkTable';
 import { FileTypeIcon } from '@/components/FileTypeIcon';
 import { COLUMN_WIDTH, Icon, IconButton, Sub, Tooltip } from '@orvya/ui';
 import { DOCUMENT_KIND_LABEL } from '@orvya/shared';
 import { bytes, date, dateTime } from '@/lib/format';
+import { DocumentAiModal } from '@/modules/aiAnalysis/DocumentAiModal';
+import { aiReadable, useAiAnalysisEnabled } from '@/modules/aiAnalysis/api';
 import type { DocumentItem } from './types';
 
 const KIND_ICON = { FILE: <Icon name="description" size="md" />, LINK: <Icon name="link" size="md" />, STANDARD: <Icon name="edit_document" size="md" /> };
@@ -22,42 +25,52 @@ type DocumentListProps = Omit<Parameters<typeof BulkTable<DocumentItem>>[0], 'co
   canManage?: (document: DocumentItem) => boolean;
 };
 
-/** Lista comum à página de documentos e aos documentos vinculados a um processo. */
+/** Lista comum à página de documentos e aos documentos vinculados a um processo; com a análise com IA, "Ler com IA". */
 export function DocumentList({ memberName, onOpen, onDownload = onOpen, onEdit, onDelete, canManage = d => d.canEdit, ...props }: DocumentListProps) {
+  const ai = useAiAnalysisEnabled();
+  const [reading, setReading] = useState<DocumentItem | null>(null);
   return (
-    <BulkTable<DocumentItem>
-      {...props}
-      rowKey={d => d.id}
-      onRowClick={d => { void onOpen(d); }}
-      columns={[
-        { key: 'kind', header: 'Tipo', width: 60, render: (d) => <Tooltip content={DOCUMENT_KIND_LABEL[d.kind]}><span role="img" aria-label={DOCUMENT_KIND_LABEL[d.kind]} style={{ display: 'inline-flex' }}><DocumentIcon d={d} /></span></Tooltip> },
-        {
-          key: 'desc',
-          header: 'Descrição', width: COLUMN_WIDTH.primary,
-          render: (d) => (
-            <>
-              <span>{d.description}</span>
-              <Sub>{d.kind === 'FILE' ? `${d.fileName ?? ''}${d.sizeBytes ? ` · ${bytes(d.sizeBytes)}` : ''}` : d.kind === 'LINK' ? d.url : d.template ? `Modelo: ${d.template.title}` : 'Documento padrão'}</Sub>
-            </>
-          ),
-        },
-        { key: 'link', header: 'Processo/cliente', render: (d) => <>{d.matter ? <Link to={`/app/matters/${d.matter.id}`} className="text-primary-text hover:underline">{d.matter.title}</Link> : d.consultation?.subject ?? '—'}<Sub>{d.contact?.name ?? ''}</Sub></> },
-        { key: 'resp', header: 'Responsável', width: COLUMN_WIDTH.person, render: (d) => memberName(d.responsibleId) },
-        { key: 'updated', header: 'Última edição', width: COLUMN_WIDTH.dateTime, render: (d) => <Tooltip content={dateTime(d.updatedAt)}><span>{date(d.updatedAt)}</span></Tooltip> },
-      ]}
-      actions={d => (
-        <>
-          <IconButton label={d.kind === 'LINK' ? 'Abrir link' : 'Baixar'} variant="ghost" onClick={() => { void onDownload(d); }} size="icon-sm">
-            <Icon name={d.kind === 'LINK' ? 'open_in_new' : 'download'} />
-          </IconButton>
-          {canManage(d) && (
-            <>
-              {onEdit && <IconButton label="Editar" variant="ghost" onClick={() => { void onEdit(d); }} size="icon-sm"><Icon name="edit" /></IconButton>}
-              {onDelete && <IconButton label="Excluir" variant="ghost" onClick={() => { void onDelete(d); }} size="icon-sm"><Icon name="delete" /></IconButton>}
-            </>
-          )}
-        </>
-      )}
-    />
+    <>
+      <BulkTable<DocumentItem>
+        {...props}
+        rowKey={d => d.id}
+        onRowClick={d => { void onOpen(d); }}
+        columns={[
+          { key: 'kind', header: 'Tipo', width: 60, render: (d) => <Tooltip content={DOCUMENT_KIND_LABEL[d.kind]}><span role="img" aria-label={DOCUMENT_KIND_LABEL[d.kind]} style={{ display: 'inline-flex' }}><DocumentIcon d={d} /></span></Tooltip> },
+          {
+            key: 'desc',
+            header: 'Descrição', width: COLUMN_WIDTH.primary,
+            render: (d) => (
+              <>
+                <span>{d.description}</span>
+                <Sub>{d.kind === 'FILE' ? `${d.fileName ?? ''}${d.sizeBytes ? ` · ${bytes(d.sizeBytes)}` : ''}` : d.kind === 'LINK' ? d.url : d.template ? `Modelo: ${d.template.title}` : 'Documento padrão'}</Sub>
+              </>
+            ),
+          },
+          { key: 'link', header: 'Processo/cliente', render: (d) => <>{d.matter ? <Link to={`/app/matters/${d.matter.id}`} className="text-primary-text hover:underline">{d.matter.title}</Link> : d.consultation?.subject ?? '—'}<Sub>{d.contact?.name ?? ''}</Sub></> },
+          { key: 'resp', header: 'Responsável', width: COLUMN_WIDTH.person, render: (d) => memberName(d.responsibleId) },
+          { key: 'updated', header: 'Última edição', width: COLUMN_WIDTH.dateTime, render: (d) => <Tooltip content={dateTime(d.updatedAt)}><span>{date(d.updatedAt)}</span></Tooltip> },
+        ]}
+        actions={d => (
+          <>
+            {ai && aiReadable(d) && (
+              <IconButton label="Ler com IA" variant="ghost" onClick={() => setReading(d)} size="icon-sm">
+                <Icon name="auto_awesome" />
+              </IconButton>
+            )}
+            <IconButton label={d.kind === 'LINK' ? 'Abrir link' : 'Baixar'} variant="ghost" onClick={() => { void onDownload(d); }} size="icon-sm">
+              <Icon name={d.kind === 'LINK' ? 'open_in_new' : 'download'} />
+            </IconButton>
+            {canManage(d) && (
+              <>
+                {onEdit && <IconButton label="Editar" variant="ghost" onClick={() => { void onEdit(d); }} size="icon-sm"><Icon name="edit" /></IconButton>}
+                {onDelete && <IconButton label="Excluir" variant="ghost" onClick={() => { void onDelete(d); }} size="icon-sm"><Icon name="delete" /></IconButton>}
+              </>
+            )}
+          </>
+        )}
+      />
+      {reading && <DocumentAiModal document={reading} onClose={() => setReading(null)} />}
+    </>
   );
 }

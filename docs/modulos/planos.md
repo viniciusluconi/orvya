@@ -94,7 +94,7 @@ Decisão do responsável pelo projeto (12/11/2026): as funções disponíveis em
 
 - **Direitos do plano** (`financial`, `calculations`, `documents`): como antes, valem direto do plano; sem marcação,
   `calculations` e `documents` ficam incluídos e `financial` não.
-- **Módulos** (`lawsuitSearch`, `publications`, `kanban`, `workflows`, `odsign`): `Core\Services\FeatureAccess` decide
+- **Módulos** (`lawsuitSearch`, `publications`, `kanban`, `workflows`, `odsign`, `aiAnalysis`): `Core\Services\FeatureAccess` decide
   em `/auth/me`, na API do ODSign, na busca automática de processos e no Super Admin — a exceção do escritório
   (Funcionalidades) vale quando existe; sem ela, o módulo precisa estar ligado na chave global (sem chave cadastrada,
   ligado) e não pode estar marcado `false` no plano. O plano só tira módulos: não liga o que está desligado para
