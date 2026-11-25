@@ -56,8 +56,8 @@ conjunto de tokens e componentes, aplicando a [identidade visual v1.0](../../ide
   campos com borda `--border`, que fica azul no hover e no foco (com o anel liso de 2 px, `--focus-ring`); menus sem seta,
   a 4 px do botão, com a sombra padrão compartilhada (`[data-floating-panel]`); badges de 18 px com fundo transparente,
   contorno de 1 px no tom do texto, cantos de 4 px e texto de 9 px em caixa alta, centralizado; Material Symbols Rounded pela escala `--icon-*` (16 px junto de texto pequeno, 18 px nos botões com texto, 20 px
-  nos botões só de ícone); abas de 16 px; cabeçalhos de tabela em 12 px semibold, caixa alta e Grafite, com células de
-  16 px de padding vertical; Akzidenz Grotesk em tudo (corpo, códigos e títulos). Títulos usam peso 400.
+  nos botões só de ícone); abas de 15 px; cabeçalhos de tabela em 12 px semibold, caixa alta e Grafite, com células de
+  16 px de padding vertical; Roboto em tudo (corpo, códigos e títulos). Títulos usam peso 400.
 - Busca: `SearchBox` de 300 px nas páginas (limitado à largura disponível), sem fundo, com borda `--search-border` e papel `searchbox`. No cabeçalho o mesmo campo é uma `combobox`: no desktop cresce de 280 para até 480 px no hover e mantém a largura com foco; no celular abre em `Modal`. Nenhuma busca de página expande no hover. Filtros da página num só botão (`FilterButton`/`FilterPanel`), com
   as etiquetas removíveis (`FilterChips`/`Chip filter`) abaixo.
 - Formulários: `Select` busca em opções locais e pode oferecer cadastro (`onCreate`) ou um ícone decorativo (`leadingIcon`); `Autocomplete` consulta registros remotos. A busca **dentro da lista de opções** é comum aos dois e não substitui a busca de página. Valores em reais usam `MoneyInput`; CPF, CNPJ, CEP e telefone usam `MaskedInput`. Use `phoneWithDdi` apenas nos campos que já aceitam número internacional.

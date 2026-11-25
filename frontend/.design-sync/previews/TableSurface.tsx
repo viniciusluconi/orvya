@@ -2,7 +2,7 @@ import { TableSurface } from '@orvya/ui';
 
 // TableSurface owns the <table> + caption; header/body rows are plain table
 // elements styled like the DS's own table parts (the same classes @orvya/ui uses).
-// Cabeçalho como o TableHead do design system (listas do Astrea): Akzidenz Grotesk de 12 px em semibold, caixa alta e Grafite.
+// Cabeçalho como o TableHead do design system (listas do Astrea): Roboto de 12 px em semibold, caixa alta e Grafite.
 const th = 'h-11.5 px-[var(--size-list-cell-padding)] first:pl-[var(--size-list-inset)] last:pr-[var(--size-list-inset)] text-left align-middle font-sans text-xs font-semibold uppercase whitespace-nowrap text-muted-foreground';
 // Células com o respiro de 16 px do TableCell.
 const td = 'px-[var(--size-list-cell-padding)] py-4 first:pl-[var(--size-list-inset)] last:pr-[var(--size-list-inset)] align-middle whitespace-nowrap';
