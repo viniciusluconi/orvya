@@ -41,13 +41,13 @@ for (const theme of ['light', 'dark']) {
     await page.evaluate((theme) => document.documentElement.classList.toggle('dark', theme === 'dark'), theme);
     const primary = page.getByRole('button', { name: 'Adicionar primeira tarefa', exact: true });
     await expect(primary).toHaveCSS('background-color', await themeColor(page, '--identity-navy'));
-    await expect(primary).toHaveCSS('border-top-width', '1px');
-    await expect(primary).toHaveCSS('border-top-color', await themeColor(page, '--button-primary'));
+    // Sem borda externa: só o fundo azul.
+    await expect(primary).toHaveCSS('border-top-width', '0px');
     await expect(primary).toHaveCSS('color', await themeColor(page, '--identity-primary-foreground'));
     expect(await contrast(primary)).toBeGreaterThanOrEqual(4.5);
     await hover(primary);
     // Hover do Astrea: o mesmo azul a 80% de opacidade, que ainda passa de 4,5:1 com o texto branco sobre o fundo claro.
-    await expect(primary).toHaveCSS('border-top-color', await themeColor(page, '--button-primary'));
+    await expect(primary).toHaveCSS('border-top-width', '0px');
     await expect(primary).toHaveCSS('opacity', '0.8');
     expect(await contrast(primary)).toBeGreaterThanOrEqual(4.5);
     const link = page.getByRole('button', { name: 'Salvar', exact: true });

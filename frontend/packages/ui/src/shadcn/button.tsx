@@ -9,7 +9,8 @@ import { Slot } from "radix-ui"
 // entre as letras (styles/global.css); os de texto (ghost e link) seguem o tamanho do texto em volta. Todos em semibold (600). Só ícone: icon-sm (38 px) é o
 // padrão. Ícones pela escala --icon-*: 18 px junto do texto (16 px no xs) e, nos botões só de ícone, 20 px no icon-sm,
 // 18 px no icon-xs e 24 px no icon-lg (≈55–60% do botão).
-// Ação principal no azul do botão primário (`--button-primary`, o Azul Profundo nos dois temas) com texto branco e o
+// Ação principal no azul do botão primário (`--button-primary`, o Azul Profundo nos dois temas), sem borda externa (só o
+// fundo azul, desde 25/11/2026), com texto branco e o
 // hover do Astrea (80% de opacidade); outline, secundário e filtro no cinza claro (--secondary) com o texto no cinza 600;
 // destrutivo em vermelho sólido com texto branco.
 
@@ -24,7 +25,7 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "border-button-primary bg-button-primary text-[color:var(--identity-primary-foreground)] transition-opacity [&:hover:not([aria-disabled=true])]:opacity-80 aria-expanded:opacity-80",
+        default: "border-0 bg-button-primary text-[color:var(--identity-primary-foreground)] transition-opacity [&:hover:not([aria-disabled=true])]:opacity-80 aria-expanded:opacity-80",
         outline: neutralVariant,
         filter: neutralVariant,
         secondary: neutralVariant,
