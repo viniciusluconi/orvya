@@ -41,6 +41,7 @@ use App\Modules\Plans\CommercialOffer;
 use App\Modules\Subscription\BillingUtil;
 use App\Modules\Support\Outreach\OutreachService;
 use App\Modules\Support\Outreach\OutreachSettings;
+use App\Modules\Support\Site\SiteChatSettings;
 use App\Modules\Tenants\PlanLimitsService;
 use App\Modules\Tenants\TenantProvisioningService;
 use App\Modules\Tenants\TenantsService;
@@ -445,6 +446,11 @@ class AuthService
         // elas ligadas e o canal pronto; uma API anterior não envia a chave e nada aparece.
         if ($user->platformRole === 'NONE' && ($session?->kind ?? 'APP') === 'APP' && app(OutreachSettings::class)->active()) {
             $features['whatsappNotices'] = true;
+        }
+        // Chat de suporte dentro do app (o ícone no canto, docs/modulos/atendimento-whatsapp.md): só para a própria
+        // pessoa de escritório, sem impersonação, com o chat do site e a chave `app` ligados nos ajustes do Atendimento.
+        if ($user->platformRole === 'NONE' && ($session?->kind ?? 'APP') === 'APP' && ! $session?->impersonatedBy && app(SiteChatSettings::class)->appEnabled()) {
+            $features['supportChat'] = true;
         }
         $isPrimary = $install?->firstSuperAdminId === $user->id;
         $preferences = $user->preferences ? PreferenceView::forContext($user->preferences, $c->tenantId, ! $restricted) : null;

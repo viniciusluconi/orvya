@@ -35,8 +35,9 @@ use Tests\TestCase;
  * começo da conversa com a prova de trabalho (válida, reusada e adulterada), isca, validação e limpeza do texto,
  * consulta com `after` (lidas, entregues, "digitando…" e presença), envio, token errado, limites, a fila "Aguardando a
  * equipe" com o aviso à equipe, o assistente de IA que nunca responde o site, o encerramento sem nota, a resposta da
- * equipe só em texto, o `chat` do `GET /public/site`, a chave de `/auth/me` e a retenção e a exclusão a pedido do
- * titular. Nada fica guardado do IP, do navegador nem da UTM do visitante.
+ * equipe só em texto, o `chat` do `GET /public/site`, a chave de `/auth/me`, a retenção e a exclusão a pedido do
+ * titular, as respostas das etapas (conta e telefone) e o mesmo chat dentro do app (`/support/chat*`, pela sessão).
+ * Nada fica guardado do IP, do navegador nem da UTM do visitante.
  *
  * A configuração global e os dados do atendimento ficam numa transação desfeita no fim de cada teste; os limites e o
  * desafio, no Redis, usam IP e conversa novos em cada teste.
@@ -231,7 +232,7 @@ class SupportSiteChatTest extends TestCase
     {
         $sa = $this->createSuperAdmin();
         $view = $sa['client']->get('/superadmin/support/settings')->assertOk();
-        $this->assertSame(['enabled' => false, 'days' => [1, 2, 3, 4, 5], 'start' => '09:00', 'end' => '18:00', 'timezone' => 'America/Sao_Paulo', 'assistant' => false, 'online' => false, 'assistantActive' => false], $view->json('siteChat'), 'a IA no site vem desligada');
+        $this->assertSame(['enabled' => false, 'days' => [1, 2, 3, 4, 5], 'start' => '09:00', 'end' => '18:00', 'timezone' => 'America/Sao_Paulo', 'assistant' => false, 'app' => false, 'online' => false, 'assistantActive' => false], $view->json('siteChat'), 'a IA no site e o chat no app vêm desligados');
 
         $saved = $sa['client']->put('/superadmin/support/settings', ['siteChat' => ['enabled' => true, 'days' => [5, 1, 1, 3], 'start' => '08:30', 'end' => '17:30']])->assertOk();
         $this->assertSame([true, [1, 3, 5], '08:30', '17:30', false], [$saved->json('siteChat.enabled'), $saved->json('siteChat.days'), $saved->json('siteChat.start'), $saved->json('siteChat.end'), $saved->json('siteChat.assistant')]);
@@ -324,6 +325,114 @@ class SupportSiteChatTest extends TestCase
         $this->assertSame(0, SupportConversation::admin()->where('channel', 'SITE')->whereHas('contact', static fn ($q) => $q->where('email', 'outra@exemplo.com.br'))->count(), 'nenhuma conversa nova');
     }
 
+    // ---------------------------------------------------------------- etapas da conversa guiada
+
+    public function test_etapas_do_site_guardam_a_conta_e_o_telefone_na_origem_sem_ligar_ao_contato(): void
+    {
+        $this->enable();
+        $sa = $this->createSuperAdmin();
+        ['conversation' => $c] = $this->startChat(['account' => 'trial', 'phone' => '(45) 99999-1234']);
+        $this->assertSame(['page' => '/precos', 'account' => 'trial', 'phone' => '5545999991234'], $c->origin, 'o telefone em E.164, só com dígitos');
+        $this->assertNull(SupportContact::admin()->findOrFail($c->contactId)->phone, 'o telefone do contato é a chave do WhatsApp: fica só na origem');
+
+        $detail = $sa['client']->get("/superadmin/support/conversations/{$c->id}")->assertOk()->json('conversation.site');
+        $this->assertSame(['site', 'trial', '5545999991234', null], [$detail['source'], $detail['account'], $detail['phone'], $detail['tenantName']]);
+
+        $this->answer($this->firstMessage($c)->id);
+        $html = (string) OutboundMessage::admin()->where('template', 'support.message')->where('to', $sa['email'])->firstOrFail()->payload['html'];
+        foreach (['No teste grátis', '+55 45 99999-1234'] as $text) {
+            $this->assertStringContainsString($text, $html, $text);
+        }
+
+        // Outro país só com "+"; sem conta nem telefone (a versão anterior do site), a origem fica só com a página.
+        ['conversation' => $abroad] = $this->startChat(['account' => 'none', 'phone' => '+351 912 345 678', 'email' => 'pt@exemplo.com.br'], '2001:db8:1::'.dechex(random_int(1, 0xFFFF)));
+        $this->assertSame(['page' => '/precos', 'account' => 'none', 'phone' => '351912345678'], $abroad->origin);
+        ['conversation' => $old] = $this->startChat(['email' => 'antigo@exemplo.com.br'], '2001:db8:2::'.dechex(random_int(1, 0xFFFF)));
+        $this->assertSame(['page' => '/precos'], $old->origin);
+
+        $bad = $this->site('POST', '/chat', ['email' => 'x@exemplo.com.br', 'phone' => '1234', 'message' => 'Oi', 'altcha' => self::altcha()])->assertStatus(422);
+        $this->assertSame('phone', $bad->json('error.details.fieldErrors.0.path'));
+        $this->site('POST', '/chat', ['email' => 'x@exemplo.com.br', 'account' => 'talvez', 'message' => 'Oi', 'altcha' => self::altcha()])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'account');
+    }
+
+    // ---------------------------------------------------------------- chat dentro do app
+
+    public function test_chat_no_app_nasce_desligado_e_so_aparece_para_a_propria_pessoa_de_escritorio(): void
+    {
+        $this->enable();
+        ['client' => $member] = $this->createTenantWithOwner();
+        $this->assertNull($member->get('/auth/me')->json('features.supportChat'), 'sem a chave `app`, o ícone não aparece');
+        $this->assertFalse($member->get('/support/chat/status')->assertOk()->json('enabled'));
+        $member->post('/support/chat', ['phone' => '45999991234', 'message' => 'Oi'])->assertStatus(503)->assertJsonPath('error.code', 'CHAT_DISABLED');
+
+        $sa = $this->createSuperAdmin();
+        $sa['client']->put('/superadmin/support/settings', ['siteChat' => ['app' => true]])->assertOk()->assertJsonPath('siteChat.app', true);
+        $this->assertTrue((bool) $member->get('/auth/me')->json('features.supportChat'));
+        $this->assertNull($sa['client']->get('/auth/me')->json('features.supportChat'), 'a equipe da plataforma não usa o chat do app');
+        $sa['client']->get('/support/chat/status')->assertNotFound();
+
+        // O chat no app é o mesmo canal: com o chat do site desligado, ele também some.
+        $sa['client']->put('/superadmin/support/settings', ['siteChat' => ['enabled' => false]])->assertOk();
+        $this->assertNull($member->get('/auth/me')->json('features.supportChat'));
+        $member->get('/support/chat/messages')->assertStatus(503);
+    }
+
+    public function test_chat_no_app_uma_conversa_por_usuario_com_o_telefone_a_conta_e_o_escritorio(): void
+    {
+        $this->enable(['app' => true]);
+        $sa = $this->createSuperAdmin();
+        ['client' => $member, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
+
+        $status = $member->get('/support/chat/status')->assertOk()->json();
+        $this->assertSame(['enabled', 'online', 'hours', 'assistant', 'open', 'phone'], array_keys($status));
+        $this->assertSame([true, false], [$status['enabled'], $status['open']]);
+        $member->get('/support/chat/messages')->assertNotFound()->assertJsonPath('error.code', 'CHAT_NOT_FOUND');
+
+        $member->post('/support/chat', ['phone' => '12', 'message' => 'Oi'])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'phone');
+        $started = $member->post('/support/chat', ['phone' => '(45) 99999-1234', 'message' => 'Não acho a agenda', 'page' => '/app/calendar?x=1'])->assertCreated();
+        $this->assertSame(['status', 'online', 'messages'], array_keys($started->json()));
+        $this->assertSame([['VISITOR', 'Não acho a agenda']], array_map(static fn ($m) => [$m['author'], $m['text']], $started->json('messages')));
+
+        $c = SupportConversation::admin()->where('channel', SiteChatChannel::KEY)->where('channelKey', SiteChatService::APP_KEY.$user->id)->firstOrFail();
+        $this->assertNull($c->visitorTokenHash, 'no app, a sessão faz o papel do token');
+        $this->assertSame(['source' => 'app', 'page' => '/app/calendar', 'account' => 'client', 'phone' => '5545999991234', 'tenantId' => $tenant->id, 'tenantName' => $tenant->name], $c->origin);
+        $contact = SupportContact::admin()->findOrFail($c->contactId);
+        $this->assertSame([$user->name, $user->email, $user->id, 'APP', 'USER', null], [$contact->name, $contact->email, $contact->userId, $contact->userLink, $contact->nameSource, $contact->phone]);
+        $this->assertNull($c->verifiedUserId, 'a sessão do app não confirma a identidade para a IA: ações seguem pedindo o código');
+
+        $this->answer($this->firstMessage($c)->id);
+        $notice = OutboundMessage::admin()->where('template', 'support.message')->where('to', $sa['email'])->firstOrFail();
+        $this->assertStringEndsWith(' pelo app', $notice->subject);
+        foreach (['pelo chat do app', 'da conta logada no app', '(logado no app)', 'Já é cliente', 'App: /app/calendar', 'no chat do app'] as $text) {
+            $this->assertStringContainsString($text, (string) $notice->payload['html'], $text);
+        }
+
+        $this->assertSame([true, '5545999991234'], [$member->get('/support/chat/status')->json('open'), $member->get('/support/chat/status')->json('phone')]);
+        $sa['client']->post("/superadmin/support/conversations/{$c->id}/messages", ['text' => 'Fica no menu à esquerda.'])->assertOk();
+        $poll = $member->get('/support/chat/messages?after='.$started->json('messages.0.seq'))->assertOk();
+        $this->assertSame([['TEAM', 'Fica no menu à esquerda.']], array_map(static fn ($m) => [$m['author'], $m['text']], $poll->json('messages')));
+        $member->post('/support/chat/messages', ['text' => 'Achei, obrigado!'])->assertCreated()->assertJsonPath('message.author', 'VISITOR');
+        $detail = $sa['client']->get("/superadmin/support/conversations/{$c->id}")->assertOk()->json('conversation.site');
+        $this->assertSame(['app', 'client', $tenant->name, true], [$detail['source'], $detail['account'], $detail['tenantName'], $detail['present']]);
+
+        // Encerrado, o próximo começo reabre a mesma conversa e devolve só o que veio a partir dele.
+        $sa['client']->post("/superadmin/support/conversations/{$c->id}/close")->assertOk();
+        $this->assertFalse($member->get('/support/chat/status')->json('open'));
+        $again = $member->post('/support/chat', ['phone' => '+55 45 98888-7777', 'message' => 'Outra dúvida'])->assertCreated();
+        $this->assertSame([['VISITOR', 'Outra dúvida']], array_map(static fn ($m) => [$m['author'], $m['text']], $again->json('messages')));
+        $this->assertSame(1, SupportConversation::admin()->where('channelKey', SiteChatService::APP_KEY.$user->id)->count());
+        $this->assertSame('5545988887777', $c->refresh()->origin['phone']);
+        $this->assertNull($c->closedAt);
+        // Ao recarregar a página, a consulta sem `after` traz só o atendimento atual.
+        $this->assertSame([['VISITOR', 'Outra dúvida']], array_map(static fn ($m) => [$m['author'], $m['text']], $member->get('/support/chat/messages')->assertOk()->json('messages')));
+
+        // Outra pessoa não vê a conversa de ninguém.
+        ['client' => $other] = $this->createTenantWithOwner();
+        $this->assertFalse($other->get('/support/chat/status')->json('open'));
+        $other->get('/support/chat/messages')->assertNotFound();
+        $other->post('/support/chat/messages', ['text' => 'Oi'])->assertNotFound();
+    }
+
     public function test_isca_e_validacao_recusam_antes_de_gastar_a_prova(): void
     {
         $this->enable();
@@ -395,7 +504,7 @@ class SupportSiteChatTest extends TestCase
         $this->assertSame(['SITE', 'Joana Lima', null, 'joana@exemplo.com.br', true], [$row['channel'], $row['title'], $row['phone'], $row['email'], $row['waiting']]);
         $this->assertSame(1, $sa['client']->get('/superadmin/support/conversations/counts')->json('waiting'));
         $detail = $sa['client']->get("/superadmin/support/conversations/{$c->id}")->assertOk()->json('conversation');
-        $this->assertSame(['page' => '/precos', 'present' => true], $detail['site']);
+        $this->assertSame(['source' => 'site', 'page' => '/precos', 'account' => null, 'phone' => null, 'tenantName' => null, 'present' => true], $detail['site']);
         $this->assertSame(['windowHours' => null, 'templates' => false, 'buttons' => false, 'media' => [], 'maxText' => 1000, 'assistant' => false], $detail['capabilities']);
         $this->assertSame([null, null, true], [$detail['windowEndsAt'], $detail['replyBlocked'], $detail['channelReady']]);
         $this->assertSame([], $sa['client']->get("/superadmin/support/conversations/{$c->id}/templates")->assertOk()->json('templates'));

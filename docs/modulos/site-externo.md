@@ -36,7 +36,7 @@ O site chama a API do app servidor a servidor, pelo módulo `PublicSite` (`backe
     - `GET /api/v1/public/site/chat/status` → sempre 200 `{ enabled, online, hours, assistant }` (`assistant`: a IA
       responde agora; a chave vem desligada e só é ligada com a Política de Privacidade cobrindo a IA no chat do site).
     - `GET /api/v1/public/site/chat/challenge` → o mesmo desafio da busca pela OAB.
-    - `POST /api/v1/public/site/chat` com `{ name?, email, message, page?, website?, altcha }` → 201
+    - `POST /api/v1/public/site/chat` com `{ name?, email, account?, phone?, message, page?, website?, altcha }` (`account`: `client`, `trial` ou `none`; `phone`: brasileiro com DDD ou de outro país com "+"; os dois vêm das etapas da conversa guiada e são opcionais) → 201
       `{ token, status: 'open', online, messages }`. O `token` (43 caracteres, base64url) só sai nesta resposta e vai
       nas chamadas seguintes em `X-Chat-Token`; `page` é só o caminho da página; `website` é o campo isca.
     - `GET /api/v1/public/site/chat/messages?after=<seq>` → 200 `{ status: 'open' | 'closed', online, typing,

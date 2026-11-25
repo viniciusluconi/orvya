@@ -29,6 +29,9 @@ class SiteChatChannel implements SupportChannel
 
     public const TYPING_SECONDS = 20;
 
+    /** A resposta à primeira etapa da conversa guiada, como a equipe lê. */
+    public const ACCOUNT_LABELS = ['client' => 'Já é cliente', 'trial' => 'No teste grátis', 'none' => 'Ainda não é cliente'];
+
     public function __construct(private SiteChatSettings $settings, private SupportRecorder $recorder) {}
 
     public function key(): string
@@ -39,6 +42,35 @@ class SiteChatChannel implements SupportChannel
     public function label(): string
     {
         return 'Site';
+    }
+
+    /**
+     * O que a conversa guardou em `origin`: de onde veio (o site ou o chat dentro do app), a página, a conta e o
+     * telefone informados e, no app, o escritório da sessão. Fora deste canal, null.
+     *
+     * @return array{source: string, page: string|null, account: string|null, phone: string|null, tenantName: string|null}|null
+     */
+    public static function origin(SupportConversation $c): ?array
+    {
+        if ($c->channel !== self::KEY) {
+            return null;
+        }
+        $o = is_array($c->origin) ? $c->origin : [];
+        $text = static fn (string $key): ?string => is_string($o[$key] ?? null) && $o[$key] !== '' ? $o[$key] : null;
+
+        return [
+            'source' => $text('source') === 'app' ? 'app' : 'site',
+            'page' => $text('page'),
+            'account' => in_array($o['account'] ?? null, SiteChatService::ACCOUNTS, true) ? (string) $o['account'] : null,
+            'phone' => $text('phone'),
+            'tenantName' => $text('tenantName'),
+        ];
+    }
+
+    /** "pelo chat do site" ou "pelo chat do app", nos e-mails à equipe e à pessoa. */
+    public static function via(SupportConversation $c): string
+    {
+        return (self::origin($c)['source'] ?? 'site') === 'app' ? 'pelo chat do app' : 'pelo chat do site';
     }
 
     /** O site não tem número: a chave é `site:` e o id aleatório da conversa, criada pelo SiteChatService. */
@@ -143,7 +175,8 @@ class SiteChatChannel implements SupportChannel
             '- Texto simples: o site mostra a mensagem como ela é, sem a marcação do WhatsApp. Nada de *asteriscos*, _sublinhados_, títulos ou Markdown; o nome de telas e botões vai entre aspas. Respostas curtas, de até 1.000 caracteres. Link sempre como endereço https:// solto, nunca em Markdown.',
             '- Na primeira resposta, apresente-se como o assistente virtual do Orvya. Nunca diga nem dê a entender que é uma pessoa; se perguntarem, diga que é o assistente virtual.',
             '- Ofereça passar para a equipe quando a pessoa quiser ou o assunto pedir (falar_com_a_equipe): a equipe responde aqui mesmo, no chat, no horário dela, e também por '.SupportSettings::SUPPORT_EMAIL.'.',
-            '- Quem escreve no site costuma ser alguém conhecendo o Orvya, ainda sem conta: dúvidas de planos, preços, teste grátis e recursos se respondem pela referência do produto e por ver_planos (que traz os preços, a promoção vigente e o link para contratar ou testar).',
+            '- Antes da primeira mensagem, o chat pergunta, uma etapa por vez, se a pessoa já tem conta (cliente, teste grátis ou ainda não), o e-mail e o telefone; o contexto traz as respostas. Não pergunte de novo o que já está lá.',
+            '- Quem escreve no site costuma ser alguém conhecendo o Orvya, ainda sem conta: dúvidas de planos, preços, teste grátis e recursos se respondem pela referência do produto e por ver_planos (que traz os preços, a promoção vigente e o link para contratar ou testar). O mesmo chat fica dentro do app, para quem está logado: o contexto diz quando a conversa veio de lá.',
             '- Nunca prometa desconto, preço, prazo ou condição que não esteja em ver_planos ou na referência; para negociar, ofereça a equipe.',
             '- O nome e o e-mail digitados neste chat não provam identidade: dados ou ações de uma conta (escritórios, plano, faturas, convites, pedidos) exigem a confirmação pelo código enviado ao e-mail da conta (enviar_codigo_identidade e confirmar_identidade), como em qualquer canal. Antes disso, não diga se o e-mail tem cadastro.',
             '- Este chat não tem botões: para confirmar uma ação preparada, peça para a pessoa responder "sim" ou "não". Também não há nota do atendimento por aqui: ao encerrar (encerrar_atendimento), só se despeça, sem pedir nota.',

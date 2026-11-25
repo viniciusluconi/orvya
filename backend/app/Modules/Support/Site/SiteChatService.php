@@ -7,12 +7,16 @@ use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
 use App\Core\Services\RateLimitService;
 use App\Core\Support\Crypto;
+use App\Core\Support\Phone;
 use App\Models\SupportContact;
 use App\Models\SupportConversation;
 use App\Models\SupportMessage;
+use App\Models\Tenant;
+use App\Models\User;
 use App\Modules\PublicTools\ProofOfWork;
 use App\Modules\Support\SupportConversationsService;
 use App\Modules\Support\SupportSettings;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Redis;
@@ -20,16 +24,21 @@ use Throwable;
 
 /**
  * Chat do site do lado do app, chamado pelo servidor do site (rotas `/public/site/chat*`, com a chave do site e o IP
- * do visitante repassado por ele). O visitante começa a conversa com nome (opcional), e-mail, a mensagem e a prova de
- * trabalho (desafio anti-robô do próprio servidor); recebe um token que só sai nessa resposta e com ele consulta as
- * mensagens novas e envia as próximas. A conversa entra pelo núcleo do atendimento, como as do WhatsApp: com as
- * respostas com IA no site ligadas (e o assistente ativo), quem responde primeiro é o assistente virtual; sem elas,
- * fila "Aguardando a equipe", aviso por e-mail à equipe e as respostas automáticas sem IA.
+ * do visitante repassado por ele). O visitante responde às etapas da conversa guiada (se já tem conta, o e-mail, o
+ * telefone e a mensagem; nome opcional) e manda tudo junto com a prova de trabalho (desafio anti-robô do próprio
+ * servidor); recebe um token que só sai nessa resposta e com ele consulta as mensagens novas e envia as próximas. O
+ * mesmo chat dentro do app (ícone no canto, `/support/chat*`, com a chave `app` dos ajustes) usa a sessão no lugar do
+ * token e da prova: uma conversa por usuário (`app:<id do usuário>`), reaberta como no WhatsApp. A conversa entra pelo
+ * núcleo do atendimento, como as do WhatsApp: com as respostas com IA no site ligadas (e o assistente ativo), quem
+ * responde primeiro é o assistente virtual; sem elas, fila "Aguardando a equipe", aviso por e-mail à equipe e as
+ * respostas automáticas sem IA.
  *
  * Guardado: o contato (nome e e-mail informados, sem ligar a usuário do Orvya: o e-mail não prova identidade; só a
- * confirmação pelo código no e-mail da conta, com a IA, liga o contato), a conversa com o sha256 do token e a página
- * em que ela começou (só o caminho) e as mensagens. Não guarda IP, navegador, UTM nem identificador de clique; o IP
- * só conta os limites no Redis (até um dia) e a presença do visitante é uma chave no Redis que vence em 2 min.
+ * confirmação pelo código no e-mail da conta, com a IA, liga o contato; no app, o contato é o usuário logado, com
+ * `userLink` APP), a conversa com o sha256 do token e, em `origin`, a página em que ela começou (só o caminho), a
+ * conta e o telefone informados (no contato não, porque o telefone dele é a chave do WhatsApp), e as mensagens. Não
+ * guarda IP, navegador, UTM nem identificador de clique; o IP só conta os limites no Redis (até um dia) e a presença
+ * do visitante é uma chave no Redis que vence em 2 min.
  */
 class SiteChatService
 {
@@ -47,6 +56,12 @@ class SiteChatService
     public const PAGE = 100;
 
     public const PRESENCE_SECONDS = 120;
+
+    /** Resposta à primeira etapa: já é cliente, está no teste grátis ou ainda não tem conta. */
+    public const ACCOUNTS = ['client', 'trial', 'none'];
+
+    /** Prefixo da chave da conversa do chat dentro do app (uma por usuário). */
+    public const APP_KEY = 'app:';
 
     public function __construct(
         private SiteChatSettings $settings,
@@ -87,7 +102,7 @@ class SiteChatService
      * Começa a conversa: confere a isca e o texto, a prova de trabalho (de uso único) e os limites pelo IP do
      * visitante, cria o contato e a conversa e registra a mensagem pela entrada do núcleo, que a responde pela fila.
      *
-     * @param  array{name?: string|null, email: string, message: string, page?: string|null, website?: mixed, altcha: string}  $input
+     * @param  array{name?: string|null, email: string, account?: string|null, phone?: string|null, message: string, page?: string|null, website?: mixed, altcha: string}  $input
      * @return array{token: string, status: string, online: bool, messages: list<array{id: string, seq: int, author: string, text: string, at: string}>}
      */
     public function start(string $ip, array $input): array
@@ -95,6 +110,7 @@ class SiteChatService
         $this->assertEnabled();
         self::rejectBait($input);
         $text = self::text((string) $input['message'], 'message');
+        $phone = self::phone($input['phone'] ?? null, false);
         try {
             ProofOfWork::verify((string) $input['altcha']);
         } catch (AppError $e) {
@@ -107,9 +123,13 @@ class SiteChatService
 
         $token = Crypto::token(32);
         $name = trim((string) preg_replace('/\s+/u', ' ', self::clean((string) ($input['name'] ?? ''))));
-        $page = self::page($input['page'] ?? null);
+        $origin = array_filter([
+            'page' => self::page($input['page'] ?? null),
+            'account' => in_array($input['account'] ?? null, self::ACCOUNTS, true) ? $input['account'] : null,
+            'phone' => $phone,
+        ], static fn ($v) => $v !== null);
         $now = Carbon::now();
-        $c = Db::adminTx(static function () use ($input, $token, $name, $page, $now): SupportConversation {
+        $c = Db::adminTx(static function () use ($input, $token, $name, $origin, $now): SupportConversation {
             $contact = SupportContact::admin()->create(['name' => $name !== '' ? mb_substr($name, 0, 80) : null, 'email' => mb_substr((string) $input['email'], 0, 160), 'firstSeenAt' => $now, 'lastSeenAt' => $now]);
 
             return SupportConversation::admin()->create([
@@ -118,7 +138,7 @@ class SiteChatService
                 'contactId' => $contact->id,
                 'mode' => 'AI',
                 'visitorTokenHash' => hash('sha256', $token),
-                'origin' => $page !== null ? ['page' => $page] : null,
+                'origin' => $origin ?: null,
             ]);
         });
         // Fora da transação: a resposta pela fila precisa achar a mensagem gravada.
@@ -141,7 +161,17 @@ class SiteChatService
         $this->assertEnabled();
         $hash = self::hashOf($token);
         $this->limit('site-chat:poll:'.substr($hash, 0, 32), 40, 60, 'Muitas consultas em pouco tempo. Aguarde um instante.');
-        $c = $this->find($hash);
+
+        return $this->pollConversation($this->find($hash), $after);
+    }
+
+    /**
+     * A consulta numa conversa já achada (pelo token no site, pelo usuário no app).
+     *
+     * @return array{status: string, online: bool, typing: bool, messages: list<array{id: string, seq: int, author: string, text: string, at: string}>}
+     */
+    private function pollConversation(SupportConversation $c, int $after): array
+    {
         self::markPresent($c->id);
         $now = Carbon::now();
         if ($after > 0) {
@@ -175,16 +205,152 @@ class SiteChatService
         $this->assertEnabled();
         $c = $this->find(self::hashOf($token));
         self::rejectBait($input);
-        $text = self::text((string) $input['text'], 'text');
+
+        return $this->sendTo($c, (string) $input['text'], 'site-chat:messages:ip:'.$ip);
+    }
+
+    /**
+     * Mensagem numa conversa já achada: o texto, o limite da conversa e o de quem escreve (o IP no site, o usuário no
+     * app) e a entrada pelo núcleo.
+     *
+     * @return array{message: array{id: string, seq: int, author: string, text: string, at: string}}
+     */
+    private function sendTo(SupportConversation $c, string $raw, string $senderKey): array
+    {
+        $text = self::text($raw, 'text');
         $tooMany = 'Muitas mensagens em pouco tempo. Aguarde alguns minutos e tente de novo.';
         $this->limit('site-chat:messages:'.$c->id, 20, 600, $tooMany);
-        $this->limit('site-chat:messages:ip:'.$ip, 60, 3600, $tooMany);
+        $this->limit($senderKey, 60, 3600, $tooMany);
         $m = $this->conversations->receiveIn($c, ['type' => 'text', 'body' => $text])
             ?? throw Errors::conflict('MESSAGE_NOT_SAVED', 'Não foi possível enviar a mensagem. Tente de novo.');
         SupportContact::admin()->where('id', $c->contactId)->update(['lastSeenAt' => Carbon::now()]);
         self::markPresent($c->id);
 
         return ['message' => self::message($m)];
+    }
+
+    // ---------------------------------------------------------------- chat dentro do app (usuário logado)
+
+    public function assertAppEnabled(): void
+    {
+        if (! $this->settings->appEnabled()) {
+            throw new AppError(503, 'CHAT_DISABLED', 'O chat de suporte está desligado.');
+        }
+    }
+
+    /**
+     * Situação para o ícone do app: ligado, equipe no horário, o horário em texto, a IA, se o usuário tem atendimento
+     * aberto e o telefone a sugerir (o último informado no chat ou o celular do perfil).
+     *
+     * @return array{enabled: bool, online: bool, hours: string, assistant: bool, open: bool, phone: string|null}
+     */
+    public function appStatus(User $user): array
+    {
+        $enabled = $this->settings->appEnabled();
+        $c = $enabled ? $this->appConversation($user->id) : null;
+        $saved = $c && is_array($c->origin) && is_string($c->origin['phone'] ?? null) ? $c->origin['phone'] : null;
+
+        return [
+            'enabled' => $enabled,
+            'online' => $this->settings->online(),
+            'hours' => $this->support->hours(),
+            'assistant' => $enabled && $this->settings->assistantActive(),
+            'open' => $c !== null && $c->closedAt === null,
+            'phone' => $saved ?? ($user->phone ? Phone::e164($user->phone) : null),
+        ];
+    }
+
+    /**
+     * Começa (ou reabre) o atendimento do usuário pelo app: o telefone e a mensagem; o nome e o e-mail são os da conta,
+     * e a conta (cliente ou teste grátis) vem do escritório da sessão. Uma conversa por usuário, como no WhatsApp: a
+     * mensagem nova entra na mesma, e a resposta traz só o que veio a partir dela.
+     *
+     * @param  array{phone: string, message: string, page?: mixed}  $input
+     * @return array{status: string, online: bool, messages: list<array{id: string, seq: int, author: string, text: string, at: string}>}
+     */
+    public function appStart(User $user, ?string $tenantId, array $input): array
+    {
+        $this->assertAppEnabled();
+        $text = self::text((string) $input['message'], 'message');
+        $phone = self::phone($input['phone'], true);
+        $tooMany = 'Você começou muitos atendimentos em pouco tempo. Tente de novo mais tarde ou escreva para '.SupportSettings::SUPPORT_EMAIL.'.';
+        $this->limit('site-chat:app-start:user:'.$user->id, 10, 3600, $tooMany);
+
+        $tenant = $tenantId ? Tenant::admin()->where('id', $tenantId)->first(['id', 'name', 'status']) : null;
+        $origin = array_filter([
+            'source' => 'app',
+            'page' => self::page($input['page'] ?? null),
+            'account' => $tenant ? ($tenant->status === 'TRIAL' ? 'trial' : 'client') : null,
+            'phone' => $phone,
+            'tenantId' => $tenant?->id,
+            'tenantName' => $tenant ? mb_substr((string) $tenant->name, 0, 120) : null,
+        ], static fn ($v) => $v !== null);
+        $contact = ['name' => mb_substr((string) $user->name, 0, 80), 'nameSource' => 'USER', 'email' => mb_substr((string) $user->email, 0, 160), 'userId' => $user->id, 'userLink' => 'APP', 'lastSeenAt' => Carbon::now()];
+
+        $c = $this->appConversation($user->id);
+        if ($c) {
+            SupportContact::admin()->where('id', $c->contactId)->update($contact);
+            SupportConversation::admin()->where('id', $c->id)->update(['origin' => $origin]);
+        } else {
+            try {
+                $c = Db::adminTx(static function () use ($user, $contact, $origin): SupportConversation {
+                    $row = SupportContact::admin()->create($contact + ['firstSeenAt' => Carbon::now()]);
+
+                    return SupportConversation::admin()->create([
+                        'channel' => SiteChatChannel::KEY,
+                        'channelKey' => self::APP_KEY.$user->id,
+                        'contactId' => $row->id,
+                        'mode' => 'AI',
+                        'origin' => $origin,
+                    ]);
+                });
+            } catch (UniqueConstraintViolationException) {
+                // Duas abas ao mesmo tempo: a outra criou a conversa.
+                $c = $this->appConversation($user->id) ?? throw Errors::conflict('MESSAGE_NOT_SAVED', 'Não foi possível enviar a mensagem. Tente de novo.');
+            }
+        }
+        $from = (int) SupportMessage::admin()->where('conversationId', $c->id)->max('seq');
+        $this->conversations->receiveIn($c, ['type' => 'text', 'body' => $text]);
+        self::markPresent($c->id);
+        $c->refresh();
+
+        return ['status' => $c->closedAt ? 'closed' : 'open', 'online' => $this->settings->online(), 'messages' => array_map(self::message(...), $this->after($c, $from))];
+    }
+
+    /**
+     * Consulta do app. A conversa é uma só por usuário: sem `after`, começa no atendimento atual (a mensagem que o
+     * abriu, gravada logo antes de `openedAt`), e não no histórico inteiro.
+     *
+     * @return array{status: string, online: bool, typing: bool, messages: list<array{id: string, seq: int, author: string, text: string, at: string}>}
+     */
+    public function appPoll(User $user, int $after): array
+    {
+        $this->assertAppEnabled();
+        $this->limit('site-chat:app-poll:user:'.$user->id, 40, 60, 'Muitas consultas em pouco tempo. Aguarde um instante.');
+        $c = $this->appConversation($user->id) ?? throw self::notFound();
+        if ($after === 0 && $c->openedAt) {
+            $opening = SupportMessage::admin()->where('conversationId', $c->id)->where('direction', 'IN')->where('createdAt', '<=', $c->openedAt)->max('seq');
+            $after = $opening ? max(0, (int) $opening - 1) : 0;
+        }
+
+        return $this->pollConversation($c, $after);
+    }
+
+    /**
+     * @param  array{text: string}  $input
+     * @return array{message: array{id: string, seq: int, author: string, text: string, at: string}}
+     */
+    public function appSend(User $user, array $input): array
+    {
+        $this->assertAppEnabled();
+        $c = $this->appConversation($user->id) ?? throw self::notFound();
+
+        return $this->sendTo($c, (string) $input['text'], 'site-chat:app-messages:user:'.$user->id);
+    }
+
+    private function appConversation(string $userId): ?SupportConversation
+    {
+        return SupportConversation::admin()->where('channel', SiteChatChannel::KEY)->where('channelKey', self::APP_KEY.$userId)->first();
     }
 
     // ---------------------------------------------------------------- presença
@@ -259,6 +425,20 @@ class SiteChatService
         if (is_string($bait) ? trim($bait) !== '' : ($bait !== null && $bait !== false)) {
             throw new AppError(400, 'MESSAGE_REJECTED', 'Não foi possível enviar a mensagem.');
         }
+    }
+
+    /**
+     * Telefone informado no chat, em E.164 só com dígitos (brasileiro com DDD, ou de outro país com "+"); vazio é null
+     * quando não é obrigatório.
+     */
+    private static function phone(mixed $raw, bool $required): ?string
+    {
+        $raw = is_string($raw) ? trim($raw) : '';
+        if ($raw === '') {
+            return $required ? throw Errors::field('phone', 'Informe o telefone.') : null;
+        }
+
+        return Phone::e164($raw) ?? throw Errors::field('phone', 'Confira o telefone: use o DDD e o número, como (11) 91234-5678.');
     }
 
     /** Só o caminho da página (sem a busca e o fragmento, onde ficariam UTM e identificadores de clique). */

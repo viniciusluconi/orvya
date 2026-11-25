@@ -200,11 +200,10 @@ class SupportTimelineService
             'channelReason' => $channel->unavailableReason(),
             'replyBlocked' => $channel->replyBlocked($c),
             'capabilities' => $channel->capabilities(),
-            // Chat do site: a página em que a conversa começou (só o caminho) e se o visitante consultou há menos de 2 min.
-            'site' => $c->channel === SiteChatChannel::KEY ? [
-                'page' => is_array($c->origin) && is_string($c->origin['page'] ?? null) ? $c->origin['page'] : null,
-                'present' => SiteChatService::present($c->id),
-            ] : null,
+            // Chat do site (e o mesmo chat dentro do app): de onde veio, a página em que a conversa começou (só o caminho),
+            // a conta e o telefone informados nas etapas, o escritório da sessão (no app) e se a pessoa consultou há
+            // menos de 2 min.
+            'site' => ($origin = SiteChatChannel::origin($c)) ? $origin + ['present' => SiteChatService::present($c->id)] : null,
         ];
     }
 

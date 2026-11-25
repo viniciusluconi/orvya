@@ -2,6 +2,7 @@
 
 use App\Modules\Support\Outreach\ConsentController as C;
 use App\Modules\Support\Outreach\OutreachController as O;
+use App\Modules\Support\Site\AppChatController as AppChat;
 use App\Modules\Support\SupportController as S;
 use Illuminate\Support\Facades\Route;
 
@@ -38,3 +39,12 @@ Route::prefix('superadmin/support')->group(function () {
 // Aceite das mensagens automáticas pelo WhatsApp do Orvya (Meu perfil › Notificações e o aviso do primeiro acesso).
 Route::get('me/whatsapp', [C::class, 'view']);
 Route::put('me/whatsapp', [C::class, 'save']);
+
+// Chat de suporte dentro do app (o ícone no canto): o mesmo canal do chat do site, para quem está logado, com a chave
+// `app` dos ajustes do chat do site.
+Route::prefix('support/chat')->group(function () {
+    Route::get('status', [AppChat::class, 'status']);
+    Route::post('/', [AppChat::class, 'start']);
+    Route::get('messages', [AppChat::class, 'messages']);
+    Route::post('messages', [AppChat::class, 'send']);
+});

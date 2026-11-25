@@ -70,21 +70,29 @@ class SupportNotifier
             $title = $contact ? SupportContactsService::title($contact, $user) : 'Contato';
             $tenants = $user ? Membership::admin()->where('userId', $user->id)->where('status', 'ACTIVE')->with('tenant:id,name')->get()
                 ->map(static fn ($ms) => ($ms->tenant?->name ?? '').($ms->isCustomerPortal ? ' (cliente do portal)' : ''))->filter()->unique()->values()->all() : [];
-            // Chat do site: o e-mail informado pelo visitante (sem confirmação) e a página em que a conversa começou.
-            $site = $c->channel === SiteChatChannel::KEY;
-            $page = $site && is_array($c->origin) && is_string($c->origin['page'] ?? null) ? $c->origin['page'] : null;
+            // Chat do site: o e-mail, a conta e o telefone informados nas etapas (sem confirmação) e a página em que a
+            // conversa começou; no chat dentro do app, o e-mail é o da conta logada.
+            $origin = SiteChatChannel::origin($c);
+            $site = $origin !== null;
+            $app = ($origin['source'] ?? null) === 'app';
             $rows = array_values(array_filter([
                 ['Quem escreveu', $title],
                 $site
-                    ? ['E-mail', ($contact?->email ?: 'Sem e-mail').' (informado no chat, sem confirmação)']
+                    ? ['E-mail', ($contact?->email ?: 'Sem e-mail').($app ? ' (da conta logada no app)' : ' (informado no chat, sem confirmação)')]
                     : ['Celular', $contact?->phone ? Phone::formatE164($contact->phone) : ($contact?->username ? 'Sem número (nome de usuário @'.$contact->username.')' : 'Sem número')],
-                $page ? ['Página', $page] : null,
-                $user ? ['Usuário', $user->name.' · '.$user->email.($contact?->userLink === 'VERIFIED' ? '' : ' (pelo celular, identidade não confirmada)')] : null,
+                isset($origin['account']) ? ['Conta', SiteChatChannel::ACCOUNT_LABELS[$origin['account']]] : null,
+                isset($origin['phone']) ? ['Telefone', Phone::formatE164($origin['phone'])] : null,
+                isset($origin['page']) ? ['Página', ($app ? 'App: ' : '').$origin['page']] : null,
+                $user ? ['Usuário', $user->name.' · '.$user->email.match ($contact?->userLink) {
+                    'VERIFIED' => '',
+                    'APP' => ' (logado no app)',
+                    default => ' (pelo celular, identidade não confirmada)',
+                }] : null,
                 $tenants ? ['Escritórios', implode(', ', $tenants)] : null,
                 $m && $m->body ? ['Mensagem', mb_strimwidth((string) $m->body, 0, 500, '…')] : null,
             ]));
             $who = MailTemplates::escapeHtml($title);
-            $via = $site ? 'pelo chat do site' : 'pelo WhatsApp';
+            $via = $site ? SiteChatChannel::via($c) : 'pelo WhatsApp';
             [$headline, $lead] = match ($reason) {
                 'handoff' => ['Pedido para falar com a equipe', "<p>{$who} pediu para falar com a equipe do suporte do Orvya {$via}.</p>"],
                 'request' => ['Pedido registrado pelo assistente', "<p>{$who} registrou um pedido pelo assistente de IA do Atendimento. O tipo e o protocolo estão no histórico da conversa; quem executa é a equipe.</p>"],
@@ -93,7 +101,7 @@ class SupportNotifier
             };
             $html = MailTemplates::mailTemplate('support.message', $headline, $lead.MailTemplates::mailDetails($rows)
                 .($site
-                    ? '<p>Responda pelo Atendimento do Super Admin. A resposta aparece para a pessoa no chat do site; ela não recebe e-mail.</p>'
+                    ? '<p>Responda pelo Atendimento do Super Admin. A resposta aparece para a pessoa no chat do '.($app ? 'app' : 'site').'; ela não recebe e-mail.</p>'
                     : '<p>Responda pelo Atendimento do Super Admin em até 24 horas da última mensagem da pessoa. Depois disso, a conversa só pode ser retomada com um modelo aprovado.</p>'),
                 ['label' => 'Responder no Atendimento', 'url' => rtrim((string) config('orvya.app_url'), '/').'/superadmin/support?conversation='.$c->id]);
             foreach ($to as $email) {
@@ -102,7 +110,7 @@ class SupportNotifier
                     'request' => 'pedido registrado por '.$title,
                     'ai_failed' => 'o assistente não respondeu '.$title,
                     default => 'mensagem de '.$title,
-                }.($site ? ' pelo site' : ''), 'template' => 'support.message', 'html' => $html]);
+                }.($site ? ($app ? ' pelo app' : ' pelo site') : ''), 'template' => 'support.message', 'html' => $html]);
             }
 
             return true;

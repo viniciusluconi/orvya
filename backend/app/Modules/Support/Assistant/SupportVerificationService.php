@@ -114,7 +114,7 @@ final class SupportVerificationService
         try {
             $phone = Phone::maskE164((string) (SupportContact::admin()->where('id', $c->contactId)->value('phone') ?? ''));
             // O canal da conversa: o WhatsApp (com o celular mascarado) ou o chat do site.
-            $via = $c->channel === SiteChatChannel::KEY ? 'pelo chat do site' : 'pelo WhatsApp'.($phone !== '' ? ' (celular '.MailTemplates::escapeHtml($phone).')' : '');
+            $via = $c->channel === SiteChatChannel::KEY ? SiteChatChannel::via($c) : 'pelo WhatsApp'.($phone !== '' ? ' (celular '.MailTemplates::escapeHtml($phone).')' : '');
             $this->mail->send([
                 'to' => $user->email,
                 'subject' => 'Código para o atendimento do Orvya',
